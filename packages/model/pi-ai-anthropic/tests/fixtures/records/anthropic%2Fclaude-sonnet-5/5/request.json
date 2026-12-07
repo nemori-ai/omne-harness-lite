@@ -11,12 +11,12 @@
       {
         "adoption": {
           "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-fable-5.1",
-          "revision": "4",
-          "digest": "fd0a87983c173ebd1a101867eb7d9dd03540f0359680752e78af96b7da69897d"
+          "name": "anthropic/claude-sonnet-5",
+          "revision": "5",
+          "digest": "b583faacfd8656745e4c618c046da3f0a8251f0ce53b0be59343b244453fe471"
         },
         "provider": "openrouter",
-        "model": "anthropic/claude-fable-5.1",
+        "model": "anthropic/claude-sonnet-5",
         "credential": {
           "layer": "official"
         }
@@ -123,26 +123,26 @@
     "toolChoice": "auto",
     "declarations": [
       {
-        "produces": "openrouter/anthropic/claude-fable-5.1",
+        "produces": "openrouter/anthropic/claude-sonnet-5",
         "accepts": [
-          "openrouter/anthropic/claude-fable-5.1"
+          "openrouter/anthropic/claude-sonnet-5"
         ],
         "foreignThinking": "omit"
       }
     ],
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
-      "name": "anthropic/claude-fable-5.1#representation",
-      "revision": "4",
-      "digest": "fd0a87983c173ebd1a101867eb7d9dd03540f0359680752e78af96b7da69897d"
+      "name": "anthropic/claude-sonnet-5#representation",
+      "revision": "5",
+      "digest": "b583faacfd8656745e4c618c046da3f0a8251f0ce53b0be59343b244453fe471"
     },
     "parameterAdoptions": [
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-fable-5.1",
-          "revision": "4",
-          "digest": "fd0a87983c173ebd1a101867eb7d9dd03540f0359680752e78af96b7da69897d"
+          "name": "anthropic/claude-sonnet-5",
+          "revision": "5",
+          "digest": "b583faacfd8656745e4c618c046da3f0a8251f0ce53b0be59343b244453fe471"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -165,9 +165,9 @@
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-fable-5.1",
-          "revision": "4",
-          "digest": "fd0a87983c173ebd1a101867eb7d9dd03540f0359680752e78af96b7da69897d"
+          "name": "anthropic/claude-sonnet-5",
+          "revision": "5",
+          "digest": "b583faacfd8656745e4c618c046da3f0a8251f0ce53b0be59343b244453fe471"
         },
         "applied": {
           "kind": "reasoning-effort",
@@ -212,7 +212,7 @@
         "role": "user"
       }
     ],
-    "model": "anthropic/claude-fable-5.1",
+    "model": "anthropic/claude-sonnet-5",
     "output_config": {
       "effort": "high"
     },
@@ -225,14 +225,15 @@
     "stream": true,
     "system": [
       {
+        "cache_control": {
+          "ttl": "1h",
+          "type": "ephemeral"
+        },
         "text": "Answer briefly. Call tools one at a time.",
         "type": "text"
       }
     ],
     "thinking": {
-      "block_binding": {
-        "prefix_mismatch_behavior": "drop_block"
-      },
       "display": "summarized",
       "type": "adaptive"
     },

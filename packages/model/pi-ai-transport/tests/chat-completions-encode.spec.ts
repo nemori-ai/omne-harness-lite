@@ -771,7 +771,7 @@ describe('encode: tool names', () => {
 
 describe('encode: cache placement', () => {
   const cached = (ttl: '5m' | '1h') =>
-    testRecord({ wire: { ...testRecord().wire, cache: { kind: 'last-message', ttl } } })
+    testRecord({ wire: { ...testRecord().wire, cache: { kind: 'explicit', ttl } } })
   const control = { type: 'ephemeral', ttl: '1h' }
 
   it('marks the last non-empty text part of the last message, turning compact text into a part', () => {

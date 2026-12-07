@@ -159,7 +159,7 @@ describe('encode: the body', () => {
 
   it('marks the last part of the last message for the cache with the record ttl', () => {
     const record = messagesRecord({
-      wire: { ...messagesRecord().wire, cache: { kind: 'last-message', ttl: '1h' } },
+      wire: { ...messagesRecord().wire, cache: { kind: 'explicit', ttl: '1h' } },
     })
     const messages = body(encode(record)).messages as { content: unknown[] }[]
     expect(messages.at(-1)?.content.at(-1)).toEqual({
@@ -172,7 +172,7 @@ describe('encode: the body', () => {
 
 describe('encode: the parts marked for the cache', () => {
   const record = messagesRecord({
-    wire: { ...messagesRecord().wire, cache: { kind: 'last-message', ttl: '1h' } },
+    wire: { ...messagesRecord().wire, cache: { kind: 'explicit', ttl: '1h' } },
   })
   /** Where the marks of a request lie: the turn and the part of each, in order. */
   function marksOf(messages: readonly unknown[]): readonly (readonly [number, number])[] {
@@ -235,6 +235,42 @@ describe('encode: the parts marked for the cache', () => {
     ]
     expect(marksOf(history).at(-1)).toEqual([history.length - 1, 19])
     expect(marksOf(history)[0]).toEqual([0, 1])
+  })
+
+  describe('the end of the definition', () => {
+    const MARK = { type: 'ephemeral', ttl: '1h' }
+    const marksIn = (value: unknown): number =>
+      JSON.stringify(value).split('"cache_control"').length - 1
+
+    it('is marked on the last block of the system, so another conversation reads the tools and the system', () => {
+      const system = [textBlock('s1', 'who you are'), textBlock('s2', 'how you work')]
+      const sent = body(encode(record, { system, messages: [asked], tools: [tool('get_weather')] }))
+      expect(sent.system).toEqual([
+        { type: 'text', text: 'who you are' },
+        { type: 'text', text: 'how you work', cache_control: MARK },
+      ])
+      expect(marksIn(sent.tools)).toBe(0)
+    })
+
+    it('is not marked when the request has no system', () => {
+      const sent = body(
+        encode(record, { system: [], messages: [asked], tools: [tool('get_weather')] }),
+      )
+      expect(Object.hasOwn(sent, 'system')).toBe(false)
+      expect(marksIn(sent)).toBe(1)
+    })
+
+    it('leaves a request with three marks at most: the definition, the request before, this request', () => {
+      const system = [textBlock('s1', 'who you are')]
+      const messages = [asked, answered, message('u2', 'user', texts('next', 40))]
+      expect(marksIn(body(encode(record, { system, messages })))).toBe(3)
+    })
+
+    it('is not marked for a record whose upstream does not cache by marks', () => {
+      const plain = messagesRecord({ wire: { ...messagesRecord().wire, cache: { kind: 'none' } } })
+      const system = [textBlock('s1', 'who you are')]
+      expect(marksIn(body(encode(plain, { system, messages: [asked] })))).toBe(0)
+    })
   })
 
   it('is the end alone when no request came before, however many parts the first turn has', () => {

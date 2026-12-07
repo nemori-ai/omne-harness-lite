@@ -1,0 +1,87 @@
+event: message_start
+data: {"type":"message_start","message":{"id":"msg_011ChnSgb1sDa9FDwRgxR4iS","type":"message","role":"assistant","container":null,"content":[],"model":"anthropic/claude-sonnet-5.5","stop_reason":null,"stop_details":null,"stop_sequence":null,"usage":{"input_tokens":445,"output_tokens":4,"output_tokens_details":null,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"inference_geo":"global","server_tool_use":null,"service_tier":"standard","speed":"standard"},"provider":"Anthropic"}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"I'm counting mult"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"iples in"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" "}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"1 "}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"to 99: 33 div"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"isible by 3, 14"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" by 7, and 4"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" by 21."}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" Sub"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"tracting the"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" overlap gives "}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"39 num"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"bers that are"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" divisible by exactly one"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" of them, and"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" since"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" that's odd, the"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" answer is Lima."}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"\n\n"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"CAQSnQYKEAgUGAI4AUIIdGhpbmtpbmcSDKWkVLuSkpYNPBIHAxoMmEfdey5sFHsLVHdJIjCctmlLNr54Gde6wnoQseScKVNtdcTYuT0f20PCCa6r5U5p2UMr/93WOaqPDInZLSQqugWPhXj+TxFoVPf0HhOgv2W4RfDqYF32Ek/yACxEXVbIjUqL3abB0F7oyFGA6PpHSY9bIVjwBgMOiYfJMvb85zhlYEPaET247wDytnjJBxE4KfnFCrXQPchFgwHPiSGJ41JEW9dK43KAB3awOotNpu5l9JauFU4XHrKsIDnU0w8SOhXAaVSlG7WWs2BBN32ToSF4CmocxuzlNsmFLhvUb+Bo01dzbCP5imnq6QsNxZmL4tZzXrC4X0Hpqt8KSWeAOQLaMhj4PnXCAIcO6v+8CEbQPts1BWN770ZnACuUndnuqHnVRN7lPk42R1wZBKwSWgW+mSEJkcuM7XtaFvi1u2fV6d86YFJ12qQmxCsmGRAmpsiVXR6S0SgtvgDKsolC22yOJaU2B+OHbLTml43PIPxr/daEeAZN/SVskjwp0T1yR2SSZvFgZo1cIvhccp7VjJ6KxjOtgQwLrUUxILAry7XoFIEtuUi05GNL21PyJl9WxZddEl/j/TJOdIeFntp6qBYPqnTXwAlKjbI/EVGt6nEqgGugCvfiOkcCGI0DY3CsEjwkqaRioJy6ntf1DsuGmNxL5i4j9VfIg422urobYwU4Bwh3Jj6NGDu+5dapYGZklTZte1+Mf+Ab455wEOp3nWAQsWaXJXxukk2SOjBiBWXSQ5OJP0R5y2UoOLHDFLsoXmzdJgoWyWtNx6oTwoCWMicLpeESztQvhtCKVKnYkG6kr/SPe/AE2c6rXP45aUZ5YWv0O87DeBOBpbll1qF6UHnGO7/i5eWJnVEjDrxl64hA5AVB4uHDttHTahItXVyl78aTcDzDWZzKGEEg1eJKXYuzxQRpEUwbRDwEKFcgG93oY101A7NywrGj6xz9KAM/4kyiy90dB3UEdIAXuKVvnjJKdMabfpRPWvTxTz0G4MeSduM6KJXuwc0MKhgB.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS41LTIwMjYwOTI4fGFudGhyb3BpYyJ9"}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":0}
+
+event: content_block_start
+data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_018P47KQnAEdWHkdmREm1oqb","caller":{"type":"direct"},"name":"get_weather","input":{}}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"city\": \"Lima"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\"}"}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":1}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"container":null,"stop_details":null,"stop_reason":"tool_use","stop_sequence":null},"usage":{"input_tokens":445,"output_tokens":112,"output_tokens_details":{"thinking_tokens":61},"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"server_tool_use":null,"service_tier":"standard","speed":"standard","cost":0.00201,"is_byok":false,"cost_details":{"upstream_inference_cost":0.00201,"upstream_inference_prompt_cost":0.00089,"upstream_inference_completions_cost":0.00112}},"context_management":null}
+
+event: message_stop
+data: {"type":"message_stop"}
+

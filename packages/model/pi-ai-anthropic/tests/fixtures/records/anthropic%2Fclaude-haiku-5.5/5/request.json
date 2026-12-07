@@ -11,12 +11,12 @@
       {
         "adoption": {
           "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-fable-5.2",
-          "revision": "2",
-          "digest": "b0dade3df9e99bdfddf36963233f72fc62d3eb153496c379d94977225048e623"
+          "name": "anthropic/claude-haiku-5.5",
+          "revision": "5",
+          "digest": "9c2b3ed1078a0c34cb332654ff13dc7e7c1506287a3a295bb3c928cf683c4265"
         },
         "provider": "openrouter",
-        "model": "anthropic/claude-fable-5.2",
+        "model": "anthropic/claude-haiku-5.5",
         "credential": {
           "layer": "official"
         }
@@ -123,26 +123,26 @@
     "toolChoice": "auto",
     "declarations": [
       {
-        "produces": "openrouter/anthropic/claude-fable-5.2",
+        "produces": "openrouter/anthropic/claude-haiku-5.5",
         "accepts": [
-          "openrouter/anthropic/claude-fable-5.2"
+          "openrouter/anthropic/claude-haiku-5.5"
         ],
         "foreignThinking": "omit"
       }
     ],
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
-      "name": "anthropic/claude-fable-5.2#representation",
-      "revision": "2",
-      "digest": "b0dade3df9e99bdfddf36963233f72fc62d3eb153496c379d94977225048e623"
+      "name": "anthropic/claude-haiku-5.5#representation",
+      "revision": "5",
+      "digest": "9c2b3ed1078a0c34cb332654ff13dc7e7c1506287a3a295bb3c928cf683c4265"
     },
     "parameterAdoptions": [
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-fable-5.2",
-          "revision": "2",
-          "digest": "b0dade3df9e99bdfddf36963233f72fc62d3eb153496c379d94977225048e623"
+          "name": "anthropic/claude-haiku-5.5",
+          "revision": "5",
+          "digest": "9c2b3ed1078a0c34cb332654ff13dc7e7c1506287a3a295bb3c928cf683c4265"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -165,9 +165,9 @@
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-fable-5.2",
-          "revision": "2",
-          "digest": "b0dade3df9e99bdfddf36963233f72fc62d3eb153496c379d94977225048e623"
+          "name": "anthropic/claude-haiku-5.5",
+          "revision": "5",
+          "digest": "9c2b3ed1078a0c34cb332654ff13dc7e7c1506287a3a295bb3c928cf683c4265"
         },
         "applied": {
           "kind": "reasoning-effort",
@@ -212,7 +212,7 @@
         "role": "user"
       }
     ],
-    "model": "anthropic/claude-fable-5.2",
+    "model": "anthropic/claude-haiku-5.5",
     "output_config": {
       "effort": "high"
     },
@@ -225,6 +225,10 @@
     "stream": true,
     "system": [
       {
+        "cache_control": {
+          "ttl": "1h",
+          "type": "ephemeral"
+        },
         "text": "Answer briefly. Call tools one at a time.",
         "type": "text"
       }

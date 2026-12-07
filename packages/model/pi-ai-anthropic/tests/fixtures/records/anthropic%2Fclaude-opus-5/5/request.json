@@ -11,12 +11,12 @@
       {
         "adoption": {
           "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-haiku-5.5",
-          "revision": "4",
-          "digest": "828756539f059826d0919c5545d6f6f52c19c69f1ac58bf662a7865be7765aea"
+          "name": "anthropic/claude-opus-5",
+          "revision": "5",
+          "digest": "2cd3dffae66b1439991dd20e35a685bbcabe5a99e53db4de0ce61342bc64ba2d"
         },
         "provider": "openrouter",
-        "model": "anthropic/claude-haiku-5.5",
+        "model": "anthropic/claude-opus-5",
         "credential": {
           "layer": "official"
         }
@@ -123,26 +123,26 @@
     "toolChoice": "auto",
     "declarations": [
       {
-        "produces": "openrouter/anthropic/claude-haiku-5.5",
+        "produces": "openrouter/anthropic/claude-opus-5",
         "accepts": [
-          "openrouter/anthropic/claude-haiku-5.5"
+          "openrouter/anthropic/claude-opus-5"
         ],
         "foreignThinking": "omit"
       }
     ],
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
-      "name": "anthropic/claude-haiku-5.5#representation",
-      "revision": "4",
-      "digest": "828756539f059826d0919c5545d6f6f52c19c69f1ac58bf662a7865be7765aea"
+      "name": "anthropic/claude-opus-5#representation",
+      "revision": "5",
+      "digest": "2cd3dffae66b1439991dd20e35a685bbcabe5a99e53db4de0ce61342bc64ba2d"
     },
     "parameterAdoptions": [
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-haiku-5.5",
-          "revision": "4",
-          "digest": "828756539f059826d0919c5545d6f6f52c19c69f1ac58bf662a7865be7765aea"
+          "name": "anthropic/claude-opus-5",
+          "revision": "5",
+          "digest": "2cd3dffae66b1439991dd20e35a685bbcabe5a99e53db4de0ce61342bc64ba2d"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -165,9 +165,9 @@
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-haiku-5.5",
-          "revision": "4",
-          "digest": "828756539f059826d0919c5545d6f6f52c19c69f1ac58bf662a7865be7765aea"
+          "name": "anthropic/claude-opus-5",
+          "revision": "5",
+          "digest": "2cd3dffae66b1439991dd20e35a685bbcabe5a99e53db4de0ce61342bc64ba2d"
         },
         "applied": {
           "kind": "reasoning-effort",
@@ -212,7 +212,7 @@
         "role": "user"
       }
     ],
-    "model": "anthropic/claude-haiku-5.5",
+    "model": "anthropic/claude-opus-5",
     "output_config": {
       "effort": "high"
     },
@@ -225,14 +225,15 @@
     "stream": true,
     "system": [
       {
+        "cache_control": {
+          "ttl": "1h",
+          "type": "ephemeral"
+        },
         "text": "Answer briefly. Call tools one at a time.",
         "type": "text"
       }
     ],
     "thinking": {
-      "block_binding": {
-        "prefix_mismatch_behavior": "drop_block"
-      },
       "display": "summarized",
       "type": "adaptive"
     },

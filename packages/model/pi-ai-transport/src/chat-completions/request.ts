@@ -82,7 +82,7 @@ function bodyOf(
 ): Outcome<JsonValue, TransportFailure> {
   const { record } = context
   let target = null
-  if (record.wire.cache.kind === 'last-message') {
+  if (record.wire.cache.kind === 'explicit') {
     target = cacheTarget(projection.messages)
     if (target === null)
       return {

@@ -172,7 +172,7 @@ export const LAB_ANTHROPIC = {
   engine: 'messages',
   serving: { order: ['anthropic'], reports: ['Anthropic', 'anthropic'] },
   wire: {
-    cache: { kind: 'last-message', ttl: '1h' },
+    cache: { kind: 'explicit', ttl: '1h' },
     image: { mediaTypes: IMAGE_MEDIA_TYPES },
     thinking: { display: 'summarized' },
     toolNames: { rule: 'underscore/1', maxLength: 64 },

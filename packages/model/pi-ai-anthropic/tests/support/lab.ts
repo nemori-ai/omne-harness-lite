@@ -33,7 +33,7 @@ const COMMON = {
   engine: 'messages',
   serving: { order: ['anthropic'], reports: ['Anthropic', 'anthropic'] },
   wire: {
-    cache: { kind: 'last-message', ttl: '1h' },
+    cache: { kind: 'explicit', ttl: '1h' },
     image: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] },
     thinking: { display: 'summarized' },
     toolNames: { rule: 'underscore/1', maxLength: 64 },

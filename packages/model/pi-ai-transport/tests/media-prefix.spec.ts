@@ -25,7 +25,7 @@ const PICTURE_BYTES = 48 * KIB
 const STEPS = 60
 const RECORD = messagesRecord({
   wire: {
-    cache: { kind: 'last-message', ttl: '1h' },
+    cache: { kind: 'explicit', ttl: '1h' },
     image: { mediaTypes: ['image/png'] },
     thinking: { display: 'summarized' },
     toolNames: { rule: 'underscore/1', maxLength: 64 },

@@ -88,7 +88,7 @@ type CacheMark = Readonly<{ turn: number; part: number; ttl: Ttl }>
 // Measured through the gateway on 2026-12-07: a mark read the entry 21 parts before it, not 22.
 const MARK_REACH = 15
 
-/** The end of this request, and the end of the request before it when a mark does not reach that far. */
+/** In the turns: the end of this request, and the end of the one before it when a mark does not reach that far. */
 function cacheMarks(turns: readonly MessagesTurn[], ttl: Ttl): readonly CacheMark[] {
   const answered = turns.findLastIndex(turn => turn.role === 'assistant')
   const asked = turns.findLastIndex((turn, index) => index < answered && turn.role === 'user')
@@ -105,6 +105,13 @@ function marked(part: JsonValue, ttl: Ttl): JsonValue {
   if (part.kind !== 'object') throw new Error('a content part is an object')
   const members = Object.fromEntries(part.entries.map(entry => [entry.key, entry.value]))
   return object({ ...members, cache_control: object({ type: text('ephemeral'), ttl: text(ttl) }) })
+}
+
+/** The tools and the system are the same in every conversation of one definition: their end is the last system block. */
+function systemJson(system: readonly JsonValue[], ttl: Ttl | null): JsonValue | undefined {
+  const last = system.at(-1)
+  if (last === undefined) return undefined
+  return list(ttl === null ? system : [...system.slice(0, -1), marked(last, ttl)])
 }
 
 function turnsJson(turns: readonly MessagesTurn[], marks: readonly CacheMark[]): JsonValue {
@@ -135,7 +142,7 @@ function bodyOf(
   const members = parameterMembers(context, params)
   if (!('ok' in members)) return members
   const { cache } = record.wire
-  const marks = cache.kind === 'last-message' ? cacheMarks(projection.turns, cache.ttl) : []
+  const ttl = cache.kind === 'explicit' ? cache.ttl : null
   return {
     ok: object({
       model: text(record.route.model),
@@ -145,8 +152,8 @@ function bodyOf(
       }),
       stream: bool(true),
       ...members.ok,
-      system: projection.system.length > 0 ? list(projection.system) : undefined,
-      messages: turnsJson(projection.turns, marks),
+      system: systemJson(projection.system, ttl),
+      messages: turnsJson(projection.turns, ttl === null ? [] : cacheMarks(projection.turns, ttl)),
       tools: projection.tools.length > 0 ? list(projection.tools) : undefined,
       tool_choice: projection.toolChoice,
       plugins,
