@@ -44,6 +44,7 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     delivery: null,
     notice: null,
     loop: null,
+    model: null,
     interrupted: null,
     acceptedAt: at(number),
     changedAt: at(number),
@@ -139,6 +140,10 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         'another graph',
       )
       same(read(await store.dispatch(T1, run.id), 'read'), run, 'the stored workflow')
+      const model = { name: 'gpt-x', reasoningEffort: 'high', basis: LOOP_BASIS } as const
+      const chosen = acceptedDispatch(4, { mode: 'spawn', model })
+      same(await accept(store, chosen), { kind: 'accepted', dispatch: chosen }, 'with a model')
+      same(read(await store.dispatch(T1, chosen.id), 'read'), chosen, 'the stored model')
     },
   },
   {

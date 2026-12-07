@@ -21,12 +21,14 @@ it('exports the fakes, the memory store and the conformance cases on the testing
   const testing = (await import('@omne-harness/dispatch/testing')) as Record<string, unknown>
   expect(Object.keys(testing).sort()).toEqual([
     'FAKE_LOOP_BASIS',
+    'FAKE_MODEL_BASIS',
     'acceptedDispatch',
     'createMemoryDispatchStore',
     'fakeAuthority',
     'fakeClock',
     'fakeCopies',
     'fakeDefinitions',
+    'fakeModels',
     'fakeSessions',
     'fakeWaits',
     'matches',

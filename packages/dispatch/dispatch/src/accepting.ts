@@ -10,6 +10,7 @@ import {
   type Dispatch,
   type DispatchRequest,
   type Dispatching,
+  type ModelSelection,
   type NamedLoop,
 } from '@omne-harness/dispatch-contract'
 import { INVALID, UNAVAILABLE, UNKNOWN, done, type Environment } from './answers.ts'
@@ -28,6 +29,12 @@ type LoopJudged =
 const NO_LOOP: LoopJudged = { fact: 'none' }
 const NO_GRAPH: AcceptFacts['graph'] = { kind: 'none' }
 
+type ModelJudged =
+  | Readonly<{ fact: 'none'; selection: ModelSelection | null }>
+  | Readonly<{ fact: 'fits'; selection: ModelSelection }>
+  | Readonly<{ fact: 'unfit'; detail: string }>
+const NO_MODEL: ModelJudged = { fact: 'none', selection: null }
+
 type Defined =
   | Readonly<{ kind: 'none' | 'absent' }>
   | Readonly<{ kind: 'found'; name: string; held: WorkflowHeld }>
@@ -38,6 +45,7 @@ type Judged = Readonly<{
   agent: string
   context: string | null
   loop: LoopJudged
+  model: ModelJudged
   defined: Defined
 }>
 
@@ -102,6 +110,33 @@ async function loopJudged(
     : { fact: 'unfit', detail: fit.value.detail }
 }
 
+async function modelJudged(
+  env: Environment,
+  ctx: CallContext,
+  request: DispatchRequest,
+  agent: string,
+  seen: boolean,
+): Promise<ModelJudged | null> {
+  if (request.mode === 'workflow' || !seen) return NO_MODEL
+  const { model = null, effort = null } = request
+  const forked = request.mode === 'spawn'
+  let kept: ModelSelection | null = null
+  if (forked && model === null) {
+    const read = await env.sessions.modelOf(ctx.tenant, ctx.session)
+    if (read.kind !== 'read') return null
+    kept = read.value
+    if (effort === null) return { fact: 'none', selection: kept }
+  }
+  if (model === null && effort === null) return NO_MODEL
+  const route = model ?? kept?.name ?? null
+  const fit = await env.models.check(ctx, { route, effort, agent, forked })
+  if (fit.kind !== 'read') return null
+  if (fit.value.kind === 'unfit') return { fact: 'unfit', detail: fit.value.detail }
+  const { name, basis } = fit.value
+  const chosen = effort === null ? {} : { reasoningEffort: effort }
+  return { fact: 'fits', selection: { name, ...chosen, basis } }
+}
+
 async function graphJudged(
   env: Environment,
   ctx: CallContext,
@@ -124,7 +159,7 @@ async function dispatcherOf(env: Environment, ctx: CallContext, request: Dispatc
   if (row.kind !== 'read' || open.kind !== 'read') return null
   const dispatcher = row.value
   if (dispatcher === null) return GONE
-  const agent = request.mode === 'workflow' ? dispatcher.agent : request.agent
+  const agent = request.mode === 'workflow' ? dispatcher.agent : (request.agent ?? dispatcher.agent)
   const type = await env.definitions.typeOf(tenant, agent, session)
   if (type.kind !== 'read') return null
   return { dispatcher, open: open.value, agent, agentType: type.value }
@@ -142,11 +177,12 @@ async function factsOf(
   const seen = agentType !== null
   const defined = await definedOf(env, ctx, request)
   if (defined === null) return null
-  const [loop, graph] = await Promise.all([
+  const [loop, graph, model] = await Promise.all([
     loopJudged(env, ctx, request, agent, seen),
     graphJudged(env, ctx, graphOf(request, defined), agent, seen),
+    modelJudged(env, ctx, request, agent, seen),
   ])
-  if (loop === null || graph === null) return null
+  if (loop === null || graph === null || model === null) return null
   const spawn = request.mode === 'spawn'
   const copy = spawn ? await env.copies.moment(tenant, session, ctx.asking) : NO_COPY
   if (copy.kind !== 'read') return null
@@ -159,36 +195,43 @@ async function factsOf(
     maxOpen: env.limits.maxOpen,
     contextCopy: copy.value.kind === 'moment' ? 'given' : copy.value.kind,
     loop: loop.fact,
+    model: model.fact,
     graph,
     definition: definitionFact(request, defined),
   }
   const context = copy.value.kind === 'moment' ? copy.value.moment : null
-  return { facts, agent, context, loop, defined }
+  return { facts, agent, context, loop, model, defined }
 }
 
 /** What is wrong is said only with the refusal it explains: each place of a graph on its own line. */
-function refusalOf(decision: Extract<AcceptDecision, { kind: 'refuse' }>, loop: LoopJudged) {
+function refusalOf(decision: Extract<AcceptDecision, { kind: 'refuse' }>, judged: Judged) {
   const { reason } = decision
   if ('problems' in decision)
     return { kind: 'refused', reason, detail: decision.problems.join('\n') } as const
   if ('detail' in decision) return { kind: 'refused', reason, detail: decision.detail } as const
-  return reason === 'loop-unfit' && loop.fact === 'unfit'
-    ? ({ kind: 'refused', reason, detail: loop.detail } as const)
-    : ({ kind: 'refused', reason } as const)
+  const { loop, model } = judged
+  if (reason === 'loop-unfit' && loop.fact === 'unfit')
+    return { kind: 'refused', reason, detail: loop.detail } as const
+  if (reason === 'model-unfit' && model.fact === 'unfit')
+    return { kind: 'refused', reason, detail: model.detail } as const
+  return { kind: 'refused', reason } as const
 }
 
 type Offer = Readonly<{ offer: Dispatch }>
 
+function sameModel(request: DispatchRequest, known: Dispatch): boolean {
+  if (request.mode === 'workflow') return true
+  const { model = null, effort = null } = request
+  const named = model === null || model === known.model?.name
+  return named && (effort === null || effort === known.model?.reasoningEffort)
+}
+
 /** A dispatch already registered keeps the definition, the loop and the shape it was accepted with: nothing is judged again, and asking for another is another request. */
 function keptOffer(env: Environment, ctx: CallContext, request: DispatchRequest, known: Dispatch) {
   const asked = askedOf(request)
-  const proposed = candidate(
-    env,
-    ctx,
-    request,
-    request.mode === 'workflow' ? known.agent : request.agent,
-  )
-  if (dispatchLoopKey(known.loop) !== asked.key) return CONFLICT
+  const agent = request.mode === 'workflow' ? known.agent : (request.agent ?? known.agent)
+  const proposed = { ...candidate(env, ctx, request, agent), model: known.model }
+  if (dispatchLoopKey(known.loop) !== asked.key || !sameModel(request, known)) return CONFLICT
   const shape = definitionOf(request) === null ? proposed.shape : known.shape
   if (JSON.stringify(known.shape) !== JSON.stringify(shape)) return CONFLICT
   return { offer: Object.freeze({ ...proposed, shape, loop: known.loop }) } satisfies Offer
@@ -199,8 +242,9 @@ async function judgedOffer(env: Environment, ctx: CallContext, request: Dispatch
   if (judged === null) return UNAVAILABLE
   if (!('facts' in judged)) return judged
   const decision = decideAccept(judged.facts)
-  if (decision.kind === 'refuse') return refusalOf(decision, judged.loop)
-  const proposed = candidate(env, ctx, request, judged.agent)
+  if (decision.kind === 'refuse') return refusalOf(decision, judged)
+  const model = judged.model.fact === 'unfit' ? null : judged.model.selection
+  const proposed = { ...candidate(env, ctx, request, judged.agent), model }
   const { context, defined } = judged
   if (defined.kind === 'found') {
     const { name, held } = defined
@@ -241,6 +285,7 @@ function candidate(
     delivery: null,
     notice: null,
     loop,
+    model: null,
     interrupted: null,
     acceptedAt: now,
     changedAt: now,

@@ -148,10 +148,16 @@ export const HANDLERS: { [K in Reaching]: Handler<K> } = {
       () => dispatching.report(context, text),
       (value, recalled) => ({ dispatch: value.id, state: value.state, recalled, note: REPORTED }),
     ),
-  message: ({ dispatching, context }, { to, text, id }, bound) =>
+  message: ({ dispatching, context }, { to, text, id, media }, bound) =>
     writing(
       'message',
-      () => dispatching.message(context, { to, text, id: id ?? bound.call }),
+      () =>
+        dispatching.message(context, {
+          to,
+          text,
+          id: id ?? bound.call,
+          ...(media === undefined ? {} : { media }),
+        }),
       value => ({ to: value.to }),
     ),
   list: (reached, params, bound) =>

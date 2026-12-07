@@ -9,6 +9,7 @@ import type {
   Modes,
   RoutedInput,
   RunId,
+  SavedModelSelection,
   SessionCreation,
   SessionFailure,
   SessionId,
@@ -27,7 +28,7 @@ type Write = At & Readonly<{ operation: SessionOperationId }>
 export type CreationOfDispatch = Readonly<{
   agent: string
   standing: Required<Pick<SessionCreation, 'relation' | 'attendance' | 'initial'>> &
-    Pick<SessionCreation, 'fork' | 'initialLoop' | 'closing' | 'once'>
+    Pick<SessionCreation, 'fork' | 'initialLoop' | 'closing' | 'once' | 'initialModelSelection'>
   loopGraph?: JsonValue
   workspace: WorkspaceSelection | null
   /** The whole modes of a child session. Null: the session takes the defaults of its tenant. */
@@ -42,6 +43,7 @@ export type SessionCalls = Readonly<{
   fate(input: At & Readonly<{ input: InputId }>): Promise<Called<InputFate>>
   work(input: At): Promise<PortRead<WorkSnapshot | null>>
   modes(input: At): Promise<PortRead<Modes>>
+  modelSelection(input: At): Promise<PortRead<SavedModelSelection | null>>
   cancelRun(input: Write & Readonly<{ run: RunId }>): Promise<Called<unknown>>
   history(
     input: At & Readonly<{ kinds: readonly string[]; cursor: string | null; pageBytes: number }>,

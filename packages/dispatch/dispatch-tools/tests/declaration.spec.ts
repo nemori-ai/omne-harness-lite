@@ -123,9 +123,9 @@ describe('the Agents declaration', () => {
     const menu = commandMenu(definition).split('\n')
     const line = (name: string) => menu.find(item => item.startsWith(`${name} `))
     expect(line('dispatch')).toMatch(
-      /^dispatch \{mode=spawn\|delegate\|handoff, agent, instruction, expectation\?, shape\?, loop\?\} - /,
+      /^dispatch \{mode=spawn\|delegate\|handoff, agent\?, instruction, expectation\?, shape\?, loop\?, model\?, effort\?=low\|medium\|high\|xhigh\} - /,
     )
-    expect(line('message')).toMatch(/^message \{to, text, id\?\} - /)
+    expect(line('message')).toMatch(/^message \{to, text, id\?, media\?\} - /)
     expect(line('report')).toMatch(/^report \{text\} - /)
     for (const name of ['show', 'withdraw'])
       expect(line(name)).toMatch(new RegExp(`^${name} \\{dispatch\\} - `))
@@ -145,9 +145,11 @@ describe('the Agents declaration', () => {
       'expectation',
       'shape',
       'loop',
+      'model',
+      'effort',
     ])
     expect(fields('report')).toEqual(['text'])
-    expect(fields('message')).toEqual(['to', 'text', 'id'])
+    expect(fields('message')).toEqual(['to', 'text', 'id', 'media'])
     expect(fields('withdraw')).toEqual(['dispatch'])
   })
 
@@ -239,6 +241,47 @@ describe('the Agents declaration', () => {
         decode(command, params, command === 'dispatch' ? 'the intent' : undefined),
         JSON.stringify(params),
       ).toMatchObject({
+        failure: { kind: 'invalid' },
+      })
+  })
+
+  it('takes a model and an effort of the four for dispatch, and lets only a spawn leave its definition out (C104-a)', () => {
+    const { decode } = author()
+    const asked = { mode: 'delegate', agent: 'coding', instruction: 'do it' }
+    const named = { ...asked, model: 'gpt-x', effort: 'xhigh' }
+    expect(decode('dispatch', named, 'do it')).toEqual({
+      ok: { command: 'dispatch', params: named },
+    })
+    const { agent: _agent, ...nameless } = asked
+    const spawn = { ...nameless, mode: 'spawn' }
+    expect(decode('dispatch', spawn, 'do it')).toEqual({
+      ok: { command: 'dispatch', params: spawn },
+    })
+    expect(decode('dispatch', { ...asked, effort: 'max' }, 'do it')).toMatchObject({
+      failure: { kind: 'invalid' },
+    })
+    for (const mode of ['delegate', 'handoff'])
+      expect(decode('dispatch', { ...nameless, mode }, 'do it')).toEqual({
+        failure: {
+          kind: 'invalid',
+          reason: 'agent: only a spawn may leave agent out; see targets',
+        },
+      })
+  })
+
+  it('takes up to eight media a message names by their content references (C105)', () => {
+    const { decode } = author()
+    const ref = {
+      storage: 'local',
+      key: 'k1',
+      mediaType: 'image/png',
+      bytes: '12',
+      digest: 'sha256:d',
+    }
+    const message = { to: 'x'.repeat(64), text: 'see', media: [ref, ref] }
+    expect(decode('message', message)).toEqual({ ok: { command: 'message', params: message } })
+    for (const media of [Array(9).fill(ref), [], [{ ...ref, key: '' }]])
+      expect(decode('message', { ...message, media })).toMatchObject({
         failure: { kind: 'invalid' },
       })
   })
