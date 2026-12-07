@@ -71,9 +71,8 @@ export class Writes<P, B extends ContentBlock> {
     if (told.length === 0) return succeed([])
     const { decider } = this.drive
     if (told.some(({ call }) => decider.nodeOf(call) === null)) {
-      const answers = await this.drive.answers.of(read, view)
-      if ('failure' in answers) return answers
-      decider.wake(view, answers.ok)
+      const woken = await this.drive.answers.wake(read, view)
+      if ('failure' in woken) return woken
     }
     return succeed(
       told.map(({ call, request, answer }) => {

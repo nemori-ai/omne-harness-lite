@@ -4,6 +4,7 @@ import { differs } from '../src/engine/loop-request.ts'
 import {
   foldLoopRecord,
   type ActionId,
+  type ExecutionRevision,
   type InputBatchId,
   type LoopData,
   type LoopRecordEntry,
@@ -14,6 +15,7 @@ import { OFFICIAL_GRAPH } from '../src/official-loop/graph.ts'
 import { graphOf } from './graph-engine/representative.ts'
 
 const BUDGET = { transitions: 50 }
+const AT = 'revision-1' as ExecutionRevision
 const node = (call: number, entry: string, request: Record<string, LoopData>) =>
   ({ call, place: { shares: [], node: entry }, ask: { kind: 'node', entry, request } }) as const
 const official = () => graphDecider(OFFICIAL_GRAPH, BUDGET, 'attended')
@@ -39,7 +41,7 @@ function recordOf(...entries: LoopRecordEntry[]) {
   for (const entry of entries)
     if (entry.kind === 'fed' && entry.answer.kind === 'inline')
       answers.set(entry.call, entry.answer.value)
-  return [folded.ok, answers] as const
+  return [{ ...folded.ok, revision: AT }, answers] as const
 }
 
 const work = (result: unknown) => ({
@@ -455,17 +457,17 @@ describe('where a drive stands on the calls its nodes do not wait for (C209)', (
       },
     ],
   ])
-  const fed = (count: number) => ({ fed: [1, 2, 3].slice(0, count), calls: [] })
+  const fed = (count: number) => ({ revision: AT, fed: [1, 2, 3].slice(0, count), calls: [] })
 
   it('stands on the node with the reference of its call until a take hands the outcome of that call', () => {
     const decider = graphDecider(graph, BUDGET, 'attended')
     decider.wake(fed(1), answers)
-    expect(decider.standing().detached).toEqual([])
+    expect(decider.standing()?.detached).toEqual([])
     decider.wake(fed(2), answers)
-    expect(decider.standing().detached).toEqual([{ node: 'build', call: 2, reference: 'ref-1' }])
-    expect(decider.standing().graph).toMatchObject({ node: 'collect' })
+    expect(decider.standing()?.detached).toEqual([{ node: 'build', call: 2, reference: 'ref-1' }])
+    expect(decider.standing()?.root).toMatchObject({ node: 'collect' })
     decider.wake(fed(3), answers)
-    expect(decider.standing().detached).toEqual([])
+    expect(decider.standing()?.detached).toEqual([])
   })
 })
 
@@ -473,13 +475,13 @@ describe('the standing an execution ends with (C311)', () => {
   const take = new Map<number, LoopData>([[1, { inputs: [], progression: 'continue' }]])
   const taken = (decider: GraphDecider) =>
     decider
-      .standingAfter({ fed: [1], calls: [] }, take)
+      .standingAfter({ revision: AT, fed: [1], calls: [] }, take)
       .exits.find(({ node, exit }) => node === 'take' && exit === 'taken')?.times
 
   it('is that of the whole record: answers the decider was not yet woken to are counted, and none twice', () => {
     expect(taken(official())).toBe(1)
     const woken = official()
-    woken.wake({ fed: [1], calls: [] }, take)
+    woken.wake({ revision: AT, fed: [1], calls: [] }, take)
     expect(taken(woken)).toBe(1)
   })
 
@@ -487,7 +489,7 @@ describe('the standing an execution ends with (C311)', () => {
     const decider = official()
     expect(decider.nodeOf(1)).toBe('take')
     expect(decider.nodeOf(2)).toBeNull()
-    decider.wake({ fed: [1], calls: [] }, take)
+    decider.wake({ revision: AT, fed: [1], calls: [] }, take)
     expect(decider.nodeOf(2)).toBe('model')
   })
 
@@ -497,6 +499,7 @@ describe('the standing an execution ends with (C311)', () => {
         call % 2 === 1 ? { progression: 'continue' } : { ok: true, text: 'x', actions: [] },
     }
     const fedTo = (count: number) => ({
+      revision: AT,
       fed: Array.from({ length: count }, (_, at) => at + 1),
       calls: [],
     })
@@ -519,7 +522,7 @@ describe('the standing an execution ends with (C311)', () => {
 
 describe('the graph engine as the decider of a drive', () => {
   it('asks the first call of the graph when the record holds none', () => {
-    expect(official().wake({ fed: [], calls: [] }, new Map())).toEqual({
+    expect(official().wake({ revision: AT, fed: [], calls: [] }, new Map())).toEqual({
       kind: 'asked',
       calls: [{ call: 1, request: { kind: 'take', wait: null, most: null } }],
     })
@@ -534,6 +537,7 @@ describe('the graph engine as the decider of a drive', () => {
       ),
     }
     const fedTo = (count: number) => ({
+      revision: AT,
       fed: Array.from({ length: count }, (_, at) => at + 1),
       calls: [],
     })
@@ -555,7 +559,7 @@ describe('the graph engine as the decider of a drive', () => {
   })
 
   it('says the record answers a call the graph never asked', () => {
-    expect(official().wake({ fed: [3], calls: [] }, new Map([[3, null]]))).toEqual({
+    expect(official().wake({ revision: AT, fed: [3], calls: [] }, new Map([[3, null]]))).toEqual({
       kind: 'diverged',
       call: 3,
       reason: 'the record answers a call not asked',
@@ -564,7 +568,7 @@ describe('the graph engine as the decider of a drive', () => {
 
   it('asks a failure at the next call when an expression cannot be evaluated, naming the node, the exit and the expression', () => {
     const woke = official().wake(
-      { fed: [1], calls: [] },
+      { revision: AT, fed: [1], calls: [] },
       new Map<number, LoopData>([[1, 'not an object']]),
     )
 
@@ -597,7 +601,9 @@ describe('the graph engine as the decider of a drive', () => {
       },
     })
 
-    expect(new GraphDecider(spinning, BUDGET).wake({ fed: [], calls: [] }, new Map())).toEqual({
+    expect(
+      new GraphDecider(spinning, BUDGET).wake({ revision: AT, fed: [], calls: [] }, new Map()),
+    ).toEqual({
       kind: 'exceeded',
       diagnostic: 'more than 50 transitions without a call',
     })
@@ -679,7 +685,9 @@ describe('the graph engine as the decider of a drive', () => {
     })
     const fed = new Map<number, LoopData>([[1, { veto: 'no' }]])
 
-    expect(new GraphDecider(after, BUDGET).wake({ fed: [1], calls: [] }, fed)).toEqual({
+    expect(
+      new GraphDecider(after, BUDGET).wake({ revision: AT, fed: [1], calls: [] }, fed),
+    ).toEqual({
       kind: 'diverged',
       call: 1,
       reason: 'seen has no outcome "vetoed"',
@@ -696,7 +704,7 @@ describe('the graph engine as the decider of a drive', () => {
       [2, WORKED],
     ])
 
-    expect(decider.wake({ fed: [1, 2], calls: [] }, fed)).toMatchObject({
+    expect(decider.wake({ revision: AT, fed: [1, 2], calls: [] }, fed)).toMatchObject({
       kind: 'asked',
       calls: [
         { call: 1, request: { kind: 'tool' } },
@@ -722,7 +730,9 @@ describe('the graph engine as the decider of a drive', () => {
       },
     })
 
-    expect(new GraphDecider(dividing, BUDGET).wake({ fed: [], calls: [] }, new Map())).toEqual({
+    expect(
+      new GraphDecider(dividing, BUDGET).wake({ revision: AT, fed: [], calls: [] }, new Map()),
+    ).toEqual({
       kind: 'asked',
       calls: [
         {
@@ -742,7 +752,7 @@ describe('the graph engine as the decider of a drive', () => {
     const racing = new GraphDecider(fanned('first', { to: 'end' }), BUDGET)
 
     expect(
-      racing.wake({ fed: [1], calls: [] }, new Map<number, LoopData>([[1, WORKED]])),
+      racing.wake({ revision: AT, fed: [1], calls: [] }, new Map<number, LoopData>([[1, WORKED]])),
     ).toMatchObject({
       kind: 'asked',
       calls: [

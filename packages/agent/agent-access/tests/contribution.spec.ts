@@ -8,6 +8,7 @@ async function ask(w: ReturnType<typeof world>, name = 'coding') {
   const contribution = createAgentContribution({
     principals: w.principals,
     definitions: w.definitions,
+    loops: () => undefined,
   })
   return contribution.operations['read-agent-definition'](call, bodyOf({ tenant: TENANT, name }))
 }

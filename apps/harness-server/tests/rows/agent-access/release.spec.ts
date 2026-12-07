@@ -238,3 +238,92 @@ describe('agent/v1 on the release tree (C15)', () => {
     },
   )
 })
+
+describe('the loop of a session over agent/v1 on the release tree (C401, C402, C403)', () => {
+  it(
+    'reads the loop the next run would adopt, shows where the run stands frame by frame at rising revisions, then reads the standing it ended on; another tenant reads and observes nothing',
+    { tags: ['slow'], timeout: 420_000 },
+    async () => {
+      const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {
+        const me = clientsOf(tree.port, tree.home)
+        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        expect(created.status, created.stderr).toBe(0)
+        const session = String(
+          (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
+        )
+        const at = { tenant: me.tenant, session }
+        const answers: string[] = []
+        // The record of a run opens a moment after Session opened the run: until then the loop is not readable.
+        const read = async () => {
+          const answer = await me.agent['read-session-loop'](at)
+          answers.push(answer.outcome === 'succeeded' ? answer.body.kind : answer.outcome)
+          if (answer.outcome === 'succeeded') return answer.body
+          if (answer.outcome === 'basis-unavailable') return null
+          throw new Error(JSON.stringify(answer))
+        }
+
+        const before = await read()
+        if (before?.kind !== 'idle') throw new Error(JSON.stringify(before))
+        expect(before.next.pin).toMatchObject({ kind: 'named', name: 'default' })
+        expect(before.next.graph).toMatchObject({ kind: 'object' })
+        expect('last' in before).toBe(false)
+
+        const other = await stranger(tree)
+        const theirs = { tenant: other.tenant, session }
+        expect(await other.agent['read-session-loop'](theirs)).toEqual({
+          outcome: 'not-found',
+          body: {},
+        })
+        expect(await other.agent['read-session-loop'](at)).toEqual({ outcome: 'denied' })
+        for (const where of [theirs, at]) {
+          const refused = other.agent.observe['observe-session-loop'](where, {
+            signal: new AbortController().signal,
+          })
+          expect(await refused.next()).toEqual({
+            done: true,
+            value: { kind: 'refused', outcome: 'denied' },
+          })
+        }
+
+        const watching = new AbortController()
+        const giveUp = setTimeout(() => watching.abort(), 240_000)
+        const frames = me.agent.observe['observe-session-loop'](at, { signal: watching.signal })
+        const first = await frames.next()
+        expect(first.value).toEqual({ kind: 'changed' })
+        const sent = await tree.cli(['send-input', '--session', session, '--text', 'say hello'])
+        expect(sent.status, sent.stderr).toBe(0)
+
+        const stood: { execution: string; revision: string; node: string }[] = []
+        let ended = await read()
+        while (ended?.kind !== 'idle' || !('last' in ended)) {
+          const next = await frames.next()
+          if (next.done === true) throw new Error(`the observation ended: ${JSON.stringify(next)}`)
+          const frame = next.value
+          if (frame.kind === 'changed') ended = await read()
+          else {
+            const { execution, revision, standing } = frame
+            stood.push({ execution, revision, node: standing.regions[0]!.node })
+          }
+        }
+        clearTimeout(giveUp)
+        watching.abort()
+
+        expect(stood.length).toBeGreaterThan(0)
+        expect(new Set(stood.map(frame => frame.execution)).size).toBe(1)
+        const revisions = stood.map(frame => BigInt(frame.revision))
+        expect(
+          revisions.every((revision, index) => index === 0 || revision > revisions[index - 1]!),
+        ).toBe(true)
+        expect(stood.map(frame => frame.node)).toContain('model')
+        expect(answers.filter(answer => answer === 'driven' || answer === 'undriven')).not.toEqual(
+          [],
+        )
+        const { last, next } = ended
+        expect(last?.execution).toBe(stood[0]!.execution)
+        expect(next.pin).toEqual(before.next.pin)
+        expect(last?.standing.exits).toContainEqual({ node: 'take', exit: 'taken', times: 1 })
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+})

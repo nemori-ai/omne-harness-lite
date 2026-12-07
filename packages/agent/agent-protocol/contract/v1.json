@@ -1,12 +1,190 @@
 {
   "digests": {
-    "1": "sha256:5d83d5c77e8de4cc07c9dbe78a8f828bfa80dbd9d51d53df1608a31b9f06d4bb"
+    "1": "sha256:5d83d5c77e8de4cc07c9dbe78a8f828bfa80dbd9d51d53df1608a31b9f06d4bb",
+    "2": "sha256:0ab635ceac6685c777c24c6b483d8f129afcf88464a60d2683dee6b02a880cda"
   },
   "major": 1,
   "name": "agent",
-  "revision": 1,
+  "revision": 2,
   "rules": {
-    "observations": {},
+    "observations": {
+      "observe-session-loop": {
+        "ends": [],
+        "frame": {
+          "kind": "one-of",
+          "rules": [
+            {
+              "fields": {
+                "execution": {
+                  "rule": {
+                    "kind": "text"
+                  }
+                },
+                "kind": {
+                  "rule": {
+                    "kind": "literal",
+                    "values": [
+                      "standing"
+                    ]
+                  }
+                },
+                "revision": {
+                  "rule": {
+                    "kind": "revision"
+                  }
+                },
+                "standing": {
+                  "rule": {
+                    "fields": {
+                      "detached": {
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "call": {
+                                "rule": {
+                                  "kind": "positive-integer"
+                                }
+                              },
+                              "node": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "reference": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        }
+                      },
+                      "regions": {
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "call": {
+                                "optional": true,
+                                "rule": {
+                                  "kind": "positive-integer"
+                                }
+                              },
+                              "node": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "path": {
+                                "rule": {
+                                  "item": {
+                                    "kind": "count"
+                                  },
+                                  "kind": "array"
+                                }
+                              },
+                              "shares": {
+                                "optional": true,
+                                "rule": {
+                                  "item": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "unopened",
+                                      "open",
+                                      "withdrawing",
+                                      "returned",
+                                      "raised",
+                                      "withdrawn"
+                                    ]
+                                  },
+                                  "kind": "array"
+                                }
+                              },
+                              "walked": {
+                                "rule": {
+                                  "item": {
+                                    "fields": {
+                                      "exit": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "max": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "positive-integer"
+                                        }
+                                      },
+                                      "node": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "route": {
+                                        "rule": {
+                                          "kind": "count"
+                                        }
+                                      },
+                                      "times": {
+                                        "rule": {
+                                          "kind": "count"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  "kind": "array"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array",
+                          "nonempty": true
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  }
+                }
+              },
+              "kind": "object"
+            },
+            {
+              "fields": {
+                "kind": {
+                  "rule": {
+                    "kind": "literal",
+                    "values": [
+                      "changed"
+                    ]
+                  }
+                }
+              },
+              "kind": "object"
+            }
+          ]
+        },
+        "identity": "login",
+        "open": {
+          "fields": {
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "since": 2
+      }
+    },
     "operations": {
       "read-agent-definition": {
         "body": {
@@ -187,6 +365,503 @@
             "kind": "object"
           }
         }
+      },
+      "read-session-loop": {
+        "body": {
+          "fields": {
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "kind": "one-of",
+            "rules": [
+              {
+                "fields": {
+                  "execution": {
+                    "rule": {
+                      "kind": "text"
+                    }
+                  },
+                  "kind": {
+                    "rule": {
+                      "kind": "literal",
+                      "values": [
+                        "driven"
+                      ]
+                    }
+                  },
+                  "loop": {
+                    "rule": {
+                      "fields": {
+                        "attendance": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "attended",
+                              "unattended"
+                            ]
+                          }
+                        },
+                        "graph": {
+                          "rule": {
+                            "kind": "json"
+                          }
+                        },
+                        "pin": {
+                          "rule": {
+                            "kind": "one-of",
+                            "rules": [
+                              {
+                                "fields": {
+                                  "kind": {
+                                    "rule": {
+                                      "kind": "literal",
+                                      "values": [
+                                        "named"
+                                      ]
+                                    }
+                                  },
+                                  "name": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "version": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              {
+                                "fields": {
+                                  "digest": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "kind": {
+                                    "rule": {
+                                      "kind": "literal",
+                                      "values": [
+                                        "graph"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    }
+                  },
+                  "revision": {
+                    "rule": {
+                      "kind": "revision"
+                    }
+                  },
+                  "standing": {
+                    "rule": {
+                      "fields": {
+                        "detached": {
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "call": {
+                                  "rule": {
+                                    "kind": "positive-integer"
+                                  }
+                                },
+                                "node": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "reference": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          }
+                        },
+                        "regions": {
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "call": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "positive-integer"
+                                  }
+                                },
+                                "node": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "path": {
+                                  "rule": {
+                                    "item": {
+                                      "kind": "count"
+                                    },
+                                    "kind": "array"
+                                  }
+                                },
+                                "shares": {
+                                  "optional": true,
+                                  "rule": {
+                                    "item": {
+                                      "kind": "literal",
+                                      "values": [
+                                        "unopened",
+                                        "open",
+                                        "withdrawing",
+                                        "returned",
+                                        "raised",
+                                        "withdrawn"
+                                      ]
+                                    },
+                                    "kind": "array"
+                                  }
+                                },
+                                "walked": {
+                                  "rule": {
+                                    "item": {
+                                      "fields": {
+                                        "exit": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "max": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "positive-integer"
+                                          }
+                                        },
+                                        "node": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "route": {
+                                          "rule": {
+                                            "kind": "count"
+                                          }
+                                        },
+                                        "times": {
+                                          "rule": {
+                                            "kind": "count"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    "kind": "array"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array",
+                            "nonempty": true
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    }
+                  }
+                },
+                "kind": "object"
+              },
+              {
+                "fields": {
+                  "execution": {
+                    "rule": {
+                      "kind": "text"
+                    }
+                  },
+                  "kind": {
+                    "rule": {
+                      "kind": "literal",
+                      "values": [
+                        "undriven"
+                      ]
+                    }
+                  },
+                  "loop": {
+                    "rule": {
+                      "fields": {
+                        "attendance": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "attended",
+                              "unattended"
+                            ]
+                          }
+                        },
+                        "graph": {
+                          "rule": {
+                            "kind": "json"
+                          }
+                        },
+                        "pin": {
+                          "rule": {
+                            "kind": "one-of",
+                            "rules": [
+                              {
+                                "fields": {
+                                  "kind": {
+                                    "rule": {
+                                      "kind": "literal",
+                                      "values": [
+                                        "named"
+                                      ]
+                                    }
+                                  },
+                                  "name": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "version": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              {
+                                "fields": {
+                                  "digest": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "kind": {
+                                    "rule": {
+                                      "kind": "literal",
+                                      "values": [
+                                        "graph"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    }
+                  }
+                },
+                "kind": "object"
+              },
+              {
+                "fields": {
+                  "kind": {
+                    "rule": {
+                      "kind": "literal",
+                      "values": [
+                        "idle"
+                      ]
+                    }
+                  },
+                  "last": {
+                    "optional": true,
+                    "rule": {
+                      "fields": {
+                        "execution": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "standing": {
+                          "rule": {
+                            "fields": {
+                              "exits": {
+                                "rule": {
+                                  "item": {
+                                    "fields": {
+                                      "exit": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "node": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "times": {
+                                        "rule": {
+                                          "kind": "count"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  "kind": "array"
+                                }
+                              },
+                              "shares": {
+                                "rule": {
+                                  "item": {
+                                    "fields": {
+                                      "node": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "raised": {
+                                        "rule": {
+                                          "kind": "count"
+                                        }
+                                      },
+                                      "returned": {
+                                        "rule": {
+                                          "kind": "count"
+                                        }
+                                      },
+                                      "withdrawn": {
+                                        "rule": {
+                                          "kind": "count"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  "kind": "array"
+                                }
+                              },
+                              "stopped": {
+                                "rule": {
+                                  "item": {
+                                    "fields": {
+                                      "node": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "times": {
+                                        "rule": {
+                                          "kind": "count"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  "kind": "array"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    }
+                  },
+                  "next": {
+                    "rule": {
+                      "fields": {
+                        "graph": {
+                          "rule": {
+                            "kind": "json"
+                          }
+                        },
+                        "pin": {
+                          "rule": {
+                            "kind": "one-of",
+                            "rules": [
+                              {
+                                "fields": {
+                                  "kind": {
+                                    "rule": {
+                                      "kind": "literal",
+                                      "values": [
+                                        "named"
+                                      ]
+                                    }
+                                  },
+                                  "name": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "version": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              {
+                                "fields": {
+                                  "digest": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "kind": {
+                                    "rule": {
+                                      "kind": "literal",
+                                      "values": [
+                                        "graph"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    }
+                  }
+                },
+                "kind": "object"
+              }
+            ]
+          }
+        },
+        "since": 2
       }
     }
   }

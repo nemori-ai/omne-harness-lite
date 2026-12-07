@@ -227,6 +227,7 @@
 - `LoopDefinitionProblem` · `loop-definition.d.ts`
 - `LoopDefinitionRefusal` · `loop-definition.d.ts`
 - `LoopDefinitions` · `loop-ports.d.ts`
+- `LoopDetachedStanding` · `loop-standing.d.ts`
 - `LoopEffectTarget` · `loop-record-shape.d.ts`
 - `LoopExit` · `loop-graph.d.ts`
 - `LoopExitCount` · `loop-record-shape.d.ts`
@@ -286,14 +287,19 @@
 - `LoopRecordState` · `loop-record-shape.d.ts`
 - `LoopRecordView` · `loop-record-shape.d.ts`
 - `LoopRegion` · `loop-graph.d.ts`
+- `LoopRegionStanding` · `loop-standing.d.ts`
 - `LoopReturnNode` · `loop-graph.d.ts`
 - `LoopRoute` · `loop-graph.d.ts`
 - `LoopSelection` · `loop-ports.d.ts`
 - `LoopShareCount` · `loop-record-shape.d.ts`
+- `LoopShareStanding` · `loop-standing.d.ts`
 - `LoopSlot` · `loop-act.d.ts`
 - `LoopStanding` · `loop-fit.d.ts`
+- `LoopStandingObservation` · `loop-standing.d.ts`
+- `LoopStood` · `loop-standing.d.ts`
 - `LoopStopCount` · `loop-record-shape.d.ts`
 - `LoopVerdict` · `loop-act.d.ts`
+- `LoopWalked` · `loop-standing.d.ts`
 - `LoopWay` · `loop-graph.d.ts`
 - `Material` · `passages.d.ts`
 - `MaterialDescription` · `passages.d.ts`
@@ -1347,6 +1353,7 @@ import type { LoopAttendance } from './loop-unattended.ts';
 import type { LoopCallAnswer, LoopClosing, LoopData } from './loop-record-shape.ts';
 import type { Access, Adoption, AgentExecutionId, AgentInstanceId, AgentInstant, AgentOperationId, AgentRegistrationId, Authority, ConsumptionId, DurableEvidence, ExecutionAttachmentId, ExecutionRevision, InputId, PassageId } from './identity.ts';
 import type { AgentJournalEntry } from './receiving.ts';
+import type { LoopStandingObservation } from './loop-standing.ts';
 export type ExecutionState = Readonly<{
     kind: 'reconciling' | 'advancing';
 }> | Readonly<{
@@ -1601,6 +1608,10 @@ export interface AgentHandle<P> {
     observe(input: Access<P> & Readonly<{
         signal: AbortSignal;
     }>): AsyncIterable<AgentObservation>;
+    standing?(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        signal: AbortSignal;
+    }>): AsyncIterable<LoopStandingObservation>;
 }
 export interface AgentDirectory<P> {
     resolve(input: Access<P> & Readonly<{
@@ -2211,6 +2222,7 @@ export type * from './loop-act.ts';
 export type * from './loop-record-rules.ts';
 export type * from './loop-record.ts';
 export type * from './loop-outcome.ts';
+export type * from './loop-standing.ts';
 export { loopConclusion } from './loop-outcome.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
@@ -3964,6 +3976,47 @@ export declare function loopObligations(view: LoopRecordView): readonly LoopObli
 export declare function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[];
 export declare function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[];
 export declare function answersAtOnce(target: LoopEffectTarget): target is LoopAtOnceTarget;
+```
+
+## 声明文件 `loop-standing.d.ts`
+
+```ts
+import type { ExecutionRevision } from './identity.ts';
+export type LoopWalked = Readonly<{
+    node: string;
+    exit: string;
+    route: number;
+    times: number;
+    max: number | null;
+}>;
+export type LoopRegionStanding = Readonly<{
+    node: string;
+    call: number | null;
+    walked: readonly LoopWalked[];
+    shares: readonly LoopShareStanding[] | null;
+}>;
+export type LoopShareStanding = 'unopened' | 'returned' | 'raised' | 'withdrawn' | (LoopRegionStanding & Readonly<{
+    withdrawn: boolean;
+}>);
+export type LoopDetachedStanding = Readonly<{
+    node: string;
+    call: number;
+    reference: string;
+}>;
+export type LoopStood = Readonly<{
+    revision: ExecutionRevision;
+    root: LoopRegionStanding;
+    detached: readonly LoopDetachedStanding[];
+}>;
+export type LoopStandingObservation = Readonly<{
+    kind: 'standing';
+    value: LoopStood;
+}> | Readonly<{
+    kind: 'absent';
+}> | Readonly<{
+    kind: 'ended';
+    reason: 'closed' | 'denied' | 'retired' | 'unavailable';
+}>;
 ```
 
 ## 声明文件 `loop-unattended.d.ts`

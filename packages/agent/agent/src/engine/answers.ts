@@ -1,6 +1,7 @@
 import type {
   Failure,
   LoopData,
+  LoopFinalStanding,
   LoopNamedCall,
   LoopRecordRead,
   LoopRecordView,
@@ -10,10 +11,16 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import type { LoopDrive } from './drive.ts'
+import type { LoopFolded } from './graph-decider.ts'
+import type { Wake } from './loop-request.ts'
 import { modelAnswer, modelResultOf } from './model-call.ts'
 import type { ModelResult } from '../model-result.ts'
 import { toolAnswer } from './reading.ts'
 import { namedCallAt } from './requests.ts'
+
+const foldedOf = ({ revision }: LoopRecordRead, { fed, calls }: LoopRecordView): LoopFolded => {
+  return { revision, fed, calls }
+}
 
 /** What the decider hears of each call the record fed, read once a drive and kept: inline, or from what was received. */
 export class Answers<P, B extends ContentBlock> {
@@ -53,6 +60,21 @@ export class Answers<P, B extends ContentBlock> {
       this.known.set(entry.call, value.ok)
     }
     return succeed(this.known)
+  }
+
+  async wake(read: LoopRecordRead, view: LoopRecordView): Promise<Outcome<Wake, Failure>> {
+    const answers = await this.of(read, view)
+    if ('failure' in answers) return answers
+    return succeed(this.host.decider.wake(foldedOf(read, view), answers.ok))
+  }
+
+  async standingAtEnd(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+  ): Promise<Outcome<LoopFinalStanding, Failure>> {
+    const answers = await this.of(read, view)
+    if ('failure' in answers) return answers
+    return succeed(this.host.decider.standingAfter(foldedOf(read, view), answers.ok))
   }
 
   private named(call: number, named: LoopNamedCall, result: ModelResult): LoopData {

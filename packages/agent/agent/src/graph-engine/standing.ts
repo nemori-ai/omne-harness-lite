@@ -5,33 +5,13 @@ import {
   type LoopFinalStanding,
   type LoopGraph,
   type LoopRegion,
+  type LoopRegionStanding,
   type LoopShareCount,
+  type LoopShareStanding,
   type LoopStopCount,
+  type LoopWalked,
 } from '@omne-harness/agent-contract'
 import { mapAt, type LoopEngineState, type LoopRegionState } from './state.ts'
-
-export type LoopWalked = Readonly<{
-  node: string
-  exit: string
-  route: number
-  times: number
-  max: number | null
-}>
-
-/** Where a region stands: its node, the call it waits for, how often each bounded route was walked, and its shares. */
-export type LoopStanding = Readonly<{
-  node: string
-  call: number | null
-  walked: readonly LoopWalked[]
-  shares: readonly LoopShareStanding[] | null
-}>
-
-export type LoopShareStanding =
-  | 'unopened'
-  | 'returned'
-  | 'raised'
-  | 'withdrawn'
-  | (LoopStanding & Readonly<{ withdrawn: boolean }>)
 
 function walkedOf(graph: LoopRegion, walked: LoopRegionState['walked']): LoopWalked[] {
   return Object.entries(graph.nodes).flatMap(([node, written]) =>
@@ -48,7 +28,7 @@ function walkedOf(graph: LoopRegion, walked: LoopRegionState['walked']): LoopWal
 function regionStanding(
   graph: LoopRegion,
   { node, walked, waiting }: LoopRegionState,
-): LoopStanding {
+): LoopRegionStanding {
   const call = waiting.for === 'call' ? waiting.call : null
   if (waiting.for !== 'shares') return { node, call, walked: walkedOf(graph, walked), shares: null }
   const map = mapAt(graph, node)
@@ -102,6 +82,6 @@ export function finalStanding(
 }
 
 /** Where the execution stands on the graph, computed from its state alone. */
-export function standing(graph: LoopGraph, state: LoopEngineState): LoopStanding {
+export function standing(graph: LoopGraph, state: LoopEngineState): LoopRegionStanding {
   return regionStanding(graph, state.root)
 }

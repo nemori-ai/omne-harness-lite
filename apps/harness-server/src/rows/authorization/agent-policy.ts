@@ -11,6 +11,9 @@ const RECORD_ADAPTER_UNKNOWN = '长期执行记录适配器的主体未写明，
 const HOST_DUTY = 'AU-12 `agent-instance-*` 行，AGI §3.3 第 4 步、§3.4，候选 P-1 (a)'
 const COMPACTION_DUTY =
   'packages/agent/SPEC.md#上下文压缩服务：四操作独立核验；会话工作主体代租户调用，采用另核推进资格'
+const STANDING_READ =
+  'packages/agent/SPEC.md 端口表「环图与站位的读取」：调用方是客户端，经 Agent 的接入插件；登录代本租户行事，只核租户'
+const STANDING = row(member(STANDING_READ), deny(CALLER_UNKNOWN), deny(OUTSIDE_MATRIX))
 const COMPACTION = row(deny(NO_SOURCE), member(COMPACTION_DUTY), deny(OUTSIDE_MATRIX))
 
 export const AGENT_POLICY = Object.freeze({
@@ -36,13 +39,13 @@ export const AGENT_POLICY = Object.freeze({
     ),
     deny(OUTSIDE_MATRIX),
   ),
-  observe: row(deny(NO_SOURCE), deny(CALLER_UNKNOWN), deny(OUTSIDE_MATRIX)),
+  observe: STANDING,
   resolve: row(
     deny(NO_SOURCE),
     member('AD-14 表 `invoke`「`agentInstances.resolve`」，AGI §3.6'),
     deny(OUTSIDE_MATRIX),
   ),
-  connect: row(deny(NO_SOURCE), deny(CALLER_UNKNOWN), deny(OUTSIDE_MATRIX)),
+  connect: STANDING,
   reserve: row(
     deny(NO_SOURCE),
     member(
