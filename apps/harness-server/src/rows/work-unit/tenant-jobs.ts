@@ -143,8 +143,9 @@ export async function beatTenantJobs(ports: TenantJobPorts): Promise<TenantJobBe
   let stopped = 0
   for (const [mark, running] of ports.running) {
     if (wanted.has(mark)) continue
+    if (!(await stopOf(running, ports.warn))) continue
     ports.running.delete(mark)
-    if (await stopOf(running, ports.warn)) stopped += 1
+    stopped += 1
     ports.log(`tenant job stopped: tenant=${textOf(running.tenant)}`)
   }
   let started = 0

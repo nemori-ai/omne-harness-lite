@@ -140,6 +140,33 @@ describe('the beat of the tenant jobs', () => {
     expect(held.warned).toEqual([`tenant job failed: job=broken tenant=${tenantText('1')}`])
   })
 
+  it('keeps a job whose stop failed, says so, and stops it once the stop works', async () => {
+    let fails = true
+    const stops: TenantId[] = []
+    let where: 'held' | 'elsewhere' = 'held'
+    const held = ports({
+      jobs: [
+        job('media-sweep', tenant => () => {
+          if (fails) throw new Error('still busy')
+          stops.push(tenant)
+        }),
+      ],
+      tenants: [A],
+      holds: () => where,
+    })
+    await held.beat()
+    where = 'elsewhere'
+    const first = await held.beat()
+    expect(stops).toEqual([])
+    expect(first).toMatchObject({ stopped: 0 })
+    expect(held.warned).toEqual([`tenant job stop failed: tenant=${tenantText('1')}`])
+    expect(held.lines.filter(line => line.startsWith('tenant job stopped'))).toEqual([])
+    fails = false
+    const second = await held.beat()
+    expect(stops).toEqual([A])
+    expect(second).toMatchObject({ stopped: 1 })
+  })
+
   it('starts nothing while the unit gate cannot answer where the unit is', async () => {
     const starts: TenantId[] = []
     const held = ports({
