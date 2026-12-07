@@ -58,6 +58,15 @@ describe('read-session-loop, in the fixed order of an access handler (C402)', ()
     },
   )
 
+  it('throws on a tenant that the identity parser did not make, before anything is asked', async () => {
+    const w = loopWorld()
+    const forged = { ...openOf(), tenant: { organization: 'org_x', account: 'acc_x' } }
+    const call = { principal: {}, messageId: 'm-1', signal: new AbortController().signal }
+    const read = contributionOf(w).operations['read-session-loop']
+    await expect(read(call as never, forged as never)).rejects.toThrow('not a minted TenantId')
+    expect([w.actedFor, w.asked]).toEqual([[], []])
+  })
+
   it('without the loops the answer is basis-unavailable', async () => {
     const w = loopWorld()
     w.state.present = false
@@ -138,6 +147,16 @@ describe('observe-session-loop: frames (C401, AG-56)', () => {
     w.listener().changed()
     expect((await frames.next()).value).toEqual(CHANGED)
     expect((await frames.next()).value).toEqual(stands('exec-1', 3))
+  })
+
+  it('wakes a subscriber that waits when the basis changes and nothing else comes', async () => {
+    const w = loopWorld()
+    const frames = await watching(w)
+    await frames.next()
+    const next = frames.next()
+    await settle()
+    w.listener().changed()
+    expect((await next).value).toEqual(CHANGED)
   })
 
   it('shows only the last of the standings that came between two frames', async () => {

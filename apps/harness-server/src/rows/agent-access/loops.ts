@@ -7,6 +7,7 @@ import {
   type AgentDirectory,
   type AgentExecutionId,
   type AgentInstanceId,
+  type LoopStandingObservation,
   type LoopStood,
 } from '@omne-harness/agent-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -165,23 +166,30 @@ function watchOf(ports: LoopsPorts, { workOf, shownBy }: Reads): SessionLoops['w
       const stream = await shownBy(at, pinned.ok.instance, execution, mine.signal)
       if (stopped || open !== execution || following !== null || stream === null) return
       following = mine
-      let seen = false
-      void (async () => {
-        for await (const shown of stream) {
-          if (mine.signal.aborted) return
-          const frame = shown.kind === 'standing' ? standingFrame(execution, shown.value) : null
-          if (frame !== null) {
-            seen = true
-            listener.stands(frame)
-          } else if (seen || shown.kind === 'ended') {
-            if (following === mine) letGo()
-            listener.changed()
-            return
-          }
-        }
-      })().catch(() => {
+      const left = (): void => {
         if (following === mine) letGo()
-      })
+      }
+      void passOn(execution, stream, mine.signal).then(lost => {
+        left()
+        if (lost) listener.changed()
+      }, left)
+    }
+    // Passes each standing on until the instance stops showing one it showed, or ends what it shows: then the basis changed.
+    async function passOn(
+      execution: AgentExecutionId,
+      stream: AsyncIterable<LoopStandingObservation>,
+      signal: AbortSignal,
+    ): Promise<boolean> {
+      let seen = false
+      for await (const shown of stream) {
+        if (signal.aborted) return false
+        const frame = shown.kind === 'standing' ? standingFrame(execution, shown.value) : null
+        if (frame === null && (seen || shown.kind === 'ended')) return true
+        if (frame === null) continue
+        seen = true
+        listener.stands(frame)
+      }
+      return false
     }
     async function look(kinds: readonly string[]): Promise<void> {
       if (stopped) return

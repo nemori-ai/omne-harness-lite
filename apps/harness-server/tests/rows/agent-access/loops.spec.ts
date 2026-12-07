@@ -12,7 +12,8 @@ import { describe, expect, it } from 'vitest'
 import { createSessionLoops, type LoopsPorts } from '../../../src/rows/agent-access/loops.ts'
 import {
   finalStandingBody,
-  keptStanding,
+  jsonOf,
+  standingKept,
   standingBody,
   standingFrame,
 } from '../../../src/rows/agent-access/loop-shapes.ts'
@@ -58,7 +59,7 @@ const ended = (run: string, execution: string) => ({
 // The ports of the row over doubles: what each answers is in `state`, what each was asked in `asked`.
 function world() {
   const asked: unknown[] = []
-  const queue: LoopStandingObservation[] = []
+  const shown: { now: LoopStandingObservation } = { now: { kind: 'absent' } }
   const signals: AbortSignal[] = []
   const commits = new Set<(kinds: readonly string[]) => void>()
   let wake: (() => void) | null = null
@@ -73,6 +74,7 @@ function world() {
     record: succeed({ entries: adopted(), lastAttachment: { instance: INSTANCE } }) as unknown,
     route: 'live' as 'live' | 'mute' | 'no-live-route' | 'failure',
     kept: FINAL as unknown,
+    deaf: false,
   }
   const handle = {
     instance: INSTANCE,
@@ -80,12 +82,14 @@ function world() {
     standing: (input: { execution: string; signal: AbortSignal }) => {
       signals.push(input.signal)
       asked.push({ standing: input.execution })
+      // As the slot of a runtime shows it: what there is now at once, then each change.
       return (async function* (): AsyncGenerator<LoopStandingObservation> {
-        yield queue.shift() ?? { kind: 'absent' }
-        while (!input.signal.aborted) {
-          const next = queue.shift()
-          if (next !== undefined) yield next
-          else
+        let last: LoopStandingObservation | null = null
+        while (state.deaf || !input.signal.aborted) {
+          if (shown.now !== last) {
+            last = shown.now
+            yield last
+          } else
             await new Promise<void>(resolve => {
               wake = resolve
               input.signal.addEventListener('abort', () => resolve(), { once: true })
@@ -140,7 +144,7 @@ function world() {
     signals,
     loops: createSessionLoops(ports),
     shows(item: LoopStandingObservation) {
-      queue.push(item)
+      shown.now = item
       wake?.()
     },
     async commit(...kinds: string[]) {
@@ -207,6 +211,8 @@ describe('the standing and the pin in the shape of the protocol', () => {
 
   it('reads the standing an execution ended on as Session kept it, and nothing that is not that shape', () => {
     expect(finalStandingBody(FINAL)).toEqual(FINAL)
+    const noisy = { ...FINAL, exits: [{ ...FINAL.exits[0], note: 'x' }], more: 1 }
+    expect(finalStandingBody(noisy)).toEqual(FINAL)
     expect(finalStandingBody({ exits: [], shares: [], stopped: [] })).toEqual({
       exits: [],
       shares: [],
@@ -223,6 +229,8 @@ describe('the standing and the pin in the shape of the protocol', () => {
       { ...FINAL, exits: [{ node: 3, exit: 'taken', times: 1 }] },
       { ...FINAL, shares: [{ node: 'fan', returned: 1, raised: 0.5, withdrawn: 1 }] },
       { ...FINAL, shares: [{ node: 'fan', returned: 1, raised: 0 }] },
+      { ...FINAL, shares: 'none' },
+      { ...FINAL, stopped: ['model'] },
       { ...FINAL, stopped: [{ node: '', times: 1 }] },
       { ...FINAL, stopped: [{ node: 'model', times: '1' }] },
     ])
@@ -231,16 +239,32 @@ describe('the standing and the pin in the shape of the protocol', () => {
 })
 
 describe('the standing a run ended on, off the history of its session', () => {
+  const page = (...entries: readonly (readonly [string, unknown])[]) =>
+    entries.map(([kind, payload]) => ({ kind, payload: jsonOf(payload) }))
+
   it('is on the terminal entry of the run, or noted on the history for the run; an entry of another run or kind holds none', () => {
     const terminal = { terminal: { run: 'run-1' }, end: { standing: FINAL } }
-    expect(keptStanding('run.terminal', terminal, 'run-1')).toBe(FINAL)
-    expect(keptStanding('run.terminal', terminal, 'run-2')).toBeUndefined()
-    expect(keptStanding('run.terminal', { terminal: { run: 'run-1' } }, 'run-1')).toBeUndefined()
+    expect(standingKept(page(['run.terminal', terminal]), 'run-1')).toEqual(FINAL)
+    expect(standingKept(page(['run.terminal', terminal]), 'run-2')).toBeNull()
+    expect(standingKept(page(['run.terminal', { terminal: { run: 'run-1' } }]), 'run-1')).toBeNull()
     const noted = { run: 'run-1', terminal: { run: 'run-9' }, standing: FINAL }
-    expect(keptStanding('history.annotated', noted, 'run-1')).toBe(FINAL)
-    expect(keptStanding('history.annotated', noted, 'run-9')).toBeUndefined()
-    expect(keptStanding('message.delivered', noted, 'run-1')).toBeUndefined()
-    expect(keptStanding('run.terminal', null, 'run-1')).toBeUndefined()
+    expect(standingKept(page(['history.annotated', noted]), 'run-1')).toEqual(FINAL)
+    expect(standingKept(page(['history.annotated', noted]), 'run-9')).toBeNull()
+    expect(standingKept(page(['message.delivered', noted]), 'run-1')).toBeNull()
+    expect(standingKept(page(['run.terminal', null]), 'run-1')).toBeNull()
+  })
+
+  it('is the first one the page holds for the run, read from its newest entry back', () => {
+    const older = { run: 'run-1', standing: { ...FINAL, stopped: [] } }
+    const newer = { terminal: { run: 'run-1' }, end: { standing: FINAL } }
+    const other = { terminal: { run: 'run-2' }, end: { standing: { exits: [] } } }
+    const entries = page(
+      ['run.terminal', other],
+      ['run.terminal', newer],
+      ['history.annotated', older],
+    )
+    expect(standingKept(entries, 'run-1')).toEqual(FINAL)
+    expect(standingKept([], 'run-1')).toBeNull()
   })
 })
 
@@ -437,12 +461,13 @@ describe('watching the loop of a session (C401, AG-56)', () => {
       'run.started',
       'run.attempt-started',
       'run.attempt-exited',
+      'run.attempt-released',
       'run.terminal',
       'history.annotated',
       'session.declaration-adopted',
     ])
       await w.commit('message.delivered', kind)
-    expect(l.heard.slice(1)).toEqual(Array.from({ length: 6 }, () => 'changed'))
+    expect(l.heard.slice(1)).toEqual(Array.from({ length: 7 }, () => 'changed'))
     expect(w.count('connect')).toBe(1)
   })
 
@@ -488,6 +513,17 @@ describe('watching the loop of a session (C401, AG-56)', () => {
     },
   )
 
+  it('shows a watch opened later where the execution stands now, with no commit and no change: reading again after a break is the present (C403)', async () => {
+    const w = world()
+    const first = await watching(w)
+    w.shows({ kind: 'standing', value: stood('3') })
+    await settle()
+    first.stop()
+    const again = await watching(w)
+    expect(again.heard).toEqual([['exec-1', '3']])
+    expect(await w.loops.read(AT)).toMatchObject({ loop: { kind: 'driven', revision: '3' } })
+  })
+
   it('says the basis changed once the record of the open execution reads after it did not: Session opens a run before Agent opens its record', async () => {
     const w = world()
     const kept = w.state.record
@@ -523,6 +559,7 @@ describe('watching the loop of a session (C401, AG-56)', () => {
     expect(w.signals.map(signal => signal.aborted)).toEqual([true])
     await w.commit('message.delivered')
     expect(w.count('connect')).toBe(1)
+    w.shows({ kind: 'absent' })
     w.state.work = succeed({ run: active('exec-2'), definition: { adopted: DEFINITION } })
     await w.commit('run.started')
     w.shows({ kind: 'standing', value: stood('1') })
@@ -542,6 +579,20 @@ describe('watching the loop of a session (C401, AG-56)', () => {
     w.shows({ kind: 'standing', value: stood('4') })
     await settle()
     expect(l.heard).toEqual([['exec-1', '3']])
+  })
+
+  it('says nothing more once it stopped, also of an instance that goes on showing after it was let go of', async () => {
+    const w = world()
+    w.state.deaf = true
+    const l = await watching(w)
+    w.shows({ kind: 'standing', value: stood('3') })
+    await settle()
+    l.stop()
+    w.shows({ kind: 'standing', value: stood('4') })
+    await settle()
+    expect(l.heard).toEqual([['exec-1', '3']])
+    w.state.deaf = false
+    w.shows({ kind: 'absent' })
   })
 
   it('closes when the work of the session can no longer be read at a commit that changes the basis', async () => {

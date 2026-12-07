@@ -15,7 +15,6 @@ import {
   agentLoopJournalKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
-import { writeJsonText } from '@omne-harness/json-text'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { SessionId } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
@@ -29,7 +28,7 @@ import {
 } from '../agent-adoptions/definition-mappings.ts'
 import { HELD_DEFINITION_OWNER } from '../agent-adoptions/held-definitions.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
-import { jsonOf, keptStanding } from './loop-shapes.ts'
+import { jsonOf, standingKept } from './loop-shapes.ts'
 import { createSessionLoops, type LoopsPorts } from './loops.ts'
 
 function principalsOf(ctx: Context): AgentPrincipals {
@@ -117,12 +116,7 @@ function heldOf(ctx: Context): Held {
         direction: 'backward',
         pageBytes: STANDING_PAGE_BYTES,
       })
-      if (page === undefined || !('ok' in page)) return null
-      for (const { kind, payload } of page.ok.entries) {
-        const standing = keptStanding(kind, JSON.parse(writeJsonText(payload)), run)
-        if (standing !== undefined) return standing
-      }
-      return null
+      return page === undefined || !('ok' in page) ? null : standingKept(page.ok.entries, run)
     },
     commits(tenant, session, heard) {
       const key = keyOf(tenant, session)

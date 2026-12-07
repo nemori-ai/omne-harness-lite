@@ -45,7 +45,7 @@ const TWO: LoopData = {
 }
 
 describe('where an execution stands, as the instance that drives it shows it (AG-56)', () => {
-  it('shows a share that ended while another still runs, though the drive writes nothing after it folded that answer; revisions only rise; absent once the drive left', async () => {
+  it('shows a share that ended while another still runs, though the drive writes nothing after it folded that answer, under the revision the record is at; revisions only rise; absent once the drive left', async () => {
     const hold = Promise.withResolvers<void>()
     const w = await openLoop(worlds, TWO, {
       model: () => ({ parts: [replyText('said', 'said')], reason: 'stop' }),
@@ -93,7 +93,7 @@ describe('where an execution stands, as the instance that drives it shows it (AG
       withdrawn: false,
     })
     const settledAt = ok(await loopJournal(w).loadLoop({ ...w.agentAccess, execution })).revision
-    expect(BigInt(last.value.revision)).toBeLessThanOrEqual(BigInt(settledAt))
+    expect(last.value.revision).toBe(settledAt)
 
     hold.resolve()
     await w.until(() => w.endedRuns().length === 1, 30_000)

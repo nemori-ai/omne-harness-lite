@@ -1,6 +1,11 @@
 import type { LoopRegionStanding, LoopShareStanding, LoopStood } from '@omne-harness/agent-contract'
 import type { LoopStandingFrame, SessionLoopRead } from '@omne-harness/agent-access'
-import { readJsonText, type JsonLimits, type JsonValue } from '@omne-harness/json-text'
+import {
+  readJsonText,
+  writeJsonText,
+  type JsonLimits,
+  type JsonValue,
+} from '@omne-harness/json-text'
 
 const LIMITS: JsonLimits = {
   maxBytes: 4_000_000,
@@ -11,7 +16,6 @@ const LIMITS: JsonLimits = {
   maxNumberLength: 100,
 }
 
-/** A value of the domain as the JSON value the protocol carries. */
 export function jsonOf(value: unknown): JsonValue {
   const read = readJsonText(JSON.stringify(value), LIMITS)
   if (read.kind !== 'ok') throw new Error('agent-access: a value is not JSON within the limits')
@@ -67,38 +71,38 @@ export function pinBody(pin: Pin): LoopPinBody {
 const isCount = (value: unknown): value is number =>
   Number.isSafeInteger(value) && Number(value) >= 0
 const isName = (value: unknown): value is string => typeof value === 'string' && value !== ''
-const rowsOf = (value: unknown): Record<string, unknown>[] | null =>
-  Array.isArray(value) && value.every(item => typeof item === 'object' && item !== null)
-    ? (value as Record<string, unknown>[])
-    : null
+type Checks<K extends string> = Readonly<Record<K, (value: unknown) => boolean>>
+
+// The rows of one count of a final standing, each with exactly the checked members; null when a row fails a check.
+function rowsOf<K extends string>(value: unknown, checks: Checks<K>): Record<K, never>[] | null {
+  if (!Array.isArray(value)) return null
+  const keys = Object.keys(checks) as K[]
+  const rows = value.map((row: unknown) => {
+    const members = (typeof row === 'object' && row !== null ? row : {}) as Record<K, never>
+    if (!keys.every(key => checks[key](members[key]))) return null
+    return Object.fromEntries(keys.map(key => [key, members[key]])) as Record<K, never>
+  })
+  return rows.every(row => row !== null) ? rows : null
+}
 
 /** The standing an execution ended on, as Session kept it, in the shape of the protocol; null when it is not that shape. */
 export function finalStandingBody(kept: unknown): LoopFinalStandingBody | null {
   if (typeof kept !== 'object' || kept === null) return null
   const { exits, shares, stopped } = kept as Record<string, unknown>
-  const [left, ended, held] = [rowsOf(exits), rowsOf(shares), rowsOf(stopped)]
+  const left = rowsOf(exits, { node: isName, exit: isName, times: isCount })
+  const ended = rowsOf(shares, {
+    node: isName,
+    returned: isCount,
+    raised: isCount,
+    withdrawn: isCount,
+  })
+  const held = rowsOf(stopped, { node: isName, times: isCount })
   if (left === null || ended === null || held === null) return null
-  const body: LoopFinalStandingBody = { exits: [], shares: [], stopped: [] }
-  const out = body as {
-    -readonly [K in keyof LoopFinalStandingBody]: LoopFinalStandingBody[K][number][]
-  }
-  for (const { node, exit, times } of left) {
-    if (!isName(node) || !isName(exit) || !isCount(times)) return null
-    out.exits.push({ node, exit, times })
-  }
-  for (const { node, returned, raised, withdrawn } of ended) {
-    if (!isName(node) || !isCount(returned) || !isCount(raised) || !isCount(withdrawn)) return null
-    out.shares.push({ node, returned, raised, withdrawn })
-  }
-  for (const { node, times } of held) {
-    if (!isName(node) || !isCount(times)) return null
-    out.stopped.push({ node, times })
-  }
-  return body
+  return { exits: left, shares: ended, stopped: held }
 }
 
-/** The standing a run ended on, off one history entry: on its terminal entry, or noted on the history once a cancelled run settled. */
-export function keptStanding(kind: string, payload: unknown, run: string): unknown {
+// The standing a run ended on, off one history entry: on its terminal entry, or noted on the history once a cancelled run settled.
+function keptStanding(kind: string, payload: unknown, run: string): unknown {
   const entry = (typeof payload === 'object' && payload !== null ? payload : {}) as {
     run?: unknown
     standing?: unknown
@@ -107,4 +111,15 @@ export function keptStanding(kind: string, payload: unknown, run: string): unkno
   }
   if (kind === 'run.terminal') return entry.terminal?.run === run ? entry.end?.standing : undefined
   return kind === 'history.annotated' && entry.run === run ? entry.standing : undefined
+}
+
+type Kept = Readonly<{ kind: string; payload: JsonValue }>
+
+/** The standing a run ended on, off a page of the history of its session; null when the page holds none. */
+export function standingKept(entries: readonly Kept[], run: string): unknown {
+  for (const { kind, payload } of entries) {
+    const standing = keptStanding(kind, JSON.parse(writeJsonText(payload)), run)
+    if (standing !== undefined) return standing
+  }
+  return null
 }
