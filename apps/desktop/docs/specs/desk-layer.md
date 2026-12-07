@@ -12,7 +12,7 @@
 | 桌面层的页面（`src/page/desk/`，构建的第三个入口 `desk.html`） | 照一幕、用交给它的投影画；把落在它身上的指针与键报给外壳；把它要接指针的矩形报给主进程     | 任何事实，也不自己算改动。它没了，形回到座位上 |
 | 主进程（`src/main/desk-window.ts`、`device-figure.ts`）        | 桌面层的窗口；租约；本机的事实                                                             | 形在哪；说给谁                                 |
 
-主进程里只有 `desk-window.ts` 导入 `electron`（它是主进程里第六个导入它的文件）；`device-figure.ts` 不导入，窗口经一个接口交给它，换成替身就能测，和 `device-screen.ts` 同一种写法。
+主进程里只有 `desk-window.ts` 导入 `electron`；`device-figure.ts` 不导入，窗口经一个接口交给它，换成替身就能测，和 `device-screen.ts` 同一种写法。
 
 通道四条：外壳与主进程之间是 `/device/figure` 下的路由；外壳与桌面层的页面之间是同源同分区两个页面之间的 `BroadcastChannel`（名字 `omne.figure`）；桌面层的页面只向主进程报 `hot`；桌面层的页面向同源的 `/bridge/plugins/` 取投影里列的模块，与样式和画法指到的图。
 
