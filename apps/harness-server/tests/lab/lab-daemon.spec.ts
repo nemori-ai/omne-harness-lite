@@ -330,4 +330,90 @@ describe('the lab assembly under the daemon profile', () => {
       expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
     },
   )
+
+  it(
+    'runs a tenant-wide job on one worker only when two workers serve the tenant',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const home = join(root, 'home-jobs')
+      const workspace = join(root, 'workspace-jobs')
+      mkdirSync(workspace, { recursive: true })
+      writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
+      const script = join(root, 'script-jobs.json')
+      writeFileSync(script, JSON.stringify({ steps: [] }))
+      const distribution = join(root, 'jobs.distribution.json')
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 2 }))
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
+      let gone: number | null | undefined
+      void serving.ended.then(code => (gone = code))
+      await until(
+        () => {
+          if (gone !== undefined)
+            throw new Error(
+              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+            )
+          return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
+        },
+        'the lab daemon to accept',
+        120_000,
+      )
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, 'omne-jobs'), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'jobs'])).status).toBe(0)
+      const created = await omne(['create-session', '--definition', 'coding'])
+      const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+      expect(session, created.stdout + created.stderr).not.toBe('')
+
+      const runs = () =>
+        linesOf(serving.out(), 'child-record').flatMap(line => {
+          const record = line['record'] as
+            | (Record<string, unknown> & { fields?: { text?: unknown } })
+            | undefined
+          if (
+            record?.['kind'] !== 'telemetry' ||
+            record['signal'] !== 'log' ||
+            record['component'] !== 'work-unit'
+          )
+            return []
+          const text = typeof record.fields?.text === 'string' ? record.fields.text : ''
+          return text.startsWith('tenant job ran: job=media-sweep')
+            ? [{ slot: line['slot'], text }]
+            : []
+        })
+      const tenantOf = (line: { text: string }) => /tenant=([^\s]+)/u.exec(line.text)?.[1] ?? ''
+      // A beat that comes after the tenant exists, on every worker at once.
+      serving.child.stdin?.write('skip 10m\n')
+      await until(() => runs().length > 0, 'the tenant job to run', 90_000)
+      await new Promise(done => setTimeout(done, 5_000))
+      const seen = runs()
+      const tenants = new Set(seen.map(tenantOf))
+      expect(tenants.size).toBeGreaterThan(0)
+      const counts = new Map<string, number>()
+      for (const tenant of seen.map(tenantOf)) counts.set(tenant, (counts.get(tenant) ?? 0) + 1)
+      expect([...counts.entries()].filter(([, count]) => count !== 1)).toEqual([])
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
 })

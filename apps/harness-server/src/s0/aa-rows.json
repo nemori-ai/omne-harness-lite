@@ -27,6 +27,7 @@
     "media-image",
     "media",
     "media-storage-local",
+    "work-unit",
     "media-sweep",
     "media-intake",
     "media-model-source",
@@ -232,6 +233,13 @@
         "storage",
         "tenantDomainLookup",
         "tenantDomainRegistration"
+      ]
+    },
+    {
+      "row": "work-unit",
+      "names": [
+        "storage",
+        "tenantDomainScannerPrincipal"
       ]
     },
     {

@@ -55,7 +55,8 @@
 | `media-image` | 应用成员的行：把 `@omne-harness/media-image` 的 `createImageCodec` 绑成媒体的图像服务，底下是执行环境的有界图像成员 | `mediaImage` | 无 | 无 | `maxWidth`、`maxHeight`、`maxDecodedBytes`、`concurrency`，都有缺省值 |
 | `media` | `@omne-harness/media` 的 `./cordis`：保管服务 `createMediaPlugin`；`@omne-harness/media-cordis-contract` 的 `mediaStoresPlugin`（点 `media.stores`，关）与 `mediaEnginesPlugin`（点 `media.engines`，开，按转换的租户读）。「备好表示」每次现取转换件定义的端口 `mediaConverterDefinitions` 与引擎：端口不在答依据不可用，引擎不在答引擎不可用；时限的计时用装配的时间源。存放按名字每次调用现取：`writeTo` 指的存放不在时，开始上传与存入答依据不可用 | `mediaStores`、`mediaEngines`、`media` | `dynamis`、`mediaIndex`、`mediaImage` | 登记表里的存放 | `writeTo`、`maxBytes`（按模态）、`partBytes`、`uploadTtlMs`、`stagingTtlMs`、`variantCacheBytes`、`conversion`（转换的时限、排队上限、文字兜底的行内界线），都有缺省值 |
 | `media-storage-local` | 应用成员的行：向 `mediaStores` 登记 `@omne-harness/media-storage-local` 的本机文件存放，名字 `local`；行卸载时登记撤回 | 无公开服务 | `mediaStores`、`storageSync` | 无 | `root`：绝对路径，本机档由运维者层给成状态目录下的 `media` |
-| `media-sweep` | 媒体的维护行：启动时与之后每个节拍，枚举有事务域的租户，逐个调 `media` 的 `custody.sweep`（到期的先标记删除，再接着删停在删除中的对象），一个节拍没跑完不起下一个 | 无公开服务 | `media`、`tenantDomains`、`tenantDomainScannerPrincipal` | 无 | `intervalMs`、`limit`，都有缺省值；批量 1–1000 |
+| `work-unit` | 租户作业的宿主行：声明拓展点 `work-unit.tenant-jobs`，别的行把自己的作业登记上来；每到节拍枚举有事务域的租户，对每个租户向存储问租户单元在不在本进程，在的才跑该租户的作业，作业按各自的 `intervalMs` 到期才再跑，一个节拍没跑完不起下一个。每个作业每次跑过写一行 `tenant job ran` | `tenantJobs` | `storage`、`tenantDomains`、`tenantDomainScannerPrincipal`、`dynamis` | 无 | `tickMs`，缺省 15 秒 |
+| `media-sweep` | 媒体的维护行：向 `work-unit.tenant-jobs` 登记作业 `media-sweep`，由持有租户单元的进程对每个租户跑一次 `media` 的 `custody.sweep`（到期的先标记删除，再接着删停在删除中的对象） | 无公开服务 | `media`、`tenantJobs` | 无 | `intervalMs`、`limit`，都有缺省值；批量 1–1000 |
 | `media-intake` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `mediaIntakePlugin`：媒体对 Session 受理的适配。向 `session.before-intake` 登记处理件 `media.references`：对输入里每个带内容引用的块先持有，再补上媒体事实；引用无效就拦下并点名那一块，媒体答不可用就答不可用。这一行不在时，带内容引用的输入不被受理 | 无公开服务 | `media`、`sessionBeforeIntake` | 无 | 无 |
 | `media-model-source` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `MediaModelSourcePlugin`：媒体对 Model 读媒体端口的适配。发出一次模型请求时，按这次发出的访问身份的租户、请求里的引用与型号的限额向 `media` 要字节：原件在限额内交原件，超过时交限额内的版本；做不出答超限，引用无效或字节读不到答材料不可用，媒体答不可用就答不可用。媒体每次读时现取。这一行不在时，带媒体引用的请求答依据不可用，纯文字的请求照常 | `modelMediaSource` | `media` | 无 | 无 |
 | `media-model-store` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `MediaModelStorePlugin`：媒体对 Model 存产出端口的适配。一次生成调用交来产出时，按这次发出的访问身份的租户把字节存进媒体，持有方是受理时冻结的消费者引用，一步完成；媒体按字节判类型，超过上限、不收这种类型或存储额度满答拒绝，媒体不在答暂时不可用。媒体每次存时现取。这一行不在时，产出了东西的生成调用以 `output-unavailable` 失败收场，别的调用照常 | `modelProductStore` | `media` | 无 | 无 |
@@ -296,7 +297,8 @@ flowchart LR
   media-image -->|mediaImage| media
   media -->|mediaStores| media-storage-local
   media -->|media| media-sweep
-  session-storage -->|tenantDomains| media-sweep
+  media-sweep -->|tenantJobs| work-unit
+  session-storage -->|tenantDomains| work-unit
   media -->|media| media-intake
   media -->|media| media-model-source
   media-model-source -. modelMediaSource .-> model-records
@@ -569,6 +571,7 @@ flowchart LR
 | `schedule` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration`、`tenantDomainScannerPrincipal`、`tenantStanding` |
 | `notification` | `notificationPrincipal`、`storage`、`tenantDomainLookup`、`tenantDomainRegistration`、`tenantDomainScannerPrincipal`、`tenantScopePrincipals` |
 | `media-storage-sql` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration` |
+| `work-unit` | `storage`、`tenantDomainScannerPrincipal` |
 | `media-sweep` | `tenantDomainScannerPrincipal` |
 | `workspace` | `storage`、`principalVerifier`、`tenantStanding` |
 | `workspace-outside-files` | `tenantScopePrincipals` |

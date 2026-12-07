@@ -334,6 +334,11 @@
       "config": {}
     },
     {
+      "id": "work-unit",
+      "plugin": "workUnitRow",
+      "config": {}
+    },
+    {
       "id": "media-sweep",
       "plugin": "mediaSweepRow",
       "config": {}

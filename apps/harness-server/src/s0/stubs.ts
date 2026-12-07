@@ -748,7 +748,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['mediaIndex', 'mediaImage', 'dynamis'],
   },
   'media-storage-local': { injects: ['mediaStores', 'storageSync'] },
-  'media-sweep': { injects: ['media', 'tenantDomains', 'tenantDomainScannerPrincipal'] },
+  'work-unit': {
+    provides: ['tenantJobs'],
+    injects: ['storage', 'tenantDomains', 'tenantDomainScannerPrincipal', 'dynamis'],
+  },
+  'media-sweep': { injects: ['media', 'tenantJobs'] },
   'media-intake': { injects: ['media', 'sessionBeforeIntake'] },
   'media-model-source': { provides: ['modelMediaSource'], injects: ['media'] },
   'media-model-store': { provides: ['modelProductStore'], injects: ['media'] },

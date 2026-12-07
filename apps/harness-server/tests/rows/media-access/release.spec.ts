@@ -26,7 +26,7 @@ describe('the six media rows', () => {
       ['mediaIndex', 'mediaImage', 'dynamis'],
     ],
     [mediaStorageLocalRow, 'media-storage-local', [], ['mediaStores', 'storageSync']],
-    [mediaSweepRow, 'media-sweep', [], ['media', 'tenantDomains', 'tenantDomainScannerPrincipal']],
+    [mediaSweepRow, 'media-sweep', [], ['media', 'tenantJobs']],
     [mediaAccessRow, 'media-access', [], ['accessRegistry', 'principalIssuer']],
   ] as const)(
     '%#: the row %s declares the manifest of the stub table',

@@ -124,6 +124,7 @@ describe('serve: the release tree of doubles', () => {
         'media-image:real',
         'media:real',
         'media-storage-local:real',
+        'work-unit:real',
         'media-sweep:real',
         'media-intake:real',
         'media-model-source:real',

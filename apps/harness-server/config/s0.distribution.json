@@ -131,6 +131,11 @@
       "config": {}
     },
     {
+      "id": "work-unit",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "media-sweep",
       "plugin": "stubPlugin",
       "config": {}
