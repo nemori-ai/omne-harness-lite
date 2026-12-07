@@ -26,10 +26,8 @@ function opened(key: Uint8Array, token: string): readonly [string, string] | und
   const seal = Buffer.from(given, 'base64url')
   const expected = sealOf(key, payload)
   if (seal.length !== expected.length || !timingSafeEqual(seal, expected)) return undefined
-  const pair: unknown = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
-  return Array.isArray(pair) && pair.length === 2 && pair.every(each => typeof each === 'string')
-    ? [pair[0] as string, pair[1] as string]
-    : undefined
+  // A payload the seal matches was written by `keep` with this key: it is the pair `keep` wrote.
+  return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as [string, string]
 }
 
 /** Seals the login and tenant of a principal the entry issued, so a port's lender can call as that caller later. */
@@ -66,12 +64,7 @@ export function createCallerTokens(deps: CallerTokenDependencies): CallerTokens 
     async identify(token, tenant) {
       const sealing = key()
       if (sealing === undefined) return UNAVAILABLE
-      let pair
-      try {
-        pair = opened(sealing, token)
-      } catch {
-        return DENIED
-      }
+      const pair = opened(sealing, token)
       if (pair === undefined || pair[1] !== tenant) return DENIED
       return resume(pair[0], tenant)
     },

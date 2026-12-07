@@ -98,6 +98,13 @@ describe('caller tokens', () => {
       await w.tokens.keep(await w.principalOf(w.bob.proof, w.bob.tenantText), w.bob.tenantText),
     )
     const [version, payload, mac] = token.split('.') as [string, string, string]
+    // Bob's login with Alice's tenant and Alice's seal: only the seal can tell it from a token the host made.
+    const made = (from: string, tenant: string, seal: string) => {
+      const [login] = JSON.parse(
+        Buffer.from(from.split('.')[1] ?? '', 'base64url').toString('utf8'),
+      ) as [string]
+      return `${version}.${Buffer.from(JSON.stringify([login, tenant])).toString('base64url')}.${seal}`
+    }
     const flip = (text: string) => (text[0] === 'A' ? 'B' : 'A') + text.slice(1)
     const otherKey = createCallerTokens({
       verifier: w.f.authority.verifier,
@@ -113,6 +120,13 @@ describe('caller tokens', () => {
       ],
       ['a changed payload', `${version}.${flip(payload)}.${mac}`, w.alice.tenantText],
       ['a changed seal', `${version}.${payload}.${flip(mac)}`, w.alice.tenantText],
+      [
+        'a payload made up for the same tenant',
+        made(bobs, w.alice.tenantText, mac),
+        w.alice.tenantText,
+      ],
+      ['one more part', `${token}.x`, w.alice.tenantText],
+      ['a shortened seal', `${version}.${payload}.${mac.slice(0, 8)}`, w.alice.tenantText],
       ['another version', `ct0.${payload}.${mac}`, w.alice.tenantText],
       ['not a token', 'proof-alice', w.alice.tenantText],
       ['an empty token', '', w.alice.tenantText],
