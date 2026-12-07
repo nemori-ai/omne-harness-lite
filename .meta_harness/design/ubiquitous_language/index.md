@@ -535,7 +535,7 @@
 | [UL-key-binding](terms/interaction-and-dispatch.md#ul-key-binding--键位绑定--key-binding) | 键位绑定 | Key Binding | 「哪一层、哪个键、哪个外壳动作」；缺省随应用，改动跟账号 |
 | [UL-live-call](terms/interaction-and-dispatch.md#ul-live-call--通话--live-call) | 通话 | Live Call | 人和一个会话的 agent 用声音实时说话的一段，由一次 `live` 类型的模型调用承载，属于引起它的那一轮；**不是会话的一种模式** |
 | [UL-call-leg](terms/interaction-and-dispatch.md#ul-call-leg--接听--call-leg) | 接听 | Call Leg | 一台设备对一通通话的一次接入；只在运行期存在；它没了设备就收线，**通话的结局不由它定** |
-| [UL-live-delegation](terms/interaction-and-dispatch.md#ul-live-delegation--通话委托--live-delegation) | 通话委托 | Live Delegation | 通话中 `live` 类型的模型把一件事交给这个会话的 agent 去办的一次交出，带编号；**不是派发的 `delegate` 模式** |
+| [UL-live-delegation](terms/interaction-and-dispatch.md#ul-live-delegation--通话委托--live-delegation) | 通话委托 | Live Delegation | 通话中 `live` 类型的模型把人说的一句有内容的话交给这个会话的 agent 去答、去办的一次交出，带编号；**不是派发的 `delegate` 模式** |
 
 ## [记录与上下文](terms/record-and-context.md)
 
