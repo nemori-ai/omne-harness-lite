@@ -210,6 +210,7 @@ export async function startLab(
     compactionTrigger?: string
     profileTo?: string
     assembly?: LabAssembly
+    stepReadings?: boolean
   }>,
 ): Promise<Lab> {
   const home = join(input.directory, 'server')
@@ -261,6 +262,7 @@ export async function startLab(
       '--stop-on-stdin-close',
       '--model-script',
       scriptFile,
+      ...(input.stepReadings === false ? ['--no-step-readings'] : []),
       ...(input.compactionTrigger === undefined
         ? []
         : ['--compaction-trigger', input.compactionTrigger]),

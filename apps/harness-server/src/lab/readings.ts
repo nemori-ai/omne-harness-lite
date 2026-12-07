@@ -9,7 +9,6 @@ import { serveVisibility } from '../profile.ts'
 import { defineRow } from '../row.ts'
 import type { RowId, ServiceName, Visibility } from '../types.ts'
 
-/** The row lives where a storage host is: the storage service and every worker of a daemon, or the one process. */
 export const LAB_READINGS_ROW = {
   id: 'lab-readings',
   plugin: 'labReadings',
@@ -115,6 +114,12 @@ export function stepLine(
     storage: source.read?.() ?? null,
   }
 }
+
+export type ReadNow = () => Promise<StorageReadings | null>
+
+/** The storage readings of a step line; reading them holds the model's answer back until every process answered. */
+export const stepReadings = (carried: boolean, read: ReadNow): ReadNow =>
+  carried ? read : () => Promise.resolve(null)
 
 export type StorageLine =
   | Readonly<{ kind: 'lab-storage'; ok: true; storage: StorageReadings }>

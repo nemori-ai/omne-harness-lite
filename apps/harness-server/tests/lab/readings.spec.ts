@@ -5,6 +5,7 @@ import {
   entryKindsLine,
   everyStorage,
   stepLine,
+  stepReadings,
   storageLine,
   withStatementReadings,
   type ReadingsSource,
@@ -66,6 +67,18 @@ describe('the line a model request leaves in the lab', () => {
       error: 'the storage is not up',
     })
     expect(storageLine(up)).toEqual({ kind: 'lab-storage', ok: true, storage: COUNTED })
+  })
+
+  it('reads the storage for a step line only in a run that reads those counts', async () => {
+    let asked = 0
+    const read = (): Promise<StorageReadings> => {
+      asked += 1
+      return Promise.resolve(COUNTED)
+    }
+    expect(await stepReadings(true, read)()).toEqual(COUNTED)
+    expect(asked).toBe(1)
+    expect(await stepReadings(false, read)()).toBeNull()
+    expect(asked).toBe(1)
   })
 
   it('adds up what every process of a daemon counted, and says which one did not answer', () => {

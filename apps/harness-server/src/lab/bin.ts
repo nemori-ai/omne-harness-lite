@@ -42,7 +42,9 @@ import {
   labVisibility,
   everyStorage,
   stepLine,
+  stepReadings,
   storageLine,
+  type ReadNow,
   type ReadingsSource,
   entryKindsLine,
   withStatementReadings,
@@ -56,6 +58,8 @@ const USAGE =
   '    the requests its `provider` rules fit go to the provider as they came.\n' +
   '--examiner-model: every examination of a goal runs under this model, whatever the tenant set.\n' +
   '--compaction-trigger: a compaction is due at this share of the window of the model, 1 to 100.\n' +
+  '--no-step-readings: a step line carries no storage readings and the model is answered at once;\n' +
+  '    `readings` still answers them.\n' +
   'Control lines on standard input: read | skip <duration> | set <UTC instant> | speed <factor> | readings | entry-kinds'
 
 const LAB_OPTIONS = {
@@ -65,6 +69,7 @@ const LAB_OPTIONS = {
   'model-script': { type: 'string' },
   'examiner-model': { type: 'string' },
   'compaction-trigger': { type: 'string' },
+  'no-step-readings': { type: 'boolean' },
 } as const
 
 const PROTOCOL = 'simulated-clock'
@@ -99,8 +104,6 @@ function scriptReader(file: string): () => ModelScript {
     return held.script
   }
 }
-
-type ReadNow = () => Promise<StorageReadings | null>
 
 /** A gateway that answers every model request by the script in `file`; what the script leaves to the provider is passed on. */
 async function scriptedModel(file: string, readings: ReadNow): Promise<ModelGateway> {
@@ -208,6 +211,7 @@ async function serve(argv: readonly string[]): Promise<number> {
     'model-script': script,
     'examiner-model': examiner,
     'compaction-trigger': trigger,
+    'no-step-readings': unread,
     skip: skipText,
     speed: speedText,
     ...given
@@ -239,10 +243,13 @@ async function serve(argv: readonly string[]): Promise<number> {
     (ask as AskChild)(role, LAB_TOPIC, { line }, slot).then(lines => lines[0])
   const readings = async () => {
     if (ask === undefined) return storageLine(counted)
-    const told = [await askLab('storage', 'readings')]
-    for (let slot = 1; slot <= workers; slot += 1)
-      told.push(await askLab('worker', 'readings', slot))
-    return everyStorage(told)
+    const slots = Array.from({ length: workers }, (_, index) => index + 1)
+    return everyStorage(
+      await Promise.all([
+        askLab('storage', 'readings'),
+        ...slots.map(slot => askLab('worker', 'readings', slot)),
+      ]),
+    )
   }
   const onLine = async (line: string): Promise<void> => {
     if (line === '') return
@@ -265,10 +272,11 @@ async function serve(argv: readonly string[]): Promise<number> {
       )
   })
   recordWriter({ kind: 'lab-time', ok: true, command: 'start', ...readingOf(clock), fired: 0 })
-  const model = await labModel(script, async () => {
+  const carried = stepReadings(unread !== true, async () => {
     const told = (await readings()) as { ok?: boolean; storage?: StorageReadings }
     return told.ok === true && told.storage !== undefined ? told.storage : null
   })
+  const model = await labModel(script, carried)
   try {
     const inputs = withTrigger(
       model.route(await serveInputs({ ...given, 'state-root': dir })),

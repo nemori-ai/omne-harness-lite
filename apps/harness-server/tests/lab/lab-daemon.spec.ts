@@ -332,6 +332,84 @@ describe('the lab assembly under the daemon profile', () => {
   )
 
   it(
+    'leaves the storage out of the step lines of a run that does not read it, and still answers the readings',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const home = join(root, 'home-unread')
+      const workspace = join(root, 'workspace-unread')
+      mkdirSync(workspace, { recursive: true })
+      writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
+      const script = join(root, 'script-unread.json')
+      writeFileSync(script, JSON.stringify(SCRIPT))
+      const distribution = join(root, 'unread.distribution.json')
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 2 }))
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+          '--no-step-readings',
+        ],
+        home,
+      )
+      let gone: number | null | undefined
+      void serving.ended.then(code => (gone = code))
+      await until(
+        () => {
+          if (gone !== undefined)
+            throw new Error(
+              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+            )
+          return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
+        },
+        'the lab daemon to accept',
+        120_000,
+      )
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, 'omne-unread'), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'unread'])).status).toBe(0)
+      const created = await omne(['create-session', '--definition', 'coding'])
+      const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+      expect(session, created.stdout + created.stderr).not.toBe('')
+      expect((await omne(['send-input', '--session', session, '--text', WORDS])).status).toBe(0)
+      await until(
+        async () =>
+          /run\.terminal: .* ended: completed/u.test(
+            (await omne(['read-history', '--session', session])).stdout,
+          ),
+        'the run to end',
+      )
+
+      const steps = linesOf(serving.out(), 'lab-step')
+      expect(steps.map(step => [step['step'], step['storage']])).toEqual([
+        [0, null],
+        [1, null],
+      ])
+      serving.child.stdin?.write('readings\n')
+      await until(() => linesOf(serving.out(), 'lab-storage').length === 1, 'the readings line')
+      const [answered] = linesOf(serving.out(), 'lab-storage')
+      expect(answered?.['ok']).toBe(true)
+      expect(committed(answered)).toBeGreaterThan(0)
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
+
+  it(
     'runs a tenant-wide job on one worker only when two workers serve the tenant',
     { tags: ['slow'], timeout: 300_000 },
     async () => {

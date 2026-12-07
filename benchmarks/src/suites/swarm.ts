@@ -269,6 +269,7 @@ async function runSwarm(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
     root: place.root,
     directory: join(place.dataDirectory, 'lab'),
     script: scriptOf(Array.from({ length: tier.rounds + 1 }, () => SHAPE)).script,
+    stepReadings: false,
   })
   try {
     const tenants: Tenant[] = []
