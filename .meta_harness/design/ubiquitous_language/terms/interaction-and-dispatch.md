@@ -1734,7 +1734,7 @@
 - **出处**：[通话：在任何会话里通话](../../product/live/design.md#在任何会话里通话) · [通话里办事](../../product/live/design.md#通话里办事)（rev 1）
 - **别混**：**不是会话的一种模式**。会话没有「通话模式」：通话只是其中一轮在做的事，打完电话接着打字的还是同一个会话。
   也不是[一次模型调用](execution-and-outcome.md#ul-model-call--一次模型调用--model-call)的一份回复：它进行中两边一直在送内容，没有「完整的一份回复」。
-  **也不是和另一个对象说话**：通话里和人说话的仍是这个会话的 agent，`live` 类型的模型只是它的耳朵和嘴。
+  **也不是和另一个对象说话**：通话里和人说话的仍是这个会话的 agent，`live` 类型的模型在前面实时应答，会话的模型在后面读着完整的历史。
 - **注意**：通话的声音不保存；留在会话里的是说过的话的文字。
 
 ### UL-call-leg · 接听 · Call Leg
@@ -1752,11 +1752,11 @@
 
 ### UL-live-delegation · 通话委托 · Live Delegation
 
-> **中**：**通话中，`live` 类型的模型把人说的一句有内容的话交给这个会话的 agent 去答、去办的一次交出**。
+> **中**：**通话中，`live` 类型的模型把一件它凭手里的上下文答不了或办不了的事交给这个会话的 agent 去答、去办的一次交出**。
 > 每一件有自己的编号；agent 的答复点名这个编号交回通话。
 >
-> **EN**: **One handing-over, during a live call, of something the person said that needs an
-> answer or an action, from the `live` model to the agent of the session.** Each has its own identifier, and the
+> **EN**: **One handing-over, during a live call, of something that the `live` model cannot
+> answer or do with the context it holds, to the agent of the session.** Each has its own identifier, and the
 > agent's answer goes back into the call under that identifier.
 
 - **形态**：对象

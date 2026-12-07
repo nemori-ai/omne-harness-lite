@@ -1199,14 +1199,15 @@
 
 ### UL-live-call-opening-view · 通话开场视图 · Live Call Opening View
 
-> **中**：**接通一通[通话](interaction-and-dispatch.md#ul-live-call--通话--live-call)时交给 `live` 类型的模型的那一份会话历史**：
-> 从这个会话给模型看的历史的末尾往前取，只取文字，到这个型号的上限为止。
-> 它在接通时算一次，随这通调用的请求固定下来，之后不变。
+> **中**：**接通一通[通话](interaction-and-dispatch.md#ul-live-call--通话--live-call)时为 `live` 类型的模型准备的那一份上下文**：
+> 这份 Agent 定义的指令，加这个会话给模型看的历史；只含文字，不超过这个型号的上限，历史装不下时是它的摘要加最近的一段。
+> 它在接通时算一次，随这通调用的请求固定下来，之后不变；为它做的摘要不改会话的历史。
 >
-> **EN**: **The part of the session history that is given to the `live` model when a live
-> call connects**: taken backwards from the end of the history the model may read, text only,
-> up to the limits of that model. It is computed once at connection, fixed with the request
-> of that call, and does not change afterwards.
+> **EN**: **The context prepared for the `live` model when a live call connects**: the
+> instructions of the agent definition and the session history the model may read. It is text
+> only and within the limits of that model; when the history does not fit, it is a summary
+> and the most recent part. It is computed once at connection, fixed with the request of that
+> call, and does not change afterwards. The summary made for it does not change the session history.
 
 - **形态**：视图
 - **出处**：[运行感知与一次模型请求：6.2 通话的开场视图与通话留下的历史](../../product/runtime-context/design.md#62-通话的开场视图与通话留下的历史)（rev 13）

@@ -535,7 +535,7 @@
 | [UL-key-binding](terms/interaction-and-dispatch.md#ul-key-binding--键位绑定--key-binding) | 键位绑定 | Key Binding | 「哪一层、哪个键、哪个外壳动作」；缺省随应用，改动跟账号 |
 | [UL-live-call](terms/interaction-and-dispatch.md#ul-live-call--通话--live-call) | 通话 | Live Call | 人和一个会话的 agent 用声音实时说话的一段，由一次 `live` 类型的模型调用承载，属于引起它的那一轮；**不是会话的一种模式** |
 | [UL-call-leg](terms/interaction-and-dispatch.md#ul-call-leg--接听--call-leg) | 接听 | Call Leg | 一台设备对一通通话的一次接入；只在运行期存在；它没了设备就收线，**通话的结局不由它定** |
-| [UL-live-delegation](terms/interaction-and-dispatch.md#ul-live-delegation--通话委托--live-delegation) | 通话委托 | Live Delegation | 通话中 `live` 类型的模型把人说的一句有内容的话交给这个会话的 agent 去答、去办的一次交出，带编号；**不是派发的 `delegate` 模式** |
+| [UL-live-delegation](terms/interaction-and-dispatch.md#ul-live-delegation--通话委托--live-delegation) | 通话委托 | Live Delegation | 通话中 `live` 类型的模型把一件它凭手里的上下文答不了或办不了的事交给这个会话的 agent 去答、去办的一次交出，带编号；**不是派发的 `delegate` 模式** |
 
 ## [记录与上下文](terms/record-and-context.md)
 
@@ -607,7 +607,7 @@
 
 | [UL-model-adaptation-binding](terms/capabilities-and-composition.md#ul-model-adaptation-binding--模型适配绑定--model-adaptation-binding) | 模型适配绑定 | Model Adaptation Binding | 调用所持有的精确适配版本与配置属性，更新不改变旧绑定 |
 | [UL-model-prefix-cache-policy](terms/capabilities-and-composition.md#ul-model-prefix-cache-policy--模型前缀缓存策略--model-prefix-cache-policy) | 模型前缀缓存策略 | Model Prefix Cache Policy | 绑定内的缓存配置属性，不代表真实缓存命中 |
-| [UL-live-call-opening-view](terms/record-and-context.md#ul-live-call-opening-view--通话开场视图--live-call-opening-view) | 通话开场视图 | Live Call Opening View | 接通一通通话时交给 `live` 类型的模型的那一份会话历史：从末尾往前取、只取文字、到型号上限为止，接通时固定；**不是那个模型自己的上下文** |
+| [UL-live-call-opening-view](terms/record-and-context.md#ul-live-call-opening-view--通话开场视图--live-call-opening-view) | 通话开场视图 | Live Call Opening View | 接通一通通话时为 `live` 类型的模型准备的那一份上下文：定义的指令加模型可读的历史，只含文字、不超型号上限，装不下时是摘要加最近一段，接通时固定；**不是那个模型自己的上下文** |
 
 返回[统一语言入口](README.md)
 
