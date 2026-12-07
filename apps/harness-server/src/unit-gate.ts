@@ -34,3 +34,25 @@ export function gateOf(storage: SqlStorage): UnitGate | undefined {
 export function unitGateOf(ctx: Context): UnitGate | undefined {
   return ctx.get(UNIT_GATE_KEY, false) as UnitGate | undefined
 }
+
+/** The domain the tenant unit is held by: the work of one tenant that runs on one process only. */
+export const TENANT_UNIT_DOMAIN = 'unit/tenant'
+
+export type TenantUnitGate = Readonly<{ hold(tenant: string): Promise<UnitHold> }>
+
+/** The tenant unit of a worker: whether this process is the one that runs the tenant-wide work. */
+export function tenantUnitOf(storage: SqlStorage): TenantUnitGate | undefined {
+  const hold = (storage as { hold?: HoldDomain }).hold
+  if (hold === undefined) return undefined
+  return {
+    async hold(tenant) {
+      const answer = await hold({
+        scope: { kind: 'tenant', tenant },
+        transactionDomain: TENANT_UNIT_DOMAIN,
+      })
+      if (answer.kind === 'opened') return { kind: 'held' }
+      if (answer.kind === 'held') return { kind: 'elsewhere', owner: answer.owner }
+      return answer
+    },
+  }
+}

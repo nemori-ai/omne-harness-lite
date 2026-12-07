@@ -50,6 +50,7 @@ import {
 } from './session-permission-backend-service.ts'
 import { createToolGovernanceDefinitionSource } from './tool-definition-source.ts'
 import { prepareInstalledTenantGovernance } from './tenant-installation.ts'
+import { tenantUnitOf } from '../../unit-gate.ts'
 import { releaseProviders } from '../../assets/model-providers.ts'
 import { createToolAssetCategory, toolAssetPublication } from './tool-assets.ts'
 import { officialItem } from '../../assets/official-holdings.ts'
@@ -269,6 +270,7 @@ export const governanceRow = defineRow({
         }
         return prepareInstalledTenantGovernance({
           installationPrincipal,
+          unit: tenantUnitOf(ctx.storage),
           login: () => ctx.identityGovernance,
           release,
           installationConcurrency: config.installationConcurrency,

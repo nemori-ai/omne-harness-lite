@@ -18,9 +18,13 @@ import type {
   TenantSettingsWriter,
 } from '@omne-harness/settings'
 import {
+  createGovernanceCatalog,
   createGovernanceLocal,
   createGovernanceLocalDestination,
+  GovernanceAdmission,
+  observeGovernanceScope,
   type GovernanceLocalOptions,
+  type GovernanceProviderClose,
 } from '@omne-harness/governance-local'
 import type { SessionPermissionSettingsResolver } from './session-permission-settings.ts'
 import { governanceStorageCombinations } from './storage-combinations.ts'
@@ -95,7 +99,99 @@ async function registrationFault(
   return undefined
 }
 
-async function open(options: TenantGovernanceOptions, combinations: Combinations) {
+export type TenantGovernanceMode = 'provider' | 'reader'
+
+/** The governance runtime of a process that may only read: the scope's provider stays with the process that opened it. */
+async function openReader(
+  options: TenantGovernanceOptions,
+  handler: SqlMaterialCatalog['readHandlers'][number] | undefined,
+) {
+  const seen = await observeGovernanceScope({
+    storage: options.storage,
+    domain: options.domain,
+    scope: options.scope,
+  })
+  if (seen.kind !== 'open') return unavailable('startup', `the governance scope is ${seen.kind}`)
+  let closed = false
+  const admission = new GovernanceAdmission({
+    tenantRef: options.scope.tenantRef,
+    ...options.identity,
+    grants: options.grants,
+  })
+  const catalog = createGovernanceCatalog({
+    domain: options.domain,
+    scope: options.scope,
+    epoch: seen.epoch,
+    admission,
+    current: governanceCatalogProjection(options.capture),
+    projection: {
+      read: async commands => {
+        if (handler === undefined) return { kind: 'unavailable' }
+        const read = await readProjection(options.storage, options.domain, handler, commands)
+        return read.kind === 'completed' ? read : { kind: 'unavailable' }
+      },
+    },
+    accepting: () => !closed,
+  })
+  const notAProvider = () =>
+    Promise.resolve({ kind: 'unavailable' as const, owner: 'governance-reader' })
+  const service = Object.freeze({
+    contribute: notAProvider,
+    withdraw: notAProvider,
+    adopt: notAProvider,
+    readCatalog: (caller: Parameters<typeof catalog>[0], request: Parameters<typeof catalog>[1]) =>
+      catalog(caller, request),
+    queryOperation: notAProvider,
+  })
+  const permissionBasis =
+    options.permissionDeclarations === undefined || handler === undefined
+      ? undefined
+      : createPermissionBasisRead({
+          scope: options.scope,
+          declarations: options.permissionDeclarations,
+          storage: options.storage,
+          domain: options.domain,
+          epoch: seen.epoch,
+          identity: options.identity,
+          read: handler,
+          origins: options.permissionOrigins ?? (() => undefined),
+          accepting: () => !closed,
+        })
+  const sessionPermissionBasis = createSessionPermissionBasisSource({
+    scope: options.scope,
+    domain: options.domain,
+    epoch: seen.epoch,
+    storage: options.storage,
+    ...(handler === undefined ? {} : { read: handler }),
+    ...(options.login === undefined ? {} : { login: options.login }),
+    ...(options.settings === undefined ? {} : { settings: options.settings }),
+    readCatalog: request =>
+      catalog(access(options.catalogPrincipal, options.catalogPrincipal.tenant), request),
+    combinations: {
+      clear: reference(governanceStorageCombinations(options.materials).sessionClear),
+      unmapped: reference(governanceStorageCombinations(options.materials).sessionUnmapped),
+      mapped: reference(governanceStorageCombinations(options.materials).sessionMapped),
+    },
+  })
+  return {
+    kind: 'created' as const,
+    epoch: seen.epoch,
+    service,
+    permissionBasis,
+    sessionPermissionBasis,
+    readRefusal: () => null,
+    async close(): Promise<GovernanceProviderClose> {
+      closed = true
+      return { kind: 'closed' }
+    },
+  }
+}
+
+async function open(
+  options: TenantGovernanceOptions,
+  combinations: Combinations,
+  mode: TenantGovernanceMode,
+) {
   let phase: 'binding' | 'registration' | 'startup' = 'binding'
   try {
     const reader = await readerFault(options)
@@ -107,6 +203,7 @@ async function open(options: TenantGovernanceOptions, combinations: Combinations
     const handler = options.materials.readHandlers.find(
       item => item.handler === GOVERNANCE_PROJECTION_READ,
     )
+    if (mode === 'reader') return await openReader(options, handler)
     let refused: ReadUnavailableReason | null = null
     const runtime = await createGovernanceLocal({
       ...options,
@@ -195,7 +292,7 @@ export type TenantGovernanceAssembly = Readonly<{
   destination: StandingDestinationResolver
   settings?: TenantSettingsAccess
   assets?: TenantAssetsAccess
-  open(): Promise<
+  open(mode?: TenantGovernanceMode): Promise<
     | Awaited<ReturnType<typeof open>>
     | Readonly<{
         kind: 'unavailable'
@@ -225,6 +322,7 @@ export function prepareTenantGovernance(input: TenantGovernanceOptions): TenantG
   let opening: ReturnType<typeof open> | undefined
   return {
     destination: createGovernanceLocalDestination(coordination),
-    open: () => (opening ??= Promise.resolve().then(() => open(options, combinations))),
+    open: (mode: TenantGovernanceMode = 'provider') =>
+      (opening ??= Promise.resolve().then(() => open(options, combinations, mode))),
   }
 }

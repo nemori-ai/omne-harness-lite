@@ -11,7 +11,11 @@ import { HELD_SETTINGS_CONFIGURATION } from './held-settings-current.ts'
 import { releaseToolTargets } from './tool-installation-assets.ts'
 import { createSessionPermissionSettingsResolver } from './session-permission-settings.ts'
 import { governanceStorageCombinations } from './storage-combinations.ts'
-import { prepareTenantGovernance, type TenantGovernanceOptions } from './tenant-runtime.ts'
+import {
+  prepareTenantGovernance,
+  type TenantGovernanceMode,
+  type TenantGovernanceOptions,
+} from './tenant-runtime.ts'
 import { TENANT_SETTINGS_CONFIGURATION } from './tenant-settings-current.ts'
 import { createTenantSettingsWrite } from './tenant-settings-write.ts'
 
@@ -24,7 +28,8 @@ const WRITE_DESTINATIONS = new Set([
 
 export function prepareTenantGovernanceWithSettings(
   options: Omit<TenantGovernanceOptions, 'settings'> &
-    Pick<SettingsCatalogOptions, 'registry' | 'clock' | 'cursorLifetimeMs' | 'warn'>,
+    Pick<SettingsCatalogOptions, 'registry' | 'clock' | 'cursorLifetimeMs' | 'warn'> &
+    Readonly<{ openMode?: () => Promise<TenantGovernanceMode> }>,
 ) {
   const { combinationVersion, manifestDigest } = governanceStorageCombinations(
     options.materials,
@@ -67,7 +72,7 @@ export function prepareTenantGovernanceWithSettings(
     release: () => permissionRelease?.(),
     ...(options.permissionDeclared === undefined ? {} : { declared: options.permissionDeclared }),
     async epoch() {
-      const runtime = await (opening ??= open())
+      const runtime = await (opening ??= open(await (options.openMode?.() ?? 'provider')))
       return runtime.kind === 'created' ? runtime.epoch : undefined
     },
   })
@@ -80,8 +85,8 @@ export function prepareTenantGovernanceWithSettings(
       },
     }),
   })
-  async function open() {
-    const runtime = await governance.open()
+  async function open(mode: TenantGovernanceMode) {
+    const runtime = await governance.open(mode)
     if (runtime.kind !== 'created') {
       await write.close()
       await catalog.close()
@@ -114,6 +119,6 @@ export function prepareTenantGovernanceWithSettings(
               ? write.destination.seal(reservation)
               : governance.destination.seal(reservation),
     },
-    open: () => (opening ??= open()),
+    open: (mode: TenantGovernanceMode = 'provider') => (opening ??= open(mode)),
   }
 }
