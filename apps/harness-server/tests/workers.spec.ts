@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultWorkers, RestartLog, workersOf } from '../src/workers.ts'
+import { defaultWorkers, RestartLog, settledWorkers, workersOf } from '../src/workers.ts'
 
 const GB = 1024 ** 3
 
@@ -8,6 +8,25 @@ describe('how many workers a daemon runs', () => {
     expect(workersOf({ profile: 'daemon', workers: 4, rows: [] })).toBe(4)
     expect(workersOf({ profile: 'daemon', rows: [] })).toBe(1)
     expect(workersOf(null)).toBe(1)
+  })
+
+  it('settles the count once for a daemon: what the distribution says, else what the machine holds, and writes it in', () => {
+    const machine = { cores: 14, memoryBytes: 48 * GB }
+    expect(settledWorkers({ profile: 'daemon', workers: 2, rows: [] }, machine)).toEqual({
+      workers: 2,
+      distribution: { profile: 'daemon', workers: 2, rows: [] },
+    })
+    const unsaid = settledWorkers({ profile: 'daemon', rows: [] }, machine)
+    expect(unsaid).toEqual({
+      workers: 6,
+      distribution: { profile: 'daemon', rows: [], workers: 6 },
+    })
+    expect(workersOf(unsaid.distribution)).toBe(6)
+    expect(settledWorkers({ profile: 'daemon', workers: 0 }, machine)).toEqual({
+      workers: 6,
+      distribution: { profile: 'daemon', workers: 6 },
+    })
+    expect(settledWorkers({ profile: 'daemon', workers: 500 }, machine).workers).toBe(64)
   })
 
   it.each([

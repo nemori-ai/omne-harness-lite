@@ -3,9 +3,11 @@ import { randomBytes } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import { connect } from 'node:net'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { availableParallelism, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { cliBin, freePort, serverBin } from '../r9/support.ts'
+import { defaultWorkers } from '../../src/workers.ts'
 
 const memberDir = new URL('../..', import.meta.url).pathname
 const bundled = JSON.parse(
@@ -163,7 +165,7 @@ describe('the daemon profile', () => {
     const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
     expect(setup.code, setup.stderr).toBe(0)
     const distribution = join(root, 'serve.control.json')
-    writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon' }))
+    writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 1 }))
     let reply: Record<string, unknown>[] = []
     let passedOn: Record<string, unknown>[] = []
     const child = spawn(process.execPath, [serverBin, 'serve', '--distribution', distribution], {
@@ -211,7 +213,7 @@ describe('the daemon profile', () => {
     const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
     expect(setup.code, setup.stderr).toBe(0)
     const distribution = join(root, 'serve.gone.json')
-    writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon' }))
+    writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 1 }))
     const child = spawn(process.execPath, [serverBin, 'serve', '--distribution', distribution], {
       cwd: root,
       env,
@@ -267,7 +269,7 @@ describe('the daemon profile', () => {
     const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
     expect(setup.code, setup.stderr).toBe(0)
     const distribution = join(root, 'serve.orphans.json')
-    writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon' }))
+    writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 1 }))
     const child = spawn(process.execPath, [serverBin, 'serve', '--distribution', distribution], {
       cwd: root,
       env,
@@ -291,6 +293,29 @@ describe('the daemon profile', () => {
     expect(left.map(each => each.role)).toEqual([])
   }, 180_000)
 
+  it('runs as many workers as the machine holds when the distribution names none, and tells its children that count', async () => {
+    const home = join(root, 'omne-default-workers')
+    const env = envFor(home)
+    const port = await freePort()
+    const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
+    expect(setup.code, setup.stderr).toBe(0)
+    const distribution = join(root, 'serve.unsaid.json')
+    writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon' }))
+    const held = defaultWorkers({ cores: availableParallelism(), memoryBytes: totalmem() })
+    let told: unknown
+    const served = await serve(env, distribution, port, () => {
+      const file = join(String(env['OMNE_SERVER_HOME']), 'state', 'daemon-distribution.json')
+      told = (JSON.parse(readFileSync(file, 'utf8')) as { workers?: unknown }).workers
+      return Promise.resolve()
+    })
+    expect(served.duringError).toBeUndefined()
+    expect(served.code, served.stderr).toBe(0)
+    const started = records(served.stdout).find(r => r['kind'] === 'startup-result')
+    expect(started).toMatchObject({ profile: 'daemon', accepting: true, workers: held })
+    expect(((started?.['children'] as unknown[]) ?? []).length).toBe(held + 1)
+    expect(told).toBe(held)
+  })
+
   it('serves through the daemon, merges the shutdown, and the same state directory runs single after', async () => {
     const home = join(root, 'omne-daemon')
     const env = envFor(home)
@@ -299,7 +324,7 @@ describe('the daemon profile', () => {
     expect(setup.code, setup.stderr).toBe(0)
 
     const daemonDistribution = join(root, 'serve.daemon.json')
-    writeFileSync(daemonDistribution, JSON.stringify({ ...bundled, profile: 'daemon' }))
+    writeFileSync(daemonDistribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 1 }))
     const singleDistribution = join(root, 'serve.single.json')
     writeFileSync(singleDistribution, JSON.stringify({ ...bundled, profile: 'single' }))
     let throughDaemon: Answer | undefined

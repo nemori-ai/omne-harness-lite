@@ -4,19 +4,34 @@ import {
   WORKER_RESTART_LIMIT,
 } from './local/operator-defaults.ts'
 
-/** How many workers the distribution asks for; when it says nothing, one. */
-export function workersOf(distribution: unknown): number {
+export type Machine = Readonly<{ cores: number; memoryBytes: number }>
+
+function askedWorkers(distribution: unknown): number | undefined {
   const asked =
     typeof distribution === 'object' && distribution !== null
       ? (distribution as Record<string, unknown>)['workers']
       : undefined
   const fits = typeof asked === 'number' && Number.isSafeInteger(asked) && asked >= 1
-  return fits ? Math.min(asked, WORKER_COUNT_RULE.max) : 1
+  return fits ? Math.min(asked, WORKER_COUNT_RULE.max) : undefined
+}
+
+export function workersOf(distribution: unknown): number {
+  return askedWorkers(distribution) ?? 1
+}
+
+/** Decided once by the daemon: the distribution its children read carries the count, so none decides it again. */
+export function settledWorkers(
+  distribution: unknown,
+  machine: Machine,
+): Readonly<{ workers: number; distribution: Readonly<Record<string, unknown>> }> {
+  const workers = askedWorkers(distribution) ?? defaultWorkers(machine)
+  const said = typeof distribution === 'object' && distribution !== null ? distribution : {}
+  return { workers, distribution: { ...said, workers } }
 }
 
 /** The count for a machine that says nothing: the smaller of what its cores and its memory hold,
  *  then two thirds of it, because the machine runs other things too. */
-export function defaultWorkers(machine: Readonly<{ cores: number; memoryBytes: number }>): number {
+export function defaultWorkers(machine: Machine): number {
   const rule = WORKER_COUNT_RULE
   const byCores = machine.cores - rule.spareCores
   const budget = machine.memoryBytes * rule.memoryShare - rule.reservedBytes

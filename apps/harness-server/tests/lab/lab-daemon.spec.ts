@@ -93,7 +93,7 @@ describe('the lab assembly under the daemon profile', () => {
       writeFileSync(script, JSON.stringify(SCRIPT))
       const distribution = join(root, 'daemon.distribution.json')
       const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
-      writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon' }))
+      writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 1 }))
       const port = await freePort()
       const setup = lab(
         ['setup', '--port', String(port), '--workspace', workspace],

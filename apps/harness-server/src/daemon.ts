@@ -1,5 +1,6 @@
 import { pluginRows, type PluginRow } from './types.ts'
 import { rmSync, writeFileSync } from 'node:fs'
+import { availableParallelism, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
 import { openControl, withStop } from './control-port.ts'
@@ -15,7 +16,7 @@ import { openState } from './state-open.ts'
 import { prepareTreeDirectory } from './startup-directory.ts'
 import { stampState } from './state-stamp.ts'
 import { WORKER_HEARTBEAT } from './local/operator-defaults.ts'
-import { workersOf, type ChildName } from './workers.ts'
+import { settledWorkers, type ChildName } from './workers.ts'
 
 type Line = Readonly<Record<string, unknown>>
 
@@ -122,8 +123,9 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     opened.lock.release()
     return result(2, false)
   }
-  const files = assemblyFiles(options)
-  const workers = workersOf(options.distribution)
+  const machine = { cores: availableParallelism(), memoryBytes: totalmem() }
+  const { workers, distribution } = settledWorkers(options.distribution, machine)
+  const files = assemblyFiles({ ...options, distribution })
   const storage: ChildName = { role: 'storage' }
   const slots: ChildName[] = Array.from({ length: workers }, (_, at) => ({
     role: 'worker',
