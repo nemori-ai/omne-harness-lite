@@ -1,16 +1,20 @@
 import AIMarkdown, {
   createRemendPreprocessor,
   useAIMarkdownDocument,
+  useSmoothStream,
   type AIMDContentPreprocessor,
   type AIMarkdownCustomComponents,
   type AIMarkdownTypographyComponent,
 } from '@ai-markdown/react'
 import { removeComments } from '@ai-markdown/react/plugins'
-import { createContext, useContext, useMemo, type ComponentProps, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
 
+import { useReducedMotion } from '../motion/motion.ts'
 import { HEADINGS, jumpTo, sectionId } from './anchors.tsx'
 import { ProseCodeBlock, type HastElement } from './code-block.tsx'
 import { useDarkTheme } from './markdown-diagrams.ts'
+import { StreamContext } from './stream.ts'
+import { ProseImage } from './image.tsx'
 import { ProseTable } from './table.tsx'
 import { PROSE_TRANSLATIONS, type ProseTranslations } from './translations.ts'
 import { WordsContext } from './words.ts'
@@ -68,22 +72,6 @@ function ProseLink({
   )
 }
 
-const WEB = new Set(['https:', 'http:'])
-
-function onTheWeb(address: string): boolean {
-  try {
-    return WEB.has(new URL(address).protocol)
-  } catch {
-    return false
-  }
-}
-
-function ProseImage({ src, alt }: ComponentProps<'img'>) {
-  if (typeof src !== 'string' || !onTheWeb(src))
-    return alt ? <span className="omne-prose-image-words">{alt}</span> : null
-  return <img src={src} alt={alt ?? ''} loading="lazy" referrerPolicy="no-referrer" />
-}
-
 const COMPONENTS = {
   ...HEADINGS,
   pre: ProseCodeBlock,
@@ -129,21 +117,28 @@ export function Prose({
 }: ProseProps): React.JSX.Element {
   const dark = useDarkTheme()
   const links = useMemo(() => ({ unlinked, onLink }), [unlinked, onLink])
+  const paced = useSmoothStream({ content: text, streaming: isAnimating })
+  const still = useReducedMotion()
+  const content = still ? text : paced.content
+  const streaming = still ? isAnimating : paced.streaming
+  const stream = useMemo(() => ({ streaming, length: content.length }), [streaming, content])
   if (ownWords && !isMarkdownShaped(text)) {
     return <span className="whitespace-pre-wrap">{text}</span>
   }
   return (
     <LinkContext.Provider value={links}>
       <WordsContext.Provider value={translations}>
-        <AIMarkdown
-          content={text}
-          streaming={isAnimating}
-          colorScheme={dark ? 'dark' : 'light'}
-          contentPreprocessors={isAnimating ? STREAMING_REPAIR : SETTLED}
-          enginePlugins={ENGINE_PLUGINS}
-          customComponents={COMPONENTS}
-          Typography={Typography}
-        />
+        <StreamContext.Provider value={stream}>
+          <AIMarkdown
+            content={content}
+            streaming={streaming}
+            colorScheme={dark ? 'dark' : 'light'}
+            contentPreprocessors={streaming ? STREAMING_REPAIR : SETTLED}
+            enginePlugins={ENGINE_PLUGINS}
+            customComponents={COMPONENTS}
+            Typography={Typography}
+          />
+        </StreamContext.Provider>
       </WordsContext.Provider>
     </LinkContext.Provider>
   )

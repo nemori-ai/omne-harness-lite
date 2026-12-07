@@ -240,3 +240,26 @@ export function zoomAround(
     limits,
   )
 }
+
+export const ZOOM_STEP = 1.25
+
+export function fitView(sheet: PaperSheet, lens: Lens, limits: ZoomLimits): PaperView {
+  const scale = scaleOf(1, lens)
+  const fit = Math.min(1, lens.width / (sheet.width * scale), lens.height / (sheet.height * scale))
+  return {
+    x: sheet.width / 2,
+    y: sheet.height / 2,
+    zoom: clampZoom(Number.isFinite(fit) && fit > 0 ? fit : 1, limits),
+  }
+}
+
+export function zoomFromCentre(
+  view: PaperView,
+  factor: number,
+  sheet: PaperSheet,
+  lens: Lens,
+  limits: ZoomLimits,
+): PaperView {
+  const centre = { x: lens.width / 2, y: lens.height / 2 }
+  return zoomAround(view, centre, view.zoom * factor, sheet, lens, limits)
+}

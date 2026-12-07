@@ -119,6 +119,7 @@
   height: var(--omne-control-height);
 }
 .omne-prose .omne-code-body {
+  position: relative;
   padding: calc(var(--spacing) * 0.5) var(--omne-space-block) var(--omne-space-block);
   font-size: var(--omne-text-ui);
 }
@@ -130,6 +131,54 @@
   background: transparent;
   font-size: var(--omne-text-ui);
   line-height: var(--omne-leading-reading);
+}
+.omne-prose .omne-code-body pre {
+  --omne-code-bar: 0px;
+  --omne-code-fold: calc(var(--omne-control-height) * 2);
+  --omne-code-rest: linear-gradient(black, black);
+  max-height: var(--omne-code-height);
+  overflow-x: auto;
+  overflow-y: clip;
+  overflow-clip-margin: var(--omne-ring-room);
+  mask:
+    linear-gradient(black, black) bottom / 100% var(--omne-code-bar) no-repeat add,
+    var(--omne-code-rest);
+}
+.omne-prose .omne-code-body pre[data-wide='true']:not([data-capped], [data-tail]) {
+  --omne-code-bar: var(--omne-scrollbar-size);
+}
+.omne-prose .omne-code-body pre:is([data-capped], [data-tail]) {
+  scrollbar-width: none;
+}
+.omne-prose .omne-code-body pre[data-capped='true'] {
+  --omne-code-rest: linear-gradient(
+    to bottom,
+    black calc(100% - var(--omne-code-fold)),
+    transparent
+  );
+}
+.omne-prose .omne-code-body pre[data-tail='true'] {
+  --omne-code-rest: linear-gradient(
+    to top,
+    black calc(100% - var(--omne-space-section)),
+    transparent
+  );
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.omne-prose .omne-code-body pre[data-tail='true'] > code {
+  flex: none;
+}
+.omne-prose .omne-code-body pre[data-whole='true'] {
+  max-height: none;
+}
+.omne-prose .omne-code-expand {
+  position: absolute;
+  right: var(--omne-space-block);
+  bottom: var(--omne-space-block);
+  left: var(--omne-space-block);
+  justify-content: center;
 }
 
 @property --omne-code-edge {
@@ -148,16 +197,11 @@
 }
 @supports (animation-timeline: scroll()) {
   .omne-prose .omne-code-body pre {
-    -webkit-mask-image: linear-gradient(
-      to left,
-      oklch(0 0 0 / 0),
-      oklch(0 0 0) calc(var(--omne-code-fade) * var(--omne-code-edge))
-    );
-    mask-image: linear-gradient(
-      to left,
-      oklch(0 0 0 / 0),
-      oklch(0 0 0) calc(var(--omne-code-fade) * var(--omne-code-edge))
-    );
+    mask:
+      linear-gradient(black, black) bottom / 100% var(--omne-code-bar) no-repeat add,
+      linear-gradient(to left, transparent, black calc(var(--omne-code-fade) * var(--omne-code-edge)))
+        intersect,
+      var(--omne-code-rest);
     animation: omne-code-edge both;
     animation-timeline: scroll(self inline);
   }
@@ -233,6 +277,9 @@
     padding: calc(var(--spacing) * 0.5) var(--spacing);
     opacity: 1;
   }
+  .omne-prose .omne-image-actions {
+    opacity: 1;
+  }
   .omne-prose .omne-table-actions + .omne-table-scroll {
     border-start-start-radius: 0;
     border-start-end-radius: 0;
@@ -266,11 +313,50 @@
 .omne-prose .omne-diagram-view p {
   margin: 0;
 }
+.omne-prose .omne-diagram {
+  position: relative;
+}
+.omne-prose .omne-diagram-stage {
+  min-height: calc(var(--spacing) * 28);
+  max-height: min(70vh, calc(var(--spacing) * 160));
+}
+.omne-prose .omne-diagram-paper {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  cursor: grab;
+}
+.omne-prose .omne-diagram:not([data-fill='true']) .omne-diagram-paper {
+  touch-action: pan-y;
+}
+.omne-prose .omne-diagram-paper .omne-paper-sheet {
+  background: transparent;
+  box-shadow: none;
+}
+.omne-prose .omne-diagram-view,
 .omne-prose .omne-diagram-view svg {
   display: block;
-  max-width: 100%;
-  height: auto;
-  margin-inline: auto;
+  width: 100%;
+  height: 100%;
+}
+.omne-prose .omne-diagram-zoom {
+  position: absolute;
+  bottom: var(--spacing);
+  left: var(--spacing);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--omne-radius-control);
+  background: var(--omne-surface-overlay);
+  box-shadow: var(--omne-elevation-hairline);
+}
+.omne-prose .omne-diagram[data-fill='true'] {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.omne-prose .omne-diagram[data-fill='true'] > .omne-diagram-stage {
+  flex: 1 1 0;
+  max-height: none;
 }
 .omne-prose .omne-diagram-note {
   margin: 0 0 var(--spacing);
@@ -283,4 +369,290 @@
 
 body > .mermaidTooltip {
   position: fixed !important;
+}
+
+.omne-prose-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--omne-overlay);
+}
+.omne-prose-fullscreen {
+  position: fixed;
+  inset: var(--omne-space-section);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--omne-radius-window);
+  background: var(--omne-surface-overlay);
+  box-shadow: var(--omne-elevation-overlay);
+  color: var(--omne-ink-primary);
+}
+.omne-prose-fullscreen-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--omne-space-inline);
+  min-height: var(--omne-code-header-height);
+  padding: var(--spacing) calc(var(--spacing) * 2) var(--spacing) calc(var(--spacing) * 3.5);
+  border-bottom: 1px solid var(--omne-line-subtle);
+}
+.omne-prose-fullscreen-title {
+  margin: 0;
+  color: var(--omne-ink-faint);
+  font-size: var(--omne-text-caption);
+  font-weight: var(--omne-weight-regular);
+}
+.omne-prose-fullscreen-actions {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 0.5);
+}
+.omne-prose-fullscreen-body {
+  display: flex;
+  max-width: none;
+  max-width: none;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--omne-space-block);
+  overflow: auto;
+}
+.omne-prose-fullscreen-body > .omne-table {
+  margin: 0;
+}
+
+.omne-prose .omne-image {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  line-height: 0;
+}
+.omne-prose > .omne-image {
+  display: block;
+  width: fit-content;
+  margin-block: calc(var(--spacing) * 4.5);
+}
+.omne-prose .aimd-image {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  border-radius: var(--omne-radius-control);
+  box-shadow: var(--omne-elevation-hairline);
+  vertical-align: middle;
+}
+.omne-prose .aimd-image img {
+  display: block;
+  border-radius: inherit;
+  max-width: 100%;
+  height: auto;
+}
+.omne-prose .aimd-image:is([data-status='loading'], [data-status='error']) {
+  min-width: calc(var(--spacing) * 48);
+  min-height: calc(var(--spacing) * 32);
+  background: var(--omne-surface-field);
+  color: var(--omne-ink-muted);
+}
+.omne-prose .aimd-image-trigger {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: zoom-in;
+}
+.omne-prose .aimd-image-trigger:disabled {
+  cursor: default;
+}
+.omne-prose .aimd-image-trigger:focus-visible {
+  outline: var(--omne-ring-width) solid var(--omne-line-focus);
+  outline-offset: calc(-1 * var(--omne-ring-width));
+}
+.omne-prose .aimd-image-cover {
+  display: none;
+}
+:is(.omne-prose, .aimd-image-preview) .aimd-image-feedback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--omne-space-inline);
+  padding: var(--omne-space-block);
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  line-height: var(--omne-leading-wrapped);
+  text-align: center;
+  pointer-events: none;
+}
+.aimd-image-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+.omne-prose .omne-image-actions {
+  position: absolute;
+  right: var(--spacing);
+  bottom: var(--spacing);
+  display: none;
+  border-radius: var(--omne-radius-control);
+  background: var(--omne-surface-overlay);
+  box-shadow: var(--omne-elevation-hairline);
+  line-height: normal;
+  opacity: 0;
+  transition: opacity var(--omne-motion-feedback) var(--omne-motion-ease);
+}
+.omne-prose .omne-image:has(.aimd-image[data-status='ready']) > .omne-image-actions {
+  display: flex;
+}
+.omne-prose .omne-image:hover > .omne-image-actions,
+.omne-prose .omne-image:has(:focus-visible) > .omne-image-actions {
+  opacity: 1;
+}
+
+dialog.aimd-image-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--omne-ring-room);
+  border: 0;
+  background: transparent;
+  color: var(--omne-ink-primary);
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+  transition: opacity var(--omne-motion-enter) var(--omne-motion-ease-enter);
+}
+dialog.aimd-image-preview::backdrop {
+  background: transparent;
+}
+dialog.aimd-image-preview:focus {
+  outline: none;
+}
+dialog.aimd-image-preview:is([data-phase='opening'], [data-phase='closing']) {
+  opacity: 0;
+}
+.aimd-image-preview-mask {
+  position: absolute;
+  inset: 0;
+  background: var(--omne-overlay);
+}
+.aimd-image-preview-body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: transform var(--omne-motion-enter) var(--omne-motion-ease-enter);
+}
+.aimd-image-preview:is([data-phase='opening'], [data-phase='closing']) .aimd-image-preview-body {
+  transform: scale(0);
+}
+dialog.aimd-image-preview[data-phase='closing'],
+.aimd-image-preview[data-phase='closing'] .aimd-image-preview-body {
+  transition-duration: var(--omne-motion-exit);
+  transition-timing-function: var(--omne-motion-ease-exit);
+}
+.aimd-image-preview-body > * {
+  pointer-events: auto;
+}
+.aimd-image-preview-img {
+  max-width: 90%;
+  max-height: 80%;
+  border-radius: var(--omne-radius-control);
+  box-shadow: var(--omne-elevation-overlay);
+  touch-action: none;
+  transition: transform var(--omne-motion-layout) var(--omne-motion-ease-glide);
+}
+.aimd-image-preview-movable .aimd-image-preview-img {
+  cursor: grab;
+}
+.aimd-image-preview-moving .aimd-image-preview-img {
+  cursor: grabbing;
+  transition-duration: 0s;
+}
+:is(.aimd-image-preview-close, .aimd-image-preview-switch, .aimd-image-preview-actions-action) {
+  display: inline-grid;
+  place-items: center;
+  width: var(--omne-control-height);
+  height: var(--omne-control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--omne-radius-control);
+  background: transparent;
+  color: var(--omne-ink-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--omne-motion-feedback) var(--omne-motion-ease),
+    color var(--omne-motion-feedback) var(--omne-motion-ease);
+}
+:is(.aimd-image-preview-close, .aimd-image-preview-switch) {
+  position: absolute;
+  z-index: 1;
+  background: var(--omne-surface-overlay);
+  box-shadow: var(--omne-elevation-hairline);
+}
+:is(.aimd-image-preview-close, .aimd-image-preview-switch, .aimd-image-preview-actions-action):hover:not(:disabled) {
+  background: var(--omne-hover);
+  color: var(--omne-ink-primary);
+}
+:is(.aimd-image-preview-close, .aimd-image-preview-switch, .aimd-image-preview-actions-action):focus-visible {
+  outline: var(--omne-ring-width) solid var(--omne-line-focus);
+  outline-offset: var(--omne-ring-width);
+}
+:is(.aimd-image-preview-switch, .aimd-image-preview-actions-action):disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.aimd-image-preview-close {
+  top: var(--omne-space-block);
+  right: var(--omne-space-block);
+}
+.aimd-image-preview-switch {
+  top: 50%;
+  translate: 0 -50%;
+}
+.aimd-image-preview-switch-prev {
+  left: var(--omne-space-block);
+}
+.aimd-image-preview-switch-next {
+  right: var(--omne-space-block);
+}
+.aimd-image-preview-footer {
+  position: absolute;
+  bottom: var(--omne-space-section);
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  translate: -50% 0;
+}
+.aimd-image-preview-progress {
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  font-variant-numeric: tabular-nums;
+}
+.aimd-image-preview-actions {
+  display: flex;
+  gap: calc(var(--spacing) * 0.5);
+  padding: calc(var(--spacing) * 0.5);
+  border-radius: var(--omne-radius-control);
+  background: var(--omne-surface-overlay);
+  box-shadow: var(--omne-elevation-overlay);
 }

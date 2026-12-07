@@ -5,15 +5,27 @@ import {
   useCodeBlock,
   useCodeHighlight,
 } from '@ai-markdown/react/components/code/plain'
-import { useMemo, type ComponentProps, type ReactNode } from 'react'
+import {
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react'
 
 import { DownloadIcon } from '../icons/index.ts'
+import { DisclosureIcon } from '../icons/kit-only.ts'
 import { CopyButton } from '../patterns/ai/copy-button.tsx'
+import { Button } from '../controls/button.tsx'
+import { useCapped } from '../patterns/code-surface.tsx'
 import { IconButton } from '../patterns/icon-button.tsx'
 import { ProseDiagram } from './diagram.tsx'
 import { SHIKI_ADAPTER } from './highlight.ts'
 import { useDarkTheme } from './markdown-diagrams.ts'
 import { codeFileName, saveFile } from './save-file.ts'
+import { stillWriting, useStream } from './stream.ts'
 import { useWords } from './words.ts'
 
 export type HastElement = NonNullable<MarkdownCodeBlockProps['node']>
@@ -26,11 +38,30 @@ const ITALIC = 1
 const BOLD = 2
 const UNDERLINE = 4
 
+function useWide(node: React.RefObject<HTMLElement | null>, text: string): boolean {
+  const [wide, setWide] = useState(false)
+  useLayoutEffect(() => {
+    const element = node.current
+    if (element === null) return
+    const measure = (): void => setWide(element.scrollWidth > element.clientWidth)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [node, text])
+  return wide
+}
+
 export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps) {
   const words = useWords()
   const dark = useDarkTheme()
   const { streaming } = useAIMarkdownState()
   const { documentId } = useAIMarkdownDocument()
+  const writing = stillWriting(useStream(), node?.position?.end.offset)
+  const region = useId()
+  const pre = useRef<HTMLPreElement>(null)
+  const [whole, setWhole] = useState(false)
   const parsed = extractCode(node)
   const code = parsed?.code ?? ''
   const language = parsed?.language ?? ''
@@ -76,6 +107,9 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
       )
     })
   }, [highlight.result, block.text])
+  const capped = useCapped(pre, block.text)
+  const wide = useWide(pre, block.text)
+  const folds = (capped || whole) && !writing
 
   if (parsed === null) return <pre {...props}>{children}</pre>
   if (diagram)
@@ -106,9 +140,27 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
           copiedLabel={words.copied}
           failedLabel={words.copyFailed}
         />
+        {folds ? (
+          <IconButton
+            label={whole ? words.showLess : words.showAll}
+            aria-expanded={whole}
+            aria-controls={region}
+            onClick={() => setWhole(!whole)}
+          >
+            <DisclosureIcon aria-hidden="true" className={whole ? '-rotate-90' : 'rotate-90'} />
+          </IconButton>
+        ) : null}
       </div>
       <div className="omne-code-body">
-        <pre {...props}>
+        <pre
+          {...props}
+          ref={pre}
+          id={region}
+          data-capped={capped && !whole && !writing ? 'true' : undefined}
+          data-tail={capped && writing ? 'true' : undefined}
+          data-whole={whole ? 'true' : undefined}
+          data-wide={wide ? 'true' : undefined}
+        >
           <code
             className={named ? `language-${language}` : undefined}
             data-highlight={highlight.status}
@@ -116,6 +168,18 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
             {drawn}
           </code>
         </pre>
+        {folds && !whole ? (
+          <Button
+            variant="link"
+            size="compact"
+            className="omne-code-expand"
+            aria-expanded={false}
+            aria-controls={region}
+            onClick={() => setWhole(true)}
+          >
+            {words.showAll}
+          </Button>
+        ) : null}
       </div>
     </figure>
   )

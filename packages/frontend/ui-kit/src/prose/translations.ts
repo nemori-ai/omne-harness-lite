@@ -3,6 +3,8 @@ export interface ProseTranslations {
   readonly copied: string
   readonly copyFailed: string
   readonly downloadFile: string
+  readonly showAll: string
+  readonly showLess: string
   readonly copyTable: string
   readonly copyTableAsCsv: string
   readonly copyTableAsTsv: string
@@ -17,6 +19,28 @@ export interface ProseTranslations {
   readonly errorMermaid: string
   readonly diagramTooLarge: (length: number, limit: number) => string
   readonly mermaidAriaLabel: string
+  readonly fullscreen: string
+  readonly exitFullscreen: string
+  readonly tableTitle: string
+  readonly zoomIn: string
+  readonly zoomOut: string
+  readonly fitDiagram: string
+  readonly downloadDiagramAsSvg: string
+  readonly downloadDiagramAsPng: string
+  readonly downloadDiagramAsMermaid: string
+  readonly downloadImage: string
+  readonly imageLoading: string
+  readonly imageLoadFailed: string
+  readonly openImage: (alt: string) => string
+  readonly imagePreview: string
+  readonly imageActions: string
+  readonly closeImage: string
+  readonly previousImage: string
+  readonly nextImage: string
+  readonly rotateLeft: string
+  readonly rotateRight: string
+  readonly flipHorizontally: string
+  readonly flipVertically: string
 }
 
 export const PROSE_TRANSLATIONS: ProseTranslations = {
@@ -24,6 +48,8 @@ export const PROSE_TRANSLATIONS: ProseTranslations = {
   copied: '已复制',
   copyFailed: '没有复制成',
   downloadFile: '下载文件',
+  showAll: '看全部',
+  showLess: '收起',
   copyTable: '复制表格',
   copyTableAsCsv: '复制为 CSV',
   copyTableAsTsv: '复制为 TSV',
@@ -38,4 +64,26 @@ export const PROSE_TRANSLATIONS: ProseTranslations = {
   errorMermaid: '图表无法渲染',
   diagramTooLarge: (length, limit) => `图太大了：${length} 字，上限 ${limit} 字`,
   mermaidAriaLabel: '图表',
+  fullscreen: '全屏',
+  exitFullscreen: '退出全屏',
+  tableTitle: '表格',
+  zoomIn: '放大',
+  zoomOut: '缩小',
+  fitDiagram: '适应大小',
+  downloadDiagramAsSvg: '下载为 SVG',
+  downloadDiagramAsPng: '下载为 PNG',
+  downloadDiagramAsMermaid: '下载为 MMD',
+  downloadImage: '下载图片',
+  imageLoading: '图片在载入',
+  imageLoadFailed: '图片无法加载',
+  openImage: alt => (alt === '' ? '看大图' : `看大图：${alt}`),
+  imagePreview: '图片预览',
+  imageActions: '缩放图片',
+  closeImage: '关闭预览',
+  previousImage: '上一张',
+  nextImage: '下一张',
+  rotateLeft: '向左转',
+  rotateRight: '向右转',
+  flipHorizontally: '左右翻转',
+  flipVertically: '上下翻转',
 }

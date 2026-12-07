@@ -8,8 +8,10 @@ import {
   DropdownMenuTrigger,
 } from '../controls/dropdown-menu.tsx'
 import { CopyIcon, DoneIcon, DownloadIcon } from '../icons/index.ts'
+import { FullscreenIcon } from '../icons/kit-only.ts'
 import { IconButton } from '../patterns/icon-button.tsx'
 import type { HastElement } from './code-block.tsx'
+import { ProseFullscreen } from './fullscreen.tsx'
 import { saveFile } from './save-file.ts'
 import { useWords } from './words.ts'
 
@@ -27,13 +29,11 @@ export function tableMarkdown(rows: Rows): string {
 
 const CONFIRMATION_MS = 1500
 
-export function ProseTable({ node, children, ...props }: ProseTableProps) {
+function TableActions({ rows }: { readonly rows: Rows }) {
   const words = useWords()
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle')
   const revert = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(revert.current), [])
-  const projected = projectTable(node)
-  const rows = projected.rows
 
   const copy = async (text: string): Promise<void> => {
     let done = false
@@ -51,55 +51,80 @@ export function ProseTable({ node, children, ...props }: ProseTableProps) {
     copied === 'copied' ? words.copied : copied === 'failed' ? words.copyFailed : words.copyTable
 
   return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton label={copyLabel} size="icon-compact">
+            {copied === 'copied' ? (
+              <DoneIcon aria-hidden="true" />
+            ) : (
+              <CopyIcon aria-hidden="true" />
+            )}
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => void copy(serializeTable(rows, ','))}>
+            {words.copyTableAsCsv}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void copy(serializeTable(rows, '\t'))}>
+            {words.copyTableAsTsv}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void copy(tableMarkdown(rows))}>
+            {words.copyTableAsMarkdown}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton label={words.downloadTable} size="icon-compact">
+            <DownloadIcon aria-hidden="true" />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            onSelect={() => saveFile(serializeTable(rows, ','), 'table.csv', 'text/csv')}
+          >
+            {words.downloadTableAsCsv}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => saveFile(tableMarkdown(rows), 'table.md', 'text/markdown')}
+          >
+            {words.downloadTableAsMarkdown}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  )
+}
+
+export function ProseTable({ node, children, ...props }: ProseTableProps) {
+  const words = useWords()
+  const [whole, setWhole] = useState(false)
+  const rows = projectTable(node).rows
+
+  return (
     <div className="omne-table">
-      {rows === undefined ? null : (
-        <div className="omne-table-actions">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton label={copyLabel} size="icon-compact">
-                {copied === 'copied' ? (
-                  <DoneIcon aria-hidden="true" />
-                ) : (
-                  <CopyIcon aria-hidden="true" />
-                )}
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => void copy(serializeTable(rows, ','))}>
-                {words.copyTableAsCsv}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void copy(serializeTable(rows, '\t'))}>
-                {words.copyTableAsTsv}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void copy(tableMarkdown(rows))}>
-                {words.copyTableAsMarkdown}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton label={words.downloadTable} size="icon-compact">
-                <DownloadIcon aria-hidden="true" />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={() => saveFile(serializeTable(rows, ','), 'table.csv', 'text/csv')}
-              >
-                {words.downloadTableAsCsv}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => saveFile(tableMarkdown(rows), 'table.md', 'text/markdown')}
-              >
-                {words.downloadTableAsMarkdown}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      )}
+      <div className="omne-table-actions">
+        {rows === undefined ? null : <TableActions rows={rows} />}
+        <IconButton label={words.fullscreen} size="icon-compact" onClick={() => setWhole(true)}>
+          <FullscreenIcon aria-hidden="true" />
+        </IconButton>
+      </div>
       <div className="omne-table-scroll">
         <table {...props}>{children}</table>
       </div>
+      <ProseFullscreen
+        open={whole}
+        onOpenChange={setWhole}
+        title={words.tableTitle}
+        actions={rows === undefined ? null : <TableActions rows={rows} />}
+      >
+        <div className="omne-table">
+          <div className="omne-table-scroll">
+            <table {...props}>{children}</table>
+          </div>
+        </div>
+      </ProseFullscreen>
     </div>
   )
 }

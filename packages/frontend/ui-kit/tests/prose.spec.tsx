@@ -120,7 +120,7 @@ it('keeps every character of a text given in three streaming steps', async () =>
   rerender(<Prose text={parts.join('')} isAnimating />)
   await settle()
   rerender(<Prose text={parts.join('')} />)
-  await settle()
+  await vi.waitFor(() => expect(container.textContent).toContain('条目二'), { timeout: 5000 })
   const text = container.textContent ?? ''
   for (const piece of ['标题', '第一段文字，', '含有', '加粗', '代码', '条目一', '条目二']) {
     expect(text).toContain(piece)
@@ -401,5 +401,154 @@ it('goes from a footnote mark to its note and back, without leaving the reply', 
   back.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
   expect(opened.defaultPrevented).toBe(true)
   expect(seen).toEqual(['注释 ↩', '1'])
+  vi.restoreAllMocks()
+})
+
+it('draws a settled reply whole at once, with nothing paced', async () => {
+  const { container } = render(<Prose text={'第一段。\n\n第二段。\n\n- 条目'} />)
+  expect(container.textContent).toContain('第二段。')
+  expect(container.querySelector('li')?.textContent).toBe('条目')
+})
+
+it('paces a streaming reply but only ever shows words that have arrived', async () => {
+  const words = '平滑流只显已经到达的字，按到达的节奏连续地显出来。'.repeat(6)
+  const behind: boolean[] = []
+  const { container, rerender } = render(<Prose text={words.slice(0, 4)} isAnimating />)
+  for (let end = 20; end <= words.length; end += 20) {
+    rerender(<Prose text={words.slice(0, end)} isAnimating />)
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 16))
+    })
+    behind.push((container.textContent ?? '').length < end)
+    expect(words.startsWith(container.textContent ?? '')).toBe(true)
+  }
+  expect(behind).toContain(true)
+  rerender(<Prose text={words} />)
+  await vi.waitFor(() => expect(container.textContent).toBe(words), { timeout: 5000 })
+})
+
+it('shows each word as it arrives when the system asks for less motion', async () => {
+  const media = vi.spyOn(window, 'matchMedia').mockImplementation(
+    query =>
+      ({
+        matches: query.includes('prefers-reduced-motion'),
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }) as unknown as MediaQueryList,
+  )
+  const { container, rerender } = render(<Prose text="第一句" isAnimating />)
+  rerender(<Prose text="第一句，第二句，第三句" isAnimating />)
+  expect(container.textContent).toBe('第一句，第二句，第三句')
+  media.mockRestore()
+})
+
+function tallCode(): () => void {
+  const scroll = vi
+    .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+    .mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'PRE' ? 900 : 0
+    })
+  const client = vi
+    .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+    .mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'PRE' && this.dataset['whole'] !== 'true' ? 288 : 900
+    })
+  return () => {
+    scroll.mockRestore()
+    client.mockRestore()
+  }
+}
+
+const LONG_CODE = Array.from({ length: 40 }, (_, at) => `const line${at} = ${at}`).join('\n')
+
+it('keeps the newest lines of a code block in view while it is written, and nothing scrolls inside it', async () => {
+  const restore = tallCode()
+  const { container, rerender } = render(
+    <Prose text={'```ts\n' + LONG_CODE.slice(0, 200)} isAnimating />,
+  )
+  rerender(<Prose text={'```ts\n' + LONG_CODE} isAnimating />)
+  await settle()
+  const pre = () => container.querySelector<HTMLPreElement>('.omne-code pre')!
+  expect(pre().dataset['tail']).toBe('true')
+  expect(pre().dataset['capped']).toBeUndefined()
+  expect(container.querySelector('.omne-code-expand')).toBeNull()
+  expect(within(container).queryByRole('button', { name: '看全部' })).toBeNull()
+  restore()
+})
+
+it('caps a finished code block with a fade and opens it whole in place', async () => {
+  const restore = tallCode()
+  const { container } = render(
+    <Prose text={'```ts\n' + LONG_CODE + '\n```\n\n后面还有一句。'} isAnimating />,
+  )
+  await settle()
+  const pre = () => container.querySelector<HTMLPreElement>('.omne-code pre')!
+  expect(pre().dataset['tail']).toBeUndefined()
+  expect(pre().dataset['capped']).toBe('true')
+  const expand = container.querySelector<HTMLButtonElement>('.omne-code-expand')!
+  expect(expand.textContent).toBe('看全部')
+  expect(expand.getAttribute('aria-controls')).toBe(pre().id)
+  const toggle = within(container.querySelector<HTMLElement>('.omne-code-actions')!).getByRole(
+    'button',
+    { name: '看全部' },
+  )
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(expand)
+  expect(pre().dataset['whole']).toBe('true')
+  expect(pre().dataset['capped']).toBeUndefined()
+  expect(container.querySelector('.omne-code-expand')).toBeNull()
+  const fold = within(container.querySelector<HTMLElement>('.omne-code-actions')!).getByRole(
+    'button',
+    { name: '收起' },
+  )
+  expect(fold.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.click(fold)
+  expect(pre().dataset['capped']).toBe('true')
+  expect(container.querySelector('.omne-code-expand')?.textContent).toBe('看全部')
+  restore()
+})
+
+it('stays on the newest lines while more code arrives, though the bottom-aligned block reports no overflow', async () => {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.tagName === 'PRE' ? 288 : 0
+  })
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.tagName === 'PRE' ? 288 : 0
+  })
+  vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 900))
+  const { container, rerender } = render(
+    <Prose text={'```ts\n' + LONG_CODE.slice(0, 300)} isAnimating />,
+  )
+  const seen: (string | undefined)[] = []
+  for (const end of [400, 500, 600, 700]) {
+    rerender(<Prose text={'```ts\n' + LONG_CODE.slice(0, end)} isAnimating />)
+    await settle()
+    seen.push(container.querySelector<HTMLPreElement>('.omne-code pre')?.dataset['tail'])
+  }
+  expect(seen).toEqual(['true', 'true', 'true', 'true'])
+  vi.restoreAllMocks()
+})
+
+it('marks a code block wider than its room, so the bar under it stays outside the fade', async () => {
+  vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.tagName === 'PRE' ? 1200 : 0
+  })
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.tagName === 'PRE' ? 500 : 0
+  })
+  const { container } = render(
+    <Prose text={'```ts\nconst wide = "' + 'x'.repeat(200) + '"\n```'} />,
+  )
+  await settle()
+  expect(container.querySelector<HTMLPreElement>('.omne-code pre')?.dataset['wide']).toBe('true')
   vi.restoreAllMocks()
 })

@@ -2,7 +2,14 @@ import { createElement } from 'react'
 import { useRedrawn } from '../redraw/redraw.ts'
 import { defineIcon, type Icon } from './glyph.ts'
 import { GLYPHS } from './glyphs.ts'
-import { DisclosureIcon, UnknownIcon } from './kit-only.ts'
+import {
+  DisclosureIcon,
+  EnlargeIcon,
+  FitIcon,
+  FullscreenIcon,
+  ReduceIcon,
+  UnknownIcon,
+} from './kit-only.ts'
 
 export { type Icon } from './glyph.ts'
 export { MOTIONS } from './glyphs.ts'
@@ -100,6 +107,10 @@ export const ICONS: Readonly<Record<string, Icon>> = {
   edit: EditIcon,
   delete: DeleteIcon,
   download: DownloadIcon,
+  fullscreen: FullscreenIcon,
+  fit: FitIcon,
+  enlarge: EnlargeIcon,
+  reduce: ReduceIcon,
   upload: UploadIcon,
   copy: CopyIcon,
   quote: QuoteIcon,

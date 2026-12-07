@@ -22,6 +22,7 @@ import {
   type SizeLimits,
   type ZoomLimits,
   screenToPaper,
+  ZOOM_STEP,
   zoomAround,
 } from './geometry.ts'
 import { capture, pastSlop } from './pointer.ts'
@@ -29,7 +30,6 @@ import { capture, pastSlop } from './pointer.ts'
 const PINCH_RATE = 0.01
 const WHEEL_ZOOM_RATE = 0.002
 const LINE_HEIGHT = 16
-const ZOOM_KEY_FACTOR = 1.25
 const PAN_KEY_STEPS = 4
 const PAN_KEY_STEPS_FAR = 16
 
@@ -79,8 +79,8 @@ const PAN_KEYS: Readonly<Record<string, readonly [number, number]>> = {
 }
 
 function zoomKey(key: string, zoom: number): number | undefined {
-  if (key === '+' || key === '=') return zoom * ZOOM_KEY_FACTOR
-  if (key === '-' || key === '_') return zoom / ZOOM_KEY_FACTOR
+  if (key === '+' || key === '=') return zoom * ZOOM_STEP
+  if (key === '-' || key === '_') return zoom / ZOOM_STEP
   if (key === '0') return 1
   return undefined
 }
@@ -106,6 +106,7 @@ type Looking = Readonly<{
   sheet: PaperSheet
   lens: Lens
   zoomLimits: ZoomLimits
+  wheel: boolean
   hand: (next: PaperView) => void
 }>
 
@@ -154,6 +155,7 @@ function useWheel(root: React.RefObject<HTMLDivElement | null>, looking: Looking
     const element = root.current
     if (element === null) return undefined
     const onWheel = (event: WheelEvent): void => {
+      if (!latest.current.wheel) return
       const zooming = event.ctrlKey || event.metaKey
       if (!zooming && !isBare(event.target)) return
       const now = latest.current
@@ -232,6 +234,7 @@ export function PaperSurface({
   onDropAt,
   label,
   roleDescription = '纸面',
+  wheel = true,
   className,
   children,
 }: {
@@ -244,6 +247,7 @@ export function PaperSurface({
   readonly onDropAt?: (event: React.DragEvent<HTMLDivElement>, at: PaperPoint) => void
   readonly label: string
   readonly roleDescription?: string
+  readonly wheel?: boolean
   readonly className?: string
   readonly children?: React.ReactNode
 }): React.JSX.Element {
@@ -254,7 +258,7 @@ export function PaperSurface({
   const hand = (next: PaperView): void => {
     if (next.x !== shown.x || next.y !== shown.y || next.zoom !== shown.zoom) onViewChange(next)
   }
-  const looking: Looking = { shown, sheet, lens, zoomLimits, hand }
+  const looking: Looking = { shown, sheet, lens, zoomLimits, wheel, hand }
   const latest = useRef(looking)
   latest.current = looking
   const [at] = useState(
