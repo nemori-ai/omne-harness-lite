@@ -249,13 +249,88 @@ const LOOP_FACES: LineFaces = {
   }),
 }
 
-function LineMapSpecimen() {
+const MAP: LineRegion = {
+  start: 'take',
+  stops: [
+    { id: 'take', body: null },
+    {
+      id: 'each',
+      body: {
+        start: 'kind',
+        stops: ['kind', 'repro', 'answer'].map(id => ({ id, body: null })),
+        links: [
+          { from: 'kind', to: 'repro', back: false },
+          { from: 'kind', to: 'answer', back: false },
+          { from: 'repro', to: 'repro', back: true },
+        ],
+      },
+    },
+    { id: 'finish', body: null },
+  ],
+  links: [
+    { from: 'take', to: 'each', back: false },
+    { from: 'each', to: 'finish', back: false },
+  ],
+}
+const MAP_STOPS: Readonly<Record<string, readonly [string, string, LineState, string | null]>> = {
+  take: ['取输入', 'intake', 'walked', null],
+  each: ['各跑一份', 'each', 'doing', '8 份 · 在跑 3 · 做完 4 · 失败 1'],
+  'each/kind': ['判断', 'choice', 'walked', null],
+  'each/repro': ['复现', 'tool', 'doing', '回 1/3'],
+  'each/answer': ['作答', 'chat', 'doing', '2 份'],
+  finish: ['完成', 'done', 'ahead', null],
+}
+const MAP_WALKED = new Set([
+  '>take>each',
+  'each>kind>repro',
+  'each>kind>answer',
+  'each>repro~repro',
+])
+const MAP_FACES: LineFaces = {
+  stop: path => {
+    const at = path.join('/')
+    const [title, icon, state, tail] = MAP_STOPS[at]!
+    const ends =
+      at === 'each/answer'
+        ? [
+            {
+              key: 'return',
+              label: '交回',
+              tone: 'plain' as const,
+              walked: true,
+              count: 4,
+              hint: null,
+            },
+            {
+              key: 'raise',
+              label: '出错',
+              tone: 'failed' as const,
+              walked: true,
+              count: 1,
+              hint: null,
+            },
+          ]
+        : []
+    return { title, icon, hint: null, aside: null, ends, state, tail }
+  },
+  link: (path, { from, to, back }) => ({
+    walked: MAP_WALKED.has(`${path.join('/')}>${from}${back ? '~' : '>'}${to}`),
+    beads: [],
+    hint: null,
+  }),
+}
+
+function LineMapSpecimen(props: {
+  readonly label: string
+  readonly region: LineRegion
+  readonly faces: LineFaces
+}) {
   const [selected, setSelected] = useState<readonly string[] | null>(null)
   return (
     <LineMap
-      label="官方环的线路"
-      region={LOOP}
-      faces={LOOP_FACES}
+      label={props.label}
+      region={props.region}
+      faces={props.faces}
       selected={selected}
       onSelect={setSelected}
     />
@@ -523,7 +598,8 @@ function Specimen() {
         <StackedBarChart label="按天的 token" series={SERIES} rows={ROWS} />
       </Family>
       <Family title="线路表">
-        <LineMapSpecimen />
+        <LineMapSpecimen label="官方环的线路" region={LOOP} faces={LOOP_FACES} />
+        <LineMapSpecimen label="各跑一份的线路" region={MAP} faces={MAP_FACES} />
       </Family>
     </PageColumn>
   )

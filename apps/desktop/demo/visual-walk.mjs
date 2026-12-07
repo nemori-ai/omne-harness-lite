@@ -1599,6 +1599,22 @@ const SCENES = [
     tiers: true,
     specimen: true,
   },
+  {
+    id: 'K2-specimen-linemap',
+    title: '样张的线路表：官方环的五种状态与回程道；各跑一份的体、份数与结局、回路写「回 n/上限」',
+    onSpecimen: true,
+    act: [
+      walk => navigate(walk.browser, `${walk.stack.origin}specimen/index.html`),
+      `await wait('the specimen with its line maps', () =>
+        document.querySelectorAll('[data-specimen=ready] .omne-linemap').length === 2)`,
+    ],
+    each: `
+      const family = [...document.querySelectorAll('.specimen-family')].find(item =>
+        item.querySelector('h2')?.textContent.trim() === '线路表')
+      family.scrollIntoView({ block: 'start' })
+      await settle()`,
+    leave: LEAVE_SPECIMEN,
+  },
 ]
 
 const BREAKS = [undefined, 'login', 'server']
