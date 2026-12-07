@@ -1,3 +1,4 @@
+import type { ContentBlock } from '@omne-harness/content-block'
 import { createHash } from 'node:crypto'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { LlmModelRequest, ReplayDeclaration } from '@omne-harness/model-contract'
@@ -629,7 +630,7 @@ describe('encode: tool calls and results', () => {
     expect(both(reference('image/png'))).toEqual({
       mediaTypes: ['image/png'],
       maxBytes: 100,
-      image: null,
+      image: { maxWidth: 2000, maxHeight: 2000 },
     })
     expect(both(reference('audio/mpeg'))).toEqual({
       mediaTypes: ['audio/wav'],
@@ -1251,6 +1252,10 @@ describe('encode: a file by reference, and words kept apart (chat-completions)',
   })
 })
 
+function blocksOf(request: LlmModelRequest): readonly ContentBlock[] {
+  return request.messages.flatMap(each => each.blocks as readonly ContentBlock[])
+}
+
 describe('encode: an image left out for the size of the request', () => {
   it('is written as the line saying so, without reading a medium for it', () => {
     const record = testRecord()
@@ -1262,7 +1267,7 @@ describe('encode: an image left out for the size of the request', () => {
       media: [],
       declaration: request.declarations[0],
       resent: [],
-      omitted: [PICTURE],
+      omitted: new Set(blocksOf(request)),
     })
     expect(messagesOf(outcome)).toEqual([
       {
@@ -1275,32 +1280,33 @@ describe('encode: an image left out for the size of the request', () => {
     ])
   })
 
-  it('writes the line at every place the same picture appears, and the bytes at every place it is kept', () => {
+  it('writes the line at the place left out and the bytes at the place kept, for one picture at two places', () => {
     const record = testRecord()
     const blocks = [pictureBlock('b1'), textBlock('t1', 'later'), pictureBlock('b2')]
     const request = fixedRequest(record, { messages: [message('u1', 'user', blocks)] })
     const declaration = request.declarations[0]
-    const left = (omitted: readonly (typeof PICTURE)[], media: readonly unknown[]) =>
-      messagesOf(
-        bind(record).encode({ request, media: media as never, declaration, resent: [], omitted }),
-      )
-    expect(left([PICTURE], [])).toEqual([
+    const [older] = blocksOf(request)
+    if (older === undefined) throw new Error('the test request has no block')
+    const outcome = bind(record).encode({
+      request,
+      media: [pictureRead(PICTURE)],
+      declaration,
+      resent: [],
+      omitted: new Set([older]),
+    })
+    const data = Buffer.from(PICTURE_BYTES).toString('base64')
+    expect(messagesOf(outcome)).toEqual([
       {
         role: 'user',
         content: [
           { type: 'text', text: MEDIA_OMITTED_TEXT },
           { type: 'text', text: 'later' },
-          { type: 'text', text: MEDIA_OMITTED_TEXT },
+          {
+            type: 'image_url',
+            image_url: { url: `data:image/png;base64,${data}`, detail: 'auto' },
+          },
         ],
       },
-    ])
-    const data = Buffer.from(PICTURE_BYTES).toString('base64')
-    const image = {
-      type: 'image_url',
-      image_url: { url: `data:image/png;base64,${data}`, detail: 'auto' },
-    }
-    expect(left([], [pictureRead(PICTURE)])).toEqual([
-      { role: 'user', content: [image, { type: 'text', text: 'later' }, image] },
     ])
   })
 
@@ -1316,7 +1322,7 @@ describe('encode: an image left out for the size of the request', () => {
       media: [read],
       declaration: request.declarations[0],
       resent: [],
-      omitted: [PICTURE],
+      omitted: new Set(blocksOf(request).slice(0, 1)),
     })
     const data = Buffer.from(PICTURE_BYTES).toString('base64')
     expect(messagesOf(outcome)).toEqual([

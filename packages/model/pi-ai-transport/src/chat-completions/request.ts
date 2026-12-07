@@ -1,8 +1,13 @@
 // Derived from pi 1.0.0, commit a13d35a742c6ef8462812a28fbe1d8c8b7431c32 (buildParams; the source
 // file is named in provenance.json). Copyright (c) 2025 Mario Zechner. MIT: ../../LICENSE.pi.
 // See provenance.json.
-import { mediaPending, mediaRead, nativeParsing, type MediaView } from '../media.ts'
-import type { ContentReference } from '@omne-harness/content-block'
+import {
+  mediaPending,
+  mediaRead,
+  nativeParsing,
+  type MediaView,
+  type OmittedBlocks,
+} from '../media.ts'
 import type { JsonValue } from '@omne-harness/json-text'
 import {
   type Adoption,
@@ -222,7 +227,7 @@ export function encodeRequest(
     media: readonly PiMaterializedMedia[]
     declaration: ReplayDeclaration
     resent: TransportDispatch['resent']
-    omitted?: readonly ContentReference[]
+    omitted?: OmittedBlocks
   }>,
 ): Outcome<
   Readonly<{

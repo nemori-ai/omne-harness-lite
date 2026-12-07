@@ -12,7 +12,6 @@ import type {
   TransportDispatch,
   SentFact,
 } from '@omne-harness/model-contract/provider'
-import type { ContentReference } from '@omne-harness/content-block'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { ConnectionReservation } from './capacity.ts'
 import type { CheckedConfig, CheckedRoute } from './config.ts'
@@ -22,7 +21,16 @@ import { retryBeforeRequestSent } from './retry.ts'
 import { bodyDigest, serializeBody } from './payload.ts'
 import type { PiRequestSend } from './send.ts'
 import type { PiMaterializedMedia } from './family.ts'
-import { MEDIA_OMITTED_TEXT, fitMedia, referenceKey, type FitStep } from './media-fit.ts'
+import type { ImagePlace } from './media.ts'
+import {
+  IMAGE_PART_OVERHEAD_BYTES,
+  MEDIA_OMITTED_TEXT,
+  base64Bytes,
+  cutOf,
+  cutSpacing,
+  imageBudget,
+  referenceKey,
+} from './media-fit.ts'
 import type { SendEnd } from './termination.ts'
 
 export type MaterializedHandle = MaterializedTransport
@@ -51,31 +59,20 @@ export async function materialize(
   let handedOver = false
   try {
     if (signal.aborted) return { failure: capacityUnavailable('cancelled') }
-    const media = await send.media(config.media, signal)
-    if (!('ok' in media)) return media
-    const initial = send.encode(media.ok, resent)
-    if (!('ok' in initial)) return initial
-    let encoded = initial.ok
-    let sentMedia: readonly PiMaterializedMedia[] = media.ok
-    const omitted: OmittedMedium[] = []
-    let body = serializeBody(initial.ok.body)
+    const others = await send.media(config.media, signal)
+    if (!('ok' in others)) return others
     const limit = send.requestBytes ?? config.limits.maxRequestBytes
-    if (limit !== undefined && body.byteLength > limit && send.subjects.length > 0) {
-      const fitted = await fitToLimit({
-        send,
-        read: config.media,
-        media: media.ok,
-        resent,
-        signal,
-        limit,
-        baseline: body.byteLength,
-      })
-      if ('failure' in fitted) return fitted
-      encoded = fitted.ok.encoded
-      sentMedia = fitted.ok.media
-      omitted.push(...fitted.ok.omitted)
-      body = fitted.ok.body
-    }
+    const fitted = await fitImages({
+      send,
+      read: config.media,
+      others: others.ok,
+      resent,
+      signal,
+      limit,
+    })
+    if ('failure' in fitted) return fitted
+    const { encoded, body, omitted } = fitted.ok
+    const sentMedia = fitted.ok.media
     if (limit !== undefined && body.byteLength > limit)
       return {
         failure: {
@@ -131,84 +128,104 @@ type Fitted = Readonly<{
   body: Uint8Array
 }>
 
-/** Cuts the oldest images of a request until its body fits the limit, then encodes that one body. */
-async function fitToLimit(
+type ImageRead = (image: ImagePlace) => Promise<Outcome<PiMaterializedMedia, MaterializeFailure>>
+
+function imageReader(
+  send: PiRequestSend,
+  read: CheckedConfig['media'],
+  signal: AbortSignal,
+): ImageRead {
+  const known = new Map<string, PiMaterializedMedia>()
+  return async image => {
+    const key = referenceKey(image.reference)
+    const found = known.get(key)
+    if (found !== undefined) return { ok: found }
+    // A request with images was refused before this when no source reads them.
+    if (read === undefined) throw new Error('an image place has no media source')
+    const got = await send.readImage(read, image, signal)
+    if ('ok' in got) known.set(key, got.ok)
+    return got
+  }
+}
+
+async function cutUnder(
+  limit: number,
+  input: Readonly<{
+    send: PiRequestSend
+    others: readonly PiMaterializedMedia[]
+    resent: TransportDispatch['resent']
+    readImage: ImageRead
+  }>,
+): Promise<Outcome<number, MaterializeFailure>> {
+  const { send, others, resent, readImage } = input
+  const { images } = send
+  const bare = send.encode(others, resent, new Set(images.map(image => image.block)))
+  if ('failure' in bare) return { failure: bare.failure }
+  const budget = imageBudget(limit, serializeBody(bare.ok.body).byteLength)
+  let kept = 0
+  let needed = images.length
+  for (const [index, image] of [...images.entries()].reverse()) {
+    const one = await readImage(image)
+    if (!('ok' in one)) return one
+    kept += IMAGE_PART_OVERHEAD_BYTES + base64Bytes(one.ok.bytes.byteLength)
+    if (kept > budget) break
+    needed = index
+  }
+  return {
+    ok: cutOf({ weights: images.map(image => image.weight), spacing: cutSpacing(limit), needed }),
+  }
+}
+
+function omittedOf(left: readonly ImagePlace[]): readonly OmittedMedium[] {
+  const omitted = new Map<string, OmittedMedium>()
+  for (const { reference } of left)
+    omitted.set(referenceKey(reference), {
+      reference,
+      reason: 'request-over-limit',
+      placeholder: MEDIA_OMITTED_TEXT,
+    })
+  return [...omitted.values()]
+}
+
+/** Keeps the newest images the budget takes, from a cut place on, and encodes that one body. */
+async function fitImages(
   input: Readonly<{
     send: PiRequestSend
     read: CheckedConfig['media']
-    media: readonly PiMaterializedMedia[]
+    others: readonly PiMaterializedMedia[]
     resent: TransportDispatch['resent']
     signal: AbortSignal
-    limit: number
-    baseline: number
+    limit: number | undefined
   }>,
 ): Promise<Outcome<Fitted, MaterializeFailure>> {
-  const { send, read, media, resent, signal, limit, baseline } = input
-  const byKey = new Map(media.map(each => [referenceKey(each.reference), each]))
-  const steps = new Map<string, PiMaterializedMedia | null>()
-  const plannedOf = async (
-    targets: ReadonlyMap<string, FitStep>,
-  ): Promise<readonly PiMaterializedMedia[] | null> => {
-    const planned: PiMaterializedMedia[] = []
-    for (const each of media) {
-      const step = targets.get(referenceKey(each.reference))
-      if (step === undefined) {
-        planned.push(each)
-        continue
-      }
-      const name = `${referenceKey(each.reference)}\n${step.maxWidth}x${step.maxHeight}`
-      let found = steps.get(name)
-      if (found === undefined) {
-        const got = await send.readTarget(read, each.reference, step, signal)
-        found = 'ok' in got ? got.ok : null
-        steps.set(name, found)
-      }
-      if (found === null) return null
-      planned.push(found)
-    }
-    return planned
+  const { send, others, resent, limit } = input
+  const { images } = send
+  const readImage = imageReader(send, input.read, input.signal)
+  const cut =
+    limit === undefined || images.length === 0
+      ? { ok: 0 }
+      : await cutUnder(limit, { send, others, resent, readImage })
+  if (!('ok' in cut)) return cut
+  const sent = new Map(others.map(each => [referenceKey(each.reference), each]))
+  for (const image of images.slice(cut.ok)) {
+    const one = await readImage(image)
+    if (!('ok' in one)) return one
+    sent.set(referenceKey(image.reference), one.ok)
   }
-  const referencesOfKeys = (keys: readonly string[]): readonly ContentReference[] =>
-    keys.flatMap(key => {
-      const found = byKey.get(key)
-      return found === undefined ? [] : [found.reference]
-    })
-  const plan = await fitMedia({
-    subjects: send.subjects.map(referenceKey),
-    limit,
-    baseline,
-    bodyBytes: async ({ targets, omitted }) => {
-      const planned = await plannedOf(targets)
-      if (planned === null) return null
-      const encoded = send.encode(planned, resent, referencesOfKeys(omitted))
-      if (!('ok' in encoded)) return null
-      return serializeBody(encoded.ok.body).byteLength
-    },
-  })
-  const planned = await plannedOf(plan.targets)
-  if (planned === null)
-    return {
-      failure: {
-        kind: 'unavailable',
-        dependency: 'model-media',
-        diagnostic: 'media-step-vanished',
-      },
-    }
-  const omittedReferences = referencesOfKeys(plan.omitted)
-  const encoded = send.encode(planned, resent, omittedReferences)
+  const left = images.slice(0, cut.ok)
+  const media = send.references.flatMap(reference => sent.get(referenceKey(reference)) ?? [])
+  const encoded = send.encode(
+    media,
+    resent,
+    left.length === 0 ? undefined : new Set(left.map(image => image.block)),
+  )
   if ('failure' in encoded) return { failure: encoded.failure }
-  const body = serializeBody(encoded.ok.body)
-  const left = new Set(plan.omitted)
   return {
     ok: {
       encoded: encoded.ok,
-      media: planned.filter(each => !left.has(referenceKey(each.reference))),
-      omitted: omittedReferences.map(reference => ({
-        reference,
-        reason: 'request-over-limit' as const,
-        placeholder: MEDIA_OMITTED_TEXT,
-      })),
-      body,
+      media,
+      omitted: omittedOf(left),
+      body: serializeBody(encoded.ok.body),
     },
   }
 }

@@ -1,5 +1,10 @@
-import type { ContentReference } from '@omne-harness/content-block'
-import { mediaPending, mediaRead, nativeParsing, type MediaView } from '../media.ts'
+import {
+  mediaPending,
+  mediaRead,
+  nativeParsing,
+  type MediaView,
+  type OmittedBlocks,
+} from '../media.ts'
 import type { JsonValue } from '@omne-harness/json-text'
 import type {
   Adoption,
@@ -251,7 +256,7 @@ export function encodeMessages(
     media: readonly PiMaterializedMedia[]
     declaration: ReplayDeclaration
     resent: TransportDispatch['resent']
-    omitted?: readonly ContentReference[]
+    omitted?: OmittedBlocks
   }>,
 ): Outcome<
   Readonly<{
