@@ -161,6 +161,28 @@ describe('a writer that was not used for the idle time', () => {
     await until(() => !owned.locked(OWNED))
   })
 
+  it('stays, whatever the time, on a domain that several owners share', async () => {
+    const SHARED = 'tenant/tenant-a'
+    const provider = await readyProvider(workspace, built, HELD, 0, SHARED)
+    const owned = ownedOf(provider)
+    expect((await provider.storage.commit(note('a', SHARED))).kind).toBe('committed')
+    advance(IDLE_MS * 1000)
+    await chance()
+    expect(owned.opens(SHARED)).toBe(1)
+    expect((await provider.storage.commit(note('b', SHARED))).kind).toBe('committed')
+    expect(owned.opens(SHARED)).toBe(1)
+  })
+
+  it('leaves at the idle time on the domain of one owner that is not opened under the lock', async () => {
+    const provider = await readyProvider(workspace, built, { writerIdleMs: IDLE_MS }, 0, OWNED)
+    const owned = ownedOf(provider)
+    expect((await provider.storage.commit(note('a', OWNED))).kind).toBe('committed')
+    advance(IDLE_MS)
+    await chance()
+    expect((await provider.storage.commit(note('b', OWNED))).kind).toBe('committed')
+    expect(owned.opens(OWNED)).toBe(2)
+  })
+
   it('refuses an idle time that is not a whole number of milliseconds, zero or more', async () => {
     for (const writerIdleMs of [-1, 1.5, '30'])
       await expect(
