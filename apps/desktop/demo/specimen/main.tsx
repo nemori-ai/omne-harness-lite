@@ -25,6 +25,10 @@ import {
   InlineNotice,
   Input,
   Label,
+  LineMap,
+  type LineFaces,
+  type LineRegion,
+  type LineState,
   ListReadingDirectory,
   ListReadingMain,
   ListReadingPage,
@@ -191,6 +195,70 @@ function ListReadingSpecimen() {
         </ListReadingMain>
       </ListReadingWorkspace>
     </ListReadingPage>
+  )
+}
+
+const LOOP: LineRegion = {
+  start: 'take',
+  stops: ['take', 'model', 'wait', 'compact', 'act', 'finish'].map(id => ({ id, body: null })),
+  links: [
+    { from: 'take', to: 'model', back: false },
+    { from: 'model', to: 'act', back: false },
+    { from: 'model', to: 'wait', back: false },
+    { from: 'model', to: 'compact', back: false },
+    { from: 'model', to: 'finish', back: false },
+    { from: 'act', to: 'take', back: true },
+    { from: 'wait', to: 'take', back: true },
+    { from: 'compact', to: 'model', back: true },
+  ],
+}
+const STOPS: Readonly<Record<string, readonly [string, string, LineState, string | null]>> = {
+  take: ['取输入', 'intake', 'walked', '第 2 圈'],
+  model: ['模型调用', 'model', 'walked', '×2'],
+  wait: ['等人说话', 'intake', 'ahead', null],
+  compact: ['压缩', 'compact', 'walked', null],
+  act: ['执行动作', 'act', 'doing', null],
+  finish: ['完成', 'done', 'ahead', null],
+}
+const WALKED = new Set(['take>model', 'model>compact', 'compact~model', 'model>act', 'act~take'])
+const LOOP_FACES: LineFaces = {
+  stop: path => {
+    const [title, icon, state, tail] = STOPS[path.at(-1) ?? '']!
+    const ends =
+      path.at(-1) === 'model'
+        ? [
+            {
+              key: 'fail',
+              label: '失败',
+              tone: 'failed' as const,
+              walked: false,
+              count: null,
+              hint: null,
+            },
+          ]
+        : []
+    return { title, icon, hint: null, aside: null, ends, state, tail }
+  },
+  link: (_path, { from, to, back }) => ({
+    walked: WALKED.has(`${from}${back ? '~' : '>'}${to}`),
+    beads:
+      from === 'model' && to === 'compact'
+        ? [{ key: 'before_compaction', hint: '环的点：压缩之前', state: 'walked' as const }]
+        : [],
+    hint: null,
+  }),
+}
+
+function LineMapSpecimen() {
+  const [selected, setSelected] = useState<readonly string[] | null>(null)
+  return (
+    <LineMap
+      label="官方环的线路"
+      region={LOOP}
+      faces={LOOP_FACES}
+      selected={selected}
+      onSelect={setSelected}
+    />
   )
 }
 
@@ -453,6 +521,9 @@ function Specimen() {
       </Family>
       <Family title="图表">
         <StackedBarChart label="按天的 token" series={SERIES} rows={ROWS} />
+      </Family>
+      <Family title="线路表">
+        <LineMapSpecimen />
       </Family>
     </PageColumn>
   )

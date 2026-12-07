@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest'
+import { chartOf } from '../src/model/loop-chart.ts'
+import {
+  facesOf,
+  type ExitShown,
+  type RegionShown,
+  type Standing,
+} from '../src/model/loop-faces.ts'
+import { OFFICIAL, TRIAGE } from './fixtures/graphs.ts'
+
+const official = chartOf(OFFICIAL)!
+const triage = chartOf(TRIAGE)!
+const way = (node: string, exit: string, to: string, times: number): ExitShown => ({
+  node,
+  exit,
+  to,
+  times,
+})
+const live = (regions: readonly RegionShown[], exits: readonly ExitShown[]): Standing => ({
+  kind: 'live',
+  regions,
+  exits,
+})
+const at = (node: string, more: Partial<RegionShown> = {}): RegionShown => ({
+  path: [],
+  node,
+  walked: [],
+  ...more,
+})
+const states = (standing: Standing) => {
+  const faces = facesOf(official, standing, true)
+  return official.stops.map(({ id }) => [id, faces.stop([id]).state])
+}
+
+describe('the faces of the official loop', () => {
+  it('stands at nothing between runs but waits at taking the input: 等你说话, nothing else lit (scene 47)', () => {
+    const faces = facesOf(official, { kind: 'resting' }, true)
+    expect(states({ kind: 'resting' })).toEqual([
+      ['take', 'waiting'],
+      ['model', 'ahead'],
+      ['wait_person', 'ahead'],
+      ['compact', 'ahead'],
+      ['act', 'ahead'],
+      ['finish', 'ahead'],
+    ])
+    expect(faces.stop(['take']).title).toBe('等你说话')
+    expect(faces.stop(['model']).title).toBe('模型调用')
+    expect(faces.stop(['wait_person']).title).toBe('等人说话')
+    expect(faces.link([], { from: 'take', to: 'model', back: false }).walked).toBe(false)
+  })
+
+  it('lights the stop the run stands on, darkens the ones it left, and the lines it walked', () => {
+    const standing = live(
+      [at('act')],
+      [way('take', 'taken', 'model', 1), way('model', 'reply', 'act', 1)],
+    )
+    expect(states(standing)).toEqual([
+      ['take', 'walked'],
+      ['model', 'walked'],
+      ['wait_person', 'ahead'],
+      ['compact', 'ahead'],
+      ['act', 'doing'],
+      ['finish', 'ahead'],
+    ])
+    const faces = facesOf(official, standing, true)
+    expect(faces.link([], { from: 'model', to: 'act', back: false }).walked).toBe(true)
+    expect(faces.link([], { from: 'model', to: 'finish', back: false }).walked).toBe(false)
+    expect(faces.stop(['act']).tail).toBeNull()
+  })
+
+  it('tells the two ways out of one exit apart: a reply with actions went to act, not round to take', () => {
+    const faces = facesOf(
+      official,
+      live([at('act')], [way('model', 'reply', 'act', 1), way('model', 'reply', 'take', 0)]),
+      true,
+    )
+    expect(faces.link([], { from: 'model', to: 'take', back: true }).walked).toBe(false)
+  })
+
+  it('marks the person waited for as 等你说话, in amber, not as work being done', () => {
+    const faces = facesOf(
+      official,
+      live([at('wait_person')], [way('model', 'blocked', 'wait_person', 1)]),
+      true,
+    )
+    expect(faces.stop(['wait_person'])).toMatchObject({ state: 'waiting', title: '等你说话' })
+  })
+
+  it('counts the rounds at the start and the times round a compaction (scene 48)', () => {
+    const standing = live(
+      [at('model')],
+      [
+        way('take', 'taken', 'model', 3),
+        way('act', 'done', 'take', 1),
+        way('batch_ready', 'passed', 'take', 1),
+        way('model', 'needs_compaction', 'before_compaction', 1),
+        way('before_compaction', 'passed', 'compact', 1),
+        way('after_compaction', 'passed', 'model', 1),
+      ],
+    )
+    const faces = facesOf(official, standing, true)
+    expect(faces.stop(['take']).tail).toBe('第 3 圈')
+    expect(faces.stop(['model']).tail).toBe('×2')
+    expect(faces.link([], { from: 'model', to: 'compact', back: false })).toMatchObject({
+      walked: true,
+      beads: [{ key: 'before_compaction', state: 'walked', hint: '环的点：before_compaction' }],
+    })
+  })
+
+  it('writes a fail it came to after the name, coloured and counted, and the veto in its hover', () => {
+    const faces = facesOf(
+      official,
+      live(
+        [at('take')],
+        [
+          way('model', 'needs_compaction', 'before_compaction', 2),
+          way('before_compaction', 'vetoed', 'fail_cannot_fit', 2),
+        ],
+      ),
+      true,
+    )
+    expect(faces.stop(['model']).ends).toEqual([
+      { key: 'fail', label: '失败', tone: 'failed', walked: true, count: 2, hint: '被否决' },
+    ])
+    expect(faces.stop(['take']).ends).toEqual([])
+  })
+
+  it('names the stops of a graph somebody wrote by the names its author gave', () => {
+    const faces = facesOf(official, { kind: 'resting' }, false)
+    expect(faces.stop(['model']).title).toBe('model')
+    expect(faces.stop(['model']).hint).toBe('模型调用')
+  })
+})
+
+describe('the faces of a map and of a run that ended', () => {
+  const shares = [
+    'open',
+    'open',
+    'withdrawing',
+    'returned',
+    'returned',
+    'returned',
+    'returned',
+    'raised',
+  ]
+  const running = live(
+    [
+      at('each', { shares }),
+      at('answer', {
+        path: [0],
+        walked: [{ node: 'repro', exit: 'reported', route: 0, times: 1, max: 3 }],
+      }),
+      at('repro', { path: [1] }),
+      at('answer', { path: [2] }),
+    ],
+    [
+      way('take', 'taken', 'each', 1),
+      way('each/kind', 'evaluated', 'repro', 3),
+      way('each/kind', 'evaluated', 'answer', 5),
+      way('each/repro', 'reported', 'repro', 1),
+      way('each/answer', 'reply', 'done', 4),
+      way('each/repro', 'failed', 'gave_up', 1),
+    ],
+  )
+
+  it('draws eight shares as one body with counts, not eight copies (C406)', () => {
+    const faces = facesOf(triage, running, false)
+    expect(faces.stop(['each'])).toMatchObject({
+      state: 'doing',
+      tail: '8 份 · 在跑 3 · 做完 4 · 失败 1',
+    })
+    expect(faces.stop(['each', 'repro'])).toMatchObject({ state: 'doing', tail: '回 1/3' })
+    expect(faces.stop(['each', 'answer'])).toMatchObject({ state: 'doing', tail: '2 份' })
+    expect(faces.stop(['each', 'kind']).state).toBe('walked')
+    expect(faces.stop(['each', 'answer']).ends).toEqual([
+      { key: 'return', label: '交回', tone: 'plain', walked: true, count: 4, hint: null },
+      { key: 'raise', label: '出错', tone: 'failed', walked: false, count: null, hint: null },
+    ])
+    expect(faces.link(['each'], { from: 'kind', to: 'repro', back: false }).walked).toBe(true)
+    expect(faces.link(['each'], { from: 'repro', to: 'repro', back: true }).walked).toBe(true)
+  })
+
+  it('writes how many shares of a body stand on one stop', () => {
+    const faces = facesOf(
+      triage,
+      live(
+        [
+          at('each', { shares: ['open', 'open'] }),
+          at('answer', { path: [0] }),
+          at('answer', { path: [1] }),
+        ],
+        [],
+      ),
+      false,
+    )
+    expect(faces.stop(['each', 'answer']).tail).toBe('2 份')
+  })
+
+  it('draws a run that ended with the way it walked, the shares as they ended and the stops it was stopped at', () => {
+    const ended: Standing = {
+      kind: 'ended',
+      exits: [way('take', 'taken', 'each', 1), way('each/kind', 'evaluated', 'answer', 2)],
+      shares: [{ node: 'each', returned: 1, raised: 0, withdrawn: 1 }],
+      stopped: [{ node: 'each/answer', times: 1 }],
+    }
+    const faces = facesOf(triage, ended, false)
+    expect(faces.stop(['take']).state).toBe('walked')
+    expect(faces.stop(['each']).tail).toBe('2 份 · 做完 1 · 被停下 1')
+    expect(faces.stop(['each', 'answer'])).toMatchObject({ state: 'stopped', tail: '被停下' })
+    expect(faces.stop(['finish']).state).toBe('ahead')
+  })
+})

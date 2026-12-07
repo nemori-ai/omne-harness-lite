@@ -5,7 +5,9 @@ import {
   needPoint,
   needProtocol,
   serviceKey,
+  type AttachedEntry,
   type ItemOf,
+  type Reader,
   type RenderPointSink,
   type ServiceKey,
 } from '@omne-harness/shell-contract'
@@ -63,6 +65,7 @@ import {
   type SessionBlockSubject,
 } from './points.ts'
 import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
+import type { SessionLoopSource } from './model/session-loop.ts'
 import { BackgroundHint, SideWithBackground } from './view/background-pane.tsx'
 import { Companion, COMPANION } from './view/companion.tsx'
 import { ConversationPage } from './view/conversation-page.tsx'
@@ -102,6 +105,7 @@ export type SessionUiOptions = Readonly<{
   canvasPicker?: RenderPointSink<PaperPickerSubject>
   composerAssistant?: ServiceKey<ComposerAssistant>
   pictureIntake?: ServiceKey<PictureIntake>
+  sessionLoop?: ServiceKey<SessionLoopSource>
   webPreview?: (props: WebPreviewProps) => ReactNode
 }>
 
@@ -206,6 +210,30 @@ function placesOf(shell: ShellService) {
     failure: (subject: SessionRunFailureSubject) =>
       sessionRunFailure.slot(shell, subject, fragments),
   }
+}
+
+function sideDrawer(
+  shell: ShellService,
+  background: BackgroundCallsStore,
+  loop: Reader<SessionLoopSource>,
+  scope: string | undefined,
+) {
+  return (session: string, preview?: AttachedEntry): ReactNode =>
+    sessionSide.slot(shell, { session }, entries => {
+      const shown = preview === undefined ? entries : [...entries, preview]
+      return scope === undefined ? (
+        <SidePanel entries={shown} />
+      ) : (
+        <SideWithBackground
+          entries={shown}
+          store={background}
+          loop={loop}
+          tenant={scope}
+          session={session}
+          detail={call => sessionCallDetail.slot(shell, { session, call }, fragments)}
+        />
+      )
+    })
 }
 
 function workOf(held: SessionWorkStore, scope: string | undefined) {
@@ -358,6 +386,7 @@ const needsOf = (options: SessionUiOptions) => ({
   blockReads: needPoint(options.blockReads, { optional: true }),
   assistant: needPoint(options.composerAssistant, { optional: true }),
   pictureIntake: needPoint(options.pictureIntake, { optional: true }),
+  loop: needPoint(options.sessionLoop, { optional: true }),
 })
 
 type Apply = UiModuleDefinition<ReturnType<typeof needsOf>>['apply']
@@ -441,6 +470,7 @@ const apply = (
     blockReads,
     assistant,
     pictureIntake,
+    loop,
   }: Given[1],
   provide: Given[2],
 ): ReturnType<Apply> => {
@@ -551,23 +581,7 @@ const apply = (
                 {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                 reply={replyDrawer(reads, scope)}
                 toolCall={toolCallDrawer(shell)}
-                side={(session, preview) =>
-                  sessionSide.slot(shell, { session }, entries =>
-                    scope === undefined ? (
-                      <SidePanel
-                        entries={preview === undefined ? entries : [...entries, preview]}
-                      />
-                    ) : (
-                      <SideWithBackground
-                        entries={preview === undefined ? entries : [...entries, preview]}
-                        store={background}
-                        tenant={scope}
-                        session={session}
-                        detail={call => sessionCallDetail.slot(shell, { session, call }, fragments)}
-                      />
-                    ),
-                  )
-                }
+                side={sideDrawer(shell, background, loop, scope)}
               />
             </ModelChoiceAskContext.Provider>
           </PartDrawContext.Provider>

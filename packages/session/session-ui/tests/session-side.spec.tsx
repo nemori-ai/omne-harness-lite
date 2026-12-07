@@ -9,7 +9,7 @@ import { createFakeClient } from './fixtures/fake-client.ts'
 import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
 import { iconButton } from './fixtures/icon-button.ts'
 import { stubRoom } from './fixtures/room.ts'
-import { mountModule } from './fixtures/shell.tsx'
+import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
 import { SidePanel } from '../src/view/side-panel.tsx'
 
 const TENANT =
@@ -171,6 +171,43 @@ it('没有会话打开时没有侧边区，有贡献也一样', async () => {
   expect(screen.getByText('点「新建会话」开始一段对话。')).toBeTruthy()
   expect(panel()).toBeNull()
   expect(screen.queryByTestId('status')).toBeNull()
+})
+
+it('没有人提供环的画法时没有「环」页签；有人提供就出现，收到租户与会话、不画上一次，撤回就收回', async () => {
+  stubRoom(1440)
+  const { root } = await opened()
+  expect(panel()).toBeNull()
+  const draw = vi.fn(({ session, ended }: { session: string; ended: boolean }) => (
+    <p data-testid="loop">
+      {session}|{String(ended)}
+    </p>
+  ))
+  let back = () => undefined as void
+  await act(async () => {
+    back = providerOf(root, TAKEN.sessionLoop).attach({ draw })
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+  expect(panel()?.querySelector('.omne-session-side-title')?.textContent).toBe('环')
+  expect(screen.getByTestId('loop').textContent).toBe('ses_a|false')
+  expect(draw).toHaveBeenLastCalledWith({ tenant: TENANT, session: 'ses_a', ended: false })
+  await act(async () => {
+    back()
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+  expect(panel()).toBeNull()
+})
+
+it('「环」排在别人放的页签之后：别的页签在前，点「环」看到这个会话的环', async () => {
+  stubRoom(1440)
+  const { root } = await opened()
+  await contribute(root, 'goal', ctx => sessionSide.contribute(ctx.shell, side('goal', 10, '目标')))
+  await act(async () => {
+    providerOf(root, TAKEN.sessionLoop).attach({ draw: () => <p data-testid="loop">环图</p> })
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+  expect(tabs()).toEqual(['目标', '环'])
+  fireEvent.click(screen.getByRole('button', { name: '环' }))
+  expect(screen.getByTestId('loop').closest<HTMLElement>('[data-side-pane]')?.hidden).toBe(false)
 })
 
 it('选中的项撤下：回到第一项；项全撤下：侧边区消失', async () => {

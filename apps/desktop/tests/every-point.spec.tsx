@@ -91,6 +91,7 @@ const CLOSED = {
   'plugin.ports': 'grants-itself',
   'plugin.guest-forms': 'grants-itself',
   'plugin-ui.wear': 'grants-itself',
+  'agent.session-loop': 'grants-itself',
   'assets.governance': 'grants-itself',
   'identity.account-preferences': 'grants-itself',
   'media.picture-intake': 'grants-itself',

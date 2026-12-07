@@ -1,4 +1,5 @@
-import type { AttachedEntry } from '@omne-harness/shell-contract'
+import type { AttachedEntry, Reader } from '@omne-harness/shell-contract'
+import type { SessionLoopSource } from '../model/session-loop.ts'
 import {
   Button,
   CodeSurface,
@@ -225,16 +226,24 @@ export function BackgroundHint({
   )
 }
 
-/** The side area of a session: the entries others placed, then 后台 while calls run there. */
+const SESSION_LOOP = 'session-loop'
+const NO_LOOP: Reader<SessionLoopSource> = {
+  get: () => undefined,
+  subscribe: () => () => undefined,
+}
+
+/** The side area of a session: the entries others placed, then 环 while a drawing is offered, then 后台 while calls run there. */
 export function SideWithBackground({
   entries,
   store,
+  loop = NO_LOOP,
   tenant,
   session,
   detail,
 }: {
   readonly entries: readonly AttachedEntry[]
   readonly store: BackgroundCallsStore
+  readonly loop?: Reader<SessionLoopSource>
   readonly tenant: string
   readonly session: string
   readonly detail: (call: string) => ReactNode
@@ -250,6 +259,12 @@ export function SideWithBackground({
     ...(count > 0 ? { count } : {}),
     node: pane,
   }
-  const all = count > 0 || shownFor === session ? [...entries, entry] : entries
+  const source = useSyncExternalStore(loop.subscribe, loop.get)
+  const drawn: readonly SideEntry[] =
+    source === undefined
+      ? []
+      : [{ id: SESSION_LOOP, label: '环', node: source.draw({ tenant, session, ended: false }) }]
+  const own = [...entries, ...drawn]
+  const all = count > 0 || shownFor === session ? [...own, entry] : own
   return <SidePanel entries={all} />
 }

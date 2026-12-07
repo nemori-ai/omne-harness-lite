@@ -1,3 +1,4 @@
+import { agentProtocol } from '@omne-harness/agent-protocol'
 import { assetsProtocol } from '@omne-harness/assets-protocol'
 import { calendarProtocol } from '@omne-harness/calendar-protocol'
 import { canvasProtocol } from '@omne-harness/canvas-protocol'
@@ -41,4 +42,5 @@ export const domainProtocols: readonly ProtocolContract[] = [
   canvasProtocol,
   drbProtocol,
   interfaceProtocol,
+  agentProtocol,
 ]

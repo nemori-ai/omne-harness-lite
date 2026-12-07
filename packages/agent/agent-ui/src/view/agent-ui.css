@@ -1,0 +1,20 @@
+@import '@omne-harness/ui-kit/layers.css';
+
+@layer omne-builtin {
+  .agent-loop {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+  }
+  .agent-loop-now {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .agent-loop-name {
+    margin-inline-end: var(--omne-space-inline);
+    color: var(--omne-ink-primary);
+    font-weight: var(--omne-weight-strong);
+  }
+}

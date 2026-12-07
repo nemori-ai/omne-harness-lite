@@ -1,0 +1,103 @@
+// @vitest-environment happy-dom
+import { act, cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeAll, expect, it } from 'vitest'
+import { agentProtocol } from '@omne-harness/agent-protocol'
+import { partsOn } from '@omne-harness/shell-contract'
+import { providedOn, serveProtocol } from '@omne-harness/shell-contract/testing'
+import { createAgentUiModule, sessionLoopViewKey } from '../src/cordis.ts'
+import { stubAnimation } from './fixtures/dom-stubs.ts'
+import { OFFICIAL } from './fixtures/graphs.ts'
+import { startShell } from './fixtures/reference-shell.ts'
+import { treeOf } from './fixtures/tree.ts'
+
+const TENANT =
+  '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
+const idle = {
+  outcome: 'succeeded',
+  body: {
+    kind: 'idle',
+    next: { pin: { kind: 'named', name: 'default', version: '3' }, graph: treeOf(OFFICIAL) },
+  },
+}
+const client = {
+  'read-session-loop': async () => idle,
+  observe: {
+    'observe-session-loop': () =>
+      (async function* () {
+        yield { kind: 'changed' }
+        await new Promise(() => undefined)
+      })(),
+  },
+}
+const settle = () =>
+  act(async () => {
+    for (let turn = 0; turn < 12; turn += 1) await new Promise(resolve => setTimeout(resolve, 0))
+  })
+
+beforeAll(stubAnimation)
+afterEach(cleanup)
+
+it('the cordis entry gives the module, the key of the drawing it offers and its parts', async () => {
+  const cordis = (await import('../src/cordis.ts')) as Record<string, unknown>
+  expect(Object.keys(cordis).sort()).toEqual([
+    'agentParts',
+    'createAgentUiModule',
+    'sessionLoopViewKey',
+  ])
+  expect(sessionLoopViewKey).toBe('agent.session-loop')
+})
+
+it('offers the drawing of a session loop while agent/v1 is on the tree, places nothing, and takes it back when the protocol goes', async () => {
+  const { root, shell } = await startShell()
+  const served = await serveProtocol(root, agentProtocol, client)
+  await root.plugin(createAgentUiModule())
+  expect(shell.adoption('agent-ui')).toMatchObject({
+    kind: 'adopted',
+    bindings: { agent: { key: 'agent/v1' } },
+  })
+  expect(providedOn(shell, sessionLoopViewKey)).toBeDefined()
+  for (const slot of ['gate', 'pages', 'sidebar', 'attached'] as const)
+    expect(shell.items(slot)).toEqual([])
+  const read = partsOn(shell.registry())
+  expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within])).toEqual([
+    ['agent.session-loop', 'session.side'],
+  ])
+  await served.dispose()
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(providedOn(shell, sessionLoopViewKey)).toBeUndefined()
+})
+
+it('offers nothing without agent/v1', async () => {
+  const { root, shell } = await startShell()
+  await root.plugin(createAgentUiModule())
+  expect(providedOn(shell, sessionLoopViewKey)).toBeUndefined()
+})
+
+it('draws the official loop of a session at rest: 等你说话 at taking the input, and nothing to edit on it (C410)', async () => {
+  const { root, shell } = await startShell()
+  await serveProtocol(root, agentProtocol, client)
+  await root.plugin(createAgentUiModule())
+  const view = providedOn(shell, sessionLoopViewKey)!
+  render(<>{view.draw({ tenant: TENANT, session: 'session-1', ended: false })}</>)
+  await settle()
+  expect(screen.getByText('官方环')).toBeTruthy()
+  const rows = screen.getAllByRole('option')
+  expect(rows.map(row => row.dataset['state'])).toEqual([
+    'waiting',
+    'ahead',
+    'ahead',
+    'ahead',
+    'ahead',
+    'ahead',
+  ])
+  expect(rows[0]!.textContent).toContain('等你说话')
+  const region = screen.getByRole('region', { name: '环' })
+  expect(
+    region.querySelectorAll('input, textarea, select, [contenteditable], [draggable="true"]'),
+  ).toHaveLength(0)
+  expect(
+    [...region.querySelectorAll('button')].every(
+      button => button.getAttribute('role') === 'option',
+    ),
+  ).toBe(true)
+})
