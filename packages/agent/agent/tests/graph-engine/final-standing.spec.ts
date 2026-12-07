@@ -144,6 +144,51 @@ it('counts no share of a map the execution never reached, each kind of end at no
   ])
 })
 
+it('names the shares of a map inside the body of another by its path', () => {
+  const nested = graphOf({
+    start: 'first',
+    vars: { got: null },
+    nodes: {
+      first: tool('first', { to: 'end' }, { to: 'fan' }),
+      fan: {
+        kind: 'map',
+        over: '[1]',
+        join: 'settle',
+        limit: null,
+        body: {
+          start: 'inner',
+          vars: {},
+          nodes: {
+            inner: {
+              kind: 'map',
+              over: '[1]',
+              join: 'settle',
+              limit: null,
+              body: {
+                start: 'work',
+                vars: {},
+                nodes: {
+                  work: tool('work', { to: 'good' }, { to: 'good' }),
+                  good: { kind: 'return', value: 'item' },
+                },
+              },
+              exits: { done: { to: 'kept' } },
+            },
+            kept: { kind: 'return', value: 'item' },
+          },
+        },
+        exits: { done: { to: 'end' } },
+      },
+      end: { kind: 'fail', reason: "'over'" },
+    },
+  })
+  const trace = feed(nested, begin(nested), { call: 1, outcome: 'result', data: null })
+  expect(finalStanding(nested, trace.state).shares.map(({ node }) => node)).toEqual([
+    'fan',
+    'fan/inner',
+  ])
+})
+
 it.each(['finish', 'fail'] as const)(
   'counts no call stopped at a %s: there the execution waits for its own end, not for work',
   kind => {

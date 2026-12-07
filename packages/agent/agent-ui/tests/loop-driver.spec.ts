@@ -147,4 +147,115 @@ describe('the driver of one session loop', () => {
     await settle()
     expect(driver.view.shown).toBeNull()
   })
+
+  it.each([
+    { kind: 'ended', reason: 'unavailable' },
+    { kind: 'uncertain' },
+    { kind: 'unavailable' },
+  ] as const)('opens the frames again when they end as %o', async end => {
+    const { due, schedule } = later()
+    const { client, feeds } = fakeClient([])
+    const driver = new LoopDriver({ client, tenant: TENANT, session: 's', schedule })
+    driver.subscribe(() => undefined)
+    feeds[0]!.end(end)
+    await settle()
+    expect([driver.view.link, due.length]).toEqual(['lost', 1])
+  })
+
+  it('waits longer each time it opens the frames again, and waits from the start once frames come', async () => {
+    const waits: number[] = []
+    const due: (() => void)[] = []
+    const schedule = (ms: number, run: () => void) => (
+      waits.push(ms),
+      due.push(run),
+      () => undefined
+    )
+    const { client, feeds } = fakeClient([])
+    new LoopDriver({ client, tenant: TENANT, session: 's', schedule }).subscribe(() => undefined)
+    feeds[0]!.end({ kind: 'uncertain' })
+    await settle()
+    due[0]!()
+    feeds[1]!.end({ kind: 'uncertain' })
+    await settle()
+    due[1]!()
+    feeds[2]!.push({ kind: 'changed' })
+    feeds[2]!.end({ kind: 'uncertain' })
+    await settle()
+    expect(waits).toEqual([200, 400, 200])
+  })
+
+  it('opens the frames again on its own clock when none is given, and when the frames throw', async () => {
+    vi.useFakeTimers()
+    try {
+      const { client, feeds } = fakeClient([])
+      new LoopDriver({ client, tenant: TENANT, session: 's' }).subscribe(() => undefined)
+      feeds[0]!.end({ kind: 'uncertain' })
+      await vi.advanceTimersByTimeAsync(199)
+      expect(feeds).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(feeds).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+    const { due, schedule } = later()
+    const throwing = {
+      'read-session-loop': async () => ({ outcome: 'unavailable' }),
+      observe: {
+        'observe-session-loop': () => ({ next: () => Promise.reject(new Error('broken')) }),
+      },
+    } as unknown as AgentClient
+    const driver = new LoopDriver({ client: throwing, tenant: TENANT, session: 's', schedule })
+    driver.subscribe(() => undefined)
+    await settle()
+    expect([driver.view.link, due.length]).toEqual(['lost', 1])
+  })
+
+  it('tells nobody when nothing changed, takes no frame and no answer once the last watcher left, and stops twice without harm', async () => {
+    const answered: ((answer: unknown) => void)[] = []
+    const { client, feeds, read } = fakeClient([])
+    read.mockImplementation(
+      () => new Promise(resolve => answered.push(resolve as (answer: unknown) => void)),
+    )
+    const driver = new LoopDriver({ client, tenant: TENANT, session: 's' })
+    const seen = vi.fn()
+    const stop = driver.subscribe(seen)
+    answered[0]!({
+      outcome: 'succeeded',
+      body: { kind: 'driven', execution: 'e1', loop: {}, revision: '5', standing: {} },
+    })
+    await settle()
+    const told = seen.mock.calls.length
+    feeds[0]!.push({ kind: 'standing', execution: 'e1', revision: '5', standing: {} })
+    await settle()
+    expect(seen.mock.calls.length).toBe(told)
+    feeds[0]!.push({ kind: 'changed' })
+    await settle()
+    stop()
+    answered[1]!({ outcome: 'succeeded', body: idle })
+    feeds[0]!.push({ kind: 'changed' })
+    await settle()
+    expect(driver.view.shown).toMatchObject({ kind: 'driven', revision: '5' })
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(() => stop()).not.toThrow()
+  })
+
+  it('leaves the view as it was when the frames throw once it stopped them', async () => {
+    const aborting = {
+      'read-session-loop': async () => ({ outcome: 'unavailable' }),
+      observe: {
+        'observe-session-loop': (_open: unknown, { signal }: { signal: AbortSignal }) => ({
+          next: () =>
+            new Promise((_, reject) =>
+              signal.addEventListener('abort', () => reject(new Error('aborted'))),
+            ),
+        }),
+      },
+    } as unknown as AgentClient
+    const driver = new LoopDriver({ client: aborting, tenant: TENANT, session: 's' })
+    const stop = driver.subscribe(() => undefined)
+    await settle()
+    stop()
+    await settle()
+    expect(driver.view.link).toBe('open')
+  })
 })

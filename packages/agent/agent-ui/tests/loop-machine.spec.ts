@@ -23,6 +23,10 @@ const frame = (execution: string, revision: string, node = 'act'): SessionLoopFr
 const open = (shown: SessionLoopBody | null): LoopView => ({ shown, link: 'open', problem: null })
 
 describe('the view of one session loop, every cell of the table', () => {
+  it('starts with nothing shown, nothing wrong, and not marked as lost', () => {
+    expect(UNREAD).toEqual({ shown: null, link: 'open', problem: null })
+  })
+
   it('reads: what it read stands, and an error it had is gone', () => {
     const [view, effect] = stepLoop(
       { ...open(null), problem: 'unreadable' },
@@ -118,4 +122,19 @@ describe('the view of one session loop, every cell of the table', () => {
       ])
     },
   )
+
+  it('takes the standing of an execution it held unread, and gives it up when the server can no longer read it', () => {
+    expect(
+      stepLoop(open(undriven('e1')), {
+        kind: 'read',
+        answer: { outcome: 'succeeded', body: driven('e1', '3') },
+      })[0].shown,
+    ).toEqual(driven('e1', '3'))
+    expect(
+      stepLoop(open(driven('e1', '9')), {
+        kind: 'read',
+        answer: { outcome: 'succeeded', body: undriven('e1') },
+      })[0].shown,
+    ).toEqual(undriven('e1'))
+  })
 })

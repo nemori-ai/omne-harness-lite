@@ -32,7 +32,7 @@ type Exit = readonly [exit: string, routes: readonly Route[]]
 type Node = Readonly<{
   kind: string
   exits: readonly Exit[]
-  point: string | null
+  point: string | undefined
   wait: boolean
   body: unknown
 }>
@@ -53,11 +53,10 @@ const isPlain = (value: unknown): value is Plain =>
 function routesOf(exit: unknown): Route[] | null {
   const routes: Route[] = []
   for (const route of Array.isArray(exit) ? exit : [exit]) {
-    if (!isPlain(route) || typeof route['to'] !== 'string') return null
-    routes.push({ to: route['to'], back: route['back'] !== undefined })
+    if (!isPlain(route)) return null
     const bound = route['back']
-    if (isPlain(bound) && typeof bound['exhausted'] === 'string')
-      routes.push({ to: bound['exhausted'], back: false })
+    routes.push({ to: route['to'] as string, back: bound !== undefined })
+    if (isPlain(bound)) routes.push({ to: bound['exhausted'] as string, back: false })
   }
   return routes
 }
@@ -72,19 +71,19 @@ function nodeOf(value: unknown): Node | null {
     if (read === null) return null
     exits.push([exit, read])
   }
-  const point = typeof value['point'] === 'string' ? value['point'] : null
+  const point = value['point'] as string | undefined
   return { kind: value['kind'], exits, point, wait: value['wait'] === true, body: value['body'] }
 }
 
 function graphOf(value: unknown): Graph | null {
-  if (!isPlain(value) || typeof value['start'] !== 'string' || !isPlain(value['nodes'])) return null
+  if (!isPlain(value) || !isPlain(value['nodes'])) return null
   const nodes = new Map<string, Node>()
   for (const [id, written] of Object.entries(value['nodes'])) {
     const node = nodeOf(written)
     if (node === null) return null
     nodes.set(id, node)
   }
-  return { start: value['start'], nodes }
+  return { start: value['start'] as string, nodes }
 }
 
 /** Where a way leads past the points on it: each point passed a bead, a veto an end of its own. */
@@ -134,8 +133,11 @@ function stopOf(
   node: Node,
   lines: Map<string, Joined>,
 ): ChartStop | null {
-  const body = node.kind === 'map' ? chartOf(node.body) : null
-  if (node.kind === 'map' && body === null) return null
+  let body: Chart | null = null
+  if (node.kind === 'map') {
+    body = chartOf(node.body)
+    if (body === null) return null
+  }
   const ends: ChartEnd[] = []
   for (const trail of waysOut(graph.nodes, id, node)) {
     const landing = graph.nodes.get(trail.arrival.to)
@@ -144,7 +146,7 @@ function stopOf(
       ends.push({ kind: landing.kind, arrival: trail.arrival, vetoed: trail.vetoed })
     else join(lines, id, trail)
   }
-  return { id, kind: node.kind, person: node.kind === 'take' && node.wait, ends, body }
+  return { id, kind: node.kind, person: node.wait, ends, body }
 }
 
 /** The graph a protocol gives, read for drawing; null when it is not a graph the check would pass. */

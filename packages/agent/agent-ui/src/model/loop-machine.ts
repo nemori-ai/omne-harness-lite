@@ -6,7 +6,7 @@ export type LoopProblem = LoopRefusal | 'unreadable'
 /** What a client knows of the loop of one session: the last body it read or framed, whether it still hears, what went wrong. */
 export type LoopView = Readonly<{
   shown: SessionLoopBody | null
-  link: 'opening' | 'open' | 'lost'
+  link: 'open' | 'lost'
   problem: LoopProblem | null
 }>
 
@@ -21,7 +21,7 @@ export type LoopEvent =
 /** What the driver is to do after a step: read again, open the frames again after a while, or nothing. */
 export type LoopEffect = 'read' | 'reopen' | null
 
-export const UNREAD: LoopView = { shown: null, link: 'opening', problem: null }
+export const UNREAD: LoopView = { shown: null, link: 'open', problem: null }
 
 const later = (one: string, other: string): boolean => BigInt(one) > BigInt(other)
 

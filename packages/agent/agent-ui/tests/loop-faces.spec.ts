@@ -1,3 +1,4 @@
+import { iconNames } from '@omne-harness/ui-kit'
 import { describe, expect, it } from 'vitest'
 import { chartOf } from '../src/model/loop-chart.ts'
 import {
@@ -46,6 +47,14 @@ describe('the faces of the official loop', () => {
     expect(faces.stop(['take']).title).toBe('等你说话')
     expect(faces.stop(['model']).title).toBe('模型调用')
     expect(faces.stop(['wait_person']).title).toBe('等人说话')
+    expect(official.stops.map(({ id }) => faces.stop([id]).title)).toEqual([
+      '等你说话',
+      '模型调用',
+      '等人说话',
+      '压缩',
+      '执行动作',
+      '完成',
+    ])
     expect(faces.link([], { from: 'take', to: 'model', back: false }).walked).toBe(false)
   })
 
@@ -83,7 +92,12 @@ describe('the faces of the official loop', () => {
       live([at('wait_person')], [way('model', 'blocked', 'wait_person', 1)]),
       true,
     )
-    expect(faces.stop(['wait_person'])).toMatchObject({ state: 'waiting', title: '等你说话' })
+    expect(faces.stop(['wait_person'])).toMatchObject({
+      state: 'waiting',
+      title: '等你说话',
+      icon: 'intake',
+      hint: '等人说话',
+    })
   })
 
   it('counts the rounds at the start and the times round a compaction (scene 48)', () => {
@@ -231,5 +245,174 @@ describe('the faces of a map and of a run that ended', () => {
     expect(faces.stop(['each']).tail).toBe('2 份 · 做完 1 · 被停下 1')
     expect(faces.stop(['each', 'answer'])).toMatchObject({ state: 'stopped', tail: '被停下' })
     expect(faces.stop(['finish']).state).toBe('ahead')
+  })
+})
+
+describe('what the faces keep exact', () => {
+  const CATALOG = [
+    'take',
+    'model',
+    'act',
+    'compact',
+    'tool',
+    'code',
+    'runtime_context',
+    'media',
+    'chat',
+    'decide',
+    'generate',
+    'live_open',
+    'live_say',
+    'live_end',
+    'agent',
+    'workflow',
+    'finish',
+    'choice',
+    'map',
+  ]
+
+  it('gives every stop kind of the catalog a glyph of the kit and words of its own, and a kind it does not know the unknown glyph', () => {
+    const body = { start: 'x', nodes: { x: { kind: 'take', exits: {} } } }
+    const nodes = Object.fromEntries(
+      CATALOG.map(kind => [kind, kind === 'map' ? { kind, body, exits: {} } : { kind, exits: {} }]),
+    )
+    const chart = chartOf({
+      start: 'take',
+      nodes: { ...nodes, later: { kind: 'later', exits: {} } },
+    })!
+    const faces = facesOf(chart, { kind: 'resting' }, false)
+    const shown = CATALOG.map(kind => faces.stop([kind]))
+    const known = new Set(iconNames())
+    expect(shown.filter(face => !known.has(face.icon)).map(face => face.icon)).toEqual([])
+    expect(new Set(shown.map(face => face.icon)).size).toBe(CATALOG.length)
+    expect(new Set(shown.map(face => face.hint).filter(words => words !== '')).size).toBe(
+      CATALOG.length,
+    )
+    expect(faces.stop(['later'])).toMatchObject({ icon: 'unknown', hint: 'later' })
+  })
+
+  it('waits for nobody at rest when the start takes no input', () => {
+    const chart = chartOf({
+      start: 'model',
+      nodes: {
+        model: { kind: 'model', exits: { reply: [{ to: 'end' }] } },
+        end: { kind: 'finish', exits: {} },
+      },
+    })!
+    expect(facesOf(chart, { kind: 'resting' }, true).stop(['model'])).toMatchObject({
+      state: 'ahead',
+      title: '模型调用',
+    })
+  })
+
+  it('tells the lines into one stop apart by where they come from and which way, and walks a line by any one of its ways', () => {
+    const faces = facesOf(
+      official,
+      live([at('take')], [way('act', 'done', 'take', 1), way('model', 'reply', 'finish', 1)]),
+      true,
+    )
+    expect(faces.link([], { from: 'act', to: 'take', back: true }).walked).toBe(true)
+    expect(faces.link([], { from: 'model', to: 'take', back: true }).walked).toBe(false)
+    expect(faces.link([], { from: 'model', to: 'finish', back: false }).walked).toBe(true)
+    const pair = chartOf({
+      start: 'a',
+      nodes: {
+        a: { kind: 'tool', exits: { x: [{ to: 'b' }], y: [{ to: 'b', back: 'budget' }] } },
+        b: { kind: 'tool', exits: { done: [{ to: 'end' }] } },
+        end: { kind: 'finish', exits: {} },
+      },
+    })!
+    const ways = facesOf(pair, live([at('b')], [way('a', 'x', 'b', 1)]), false)
+    expect(ways.link([], { from: 'a', to: 'b', back: false }).walked).toBe(true)
+    expect(ways.link([], { from: 'a', to: 'b', back: true }).walked).toBe(false)
+  })
+
+  it('lights a bead the run stands at, and leaves one ahead at rest', () => {
+    const standing = live(
+      [at('before_compaction')],
+      [way('model', 'needs_compaction', 'before_compaction', 1)],
+    )
+    const line = { from: 'model', to: 'compact', back: false }
+    expect(facesOf(official, standing, true).link([], line).beads[0]!.state).toBe('doing')
+    expect(facesOf(official, { kind: 'resting' }, true).link([], line).beads[0]!.state).toBe(
+      'ahead',
+    )
+  })
+
+  it('takes a way walked no times for not walked', () => {
+    const faces = facesOf(official, live([at('take')], [way('model', 'reply', 'finish', 0)]), true)
+    expect([faces.stop(['model']).state, faces.stop(['finish']).state]).toEqual(['ahead', 'ahead'])
+  })
+
+  it('writes the most times a bounded way was walked across the shares, and nothing for a way without a bound', () => {
+    const faces = facesOf(
+      triage,
+      live(
+        [
+          at('each', { shares: ['open', 'open'] }),
+          at('repro', {
+            path: [0],
+            walked: [{ node: 'repro', exit: 'reported', route: 0, times: 1, max: 3 }],
+          }),
+          at('answer', {
+            path: [1],
+            walked: [
+              { node: 'repro', exit: 'reported', route: 0, times: 2, max: 3 },
+              { node: 'kind', exit: 'evaluated', route: 0, times: 1 },
+            ],
+          }),
+        ],
+        [],
+      ),
+      false,
+    )
+    expect(faces.stop(['each', 'repro']).tail).toBe('回 2/3')
+    expect(faces.stop(['each', 'kind']).tail).toBeNull()
+  })
+
+  it('counts the shares stopped and failed, of a live run and of one that ended', () => {
+    const running = facesOf(
+      triage,
+      live([at('each', { shares: ['open', 'withdrawn', 'raised', 'returned'] })], []),
+      false,
+    )
+    expect(running.stop(['each']).tail).toBe('4 份 · 在跑 1 · 做完 1 · 失败 1 · 被停下 1')
+    const ended = facesOf(
+      triage,
+      {
+        kind: 'ended',
+        exits: [],
+        shares: [{ node: 'each', returned: 1, raised: 2, withdrawn: 1 }],
+        stopped: [],
+      },
+      false,
+    )
+    expect(ended.stop(['each']).tail).toBe('4 份 · 做完 1 · 失败 2 · 被停下 1')
+  })
+
+  it('writes the count of an end in a body once it is walked, and of a top end only past once', () => {
+    const nested = facesOf(
+      triage,
+      live([at('each', { shares: ['open'] })], [way('each/repro', 'failed', 'gave_up', 1)]),
+      false,
+    )
+    expect(nested.stop(['each', 'repro']).ends).toMatchObject([
+      { key: 'raise', walked: true, count: 1 },
+    ])
+    const top = facesOf(
+      official,
+      live([at('take')], [way('before_compaction', 'vetoed', 'fail_cannot_fit', 1)]),
+      true,
+    )
+    expect(top.stop(['model']).ends).toMatchObject([{ key: 'fail', walked: true, count: null }])
+  })
+
+  it('places a region of a body listed before the share it runs in', () => {
+    const faces = facesOf(
+      triage,
+      live([at('answer', { path: [0] }), at('each', { shares: ['open'] })], []),
+      false,
+    )
+    expect(faces.stop(['each', 'answer']).state).toBe('doing')
   })
 })

@@ -104,10 +104,9 @@ const NOTHING: Reading = {
 /** Where each region stands, by the path of the node it stands on, its maps' bodies under the map. */
 function locations(regions: readonly RegionShown[]): Located[] {
   const placed = new Map<string, Located>()
-  for (const region of regions) {
+  for (const region of regions.toSorted((one, other) => one.path.length - other.path.length)) {
     const parent =
-      region.path.length === 0 ? null : placed.get(JSON.stringify(region.path.slice(0, -1)))
-    if (parent === undefined) continue
+      region.path.length === 0 ? null : placed.get(JSON.stringify(region.path.slice(0, -1)))!
     const within = parent === null ? '' : `${parent.at}/`
     placed.set(JSON.stringify(region.path), { ...region, at: `${within}${region.node}`, within })
   }
@@ -145,8 +144,9 @@ function liveReading(regions: readonly RegionShown[], exits: readonly ExitShown[
     standing.set(region.at, (standing.get(region.at) ?? 0) + 1)
     if (region.shares !== undefined) shares.set(region.at, tallyOf(region.shares))
     for (const { node, times, max } of region.walked) {
+      if (max === undefined) continue
       const at = `${region.within}${node}`
-      if (max !== undefined && times > (bounds.get(at)?.[0] ?? -1)) bounds.set(at, [times, max])
+      bounds.set(at, [Math.max(times, bounds.get(at)?.[0] ?? 0), max])
     }
   }
   return { ...NOTHING, ...countsOf(exits), standing, bounds, shares }

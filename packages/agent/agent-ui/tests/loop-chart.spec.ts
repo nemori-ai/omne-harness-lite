@@ -115,7 +115,96 @@ describe('a loop graph read for drawing', () => {
       { start: 'take', nodes: { take: { kind: 'take', exits: { taken: [{ to: 'nowhere' }] } } } },
       { start: 'take', nodes: { take: { exits: {} } } },
       { start: 'fan', nodes: { fan: { kind: 'map', body: null, exits: {} } } },
+      { start: 'take', nodes: { take: { kind: 'take', exits: [] } } },
+      { start: 'take', nodes: { take: { kind: 'take', exits: { taken: [3] } } } },
+      { start: 'take', nodes: { take: { kind: 'take', exits: { taken: [null] } } } },
+      { start: 3, nodes: { take: { kind: 'take', exits: {} } } },
     ])
       expect([bad, chartOf(bad)]).toEqual([bad, null])
+  })
+})
+
+describe('what the reading keeps exact', () => {
+  const WAYS = {
+    start: 'take',
+    nodes: {
+      take: { kind: 'take', wait: true, exits: { taken: { to: 'gate' }, again: [{ to: 'gate' }] } },
+      gate: {
+        kind: 'extend',
+        point: 'before_compaction',
+        exits: { passed: [{ to: 'gate2' }], vetoed: [{ to: 'fix' }] },
+      },
+      gate2: { kind: 'extend', point: 'after_compaction', exits: { passed: [{ to: 'work' }] } },
+      work: {
+        kind: 'tool',
+        exits: {
+          done: [{ to: 'take', back: 'budget' }],
+          failed: [{ to: 'work', back: { max: 2, exhausted: 'fix' } }],
+          vetoed: [{ to: 'stop' }],
+        },
+      },
+      fix: { kind: 'tool', exits: { done: [{ to: 'end' }] } },
+      end: { kind: 'finish', exits: {} },
+      stop: { kind: 'fail' },
+    },
+  }
+  const chart = chartOf(WAYS)!
+  const line = (from: string, to: string) =>
+    chart.lines.find(held => held.from === from && held.to === to)!
+
+  it('names a bead by the point it stands for, once however many ways pass it, and only on the way the point let pass', () => {
+    expect(lines(chart)).toEqual([
+      'fix>end',
+      'take>fix',
+      'take>work',
+      'work>fix',
+      'work~take',
+      'work~work',
+    ])
+    expect(line('take', 'work').beads).toEqual([
+      { point: 'gate', name: 'before_compaction' },
+      { point: 'gate2', name: 'after_compaction' },
+    ])
+    expect(line('take', 'work').arrivals).toHaveLength(2)
+    expect(line('take', 'fix').beads).toEqual([])
+  })
+
+  it('takes a single way written without a list, keeps the stop a bounded way falls to forward, and tells a person apart', () => {
+    expect(line('work', 'fix')).toMatchObject({
+      back: false,
+      arrivals: [{ node: 'work', exit: 'failed', to: 'fix' }],
+    })
+    expect(chart.stops.map(({ id, person }) => [id, person])).toEqual([
+      ['take', true],
+      ['work', false],
+      ['fix', false],
+      ['end', false],
+    ])
+  })
+
+  it('marks an end reached past a point that vetoed it, and no other', () => {
+    const vetoes = chartOf({
+      start: 'take',
+      nodes: {
+        take: { kind: 'take', exits: { taken: [{ to: 'gate' }], vetoed: [{ to: 'out' }] } },
+        gate: {
+          kind: 'extend',
+          point: 'p',
+          exits: {
+            passed: [{ to: 'take', back: 'budget' }],
+            failed: [{ to: 'out' }],
+            vetoed: [{ to: 'out' }],
+          },
+        },
+        out: { kind: 'fail' },
+      },
+    })!
+    expect(
+      vetoes.stops[0]!.ends.map(({ arrival, vetoed }) => [arrival.node, arrival.exit, vetoed]),
+    ).toEqual([
+      ['gate', 'failed', false],
+      ['gate', 'vetoed', true],
+      ['take', 'vetoed', false],
+    ])
   })
 })
