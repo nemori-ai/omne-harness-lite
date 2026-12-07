@@ -1076,6 +1076,11 @@
               "name": "GenerationProfile",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "AssembledContent",
+              "kind": "type",
+              "pending": false
             }
           ]
         },
@@ -1385,6 +1390,111 @@
             {
               "name": "readOutputSchema",
               "kind": "value",
+              "pending": false
+            }
+          ]
+        },
+        {
+          "title": "缓存分账：调用方的声明、线上前缀的指纹与分账",
+          "names": [
+            {
+              "name": "CACHE_LOSSES",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "DECLARED_CHANGES",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "OWN_CHANGES",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "WIRE_LAYERS",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "chainOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "CacheAccount",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "CacheLoss",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "CacheLossPart",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ContinuedCall",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "DeclaredChange",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FollowUp",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LayerMark",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "OwnChange",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "PlacedMark",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "RequestChain",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "WireLayer",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "WirePrefix",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "WireRecord",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "WireRelation",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ChainBasis",
+              "kind": "type",
               "pending": false
             }
           ]
@@ -1757,6 +1867,11 @@
             {
               "name": "JobHandle",
               "kind": "type"
+            },
+            {
+              "name": "ContinuedPrefix",
+              "kind": "type",
+              "pending": false
             }
           ]
         },

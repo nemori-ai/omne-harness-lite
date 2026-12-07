@@ -49,6 +49,7 @@ export type PiRequestSend = Readonly<{
   endpoint: ProviderEndpoint
   representation: Adoption
   replayFormat: string | null
+  conversation?: true
   requestBytes?: number
   imageCount?: number
   references: readonly ContentReference[]
@@ -136,6 +137,7 @@ function chatSend(
       endpoint: binding.endpoint,
       representation: request.representation,
       replayFormat: binding.replayFormat,
+      conversation: true,
       ...(binding.requestBytes === undefined ? {} : { requestBytes: binding.requestBytes }),
       ...(binding.imageCount === undefined ? {} : { imageCount: binding.imageCount }),
       references: uniqueReferences(mediaPlaces(request)),

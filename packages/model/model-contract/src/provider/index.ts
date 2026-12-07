@@ -42,6 +42,7 @@ export type {
   SendDemand,
   SendResult,
   TransportDispatch,
+  ContinuedPrefix,
   TransportFact,
   ProductFact,
   SentFact,

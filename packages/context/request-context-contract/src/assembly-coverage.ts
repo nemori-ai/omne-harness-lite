@@ -3,17 +3,19 @@ import type { StablePreparation } from './preparation.js'
 import type { RepresentationResult } from './representation.js'
 import type { AssemblyInput, Coverage, PrefixBreakReason } from './values.js'
 import { digest } from './internal.js'
-export function prefix(
-  coverage: Omit<Coverage, 'prefixBreak'>,
-  previous: Coverage | null,
+/** Why the beginning of this request differs from the adopted one, from what the assembly is given and prepared. */
+export function prefixReason(
   input: AssemblyInput<unknown>,
+  prepared: Pick<StablePreparation, 'prompt' | 'declarations'>,
 ): PrefixBreakReason {
   if (input.transition !== null) return 'compaction'
   if (input.alterations.some(a => a.touches === 'existing-layers')) return 'extension-altered'
+  const previous = input.adopted?.coverage ?? null
   if (previous === null) return 'unchanged'
-  if (previous.model.recipient !== coverage.model.recipient) return 'model-changed'
-  if (previous.prompt.digest !== coverage.prompt.digest) return 'system-prompt-changed'
-  if (previous.tools.digest !== coverage.tools.digest) return 'tool-set-changed'
+  const { route, model } = input.selection.recipient
+  if (previous.model.recipient !== `${route}/${model}`) return 'model-changed'
+  if (previous.prompt.digest !== prepared.prompt.digest) return 'system-prompt-changed'
+  if (previous.tools.digest !== prepared.declarations.digest) return 'tool-set-changed'
   return 'unchanged'
 }
 
@@ -62,7 +64,7 @@ export function assemblyCoverage(
   }
   const coverage: Coverage = {
     ...base,
-    prefixBreak: prefix(base, input.adopted?.coverage ?? null, input),
+    prefixBreak: prefixReason(input, prepared),
   }
   return coverage
 }

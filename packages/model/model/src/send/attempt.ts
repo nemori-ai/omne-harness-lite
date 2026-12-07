@@ -23,6 +23,7 @@ import {
   type SendResult,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
+import { continuedField, prepareContinuing } from '../cache/continued.ts'
 import { SendLifetime, ownedFacts } from './lifetime.ts'
 import type {
   CredentialSelection,
@@ -40,6 +41,14 @@ function resentOf(request: FixedModelRequest, dispatch: DispatchRecord) {
   )
 }
 type Commands = ModelCommands<unknown>
+function prepareFor<P>(
+  attempt: SendAttempt<P>,
+  resource: Parameters<typeof prepareContinuing>[0],
+  dispatch: DispatchRecord,
+) {
+  const { input, lifetime } = attempt
+  return prepareContinuing(resource, lifetime, input, resentOf(input.request, dispatch))
+}
 type Write<A, T> = {
   input: A
   confirmation: 'new' | 'pending' | 'committed'
@@ -308,8 +317,7 @@ export function createAttemptRunner<P>(
     const acquired = await resources.acquire(input)
     if ('failure' in acquired) return acquired
     attempt.lifetime.resource = acquired.ok
-    const resent = resentOf(input.request, dispatch)
-    const prepared = await acquired.ok.transport.prepare(input.request, input.supplier, { resent })
+    const prepared = await prepareFor(attempt, acquired.ok, dispatch)
     if ('failure' in prepared) return transportRefusal(prepared.failure)
     attempt.lifetime.prepared = prepared.ok
     const materialized = await prepared.ok.materialize(attempt.signal)
@@ -375,6 +383,7 @@ export function createAttemptRunner<P>(
           dispatch: input.dispatch,
           receipt,
           window: attempt.window,
+          ...continuedField(attempt.lifetime),
         },
         confirmation: 'new',
         run: entry => confirmedForStart(options, entry, commands.recordMaterialization(entry)),

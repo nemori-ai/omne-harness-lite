@@ -1,8 +1,10 @@
 import type {
   ConnectRetryReason,
   MaterializationReceipt,
+  OwnChange,
   Supplier,
   TransportFailure,
+  WireRecord,
 } from '@omne-harness/model-contract'
 import type {
   MaterializeFailure,
@@ -22,6 +24,7 @@ import { bodyDigest, serializeBody } from './payload.ts'
 import type { PiRequestSend } from './send.ts'
 import type { PiMaterializedMedia } from './family.ts'
 import type { ImagePlace } from './media.ts'
+import { relate, wireBlocks } from './wire-prefix.ts'
 import {
   IMAGE_PART_OVERHEAD_BYTES,
   MEDIA_OMITTED_TEXT,
@@ -43,9 +46,33 @@ export type MaterializeInput = Readonly<{
   route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' | 'job' | 'media' }>
   supplier: Supplier
   resent: TransportDispatch['resent']
+  continued?: TransportDispatch['continued']
   send: PiRequestSend
   signal: AbortSignal
 }>
+
+/** The fingerprint is derived: when it cannot be computed the request goes out as it is, without one. */
+function wireOf(input: MaterializeInput, fitted: Fitted): WireRecord | undefined {
+  if (input.send.conversation !== true) return undefined
+  try {
+    const blocks = wireBlocks(fitted.encoded.body)
+    if (blocks === null) return undefined
+    const dropped =
+      input.resent.length > 0 ||
+      fitted.encoded.diagnostics.some(diagnostic => diagnostic.kind === 'replay-omitted')
+    const own: readonly OwnChange[] = [
+      ...(fitted.omitted.length > 0 ? (['media-omitted'] as const) : []),
+      ...(dropped ? (['replay-dropped'] as const) : []),
+    ]
+    return {
+      prefix: blocks.summary,
+      relation: relate(input.continued, blocks),
+      ...(own.length === 0 ? {} : { own }),
+    }
+  } catch {
+    return undefined
+  }
+}
 
 type MaterializedPhase =
   | Readonly<{ kind: 'held'; reservation: ConnectionReservation; body: Uint8Array }>
@@ -87,6 +114,7 @@ export async function materialize(
       }
     const diagnostics = Object.freeze([...encoded.diagnostics])
     const { replayFormat } = send
+    const wire = wireOf(input, fitted.ok)
     const receipt: MaterializationReceipt = Object.freeze({
       supplier: supplier.adoption,
       representation: send.representation,
@@ -108,6 +136,7 @@ export async function materialize(
             replayPrefix: encoded.replayPrefix,
             ...(encoded.replayCarried ? { replayCarried: true as const } : {}),
           }),
+      ...(wire === undefined ? {} : { wire }),
     })
     const materialized = createMaterialized({
       ...input,

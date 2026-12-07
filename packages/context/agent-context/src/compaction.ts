@@ -228,6 +228,9 @@ export function createCompactionAssessment<P>(
       parameters: frozen.target.parameters,
       representation: frozen.target.profile.profile.definition.representation,
       source: frozen.target.representation,
+      followUp: 'expected',
+      change: 'compaction',
+      continues: null,
     }
     const budget = await measureCandidate(
       { access, preparation: options.preparation },

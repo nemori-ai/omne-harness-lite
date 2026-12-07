@@ -8,7 +8,7 @@ import {
 import type { JsonValue } from '@omne-harness/json-text'
 import type {
   Adoption,
-  AssembledModelInput,
+  AssembledContent,
   LlmModelRequest,
   MeterRepresentation,
   ModelProfile,
@@ -192,7 +192,7 @@ function shown(
 type PlanInput = Readonly<{
   profile: ModelProfile<'llm'>
   supplier: Supplier
-  assembled: AssembledModelInput
+  assembled: AssembledContent
 }>
 
 export function messagesParameters(

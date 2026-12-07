@@ -9,6 +9,7 @@ import type {
   Adoption,
   LlmModelRequest,
   LlmRequest,
+  ModelCallId,
   ModelOperationId,
   Parameter,
   ReasoningEffort,
@@ -21,6 +22,7 @@ import type { ModelKind } from './model-kind.ts'
 import type { DurableEvidence, Reply } from './result.ts'
 import type { CommitQuery, TransportFailure } from './provider-protocol.ts'
 import type { ModelCountingBasis } from './tokenizer.ts'
+import type { DeclaredChange, FollowUp } from './cache-account.ts'
 
 export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice'>
 export type ProfileScope =
@@ -326,7 +328,7 @@ export type RequestBudget = Readonly<{
         references: readonly [ContentReference, ...ContentReference[]]
       }>
   )
-export type AssembledModelInput = Readonly<{
+export type AssembledContent = Readonly<{
   system: readonly ContentBlock[]
   messages: readonly Message[]
   tools: readonly ToolDeclaration[]
@@ -336,6 +338,12 @@ export type AssembledModelInput = Readonly<{
   representation: Adoption
   source: Adoption
 }>
+export type AssembledModelInput = AssembledContent &
+  Readonly<{
+    followUp: FollowUp
+    change: DeclaredChange
+    continues: ModelCallId | null
+  }>
 export interface ModelRequestPreparation<P> {
   prepare(
     input: Access<P> &
@@ -377,7 +385,7 @@ export interface ModelInputMeter {
       supplier: ProfileSupplier
       context: ContextLimits
       limits: readonly ModelLimit[]
-      assembled: AssembledModelInput
+      assembled: AssembledContent
       parameters: readonly ParameterAdoption[]
       representation: MeterRepresentation
     }>,

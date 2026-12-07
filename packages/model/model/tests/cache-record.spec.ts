@@ -1,0 +1,362 @@
+import { judgeContentBlock } from '@omne-harness/content-block'
+import { describe, expect, it } from 'vitest'
+import {
+  decodeDispatchId,
+  type ContinuedCall,
+  type DispatchRecord,
+  type WireRecord,
+} from '@omne-harness/model-contract'
+import {
+  judgeFixedModelRequest,
+  type CallAccountReport,
+  type ModelCommands,
+  type TransportFact,
+  type TransportTermination,
+} from '@omne-harness/model-contract/provider'
+import { chainBasisOf, chainedOf, dispatchFactOf } from '@omne-harness/model/commands'
+import { createMemoryModelCommands } from '@omne-harness/model/testing'
+import { callId, fixture, instance, op, proof, request, unbox } from './memory-fixture.ts'
+
+function textBlock(text: string) {
+  const judged = judgeContentBlock({
+    kind: 'text',
+    id: 'text-one',
+    visibility: { toHuman: true, toModel: true },
+    text,
+  })
+  if ('rejected' in judged) throw new Error('fixture block')
+  return judged.ok
+}
+const DONE: TransportTermination = { kind: 'completed', reason: 'stop' }
+const LOST: TransportTermination = {
+  kind: 'failed',
+  fault: { cause: 'stream-lost', diagnostic: 'socket closed', upstreamStatus: null },
+}
+const MARK = { blocks: 2, digest: 'a'.repeat(64) }
+const WIRE: WireRecord = {
+  prefix: {
+    blocks: 9,
+    whole: 'b'.repeat(64),
+    tools: MARK,
+    system: MARK,
+    marks: [{ at: 9, digest: 'b'.repeat(64), lifetime: '300' }],
+    bytes: '9000',
+  },
+  relation: { kind: 'first', why: 'declared' },
+}
+const PREVIOUS = callId('previous')
+const CONTINUED: ContinuedCall = {
+  call: PREVIOUS,
+  cached: '1000',
+  total: '1000',
+  bytes: '10000',
+  lifetime: '300',
+  at: '2026-10-19T00:00:00.000Z',
+}
+
+function usage(amounts: Readonly<Record<string, string>>, revision = '1'): CallAccountReport {
+  return {
+    usage: Object.entries(amounts).map(([name, lexeme]) => ({
+      name,
+      state: 'known',
+      lexeme,
+      unit: 'token',
+    })),
+    cost: [],
+    trimmed: { state: 'unknown', unit: 'token' },
+    place: 'test',
+    duration: { state: 'unknown' },
+    revision,
+  }
+}
+const account = (amounts: Readonly<Record<string, string>>): TransportFact => ({
+  kind: 'account',
+  event: 'usage',
+  value: usage(amounts),
+})
+const READ_ALL = account({ input: '5', 'cache-read': '1000', 'cache-write': '195' })
+
+/** One call whose only dispatch went out with this fingerprint, received these facts, and is read back. */
+async function sent(
+  input: Readonly<{
+    wire?: WireRecord
+    continued?: ContinuedCall
+    change?: 'none' | 'compaction'
+    facts: readonly TransportFact[]
+  }>,
+) {
+  const f = fixture()
+  const chain = { followUp: 'expected', change: input.change ?? 'none' }
+  const fixed = unbox(judgeFixedModelRequest({ ...request, chain }))
+  if (fixed.kind !== 'llm') throw new Error('fixture request')
+  const admit = { ...f.admit, request: fixed }
+  const { commands } = createMemoryModelCommands(f.options)
+  unbox(await commands.admit(admit))
+  const execution = unbox(
+    await commands.claim({
+      ...admit,
+      operation: op('claim'),
+      instance: instance(),
+      continuity: proof(admit.call),
+    }),
+  )
+  let serial = 0
+  const write = async () => ({
+    ...execution,
+    operation: op(`write-${String(++serial)}`),
+    expected: unbox(await commands.loadRecovery(admit)).state.revision,
+  })
+  const dispatch = unbox(decodeDispatchId('mdisp_one'))
+  const [supplier] = fixed.suppliers
+  unbox(
+    await commands.prepareDispatch({
+      ...(await write()),
+      dispatch,
+      supplier,
+      policyDecision: null,
+    }),
+  )
+  unbox(
+    await commands.recordMaterialization({
+      ...(await write()),
+      dispatch,
+      receipt: {
+        supplier: supplier.adoption,
+        representation: fixed.representation,
+        payloadDigest: 'a'.repeat(64),
+        ...(input.wire === undefined ? {} : { wire: input.wire }),
+      },
+      window: 'w-1',
+      ...(input.continued === undefined ? {} : { continued: input.continued }),
+    }),
+  )
+  unbox(await commands.recordSend({ ...(await write()), dispatch, state: 'started' }))
+  unbox(
+    await commands.preserve({ ...(await write()), dispatch, window: 'w-1', facts: input.facts }),
+  )
+  const [record] = unbox(await commands.dispatches(admit))
+  if (record === undefined) throw new Error('fixture dispatch')
+  return record
+}
+
+const ended = (termination: TransportTermination): readonly TransportFact[] => [
+  { kind: 'block-open', index: '0', mode: 'append', content: 'text' },
+  { kind: 'block-delta', index: '0', delta: 'done' },
+  { kind: 'block-seal', index: '0', block: textBlock('done') },
+  { kind: 'ended', termination },
+]
+
+describe('the cache account in the record of a dispatch', () => {
+  it('is that of a first request when the dispatch continues no call', async () => {
+    const record = await sent({ wire: WIRE, facts: [READ_ALL, ...ended(DONE)] })
+    expect(record.cache).toEqual({
+      kind: 'measured',
+      read: '1000',
+      fresh: '0',
+      first: '200',
+      lost: [],
+    })
+    expect(record.continued).toBeUndefined()
+  })
+
+  it('compares with the call the dispatch continues, kept as it stood when the dispatch was sent', async () => {
+    const wire: WireRecord = { ...WIRE, relation: { kind: 'extends' } }
+    const record = await sent({
+      wire,
+      continued: CONTINUED,
+      facts: [account({ input: '5', 'cache-read': '300', 'cache-write': '895' }), ...ended(DONE)],
+    })
+    expect(record.continued).toEqual(CONTINUED)
+    expect(record.cache).toEqual({
+      kind: 'measured',
+      read: '300',
+      fresh: '200',
+      first: '0',
+      lost: [{ cause: 'upstream', tokens: '700', change: null }],
+    })
+  })
+
+  it('charges what lies after the change to the reason the request states', async () => {
+    const record = await sent({
+      wire: {
+        ...WIRE,
+        relation: { kind: 'diverges', layer: 'history', kept: 4, keptBytes: '4000' },
+      },
+      continued: CONTINUED,
+      change: 'compaction',
+      facts: [account({ input: '5', 'cache-read': '400', 'cache-write': '795' }), ...ended(DONE)],
+    })
+    expect(record.cache).toMatchObject({
+      lost: [{ cause: 'declared', tokens: '600', change: 'compaction' }],
+    })
+  })
+
+  it('is unmeasured when the upstream reported no cache usage, or the dispatch has no fingerprint', async () => {
+    const silent = await sent({ wire: WIRE, facts: [account({ input: '1200' }), ...ended(DONE)] })
+    expect(silent.cache).toEqual({ kind: 'unmeasured', why: 'usage-absent' })
+    const blind = await sent({ facts: [READ_ALL, ...ended(DONE)] })
+    expect(blind.cache).toEqual({ kind: 'unmeasured', why: 'no-fingerprint' })
+  })
+
+  it('is absent while the usage is not known, and for a dispatch that did not complete', async () => {
+    expect((await sent({ wire: WIRE, facts: ended(DONE) })).cache).toBeUndefined()
+    expect((await sent({ wire: WIRE, facts: [READ_ALL, ...ended(LOST)] })).cache).toBeUndefined()
+  })
+
+  it('goes into the fact of the dispatch', async () => {
+    const record = await sent({ wire: WIRE, facts: [READ_ALL, ...ended(DONE)] })
+    const f = fixture()
+    const fact = dispatchFactOf(
+      { state: { call: f.admit.call, consumer: f.admit.consumer }, request: null } as never,
+      { record, logicalTerminal: null } as never,
+    )
+    expect(fact.cache).toEqual(record.cache)
+  })
+})
+
+describe('what a request carries of the call it continues', () => {
+  const f = fixture()
+  const [supplier] = request.suppliers
+  const access = { principal: f.admit.principal, tenant: f.admit.tenant }
+  const settled = (over: Partial<DispatchRecord> = {}): DispatchRecord =>
+    ({
+      materialization: {
+        receipt: {
+          supplier: supplier.adoption,
+          representation: request.representation,
+          payloadDigest: 'a'.repeat(64),
+          wire: WIRE,
+        },
+      },
+      account: { usage: usage({ input: '5', 'cache-read': '600', 'cache-write': '395' }).usage },
+      instants: { sent: '2026-10-19T00:00:01.000Z' },
+      ...over,
+    }) as unknown as DispatchRecord
+  const reading = (
+    answer: unknown,
+  ): Pick<ModelCommands<typeof f.admit.principal>, 'dispatches'> => ({
+    dispatches: async input => {
+      expect(input).toEqual({ ...access, call: PREVIOUS })
+      if (answer instanceof Error) throw answer
+      return answer as Awaited<ReturnType<ModelCommands<unknown>['dispatches']>>
+    },
+  })
+  const KNOWN = {
+    kind: 'known',
+    supplier: supplier.adoption,
+    prefix: WIRE.prefix,
+    continued: {
+      call: PREVIOUS,
+      cached: '995',
+      total: '1000',
+      bytes: '9000',
+      lifetime: '300',
+      at: '2026-10-19T00:00:01.000Z',
+    },
+  } as const
+
+  it('is its supplier, its fingerprint, what it left in the cache, when it was sent and how long its marks live', async () => {
+    expect(await chainBasisOf(reading({ ok: [settled()] }), access, PREVIOUS)).toEqual(KNOWN)
+  })
+
+  it('takes all of its input as left in the cache when the upstream reports no write', async () => {
+    const implicit = settled({
+      account: { usage: usage({ input: '400', 'cache-read': '600' }).usage },
+    } as never)
+    expect(await chainBasisOf(reading({ ok: [implicit] }), access, PREVIOUS)).toMatchObject({
+      continued: { cached: '1000', total: '1000' },
+    })
+  })
+
+  it('is unreadable, never a failure, when the record cannot be read, has no usage or has no fingerprint', async () => {
+    const unreadable = { kind: 'unreadable' }
+    const denied = { failure: { kind: 'denied', action: 'read-account' } }
+    expect(await chainBasisOf(reading(denied), access, PREVIOUS)).toEqual(unreadable)
+    expect(await chainBasisOf(reading(new Error('storage')), access, PREVIOUS)).toEqual(unreadable)
+    expect(await chainBasisOf(reading({ ok: [] }), access, PREVIOUS)).toEqual(unreadable)
+    const unsettled = settled({ account: null })
+    expect(await chainBasisOf(reading({ ok: [unsettled] }), access, PREVIOUS)).toEqual(unreadable)
+    const blind = settled({
+      materialization: { receipt: { supplier: supplier.adoption } },
+    } as never)
+    expect(await chainBasisOf(reading({ ok: [blind] }), access, PREVIOUS)).toEqual(unreadable)
+  })
+
+  const fixedWith = (chain: unknown) => {
+    const fixed = unbox(judgeFixedModelRequest({ ...request, chain }))
+    if (fixed.kind !== 'llm') throw new Error('fixture request')
+    return fixed
+  }
+  const CHAIN = { followUp: 'expected', change: 'none', continues: PREVIOUS }
+
+  it('tells a dispatch to the same supplier the fingerprint and the call it continues', () => {
+    expect(chainedOf(fixedWith({ ...CHAIN, basis: KNOWN }), supplier)).toEqual({
+      prefix: { kind: 'known', prefix: WIRE.prefix },
+      call: KNOWN.continued,
+    })
+  })
+
+  it('tells a dispatch nothing when the request continues no call, or the call went to another receiver', () => {
+    const none = { prefix: { kind: 'none' } }
+    expect(chainedOf(fixedWith({ followUp: 'expected', change: 'none' }), supplier)).toEqual(none)
+    const elsewhere = { ...supplier, adoption: { ...supplier.adoption, name: 'other' } }
+    expect(chainedOf(fixedWith({ ...CHAIN, basis: KNOWN }), elsewhere)).toEqual(none)
+  })
+
+  it('tells a dispatch the continued call was unreadable when the request says so', () => {
+    expect(chainedOf(fixedWith({ ...CHAIN, basis: { kind: 'unreadable' } }), supplier)).toEqual({
+      prefix: { kind: 'unreadable' },
+    })
+  })
+})
+
+describe('the chain a fixed request states', () => {
+  const judged = (chain: unknown) => judgeFixedModelRequest({ ...request, chain })
+  const basis = { kind: 'unreadable' }
+
+  it('names a continued call with what was read of it, or neither', () => {
+    expect(judged({ followUp: 'none', change: 'none' })).toMatchObject({ ok: {} })
+    expect(
+      judged({ followUp: 'expected', change: 'compaction', continues: PREVIOUS, basis }),
+    ).toMatchObject({ ok: { chain: { continues: PREVIOUS, basis } } })
+    expect(judged({ followUp: 'expected', change: 'none', continues: PREVIOUS })).toMatchObject({
+      failure: { field: '/chain/basis', reason: 'missing' },
+    })
+    expect(judged({ followUp: 'expected', change: 'none', basis })).toMatchObject({
+      failure: { field: '/chain/basis', reason: 'missing' },
+    })
+  })
+
+  it('refuses a chain without its two statements, and a value outside them', () => {
+    expect(judged({ change: 'none' })).toMatchObject({ failure: { field: '/chain/followUp' } })
+    expect(judged({ followUp: 'expected' })).toMatchObject({ failure: { field: '/chain/change' } })
+    expect(judged({ followUp: 'maybe', change: 'none' })).toMatchObject({
+      failure: { field: '/chain/followUp', reason: 'value' },
+    })
+    expect(judged({ followUp: 'none', change: 'model-changed' })).toMatchObject({
+      failure: { field: '/chain/change', reason: 'value' },
+    })
+  })
+
+  it('refuses a basis that is not a fingerprint of fixed size', () => {
+    const known = {
+      kind: 'known',
+      supplier: request.suppliers[0].adoption,
+      prefix: WIRE.prefix,
+      continued: CONTINUED,
+    }
+    const withBasis = (value: unknown) =>
+      judged({ followUp: 'expected', change: 'none', continues: PREVIOUS, basis: value })
+    expect(withBasis(known)).toMatchObject({ ok: { chain: { basis: known } } })
+    const marks = Array.from({ length: 5 }, () => WIRE.prefix.marks[0])
+    expect(withBasis({ ...known, prefix: { ...WIRE.prefix, marks } })).toMatchObject({
+      failure: { field: '/chain/basis/prefix/marks' },
+    })
+    expect(withBasis({ ...known, prefix: { ...WIRE.prefix, whole: 'short' } })).toMatchObject({
+      failure: { field: '/chain/basis/prefix' },
+    })
+    expect(withBasis({ kind: 'unreadable', prefix: WIRE.prefix })).toMatchObject({
+      failure: { field: '/chain/basis', reason: 'unknown-field' },
+    })
+  })
+})

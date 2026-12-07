@@ -2,11 +2,13 @@ import { expect, it } from 'vitest'
 import { compactionGeneration, type CompactionRequest } from '@omne-harness/agent-contract'
 import { judgeMessage, judgePart } from '@omne-harness/message'
 import {
+  chainOf,
   decodeOutputCursor,
   decodeResultVersion,
   decodeRevision,
   encodeModelInvocationRef,
   resolveModelInvocationRef,
+  type AssembledContent,
   type AssembledModelInput,
   type CallState,
   type ModelPreparationResources,
@@ -32,7 +34,7 @@ import { access, adoption, ok, operation, request } from './request-fixture.ts'
 function fixture(
   options: {
     request?: CompactionRequest
-    resultAmount?: (input: AssembledModelInput) => string
+    resultAmount?: (input: AssembledContent) => string
     configuration?: DefaultCompactionConfiguration
     tooLarge?: boolean
     summaryInputTooLarge?: boolean
@@ -156,13 +158,18 @@ function fixture(
         ],
       }),
   }
+  const contentOf = (assembled: AssembledModelInput) => {
+    const { followUp: _followUp, change: _change, continues: _continues, ...content } = assembled
+    return content
+  }
   const preparation: ModelRequestPreparation<string> = {
     prepare: async given => {
       preparations++
       return options.invalidPreparation
         ? fail({ kind: 'invalid', field: '/source/digest', reason: 'adoption' })
         : succeed({
-            ...given.assembled,
+            ...contentOf(given.assembled),
+            chain: chainOf(given.assembled),
             kind: 'llm',
             profile: given.profile.adoption,
             suppliers: [{ ...supplier, credential: { layer: 'official' } }],

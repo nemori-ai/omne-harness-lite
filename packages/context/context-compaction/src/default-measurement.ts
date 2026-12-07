@@ -34,6 +34,9 @@ export function assembledFor(
     parameters: input.target.parameters,
     representation: input.target.profile.profile.definition.representation,
     source: input.target.representation,
+    followUp: 'none',
+    change: 'none',
+    continues: null,
   }
 }
 

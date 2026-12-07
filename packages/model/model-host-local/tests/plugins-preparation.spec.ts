@@ -32,7 +32,7 @@ import {
 } from '@omne-harness/model-cordis-contract/cordis'
 import { modelPreparationResourcesConformance } from '@omne-harness/model-cordis-contract/testing'
 import type { PreparationBinding } from '@omne-harness/model'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { createModelRequestPreparationPlugin } from '../src/cordis.ts'
 import { providerName } from './support/credentials.ts'
 
@@ -119,6 +119,9 @@ function requestWith(messages: readonly unknown[]): LlmModelRequest {
 }
 function assembledOf(fixed: LlmModelRequest): AssembledModelInput {
   return {
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
     system: fixed.system,
     messages: fixed.messages,
     tools: fixed.tools,
@@ -431,7 +434,7 @@ it('serves modelRequestPreparation with no runtime and no network, and forms the
     required: REQUIRED,
     assembled: assembledOf(fixed),
   })
-  expect(prepared).toEqual({ ok: fixed })
+  expect(prepared).toEqual({ ok: { ...fixed, chain: { followUp: 'expected', change: 'none' } } })
 })
 
 it('forms the request from the parameters of the rules, without projecting the messages', async () => {
@@ -443,7 +446,7 @@ it('forms the request from the parameters of the rules, without projecting the m
     required: REQUIRED,
     assembled: assembledOf(fixed),
   })
-  expect(prepared).toEqual({ ok: fixed })
+  expect(prepared).toEqual({ ok: { ...fixed, chain: { followUp: 'expected', change: 'none' } } })
   expect(family.counts.plan).toBe(0)
 })
 
@@ -734,3 +737,88 @@ for (const conformance of modelPreparationResourcesConformance({
 })) {
   it(`conformance of modelPreparationResources: ${conformance.name}`, () => conformance.run())
 }
+
+describe('the call a prepared request continues', () => {
+  const X = callOf('continued')
+  const MARK = { blocks: 1, digest: 'a'.repeat(64) }
+  const PREFIX = {
+    blocks: 3,
+    whole: 'b'.repeat(64),
+    tools: MARK,
+    system: MARK,
+    marks: [{ at: 3, digest: 'b'.repeat(64), lifetime: '300' }],
+    bytes: '900',
+  }
+  const fixed = requestWith(TWO)
+  const [supplier] = fixed.suppliers
+  const record = {
+    materialization: {
+      receipt: {
+        supplier: supplier.adoption,
+        representation: fixed.representation,
+        payloadDigest: 'a'.repeat(64),
+        wire: { prefix: PREFIX, relation: { kind: 'first', why: 'declared' } },
+      },
+    },
+    account: {
+      usage: [
+        { name: 'input', state: 'known', lexeme: '4', unit: 'token' },
+        { name: 'cache-read', state: 'known', lexeme: '90', unit: 'token' },
+        { name: 'cache-write', state: 'known', lexeme: '6', unit: 'token' },
+      ],
+    },
+    instants: { sent: '2026-12-07T10:00:00.000Z' },
+  }
+  async function prepared(answer: unknown) {
+    const seen: unknown[] = []
+    const commands: ModelCommands<unknown> = {
+      ...memoryCommands(),
+      dispatches: async input => {
+        seen.push(input)
+        return answer as Awaited<ReturnType<ModelCommands<unknown>['dispatches']>>
+      },
+    }
+    const { ctx } = await loaded(commands)
+    const reply = await ctx.modelRequestPreparation.prepare({
+      ...access,
+      profile: PROFILE,
+      required: REQUIRED,
+      assembled: { ...assembledOf(fixed), continues: X },
+    })
+    if (!('ok' in reply)) throw new Error(`prepare: ${JSON.stringify(reply.failure)}`)
+    return { seen, chain: reply.ok.chain }
+  }
+
+  it('is read with the access of the caller and fixed into the request', async () => {
+    const { seen, chain } = await prepared({ ok: [record] })
+    expect(seen).toEqual([{ ...access, call: X }])
+    expect(chain).toEqual({
+      followUp: 'expected',
+      change: 'none',
+      continues: X,
+      basis: {
+        kind: 'known',
+        supplier: supplier.adoption,
+        prefix: PREFIX,
+        continued: {
+          call: X,
+          cached: '96',
+          total: '100',
+          bytes: '900',
+          lifetime: '300',
+          at: '2026-12-07T10:00:00.000Z',
+        },
+      },
+    })
+  })
+
+  it('is unreadable, and the request is still formed, when the read is denied', async () => {
+    const { chain } = await prepared({ failure: { kind: 'denied', action: 'read-account' } })
+    expect(chain).toEqual({
+      followUp: 'expected',
+      change: 'none',
+      continues: X,
+      basis: { kind: 'unreadable' },
+    })
+  })
+})
