@@ -100,9 +100,11 @@ export function loopSelections(ctx: Context): LoopSelections {
       if (work === undefined) return UNAVAILABLE
       if ('failure' in work) return { kind: 'refused', failure: work.failure }
       const { definition, revision } = work.ok
+      const chosen = loopSelection(work.ok)
       return {
         kind: 'read',
-        loop: loopSelectionText(loopSelection(work.ok)),
+        loop: loopSelectionText(chosen),
+        selected: chosen.kind,
         revision: String(revision),
         definition: definition.adopted,
       }

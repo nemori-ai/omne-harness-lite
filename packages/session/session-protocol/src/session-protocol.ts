@@ -887,7 +887,11 @@ export const sessionProtocol = defineProtocol({
       body: ruleCodec(object(target)),
       outcomes: {
         succeeded: ruleCodec(
-          object({ loop: { rule: nullable(text) }, revision: { rule: anyText } }),
+          object({
+            loop: { rule: nullable(text) },
+            selected: { rule: literal('none', 'named', 'graph'), optional: true, since: 9 },
+            revision: { rule: anyText },
+          }),
         ),
         'not-found': empty,
       },

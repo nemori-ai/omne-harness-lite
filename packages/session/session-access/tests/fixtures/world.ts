@@ -438,6 +438,7 @@ export function createWorld(
   let loopHeld: LoopSelectionScript = {
     kind: 'read',
     loop: null,
+    selected: 'none',
     revision: '1',
     definition: SESSION_DEFINITION,
   }

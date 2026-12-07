@@ -150,6 +150,9 @@ const successBodies: Samples = {
   'read-loop-selection': [
     { loop: 'careful', revision: '7' },
     { loop: null, revision: '7' },
+    { loop: 'careful', selected: 'named', revision: '7' },
+    { loop: 'sha256:1', selected: 'graph', revision: '7' },
+    { loop: null, selected: 'none', revision: '7' },
   ],
   'cancel-run': [
     { kind: 'requested', controlId: 'control', run: 'run-1' },

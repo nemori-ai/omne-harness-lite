@@ -166,7 +166,13 @@ export type LoopTargets = Readonly<{
 }>
 
 export type LoopSelectionReading =
-  | Readonly<{ kind: 'read'; loop: string | null; revision: string; definition: Adoption }>
+  | Readonly<{
+      kind: 'read'
+      loop: string | null
+      selected: 'none' | 'named' | 'graph'
+      revision: string
+      definition: Adoption
+    }>
   | Readonly<{ kind: 'refused'; failure: SessionFailure }>
   | Readonly<{ kind: 'unavailable' }>
 

@@ -1259,6 +1259,7 @@ export declare const sessionProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly loop: string | null;
                     readonly revision: string;
+                    readonly selected?: "graph" | "named" | "none";
                 }>;
                 readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;
