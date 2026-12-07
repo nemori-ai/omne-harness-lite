@@ -181,6 +181,8 @@ export function promptContributions(
   }
 }
 
+export type Answer<T> = Readonly<{ ok: T }> | Readonly<{ failure: Failure }>
+
 export function failureOfAssembly(failure: AssemblyFailure | AssemblyUnknown): Failure {
   switch (failure.kind) {
     case 'denied':

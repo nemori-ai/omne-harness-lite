@@ -280,6 +280,7 @@ export {
 export { batchCallKeys, reduce } from './reduce.ts'
 export { consumptionIdOf } from './decide-results.ts'
 export { judgeSourceReach, type SourceReach, type SourceReachQuestion } from './source-reach.ts'
+export { foldLive, type LiveFold, type LiveFrameFact } from './live-fold.ts'
 export {
   decideCompactionCommit,
   projectCompactionCommit,
@@ -404,6 +405,7 @@ export {
   heldBack,
 } from './intake.ts'
 export { deliveryReads } from './decide-delivery.ts'
+export { MAX_INPUT_SAID_BYTES } from './decide-intake.ts'
 export {
   archiveCollapse,
   backgroundCalls,

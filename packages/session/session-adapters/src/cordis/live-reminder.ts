@@ -4,6 +4,7 @@ import type { LiveEvent, LiveFrame, Termination } from '@omne-harness/model-cont
 import type { MessageId, SystemReminderMessage } from '@omne-harness/message'
 import type {
   DurableEvidence,
+  LiveFrameFact,
   ProducerRef,
   SessionEntriesInterpretation,
 } from '@omne-harness/session-contract'
@@ -38,10 +39,24 @@ function endText(termination: Termination): string {
   return `it failed: ${JSON.stringify(termination.fault)}`
 }
 
+function frameOf(call: string, seq: number, event: LiveEvent): LiveFrameFact {
+  switch (event.t) {
+    case 'transcript': {
+      const { who, text, startMs, endMs } = event
+      return { call, kind: 'transcript', seq, who, text, startMs, endMs }
+    }
+    case 'asleep':
+      return { call, kind: event.on ? 'asleep' : 'awake', seq }
+    default:
+      return { call, kind: event.t, seq }
+  }
+}
+
 function heard(
   producer: ProducerRef,
   at: string,
   said: unknown,
+  frame: LiveFrameFact,
   text: string,
   source: DurableEvidence,
 ): Heard {
@@ -58,7 +73,7 @@ function heard(
       },
     ],
   }
-  return { kind: 'live-heard', producer, at, said, reminder, source }
+  return { kind: 'live-heard', producer, at, said, frame, reminder, source }
 }
 
 /** Each frame a live call delivered: an event by its number, or the run of numbers dropped there. */
@@ -74,6 +89,7 @@ export function liveFramesHeard(
           producer,
           `gap-${frame.gap.from}-${frame.gap.to}`,
           { call, gap: { ...frame.gap } },
+          { call, kind: 'gap', from: frame.gap.from, to: frame.gap.to },
           `events ${frame.gap.from} to ${frame.gap.to} were dropped`,
           source,
         )
@@ -81,6 +97,7 @@ export function liveFramesHeard(
           producer,
           `seq-${frame.seq}`,
           { call, seq: frame.seq, at: frame.at, event: data(frame.event) },
+          frameOf(call, frame.seq, frame.event),
           eventText(frame.event),
           source,
         ),
@@ -97,6 +114,7 @@ export const liveEndHeard = (
     producer,
     'ended',
     { call: producer.call, ended: data(termination) },
+    { call: producer.call, kind: 'ended' },
     endText(termination),
     source,
   )

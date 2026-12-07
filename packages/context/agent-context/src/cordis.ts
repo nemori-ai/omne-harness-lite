@@ -65,6 +65,7 @@ export class AgentContextProvider extends RequestPreparationService<unknown> {
   readonly prepare: RequestPreparationService<unknown>['prepare']
   readonly assessCompaction: RequestPreparationService<unknown>['assessCompaction']
   readonly resume: RequestPreparationService<unknown>['resume']
+  readonly prepareOpening: RequestPreparationService<unknown>['prepareOpening']
 
   constructor(ctx: Context, config: AgentContextConfig, input: AgentContextPluginInput = {}) {
     super(ctx)
@@ -98,6 +99,7 @@ export class AgentContextProvider extends RequestPreparationService<unknown> {
     this.prepare = async input => (live ? live.prepare(input) : fail(refused))
     this.assessCompaction = async input => (live ? live.assessCompaction(input) : fail(refused))
     this.resume = async input => (live ? live.resume(input) : fail(refused))
+    this.prepareOpening = async input => (live ? live.prepareOpening(input) : fail(refused))
   }
 }
 

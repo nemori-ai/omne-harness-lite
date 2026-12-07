@@ -29,6 +29,7 @@ import type {
 } from './identity.ts'
 
 import type { InputSourceName } from './input-sources.ts'
+import type { LiveFrameFact } from './live-fold.ts'
 export type ResidentTool = Readonly<{
   capability: string
   version: string
@@ -193,6 +194,7 @@ export type RoutedInput =
       source: InputSourceName
       wake?: boolean
       afterRun?: true
+      said?: unknown
     }>
   | Readonly<{
       kind: 'card-decision'
@@ -514,6 +516,7 @@ export type WorkSnapshot = Readonly<{
   deferredInputs?: readonly Readonly<{ input: InputId; run: RunId | null }>[]
   /** Inputs delivered to the model view since the last assistant message. */
   deliveredTail?: readonly InputId[]
+  liveFrames?: readonly Readonly<{ input: InputId; frame: LiveFrameFact }>[]
   releasedScopes?: readonly Readonly<{ task: SessionOperationId; scope: string }>[]
   contextScopes?: readonly ContextScopeBinding[]
   contextRecords?: readonly Readonly<{ scope: string; declaration: DeclarationChange }>[]

@@ -81,6 +81,7 @@ export type NamedLive = Readonly<{
   instructions: string
   history?: readonly unknown[] | undefined
   voice?: string | undefined
+  media?: unknown
 }>
 export type NamedGeneration = Readonly<{
   model: string
@@ -226,19 +227,23 @@ export async function formNamedDecision<P>(
   return 'failure' in prepared ? unprepared(prepared.failure, model) : succeed(prepared.ok)
 }
 
-const SPEAKERS: readonly unknown[] = ['user', 'assistant']
+const SPEAKERS: ReadonlyMap<unknown, Message['role']> = new Map([
+  ['developer', 'system_reminder'],
+  ['user', 'user'],
+  ['assistant', 'assistant'],
+])
 
 function turnsOf(history: readonly unknown[], message: string): readonly Message[] | number {
   const turns: Message[] = []
   for (const [index, turn] of history.entries()) {
     const fields = new Map(typeof turn === 'object' && turn !== null ? Object.entries(turn) : [])
-    const role: unknown = fields.get('role')
+    const role = SPEAKERS.get(fields.get('role'))
     const text: unknown = fields.get('text')
     const said =
       typeof text === 'string' ? block(`models-turn-${index}`, { kind: 'text', text }) : undefined
     const suffix = `-h${index}`
     const judged =
-      SPEAKERS.includes(role) && said !== undefined
+      role !== undefined && said !== undefined
         ? judgeMessage({
             id: `${message.slice(0, 68 - suffix.length)}${suffix}`,
             role,
@@ -255,17 +260,25 @@ export async function formNamedLive<P>(
   ports: Pick<NamedCallPorts<P>, 'lives'>,
   access: Access<P>,
   origin: NamedCallOrigin,
-  { model, instructions, history = [], voice }: NamedLive,
+  { model, instructions, history = [], voice, media }: NamedLive,
 ): Promise<Outcome<LiveModelRequest, NamedCallRefusal>> {
   const lives = ports.lives()
   if (lives === undefined)
     return refuse('unavailable', 'unreachable', 'the live models cannot be reached now.')
+  if (media !== undefined)
+    return typeof media === 'string' && media !== ''
+      ? refuse(
+          'refused',
+          'cannot-talk',
+          `${model} cannot take its voice straight from a device: no profile gives evidence for that way yet.`,
+        )
+      : refuse('refused', 'invalid-content', 'media is not a handshake reference.')
   const turns = turnsOf(history, origin.message)
   if (typeof turns === 'number')
     return refuse(
       'refused',
       'invalid-content',
-      `turn ${turns} of the history is not the words of the user or the assistant.`,
+      `turn ${turns} of the history is not the words of the developer, the user or the assistant.`,
     )
   const prepared = await lives.prepare({
     ...access,

@@ -252,6 +252,7 @@ export class ProbeProvider extends RequestContextService<unknown> {
     return {
       assemble: call => run(o => o.assemble(call)),
       resume: call => run(o => o.resume(call)),
+      open: (call, request) => run(o => o.open(call, request)),
     }
   }
 }

@@ -16,7 +16,7 @@ import {
   type SessionFailure,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { messageText, reminderInput, reportText } from './inputs.ts'
+import { messageText, reminderInput, reportText, type Said } from './inputs.ts'
 import type { SessionCalls } from './ports.ts'
 import { identitiesOf, legalTenantOf } from './sources.ts'
 import { UNAVAILABLE, called, modesOf, read, sessionId, workOf } from './support.ts'
@@ -88,20 +88,28 @@ export function createSending(
       const source = input.source === 'dispatch.report' ? 'report' : 'message'
       const to = sessionId(input.to)
       const identities = identitiesOf(legal, source, input.input, to)
+      // A report comes from the session its dispatch made under the receiver: no read says what it is.
+      const relation =
+        source === 'report' ? 'child' : await relationOf(legal, input.from.session, input.to)
       const text =
         source === 'report'
           ? reportText(input.from, input.text)
-          : messageText(
-              input.from,
-              await relationOf(legal, input.from.session, input.to),
-              input.text,
-            )
+          : messageText(input.from, relation, input.text)
+      const said: Said = {
+        from: input.from.session,
+        agent: input.from.agent ?? 'unknown',
+        relation: relation ?? 'unknown',
+        text: input.text,
+        ...(source === 'report' && input.dispatch !== undefined
+          ? { dispatch: input.dispatch }
+          : {}),
+      }
       const answer = await called(() =>
         calls.accept({
           tenant: legal,
           session: to,
           operation: identities.accept,
-          value: reminderInput(source, identities.input, text, input.media),
+          value: reminderInput(source, identities.input, text, input.media, said),
         }),
       )
       if (answer === 'unknown') return { kind: 'unknown' }

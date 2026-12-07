@@ -154,3 +154,19 @@ export type { FixedRequestRecord, FixedRequestRecordRejection } from './fixed-re
 export { encodeFixedRequestRecord, decodeFixedRequestRecord } from './fixed-request.js'
 
 export { measureCandidate } from './measurement.js'
+export type {
+  OpeningCoverage,
+  OpeningMaterial,
+  OpeningRequest,
+  OpeningRole,
+  OpeningTurn,
+  OpeningView,
+} from './opening.js'
+export {
+  OPENING_PLACEHOLDERS,
+  openingInstructions,
+  openingOf,
+  openingTail,
+  openingTokens,
+  openingTurns,
+} from './opening.js'

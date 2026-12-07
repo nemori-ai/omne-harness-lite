@@ -100,6 +100,50 @@ describe('what the model is told of a live call, one reminder for each frame and
     expect(new Set(heard.map(each => each.reminder.id)).size).toBe(heard.length)
   })
 
+  it('types each frame field by field from the event Model delivered, for Session to route and fold', () => {
+    const frames: LiveFrame[] = [
+      { seq: 1, at: 't1', event: { t: 'started', expiresAt: null } },
+      {
+        seq: 2,
+        at: 't2',
+        event: { t: 'transcript', who: 'caller', startMs: 120, endMs: 980, text: 'hi there' },
+      },
+      {
+        seq: 3,
+        at: 't3',
+        event: { t: 'transcript', who: 'model', startMs: 990, endMs: 1500, text: 'hello' },
+      },
+      { seq: 4, at: 't4', event: { t: 'delegation', id: 'd-1', offsetMs: 5 } },
+      { seq: 5, at: 't5', event: { t: 'asleep', on: true } },
+      { seq: 6, at: 't6', event: { t: 'asleep', on: false } },
+      { seq: 7, at: 't7', event: { t: 'command', id: command, outcome: 'accepted' } },
+      { gap: { from: 8, to: 10 } },
+    ]
+    const call = 'call-7'
+    expect(liveFramesHeard(producer, frames, source).map(each => each.frame)).toEqual([
+      { call, kind: 'started', seq: 1 },
+      {
+        call,
+        kind: 'transcript',
+        seq: 2,
+        who: 'caller',
+        text: 'hi there',
+        startMs: 120,
+        endMs: 980,
+      },
+      { call, kind: 'transcript', seq: 3, who: 'model', text: 'hello', startMs: 990, endMs: 1500 },
+      { call, kind: 'delegation', seq: 4 },
+      { call, kind: 'asleep', seq: 5 },
+      { call, kind: 'awake', seq: 6 },
+      { call, kind: 'command', seq: 7 },
+      { call, kind: 'gap', from: 8, to: 10 },
+    ])
+    expect(liveEndHeard(producer, { kind: 'completed', reason: 'stop' }, source).frame).toEqual({
+      call,
+      kind: 'ended',
+    })
+  })
+
   it('says how the call ended: completed, interrupted, or failed with its fault', () => {
     const fault = { cause: 'upstream', diagnostic: 'gone', upstreamStatus: '502' }
     const endings: [Termination, string][] = [

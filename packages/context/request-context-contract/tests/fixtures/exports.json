@@ -784,6 +784,66 @@
               "pending": false
             },
             {
+              "name": "OpeningCoverage",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "OpeningMaterial",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "OpeningRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "OpeningRole",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "OpeningTurn",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "OpeningView",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "OPENING_PLACEHOLDERS",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "openingInstructions",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "openingOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "openingTokens",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "openingTurns",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "openingTail",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "projectMessageForModel",
               "kind": "value",
               "pending": false

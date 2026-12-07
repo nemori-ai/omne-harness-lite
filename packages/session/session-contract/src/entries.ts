@@ -67,6 +67,7 @@ import type { SessionCallRegistration, SessionCallWait } from './call-values.ts'
 import type { SessionEntriesChannel } from './interpretation-values.ts'
 import type { BackgroundCallLabel, BackgroundCallSource } from './background-calls.ts'
 import type { AuthorizationExpression } from './authorizations.ts'
+import type { LiveFrameFact } from './live-fold.ts'
 
 export const SESSION_INTERPRETER: Adoption = Object.freeze({
   owner: '@omne-harness/session-contract',
@@ -173,6 +174,8 @@ export type SessionEntry =
       /** The values this admission fixed; every later judgment reads them, never the declaration. */
       source: AdmittedSource
       said?: unknown
+      /** The frame of a live call this input is; a take folds it. */
+      frame?: LiveFrameFact
       /** Held back until `run` ends. */
       after?: true
     }>

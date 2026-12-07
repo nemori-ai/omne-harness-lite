@@ -1,4 +1,5 @@
 import { judgeContentBlock, type ContentBlock } from '@omne-harness/content-block'
+import { judgeMessage } from '@omne-harness/message'
 import type { LiveCommand } from '@omne-harness/model-contract'
 import {
   createLiveDouble,
@@ -159,5 +160,26 @@ describe('the controlled live double', () => {
     const target = { tenant: w.tenant, call: callId('unknown') }
     await expect(w.live.upstream({ ...target, step: 'open' })).rejects.toThrow('no live call')
     await expect(w.live.loseBody(target)).rejects.toThrow('no live call')
+  })
+})
+
+describe('the opening history of the live double', () => {
+  it('tells the upstream the history of the call when its session opens, and nothing before', async () => {
+    const tenant = createScriptedConformanceSubject().tenant
+    const live = createLiveDouble<ScriptedPrincipal>({ tenant })
+    const judged = judgeMessage({
+      id: 'msg_double_opening_turn_00',
+      role: 'system_reminder',
+      blocks: [words],
+    })
+    if (!('ok' in judged)) throw new Error('not a message')
+    const history = [judged.ok]
+    const told = await live.admit('opening', history)
+    const bare = await live.admit('bare')
+    expect(await live.opening(told)).toBeNull()
+    await live.upstream({ ...told, step: 'open' })
+    await live.upstream({ ...bare, step: 'open' })
+    expect(await live.opening(told)).toEqual(history)
+    expect(await live.opening(bare)).toEqual([])
   })
 })

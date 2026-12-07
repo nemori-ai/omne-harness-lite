@@ -146,7 +146,10 @@
 - `IntakeTerms` · 包 `@omne-harness/session-contract`
 - `IntakeVerdict` · 包 `@omne-harness/session-contract`
 - `LOOP_SELECTION_BLOCK` · 包 `@omne-harness/session-contract`
+- `LiveFold` · 包 `@omne-harness/session-contract`
+- `LiveFrameFact` · 包 `@omne-harness/session-contract`
 - `LoopSelectionBlock` · 包 `@omne-harness/session-contract`
+- `MAX_INPUT_SAID_BYTES` · 包 `@omne-harness/session-contract`
 - `MAX_SESSION_DEPTH` · 包 `@omne-harness/session-contract`
 - `ModelViewBasis` · 包 `@omne-harness/session-contract`
 - `ModelViewRead` · 包 `@omne-harness/session-contract`
@@ -423,6 +426,7 @@
 - `expectedHolds` · 包 `@omne-harness/session-contract`
 - `expectedRevision` · 包 `@omne-harness/session-contract`
 - `foldInputFate` · 包 `@omne-harness/session-contract`
+- `foldLive` · 包 `@omne-harness/session-contract`
 - `forkPointAtEnd` · 包 `@omne-harness/session-contract`
 - `forkPointBefore` · 包 `@omne-harness/session-contract`
 - `forkPointText` · 包 `@omne-harness/session-contract`

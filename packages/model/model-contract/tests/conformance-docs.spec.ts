@@ -119,6 +119,7 @@ const SKIPPED_WITHOUT = {
     'live-end-after-settle-idempotent',
     'live-media-by-phase-and-modality',
     'live-call-of-another-tenant-unknown',
+    'live-history-reaches-upstream',
     'live-lost-body-unavailable',
   ],
 } as const satisfies Record<

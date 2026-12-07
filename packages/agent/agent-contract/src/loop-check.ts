@@ -259,6 +259,9 @@ function callOf(at: At, raw: Written, kind: string): LoopNode | undefined {
   const request = requestOf(entry, raw)
   if (unspawnedWithoutAgent(entry, request))
     return refuse(at, 'missing-field', `${kind}: agent is required unless mode is spawn`)
+  const both = (entry.exclusive ?? []).filter(name => request[name] !== undefined)
+  if (both.length > 1)
+    return refuse(at, 'invalid-field', `${kind}: write one of ${both.join(' and ')}, not both`)
   const literals = Object.fromEntries(
     Object.entries(request).flatMap(([name, field]) =>
       field.form === 'literal' ? [[name, field.value]] : [],

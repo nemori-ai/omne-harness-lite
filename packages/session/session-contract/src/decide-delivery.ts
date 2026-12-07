@@ -1,9 +1,12 @@
 import type { Message } from '@omne-harness/message'
 import { encodeEntry } from './entries.ts'
-import type { DeliveredInputs } from './faces.ts'
+import type { DeliveredInputs, HistoryEntry } from './faces.ts'
 import { entries, invalid, rejected } from './decision-support.ts'
 import type { InputId } from './identity.ts'
 import { inputsToDeliver } from './intake.ts'
+import { foldLive } from './live-fold.ts'
+import { LIVE_CALL_EVIDENCE_OWNER } from './live-heard.ts'
+import { digestOf } from './operations.ts'
 import { judgeAdvance, type DecideReads, type Decision, type EncodedEntry } from './judgments.ts'
 import type { SessionCommand } from './ports.ts'
 import type { Participation, WorkSnapshot } from './values.ts'
@@ -43,6 +46,7 @@ export function decideDelivery(
   if (refused !== null) return refused
   const messages = new Map((admitted ?? []).map(item => [item.input, item.message]))
   const out: EncodedEntry[] = []
+  const origin = { owner: 'agent', via: 'agent-participant', source: value.source } as const
   for (const input of value.inputs) {
     const message = messages.get(input)
     if (message === undefined)
@@ -58,11 +62,42 @@ export function decideDelivery(
           consumption: null,
           participation,
         },
-        { owner: 'agent', via: 'agent-participant', source: value.source },
+        origin,
       ),
     )
   }
-  return entries(out)
+  return entries([...out, ...foldedEntries(snapshot, value.inputs, origin)])
+}
+
+// What live calls said in this batch reaches the model here, folded, right after the deliveries.
+function foldedEntries(
+  snapshot: WorkSnapshot,
+  inputs: readonly InputId[],
+  origin: HistoryEntry['origin'],
+): EncodedEntry[] {
+  const held = new Map((snapshot.liveFrames ?? []).map(item => [item.input, item.frame]))
+  const frames = inputs.flatMap(input => {
+    const frame = held.get(input)
+    return frame === undefined ? [] : [frame]
+  })
+  return foldLive(frames).map(({ call, first, last, message }) =>
+    encodeEntry(
+      {
+        kind: 'message.system_reminder',
+        message,
+        source: {
+          owner: LIVE_CALL_EVIDENCE_OWNER,
+          record: call,
+          revision: `frames-${first}-${last}`,
+          digest: `sha256:${digestOf(message)}`,
+        },
+        admission: null,
+        consumption: null,
+        participation: null,
+      },
+      origin,
+    ),
+  )
 }
 
 function refusedDelivery(snapshot: WorkSnapshot, named: readonly InputId[]): Decision | null {

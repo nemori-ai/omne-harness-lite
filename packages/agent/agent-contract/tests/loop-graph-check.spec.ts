@@ -242,6 +242,30 @@ describe('what the check refuses in the shape of a graph', () => {
       ])
     })
 
+    it('live_open opens on the conversation or on a history, never both, and may leave the model and media to the data', () => {
+      const opening = exits('opened', 'failed', 'blocked')
+      const node = { kind: 'live_open', instructions: "'be brief'", exits: opening }
+      expect(placed({ ...node, conversation: true })).toEqual([])
+      expect(placed({ ...node, conversation: true, media: 'item' })).toEqual([])
+      expect(placed(node)).toEqual([])
+      expect(placed({ ...node, conversation: true, history: '[]' })).toEqual([
+        wrong('invalid-field'),
+      ])
+      expect(placed({ ...node, conversation: false })).toEqual([wrong('invalid-field')])
+      expect(placed({ ...node, conversation: 'yes' })).toEqual([wrong('invalid-field')])
+      expect(placed({ ...node, media: 7 })).toEqual([wrong('invalid-field')])
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = {
+        ...node,
+        conversation: true,
+        history: '[]',
+      }
+      const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
+      expect('failure' in parsed ? parsed.failure.map(each => each.reason) : []).toEqual([
+        'live_open: write one of conversation and history, not both',
+      ])
+    })
+
     it('live_say says words to a call in one of three uses, and leaves by taken, seen, refused or unavailable', () => {
       const saying = exits('taken', 'seen', 'refused', 'unavailable')
       const node = { kind: 'live_say', call: "'c-1'", use: 'speak', content: "'hi'", exits: saying }

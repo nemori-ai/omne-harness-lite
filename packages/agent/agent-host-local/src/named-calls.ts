@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto'
-import type { LoopData, LoopNamedCall, LoopNamedCalls } from '@omne-harness/agent-contract'
+import type {
+  LoopData,
+  LoopLiveModel,
+  LoopNamedCall,
+  LoopNamedCalls,
+} from '@omne-harness/agent-contract'
 import {
   decisionAnswersOf,
   formNamedChat,
@@ -12,6 +17,9 @@ import {
   outputValueOf,
   readOutputSchema,
   type FixedModelRequest,
+  type ModelNeed,
+  type ModelProfile,
+  type ProfileResolution,
   type NamedCallOrigin,
   type NamedCallPorts,
   type NamedCallRefusal,
@@ -55,7 +63,7 @@ function paramsOf({ command, fields }: LoopNamedCall): Params {
   if (command === 'generate') return given(fields, { model: 'model', parameters: 'parameters' })
   if (command === 'live') {
     const names = { model: 'model', instructions: 'instructions', history: 'history' }
-    return given(fields, { ...names, voice: 'voice' })
+    return given(fields, { ...names, voice: 'voice', media: 'media' })
   }
   if (command === 'chat') {
     const names = { model: 'model', prompt: 'prompt', system: 'system', media: 'media' }
@@ -135,6 +143,55 @@ async function chatting(
   return formNamedChat(ports, access, origin, params as unknown as NamedChat)
 }
 
+const SPOKEN: ModelNeed<'live'> = Object.freeze({
+  kind: 'live',
+  modalities: Object.freeze({ input: Object.freeze(['voice'] as const) }),
+  source: { owner: OWNER, record: 'live-model', revision: '1', digest: sha256(`${OWNER}:live`) },
+})
+
+type Live = Extract<ProfileResolution<'live'>, { kind: 'resolved' }>
+const selectable = (resolution: ProfileResolution<'live'>): resolution is Live =>
+  resolution.kind === 'resolved' && resolution.selectable && resolution.reasons.length === 0
+
+function liveModelOf(route: string, profile: ModelProfile<'live'>): LoopLiveModel {
+  return { kind: 'live', route, profile: profile.adoption, limits: profile.definition.limits }
+}
+
+async function liveModel(
+  ports: LoopNamedCallsInput['ports'],
+  access: Parameters<LoopNamedCalls<unknown>['live']>[0],
+): ReturnType<LoopNamedCalls<unknown>['live']> {
+  const profiles = ports.profiles()
+  if (profiles === undefined)
+    return fail({
+      kind: 'unavailable',
+      owner: '@omne-harness/model',
+      diagnostic: 'the model profiles cannot be reached now',
+    })
+  const { principal, tenant, model } = access
+  if (model !== null) {
+    const resolved = await profiles.resolve({ principal, tenant, route: model, required: SPOKEN })
+    if ('failure' in resolved) return unreachable(resolved.failure.kind)
+    return selectable(resolved.ok)
+      ? succeed(liveModelOf(model, resolved.ok.profile))
+      : succeed({ kind: 'refused', text: `${model} is no live model you can choose now.` })
+  }
+  const listed = await profiles.list({ principal, tenant, selected: null, required: SPOKEN })
+  if ('failure' in listed) return unreachable(listed.failure.kind)
+  const [first] = listed.ok.choices
+    .filter(selectable)
+    .map(choice => choice.profile)
+    .sort((a, b) =>
+      a.identity.route < b.identity.route ? -1 : a.identity.route > b.identity.route ? 1 : 0,
+    )
+  return first === undefined
+    ? succeed({ kind: 'refused', text: 'no live model can be chosen now: the call names none.' })
+    : succeed(liveModelOf(first.identity.route, first))
+}
+
+const unreachable = (kind: string) =>
+  fail({ kind: 'unavailable' as const, owner: '@omne-harness/model', diagnostic: kind })
+
 /** The other end of the nodes that call a model by its name: Model's named call, for one execution and one action. */
 export function createLoopNamedCalls({
   ports,
@@ -142,6 +199,7 @@ export function createLoopNamedCalls({
 }: LoopNamedCallsInput): LoopNamedCalls<unknown> {
   return {
     gate: call => gate(call.command, paramsOf(call)),
+    live: access => liveModel(ports, access),
     async form({ principal, tenant, execution, action, call }) {
       const record = `${execution}/${action}`
       const origin: NamedCallOrigin = {
@@ -163,6 +221,7 @@ export function createLoopNamedCalls({
                   instructions: String(params['instructions']),
                   ...(Array.isArray(params['history']) ? { history: params['history'] } : {}),
                   ...(typeof params['voice'] === 'string' ? { voice: params['voice'] } : {}),
+                  ...(params['media'] === undefined ? {} : { media: params['media'] }),
                 })
               : await formNamedGeneration(ports, access, origin, {
                   model,
