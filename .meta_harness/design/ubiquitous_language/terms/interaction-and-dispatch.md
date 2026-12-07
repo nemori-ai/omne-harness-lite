@@ -1731,7 +1731,7 @@
 > `live` carries it, in the run the session makes after it selects the loop for calls. A session has at most one at a time.
 
 - **形态**：对象
-- **出处**：[通话：在任何会话里通话](../../product/live/design.md#在任何会话里通话) · [通话里办事](../../product/live/design.md#通话里办事)（rev 1）
+- **出处**：[通话：在任何会话里通话](../../product/live/design.md#在任何会话里通话) · [通话里办事](../../product/live/design.md#通话里办事)（rev 2）
 - **别混**：**不是另一个会话，也不是会话的一个状态字段**。打电话时会话换的是它选的环；打完电话接着打字的还是同一个会话、同一份日志。
   也不是[一次模型调用](execution-and-outcome.md#ul-model-call--一次模型调用--model-call)的一份回复：它进行中两边一直在送内容，没有「完整的一份回复」。
   **也不是和另一个对象说话**：人面对的仍是这个会话，`live` 类型的模型在前面实时应答，[通话后台会话](#ul-live-back-session--通话后台会话--live-back-session)在后面办事。
@@ -1747,7 +1747,7 @@
 > durable record. When it is gone the device hangs up; it does not decide how the call ended.
 
 - **形态**：对象
-- **出处**：[通话：接听](../../product/live/design.md#接听)（rev 1）
+- **出处**：[通话：接听](../../product/live/design.md#接听)（rev 2）
 - **别混**：**不是通话本身**。通话怎样收场、花了多少，是那次模型调用的事实；接听只说「哪台设备的麦克风接着它」。
 
 ### UL-live-delegation · 通话委托 · Live Delegation
@@ -1760,7 +1760,7 @@
 > the live back session, and the answer goes back into the call under that identifier.
 
 - **形态**：对象
-- **出处**：[通话：通话里办事](../../product/live/design.md#通话里办事)（rev 1）
+- **出处**：[通话：通话里办事](../../product/live/design.md#通话里办事)（rev 2）
 - **别混**：**不是 [agent 派发](#ul-agent-dispatch--agent-派发--agent-dispatch)的 `delegate` 模式**。派发建一个会话；通话委托是 `live` 类型的模型发出的一件事，不建会话，交给整通通话唯一的那个后台会话。
 
 ### UL-live-back-session · 通话后台会话 · Live Back Session
@@ -1774,7 +1774,7 @@
 > stays as a child session of that session.
 
 - **形态**：属性
-- **出处**：[通话：通话里办事](../../product/live/design.md#通话里办事)（rev 1）
+- **出处**：[通话：通话里办事](../../product/live/design.md#通话里办事)（rev 2）
 - **别混**：**不是通话的拥有者，也不是人面对的那个会话**。人面对的会话只有一个；它在后面办事，自己的工具调用与推理记在自己的日志里。
 
 ### UL-live-intake-source · 通话输入来源 · Live Intake Source
@@ -1788,7 +1788,7 @@
 > describes the screen and the original is the screenshot.
 
 - **形态**：对象
-- **出处**：[通话：通话的输入来源](../../product/live/design.md#通话的输入来源)（rev 1）
+- **出处**：[通话：通话的输入来源](../../product/live/design.md#通话的输入来源)（rev 2）
 - **别混**：**不是[输入来源](#ul-input-source--输入来源--input-source)的一个变体**：它交来的条目经 Live 成为会话的输入，那条输入的输入来源是 Live 登记的同一个。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
