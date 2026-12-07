@@ -188,6 +188,26 @@ async function openReader(
   }
 }
 
+function permissionBasisOf(
+  options: TenantGovernanceOptions,
+  handler: Parameters<typeof createPermissionBasisRead>[0]['read'] | undefined,
+  epoch: Parameters<typeof createPermissionBasisRead>[0]['epoch'],
+  accepting: () => boolean,
+) {
+  if (options.permissionDeclarations === undefined || handler === undefined) return undefined
+  return createPermissionBasisRead({
+    scope: options.scope,
+    declarations: options.permissionDeclarations,
+    storage: options.storage,
+    domain: options.domain,
+    epoch,
+    identity: options.identity,
+    read: handler,
+    origins: options.permissionOrigins ?? (() => undefined),
+    accepting,
+  })
+}
+
 async function open(
   options: TenantGovernanceOptions,
   combinations: Combinations,
@@ -229,20 +249,7 @@ async function open(
     if (runtime.kind !== 'created') return unavailable(phase, `${runtime.owner} ${runtime.kind}`)
     const { service } = runtime
     let closed = false
-    const permissionBasis =
-      options.permissionDeclarations === undefined || handler === undefined
-        ? undefined
-        : createPermissionBasisRead({
-            scope: options.scope,
-            declarations: options.permissionDeclarations,
-            storage: options.storage,
-            domain: options.domain,
-            epoch: runtime.epoch,
-            identity: options.identity,
-            read: handler,
-            origins: options.permissionOrigins ?? (() => undefined),
-            accepting: () => !closed,
-          })
+    const permissionBasis = permissionBasisOf(options, handler, runtime.epoch, () => !closed)
     return {
       kind: runtime.kind,
       mode: 'provider' as const,

@@ -15,6 +15,34 @@ export function unitOwnerOf(slot: number): string {
   return `worker-${String(slot + 1)}`
 }
 
+type Seams = Readonly<{
+  slot: number | undefined
+  holder: string
+  workerSocket: string
+  storageSocket: string
+}>
+
+function serviceStorage(row: PluginRow, seams: Seams): PluginRow {
+  const local =
+    seams.slot === undefined ? {} : { local: row.config, unitPort: unitPortOf(seams.workerSocket) }
+  const config = { socket: seams.storageSocket, holder: seams.holder, ...local }
+  return { ...row, plugin: 'serviceStorageRow', config }
+}
+
+function seamed(row: PluginRow, seams: Seams): PluginRow {
+  const { slot } = seams
+  const given = row.config as Record<string, unknown> | null
+  if (row.id === 'session-storage' && row.plugin !== 'stubPlugin') {
+    const directoryService = { socket: seams.storageSocket }
+    return { ...row, config: { ...given, directoryService, ...ownSlot(given, slot) } }
+  }
+  if (row.id === 'session-access' && slot !== undefined && slot > 0)
+    return { ...row, config: withSlotJournal(row.config, slot) }
+  if (row.plugin !== 'serverEntryRow') return row
+  const owner = slot === undefined ? {} : { unitOwner: seams.holder }
+  return { ...row, config: { ...given, listenPath: seams.workerSocket, ...owner } }
+}
+
 /** The rows one process of this role assembles, with the seams a role moves: the worker's storage
  *  row and its tenant directory ask the storage service, and its front door listens on its socket. */
 export function rowsOfRole(
@@ -24,46 +52,16 @@ export function rowsOfRole(
   slot: number | undefined,
 ): PluginRow[] {
   if (role === 'storage') return rowsFor('storage', rows)
-  const workerSocket = rolePaths({ stateRoot, role: 'worker', slot: slot ?? 1 }).socket
-  const storageSocket = rolePaths({ stateRoot, role: 'storage' }).socket
-  const holder = unitOwnerOf(slot ?? 0)
-  const picked: PluginRow[] = []
-  for (const row of rows) {
-    if (role === 'worker' && row.plugin === 'storageRow') {
-      picked.push({
-        ...row,
-        plugin: 'serviceStorageRow',
-        config: {
-          socket: storageSocket,
-          holder,
-          ...(slot === undefined ? {} : { local: row.config, unitPort: unitPortOf(workerSocket) }),
-        },
-      })
-      continue
-    }
-    if (!rowsOf(row).includes(role)) continue
-    if (row.id === 'session-storage' && row.plugin !== 'stubPlugin') {
-      const given = row.config as Record<string, unknown> | null
-      const directoryService = { socket: storageSocket }
-      picked.push({ ...row, config: { ...given, directoryService, ...ownSlot(given, slot) } })
-      continue
-    }
-    if (row.id === 'session-access' && slot !== undefined && slot > 0) {
-      picked.push({ ...row, config: withSlotJournal(row.config, slot) })
-      continue
-    }
-    if (row.plugin === 'serverEntryRow')
-      picked.push({
-        ...row,
-        config: {
-          ...(row.config as Record<string, unknown> | null),
-          listenPath: workerSocket,
-          ...(slot === undefined ? {} : { unitOwner: holder }),
-        },
-      })
-    else picked.push(row)
+  const seams: Seams = {
+    slot,
+    holder: unitOwnerOf(slot ?? 0),
+    workerSocket: rolePaths({ stateRoot, role: 'worker', slot: slot ?? 1 }).socket,
+    storageSocket: rolePaths({ stateRoot, role: 'storage' }).socket,
   }
-  return picked
+  return rows.flatMap(row => {
+    if (role === 'worker' && row.plugin === 'storageRow') return [serviceStorage(row, seams)]
+    return rowsOf(row).includes(role) ? [seamed(row, seams)] : []
+  })
 }
 
 function unitPortOf(workerSocket: string): Readonly<{ prefix: string; suffix: string }> {

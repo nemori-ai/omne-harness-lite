@@ -15,6 +15,9 @@ const offers = (slot: SlotStanding, needs: ToolPlacement): boolean =>
   slot.executions.includes(needs.execution) &&
   needs.resources.every(resource => slot.resources.includes(resource))
 
+const roomier = (own: SlotStanding, other: SlotStanding): boolean =>
+  other.slot !== own.slot && other.queued < other.capacity && other.queued < own.queued
+
 /** The slot a call runs on: its own, unless placing is on, the tool declared what it needs, its own queue is
  *  over the bound, and another slot offers that, has room and is less full; then the least full of those. */
 export function placeCall(
@@ -27,17 +30,8 @@ export function placeCall(
 ): string {
   const { rule, needs, own } = input
   if (!rule.enabled || needs === undefined || own.queued <= rule.queueBound) return own.slot
-  let best: SlotStanding | undefined
-  for (const other of input.others) {
-    if (other.slot === own.slot || other.queued >= other.capacity || other.queued >= own.queued)
-      continue
-    if (!offers(other, needs)) continue
-    if (
-      best === undefined ||
-      other.queued < best.queued ||
-      (other.queued === best.queued && other.slot < best.slot)
-    )
-      best = other
-  }
+  const [best] = input.others
+    .filter(other => roomier(own, other) && offers(other, needs))
+    .sort((a, b) => a.queued - b.queued || (a.slot < b.slot ? -1 : 1))
   return best?.slot ?? own.slot
 }

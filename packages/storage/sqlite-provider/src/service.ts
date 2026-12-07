@@ -52,19 +52,24 @@ type Frame = Answer | Readonly<{ notice: CommitNotice }>
 /** The storage service stopped answering: what was in flight has no result, and the caller says unknown. */
 export class StorageServiceGone extends Error {}
 
+const LEASE_OPS: ReadonlySet<string> = new Set(['open', 'close', 'owner', 'left'])
+
+function asked(asks: StorageAsks, [topic, asking]: Extract<StorageCall, { op: 'ask' }>['args']) {
+  const answer = Object.hasOwn(asks, topic) ? asks[topic] : undefined
+  if (answer === undefined) throw new Error('storage_service_serves_no_such_ask')
+  return answer(asking)
+}
+
 export function dispatchStorage(
   storage: SqlStorage,
   call: StorageCall,
   sync: Sync = NO_SYNC,
   asks: StorageAsks = {},
 ): Promise<unknown> {
+  if (LEASE_OPS.has(call.op)) throw new Error('a lease needs the connection that asks for it')
   switch (call.op) {
-    case 'ask': {
-      const [topic, asking] = call.args
-      const answer = Object.hasOwn(asks, topic) ? asks[topic] : undefined
-      if (answer === undefined) throw new Error('storage_service_serves_no_such_ask')
-      return answer(asking)
-    }
+    case 'ask':
+      return asked(asks, call.args)
     case 'sync':
       return sync(...call.args)
     case 'register':
@@ -75,11 +80,6 @@ export function dispatchStorage(
       return storage.query(...call.args)
     case 'read':
       return storage.read(...call.args)
-    case 'open':
-    case 'close':
-    case 'owner':
-    case 'left':
-      throw new Error('a lease needs the connection that asks for it')
     default:
       throw new Error('unknown storage operation')
   }

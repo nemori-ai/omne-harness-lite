@@ -45,6 +45,38 @@ function argsOf(name: ChildName, setting: ChildSetting): string[] {
   ]
 }
 
+function eachRecord(
+  stream: NodeJS.ReadableStream | null,
+  garbage: () => void,
+  given: (record: S0Record) => void,
+): void {
+  let pending = ''
+  stream?.setEncoding('utf8')
+  stream?.on('data', (bytes: string) => {
+    pending += bytes
+    const lines = pending.split('\n')
+    pending = lines.pop() ?? ''
+    for (const line of lines.filter(each => each !== '')) {
+      let record: S0Record
+      try {
+        record = JSON.parse(line) as S0Record
+      } catch {
+        garbage()
+        continue
+      }
+      given(record)
+    }
+  })
+}
+
+function onSaid(name: ChildName, setting: ChildSetting): (said: unknown) => void {
+  return said => {
+    if (typeof said !== 'object' || said === null) return
+    if (!('control' in said)) return setting.announce?.(name, said as Record<string, unknown>)
+    if (said.control === 'pong') setting.onAlive?.(name)
+  }
+}
+
 /** Starts one child and sorts what it writes: its start and its shutdown are the daemon's to merge. */
 export function startChild(
   name: ChildName,
@@ -55,7 +87,6 @@ export function startChild(
   const spawned = spawn(process.execPath, [entry, 'serve', ...argsOf(name, setting)], {
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   })
-  let pending = ''
   let readySeen: (ready: boolean) => void = () => undefined
   const ready = new Promise<boolean>(resolve => {
     readySeen = resolve
@@ -71,45 +102,19 @@ export function startChild(
       resolve()
     })
   })
-  const wrapped = (record: S0Record): S0Record => ({
-    kind: 'child-record',
-    role: name.role,
-    slot: name.slot ?? null,
-    record,
-  })
-  spawned.stdout?.setEncoding('utf8')
-  spawned.stdout?.on('data', (bytes: string) => {
-    pending += bytes
-    const lines = pending.split('\n')
-    pending = lines.pop() ?? ''
-    for (const line of lines) {
-      if (line === '') continue
-      let record: S0Record
-      try {
-        record = JSON.parse(line) as S0Record
-      } catch {
-        setting.stderr(`daemon: ${labelOf(name)} wrote a line that is not a record`)
-        continue
-      }
-      if (record.kind === 'startup-result' && record['accepting'] === true) readySeen(true)
-      else if (record.kind === 'shutdown-result') shutdownSeen(record)
-      else setting.forward(wrapped(record))
-    }
+  const told = (): void =>
+    setting.stderr(`daemon: ${labelOf(name)} wrote a line that is not a record`)
+  eachRecord(spawned.stdout, told, record => {
+    if (record.kind === 'startup-result' && record['accepting'] === true) readySeen(true)
+    else if (record.kind === 'shutdown-result') shutdownSeen(record)
+    else setting.forward({ kind: 'child-record', role: name.role, slot: name.slot ?? null, record })
   })
   spawned.stderr?.setEncoding('utf8')
   spawned.stderr?.on('data', (bytes: string) =>
     setting.stderr(`${labelOf(name)}: ${bytes.trimEnd()}`),
   )
   spawned.once('error', () => readySeen(false))
-  // An answer carries the number of the question; an announcement carries none.
-  spawned.on('message', (said: unknown) => {
-    if (typeof said !== 'object' || said === null) return
-    if ('control' in said) {
-      if (said.control === 'pong') setting.onAlive?.(name)
-      return
-    }
-    setting.announce?.(name, said as Readonly<Record<string, unknown>>)
-  })
+  spawned.on('message', onSaid(name, setting))
   setting.onAlive?.(name)
   return {
     child: { ...name, pid: spawned.pid ?? 0, process: spawned, shutdown, exited },

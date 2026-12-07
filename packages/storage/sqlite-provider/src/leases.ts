@@ -44,14 +44,22 @@ export class Leases {
     const held = this.#held.get(domain)
     if (held !== undefined) return { kind: 'held', epoch: held.epoch, owner: held.owner }
     const kept = this.#kept.get(domain)
-    const theirs = kept?.owner ?? null
-    if (theirs !== null && theirs !== owner && this.#rules.serves?.(theirs) !== false)
-      return { kind: 'held', epoch: kept?.epoch ?? 0, owner: theirs }
+    const theirs = this.#keptByAnother(kept, owner)
+    if (theirs !== undefined) return { kind: 'held', ...theirs }
     const next = { epoch: (kept?.epoch ?? 0) + 1, owner }
     const failed = this.#write(domain, next)
     if (failed !== undefined) return { kind: 'unavailable', diagnostic: failed }
     this.#held.set(domain, { ...next, holder })
     return { kind: 'opened', epoch: next.epoch }
+  }
+
+  #keptByAnother(
+    kept: KeptLease | undefined,
+    owner: string,
+  ): Readonly<{ epoch: number; owner: string }> | undefined {
+    const theirs = kept?.owner ?? null
+    if (kept === undefined || theirs === null || theirs === owner) return undefined
+    return this.#rules.serves?.(theirs) === false ? undefined : { epoch: kept.epoch, owner: theirs }
   }
 
   #write(domain: string, kept: KeptLease): string | undefined {

@@ -87,6 +87,21 @@ export type StorageServiceConfig = Readonly<{
   unitPort?: Readonly<{ prefix: string; suffix: string }>
 }>
 
+function serviceConfigIssues(
+  given: Partial<Record<keyof StorageServiceConfig, unknown>>,
+): string[] {
+  const { socket, holder, local } = given
+  if (typeof socket !== 'string' || socket === '')
+    return ['socket must name the storage service socket']
+  if (holder !== undefined && (typeof holder !== 'string' || holder === ''))
+    return ['holder must name what this process holds domains as']
+  if (local === undefined) return []
+  const judged = validateConfig(local)
+  if (judged.kind === 'invalid')
+    return judged.problems.map(problem => `local.${problem.field}: ${problem.rule}`)
+  return holder === undefined ? ['local needs the holder name'] : []
+}
+
 /** The storage a worker assembles: the same operations, answered by the storage service of its assembly. */
 export const SqliteStorageServicePlugin = definePlugin({
   name: 'sqlite-storage-service',
@@ -95,22 +110,10 @@ export const SqliteStorageServicePlugin = definePlugin({
       version: 1,
       vendor: 'omne-harness-sqlite-provider',
       validate(value: unknown) {
-        const { socket, holder } = (value ?? {}) as { socket?: unknown; holder?: unknown }
-        if (typeof socket !== 'string' || socket === '')
-          return { issues: [{ message: 'socket must name the storage service socket' }] }
-        if (holder !== undefined && (typeof holder !== 'string' || holder === ''))
-          return { issues: [{ message: 'holder must name what this process holds domains as' }] }
-        const { local, unitPort } = (value ?? {}) as Partial<StorageServiceConfig>
-        if (local !== undefined) {
-          const judged = validateConfig(local)
-          if (judged.kind === 'invalid')
-            return {
-              issues: judged.problems.map(problem => ({
-                message: `local.${problem.field}: ${problem.rule}`,
-              })),
-            }
-          if (holder === undefined) return { issues: [{ message: 'local needs the holder name' }] }
-        }
+        const given = (value ?? {}) as Partial<Record<keyof StorageServiceConfig, unknown>>
+        const issues = serviceConfigIssues(given)
+        if (issues.length > 0) return { issues: issues.map(message => ({ message })) }
+        const { socket, holder, local, unitPort } = given as StorageServiceConfig
         return {
           value: {
             socket,

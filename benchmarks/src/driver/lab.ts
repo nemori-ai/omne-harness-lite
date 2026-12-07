@@ -201,6 +201,27 @@ function sessionBus(): NodeJS.ProcessEnv {
 const labBin = (root: string): string =>
   join(root, 'apps', 'harness-server', 'dist', 'lab', 'bin.js')
 
+function fillWorkspace(workspace: string, files: Readonly<Record<string, number>>): void {
+  mkdirSync(workspace, { recursive: true })
+  if (!existsSync(join(workspace, 'notes.md')))
+    writeFileSync(join(workspace, 'notes.md'), '- one note\n')
+  for (const [name, bytes] of Object.entries(files)) {
+    const file = join(workspace, name)
+    if (existsSync(file)) continue
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, filled(bytes))
+  }
+}
+
+const optionsOf = (
+  input: Readonly<{ stepReadings?: boolean; compactionTrigger?: string }>,
+): string[] => [
+  ...(input.stepReadings === false ? ['--no-step-readings'] : []),
+  ...(input.compactionTrigger === undefined
+    ? []
+    : ['--compaction-trigger', input.compactionTrigger]),
+]
+
 export async function startLab(
   input: Readonly<{
     root: string
@@ -216,15 +237,7 @@ export async function startLab(
   const home = join(input.directory, 'server')
   const workspace = join(input.directory, 'workspace')
   const scriptFile = join(input.directory, 'script.json')
-  mkdirSync(workspace, { recursive: true })
-  if (!existsSync(join(workspace, 'notes.md')))
-    writeFileSync(join(workspace, 'notes.md'), '- one note\n')
-  for (const [name, bytes] of Object.entries(input.files ?? {})) {
-    const file = join(workspace, name)
-    if (existsSync(file)) continue
-    mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file, filled(bytes))
-  }
+  fillWorkspace(workspace, input.files ?? {})
   writeFileSync(scriptFile, JSON.stringify(input.script))
   const env: NodeJS.ProcessEnv = {
     PATH: process.env['PATH'] ?? '',
@@ -262,10 +275,7 @@ export async function startLab(
       '--stop-on-stdin-close',
       '--model-script',
       scriptFile,
-      ...(input.stepReadings === false ? ['--no-step-readings'] : []),
-      ...(input.compactionTrigger === undefined
-        ? []
-        : ['--compaction-trigger', input.compactionTrigger]),
+      ...optionsOf(input),
     ],
     { cwd: input.directory, env, stdio: ['pipe', 'pipe', 'pipe'] },
   )

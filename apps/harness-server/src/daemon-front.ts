@@ -17,6 +17,25 @@ export type FrontOptions = Readonly<{
   adopt?: (slot: number, unit: string) => void
 }>
 
+type Relay = Readonly<{
+  incoming: IncomingMessage
+  outgoing: ServerResponse
+  body: Buffer
+  stop: (status: number) => void
+}>
+
+function routeOf(entry: unknown): RouteDeclaration | undefined {
+  if (typeof entry !== 'object' || entry === null) return undefined
+  const field = Reflect.get(entry, 'field')
+  if (typeof field !== 'string') return undefined
+  const address = `${String(Reflect.get(entry, 'address'))}`
+  const tenantField = Reflect.get(entry, 'tenantField')
+  return typeof tenantField === 'string' ? { address, field, tenantField } : { address, field }
+}
+
+const routesOf = (entries: readonly unknown[]): RouteDeclaration[] =>
+  entries.flatMap(entry => routeOf(entry) ?? [])
+
 /** The daemon's front door: routes every request to the worker that serves its unit, and relays bytes. */
 export class Front {
   readonly #options: FrontOptions
@@ -35,18 +54,7 @@ export class Front {
     if (from.role !== 'worker' || from.slot === undefined) return
     if (message['announce'] === 'unheld') return this.#unheld(message['units'])
     if (message['announce'] !== 'routes' || !Array.isArray(message['routes'])) return
-    const routes: RouteDeclaration[] = []
-    for (const entry of message['routes'] as unknown[]) {
-      if (typeof entry !== 'object' || entry === null) continue
-      const field = Reflect.get(entry, 'field')
-      if (typeof field !== 'string') continue
-      const address = `${String(Reflect.get(entry, 'address'))}`
-      const tenantField = Reflect.get(entry, 'tenantField')
-      routes.push(
-        typeof tenantField === 'string' ? { address, field, tenantField } : { address, field },
-      )
-    }
-    this.#declared.set(from.slot, routes)
+    this.#declared.set(from.slot, routesOf(message['routes']))
     const owner = message['owner']
     if (typeof owner === 'string' && owner !== '') this.#owners.set(owner, from.slot)
     const bytes = message['maxBytes']
@@ -130,53 +138,51 @@ export class Front {
     body: Buffer,
     stop: (status: number) => void,
   ): void {
-    this.#forward(incoming, outgoing, body, stop, 0)
+    this.#forward({ incoming, outgoing, body, stop }, 0)
   }
 
   /** Forwards once; a worker that is gone, or that says the unit is another worker's, costs one more try. */
-  #forward(
-    incoming: IncomingMessage,
-    outgoing: ServerResponse,
-    body: Buffer,
-    stop: (status: number) => void,
-    tries: number,
-    waited = 0,
-  ): void {
+  #forward(relay: Relay, tries: number, waited = 0): void {
+    const { incoming, body, stop } = relay
     const slot = this.#choose({ url: incoming.url ?? '/', headers: incoming.headers, body })
-    if (slot === 'poisoned') {
-      this.#options.stderr('daemon: the unit is paused after its holders fell too often')
-      const payload = JSON.stringify({
-        outcome: 'paused',
-        reason: 'the unit stopped its workers too many times; retry-run resumes it',
-      })
-      if (!outgoing.headersSent)
-        outgoing.writeHead(503, {
-          'content-type': 'application/json',
-          'content-length': String(Buffer.byteLength(payload)),
-          connection: 'close',
-        })
-      outgoing.end(payload)
-      return
-    }
-    if (slot === 'returning') {
-      // The unit's own worker is coming back with what the unit had under way: the request waits for it.
-      if (waited >= UNIT_RETURN.withinMs) return stop(503)
-      const again = setTimeout(
-        () => this.#forward(incoming, outgoing, body, stop, tries, waited + UNIT_RETURN.everyMs),
-        UNIT_RETURN.everyMs,
-      )
-      outgoing.once('close', () => clearTimeout(again))
-      return
-    }
+    if (slot === 'poisoned') return this.#paused(relay.outgoing)
+    if (slot === 'returning') return this.#awaitReturn(relay, tries, waited)
     if (slot === undefined) {
       this.#options.stderr('daemon: no worker takes this request')
       return stop(503)
     }
-    if (!this.#options.live(slot)) {
-      this.#table.fell(slot)
-      if (tries >= 2) return stop(503)
-      return this.#forward(incoming, outgoing, body, stop, tries + 1)
-    }
+    if (this.#options.live(slot)) return this.#send(relay, slot, tries)
+    this.#table.fell(slot)
+    if (tries >= 2) return stop(503)
+    this.#forward(relay, tries + 1)
+  }
+
+  #paused(outgoing: ServerResponse): void {
+    this.#options.stderr('daemon: the unit is paused after its holders fell too often')
+    const payload = JSON.stringify({
+      outcome: 'paused',
+      reason: 'the unit stopped its workers too many times; retry-run resumes it',
+    })
+    if (!outgoing.headersSent)
+      outgoing.writeHead(503, {
+        'content-type': 'application/json',
+        'content-length': String(Buffer.byteLength(payload)),
+        connection: 'close',
+      })
+    outgoing.end(payload)
+  }
+
+  #awaitReturn(relay: Relay, tries: number, waited: number): void {
+    if (waited >= UNIT_RETURN.withinMs) return relay.stop(503)
+    const again = setTimeout(
+      () => this.#forward(relay, tries, waited + UNIT_RETURN.everyMs),
+      UNIT_RETURN.everyMs,
+    )
+    relay.outgoing.once('close', () => clearTimeout(again))
+  }
+
+  #send(relay: Relay, slot: number, tries: number): void {
+    const { incoming, outgoing, body } = relay
     const socketPath = socketOf(this.#options.stateRoot, { role: 'worker', slot })
     const { 'transfer-encoding': _chunked, ...headers } = incoming.headers
     const forwarded = request(
@@ -191,15 +197,8 @@ export class Front {
         if (answer.statusCode === 409 && typeof owner === 'string' && tries < 2) {
           this.#options.stderr(`daemon: the unit is not on slot ${String(slot)} but on ${owner}`)
           answer.resume()
-          const unit = this.#unitOf(incoming, body)
-          const ownerSlot = this.#owners.get(owner)
-          if (unit !== undefined && ownerSlot !== undefined && this.#options.live(ownerSlot)) {
-            const moved = this.#table.redirect(unit, ownerSlot)
-            if (moved !== undefined) this.#options.write({ kind: 'route', unit, ...moved })
-          } else if (unit !== undefined && ownerSlot !== undefined)
-            this.#table.belongs(unit, ownerSlot)
-          else if (unit !== undefined) this.#table.refused(unit, this.#table.of(unit)?.epoch ?? 0)
-          return this.#forward(incoming, outgoing, body, stop, tries + 1)
+          this.#heldElsewhere(this.#unitOf(incoming, body), owner)
+          return this.#forward(relay, tries + 1)
         }
         outgoing.writeHead(answer.statusCode ?? 502, answer.headers)
         answer.pipe(outgoing)
@@ -216,6 +215,16 @@ export class Front {
       outgoing.end()
     })
     forwarded.end(body)
+  }
+
+  /** The worker asked says the unit is another worker's: the table follows a live owner, waits for one that fell. */
+  #heldElsewhere(unit: string | undefined, owner: string): void {
+    if (unit === undefined) return
+    const ownerSlot = this.#owners.get(owner)
+    if (ownerSlot === undefined) return this.#table.refused(unit, this.#table.of(unit)?.epoch ?? 0)
+    if (!this.#options.live(ownerSlot)) return this.#table.belongs(unit, ownerSlot)
+    const moved = this.#table.redirect(unit, ownerSlot)
+    if (moved !== undefined) this.#options.write({ kind: 'route', unit, ...moved })
   }
 
   readonly #orphans = new Set<string>()
@@ -258,29 +267,26 @@ export class Front {
     const declaration = address === undefined ? undefined : this.#merged().get(address)
     const unit =
       declaration === undefined ? undefined : routeKeyOf(declaration, given.headers, given.body)
-    if (unit !== undefined) {
-      if (this.#poisoned.has(unit)) {
-        if (address?.endsWith('/retry-run') === true) this.#poisoned.delete(unit)
-        else return 'poisoned'
-      }
-      const before = this.#table.of(unit)
-      if (before !== undefined && !this.#options.live(before.slot)) this.#table.fell(before.slot)
-      const assignment = this.#table.claim(unit, slot => this.#options.live(slot))
-      if (assignment === undefined)
-        return this.#table.home(unit) === undefined ? undefined : 'returning'
-      if (before === undefined)
-        this.#options.write({
-          kind: 'route',
-          unit,
-          slot: assignment.slot,
-          epoch: assignment.epoch,
-        })
-      return assignment.slot
-    }
+    if (unit !== undefined) return this.#slotOf(unit, address?.endsWith('/retry-run') === true)
     const running = this.#table.slots().filter(slot => this.#options.live(slot))
     if (running.length === 0) return undefined
     this.#turn += 1
     return running[this.#turn % running.length]
+  }
+
+  #slotOf(unit: string, retry: boolean): number | 'poisoned' | 'returning' | undefined {
+    if (this.#poisoned.has(unit)) {
+      if (!retry) return 'poisoned'
+      this.#poisoned.delete(unit)
+    }
+    const before = this.#table.of(unit)
+    if (before !== undefined && !this.#options.live(before.slot)) this.#table.fell(before.slot)
+    const assignment = this.#table.claim(unit, slot => this.#options.live(slot))
+    if (assignment === undefined)
+      return this.#table.home(unit) === undefined ? undefined : 'returning'
+    if (before === undefined)
+      this.#options.write({ kind: 'route', unit, slot: assignment.slot, epoch: assignment.epoch })
+    return assignment.slot
   }
 
   #merged(): Map<string, RouteDeclaration> {

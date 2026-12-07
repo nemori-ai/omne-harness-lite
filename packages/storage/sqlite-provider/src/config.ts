@@ -190,6 +190,21 @@ function integerOk(value: unknown, field: NumericField): value is number {
   return ZERO_ALLOWED.has(field) ? value >= 0 : value > 0
 }
 
+/** The fields a config may leave out: each is judged only when it is given. */
+function optionalProblems(input: Readonly<Record<string, unknown>>): ConfigProblem[] {
+  const given = (field: string): boolean => input[field] !== undefined
+  const whole = (value: unknown): boolean =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+  return [
+    ...['statementReadings', 'exclusiveOwnerDomains']
+      .filter(field => given(field) && typeof input[field] !== 'boolean')
+      .map(field => ({ field, rule: 'must be a boolean when given' })),
+    ...['writeSetLingerMs', 'writerIdleMs']
+      .filter(field => given(field) && !whole(input[field]))
+      .map(field => ({ field, rule: 'must be a finite integer, 0 or more, when given' })),
+  ]
+}
+
 export function validateConfig(input: unknown): ConfigJudgement {
   if (!isRecord(input))
     return { kind: 'invalid', problems: [{ field: 'config', rule: 'must be an object' }] }
@@ -197,18 +212,7 @@ export function validateConfig(input: unknown): ConfigJudgement {
   const root = input['storageRoot']
   if (typeof root !== 'string' || root === '' || !isAbsolute(root))
     problems.push({ field: 'storageRoot', rule: 'must be an absolute path' })
-  const counting = input['statementReadings']
-  if (counting !== undefined && typeof counting !== 'boolean')
-    problems.push({ field: 'statementReadings', rule: 'must be a boolean when given' })
-  const exclusive = input['exclusiveOwnerDomains']
-  if (exclusive !== undefined && typeof exclusive !== 'boolean')
-    problems.push({ field: 'exclusiveOwnerDomains', rule: 'must be a boolean when given' })
-  for (const field of ['writeSetLingerMs', 'writerIdleMs']) {
-    const given = input[field]
-    if (given === undefined) continue
-    if (typeof given === 'number' && Number.isSafeInteger(given) && given >= 0) continue
-    problems.push({ field, rule: 'must be a finite integer, 0 or more, when given' })
-  }
+  problems.push(...optionalProblems(input))
   const bad = new Set<string>()
   for (const field of NUMERIC_FIELDS) {
     if (integerOk(input[field], field)) continue

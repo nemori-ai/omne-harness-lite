@@ -55,6 +55,22 @@ export class Children {
 
 type CrashLoop = S0Record & Readonly<{ kind: 'crash-loop' }>
 
+const nameOf = (child: Child): ChildName => ({
+  role: child.role,
+  ...(child.slot === undefined ? {} : { slot: child.slot }),
+})
+
+function crashLoopOf(name: ChildName): CrashLoop {
+  const limit = name.role === 'storage' ? STORAGE_RESTART_LIMIT : WORKER_RESTART_LIMIT
+  return {
+    kind: 'crash-loop',
+    role: name.role,
+    slot: name.slot ?? null,
+    falls: limit.max + 1,
+    withinMs: limit.withinMs,
+  }
+}
+
 /** Serves until a stop is asked; a child that falls is started again until it falls too often. */
 export async function supervise(
   children: Children,
@@ -71,31 +87,17 @@ export async function supervise(
   for (;;) {
     const woken = await Promise.race([asked, children.fallen()])
     if (woken === 'stop') return undefined
-    const name: ChildName = {
-      role: woken.role,
-      ...(woken.slot === undefined ? {} : { slot: woken.slot }),
-    }
+    const name = nameOf(woken)
     if (name.slot !== undefined) forgot?.(name.slot)
     const fell = { role: name.role, slot: name.slot ?? null }
-    write({
-      kind: 'child-exited',
-      ...fell,
-      code: woken.process.exitCode,
-      signal: woken.process.signalCode,
-    })
-    if (!log.allows(name)) {
-      const limit = name.role === 'storage' ? STORAGE_RESTART_LIMIT : WORKER_RESTART_LIMIT
-      return { kind: 'crash-loop', ...fell, falls: limit.max + 1, withinMs: limit.withinMs }
-    }
+    const { exitCode: code, signalCode: signal } = woken.process
+    write({ kind: 'child-exited', ...fell, code, signal })
+    if (!log.allows(name)) return crashLoopOf(name)
     const again = await Promise.race([asked, children.start(name)])
     if (again === 'stop') return undefined
-    write({
-      kind: 'child-restarted',
-      ...fell,
-      pid: children.of(name)?.pid ?? 0,
-      accepting: again !== undefined,
-    })
-    returned?.(name, again !== undefined)
+    const accepting = again !== undefined
+    write({ kind: 'child-restarted', ...fell, pid: children.of(name)?.pid ?? 0, accepting })
+    returned?.(name, accepting)
   }
 }
 

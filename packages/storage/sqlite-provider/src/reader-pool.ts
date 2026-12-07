@@ -283,21 +283,23 @@ export class ReaderPool {
     return d
   }
 
+  /** Opens the domain of a read that needs it; false when the read ended here instead. */
+  private async opened(task: Task): Promise<boolean> {
+    const { domain } = task.job
+    const closed = this.domains.exclusive(domain) && this.domains.peekReady(domain) === null
+    if (!closed && this.domains.readable(domain) !== null) return true
+    const outcome = await this.domains.ensure(domain, null).catch(() => null)
+    if (outcome === null) this.endQueued(task, unavailable('read_failed', 'provider_error'))
+    else if (task.settled) task.finish()
+    else if (outcome.kind === 'closing') this.endQueued(task, unavailable('closing'))
+    else if (outcome.kind !== 'ready') this.endQueued(task, unavailable('domain_unavailable'))
+    else return true
+    return false
+  }
+
   private async enqueue(task: Task): Promise<void> {
     const { job } = task
-    const closed = this.domains.exclusive(job.domain) && this.domains.peekReady(job.domain) === null
-    if (closed || this.domains.readable(job.domain) === null) {
-      let outcome: Awaited<ReturnType<Domains['ensure']>>
-      try {
-        outcome = await this.domains.ensure(job.domain, null)
-      } catch {
-        this.endQueued(task, unavailable('read_failed', 'provider_error'))
-        return
-      }
-      if (task.settled) return task.finish()
-      if (outcome.kind === 'closing') return this.endQueued(task, unavailable('closing'))
-      if (outcome.kind !== 'ready') return this.endQueued(task, unavailable('domain_unavailable'))
-    }
+    if (!(await this.opened(task))) return
     const verified = this.domains.readable(job.domain)
     if (verified === null || scopeKey(verified.scope) !== scopeKey(job.scope))
       return this.endQueued(

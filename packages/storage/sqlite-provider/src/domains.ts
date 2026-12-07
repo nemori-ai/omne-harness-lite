@@ -99,6 +99,24 @@ async function presence(file: string): Promise<Presence> {
 
 const seenMissing = (seen: Presence): seen is SeenMissing => seen.kind === 'missing'
 
+type Opened = Readonly<{
+  domain: string
+  before: Presence
+  create: RegistrationSpec | null
+  client: WriterClient | null
+  reply: OpenReply
+  leaseName: string
+  wal: { state: WalState }
+  writeSet: WriteSetState
+}>
+
+function notOpened(reply: Exclude<OpenReply, { kind: 'quarantined' }>): OpenOutcome {
+  if (reply.kind === 'absent') return { kind: 'absent' }
+  if (reply.kind === 'unknown') return { kind: 'unknown', diagnostic: reply.diagnostic }
+  if (reply.kind === 'ready') return { kind: 'failed', diagnostic: 'worker_unavailable' }
+  return { kind: 'failed', diagnostic: reply.diagnostic }
+}
+
 export class Domains {
   private readonly entries = new Map<string, Entry>()
   private readonly config: SqliteStorageConfig
@@ -348,23 +366,10 @@ export class Domains {
     const file = this.fileOf(domain)
     const before = await presence(file)
     const forget = (): void => void this.entries.delete(domain)
-    if (before.kind === 'unknown') {
+    const refused = await this.refusal(domain, before, create)
+    if (refused !== null) {
       forget()
-      return { kind: 'failed', diagnostic: 'domain_presence_unknown' }
-    }
-    if (before.kind === 'missing' && create === null) {
-      forget()
-      return { kind: 'absent' }
-    }
-    if (this.lifecycle.closing) {
-      forget()
-      return { kind: 'closing' }
-    }
-    if (!(await this.takeSlot(domain))) {
-      forget()
-      return this.lifecycle.closing
-        ? { kind: 'closing' }
-        : { kind: 'failed', diagnostic: 'no_worker_slot' }
+      return refused
     }
     let slotReserved = true
     const settleSlot = (): void => {
@@ -443,47 +448,72 @@ export class Domains {
       }
       return { kind: 'failed', diagnostic: 'worker_unavailable' }
     }
+    return this.settleOpen({ domain, before, create, client, reply, leaseName, wal, writeSet })
+  }
+
+  private async refusal(
+    domain: string,
+    before: Presence,
+    create: RegistrationSpec | null,
+  ): Promise<OpenOutcome | null> {
+    if (before.kind === 'unknown') return { kind: 'failed', diagnostic: 'domain_presence_unknown' }
+    if (before.kind === 'missing' && create === null) return { kind: 'absent' }
+    if (this.lifecycle.closing) return { kind: 'closing' }
+    if (await this.takeSlot(domain)) return null
+    return this.lifecycle.closing
+      ? { kind: 'closing' }
+      : { kind: 'failed', diagnostic: 'no_worker_slot' }
+  }
+
+  private async openedBroken(
+    domain: string,
+    client: WriterClient | null,
+    diagnostic: string,
+  ): Promise<OpenOutcome> {
+    await client?.close()
+    this.verified.delete(domain)
+    this.entries.set(domain, { state: 'quarantined', diagnostic })
+    return { kind: 'quarantined', diagnostic }
+  }
+
+  private readied(
+    opened: Opened,
+    client: WriterClient,
+    reply: OpenReply & { kind: 'ready' },
+  ): OpenOutcome {
+    const { domain, leaseName, wal, writeSet } = opened
+    const { scope, singletons, identity: file } = reply
+    this.hooks.durability.scoped(domain, scope)
+    const entry: ReadyDomain = {
+      state: 'ready',
+      domain,
+      client,
+      scope,
+      singletons,
+      leaseName,
+      wal,
+      writeSet,
+      file,
+    }
+    const live = this.workers.get(leaseName)
+    if (live !== undefined) live.scope = scope
+    this.entries.set(domain, entry)
+    if (!this.verified.has(domain)) this.verified.set(domain, { domain, scope })
+    if (!this.holds.has(domain)) this.restUntilIdle(domain)
+    return { kind: 'ready', entry, created: reply.created ? opened.create : null }
+  }
+
+  private async settleOpen(opened: Opened): Promise<OpenOutcome> {
+    const { domain, before, client, reply } = opened
     const broken = this.hooks.durability.brokenOf(domain)
-    if (broken !== null) {
-      await client?.close()
-      this.verified.delete(domain)
-      this.entries.set(domain, { state: 'quarantined', diagnostic: broken })
-      return { kind: 'quarantined', diagnostic: broken }
-    }
-    if (reply.kind === 'ready' && client !== null) {
-      this.hooks.durability.scoped(domain, reply.scope)
-      const entry: ReadyDomain = {
-        state: 'ready',
-        domain,
-        client,
-        scope: reply.scope,
-        singletons: reply.singletons,
-        leaseName,
-        wal,
-        writeSet,
-        file: reply.identity,
-      }
-      const live = this.workers.get(leaseName)
-      if (live !== undefined) live.scope = reply.scope
-      this.entries.set(domain, entry)
-      if (!this.verified.has(domain)) this.verified.set(domain, { domain, scope: reply.scope })
-      if (!this.holds.has(domain)) this.restUntilIdle(domain)
-      return { kind: 'ready', entry, created: reply.created ? create : null }
-    }
-    if (reply.kind === 'quarantined') {
-      await client?.close()
-      this.verified.delete(domain)
-      this.entries.set(domain, { state: 'quarantined', diagnostic: reply.diagnostic })
-      return { kind: 'quarantined', diagnostic: reply.diagnostic }
-    }
-    forget()
+    if (broken !== null) return this.openedBroken(domain, client, broken)
+    if (reply.kind === 'ready' && client !== null) return this.readied(opened, client, reply)
+    if (reply.kind === 'quarantined') return this.openedBroken(domain, client, reply.diagnostic)
+    this.entries.delete(domain)
     if (seenMissing(before) && reply.kind === 'create_failed')
       await this.discardCreated(before, client, reply.identity)
     await client?.close()
-    if (reply.kind === 'absent') return { kind: 'absent' }
-    if (reply.kind === 'unknown') return { kind: 'unknown', diagnostic: reply.diagnostic }
-    if (reply.kind === 'ready') return { kind: 'failed', diagnostic: 'worker_unavailable' }
-    return { kind: 'failed', diagnostic: reply.diagnostic }
+    return notOpened(reply)
   }
 
   private writerLimits() {

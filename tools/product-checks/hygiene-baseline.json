@@ -540,10 +540,6 @@
         "count": 1,
         "longest": 180
       },
-      "packages/storage/sqlite-provider/src/worker/group.ts": {
-        "count": 1,
-        "longest": 213
-      },
       "packages/telemetry/telemetry-contract/src/testing/index.ts": {
         "count": 1,
         "longest": 199

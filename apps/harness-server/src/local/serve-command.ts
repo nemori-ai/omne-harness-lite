@@ -153,6 +153,25 @@ export type ServeInputs = Readonly<{
   slot?: number
 }>
 
+/** Refuses a state root whose socket paths this process cannot use, and prepares their directory. */
+function usablePaths(stateRoot: string, served: ReturnType<typeof serveRoleOf>): void {
+  try {
+    rolePaths({
+      stateRoot,
+      role: served.role ?? 'single',
+      ...(served.slot === undefined ? {} : { slot: served.slot }),
+    })
+  } catch (error) {
+    if (error instanceof PathRefused) throw new UsageError(error.message)
+    throw error
+  }
+  try {
+    prepareSocketDirectory(stateRoot)
+  } catch (error) {
+    throw new UsageError((error as Error).message)
+  }
+}
+
 export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
   const readinessText = values['readiness-timeout-ms']
   const deadlineText = values['shutdown-deadline-ms']
@@ -187,21 +206,7 @@ export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
   const resolvedRoot = root ?? local.stateRoot
   if (resolvedRoot === undefined) throw new UsageError('missing --state-root')
   const served = serveRoleOf(values.role, values.slot)
-  try {
-    rolePaths({
-      stateRoot: resolvedRoot,
-      role: served.role ?? 'single',
-      ...(served.slot === undefined ? {} : { slot: served.slot }),
-    })
-  } catch (error) {
-    if (error instanceof PathRefused) throw new UsageError(error.message)
-    throw error
-  }
-  try {
-    prepareSocketDirectory(resolvedRoot)
-  } catch (error) {
-    throw new UsageError((error as Error).message)
-  }
+  usablePaths(resolvedRoot, served)
   return {
     distribution,
     ...served,

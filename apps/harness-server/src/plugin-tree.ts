@@ -1,5 +1,13 @@
 import { ConfigError, distributionSchema, operatorSchema, parseBoundary } from './config-schema.ts'
-import { isDirectoryRow, type LayerSource, type OperatorOp, type PluginRow, type Role, type RowId, type TreeRow } from './types.ts'
+import {
+  isDirectoryRow,
+  type LayerSource,
+  type OperatorOp,
+  type PluginRow,
+  type Role,
+  type RowId,
+  type TreeRow,
+} from './types.ts'
 
 /** A parsed row keeps `roles` off the object when it named none, as the tree type promises. */
 type ParsedRow = Readonly<{
@@ -18,7 +26,6 @@ function rowOf(parsed: ParsedRow, source: LayerSource): PluginRow {
     ...(parsed.roles === undefined ? {} : { roles: parsed.roles }),
   }
 }
-
 
 export type DisabledRow = Readonly<{ id: RowId; source: 'operator' }>
 

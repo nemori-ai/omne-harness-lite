@@ -262,6 +262,21 @@ async function reopenDomain(
   }
 }
 
+/** The scope a domain opens under: its binding's, else the one it is created with. */
+function scopeOfBinding(
+  binding: ReturnType<typeof readBinding>,
+  domain: string,
+  create: RegistrationSpec | null,
+): Readonly<{ scope: StorageScope }> | (OpenReply & { kind: 'absent' | 'quarantined' }) {
+  if (binding === null && create === null) return { kind: 'absent' }
+  if (binding !== null && binding.transaction_domain !== domain)
+    return { kind: 'quarantined', diagnostic: 'binding_domain_mismatch' }
+  const scope = binding === null ? create?.scope : parseScope(binding.scope)
+  if (scope === undefined || scope === null)
+    return { kind: 'quarantined', diagnostic: 'binding_scope_invalid' }
+  return { scope }
+}
+
 export async function openDomain(
   env: WorkerEnv,
   state: WorkerState,
@@ -284,12 +299,9 @@ export async function openDomain(
     const pragmas = applyPragmas(db, env)
     if (pragmas.kind === 'mismatch') return { kind: 'quarantined', diagnostic: pragmas.diagnostic }
     const binding = readBinding(db)
-    if (binding === null && create === null) return { kind: 'absent' }
-    if (binding !== null && binding.transaction_domain !== env.domain)
-      return { kind: 'quarantined', diagnostic: 'binding_domain_mismatch' }
-    const scope = binding === null ? create?.scope : parseScope(binding.scope)
-    if (scope === undefined || scope === null)
-      return { kind: 'quarantined', diagnostic: 'binding_scope_invalid' }
+    const bound = scopeOfBinding(binding, env.domain, create)
+    if ('kind' in bound) return bound
+    const { scope } = bound
     const mode = applySyncMode(db, scope, env.domain)
     if (mode.kind === 'mismatch') return { kind: 'quarantined', diagnostic: mode.diagnostic }
     state.scope = scope

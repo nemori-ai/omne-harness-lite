@@ -50,7 +50,9 @@ describe('the roles of a row', () => {
   })
 
   test('rejects a role it does not know', () => {
-    const error = configError(() => load({ rows: [row('a', ['foreman'] as unknown as readonly Role[])] }))
+    const error = configError(() =>
+      load({ rows: [row('a', ['foreman'] as unknown as readonly Role[])] }),
+    )
     expect(error.code).toBe('invalid-config')
   })
 
