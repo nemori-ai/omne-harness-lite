@@ -50,6 +50,12 @@ function projected(port: Executor, seq: number, at: string) {
   })
 }
 
+const cached = (port: Executor) =>
+  port.execute(
+    'SELECT created_at, last_activity_at, definition, seq FROM sl_directory_cache WHERE tenant = ? AND session = ?',
+    ['tenant-a', 'session-1'],
+  ).rows[0]
+
 describe('the tenant directory projection', () => {
   it('keeps what a newer seq wrote when an older seq arrives after it', () => {
     const port = memory()
@@ -75,5 +81,46 @@ describe('the tenant directory projection', () => {
     ).rows[0]
     expect(row?.[0]).toBe('T2')
     expect(row?.[1]).toBe(2)
+  })
+
+  it('keeps the times and the definition of the session when a later commit is no activity and names none', () => {
+    const port = memory()
+    const at = { tenant: 'tenant-a', session: 'session-1', entries: [] }
+    planSessionDirectory(port, {
+      ...at,
+      seq: 1n,
+      at: 'T1',
+      previous: null,
+      snapshot: { lifecycle: 'active', definition: { name: 'coding' } } as never,
+    })
+    const later = planSessionDirectory(port, {
+      ...at,
+      seq: 2n,
+      at: 'T2',
+      previous: { lifecycle: 'active' },
+      snapshot: { lifecycle: 'active' },
+    })
+    expect(cached(port)).toEqual(['T1', 'T1', 'coding', 2])
+    expect(later[0]).toMatchObject({
+      kind: 'directory',
+      row: { created_at: 'T1', last_activity_at: 'T1', definition: 'coding', seq: 2 },
+    })
+  })
+
+  it('has no creation time and no definition for a session first seen after its start', () => {
+    const port = memory()
+    const seen = planSessionDirectory(port, {
+      tenant: 'tenant-a',
+      session: 'session-1',
+      seq: 5n,
+      at: 'T5',
+      previous: { lifecycle: 'active' },
+      snapshot: { lifecycle: 'active' },
+      entries: [],
+    })
+    expect(cached(port)).toEqual([null, null, '', 5])
+    expect(seen[0]).toMatchObject({
+      row: { created_at: null, last_activity_at: null, definition: '' },
+    })
   })
 })
