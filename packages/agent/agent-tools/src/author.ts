@@ -12,6 +12,7 @@ import {
   type ToolOperation,
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
+import { changeParts, changeReturns, failedChange, type LoopsSaid } from './change.ts'
 import { loopsOf, type BoundLoops, type LoopsFailure } from './port.ts'
 import {
   BUILT_IN,
@@ -72,7 +73,8 @@ const menu: CommandTable = {
     name: command.name,
     summary: command.summary,
     parameters: { kind: 'declared', value: loopsContract(command.name) },
-    returns,
+    returns:
+      command.name === 'use' || command.name === 'clear' ? changeReturns(returns.body) : returns,
   })),
 }
 
@@ -97,8 +99,14 @@ type Run<K extends LoopsArguments['kind']> = (
   args: Extract<LoopsArguments, { kind: K }>,
   loops: BoundLoops,
 ) => Promise<string>
+type Reads = Exclude<LoopsArguments['kind'], 'help' | Changes>
+type Changes = 'use' | 'clear'
+type Change<K extends Changes> = (
+  args: Extract<LoopsArguments, { kind: K }>,
+  loops: BoundLoops,
+) => Promise<LoopsSaid>
 
-const RUNS: { readonly [K in Exclude<LoopsArguments['kind'], 'help'>]: Run<K> } = {
+const RUNS: { readonly [K in Reads]: Run<K> } = {
   async list(_args, loops) {
     const listed = await loops.list()
     if ('failure' in listed) return failureText(listed.failure)
@@ -114,30 +122,61 @@ const RUNS: { readonly [K in Exclude<LoopsArguments['kind'], 'help'>]: Run<K> } 
     if ('failure' in now) return failureText(now.failure)
     return `done Loops current loop=${now.ok ?? BUILT_IN}`
   },
+}
+
+const failedSaid = (failure: LoopsFailure, loop: string | null): LoopsSaid => ({
+  text: failureText(failure, loop ?? undefined),
+  data: failedChange(failure, loop),
+})
+
+const CHANGES: { readonly [K in Changes]: Change<K> } = {
   async use(args, loops) {
-    const named = args.name
-    const used = await loops.use(named)
-    if ('failure' in used) return failureText(used.failure, named)
+    const loop = args.name
+    const used = await loops.use(loop)
+    if ('failure' in used) return failedSaid(used.failure, loop)
     return used.ok === 'unchanged'
-      ? `done Loops use loop=${named} changed=false\nThis session already runs on it.`
-      : `done Loops use loop=${named} changed=true\nThe next run of this session takes it; this run keeps the loop it started with.`
+      ? {
+          text: `done Loops use loop=${loop} changed=false\nThis session already runs on it.`,
+          data: { outcome: 'unchanged', loop },
+        }
+      : {
+          text: `done Loops use loop=${loop} changed=true\nThe next run of this session takes it; this run keeps the loop it started with.`,
+          data: { outcome: 'selected', loop },
+        }
   },
   async clear(_args, loops) {
     const cleared = await loops.clear()
-    if ('failure' in cleared) return failureText(cleared.failure)
+    if ('failure' in cleared) return failedSaid(cleared.failure, null)
     return cleared.ok === 'unchanged'
-      ? 'done Loops clear changed=false\nThis session has no selection.'
-      : 'done Loops clear changed=true\nThe next run of this session takes the loop of its Agent definition; this run keeps the loop it started with.'
+      ? {
+          text: 'done Loops clear changed=false\nThis session has no selection.',
+          data: { outcome: 'unchanged', loop: null },
+        }
+      : {
+          text: 'done Loops clear changed=true\nThe next run of this session takes the loop of its Agent definition; this run keeps the loop it started with.',
+          data: { outcome: 'cleared', loop: null },
+        }
   },
 }
+
+const DETACHED = 'the loops are not attached to this call'
 
 async function execute(args: LoopsArguments, execution: ToolExecutionContext): Promise<string> {
   if (args.kind === 'help')
     return `done Loops help${args.name === undefined ? '' : ` ${args.name}`}\n${commandGuide(menu, args.name)}`
   const loops = loopsOf(execution)
-  if (loops === undefined) return 'unavailable reason=the loops are not attached to this call'
+  if (loops === undefined) return `unavailable reason=${DETACHED}`
+  if (args.kind === 'use' || args.kind === 'clear') throw new TypeError(`${args.kind} changes`)
   const run = RUNS[args.kind] as Run<typeof args.kind>
   return run(args as never, loops)
+}
+
+async function change(args: LoopsArguments, execution: ToolExecutionContext): Promise<LoopsSaid> {
+  if (args.kind !== 'use' && args.kind !== 'clear') throw new TypeError(`${args.kind} reads`)
+  const loop = args.kind === 'use' ? args.name : null
+  const loops = loopsOf(execution)
+  if (loops === undefined) return failedSaid({ kind: 'unavailable', diagnostic: DETACHED }, loop)
+  return (CHANGES[args.kind] as Change<typeof args.kind>)(args as never, loops)
 }
 
 const utf8 = (text: string) => new TextEncoder().encode(text)
@@ -158,7 +197,29 @@ function resultMaxBytesOf(construction: JsonValue): number | undefined {
   return Number.isSafeInteger(value) && value >= 1024 ? value : undefined
 }
 
+type Declared = Extract<ToolOperationParameters, { kind: 'declared' }>
+
+function changingOf(command: Changes, maximum: number) {
+  return defineToolOperation<LoopsArguments, LoopsSaid, null, ToolMessageContentBlock, Declared>({
+    parameters: { kind: 'declared', value: loopsContract(command) },
+    returns: changeReturns(returns.body),
+    author: {
+      kind: 'ordinary',
+      parameters: loopsParameterCodec(command),
+      waits: [],
+      executor: {
+        async execute(args, _environment, execution) {
+          const said = await change(args, execution)
+          return { ...said, text: bounded(said.text, maximum) }
+        },
+      },
+      ...changeParts(maximum),
+    },
+  })
+}
+
 function operationOf(command: LoopsCommandName, maximum: number) {
+  if (command === 'use' || command === 'clear') return changingOf(command, maximum)
   return defineToolOperation<
     LoopsArguments,
     string,

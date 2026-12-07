@@ -69,7 +69,7 @@ function fixture(resultMaxBytes = 4096) {
       parsed: 'failure' in cut ? cut : operation.author.parameters.parse(cut.ok),
     }
   }
-  async function run(command: string, params: unknown, loops?: BoundLoops) {
+  async function answer(command: string, params: unknown, loops?: BoundLoops) {
     const { operation, parsed } = decode(command, params)
     if ('failure' in parsed) throw new Error(JSON.stringify(parsed.failure))
     const execution = loops === undefined ? scope() : attachLoops(scope(), loops)
@@ -77,9 +77,17 @@ function fixture(resultMaxBytes = 4096) {
     if ('failure' in result) throw new Error(JSON.stringify(result.failure))
     const checked = operation.output.check({ arguments: parsed.ok, value: result.ok })
     if ('failure' in checked) throw new Error(JSON.stringify(checked.failure))
-    return String(checked.ok)
+    const text = operation.renderer.render(checked.ok as never)
+    if ('failure' in text) throw new Error(JSON.stringify(text.failure))
+    const data =
+      operation.program.kind === 'json' ? operation.program.encode(checked.ok as never) : null
+    if (data !== null && 'failure' in data) throw new Error(JSON.stringify(data.failure))
+    return { text: String(text.ok), data: data === null ? null : data.ok }
   }
-  return { definition, decode, run, operations }
+  async function run(command: string, params: unknown, loops?: BoundLoops) {
+    return (await answer(command, params, loops)).text
+  }
+  return { definition, decode, run, answer, operations }
 }
 
 const planner = { name: 'planner', summary: 'Plans, then works the plan.', version: '3' }
@@ -278,6 +286,59 @@ describe('the Loops commands', () => {
   ])('says a use that does not select in one line: %j', async (failure, line) => {
     const { loops } = port({ use: failing(failure) })
     expect(await fixture().run('use', { name: 'planner' }, loops)).toBe(line)
+  })
+
+  it('gives what use and clear did as data, whether they changed the selection or not (C107)', async () => {
+    const test = fixture()
+    const { mocks, loops } = port()
+    const data = async (command: string, params: unknown) =>
+      (await test.answer(command, params, loops)).data
+    expect(await data('use', { name: 'planner' })).toEqual(
+      json({ outcome: 'selected', loop: 'planner' }),
+    )
+    mocks.use.mockResolvedValueOnce({ ok: 'unchanged' })
+    expect(await data('use', { name: 'planner' })).toEqual(
+      json({ outcome: 'unchanged', loop: 'planner' }),
+    )
+    expect(await data('clear', {})).toEqual(json({ outcome: 'cleared', loop: null }))
+    mocks.clear.mockResolvedValueOnce({ ok: 'unchanged' })
+    expect(await data('clear', {})).toEqual(json({ outcome: 'unchanged', loop: null }))
+    expect((await test.answer('current', {}, loops)).data).toBeNull()
+  })
+
+  it.each<[LoopsFailure, string | null]>([
+    [{ kind: 'refused', reason: 'unknown-name' }, 'unknown-name'],
+    [{ kind: 'refused', reason: 'disabled' }, 'disabled'],
+    [
+      { kind: 'unfit', missing: 'the definition references no tool named Shell' },
+      'the definition references no tool named Shell',
+    ],
+    [{ kind: 'not-permitted' }, null],
+    [{ kind: 'unavailable', diagnostic: 'assets' }, 'assets'],
+    [{ kind: 'unknown' }, null],
+  ])(
+    'gives a use or clear that did not change as data with its detail: %j',
+    async (failure, detail) => {
+      const { loops } = port({ use: failing(failure), clear: failing(failure) })
+      const test = fixture()
+      const outcome = failure.kind
+      expect((await test.answer('use', { name: 'planner' }, loops)).data).toEqual(
+        json({ outcome, loop: 'planner', detail }),
+      )
+      expect((await test.answer('clear', {}, loops)).data).toEqual(
+        json({ outcome, loop: null, detail }),
+      )
+    },
+  )
+
+  it('gives unavailable as data when the port is not attached', async () => {
+    expect((await fixture().answer('use', { name: 'planner' })).data).toEqual(
+      json({
+        outcome: 'unavailable',
+        loop: 'planner',
+        detail: 'the loops are not attached to this call',
+      }),
+    )
   })
 
   it('says unavailable without the port, and detaches the port when the call finishes', async () => {

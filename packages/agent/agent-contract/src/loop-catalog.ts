@@ -271,6 +271,13 @@ export const LOOP_DEFINITION_CATALOG = {
     ],
     variants: [DETACHED],
   },
+  select_loop: {
+    where: 'anywhere',
+    fields: { loop: expression(true) },
+    outcomes: ['selected', 'refused', 'blocked', 'unavailable', 'unknown'],
+    uses: [{ of: 'tool', name: 'Loops' }],
+    variants: [],
+  },
   workflow: {
     where: 'anywhere',
     fields: {

@@ -102,6 +102,20 @@ describe('what a loop asks of the definition it runs for', () => {
     })
   })
 
+  it('a select_loop node asks for the tool Loops, whatever loop it names (C107)', () => {
+    const graph = fanning()
+    const ends = ['selected', 'refused', 'blocked', 'unavailable', 'unknown']
+    graph['nodes']['each']['body']['nodes']['read'] = {
+      kind: 'select_loop',
+      loop: 'item == 1 ? "a" : "planner"',
+      exits: Object.fromEntries(ends.map(end => [end, { to: end === 'selected' ? 'ok' : 'bad' }])),
+    }
+    expect(loopNeeds(graphOf(graph), LOOP_DEFINITION_CATALOG)).toEqual({
+      ...NOTHING,
+      tools: ['Loops'],
+    })
+  })
+
   it('a code node asks for the tool Code, wherever it stands, though it names no tool (C206)', () => {
     const graph = fanning()
     graph['nodes']['each']['body']['nodes']['read'] = {

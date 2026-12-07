@@ -361,6 +361,30 @@ describe('what the check refuses in the shape of a graph', () => {
     })
   })
 
+  describe('the select_loop node (C107)', () => {
+    const placed = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = node
+      return problemsOf(graph)
+    }
+    const ends = ['selected', 'refused', 'blocked', 'unavailable', 'unknown']
+    const exits = Object.fromEntries(
+      ends.map(end => [end, { to: end === 'selected' ? 'ok' : 'bad' }]),
+    )
+
+    it('names a loop or null, and leaves by selected, refused, blocked, unavailable or unknown', () => {
+      expect(placed({ kind: 'select_loop', loop: "'planner'", exits })).toEqual([])
+      expect(placed({ kind: 'select_loop', loop: 'null', exits })).toEqual([])
+      expect(placed({ kind: 'select_loop', exits })).toEqual([
+        at('missing-field', 'read', null, ['each']),
+      ])
+      const { unknown: _unknown, ...fewer } = exits
+      expect(placed({ kind: 'select_loop', loop: "'planner'", exits: fewer })).toEqual([
+        at('missing-exit', 'read', 'unknown', ['each']),
+      ])
+    })
+  })
+
   describe('the agent node (C208)', () => {
     const placed = (node: Record<string, unknown>) => {
       const graph = fanning()

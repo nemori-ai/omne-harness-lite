@@ -115,6 +115,10 @@ const ASKING = new Map<string, Asking>(
         ? params
         : { kind: 'tool', tool: 'Agents', arguments: dispatching(params), detach: detach === true }
     },
+    select_loop: ({ loop }) =>
+      loop === null || isName(loop)
+        ? { kind: 'tool', tool: 'Loops', arguments: selecting(loop), detach: false }
+        : 'loop is not the name of a loop, or null',
     workflow: ({ name, input, detach }) =>
       typeof name === 'string' && name !== '' && typeof input === 'string'
         ? {
@@ -188,6 +192,9 @@ const dispatching = (params: LoopFields): LoopData => {
       : `delegate to ${String(agent)}`
   return { command: 'dispatch', intent, params }
 }
+
+const selecting = (loop: string | null): LoopData =>
+  loop === null ? { command: 'clear', params: {} } : { command: 'use', params: { name: loop } }
 
 const running = (name: string, input: string): LoopData => ({
   command: 'run',

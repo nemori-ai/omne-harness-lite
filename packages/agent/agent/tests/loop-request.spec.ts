@@ -246,3 +246,26 @@ describe('an agent node as one call of the tool Agents (C106)', () => {
     expect(requestOf('agent', { mode: 'spawn', instruction: 7 })).toBe(NOT_ASKED)
   })
 })
+
+describe('a select_loop node as one call of the tool Loops (C107)', () => {
+  const loops = (args: LoopData): LoopRequest => ({
+    kind: 'tool',
+    tool: 'Loops',
+    detach: false,
+    arguments: args,
+  })
+
+  it('uses the loop it names, and clears the selection when the name is null', () => {
+    expect(requestOf('select_loop', { loop: 'planner' })).toEqual(
+      loops({ command: 'use', params: { name: 'planner' } }),
+    )
+    expect(requestOf('select_loop', { loop: null })).toEqual(
+      loops({ command: 'clear', params: {} }),
+    )
+  })
+
+  it('makes no request when the loop came out as anything else', () => {
+    for (const loop of ['', 7, true, ['a'], { name: 'a' }])
+      expect(requestOf('select_loop', { loop })).toBe('loop is not the name of a loop, or null')
+  })
+})
