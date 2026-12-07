@@ -86,7 +86,12 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
       const { tenant, session, operation } = input
       const request = { principal: system, tenant, session, operation, creation }
       const { initialization } = contextInitialization(request)
-      return service.management.create({ ...request, creation: { ...creation, initialization } })
+      const { loopGraph } = input.creation
+      return service.management.create({
+        ...request,
+        creation: { ...creation, initialization },
+        ...(loopGraph === undefined ? {} : { loopGraph }),
+      })
     },
     async accept({ tenant, session, operation, value }) {
       const service = intake()

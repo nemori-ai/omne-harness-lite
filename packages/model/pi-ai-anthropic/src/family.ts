@@ -2,6 +2,7 @@ import type { PiChatBinding, PiFamily } from '@omne-harness/pi-ai-transport'
 import {
   byteLimitOf,
   defineGatewayFamily,
+  requestLimitsOf,
   type EffortMappingOf,
   type GatewayFamilyConfig,
 } from '@omne-harness/pi-ai-transport/family-kit'
@@ -37,6 +38,7 @@ export function defineAnthropicFamily(
         meter: createAnthropicMeter(owner, record, tokenizer, config.margin),
         limits: config.limits,
         ...(imageBytes === undefined ? {} : { imageBytes }),
+        ...requestLimitsOf(record),
         release,
       })
     },

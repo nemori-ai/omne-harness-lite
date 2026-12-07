@@ -144,11 +144,14 @@ async function observe(scenario: Scenario) {
   return Object.assign(seen, { record: () => landed.map(entry => entry.kind).join(' ') })
 }
 
-// The node and its category name where each loop stood; the conclusion and the kind of failure are the end.
+// Where each loop stood (the failed node, its category, the final standing) is not compared; the conclusion
+// and the kind of failure are the end.
 function endOf(end: RunEnd | null) {
-  if (end?.failure?.kind !== 'node-failed') return end
-  const { node: _node, category: _category, ...failure } = end.failure
-  return { ...end, failure }
+  if (end === null) return end
+  const { standing: _standing, ...rest } = end
+  if (rest.failure?.kind !== 'node-failed') return rest
+  const { node: _node, category: _category, ...failure } = rest.failure
+  return { ...rest, failure }
 }
 
 const reply = (id: string, text: string) => ({

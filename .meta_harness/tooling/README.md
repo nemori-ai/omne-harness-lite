@@ -200,6 +200,7 @@ curl -fsSL https://raw.githubusercontent.com/unclebob/ub-mode/<ub-mode 的提交
 
 - Codex 上的名字是 `pstack:<name>`、`mattpocock-skills:<name>` 与 `ub-mode`。先核对当前宿主实际发现了哪些技能，再读选中的 `SKILL.md` 与它必要的参考。技能名出现在提示里不等于已经加载。
 - Matt 的 `to-spec`、`to-tickets` 与 `grill-with-docs` 声明了 `disable-model-invocation: true`：宿主不会自动触发，按已安装的路径直接读正文，并在报告里写明是这样读的。
+- Matt 的 `domain-modeling` 只用它的追问做法：术语进统一语言，不另建它的 `GLOSSARY.md`，也不写它的 ADR。
 - 同名技能写明来源：`pstack:tdd` 与 Matt 的 `tdd` 是两份不同的正文。TDD 的默认来源是 ub-mode 的 TDD 一节，要展开时读 `pstack:tdd`。
 - 缺入口、正文或宿主能力时，报告具体缺了什么，停下依赖它的步骤，其余照常做。
 

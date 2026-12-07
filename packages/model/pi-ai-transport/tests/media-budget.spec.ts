@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { PiTransportLimits } from '../src/config.ts'
 import type { PiChatBinding, PiFamilyContributions } from '../src/family.ts'
 import { MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
-import { imageSubjects, type PiMediaReader } from '../src/media.ts'
+import type { PiMediaReader } from '../src/media.ts'
 import { openNetwork, type NetworkInternals } from '../src/network.ts'
 import { createPiTransport, type PiTransport } from '../src/transport.ts'
 import {
@@ -25,9 +25,7 @@ const IMAGE_LIMITS: ModelMediaLimits = {
   maxBytes: 10_000_000,
   image: null,
 }
-/** What the media source answers: the original, or a version within the step asked for. */
 const ORIGINAL = 4_000
-const DERIVATIVES: Readonly<Record<number, number>> = { 2048: 500, 1024: 120, 512: 30 }
 
 function referenceBlock(key: string, id = `block-${key}`): ContentBlock {
   const judged = judgeContentBlock({
@@ -52,7 +50,7 @@ const PICTURES: LlmModelRequest = {
   system: [referenceBlock('a'), referenceBlock('b'), referenceBlock('c')],
 }
 
-type Probe = { requestBytes?: number; encoded: number }
+type Probe = { requestBytes?: number; imageCount?: number; encoded: number; refuseEncode?: boolean }
 
 function binding(supplier: Supplier, probe: Probe): PiChatBinding {
   const counting: ModelCountingBasis = {
@@ -74,8 +72,12 @@ function binding(supplier: Supplier, probe: Probe): PiChatBinding {
     supplier,
     endpoint: 'chat-completions',
     adoption: adoption('family'),
-    mediaLimits: () => IMAGE_LIMITS,
+    mediaLimits: reference =>
+      reference.mediaType === 'application/pdf'
+        ? { mediaTypes: ['application/pdf'], maxBytes: 10_000_000, image: null }
+        : IMAGE_LIMITS,
     ...(probe.requestBytes === undefined ? {} : { requestBytes: probe.requestBytes }),
+    ...(probe.imageCount === undefined ? {} : { imageCount: probe.imageCount }),
     counting,
     rules: { plan: () => ({ failure: refused }) },
     meter: {
@@ -87,16 +89,18 @@ function binding(supplier: Supplier, probe: Probe): PiChatBinding {
     tools: { convertToModelPayload: () => ({ failure: refused }) },
     encode(input) {
       probe.encoded += 1
-      const { request, media, omitted = [] } = input
-      const left = new Set(omitted.map(each => each.key))
-      const shown: JsonValue[] = media
-        .filter(each => !left.has(each.reference.key))
-        .map(each => ({
-          kind: 'string',
-          value: `${each.reference.key}:${Buffer.from(each.bytes).toString('base64')}`,
-        }))
-      for (const reference of omitted)
-        shown.push({ kind: 'string', value: `${reference.key}:${MEDIA_OMITTED_TEXT}` })
+      if (probe.refuseEncode === true) return { failure: refused }
+      const { request, media, omitted = new Set() } = input
+      const shown: JsonValue[] = request.system.flatMap(block => {
+        if (!('ref' in block)) return []
+        const read = media.find(each => each.reference.key === block.ref.key)
+        const value = omitted.has(block)
+          ? MEDIA_OMITTED_TEXT
+          : read === undefined
+            ? 'NOT READ'
+            : Buffer.from(read.bytes).toString('base64')
+        return [{ kind: 'string', value: `${block.ref.key}:${value}` }]
+      })
       const entries: JsonEntry[] = [
         { key: 'model', value: { kind: 'string', value: supplier.model } },
         { key: 'messages', value: { kind: 'number', lexeme: String(request.messages.length) } },
@@ -123,8 +127,6 @@ function binding(supplier: Supplier, probe: Probe): PiChatBinding {
   }
 }
 
-type Read = Readonly<{ key: string; step: number | null }>
-
 const networks: NetworkInternals[] = []
 const transports: PiTransport[] = []
 
@@ -136,37 +138,37 @@ afterEach(async () => {
 function setup(
   limit: number | undefined,
   requestBytes?: number,
+  faults: Readonly<{ unreadable?: string; refuseEncode?: boolean; imageCount?: number }> = {},
 ): {
-  reads: Read[]
+  reads: string[]
+  encodes(): number
   prepare(request?: LlmModelRequest): Promise<PreparedTransport>
 } {
   const probe: Probe = {
     encoded: 0,
     ...(requestBytes === undefined ? {} : { requestBytes }),
+    ...(faults.refuseEncode === undefined ? {} : { refuseEncode: faults.refuseEncode }),
+    ...(faults.imageCount === undefined ? {} : { imageCount: faults.imageCount }),
   }
   const families: PiFamilyContributions = {
     async acquire() {
       return { ok: binding(SUPPLIER, probe) }
     },
   }
-  const reads: Read[] = []
-  const reader: PiMediaReader = async (reference, limits) => {
-    const step = limits.image?.maxWidth ?? null
-    reads.push({ key: reference.key, step })
-    const size = step === null ? ORIGINAL : (DERIVATIVES[step] ?? ORIGINAL)
-    const bytes = new Uint8Array(size).fill(0x41)
+  const reads: string[] = []
+  const reader: PiMediaReader = async reference => {
+    reads.push(reference.key)
+    if (reference.key === faults.unreadable) return { failure: { kind: 'material-unavailable' } }
+    const pdf = reference.mediaType === 'application/pdf'
+    const bytes = new Uint8Array(pdf ? Number(reference.bytes) : ORIGINAL).fill(0x41)
+    const measured = { reference, bytes: String(bytes.byteLength), mediaType: reference.mediaType }
     return {
       ok: {
-        mediaType: 'image/png',
+        mediaType: reference.mediaType,
         bytes,
-        measurement: {
-          reference,
-          bytes: String(size),
-          mediaType: 'image/png',
-          kind: 'image',
-          widthPixels: '100',
-          heightPixels: '100',
-        },
+        measurement: pdf
+          ? { ...measured, kind: 'file' }
+          : { ...measured, kind: 'image', widthPixels: '100', heightPixels: '100' },
       },
     }
   }
@@ -193,6 +195,7 @@ function setup(
   transports.push(built)
   return {
     reads,
+    encodes: () => probe.encoded,
     async prepare(request = PICTURES) {
       const prepared = await built.transport.prepare(request, SUPPLIER, { resent: [] })
       if (!('ok' in prepared)) throw new Error(`prepare failed: ${JSON.stringify(prepared)}`)
@@ -208,50 +211,123 @@ async function materializeOf(prepared: PreparedTransport) {
   return outcome.ok
 }
 
+function pictures(...keys: readonly string[]): LlmModelRequest {
+  return { ...REQUEST, system: keys.map((key, index) => referenceBlock(key, `block-${index}`)) }
+}
+
 describe('the whole-request limit of an LLM request', () => {
   it('sends a request within the limit as it is, reading each image once', async () => {
-    const { reads, prepare } = setup(20_000_000)
+    const { reads, encodes, prepare } = setup(20_000_000)
     const sent = await materializeOf(await prepare())
     if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
-    expect(reads).toEqual([
-      { key: 'a', step: null },
-      { key: 'b', step: null },
-      { key: 'c', step: null },
+    expect([...reads].sort()).toEqual(['a', 'b', 'c'])
+    expect(sent.receipt.media?.map(medium => [medium.reference.key, medium.bytes])).toEqual([
+      ['a', '4000'],
+      ['b', '4000'],
+      ['c', '4000'],
     ])
-    expect(sent.receipt.media?.map(medium => medium.bytes)).toEqual(['4000', '4000', '4000'])
     expect(Object.hasOwn(sent.receipt, 'omitted')).toBe(false)
+    // Once without the images, to learn what they may take; once as it is sent.
+    expect(encodes()).toBe(2)
     await sent.close()
   })
 
-  it('cuts the oldest image first and only as far as the limit needs', async () => {
-    const { reads, prepare } = setup(12_000)
+  it('leaves out the oldest images, a whole cell of them, and says so in their place', async () => {
+    // An eighth of 16000 is kept for the rest: 14000 take the two newest of three images of 5592.
+    // Cells of 7000 begin at the first and the third image: the kept ones begin at the third.
+    const { prepare } = setup(16_000)
     const sent = await materializeOf(await prepare())
     if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
-    expect(reads.slice(3)).toEqual([{ key: 'a', step: 2048 }])
-    expect(sent.receipt.media?.map(medium => medium.bytes)).toEqual(['500', '4000', '4000'])
-    expect(Object.hasOwn(sent.receipt, 'omitted')).toBe(false)
-    await sent.close()
-  })
-
-  it('replaces an image no step brings under the limit with the line saying so', async () => {
-    const { reads, prepare } = setup(6_000)
-    const sent = await materializeOf(await prepare())
-    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
-    expect(reads.slice(3)).toEqual([
-      { key: 'a', step: 2048 },
-      { key: 'a', step: 1024 },
-      { key: 'a', step: 512 },
-      { key: 'b', step: 2048 },
-      { key: 'b', step: 1024 },
+    expect(sent.receipt.media?.map(medium => [medium.reference.key, medium.bytes])).toEqual([
+      ['c', '4000'],
     ])
     expect(
       sent.receipt.omitted?.map(each => [each.reference.key, each.reason, each.placeholder]),
-    ).toEqual([['a', 'request-over-limit', MEDIA_OMITTED_TEXT]])
-    expect(sent.receipt.media?.map(medium => medium.bytes)).toEqual(['120', '4000'])
+    ).toEqual([
+      ['a', 'request-over-limit', MEDIA_OMITTED_TEXT],
+      ['b', 'request-over-limit', MEDIA_OMITTED_TEXT],
+    ])
     await sent.close()
   })
 
-  it('refuses a request no image can bring under the limit, and says how large it was', async () => {
+  it('reads the newest images back to the first the budget does not take, and no older one', async () => {
+    const { reads, encodes, prepare } = setup(16_000)
+    const sent = await materializeOf(await prepare(pictures('a', 'b', 'c', 'd', 'e', 'f')))
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    expect(reads).toEqual(['f', 'e', 'd'])
+    expect(encodes()).toBe(2)
+    await sent.close()
+  })
+
+  it('keeps every image the budget takes: the kept ones begin at the first image', async () => {
+    const { prepare } = setup(20_000)
+    const sent = await materializeOf(await prepare())
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    expect(sent.receipt.media?.map(medium => medium.reference.key)).toEqual(['a', 'b', 'c'])
+    expect(Object.hasOwn(sent.receipt, 'omitted')).toBe(false)
+    await sent.close()
+  })
+
+  it('keeps the images that fill the budget to the byte', async () => {
+    // An eighth of 12782 is 1598: 11184 are left, and two images of 5592 take all of it.
+    const { prepare } = setup(12_782)
+    const sent = await materializeOf(await prepare())
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    expect(sent.receipt.media?.map(medium => medium.reference.key)).toEqual(['b', 'c'])
+    expect(sent.receipt.omitted?.map(each => each.reference.key)).toEqual(['a'])
+    await sent.close()
+  })
+
+  it('encodes a request without images once', async () => {
+    const { encodes, prepare } = setup(20_000_000)
+    const sent = await materializeOf(await prepare(REQUEST))
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    expect(encodes()).toBe(1)
+    await sent.close()
+  })
+
+  it('fails with what the media source said when an image under the budget cannot be read', async () => {
+    const { reads, prepare } = setup(16_000, undefined, { unreadable: 'c' })
+    const sent = await materializeOf(await prepare())
+    expect('failure' in sent && sent.failure).toEqual({
+      kind: 'media',
+      reference: PICTURES.system.flatMap(block => ('ref' in block ? [block.ref] : []))[2],
+      reason: 'material-unavailable',
+    })
+    expect(reads).toEqual(['c'])
+  })
+
+  it('fails with what the encoder said when the request cannot be encoded, reading nothing', async () => {
+    const { reads, prepare } = setup(16_000, undefined, { refuseEncode: true })
+    const sent = await materializeOf(await prepare())
+    expect('failure' in sent && sent.failure).toEqual({
+      kind: 'unsupported',
+      field: 'test-family',
+      adapter: adoption('family'),
+    })
+    expect(reads).toEqual([])
+  })
+
+  it('leaves out the same images when the conversation grows, until a whole cell more must go', async () => {
+    const left = async (keys: readonly string[]): Promise<readonly string[]> => {
+      const sent = await materializeOf(await setup(40_000).prepare(pictures(...keys)))
+      if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+      await sent.close()
+      return sent.receipt.omitted?.map(each => each.reference.key) ?? []
+    }
+    const keys = 'abcdefghijklmnopqrstuvwx'.split('')
+    const runs: (readonly string[])[] = []
+    for (let count = 1; count <= keys.length; count++) runs.push(await left(keys.slice(0, count)))
+    // 35000 take six images of 5592; cells of 17500 begin at every third or fourth image.
+    for (const [index, now] of runs.entries()) {
+      const before = runs[index - 1] ?? []
+      expect(now.slice(0, before.length)).toEqual(before)
+    }
+    const changes = runs.filter((now, index) => now.length !== (runs[index - 1] ?? []).length)
+    expect(changes.map(now => now.length)).toEqual([4, 7, 10, 13, 16, 19])
+  })
+
+  it('refuses a request whose other bytes alone pass the limit, and says how large it was', async () => {
     const { prepare } = setup(100)
     const sent = await materializeOf(await prepare())
     if (!('failure' in sent)) throw new Error('expected a refusal, not a send')
@@ -289,69 +365,49 @@ describe('the whole-request limit of an LLM request', () => {
     })
   })
 
+  const repeated: LlmModelRequest = {
+    ...REQUEST,
+    system: [
+      referenceBlock('a', 'block-a-old'),
+      referenceBlock('b'),
+      referenceBlock('a', 'block-a-new'),
+    ],
+  }
+
   it('reads a picture that appears again once, and names it once in the receipt', async () => {
-    const repeated: LlmModelRequest = {
-      ...REQUEST,
-      system: [
-        referenceBlock('a', 'block-a-old'),
-        referenceBlock('b'),
-        referenceBlock('a', 'block-a-new'),
-      ],
-    }
     const { reads, prepare } = setup(undefined)
     const sent = await materializeOf(await prepare(repeated))
     if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
-    expect(reads).toEqual([
-      { key: 'a', step: null },
-      { key: 'b', step: null },
-    ])
+    expect(reads).toEqual(['a', 'b'])
     expect(sent.receipt.media?.map(each => each.reference.key)).toEqual(['a', 'b'])
     await sent.close()
   })
 
-  it('cuts an older picture before one that appears again later', async () => {
-    const repeated: LlmModelRequest = {
-      ...REQUEST,
-      system: [
-        referenceBlock('a', 'block-a-old'),
-        referenceBlock('b'),
-        referenceBlock('a', 'block-a-new'),
-      ],
-    }
-    const sent = await materializeOf(await setup(10_000).prepare(repeated))
+  it('leaves a picture out at its older place and sends it at its newer one', async () => {
+    const { prepare } = setup(16_000)
+    const prepared = await prepare(repeated)
+    const sent = await materializeOf(prepared)
     if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
     expect(sent.receipt.media?.map(each => [each.reference.key, each.bytes])).toEqual([
       ['a', '4000'],
-      ['b', '500'],
     ])
+    expect(sent.receipt.omitted?.map(each => each.reference.key)).toEqual(['a', 'b'])
     await sent.close()
   })
 
-  it('keeps every place a repeated picture appears, and omits the older picture instead', async () => {
-    const repeated: LlmModelRequest = {
-      ...REQUEST,
-      system: [
-        referenceBlock('a', 'block-a-old'),
-        referenceBlock('b'),
-        referenceBlock('a', 'block-a-new'),
-      ],
-    }
-    const sent = await materializeOf(await setup(4_200).prepare(repeated))
-    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
-    expect(sent.receipt.media?.map(each => [each.reference.key, each.bytes])).toEqual([
-      ['a', '500'],
-    ])
-    expect(sent.receipt.omitted?.map(each => [each.reference.key, each.reason])).toEqual([
-      ['b', 'request-over-limit'],
-    ])
-    await sent.close()
-  })
-
-  it('fits only the images of a request, never a document it refers to', () => {
-    const document = judgeContentBlock(documentBlock('d'))
+  it('never leaves out a document: it is read whole, and only the images make room', async () => {
+    const pdf = { storage: 'tests', key: 'pdf', mediaType: 'application/pdf', bytes: '9000' }
+    const document = judgeContentBlock(documentBlock('d', { ...pdf, digest: 'f'.repeat(64) }))
     if (!('ok' in document)) throw new Error('the test built a refused document block')
-    const request = { ...REQUEST, system: [document.ok, referenceBlock('a')] }
-    expect(imageSubjects(request).map(each => each.key)).toEqual(['a'])
+    const request = { ...REQUEST, system: [referenceBlock('a'), document.ok, referenceBlock('b')] }
+    const { reads, prepare } = setup(24_000)
+    const sent = await materializeOf(await prepare(request))
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    // The document takes 12000 of 24000 in base64: five eighths are kept for it, and 9000 take one image.
+    expect(reads).toEqual(['pdf', 'b', 'a'])
+    expect(sent.receipt.media?.map(each => each.reference.key)).toEqual(['pdf', 'b'])
+    expect(sent.receipt.omitted?.map(each => each.reference.key)).toEqual(['a'])
+    await sent.close()
   })
 
   it('takes the limit the profile declares over the one the deployment gives', async () => {
@@ -369,5 +425,71 @@ describe('the whole-request limit of an LLM request', () => {
     if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
     expect(reads).toHaveLength(3)
     await sent.close()
+  })
+})
+
+describe('the most images a model takes in one request', () => {
+  const sentAndLeft = async (
+    prepared: PreparedTransport,
+  ): Promise<readonly [readonly string[], readonly string[]]> => {
+    const sent = await materializeOf(prepared)
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    await sent.close()
+    return [
+      sent.receipt.media?.map(each => each.reference.key) ?? [],
+      sent.receipt.omitted?.map(each => each.reference.key) ?? [],
+    ]
+  }
+
+  it('sends every image while the request has no more than that', async () => {
+    const { prepare } = setup(20_000_000, undefined, { imageCount: 3 })
+    expect(await sentAndLeft(await prepare())).toEqual([['a', 'b', 'c'], []])
+  })
+
+  it('leaves out the oldest images, a whole cell of them: half of the count', async () => {
+    // Of four at most, cells of two begin at the first, third and fifth image.
+    const { reads, prepare } = setup(20_000_000, undefined, { imageCount: 4 })
+    expect(await sentAndLeft(await prepare(pictures('a', 'b', 'c', 'd', 'e')))).toEqual([
+      ['c', 'd', 'e'],
+      ['a', 'b'],
+    ])
+    expect(reads).toEqual(['e', 'd', 'c'])
+  })
+
+  it('holds without a byte limit, encoding once and reading only what it sends', async () => {
+    const { reads, encodes, prepare } = setup(undefined, undefined, { imageCount: 4 })
+    expect(await sentAndLeft(await prepare(pictures('a', 'b', 'c', 'd', 'e', 'f')))).toEqual([
+      ['c', 'd', 'e', 'f'],
+      ['a', 'b'],
+    ])
+    expect([reads, encodes()]).toEqual([['c', 'd', 'e', 'f'], 1])
+  })
+
+  it('holds together with the bytes: the kept images begin where both are met', async () => {
+    // 14000 bytes take two images of 5592, so four must go; the count alone asks for two.
+    const { reads, prepare } = setup(16_000, undefined, { imageCount: 4 })
+    expect(await sentAndLeft(await prepare(pictures('a', 'b', 'c', 'd', 'e', 'f')))).toEqual([
+      ['e', 'f'],
+      ['a', 'b', 'c', 'd'],
+    ])
+    expect(reads).toEqual(['f', 'e', 'd'])
+  })
+
+  it('leaves out the same images as the conversation grows, three more at a time of six at most', async () => {
+    const keys = 'abcdefghijklmnopqrstuvwx'.split('')
+    const sizes: number[] = []
+    let before: readonly string[] = []
+    for (let count = 1; count <= keys.length; count++) {
+      const [sent, left] = await sentAndLeft(
+        await setup(20_000_000, undefined, { imageCount: 6 }).prepare(
+          pictures(...keys.slice(0, count)),
+        ),
+      )
+      expect(sent.length).toBeLessThanOrEqual(6)
+      expect(left.slice(0, before.length)).toEqual(before)
+      if (left.length !== before.length) sizes.push(left.length)
+      before = left
+    }
+    expect(sizes).toEqual([3, 6, 9, 12, 15, 18])
   })
 })

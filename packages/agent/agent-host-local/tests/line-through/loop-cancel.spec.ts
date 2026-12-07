@@ -20,6 +20,16 @@ import {
 } from './loop-world.ts'
 
 const worlds: W2World[] = []
+
+async function standingKept(w: W2World, run: string): Promise<unknown> {
+  const rows = (await w.logOf(['history.annotated'])).map(entry => entry.payload) as {
+    run?: unknown
+    terminal?: unknown
+    standing?: unknown
+  }[]
+  return rows.find(row => row.run === run && row.terminal !== undefined)?.standing
+}
+
 afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
@@ -53,10 +63,23 @@ describe('a loop execution that Session cancels', () => {
     expect(before.entries.slice(cancelled)).toMatchObject([
       { kind: 'cancelled' },
       { kind: 'custody', call: 2, why: 'cancel' },
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+      { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
     expect(before.entries.slice(0, cancelled).some(entry => entry.kind === 'custody')).toBe(false)
     expect(before.entries.some(entry => entry.kind === 'fed' && entry.call === 2)).toBe(false)
+    // The end is Session's own; the standing Agent ended with is kept where its cancel is recognised.
+    const finished = before.entries.at(-1)
+    if (finished?.kind !== 'finished') throw new Error('the execution did not finish')
+    expect(finished.standing.exits).toEqual(
+      expect.arrayContaining([
+        { node: 'step_1', exit: 'taken', times: 1 },
+        { node: 'step_2', exit: 'result', times: 0 },
+      ]),
+    )
+    const [round] = w.endedRuns()
+    await w.until(async () => (await standingKept(w, round!.run)) !== undefined, 15_000)
+    expect(await standingKept(w, round!.run)).toEqual(finished.standing)
+    expect(await w.runEnd(round!.run)).toEqual({ conclusion: 'cancelled', failure: null })
     // Tool was not asked to stop it: the call ends by itself, and its outcome wakes the conversation.
     child.resolve()
     await w.until(async () => await takenAsInput(w, consumption), 15_000)
@@ -93,7 +116,7 @@ describe('a loop execution that Session cancels', () => {
     expect(landed.slice(kinds.indexOf('cancelled'))).toMatchObject([
       { kind: 'cancelled' },
       { kind: 'custody', call: 2, why: 'cancel' },
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+      { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
   })
 
@@ -123,7 +146,7 @@ describe('a loop execution that Session cancels', () => {
     expect(landed.slice(-3)).toMatchObject([
       { kind: 'fed', call: 2, answer: { kind: 'inline', value: { ok: false } } },
       { kind: 'cancelled' },
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+      { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
     expect(landed.some(entry => entry.kind === 'custody')).toBe(false)
   })
@@ -154,7 +177,7 @@ describe('a loop execution that Session cancels', () => {
     expect(landed.slice(-3)).toMatchObject([
       { kind: 'slot', slot: { kind: 'refused' } },
       { kind: 'cancelled' },
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+      { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
   })
 
@@ -195,7 +218,7 @@ describe('a loop execution that Session cancels', () => {
     expect(landed.slice(-3)).toMatchObject([
       { kind: 'fed', call: 2, answer: { kind: 'inline', value: { ok: false } } },
       { kind: 'cancelled' },
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+      { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
     expect(landed.some(entry => entry.kind === 'custody')).toBe(false)
     expect(settled).toBe(true)
@@ -229,7 +252,7 @@ describe('a loop execution that Session cancels', () => {
     const { settled } = await recordUntilSettled(w, execution, 5000)
     expect(settled).toBe(true)
     expect(landed.filter(entry => entry.kind === 'finished')).toEqual([
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+      { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['cancelled'])
   })
@@ -285,7 +308,7 @@ describe('a loop execution cancelled with two calls out, one of them interrupted
     pair.open()
     await w.until(() => landed.some(entry => entry.kind === 'finished'), 15_000)
     expect(landed.filter(entry => entry.kind === 'finished')).toEqual([
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+      { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
     expect(
       landed.flatMap(entry => (entry.kind === 'custody' ? [[entry.call, entry.why]] : [])),

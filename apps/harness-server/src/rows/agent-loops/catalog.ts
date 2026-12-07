@@ -19,15 +19,27 @@ export type LoopLayers = Readonly<{
   body(candidate: Candidate): Promise<JsonValue | undefined>
 }>
 
-export type HeldLoop =
-  | Readonly<{ kind: 'held'; name: string; version: string; definition: LoopDefinition }>
+export type Held<D> =
+  | Readonly<{ kind: 'held'; name: string; version: string; definition: D }>
   | Readonly<{ kind: 'disabled'; name: string }>
+export type HeldLoop = Held<LoopDefinition>
 
-type One = Outcome<HeldLoop | null, 'unavailable'>
+function loopOf(body: JsonValue): LoopDefinition | undefined {
+  const decoded = decodeLoopDefinition(body)
+  return 'ok' in decoded ? decoded.ok : undefined
+}
 
-/** The loop definition of one name in force for these layers, by the assets' rule of layers; null: none held. */
-export async function oneLoop(layers: LoopLayers, name: string): Promise<One> {
-  const id = capabilityId(LOOP_CATEGORY, name)
+export const oneLoop = (layers: LoopLayers, name: string) =>
+  oneHeld(layers, LOOP_CATEGORY, name, loopOf)
+
+/** The definition of one name in force for these layers in one category, by the assets' rule of layers; null: none held. */
+export async function oneHeld<D extends Readonly<{ name: string }>>(
+  layers: LoopLayers,
+  category: string,
+  name: string,
+  decode: (body: JsonValue) => D | undefined,
+): Promise<Outcome<Held<D> | null, 'unavailable'>> {
+  const id = capabilityId(category, name)
   if (!id.ok) return succeed(null)
   const answer = evaluate({
     layers: await collectCandidates(layers.sources, id.id),
@@ -39,15 +51,9 @@ export async function oneLoop(layers: LoopLayers, name: string): Promise<One> {
       answer.filtered.some(out => out.reason === 'disabled') ? { kind: 'disabled', name } : null,
     )
   const body = await layers.body(answer.candidate)
-  const decoded = body === undefined ? undefined : decodeLoopDefinition(body)
-  if (decoded === undefined || !('ok' in decoded) || decoded.ok.name !== name)
-    return fail('unavailable')
-  return succeed({
-    kind: 'held',
-    name,
-    version: answer.candidate.version,
-    definition: decoded.ok,
-  })
+  const definition = body === undefined ? undefined : decode(body)
+  if (definition === undefined || definition.name !== name) return fail('unavailable')
+  return succeed({ kind: 'held', name, version: answer.candidate.version, definition })
 }
 
 /** Every loop definition the layers hold, each as the one in force; one that cannot be read leaves the whole unknown. */

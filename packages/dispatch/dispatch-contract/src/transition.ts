@@ -1,5 +1,14 @@
 import { reportMisfit } from './shape.ts'
-import type { Dispatch, DispatchFailure, DispatchState, Instant, Report, Stop } from './values.ts'
+import type {
+  Dispatch,
+  DispatchFailure,
+  DispatchState,
+  Instant,
+  InterruptedNodes,
+  Interrupter,
+  Report,
+  Stop,
+} from './values.ts'
 
 /** What happens to a dispatch: one event is one row of the table in the specification. */
 export type DispatchEvent =
@@ -7,8 +16,9 @@ export type DispatchEvent =
   | Readonly<{ kind: 'session-failed'; detail: string }>
   | Readonly<{ kind: 'report'; text: string }>
   | Readonly<{ kind: 'run-ended'; reply: string }>
-  | Readonly<{ kind: 'run-failed'; cause: 'run-failed' | 'run-cancelled'; detail: string }>
-  | Readonly<{ kind: 'withdraw' }>
+  | Readonly<{ kind: 'run-failed'; detail: string }>
+  | Readonly<{ kind: 'run-cancelled'; detail: string }>
+  | Readonly<{ kind: 'withdraw'; by: Extract<Interrupter, 'dispatcher' | 'call-stopped'> }>
   | Readonly<{ kind: 'dispatcher-archived' }>
 export type DispatchEventKind = DispatchEvent['kind']
 
@@ -45,7 +55,9 @@ type Row<K extends DispatchEventKind> = Readonly<
 const to = (
   dispatch: Dispatch,
   at: Instant,
-  change: Partial<Pick<Dispatch, 'state' | 'report' | 'failure' | 'stop' | 'delivery' | 'notice'>>,
+  change: Partial<
+    Pick<Dispatch, 'state' | 'report' | 'failure' | 'stop' | 'delivery' | 'notice' | 'interrupted'>
+  >,
 ): Transition => ({
   kind: 'changed',
   next: Object.freeze({ ...dispatch, ...change, changedAt: at }),
@@ -59,8 +71,21 @@ const reported = (dispatch: Dispatch, at: Instant, report: Report): Transition =
 const failed = (dispatch: Dispatch, at: Instant, failure: DispatchFailure): Transition =>
   to(dispatch, at, { state: 'failed', failure, delivery: PENDING, notice: 'pending' })
 
-const withdrawn = (dispatch: Dispatch, at: Instant, stop: Stop): Transition =>
-  to(dispatch, at, { state: 'withdrawn', stop, delivery: PENDING })
+const NO_NODES: InterruptedNodes = Object.freeze({ done: [], stopped: [] })
+
+/** A workflow's outcome stands when its run has settled: at once when none was started, else when the stop is confirmed. */
+const withdrawn = (dispatch: Dispatch, at: Instant, stop: Stop, by: Interrupter): Transition => {
+  if (dispatch.mode !== 'workflow')
+    return to(dispatch, at, { state: 'withdrawn', stop, delivery: PENDING })
+  const settled = stop === 'not-needed'
+  const interrupted = { by, nodes: settled ? NO_NODES : null }
+  return to(dispatch, at, {
+    state: 'withdrawn',
+    stop,
+    interrupted,
+    delivery: settled ? PENDING : null,
+  })
+}
 
 /** Where a report does not fit the shape the dispatcher declared; null without a shape. */
 const misfitOf = (dispatch: Dispatch, text: string): string | null =>
@@ -124,7 +149,19 @@ const runEnded: Row<'run-ended'> = {
 const runFailed: Row<'run-failed'> = {
   accepted: unreachable,
   started: (dispatch, event, at) =>
-    failed(dispatch, at, { cause: event.cause, detail: event.detail }),
+    failed(dispatch, at, { cause: 'run-failed', detail: event.detail }),
+  reported: unchanged,
+  failed: unchanged,
+  withdrawn: unchanged,
+  'handed-off': unchanged,
+}
+
+const runCancelled: Row<'run-cancelled'> = {
+  accepted: unreachable,
+  started: (dispatch, event, at) =>
+    dispatch.mode === 'workflow'
+      ? withdrawn(dispatch, at, 'requested', 'carrier')
+      : failed(dispatch, at, { cause: 'run-cancelled', detail: event.detail }),
   reported: unchanged,
   failed: unchanged,
   withdrawn: unchanged,
@@ -132,8 +169,8 @@ const runFailed: Row<'run-failed'> = {
 }
 
 const withdraw: Row<'withdraw'> = {
-  accepted: (dispatch, _event, at) => withdrawn(dispatch, at, 'not-needed'),
-  started: (dispatch, _event, at) => withdrawn(dispatch, at, 'requested'),
+  accepted: (dispatch, event, at) => withdrawn(dispatch, at, 'not-needed', event.by),
+  started: (dispatch, event, at) => withdrawn(dispatch, at, 'requested', event.by),
   reported: () => refused('already-reported'),
   failed: () => refused('failed'),
   withdrawn: recalled,
@@ -141,8 +178,8 @@ const withdraw: Row<'withdraw'> = {
 }
 
 const dispatcherArchived: Row<'dispatcher-archived'> = {
-  accepted: (dispatch, _event, at) => withdrawn(dispatch, at, 'not-needed'),
-  started: (dispatch, _event, at) => withdrawn(dispatch, at, 'requested'),
+  accepted: (dispatch, _event, at) => withdrawn(dispatch, at, 'not-needed', 'dispatcher-archived'),
+  started: (dispatch, _event, at) => withdrawn(dispatch, at, 'requested', 'dispatcher-archived'),
   reported: unchanged,
   failed: unchanged,
   withdrawn: unchanged,
@@ -155,8 +192,22 @@ const TABLE: Readonly<Record<DispatchEventKind, Readonly<Record<DispatchState, C
   report,
   'run-ended': runEnded,
   'run-failed': runFailed,
+  'run-cancelled': runCancelled,
   withdraw,
   'dispatcher-archived': dispatcherArchived,
+}
+
+/** The stop that was asked for is confirmed, once. An interrupted workflow's outcome stands from here, with the nodes its run ended on, and is due. */
+export function stopConfirmed(
+  dispatch: Dispatch,
+  nodes: InterruptedNodes,
+  at: Instant,
+): Dispatch | null {
+  if (dispatch.stop !== 'requested') return null
+  const { interrupted } = dispatch
+  const outcome =
+    interrupted === null ? {} : { interrupted: { ...interrupted, nodes }, delivery: PENDING }
+  return Object.freeze({ ...dispatch, stop: 'confirmed' as const, ...outcome, changedAt: at })
 }
 
 /** One cell of the table: what this event does to a dispatch in the state it is in. Total. */

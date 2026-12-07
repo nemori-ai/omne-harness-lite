@@ -1,9 +1,12 @@
 import { issuedFor } from './acting.ts'
 import type {
   AccessIdentity,
+  CallerToKeep,
+  CallerTokens,
   CredentialedCall,
   InProcessAnswer,
   InProcessCall,
+  KeptCaller,
   LoginResult,
   LoginIdentity,
   Principal,
@@ -48,7 +51,10 @@ type Called = Readonly<{
 type Recognise<C extends Called> = (port: AccessIdentity, call: C) => Promise<LoginResult>
 
 const resumed: Recognise<InProcessCall> = (port, call) => port.resumeLogin(call.login, call.tenant)
-const proven: Recognise<CredentialedCall> = (port, call) => port.identifyLogin(call.proof)
+const sealedBy =
+  (tokens: CallerTokens): Recognise<CredentialedCall> =>
+  (_port, call) =>
+    tokens.identify(call.token, call.tenant)
 
 async function identified<C extends Called>(
   rule: OperationContract['identity'],
@@ -113,12 +119,25 @@ export function createInProcessCalls(
   return inProcessCalls(access, settings, resumed)
 }
 
-/** The same, for a caller that holds the login proof itself: the proof is recognised as a client's would be. */
+/** The same, for a caller that holds a caller token: the login the host sealed into it is resumed for the tenant it was sealed for. */
 export function createCredentialCalls(
   access: PipelineAccess,
   settings: Limits,
 ): (call: CredentialedCall) => Promise<InProcessAnswer> {
-  return inProcessCalls(access, settings, proven)
+  return inProcessCalls(access, settings, sealedBy(access.callerTokens))
+}
+
+/** Seals the caller a port was opened for into a caller token; an identity that cannot answer now is unavailable. */
+export function createCallerKeeping(
+  access: PipelineAccess,
+): (caller: CallerToKeep) => Promise<KeptCaller> {
+  return async ({ principal, tenant }) => {
+    try {
+      return await access.callerTokens.keep(principal, tenant)
+    } catch {
+      return { outcome: 'basis-unavailable' }
+    }
+  }
 }
 
 function inProcessCalls<C extends Called>(

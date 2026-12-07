@@ -23,6 +23,7 @@ import {
   type LoopRecordView,
   type PendingCall,
   type StepId,
+  type LoopFinalStanding,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { RunFailure } from '@omne-harness/session-contract'
@@ -248,6 +249,89 @@ function recognised(execution: LoopExecution, effect: EffectIntent): boolean {
   )
 }
 
+type Settling = Readonly<{
+  cancels: ReadonlySet<string>
+  calls: LoopExecution['loop']['view']['calls']
+}>
+type Settles = {
+  readonly [K in LoopRecordEntry['kind']]:
+    | false
+    | ((entry: Extract<LoopRecordEntry, { kind: K }>, at: Settling) => boolean)
+}
+
+// Once a cancel stands, a drive without the attachment lands only the facts that settle it; every kind answers here.
+const SETTLES_CANCEL: Settles = {
+  cancelled: (entry, { cancels }) => cancels.has(entry.control),
+  custody: entry => entry.why === 'cancel',
+  'card-closed': entry => entry.why === 'cancelled',
+  finished: entry => entry.outcome.kind === 'cancelled',
+  slot: entry => entry.slot.kind === 'refused',
+  fed: (entry, { calls }) => {
+    const call = calls[entry.call - 1]
+    const outside = call?.kind === 'issued' && call.target.kind !== 'finish'
+    return entry.answer.kind === 'inline' && outside
+  },
+  voided: entry => entry.again === null,
+  'live-ended': () => true,
+  stopping: () => true,
+  adopted: false,
+  taken: false,
+  asked: false,
+  issued: false,
+  blocked: false,
+  'pass-opened': false,
+  member: false,
+  withdrawing: false,
+  'agent-pass': false,
+  'agent-member': false,
+  'agent-passed': false,
+  reminded: false,
+  judged: false,
+  'nested-asked': false,
+  'nested-judged': false,
+  sent: false,
+  said: false,
+  'card-opened': false,
+  'card-presented': false,
+  'card-answered': false,
+  'compaction-needed': false,
+  compacting: false,
+  compacted: false,
+}
+
+const SETTLING_EVENTS: {
+  readonly [K in AgentEventBody['kind']]:
+    | false
+    | ((body: Extract<AgentEventBody, { kind: K }>, told: ReadonlySet<number>) => boolean)
+} = {
+  waiting: () => true,
+  'call-recorded': (body, told) => told.has(body.call),
+  'input-taken': false,
+  message: false,
+  producer: false,
+  entry: false,
+  control: false,
+  ended: false,
+  voided: false,
+  unassociated: false,
+}
+
+export function settlingEvents(
+  input: Pick<LoopJournalCommit<unknown>, 'append' | 'events'>,
+): boolean {
+  const told = new Set(
+    input.append.flatMap(entry =>
+      entry.kind === 'fed' || entry.kind === 'stopping' ? [entry.call] : [],
+    ),
+  )
+  return input.events.every(body => {
+    const settles = SETTLING_EVENTS[body.kind] as
+      | false
+      | ((body: AgentEventBody, told: ReadonlySet<number>) => boolean)
+    return settles !== false && settles(body, told)
+  })
+}
+
 function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>): boolean {
   const cancels = new Set(
     execution.controls.flatMap(control =>
@@ -255,34 +339,15 @@ function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>):
     ),
   )
   if (cancels.size === 0 || input.caller.kind !== 'none') return false
-  if (input.events.some(body => body.kind !== 'waiting')) return false
+  if (!settlingEvents(input)) return false
   if (!input.effects.every(effect => recognised(execution, effect))) return false
   if (input.append.length === 0) return input.effects.length > 0
-  const { calls } = execution.loop.view
+  const at: Settling = { cancels, calls: execution.loop.view.calls }
   return input.append.every(entry => {
-    switch (entry.kind) {
-      case 'cancelled':
-        return cancels.has(entry.control)
-      case 'custody':
-        return entry.why === 'cancel'
-      case 'card-closed':
-        return entry.why === 'cancelled'
-      case 'finished':
-        return entry.outcome.kind === 'cancelled'
-      case 'slot':
-        return entry.slot.kind === 'refused'
-      case 'fed': {
-        const call = calls[entry.call - 1]
-        const outside = call?.kind === 'issued' && call.target.kind !== 'finish'
-        return entry.answer.kind === 'inline' && outside
-      }
-      case 'voided':
-        return entry.again === null
-      case 'live-ended':
-        return true
-      default:
-        return false
-    }
+    const settles = SETTLES_CANCEL[entry.kind] as
+      | false
+      | ((entry: LoopRecordEntry, at: Settling) => boolean)
+    return settles !== false && settles(entry, at)
   })
 }
 
@@ -571,6 +636,14 @@ const failureOf = (loop: LoopExecution['loop']) => {
     : null
 }
 
+const adoptedLoop = (pin: LoopExecution['loop']['view']['adoption']) =>
+  'digest' in pin ? pin.digest : pin.name
+
+export function loopStandingOf(loop: LoopExecution['loop']): LoopFinalStanding | null {
+  const { state } = loop.view
+  return state.kind === 'finished' ? state.standing : null
+}
+
 export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null {
   const failure = failureOf(loop)
   if (failure === null) return null
@@ -578,7 +651,7 @@ export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null
     case 'node-failed':
       return {
         kind: failure.kind,
-        node: `loop:${loop.view.adoption.name}`,
+        node: failure.node ?? `loop:${adoptedLoop(loop.view.adoption)}`,
         category: failure.category,
         failureKind: failure.failureKind,
         ...(failure.diagnostic === '' ? {} : { diagnostic: failure.diagnostic }),

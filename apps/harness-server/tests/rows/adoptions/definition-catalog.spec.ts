@@ -7,6 +7,7 @@ import type { HeldHolding } from '@omne-harness/assets'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { expect, it } from 'vitest'
 import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
+import { offerServed, servedNone } from '../../../src/rows/agent-adoptions/served-definitions.ts'
 import { agentDefinitionCatalogKey } from '../../../src/rows/agent-adoptions/definition-catalog.ts'
 import { agentAdoptionsRow } from '../../../src/rows/agent-adoptions/index.ts'
 import { heldOnRegistry } from '../../../src/rows/tenant-assets/held.ts'
@@ -79,6 +80,7 @@ async function treeOf(config: unknown, options: Tree = {}) {
     await new Promise<void>(resolve => setImmediate(resolve))
   }
   if (options.bare !== true) await rest()
+  offerServed(ctx, servedNone)
   await ctx.plugin(agentAdoptionsRow, agentAdoptionsConfig.parse(config))
   await new Promise<void>(resolve => setImmediate(resolve))
   const catalog = ctx.get(agentDefinitionCatalogKey)

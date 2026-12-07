@@ -23,6 +23,7 @@ const documentedPairs = {
   agentModelSelectionKey: 'ModelSelectionService',
   agentLoopSelectionKey: 'LoopSelectionService',
   agentLoopDefinitionsKey: 'LoopDefinitionsService',
+  agentLoopGraphsKey: 'LoopGraphsService',
   agentActionAdmissionKey: 'ActionAdmissionService',
   agentDecisionCardsKey: 'DecisionCardsService',
   agentMessageHandoffKey: 'MessageHandoffService',
@@ -63,10 +64,10 @@ const serviceClasses = exported.filter(
 )
 
 describe('service keys', () => {
-  it('exports 31 unique keys, one per documented pair', () => {
+  it('exports 32 unique keys, one per documented pair', () => {
     const keys = keyConstants.map(([, value]) => value)
-    expect(keys).toHaveLength(31)
-    expect(new Set(keys).size).toBe(31)
+    expect(keys).toHaveLength(32)
+    expect(new Set(keys).size).toBe(32)
     expect(keyConstants.map(([name]) => name).sort()).toEqual(Object.keys(documentedPairs).sort())
   })
 
@@ -81,8 +82,8 @@ describe('service keys', () => {
   )
 
   it('has one service class per key, no more, and one plugin beside them', () => {
-    expect(serviceClasses).toHaveLength(31)
-    expect(new Set(serviceClasses.map(([, type]) => type.provide)).size).toBe(31)
+    expect(serviceClasses).toHaveLength(32)
+    expect(new Set(serviceClasses.map(([, type]) => type.provide)).size).toBe(32)
     for (const [name] of serviceClasses) expect(name).toMatch(/^[A-Z][A-Za-z]+Service$/u)
     const others = exported.map(([name]) => name).filter(name => !/(Service|Key)$/u.test(name))
     expect(others.sort()).toEqual([
@@ -102,6 +103,7 @@ describe('the key texts', () => {
       agentModelSelectionKey: 'agentModelSelection',
       agentLoopSelectionKey: 'agentLoopSelection',
       agentLoopDefinitionsKey: 'agentLoopDefinitions',
+      agentLoopGraphsKey: 'agentLoopGraphs',
       agentActionAdmissionKey: 'agentActionAdmission',
       agentDecisionCardsKey: 'agentDecisionCards',
       agentMessageHandoffKey: 'agentMessageHandoff',
@@ -134,8 +136,8 @@ describe('the key texts', () => {
 describe('the documentation that the built declaration carries', () => {
   const declaration = readFileSync(memberPath('dist/cordis.d.ts'), 'utf8')
 
-  it('names its owner on each of the 31 service classes and claims no contract id', () => {
-    expect(declaration.match(/@owner packages\/agent\/agent-cordis-contract/gu)).toHaveLength(31)
+  it('names its owner on each of the 32 service classes and claims no contract id', () => {
+    expect(declaration.match(/@owner packages\/agent\/agent-cordis-contract/gu)).toHaveLength(32)
     expect(declaration).not.toContain('@contract')
   })
 
@@ -206,7 +208,7 @@ describe('under Cordis 4.1.0', () => {
 
   it('provides each definition, whichever it is, under its own key and under no other', async () => {
     const definitions = serviceClasses.filter(([, type]) => type.provide !== agentInstancesKey)
-    expect(definitions).toHaveLength(30)
+    expect(definitions).toHaveLength(31)
     for (const [name, type] of definitions) {
       const root = new Context()
       const make = type as unknown as new (ctx: Context) => Service

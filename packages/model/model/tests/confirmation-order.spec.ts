@@ -19,7 +19,7 @@ afterEach(() => vi.restoreAllMocks())
 it('initial confirmation and a throwing diagnostic cannot replace the committed outcome', async () => {
   const f = fixture()
   const run = createModelInitialRun<typeof f.principal>({
-    limits: { maxRecords: 1, maxBindings: 1, maxCallsPerBinding: 1 },
+    limits: { maxBindings: 1 },
     checkOriginRead: () => ({ ok: undefined }),
   })
   const original = new Error('private detail must not escape')
@@ -75,7 +75,7 @@ it('a storage throw after synchronous work clears confirmation and rethrows the 
     publish: (tenant, call) => memory.publish(tenant, call),
   }
   const run = createModelInitialRun<typeof f.principal>({
-    limits: { maxRecords: 1, maxBindings: 1, maxCallsPerBinding: 1 },
+    limits: { maxBindings: 1 },
     checkOriginRead: () => ({ ok: undefined }),
   })
   const bridge = createModelObservationStorage({
@@ -116,7 +116,7 @@ it.each([false, true])(
       }
     })
     const run = createModelInitialRun<typeof f.principal>({
-      limits: { maxRecords: 1, maxBindings: 1, maxCallsPerBinding: 1 },
+      limits: { maxBindings: 1 },
       checkOriginRead: () => ({ ok: undefined }),
     })
     const memory = new MemoryState(f.options)

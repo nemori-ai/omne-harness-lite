@@ -6,7 +6,8 @@ import {
   protocolCallsKey,
 } from '@omne-harness/access-cordis-contract/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
-import { principalIssuerKey } from '@omne-harness/identity/cordis'
+import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
+import { createCallerTokens } from '@omne-harness/identity-access'
 import { createServerEntry } from '@omne-harness/server-entry'
 import type { RegistryForPipeline } from '@omne-harness/server-entry'
 import type { ProtocolContract } from '@omne-harness/public-contract'
@@ -26,14 +27,21 @@ import { serverEntryConfig } from './config.ts'
 import { accessIdentityOfCall } from './identity.ts'
 import { entryAccess } from './access.ts'
 import { unitGateOf } from '../../unit-gate.ts'
+import { callerTokenKey } from './caller-token-key.ts'
 
 const LOOPBACK = '127.0.0.1'
 
 async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
-  const { listenPath, ...config } = serverEntryConfig.parse(raw)
+  const { listenPath, callerTokenKeyFile, ...config } = serverEntryConfig.parse(raw)
   const pass = outboundGateOf(ctx)
   const owner = (raw as Record<string, unknown> | null)?.['unitOwner']
   let declarations: Declarations = NOTHING
+  const identity = accessIdentityOfCall(ctx)
+  const callerTokens = createCallerTokens({
+    verifier: { verify: value => ctx.principalVerifier.verify(value) },
+    key: callerTokenKey(callerTokenKeyFile),
+    resume: identity.resumeLogin,
+  })
   const entry = createServerEntry({
     config: {
       listenAddress: LOOPBACK,
@@ -41,7 +49,7 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
       ...(listenPath === undefined ? {} : { listenPath }),
     },
     access: {
-      ...entryAccess(ctx, ctx.telemetry, accessIdentityOfCall(ctx)),
+      ...entryAccess(ctx, ctx.telemetry, identity, callerTokens),
       beforeOutbound: () => pass(),
       unitHold: async input => {
         // The storage this process holds units through is the worker's, assembled after this row: ask it now.
@@ -57,7 +65,7 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
     },
   })
   new AccessCallsProvider(ctx, input => entry.call(input))
-  new ProtocolCallsProvider(ctx, input => entry.callWithProof(input))
+  new ProtocolCallsProvider(ctx, entry)
   declarations = tellDaemonRoutes(
     ctx,
     Object.values(config.maxBodyBytes),
@@ -127,7 +135,13 @@ function tellDaemonRoutes(
   }
 }
 
-const INJECT = [principalIssuerKey, telemetryKey, dynamisKey, OUTBOUND_GATE_KEY] as const
+const INJECT = [
+  principalIssuerKey,
+  principalVerifierKey,
+  telemetryKey,
+  dynamisKey,
+  OUTBOUND_GATE_KEY,
+] as const
 
 export const serverEntryRow = defineRow({
   row: 'server-entry',
@@ -138,7 +152,7 @@ export const serverEntryRow = defineRow({
     injects: [...INJECT],
     sameProviderGroup: null,
   },
-  contracts: { [protocolCallsKey]: `${protocolCallsKey}/1` },
+  contracts: { [protocolCallsKey]: `${protocolCallsKey}/2` },
   forExternalRows: [protocolCallsKey],
   lifecycle: { kind: 'body', phase: 'entry' },
   Config: serverEntryConfig,

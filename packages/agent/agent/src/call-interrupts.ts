@@ -34,6 +34,13 @@ export const cancelInterrupt = <P>(
   pending: PendingCall,
 ) => interruptOf(access, pending, control.stages.accepted.source, {})
 
+// A cancel that withdraws reaches each call wherever it runs, also in the background (「收口处置」).
+export const withdrawalInterrupt = <P>(
+  access: Access<P>,
+  control: ControlRecord,
+  pending: PendingCall,
+) => interruptOf(access, pending, control.stages.accepted.source, { reach: 'all' })
+
 // A loser of a first-wins region is withdrawn wherever it runs, also in the background.
 export const loserWithdrawal = <P>(
   access: Access<P>,

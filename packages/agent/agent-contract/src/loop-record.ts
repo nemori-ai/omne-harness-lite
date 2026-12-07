@@ -4,6 +4,7 @@ import type { ActionId } from './identity.ts'
 import type { LoopAct, LoopSlot } from './loop-act.ts'
 import type { LoopRecordBreak, LoopRecordRule } from './loop-record-rules.ts'
 import type { LoopOutcome } from './loop-outcome.ts'
+import type { LoopFinalStanding } from './loop-record-shape.ts'
 export * from './loop-record-shape.ts'
 import { NEEDS_COMPACTION } from './loop-record-shape.ts'
 import type {
@@ -38,6 +39,7 @@ type Draft = {
   fed: CallNo[]
   openLive: CallNo[]
   voided: LoopRecordView['voided'][number][]
+  stopping: ActionId[]
   state: LoopRecordState
   length: number
 }
@@ -60,6 +62,7 @@ export function foldLoopRecord(
     fed: [],
     openLive: [],
     voided: [],
+    stopping: [],
     state: { kind: 'open' },
     length: 1,
   }
@@ -81,6 +84,7 @@ export function extendLoopRecord(
     fed: [...view.fed],
     openLive: [...view.openLive],
     voided: [...view.voided],
+    stopping: [...view.stopping],
   }
   for (const entry of entries) {
     const broken = apply(draft, entry)
@@ -99,6 +103,7 @@ export function extendLoopRecord(
       fed: [...draft.fed],
       openLive: [...draft.openLive],
       voided: [...draft.voided],
+      stopping: [...draft.stopping],
     }),
   )
 }
@@ -224,9 +229,10 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
     draft.state = { kind: 'cancelled', control: entry.control }
     return null
   },
-  finished: (draft, entry) => finished(draft, entry.outcome),
+  finished: (draft, entry) => finished(draft, entry.outcome, entry.standing),
   voided: (draft, entry) => voidedIntent(draft, entry),
   'live-ended': (draft, entry) => liveEnded(draft, entry.call),
+  stopping: (draft, entry) => stopping(draft, entry.call, entry.action),
 }
 
 function apply(draft: Draft, entry: LoopRecordEntry): Step {
@@ -678,6 +684,17 @@ function liveEnded(draft: Draft, call: CallNo): Step {
   return null
 }
 
+function stopping(draft: Draft, call: CallNo, action: ActionId): Step {
+  if (draft.state.kind !== 'cancelled') return 'stopping-before-cancel'
+  if (draft.stopping.includes(action)) return 'stopping-again'
+  const owed = loopObligations(draft).some(
+    o => o.call === call && 'action' in o && o.action === action,
+  )
+  if (!owed) return 'settled'
+  draft.stopping.push(action)
+  return null
+}
+
 function concluded(draft: Draft, call: CallNo, index: number): Step {
   return settle(draft, call, found => {
     if (found.kind !== 'pass') return 'not-a-pass'
@@ -747,13 +764,13 @@ function actHeld(draft: Draft, call: CallNo, action: ActionId, why: 'background'
   return null
 }
 
-function finished(draft: Draft, outcome: LoopOutcome): Step {
+function finished(draft: Draft, outcome: LoopOutcome, standing: LoopFinalStanding): Step {
   const cancelled = draft.state.kind === 'cancelled'
   if (cancelled !== (outcome.kind === 'cancelled')) return 'finish-outcome'
   if (outcome.kind === 'complete' && !draft.calls.some(finishCalled)) return 'finish-outcome'
   if (loopObligations(draft).length > 0 || (!cancelled && draft.passes.some(passOpenAtEnd)))
     return 'obligations-open'
-  draft.state = { kind: 'finished', outcome }
+  draft.state = { kind: 'finished', outcome, standing }
   return null
 }
 

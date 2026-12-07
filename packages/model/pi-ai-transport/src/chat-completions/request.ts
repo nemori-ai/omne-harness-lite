@@ -1,8 +1,14 @@
 // Derived from pi 1.0.0, commit a13d35a742c6ef8462812a28fbe1d8c8b7431c32 (buildParams; the source
 // file is named in provenance.json). Copyright (c) 2025 Mario Zechner. MIT: ../../LICENSE.pi.
 // See provenance.json.
-import { mediaPending, mediaRead, nativeParsing, type MediaView } from '../media.ts'
-import type { ContentReference } from '@omne-harness/content-block'
+import type { ImageIntake } from '../media.ts'
+import {
+  mediaPlanned,
+  mediaRead,
+  nativeParsing,
+  type MediaView,
+  type OmittedBlocks,
+} from '../media.ts'
 import type { JsonValue } from '@omne-harness/json-text'
 import {
   type Adoption,
@@ -43,6 +49,7 @@ import type {
 
 export type RequestContext = Readonly<{
   bindingEfforts?: ReasoningEffortMapping | undefined
+  images: ImageIntake
   record: ChatCompletionsRecord
   hooks: VendorHooks
   meter: FamilyMeter
@@ -77,7 +84,7 @@ function bodyOf(
 ): Outcome<JsonValue, TransportFailure> {
   const { record } = context
   let target = null
-  if (record.wire.cache.kind === 'last-message') {
+  if (record.wire.cache.kind === 'explicit') {
     target = cacheTarget(projection.messages)
     if (target === null)
       return {
@@ -183,7 +190,7 @@ export function planRequest(
   const declared = declaredParameters(context, input)
   if (!('ok' in declared)) return declared
   const { declaration, parameters } = declared.ok
-  const media = mediaPending()
+  const media = mediaPlanned(assembled, context.images)
   const projection = project({
     ...context,
     system: assembled.system,
@@ -222,7 +229,7 @@ export function encodeRequest(
     media: readonly PiMaterializedMedia[]
     declaration: ReplayDeclaration
     resent: TransportDispatch['resent']
-    omitted?: readonly ContentReference[]
+    omitted?: OmittedBlocks
   }>,
 ): Outcome<
   Readonly<{

@@ -99,7 +99,7 @@ function record(route: Route): KimiRecord {
   })
   return {
     name,
-    revision: route.model === 'kimi-k2.7-code' ? '2' : '3',
+    revision: route.model === 'kimi-k2.7-code' ? '3' : '4',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.tag], reports: ['Moonshot AI'] },
@@ -123,9 +123,16 @@ function record(route: Route): KimiRecord {
       input: ['text', 'image'],
       output: ['text'],
       context: { window: limit(route.window), input: null, output: limit(route.maxOutput) },
-      limits: [{ metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } }],
+      limits: [
+        { metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } },
+        {
+          metric: 'request-bytes',
+          provided: '31000000',
+          upstream: { kind: 'finite', amount: '31457280' },
+        },
+      ],
       evidence:
-        'Limits from the fixed endpoint directory. The PNG transport and image-token estimate were sampled independently at five image sizes. The 4 MiB limit is imposed by the adapter.',
+        'Limits from the fixed endpoint directory. The PNG transport and image-token estimate were sampled independently at five image sizes. The 4 MiB limit is imposed by the adapter. Measured on 2026-12-07: a request whose images are 31286604 bytes of base64 was answered (body-31.3mb); one with 31588812 bytes answered 413 "Downloaded image content cannot exceed 30MB" (body-31.6mb). The edge is taken as 30 MiB of image content, and the adapter offers 31000000 bytes for the whole request.',
     },
     rules: {
       reasoning: 'kimi-reasoning-text/1',

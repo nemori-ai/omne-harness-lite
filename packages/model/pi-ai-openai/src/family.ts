@@ -4,8 +4,8 @@ import {
   byteLimitOf,
   defineGatewayFamily,
   type EffortMappingOf,
-  optionalRequestBytes,
   type GatewayFamilyConfig,
+  requestLimitsOf,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import { bindResponses } from '@omne-harness/pi-ai-transport/responses'
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
@@ -39,7 +39,7 @@ export function defineOpenAiFamily(
         meter: createOpenAiMeter(owner, record, tokenizer, config.margin),
         limits: config.limits,
         ...(imageBytes === undefined ? {} : { imageBytes }),
-        ...optionalRequestBytes(record),
+        ...requestLimitsOf(record),
         release,
       }
       return 'engine' in record

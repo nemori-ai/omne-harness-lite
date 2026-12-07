@@ -21,12 +21,24 @@ const tool = {
     { name: 'tell', conditions: ['person-present'] },
     { name: 'report', conditions: ['dispatched'] },
     { name: 'odd', conditions: ['never-heard-of'] },
+    { name: 'run', conditions: ['room-below'] },
   ],
 } as unknown as ToolDefinition
 
-const ATTENDED: SessionFacts = { attendance: 'attended', humanInteraction: true, child: false }
-const QUIET: SessionFacts = { attendance: 'attended', humanInteraction: false, child: false }
-const CHILD: SessionFacts = { attendance: 'unattended', humanInteraction: false, child: true }
+const ATTENDED: SessionFacts = {
+  attendance: 'attended',
+  humanInteraction: true,
+  child: false,
+  deepest: false,
+}
+const QUIET: SessionFacts = { ...ATTENDED, humanInteraction: false }
+const CHILD: SessionFacts = {
+  attendance: 'unattended',
+  humanInteraction: false,
+  child: true,
+  deepest: false,
+}
+const DEEPEST: SessionFacts = { ...CHILD, deepest: true }
 
 function reads(facts: SessionFacts | 'unreadable') {
   const asked: unknown[] = []
@@ -44,9 +56,10 @@ const verdict = async (facts: SessionFacts, command: string) =>
 
 describe('the facts a session publishes, under the names a command may declare', () => {
   it.each([
-    [ATTENDED, ['person-present', 'person-answers']],
-    [QUIET, ['person-present']],
-    [CHILD, ['dispatched']],
+    [ATTENDED, ['person-present', 'person-answers', 'room-below']],
+    [QUIET, ['person-present', 'room-below']],
+    [CHILD, ['dispatched', 'room-below']],
+    [DEEPEST, ['dispatched']],
   ])('holds for %o exactly %j', (facts, names) => {
     expect([...heldConditions(facts)].sort()).toEqual([...names].sort())
   })
@@ -69,14 +82,15 @@ describe('a call is judged by the conditions its command declares', () => {
     expect(asked).toEqual([])
   })
 
-  // Rows: the session. Columns: ask, tell, report, odd.
+  // Rows: the session. Columns: ask, tell, report, odd, run.
   it.each([
-    [ATTENDED, ['open', 'open', 'closed', 'closed']],
-    [QUIET, ['closed', 'open', 'closed', 'closed']],
-    [CHILD, ['closed', 'closed', 'open', 'closed']],
+    [ATTENDED, ['open', 'open', 'closed', 'closed', 'open']],
+    [QUIET, ['closed', 'open', 'closed', 'closed', 'open']],
+    [CHILD, ['closed', 'closed', 'open', 'closed', 'open']],
+    [DEEPEST, ['closed', 'closed', 'open', 'closed', 'closed']],
   ] as const)('in %o the commands are %j', async (facts, expected) => {
     const answered = await Promise.all(
-      ['ask', 'tell', 'report', 'odd'].map(command => verdict(facts, command)),
+      ['ask', 'tell', 'report', 'odd', 'run'].map(command => verdict(facts, command)),
     )
     expect(answered).toEqual(expected)
   })

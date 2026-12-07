@@ -19,7 +19,7 @@ import { callId, fixture, instance, op, unbox } from './memory-fixture.ts'
 function assembly() {
   const f = fixture()
   const run = createModelInitialRun<typeof f.principal>({
-    limits: { maxRecords: 8, maxBindings: 2, maxCallsPerBinding: 2 },
+    limits: { maxBindings: 2 },
     checkOriginRead: () => ({ ok: undefined }),
   })
   const memory = new MemoryState(f.options)

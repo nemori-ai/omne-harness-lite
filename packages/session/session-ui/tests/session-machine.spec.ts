@@ -894,7 +894,7 @@ describe('读历史', () => {
     expect(asOpen(newer).content.readThrough).toBe('2')
   })
 
-  it('打开时只读最新的一页：没读到头也停下，记下往前读的游标', () => {
+  it('打开时只读最新的一页，再多读一页备着：没读到头也停下，记下往前读的游标', () => {
     const next = step(open(), {
       kind: 'history-read',
       session: S,
@@ -904,11 +904,13 @@ describe('读历史', () => {
         body: page([userEntry('1', '1', 'hi', 'msg_x')], '1', 'cur-2'),
       },
     })
-    expect(next.effects).toEqual([])
+    expect(next.effects).toEqual([
+      { kind: 'read-older', session: S, token: 1, request: { cursor: 'cur-2' } },
+    ])
     const state = asOpen(next.state)
     expect(state.content.readThrough).toBe('1')
     expect(state.history.reading).toBeNull()
-    expect(state.older).toMatchObject({ cursor: 'cur-2', exhausted: false, reading: null })
+    expect(state.older).toMatchObject({ cursor: 'cur-2', exhausted: false, reading: 1 })
   })
   it('跟上新内容的读：一页没碰到已有的条目且没读完，接着读下一页', () => {
     const opened = step(open(), {
@@ -1036,16 +1038,21 @@ describe('往前翻页', () => {
     expect(step(open(), wanted).effects).toEqual([])
   })
 
-  it('要更早的：从打开那一页留下的游标读一页；已经在读时不再发', () => {
-    const asked = step(opened(), wanted)
+  it('要更早的：预取那一页到了之后，从它留下的游标读一页；已经在读时不再发', () => {
+    const prefetched = step(
+      opened(),
+      older(1, { outcome: 'succeeded', body: page([userEntry('3', '3', 'older')], '5', 'cur-3') }),
+    ).state
+    expect(asOpen(prefetched).older).toMatchObject({ cursor: 'cur-3', reading: null })
+    const asked = step(prefetched, wanted)
     expect(asked.effects).toEqual([
-      { kind: 'read-older', session: S, token: 1, request: { cursor: 'cur-2' } },
+      { kind: 'read-older', session: S, token: 2, request: { cursor: 'cur-3' } },
     ])
     expect(step(asked.state, wanted).effects).toEqual([])
   })
 
   it('更早的一页到了：接在已有的前面，游标前移，不自己接着读', () => {
-    const asked = step(opened(), wanted).state
+    const asked = opened()
     const next = step(
       asked,
       older(1, { outcome: 'succeeded', body: page([userEntry('2', '2', 'older')], '5', 'cur-3') }),
@@ -1060,7 +1067,7 @@ describe('往前翻页', () => {
   })
 
   it('读到会话开头：记下到头了，之后不再读', () => {
-    const asked = step(opened(), wanted).state
+    const asked = opened()
     const next = step(
       asked,
       older(1, { outcome: 'succeeded', body: page([userEntry('1', '1', 'first')], '5') }),
@@ -1071,7 +1078,7 @@ describe('往前翻页', () => {
   })
 
   it('一页里全是已有的条目：不等人再滑，接着往前读', () => {
-    const asked = step(opened(), wanted).state
+    const asked = opened()
     const next = step(
       asked,
       older(1, { outcome: 'succeeded', body: page([userEntry('5', '5', 'latest')], '5', 'cur-3') }),
@@ -1082,7 +1089,7 @@ describe('往前翻页', () => {
   })
 
   it('游标被拒（签它的键换了）：从末尾重新往回读', () => {
-    const asked = step(opened(), wanted).state
+    const asked = opened()
     const next = step(asked, older(1, { outcome: 'invalid', body: {} }))
     expect(next.effects).toEqual([
       { kind: 'read-older', session: S, token: 2, request: { cursor: null } },
@@ -1093,7 +1100,7 @@ describe('往前翻页', () => {
   })
 
   it('读不到：记下提示，下次要更早的时用同一个游标再读', () => {
-    const asked = step(opened(), wanted).state
+    const asked = opened()
     for (const answer of [
       { outcome: 'unavailable' },
       { outcome: 'uncertain' },
@@ -1113,7 +1120,7 @@ describe('往前翻页', () => {
   })
 
   it('被拒：会话不可用；别的读取编号或别的会话的答复不改状态', () => {
-    const asked = step(opened(), wanted).state
+    const asked = opened()
     expect(step(asked, older(1, { outcome: 'denied' })).state).toMatchObject({
       kind: 'unavailable',
     })

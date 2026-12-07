@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { BlockId } from '@omne-harness/content-block'
 import {
   loopCallAction,
@@ -9,12 +10,14 @@ import {
   type ActionToolCall,
   type AgentExecutionId,
   type ConsumerRef,
+  type ExecutionRevision,
   type LoopData,
   type LoopEffectTarget,
   type LoopNamedCall,
   type LoopRecordView,
 } from '@omne-harness/agent-contract'
 import type { Outcome } from '@omne-harness/operation-result'
+import { canonical } from '../canonical.ts'
 import { AGENT_OWNER } from '../identities.ts'
 import { isRecord, requestOf } from './loop-request.ts'
 
@@ -41,6 +44,17 @@ export const loopLive = (call: number): ActionId =>
 
 export const loopDetached = (call: number): ActionId =>
   minted(loopDetachAction(call), `the action of call ${call}, not waited for`)
+
+export function keptRequestIdentity(
+  execution: AgentExecutionId,
+  action: ActionId,
+  at: ExecutionRevision,
+  kept: unknown,
+  kind: 'request' | 'allowed',
+): string {
+  const held = createHash('sha256').update(canonical(kept)).digest('hex').slice(0, 32)
+  return `${execution}/${action}/${at}/${held}/${kind}`
+}
 
 export const loopConsumer = (execution: AgentExecutionId, action: ActionId): ConsumerRef => ({
   owner: AGENT_OWNER,

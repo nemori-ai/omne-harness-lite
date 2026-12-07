@@ -14,7 +14,9 @@ export type SavedModelSelection = Readonly<{
   basis: DurableEvidence
 }>
 /** The loop a session is created with: its name, and the judgment by which it fits the definition of the session. */
-export type SavedLoopSelection = Readonly<{ name: string; basis: DurableEvidence }>
+export type SavedLoopSelection =
+  | Readonly<{ name: string; basis: DurableEvidence }>
+  | Readonly<{ digest: string; basis: DurableEvidence }>
 export type SessionModelSelection = Readonly<{
   selection: SavedModelSelection
   revision: SessionRevision

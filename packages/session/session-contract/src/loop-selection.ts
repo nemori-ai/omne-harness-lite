@@ -1,9 +1,74 @@
+import type { JsonValue } from '@omne-harness/json-text'
+import { completeEvidence } from './decision-support.ts'
+import { digestOf } from './operations.ts'
+import type { SessionCreation } from './values.ts'
 import type { DeclarationChange, WorkSnapshot } from './values.ts'
 
 type LoopChange = Extract<DeclarationChange, { kind: 'loop' }>
 
-/** The loop definition a session has selected: its last selection, a cleared one included; before any, the loop it was created with; null when none. */
-export function loopSelection(snapshot: Pick<WorkSnapshot, 'changes' | 'creation'>): string | null {
+export type SessionLoopSelection =
+  | Readonly<{ kind: 'none' }>
+  | Readonly<{ kind: 'named'; name: string }>
+  | Readonly<{ kind: 'graph'; digest: string }>
+
+const NONE: SessionLoopSelection = Object.freeze({ kind: 'none' })
+
+/** The loop a session runs: its last selection, a cleared one included; before any, the loop it was created with, a graph handed in by its digest. */
+export function loopSelection(
+  snapshot: Pick<WorkSnapshot, 'changes' | 'creation'>,
+): SessionLoopSelection {
   const last = snapshot.changes?.findLast((change): change is LoopChange => change.kind === 'loop')
-  return last === undefined ? (snapshot.creation.initialLoop?.name ?? null) : last.name
+  if (last !== undefined) return last.name === null ? NONE : { kind: 'named', name: last.name }
+  const initial = snapshot.creation.initialLoop
+  if (initial === undefined) return NONE
+  return 'digest' in initial
+    ? { kind: 'graph', digest: initial.digest }
+    : { kind: 'named', name: initial.name }
+}
+
+/** The selection as one text: the name, the digest of the graph, or null for none. */
+export function loopSelectionText(selection: SessionLoopSelection): string | null {
+  switch (selection.kind) {
+    case 'none':
+      return null
+    case 'named':
+      return selection.name
+    case 'graph':
+      return selection.digest
+  }
+}
+
+export const loopGraphDigest = (graph: JsonValue): string => `sha256:${digestOf(graph)}`
+
+type Problem = Readonly<{ field: string; reason: string }> | null
+const problem = (field: string, reason: string): Problem => ({ field, reason })
+
+/** What a creation records of its loop: a name or a digest, either with the judgment that let it in. */
+export function initialLoopProblem(loop: SessionCreation['initialLoop']): Problem {
+  if (loop === undefined) return null
+  if ('digest' in loop) {
+    if ('name' in loop) return problem('creation.initialLoop', 'both a name and a graph')
+    return loop.digest && completeEvidence(loop.basis)
+      ? null
+      : problem('creation.initialLoop', 'empty digest or incomplete evidence')
+  }
+  return loop.name && completeEvidence(loop.basis)
+    ? null
+    : problem('creation.initialLoop', 'empty name or incomplete evidence')
+}
+
+/** At intake: a graph comes with a creation exactly when its loop is one by digest, and it is that graph. */
+export function handedGraphProblem(
+  loop: SessionCreation['initialLoop'],
+  graph: JsonValue | undefined,
+): Problem {
+  const digest = loop !== undefined && 'digest' in loop ? loop.digest : null
+  if (digest === null)
+    return graph === undefined
+      ? null
+      : problem('loopGraph', 'no loop of the creation names the graph')
+  if (graph === undefined) return problem('loopGraph', 'the graph the loop names is not handed in')
+  return loopGraphDigest(graph) === digest
+    ? null
+    : problem('loopGraph', 'the graph differs from its digest')
 }

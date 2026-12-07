@@ -57,6 +57,7 @@ import {
   CHECKPOINT_STATE_KEY,
   WAIT_REQUEST_KEY,
 } from './ledger-store.ts'
+import { giveBack, owedAfterLeaving } from './ledger-release-plan.ts'
 
 export function queueKeyOf(request: FixedToolRequest): string {
   const { scope } = request
@@ -514,10 +515,11 @@ function decideResumePrepared(
     return reply(invalid('preparation', 'not-the-current-preparation'))
   const state = nextState(record, body, mint.revision)
   const environment = { preparation: command.preparation.operation, resources: command.resources }
+  const retired = owedAfterLeaving(snapshot, record)
   return {
     kind: 'commit',
     writes: [
-      put({ kind: 'call', call: { ...record, state, environment } }),
+      put({ kind: 'call', call: { ...record, state, environment, retired } }),
       put(operationRecord(command, { kind: 'prepared', state }, mint)),
       ...deleteTasks(snapshot, ['prepare']),
     ],
@@ -729,6 +731,8 @@ function unstartedWrites(
       ? [put({ kind: 'task', task: queueTask(command.operation, state.source) })]
       : []
   const startRejection = rejection ?? record.startRejection
+  const given = giveBack(snapshot, record, mint)
+  if ('failure' in given) return reply(given)
   return {
     kind: 'commit',
     writes: [
@@ -737,6 +741,7 @@ function unstartedWrites(
       ...deleteTasks(snapshot, ['queue', 'prepare', 'start']),
       ...dropSuspensionContent(snapshot),
       ...queue,
+      ...given.ok,
     ],
     value: state,
   }

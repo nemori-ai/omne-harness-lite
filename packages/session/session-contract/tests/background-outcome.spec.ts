@@ -380,6 +380,22 @@ describe('the background outcome totalization', () => {
     })
   })
 
+  it('a session that runs its starting input only keeps what comes back once that run has ended (C306)', async () => {
+    const { c, snapshot } = await placed()
+    const once = { ...snapshot, creation: { ...snapshot.creation, once: true as const } }
+    expect(judgeBackgroundOutcome({ ...once, run: { kind: 'none' } }, c.consumption)).toEqual({
+      kind: 'kept',
+      reason: 'once',
+    })
+    expect(judgeBackgroundOutcome(once, c.consumption)).toMatchObject({ kind: 'input' })
+    expect(
+      judgeBackgroundOutcome({ ...snapshot, run: { kind: 'none' } }, c.consumption),
+    ).toMatchObject({
+      kind: 'input',
+      destination: 'next-run',
+    })
+  })
+
   it('a stopped call still becomes an input, carrying its stop; a stop of another call does not', async () => {
     const { c, snapshot } = await placed()
     const stop = { initiator: 'user', reason: 'too slow', operation: operationId('stop') } as const

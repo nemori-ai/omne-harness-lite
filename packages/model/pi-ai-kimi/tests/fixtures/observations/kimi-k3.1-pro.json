@@ -844,6 +844,25 @@
           "audio_tokens": 0
         }
       }
+    },
+    "body-31.3mb": {
+      "status": 200,
+      "requestSha256": "d0ce427dce43aea47f564588b5d240446880aefc56ac0b849b0108d47ab13c08",
+      "responseSha256": "551aacdc84b0c673c510fc9bf1c21c5b3d3c2cfe7065e268bfa048ac9bf9d2ad",
+      "requestBytes": 31287624,
+      "images": 9,
+      "imageBase64Bytes": 31286604,
+      "requestId": "gen-1796649734-ehxwSeJ7dsyNWAf2DcXp",
+      "provider": "Moonshot AI"
+    },
+    "body-31.6mb": {
+      "status": 413,
+      "requestSha256": "be0502c31e43058bd256d765e8a625c663e22d599ff8c131db86120c449c54eb",
+      "responseSha256": "10f761aa143f2fc61d60ec83611406beea10f688bca876f64ad3a039c06d0e53",
+      "requestBytes": 31589832,
+      "images": 9,
+      "imageBase64Bytes": 31588812,
+      "error": "Downloaded image content cannot exceed 30MB"
     }
   }
 }

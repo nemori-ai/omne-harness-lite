@@ -1,3 +1,4 @@
+import type { ContentBlock } from '@omne-harness/content-block'
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
 import type { LlmModelRequest } from '@omne-harness/model-contract'
 import { describe, expect, it } from 'vitest'
@@ -13,7 +14,6 @@ import {
   fixedRequest,
   imageBlock,
   message,
-  PICTURE,
   PICTURE_BYTES,
   pictureBlock,
   pictureRead,
@@ -265,7 +265,7 @@ describe('encode: what the projection leaves out or moves', () => {
         media: [],
         declaration: request.declarations[0],
         resent: [],
-        omitted: [PICTURE],
+        omitted: new Set(request.messages.flatMap(each => each.blocks as readonly ContentBlock[])),
       })
       expect((body(outcome).input as { content?: unknown }[]).at(-1)?.content).toEqual([
         { type: 'input_text', text: MEDIA_OMITTED_TEXT },

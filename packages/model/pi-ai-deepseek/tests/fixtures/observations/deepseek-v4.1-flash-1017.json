@@ -1048,6 +1048,25 @@
         "reasoning.text:unknown"
       ],
       "answer": "Left color: Red\nRight color: Blue"
+    },
+    "images-30": {
+      "status": 200,
+      "requestSha256": "f10d892caca394246a83c88b90ec4258c8e707f331a2bd8118f7eaac8c74e41b",
+      "responseSha256": "4386f40ed948639c1a0b6b96537c6a93cea339711ece96f8d18e0c31bcc74a99",
+      "requestBytes": 8028,
+      "images": 30,
+      "imageBase64Bytes": 5280,
+      "requestId": "gen-1796649696-5V7P3sZxDT6vlofeQI7D",
+      "provider": "DeepInfra"
+    },
+    "images-31": {
+      "status": 404,
+      "requestSha256": "4dc1125b8c007f5452adc1d6a031deaeafc3fe2e4da3c8ef1e1dfb29215f78aa",
+      "responseSha256": "254cc4aef2e91b89efde351d4b62506d0e8ae01de3eb54fee95c1530e345b134",
+      "requestBytes": 8286,
+      "images": 31,
+      "imageBase64Bytes": 5456,
+      "error": "No endpoints found for deepseek/deepseek-v4.1-flash-1017. Every candidate endpoint was removed during routing: Filter by Image Support removed sail-research/fp4"
     }
   },
   "coldCalibration": {

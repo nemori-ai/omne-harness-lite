@@ -787,6 +787,9 @@ importers:
       '@omne-harness/agent-host-local':
         specifier: workspace:*
         version: link:../../packages/agent/agent-host-local
+      '@omne-harness/agent-protocol':
+        specifier: workspace:*
+        version: link:../../packages/agent/agent-protocol
       '@omne-harness/agent-tools':
         specifier: workspace:*
         version: link:../../packages/agent/agent-tools
@@ -811,6 +814,9 @@ importers:
       '@omne-harness/assets-local':
         specifier: workspace:*
         version: link:../../packages/assets/assets-local
+      '@omne-harness/assets-protocol':
+        specifier: workspace:*
+        version: link:../../packages/assets/assets-protocol
       '@omne-harness/assets-tools':
         specifier: workspace:*
         version: link:../../packages/assets/assets-tools
@@ -841,6 +847,9 @@ importers:
       '@omne-harness/calendar-tools':
         specifier: workspace:*
         version: link:../../packages/calendar/calendar-tools
+      '@omne-harness/call-account':
+        specifier: workspace:*
+        version: link:../../packages/common/call-account
       '@omne-harness/canvas-access':
         specifier: workspace:*
         version: link:../../packages/canvas/canvas-access
@@ -856,9 +865,15 @@ importers:
       '@omne-harness/canvas-local':
         specifier: workspace:*
         version: link:../../packages/canvas/canvas-local
+      '@omne-harness/canvas-protocol':
+        specifier: workspace:*
+        version: link:../../packages/canvas/canvas-protocol
       '@omne-harness/canvas-tools':
         specifier: workspace:*
         version: link:../../packages/canvas/canvas-tools
+      '@omne-harness/content-block':
+        specifier: workspace:*
+        version: link:../../packages/common/content-block
       '@omne-harness/context-compaction':
         specifier: workspace:*
         version: link:../../packages/context/context-compaction
@@ -898,6 +913,9 @@ importers:
       '@omne-harness/drb-local':
         specifier: workspace:*
         version: link:../../packages/drb/drb-local
+      '@omne-harness/drb-protocol':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-protocol
       '@omne-harness/drb-tools':
         specifier: workspace:*
         version: link:../../packages/drb/drb-tools
@@ -949,6 +967,9 @@ importers:
       '@omne-harness/goal-local':
         specifier: workspace:*
         version: link:../../packages/goal/goal-local
+      '@omne-harness/goal-protocol':
+        specifier: workspace:*
+        version: link:../../packages/goal/goal-protocol
       '@omne-harness/goal-session':
         specifier: workspace:*
         version: link:../../packages/goal/goal-session
@@ -970,6 +991,9 @@ importers:
       '@omne-harness/human-intervention-local':
         specifier: workspace:*
         version: link:../../packages/human-intervention/human-intervention-local
+      '@omne-harness/human-intervention-protocol':
+        specifier: workspace:*
+        version: link:../../packages/human-intervention/human-intervention-protocol
       '@omne-harness/human-intervention-tool':
         specifier: workspace:*
         version: link:../../packages/human-intervention/human-intervention-tool
@@ -979,6 +1003,9 @@ importers:
       '@omne-harness/identity-access':
         specifier: workspace:*
         version: link:../../packages/identity/identity-access
+      '@omne-harness/identity-protocol':
+        specifier: workspace:*
+        version: link:../../packages/identity/identity-protocol
       '@omne-harness/identity-sql':
         specifier: workspace:*
         version: link:../../packages/identity/identity-sql
@@ -1036,6 +1063,9 @@ importers:
       '@omne-harness/mcp-host-local':
         specifier: workspace:*
         version: link:../../packages/mcp/mcp-host-local
+      '@omne-harness/mcp-protocol':
+        specifier: workspace:*
+        version: link:../../packages/mcp/mcp-protocol
       '@omne-harness/mcp-storage-sql':
         specifier: workspace:*
         version: link:../../packages/mcp/mcp-storage-sql
@@ -1078,6 +1108,9 @@ importers:
       '@omne-harness/message':
         specifier: workspace:*
         version: link:../../packages/common/message
+      '@omne-harness/modality':
+        specifier: workspace:*
+        version: link:../../packages/common/modality
       '@omne-harness/model':
         specifier: workspace:*
         version: link:../../packages/model/model
@@ -1093,6 +1126,9 @@ importers:
       '@omne-harness/model-host-local':
         specifier: workspace:*
         version: link:../../packages/model/model-host-local
+      '@omne-harness/model-protocol':
+        specifier: workspace:*
+        version: link:../../packages/model/model-protocol
       '@omne-harness/model-storage-sql':
         specifier: workspace:*
         version: link:../../packages/model/model-storage-sql
@@ -1114,6 +1150,9 @@ importers:
       '@omne-harness/notification-local':
         specifier: workspace:*
         version: link:../../packages/notification/notification-local
+      '@omne-harness/notification-protocol':
+        specifier: workspace:*
+        version: link:../../packages/notification/notification-protocol
       '@omne-harness/notification-session':
         specifier: workspace:*
         version: link:../../packages/notification/notification-session
@@ -1126,6 +1165,9 @@ importers:
       '@omne-harness/page-bundle-access':
         specifier: workspace:*
         version: link:../../packages/assembly/page-bundle-access
+      '@omne-harness/page-bundle-protocol':
+        specifier: workspace:*
+        version: link:../../packages/assembly/page-bundle-protocol
       '@omne-harness/permissions':
         specifier: workspace:*
         version: link:../../packages/assets/permissions
@@ -1270,9 +1312,15 @@ importers:
       '@omne-harness/session-diagnostics-access':
         specifier: workspace:*
         version: link:../../packages/session/session-diagnostics-access
+      '@omne-harness/session-diagnostics-protocol':
+        specifier: workspace:*
+        version: link:../../packages/session/session-diagnostics-protocol
       '@omne-harness/session-observation':
         specifier: workspace:*
         version: link:../../packages/session/session-observation
+      '@omne-harness/session-protocol':
+        specifier: workspace:*
+        version: link:../../packages/session/session-protocol
       '@omne-harness/session-search':
         specifier: workspace:*
         version: link:../../packages/session/session-search
@@ -1330,6 +1378,9 @@ importers:
       '@omne-harness/static-scope-holder':
         specifier: workspace:*
         version: link:../../packages/context/static-scope-holder
+      '@omne-harness/stream-arrival':
+        specifier: workspace:*
+        version: link:../../packages/common/stream-arrival
       '@omne-harness/telemetry-contract':
         specifier: workspace:*
         version: link:../../packages/telemetry/telemetry-contract
@@ -1366,6 +1417,9 @@ importers:
       '@omne-harness/tool-host-local':
         specifier: workspace:*
         version: link:../../packages/tool/tool-host-local
+      '@omne-harness/tool-protocol':
+        specifier: workspace:*
+        version: link:../../packages/tool/tool-protocol
       '@omne-harness/tool-storage-sql':
         specifier: workspace:*
         version: link:../../packages/tool/tool-storage-sql
@@ -1378,9 +1432,15 @@ importers:
       '@omne-harness/usage-adapters':
         specifier: workspace:*
         version: link:../../packages/usage/usage-adapters
+      '@omne-harness/usage-contract':
+        specifier: workspace:*
+        version: link:../../packages/usage/usage-contract
       '@omne-harness/usage-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/usage/usage-cordis-contract
+      '@omne-harness/usage-protocol':
+        specifier: workspace:*
+        version: link:../../packages/usage/usage-protocol
       '@omne-harness/utc-instant':
         specifier: workspace:*
         version: link:../../packages/common/utc-instant
@@ -1411,6 +1471,9 @@ importers:
       '@omne-harness/workspace-local':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-local
+      '@omne-harness/workspace-protocol':
+        specifier: workspace:*
+        version: link:../../packages/workspace/workspace-protocol
       '@omne-harness/workspace-tools':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-tools
@@ -1427,54 +1490,15 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.4.0
-      '@omne-harness/agent-protocol':
-        specifier: workspace:*
-        version: link:../../packages/agent/agent-protocol
-      '@omne-harness/assets-protocol':
-        specifier: workspace:*
-        version: link:../../packages/assets/assets-protocol
       '@omne-harness/cli':
         specifier: workspace:*
         version: link:../cli
-      '@omne-harness/content-block':
-        specifier: workspace:*
-        version: link:../../packages/common/content-block
       '@omne-harness/drb':
         specifier: workspace:*
         version: link:../../packages/drb/drb
-      '@omne-harness/drb-protocol':
-        specifier: workspace:*
-        version: link:../../packages/drb/drb-protocol
-      '@omne-harness/goal-protocol':
-        specifier: workspace:*
-        version: link:../../packages/goal/goal-protocol
-      '@omne-harness/human-intervention-protocol':
-        specifier: workspace:*
-        version: link:../../packages/human-intervention/human-intervention-protocol
-      '@omne-harness/identity-protocol':
-        specifier: workspace:*
-        version: link:../../packages/identity/identity-protocol
-      '@omne-harness/mcp-protocol':
-        specifier: workspace:*
-        version: link:../../packages/mcp/mcp-protocol
-      '@omne-harness/model-protocol':
-        specifier: workspace:*
-        version: link:../../packages/model/model-protocol
-      '@omne-harness/page-bundle-protocol':
-        specifier: workspace:*
-        version: link:../../packages/assembly/page-bundle-protocol
       '@omne-harness/sdk':
         specifier: workspace:*
         version: link:../../packages/access/sdk
-      '@omne-harness/session-diagnostics-protocol':
-        specifier: workspace:*
-        version: link:../../packages/session/session-diagnostics-protocol
-      '@omne-harness/session-protocol':
-        specifier: workspace:*
-        version: link:../../packages/session/session-protocol
-      '@omne-harness/usage-contract':
-        specifier: workspace:*
-        version: link:../../packages/usage/usage-contract
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -3685,6 +3709,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
+      '@omne-harness/assets':
+        specifier: workspace:*
+        version: link:../../assets/assets
       '@omne-harness/dispatch-contract':
         specifier: workspace:*
         version: link:../dispatch-contract
@@ -3819,6 +3846,9 @@ importers:
 
   packages/dispatch/dispatch-tools:
     dependencies:
+      '@omne-harness/agent-contract':
+        specifier: workspace:*
+        version: link:../../agent/agent-contract
       '@omne-harness/dispatch-contract':
         specifier: workspace:*
         version: link:../dispatch-contract
@@ -9151,6 +9181,9 @@ importers:
       '@typescript/typescript6':
         specifier: 'catalog:'
         version: 6.0.2
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

@@ -1,0 +1,285 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "I'm counting the num"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "bers below"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 100 that"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " are divisible by 3 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "or by 7 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "but not by"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " both: 33 by"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 3, 14 by "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "7, 4 by 21"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": ", so 33 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "+ 14 −"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 2×"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "4 = 39. That"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "'s odd, so it goes"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " to Lima."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\n\n"
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "text"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "Div"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "isible by 3: 33"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "; by 7: 14;"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " by 21: 4."
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " Count ="
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " 33 + 14 −"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " 2·4 = 39"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": ", which is odd →"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " Lima."
+  },
+  {
+    "kind": "block-open",
+    "index": "2",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "2",
+    "delta": "{\"city\": \"Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "2",
+    "delta": "\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "I'm counting the numbers below 100 that are divisible by 3 or by 7 but not by both: 33 by 3, 14 by 7, 4 by 21, so 33 + 14 − 2×4 = 39. That's odd, so it goes to Lima.\n\n"
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "text",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "Divisible by 3: 33; by 7: 14; by 21: 4. Count = 33 + 14 − 2·4 = 39, which is odd → Lima."
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "tool_call",
+      "id": "b2",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "toolu_013aNEB6PHCd95XfKh5iM1GX",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "3",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b3",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "[{\"signature\":\"CAQSvQYKEAgUGAI4AUIIdGhpbmtpbmcSDKyEytNBqXWdJE/uwxoMK3mD3mMXmWSH+FC+IjAw5q7wMRf5YkX9L/fGPSBDekHC/7ocdYg1aVk10Bd5SRuy/ISNbML0n0G2aC2ocpQq2gWBs+tDj0wt7WEVb5DXoPNt7UcuE8ZQbvI3tq7/GdAi9q2i8Pt4l5eDyjBmUixO9G7UW7uePNMgoSLKx1zYOGgQGqWucZUXuHWFBgA4+CJrFAhETuc2Hl1YC6TyPFt+kpBmxzQ0NMsJ+D98+XR3CLG9hqSFYw4q9Q5zy6dns+bxQZHFOD7BAEKfCUJ1/nTvzKUtMkk1l0JQk9ZN+kreqaCrA/ykWg5kl5k2O5nnZW/bjIbNxPMBHgf59X+yG24hb1CBXHOaYQWdb8hDE0Fu3XFWlOrBdChzt53dLIaHV6i6Q8xmWiNwpD0Vev66OYKMnQkteQ/8B85zQilXkKwdWwvnjtHX9RvyK7ijg5fLZWuIEHwnt/NoR7rrl9zX2kgy3nhGS9r8XzQVrcLinHZ7RSU12z991qJ+QAIg0TmMqFjOtTXkEv/uLNrDBmm1d5cvQee8eQzz/D3T9RLYySnYjZUOPZN+sdxSBH8dpYqp+2AWJLW3+kzvb+eCxzUZBX5ojdsYtH+TIRQb/C2ABqcE3QIt7m86Iar8LmRs41V/cPKjpAoP8XcMnZ/npitIuC2X2KPKRYXGeWg24zZcEeuX7AfoC2t7spMaqIK0re2wlNQx6TzThCxJOj+JoDF/xq+RZTr2wJmomughLahtEEGmaBf/dIJst16/jjEVMCOA7d5RQHSMGBE18ppyxb1m6cZ7bWBRiA38MVNPuYu5D/JWKKtwrI5J0qkj3+Xi0RPIM8WoMp65MMbrUxRmM3vn0Hp9B8AfKFuvNpmL7mrOUDepi5QRj35fmMdLThkIjzFUX91g4TFnS2EAPJObPYDTaKc6fozcqR+Mg2cDw1X0PUuZvhNwGPoVbJ1h63s70fuaQiFjM1TzURNKOHWb1Fc+Nsm8UGWIUaKBqk5KIeB8FlUVr4yGUqVpdGfQjascPPbpm3VvfQbZbwgpn9y3ySu3lKuS9TjGHJYkcaaxBrchGAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1mYWJsZS01LjEtMjAyNjA4MzF8YW50aHJvcGljIn0\",\"thinking\":\"I'm counting the numbers below 100 that are divisible by 3 or by 7 but not by both: 33 by 3, 14 by 7, 4 by 21, so 33 + 14 − 2×4 = 39. That's odd, so it goes to Lima.\\n\\n\",\"type\":\"thinking\"}]",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "445",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "182",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "77",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.01355",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Anthropic",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

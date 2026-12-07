@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { isDeepStrictEqual } from 'node:util'
 import type {
   AccessIdentity,
+  CallerTokens,
   LoginIdentity,
   LoginResult,
 } from '@omne-harness/access-cordis-contract'
@@ -51,6 +52,7 @@ import { watchCall, type CallWatch, type Interruption } from './watch.ts'
 export type PipelineAccess = Readonly<{
   registry: RegistryForPipeline
   identity: AccessIdentity
+  callerTokens: CallerTokens
   graceMs: number
   tenantScope?: (tenant: string) => Scope
   frameQueueBytes: number

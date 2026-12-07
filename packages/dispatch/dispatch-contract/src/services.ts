@@ -35,19 +35,28 @@ export type CallContext = Readonly<{
 
 const text = z.string().min(1).max(TEXT_CEILING)
 
-export const dispatchRequestSchema = z
+const callSchema = z.string().min(1).max(400)
+
+const ordinaryRequest = z
   .strictObject({
-    mode: modeSchema,
+    mode: modeSchema.exclude(['workflow']),
     agent: z.string().min(1).max(200),
     instruction: text,
     /** The shape the dispatcher hopes the report has. Handed over and echoed, never checked. */
     expectation: z.string().max(4000).nullable().optional(),
     shape: reportShapeSchema.nullable().optional(),
     /** The reference of the dispatching call: the identity of this request, and where its wait is. */
-    call: z.string().min(1).max(400),
+    call: callSchema,
     loop: loopNameSchema.nullable().optional(),
   })
   .readonly()
+const workflow = { mode: z.literal('workflow'), instruction: text, call: callSchema }
+
+export const dispatchRequestSchema = z.union([
+  ordinaryRequest,
+  z.strictObject({ ...workflow, graph: z.json() }).readonly(),
+  z.strictObject({ ...workflow, definition: loopNameSchema }).readonly(),
+])
 export type DispatchRequest = z.infer<typeof dispatchRequestSchema>
 
 export const messageRequestSchema = z
@@ -90,10 +99,12 @@ export interface Dispatching {
   ): Promise<Outcome<readonly Dispatch[], 'not-permitted'>>
 }
 
+export type CallClosing = 'withdrawn' | 'stopped' | 'ended'
+
 /** What the provider and the adapters drive: nothing here is asked by an agent. */
 export interface DispatchReconciling {
   advance(tenant: TenantId, id: DispatchId): Promise<void>
   reconcile(tenant: TenantId): Promise<'done' | 'unavailable'>
   dispatcherArchived(tenant: TenantId, dispatcher: SessionRef): Promise<'done' | 'unavailable'>
-  callWithdrawn(tenant: TenantId, id: DispatchId): Promise<'done' | 'unavailable'>
+  callClosed(tenant: TenantId, call: string, how: CallClosing): Promise<'done' | 'unavailable'>
 }

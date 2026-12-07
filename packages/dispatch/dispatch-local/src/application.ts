@@ -108,7 +108,7 @@ export async function createDispatchLocalApplication(
     limits: { maxOpen: policy.maxOpen },
     hints: { wake },
   })
-  const { advance, reconcile: settle, dispatcherArchived, callWithdrawn, ...dispatching } = registry
+  const { advance, reconcile: settle, dispatcherArchived, callClosed, ...dispatching } = registry
   const reconcile: typeof settle = async tenant => ((await owns(tenant)) ? settle(tenant) : 'done')
 
   async function scan(): Promise<void> {
@@ -134,7 +134,7 @@ export async function createDispatchLocalApplication(
     reconciling: {
       advance: (tenant, id) =>
         lifetime.stopping ? Promise.resolve() : lifetime.track(advance(tenant, id)),
-      ...guarded({ reconcile, dispatcherArchived, callWithdrawn }, lifetime, 'unavailable'),
+      ...guarded({ reconcile, dispatcherArchived, callClosed }, lifetime, 'unavailable'),
     },
     scan,
     close() {

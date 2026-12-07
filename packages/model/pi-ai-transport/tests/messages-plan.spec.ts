@@ -306,7 +306,7 @@ describe('encode: the body around the conversation', () => {
 
   it('sends a request with nothing the model sees unmarked for the cache; media nothing refers to change nothing', () => {
     const record = messagesRecord({
-      wire: { ...messagesRecord().wire, cache: { kind: 'last-message', ttl: '5m' } },
+      wire: { ...messagesRecord().wire, cache: { kind: 'explicit', ttl: '5m' } },
     })
     const request = fixedRequest(record, {
       messages: [message('u1', 'user', [textBlock('b1', 'hidden', false)])],

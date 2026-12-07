@@ -1,5 +1,10 @@
-import type { ContentReference } from '@omne-harness/content-block'
-import { mediaPending, mediaRead, nativeParsing, type MediaView } from '../media.ts'
+import {
+  mediaPlanned,
+  mediaRead,
+  nativeParsing,
+  type MediaView,
+  type OmittedBlocks,
+} from '../media.ts'
 import { sealJson, type JsonValue } from '@omne-harness/json-text'
 import type {
   Adoption,
@@ -215,7 +220,7 @@ export function planResponses(
   const declared = declaredParameters(context, input)
   if (!('ok' in declared)) return declared
   const { declaration, parameters } = declared.ok
-  const media = mediaPending()
+  const media = mediaPlanned(assembled, context.images)
   const projection = projectResponses({
     record: context.record,
     adapter: context.adapter,
@@ -248,7 +253,7 @@ export function encodeResponses(
     media: readonly PiMaterializedMedia[]
     declaration: ReplayDeclaration
     resent: TransportDispatch['resent']
-    omitted?: readonly ContentReference[]
+    omitted?: OmittedBlocks
   }>,
 ): Outcome<
   Readonly<{

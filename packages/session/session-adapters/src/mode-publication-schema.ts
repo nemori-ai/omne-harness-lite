@@ -26,6 +26,7 @@ const interaction = z
   .strictObject({
     attendance: z.enum(['attended', 'unattended']),
     child: z.boolean(),
+    deepest: z.boolean(),
     humanInteraction: z.boolean(),
     source: evidence,
     translation: adoption,
@@ -66,7 +67,7 @@ export type SessionModesPublication = z.infer<typeof sessionModesPublicationSche
 export const SESSION_MODES_PUBLICATION: Adoption = Object.freeze({
   owner: '@omne-harness/session-adapters',
   name: 'session.modes-publication',
-  revision: '2',
+  revision: '3',
   digest: `sha256:${createHash('sha256')
     .update(JSON.stringify(z.toJSONSchema(sessionModesPublicationSchema)))
     .digest('hex')}`,

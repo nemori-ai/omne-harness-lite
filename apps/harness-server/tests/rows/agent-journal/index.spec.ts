@@ -62,6 +62,7 @@ describe('the agent-journal row: declaration', () => {
           'agentCompactionInputs',
           'agentJournal',
           'agentLoopJournal',
+          'agentLoopGraphs',
           'agentJournalEntries',
           'agentMaterials',
           'agentReceivedCommits',

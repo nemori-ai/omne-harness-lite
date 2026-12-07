@@ -154,7 +154,7 @@ describe('messages between agents on the release tree', () => {
         const chained = await outcomesOf(tree, top, 1)
         expect(chained).toContain('done Agents dispatch')
         expect(chained).toMatch(
-          /"report":"one heard: too-deep: this session is at the deepest layer/u,
+          /"report":"one heard: too-deep: there is no room below this session for this work/u,
         )
         const registry = await registryAs(tree, top)
         const [first] = await registry.made()

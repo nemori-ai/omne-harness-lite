@@ -134,7 +134,7 @@ async function world() {
     release: () => releaseOf(fixture.root),
     operatorSettings: () => ({}),
     interaction: async () =>
-      succeed({ attendance: 'attended', humanInteraction: true, child: false }),
+      succeed({ attendance: 'attended', humanInteraction: true, child: false, deepest: false }),
     workingDirectory: async () =>
       succeed({ state: 'default', directory: '/srv/default', files: {} }),
   }
@@ -746,7 +746,7 @@ const ASK = JSON.stringify({
 describe('the meta-capability host: Ask runs only while the session lets the model ask a person', () => {
   type Interaction = Readonly<{ humanInteraction: boolean }> | null
   const facts = (value: NonNullable<Interaction>) =>
-    ({ attendance: 'attended', child: false, ...value }) as const
+    ({ attendance: 'attended', child: false, deepest: false, ...value }) as const
 
   async function hosted(interaction: () => Interaction) {
     const { ports, principalA } = await world()

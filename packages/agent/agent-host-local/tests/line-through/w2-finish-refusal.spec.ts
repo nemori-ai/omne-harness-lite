@@ -76,7 +76,11 @@ it('waits on Session pending input without replacing the completion candidate', 
     expect(w.modelCalls).toHaveLength(2)
     const ended = w.endedRuns().at(-1)
     expect(ended?.execution).toBe(active)
-    expect(await w.runEnd(ended!.run)).toEqual({ conclusion: 'complete', failure: null })
+    expect(await w.runEnd(ended!.run)).toEqual({
+      conclusion: 'complete',
+      failure: null,
+      standing: expect.any(Object),
+    })
     expect(ok(await w.probe.readWork(intakeAccess)).pending).toHaveLength(0)
     expect(await w.runEnd(failedEnd.run)).toMatchObject({ conclusion: 'fail' })
   } finally {

@@ -1,8 +1,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type {
+  CallerToKeep,
   CredentialedCall,
   InProcessAnswer,
   InProcessCall,
+  KeptCaller,
 } from '@omne-harness/access-cordis-contract'
 import {
   LOOPBACK_ADDRESS,
@@ -15,7 +17,11 @@ import {
 import { accessContribution } from './availability/availability.ts'
 import type { RegistryForEntry } from './registry/registry.ts'
 import { writeBare } from './pipeline/answer.ts'
-import { createCredentialCalls, createInProcessCalls } from './pipeline/in-process.ts'
+import {
+  createCallerKeeping,
+  createCredentialCalls,
+  createInProcessCalls,
+} from './pipeline/in-process.ts'
 import {
   createPipeline,
   type PipelineAccess,
@@ -33,12 +39,14 @@ export interface ServerEntry {
   start(): Promise<Listening>
   stop(): Promise<void>
   call(input: InProcessCall): Promise<InProcessAnswer>
-  callWithProof(input: CredentialedCall): Promise<InProcessAnswer>
+  callWithToken(input: CredentialedCall): Promise<InProcessAnswer>
+  keepCaller(input: CallerToKeep): Promise<KeptCaller>
 }
 
 const UNAVAILABLE: InProcessAnswer = { kind: 'not-executed', reason: 'unavailable' }
+const NOT_KEPT: KeptCaller = { outcome: 'basis-unavailable' }
 
-/** The two ways of doing an operation inside the server: for a login found again, or on a login proof. */
+/** The two ways of doing an operation inside the server, for a login found again or on a caller token, and the sealing of a caller into a token. */
 function inProcessOf(access: ServerEntryAccess | undefined, config: ServerEntryConfig) {
   if (access === undefined) return undefined
   const limits = {
@@ -48,7 +56,8 @@ function inProcessOf(access: ServerEntryAccess | undefined, config: ServerEntryC
   }
   return {
     call: createInProcessCalls(access, limits),
-    withProof: createCredentialCalls(access, limits),
+    withToken: createCredentialCalls(access, limits),
+    keep: createCallerKeeping(access),
   }
 }
 
@@ -151,8 +160,9 @@ export function createServerEntry(input: {
   let takeDownAccess: (() => Promise<void>) | undefined
   return {
     call: async call => (inProcess === undefined ? UNAVAILABLE : inProcess.call(call)),
-    callWithProof: async call =>
-      inProcess === undefined ? UNAVAILABLE : inProcess.withProof(call),
+    callWithToken: async call =>
+      inProcess === undefined ? UNAVAILABLE : inProcess.withToken(call),
+    keepCaller: async caller => (inProcess === undefined ? NOT_KEPT : inProcess.keep(caller)),
     start() {
       if (listening !== undefined) return Promise.resolve(listening)
       if (config.listenAddress !== LOOPBACK_ADDRESS)

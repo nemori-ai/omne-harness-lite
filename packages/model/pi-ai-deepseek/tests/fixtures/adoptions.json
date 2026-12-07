@@ -1,7 +1,7 @@
 [
-  {"name":"deepseek/deepseek-v4.1-flash-1017","revision":"2","digest":"45ce00f2662b2c1f479aef9f6aeab50aa0b47dc7e589f2ce7eaa2d46955a121a"},
-  {"name":"deepseek/deepseek-v4.1-flash","revision":"2","digest":"f339d17ea81d0f2722b45274bc4ea60d40e3ff384424a8963ef22a67e554db6e"},
-  {"name":"deepseek/deepseek-v4-flash-vision-exp","revision":"2","digest":"3e857d329de350a3a06ea1225f530df565b12a5d804b28194899ab059128bd90"},
+  {"name":"deepseek/deepseek-v4.1-flash-1017","revision":"3","digest":"beb5a617f9a21712b2df788b0acc35e642fa5dbc0530f028694b30c69e958a6f"},
+  {"name":"deepseek/deepseek-v4.1-flash","revision":"3","digest":"d5cf773a860861d74a61f3a76e5d1ad48339d9ba29614968a729e59e393b1ae9"},
+  {"name":"deepseek/deepseek-v4-flash-vision-exp","revision":"3","digest":"b7265b0524742d36aa1cc768fbf3ce19b3bb0dc2c256510d11fe0e6dd307ef37"},
   {"name":"deepseek/deepseek-v4-pro-0813","revision":"2","digest":"850affea29e2f3b59385f1ff286cc3978fe427d08453a38066d94ca663650ad5"},
   {"name":"deepseek/deepseek-v4-flash-0731","revision":"2","digest":"197e83ce969a9706de4c67b3080fb3b1c8fc9aefe8eee8f41afe1a56584b2bdf"},
   {"name":"deepseek/deepseek-v4-pro","revision":"2","digest":"1f77a21425a50c8e3dc6569196de1c3028f050bc45254e6a6a5cebf65b79a028"},

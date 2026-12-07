@@ -105,6 +105,8 @@ function eligibility(
 ): BackgroundOutcomeJudgment {
   if (!(snapshot.backgroundPlaceholders ?? []).includes(consumption)) return { kind: 'refused' }
   if (snapshot.lifecycle === 'archived') return { kind: 'kept', reason: 'archived' }
+  if (snapshot.creation.once === true && snapshot.run.kind !== 'active')
+    return { kind: 'kept', reason: 'once' }
   const stop = backgroundRecordOf(snapshot, consumption)?.stop ?? null
   if (snapshot.run.kind === 'active') return { kind: 'input', destination: 'current-run', stop }
   if (snapshot.frozen !== null) return { kind: 'kept', reason: 'frozen' }

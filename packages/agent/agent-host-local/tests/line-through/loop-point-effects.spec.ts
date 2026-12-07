@@ -139,6 +139,7 @@ describe('after_model_call on a complete reply on the new loop (Agent SPEC 293)'
     expect(await w.runEnd(ended.run)).toEqual({
       conclusion: 'fail',
       failure: { kind: 'extension-stop' },
+      standing: expect.any(Object),
     })
     expect(w.modelCalls).toHaveLength(1)
     expect((await w.modelView()).filter(message => message.role === 'assistant')).toEqual([])

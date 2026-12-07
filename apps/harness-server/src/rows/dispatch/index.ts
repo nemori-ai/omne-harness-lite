@@ -7,9 +7,16 @@ import {
   type TenantId,
 } from '@omne-harness/dispatch-contract'
 import {
+  workflowBodyContract,
+  workflowDefinitionCategoryDisplay,
+} from '@omne-harness/agent-contract'
+import { categoryContributionPlugin } from '@omne-harness/assets-cordis-contract/cordis'
+import {
   dispatchReconcilingKey,
+  dispatchWorkflowsPoint,
   dispatchingKey,
 } from '@omne-harness/dispatch-cordis-contract/cordis'
+import { WORKFLOW_DEFINITION_RULES } from '@omne-harness/dispatch-tools'
 import { dispatchPersistenceParticipant, dispatchPolicySchema } from '@omne-harness/dispatch-local'
 import { createDispatchLocalPlugin } from '@omne-harness/dispatch-local/cordis'
 import {
@@ -34,6 +41,7 @@ import { agentDefinitionCatalogKey } from '../agent-adoptions/definition-catalog
 import { loopFactsOf } from '../agent-adoptions/loop-facts.ts'
 import type { SessionId } from '@omne-harness/session-contract'
 import { LOOP_CATEGORY } from '../agent-loops/catalog.ts'
+import { WORKFLOW_CATEGORY } from './workflows.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { DISPATCH_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
@@ -95,6 +103,17 @@ export const dispatchRow = defineRow({
     installRowGrant(ctx, DISPATCH_COMPONENT)
     const holder = dispatchHolder(ctx)
     const loopLayersOf = askerLayersOf(ctx, LOOP_CATEGORY)
+    const workflowLayersOf = askerLayersOf(ctx, WORKFLOW_CATEGORY)
+    ctx.plugin(
+      categoryContributionPlugin(
+        'workflow-definition-category',
+        {
+          contract: workflowBodyContract(WORKFLOW_DEFINITION_RULES),
+          display: workflowDefinitionCategoryDisplay(WORKFLOW_DEFINITION_RULES),
+        },
+        dispatchWorkflowsPoint,
+      ),
+    )
     const bindings = createDomainBindings<TenantId>(
       {
         storage: ctx.get(storageKey) as SqlStorage,
@@ -139,6 +158,7 @@ export const dispatchRow = defineRow({
             const asker = { principal: coordinator.ok, tenant, ...(turn === null ? {} : { turn }) }
             return loopFactsOf(ctx, asker, asks)
           },
+          tenant => workflowLayersOf({ tenant }),
         ),
       },
       clock: { now: nowOf(ctx) },

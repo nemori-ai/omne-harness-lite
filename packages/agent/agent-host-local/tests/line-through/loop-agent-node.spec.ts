@@ -16,54 +16,80 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-const ENDS = ['report', 'failed', 'withdrawn', 'blocked']
-const said = (to: string) =>
-  Object.fromEntries(ENDS.map(end => [end, { to, set: { out: `'outcome: ${end}'` } }]))
-const asking = { kind: 'agent', agent: "'helper'", instruction: "'sum it up'" }
-const single = {
-  start: 'take',
-  vars: { out: null },
-  nodes: {
-    take: { kind: 'take', exits: { taken: { to: 'ask' } } },
-    ask: { ...asking, exits: said('end') },
-    end: { kind: 'finish', reply: 'out', exits: { vetoed: { to: 'end', back: 'budget' } } },
+/** The two nodes that hand work on: each is one call of a tool, and differs in the tool, its request and the name of its good end. */
+const NODES = [
+  {
+    kind: 'agent',
+    spec: 'C208',
+    done: 'report',
+    tool: 'Agents',
+    asking: (work: string) => ({ kind: 'agent', agent: "'helper'", instruction: work }),
+    request: {
+      command: 'dispatch',
+      intent: 'delegate to helper',
+      params: { mode: 'delegate', agent: 'helper', instruction: 'sum it up' },
+    },
   },
-} as LoopData
-const racing = {
-  start: 'take',
-  vars: { out: null },
-  nodes: {
-    take: { kind: 'take', exits: { taken: { to: 'fan' } } },
-    fan: {
-      kind: 'map',
-      over: "['a', 'b']",
-      join: 'first',
-      body: {
-        start: 'ask',
-        nodes: {
-          ask: {
-            ...asking,
-            instruction: "'do ' + item",
-            exits: Object.fromEntries(ENDS.map(end => [end, { to: 'back' }])),
+  {
+    kind: 'workflow',
+    spec: 'C309',
+    done: 'result',
+    tool: 'DynamicWorkflow',
+    asking: (work: string) => ({ kind: 'workflow', name: "'triage'", input: work }),
+    request: {
+      command: 'run',
+      intent: 'run workflow triage',
+      params: { name: 'triage', input: 'sum it up' },
+    },
+  },
+] as const
+type Node = (typeof NODES)[number]
+
+const endsOf = ({ done }: Node) => [done, 'failed', 'withdrawn', 'blocked']
+const finish = { kind: 'finish', reply: 'out', exits: { vetoed: { to: 'end', back: 'budget' } } }
+const single = (node: Node) =>
+  ({
+    start: 'take',
+    vars: { out: null },
+    nodes: {
+      take: { kind: 'take', exits: { taken: { to: 'ask' } } },
+      ask: {
+        ...node.asking("'sum it up'"),
+        exits: Object.fromEntries(
+          endsOf(node).map(end => [end, { to: 'end', set: { out: `'outcome: ${end}'` } }]),
+        ),
+      },
+      end: finish,
+    },
+  }) as LoopData
+const racing = (node: Node) =>
+  ({
+    start: 'take',
+    vars: { out: null },
+    nodes: {
+      take: { kind: 'take', exits: { taken: { to: 'fan' } } },
+      fan: {
+        kind: 'map',
+        over: "['a', 'b']",
+        join: 'first',
+        body: {
+          start: 'ask',
+          nodes: {
+            ask: {
+              ...node.asking("'do ' + item"),
+              exits: Object.fromEntries(endsOf(node).map(end => [end, { to: 'back' }])),
+            },
+            back: { kind: 'return' },
           },
-          back: { kind: 'return' },
+        },
+        exits: {
+          won: { to: 'end', set: { out: "'won'" } },
+          none: { to: 'end', set: { out: "'none'" } },
         },
       },
-      exits: {
-        won: { to: 'end', set: { out: "'won'" } },
-        none: { to: 'end', set: { out: "'none'" } },
-      },
+      end: finish,
     },
-    end: { kind: 'finish', reply: 'out', exits: { vetoed: { to: 'end', back: 'budget' } } },
-  },
-} as LoopData
-
-const TOOL = { kind: 'tool', tool: 'Agents' }
-const DISPATCH = {
-  command: 'dispatch',
-  intent: 'delegate to helper',
-  params: { mode: 'delegate', agent: 'helper', instruction: 'sum it up' },
-}
+  }) as LoopData
 
 type Given = NonNullable<Parameters<typeof openLoop>[2]>
 async function ran(
@@ -78,7 +104,7 @@ async function ran(
   })
   prepare(w)
   const landed = appendedTo(w)
-  await w.createSession(`loop-agent-${name}`)
+  await w.createSession(`loop-node-${name}`)
   await w.accept('in-1', 'go')
   await w.until(() => w.endedRuns().length === 1, 20_000)
   return { w, landed, history: JSON.stringify(await w.modelView()) }
@@ -87,29 +113,35 @@ const KEPT = ['asked', 'issued', 'blocked', 'withdrawing', 'fed']
 const ofCall = (landed: readonly LoopRecordEntry[], call: number) =>
   landed.filter(entry => 'call' in entry && entry.call === call && KEPT.includes(entry.kind))
 
-describe('an agent node (C208)', () => {
-  it('records one call of the tool Agents that delegates the work, and leaves by report when the call ends with one, by failed when it fails', async () => {
+describe.each(NODES)('the $kind node ($spec)', node => {
+  const TOOL = { kind: 'tool', tool: node.tool }
+
+  it('records one call of its tool that hands the work on, and leaves by its good end when the call ends well, by failed when it fails', async () => {
     const reported = await ran(
-      single,
+      single(node),
       { tool: () => ({ content: [replyText('r', 'the report')] }) },
-      'report',
+      `${node.kind}-done`,
     )
     expect(reported.w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(ofCall(reported.landed, 2)).toMatchObject([
-      { kind: 'asked', target: TOOL, request: { name: 'Agents', arguments: DISPATCH } },
+      { kind: 'asked', target: TOOL, request: { name: node.tool, arguments: node.request } },
       { kind: 'issued', target: TOOL },
       { kind: 'fed' },
     ])
-    expect(reported.history).toContain('outcome: report')
+    expect(reported.history).toContain(`outcome: ${node.done}`)
     const terminal = { kind: 'failed', cause: 'executor', diagnostic: 'no report' }
     const failing = (): ToolStep => ({ content: [], terminal: terminal as never })
-    const failed = await ran(single, { tool: failing }, 'failed')
+    const failed = await ran(single(node), { tool: failing }, `${node.kind}-failed`)
     expect(failed.history).toContain('outcome: failed')
   })
 
   it('is blocked when the action it is judged as is not let through: nothing is issued', async () => {
     const describe = async () => ({ ok: { kind: 'answered' as const, text: 'not for this loop' } })
-    const { w, landed, history } = await ran(single, { toolRequests: { describe } }, 'blocked')
+    const { w, landed, history } = await ran(
+      single(node),
+      { toolRequests: { describe } },
+      `${node.kind}-blocked`,
+    )
     expect(ofCall(landed, 2)).toMatchObject([
       { kind: 'asked', target: TOOL },
       { kind: 'blocked', target: TOOL, by: 'tool-requests', reason: 'not for this loop' },
@@ -117,6 +149,16 @@ describe('an agent node (C208)', () => {
     ])
     expect(w.tools.invoke.calls).toHaveLength(0)
     expect(history).toContain('outcome: blocked')
+  })
+
+  it('leaves by withdrawn when its call was withdrawn', async () => {
+    const withdrawn = {
+      kind: 'interrupted',
+      cause: { kind: 'control', operation: 'top_w2_withdraw', withdrawn: true },
+    }
+    const tool = (): ToolStep => ({ content: [], terminal: withdrawn as never })
+    const { history } = await ran(single(node), { tool }, `${node.kind}-withdrawn`)
+    expect(history).toContain('outcome: withdrawn')
   })
 
   it('withdraws the call of a loser of a first-wins map wherever it runs; the map leaves once the loser has its outcome', async () => {
@@ -147,7 +189,7 @@ describe('an agent node (C208)', () => {
           },
         }
       })
-    const { w, landed, history } = await ran(racing, { tool }, 'race', prepare)
+    const { w, landed, history } = await ran(racing(node), { tool }, `${node.kind}-race`, prepare)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(history).toContain('won')
     const withdrawing = landed.flatMap(entry => (entry.kind === 'withdrawing' ? [entry] : []))
