@@ -388,10 +388,8 @@
 - Agents 的绑定（`src/rows/tool-bindings/agents.ts`）每次调用现取派发服务、Agent 定义目录与会话目录的读面（经 `reader` 调用方）：哪个会话在派发、交报告、发消息取自这次调用核验过的会话工作主体，模型给不了；派发的身份由租户、这个会话与这次调用的引用派生。主体不是这个租户核验过的会话工作主体时答依据不可用，不问派发。目录以本会话作参照读，每行带它与本会话的关系。这个工具不声明必需能力：派发行不在时工具照常提供，每个命令答依据不可用，调用不挂着等。
 - 去掉通知行与通知接入行，发行树照常启动，会话照常对话，别的工具照常；`notification/v2` 不挂上。Notifications 仍在发行清单与 agent 定义里，它的两个能力对应的服务不在，所以不可用。
 - 媒体是六行：`media-storage-sql` 把媒体的元数据绑在 SQL 存储上，每个租户一个事务域，第一次问到时登记媒体的存储组合；`media-image` 提供有界的图像编解码；`media` 提供保管服务与存放的登记表；`media-storage-local` 向登记表登记本机文件存放，根目录由运维者层给；`media-sweep` 向 `work-unit.tenant-jobs` 登记作业 `media-sweep`，本进程持有某租户单元时对该租户立刻跑一次清扫、之后按 `intervalMs` 再跑、放手即停；`media-access` 把 `media/v1` 挂上入口。大小上限、分片大小、上传与暂存的期限、请求版本缓存的容量、图像的解码预算是这几行的配置，都有缺省值。
-- 媒体的服务面按调用现取。只装接入行时 `media/v1` 挂着，每个操作答依据不可用。本机存放那一行不在时，开始上传答依据不可用，已有引用的描述照常、读字节答依据不可用。
-- 去掉媒体的六行，发行树照常启动，纯文字的会话照常；`media/v1` 不挂上。
-- `media-model-source` 这一行把媒体接到 Model 的读媒体端口上，提供 `modelMediaSource`；`model-records` 行的发送子插件在物化时按引用读，每次读时现取，不注入。去掉这一行或媒体的各行，带媒体引用的请求答依据不可用，纯文字的请求照常发出。
-- `media-tool-store` 这一行把媒体接到 Tool「存产出」的端口上，提供 `toolMediaStore`；`tool-environments` 行的环境适配在作者每次交出产出时现取，`tool-bindings` 行在判一个命令可不可用时看它在不在，都不注入。去掉这一行或媒体的各行，结果带图片的命令（`Files` 的 `open`）在原位不可用并说明原因，别的命令照常。
+- 媒体的服务面按调用现取。只装接入行时 `media/v1` 挂着，每个操作答依据不可用。本机存放那一行不在时，开始上传答依据不可用，已有引用的描述照常、读字节答依据不可用。去掉媒体的六行，发行树照常启动，纯文字的会话照常；`media/v1` 不挂上。
+- `media-model-source` 这一行把媒体接到 Model 的读媒体端口上，提供 `modelMediaSource`；`model-records` 行的发送子插件在物化时按引用读，每次读时现取，不注入。去掉这一行或媒体的各行，带媒体引用的请求答依据不可用，纯文字的请求照常发出。`media-tool-store` 这一行把媒体接到 Tool「存产出」的端口上，提供 `toolMediaStore`；`tool-environments` 行的环境适配在作者每次交出产出时现取，`tool-bindings` 行在判一个命令可不可用时看它在不在，都不注入。去掉这一行或媒体的各行，结果带图片的命令（`Files` 的 `open`）在原位不可用并说明原因，别的命令照常。
 - `media-converters` 这一行让转换件定义成为资产：向资产登记类别 `converter`，并提供 `mediaConverterDefinitions`。发行版自带的两份（语音 `voice` 与 PDF `application-pdf`）由这一行放成点 `media.converters` 上整个部署这一层的条目。求值的层是官方层与这个租户的那一层，都从点上读；租户发布同名的一份就用租户的，禁用之后回到官方的那一份，没有官方同名时答不需要。资产页只列租户在持的，列不出官方的这两份。去掉这一行，「备好表示」答依据不可用，不答不需要。
 - 两个转换引擎各是一行：`media-engine-transcribe` 登记 `voice.transcribe`，用这次转换的租户在 OpenRouter 上配的凭据，没配用部署的，都没配答引擎不可用；`media-engine-pdf` 登记 `pdf.extract-text`。去掉一行，指向它的定义生效时答引擎不可用，不答不需要。
 - 屏幕：`execution-host` 行装载时按所在的系统选屏幕后端（`execution-environment-host-local` 的 `hostScreen`），选到且屏幕清单自洽才让宿主提供者提供 `screen`，并记下这一行提供了哪些设施；配置里写 `screen: false` 时不找后端。`execution-command` 行多装 `screen` 的设施声明。发行工具 `Screen` 声明能力 `screen.read`：它在不在看宿主行有没有提供 `screen`。所在的系统没有后端时，`Screen` 是已知不可用（原因 `dependency-unavailable:screen.read`）。

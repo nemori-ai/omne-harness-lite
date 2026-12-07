@@ -803,21 +803,37 @@ async function runServeWithHostFiles(
 
   loaded = started.rows
   mounted = started.external
-  const named = tree.named ?? []
-  const serving = {
-    registry,
-    root,
-    rows,
-    loaded,
-    order: orderNow(),
-    named,
-    external,
-    directoryFile: options.role === 'storage' ? treeDirectoryFile(pluginRows(tree.rows)) : undefined,
-  }
-  const io = { write, options, probes, shutdown }
-  const served = await serveAndClose(serving, io, { started, barrierCalls, implementations })
+  const serving = servingOf({ registry, root, rows, loaded, order: orderNow(), tree, external, options })
+  const served = await serveAndClose(serving, { write, options, probes, shutdown }, {
+    started,
+    barrierCalls,
+    implementations,
+  })
   accepting = served.accepting
   return result(served.exitCode)
+}
+
+function servingOf(given: Readonly<{
+  registry: RowSupervision
+  root: Context
+  rows: readonly RowSpec[]
+  loaded: readonly LoadedRow[]
+  order: ReturnType<typeof rowOrder>
+  tree: ResolvedTree
+  external: ExternalStart
+  options: RunServeOptions
+}>) {
+  return {
+    registry: given.registry,
+    root: given.root,
+    rows: given.rows,
+    loaded: given.loaded,
+    order: given.order,
+    named: given.tree.named ?? [],
+    external: given.external,
+    directoryFile:
+      given.options.role === 'storage' ? treeDirectoryFile(pluginRows(given.tree.rows)) : undefined,
+  }
 }
 
 /** The storage service's process keeps the tenant directory of its assembly: it is the file's one writer. */

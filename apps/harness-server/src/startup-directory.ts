@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 import type { RowSpec } from './loader.ts'
-import type { PluginRow, TreeRow } from './types.ts'
+import type { PluginRow } from './types.ts'
 import { sessionStorageRowConfigSchema } from './rows/session-storage/config.ts'
 import { prepareTenantDirectory } from './rows/session-storage/initialize.ts'
 
@@ -22,7 +22,7 @@ export function prepareStartupDirectory(rows: readonly RowSpec[]): void {
 }
 
 /** The directory file the tree names, when it assembles a real session storage. */
-export function treeDirectoryFile(rows: readonly TreeRow[]): string | undefined {
+export function treeDirectoryFile(rows: readonly PluginRow[]): string | undefined {
   const session = rows.find(row => row.id === 'session-storage' && row.plugin !== 'stubPlugin')
   if (session === undefined) return undefined
   return sessionStorageRowConfigSchema.parse(session.config).directoryFile

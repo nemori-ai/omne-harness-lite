@@ -1,5 +1,4 @@
 import { pluginRows } from './types.ts'
-import { spawn, type ChildProcess } from 'node:child_process'
 import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer } from 'node:http'

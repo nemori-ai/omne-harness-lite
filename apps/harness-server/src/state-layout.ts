@@ -32,7 +32,7 @@ import { storageCatalog } from './rows/storage/catalog.ts'
 import { copyForkPrefix } from './state-layout-fork.ts'
 import { STATE_LAYOUT } from './state-stamp.ts'
 import { productionStorageCatalog } from './rows/storage/production-catalog.ts'
-import type { PluginRow, TreeRow } from './types.ts'
+import type { PluginRow } from './types.ts'
 
 export const LAYOUT_MARKER_FILE = 'layout.json'
 export const LAYOUT_BACKUP_DIRECTORY = join('backups', 'state-directory-1')
