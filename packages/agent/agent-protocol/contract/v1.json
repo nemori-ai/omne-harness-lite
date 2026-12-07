@@ -1,7 +1,7 @@
 {
   "digests": {
     "1": "sha256:5d83d5c77e8de4cc07c9dbe78a8f828bfa80dbd9d51d53df1608a31b9f06d4bb",
-    "2": "sha256:03ead181d639869f4647c430d41ea88892c706b8e49c50793f228ddce4144fd1"
+    "2": "sha256:07da4e36f3cc901bc24da382d398042e57e5fe033f19dc63c3ec935f033ed0a2"
   },
   "major": 1,
   "name": "agent",
@@ -53,6 +53,12 @@
                               "reference": {
                                 "rule": {
                                   "kind": "text"
+                                }
+                              },
+                              "session": {
+                                "optional": true,
+                                "rule": {
+                                  "kind": "session"
                                 }
                               }
                             },
@@ -535,6 +541,12 @@
                                 "reference": {
                                   "rule": {
                                     "kind": "text"
+                                  }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "session"
                                   }
                                 }
                               },

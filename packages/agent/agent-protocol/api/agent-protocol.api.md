@@ -368,6 +368,12 @@ declare const sessionLoop: {
                                                     readonly kind: 'text';
                                                 };
                                             };
+                                            readonly session: {
+                                                readonly rule: {
+                                                    readonly kind: 'session';
+                                                };
+                                                readonly optional: true;
+                                            };
                                         };
                                     };
                                 };
@@ -801,6 +807,12 @@ declare const loopFrame: {
                                                     readonly kind: 'text';
                                                 };
                                             };
+                                            readonly session: {
+                                                readonly rule: {
+                                                    readonly kind: 'session';
+                                                };
+                                                readonly optional: true;
+                                            };
                                         };
                                     };
                                 };
@@ -927,6 +939,7 @@ export declare const agentProtocol: {
                             readonly call: number;
                             readonly node: string;
                             readonly reference: string;
+                            readonly session?: string;
                         }[];
                         readonly exits: readonly {
                             readonly exit: string;
@@ -1031,6 +1044,7 @@ export declare const agentProtocol: {
                         readonly call: number;
                         readonly node: string;
                         readonly reference: string;
+                        readonly session?: string;
                     }[];
                     readonly exits: readonly {
                         readonly exit: string;

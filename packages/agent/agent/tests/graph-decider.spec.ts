@@ -469,6 +469,50 @@ describe('where a drive stands on the calls its nodes do not wait for (C209)', (
     decider.wake(fed(3), answers)
     expect(decider.standing()?.detached).toEqual([])
   })
+
+  it('names the session a backgrounded call was dispatched to, and its node by the path in the body it runs in (C407)', () => {
+    const fanning = {
+      start: 'take',
+      nodes: {
+        take: { kind: 'take', exits: { taken: { to: 'fan' } } },
+        fan: {
+          kind: 'map',
+          over: '[1]',
+          join: 'settle',
+          limit: null,
+          body: {
+            start: 'ask',
+            vars: {},
+            nodes: {
+              ask: {
+                kind: 'agent',
+                agent: "'helper'",
+                instruction: "'look'",
+                detach: true,
+                exits: {
+                  backgrounded: { to: 'kept' },
+                  failed: { to: 'kept' },
+                  blocked: { to: 'kept' },
+                },
+              },
+              kept: { kind: 'return', value: 'item' },
+            },
+          },
+          exits: { done: { to: 'end' } },
+        },
+        end: { kind: 'finish', exits: { vetoed: { to: 'end', back: 'budget' } } },
+      },
+    } as LoopData
+    const dispatched = new Map<number, LoopData>([
+      [1, { inputs: [], progression: 'continue' }],
+      [2, { backgrounded: { dispatch: 'dsp_1', session: 'ses_child', call: 'ref-1' } }],
+    ])
+    const decider = graphDecider(fanning, BUDGET, 'attended')
+    decider.wake({ revision: AT, fed: [1, 2], calls: [] }, dispatched)
+    expect(decider.standing()?.detached).toEqual([
+      { node: 'fan/ask', call: 2, reference: 'ref-1', session: 'ses_child' },
+    ])
+  })
 })
 
 describe('the standing an execution ends with (C311)', () => {

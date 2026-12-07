@@ -4004,6 +4004,7 @@ export type LoopDetachedStanding = Readonly<{
     node: string;
     call: number;
     reference: string;
+    session?: string;
 }>;
 export type LoopStood = Readonly<{
     revision: ExecutionRevision;

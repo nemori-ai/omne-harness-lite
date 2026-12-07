@@ -70,7 +70,12 @@ const standing = object({
   regions: { rule: { ...array(region), nonempty: true } },
   detached: {
     rule: array(
-      object({ node: { rule: text }, call: { rule: ordinal }, reference: { rule: text } }),
+      object({
+        node: { rule: text },
+        call: { rule: ordinal },
+        reference: { rule: text },
+        session: { rule: session, optional: true },
+      }),
     ),
   },
   exits: { rule: array(exitCount) },

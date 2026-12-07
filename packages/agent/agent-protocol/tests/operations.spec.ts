@@ -118,7 +118,10 @@ describe('the loop of a session (C401, AG-56)', () => {
       },
       { path: [1], node: 'work', call: 4, walked: [{ node: 'a', exit: 'b', route: 1, times: 0 }] },
     ],
-    detached: [{ node: 'build', call: 2, reference: 'ref-1' }],
+    detached: [
+      { node: 'build', call: 2, reference: 'ref-1' },
+      { node: 'fan/ask', call: 3, reference: 'ref-2', session: `${'a'.repeat(63)}1` },
+    ],
     exits: [
       { node: 'fan', exit: 'done', to: 'tell', times: 0 },
       { node: 'fan/work', exit: 'result', to: 'good', times: 2 },

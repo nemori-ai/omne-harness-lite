@@ -84,7 +84,7 @@ export function createSending(calls: SessionCalls): Pick<DispatchSessions, 'row'
           tenant: legal,
           session: to,
           operation: identities.accept,
-          value: reminderInput(source, identities.input, text),
+          value: reminderInput(source, identities.input, text, sessionId(input.from.session)),
         }),
       )
       if (answer === 'unknown') return { kind: 'unknown' }

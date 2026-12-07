@@ -24,7 +24,13 @@ export type LoopShareStanding =
   | 'withdrawn'
   | (LoopRegionStanding & Readonly<{ withdrawn: boolean }>)
 
-export type LoopDetachedStanding = Readonly<{ node: string; call: number; reference: string }>
+/** A call its node does not wait for: the node by its path, the reference of the call, and the session it was dispatched to when it was. */
+export type LoopDetachedStanding = Readonly<{
+  node: string
+  call: number
+  reference: string
+  session?: string
+}>
 
 /** Where an execution stands as its record folds at one committed revision, with the calls its nodes do not wait for. */
 export type LoopStood = Readonly<{

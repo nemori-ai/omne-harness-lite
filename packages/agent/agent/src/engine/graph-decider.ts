@@ -191,9 +191,16 @@ export class GraphDecider {
   }
 
   private follow(asked: LoopEngineCall, call: number, heard: LoopData): void {
-    const reference = said(said(heard, 'backgrounded') ?? null, 'call')
+    const went = said(heard, 'backgrounded') ?? null
+    const reference = said(went, 'call')
+    const session = said(went, 'session')
     if (typeof reference === 'string')
-      this.detached.set(reference, { node: asked.place.node, call, reference })
+      this.detached.set(reference, {
+        node: nodePath(asked.place),
+        call,
+        reference,
+        ...(typeof session === 'string' ? { session } : {}),
+      })
     const inputs = said(heard, 'inputs')
     if (!Array.isArray(inputs)) return
     for (const input of inputs)

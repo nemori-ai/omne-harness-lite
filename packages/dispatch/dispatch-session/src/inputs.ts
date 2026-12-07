@@ -54,7 +54,12 @@ export function messageText(
 }
 
 /** One ordinary input a system part sends: a system reminder whose identities come from the input identity. */
-export function reminderInput(source: DispatchSource, input: InputId, text: string): Ordinary {
+export function reminderInput(
+  source: DispatchSource,
+  input: InputId,
+  text: string,
+  sender?: Ordinary['sender'],
+): Ordinary {
   const id = createHash('sha256').update(`dispatch-session/1:message/${input}`).digest('hex')
   const message = {
     id: `msg_${id.slice(0, 40)}`,
@@ -79,5 +84,6 @@ export function reminderInput(source: DispatchSource, input: InputId, text: stri
       digest: `sha256:${id}`,
     },
     source: DISPATCH_SOURCES[source],
+    ...(sender === undefined ? {} : { sender }),
   }
 }
