@@ -4,6 +4,17 @@ export const LOOP_NAME = new RegExp(`^${LOOP_NAME_TEXT}$`, 'u')
 /** The name of the official loop: a session selects it like any other, and no tenant's loop takes it. */
 export const OFFICIAL_LOOP_NAME = 'default'
 
+/** The name of the official live loop: a loop written by this name is live wherever it is named. */
+export const LIVE_LOOP_NAME = 'live'
+
+/** The names the release keeps for its own loops: no tenant's loop takes one. */
+export const OFFICIAL_LOOP_NAMES: readonly string[] = Object.freeze([
+  OFFICIAL_LOOP_NAME,
+  LIVE_LOOP_NAME,
+])
+
+export const isOfficialLoopName = (name: string): boolean => OFFICIAL_LOOP_NAMES.includes(name)
+
 /** What is wrong with the default loop and the allowed loops a definition writes, read as plain values. */
 export function definitionLoopsProblem(
   defaultLoop: unknown,

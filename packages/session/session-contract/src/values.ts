@@ -157,6 +157,7 @@ export type RunState =
       ordinal: string
       execution: ExecutionRef
       revision: SessionRevision
+      loop?: string | null
     }>
   | Readonly<{ kind: 'terminal'; terminal: RunTerminal }>
 export type Waiting =

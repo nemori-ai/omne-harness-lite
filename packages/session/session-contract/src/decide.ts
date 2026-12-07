@@ -245,11 +245,13 @@ function decideAccept(
         now.kind === 'named' && now.name === reselect.loop
           ? []
           : declaredEntries(snapshot, operation, { kind: 'loop', ...choice })
-      // A run opened before the reselection never takes the input: it waits for that run to end.
-      const waiting = { ...value, afterRun: true as const }
+      // A run that started on another loop never takes the input: it waits for that run to end.
+      const started = snapshot.run.kind === 'active' ? snapshot.run.loop : undefined
+      const held = run !== null && started !== reselect.loop
+      const taken = held ? { ...value, afterRun: true as const } : value
       return entries([
         ...reselected,
-        ...acceptedOrdinary(waiting, route.destination, run, admitted.source),
+        ...acceptedOrdinary(taken, route.destination, run, admitted.source),
       ])
     }
   }

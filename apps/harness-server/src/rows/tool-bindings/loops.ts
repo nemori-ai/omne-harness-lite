@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
+import { OFFICIAL_LOOPS, officialLoop } from '@omne-harness/agent'
 import {
   attachLoops,
   type BoundLoops,
@@ -111,11 +112,23 @@ export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops 
       const layers = await ports.layers()
       const held = layers === undefined ? undefined : await heldLoops(layers)
       if (held === undefined || !('ok' in held)) return unavailable(UNREADABLE)
-      return { ok: held.ok.flatMap(item => (item.kind === 'held' ? [summaryOf(item)] : [])) }
+      const tenants = held.ok.flatMap(item => (item.kind === 'held' ? [summaryOf(item)] : []))
+      return {
+        ok: [
+          ...OFFICIAL_LOOPS.map(official => summaryOf({ kind: 'held', ...official })),
+          ...tenants,
+        ],
+      }
     },
     async show(name) {
-      const layers = await ports.layers()
-      const one = layers === undefined ? undefined : await oneLoop(layers, name)
+      const official = officialLoop(name)
+      const layers = official === undefined ? await ports.layers() : undefined
+      const one =
+        official !== undefined
+          ? { ok: { kind: 'held' as const, ...official } }
+          : layers === undefined
+            ? undefined
+            : await oneLoop(layers, name)
       if (one === undefined || !('ok' in one)) return unavailable(UNREADABLE)
       if (one.ok === null) return { failure: { kind: 'refused', reason: 'unknown-name' } }
       if (one.ok.kind === 'disabled') return { failure: { kind: 'refused', reason: 'disabled' } }
