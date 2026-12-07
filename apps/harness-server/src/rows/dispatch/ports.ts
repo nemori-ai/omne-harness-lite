@@ -8,8 +8,12 @@ import type {
 } from '@omne-harness/dispatch'
 import { sessionOfDispatch } from '@omne-harness/dispatch-session'
 import type { PrincipalVerifier } from '@omne-harness/identity'
-import { tenantCodec } from '@omne-harness/legal-identity'
+import type { LoopAsks, LoopFacts } from '@omne-harness/agent-contract'
+import type { SessionRef } from '@omne-harness/dispatch-contract'
+import { tenantCodec, type TenantId as LegalTenant } from '@omne-harness/legal-identity'
 import type { AgentDefinitionCatalog } from '../agent-adoptions/definition-catalog.ts'
+import type { LoopLayers } from '../agent-loops/catalog.ts'
+import { loopTarget } from '../session-access/loops.ts'
 import { verifySessionWork } from '../tool-runtime/session-work.ts'
 import type { DispatcherTurns, DispatchHolder } from './holder.ts'
 
@@ -60,18 +64,52 @@ export function createDispatchAuthority(ports: AuthorityPorts): DispatchAuthorit
   }
 }
 
-/** `turns` gives the turn of the dispatching session: with it the definitions of its workspace are seen too. */
+const UNFIT: Readonly<Record<'unknown-name' | 'disabled', (loop: string) => string>> = {
+  'unknown-name': loop => `no loop definition is named ${loop} for this tenant`,
+  disabled: loop => `the loop definition ${loop} is disabled`,
+}
+
+/** `turns`: the turn of the dispatching session, so the definitions of its workspace are seen too. `loops`: the loop layers of a tenant. */
 export function definitionsOf(
-  catalog: () => Pick<AgentDefinitionCatalog, 'visibleTo'> | undefined,
+  catalog: () => Pick<AgentDefinitionCatalog, 'visibleTo' | 'loopStandingOf'> | undefined,
   turns?: () => DispatcherTurns | null,
+  loops: (tenant: LegalTenant) => Promise<LoopLayers | undefined> = async () => undefined,
+  facts: (
+    tenant: LegalTenant,
+    dispatcher: string,
+    turn: Parameters<AgentDefinitionCatalog['loopStandingOf']>[2] | null,
+    asks: LoopAsks,
+  ) => Promise<LoopFacts | undefined> = async () => undefined,
 ): AgentDefinitions {
+  const turnOf = async (tenant: LegalTenant, dispatcher: SessionRef) =>
+    turns === undefined ? null : await turns()?.(tenant, dispatcher)
   return {
+    async loopFit(tenant, { loop, agent }, dispatcher) {
+      const legal = tenantCodec.parse(tenant)
+      const listing = catalog()
+      if (listing === undefined || !legal.ok) return UNAVAILABLE
+      const turn = await turnOf(legal.value, dispatcher)
+      if (turn === undefined) return UNAVAILABLE
+      const standing = await listing.loopStandingOf(legal.value, agent, turn ?? undefined)
+      if (standing === null) return UNAVAILABLE
+      const given = (asks: LoopAsks) => facts(legal.value, dispatcher, turn, asks)
+      const check = await loopTarget(await loops(legal.value), loop, standing, given)
+      if (check.kind === 'unavailable') return UNAVAILABLE
+      if (check.kind === 'selectable')
+        return { kind: 'read', value: { kind: 'fits', basis: check.basis } }
+      const { reason } = check
+      const detail =
+        reason === 'unknown-name' || reason === 'disabled'
+          ? UNFIT[reason](loop)
+          : (check.detail ?? reason)
+      return { kind: 'read', value: { kind: 'unfit', detail } }
+    },
     async typeOf(tenant, name, dispatcher) {
       const legal = tenantCodec.parse(tenant)
       const listing = catalog()
       if (listing === undefined) return UNAVAILABLE
       if (!legal.ok) return { kind: 'read', value: null }
-      const turn = turns === undefined ? null : await turns()?.(legal.value, dispatcher)
+      const turn = await turnOf(legal.value, dispatcher)
       if (turn === undefined) return UNAVAILABLE
       const seen = await listing.visibleTo(legal.value, turn ?? undefined)
       if (seen === undefined) return UNAVAILABLE

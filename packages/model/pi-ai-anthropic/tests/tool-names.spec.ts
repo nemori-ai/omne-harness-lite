@@ -2,16 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { OPENROUTER_ACCOUNTING } from '@omne-harness/pi-ai-transport/testing'
-import {
-  bindingOf,
-  encodeInput,
-  fixedRequest,
-  recordNamed,
-  supplierOf,
-  tool,
-} from './support/anthropic.ts'
-
-const SONNET = recordNamed('anthropic/claude-sonnet-5')
+import { bindingOf, encodeInput, fixedRequest, supplierOf, tool } from './support/anthropic.ts'
+import { LAB_MESSAGES as LAB } from './support/lab.ts'
 
 function data(value: object) {
   const read = readJsonText(JSON.stringify(value), {
@@ -28,8 +20,8 @@ function data(value: object) {
 
 describe('dotted tool names through the Anthropic binding', () => {
   it('go out as gateway names and come back as the Tool names', async () => {
-    const binding = await bindingOf(SONNET)
-    const request = fixedRequest(SONNET, { tools: [tool('Files.read'), tool('Shell.execute')] })
+    const binding = await bindingOf(LAB)
+    const request = fixedRequest(LAB, { tools: [tool('Files.read'), tool('Shell.execute')] })
     const encoded = binding.encode(encodeInput(request))
     if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded.failure))
     const body = JSON.parse(writeJsonText(encoded.ok.body)) as { tools: { name: string }[] }
@@ -41,7 +33,7 @@ describe('dotted tool names through the Anthropic binding', () => {
       decoder.accept(
         data({
           type: 'message_start',
-          message: { model: SONNET.route.model, provider: 'Anthropic', usage: {} },
+          message: { model: LAB.route.model, provider: 'Anthropic', usage: {} },
         }),
       ),
       decoder.accept(
@@ -77,15 +69,15 @@ describe('dotted tool names through the Anthropic binding', () => {
   })
 
   it('refuses a name longer than 64 as unsupported', async () => {
-    const binding = await bindingOf(SONNET)
-    const request = fixedRequest(SONNET, { tools: [tool(`F.${'x'.repeat(63)}`)] })
+    const binding = await bindingOf(LAB)
+    const request = fixedRequest(LAB, { tools: [tool(`F.${'x'.repeat(63)}`)] })
     const encoded = binding.encode(encodeInput(request))
     await binding.release()
     expect(encoded).toEqual({
       failure: {
         kind: 'unsupported',
         field: '/tools/0/name',
-        adapter: supplierOf(SONNET).adoption,
+        adapter: supplierOf(LAB).adoption,
       },
     })
   })

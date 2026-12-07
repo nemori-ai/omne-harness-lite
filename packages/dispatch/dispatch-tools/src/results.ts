@@ -36,6 +36,15 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
     'unsupported',
     'this session is at the deepest layer that can be dispatched to; do the work here, or use handoff',
   ],
+  'shape-outside-subset': ['invalid', 'the shape is not one the report can be held to: {detail}'],
+  unfit: [
+    'invalid',
+    'the report does not fit the shape the dispatcher declared: {detail}; hand back a report that does',
+  ],
+  'loop-unfit': [
+    'invalid',
+    'the loop does not fit that agent definition: {detail}; name another loop, or leave loop out',
+  ],
   'too-many-open': [
     'capacity',
     'this session has as many open dispatches as it may; wait for a report or withdraw one',
@@ -62,9 +71,9 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
 export const completed = (command: AgentsCommandName, value: unknown): Answer =>
   succeed(`done Agents ${command}\n${JSON.stringify(value)}`)
 
-export function refused(reason: Refusal): Failed {
+export function refused(reason: Refusal, detail = 'it does not say what is missing'): Failed {
   const [kind, hint] = REFUSALS[reason]
-  return fail({ kind, reason: `${reason}: ${hint}` })
+  return fail({ kind, reason: `${reason}: ${hint.replace('{detail}', detail)}` })
 }
 
 const operationOf = (command: AgentsCommandName) => `Agents.${command}`
@@ -90,7 +99,7 @@ export function answered<T, R extends Refusal>(
     case 'done':
       return completed(command, done(outcome.value, outcome.recalled))
     case 'refused':
-      return refused(outcome.reason)
+      return refused(outcome.reason, outcome.detail)
     case 'basis-unavailable':
       return unavailable(command, NOW_UNAVAILABLE)
     case 'unknown':

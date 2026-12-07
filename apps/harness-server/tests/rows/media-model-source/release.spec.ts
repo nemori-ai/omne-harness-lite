@@ -25,13 +25,18 @@ const IMAGE_BYTES_LIMIT = 4_194_304
 const base64Of = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
 
 type Received = Parameters<GatewayScript>[0] & Readonly<{ spoken: string }>
+/** The upstream a route prefix is served by, as the gateway reports it. */
+const UPSTREAMS: Readonly<Record<string, string>> = {
+  anthropic: 'Anthropic',
+  moonshotai: 'Moonshot AI',
+}
 /** A model that answers every request with words, as the provider its model is served by. */
 function recording() {
   const received: Received[] = []
   const script: GatewayScript = request => {
     received.push({ ...request, spoken: interfacePath(request.path, request.rawBody) })
     const { model } = JSON.parse(request.body) as { model: string }
-    const serving = { model, provider: model.startsWith('anthropic/') ? 'Anthropic' : 'OpenAI' }
+    const serving = { model, provider: UPSTREAMS[model.slice(0, model.indexOf('/'))] ?? 'OpenAI' }
     return {
       status: 200,
       contentType: 'text/event-stream',
@@ -81,8 +86,8 @@ describe('the row media-model-source', () => {
 
 describe('a picture an input refers to, when its request is sent (C15)', () => {
   it.each([
-    ['chat-completions', 'openai/gpt-5.6-sol', '/chat/completions'],
-    ['Responses', 'openai/gpt-6.1-sol', '/responses'],
+    ['chat-completions', 'moonshotai/kimi-k3.1-pro', '/chat/completions'],
+    ['Responses', 'openai/gpt-6.2-sol', '/responses'],
     ['Messages', 'anthropic/claude-sonnet-5.5', '/messages'],
   ] as const)(
     'on %s the gateway receives the bytes of the original, and the storage holds none of them',

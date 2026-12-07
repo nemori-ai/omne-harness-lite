@@ -74,6 +74,7 @@ export type {
   AdmittedMessage,
   DeliveredInputs,
   CommitReceipt,
+  InputWithdrawal,
   CompactionContextRead,
   Completion,
   EntryClass,
@@ -113,8 +114,11 @@ export {
   deriveDriveOperation,
   deriveIngressOperation,
   deriveSessionOperation,
+  ingressOperations,
+  withdrawalOf,
   type DriveOperationElements,
   type IngressFamily,
+  type IngressOperations,
   type SessionOperationElements,
 } from './operations.ts'
 export type {
@@ -198,6 +202,7 @@ export {
   type CompletionJudgment,
   type ControlScope,
   type DecideReads,
+  type IngressFacts,
   type Decision,
   type EncodedEntry,
   type IdleJudgment,
@@ -210,6 +215,14 @@ export {
 } from './judgments.ts'
 export { decide, commandDigest, runIdOf } from './decide.ts'
 export {
+  ingressFacts,
+  ingressReads,
+  ingressLookup,
+  withdrawalAnswer,
+  type HeldOperation,
+  type IngressLookup,
+} from './decide-withdrawal.ts'
+export {
   RELATIONS_TO_REFERENCE,
   relationToReference,
   type DirectoryStanding,
@@ -217,6 +230,7 @@ export {
 } from './directory-relation.ts'
 export {
   MAX_SESSION_DEPTH,
+  atDeepestLayer,
   childRecorded,
   judgeStanding,
   relatedOf,
@@ -250,6 +264,7 @@ export {
 } from './authorizations.ts'
 export { batchCallKeys, reduce } from './reduce.ts'
 export { consumptionIdOf } from './decide-results.ts'
+export { judgeSourceReach, type SourceReach, type SourceReachQuestion } from './source-reach.ts'
 export {
   decideCompactionCommit,
   projectCompactionCommit,
@@ -307,6 +322,7 @@ export type {
   InputAdmissionBoundary,
   InputAdmissionMember,
   ExecutionHistoryBoundary,
+  SettledExecution,
   SessionFactBoundary,
   SessionBatchRecord,
   SessionAttemptRecord,
@@ -330,6 +346,7 @@ export {
   callKeysOutside,
   callWithLate,
   lendCalls,
+  settledInBackground,
   type SessionCallBinding,
   type SessionCall,
   type SessionCallKeys,

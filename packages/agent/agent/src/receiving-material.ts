@@ -6,6 +6,7 @@ import {
   decodeModelInvocationRef,
   decodeResultVersion,
   judgeModelDelivery,
+  type LiveFrame,
   type ModelDelivery,
   type ModelAccountSnapshot,
 } from '@omne-harness/model-contract'
@@ -19,7 +20,7 @@ export const agentModelDeliverySchema: Adoption = Object.freeze({
   digest: 'agent:received-model-delivery/1',
 })
 /** The deliveries of Model that the Agent receives: a result and a late account. The events of a live call it refuses. */
-export type ReceivedModelDelivery = Exclude<ModelDelivery, { kind: 'live' }>
+export type ReceivedModelDelivery = ModelDelivery
 type Account = Extract<ModelDelivery, { kind: 'account' }>['account']
 type Amount = Account['trimmed']
 const decimal = (value: unknown) =>
@@ -74,6 +75,8 @@ export function modelReceivedDraft(
   consumption: ReceivedEntry['consumption'],
 ): Omit<ReceivedEntry, 'material'> {
   const common = { kind: 'received' as const, consumer: delivery.consumer, consumption }
+  if (delivery.kind === 'live')
+    return { ...common, delivery: { producer: 'model', key: delivery.key } }
   return delivery.kind === 'result'
     ? { ...common, delivery: { producer: 'model', key: delivery.key, accounts: delivery.accounts } }
     : { ...common, delivery: { producer: 'model', key: delivery.key, account: delivery.account } }
@@ -156,6 +159,16 @@ export function readModelDeliveryMaterial<P>(
         },
         consumer,
         account: value.account,
+      }
+    } else if (value.kind === 'live' && value.key.kind === 'live') {
+      const { from, to } = value.key
+      if (typeof from !== 'number' || typeof to !== 'number' || !Array.isArray(value.frames))
+        return null
+      delivery = {
+        kind: 'live',
+        key: { kind: 'live', reference: reference.ok, from, to },
+        consumer,
+        frames: value.frames as readonly LiveFrame[],
       }
     } else return null
     if (

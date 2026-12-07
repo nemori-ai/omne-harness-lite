@@ -7,9 +7,9 @@ import type { GatewayUsage, ReasoningDetail } from '@omne-harness/pi-ai-transpor
 import { chatTextHooks } from '@omne-harness/pi-ai-transport/family-kit'
 import { KIMI_OWNER } from '../src/owner.ts'
 import { KIMI_RECORDS } from '../src/records.ts'
-const RECORD = KIMI_RECORDS[0]
+import { LAB_OWNER, LAB_RECORD } from './support/lab.ts'
 
-const HOOKS = chatTextHooks(KIMI_OWNER, RECORD)
+const HOOKS = chatTextHooks(LAB_OWNER, LAB_RECORD)
 const str = (value: string): JsonValue => ({ kind: 'string', value })
 const num = (lexeme: string): JsonValue => ({ kind: 'number', lexeme })
 

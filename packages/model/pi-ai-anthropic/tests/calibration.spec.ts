@@ -23,7 +23,6 @@ import { composeFamilies } from '@omne-harness/pi-ai-transport'
 import type { AnthropicRecord } from '@omne-harness/pi-ai-anthropic'
 import { TOKENIZER } from './support/anthropic.ts'
 import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
-import { ANTHROPIC_OWNER } from '../src/owner.ts'
 import { ANCHORED_METHOD } from '../src/meter.ts'
 import {
   assembledOf,
@@ -31,9 +30,10 @@ import {
   CONFIG,
   FAMILY,
   fixedRequest,
+  LAB_FAMILY,
   message,
   officialProfile,
-  recordNamed,
+  ownerOf,
   stateBlock,
   supplierOf,
   textBlock,
@@ -41,9 +41,8 @@ import {
   thinkingPayload,
   type RequestParts,
 } from './support/anthropic.ts'
+import { LAB_MESSAGES as LAB, LAB_OWNER, LAB_PREFIX } from './support/lab.ts'
 
-const SONNET = recordNamed('anthropic/claude-sonnet-5')
-const OPUS = recordNamed('anthropic/claude-opus-5')
 const claude = TOKENIZER
 const count = async (json: JsonValue): Promise<bigint> => {
   const counted = await claude.count([
@@ -79,7 +78,7 @@ const a1Signed = message(
   ],
   {
     replay: {
-      scope: 'openrouter/anthropic/claude-sonnet-5',
+      scope: `openrouter/${LAB.route.model}`,
       format: 'anthropic-messages-v1',
       at: [2],
     },
@@ -138,7 +137,7 @@ function recordOf(
     materialization: {
       receipt: {
         supplier: supplierOf(record).adoption,
-        representation: componentAdoption(ANTHROPIC_OWNER, record, 'representation'),
+        representation: componentAdoption(ownerOf(record), record, 'representation'),
         payloadDigest: 'a'.repeat(64),
       },
       source: { owner: 'materializer', record: 'x', revision: '1', digest: '1'.repeat(64) },
@@ -158,7 +157,7 @@ async function leaseOf(
 ): Promise<ModelPreparationLease> {
   const resources = createModelPreparationResources<typeof subject.principal>({
     commands: { dispatches: input => Promise.resolve(answers.get(input.call) ?? NOT_FOUND) },
-    bindings: composeFamilies([FAMILY]),
+    bindings: composeFamilies([FAMILY, LAB_FAMILY]),
     supplierOf: ({ supplier }) => ({
       ok: {
         adoption: supplier.adoption,
@@ -169,7 +168,7 @@ async function leaseOf(
     }),
     maxCitedCalls: 8,
   })
-  const profile = officialProfile(SONNET)
+  const profile = officialProfile(LAB)
   return unbox(
     await resources.acquire(
       lineage === undefined ? { ...access, profile } : { ...access, profile, lineage },
@@ -184,8 +183,8 @@ async function measureOn(
   parts: RequestParts,
 ): Promise<Readonly<{ measured: Measured; representation: MeterRepresentation }>> {
   const [binding] = lease.bindings
-  const profile = officialProfile(SONNET)
-  const request = fixedRequest(SONNET, parts)
+  const profile = officialProfile(LAB)
+  const request = fixedRequest(LAB, parts)
   const planned = unbox(
     binding.rules.plan({ profile, supplier: binding.supplier, assembled: assembledOf(request) }),
   )
@@ -247,10 +246,10 @@ function withoutUnit(tokenInput: JsonValue, index: number): JsonValue {
 describe('the continuation anchor', () => {
   it('without a lineage the lease hands out the family meter and the budget is byte for byte the plain one', async () => {
     const lease = await leaseOf(new Map())
-    const binding = await bindingOf(SONNET)
+    const binding = await bindingOf(LAB)
     const { measured, representation } = await measureOn(lease, current)
-    const profile = officialProfile(SONNET)
-    const request = fixedRequest(SONNET, current)
+    const profile = officialProfile(LAB)
+    const request = fixedRequest(LAB, current)
     const plain = await binding.meter.measure({
       profile: profile.adoption,
       supplier: profile.definition.suppliers[0],
@@ -260,7 +259,7 @@ describe('the continuation anchor', () => {
       parameters: unbox(
         binding.rules.plan({
           profile,
-          supplier: supplierOf(SONNET),
+          supplier: supplierOf(LAB),
           assembled: assembledOf(request),
         }),
       ).parameters,
@@ -268,13 +267,13 @@ describe('the continuation anchor', () => {
     })
     expect(JSON.stringify(measured)).toBe(JSON.stringify(plain))
     expect(budgetOf(measured)).not.toHaveProperty('calibration')
-    expect(representation.units).toEqual([null, ...ids(SONNET, current)])
+    expect(representation.units).toEqual([null, ...ids(LAB, current)])
     await Promise.all([lease.release(), binding.release()])
   })
 
   it('hits: the real input total of X (input, cache-read and cache-write) plus the NFKC envelope difference of the new unit', async () => {
     const lease = await leaseOf(
-      new Map([[X, { ok: [recordOf(SONNET, { messages: ids(SONNET, previous) })] }]]),
+      new Map([[X, { ok: [recordOf(LAB, { messages: ids(LAB, previous) })] }]]),
       { continues: X },
     )
     const { measured, representation } = await measureOn(lease, current)
@@ -290,8 +289,8 @@ describe('the continuation anchor', () => {
       amount: String(1000n + delta),
       margin: String(ceil10(delta)),
       method: {
-        ...componentAdoption(ANTHROPIC_OWNER, SONNET, 'meter'),
-        name: `${SONNET.name}#meter+${ANCHORED_METHOD}`,
+        ...componentAdoption(LAB_OWNER, LAB, 'meter'),
+        name: `${LAB.name}#meter+${ANCHORED_METHOD}`,
       },
       marginSource: CONFIG.margin.source,
     })
@@ -302,9 +301,9 @@ describe('the continuation anchor', () => {
     const cases = [
       [
         'not-a-prefix',
-        recordOf(SONNET, { messages: ids(SONNET, { system: SYSTEM, messages: [u1, u2] }) }),
+        recordOf(LAB, { messages: ids(LAB, { system: SYSTEM, messages: [u1, u2] }) }),
       ],
-      ['supplier-changed', recordOf(OPUS, { messages: ids(SONNET, previous) })],
+      ['supplier-changed', recordOf(LAB_PREFIX, { messages: ids(LAB, previous) })],
     ] as const
     for (const [reason, record] of cases) {
       const lease = await leaseOf(new Map([[X, { ok: [record] }]]), { continues: X })
@@ -313,7 +312,7 @@ describe('the continuation anchor', () => {
       expect(budget.calibration).toEqual({ anchor: { kind: 'miss', reason } })
       expect(inputCheckOf(budget)).toMatchObject({
         amount: String(await count(representation.tokenInput)),
-        method: componentAdoption(ANTHROPIC_OWNER, SONNET, 'meter'),
+        method: componentAdoption(LAB_OWNER, LAB, 'meter'),
       })
       await lease.release()
     }
@@ -321,11 +320,11 @@ describe('the continuation anchor', () => {
 })
 
 describe('a carried signed group as the output count of its source (M5)', () => {
-  const sources = () => [{ message: ids(SONNET, currentSigned)[1]!, call: Y }]
+  const sources = () => [{ message: ids(LAB, currentSigned)[1]!, call: Y }]
 
   it('estimates instead of unavailable: the unit is counted once as O, the rest is tokenized', async () => {
     const lease = await leaseOf(
-      new Map([[Y, { ok: [recordOf(SONNET, { account: accountOf({ output: '31' }) })] }]]),
+      new Map([[Y, { ok: [recordOf(LAB, { account: accountOf({ output: '31' }) })] }]]),
       {
         sources: sources(),
       },
@@ -338,8 +337,8 @@ describe('a carried signed group as the output count of its source (M5)', () => 
       amount: String(estimated),
       margin: String(ceil10(estimated)),
       method: {
-        ...componentAdoption(ANTHROPIC_OWNER, SONNET, 'meter'),
-        name: `${SONNET.name}#meter+anthropic-complete-signed-encrypted-output-zero-framing-estimated/1`,
+        ...componentAdoption(LAB_OWNER, LAB, 'meter'),
+        name: `${LAB.name}#meter+anthropic-complete-signed-encrypted-output-zero-framing-estimated/1`,
       },
       marginSource: CONFIG.margin.source,
     })
@@ -351,8 +350,8 @@ describe('a carried signed group as the output count of its source (M5)', () => 
     [
       'source-missing',
       () =>
-        leaseOf(new Map([[Y, { ok: [recordOf(SONNET)] }]]), {
-          sources: [{ message: ids(SONNET, currentSigned)[0]!, call: Y }],
+        leaseOf(new Map([[Y, { ok: [recordOf(LAB)] }]]), {
+          sources: [{ message: ids(LAB, currentSigned)[0]!, call: Y }],
         }),
     ],
     [
@@ -375,42 +374,37 @@ describe('a carried signed group as the output count of its source (M5)', () => 
     [
       'ambiguous-dispatch',
       () =>
-        leaseOf(
-          new Map([[Y, { ok: [recordOf(SONNET), recordOf(SONNET, { dispatch: 'mdisp_y' })] }]]),
-          { sources: sources() },
-        ),
+        leaseOf(new Map([[Y, { ok: [recordOf(LAB), recordOf(LAB, { dispatch: 'mdisp_y' })] }]]), {
+          sources: sources(),
+        }),
     ],
     [
       'output-unknown',
       () =>
-        leaseOf(
-          new Map([[Y, { ok: [recordOf(SONNET, { account: accountOf({ output: null }) })] }]]),
-          { sources: sources() },
-        ),
+        leaseOf(new Map([[Y, { ok: [recordOf(LAB, { account: accountOf({ output: null }) })] }]]), {
+          sources: sources(),
+        }),
     ],
     [
       'reasoning-exceeds-output',
       () =>
         leaseOf(
           new Map([
-            [
-              Y,
-              { ok: [recordOf(SONNET, { account: accountOf({ output: '5', reasoning: '7' }) })] },
-            ],
+            [Y, { ok: [recordOf(LAB, { account: accountOf({ output: '5', reasoning: '7' }) })] }],
           ]),
           { sources: sources() },
         ),
     ],
     [
       'supplier-changed',
-      () => leaseOf(new Map([[Y, { ok: [recordOf(OPUS)] }]]), { sources: sources() }),
+      () => leaseOf(new Map([[Y, { ok: [recordOf(LAB_PREFIX)] }]]), { sources: sources() }),
     ],
   ] as const)('%s is a named unavailability, never zero', async (reason, lease) => {
     const acquired = await lease()
     expect((await measureOn(acquired, currentSigned)).measured).toEqual({
       failure: {
         kind: 'unavailable',
-        dependency: '@omne-harness/pi-ai-anthropic',
+        dependency: LAB_OWNER,
         diagnostic: reason,
       },
     })
@@ -422,7 +416,7 @@ describe('a carried signed group as the output count of its source (M5)', () => 
     expect((await measureOn(lease, currentSigned)).measured).toEqual({
       failure: {
         kind: 'unavailable',
-        dependency: '@omne-harness/pi-ai-anthropic',
+        dependency: LAB_OWNER,
         diagnostic: 'signed-reasoning-not-countable',
       },
     })

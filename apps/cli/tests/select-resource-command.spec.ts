@@ -11,6 +11,7 @@ import {
   type FakeService,
   type Seen,
 } from './support/fake-service.ts'
+import { commandUnrecognized } from './support/expected.ts'
 import { runInProcess } from './support/in-process.ts'
 
 let root: string
@@ -178,6 +179,7 @@ describe('omne create-session with a workspace', () => {
       const service = await serve()
       const result = await cli(['create-session', '--definition', 'coding', ...half])
       expect(result.code).toBe(2)
+      expect(result.stderr).toBe(commandUnrecognized('create-session'))
       expect(sent(service, 'create-session')).toEqual([])
     },
   )

@@ -553,7 +553,7 @@ export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolR
       scope: runToolScope(input.tenant, input.consumer),
       consumer: input.consumer,
       batchDecision: null,
-      mode: modeOf(availability.definition, input.effectiveArguments),
+      mode: input.mode ?? modeOf(availability.definition, input.effectiveArguments),
       limits: { concurrency: null, scopeBudget: null, ...limits.ok },
     }
     return succeed(request)

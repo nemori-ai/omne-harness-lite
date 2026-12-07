@@ -69,16 +69,23 @@ export async function modelCallOf(
   return found.ok.state
 }
 
-const OPENROUTER = { kind: 'asset', category: 'model-provider', name: 'openrouter' } as const
+const ownerOf = (provider: string) =>
+  ({ kind: 'asset', category: 'model-provider', name: provider }) as const
 export const IMAGE_MODEL = 'openai/gpt-image-2.6-flare'
 
-/** Turns the image model on for the tenant, as the switch on the models block of the asset page does:
+/** Turns one generation model on for the tenant, as the switch on the models block of the asset page does:
  * the release keeps generation models off until a tenant turns one on. */
-export async function turnOn(tree: ReleaseTree, tenant: TenantId) {
+export async function turnOnFor(
+  tree: ReleaseTree,
+  tenant: TenantId,
+  provider: string,
+  model: string,
+): Promise<void> {
   const assets = tree.clients.assets
+  const owner = ownerOf(provider)
   const described = await assets['describe-setting']({
     tenant,
-    owner: OPENROUTER,
+    owner,
     item: 'model-switches',
   })
   if (described.outcome !== 'succeeded') throw new Error(`describe: ${described.outcome}`)
@@ -86,16 +93,21 @@ export async function turnOn(tree: ReleaseTree, tenant: TenantId) {
   const switches = {
     kind: 'object',
     entries: [
-      { key: 'generation', value: { kind: 'object', entries: [{ key: IMAGE_MODEL, value: on }] } },
+      { key: 'generation', value: { kind: 'object', entries: [{ key: model, value: on }] } },
     ],
   } as const
   const written = await assets['set-setting']({
     tenant,
-    owner: OPENROUTER,
+    owner,
     item: 'model-switches',
-    operation: 'turn-on-the-image-model',
+    operation: `turn-on-${model.replaceAll('/', '-')}`,
     expectedRevision: described.body.item.revision,
     value: { kind: 'ordinary', value: switches },
   })
   expect(written).toMatchObject({ outcome: 'succeeded' })
+}
+
+/** Turns the OpenRouter image model on for the tenant. */
+export async function turnOn(tree: ReleaseTree, tenant: TenantId): Promise<void> {
+  return turnOnFor(tree, tenant, 'openrouter', IMAGE_MODEL)
 }

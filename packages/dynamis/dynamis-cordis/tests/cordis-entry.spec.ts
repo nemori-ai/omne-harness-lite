@@ -3,7 +3,14 @@ import { expect, it } from 'vitest'
 
 it('./cordis 入口经构建产物装进一棵真的树', async () => {
   const cordis = await import('@omne-harness/dynamis-cordis/cordis')
-  expect(Object.keys(cordis).sort()).toEqual(['DynamisRefused', 'DynamisService', 'dynamisKey'])
+  expect(Object.keys(cordis).sort()).toEqual([
+    'DeploymentContributionsService',
+    'DynamisRefused',
+    'DynamisService',
+    'deploymentContributionsKey',
+    'dynamisKey',
+  ])
+  expect(cordis.deploymentContributionsKey).toBe('deploymentContributions')
   expect(cordis.dynamisKey).toBe('dynamis')
   const ctx = new Context()
   await ctx.plugin(cordis.DynamisService)

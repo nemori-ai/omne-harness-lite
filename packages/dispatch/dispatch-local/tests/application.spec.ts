@@ -165,6 +165,7 @@ describe('the lifecycle of the provider', () => {
     ).toEqual({ kind: 'basis-unavailable' })
     expect(await application.reconciling.reconcile(T1)).toBe('unavailable')
     expect(await application.reconciling.dispatcherArchived(T1, PARENT)).toBe('unavailable')
+    expect(await application.reconciling.callWithdrawn(T1, dispatch.id)).toBe('unavailable')
     await expect(application.reconciling.advance(T1, dispatch.id)).resolves.toBeUndefined()
     expect(manual.delays().includes(60_000)).toBe(false)
     expect(manual.fire(0)).toBeLessThanOrEqual(1)

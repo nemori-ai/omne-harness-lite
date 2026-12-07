@@ -9,7 +9,7 @@ import { storedText } from './fixtures/entry-text.ts'
 import { packText } from './fixtures/packed.ts'
 import { readHistory } from '../src/worker/history-index.ts'
 import { initializationReceipts } from '../src/worker/command-reads.ts'
-import { resultOf } from '../src/worker/participant.ts'
+import { resultOf } from '../src/worker/results.ts'
 import { maintainModelView } from '../src/worker/commit-write.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
 
@@ -27,7 +27,7 @@ describe('the result of a committed control command', () => {
       const command = { kind, input: { operation: 'op' } } as unknown as SessionCommand
       let result: unknown
       expect(() => {
-        result = resultOf(command, withoutControls, receipt)
+        result = resultOf(command, withoutControls, receipt, {})
       }).not.toThrow()
       expect(result).toBeNull()
     })

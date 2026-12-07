@@ -185,6 +185,7 @@ async function answer(plan: () => Plan, ports: AccessPorts): Promise<Verdict> {
 
 const MUTATIONS = {
   accept: true,
+  withdrawInput: true,
   startRun: true,
   claim: true,
   reload: true,

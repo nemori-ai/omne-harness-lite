@@ -5,15 +5,14 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { payableAmount } from '@omne-harness/call-account'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
-import { ANTHROPIC_RECORDS } from '@omne-harness/pi-ai-anthropic'
-import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
 import { createCertificate, startHttpsServer, type HttpsFixture } from './support/https-server.ts'
 import { assembleLocalHost, decoded, PLACEHOLDER, isGatewayPath } from './support/local-host.ts'
-import { readRecordFixture, type FamilyName } from './support/records.ts'
+import { LAB_ANTHROPIC, LAB_OPENAI, LAB_OPENAI_RESPONSES, readLabFixture } from './support/lab.ts'
+import type { RecordFixture } from './support/records.ts'
 
 type Case = Readonly<{
-  family: FamilyName
   name: string
+  fixture: () => RecordFixture
   payable: string
   reasoning: boolean
   format: string
@@ -21,38 +20,28 @@ type Case = Readonly<{
 
 const CASES: readonly Case[] = [
   {
-    family: 'pi-ai-openai',
-    name: 'openai/gpt-6-sol',
+    name: LAB_OPENAI_RESPONSES.name,
+    fixture: () => readLabFixture(LAB_OPENAI_RESPONSES),
     // The cost the recorded Responses stream of this record reports.
-    payable: '0.000852',
+    payable: '0.000762',
     reasoning: true,
     format: 'openai-responses-items-v1',
   },
   {
-    family: 'pi-ai-openai',
-    name: 'openai/gpt-5.6-sol',
+    name: LAB_OPENAI.name,
+    fixture: () => readLabFixture(LAB_OPENAI),
     payable: '0.000123',
     reasoning: true,
     format: 'openai-responses-v1',
   },
   {
-    family: 'pi-ai-anthropic',
-    name: 'anthropic/claude-sonnet-5',
+    name: LAB_ANTHROPIC.name,
+    fixture: () => readLabFixture(LAB_ANTHROPIC),
     payable: '0.002752',
     reasoning: true,
     format: 'anthropic-messages-v1',
   },
 ]
-
-function recordOf(item: Case) {
-  const records =
-    item.family === 'pi-ai-openai'
-      ? OPENAI_RECORDS.filter(record => record.name === item.name && record.status === 'current')
-      : ANTHROPIC_RECORDS.filter(record => record.name === item.name && record.status === 'current')
-  const [record] = records
-  if (record === undefined) throw new Error(`no record ${item.name}`)
-  return readRecordFixture(item.family, record)
-}
 
 const certificate = createCertificate()
 let server: HttpsFixture
@@ -60,7 +49,10 @@ let directory: string
 beforeAll(async () => {
   directory = realpathSync(mkdtempSync(join(tmpdir(), 'model-host-local-assembly-')))
   const streams = new Map(
-    CASES.map(item => [item.name, recordOf(item).stream] satisfies [string, string]),
+    CASES.map(item => {
+      const { request, stream } = item.fixture()
+      return [request.suppliers[0].model, stream] satisfies [string, string]
+    }),
   )
   server = await startHttpsServer(certificate, (res, request) => {
     const model: unknown = Reflect.get(Object(JSON.parse(request.body)), 'model')
@@ -81,7 +73,7 @@ afterAll(async () => {
 
 describe('one call of each family through the assembled local send path', () => {
   it('settles a disclosure refusal as not sent without reaching the HTTPS gateway', async () => {
-    const { request } = recordOf(CASES[0]!)
+    const { request } = CASES[0]!.fixture()
     const beforeRequest = structuredClone(request)
     const checked: unknown[] = []
     const local = assembleLocalHost({
@@ -124,7 +116,7 @@ describe('one call of each family through the assembled local send path', () => 
   it.each(CASES.map((item): [string, Case] => [item.name, item]))(
     '%s: the custodian credential reaches the gateway, the call settles and the account reaches ModelCommands',
     async (name, item) => {
-      const { request } = recordOf(item)
+      const { request } = item.fixture()
       const label = name.replace(/[^a-z0-9]/gu, '-')
       const local = assembleLocalHost({
         request,

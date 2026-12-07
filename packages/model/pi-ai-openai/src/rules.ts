@@ -17,7 +17,6 @@ import type {
   ReplayWire,
   VendorHooks,
 } from '@omne-harness/pi-ai-transport/chat-completions'
-import { OPENAI_OWNER } from './owner.ts'
 import type { OpenAiChatRecord } from './record.ts'
 
 /** The format the gateway writes on an encrypted reasoning detail of the chat-completions interface. */
@@ -26,7 +25,7 @@ const DETAIL_FORMAT = 'openai-responses-v1'
 const REDACTED = '[REDACTED]'
 const ENCRYPTED = 'reasoning.encrypted'
 
-type RuleOf<H> = (record: OpenAiChatRecord) => H
+type RuleOf<H> = (owner: string, record: OpenAiChatRecord) => H
 
 function stringMember(raw: Readonly<Record<string, JsonValue>>, key: string): string | null {
   const value = raw[key]
@@ -139,56 +138,39 @@ function cacheWriteOf(usage: GatewayUsage): string | null {
   return value?.kind === 'number' && DECIMAL.test(value.lexeme) ? value.lexeme : null
 }
 
-type Remainder =
-  | Readonly<{ kind: 'known'; lexeme: string }>
-  | Readonly<{ kind: 'partial' }>
-  | Readonly<{ kind: 'negative' }>
-
-function uncachedInput(usage: GatewayUsage, write: string | null): Remainder {
+/** Whether the cache reads and writes, all three counts known, exceed the prompt they are part of. */
+function contradicts(usage: GatewayUsage, write: string | null): boolean {
   const { promptTokens, cachedTokens } = usage
-  if (promptTokens === null || cachedTokens === null || write === null) return { kind: 'partial' }
-  const remainder = BigInt(promptTokens) - BigInt(cachedTokens) - BigInt(write)
-  return remainder < 0n ? { kind: 'negative' } : { kind: 'known', lexeme: String(remainder) }
+  if (promptTokens === null || cachedTokens === null || write === null) return false
+  return BigInt(promptTokens) - BigInt(cachedTokens) - BigInt(write) < 0n
 }
 
-function openAiUsage(usage: GatewayUsage): Outcome<ChatUsage, ModelFault> {
+function unknownScopeUsage(usage: GatewayUsage): Outcome<ChatUsage, ModelFault> {
   const write = cacheWriteOf(usage)
-  const input = uncachedInput(usage, write)
   return {
     ok: {
       items: [
-        counted('input', input.kind === 'known' ? input.lexeme : null),
+        unknown('input'),
         counted('output', usage.completionTokens),
         counted('cache-read', usage.cachedTokens),
         counted('cache-write', write),
         counted('reasoning', usage.reasoningTokens),
       ],
-      diagnostics:
-        input.kind === 'negative' ? [{ kind: 'usage-inconsistent', field: 'input' }] : [],
-    },
-  }
-}
-
-function unknownScopeUsage(usage: GatewayUsage): Outcome<ChatUsage, ModelFault> {
-  const read = openAiUsage(usage)
-  if (!('ok' in read)) return read
-  return {
-    ok: {
-      items: read.ok.items.map(item => (item.name === 'input' ? unknown('input') : item)),
-      diagnostics: read.ok.diagnostics,
+      diagnostics: contradicts(usage, write)
+        ? [{ kind: 'usage-inconsistent', field: 'input' }]
+        : [],
     },
   }
 }
 
 export const USAGE_RULES = {
-  'openai-usage/1': () => openAiUsage,
   'unknown-scope/1': () => unknownScopeUsage,
 } as const satisfies Readonly<Record<string, RuleOf<VendorHooks['usage']>>>
 
 export type UsageRuleName = keyof typeof USAGE_RULES
 
-function objectRoot(record: OpenAiChatRecord): VendorHooks['toolSchema'] {
-  const adapter = recordAdoption(OPENAI_OWNER, record)
+function objectRoot(owner: string, record: OpenAiChatRecord): VendorHooks['toolSchema'] {
+  const adapter = recordAdoption(owner, record)
   return schema =>
     schema.kind === 'object'
       ? { ok: schema }
@@ -207,15 +189,15 @@ export const CHECK_RULES = {
 
 export type CheckRuleName = keyof typeof CHECK_RULES
 
-export function hooksOf(record: OpenAiChatRecord): VendorHooks {
+export function hooksOf(owner: string, record: OpenAiChatRecord): VendorHooks {
   const reasoning: RuleOf<ReasoningCodec | null> = REASONING_RULES[record.rules.reasoning]
   const usage: RuleOf<VendorHooks['usage']> = USAGE_RULES[record.rules.usage]
   const toolSchema: RuleOf<VendorHooks['toolSchema']> = TOOL_SCHEMA_RULES[record.rules.toolSchema]
   const check: RuleOf<VendorHooks['check']> = CHECK_RULES[record.rules.check]
   return Object.freeze({
-    reasoning: reasoning(record),
-    usage: usage(record),
-    toolSchema: toolSchema(record),
-    check: check(record),
+    reasoning: reasoning(owner, record),
+    usage: usage(owner, record),
+    toolSchema: toolSchema(owner, record),
+    check: check(owner, record),
   })
 }

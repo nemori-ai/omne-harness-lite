@@ -2,6 +2,7 @@
 // file is named in provenance.json). Copyright (c) 2025 Mario Zechner. MIT: ../../LICENSE.pi.
 // See provenance.json.
 import { mediaPending, mediaRead, nativeParsing, type MediaView } from '../media.ts'
+import type { ContentReference } from '@omne-harness/content-block'
 import type { JsonValue } from '@omne-harness/json-text'
 import {
   type Adoption,
@@ -221,6 +222,7 @@ export function encodeRequest(
     media: readonly PiMaterializedMedia[]
     declaration: ReplayDeclaration
     resent: TransportDispatch['resent']
+    omitted?: readonly ContentReference[]
   }>,
 ): Outcome<
   Readonly<{
@@ -233,7 +235,7 @@ export function encodeRequest(
   TransportFailure
 > {
   const { request } = input
-  const media = mediaRead(input.media)
+  const media = mediaRead(input.media, input.omitted)
   const projection = project({
     ...context,
     system: request.system,

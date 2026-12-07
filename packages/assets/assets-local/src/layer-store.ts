@@ -14,7 +14,7 @@ import {
   type AssetEntry,
 } from '@omne-harness/assets'
 import { originOf } from './origin.ts'
-import { manifestOf } from './packages.ts'
+import { manifestOf, publishedAssetRef } from './packages.ts'
 import type { PublicationRecall } from './results.ts'
 import { publishRejected } from './tenant-publisher.ts'
 import type { Failure } from './schema.ts'
@@ -215,6 +215,16 @@ export function createTenantLayerStore(
         return { kind: 'body', version, body }
       const from = local.packages.reader({ assetRef: read.holding.assetRef, version })
       return { kind: 'files', version, from }
+    },
+    async version(capability, version) {
+      const assetRef = publishedAssetRef(capability)
+      const read = await local.readVersion({ assetRef, version })
+      if (read.kind === 'rejected')
+        return read.reason === 'invalid_input' ? { kind: 'absent' } : UNAVAILABLE
+      if (read.kind === 'absent') return read
+      if (categories.lookup(capability.category)?.layout === undefined)
+        return { kind: 'body', version, body: read.version.body }
+      return { kind: 'files', version, from: local.packages.reader({ assetRef, version }) }
     },
     async holding(holdingRef) {
       if (holdingRef.startsWith(BROUGHT))

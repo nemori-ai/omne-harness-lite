@@ -807,6 +807,8 @@ export type ReleaseTreeOptions = Readonly<{
   publisherKeys?: readonly string[]
   /** How many Model results a tenant may hold unacknowledged at once; absent: 1. */
   unacknowledgedResults?: number
+  /** External rows the operator inserts after the last release row, in the order given. */
+  externalRows?: readonly Readonly<{ id: string; directory: string; config: unknown }>[]
 }>
 
 export type AddedRow = Readonly<{
@@ -822,6 +824,21 @@ const rowsLeftOut = (left: ReleaseTreeOptions['withoutRows'], run: number): read
 function withoutRows<T>(layered: T, key: 'rows' | 'ops', left: readonly string[] = []): T {
   const list = (layered as Record<string, readonly { id: string }[]>)[key] ?? []
   return { ...layered, [key]: list.filter(entry => !left.includes(entry.id)) }
+}
+
+function withExternalRows(
+  layer: unknown,
+  distribution: unknown,
+  external: ReleaseTreeOptions['externalRows'] = [],
+): unknown {
+  const { ops } = layer as { ops: readonly object[] }
+  const last = (distribution as { rows: readonly { id: string }[] }).rows.at(-1)?.id
+  const inserts = external.map((row, index) => ({
+    kind: 'insert',
+    after: external[index - 1]?.id ?? last,
+    row,
+  }))
+  return { ...(layer as object), ops: [...ops, ...inserts] }
 }
 
 function withAddedRows(distribution: unknown, added: readonly AddedRow[] = []): unknown {
@@ -951,6 +968,14 @@ async function serveOnce(
         }
       : object,
   )
+  const distribution = withAddedRows(
+    withoutRows(
+      withRowConfig(releaseDistribution(options), options.rowConfig),
+      'rows',
+      rowsLeftOut(options.withoutRows, 0),
+    ),
+    options.addedRows,
+  )
   const finished = runServe({
     ...(options.hostScreen === undefined ? {} : { hostScreen: options.hostScreen }),
     ...(options.time === undefined ? {} : { time: options.time }),
@@ -958,47 +983,44 @@ async function serveOnce(
       ? {}
       : { dependencyDeadlineMs: options.dependencyDeadlineMs }),
     ...(options.publisherKeys === undefined ? {} : { publisherKeys: options.publisherKeys }),
-    distribution: withAddedRows(
+    distribution,
+    operator: withExternalRows(
       withoutRows(
-        withRowConfig(releaseDistribution(options), options.rowConfig),
-        'rows',
+        withProgramLimits(
+          withToolSettings(
+            withObservation(
+              withAgentWaitInterval(
+                withQueueCapacity(
+                  withHistoryKinds(
+                    withCompaction(
+                      operatorLayer({
+                        storageRoot: dir.storageRoot,
+                        port,
+                        modelRoute: state.modelRoute,
+                        ...(options.unacknowledgedResults === undefined
+                          ? {}
+                          : { unacknowledgedResults: options.unacknowledgedResults }),
+                      }),
+                      options,
+                    ),
+                    options.extraHistoryKinds,
+                  ),
+                  options.queueCapacity,
+                ),
+                options.reconciliationDelaysMs,
+              ),
+              options.observationPolicy,
+              options.observationLocatePages,
+            ),
+            options.toolSettings,
+          ),
+          options.programLimits,
+        ),
+        'ops',
         rowsLeftOut(options.withoutRows, 0),
       ),
-      options.addedRows,
-    ),
-    operator: withoutRows(
-      withProgramLimits(
-        withToolSettings(
-          withObservation(
-            withAgentWaitInterval(
-              withQueueCapacity(
-                withHistoryKinds(
-                  withCompaction(
-                    operatorLayer({
-                      storageRoot: dir.storageRoot,
-                      port,
-                      modelRoute: state.modelRoute,
-                      ...(options.unacknowledgedResults === undefined
-                        ? {}
-                        : { unacknowledgedResults: options.unacknowledgedResults }),
-                    }),
-                    options,
-                  ),
-                  options.extraHistoryKinds,
-                ),
-                options.queueCapacity,
-              ),
-              options.reconciliationDelaysMs,
-            ),
-            options.observationPolicy,
-            options.observationLocatePages,
-          ),
-          options.toolSettings,
-        ),
-        options.programLimits,
-      ),
-      'ops',
-      rowsLeftOut(options.withoutRows, 0),
+      distribution,
+      options.externalRows,
     ),
     plugins: {
       ...cordis,

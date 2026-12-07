@@ -1,7 +1,7 @@
-import { decideCreation } from './intake.ts'
+import { decideCreation, memorySessionReads } from './intake.ts'
 import { toolReleases } from './result-release.ts'
 import { resultPreparation, preparationOperation } from './result-preparation.ts'
-import { publicationHooks } from './publication.ts'
+import { publicationHooks, publicationKey } from './publication.ts'
 import { normalizeControls } from './control.ts'
 import { createFrontier, commandScope, defaultBudget, runStartInputs } from './frontier.ts'
 import { emptyHistory } from './empty-history.ts'
@@ -114,8 +114,6 @@ function agentFailure(
 }
 export function createMemorySessionJournal<P>(options: MemorySessionJournalOptions<P>) {
   const publications = publicationHooks()
-  const publicationKey = (cell: JournalCell<P>, operation: SessionOperationId) =>
-    canonical([cell.namespace, operation])
   const cells = new Map<string, JournalCell<P>>()
   const views = new Map<string, ReturnType<typeof createJournal<P>>>()
   const keyOf = (tenant: TenantId, session: SessionId) => {
@@ -632,6 +630,7 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
     let view = views.get(key)
     if (!view) {
       view = createJournal(cell, {
+        sessionReads: memorySessionReads(() => cell.state().session),
         participates: (input, method) =>
           joinsSession(
             input,

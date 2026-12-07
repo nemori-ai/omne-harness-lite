@@ -8,7 +8,6 @@ import {
 } from '@omne-harness/pi-ai-transport/family-kit'
 import { DEEPSEEK_OWNER } from './owner.ts'
 import type { DeepSeekRecord } from './record.ts'
-import { projectedTools } from './rules.ts'
 export const OUTPUT_GROUP_METHOD = 'deepseek-complete-output-group-workload-estimated/1'
 export { ANCHORED_METHOD, type MeterMargin } from '@omne-harness/pi-ai-transport/chat-completions'
 
@@ -29,7 +28,7 @@ export function createDeepSeekMeter(
     imageTokens: ({ units, media }) =>
       tileImageTokens(DEEPSEEK_OWNER, record.meter.image, units, media),
     represent: view =>
-      chatRepresentation(projectedTools(record, view), {
+      chatRepresentation(view, {
         instructionRole: record.wire.roles.instruction,
         imageDetail: record.wire.image?.detail ?? 'auto',
         files: true,

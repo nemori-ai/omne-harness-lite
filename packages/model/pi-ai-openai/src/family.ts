@@ -3,6 +3,8 @@ import { bindChatCompletions } from '@omne-harness/pi-ai-transport/chat-completi
 import {
   byteLimitOf,
   defineGatewayFamily,
+  type EffortMappingOf,
+  optionalRequestBytes,
   type GatewayFamilyConfig,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import { bindResponses } from '@omne-harness/pi-ai-transport/responses'
@@ -10,31 +12,43 @@ import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenize
 import { createOpenAiMeter } from './meter.ts'
 import { OPENAI_OWNER } from './owner.ts'
 import { effortMapping } from './profiles.ts'
+import type { OpenAiRecord } from './record.ts'
 import { OPENAI_RECORDS } from './records.ts'
 import { hooksOf } from './rules.ts'
 
 export type OpenAiFamilyConfig = GatewayFamilyConfig &
   Readonly<{ tokenizer: TiktokenResources; executor: Pick<TiktokenExecutor, 'acquire'> }>
 
-export function createOpenAiFamily(config: OpenAiFamilyConfig): PiFamily<PiChatBinding> {
+/** A family of the OpenAI engines and rules over the given records, published under the given owner. */
+export function defineOpenAiFamily(
+  owner: string,
+  records: readonly OpenAiRecord[],
+  config: OpenAiFamilyConfig,
+  efforts: EffortMappingOf<OpenAiRecord>,
+): PiFamily<PiChatBinding> {
   return defineGatewayFamily({
-    owner: OPENAI_OWNER,
+    owner,
     title: 'OpenAI',
-    records: OPENAI_RECORDS,
+    records,
     config,
     bind(record, { supplier, tokenizer, release }) {
       const imageBytes = byteLimitOf(record, 'image-bytes')
       const input = {
-        bindingEfforts: effortMapping(record),
+        bindingEfforts: efforts(record),
         supplier,
-        meter: createOpenAiMeter(record, tokenizer, config.margin),
+        meter: createOpenAiMeter(owner, record, tokenizer, config.margin),
         limits: config.limits,
         ...(imageBytes === undefined ? {} : { imageBytes }),
+        ...optionalRequestBytes(record),
         release,
       }
       return 'engine' in record
         ? bindResponses({ record, ...input })
-        : bindChatCompletions({ record, ...input, hooks: hooksOf(record) })
+        : bindChatCompletions({ record, ...input, hooks: hooksOf(owner, record) })
     },
   })
+}
+
+export function createOpenAiFamily(config: OpenAiFamilyConfig): PiFamily<PiChatBinding> {
+  return defineOpenAiFamily(OPENAI_OWNER, OPENAI_RECORDS, config, effortMapping)
 }

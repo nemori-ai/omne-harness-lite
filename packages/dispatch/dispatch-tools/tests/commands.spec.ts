@@ -243,6 +243,17 @@ describe('report', () => {
       failure: { kind },
     })
   })
+
+  it('fails a report that does not fit the declared shape, saying where, so the agent hands back another', async () => {
+    const where = 'the report does not fit its schema: the value/n is not a whole number'
+    const w = world({ report: async () => ({ kind: 'refused', reason: 'unfit', detail: where }) })
+    expect(await ask(w, { command: 'report', params: { text: '{"n": 1.5}' } })).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason: `unfit: the report does not fit the shape the dispatcher declared: ${where}; hand back a report that does`,
+      },
+    })
+  })
 })
 
 describe('message', () => {
@@ -533,8 +544,8 @@ describe('what a program gets of a command', () => {
       attached(w) as never,
     )
 
-  it('gives the value an open command shows, with its text, when a program makes the call', async () => {
-    const w = world({ show: async () => done(started) }, { byProgram: true })
+  it('gives the value an open command shows, with its text, to every caller: a program, a model, a node of a loop', async () => {
+    const w = world({ show: async () => done(started) })
     const answer = await ofShow(w)
     const text = typeof answer === 'string' ? answer : answer.text
     expect(answer).toEqual({ text, data: valueOf({ ok: text }).value })
@@ -550,11 +561,8 @@ describe('what a program gets of a command', () => {
     })
   })
 
-  it('gives only the text of an open command to a call no program makes, and only text of a closed one', async () => {
-    const w = world({ show: async () => done(started) })
-    const answer = await ofShow(w)
-    expect(answer).toEqual({ text: expect.stringMatching(/^done Agents show\n/u) as unknown })
-    const programmed = world({}, { byProgram: true })
+  it('gives only text for a command closed to programs', async () => {
+    const programmed = world({})
     const help = await agentsExecutor.execute(
       { command: 'help', params: {} },
       null,

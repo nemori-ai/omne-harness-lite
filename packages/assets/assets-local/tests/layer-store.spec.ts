@@ -291,6 +291,31 @@ describe('the tenant layer over the local store', () => {
   })
 })
 
+describe('one version on the line of an asset, held or not (AS-39)', () => {
+  const VERSION = { kind: 'version', version: { body: { text: 'hi' } } }
+
+  it.each([
+    ['of a data category', 'data'],
+    ['whose category is gone, as the files of the held one are', 'unknown'],
+  ] as const)('reads a version %s as its body', async (_case, category) => {
+    expect(
+      await storeOver({ readVersion: VERSION }, category).version(id('note', 'a'), 'v1'),
+    ).toEqual({
+      kind: 'body',
+      version: 'v1',
+      body: { text: 'hi' },
+    })
+  })
+
+  it.each([
+    ['not on the line', { kind: 'absent' }, 'absent'],
+    ['that is not one', { kind: 'rejected', reason: 'invalid_input' }, 'absent'],
+    ['that cannot be read', { kind: 'rejected', reason: 'unavailable' }, 'unavailable'],
+  ] as const)('reads a version %s as %s', async (_case, readVersion, kind) => {
+    expect(await storeOver({ readVersion }).version(id('note', 'a'), 'v1')).toEqual({ kind })
+  })
+})
+
 const PUBLISHED = {
   kind: 'publishAndHold',
   operationId: 'op-1',

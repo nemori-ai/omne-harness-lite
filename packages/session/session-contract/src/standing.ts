@@ -6,7 +6,10 @@ import type { Decision, EncodedEntry } from './judgments.ts'
 import { digestOf } from './operations.ts'
 import type { Attendance, Relation, SessionCreation, SessionTree, WorkSnapshot } from './values.ts'
 
-export const MAX_SESSION_DEPTH = 2
+/** The deepest layer a session can stand at: a main session is layer 0, and no session has a child below this one. */
+export const MAX_SESSION_DEPTH = 3
+
+export const atDeepestLayer = (tree: SessionTree): boolean => tree.depth >= MAX_SESSION_DEPTH
 
 export type RelatedSession = Readonly<{
   session: SessionId
@@ -47,7 +50,7 @@ function judgeChild(
     return invalid('creation.attendance', 'a child session is unattended')
   if (parent.lifecycle === 'archived') return rejected({ kind: 'archived' })
   if (parent.lifecycle === 'frozen') return rejected({ kind: 'frozen', verdict: null })
-  if (parent.tree.depth >= MAX_SESSION_DEPTH)
+  if (atDeepestLayer(parent.tree))
     return invalid('creation.relation', `the depth would exceed ${MAX_SESSION_DEPTH}`)
   return { tree: { root: parent.tree.root, depth: parent.tree.depth + 1 } }
 }

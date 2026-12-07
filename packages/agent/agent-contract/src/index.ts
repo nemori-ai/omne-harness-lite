@@ -25,6 +25,15 @@ export type * from './loop-catalog.ts'
 export { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts'
 export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts'
+export type * from './loop-fit.ts'
+export {
+  definitionLoopStanding,
+  loopFit,
+  loopGraphNeeds,
+  loopLackText,
+  loopNeeds,
+  withLoopFacts,
+} from './loop-fit.ts'
 export {
   AGENT_TYPES,
   ATTRIBUTE_ITEMS,
@@ -63,6 +72,12 @@ export type {
 export {
   AGENT_IDENTITY_MAX_LENGTH,
   admissionActionOf,
+  awaitsOutcome,
+  isLoopDetachAction,
+  loopCallAction,
+  loopDetachAction,
+  loopLiveAction,
+  loopReadAction,
   stepOfToolAction,
   toolActionOf,
   admissionPassageOf,
@@ -120,6 +135,8 @@ export type * from './journal.ts'
 export type * from './passages.ts'
 export type * from './receiving.ts'
 export type * from './request.ts'
+export type * from './loop-named.ts'
+export { loopNamedCallOf } from './loop-named.ts'
 export type * from './loop-ports.ts'
 export type * from './loop-act.ts'
 export type * from './loop-record-rules.ts'
@@ -130,6 +147,7 @@ export type * from './loop-journal.ts'
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts'
 export {
   AGENT_POINTS,
+  answersAtOnce,
   extendLoopRecord,
   foldLoopRecord,
   LOOP_CARD_CLOSINGS,
@@ -138,7 +156,7 @@ export {
   loopSendable,
   NEEDS_COMPACTION,
 } from './loop-record.ts'
-export { decodeLoopRecordEntry } from './loop-record-codec.ts'
+export { decodeLoopRecordEntry, isLoopData } from './loop-record-codec.ts'
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts'
 
 export type * from './action-qualification.ts'

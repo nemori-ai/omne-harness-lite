@@ -85,6 +85,7 @@ export function createSqlModelRecordsPlugin<P, C>(
     readonly decideRetry
     readonly settle
     readonly control
+    readonly recordPropagation
     readonly acquireRead
     readonly nextRead
     readonly endRead
@@ -133,6 +134,7 @@ export function createSqlModelRecordsPlugin<P, C>(
       this.decideRetry = commands.decideRetry
       this.settle = commands.settle
       this.control = commands.control
+      this.recordPropagation = commands.recordPropagation
       this.acquireRead = commands.acquireRead
       this.nextRead = commands.nextRead
       this.endRead = commands.endRead

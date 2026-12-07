@@ -201,3 +201,77 @@ describe('final tree print', () => {
     )
   })
 })
+
+describe('external rows in the operator layer', () => {
+  const base = () => distribution(row('a'), row('b'))
+  const external = (id: string, directory = '/versions/ext', config: unknown = {}) => ({
+    id,
+    directory,
+    config,
+  })
+
+  test('an insert that names a directory is an external row right after its anchor; the directory counts as named', () => {
+    const tree = loadTree(
+      base(),
+      {
+        ops: [{ kind: 'insert', after: 'a', row: external('ext', '/versions/ext', { k: 1 }) }],
+        versionDirectories: ['/versions/other'],
+      },
+      allowlist,
+    )
+    expect(tree.rows.map(r => r.id)).toEqual(['a', 'ext', 'b'])
+    expect(tree.rows[1]).toEqual({
+      id: 'ext',
+      directory: '/versions/ext',
+      config: { k: 1 },
+      source: 'operator',
+    })
+    expect(tree.named).toEqual(['/versions/other', '/versions/ext'])
+  })
+
+  test('an external row may be the anchor of the next insert, and may be disabled or replaced', () => {
+    const tree = load(base(), [
+      { kind: 'insert', after: 'b', row: external('ext') },
+      { kind: 'insert', after: 'ext', row: external('ext2', '/versions/two') },
+      { kind: 'replace', id: 'ext', config: { n: 2 } },
+      { kind: 'disable', id: 'ext2' },
+    ])
+    expect(tree.rows.map(r => r.id)).toEqual(['a', 'b', 'ext'])
+    expect(tree.rows[2]).toMatchObject({ directory: '/versions/ext', config: { n: 2 } })
+    expect(tree.named).toEqual(['/versions/ext'])
+  })
+
+  test('a relative directory is refused before loading', () => {
+    const error = configError(() =>
+      load(base(), [{ kind: 'insert', after: 'a', row: external('ext', 'versions/ext') }]),
+    )
+    expect(error.code).toBe('invalid-config')
+    expect(error.message).toContain('expected an absolute path')
+  })
+
+  test('a row naming both a plugin and a directory is refused', () => {
+    const error = configError(() =>
+      load(base(), [
+        { kind: 'insert', after: 'a', row: { ...external('ext'), plugin: 'stubPlugin' } },
+      ]),
+    )
+    expect(error.code).toBe('invalid-config')
+  })
+
+  test('the distribution layer cannot name a directory', () => {
+    const error = configError(() => load(distribution(row('a'), external('ext'))))
+    expect(error.code).toBe('invalid-config')
+  })
+
+  test('the print shows the directory in place of the plugin', () => {
+    const tree = load(base(), [{ kind: 'insert', after: 'a', row: external('ext') }])
+    expect(printTree(tree)).toBe(
+      [
+        '0 a plugin=stubPlugin source=distribution config={}',
+        '1 ext directory=/versions/ext source=operator config={}',
+        '2 b plugin=stubPlugin source=distribution config={}',
+        '',
+      ].join('\n'),
+    )
+  })
+})

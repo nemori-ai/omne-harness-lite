@@ -90,8 +90,10 @@ import {
   sequenceOf,
   JOURNAL_OWNER,
   activeAttachment,
+  exactDataFields,
   latestAttachment,
 } from './journal-values.ts'
+import type { JournalSessionReads } from '../journal/session-reads.ts'
 import {
   advances,
   answer as answerOf,
@@ -201,6 +203,7 @@ export type MemoryAgentJournalOptions<P> = Readonly<{
   eventSchema?: Adoption
 
   replyAdmissionRule?: Adoption
+  sessionReads: JournalSessionReads
 }>
 
 export type MemoryAgentJournal<P> = Readonly<{
@@ -421,20 +424,6 @@ function isToolControl(record: ControlRecord): record is ToolControlRecord {
 const MALFORMED_RETAINED_TOOL_INVOCATION =
   'memory-journal:malformed-retained-tool-invocation' as ToolInvocationRef
 
-function exactDataFields(value: unknown, fields: readonly string[]): boolean {
-  if (typeof value !== 'object' || value === null) return false
-  const prototype = Object.getPrototypeOf(value)
-  if (prototype !== Object.prototype && prototype !== null) return false
-  const keys = Reflect.ownKeys(value)
-  return (
-    keys.length === fields.length &&
-    fields.every(field => {
-      const descriptor = Object.getOwnPropertyDescriptor(value, field)
-      return descriptor !== undefined && 'value' in descriptor
-    })
-  )
-}
-
 type RetainedFaultInput = Parameters<
   MemoryAgentJournal<unknown>['setRetainedToolInvocationFault']
 >[0]
@@ -576,9 +565,25 @@ function acceptanceFailure(
   return undefined
 }
 
+function pendingOf(record: OperationRecord, execution: Execution): record is Pending {
+  return (
+    record.kind === 'pending' &&
+    record.execution === execution.id &&
+    tenantEquals(record.tenant, execution.tenant)
+  )
+}
+
+function outputOf(execution: Execution): ExecutionStatus['output'] {
+  const emitted = execution.events.length
+  return {
+    emittedThrough: emitted === 0 ? null : String(emitted),
+    acknowledgedThrough: execution.acknowledged === 0 ? null : String(execution.acknowledged),
+  }
+}
+
 export function createJournal<P>(
   cell: JournalCell<P>,
-  options: MemoryAgentJournalOptions<P> = {},
+  options: MemoryAgentJournalOptions<P>,
 ): MemoryAgentJournal<P> {
   const retainedToolInvocationFaults = options.retainedToolInvocationFaults === true
   const retainedToolInvocationBaselines = new Map<string, ToolInvocationRef>()
@@ -1133,14 +1138,6 @@ export function createJournal<P>(
       owner: JOURNAL_OWNER,
       diagnostic: `${method} is scripted unavailable`,
     })
-  }
-
-  function pendingOf(record: OperationRecord, execution: Execution): record is Pending {
-    return (
-      record.kind === 'pending' &&
-      record.execution === execution.id &&
-      tenantEquals(record.tenant, execution.tenant)
-    )
   }
 
   function fence(execution: Execution): void {
@@ -1746,21 +1743,14 @@ export function createJournal<P>(
       const found = owned(input, 'inputs')
       if ('failure' in found) return found
       const execution = found.ok
-      const range = ranges.watermarkRange(execution, input.watermark.record)
-      if (
-        range === undefined ||
-        !sameEvidence(
-          input.watermark,
-          journalEvidence(
-            `${cell.namespace}/${execution.id}/inputs/${range.from}-${range.to}`,
-            range.to,
-          ),
-        )
-      )
-        return fail(invalid('watermark', 'not a watermark of this execution'))
+      const range = ranges.takeRange(execution, input.watermark, input.most)
+      if (typeof range === 'string')
+        return fail(invalid(range, `not a ${range === 'most' ? 'count' : 'watermark'} it can take`))
+      const taken = execution.inputs.slice(range.from, range.to)
+      const provenance = await options.sessionReads.provenance(taken)
+      if ('failure' in provenance) return provenance
       const id = batchIdOf(execution.id, range.from, range.to)
       ranges.minted(execution, id, range)
-      const taken = execution.inputs.slice(range.from, range.to)
       return succeed({
         batch: {
           id,
@@ -1768,7 +1758,15 @@ export function createJournal<P>(
           ordered: taken.map(accepted => accepted.id),
         },
         messages: copy(taken.map(accepted => accepted.content)),
+        provenance: copy(provenance.ok),
       })
+    },
+
+    async reach({ sources, ...input }) {
+      const found = owned(input, 'reach')
+      if ('failure' in found) return found
+      const { id, entries } = found.ok
+      return options.sessionReads.reach({ execution: id, sources, entries })
     },
 
     async query(input) {
@@ -1875,14 +1873,6 @@ export function createJournal<P>(
     },
     ...(options.custodian === undefined ? {} : { custodian: options.custodian }),
   })
-  function outputOf(execution: Execution): ExecutionStatus['output'] {
-    const emitted = execution.events.length
-    return {
-      emittedThrough: emitted === 0 ? null : String(emitted),
-      acknowledgedThrough: execution.acknowledged === 0 ? null : String(execution.acknowledged),
-    }
-  }
-
   async function status(
     input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
   ): Reply<ExecutionStatus> {

@@ -34,6 +34,7 @@ function dispatchIn(state: DispatchState, mode: Dispatch['mode'] = 'delegate'): 
     agent: 'helper',
     instruction: 'look into it',
     expectation: null,
+    shape: null,
     context: null,
     session: 'session-child' as SessionRef,
     state,
@@ -42,6 +43,7 @@ function dispatchIn(state: DispatchState, mode: Dispatch['mode'] = 'delegate'): 
     stop: null,
     delivery: null,
     notice: null,
+    loop: null,
     acceptedAt: T0,
     changedAt: T0,
     ...carried,
@@ -217,5 +219,72 @@ describe('what a change carries', () => {
     const withdrawn = dispatchIn('withdrawn')
     for (const event of Object.values(EVENTS))
       expect(transition(withdrawn, event, T1).kind, event.kind).not.toBe('changed')
+  })
+})
+
+describe('a report held to the shape the dispatcher declared', () => {
+  const SHAPE = {
+    type: 'object',
+    properties: { n: { type: 'integer' } },
+    required: ['n'],
+    additionalProperties: false,
+  }
+  const shaped = (state: DispatchState): Dispatch => ({ ...dispatchIn(state), shape: SHAPE })
+
+  it('a report that fits is the report', () => {
+    const result = transition(shaped('started'), { kind: 'report', text: '{"n": 2}' }, T1)
+    expect(result).toMatchObject({ kind: 'changed', next: { state: 'reported' } })
+  })
+
+  it('a report that does not fit is refused, saying where, and the dispatch waits for another', () => {
+    expect(transition(shaped('started'), { kind: 'report', text: '{"n": "two"}' }, T1)).toEqual({
+      kind: 'refused',
+      reason: 'unfit',
+      detail: 'the report does not fit its schema: the value/n is not a whole number',
+    })
+    expect(transition(shaped('started'), { kind: 'report', text: 'two' }, T1)).toEqual({
+      kind: 'refused',
+      reason: 'unfit',
+      detail: 'the report is not JSON',
+    })
+  })
+
+  it('a final reply that fits is the report; one that does not fails the dispatch with its cause', () => {
+    expect(
+      transition(shaped('started'), { kind: 'run-ended', reply: '{"n": 3}' }, T1),
+    ).toMatchObject({
+      kind: 'changed',
+      next: { state: 'reported', report: { origin: 'final-reply' } },
+    })
+    expect(transition(shaped('started'), { kind: 'run-ended', reply: 'done' }, T1)).toMatchObject({
+      kind: 'changed',
+      next: {
+        state: 'failed',
+        failure: { cause: 'report-unfit', detail: 'the report is not JSON' },
+        delivery: PENDING,
+      },
+    })
+  })
+
+  it('cuts the cause of an unfit final reply to the detail a failure holds', () => {
+    const reply = `{"${'k'.repeat(2100)}": 1}`
+    const ended = transition(shaped('started'), { kind: 'run-ended', reply }, T1)
+    if (ended.kind !== 'changed') throw new Error(`the dispatch did not change: ${ended.kind}`)
+    expect(ended.next.failure?.cause).toBe('report-unfit')
+    expect(ended.next.failure?.detail).toHaveLength(2000)
+  })
+
+  it('a refusal with nothing to add says only its reason', () => {
+    expect(transition(dispatchIn('accepted'), { kind: 'report', text: 'two' }, T1)).toStrictEqual({
+      kind: 'refused',
+      reason: 'not-started',
+    })
+  })
+
+  it('without a shape any text is the report', () => {
+    expect(transition(dispatchIn('started'), { kind: 'report', text: 'two' }, T1)).toMatchObject({
+      kind: 'changed',
+      next: { state: 'reported' },
+    })
   })
 })

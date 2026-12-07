@@ -2,6 +2,7 @@ import type { Outcome } from '@omne-harness/operation-result'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   decodeModelInvocationRef,
+  namedCallEnd,
   type CallState,
   type ModelInvocationRef,
   type ModelRuntime,
@@ -161,18 +162,15 @@ async function readContent(access: Access, found: Waited, settlement: Settlement
 }
 
 async function answerOf(access: Access, found: Waited, settlement: Settlement) {
-  const { termination } = settlement
-  const limit = termination.kind === 'completed' && termination.reason === 'limit'
-  const base = { call: found.text, result: settlement.version, limit }
-  if (termination.kind === 'failed')
-    return callWaitAnswer({
-      ...base,
-      outcome: 'failed',
-      content: null,
-      fault: { cause: termination.fault.cause, diagnostic: termination.fault.diagnostic },
-    }).value
-  if (termination.kind === 'interrupted')
-    return callWaitAnswer({ ...base, outcome: 'interrupted', content: null, fault: null }).value
+  const end = namedCallEnd(settlement.termination)
+  const unended = { call: found.text, result: settlement.version, limit: false, content: null }
+  if (end.kind === 'failed') {
+    const { cause, diagnostic } = end
+    return callWaitAnswer({ ...unended, outcome: 'failed', fault: { cause, diagnostic } }).value
+  }
+  if (end.kind === 'interrupted')
+    return callWaitAnswer({ ...unended, outcome: 'interrupted', fault: null }).value
+  const base = { call: found.text, result: settlement.version, limit: end.limit }
   const content = await readContent(access, found, settlement)
   if (content === undefined) return undefined
   return callWaitAnswer({ ...base, outcome: 'completed', content, fault: null }).value

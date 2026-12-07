@@ -43,9 +43,10 @@ export function modelPending(
   [call, attempt]: readonly [number, number],
   action: ActionId,
   fixed: DurableEvidence,
+  purpose: ModelPending['purpose'],
 ): ModelPending {
   const seat = modelSeat(tenant, execution, call, attempt)
-  return { kind: 'model', purpose: 'main', action, ...seat, fixed }
+  return { kind: 'model', purpose, action, ...seat, fixed }
 }
 
 /** Which attempt a model call is at: one more for each time the Model authoritatively took no call of it. */
@@ -55,7 +56,7 @@ export const attemptOf = (view: Pick<LoopRecordView, 'voided'>, call: number): n
 type Seat = Pick<ModelPending, 'consumption' | 'position' | 'reference'>
 
 /** Where the result of model call k is received: fixed by the tenant, the execution, k and its attempt alone. */
-const modelSeat = (
+export const modelSeat = (
   tenant: TenantId,
   execution: AgentExecutionId,
   call: number,

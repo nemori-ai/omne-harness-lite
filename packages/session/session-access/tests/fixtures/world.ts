@@ -162,6 +162,20 @@ export type WorkspaceCall = Parameters<WorkspaceTargets['check']>[0]
 export type DrbScript = DrbTargetCheck | 'throw'
 export type DrbCall = Parameters<DrbTargets['check']>[0]
 
+/** The judgment a selectable loop answers with, and the definition a session of these tests runs. */
+export const LOOP_BASIS = {
+  owner: 'fixture-loops',
+  record: 'careful',
+  revision: '3',
+  digest: 'sha256:careful',
+}
+export const SESSION_DEFINITION = {
+  owner: 'fixture',
+  name: 'assistant@1',
+  revision: '1',
+  digest: 'sha256:assistant',
+}
+
 /** The basis a selectable target answers with in these tests. */
 export const WORKSPACE = 'wsp_00000000000000000000000001'
 export const WORKSPACE_INSTANCE = 'wsi_00000000000000000000000001'
@@ -412,7 +426,7 @@ export function createWorld(
   }
 
   const loopCalls: LoopCall[] = []
-  let loopChecked: LoopCheckAnswer = { kind: 'selectable' }
+  let loopChecked: LoopCheckAnswer = { kind: 'selectable', basis: LOOP_BASIS }
   const loopTargets: LoopTargets = {
     async check(call) {
       loopCalls.push(call)
@@ -421,7 +435,12 @@ export function createWorld(
     },
   }
   const loopReadCalls: SessionAccess<Principal>[] = []
-  let loopHeld: LoopSelectionScript = { kind: 'read', loop: null, revision: '1' }
+  let loopHeld: LoopSelectionScript = {
+    kind: 'read',
+    loop: null,
+    revision: '1',
+    definition: SESSION_DEFINITION,
+  }
   const loopSelections: LoopSelections = {
     async read(access) {
       loopReadCalls.push(access)

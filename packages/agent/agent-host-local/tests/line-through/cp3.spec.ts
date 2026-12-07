@@ -154,7 +154,10 @@ describe('CP3: from a Session input to the save of the Model result on the sessi
                 .readThrough ?? null)
         return sessionOnly
           .filter(
-            ({ position }) => !sessionOnlyRollbackExplained(w.commits, position, readThroughOf),
+            ({ position }) =>
+              !sessionOnlyRollbackExplained(w.commits, position, readThroughOf, input =>
+                held.pending.some(pending => String(pending) === input),
+              ),
           )
           .map(({ seen }) => ({ log: seen.log, responses: seen.result }))
       }

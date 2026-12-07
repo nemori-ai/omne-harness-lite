@@ -16,10 +16,9 @@ import {
   createNetworkResources,
   type PiTransportConfig,
 } from '@omne-harness/pi-ai-transport'
-import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
 import { demandOf, sameRequest, sendResourcesOver } from '../src/send-resources.ts'
 import { proofContext } from './support/proof-context.ts'
-import { readRecordFixture } from './support/records.ts'
+import { LAB_OPENAI_RESPONSES, readLabFixture } from './support/lab.ts'
 
 function take<T>(value: { ok: T } | { failure: unknown }): T {
   if ('ok' in value) return value.ok
@@ -30,7 +29,7 @@ const organization = organizationCodec.parse('org_abcdefghjkmnpqrstvwxyz2345')
 if (!account.ok || !organization.ok) throw new Error('fixture tenant')
 const scope = tenant(organization.value, account.value)
 const call = take(decodeModelCallId('mcall_proof'))
-const request = readRecordFixture('pi-ai-openai', OPENAI_RECORDS[0]).request
+const request = readLabFixture(LAB_OPENAI_RESPONSES).request
 const demand: SendDemand<unknown> = {
   principal: null,
   tenant: scope,

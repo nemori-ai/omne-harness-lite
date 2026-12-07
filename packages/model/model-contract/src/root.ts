@@ -71,6 +71,7 @@ export type Parameter =
   | Readonly<{ kind: 'seed'; value: string }>
   | Readonly<{ kind: 'frequency-penalty'; value: number }>
   | Readonly<{ kind: 'presence-penalty'; value: number }>
+  | Readonly<{ kind: 'output-schema'; value: JsonValue }>
   | Readonly<{ kind: 'extension'; definition: Adoption; value: JsonValue }>
 export type ToolDeclaration = Readonly<{
   name: string

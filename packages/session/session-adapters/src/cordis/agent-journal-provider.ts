@@ -44,6 +44,7 @@ import {
   SessionAdoptedRequestsService,
   SessionExecutionLogService,
   sessionAccessCheckKey,
+  sessionDerivedInputsKey,
   sessionKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import {
@@ -85,6 +86,10 @@ export type ExecutionRoutedJournalOptions<P> = SessionLogJournalOptions<P> &
   Readonly<{ routeCacheEntries?: number }>
 
 type Journal<P> = AgentJournal<P>
+const CAPABILITIES: Journal<unknown>['capabilities'] = {
+  coordination: 'coordinated',
+  participants: new Set(['message', 'context-transition', 'custody', 'processed']),
+}
 
 type Materials<P> = AgentMaterials<P, ContentBlock>
 type SessionView<P> = SessionLogJournalProvider<P>
@@ -278,10 +283,7 @@ export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalO
   }
 
   const journal: Journal<P> = {
-    capabilities: {
-      coordination: 'coordinated',
-      participants: new Set(['message', 'context-transition', 'custody', 'processed']),
-    },
+    capabilities: CAPABILITIES,
     attach: input => written('attach', input, j => j.attach(input)),
     detach: input => written('detach', input, j => j.detach(input)),
     submit: input => written('submit', input, j => j.submit(input)),
@@ -290,6 +292,7 @@ export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalO
     recordResult: input => written('recordResult', input, j => j.recordResult(input)),
     recordControl: input => written('recordControl', input, j => j.recordControl(input)),
     inputs: input => routed('inputs', input, j => j.inputs(input)),
+    reach: input => routed('reach', input, j => j.reach(input)),
     query: input => routed('query', input, j => j.query(input)),
     inputAcceptance: input => routed('inputAcceptance', input, j => j.inputAcceptance(input)),
     output: {
@@ -658,6 +661,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
   readonly recordResult: AgentJournal<unknown>['recordResult']
   readonly recordControl: AgentJournal<unknown>['recordControl']
   readonly inputs: AgentJournal<unknown>['inputs']
+  readonly reach: AgentJournal<unknown>['reach']
   readonly query: AgentJournal<unknown>['query']
   readonly inputAcceptance: AgentJournal<unknown>['inputAcceptance']
   readonly output: AgentJournal<unknown>['output']
@@ -678,6 +682,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
       else logger.debug(line)
     }
     const routed = createExecutionRoutedJournal<unknown>({
+      derived: { admission: kind => ctx.get(sessionDerivedInputsKey)?.admission(kind) ?? null },
       published: (tenant, session, execution) =>
         announcePublished(ctx, line => logger.warn(line), { tenant, session, execution }),
       fault: diagnostic => logger.error(diagnostic),
@@ -749,6 +754,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
     this.recordResult = journal.recordResult
     this.recordControl = journal.recordControl
     this.inputs = journal.inputs
+    this.reach = journal.reach
     this.query = journal.query
     this.inputAcceptance = journal.inputAcceptance
     this.output = journal.output

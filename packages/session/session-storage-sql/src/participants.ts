@@ -58,6 +58,7 @@ export const SESSION_INPUT_HANDLER = 'session.input'
 export const SESSION_EXECUTION_HANDLER = 'session.execution'
 export const SESSION_ENTRY_MESSAGE_HANDLER = 'session.entry-message'
 export const SESSION_COMPACTION_INPUT_CHECK_HANDLER = 'session.compaction-input-check'
+export const SESSION_INPUT_SOURCES_HANDLER = 'session.input-sources'
 export {
   EXECUTION_ITEM_KEYS_A_READ,
   EXECUTION_RECORD_HANDLERS,

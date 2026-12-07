@@ -96,6 +96,7 @@ class Commands extends ModelCommandsService<unknown> {
   readonly decideRetry = unused
   readonly settle = unused
   readonly control = unused
+  readonly recordPropagation = unused
   readonly acquireRead = unused
   readonly nextRead = unused
   readonly endRead = unused

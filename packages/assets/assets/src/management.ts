@@ -3,7 +3,7 @@ import { evaluate, type Evaluation } from './evaluate.ts'
 import type { CapabilityId, JsonValue } from './identity.ts'
 import { collectCandidates, type AssetEntry, type AssetLayerSource } from './layers.ts'
 import { MAX_ASSET_PAGE } from './layers.ts'
-import type { PackageReader } from './package.ts'
+import type { PackageManifestEntry, PackageReader, PackageSourceFailure } from './package.ts'
 import {
   officialCursor,
   officialOf,
@@ -18,7 +18,9 @@ import {
 import {
   creationRefusal,
   type PublishContent,
+  type PublishExpectation,
   type TenantActing,
+  type TenantCheckOutcome,
   type TenantPublishing,
   type TenantPublishOutcome,
 } from './publishing.ts'
@@ -72,6 +74,23 @@ export type HeldFiles =
   | Readonly<{ kind: 'body'; version: string; body: JsonValue }>
   | Readonly<{ kind: 'absent' | 'unavailable' }>
 
+/** The most bytes one page of a file read back answers, as `read-media-page` answers at most its part. */
+export const MAX_VERSION_PART = 262_144
+
+export type VersionRead =
+  | Readonly<{ kind: 'body'; body: JsonValue }>
+  | Readonly<{ kind: 'manifest'; entries: readonly PackageManifestEntry[] }>
+  | Readonly<{ kind: 'part'; part: Uint8Array; next: number | null; bytes: number }>
+  | Readonly<{ kind: 'absent' | 'denied' | 'unavailable' }>
+
+export type VersionRequest = Readonly<{
+  capability: CapabilityId
+  version: string
+  path?: string
+  offset?: number
+  limit?: number
+}>
+
 export type HoldingChange =
   | Readonly<{ kind: 'remove' }>
   | Readonly<{ kind: 'setEnabled'; enabled: boolean }>
@@ -103,8 +122,17 @@ export type UploadCommit =
   | Readonly<{ kind: 'incomplete'; missing: readonly string[] }>
 
 export type ManagedRequest =
-  | Readonly<{ kind: 'create'; capability: CapabilityId }>
-  | Readonly<{ kind: 'begin'; capability: CapabilityId; entries: readonly UploadEntry[] }>
+  | Readonly<{
+      kind: 'create'
+      capability: CapabilityId
+      expect?: PublishExpectation | undefined
+    }>
+  | Readonly<{
+      kind: 'begin'
+      capability: CapabilityId
+      entries: readonly UploadEntry[]
+      expect?: PublishExpectation | undefined
+    }>
   | Readonly<{ kind: 'commit' }>
   | Readonly<{ kind: 'setEnabled'; holding: string; enabled: boolean }>
   | Readonly<{ kind: 'remove'; holding: string }>
@@ -130,7 +158,17 @@ type UploadRequest = Readonly<{
   operationId: string
   capability: CapabilityId
   entries: readonly UploadEntry[]
+  expect?: PublishExpectation | undefined
 }>
+
+export type ManagedCheck =
+  | TenantCheckOutcome
+  | Readonly<{ kind: 'absent' }>
+  | Readonly<{ kind: 'incomplete'; missing: readonly string[] }>
+
+export type CheckedContent =
+  | Readonly<{ kind: 'data'; body: JsonValue }>
+  | Readonly<{ kind: 'upload'; upload: string }>
 
 export type StoreUploads = Readonly<{
   begin(input: UploadRequest): Promise<Exclude<UploadBegin, Readonly<{ kind: 'denied' }>>>
@@ -146,10 +184,13 @@ export type StoreUploads = Readonly<{
   append(
     input: Readonly<{ operationId: string; path: string; offset: number; bytes: Uint8Array }>,
   ): Promise<Exclude<UploadAppend, Readonly<{ kind: 'denied' }>>>
-  reader(
-    operationId: string,
-  ): Promise<
-    | Readonly<{ kind: 'ready'; capability: CapabilityId; from: PackageReader }>
+  reader(operationId: string): Promise<
+    | Readonly<{
+        kind: 'ready'
+        capability: CapabilityId
+        from: PackageReader
+        expect?: PublishExpectation | undefined
+      }>
     | Readonly<{ kind: 'incomplete'; missing: readonly string[] }>
     | Readonly<{ kind: 'absent' | 'unavailable' }>
   >
@@ -223,6 +264,7 @@ export type TenantLayerStore = Readonly<{
     | Readonly<{ kind: 'absent' | 'unavailable' }>
   >
   files(capability: CapabilityId): Promise<HeldFiles>
+  version(capability: CapabilityId, version: string): Promise<HeldFiles>
   holding(holdingRef: string): Promise<
     | Readonly<{
         kind: 'holding'
@@ -262,6 +304,7 @@ export type TenantManagement<P> = Readonly<{
   files(
     input: Scope<P> & Readonly<{ capability: CapabilityId }>,
   ): Promise<HeldFiles | Readonly<{ kind: 'denied' }>>
+  readVersion(input: Scope<P> & VersionRequest): Promise<VersionRead>
   setEnabled(
     input: Scope<P> & Readonly<{ operationId: string; holding: string; enabled: boolean }>,
   ): Promise<HoldingOutcome>
@@ -269,8 +312,22 @@ export type TenantManagement<P> = Readonly<{
     input: Scope<P> & Readonly<{ operationId: string; holding: string }>,
   ): Promise<HoldingOutcome>
   createFromData(
-    input: Scope<P> & Readonly<{ operationId: string; capability: CapabilityId; body: JsonValue }>,
+    input: Scope<P> &
+      Readonly<{
+        operationId: string
+        capability: CapabilityId
+        body: JsonValue
+        expect?: PublishExpectation | undefined
+      }>,
   ): Promise<TenantPublishOutcome>
+  check(
+    input: Scope<P> &
+      Readonly<{
+        capability: CapabilityId
+        content: CheckedContent
+        expect?: PublishExpectation | undefined
+      }>,
+  ): Promise<ManagedCheck>
   beginUpload(input: Scope<P> & UploadRequest): Promise<UploadBegin>
   appendUpload(
     input: Scope<P> &
@@ -298,11 +355,17 @@ type StoreFor<P> = (
   scope: Scope<P>,
 ) => Promise<TenantLayerStore | Readonly<{ kind: 'denied' | 'unavailable' }>>
 type Publish<P> = (
-  scope: Scope<P> & Readonly<{ operationId: string; capability: CapabilityId }>,
+  scope: Scope<P> &
+    Readonly<{
+      operationId: string
+      capability: CapabilityId
+      expect?: PublishExpectation | undefined
+    }>,
   content: PublishContent,
 ) => Promise<TenantPublishOutcome>
 
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' } as const)
+const ABSENT = Object.freeze({ kind: 'absent' } as const)
 const NOT_COMMITTED = Object.freeze({ kind: 'not-committed' } as const)
 
 type Held = Readonly<{ asset: string; version: string }>
@@ -380,7 +443,14 @@ function publisherOf<P>(ports: Ports<P>): Publish<P> {
   return async (scope, content) => {
     const { tenant, principal, operationId, capability } = scope
     try {
-      return await ports.publishing.publish({ tenant, principal, operationId, capability, content })
+      return await ports.publishing.publish({
+        tenant,
+        principal,
+        operationId,
+        capability,
+        content,
+        expect: scope.expect,
+      })
     } catch {
       return { kind: 'unknown', operationId }
     }
@@ -513,6 +583,48 @@ async function files<P>(
   }
 }
 
+async function readVersion<P>(
+  storeFor: StoreFor<P>,
+  input: Parameters<TenantManagement<P>['readVersion']>[0],
+): Promise<VersionRead> {
+  const store = await storeFor(input)
+  if ('kind' in store) return store
+  try {
+    const read = await store.version(input.capability, input.version)
+    if (read.kind === 'body')
+      return input.path === undefined ? { kind: 'body', body: read.body } : ABSENT
+    if (read.kind !== 'files') return read
+    const listed = await read.from.manifest()
+    if (!('ok' in listed)) return sourceRead(listed.failure)
+    if (input.path === undefined) return { kind: 'manifest', entries: listed.ok.entries }
+    const entry = listed.ok.entries.find(one => one.path === input.path)
+    if (entry === undefined) return ABSENT
+    const opened = await read.from.open(entry.path, entry.digest)
+    return 'ok' in opened ? pageOf(opened.ok, input) : sourceRead(opened.failure)
+  } catch {
+    return UNAVAILABLE
+  }
+}
+
+function sourceRead(failure: PackageSourceFailure): VersionRead {
+  return failure === 'package-not-found' || failure === 'entry-not-found' ? ABSENT : UNAVAILABLE
+}
+
+function pageOf(
+  bytes: Uint8Array,
+  asked: Readonly<{ offset?: number; limit?: number }>,
+): VersionRead {
+  const offset = Math.max(0, Math.trunc(asked.offset ?? 0))
+  const length = Math.max(
+    0,
+    Math.min(Math.trunc(asked.limit ?? MAX_VERSION_PART), MAX_VERSION_PART),
+  )
+  const part = bytes.subarray(offset, offset + length)
+  const end = offset + part.byteLength
+  const next = part.byteLength > 0 && end < bytes.byteLength ? end : null
+  return { kind: 'part', part, next, bytes: bytes.byteLength }
+}
+
 function officialChange(official: OfficialAssets, holdingRef: string): HoldingOutcome {
   const all = readOfficial(official)
   if (all === undefined) return UNAVAILABLE
@@ -566,7 +678,7 @@ async function beginUpload<P>(
   if (refused !== undefined) return { kind: 'invalid', reason: refused }
   const { operationId, capability, entries } = input
   try {
-    return await store.uploads.begin({ operationId, capability, entries })
+    return await store.uploads.begin({ operationId, capability, entries, expect: input.expect })
   } catch {
     return UNAVAILABLE
   }
@@ -594,7 +706,11 @@ async function createFromUpload<P>(
 ): Promise<UploadCommit> {
   const store = await storeFor(input)
   if ('kind' in store) return store
-  let ready: Readonly<{ capability: CapabilityId; from: PackageReader }>
+  let ready: Readonly<{
+    capability: CapabilityId
+    from: PackageReader
+    expect?: PublishExpectation | undefined
+  }>
   try {
     const found = await store.recallPublication(input.operationId)
     if (found.kind !== 'not-found') return publicationOutcome(found)
@@ -605,7 +721,7 @@ async function createFromUpload<P>(
     return UNAVAILABLE
   }
   const outcome = await publish(
-    { ...input, capability: ready.capability },
+    { ...input, capability: ready.capability, expect: ready.expect },
     { kind: 'directory', from: ready.from },
   )
   if (outcome.kind === 'published') await store.uploads.discard(input.operationId).catch(() => {})
@@ -643,7 +759,12 @@ async function recallIn(
       return recallPublished(store, operationId, request)
     case 'begin': {
       const { capability, entries } = request
-      const resumed = await store.uploads.resume({ operationId, capability, entries })
+      const resumed = await store.uploads.resume({
+        operationId,
+        capability,
+        entries,
+        expect: request.expect,
+      })
       return resumed.kind === 'absent' ? NOT_COMMITTED : resumed
     }
     case 'setEnabled':
@@ -656,6 +777,32 @@ async function recallIn(
       return found.kind === 'not-found' ? NOT_COMMITTED : storeOutcome(found, operationId)
     }
   }
+}
+
+async function check<P>(
+  storeFor: StoreFor<P>,
+  publishing: TenantPublishing<P>,
+  input: Parameters<TenantManagement<P>['check']>[0],
+): Promise<ManagedCheck> {
+  const { tenant, principal, capability } = input
+  const asked = (content: PublishContent) =>
+    publishing
+      .check({ tenant, principal, capability, content, expect: input.expect })
+      .catch(() => UNAVAILABLE)
+  if (input.content.kind === 'data') return asked({ kind: 'data', body: input.content.body })
+  const store = await storeFor(input)
+  if ('kind' in store) return store
+  let staged
+  try {
+    staged = await store.uploads.reader(input.content.upload)
+  } catch {
+    return UNAVAILABLE
+  }
+  if (staged.kind !== 'ready') return staged
+  const { category, name } = staged.capability
+  if (category !== capability.category || name !== capability.name)
+    return { kind: 'invalid', reason: 'upload-of-another-asset' }
+  return asked({ kind: 'directory', from: staged.from })
 }
 
 async function recall<P>(
@@ -710,6 +857,7 @@ export function createTenantManagement<P>(ports: Ports<P>): TenantManagement<P> 
     list: input => list(storeFor, ports, input),
     describe: input => describe(storeFor, ports, input),
     files: input => files(storeFor, ports.official, input),
+    readVersion: input => readVersion(storeFor, input),
     setEnabled: input =>
       changeHolding(storeFor, ports.official, input, {
         kind: 'setEnabled',
@@ -720,6 +868,7 @@ export function createTenantManagement<P>(ports: Ports<P>): TenantManagement<P> 
     beginUpload: input => beginUpload(writableStoreFor, ports.categories, input),
     appendUpload: input => appendUpload(storeFor, input),
     createFromUpload: input => createFromUpload(storeFor, publish, input),
+    check: input => check(storeFor, ports.publishing, input),
     recall: input => recall(storeFor, input),
     recallById: input => recallById(storeFor, input),
   })

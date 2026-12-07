@@ -90,10 +90,17 @@ export function heldOnRegistry(
   registry: () => Registry | undefined = () => undefined,
 ): HeldOnRegistry {
   const kept = new Map<string, Kept>()
+  const pointsOf = (tenant: string): string =>
+    JSON.stringify(
+      categories()
+        .view.list(tenant)
+        .map(({ category, point }) => [category, point]),
+    )
   const tell = (tenant: string, state: Kept, holdings: readonly HeldHolding[]): void => {
     state.stale = true
     state.waiting.clear()
     state.last = holdings
+    state.points = pointsOf(tenant)
     try {
       state.place(holdings)
       state.stale = false
@@ -176,14 +183,7 @@ export function heldOnRegistry(
     },
     registryChanged() {
       for (const [tenant, state] of kept) {
-        const now = JSON.stringify(
-          categories()
-            .view.list(tenant)
-            .map(({ category, point }) => [category, point]),
-        )
-        if (now === state.points) continue
-        state.points = now
-        if (state.last === undefined) continue
+        if (state.last === undefined || pointsOf(tenant) === state.points) continue
         try {
           tell(tenant, state, state.last)
         } catch {

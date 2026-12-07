@@ -1,4 +1,5 @@
 import { admittedGuards, derivedTerms } from './intake.ts'
+import { resultOf, type Recall } from './results.ts'
 import { commandScope } from './frontier.ts'
 import { boundCall, compactionContextForView } from '@omne-harness/session-contract'
 import type { ToolRelease } from './result-release.ts'
@@ -7,6 +8,7 @@ import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-id
 import {
   decide,
   deliveryReads,
+  ingressReads,
   commandDigest,
   digestSessionEntries,
   judgeIdle,
@@ -70,7 +72,6 @@ import type { SessionState } from './root.ts'
 import { admittedInputs, inputScope, withInputs } from './inputs.ts'
 import type { SessionDirectory } from './session-directory.ts'
 import { TESTING_OWNER, decodeCursor, historyPage } from './session-pages.ts'
-type Recall = (receipt: CommitReceipt) => unknown
 
 type Store = SessionState
 
@@ -213,68 +214,10 @@ function receiptOf(
   return { operation, revision, first: first.id, last: last.id, recovered: false, source }
 }
 
-function resultOf(command: SessionCommand, snapshot: WorkSnapshot): Recall {
-  const kind = command.kind
-  switch (command.kind) {
-    case 'create':
-      return receipt => ({ receipt, state: snapshot })
-    case 'startRun': {
-      if (snapshot.run.kind !== 'active' || snapshot.run.advance === null)
-        throw new Error('startRun committed without an active Run')
-      const { advance, adoption, initial, execution } = snapshot.run
-      return receipt => ({
-        receipt,
-        advance,
-        adopted: adoption,
-        initial,
-        execution: execution.execution,
-      })
-    }
-    case 'claim':
-    case 'reload': {
-      if (snapshot.run.kind !== 'active' || snapshot.run.advance === null)
-        throw new Error(`${kind} committed without an advance`)
-      const { advance } = snapshot.run
-      return receipt => ({ receipt, advance })
-    }
-    case 'finishRun': {
-      if (snapshot.run.kind !== 'terminal')
-        throw new Error('finishRun committed without a terminal')
-      const { terminal } = snapshot.run
-      return receipt => ({ receipt, terminal })
-    }
-    case 'preserveResult':
-    case 'completeConsumption':
-    case 'completeExternalConsumption':
-      return receipt => receipt.source
-    case 'bindExternalCall':
-      return receipt => ({
-        receipt,
-        consumption: snapshot.consumptions.find(
-          item => canonicalText(item.binding) === canonicalText(command.input.binding),
-        )?.id,
-      })
-    case 'control':
-    case 'interrupt': {
-      const progress = snapshot.controls.find(item => item.operation === command.input.operation)
-      return receipt => ({ receipt, progress: progress ?? null })
-    }
-    case 'cancelRun':
-    case 'stopCall': {
-      const progress = snapshot.controls.find(item => item.operation === command.input.operation)
-      if (progress === undefined) throw new Error(`${command.kind} committed without a control`)
-      return receipt => ({
-        operation: receipt.operation,
-        source: receipt.source,
-        answer: { kind: 'requested', progress },
-      })
-    }
-    case 'considerAutoArchive':
-      return receipt => ({ result: 'archived', receipt })
-    default:
-      return receipt => receipt
-  }
-}
+const inputReads = (store: Store | undefined, command: SessionCommand) => ({
+  ...deliveryReads(command, id => store?.inputs.get(id)?.message),
+  ...ingressReads(command, store?.operations),
+})
 
 const mint = (record: string, content: unknown): DurableEvidence => ({
   owner: TESTING_OWNER,
@@ -415,7 +358,7 @@ export function createSessionTransactions<P>(
     const decision = decide(prepared, command, admittedGuards(command, input.guards), null, {
       ...(store === undefined ? {} : { compactionEpoch: `${key.ok}/${store.modelView.epoch}` }),
       ...(material === undefined ? {} : { history: material.reads }),
-      ...deliveryReads(command, id => store?.inputs.get(id)?.message),
+      ...inputReads(store, command),
       compaction:
         command.kind === 'commitDerived' &&
         command.input.value.kind === 'compaction' &&
@@ -528,7 +471,7 @@ export function createSessionTransactions<P>(
       entries,
     )
     let publishedSnapshot = committedSnapshot
-    const recall: Recall = receipt => resultOf(command, publishedSnapshot)(receipt)
+    const recall: Recall = receipt => resultOf(command, publishedSnapshot, decision)(receipt)
     const operations = new Map(store?.operations)
     operations.set(command.input.operation, {
       record: { operation: command.input.operation, digest: commandDigest(command), receipt },

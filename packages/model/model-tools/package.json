@@ -28,8 +28,6 @@
     "@omne-harness/content-block": "workspace:*",
     "@omne-harness/json-text": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
-    "@omne-harness/message": "workspace:*",
-    "@omne-harness/modality": "workspace:*",
     "@omne-harness/model-contract": "workspace:*",
     "@omne-harness/operation-result": "workspace:*",
     "@omne-harness/schema-provider": "workspace:*",

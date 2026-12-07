@@ -66,7 +66,7 @@ import type {
   RowId,
   RowState,
   ServiceName,
-  TreeRow,
+  PluginRow,
 } from '../../../../src/types.ts'
 import { holdRunTime, hostTime } from '../../../../src/entry/time.ts'
 
@@ -205,7 +205,7 @@ export function accessPolicyRow(
   return { plugin, check }
 }
 
-export function treeRow(id: string, plugin: string, config: unknown = {}): TreeRow {
+export function treeRow(id: string, plugin: string, config: unknown = {}): PluginRow {
   return { id: id as RowId, plugin, config, source: 'distribution' }
 }
 

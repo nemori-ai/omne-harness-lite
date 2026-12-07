@@ -129,6 +129,7 @@ function setup(options: Options = {}) {
           }
     },
     files: async () => ({ kind: 'absent' }),
+    version: async () => ({ kind: 'absent' }),
     holding: async () => ({ kind: 'absent' }),
     change: async () => ({ kind: 'committed', changed: true }),
     recall: async () => ({ kind: 'not-found' }),
@@ -149,7 +150,10 @@ function setup(options: Options = {}) {
       admit: async input => (input.principal.tenant === input.tenant ? 'admitted' : 'denied'),
     },
     categories,
-    publishing: { publish: async () => ({ kind: 'unavailable' }) },
+    publishing: {
+      publish: async () => ({ kind: 'unavailable' }),
+      check: async () => ({ kind: 'unavailable' as const }),
+    },
     storeOf: async () => store,
     official() {
       if (options.official === 'throws') throw new Error('the point cannot be read')

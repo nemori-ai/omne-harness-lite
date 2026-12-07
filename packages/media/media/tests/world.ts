@@ -47,6 +47,8 @@ export const T1 = tenantNamed('1')
 export const T2 = tenantNamed('2')
 
 export const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+/** A stand-in video: the box length, then the brand an mp4 carries at bytes 4 to 8. */
+export const MP4 = new Uint8Array([0x00, 0x00, 0x00, 0x18, ...new TextEncoder().encode('ftypisom')])
 /** A stand-in image: the PNG signature, then its width, its height and a filler. */
 export const png = (width: number, height: number, filler = 0): Uint8Array =>
   new Uint8Array([...PNG, width, height, filler])
@@ -71,6 +73,12 @@ export function wav(samples: number, sound = true): Uint8Array {
   view.setUint32(40, samples, true)
   return bytes
 }
+/** An MPEG-1 Layer III frame at 128 kbit/s and 44.1 kHz: 16 000 bytes of it are a second. */
+export function mp3(samples = 16_000, mono = false): Uint8Array {
+  const bytes = new Uint8Array(4 + samples)
+  bytes.set([0xff, 0xfb, 0x90, mono ? 0xc4 : 0x64])
+  return bytes
+}
 export const digestOf = (bytes: Uint8Array): string =>
   `sha256:${createHash('sha256').update(bytes).digest('hex')}`
 export const holder = (work: string): Holder => ({
@@ -81,7 +89,7 @@ export const holder = (work: string): Holder => ({
 })
 
 export const CONFIG: MediaConfig = {
-  maxBytes: { image: 64, voice: 64, file: 64 },
+  maxBytes: { image: 64, voice: 64, video: 64, file: 64 },
   partBytes: 8,
   uploadTtlMs: 60_000,
   stagingTtlMs: 600_000,

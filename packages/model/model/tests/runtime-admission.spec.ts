@@ -16,6 +16,7 @@ const configuration = {
   outputBatchDelayMs: 0,
   observerBufferBytes: 1024,
   observerCheckIntervalMs: 25,
+  jobFollowIntervalMs: 25,
   resultPageTargetBytes: 128,
   readIdleMs: 1000,
 }

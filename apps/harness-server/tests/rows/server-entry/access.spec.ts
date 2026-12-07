@@ -305,6 +305,7 @@ describe('the serve process with the release', () => {
       expect(event).toMatchObject({ kind: 'frame', frame: { kind: 'snapshot' } })
       expect(event.frame.protocols.map(key => `${key.name}/v${key.major}`).sort()).toStrictEqual([
         'access/v1',
+        'agent/v1',
         'assets/v1',
         'calendar/v1',
         'canvas/v1',

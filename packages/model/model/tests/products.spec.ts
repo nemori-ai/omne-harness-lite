@@ -18,12 +18,20 @@ const DEMAND = {
 } as unknown as SendDemand<string>
 const ENDED: TransportFact = { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } }
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+async function* once(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
+  yield bytes
+}
+async function readAll(source: AsyncIterable<Uint8Array>): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = []
+  for await (const chunk of source) chunks.push(chunk)
+  return new Uint8Array(Buffer.concat(chunks))
+}
 const product = (over: Partial<ProductFact> = {}): ProductFact => ({
   kind: 'product',
   index: '0',
   output: 'image',
   mediaType: 'image/png',
-  bytes: PNG,
+  bytes: once(PNG),
   ...over,
 })
 const REF = {
@@ -43,10 +51,10 @@ async function collect(source: AsyncIterable<TransportFact>): Promise<TransportF
   return seen
 }
 function storeOf(answer: Awaited<ReturnType<ModelProductStore<string>['store']>>) {
-  const asked: Parameters<ModelProductStore<string>['store']>[0][] = []
+  const asked: unknown[] = []
   const store: ModelProductStore<string> = {
     async store(input) {
-      asked.push(input)
+      asked.push({ ...input, bytes: await readAll(input.bytes) })
       return answer
     },
   }

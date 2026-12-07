@@ -17,6 +17,8 @@ const OPENROUTER_BODY = {
     },
     { protocol: 'decisions', url: 'https://openrouter.ai/api/alpha/decisions' },
     { protocol: 'images', url: 'https://openrouter.ai/api/v1/images', endMarker: '[DONE]' },
+    { protocol: 'videos', url: 'https://openrouter.ai/api/v1/videos' },
+    { protocol: 'speech', url: 'https://openrouter.ai/api/v1/audio/speech' },
   ],
   accounting: {
     place: 'openrouter',
@@ -54,7 +56,27 @@ const OPENAI_BODY = {
   ],
 }
 
+// fal.ai reports the units a job billed and no cost: its costs stay unknown. Its products come from its own media hosts.
+const FAL_BODY = {
+  name: 'fal',
+  endpoints: [{ protocol: 'queue', url: 'https://queue.fal.run' }],
+  accounting: { place: 'fal', costUnit: 'usd' },
+  auth: 'key',
+  productHosts: ['fal.media'],
+  credentials: [
+    {
+      item: 'apiKey',
+      title: 'fal.ai 的 API 密钥',
+      description: '调用 fal.ai 上的生成模型时带的密钥：填你自己在 fal.ai 上建的那一把。',
+      impact: '下一次生成请求起用新的密钥。',
+      clear: '清除之后用部署层的密钥；部署层也没有时，生成请求带不上凭据，会失败。',
+    },
+  ],
+}
+
 /** The base body of every provider the release brings, in the order the assets page shows them. */
-export const RELEASE_PROVIDER_TEXTS: readonly string[] = [OPENROUTER_BODY, OPENAI_BODY].map(body =>
-  JSON.stringify(body),
-)
+export const RELEASE_PROVIDER_TEXTS: readonly string[] = [
+  OPENROUTER_BODY,
+  OPENAI_BODY,
+  FAL_BODY,
+].map(body => JSON.stringify(body))

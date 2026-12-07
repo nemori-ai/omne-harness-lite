@@ -48,6 +48,9 @@ import { encodeEntry } from '../src/entries.ts'
 import type { SessionEntry } from '../src/entries.ts'
 import { initializationGuards } from './initialization-fixture.ts'
 
+// A store that holds no operation: no input a command names was withdrawn or admitted before.
+const HOLDS_NOTHING = { withdrawn: false, admitted: null } as const
+
 const access = memoryAccess('tester')
 const history = createMemorySessionHistorySource()
 const historyRows: HistoryEntry[] = []
@@ -73,6 +76,7 @@ function commit(previous: WorkSnapshot | null, command: SessionCommand): WorkSna
     previous = { ...previous, historyIndex: material.index }
   const decision = decide(previous, command, guards, null, {
     compaction: null,
+    ingress: HOLDS_NOTHING,
     ...(material === undefined ? {} : { history: material.reads }),
   })
   if (decision.kind !== 'entries') throw new Error(`decide: ${JSON.stringify(decision)}`)
@@ -194,7 +198,9 @@ describe('create and completeInitialization', () => {
       kind: 'create',
       input: { ...base, operation: operationId('create-2'), creation: creation() },
     }
-    expect(decide(created, second, [], null, { compaction: null })).toMatchObject({
+    expect(
+      decide(created, second, [], null, { compaction: null, ingress: HOLDS_NOTHING }),
+    ).toMatchObject({
       kind: 'rejected',
       failure: { kind: 'invalid', field: 'session' },
     })
@@ -208,7 +214,9 @@ describe('create and completeInitialization', () => {
         value: ordinaryInput('x'),
       },
     }
-    expect(decide(created, foreign, [], null, { compaction: null })).toEqual({
+    expect(
+      decide(created, foreign, [], null, { compaction: null, ingress: HOLDS_NOTHING }),
+    ).toEqual({
       kind: 'rejected',
       failure: { kind: 'denied', action: 'accept' },
     })
@@ -224,7 +232,7 @@ function decisionOf(
   previous: WorkSnapshot | null = null,
   guards = initializationGuards(command, previous),
 ) {
-  return decide(previous, command, guards, null, { compaction: null })
+  return decide(previous, command, guards, null, { compaction: null, ingress: HOLDS_NOTHING })
 }
 
 function member(tree: JsonValue | undefined, key: string): JsonValue | undefined {
@@ -415,12 +423,30 @@ describe('the workspace selection: a sixth-family WorkspaceId with its attachmen
     })
   })
 
+  it.each([
+    ['an empty name', { name: '', basis: evidence('model') }],
+    ['incomplete evidence', { name: 'route', basis: { ...evidence('model'), digest: '' } }],
+  ])('rejects a creation whose initial model has %s', (_case, initialModelSelection) => {
+    expect(decisionOf(createCommand({ initialModelSelection }), null, [])).toMatchObject({
+      kind: 'rejected',
+      failure: {
+        kind: 'invalid',
+        field: 'creation.initialModelSelection',
+        reason: 'empty name or incomplete evidence',
+      },
+    })
+  })
+
   it('rejects a non-uniform effort before it can enter the session journal', () => {
     const selection = { name: 'route', basis: evidence('model'), reasoningEffort: 'max' as never }
     expect(decisionOf(createCommand({ initialModelSelection: selection }), null, [])).toMatchObject(
       {
         kind: 'rejected',
-        failure: { kind: 'invalid', field: 'creation.initialModelSelection.reasoningEffort' },
+        failure: {
+          kind: 'invalid',
+          field: 'creation.initialModelSelection.reasoningEffort',
+          reason: 'invalid reasoning effort',
+        },
       },
     )
     const created = commit(null, createCommand())
@@ -540,6 +566,40 @@ describe('the loop a session has selected', () => {
     })
     expect(loopSelection(chosen)).toBe('careful')
   })
+})
+
+describe('the loop a session is created with (SE-45)', () => {
+  const careful = { name: 'careful', basis: evidence('loop') }
+
+  it('is the selection until the session selects another; a cleared selection does not fall back to it', () => {
+    const created = commit(null, createCommand({ initialLoop: careful }))
+    expect(loopSelection(created)).toBe('careful')
+    expect(loopSelection(commit(created, changeModel('other-model')))).toBe('careful')
+    const again = commit(created, changeLoop('planner'))
+    expect(loopSelection(again)).toBe('planner')
+    expect(loopSelection(commit(again, changeLoop(null)))).toBeNull()
+    expect(loopSelection(commit(created, changeLoop(null)))).toBeNull()
+  })
+
+  it.each([
+    ['an empty name', { ...careful, name: '' }],
+    [
+      'a judgment without complete evidence',
+      { ...careful, basis: { ...careful.basis, digest: '' } },
+    ],
+  ])(
+    'is refused with %s: the creation says which loop it carries and by which judgment',
+    (_case, initialLoop) => {
+      expect(decisionOf(createCommand({ initialLoop }), null, [])).toMatchObject({
+        kind: 'rejected',
+        failure: {
+          kind: 'invalid',
+          field: 'creation.initialLoop',
+          reason: 'empty name or incomplete evidence',
+        },
+      })
+    },
+  )
 })
 
 describe('the workspace a session stands at', () => {
@@ -1016,7 +1076,7 @@ describe('the pure judgments at their edges', () => {
       input: { ...base, operation: operationId('accept-terms'), value },
     }
     const decided = (guards: readonly GuardCommand[]) =>
-      decide(previous, command, guards, null, { compaction: null })
+      decide(previous, command, guards, null, { compaction: null, ingress: HOLDS_NOTHING })
     const unavailable = (reason: string) => ({
       kind: 'rejected',
       failure: {
@@ -1043,7 +1103,10 @@ describe('the pure judgments at their edges', () => {
       },
     })
     expect(
-      decide(previous, other, testingIntakeGuards(other, component), null, { compaction: null }),
+      decide(previous, other, testingIntakeGuards(other, component), null, {
+        compaction: null,
+        ingress: HOLDS_NOTHING,
+      }),
     ).toEqual({
       kind: 'rejected',
       failure: {

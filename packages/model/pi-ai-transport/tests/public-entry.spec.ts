@@ -35,7 +35,7 @@ it('the chat-completions entry exposes the shared binding, metering and reasonin
   ])
 })
 
-it('the subpath entry testing exports the fixture check and the adoption fingerprint helpers', async () => {
+it('the subpath entry testing exports the fixture check, the adoption fingerprint helpers and the product name scan', async () => {
   const testing: object = await import('@omne-harness/pi-ai-transport/testing')
   expect(Object.keys(testing).toSorted()).toEqual([
     'FIXTURE_FILES',
@@ -48,6 +48,7 @@ it('the subpath entry testing exports the fixture check and the adoption fingerp
     'checkRecordFixtures',
     'fingerprintConfig',
     'fixtureDirectory',
+    'productNameUses',
     'renderFingerprints',
     'replayStream',
     'sortedJsonText',
@@ -78,6 +79,7 @@ it('the subpath entry family-kit exports what every gateway family declares with
     'officialLiveProfilesOf',
     'officialProfilesOf',
     'optionalImageBytes',
+    'optionalRequestBytes',
     'str',
     'tileImageTokens',
   ])

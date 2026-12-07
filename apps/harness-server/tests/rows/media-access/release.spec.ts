@@ -45,7 +45,7 @@ describe('the six media rows', () => {
   )
 
   it(
-    'take a picture in parts, go on after a restart, commit it, recall it and page it back byte for byte (C10)',
+    'take a picture in parts, go on after a restart, commit it, recall it, page it back byte for byte and hold it under a holder the caller names (C10, ME-13)',
     { tags: ['slow'], timeout: 360_000 },
     async () => {
       const exitCodes = await onReleaseTreeRuns({ script: toolCallsThenText(() => []) }, [
@@ -189,6 +189,19 @@ describe('the six media rows', () => {
           expect(described.status, described.stderr).toBe(0)
           expect(JSON.parse(described.stdout)).toMatchObject({
             body: { state: 'staged', preprocess: { kind: 'not-needed' } },
+          })
+
+          const holder = { work: 'dataset-1', position: 'data', purpose: 'dataset' }
+          expect(await other.client['hold-media']({ tenant: other.tenant, ref, holder })).toEqual({
+            outcome: 'not-found',
+            body: {},
+          })
+          const held = { outcome: 'succeeded', body: { facts } }
+          expect(await client['hold-media']({ tenant, ref, holder })).toEqual(held)
+          expect(await client['hold-media']({ tenant, ref, holder })).toEqual(held)
+          expect(await client['describe-media']({ tenant, ref })).toEqual({
+            outcome: 'succeeded',
+            body: { state: 'held', facts, preprocess: { kind: 'not-needed' } },
           })
           const categories = await tree.cli(['asset', 'categories'])
           expect(categories.status, categories.stderr).toBe(0)

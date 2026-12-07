@@ -12,6 +12,7 @@ import {
   identityGovernanceKey,
   identityOperationsKey,
   principalIssuerKey,
+  principalStandingKey,
   principalVerifierKey,
   tenantStandingKey,
 } from '@omne-harness/identity/cordis'
@@ -29,7 +30,7 @@ afterEach(async () => {
   await Promise.all(disposers.splice(0).map(dispose => dispose()))
 })
 
-it('exports six service definitions and their keys from ./cordis', () => {
+it('exports the service definitions and their keys from ./cordis', () => {
   expect(Object.keys(entry).sort()).toEqual(
     [
       'IdentityClockService',
@@ -42,12 +43,14 @@ it('exports six service definitions and their keys from ./cordis', () => {
       'IdentityGovernanceService',
       'IdentityOperationsService',
       'PrincipalIssuerService',
+      'PrincipalStandingService',
       'PrincipalVerifierService',
       'TenantStandingSourceService',
       'identityClockKey',
       'identityGovernanceKey',
       'identityOperationsKey',
       'principalIssuerKey',
+      'principalStandingKey',
       'principalVerifierKey',
       'tenantStandingKey',
     ].sort(),
@@ -57,6 +60,7 @@ it('exports six service definitions and their keys from ./cordis', () => {
   expect(principalVerifierKey).toBe('principalVerifier')
   expect(principalIssuerKey).toBe('principalIssuer')
   expect(identityGovernanceKey).toBe('identityGovernance')
+  expect(principalStandingKey).toBe('principalStanding')
 })
 
 it('delegates both principal forms and current standing through real services, then removes all keys', async () => {

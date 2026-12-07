@@ -19,6 +19,7 @@ import {
   officialLiveProfilesOf,
   officialProfilesOf,
   optionalImageBytes,
+  optionalRequestBytes,
   str,
   tileImageTokens,
   type GatewayFamilyConfig,
@@ -215,6 +216,27 @@ describe('limits', () => {
   it('reads one metric’s byte limit, or nothing when the profile declares none', () => {
     expect(byteLimitOf(kitRecord(), 'image-bytes')).toBe(4096)
     expect(byteLimitOf(kitRecord(), 'voice-bytes')).toBeUndefined()
+  })
+
+  it('reads the whole request byte limit a profile declares, and refuses one that is no size', () => {
+    expect(optionalRequestBytes(kitRecord())).toEqual({})
+    const declared = [
+      { metric: 'request-bytes', provided: '10485760', upstream: { kind: 'unknown' as const } },
+    ]
+    expect(optionalRequestBytes(kitRecord({ profile: { ...PROFILE, limits: declared } }))).toEqual({
+      requestBytes: 10_485_760,
+    })
+    for (const provided of ['0', '-1', '1.5', 'x', ''])
+      expect(() =>
+        optionalRequestBytes(
+          kitRecord({
+            profile: {
+              ...PROFILE,
+              limits: [{ ...declared[0], provided }],
+            },
+          }),
+        ),
+      ).toThrow('invalid request byte limit')
   })
 
   it('takes images only when wire, profile, limit and meter rule all agree', () => {

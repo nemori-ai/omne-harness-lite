@@ -156,7 +156,8 @@ const plugin: Plugin.Object = {
       ctx,
       createActionAdmission({
         actionRules,
-        searchDestination: (tenant, effective) => currentSearchDestination(ctx, tenant, effective),
+        searchDestination: (tenant, requested) => currentSearchDestination(ctx, tenant, requested),
+        warn: line => ctx.logger('authorization').warn(line),
         readAdmission: () => (active ? ports.admission : undefined),
         readPermission,
         readResolution: () => (active ? resolution : undefined),

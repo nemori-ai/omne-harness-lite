@@ -94,6 +94,7 @@
 - `ForkPointRead` · 包 `@omne-harness/session-contract`
 - `FreezeVerdict` · 包 `@omne-harness/session-contract`
 - `GuardCommand` · 包 `@omne-harness/session-contract`
+- `HeldOperation` · 包 `@omne-harness/session-contract`
 - `HistoryEntry` · 包 `@omne-harness/session-contract`
 - `HistoryPage` · 包 `@omne-harness/session-contract`
 - `INGRESS_FAMILIES` · 包 `@omne-harness/session-contract`
@@ -104,7 +105,10 @@
 - `IdleCoverage` · 包 `@omne-harness/session-contract`
 - `IdleJudgment` · 包 `@omne-harness/session-contract`
 - `IdleObservation` · 包 `@omne-harness/session-contract`
+- `IngressFacts` · 包 `@omne-harness/session-contract`
 - `IngressFamily` · 包 `@omne-harness/session-contract`
+- `IngressLookup` · 包 `@omne-harness/session-contract`
+- `IngressOperations` · 包 `@omne-harness/session-contract`
 - `InitialAdoption` · 包 `@omne-harness/session-contract`
 - `InitialBatch` · 包 `@omne-harness/session-contract`
 - `InitializationAdoption` · 包 `@omne-harness/session-contract`
@@ -130,6 +134,7 @@
 - `InputSourceName` · 包 `@omne-harness/session-contract`
 - `InputSourceRegistry` · 包 `@omne-harness/session-contract`
 - `InputSources` · 包 `@omne-harness/session-contract`
+- `InputWithdrawal` · 包 `@omne-harness/session-contract`
 - `IntakeBasis` · 包 `@omne-harness/session-contract`
 - `IntakeBlockRefusal` · 包 `@omne-harness/session-contract`
 - `IntakeProcessor` · 包 `@omne-harness/session-contract`
@@ -326,7 +331,10 @@
 - `SessionWorkEntryIndex` · 包 `@omne-harness/session-contract`
 - `SessionWorkPrincipals` · 包 `@omne-harness/session-contract`
 - `SettledCallLookup` · 包 `@omne-harness/session-contract`
+- `SettledExecution` · 包 `@omne-harness/session-contract`
 - `SourceAdmission` · 包 `@omne-harness/session-contract`
+- `SourceReach` · 包 `@omne-harness/session-contract`
+- `SourceReachQuestion` · 包 `@omne-harness/session-contract`
 - `SourceRefusal` · 包 `@omne-harness/session-contract`
 - `SourceRequest` · 包 `@omne-harness/session-contract`
 - `SourceRequestIdentities` · 包 `@omne-harness/session-contract`
@@ -357,6 +365,7 @@
 - `admitSource` · 包 `@omne-harness/session-contract`
 - `advanceAnswerOf` · 包 `@omne-harness/session-contract`
 - `archiveCollapse` · 包 `@omne-harness/session-contract`
+- `atDeepestLayer` · 包 `@omne-harness/session-contract`
 - `backgroundCallView` · 包 `@omne-harness/session-contract`
 - `backgroundCalls` · 包 `@omne-harness/session-contract`
 - `backgroundInputId` · 包 `@omne-harness/session-contract`
@@ -408,6 +417,10 @@
 - `forkPointText` · 包 `@omne-harness/session-contract`
 - `heldBack` · 包 `@omne-harness/session-contract`
 - `incompleteAuthorization` · 包 `@omne-harness/session-contract`
+- `ingressFacts` · 包 `@omne-harness/session-contract`
+- `ingressLookup` · 包 `@omne-harness/session-contract`
+- `ingressOperations` · 包 `@omne-harness/session-contract`
+- `ingressReads` · 包 `@omne-harness/session-contract`
 - `initializationRegistrationCommit` · 包 `@omne-harness/session-contract`
 - `inputFateOfRows` · 包 `@omne-harness/session-contract`
 - `inputSourceName` · 包 `@omne-harness/session-contract`
@@ -423,6 +436,7 @@
 - `judgeIntakeBlocks` · 包 `@omne-harness/session-contract`
 - `judgeRunStart` · 包 `@omne-harness/session-contract`
 - `judgeSessionIntake` · 包 `@omne-harness/session-contract`
+- `judgeSourceReach` · 包 `@omne-harness/session-contract`
 - `judgeStanding` · 包 `@omne-harness/session-contract`
 - `judgeWaiting` · 包 `@omne-harness/session-contract`
 - `keepsTheWords` · 包 `@omne-harness/session-contract`
@@ -471,6 +485,7 @@
 - `sessionInputBytes` · 包 `@omne-harness/session-contract`
 - `sessionIntakeLimits` · 包 `@omne-harness/session-contract`
 - `sessionModesBlock` · 包 `@omne-harness/session-contract`
+- `settledInBackground` · 包 `@omne-harness/session-contract`
 - `shortCallId` · 包 `@omne-harness/session-contract`
 - `sourceRequestIdentities` · 包 `@omne-harness/session-contract`
 - `standingOf` · 包 `@omne-harness/session-contract`
@@ -480,6 +495,8 @@
 - `waitingCalls` · 包 `@omne-harness/session-contract`
 - `wakingInputs` · 包 `@omne-harness/session-contract`
 - `withIntakeTerms` · 包 `@omne-harness/session-contract`
+- `withdrawalAnswer` · 包 `@omne-harness/session-contract`
+- `withdrawalOf` · 包 `@omne-harness/session-contract`
 - `withoutCommitted` · 包 `@omne-harness/session-contract`
 - `workspaceGeneration` · 包 `@omne-harness/session-contract`
 - `workspaceSelection` · 包 `@omne-harness/session-contract`

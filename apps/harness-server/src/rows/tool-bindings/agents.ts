@@ -86,7 +86,6 @@ export function bindReleaseAgents(
   const agents = bindAgents({
     tenant: tenant.ok ? tenant.value : '',
     call: parent.call,
-    byProgram: parent.request.invocation.kind === 'programmatic',
     dispatching: () => ctx.get(dispatchingKey),
     async context() {
       const who = await caller()

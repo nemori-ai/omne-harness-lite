@@ -1,8 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { canonicalDigest } from '@omne-harness/tool'
-import { DEFAULT_WEB_SEARCH_RESULTS } from '@omne-harness/tool-definitions'
-import { z } from 'zod'
 import { searchTargetFingerprint, type WebSearchInput } from '@omne-harness/tool-host-local/web'
 import type { ReleaseRow } from '@omne-harness/tool-contract'
 import type { SearchConfigurationBinding } from './contracts.ts'
@@ -13,27 +11,6 @@ export type SearchDestination = Readonly<{
   fingerprint: string
   rows: readonly [ReleaseRow, ...ReleaseRow[]]
 }>
-
-const searchArguments = z.object({
-  command: z.literal('search'),
-  params: z.object({
-    query: z.string().min(1),
-    limit: z.number().int().positive().optional(),
-  }),
-})
-export function requestedSearch(effective: string): WebSearchInput | undefined {
-  try {
-    const parsed = searchArguments.safeParse(JSON.parse(effective))
-    if (parsed.success)
-      return {
-        query: parsed.data.params.query,
-        limit: parsed.data.params.limit ?? DEFAULT_WEB_SEARCH_RESULTS,
-      }
-  } catch {
-    /* A malformed command never has a releasable search target. */
-  }
-  return undefined
-}
 
 export function destinationOf(
   binding: SearchConfigurationBinding,
@@ -69,10 +46,11 @@ export function destinationOf(
   }
 }
 
-export async function currentSearchDestination(ctx: Context, tenant: TenantId, effective: string) {
+export async function currentSearchDestination(
+  ctx: Context,
+  tenant: TenantId,
+  requested: WebSearchInput,
+) {
   const resolution = await ctx.get(webSearchConfigurationsKey, false)?.resolve({ tenant })
-  const requested = requestedSearch(effective)
-  return resolution?.kind === 'resolved' && requested !== undefined
-    ? destinationOf(resolution.binding, requested)
-    : undefined
+  return resolution?.kind === 'resolved' ? destinationOf(resolution.binding, requested) : undefined
 }

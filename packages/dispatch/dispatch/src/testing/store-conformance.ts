@@ -19,6 +19,8 @@ const T2 = 'conformance-tenant-2' as TenantId
 const PARENT = 'conformance-parent' as SessionRef
 const at = (second: number) => `2026-11-20T00:00:${String(second).padStart(2, '0')}.000Z` as Instant
 
+const LOOP_BASIS = { owner: 'loops', record: 'careful', revision: '1', digest: 'sha256:loop' }
+
 /** An accepted dispatch of the conformance parent, numbered so that identities and times differ. */
 export function acceptedDispatch(number: number, change: Partial<Dispatch> = {}): Dispatch {
   return {
@@ -30,6 +32,7 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     agent: 'helper',
     instruction: `work ${number}`,
     expectation: null,
+    shape: null,
     context: null,
     session: `conformance-child-${number}` as SessionRef,
     state: 'accepted',
@@ -38,6 +41,7 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     stop: null,
     delivery: null,
     notice: null,
+    loop: null,
     acceptedAt: at(number),
     changedAt: at(number),
     ...change,
@@ -95,6 +99,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         { agent: 'another-agent' },
         { instruction: 'something else' },
         { expectation: 'three bullets' },
+        { loop: { name: 'careful', basis: LOOP_BASIS } },
       ]
       for (const change of others)
         same(
@@ -103,6 +108,16 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
           JSON.stringify(change),
         )
       same(read(await store.dispatch(T1, dispatch.id), 'read'), dispatch, 'the stored dispatch')
+      // The loop of a request is its name: the judgment it was accepted by stays the first one.
+      const named = { ...acceptedDispatch(2), loop: { name: 'careful', basis: LOOP_BASIS } }
+      const later = { name: 'careful', basis: { ...LOOP_BASIS, revision: '2' } }
+      same(await accept(store, named), { kind: 'accepted', dispatch: named }, 'with a loop')
+      same(
+        await accept(store, { ...named, loop: later }),
+        { kind: 'recalled', dispatch: named },
+        'the same loop judged again',
+      )
+      same(await accept(store, { ...named, loop: null }), { kind: 'conflict' }, 'without its loop')
     },
   },
   {

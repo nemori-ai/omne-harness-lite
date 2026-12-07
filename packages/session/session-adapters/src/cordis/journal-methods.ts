@@ -3,6 +3,7 @@ export const READS: ReadonlySet<string> = new Set([
   'loadLoop',
   'status',
   'inputs',
+  'reach',
   'query',
   'inputAcceptance',
   'output.read',

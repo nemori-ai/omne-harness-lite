@@ -9,6 +9,7 @@ import {
   AGENT_IDENTITY_MAX_LENGTH,
   admissionActionOf,
   admissionPassageOf,
+  awaitsOutcome,
   decodeActionBatchId,
   decodeActionId,
   decodeAgentExecutionId,
@@ -26,6 +27,11 @@ import {
   decodeReplyAdmissionSequence,
   decodeStepId,
   judgeAccess,
+  loopCallAction,
+  isLoopDetachAction,
+  loopDetachAction,
+  loopLiveAction,
+  loopReadAction,
   judgeAdoption,
   judgeAuthority,
   judgeEvidence,
@@ -584,5 +590,79 @@ describe('the position of a nested action', () => {
     expect(nestedPositionOf(id)).toEqual({ parent, ordinal: 7 })
     expect(nestedPositionOf(parent)).toBeNull()
     expect(nestedPositionOf(minted(decodeActionId('a/nested/07')))).toBeNull()
+  })
+})
+
+describe('the action of a call a loop makes for itself', () => {
+  it('is named by the number of the call, and by the attempt when the call is made again', () => {
+    expect(loopCallAction(2)).toEqual({ ok: 'loop-call-2' })
+    expect(loopCallAction(0, 0)).toEqual({ ok: 'loop-call-0' })
+    expect(loopCallAction(14, 3)).toEqual({ ok: 'loop-call-14-a3' })
+  })
+
+  it('has no action for a number that does not count a call or an attempt', () => {
+    const refused = { failure: { field: 'ActionId', reason: 'type' } }
+    for (const call of [-1, 1.5, Number.NaN]) expect(loopCallAction(call)).toEqual(refused)
+    for (const attempt of [-1, 0.5, Number.NaN]) expect(loopCallAction(2, attempt)).toEqual(refused)
+  })
+
+  it('is the position of a node that waits for the outcome of its call; an action a model proposed is not', () => {
+    for (const position of ['loop-call-2', 'loop-call-0', 'loop-call-14-a3', 'loop-call-2-a12'])
+      expect(awaitsOutcome(position)).toBe(true)
+    expect(awaitsOutcome('step-1/tool/0')).toBe(false)
+    for (const other of [
+      'loop-call-',
+      'loop-call-x',
+      'loop-call-2-a',
+      'loop-call-2-a1x',
+      'loop-call-2-ax',
+      'a-loop-call-2',
+      'loop-call-2/tool/0',
+    ])
+      expect(awaitsOutcome(other)).toBe(false)
+  })
+})
+
+describe('the actions of the calls a loop makes without waiting at a node, of its live calls and of its reads', () => {
+  it('names each by the number of the call, and a call made again by its attempt', () => {
+    expect(loopDetachAction(2)).toEqual({ ok: 'loop-detach-2' })
+    expect(loopDetachAction(0, 0)).toEqual({ ok: 'loop-detach-0' })
+    expect(loopDetachAction(14, 3)).toEqual({ ok: 'loop-detach-14-a3' })
+    expect(loopLiveAction(5)).toEqual({ ok: 'loop-live-5' })
+    expect(loopReadAction(5)).toEqual({ ok: 'loop-read-5' })
+  })
+
+  it('has no action for a number that does not count a call or an attempt', () => {
+    const refused = { failure: { field: 'ActionId', reason: 'type' } }
+    for (const call of [-1, 1.5, Number.NaN]) {
+      expect(loopDetachAction(call)).toEqual(refused)
+      expect(loopLiveAction(call)).toEqual(refused)
+      expect(loopReadAction(call)).toEqual(refused)
+    }
+    for (const attempt of [-1, 0.5, Number.NaN])
+      expect(loopDetachAction(2, attempt)).toEqual(refused)
+  })
+
+  it('knows the position of a call that does not wait, and no other', () => {
+    for (const position of [
+      'loop-detach-0',
+      'loop-detach-2',
+      'loop-detach-10',
+      'loop-detach-14-a3',
+      'loop-detach-2-a12',
+    ])
+      expect(isLoopDetachAction(position)).toBe(true)
+    for (const other of [
+      'loop-detach-',
+      'loop-detach-x',
+      'loop-detach-01',
+      'loop-detach-2-a',
+      'loop-detach-2-a0',
+      'loop-detach-2-a1x',
+      'a-loop-detach-2',
+      'loop-detach-2/tool/0',
+      'loop-call-2',
+    ])
+      expect(isLoopDetachAction(other)).toBe(false)
   })
 })

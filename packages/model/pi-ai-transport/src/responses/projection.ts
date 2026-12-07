@@ -107,6 +107,10 @@ function contentJson(
   if (block.kind === 'text')
     return { ok: object({ type: text('input_text'), text: text(block.text) }) }
   if (block.kind === 'file') return fileJson(block, path, input)
+  if (block.kind === 'image' && 'ref' in block) {
+    const left = input.media.omitted(block)
+    if (left !== null) return { ok: object({ type: text('input_text'), text: text(left) }) }
+  }
   const sent = sentImage(block, input.record.wire.image?.mediaTypes, input.media)
   if (sent === null) return unsupported(path, input.adapter)
   const url = `data:${sent.mime};base64,${sent.data}`

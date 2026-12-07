@@ -20,6 +20,7 @@ it('exports the registry, the scripts, the identities and the helpers of the por
 it('exports the fakes, the memory store and the conformance cases on the testing entry', async () => {
   const testing = (await import('@omne-harness/dispatch/testing')) as Record<string, unknown>
   expect(Object.keys(testing).sort()).toEqual([
+    'FAKE_LOOP_BASIS',
     'acceptedDispatch',
     'createMemoryDispatchStore',
     'fakeAuthority',

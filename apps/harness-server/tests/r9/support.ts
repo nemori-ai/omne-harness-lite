@@ -119,6 +119,9 @@ export function modelRowsOperatorConfig(options: {
     kimi: structuredClone(family),
     deepseek: structuredClone(family),
     glm: structuredClone(family),
+    minimax: structuredClone(family),
+    google: structuredClone(family),
+    xai: structuredClone(family),
   }
   const host = {
     host: { concurrencyLimit: 4, wakeCapacity: 64, scanBatchSize: 10, scanIntervalMs: 1000 },
@@ -213,6 +216,7 @@ export function modelRowsOperatorConfig(options: {
       endpoints: {
         openrouter: options.modelRoute ?? UNUSED_MODEL_ROUTE,
         openai: options.modelRoute ?? UNUSED_MODEL_ROUTE,
+        fal: options.modelRoute ?? UNUSED_MODEL_ROUTE,
       },
       transportLimits: {
         connectTimeoutMs: 5000,
@@ -221,6 +225,7 @@ export function modelRowsOperatorConfig(options: {
         maxEventBytes: 1_048_576,
         maxDecisionBytes: 524_288,
         maxProductBytes: 20_971_520,
+        maxRequestBytes: 10_485_760,
         json: {
           maxBytes: 1_048_576,
           maxDepth: 64,
@@ -252,6 +257,7 @@ export const TEST_OPENAI_DEPLOYMENT_KEY = 'r9-test-openai-factory-secret'
 const TEST_DEPLOYMENT_KEYS: Readonly<Record<string, string>> = {
   openrouter: TEST_DEPLOYMENT_KEY,
   openai: TEST_OPENAI_DEPLOYMENT_KEY,
+  fal: 'r9-test-fal-factory-secret',
 }
 
 export function seedTestVault(path: string): string {

@@ -173,6 +173,7 @@ export const MODEL_WRITE_METHODS = [
   'decideRetry',
   'settle',
   'control',
+  'recordPropagation',
   'acquireRead',
   'handoff',
   'abandon',

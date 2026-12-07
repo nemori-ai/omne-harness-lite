@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import { readCallRegistration } from '../src/call-registration.ts'
+import { associated } from '../src/call-state.ts'
 import { encodeEntry, toJsonValue } from '../src/entries.ts'
 import type { SessionEntry } from '../src/entries.ts'
 import type { HistoryEntry } from '../src/faces.ts'
@@ -80,6 +81,13 @@ describe('readCallRegistration', () => {
       reference: 't-1',
       purpose: 'action',
     })
+  })
+
+  it('registers a Model call for each purpose it has, and refuses another', () => {
+    const binding = { ...BINDING, producer: { kind: 'model', call: 'm-3' } } as never
+    for (const purpose of ['main', 'compaction', 'extension', 'live'])
+      expect(associated(binding, purpose)).toMatchObject({ kind: 'associated', purpose })
+    expect(() => associated(binding, 'chat')).toThrow()
   })
 
   it('reads an in-run compaction call and an associated tool call', () => {

@@ -40,7 +40,13 @@ function create(
 ) {
   const assembly = createTestAgentDependencies<Principal>({ journal })
   const { dependencies, calls } = watched(configure(assembly.dependencies))
-  const loops = loose({ journal: {}, definitions: {}, runs: {} })
+  const loops = loose({
+    journal: {},
+    definitions: {
+      facts: async () => ({ ok: { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } } }),
+    },
+    runs: {},
+  })
   const created = createLoopRuntime({ ...dependencies, loops }, creation, reports)
   return { created, calls }
 }

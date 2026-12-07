@@ -1,6 +1,7 @@
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type {
+  Adoption,
   SavedModelSelection,
   SessionCreation,
   SessionId,
@@ -19,8 +20,10 @@ import { createOperation, sessionIdentity, tenantTextOf } from './derivation.ts'
 import type {
   DefinitionResolver,
   DrbTargets,
+  LoopTargets,
   ModelTargets,
   PrincipalFact,
+  ResolvedDefinition,
   SessionAccessFaces,
   SessionAccessSettings,
   WorkspaceTargets,
@@ -35,6 +38,7 @@ export type CreateSessionPorts = Readonly<{
   targets: () => ModelTargets | undefined
   workspaces: () => WorkspaceTargets | undefined
   drbs: () => DrbTargets | undefined
+  loops: () => LoopTargets | undefined
   settings: SessionAccessSettings
 }>
 
@@ -54,6 +58,25 @@ async function initialSelection(
   const target = await readCall(() => targets.check({ principal, tenant, route }))
   if (target === 'basis-unavailable' || target.kind === 'unavailable') return UNAVAILABLE
   return target.kind === 'refused' ? INVALID : { name: route, basis: target.basis }
+}
+
+type Started = Pick<SessionCreation, 'initialLoop'>
+
+async function initialLoop(
+  ports: CreateSessionPorts,
+  asked: Readonly<{ principal: Principal; tenant: TenantId; definition: Adoption }>,
+  name: string | undefined,
+): Promise<
+  Started | Extract<Answer<'create-session'>, { outcome: 'invalid' }> | typeof UNAVAILABLE
+> {
+  if (name === undefined) return {}
+  const targets = ports.loops()
+  if (targets === undefined) return UNAVAILABLE
+  const check = await readCall(() => targets.check({ ...asked, name }))
+  if (check === 'basis-unavailable' || check.kind === 'unavailable') return UNAVAILABLE
+  return check.kind === 'refused'
+    ? { outcome: 'invalid', body: { loop: { reason: check.reason, detail: check.detail } } }
+    : { initialLoop: { name, basis: check.basis } }
 }
 
 type Attached = Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb'>
@@ -76,6 +99,23 @@ async function initialResource(
   if (target.kind === 'unavailable') return UNAVAILABLE
   if (target.kind === 'refused') return INVALID
   return { workspace: target.workspace, workspaceAttachment: target.attachment }
+}
+
+/** What the session starts with, each judged by its owner before anything is committed: the model, the loop, the resource. */
+async function startingWith(
+  ports: CreateSessionPorts,
+  caller: Readonly<{ principal: Principal; tenant: TenantId }>,
+  resolved: ResolvedDefinition,
+  body: Body<'create-session'>,
+) {
+  const asked = { ...caller, route: body.model }
+  const initialModelSelection = await initialSelection(ports, asked, resolved.initialModelSelection)
+  if ('outcome' in initialModelSelection) return initialModelSelection
+  const started = await initialLoop(ports, { ...caller, definition: resolved.candidate }, body.loop)
+  if ('outcome' in started) return started
+  const attached = await initialResource(ports, caller, body.resource)
+  if ('outcome' in attached) return attached
+  return { initialModelSelection, ...started, ...attached }
 }
 
 /** The definition the creation names, or the default one of the deployment, as the tenant sees it. */
@@ -105,11 +145,8 @@ export async function createSession(
   const { name, resolved } = definition
   const fact = ports.factOf(principal)
   if (fact === undefined) return UNAVAILABLE
-  const asked = { principal, tenant: fact.tenant, route: body.model }
-  const initialModelSelection = await initialSelection(ports, asked, resolved.initialModelSelection)
-  if ('outcome' in initialModelSelection) return initialModelSelection
-  const attached = await initialResource(ports, { principal, tenant: fact.tenant }, body.resource)
-  if ('outcome' in attached) return attached
+  const starting = await startingWith(ports, { principal, tenant: fact.tenant }, resolved, body)
+  if ('outcome' in starting) return starting
   const faces = ports.faces()
   if (faces === undefined) return UNAVAILABLE
   const tenantText = tenantTextOf(fact.tenant)
@@ -119,11 +156,10 @@ export async function createSession(
     execution: resolved.execution,
     requiredIdentities: resolved.requiredIdentities,
     purpose: body.purpose,
-    ...attached,
     modes: { kind: 'tenant-default', source: resolved.tenantDefaults },
     initial: null,
     entryContract: resolved.entryContract,
-    initialModelSelection,
+    ...starting,
   }
   const result = await commitCall(() =>
     faces.management.create({

@@ -1,0 +1,26 @@
+{
+  "start": "take",
+  "vars": { "asked": "" },
+  "nodes": {
+    "take": {
+      "kind": "take",
+      "exits": { "taken": { "to": "work", "set": { "asked": "answer.inputs[0].text" } } }
+    },
+    "work": {
+      "kind": "chat",
+      "model": "'deepseek/deepseek-v4.1-flash'",
+      "system": "'You do one errand for someone on a call. Answer with what came of it, in two sentences at most.'",
+      "prompt": "asked",
+      "exits": {
+        "reply": { "to": "done", "set": { "asked": "answer.text" } },
+        "failed": { "to": "done", "set": { "asked": "'It could not be done: ' + answer.text" } },
+        "blocked": { "to": "done", "set": { "asked": "'It could not be done: ' + answer.text" } }
+      }
+    },
+    "done": {
+      "kind": "finish",
+      "reply": "asked",
+      "exits": { "vetoed": { "to": "done", "back": "budget" } }
+    }
+  }
+}

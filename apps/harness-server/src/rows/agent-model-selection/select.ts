@@ -103,7 +103,7 @@ export async function selectModel(
     return fail(unavailable('session', 'the session service is not available'))
   const saved = await reading
   if ('failure' in saved) return fail(fromSession(saved.failure))
-  const route = saved.ok.selection.name
+  const route = input.route ?? saved.ok.selection.name
 
   const resolving = ports.resolveProfile({
     principal: input.principal,
@@ -131,7 +131,8 @@ export async function selectModel(
     )
 
   const { definition } = resolution.profile
-  const { reasoningEffort } = saved.ok.selection
+  // The effort the session chose is for the model it chose; a model a node names takes the tenant's default.
+  const reasoningEffort = input.route === undefined ? saved.ok.selection.reasoningEffort : undefined
   if (
     reasoningEffort !== undefined &&
     !supportedReasoningEfforts(definition).includes(reasoningEffort)

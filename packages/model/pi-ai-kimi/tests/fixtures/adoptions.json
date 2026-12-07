@@ -1,5 +1,5 @@
 [
-  {"name":"moonshotai/kimi-k2.7-code","revision":"1","digest":"49e137a1bad2fe4e30980a730cd98f66edacb2cea3252693551b6f8187acc0e3"},
-  {"name":"moonshotai/kimi-k3.1-pro","revision":"2","digest":"b585cf0314b3d5c2fd1006650f7458785983fc3055fe752ace3669bfd9aeb91b"},
-  {"name":"moonshotai/kimi-k3","revision":"2","digest":"c256207626ece2bddbc503a79dd3bc175688193019082310592982d218cd1f05"}
+  {"name":"moonshotai/kimi-k3.1-pro","revision":"3","digest":"2234bc0beb2c79f1edd97a6ccfa1d3fc1f87d1d05ded1759ed7835119772094e"},
+  {"name":"moonshotai/kimi-k3","revision":"3","digest":"bfd7633be676bfbd9046078c002ba1452f5fe01559470d7ede4c4da804154a64"},
+  {"name":"moonshotai/kimi-k2.7-code","revision":"2","digest":"9c260cd4844c4462e2a4be74fed6566b6df95882a02c0d6cc07e289562a4391c"}
 ]

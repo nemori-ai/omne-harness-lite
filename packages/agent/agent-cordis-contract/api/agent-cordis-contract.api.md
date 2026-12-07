@@ -120,6 +120,7 @@ export declare abstract class AgentJournalService<P> extends Service implements 
     abstract readonly recordResult: AgentJournal<P>['recordResult'];
     abstract readonly recordControl: AgentJournal<P>['recordControl'];
     abstract readonly inputs: AgentJournal<P>['inputs'];
+    abstract readonly reach: AgentJournal<P>['reach'];
     abstract readonly query: AgentJournal<P>['query'];
     abstract readonly inputAcceptance: AgentJournal<P>['inputAcceptance'];
     abstract readonly output: AgentJournal<P>['output'];
@@ -156,6 +157,7 @@ export declare abstract class LoopDefinitionsService<P> extends Service implemen
     static readonly provide = "agentLoopDefinitions";
     constructor(ctx: Context);
     abstract readonly resolve: LoopDefinitions<P>['resolve'];
+    abstract readonly facts: LoopDefinitions<P>['facts'];
 }
 export declare const agentLoopDefinitionsKey = "agentLoopDefinitions";
 export declare abstract class ActionAdmissionService<P> extends Service implements ActionAdmission<P> {

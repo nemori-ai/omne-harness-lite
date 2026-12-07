@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LoopCall, LoopData } from '@omne-harness/agent-contract'
-import { differs, isRecord, type LoopRequest } from '../src/engine/loop-request.ts'
+import { differs, isRecord, requestOf, type LoopRequest } from '../src/engine/loop-request.ts'
 
 const call = (value: object) => value as LoopCall
 const taken = call({ kind: 'taken' })
@@ -13,11 +13,15 @@ const tool = (name: string) => ({ kind: 'tool', tool: name, action: 'a' })
 const act = { kind: 'act', actions: ['a', 'b'] }
 const finish = (kind: 'complete' | 'fail') => ({ kind: 'finish', outcome: { kind } })
 
-const TAKE: LoopRequest = { kind: 'take', wait: false }
-const MODEL: LoopRequest = { kind: 'model' }
+const TAKE: LoopRequest = { kind: 'take', wait: null, most: null }
+const MODEL: LoopRequest = { kind: 'model', route: null }
+const NAMED_MODEL: LoopRequest = { kind: 'model', route: 'm-2' }
+const WITHDRAW: LoopRequest = { kind: 'withdraw', of: 2 }
+const withdrawal = (of: number) =>
+  call({ kind: 'withdrawal', call: 4, of, fed: false, held: false })
 const COMPACT: LoopRequest = { kind: 'compact' }
 const ACT: LoopRequest = { kind: 'act', ids: ['a', 'b'] }
-const READ: LoopRequest = { kind: 'tool', tool: 'read', arguments: { path: 'A.md' } }
+const READ: LoopRequest = { kind: 'tool', tool: 'read', arguments: { path: 'A.md' }, detach: false }
 const HEAR: LoopRequest = { kind: 'extend', point: 'heard', object: { value: 1 } }
 const FINISH: LoopRequest = { kind: 'finish', reply: 'done' }
 const FAIL: LoopRequest = { kind: 'fail', reason: 'no', cannotFit: false, vetoable: false }
@@ -37,6 +41,9 @@ describe('a request read against the call the record holds at its number', () =>
     ['a take', TAKE, taken],
     ['a model call asked', MODEL, held('asked', model)],
     ['a model call issued', MODEL, held('issued', model)],
+    ['a model call of the model it names', NAMED_MODEL, held('asked', model, { model: 'm-2' })],
+    ['the same named model issued', NAMED_MODEL, held('issued', model, { model: 'm-2' })],
+    ['a withdrawal of the same call', WITHDRAW, withdrawal(2)],
     ['a compaction', COMPACT, held('issued', compact)],
     ['the same actions', ACT, held('asked', act, { ids: ['a', 'b'] })],
     ['the same tool call asked', READ, held('asked', tool('read'), read)],
@@ -55,6 +62,20 @@ describe('a request read against the call the record holds at its number', () =>
     [MODEL, taken, 'the record has a take, not a model call'],
     [MODEL, pass('heard', null), 'the record has a pass at heard, not a model call'],
     [MODEL, held('issued', compact), 'the record has issued compact, not a model call'],
+    [NAMED_MODEL, held('asked', model), 'the record asked a model call of another model'],
+    [WITHDRAW, withdrawal(3), 'the record has a withdrawal of call 3, not a withdrawal of call 2'],
+    [WITHDRAW, held('asked', model), 'the record has asked model, not a withdrawal of call 2'],
+    [TAKE, withdrawal(2), 'the record has a withdrawal of call 2, not a take'],
+    [
+      MODEL,
+      held('issued', model, { model: 'm-2' }),
+      'the record asked a model call of another model',
+    ],
+    [
+      NAMED_MODEL,
+      held('blocked', model, { model: 'm-3' }),
+      'the record asked a model call of another model',
+    ],
     [COMPACT, taken, 'the record has a take, not a compaction'],
     [COMPACT, pass('heard', null), 'the record has a pass at heard, not a compaction'],
     [COMPACT, held('issued', model), 'the record has issued model, not a compaction'],
@@ -79,5 +100,99 @@ describe('a request read against the call the record holds at its number', () =>
     [FAIL, held('issued', finish('complete')), 'the record has issued finish, not a fail'],
   ] as const)('says how %j differs from %j', (request, recorded, reason) => {
     expect(differs(request, recorded)).toBe(reason)
+  })
+})
+
+describe('the reads a loop makes: what they ask and how they read against the record (C215)', () => {
+  const REF = { storage: 's', key: 'k', mediaType: 'application/pdf', bytes: '1', digest: 'd' }
+  const CONTEXT: LoopRequest = {
+    kind: 'read',
+    read: { from: 'runtime_context', blocks: ['session.modes'] },
+  }
+  const MEDIUM: LoopRequest = { kind: 'read', read: { from: 'media', ref: REF, as: 'text' } }
+  const reading = (from: string) => ({ kind: 'read', from, action: 'a' })
+
+  it('asks a read of the named blocks, or of a reference as its original or its text; anything else is no request', () => {
+    expect(requestOf('runtime_context', { blocks: ['session.modes'] })).toEqual(CONTEXT)
+    expect(requestOf('media', { ref: REF, as: 'text' })).toEqual(MEDIUM)
+    for (const blocks of [[], [''], 'session.modes'])
+      expect(typeof requestOf('runtime_context', { blocks })).toBe('string')
+    for (const ref of [{ ...REF, more: 'x' }, { ...REF, key: '' }, null])
+      expect(requestOf('media', { ref, as: 'text' })).toBe('ref is not a content reference')
+    expect(requestOf('media', { ref: REF, as: 'pdf' })).toBe('ref is not a content reference')
+  })
+
+  it('is the recorded read only when it reads the same thing with the same fields', () => {
+    const blocks = { blocks: ['session.modes'] }
+    expect(differs(CONTEXT, held('asked', reading('runtime_context'), blocks))).toBeNull()
+    expect(differs(MEDIUM, held('blocked', reading('media'), { ref: REF, as: 'text' }))).toBeNull()
+    expect(differs(CONTEXT, held('asked', reading('media'), blocks))).toBe(
+      'the record has asked read, not a read of runtime_context',
+    )
+    expect(differs(CONTEXT, held('asked', reading('runtime_context'), { blocks: ['b'] }))).toBe(
+      'the record read runtime_context with other fields',
+    )
+  })
+
+  it('asks no read of a malformed reference or list of blocks, and is no read against a record of none', () => {
+    expect(requestOf('media', { ref: { ...REF, bytes: 1 }, as: 'text' })).toBe(
+      'ref is not a content reference',
+    )
+    expect(requestOf('media', { ref: REF, as: 'original' })).toEqual({
+      kind: 'read',
+      read: { from: 'media', ref: REF, as: 'original' },
+    })
+    for (const blocks of [['session.modes', 3], [3]])
+      expect(requestOf('runtime_context', { blocks })).toBe(
+        'blocks is not a list of the names of blocks',
+      )
+    expect(differs(CONTEXT, taken)).toBe('the record has a take, not a read of runtime_context')
+  })
+})
+
+describe('the live calls a loop makes: what they ask and how they read against the record (C216)', () => {
+  const SAY = { call: 'c-1', use: 'speak', about: null, content: 'hi' } as const
+  const SAYING: LoopRequest = { kind: 'live', live: { act: 'say', ...SAY } }
+  const ENDING: LoopRequest = { kind: 'live', live: { act: 'end', call: 'c-1' } }
+  const live = (act: string) => ({ kind: 'live', act, action: 'a' })
+
+  it('opens a live call by its name, says words into one or ends it; anything else is no request', () => {
+    const opening = { model: 'v-1', instructions: 'be brief' }
+    expect(requestOf('live_open', opening)).toEqual({
+      kind: 'named',
+      command: 'live',
+      fields: opening,
+    })
+    expect(requestOf('live_open', { model: 'v-1' })).toBe('instructions is not text')
+    expect(requestOf('live_say', SAY)).toEqual(SAYING)
+    const { about: _, ...unsaid } = SAY
+    expect(requestOf('live_say', unsaid)).toEqual(SAYING)
+    expect(requestOf('live_say', { ...SAY, about: 'd-1' })).toEqual({
+      kind: 'live',
+      live: { act: 'say', ...SAY, about: 'd-1' },
+    })
+    expect(requestOf('live_say', { ...SAY, content: 3 })).toBe('content is not text')
+    expect(requestOf('live_say', { ...SAY, about: 3 })).toBe('about is not a delegation')
+    expect(requestOf('live_say', { ...SAY, use: 'shout' })).toBe(
+      'use is not directive, context or speak',
+    )
+    for (const call of ['', 7])
+      expect(requestOf('live_say', { ...SAY, call })).toBe(
+        'call is not the reference of a live call',
+      )
+    expect(requestOf('live_end', { call: 'c-1' })).toEqual(ENDING)
+    expect(requestOf('live_end', { call: 7 })).toBe('call is not the reference of a live call')
+  })
+
+  it('is the recorded say or end only when it does the same with the same fields', () => {
+    expect(differs(SAYING, held('asked', live('say'), SAY))).toBeNull()
+    expect(differs(ENDING, held('asked', live('end'), { call: 'c-1' }))).toBeNull()
+    expect(differs(ENDING, held('asked', live('say'), { call: 'c-1' }))).toBe(
+      'the record has asked live, not an end of a live call',
+    )
+    expect(differs(SAYING, held('asked', live('say'), { ...SAY, call: 'c-2' }))).toBe(
+      'the record said into a live call with other fields',
+    )
+    expect(differs(ENDING, taken)).toBe('the record has a take, not an end of a live call')
   })
 })

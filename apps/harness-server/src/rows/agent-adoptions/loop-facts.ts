@@ -1,0 +1,69 @@
+import type { Context } from '@deepseek-ai/cordis'
+import type { Access, LoopAsks, LoopFacts } from '@omne-harness/agent-contract'
+import type { TenantId } from '@omne-harness/legal-identity'
+import type { ModelKind } from '@omne-harness/model-contract'
+import { modelProfilesKey } from '@omne-harness/model-cordis-contract/cordis'
+import { turnOfAccess } from '../tenant-assets/turn.ts'
+import { agentDefinitionCatalogKey } from './definition-catalog.ts'
+import type { DefinitionAsker } from './definition-mappings.ts'
+
+export type LoopFactsAsker = Readonly<{
+  principal: unknown
+  tenant: TenantId
+  turn?: DefinitionAsker['turn']
+}>
+
+const SOURCE = {
+  owner: '@omne-harness/harness-server',
+  record: 'loop-fit',
+  revision: '1',
+  digest: 'loop-fit',
+} as const
+
+async function visibleOf(ctx: Context, asker: LoopFactsAsker, asked: readonly string[]) {
+  if (asked.length === 0) return []
+  const listed = await ctx.get(agentDefinitionCatalogKey)?.visibleTo(asker.tenant, asker.turn)
+  if (listed === undefined) return undefined
+  return asked.filter(name => listed.some(listing => listing.name === name))
+}
+
+async function choosableOf(ctx: Context, asker: LoopFactsAsker, asked: readonly ModelKind[]) {
+  if (asked.length === 0) return []
+  const profiles = ctx.get(modelProfilesKey, false)
+  if (profiles === undefined) return undefined
+  const { principal, tenant } = asker
+  const kinds: ModelKind[] = []
+  for (const kind of asked) {
+    const required = { kind, source: SOURCE }
+    const read = await profiles
+      .list({ principal, tenant, selected: null, required })
+      .catch(() => undefined)
+    if (read === undefined || 'failure' in read) return undefined
+    if (read.ok.choices.some(choice => choice.kind === 'resolved' && choice.selectable))
+      kinds.push(kind)
+  }
+  return kinds
+}
+
+/** Of what a loop asks, what the asker is given now; undefined while that cannot be read: a fit that cannot be judged is no fit. */
+export async function loopFactsOf(
+  ctx: Context,
+  asker: LoopFactsAsker,
+  asks: LoopAsks,
+): Promise<LoopFacts | undefined> {
+  const names = await visibleOf(ctx, asker, asks.definitions)
+  if (names === undefined) return undefined
+  const kinds = await choosableOf(ctx, asker, asks.modelKinds)
+  if (kinds === undefined) return undefined
+  return { definitions: { kind: 'listed', names }, modelKinds: { kind: 'listed', kinds } }
+}
+
+/** The same, for the session behind an access: its turn decides which definitions a workspace carries. */
+export const loopFactsFor =
+  (ctx: Context) =>
+  (access: Access<unknown>) =>
+  async (asks: LoopAsks): Promise<LoopFacts | undefined> => {
+    const turn = await turnOfAccess(ctx, access)
+    if (turn === undefined) return undefined
+    return loopFactsOf(ctx, { ...access, ...(turn === null ? {} : { turn }) }, asks)
+  }

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
-import { createFilesAuthor, createWebAuthor } from '@omne-harness/tool-definitions'
+import { codeToolModule, createFilesAuthor, createWebAuthor } from '@omne-harness/tool-definitions'
 import { tree } from '../src/protocol.ts'
 import { filesConstruction } from './fixtures/files.ts'
 import { value } from './run-author.ts'
@@ -121,4 +121,40 @@ it('opens a command to a program with no closing argument unless it names one', 
     { kind: 'open', unless: [] },
     { kind: 'open', unless: [] },
   ])
+})
+
+// Whether programs may call a command and whether its answer has a value are two things.
+it('a command closed to programs can still declare the value of its answer: Code execute does', () => {
+  const author = value(
+    codeToolModule.createAuthor({
+      kind: 'object',
+      entries: [
+        'resultMaxBytes',
+        'computeMs',
+        'memoryBytes',
+        'outputBytes',
+        'calls',
+        'callsInFlight',
+        'sourceBytes',
+      ].map(key => ({ key, value: { kind: 'number', lexeme: '1024' } })),
+    }),
+  )
+  const registration = readToolRegistration(author)
+  if (registration?.kind !== 'commands') throw new Error('commands')
+  const execute = registration.operations.find(([name]) => name === 'execute')?.[1]
+  if (execute === undefined || execute.author.kind !== 'ordinary') throw new Error('execute')
+  expect(execute.returns.program).toMatchObject({
+    kind: 'json',
+    schema: { id: '@omne-harness/tool-definitions/program/Code.execute' },
+    external: true,
+  })
+  expect(execute.author.program.kind).toBe('json')
+  // The stored answer has one name for every such command: the bytes each request carries stay as they were.
+  if (execute.returns.kind !== 'ordinary') throw new Error('ordinary')
+  expect(execute.returns.value.value.identity.id).toBe('answer-output')
+  const shape = author.facts.implements
+  if (shape.kind !== 'commands') throw new Error('commands')
+  expect(shape.commands.find(command => command.name === 'execute')?.program).toEqual({
+    kind: 'closed',
+  })
 })

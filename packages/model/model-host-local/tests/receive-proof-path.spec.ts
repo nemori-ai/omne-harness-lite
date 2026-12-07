@@ -3,16 +3,13 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
 import { createCertificate, startHttpsServer, type HttpsFixture } from './support/https-server.ts'
 import { assembleLocalHost, decoded, isGatewayPath } from './support/local-host.ts'
-import { readRecordFixture } from './support/records.ts'
+import { LAB_OPENAI, readLabFixture } from './support/lab.ts'
 
 const CASE_TIMEOUT_MS = 30_000
 
-const [record] = OPENAI_RECORDS.filter(item => item.name === 'openai/gpt-5.6-sol')
-if (record === undefined) throw new Error('no record openai/gpt-5.6-sol')
-const recorded = readRecordFixture('pi-ai-openai', record)
+const recorded = readLabFixture(LAB_OPENAI)
 const FIRST_EVENT = recorded.stream.slice(0, recorded.stream.indexOf('\n\n') + 2)
 
 type Gateway = 'http-503' | 'http-429' | 'empty-body' | 'content-then-closed' | 'whole-answer'

@@ -75,12 +75,14 @@ export const SESSION_INTERPRETER: Adoption = Object.freeze({
 })
 
 // Releases whose revision 5 logs this interpreter reads as they are: two wrote selections without a reasoning
-// effort, one no DRB as a selected resource, one outcome reminders whose own blocks had no id suffix.
+// effort, one no DRB as a selected resource, one reminders without block id suffixes, two the same entries.
 const READABLE_BEFORE: readonly Adoption[] = [
   'sha256:5f2509c9e01e5e248f8ea47eca236bdeec25981cd6b62e89c4e166175743f196',
   'sha256:ebca6f5b3f2831d77efc80b3e91bf8f66d01a76297c0d82341441dcb048909db',
   'sha256:46c57d0bda8e58aa139fea36f567ad9fe59ae6a4b78a2549df86555556979613',
   'sha256:caff56cf07b9e9f5207ad2634a9888d64e371093018318ddfac0036b38da52df',
+  'sha256:8340eb1738f7c3d16825e2c77a5324edb26ef70d94c31f1c5926bab90402a2e3',
+  'sha256:ac0185f054f714376aed30c07115d8cd5f979deffbac602c1e101d55c88c2d46',
 ].map(digest => ({
   owner: '@omne-harness/session-contract',
   name: 'session-log',
@@ -183,6 +185,7 @@ export type SessionEntry =
       origin: DurableEvidence
       /** The values this admission fixed; every later judgment reads them, never the declaration. */
       source: AdmittedSource
+      said?: unknown
       /** Held back until `run` ends. */
       after?: true
     }>
@@ -255,6 +258,12 @@ export type SessionEntry =
   | Readonly<{ kind: 'session.declaration-adopted'; policy: AutoArchivePolicy }>
   | Readonly<{ kind: 'session.resident'; resident: boolean }>
   | Readonly<{ kind: 'session.command-recorded'; name: string; args: string }>
+  | Readonly<{ kind: 'intake.withdrawn'; original: SessionOperationId }>
+  | Readonly<{
+      kind: 'intake.acceptance-confirmed'
+      original: SessionOperationId
+      admitted: SessionOperationId
+    }>
   | Readonly<{ kind: 'session.adoption-noted'; note: AdoptionNote }>
   | Readonly<{ kind: 'session.child-recorded'; child: SessionId; basis: DurableEvidence }>
   | Readonly<{ kind: 'session.idle-evidence'; observation: IdleObservation | null }>
@@ -317,6 +326,7 @@ export type SessionEntry =
       kind: 'call.background-settled'
       consumption: ConsumptionId
       result: string
+      ended?: string
       disposition: BackgroundDisposition
     }>
   | Readonly<{ kind: 'extension.passage'; run: RunId; waiting: readonly Waiting[] }>
@@ -606,6 +616,8 @@ export const SESSION_ENTRY_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.workspace-changed',
   'session.resident',
   'session.command-recorded',
+  'intake.withdrawn',
+  'intake.acceptance-confirmed',
   'session.adoption-noted',
   'session.child-recorded',
   'session.idle-evidence',

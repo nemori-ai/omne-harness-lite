@@ -223,6 +223,10 @@ describe('the Loops commands', () => {
       'refused reason=the loop definition planner is disabled',
     ],
     [
+      { kind: 'unfit', missing: 'the definition references no tool named Shell' },
+      'refused reason=the loop planner does not fit the Agent definition of this session: the definition references no tool named Shell',
+    ],
+    [
       { kind: 'not-permitted' },
       'not-permitted reason=this call cannot read or change the loop of its session',
     ],

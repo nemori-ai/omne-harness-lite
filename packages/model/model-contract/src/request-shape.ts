@@ -2,6 +2,7 @@ import { isReasoningEffort } from './root.ts'
 import { judgeContentBlock } from '@omne-harness/content-block'
 import { judgeMessage } from '@omne-harness/message'
 import { judgeJsonValue } from '@omne-harness/json-text'
+import { outputSchemaDefect } from './output-schema.ts'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { decodeProviderName } from './provider-name.ts'
 import type {
@@ -162,6 +163,13 @@ function reasoningParameter(record: Record<string, unknown>, field: string): Che
     ? succeed({ kind: 'reasoning-effort', value: item })
     : rejected(`${field}/value`, 'value')
 }
+function schemaParameter(item: unknown, at: string): Checked<Parameter> {
+  const parsed = judgeJsonValue(item)
+  if ('rejected' in parsed) return rejected(at, 'json')
+  return outputSchemaDefect(parsed.ok) === null
+    ? succeed({ kind: 'output-schema', value: parsed.ok })
+    : rejected(at, 'value')
+}
 function extensionParameter(record: Record<string, unknown>, field: string): Checked<Parameter> {
   const definition = adoption(record.definition, `${field}/definition`)
   if ('failure' in definition) return definition
@@ -187,6 +195,8 @@ function parameterValue(record: Record<string, unknown>, field: string): Checked
       return stopParameter(item, at)
     case 'reasoning-effort':
       return reasoningParameter(record, field)
+    case 'output-schema':
+      return schemaParameter(item, at)
     case 'extension':
       return extensionParameter(record, field)
     default:

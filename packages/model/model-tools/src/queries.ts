@@ -173,6 +173,7 @@ function factsOf(definition: ModelProfileDefinition) {
       return {
         products: definition.output[0],
         maxProducts: definition.maxProducts,
+        ...(definition.usageUnit === undefined ? {} : { usageUnit: definition.usageUnit }),
         parameters: definition.parameters.map(({ name, required, value }) => ({
           name,
           required,

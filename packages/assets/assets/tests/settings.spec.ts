@@ -5,6 +5,7 @@ import {
   pinBody,
   readBodyText,
   projectAssetSettings,
+  referencesOf,
   type BodyContract,
 } from '../src/index.ts'
 import { defineSettings } from '@omne-harness/settings'
@@ -155,4 +156,24 @@ it('awaits a category that answers later, as the code of a plugin does, and a fa
     kind: 'rejected',
     reason: 'provider_unavailable',
   })
+})
+it('reads what a body references from the contract its category gives now; a category gone since throws', async () => {
+  const files = capabilityId('tool', 'Files')
+  if (!files.ok) throw new Error('invalid fixture')
+  let asked: unknown
+  const registry = only({
+    ...category(),
+    references: (body, context) => {
+      asked = { body, context }
+      return [files.id]
+    },
+  })
+  expect(await referencesOf(registry, { assetRef: 'asset-a', pinned })).toEqual([files.id])
+  expect(asked).toEqual({
+    body: pinned.body,
+    context: { assetRef: 'asset-a', capabilityName: 'example', definition: 'release-1' },
+  })
+  await expect(
+    referencesOf(contractsFor(createCategoryPoint(), null), { assetRef: 'asset-a', pinned }),
+  ).rejects.toThrow('category service is not there')
 })

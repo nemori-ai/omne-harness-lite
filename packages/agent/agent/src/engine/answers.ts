@@ -1,6 +1,7 @@
 import type {
   Failure,
   LoopData,
+  LoopNamedCall,
   LoopRecordRead,
   LoopRecordView,
   PendingCall,
@@ -10,7 +11,9 @@ import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import type { LoopDrive } from './drive.ts'
 import { modelAnswer, modelResultOf } from './model-call.ts'
+import type { ModelResult } from '../model-result.ts'
 import { toolAnswer } from './reading.ts'
+import { namedCallAt } from './requests.ts'
 
 /** What the decider hears of each call the record fed, read once a drive and kept: inline, or from what was received. */
 export class Answers<P, B extends ContentBlock> {
@@ -45,14 +48,23 @@ export class Answers<P, B extends ContentBlock> {
       const value =
         entry.answer.kind === 'slots'
           ? await this.host.batches.answer(view, entry.call)
-          : await this.received(entry.call, entry.answer.consumption)
+          : await this.received(view, entry.call, entry.answer.consumption)
       if ('failure' in value) return value
       this.known.set(entry.call, value.ok)
     }
     return succeed(this.known)
   }
 
+  private named(call: number, named: LoopNamedCall, result: ModelResult): LoopData {
+    const ports = this.host.deps.namedCalls
+    if (ports === undefined)
+      throw new TypeError(`call ${call} was fed a named model call no assembly can read`)
+    const { parts, settlement } = result
+    return ports.read({ call: named, termination: settlement.termination, parts })
+  }
+
   private async received(
+    view: LoopRecordView,
     call: number,
     consumption: PendingCall['consumption'],
   ): Promise<Outcome<LoopData, Failure>> {
@@ -65,7 +77,9 @@ export class Answers<P, B extends ContentBlock> {
       throw new TypeError(`the record feeds ${consumption}, which was not received`)
     if (entry.delivery.producer === 'model') {
       const result = await modelResultOf(deps, at, call, entry)
-      return 'failure' in result ? result : succeed(modelAnswer(result.ok))
+      if ('failure' in result) return result
+      const named = namedCallAt(view, call)
+      return succeed(named === null ? modelAnswer(result.ok) : this.named(call, named, result.ok))
     }
     const { material: source, ...expected } = entry
     const material = await deps.materials.read({ ...access, source })

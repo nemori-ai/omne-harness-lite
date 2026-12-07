@@ -3,6 +3,7 @@ import {
   DISPATCH_MODES,
   DISPATCH_STATES,
   dispatchIdSchema,
+  loopNameSchema,
   sessionRefSchema,
   TEXT_CEILING,
 } from '@omne-harness/dispatch-contract'
@@ -78,6 +79,13 @@ const shapes = {
     agent: z.string().min(1).max(200),
     instruction: text,
     expectation: z.string().min(1).max(4000).optional(),
+    shape: z
+      .record(z.string(), z.json())
+      .optional()
+      .describe(
+        'A JSON Schema the report is held to: the root an object, every object with additionalProperties false and every property required; types, items, enum and description. The report must then be JSON that fits it.',
+      ),
+    loop: loopNameSchema.optional(),
   }),
   show: z.strictObject({ dispatch: dispatchIdSchema }),
   withdraw: z.strictObject({ dispatch: dispatchIdSchema }),
@@ -111,7 +119,7 @@ export const agentsSummaries: Readonly<Record<AgentsCommandName, string>> = {
   targets:
     'List the agent definitions you can dispatch to now, with the type and a description of each.',
   dispatch:
-    'Hand one piece of work to another agent in a new session. It runs in the background at once: delegate and spawn report back later as a reminder; handoff ends when the new session exists.',
+    'Hand one piece of work to another agent in a new session. It runs in the background at once: delegate and spawn report back later as a reminder; handoff ends when the new session exists. `loop` names the loop definition the new session runs on; leave it out for the default of that agent definition.',
   show: 'Read one dispatch: its state, its report, where the report went, and how far a stop got.',
   withdraw:
     'Take back a dispatch you made, before its report. Asks its run to stop; it does not archive the session.',

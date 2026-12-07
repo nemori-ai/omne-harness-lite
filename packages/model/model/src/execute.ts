@@ -17,7 +17,7 @@ import {
 } from '@omne-harness/model-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { sameAdoption } from './adoption.ts'
-import { mediaRefusal } from './send/attempt.ts'
+import { materializeRefusal } from './send/attempt.ts'
 
 type Sendable = Outcome<MaterializedTransport, TransportFailure>
 
@@ -202,7 +202,7 @@ async function* execute(
         return fail({ kind: 'unsupported', field: 'request.kind', adapter })
       }
       const { failure } = outcome
-      return fail(failure.kind === 'media' ? mediaRefusal(failure).failure : failure)
+      return fail(materializeRefusal(failure))
     }, 'materialize')
     if ('ok' in materialization) materialized = materialization.ok
     if (signal.aborted) {

@@ -31,6 +31,7 @@ import type {
   DeclarationChange,
   RoutedInput,
   RunTerminal,
+  SessionCreation,
   WorkSnapshot,
 } from './values.ts'
 import type { HistoryEntry, ProducerFact } from './faces.ts'
@@ -69,6 +70,7 @@ import {
   adoptionNoted,
   completeEvidence,
 } from './decision-support.ts'
+import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
 import { judgeSelected } from './judge-selected.ts'
 import { judgeFork, judgeStanding } from './standing.ts'
 import { closingEntries } from './run-closure.ts'
@@ -119,6 +121,18 @@ function commandEvidence(operation: SessionOperationId, what: string): DurableEv
   }
 }
 
+/** The model and the loop a creation starts with each carry a name and the evidence of the judgment that let them in. */
+function initialSelectionsRefusal(creation: SessionCreation): Decision | null {
+  const { initialModelSelection: model, initialLoop: loop } = creation
+  if (model !== undefined && (!model.name || !completeEvidence(model.basis)))
+    return invalid('creation.initialModelSelection', 'empty name or incomplete evidence')
+  if (!validSelectionEffort(model?.reasoningEffort))
+    return invalid('creation.initialModelSelection.reasoningEffort', 'invalid reasoning effort')
+  if (loop !== undefined && (!loop.name || !completeEvidence(loop.basis)))
+    return invalid('creation.initialLoop', 'empty name or incomplete evidence')
+  return null
+}
+
 function decideCreate(
   previous: WorkSnapshot | null,
   command: Extract<SessionCommand, { kind: 'create' }>,
@@ -134,11 +148,8 @@ function decideCreate(
   if (emptyAdoption(creation.execution)) return invalid('creation.execution', 'incomplete adoption')
   if (emptyAdoption(creation.entryContract))
     return invalid('creation.entryContract', 'incomplete adoption')
-  const initialModel = creation.initialModelSelection
-  if (initialModel !== undefined && (!initialModel.name || !completeEvidence(initialModel.basis)))
-    return invalid('creation.initialModelSelection', 'empty name or incomplete evidence')
-  if (!validSelectionEffort(initialModel?.reasoningEffort))
-    return invalid('creation.initialModelSelection.reasoningEffort', 'invalid reasoning effort')
+  const initial = initialSelectionsRefusal(creation)
+  if (initial !== null) return initial
   const selected = judgeSelected(creation, creation.workspaceAttachment, {
     workspace: 'creation.workspace',
     attachment: 'creation.workspaceAttachment',
@@ -884,6 +895,8 @@ function decideCommand(
   const limits = reads.intakeLimits ?? DEFAULT_SESSION_INTAKE_LIMITS
   if (command.kind === 'create') return decideCreate(previous, command, guards, limits, reads)
   if (previous === null) return rejected({ kind: 'denied', action: command.kind })
+  const gated = ingressGate(command, reads)
+  if (gated !== null) return gated
   switch (command.kind) {
     case 'addTodo':
     case 'removeTodo':
@@ -893,6 +906,8 @@ function decideCommand(
       return decideInitializationComplete(previous, command, guards, reads)
     case 'accept':
       return decideAccept(previous, command, limits, reads)
+    case 'withdrawInput':
+      return decideWithdrawal(command, reads)
     case 'startRun':
       return decideStartRun(previous, command)
     case 'recordMessage':

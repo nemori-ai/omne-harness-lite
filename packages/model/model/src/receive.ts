@@ -7,6 +7,7 @@ import {
   type ModelFailure,
   type Termination,
 } from '@omne-harness/model-contract'
+import type { JobHandle } from '@omne-harness/model-contract/provider'
 import {
   type ModelCommands,
   type ModelClock,
@@ -22,6 +23,8 @@ type Completion = 'continue' | 'terminal' | 'stream-lost'
 export type ReceiveEnd = {
   termination: Termination | null
   failure: ModelFailure | null
+  /** The submission segment ended with a job handle: the call goes on by following it, not by settling. */
+  job?: JobHandle
 }
 type ReceivedTerminal = ReceiveEnd & { snapshot: Snapshot }
 export type TerminalCompetition = { replaced: boolean }
@@ -109,6 +112,31 @@ const unavailable = (diagnostic: string): ModelFailure => ({
   dependency: 'model-receive',
   diagnostic,
 })
+
+function terminalEvidence(
+  entry: Extract<Stage, { kind: 'preserve' }>,
+  snapshot: Snapshot,
+): Extract<Stage, { kind: 'terminal' }> {
+  const ended = entry.input.facts.findLast(fact => fact.kind === 'ended')
+  const submitted = entry.input.facts.findLast(fact => fact.kind === 'submitted')
+  const terminal = ended?.termination
+  const control = snapshot.state.control
+  return {
+    kind: 'terminal',
+    published: false,
+    evidence: {
+      snapshot: structuredClone(snapshot),
+      termination:
+        terminal && terminal.kind !== 'interrupted'
+          ? structuredClone(terminal)
+          : terminal && control.kind === 'requested'
+            ? { kind: 'interrupted', control: control.operation }
+            : null,
+      failure: entry.completion === 'stream-lost' ? unavailable('fact-stream-failed') : null,
+      ...(submitted === undefined ? {} : { job: structuredClone(submitted.job) }),
+    },
+  }
+}
 
 export function createReceiver<P>(input: {
   commands: ModelCommands<P>
@@ -314,28 +342,6 @@ export function createReceiver<P>(input: {
         return refuse(result.failure)
     }
   }
-  function terminalEvidence(
-    entry: Extract<Stage, { kind: 'preserve' }>,
-    snapshot: Snapshot,
-  ): Extract<Stage, { kind: 'terminal' }> {
-    const ended = entry.input.facts.findLast(fact => fact.kind === 'ended')
-    const terminal = ended?.termination
-    const control = snapshot.state.control
-    return {
-      kind: 'terminal',
-      published: false,
-      evidence: {
-        snapshot: structuredClone(snapshot),
-        termination:
-          terminal && terminal.kind !== 'interrupted'
-            ? structuredClone(terminal)
-            : terminal && control.kind === 'requested'
-              ? { kind: 'interrupted', control: control.operation }
-              : null,
-        failure: entry.completion === 'stream-lost' ? unavailable('fact-stream-failed') : null,
-      },
-    }
-  }
   async function preserveBatch(
     entry: Extract<Stage, { kind: 'preserve' }>,
     competition: TerminalCompetition,
@@ -387,7 +393,7 @@ export function createReceiver<P>(input: {
       batch.bytes += Buffer.byteLength(JSON.stringify(next.value), 'utf8')
       armBatchTimer(batch, input.clock, input.batchDelayMs)
     }
-    const terminal = next.done || next.value.kind === 'ended'
+    const terminal = next.done || next.value.kind === 'ended' || next.value.kind === 'submitted'
     if (next.done)
       batch.facts.push({
         kind: 'ended',

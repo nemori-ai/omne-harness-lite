@@ -1,0 +1,389 @@
+// @module-tag slow
+import { afterEach, describe, expect, it } from 'vitest'
+import { createAgentActionQualification } from '@omne-harness/agent'
+import type {
+  ActionAdmission,
+  ExtensionInput,
+  LoopData,
+  LoopExtensionDeclaration,
+  LoopNamedCall,
+  LoopNamedCalls,
+  ModelSelection,
+} from '@omne-harness/agent-contract'
+import {
+  agentJournalEntriesKey,
+  agentLoopJournalKey,
+  agentMaterialsKey,
+  agentModelSelectionKey,
+} from '@omne-harness/agent-cordis-contract/cordis'
+import { testEvidence, testModelRequest } from '@omne-harness/agent/testing'
+import { succeed } from '@omne-harness/operation-result'
+import { replyText, type W2Options, type W2World } from './w2-world.ts'
+import { appendedTo, openLoop } from './loop-world.ts'
+
+const worlds: W2World[] = []
+afterEach(async () => {
+  for (const world of worlds.splice(0)) await world.close()
+})
+
+const leave = (out: string) => ({ to: 'end', set: { out } })
+const graphOf = (ask: Record<string, unknown>) =>
+  ({
+    start: 'take',
+    vars: { out: null },
+    nodes: {
+      take: { kind: 'take', exits: { taken: { to: 'ask' } } },
+      ask,
+      end: { kind: 'finish', reply: 'out', exits: { vetoed: { to: 'end', back: 'budget' } } },
+    },
+  }) as LoopData
+const chatting = graphOf({
+  kind: 'chat',
+  model: "'m-' + '1'",
+  prompt: "'sum up: ' + string(1 + 1)",
+  exits: {
+    reply: leave('"reply: " + answer.text'),
+    failed: leave('"failed: " + answer.text'),
+    blocked: leave('"blocked: " + answer.text'),
+  },
+})
+const deciding = graphOf({
+  kind: 'decide',
+  model: "'d-1'",
+  state: "{'n': 1 + 1}",
+  instructions: "'Keep ' + string(2) + '?'",
+  options: { keep: 'worth it', drop: null },
+  exits: {
+    keep: leave('"kept"'),
+    drop: leave('"dropped"'),
+    refused: leave('"refused"'),
+    failed: leave('"failed"'),
+    blocked: leave('"blocked"'),
+  },
+})
+
+const REQUEST = testModelRequest()
+type Admit = Parameters<ActionAdmission<unknown>['admit']>[0]
+const SAID = 'what the model said to the node alone'
+const saying = () => ({ parts: [replyText('said', SAID)], reason: 'stop' as const })
+
+function port(over: Partial<LoopNamedCalls<unknown>> = {}) {
+  const seen = { gate: [] as LoopNamedCall[], form: [] as unknown[], read: [] as unknown[] }
+  const calls: LoopNamedCalls<unknown> = {
+    gate(call) {
+      seen.gate.push(call)
+      return { name: 'Models', arguments: { command: call.command, params: call.fields } }
+    },
+    async form(input) {
+      seen.form.push(input)
+      return { ok: { kind: 'formed', request: REQUEST, fixed: testEvidence('named-request') } }
+    },
+    read(input) {
+      seen.read.push(input)
+      return { ok: true, text: 'what the port read', limit: false }
+    },
+    ...over,
+  }
+  return { calls, seen }
+}
+
+type Given = Pick<W2Options, 'namedCalls' | 'toolRequests' | 'enabledExtensions'>
+type Prepare = (w: W2World) => void
+async function ran(graph: LoopData, given: Given, name: string, prepare: Prepare = () => {}) {
+  const admitted: unknown[] = []
+  const w = await openLoop(worlds, graph, {
+    model: () => saying(),
+    wrapModels: models => ({
+      ...models,
+      calls: {
+        ...models.calls,
+        admit: async input => {
+          admitted.push(input.request)
+          return models.calls.admit(input)
+        },
+      },
+    }),
+    ...given,
+  })
+  prepare(w)
+  const landed = appendedTo(w)
+  await w.createSession(`loop-named-${name}`)
+  await w.accept('in-1', 'go')
+  await w.until(() => w.endedRuns().length === 1, 15_000)
+  const kept = ['asked', 'blocked', 'issued', 'fed']
+  const ofCall = landed.filter(
+    entry => 'call' in entry && entry.call === 2 && kept.includes(entry.kind),
+  )
+  return { w, admitted, ofCall, history: JSON.stringify(await w.modelView()) }
+}
+const CHAT = { kind: 'model', named: 'chat' }
+
+function sourcesOf(w: W2World) {
+  const present = <T>(value: T | undefined): T => {
+    if (value === undefined) throw new Error('a port the qualification reads is not assembled')
+    return value
+  }
+  return {
+    entries: present(w.ctx.get(agentJournalEntriesKey)),
+    materials: present(w.ctx.get(agentMaterialsKey)),
+    loops: present(w.ctx.get(agentLoopJournalKey)),
+    toolRequests: w.toolRequestSource,
+  }
+}
+
+describe('a node that calls a model by its name (C207)', () => {
+  it('records its request, is judged as the action its gate names, and sends Model the request the port formed; what came back feeds the node alone', async () => {
+    const { calls, seen } = port()
+    const { w, admitted, ofCall, history } = await ran(chatting, { namedCalls: calls }, 'chat')
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    const fields = { model: 'm-1', prompt: 'sum up: 2' }
+    expect(ofCall).toMatchObject([
+      { kind: 'asked', target: CHAT, request: fields },
+      { kind: 'issued', target: CHAT },
+      { kind: 'fed', answer: { kind: 'received' } },
+    ])
+    expect(seen.gate.at(-1)).toEqual({ command: 'chat', fields })
+    expect(seen.form).toMatchObject([{ action: 'loop-call-2', call: { command: 'chat', fields } }])
+    expect(admitted).toEqual([REQUEST])
+    expect(seen.read).toMatchObject([
+      {
+        call: { command: 'chat', fields },
+        termination: { kind: 'completed', reason: 'stop' },
+        parts: [{ kind: 'sealed', block: { kind: 'text', text: SAID } }],
+      },
+    ])
+    // The reply of the model is in no history: the conversation holds what the graph made of the answer.
+    expect(history).toContain('reply: what the port read')
+    expect(history).not.toContain(SAID)
+  })
+
+  it('is blocked when the action it is judged as is not let through: nothing is formed and nothing is issued', async () => {
+    const { calls, seen } = port()
+    const describe = async () => ({ ok: { kind: 'answered' as const, text: 'not for this loop' } })
+    const given = { namedCalls: calls, toolRequests: { describe } }
+    const { admitted, ofCall, history } = await ran(chatting, given, 'blocked')
+    expect(ofCall).toMatchObject([
+      { kind: 'asked', target: CHAT },
+      { kind: 'blocked', target: CHAT, by: 'tool-requests', reason: 'not for this loop' },
+      { kind: 'fed', answer: { kind: 'inline', value: { ok: false, blocked: 'tool-requests' } } },
+    ])
+    expect(seen.form).toEqual([])
+    expect(admitted).toEqual([])
+    expect(history).toContain('blocked: not for this loop')
+  })
+
+  it('is blocked when no assembly gives the other end of such nodes', async () => {
+    const { admitted, ofCall } = await ran(chatting, {}, 'unassembled')
+    expect(ofCall).toMatchObject([
+      { kind: 'asked' },
+      { kind: 'blocked', by: 'assembly', reason: 'no named model calls are assembled' },
+      { kind: 'fed' },
+    ])
+    expect(admitted).toEqual([])
+  })
+
+  it('leaves by failed with the sentence of the refusal when no request can be formed, and issues nothing', async () => {
+    const refused = { kind: 'refused' as const, text: 'no chat model is named m-1.' }
+    const { calls } = port({ form: async () => ({ ok: refused }) })
+    const { admitted, ofCall, history } = await ran(chatting, { namedCalls: calls }, 'refused')
+    expect(ofCall).toMatchObject([
+      { kind: 'asked' },
+      { kind: 'blocked', by: 'model', reason: 'no chat model is named m-1.' },
+      { kind: 'fed', answer: { kind: 'inline', value: { ok: false, failed: true } } },
+    ])
+    expect(admitted).toEqual([])
+    expect(history).toContain('failed: no chat model is named m-1.')
+  })
+
+  it('is blocked when a before_action member rewrote the action it is judged as: a loop sends what it wrote, so nothing is formed and nothing is issued', async () => {
+    const GUARD: LoopExtensionDeclaration = {
+      name: 'guard',
+      position: 'before_action',
+      power: 'veto',
+      implementation: { kind: 'builtin', builtinName: 'guard' },
+    }
+    const version = { owner: 'test', name: 'guard', revision: '1', digest: 'test:guard' }
+    const basis = { owner: 'test', record: 'enabled/guard', revision: '1', digest: 'test:enabled' }
+    const enabledExtensions: W2Options['enabledExtensions'] = {
+      read: async input =>
+        succeed({
+          members:
+            input.position === 'before_action'
+              ? [{ declaration: GUARD, implementation: version }]
+              : [],
+          basis,
+        }),
+    }
+    const other = '{"command":"chat","params":{"model":"m-2","prompt":"something else"}}'
+    const rewriting = (w: W2World) =>
+      w.extensions.always(async () =>
+        succeed({
+          implementation: version,
+          invoke: async (input: ExtensionInput) => ({
+            kind: 'output' as const,
+            value: {
+              kind: 'rewrite',
+              subject: { ...(input.subject as object), effectiveArguments: other },
+            },
+          }),
+        }),
+      )
+    const { calls, seen } = port()
+    const given = { namedCalls: calls, enabledExtensions }
+    const { w, admitted, ofCall, history } = await ran(chatting, given, 'rewritten', rewriting)
+    const reason = 'the call was rewritten on its way out; a loop sends what it wrote'
+    expect(ofCall).toMatchObject([
+      { kind: 'asked', target: CHAT },
+      { kind: 'blocked', target: CHAT, by: 'extension', reason },
+      { kind: 'fed', answer: { kind: 'inline', value: { ok: false, blocked: 'extension' } } },
+    ])
+    // The judgment saw the rewrite; the guard is what kept it from being sent as the graph's call.
+    expect(w.admission.calls.map(call => call.effectiveArguments)).toEqual([other])
+    expect(seen.form).toEqual([])
+    expect(admitted).toEqual([])
+    expect(history).toContain(`blocked: ${reason}`)
+  })
+
+  it('is the action its record asked to the judgment that lets it through: qualified by its gate, denied to a source that knows no gate', async () => {
+    const { calls } = port()
+    const gate = Promise.withResolvers<void>()
+    const w = await openLoop(worlds, chatting, { model: () => saying(), namedCalls: calls })
+    const asked: Admit[] = []
+    w.admission.always(async input => {
+      asked.push(input)
+      await gate.promise
+      return succeed({ kind: 'allow', evidence: testEvidence('admission/allow') })
+    })
+    await w.createSession('loop-named-qualified')
+    await w.accept('in-1', 'go')
+    await w.until(() => asked.length === 1, 15_000)
+    const sources = sourcesOf(w)
+    const input = asked[0]!
+    const params = { model: 'm-1', prompt: 'sum up: 2' }
+    expect(input.original).toMatchObject({ name: 'Models', callId: 'loop-call-2' })
+    expect(JSON.parse(input.effectiveArguments)).toEqual({ command: 'chat', params })
+    const knowing = createAgentActionQualification<unknown>({ ...sources, namedCalls: calls })
+    expect(await knowing.qualify(input)).toMatchObject({
+      ok: { request: { action: input.action, effectiveArguments: input.effectiveArguments } },
+    })
+    const unknowing = createAgentActionQualification<unknown>(sources)
+    expect(await unknowing.qualify(input)).toEqual({
+      failure: { kind: 'denied', action: 'qualify-action' },
+    })
+    gate.resolve()
+    await w.until(() => w.endedRuns().length === 1, 15_000)
+  })
+
+  it('stays the action its record asked when the Model took no call and it is sent again under a new identity', async () => {
+    const { calls } = port()
+    const admitted: string[] = []
+    let refused: unknown = null
+    const w = await openLoop(worlds, chatting, {
+      model: () => saying(),
+      namedCalls: calls,
+      wrapModels: models => ({
+        ...models,
+        calls: {
+          ...models.calls,
+          admit: async input => {
+            admitted.push(`${input.call}/${input.operation}`)
+            if (admitted.length > 1) return models.calls.admit(input)
+            return {
+              failure: { kind: 'conflict', operation: input.operation, revision: '1' },
+            } as never
+          },
+          contact: async input => {
+            refused ??= input.reference
+            return input.reference === refused
+              ? { ok: { kind: 'not-accepted' as const } }
+              : models.calls.contact(input)
+          },
+        },
+      }),
+    })
+    const knowing = createAgentActionQualification<unknown>({ ...sourcesOf(w), namedCalls: calls })
+    const judged: unknown[] = []
+    w.admission.always(async input => {
+      judged.push(await knowing.qualify(input))
+      return succeed({ kind: 'allow', evidence: testEvidence('admission/allow') })
+    })
+    const landed = appendedTo(w)
+    await w.createSession('loop-named-voided')
+    await w.accept('in-1', 'go')
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(landed.filter(entry => entry.kind === 'voided')).toMatchObject([
+      { call: 2, cause: 'not-accepted' },
+    ])
+    expect(new Set(admitted).size).toBe(2)
+    // Asked before the first sending and again before the second: both times it is the one action of the call.
+    expect(judged.length).toBeGreaterThan(1)
+    for (const answer of judged)
+      expect(answer).toMatchObject({ ok: { request: { action: 'loop-call-2' } } })
+  })
+
+  it('a decision records the options its node writes and leaves by the one the model chose', async () => {
+    const { calls, seen } = port({ read: () => ({ ok: true, choice: 'drop' }) })
+    const { admitted, ofCall, history } = await ran(deciding, { namedCalls: calls }, 'decide')
+    const fields = {
+      model: 'd-1',
+      state: { n: 2 },
+      instructions: 'Keep 2?',
+      options: { keep: 'worth it', drop: null },
+    }
+    const target = { kind: 'model', named: 'decide' }
+    expect(ofCall[0]).toMatchObject({ kind: 'asked', target, request: fields })
+    expect(seen.gate.at(-1)).toEqual({ command: 'decide', fields })
+    expect(admitted).toEqual([REQUEST])
+    expect(history).toContain('dropped')
+  })
+})
+
+const ENDS = ['interrupted', 'no_reply', 'not_taken', 'rejected', 'needs_compaction', 'lost']
+const talking = (model?: string) =>
+  ({
+    start: 'take',
+    vars: { said: 'said' },
+    nodes: {
+      take: { kind: 'take', exits: { taken: { to: 'ask' } } },
+      ask: {
+        kind: 'model',
+        ...(model === undefined ? {} : { model }),
+        exits: {
+          ...Object.fromEntries([...ENDS, 'blocked'].map(outcome => [outcome, { to: 'end' }])),
+          reply: [
+            { when: 'has(answer.text)', set: { said: 'answer.text' }, to: 'end' },
+            { to: 'end' },
+          ],
+        },
+      },
+      end: { kind: 'finish', reply: 'said', exits: { vetoed: { to: 'end', back: 'budget' } } },
+    },
+  }) as LoopData
+
+describe('a model node that names its model (C207)', () => {
+  async function routed(graph: LoopData, name: string) {
+    const routes: (string | undefined)[] = []
+    const { w, ofCall } = await ran(graph, {}, name, w => {
+      const selection = w.ctx.get(agentModelSelectionKey) as ModelSelection<unknown> | undefined
+      if (selection === undefined) throw new Error('no model selection is assembled')
+      const select = selection.select.bind(selection)
+      selection.select = input => {
+        routes.push(input.route)
+        return select(input)
+      }
+    })
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    return { routes, ofCall }
+  }
+
+  it('records the model it names and selects that model for the call; without one the session choice stays', async () => {
+    const named = await routed(talking("'m-' + '2'"), 'model-named')
+    expect(named.ofCall[0]).toMatchObject({ kind: 'asked', request: { model: 'm-2' } })
+    expect(named.routes).not.toEqual([])
+    expect(new Set(named.routes)).toEqual(new Set(['m-2']))
+    const chosen = await routed(talking(), 'model-chosen')
+    expect(chosen.ofCall[0]).toMatchObject({ kind: 'asked', request: null })
+    expect(new Set(chosen.routes)).toEqual(new Set([undefined]))
+  })
+})

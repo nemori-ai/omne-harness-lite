@@ -696,6 +696,11 @@
       "config": {}
     },
     {
+      "id": "agent-access",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "interface-access",
       "plugin": "stubPlugin",
       "config": {}

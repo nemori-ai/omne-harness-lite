@@ -31,6 +31,7 @@ const PARAMETERS = {
   seed: { support: 'unsupported' },
   'frequency-penalty': { support: 'unsupported' },
   'presence-penalty': { support: 'unsupported' },
+  'output-schema': { support: 'unsupported' },
 } as const satisfies ParameterTable
 
 const PROFILE = {
@@ -72,6 +73,8 @@ const NOTES: Readonly<Record<RecordFact, string>> = {
     'a system message before the first turn (qwen-facts cache-1 to cache-3) and a system or a developer message after it (probe p7 reminder-system, reminder-developer) answered 200; the role of Qwen is system',
   'usage-fields':
     'usage.prompt_tokens, completion_tokens, prompt_tokens_details.cached_tokens and cache_write_tokens, completion_tokens_details.reasoning_tokens and cost (qwen-facts default); in a stream the usage is in the last of 10 frames and the last two carry finish_reason stop (probe p7 stream)',
+  'output-schema':
+    'one request with a three-property schema, sent twice: accepted with 200, and both replies wrapped the object in a list, which does not fit the schema',
 }
 
 // Every fact cites the real stream of this record; the note names the probe that showed it.
@@ -89,6 +92,11 @@ function provenanceOf(name: string, revision: string): RecordProvenance {
     cache: fact('cache'),
     'system-placement': fact('system-placement'),
     'usage-fields': fact('usage-fields'),
+    'output-schema': {
+      measuredAt: '2026-12-04',
+      evidence: 'packages/model/pi-ai-qwen/tests/fixtures/observations/output-schema.json',
+      note: NOTES['output-schema'],
+    },
   }
 }
 
@@ -97,7 +105,7 @@ const NAME = 'qwen/qwen3.8-omni-flash'
 export const QWEN_RECORDS = [
   {
     name: NAME,
-    revision: '1',
+    revision: '2',
     route: { provider: 'openrouter', model: NAME },
     status: 'current',
     serving: { order: ['alibaba'], reports: ['Alibaba'] },
@@ -130,6 +138,6 @@ export const QWEN_RECORDS = [
       text: 'o200k-proxy/1',
       tokenizer: O200K_PROXY_TOKENIZER,
     },
-    provenance: provenanceOf(NAME, '1'),
+    provenance: provenanceOf(NAME, '2'),
   },
 ] as const satisfies readonly QwenRecord[]

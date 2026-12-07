@@ -1,0 +1,16 @@
+data: {"id":"gen-1796358008-RTLHvM432BbvArn4w5FO","object":"chat.completion.chunk","created":1796358008,"model":"minimax/minimax-m4","provider":"Minimax","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"Positive","reasoning_details":[{"type":"reasoning.text","text":"Positive","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796358008-RTLHvM432BbvArn4w5FO","object":"chat.completion.chunk","created":1796358008,"model":"minimax/minimax-m4","provider":"Minimax","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" integers below 100 divisible by 3: floor(99/3)=33. Divisible by 7: floor(99/7)=14. Divisible by 21: floor(99/21)=4. Exactly one: 33+14-2*","reasoning_details":[{"type":"reasoning.text","text":" integers below 100 divisible by 3: floor(99/3)=33. Divisible by 7: floor(99/7)=14. Divisible by 21: floor(99/21)=4. Exactly one: 33+14-2*","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796358008-RTLHvM432BbvArn4w5FO","object":"chat.completion.chunk","created":1796358008,"model":"minimax/minimax-m4","provider":"Minimax","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"4 = 39. Odd → Lima.","reasoning_details":[{"type":"reasoning.text","text":"4 = 39. Odd → Lima.","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796358008-RTLHvM432BbvArn4w5FO","object":"chat.completion.chunk","created":1796358008,"model":"minimax/minimax-m4","provider":"Minimax","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"id":"call_function_hob4hi3v9lzc_1","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796358008-RTLHvM432BbvArn4w5FO","object":"chat.completion.chunk","created":1796358008,"model":"minimax/minimax-m4","provider":"Minimax","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"{\"city\": \"Lima\"}"}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796358008-RTLHvM432BbvArn4w5FO","object":"chat.completion.chunk","created":1796358008,"model":"minimax/minimax-m4","provider":"Minimax","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}]}
+
+data: {"id":"gen-1796358008-RTLHvM432BbvArn4w5FO","object":"chat.completion.chunk","created":1796358008,"model":"minimax/minimax-m4","provider":"Minimax","service_tier":null,"choices":[{"index":0,"delta":{"content":"","role":"assistant"},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}],"usage":{"prompt_tokens":477,"completion_tokens":94,"total_tokens":571,"cost":0.000577,"is_byok":false,"prompt_tokens_details":{"cached_tokens":128,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0},"cost_details":{"upstream_inference_cost":0.000577,"upstream_inference_prompt_cost":0.0002856,"upstream_inference_completions_cost":0.0002914},"completion_tokens_details":{"reasoning_tokens":67,"image_tokens":0,"audio_tokens":0}}}
+
+data: [DONE]
+

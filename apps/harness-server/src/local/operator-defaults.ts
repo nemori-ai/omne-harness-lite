@@ -2,7 +2,12 @@ import { GOAL_DECISIONS_CONSUMER } from '@omne-harness/goal-decisions'
 import { MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { z } from 'zod'
 import { pathsOf, type ServerLocations } from './locations.ts'
-import { isSecretName, type ServerSettings, type StorageLimits } from './settings.ts'
+import {
+  isSecretName,
+  type ExternalRowSetting,
+  type ServerSettings,
+  type StorageLimits,
+} from './settings.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../assembly/compaction-provider.ts'
 import { SEARCH_RANKING } from '../entry/search-ranking.ts'
 
@@ -90,7 +95,7 @@ const ADOPTION = {
 
 const PROFILES = {
   retryPolicy: { ...ADOPTION, name: 'local-single-user/retry' },
-  compactionTriggerPercent: '80',
+  compactionTriggerPercent: '95',
   updatedAt: '2026-11-02T00:00:00Z',
 } as const
 
@@ -139,6 +144,9 @@ const PREPARATION = {
   kimi: FAMILY,
   deepseek: FAMILY,
   glm: FAMILY,
+  minimax: FAMILY,
+  google: FAMILY,
+  xai: FAMILY,
 } as const
 
 export const LOCAL_CONCURRENT_MODEL_CALLS = 20
@@ -256,6 +264,8 @@ function modelRecords(combinationVersion: string) {
         connectRetry: { backoffMs: [500, 1000] },
         maxDecisionBytes: 524_288,
         maxProductBytes: 20_971_520,
+        maxDownloadBytes: 268_435_456,
+        maxRequestBytes: 10_485_760,
         maxErrorBodyBytes: 4096,
         maxEventBytes: 1_048_576,
         json: {
@@ -558,6 +568,21 @@ export type ReplaceOperation = Readonly<{
 }>
 
 export type OperatorLayer = Readonly<{ ops: readonly ReplaceOperation[] }>
+
+export type InsertOperation = Readonly<{ kind: 'insert'; after: string; row: ExternalRowSetting }>
+
+export type LocalLayer = Readonly<{ ops: readonly (ReplaceOperation | InsertOperation)[] }>
+
+export function externalRowInserts(
+  distribution: unknown,
+  rows: readonly ExternalRowSetting[] = [],
+): readonly InsertOperation[] {
+  if (rows.length === 0) return []
+  const last = [...releaseRows(distribution).keys()].at(-1)
+  if (last === undefined)
+    throw new LocalProfileError('the distribution has no row to place the external rows after')
+  return rows.map((row, index) => ({ kind: 'insert', after: rows[index - 1]?.id ?? last, row }))
+}
 
 const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Files: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, ...LOCAL_OPEN_LIMITS },

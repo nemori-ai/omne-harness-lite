@@ -15,6 +15,7 @@ import type {
   ContextCopies,
   ContextMoment,
   DispatchAuthority,
+  LoopFitAnswer,
 } from '../ports.ts'
 import type {
   CancelAnswer,
@@ -98,7 +99,7 @@ export function fakeSessions(): FakeSessions {
 
   function seat(tenant: TenantId, row: Partial<SessionRow> & Pick<SessionRow, 'session'>): void {
     rows.set(key(tenant, row.session), {
-      depth: 0,
+      deepest: false,
       archived: false,
       agent: 'coding',
       permission: 'auto_permission',
@@ -110,11 +111,8 @@ export function fakeSessions(): FakeSessions {
     const known = created.some(item => item.creation.session === creation.session)
     if (known) return
     created.push({ tenant, creation })
-    const parent = rows.get(key(tenant, creation.dispatch.dispatcher))
-    const handoff = creation.dispatch.mode === 'handoff'
     seat(tenant, {
       session: creation.session,
-      depth: handoff ? 0 : (parent?.depth ?? 0) + 1,
       agent: creation.dispatch.agent,
       permission: creation.permission,
     })
@@ -214,15 +212,35 @@ export function fakeWaits(): FakeWaits {
   }
 }
 
+export const FAKE_LOOP_BASIS = Object.freeze({
+  owner: 'fake-loops',
+  record: 'loop',
+  revision: '1',
+  digest: 'sha256:loop',
+})
+
 export function fakeDefinitions(
   known: Readonly<Record<string, 'master' | 'non-master'>> = {
     coding: 'master',
     helper: 'non-master',
   },
-): AgentDefinitions & Readonly<{ readable(on: boolean): void }> {
+): AgentDefinitions &
+  Readonly<{
+    readable(on: boolean): void
+    loop(next: LoopFitAnswer | 'unreadable'): void
+    fitAsked: readonly unknown[]
+  }> {
   let canRead = true
+  let fit: LoopFitAnswer | 'unreadable' = { kind: 'fits', basis: FAKE_LOOP_BASIS }
+  const fitAsked: unknown[] = []
   return {
     readable: on => void (canRead = on),
+    loop: next => void (fit = next),
+    fitAsked,
+    loopFit: async (tenant, asked, dispatcher) => {
+      fitAsked.push([tenant, asked, dispatcher])
+      return fit === 'unreadable' ? { kind: 'unavailable' } : { kind: 'read', value: fit }
+    },
     typeOf: async (_tenant, name) =>
       canRead ? { kind: 'read', value: known[name] ?? null } : { kind: 'unavailable' },
   }

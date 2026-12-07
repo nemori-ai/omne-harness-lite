@@ -1,9 +1,9 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import type { LoopEngineState, LoopRegionState } from '../../src/graph-engine/index.ts'
+import { step, type LoopEngineState, type LoopRegionState } from '../../src/graph-engine/index.ts'
 import { picksArb, regionArb } from './arbitrary.ts'
 import { graphOf } from './representative.ts'
-import { begin, feed, run, standingOf, standings, type Trace } from './support.ts'
+import { begin, BUDGET, feed, run, standingOf, standings, type Trace } from './support.ts'
 
 const RUNS = { seed: 20261203, numRuns: 300 }
 const graphs = regionArb().map(graphOf)
@@ -25,6 +25,17 @@ describe('the engine on any graph the check accepts', () => {
           )
           expect(trace.waiting.length).toBeGreaterThan(0)
         }
+      }),
+      RUNS,
+    )
+  })
+
+  it('takes the answer of a call at most once: a call it was fed is refused whenever it is fed again (AG-60)', () => {
+    fc.assert(
+      fc.property(graphs, picksArb, (graph, picks) => {
+        for (const trace of run(graph, picks))
+          for (const fed of trace.fed)
+            expect(step(graph, trace.state, fed, BUDGET)).toHaveProperty('failure')
       }),
       RUNS,
     )

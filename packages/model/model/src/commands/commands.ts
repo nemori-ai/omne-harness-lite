@@ -75,7 +75,7 @@ import type { ModelCommandStorage } from './storage.ts'
 import type { Applied, CallDocument, DispatchDocument, Draft } from './types.ts'
 import { initialRunPort, type BoundCommandAccess } from './initial.ts'
 import { handoffQuestion, provenHandoff, readHandoffProof } from './handoff-evidence.ts'
-import { controlCommands } from './control.ts'
+import { controlCommands, settledState } from './control.ts'
 import { custodyCommands } from './custody.ts'
 import { lateFactProof } from './late-evidence.ts'
 
@@ -288,7 +288,7 @@ export function callCommands<P>(
               const settlement = settlementOf(call, input, resultVersion())
               if (encodedBytes(settlement) > MAX_SETTLEMENT_BYTES)
                 return { failure: invalid('settlement', 'encoded-byte-limit') }
-              call.state = { ...call.state, phase: 'settled', settlement }
+              call.state = settledState(call.state, settlement, input.termination)
               bump(call)
               return {
                 ok: { value: structuredClone(settlement), receipt: { kind: 'settle', settlement } },
@@ -1016,7 +1016,7 @@ export function modelCommands<P>(
 ): ModelCommands<P> {
   return {
     ...callCommands(core, bound),
-    ...controlCommands(core),
+    ...controlCommands(core, bound),
     ...recoveryCommands(core, bound),
     ...dispatchCommands(core, bound),
     ...consumptionCommands(core),

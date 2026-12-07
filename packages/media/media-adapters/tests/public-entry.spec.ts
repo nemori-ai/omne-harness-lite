@@ -8,6 +8,7 @@ it('the root entry exports the processor, its name, the media source of Model an
     'converterBodyContract',
     'converterCategoryDisplay',
     'createConverterDefinitions',
+    'createLoopMedia',
     'createModelMediaSource',
     'createModelProductStore',
     'createReferencesProcessor',

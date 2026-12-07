@@ -13,6 +13,8 @@ export type SavedModelSelection = Readonly<{
   reasoningEffort?: (typeof EFFORTS)[number]
   basis: DurableEvidence
 }>
+/** The loop a session is created with: its name, and the judgment by which it fits the definition of the session. */
+export type SavedLoopSelection = Readonly<{ name: string; basis: DurableEvidence }>
 export type SessionModelSelection = Readonly<{
   selection: SavedModelSelection
   revision: SessionRevision

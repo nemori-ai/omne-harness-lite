@@ -1,9 +1,10 @@
-import { writeJsonText } from '@omne-harness/json-text'
+import { readJsonText, writeJsonText } from '@omne-harness/json-text'
 import type { LlmModelRequest } from '@omne-harness/model-contract'
 import { describe, expect, it } from 'vitest'
 import type { PiChatBinding } from '../src/index.ts'
 import { bindMessages, type MessagesRecord } from '../src/messages/index.ts'
 import { sealThinking } from '../src/messages/reasoning.ts'
+import { MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
 import {
   FORMAT,
   LIMITS,
@@ -13,6 +14,7 @@ import {
   fixedRequest,
   imageBlock,
   message,
+  PICTURE,
   PICTURE_BYTES,
   pictureBlock,
   pictureRead,
@@ -64,6 +66,26 @@ function body(outcome: ReturnType<typeof encode>): Record<string, unknown> {
   if (!('ok' in outcome)) throw new Error(`encode failed: ${JSON.stringify(outcome.failure)}`)
   return JSON.parse(writeJsonText(outcome.ok.body)) as Record<string, unknown>
 }
+
+// An output schema as the request carries it, and the same as plain JSON.
+const PLAIN_SCHEMA = {
+  type: 'object',
+  properties: { city: { type: 'string' } },
+  required: ['city'],
+  additionalProperties: false,
+}
+const OUTPUT_SCHEMA = (() => {
+  const read = readJsonText(JSON.stringify(PLAIN_SCHEMA), {
+    maxBytes: 4096,
+    maxDepth: 16,
+    maxItems: 64,
+    maxMembers: 64,
+    maxStringLength: 256,
+    maxNumberLength: 32,
+  })
+  if (read.kind !== 'ok') throw new Error('the fixture is not JSON')
+  return read.value
+})()
 
 const adapterOf = (record: MessagesRecord) => supplierOf(record).adoption
 
@@ -144,6 +166,36 @@ describe('encode: the body', () => {
       type: 'text',
       text: 'hello',
       cache_control: { type: 'ephemeral', ttl: '1h' },
+    })
+  })
+})
+
+describe('encode: an output schema', () => {
+  const schema = (record: MessagesRecord) => ({
+    supplier: adapterOf(record),
+    applied: { kind: 'output-schema', value: OUTPUT_SCHEMA },
+    origin: { kind: 'default', source: adapterOf(record) },
+  })
+
+  it('is written the way this interface constrains a reply to a schema', () => {
+    const record = messagesRecord()
+    const parsed = body(encode(record, { parameterAdoptions: [schema(record)] }))
+    expect(parsed.output_config).toEqual({ format: { type: 'json_schema', schema: PLAIN_SCHEMA } })
+    const both = encode(record, { parameterAdoptions: [effort(record, 'high'), schema(record)] })
+    expect(body(both).output_config).toEqual({
+      effort: 'high',
+      format: { type: 'json_schema', schema: PLAIN_SCHEMA },
+    })
+    expect(parsed.tools).toBeUndefined()
+  })
+
+  it('is refused before anything is sent where the record does not support it', () => {
+    const base = messagesRecord()
+    const record = messagesRecord({
+      parameters: { ...base.parameters, 'output-schema': { support: 'unsupported' } },
+    })
+    expect(encode(record, { parameterAdoptions: [schema(record)] })).toEqual({
+      failure: { kind: 'unsupported', field: 'output-schema', adapter: adapterOf(record) },
     })
   })
 })
@@ -382,6 +434,22 @@ describe('encode: an image by reference', () => {
     expect(encodeWith({ messages }, [])).toMatchObject({
       failure: { kind: 'unsupported', field: '/messages/0/blocks/0' },
     })
+  })
+
+  it('is written as the line saying so when it was left out for the size of the request', () => {
+    const request: LlmModelRequest = fixedRequest(record, {
+      messages: [message('u1', 'user', [pictureBlock('p1')])],
+    })
+    const outcome = bind(record).encode({
+      request,
+      media: [],
+      declaration: request.declarations[0],
+      resent: [],
+      omitted: [PICTURE],
+    })
+    expect(messagesOf(outcome)).toEqual([
+      { role: 'user', content: [{ type: 'text', text: MEDIA_OMITTED_TEXT }] },
+    ])
   })
 
   it('a record that takes no image sends none, inline or by reference', () => {

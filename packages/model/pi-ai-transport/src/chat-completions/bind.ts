@@ -35,6 +35,8 @@ export type ChatCompletionsBindingInput = Readonly<{
   imageBytes?: number
   /** The byte limit of one voice of this profile; absent, voices have none. */
   voiceBytes?: number
+  /** The whole request bytes this profile takes; absent, the deployment default applies. */
+  requestBytes?: number
   release(): Promise<void>
 }>
 
@@ -174,6 +176,7 @@ export function bindChatCompletions(input: ChatCompletionsBindingInput): PiChatB
     supplier,
     adoption,
     mediaLimits: wireLimits(record.wire, { image: input.imageBytes, voice: input.voiceBytes }),
+    ...(input.requestBytes === undefined ? {} : { requestBytes: input.requestBytes }),
     counting: meter.instance.basis,
     rules: Object.freeze({
       plan: (planInput: Parameters<typeof planRequest>[1]) => planRequest(context, planInput),

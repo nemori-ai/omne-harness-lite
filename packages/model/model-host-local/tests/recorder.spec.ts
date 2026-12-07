@@ -13,8 +13,6 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { ANTHROPIC_RECORDS } from '@omne-harness/pi-ai-anthropic'
-import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
 import { startTunnelProxy } from './support/connect-proxy.ts'
 import { createCertificate, startHttpsServer, type HttpsFixture } from './support/https-server.ts'
 import { PLACEHOLDER, isGatewayPath } from './support/local-host.ts'
@@ -23,20 +21,19 @@ import { recordingDirectory } from './support/replay.ts'
 import {
   continuedRequest,
   firstRoundRequest,
+  modelOf,
   RECORD_CASES,
   RECORDING_FILES,
   readRecording,
   replayRound,
   REPLY_ID,
+  type RecordCase,
   type RecordCaseName,
 } from './support/recording-cases.ts'
-import { readCapturedStream, readRecordFixture, type FamilyName } from './support/records.ts'
+import { readLabFixture } from './support/lab.ts'
 
-function recordedStream(family: FamilyName, model: string): string {
-  const records = family === 'pi-ai-openai' ? OPENAI_RECORDS : ANTHROPIC_RECORDS
-  const record = records.find(entry => entry.name === model && entry.status === 'current')
-  if (record === undefined) throw new Error(`no record ${model}`)
-  return readRecordFixture(family, record).stream
+function recordedStream(item: RecordCase): string {
+  return readLabFixture(item.record).stream
 }
 
 const FIRST_ROUNDS = [
@@ -107,7 +104,7 @@ describe('a recording through the assembled path', () => {
     '%s: the body is written byte for byte, and the note holds the model, the digest of the sent body and the time',
     async name => {
       const item = RECORD_CASES[name]
-      const body = recordedStream(item.family, item.model)
+      const body = recordedStream(item)
       answer = { status: 200, body }
       const before = server.requests.length
       const outcome = await recordRound(inputOf(name))
@@ -120,7 +117,7 @@ describe('a recording through the assembled path', () => {
       expect(outcome).toEqual({
         kind: 'written',
         directory,
-        note: { model: item.model, payloadDigest: sha256(sent), recordedAt: NOW.toISOString() },
+        note: { model: modelOf(item), payloadDigest: sha256(sent), recordedAt: NOW.toISOString() },
         bytes: Buffer.byteLength(body),
         termination: expect.anything(),
         reasoningState: true,
@@ -131,12 +128,12 @@ describe('a recording through the assembled path', () => {
         true,
       )
       expect(JSON.parse(readFileSync(join(directory, RECORDING_FILES.note), 'utf8'))).toEqual({
-        model: item.model,
+        model: modelOf(item),
         payloadDigest: sha256(sent),
         recordedAt: NOW.toISOString(),
       })
       const json: unknown = JSON.parse(sent)
-      expect(Reflect.get(Object(json), 'model')).toBe(item.model)
+      expect(Reflect.get(Object(json), 'model')).toBe(modelOf(item))
       const maxTokens = item.parameters.find(parameter => parameter.kind === 'max-output-tokens')
       expect(String(Reflect.get(Object(json), 'max_tokens'))).toBe(maxTokens?.value)
       expect(Reflect.get(Object(json), 'messages')).toHaveLength(1)
@@ -147,7 +144,7 @@ describe('a recording through the assembled path', () => {
     const proxy = await startTunnelProxy()
     try {
       const item = RECORD_CASES['anthropic-reasoning']
-      const body = recordedStream(item.family, item.model)
+      const body = recordedStream(item)
       answer = { status: 200, body }
       const outcome = await recordRound(
         inputOf('anthropic-reasoning', {
@@ -179,7 +176,7 @@ describe('the recorder writes nothing', () => {
     'when the body holds a key of pattern %s, and the refusal names the pattern only',
     async (pattern, fake) => {
       const item = RECORD_CASES['openai-reasoning']
-      answer = { status: 200, body: `: ${fake}\n\n${recordedStream(item.family, item.model)}` }
+      answer = { status: 200, body: `: ${fake}\n\n${recordedStream(item)}` }
       const outcome = await recordRound(inputOf('openai-reasoning'))
       expect(outcome).toEqual({ kind: 'refused', refusal: { kind: 'secret', patterns: [pattern] } })
       expect(JSON.stringify(outcome)).not.toContain(fake)
@@ -196,10 +193,7 @@ describe('the recorder writes nothing', () => {
 
   it('when a case that requires a reasoning state gets a reply without one', async () => {
     const item = RECORD_CASES['openai-reasoning']
-    const body = recordedStream(item.family, item.model).replace(
-      /"reasoning_details":\[[^\]]*\],/u,
-      '',
-    )
+    const body = recordedStream(item).replace(/"reasoning_details":\[[^\]]*\],/u, '')
     expect(body).not.toContain('reasoning_details')
     answer = { status: 200, body }
     const outcome = await recordRound(inputOf('openai-reasoning'))
@@ -258,14 +252,14 @@ describe('a continued round', () => {
       expect(JSON.stringify(Reflect.get(Object(messages), 1))).toContain(carried)
       expect(outcome).toMatchObject({
         kind: 'written',
-        note: { model: item.model, payloadDigest: sha256(sent[0]?.body ?? '') },
+        note: { model: modelOf(item), payloadDigest: sha256(sent[0]?.body ?? '') },
       })
     },
   )
 
   it('is refused when the first round’s note names another request body', async () => {
     const first = RECORD_CASES['openai-reasoning']
-    answer = { status: 200, body: recordedStream(first.family, first.model) }
+    answer = { status: 200, body: recordedStream(first) }
     expect(await recordRound(inputOf('openai-reasoning'))).toMatchObject({ kind: 'written' })
     const note = join(output, 'openai-reasoning', RECORDING_FILES.note)
     const parsed: unknown = JSON.parse(readFileSync(note, 'utf8'))
@@ -284,9 +278,7 @@ describe('a continued round', () => {
 describe('a real reply captured from the gateway', () => {
   it('openai-reasoning: the first round is written with its reasoning state, and the continued round carries it', async () => {
     const first = RECORD_CASES['openai-reasoning']
-    const record = OPENAI_RECORDS.find(entry => entry.name === first.model)
-    if (record === undefined) throw new Error(`no record ${first.model}`)
-    const body = readCapturedStream(first.family, record)
+    const body = readRecording(recordingDirectory('openai-reasoning')).stream
     answer = { status: 200, body }
     const firstRequest = firstRoundRequest(first)
     expect(await recordRound(inputOf('openai-reasoning'))).toMatchObject({
@@ -315,7 +307,7 @@ describe('a real reply captured from the gateway', () => {
     expect(sent).toHaveLength(1)
     const messages: unknown = Reflect.get(Object(JSON.parse(sent[0]?.body ?? '')), 'messages')
     const reply = JSON.stringify(Reflect.get(Object(messages), 1))
-    expect(reply).toContain('rs_0d68cbc2f79b1f96016adb17346bd887d196f9c22bc3fc528a')
+    expect(reply).toContain('rs_0176555ce7b2b034016adb1b48630887d1ac7ad7f19f6912f3')
     expect(outcome).toMatchObject({ kind: 'written', reasoningState: true })
   })
 })

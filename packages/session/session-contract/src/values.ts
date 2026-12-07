@@ -1,4 +1,4 @@
-import type { SavedModelSelection } from './control-values.ts'
+import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
 import type { SessionPermissions } from './permission-values.ts'
 import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts'
 import type { PermissionDefinitionRef, PermissionRule } from '@omne-harness/permissions'
@@ -171,7 +171,7 @@ export type Waiting =
   | Readonly<{ kind: 'dependency'; owner: string; position: string }>
 export type BackgroundDisposition =
   | Readonly<{ kind: 'input'; input: InputId }>
-  | Readonly<{ kind: 'kept'; reason: 'archived' | 'frozen' }>
+  | Readonly<{ kind: 'kept'; reason: 'archived' | 'frozen' | 'awaited' }>
 export type ControlTarget =
   | Readonly<{ kind: 'run'; run: RunId }>
   | Readonly<{ kind: 'producer'; producer: ProducerRef }>
@@ -318,6 +318,7 @@ export type SessionCreation = Readonly<{
   initial: Extract<RoutedInput, { kind: 'ordinary' }> | null
   entryContract: Adoption
   initialModelSelection?: SavedModelSelection
+  initialLoop?: SavedLoopSelection
   residentAdoption?: ResidentAdoption
   initialization?: InitializationSources
   relation?: Relation

@@ -12,14 +12,13 @@ import {
   fixedRequest,
   message,
   officialProfile,
-  recordNamed,
   resultBlock,
   supplierOf,
   textBlock,
   tool,
 } from './support/openai.ts'
+import { LAB_CHAT as LAB } from './support/lab.ts'
 
-const SOL = recordNamed('openai/gpt-5.6-sol')
 const GATEWAY_NAME = /^[a-zA-Z0-9_-]+$/
 
 const DOTTED = ['Files.read', 'Shell.close_session', 'Tools.status'] as const
@@ -32,7 +31,7 @@ const HISTORY = [
 ]
 
 function dottedRequest(): LlmModelRequest {
-  return fixedRequest(SOL, {
+  return fixedRequest(LAB, {
     messages: HISTORY,
     tools: DOTTED.map(name => tool(name)),
     toolChoice: { name: 'Shell.close_session' },
@@ -48,7 +47,7 @@ type WireBody = Readonly<{
 }>
 
 async function encoded(request: LlmModelRequest) {
-  const binding = await bindingOf(SOL)
+  const binding = await bindingOf(LAB)
   try {
     return binding.encode(encodeInput(request))
   } finally {
@@ -87,7 +86,7 @@ function chunk(delta: object, finish: string | null = null): object {
   return {
     id: 'gen-1',
     object: 'chat.completion.chunk',
-    model: SOL.route.model,
+    model: LAB.route.model,
     provider: 'OpenAI',
     choices: [{ index: 0, delta, finish_reason: finish }],
   }
@@ -97,7 +96,7 @@ async function decodedCalls(
   request: LlmModelRequest,
   names: readonly string[],
 ): Promise<readonly ModelBlock[]> {
-  const binding = await bindingOf(SOL)
+  const binding = await bindingOf(LAB)
   try {
     const decoder = binding.createDecoder({ request, accounting: OPENROUTER_ACCOUNTING })
     const facts: TransportFact[] = []
@@ -144,15 +143,15 @@ describe('dotted tool names on the gateway', () => {
   })
 
   it('a name that already fits goes out as it is', async () => {
-    const body = await bodyOf(fixedRequest(SOL, { tools: [tool('lookup__exact')] }))
+    const body = await bodyOf(fixedRequest(LAB, { tools: [tool('lookup__exact')] }))
     expect(body.tools.map(item => item.function.name)).toEqual(['lookup__exact'])
   })
 
   it('plan through the official profile takes the request; the meter sees the gateway names', async () => {
-    const binding = await bindingOf(SOL)
+    const binding = await bindingOf(LAB)
     const planned = binding.rules.plan({
-      profile: officialProfile(SOL),
-      supplier: supplierOf(SOL),
+      profile: officialProfile(LAB),
+      supplier: supplierOf(LAB),
       assembled: assembledOf(dottedRequest()),
     })
     await binding.release()
@@ -177,8 +176,8 @@ describe('dotted tool names on the gateway', () => {
   })
 
   it('convertToModelPayload writes the gateway name of one declaration', async () => {
-    const binding = await bindingOf(SOL)
-    const request = fixedRequest(SOL, { tools: [tool('Files.read'), tool(`F.${'x'.repeat(63)}`)] })
+    const binding = await bindingOf(LAB)
+    const request = fixedRequest(LAB, { tools: [tool('Files.read'), tool(`F.${'x'.repeat(63)}`)] })
     const [fits, long] = request.tools
     if (fits === undefined || long === undefined) throw new Error('tools')
     const payload = binding.tools.convertToModelPayload(fits)
@@ -189,34 +188,34 @@ describe('dotted tool names on the gateway', () => {
       function: { name: 'Files_read' },
     })
     expect(refused).toEqual({
-      failure: { kind: 'unsupported', field: 'name', adapter: supplierOf(SOL).adoption },
+      failure: { kind: 'unsupported', field: 'name', adapter: supplierOf(LAB).adoption },
     })
   })
 })
 
 describe('names that cannot go out', () => {
-  const adapter = supplierOf(SOL).adoption
+  const adapter = supplierOf(LAB).adoption
 
   it('two names with one gateway name are unsupported at the later tool', async () => {
-    const request = fixedRequest(SOL, { tools: [tool('a.b'), tool('a_b')] })
+    const request = fixedRequest(LAB, { tools: [tool('a.b'), tool('a_b')] })
     expect(await encoded(request)).toEqual({
       failure: { kind: 'unsupported', field: '/tools/1/name', adapter },
     })
   })
 
   it('a history call whose gateway name a declared tool has is unsupported at that call', async () => {
-    const request = fixedRequest(SOL, { messages: HISTORY, tools: [tool('Files_read')] })
+    const request = fixedRequest(LAB, { messages: HISTORY, tools: [tool('Files_read')] })
     expect(await encoded(request)).toEqual({
       failure: { kind: 'unsupported', field: '/messages/1/blocks/0', adapter },
     })
   })
 
   it('plan refuses the same collision before sending', async () => {
-    const binding = await bindingOf(SOL)
-    const request = fixedRequest(SOL, { tools: [tool('a.b'), tool('a_b')] })
+    const binding = await bindingOf(LAB)
+    const request = fixedRequest(LAB, { tools: [tool('a.b'), tool('a_b')] })
     const planned = binding.rules.plan({
-      profile: officialProfile(SOL),
-      supplier: supplierOf(SOL),
+      profile: officialProfile(LAB),
+      supplier: supplierOf(LAB),
       assembled: assembledOf(request),
     })
     await binding.release()
@@ -225,17 +224,17 @@ describe('names that cannot go out', () => {
 
   it('a name longer than 64 is unsupported and not cut; 64 goes out whole', async () => {
     const edge = `F.${'x'.repeat(62)}`
-    const body = await bodyOf(fixedRequest(SOL, { tools: [tool(edge)] }))
+    const body = await bodyOf(fixedRequest(LAB, { tools: [tool(edge)] }))
     expect(body.tools.map(item => item.function.name)).toEqual([`F_${'x'.repeat(62)}`])
-    const request = fixedRequest(SOL, { tools: [tool('ok'), tool(`${edge}x`)] })
+    const request = fixedRequest(LAB, { tools: [tool('ok'), tool(`${edge}x`)] })
     expect(await encoded(request)).toEqual({
       failure: { kind: 'unsupported', field: '/tools/1/name', adapter },
     })
   })
 
   it('a decoder is not made for a request whose names encode refuses', async () => {
-    const binding = await bindingOf(SOL)
-    const request = fixedRequest(SOL, { tools: [tool('a.b'), tool('a_b')] })
+    const binding = await bindingOf(LAB)
+    const request = fixedRequest(LAB, { tools: [tool('a.b'), tool('a_b')] })
     expect(() => binding.createDecoder({ request, accounting: OPENROUTER_ACCOUNTING })).toThrow(
       RangeError,
     )

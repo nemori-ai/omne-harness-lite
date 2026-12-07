@@ -28,6 +28,7 @@ export const TESTING_SOURCES = Object.freeze({
   quiet: named('test.quiet'),
   outcome: named('test.background-outcome'),
   stop: named('test.background-stop'),
+  live: named('test.live-call'),
 })
 
 const SYSTEM = { subject: 'system', component: TESTING_SYSTEM_COMPONENT, screened: false } as const
@@ -48,6 +49,7 @@ export const TESTING_DECLARATIONS: readonly InputSourceDeclaration[] = Object.fr
     wake: 'as-requested',
   },
   { name: TESTING_SOURCES.stop, label: 'Background stop', accepts: SYSTEM, wake: 'never' },
+  { name: TESTING_SOURCES.live, label: 'Live call', accepts: SYSTEM, wake: 'as-requested' },
 ])
 
 export function testingInputSources(): InputSourceRegistry {
@@ -59,6 +61,7 @@ export function testingInputSources(): InputSourceRegistry {
 const DERIVED: Readonly<Record<DerivedInputKind, InputSourceDeclaration['name']>> = {
   'background-outcome': TESTING_SOURCES.outcome,
   'background-stop': TESTING_SOURCES.stop,
+  'live-call': TESTING_SOURCES.live,
 }
 
 export function testingDerivedInputs(

@@ -1,10 +1,10 @@
 import type { Dispatch, DispatchId, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
 import type { PortRead } from './ports.ts'
 
-/** A session as the directory of its tenant gives it: its layer, the definition it runs, its permission mode now. */
+/** A session as the directory of its tenant gives it: whether it stands at the deepest layer, the definition it runs, its permission mode now. */
 export type SessionRow = Readonly<{
   session: SessionRef
-  depth: number
+  deepest: boolean
   archived: boolean
   agent: string
   permission: string
@@ -14,7 +14,15 @@ export type SessionToCreate = Readonly<{
   session: SessionRef
   dispatch: Pick<
     Dispatch,
-    'id' | 'mode' | 'dispatcher' | 'call' | 'agent' | 'instruction' | 'expectation' | 'context'
+    | 'id'
+    | 'mode'
+    | 'dispatcher'
+    | 'call'
+    | 'agent'
+    | 'instruction'
+    | 'expectation'
+    | 'context'
+    | 'loop'
   >
   permission: string
 }>

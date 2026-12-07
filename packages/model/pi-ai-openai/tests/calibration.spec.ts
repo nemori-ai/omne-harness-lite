@@ -23,7 +23,6 @@ import type { Outcome } from '@omne-harness/operation-result'
 import { composeFamilies } from '@omne-harness/pi-ai-transport'
 import { openAiTokenizerResources, type OpenAiRecord } from '@omne-harness/pi-ai-openai'
 import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
-import { OPENAI_OWNER } from '../src/owner.ts'
 import { ANCHORED_METHOD, createOpenAiMeter } from '../src/meter.ts'
 import {
   assembledOf,
@@ -32,19 +31,19 @@ import {
   CONFIG,
   FAMILY,
   fixedRequest,
+  LAB_FAMILY,
   imageBlock,
   message,
   officialProfile,
-  recordNamed,
+  ownerOf,
   resultBlock,
   stateBlock,
   supplierOf,
   textBlock,
   type RequestParts,
 } from './support/openai.ts'
+import { LAB_CHAT as LAB, LAB_OWNER, LAB_RESPONSES, LAB_SCOPE } from './support/lab.ts'
 
-const SOL = recordNamed('openai/gpt-5.6-sol')
-const ASTRA = recordNamed('openai/gpt-6-astra')
 const o200k = getEncoding('o200k_base')
 const count = (json: JsonValue): bigint => BigInt(o200k.encode(sortedJsonText(json), [], []).length)
 const ceil10 = (amount: bigint): bigint => (amount * 10n + 99n) / 100n
@@ -71,7 +70,7 @@ const a1Reasoning = message(
   'a1',
   'assistant',
   [textBlock('t1', 'Visible answer.'), stateBlock('s1', PAYLOAD)],
-  { replay: { scope: 'openrouter/openai/gpt-5.6-sol', format: 'openai-responses-v1', at: [1] } },
+  { replay: { scope: LAB_SCOPE, format: 'openai-responses-v1', at: [1] } },
 )
 const u2 = message('u2', 'user', [textBlock('b2', 'and then?')])
 const SYSTEM = [textBlock('s0', 'Answer briefly.')]
@@ -134,7 +133,7 @@ function recordOf(
     materialization: {
       receipt: {
         supplier: supplierOf(record).adoption,
-        representation: componentAdoption(OPENAI_OWNER, record, 'representation'),
+        representation: componentAdoption(ownerOf(record), record, 'representation'),
         payloadDigest: 'a'.repeat(64),
       },
       source: { owner: 'materializer', record: 'x', revision: '1', digest: '1'.repeat(64) },
@@ -158,7 +157,7 @@ async function leaseOf(
     commands: {
       dispatches: input => Promise.resolve(answers.get(input.call) ?? NOT_FOUND),
     },
-    bindings: composeFamilies([FAMILY]),
+    bindings: composeFamilies([FAMILY, LAB_FAMILY]),
     supplierOf: ({ supplier }) => ({
       ok: {
         adoption: supplier.adoption,
@@ -257,11 +256,13 @@ function withoutUnit(tokenInput: JsonValue, index: number): JsonValue {
   }
 }
 
-const anchored = (record: OpenAiRecord) => ({ ...componentAdoption(OPENAI_OWNER, record, 'meter') })
+const anchored = (record: OpenAiRecord) => ({
+  ...componentAdoption(ownerOf(record), record, 'meter'),
+})
 
 describe('the units side table of the representation', () => {
   it('names the message of every unit, including the dropped tool_internal and the merged tool images', async () => {
-    const binding = await bindingOf(ASTRA)
+    const binding = await bindingOf(LAB_RESPONSES)
     const parts: RequestParts = {
       system: SYSTEM,
       messages: [
@@ -276,11 +277,11 @@ describe('the units side table of the representation', () => {
         u2,
       ],
     }
-    const request = fixedRequest(ASTRA, parts)
+    const request = fixedRequest(LAB_RESPONSES, parts)
     const planned = unbox(
       binding.rules.plan({
-        profile: officialProfile(ASTRA),
-        supplier: supplierOf(ASTRA),
+        profile: officialProfile(LAB_RESPONSES),
+        supplier: supplierOf(LAB_RESPONSES),
         assembled: assembledOf(request),
       }),
     )
@@ -296,19 +297,19 @@ describe('the units side table of the representation', () => {
 
 describe('the continuation anchor', () => {
   it('without a lineage the lease hands out the family meter and the budget is byte for byte the plain one', async () => {
-    const lease = await leaseOf(SOL, new Map())
-    const binding = await bindingOf(SOL)
-    const { measured, representation, request } = await measureOn(lease, SOL, current)
+    const lease = await leaseOf(LAB, new Map())
+    const binding = await bindingOf(LAB)
+    const { measured, representation, request } = await measureOn(lease, LAB, current)
     const plain = await binding.meter.measure({
-      profile: officialProfile(SOL).adoption,
-      supplier: officialProfile(SOL).definition.suppliers[0],
-      context: officialProfile(SOL).definition.context,
-      limits: officialProfile(SOL).definition.limits,
+      profile: officialProfile(LAB).adoption,
+      supplier: officialProfile(LAB).definition.suppliers[0],
+      context: officialProfile(LAB).definition.context,
+      limits: officialProfile(LAB).definition.limits,
       assembled: assembledOf(request),
       parameters: unbox(
         binding.rules.plan({
-          profile: officialProfile(SOL),
-          supplier: supplierOf(SOL),
+          profile: officialProfile(LAB),
+          supplier: supplierOf(LAB),
           assembled: assembledOf(request),
         }),
       ).parameters,
@@ -320,17 +321,17 @@ describe('the continuation anchor', () => {
       String(await count(representation.tokenInput)),
     )
     expect(inputCheckOf(budgetOf(measured)).method).toEqual(
-      componentAdoption(OPENAI_OWNER, SOL, 'meter'),
+      componentAdoption(LAB_OWNER, LAB, 'meter'),
     )
     await Promise.all([lease.release(), binding.release()])
   })
 
   it('hits: the amount is the real input total of X plus the envelope difference of the new units, the margin on that difference only', async () => {
     const answers: Answers = new Map([
-      [X, { ok: [recordOf(SOL, { messages: ids(SOL, previous) })] }],
+      [X, { ok: [recordOf(LAB, { messages: ids(LAB, previous) })] }],
     ])
-    const lease = await leaseOf(SOL, answers, { continues: X })
-    const { measured, representation } = await measureOn(lease, SOL, current)
+    const lease = await leaseOf(LAB, answers, { continues: X })
+    const { measured, representation } = await measureOn(lease, LAB, current)
     const budget = budgetOf(measured)
     const items = unitsOf(representation.tokenInput)
     expect(representation.units).toHaveLength(4)
@@ -343,7 +344,7 @@ describe('the continuation anchor', () => {
       kind: 'estimate',
       amount: String(400n + delta),
       margin: String(ceil10(delta)),
-      method: { ...anchored(SOL), name: `${SOL.name}#meter+${ANCHORED_METHOD}` },
+      method: { ...anchored(LAB), name: `${LAB.name}#meter+${ANCHORED_METHOD}` },
       marginSource: CONFIG.margin.source,
     })
     expect(budget.kind).toBe('complete')
@@ -353,14 +354,14 @@ describe('the continuation anchor', () => {
   it('the anchor and the output counts are part of the input digest', async () => {
     const lease = async (inputTotal: string) =>
       leaseOf(
-        SOL,
+        LAB,
         new Map([
           [
             X,
             {
               ok: [
-                recordOf(SOL, {
-                  messages: ids(SOL, previous),
+                recordOf(LAB, {
+                  messages: ids(LAB, previous),
                   account: accountOf({ input: inputTotal }),
                 }),
               ],
@@ -369,10 +370,10 @@ describe('the continuation anchor', () => {
         ]),
         { continues: X },
       )
-    const [a, b, plain] = await Promise.all([lease('400'), lease('401'), leaseOf(SOL, new Map())])
+    const [a, b, plain] = await Promise.all([lease('400'), lease('401'), leaseOf(LAB, new Map())])
     const digests = await Promise.all(
       [a, b, plain].map(
-        async item => budgetOf((await measureOn(item, SOL, current)).measured).inputDigest,
+        async item => budgetOf((await measureOn(item, LAB, current)).measured).inputDigest,
       ),
     )
     expect(new Set(digests).size).toBe(3)
@@ -382,29 +383,29 @@ describe('the continuation anchor', () => {
   it.each([
     [
       'not-a-prefix',
-      () => recordOf(SOL, { messages: ids(SOL, { system: SYSTEM, messages: [u1, u2] }) }),
+      () => recordOf(LAB, { messages: ids(LAB, { system: SYSTEM, messages: [u1, u2] }) }),
     ],
     [
       'usage-unknown',
       () =>
-        recordOf(SOL, { messages: ids(SOL, previous), account: accountOf({ cacheRead: null }) }),
+        recordOf(LAB, { messages: ids(LAB, previous), account: accountOf({ cacheRead: null }) }),
     ],
     [
       'messages-unrecorded',
       () => {
-        const { messages: _none, ...older } = recordOf(SOL)
+        const { messages: _none, ...older } = recordOf(LAB)
         return older
       },
     ],
     [
       'supplier-changed',
       () =>
-        recordOf(SOL, {
-          messages: ids(SOL, previous),
+        recordOf(LAB, {
+          messages: ids(LAB, previous),
           materialization: {
             receipt: {
-              supplier: supplierOf(ASTRA).adoption,
-              representation: componentAdoption(OPENAI_OWNER, SOL, 'representation'),
+              supplier: supplierOf(LAB_RESPONSES).adoption,
+              representation: componentAdoption(LAB_OWNER, LAB, 'representation'),
               payloadDigest: 'a'.repeat(64),
             },
             source: { owner: 'materializer', record: 'x', revision: '1', digest: '1'.repeat(64) },
@@ -414,12 +415,16 @@ describe('the continuation anchor', () => {
     [
       'representation-changed',
       () =>
-        recordOf(SOL, {
-          messages: ids(SOL, previous),
+        recordOf(LAB, {
+          messages: ids(LAB, previous),
           materialization: {
             receipt: {
-              supplier: supplierOf(SOL).adoption,
-              representation: componentAdoption(OPENAI_OWNER, ASTRA, 'representation'),
+              supplier: supplierOf(LAB).adoption,
+              representation: componentAdoption(
+                ownerOf(LAB_RESPONSES),
+                LAB_RESPONSES,
+                'representation',
+              ),
               payloadDigest: 'a'.repeat(64),
             },
             source: { owner: 'materializer', record: 'x', revision: '1', digest: '1'.repeat(64) },
@@ -429,14 +434,14 @@ describe('the continuation anchor', () => {
   ] as const)(
     'misses (%s) and falls back to full metering with the reason reported',
     async (reason, record) => {
-      const lease = await leaseOf(SOL, new Map([[X, { ok: [record()] }]]), { continues: X })
-      const { measured, representation } = await measureOn(lease, SOL, current)
+      const lease = await leaseOf(LAB, new Map([[X, { ok: [record()] }]]), { continues: X })
+      const { measured, representation } = await measureOn(lease, LAB, current)
       const budget = budgetOf(measured)
       expect(budget.calibration).toEqual({ anchor: { kind: 'miss', reason } })
       expect(inputCheckOf(budget)).toMatchObject({
         amount: String(await count(representation.tokenInput)),
         margin: String(ceil10(await count(representation.tokenInput))),
-        method: componentAdoption(OPENAI_OWNER, SOL, 'meter'),
+        method: componentAdoption(LAB_OWNER, LAB, 'meter'),
       })
       await lease.release()
     },
@@ -444,11 +449,11 @@ describe('the continuation anchor', () => {
 
   it('misses as ambiguous-dispatch when X has two accounted dispatches', async () => {
     const two = [
-      recordOf(SOL, { messages: ids(SOL, previous) }),
-      recordOf(SOL, { messages: ids(SOL, previous), dispatch: 'mdisp_y' }),
+      recordOf(LAB, { messages: ids(LAB, previous) }),
+      recordOf(LAB, { messages: ids(LAB, previous), dispatch: 'mdisp_y' }),
     ]
-    const lease = await leaseOf(SOL, new Map([[X, { ok: two }]]), { continues: X })
-    expect(budgetOf((await measureOn(lease, SOL, current)).measured).calibration).toEqual({
+    const lease = await leaseOf(LAB, new Map([[X, { ok: two }]]), { continues: X })
+    expect(budgetOf((await measureOn(lease, LAB, current)).measured).calibration).toEqual({
       anchor: { kind: 'miss', reason: 'ambiguous-dispatch' },
     })
     await lease.release()
@@ -456,13 +461,13 @@ describe('the continuation anchor', () => {
 
   it('misses as units-missing when the representation has no side table', async () => {
     const lease = await leaseOf(
-      SOL,
-      new Map([[X, { ok: [recordOf(SOL, { messages: ids(SOL, previous) })] }]]),
+      LAB,
+      new Map([[X, { ok: [recordOf(LAB, { messages: ids(LAB, previous) })] }]]),
       { continues: X },
     )
     const { measured, representation } = await measureOn(
       lease,
-      SOL,
+      LAB,
       current,
       ({ units: _units, ...rest }) => rest,
     )
@@ -475,19 +480,19 @@ describe('the continuation anchor', () => {
   it('a call of another tenant (denied) and a call that does not exist give the same budget and report', async () => {
     const other = unbox(decodeModelCallId('mcall_missing'))
     const denied = await leaseOf(
-      SOL,
+      LAB,
       new Map([[X, { failure: { kind: 'denied', action: 'account' } }]]),
       {
         continues: X,
-        sources: [{ message: ids(SOL, current)[1]!, call: X }],
+        sources: [{ message: ids(LAB, current)[1]!, call: X }],
       },
     )
-    const missing = await leaseOf(SOL, new Map(), {
+    const missing = await leaseOf(LAB, new Map(), {
       continues: other,
-      sources: [{ message: ids(SOL, current)[1]!, call: other }],
+      sources: [{ message: ids(LAB, current)[1]!, call: other }],
     })
-    const left = (await measureOn(denied, SOL, current)).measured
-    const right = (await measureOn(missing, SOL, current)).measured
+    const left = (await measureOn(denied, LAB, current)).measured
+    const right = (await measureOn(missing, LAB, current)).measured
     expect(JSON.stringify(left)).toBe(JSON.stringify(right))
     expect(budgetOf(left).calibration).toEqual({
       anchor: { kind: 'miss', reason: 'call-unreadable' },
@@ -497,23 +502,23 @@ describe('the continuation anchor', () => {
 
   it('a store that cannot answer misses as facts-unavailable, and the lease still measures', async () => {
     const lease = await leaseOf(
-      SOL,
+      LAB,
       new Map([[X, { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'down' } }]]),
       { continues: X },
     )
-    expect(budgetOf((await measureOn(lease, SOL, current)).measured).calibration).toEqual({
+    expect(budgetOf((await measureOn(lease, LAB, current)).measured).calibration).toEqual({
       anchor: { kind: 'miss', reason: 'facts-unavailable' },
     })
     await lease.release()
   })
 
   it('reports continuation-shrank and answers with full metering when the envelope difference is negative', async () => {
-    const binding = await bindingOf(SOL)
-    const request = fixedRequest(SOL, current)
+    const binding = await bindingOf(LAB)
+    const request = fixedRequest(LAB, current)
     const planned = unbox(
       binding.rules.plan({
-        profile: officialProfile(SOL),
-        supplier: supplierOf(SOL),
+        profile: officialProfile(LAB),
+        supplier: supplierOf(LAB),
         assembled: assembledOf(request),
       }),
     )
@@ -525,32 +530,32 @@ describe('the continuation anchor', () => {
         return { ok: { tokens: text.includes('and then?') ? '1' : '50' } }
       },
     }
-    const meter = createOpenAiMeter(SOL, shrinking, CONFIG.margin).instance
+    const meter = createOpenAiMeter(LAB_OWNER, LAB, shrinking, CONFIG.margin).instance
     const measured = await meter.measureCalibrated(
       {
-        profile: officialProfile(SOL).adoption,
-        supplier: officialProfile(SOL).definition.suppliers[0],
-        context: officialProfile(SOL).definition.context,
-        limits: officialProfile(SOL).definition.limits,
+        profile: officialProfile(LAB).adoption,
+        supplier: officialProfile(LAB).definition.suppliers[0],
+        context: officialProfile(LAB).definition.context,
+        limits: officialProfile(LAB).definition.limits,
         assembled: assembledOf(request),
         parameters: planned.parameters,
         representation: planned.representation,
       },
-      { anchor: { covered: ids(SOL, previous), inputTotal: '400' }, outputs: [] },
+      { anchor: { covered: ids(LAB, previous), inputTotal: '400' }, outputs: [] },
     )
     const budget = budgetOf(measured)
     expect(budget.calibration).toEqual({ anchor: { kind: 'miss', reason: 'continuation-shrank' } })
     expect(inputCheckOf(budget)).toMatchObject({
       amount: String(writeJsonText(planned.representation.tokenInput).length),
-      method: componentAdoption(OPENAI_OWNER, SOL, 'meter'),
+      method: componentAdoption(LAB_OWNER, LAB, 'meter'),
     })
     await binding.release()
   })
 
   it('answers unavailable after the lease was released', async () => {
-    const lease = await leaseOf(SOL, new Map(), { continues: X })
+    const lease = await leaseOf(LAB, new Map(), { continues: X })
     await lease.release()
-    expect((await measureOn(lease, SOL, current)).measured).toEqual({
+    expect((await measureOn(lease, LAB, current)).measured).toEqual({
       failure: {
         kind: 'unavailable',
         dependency: 'model-preparation',
@@ -562,14 +567,14 @@ describe('the continuation anchor', () => {
 
 describe('carried encrypted reasoning as the output count of its source (M5)', () => {
   const sourceAnswer = (counts: Counts = {}): Answers =>
-    new Map([[Y, { ok: [recordOf(SOL, { account: accountOf(counts) })] }]])
+    new Map([[Y, { ok: [recordOf(LAB, { account: accountOf(counts) })] }]])
   const sourcesOf = (record: OpenAiRecord) => [
     { message: ids(record, currentWithReasoning)[1]!, call: Y },
   ]
 
   it('estimates instead of unavailable: the unit is counted once as O, the rest is tokenized', async () => {
-    const lease = await leaseOf(SOL, sourceAnswer({ output: '18' }), { sources: sourcesOf(SOL) })
-    const { measured, representation } = await measureOn(lease, SOL, currentWithReasoning)
+    const lease = await leaseOf(LAB, sourceAnswer({ output: '18' }), { sources: sourcesOf(LAB) })
+    const { measured, representation } = await measureOn(lease, LAB, currentWithReasoning)
     const budget = budgetOf(measured)
     const estimated = (await count(withoutUnit(representation.tokenInput, 2))) + 18n
     expect(inputCheckOf(budget)).toEqual({
@@ -577,8 +582,8 @@ describe('carried encrypted reasoning as the output count of its source (M5)', (
       amount: String(estimated),
       margin: String(ceil10(estimated)),
       method: {
-        ...anchored(SOL),
-        name: `${SOL.name}#meter+openai-complete-output-group-workload-estimated/1`,
+        ...anchored(LAB),
+        name: `${LAB.name}#meter+openai-complete-output-group-workload-estimated/1`,
       },
       marginSource: CONFIG.margin.source,
     })
@@ -589,11 +594,11 @@ describe('carried encrypted reasoning as the output count of its source (M5)', (
 
   it('anchored and substituted together: the anchor, the envelope difference of the new visible units and O', async () => {
     const answers: Answers = new Map([
-      [X, { ok: [recordOf(SOL, { messages: ids(SOL, { system: SYSTEM, messages: [u1] }) })] }],
-      [Y, { ok: [recordOf(SOL, { account: accountOf({ output: '18' }) })] }],
+      [X, { ok: [recordOf(LAB, { messages: ids(LAB, { system: SYSTEM, messages: [u1] }) })] }],
+      [Y, { ok: [recordOf(LAB, { account: accountOf({ output: '18' }) })] }],
     ])
-    const lease = await leaseOf(SOL, answers, { continues: X, sources: sourcesOf(SOL) })
-    const { measured, representation } = await measureOn(lease, SOL, currentWithReasoning)
+    const lease = await leaseOf(LAB, answers, { continues: X, sources: sourcesOf(LAB) })
+    const { measured, representation } = await measureOn(lease, LAB, currentWithReasoning)
     const budget = budgetOf(measured)
     const items = unitsOf(representation.tokenInput)
     const delta =
@@ -606,8 +611,8 @@ describe('carried encrypted reasoning as the output count of its source (M5)', (
       amount: String(400n + estimated),
       margin: String(ceil10(estimated)),
       method: {
-        ...anchored(SOL),
-        name: `${SOL.name}#meter+openai-complete-output-group-workload-estimated/1+${ANCHORED_METHOD}`,
+        ...anchored(LAB),
+        name: `${LAB.name}#meter+openai-complete-output-group-workload-estimated/1+${ANCHORED_METHOD}`,
       },
       marginSource: CONFIG.margin.source,
     })
@@ -620,15 +625,15 @@ describe('carried encrypted reasoning as the output count of its source (M5)', (
         X,
         {
           ok: [
-            recordOf(SOL, { messages: ids(SOL, { system: SYSTEM, messages: [u1, a1Reasoning] }) }),
+            recordOf(LAB, { messages: ids(LAB, { system: SYSTEM, messages: [u1, a1Reasoning] }) }),
           ],
         },
       ],
     ])
-    const lease = await leaseOf(SOL, answers, { continues: X })
-    const budget = budgetOf((await measureOn(lease, SOL, currentWithReasoning)).measured)
+    const lease = await leaseOf(LAB, answers, { continues: X })
+    const budget = budgetOf((await measureOn(lease, LAB, currentWithReasoning)).measured)
     expect(budget.calibration).toEqual({ anchor: { kind: 'hit' } })
-    expect(inputCheckOf(budget).method.name).toBe(`${SOL.name}#meter+${ANCHORED_METHOD}`)
+    expect(inputCheckOf(budget).method.name).toBe(`${LAB.name}#meter+${ANCHORED_METHOD}`)
     await lease.release()
   })
 
@@ -636,56 +641,59 @@ describe('carried encrypted reasoning as the output count of its source (M5)', (
     [
       'source-missing',
       () =>
-        leaseOf(SOL, sourceAnswer(), {
-          sources: [{ message: ids(SOL, currentWithReasoning)[0]!, call: Y }],
+        leaseOf(LAB, sourceAnswer(), {
+          sources: [{ message: ids(LAB, currentWithReasoning)[0]!, call: Y }],
         }),
     ],
     [
       'source-unreadable',
       () =>
-        leaseOf(SOL, new Map([[Y, { failure: { kind: 'denied', action: 'account' } }]]), {
-          sources: sourcesOf(SOL),
+        leaseOf(LAB, new Map([[Y, { failure: { kind: 'denied', action: 'account' } }]]), {
+          sources: sourcesOf(LAB),
         }),
     ],
     [
       'source-unavailable',
       () =>
         leaseOf(
-          SOL,
+          LAB,
           new Map([
             [Y, { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'down' } }],
           ]),
-          { sources: sourcesOf(SOL) },
+          { sources: sourcesOf(LAB) },
         ),
     ],
     [
       'ambiguous-dispatch',
       () =>
         leaseOf(
-          SOL,
-          new Map([[Y, { ok: [recordOf(SOL), recordOf(SOL, { dispatch: 'mdisp_y' })] }]]),
-          { sources: sourcesOf(SOL) },
+          LAB,
+          new Map([[Y, { ok: [recordOf(LAB), recordOf(LAB, { dispatch: 'mdisp_y' })] }]]),
+          { sources: sourcesOf(LAB) },
         ),
     ],
     [
       'output-unknown',
-      () => leaseOf(SOL, sourceAnswer({ output: null }), { sources: sourcesOf(SOL) }),
+      () => leaseOf(LAB, sourceAnswer({ output: null }), { sources: sourcesOf(LAB) }),
     ],
     [
       'reasoning-exceeds-output',
       () =>
-        leaseOf(SOL, sourceAnswer({ output: '10', reasoning: '11' }), { sources: sourcesOf(SOL) }),
+        leaseOf(LAB, sourceAnswer({ output: '10', reasoning: '11' }), { sources: sourcesOf(LAB) }),
     ],
     [
       'supplier-changed',
-      () => leaseOf(SOL, new Map([[Y, { ok: [recordOf(ASTRA)] }]]), { sources: sourcesOf(SOL) }),
+      () =>
+        leaseOf(LAB, new Map([[Y, { ok: [recordOf(LAB_RESPONSES)] }]]), {
+          sources: sourcesOf(LAB),
+        }),
     ],
   ] as const)('%s is a named unavailability, never zero', async (reason, lease) => {
     const acquired = await lease()
-    expect((await measureOn(acquired, SOL, currentWithReasoning)).measured).toEqual({
+    expect((await measureOn(acquired, LAB, currentWithReasoning)).measured).toEqual({
       failure: {
         kind: 'unavailable',
-        dependency: '@omne-harness/pi-ai-openai',
+        dependency: LAB_OWNER,
         diagnostic: reason,
       },
     })
@@ -693,11 +701,11 @@ describe('carried encrypted reasoning as the output count of its source (M5)', (
   })
 
   it('without any lineage the family keeps its own name for the missing source', async () => {
-    const lease = await leaseOf(SOL, new Map())
-    expect((await measureOn(lease, SOL, currentWithReasoning)).measured).toEqual({
+    const lease = await leaseOf(LAB, new Map())
+    expect((await measureOn(lease, LAB, currentWithReasoning)).measured).toEqual({
       failure: {
         kind: 'unavailable',
-        dependency: '@omne-harness/pi-ai-openai',
+        dependency: LAB_OWNER,
         diagnostic: 'encrypted-reasoning-not-countable',
       },
     })

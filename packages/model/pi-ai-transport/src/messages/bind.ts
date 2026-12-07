@@ -36,6 +36,7 @@ export type MessagesBindingInput = Readonly<{
   limits: MessagesLimits
   /** The byte limit of one image of this profile; absent, images have none. */
   imageBytes?: number
+  requestBytes?: number
   release(): Promise<void>
 }>
 
@@ -46,6 +47,7 @@ const MESSAGES_FIELDS: ReadonlySet<GatewayField> = new Set([
   'temperature',
   'top_p',
   'reasoning.effort',
+  'response_format',
 ])
 
 function wiredFields(table: ParameterTable): readonly GatewayField[] {
@@ -120,6 +122,7 @@ export function bindMessages(input: MessagesBindingInput): PiChatBinding {
     supplier,
     adoption,
     mediaLimits: wireLimits(record.wire, { image: input.imageBytes }),
+    ...(input.requestBytes === undefined ? {} : { requestBytes: input.requestBytes }),
     counting: meter.instance.basis,
     rules: Object.freeze({
       plan: (planInput: Parameters<typeof planMessages>[1]) => planMessages(context, planInput),
