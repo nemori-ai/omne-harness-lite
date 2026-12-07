@@ -1,4 +1,4 @@
-import { OFFICIAL_LOOP_NAME } from '@omne-harness/agent-contract'
+import { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES } from '@omne-harness/agent-contract'
 import { fail, type Outcome, succeed } from '@omne-harness/operation-result'
 import {
   type Asker,
@@ -9,6 +9,8 @@ import {
   RESERVED_SPACE,
   type Taken,
 } from '@omne-harness/slash-command-contract'
+
+const OFFICIAL_TITLES: Readonly<Record<string, string>> = { default: '官方环', live: '通话' }
 
 export const SESSION_COMMANDS = 'session-commands'
 
@@ -234,7 +236,10 @@ function offers<P>(ports: SessionCommandPorts<P>): Readonly<Record<string, Offer
       ])
       if (!('ok' in loops)) return loops
       const current = 'ok' in selected ? selected.ok : undefined
-      const official = { value: OFFICIAL_LOOP_NAME, title: '官方环' }
+      const officials = OFFICIAL_LOOP_NAMES.map(value => ({
+        value,
+        title: OFFICIAL_TITLES[value] ?? value,
+      }))
       return succeed([
         ...loops.ok.map(({ name, summary, unavailable }) => ({
           value: name,
@@ -242,7 +247,9 @@ function offers<P>(ports: SessionCommandPorts<P>): Readonly<Record<string, Offer
           ...(name === current ? { current: true as const } : {}),
           ...(unavailable === undefined ? {} : { unavailable }),
         })),
-        current === OFFICIAL_LOOP_NAME ? { ...official, current: true as const } : official,
+        ...officials.map(official =>
+          official.value === current ? { ...official, current: true as const } : official,
+        ),
       ])
     },
     async effort(asker, signal) {
