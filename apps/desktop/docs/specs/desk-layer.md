@@ -2,7 +2,7 @@
 
 本文是[桌面应用的规格](../../SPEC.md)的一部分：形被拿出窗口时画在哪：桌面层的三方分工、租约、一幕、交接与窗口。
 
-[桌面层](../../../../.meta_harness/design/ubiquitous_language/terms/interaction-and-dispatch.md#ul-desk-layer--桌面层--desk-layer)是主窗口之外的一块画面，形被拿出窗口时画在它里面。产品行为见[产品正文「把形拿出窗口」](../../../../.meta_harness/design/product/desktop-application/design.md#把形拿出窗口)。这一版只在 macOS 上有；别的系统与浏览器里，形拿得起，出不了页面。
+[桌面层](../../../../.meta_harness/design/ubiquitous_language/terms/interaction-and-dispatch.md#ul-desk-layer--桌面层--desk-layer)是主窗口之外的一块画面，形被拿出窗口时画在它里面。产品行为见[产品正文「把形拿出窗口」](../../../../.meta_harness/design/product/desktop-application/design.md#把形拿出窗口)。它只在 macOS 上有；别的系统与浏览器里，形拿得起，出不了页面。
 
 三方各管一件事：
 
