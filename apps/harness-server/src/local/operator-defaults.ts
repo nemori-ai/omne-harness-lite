@@ -738,7 +738,13 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       'session-diagnostics-access',
       { diagnosticsKinds: [...LOCAL_DIAGNOSTICS_KINDS], ...LOCAL_DIAGNOSTICS_LIMITS },
     ],
-    ['server-entry', { listenPort: settings.port }],
+    [
+      'server-entry',
+      {
+        listenPort: settings.port,
+        callerTokenKeyFile: path.join(locations.storageRoot, 'caller-token.key'),
+      },
+    ],
   ]
   return {
     ops: local.map(([id, config]) => ({

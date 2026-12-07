@@ -49,6 +49,7 @@ async function world() {
     access: {
       registry,
       identity: testIdentity().port,
+      callerTokens: testIdentity().tokens,
       graceMs: GRACE_MS,
       frameQueueBytes: FRAME_QUEUE_BYTES,
       availabilityBacklog: AVAILABILITY_BACKLOG,

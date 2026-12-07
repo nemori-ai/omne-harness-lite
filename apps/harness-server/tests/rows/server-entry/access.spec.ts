@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import type { AccessIdentity } from '@omne-harness/access-cordis-contract'
+import type { AccessIdentity, CallerTokens } from '@omne-harness/access-cordis-contract'
 import { createCapturingTelemetry } from '@omne-harness/telemetry-contract/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineProtocol } from '@omne-harness/public-contract'
@@ -79,6 +79,11 @@ const NO_IDENTITY: AccessIdentity = {
   actFor: async () => ({ outcome: 'basis-unavailable' }),
   resumeLogin: async () => ({ outcome: 'basis-unavailable' }),
   reportAccess: async () => {},
+}
+
+const NO_TOKENS: CallerTokens = {
+  keep: async () => ({ outcome: 'basis-unavailable' }),
+  identify: async () => ({ outcome: 'basis-unavailable' }),
 }
 
 const SNAPSHOT = {
@@ -163,7 +168,7 @@ describe('server-entry row: the access it gives the entry', () => {
     ])
   })
 
-  it('gives the entry the identity port the row built', () => {
+  it('gives the entry the identity and caller token ports the row built', () => {
     const port: AccessIdentity = {
       identifyLogin: async () => ({ outcome: 'denied' }),
       actFor: async () => ({ outcome: 'denied' }),
@@ -173,15 +178,23 @@ describe('server-entry row: the access it gives the entry', () => {
     const root = new Context()
     holdRunTime(root, hostTime())
     new DynamisService(root)
-    const { identity } = entryAccess(root, createCapturingTelemetry().port, port)
+    const { identity, callerTokens } = entryAccess(
+      root,
+      createCapturingTelemetry().port,
+      port,
+      NO_TOKENS,
+    )
     expect(identity).toBe(port)
+    expect(callerTokens).toBe(NO_TOKENS)
   })
 
   it('gives the entry a clock, and the clock schedules and cancels on the time source it adapts', () => {
     const root = new Context()
     holdRunTime(root, hostTime())
     new DynamisService(root)
-    expect(entryAccess(root, createCapturingTelemetry().port, NO_IDENTITY).clock).toBeDefined()
+    expect(
+      entryAccess(root, createCapturingTelemetry().port, NO_IDENTITY, NO_TOKENS).clock,
+    ).toBeDefined()
     const time = simulatedTime()
     const clock = accessClockOf(time.source)
     const ran: string[] = []
@@ -199,7 +212,7 @@ describe('server-entry row: the access it gives the entry', () => {
     const root = new Context()
     holdRunTime(root, hostTime())
     await root.plugin(DynamisService)
-    const { registry } = entryAccess(root, capture.port, NO_IDENTITY)
+    const { registry } = entryAccess(root, capture.port, NO_IDENTITY, NO_TOKENS)
     registry.subscribe(() => {
       throw new Error('listener')
     })

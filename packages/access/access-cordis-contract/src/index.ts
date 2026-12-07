@@ -20,5 +20,18 @@ export type {
   PrincipalFor,
   ProtocolKey,
 } from './contribution.ts'
-export type { CredentialedCall, InProcessAnswer, InProcessCall, NotExecuted } from './calls.ts'
-export type { AccessIdentity, ActForResult, IdentityFailure, LoginResult } from './identity.ts'
+export type {
+  CallerToKeep,
+  CredentialedCall,
+  InProcessAnswer,
+  InProcessCall,
+  NotExecuted,
+} from './calls.ts'
+export type {
+  AccessIdentity,
+  ActForResult,
+  CallerTokens,
+  IdentityFailure,
+  KeptCaller,
+  LoginResult,
+} from './identity.ts'

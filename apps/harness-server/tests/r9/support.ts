@@ -600,7 +600,10 @@ export function operatorLayer(options: {
       {
         kind: 'replace',
         id: 'server-entry',
-        config: { listenPort: options.port },
+        config: {
+          listenPort: options.port,
+          callerTokenKeyFile: join(options.storageRoot, 'caller-token.key'),
+        },
       },
       {
         kind: 'replace',

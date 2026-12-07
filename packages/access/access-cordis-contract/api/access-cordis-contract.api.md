@@ -12,6 +12,8 @@
 - `AnswerOf` · `contribution.d.ts`
 - `BodyOf` · `contribution.d.ts`
 - `CallContext` · `contribution.d.ts`
+- `CallerToKeep` · `calls.d.ts`
+- `CallerTokens` · `identity.d.ts`
 - `ChangeAdmission` · `change-observation.d.ts`
 - `ChangeListener` · `change-observation.d.ts`
 - `ChangeObservationInput` · `change-observation.d.ts`
@@ -22,6 +24,7 @@
 - `IdentityFailure` · `identity.d.ts`
 - `InProcessAnswer` · `calls.d.ts`
 - `InProcessCall` · `calls.d.ts`
+- `KeptCaller` · `identity.d.ts`
 - `LoginIdentity` · `contribution.d.ts`
 - `LoginResult` · `identity.d.ts`
 - `NotExecuted` · `calls.d.ts`
@@ -62,9 +65,13 @@ export type CredentialedCall = Readonly<{
     protocol: ProtocolKey;
     operation: string;
     body: unknown;
-    proof: string;
+    token: string;
     tenant: string;
     id: string;
+}>;
+export type CallerToKeep = Readonly<{
+    principal: unknown;
+    tenant: string;
 }>;
 export type NotExecuted = 'not-mounted' | 'not-offered' | 'conflict' | 'unavailable';
 export type InProcessAnswer = Readonly<{
@@ -160,7 +167,8 @@ export {};
 ```ts
 import { Service, type Context, type Plugin } from '@deepseek-ai/cordis';
 import type { ProtocolContract } from '@omne-harness/public-contract';
-import type { CredentialedCall, InProcessAnswer, InProcessCall } from './calls.ts';
+import type { CallerToKeep, CredentialedCall, InProcessAnswer, InProcessCall } from './calls.ts';
+import type { KeptCaller } from './identity.ts';
 import type { AccessContribution } from './contribution.ts';
 export declare abstract class AccessRegistryService extends Service {
     static readonly provide = "accessRegistry";
@@ -178,6 +186,7 @@ export declare abstract class ProtocolCallsService extends Service {
     static readonly provide = "protocolCalls";
     constructor(ctx: Context);
     abstract call(input: CredentialedCall): Promise<InProcessAnswer>;
+    abstract keep(input: CallerToKeep): Promise<KeptCaller>;
 }
 export declare const protocolCallsKey = "protocolCalls";
 declare module '@deepseek-ai/cordis' {
@@ -208,6 +217,10 @@ export type LoginResult = {
     readonly outcome: 'identified';
     readonly login: LoginIdentity;
 } | IdentityFailure;
+export type KeptCaller = {
+    readonly outcome: 'kept';
+    readonly token: string;
+} | IdentityFailure;
 export type ActForResult = {
     readonly outcome: 'issued';
     readonly principal: Principal;
@@ -218,6 +231,10 @@ export type AccessIdentity = {
     readonly resumeLogin: (login: string, tenant: string) => Promise<LoginResult>;
     readonly reportAccess: (login: LoginIdentity) => Promise<void>;
 };
+export type CallerTokens = {
+    readonly keep: (principal: unknown, tenant: string) => Promise<KeptCaller>;
+    readonly identify: (token: string, tenant: string) => Promise<LoginResult>;
+};
 ```
 
 ## 声明文件 `index.d.ts`
@@ -225,6 +242,6 @@ export type AccessIdentity = {
 ```ts
 export { createChangeObservation, type ChangeAdmission, type ChangeListener, type ChangeObservationInput, } from './change-observation.ts';
 export type { AccessContribution, AnswerOf, BodyOf, CallContext, EndOf, FrameOf, FrameSource, LoginIdentity, ObservationContext, OpenOf, OperationHandler, Principal, PrincipalFor, ProtocolKey, } from './contribution.ts';
-export type { CredentialedCall, InProcessAnswer, InProcessCall, NotExecuted } from './calls.ts';
-export type { AccessIdentity, ActForResult, IdentityFailure, LoginResult } from './identity.ts';
+export type { CallerToKeep, CredentialedCall, InProcessAnswer, InProcessCall, NotExecuted, } from './calls.ts';
+export type { AccessIdentity, ActForResult, CallerTokens, IdentityFailure, KeptCaller, LoginResult, } from './identity.ts';
 ```

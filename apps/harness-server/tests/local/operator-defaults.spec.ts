@@ -395,7 +395,10 @@ describe('localOperatorLayer over the bundled distribution', () => {
   })
 
   it('lists the Run frame, the tool messages and why a session froze in the history, and uses the settings port', () => {
-    expect(configOf(layer, 'server-entry')).toEqual({ listenPort: 8965 })
+    expect(configOf(layer, 'server-entry')).toEqual({
+      listenPort: 8965,
+      callerTokenKeyFile: `${input('linux').locations.storageRoot}/caller-token.key`,
+    })
     expect(LOCAL_HISTORY_KINDS).toEqual(
       expect.arrayContaining([
         'run.started',
