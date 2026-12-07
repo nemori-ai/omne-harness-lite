@@ -298,3 +298,138 @@ describe('a unit a worker saw pending work of and does not hold', () => {
     expect(adopted).toHaveLength(2)
   })
 })
+
+describe('the front door, case by case', () => {
+  const both = [
+    { role: 'worker', slot: 1 },
+    { role: 'worker', slot: 2 },
+  ] as const
+  const withRetry = [...routes, { address: 'session/v1/retry-run', field: 'session' }]
+  const TENANT = {
+    organization: 'org_1agv4vfym4e07zx6k6nt7md0nr',
+    account: 'acc_znvan1y6t8hz4rr91pmkan1cx4',
+  }
+  const post = (url: string, path: string, body: unknown) =>
+    fetch(`${url}/api/${path}`, { method: 'POST', body: JSON.stringify(body) })
+
+  async function standing(up: readonly number[], told: Readonly<Record<string, unknown>> = {}) {
+    root = sharedRoot()
+    const seen: string[] = []
+    const written: Record<string, unknown>[] = []
+    const said: string[] = []
+    for (const slot of up)
+      await workerAt(root, slot, () => {
+        seen.push(`worker-${String(slot)}`)
+        return { status: 200, text: `served by ${String(slot)}` }
+      })
+    const live = new Set(up)
+    const front = new Front({
+      stateRoot: root,
+      slots: both,
+      live: slot => live.has(slot),
+      write: record => written.push(record as Record<string, unknown>),
+      stderr: line => said.push(line),
+    })
+    for (const { slot } of both)
+      front.announced(
+        { role: 'worker', slot },
+        { announce: 'routes', routes: withRetry, owner: `worker-${String(slot)}`, ...told },
+      )
+    const { url } = await door(front)
+    return { front, url, seen, written, said, live }
+  }
+
+  it('pauses a unit whose holders fell three times, tells the client why, and takes it up again on a retry', async () => {
+    const { front, url, seen, written, said } = await standing([1, 2])
+    expect((await post(url, 'session/v1/send-input', { session: 'ses_p' })).status).toBe(200)
+    expect((await post(url, 'session/v1/send-input', { session: 'ses_q' })).status).toBe(200)
+    expect(seen).toEqual(['worker-1', 'worker-2'])
+    for (let fall = 0; fall < 3; fall += 1) {
+      front.fell(1)
+      front.announced(
+        { role: 'worker', slot: 1 },
+        { announce: 'routes', routes: withRetry, owner: 'worker-1' },
+      )
+      if (fall < 2)
+        expect((await post(url, 'session/v1/send-input', { session: 'ses_p' })).status).toBe(200)
+    }
+    expect(written.filter(record => record['kind'] === 'unit-poisoned')).toEqual([
+      { kind: 'unit-poisoned', unit: '/ses_p', falls: 3, withinMs: 600_000 },
+    ])
+    const paused = await post(url, 'session/v1/send-input', { session: 'ses_p' })
+    expect(paused.status).toBe(503)
+    expect(paused.headers.get('content-type')).toBe('application/json')
+    expect(await paused.json()).toEqual({
+      outcome: 'paused',
+      reason: 'the unit stopped its workers too many times; retry-run resumes it',
+    })
+    expect(said).toContain('daemon: the unit is paused after its holders fell too often')
+    expect((await post(url, 'session/v1/send-input', { session: 'ses_q' })).status).toBe(200)
+    expect((await post(url, 'session/v1/retry-run', { session: 'ses_p' })).status).toBe(200)
+    expect((await post(url, 'session/v1/send-input', { session: 'ses_p' })).status).toBe(200)
+  })
+
+  it('sends a request that names no unit to the live workers in turn', async () => {
+    const { url, seen } = await standing([1, 2])
+    for (let asked = 0; asked < 4; asked += 1)
+      expect((await post(url, 'other/v1/anything', { any: asked })).status).toBe(200)
+    expect(seen).toEqual(['worker-2', 'worker-1', 'worker-2', 'worker-1'])
+  })
+
+  it('sends a request that names no unit only to a worker that runs', async () => {
+    const { url, seen } = await standing([2])
+    for (let asked = 0; asked < 3; asked += 1)
+      expect((await post(url, 'other/v1/anything', { any: asked })).status).toBe(200)
+    expect(seen).toEqual(['worker-2', 'worker-2', 'worker-2'])
+  })
+
+  it('answers 503 and says so when no worker runs', async () => {
+    const { url, said } = await standing([])
+    expect((await post(url, 'other/v1/anything', {})).status).toBe(503)
+    expect(said).toEqual(['daemon: no worker takes this request'])
+  })
+
+  it('answers 502 and says so when the worker it sent to does not answer', async () => {
+    const { url, said, live } = await standing([])
+    live.add(1)
+    expect((await post(url, 'session/v1/send-input', { session: 'ses_x' })).status).toBe(502)
+    expect(said).toEqual(['daemon: the worker did not answer'])
+  })
+
+  it('refuses a body over the cap before any worker sees it, and takes the largest cap a worker told', async () => {
+    const { front, url, seen } = await standing([1, 2])
+    const over = 'x'.repeat((1 << 20) + 1)
+    expect((await post(url, 'other/v1/anything', { over })).status).toBe(413)
+    expect(seen).toEqual([])
+    for (const maxBytes of [3 << 20, 2 << 20, -1, 1.5, 'much'])
+      front.announced({ role: 'worker', slot: 1 }, { announce: 'routes', routes, maxBytes })
+    expect((await post(url, 'other/v1/anything', { over })).status).toBe(200)
+    expect((await post(url, 'other/v1/anything', { over: over.repeat(3) })).status).toBe(413)
+  })
+
+  it('takes routes only from a worker, and only the entries that name a field', async () => {
+    const { front, url, written } = await standing([1, 2])
+    const other = [{ address: 'other/v1/anything', field: 'session', tenantField: 'tenant' }]
+    front.announced({ role: 'storage' }, { announce: 'routes', routes: other })
+    front.announced({ role: 'worker' }, { announce: 'routes', routes: other })
+    front.announced({ role: 'worker', slot: 2 }, { announce: 'routes', routes: 'none' })
+    front.announced({ role: 'worker', slot: 2 }, { announce: 'else', routes: other })
+    await post(url, 'other/v1/anything', {
+      session: 'ses_r',
+      tenant: TENANT,
+    })
+    expect(written).toEqual([])
+    const mixed = [null, 'text', { address: 'other/v1/nothing' }, ...other]
+    front.announced({ role: 'worker', slot: 2 }, { announce: 'routes', routes: mixed })
+    await post(url, 'other/v1/nothing', { session: 'ses_r' })
+    expect(written).toEqual([])
+    await post(url, 'other/v1/anything', {
+      session: 'ses_r',
+      tenant: TENANT,
+    })
+    expect(written).toHaveLength(1)
+    expect(written[0]).toMatchObject({ kind: 'route', slot: 1, epoch: 1 })
+    expect(String(written[0]?.['unit'])).toMatch(/\/ses_r$/)
+    expect(String(written[0]?.['unit'])).not.toBe('/ses_r')
+  })
+})
