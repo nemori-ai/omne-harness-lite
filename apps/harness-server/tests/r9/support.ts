@@ -203,7 +203,7 @@ export function modelRowsOperatorConfig(options: {
       maxQueueResidenceMs: 10_000,
       checkIntervalMs: 100,
     },
-    initial: { maxRecords: 1024, maxBindings: 4, maxCallsPerBinding: 1024 },
+    initial: { maxBindings: 4 },
     sendStage: {
       maxRetainedAttempts: 16,
       materialization: { maxRecords: 16 },

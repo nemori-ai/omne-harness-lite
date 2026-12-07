@@ -22,11 +22,7 @@ const jsonLimits = z.strictObject({
 
 export const modelRecordsAppConfig = z
   .object({
-    initial: z.strictObject({
-      maxRecords: count,
-      maxBindings: count,
-      maxCallsPerBinding: count,
-    }),
+    initial: z.strictObject({ maxBindings: count }),
     sendStage: z.strictObject({
       maxRetainedAttempts: count,
       materialization: z.strictObject({ maxRecords: count }),

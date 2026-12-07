@@ -423,7 +423,10 @@ export class ModelSteps<P, B extends ContentBlock> {
     const { failure } = admitted
     if (failure.kind === 'unavailable' || failure.kind === 'stale-instance') {
       this.acceptance.delete(pending.action)
-      const diagnostic = failure.kind === 'unavailable' ? failure.diagnostic : 'stale instance'
+      const diagnostic =
+        failure.kind === 'unavailable'
+          ? `${failure.dependency}: ${failure.diagnostic}`
+          : 'stale instance'
       return this.host.unless({ kind: 'unavailable', owner: '@omne-harness/model', diagnostic })
     }
     if (failure.kind !== 'denied' && failure.kind !== 'invalid' && failure.kind !== 'unsupported')

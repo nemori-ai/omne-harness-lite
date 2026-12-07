@@ -14,7 +14,7 @@ type Continuity = Parameters<ReturnType<typeof createModelInitialExecution>['con
 function claimed() {
   const f = fixture()
   const run = createModelInitialRun<typeof f.principal>({
-    limits: { maxRecords: 8, maxBindings: 2, maxCallsPerBinding: 2 },
+    limits: { maxBindings: 2 },
     checkOriginRead: () => ({ ok: undefined }),
   })
   const memory = new MemoryState(f.options)
@@ -144,7 +144,7 @@ it('refuses to bind a first execution when the stored call already names one or 
   }
 })
 
-it('bounds first bindings per channel and keeps refusing once the binding closed', async () => {
+it('binds every first call a channel prepares and keeps refusing once the binding closed', async () => {
   const t = claimed()
   const calls = [t.f.admit.call, ...['two', 'three'].map(s => `mcall_${s}`)]
   const channel = unbox(t.initial.openHost({ instance: instance() }))
@@ -157,9 +157,7 @@ it('bounds first bindings per channel and keeps refusing once the binding closed
     unbox(await t.commands.admit(admit))
     results.push(await channel.prepare({ ...t.access, call: admit.call }))
   }
-  expect(results[0]).toHaveProperty('ok')
-  expect(results[1]).toHaveProperty('ok')
-  expect(results[2]).toMatchObject({ failure: { diagnostic: 'call-capacity' } })
+  for (const result of results) expect(result).toHaveProperty('ok')
   channel.close()
   expect(await channel.prepare(t.access)).toEqual({
     failure: { kind: 'denied', action: 'execution-channel' },

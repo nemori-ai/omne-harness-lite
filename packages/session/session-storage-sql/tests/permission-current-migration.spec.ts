@@ -213,7 +213,7 @@ describe('permission relation migration from the original event log', () => {
     ])
   })
 
-  it('rejects an unknown event interpreter instead of treating it as no assignments', async () => {
+  it('rejects an event of another session-log revision instead of treating it as no assignments', async () => {
     const w = await beforeMigration()
     const row = rowsOf(
       w.port,
@@ -222,7 +222,7 @@ describe('permission relation migration from the original event log', () => {
     const entry = readEntryText(packed(row['entry']))
     const altered = writeEntryText({
       ...entry,
-      schema: { ...entry.schema, digest: 'sha256:' + 'f'.repeat(64) },
+      schema: { ...entry.schema, revision: '4' },
     })
     w.port.execute('UPDATE sl_entry SET entry = ? WHERE position = ?', [
       packText(altered),

@@ -22,6 +22,7 @@ import type {
   DefinitionMappings,
   DefinitionReading,
 } from './definition-mappings.ts'
+import { servedNone, type ServedDefinitions } from './served-definitions.ts'
 import { residentReferencesOf, type MappingTable } from './table.ts'
 
 export const DEFINITION_CATEGORY = 'AgentDefinition'
@@ -34,6 +35,7 @@ export type DefinitionReadingInput = Readonly<{
   custom: CustomDefaults | undefined
   /** The layers of the asker for the definition category; undefined while they cannot be read. */
   layers(asker: DefinitionAsker): Promise<AssetLayers | undefined>
+  served: ServedDefinitions
 }>
 
 const absent = (reason: string): DefinitionLookup => ({ kind: 'absent', reason })
@@ -124,8 +126,7 @@ export function createDefinitionReading(input: DefinitionReadingInput): Definiti
     async adopted(asker, candidate) {
       const official = table.mappings.byCandidate(candidate)
       if (official !== undefined) return officialOf(table, official)
-      if (candidate.owner !== HELD_DEFINITION_OWNER)
-        return absent('the candidate is not a definition adoption of this deployment')
+      if (candidate.owner !== HELD_DEFINITION_OWNER) return servedOf(input.served, candidate)
       if (inWorkspace(candidate.revision) && asker.turn === undefined)
         return unavailable('a definition of a workspace is read in the turn that adopted it')
       const layers = await input.layers(asker)
@@ -135,15 +136,30 @@ export function createDefinitionReading(input: DefinitionReadingInput): Definiti
   }
 }
 
-/** The reading of a deployment that keeps no assets of tenants: the table alone. */
+/** The reading of a deployment that keeps no assets of tenants and no state: the table alone. */
 export const tableReading = (table: MappingTable): DefinitionReading =>
-  createDefinitionReading({ table, custom: undefined, layers: async () => undefined })
+  createDefinitionReading({
+    table,
+    custom: undefined,
+    layers: async () => undefined,
+    served: servedNone,
+  })
 
 /** The table with the reading over it alone: what a deployment without tenant assets gives. */
 export const tableMappings = (table: MappingTable): DefinitionMappings & DefinitionReading => ({
   ...table.mappings,
   ...tableReading(table),
 })
+
+async function servedOf(served: ServedDefinitions, candidate: Adoption): Promise<DefinitionLookup> {
+  const read = await served.read(candidate)
+  if (read.kind === 'unavailable') return unavailable(read.diagnostic)
+  if (read.kind === 'never')
+    return absent(
+      'the candidate is not a definition adoption of this deployment, nor of one it served before',
+    )
+  return officialOf(read.table, read.entry)
+}
 
 function officialOf(table: MappingTable, entry: DefinitionMappingEntry): DefinitionLookup {
   const side = table.agentSide(entry.candidate)
