@@ -43,7 +43,7 @@ export function provenanceOf(
   inputs: readonly AcceptedInput[],
   admitted: ReadonlyMap<string, Admitted>,
   calls: WorkSnapshot['backgroundCalls'],
-  live: string | null,
+  live: readonly string[],
 ): Outcome<readonly InputProvenance[], Failure> {
   const provenance: InputProvenance[] = []
   for (const { id } of inputs) {
@@ -55,7 +55,7 @@ export function provenanceOf(
       call?.ended === undefined
         ? {}
         : { background: { call: call.producer.call, ended: call.ended } }
-    if (source !== live || said === undefined) {
+    if (!live.includes(source) || said === undefined) {
       provenance.push({ source, ...background })
       continue
     }
@@ -77,7 +77,7 @@ const through = (entries: ReachQuestion['entries'], producer: 'tool' | 'model'):
 export function reachOf(
   snapshot: WorkSnapshot | null,
   question: ReachQuestion,
-  sources: Readonly<{ background: InputSourceName; live: InputSourceName | null }>,
+  sources: Readonly<{ background: InputSourceName; live: readonly InputSourceName[] }>,
 ): Outcome<SourceReachAnswer, Failure> {
   if (snapshot === null) return fail(unreadable('the session holds no work state'))
   const judged = judgeSourceReach({

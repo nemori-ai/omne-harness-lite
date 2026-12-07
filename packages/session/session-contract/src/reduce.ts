@@ -23,6 +23,7 @@ import {
 import type { CommittedBatch, ReduceResult } from './judgments.ts'
 import { advanceEntriesProgress, applyExtended } from './reduce-extended.ts'
 import { pruneInputLists } from './background-outcome.ts'
+import { foldsInto } from './live-fold.ts'
 import { hasUnansweredCalls, trackCalls } from './run-closure.ts'
 import { scopeBinding } from './decide-management.ts'
 import { batchEvidence } from './batch-evidence.ts'
@@ -139,8 +140,11 @@ function applyMessage(
 // The inputs delivered since the last reply of the model: a reply ends the tail.
 function trackDeliveredTail(draft: Draft, entry: SessionEntry): void {
   if (entry.kind === 'message.assistant') delete draft.deliveredTail
-  if (entry.kind === 'message.delivered')
+  if (entry.kind === 'message.delivered') {
     draft.deliveredTail = [...(draft.deliveredTail ?? []), entry.input]
+    if (draft.liveFrames !== undefined)
+      draft.liveFrames = draft.liveFrames.filter(item => item.input !== entry.input)
+  }
 }
 
 function applyIntakeRouted(
@@ -157,6 +161,8 @@ function applyIntakeRouted(
     draft.uncountedInputs = [...(draft.uncountedInputs ?? []), entry.input]
   if (entry.after === true && entry.run !== null)
     draft.deferredInputs = [...(draft.deferredInputs ?? []), { input: entry.input, run: entry.run }]
+  if (entry.frame !== undefined && foldsInto(entry.frame))
+    draft.liveFrames = [...(draft.liveFrames ?? []), { input: entry.input, frame: entry.frame }]
   if (!entry.source.wakes) {
     draft.quietInputs = [...(draft.quietInputs ?? []), entry.input]
     return null

@@ -390,6 +390,12 @@ async function admittedBy(
 const plainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+const liveSources = (derived: SessionDerivedInputs | undefined) =>
+  (['live-call', 'live-trace'] as const).flatMap(kind => {
+    const name = derived?.admission(kind)?.declaration.name
+    return name === undefined ? [] : [name]
+  })
+
 /** What the journal of one session asks of that session's log, read from the store. */
 export function sqlSessionReads<B extends Booked>(
   { storage, derived }: Readonly<{ storage: SqlStorage; derived?: SessionDerivedInputs }>,
@@ -403,7 +409,7 @@ export function sqlSessionReads<B extends Booked>(
       const sources = await admittedBy(storage, domain.ok, book, inputs)
       if ('failure' in sources) return sources
       const work = await ask.snapshotOf(book, domain.ok)
-      const live = derived?.admission('live-call')?.declaration.name ?? null
+      const live = liveSources(derived)
       return 'failure' in work
         ? work
         : provenanceOf(inputs, sources.ok, work.ok?.backgroundCalls, live)
@@ -414,7 +420,7 @@ export function sqlSessionReads<B extends Booked>(
       const work = await ask.snapshotOf(book, domain.ok)
       if ('failure' in work) return work
       const background = derived?.admission('background-outcome')?.declaration.name
-      const live = derived?.admission('live-call')?.declaration.name ?? null
+      const live = liveSources(derived)
       return background === undefined
         ? fail(unreadable('no source of background outcomes is registered now'))
         : reachOf(work.ok, question, { background, live })

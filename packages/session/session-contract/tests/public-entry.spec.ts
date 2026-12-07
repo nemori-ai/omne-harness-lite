@@ -74,6 +74,7 @@ it('exports exactly the declared root runtime surface', () => {
     'expectedHolds',
     'expectedRevision',
     'foldInputFate',
+    'foldLive',
     'forkPointAtEnd',
     'forkPointBefore',
     'forkPointText',
