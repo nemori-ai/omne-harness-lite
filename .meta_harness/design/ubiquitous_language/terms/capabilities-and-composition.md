@@ -332,12 +332,11 @@
 
 > **中**：一份 [Agent Loop](agent-runtime-loop.md#ul-agent-loop--agent-loop--agent-loop) 的**资产**：一张[环图](agent-runtime-loop.md#ul-loop-graph--环图--loop-graph)、一句说明，
 > 加上它声明的 [Loop 拓展点](agent-runtime-loop.md#ul-loop-extension-point--loop-拓展点--loop-extension-point)。
-> **发布出不可变的版本**；一个会话选了它，之后开始的每一次 [Agent 执行](agent-runtime-loop.md#ul-agent-execution--agent-执行--agent-execution)在开始时钉住当时的那一版；引起一轮的输入指名了它时，那一轮的执行同样钉住。
+> **发布出不可变的版本**；一个会话选了它，之后开始的每一次 [Agent 执行](agent-runtime-loop.md#ul-agent-execution--agent-执行--agent-execution)在开始时钉住当时的那一版。
 >
 > **EN**: An **asset** that holds one agent loop: a loop graph, a one-line summary, and the loop
 > extension points it declares. **It is published as immutable versions**; once a session
 > selects it, each agent execution that starts afterwards pins the version current at its start.
-> When the input that starts a run names it, the execution of that run pins it in the same way.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
 - **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 11）；负责人 2026-11-26、2026-11-28、2026-12-02
@@ -359,7 +358,7 @@
 > immutable versions**; each launch pins the version current at that moment.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
-- **出处**：[元能力：存下来再用](../../product/meta-capabilities/design.md#存下来再用)（rev 25）
+- **出处**：[元能力：存下来再用](../../product/meta-capabilities/design.md#存下来再用)（rev 26）
 - **别混**：**不是[环定义](#ul-loop-definition--环定义--loop-definition)**——它不被会话选，也不声明拓展点；
   它的环图里没有对话那一组节点，也没有[到人的节点](agent-runtime-loop.md#ul-person-node--到人的节点--person-node)
 - **注意**：当场交出去跑的一张图与存下来的这一份是同一种数据，差别只在有没有人持有它
@@ -948,7 +947,7 @@
 > **EN**: The actions an agent can recognize and attempt in a session. It has two sources: resident entries placed in the context, which are a record fixed at the adoption point and only grow within a session; and entries discoverable through the access entry point, computed from the subject's facts at that moment and never stored as a set. A resident entry becomes unavailable, and keeps its identity, when its definition changes or it is disabled, unloaded or revoked. An attempt is not execution authorization; an unavailable entry returns its reason through a stand-in.
 
 - **形态**：视图
-- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 16） · [元能力 Tools()](../../product/meta-capabilities/design.md#meta-tools)（rev 25） · [PF-004 §4 动作空间](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#动作空间) · [§6.3 三类变化背后只有一条判据](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#三类变化背后只有一条判据系统提示词的成分会不会变) · [§6.5](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#65-权限变化动作空间不变)（rev 20）
+- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 16） · [元能力 Tools()](../../product/meta-capabilities/design.md#meta-tools)（rev 26） · [PF-004 §4 动作空间](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#动作空间) · [§6.3 三类变化背后只有一条判据](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#三类变化背后只有一条判据系统提示词的成分会不会变) · [§6.5](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#65-权限变化动作空间不变)（rev 20）
 - **别混**：能力身份可见不等于定义内容、实现绑定或可执行集合不变；也不要求每次提示词包含全部已知能力。能发现的那部分就是[工具条目](reach-and-availability.md#ul-tool-entry--工具条目--tool-entry)与此刻合法可用的 Skill，主体此刻没有使用资格的不出现。
 - **注意**：封存的 PF-004 把它写成「由合法纳入会话的能力条目投影、整体单调增加」。现行产品里只有常驻那部分是这样，见 [C-79](../conflicts.md#c-79能发现的范围与会话已知能力)。
 
@@ -978,7 +977,7 @@
 > necessarily resident, and can be neither disabled nor replaced.**
 
 - **形态**：对象
-- **出处**：[元能力：meta](../../product/meta-capabilities/design.md#使用者与范围)（rev 25） · [meta 与常驻的关系](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 25）
+- **出处**：[元能力：meta](../../product/meta-capabilities/design.md#使用者与范围)（rev 26） · [meta 与常驻的关系](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 26）
 - **⚠️ 注意 ①**：**「不可禁用」说的是那扇门，不是门后的每一条命令。**
   [权限照常作用在命令这一级](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)——
   **一条命令可以被关掉，而那扇门关不掉**。
@@ -1016,7 +1015,7 @@
 > resident budget is **on entry points, not on individual actions**.
 
 - **形态**：视图
-- **出处**：[PF-006 §4 槽位](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#槽位)（rev 24） · [元能力：产品规则](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 25）
+- **出处**：[PF-006 §4 槽位](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#槽位)（rev 24） · [元能力：产品规则](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 26）
 - **别混**：**裸写「槽位」不作数**——它专指系统提示词里的那种占位
 - **注意**：**不占槽位不等于不在[动作空间](#ul-action-space--动作空间--action-space)里**——见[三层正交](reach-and-availability.md#三层正交这是本卷的地基)
 

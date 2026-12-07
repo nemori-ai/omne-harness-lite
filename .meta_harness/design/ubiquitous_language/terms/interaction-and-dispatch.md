@@ -30,7 +30,7 @@
 
 - **控制边界**：派发者可显式撤回 spawn／delegate 的工作；父 Run 停止不自动停止子会话执行，报告结束派发而不决定子 Run 终态。只有[承载会话](#ul-carrier-session--承载会话--carrier-session)例外：它那一轮被取消时，它派出去的、还在跑的节点一并停下。
 - **形态**：过程
-- **出处**：[元能力：派发有三种模式](../../product/meta-capabilities/design.md#三种派发模式)（rev 25）
+- **出处**：[元能力：派发有三种模式](../../product/meta-capabilities/design.md#三种派发模式)（rev 26）
 - **注意 ①**：**两处分水岭，各自只有一条。**`spawn` 与 `delegate` 只差
   「**它带着什么开始干活**」——**一个带副本加交代，一个只带交代**；
   `spawn`/`delegate` 与 `handoff` 只差
@@ -63,7 +63,7 @@
 
 - **形态**：属性
 - **出处**：[元能力：三种派发模式](../../product/meta-capabilities/design.md#三种派发模式) ·
-  [元能力：一次报告与后续消息](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 25）
+  [元能力：一次报告与后续消息](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 26）
 - **别混 ①**：与「**派发出去的 agent**」不是一回事——**后者含 `handoff`，它不含**。
   [agent 间通信](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)对两者一视同仁
 - **别混 ②**：**与 [agent 类型](capabilities-and-composition.md#ul-agent-type--agent-类型--agent-type)不是一回事**——
@@ -94,7 +94,7 @@
 
 - **归档边界**：接收会话归档期间拒绝新的消息，告知发送方；既有执行的迟到结果和账不丢失，也不作为新任务入队。
 - **形态**：规则
-- **出处**：[元能力：双向通信与消息失败](../../product/meta-capabilities/design.md#双向通信与消息失败)（rev 25）
+- **出处**：[元能力：双向通信与消息失败](../../product/meta-capabilities/design.md#双向通信与消息失败)（rev 26）
 - **注意 ①**：**「没有归档」就是通路存在的条件**——一个会话已被归档的 agent，不是「暂时联系不上」，是这条通路不存在了。
   **没有删除会话的概念，也就没有「会话结束」这回事**
 - **注意 ②**：**发不出去时要说清是哪一条不满足**：对方不存在或不在本租户（两者答同一句）、对方已归档、发给了自己、此刻不许。
@@ -122,7 +122,7 @@
 > **a report comes once**, messages any number of times.
 
 - **形态**：对象
-- **出处**：[元能力：报告与消息是两样东西](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 25）
+- **出处**：[元能力：报告与消息是两样东西](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 26）
 - **⚠️ 它终结的是这次派发，不是那个会话。**[子 agent](#ul-subagent--子-agent--subagent) 交回报告之后，
   它的会话不会因此归档，也不据此认定子 Run 终态；后续消息仍须满足[当前通信准入](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)。
   **不点破这一条，就会被做成「报告一到就把那个会话收掉」——而且不报错**
@@ -146,7 +146,7 @@
 > dispatching tool call.**
 
 - **形态**：对象
-- **出处**：[元能力：Agents 派发与通信](../../product/meta-capabilities/design.md#agents-派发与通信)（rev 25）
+- **出处**：[元能力：Agents 派发与通信](../../product/meta-capabilities/design.md#agents-派发与通信)（rev 26）
 - **身份靠什么**：受理时定下的派发标识；建出的会话的身份由它派生，所以重做认回同一个会话
 - **怎么生怎么灭**：受理即生；`spawn`、`delegate` 以报告成立、失败或撤回了结，`handoff` 以会话建成或建不成了结。了结之后仍读得到
 - **别混 ①**：**不是[子会话](agent-runtime-loop.md#ul-child-session--子会话--child-session)**。派发了结了，那个会话照旧在
@@ -163,7 +163,7 @@
 > person; both a person and the launching agent can interrupt it.
 
 - **形态**：过程
-- **出处**：[元能力：DynamicWorkflow 动态工作流](../../product/meta-capabilities/design.md#dynamicworkflow-动态工作流)（rev 25）；负责人 2026-12-02
+- **出处**：[元能力：DynamicWorkflow 动态工作流](../../product/meta-capabilities/design.md#dynamicworkflow-动态工作流)（rev 26）；负责人 2026-12-02
 - **别混 ①**：**不是这个会话换上的环**——发起它的会话照旧用自己的环
 - **别混 ②**：**不是 Code 的程序**——程序编排工具调用，前台一口气跑完；动态工作流还能派 agent，在后台跑，进程丢了接着走
 - **注意 ①**：每一次留下一个[承载会话](#ul-carrier-session--承载会话--carrier-session)与一条[派发记录](#ul-dispatch-record--派发记录--dispatch-record)，那两样才是有身份的东西
@@ -182,7 +182,7 @@
 > told and returned.
 
 - **形态**：变体（父：[子会话](agent-runtime-loop.md#ul-child-session--子会话--child-session)）
-- **出处**：[元能力：谁在跑它，人怎样看](../../product/meta-capabilities/design.md#谁在跑它人怎样看)（rev 25）；负责人 2026-12-02
+- **出处**：[元能力：谁在跑它，人怎样看](../../product/meta-capabilities/design.md#谁在跑它人怎样看)（rev 26）；负责人 2026-12-02
 - **别混**：**不是 agent 节点的子会话**——图里一个派 agent 的节点另有它自己的子会话，在承载会话的下一层
 - **注意 ①**：它在会话树里占一层
 - **注意 ②**：它的那一轮被取消时，它派出去的、还在跑的节点一并停下。别的会话被取消时不替子会话取消
@@ -370,7 +370,7 @@
 > own**. **Several questions may be asked at once.**
 
 - **形态**：过程
-- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 25）
+- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 26）
 - **别混**：与系统发起的放行卡片**问的不是一类事**——
   **问询要的是信息或选择，答复交回 agent 接着想；放行卡片问的是许不许，答复交授权的拥有者，不经 agent**。
   agent 不拿问询向人要授权：人在问询里答的话不产生任何许可
@@ -392,7 +392,7 @@
 > is needed the system raises the release card.
 
 - **形态**：过程
-- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 25）
+- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 26）
 - **别混**：agent 主动问人的只有[问询](#ul-inquiry--问询--inquiry)，它不产生许可
 
 ### UL-session-authorization-context · 会话授权上下文 · Session Authorization Context
@@ -410,7 +410,7 @@
 > the session's run mode.
 
 - **形态**：对象
-- **出处**：[元能力：会话授权上下文](../../product/meta-capabilities/design.md#会话授权上下文)（rev 25）
+- **出处**：[元能力：会话授权上下文](../../product/meta-capabilities/design.md#会话授权上下文)（rev 26）
 - **注意 ①**：**流水里的每一笔是一次[授权表达](#ul-authorization-expression--授权表达--authorization-expression)**，
   **三个维度**——**来源**（结构化：界面上对着条目操作 / **语义化：用嘴说**）、
   **方向**（给出 / 撤回）、**作用域**（这一次 / 本会话 / **全局，即本租户下未来所有会话**）。
@@ -451,7 +451,7 @@
 > that the setting is effective.
 
 - **形态**：对象
-- **出处**：[元能力：一笔授权表达有三个维度](../../product/meta-capabilities/design.md#会话授权上下文)（rev 25）
+- **出处**：[元能力：一笔授权表达有三个维度](../../product/meta-capabilities/design.md#会话授权上下文)（rev 26）
 - **别混**：**不是[会话授权上下文](#ul-session-authorization-context--会话授权上下文--session-authorization-context)**——
   那是流水**整份**，这是流水里的**一笔**
 - **注意 ①**：**撤回也是一笔**——**不是把先前那笔擦掉**，是往后再记一笔
@@ -478,7 +478,7 @@
 > and no other domain copies it.
 
 - **形态**：属性
-- **出处**：[元能力：动作放行与环境准入](../../product/meta-capabilities/design.md#动作放行与环境准入)（rev 25）
+- **出处**：[元能力：动作放行与环境准入](../../product/meta-capabilities/design.md#动作放行与环境准入)（rev 26）
 - **别混**：**不是[放行详情](#ul-release-detail--放行详情--release-detail)**——
   放行详情讲这次调用要做什么，写给人看；授权引用讲这次放行凭什么，记在放行判断的记录里
 - **别混**：**不是一次工具调用的引用**——调用引用点名一次调用，授权引用点名一份授权；
@@ -1724,17 +1724,17 @@
 ### UL-live-call · 通话 · Live Call
 
 > **中**：**人和一个会话的 agent 用声音实时说话的一段**：从接通到收场，两边可以同时说。
-> 它由一次 `live` 类型的模型调用承载，属于引起它的那一轮；同一个会话同一时刻至多一通。
+> 它由一次 `live` 类型的模型调用承载，发生在会话把环换成通话的环的那一轮里；同一个会话同一时刻至多一通。
 >
 > **EN**: **A stretch in which a person and the agent of one session talk by voice in real
 > time**, from connection to its end; both sides may speak at once. One model call of kind
-> `live` carries it, and it belongs to the run that opened it. A session has at most one at a time.
+> `live` carries it, in the run the session makes after it selects the loop for calls. A session has at most one at a time.
 
 - **形态**：对象
 - **出处**：[通话：在任何会话里通话](../../product/live/design.md#在任何会话里通话) · [通话里办事](../../product/live/design.md#通话里办事)（rev 1）
-- **别混**：**不是会话的一种模式**。会话没有「通话模式」：通话只是其中一轮在做的事，打完电话接着打字的还是同一个会话。
+- **别混**：**不是另一个会话，也不是会话的一个状态字段**。打电话时会话换的是它选的环；打完电话接着打字的还是同一个会话、同一份日志。
   也不是[一次模型调用](execution-and-outcome.md#ul-model-call--一次模型调用--model-call)的一份回复：它进行中两边一直在送内容，没有「完整的一份回复」。
-  **也不是和另一个对象说话**：通话里和人说话的仍是这个会话的 agent，`live` 类型的模型在前面实时应答，会话的模型在后面读着完整的历史。
+  **也不是和另一个对象说话**：人面对的仍是这个会话，`live` 类型的模型在前面实时应答，[通话后台会话](#ul-live-back-session--通话后台会话--live-back-session)在后面办事。
 - **注意**：通话的声音不保存；留在会话里的是说过的话的文字。
 
 ### UL-call-leg · 接听 · Call Leg
@@ -1752,15 +1752,43 @@
 
 ### UL-live-delegation · 通话委托 · Live Delegation
 
-> **中**：**通话中，`live` 类型的模型把一件它凭手里的上下文答不了或办不了的事交给这个会话的 agent 去答、去办的一次交出**。
-> 每一件有自己的编号；agent 的答复点名这个编号交回通话。
+> **中**：**通话中，`live` 类型的模型把一件它凭手里的上下文答不了或办不了的事交出来的一次交出**。
+> 每一件有自己的编号；通话的前台把它交给[通话后台会话](#ul-live-back-session--通话后台会话--live-back-session)，答复点名这个编号交回通话。
 >
 > **EN**: **One handing-over, during a live call, of something that the `live` model cannot
-> answer or do with the context it holds, to the agent of the session.** Each has its own identifier, and the
-> agent's answer goes back into the call under that identifier.
+> answer or do with the context it holds.** Each has its own identifier. The front of the call gives it to
+> the live back session, and the answer goes back into the call under that identifier.
 
 - **形态**：对象
 - **出处**：[通话：通话里办事](../../product/live/design.md#通话里办事)（rev 1）
-- **别混**：**不是 [agent 派发](#ul-agent-dispatch--agent-派发--agent-dispatch)的 `delegate` 模式**。派发把事交给另一个会话的 agent；通话委托不建会话，办事的就是这个会话自己的 agent。
+- **别混**：**不是 [agent 派发](#ul-agent-dispatch--agent-派发--agent-dispatch)的 `delegate` 模式**。派发建一个会话；通话委托是 `live` 类型的模型发出的一件事，不建会话，交给整通通话唯一的那个后台会话。
+
+### UL-live-back-session · 通话后台会话 · Live Back Session
+
+> **中**：**一通[通话](#ul-live-call--通话--live-call)里办事的那个子会话**：会话换成通话时从它此刻分叉派出，
+> 沿用换成通话之前的 Agent 定义、环、模型与推理强度；整通通话只有一个；挂断之后它留着，是这个会话的一个子会话。
+>
+> **EN**: **The child session that does the work of one live call.** It is forked from the
+> session at the moment the session changes to a call, with the agent definition, loop, model
+> and reasoning effort the session had before. A call has exactly one. After the call ends it
+> stays as a child session of that session.
+
+- **形态**：属性
+- **出处**：[通话：通话里办事](../../product/live/design.md#通话里办事)（rev 1）
+- **别混**：**不是通话的拥有者，也不是人面对的那个会话**。人面对的会话只有一个；它在后面办事，自己的工具调用与推理记在自己的日志里。
+
+### UL-live-intake-source · 通话输入来源 · Live Intake Source
+
+> **中**：**往一通开着的[通话](#ul-live-call--通话--live-call)里添内容的一项登记**：通话开着且人开了它时，它按自己的节奏交条目，
+> 每条有给通话前台的文字与可缺的原件。例：共享屏幕，文字是这一屏的描述，原件是截图。
+>
+> **EN**: **A registered item that adds content to an open live call.** While the call is open
+> and the person has turned it on, it gives entries at its own pace; each entry has text for
+> the front of the call and may have an original. Example: screen sharing, where the text
+> describes the screen and the original is the screenshot.
+
+- **形态**：对象
+- **出处**：[通话：通话的输入来源](../../product/live/design.md#通话的输入来源)（rev 1）
+- **别混**：**不是[输入来源](#ul-input-source--输入来源--input-source)的一个变体**：它交来的条目经 Live 成为会话的输入，那条输入的输入来源是 Live 登记的同一个。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

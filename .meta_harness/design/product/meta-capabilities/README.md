@@ -2,7 +2,7 @@
 id: PD-meta-capabilities
 title: 元能力入口
 status: accepted
-revision: 25
+revision: 26
 relations:
   supersedes: []
   depends-on: []

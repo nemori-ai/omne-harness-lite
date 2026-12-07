@@ -533,9 +533,11 @@
 | [UL-sender-view](terms/interaction-and-dispatch.md#ul-sender-view--发送方所见--sender-view) | 发送方所见 | Sender View | 提交时随输入带上的识别结果；受理侧再认，不等就整条不受理 |
 | [UL-shell-action](terms/interaction-and-dispatch.md#ul-shell-action--外壳动作--shell-action) | 外壳动作 | Shell Action | 客户端动作表里按名字登记的一件事；键、面板、按钮只引用名字；裸写「动作」不作术语 |
 | [UL-key-binding](terms/interaction-and-dispatch.md#ul-key-binding--键位绑定--key-binding) | 键位绑定 | Key Binding | 「哪一层、哪个键、哪个外壳动作」；缺省随应用，改动跟账号 |
-| [UL-live-call](terms/interaction-and-dispatch.md#ul-live-call--通话--live-call) | 通话 | Live Call | 人和一个会话的 agent 用声音实时说话的一段，由一次 `live` 类型的模型调用承载，属于引起它的那一轮；**不是会话的一种模式** |
+| [UL-live-call](terms/interaction-and-dispatch.md#ul-live-call--通话--live-call) | 通话 | Live Call | 人和一个会话的 agent 用声音实时说话的一段，由一次 `live` 类型的模型调用承载，发生在会话把环换成通话的环的那一轮里；**不是另一个会话** |
 | [UL-call-leg](terms/interaction-and-dispatch.md#ul-call-leg--接听--call-leg) | 接听 | Call Leg | 一台设备对一通通话的一次接入；只在运行期存在；它没了设备就收线，**通话的结局不由它定** |
-| [UL-live-delegation](terms/interaction-and-dispatch.md#ul-live-delegation--通话委托--live-delegation) | 通话委托 | Live Delegation | 通话中 `live` 类型的模型把一件它凭手里的上下文答不了或办不了的事交给这个会话的 agent 去答、去办的一次交出，带编号；**不是派发的 `delegate` 模式** |
+| [UL-live-delegation](terms/interaction-and-dispatch.md#ul-live-delegation--通话委托--live-delegation) | 通话委托 | Live Delegation | 通话中 `live` 类型的模型把一件它凭手里的上下文答不了或办不了的事交出来的一次交出，带编号，由前台交给通话后台会话；**不是派发的 `delegate` 模式** |
+| [UL-live-back-session](terms/interaction-and-dispatch.md#ul-live-back-session--通话后台会话--live-back-session) | 通话后台会话 | Live Back Session | 一通通话里办事的那个子会话：换成通话时分叉派出，沿用之前的定义、环、模型与推理强度，整通只有一个，挂断后留着 |
+| [UL-live-intake-source](terms/interaction-and-dispatch.md#ul-live-intake-source--通话输入来源--live-intake-source) | 通话输入来源 | Live Intake Source | 往一通开着的通话里添内容的一项登记，每条有给前台的文字与可缺的原件；例：共享屏幕 |
 
 ## [记录与上下文](terms/record-and-context.md)
 
