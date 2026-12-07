@@ -11,6 +11,7 @@ import {
   createDispatchAuthority,
   definitionsOf,
   lateCopies,
+  lateDefaultModels,
   lateSessions,
   lateWaits,
   modelChoicesOf,
@@ -414,6 +415,7 @@ describe('the ports the contributing rows mount', () => {
       copies: null,
       reports: null,
       turns: null,
+      defaultModels: null,
     }
     const sessions = lateSessions(holder)
     expect(await sessions.row(T, S)).toEqual({ kind: 'unavailable' })
@@ -427,6 +429,28 @@ describe('the ports the contributing rows mount', () => {
     expect(sessions.sessionOf(T, D)).toMatch(/^[0-9a-f]{64}$/u)
   })
 
+  it('cannot read the default model of a definition while the row that knows Session is not started, and asks it when it is (C104)', async () => {
+    const holder: DispatchHolder = {
+      sessions: null,
+      waits: null,
+      copies: null,
+      reports: null,
+      turns: null,
+      defaultModels: null,
+    }
+    const defaults = lateDefaultModels(holder)
+    expect(await defaults(A, 'coding', S)).toEqual(undefined)
+    const asked: unknown[] = []
+    holder.defaultModels = async (...input) => {
+      asked.push(input)
+      return 'gpt-default'
+    }
+    expect(await defaults(A, 'coding', S)).toEqual('gpt-default')
+    expect(asked).toEqual([[A, 'coding', S]])
+    holder.defaultModels = null
+    expect(await defaults(A, 'coding', S)).toEqual(undefined)
+  })
+
   it('reads the mounted port at each call, so a row that comes and goes is seen', async () => {
     const holder: DispatchHolder = {
       sessions: null,
@@ -434,6 +458,7 @@ describe('the ports the contributing rows mount', () => {
       copies: null,
       reports: null,
       turns: null,
+      defaultModels: null,
     }
     const sessions = lateSessions(holder)
     const waits = lateWaits(holder)
@@ -460,6 +485,7 @@ describe('the ports the contributing rows mount', () => {
       copies: null,
       reports: null,
       turns: null,
+      defaultModels: null,
     }
     const copies = lateCopies(holder)
     expect(await copies.moment(T, S, 'call-1')).toEqual({ kind: 'unavailable' })

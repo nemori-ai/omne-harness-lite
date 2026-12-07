@@ -12,9 +12,11 @@ import { contextInitialization } from '../../assembly/session-context-initializa
 import {
   definitionMappingsKey,
   mappedDefinitionFor,
+  type DefinitionReading,
 } from '../agent-adoptions/definition-mappings.ts'
+import type { DefaultModels } from '../dispatch/holder.ts'
 import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
-import { lastTurnOf, madeFrom } from '../tenant-assets/turn.ts'
+import { lastTurnOf, madeFrom, type Turn } from '../tenant-assets/turn.ts'
 import { readForkPointOf } from './fork-point.ts'
 
 const OWNER = 'harness-server/dispatch-session'
@@ -22,6 +24,25 @@ const absent = (what: string): { failure: SessionFailure } => ({
   failure: { kind: 'unavailable', owner: OWNER, diagnostic: `${what} is not available` },
 })
 const UNAVAILABLE = { kind: 'unavailable' } as const
+
+/** The route a session of this definition starts on when its dispatch names none: what `creationOf` takes from the same mapping. */
+export function defaultModelsOf(
+  mappings: () => Pick<DefinitionReading, 'named'> | undefined,
+  turnOf: (tenant: TenantId, session: SessionId) => Promise<Turn | null | undefined>,
+): DefaultModels {
+  return async (tenant, agent, dispatcher) => {
+    const reading = mappings()
+    const turn = await turnOf(tenant, dispatcher as SessionId)
+    if (reading === undefined || turn === undefined) return undefined
+    const resolved = await mappedDefinitionFor(
+      reading,
+      turn === null ? { tenant } : { tenant, turn },
+      agent,
+    )
+    if (resolved === undefined || resolved === 'unavailable') return undefined
+    return resolved.initialModelSelection?.name ?? null
+  }
+}
 
 export type SessionCallPorts = Readonly<{
   /** The system principal of dispatch: it creates sessions, sends inputs and reads their fate. */
