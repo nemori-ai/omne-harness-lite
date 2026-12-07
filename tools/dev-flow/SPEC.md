@@ -52,7 +52,7 @@ dev-flow 是开发流程工具，不发布。它由四部分组成：
 
 `gate-cli.ts wait` 等待一次 workflow 运行。
 
-- 说明去掉首尾空白后，按 UTF-8 编码的字节数须在 1 到 1024 之间，否则在任何请求之前拒绝。按字节计数依据两次实测，不是 GitHub 文档的承诺：750 个字符、1220 字节的说明被拒，604 字节的说明被接受。
+- 说明去掉首尾空白后，按 UTF-8 编码的字节数须在 1 到 1024 之间，否则在任何请求之前拒绝。按字节计数的依据是实测，不是 GitHub 文档的承诺。
 - `environments` 至少有一个环境名，缺省为 `publish`。仓库取交付配置的 `repository`，`--config` 可以指定另一份配置。
 - 每轮先读运行。`status` 为 `completed` 时返回 `conclusion` 与每轮批准的环境 ID。否则读 `pending_deployments`，把 `current_user_can_approve` 为真且环境名在 `environments` 中的部署在一次 POST 中批准，评论为说明。
 - 每轮按当时的待确认部署判断，不按此前批准过的环境 ID 跳过。然后等待一个间隔。到达时限时以 `unknown` 失败。
