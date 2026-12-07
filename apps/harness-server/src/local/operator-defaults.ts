@@ -22,6 +22,8 @@ export const WORKER_RESTART_LIMIT = { max: 5, withinMs: 10_000 } as const
 export const WORKER_HEARTBEAT = { everyMs: 1_000, unresponsiveMs: 5_000 } as const
 
 export const UNIT_POISON = { max: 3, withinMs: 10 * 60_000 } as const
+/** How long a request waits at the front door for the worker of its unit to come back, and how often it looks. */
+export const UNIT_RETURN = { everyMs: 200, withinMs: 30_000 } as const
 export const STORAGE_RESTART_LIMIT = { max: 3, withinMs: 60_000 } as const
 
 export const WORKER_COUNT_RULE = {
@@ -133,7 +135,6 @@ export const LOCAL_TOKENIZERS = {
   cancellationGraceMs: 1_000,
 } as const
 
-// The limits of decoding tool arguments and reasoning text, and the input margin, of one family.
 const FAMILY = {
   limits: {
     toolArguments: {

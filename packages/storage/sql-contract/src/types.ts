@@ -17,6 +17,9 @@ export type HoldAnswer =
 
 export type HoldDomain = (domain: DomainRef) => Promise<HoldAnswer>
 
+/** The epoch this process holds the domain at now, or nothing: asking claims nothing. */
+export type HeldEpoch = (domain: DomainRef) => number | undefined
+
 export type DomainRef = Readonly<{
   scope: StorageScope
   transactionDomain: string
@@ -422,7 +425,6 @@ export type StorageParticipantCount = Readonly<{
   bytes?: number
 }>
 
-/** Only a provider told to count statements gives these; `plan` is the plan SQLite chose the first time it saw the text. */
 export type StorageStatementCount = Readonly<{
   domain: string
   owner: string

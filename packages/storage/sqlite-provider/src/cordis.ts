@@ -1,6 +1,11 @@
 import { definePlugin, type StandardSchema } from '@omne-harness/kernel-basis/cordis'
 import type { Context } from '@deepseek-ai/cordis'
-import { isOwnerDomain, type HoldDomain, type SqlStorage } from '@omne-harness/sql-contract'
+import {
+  isOwnerDomain,
+  type HeldEpoch,
+  type HoldDomain,
+  type SqlStorage,
+} from '@omne-harness/sql-contract'
 import { StorageService, storageHostKey } from '@omne-harness/sql-contract/cordis'
 import { validateConfig, type SqliteStorageConfig } from './config.ts'
 import { leaseKeyOf } from './leases.ts'
@@ -14,10 +19,12 @@ class SqliteStorageService extends StorageService {
   readonly query: SqlStorage['query']
   readonly read: SqlStorage['read']
   override readonly hold: HoldDomain | undefined = undefined
+  override readonly holding: HeldEpoch | undefined = undefined
 
-  constructor(ctx: Context, storage: SqlStorage, hold?: HoldDomain) {
+  constructor(ctx: Context, storage: SqlStorage, hold?: HoldDomain, holding?: HeldEpoch) {
     super(ctx)
     if (hold !== undefined) this.hold = hold
+    if (holding !== undefined) this.holding = holding
     this.database = storage.database
     this.registerCombination = input => storage.registerCombination(input)
     this.commit = (input, options) => storage.commit(input, options)
@@ -93,6 +100,9 @@ export const SqliteStorageServicePlugin = definePlugin({
       holder === undefined
         ? undefined
         : domain => storage.hold(leaseKeyOf(domain.scope, domain.transactionDomain)),
+      holder === undefined
+        ? undefined
+        : domain => storage.holding(leaseKeyOf(domain.scope, domain.transactionDomain)),
     )
     // The gate an effect passes before it leaves this process asks the storage host of this process:
     // the host has to reach the service, which alone can put on disk what took effect.

@@ -21,6 +21,42 @@ describe('the units the daemon remembers', () => {
     expect(again?.epoch).toBeGreaterThan(first?.epoch ?? 0)
   })
 
+  it('sends a unit whose worker ended back to its own slot, and nowhere else while that slot is down', () => {
+    const table = new RouteTable([1, 2])
+    const first = table.claim('tenant/a/session/1')
+    const home = first?.slot ?? 0
+    const other = home === 1 ? 2 : 1
+    table.fell(home)
+    expect(table.home('tenant/a/session/1')).toBe(home)
+    expect(table.claim('tenant/a/session/1', slot => slot === other)).toBeUndefined()
+    expect(table.of('tenant/a/session/1')).toBeUndefined()
+    const back = table.claim('tenant/a/session/1')
+    expect(back?.slot).toBe(home)
+    expect(table.home('tenant/a/session/1')).toBeUndefined()
+  })
+
+  it('waits for the slot a worker named as the owner when that slot is down', () => {
+    const table = new RouteTable([1, 2])
+    table.claim('tenant/a/session/1', slot => slot === 1)
+    table.belongs('tenant/a/session/1', 2)
+    expect(table.of('tenant/a/session/1')).toBeUndefined()
+    expect(table.home('tenant/a/session/1')).toBe(2)
+    expect(table.claim('tenant/a/session/1', slot => slot === 1)).toBeUndefined()
+    expect(table.claim('tenant/a/session/1')?.slot).toBe(2)
+    table.belongs('tenant/a/session/1', 9)
+    expect(table.of('tenant/a/session/1')?.slot).toBe(2)
+  })
+
+  it('lets the word of a worker end the wait: a unit a worker says it holds has no slot to wait for', () => {
+    const table = new RouteTable([1, 2])
+    const first = table.claim('tenant/a/session/1')
+    const home = first?.slot ?? 0
+    const other = home === 1 ? 2 : 1
+    table.fell(home)
+    expect(table.redirect('tenant/a/session/1', other)?.slot).toBe(other)
+    expect(table.home('tenant/a/session/1')).toBeUndefined()
+  })
+
   it('forgets a unit a worker refused at the epoch it was given, and ignores a late refusal', () => {
     const table = new RouteTable([1, 2])
     const assigned = table.claim('tenant/a/session/1') ?? { slot: 1, epoch: 0 }

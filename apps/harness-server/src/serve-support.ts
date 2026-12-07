@@ -27,7 +27,7 @@ import type {
   ServiceName,
   StopResult,
 } from './types.ts'
-import { isDirectoryRow, pluginRows, type TreeRow } from './types.ts'
+import { pluginRows } from './types.ts'
 import type { RowSpec } from './loader.ts'
 
 type ExecutionHostBinding = ReturnType<typeof createExecutionHostBinding>

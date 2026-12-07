@@ -3,18 +3,9 @@ import { ConfigError } from './config-schema.ts'
 import * as releasePlugins from './cordis.ts'
 import { createHostFilesRuntime, type HostFilesRuntime } from './host-files.ts'
 import { entryHostRows, withEntryRows } from './entry/host-rows.ts'
-import { createExecutionHostBinding, hostFactoryBindings } from './rows/execution-host/index.ts'
-import {
-  createTelemetryBinding,
-  telemetryFactoryBindings,
-  type TelemetryBinding,
-} from './rows/telemetry/index.ts'
-import { checkModelRowConsistency } from './model/consistency.ts'
-import {
-  checkToolsReplyBudget,
-  compileToolResultDisclosure,
-  installToolResultDisclosure,
-} from './model/tool-result-disclosure.ts'
+import { createExecutionHostBinding } from './rows/execution-host/index.ts'
+import { createTelemetryBinding } from './rows/telemetry/index.ts'
+import { installToolResultDisclosure } from './model/tool-result-disclosure.ts'
 import { entryObjects as releaseEntryObjects } from './entry/index.ts'
 import { wayOf, type SwapWay } from '@omne-harness/assembly'
 import { RowSupervisor } from '@omne-harness/assembly-cordis/cordis'
@@ -53,18 +44,17 @@ import {
 } from './loader.ts'
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
 import { externalSection, externalStart, offeredBy, type ExternalStart } from './external-rows.ts'
-import { PLACEHOLDER_SWAP, STUB_EXPORT, s0Profile, serveProfile, type Profile } from './profile.ts'
-import { rowsFor, rowsOf } from './roles.ts'
-import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-bound.ts'
+import { s0Profile, serveProfile } from './profile.ts'
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
 import { PUBLISHER_KEYS_KEY } from './publisher-keys.ts'
 import { inTransit, stopOf, type LoadedRow } from './readiness.ts'
 import { openState } from './state-open.ts'
 import { stampState } from './state-stamp.ts'
 import { disposeWithin, monotonicClock, runShutdown, type RowSupervision } from './shutdown.ts'
-import { hostTime, holdRunTime } from './entry/time.ts'
 import { refusedInstance, type Instance } from './state-instance.ts'
 import type { StateLock } from './state-lock.ts'
+import { holdUnitEvidence, lockEvidence, UnitEvidence } from './contact-evidence.ts'
+import { unitLeases } from './unit-leases.ts'
 import { prepareStartupDirectory, treeDirectoryFile } from './startup-directory.ts'
 import {
   answerDirectoryAsks,
@@ -84,7 +74,6 @@ import type {
   Role,
   ServiceName,
   ShutdownReport,
-  StopResult,
   PluginRow,
   Visibility,
 } from './types.ts'
@@ -420,7 +409,6 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
   })
   let lock: StateLock | undefined
   const lockState = async (rows: readonly TreeRow[]): Promise<string | null> => {
-    // A child of the daemon works on a directory the daemon already holds and stamped.
     if (options.role !== undefined) return null
     const note = (line: string): void => options.stderr(`${SERVE_PREFIX}: ${line}`)
     const opened = await openState(options.stateRoot, rows, note)
@@ -428,12 +416,13 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
     lock = opened.lock
     return null
   }
+  // A worker of a daemon holds no lock on the directory: what it may prove is the units it holds.
+  const units = options.role === 'worker' ? new UnitEvidence() : undefined
   const plugins = withEntryRows(
     options.plugins ?? { ...releasePlugins, ...options.extraPlugins },
     releasePlugins,
-    entryHostRows(() => lock),
+    entryHostRows(units ?? lockEvidence(() => lock)),
   )
-  // A start that came to accept wrote this directory with the formats of this build: the stamp says so.
   const write: RunServeOptions['write'] = record => {
     if (
       options.role === undefined &&
@@ -444,7 +433,7 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
     options.write(record)
   }
   try {
-    return await runServeWithHostFiles({ ...options, plugins, write }, hostFiles, lockState)
+    return await runServeWithHostFiles({ ...options, plugins, write }, hostFiles, lockState, units)
   } finally {
     await hostFiles.close()
     lock?.release()
@@ -669,6 +658,7 @@ async function runServeWithHostFiles(
   options: RunServeOptions,
   hostFiles: HostFilesRuntime,
   lockState: (rows: readonly TreeRow[]) => Promise<string | null>,
+  units?: UnitEvidence,
 ): Promise<ServeResult> {
   const { stderr } = options
   const write = sealedAfterShutdownResult(options.write, stderr)
@@ -718,25 +708,12 @@ async function runServeWithHostFiles(
   implementations = kinds.counts
 
   const trust = trustFor(options.visibility ?? profile.visibility)
-  for (const record of treeRecords(
-    tree,
-    row => trust.describe(row).names,
-    row => kinds.of.get(row) ?? 's0-double',
-    telemetry.describe,
-  ))
-    write(record)
+  announceTree(tree, trust, kinds, telemetry, write)
   const offered = offeredBy([...profile.declarations.values()].map(each => each.declaration))
   const refusedRow = (line: string) => stderr(`${SERVE_PREFIX}: ${line}`)
   const external = await externalStart(tree.rows, rows, offered, { write, refused: refusedRow })
 
-  const modules = options.entryObjects ?? releaseEntryObjects
-  const placeholders = placeholderNames(
-    rows,
-    profile,
-    manifests,
-    new Set(modules.map(module => module.name)),
-  )
-  for (const record of entryObjectRecords(modules, placeholders, trust)) write(record)
+  const entries = announceEntries(options, profile, manifests, rows, trust, write)
 
   const expected = expectedPhases(rows)
   const root = rootOf(options)
@@ -781,14 +758,14 @@ async function runServeWithHostFiles(
   await root.plugin(S0AssemblyLifecycleService, registry)
 
   const env = entryEnvOf(root, trust, options)
+  if (units !== undefined) holdUnitEvidence(root, units)
   const started = await startTree({
     root,
     trust,
     rows,
     external: external.specs,
-    entryObjects: entryObjectsOf(modules, placeholders, env),
+    entryObjects: entryObjectsOf(entries.modules, entries.placeholders, env),
     prepare: () => {
-      // A child of the daemon leaves the directory to the daemon, which prepares it before starting children.
       if (options.role === undefined) prepareStartupDirectory(rows)
     },
     readinessTimeoutMs: options.readinessTimeoutMs,
@@ -803,26 +780,81 @@ async function runServeWithHostFiles(
 
   loaded = started.rows
   mounted = started.external
-  const serving = servingOf({ registry, root, rows, loaded, order: orderNow(), tree, external, options })
-  const served = await serveAndClose(serving, { write, options, probes, shutdown }, {
-    started,
-    barrierCalls,
-    implementations,
+  const serving = servingOf({
+    registry,
+    root,
+    rows,
+    loaded,
+    order: orderNow(),
+    tree,
+    external,
+    options,
   })
+  const served = await serveAndClose(
+    serving,
+    { write, options, probes, shutdown },
+    {
+      started,
+      barrierCalls,
+      implementations,
+    },
+  )
   accepting = served.accepting
   return result(served.exitCode)
 }
 
-function servingOf(given: Readonly<{
-  registry: RowSupervision
-  root: Context
-  rows: readonly RowSpec[]
-  loaded: readonly LoadedRow[]
-  order: ReturnType<typeof rowOrder>
-  tree: ResolvedTree
-  external: ExternalStart
-  options: RunServeOptions
-}>) {
+/** Writes the record of every row this run assembled. */
+function announceTree(
+  tree: ResolvedTree,
+  trust: ReturnType<typeof trustFor>,
+  kinds: ReturnType<typeof implementationCounts>,
+  telemetry: ReturnType<typeof createTelemetryBinding>,
+  write: (record: S0Record) => void,
+): void {
+  for (const record of treeRecords(
+    tree,
+    row => trust.describe(row).names,
+    row => kinds.of.get(row) ?? 's0-double',
+    telemetry.describe,
+  ))
+    write(record)
+}
+
+/** Writes the entry objects and the placeholders the rows know them by. */
+function announceEntries(
+  options: RunServeOptions,
+  profile: ReturnType<typeof serveProfile>,
+  manifests: ReturnType<typeof serveProfile>['stubManifests'],
+  rows: readonly RowSpec[],
+  trust: ReturnType<typeof trustFor>,
+  write: (record: S0Record) => void,
+): Readonly<{
+  modules: Parameters<typeof entryObjectsOf>[0]
+  placeholders: readonly ServiceName[]
+}> {
+  const modules = options.entryObjects ?? releaseEntryObjects
+  const placeholders = placeholderNames(
+    rows,
+    profile,
+    manifests,
+    new Set(modules.map(module => module.name)),
+  )
+  for (const record of entryObjectRecords(modules, placeholders, trust)) write(record)
+  return { modules, placeholders }
+}
+
+function servingOf(
+  given: Readonly<{
+    registry: RowSupervision
+    root: Context
+    rows: readonly RowSpec[]
+    loaded: readonly LoadedRow[]
+    order: ReturnType<typeof rowOrder>
+    tree: ResolvedTree
+    external: ExternalStart
+    options: RunServeOptions
+  }>,
+) {
   return {
     registry: given.registry,
     root: given.root,
@@ -896,6 +928,7 @@ async function serveAndClose(
               sync: scope => host.sync(scope),
               asks: directoryAsks(tree.directoryFile),
               unlink: path => rmSync(path, { force: true }),
+              leases: unitLeases(options),
             })
           },
         }),

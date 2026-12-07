@@ -1,4 +1,3 @@
-/** Which worker a unit is sent to, as the daemon remembers it: a hint with an epoch, not a ruling. */
 export type Assignment = Readonly<{ slot: number; epoch: number }>
 
 /** The daemon's table of units to slots. A lost table costs one more try, never a wrong answer. */
@@ -33,14 +32,14 @@ export class RouteTable {
   claim(unit: string, among: (slot: number) => boolean = () => true): Assignment | undefined {
     const known = this.#units.get(unit)
     if (known !== undefined) return known
-    const live = this.#slots.filter(among)
-    if (live.length === 0) return undefined
-    const fellFrom = this.#fellFrom.get(unit)
-    const spread = live.filter(slot => slot !== fellFrom)
-    const [least] = [...(spread.length === 0 ? live : spread)].sort(
+    // What a unit had under way is in its slot's own domains: it waits for that slot, and goes nowhere else.
+    const home = this.#fellFrom.get(unit)
+    const live = home === undefined ? this.#slots.filter(among) : among(home) ? [home] : []
+    const [least] = [...live].sort(
       (left, right) => this.unitsOf(left) - this.unitsOf(right) || left - right,
     )
     if (least === undefined) return undefined
+    this.#fellFrom.delete(unit)
     this.#epoch += 1
     const assignment = { slot: least, epoch: this.#epoch }
     this.#units.set(unit, assignment)
@@ -57,25 +56,37 @@ export class RouteTable {
     if (!this.#slots.includes(slot)) return false
     this.#epoch = Math.max(this.#epoch, epoch)
     this.#units.set(unit, { slot, epoch })
+    this.#fellFrom.delete(unit)
     return true
   }
 
-  /** A worker says the unit is not its own, at the epoch it was handed: a stale one changes nothing. */
   refused(unit: string, epoch: number): void {
     if (this.#units.get(unit)?.epoch !== epoch) return
     this.#units.delete(unit)
   }
 
-  /** A worker told the daemon who holds the unit: the table takes the new holder, under a new epoch. */
   redirect(unit: string, slot: number): Assignment | undefined {
     if (!this.#slots.includes(slot)) return undefined
     this.#epoch += 1
     const assignment = { slot, epoch: this.#epoch }
     this.#units.set(unit, assignment)
+    this.#fellFrom.delete(unit)
     return assignment
   }
 
-  /** The slot's worker ended: whatever it held is claimed again, at another slot first. */
+  /** A worker said the unit is the worker's of another slot, which does not run now: the unit waits for it. */
+  belongs(unit: string, slot: number): void {
+    if (!this.#slots.includes(slot)) return
+    this.#units.delete(unit)
+    this.#fellFrom.set(unit, slot)
+  }
+
+  /** The slot a unit waits for: its worker fell, and the unit goes back to it once it runs again. */
+  home(unit: string): number | undefined {
+    return this.#fellFrom.get(unit)
+  }
+
+  /** The slot's worker ended: whatever it held is claimed again by the worker that takes the slot. */
   fell(slot: number): void {
     for (const [unit, each] of this.#units) {
       if (each.slot !== slot) continue

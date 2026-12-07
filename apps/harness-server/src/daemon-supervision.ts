@@ -61,6 +61,7 @@ export async function supervise(
   stop: AbortSignal,
   write: (record: S0Record) => void,
   forgot?: (slot: number) => void,
+  returned?: (name: ChildName, accepting: boolean) => void,
 ): Promise<CrashLoop | undefined> {
   const log = new RestartLog(Date.now)
   const asked = new Promise<'stop'>(resolve => {
@@ -94,6 +95,7 @@ export async function supervise(
       pid: children.of(name)?.pid ?? 0,
       accepting: again !== undefined,
     })
+    returned?.(name, again !== undefined)
   }
 }
 

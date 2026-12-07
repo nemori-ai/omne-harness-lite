@@ -298,15 +298,20 @@ describe('the storage service', () => {
     expect(await second.open('tenant-a/domain-a', 'worker-3')).toEqual({ kind: 'opened', epoch: 2 })
   })
 
-  it('gives the next epoch once the holder went away', async () => {
+  it('gives the next epoch to the same owner once the holder went away, and keeps the domain from others', async () => {
     const first = await served()
     const second = await connectStorage(sockets[0] ?? '')
     await first.open('tenant-a/domain-a', 'worker-2')
     first.close()
     for (let tries = 0; tries < 2000; tries += 1) {
-      const answer = await second.open('tenant-a/domain-a', 'worker-3')
+      const answer = await second.open('tenant-a/domain-a', 'worker-2')
       if (answer.kind === 'opened') {
         expect(answer.epoch).toBe(2)
+        expect(await second.open('tenant-a/domain-a', 'worker-3')).toEqual({
+          kind: 'held',
+          epoch: 2,
+          owner: 'worker-2',
+        })
         return
       }
       await new Promise(resolve => setImmediate(resolve))

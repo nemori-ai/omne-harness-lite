@@ -1,4 +1,5 @@
 import { UNIT_GATE_KEY, gateOf } from '../../unit-gate.ts'
+import { bindUnitEvidence, tellingUnheld } from './unit-evidence.ts'
 import { symbols, type Context } from '@deepseek-ai/cordis'
 import type { SystemActionAuthorization } from '@omne-harness/authorization'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
@@ -615,6 +616,12 @@ function directoryReconcilerOf(
   })
 }
 
+function registrable(composite: ReturnType<typeof compositeManifestDigest>, what: string): string {
+  if (composite.kind === 'invalid')
+    throw new Error(`session storage ${what} is not registrable: ${composite.diagnostic}`)
+  return composite.digest
+}
+
 function keepUnitGate(ctx: Context): void {
   const gate = gateOf(ctx.storage)
   if (gate !== undefined) ctx.provide(UNIT_GATE_KEY, gate)
@@ -624,21 +631,18 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   const config: SessionStorageRowConfig = sessionStorageRowConfigSchema.parse(raw)
   const storage: SqlStorage = ctx.storage
   const accessCheck: SessionAccessCheck<unknown> = ctx.sessionAccessCheck
-  const manifest = compositeManifestDigest(storageCatalog())
-  if (manifest.kind === 'invalid')
-    throw new Error(`session storage composite is not registrable: ${manifest.diagnostic}`)
-  const sessionManifest = compositeManifestDigest(storageCatalog(), SESSION_DOMAIN_PARTICIPANTS)
-  if (sessionManifest.kind === 'invalid')
-    throw new Error(
-      `session storage session combination is not registrable: ${sessionManifest.diagnostic}`,
-    )
+  const digest = registrable(compositeManifestDigest(storageCatalog()), 'composite')
+  const sessionDigest = registrable(
+    compositeManifestDigest(storageCatalog(), SESSION_DOMAIN_PARTICIPANTS),
+    'session combination',
+  )
   const combination = {
     combinationVersion: config.combinationVersion,
-    manifestDigest: sessionManifest.digest,
+    manifestDigest: sessionDigest,
   }
   const tenantCombination = {
     combinationVersion: config.combinationVersion,
-    manifestDigest: manifest.digest,
+    manifestDigest: digest,
   }
   let active = true
   const origin = (value: object | undefined): unknown =>
@@ -679,18 +683,17 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   if (!isOpen()) throw new Error('session storage: stopped before publishing services')
   const unregister = registerSessionNotifier(storage, createSessionCommitNotifier(ctx))
   ctx.effect(() => unregister, 'session-storage.notices')
-  const tenantManifest = compositeManifestDigest(storageCatalog(), TENANT_DOMAIN_PARTICIPANTS)
-  if (tenantManifest.kind === 'invalid')
-    throw new Error(
-      `session storage tenant combination is not registrable: ${tenantManifest.diagnostic}`,
-    )
+  const tenantDigest = registrable(
+    compositeManifestDigest(storageCatalog(), TENANT_DOMAIN_PARTICIPANTS),
+    'tenant combination',
+  )
   const behind = new Map<string, readonly [tenant: string, session: string]>()
   const projector = createDirectoryProjector({
     storage,
     domains: directory.lookup,
     combination: {
       combinationVersion: config.combinationVersion,
-      manifestDigest: tenantManifest.digest,
+      manifestDigest: tenantDigest,
     },
     warn: message => ctx.logger('session-storage').warn(message),
     onDisk: tenant => viewGate(ctx, tenant),
@@ -725,19 +728,20 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   const swept = Promise.withResolvers<void>()
   new SessionTransactionsImpl(ctx, {
     ...port,
-    pending: afterFirstSweep(swept.promise, port.pending),
+    pending: afterFirstSweep(swept.promise, tellingUnheld(storage, port.pending)),
   })
   new DelegatedTransactionsImpl(ctx, checked => delegatedView(base, directory, checked))
   new TenantDomainsImpl(ctx, directory.access)
   new TenantDomainLookupImpl(ctx, directory.lookup)
   new SlotDomainLookupImpl(ctx, directory, owners, config.slot)
   const sessionDomains = new SessionDomainLookupImpl(ctx, directory, owners)
+  await bindUnitEvidence(ctx, { storage, slot: config.slot, tenantDomains: directory.lookup })
   const reconciler = directoryReconcilerOf(ctx, {
     storage,
     directory,
     sessionDomains,
     combinationVersion: config.combinationVersion,
-    manifestDigest: tenantManifest.digest,
+    manifestDigest: tenantDigest,
   })
   reconciling.current = reconciler
   ctx.effect(() => () => reconciler.close(), 'session-storage.reconcile')
@@ -757,7 +761,6 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     domains: directory.access,
     sessions: sessionDomains,
   })
-  // A search judges its index by the view of the tenant: what the projector still holds is written first.
   new HistoryLogImpl(ctx, { ...searchLog, settle: () => projector.flushHeld() })
   new SearchCursorsImpl(ctx, createSearchCursorSeal({ signing: lateBoundCursorSigning(ctx) }))
   return {

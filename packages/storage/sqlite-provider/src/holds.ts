@@ -39,6 +39,11 @@ export class Holds {
     this.#epochs.clear()
   }
 
+  /** The epoch this connection holds the domain at now; asking claims nothing. */
+  epochOf(domain: string): number | undefined {
+    return this.#epochs.get(domain)
+  }
+
   /** The domain is held by this connection once it is opened or already its own; opened again is its own. */
   hold(domain: string): Promise<HoldAnswer> {
     const epoch = this.#epochs.get(domain)

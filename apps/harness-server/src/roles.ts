@@ -1,7 +1,6 @@
 import { rolePaths } from './local/platform-paths.ts'
 import type { PluginRow, Role, TreeRow } from './types.ts'
 
-/** The roles a row runs in; a row that names none runs in the worker. */
 export function rowsOf(row: Pick<TreeRow, 'roles'>): readonly Role[] {
   return row.roles ?? ['worker']
 }
@@ -9,6 +8,11 @@ export function rowsOf(row: Pick<TreeRow, 'roles'>): readonly Role[] {
 /** Exactly the rows a process of this role assembles, in the tree's order. */
 export function rowsFor(role: Role, rows: readonly PluginRow[]): PluginRow[] {
   return rows.filter(row => rowsOf(row).includes(role))
+}
+
+/** The name a worker holds its units under: its slot's, so the worker that takes the slot next is the same owner. */
+export function unitOwnerOf(slot: number): string {
+  return `worker-${String(slot + 1)}`
 }
 
 /** The rows one process of this role assembles, with the seams a role moves: the worker's storage
@@ -22,7 +26,7 @@ export function rowsOfRole(
   if (role === 'storage') return rowsFor('storage', rows)
   const workerSocket = rolePaths({ stateRoot, role: 'worker', slot: slot ?? 1 }).socket
   const storageSocket = rolePaths({ stateRoot, role: 'storage' }).socket
-  const holder = `worker-${String((slot ?? 0) + 1)}`
+  const holder = unitOwnerOf(slot ?? 0)
   const picked: PluginRow[] = []
   for (const row of rows) {
     if (role === 'worker' && row.plugin === 'storageRow') {

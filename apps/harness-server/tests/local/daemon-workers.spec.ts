@@ -107,7 +107,11 @@ type Daemon = Readonly<{
   lines: string[]
   stderr: string[]
   all: () => Record_[]
-  waitFor: (test: (r: Record_) => boolean, ms: number) => Promise<Record_ | undefined>
+  waitFor: (
+    test: (r: Record_) => boolean,
+    ms: number,
+    from?: number,
+  ) => Promise<Record_ | undefined>
   closed: Promise<number | null>
 }>
 
@@ -132,14 +136,15 @@ function daemon(env: NodeJS.ProcessEnv, distribution: string): Daemon {
     for (const line of chunk.split('\n')) if (line !== '') stderr.push(line)
   })
   const all = () => records(lines)
-  const waitFor = async (test: (r: Record_) => boolean, ms: number) => {
+  const waitFor = async (test: (r: Record_) => boolean, ms: number, from = 0) => {
     const until = Date.now() + ms
+    const hitAt = () => all().slice(from).find(test)
     while (Date.now() < until) {
-      const hit = all().find(test)
+      const hit = hitAt()
       if (hit !== undefined) return hit
       await new Promise(done => setTimeout(done, 50))
     }
-    return all().find(test)
+    return hitAt()
   }
   const closed = new Promise<number | null>(resolve => child.on('close', code => resolve(code)))
   return { child, lines, stderr, all, waitFor, closed }
@@ -479,7 +484,7 @@ describe('N workers under one daemon', () => {
     expect(await served.closed).toBe(0)
   }, 240_000)
 
-  it('lets a worker claim the session again, at the next epoch, after the worker that held it fell', async () => {
+  it('lets the worker that takes the slot claim the session again, at the next epoch, after its holder fell', async () => {
     const { env, port } = await setUpPort()
     const served = daemon(env, daemonDistribution('adopt', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
@@ -516,29 +521,32 @@ describe('N workers under one daemon', () => {
     })
     const pid = ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === slot)?.['pid']
     expect(pid).toBeTypeOf('number')
+    const from = served.all().length
     process.kill(pid as number, 'SIGKILL')
     expect(
-      await served.waitFor(r => r['kind'] === 'child-restarted' && r['slot'] === slot, 60_000),
+      await served.waitFor(
+        r => r['kind'] === 'child-restarted' && r['slot'] === slot,
+        60_000,
+        from,
+      ),
       served.stderr.join(' | '),
     ).toBeDefined()
-    const before = routes().length
     await omne('send-input', '--session', session, '--text', 'after the fall')
-    expect(await settle(() => routes().length > before, 60_000), JSON.stringify(routes())).toBe(
-      true,
-    )
-    const again = routes().at(-1) ?? {}
-    expect(Number(again['epoch'])).toBeGreaterThan(Number(held['epoch']))
+    const later = () => routes().filter(r => Number(r['epoch']) > Number(held['epoch']))
+    expect(await settle(() => later().length >= 1, 60_000), JSON.stringify(routes())).toBe(true)
+    // The session is its slot's: the worker that took the slot claims it, no other slot does.
+    expect(later().map(r => r['slot'])).toEqual(later().map(() => slot))
     expect(await probe.holderOf(session)).toEqual({
       kind: 'held',
       epoch: 2,
-      owner: `worker-${String(again['slot'])}`,
+      owner: `worker-${String(slot)}`,
     })
     probe.close()
     served.child.stdin?.end()
     expect(await served.closed).toBe(0)
   }, 240_000)
 
-  it('kills a holder that stopped answering, and reassigns its session only after it exited', async () => {
+  it('kills a holder that stopped answering, and gives its session to the next worker of the slot only after it exited', async () => {
     const { env, port } = await setUpPort()
     const served = daemon(env, daemonDistribution('stuck', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
@@ -572,23 +580,26 @@ describe('N workers under one daemon', () => {
     )
     if (!(pid > 0)) throw new Error('no pid of the holder')
     process.kill(pid, 'SIGSTOP')
-    // The daemon must stop sending work to it, kill it, and only then let another slot claim the session.
+    // The daemon must stop sending work to it, kill it, and only then let the slot's next worker claim the session.
     const exited = await served.waitFor(
       r => r['kind'] === 'child-exited' && Number(r['slot']) === slot,
       45_000,
     )
     expect(exited, served.stderr.join(' | ')).toMatchObject({ signal: 'SIGKILL' })
     await omne('send-input', '--session', session, '--text', 'after the stop')
-    expect(
-      await settle(() => routes().at(-1)?.['slot'] !== slot, 60_000),
-      JSON.stringify(routes()),
-    ).toBe(true)
+    const later = () => routes().filter(r => Number(r['epoch']) > Number(held['epoch']))
+    expect(await settle(() => later().length >= 1, 60_000), JSON.stringify(routes())).toBe(true)
+    const all = served.all()
+    const exitedAt = all.findIndex(r => r['kind'] === 'child-exited' && Number(r['slot']) === slot)
+    const claimedAt = all.findIndex(
+      r => r['kind'] === 'route' && Number(r['epoch']) > Number(held['epoch']),
+    )
+    expect(claimedAt).toBeGreaterThan(exitedAt)
     const probe = await storageProbe(stateRoot)
-    const again = routes().at(-1) ?? {}
-    expect(Number(again['epoch'])).toBeGreaterThan(Number(held['epoch']))
+    expect(later().map(r => r['slot'])).toEqual(later().map(() => slot))
     expect(await probe.holderOf(session)).toMatchObject({
       kind: 'held',
-      owner: `worker-${String(again['slot'])}`,
+      owner: `worker-${String(slot)}`,
     })
     probe.close()
     served.child.stdin?.end()
@@ -630,14 +641,17 @@ describe('N workers under one daemon', () => {
       const slot = Number(routes().at(-1)?.['slot'])
       const pid = pids.get(slot)
       if (!(pid !== undefined && pid > 0)) throw new Error('no pid of the holder')
+      const from = served.all().length
       process.kill(pid, 'SIGKILL')
       const again = await served.waitFor(
         r => r['kind'] === 'child-restarted' && Number(r['slot']) === slot,
         60_000,
+        from,
       )
       expect(again, served.stderr.join(' | ')).toBeDefined()
       pids.set(slot, Number(again?.['pid']))
-      if (round < 2) await omne('send-input', '--session', session, '--text', `round ${String(round)}`)
+      if (round < 2)
+        await omne('send-input', '--session', session, '--text', `round ${String(round)}`)
     }
     // The third fall is one too many: the front says so, and no new holder is chosen.
     const before = routes().length
@@ -662,10 +676,9 @@ describe('N workers under one daemon', () => {
       body: JSON.stringify({ tenant, session, controlId: 'retry:test', run: 'a-run' }),
     }).catch(() => undefined)
     await omne('send-input', '--session', session, '--text', 'after the retry')
-    expect(
-      await settle(() => routes().length > before, 60_000),
-      JSON.stringify(routes()),
-    ).toBe(true)
+    expect(await settle(() => routes().length > before, 60_000), JSON.stringify(routes())).toBe(
+      true,
+    )
     expect(served.all().find(r => r['kind'] === 'unit-poisoned')).toEqual(poisoned)
     served.child.stdin?.end()
     expect(await served.closed).toBe(0)

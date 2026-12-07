@@ -30,6 +30,7 @@
 - `FactKey` · `types.d.ts`
 - `FailureCategory` · `types.d.ts`
 - `GroupingDeclaration` · `types.d.ts`
+- `HeldEpoch` · `types.d.ts`
 - `HoldAnswer` · `types.d.ts`
 - `HoldDomain` · `types.d.ts`
 - `IdentityConflictV2` · `types.d.ts`
@@ -170,7 +171,7 @@ export declare function jsonShape(value: JsonValue): Readonly<{
 
 ```ts
 import { Service, type Context } from '@deepseek-ai/cordis';
-import type { HoldDomain, SqlStorage, StorageControl, StorageHost, SessionDomainLookup, TenantDomainLookup, TenantDomains } from './types.ts';
+import type { HeldEpoch, HoldDomain, SqlStorage, StorageControl, StorageHost, SessionDomainLookup, TenantDomainLookup, TenantDomains } from './types.ts';
 export declare abstract class StorageService extends Service implements SqlStorage {
     static readonly provide = "storage";
     constructor(ctx: Context);
@@ -180,6 +181,7 @@ export declare abstract class StorageService extends Service implements SqlStora
     abstract readonly query: SqlStorage['query'];
     abstract readonly read: SqlStorage['read'];
     readonly hold: HoldDomain | undefined;
+    readonly holding: HeldEpoch | undefined;
 }
 export declare const storageKey = "storage";
 export declare abstract class StorageHostService extends Service implements StorageHost {
@@ -510,6 +512,7 @@ export type HoldAnswer = Readonly<{
     diagnostic: string;
 }>;
 export type HoldDomain = (domain: DomainRef) => Promise<HoldAnswer>;
+export type HeldEpoch = (domain: DomainRef) => number | undefined;
 export type DomainRef = Readonly<{
     scope: StorageScope;
     transactionDomain: string;

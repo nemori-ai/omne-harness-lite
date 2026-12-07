@@ -13,8 +13,14 @@ import type { ProtocolContract } from '@omne-harness/public-contract'
 import { AccessCallsProvider, ProtocolCallsProvider } from '@omne-harness/server-entry/cordis'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
 import { OUTBOUND_GATE_KEY, outboundGateOf } from '../../outbound-gate.ts'
-import { announceToParent } from '../../parent-channel.ts'
-import { addressOf, routesOf, unitOf, type RouteDeclaration } from '../../route-request.ts'
+import { announceToParent, answerParent, UNIT_TOPIC } from '../../parent-channel.ts'
+import {
+  addressOf,
+  routesOf,
+  unitNamed,
+  unitOf,
+  type RouteDeclaration,
+} from '../../route-request.ts'
 import { defineRow, type RowHandle } from '../../row.ts'
 import { serverEntryConfig } from './config.ts'
 import { accessIdentityOfCall } from './identity.ts'
@@ -58,6 +64,14 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
     typeof owner === 'string' ? owner : undefined,
   )
   ctx.effect(() => () => entry.stop(), 'server-entry.listener')
+  if (process.send !== undefined) {
+    const adopting = answerParent(UNIT_TOPIC, async (asking, tell) => {
+      const unit = unitNamed(Reflect.get(Object(asking), 'adopt'))
+      const answer = unit === undefined ? undefined : await unitGateOf(ctx)?.hold(unit)
+      if (answer?.kind === 'elsewhere') tell({ kind: 'unit', owner: answer.owner })
+    })
+    ctx.effect(() => () => void adopting.close(), 'server-entry.unit-adoption')
+  }
   return {
     async start() {
       await entry.start()

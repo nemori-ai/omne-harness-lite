@@ -18,7 +18,7 @@ import type {
 } from '@omne-harness/sql-contract'
 import { attachNotices, noticesOf, Notices } from './notices.ts'
 import { Holds, type HoldAnswer, type StorageHolder } from './holds.ts'
-import { Leases, leaseKeyOf, type OpenAnswer } from './leases.ts'
+import { Leases, leaseKeyOf, type LeaseRules, type OpenAnswer } from './leases.ts'
 
 /** What a worker asks of the storage service; the options of `read` and `commit` travel with the call. */
 export type StorageCall =
@@ -99,10 +99,12 @@ export function serveStorage(
     asks?: StorageAsks
     stop?: AbortSignal
     unlink?(path: string): void
+    /** Where the owners of the domains are written down, and which owners the assembly runs. */
+    leases?: LeaseRules
   }>,
 ): Promise<Readonly<{ close(): Promise<void> }>> {
   const sockets = new Set<Socket>()
-  const leases = new Leases()
+  const leases = new Leases(input.leases)
   const holders = new WeakMap<Socket, object>()
   const holderOf = (socket: Socket): object => {
     const known = holders.get(socket)
@@ -252,6 +254,7 @@ export type ServiceStorage = SqlStorage &
     open(domain: string, owner: string): Promise<OpenAnswer>
     release(domain: string): Promise<boolean>
     hold(domain: string): Promise<HoldAnswer>
+    holding(domain: string): number | undefined
     close(): void
   }>
 
@@ -346,9 +349,7 @@ export function connectStorage(
         queueMicrotask(() => {
           try {
             onNotice({ kind: 'resubscribed' })
-          } catch {
-            // The subscriber's own failure.
-          }
+          } catch {}
         })
         return unsubscribe
       },
@@ -390,6 +391,7 @@ export function connectStorage(
       open: (domain: string, owner: string) => holds.open(domain, owner),
       release,
       hold: (domain: string) => holds.hold(domain),
+      holding: (domain: string) => holds.epochOf(domain),
       close: () => {
         closed = true
         live?.destroy()

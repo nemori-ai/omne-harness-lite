@@ -11,7 +11,6 @@ export type RouteDeclaration = Readonly<{ address: string; field: string; tenant
 const NAME = /^[A-Za-z][A-Za-z0-9-]*$/
 const MAJOR = /^v([1-9][0-9]*)$/
 
-/** `<protocol>/v<major>/<name>` of a request path, or nothing when the path names no address. */
 export function addressOf(path: string): string | undefined {
   const segments = (path.split('?')[0] ?? '').split('/')
   if (segments[0] !== '' || segments[1] !== 'api') return undefined
@@ -23,7 +22,7 @@ export function addressOf(path: string): string | undefined {
   return `${protocol}/${version}/${rest.join('/')}`
 }
 
-/** The unit a call belongs to: the route field of its body, under the tenant it acts for. */
+/** The unit a call belongs to: the route field of its body, under the tenant the body names, else the acting tenant. */
 export function routeKeyOf(
   declaration: RouteDeclaration,
   headers: Readonly<Record<string, string | string[] | undefined>>,
@@ -38,9 +37,25 @@ export function routeKeyOf(
   if (typeof parsed !== 'object' || parsed === null) return undefined
   const value: unknown = Reflect.get(parsed, declaration.field)
   if (typeof value !== 'string' || value === '') return undefined
-  const given = headers['omne-acting-tenant']
-  const tenant = typeof given === 'string' ? given.trim().toLowerCase() : ''
-  return `${tenant}/${value}`
+  const field = declaration.tenantField
+  const named: unknown = field === undefined ? undefined : Reflect.get(parsed, field)
+  const tenant = tenantJsonText(named) ?? tenantJsonText(headers['omne-acting-tenant'])
+  return `${tenant ?? ''}/${value}`
+}
+
+/** The tenant text a request names, read the way storage reads it: the body's is JSON, the header's a text. */
+function tenantJsonText(value: unknown): string | undefined {
+  let text: string
+  if (typeof value === 'string') text = value
+  else if (typeof value === 'object' && value !== null) {
+    try {
+      text = JSON.stringify(value)
+    } catch {
+      return undefined
+    }
+  } else return undefined
+  const read = readTenantText(text)
+  return read === undefined ? undefined : encodeTenantText(read)
 }
 
 export function unitOf(
@@ -55,6 +70,15 @@ export function unitOf(
   const named: unknown = field === undefined ? undefined : Reflect.get(body, field)
   const tenant = tenantText(named) ?? tenantText(headers['omne-acting-tenant'])
   return tenant === undefined ? undefined : { tenant, session }
+}
+
+/** The unit a route key names: the inverse of `routeKeyOf`, for a unit the daemon hands over by its key. */
+export function unitNamed(key: unknown): Readonly<{ tenant: string; session: string }> | undefined {
+  if (typeof key !== 'string') return undefined
+  const at = key.lastIndexOf('/')
+  const tenant = at <= 0 ? undefined : tenantText(key.slice(0, at))
+  const session = key.slice(at + 1)
+  return tenant === undefined || session === '' ? undefined : { tenant, session }
 }
 
 function tenantText(value: unknown): string | undefined {
@@ -78,7 +102,6 @@ function namesText(rule: unknown): boolean {
   return typeof kind === 'string' && (STRING_LEAF.has(kind) || kind.startsWith('text'))
 }
 
-/** The top-level body field that names the session, when the rule of a body or an open has one, string-typed. */
 function routeOf(rule: unknown): Readonly<{ field: string; tenantField?: string }> | undefined {
   if (typeof rule !== 'object' || rule === null) return undefined
   // Every variant of a body has to name the session; one that does not could arrive without it.

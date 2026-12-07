@@ -1,21 +1,20 @@
 import { request, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { socketOf } from './daemon-supervision.ts'
-import { UNIT_POISON } from './local/operator-defaults.ts'
+import { UNIT_POISON, UNIT_RETURN } from './local/operator-defaults.ts'
 import { addressOf, routeKeyOf, type RouteDeclaration } from './route-request.ts'
 import { RouteTable } from './route-table.ts'
 import type { S0Record } from './run.ts'
 import type { ChildName } from './workers.ts'
 
-/** The largest body the daemon reads to route a request; the entry of the worker keeps its own limits. */
 export const DEFAULT_ROUTE_BYTES = 1 << 20
 
 export type FrontOptions = Readonly<{
   stateRoot: string
   slots: readonly ChildName[]
-  /** Whether a worker of this slot is running now: its socket answers only while it does. */
   live: (slot: number) => boolean
   write: (record: S0Record) => void
   stderr: (line: string) => void
+  adopt?: (slot: number, unit: string) => void
 }>
 
 /** The daemon's front door: routes every request to the worker that serves its unit, and relays bytes. */
@@ -32,9 +31,9 @@ export class Front {
     this.#table = new RouteTable(options.slots.map(slot => slot.slot as number))
   }
 
-  /** Takes what a worker says it serves: which addresses are routed by a session, and the byte cap. */
   announced(from: ChildName, message: Readonly<Record<string, unknown>>): void {
     if (from.role !== 'worker' || from.slot === undefined) return
+    if (message['announce'] === 'unheld') return this.#unheld(message['units'])
     if (message['announce'] !== 'routes' || !Array.isArray(message['routes'])) return
     const routes: RouteDeclaration[] = []
     for (const entry of message['routes'] as unknown[]) {
@@ -60,6 +59,38 @@ export class Front {
     this.#table.fell(slot)
     this.#declared.delete(slot)
     for (const [owner, each] of this.#owners) if (each === slot) this.#owners.delete(owner)
+  }
+
+  /** A worker saw pending work of units it does not hold: one the table does not know gets a holder. */
+  #unheld(units: unknown): void {
+    if (!Array.isArray(units)) return
+    for (const unit of units)
+      if (typeof unit === 'string' && this.#table.of(unit) === undefined) this.#orphans.add(unit)
+    this.reassign()
+  }
+
+  heldBy(unit: string, owner: string): void {
+    const slot = this.#owners.get(owner)
+    const moved = slot === undefined ? undefined : this.#table.redirect(unit, slot)
+    if (moved === undefined) return
+    this.#options.write({ kind: 'route', unit, ...moved })
+    this.#options.adopt?.(moved.slot, unit)
+  }
+
+  /** Gives every unit a worker reported pending and unheld to a live worker, which takes its work up again:
+   *  a unit whose worker fell goes back to that slot and waits; a unit with nothing pending is not brought back. */
+  reassign(): void {
+    for (const unit of this.#orphans) {
+      if (this.#poisoned.has(unit) || this.#table.of(unit) !== undefined) {
+        this.#orphans.delete(unit)
+        continue
+      }
+      const assignment = this.#table.claim(unit, slot => this.#options.live(slot))
+      if (assignment === undefined) continue
+      this.#orphans.delete(unit)
+      this.#options.write({ kind: 'route', unit, slot: assignment.slot, epoch: assignment.epoch })
+      this.#options.adopt?.(assignment.slot, unit)
+    }
   }
 
   serve(daemon: Server): void {
@@ -109,6 +140,7 @@ export class Front {
     body: Buffer,
     stop: (status: number) => void,
     tries: number,
+    waited = 0,
   ): void {
     const slot = this.#choose({ url: incoming.url ?? '/', headers: incoming.headers, body })
     if (slot === 'poisoned') {
@@ -124,6 +156,16 @@ export class Front {
           connection: 'close',
         })
       outgoing.end(payload)
+      return
+    }
+    if (slot === 'returning') {
+      // The unit's own worker is coming back with what the unit had under way: the request waits for it.
+      if (waited >= UNIT_RETURN.withinMs) return stop(503)
+      const again = setTimeout(
+        () => this.#forward(incoming, outgoing, body, stop, tries, waited + UNIT_RETURN.everyMs),
+        UNIT_RETURN.everyMs,
+      )
+      outgoing.once('close', () => clearTimeout(again))
       return
     }
     if (slot === undefined) {
@@ -154,7 +196,9 @@ export class Front {
           if (unit !== undefined && ownerSlot !== undefined && this.#options.live(ownerSlot)) {
             const moved = this.#table.redirect(unit, ownerSlot)
             if (moved !== undefined) this.#options.write({ kind: 'route', unit, ...moved })
-          } else if (unit !== undefined) this.#table.refused(unit, this.#table.of(unit)?.epoch ?? 0)
+          } else if (unit !== undefined && ownerSlot !== undefined)
+            this.#table.belongs(unit, ownerSlot)
+          else if (unit !== undefined) this.#table.refused(unit, this.#table.of(unit)?.epoch ?? 0)
           return this.#forward(incoming, outgoing, body, stop, tries + 1)
         }
         outgoing.writeHead(answer.statusCode ?? 502, answer.headers)
@@ -162,7 +206,6 @@ export class Front {
         answer.once('end', () => outgoing.end())
       },
     )
-    // A client that leaves is gone for the worker too: an observation gives its place back.
     outgoing.once('close', () => {
       if (!outgoing.writableFinished) forwarded.destroy()
     })
@@ -175,6 +218,7 @@ export class Front {
     forwarded.end(body)
   }
 
+  readonly #orphans = new Set<string>()
   readonly #poison = new Map<string, number[]>()
   readonly #poisoned = new Set<string>()
 
@@ -189,7 +233,12 @@ export class Front {
     }
     this.#poison.delete(unit)
     this.#poisoned.add(unit)
-    this.#options.write({ kind: 'unit-poisoned', unit, falls: kept.length, withinMs: UNIT_POISON.withinMs })
+    this.#options.write({
+      kind: 'unit-poisoned',
+      unit,
+      falls: kept.length,
+      withinMs: UNIT_POISON.withinMs,
+    })
   }
 
   #unitOf(incoming: IncomingMessage, body: Buffer): string | undefined {
@@ -204,7 +253,7 @@ export class Front {
       headers: Record<string, string | string[] | undefined>
       body: Buffer
     }>,
-  ): number | 'poisoned' | undefined {
+  ): number | 'poisoned' | 'returning' | undefined {
     const address = addressOf(given.url)
     const declaration = address === undefined ? undefined : this.#merged().get(address)
     const unit =
@@ -217,7 +266,8 @@ export class Front {
       const before = this.#table.of(unit)
       if (before !== undefined && !this.#options.live(before.slot)) this.#table.fell(before.slot)
       const assignment = this.#table.claim(unit, slot => this.#options.live(slot))
-      if (assignment === undefined) return undefined
+      if (assignment === undefined)
+        return this.#table.home(unit) === undefined ? undefined : 'returning'
       if (before === undefined)
         this.#options.write({
           kind: 'route',

@@ -38,13 +38,74 @@ describe('the leases of transaction domains', () => {
     expect(leases.open(session, 'worker-3', b)).toEqual({ kind: 'opened', epoch: 2 })
   })
 
-  it('releases every domain of a holder that went away', () => {
+  it('keeps the domains of a holder that went away for its owner: another owner is told whose they are', () => {
     const leases = new Leases()
     leases.open(session, 'worker-2', a)
     leases.open('slot-unit-1', 'worker-2', a)
     leases.drop(a)
+    expect(leases.held(session)).toBeUndefined()
+    expect(leases.open(session, 'worker-3', b)).toEqual({
+      kind: 'held',
+      epoch: 1,
+      owner: 'worker-2',
+    })
+    const again = { worker: 'worker-2' }
+    expect(leases.open(session, 'worker-2', again)).toEqual({ kind: 'opened', epoch: 2 })
+    expect(leases.open('slot-unit-1', 'worker-2', again)).toEqual({ kind: 'opened', epoch: 2 })
+  })
+
+  it('gives the domains of an owner the assembly no longer runs to whoever asks next', () => {
+    const leases = new Leases({ serves: owner => owner !== 'worker-2' })
+    leases.open(session, 'worker-2', a)
+    leases.drop(a)
     expect(leases.open(session, 'worker-3', b)).toEqual({ kind: 'opened', epoch: 2 })
-    expect(leases.open('slot-unit-1', 'worker-3', b)).toEqual({ kind: 'opened', epoch: 2 })
+  })
+
+  it('writes the owner down before it gives the lease, and takes it off when the holder lets go', () => {
+    const written: unknown[] = []
+    const leases = new Leases({
+      book: {
+        read: () => new Map(),
+        write: (domain, kept) => written.push([domain, kept]),
+      },
+    })
+    leases.open(session, 'worker-2', a)
+    expect(written).toEqual([[session, { epoch: 1, owner: 'worker-2' }]])
+    leases.open(session, 'worker-3', b)
+    expect(written).toHaveLength(1)
+    leases.close(session, a)
+    expect(written.at(-1)).toEqual([session, { epoch: 1, owner: null }])
+  })
+
+  it('reads what was written down: the owner keeps its domain across a new service, and epochs go on', () => {
+    const kept = new Map([
+      [session, { epoch: 4, owner: 'worker-2' }],
+      ['let-go', { epoch: 9, owner: null }],
+    ])
+    const leases = new Leases({ book: { read: () => kept, write: () => undefined } })
+    expect(leases.open(session, 'worker-3', b)).toEqual({
+      kind: 'held',
+      epoch: 4,
+      owner: 'worker-2',
+    })
+    expect(leases.open(session, 'worker-2', a)).toEqual({ kind: 'opened', epoch: 5 })
+    expect(leases.open('let-go', 'worker-3', b)).toEqual({ kind: 'opened', epoch: 10 })
+  })
+
+  it('gives no lease it could not write down', () => {
+    const leases = new Leases({
+      book: {
+        read: () => new Map(),
+        write: () => {
+          throw new Error('disk full')
+        },
+      },
+    })
+    expect(leases.open(session, 'worker-2', a)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the owner of the domain could not be written down: disk full',
+    })
+    expect(leases.held(session)).toBeUndefined()
   })
 
   it('admits a commit to a leased domain only from its holder, at its epoch', () => {
@@ -57,14 +118,15 @@ describe('the leases of transaction domains', () => {
     expect(leases.admits(session, b, undefined)).toBe(false)
   })
 
-  it('refuses the earlier holder once another one opened the domain', () => {
+  it('refuses the earlier holder once its owner opened the domain again', () => {
     const leases = new Leases()
     leases.open(session, 'worker-2', a)
     leases.drop(a)
-    leases.open(session, 'worker-3', b)
+    const again = { worker: 'worker-2' }
+    leases.open(session, 'worker-2', again)
     expect(leases.admits(session, a, 1)).toBe(false)
     expect(leases.admits(session, a, undefined)).toBe(false)
-    expect(leases.admits(session, b, 2)).toBe(true)
+    expect(leases.admits(session, again, 2)).toBe(true)
   })
 
   it('admits a commit that names no epoch to a domain nobody leased, and refuses one that names an epoch', () => {

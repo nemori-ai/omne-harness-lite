@@ -8,53 +8,82 @@ export type OpenAnswer =
   | Readonly<{ kind: 'held'; epoch: number; owner: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** The domain key two processes contend over: the scope, then the transaction domain. The service keys leases by it. */
 export function leaseKeyOf(scope: StorageScope, transactionDomain: string): string {
   return `${scope.kind === 'tenant' ? scope.tenant : 'system'}/${transactionDomain}`
 }
 
 type Held = Readonly<{ epoch: number; owner: string; holder: object }>
 
-const keyOf = (domain: string): string => domain
+/** What stays of a lease when nobody holds it: the last epoch, and the owner that never let it go. */
+export type KeptLease = Readonly<{ epoch: number; owner: string | null }>
 
-/** The leases of one storage service: a domain is held by one holder, and its epoch is the write generation of that hold. */
+/** Where the owners are written down, so that a new service knows whose each domain is. */
+export type LeaseBook = Readonly<{
+  read(): ReadonlyMap<string, KeptLease>
+  write(domain: string, kept: KeptLease): void
+}>
+
+export type LeaseRules = Readonly<{
+  book?: LeaseBook
+  serves?: (owner: string) => boolean
+}>
+
+/** The leases of one storage service: a domain is held by one holder, and its epoch is that hold's write
+ *  generation. A holder that leaves without letting go leaves the domain to its owner alone. */
 export class Leases {
   readonly #held = new Map<string, Held>()
-  readonly #epochs = new Map<string, number>()
+  readonly #kept: Map<string, KeptLease>
+  readonly #rules: LeaseRules
 
-  open(domain: string, owner: string, holder: object): OpenAnswer {
-    const held = this.#held.get(keyOf(domain))
-    if (held !== undefined)
-      return held.holder === holder
-        ? { kind: 'held', epoch: held.epoch, owner: held.owner }
-        : { kind: 'held', epoch: held.epoch, owner: held.owner }
-    const epoch = (this.#epochs.get(keyOf(domain)) ?? 0) + 1
-    this.#epochs.set(keyOf(domain), epoch)
-    this.#held.set(keyOf(domain), { epoch, owner, holder })
-    return { kind: 'opened', epoch }
+  constructor(rules: LeaseRules = {}) {
+    this.#rules = rules
+    this.#kept = new Map(rules.book?.read() ?? [])
   }
 
-  /** The holder lets go: true when it was its own to let go. */
+  open(domain: string, owner: string, holder: object): OpenAnswer {
+    const held = this.#held.get(domain)
+    if (held !== undefined) return { kind: 'held', epoch: held.epoch, owner: held.owner }
+    const kept = this.#kept.get(domain)
+    const theirs = kept?.owner ?? null
+    if (theirs !== null && theirs !== owner && this.#rules.serves?.(theirs) !== false)
+      return { kind: 'held', epoch: kept?.epoch ?? 0, owner: theirs }
+    const next = { epoch: (kept?.epoch ?? 0) + 1, owner }
+    const failed = this.#write(domain, next)
+    if (failed !== undefined) return { kind: 'unavailable', diagnostic: failed }
+    this.#held.set(domain, { ...next, holder })
+    return { kind: 'opened', epoch: next.epoch }
+  }
+
+  #write(domain: string, kept: KeptLease): string | undefined {
+    try {
+      this.#rules.book?.write(domain, kept)
+    } catch (error) {
+      return `the owner of the domain could not be written down: ${error instanceof Error ? error.message : String(error)}`
+    }
+    this.#kept.set(domain, kept)
+    return undefined
+  }
+
   close(domain: string, holder: object): boolean {
-    const held = this.#held.get(keyOf(domain))
+    const held = this.#held.get(domain)
     if (held === undefined || held.holder !== holder) return false
-    this.#held.delete(keyOf(domain))
+    this.#held.delete(domain)
+    this.#write(domain, { epoch: held.epoch, owner: null })
     return true
   }
 
-  /** The holder's connection went away: every domain it held is free again. */
   drop(holder: object): void {
     for (const [domain, held] of this.#held) if (held.holder === holder) this.#held.delete(domain)
   }
 
   held(domain: string): Lease | undefined {
-    const held = this.#held.get(keyOf(domain))
+    const held = this.#held.get(domain)
     return held === undefined ? undefined : { epoch: held.epoch, owner: held.owner }
   }
 
   /** Whether a commit may land: under a lease only from its holder at its epoch, with no lease only when it names no epoch. */
   admits(domain: string, holder: object, epoch: number | undefined): boolean {
-    const held = this.#held.get(keyOf(domain))
+    const held = this.#held.get(domain)
     if (held === undefined) return epoch === undefined
     return held.holder === holder && (epoch === undefined || epoch === held.epoch)
   }

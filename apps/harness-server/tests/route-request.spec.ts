@@ -5,6 +5,7 @@ import {
   addressOf,
   routeKeyOf,
   routesOf,
+  unitNamed,
   unitOf,
   type RouteDeclaration,
 } from '../src/route-request.ts'
@@ -24,9 +25,11 @@ describe('the address a request names and the unit it belongs to', () => {
   })
 
   it('takes the route field from the body under the acting tenant of the request', () => {
+    const tenantText =
+      '{"organization":"org_1agv4vfym4e07zx6k6nt7md0nr","account":"acc_znvan1y6t8hz4rr91pmkan1cx4"}'
     const body = Buffer.from(JSON.stringify({ session: 'a'.repeat(64), text: 'hi' }))
-    expect(routeKeyOf(declaration, { 'omne-acting-tenant': 'tenant/x' }, body)).toBe(
-      `tenant/x/${'a'.repeat(64)}`,
+    expect(routeKeyOf(declaration, { 'omne-acting-tenant': tenantText }, body)).toBe(
+      `${tenantText}/${'a'.repeat(64)}`,
     )
     expect(routeKeyOf(declaration, {}, body)).toBe(`/${'a'.repeat(64)}`)
   })
@@ -79,6 +82,37 @@ describe('the tenant and session a routed call names', () => {
     ).toBeUndefined()
     expect(unitOf(named({ tenantField: 'tenant' }), {}, { tenant })).toBeUndefined()
     expect(unitOf(declaration, {}, { session: 's-1' })).toBeUndefined()
+  })
+})
+
+describe('the unit a route key names', () => {
+  const text = JSON.stringify({
+    organization: 'org_1agv4vfym4e07zx6k6nt7md0nr',
+    account: 'acc_znvan1y6t8hz4rr91pmkan1cx4',
+  })
+
+  it('is the unit the worker holds for a request under that key', () => {
+    const body = { session: 's-1' }
+    const headers = { 'omne-acting-tenant': text }
+    const key = routeKeyOf(declaration, headers, Buffer.from(JSON.stringify(body)))
+    expect(key).toBe(`${text}/s-1`)
+    expect(unitNamed(key)).toEqual(unitOf(declaration, headers, body))
+    expect(unitNamed(key)).toEqual({ tenant: text, session: 's-1' })
+  })
+
+  it('takes the tenant the body names, the way the worker holds the unit', () => {
+    const routed: RouteDeclaration = { ...declaration, tenantField: 'tenant' }
+    const body = { session: 's-1', tenant: JSON.parse(text) as unknown }
+    const key = routeKeyOf(routed, {}, Buffer.from(JSON.stringify(body)))
+    expect(key).toBe(`${text}/s-1`)
+    expect(unitNamed(key)).toEqual({ tenant: text, session: 's-1' })
+  })
+
+  it('names nothing when the key carries no tenant, no session, or is not a key', () => {
+    expect(unitNamed('/s-1')).toBeUndefined()
+    expect(unitNamed(`${text}/`)).toBeUndefined()
+    expect(unitNamed('not a tenant/s-1')).toBeUndefined()
+    expect(unitNamed(undefined)).toBeUndefined()
   })
 })
 

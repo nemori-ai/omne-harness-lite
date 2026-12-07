@@ -119,7 +119,7 @@
 - `serve` 的一次运行在配置解析与跨行核对通过之后、树的任何部分运行之前，取得状态目录上的独占锁，保持到运行结束。锁是操作系统持有的文件锁：一步取得，进程无论怎样结束都由系统释放，不涉及时间戳、进程号与残留文件。另一个进程持有同一个状态目录时，退出 2 并说明目录在用；目录放不下锁时，退出 2。
 - 持有这把锁就证明：在同一份记录上工作过的更早的进程都已结束，它们的实例与驱动也随之结束。发行自己的 Agent 宿主行、Tool 记录行凭它判断一个实例失联，Model 宿主行凭它判断一个调用失联，所以重启之后，上一个进程留下的在途工作可以被接手（[Agent 的接手](../../packages/agent/SPEC.md#接手)、[Model 的那一问](../../packages/model/SPEC.md#活体失联与那一问)、[Tool 的收场](../../packages/tool/SPEC.md#活体失联与收场)）。
 - 证据在每次判断时现取锁：锁没有持有，就没有证据，什么都不判为失联。调用方给了自己的插件表时，它自己的这几行没有这份证明，也什么都不判为失联。
-- 这把锁是租约的退化情形：持有者活着就不过期，持有者一死就失效。多宿主部署换成带期限的租约时，换的是证据的来源，领域一侧不变。
+- 这把锁是租约的退化情形：持有者活着就不过期，持有者一死就失效。多宿主部署换成带期限的租约时，换的是证据的来源，领域一侧不变。`daemon` 形态的工作进程不拿这把锁，它的证据是它持有的单元，见[装配形态](docs/specs/assembly-profiles.md)。
 
 ### 两种装配形态
 
@@ -597,4 +597,4 @@
 | HS-69 | `daemon` 形态下 daemon 不在了，它的子进程随之退出 | daemon 被杀之后，存储服务还开着共用的域，下一次启动撞上一个没人管的写者 | `tests/local/daemon-profile.spec.ts` |
 | HS-70 | `daemon` 形态下一个子进程倒下不带走别的：它在原来的槽上再起来；倒得太频繁时 daemon 说明是哪一个并停下 | 一个工作进程崩溃让整个服务停掉；或者一个起不来的进程被无休止地拉起 | `tests/local/daemon-workers.spec.ts`、`tests/workers.spec.ts` |
 | HS-71 | 状态目录的路径再长，服务也起得来，控制口也开得了 | 路径长的部署起不来，或者起来了却停不了、换不了行 | `tests/local/platform-paths.spec.ts`、`tests/local/daemon-workers.spec.ts` |
-| HS-73 | `daemon` 形态下前门按单元路由、工作进程按单元认领：同一会话的请求（含它的观察）落同一个槽，没有路由键的轮转，全部槽不在答 503，正文超上限答 413；工作进程经存储服务的 `open` 持有会话的单元，`held` 时答 409 带 `x-omne-unit-owner`，前门据持有者改派重投，指派指向已倒下的槽时改派到存活槽；持有者倒下后重新起来的进程以新纪元再次认领；同一单元在十分钟内连倒三次后暂停自动指派（`unit-poisoned`），这个单元的请求答 503 并写明由人发 `retry-run` 恢复 | 同一会话被两个工作进程推进；观察由别的工作进程服务；前门的指派与单元锁各说各话 | `tests/local/daemon-workers.spec.ts`、`tests/daemon-front.spec.ts`、`tests/route-table.spec.ts`、`tests/route-request.spec.ts`、`packages/storage/sqlite-provider/tests/{leases,service}.spec.ts` |
+| HS-73 | `daemon` 形态下前门按单元路由、工作进程按单元认领：同一会话的请求（含它的观察）落同一个槽，没有路由键的轮转，全部槽不在答 503，正文超上限答 413；工作进程经存储服务的 `open` 持有会话的单元，`held` 时答 409 带 `x-omne-unit-owner`，前门据持有者改派重投，持有者倒下后单元等原槽回来，由原槽上重新起来的进程以新纪元再次认领，期间它的请求在前门等；工作进程只凭自己持有的单元给失联证据；同一单元在十分钟内连倒三次后暂停自动指派（`unit-poisoned`），这个单元的请求答 503 并写明由人发 `retry-run` 恢复 | 同一会话被两个工作进程推进；观察由别的工作进程服务；前门的指派与单元锁各说各话 | `tests/local/daemon-workers.spec.ts`、`tests/daemon-front.spec.ts`、`tests/route-table.spec.ts`、`tests/route-request.spec.ts`、`tests/contact-evidence.spec.ts`、崩溃矩阵的三列进程（`tests/matrix/crash-run.ts`）、`packages/storage/sqlite-provider/tests/{leases,lease-book,service}.spec.ts` |

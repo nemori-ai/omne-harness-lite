@@ -8,4 +8,6 @@ export { StorageServiceGone, connectStorage, dispatchStorage, serveStorage } fro
 export type { AskAnswer, ServiceStorage, StorageAsks, StorageCall } from './service.ts'
 export type { StorageHolder } from './holds.ts'
 export { leaseKeyOf } from './leases.ts'
+export type { KeptLease, LeaseBook, LeaseRules } from './leases.ts'
+export { openLeaseBook } from './lease-book.ts'
 export { noticesOf, Notices } from './notices.ts'
