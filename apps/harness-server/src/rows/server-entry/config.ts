@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
@@ -27,4 +28,9 @@ export const serverEntryConfig = z.strictObject({
   heartbeatIntervalMs: positive.default(15000),
   jsonBudgets: jsonBudgets.prefault({}),
   observation: observation.prefault({}),
+  /** Where the host keeps its key for caller tokens; without it, keeping and calling on a token answer unavailable. */
+  callerTokenKeyFile: z
+    .string()
+    .refine(isAbsolute, { message: 'callerTokenKeyFile must be an absolute path' })
+    .optional(),
 })

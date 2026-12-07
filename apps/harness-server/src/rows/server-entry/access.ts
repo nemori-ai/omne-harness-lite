@@ -1,7 +1,7 @@
 import { readServerIdentity } from '../../local/version-command.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { scopeOfLayer } from '@omne-harness/assets'
-import type { AccessIdentity } from '@omne-harness/access-cordis-contract'
+import type { AccessIdentity, CallerTokens } from '@omne-harness/access-cordis-contract'
 import { systemScope } from '@omne-harness/legal-identity'
 import type {
   AccessDiagnostic,
@@ -106,12 +106,14 @@ export function entryAccess(
   ctx: Context,
   telemetry: TelemetryPort,
   identity: AccessIdentity,
+  callerTokens: CallerTokens,
 ): ServerEntryAccess {
   const diagnostics = accessDiagnostics(telemetry)
   const built = readServerIdentity()
   return {
     registry: new AccessRegistryProvider(ctx, { diagnostics }),
     identity,
+    callerTokens,
     tenantScope: tenant => scopeOfLayer('tenant', tenant),
     graceMs: GRACE_MS,
     frameQueueBytes: FRAME_QUEUE_BYTES,

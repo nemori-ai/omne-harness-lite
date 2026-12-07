@@ -46,7 +46,7 @@ async function layerWith(external: readonly { id: string; directory: string; con
 
 const good = (id: string) =>
   directory({
-    'row.mjs': externalRowSource({ row: id, requires: { protocolCalls: 'protocolCalls/1' } }),
+    'row.mjs': externalRowSource({ row: id, requires: { protocolCalls: 'protocolCalls/2' } }),
   })
 
 describe('external rows on the release tree', () => {
@@ -61,7 +61,7 @@ describe('external rows on the release tree', () => {
           directory: directory({
             'row.mjs': externalRowSource({
               row: 'ext-mismatch',
-              requires: { protocolCalls: 'protocolCalls/2' },
+              requires: { protocolCalls: 'protocolCalls/1' },
             }),
           }),
         },
@@ -103,7 +103,7 @@ describe('external rows on the release tree', () => {
         id: 'ext-mismatch',
         admission: 'refused',
         reason: 'contract-mismatch',
-        detail: 'protocolCalls: the row wants protocolCalls/2, this tree gives protocolCalls/1',
+        detail: 'protocolCalls: the row wants protocolCalls/1, this tree gives protocolCalls/2',
       },
       expect.objectContaining({ id: 'ext-missing', admission: 'refused', reason: 'file-missing' }),
       expect.objectContaining({

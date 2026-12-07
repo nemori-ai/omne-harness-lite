@@ -30,7 +30,7 @@ export type MemberActingDependencies = Readonly<{
   standing: Pick<TenantStandingSource, 'read'>
 }>
 
-const ENTRY_COMPONENT = 'server-entry'
+export const ENTRY_COMPONENT = 'server-entry'
 
 const DENIED = Object.freeze({ outcome: 'denied' as const })
 const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })

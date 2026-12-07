@@ -21,6 +21,7 @@ const fixture = await startEntry({
   access: {
     registry,
     identity: identity.port,
+    callerTokens: identity.tokens,
     graceMs: 5000,
     frameQueueBytes: 1 << 20,
     availabilityBacklog: 64,

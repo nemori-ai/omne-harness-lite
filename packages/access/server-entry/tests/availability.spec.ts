@@ -305,6 +305,7 @@ describe('availability at the entry', () => {
           access: {
             registry,
             identity: testIdentity().port,
+            callerTokens: testIdentity().tokens,
             graceMs: 5000,
             frameQueueBytes: 1 << 20,
             availabilityBacklog: 4,

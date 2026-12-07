@@ -23,7 +23,7 @@ import { omne, person, post } from './support.ts'
 
 /**
  * The external row lends the port `rsi`. Each method does one of the four things through a
- * credentialed call with the operator's login, or asks `principalStanding` about its caller.
+ * credentialed call on the token the entry kept for its caller, or asks `principalStanding` about its caller.
  */
 const RSI = `import { readFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
@@ -39,7 +39,7 @@ export async function row(kit) {
       row: 'ext-rsi',
       provides: [],
       requires: {
-        protocolCalls: 'protocolCalls/1',
+        protocolCalls: 'protocolCalls/2',
         deploymentContributions: 'deploymentContributions/1',
         principalStanding: 'principalStanding/1',
       },
@@ -53,12 +53,15 @@ export async function row(kit) {
           const parsed = tenantCodec.parse(caller.tenant)
           if (!parsed.ok) throw new Error('the caller has no tenant')
           const tenant = parsed.value
+          const keeping = ctx.protocolCalls.keep({ principal: caller.principal, tenant: caller.tenant })
           const call = async (name, operation, body) => {
+            const kept = await keeping
+            if (kept.outcome !== 'kept') return { kind: 'not-kept', reason: kept.outcome }
             const answer = await ctx.protocolCalls.call({
               protocol: { name, major: 1 },
               operation,
               body: { tenant, ...body },
-              proof: readFileSync(config.proofFile, 'utf8').trim(),
+              token: kept.token,
               tenant: caller.tenant,
               id: randomUUID(),
             })
@@ -236,10 +239,8 @@ describe('an external row does what RSI needs through public forms only, on the 
     { timeout: 600_000 },
     async () => {
       const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'external-e2e-2-')))
-      const proofFile = join(scratch, 'operator-login-proof')
       const pngFile = join(scratch, 'picture.png')
       const otherPngFile = join(scratch, 'other.png')
-      writeFileSync(proofFile, '')
       writeFileSync(pngFile, noisePng(24, 16))
       writeFileSync(otherPngFile, noisePng(16, 24))
       try {
@@ -247,15 +248,12 @@ describe('an external row does what RSI needs through public forms only, on the 
         const exitCode = await onReleaseTree(
           {
             script: toolCallsThenText(() => []),
-            externalRows: [
-              { id: 'ext-rsi', directory, config: { proofFile, pngFile, otherPngFile } },
-            ],
+            externalRows: [{ id: 'ext-rsi', directory, config: { pngFile, otherPngFile } }],
             rowConfig: { media: { stagingTtlMs: 2000 }, 'media-sweep': { intervalMs: 1000 } },
           },
           async tree => {
             await settledSession(tree, 'hello')
             const alice: As = { proof: savedLoginProof(tree.home), tenant: savedTenant(tree.home) }
-            writeFileSync(proofFile, alice.proof)
             const made = await uploadPlugin(
               tree.clients.assets,
               tenantOf(alice.tenant),
