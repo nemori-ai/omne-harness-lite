@@ -511,7 +511,12 @@ describe('the standing an execution ends with (C311)', () => {
         lagging.wake(fedTo(woken), conversing)
         const stale = official().standingAfter(fedTo(woken), conversing)
         const ended = lagging.standingAfter(fedTo(calls), conversing)
-        expect(ended.exits).toContainEqual({ node: 'take', exit: 'taken', times: turns })
+        expect(ended.exits).toContainEqual({
+          node: 'take',
+          exit: 'taken',
+          to: 'model',
+          times: turns,
+        })
         expect(ended).toEqual(official().standingAfter(fedTo(calls), conversing))
         if (woken < calls) expect(ended).not.toEqual(stale)
       }),

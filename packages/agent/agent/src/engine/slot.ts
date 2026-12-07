@@ -121,7 +121,7 @@ export class RuntimeSlot<D extends SlotDrive, O> {
     let shown: string | null = null
     while (!signal.aborted && !this.retired()) {
       const stood = this.driveOf(execution)?.decider.standing() ?? null
-      const now = stood === null ? 'absent' : canonical([stood.root, stood.detached])
+      const now = stood === null ? 'absent' : canonical([stood.root, stood.detached, stood.exits])
       if (now === shown) await this.changed(signal)
       else {
         shown = now

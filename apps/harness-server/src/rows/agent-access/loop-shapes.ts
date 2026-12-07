@@ -49,9 +49,13 @@ function regionsOf(region: LoopRegionStanding, path: readonly number[]): Region[
   return [own, ...open]
 }
 
-export function standingBody({ root, detached }: Pick<LoopStood, 'root' | 'detached'>) {
+export function standingBody({ root, detached, exits }: Omit<LoopStood, 'revision'>) {
   const [top, ...rest] = regionsOf(root, [])
-  return { regions: [top!, ...rest], detached: [...detached] } satisfies LoopStandingBody
+  return {
+    regions: [top!, ...rest],
+    detached: [...detached],
+    exits: [...exits],
+  } satisfies LoopStandingBody
 }
 
 const REVISION = /^(0|[1-9][0-9]*)$/u
@@ -89,7 +93,7 @@ function rowsOf<K extends string>(value: unknown, checks: Checks<K>): Record<K, 
 export function finalStandingBody(kept: unknown): LoopFinalStandingBody | null {
   if (typeof kept !== 'object' || kept === null) return null
   const { exits, shares, stopped } = kept as Record<string, unknown>
-  const left = rowsOf(exits, { node: isName, exit: isName, times: isCount })
+  const left = rowsOf(exits, { node: isName, exit: isName, to: isName, times: isCount })
   const ended = rowsOf(shares, {
     node: isName,
     returned: isCount,

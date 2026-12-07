@@ -1,4 +1,5 @@
 import type { ExecutionRevision } from './identity.ts'
+import type { LoopExitCount } from './loop-record-shape.ts'
 
 export type LoopWalked = Readonly<{
   node: string
@@ -30,6 +31,7 @@ export type LoopStood = Readonly<{
   revision: ExecutionRevision
   root: LoopRegionStanding
   detached: readonly LoopDetachedStanding[]
+  exits: readonly LoopExitCount[]
 }>
 
 /** What an instance shows of the standing of one execution: absent while it does not drive it or has not folded its record. */

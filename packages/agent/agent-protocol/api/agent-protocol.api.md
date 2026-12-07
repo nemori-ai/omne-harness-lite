@@ -372,6 +372,36 @@ declare const sessionLoop: {
                                     };
                                 };
                             };
+                            readonly exits: {
+                                rule: {
+                                    readonly kind: 'array';
+                                    readonly item: {
+                                        readonly kind: 'object';
+                                        readonly fields: {
+                                            readonly node: {
+                                                rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                            };
+                                            readonly exit: {
+                                                rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                            };
+                                            readonly to: {
+                                                rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                            };
+                                            readonly times: {
+                                                rule: {
+                                                    readonly kind: 'count';
+                                                };
+                                            };
+                                        };
+                                    };
+                                };
+                            };
                         };
                     };
                 };
@@ -560,6 +590,11 @@ declare const sessionLoop: {
                                                             };
                                                         };
                                                         readonly exit: {
+                                                            rule: {
+                                                                readonly kind: 'text';
+                                                            };
+                                                        };
+                                                        readonly to: {
                                                             rule: {
                                                                 readonly kind: 'text';
                                                             };
@@ -770,6 +805,36 @@ declare const loopFrame: {
                                     };
                                 };
                             };
+                            readonly exits: {
+                                rule: {
+                                    readonly kind: 'array';
+                                    readonly item: {
+                                        readonly kind: 'object';
+                                        readonly fields: {
+                                            readonly node: {
+                                                rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                            };
+                                            readonly exit: {
+                                                rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                            };
+                                            readonly to: {
+                                                rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                            };
+                                            readonly times: {
+                                                rule: {
+                                                    readonly kind: 'count';
+                                                };
+                                            };
+                                        };
+                                    };
+                                };
+                            };
                         };
                     };
                 };
@@ -863,6 +928,12 @@ export declare const agentProtocol: {
                             readonly node: string;
                             readonly reference: string;
                         }[];
+                        readonly exits: readonly {
+                            readonly exit: string;
+                            readonly node: string;
+                            readonly times: number;
+                            readonly to: string;
+                        }[];
                         readonly regions: readonly {
                             readonly call?: number;
                             readonly node: string;
@@ -901,6 +972,7 @@ export declare const agentProtocol: {
                                 readonly exit: string;
                                 readonly node: string;
                                 readonly times: number;
+                                readonly to: string;
                             }[];
                             readonly shares: readonly {
                                 readonly node: string;
@@ -959,6 +1031,12 @@ export declare const agentProtocol: {
                         readonly call: number;
                         readonly node: string;
                         readonly reference: string;
+                    }[];
+                    readonly exits: readonly {
+                        readonly exit: string;
+                        readonly node: string;
+                        readonly times: number;
+                        readonly to: string;
                     }[];
                     readonly regions: readonly {
                         readonly call?: number;

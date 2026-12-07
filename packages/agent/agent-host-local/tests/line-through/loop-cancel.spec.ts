@@ -72,8 +72,8 @@ describe('a loop execution that Session cancels', () => {
     if (finished?.kind !== 'finished') throw new Error('the execution did not finish')
     expect(finished.standing.exits).toEqual(
       expect.arrayContaining([
-        { node: 'step_1', exit: 'taken', times: 1 },
-        { node: 'step_2', exit: 'result', times: 0 },
+        { node: 'step_1', exit: 'taken', to: 'step_2', times: 1 },
+        { node: 'step_2', exit: 'result', to: 'end', times: 0 },
       ]),
     )
     const [round] = w.endedRuns()

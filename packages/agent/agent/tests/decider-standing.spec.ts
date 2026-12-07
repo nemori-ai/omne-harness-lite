@@ -31,7 +31,10 @@ function agrees(living: Deciding, reads: readonly number[]): boolean {
     afresh.wake(read, conversing)
     const [stood, fresh] = [living.standing(), afresh.standing()]
     if (stood === null || fresh === null || stood.revision !== read.revision) return false
-    return isDeepStrictEqual([stood.root, stood.detached], [fresh.root, fresh.detached])
+    return isDeepStrictEqual(
+      [stood.root, stood.detached, stood.exits],
+      [fresh.root, fresh.detached, fresh.exits],
+    )
   })
 }
 
@@ -47,9 +50,26 @@ describe('where a decider stands, with the revision of the read it folded (AG-56
       revision: at(7),
       root: { node: 'model', call: 2, walked: expect.any(Array), shares: null },
       detached: [],
+      exits: expect.arrayContaining([{ node: 'take', exit: 'taken', to: 'model', times: 1 }]),
     })
     decider.wake(readOf(9, 1), conversing)
     expect(decider.standing()).toMatchObject({ revision: at(9), root: { node: 'model', call: 2 } })
+  })
+
+  it('counts the ways walked as the standing it would end on counts them, at every read (C406)', () => {
+    const decider = official()
+    for (const fed of [1, 2, 5, 8]) {
+      decider.wake(readOf(fed, fed), conversing)
+      expect(decider.standing()!.exits).toEqual(
+        official().standingAfter(readOf(fed, fed), conversing).exits,
+      )
+    }
+    expect(decider.standing()!.exits).toContainEqual({
+      node: 'take',
+      exit: 'taken',
+      to: 'model',
+      times: 4,
+    })
   })
 
   it('folds on across any reads to the standing and the revision a decider started afresh has of the last one', () => {

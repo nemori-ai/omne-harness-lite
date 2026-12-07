@@ -43,6 +43,7 @@ const PINNED = {
 const standingAt = (node: string) => ({
   regions: [{ path: [], node, call: 2, walked: [] }],
   detached: [],
+  exits: [{ node: 'take', exit: 'taken', to: 'take', times: 1 }],
 })
 function loopOf(sample: unknown): SessionLoopBody {
   const read = operations['read-session-loop'].outcomes.succeeded.read(tree(sample), limits)

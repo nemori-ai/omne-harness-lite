@@ -44,17 +44,64 @@ it('counts every exit each node took, inside a map under its path, lists the one
   trace = feed(fanning, trace, { call: 4, outcome: 'result', data: null })
   expect(finalStanding(fanning, trace.state)).toEqual({
     exits: [
-      { node: 'fan', exit: 'done', times: 1 },
-      { node: 'fan/work', exit: 'result', times: 2 },
-      { node: 'fan/work', exit: 'failed', times: 1 },
-      { node: 'fan/work', exit: 'blocked', times: 0 },
-      { node: 'tell', exit: 'result', times: 1 },
-      { node: 'tell', exit: 'failed', times: 0 },
-      { node: 'tell', exit: 'blocked', times: 0 },
+      { node: 'fan', exit: 'done', to: 'tell', times: 1 },
+      { node: 'fan/work', exit: 'result', to: 'good', times: 2 },
+      { node: 'fan/work', exit: 'failed', to: 'bad', times: 1 },
+      { node: 'fan/work', exit: 'blocked', to: 'bad', times: 0 },
+      { node: 'tell', exit: 'result', to: 'end', times: 1 },
+      { node: 'tell', exit: 'failed', to: 'end', times: 0 },
+      { node: 'tell', exit: 'blocked', to: 'end', times: 0 },
     ],
     shares: [{ node: 'fan', returned: 2, raised: 1, withdrawn: 0 }],
     stopped: [],
   })
+})
+
+it('counts which way an exit went: of a judged exit with two ways, the one taken, the other at none (C406)', () => {
+  const judged = graphOf({
+    start: 'ask',
+    vars: {},
+    nodes: {
+      ask: {
+        kind: 'tool',
+        name: "'ask'",
+        exits: {
+          result: [{ when: 'answer.n > 5', to: 'big' }, { to: 'small' }],
+          failed: { to: 'small' },
+          blocked: { to: 'small' },
+        },
+      },
+      big: tool('big', { to: 'end' }, { to: 'end' }),
+      small: tool('small', { to: 'end' }, { to: 'end' }),
+      end: { kind: 'fail', reason: "'over'" },
+    },
+  })
+  const trace = feed(judged, begin(judged), { call: 1, outcome: 'result', data: { n: 7 } })
+  expect(finalStanding(judged, trace.state).exits.filter(({ node }) => node === 'ask')).toEqual([
+    { node: 'ask', exit: 'result', to: 'big', times: 1 },
+    { node: 'ask', exit: 'result', to: 'small', times: 0 },
+    { node: 'ask', exit: 'failed', to: 'small', times: 0 },
+    { node: 'ask', exit: 'blocked', to: 'small', times: 0 },
+  ])
+})
+
+it('counts a way back and the way it falls to once its bound is used up apart (C406)', () => {
+  const twice = graphOf({
+    start: 'again',
+    vars: {},
+    nodes: {
+      again: tool('again', { to: 'again', back: { max: 1, exhausted: 'end' } }, { to: 'end' }),
+      end: { kind: 'fail', reason: "'over'" },
+    },
+  })
+  let trace = feed(twice, begin(twice), { call: 1, outcome: 'result', data: null })
+  trace = feed(twice, trace, { call: 2, outcome: 'result', data: null })
+  expect(finalStanding(twice, trace.state).exits).toEqual([
+    { node: 'again', exit: 'result', to: 'again', times: 1 },
+    { node: 'again', exit: 'result', to: 'end', times: 1 },
+    { node: 'again', exit: 'failed', to: 'end', times: 0 },
+    { node: 'again', exit: 'blocked', to: 'end', times: 0 },
+  ])
 })
 
 it('counts the calls the execution still waited for when it ended, by node, inside a map under its path (C307)', () => {

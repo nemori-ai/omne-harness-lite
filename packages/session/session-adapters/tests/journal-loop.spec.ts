@@ -348,7 +348,7 @@ describe('a loop execution in the Session log', () => {
       cause: { owner: 'agent', record: 'run/loop/stopped', revision: '1', digest: 'sha256:x' },
     }
     const standing = {
-      exits: [{ node: 'take', exit: 'taken', times: 1 }],
+      exits: [{ node: 'take', exit: 'taken', to: 'model', times: 1 }],
       shares: [{ node: 'fan', returned: 2, raised: 0, withdrawn: 1 }],
       stopped: [],
     }

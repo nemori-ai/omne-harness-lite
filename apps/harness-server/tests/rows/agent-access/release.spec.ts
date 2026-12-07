@@ -321,7 +321,12 @@ describe('the loop of a session over agent/v1 on the release tree (C401, C402, C
         const { last, next } = ended
         expect(last?.execution).toBe(stood[0]!.execution)
         expect(next.pin).toEqual(before.next.pin)
-        expect(last?.standing.exits).toContainEqual({ node: 'take', exit: 'taken', times: 1 })
+        expect(last?.standing.exits).toContainEqual({
+          node: 'take',
+          exit: 'taken',
+          to: 'model',
+          times: 1,
+        })
       })
       expect(exitCode).toBe(0)
     },

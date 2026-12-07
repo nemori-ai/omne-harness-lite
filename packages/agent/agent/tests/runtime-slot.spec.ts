@@ -49,6 +49,7 @@ const stood = (revision: number, node: string): LoopStood => ({
   revision: `revision-${revision}` as ExecutionRevision,
   root: { node, call: revision, walked: [], shares: null },
   detached: [],
+  exits: [],
 })
 
 const slotOf = (stopped: AgentExecutionId[] = []) =>

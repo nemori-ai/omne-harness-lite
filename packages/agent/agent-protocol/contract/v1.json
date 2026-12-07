@@ -1,7 +1,7 @@
 {
   "digests": {
     "1": "sha256:5d83d5c77e8de4cc07c9dbe78a8f828bfa80dbd9d51d53df1608a31b9f06d4bb",
-    "2": "sha256:0ab635ceac6685c777c24c6b483d8f129afcf88464a60d2683dee6b02a880cda"
+    "2": "sha256:03ead181d639869f4647c430d41ea88892c706b8e49c50793f228ddce4144fd1"
   },
   "major": 1,
   "name": "agent",
@@ -51,6 +51,36 @@
                                 }
                               },
                               "reference": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        }
+                      },
+                      "exits": {
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "exit": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "node": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "times": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              },
+                              "to": {
                                 "rule": {
                                   "kind": "text"
                                 }
@@ -513,6 +543,36 @@
                             "kind": "array"
                           }
                         },
+                        "exits": {
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "exit": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "node": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "times": {
+                                  "rule": {
+                                    "kind": "count"
+                                  }
+                                },
+                                "to": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          }
+                        },
                         "regions": {
                           "rule": {
                             "item": {
@@ -729,6 +789,11 @@
                                       "times": {
                                         "rule": {
                                           "kind": "count"
+                                        }
+                                      },
+                                      "to": {
+                                        "rule": {
+                                          "kind": "text"
                                         }
                                       }
                                     },

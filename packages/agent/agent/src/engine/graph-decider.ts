@@ -13,6 +13,7 @@ import {
   type LoopStood,
 } from '@omne-harness/agent-contract'
 import {
+  exitCounts,
   finalStanding,
   nodePath,
   standing,
@@ -185,7 +186,8 @@ export class GraphDecider {
     const revision = this.foldedAt
     if (revision === null) return null
     const root = standing(this.graph, this.state)
-    return { revision, root, detached: [...this.detached.values()] }
+    const exits = exitCounts(this.graph, this.state)
+    return { revision, root, detached: [...this.detached.values()], exits }
   }
 
   private follow(asked: LoopEngineCall, call: number, heard: LoopData): void {

@@ -119,9 +119,13 @@ describe('the loop of a session (C401, AG-56)', () => {
       { path: [1], node: 'work', call: 4, walked: [{ node: 'a', exit: 'b', route: 1, times: 0 }] },
     ],
     detached: [{ node: 'build', call: 2, reference: 'ref-1' }],
+    exits: [
+      { node: 'fan', exit: 'done', to: 'tell', times: 0 },
+      { node: 'fan/work', exit: 'result', to: 'good', times: 2 },
+    ],
   }
   const final = {
-    exits: [{ node: 'fan/work', exit: 'result', times: 2 }],
+    exits: [{ node: 'fan/work', exit: 'result', to: 'good', times: 2 }],
     shares: [{ node: 'fan', returned: 1, raised: 0, withdrawn: 1 }],
     stopped: [{ node: 'fan/work', times: 1 }],
   }
@@ -161,6 +165,19 @@ describe('the loop of a session (C401, AG-56)', () => {
       { ...driven, standing: { ...standing, regions: [] } },
       { ...driven, standing: { ...standing, regions: [{ ...top, shares: ['running'] }] } },
       { ...driven, standing: { ...standing, regions: [{ ...top, call: 0 }] } },
+      { ...driven, standing: { regions: standing.regions, detached: standing.detached } },
+      {
+        ...driven,
+        standing: { ...standing, exits: [{ node: 'fan', exit: 'done', times: 0 }] },
+      },
+      {
+        kind: 'idle',
+        next: { pin: named, graph },
+        last: {
+          execution: 'e',
+          standing: { ...final, exits: [{ node: 'fan/work', exit: 'result', times: 2 }] },
+        },
+      },
       { ...driven, loop: { ...pinned, attendance: 'absent' } },
       { ...driven, loop: { ...pinned, pin: { kind: 'named', name: 'default' } } },
       { kind: 'idle', next: { pin: named, graph }, standing },

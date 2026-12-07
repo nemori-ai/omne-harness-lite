@@ -3887,6 +3887,7 @@ export type LoopCallAnswer = LoopAnswer | Readonly<{
 export type LoopExitCount = Readonly<{
     node: string;
     exit: string;
+    to: string;
     times: number;
 }>;
 export type LoopShareCount = Readonly<{
@@ -3982,6 +3983,7 @@ export declare function answersAtOnce(target: LoopEffectTarget): target is LoopA
 
 ```ts
 import type { ExecutionRevision } from './identity.ts';
+import type { LoopExitCount } from './loop-record-shape.ts';
 export type LoopWalked = Readonly<{
     node: string;
     exit: string;
@@ -4007,6 +4009,7 @@ export type LoopStood = Readonly<{
     revision: ExecutionRevision;
     root: LoopRegionStanding;
     detached: readonly LoopDetachedStanding[];
+    exits: readonly LoopExitCount[];
 }>;
 export type LoopStandingObservation = Readonly<{
     kind: 'standing';

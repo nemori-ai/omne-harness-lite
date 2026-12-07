@@ -27,7 +27,7 @@ const GONE: Failure = { kind: 'unavailable', owner: 'somewhere', diagnostic: 'aw
 const DEFINITION = { owner: 'o', name: 'coding', revision: '1', digest: 'd' }
 const OFFICIAL_PIN = { kind: 'named', name: OFFICIAL_LOOP.name, version: OFFICIAL_LOOP.version }
 const FINAL = {
-  exits: [{ node: 'take', exit: 'taken', times: 2 }],
+  exits: [{ node: 'take', exit: 'taken', to: 'model', times: 2 }],
   shares: [{ node: 'fan', returned: 1, raised: 0, withdrawn: 1 }],
   stopped: [{ node: 'model', times: 1 }],
 }
@@ -36,6 +36,7 @@ const stood = (revision: string, node = 'model'): LoopStood => ({
   revision: revision as ExecutionRevision,
   root: { node, call: 2, walked: [], shares: null },
   detached: [],
+  exits: [{ node: 'take', exit: 'taken', to: 'model', times: 1 }],
 })
 const adopted = (attendance = 'attended'): LoopRecordEntry[] =>
   loose([
@@ -178,7 +179,8 @@ describe('the standing and the pin in the shape of the protocol', () => {
       ],
     }
     const detached = [{ node: 'build', call: 2, reference: 'ref-1' }]
-    expect(standingBody(loose({ root, detached }))).toEqual({
+    const exits = [{ node: 'fan/work', exit: 'result', to: 'good', times: 3 }]
+    expect(standingBody(loose({ root, detached, exits }))).toEqual({
       regions: [
         {
           path: [],
@@ -194,6 +196,7 @@ describe('the standing and the pin in the shape of the protocol', () => {
         { path: [3, 1], node: 'work', call: 4, walked: [] },
       ],
       detached,
+      exits,
     })
   })
 
@@ -202,7 +205,11 @@ describe('the standing and the pin in the shape of the protocol', () => {
       kind: 'standing',
       execution: 'exec-1',
       revision: '12',
-      standing: { regions: [{ path: [], node: 'model', call: 2, walked: [] }], detached: [] },
+      standing: {
+        regions: [{ path: [], node: 'model', call: 2, walked: [] }],
+        detached: [],
+        exits: [{ node: 'take', exit: 'taken', to: 'model', times: 1 }],
+      },
     })
     for (const revision of ['r12', '012', '', '1.5', '-1'])
       expect([revision, standingFrame('exec-1', stood(revision))]).toEqual([revision, null])
@@ -224,9 +231,11 @@ describe('the standing and the pin in the shape of the protocol', () => {
       { ...FINAL, exits: undefined },
       { ...FINAL, shares: {} },
       { ...FINAL, stopped: [null] },
-      { ...FINAL, exits: [{ node: 'take', exit: 'taken', times: -1 }] },
-      { ...FINAL, exits: [{ node: 'take', exit: '', times: 1 }] },
-      { ...FINAL, exits: [{ node: 3, exit: 'taken', times: 1 }] },
+      { ...FINAL, exits: [{ node: 'take', exit: 'taken', to: 'model', times: -1 }] },
+      { ...FINAL, exits: [{ node: 'take', exit: 'taken', times: 2 }] },
+      { ...FINAL, exits: [{ node: 'take', exit: 'taken', to: '', times: 2 }] },
+      { ...FINAL, exits: [{ node: 'take', exit: '', to: 'model', times: 1 }] },
+      { ...FINAL, exits: [{ node: 3, exit: 'taken', to: 'model', times: 1 }] },
       { ...FINAL, shares: [{ node: 'fan', returned: 1, raised: 0.5, withdrawn: 1 }] },
       { ...FINAL, shares: [{ node: 'fan', returned: 1, raised: 0 }] },
       { ...FINAL, shares: 'none' },
@@ -298,7 +307,11 @@ describe('reading the loop of a session (C401, C402)', () => {
         execution: 'exec-1',
         loop: { pin: OFFICIAL_PIN, attendance: 'attended' },
         revision: '12',
-        standing: { regions: [{ path: [], node: 'model', call: 2, walked: [] }], detached: [] },
+        standing: {
+          regions: [{ path: [], node: 'model', call: 2, walked: [] }],
+          detached: [],
+          exits: [{ node: 'take', exit: 'taken', to: 'model', times: 1 }],
+        },
       },
     })
     expect(w.asked.slice(1)).toEqual([

@@ -53,6 +53,12 @@ const walked = object({
   max: { rule: ordinal, optional: true },
 })
 const share = literal('unopened', 'open', 'withdrawing', 'returned', 'raised', 'withdrawn')
+const exitCount = object({
+  node: { rule: text },
+  exit: { rule: text },
+  to: { rule: text },
+  times: { rule: count },
+})
 const region = object({
   path: { rule: array(count) },
   node: { rule: text },
@@ -67,11 +73,10 @@ const standing = object({
       object({ node: { rule: text }, call: { rule: ordinal }, reference: { rule: text } }),
     ),
   },
+  exits: { rule: array(exitCount) },
 })
 const finalStanding = object({
-  exits: {
-    rule: array(object({ node: { rule: text }, exit: { rule: text }, times: { rule: count } })),
-  },
+  exits: { rule: array(exitCount) },
   shares: {
     rule: array(
       object({
