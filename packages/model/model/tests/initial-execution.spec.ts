@@ -8,7 +8,7 @@ import {
 } from '../src/commands/index.ts'
 import type { ModelInitialRunAdopt } from '../src/commands/index.ts'
 import { MemoryState } from '../src/testing/state.ts'
-import { fixture, instance, op, unbox, callId } from './memory-fixture.ts'
+import { fixture, instance, op, proof, unbox, callId } from './memory-fixture.ts'
 
 function assembly(maxRecords = 8) {
   const f = fixture()
@@ -333,4 +333,68 @@ it('cannot turn a stored old call into a first admission through run or construc
     createModelCommandsCore({ ...f.options, initialRun: Object.create(prototype) }, memory),
   ).toThrow(TypeError)
   channel.close()
+})
+
+const ENDED = {
+  kind: 'failed',
+  fault: { cause: 'persistence', diagnostic: 'ended by the test', upstreamStatus: null },
+} as const
+
+/** One call through this channel up to the end of its work, or to `until` when given. */
+async function oneCall(
+  { f, commands }: ReturnType<typeof assembly>,
+  channel: ReturnType<typeof laterProcess>,
+  name: string,
+  until: 'acknowledged' | 'released' = 'released',
+) {
+  const admit = { ...f.admit, call: callId(name), operation: op(`admit-${name}`) }
+  unbox(await commands.admit(admit))
+  const access = { tenant: f.tenant, principal: f.principal, call: admit.call }
+  const execution = unbox(await channel.commands.claim(unbox(await channel.prepare(access))))
+  const expected = unbox(await commands.loadRecovery(admit)).state.revision
+  const settlement = unbox(
+    await channel.commands.settle({
+      ...execution,
+      operation: op(`settle-${name}`),
+      expected,
+      termination: ENDED,
+    }),
+  )
+  unbox(
+    await commands.handoff({
+      ...admit,
+      operation: op(`ack-${name}`),
+      result: settlement.version,
+      evidence: {
+        kind: 'processed',
+        completion: proof(`${admit.call}/${settlement.version}`, 'consumer'),
+      },
+    }),
+  )
+  const release = async () =>
+    unbox(await channel.commands.advanceCleanup({ ...execution, operation: op(`clean-${name}`) }))
+  if (until === 'released') expect(await release()).toMatchObject({ cleanup: 'released' })
+  return { access, release }
+}
+
+it('lets a call go once its work is done, so the records follow the calls in flight', async () => {
+  const world = assembly(2)
+  const channel = unbox(world.initial.openHost({ instance: instance('long') }))
+  for (const name of ['first', 'second', 'third', 'fourth']) await oneCall(world, channel, name)
+  const { access } = await oneCall(world, channel, 'fifth')
+  expect(await channel.prepare(access)).toEqual(
+    await laterProcess(world.f, world.memory).prepare(access),
+  )
+})
+
+it('keeps the record of a call that still has work after it settled and was acknowledged', async () => {
+  const world = assembly(1)
+  const channel = unbox(world.initial.openHost({ instance: instance('busy') }))
+  const busy = await oneCall(world, channel, 'busy', 'acknowledged')
+  const next = { ...world.f.admit, call: callId('next'), operation: op('admit-next') }
+  expect(await world.commands.admit(next)).toMatchObject({
+    failure: { diagnostic: 'record-capacity' },
+  })
+  expect(await busy.release()).toMatchObject({ cleanup: 'released' })
+  unbox(await world.commands.admit({ ...next, operation: op('admit-next-again') }))
 })

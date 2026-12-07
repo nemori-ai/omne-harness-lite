@@ -19,6 +19,7 @@ import type {
   ModelDriveInput,
 } from '@omne-harness/model-contract/provider'
 import type { SendCoordinator } from '../send.ts'
+import { hasRecoveryWork } from './judge.ts'
 import type { ModelCommandCore } from './state.ts'
 import type { RunScope } from './storage.ts'
 import type {
@@ -173,6 +174,7 @@ class InitialRun<P> implements ModelInitialRun<P> {
   readonly #records = new Map<string, InitialRecord>()
   readonly #unavailable = new Set<string>()
   readonly #bindings = new Map<ModelInstanceId, object>()
+  readonly #hosts = new WeakMap<object, Host>()
   readonly #gates = new WeakSet<BoundCommandAccess<P>>()
   readonly #limits: ModelInitialRunLimits
   readonly #origin: (target: InitialTarget) => Outcome<void, ModelFailure>
@@ -226,7 +228,9 @@ class InitialRun<P> implements ModelInitialRun<P> {
       const record = this.#records.get(key)
       if (!record || this.#unavailable.has(key)) return
       const write = confirmedWrite(pass, pass.scope, record)
-      if (write) this.#confirmRecord(key, record, write)
+      if (!write) return
+      this.#confirmRecord(key, record, write)
+      if (!hasRecoveryWork(write.call)) this.#release(key)
     } catch (error) {
       this.#disable(pass)
       throw error
@@ -238,6 +242,18 @@ class InitialRun<P> implements ModelInitialRun<P> {
     if (record.kind !== 'bound') return
     const execution = claimedExecution(record, write)
     if (execution) this.#records.set(key, { ...record, execution: { ...execution } })
+  }
+  #release(key: string): void {
+    const record = this.#records.get(key)
+    this.#records.delete(key)
+    if (record?.kind !== 'bound') return
+    const host = this.#hosts.get(record.binding)
+    if (host) host.calls -= 1
+  }
+  #host(instance: ModelInstanceId, binding: object): Host {
+    const host: Host = { instance, binding, calls: 0 }
+    this.#hosts.set(binding, host)
+    return host
   }
   #disable(pass: ModelConfirmationPass | null): void {
     if (pass?.scope?.call === undefined) this.#closed = true
@@ -397,7 +413,7 @@ class InitialRun<P> implements ModelInitialRun<P> {
         const binding = Object.freeze({})
         this.#bindings.set(instance, binding)
         let live = true
-        const host: Host = { instance, binding, calls: 0 }
+        const host = this.#host(instance, binding)
         const belongs = (target: InitialTarget): Outcome<BoundRecord, ModelFailure> => {
           if (!live) return { failure: denied() }
           const found = locate(target)
