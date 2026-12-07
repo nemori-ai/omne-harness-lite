@@ -1,0 +1,240 @@
+import type { LegChange, LegRef, OfferInput, SessionInputPort } from '@omne-harness/live-contract'
+import { legsConformance } from '@omne-harness/live-contract/testing'
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_LEG_POLICY, LEG_EXPIRY_MS, LegRegistry, type LegTimers } from '../src/index.ts'
+
+function manualTimers(): LegTimers & Readonly<{ advance(ms: number): void; pending(): number }> {
+  let now = 0
+  const queue = new Set<{ at: number; run: () => void }>()
+  return {
+    after(ms, run) {
+      const entry = { at: now + ms, run }
+      queue.add(entry)
+      return () => queue.delete(entry)
+    },
+    advance(ms) {
+      now += ms
+      for (const entry of [...queue].sort((a, b) => a.at - b.at))
+        if (entry.at <= now && queue.delete(entry)) entry.run()
+    },
+    pending: () => queue.size,
+  }
+}
+
+const accept: SessionInputPort = async () => ({ kind: 'accepted' })
+const asked: OfferInput = { tenant: 't', session: 's', login: 'me', request: 'r1', offer: 'o1' }
+
+function world(sessionInput: SessionInputPort = accept) {
+  const timers = manualTimers()
+  const legs = new LegRegistry({ sessionInput, timers })
+  return { legs, timers }
+}
+
+async function open(legs: LegRegistry, input: OfferInput = asked): Promise<LegRef> {
+  const reply = await legs.offer(input)
+  if (reply.kind !== 'leg') throw new Error(JSON.stringify(reply))
+  return reply.view.leg
+}
+
+function watch(legs: LegRegistry, leg: LegRef, login: string): LegChange[] {
+  const seen: LegChange[] = []
+  legs.subscribe({ tenant: leg.tenant, login, leg }, change => seen.push(change))
+  return seen
+}
+
+const call = (leg: LegRef, name = 'c1') => ({ leg, tenant: leg.tenant, call: name })
+
+describe('the registry conforms to the contract of legs', () => {
+  it.each(legsConformance.map(each => [each.name, each] as const))('%s', async (_name, each) => {
+    await each.run(async sessionInput => world(sessionInput).legs)
+  })
+})
+
+describe('the reference', () => {
+  it('names its tenant and session and cannot be guessed from another', async () => {
+    const { legs } = world()
+    const one = await open(legs)
+    const two = await open(legs, { ...asked, session: 's2' })
+    expect([one.tenant, one.session, two.session]).toEqual(['t', 's', 's2'])
+    expect(one.leg).toMatch(/^[\w-]{24}$/u)
+    expect(one.leg).not.toEqual(two.leg)
+  })
+
+  it('LV-3: another tenant taking it is answered as if there were no such leg', async () => {
+    const { legs } = world()
+    const leg = await open(legs)
+    const stranger = await legs.take({ leg, tenant: 'other', call: 'c1' })
+    const nothing = await legs.take(call({ ...leg, leg: 'missing' }))
+    expect(stranger).toEqual(nothing)
+    expect(stranger).toEqual({ kind: 'unavailable' })
+    expect(await legs.take(call(leg))).toEqual({ kind: 'offer', offer: 'o1' })
+  })
+})
+
+describe('the answer', () => {
+  it('LV-8: reaches only the login that gave the offer', async () => {
+    const { legs } = world()
+    const leg = await open(legs)
+    const mine = watch(legs, leg, 'me')
+    const theirs = watch(legs, leg, 'someone-else')
+    await legs.take(call(leg))
+    expect(await legs.answer({ ...call(leg), answer: 'sdp-answer' })).toEqual({ kind: 'done' })
+    const changes = [
+      { kind: 'changed', view: { leg, state: 'ready' } },
+      { kind: 'changed', view: { leg, state: 'taken' } },
+    ]
+    expect(mine).toEqual([
+      ...changes,
+      { kind: 'answer', leg, answer: 'sdp-answer' },
+      { kind: 'changed', view: { leg, state: 'connected' } },
+    ])
+    expect(theirs).toEqual([...changes, { kind: 'changed', view: { leg, state: 'connected' } }])
+  })
+})
+
+describe('the expiry', () => {
+  it('ends a ready leg as expired once the period has passed', async () => {
+    const { legs, timers } = world()
+    const leg = await open(legs)
+    const seen = watch(legs, leg, 'me')
+    timers.advance(LEG_EXPIRY_MS - 1)
+    expect(seen).toEqual([{ kind: 'changed', view: { leg, state: 'ready' } }])
+    timers.advance(1)
+    expect(seen.at(-1)).toEqual({
+      kind: 'changed',
+      view: { leg, state: 'ended', reason: { kind: 'expired' } },
+    })
+    expect(DEFAULT_LEG_POLICY.expiryMs).toBe(30_000)
+  })
+
+  it('is cancelled when the offer is taken: time passing no longer ends the leg', async () => {
+    const { legs, timers } = world()
+    const leg = await open(legs)
+    expect(timers.pending()).toBe(1)
+    await legs.take(call(leg))
+    expect(timers.pending()).toBe(0)
+    timers.advance(LEG_EXPIRY_MS * 3)
+    expect(await legs.recognize(asked)).toEqual({ kind: 'leg', view: { leg, state: 'taken' } })
+  })
+
+  it('takes its period from the policy the registry was built with', async () => {
+    const timers = manualTimers()
+    const legs = new LegRegistry({
+      sessionInput: accept,
+      timers,
+      policy: { expiryMs: 5, endedRetentionMs: 100 },
+    })
+    const leg = await open(legs)
+    timers.advance(5)
+    expect(await legs.leave({ tenant: 't', leg })).toEqual({
+      kind: 'leg',
+      view: { leg, state: 'ended', reason: { kind: 'expired' } },
+    })
+    timers.advance(100)
+    expect(await legs.leave({ tenant: 't', leg })).toEqual({ kind: 'unavailable' })
+  })
+})
+
+describe('superseding', () => {
+  it('hands the new offer to a call that takes the old reference, and tells the old subscribers', async () => {
+    const { legs } = world()
+    const old = await open(legs)
+    const seen = watch(legs, old, 'me')
+    const fresh = await open(legs, { ...asked, request: 'r2', offer: 'o2' })
+    expect(seen.at(-1)).toEqual({
+      kind: 'changed',
+      view: { leg: old, state: 'ended', reason: { kind: 'superseded', by: fresh } },
+    })
+    expect(await legs.take(call(old))).toEqual({ kind: 'offer', offer: 'o2' })
+    expect(await legs.answer({ ...call(old), answer: 'a' })).toEqual({ kind: 'done' })
+    expect(await legs.recognize({ ...asked, request: 'r2' })).toEqual({
+      kind: 'leg',
+      view: { leg: fresh, state: 'connected' },
+    })
+  })
+})
+
+describe('the session input port', () => {
+  it('leaves the leg ready when the session accepted it', async () => {
+    const { legs } = world()
+    expect(await legs.offer(asked)).toEqual({
+      kind: 'leg',
+      view: { leg: expect.any(Object), state: 'ready' },
+    })
+  })
+
+  it('ends the leg as not opened when the session refused, with the reason to the subscriber as given', async () => {
+    let refuse: (reason: string) => void = () => undefined
+    const { legs } = world(
+      () => new Promise(resolve => (refuse = reason => resolve({ kind: 'refused', reason }))),
+    )
+    const offered = legs.offer(asked)
+    const reply = await legs.recognize(asked)
+    if (reply.kind !== 'leg') throw new Error('no leg')
+    const seen = watch(legs, reply.view.leg, 'me')
+    refuse('this agent takes no calls')
+    const ended = {
+      leg: reply.view.leg,
+      state: 'ended',
+      reason: { kind: 'not-opened', cause: { by: 'session', reason: 'this agent takes no calls' } },
+    }
+    expect(await offered).toEqual({ kind: 'leg', view: ended })
+    expect(seen).toEqual([
+      { kind: 'changed', view: { leg: reply.view.leg, state: 'ready' } },
+      { kind: 'changed', view: ended },
+    ])
+  })
+
+  it('leaves the leg as it is when the session cannot tell, or the port throws', async () => {
+    for (const port of [
+      (async () => ({ kind: 'unknown' })) satisfies SessionInputPort,
+      (async () => Promise.reject(new Error('port down'))) satisfies SessionInputPort,
+    ]) {
+      const { legs, timers } = world(port)
+      const leg = await open(legs)
+      expect(await legs.recognize(asked)).toEqual({ kind: 'leg', view: { leg, state: 'ready' } })
+      expect(timers.pending()).toBe(1)
+    }
+  })
+})
+
+describe('a registry that does not know the leg', () => {
+  it('answers unavailable on the four call-side entries', async () => {
+    const { legs } = world()
+    const ghost = call({ tenant: 't', session: 's', leg: 'never-made' })
+    expect([
+      await legs.take(ghost),
+      await legs.answer({ ...ghost, answer: 'a' }),
+      await legs.notOpened({ ...ghost, cause: 'unknown' }),
+      await legs.closed({ ...ghost, outcome: 'completed' }),
+    ]).toEqual([
+      { kind: 'unavailable' },
+      { kind: 'unavailable' },
+      { kind: 'unavailable' },
+      { kind: 'unavailable' },
+    ])
+  })
+
+  it('after dispose: every leg that had not ended ends as runtime-lost, then nothing is known', async () => {
+    const { legs, timers } = world()
+    const ready = await open(legs)
+    const taken = await open(legs, { ...asked, session: 's2' })
+    const done = await open(legs, { ...asked, session: 's3' })
+    await legs.take(call(taken))
+    await legs.leave({ tenant: 't', leg: done })
+    const seen = [watch(legs, ready, 'me'), watch(legs, taken, 'me'), watch(legs, done, 'me')]
+    legs.dispose()
+    const lost = (leg: LegRef) => ({
+      kind: 'changed',
+      view: { leg, state: 'ended', reason: { kind: 'runtime-lost' } },
+    })
+    expect(seen.map(each => each.at(-1))).toEqual([
+      lost(ready),
+      lost(taken),
+      { kind: 'changed', view: { leg: done, state: 'ended', reason: { kind: 'left' } } },
+    ])
+    expect(timers.pending()).toBe(0)
+    expect(await legs.take(call(ready))).toEqual({ kind: 'unavailable' })
+    expect(await legs.offer({ ...asked, request: 'again' })).toEqual({ kind: 'unavailable' })
+  })
+})

@@ -27,6 +27,7 @@
   "@omne-harness/json-text",
   "@omne-harness/kernel-basis",
   "@omne-harness/legal-identity",
+  "@omne-harness/live-contract",
   "@omne-harness/mcp-protocol",
   "@omne-harness/media-protocol",
   "@omne-harness/message",
