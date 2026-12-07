@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { domainFileOf } from '../src/domain-file.ts'
 import type { OwnerDomains } from '../src/provider.ts'
+import { gate } from './gate.ts'
 import { buildReadMaterials, closeProviders, readRequest, readyProvider } from './read-support.ts'
 import {
   command,
@@ -104,6 +105,22 @@ describe('the domain of one owner under the exclusive lock', () => {
     expect(read.kind).toBe('read')
     expect(owned.locked(OWNED)).toBe(true)
     expect(probe(OWNED)).toBe('locked')
+  })
+
+  it('gives a domain back only when nothing is using it, and has nothing to give back for one it does not have open', async () => {
+    const provider = await readyProvider(workspace, built, HELD, 0, OWNED)
+    const { owned } = provider as typeof provider & { owned: OwnerDomains }
+    expect(await owned.release('session/tenant-a/never-opened')).toBe(true)
+    const held = gate(workspace.root)
+    const reading = provider.storage.read(readRequest('held', { gate: held.path }, OWNED))
+    await held.entered()
+    expect(await owned.release(OWNED)).toBe(false)
+    expect(owned.locked(OWNED)).toBe(true)
+    held.open()
+    expect((await reading).kind).toBe('read')
+    expect(await owned.release(OWNED)).toBe(true)
+    expect(await owned.release(OWNED)).toBe(true)
+    expect(probe(OWNED)).toBe('open')
   })
 
   it('lets the lock go when the provider closes', async () => {

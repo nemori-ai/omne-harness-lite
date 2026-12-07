@@ -4,7 +4,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { domainFileOf } from '../src/domain-file.ts'
 import type { OwnerDomains } from '../src/provider.ts'
 import { advance, chance, until } from './gate.ts'
-import { buildReadMaterials, closeProviders, readRequest, readyProvider } from './read-support.ts'
+import {
+  buildReadMaterials,
+  closeProviders,
+  readRequest,
+  readyProvider,
+  summary,
+} from './read-support.ts'
 import {
   command,
   commitRequest,
@@ -75,6 +81,29 @@ describe('a writer that was not used for the idle time', () => {
     expect(await provider.storage.read(rows(OWNED))).toMatchObject({
       kind: 'read',
       output: { count: 2 },
+    })
+  })
+
+  it('answers a read as unavailable while another process holds the file, and reads again once it let go', async () => {
+    const provider = await readyProvider(workspace, built, { ...HELD, lockWaitMs: 100 }, 0, OWNED)
+    const owned = ownedOf(provider)
+    expect((await provider.storage.commit(note('a', OWNED))).kind).toBe('committed')
+    advance(IDLE_MS)
+    await until(() => !owned.locked(OWNED))
+    await until(() => !lockedToOthers(OWNED))
+    const other = new DatabaseSync(domainFileOf(workspace.storageRoot, OWNED))
+    other.exec('pragma locking_mode = EXCLUSIVE')
+    other.prepare('select count(*) from sqlite_master').get()
+    try {
+      expect(summary(await provider.storage.read(rows(OWNED)))).toBe(
+        'unavailable/domain_unavailable',
+      )
+    } finally {
+      other.close()
+    }
+    expect(await provider.storage.read(rows(OWNED))).toMatchObject({
+      kind: 'read',
+      output: { count: 1 },
     })
   })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Leases } from '../src/leases.ts'
+import { leaseKeyOf, Leases } from '../src/leases.ts'
 
 const session = 'session-unit-1'
 const a = { worker: 'worker-2' }
@@ -141,6 +141,7 @@ describe('the leases of transaction domains', () => {
 
   it('only lets the holder close its own domain', () => {
     const leases = new Leases()
+    expect(leases.close(session, a)).toBe(false)
     leases.open(session, 'worker-2', a)
     expect(leases.close(session, b)).toBe(false)
     expect(leases.held(session)).toEqual({ epoch: 1, owner: 'worker-2' })
@@ -169,5 +170,21 @@ describe('the leases of transaction domains', () => {
     expect(leases.leftBy('worker-2')).toEqual(['left'])
     leases.open('left', 'worker-2', a)
     expect(leases.leftBy('worker-2')).toEqual([])
+  })
+
+  it('drops only what the holder that went away held', () => {
+    const leases = new Leases()
+    leases.open('of-a', 'worker-2', a)
+    leases.open('of-b', 'worker-3', b)
+    leases.drop(a)
+    expect(leases.held('of-a')).toBeUndefined()
+    expect(leases.held('of-b')).toEqual({ epoch: 1, owner: 'worker-3' })
+  })
+
+  it('names a lease by its tenant, or by the system scope, and its domain', () => {
+    expect(leaseKeyOf({ kind: 'tenant', tenant: 'tenant-1' }, 'session/s1')).toBe(
+      'tenant-1/session/s1',
+    )
+    expect(leaseKeyOf({ kind: 'system' }, 'identity')).toBe('system/identity')
   })
 })

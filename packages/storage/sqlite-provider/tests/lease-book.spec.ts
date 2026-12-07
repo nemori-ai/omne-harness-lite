@@ -43,4 +43,19 @@ describe('the owners of the domains, written down', () => {
     expect(after.open('t1/session/a', 'worker-2', {})).toEqual({ kind: 'opened', epoch: 2 })
     again.close()
   })
+
+  it('writes each owner through to the device: full sync, and the full flush where the platform has one', () => {
+    const mac = openLeaseBook(join(root, 'durable-mac.sqlite'), 'darwin')
+    expect(mac.durability()).toEqual({ journal: 'wal', synchronous: 2, fullfsync: 1 })
+    mac.close()
+    const other = openLeaseBook(join(root, 'durable-other.sqlite'), 'linux')
+    expect(other.durability()).toEqual({ journal: 'wal', synchronous: 2, fullfsync: 0 })
+    other.close()
+  })
+
+  it('writes nothing once it was closed', () => {
+    const book = openLeaseBook(join(root, 'closed.sqlite'))
+    book.close()
+    expect(() => book.write('t1/session/a', { epoch: 1, owner: 'worker-2' })).toThrow()
+  })
 })

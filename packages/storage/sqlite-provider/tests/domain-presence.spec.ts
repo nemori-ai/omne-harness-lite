@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises'
+import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
@@ -16,7 +16,11 @@ import {
   type Workspace,
 } from './support.ts'
 
-const fault = vi.hoisted(() => ({ statDenied: null as string | null, writerFails: false }))
+const fault = vi.hoisted(() => ({
+  statDenied: null as string | null,
+  writerFails: false,
+  another: null as string | null,
+}))
 
 vi.mock('node:fs/promises', async importOriginal => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -30,7 +34,14 @@ vi.mock('node:fs/promises', async importOriginal => {
           }),
         )
       : (actual.stat as (...args: unknown[]) => unknown)(path, ...rest)) as typeof actual.stat
-  return { ...actual, stat }
+  // The file at this path is read as another file than the one a create made: someone replaced it.
+  const real = stat as unknown as (...args: unknown[]) => Promise<Record<string, unknown>>
+  const moved = (async (path: unknown, ...rest: unknown[]) => {
+    const found = await real(path, ...rest)
+    if (fault.another === null || String(path) !== fault.another) return found
+    return { ...found, ino: Number(found['ino']) + 1 }
+  }) as unknown as typeof actual.stat
+  return { ...actual, stat: moved }
 })
 
 vi.mock('node:worker_threads', async importOriginal => {
@@ -77,6 +88,7 @@ beforeEach(async () => {
 afterEach(async () => {
   fault.statDenied = null
   fault.writerFails = false
+  fault.another = null
   for (const provider of providers.splice(0))
     await provider.control.close({ initiator: 'disposal' }).catch(() => undefined)
   await workspace.remove()
@@ -112,4 +124,38 @@ it('starts no Worker and removes no file when a registration cannot read the pre
   fault.writerFails = false
   expect(kindOf(await provider.storage.registerCombination(registration(built)))).toBe('registered')
   expect(kindOf(await provider.storage.query(identity()))).toBe('committed')
+})
+
+const domainFiles = async (): Promise<string[]> =>
+  (await readdir(domainsDir()).catch(() => [])).filter(name => name.startsWith(hex(DOMAIN)))
+
+async function failedCreate(): Promise<void> {
+  const failing = await buildMaterials(workspace, { suffix: '-f', migration: 'throw' })
+  const provider = await createProvider(workspace, failing, {}, recordingLeases())
+  providers.push(provider)
+  expect(kindOf(await provider.storage.registerCombination(registration(failing)))).toBe(
+    'rejected_before_accept/domain_unavailable',
+  )
+}
+
+it('removes the file of a create that failed, with what the database keeps beside it', async () => {
+  await failedCreate()
+  expect(await domainFiles()).toEqual([])
+})
+
+it('leaves the file where it is when it is no longer the file the failed create made', async () => {
+  fault.another = domainFile()
+  await failedCreate()
+  expect(await domainFiles()).toContain(`${hex(DOMAIN)}.sqlite`)
+})
+
+it('answers a file that holds no domain as not registered, and registers the domain into it', async () => {
+  await mkdir(domainsDir(), { recursive: true })
+  await writeFile(domainFile(), '')
+  const provider = await provide()
+  expect(kindOf(await provider.storage.commit(commitRequest(built)))).toBe(
+    'rejected_before_accept/combination_unregistered',
+  )
+  expect(kindOf(await provider.storage.registerCombination(registration(built)))).toBe('registered')
+  expect(kindOf(await provider.storage.commit(commitRequest(built)))).toBe('committed')
 })

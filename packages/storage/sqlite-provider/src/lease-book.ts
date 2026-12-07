@@ -1,12 +1,18 @@
 import { DatabaseSync } from 'node:sqlite'
 import type { KeptLease, LeaseBook } from './leases.ts'
 
+export type LeaseBookDurability = Readonly<{
+  journal: string
+  synchronous: number
+  fullfsync: number
+}>
+
 /** The owners of the domains, written in one small file of the storage service: a write returns once it is
  *  on the device, so a lease is never given on an owner a power loss could take back. */
 export function openLeaseBook(
   path: string,
   platform: NodeJS.Platform = process.platform,
-): LeaseBook & Readonly<{ close(): void }> {
+): LeaseBook & Readonly<{ close(): void; durability(): LeaseBookDurability }> {
   const db = new DatabaseSync(path)
   db.exec('pragma journal_mode = WAL')
   db.exec('pragma synchronous = FULL')
@@ -30,6 +36,15 @@ export function openLeaseBook(
     },
     close() {
       db.close()
+    },
+    durability() {
+      const read = (pragma: string): unknown =>
+        Object.values(db.prepare(`pragma ${pragma}`).get() ?? {})[0]
+      return {
+        journal: String(read('journal_mode')),
+        synchronous: Number(read('synchronous')),
+        fullfsync: Number(read('fullfsync')),
+      }
     },
   }
 }
