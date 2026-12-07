@@ -9,6 +9,7 @@ import type { SqliteStorageConfig } from './config.ts'
 import type { Durability } from './durability.ts'
 import { scopeKey } from './fields.ts'
 import type {
+  FileIdentity,
   OpenReply,
   RegistrationSpec,
   SettleReply,
@@ -55,6 +56,7 @@ export type ReadyDomain = {
   readonly leaseName: string
   readonly wal: { state: WalState }
   readonly writeSet: WriteSetState
+  readonly file: FileIdentity | undefined
 }
 
 export type VerifiedDomain = Readonly<{ domain: string; scope: StorageScope }>
@@ -459,6 +461,7 @@ export class Domains {
         leaseName,
         wal,
         writeSet,
+        file: reply.identity,
       }
       const live = this.workers.get(leaseName)
       if (live !== undefined) live.scope = reply.scope

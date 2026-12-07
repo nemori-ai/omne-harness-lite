@@ -31,7 +31,15 @@ export type UnitHolds = Readonly<{
   /** Asks for the slot unit again after the storage service came back; the answer shows in `holding`. */
   reclaimSlot(): void
   sessionOf(about: About): Promise<DomainRef | undefined>
+  file?(domain: DomainRef): Readonly<{ dev: number; ino: number }> | undefined
 }>
+
+export type ProcessIdentity = Readonly<{ pid: number; startedAt: string }>
+
+const ownProcess = (): ProcessIdentity => ({
+  pid: process.pid,
+  startedAt: new Date(Math.round(performance.timeOrigin)).toISOString(),
+})
 
 const keyOf = (domain: DomainRef): string =>
   `${domain.scope.kind === 'tenant' ? domain.scope.tenant : 'system'}/${domain.transactionDomain}`
@@ -39,6 +47,11 @@ const keyOf = (domain: DomainRef): string =>
 /** A worker of a daemon: it proves only for the units it holds, and names the unit and the epoch in the proof. */
 export class UnitEvidence implements ContactEvidence {
   #holds: UnitHolds | undefined
+  readonly #who: ProcessIdentity
+
+  constructor(who: ProcessIdentity = ownProcess()) {
+    this.#who = who
+  }
 
   bind(holds: UnitHolds): () => void {
     this.#holds = holds
@@ -50,10 +63,13 @@ export class UnitEvidence implements ContactEvidence {
   #under(domain: DomainRef, digest: string): DurableEvidence | null {
     const epoch = this.#holds?.holding(domain)
     if (epoch === undefined) return null
+    const file = this.#holds?.file?.(domain)
+    const by = `pid=${String(this.#who.pid)} started=${this.#who.startedAt}`
+    const on = file === undefined ? '' : ` file=${String(file.dev)}:${String(file.ino)}`
     return {
       owner: OWNER,
       record: 'unit-lock',
-      revision: `${keyOf(domain)}@${String(epoch)}`,
+      revision: `${keyOf(domain)}@${String(epoch)} ${by}${on}`,
       digest,
     }
   }

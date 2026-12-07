@@ -252,7 +252,14 @@ async function reopenDomain(
     else if (!sameRegistration(stored, declared))
       throw new DomainFault('declared_registration_conflict')
   })
-  return { kind: 'ready', scope, singletons: findSingletons(db, plan.participants), created: false }
+  const identity = fileIdentityOf(env.file)
+  return {
+    kind: 'ready',
+    scope,
+    singletons: findSingletons(db, plan.participants),
+    created: false,
+    ...(identity === undefined ? {} : { identity }),
+  }
 }
 
 export async function openDomain(

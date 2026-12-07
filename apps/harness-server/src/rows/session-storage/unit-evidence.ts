@@ -9,6 +9,7 @@ import {
   sessionDomainOf,
   type DomainRef,
   type HeldEpoch,
+  type HeldFile,
   type HoldDomain,
   type SqlStorage,
   type TenantDomainLookup,
@@ -28,7 +29,11 @@ export async function bindUnitEvidence(
   input: Readonly<{ storage: SqlStorage; slot: string; tenantDomains: TenantDomainLookup }>,
 ): Promise<void> {
   const evidence = unitEvidenceOf(ctx)
-  const { hold, holding } = input.storage as { hold?: HoldDomain; holding?: HeldEpoch }
+  const { hold, holding, heldFile } = input.storage as {
+    hold?: HoldDomain
+    holding?: HeldEpoch
+    heldFile?: HeldFile
+  }
   if (evidence === undefined || hold === undefined || holding === undefined) return
   const slot = slotUnitOf(input.slot)
   const logger = ctx.logger('session-storage')
@@ -42,6 +47,7 @@ export async function bindUnitEvidence(
   let claiming: Promise<void> | undefined
   const unbind = evidence.bind({
     holding,
+    ...(heldFile === undefined ? {} : { file: heldFile }),
     slot,
     reclaimSlot: () => {
       claiming ??= claim()

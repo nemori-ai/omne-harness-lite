@@ -2,7 +2,9 @@ import {
   isOwnerDomain,
   type CommitOptions,
   type DomainRef,
+  type HeldFile,
   type HoldAnswer,
+  type LockedFile,
   type ReadResult,
   type SqlStorage,
   type StorageControl,
@@ -18,6 +20,7 @@ export type LocalUnits = Readonly<{
   locked(domain: string): boolean
   open(domain: string): Promise<Readonly<{ kind: string; diagnostic?: string }>>
   release(domain: string): Promise<boolean>
+  fileOf(domain: string): LockedFile | undefined
 }>
 
 export type UnitStorageInput = Readonly<{
@@ -30,6 +33,7 @@ export type UnitStorage = ServiceStorage &
   Readonly<{
     holdDomain(domain: DomainRef): Promise<HoldAnswer>
     heldDomain(domain: DomainRef): number | undefined
+    heldFile: HeldFile
   }>
 
 export const UNIT_HELD_ELSEWHERE = 'epoch_not_current'
@@ -75,6 +79,8 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
     if (!isUnit(domain) || epoch === undefined) return epoch
     return local.locked(domain.transactionDomain) ? epoch : undefined
   }
+
+  const heldFile: HeldFile = domain => local.fileOf(domain.transactionDomain)
 
   const refusal = (held: Exclude<HoldAnswer, { kind: 'opened' }>): string =>
     held.kind === 'held' ? UNIT_HELD_ELSEWHERE : held.diagnostic
@@ -180,6 +186,7 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
     close: service.close,
     holdDomain,
     heldDomain,
+    heldFile,
   })
   attachNotices(unit, notices)
   return unit

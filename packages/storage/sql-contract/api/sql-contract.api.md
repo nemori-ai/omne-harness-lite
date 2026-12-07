@@ -31,10 +31,12 @@
 - `FailureCategory` · `types.d.ts`
 - `GroupingDeclaration` · `types.d.ts`
 - `HeldEpoch` · `types.d.ts`
+- `HeldFile` · `types.d.ts`
 - `HoldAnswer` · `types.d.ts`
 - `HoldDomain` · `types.d.ts`
 - `IdentityConflictV2` · `types.d.ts`
 - `JsonValue` · `types.d.ts`
+- `LockedFile` · `types.d.ts`
 - `ManifestMigration` · `types.d.ts`
 - `ManifestParticipant` · `types.d.ts`
 - `MigrationDescriptor` · `types.d.ts`
@@ -513,6 +515,11 @@ export type HoldAnswer = Readonly<{
 }>;
 export type HoldDomain = (domain: DomainRef) => Promise<HoldAnswer>;
 export type HeldEpoch = (domain: DomainRef) => number | undefined;
+export type LockedFile = Readonly<{
+    dev: number;
+    ino: number;
+}>;
+export type HeldFile = (domain: DomainRef) => LockedFile | undefined;
 export type DomainRef = Readonly<{
     scope: StorageScope;
     transactionDomain: string;

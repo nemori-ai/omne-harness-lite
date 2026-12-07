@@ -62,10 +62,13 @@ describe('the pending sessions a worker does not hold', () => {
   })
 })
 
+const WHO = { pid: 4242, startedAt: '2026-12-07T01:02:03.000Z' }
+const BY = 'pid=4242 started=2026-12-07T01:02:03.000Z'
+
 describe('what a worker tells its entry it holds', () => {
   it('claims the unit of its slot at the start, so a call of the slot can be proven lost', async () => {
     const root = new Context()
-    const evidence = new UnitEvidence()
+    const evidence = new UnitEvidence(WHO)
     holdUnitEvidence(root, evidence)
     const opens: string[] = []
     const storage = storageHolding(new Set(), opens)
@@ -78,10 +81,27 @@ describe('what a worker tells its entry it holds', () => {
     expect(evidence.call('c1')).toEqual({
       owner: '@omne-harness/harness-server',
       record: 'unit-lock',
-      revision: 'system/unit/slot/local-2@3',
+      revision: `system/unit/slot/local-2@3 ${BY}`,
       digest: 'call:c1',
     })
     expect(await evidence.agent('a1', { tenant, execution: 'run_1/execution' })).toBeNull()
+  })
+
+  it('passes on what its storage says about the file a lock is on', async () => {
+    const root = new Context()
+    const evidence = new UnitEvidence(WHO)
+    holdUnitEvidence(root, evidence)
+    const storage = {
+      ...storageHolding(new Set()),
+      heldFile: (domain: DomainRef) =>
+        domain.transactionDomain === 'unit/slot/local-2' ? { dev: 7, ino: 11 } : undefined,
+    } as unknown as SqlStorage
+    await bindUnitEvidence(root, {
+      storage,
+      slot: 'local-2',
+      tenantDomains: { lookup: () => Promise.resolve({ kind: 'unregistered' }) },
+    })
+    expect(evidence.call('c1')?.revision).toBe(`system/unit/slot/local-2@3 ${BY} file=7:11`)
   })
 
   it('does nothing in a process that holds as nobody, or whose entry keeps no evidence', async () => {

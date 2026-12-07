@@ -29,6 +29,7 @@ export type OwnerDomains = Readonly<{
   open(domain: string): Promise<Readonly<{ kind: string; diagnostic?: string }>>
   release(domain: string): Promise<boolean>
   opens(domain: string): number
+  fileOf(domain: string): Readonly<{ dev: number; ino: number }> | undefined
 }>
 
 export type CreateSqliteStorageResult =
@@ -111,6 +112,8 @@ export async function createSqliteStorage(
     },
     release: domain => core.domains.release(domain),
     opens: domain => core.domains.opens(domain),
+    fileOf: domain =>
+      core.domains.exclusive(domain) ? core.domains.peekReady(domain)?.file : undefined,
   }
   return {
     kind: 'created',

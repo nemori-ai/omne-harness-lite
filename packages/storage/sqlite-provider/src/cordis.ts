@@ -3,6 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import {
   isOwnerDomain,
   type HeldEpoch,
+  type HeldFile,
   type HoldDomain,
   type SqlStorage,
 } from '@omne-harness/sql-contract'
@@ -22,11 +23,20 @@ class SqliteStorageService extends StorageService {
   readonly read: SqlStorage['read']
   override readonly hold: HoldDomain | undefined = undefined
   override readonly holding: HeldEpoch | undefined = undefined
+  /** Beside `holding`: the file the lock of a unit is on, for a process that keeps its units itself. */
+  readonly heldFile?: HeldFile
 
-  constructor(ctx: Context, storage: SqlStorage, hold?: HoldDomain, holding?: HeldEpoch) {
+  constructor(
+    ctx: Context,
+    storage: SqlStorage,
+    hold?: HoldDomain,
+    holding?: HeldEpoch,
+    heldFile?: HeldFile,
+  ) {
     super(ctx)
     if (hold !== undefined) this.hold = hold
     if (holding !== undefined) this.holding = holding
+    if (heldFile !== undefined) this.heldFile = heldFile
     this.database = storage.database
     this.registerCombination = input => storage.registerCombination(input)
     this.commit = (input, options) => storage.commit(input, options)
@@ -231,7 +241,7 @@ async function applyUnitHolder(ctx: Context, config: UnitHolderConfig): Promise<
           storage: heldReads(created.storage, created.owned.locked),
           unlink: path => rmSync(path, { force: true }),
         })
-  new SqliteStorageService(ctx, storage, storage.holdDomain, storage.heldDomain)
+  new SqliteStorageService(ctx, storage, storage.holdDomain, storage.heldDomain, storage.heldFile)
   const closeLinks = (): void => {
     peers?.close()
     void port?.close()

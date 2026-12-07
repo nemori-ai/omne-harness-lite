@@ -1,4 +1,5 @@
 // The domain of one owner, opened under the exclusive lock: nothing else reads or writes its file.
+import { statSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { domainFileOf } from '../src/domain-file.ts'
@@ -67,6 +68,21 @@ describe('the domain of one owner under the exclusive lock', () => {
   it('leaves a domain that others read open to them', async () => {
     await readyProvider(workspace, built, HELD, 0, SHARED)
     expect(probe(SHARED)).toBe('open')
+  })
+
+  it('names the file its lock is on, and no file for a domain it opened without the lock', async () => {
+    const held = await readyProvider(workspace, built, HELD, 0, OWNED)
+    const stats = statSync(domainFileOf(workspace.storageRoot, OWNED))
+    const owned = (held as typeof held & { owned: OwnerDomains }).owned
+    expect(owned.fileOf(OWNED)).toEqual({ dev: Number(stats.dev), ino: Number(stats.ino) })
+    expect(await owned.release(OWNED)).toBe(true)
+    expect(owned.fileOf(OWNED)).toBeUndefined()
+    expect((await held.storage.commit(note('again', OWNED))).kind).toBe('committed')
+    expect(owned.fileOf(OWNED)).toEqual({ dev: Number(stats.dev), ino: Number(stats.ino) })
+    await closeProviders()
+    const open = await readyProvider(workspace, built, { writeSetLingerMs: 60_000 }, 0, OWNED)
+    expect((await open.storage.commit(note('a', OWNED))).kind).toBe('committed')
+    expect((open as typeof open & { owned: OwnerDomains }).owned.fileOf(OWNED)).toBeUndefined()
   })
 
   it('answers its commits and reads through the one connection that holds the lock', async () => {

@@ -20,6 +20,10 @@ export type HoldDomain = (domain: DomainRef) => Promise<HoldAnswer>
 /** The epoch this process holds the domain at now, or nothing: asking claims nothing. */
 export type HeldEpoch = (domain: DomainRef) => number | undefined
 
+export type LockedFile = Readonly<{ dev: number; ino: number }>
+
+export type HeldFile = (domain: DomainRef) => LockedFile | undefined
+
 export type DomainRef = Readonly<{
   scope: StorageScope
   transactionDomain: string

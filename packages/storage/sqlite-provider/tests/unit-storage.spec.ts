@@ -1,5 +1,5 @@
 // The storage of a worker that holds units: an owner's domain is kept in the worker, the rest in the service.
-import { rmSync } from 'node:fs'
+import { rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -187,6 +187,17 @@ describe('the storage of a worker that holds units', () => {
     expect(a.storage.heldDomain(unit)).toBeUndefined()
     expect((await a.storage.commit(note('again', UNIT))).kind).toBe('committed')
     expect(a.storage.heldDomain(unit)).toBe(1)
+  })
+
+  it('names the file its lock is on for a unit it holds, and nothing for one it does not hold or a shared domain', async () => {
+    const a = await holding('worker-1')
+    const b = await worker('worker-2')
+    const stats = statSync(domainFileOf(workspace.storageRoot, UNIT))
+    expect(a.storage.heldFile(unit)).toEqual({ dev: Number(stats.dev), ino: Number(stats.ino) })
+    expect(b.storage.heldFile(unit)).toBeUndefined()
+    expect(a.storage.heldFile({ scope: TENANT_A, transactionDomain: SHARED })).toBeUndefined()
+    expect(await a.local.owned.release(UNIT)).toBe(true)
+    expect(a.storage.heldFile(unit)).toBeUndefined()
   })
 
   it('passes the gate on its own units alone: what the service keeps is on disk when answered', async () => {
