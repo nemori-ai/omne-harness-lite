@@ -1561,6 +1561,17 @@ export declare function terminalEntries(snapshot: WorkSnapshot, terminal: RunTer
 }>): EncodedEntry[];
 ```
 
+## 声明文件 `declared-entries.d.ts`
+
+```ts
+import type { SessionOperationId } from './identity.ts';
+import type { EncodedEntry } from './judgments.ts';
+import type { DeclarationChange, WorkSnapshot } from './values.ts';
+export declare function declaredEntries(snapshot: WorkSnapshot, operation: SessionOperationId, declaration: Exclude<DeclarationChange, {
+    kind: 'workspace';
+}>): EncodedEntry[];
+```
+
 ## 声明文件 `directory-relation.d.ts`
 
 ```ts
@@ -2126,6 +2137,10 @@ export interface SessionWork<P> {
     accept(input: Mutation<P> & Readonly<{
         value: RoutedInput;
         seen?: SenderView;
+        reselect?: Readonly<{
+            loop: string;
+            authorization: DurableEvidence;
+        }>;
     }>): Reply<CommitReceipt>;
     withdrawInput(input: Mutation<P> & Readonly<{
         acceptId: string;
@@ -3614,6 +3629,7 @@ export declare function executionReadThrough(snapshot: WorkSnapshot, run: RunId,
 import type { JsonValue } from '@omne-harness/json-text';
 import type { SessionCreation } from './values.ts';
 import type { WorkSnapshot } from './values.ts';
+import type { DurableEvidence } from './identity.ts';
 export type SessionLoopSelection = Readonly<{
     kind: 'none';
 }> | Readonly<{
@@ -3630,6 +3646,14 @@ type Problem = Readonly<{
     field: string;
     reason: string;
 }> | null;
+type LoopChoice = Readonly<{
+    name: string | null;
+    authorization: DurableEvidence;
+}>;
+export declare function loopChoiceProblem(snapshot: Pick<WorkSnapshot, 'changes' | 'creation'>, choice: LoopChoice, fields: Readonly<{
+    choice: string;
+    name: string;
+}>): Problem;
 export declare function initialLoopProblem(loop: SessionCreation['initialLoop']): Problem;
 export declare function handedGraphProblem(loop: SessionCreation['initialLoop'], graph: JsonValue | undefined): Problem;
 export {};
@@ -4485,8 +4509,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:9d849b69e323f1832bb838b9e2f8afea2a595c343e4dcc0eaf9623149d8ffeeb";
-export declare const SESSION_RELEASE_DIGEST = "sha256:9d849b69e323f1832bb838b9e2f8afea2a595c343e4dcc0eaf9623149d8ffeeb";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:b8f630ff515491f79a2cfff59bfd2d763b3d44b9d936fdfc8be2f3dafcd907a6";
+export declare const SESSION_RELEASE_DIGEST = "sha256:b8f630ff515491f79a2cfff59bfd2d763b3d44b9d936fdfc8be2f3dafcd907a6";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

@@ -153,7 +153,12 @@ export interface SessionWork<P> {
     input: SessionAccess<P> & Readonly<{ after: TodoPageCursor | null; limit: number }>,
   ): Reply<TodoPage>
   accept(
-    input: Mutation<P> & Readonly<{ value: RoutedInput; seen?: SenderView }>,
+    input: Mutation<P> &
+      Readonly<{
+        value: RoutedInput
+        seen?: SenderView
+        reselect?: Readonly<{ loop: string; authorization: DurableEvidence }>
+      }>,
   ): Reply<CommitReceipt>
   withdrawInput(input: Mutation<P> & Readonly<{ acceptId: string }>): Reply<InputWithdrawal>
   readWork(input: SessionAccess<P>): Reply<WorkSnapshot>

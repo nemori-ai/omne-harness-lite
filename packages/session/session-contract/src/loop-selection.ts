@@ -3,6 +3,7 @@ import { completeEvidence } from './decision-support.ts'
 import { digestOf } from './operations.ts'
 import type { SessionCreation } from './values.ts'
 import type { DeclarationChange, WorkSnapshot } from './values.ts'
+import type { DurableEvidence } from './identity.ts'
 
 type LoopChange = Extract<DeclarationChange, { kind: 'loop' }>
 
@@ -42,6 +43,21 @@ export const loopGraphDigest = (graph: JsonValue): string => `sha256:${digestOf(
 
 type Problem = Readonly<{ field: string; reason: string }> | null
 const problem = (field: string, reason: string): Problem => ({ field, reason })
+
+type LoopChoice = Readonly<{ name: string | null; authorization: DurableEvidence }>
+
+/** A loop is chosen by a name, on complete evidence, and never away from the graph the session was created with. */
+export function loopChoiceProblem(
+  snapshot: Pick<WorkSnapshot, 'changes' | 'creation'>,
+  choice: LoopChoice,
+  fields: Readonly<{ choice: string; name: string }>,
+): Problem {
+  if (!completeEvidence(choice.authorization)) return problem(fields.choice, 'incomplete evidence')
+  if (choice.name === '') return problem(fields.name, 'empty loop selection')
+  return loopSelection(snapshot).kind === 'graph'
+    ? problem(fields.choice, 'the session runs the graph it was created with')
+    : null
+}
 
 /** What a creation records of its loop: a name or a digest, either with the judgment that let it in. */
 export function initialLoopProblem(loop: SessionCreation['initialLoop']): Problem {

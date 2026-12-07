@@ -435,6 +435,7 @@ export const sessionProtocol = defineProtocol({
           resource: { rule: resource, optional: true },
           purpose: { rule: anyText },
           loop: { rule: text, optional: true, since: 8 },
+          reasoningEffort: { ...modelSelection.reasoningEffort, since: 9 },
         }),
       ),
       outcomes: {
@@ -446,6 +447,13 @@ export const sessionProtocol = defineProtocol({
               rule: object({ reason: { rule: loopRefusal }, detail: { rule: nullable(anyText) } }),
               optional: true,
               since: 8,
+            },
+            model: {
+              rule: object({
+                reason: { rule: literal('unsupported-effort', 'effort-without-model') },
+              }),
+              optional: true,
+              since: 9,
             },
           }),
         ),

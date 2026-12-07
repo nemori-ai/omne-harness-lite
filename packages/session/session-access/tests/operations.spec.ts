@@ -2,7 +2,7 @@ import { ingressOperations } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
-import type { SessionFailure, SessionId } from '@omne-harness/session-contract'
+import type { SessionCreation, SessionFailure, SessionId } from '@omne-harness/session-contract'
 import { sessionProtocol } from '@omne-harness/session-protocol'
 import type { SessionListEntry } from '../src/ports.ts'
 import {
@@ -17,6 +17,7 @@ import {
   DEFINITION,
   INITIAL_MODEL_SELECTION,
   LOOP_BASIS,
+  TARGET_BASIS,
   createWorld,
   fixtureLogin,
   loginIdentity,
@@ -57,6 +58,7 @@ const as = <P>(principal: P) => ({ principal, messageId: 'm-1', signal })
 const ALICE = fixtureLogin('a')
 const BOB = fixtureLogin('b')
 
+const TARGET_ROUTE = 'anthropic/claude-sonnet-5'
 const LIMITED: SessionFailure = { kind: 'limited', resource: 'pending-inputs', limit: 3 }
 
 async function created(world: World, who: FixtureLogin = ALICE, createCallId = 'create-1') {
@@ -113,6 +115,67 @@ describe('create-session', () => {
     expect(world.session.controls.calls()[0]?.input).toMatchObject({
       initialLoop: { name: 'careful', basis: LOOP_BASIS },
     })
+  })
+
+  it('starts with the model and the effort it is asked for, when the model takes that effort', async () => {
+    const world = createWorld()
+    world.targets.answer({
+      kind: 'selectable',
+      credential: 'available',
+      basis: TARGET_BASIS,
+      reasoningEfforts: ['low', 'high'],
+    })
+    const answer = await ops(world)['create-session'](as(world.issue(ALICE)), {
+      createCallId: 'create-1',
+      definition: DEFINITION,
+      model: TARGET_ROUTE,
+      reasoningEffort: 'high',
+      purpose: 'hello',
+    })
+    expect(answer.outcome).toBe('succeeded')
+    const creation = world.session.controls.calls()[0]?.input as SessionCreation | undefined
+    expect(creation?.initialModelSelection).toEqual({
+      name: TARGET_ROUTE,
+      reasoningEffort: 'high',
+      basis: TARGET_BASIS,
+    })
+  })
+
+  it('an effort the model does not take fails the creation: nothing is created', async () => {
+    const world = createWorld()
+    world.targets.answer({
+      kind: 'selectable',
+      credential: 'available',
+      basis: TARGET_BASIS,
+      reasoningEfforts: ['low'],
+    })
+    const answer = await ops(world)['create-session'](as(world.issue(ALICE)), {
+      createCallId: 'create-1',
+      definition: DEFINITION,
+      model: TARGET_ROUTE,
+      reasoningEffort: 'xhigh',
+      purpose: 'hello',
+    })
+    expect(answer).toEqual({
+      outcome: 'invalid',
+      body: { model: { reason: 'unsupported-effort' } },
+    })
+    expect(world.session.controls.calls()).toEqual([])
+  })
+
+  it('an effort without a model fails the creation: nothing is created', async () => {
+    const world = createWorld()
+    const answer = await ops(world)['create-session'](as(world.issue(ALICE)), {
+      createCallId: 'create-1',
+      definition: DEFINITION,
+      reasoningEffort: 'high',
+      purpose: 'hello',
+    })
+    expect(answer).toEqual({
+      outcome: 'invalid',
+      body: { model: { reason: 'effort-without-model' } },
+    })
+    expect(world.session.controls.calls()).toEqual([])
   })
 
   it('asks about no loop when the message names none, and the creation carries none', async () => {
