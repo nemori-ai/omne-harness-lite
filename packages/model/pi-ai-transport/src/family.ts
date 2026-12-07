@@ -9,7 +9,7 @@ import {
 } from './config.ts'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/json-text'
-import type { ContentReference } from '@omne-harness/content-block'
+import type { ContentBlock, ContentReference } from '@omne-harness/content-block'
 import type {
   Adoption,
   Supplier,
@@ -74,7 +74,7 @@ export type PiChatBinding = Readonly<{
       media: readonly PiMaterializedMedia[]
       declaration: ReplayDeclaration
       resent: TransportDispatch['resent']
-      omitted?: readonly ContentReference[]
+      omitted?: ReadonlySet<ContentBlock>
     }>,
   ): Outcome<
     Readonly<{

@@ -1,84 +1,93 @@
 import type { ContentReference } from '@omne-harness/content-block'
 
-export type FitStep = Readonly<{ maxWidth: number; maxHeight: number }>
-export type FitLadder = readonly FitStep[]
-export type FitBody = Readonly<{
-  targets: ReadonlyMap<string, FitStep>
-  omitted: readonly string[]
-}>
-export type FitPlan = FitBody & Readonly<{ bytes: number }>
-export type FitInput = Readonly<{
-  subjects: readonly string[]
-  limit: number
-  baseline: number
-  ladder?: FitLadder
-  bodyBytes(body: FitBody): Promise<number | null>
-}>
-
-/** From the oldest image: the first version a model likely takes without shrinking the text of others. */
-export const DEFAULT_MEDIA_LADDER: FitLadder = Object.freeze([
-  Object.freeze({ maxWidth: 2048, maxHeight: 2048 }),
-  Object.freeze({ maxWidth: 1024, maxHeight: 1024 }),
-  Object.freeze({ maxWidth: 512, maxHeight: 512 }),
-])
-
 /** What the model reads where an image was left out: it must not think it saw the image. */
 export const MEDIA_OMITTED_TEXT =
   '[An image from earlier in this conversation was left out because this request exceeds the size the model takes.]'
+
+/** The longest side an image is sent with: a larger one is sent as a version within it. */
+export const IMAGE_EDGE = 2000
+
+export const IMAGE_PART_OVERHEAD_BYTES = 256
+
+const RESERVE_STEPS = 8
 
 export function referenceKey(reference: ContentReference): string {
   return JSON.stringify([reference.storage, reference.key, reference.digest])
 }
 
-function isPositiveInteger(value: number): boolean {
-  return Number.isSafeInteger(value) && value > 0
+export function base64Bytes(bytes: number): number {
+  return 4 * Math.ceil(bytes / 3)
 }
 
-function checkLadder(ladder: FitLadder): void {
-  if (ladder.length === 0) throw new RangeError('a fit ladder must have at least one step')
-  let previous: FitStep | null = null
-  for (const step of ladder) {
-    if (!isPositiveInteger(step.maxWidth) || !isPositiveInteger(step.maxHeight))
-      throw new RangeError('every fit step must have positive integer pixels')
-    if (
-      previous !== null &&
-      (step.maxWidth >= previous.maxWidth || step.maxHeight >= previous.maxHeight)
-    )
-      throw new RangeError('a fit ladder must shrink at every step')
-    previous = step
+function checkLimit(limit: number): void {
+  if (!Number.isSafeInteger(limit) || limit <= 0)
+    throw new RangeError('a request limit must be a positive integer')
+}
+
+function reserveStep(limit: number): number {
+  return Math.ceil(limit / RESERVE_STEPS)
+}
+
+/** The bytes the images of a request may take: the limit less the room everything else takes, in whole steps. */
+export function imageBudget(limit: number, fixed: number): number {
+  checkLimit(limit)
+  const step = reserveStep(limit)
+  return Math.max(0, limit - step * Math.ceil(fixed / step))
+}
+
+/** How far apart the places lie where the kept images may begin: half of what images take at most. */
+export function cutSpacing(limit: number): number {
+  return Math.max(1, Math.floor((limit - reserveStep(limit)) / 2))
+}
+
+export function sentSides(
+  width: number,
+  height: number,
+  edge: number,
+): Readonly<{ width: number; height: number }> {
+  const scale = Math.min(1, edge / width, edge / height)
+  return {
+    width: Math.max(1, Math.floor(width * scale)),
+    height: Math.max(1, Math.floor(height * scale)),
   }
 }
 
-/** Cuts the oldest images until the body fits: ladder steps, then a placeholder. */
-export async function fitMedia(input: FitInput): Promise<FitPlan> {
-  const { subjects, limit, baseline, bodyBytes } = input
-  const ladder = input.ladder ?? DEFAULT_MEDIA_LADDER
-  checkLadder(ladder)
-  if (!isPositiveInteger(limit)) throw new RangeError('a request limit must be a positive integer')
-  if (subjects.length === 0 || baseline <= limit)
-    return { targets: new Map(), omitted: [], bytes: baseline }
+export function estimatedWireBytes(
+  input: Readonly<{
+    bytes: number
+    widthPixels: number | null
+    heightPixels: number | null
+    maxBytes: number
+    edge: number | null
+  }>,
+): number {
+  const { bytes, widthPixels, heightPixels, maxBytes, edge } = input
+  const scale =
+    edge === null || widthPixels === null || heightPixels === null
+      ? 1
+      : Math.min(1, edge / widthPixels, edge / heightPixels)
+  const sent = Math.min(
+    Number.isFinite(bytes) && bytes > 0 ? bytes * scale * scale : maxBytes,
+    maxBytes,
+  )
+  return IMAGE_PART_OVERHEAD_BYTES + base64Bytes(Math.ceil(sent))
+}
 
-  const targets = new Map<string, FitStep>()
-  const omitted: string[] = []
-  let bytes = baseline
-  for (const subject of subjects) {
-    if (bytes <= limit) break
-    for (const step of ladder) {
-      const measured = await bodyBytes({ targets: new Map(targets).set(subject, step), omitted })
-      if (measured === null) continue
-      if (measured < bytes) {
-        targets.set(subject, step)
-        bytes = measured
-      }
-      if (bytes <= limit) break
-    }
-    if (bytes <= limit) break
-    targets.delete(subject)
-    omitted.push(subject)
-    const measured = await bodyBytes({ targets, omitted })
-    if (measured === null)
-      throw new RangeError('a body with a placeholder in place of an image must be measurable')
-    bytes = measured
+// The weights lie end to end on a line cut into cells of `spacing`; a longer request has the same cells.
+/** Where the kept images begin: the first image of a cell, at `needed` or after it. */
+export function cutOf(
+  input: Readonly<{ weights: readonly number[]; spacing: number; needed: number }>,
+): number {
+  const { weights, spacing, needed } = input
+  if (!Number.isSafeInteger(spacing) || spacing <= 0)
+    throw new RangeError('the spacing of the cut places must be a positive integer')
+  let start = 0
+  let cell = -1
+  for (const [index, weight] of weights.entries()) {
+    const now = Math.floor(start / spacing)
+    if (now !== cell && index >= needed) return index
+    cell = now
+    start += weight
   }
-  return { targets, omitted, bytes }
+  return needed
 }

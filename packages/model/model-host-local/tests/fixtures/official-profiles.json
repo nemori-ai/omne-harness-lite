@@ -5073,8 +5073,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-google",
           "name": "google/gemini-4-argon",
-          "revision": "2",
-          "digest": "08eb82517e2af29a5cc292b3be0f70d12362d92517320a52b321152afbb193b1"
+          "revision": "3",
+          "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
         },
         "provider": "openrouter",
         "model": "google/gemini-4-argon",
@@ -5097,8 +5097,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-argon",
-              "revision": "2",
-              "digest": "08eb82517e2af29a5cc292b3be0f70d12362d92517320a52b321152afbb193b1"
+              "revision": "3",
+              "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
             },
             "limit": {
               "kind": "finite",
@@ -5106,8 +5106,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-argon#evidence",
-                "revision": "2",
-                "digest": "08eb82517e2af29a5cc292b3be0f70d12362d92517320a52b321152afbb193b1"
+                "revision": "3",
+                "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
               }
             }
           }
@@ -5121,8 +5121,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-argon",
-              "revision": "2",
-              "digest": "08eb82517e2af29a5cc292b3be0f70d12362d92517320a52b321152afbb193b1"
+              "revision": "3",
+              "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
             },
             "limit": {
               "kind": "finite",
@@ -5130,8 +5130,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-argon#evidence",
-                "revision": "2",
-                "digest": "08eb82517e2af29a5cc292b3be0f70d12362d92517320a52b321152afbb193b1"
+                "revision": "3",
+                "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
               }
             }
           }
@@ -5148,11 +5148,35 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-argon",
-              "revision": "2",
-              "digest": "08eb82517e2af29a5cc292b3be0f70d12362d92517320a52b321152afbb193b1"
+              "revision": "3",
+              "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
             },
             "limit": {
               "kind": "unknown"
+            }
+          }
+        ]
+      },
+      {
+        "metric": "request-bytes",
+        "provided": "19900000",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-google",
+              "name": "google/gemini-4-argon",
+              "revision": "3",
+              "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "20000000",
+              "source": {
+                "owner": "@omne-harness/pi-ai-google",
+                "name": "google/gemini-4-argon#evidence",
+                "revision": "3",
+                "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
+              }
             }
           }
         ]
@@ -5167,14 +5191,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-argon#representation",
-      "revision": "2",
-      "digest": "08eb82517e2af29a5cc292b3be0f70d12362d92517320a52b321152afbb193b1"
+      "revision": "3",
+      "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-argon#meter",
-      "revision": "2",
-      "digest": "08eb82517e2af29a5cc292b3be0f70d12362d92517320a52b321152afbb193b1"
+      "revision": "3",
+      "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -5190,8 +5214,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-google",
           "name": "google/gemini-4-carbon",
-          "revision": "2",
-          "digest": "b165a072579c73d0cbac1164297abfd7496c29350c02e14e3c2482567e06d652"
+          "revision": "3",
+          "digest": "1f42c7d764ccabb89aac6f5c6d410197f52d12631eabd5cecb2ef6781a9ed7ca"
         },
         "provider": "openrouter",
         "model": "google/gemini-4-carbon",
@@ -5214,8 +5238,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-carbon",
-              "revision": "2",
-              "digest": "b165a072579c73d0cbac1164297abfd7496c29350c02e14e3c2482567e06d652"
+              "revision": "3",
+              "digest": "1f42c7d764ccabb89aac6f5c6d410197f52d12631eabd5cecb2ef6781a9ed7ca"
             },
             "limit": {
               "kind": "finite",
@@ -5223,8 +5247,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-carbon#evidence",
-                "revision": "2",
-                "digest": "b165a072579c73d0cbac1164297abfd7496c29350c02e14e3c2482567e06d652"
+                "revision": "3",
+                "digest": "1f42c7d764ccabb89aac6f5c6d410197f52d12631eabd5cecb2ef6781a9ed7ca"
               }
             }
           }
@@ -5238,8 +5262,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-carbon",
-              "revision": "2",
-              "digest": "b165a072579c73d0cbac1164297abfd7496c29350c02e14e3c2482567e06d652"
+              "revision": "3",
+              "digest": "1f42c7d764ccabb89aac6f5c6d410197f52d12631eabd5cecb2ef6781a9ed7ca"
             },
             "limit": {
               "kind": "finite",
@@ -5247,8 +5271,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-carbon#evidence",
-                "revision": "2",
-                "digest": "b165a072579c73d0cbac1164297abfd7496c29350c02e14e3c2482567e06d652"
+                "revision": "3",
+                "digest": "1f42c7d764ccabb89aac6f5c6d410197f52d12631eabd5cecb2ef6781a9ed7ca"
               }
             }
           }
@@ -5265,11 +5289,35 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-carbon",
-              "revision": "2",
-              "digest": "b165a072579c73d0cbac1164297abfd7496c29350c02e14e3c2482567e06d652"
+              "revision": "3",
+              "digest": "1f42c7d764ccabb89aac6f5c6d410197f52d12631eabd5cecb2ef6781a9ed7ca"
             },
             "limit": {
               "kind": "unknown"
+            }
+          }
+        ]
+      },
+      {
+        "metric": "request-bytes",
+        "provided": "19900000",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-google",
+              "name": "google/gemini-4-carbon",
+              "revision": "3",
+              "digest": "1f42c7d764ccabb89aac6f5c6d410197f52d12631eabd5cecb2ef6781a9ed7ca"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "20000000",
+              "source": {
+                "owner": "@omne-harness/pi-ai-google",
+                "name": "google/gemini-4-carbon#evidence",
+                "revision": "3",
+                "digest": "1f42c7d764ccabb89aac6f5c6d410197f52d12631eabd5cecb2ef6781a9ed7ca"
+              }
             }
           }
         ]
@@ -5284,14 +5332,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-carbon#representation",
-      "revision": "2",
-      "digest": "b165a072579c73d0cbac1164297abfd7496c29350c02e14e3c2482567e06d652"
+      "revision": "3",
+      "digest": "1f42c7d764ccabb89aac6f5c6d410197f52d12631eabd5cecb2ef6781a9ed7ca"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-carbon#meter",
-      "revision": "2",
-      "digest": "b165a072579c73d0cbac1164297abfd7496c29350c02e14e3c2482567e06d652"
+      "revision": "3",
+      "digest": "1f42c7d764ccabb89aac6f5c6d410197f52d12631eabd5cecb2ef6781a9ed7ca"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",

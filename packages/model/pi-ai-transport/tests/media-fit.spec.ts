@@ -1,239 +1,216 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_MEDIA_LADDER,
-  MEDIA_OMITTED_TEXT,
-  fitMedia,
-  type FitBody,
-  type FitLadder,
+  IMAGE_PART_OVERHEAD_BYTES,
+  base64Bytes,
+  cutOf,
+  cutSpacing,
+  imageBudget,
+  estimatedWireBytes,
+  sentSides,
 } from '../src/media-fit.ts'
 
-type Sizes = Readonly<Record<string, readonly [number, number, number, number]>>
-// Sizes are [original, at 2048, at 1024, at 512]; -1 means the step cannot be produced.
-function bodyBytesOf(sizes: Sizes, placeholder: number) {
-  return async ({ targets, omitted }: FitBody): Promise<number | null> => {
-    let total = 0
-    for (const [subject, [original, at2048, at1024, at512]] of Object.entries(sizes)) {
-      if (omitted.includes(subject)) {
-        total += placeholder
-        continue
-      }
-      const target = targets.get(subject)
-      if (target === undefined) total += original
-      else {
-        const step = target.maxWidth === 2048 ? at2048 : target.maxWidth === 1024 ? at1024 : at512
-        if (step < 0) return null
-        total += step
-      }
-    }
-    return total
+const MIB = 1024 * 1024
+
+// A small seeded generator, so every failing sequence can be replayed from its seed.
+function random(seed: number): () => number {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 }
 
-const SUBJECTS = ['a', 'b', 'c', 'd'] as const
-
-describe('fitting a body into the limit', () => {
-  it('a body within the limit is sent as it is, without measuring another', async () => {
-    let asked = 0
-    const plan = await fitMedia({
-      subjects: SUBJECTS,
-      limit: 100,
-      baseline: 80,
-      bodyBytes: async () => {
-        asked += 1
-        return 80
-      },
-    })
-    expect(plan).toEqual({ targets: new Map(), omitted: [], bytes: 80 })
-    expect(asked).toBe(0)
+describe('the bytes the images of a request may take', () => {
+  it('is the limit less the room everything else takes, in whole eighths of the limit', () => {
+    expect([
+      imageBudget(32 * MIB, 1),
+      imageBudget(32 * MIB, 4 * MIB),
+      imageBudget(32 * MIB, 4 * MIB + 1),
+      imageBudget(32 * MIB, 28 * MIB + 1),
+      imageBudget(32 * MIB, 40 * MIB),
+    ]).toEqual([28 * MIB, 28 * MIB, 24 * MIB, 0, 0])
   })
 
-  it('the oldest images are cut first, only as far as the limit needs', async () => {
-    const sizes: Sizes = {
-      a: [5, 2.5, 1, 0.25],
-      b: [5, 2.5, 1, 0.25],
-      c: [5, 2.5, 1, 0.25],
-      d: [5, 2.5, 1, 0.25],
+  it('never lets the images and the rest pass the limit, whatever the limit', () => {
+    const next = random(7)
+    for (let round = 0; round < 2_000; round++) {
+      const limit = 1 + Math.floor(next() * 5_000)
+      const fixed = Math.floor(next() * 6_000)
+      const budget = imageBudget(limit, fixed)
+      expect(budget).toBeGreaterThanOrEqual(0)
+      if (fixed <= limit) expect(budget + fixed).toBeLessThanOrEqual(limit)
+      expect(imageBudget(limit, fixed + 1)).toBeLessThanOrEqual(budget)
     }
-    const plan = await fitMedia({
-      subjects: SUBJECTS,
-      limit: 11,
-      baseline: 20,
-      bodyBytes: bodyBytesOf(sizes, 0.1),
-    })
-    expect(plan.omitted).toEqual(['a'])
-    expect(plan.targets).toEqual(new Map([['b', DEFAULT_MEDIA_LADDER[2]]]))
-    expect(plan.bytes).toBeCloseTo(10.35)
   })
 
-  it('a step that cannot be produced falls to the next step of the same image', async () => {
-    const sizes: Sizes = {
-      a: [5, -1, 1, 0.25],
-      b: [5, 2.5, 1, 0.25],
-      c: [5, 2.5, 1, 0.25],
-      d: [5, 2.5, 1, 0.25],
-    }
-    const plan = await fitMedia({
-      subjects: SUBJECTS,
-      limit: 16,
-      baseline: 20,
-      bodyBytes: bodyBytesOf(sizes, 0.1),
-    })
-    expect(plan.targets).toEqual(new Map([['a', DEFAULT_MEDIA_LADDER[1]]]))
-    expect(plan.omitted).toEqual([])
-    expect(plan.bytes).toBeCloseTo(16)
+  it('refuses a limit that is not a positive integer', () => {
+    for (const limit of [0, -1, 1.5, Number.NaN])
+      expect(() => imageBudget(limit, 0)).toThrow(/positive integer/)
   })
 
-  it('an image no step makes smaller is replaced by the placeholder', async () => {
-    const sizes: Sizes = {
-      a: [5, 5, 5, 5],
-      b: [5, 2.5, 1, 0.25],
-    }
-    const plan = await fitMedia({
-      subjects: ['a', 'b'],
-      limit: 4,
-      baseline: 10,
-      bodyBytes: bodyBytesOf(sizes, 0.1),
-    })
-    expect(plan.omitted).toEqual(['a'])
-    expect(plan.targets).toEqual(new Map([['b', DEFAULT_MEDIA_LADDER[0]]]))
-    expect(plan.bytes).toBeCloseTo(2.6)
-  })
-
-  it('a body the images cannot bring under the limit keeps every image changed and says how much it is', async () => {
-    const sizes: Sizes = {
-      a: [5, 2.5, 1, 0.25],
-      b: [5, 1, 1, 1],
-      text: [10, 10, 10, 10],
-    }
-    const plan = await fitMedia({
-      subjects: ['a', 'b'],
-      limit: 9,
-      baseline: 20,
-      bodyBytes: bodyBytesOf(sizes, 0.1),
-    })
-    expect(plan.omitted).toEqual(['a', 'b'])
-    expect(plan.targets).toEqual(new Map())
-    expect(plan.bytes).toBeCloseTo(10.2)
-  })
-
-  it('a request without images has nothing to fit', async () => {
-    const plan = await fitMedia({
-      subjects: [],
-      limit: 1,
-      baseline: 2,
-      bodyBytes: async () => {
-        throw new Error('a body without images is never re-measured')
-      },
-    })
-    expect(plan).toEqual({ targets: new Map(), omitted: [], bytes: 2 })
-  })
-
-  it('a ladder that does not shrink or is empty is refused', async () => {
-    const bodyBytes = bodyBytesOf({ a: [5, 2.5, 1, 0.25] }, 0.1)
-    const attempt = (ladder: FitLadder) =>
-      fitMedia({ subjects: ['a'], limit: 1, baseline: 5, bodyBytes, ladder })
-    const empty = /at least one step/u
-    const shrink = /must shrink at every step/u
-    const pixels = /positive integer pixels/u
-    await expect(attempt([])).rejects.toThrow(empty)
-    for (const second of [
-      { maxWidth: 512, maxHeight: 512 },
-      { maxWidth: 512, maxHeight: 256 },
-      { maxWidth: 256, maxHeight: 512 },
-      { maxWidth: 2048, maxHeight: 2048 },
-    ])
-      await expect(attempt([{ maxWidth: 512, maxHeight: 512 }, second])).rejects.toThrow(shrink)
-    await expect(attempt([{ maxWidth: 0, maxHeight: 512 }])).rejects.toThrow(pixels)
-    await expect(attempt([{ maxWidth: 512, maxHeight: 1.5 }])).rejects.toThrow(pixels)
-    await expect(
-      attempt([
-        { maxWidth: 512, maxHeight: 512 },
-        { maxWidth: 256, maxHeight: 256 },
-      ]),
-    ).resolves.toMatchObject({
-      omitted: [],
-      targets: new Map([['a', { maxWidth: 512, maxHeight: 512 }]]),
-    })
-  })
-
-  it('a limit that is not a positive integer is refused', async () => {
-    const bodyBytes = bodyBytesOf({ a: [5, 2.5, 1, 0.25] }, 0.1)
-    for (const limit of [0, -1, 1.5])
-      await expect(fitMedia({ subjects: ['a'], limit, baseline: 5, bodyBytes })).rejects.toThrow(
-        /request limit must be a positive integer/u,
-      )
-  })
-
-  it('a body whose placeholder cannot be measured is a fault of the caller, not a plan', async () => {
-    await expect(
-      fitMedia({ subjects: ['a'], limit: 1, baseline: 5, bodyBytes: async () => null }),
-    ).rejects.toThrow(/placeholder in place of an image must be measurable/u)
-  })
-
-  it('the placeholder says images are left out for the size of the request', () => {
-    expect(MEDIA_OMITTED_TEXT.length).toBeGreaterThan(0)
-    expect(MEDIA_OMITTED_TEXT).toContain('image')
+  it('spaces the cut places half of what images take at most apart', () => {
+    expect([cutSpacing(32 * MIB), cutSpacing(8), cutSpacing(1)]).toEqual([14 * MIB, 3, 1])
   })
 })
 
-describe('the properties of every fit', () => {
-  // A small deterministic generator: the same run always asks the same questions.
-  function random(seed: number) {
-    let state = seed >>> 0
-    return () => {
-      state = Math.imul(state ^ (state >>> 15), 0x2c1b3c6d) >>> 0
-      state = Math.imul(state ^ (state >>> 12), 0x297a2d39) >>> 0
-      return ((state ^ (state >>> 15)) >>> 0) / 0x100000000
-    }
+describe('what an image likely takes on the wire', () => {
+  const told = { maxBytes: 4 * MIB, edge: 2000 }
+
+  it('is its bytes in base64 with the frame of its part, when it is sent as it is', () => {
+    expect(
+      estimatedWireBytes({ ...told, bytes: 300_000, widthPixels: 1600, heightPixels: 900 }),
+    ).toBe(IMAGE_PART_OVERHEAD_BYTES + base64Bytes(300_000))
+  })
+
+  it('shrinks with the area when the image is larger than the side it is sent with', () => {
+    // 4000 x 3000 is sent within 2000: half the side, a quarter of the bytes. So is 1500 x 4000.
+    const quarter = IMAGE_PART_OVERHEAD_BYTES + base64Bytes(500_000)
+    expect([
+      estimatedWireBytes({ ...told, bytes: 2_000_000, widthPixels: 4000, heightPixels: 3000 }),
+      estimatedWireBytes({ ...told, bytes: 2_000_000, widthPixels: 1500, heightPixels: 4000 }),
+    ]).toEqual([quarter, quarter])
+  })
+
+  it('is never more than the most one image is sent with, and takes that when its bytes are not told', () => {
+    const most = IMAGE_PART_OVERHEAD_BYTES + base64Bytes(4 * MIB)
+    expect([
+      estimatedWireBytes({ ...told, bytes: 9 * MIB, widthPixels: null, heightPixels: null }),
+      estimatedWireBytes({ ...told, bytes: Number.NaN, widthPixels: 100, heightPixels: 100 }),
+      estimatedWireBytes({ ...told, bytes: 0, widthPixels: 100, heightPixels: 100 }),
+    ]).toEqual([most, most, most])
+  })
+
+  it('does not scale an image whose sides are not told, or one sent with no side limit', () => {
+    const whole = IMAGE_PART_OVERHEAD_BYTES + base64Bytes(1_000_000)
+    expect([
+      estimatedWireBytes({ ...told, bytes: 1_000_000, widthPixels: null, heightPixels: 9000 }),
+      estimatedWireBytes({ ...told, bytes: 1_000_000, widthPixels: 9000, heightPixels: null }),
+      estimatedWireBytes({
+        ...told,
+        edge: null,
+        bytes: 1_000_000,
+        widthPixels: 9000,
+        heightPixels: 9000,
+      }),
+    ]).toEqual([whole, whole, whole])
+  })
+})
+
+describe('the sides an image is sent with', () => {
+  it('are its own while both are within the edge', () => {
+    expect(sentSides(1600, 900, 2000)).toEqual({ width: 1600, height: 900 })
+    expect(sentSides(2000, 2000, 2000)).toEqual({ width: 2000, height: 2000 })
+  })
+
+  it('shrink together until the longer one is the edge, rounded down and never to nothing', () => {
+    expect(sentSides(2880, 1800, 2000)).toEqual({ width: 2000, height: 1250 })
+    expect(sentSides(1000, 3000, 2000)).toEqual({ width: 666, height: 2000 })
+    expect(sentSides(9000, 2, 2000)).toEqual({ width: 2000, height: 1 })
+  })
+})
+
+describe('where the kept images begin', () => {
+  const weights = [4, 4, 4, 4, 4, 4, 4, 4]
+
+  it('is the first image when every image is kept', () => {
+    expect(cutOf({ weights, spacing: 10, needed: 0 })).toBe(0)
+  })
+
+  it('is the first image of a cell, at the needed image or after it', () => {
+    // The weights start at 0, 4, 8, 12, 16, 20, 24, 28: cells of 10 begin at images 0, 3, 5, 8.
+    expect([1, 2, 3, 4, 5].map(needed => cutOf({ weights, spacing: 10, needed }))).toEqual([
+      3, 3, 3, 5, 5,
+    ])
+  })
+
+  it('is the needed image itself when no cell begins at it or after it', () => {
+    expect([6, 7, 8].map(needed => cutOf({ weights, spacing: 10, needed }))).toEqual([6, 7, 8])
+  })
+
+  it('refuses a spacing that is not a positive integer', () => {
+    for (const spacing of [0, -3, 2.5])
+      expect(() => cutOf({ weights, spacing, needed: 1 })).toThrow(/positive integer/)
+  })
+
+  /** The cells told another way: the images at which the sum of the weights before them enters a new cell. */
+  function cellStarts(weights: readonly number[], spacing: number): readonly number[] {
+    const before = weights.map((_, index) =>
+      weights.slice(0, index).reduce((sum, weight) => sum + weight, 0),
+    )
+    return before.flatMap((sum, index) => {
+      const previous = before[index - 1]
+      const begins =
+        previous === undefined || Math.floor(sum / spacing) !== Math.floor(previous / spacing)
+      return begins ? [index] : []
+    })
   }
 
-  it('changes only the oldest images, never sends over the limit unless every image is out, and keeps steps and omissions apart', async () => {
-    for (let seed = 1; seed <= 200; seed += 1) {
-      const next = random(seed)
-      const count = Math.floor(next() * 13)
-      const subjects = Array.from({ length: count }, (_, at) => `s${at}`)
-      const sizes: Record<string, readonly [number, number, number, number]> = {}
-      for (const subject of subjects) {
-        const original = 1 + next() * 9
-        sizes[subject] = [
-          original,
-          original * (0.2 + next() * 0.6),
-          original * (0.05 + next() * 0.3),
-          original * (0.01 + next() * 0.1),
-        ]
-      }
-      const baseline = subjects.reduce((sum, subject) => sum + (sizes[subject]?.[0] ?? 0), 0)
-      const limit = 1 + Math.floor(baseline * next())
-      const ladder: FitLadder = [
-        { maxWidth: 2048, maxHeight: 2048 },
-        { maxWidth: 1024, maxHeight: 1024 },
-        { maxWidth: 512, maxHeight: 512 },
-      ]
-      const plan = await fitMedia({
-        subjects,
-        limit,
-        baseline,
-        ladder,
-        bodyBytes: bodyBytesOf(sizes, 0.05),
-      })
-
-      const changed = subjects.filter(
-        subject => plan.targets.has(subject) || plan.omitted.includes(subject),
+  it('is the earliest cell at the needed image or after it, on generated runs of images', () => {
+    const next = random(20261207)
+    const seen = new Set<string>()
+    for (let round = 0; round < 600; round++) {
+      const spacing = 1 + Math.floor(next() * 40)
+      const weights = Array.from(
+        { length: 1 + Math.floor(next() * 50) },
+        () => 1 + Math.floor(next() * 20),
       )
-      expect(changed).toEqual(subjects.slice(0, changed.length))
-      expect(plan.omitted.filter(subject => plan.targets.has(subject))).toEqual([])
-      const everythingLeftOut = plan.omitted.length === subjects.length
-      if (!everythingLeftOut) expect(plan.bytes).toBeLessThanOrEqual(limit)
-      // Every step recorded is one the ladder has, in the order the ladder gives it.
-      for (const step of plan.targets.values())
-        expect(ladder.some(each => each.maxWidth === step.maxWidth)).toBe(true)
-      // The last decision never leaves an older image whole while a newer one is cut.
-      const cutSince = subjects.findIndex(
-        subject => plan.targets.has(subject) || plan.omitted.includes(subject),
-      )
-      if (cutSince >= 0)
-        for (const subject of subjects.slice(0, cutSince))
-          expect(plan.targets.has(subject) || plan.omitted.includes(subject)).toBe(true)
+      const starts = cellStarts(weights, spacing)
+      for (let needed = 0; needed <= weights.length; needed++)
+        expect(cutOf({ weights, spacing, needed })).toBe(
+          starts.find(start => start >= needed) ?? needed,
+        )
+      const total = weights.reduce((sum, weight) => sum + weight, 0)
+      expect(starts.length).toBeLessThanOrEqual(Math.floor(total / spacing) + 1)
+      seen.add(`${spacing}:${weights.join(',')}`)
     }
+    expect(seen.size).toBeGreaterThan(590)
+  })
+
+  it('moves later and never back as images are added and more of the oldest must go', () => {
+    const next = random(31)
+    let moved = 0
+    for (let round = 0; round < 400; round++) {
+      const spacing = 1 + Math.floor(next() * 40)
+      const grown: number[] = []
+      let needed = 0
+      let cut = 0
+      for (let step = 0; step < 40; step++) {
+        grown.push(1 + Math.floor(next() * 20))
+        needed = Math.min(grown.length, needed + Math.floor(next() * 3))
+        const now = cutOf({ weights: grown, spacing, needed })
+        expect(now).toBeGreaterThanOrEqual(needed)
+        expect(now).toBeGreaterThanOrEqual(cut)
+        if (now !== cut) moved += 1
+        cut = now
+      }
+    }
+    expect(moved).toBeGreaterThan(1_000)
+  })
+
+  it('keeps the cells of the images it already had when more images are added', () => {
+    const next = random(99)
+    let same = 0
+    for (let round = 0; round < 300; round++) {
+      const spacing = 1 + Math.floor(next() * 30)
+      const whole = Array.from(
+        { length: 2 + Math.floor(next() * 40) },
+        () => 1 + Math.floor(next() * 15),
+      )
+      const shorter = whole.slice(0, 1 + Math.floor(next() * (whole.length - 1)))
+      const starts = cellStarts(shorter, spacing)
+      expect(cellStarts(whole, spacing).filter(start => start < shorter.length)).toEqual(starts)
+      for (let needed = 0; needed <= shorter.length; needed++) {
+        const before = cutOf({ weights: shorter, spacing, needed })
+        const after = cutOf({ weights: whole, spacing, needed })
+        if (starts.includes(before)) {
+          expect(after).toBe(before)
+          same += 1
+        } else expect(after).toBeGreaterThanOrEqual(before)
+      }
+    }
+    expect(same).toBeGreaterThan(2_000)
   })
 })
