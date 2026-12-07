@@ -69,6 +69,10 @@ export function lateSessions(holder: DispatchHolder): DispatchSessions {
   }
 }
 
+export function lateDefaultModels(holder: DispatchHolder): ModelChoicePorts['defaultOf'] {
+  return (...input) => holder.defaultModels?.(...input) ?? Promise.resolve(undefined)
+}
+
 /** The teller as it is mounted now. While it is not, the event stays owed. */
 export function lateReports(holder: DispatchHolder): DispatchReports {
   return { told: dispatch => holder.reports?.told(dispatch) ?? Promise.resolve(UNAVAILABLE) }
