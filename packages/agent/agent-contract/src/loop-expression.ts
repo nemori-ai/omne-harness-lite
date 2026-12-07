@@ -1,12 +1,18 @@
 import { Environment, type ParseResult } from '@marcbachmann/cel-js'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { chunks } from './loop-chunks.ts'
 import type { LoopData } from './loop-record.ts'
 
 const OPTIONS = { homogeneousAggregateLiterals: false } as const
-// json(value): any data as JSON text. Both environments know it: the one that checks and the one that evaluates.
-const withJson = (environment: Environment) =>
-  environment.registerFunction('json(dyn): string', value => JSON.stringify(leaving(value)))
-const evaluating = withJson(new Environment({ ...OPTIONS, unlistedVariablesAreDyn: true }))
+// json(value): any data as JSON text; chunks(text, limit): the text in pieces a live call can be told one by one.
+// Both environments know them: the one that checks and the one that evaluates.
+const withFunctions = (environment: Environment) =>
+  environment
+    .registerFunction('json(dyn): string', value => JSON.stringify(leaving(value)))
+    .registerFunction('chunks(string, int): list', (text: string, limit: bigint) =>
+      chunks(text, Number(limit)),
+    )
+const evaluating = withFunctions(new Environment({ ...OPTIONS, unlistedVariablesAreDyn: true }))
 const parsed = new Map<string, ParseResult>()
 
 const firstLine = (error: unknown) =>
@@ -14,7 +20,7 @@ const firstLine = (error: unknown) =>
 
 /** Whether the expression reads only the names its place can read; a string says what is wrong with it. */
 export function checkLoopExpression(source: string, readable: readonly string[]): string | null {
-  const environment = withJson(new Environment({ ...OPTIONS, unlistedVariablesAreDyn: false }))
+  const environment = withFunctions(new Environment({ ...OPTIONS, unlistedVariablesAreDyn: false }))
   for (const name of readable) environment.registerVariable(name, 'dyn')
   try {
     const checked = environment.check(source)
