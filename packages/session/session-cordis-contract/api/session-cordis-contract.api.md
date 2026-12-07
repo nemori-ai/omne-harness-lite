@@ -143,6 +143,8 @@
 - `IntakeSubject` · 包 `@omne-harness/session-contract`
 - `IntakeTerms` · 包 `@omne-harness/session-contract`
 - `IntakeVerdict` · 包 `@omne-harness/session-contract`
+- `LOOP_SELECTION_BLOCK` · 包 `@omne-harness/session-contract`
+- `LoopSelectionBlock` · 包 `@omne-harness/session-contract`
 - `MAX_SESSION_DEPTH` · 包 `@omne-harness/session-contract`
 - `ModelViewBasis` · 包 `@omne-harness/session-contract`
 - `ModelViewRead` · 包 `@omne-harness/session-contract`
@@ -302,6 +304,7 @@
 - `SessionLogReceipt` · 包 `@omne-harness/session-contract`
 - `SessionLogRoot` · 包 `@omne-harness/session-contract`
 - `SessionLoopSelection` · 包 `@omne-harness/session-contract`
+- `SessionLoopSelections` · 包 `@omne-harness/session-contract`
 - `SessionManagement` · 包 `@omne-harness/session-contract`
 - `SessionModelSelection` · 包 `@omne-harness/session-contract`
 - `SessionNotifier` · 包 `@omne-harness/session-contract`
@@ -449,7 +452,9 @@
 - `lendCalls` · 包 `@omne-harness/session-contract`
 - `loopGraphDigest` · 包 `@omne-harness/session-contract`
 - `loopSelection` · 包 `@omne-harness/session-contract`
+- `loopSelectionBlock` · 包 `@omne-harness/session-contract`
 - `loopSelectionText` · 包 `@omne-harness/session-contract`
+- `loopSelections` · 包 `@omne-harness/session-contract`
 - `mutationAccessRequest` · 包 `@omne-harness/session-contract`
 - `onceAuthorizationOf` · 包 `@omne-harness/session-contract`
 - `openWork` · 包 `@omne-harness/session-contract`

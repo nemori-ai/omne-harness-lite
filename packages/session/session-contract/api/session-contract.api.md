@@ -143,6 +143,8 @@
 - `IntakeSubject` · `input-sources.d.ts`
 - `IntakeTerms` · `input-sources.d.ts`
 - `IntakeVerdict` · `before-intake.d.ts`
+- `LOOP_SELECTION_BLOCK` · `loop-selection.d.ts`
+- `LoopSelectionBlock` · `loop-selection.d.ts`
 - `MAX_SESSION_DEPTH` · `standing.d.ts`
 - `ModelViewBasis` · `faces.d.ts`
 - `ModelViewRead` · `faces.d.ts`
@@ -292,6 +294,7 @@
 - `SessionLogReceipt` · `interpretation-values.d.ts`
 - `SessionLogRoot` · `history-values.d.ts`
 - `SessionLoopSelection` · `loop-selection.d.ts`
+- `SessionLoopSelections` · `loop-selection.d.ts`
 - `SessionManagement` · `faces.d.ts`
 - `SessionModelSelection` · `control-values.d.ts`
 - `SessionNotifier` · `ports.d.ts`
@@ -433,7 +436,9 @@
 - `lendCalls` · `call-settlement.d.ts`
 - `loopGraphDigest` · `loop-selection.d.ts`
 - `loopSelection` · `loop-selection.d.ts`
+- `loopSelectionBlock` · `loop-selection.d.ts`
 - `loopSelectionText` · `loop-selection.d.ts`
+- `loopSelections` · `loop-selection.d.ts`
 - `mutationAccessRequest` · `access.d.ts`
 - `onceAuthorizationOf` · `authorizations.d.ts`
 - `openWork` · `judgments.d.ts`
@@ -2841,7 +2846,7 @@ export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldO
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { workspaceGeneration, selectedResource, workspaceSelection, type SelectedResource, type WorkspaceSelection, } from './workspace-selection.ts';
-export { handedGraphProblem, loopGraphDigest, loopSelection, loopSelectionText, type SessionLoopSelection, } from './loop-selection.ts';
+export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
 export { batchEvidence } from './batch-evidence.ts';
 export { EMPTY_AUTHORIZATIONS, incompleteAuthorization, onceAuthorizationOf, reduceAuthorizations, retireOnce, type AuthorizationConsumer, type AuthorizationContext, type AuthorizationExpression, type AuthorizationScope, type OnceAuthorization, type SessionAuthorization, } from './authorizations.ts';
@@ -3639,7 +3644,19 @@ export type SessionLoopSelection = Readonly<{
     kind: 'graph';
     digest: string;
 }>;
-export declare function loopSelection(snapshot: Pick<WorkSnapshot, 'changes' | 'creation'>): SessionLoopSelection;
+type LoopHistory = Pick<WorkSnapshot, 'changes' | 'creation'>;
+export declare function loopSelection(snapshot: LoopHistory): SessionLoopSelection;
+export type SessionLoopSelections = Readonly<{
+    current: SessionLoopSelection;
+    previous: SessionLoopSelection;
+}>;
+export declare function loopSelections(snapshot: LoopHistory): SessionLoopSelections;
+export declare const LOOP_SELECTION_BLOCK = "session.loop-selection";
+export type LoopSelectionBlock = Readonly<{
+    current: string | null;
+    previous: string | null;
+}>;
+export declare function loopSelectionBlock(snapshot: LoopHistory): LoopSelectionBlock;
 export declare function loopSelectionText(selection: SessionLoopSelection): string | null;
 export declare const loopGraphDigest: (graph: JsonValue) => string;
 type Problem = Readonly<{
@@ -3650,7 +3667,7 @@ type LoopChoice = Readonly<{
     name: string | null;
     authorization: DurableEvidence;
 }>;
-export declare function loopChoiceProblem(snapshot: Pick<WorkSnapshot, 'changes' | 'creation'>, choice: LoopChoice, fields: Readonly<{
+export declare function loopChoiceProblem(snapshot: LoopHistory, choice: LoopChoice, fields: Readonly<{
     choice: string;
     name: string;
 }>): Problem;
@@ -4509,8 +4526,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:b8f630ff515491f79a2cfff59bfd2d763b3d44b9d936fdfc8be2f3dafcd907a6";
-export declare const SESSION_RELEASE_DIGEST = "sha256:b8f630ff515491f79a2cfff59bfd2d763b3d44b9d936fdfc8be2f3dafcd907a6";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:70f5a0ea582049e451ef9f071f1e7f9c6860dceac4fa3fb7a7fec5dc05fedd6c";
+export declare const SESSION_RELEASE_DIGEST = "sha256:70f5a0ea582049e451ef9f071f1e7f9c6860dceac4fa3fb7a7fec5dc05fedd6c";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

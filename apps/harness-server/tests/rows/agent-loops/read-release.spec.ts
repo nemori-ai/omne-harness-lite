@@ -11,7 +11,7 @@ import {
   type PlannedCall,
 } from '../../support/planned-calls.ts'
 import { onReleaseTree, sse, textsOf } from '../../support/release-tree.ts'
-import { settled } from '../dispatch/release-support.ts'
+import { reminders, settled } from '../dispatch/release-support.ts'
 import { mediaClientOf } from '../media-access/support.ts'
 import { send, uploaded, words } from '../media-intake/support.ts'
 import { models, usable } from '../models/support.ts'
@@ -56,6 +56,25 @@ const telling = (llm: string) =>
       end,
     },
   })
+// The block is named in pieces so that the only way its name reaches a model request is a reminder of it.
+const SELECTION = '(answer.values["session." + "loop-selection"])'
+const SELECTING = JSON.stringify({
+  start: 'take',
+  vars: { out: null },
+  nodes: {
+    take: { kind: 'take', exits: { taken: { to: 'read' } } },
+    read: {
+      kind: 'runtime_context',
+      blocks: '["session." + "loop-selection"]',
+      exits: {
+        read: leave(`"now " + ${SELECTION}.current + ", before " + ${SELECTION}.previous`),
+        refused: leave('"refused: " + answer.refused'),
+        unavailable: leave('"unavailable: " + answer.unavailable'),
+      },
+    },
+    end,
+  },
+})
 const READING = JSON.stringify({
   start: 'take',
   vars: { doc: null, out: null },
@@ -144,6 +163,48 @@ describe('the nodes that read, on the release tree (C215)', () => {
           expect(textsOf(reply?.payload)).toEqual(['told'])
           expect(sent).toHaveLength(1)
           expect(sent[0]).toContain(`${PROMPT} bypass-permissions`)
+        },
+      )
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'reads the loop the session runs and the one before its last reselection, with no reminder of the block (C103)',
+    { tags: ['slow'], timeout: 420_000 },
+    async () => {
+      const asked: string[] = []
+      const script: typeof plannedFollowing = request => {
+        asked.push(request.rawBody)
+        return plannedFollowing(request)
+      }
+      const exitCode = await onReleaseTree(
+        { script, permission: 'bypass-permissions' },
+        async tree => {
+          const created = await tree.cli(['create-session', '--definition', 'coding'])
+          expect(created.status, created.stderr).toBe(0)
+          const session = sessionOf(created.stdout)
+          const [first, second] = ['picking', 'picked'].map(name =>
+            using(name, 'Says which loops the session selected.', SELECTING),
+          ) as [PlannedCall[][], PlannedCall[][]]
+          const said = await askerIn(tree)(
+            session,
+            ...first.slice(0, 3),
+            ...second.slice(0, 3),
+            ...first.slice(3),
+            ...second.slice(3),
+          )
+          expect(said).toContain('done Loops use loop=picking changed=true')
+          expect(said).toContain('done Loops use loop=picked changed=true')
+
+          const input = await tree.cli(['send-input', '--session', session, '--text', 'say it'])
+          expect(input.status, input.stderr).toBe(0)
+          const runs = (await settled(tree, session, 2)).entries
+          const reply = runs.filter(entry => entry.kind === 'message.assistant').at(-1)
+          expect(textsOf(reply?.payload)).toEqual(['now picked, before picking'])
+          expect(reminders(runs).filter(text => text.includes('loop-selection'))).toEqual([])
+          expect(asked.length).toBeGreaterThan(0)
+          expect(asked.filter(body => body.includes('session.loop-selection'))).toEqual([])
         },
       )
       expect(exitCode).toBe(0)

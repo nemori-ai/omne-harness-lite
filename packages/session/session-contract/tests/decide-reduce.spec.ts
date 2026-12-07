@@ -24,7 +24,11 @@ import {
   workspaceGeneration,
   workspaceSelection,
   handedGraphProblem,
+  LOOP_SELECTION_BLOCK,
+  loopGraphDigest,
   loopSelection,
+  loopSelectionBlock,
+  loopSelections,
   loopSelectionText,
   resolveCascade,
   resolveControlScope,
@@ -571,6 +575,84 @@ describe('the loop a session has selected', () => {
       failure: { kind: 'invalid', field: 'declaration' },
     })
     expect(loopSelection(chosen)).toEqual(named('careful'))
+  })
+})
+
+describe('the loop selection a loop reads: the one now and the one before the last reselection (C103)', () => {
+  const careful = { name: 'careful', basis: evidence('loop') }
+  const pair = (current: unknown, previous: unknown) => ({ current, previous })
+
+  it('steps back one reselection at a time, and none before any', () => {
+    expect(loopSelections(commit(null, createCommand()))).toEqual(pair(NONE, NONE))
+    const created = commit(null, createCommand({ initialLoop: careful }))
+    expect(loopSelections(created)).toEqual(pair(named('careful'), NONE))
+    const chosen = commit(created, changeLoop('planner'))
+    expect(loopSelections(chosen)).toEqual(pair(named('planner'), named('careful')))
+    const live = commit(chosen, changeLoop('live'))
+    expect(loopSelections(live)).toEqual(pair(named('live'), named('planner')))
+    const cleared = commit(live, changeLoop(null))
+    expect(loopSelections(cleared)).toEqual(pair(NONE, named('live')))
+    expect(loopSelectionBlock(cleared)).toEqual({ current: null, previous: 'live' })
+    expect(LOOP_SELECTION_BLOCK).toBe('session.loop-selection')
+  })
+
+  it('reads a graph the session was created with by its digest', () => {
+    const graph = JSON.parse('{"nodes":{},"start":"take","vars":{}}') as JsonValue
+    const digest = loopGraphDigest(graph)
+    const created = commit(null, {
+      kind: 'create',
+      input: {
+        ...base,
+        operation: operationId('create'),
+        creation: creation({ initialLoop: { digest, basis: evidence('loop') } } as never),
+        loopGraph: graph,
+      },
+    } as SessionCommand)
+    expect(loopSelections(created)).toEqual(pair({ kind: 'graph', digest }, NONE))
+    expect(loopSelectionBlock(created)).toEqual({ current: digest, previous: null })
+  })
+
+  it('is, before the last reselection, what the session selected without it', () => {
+    const step = fc.oneof(
+      fc.constantFrom('a', 'b', 'live', null).map(name => ({ loop: name })),
+      fc.constantFrom('m1', 'm2').map(model => ({ model })),
+    )
+    const script = fc.record({
+      initial: fc.option(fc.constantFrom('a', 'b'), { nil: undefined }),
+      steps: fc.array(step, { maxLength: 6 }),
+    })
+    const seen = new Set<string>()
+    const replay = (initial: string | undefined, steps: readonly Record<string, unknown>[]) => {
+      const loop = initial === undefined ? {} : { initialLoop: { ...careful, name: initial } }
+      let snapshot = commit(null, createCommand(loop))
+      for (const [at, one] of steps.entries()) {
+        const operation = operationId(`step-${at}`)
+        const declaration =
+          'loop' in one
+            ? { kind: 'loop', name: one.loop, authorization: evidence('loop') }
+            : { kind: 'model', name: one.model, basis: evidence('model') }
+        snapshot = commit(snapshot, {
+          kind: 'change',
+          input: { ...base, operation, declaration },
+        } as SessionCommand)
+      }
+      return snapshot
+    }
+    fc.assert(
+      fc.property(script, ({ initial, steps }) => {
+        seen.add(JSON.stringify({ initial, steps }))
+        const now = replay(initial, steps)
+        const last = steps.findLastIndex(one => 'loop' in one)
+        const without = last === -1 ? null : replay(initial, steps.toSpliced(last, 1))
+        expect(loopSelections(now)).toEqual({
+          current: loopSelection(now),
+          previous: without === null ? NONE : loopSelection(without),
+        })
+      }),
+      { numRuns: 100 },
+    )
+    console.info(`loop selections: ${seen.size} distinct scripts`)
+    expect(seen.size).toBeGreaterThan(50)
   })
 })
 
