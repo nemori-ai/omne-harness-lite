@@ -168,11 +168,13 @@ Cordis 提供机制：一棵插件树；依赖齐了才启动，依赖没了就�
 
 ## 知识放哪
 
-约束后来的 agent 的只有四样：架构与领域的边界（[架构](docs/architecture/README.md)、[领域](docs/domains/README.md)），规格（每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`；一份放不下时按范畴拆进同目录的 `docs/specs/`，由 `SPEC.md` 链接），静态检查，形式化证明。源码已经表达的不另写文档。一程自己用的材料留在本工作树的 `tmp/<任务>/`，不提交。信息的源头只有一处：改承诺先改它的拥有者，再改引用它的地方。
+每条事实只有一个拥有者，别处只指过去。源码是第一事实源：名字、类型、用例与静态检查的规则都是源码。源码说清了的，不另写文档，也不写复述它的注释；说不清先改代码。
 
-[`.meta_harness/`](.meta_harness/AGENTS.md)保持产品规则、独立目标、统一语言、持续研究和项目独有的技能；根 `.agents`、`.claude`、`.codex`、`.cursor` 只暴露[生成物](.meta_harness/tooling/README.md)，不直接修改。
+源码之外约束后来的 agent 的只有五样：顶层架构（[架构](docs/architecture/README.md)、[领域](docs/domains/README.md)）；上下文图（上面[系统的最简模型](#系统的最简模型)两张图与技能 `domain-mental-models`）；规格（每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`；一份放不下时按范畴拆进同目录的 `docs/specs/`，由 `SPEC.md` 链接）；[统一语言](.meta_harness/design/ubiquitous_language/README.md)；形式化语言（跨领域的在 `docs/architecture/verification/`，领域内的随它守的成员）。设计段的单子是过程材料，一程自己用的留在本工作树的 `tmp/<任务>/`，不提交。实现与目标对不上的偏离、待办与缺口记在工单上，不写进正式文档。改承诺先改它的拥有者，再改引用它的地方。
 
-实施须依据明确且已接受的承诺。未定新方案不能凭目录或产品设计直接开包；先定位拥有者及采用范围。旧接受记录不能授予冲突设计继续采用，实际限制记录为偏离。
+[`.meta_harness/`](.meta_harness/AGENTS.md)是与源码隔离的设计区，保持产品规则、独立目标、统一语言、持续研究和项目独有的技能；根 `.agents`、`.claude`、`.codex`、`.cursor` 只暴露[生成物](.meta_harness/tooling/README.md)，不直接修改。
+
+实施须依据明确且已接受的承诺。未定新方案不能凭目录或产品设计直接开包；先定位拥有者及采用范围。旧接受记录不能授予冲突设计继续采用，实际限制作为偏离记在工单上。
 
 ## 研发流程
 
@@ -195,7 +197,7 @@ pqw 技能里写「从项目接入点取」的地方都读这一节；没填的�
 | 项目合入检查已按整程改动跑结构读数与差分变异时的命令 | 无 |
 | 文档检查命令 | `pnpm run check:docs`；`pnpm run check:design`；`pnpm run check:agents` |
 | 文档写作规则 | 加载 pqw `clear-writing`，照它的规则写 |
-| 三层正式文档的位置 | 产品 `.meta_harness/design/product`；项目顶层 `docs/`（项目要求、架构、领域）；每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`，放不下时按范畴拆进同目录 `docs/specs/` |
+| 三层正式文档的位置 | 产品 `.meta_harness/design/product`；项目顶层 `docs/`（项目要求、架构、领域）；每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`，放不下时按范畴拆进同目录 `docs/specs/`；上下文图是本文件[系统的最简模型](#系统的最简模型)与技能 `domain-mental-models` |
 | 统一语言与领域对象的位置 | `.meta_harness/design/ubiquitous_language`。领域对象不另设清单，哪些词是对象看词条的「形态」字段 |
 | 形式化工具链与声明边界 | TLC，环境见 [CONTRIBUTING](CONTRIBUTING.md#形式工具链)；声明边界见[证据与有效范围](docs/architecture/assurance.md#证据与有效范围) |
 | spec 与 plan 的项目模板 | pqw 自带模板，加 [spec 附加节](.meta_harness/agents/pqw/spec-addendum.md)与 [plan 附加节](.meta_harness/agents/pqw/plan-addendum.md) |
