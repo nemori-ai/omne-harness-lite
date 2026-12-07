@@ -115,6 +115,7 @@ export function staffDouble(given: Readonly<{ spawns?: boolean; selects?: string
     }
   }
   return {
+    spawns: given.spawns,
     log,
     gates,
     said,
@@ -315,7 +316,7 @@ export async function pickedUp(front: Front, typed?: string, said: LoopData = {}
     () =>
       double.calls().length === 1 &&
       staff.of('dispatch').length === 1 &&
-      staff.sessions.length === 1,
+      (staff.sessions.length === 1 || staff.spawns === false),
     30_000,
   )
 }

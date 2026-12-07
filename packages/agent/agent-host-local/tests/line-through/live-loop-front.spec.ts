@@ -8,6 +8,7 @@ import {
   give,
   MEMBER,
   settle,
+  staffDouble,
   openFront,
   pickedUp,
   PREV,
@@ -53,17 +54,17 @@ describe('the official loop live, the front of a call (C205)', () => {
   it('answers the open call with the limit of one command its profile gives', async () => {
     const front = await openFront(worlds, 'limits', { command: '64' })
     await pickedUp(front)
-    const opened = front.landed.find(
-      entry =>
-        entry.kind === 'asked' && entry.target.kind === 'model' && entry.target.named === 'live',
-    )
+    const opened = front.landed.flatMap(entry =>
+      entry.kind === 'asked' && entry.target.kind === 'model' && entry.target.named === 'live'
+        ? [entry.call]
+        : [],
+    )[0]
     const fed = front.landed.find(
-      entry =>
-        entry.kind === 'fed' && entry.call === opened?.call && entry.answer.kind === 'inline',
+      entry => entry.kind === 'fed' && entry.call === opened && entry.answer.kind === 'inline',
     )
     expect(fed).toEqual({
       kind: 'fed',
-      call: opened?.call,
+      call: opened,
       answer: {
         kind: 'inline',
         value: { ok: true, call: front.double.calls()[0]?.reference, limits: { command: 64 } },
@@ -135,7 +136,7 @@ describe('the official loop live, the front of a call (C205)', () => {
     )
   })
 
-  it('BackKept: hanging up withdraws nothing; it selects the loop before back once and ends', async () => {
+  it('BackKept and SelectionSettles: hanging up withdraws nothing; it selects the loop before back once and ends', async () => {
     const front = await openFront(worlds, 'kept')
     await pickedUp(front)
     await front.double.frames(0, [delegation(1, 'd1')])
@@ -257,6 +258,37 @@ describe('the official loop live: what the session spawned says, and the rounds 
       { call: held.reference, use: 'context', about: null, content: 'and one more' },
     ])
     expect(spoken(front)).toEqual([])
+  })
+
+  it('hands what the member typed after the call ended and before the round ends to the session of that call', async () => {
+    const front = await openFront(worlds, 'typed-after')
+    await pickedUp(front)
+    const restored = Promise.withResolvers<void>()
+    front.staff.gates.select = restored.promise
+    front.double.close(0)
+    await front.w.until(() => front.staff.of('use').length === 1, 30_000)
+    await give(front.w, 'typed-2', MEMBER, 'and the hotel too')
+    await settle()
+    restored.resolve()
+    await ended(front)
+    expect(front.staff.params('message')).toEqual([{ to: back(front), text: 'and the hotel too' }])
+    expect(saysAsked(front.landed)).toEqual([])
+    expect(outcomes(front)).toEqual(['completed'])
+  })
+
+  it('tells the call nothing can be done when no session could be spawned, and again at each errand; it spawns no other', async () => {
+    const front = await openFront(worlds, 'no-spawn', { staff: staffDouble({ spawns: false }) })
+    await pickedUp(front)
+    await front.w.until(() => spoken(front).length === 1, 30_000)
+    await front.double.frames(0, [delegation(1, 'd1')])
+    await front.w.until(() => spoken(front).length === 2, 30_000)
+    const line = 'Nothing can be done for the person during this call; say so when asked.'
+    expect(spoken(front)).toEqual([
+      { use: 'directive', about: null, text: line },
+      { use: 'directive', about: 'd1', text: line },
+    ])
+    expect(front.staff.of('dispatch')).toHaveLength(1)
+    expect(front.staff.of('message')).toEqual([])
   })
 
   it('SelectionSettles: with no leg to open it selects the loop before back and ends with a line saying why', async () => {

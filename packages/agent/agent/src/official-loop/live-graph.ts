@@ -232,7 +232,8 @@ export const LIVE_GRAPH = {
             ...next,
           },
           { when: at(`${is('member')} && back != null`), to: 'pass' },
-          { when: at(is('member')), set: { typed: 'true' }, to: 'tell' },
+          { when: at(`${is('member')} && call != null`), set: { typed: 'true' }, to: 'tell' },
+          { when: at(is('member')), set: { typed: 'true' }, ...next },
           { when: ofCall('ended'), to: 'after_hangup' },
           {
             when: `${ofCall('event')} && batch[i].live.event.t == 'delegation' && back == null`,
