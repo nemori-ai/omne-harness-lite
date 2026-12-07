@@ -196,6 +196,29 @@ describe('the faces of a map and of a run that ended', () => {
     expect(faces.stop(['each', 'answer']).tail).toBe('2 份')
   })
 
+  it('draws the stop a run ended on as walked, though no way left it, and nothing lit at an execution it cannot read', () => {
+    const ended: Standing = {
+      kind: 'ended',
+      exits: [way('take', 'taken', 'model', 1), way('model', 'reply', 'finish', 1)],
+      shares: [],
+      stopped: [],
+    }
+    const faces = facesOf(official, ended, true)
+    expect(official.stops.map(({ id }) => faces.stop([id]).state)).toEqual([
+      'walked',
+      'walked',
+      'ahead',
+      'ahead',
+      'ahead',
+      'walked',
+    ])
+    const unread = facesOf(official, { kind: 'unread' }, true)
+    expect(
+      official.stops.map(({ id }) => unread.stop([id]).state).every(state => state === 'ahead'),
+    ).toBe(true)
+    expect(unread.stop(['take']).title).toBe('取输入')
+  })
+
   it('draws a run that ended with the way it walked, the shares as they ended and the stops it was stopped at', () => {
     const ended: Standing = {
       kind: 'ended',

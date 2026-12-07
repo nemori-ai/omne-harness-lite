@@ -27,125 +27,140 @@ export type Chart = Readonly<{
 }>
 
 type Plain = Readonly<Record<string, unknown>>
-type Route = Readonly<{ to: string; back: unknown }>
+type Route = Readonly<{ to: string; back: boolean }>
+type Exit = readonly [exit: string, routes: readonly Route[]]
+type Node = Readonly<{
+  kind: string
+  exits: readonly Exit[]
+  point: string | null
+  wait: boolean
+  body: unknown
+}>
+type Graph = Readonly<{ start: string; nodes: ReadonlyMap<string, Node> }>
+type Trail = Readonly<{
+  arrival: LoopStep
+  back: boolean
+  beads: readonly LoopBead[]
+  vetoed: boolean
+}>
+type Joined = { from: string; to: string; back: boolean; arrivals: LoopStep[]; beads: LoopBead[] }
 
 const ENDS: ReadonlySet<string> = new Set<EndKind>(['fail', 'raise', 'return'])
+const isEnd = (kind: string): kind is EndKind => ENDS.has(kind)
 const isPlain = (value: unknown): value is Plain =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function routesOf(exit: unknown): Route[] | null {
-  const written = Array.isArray(exit) ? exit : [exit]
-  const routes = written.map(route =>
-    isPlain(route) && typeof route['to'] === 'string'
-      ? { to: route['to'], back: route['back'] }
-      : null,
-  )
-  return routes.every(route => route !== null) ? routes : null
-}
-
-function exitsOf(node: Plain): [string, Route[]][] | null {
-  const exits = node['exits'] ?? {}
-  if (!isPlain(exits)) return null
-  const read = Object.entries(exits).map(([outcome, exit]) => [outcome, routesOf(exit)] as const)
-  return read.every(([, routes]) => routes !== null) ? (read as [string, Route[]][]) : null
-}
-
-const exhaustedOf = (back: unknown): string | null =>
-  isPlain(back) && typeof back['exhausted'] === 'string' ? back['exhausted'] : null
-
-type Trail = Readonly<{
-  to: string
-  back: boolean
-  arrival: LoopStep
-  beads: LoopBead[]
-  vetoed: boolean
-}>
-
-/** Where a route leads past the points on it: each point a bead, its way on followed, its veto an end of its own. */
-function followed(nodes: Plain, first: LoopStep, back: boolean): Trail[] {
-  const trails: Trail[] = []
-  const walk = (
-    step: LoopStep,
-    beads: LoopBead[],
-    backward: boolean,
-    seen: ReadonlySet<string>,
-  ): void => {
-    const at = nodes[step.to]
-    if (!isPlain(at) || at['kind'] !== 'extend' || seen.has(step.to)) {
-      trails.push({
-        to: step.to,
-        back: backward,
-        arrival: step,
-        beads,
-        vetoed: seen.size > 0 && step.exit === 'vetoed',
-      })
-      return
-    }
-    const bead = { point: step.to, name: typeof at['point'] === 'string' ? at['point'] : step.to }
-    const passed = exitsOf(at) ?? []
-    for (const [exit, routes] of passed)
-      for (const route of routes)
-        walk(
-          { node: step.to, exit, to: route.to },
-          exit === 'passed' ? [...beads, bead] : beads,
-          backward || route.back !== undefined,
-          new Set([...seen, step.to]),
-        )
+  const routes: Route[] = []
+  for (const route of Array.isArray(exit) ? exit : [exit]) {
+    if (!isPlain(route) || typeof route['to'] !== 'string') return null
+    routes.push({ to: route['to'], back: route['back'] !== undefined })
+    const bound = route['back']
+    if (isPlain(bound) && typeof bound['exhausted'] === 'string')
+      routes.push({ to: bound['exhausted'], back: false })
   }
-  walk(first, [], back, new Set())
-  return trails
+  return routes
+}
+
+function nodeOf(value: unknown): Node | null {
+  if (!isPlain(value) || typeof value['kind'] !== 'string') return null
+  const written = value['exits'] ?? {}
+  if (!isPlain(written)) return null
+  const exits: Exit[] = []
+  for (const [exit, routes] of Object.entries(written)) {
+    const read = routesOf(routes)
+    if (read === null) return null
+    exits.push([exit, read])
+  }
+  const point = typeof value['point'] === 'string' ? value['point'] : null
+  return { kind: value['kind'], exits, point, wait: value['wait'] === true, body: value['body'] }
+}
+
+function graphOf(value: unknown): Graph | null {
+  if (!isPlain(value) || typeof value['start'] !== 'string' || !isPlain(value['nodes'])) return null
+  const nodes = new Map<string, Node>()
+  for (const [id, written] of Object.entries(value['nodes'])) {
+    const node = nodeOf(written)
+    if (node === null) return null
+    nodes.set(id, node)
+  }
+  return { start: value['start'], nodes }
+}
+
+/** Where a way leads past the points on it: each point passed a bead, a veto an end of its own. */
+function* trails(
+  nodes: Graph['nodes'],
+  step: LoopStep,
+  back: boolean,
+  beads: readonly LoopBead[],
+  seen: ReadonlySet<string>,
+): Generator<Trail> {
+  const at = nodes.get(step.to)
+  if (at?.kind !== 'extend' || seen.has(step.to)) {
+    yield { arrival: step, back, beads, vetoed: seen.size > 0 && step.exit === 'vetoed' }
+    return
+  }
+  const passed = new Set([...seen, step.to])
+  const bead = { point: step.to, name: at.point ?? step.to }
+  for (const [exit, routes] of at.exits)
+    for (const route of routes)
+      yield* trails(
+        nodes,
+        { node: step.to, exit, to: route.to },
+        back || route.back,
+        exit === 'passed' ? [...beads, bead] : beads,
+        passed,
+      )
+}
+
+function* waysOut(nodes: Graph['nodes'], id: string, node: Node): Generator<Trail> {
+  for (const [exit, routes] of node.exits)
+    for (const route of routes)
+      yield* trails(nodes, { node: id, exit, to: route.to }, route.back, [], new Set())
+}
+
+function join(lines: Map<string, Joined>, from: string, { arrival, back, beads }: Trail): void {
+  const key = `${from}\u0000${arrival.to}\u0000${back}`
+  const line = lines.get(key) ?? { from, to: arrival.to, back, arrivals: [], beads: [] }
+  line.arrivals.push(arrival)
+  for (const bead of beads)
+    if (!line.beads.some(held => held.point === bead.point)) line.beads.push(bead)
+  lines.set(key, line)
+}
+
+function stopOf(
+  graph: Graph,
+  id: string,
+  node: Node,
+  lines: Map<string, Joined>,
+): ChartStop | null {
+  const body = node.kind === 'map' ? chartOf(node.body) : null
+  if (node.kind === 'map' && body === null) return null
+  const ends: ChartEnd[] = []
+  for (const trail of waysOut(graph.nodes, id, node)) {
+    const landing = graph.nodes.get(trail.arrival.to)
+    if (landing === undefined) return null
+    if (isEnd(landing.kind))
+      ends.push({ kind: landing.kind, arrival: trail.arrival, vetoed: trail.vetoed })
+    else join(lines, id, trail)
+  }
+  return { id, kind: node.kind, person: node.kind === 'take' && node.wait, ends, body }
 }
 
 /** The graph a protocol gives, read for drawing; null when it is not a graph the check would pass. */
-export function chartOf(graph: unknown): Chart | null {
-  if (!isPlain(graph) || typeof graph['start'] !== 'string' || !isPlain(graph['nodes'])) return null
-  const nodes = graph['nodes']
+export function chartOf(value: unknown): Chart | null {
+  const graph = graphOf(value)
+  if (graph === null) return null
   const stops: ChartStop[] = []
-  const lines = new Map<
-    string,
-    { from: string; to: string; back: boolean; arrivals: LoopStep[]; beads: LoopBead[] }
-  >()
-  for (const [id, node] of Object.entries(nodes)) {
-    if (!isPlain(node) || typeof node['kind'] !== 'string') return null
-    const kind = node['kind']
-    if (kind === 'extend' || ENDS.has(kind)) continue
-    const exits = exitsOf(node)
-    if (exits === null) return null
-    const body = kind === 'map' ? chartOf(node['body']) : null
-    if (kind === 'map' && body === null) return null
-    const ends: ChartEnd[] = []
-    for (const [exit, routes] of exits)
-      for (const route of routes) {
-        const targets = [{ to: route.to, back: route.back !== undefined }]
-        const exhausted = exhaustedOf(route.back)
-        if (exhausted !== null) targets.push({ to: exhausted, back: false })
-        for (const target of targets)
-          for (const trail of followed(nodes, { node: id, exit, to: target.to }, target.back)) {
-            const end = nodes[trail.to]
-            const endKind = isPlain(end) ? end['kind'] : undefined
-            if (typeof endKind === 'string' && ENDS.has(endKind)) {
-              ends.push({ kind: endKind as EndKind, arrival: trail.arrival, vetoed: trail.vetoed })
-              continue
-            }
-            if (!isPlain(end)) return null
-            const key = `${id}\u0000${trail.to}\u0000${trail.back}`
-            const line = lines.get(key) ?? {
-              from: id,
-              to: trail.to,
-              back: trail.back,
-              arrivals: [],
-              beads: [],
-            }
-            line.arrivals.push(trail.arrival)
-            for (const bead of trail.beads)
-              if (!line.beads.some(held => held.point === bead.point)) line.beads.push(bead)
-            lines.set(key, line)
-          }
-      }
-    stops.push({ id, kind, person: kind === 'take' && node['wait'] === true, ends, body })
+  const lines = new Map<string, Joined>()
+  for (const [id, node] of graph.nodes) {
+    if (node.kind === 'extend' || isEnd(node.kind)) continue
+    const stop = stopOf(graph, id, node, lines)
+    if (stop === null) return null
+    stops.push(stop)
   }
-  if (!stops.some(stop => stop.id === graph['start'])) return null
-  return { start: graph['start'], stops, lines: [...lines.values()] }
+  if (!stops.some(stop => stop.id === graph.start)) return null
+  return { start: graph.start, stops, lines: [...lines.values()] }
 }
 
 /** The region the line map lays out: the stops, the bodies inside them, the lines forward and back. */

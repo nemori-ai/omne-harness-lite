@@ -28,9 +28,10 @@ export type ShareCount = Readonly<{
   withdrawn: number
 }>
 
-/** What the map shows of where an execution is: nothing yet, where a live one stands, or how one ended. */
+/** What the map shows of where an execution is: none open, one open it cannot read, where a live one stands, or how one ended. */
 export type Standing =
   | Readonly<{ kind: 'resting' }>
+  | Readonly<{ kind: 'unread' }>
   | Readonly<{ kind: 'live'; regions: readonly RegionShown[]; exits: readonly ExitShown[] }>
   | Readonly<{
       kind: 'ended'
@@ -80,119 +81,147 @@ type Tally = Readonly<{
   failed: number
   stopped: number
 }>
-
 type Reading = Readonly<{
   counts: ReadonlyMap<string, number>
-  left: ReadonlySet<string>
+  reached: ReadonlySet<string>
   standing: ReadonlyMap<string, number>
-  walked: ReadonlyMap<string, readonly [number, number]>
+  bounds: ReadonlyMap<string, readonly [times: number, max: number]>
   shares: ReadonlyMap<string, Tally>
   stopped: ReadonlySet<string>
 }>
+type Located = RegionShown & Readonly<{ at: string; within: string }>
+type Place = Readonly<{ at: string; within: string; level: Chart; stop: ChartStop; top: boolean }>
+
+const NOTHING: Reading = {
+  counts: new Map(),
+  reached: new Set(),
+  standing: new Map(),
+  bounds: new Map(),
+  shares: new Map(),
+  stopped: new Set(),
+}
 
 /** Where each region stands, by the path of the node it stands on, its maps' bodies under the map. */
-function locations(
-  regions: readonly RegionShown[],
-): Map<string, RegionShown & { at: string; within: string }> {
-  const placed = new Map<string, RegionShown & { at: string; within: string }>()
+function locations(regions: readonly RegionShown[]): Located[] {
+  const placed = new Map<string, Located>()
   for (const region of regions) {
     const parent =
       region.path.length === 0 ? null : placed.get(JSON.stringify(region.path.slice(0, -1)))
-    const within = parent === undefined ? null : parent === null ? '' : `${parent.at}/`
-    if (within === null) continue
+    if (parent === undefined) continue
+    const within = parent === null ? '' : `${parent.at}/`
     placed.set(JSON.stringify(region.path), { ...region, at: `${within}${region.node}`, within })
   }
-  return placed
+  return [...placed.values()]
 }
 
-function readingOf(standing: Standing): Reading {
-  const exits = standing.kind === 'resting' ? [] : standing.exits
-  const counts = new Map(exits.map(count => [key(count), count.times]))
-  const left = new Set(exits.filter(({ times }) => times > 0).map(({ node }) => node))
-  const standingAt = new Map<string, number>()
-  const walked = new Map<string, readonly [number, number]>()
+function tallyOf(shares: readonly string[]): Tally {
+  const count = (...states: string[]) => shares.filter(share => states.includes(share)).length
+  return {
+    all: shares.length,
+    running: count('open', 'withdrawing'),
+    done: count('returned'),
+    failed: count('raised'),
+    stopped: count('withdrawn'),
+  }
+}
+
+const arrivalOf = ({ node, to }: ExitShown): string =>
+  `${node.slice(0, node.lastIndexOf('/') + 1)}${to}`
+
+function countsOf(exits: readonly ExitShown[]): Pick<Reading, 'counts' | 'reached'> {
+  return {
+    counts: new Map(exits.map(count => [key(count), count.times])),
+    reached: new Set(
+      exits.filter(({ times }) => times > 0).flatMap(way => [way.node, arrivalOf(way)]),
+    ),
+  }
+}
+
+function liveReading(regions: readonly RegionShown[], exits: readonly ExitShown[]): Reading {
+  const standing = new Map<string, number>()
+  const bounds = new Map<string, readonly [number, number]>()
   const shares = new Map<string, Tally>()
-  if (standing.kind === 'live')
-    for (const region of locations(standing.regions).values()) {
-      standingAt.set(region.at, (standingAt.get(region.at) ?? 0) + 1)
-      for (const route of region.walked)
-        if (route.max !== undefined) {
-          const at = `${region.within}${route.node}`
-          const held = walked.get(at)
-          if (held === undefined || route.times > held[0]) walked.set(at, [route.times, route.max])
-        }
-      if (region.shares !== undefined) {
-        const running = region.shares.filter(
-          share => share === 'open' || share === 'withdrawing',
-        ).length
-        const count = (end: string) => region.shares!.filter(share => share === end).length
-        shares.set(region.at, {
-          all: region.shares.length,
-          running,
-          done: count('returned'),
-          failed: count('raised'),
-          stopped: count('withdrawn'),
-        })
-      }
+  for (const region of locations(regions)) {
+    standing.set(region.at, (standing.get(region.at) ?? 0) + 1)
+    if (region.shares !== undefined) shares.set(region.at, tallyOf(region.shares))
+    for (const { node, times, max } of region.walked) {
+      const at = `${region.within}${node}`
+      if (max !== undefined && times > (bounds.get(at)?.[0] ?? -1)) bounds.set(at, [times, max])
     }
-  if (standing.kind === 'ended')
-    for (const { node, returned, raised, withdrawn } of standing.shares)
-      shares.set(node, {
+  }
+  return { ...NOTHING, ...countsOf(exits), standing, bounds, shares }
+}
+
+function endedReading(ended: Extract<Standing, { kind: 'ended' }>): Reading {
+  const shares = new Map(
+    ended.shares.map(({ node, returned, raised, withdrawn }): [string, Tally] => [
+      node,
+      {
         all: returned + raised + withdrawn,
         running: 0,
         done: returned,
         failed: raised,
         stopped: withdrawn,
-      })
-  const stopped = new Set(standing.kind === 'ended' ? standing.stopped.map(({ node }) => node) : [])
-  return { counts, left, standing: standingAt, walked, shares, stopped }
-}
-
-function stopAt(chart: Chart, path: readonly string[]): ChartStop | null {
-  let region: Chart | null = chart
-  let found: ChartStop | null = null
-  for (const name of path) {
-    found = region?.stops.find(stop => stop.id === name) ?? null
-    region = found?.body ?? null
+      },
+    ]),
+  )
+  return {
+    ...NOTHING,
+    ...countsOf(ended.exits),
+    shares,
+    stopped: new Set(ended.stopped.map(({ node }) => node)),
   }
-  return found
 }
 
-function stateOf(reading: Reading, at: string, stop: ChartStop): LineState {
-  if (reading.standing.has(at)) return stop.kind === 'take' ? 'waiting' : 'doing'
-  if (reading.stopped.has(at)) return 'stopped'
-  return reading.left.has(at) ? 'walked' : 'ahead'
+function readingOf(standing: Standing): Reading {
+  switch (standing.kind) {
+    case 'resting':
+    case 'unread':
+      return NOTHING
+    case 'live':
+      return liveReading(standing.regions, standing.exits)
+    case 'ended':
+      return endedReading(standing)
+  }
 }
 
-type Place = Readonly<{ at: string; within: string; level: Chart; stop: ChartStop; top: boolean }>
+const levelAt = (chart: Chart, path: readonly string[]): Chart =>
+  path.reduce((level, name) => level.stops.find(stop => stop.id === name)!.body!, chart)
 
 function placeOf(chart: Chart, path: readonly string[]): Place {
-  const level = path.length === 1 ? chart : stopAt(chart, path.slice(0, -1))!.body!
+  const outer = path.slice(0, -1)
+  const level = levelAt(chart, outer)
   const stop = level.stops.find(held => held.id === path.at(-1))!
-  const within = path.length === 1 ? '' : `${joined(path.slice(0, -1))}/`
-  return { at: joined(path), within, level, stop, top: path.length === 1 }
+  return {
+    at: joined(path),
+    within: outer.length === 0 ? '' : `${joined(outer)}/`,
+    level,
+    stop,
+    top: outer.length === 0,
+  }
 }
 
 const counted = (reading: Reading, within: string, step: LoopStep): number =>
   reading.counts.get(key({ ...step, node: `${within}${step.node}` })) ?? 0
 
-function tailOf(reading: Reading, { at, within, level, stop, top }: Place): string | null {
-  const shares = reading.shares.get(at)
-  if (shares !== undefined) {
-    const { all, running, done, failed, stopped } = shares
-    const said = [
-      running > 0 ? `在跑 ${running}` : null,
-      done > 0 ? `做完 ${done}` : null,
-      failed > 0 ? `${STATE_LABELS.failed} ${failed}` : null,
-      stopped > 0 ? `被停下 ${stopped}` : null,
-    ].filter(part => part !== null)
-    return [`${all} 份`, ...said].join(' · ')
-  }
-  const here = reading.standing.get(at) ?? 0
-  if (here > 1) return `${here} 份`
-  const bound = reading.walked.get(at)
-  if (bound !== undefined) return `回 ${bound[0]}/${bound[1]}`
-  if (reading.stopped.has(at)) return '被停下'
+function stateOf(reading: Reading, { at, stop }: Place): LineState {
+  if (reading.standing.has(at)) return stop.kind === 'take' ? 'waiting' : 'doing'
+  if (reading.stopped.has(at)) return 'stopped'
+  return reading.reached.has(at) ? 'walked' : 'ahead'
+}
+
+function sharesSaid({ all, running, done, failed, stopped }: Tally): string {
+  const parts: readonly (readonly [number, string])[] = [
+    [running, '在跑'],
+    [done, '做完'],
+    [failed, STATE_LABELS.failed],
+    [stopped, '被停下'],
+  ]
+  const said = parts.filter(([count]) => count > 0).map(([count, word]) => `${word} ${count}`)
+  return [`${all} 份`, ...said].join(' · ')
+}
+
+function roundsSaid(reading: Reading, { within, level, stop, top }: Place): string | null {
   const back = level.lines
     .filter(line => line.to === stop.id && line.back)
     .flatMap(line => line.arrivals)
@@ -201,66 +230,83 @@ function tailOf(reading: Reading, { at, within, level, stop, top }: Place): stri
   return top && level.start === stop.id ? `第 ${back + 1} 圈` : `×${back + 1}`
 }
 
+function tailOf(reading: Reading, place: Place): string | null {
+  const shares = reading.shares.get(place.at)
+  if (shares !== undefined) return sharesSaid(shares)
+  const here = reading.standing.get(place.at) ?? 0
+  if (here > 1) return `${here} 份`
+  const bound = reading.bounds.get(place.at)
+  if (bound !== undefined) return `回 ${bound[0]}/${bound[1]}`
+  return reading.stopped.has(place.at) ? '被停下' : roundsSaid(reading, place)
+}
+
+function endsOf(reading: Reading, { within, stop, top }: Place): LineEnd[] {
+  return [...new Set(stop.ends.map(({ kind }) => kind))].map(kind => {
+    const mine = stop.ends.filter(end => end.kind === kind)
+    const times = mine.reduce((sum, end) => sum + counted(reading, within, end.arrival), 0)
+    return {
+      key: kind,
+      label: END_WORDS[kind],
+      tone: kind === 'return' ? 'plain' : 'failed',
+      walked: times > 0,
+      count: times > 1 || (times > 0 && !top) ? times : null,
+      hint: mine.some(end => end.vetoed) ? '被否决' : null,
+    }
+  })
+}
+
+function titleOf({ stop, top }: Place, state: LineState, official: boolean): string {
+  if (state === 'waiting') return '等你说话'
+  if (stop.person && official) return PERSON[1]
+  return (official && top ? OFFICIAL_TITLES[stop.kind] : undefined) ?? stop.id
+}
+
 /** The faces of a chart under a standing: each stop's state, words and tail, each line walked or not. */
 export function facesOf(chart: Chart, standing: Standing, official: boolean): LineFaces {
   const reading = readingOf(standing)
-  const resting = standing.kind === 'resting'
+  const asking = (place: Place): boolean =>
+    standing.kind === 'resting' &&
+    place.top &&
+    place.stop.id === chart.start &&
+    place.stop.kind === 'take'
   return {
-    stop(path) {
+    stop(path): LineStopFace {
       const place = placeOf(chart, path)
-      const { at, within, stop, top } = place
-      const [icon, words] = stop.person ? PERSON : (KINDS[stop.kind] ?? ['unknown', stop.kind])
-      const asked = resting && top && stop.id === chart.start && stop.kind === 'take'
-      const state = asked ? 'waiting' : stateOf(reading, at, stop)
-      const kinds = [...new Set(stop.ends.map(({ kind }) => kind))]
-      const ends: LineEnd[] = kinds.map(kind => {
-        const mine = stop.ends.filter(end => end.kind === kind)
-        const times = mine.reduce((sum, end) => sum + counted(reading, within, end.arrival), 0)
-        return {
-          key: kind,
-          label: END_WORDS[kind],
-          tone: kind === 'return' ? 'plain' : 'failed',
-          walked: times > 0,
-          count: times > 1 || (times > 0 && !top) ? times : null,
-          hint: mine.some(end => end.vetoed) ? '被否决' : null,
-        }
-      })
-      const named = official && top ? (OFFICIAL_TITLES[stop.kind] ?? null) : null
-      const title =
-        state === 'waiting' ? '等你说话' : stop.person && official ? PERSON[1] : (named ?? stop.id)
-      const face: LineStopFace = {
+      const [icon, words] = place.stop.person
+        ? PERSON
+        : (KINDS[place.stop.kind] ?? ['unknown', place.stop.kind])
+      const state = asking(place) ? 'waiting' : stateOf(reading, place)
+      const title = titleOf(place, state, official)
+      return {
         title,
         icon,
         hint: words,
         aside: null,
-        ends,
+        ends: endsOf(reading, place),
         state,
         tail: tailOf(reading, place),
       }
-      return face
     },
-    link(path, { from, to, back }) {
-      const level = path.length === 0 ? chart : stopAt(chart, path)!.body!
-      const line = level.lines.find(
+    link(path, { from, to, back }): LineLinkFace {
+      const line = levelAt(chart, path).lines.find(
         held => held.from === from && held.to === to && held.back === back,
-      )
+      )!
       const within = path.length === 0 ? '' : `${joined(path)}/`
       const where = (point: string): 'doing' | 'walked' | 'ahead' =>
         reading.standing.has(`${within}${point}`)
           ? 'doing'
-          : reading.left.has(`${within}${point}`)
+          : reading.reached.has(`${within}${point}`)
             ? 'walked'
             : 'ahead'
-      const face: LineLinkFace = {
-        walked: (line?.arrivals ?? []).some(step => counted(reading, within, step) > 0),
-        beads: (line?.beads ?? []).map(bead => ({
+      return {
+        walked: line.arrivals.some(step => counted(reading, within, step) > 0),
+        beads: line.beads.map(bead => ({
           key: bead.point,
           hint: `环的点：${bead.name}`,
           state: where(bead.point),
         })),
         hint: null,
       }
-      return face
     },
   }
 }

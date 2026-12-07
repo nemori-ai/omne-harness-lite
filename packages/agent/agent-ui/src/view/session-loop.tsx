@@ -1,13 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import type { SessionLoopBody } from '@omne-harness/agent-protocol'
 import { writeJsonText } from '@omne-harness/json-text'
-import {
-  InlineNotice,
-  LineMap,
-  LoadingState,
-  STATE_LABELS,
-  type LineFaces,
-} from '@omne-harness/ui-kit'
+import { InlineNotice, LineMap, LoadingState, type LineFaces } from '@omne-harness/ui-kit'
 import { chartOf, regionOf, type Chart } from '../model/loop-chart.ts'
 import { facesOf, type Standing } from '../model/loop-faces.ts'
 import type { LoopDriver } from '../model/loop-driver.ts'
@@ -31,6 +25,7 @@ function graphOf(body: SessionLoopBody): Chart | null {
 
 function standingOf(body: SessionLoopBody, ended: boolean): Standing {
   if (body.kind === 'driven') return { kind: 'live', ...body.standing }
+  if (body.kind === 'undriven') return { kind: 'unread' }
   if (body.kind === 'idle' && ended && body.last !== undefined)
     return { kind: 'ended', ...body.last.standing }
   return { kind: 'resting' }
@@ -66,7 +61,7 @@ const PROBLEMS = {
 function nowOf(body: SessionLoopBody, faces: LineFaces, chart: Chart, ended: boolean): string {
   if (body.kind === 'undriven') return '这一次执行开着，读不出它站在哪。'
   if (body.kind === 'idle')
-    return ended && body.last !== undefined ? `这一轮${STATE_LABELS.completed}。` : '等你说话。'
+    return ended && body.last !== undefined ? '上一次走过的路。' : '等你说话。'
   const states = chart.stops.map(stop => [stop.id, faces.stop([stop.id])] as const)
   if (states.some(([, face]) => face.state === 'waiting')) return '等你说话。'
   const doing = states.find(([, face]) => face.state === 'doing')
@@ -105,7 +100,7 @@ export function SessionLoop({
   driver,
   ended,
 }: {
-  readonly driver: LoopDriver
+  readonly driver: Pick<LoopDriver, 'subscribe' | 'view'>
   readonly ended: boolean
 }) {
   const view: LoopView = useSyncExternalStore(driver.subscribe, () => driver.view)
