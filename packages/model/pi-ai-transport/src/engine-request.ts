@@ -1,3 +1,4 @@
+import type { ImageIntake } from './media.ts'
 import type { MediaView } from './media.ts'
 import { sealJson, type JsonValue } from '@omne-harness/json-text'
 import type {
@@ -34,6 +35,7 @@ export function carriesReplay(treatments: readonly ReplayTreatment[]): boolean {
 export type EngineBinding = Readonly<{
   record: Pick<ChatCompletionsRecord, 'parameters' | 'extensions'>
   bindingEfforts?: ReasoningEffortMapping | undefined
+  images: ImageIntake
   meter: FamilyMeter
   supplier: Supplier
   adapter: Adoption

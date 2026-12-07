@@ -1,8 +1,9 @@
 // Derived from pi 1.0.0, commit a13d35a742c6ef8462812a28fbe1d8c8b7431c32 (buildParams; the source
 // file is named in provenance.json). Copyright (c) 2025 Mario Zechner. MIT: ../../LICENSE.pi.
 // See provenance.json.
+import type { ImageIntake } from '../media.ts'
 import {
-  mediaPending,
+  mediaPlanned,
   mediaRead,
   nativeParsing,
   type MediaView,
@@ -48,6 +49,7 @@ import type {
 
 export type RequestContext = Readonly<{
   bindingEfforts?: ReasoningEffortMapping | undefined
+  images: ImageIntake
   record: ChatCompletionsRecord
   hooks: VendorHooks
   meter: FamilyMeter
@@ -188,7 +190,7 @@ export function planRequest(
   const declared = declaredParameters(context, input)
   if (!('ok' in declared)) return declared
   const { declaration, parameters } = declared.ok
-  const media = mediaPending()
+  const media = mediaPlanned(assembled, context.images)
   const projection = project({
     ...context,
     system: assembled.system,

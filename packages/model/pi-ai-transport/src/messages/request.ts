@@ -1,5 +1,5 @@
 import {
-  mediaPending,
+  mediaPlanned,
   mediaRead,
   nativeParsing,
   type MediaView,
@@ -233,7 +233,7 @@ export function planMessages(
   const declared = declaredParameters(context, input)
   if (!('ok' in declared)) return declared
   const { declaration, parameters } = declared.ok
-  const media = mediaPending()
+  const media = mediaPlanned(assembled, context.images)
   const projection = projectMessages({
     record: context.record,
     adapter: context.adapter,

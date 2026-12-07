@@ -3,7 +3,7 @@ import type { LlmModelRequest } from '@omne-harness/model-contract'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { PiChatBinding, PiFamilyContributions } from '../src/family.ts'
 import { bindMessages } from '../src/messages/index.ts'
-import { MEDIA_OMITTED_TEXT, cutSpacing } from '../src/media-fit.ts'
+import { MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
 import type { PiMediaReader } from '../src/media.ts'
 import { openNetwork, type NetworkInternals } from '../src/network.ts'
 import { createPiTransport, type PiTransport } from '../src/transport.ts'
@@ -71,7 +71,7 @@ function conversation(upTo: number, keyOf: (step: number) => string): LlmModelRe
   })
 }
 
-function sender(limit: number | undefined) {
+function sender(limit: number | undefined, imageCount?: number) {
   let last: JsonValue | undefined
   const families: PiFamilyContributions = {
     async acquire() {
@@ -80,6 +80,7 @@ function sender(limit: number | undefined) {
         supplier: SUPPLIER,
         meter: testMeter(RECORD, engineProbe()),
         limits: ENGINE_LIMITS,
+        ...(imageCount === undefined ? {} : { imageCount }),
         release: async () => {},
       })
       const kept: PiChatBinding = {
@@ -166,8 +167,12 @@ function partsOf(body: JsonValue): readonly string[] {
 
 type Sent = Readonly<{ parts: readonly string[]; leftOut: readonly number[] }>
 
-async function grow(limit: number | undefined, keyOf: (step: number) => string) {
-  const send = sender(limit)
+async function grow(
+  limit: number | undefined,
+  keyOf: (step: number) => string,
+  imageCount?: number,
+) {
+  const send = sender(limit, imageCount)
   const sends: Sent[] = []
   for (let step = 1; step <= STEPS; step++) {
     const parts = await send(conversation(step, keyOf))
@@ -217,7 +222,7 @@ describe('a conversation that only grows, sent again and again', () => {
     )
     expect(breaks(sends)).toEqual(grew)
     // A picture weighs a little over 64 KiB on the wire: a cell of 280 KiB holds four or five of them.
-    const cells = Math.ceil((STEPS * 66 * KIB) / cutSpacing(limit))
+    const cells = Math.ceil((STEPS * 66 * KIB) / (280 * KIB))
     expect(grew.length).toBeGreaterThan(5)
     expect(grew.length).toBeLessThanOrEqual(cells)
     const sizes = sends.map(now => now.leftOut.length)
@@ -226,6 +231,33 @@ describe('a conversation that only grows, sent again and again', () => {
       return jump === 0 ? [] : [jump]
     })
     expect(Math.min(...jumps)).toBeGreaterThanOrEqual(4)
+  })
+
+  it('with a count of images at most, changes what it sent before only when half of that count more goes', async () => {
+    const sends = await grow(undefined, distinct, 8)
+    const sizes = sends.map(now => now.leftOut.length)
+    expect(sizes.every((size, index) => index + 1 - size <= 8)).toBe(true)
+    const grew = sizes.flatMap((size, index) =>
+      size === (sizes[index - 1] ?? 0) ? [] : [index + 1],
+    )
+    expect(breaks(sends)).toEqual(grew)
+    // The ninth image is one too many: four go, and four more with every fourth image after it.
+    expect(grew).toEqual(Array.from({ length: 13 }, (_, index) => 9 + 4 * index))
+  })
+
+  it('with a count and a byte limit together, never brings an image back and stays within both', async () => {
+    const sends = await grow(640 * KIB, distinct, 12)
+    const sizes = sends.map(now => now.leftOut.length)
+    for (const [index, now] of sends.entries()) {
+      const before = sends[index - 1]?.leftOut ?? []
+      expect(now.leftOut.slice(0, before.length)).toEqual(before)
+      expect(index + 1 - now.leftOut.length).toBeLessThanOrEqual(12)
+    }
+    const grew = sizes.flatMap((size, index) =>
+      size === (sizes[index - 1] ?? 0) ? [] : [index + 1],
+    )
+    expect(breaks(sends)).toEqual(grew)
+    expect(grew.length).toBeGreaterThan(5)
   })
 
   it('never brings an image back when the same picture appears again later', async () => {
