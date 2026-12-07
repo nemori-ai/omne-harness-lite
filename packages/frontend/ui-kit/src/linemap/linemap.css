@@ -1,0 +1,151 @@
+.omne-linemap {
+  display: block;
+  min-width: 0;
+}
+.omne-linemap-region {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.omne-linemap-lines {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: calc(var(--omne-control-height) * var(--omne-linemap-rail));
+  height: calc(var(--omne-control-height) * var(--omne-linemap-span));
+  overflow: visible;
+  pointer-events: none;
+}
+.omne-linemap-trace,
+.omne-linemap-trunk,
+.omne-linemap-head,
+.omne-linemap-bracket,
+.omne-linemap-bead {
+  color: var(--omne-ink-faint);
+}
+.omne-linemap-wet,
+[data-return][data-walked='true'] > :is(.omne-linemap-trunk, .omne-linemap-head),
+[data-line][data-walked='true'] > .omne-linemap-head,
+.omne-linemap-bead:not([data-state='ahead']) {
+  color: var(--omne-ink-primary);
+}
+.omne-linemap-brush {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+[data-line][data-walked='true'] > mask > .omne-linemap-brush {
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .omne-linemap-brush {
+    transition: stroke-dashoffset var(--omne-motion-layout) var(--omne-motion-ease-glide);
+  }
+}
+.omne-linemap-mark {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: calc(var(--omne-control-height) * var(--omne-linemap-x));
+  inset-block-start: calc(var(--omne-control-height) * var(--omne-linemap-y));
+  display: grid;
+  translate: -50% -100%;
+  color: var(--omne-ink-primary);
+  pointer-events: none;
+}
+
+.omne-linemap-row {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  height: var(--omne-control-height);
+  min-width: 0;
+  padding-inline-end: var(--omne-space-inline);
+  border-radius: var(--omne-radius-control);
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-ui);
+  line-height: var(--omne-leading-ui);
+  text-align: start;
+  white-space: nowrap;
+}
+.omne-linemap-seat {
+  position: absolute;
+  inset-inline-start: calc(var(--omne-control-height) * var(--omne-linemap-at));
+  inset-block-start: 50%;
+  display: grid;
+  translate: -50% -50%;
+  color: var(--omne-ink-faint);
+}
+.omne-linemap-seat > svg {
+  width: var(--omne-icon-label);
+  height: var(--omne-icon-label);
+}
+.omne-linemap-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-inline-start: calc(var(--omne-control-height) * var(--omne-linemap-rail));
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.omne-linemap-aside,
+.omne-linemap-ends,
+.omne-linemap-tail {
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  font-weight: var(--omne-weight-regular);
+}
+.omne-linemap-aside,
+.omne-linemap-ends {
+  margin-inline-start: var(--omne-space-inline);
+}
+.omne-linemap-ends > [data-walked='true'] {
+  color: var(--omne-ink-primary);
+}
+.omne-linemap-ends > [data-walked='true'][data-tone='failed'] {
+  color: var(--omne-danger-ink);
+}
+.omne-linemap-tail {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  font-variant-numeric: tabular-nums;
+}
+.omne-linemap-wash {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--omne-ink-primary);
+  opacity: 0.085;
+  pointer-events: none;
+}
+
+.omne-linemap-row[data-state='walked'],
+.omne-linemap-row[data-state='doing'],
+.omne-linemap-row:is([data-state='walked'], [data-state='doing']) > .omne-linemap-seat {
+  color: var(--omne-ink-primary);
+}
+.omne-linemap-row:is([data-state='doing'], [data-state='waiting']) {
+  font-weight: var(--omne-weight-strong);
+}
+.omne-linemap-row[data-state='waiting'],
+.omne-linemap-row[data-state='waiting'] > .omne-linemap-seat {
+  color: var(--omne-caution-ink);
+}
+.omne-linemap-row[data-state='waiting'] > .omne-linemap-wash {
+  color: var(--omne-caution-fill);
+  opacity: 1;
+}
+.omne-linemap-row[data-state='stopped'] > .omne-linemap-seat {
+  color: var(--omne-ink-muted);
+}
+
+.omne-linemap-body {
+  margin-inline-start: calc(var(--omne-control-height) * var(--omne-linemap-rail));
+  min-width: 0;
+}

@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { useRedrawn } from '../redraw/redraw.ts'
 import { defineIcon, type Icon } from './glyph.ts'
 import { GLYPHS } from './glyphs.ts'
-import { DisclosureIcon, UnknownIcon } from './kit-only.ts'
+import { DisclosureIcon, STEP_ICONS, UnknownIcon } from './kit-only.ts'
 
 export { type Icon } from './glyph.ts'
 export { MOTIONS } from './glyphs.ts'
@@ -132,6 +132,7 @@ export const ICONS: Readonly<Record<string, Icon>> = {
   turn: TurnIcon,
   lock: LockIcon,
   magnet: MagnetIcon,
+  ...STEP_ICONS,
 }
 
 type Named = Parameters<Icon>[0] & Readonly<{ name: string }>
