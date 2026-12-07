@@ -315,12 +315,15 @@ export class ReaderPool {
     task.phase = 'dispatched'
     task.startTimer(this.config.readObservationMs, () => task.settle(unavailable('read_timeout')))
     let outcome: ReadOutcome
+    const unhold = this.domains.hold(task.job.domain)
     try {
       const handler = specOf(task.job.handler)
       const reply = writer.request<ReaderReply>({ kind: 'read', handler, input: task.job.input })
       outcome = this.outcomeOf(await reply)
     } catch (error) {
       outcome = unavailable(error instanceof WorkerExited ? 'worker_exited' : 'read_failed')
+    } finally {
+      unhold()
     }
     task.settle(outcome)
     task.finish()

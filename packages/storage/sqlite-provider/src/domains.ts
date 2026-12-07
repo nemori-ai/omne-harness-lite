@@ -113,6 +113,8 @@ export class Domains {
   private holdClock = 0
   private readonly departing = new Map<string, Promise<void>>()
   private readonly verified = new Map<string, VerifiedDomain>()
+  private readonly resting = new Map<string, NodeJS.Timeout>()
+  private readonly opened = new Map<string, number>()
 
   constructor(
     config: SqliteStorageConfig,
@@ -156,9 +158,30 @@ export class Domains {
       if (!held) return
       held = false
       const left = (this.holds.get(domain) ?? 1) - 1
-      if (left > 0) this.holds.set(domain, left)
-      else this.holds.delete(domain)
+      if (left > 0) return void this.holds.set(domain, left)
+      this.holds.delete(domain)
+      this.restUntilIdle(domain)
     }
+  }
+
+  opens(domain: string): number {
+    return this.opened.get(domain) ?? 0
+  }
+
+  private restUntilIdle(domain: string): void {
+    const idleMs = this.config.writerIdleMs ?? 0
+    if (idleMs === 0 || this.lifecycle.closing) return
+    clearTimeout(this.resting.get(domain))
+    const timer = setTimeout(() => {
+      this.resting.delete(domain)
+      const entry = this.entries.get(domain)
+      if (entry?.state !== 'ready' || this.holds.has(domain)) return
+      if (entry.writeSet.open || entry.writeSet.flight !== null || entry.wal.state !== 'normal')
+        return this.restUntilIdle(domain)
+      void this.release(domain)
+    }, idleMs)
+    timer.unref()
+    this.resting.set(domain, timer)
   }
 
   writerSlots(): number {
@@ -354,6 +377,7 @@ export class Domains {
       return { kind: 'failed', diagnostic: 'writer_claim_held' }
     }
     this.workerGeneration += 1
+    this.opened.set(domain, this.opens(domain) + 1)
     const leaseName = `storage/${String(this.providerGeneration)}/writer/${hex(domain)}.sqlite/${String(this.workerGeneration)}`
     let lease: object
     try {
@@ -440,6 +464,7 @@ export class Domains {
       if (live !== undefined) live.scope = reply.scope
       this.entries.set(domain, entry)
       if (!this.verified.has(domain)) this.verified.set(domain, { domain, scope: reply.scope })
+      if (!this.holds.has(domain)) this.restUntilIdle(domain)
       return { kind: 'ready', entry, created: reply.created ? create : null }
     }
     if (reply.kind === 'quarantined') {
@@ -498,6 +523,8 @@ export class Domains {
   }
 
   async closeAll(): Promise<void> {
+    for (const timer of this.resting.values()) clearTimeout(timer)
+    this.resting.clear()
     const closing: Promise<void>[] = []
     for (const entry of Array.from(this.entries.values())) {
       if (entry.state === 'opening')

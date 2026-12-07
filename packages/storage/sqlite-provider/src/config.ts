@@ -50,6 +50,8 @@ export type SqliteStorageConfig = Readonly<{
   writeSetLingerMs?: number
   /** This process is the holder of the domains of one owner: each is opened under the exclusive lock. */
   exclusiveOwnerDomains?: boolean
+  /** How long a writer nobody used stays. Absent or 0: until another domain needs its slot. */
+  writerIdleMs?: number
 }>
 
 export type ConfigProblem = Readonly<{ field: string; rule: string }>
@@ -60,7 +62,11 @@ export type ConfigJudgement =
 
 type NumericField = Exclude<
   keyof SqliteStorageConfig,
-  'storageRoot' | 'statementReadings' | 'writeSetLingerMs' | 'exclusiveOwnerDomains'
+  | 'storageRoot'
+  | 'statementReadings'
+  | 'writeSetLingerMs'
+  | 'exclusiveOwnerDomains'
+  | 'writerIdleMs'
 >
 
 const NUMERIC_FIELDS: readonly NumericField[] = [
@@ -197,15 +203,12 @@ export function validateConfig(input: unknown): ConfigJudgement {
   const exclusive = input['exclusiveOwnerDomains']
   if (exclusive !== undefined && typeof exclusive !== 'boolean')
     problems.push({ field: 'exclusiveOwnerDomains', rule: 'must be a boolean when given' })
-  const linger = input['writeSetLingerMs']
-  if (
-    linger !== undefined &&
-    !(typeof linger === 'number' && Number.isSafeInteger(linger) && linger >= 0)
-  )
-    problems.push({
-      field: 'writeSetLingerMs',
-      rule: 'must be a finite integer, 0 or more, when given',
-    })
+  for (const field of ['writeSetLingerMs', 'writerIdleMs']) {
+    const given = input[field]
+    if (given === undefined) continue
+    if (typeof given === 'number' && Number.isSafeInteger(given) && given >= 0) continue
+    problems.push({ field, rule: 'must be a finite integer, 0 or more, when given' })
+  }
   const bad = new Set<string>()
   for (const field of NUMERIC_FIELDS) {
     if (integerOk(input[field], field)) continue

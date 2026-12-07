@@ -328,6 +328,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     globalReadResultBytes: 268_435_456,
     readObservationMs: 2000,
     readerIdleMs: 30_000,
+    writerIdleMs: 30_000,
     queryQueuePerDomain: 16,
     queryQueueGlobal: 64,
     controlQueuePerDomain: 8,
