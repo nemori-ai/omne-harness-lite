@@ -170,11 +170,11 @@ Cordis 提供机制：一棵插件树；依赖齐了才启动，依赖没了就�
 
 每条事实只有一个拥有者，别处只指过去。源码是第一事实源：名字、类型、用例与静态检查的规则都是源码。源码说清了的，不另写文档，也不写复述它的注释；说不清先改代码。
 
-源码之外约束后来的 agent 的只有五样：顶层架构（[架构](docs/architecture/README.md)、[领域](docs/domains/README.md)）；上下文图（上面[系统的最简模型](#系统的最简模型)两张图与技能 `domain-mental-models`）；规格（每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`；一份放不下时按范畴拆进同目录的 `docs/specs/`，由 `SPEC.md` 链接）；[统一语言](.meta_harness/design/ubiquitous_language/README.md)；形式化语言（跨领域的在 `docs/architecture/verification/`，领域内的随它守的成员）。设计段的单子是过程材料，一程自己用的留在本工作树的 `tmp/<任务>/`，不提交。改承诺先改它的拥有者，再改引用它的地方。
+源码之外约束后来的 agent 的只有五样：顶层架构（[架构](docs/architecture/README.md)、[领域](docs/domains/README.md)）；上下文图（上面[系统的最简模型](#系统的最简模型)两张图与技能 `domain-mental-models`）；规格（每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`；一份放不下时按范畴拆进同目录的 `docs/specs/`，由 `SPEC.md` 链接）；[统一语言](.meta_harness/design/ubiquitous_language/README.md)；形式化语言（跨领域的在 `docs/architecture/verification/`，领域内的随它守的成员）。设计段的单子是过程材料，一程自己用的留在本工作树的 `tmp/<任务>/`，不提交。实现与目标对不上的偏离、待办与缺口记在工单上，不写进正式文档。改承诺先改它的拥有者，再改引用它的地方。
 
 [`.meta_harness/`](.meta_harness/AGENTS.md)是与源码隔离的设计区，保持产品规则、独立目标、统一语言、持续研究和项目独有的技能；根 `.agents`、`.claude`、`.codex`、`.cursor` 只暴露[生成物](.meta_harness/tooling/README.md)，不直接修改。
 
-实施须依据明确且已接受的承诺。未定新方案不能凭目录或产品设计直接开包；先定位拥有者及采用范围。旧接受记录不能授予冲突设计继续采用，实际限制记录为偏离。
+实施须依据明确且已接受的承诺。未定新方案不能凭目录或产品设计直接开包；先定位拥有者及采用范围。旧接受记录不能授予冲突设计继续采用，实际限制作为偏离记在工单上。
 
 ## 研发流程
 
