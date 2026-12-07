@@ -28,6 +28,8 @@ import { DISPATCH_PRINCIPAL_KEY } from '../../entry/dispatch-principal.ts'
 import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
+import { heldTenants } from '../work-unit/held-tenants.ts'
+import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
 import { agentDefinitionCatalogKey } from '../agent-adoptions/definition-catalog.ts'
 import { loopFactsOf } from '../agent-adoptions/loop-facts.ts'
 import type { SessionId } from '@omne-harness/session-contract'
@@ -78,6 +80,7 @@ export const dispatchRow = defineRow({
       tenantDomainsKey,
       TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
       DISPATCH_PRINCIPAL_KEY,
+      tenantJobsKey,
     ],
     sameProviderGroup: null,
   },
@@ -106,10 +109,16 @@ export const dispatchRow = defineRow({
       PARTICIPANTS,
       text => tenantIdSchema.parse(text),
     )
+    // Taking up what the dispatches of a tenant left unfinished is tenant-wide work: one process does it.
+    const held = heldTenants(ctx.get(tenantJobsKey) as TenantJobsService, 'dispatch', tenant =>
+      ctx.get(dispatchReconcilingKey, false)?.reconcile(tenantIdSchema.parse(textOf(tenant))),
+    )
+    ctx.effect(() => held.withdraw, 'dispatch.tenant-job')
     const provider = ctx.plugin(createDispatchLocalPlugin(), {
       policy,
       sql: bindings,
       ports: {
+        owns: held.owns,
         authority: createDispatchAuthority({
           verifier: () => toolRuntimeHolder(ctx).verifier(),
           system: () => system,

@@ -92,6 +92,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantDomains',
       'tenantDomainScannerPrincipal',
       'dispatchPrincipal',
+      'tenantJobs',
     ],
     phase: 'composition',
   },

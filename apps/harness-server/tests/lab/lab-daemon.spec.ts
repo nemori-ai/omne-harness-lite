@@ -479,7 +479,7 @@ describe('the lab assembly under the daemon profile', () => {
         })
       const tenantOf = (line: { text: string }) => /tenant=([^\s]+)/u.exec(line.text)?.[1] ?? ''
       const jobOf = (line: { text: string }) => /job=([^\s]+)/u.exec(line.text)?.[1] ?? ''
-      const JOBS = ['goal', 'media-sweep', 'notification']
+      const JOBS = ['dispatch', 'goal', 'media-sweep', 'notification']
       // A beat that comes after the tenant exists, on every worker at once.
       serving.child.stdin?.write('skip 10m\n')
       await until(
