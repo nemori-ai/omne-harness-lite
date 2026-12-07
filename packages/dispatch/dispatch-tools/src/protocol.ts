@@ -2,6 +2,9 @@ import { z } from 'zod'
 import {
   DISPATCH_MODES,
   DISPATCH_STATES,
+  MESSAGE_MEDIA_CEILING,
+  REASONING_EFFORTS,
+  contentReferenceSchema,
   dispatchIdSchema,
   loopNameSchema,
   sessionRefSchema,
@@ -74,19 +77,26 @@ const text = z.string().min(1).max(TEXT_CEILING)
 const shapes = {
   help: z.strictObject({ name: z.enum(agentsCommandNames).optional() }),
   targets: z.strictObject({}),
-  dispatch: z.strictObject({
-    mode: z.enum(DISPATCH_MODES).exclude(['workflow']),
-    agent: z.string().min(1).max(200),
-    instruction: text,
-    expectation: z.string().min(1).max(4000).optional(),
-    shape: z
-      .record(z.string(), z.json())
-      .optional()
-      .describe(
-        'A JSON Schema the report is held to: the root an object, every object with additionalProperties false and every property required; types, items, enum and description. The report must then be JSON that fits it.',
-      ),
-    loop: loopNameSchema.optional(),
-  }),
+  dispatch: z
+    .strictObject({
+      mode: z.enum(DISPATCH_MODES).exclude(['workflow']),
+      agent: z.string().min(1).max(200).optional(),
+      instruction: text,
+      expectation: z.string().min(1).max(4000).optional(),
+      shape: z
+        .record(z.string(), z.json())
+        .optional()
+        .describe(
+          'A JSON Schema the report is held to: the root an object, every object with additionalProperties false and every property required; types, items, enum and description. The report must then be JSON that fits it.',
+        ),
+      loop: loopNameSchema.optional(),
+      model: z.string().min(1).max(200).optional(),
+      effort: z.enum(REASONING_EFFORTS).optional(),
+    })
+    .refine(({ mode, agent }) => mode === 'spawn' || agent !== undefined, {
+      path: ['agent'],
+      message: 'only a spawn may leave agent out; see targets',
+    }),
   show: z.strictObject({ dispatch: dispatchIdSchema }),
   withdraw: z.strictObject({ dispatch: dispatchIdSchema }),
   report: z.strictObject({ text }),
@@ -97,6 +107,7 @@ const shapes = {
       .string()
       .regex(/^[A-Za-z0-9._-]{1,64}$/)
       .optional(),
+    media: z.array(contentReferenceSchema).min(1).max(MESSAGE_MEDIA_CEILING).optional(),
   }),
   list: z.strictObject({
     relation: z.enum(LIST_RELATIONS).optional(),
@@ -119,13 +130,13 @@ export const agentsSummaries: Readonly<Record<AgentsCommandName, string>> = {
   targets:
     'List the agent definitions you can dispatch to now, with the type and a description of each.',
   dispatch:
-    'Hand one piece of work to another agent in a new session. It runs in the background at once: delegate and spawn report back later as a reminder; handoff ends when the new session exists. `loop` names the loop definition the new session runs on; leave it out for the default of that agent definition.',
+    'Hand one piece of work to another agent in a new session. It runs in the background at once: delegate and spawn report back later as a reminder; handoff ends when the new session exists. `loop` names the loop definition the new session runs on; leave it out for the default of that agent definition. `model` and `effort` name the model the new session starts on and its reasoning effort; leave them out for the default of that agent definition, or with spawn for those of this session. spawn may leave `agent` out to run the agent definition of this session.',
   show: 'Read one dispatch: its state, its report, where the report went, and how far a stop got.',
   withdraw:
     'Take back a dispatch you made, before its report. Asks its run to stop; it does not archive the session.',
   report: 'Hand back the one report of the work that was dispatched to this session.',
   message:
-    'Send one message to the agent of another session of this tenant. It ends no dispatch and is no report.',
+    'Send one message to the agent of another session of this tenant. It ends no dispatch and is no report. `media` passes on stored media by their content references, and the receiver reads the same media.',
   list: 'List sessions with what each is to yours, who attends it, its definition and the state of its dispatch.',
 }
 

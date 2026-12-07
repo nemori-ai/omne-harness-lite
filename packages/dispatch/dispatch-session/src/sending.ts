@@ -13,6 +13,7 @@ import {
   standingOf,
   type DirectoryStanding,
   type RelationToReference,
+  type SessionFailure,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { messageText, reminderInput, reportText } from './inputs.ts'
@@ -32,7 +33,15 @@ function standing(work: WorkSnapshot): DirectoryStanding {
 }
 
 /** The row of a session as the session itself gives it, and the inputs sent to a session. */
-export function createSending(calls: SessionCalls): Pick<DispatchSessions, 'row' | 'send'> {
+/** Session refuses an input that names a medium this tenant does not hold ready: the refusal names that block. */
+const refusesMedium = (
+  failure: SessionFailure,
+): failure is Extract<SessionFailure, { kind: 'invalid' }> =>
+  failure.kind === 'invalid' && /\.blocks\[\d+\]$/u.test(failure.field)
+
+export function createSending(
+  calls: SessionCalls,
+): Pick<DispatchSessions, 'row' | 'modelOf' | 'send'> {
   async function relationOf(
     tenant: LegalTenant,
     from: SessionRef,
@@ -65,6 +74,14 @@ export function createSending(calls: SessionCalls): Pick<DispatchSessions, 'row'
       })
     },
 
+    async modelOf(tenant, session) {
+      const legal = legalTenantOf(tenant)
+      if (legal === undefined) return read(null)
+      return calls
+        .modelSelection({ tenant: legal, session: sessionId(session) })
+        .catch(() => UNAVAILABLE)
+    },
+
     async send(tenant, input: InputToSend): Promise<SendAnswer> {
       const legal = legalTenantOf(tenant)
       if (legal === undefined) return { kind: 'refused', reason: 'no-such-session' }
@@ -84,11 +101,13 @@ export function createSending(calls: SessionCalls): Pick<DispatchSessions, 'row'
           tenant: legal,
           session: to,
           operation: identities.accept,
-          value: reminderInput(source, identities.input, text),
+          value: reminderInput(source, identities.input, text, input.media),
         }),
       )
       if (answer === 'unknown') return { kind: 'unknown' }
       if ('ok' in answer) return { kind: 'sent' }
+      if (refusesMedium(answer.failure))
+        return { kind: 'refused', reason: 'media-unreadable', detail: answer.failure.reason }
       const { kind } = answer.failure
       if (kind === 'archived' || kind === 'frozen') return { kind: 'refused', reason: 'archived' }
       return kind === 'denied' || kind === 'not-found'

@@ -67,6 +67,44 @@ describe('the dispatch command: the first segment', () => {
     expect(plain.made('dispatch')[0]?.[1]).not.toHaveProperty('loop')
   })
 
+  it('names the model and the effort of the new session when the call names them, and a spawn may name no definition (C104)', async () => {
+    const w = world({ dispatch: async () => done(dispatchOf()) })
+    const named = { ...ARGS, params: { ...ARGS.params, model: 'gpt-x', effort: 'high' as const } }
+    await dispatchExecutor.initial(named, null, segment(w))
+    const spawn = { command: 'dispatch', params: { mode: 'spawn', instruction: 'work 2' } } as const
+    await dispatchExecutor.initial(spawn, null, segment(w))
+    expect(w.made('dispatch')).toEqual([
+      [
+        CONTEXT,
+        {
+          mode: 'delegate',
+          agent: 'helper',
+          instruction: 'work 1',
+          expectation: 'three lines',
+          shape: null,
+          call: 'call-1',
+          model: 'gpt-x',
+          effort: 'high',
+        },
+      ],
+      [
+        CONTEXT,
+        { mode: 'spawn', instruction: 'work 2', expectation: null, shape: null, call: 'call-1' },
+      ],
+    ])
+  })
+
+  it('a model or an effort the new session cannot start on fails the call with what is wrong, and does not suspend (C104-e)', async () => {
+    const detail = 'model gpt-x does not support the reasoning effort xhigh'
+    const w = world({ dispatch: async () => ({ kind: 'refused', reason: 'model-unfit', detail }) })
+    expect(await dispatchExecutor.initial(ARGS, null, segment(w))).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason: `model-unfit: the new session cannot start on that model: ${detail}; name another model or effort, or leave them out`,
+      },
+    })
+  })
+
   it('a loop that does not fit the agent definition fails the call with what is missing, and does not suspend (DP-13)', async () => {
     const detail = 'the definition references no tool named Shell'
     const w = world({ dispatch: async () => ({ kind: 'refused', reason: 'loop-unfit', detail }) })

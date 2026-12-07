@@ -4,6 +4,7 @@ import type {
   DispatchId,
   GraphFact,
   Instant,
+  ModelSelection,
   SessionRef,
   TenantId,
   WaitAnswer,
@@ -17,6 +18,9 @@ import type {
   ContextMoment,
   DispatchAuthority,
   LoopFitAnswer,
+  ModelAsked,
+  ModelChoices,
+  ModelFitAnswer,
   WorkflowHeld,
 } from '../ports.ts'
 import type {
@@ -79,7 +83,8 @@ export type FakeSessions = DispatchSessions &
     /** Where the starting input of a created session is. */
     fate(session: SessionRef, fate: InputFate): void
     cancelAnswers(answer: CancelAnswer['kind']): void
-    readable(on: boolean, only?: 'rows' | 'looks'): void
+    readable(on: boolean, only?: 'rows' | 'looks' | 'models'): void
+    choose(tenant: TenantId, session: SessionRef, selection: ModelSelection | null): void
   }>
 
 const key = (tenant: TenantId, session: SessionRef) => JSON.stringify([tenant, session])
@@ -95,8 +100,9 @@ export function fakeSessions(): FakeSessions {
   let nextSend: 'unknown' | 'unknown-sent' | 'refused' | null = null
   const counted = { sends: 0, looks: 0 }
   let cancelAnswer: CancelAnswer = { kind: 'stopped', nodes: { done: [], stopped: [] } }
-  const off = new Set<'rows' | 'looks' | 'fates'>()
-  const read = <T>(what: 'rows' | 'looks' | 'fates', value: T) =>
+  const models = new Map<string, ModelSelection | null>()
+  const off = new Set<'rows' | 'looks' | 'fates' | 'models'>()
+  const read = <T>(what: 'rows' | 'looks' | 'fates' | 'models', value: T) =>
     off.has(what) ? ({ kind: 'unavailable' } as const) : ({ kind: 'read', value } as const)
 
   function seat(tenant: TenantId, row: Partial<SessionRow> & Pick<SessionRow, 'session'>): void {
@@ -138,6 +144,7 @@ export function fakeSessions(): FakeSessions {
     cancelAnswers: kind =>
       void (cancelAnswer =
         kind === 'stopped' ? { kind, nodes: { done: [], stopped: [] } } : { kind }),
+    choose: (tenant, session, selection) => void models.set(key(tenant, session), selection),
     readable(on, only) {
       for (const what of only === undefined ? (['rows', 'looks', 'fates'] as const) : [only])
         if (on) off.delete(what)
@@ -148,6 +155,7 @@ export function fakeSessions(): FakeSessions {
         .update(JSON.stringify([tenant, dispatch]))
         .digest('hex') as SessionRef,
     row: async (tenant, session) => read('rows', rows.get(key(tenant, session)) ?? null),
+    modelOf: async (tenant, session) => read('models', models.get(key(tenant, session)) ?? null),
     async create(tenant, creation): Promise<CreateAnswer> {
       const answer = nextCreate
       nextCreate = null
@@ -283,6 +291,32 @@ export function fakeCopies(): ContextCopies &
     moment: async (tenant, dispatcher, asking) => {
       asked.push([tenant, dispatcher, asking])
       return next === 'unreadable' ? { kind: 'unavailable' } : { kind: 'read', value: next }
+    },
+  }
+}
+
+export const FAKE_MODEL_BASIS = Object.freeze({
+  owner: 'fake-models',
+  record: 'model',
+  revision: '1',
+  digest: 'sha256:model',
+})
+
+export function fakeModels(defaultRoute = 'default-model'): ModelChoices &
+  Readonly<{
+    asked: readonly Readonly<{ ctx: CallContext; asked: ModelAsked }>[]
+    answer(next: ModelFitAnswer | 'unreadable' | null): void
+  }> {
+  const asked: { ctx: CallContext; asked: ModelAsked }[] = []
+  let next: ModelFitAnswer | 'unreadable' | null = null
+  return {
+    asked,
+    answer: given => void (next = given),
+    async check(ctx, question) {
+      asked.push({ ctx, asked: question })
+      if (next === 'unreadable') return { kind: 'unavailable' }
+      const name = question.route ?? defaultRoute
+      return { kind: 'read', value: next ?? { kind: 'fits', name, basis: FAKE_MODEL_BASIS } }
     },
   }
 }

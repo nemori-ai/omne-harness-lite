@@ -58,6 +58,14 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
     'invalid',
     'the loop does not fit that agent definition: {detail}; name another loop, or leave loop out',
   ],
+  'model-unfit': [
+    'invalid',
+    'the new session cannot start on that model: {detail}; name another model or effort, or leave them out',
+  ],
+  'media-unreadable': [
+    'invalid',
+    'a medium the message names cannot go with it: {detail}; name media of this tenant that are stored and ready',
+  ],
   'too-many-open': [
     'capacity',
     'this session has as many open dispatches as it may; wait for a report or withdraw one',

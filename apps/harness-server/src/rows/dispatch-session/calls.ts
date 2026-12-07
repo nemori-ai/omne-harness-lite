@@ -111,6 +111,19 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
       const read = await service.work.readWork({ principal: as.principal, tenant, session })
       return 'ok' in read ? { kind: 'read', value: read.ok } : UNAVAILABLE
     },
+    async modelSelection({ tenant, session }) {
+      const as = await asSession(tenant, session)
+      const service = maintainer()
+      if (typeof as === 'string' || service === undefined) return UNAVAILABLE
+      const read = await service.work.readModelSelection({
+        principal: as.principal,
+        tenant,
+        session,
+      })
+      if ('ok' in read) return { kind: 'read', value: read.ok.selection }
+      // A session that has chosen no model yet stands at none: its definition decides.
+      return read.failure.kind === 'not-ready' ? { kind: 'read', value: null } : UNAVAILABLE
+    },
     async modes({ tenant, session }) {
       const as = await asSession(tenant, session)
       const installation = ctx.get(sessionModesInstallationKey)

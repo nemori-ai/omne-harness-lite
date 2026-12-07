@@ -58,7 +58,13 @@ import {
   lateReports,
   lateSessions,
   lateWaits,
+  modelChoicesOf,
 } from './ports.ts'
+import { modelTargets } from '../session-access/model-targets.ts'
+import {
+  definitionMappingsKey,
+  mappedDefinitionFor,
+} from '../agent-adoptions/definition-mappings.ts'
 
 export const dispatchConfig = z.strictObject({ policy: dispatchPolicySchema })
 const PARTICIPANTS = [dispatchPersistenceParticipant]
@@ -151,6 +157,18 @@ export const dispatchRow = defineRow({
           },
           tenant => workflowLayersOf({ tenant }),
         ),
+        models: modelChoicesOf({
+          targets: () => modelTargets(ctx),
+          async defaultOf(tenant, agent, dispatcher) {
+            const mappings = ctx.get(definitionMappingsKey, false)
+            const turn = await holder.turns?.(tenant, dispatcher)
+            if (mappings === undefined || turn === undefined) return undefined
+            const asker = turn === null ? { tenant } : { tenant, turn }
+            const resolved = await mappedDefinitionFor(mappings, asker, agent)
+            if (resolved === undefined || resolved === 'unavailable') return undefined
+            return resolved.initialModelSelection?.name ?? null
+          },
+        }),
       },
       clock: { now: nowOf(ctx) },
       timers: runTimeOf(ctx),

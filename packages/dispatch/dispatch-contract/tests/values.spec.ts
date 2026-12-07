@@ -176,6 +176,47 @@ describe('what is asked of the registry', () => {
       expect(takes(dispatchRequestSchema, { ...ask, [member]: '' })).toBe(false)
   })
 
+  it('takes a model and an effort of the four; only a spawn may leave its definition out (C104)', () => {
+    const named = { ...ask, model: 'gpt-x', effort: 'xhigh' }
+    expect(takes(dispatchRequestSchema, named)).toBe(true)
+    for (const effort of ['low', 'medium', 'high', 'xhigh'])
+      expect(takes(dispatchRequestSchema, { ...ask, effort })).toBe(true)
+    expect(takes(dispatchRequestSchema, { ...ask, effort: 'max' })).toBe(false)
+    expect(takes(dispatchRequestSchema, { ...ask, model: '' })).toBe(false)
+    const { agent: _agent, ...nameless } = ask
+    expect(takes(dispatchRequestSchema, nameless)).toBe(true)
+    for (const mode of ['delegate', 'handoff'])
+      expect(takes(dispatchRequestSchema, { ...nameless, mode })).toBe(false)
+  })
+
+  it('reads a record written before dispatches carried a model as one without (C104)', () => {
+    expect(dispatchSchema.parse(RECORD).model).toEqual(null)
+    const basis = { owner: 'o', record: 'r', revision: '1', digest: 'd' }
+    const model = { name: 'gpt-x', reasoningEffort: 'low', basis }
+    expect(dispatchSchema.parse({ ...RECORD, model }).model).toEqual(model)
+    expect(takes(dispatchSchema, { ...RECORD, model: { ...model, reasoningEffort: 'max' } })).toBe(
+      false,
+    )
+  })
+
+  it('takes a message with media named by their content references, up to eight (C105)', () => {
+    const message = { to: 'session-other', text: 'ab', id: 'ab' }
+    const ref = {
+      storage: 'local',
+      key: 'k1',
+      mediaType: 'image/png',
+      bytes: '12',
+      digest: 'sha256:d',
+    }
+    expect(takes(messageRequestSchema, { ...message, media: [ref, ref] })).toBe(true)
+    expect(takes(messageRequestSchema, { ...message, media: Array(8).fill(ref) })).toBe(true)
+    expect(takes(messageRequestSchema, { ...message, media: Array(9).fill(ref) })).toBe(false)
+    expect(takes(messageRequestSchema, { ...message, media: [{ ...ref, bytes: '-1' }] })).toBe(
+      false,
+    )
+    expect(takes(messageRequestSchema, { ...message, media: [{ ...ref, more: 1 }] })).toBe(false)
+  })
+
   it('takes a message with its receiver, text and identity, within the ceilings', () => {
     const message = { to: 'session-other', text: 'ab', id: 'ab' }
     expect(takes(messageRequestSchema, message)).toBe(true)

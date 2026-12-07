@@ -279,6 +279,36 @@ describe('message', () => {
     ])
   })
 
+  it('hands on the media the message names, as given (C105-a)', async () => {
+    const w = world({ message: async () => done({ to: PEER, input: 'message/1' } as never) })
+    const ref = {
+      storage: 'local',
+      key: 'k1',
+      mediaType: 'image/png',
+      bytes: '12',
+      digest: 'sha256:d',
+    }
+    const media = [ref, { ...ref, key: 'k2' }]
+    await ask(w, { command: 'message', params: { to: PEER as never, text: 'see', media } })
+    expect(w.made('message')).toEqual([[CONTEXT, { to: PEER, text: 'see', id: 'call-1', media }]])
+  })
+
+  it('says what is wrong with a medium the message names', async () => {
+    const detail =
+      'media.references: the content reference names no medium of this tenant that is ready'
+    const w = world({
+      message: async () => ({ kind: 'refused', reason: 'media-unreadable', detail }),
+    })
+    expect(
+      await ask(w, { command: 'message', params: { to: PEER as never, text: 'see' } }),
+    ).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason: `media-unreadable: a medium the message names cannot go with it: ${detail}; name media of this tenant that are stored and ready`,
+      },
+    })
+  })
+
   it.each([
     ['no-such-session', 'invalid'],
     ['archived', 'unsupported'],

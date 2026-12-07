@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { Dispatch, SessionRef } from '@omne-harness/dispatch-contract'
+import type { ContentRef, Dispatch, SessionRef } from '@omne-harness/dispatch-contract'
 import type { InputId, RelationToReference } from '@omne-harness/session-contract'
 import type { Ordinary } from './ports.ts'
 import { DISPATCH_SOURCES, type DispatchSource } from './sources.ts'
@@ -53,19 +53,44 @@ export function messageText(
   ].join('\n\n')
 }
 
-/** One ordinary input a system part sends: a system reminder whose identities come from the input identity. */
-export function reminderInput(source: DispatchSource, input: InputId, text: string): Ordinary {
+const VISIBLE = { toHuman: true, toModel: true } as const
+
+/** The kind of block a medium goes in, by its media type: an image and a voice have their own, the rest is a file. */
+function kindOf({ mediaType }: ContentRef): 'image' | 'voice' | 'file' {
+  if (mediaType.startsWith('image/')) return 'image'
+  return mediaType.startsWith('audio/') ? 'voice' : 'file'
+}
+
+function mediumBlock(message: string, index: number, ref: ContentRef) {
+  const id = createHash('sha256')
+    .update(`${message}/medium/${String(index)}`)
+    .digest('hex')
+  const { storage, key, mediaType, bytes, digest } = ref
+  const named = { storage, key, mediaType, bytes, digest }
+  return {
+    kind: kindOf(ref),
+    id: `blk_${id.slice(0, 32)}`,
+    visibility: VISIBLE,
+    ref: named,
+    transcript: null,
+  }
+}
+
+/** One ordinary input a system part sends: a system reminder whose identities come from the input identity.
+ * The media it names follow its text, in their order; Session holds them before the input is written. */
+export function reminderInput(
+  source: DispatchSource,
+  input: InputId,
+  text: string,
+  media: readonly ContentRef[] = [],
+): Ordinary {
   const id = createHash('sha256').update(`dispatch-session/1:message/${input}`).digest('hex')
   const message = {
     id: `msg_${id.slice(0, 40)}`,
     role: 'system_reminder',
     blocks: [
-      {
-        kind: 'text',
-        id: `blk_${id.slice(0, 32)}`,
-        visibility: { toHuman: true, toModel: true },
-        text,
-      },
+      { kind: 'text', id: `blk_${id.slice(0, 32)}`, visibility: VISIBLE, text },
+      ...media.map((ref, index) => mediumBlock(id, index, ref)),
     ],
   } as unknown as Ordinary['message']
   return {

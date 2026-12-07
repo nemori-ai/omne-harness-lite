@@ -1,6 +1,11 @@
 import type { SessionRef } from './values.ts'
 
-export type MessageRefusal = 'not-permitted' | 'to-self' | 'no-such-session' | 'archived'
+export type MessageRefusal =
+  | 'not-permitted'
+  | 'to-self'
+  | 'no-such-session'
+  | 'archived'
+  | 'media-unreadable'
 
 /** `receiver` is null both when the session does not exist and when it is of another tenant: one answer. */
 export type MessageFacts = Readonly<{

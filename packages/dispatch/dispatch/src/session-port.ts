@@ -1,7 +1,9 @@
 import type {
+  ContentRef,
   Dispatch,
   DispatchId,
   InterruptedNodes,
+  ModelSelection,
   SessionRef,
   TenantId,
 } from '@omne-harness/dispatch-contract'
@@ -29,6 +31,7 @@ export type SessionToCreate = Readonly<{
     | 'expectation'
     | 'context'
     | 'loop'
+    | 'model'
   >
   permission: string
 }>
@@ -50,11 +53,13 @@ export type InputToSend = Readonly<{
   source: 'dispatch.report' | 'dispatch.message'
   text: string
   from: Readonly<{ session: SessionRef; agent: string | null }>
+  media?: readonly ContentRef[]
 }>
 
 export type SendAnswer =
   | Readonly<{ kind: 'sent' }>
   | Readonly<{ kind: 'refused'; reason: 'archived' | 'no-such-session' }>
+  | Readonly<{ kind: 'refused'; reason: 'media-unreadable'; detail: string }>
   | Readonly<{ kind: 'unknown' }>
 
 export type CancelAnswer =
@@ -68,6 +73,7 @@ export interface DispatchSessions {
   sessionOf(tenant: TenantId, dispatch: DispatchId): SessionRef
   /** The row of a session of this tenant, or null when the tenant has none of that identity. */
   row(tenant: TenantId, session: SessionRef): Promise<PortRead<SessionRow | null>>
+  modelOf(tenant: TenantId, session: SessionRef): Promise<PortRead<ModelSelection | null>>
   create(tenant: TenantId, creation: SessionToCreate): Promise<CreateAnswer>
   /** Where the starting input of the session a dispatch created is now. */
   startFate(tenant: TenantId, dispatch: Started): Promise<PortRead<InputFate>>
