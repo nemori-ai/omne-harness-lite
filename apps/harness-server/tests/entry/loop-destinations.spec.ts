@@ -38,6 +38,18 @@ describe('where a call of a loop went in the background (C209)', () => {
     expect(told.session).toBe(sessionOfDispatch(tenant, told.dispatch))
   })
 
+  it('names them the same way for the run of a workflow: it is a dispatch too (C309)', async () => {
+    const { of } = await world()
+    const run = { command: 'run', intent: 'run workflow triage', params: { name: 'triage' } }
+    const told = okOf(await of('DynamicWorkflow', run), 'of') as { dispatch: DispatchId }
+    const encoded = tenantCodec.encode(TENANT)
+    if (!encoded.ok) throw new Error('fixture: the tenant does not encode')
+    const tenant = tenantIdSchema.parse(encoded.value)
+    expect(told.dispatch).toBe(dispatchIdOf(tenant, sessionRefSchema.parse('ses-a'), CALL))
+    expect(okOf(await of('DynamicWorkflow', { ...run, command: 'stop' }), 'stop')).toBeNull()
+    expect(okOf(await of('Agents', run), 'agents run')).toBeNull()
+  })
+
   it('tells nothing of another tool, another command, or a principal that is no session of the tenant', async () => {
     const { of, other } = await world()
     expect(okOf(await of('Shell', DISPATCH), 'shell')).toBeNull()

@@ -107,6 +107,7 @@ const NO_STANDING = async () => null
 const GIVEN = async (): Promise<LoopFacts> => ({
   definitions: { kind: 'any' },
   modelKinds: { kind: 'any' },
+  workflows: { kind: 'any' },
 })
 
 describe('whether a loop fits an Agent definition, as the dispatching session sees both (DP-13)', () => {
@@ -181,6 +182,7 @@ describe('whether a loop fits an Agent definition, as the dispatching session se
       return {
         definitions: { kind: 'listed', names: [] },
         modelKinds: { kind: 'listed', kinds: [] },
+        workflows: { kind: 'listed', names: [] },
       }
     }
     expect(await fit(open, 'careful', layers, none)).toEqual({
@@ -202,6 +204,101 @@ describe('whether a loop fits an Agent definition, as the dispatching session se
       await definitionsOf(() => undefined, undefined, layers).loopFit(
         textOf(A),
         { loop: 'careful', agent: 'helper' },
+        DISPATCHER,
+      ),
+    ).toEqual(unavailable)
+  })
+})
+
+describe('whether a graph handed to run as a workflow checks and fits, and how many layers it needs (C305, DP-09, DP-13)', () => {
+  const open = definitionLoopStanding({ references: [] })
+  const end = { kind: 'finish', reply: "'done'", exits: { vetoed: { to: 'end', back: 'budget' } } }
+  const take = (to: string) => ({ kind: 'take', exits: { taken: { to } } })
+  const plain = { start: 'take', vars: {}, nodes: { take: take('end'), end } }
+  const done = { to: 'end' }
+  const asking = {
+    start: 'take',
+    vars: {},
+    nodes: {
+      take: take('ask'),
+      ask: {
+        kind: 'agent',
+        agent: "'helper'",
+        instruction: "'go'",
+        exits: { report: done, failed: done, withdrawn: done, blocked: done },
+      },
+      end,
+    },
+  }
+  const seen: unknown[] = []
+  const catalog = (standing: unknown) => ({
+    visibleTo: async () => [],
+    loopStandingOf: async (...asked: unknown[]) => {
+      seen.push(asked)
+      return standing as never
+    },
+  })
+  const fit = (
+    graph: unknown,
+    standing: unknown,
+    facts: Parameters<typeof definitionsOf>[3] = GIVEN,
+  ) =>
+    definitionsOf(() => catalog(standing), undefined, undefined, facts).graphFit(
+      textOf(A),
+      { graph: graph as never, agent: 'coding' },
+      DISPATCHER,
+    )
+
+  it('fits with one layer below, or two for a graph that sends work to another agent, judged under the definition the dispatcher runs', async () => {
+    seen.length = 0
+    expect(await fit(plain, open)).toEqual({ kind: 'read', value: { kind: 'fits', layers: 1 } })
+    expect(seen).toEqual([[A, 'coding', undefined]])
+    const dispatching = definitionLoopStanding({
+      references: [{ capability: { category: 'tool', name: 'Agents' } }] as never,
+    })
+    expect(await fit(asking, dispatching)).toEqual({
+      kind: 'read',
+      value: { kind: 'fits', layers: 2 },
+    })
+    expect(await fit(asking, open)).toEqual({
+      kind: 'read',
+      value: { kind: 'problems', problems: ['the definition references no tool named Agents'] },
+    })
+  })
+
+  it('answers every place a graph does not check against the nodes a workflow has', async () => {
+    const wrong = {
+      start: 'take',
+      vars: {},
+      nodes: { take: { ...take('end'), wait: true }, end: { kind: 'finish', exits: end.exits } },
+    }
+    const answer = await fit(wrong, open)
+    if (answer.kind !== 'read' || answer.value.kind !== 'problems')
+      throw new Error(JSON.stringify(answer))
+    expect(answer.value.problems).toHaveLength(2)
+    expect(answer.value.problems.join('\n')).toMatch(/take[^\n]*wait/u)
+    expect(answer.value.problems.join('\n')).toMatch(/end[^\n]*reply/u)
+  })
+
+  it('answers what the definition of the dispatcher lacks for a graph that checks', async () => {
+    const reads = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+      finish: 'read',
+    })
+    expect(await fit(reads, open)).toEqual({
+      kind: 'read',
+      value: { kind: 'problems', problems: ['the definition references no tool named read_file'] },
+    })
+  })
+
+  it('is unavailable while the definition or the moment cannot be read: nothing is assumed', async () => {
+    const unavailable = { kind: 'unavailable' }
+    expect(await fit(plain, undefined)).toEqual(unavailable)
+    expect(await fit(plain, null)).toEqual(unavailable)
+    expect(await fit(plain, open, async () => undefined)).toEqual(unavailable)
+    expect(
+      await definitionsOf(() => undefined, undefined, undefined).graphFit(
+        textOf(A),
+        { graph: plain as never, agent: 'coding' },
         DISPATCHER,
       ),
     ).toEqual(unavailable)
@@ -306,7 +403,7 @@ describe('the ports the contributing rows mount', () => {
   const T = textOf(A)
   const S = 'session-1' as SessionRef
   const D = `dsp_${'1'.repeat(64)}` as DispatchId
-  const started = { id: D, session: S }
+  const started = { id: D, session: S, mode: 'delegate' as const }
 
   it('answers every read as unavailable and makes no write while no row has mounted its port', async () => {
     const holder: DispatchHolder = {
@@ -322,7 +419,7 @@ describe('the ports the contributing rows mount', () => {
     expect(await sessions.has(T, S, 'report/x')).toEqual({ kind: 'unavailable' })
     expect(await sessions.create(T, {} as never)).toEqual({ kind: 'unknown' })
     expect(await sessions.send(T, {} as never)).toEqual({ kind: 'unknown' })
-    expect(await sessions.cancelStart(T, started)).toBe('unknown')
+    expect(await sessions.cancelStart(T, started)).toEqual({ kind: 'unknown' })
     expect(await lateWaits(holder).hand(T, {} as never, {} as never)).toBe('unreadable')
     expect(sessions.sessionOf(T, D)).toMatch(/^[0-9a-f]{64}$/u)
   })
@@ -338,13 +435,14 @@ describe('the ports the contributing rows mount', () => {
     const sessions = lateSessions(holder)
     const waits = lateWaits(holder)
     const row = { kind: 'read', value: null } as const
+    const STOPPED = { kind: 'stopped', nodes: { done: [], stopped: [] } } as const
     holder.sessions = {
       row: async () => row,
-      cancelStart: async () => 'stopped',
+      cancelStart: async () => STOPPED,
     } as unknown as DispatchSessions
     holder.waits = { hand: async () => 'closed' } as unknown as ReportWaits
     expect(await sessions.row(T, S)).toEqual(row)
-    expect(await sessions.cancelStart(T, started)).toBe('stopped')
+    expect(await sessions.cancelStart(T, started)).toBe(STOPPED)
     expect(await waits.hand(T, {} as never, {} as never)).toBe('closed')
     holder.sessions = null
     holder.waits = null
@@ -374,5 +472,57 @@ describe('the ports the contributing rows mount', () => {
     expect(asked).toEqual([[T, S, 'call-1']])
     holder.copies = null
     expect(await copies.moment(T, S, 'call-1')).toEqual({ kind: 'unavailable' })
+  })
+})
+
+describe('the workflow definition a name stands for, as the tenant of the dispatching session holds it (C309)', () => {
+  const GRAPH = {
+    start: 'take',
+    vars: {},
+    nodes: {
+      take: { kind: 'take', exits: { taken: { to: 'end' } } },
+      end: { kind: 'finish', reply: "'done'", exits: { vetoed: { to: 'end', back: 'budget' } } },
+    },
+  }
+  const SHAPE = {
+    type: 'object',
+    properties: { city: { type: 'string' } },
+    required: ['city'],
+    additionalProperties: false,
+  }
+  const triage = { name: 'triage', summary: 'Sorts the items it is given.', graph: GRAPH }
+  const asking = { ...triage, name: 'asking', graph: { ...GRAPH, start: 'nowhere' } }
+  const held = (fault?: 'candidates') => async () =>
+    layersOf(
+      [
+        { name: 'triage', version: 'sha256:v7', body: { ...triage, input: SHAPE } },
+        { name: 'off', disabled: true, body: { ...triage, name: 'off' } },
+        { name: 'asking', body: asking },
+      ],
+      fault,
+      'WorkflowDefinition',
+    )
+  const of = (name: string, layers: () => Promise<LoopLayers | undefined> = held()) =>
+    definitionsOf(() => undefined, undefined, undefined, undefined, layers).workflowOf(
+      textOf(A),
+      name,
+    )
+
+  it('gives its exact version, its graph and the shapes it declares', async () => {
+    expect(await of('triage')).toEqual({
+      kind: 'read',
+      value: { version: 'sha256:v7', graph: GRAPH, input: SHAPE, outcome: null },
+    })
+  })
+
+  it('gives none for a name the tenant holds no definition by, or one that is turned off', async () => {
+    expect(await of('nope')).toEqual({ kind: 'read', value: null })
+    expect(await of('off')).toEqual({ kind: 'read', value: null })
+  })
+
+  it('is unavailable while the layers cannot be read, or what is held does not read as a workflow definition: nothing is assumed', async () => {
+    expect(await of('triage', async () => undefined)).toEqual({ kind: 'unavailable' })
+    expect(await of('triage', held('candidates'))).toEqual({ kind: 'unavailable' })
+    expect(await of('asking')).toEqual({ kind: 'unavailable' })
   })
 })

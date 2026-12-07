@@ -291,7 +291,7 @@ export interface SessionManagement<P> {
     input: Mutation<P> & Readonly<{ expected: SessionRevision; observation: IdleObservation }>,
   ): Reply<CommitReceipt>
   create(
-    input: Mutation<P> & Readonly<{ creation: SessionCreation }>,
+    input: Mutation<P> & Readonly<{ creation: SessionCreation; loopGraph?: JsonValue }>,
   ): Reply<Readonly<{ receipt: CommitReceipt; state: WorkSnapshot }>>
   completeInitialization(
     input: Mutation<P> & Readonly<{ result: InitializationResult }>,

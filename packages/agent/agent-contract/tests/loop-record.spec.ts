@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
 import {
@@ -32,7 +33,7 @@ const EVIDENCE = { owner: 'agent', record: 'admitted', revision: '1', digest: 's
 const ADMITTED = { evidence: EVIDENCE, notice: null }
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'careful', version: 'sha256:v1', attendance: 'attended' },
+  adoption: { name: 'careful', version: 'sha256:v1', attendance: 'attended', closing: 'custody' },
 }
 const taken = (call: number): LoopRecordEntry => ({
   kind: 'taken',
@@ -148,6 +149,7 @@ const FAULT: ModelFault = {
 }
 const finished = (outcome: 'complete' | 'cancelled' | 'fail'): LoopRecordEntry => ({
   kind: 'finished',
+  standing: NO_STANDING,
   outcome: outcome === 'fail' ? { kind: 'fail', failure: FAILURE } : { kind: outcome },
 })
 
@@ -307,6 +309,34 @@ describe('folding a loop execution record', () => {
     })
   })
 
+  it('records why a withdrawing cancel stops a call: once, only once cancelled, only while the call is owed (AG-54)', () => {
+    const stopping = (call: number): LoopRecordEntry => ({
+      kind: 'stopping',
+      call,
+      action: action(`tool-${call}`),
+    })
+    expect(view([ADOPTED, ...tool(1), CANCELLED, stopping(1)]).stopping).toEqual([action('tool-1')])
+    expect(breaks([ADOPTED, ...tool(1), stopping(1)])).toEqual({
+      at: 5,
+      rule: 'stopping-before-cancel',
+    })
+    expect(breaks([ADOPTED, ...tool(1), CANCELLED, stopping(1), stopping(1)])).toEqual({
+      at: 7,
+      rule: 'stopping-again',
+    })
+    for (const done of [fed(1), custody(1, 'cancel')])
+      expect(breaks([ADOPTED, ...tool(1), CANCELLED, done, stopping(1)])).toEqual({
+        at: 7,
+        rule: 'settled',
+      })
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(stopping(1))))).toEqual({
+      ok: stopping(1),
+    })
+    expect(decodeLoopRecordEntry({ kind: 'stopping', call: 1 })).toMatchObject({
+      failure: expect.stringContaining('action'),
+    })
+  })
+
   it('is cancelled once', () => {
     expect(view([ADOPTED, CANCELLED]).state).toEqual({ kind: 'cancelled', control: 'op-cancel' })
     expect(breaks([ADOPTED, CANCELLED, CANCELLED])).toEqual({ at: 2, rule: 'already-cancelled' })
@@ -315,6 +345,7 @@ describe('folding a loop execution record', () => {
   it('finishes only with every responsibility handed over, and only as its state allows', () => {
     expect(view([ADOPTED, finishing(1), finished('complete')]).state).toEqual({
       kind: 'finished',
+      standing: NO_STANDING,
       outcome: { kind: 'complete' },
     })
     expect(breaks([ADOPTED, finished('complete')])).toEqual({ at: 1, rule: 'finish-outcome' })
@@ -500,7 +531,11 @@ describe("Agent's points on a loop execution record", () => {
   it('let the observers of the end conclude after it, and nothing else', () => {
     const after = 'after_terminal' as const
     const ended = [ADOPTED, finishing(1), agentPass(1, after, ['m', 'n']), finished('complete')]
-    expect(view(ended).state).toEqual({ kind: 'finished', outcome: { kind: 'complete' } })
+    expect(view(ended).state).toEqual({
+      kind: 'finished',
+      standing: NO_STANDING,
+      outcome: { kind: 'complete' },
+    })
     const observed = [...ended, agentMember(1, after, 0), agentMember(1, after, 1)]
     expect(breaks([...observed, agentPassed(1, after)])).toBeNull()
     expect(view([...observed, agentPassed(1, after)]).passes.at(-1)?.outcome).toBe('go')
@@ -792,7 +827,12 @@ describe('reading a stored entry', () => {
   })
 
   it('keeps the name, the version and the attendance of the adopted loop and nothing else: a start time or a seed is refused by its name (D5)', () => {
-    const adoption = { name: 'careful', version: 'sha256:v1', attendance: 'attended' }
+    const adoption = {
+      name: 'careful',
+      version: 'sha256:v1',
+      attendance: 'attended',
+      closing: 'custody',
+    }
     expect(decodeLoopRecordEntry({ kind: 'adopted', adoption })).toEqual({ ok: ADOPTED })
     for (const field of ['startedAt', 'seed']) {
       const old = { kind: 'adopted', adoption: { ...adoption, [field]: 7 } }
@@ -817,6 +857,7 @@ describe('reading a stored entry', () => {
         name: 'careful',
         version: 'sha256:v1',
         ...(attendance === undefined ? {} : { attendance }),
+        closing: 'custody',
       },
     })
     for (const attendance of ['attended', 'unattended'])
@@ -825,6 +866,52 @@ describe('reading a stored entry', () => {
       expect(decodeLoopRecordEntry(pinned(other)), String(other)).toMatchObject({
         failure: expect.stringContaining('the attendance is unknown'),
       })
+  })
+
+  it('pins what a cancel does with the calls still out: custody or withdraw, and nothing is assumed when it is not said', () => {
+    const pinned = (closing?: unknown) => ({
+      kind: 'adopted',
+      adoption: {
+        name: 'careful',
+        version: 'sha256:v1',
+        attendance: 'unattended',
+        ...(closing === undefined ? {} : { closing }),
+      },
+    })
+    for (const closing of ['custody', 'withdraw'])
+      expect(decodeLoopRecordEntry(pinned(closing))).toEqual({ ok: pinned(closing) })
+    for (const other of [undefined, 'keep', true, null])
+      expect(decodeLoopRecordEntry(pinned(other)), String(other)).toMatchObject({
+        failure: expect.stringContaining('the closing disposition is unknown'),
+      })
+  })
+
+  it('pins a graph handed in with the session by its digest, which is its version; a pin names a loop or a digest, never both or neither', () => {
+    const standing = { attendance: 'unattended', closing: 'withdraw' } as const
+    const delivered: LoopRecordEntry = {
+      kind: 'adopted',
+      adoption: { digest: 'sha256:graph', ...standing },
+    }
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(delivered)))).toEqual({ ok: delivered })
+    expect(view([delivered]).adoption).toEqual({ digest: 'sha256:graph', ...standing })
+    const named = { name: 'careful', version: 'sha256:v1' }
+    for (const adoption of [
+      { ...named, digest: 'sha256:graph', ...standing },
+      { ...standing },
+      { name: 'careful', ...standing },
+      { digest: '', ...standing },
+    ])
+      expect(
+        decodeLoopRecordEntry({ kind: 'adopted', adoption }),
+        JSON.stringify(adoption),
+      ).toMatchObject({
+        failure: expect.any(String),
+      })
+    expect(
+      decodeLoopRecordEntry({ kind: 'adopted', adoption: { digest: '', ...standing } }),
+    ).toEqual({
+      failure: 'the graph digest is not text',
+    })
   })
 })
 
@@ -1481,6 +1568,7 @@ describe('compaction on a loop execution record', () => {
       },
       {
         kind: 'finished',
+        standing: NO_STANDING,
         outcome: {
           kind: 'fail',
           failure: {

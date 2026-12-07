@@ -1,5 +1,4 @@
-import { pendingCalls } from './pending.ts'
-import { controlStageOf, controlTarget, type ToolControlRecord } from './journal-controls.ts'
+import { causedTarget, controlStageOf, type ToolControlRecord } from './journal-controls.ts'
 import { canonical, copySharingKept } from './canonical.ts'
 import { stepOf, type LoopProgress } from './execution-progress.ts'
 import type { JournalCell, TransactionAnswer } from './root.ts'
@@ -1419,7 +1418,7 @@ export function createJournal<P>(
         const original = recognizedAnswer<CommandReceipt>(state(), input, key)
         if (original !== undefined) return answer(original)
         if (execution.state.kind === 'ended') return answer(fail({ kind: 'terminal' }))
-        const target = controlTarget(input.command, pendingCalls(execution), execution.tenant)
+        const target = causedTarget(input.command, execution)
         if ('failure' in target) return answer(target)
         const evidence = ownEvidence(execution.id, key, execution.revision + 1)
         const record: ControlRecord = {

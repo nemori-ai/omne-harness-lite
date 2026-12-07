@@ -1,0 +1,119 @@
+import { createHash } from 'node:crypto'
+import { afterEach, expect, it } from 'vitest'
+import type { SessionCommand } from '@omne-harness/session-contract'
+import {
+  adoptedInitializationFixture,
+  creation,
+  evidence,
+  initializationFixtureFacts,
+  initializationFixtureGuard,
+  operationId,
+  sessionId,
+  testingTenant,
+} from '@omne-harness/session-contract/testing'
+import { sessionLoopGraphs } from '../src/cordis/loop-graphs.ts'
+import { sqlScene } from './fixtures/sql-scene.ts'
+
+// Agent reads a graph a session was created with by its digest, from the tenant that keeps it (C304).
+
+const scenes: Awaited<ReturnType<typeof sqlScene>>[] = []
+afterEach(async () => {
+  for (const scene of scenes.splice(0)) await scene.close()
+})
+
+const text = '{"nodes":{"take":{"kind":"take"}},"start":"take","vars":{}}'
+const digest = `sha256:${createHash('sha256').update(text).digest('hex')}`
+const OWNER = '@omne-harness/session-adapters/loop-graphs'
+
+async function handedIn() {
+  const scene = await sqlScene('graph-handed')
+  scenes.push(scene)
+  const access = { ...scene.access, session: sessionId('graph-session') }
+  const command: SessionCommand = {
+    kind: 'create',
+    input: {
+      tenant: access.tenant,
+      session: access.session,
+      operation: operationId('create-graph-session'),
+      creation: creation({ initialLoop: { digest, basis: evidence('loop') } }),
+      loopGraph: JSON.parse(text),
+    },
+  }
+  const fixture = initializationFixtureFacts(command, null, adoptedInitializationFixture(command))
+  const created = await scene.port.commit({
+    access,
+    command,
+    guards: [initializationFixtureGuard(fixture)],
+  })
+  expect(created).toHaveProperty('ok')
+  const graphs = sessionLoopGraphs({
+    storage: scene.storage,
+    tenantDomainLookup: { lookup: async () => ({ kind: 'ready', domain: scene.domain }) },
+  })
+  return { scene, graphs }
+}
+
+it('reads back the very graph the session was created with', async () => {
+  const { scene, graphs } = await handedIn()
+  const read = await graphs.read({ principal: 'reader', tenant: scene.access.tenant, digest })
+  expect(read).toEqual({ ok: JSON.parse(text) })
+})
+
+it('answers another tenant that it keeps no graph by that digest', async () => {
+  const { graphs } = await handedIn()
+  const other = testingTenant('org_an0th3rt3nant0000000000000', 'acc_an0th3rt3nant0000000000000')
+  expect(await graphs.read({ principal: 'reader', tenant: other, digest })).toEqual({
+    failure: { kind: 'unavailable', owner: OWNER, diagnostic: `no graph is kept as ${digest}` },
+  })
+})
+
+const reading = (
+  lookup: () => Promise<unknown>,
+  read: () => Promise<unknown> = async () => ({ kind: 'read', output: null }),
+) =>
+  sessionLoopGraphs({
+    storage: { read } as never,
+    tenantDomainLookup: { lookup } as never,
+  })
+const ready = async () => ({ kind: 'ready', domain: { domain: 'd' } })
+const away = (diagnostic: string) => ({
+  failure: { kind: 'unavailable', owner: OWNER, diagnostic },
+})
+
+it('answers each way it cannot read the graph, and a graph whose bytes are not its digest', async () => {
+  const tenant = testingTenant('org_an0th3rt3nant0000000000000', 'acc_an0th3rt3nant0000000000000')
+  const ask = (graphs: ReturnType<typeof reading>, of: unknown = tenant) =>
+    graphs.read({ principal: 'reader', tenant: of as never, digest })
+  expect(await ask(reading(ready), 'no tenant')).toEqual({
+    failure: { kind: 'denied', action: 'read-loop-graph' },
+  })
+  expect(await ask(reading(async () => ({ kind: 'unregistered' })))).toEqual(
+    away('the tenant has no transaction domain'),
+  )
+  expect(
+    await ask(reading(async () => ({ kind: 'unavailable', diagnostic: 'the domains are away' }))),
+  ).toEqual(away('the domains are away'))
+  expect(
+    await ask(
+      reading(async () => {
+        throw new Error('boom')
+      }),
+    ),
+  ).toEqual(away('tenant domain lookup threw: Error: boom'))
+  const unread = reading(ready, async () => ({ kind: 'unavailable', reason: 'the reader is away' }))
+  expect(await ask(unread)).toEqual(away('the reader is away'))
+  const tampered = { kind: 'blob', digest, media: 'application/json', size: '2', payload: '{}' }
+  expect(await ask(reading(ready, async () => ({ kind: 'read', output: tampered })))).toEqual(
+    away(`the graph kept as ${digest} differs from its digest`),
+  )
+})
+
+it('answers a digest nothing was created with as not kept', async () => {
+  const { scene, graphs } = await handedIn()
+  const none = `sha256:${'0'.repeat(64)}`
+  expect(
+    await graphs.read({ principal: 'reader', tenant: scene.access.tenant, digest: none }),
+  ).toEqual({
+    failure: { kind: 'unavailable', owner: OWNER, diagnostic: `no graph is kept as ${none}` },
+  })
+})

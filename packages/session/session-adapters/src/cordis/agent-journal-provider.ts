@@ -10,6 +10,7 @@ import type {
   AgentJournal,
   AgentJournalEntries,
   AgentLoopJournal,
+  LoopGraphs,
   AgentMaterials,
   AgentReceivedCommits,
   AgentReceivedRecords,
@@ -23,6 +24,7 @@ import type {
 import {
   AgentJournalEntriesService,
   LoopJournalService,
+  LoopGraphsService,
   AgentJournalService,
   AgentMaterialsService,
   AgentReceivedCommitsService,
@@ -66,6 +68,7 @@ import { adoptedRequestsOf } from './adopted-requests.ts'
 import { EXEC_FAMILY } from '../journal/items.ts'
 import { readOpenItems } from './item-read.ts'
 import { readerOf, readOpenExecutions } from './journal-read.ts'
+import { sessionLoopGraphs } from './loop-graphs.ts'
 import { resolveDomain } from './journal-state.ts'
 import { announcePublished } from './published-queue.ts'
 import { createSqlCompactionInputs } from './compaction-inputs-sql.ts'
@@ -499,6 +502,15 @@ class SessionLogLoopJournal extends LoopJournalService<unknown> {
   }
 }
 
+class SessionLoopGraphs extends LoopGraphsService<unknown> {
+  readonly read: LoopGraphs<unknown>['read']
+
+  constructor(ctx: Context, graphs: LoopGraphs<unknown>) {
+    super(ctx)
+    this.read = graphs.read
+  }
+}
+
 class SessionLogJournalEntries extends AgentJournalEntriesService<unknown> {
   readonly record: AgentJournalEntries<unknown>['record']
   readonly read: AgentJournalEntries<unknown>['read']
@@ -773,6 +785,10 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
         ),
     )
     new SessionLogLoopJournal(ctx, routed.loopJournal)
+    new SessionLoopGraphs(
+      ctx,
+      sessionLoopGraphs({ storage: ctx.storage, tenantDomainLookup: ctx.tenantDomainLookup }),
+    )
     new SessionExecutionStatus(ctx, routed.status)
     new SessionLogJournalEntries(ctx, routed.entries)
     new SessionLogMaterials(ctx, routed.materials)

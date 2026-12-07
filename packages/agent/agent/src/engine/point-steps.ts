@@ -2,7 +2,6 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import {
   judgeCardDraft,
   judgeInjectedReminder,
-  loopPointPosition,
   pointObjectProblem,
   type DecisionCardDraft,
   type EnabledExtension,
@@ -185,10 +184,10 @@ export class PointSteps<P, B extends ContentBlock> {
     const point = loop.points.find(each => each.name === name)
     const asked = `call ${call}: extend(${name})`
     if (point === undefined)
-      return this.host.halt('invariant', `${asked}: the loop ${loop.name} declares no such point`)
+      return this.host.halt('invariant', `${asked}: the loop declares no such point`)
     const problem = await pointObjectProblem(point, object)
     if (problem !== null) return this.host.halt('invariant', `${asked}: ${problem}`)
-    const at = { ...this.host.at(), point: loopPointPosition(loop.name, name) }
+    const at = { ...this.host.at(), point: point.position }
     const { enabledExtensions, systemExtensions } = this.host.deps
     const tenant =
       enabledExtensions?.readPoint === undefined ? null : await enabledExtensions.readPoint(at)

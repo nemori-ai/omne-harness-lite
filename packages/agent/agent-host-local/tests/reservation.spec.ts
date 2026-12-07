@@ -6,7 +6,7 @@ import {
   type AcceptedInput,
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import { unchosenLoops, straightLoop } from '@omne-harness/agent-contract/testing'
+import { unchosenLoops, straightLoop, NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { judgeMessage, parseMessageId } from '@omne-harness/message'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { afterEach, expect, it } from 'vitest'
@@ -205,7 +205,7 @@ async function loopHost(entries: readonly LoopRecordEntry[]) {
 
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'stalled', version: '1', attendance: 'attended' },
+  adoption: { name: 'stalled', version: '1', attendance: 'attended', closing: 'custody' },
 }
 
 it('keeps an instance out of idle reclamation while a loop execution of it is driven', async () => {
@@ -218,7 +218,7 @@ it('gives the instance back to idle reclamation once its loop execution has ende
   const { host, instance } = await loopHost([
     ADOPTED,
     { kind: 'issued', call: 1, target: { kind: 'finish', outcome: { kind: 'complete' } } },
-    { kind: 'finished', outcome: { kind: 'complete' } },
+    { kind: 'finished', standing: NO_STANDING, outcome: { kind: 'complete' } },
   ])
   await turns()
   expect(host.retired).toMatchObject([{ instance, reason: 'withdrawn' }])

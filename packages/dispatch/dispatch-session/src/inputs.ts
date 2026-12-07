@@ -12,8 +12,9 @@ const hope = (expectation: string | null): string =>
 const FORKED =
   'This session is forked from the dispatching session: the conversation above is what its agent saw up to the moment it dispatched this work. From here on you are another agent. The tool calls in that conversation are finished and not yours to go on with, and what that session does after the dispatch you do not see.'
 
-/** The starting input of a dispatched session: the work, and how its one report goes back. */
+/** The starting input of a dispatched session: the work, and how its one report goes back. A workflow's graph takes its input as handed in. */
 export function instructionText(work: Work): string {
+  if (work.mode === 'workflow') return work.instruction
   if (work.mode === 'handoff')
     return [
       'Another agent handed this work over to this session. The work is yours from here: there is no report to hand back, and a person attends this session.',

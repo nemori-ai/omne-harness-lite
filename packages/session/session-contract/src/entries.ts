@@ -26,7 +26,9 @@ import type {
   InitializationResult,
   Participation,
   RecoveryTask,
+  RunCallRecord,
   RunEnd,
+  RunStanding,
   RunTerminal,
   SessionCreation,
   ResidentAdoption,
@@ -229,6 +231,7 @@ export type SessionEntry =
       bounded: BoundedClose | null
       end: RunEnd | null
     }>
+  | Readonly<{ kind: 'run.call-recorded'; run: RunId; record: RunCallRecord }>
   | Readonly<{ kind: 'session.tool-resident-admitted'; resident: ResidentTool }>
   | Readonly<{ kind: 'session.prompt-segment-admitted'; segment: ResidentSegment }>
   | Readonly<{
@@ -351,7 +354,12 @@ export type SessionEntry =
   | Readonly<{ kind: 'session.unarchived'; scope: ContextScopeBinding }>
   | Readonly<{ kind: 'history.annotated'; targets: readonly string[]; source: DurableEvidence }>
   | Readonly<{ kind: 'history.annotated'; run: RunId; execution: ExecutionRef }>
-  | Readonly<{ kind: 'history.annotated'; run: RunId; terminal: RunTerminal }>
+  | Readonly<{
+      kind: 'history.annotated'
+      run: RunId
+      terminal: RunTerminal
+      standing?: RunStanding
+    }>
   | Readonly<{
       kind: 'entries.interpreted'
       run: RunId
@@ -641,6 +649,7 @@ export const SESSION_ENTRY_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.archived',
   'session.unarchived',
   'history.annotated',
+  'run.call-recorded',
   'entries.interpreted',
 ])
 

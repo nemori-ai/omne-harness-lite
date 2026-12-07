@@ -102,6 +102,14 @@ describe('show', () => {
     expect(w.made('show')).toEqual([[CONTEXT, reported.id]])
   })
 
+  it('reads who stopped an interrupted workflow and which nodes finished and which were stopped (C307)', async () => {
+    const interrupted = { by: 'carrier', nodes: { done: ['take'], stopped: ['hold'] } } as const
+    const ended = { ...reported, mode: 'workflow', state: 'withdrawn', report: null, interrupted }
+    const w = world({ show: async () => done(ended as never) })
+    const shown = valueOf(await ask(w, { command: 'show', params: { dispatch: reported.id } }))
+    expect(shown.value).toMatchObject({ mode: 'workflow', state: 'withdrawn', interrupted })
+  })
+
   it('leaves out the report, the failure and the stop of a dispatch that has none', async () => {
     const started = dispatchOf({ state: 'started' })
     const w = world({ show: async () => done(started) })

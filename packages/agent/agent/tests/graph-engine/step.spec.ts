@@ -86,6 +86,7 @@ describe('one step of the engine', () => {
         issued: 1,
         withdrawals: [],
         fault: null,
+        tally: { exits: {}, shares: {} },
         root: { node: 'ask', vars: { count: 2 }, walked: {}, waiting: { for: 'call', call: 1 } },
       },
       calls: [

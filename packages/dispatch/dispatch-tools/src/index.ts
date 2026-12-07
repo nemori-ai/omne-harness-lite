@@ -2,6 +2,15 @@ export { agentsExecutor, agentsToolModule, answerAgents, createAgentsAuthor } fr
 export { targetOf } from './commands.ts'
 export { DISPATCH_CLOSED_RESULT, dispatchExecutor } from './dispatching.ts'
 export {
+  WORKFLOW_DEFINITION_RULES,
+  WORKFLOW_NODE_CATALOG,
+  createWorkflowAuthor,
+  runExecutor,
+  workflowCommandNames,
+  workflowToolModule,
+  type WorkflowArguments,
+} from './workflow.ts'
+export {
   agentsOf,
   attachAgents,
   bindAgents,

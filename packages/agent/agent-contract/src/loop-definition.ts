@@ -5,9 +5,9 @@ import { checkJsonSchema, RUNTIME_DATA_LIMITS } from './check.ts'
 import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
 import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
-import { LOOP_NODE_SUMMARIES, loopNodeTable } from './loop-authoring.ts'
+import { loopGraphGuide } from './loop-authoring.ts'
 import { parseLoopGraph } from './loop-check.ts'
-import { loopCalls, type LoopGraph, type LoopRegion } from './loop-graph.ts'
+import { loopCalls, type LoopGraph, type LoopGraphProblem, type LoopRegion } from './loop-graph.ts'
 import { LOOP_NAME, LOOP_NAME_TEXT, OFFICIAL_LOOP_NAME } from './loop-name.ts'
 import type { LoopData } from './loop-record.ts'
 
@@ -56,14 +56,14 @@ export { OFFICIAL_LOOP_NAME }
 type Plain = Readonly<Record<string, unknown>>
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>
 
-const isPlain = (value: unknown): value is Plain =>
+export const isPlain = (value: unknown): value is Plain =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const problem = (code: LoopDefinitionRefusal, reason: string): Decoded<never> =>
   fail({ code, reason })
-const unread = (value: Plain, known: readonly string[]) =>
+export const unread = (value: Plain, known: readonly string[]) =>
   Object.keys(value).find(key => !known.includes(key))
 
-function freezeDeep<T>(value: T): T {
+export function freezeDeep<T>(value: T): T {
   if (typeof value === 'object' && value !== null) {
     for (const child of Object.values(value)) freezeDeep(child)
     Object.freeze(value)
@@ -205,48 +205,45 @@ function descriptionOf(value: unknown): Decoded<string> {
     : problem('invalid-description', 'the description is not text')
 }
 
-const wrong = (...parts: readonly string[]): Decoded<never> =>
-  problem('invalid-graph', [LOOP_GRAPH_FILE, ...parts].join(': '))
-
-function pointProblem(
-  region: LoopRegion,
-  points: readonly LoopPointDeclaration[],
-): Decoded<never> | undefined {
+function pointProblem(region: LoopRegion, points: readonly LoopPointDeclaration[]): string | null {
   for (const [name, node] of loopCalls(region)) {
     if (node.entry !== 'extend') continue
     const { point, side } = node.request
     const asked = point?.form === 'literal' ? point.value : null
     const declared = points.find(each => each.name === asked)
-    const named = points.map(each => each.name).join(', ')
+    const named = points.length === 0 ? 'none' : points.map(each => each.name).join(', ')
     if (declared === undefined)
-      return wrong(
-        name,
-        `the definition declares no point "${String(asked)}"; it declares ${named}`,
-      )
+      return `${name}: the point "${String(asked)}" is not declared (declared: ${named})`
     const at = side?.form === 'literal' ? side.value : null
     if (declared.side !== at)
-      return wrong(
-        name,
-        `the definition declares the point "${declared.name}" as ${declared.side}, not ${String(at)}`,
-      )
+      return `${name}: the definition declares the point "${declared.name}" as ${declared.side}, not ${String(at)}`
   }
-  return undefined
+  return null
+}
+
+export const loopGraphProblemText = ({ node, exit, reason }: LoopGraphProblem): string =>
+  [node, exit, reason].filter(part => part !== null).join(': ')
+
+/** Why a loop graph does not pass its check with these points declared beside it; the graph when it passes. */
+export function checkLoopGraph(
+  value: unknown,
+  points: readonly LoopPointDeclaration[],
+): Outcome<LoopData, string> {
+  const parsed = parseLoopGraph(value, LOOP_DEFINITION_CATALOG)
+  if (!('ok' in parsed)) return fail(parsed.failure.map(loopGraphProblemText).join('; '))
+  const graph: LoopGraph = parsed.ok
+  const unheld = pointProblem(graph, points)
+  return unheld === null ? succeed(value as LoopData) : fail(unheld)
 }
 
 function graphOf(value: unknown, points: readonly LoopPointDeclaration[]): Decoded<LoopData> {
-  const parsed = parseLoopGraph(value, LOOP_DEFINITION_CATALOG)
-  if (!('ok' in parsed)) {
-    const found = parsed.failure.map(({ node, exit, reason }) =>
-      [node, exit, reason].filter(part => part !== null).join(': '),
-    )
-    return wrong(found.join('; '))
-  }
-  const graph: LoopGraph = parsed.ok
-  return pointProblem(graph, points) ?? succeed(value as LoopData)
+  const checked = checkLoopGraph(value, points)
+  if ('ok' in checked) return checked
+  return problem('invalid-graph', `${LOOP_GRAPH_FILE}: ${checked.failure}`)
 }
 
 /** A body as plain data: a JSON tree read here or kept in storage; anything else is none. */
-function plainOf(body: unknown): Plain | undefined {
+export function plainOf(body: unknown): Plain | undefined {
   try {
     const plain: unknown = JSON.parse(writeJsonText(body as JsonValue))
     return isPlain(plain) ? plain : undefined
@@ -342,10 +339,7 @@ export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     '  "review": { "kind": "extend", "point": "review", "side": "before", "object": "{\\"text\\": reply.text}",',
     '    "exits": { "passed": { "to": "end" }, "vetoed": { "to": "model", "back": "budget" } } },',
     '  "end": { "kind": "finish", "exits": { "vetoed": { "to": "model", "back": "budget" } } } } }',
-    'A graph is { start, vars?, nodes }. A node is { kind, its fields, exits }: exits gives every outcome of the node where to go. An exit is one route { to, when?, set?, back? } or a list of routes, each but the last with a when and the last without; the first whose when holds is taken. set writes variables of vars from expressions. The fields of a node read only the variables. The when and set of an exit also read answer, what the node was answered. Inside a map body, item and index are also read. A body has vars of its own. It reads the variables around it and sets only its own. Its return node gives one value to the map. Expressions are CEL, and json(value) gives any value as JSON text. A route that goes back to a node already passed must bound the cycle: back is "budget" (the calls an execution may make bound it) or { "max": n, "exhausted": node }.',
-    'The kinds of node, their fields and their outcomes follow. ? marks an optional field. literal marks a field that takes a JSON value as written, not an expression.',
-    ...loopNodeTable(LOOP_DEFINITION_CATALOG, LOOP_NODE_SUMMARIES),
-    'choice makes no call and has evaluated. Its routes are tried in order. map (fields over, join "settle" or "first", limit?, body) runs body, a graph, once for each item of over, at most limit at a time. With join settle it has done, and answer.results has one { ok, value } or { ok, reason } for each item. With join first it has won (answer.value, answer.index) and none. return (field value) and raise (field reason) end one run of a body.',
+    ...loopGraphGuide(LOOP_DEFINITION_CATALOG),
     'A point is {name, side: before|after, shape, allows?, rewritable?}. shape is the JSON Schema of the object extend gives; allows lists what an extension there may do (rewrite, inject, veto, ask) and rewritable the paths a rewrite may change.',
     'Publishing checks the whole graph and refuses it with every node and exit that is wrong. Published, a session takes it with /loop <name> or with Loops use; the run after that goes by it.',
   ].join('\n'),

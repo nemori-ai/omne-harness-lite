@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createLoopRuntime, OFFICIAL_LOOP, type AgentMeasureEvent } from '@omne-harness/agent'
 import { createTestAgentDependencies } from '@omne-harness/agent/testing'
+import { straightLoop, NO_STANDING } from '@omne-harness/agent-contract/testing'
 import type {
   AgentExecutionHandle,
   AgentExecutionId,
@@ -35,15 +36,18 @@ const FAILURE: LoopFailure = {
   cause: evidence('stopped'),
 }
 const ENDED_FAILED: readonly LoopRecordEntry[] = [
-  { kind: 'adopted', adoption: { name: 'default', version: 'v1', attendance: 'attended' } },
-  { kind: 'finished', outcome: { kind: 'fail', failure: FAILURE } },
+  {
+    kind: 'adopted',
+    adoption: { name: 'default', version: 'v1', attendance: 'attended', closing: 'custody' },
+  },
+  { kind: 'finished', standing: NO_STANDING, outcome: { kind: 'fail', failure: FAILURE } },
 ]
 const PAGE = { kind: 'page', events: [], next: null } as const
 const loose = (value: unknown) => value as never
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 
 type Reports = Parameters<typeof createLoopRuntime>[2]
-type Loaded = () => Promise<Outcome<LoopRecordRead, Failure>>
+type Loaded = (input: unknown) => Promise<Outcome<LoopRecordRead, Failure>>
 type Opened = (execution: AgentExecutionId) => Promise<Outcome<unknown, Failure>>
 
 const authorityOf = (of: AgentExecutionId) => ({
@@ -62,6 +66,7 @@ type Of = Readonly<{
   opened?: Opened
   submitted?: () => Promise<Outcome<unknown, Failure>>
   delaysMs?: readonly number[]
+  graphs?: (input: Readonly<{ digest: string }>) => Promise<Outcome<unknown, Failure>>
 }>
 
 // An engine runtime over the test dependencies and a loop journal it opens on and reads as `loaded` says.
@@ -98,6 +103,7 @@ function runtimeOf(of: Of = {}) {
     definitions: {
       facts: async () => ({ ok: { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } } }),
     },
+    graphs: { read: of.graphs ?? (async () => fail({ kind: 'unsupported' })) },
     runs: {},
   })
   const journal = {
@@ -460,6 +466,7 @@ describe('closing an execution out without taking it up (Agent SPEC「终态之�
     })
   const finished: LoopRecordEntry = {
     kind: 'finished',
+    standing: NO_STANDING,
     outcome: { kind: 'fail', failure: FAILURE },
   }
   const ended = recordOf(finished)
@@ -550,6 +557,53 @@ describe('closing an execution out without taking it up (Agent SPEC「终态之�
     })
     expect(await close(runtimeOf({ loaded: async () => succeed(other) }).runtime)).toMatchObject({
       failure: { kind: 'unavailable', diagnostic: /version sha256:another cannot be fetched/ },
+    })
+  })
+
+  it('takes up a graph handed in with the session by the digest it pinned, checked again, or answers why it cannot', async () => {
+    const handed = { digest: 'sha256:handed', attendance: 'attended', closing: 'custody' } as const
+    const byDigest = loose({
+      revision: '2',
+      entries: [{ kind: 'adopted', adoption: handed }, finished],
+      controls: [],
+      effects: [],
+      lastAttachment: { ...authorityOf(execution()), instance: 'an-instance-that-is-gone' },
+    })
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+      finish: 'read',
+    })
+    const asked: unknown[] = []
+    const loads: unknown[] = []
+    const held = runtimeOf({
+      loaded: async input => {
+        loads.push(input)
+        return succeed(byDigest)
+      },
+      graphs: async input => {
+        asked.push(input)
+        return succeed(reader)
+      },
+    })
+    expect(await close(held.runtime)).toEqual({ ok: { kind: 'closing' } })
+    expect(loads).toEqual([{ ...access, execution: execution() }])
+    expect(asked).toEqual([{ ...access, digest: 'sha256:handed' }])
+    const away = { kind: 'unavailable', owner: 'session', diagnostic: 'the store is away' } as const
+    const unread = runtimeOf({
+      loaded: async () => succeed(byDigest),
+      graphs: async () => fail(away),
+    })
+    expect(await close(unread.runtime)).toEqual({ failure: away })
+    const broken = { start: 'nowhere', vars: {}, nodes: {} }
+    const unchecked = runtimeOf({
+      loaded: async () => succeed(byDigest),
+      graphs: async () => succeed(broken),
+    })
+    expect(await close(unchecked.runtime)).toMatchObject({
+      failure: {
+        kind: 'unavailable',
+        owner: 'loop-graphs',
+        diagnostic: /^the graph sha256:handed does not pass its check: /,
+      },
     })
   })
 

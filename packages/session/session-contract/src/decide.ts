@@ -1,3 +1,4 @@
+import { initialLoopProblem, loopSelection } from './loop-selection.ts'
 import { decideModelProjection } from './model-projection.ts'
 import { acceptedOrdinary } from './accepted-ordinary.ts'
 import { validSelectionEffort } from './control-values.ts'
@@ -128,9 +129,8 @@ function initialSelectionsRefusal(creation: SessionCreation): Decision | null {
     return invalid('creation.initialModelSelection', 'empty name or incomplete evidence')
   if (!validSelectionEffort(model?.reasoningEffort))
     return invalid('creation.initialModelSelection.reasoningEffort', 'invalid reasoning effort')
-  if (loop !== undefined && (!loop.name || !completeEvidence(loop.basis)))
-    return invalid('creation.initialLoop', 'empty name or incomplete evidence')
-  return null
+  const wrong = initialLoopProblem(loop)
+  return wrong === null ? null : invalid(wrong.field, wrong.reason)
 }
 
 function decideCreate(
@@ -550,6 +550,8 @@ function decideChange(
   if (moved !== null) return moved
   if (declaration.kind === 'loop' && declaration.name === '')
     return invalid('declaration.name', 'empty loop selection')
+  if (declaration.kind === 'loop' && loopSelection(snapshot).kind === 'graph')
+    return invalid('declaration', 'the session runs the graph it was created with')
   if (declaration.kind === 'model') {
     if (!declaration.name) return invalid('declaration.name', 'empty model selection')
     if (!validSelectionEffort(declaration.reasoningEffort))

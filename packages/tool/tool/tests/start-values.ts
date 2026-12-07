@@ -200,6 +200,8 @@ export type TestEnvironments = ToolEnvironment<Principal, TestEnvironment> &
     answer(call: string, answer: EnvironmentAnswer): void
   }>
 
+const GIVEN_BACK = { kind: 'released', evidence: evidence('environment-released') } as const
+
 function testEnvironments(initial: ReadonlyMap<string, EnvironmentAnswer>): TestEnvironments {
   const answers = new Map(initial)
   const prepared: string[] = []
@@ -245,8 +247,8 @@ function testEnvironments(initial: ReadonlyMap<string, EnvironmentAnswer>): Test
       inspected.push(input.call)
       return Promise.resolve(answer(input.call, input.preparation))
     },
-    release: () => Promise.reject(new Error('release is not on the way to a start')),
-    inspectRelease: () => Promise.reject(new Error('release is not on the way to a start')),
+    release: () => Promise.resolve(succeed(GIVEN_BACK)),
+    inspectRelease: () => Promise.resolve(succeed(GIVEN_BACK)),
   }
 }
 

@@ -105,14 +105,17 @@ describe('a cancel that takes effect after a node fault (Agent SPEC 169, 178)', 
         w.clock.advanceTo(new Date(Date.parse(w.clock.now()) + 1_000).toISOString())
       return landed.some(entry => entry.kind === 'finished')
     }, 30_000)
-    expect(landed.filter(entry => entry.kind === 'finished')).toEqual([
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+    // The input was never taken, so Session opens the next Run for it once this one ends: only this execution is judged.
+    const own = landed.slice(0, landed.findIndex(entry => entry.kind === 'finished') + 1)
+    expect(own.filter(entry => entry.kind === 'finished')).toEqual([
+      { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
+    expect(own.some(entry => entry.kind === 'asked')).toBe(false)
     await w.until(async () => {
       if (w.clock.pending().length > 0)
         w.clock.advanceTo(new Date(Date.parse(w.clock.now()) + 1_000).toISOString())
-      return (await w.lastOutcome()) === 'cancelled'
+      return w.endedRuns().length > 0
     }, 15_000)
-    expect(w.modelCalls).toHaveLength(0)
+    expect(w.endedRuns()[0]).toMatchObject({ outcome: 'cancelled' })
   })
 })

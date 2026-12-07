@@ -165,6 +165,13 @@ export const RELEASE_TOOLS = Object.freeze([
     construction: Object.freeze(['resultMaxBytes']),
   }),
   Object.freeze({
+    name: 'DynamicWorkflow',
+    package: DISPATCH_TOOLS_PACKAGE,
+    capabilities: Object.freeze([] as string[]),
+    export: 'workflowToolModule',
+    construction: Object.freeze(['resultMaxBytes']),
+  }),
+  Object.freeze({
     name: 'Models',
     package: MODEL_TOOLS_PACKAGE,
     capabilities: Object.freeze([] as string[]),

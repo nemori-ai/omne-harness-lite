@@ -8,6 +8,7 @@ import {
 import { readBodyText } from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
 import {
+  checkLoopGraph,
   decodeLoopDefinition,
   loopBodyContract,
   loopDefinitionCategoryDisplay,
@@ -136,8 +137,8 @@ describe('a loop definition package', () => {
   it('is refused, with the reason, when a file is missing or another is there', async () => {
     expect(await refusal({ 'loop.json': GRAPH_TEXT })).toContain('LOOP.md')
     expect(await refusal({ 'LOOP.md': LOOP })).toContain('loop.json')
-    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': GRAPH_TEXT, 'extra.md': 'x' })).toContain(
-      'extra.md',
+    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': GRAPH_TEXT, 'extra.md': 'x' })).toBe(
+      'a loop definition is LOOP.md and loop.json; the directory also has extra.md',
     )
     expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': '  \n' })).toBe('loop.json is not JSON')
     expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': '{ start: take }' })).toBe(
@@ -185,7 +186,7 @@ describe('a loop definition package', () => {
       true,
     )
     expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': at('polish', 'before') })).toBe(
-      'loop.json: review: the definition declares no point "polish"; it declares review, noted',
+      'loop.json: review: the point "polish" is not declared (declared: review, noted)',
     )
     const exits = { passed: ended }
     const noted = JSON.stringify(graphWith({ ...REVIEW, point: 'noted', side: 'after', exits }))
@@ -206,7 +207,7 @@ describe('a loop definition package', () => {
     }
     expect('ok' in (await judge({ 'LOOP.md': LOOP, 'loop.json': each('noted') }))).toBe(true)
     expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': each('polish') })).toBe(
-      'loop.json: note: the definition declares no point "polish"; it declares review, noted',
+      'loop.json: note: the point "polish" is not declared (declared: review, noted)',
     )
     // A map that is in order does not end the look at the nodes after it.
     const fine = JSON.parse(each('noted')) as { nodes: Record<string, { exits: object }> }
@@ -214,8 +215,17 @@ describe('a loop definition package', () => {
     const late = { ...REVIEW, point: 'polish' }
     const after = JSON.stringify({ ...fine, nodes: { ...fine.nodes, late } })
     expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': after })).toBe(
-      'loop.json: late: the definition declares no point "polish"; it declares review, noted',
+      'loop.json: late: the point "polish" is not declared (declared: review, noted)',
     )
+  })
+
+  it('checks a graph handed in with no point beside it: one that extends is refused, one that does not passes as it is', () => {
+    expect(checkLoopGraph(graphWith(REVIEW), [])).toEqual({
+      failure: 'review: the point "review" is not declared (declared: none)',
+    })
+    const plain = graphWith(null)
+    expect(checkLoopGraph(plain, [])).toEqual({ ok: plain })
+    expect(checkLoopGraph({ start: 'nowhere', vars: {}, nodes: {} }, [])).toHaveProperty('failure')
   })
 
   it('reads a frontmatter never closed as none, and an empty one as no fields', async () => {

@@ -69,7 +69,7 @@ it('keeps a cancelled producer callback away from the next Run', async () => {
     )
     await expect
       .poll(async () => (await entriesOf(w, firstExecution)).at(-1), { timeout: 10_000 })
-      .toEqual({ kind: 'finished', outcome: { kind: 'cancelled' } })
+      .toEqual({ kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) })
     expect(await w.settled(firstExecution)).toBe(false)
     expect(w.modelCalls).toHaveLength(1)
     expect(w.tools.invoke.calls).toHaveLength(0)
@@ -147,6 +147,7 @@ it('retains a failed execution and hands its untaken input to the Run a new inpu
     {
       kind: 'finished',
       outcome: { kind: 'fail', failure: expect.objectContaining({ category: 'exception' }) },
+      standing: expect.any(Object),
     },
   ])
 
@@ -163,7 +164,11 @@ it('retains a failed execution and hands its untaken input to the Run a new inpu
   expect(await w.lastOutcome()).toBe('completed')
   const second = w.endedRuns().at(-1)!
   expect(second.execution).not.toBe(execution)
-  expect(await w.runEnd(second.run)).toEqual({ conclusion: 'complete', failure: null })
+  expect(await w.runEnd(second.run)).toEqual({
+    conclusion: 'complete',
+    failure: null,
+    standing: expect.any(Object),
+  })
   expect((await w.batchesTaken(second.run)).flat()).toEqual(['in-1', 'in-2'])
   const secondCalls = w.modelCalls.length
   expect(ok(await w.probe.readWork(intakeAccess))).toMatchObject({
@@ -259,7 +264,11 @@ it.each([false, true])(
       expect(await w.lastOutcome()).toBe('completed')
       const second = w.endedRuns().at(-1)!
       expect(second.execution).toBe(secondExecution)
-      expect(await w.runEnd(second.run)).toEqual({ conclusion: 'complete', failure: null })
+      expect(await w.runEnd(second.run)).toEqual({
+        conclusion: 'complete',
+        failure: null,
+        standing: expect.any(Object),
+      })
     } finally {
       release.resolve()
     }

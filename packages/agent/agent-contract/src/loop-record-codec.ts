@@ -30,6 +30,12 @@ import {
   type LoopRecordEntry,
 } from './loop-record.ts'
 import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts'
+import type {
+  LoopExitCount,
+  LoopFinalStanding,
+  LoopShareCount,
+  LoopStopCount,
+} from './loop-record-shape.ts'
 import type { LoopAdmissionAnswer, LoopSlot, LoopVerdict } from './loop-act.ts'
 import type { DenialCategory } from './passages.ts'
 import { COMPACTION_FAILURES } from './compaction.ts'
@@ -92,6 +98,65 @@ function whole(value: unknown, least: number, what: string): Read<number> {
     : fail(`${what} is not a whole number from ${least}`)
 }
 
+function each<T>(value: unknown, read: (item: unknown) => Read<T>, what: string): Read<T[]> {
+  if (!Array.isArray(value)) return fail(`${what} is not a list`)
+  const items: T[] = []
+  for (const item of value) {
+    const one = read(item)
+    if (!('ok' in one)) return one
+    items.push(one.ok)
+  }
+  return succeed(items)
+}
+
+function exitCount(value: unknown): Read<LoopExitCount> {
+  const read = fields(value, ['node', 'exit', 'times'], 'an exit count')
+  if (!('ok' in read)) return read
+  const node = text(read.ok['node'], 'the node of an exit count')
+  if (!('ok' in node)) return node
+  const exit = text(read.ok['exit'], 'the exit of an exit count')
+  if (!('ok' in exit)) return exit
+  const times = whole(read.ok['times'], 0, 'the times of an exit count')
+  return 'ok' in times ? succeed({ node: node.ok, exit: exit.ok, times: times.ok }) : times
+}
+
+function shareCount(value: unknown): Read<LoopShareCount> {
+  const ends = ['returned', 'raised', 'withdrawn'] as const
+  const read = fields(value, ['node', ...ends], 'a share count')
+  if (!('ok' in read)) return read
+  const node = text(read.ok['node'], 'the node of a share count')
+  if (!('ok' in node)) return node
+  const counted: Partial<Record<(typeof ends)[number], number>> = {}
+  for (const end of ends) {
+    const times = whole(read.ok[end], 0, `the ${end} shares of a share count`)
+    if (!('ok' in times)) return times
+    counted[end] = times.ok
+  }
+  return succeed({ node: node.ok, ...(counted as Record<(typeof ends)[number], number>) })
+}
+
+function stopCount(value: unknown): Read<LoopStopCount> {
+  const read = fields(value, ['node', 'times'], 'a stop count')
+  if (!('ok' in read)) return read
+  const node = text(read.ok['node'], 'the node of a stop count')
+  if (!('ok' in node)) return node
+  const times = whole(read.ok['times'], 1, 'the stopped calls of a stop count')
+  return 'ok' in times ? succeed({ node: node.ok, times: times.ok }) : times
+}
+
+function finalStanding(value: unknown): Read<LoopFinalStanding> {
+  const read = fields(value, ['exits', 'shares', 'stopped'], 'the standing')
+  if (!('ok' in read)) return read
+  const exits = each(read.ok['exits'], exitCount, 'the exit counts')
+  if (!('ok' in exits)) return exits
+  const shares = each(read.ok['shares'], shareCount, 'the share counts')
+  if (!('ok' in shares)) return shares
+  const stopped = each(read.ok['stopped'], stopCount, 'the stop counts')
+  return 'ok' in stopped
+    ? succeed({ exits: exits.ok, shares: shares.ok, stopped: stopped.ok })
+    : stopped
+}
+
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], what: string): Read<T> {
   return allowed.includes(value as T) ? succeed(value as T) : fail(`${what} is unknown`)
 }
@@ -113,15 +178,24 @@ function data(value: unknown, what: string): Read<LoopData> {
 }
 
 function adoption(value: unknown): Read<LoopAdoptionPin> {
-  const read = fields(value, ['name', 'version', 'attendance'], 'the adoption')
+  const delivered = isPlain(value) && 'digest' in value
+  const loop = delivered ? ['digest'] : ['name', 'version']
+  const read = fields(value, [...loop, 'attendance', 'closing'], 'the adoption')
   if (!('ok' in read)) return read
+  const attended = oneOf(read.ok['attendance'], ['attended', 'unattended'], 'the attendance')
+  if (!('ok' in attended)) return attended
+  const closing = oneOf(read.ok['closing'], ['custody', 'withdraw'], 'the closing disposition')
+  if (!('ok' in closing)) return closing
+  const standing = { attendance: attended.ok, closing: closing.ok }
+  if (delivered) {
+    const digest = text(read.ok['digest'], 'the graph digest')
+    return 'ok' in digest ? succeed({ digest: digest.ok, ...standing }) : digest
+  }
   const named = text(read.ok['name'], 'the loop name')
   if (!('ok' in named)) return named
   const versioned = text(read.ok['version'], 'the loop version')
   if (!('ok' in versioned)) return versioned
-  const attended = oneOf(read.ok['attendance'], ['attended', 'unattended'], 'the attendance')
-  if (!('ok' in attended)) return attended
-  return succeed({ name: named.ok, version: versioned.ok, attendance: attended.ok })
+  return succeed({ name: named.ok, version: versioned.ok, ...standing })
 }
 
 function cause(value: Plain, extra: readonly string[]): Read<LoopFailureCause> {
@@ -183,14 +257,31 @@ function failure(value: unknown): Read<LoopFailure> {
     const caused = cause(value, ['diagnostic', 'at', 'cause'])
     return 'ok' in caused ? succeed({ ...caused.ok, ...common }) : caused
   }
-  const keys = ['kind', 'category', 'failureKind', 'diagnostic', 'at', 'cause']
+  return nodeFailed(value, common)
+}
+
+function nodeFailed(
+  value: Plain,
+  common: Pick<LoopFailure, 'diagnostic' | 'at' | 'cause'>,
+): Read<LoopFailure> {
+  const keys = ['kind', 'category', 'failureKind', 'node', 'diagnostic', 'at', 'cause']
   const read = fields(value, keys, 'the failure')
   if (!('ok' in read)) return read
   const category = oneOf(read.ok['category'], CATEGORIES, 'the failure category')
   if (!('ok' in category)) return category
   const kind = oneOf(read.ok['failureKind'], FAILURE_KINDS, 'the failure kind')
   if (!('ok' in kind)) return kind
-  return succeed({ kind: 'node-failed', category: category.ok, failureKind: kind.ok, ...common })
+  const node = read.ok['node']
+  if (node !== undefined && (typeof node !== 'string' || node === ''))
+    return fail('the failed node is not text')
+  const stoppedAt = node === undefined ? {} : { node }
+  return succeed({
+    kind: 'node-failed',
+    category: category.ok,
+    failureKind: kind.ok,
+    ...stoppedAt,
+    ...common,
+  })
 }
 
 function outcome(value: unknown, kinds: readonly LoopOutcome['kind'][]): Read<LoopOutcome> {
@@ -508,6 +599,13 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
     },
   ],
   'live-ended': [[], (_, call) => succeed({ kind: 'live-ended', call })],
+  stopping: [
+    ['action'],
+    (entry, call) => {
+      const action = identity(decodeActionId, entry['action'], 'the action')
+      return 'ok' in action ? succeed({ kind: 'stopping', call, action: action.ok }) : action
+    },
+  ],
   custody: [
     ['action', 'why'],
     (entry, call) => {
@@ -827,10 +925,14 @@ export function decodeLoopRecordEntry(value: unknown): Read<LoopRecordEntry> {
   if (kind === 'card-presented' || kind === 'card-answered' || kind === 'card-closed')
     return cardRound(value)
   if (kind === 'finished') {
-    const read = fields(value, ['kind', 'outcome'], 'the entry')
+    const read = fields(value, ['kind', 'outcome', 'standing'], 'the entry')
     if (!('ok' in read)) return read
     const ends = outcome(value['outcome'], ['complete', 'cancelled', 'fail'])
-    return 'ok' in ends ? succeed({ kind: 'finished', outcome: ends.ok }) : ends
+    if (!('ok' in ends)) return ends
+    const standing = finalStanding(value['standing'])
+    return 'ok' in standing
+      ? succeed({ kind: 'finished', outcome: ends.ok, standing: standing.ok })
+      : standing
   }
   const agent =
     kind === 'card-opened' ? CARD_OPENED : typeof kind === 'string' ? AGENT[kind] : undefined

@@ -58,6 +58,7 @@ const CONSEQUENCE_KINDS: Readonly<Record<SessionFactKind, true>> = {
   ended: true,
   observed: true,
   deferred: true,
+  'call-recorded': true,
 }
 const isConsequenceKind = (kind: unknown): kind is SessionFactKind =>
   typeof kind === 'string' && Object.hasOwn(CONSEQUENCE_KINDS, kind)

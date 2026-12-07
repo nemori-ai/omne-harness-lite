@@ -1002,7 +1002,7 @@ describe('the discriminants of the coordination chapter', () => {
     expectTypeOf<ControlRecord['stages']['accepted']>().toEqualTypeOf<ControlStageFact>()
   })
 
-  it('AgentEventBody has nine kinds; an append carries neither the ended nor the entry kind', () => {
+  it('AgentEventBody has ten kinds; an append carries neither the ended nor the entry kind', () => {
     expectTypeOf<KindOf<AgentEventBody>>().toEqualTypeOf<
       | 'input-taken'
       | 'message'
@@ -1013,6 +1013,7 @@ describe('the discriminants of the coordination chapter', () => {
       | 'ended'
       | 'voided'
       | 'unassociated'
+      | 'call-recorded'
     >()
     expectTypeOf<
       Extract<AgentEventBody, { kind: 'entry' }>['entry']
@@ -1022,7 +1023,14 @@ describe('the discriminants of the coordination chapter', () => {
     >().toEqualTypeOf<ControlStage>()
     // The writer allocates `voided` and `unassociated` as it does `ended` and refuses them from an append.
     expectTypeOf<KindOf<LoopJournalCommit<string>['events'][number]>>().toEqualTypeOf<
-      'input-taken' | 'message' | 'producer' | 'waiting' | 'control' | 'voided' | 'unassociated'
+      | 'input-taken'
+      | 'message'
+      | 'producer'
+      | 'waiting'
+      | 'control'
+      | 'voided'
+      | 'unassociated'
+      | 'call-recorded'
     >()
   })
 

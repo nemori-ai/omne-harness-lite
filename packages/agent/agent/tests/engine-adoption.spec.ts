@@ -14,6 +14,7 @@ import type {
 import { graphLoops, straightLoop } from '@omne-harness/agent-contract/testing'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createLoopRuntime } from '../src/engine/runtime.ts'
+import { OFFICIAL_LOOP } from '../src/official-loop/index.ts'
 import { options } from './factory-support.ts'
 import {
   acceptedInput,
@@ -49,17 +50,42 @@ const delegating = {
     end: { kind: 'finish', exits: { vetoed: { to: 'end', back: 'budget' } } },
   },
 } as unknown as LoopData
-const ANY: LoopFacts = { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } }
+const running = {
+  start: 'run',
+  vars: {},
+  nodes: {
+    run: {
+      kind: 'workflow',
+      name: '"triage"',
+      input: '"the items"',
+      exits: Object.fromEntries(
+        ['result', 'failed', 'withdrawn', 'blocked'].map(end => [end, { to: 'end' }]),
+      ),
+    },
+    end: { kind: 'finish', exits: { vetoed: { to: 'end', back: 'budget' } } },
+  },
+} as unknown as LoopData
+const WORKFLOWS = { capability: { category: 'tool', name: 'DynamicWorkflow' } }
+const ANY: LoopFacts = {
+  definitions: { kind: 'any' },
+  modelKinds: { kind: 'any' },
+  workflows: { kind: 'any' },
+}
 const NONE: LoopFacts = {
   definitions: { kind: 'listed', names: [] },
   modelKinds: { kind: 'listed', kinds: [] },
+  workflows: { kind: 'listed', names: [] },
 }
 type Given = Awaited<ReturnType<LoopDefinitions<Principal>['facts']>>
 const UNFIT = 'the loop reads does not fit this Agent definition: '
 
 type Written = Partial<Pick<AgentDefinition, 'references' | 'defaultLoop' | 'allowedLoops'>>
 
-function adopting(written: Written | Failure, given: Given = succeed(ANY)) {
+function adopting(
+  written: Written | Failure,
+  given: Given = succeed(ANY),
+  handed: Readonly<Record<string, LoopData>> = {},
+) {
   const assembly = createTestAgentDependencies<Principal>()
   const definition: AgentDefinition = {
     category: 'AgentDefinition',
@@ -82,7 +108,11 @@ function adopting(written: Written | Failure, given: Given = succeed(ANY)) {
       return fail(BUSY)
     },
   }
-  const held = graphLoops<Principal>({ reads, other: reads, broken, delegating })
+  const held = graphLoops<Principal>(
+    { reads, other: reads, broken, delegating, running },
+    {},
+    handed,
+  )
   const facts: unknown[] = []
   const definitions = {
     ...held.definitions,
@@ -91,9 +121,16 @@ function adopting(written: Written | Failure, given: Given = succeed(ANY)) {
       return given
     },
   }
-  const loops = { journal, definitions, runs: {} } as never
+  const graphReads: unknown[] = []
+  const graphs = {
+    read: (input: Parameters<typeof held.graphs.read>[0]) => {
+      graphReads.push(input)
+      return held.graphs.read(input)
+    },
+  }
+  const loops = { journal, definitions, graphs, runs: {} } as never
   const runtime = ok(createLoopRuntime({ ...assembly.dependencies, loops }, options(), reports))
-  const invoke = async (loop: string | null) =>
+  const invoke = async (loop: string | Readonly<{ digest: string }> | null) =>
     failure(
       await runtime.invoke({
         ...alice,
@@ -106,8 +143,10 @@ function adopting(written: Written | Failure, given: Given = succeed(ANY)) {
       }),
     )
   const asked = assembly.controls.adoptions.resolve.calls
-  const adopted = () => opened.map(request => request.adoption.name)
-  return { invoke, asked, adopted, facts: () => facts }
+  const adopted = () =>
+    opened.map(({ adoption }) => ('digest' in adoption ? adoption.digest : adoption.name))
+  const pinned = () => opened.map(request => request.adoption)
+  return { invoke, asked, adopted, pinned, facts: () => facts, graphReads: () => graphReads }
 }
 
 describe('the loop an opening adopts', () => {
@@ -169,6 +208,68 @@ describe('a loop that does not fit the definition: the basis is unavailable, it 
   })
 })
 
+describe('a graph handed in with the session, adopted by its digest (Agent SPEC「选与采用」)', () => {
+  const handed = { 'sha256:reads': reads, 'sha256:broken': broken }
+
+  it('pins it by its digest, held to what it asks for and not to the scope the definition writes', async () => {
+    const opening = adopting(
+      { allowedLoops: ['default'], references: [FILES] },
+      succeed(ANY),
+      handed,
+    )
+    expect(await opening.invoke({ digest: 'sha256:reads' })).toEqual(BUSY)
+    expect(opening.pinned()).toEqual([
+      { digest: 'sha256:reads', attendance: 'attended', closing: 'custody' },
+    ])
+    expect(opening.graphReads()).toEqual([{ ...alice, digest: 'sha256:reads' }])
+  })
+
+  it('that asks for what the definition does not give is refused as a named loop is', async () => {
+    const opening = adopting({}, succeed(ANY), handed)
+    expect(await opening.invoke({ digest: 'sha256:reads' })).toEqual({
+      kind: 'unavailable',
+      owner: 'agent-definition',
+      diagnostic:
+        'the loop graph sha256:reads does not fit this Agent definition: the definition references no tool named read_file',
+    })
+    expect(opening.adopted()).toEqual([])
+  })
+
+  it('that does not pass the check is refused before anything opens, saying where', async () => {
+    const opening = adopting({}, succeed(ANY), handed)
+    expect(await opening.invoke({ digest: 'sha256:broken' })).toMatchObject({
+      kind: 'unavailable',
+      owner: 'loop-graphs',
+      diagnostic: expect.stringContaining('the graph sha256:broken does not pass its check'),
+    })
+    expect(opening.adopted()).toEqual([])
+  })
+
+  it('that cannot be read back is answered as it is, and the official loop is not adopted instead', async () => {
+    const opening = adopting({}, succeed(ANY), handed)
+    expect(await opening.invoke({ digest: 'sha256:gone' })).toEqual({
+      kind: 'unavailable',
+      owner: 'testing-loops',
+      diagnostic: 'no graph is stored as sha256:gone',
+    })
+    expect(opening.adopted()).toEqual([])
+  })
+
+  it('that extends at a point is refused: nothing is declared beside a graph handed in', async () => {
+    const opening = adopting({}, succeed(ANY), {
+      'sha256:official': OFFICIAL_LOOP.definition.graph,
+    })
+    expect(await opening.invoke({ digest: 'sha256:official' })).toMatchObject({
+      kind: 'unavailable',
+      owner: 'loop-graphs',
+      diagnostic: expect.stringMatching(
+        /^the graph sha256:official does not pass its check: .*the point "\w+" is not declared \(declared: none\)$/u,
+      ),
+    })
+    expect(opening.adopted()).toEqual([])
+  })
+})
+
 describe('a graph the check does not pass', () => {
   it('asks for nothing here: it opens, and the decider refuses it', async () => {
     const opening = adopting({})
@@ -195,12 +296,17 @@ describe('what only the moment can say: the definitions a loop dispatches to, th
     const opening = adopting({ references: [AGENTS] })
     expect(await opening.invoke('delegating')).toEqual(BUSY)
     expect(opening.facts()).toEqual([
-      { principal, tenant, asks: { definitions: ['helper'], modelKinds: [] } },
+      { principal, tenant, asks: { definitions: ['helper'], modelKinds: [], workflows: [] } },
     ])
     const official = adopting({})
     await official.invoke(null)
     expect(official.facts()).toEqual([
-      { principal, tenant, asks: { definitions: [], modelKinds: ['llm'] } },
+      { principal, tenant, asks: { definitions: [], modelKinds: ['llm'], workflows: [] } },
+    ])
+    const runs = adopting({ references: [WORKFLOWS] })
+    expect(await runs.invoke('running')).toEqual(BUSY)
+    expect(runs.facts()).toEqual([
+      { principal, tenant, asks: { definitions: [], modelKinds: [], workflows: ['triage'] } },
     ])
   })
 
@@ -211,10 +317,15 @@ describe('what only the moment can say: the definitions a loop dispatches to, th
       'no Agent definition named helper can be dispatched to now',
     ],
     ['a model kind it has no model of now', null, 'no llm model can be chosen now'],
+    [
+      'a workflow definition it is not given now',
+      'running',
+      'no workflow definition named triage is given',
+    ],
   ])(
     'a loop that asks for %s does not fit, says so, and nothing opens',
     async (_case, named, missing) => {
-      const opening = adopting({ references: [AGENTS] }, succeed(NONE))
+      const opening = adopting({ references: [AGENTS, WORKFLOWS] }, succeed(NONE))
       expect(await opening.invoke(named)).toEqual({
         kind: 'unavailable',
         owner: 'agent-definition',
@@ -228,6 +339,7 @@ describe('what only the moment can say: the definitions a loop dispatches to, th
     const given = {
       definitions: { kind: 'listed', names: ['helper'] },
       modelKinds: { kind: 'listed', kinds: ['llm'] },
+      workflows: { kind: 'listed', names: [] },
     } as const
     const opening = adopting({ references: [AGENTS] }, succeed(given))
     expect(await opening.invoke('delegating')).toEqual(BUSY)

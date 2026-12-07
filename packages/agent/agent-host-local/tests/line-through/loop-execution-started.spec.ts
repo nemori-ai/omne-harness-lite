@@ -166,6 +166,7 @@ describe('a tenant member at execution_started on the new loop (Agent SPEC 347)'
     expect(await w.runEnd(ended.run)).toEqual({
       conclusion: 'fail',
       failure: { kind: 'extension-stop' },
+      standing: expect.any(Object),
     })
     expect(w.modelCalls).toHaveLength(0)
     const warned = w.warnings.filter(line => line.startsWith('agent run ended with a failure'))

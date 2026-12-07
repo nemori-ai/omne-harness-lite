@@ -350,6 +350,7 @@ describe('how a definition stands to loops by what it writes', () => {
     const given = {
       definitions: { kind: 'listed', names: ['helper'] },
       modelKinds: { kind: 'listed', kinds: ['llm'] },
+      workflows: { kind: 'listed', names: ['triage'] },
     } as const
     expect(withLoopFacts(written, given)).toEqual({ ...written, ...given })
     const asks = {

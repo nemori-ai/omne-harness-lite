@@ -24,11 +24,13 @@ export type LoopData =
   | readonly LoopData[]
   | Readonly<{ [key: string]: LoopData }>
 
-export type LoopAdoptionPin = Readonly<{
-  name: string
-  version: string
-  attendance: LoopAttendance
-}>
+export type LoopClosing = 'custody' | 'withdraw'
+
+type PinnedTerms = Readonly<{ attendance: LoopAttendance; closing: LoopClosing }>
+
+export type LoopAdoptionPin =
+  | (Readonly<{ name: string; version: string }> & PinnedTerms)
+  | (Readonly<{ digest: string }> & PinnedTerms)
 
 export type LoopIssueTarget =
   | Readonly<{ kind: 'model'; action: ActionId; named?: 'chat' | 'decide' | 'generate' | 'live' }>
@@ -194,6 +196,7 @@ export type LoopRecordEntry =
     }>
   | Readonly<{ kind: 'fed'; call: CallNo; answer: LoopAnswer }>
   | Readonly<{ kind: 'live-ended'; call: CallNo }>
+  | Readonly<{ kind: 'stopping'; call: CallNo; action: ActionId }>
   | Readonly<{ kind: 'compaction-needed'; call: CallNo; preparation: NeededCompaction }>
   | Readonly<{ kind: 'compacting'; call: CallNo; task: LoopCompactionTask }>
   | Readonly<{ kind: 'compacted'; call: CallNo; transition: DurableEvidence }>
@@ -204,7 +207,7 @@ export type LoopRecordEntry =
       why: 'background' | 'cancel'
     }>
   | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
-  | Readonly<{ kind: 'finished'; outcome: LoopOutcome }>
+  | Readonly<{ kind: 'finished'; outcome: LoopOutcome; standing: LoopFinalStanding }>
   | Readonly<{
       kind: 'voided'
       call: CallNo
@@ -256,7 +259,23 @@ export type LoopCard = Readonly<{
 export type LoopRecordState =
   | Readonly<{ kind: 'open' }>
   | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
-  | Readonly<{ kind: 'finished'; outcome: LoopOutcome }>
+  | Readonly<{ kind: 'finished'; outcome: LoopOutcome; standing: LoopFinalStanding }>
+
+export type LoopCallAnswer = LoopAnswer | Readonly<{ kind: 'withdrawn' }>
+
+export type LoopExitCount = Readonly<{ node: string; exit: string; times: number }>
+export type LoopShareCount = Readonly<{
+  node: string
+  returned: number
+  raised: number
+  withdrawn: number
+}>
+export type LoopStopCount = Readonly<{ node: string; times: number }>
+export type LoopFinalStanding = Readonly<{
+  exits: readonly LoopExitCount[]
+  shares: readonly LoopShareCount[]
+  stopped: readonly LoopStopCount[]
+}>
 
 export type AgentPass = Readonly<{
   call: number
@@ -288,6 +307,7 @@ export type LoopRecordView = Readonly<{
   fed: readonly CallNo[]
   openLive: readonly CallNo[]
   voided: readonly Pick<Extract<LoopRecordEntry, { kind: 'voided' }>, 'call' | 'action' | 'cause'>[]
+  stopping: readonly ActionId[]
   state: LoopRecordState
   length: number
 }>
