@@ -226,7 +226,7 @@ function sourced<P, A>(
   return call(journals.forSession({ tenant: input.tenant, session: named.session }).materials)
 }
 
-function loopGraphsOf(options: JournalStateSource): LoopGraphs<unknown> {
+export function executionLoopGraphs(options: JournalStateSource): LoopGraphs<unknown> {
   return sessionLoopGraphs({
     storage: options.storage,
     tenantDomainLookup: options.tenantDomainLookup,
@@ -824,7 +824,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
     new SessionLogLoopJournal(ctx, routed.loopJournal)
     new SessionLoopGraphs(
       ctx,
-      loopGraphsOf({
+      executionLoopGraphs({
         storage: ctx.storage,
         tenantDomainLookup: ctx.tenantDomainLookup,
         ...(sessionDomainLookup === undefined ? {} : { sessionDomainLookup }),

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentExecutionId } from '@omne-harness/agent-contract'
 import type { SessionCommand } from '@omne-harness/session-contract'
 import {
@@ -12,6 +12,7 @@ import {
   sessionId,
   testingTenant,
 } from '@omne-harness/session-contract/testing'
+import { executionLoopGraphs } from '../src/cordis/agent-journal-provider.ts'
 import { sessionLoopGraphs } from '../src/cordis/loop-graphs.ts'
 import { sqlScene } from './fixtures/sql-scene.ts'
 
@@ -141,4 +142,71 @@ it('reads in the domain of the session of the execution when sessions keep domai
     away('the session of execution execution-2 is not known'),
   )
   expect(asked.map(each => (each as string[])[1])).toEqual([EXECUTION, other])
+})
+
+describe('the graphs of an assembly whose sessions keep domains of their own', () => {
+  const tenant = testingTenant('org_an0th3rt3nant0000000000000', 'acc_an0th3rt3nant0000000000000')
+  const tenantDomain = { domain: 'of the tenant' }
+  const sessionDomain = { domain: 'of the session' }
+  const blob = { kind: 'blob', digest, media: 'application/json', size: '2', payload: text }
+
+  function assembled(index: unknown, perSession = true) {
+    const reads: string[] = []
+    const storage = {
+      read: async (request: { domain: { domain: string }; requestKey: string }) => {
+        reads.push(request.domain.domain)
+        const output = request.domain === tenantDomain && perSession ? index : blob
+        return { kind: 'read', requestKey: request.requestKey, output }
+      },
+    }
+    const graphs = executionLoopGraphs({
+      storage: storage as never,
+      tenantDomainLookup: {
+        lookup: async () => ({ kind: 'ready', domain: tenantDomain }),
+      } as never,
+      ...(perSession
+        ? {
+            sessionDomainLookup: {
+              lookup: async (asked: { session: string }) =>
+                asked.session === 'session-1'
+                  ? { kind: 'ready', domain: sessionDomain }
+                  : { kind: 'unregistered' },
+            } as never,
+          }
+        : {}),
+    })
+    return { reads, graphs }
+  }
+
+  it('finds the session of the execution in the index of the tenant, and reads the graph where that session keeps its facts', async () => {
+    const { reads, graphs } = assembled({ session: 'session-1', run: 'run-1', position: '1' })
+    expect(await graphs.read({ ...reader, tenant, digest })).toEqual({ ok: JSON.parse(text) })
+    expect(reads).toEqual(['of the tenant', 'of the session'])
+  })
+
+  it('answers unavailable for a read without its execution, and for an execution no session is known for', async () => {
+    const { reads, graphs } = assembled(null)
+    expect(await graphs.read({ principal: 'reader', tenant, digest })).toEqual(
+      away('the graph is asked for without its execution'),
+    )
+    expect(reads).toEqual([])
+    expect(await graphs.read({ ...reader, tenant, digest })).toEqual(
+      away(`the session of execution ${EXECUTION} is not known`),
+    )
+  })
+
+  it('answers unavailable when the session of the execution has no domain', async () => {
+    const { graphs } = assembled({ session: 'session-2', run: 'run-1', position: '1' })
+    expect(await graphs.read({ ...reader, tenant, digest })).toEqual(
+      away('the session has no transaction domain'),
+    )
+  })
+
+  it('reads the domain of the tenant, and asks no index, when sessions keep no domains of their own', async () => {
+    const { reads, graphs } = assembled(null, false)
+    expect(await graphs.read({ principal: 'reader', tenant, digest })).toEqual({
+      ok: JSON.parse(text),
+    })
+    expect(reads).toEqual(['of the tenant'])
+  })
 })
