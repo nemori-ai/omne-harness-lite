@@ -56,6 +56,8 @@ type Route = Readonly<{
   replay: readonly [number, number, number, number, number, number]
   /** The input of a 4k prefix, then what the next two appended requests read from the cache. */
   cache: readonly [number, number, number]
+  /** The largest request body this upstream takes, where one was measured. */
+  body?: Readonly<{ revision: string; upstream: string; provided: string; evidence: string }>
 }>
 
 type Fact = Exclude<RecordFact, 'output-schema'>
@@ -106,7 +108,7 @@ function record(route: Route): GoogleRecord {
   }
   return {
     name,
-    revision: '2',
+    revision: route.body?.revision ?? '2',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.upstream], reports: [route.reports] },
@@ -134,8 +136,19 @@ function record(route: Route): GoogleRecord {
         input: null,
         output: { provided: route.output, upstream: { kind: 'finite', amount: route.output } },
       },
-      limits: [{ metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } }],
-      evidence: `Limits from the fixed ${route.upstream} endpoint directory observed 2026-12-04: a 1048576-token context and a ${route.output}-token max completion, not filled to measure. A PNG cost about the same at every size measured from 28×28 to 2048×2048, at most ${route.image} tokens (image-*). The 4 MiB image limit is imposed by the adapter.`,
+      limits: [
+        { metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } },
+        ...(route.body === undefined
+          ? []
+          : [
+              {
+                metric: 'request-bytes' as const,
+                provided: route.body.provided,
+                upstream: { kind: 'finite' as const, amount: route.body.upstream },
+              },
+            ]),
+      ],
+      evidence: `Limits from the fixed ${route.upstream} endpoint directory observed 2026-12-04: a 1048576-token context and a ${route.output}-token max completion, not filled to measure. A PNG cost about the same at every size measured from 28×28 to 2048×2048, at most ${route.image} tokens (image-*). The 4 MiB image limit is imposed by the adapter.${route.body === undefined ? '' : ` ${route.body.evidence}`}`,
     },
     rules: {
       reasoning: 'gemini-signature/1',
@@ -154,6 +167,15 @@ function record(route: Route): GoogleRecord {
   }
 }
 
+// Measured on 2026-12-07 with noise PNGs of 3.5 MiB each: four were answered, five were refused.
+const AI_STUDIO_BODY = {
+  revision: '3',
+  upstream: '20000000',
+  provided: '19900000',
+  evidence:
+    'A request body of 19669855 bytes was answered (body-19mb); one of 24587249 bytes answered 413 "Request body exceeds the provider maximum size: 24588992 bytes exceeds the 20000000 byte limit for Google AI Studio" (body-24mb). The gateway counted 1743 bytes more than were sent, so the adapter offers 19900000.',
+} as const
+
 const ACCEPTED =
   'none answered 400 "Reasoning is mandatory for this endpoint and cannot be disabled." (effort-none); minimal, low, medium, high, xhigh and max answered 200 (effort-*)'
 
@@ -162,6 +184,7 @@ export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
     model: 'gemini-4-argon',
     upstream: 'google-ai-studio',
     reports: 'Google AI Studio',
+    body: AI_STUDIO_BODY,
     output: '943718',
     cold: '7',
     coldSample: 'the two-tool input (tools-two)',
@@ -174,6 +197,7 @@ export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
     model: 'gemini-4-carbon',
     upstream: 'google-ai-studio',
     reports: 'Google AI Studio',
+    body: AI_STUDIO_BODY,
     output: '32768',
     cold: '7',
     coldSample: 'the two-tool input (tools-two)',

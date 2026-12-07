@@ -11,12 +11,12 @@
       {
         "adoption": {
           "owner": "@omne-harness/pi-ai-google",
-          "name": "google/gemini-4-carbon",
-          "revision": "2",
-          "digest": "b165a072579c73d0cbac1164297abfd7496c29350c02e14e3c2482567e06d652"
+          "name": "google/gemini-4-argon",
+          "revision": "3",
+          "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
         },
         "provider": "openrouter",
-        "model": "google/gemini-4-carbon",
+        "model": "google/gemini-4-argon",
         "credential": {
           "layer": "official"
         }
@@ -123,26 +123,26 @@
     "toolChoice": "auto",
     "declarations": [
       {
-        "produces": "openrouter/google/gemini-4-carbon",
+        "produces": "openrouter/google/gemini-4-argon",
         "accepts": [
-          "openrouter/google/gemini-4-carbon"
+          "openrouter/google/gemini-4-argon"
         ],
         "foreignThinking": "omit"
       }
     ],
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
-      "name": "google/gemini-4-carbon#representation",
-      "revision": "2",
-      "digest": "b165a072579c73d0cbac1164297abfd7496c29350c02e14e3c2482567e06d652"
+      "name": "google/gemini-4-argon#representation",
+      "revision": "3",
+      "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
     },
     "parameterAdoptions": [
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-google",
-          "name": "google/gemini-4-carbon",
-          "revision": "2",
-          "digest": "b165a072579c73d0cbac1164297abfd7496c29350c02e14e3c2482567e06d652"
+          "name": "google/gemini-4-argon",
+          "revision": "3",
+          "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -165,9 +165,9 @@
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-google",
-          "name": "google/gemini-4-carbon",
-          "revision": "2",
-          "digest": "b165a072579c73d0cbac1164297abfd7496c29350c02e14e3c2482567e06d652"
+          "name": "google/gemini-4-argon",
+          "revision": "3",
+          "digest": "35ac4029ff2779291206fdc785b80fd85c90f494e849bbdff63542da855eff7e"
         },
         "applied": {
           "kind": "reasoning-effort",
@@ -207,7 +207,7 @@
         "role": "user"
       }
     ],
-    "model": "google/gemini-4-carbon",
+    "model": "google/gemini-4-argon",
     "provider": {
       "allow_fallbacks": false,
       "order": [
