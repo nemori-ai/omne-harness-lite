@@ -46,6 +46,7 @@ export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts'
 export type * from './loop-fit.ts'
 export {
   definitionLoopStanding,
+  LIVE_FROM_LIVE,
   loopFit,
   loopGraphDispatches,
   loopGraphNeeds,
@@ -53,6 +54,13 @@ export {
   loopNeeds,
   withLoopFacts,
 } from './loop-fit.ts'
+export {
+  LIVE_LOOP_NAME,
+  isLiveLoop,
+  isLiveLoopGraph,
+  liveLoopDispatches,
+  type LiveLoopDispatch,
+} from './loop-live.ts'
 export {
   AGENT_TYPES,
   ATTRIBUTE_ITEMS,

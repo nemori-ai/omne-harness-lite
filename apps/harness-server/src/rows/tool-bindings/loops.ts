@@ -54,7 +54,7 @@ const summaryOf = (held: Extract<HeldLoop, { kind: 'held' }>): LoopSummary => ({
   version: held.version,
 })
 
-/** The loops of the call's tenant and the selection of its session; `use` changes it as a person's selection does. */
+/** The loops of the call's tenant and the selection of its session; `use` and `clear` change it as a person's selection does. */
 export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops {
   const { tenant } = parent
 
@@ -152,6 +152,13 @@ export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops 
           : { failure: { kind: 'unfit', missing: detail ?? '' } }
       }
       return committed(now.ok.session, name)
+    },
+    async clear() {
+      const now = await selection()
+      if ('failure' in now) return now
+      if (now.ok.loop === null) return { ok: 'unchanged' }
+      const done = await committed(now.ok.session, null)
+      return 'failure' in done ? done : { ok: 'cleared' }
     },
   }
 }

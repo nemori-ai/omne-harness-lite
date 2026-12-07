@@ -256,6 +256,47 @@ describe('selecting a loop for the next runs', () => {
   })
 })
 
+describe('clearing the selection (C107)', () => {
+  it('sends a change that selects no loop, under an operation of the call, and says it is cleared', async () => {
+    const h = harness({ selected: 'careful', noLayers: true })
+    expect(await h.bound.clear()).toEqual({ ok: 'cleared' })
+    expect(h.changes).toEqual([
+      {
+        principal: ALICE.principal,
+        tenant: ALICE.tenant,
+        session: SESSION,
+        operation: operationOf('call_1'),
+        declaration: {
+          kind: 'loop',
+          name: null,
+          authorization: expect.objectContaining({ owner: 'loops-tool-call', record: 'call_1' }),
+        },
+      },
+    ])
+  })
+
+  it('sends nothing when the session has no selection', async () => {
+    const h = harness()
+    expect(await h.bound.clear()).toEqual({ ok: 'unchanged' })
+    expect(h.changes).toEqual([])
+  })
+
+  it.each([
+    ['denies it', async () => ({ failure: { kind: 'denied' } }), NOT_PERMITTED],
+    [
+      'throws: whether it landed is not known',
+      async () => {
+        throw new Error('lost')
+      },
+      { failure: { kind: 'unknown' } },
+    ],
+  ] as const)('answers what the session said when it %s', async (_, change, answer) => {
+    const h = harness({ selected: 'careful', change })
+    expect(await h.bound.clear()).toEqual(answer)
+    expect(h.changes).toHaveLength(1)
+  })
+})
+
 describe('a loop the Agent definition of the session cannot run (SE-45, the agent’s own entry)', () => {
   const reads = {
     ...definition('reads'),
