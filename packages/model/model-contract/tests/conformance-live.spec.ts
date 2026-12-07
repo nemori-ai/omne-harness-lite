@@ -1,5 +1,9 @@
 import type { LiveMedia, ModelFailure, ModelLiveCalls } from '@omne-harness/model-contract'
-import type { ConformanceLive } from '@omne-harness/model-contract/conformance'
+import type {
+  ConformanceDirect,
+  ConformanceLive,
+  HandshakeCall,
+} from '@omne-harness/model-contract/conformance'
 import { checkModelProviderConformance } from '@omne-harness/model-contract/conformance'
 import {
   createScriptedConformanceSubject,
@@ -40,6 +44,20 @@ function withOpened(
 const withLive = (subject: Subject, patch: (calls: Calls) => Calls) =>
   withLivePart(subject, live => ({ ...live, calls: patch(live.calls) }))
 const breaking = (patch: (calls: Calls) => Calls) => failures(subject => withLive(subject, patch))
+const withDirect = (patch: (direct: ConformanceDirect) => ConformanceDirect) =>
+  failures(subject =>
+    withLivePart(subject, live => {
+      const { direct } = live
+      if (direct === undefined) throw new Error('the scripted subject has no direct part')
+      return { ...live, direct: patch(direct) }
+    }),
+  )
+/** The direct part with what its handshake port heard changed. */
+const heard = (change: (calls: readonly HandshakeCall[]) => readonly HandshakeCall[]) =>
+  withDirect(direct => ({
+    ...direct,
+    handshake: { ...direct.handshake, calls: () => change(direct.handshake.calls()) },
+  }))
 const NO_MEDIA: LiveMedia = {
   write: () => 'dropped',
   frames: (async function* () {})(),
@@ -67,7 +85,7 @@ describe('the conformance suite on live calls', () => {
       waitMs: 300,
     })
     const live = report.results.filter(result => LIVE(result.obligation))
-    expect(live).toHaveLength(11)
+    expect(live).toHaveLength(15)
     expect(live.filter(result => result.status !== 'pass')).toEqual([])
   })
 
@@ -337,6 +355,60 @@ describe('the conformance suite on live calls', () => {
       },
     }))
     expect(failing).toEqual(['live-lost-body-unavailable'])
+  })
+
+  it('fails a double that gives the device no answer, or tells it the end twice (C301)', async () => {
+    const { failing } = await heard(calls => calls.filter(each => each.method !== 'answer'))
+    expect(failing).toEqual(['live-direct-offer-then-answer', 'live-direct-end-told-once'])
+    const twice = await heard(calls =>
+      calls.flatMap((each): HandshakeCall[] => (each.method === 'ended' ? [each, each] : [each])),
+    )
+    expect(twice.failing).toEqual(['live-direct-end-told-once'])
+  })
+
+  it('fails a double that makes a session, or answers the device, on a handshake no one knows (C301)', async () => {
+    const made = await withDirect(direct => ({ ...direct, sessions: async () => 1 }))
+    expect(made.failing).toEqual(['live-direct-unknown-handshake-unsent'])
+    const { failing } = await heard(calls =>
+      calls.flatMap((each): HandshakeCall[] =>
+        each.method === 'offer' && each.input.handshake === 'hs-nobody-knows'
+          ? [each, { method: 'answer', input: { ...each.input, sdp: 'made up' } } as const]
+          : [each],
+      ),
+    )
+    expect(failing).toEqual(['live-direct-unknown-handshake-unsent'])
+  })
+
+  it('fails a double whose direct call answers its media as elsewhere (C301)', async () => {
+    const { failing } = await breaking(calls => ({
+      ...calls,
+      async media(input) {
+        const answer = await calls.media(input)
+        return 'failure' in answer && answer.failure.kind === 'invalid'
+          ? fail({
+              kind: 'unavailable',
+              dependency: 'live-call',
+              diagnostic: 'not-in-this-process',
+            })
+          : answer
+      },
+    }))
+    expect(failing).toEqual(['live-direct-media-named'])
+  })
+
+  it('does not apply the direct obligations to a subject without direct calls', async () => {
+    const report = await checkModelProviderConformance({
+      subject: () => {
+        const subject = createScriptedConformanceSubject()
+        const { live } = subject
+        if (live === undefined) throw new Error('the scripted subject has no live part')
+        const { direct: _, ...rest } = live
+        return { ...subject, live: rest }
+      },
+      waitMs: 300,
+    })
+    const direct = report.results.filter(result => result.obligation.startsWith('live-direct-'))
+    expect(direct.map(result => result.status)).toEqual(Array(4).fill('not-applicable'))
   })
 
   it('fails a double that answers a lost body as settled', async () => {

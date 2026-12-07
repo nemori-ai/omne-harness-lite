@@ -22,6 +22,7 @@ const RECORD = {
   route: { provider: 'openai', model: MODEL },
   status: 'current',
   live: {
+    media: [{ via: 'link', evidence: 'a test record' }],
     voices: ['marin'],
     audioFormats: ['pcm16'],
     maxSessionSeconds: null,

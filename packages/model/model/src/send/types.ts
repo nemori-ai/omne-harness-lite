@@ -4,6 +4,7 @@ import type {
   MaterializationReceipt,
   ModelFailure,
   ModelFault,
+  ModelLiveHandshake,
   ProviderName,
   Supplier,
 } from '@omne-harness/model-contract'
@@ -85,6 +86,8 @@ export type ModelSendBoundaryOptions<P> = Readonly<{
   credentials: CredentialPort<P>
   resources: SendResources<P>
   maxRetainedAttempts: number
+  /** The side holding the devices of direct live calls, read at each use; absent, no direct call is sent. */
+  handshake?: () => ModelLiveHandshake | undefined
   /** Awaited after the materialization is confirmed and before the request starts; a rejection means the request must not start. */
   beforeStart?: (input: Readonly<{ tenant: SendDemand<P>['tenant'] }>) => Promise<void>
 }>

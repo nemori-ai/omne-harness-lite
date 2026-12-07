@@ -474,9 +474,14 @@ function liveInput(value: unknown, field: string): Checked<LiveModelRequest['inp
 }
 
 function liveMedia(value: unknown, field: string): Checked<LiveModelRequest['media']> {
-  const record = closed(value, ['via', 'audio'], field)
+  const direct = typeof value === 'object' && value !== null && 'handshake' in value
+  const record = closed(value, ['via', direct ? 'handshake' : 'audio'], field)
   if ('failure' in record) return record
-  if (record.ok.via !== 'link') return rejected(`${field}/via`, 'value')
+  if (record.ok.via !== (direct ? 'direct' : 'link')) return rejected(`${field}/via`, 'value')
+  if (direct) {
+    const handshake = text(record.ok.handshake, `${field}/handshake`)
+    return 'failure' in handshake ? handshake : succeed({ via: 'direct', handshake: handshake.ok })
+  }
   const audio = text(record.ok.audio, `${field}/audio`)
   return 'failure' in audio ? audio : succeed({ via: 'link', audio: audio.ok })
 }

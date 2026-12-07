@@ -11,6 +11,8 @@ export interface ModelLivePreparation<P> {
         instructions: string
         history?: readonly Message[]
         voice?: string
+        /** The voice goes straight between a device and the upstream, by this opaque reference. */
+        handshake?: string
         source: Adoption
       }>,
   ): Reply<LiveModelRequest>

@@ -333,6 +333,10 @@ export const LAB_LIVE: LiveRecord = {
   route: { provider: 'openai', model: 'lab/live' },
   status: 'current',
   live: {
+    media: [
+      { via: 'link', evidence: EVIDENCE },
+      { via: 'direct', evidence: EVIDENCE },
+    ],
     voices: ['marin'],
     audioFormats: ['pcm16'],
     maxSessionSeconds: null,

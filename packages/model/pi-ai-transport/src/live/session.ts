@@ -26,26 +26,50 @@ export type LiveSessionInput = Readonly<{
 
 type Phase = 'connecting' | 'open' | 'gone'
 
-/** One live session over one socket: its messages read as facts, commands and media said as messages. */
-export function openLiveSession(input: LiveSessionInput): LiveSession {
+/** The facts of one session as they come, read once; ending them lets every waiting read finish. */
+export function factQueue(gone: () => boolean, stop: () => void) {
   const queue: LiveFact[] = []
   const waiting: ((result: IteratorResult<LiveFact>) => void)[] = []
+  const facts: AsyncIterable<LiveFact> = {
+    [Symbol.asyncIterator]: () => ({
+      next: () => {
+        const fact = queue.shift()
+        if (fact !== undefined) return Promise.resolve({ done: false, value: fact })
+        if (gone()) return Promise.resolve({ done: true, value: undefined })
+        return new Promise(resolve => waiting.push(resolve))
+      },
+      return: () => {
+        stop()
+        return Promise.resolve({ done: true, value: undefined })
+      },
+    }),
+  }
+  return {
+    facts,
+    push(fact: LiveFact) {
+      const next = waiting.shift()
+      if (next === undefined) queue.push(fact)
+      else next({ done: false, value: fact })
+    },
+    end() {
+      for (const next of waiting.splice(0)) next({ done: true, value: undefined })
+    },
+  }
+}
+
+/** One live session over one socket: its messages read as facts, commands and media said as messages. */
+export function openLiveSession(input: LiveSessionInput): LiveSession {
   let phase: Phase = 'connecting'
   let socket: LiveSocket | null = null
-
-  const push = (fact: LiveFact) => {
-    const next = waiting.shift()
-    if (next === undefined) queue.push(fact)
-    else next({ done: false, value: fact })
-  }
   const finish = () => {
     if (phase === 'gone') return
     phase = 'gone'
     input.signal.removeEventListener('abort', finish)
     socket?.close()
-    for (const next of waiting.splice(0)) next({ done: true, value: undefined })
+    end()
     input.ended()
   }
+  const { facts, push, end } = factQueue(() => phase === 'gone', finish)
   const say = (message: Readonly<Record<string, unknown>>) => socket?.send(JSON.stringify(message))
 
   try {
@@ -74,20 +98,7 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
   }
 
   return {
-    facts: {
-      [Symbol.asyncIterator]: () => ({
-        next: () => {
-          const fact = queue.shift()
-          if (fact !== undefined) return Promise.resolve({ done: false, value: fact })
-          if (phase === 'gone') return Promise.resolve({ done: true, value: undefined })
-          return new Promise(resolve => waiting.push(resolve))
-        },
-        return: () => {
-          finish()
-          return Promise.resolve({ done: true, value: undefined })
-        },
-      }),
-    },
+    facts,
     input: {
       send(command, id) {
         if (phase !== 'open') return 'closed'

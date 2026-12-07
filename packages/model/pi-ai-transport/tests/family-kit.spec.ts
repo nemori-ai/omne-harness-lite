@@ -152,6 +152,7 @@ describe('officialLiveProfilesOf', () => {
     route: { provider: 'openai', model: name },
     status,
     live: {
+      media: [{ via: 'link', evidence: 'measured' }],
       voices: ['marin'],
       audioFormats: ['pcm16'],
       maxSessionSeconds: null,
@@ -175,6 +176,7 @@ describe('officialLiveProfilesOf', () => {
           { adoption: recordAdoption(OWNER, record), provider: 'openai', model: 'gpt-live-a' },
         ],
         fallback: false,
+        media: ['link'],
         input: ['voice', 'text'],
         output: ['voice', 'text'],
         voices: ['marin'],

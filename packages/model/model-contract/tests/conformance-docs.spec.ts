@@ -39,6 +39,13 @@ const SETTLED_CONTACT = [
   'contact-on-acknowledged-result-is-settled',
 ] as const satisfies readonly ConformanceObligation[]
 
+const DIRECT = [
+  'live-direct-offer-then-answer',
+  'live-direct-unknown-handshake-unsent',
+  'live-direct-media-named',
+  'live-direct-end-told-once',
+] as const
+
 const SKIPPED_WITHOUT = {
   startRun: [
     'commit-unknown-acknowledge-recovers-original',
@@ -121,9 +128,11 @@ const SKIPPED_WITHOUT = {
     'live-call-of-another-tenant-unknown',
     'live-history-reaches-upstream',
     'live-lost-body-unavailable',
+    ...DIRECT,
   ],
+  'live-direct': DIRECT,
 } as const satisfies Record<
-  (typeof HOOKS)[number] | 'transport' | 'live',
+  (typeof HOOKS)[number] | 'transport' | 'live' | 'live-direct',
   readonly ConformanceObligation[]
 >
 
@@ -144,7 +153,7 @@ const HOOKS = [
 
 function without(
   subject: ConformanceSubject<ScriptedPrincipal>,
-  hook: (typeof HOOKS)[number] | 'transport' | 'live',
+  hook: (typeof HOOKS)[number] | 'transport' | 'live' | 'live-direct',
 ): ConformanceSubject<ScriptedPrincipal> {
   if (hook === 'transport') {
     const { transport: _, ...rest } = subject
@@ -154,6 +163,11 @@ function without(
     const { live: _, ...rest } = subject
     return rest
   }
+  if (hook === 'live-direct') {
+    if (subject.live === undefined) return subject
+    const { direct: _, ...rest } = subject.live
+    return { ...subject, live: rest }
+  }
   const hooks = { ...subject.hooks }
   delete hooks[hook]
   return { ...subject, hooks }
@@ -161,7 +175,7 @@ function without(
 
 describe('the obligations each part of the subject carries', () => {
   it('names, for each hook, the transport and the live calls, the obligations that the suite cannot check without it', async () => {
-    for (const missing of [...HOOKS, 'transport', 'live'] as const) {
+    for (const missing of [...HOOKS, 'transport', 'live', 'live-direct'] as const) {
       const report = await checkModelProviderConformance({
         subject: () => without(createScriptedConformanceSubject(), missing),
         waitMs: 300,

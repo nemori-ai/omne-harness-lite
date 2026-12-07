@@ -51,6 +51,13 @@ const liveTaking = (input: ['text'] | ['voice', 'text'], output: ['text'] | ['vo
     updatedAt: '2026-11-27T00:00:00Z',
   })
 const HEARS_ONLY = liveTaking(['voice', 'text'], ['text'])
+const goingOnly = (media: readonly ['link'] | readonly ['direct']) =>
+  createOfficialProfileSource<string>({
+    definitions: DEFINITIONS.map(definition =>
+      definition.kind === 'live' ? { ...definition, media } : definition,
+    ),
+    updatedAt: '2026-11-27T00:00:00Z',
+  })
 const SPEAKS_ONLY = liveTaking(['text'], ['voice', 'text'])
 
 type Scene = Readonly<{
@@ -91,7 +98,12 @@ function scene({
     },
   })
   const prepare = (
-    more: Readonly<{ model?: string; voice?: string; history?: readonly never[] }> = {},
+    more: Readonly<{
+      model?: string
+      voice?: string
+      history?: readonly never[]
+      handshake?: string
+    }> = {},
   ) =>
     preparation.prepare({
       principal: 'alice',
@@ -100,6 +112,7 @@ function scene({
       instructions: 'Answer the caller briefly.',
       ...(more.voice === undefined ? {} : { voice: more.voice }),
       ...(more.history === undefined ? {} : { history: more.history }),
+      ...(more.handshake === undefined ? {} : { handshake: more.handshake }),
       source: SOURCE,
     })
   return { asked, prepare, preparation }
@@ -138,6 +151,27 @@ describe('the fixed request of a live call', () => {
       media: { via: 'link', audio: 'pcm16' },
     })
   })
+
+  it('goes direct by the handshake reference given, when the profile has evidence for that way (C301)', async () => {
+    const prepared = await scene().prepare({ handshake: 'hs-1' })
+    if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared))
+    expect(judgeFixedModelRequest(prepared.ok)).toEqual({ ok: prepared.ok })
+    expect(prepared.ok.media).toEqual({ via: 'direct', handshake: 'hs-1' })
+  })
+
+  it.each([
+    ['direct', goingOnly(['link']), 'hs-1'],
+    ['link', goingOnly(['direct']), undefined],
+  ] as const)(
+    'forms no request %s when the profile has no evidence for that way, before any credential is read (C301)',
+    async (via, source, handshake) => {
+      const { prepare, asked } = scene({ source })
+      expect(await prepare(handshake === undefined ? {} : { handshake })).toEqual({
+        failure: { kind: 'invalid', field: 'media', reason: `no-evidence-for-${via}` },
+      })
+      expect(asked).toEqual([])
+    },
+  )
 
   it('keeps a voice the profile offers, and refuses another before any credential is read', async () => {
     const offered = await scene().prepare({ voice: 'marin' })

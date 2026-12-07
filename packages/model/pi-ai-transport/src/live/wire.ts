@@ -80,6 +80,27 @@ export function startMessage(
   }
 }
 
+const DEVICE_SHUT = Object.freeze({
+  data_channel: Object.freeze({ allowed_client_events: [], allowed_server_events: [] }),
+})
+
+export function directSession(
+  start: Omit<LiveStart, 'audio'>,
+): Readonly<{ ok: Message }> | Readonly<{ failure: string }> {
+  const input = inputOf(start.history)
+  if (input === null) return { failure: 'request.history' }
+  return {
+    ok: {
+      model: start.model,
+      instructions: start.instructions,
+      ...(input.length === 0 ? {} : { input }),
+      ...(start.voice === null ? {} : { audio: { output: { voice: start.voice } } }),
+      delegation: { type: 'client' },
+      client: DEVICE_SHUT,
+    },
+  }
+}
+
 /** The append a command is said as; null when its content is not all text, which no append carries. */
 export function commandMessage(command: LiveCommand, id: ModelOperationId): Message | null {
   const parts: string[] = []
