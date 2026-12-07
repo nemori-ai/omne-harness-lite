@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { ConfigError } from '../src/config-schema.ts'
-import { loadTree } from '../src/plugin-tree.ts'
+import { declaredProfile, loadTree } from '../src/plugin-tree.ts'
 import { rowsFor, rowsOf, rowsOfRole, unitOwnerOf } from '../src/roles.ts'
 import { pluginRows, type PluginRow, type Role } from '../src/types.ts'
 
@@ -35,6 +35,21 @@ describe('the profile of a distribution', () => {
   test('rejects a profile it does not know', () => {
     const error = configError(() => load({ profile: 'cluster', rows: [row('a')] }))
     expect(error.code).toBe('invalid-config')
+  })
+})
+
+describe('the profile a distribution declares, read before the tree is loaded', () => {
+  test('is daemon only when the distribution is an object that names it', () => {
+    expect(declaredProfile({ profile: 'daemon', rows: [] })).toBe('daemon')
+    for (const given of [
+      { rows: [] },
+      { profile: 'single' },
+      { profile: 'other' },
+      null,
+      'daemon',
+      7,
+    ])
+      expect(declaredProfile(given), JSON.stringify(given)).toBe('single')
   })
 })
 
