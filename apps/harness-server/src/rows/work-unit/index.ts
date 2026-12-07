@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { defineEntry } from '@omne-harness/assembly-cordis/cordis'
 import type { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -8,7 +9,8 @@ import { every } from '@omne-harness/time-source'
 import { z } from 'zod'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { runTimeOf } from '../../entry/time.ts'
-import { defineRow } from '../../row.ts'
+import { defineRow, type RowEntry } from '../../row.ts'
+import { monotonicClock } from '../../shutdown.ts'
 import { governanceUnitsKey } from '../governance/index.ts'
 import {
   beatTenantJobs,
@@ -41,12 +43,26 @@ export async function tenantsOf(directory: TenantDomains<unknown>, scanner: unkn
   })
 }
 
+/** The entry of the jobs point: with no generation serving, a contribution joins nothing. */
+function workUnitEntries(): RowEntry[] {
+  return [
+    defineEntry<Pick<TenantJobsService, 'contribute'>>({
+      key: tenantJobsKey,
+      unavailable: { contribute: () => () => undefined },
+      drainTimeoutMs: 10_000,
+      clock: { delay: (ms: number) => monotonicClock.after(ms).promise },
+    }),
+  ]
+}
+
 /** Which process runs the tenant-wide work: the one that holds the tenant unit, and only it. */
 export const workUnitRow = defineRow({
   row: 'work-unit',
   implementation: 'real',
   swap: 'implementation',
   manifest: { provides: [tenantJobsKey], injects: INJECTS, sameProviderGroup: null },
+  contracts: { [tenantJobsKey]: `${tenantJobsKey}/1` },
+  entries: workUnitEntries(),
   lifecycle: { kind: 'none' },
   plugin: {
     name: 'work-unit',

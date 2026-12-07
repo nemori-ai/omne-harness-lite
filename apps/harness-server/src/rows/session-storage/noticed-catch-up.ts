@@ -9,11 +9,7 @@ const domainMark = (
 ) =>
   `${notice.domain.scope.kind}:${notice.domain.scope.kind === 'tenant' ? (notice.domain.scope.tenant ?? '') : '-'}\u0000${notice.domain.transactionDomain}`
 
-/**
- * Runs the round when a tenant-domain commit lands here, however far away it was written.
- * A notice no newer than the last one merged for its domain changes nothing; a resubscription
- * forgets every mark first, because the domains may have changed wholly.
- */
+/** Runs the round when a tenant-domain commit lands here, however far away it was written; a resubscription forgets every mark. */
 export function catchUpOnNotices(
   storage: SqlStorage,
   round: () => void,

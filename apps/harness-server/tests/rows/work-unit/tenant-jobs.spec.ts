@@ -18,6 +18,12 @@ const tenantOf = (value: string): TenantId => {
 const A = tenantOf(tenantText('1'))
 const B = tenantOf(tenantText('2'))
 
+/** A job that records the tenants it starts for. */
+const recordStart = (starts: TenantId[]) => (tenant: TenantId) => {
+  starts.push(tenant)
+  return () => undefined
+}
+
 const job = (
   key: string,
   start: (tenant: TenantId) => () => void = () => () => undefined,
@@ -58,7 +64,7 @@ describe('the beat of the tenant jobs', () => {
   it('starts a job only for the tenants whose unit this process holds', async () => {
     const starts: TenantId[] = []
     const held = ports({
-      jobs: [job('media-sweep', tenant => (void starts.push(tenant), () => undefined))],
+      jobs: [job('media-sweep', recordStart(starts))],
       holds: tenant => (tenant === A ? 'held' : 'elsewhere'),
     })
     const written = await held.beat()
@@ -71,7 +77,7 @@ describe('the beat of the tenant jobs', () => {
   it('starts a job for a held tenant once, however many beats pass', async () => {
     const starts: TenantId[] = []
     const held = ports({
-      jobs: [job('media-sweep', tenant => (void starts.push(tenant), () => undefined))],
+      jobs: [job('media-sweep', recordStart(starts))],
       tenants: [A],
     })
     await held.beat()
@@ -121,7 +127,10 @@ describe('the beat of the tenant jobs', () => {
         job('broken', () => {
           throw new Error('gone')
         }),
-        job('media-sweep', tenant => (void starts.push(tenant), () => undefined)),
+        job('media-sweep', tenant => {
+          starts.push(tenant)
+          return () => undefined
+        }),
       ],
       tenants: [A],
     })
@@ -134,7 +143,7 @@ describe('the beat of the tenant jobs', () => {
   it('starts nothing while the unit gate cannot answer where the unit is', async () => {
     const starts: TenantId[] = []
     const held = ports({
-      jobs: [job('media-sweep', tenant => (void starts.push(tenant), () => undefined))],
+      jobs: [job('media-sweep', recordStart(starts))],
       tenants: [A],
       holds: () => 'unavailable',
     })

@@ -1,4 +1,3 @@
-import type { TenantId } from '@omne-harness/legal-identity'
 import type { Context } from '@deepseek-ai/cordis'
 import { mediaKey } from '@omne-harness/media-cordis-contract/cordis'
 import { z } from 'zod'

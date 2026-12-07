@@ -38,7 +38,7 @@ import { classify } from '../authorization/principals.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import { governanceInstallationPrincipalsKey } from '../../entry/governance-installation-principals.ts'
 import { governanceDirectoryPrincipalsKey } from '../../entry/governance-directory-principals.ts'
-import { releaseOf } from '../../entry/tool-release.ts'
+import { releaseOf, type ToolRelease } from '../../entry/tool-release.ts'
 import { epochMillisOf } from '../../entry/session-clock.ts'
 import { instantTextOf } from '../../entry/time.ts'
 import { categoryGateTemplatesSchema } from '../../entry/category-gates.ts'
@@ -158,6 +158,31 @@ class SessionBackend extends SessionPermissionBackendService {
 }
 
 /** Whether this process runs the tenant-wide work: the process that opened the tenant's governance as its provider. */
+/** Declares the permission point and lays out the Tool asset category this release carries. */
+function installToolCategory(
+  ctx: Context,
+  release: Extract<ToolRelease, { kind: 'trusted' }>,
+): void {
+  ;(ctx.get(dynamisKey) as DynamisService).put([declare(permissionDeclarationsContract)])
+  ctx.assetCategories.contribute(
+    {
+      contract: createToolAssetCategory(release),
+      display: toolCategoryDisplay,
+      effect: toolEffectOf(ctx, releasedNames(release)),
+      portrait: toolPortraitOf(ctx),
+    },
+    toolToolsPoint,
+  )
+  ctx.assetCategories.bring(
+    toolToolsPoint.name,
+    release.manifest.entries.map(entry => ({
+      name: entry.asset.name,
+      item: officialItem('tool', entry.asset.name, entry.asset.adoption.digest),
+      body: toolAssetPublication(entry).pinned.body,
+    })),
+  )
+}
+
 export const governanceUnitsKey = 'governanceUnits'
 
 class GovernanceUnits extends Service {
@@ -228,24 +253,7 @@ export const governanceRow = defineRow({
     const release = releaseOf(ctx)
     const materials = await productionStorageCatalog(async () => release)
     if (release.kind !== 'trusted') throw new Error('governance Tool release unavailable')
-    ;(ctx.get(dynamisKey) as DynamisService).put([declare(permissionDeclarationsContract)])
-    ctx.assetCategories.contribute(
-      {
-        contract: createToolAssetCategory(release),
-        display: toolCategoryDisplay,
-        effect: toolEffectOf(ctx, releasedNames(release)),
-        portrait: toolPortraitOf(ctx),
-      },
-      toolToolsPoint,
-    )
-    ctx.assetCategories.bring(
-      toolToolsPoint.name,
-      release.manifest.entries.map(entry => ({
-        name: entry.asset.name,
-        item: officialItem('tool', entry.asset.name, entry.asset.adoption.digest),
-        body: toolAssetPublication(entry).pinned.body,
-      })),
-    )
+    installToolCategory(ctx, release)
     const categories = ctx.assetCategories.view
     const registry = createSettingsRegistry({ capacity: 1024 })
     ctx.effect(() => () => registry.close(), 'governance.settings-registry.close')

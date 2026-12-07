@@ -133,10 +133,7 @@ const stopOf = async (running: Running, warn: (line: string) => void): Promise<b
   }
 }
 
-/**
- * One beat: every job starts for each tenant this process holds, and stops when the hold ends or the
- * tenant leaves the directory. A job that already runs here is left alone.
- */
+/** One beat: every job starts for each held tenant and stops when the hold ends or the tenant leaves the directory. */
 export async function beatTenantJobs(ports: TenantJobPorts): Promise<TenantJobBeat> {
   const tenants = [...new Set(await ports.tenants())]
   const held: TenantId[] = []
@@ -144,7 +141,7 @@ export async function beatTenantJobs(ports: TenantJobPorts): Promise<TenantJobBe
   const jobs = ports.jobs()
   const wanted = new Set(jobs.flatMap(job => held.map(tenant => markOf(job.key, tenant))))
   let stopped = 0
-  for (const [mark, running] of [...ports.running]) {
+  for (const [mark, running] of ports.running) {
     if (wanted.has(mark)) continue
     ports.running.delete(mark)
     if (await stopOf(running, ports.warn)) stopped += 1
