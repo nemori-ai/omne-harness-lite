@@ -813,6 +813,17 @@ const ON_BACKGROUND = `
       await wait('the call’s output', () => side.innerText.includes('waiting for the next change'))
       await settle()`
 
+/** The side open on 「环」: the loop of this session drawn as a line map (a tab when the side has more than one). */
+const ON_LOOP = `
+      if (bubble() !== null) await closeSide()
+      await rest()
+      await openSide()
+      const side = conversation().querySelector('.omne-session-side')
+      const tab = [...side.querySelectorAll('[data-segment]')].find(item => item.textContent.trim() === '环')
+      if (tab !== undefined && tab.getAttribute('aria-pressed') !== 'true') tab.click()
+      await wait('the loop drawn as a line map', () => side.querySelector('.omne-linemap [role=option]') !== null)
+      await settle()`
+
 const pointerAt = (x, y) => walk =>
   walk.browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
 const shiftKey = type => walk =>
@@ -1363,6 +1374,30 @@ const SCENES = [
     act: `await fresh(); await say(${JSON.stringify(BACKGROUND_ASK)}, '构建在后台跑着')`,
     each: ON_BACKGROUND,
     leave: `await closeSide()`,
+  },
+  {
+    id: 'B10-loop-rest',
+    title: '环：没有工作在进行，画下一次会用的官方环，起点写着等你说话',
+    act: `await openSession('请总结')`,
+    each:
+      ON_LOOP +
+      `
+      await wait('the start waiting for you', () =>
+        conversation().querySelector('.omne-linemap [role=option][data-state=waiting]')?.textContent.includes('等你说话'))`,
+    leave: `await closeSide()`,
+  },
+  {
+    id: 'B11-loop-working',
+    title: '环：一轮在做，模型调用那一站亮着，取输入走过了',
+    act: `await fresh(); await say(${JSON.stringify(SLOW_ASK)}, '先读出旧文件里的每一项')`,
+    each:
+      ON_LOOP +
+      `
+      await wait('a stop standing', () => conversation().querySelector('.omne-linemap [role=option][data-state=doing]') !== null)`,
+    leave: [
+      () => releaseHeld(),
+      `await wait('the held reply to finish', () => transcript().includes('删掉旧文件'))`,
+    ],
   },
   {
     id: 'T1-told',

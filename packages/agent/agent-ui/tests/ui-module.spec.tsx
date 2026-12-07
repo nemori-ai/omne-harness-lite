@@ -67,6 +67,14 @@ it('offers the drawing of a session loop while agent/v1 is on the tree, places n
   expect(providedOn(shell, sessionLoopViewKey)).toBeUndefined()
 })
 
+it('draws nothing for a tenant it cannot read, as the other modules of the side area do', async () => {
+  const { root, shell } = await startShell()
+  await serveProtocol(root, agentProtocol, client)
+  await root.plugin(createAgentUiModule())
+  const view = providedOn(shell, sessionLoopViewKey)!
+  expect(view.draw({ tenant: 'not a tenant', session: 'session-1', ended: false })).toBeNull()
+})
+
 it('offers nothing without agent/v1', async () => {
   const { root, shell } = await startShell()
   await root.plugin(createAgentUiModule())

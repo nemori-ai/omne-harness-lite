@@ -42,14 +42,17 @@ describe('the view of one session loop, every cell of the table', () => {
     ).toEqual(driven('e2', '1'))
   })
 
-  it.each(['not-found', 'denied'] as const)('reads %s: nothing is shown, and why', outcome => {
-    expect(stepLoop(open(driven('e1', '3')), { kind: 'read', answer: { outcome } })).toEqual([
-      { shown: null, link: 'open', problem: outcome },
-      null,
-    ])
-  })
+  it.each([{ outcome: 'not-found', body: {} }, { outcome: 'denied' }] as const)(
+    'reads $outcome: nothing is shown, and why',
+    answer => {
+      expect(stepLoop(open(driven('e1', '3')), { kind: 'read', answer })).toEqual([
+        { shown: null, link: 'open', problem: answer.outcome },
+        null,
+      ])
+    },
+  )
 
-  it.each(['unavailable', 'uncertain', 'basis-unavailable'])(
+  it.each(['unavailable', 'uncertain', 'basis-unavailable', 'protocol-rejected'] as const)(
     'reads %s: what it held stays, marked unreadable',
     outcome => {
       expect(stepLoop(open(idle), { kind: 'read', answer: { outcome } })).toEqual([
@@ -91,25 +94,28 @@ describe('the view of one session loop, every cell of the table', () => {
     ])
   })
 
-  it('hears again once the frames are open, keeping what it showed', () => {
+  it('reads first whenever the frames open, keeping what it showed until the answer comes', () => {
     expect(stepLoop({ ...open(idle), link: 'lost' }, { kind: 'opened' })).toEqual([
       open(idle),
-      null,
+      'read',
     ])
-    expect(stepLoop(UNREAD, { kind: 'opened' })).toEqual([{ ...UNREAD, link: 'open' }, null])
+    expect(stepLoop(UNREAD, { kind: 'opened' })).toEqual([{ ...UNREAD, link: 'open' }, 'read'])
   })
 
   it('loses the frames when they end and opens them again after a while; what it showed stays, as from before', () => {
-    expect(stepLoop(open(driven('e1', '3')), { kind: 'ended', refused: false })).toEqual([
+    expect(stepLoop(open(driven('e1', '3')), { kind: 'ended', refusal: null })).toEqual([
       { shown: driven('e1', '3'), link: 'lost', problem: null },
       'reopen',
     ])
   })
 
-  it('stops for good when the frames are refused: nothing shown, no right to see it', () => {
-    expect(stepLoop(open(driven('e1', '3')), { kind: 'ended', refused: true })).toEqual([
-      { shown: null, link: 'lost', problem: 'denied' },
-      null,
-    ])
-  })
+  it.each(['denied', 'not-found'] as const)(
+    'stops for good when the frames are refused as %s: nothing shown, and why',
+    refusal => {
+      expect(stepLoop(open(driven('e1', '3')), { kind: 'ended', refusal })).toEqual([
+        { shown: null, link: 'lost', problem: refusal },
+        null,
+      ])
+    },
+  )
 })

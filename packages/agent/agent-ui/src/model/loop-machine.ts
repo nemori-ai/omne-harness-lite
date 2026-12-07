@@ -1,6 +1,8 @@
-import type { SessionLoopBody, SessionLoopFrame } from '@omne-harness/agent-protocol'
+import type { AgentProtocol, SessionLoopBody, SessionLoopFrame } from '@omne-harness/agent-protocol'
+import type { AnswerOf, LocalOutcome } from '@omne-harness/sdk/core'
 
-export type LoopProblem = 'not-found' | 'denied' | 'unreadable'
+export type LoopRefusal = 'not-found' | 'denied'
+export type LoopProblem = LoopRefusal | 'unreadable'
 /** What a client knows of the loop of one session: the last body it read or framed, whether it still hears, what went wrong. */
 export type LoopView = Readonly<{
   shown: SessionLoopBody | null
@@ -8,16 +10,13 @@ export type LoopView = Readonly<{
   problem: LoopProblem | null
 }>
 
-export type LoopRead =
-  | Readonly<{ outcome: 'succeeded'; body: SessionLoopBody }>
-  | Readonly<{ outcome: 'not-found' | 'denied' }>
-  | Readonly<{ outcome: string }>
+export type LoopRead = AnswerOf<AgentProtocol['operations']['read-session-loop']> | LocalOutcome
 
 export type LoopEvent =
   | Readonly<{ kind: 'read'; answer: LoopRead }>
   | Readonly<{ kind: 'frame'; frame: SessionLoopFrame }>
   | Readonly<{ kind: 'opened' }>
-  | Readonly<{ kind: 'ended'; refused: boolean }>
+  | Readonly<{ kind: 'ended'; refusal: LoopRefusal | null }>
 
 /** What the driver is to do after a step: read again, open the frames again after a while, or nothing. */
 export type LoopEffect = 'read' | 'reopen' | null
@@ -29,7 +28,7 @@ const later = (one: string, other: string): boolean => BigInt(one) > BigInt(othe
 function read(view: LoopView, answer: LoopRead): LoopView {
   if (answer.outcome === 'not-found' || answer.outcome === 'denied')
     return { ...view, shown: null, problem: answer.outcome }
-  if (!('body' in answer)) return { ...view, problem: 'unreadable' }
+  if (answer.outcome !== 'succeeded') return { ...view, problem: 'unreadable' }
   const { shown } = view
   const { body } = answer
   const newer =
@@ -61,10 +60,10 @@ export function stepLoop(view: LoopView, event: LoopEvent): readonly [LoopView, 
     case 'frame':
       return framed(view, event.frame)
     case 'opened':
-      return [{ ...view, link: 'open' }, null]
+      return [{ ...view, link: 'open' }, 'read']
     case 'ended':
-      return event.refused
-        ? [{ ...view, link: 'lost', problem: 'denied', shown: null }, null]
-        : [{ ...view, link: 'lost' }, 'reopen']
+      return event.refusal === null
+        ? [{ ...view, link: 'lost' }, 'reopen']
+        : [{ ...view, link: 'lost', problem: event.refusal, shown: null }, null]
   }
 }

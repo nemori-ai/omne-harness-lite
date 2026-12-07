@@ -1,17 +1,32 @@
-import type { AgentProtocol, SessionLoopFrame } from '@omne-harness/agent-protocol'
+import type { AgentProtocol } from '@omne-harness/agent-protocol'
 import { defaultBackoff } from '@omne-harness/client-assembly'
-import type { ClientOf } from '@omne-harness/sdk/core'
-import { stepLoop, UNREAD, type LoopEvent, type LoopRead, type LoopView } from './loop-machine.ts'
+import type { TenantId } from '@omne-harness/public-contract'
+import type { ClientOf, ObservationEnd } from '@omne-harness/sdk/core'
+import {
+  stepLoop,
+  UNREAD,
+  type LoopEvent,
+  type LoopRead,
+  type LoopRefusal,
+  type LoopView,
+} from './loop-machine.ts'
 
 export type AgentClient = ClientOf<AgentProtocol>
+type FramesEnd = ObservationEnd<AgentProtocol['observations']['observe-session-loop']>
 type Schedule = (ms: number, run: () => void) => () => void
 
 export type LoopDriverDeps = Readonly<{
   client: AgentClient
-  tenant: string
+  tenant: TenantId
   session: string
   schedule?: Schedule
 }>
+
+function refusalOf(end: FramesEnd): LoopRefusal | null {
+  if (end.kind === 'refused')
+    return end.outcome === 'denied' || end.outcome === 'not-found' ? end.outcome : null
+  return end.kind === 'ended' && end.reason === 'denied' ? 'denied' : null
+}
 
 const timeout: Schedule = (ms, run) => {
   const handle = setTimeout(run, ms)
@@ -59,7 +74,7 @@ export class LoopDriver {
     const { client, tenant, session } = this.#deps
     let answer: LoopRead
     try {
-      answer = (await client['read-session-loop']({ tenant, session } as never)) as LoopRead
+      answer = await client['read-session-loop']({ tenant, session })
     } catch {
       answer = { outcome: 'uncertain' }
     }
@@ -74,23 +89,24 @@ export class LoopDriver {
 
   async #follow(controller: AbortController): Promise<void> {
     const { client, tenant, session } = this.#deps
-    const frames = client.observe['observe-session-loop']({ tenant, session } as never, {
-      signal: controller.signal,
-    })
+    const frames = client.observe['observe-session-loop'](
+      { tenant, session },
+      { signal: controller.signal },
+    )
     this.dispatch({ kind: 'opened' })
     try {
       for (;;) {
         const next = await frames.next()
         if (controller.signal.aborted) return
         if (next.done === true) {
-          this.dispatch({ kind: 'ended', refused: next.value.kind === 'refused' })
+          this.dispatch({ kind: 'ended', refusal: refusalOf(next.value) })
           return
         }
         this.#attempt = 0
-        this.dispatch({ kind: 'frame', frame: next.value as SessionLoopFrame })
+        this.dispatch({ kind: 'frame', frame: next.value })
       }
     } catch {
-      if (!controller.signal.aborted) this.dispatch({ kind: 'ended', refused: false })
+      if (!controller.signal.aborted) this.dispatch({ kind: 'ended', refusal: null })
     }
   }
 
