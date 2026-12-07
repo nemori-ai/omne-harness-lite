@@ -194,6 +194,7 @@ export type RoutedInput =
       source: InputSourceName
       wake?: boolean
       afterRun?: true
+      said?: unknown
     }>
   | Readonly<{
       kind: 'card-decision'

@@ -146,7 +146,10 @@
 - `IntakeTerms` · `input-sources.d.ts`
 - `IntakeVerdict` · `before-intake.d.ts`
 - `LOOP_SELECTION_BLOCK` · `loop-selection.d.ts`
+- `LiveFold` · `live-fold.d.ts`
+- `LiveFrameFact` · `live-fold.d.ts`
 - `LoopSelectionBlock` · `loop-selection.d.ts`
+- `MAX_INPUT_SAID_BYTES` · `decide-intake.d.ts`
 - `MAX_SESSION_DEPTH` · `standing.d.ts`
 - `ModelViewBasis` · `faces.d.ts`
 - `ModelViewRead` · `faces.d.ts`
@@ -407,6 +410,7 @@
 - `expectedHolds` · `judgments.d.ts`
 - `expectedRevision` · `judgments.d.ts`
 - `foldInputFate` · `input-fate.d.ts`
+- `foldLive` · `live-fold.d.ts`
 - `forkPointAtEnd` · `fork-settled.d.ts`
 - `forkPointBefore` · `fork.d.ts`
 - `forkPointText` · `fork.d.ts`
@@ -818,6 +822,7 @@ import type { HistoryEntry, SessionFailure } from './faces.ts';
 import type { ConsumptionId, InputId } from './identity.ts';
 import type { SessionEntriesInterpretation } from './interpretation-values.ts';
 import { type Decision, type EncodedEntry } from './judgments.ts';
+import type { LiveFrameFact } from './live-fold.ts';
 import type { BackgroundDisposition, ControlProgress, ProducerRef, RoutedInput, WorkSnapshot } from './values.ts';
 import { type AdmittedSource, type IntakeTerms } from './input-sources.ts';
 export declare const BACKGROUND_OUTCOME_EVIDENCE_OWNER = "background-tool-execution";
@@ -867,7 +872,10 @@ export type CameOutcome = Readonly<{
     awaitedBy?: string;
 }>;
 export declare function judgeBackgroundOutcome(snapshot: WorkSnapshot, consumption: ConsumptionId, came?: CameOutcome): BackgroundOutcomeJudgment;
-export declare function reminderEntries(snapshot: WorkSnapshot, input: Ordinary, source: AdmittedSource, origin: HistoryEntry['origin'], said?: unknown): readonly EncodedEntry[];
+export declare function reminderEntries(snapshot: WorkSnapshot, input: Ordinary, source: AdmittedSource, origin: HistoryEntry['origin'], carried?: Readonly<{
+    said?: unknown;
+    frame?: LiveFrameFact;
+}>): readonly EncodedEntry[];
 export declare const noTerms: (what: string) => Extract<SessionFailure, {
     kind: 'unavailable';
 }>;
@@ -1413,6 +1421,7 @@ import type { RoutedInput } from './values.ts';
 type Ordinary = Extract<RoutedInput, {
     kind: 'ordinary';
 }>;
+export declare const MAX_INPUT_SAID_BYTES = 1048576;
 type Admitted = Readonly<{
     source: AdmittedSource;
 }>;
@@ -1647,6 +1656,7 @@ import type { SessionCallRegistration, SessionCallWait } from './call-values.ts'
 import type { SessionEntriesChannel } from './interpretation-values.ts';
 import type { BackgroundCallLabel, BackgroundCallSource } from './background-calls.ts';
 import type { AuthorizationExpression } from './authorizations.ts';
+import type { LiveFrameFact } from './live-fold.ts';
 export declare const SESSION_INTERPRETER: Adoption;
 export declare function readsSessionInterpreter(schema: Adoption): boolean;
 export type InitializationItem = Omit<Extract<RecoveryTask, {
@@ -1734,6 +1744,7 @@ export type SessionEntry = Readonly<{
     origin: DurableEvidence;
     source: AdmittedSource;
     said?: unknown;
+    frame?: LiveFrameFact;
     after?: true;
 }> | Readonly<{
     kind: 'intake.handed-over';
@@ -2877,6 +2888,7 @@ export { EMPTY_AUTHORIZATIONS, incompleteAuthorization, onceAuthorizationOf, red
 export { batchCallKeys, reduce } from './reduce.ts';
 export { consumptionIdOf } from './decide-results.ts';
 export { judgeSourceReach, type SourceReach, type SourceReachQuestion } from './source-reach.ts';
+export { foldLive, type LiveFold, type LiveFrameFact } from './live-fold.ts';
 export { decideCompactionCommit, projectCompactionCommit, type CompactionCommitState, } from './compaction-commit.ts';
 export { expandHistoryEntries, SESSION_ENTRY_KINDS } from './entries.ts';
 export { CONTEXT_SCOPE_KINDS, contextScopeOf, contextScopesOf, type SessionContextScope, } from './context-scopes.ts';
@@ -2906,6 +2918,7 @@ export type { SessionWorkEntryIndex, SessionCallEntryReferences, SessionControlE
 export { mutationAccessRequest, readAccessRequest, type SessionAccessCheck, type SessionAccessDecision, type SessionAccessOperation, type SessionAccessRequest, type SessionAccessTarget, type SessionCheckedAccess, type SessionDelegatedTransactions, type SessionReadAccessOperation, } from './access.ts';
 export { DEFAULT_SESSION_INTAKE_LIMITS, sessionIntakeLimits, sessionInputBytes, judgeSessionIntake, pendingIntakeCount, inputsToDeliver, runStartInputs, wakingInputs, heldBack, } from './intake.ts';
 export { deliveryReads } from './decide-delivery.ts';
+export { MAX_INPUT_SAID_BYTES } from './decide-intake.ts';
 export { archiveCollapse, backgroundCalls, controlAnswer, controlRoutes, type ArchiveCollapse, type ControlRoutes, type DirectCallControl, } from './call-control.ts';
 export { backgroundInputId, judgeBackgroundOutcome, type BackgroundOutcomeJudgment, } from './background-outcome.ts';
 export type { SessionIntakeLimits } from './intake.ts';
@@ -3141,7 +3154,7 @@ export type InputSourceRegistry = InputSources & Readonly<{
 }>;
 export declare function checkedDeclaration(declaration: InputSourceDeclaration): InputSourceDeclaration;
 export declare function createInputSourceRegistry(): InputSourceRegistry;
-export type DerivedInputKind = 'background-outcome' | 'background-stop' | 'live-call';
+export type DerivedInputKind = 'background-outcome' | 'background-stop' | 'live-call' | 'live-trace';
 export type DerivedAdmission = Readonly<{
     declaration: InputSourceDeclaration;
     subject: IntakeSubject;
@@ -3291,6 +3304,7 @@ import type { ProducerFact } from './faces.ts';
 import type { ProducerRef } from './values.ts';
 import type { BackgroundCallLabel, BackgroundCallSource } from './background-calls.ts';
 import type { SessionLogObservation } from './projection.ts';
+import type { LiveFrameFact } from './live-fold.ts';
 export type SessionEntriesChannel = 'model-received' | 'tool-received';
 export type SessionEntriesBoundary = Readonly<{
     execution: string;
@@ -3320,6 +3334,7 @@ export type SessionEntriesInterpretation = Extract<ProducerFact, {
     producer: ProducerRef;
     at: string;
     said: unknown;
+    frame: LiveFrameFact;
     reminder: Message;
     source: DurableEvidence;
 }> | Readonly<{
@@ -3609,6 +3624,45 @@ export declare function resolveOperation(record: OperationRecord | null, operati
 export type { GuardCommand, SessionCommand };
 export declare const cancelEstablished: (snapshot: Pick<WorkSnapshot, 'controls'>, run: string) => boolean;
 export declare function reloadRefusal(snapshot: Pick<WorkSnapshot, 'controls' | 'frozen' | 'run' | 'revision'>, run: string, expected: SessionRevision): SessionFailure | null;
+```
+
+## 声明文件 `live-fold.d.ts`
+
+```ts
+import type { SystemReminderMessage } from '@omne-harness/message';
+export type LiveFrameFact = Readonly<{
+    call: string;
+    kind: 'transcript';
+    seq: number;
+    who: 'caller' | 'model';
+    text: string;
+    startMs?: number;
+    endMs?: number;
+}> | Readonly<{
+    call: string;
+    kind: 'gap';
+    from: number;
+    to: number;
+}> | Readonly<{
+    call: string;
+    kind: 'started' | 'delegation' | 'asleep' | 'awake' | 'command';
+    seq: number;
+}> | Readonly<{
+    call: string;
+    kind: 'ended';
+}>;
+type Folded = Extract<LiveFrameFact, {
+    kind: 'transcript' | 'gap';
+}>;
+export type LiveFold = Readonly<{
+    call: string;
+    first: number;
+    last: number;
+    message: SystemReminderMessage;
+}>;
+export declare const foldsInto: (frame: LiveFrameFact) => frame is Folded;
+export declare function foldLive(frames: readonly LiveFrameFact[]): readonly LiveFold[];
+export {};
 ```
 
 ## 声明文件 `live-heard.d.ts`
@@ -4551,8 +4605,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:75f831a47b6cc9aa1999d4d7f8277b2333bec9cd610376daf86e220dc9d25783";
-export declare const SESSION_RELEASE_DIGEST = "sha256:75f831a47b6cc9aa1999d4d7f8277b2333bec9cd610376daf86e220dc9d25783";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:d83fcf700a19e26cea4371d36bc6a2c4d692cc9d4dee01cb75acf53d8b2cb041";
+export declare const SESSION_RELEASE_DIGEST = "sha256:d83fcf700a19e26cea4371d36bc6a2c4d692cc9d4dee01cb75acf53d8b2cb041";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -4664,7 +4718,7 @@ export type SourceReachQuestion = Readonly<{
     modelEntriesThrough: string;
     named: readonly string[];
     background: InputSourceName;
-    live: InputSourceName | null;
+    live: readonly InputSourceName[];
 }>;
 export declare function judgeSourceReach(question: SourceReachQuestion): SourceReach;
 ```
@@ -5220,6 +5274,7 @@ export declare const TESTING_SOURCES: Readonly<{
     outcome: InputSourceName;
     stop: InputSourceName;
     live: InputSourceName;
+    trace: InputSourceName;
 }>;
 export declare const TESTING_DECLARATIONS: readonly InputSourceDeclaration[];
 export declare function testingInputSources(): InputSourceRegistry;
@@ -5496,6 +5551,10 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
             run: RunId | null;
         }>[];
         deliveredTail?: readonly InputId[];
+        liveFrames?: readonly Readonly<{
+            input: InputId;
+            frame: import("./live-fold.ts").LiveFrameFact;
+        }>[];
         releasedScopes?: readonly Readonly<{
             task: SessionOperationId;
             scope: string;
@@ -5708,6 +5767,7 @@ import type { SessionCallRecord, SessionCallWait } from './call-values.ts';
 import type { SessionEntriesProgress } from './interpretation-values.ts';
 import type { Adoption, AdvanceRef, AttemptId, ConsumerRef, ConsumptionId, DurableEvidence, InitialBatch, InputId, ResidentKey, BatchId, RunId, SessionId, SessionOperationId, SessionRevision } from './identity.ts';
 import type { InputSourceName } from './input-sources.ts';
+import type { LiveFrameFact } from './live-fold.ts';
 export type ResidentTool = Readonly<{
     capability: string;
     version: string;
@@ -5898,6 +5958,7 @@ export type RoutedInput = Readonly<{
     source: InputSourceName;
     wake?: boolean;
     afterRun?: true;
+    said?: unknown;
 }> | Readonly<{
     kind: 'card-decision';
     card: DurableEvidence;
@@ -6293,6 +6354,10 @@ export type WorkSnapshot = Readonly<{
         run: RunId | null;
     }>[];
     deliveredTail?: readonly InputId[];
+    liveFrames?: readonly Readonly<{
+        input: InputId;
+        frame: LiveFrameFact;
+    }>[];
     releasedScopes?: readonly Readonly<{
         task: SessionOperationId;
         scope: string;

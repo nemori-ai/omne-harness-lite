@@ -50,7 +50,7 @@ describe('what a live call said, given with each of its inputs (C216)', () => {
     event: { t: 'asleep', on: true },
   }
 
-  it('gives an input of either live source what its call said, and reads no said of another source', () => {
+  it('gives an input of either live source what its call said as live, and another input its said as said', () => {
     const TRACE = 'session.live-trace'
     const admitted = new Map([
       ['input-1', { source: LIVE, said }],
@@ -61,10 +61,27 @@ describe('what a live call said, given with each of its inputs (C216)', () => {
     const inputs = [input('input-1'), input('input-2'), input('input-3'), input('input-4')]
     expect(ok(provenanceOf(inputs, admitted, undefined, [LIVE, TRACE]))).toEqual([
       { source: LIVE, live: said },
-      { source: 'test.person' },
+      { source: 'test.person', said },
       { source: LIVE },
       { source: TRACE, live: said },
     ])
+  })
+
+  it('gives what a dispatch said of its message field by field, and nothing to an input that said nothing', () => {
+    const message = { from: 'sess-a', agent: 'researcher', relation: 'child', text: 'found it' }
+    const admitted = new Map([
+      ['input-1', { source: 'dispatch.message', said: message }],
+      ['input-2', { source: 'dispatch.message' }],
+    ])
+    const inputs = [input('input-1'), input('input-2')]
+    expect(ok(provenanceOf(inputs, admitted, undefined, [LIVE]))).toEqual([
+      { source: 'dispatch.message', said: message },
+      { source: 'dispatch.message' },
+    ])
+    const bad = new Map([['input-1', { source: 'dispatch.message', said: { n: Number.NaN } }]])
+    expect(provenanceOf([input('input-1')], bad, undefined, [LIVE])).toMatchObject({
+      failure: { kind: 'unavailable', diagnostic: 'what the producer said of input-1 is not data' },
+    })
   })
 
   it('does not hand on what is not data: the batch is unavailable', () => {

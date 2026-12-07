@@ -585,6 +585,7 @@ describe('the one report and its one place (DP-01, DP-02, DP-03)', () => {
         source: 'dispatch.report',
         text: 'late report',
         from: { session: dispatch.session, agent: 'helper' },
+        dispatch: dispatch.id,
       },
     ])
     expect(w.waits.answers.size).toBe(0)

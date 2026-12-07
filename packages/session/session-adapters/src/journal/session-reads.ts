@@ -38,7 +38,7 @@ export const unreadable = (diagnostic: string): Failure => ({
 /** What an input was admitted by: the source, and what its producer said of it when it said anything. */
 export type Admitted = Readonly<{ source: string; said?: unknown }>
 
-/** Each input with its source; a background outcome also names the call and how it ended, a live one what the call said. */
+/** Each input with its source; a background outcome also names the call and how it ended; what a producer said comes as live for a live call, as said for the rest. */
 export function provenanceOf(
   inputs: readonly AcceptedInput[],
   admitted: ReadonlyMap<string, Admitted>,
@@ -55,12 +55,16 @@ export function provenanceOf(
       call?.ended === undefined
         ? {}
         : { background: { call: call.producer.call, ended: call.ended } }
-    if (!live.includes(source) || said === undefined) {
+    if (said === undefined) {
       provenance.push({ source, ...background })
       continue
     }
-    if (!isLoopData(said)) return fail(unreadable(`what the call said of ${id} is not data`))
-    provenance.push({ source, ...background, live: said })
+    const of = live.includes(source) ? 'live' : 'said'
+    if (!isLoopData(said)) {
+      const who = of === 'live' ? 'the call' : 'the producer'
+      return fail(unreadable(`what ${who} said of ${id} is not data`))
+    }
+    provenance.push({ source, ...background, [of]: said })
   }
   return succeed(provenance)
 }

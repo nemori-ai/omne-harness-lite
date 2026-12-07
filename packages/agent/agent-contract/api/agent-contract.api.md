@@ -2357,6 +2357,7 @@ export type InputProvenance = Readonly<{
         ended: string;
     }>;
     live?: LoopData;
+    said?: LoopData;
 }>;
 export type SourceReachAnswer = 'unreachable' | 'waiting';
 export interface AgentJournalReading<P> {
@@ -2548,7 +2549,7 @@ export type LoopAct = Readonly<{
 ```ts
 import { type LoopNodeCatalog } from './loop-catalog.ts';
 export declare const LOOP_NODE_SUMMARIES: {
-    readonly take: 'Takes the inputs that wait for the run. answer.inputs lists each input with id, text and source, and with background, live or media when it came from them. Without wait, it takes what is there at once, even nothing. With wait true, it waits for a person. With wait a list of sources, it waits for an input from one of them. most limits how many it takes.';
+    readonly take: 'Takes the inputs that wait for the run. answer.inputs lists each input with id, text and source, and with background, live or media when it came from them, and with said when its producer said it as data. Without wait, it takes what is there at once, even nothing. With wait true, it waits for a person. With wait a list of sources, it waits for an input from one of them. most limits how many it takes.';
     readonly model: 'Asks the model of the session with the conversation so far. On reply, answer has text and actions, each action with id, name and arguments. On the other outcomes, answer has text.';
     readonly act: 'Does the actions of one reply, given by their ids. answer.outcomes has one item for each action, with id, kind, ok, text and data.';
     readonly compact: 'Compacts the conversation of the session.';

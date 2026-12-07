@@ -405,6 +405,7 @@ export {
   heldBack,
 } from './intake.ts'
 export { deliveryReads } from './decide-delivery.ts'
+export { MAX_INPUT_SAID_BYTES } from './decide-intake.ts'
 export {
   archiveCollapse,
   backgroundCalls,

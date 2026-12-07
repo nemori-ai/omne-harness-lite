@@ -32,6 +32,15 @@ export function instructionText(work: Work): string {
 
 type From = Readonly<{ session: SessionRef; agent: string | null }>
 
+/** What a message or a report says as data: who sent it, what that session is to the receiver, its text. */
+export type Said = Readonly<{
+  from: SessionRef
+  agent: string
+  relation: RelationToReference | 'unknown'
+  text: string
+  dispatch?: string
+}>
+
 /** The report of a dispatch, put into the dispatching session after its call stopped waiting. */
 export function reportText(from: From, text: string): string {
   return [
@@ -83,6 +92,7 @@ export function reminderInput(
   input: InputId,
   text: string,
   media: readonly ContentRef[] = [],
+  said?: Said,
 ): Ordinary {
   const id = createHash('sha256').update(`dispatch-session/1:message/${input}`).digest('hex')
   const message = {
@@ -104,5 +114,6 @@ export function reminderInput(
       digest: `sha256:${id}`,
     },
     source: DISPATCH_SOURCES[source],
+    ...(said === undefined ? {} : { said }),
   }
 }

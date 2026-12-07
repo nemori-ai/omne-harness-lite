@@ -108,7 +108,7 @@ describe('the sources of a batch, read from the store (AG-61)', () => {
         kind === 'live-call' ? null : all.admission(kind),
     }
     expect(ok(await reads(storage, {}, withdrawn).provenance([input('input-2')]))).toEqual([
-      { source: LIVE },
+      { source: LIVE, said: { seq: 1 } },
     ])
   })
 

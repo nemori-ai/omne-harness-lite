@@ -54,6 +54,7 @@ export type InputToSend = Readonly<{
   text: string
   from: Readonly<{ session: SessionRef; agent: string | null }>
   media?: readonly ContentRef[]
+  dispatch?: DispatchId
 }>
 
 export type SendAnswer =
