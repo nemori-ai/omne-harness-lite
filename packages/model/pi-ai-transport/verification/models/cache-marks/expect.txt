@@ -1,0 +1,10 @@
+positive.cfg pass
+positive-short.cfg pass
+positive-three-slots.cfg pass
+bad-no-guard.cfg ReadsTheBest
+bad-guard-too-wide.cfg ReadsTheBest
+bad-no-anchor.cfg ReadsTheBest
+bad-no-system-mark.cfg StaticSurvives
+bad-no-tools-mark.cfg ToolsSurvive
+bad-no-priority.cfg MarksLegal
+bad-env-no-inner-renew.cfg ToolsSurvive
