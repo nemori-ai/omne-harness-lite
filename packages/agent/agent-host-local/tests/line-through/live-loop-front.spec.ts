@@ -181,6 +181,7 @@ describe('the official loop live, the front of a call (C205)', () => {
     restored.resolve()
     await ended(front)
     expect(saysAsked(front.landed)).toEqual([])
+    expect(outcomes(front)).toEqual(['completed'])
   })
 
   it('IntakeOnlyInCall: an entry of an input source after the call ended is not said into any call', async () => {
@@ -194,6 +195,7 @@ describe('the official loop live, the front of a call (C205)', () => {
     restored.resolve()
     await ended(front)
     expect(saysAsked(front.landed)).toEqual([])
+    expect(outcomes(front)).toEqual(['completed'])
   })
 
   // Session takes no media block no processor measured, so the entry here is words only; the graph's own test

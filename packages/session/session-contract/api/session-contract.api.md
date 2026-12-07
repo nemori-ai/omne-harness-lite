@@ -4605,8 +4605,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:d83fcf700a19e26cea4371d36bc6a2c4d692cc9d4dee01cb75acf53d8b2cb041";
-export declare const SESSION_RELEASE_DIGEST = "sha256:d83fcf700a19e26cea4371d36bc6a2c4d692cc9d4dee01cb75acf53d8b2cb041";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:02decdbd00b04427658ed5b28d0ec69867a956518ed38dd1fd491dd2ddc123d6";
+export declare const SESSION_RELEASE_DIGEST = "sha256:02decdbd00b04427658ed5b28d0ec69867a956518ed38dd1fd491dd2ddc123d6";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5904,6 +5904,7 @@ export type RunState = Readonly<{
     ordinal: string;
     execution: ExecutionRef;
     revision: SessionRevision;
+    loop?: string | null;
 }> | Readonly<{
     kind: 'terminal';
     terminal: RunTerminal;
