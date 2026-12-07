@@ -630,7 +630,7 @@ export function messagesJson(
   target: CacheTarget | null,
 ): JsonValue {
   const cache =
-    wire.cache.kind === 'last-message'
+    wire.cache.kind === 'explicit'
       ? object({ type: text('ephemeral'), ttl: text(wire.cache.ttl) })
       : object({})
   return list(

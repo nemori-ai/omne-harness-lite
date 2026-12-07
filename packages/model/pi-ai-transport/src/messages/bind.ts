@@ -36,7 +36,9 @@ export type MessagesBindingInput = Readonly<{
   limits: MessagesLimits
   /** The byte limit of one image of this profile; absent, images have none. */
   imageBytes?: number
+  /** What the profile declares of one whole request; absent, the deployment default or no limit applies. */
   requestBytes?: number
+  imageCount?: number
   release(): Promise<void>
 }>
 
@@ -110,7 +112,9 @@ export function bindMessages(input: MessagesBindingInput): PiChatBinding {
     toolArguments: Object.freeze({ ...input.limits.toolArguments }),
     maxReasoningText: input.limits.maxReasoningText,
   })
+  const mediaLimits = wireLimits(record.wire, { image: input.imageBytes })
   const context: MessagesContext = {
+    images: { limits: mediaLimits, most: input.imageCount },
     record,
     meter,
     supplier,
@@ -121,8 +125,9 @@ export function bindMessages(input: MessagesBindingInput): PiChatBinding {
   return Object.freeze({
     supplier,
     adoption,
-    mediaLimits: wireLimits(record.wire, { image: input.imageBytes }),
+    mediaLimits,
     ...(input.requestBytes === undefined ? {} : { requestBytes: input.requestBytes }),
+    ...(input.imageCount === undefined ? {} : { imageCount: input.imageCount }),
     counting: meter.instance.basis,
     rules: Object.freeze({
       plan: (planInput: Parameters<typeof planMessages>[1]) => planMessages(context, planInput),

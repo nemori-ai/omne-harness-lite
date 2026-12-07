@@ -19,7 +19,7 @@ import {
   officialLiveProfilesOf,
   officialProfilesOf,
   optionalImageBytes,
-  optionalRequestBytes,
+  requestLimitsOf,
   str,
   tileImageTokens,
   type GatewayFamilyConfig,
@@ -218,25 +218,30 @@ describe('limits', () => {
     expect(byteLimitOf(kitRecord(), 'voice-bytes')).toBeUndefined()
   })
 
-  it('reads the whole request byte limit a profile declares, and refuses one that is no size', () => {
-    expect(optionalRequestBytes(kitRecord())).toEqual({})
-    const declared = [
-      { metric: 'request-bytes', provided: '10485760', upstream: { kind: 'unknown' as const } },
-    ]
-    expect(optionalRequestBytes(kitRecord({ profile: { ...PROFILE, limits: declared } }))).toEqual({
+  it('reads the limits a profile declares on one whole request, and refuses one that is no amount', () => {
+    const limit = (metric: 'request-bytes' | 'image-count', provided: string) => ({
+      metric,
+      provided,
+      upstream: { kind: 'unknown' as const },
+    })
+    const declaring = (...limits: ReturnType<typeof limit>[]) =>
+      kitRecord({ profile: { ...PROFILE, limits } })
+    expect(requestLimitsOf(kitRecord())).toStrictEqual({})
+    expect(requestLimitsOf(declaring(limit('request-bytes', '10485760')))).toStrictEqual({
       requestBytes: 10_485_760,
     })
-    for (const provided of ['0', '-1', '1.5', 'x', ''])
-      expect(() =>
-        optionalRequestBytes(
-          kitRecord({
-            profile: {
-              ...PROFILE,
-              limits: [{ ...declared[0], provided }],
-            },
-          }),
-        ),
-      ).toThrow('invalid request byte limit')
+    expect(requestLimitsOf(declaring(limit('image-count', '30')))).toStrictEqual({ imageCount: 30 })
+    expect(
+      requestLimitsOf(declaring(limit('image-count', '30'), limit('request-bytes', '31000000'))),
+    ).toStrictEqual({ requestBytes: 31_000_000, imageCount: 30 })
+    for (const provided of ['0', '-1', '1.5', 'x', '']) {
+      expect(() => requestLimitsOf(declaring(limit('request-bytes', provided)))).toThrow(
+        'invalid request-bytes limit',
+      )
+      expect(() => requestLimitsOf(declaring(limit('image-count', provided)))).toThrow(
+        'invalid image-count limit',
+      )
+    }
   })
 
   it('takes images only when wire, profile, limit and meter rule all agree', () => {

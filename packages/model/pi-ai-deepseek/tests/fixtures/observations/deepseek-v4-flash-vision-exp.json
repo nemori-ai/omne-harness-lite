@@ -1058,6 +1058,25 @@
         "reasoning.text:unknown"
       ],
       "answer": "Left color: Red\nRight color: Blue"
+    },
+    "images-30": {
+      "status": 200,
+      "requestSha256": "b177fa4133d281f750320c93e54993fed1aa79169b08065cd1542b336fb1b6e4",
+      "responseSha256": "8a248611ca4e3a3d410594a23c81857dc69d8050bd90b05003398adaa0ba21f8",
+      "requestBytes": 8032,
+      "images": 30,
+      "imageBase64Bytes": 5280,
+      "requestId": "gen-1796649699-UEEhK4iaiErODA6OrC7G",
+      "provider": "DeepInfra"
+    },
+    "images-31": {
+      "status": 404,
+      "requestSha256": "cf0202aa3903870f31a0df78caeb290895652c89fc428be964392d54431b308f",
+      "responseSha256": "518ed19e28b29cee8afa9e07b83a82026e360399277f5907da474578a65a5087",
+      "requestBytes": 8290,
+      "images": 31,
+      "imageBase64Bytes": 5456,
+      "error": "No endpoints found that accept 31 input images in one request"
     }
   },
   "coldCalibration": {

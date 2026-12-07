@@ -2305,6 +2305,25 @@
         },
         "cost": "0.001542"
       }
+    },
+    "body-31.3mb": {
+      "status": 200,
+      "requestSha256": "0d1a45cb42ea1ffdd898bad41764d9204ba124921b96aa4ae134d1046dd897b2",
+      "responseSha256": "18dd286b4b0d1f39f8599f7cc59d2196ac3d6a3c7b6a6279dd837de40afe9e2f",
+      "requestBytes": 31287624,
+      "images": 9,
+      "imageBase64Bytes": 31286604,
+      "requestId": "gen-1796649817-VK1aayKkqK0V4QGQxhUr",
+      "provider": "Google"
+    },
+    "body-31.6mb": {
+      "status": 413,
+      "requestSha256": "5b7a299522e008aebb2116cd264fc47d85e81742ce9acea99d26d731ae27e147",
+      "responseSha256": "10f761aa143f2fc61d60ec83611406beea10f688bca876f64ad3a039c06d0e53",
+      "requestBytes": 31589832,
+      "images": 9,
+      "imageBase64Bytes": 31588812,
+      "error": "Downloaded image content cannot exceed 30MB"
     }
   }
 }

@@ -27,8 +27,11 @@ import {
   MEDIA_OMITTED_TEXT,
   base64Bytes,
   cutOf,
-  cutSpacing,
   imageBudget,
+  imageRoom,
+  imagesOverCount,
+  sharedLine,
+  type ImageLimit,
   referenceKey,
 } from './media-fit.ts'
 import type { SendEnd } from './termination.ts'
@@ -148,7 +151,9 @@ function imageReader(
   }
 }
 
-async function cutUnder(
+/** The first image whose bytes, with those of every newer one, the request takes; none before `from` is read. */
+async function fittingFrom(
+  from: number,
   limit: number,
   input: Readonly<{
     send: PiRequestSend
@@ -163,17 +168,35 @@ async function cutUnder(
   if ('failure' in bare) return { failure: bare.failure }
   const budget = imageBudget(limit, serializeBody(bare.ok.body).byteLength)
   let kept = 0
-  let needed = images.length
-  for (const [index, image] of [...images.entries()].reverse()) {
+  let fitting = images.length
+  for (const [index, image] of [...images.entries()].slice(from).reverse()) {
     const one = await readImage(image)
     if (!('ok' in one)) return one
     kept += IMAGE_PART_OVERHEAD_BYTES + base64Bytes(one.ok.bytes.byteLength)
     if (kept > budget) break
-    needed = index
+    fitting = index
   }
-  return {
-    ok: cutOf({ weights: images.map(image => image.weight), spacing: cutSpacing(limit), needed }),
-  }
+  return { ok: fitting }
+}
+
+/** Where the kept images begin: at a cut place, with no more images than the model takes and no more bytes than fit. */
+async function cutFor(
+  limit: number | undefined,
+  input: Parameters<typeof fittingFrom>[2],
+): Promise<Outcome<number, MaterializeFailure>> {
+  const { images, imageCount } = input.send
+  const limits: readonly ImageLimit[] = [
+    ...(imageCount === undefined ? [] : [{ takes: images.map(() => 1), most: imageCount }]),
+    ...(limit === undefined
+      ? []
+      : [{ takes: images.map(image => image.weight), most: imageRoom(limit) }]),
+  ]
+  const line = sharedLine(limits)
+  const counted = cutOf({ ...line, needed: imagesOverCount(images.length, imageCount) })
+  if (limit === undefined) return { ok: counted }
+  const fitting = await fittingFrom(counted, limit, input)
+  if (!('ok' in fitting)) return fitting
+  return { ok: cutOf({ ...line, needed: fitting.ok }) }
 }
 
 function omittedOf(left: readonly ImagePlace[]): readonly OmittedMedium[] {
@@ -202,9 +225,7 @@ async function fitImages(
   const { images } = send
   const readImage = imageReader(send, input.read, input.signal)
   const cut =
-    limit === undefined || images.length === 0
-      ? { ok: 0 }
-      : await cutUnder(limit, { send, others, resent, readImage })
+    images.length === 0 ? { ok: 0 } : await cutFor(limit, { send, others, resent, readImage })
   if (!('ok' in cut)) return cut
   const sent = new Map(others.map(each => [referenceKey(each.reference), each]))
   for (const image of images.slice(cut.ok)) {
