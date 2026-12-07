@@ -117,8 +117,8 @@ describe('the unit a route key names', () => {
 })
 
 describe('the declarations a mounted protocol gives', () => {
-  const routes = routesOf(sessionProtocol)
-  const at = (name: string) => routes.find(route => route.address === `session/v1/${name}`)
+  const routes = () => routesOf(sessionProtocol)
+  const at = (name: string) => routes().find(route => route.address === `session/v1/${name}`)
 
   it('routes every operation whose body names a session under that session', () => {
     expect(at('send-input')).toEqual({
@@ -129,7 +129,7 @@ describe('the declarations a mounted protocol gives', () => {
     expect(at('read-history')).toMatchObject({ field: 'session' })
     expect(at('cancel-run')).toMatchObject({ field: 'session' })
     expect(
-      routes.find(route => route.address === 'session/v1/observe/observe-session')?.field,
+      routes().find(route => route.address === 'session/v1/observe/observe-session')?.field,
     ).toBe('session')
   })
 
