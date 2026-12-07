@@ -148,6 +148,9 @@ it('keeps one tab stop, the chosen row or else the first, and walks the rows wit
     />,
   )
   expect(rows().map(found => found.tabIndex)).toEqual([-1, -1, 0, -1, -1, -1])
+  row('take').focus()
+  fireEvent.keyDown(row('take'), { key: 'ArrowDown' })
+  expect(document.activeElement).toBe(row('model'))
   row('each').focus()
   fireEvent.keyDown(row('each'), { key: 'ArrowDown' })
   expect(document.activeElement).toBe(row('kind'))

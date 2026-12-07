@@ -35,16 +35,15 @@ type Wiring = Readonly<{
 function wiringOf({ stops, links }: LineRegion): Wiring {
   const ids = [...new Set(stops.map(stop => stop.id))]
   const known = new Set(ids)
-  const once = (wanted: boolean): LineLink[] =>
-    links.filter(
-      (link, at) =>
-        link.back === wanted &&
-        known.has(link.from) &&
-        known.has(link.to) &&
-        links.findIndex(
-          other => other.back === wanted && other.from === link.from && other.to === link.to,
-        ) === at,
+  const once = (wanted: boolean): LineLink[] => {
+    const kept = links.filter(
+      link => link.back === wanted && known.has(link.from) && known.has(link.to),
     )
+    return kept.filter(
+      (link, at) =>
+        kept.findIndex(other => other.from === link.from && other.to === link.to) === at,
+    )
+  }
   const forward = once(false)
   const ends = (mine: keyof LineLink, theirs: 'from' | 'to'): Map<string, string[]> =>
     new Map(
@@ -56,7 +55,7 @@ function wiringOf({ stops, links }: LineRegion): Wiring {
 function rowOrder(start: string, { ids, out, into }: Wiring): string[] {
   const waiting = new Map(ids.map(id => [id, into.get(id)!.length]))
   const roots = ids.filter(id => waiting.get(id) === 0)
-  const stack = [...roots.filter(id => id !== start).reverse(), ...roots.filter(id => id === start)]
+  const stack = [...roots.reverse(), ...ids.filter(id => id === start)]
   const rows: string[] = []
   const placed = new Set<string>()
   const drain = (): void => {
@@ -73,7 +72,6 @@ function rowOrder(start: string, { ids, out, into }: Wiring): string[] {
   }
   drain()
   for (const id of ids) {
-    if (placed.has(id)) continue
     stack.push(id)
     drain()
   }
@@ -134,7 +132,6 @@ function seat(
   )
   const lanes = new Lanes()
   const lane = new Map<string, number>()
-  const rails = new Map<string, number>()
   const runs: LineRun[] = []
   for (const id of rows) {
     const at = rowOf.get(id)!
@@ -146,21 +143,13 @@ function seat(
     const below = rowOf.get(from)! + 0.5
     const beside = lane.get(from)!
     const [main, ...branches] = owned.get(from)!
-    if (main === id) {
-      const kept = lanes.free(beside, below, at, `to:${id}`)
-      const via = kept
-        ? lanes.take(beside, below, at, `to:${id}`)
-        : lanes.find(beside + 1, below, at, `to:${id}`)
-      lane.set(id, via)
-      runs.push({ from, to: id, via })
-    } else if (branches.length === 1) {
-      const via = lanes.find(beside + 1, below, at, `to:${id}`)
+    if (main === id || branches.length === 1) {
+      const via = lanes.find(main === id ? beside : beside + 1, below, at, `to:${id}`)
       lane.set(id, via)
       runs.push({ from, to: id, via })
     } else {
       const last = Math.max(...branches.map(branch => rowOf.get(branch)!))
-      const rail = rails.get(from) ?? lanes.find(beside + 1, below, last, `rail:${from}`)
-      rails.set(from, rail)
+      const rail = lanes.find(beside + 1, below, last, `rail:${from}`)
       lane.set(id, lanes.find(rail + 1, at, at, `at:${id}`))
       runs.push({ from, to: id, via: rail })
     }

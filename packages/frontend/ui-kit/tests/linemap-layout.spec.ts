@@ -270,6 +270,8 @@ describe('the checks tell a broken layout from a kept one', () => {
     const drawn = layoutLines(cycle)
     expect(oneRowEach(cycle, drawn)).toEqual([])
     expect(runsGoDown(cycle, drawn)).not.toEqual([])
+    expect(seats(drawn)).toEqual(['A@0', 'B@0', 'C@0'])
+    expect(ways(drawn)).toEqual(['A>B|0', 'B>C|0', 'C>A|0'])
   })
 
   it('tells a way back moved among the runs', () => {
@@ -416,6 +418,35 @@ describe('the regions whose drawing was looked at', () => {
     )
     expect(seats(crowded)).toEqual(['A@0', 'B@0', 'C@0', 's0@2', 's1@2', 'u@2', 'P@0', 'T@0'])
     expect(ways(crowded).slice(-2)).toEqual(['s1>T|3', 'u>P|0'])
+  })
+
+  it('sets the start in the first row, wherever it was written among the stops nothing leads to', () => {
+    const mending = layoutLines(
+      region('A', 'fix A check done', 'A>check check>done check~fix fix>check'),
+    )
+    expect(seats(mending)).toEqual(['A@0', 'fix@1', 'check@0', 'done@0'])
+  })
+
+  it('takes as the main way of a stop the first of its ways that leads to a stop of its own', () => {
+    const shared = layoutLines(region('A', 'A B X C D', 'A>B A>X B>C X>C X>D'))
+    expect(seats(shared)).toEqual(['A@0', 'B@0', 'X@1', 'C@0', 'D@1'])
+  })
+
+  it('keeps the lane of a stop for its main way even when a side way of it is laid out first', () => {
+    const late = layoutLines(region('A', 'A B M X', 'A>M A>X B>M'))
+    expect(seats(late)).toEqual(['A@0', 'X@1', 'B@1', 'M@0'])
+    expect(ways(late)).toEqual(['A>X|1', 'A>M|0', 'B>M|0'])
+  })
+
+  it('ends a rail at the last stop it branches to, so its lane is free again below', () => {
+    const freed = layoutLines(region('A', 'A s0 s1 B C k', 'A>B A>s0 A>s1 s1>B B>C B>k'))
+    expect(seats(freed)).toEqual(['A@0', 's0@2', 's1@2', 'B@0', 'C@0', 'k@1'])
+  })
+
+  it('keeps the rails of two stops on lanes of their own where they run side by side', () => {
+    const nested = layoutLines(region('A', 'A B C p q r s', 'A>B A>p A>q B>C B>r B>s'))
+    expect(seats(nested)).toEqual(['A@0', 'B@0', 'C@0', 'r@2', 's@2', 'p@4', 'q@4'])
+    expect(ways(nested)).toEqual(['A>B|0', 'B>C|0', 'B>r|1', 'B>s|1', 'A>p|3', 'A>q|3'])
   })
 
   it('reaches a stop that walks back to itself from itself', () => {
