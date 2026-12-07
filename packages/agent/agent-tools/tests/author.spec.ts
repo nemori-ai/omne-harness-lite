@@ -95,13 +95,14 @@ function port(overrides: Partial<BoundLoops> = {}) {
     })),
     current: vi.fn<BoundLoops['current']>(async () => ({ ok: null })),
     use: vi.fn<BoundLoops['use']>(async () => ({ ok: 'selected' })),
+    clear: vi.fn<BoundLoops['clear']>(async () => ({ ok: 'cleared' })),
   }
   return { mocks, loops: { ...mocks, ...overrides } as BoundLoops }
 }
 const failing = (failure: LoopsFailure) => async () => ({ failure })
 
 describe('the Loops declaration', () => {
-  it('is one wrapped declaration with help, three reads and use, without a tenant, session or principal field', async () => {
+  it('is one wrapped declaration with help, three reads, use and clear, without a tenant, session or principal field', async () => {
     const test = fixture()
     expect(judgeToolDefinition(test.definition)).toHaveProperty('ok')
     if (test.definition.kind !== 'commands') throw new Error('commands')
@@ -112,6 +113,7 @@ describe('the Loops declaration', () => {
       'show',
       'current',
       'use',
+      'clear',
     ])
     const declared = JSON.stringify(test.definition)
     for (const field of ['tenant', 'session', 'principal', 'account'])
@@ -119,13 +121,20 @@ describe('the Loops declaration', () => {
     expect(await test.run('help', {})).toBe(`done Loops help\n${commandGuide(test.definition)}`)
   })
 
-  it('marks use as the one command that changes something', () => {
+  it('marks use and clear as the commands that change something', () => {
     const { definition } = fixture()
     if (definition.kind !== 'commands') throw new Error('commands')
     const readOnly = Object.fromEntries(
       definition.commands.map(command => [command.name, command.readOnly === true]),
     )
-    expect(readOnly).toEqual({ help: true, list: true, show: true, current: true, use: false })
+    expect(readOnly).toEqual({
+      help: true,
+      list: true,
+      show: true,
+      current: true,
+      use: false,
+      clear: false,
+    })
   })
 
   it('reads behind one gate and selects behind another, both released without asking', () => {
@@ -145,6 +154,7 @@ describe('the Loops declaration', () => {
       show: 'read',
       current: 'read',
       use: 'select',
+      clear: 'select',
     })
     expect(definition.gates).toEqual([
       { id: 'read', title: '看环', default: 'auto' },
@@ -158,6 +168,7 @@ describe('the Loops declaration', () => {
     ['use', { name: '' }],
     ['list', { name: 'planner' }],
     ['current', { session: 'other' }],
+    ['clear', { name: 'planner' }],
   ])('refuses %s with %j before it runs', (command, params) => {
     const { parsed } = fixture().decode(command, params)
     expect(parsed).toHaveProperty('failure')
@@ -211,6 +222,35 @@ describe('the Loops commands', () => {
     expect(await test.run('use', { name: 'planner' }, loops)).toBe(
       'done Loops use loop=planner changed=false\nThis session already runs on it.',
     )
+  })
+
+  it('clears the selection of the session: the next runs take the loop of its Agent definition (C107)', async () => {
+    const test = fixture()
+    const { mocks, loops } = port()
+    expect(await test.run('clear', {}, loops)).toBe(
+      'done Loops clear changed=true\nThe next run of this session takes the loop of its Agent definition; this run keeps the loop it started with.',
+    )
+    mocks.clear.mockResolvedValueOnce({ ok: 'unchanged' })
+    expect(await test.run('clear', {}, loops)).toBe(
+      'done Loops clear changed=false\nThis session has no selection.',
+    )
+    expect(mocks.clear.mock.calls).toEqual([[], []])
+    expect(mocks.use).not.toHaveBeenCalled()
+  })
+
+  it.each<[LoopsFailure, string]>([
+    [
+      { kind: 'not-permitted' },
+      'not-permitted reason=this call cannot read or change the loop of its session',
+    ],
+    [{ kind: 'unavailable', diagnostic: 'assets' }, 'unavailable reason=assets'],
+    [
+      { kind: 'unknown' },
+      'unknown reason=the change was sent and whether it landed is not known; current tells',
+    ],
+  ])('says a clear that does not land in one line: %j', async (failure, line) => {
+    const { loops } = port({ clear: failing(failure) })
+    expect(await fixture().run('clear', {}, loops)).toBe(line)
   })
 
   it.each<[LoopsFailure, string]>([

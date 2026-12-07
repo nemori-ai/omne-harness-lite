@@ -393,6 +393,30 @@ describe('what the check refuses in the shape of a graph', () => {
       const { withdrawn: _withdrawn, ...fewer } = exits
       expect(placed({ ...agent, exits: fewer })).toEqual([wrong('missing-exit', 'withdrawn')])
     })
+
+    it('spawns without a definition, may name a model and an effort, and needs the definition when it delegates (C106)', () => {
+      const instruction = "'fix it'"
+      const chosen = { model: "'fast'", effort: "'high'" }
+      expect(placed({ kind: 'agent', mode: 'spawn', instruction, ...chosen, exits })).toEqual([])
+      expect(
+        placed({ kind: 'agent', mode: 'spawn', agent: "'coder'", instruction, exits }),
+      ).toEqual([])
+      expect(
+        placed({ kind: 'agent', mode: 'delegate', agent: "'coder'", instruction, exits }),
+      ).toEqual([])
+      const missing = at('missing-field', 'read', null, ['each'])
+      expect(placed({ kind: 'agent', mode: 'delegate', instruction, exits })).toEqual([missing])
+      expect(placed({ kind: 'agent', instruction, exits })).toEqual([missing])
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = { kind: 'agent', instruction, exits }
+      const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
+      expect('failure' in parsed && parsed.failure.map(problem => problem.reason)).toEqual([
+        'agent: agent is required unless mode is spawn',
+      ])
+      expect(placed({ kind: 'agent', mode: 'fork', instruction, exits })).toEqual([
+        wrong('invalid-field'),
+      ])
+    })
   })
 
   it('takes the program of a code node as the text written in the graph, and its input as an expression (C206)', () => {

@@ -13,7 +13,7 @@ export const loopsAdoption = describedAdoption({
   name: 'loops-protocol',
   revision: '1',
   changes:
-    'One declaration with the command named in the call; use is the one command that changes.',
+    'One declaration with the command named in the call; use and clear are the commands that change.',
 })
 const vocabulary = describedAdoption({
   owner: '@omne-harness/agent-tools',
@@ -39,7 +39,7 @@ export function tree(value: unknown): JsonValue {
 /** The name of the built-in loop: `/loop default` and `use` select it like any other; no loop definition is named so. */
 export const BUILT_IN = 'default'
 
-export const loopsCommandNames = ['help', 'list', 'show', 'current', 'use'] as const
+export const loopsCommandNames = ['help', 'list', 'show', 'current', 'use', 'clear'] as const
 export type LoopsCommandName = (typeof loopsCommandNames)[number]
 export type LoopsArguments =
   | Readonly<{ kind: 'help'; name?: string }>
@@ -47,6 +47,7 @@ export type LoopsArguments =
   | Readonly<{ kind: 'show'; name: string }>
   | Readonly<{ kind: 'current' }>
   | Readonly<{ kind: 'use'; name: string }>
+  | Readonly<{ kind: 'clear' }>
 
 const name = z.string().min(1).max(128)
 const PARSERS = {
@@ -55,6 +56,7 @@ const PARSERS = {
   show: z.strictObject({ name }),
   current: z.strictObject({}),
   use: z.strictObject({ name }),
+  clear: z.strictObject({}),
 } as const
 
 type Params<N extends LoopsCommandName> = z.infer<(typeof PARSERS)[N]>
@@ -65,6 +67,7 @@ const BUILD: { readonly [N in LoopsCommandName]: (params: Params<N>) => LoopsArg
   show: params => ({ kind: 'show', name: params.name }),
   current: () => ({ kind: 'current' }),
   use: params => ({ kind: 'use', name: params.name }),
+  clear: () => ({ kind: 'clear' }),
 }
 
 type Command = Readonly<{
@@ -111,6 +114,14 @@ export const loopsCommands: readonly Command[] = [
     properties: { name: text },
     required: ['name'],
     descriptions: { name: `A loop definition name, or ${BUILT_IN} for the built-in loop.` },
+  },
+  {
+    name: 'clear',
+    summary:
+      'Clear the selection: the next runs of this session take the loop of its Agent definition; this run keeps its own.',
+    properties: {},
+    required: [],
+    descriptions: {},
   },
 ]
 

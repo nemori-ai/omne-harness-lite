@@ -192,6 +192,8 @@
 - `JournalEntryRecord` · `receiving.d.ts`
 - `JournalSubmitLineage` · `journal.d.ts`
 - `Judgment` · `judgment.d.ts`
+- `LIVE_FROM_LIVE` · `loop-fit.d.ts`
+- `LIVE_LOOP_NAME` · `loop-live.d.ts`
 - `LOOP_CARD_CLOSINGS` · `loop-record-shape.d.ts`
 - `LOOP_DEFINITION_CATALOG` · `loop-catalog.d.ts`
 - `LOOP_FILE` · `loop-definition.d.ts`
@@ -199,6 +201,7 @@
 - `LOOP_GRAPH_LIMITS` · `loop-check.d.ts`
 - `LOOP_POINT_ALLOWS` · `loop-definition.d.ts`
 - `LOOP_RECORD_SCHEMA` · `loop-journal.d.ts`
+- `LiveLoopDispatch` · `loop-live.d.ts`
 - `LoopAct` · `loop-act.d.ts`
 - `LoopActTarget` · `loop-record-shape.d.ts`
 - `LoopAdmissionAnswer` · `loop-act.d.ts`
@@ -444,6 +447,8 @@
 - `evaluateLoopExpression` · `loop-expression.d.ts`
 - `extendLoopRecord` · `loop-record.d.ts`
 - `foldLoopRecord` · `loop-record.d.ts`
+- `isLiveLoop` · `loop-live.d.ts`
+- `isLiveLoopGraph` · `loop-live.d.ts`
 - `isLoopData` · `loop-record-codec.d.ts`
 - `isLoopDetachAction` · `identity.d.ts`
 - `isLoopPointPosition` · `loop-definition.d.ts`
@@ -459,6 +464,7 @@
 - `judgeInjectedReminder` · `judge-output.d.ts`
 - `judgeInputOrigin` · `judge-handoff.d.ts`
 - `judgeLoopExtensions` · `judge-extensions.d.ts`
+- `liveLoopDispatches` · `loop-live.d.ts`
 - `loopBodyContract` · `loop-package.d.ts`
 - `loopCallAction` · `identity.d.ts`
 - `loopCalls` 仅类型 · `loop-graph.d.ts`
@@ -498,6 +504,7 @@
 - `withLoopFacts` · `loop-fit.d.ts`
 - `workflowBodyContract` · `workflow-package.d.ts`
 - `workflowDefinitionCategoryDisplay` · `workflow-definition.d.ts`
+- `writtenNames` 仅类型 · `loop-fit.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
 
@@ -2181,7 +2188,8 @@ export { loopGraphGuide } from './loop-authoring.ts';
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts';
 export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts';
 export type * from './loop-fit.ts';
-export { definitionLoopStanding, loopFit, loopGraphDispatches, loopGraphNeeds, loopLackText, loopNeeds, withLoopFacts, } from './loop-fit.ts';
+export { definitionLoopStanding, LIVE_FROM_LIVE, loopFit, loopGraphDispatches, loopGraphNeeds, loopLackText, loopNeeds, withLoopFacts, } from './loop-fit.ts';
+export { LIVE_LOOP_NAME, isLiveLoop, isLiveLoopGraph, liveLoopDispatches, type LiveLoopDispatch, } from './loop-live.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
@@ -2555,7 +2563,7 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly live_open: 'Opens a live call with the live model in model and gives it instructions. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call.';
     readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
     readonly live_end: 'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.';
-    readonly agent: 'Gives instruction to the agent in agent, with loop, expectation and shape when given. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool.';
+    readonly agent: 'Gives instruction to an agent. mode delegate (the default) hands it to the Agent definition in agent; mode spawn starts a new agent, from agent when given. loop, model, effort, expectation and shape are passed on when given; model is the name of a chat model and effort is low, medium, high or xhigh. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool. A live loop cannot dispatch to a live loop: the node leaves by blocked.';
     readonly workflow: 'Runs the published workflow definition in name on input. answer has ok, text and data of its outcome, and withdrawn when it was interrupted. With detach true, it runs in the background like a detached tool.';
     readonly finish: 'Ends the run, and says reply when given. The node leaves by vetoed when a veto stops the end.';
     readonly fail: 'Ends the run as failed, because of reason. cause cannot-fit says that the loop does not fit the session.';
@@ -2921,9 +2929,12 @@ export declare const LOOP_DEFINITION_CATALOG: {
     readonly agent: {
         readonly where: 'anywhere';
         readonly fields: {
+            readonly mode: LoopFieldRule;
             readonly agent: LoopFieldRule;
             readonly instruction: LoopFieldRule;
             readonly loop: LoopFieldRule;
+            readonly model: LoopFieldRule;
+            readonly effort: LoopFieldRule;
             readonly expectation: LoopFieldRule;
             readonly shape: LoopFieldRule;
             readonly detach: LoopFieldRule;
@@ -3100,7 +3111,7 @@ export declare function evaluateLoopExpression(source: string, data: Readonly<Re
 import type { ModelKind } from '@omne-harness/model-contract';
 import type { AgentDefinition } from './definition.ts';
 import type { LoopNodeCatalog } from './loop-catalog.ts';
-import { type LoopGraph, type LoopRegion } from './loop-graph.ts';
+import { type LoopCallNode, type LoopGraph, type LoopRegion } from './loop-graph.ts';
 import type { LoopData } from './loop-record.ts';
 export type LoopNeeds = Readonly<{
     tools: readonly string[];
@@ -3137,6 +3148,10 @@ export type LoopLack = Readonly<{
 }> | Readonly<{
     what: 'model-kind';
     kind: ModelKind;
+}> | Readonly<{
+    what: 'live-loop';
+    node: string;
+    loop: string;
 }>;
 export type LoopFit = Readonly<{
     fits: true;
@@ -3147,6 +3162,8 @@ export type LoopFit = Readonly<{
         ...LoopLack[]
     ];
 }>;
+export declare function writtenNames(node: LoopCallNode, field: string): string[];
+export declare const LIVE_FROM_LIVE = "a session a live loop dispatches cannot run a live loop";
 export declare function loopNeeds(graph: LoopGraph, catalog: LoopNodeCatalog): LoopNeeds;
 export declare function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding): LoopFit;
 export declare function loopGraphDispatches(graph: LoopRegion): boolean;
@@ -3317,6 +3334,21 @@ export interface AgentLoopJournal<P> {
         execution: AgentExecutionId;
     }>): Reply<LoopRecordRead>;
 }
+```
+
+## 声明文件 `loop-live.d.ts`
+
+```ts
+import { type LoopRegion } from './loop-graph.ts';
+import type { LoopData } from './loop-record.ts';
+export declare const LIVE_LOOP_NAME = "live";
+export declare function isLiveLoop(graph: LoopRegion): boolean;
+export declare function isLiveLoopGraph(raw: LoopData): boolean;
+export type LiveLoopDispatch = Readonly<{
+    node: string;
+    loop: string;
+}>;
+export declare function liveLoopDispatches(graph: LoopRegion): readonly LiveLoopDispatch[];
 ```
 
 ## 声明文件 `loop-name.d.ts`

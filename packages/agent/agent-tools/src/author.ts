@@ -63,7 +63,7 @@ const returns = {
   offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
 } as const
 
-const guide = `Loops shows the loop definitions this user can select and the one this session runs on, and changes it. A loop decides how a run goes on: what it asks the model and the tools, and when it ends. ${BUILT_IN} is the built-in loop. use takes effect from the next run of this session; the run under way keeps the loop it started with. A loop definition is published with OmneExtensions first. Failures are one line, <kind> reason=<why>: refused (no such loop, or it is disabled), not-permitted, unavailable (nothing changed; try later), unknown (a change was sent and whether it landed is not known; current tells).`
+const guide = `Loops shows the loop definitions this user can select and the one this session runs on, and changes it. A loop decides how a run goes on: what it asks the model and the tools, and when it ends. ${BUILT_IN} is the built-in loop. use takes effect from the next run of this session; the run under way keeps the loop it started with. clear drops the selection the same way: the next runs take the loop of the Agent definition. A loop definition is published with OmneExtensions first. Failures are one line, <kind> reason=<why>: refused (no such loop, or it is disabled), not-permitted, unavailable (nothing changed; try later), unknown (a change was sent and whether it landed is not known; current tells).`
 const menu: CommandTable = {
   name: 'Loops',
   encoding: ENCODING,
@@ -121,6 +121,13 @@ const RUNS: { readonly [K in Exclude<LoopsArguments['kind'], 'help'>]: Run<K> } 
     return used.ok === 'unchanged'
       ? `done Loops use loop=${named} changed=false\nThis session already runs on it.`
       : `done Loops use loop=${named} changed=true\nThe next run of this session takes it; this run keeps the loop it started with.`
+  },
+  async clear(_args, loops) {
+    const cleared = await loops.clear()
+    if ('failure' in cleared) return failureText(cleared.failure)
+    return cleared.ok === 'unchanged'
+      ? 'done Loops clear changed=false\nThis session has no selection.'
+      : 'done Loops clear changed=true\nThe next run of this session takes the loop of its Agent definition; this run keeps the loop it started with.'
   },
 }
 
@@ -214,8 +221,8 @@ export function createLoopsAuthor(
     const operation = operationOf(command.name, maximum)
     if ('failure' in operation)
       return fail({ field: 'commands', reason: JSON.stringify(operation.failure) })
-    // use is the one action: a person can be asked before the loop changes and still let the reads through.
-    const changes = command.name === 'use'
+    // use and clear are the actions: a person can be asked before the loop changes and still let the reads through.
+    const changes = command.name === 'use' || command.name === 'clear'
     operations[command.name] = {
       summary: command.summary,
       operation: operation.ok,
@@ -255,7 +262,7 @@ export const loopsToolModule: ToolImplementationModule<null, ToolMessageContentB
     owner: '@omne-harness/agent-tools',
     name: 'Loops',
     revision: '1',
-    changes: 'help, list, show, current and use over an attached port; bounded text.',
+    changes: 'help, list, show, current, use and clear over an attached port; bounded text.',
   }),
   createAuthor: createLoopsAuthor,
 }

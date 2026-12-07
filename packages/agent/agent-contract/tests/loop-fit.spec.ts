@@ -80,6 +80,28 @@ describe('what a loop asks of the definition it runs for', () => {
     ).toEqual({ ...NOTHING, modelKinds: ['generation'] })
   })
 
+  it('an agent node that spawns asks for no definition; one that writes its model asks for a chat model (C106)', () => {
+    const agent = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      const exits = { report: { to: 'ok' }, failed: { to: 'bad' } }
+      const ends = { withdrawn: { to: 'bad' }, blocked: { to: 'bad' } }
+      const read = { kind: 'agent', instruction: "'fix it'", ...node, exits: { ...exits, ...ends } }
+      graph['nodes']['each']['body']['nodes']['read'] = read
+      return loopNeeds(graphOf(graph), LOOP_DEFINITION_CATALOG)
+    }
+    expect(agent({ mode: 'spawn' })).toEqual({ ...NOTHING, tools: ['Agents'] })
+    expect(agent({ mode: 'spawn', model: "'fast'", effort: "'high'" })).toEqual({
+      ...NOTHING,
+      tools: ['Agents'],
+      modelKinds: ['llm'],
+    })
+    expect(agent({ agent: "'coder'", model: "item == 1 ? 'a' : 'b'" })).toEqual({
+      ...NOTHING,
+      tools: ['Agents'],
+      definitions: ['coder'],
+    })
+  })
+
   it('a code node asks for the tool Code, wherever it stands, though it names no tool (C206)', () => {
     const graph = fanning()
     graph['nodes']['each']['body']['nodes']['read'] = {

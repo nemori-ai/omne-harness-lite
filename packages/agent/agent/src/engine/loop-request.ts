@@ -109,15 +109,12 @@ const ASKING = new Map<string, Asking>(
       typeof program === 'string' && program !== ''
         ? { kind: 'tool', tool: 'Code', arguments: executing(program, input), detach: false }
         : 'program is not the text of a program',
-    agent: ({ agent, instruction, detach, ...more }) =>
-      typeof agent === 'string' && agent !== '' && typeof instruction === 'string'
-        ? {
-            kind: 'tool',
-            tool: 'Agents',
-            arguments: delegating(agent, instruction, more),
-            detach: detach === true,
-          }
-        : 'agent is not the name of an agent definition, or instruction is not text',
+    agent: ({ detach, ...fields }) => {
+      const params = dispatchParams(fields)
+      return typeof params === 'string'
+        ? params
+        : { kind: 'tool', tool: 'Agents', arguments: dispatching(params), detach: detach === true }
+    },
     workflow: ({ name, input, detach }) =>
       typeof name === 'string' && name !== '' && typeof input === 'string'
         ? {
@@ -171,11 +168,26 @@ const named = (command: NamedCommand, fields: LoopFields): LoopRequest | string 
 export const routeRequest = (route: string | null): LoopData =>
   route === null ? null : { model: route }
 
-const delegating = (agent: string, instruction: string, more: LoopFields): LoopData => ({
-  command: 'dispatch',
-  intent: `delegate to ${agent}`,
-  params: { mode: 'delegate', agent, instruction, ...more },
-})
+const isName = (value: LoopData | undefined): value is string =>
+  typeof value === 'string' && value !== ''
+
+function dispatchParams({ mode = 'delegate', ...fields }: LoopFields): LoopFields | string {
+  const { agent, instruction, model, effort } = fields
+  if (!(agent === undefined ? mode === 'spawn' : isName(agent)) || typeof instruction !== 'string')
+    return 'agent is not the name of an agent definition, or instruction is not text'
+  if (model !== undefined && !isName(model)) return 'model is not the name of a model'
+  if (effort !== undefined && !isName(effort)) return 'effort is not text'
+  return { mode, ...fields }
+}
+
+const dispatching = (params: LoopFields): LoopData => {
+  const { mode, agent } = params
+  const intent =
+    mode === 'spawn'
+      ? `spawn ${typeof agent === 'string' ? agent : 'an agent'}`
+      : `delegate to ${String(agent)}`
+  return { command: 'dispatch', intent, params }
+}
 
 const running = (name: string, input: string): LoopData => ({
   command: 'run',

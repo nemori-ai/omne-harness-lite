@@ -196,3 +196,53 @@ describe('the live calls a loop makes: what they ask and how they read against t
     expect(differs(ENDING, taken)).toBe('the record has a take, not an end of a live call')
   })
 })
+
+describe('an agent node as one call of the tool Agents (C106)', () => {
+  const dispatching = (intent: string, params: LoopData, detach = false): LoopRequest => ({
+    kind: 'tool',
+    tool: 'Agents',
+    detach,
+    arguments: { command: 'dispatch', intent, params },
+  })
+
+  it('delegates to the definition it names when it writes no mode, as it did before modes', () => {
+    expect(requestOf('agent', { agent: 'coder', instruction: 'fix it' })).toEqual(
+      dispatching('delegate to coder', { mode: 'delegate', agent: 'coder', instruction: 'fix it' }),
+    )
+    expect(requestOf('agent', { mode: 'delegate', agent: 'coder', instruction: 'fix it' })).toEqual(
+      dispatching('delegate to coder', { mode: 'delegate', agent: 'coder', instruction: 'fix it' }),
+    )
+  })
+
+  it('spawns with the model and the effort it writes, and names no definition it does not write', () => {
+    const spawning = { mode: 'spawn', instruction: 'fix it', model: 'fast', effort: 'high' }
+    expect(requestOf('agent', { ...spawning, loop: 'plan-act', detach: true })).toEqual(
+      dispatching(
+        'spawn an agent',
+        { mode: 'spawn', instruction: 'fix it', model: 'fast', effort: 'high', loop: 'plan-act' },
+        true,
+      ),
+    )
+    expect(requestOf('agent', { ...spawning, agent: 'coder' })).toEqual(
+      dispatching('spawn coder', {
+        mode: 'spawn',
+        agent: 'coder',
+        instruction: 'fix it',
+        model: 'fast',
+        effort: 'high',
+      }),
+    )
+  })
+
+  it('makes no request when a field did not come out as it must, and says which', () => {
+    const asked = { agent: 'coder', instruction: 'fix it' }
+    for (const model of ['', 7, null])
+      expect(requestOf('agent', { ...asked, model })).toBe('model is not the name of a model')
+    for (const effort of ['', 7, null])
+      expect(requestOf('agent', { ...asked, effort })).toBe('effort is not text')
+    const NOT_ASKED = 'agent is not the name of an agent definition, or instruction is not text'
+    for (const agent of ['', 7]) expect(requestOf('agent', { ...asked, agent })).toBe(NOT_ASKED)
+    expect(requestOf('agent', { instruction: 'fix it' })).toBe(NOT_ASKED)
+    expect(requestOf('agent', { mode: 'spawn', instruction: 7 })).toBe(NOT_ASKED)
+  })
+})
