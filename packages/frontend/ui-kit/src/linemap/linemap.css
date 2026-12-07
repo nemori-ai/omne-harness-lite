@@ -71,6 +71,9 @@
   text-align: start;
   white-space: nowrap;
 }
+.omne-linemap-row[data-selected='true'] {
+  background-color: var(--omne-selected);
+}
 .omne-linemap-seat {
   position: absolute;
   inset-inline-start: calc(var(--omne-control-height) * var(--omne-linemap-at));
