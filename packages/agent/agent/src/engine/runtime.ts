@@ -162,10 +162,11 @@ async function loopOf<P>(
   { definitions, graphs }: LoopEnginePorts<P>,
   at: Access<P>,
   asked: Readonly<{ name: string; version?: string }> | Readonly<{ digest: string }>,
+  execution: AgentExecutionId,
 ): Reply<Found> {
   if ('digest' in asked) {
     const { digest } = asked
-    const read = await graphs.read({ ...at, digest })
+    const read = await graphs.read({ ...at, digest, execution })
     if ('failure' in read) return read
     const checked = checkLoopGraph(read.ok, [])
     if ('ok' in checked)
@@ -208,7 +209,7 @@ async function openingOf<P, B extends ContentBlock>(
   const standing = definitionLoopStanding(adopted.ok.definition)
   const chosen = input.loop ?? standing.default ?? OFFICIAL_LOOP.name
   const asked = typeof chosen === 'string' ? { name: chosen } : chosen
-  const found = await loopOf(deps.loops, { principal, tenant }, asked)
+  const found = await loopOf(deps.loops, { principal, tenant }, asked, execution)
   if ('failure' in found) return found
   const { pin, loop } = found.ok
   const needs = loopGraphNeeds(loop.graph, LOOP_DEFINITION_CATALOG)
@@ -506,7 +507,7 @@ async function recorded<P, B extends ContentBlock>(
   }
   const { adoption } = folded.ok
   const { attendance: _attendance, closing: _closing, ...pin } = adoption
-  const found = await loopOf(loops, at, pin)
+  const found = await loopOf(loops, at, pin, execution)
   if ('failure' in found) return found
   return succeed({ read: read.ok, view: folded.ok, loop: found.ok.loop })
 }

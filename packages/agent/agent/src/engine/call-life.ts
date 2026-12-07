@@ -164,7 +164,7 @@ export class CallLife<P, B extends ContentBlock> {
     request: ToolInvokeRequest,
     entry: LoopRecordEntry,
   ): Promise<Step> {
-    const intent = await this.intentOf(action, request)
+    const intent = await this.intentOf(read, action, request)
     if ('failure' in intent) return this.host.unless(intent.failure)
     return this.host.commit(read, call, phase, { append: [entry], effects: [intent.ok] })
   }
@@ -180,6 +180,7 @@ export class CallLife<P, B extends ContentBlock> {
   }
 
   async intentOf(
+    read: LoopRecordRead,
     action: ActionId,
     request: ToolInvokeRequest,
   ): Promise<Outcome<EffectIntent, Failure>> {

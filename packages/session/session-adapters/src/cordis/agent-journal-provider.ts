@@ -73,7 +73,7 @@ import { adoptedRequestsOf } from './adopted-requests.ts'
 import { EXEC_FAMILY } from '../journal/items.ts'
 import { readOpenItems } from './item-read.ts'
 import { readerOf, readOpenExecutions } from './journal-read.ts'
-import { resolveSessionDomain } from './journal-state.ts'
+import { resolveSessionDomain, type JournalStateSource } from './journal-state.ts'
 import { sessionLoopGraphs } from './loop-graphs.ts'
 import { announcePublished } from './published-queue.ts'
 import { createSqlCompactionInputs } from './compaction-inputs-sql.ts'
@@ -113,8 +113,8 @@ const unavailable = (diagnostic: string): Failure => ({
 const isSettled = (value: unknown): value is ReceptionSettled =>
   typeof value === 'object' && value !== null && 'kind' in value
 
-async function indexedSession<P>(
-  options: ExecutionRoutedJournalOptions<P>,
+async function indexedSession(
+  options: JournalStateSource,
   tenant: string,
   execution: Scope['execution'],
   action: string,
@@ -224,6 +224,29 @@ function sourced<P, A>(
   if (named === null || named.tenant !== tenant.value)
     return Promise.resolve(fail(unavailable('the material source names no session of this tenant')))
   return call(journals.forSession({ tenant: input.tenant, session: named.session }).materials)
+}
+
+function loopGraphsOf(options: JournalStateSource): LoopGraphs<unknown> {
+  return sessionLoopGraphs({
+    storage: options.storage,
+    tenantDomainLookup: options.tenantDomainLookup,
+    ...(options.sessionDomainLookup === undefined
+      ? {}
+      : {
+          executionDomain: async (tenant, execution) => {
+            if (execution === undefined)
+              return {
+                kind: 'unavailable',
+                diagnostic: 'the graph is asked for without its execution',
+              }
+            const of = execution as Scope['execution']
+            const session = await indexedSession(options, tenant, of, 'read-loop-graph')
+            if ('ok' in session) return resolveSessionDomain(options, tenant, session.ok)
+            const diagnostic = `the session of execution ${execution} is not known`
+            return { kind: 'unavailable', diagnostic }
+          },
+        }),
+  })
 }
 
 export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalOptions<P>) {
@@ -801,7 +824,11 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
     new SessionLogLoopJournal(ctx, routed.loopJournal)
     new SessionLoopGraphs(
       ctx,
-      sessionLoopGraphs({ storage: ctx.storage, tenantDomainLookup: ctx.tenantDomainLookup }),
+      loopGraphsOf({
+        storage: ctx.storage,
+        tenantDomainLookup: ctx.tenantDomainLookup,
+        ...(sessionDomainLookup === undefined ? {} : { sessionDomainLookup }),
+      }),
     )
     new SessionExecutionStatus(ctx, routed.status)
     new SessionLogJournalEntries(ctx, routed.entries)

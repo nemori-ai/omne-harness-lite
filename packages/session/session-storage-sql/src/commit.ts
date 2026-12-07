@@ -439,7 +439,6 @@ export async function commit<P, K extends MutationName>(
     : recordedByParent(context, command, handed.ok.there, settled)
 }
 
-/** Writes rows of a prefix into the domain of the session that forks: each owner takes its tables. */
 async function submitPrefix<P>(
   context: Context<P>,
   domain: TenantDomainRef,
@@ -484,7 +483,7 @@ async function recordedByParent<P>(
     there,
     record.parent,
     { operation: record.operation, digest: commandDigest(command) },
-    await withCommitTime(context, facts),
+    [await withCommitTime(context, facts)],
   )
   return 'failure' in done
     ? failure(

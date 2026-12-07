@@ -158,7 +158,7 @@ export class BatchSteps<P, B extends ContentBlock> {
       if ('failure' in kept) return host.unless(kept.failure)
       const allowed = fixedRequestOf(kept.ok)
       if (allowed === null) throw new TypeError(`${act.action} keeps no Tool request`)
-      const intent = await host.life.intentOf(act.action, { ...allowed, batchDecision })
+      const intent = await host.life.intentOf(read, act.action, { ...allowed, batchDecision })
       if ('failure' in intent) return host.unless(intent.failure)
       entries.push({ kind: 'sent', call, action: act.action })
       effects.push(intent.ok)

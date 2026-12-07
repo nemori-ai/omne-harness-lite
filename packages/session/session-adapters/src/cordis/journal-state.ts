@@ -32,7 +32,7 @@ export type InterpretationRead =
   | Readonly<{ kind: 'read'; execution: ExecutionInterpretation | null }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-type DomainResolution =
+export type DomainResolution =
   | Readonly<{ kind: 'ready'; domain: DomainRef }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 

@@ -9,6 +9,7 @@ import {
 } from '@omne-harness/session-storage-sql/participants'
 import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
 import { readOutput } from './journal-read.ts'
+import type { DomainResolution } from './journal-state.ts'
 
 const OWNER = '@omne-harness/session-adapters/loop-graphs'
 const unavailable = (diagnostic: string): Failure => ({
@@ -21,28 +22,34 @@ const hash = (payload: string) => `sha256:${createHash('sha256').update(payload)
 export type SessionLoopGraphsOptions = Readonly<{
   storage: SqlStorage
   tenantDomainLookup: TenantDomainLookup
+  /** Sessions keep domains of their own: where the session of an execution keeps its facts. */
+  executionDomain?: (tenant: string, execution: string | undefined) => Promise<DomainResolution>
 }>
 
-/** Agent's graphs by digest: each one a session was created with, kept once for its tenant. */
+async function tenantDomain(lookup: TenantDomainLookup, tenant: string): Promise<DomainResolution> {
+  let found
+  try {
+    found = await lookup.lookup({ tenant })
+  } catch (error) {
+    return { kind: 'unavailable', diagnostic: `tenant domain lookup threw: ${String(error)}` }
+  }
+  if (found.kind === 'ready') return found
+  const diagnostic =
+    found.kind === 'unregistered' ? 'the tenant has no transaction domain' : found.diagnostic
+  return { kind: 'unavailable', diagnostic }
+}
+
+/** Agent's graphs by digest: each one a session was created with, kept where the session keeps its facts. */
 export function sessionLoopGraphs(options: SessionLoopGraphsOptions): LoopGraphs<unknown> {
   return {
-    async read({ tenant, digest }) {
+    async read({ tenant, digest, execution }) {
       const text = tenantCodec.encode(tenant)
       if (!text.ok) return fail({ kind: 'denied', action: 'read-loop-graph' })
-      let found
-      try {
-        found = await options.tenantDomainLookup.lookup({ tenant: text.value })
-      } catch (error) {
-        return fail(unavailable(`tenant domain lookup threw: ${String(error)}`))
-      }
-      if (found.kind !== 'ready')
-        return fail(
-          unavailable(
-            found.kind === 'unregistered'
-              ? 'the tenant has no transaction domain'
-              : found.diagnostic,
-          ),
-        )
+      const found =
+        options.executionDomain === undefined
+          ? await tenantDomain(options.tenantDomainLookup, text.value)
+          : await options.executionDomain(text.value, execution)
+      if (found.kind !== 'ready') return fail(unavailable(found.diagnostic))
       const result = await readOutput(options.storage, {
         domain: found.domain,
         handler: EXECUTION_RECORD_HANDLERS.blob,

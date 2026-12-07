@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { afterEach, expect, it } from 'vitest'
+import type { AgentExecutionId } from '@omne-harness/agent-contract'
 import type { SessionCommand } from '@omne-harness/session-contract'
 import {
   adoptedInitializationFixture,
@@ -24,6 +25,8 @@ afterEach(async () => {
 const text = '{"nodes":{"take":{"kind":"take"}},"start":"take","vars":{}}'
 const digest = `sha256:${createHash('sha256').update(text).digest('hex')}`
 const OWNER = '@omne-harness/session-adapters/loop-graphs'
+const EXECUTION = 'execution-1' as AgentExecutionId
+const reader = { principal: 'reader', execution: EXECUTION }
 
 async function handedIn() {
   const scene = await sqlScene('graph-handed')
@@ -55,14 +58,14 @@ async function handedIn() {
 
 it('reads back the very graph the session was created with', async () => {
   const { scene, graphs } = await handedIn()
-  const read = await graphs.read({ principal: 'reader', tenant: scene.access.tenant, digest })
+  const read = await graphs.read({ ...reader, tenant: scene.access.tenant, digest })
   expect(read).toEqual({ ok: JSON.parse(text) })
 })
 
 it('answers another tenant that it keeps no graph by that digest', async () => {
   const { graphs } = await handedIn()
   const other = testingTenant('org_an0th3rt3nant0000000000000', 'acc_an0th3rt3nant0000000000000')
-  expect(await graphs.read({ principal: 'reader', tenant: other, digest })).toEqual({
+  expect(await graphs.read({ ...reader, tenant: other, digest })).toEqual({
     failure: { kind: 'unavailable', owner: OWNER, diagnostic: `no graph is kept as ${digest}` },
   })
 })
@@ -83,7 +86,7 @@ const away = (diagnostic: string) => ({
 it('answers each way it cannot read the graph, and a graph whose bytes are not its digest', async () => {
   const tenant = testingTenant('org_an0th3rt3nant0000000000000', 'acc_an0th3rt3nant0000000000000')
   const ask = (graphs: ReturnType<typeof reading>, of: unknown = tenant) =>
-    graphs.read({ principal: 'reader', tenant: of as never, digest })
+    graphs.read({ ...reader, tenant: of as never, digest })
   expect(await ask(reading(ready), 'no tenant')).toEqual({
     failure: { kind: 'denied', action: 'read-loop-graph' },
   })
@@ -111,9 +114,31 @@ it('answers each way it cannot read the graph, and a graph whose bytes are not i
 it('answers a digest nothing was created with as not kept', async () => {
   const { scene, graphs } = await handedIn()
   const none = `sha256:${'0'.repeat(64)}`
-  expect(
-    await graphs.read({ principal: 'reader', tenant: scene.access.tenant, digest: none }),
-  ).toEqual({
+  expect(await graphs.read({ ...reader, tenant: scene.access.tenant, digest: none })).toEqual({
     failure: { kind: 'unavailable', owner: OWNER, diagnostic: `no graph is kept as ${none}` },
   })
+})
+
+it('reads in the domain of the session of the execution when sessions keep domains of their own', async () => {
+  const { scene } = await handedIn()
+  const asked: unknown[] = []
+  const graphs = sessionLoopGraphs({
+    storage: scene.storage,
+    tenantDomainLookup: {
+      lookup: async () => ({ kind: 'unavailable', diagnostic: 'the tenant domain is not asked' }),
+    },
+    executionDomain: async (tenant, execution) => {
+      asked.push([tenant, execution])
+      return execution === EXECUTION
+        ? { kind: 'ready', domain: scene.domain }
+        : { kind: 'unavailable', diagnostic: `the session of execution ${execution} is not known` }
+    },
+  })
+  const { tenant } = scene.access
+  expect(await graphs.read({ ...reader, tenant, digest })).toEqual({ ok: JSON.parse(text) })
+  const other = 'execution-2' as AgentExecutionId
+  expect(await graphs.read({ principal: 'reader', execution: other, tenant, digest })).toEqual(
+    away('the session of execution execution-2 is not known'),
+  )
+  expect(asked.map(each => (each as string[])[1])).toEqual([EXECUTION, other])
 })
