@@ -226,19 +226,23 @@ export async function formNamedDecision<P>(
   return 'failure' in prepared ? unprepared(prepared.failure, model) : succeed(prepared.ok)
 }
 
-const SPEAKERS: readonly unknown[] = ['user', 'assistant']
+const SPEAKERS: ReadonlyMap<unknown, Message['role']> = new Map([
+  ['developer', 'system_reminder'],
+  ['user', 'user'],
+  ['assistant', 'assistant'],
+])
 
 function turnsOf(history: readonly unknown[], message: string): readonly Message[] | number {
   const turns: Message[] = []
   for (const [index, turn] of history.entries()) {
     const fields = new Map(typeof turn === 'object' && turn !== null ? Object.entries(turn) : [])
-    const role: unknown = fields.get('role')
+    const role = SPEAKERS.get(fields.get('role'))
     const text: unknown = fields.get('text')
     const said =
       typeof text === 'string' ? block(`models-turn-${index}`, { kind: 'text', text }) : undefined
     const suffix = `-h${index}`
     const judged =
-      SPEAKERS.includes(role) && said !== undefined
+      role !== undefined && said !== undefined
         ? judgeMessage({
             id: `${message.slice(0, 68 - suffix.length)}${suffix}`,
             role,
@@ -265,7 +269,7 @@ export async function formNamedLive<P>(
     return refuse(
       'refused',
       'invalid-content',
-      `turn ${turns} of the history is not the words of the user or the assistant.`,
+      `turn ${turns} of the history is not the words of the developer, the user or the assistant.`,
     )
   const prepared = await lives.prepare({
     ...access,

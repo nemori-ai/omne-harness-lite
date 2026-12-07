@@ -1,3 +1,4 @@
+import type { Message } from '@omne-harness/message'
 import type { ModelRuntime } from '../index.ts'
 import type {
   MaterializedLiveTransport,
@@ -175,7 +176,10 @@ function boundedLive<P>(live: ConformanceLive<P>, waitMs: number): ConformanceLi
       end: bounded(waitMs, 'live end', input => calls.end(input)),
       media: bounded(waitMs, 'live media', input => calls.media(input)),
     },
-    admit: bounded(waitMs, 'live admit', label => live.admit(label)),
+    admit: bounded(waitMs, 'live admit', (label: string, history?: readonly Message[]) =>
+      live.admit(label, history),
+    ),
+    opening: bounded(waitMs, 'live opening', input => live.opening(input)),
     upstream: bounded(waitMs, 'live upstream', input => live.upstream(input)),
     loseBody: bounded(waitMs, 'live lose body', input => live.loseBody(input)),
   }

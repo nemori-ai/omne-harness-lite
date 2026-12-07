@@ -335,32 +335,45 @@ describe('the request of a generation with a named model', () => {
 })
 
 describe('the request of a live call with a named model (C216)', () => {
+  const shown = { toHuman: true, toModel: true }
   const asked = { model: 'v-1', instructions: 'be brief' }
   it('is prepared from the model name and the instructions, with the voice and the turns before it when given', async () => {
     const { seen, ports: given } = ports()
     expect(await formNamedLive(given, access, origin, asked)).toEqual(succeed(REQUEST))
     expect(seen.prepare).toStrictEqual([{ ...access, ...asked, source: origin.source }])
     const turns = [
+      { role: 'developer', text: 'the caller is Priya' },
       { role: 'user', text: 'hi' },
       { role: 'assistant', text: 'hello' },
     ] as const
     const again = ports()
     const told = { ...asked, voice: 'alloy', history: turns }
     expect(await formNamedLive(again.ports, access, origin, told)).toEqual(succeed(REQUEST))
-    expect(again.seen.prepare[0]).toMatchObject({
-      voice: 'alloy',
-      history: [
-        { id: `${MESSAGE}-h0`, role: 'user', blocks: [{ kind: 'text', text: 'hi' }] },
-        { id: `${MESSAGE}-h1`, role: 'assistant', blocks: [{ kind: 'text', text: 'hello' }] },
-      ],
+    const turn = (at: number, role: string, text: string) => ({
+      id: `${MESSAGE}-h${at}`,
+      role,
+      blocks: [{ kind: 'text', id: `models-turn-${at}`, visibility: shown, text }],
     })
+    expect(again.seen.prepare).toEqual([
+      {
+        ...access,
+        ...asked,
+        voice: 'alloy',
+        history: [
+          turn(0, 'system_reminder', 'the caller is Priya'),
+          turn(1, 'user', 'hi'),
+          turn(2, 'assistant', 'hello'),
+        ],
+        source: origin.source,
+      },
+    ])
   })
 
-  it('takes as a turn only words of the user or the assistant, and names each turn a message id however long the message id it comes from', async () => {
+  it('takes as a turn only words of the developer, the user or the assistant, and names each turn a message id however long the message id it comes from', async () => {
     const refused = fail({
       kind: 'refused',
       code: 'invalid-content',
-      text: 'turn 0 of the history is not the words of the user or the assistant.',
+      text: 'turn 0 of the history is not the words of the developer, the user or the assistant.',
     })
     for (const odd of [null, 'hi', { role: 'system_reminder', text: 'x' }, { role: 'user' }]) {
       const { seen, ports: given } = ports()
@@ -376,7 +389,7 @@ describe('the request of a live call with a named model (C216)', () => {
     expect(seen.prepare[0]).toMatchObject({ history: [{ id: `msg_${'b'.repeat(61)}-h0` }] })
   })
 
-  it('is refused when the live models cannot be reached, a turn is no words of the user or the assistant, or the model cannot hold a live call', async () => {
+  it('is refused when the live models cannot be reached, a turn is no words of the developer, the user or the assistant, or the model cannot hold a live call', async () => {
     const none = ports({ lives: () => undefined }).ports
     expect(await formNamedLive(none, access, origin, asked)).toEqual(
       fail({
@@ -391,7 +404,7 @@ describe('the request of a live call with a named model (C216)', () => {
       fail({
         kind: 'refused',
         code: 'invalid-content',
-        text: 'turn 0 of the history is not the words of the user or the assistant.',
+        text: 'turn 0 of the history is not the words of the developer, the user or the assistant.',
       }),
     )
     expect(seen.prepare).toEqual([])

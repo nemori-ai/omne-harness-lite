@@ -74,6 +74,7 @@
 - `LiveCommandReceipt` · `live-call.d.ts`
 - `LiveEvent` · `live-call.d.ts`
 - `LiveFrame` · `live-call.d.ts`
+- `LiveLimits` · `profile.d.ts`
 - `LiveMedia` · `live-call.d.ts`
 - `LiveModelRequest` · `root.d.ts`
 - `LivePhaseRefusal` · `live-call.d.ts`
@@ -236,6 +237,7 @@
 - `dispatchSend` · `dispatch-facts.d.ts`
 - `encodeModelInvocationRef` · `reference.d.ts`
 - `encodeModelOutputV1` · `model-output-v1.d.ts`
+- `estimateLiveTokens` · `live-tokens.d.ts`
 - `faultIsTransient` · `result.d.ts`
 - `faultProblem` · `fault-shape.d.ts`
 - `formNamedChat` · `named-call.d.ts`
@@ -914,6 +916,7 @@ export declare function transportChecks<P>(): readonly Check<P>[];
 
 ```ts
 import type { TenantId } from '@omne-harness/legal-identity';
+import type { Message } from '@omne-harness/message';
 import type { ConsumerRef, DispatchId, DurableEvidence, FixedModelRequest, ResultPart, ModelCallId, ModelInstanceId, ModelOperationId, Supplier, Termination } from '../index.ts';
 import type { ModelLiveCalls } from '../live-call.ts';
 import type { ModelProvider, ModelTransport, TransportFact } from '../provider/index.ts';
@@ -966,7 +969,8 @@ export type ConformanceTransport = Readonly<{
 }>;
 export type ConformanceLive<P> = Readonly<{
     calls: ModelLiveCalls<P>;
-    admit(label: string): Promise<ConformanceCall>;
+    admit(label: string, history?: readonly Message[]): Promise<ConformanceCall>;
+    opening(input: ConformanceCall): Promise<readonly Message[] | null>;
     upstream(input: ConformanceCall & Readonly<{
         step: 'open' | 'close';
     }>): Promise<void>;
@@ -1052,6 +1056,7 @@ export declare const CONFORMANCE_OBLIGATIONS: readonly [
     'live-end-after-settle-idempotent',
     'live-media-by-phase-and-modality',
     'live-call-of-another-tenant-unknown',
+    'live-history-reaches-upstream',
     'live-lost-body-unavailable'
 ];
 export type ConformanceObligation = (typeof CONFORMANCE_OBLIGATIONS)[number];
@@ -1612,10 +1617,11 @@ export { outputMisfit, outputSchemaDefect, outputValueOf, readOutputSchema, } fr
 export type * from './dispatch-facts.ts';
 export type * from './live-call.ts';
 export { LIVE_REPRESENTATION } from './live-call.ts';
+export { estimateLiveTokens } from './live-tokens.ts';
 export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export type { AnchorMiss, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { GENERATION_OUTPUTS, GENERATION_PARAMETERS, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
 export type { ModelPreparationLease, ModelPreparationResources, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
@@ -1809,6 +1815,12 @@ export interface ModelLivePreparation<P> {
         source: Adoption;
     }>): Reply<LiveModelRequest>;
 }
+```
+
+## 声明文件 `live-tokens.d.ts`
+
+```ts
+export declare function estimateLiveTokens(text: string): number;
 ```
 
 ## 声明文件 `messages-witness.d.ts`
@@ -2345,6 +2357,12 @@ export type DecisionsProfile = Readonly<{
     kind: 'decisions';
     maxQuestions: string | null;
 }>;
+export type LiveLimits = Readonly<{
+    instructionsTokens: string;
+    historyMessages: string;
+    historyTokens: string;
+    commandTokens: string;
+}>;
 export type LiveProfile = Readonly<{
     kind: 'live';
     voices: readonly string[];
@@ -2353,6 +2371,7 @@ export type LiveProfile = Readonly<{
         ...string[]
     ];
     maxSessionSeconds: string | null;
+    limits: LiveLimits;
 }>;
 export declare const GENERATION_PARAMETERS: readonly [
     'prompt',

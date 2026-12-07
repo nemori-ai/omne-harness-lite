@@ -332,7 +332,17 @@ export const LAB_LIVE: LiveRecord = {
   revision: '1',
   route: { provider: 'openai', model: 'lab/live' },
   status: 'current',
-  live: { voices: ['marin'], audioFormats: ['pcm16'], maxSessionSeconds: null },
+  live: {
+    voices: ['marin'],
+    audioFormats: ['pcm16'],
+    maxSessionSeconds: null,
+    limits: {
+      instructionsTokens: { max: '16384', evidence: EVIDENCE },
+      historyMessages: { max: '128', evidence: EVIDENCE },
+      historyTokens: { max: '8192', evidence: EVIDENCE },
+      commandTokens: { max: '500', evidence: EVIDENCE },
+    },
+  },
   profile: { input: ['voice', 'text'], output: ['voice', 'text'], evidence: EVIDENCE },
 }
 

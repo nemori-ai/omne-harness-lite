@@ -1,4 +1,9 @@
-import type { Adoption, ModelModality, ModelProfileDefinition } from '@omne-harness/model-contract'
+import type {
+  Adoption,
+  LiveLimits,
+  ModelModality,
+  ModelProfileDefinition,
+} from '@omne-harness/model-contract'
 import type { LiveEndpoint } from '../config.ts'
 import type { PiLiveBinding } from '../family.ts'
 import {
@@ -9,13 +14,17 @@ import {
   type PiModelRecordHead,
 } from '../family-table.ts'
 
-/** A live record: where it is served, what it takes and gives, its voices and audio, and the evidence. */
+/** One limit of a live session and where it was measured or read. */
+export type LiveRecordLimit = Readonly<{ max: string; evidence: string }>
+
+/** A live record: where it is served, what it takes and gives, its voices, audio and limits, and the evidence. */
 export type LiveRecord = PiModelRecordHead &
   Readonly<{
     live: Readonly<{
       voices: readonly string[]
       audioFormats: readonly [string, ...string[]]
       maxSessionSeconds: string | null
+      limits: Readonly<Record<keyof LiveLimits, LiveRecordLimit>>
     }>
     profile: Readonly<{
       input: readonly [ModelModality, ...ModelModality[]]
@@ -43,6 +52,16 @@ export function defineLiveFamily(
   })
 }
 
+function limitsOf(limits: LiveRecord['live']['limits']): LiveLimits {
+  const { instructionsTokens, historyMessages, historyTokens, commandTokens } = limits
+  return {
+    instructionsTokens: instructionsTokens.max,
+    historyMessages: historyMessages.max,
+    historyTokens: historyTokens.max,
+    commandTokens: commandTokens.max,
+  }
+}
+
 /** The official profile of every current live record. */
 export function officialLiveProfilesOf(
   owner: string,
@@ -66,6 +85,7 @@ export function officialLiveProfilesOf(
       voices: record.live.voices,
       audioFormats: record.live.audioFormats,
       maxSessionSeconds: record.live.maxSessionSeconds,
+      limits: limitsOf(record.live.limits),
       retryPolicy: input.retryPolicy,
     }))
 }
