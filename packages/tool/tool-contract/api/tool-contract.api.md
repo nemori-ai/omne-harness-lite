@@ -146,6 +146,7 @@
 - `ToolOperationParts` · `reference.d.ts`
 - `ToolOperationRef` · `reference.d.ts`
 - `ToolOutputReadRequest` · `body-reads.d.ts`
+- `ToolPlacement` · `authoring.d.ts`
 - `ToolProgramAccess` · `definitions.d.ts`
 - `ToolProgramDeclaration` · `definitions.d.ts`
 - `ToolPublishedSchema` · `definitions.d.ts`
@@ -847,6 +848,11 @@ export type ToolDeclarations = Readonly<{
     inputModalities: readonly Modality[];
     outputModalities: readonly Modality[];
     settings: ToolSettingsDeclaration | null;
+    placement?: ToolPlacement;
+}>;
+export type ToolPlacement = Readonly<{
+    resources: readonly ('mcp-endpoint' | 'plugin-tool' | 'workspace-mount')[];
+    execution: 'pure' | 'pty' | 'host-files';
 }>;
 export type ToolSettingPresentation = Omit<SettingItem['presentation'], 'enumLabels'>;
 export type ToolSettingsDeclaration = Readonly<{
@@ -2712,7 +2718,7 @@ export type { BackgroundSource, ControlReceipt, ForegroundReturn, Handoff, Invoc
 export type { ToolDecision, ToolWaitSchemaSnapshot } from './author-context.ts';
 export type { ToolExecutionRef } from './execution.ts';
 export type { DecisionValue, ToolStartRecord } from './ports.ts';
-export type { ToolCatalog, ToolCatalogSearchEntry, ToolConsumerProfile, ToolDeclarations, ToolInspection, ToolSettingPresentation, ToolSettingsDeclaration, ToolUsage, } from './authoring.ts';
+export type { ToolCatalog, ToolCatalogSearchEntry, ToolConsumerProfile, ToolDeclarations, ToolPlacement, ToolInspection, ToolSettingPresentation, ToolSettingsDeclaration, ToolUsage, } from './authoring.ts';
 export { toolAssetBody } from './asset-body.ts';
 export { toolBodyContract, toolCategoryDisplay } from './contract.ts';
 export type { ClockSegment, ControlProgress, ControlRecord, ExternalResponse, PhysicalExecution, ProtocolIdentity, QueuePosition, ResponseProgress, ResponseRecord, ToolTiming, WaitIntent, WaitRecord, } from './records.ts';

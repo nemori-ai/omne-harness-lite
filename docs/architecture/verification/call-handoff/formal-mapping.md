@@ -77,6 +77,38 @@
 | `SessCrash`、`SessRestart` | 会话单元所在进程退出，单元被别的进程认领（[工作单元的持有](../unit-ownership/formal-mapping.md)） |
 | `SlotCrash`、`SlotRestart` | 执行槽所在进程退出，槽被下一个进程认领，已受理没收场的记未知 |
 
+## 模型与实现
+
+协议两侧的实现在 `apps/harness-server/src/call-handoff.ts`：`SessionCalls` 是会话一侧，`SlotCalls` 是执行槽一侧，各收一个存储口与一个发消息的函数，消息只有 `offer`、`result`、`cancel` 三种，身份是「步、批内位置」。把调用放到哪个槽由 `src/call-placement.ts` 的 `placeCall` 决定，它是纯函数。
+
+| 模型 | 实现 |
+| --- | --- |
+| `Plan`、`Intend` | `SessionCalls.intend`：一步的一批在一次提交里记下身份、槽与请求；这一步已有记录时原样答回，不换身份、不换槽、不再提交 |
+| `SendOffer` | `SessionCalls.offer`：照记录的槽与请求发；重发即查结局 |
+| `Accept`、`Execute`、`Complete` | `SlotCalls.receive`（`offer`）：没有记录的先记受理，写答复之后才开始执行；收场记完成或未知再答结局；已有结局的把结局再答一次 |
+| `Redeliver` | `SlotCalls.redeliver` |
+| `Consume` | `SessionCalls.receive`：只对还开着的调用记消费 |
+| `EndRun`、`SendCancel`、`HandleCancel` | `SessionCalls.cancel` 先在一次提交里记取消再通知；`SlotCalls.receive`（`cancel`）停掉在跑的执行并记取消，不认识的身份记墓碑 |
+| `SlotRestart` | `SlotCalls.recover`：受理了没收场的记未知，不重跑 |
+| 喂给下一步 | `SessionCalls.fed`：一批里还有开着的调用时不给；给的时候按批内位置排 |
+
+同一个身份上「读记录再写」的一段按身份串行，受理与取消同时到达时不会各自读到「没有记录」。
+
+性质测试 `apps/harness-server/tests/call-handoff.spec.ts` 用随机日程驱动这两个类：消息丢失、重复、乱序，两侧各崩溃至多两次，会话可以恰在提交那一刻崩溃。测试用的存储写答复之后才算记下，读出的次序是最后改动的次序。每个事件之后核 `IntentBeforeAccept`、`AcceptBeforeEffect`、`ExecuteOnce`、`ConsumedOnce`、`ConsumeIsOutcome`、`NoLateExec`、`OneIntentCommit`、`FedByPosition`，另核「已取消的调用不在跑」；日程结束后公平地走几轮，核 `IntendedResolves`、`CancelCloses`。它还断言走到了模型的 `reach-*` 情形：结局未知、会话消费未知的结局、墓碑、执行之后被取消、两侧都崩溃过仍被消费、一批在部分完成时崩溃过仍喂给下一步、结局不按位置到达、重复送达。
+
+模型的负对照在实现上各改坏一处，性质测试必须变红：
+
+| 模型的配置 | 在实现上改坏的地方 | 变红的性质 |
+| --- | --- | --- |
+| `bad-no-dedup` | 已受理的调用再受理一次 | `ExecuteOnce` |
+| `bad-reexecute` | 恢复时把受理了没收场的重跑 | `ExecuteOnce` |
+| `bad-consume-by-arrival` | 结局到了就记消费，不看调用是否还开着 | `ConsumedOnce` |
+| `bad-no-tombstone` | 不认识的身份收到取消时什么都不记 | `CancelCloses` |
+| `bad-feed-by-arrival` | 喂给下一步时不按位置排 | `FedByPosition` |
+| `bad-split-intents` | 一批的意图逐个提交 | `OneIntentCommit` |
+| `bad-no-gate` | 受理还没写下就开始执行 | `ExecuteOnce` |
+| `bad-replan-done` | 这一步已有记录时再计划一遍 | 「一步的调用只记一次」那条用例 |
+
 ## 无界情形的论证
 
 以下是手写的归纳论证，不是机器证明。前提：调用身份唯一；执行槽事务域按身份去重；会话事务域里调用的状态只沿「无 → 意图 → 消费或取消」前进；执行槽事务域里只沿「无 → 受理 → 完成、未知或取消」与「无 → 取消（墓碑）」前进。
