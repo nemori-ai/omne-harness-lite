@@ -4,7 +4,13 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { moveRegion } from '@omne-harness/ui-kit'
 import { createPortal } from 'react-dom'
 import { afterEach, expect, it, vi } from 'vitest'
-import { SESSION_DOCK, SESSION_SIDE, sessionDock, sessionSide } from '../src/cordis.ts'
+import {
+  conversationTarget,
+  SESSION_DOCK,
+  SESSION_SIDE,
+  sessionDock,
+  sessionSide,
+} from '../src/cordis.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
 import { iconButton } from './fixtures/icon-button.ts'
@@ -216,6 +222,26 @@ it('「环」排在别人放的页签之后：别的页签在前，点「环」�
   expect(tabs()).toEqual(['目标', '环'])
   fireEvent.click(screen.getByRole('button', { name: '环' }))
   expect(screen.getByTestId('loop').closest<HTMLElement>('[data-side-pane]')?.hidden).toBe(false)
+})
+
+it('「环」里列出这个会话派出去的 agent（按父会话读）；点「进入这个会话」，外壳导航到那个子会话（C407）', async () => {
+  stubRoom(1440)
+  const { root, fake, shell } = await opened()
+  await act(async () => {
+    providerOf(root, TAKEN.sessionLoop).attach({
+      draw: () => <p data-testid="loop">环图</p>,
+      row: ({ session }) => <span data-testid={`row:${session}`}>官方环</span>,
+    })
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+  const children = await fake.next('list-sessions')
+  expect(children.body).toMatchObject({ parent: 'ses_a' })
+  children.answer(listPage([listed('ses_child', '跑测试')]))
+  await settle()
+  expect(screen.getByTestId('row:ses_child')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '进入这个会话' }))
+  expect(shell.navigated.at(-1)).toBe(conversationTarget('ses_child').page)
+  expect(shell.subjects.at(-1)).toBe(conversationTarget('ses_child').subject)
 })
 
 it('选中的项撤下：回到第一项；项全撤下：侧边区消失', async () => {

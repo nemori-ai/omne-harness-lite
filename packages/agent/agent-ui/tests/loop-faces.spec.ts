@@ -21,6 +21,7 @@ const way = (node: string, exit: string, to: string, times: number): ExitShown =
 })
 const live = (regions: readonly RegionShown[], exits: readonly ExitShown[]): Standing => ({
   kind: 'live',
+  detached: [],
   regions,
   exits,
 })

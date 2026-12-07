@@ -9,7 +9,7 @@ import {
 } from '@omne-harness/ui-kit'
 import { graphOf, isOfficial, nameOf, standingOf } from '../model/loop-body.ts'
 import { regionOf, type Chart } from '../model/loop-chart.ts'
-import { facesOf, sentOut } from '../model/loop-faces.ts'
+import { facesOf, nowStop, sentOut } from '../model/loop-faces.ts'
 import type { LoopDriver } from '../model/loop-driver.ts'
 import type { LoopView } from '../model/loop-machine.ts'
 import { PROBLEM_WORDS, rowOf } from '../model/loop-row.ts'
@@ -43,10 +43,9 @@ function nowOf(body: SessionLoopBody, faces: LineFaces, chart: Chart, ended: boo
   if (body.kind === 'undriven') return '这一次执行开着，读不出它站在哪。'
   if (body.kind === 'idle')
     return ended && body.last !== undefined ? '上一次走过的路。' : '等你说话。'
-  const states = chart.stops.map(stop => [stop.id, faces.stop([stop.id])] as const)
-  if (states.some(([, face]) => face.state === 'waiting')) return '等你说话。'
-  const doing = states.find(([, face]) => face.state === 'doing')
-  return doing === undefined ? '正在推进。' : `正在做：${doing[1].title}。`
+  const here = nowStop(chart, faces)
+  if (here === undefined) return '正在推进。'
+  return here.state === 'waiting' ? '等你说话。' : `正在做：${here.title}。`
 }
 
 function Drawn({

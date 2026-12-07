@@ -49,3 +49,16 @@ it('says why it could not read them, and answers an older read that comes back l
   await settle()
   expect(store.read('not a tenant', 'ses_p')).toEqual({ kind: 'unreadable', reason: 'invalid' })
 })
+
+it('reads once for two who look, keeps the list while one still looks, and reads nothing for a session nobody looks at', async () => {
+  const list = vi.fn(async () => listPage([listed('ses_a')]))
+  const store = new ChildSessionsStore({ 'list-sessions': list } as never)
+  await store.refresh(TENANT, 'ses_p')
+  expect(list).not.toHaveBeenCalled()
+  const first = store.subscribe(TENANT, 'ses_p', () => undefined)
+  store.subscribe(TENANT, 'ses_p', () => undefined)
+  await settle()
+  expect(list).toHaveBeenCalledTimes(1)
+  first()
+  expect(store.read(TENANT, 'ses_p')).toMatchObject({ kind: 'listed' })
+})

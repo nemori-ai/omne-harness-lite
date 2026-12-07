@@ -1,7 +1,7 @@
 import type { SessionLoopBody } from '@omne-harness/agent-protocol'
 import { graphOf, isOfficial, nameOf, standingOf } from './loop-body.ts'
 import type { Chart } from './loop-chart.ts'
-import { endedAs, facesOf } from './loop-faces.ts'
+import { endedAs, facesOf, nowStop } from './loop-faces.ts'
 import type { LoopView } from './loop-machine.ts'
 
 type Said = Readonly<{ name: string; now: string; running: boolean }>
@@ -26,10 +26,7 @@ function nowOf(body: SessionLoopBody, chart: Chart): Omit<Said, 'name'> {
     case 'ended':
       return { now: ENDED[endedAs(chart, standing)], running: false }
     case 'live': {
-      const faces = facesOf(chart, standing, isOfficial(body))
-      const here = chart.stops
-        .map(stop => faces.stop([stop.id]))
-        .find(face => face.state === 'doing' || face.state === 'waiting')
+      const here = nowStop(chart, facesOf(chart, standing, isOfficial(body)))
       return { now: here?.title ?? '正在推进', running: true }
     }
   }

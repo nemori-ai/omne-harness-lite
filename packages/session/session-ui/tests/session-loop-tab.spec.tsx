@@ -93,6 +93,7 @@ it('draws the loop of this session, then the sessions it sent out one to a row (
   expect(screen.getByTestId('map:ses_p').textContent).toBe('ses_p|false')
   expect(list).toHaveBeenCalledWith(expect.objectContaining({ parent: 'ses_p' }))
   expect(titles()).toEqual(['跑测试', '审一遍'])
+  expect(document.querySelector('.omne-session-children-station')).toBeNull()
   expect(screen.getByTestId('row:ses_a').textContent).toBe('官方环 模型调用')
   expect(screen.getByTestId('map:ses_a').textContent).toBe('ses_a|true')
 })
@@ -160,10 +161,13 @@ it('leaves a still mark at the row of the one who spoke where motion is reduced'
   const { store } = storeOf(listPage([listed('ses_a', '甲')]))
   const { rerender } = tab(loop, store, [])
   await settle()
+  const row = document.querySelector<HTMLElement>('[data-session="ses_a"]')!
+  Object.defineProperty(row, 'offsetTop', { value: 40 })
+  Object.defineProperty(row, 'offsetHeight', { value: 20 })
   rerender([said('1', 'ses_a')])
   const drop = document.querySelector<HTMLElement>('.omne-session-children-drop')
   expect(drop?.dataset['still']).toBe('true')
-  expect(drop?.style.translate).not.toBe('0 0')
+  expect(drop?.style.translate).toBe('0 50px')
 })
 
 it('reads the sessions sent out again when this session has new entries, as one it sent out after the tab was drawn (C407)', async () => {
@@ -176,4 +180,54 @@ it('reads the sessions sent out again when this session has new entries, as one 
   await settle()
   expect(list).toHaveBeenCalledTimes(2)
   expect(titles()).toEqual(['甲'])
+})
+
+it('says it cannot read the sessions sent out, and draws no column when there are none', async () => {
+  const { loop } = source()
+  const denied = new ChildSessionsStore({
+    'list-sessions': vi.fn(async () => ({ outcome: 'denied' })),
+  } as never)
+  tab(loop, denied)
+  await settle()
+  expect(screen.getByText('读不出这个会话派出去的 agent。')).toBeTruthy()
+  cleanup()
+  const { store } = storeOf(listPage([]))
+  tab(loop, store)
+  await settle()
+  expect(screen.queryByText('读不出这个会话派出去的 agent。')).toBeNull()
+  expect(document.querySelector('.omne-session-children')).toBeNull()
+})
+
+it('reads the list again once for a session the map names that Session never lists, and not for the ones it lists', async () => {
+  const unknown = source(
+    new Map([
+      ['ses_a', '审一遍'],
+      ['ses_x', '审一遍'],
+    ]),
+  )
+  const first = storeOf(listPage([listed('ses_a', '甲')]))
+  tab(unknown.loop, first.store)
+  await settle()
+  expect(first.list).toHaveBeenCalledTimes(2)
+  cleanup()
+  const known = source(new Map([['ses_a', '审一遍']]))
+  const again = storeOf(listPage([listed('ses_a', '甲')]))
+  tab(known.loop, again.store)
+  await settle()
+  expect(again.list).toHaveBeenCalledTimes(1)
+})
+
+it('sends no drop from a session it does not list, and a sentence with no sender does not stop a drop on its way', async () => {
+  const { loop } = source()
+  const { store } = storeOf(listPage([listed('ses_a', '甲')]))
+  const { rerender } = tab(loop, store, [])
+  await settle()
+  rerender([said('1', 'ses_x')])
+  await settle()
+  expect(document.querySelector('.omne-session-children-drop')).toBeNull()
+  rerender([said('1', 'ses_x'), said('2', 'ses_a')])
+  expect(document.querySelector('.omne-session-children-drop')).not.toBeNull()
+  rerender([said('1', 'ses_x'), said('2', 'ses_a'), said('3')])
+  await settle()
+  expect(document.querySelector('.omne-session-children-drop')).not.toBeNull()
 })

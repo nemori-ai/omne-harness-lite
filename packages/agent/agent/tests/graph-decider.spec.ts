@@ -512,6 +512,14 @@ describe('where a drive stands on the calls its nodes do not wait for (C209)', (
     expect(decider.standing()?.detached).toEqual([
       { node: 'fan/ask', call: 2, reference: 'ref-1', session: 'ses_child' },
     ])
+    const other = graphDecider(fanning, BUDGET, 'attended')
+    other.wake(
+      { revision: AT, fed: [1, 2], calls: [] },
+      new Map([...dispatched, [2, { backgrounded: { call: 'ref-2' } }]]),
+    )
+    const [only] = other.standing()?.detached ?? []
+    expect(only).toMatchObject({ node: 'fan/ask', reference: 'ref-2' })
+    expect(only).not.toHaveProperty('session')
   })
 })
 

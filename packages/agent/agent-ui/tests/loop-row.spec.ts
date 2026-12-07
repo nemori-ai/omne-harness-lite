@@ -94,7 +94,28 @@ describe('one row of a session sent out (C407)', () => {
     })
     expect(rowOf(view(null))).toEqual({ kind: 'reading' })
     expect(
-      said(rowOf(view({ ...idle(), next: { pin, graph: treeOf({ start: 'x', nodes: {} }) } }))),
-    ).toBe('这张环图读不出')
+      rowOf(view({ ...idle(), next: { pin, graph: treeOf({ start: 'x', nodes: {} }) } })),
+    ).toEqual({ kind: 'said', name: '官方环', now: '这张环图读不出', running: false })
+  })
+
+  it('names a graph handed in and a loop of the tenant as such, and draws the stops of the latter by their own names', () => {
+    const at = (given: unknown) => ({ ...driven('model'), loop: { ...loop, pin: given } })
+    expect(rowOf(view(at({ kind: 'graph', digest: 'sha256:1' })))).toMatchObject({
+      name: '交来的图',
+      now: 'model',
+    })
+    expect(rowOf(view(at({ kind: 'named', name: 'triage', version: '1' })))).toMatchObject({
+      name: 'triage',
+      now: 'model',
+    })
+  })
+
+  it('says it moves on while the run stands at a point that is no stop', () => {
+    expect(rowOf(view(driven('before_compaction')))).toEqual({
+      kind: 'said',
+      name: '官方环',
+      now: '正在推进',
+      running: true,
+    })
   })
 })

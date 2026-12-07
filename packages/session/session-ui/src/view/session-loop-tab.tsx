@@ -18,7 +18,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { arrangeChildren, type ChildRow } from '../model/child-rows.ts'
-import type { ChildSessionsStore } from '../model/child-sessions.ts'
+import type { ChildrenView, ChildSessionsStore } from '../model/child-sessions.ts'
 import { isRecord, textOf } from '../model/plain.ts'
 import type { SessionLoopSource } from '../model/session-loop.ts'
 import type { ListedSession } from '../model/session-list.ts'
@@ -27,7 +27,6 @@ import { usePublication } from './transcript-arrivals.tsx'
 
 type Said = Readonly<{ entry: string; from: string }>
 const NONE: ReadonlyMap<string, never> = new Map<string, never>()
-const NO_CHILDREN: readonly ListedSession[] = []
 
 /** The entries that newly came to this session, and the latest of them that is a sentence from another session. */
 function useArrivals(
@@ -43,8 +42,7 @@ function useArrivals(
     let said: Said | null = null
     for (const entry of entries) {
       const from = isRecord(entry.payload) ? textOf(entry.payload['sender']) : undefined
-      if (from !== undefined && arrivals.has(entry.entryId) && entry.kind.startsWith('message.'))
-        said = { entry: entry.entryId, from }
+      if (from !== undefined && arrivals.has(entry.entryId)) said = { entry: entry.entryId, from }
     }
     return { arrivals, said }
   }, [entries, arrivals])
@@ -118,51 +116,59 @@ function Child({
   )
 }
 
-/** The tab 环: the loop of this session, then the sessions it sent out one to a row, and a drop when one of them speaks. */
-export function SessionLoopTab({
-  source,
-  store,
-  tenant,
-  session,
-  enter,
-}: Readonly<{
-  source: SessionLoopSource
-  store: ChildSessionsStore
-  tenant: string
-  session: string
-  enter: (session: string) => void
-}>) {
+/** The sessions this one sent out as Session lists them: read again when this session has new entries, or the map names one not listed. */
+function useChildren(
+  store: ChildSessionsStore,
+  tenant: string,
+  session: string,
+  sent: ReadonlyMap<string, string>,
+  arrivals: ReadonlySet<string>,
+): ChildrenView {
   const subscribe = useCallback(
     (listener: () => void) => store.subscribe(tenant, session, listener),
     [store, tenant, session],
   )
   const view = useSyncExternalStore(subscribe, () => store.read(tenant, session))
-  const [sent, setSent] = useState<ReadonlyMap<string, string>>(NONE)
-  const [running, setRunning] = useState<ReadonlyMap<string, boolean>>(NONE)
-  const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(NONE)
-  const [drop, setDrop] = useState<Said | null>(null)
-  const rows = useRef(new Map<string, HTMLElement>())
   const asked = useRef(new Set<string>())
-  const listed = view.kind === 'listed' ? view.children : null
-  const { arrivals, said } = useArrivals(session)
-  useEffect(() => {
-    if (said !== null) setDrop(said)
-  }, [said])
   useEffect(() => {
     if (arrivals.size > 0) void store.refresh(tenant, session)
   }, [arrivals, store, tenant, session])
   useEffect(() => {
-    if (listed === null) return
-    const known = new Set(listed.map(item => item.session))
+    if (view.kind !== 'listed') return
+    const known = new Set(view.children.map(item => item.session))
     const fresh = [...sent.keys()].filter(child => !known.has(child) && !asked.current.has(child))
     if (fresh.length === 0) return
     for (const child of fresh) asked.current.add(child)
     void store.refresh(tenant, session)
-  }, [listed, sent, store, tenant, session])
-  const children = listed ?? NO_CHILDREN
+  }, [view, sent, store, tenant, session])
+  return view
+}
+
+/** The column under the map: one row to a session sent out, the ones a stop sent together under it, and the drop. */
+function SentOut({
+  sessions,
+  sent,
+  said,
+  source,
+  tenant,
+  enter,
+}: Readonly<{
+  sessions: readonly ListedSession[]
+  sent: ReadonlyMap<string, string>
+  said: Said | null
+  source: SessionLoopSource
+  tenant: string
+  enter: (session: string) => void
+}>) {
+  const [running, setRunning] = useState<ReadonlyMap<string, boolean>>(NONE)
+  const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(NONE)
+  const [drop, setDrop] = useState<Said | null>(null)
+  const rows = useRef(new Map<string, HTMLElement>())
+  useEffect(() => {
+    if (said !== null) setDrop(said)
+  }, [said])
   const onRunning = useCallback(
-    (child: string, on: boolean) =>
-      setRunning(was => (was.get(child) === on ? was : new Map(was).set(child, on))),
+    (child: string, on: boolean) => setRunning(was => new Map(was).set(child, on)),
     [],
   )
   const onToggle = useCallback(
@@ -173,7 +179,6 @@ export function SessionLoopTab({
     if (node === null) rows.current.delete(child)
     else rows.current.set(child, node)
   }, [])
-  const groups = arrangeChildren({ children, sent, running, toggled })
   const child = (row: ChildRow) => (
     <Child
       key={row.session}
@@ -188,32 +193,61 @@ export function SessionLoopTab({
   )
   const from = drop === null ? undefined : rows.current.get(drop.from)
   return (
+    <section className="omne-session-children" aria-label="派出去的 agent">
+      <p className="omne-session-children-title">派出去的 agent</p>
+      <ul className="omne-session-children-rows">
+        {arrangeChildren({ children: sessions, sent, running, toggled }).map(group =>
+          group.station === null ? (
+            group.rows.map(child)
+          ) : (
+            <li key={`station:${group.station}`} className="omne-session-children-group">
+              <p className="omne-session-children-station">
+                {group.station} · 派出 {group.rows.length}
+              </p>
+              <ul className="omne-session-children-rows">{group.rows.map(child)}</ul>
+            </li>
+          ),
+        )}
+      </ul>
+      {drop !== null && from !== undefined && (
+        <Drop key={drop.entry} from={from} onGone={() => setDrop(null)} />
+      )}
+    </section>
+  )
+}
+
+/** The tab 环: the loop of this session, then the sessions it sent out one to a row, and a drop when one of them speaks. */
+export function SessionLoopTab({
+  source,
+  store,
+  tenant,
+  session,
+  enter,
+}: Readonly<{
+  source: SessionLoopSource
+  store: ChildSessionsStore
+  tenant: string
+  session: string
+  enter: (session: string) => void
+}>) {
+  const [sent, setSent] = useState<ReadonlyMap<string, string>>(NONE)
+  const { arrivals, said } = useArrivals(session)
+  const view = useChildren(store, tenant, session, sent, arrivals)
+  return (
     <div className="omne-session-loop">
       {source.draw({ tenant, session, ended: false, onDispatched: setSent })}
       {view.kind === 'unreadable' && (
         <InlineNotice tone="unknown" title="读不出这个会话派出去的 agent。" still />
       )}
-      {children.length > 0 && (
-        <section className="omne-session-children" aria-label="派出去的 agent">
-          <p className="omne-session-children-title">派出去的 agent</p>
-          <ul className="omne-session-children-rows">
-            {groups.map(group =>
-              group.station === null ? (
-                group.rows.map(child)
-              ) : (
-                <li key={`station:${group.station}`} className="omne-session-children-group">
-                  <p className="omne-session-children-station">
-                    {group.station} · 派出 {group.rows.length}
-                  </p>
-                  <ul className="omne-session-children-rows">{group.rows.map(child)}</ul>
-                </li>
-              ),
-            )}
-          </ul>
-          {drop !== null && from !== undefined && (
-            <Drop key={drop.entry} from={from} onGone={() => setDrop(null)} />
-          )}
-        </section>
+      {view.kind === 'listed' && view.children.length > 0 && (
+        <SentOut
+          sessions={view.children}
+          sent={sent}
+          said={said}
+          source={source}
+          tenant={tenant}
+          enter={enter}
+        />
       )}
     </div>
   )

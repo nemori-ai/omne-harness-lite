@@ -36,7 +36,7 @@ export type Standing =
       kind: 'live'
       regions: readonly RegionShown[]
       exits: readonly ExitShown[]
-      detached?: readonly Readonly<{ node: string; session?: string }>[]
+      detached: readonly Readonly<{ node: string; session?: string }>[]
     }>
   | Readonly<{
       kind: 'ended'
@@ -144,11 +144,8 @@ function countsOf(exits: readonly ExitShown[]): Pick<Reading, 'counts' | 'reache
   }
 }
 
-function liveReading({
-  regions,
-  exits,
-  detached = [],
-}: Extract<Standing, { kind: 'live' }>): Reading {
+function liveReading(live: Extract<Standing, { kind: 'live' }>): Reading {
+  const { regions, exits } = live
   const standing = new Map<string, number>()
   const bounds = new Map<string, readonly [number, number]>()
   const shares = new Map<string, Tally>()
@@ -162,7 +159,7 @@ function liveReading({
     }
   }
   const sent = new Map<string, number>()
-  for (const [, path] of sentOut({ kind: 'live', regions, exits, detached })) {
+  for (const [, path] of sentOut(live)) {
     const at = joined(path)
     sent.set(at, (sent.get(at) ?? 0) + 1)
   }
@@ -283,9 +280,15 @@ function titleOf({ stop, top }: Place, state: LineState, official: boolean): str
 export function sentOut(standing: Standing): ReadonlyMap<string, readonly string[]> {
   const sent = new Map<string, readonly string[]>()
   if (standing.kind !== 'live') return sent
-  for (const { node, session } of standing.detached ?? [])
+  for (const { node, session } of standing.detached)
     if (session !== undefined) sent.set(session, node.split('/'))
   return sent
+}
+
+/** Where a live run stands now on the top line: a stop waiting for a person first, else a stop at work. */
+export function nowStop(chart: Chart, faces: LineFaces): LineStopFace | undefined {
+  const top = chart.stops.map(stop => faces.stop([stop.id]))
+  return top.find(face => face.state === 'waiting') ?? top.find(face => face.state === 'doing')
 }
 
 /** How a run ended, by what its top ends and its stopped calls say. */
@@ -296,7 +299,7 @@ export function endedAs(
   if (ended.stopped.length > 0) return 'stopped'
   const reading = endedReading(ended)
   const failed = chart.stops.some(stop =>
-    stop.ends.some(end => end.kind !== 'return' && counted(reading, '', end.arrival) > 0),
+    stop.ends.some(end => counted(reading, '', end.arrival) > 0),
   )
   return failed ? 'failed' : 'done'
 }
