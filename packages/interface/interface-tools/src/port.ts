@@ -42,7 +42,7 @@ export type Nowed =
 export type AppViewSource = Readonly<{
   look(asked: LookAsked, signal: AbortSignal): Promise<Looked>
   now(asked: NowAsked, signal: AbortSignal): Promise<Nowed>
-  media: ToolMediaSink
+  media: Pick<ToolMediaSink, 'put'>
 }>
 
 const attachments = new WeakMap<AbortSignal, AppViewSource>()

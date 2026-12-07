@@ -1,9 +1,12 @@
 import { Temporal } from '@js-temporal/polyfill'
-import type {
-  ScheduleControl,
-  ScheduleDomainError,
-  ScheduleStanding,
-  ScheduleView,
+import {
+  ScheduleControlSchema,
+  archiveStandingOf,
+  type ScheduleCommand,
+  type ScheduleControl,
+  type ScheduleDomainError,
+  type ScheduleStanding,
+  type ScheduleView,
 } from '@omne-harness/schedule-contract'
 import type {
   ManagementDecisionInput,
@@ -21,6 +24,8 @@ import {
   validPatchedDefinition,
 } from './definition.ts'
 import { authorRef, createManagementRecord, savedDecision } from './records.ts'
+import { plannedSubscription } from '../features/subscription.ts'
+import { withDueAt } from '../features/stagger.ts'
 
 function rejected(
   input: ManagementDecisionInput,
@@ -70,6 +75,10 @@ function newView(
 ): ScheduleView | null {
   if (input.allocatedId === null || input.definition.kind !== 'resolved') return null
   const author = input.access.authority.authorOnCreate
+  const { subscription: asked } = input.request
+  const subscription = asked === null ? null : plannedSubscription(asked.plan, input.allocatedId)
+  const next =
+    input.definition.next === null ? null : withDueAt(input.definition.next, subscription)
   return {
     scheduleId: input.allocatedId,
     owner: input.operation.scope.owner,
@@ -83,7 +92,7 @@ function newView(
     timeRuleRevision: 1,
     control,
     standing: input.access.currentStanding,
-    nextOccurrence: control === 'draft' ? null : input.definition.next,
+    nextOccurrence: control === 'draft' ? null : next,
     predecessorId: null,
     successorId: null,
     promotedBy: null,
@@ -91,6 +100,8 @@ function newView(
     discardedBy: null,
     discardedAt: null,
     sourceScheduleKey: null,
+    subscription,
+    archiveConfirmation: null,
     eligibleConsumed: 0,
     acceptedJobCount: 0,
     observedAt: input.now,
@@ -115,23 +126,32 @@ function decideCreate(input: ManagementDecisionInput): ManagementDecision {
   )
 }
 
-function permittedControl(action: string, control: ScheduleControl): boolean {
-  switch (action) {
-    case 'reviseDraft':
-    case 'discard':
-    case 'promote':
-      return control === 'draft'
-    case 'pause':
-    case 'resume':
-    case 'update':
-    case 'replace':
-      return control === 'active' || control === 'paused'
-    case 'stop':
-      return control === 'active' || control === 'paused' || control === 'stopped'
-    default:
-      return false
-  }
+/** A command that changes the definition beyond its label: a schedule a subscription made changes only by changing the subscription. */
+function redefines(command: ScheduleCommand): boolean {
+  if (command.action === 'update') return command.patch.kind !== 'label'
+  return command.action === 'replace' || command.action === 'reviseDraft'
 }
+
+const DRAFT: readonly ScheduleControl[] = ['draft']
+const LIVE: readonly ScheduleControl[] = ['active', 'paused']
+const KEPT: readonly ScheduleControl[] = ScheduleControlSchema.options.filter(
+  control => control !== 'discarded',
+)
+/** The controls each action may be taken in. An archive is confirmed while the schedule is kept at all: one used up or stopped may still owe periods. */
+const PERMITTED: Readonly<Record<ScheduleCommand['action'], readonly ScheduleControl[]>> = {
+  reviseDraft: DRAFT,
+  discard: DRAFT,
+  promote: DRAFT,
+  pause: LIVE,
+  resume: LIVE,
+  update: LIVE,
+  replace: LIVE,
+  stop: [...LIVE, 'stopped'],
+  confirmArchive: KEPT,
+  withdrawArchiveConfirmation: KEPT,
+}
+const permittedControl = (action: ScheduleCommand['action'], control: ScheduleControl): boolean =>
+  PERMITTED[action].includes(control)
 
 function standingMeaning(standing: ScheduleStanding) {
   return {
@@ -162,6 +182,7 @@ function finalizeUpdate(
   const definitionChanged = !managementValueEqual(before.definition, after.definition)
   const stateChanged =
     before.control !== after.control ||
+    !managementValueEqual(before.archiveConfirmation, after.archiveConfirmation) ||
     !managementValueEqual(standingMeaning(before.standing), standingMeaning(after.standing))
   if (!definitionChanged && !stateChanged)
     return savedDecision(
@@ -206,6 +227,16 @@ function decideExisting(
   const command = input.request.input
   if (command.meta.expectedRevision !== current.view.revision)
     return rejected(input, 'revision_conflict', 'Schedule revision changed')
+  if (
+    current.view.subscription !== null &&
+    input.request.subscription === null &&
+    redefines(command)
+  )
+    return rejected(
+      input,
+      'invalid_transition',
+      'This is a subscription to a system feature; change its parameters with changeSubscription',
+    )
   const terminalStanding =
     current.view.standing.kind === 'terminallyInvalidated' ||
     input.access.currentStanding.kind === 'terminallyInvalidated'
@@ -297,7 +328,29 @@ function decideExisting(
     }
     case 'replace':
       return decideReplace(input, current)
+    case 'confirmArchive':
+    case 'withdrawArchiveConfirmation':
+      return decideArchiveConfirmation(input, current, next, command.action === 'confirmArchive')
   }
+}
+
+/** The owner's word on the archive of a schedule an agent made. No one else gives it, and it is of the target the schedule archives into now; a schedule that already ended keeps it, for the periods it still owes. */
+function decideArchiveConfirmation(
+  input: ManagementDecisionInput,
+  current: ScheduleRecord,
+  next: ScheduleRecord,
+  confirm: boolean,
+): ManagementDecision {
+  if (input.access.authority.role !== 'owner')
+    return rejected(input, 'forbidden', 'Only the owner confirms the archive of a schedule')
+  const standing = archiveStandingOf(next.view)
+  if (standing.kind === 'not-needed')
+    return rejected(input, 'invalid_transition', 'No archive of this schedule waits for its owner')
+  const { targetRef } = standing
+  const given = { by: input.operation.scope.actor.actorRef, at: input.now, targetRef }
+  const kept = standing.kind === 'confirmed' ? next.view.archiveConfirmation : given
+  const archiveConfirmation = confirm ? kept : null
+  return finalizeUpdate(input, current, { ...next, view: { ...next.view, archiveConfirmation } })
 }
 
 export function decideScheduleManagement(input: ManagementDecisionInput): ManagementDecision {
@@ -307,6 +360,13 @@ export function decideScheduleManagement(input: ManagementDecisionInput): Manage
       'forbidden',
       'Management identity does not match its authority or record',
     )
+  const { subscription } = input.request
+  if (
+    subscription !== null &&
+    (!(input.request.kind === 'create' || input.request.input.action === 'replace') ||
+      !managementValueEqual(subscription.plan.definition, requestedDefinition(input.request, null)))
+  )
+    return rejected(input, 'invalid_input', 'A subscription writes the definition it planned')
   if (input.request.kind === 'create') return decideCreate(input)
   if (input.current === null) return rejected(input, 'not_found', 'Schedule was not found')
   return decideExisting(input, input.current)

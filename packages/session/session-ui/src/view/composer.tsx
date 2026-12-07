@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
 } from 'react'
@@ -43,12 +44,8 @@ const KEYS: Readonly<Record<string, AssistKey>> = {
 const NOBODY: Reader<ComposerAssistant> = { get: () => undefined, subscribe: () => () => {} }
 const IDLE = { subscribe: () => () => {}, read: () => NO_ASSIST }
 
-const placeholderOf = (waiting: number, busy: boolean): string =>
-  waiting > 0
-    ? `发消息给${AGENT_NAME}，会排队，不算回答`
-    : busy
-      ? '写好下一句，现在即可排队'
-      : `发消息给${AGENT_NAME}`
+const placeholderOf = (waiting: number): string =>
+  waiting > 0 ? `发消息给${AGENT_NAME}，不算回答上面的问题` : `发消息给${AGENT_NAME}`
 
 /** The helper of this composer while there is an assistant and a tenant; none otherwise. */
 function useHelper(
@@ -108,6 +105,8 @@ function Marks({ text, assist }: { readonly text: string; readonly assist: Assis
   )
 }
 
+const optionId = (menu: string, at: number): string => `${menu}-${String(at)}`
+
 function Menu({
   assist,
   id,
@@ -121,27 +120,32 @@ function Menu({
   if (menu === null) return null
   return (
     <div className="omne-composer-menu">
-      <GlideMenu activeId={menu.items.length === 0 ? undefined : `${id}-${String(menu.selected)}`}>
+      <GlideMenu activeId={menu.items.length === 0 ? undefined : optionId(id, menu.selected)}>
         <ul id={id} role="listbox" aria-label="能点名的">
           {menu.items.map((item, n) => (
-            <li
-              key={item.id}
-              id={`${id}-${String(n)}`}
-              role="option"
-              aria-selected={n === menu.selected}
-              aria-disabled={item.unavailable !== null}
-              data-glide-row=""
-              data-selected={n === menu.selected}
-              onMouseDown={event => {
-                event.preventDefault()
-                onTake(n)
-              }}
-            >
-              <code>{item.label}</code>
-              <span>{item.title}</span>
-              <span data-kind="">{item.kind}</span>
-              {item.unavailable === null ? null : <span data-why="">{item.unavailable}</span>}
-            </li>
+            <Fragment key={item.id}>
+              {item.kind === menu.items[n - 1]?.kind ? null : (
+                <li role="presentation" data-group="">
+                  {item.kind}
+                </li>
+              )}
+              <li
+                id={optionId(id, n)}
+                role="option"
+                aria-selected={n === menu.selected}
+                aria-disabled={item.unavailable !== null}
+                data-glide-row=""
+                data-selected={n === menu.selected}
+                onMouseDown={event => {
+                  event.preventDefault()
+                  onTake(n)
+                }}
+              >
+                <code>{item.label}</code>
+                <span title={item.title}>{item.title}</span>
+                {item.unavailable === null ? null : <span data-why="">{item.unavailable}</span>}
+              </li>
+            </Fragment>
           ))}
         </ul>
       </GlideMenu>
@@ -169,8 +173,12 @@ function Blocked({
   )
 }
 
+const CONTROLS =
+  'button, a, input, textarea, select, label, [role], [tabindex], .omne-composer-menu'
+
 export type ComposerProps = Readonly<{
   state: Open
+  claim?: boolean
   driver: SessionDriver
   scope: string | undefined
   status: ReactNode
@@ -184,6 +192,7 @@ export type ComposerProps = Readonly<{
 export type ComposerKeys = Readonly<{
   handles: ComposerHandles
   wayOf: (press: KeyPress) => SendWay | null
+  keyOf: (action: string) => string | null
 }>
 
 /** Without it plain Enter sends and no action reaches the composer. */
@@ -243,8 +252,26 @@ function useComposerHandle(
   )
 }
 
+function useClaim(field: RefObject<HTMLTextAreaElement | null>, claim: boolean): void {
+  useEffect(() => {
+    const active = document.activeElement
+    if (claim && (active === null || active.contains(field.current))) field.current?.focus()
+  }, [field, claim])
+}
+
+function focusFromCard(
+  event: MouseEvent<HTMLFormElement>,
+  field: HTMLTextAreaElement | null,
+): void {
+  const control = event.target instanceof Element ? event.target.closest(CONTROLS) : null
+  if (!(event.target instanceof Element) || event.currentTarget.contains(control)) return
+  event.preventDefault()
+  field?.focus()
+}
+
 export function Composer({
   state,
+  claim = false,
   driver,
   scope,
   status,
@@ -290,6 +317,7 @@ export function Composer({
   const submit = () => void sendAs('send')
   const say = (words: string) => void driver.send(words, [], undefined)
   useComposerHandle(keys, session, field, { sendAs, write, say, text })
+  useClaim(field, claim)
   const follow = (answer: AssistAnswer) => {
     if (answer.kind === 'edit') write(answer.text, answer.caret)
     if (answer.kind === 'send') submit()
@@ -313,10 +341,12 @@ export function Composer({
     void sendAs(way)
   }
   const caretOf = () => field.current?.selectionStart ?? text.length
+  const keyOf = (action: string): string | null => keys?.keyOf(action) ?? null
   const builtIn = () => (
     <form
       className="omne-composer"
       {...sessionComposer.props}
+      onMouseDown={event => focusFromCard(event, field.current)}
       onSubmit={event => {
         event.preventDefault()
         submit()
@@ -335,7 +365,12 @@ export function Composer({
           aria-label="输入消息"
           aria-controls={assist.menu === null ? undefined : menuId}
           aria-expanded={assist.menu !== null}
-          placeholder={placeholderOf(waiting, underWay(state.run))}
+          aria-activedescendant={
+            assist.menu === null || assist.menu.items.length === 0
+              ? undefined
+              : optionId(menuId, assist.menu.selected)
+          }
+          placeholder={placeholderOf(waiting)}
           rows={1}
           value={text}
           onChange={event => {
@@ -357,17 +392,19 @@ export function Composer({
         />
       </div>
       <Blocked assist={assist} onLiteral={() => send(helper?.literal(text) ?? text, null)} />
-      <div>{attachments(session, draft.draft)}</div>
       <div className="omne-composer-actions">
+        <div className="omne-composer-attachments">{attachments(session, draft.draft)}</div>
         <div className="omne-session-status">{status}</div>
         {underWay(state.run) ? (
           <SendWays
+            keyOf={keyOf}
             canSend={canSend}
             onSend={way => void sendAs(way)}
             onForceStop={() => driver.cancel('force')}
           />
         ) : null}
         <ComposerActionSlot
+          keyOf={keyOf}
           face={stopFace(state.run)}
           canSend={canSend}
           onStop={() => driver.cancel()}

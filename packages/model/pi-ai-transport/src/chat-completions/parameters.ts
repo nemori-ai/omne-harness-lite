@@ -24,6 +24,7 @@ export const PARAMETER_KINDS = [
   'seed',
   'frequency-penalty',
   'presence-penalty',
+  'output-schema',
 ] as const satisfies readonly ParameterKind[]
 
 type MissingKind = Exclude<ParameterKind, (typeof PARAMETER_KINDS)[number]>
@@ -111,6 +112,10 @@ export function judgeParameter(param: Unified, context: ParameterContext): Trans
       if (rule.support === 'unsupported') return unsupported(param.kind, context.adapter)
       return DECIMAL.test(param.value) ? null : invalid(param.kind, 'out-of-range')
     }
+    case 'output-schema':
+      return table['output-schema'].support === 'unsupported'
+        ? unsupported(param.kind, context.adapter)
+        : null
     case 'reasoning-effort': {
       if (param.scale === 'unified') return invalid(param.kind, 'unresolved-effort')
       return effortWire(param.value, context) === 'unsupported'
@@ -150,6 +155,12 @@ export function defaultParameter(table: ParameterTable, kind: ParameterKind): Un
     }
     case 'reasoning-effort': {
       const rule = table['reasoning-effort']
+      return rule.support === 'supported' && rule.default.kind === 'send'
+        ? { kind, value: rule.default.value }
+        : null
+    }
+    case 'output-schema': {
+      const rule = table['output-schema']
       return rule.support === 'supported' && rule.default.kind === 'send'
         ? { kind, value: rule.default.value }
         : null
@@ -293,6 +304,12 @@ export function wireParameter(
     }
     case 'stop': {
       const rule = table.stop
+      if (rule.support === 'unsupported')
+        return { failure: unsupported(param.kind, context.adapter) }
+      return { ok: { field: rule.wire.field, value: param.value } }
+    }
+    case 'output-schema': {
+      const rule = table['output-schema']
       if (rule.support === 'unsupported')
         return { failure: unsupported(param.kind, context.adapter) }
       return { ok: { field: rule.wire.field, value: param.value } }

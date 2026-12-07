@@ -7,6 +7,7 @@ const table = {
   'send-input': { identity: 'login', effect: 'commit', limit: 'input' },
   'interrupt-input': { identity: 'login', effect: 'commit', limit: 'input' },
   'query-send-input': { identity: 'login', effect: 'read', limit: 'small' },
+  'withdraw-input': { identity: 'login', effect: 'commit', limit: 'small' },
   'read-history': { identity: 'login', effect: 'read', limit: 'small' },
   'read-waiting': { identity: 'login', effect: 'read', limit: 'small' },
   'read-pending': { identity: 'login', effect: 'read', limit: 'small' },
@@ -25,8 +26,8 @@ const table = {
   'list-background-calls': { identity: 'login', effect: 'read', limit: 'small' },
   'select-model': { identity: 'login', effect: 'commit', limit: 'small' },
   'read-model-selection': { identity: 'login', effect: 'read', limit: 'small' },
-  'read-workspace-selection': { identity: 'login', effect: 'read', limit: 'small' },
-  'select-workspace': { identity: 'login', effect: 'commit', limit: 'small' },
+  'read-resource-selection': { identity: 'login', effect: 'read', limit: 'small' },
+  'select-resource': { identity: 'login', effect: 'commit', limit: 'small' },
   'select-loop': { identity: 'login', effect: 'commit', limit: 'small' },
   'read-loop-selection': { identity: 'login', effect: 'read', limit: 'small' },
   'read-permission-mode': { identity: 'login', effect: 'read', limit: 'small' },
@@ -39,6 +40,7 @@ const outcomes = {
   'send-input': ['limited', 'invalid', 'archived', 'frozen', 'conflict', 'unknown'],
   'interrupt-input': ['limited', 'invalid', 'archived', 'frozen', 'conflict', 'unknown'],
   'query-send-input': ['not-committed', 'unknown'],
+  'withdraw-input': ['unknown'],
   'read-history': ['invalid'],
   'read-waiting': ['invalid'],
   'read-pending': ['invalid'],
@@ -57,8 +59,8 @@ const outcomes = {
   'list-background-calls': ['invalid'],
   'select-model': ['invalid', 'archived', 'frozen', 'conflict', 'not-found', 'unknown'],
   'read-model-selection': ['invalid'],
-  'read-workspace-selection': ['not-found'],
-  'select-workspace': ['invalid', 'archived', 'frozen', 'conflict', 'not-found', 'unknown'],
+  'read-resource-selection': ['not-found'],
+  'select-resource': ['invalid', 'archived', 'frozen', 'conflict', 'not-found', 'unknown'],
   'select-loop': ['no-change', 'invalid', 'archived', 'frozen', 'not-found', 'conflict', 'unknown'],
   'read-loop-selection': ['not-found'],
   'read-permission-mode': ['invalid'],
@@ -69,7 +71,7 @@ const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 const operations = sessionProtocol.operations
 
 describe('session/v1', () => {
-  it('is session major 1 with exactly the twenty-nine operations and one observation', () => {
+  it('is session major 1 with exactly the thirty operations and one observation', () => {
     expect(sessionProtocol.name).toBe('session')
     expect(sessionProtocol.major).toBe(1)
     expect(Object.keys(operations).sort()).toEqual(Object.keys(table).sort())

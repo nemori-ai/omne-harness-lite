@@ -7,6 +7,8 @@ import { readState, unfinishedJobs } from './dispatch-records.ts'
 import type { pendingRequestSchema } from './dispatch-schema.ts'
 import { readRecord } from './records.ts'
 import { openJobs } from './dispatch-jobs.ts'
+import { pendingNotices } from './dispatch-notices.ts'
+import { pendingDeliveries } from './dispatch-deliveries.ts'
 import { revisionSchema } from './schema.ts'
 
 type Pending = z.infer<typeof pendingRequestSchema>
@@ -75,5 +77,7 @@ export function readPending(port: ReadPort, input: Pending) {
     watch: watch === undefined ? null : { beatAt: String(watch[0]), watchFrom: String(watch[1]) },
     earliest: typeof earliest === 'string' ? earliest : null,
     jobs: openJobs(port, input.owner, input.limit),
+    notices: pendingNotices(port, input.owner, input.limit),
+    deliveries: pendingDeliveries(port, input.owner, input.limit),
   }
 }

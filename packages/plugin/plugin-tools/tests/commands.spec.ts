@@ -265,6 +265,10 @@ describe('show', () => {
       name: 'session.x',
     })
     expect(blind.reason).toContain('The client tree cannot be read now, so it may be there.')
+    const alone = await sighted(world({ clients: [] })).failure('show', { name: 'canvas.x' })
+    expect(alone.reason).toContain(
+      'No client is connected now, so the points of the client are not listed: it may be one of them. Publishing a member for a client point needs no connected client.',
+    )
   })
 })
 
@@ -374,5 +378,48 @@ describe('a call with no sight attached', () => {
     })
     const help = await answerExtensionPoints({ command: 'help', params: {} }, unattached())
     expect(help).toHaveProperty('ok')
+  })
+})
+
+describe('tree with several shells', () => {
+  const clock = (elsewhere: readonly Readonly<{ point: string; key: string }>[]) => ({
+    name: 'clock',
+    version: 'sha256:9a01',
+    state: 'loaded' as const,
+    reason: null,
+    elsewhere,
+  })
+  const face = { point: 'desk.widget', key: 'clock.face' }
+
+  it('names the shell of each client and what a plugin puts elsewhere', async () => {
+    const main = desktop({ form: 'main', plugins: [clock([face])] })
+    const text = await sighted(world({ clients: [main] })).text('tree')
+    expect(text).toContain('client   desktop (main), connected')
+    expect(text).toContain('loaded; not carried here: desk.widget clock.face')
+  })
+
+  it('says when no connected client carries a point a member is on', async () => {
+    const main = desktop({ form: 'main', plugins: [clock([face])] })
+    const text = await sighted(world({ clients: [main] })).text('tree')
+    expect(text).toContain('no connected client carries desk.widget (plugin clock, key clock.face)')
+  })
+
+  it('says nothing of it once a client that carries the point is connected', async () => {
+    const main = desktop({ form: 'main', plugins: [clock([face])] })
+    const widgets = desktop({
+      client: 'widgets',
+      form: 'desk-widgets',
+      plugins: [clock([{ point: 'shell.pages', key: 'clock.page' }])],
+    })
+    const text = await sighted(world({ clients: [main, widgets] })).text('tree')
+    expect(text).not.toContain('no connected client carries desk.widget')
+    expect(text).not.toContain('no connected client carries shell.pages')
+  })
+
+  it('says nothing of it when no client tells its shell', async () => {
+    const text = await sighted(world({ clients: [desktop({ plugins: [clock([face])] })] })).text(
+      'tree',
+    )
+    expect(text).not.toContain('no connected client carries')
   })
 })

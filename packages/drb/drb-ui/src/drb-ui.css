@@ -1,0 +1,13 @@
+@import '@omne-harness/ui-kit/layers.css';
+
+@layer omne-builtin {
+  .drb-member + .drb-member {
+    margin-top: var(--omne-space-block);
+    padding-top: var(--omne-space-block);
+    border-top: 1px solid var(--omne-line-subtle);
+  }
+
+  .drb-member .fact-list {
+    grid-template-columns: 5em minmax(0, 1fr);
+  }
+}

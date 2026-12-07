@@ -102,6 +102,13 @@ export class AssetsDriver {
         )
         return
       }
+      case 'portrait': {
+        const { name, token } = effect
+        void notSent(() => client['describe-asset-portrait']({ tenant, category, name })).then(
+          answer => this.dispatch({ kind: 'portrait-answered', name, token, answer }),
+        )
+        return
+      }
       case 'change': {
         const { name, sent } = effect
         const { operation, holding, request } = sent

@@ -1,45 +1,70 @@
 @import '@omne-harness/ui-kit/layers.css';
 
 @layer omne-builtin {
-  .plugin-skins {
-    display: grid;
-    gap: var(--omne-space-inline);
-    min-width: 0;
-    margin: 0 0 var(--omne-space-block);
-    padding: 0;
-    border: 0;
-    justify-items: start;
-    text-align: start;
-    font-size: var(--omne-text-ui);
-  }
-
-  .plugin-skins legend {
-    padding: 0;
-    color: var(--omne-ink-muted);
-    font-size: var(--omne-text-caption);
-  }
-
   .plugin-skins-hint {
-    margin: 0;
+    margin: 0 0 var(--omne-space-inline);
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
+  }
+
+  .plugin-skin-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .plugin-skin {
     display: grid;
-    grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     column-gap: var(--omne-space-inline);
+    min-height: var(--omne-control-height);
   }
 
-  .plugin-skin-note {
-    color: var(--omne-ink-muted);
-    font-size: var(--omne-text-caption);
-    overflow-wrap: anywhere;
+  .plugin-skin-plain {
+    display: grid;
+    gap: var(--omne-space-inline);
+    font-size: var(--omne-text-ui);
+  }
+
+  .plugin-skin-marks {
+    display: inline-flex;
+    gap: var(--omne-space-inline);
+  }
+
+  .plugin-skin-nears {
+    margin: var(--omne-space-inline) 0 0;
+    padding-inline-start: var(--omne-space-block);
   }
 
   .plugin-view-list {
     display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .plugin-view-reading {
+    display: grid;
+    min-width: 0;
+  }
+
+  .plugin-view-reading .list-reading-toolbar {
+    padding-inline: 0;
+    border-bottom: 0;
+  }
+
+  .plugin-view-reading .list-reading-scroll {
+    padding-inline: 0;
+    overflow: visible;
+  }
+
+  .plugin-view-reading .list-reading-document {
+    max-width: none;
+  }
+
+  .plugin-view-settings {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -83,6 +108,18 @@
     flex-basis: 100%;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
+  }
+
+  .plugin-view-cause {
+    font-family: var(--omne-font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  .plugin-view-hosts {
+    margin: 0;
+    padding: 0;
+    font-family: var(--omne-font-mono);
+    list-style: none;
   }
 
   .plugin-view-title {

@@ -39,10 +39,10 @@ it(
   { tags: ['slow'], timeout: 360_000 },
   async () => {
     const root = workspace()
-    // This release model has a 163840-token window. Its o200k tokenizer measures each
-    // space-separated hieroglyph as five tokens: the body exceeds the window while remaining
-    // below the release fixture storage response limit.
-    const body = 'BUDGET_REQUIRED_802\n' + '𓀀 '.repeat(40_000)
+    // This release model takes up to its 262144-token window as input. Its o200k tokenizer
+    // measures each space-separated hieroglyph as five tokens: the body exceeds the window while
+    // it stays below the release fixture storage response limit, twice over in one history read.
+    const body = 'BUDGET_REQUIRED_802\n' + '𓀀 '.repeat(64_000)
     const requests: string[] = []
     const answers = toolCallsByRequest(body => {
       requests.push(body)
@@ -50,15 +50,15 @@ it(
     })
     const exit = await onReleaseTree(
       {
-        model: 'deepseek/deepseek-v3.2',
+        model: 'moonshotai/kimi-k2.7-code',
         // Leave room for an ordinary control request on this small-window model.
-        nonresident: ['Code', 'OmneExtensions', 'Schedules'],
+        nonresident: ['Code', 'OmneExtensions', 'Schedules', 'watch-and-report'],
         script: async input => {
           const answer = await answers(input)
-          // The selected release record pins DeepInfra as its serving provider.
+          // The selected release record pins Moonshot AI as its serving provider.
           return {
             ...answer,
-            body: answer.body.replaceAll('"provider":"OpenAI"', '"provider":"DeepInfra"'),
+            body: answer.body.replaceAll('"provider":"OpenAI"', '"provider":"Moonshot AI"'),
           }
         },
         extraHistoryKinds: ['message.system_reminder'],
@@ -99,7 +99,7 @@ it(
               '\n',
           )
         })
-        await setModelSwitches(tree, { 'deepseek/deepseek-v3.2': true })
+        await setModelSwitches(tree, { 'moonshotai/kimi-k2.7-code': true })
         const selected = await registered(tree, root)
         const control = await run(tree, await sessionIn(tree, selected))
         const controlEnd = control.find(entry => entry.kind === 'run.terminal')?.payload
@@ -107,7 +107,7 @@ it(
           terminal: { outcome: 'completed' },
         })
         expect(requests).toHaveLength(1)
-        expect(requests[0]).toContain('deepseek/deepseek-v3.2')
+        expect(requests[0]).toContain('moonshotai/kimi-k2.7-code')
         expect(requests[0]).not.toContain('BUDGET_REQUIRED_802')
         writeFileSync(join(root, 'AGENTS.md'), body)
         const session = await sessionIn(tree, selected)

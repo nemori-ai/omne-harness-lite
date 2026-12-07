@@ -1,12 +1,14 @@
 import {
   foldLoopRecord,
   type Adoption,
-  type AgentJournal,
+  type CompactionState,
   type ExecutionMutation,
   type Failure,
   type InputBatch,
   type StepId,
   type LoopJournalCommit,
+  type LoopRecordEntry,
+  type LoopRecordView,
 } from '@omne-harness/agent-contract'
 import {
   cancellationDriveOf,
@@ -16,16 +18,32 @@ import {
 import type { BlobStore } from '../journal/decide.ts'
 import { loadedLoopEntry } from '../journal/loop-entries.ts'
 import { isLoopRecord, type ExecutionView } from '../journal/view.ts'
-import type { ExecutionProgress, LoopProgress, MemoryExecution } from './journal.ts'
+import type { ExecutionProgress, MemoryExecution } from './journal.ts'
 
-export const stepOf = (execution: ExecutionProgress): StepId =>
-  execution.loop === null ? execution.checkpoint.step : execution.loop.step
+/** The task a compaction result is received for: the one the loop record asked for and has not adopted. */
+export function compactionTaskOf(
+  execution: MemoryExecution,
+): Pick<CompactionState, 'task' | 'consumption' | 'consumer'> | null {
+  return execution.loop?.view.compactions.find(item => item.transition === null)?.task ?? null
+}
 
+export type LoopProgress = {
+  entries: LoopRecordEntry[]
+  revisions: number[]
+  view: LoopRecordView
+  definition: Adoption
+  step: StepId
+  inputBatch: InputBatch | null
+}
+type Progress = Readonly<{ loop: LoopProgress }>
+
+export const stepOf = (execution: Progress): StepId => execution.loop.step
+
+/** The batch the loop record holds; an execution without a loop record holds none anyone reads. */
 export const heldBatch = (execution: ExecutionProgress): InputBatch | null =>
-  execution.loop === null ? execution.checkpoint.inputBatch : execution.loop.inputBatch
+  execution.loop?.inputBatch ?? null
 
-export const definitionOf = (execution: ExecutionProgress): Adoption =>
-  execution.loop === null ? execution.checkpoint.definition : execution.loop.definition
+export const definitionOf = (execution: Progress): Adoption => execution.loop.definition
 
 /** The step a loop execution stands at: the take that brought its latest batch. */
 export const loopStep = (call: number): StepId => `loop-take-${call}` as StepId
@@ -41,14 +59,6 @@ export function askedEnd<P>(
   input: ExecutionMutation<P>,
   executions: Iterable<MemoryExecution>,
 ): AskedEnd | null {
-  if (method === 'tryFinish') {
-    const { intent, authorization } = input as Parameters<AgentJournal<P>['tryFinish']>[0]
-    const conclusion = intent.conclusion.kind
-    return {
-      conclusion: conclusion === 'fail' ? 'failed' : conclusion,
-      control: authorization.kind === 'cancel' ? String(authorization.control) : null,
-    }
-  }
   if (method !== 'appendLoop') return null
   const { append } = input as LoopJournalCommit<P>
   const ends = append.find(entry => entry.kind === 'finished')
@@ -77,18 +87,18 @@ export function endRefusal(
   return stands ? undefined : { kind: 'changed' }
 }
 
-/** A loop execution as its persisted view holds it; null when the view is of a checkpoint. */
+/** A loop execution as its persisted view holds it; null for an execution that keeps no loop record. */
 export function loopProgressOf(view: ExecutionView, blobs: BlobStore): LoopProgress | null {
   if (view.opened === null || !isLoopRecord(view.opened.schema)) return null
-  const entries = [...view.loop]
-    .sort((a, b) => a.index - b.index)
-    .map(item => loadedLoopEntry(item.entry, item.values, blobs))
+  const ordered = [...view.loop].sort((a, b) => a.index - b.index)
+  const entries = ordered.map(item => loadedLoopEntry(item.entry, item.values, blobs))
   const folded = foldLoopRecord(entries)
   if (!('ok' in folded))
     throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
   const last = view.steps.at(-1)
   return {
     entries,
+    revisions: ordered.map(item => item.revision),
     view: folded.ok,
     definition: view.opened.definition,
     step: last?.step ?? loopStep(0),

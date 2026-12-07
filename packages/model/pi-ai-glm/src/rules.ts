@@ -13,11 +13,18 @@ export function withToolChoiceRule(
   const failure = {
     failure: { kind: 'unsupported', field: 'toolChoice', adapter: binding.adoption },
   } as const
+  const { parameters } = binding.rules
   return Object.freeze({
     ...binding,
     rules: Object.freeze({
       plan: (input: Parameters<PiChatBinding['rules']['plan']>[0]) =>
         refused(input.assembled) ? failure : binding.rules.plan(input),
+      ...(parameters === undefined
+        ? {}
+        : {
+            parameters: (input: Parameters<PiChatBinding['rules']['plan']>[0]) =>
+              refused(input.assembled) ? failure : parameters(input),
+          }),
     }),
     encode: (input: Parameters<PiChatBinding['encode']>[0]) =>
       refused(input.request) ? failure : binding.encode(input),

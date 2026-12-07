@@ -3,6 +3,7 @@ import {
   genericItem,
   insidePackage,
   judgeMember,
+  pluginOfFiber,
   reasonText,
   type Absent,
   type Listed,
@@ -35,6 +36,7 @@ type Scope = readonly string[]
 
 export type InstallShell = Readonly<{
   described(): Described
+  carries?(point: string): boolean | undefined
   guestForm(point: string): ClientGuestForm | undefined
   changesFor(asker: Scope): Changes
   host(
@@ -268,6 +270,18 @@ function outcomeOf(faults: readonly Labelled[]): Outcome {
 
 type Ready = Readonly<{ label: string; step: Exclude<Step, { kind: 'fault' }> }>
 
+const carried = (shell: Pick<InstallShell, 'carries'>, member: Member): boolean =>
+  shell.carries?.(member.point) !== false
+
+export function elsewhereOf(
+  shell: Pick<InstallShell, 'carries'>,
+  members: readonly Member[],
+): readonly Readonly<{ point: string; key: string; id?: string }>[] {
+  return members
+    .filter(member => !carried(shell, member))
+    .map(({ point, key, id }) => ({ point, key, ...(id !== undefined && { id }) }))
+}
+
 function stepsOf(
   shell: InstallShell,
   { name, version, members, kind }: Listed,
@@ -284,6 +298,7 @@ function stepsOf(
   const ready: Ready[] = []
   const faults: Labelled[] = []
   for (const [index, member] of members.entries()) {
+    if (!carried(shell, member)) continue
     const label = `member ${index + 1} (${member.point} ${member.key})`
     const twice = places.indexOf(places[index] ?? '') !== index
     const step = twice
@@ -389,6 +404,26 @@ export async function installOn(
   if (refusal === undefined) return { kind: 'installed', remove }
   await remove()
   return refusal
+}
+
+export function lostOf(
+  shell: Pick<InstallShell, 'described' | 'changesFor' | 'carries'>,
+  name: string,
+  members: readonly Member[],
+  scope: Scope,
+): readonly Absent[] {
+  const points = new Set(shell.described().points.map(point => point.name))
+  const lacks: Absent[] = []
+  const add = (absent: Absent): void => {
+    if (!lacks.some(lack => lack.kind === absent.kind && lack.name === absent.name))
+      lacks.push(absent)
+  }
+  for (const member of members)
+    if (carried(shell, member) && !points.has(member.point))
+      add({ kind: 'point', name: member.point })
+  for (const { by, absent } of shell.changesFor(scope).refused)
+    if (absent !== undefined && pluginOfFiber(by) === name) add({ kind: 'reference', name: absent })
+  return lacks
 }
 
 export function presentIn(described: Described, lacks: readonly Absent[]): boolean {

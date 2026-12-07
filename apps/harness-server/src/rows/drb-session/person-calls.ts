@@ -1,0 +1,334 @@
+import { randomUUID } from 'node:crypto'
+import type { Asker, CallOutcome, DrbId, Json, ProgramCalls } from '@omne-harness/drb-contract'
+import type { PrincipalVerifier } from '@omne-harness/identity'
+import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
+import { succeed } from '@omne-harness/operation-result'
+import { canonicalDigest } from '@omne-harness/tool'
+import {
+  judgeToolDelivery,
+  type ConsumerRef,
+  type ToolAvailability,
+  type ToolCatalog,
+  type ToolInvokeOutcome,
+  type ToolInvokeRequest,
+  type ToolResultReceiver,
+} from '@omne-harness/tool-contract'
+import { toolAvailabilityReference } from '@omne-harness/tool-contract/provider'
+import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
+import type { DrbDirectoryTargets } from '@omne-harness/session-adapters/cordis'
+import { callOf, consumerOf, modeOf } from '../../entry/tool-requests.ts'
+import { toolLimitsOf } from '../../entry/tool-limits.ts'
+import type { ToolRelease } from '../../entry/tool-release.ts'
+import { classify } from '../authorization/principals.ts'
+import { HELD_TOOL_SETTINGS } from '../tool-host/held-tools.ts'
+import { resultTextOf, settledOutcomeOf, type ChildReads } from '../tool-bindings/drb-calling.ts'
+import {
+  accountTextOf,
+  PERSON_CALL_CONSUMER,
+  personCallOf,
+  personScopeRefOf,
+} from '../tool-runtime/person-call.ts'
+import { RELEASE_REQUEST_CONTEXT, runToolScope } from '../tool-runtime/scope.ts'
+
+export const NO_ROUTE =
+  'this deployment has no way to make a call for an asker that brings no calling of its own'
+const INTENT = 'a person did this operation of a DRB member'
+const RECHECK_MS = 1_000
+
+type Runtime = Readonly<{
+  invoke(
+    input: Readonly<{ principal: unknown; tenant: TenantId; request: ToolInvokeRequest }>,
+  ): Promise<ToolInvokeOutcome>
+  queries: ChildReads
+}>
+
+export type PersonCallPorts = Readonly<{
+  verifier(): PrincipalVerifier | undefined
+  issue(tenant: TenantId): unknown
+  roots: DrbDirectoryTargets<unknown>['roots']
+  catalog(): ToolCatalog<unknown> | undefined
+  runtime(): Runtime | undefined
+  release(): ToolRelease
+  operatorSettings(tool: string): Readonly<Record<string, unknown>> | undefined
+  arrivals: PersonArrivals
+}>
+
+/** The calls of persons whose result came: each waiting access request is woken by its reference. */
+export type PersonArrivals = Readonly<{
+  arrived(reference: string): void
+  wait(reference: string, ms: number): Promise<void>
+}>
+
+export function createPersonArrivals(): PersonArrivals {
+  const waiting = new Map<string, Set<() => void>>()
+  return {
+    arrived(reference) {
+      for (const wake of waiting.get(reference) ?? []) wake()
+      waiting.delete(reference)
+    },
+    wait(reference, ms) {
+      return new Promise<void>(resolve => {
+        const wakes = waiting.get(reference) ?? new Set()
+        const wake = () => {
+          clearTimeout(timer)
+          wakes.delete(wake)
+          resolve()
+        }
+        const timer = setTimeout(wake, ms)
+        wakes.add(wake)
+        waiting.set(reference, wakes)
+      })
+    },
+  }
+}
+
+/** Takes what Tool delivers for persons' calls: it wakes the request that waits; the result stays in the ledger. */
+export function personCallReceiver(arrivals: PersonArrivals): ToolResultReceiver<unknown, never> {
+  return {
+    async push({ access, delivery }) {
+      const judged = judgeToolDelivery({ tenant: access.tenant, delivery })
+      if ('failure' in judged) return { failure: { kind: 'invalid', ...judged.failure } }
+      if (personCallOf(access.principal, access.tenant) === undefined)
+        return { failure: { kind: 'denied' } }
+      if (delivery.kind === 'result') arrivals.arrived(String(delivery.key.reference))
+      return succeed({
+        key: delivery.key,
+        evidence: {
+          owner: PERSON_CALL_CONSUMER.owner,
+          record: `person-calls/${canonicalDigest(delivery.key)}`,
+          revision: '1',
+          digest: canonicalDigest(delivery.key),
+        },
+      })
+    },
+  }
+}
+
+async function loggedIn(
+  verifier: PrincipalVerifier | undefined,
+  principal: unknown,
+  tenant: TenantId,
+): Promise<boolean> {
+  const who = classify(principal)
+  if (verifier === undefined || who?.column !== 'login') return false
+  const checked = await verifier.verify(principal).catch(() => undefined)
+  return checked?.kind === 'verified' && tenantEquals(who.principal.tenant, tenant)
+}
+
+const unavailable = (reason: string): CallOutcome => ({ kind: 'unavailable', reason })
+const refused = (reason: string): CallOutcome => ({ kind: 'refused', reason })
+
+type Found = Awaited<ReturnType<ChildReads['lookup']>>
+type Available = Extract<ToolAvailability, Readonly<{ kind: 'available' }>>
+type Usable = Extract<Awaited<ReturnType<PersonCallPorts['roots']>>, Readonly<{ kind: 'usable' }>>
+type Trusted = Extract<ToolRelease, Readonly<{ kind: 'trusted' }>>
+
+/** The call as it stands, read as the person: its end when it has one, else null. */
+export async function endOf(
+  runtime: Pick<Runtime, 'queries'>,
+  at: Readonly<{ principal: unknown; tenant: TenantId }>,
+  call: string,
+): Promise<CallOutcome | null> {
+  const reference = call as never
+  const found: Found | undefined = await runtime.queries
+    .lookup({ ...at, reference })
+    .catch(() => undefined)
+  if (found === undefined) return null
+  if ('failure' in found)
+    return found.failure.kind === 'unavailable' ? null : ({ kind: 'unknown', call } as const)
+  if (found.ok.kind !== 'found') return { kind: 'unknown', call } as const
+  const { state } = found.ok
+  if (state.phase !== 'settled') return null
+  if (state.terminal.kind === 'completed') {
+    const { result } = state
+    const read = await resultTextOf(after =>
+      runtime.queries.readResult({ ...at, reference, result, after }),
+    )
+    return settledOutcomeOf(call, found, read)
+  }
+  if (state.effect.kind === 'unknown') return { kind: 'unknown', call } as const
+  const failed = state.terminal.kind
+  return { kind: 'called', call, result: { failed, effect: state.effect.kind } } as const
+}
+
+/** What taking the call came to: its reference to wait on, or an end already. */
+export function answerOf(outcome: ToolInvokeOutcome): CallOutcome | string {
+  switch (outcome.kind) {
+    case 'accepted':
+      return String(outcome.reference)
+    case 'commit-unknown':
+      return { kind: 'unknown', call: String(outcome.reference) }
+    case 'association-unknown':
+      return { kind: 'unknown', call: null }
+    case 'rejected':
+      return outcome.failure.kind === 'unavailable'
+        ? unavailable(outcome.failure.diagnostic)
+        : refused(`the tool runtime answered ${outcome.failure.kind}`)
+  }
+}
+
+/** Waits for the end of a call the request is waiting on: woken by its arrival, read again now and then. */
+export async function untilEnd(
+  runtime: Pick<Runtime, 'queries'>,
+  at: Readonly<{ principal: unknown; tenant: TenantId }>,
+  call: string,
+  arrivals: PersonArrivals,
+  every = RECHECK_MS,
+): Promise<CallOutcome> {
+  for (;;) {
+    const ended = await endOf(runtime, at, call)
+    if (ended !== null) return ended
+    await arrivals.wait(call, every)
+  }
+}
+
+export function createPersonCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'call'> {
+  const route = createTenantCalls(ports)
+  return {
+    async call(asker, target, args, on) {
+      const parsed = tenantCodec.parse(asker.tenant)
+      if (!parsed.ok || !(await loggedIn(ports.verifier(), asker.principal, parsed.value)))
+        return unavailable(NO_ROUTE)
+      return route.call(asker, target, args, on)
+    },
+  }
+}
+
+/** A call of its own in the tenant's environment, over the roots of the DRB; the caller has judged who it is for. */
+export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'call'> {
+  type Target = Readonly<{ tool: string; command: string }>
+  async function availableTarget(
+    catalog: ToolCatalog<unknown>,
+    at: Readonly<{ principal: unknown; tenant: TenantId; target: Target; release: Trusted }>,
+  ): Promise<Available | CallOutcome> {
+    const { principal, tenant, target, release } = at
+    const inspected = await catalog
+      .inspect({
+        principal,
+        tenant,
+        name: target.tool,
+        command: target.command,
+        consumer: consumerOf(release),
+      })
+      .catch(() => undefined)
+    if (inspected === undefined || 'failure' in inspected)
+      return unavailable('the tool catalog did not answer for the target')
+    if (inspected.ok.kind !== 'available')
+      return refused(`the tool ${target.tool} is not adopted or not usable now`)
+    return inspected.ok
+  }
+
+  function requestOf(
+    parts: Readonly<{
+      tenant: TenantId
+      account: string
+      target: Target
+      args: Json
+      roots: Usable
+      release: Trusted
+      availability: Available
+    }>,
+  ): ToolInvokeRequest | CallOutcome {
+    const { tenant, account, target, args, roots, release, availability } = parts
+    const { definition } = availability
+    const effective = JSON.stringify(
+      definition.kind === 'function'
+        ? args
+        : { command: target.command, intent: INTENT, params: args },
+    )
+    const called = callOf(definition, effective)
+    if ('answer' in called) return refused(called.answer)
+    const directory = roots.roots[0]?.directory
+    if (directory === undefined && definition.declarations.environment !== null)
+      return refused('this DRB gives no directory for the target to work in')
+    const scope = decodeScopeRef({ ref: personScopeRefOf(tenant) })
+    if ('failure' in scope) return unavailable('the person has no scope of its own')
+    const fixedArguments = { original: effective, effective, complete: true } as const
+    const limits = toolLimitsOf(
+      { availability, command: called.command, arguments: fixedArguments },
+      () => ports.operatorSettings(definition.name),
+    )
+    if ('failure' in limits) return unavailable(limits.failure)
+    const consumer = {
+      ...PERSON_CALL_CONSUMER,
+      work: account,
+      position: randomUUID(),
+    } as unknown as ConsumerRef
+    const entry = release.manifest.entries.find(each => each.asset.name === definition.name)
+    const request: ToolInvokeRequest = {
+      availability: toolAvailabilityReference(availability),
+      command: called.command,
+      arguments: fixedArguments,
+      label: called.label,
+      settings: entry?.settings ?? HELD_TOOL_SETTINGS,
+      context: RELEASE_REQUEST_CONTEXT,
+      workspace: null,
+      ...(directory === undefined
+        ? {}
+        : { directory: { path: directory, workspace: null, files: roots.files } }),
+      requesterScope: scope.ok,
+      resources: [],
+      scope: runToolScope(tenant, consumer),
+      consumer,
+      batchDecision: null,
+      mode: modeOf(definition, effective),
+      limits: { concurrency: null, scopeBudget: null, ...limits.ok },
+    }
+    return request
+  }
+
+  async function prepare(
+    principal: unknown,
+    tenant: TenantId,
+    account: string,
+    target: Target,
+    args: Json,
+    drb: DrbId,
+    asker: unknown,
+  ) {
+    const roots = await ports.roots({ principal: asker, tenant, drb })
+    if (roots.kind === 'refused') return refused(roots.reason)
+    if (roots.kind === 'unavailable') return unavailable(roots.diagnostic)
+    const release = ports.release()
+    const catalog = ports.catalog()
+    if (release.kind !== 'trusted' || catalog === undefined)
+      return unavailable('the release or the tool catalog is not there')
+    const availability = await availableTarget(catalog, { principal, tenant, target, release })
+    if (availability.kind !== 'available') return availability
+    return requestOf({ tenant, account, target, args, roots, release, availability })
+  }
+
+  return {
+    async call(
+      asker: Asker,
+      target: Target,
+      args: Json,
+      on: Parameters<ProgramCalls['call']>[3],
+    ): Promise<CallOutcome> {
+      const parsed = tenantCodec.parse(asker.tenant)
+      if (!parsed.ok) return unavailable(NO_ROUTE)
+      const tenant = parsed.value
+      const principal = ports.issue(tenant)
+      const account = accountTextOf(tenant)
+      const runtime = ports.runtime()
+      if (principal === undefined || account === undefined || runtime === undefined)
+        return unavailable('the call of a person cannot be made now')
+      const request = await prepare(
+        principal,
+        tenant,
+        account,
+        target,
+        args,
+        on.drb,
+        asker.principal,
+      )
+      if ('kind' in request) return request
+      const invoked = await runtime.invoke({ principal, tenant, request }).catch(() => undefined)
+      if (invoked === undefined) return { kind: 'unknown', call: null }
+      const answer = answerOf(invoked)
+      if (typeof answer !== 'string') return answer
+      await on.accepted?.(answer)
+      return untilEnd(runtime, { principal, tenant }, answer, ports.arrivals)
+    },
+  }
+}

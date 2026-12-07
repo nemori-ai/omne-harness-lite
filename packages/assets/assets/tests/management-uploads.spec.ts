@@ -8,6 +8,8 @@ import {
   type PackageReader,
   type StorePublication,
   type StoreUploads,
+  type TenantCheckOutcome,
+  type TenantCheckRequest,
   type TenantLayerStore,
   type TenantPublishOutcome,
   type TenantPublishRequest,
@@ -44,6 +46,7 @@ const READER: PackageReader = {
   manifest: async () => ({ ok: { entries: [] } }),
   open: async () => ({ failure: 'entry-not-found' }),
 }
+const CHECKED: TenantCheckOutcome = { kind: 'checked', version: 'v1', references: [] }
 const PUBLISHED: TenantPublishOutcome = {
   kind: 'published',
   version: 'v1',
@@ -55,6 +58,7 @@ type Options = {
   publication?: StorePublication | 'throws'
   reader?: Awaited<ReturnType<StoreUploads['reader']>>
   publish?: TenantPublishOutcome | 'throws'
+  check?: TenantCheckOutcome | 'throws'
   uploads?: Partial<StoreUploads>
   recall?: Awaited<ReturnType<TenantLayerStore['recall']>>
   /** A second contribution of the directory category: it is a conflict and gives no contract. */
@@ -80,6 +84,7 @@ function setup(options: Options = {}) {
   if (options.rival === true)
     categories.contribute({ contract: directory, display, point: 'bundle.rival' })
   const published: TenantPublishRequest<Principal>[] = []
+  const checked: TenantCheckRequest<Principal>[] = []
   const discarded: string[] = []
   const calls: string[] = []
   const uploads: StoreUploads = {
@@ -105,6 +110,7 @@ function setup(options: Options = {}) {
     list: async () => ({ kind: 'invalid' }),
     held: async () => ({ kind: 'absent' }),
     files: async () => ({ kind: 'absent' }),
+    version: async () => ({ kind: 'absent' }),
     holding: async () => ({ kind: 'absent' }),
     change: async () => ({ kind: 'unknown' }),
     recall: async () => options.recall ?? { kind: 'not-found' },
@@ -129,6 +135,11 @@ function setup(options: Options = {}) {
     },
     categories,
     publishing: {
+      async check(request) {
+        checked.push(request)
+        if (options.check === 'throws') throw new Error('the reply was lost')
+        return options.check ?? CHECKED
+      },
       async publish(request) {
         published.push(request)
         if (options.publish === 'throws') throw new Error('the reply was lost')
@@ -146,7 +157,7 @@ function setup(options: Options = {}) {
         }
       : {}),
   })
-  return { management, published, discarded, calls }
+  return { management, published, checked, discarded, calls }
 }
 
 const scope = { tenant: 'alice', principal: { tenant: 'alice' } } as const
@@ -452,6 +463,23 @@ describe('recalling an operation', () => {
     expect(s.published).toEqual([])
   })
 
+  it('a begin is resumed with what it was begun with, its expectation too', async () => {
+    const resumed: unknown[] = []
+    const s = setup({
+      uploads: {
+        async resume(input) {
+          resumed.push(input)
+          return { kind: 'absent' }
+        },
+      },
+    })
+    const begin = { kind: 'begin', capability: BUNDLE, entries: ENTRIES, expect: 'absent' } as const
+    expect(await s.management.recall(recall(begin))).toEqual({ kind: 'not-committed' })
+    expect(resumed).toEqual([
+      { operationId: 'op-1', capability: BUNDLE, entries: ENTRIES, expect: 'absent' },
+    ])
+  })
+
   it('a begin answers what the store resumes, and one not there was not committed', async () => {
     const accepted = {
       kind: 'accepted',
@@ -481,5 +509,120 @@ describe('recalling an operation', () => {
     ).toEqual({ kind: 'denied' })
     const t = setup({ publication: 'throws' })
     expect(await t.management.recall(recall({ kind: 'commit' }))).toEqual({ kind: 'unavailable' })
+  })
+})
+
+describe('a check of data or of an upload (AS-38)', () => {
+  const NOTE = id('note', 'a')
+
+  it('data goes to the publishing service as it is, with the expectation, and its answer comes back', async () => {
+    const s = setup()
+    const body = { kind: 'null' } as const
+    const answer = await s.management.check({
+      ...scope,
+      capability: NOTE,
+      content: { kind: 'data', body },
+      expect: 'absent',
+    })
+    expect(answer).toEqual(CHECKED)
+    expect(s.checked).toEqual([
+      { ...scope, capability: NOTE, content: { kind: 'data', body }, expect: 'absent' },
+    ])
+    expect(s.calls).toEqual([])
+  })
+
+  it('an upload is read, not taken, and goes as a directory with the expectation of the check', async () => {
+    const s = setup({ reader: { kind: 'ready', capability: BUNDLE, from: READER } })
+    const answer = await s.management.check({
+      ...scope,
+      capability: BUNDLE,
+      content: { kind: 'upload', upload: 'up-1' },
+      expect: 'absent',
+    })
+    expect(answer).toEqual(CHECKED)
+    expect(s.checked).toEqual([
+      {
+        ...scope,
+        capability: BUNDLE,
+        content: { kind: 'directory', from: READER },
+        expect: 'absent',
+      },
+    ])
+    expect(s.calls).toEqual(['reader up-1'])
+    expect(s.discarded).toEqual([])
+  })
+
+  it.each([
+    ['another category', id('note', 'docs')],
+    ['another name', id('bundle', 'other')],
+  ])(
+    'an upload of %s is invalid, upload-of-another-asset, and nothing is checked',
+    async (_, capability) => {
+      const s = setup({ reader: { kind: 'ready', capability: BUNDLE, from: READER } })
+      expect(
+        await s.management.check({
+          ...scope,
+          capability,
+          content: { kind: 'upload', upload: 'up-1' },
+        }),
+      ).toEqual({ kind: 'invalid', reason: 'upload-of-another-asset' })
+      expect(s.checked).toEqual([])
+    },
+  )
+
+  it.each([
+    ['not there', { kind: 'absent' } as const],
+    ['not complete', { kind: 'incomplete', missing: ['README.md'] } as const],
+    ['unreadable', { kind: 'unavailable' } as const],
+  ])('an upload %s answers as its commit would', async (_, reader) => {
+    const s = setup({ reader })
+    expect(
+      await s.management.check({
+        ...scope,
+        capability: BUNDLE,
+        content: { kind: 'upload', upload: 'up-1' },
+      }),
+    ).toEqual(reader)
+    expect(s.checked).toEqual([])
+  })
+
+  it('an upload whose reader throws is unavailable', async () => {
+    const s = setup({
+      uploads: {
+        reader: async () => {
+          throw new Error('the staging cannot be read')
+        },
+      },
+    })
+    expect(
+      await s.management.check({
+        ...scope,
+        capability: BUNDLE,
+        content: { kind: 'upload', upload: 'up-1' },
+      }),
+    ).toEqual({ kind: 'unavailable' })
+  })
+
+  it('a principal who may not act for the tenant is denied before the upload is read', async () => {
+    const s = setup()
+    expect(
+      await s.management.check({
+        ...other,
+        capability: BUNDLE,
+        content: { kind: 'upload', upload: 'up-1' },
+      }),
+    ).toEqual({ kind: 'denied' })
+    expect(s.calls).toEqual([])
+  })
+
+  it('a publishing service that throws is unavailable, for data as for an upload', async () => {
+    const s = setup({ check: 'throws' })
+    for (const content of [
+      { kind: 'data', body: { kind: 'null' } },
+      { kind: 'upload', upload: 'up-1' },
+    ] as const)
+      expect(await s.management.check({ ...scope, capability: BUNDLE, content })).toEqual({
+        kind: 'unavailable',
+      })
   })
 })

@@ -19,6 +19,7 @@ import {
   SESSION_WORKSPACE_GUIDANCE,
   SESSION_MODES_PUBLICATION,
   SESSION_WORKING_DIRECTORY,
+  SESSION_WORKING_DIRECTORY_BEFORE_DRB,
 } from '@omne-harness/session-adapters'
 import type { Adoption } from '@omne-harness/session-contract'
 
@@ -87,6 +88,11 @@ const ADOPTED: readonly DeclaredContextBlocks[] = [
   },
   {
     definition: SESSION_WORKING_DIRECTORY,
+    bindings: workingDirectoryBindings,
+    declarations: [workingDirectoryDescriptor],
+  },
+  {
+    definition: SESSION_WORKING_DIRECTORY_BEFORE_DRB,
     bindings: workingDirectoryBindings,
     declarations: [workingDirectoryDescriptor],
   },

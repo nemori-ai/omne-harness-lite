@@ -20,11 +20,17 @@ import { readSettingsSource } from '@omne-harness/settings-local'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
+  categoryEnforcementKey,
+  categoryGatePresentation,
+  type CategoryGateTemplate,
+} from '../../entry/category-gates.ts'
+import {
   declarationOfTarget,
   governedDeclarations,
   type PermissionDeclaration,
 } from '../../entry/permission-declarations.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
+import { GATE_VALUES } from '../../entry/tool-permission-release.ts'
 import { organizationPermissionSource } from './organization-permission-source.ts'
 import { organizationSettingsSource } from './organization-settings.ts'
 import { mappedDefinition } from './session-permission-settings.ts'
@@ -38,6 +44,8 @@ export type TenantSettingsPermissionOptions = Readonly<{
   storage: Pick<SqlStorage, 'read'>
   release(): ToolRelease | undefined
   declared?(tenantRef: string): readonly PermissionDeclaration[]
+  /** The gate templates the assembly names: a gated capability's row is worded by its template. */
+  categoryGates?: readonly CategoryGateTemplate[]
 }>
 
 function ownRule(view: SettingsTargetView, itemId: string): PermissionRule | null {
@@ -58,6 +66,41 @@ function ownRule(view: SettingsTargetView, itemId: string): PermissionRule | nul
         ? allowedSet
         : null,
   }
+}
+
+/** How a permission row is worded: a gated capability's by its category's template and the gate values, read now; any
+ * other by its permission. */
+function presented(
+  templates: readonly CategoryGateTemplate[],
+  { entry, permission }: Mapped,
+): Pick<PermissionItemView, 'title' | 'purpose' | 'choices'> {
+  const { category, name } = entry.asset
+  const template = templates.find(
+    found => found.category === category && found.ownerId === permission.settings?.providerId,
+  )
+  const gate = template?.gates.find(
+    found => categoryEnforcementKey(category, found) === permission.enforcementKey,
+  )
+  if (template === undefined || gate === undefined)
+    return {
+      title: permission.title,
+      purpose: permission.description,
+      choices: choicesOf(permission),
+    }
+  const { title, description } = categoryGatePresentation(name, gate)
+  const values = GATE_VALUES.filter(value => permission.values.some(found => found.id === value.id))
+  return { title, purpose: description, choices: choicesOf({ values }) }
+}
+
+function choicesOf(
+  definition: Pick<PermissionDefinition, 'values'>,
+): PermissionItemView['choices'] {
+  return definition.values.map(value => ({
+    value: value.id,
+    label: value.title,
+    description: value.description,
+    permitsOperation: value.permitsOperation,
+  }))
 }
 
 export function createTenantSettingsPermissions(
@@ -222,13 +265,8 @@ export function createTenantSettingsPermissions(
             ? { kind: 'empty-bound' }
             : { kind: 'prohibited', by: prohibitedAbove ? 'organization' : 'tenant' }
       return {
+        ...presented(options.categoryGates ?? [], found),
         appliesAt: TOOL_PERMISSION_APPLIES_AT,
-        choices: definition.values.map(value => ({
-          value: value.id,
-          label: value.title,
-          description: value.description,
-          permitsOperation: value.permitsOperation,
-        })),
         default: definition.defaultRule.pick ?? definition.values[0]!.id,
         own: ownRule(view, itemId)?.pick ?? null,
         effective,

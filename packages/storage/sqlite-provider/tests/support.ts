@@ -27,6 +27,7 @@ export function defaultConfig(storageRoot: string): SqliteStorageConfig {
   return {
     storageRoot,
     admissionQueueLimit: 64,
+    admissionPerShare: 8,
     globalAdmissionLimit: 256,
     admissionWaitMs: 1000,
     lockWaitMs: 5000,
@@ -43,6 +44,7 @@ export function defaultConfig(storageRoot: string): SqliteStorageConfig {
     reservedWriterSlots: 4,
     maxReadWorkersPerDomain: 2,
     readQueuePerDomain: 32,
+    readQueuePerShare: 4,
     readQueueGlobal: 256,
     readQueueTimeoutMs: 1000,
     maxReadInputBytes: 262144,
@@ -106,7 +108,11 @@ export default {
     }
     const result = port.execute('insert into t_ledger(note) values (?)', [note])
     port.provideFact({ key: 'ledger.id', protocol: '1' }, String(result.lastInsertRowid))
-    return { kind: 'participated', response: { id: String(result.lastInsertRowid), changes: String(result.changes) } }
+    const response = { id: String(result.lastInsertRowid), changes: String(result.changes) }
+    if (facts.mode === 'carried') return { kind: 'participated', response, carried: JSON.stringify({ echo: note }) }
+    if (facts.mode === 'carried-big') return { kind: 'participated', response, carried: 'x'.repeat(70000) }
+    if (facts.mode === 'carried-number') return { kind: 'participated', response, carried: 42 }
+    return { kind: 'participated', response }
   },
 }
 `
@@ -118,7 +124,9 @@ export default {
     const id = port.requireFact({ key: 'ledger.id', protocol: '1' })
     if (facts.mode === 'conflict') return { kind: 'conflict', basis: { why: 'auditor-conflict' } }
     const rows = port.execute('select count(*), max(id) from t_ledger', [])
-    return { kind: 'participated', response: { saw: id, count: String(rows.rows[0][0]), max: String(rows.rows[0][1]) } }
+    const response = { saw: id, count: String(rows.rows[0][0]), max: String(rows.rows[0][1]) }
+    if (facts.mode === 'carried') return { kind: 'participated', response, carried: JSON.stringify({ saw: id }) }
+    return { kind: 'participated', response }
   },
 }
 `
@@ -394,8 +402,13 @@ export async function createProvider(
   config: Partial<SqliteStorageConfig> = {},
   closeLeases: CloseLeasePort = leases,
 ): Promise<Provider> {
+  const merged = { ...defaultConfig(workspace.storageRoot), ...config }
   const result = await createSqliteStorage({
-    config: { ...defaultConfig(workspace.storageRoot), ...config },
+    config: {
+      ...merged,
+      admissionPerShare: Math.min(merged.admissionPerShare, merged.admissionQueueLimit),
+      readQueuePerShare: Math.min(merged.readQueuePerShare, merged.readQueuePerDomain),
+    },
     materials: built.catalog,
     closeLeases,
   })

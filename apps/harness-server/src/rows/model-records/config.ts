@@ -47,6 +47,9 @@ export const modelRecordsAppConfig = z
         connectRetry: z.strictObject({ backoffMs: z.array(count).max(8) }),
         /** The most bytes of one decision request. Absent: this release sends no decision. */
         maxDecisionBytes: count.optional(),
+        maxProductBytes: count.optional(),
+        maxDownloadBytes: count.optional(),
+        maxRequestBytes: count.optional(),
         maxErrorBodyBytes: count,
         maxEventBytes: count,
         json: jsonLimits,

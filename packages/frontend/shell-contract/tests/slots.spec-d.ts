@@ -78,7 +78,12 @@ test('each slot takes its own item', () => {
     Readonly<{ id: string; render: (props: BackProps) => ReactNode }>
   >()
   expectTypeOf<BackProps>().toEqualTypeOf<
-    Readonly<{ scope: string | undefined; turn: () => void; home: () => void }>
+    Readonly<{
+      scope: string | undefined
+      turn: () => void
+      home: () => void
+      waitingTitle?: string | undefined
+    }>
   >()
   expectTypeOf<AttachedItem>().toEqualTypeOf<
     Readonly<{

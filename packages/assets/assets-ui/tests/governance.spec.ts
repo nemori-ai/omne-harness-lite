@@ -269,7 +269,15 @@ describe('the governance port: the assets of a category, and changes made elsewh
     expect(assetsIn(tool)).toEqual({
       kind: 'read',
       partial: false,
-      entries: [{ row: assetRow('files'), settings: [], detail: null, action: { kind: 'none' } }],
+      entries: [
+        {
+          row: assetRow('files'),
+          settings: [],
+          detail: null,
+          portrait: null,
+          action: { kind: 'none' },
+        },
+      ],
     })
   })
 

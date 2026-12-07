@@ -60,6 +60,7 @@ export {
   contractsFor,
   createCategoryPoint,
   unknownCategory,
+  type CategoryBrings,
   type CategoryContribution,
   type CategoryDisplay,
   type CategoryListing,
@@ -103,20 +104,26 @@ export {
   publishRefusal,
   publishStanding,
   type PublishContent,
+  type PublishExpectation,
   type Publisher,
   type PublishStanding,
   type TenantActing,
+  type TenantCheckOutcome,
+  type TenantCheckRequest,
   type TenantPublisher,
   type TenantPublishing,
   type TenantPublishOutcome,
+  type TenantPublishRefusal,
   type TenantPublishRequest,
 } from './publishing.ts'
 export {
   projectAssetSettings,
+  referencesOf,
   projectOfficialSettings,
   type AssetSettingsProjection,
 } from './settings.ts'
 export {
+  MAX_VERSION_PART,
   createTenantManagement,
   type AssetContent,
   type AssetOrigin,
@@ -128,7 +135,9 @@ export {
   type HoldingOutcome,
   type ManagedAsset,
   type ManagedList,
+  type ManagedCheck,
   type ManagedRequest,
+  type CheckedContent,
   type OperationRecall,
   type RecalledOperation,
   type RecallOutcome,
@@ -142,6 +151,8 @@ export {
   type UploadBegin,
   type UploadCommit,
   type UploadEntry,
+  type VersionRead,
+  type VersionRequest,
 } from './management.ts'
 export { type OfficialAsset, type OfficialAssets } from './official.ts'
 export {
@@ -163,3 +174,21 @@ export {
   type PlacedLine,
   type Placement,
 } from './effect.ts'
+export {
+  PORTRAIT_LIMITS,
+  readPortrait,
+  type AssetPortrait,
+  type AssetPortraitOf,
+  type CategoryPortrait,
+  type FootprintMoment,
+  type MeasuredText,
+  type PortraitAnswer,
+  type PortraitBlock,
+  type PortraitBlockOf,
+  type PortraitDraft,
+  type PortraitInline,
+  type PortraitRowOf,
+  type PortraitSectionOf,
+  type PortraitText,
+  type ReferenceState,
+} from './portrait.ts'

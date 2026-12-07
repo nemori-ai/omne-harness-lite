@@ -217,7 +217,7 @@ describe('the cache follows the store through a call that leaves', () => {
     expect(holds(await s.read(), s.consumption)).toBe(false)
     const from = s.a.provider.calls.length
     await s.folded(() => s.release('release'))
-    expect(s.reads('session.calls-left', from)).toBe(1)
+    expect(s.reads('session.calls-left', from)).toBe(0)
     await s.folded(() => s.bind('bind-again'))
   })
 })
@@ -232,8 +232,19 @@ describe('what the cache asks about the calls that left', () => {
     expect(s.asked(from)).toEqual([])
   })
 
-  it('a batch that names a call that left asks once, as the store was before the batch', async () => {
+  it('a batch that names a call that left asks nothing: the commit answers the calls the store had before it', async () => {
     const s = await scene()
+    ok(await s.preserve('preserve'))
+    ok(await s.process('process'))
+    await s.read()
+    const from = s.a.provider.calls.length
+    await s.folded(() => s.release('release'))
+    expect(s.asked(from)).toEqual([])
+  })
+
+  it('a batch over the bound of its answer that names a call that left asks once, as the store was before the batch', async () => {
+    const s = await scene()
+    s.a.provider.answerWithoutCarried(true)
     ok(await s.preserve('preserve'))
     ok(await s.process('process'))
     const before = (await s.read()).revision
@@ -248,6 +259,7 @@ describe('what the cache asks about the calls that left', () => {
     ok(await s.preserve('preserve'))
     ok(await s.process('process'))
     await s.read()
+    s.a.provider.answerWithoutCarried(true)
     s.a.provider.failReads(CALLS_LEFT)
     const from = s.a.provider.calls.length
     ok(await s.release('release'))

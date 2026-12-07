@@ -8,8 +8,6 @@ import {
   type PublishedBatch,
   type SessionJournalView,
 } from '../journal/index.ts'
-import type { ObligationView } from '../journal/view.ts'
-import type { ObligationLedger } from './obligation-ledger.ts'
 import type { SharedMap } from '../journal/shared-map.ts'
 
 // One item by its key; with `under`, every item of the family whose key starts with `item`.
@@ -58,15 +56,6 @@ export function needClosed(table: ClosedTable, ref: ItemRef): unknown {
   throw new NeedItems([ref])
 }
 
-export function needAllClosed(
-  table: ClosedTable,
-  refs: readonly ItemRef[],
-): ReadonlyMap<string, unknown> {
-  const missing = table.closedComplete ? [] : refs.filter(ref => !table.closed.has(itemText(ref)))
-  if (missing.length > 0) throw new NeedItems(missing)
-  return new Map(refs.map(ref => [ref.item, table.closed.get(itemText(ref)) ?? null]))
-}
-
 export function needUnder(table: ClosedTable, ref: ItemRef): ReadonlyMap<string, unknown> {
   const of = (item: string) => table.closed.get(itemText({ ...ref, item })) ?? null
   const read = table.closed.get(underText(ref)) as readonly string[] | undefined
@@ -79,20 +68,6 @@ export function needUnder(table: ClosedTable, ref: ItemRef): ReadonlyMap<string,
     if (item!.startsWith(ref.item) && body !== null) found.set(item!, body)
   }
   return found
-}
-
-export function closedObligations(
-  table: ClosedTable,
-  execution: AgentExecutionId,
-  ids: readonly string[],
-): ObligationLedger {
-  const found = needAllClosed(
-    table,
-    ids.map(item => ({ execution, family: 'obligation', item })),
-  )
-  const out = new Map<string, ObligationView>()
-  for (const [id, body] of found) if (body !== null) out.set(id, body as ObligationView)
-  return out
 }
 
 // An execution's whole record as the store answers it: its open items with the ones it closed.

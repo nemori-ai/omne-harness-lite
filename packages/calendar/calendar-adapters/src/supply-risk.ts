@@ -1,3 +1,4 @@
+import { calendarTitleOf } from '@omne-harness/calendar'
 import type { CalendarHealth } from '@omne-harness/calendar-contract'
 import {
   eventTypeNameSchema,
@@ -32,24 +33,41 @@ const KINDS: readonly CalendarRiskKind[] = [
   'supply-failing',
 ]
 
+const nameOf = (calendarId: string): string => calendarTitleOf(calendarId) ?? '一份日历'
+
+function coverageText(item: CalendarHealth): string {
+  const end = item.coverageEnd === null ? '' : `覆盖到 ${item.coverageEnd}`
+  const left = item.remainingCoverageDays
+  if (left === 0) return `数据已经用完${end === '' ? '' : `（${end}）`}，按它算的日期会答不出`
+  const days = left === null ? '' : `还剩 ${left} 天`
+  const span = [end, days].filter(part => part !== '').join('，')
+  return item.horizon === 'critical'
+    ? `数据快用完了${span === '' ? '' : `（${span}）`}，之后按它算的日期会答不出`
+    : `数据${span === '' ? '快到头了' : span}`
+}
+
+function failingText(item: CalendarHealth): string {
+  const times = item.consecutiveFailures > 1 ? `（已连续 ${item.consecutiveFailures} 次）` : ''
+  return `取不到官方的新安排${times}，已有的日期照常能算`
+}
+
 /** The risks open now: a warning or critical horizon, and a failing supply. Unknown is not a risk. */
 export function supplyRisksOf(health: readonly CalendarHealth[]): readonly CalendarSupplyRisk[] {
   return health.flatMap(item => {
     const risks: CalendarSupplyRisk[] = []
-    const left = item.remainingCoverageDays
     if (item.horizon === 'warning' || item.horizon === 'critical')
       risks.push({
         calendarId: item.calendarId,
         kind: item.horizon === 'warning' ? 'coverage-warning' : 'coverage-critical',
         since: item.observedAt,
-        detail: `覆盖到 ${item.coverageEnd ?? '未知'}，还剩 ${left ?? '未知'} 天`,
+        detail: coverageText(item),
       })
     if (item.supply === 'failed')
       risks.push({
         calendarId: item.calendarId,
         kind: 'supply-failing',
         since: item.observedAt,
-        detail: `连续失败 ${item.consecutiveFailures} 次${item.reasons.length ? `：${item.reasons.join('；')}` : ''}`,
+        detail: failingText(item),
       })
     return risks
   })
@@ -128,7 +146,7 @@ export function standingItemsOfRisks(
       source: SOURCE,
       type: risk.kind,
       subject: risk.calendarId,
-      title: `${risk.calendarId}：${LABELS[risk.kind].label}（${risk.detail}）`.slice(0, 200),
+      title: `${nameOf(risk.calendarId)}：${risk.detail}`.slice(0, 200),
       locator: { kind: 'calendar', ref: risk.calendarId },
       since: risk.since,
     })),

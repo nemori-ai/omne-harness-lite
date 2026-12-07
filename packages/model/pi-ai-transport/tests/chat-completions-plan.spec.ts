@@ -82,6 +82,69 @@ function applied(outcome: ReturnType<typeof plan>): readonly Parameter[] {
   return adoptionsOf(outcome).map(item => item.applied)
 }
 
+describe('rules.parameters', () => {
+  it('answers the parameters alone as plan does, refusals included, without the messages', () => {
+    const record = testRecord()
+    const cases: readonly [RequestParts, ReturnType<typeof profileOf>][] = [
+      [{ parameters: [{ kind: 'reasoning-effort', value: 'high' }] }, profileOf(record)],
+      [{}, profileOf(testRecord({ name: 'model-x' }))],
+    ]
+    for (const [parts, profile] of cases) {
+      const request = fixedRequest(record, parts)
+      const input = { profile, supplier: request.suppliers[0], assembled: assembledOf(request) }
+      const planned = bind(record).rules.plan(input)
+      const alone = bind(record).rules.parameters?.(input)
+      expect(alone).toEqual('ok' in planned ? { ok: planned.ok.parameters } : planned)
+    }
+  })
+})
+
+describe('rules.plan: an output schema', () => {
+  const SCHEMA: Extract<Parameter, { kind: 'output-schema' }>['value'] = {
+    kind: 'object',
+    entries: [
+      { key: 'type', value: { kind: 'string', value: 'object' } },
+      { key: 'properties', value: { kind: 'object', entries: [] } },
+      { key: 'required', value: { kind: 'array', items: [] } },
+      { key: 'additionalProperties', value: { kind: 'boolean', value: false } },
+    ],
+  }
+  const asked: Parameter = { kind: 'output-schema', value: SCHEMA }
+  const without = (rule: ChatCompletionsRecord['parameters']['output-schema']) =>
+    testRecord({ parameters: { ...testRecord().parameters, 'output-schema': rule } })
+
+  it('is adopted as asked where the record supports it, and not at all when nobody asks', () => {
+    const record = testRecord()
+    expect(applied(plan(bind(record), record, { parameters: [asked] }))).toContainEqual(asked)
+    expect(applied(plan(bind(record), record)).map(item => item.kind)).not.toContain(
+      'output-schema',
+    )
+  })
+
+  it('is refused when the parameters are planned where the record does not support it', () => {
+    const record = without({ support: 'unsupported' })
+    const request = fixedRequest(record, { parameters: [asked] })
+    const input = {
+      profile: profileOf(record),
+      supplier: request.suppliers[0],
+      assembled: assembledOf(request),
+    }
+    expect(bind(record).rules.parameters?.(input)).toMatchObject({
+      failure: { kind: 'unsupported', field: 'output-schema' },
+    })
+  })
+
+  it('is adopted unasked where the record sends one by default', () => {
+    const record = without({
+      support: 'supported',
+      default: { kind: 'send', value: SCHEMA },
+      accept: {},
+      wire: { field: 'response_format' },
+    })
+    expect(applied(plan(bind(record), record))).toContainEqual(asked)
+  })
+})
+
 describe('rules.plan: a request that refers to a voice', () => {
   it('is pending on its reference, measured by the duration, rate and channels the block carries', () => {
     const plain = testRecord()

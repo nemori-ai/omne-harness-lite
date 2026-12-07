@@ -8,6 +8,7 @@ import {
   PIECES,
   RedrawProvider,
   type Redraw,
+  ConversationIcon,
 } from '../src/index.ts'
 
 afterEach(cleanup)
@@ -35,7 +36,7 @@ function asked(node: React.ReactNode): readonly unknown[] {
 
 const PIECE: Readonly<Record<string, () => React.ReactNode>> = {
   loading: () => <LoadingIndicator size="sm" className="mine" />,
-  'empty-state': () => <EmptyState title="还没有" hint="写一条试试" />,
+  'empty-state': () => <EmptyState icon={ConversationIcon} title="还没有" hint="写一条试试" />,
   'inline-notice': () => (
     <InlineNotice tone="caution" title="注意" still>
       正文
@@ -73,7 +74,15 @@ describe('the pieces of the kit that a redraw may stand in for', () => {
   it('the empty state is drawn by the redraw, told its words and its action', () => {
     const action = <button type="button">新建</button>
     expect(
-      asked(<EmptyState title="还没有" hint="写一条试试" action={action} role="status" />),
+      asked(
+        <EmptyState
+          icon={ConversationIcon}
+          title="还没有"
+          hint="写一条试试"
+          action={action}
+          role="status"
+        />,
+      ),
     ).toEqual([
       {
         kind: 'piece',

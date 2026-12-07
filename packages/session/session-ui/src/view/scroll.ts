@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef, type MouseEvent, type RefObject } from 'react'
 
 const NEAR_BOTTOM_PX = 32
 
@@ -19,10 +19,34 @@ function staysAtEnd(followed: ScrollExtent | null, now: ScrollGeometry): boolean
   return followed !== null && isNearBottom({ ...followed, scrollTop: now.scrollTop })
 }
 
-/** `end` is what stands at the end of the transcript (the dock): its growing is followed like the scroller's own box. */
-export function useFollowBottom(...changes: readonly unknown[]) {
+function retrack(observer: ResizeObserver, records: readonly MutationRecord[]): void {
+  for (const record of records) {
+    for (const node of record.removedNodes) if (node instanceof Element) observer.unobserve(node)
+    for (const node of record.addedNodes) if (node instanceof Element) observer.observe(node)
+  }
+}
+
+function observeRows(element: HTMLElement, onResize: () => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => {}
+  const observer = new ResizeObserver(onResize)
+  observer.observe(element)
+  for (const child of element.children) observer.observe(child)
+  const rows =
+    typeof MutationObserver === 'undefined'
+      ? null
+      : new MutationObserver(records => retrack(observer, records))
+  rows?.observe(element, { childList: true })
+  return () => {
+    rows?.disconnect()
+    observer.disconnect()
+  }
+}
+
+const UNFOLDS = '[aria-expanded]:not([aria-haspopup])'
+
+/** Keeps the end in view until the reader scrolls up or unfolds a row (it stays put); sending brings it back. */
+export function useFollowBottom(sent: string | null, ...changes: readonly unknown[]) {
   const scroller = useRef<HTMLDivElement | null>(null)
-  const end = useRef<HTMLDivElement | null>(null)
   const pinned = useRef(true)
   const followed = useRef<ScrollExtent | null>(null)
   const follow = useCallback(() => {
@@ -35,14 +59,54 @@ export function useFollowBottom(...changes: readonly unknown[]) {
     const element = scroller.current
     if (element !== null) pinned.current = staysAtEnd(followed.current, element)
   }, [])
+  const onClickCapture = useCallback((event: MouseEvent<HTMLElement>) => {
+    if (event.target instanceof Element && event.target.closest(UNFOLDS) !== null)
+      pinned.current = false
+  }, [])
+  useLayoutEffect(() => {
+    if (sent === null) return
+    pinned.current = true
+    follow()
+  }, [sent, follow])
   useLayoutEffect(follow, changes)
   useLayoutEffect(() => {
     const element = scroller.current
-    if (element === null || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(follow)
-    observer.observe(element)
-    if (end.current !== null) observer.observe(end.current)
-    return () => observer.disconnect()
+    return element === null ? undefined : observeRows(element, follow)
   }, [follow])
-  return { scroller, onScroll, end }
+  return { scroller, onScroll, onClickCapture }
+}
+
+export function isNearTop(geometry: ScrollGeometry): boolean {
+  return geometry.scrollTop <= geometry.clientHeight
+}
+
+type Seen = { first: string | null; height: number; top: number }
+
+/** Asks for what lies further back while the reader is within a screen of the top; rows that arrive above keep the reader's place. */
+export function useOlderAbove(
+  scroller: RefObject<HTMLDivElement | null>,
+  first: string | null,
+  load: (() => void) | null,
+): () => void {
+  const seen = useRef<Seen | null>(null)
+  const check = useCallback(() => {
+    const element = scroller.current
+    if (element === null) return
+    if (seen.current !== null) seen.current.top = element.scrollTop
+    if (load !== null && element.clientHeight > 0 && isNearTop(element)) load()
+  }, [scroller, load])
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (element === null) return
+    const before = seen.current
+    const above =
+      before !== null &&
+      before.first !== null &&
+      first !== before.first &&
+      element.scrollTop === before.top
+    if (above) element.scrollTop = before.top + element.scrollHeight - before.height
+    seen.current = { first, height: element.scrollHeight, top: element.scrollTop }
+  })
+  useLayoutEffect(check)
+  return check
 }

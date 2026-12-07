@@ -1,5 +1,6 @@
 import { expect } from 'vitest'
 import type { JsonValue } from '@omne-harness/assets'
+import type { CatalogKind } from '@omne-harness/model-contract/provider-asset'
 import { savedTenant } from '../r9/support.ts'
 import { tenantOf } from './protocol-clients.ts'
 import type { ReleaseTree } from './release-tree.ts'
@@ -39,7 +40,7 @@ async function setModelSetting(
 export const setModelSwitches = (
   tree: ReleaseTree,
   on: Readonly<Record<string, boolean>>,
-  kind: 'llm' | 'decisions' = 'llm',
+  kind: CatalogKind = 'llm',
   provider = 'openrouter',
 ) =>
   setModelSetting(

@@ -17,12 +17,16 @@ class LocalCommands extends ScheduleCommandsService {
   readonly create: ScheduleCommands['create']
   readonly execute: ScheduleCommands['execute']
   readonly queryOperation: ScheduleCommands['queryOperation']
+  readonly subscribe: ScheduleCommands['subscribe']
+  readonly changeSubscription: ScheduleCommands['changeSubscription']
 
   constructor(ctx: Context, commands: ScheduleCommands) {
     super(ctx)
     this.create = commands.create
     this.execute = commands.execute
     this.queryOperation = commands.queryOperation
+    this.subscribe = commands.subscribe
+    this.changeSubscription = commands.changeSubscription
   }
 }
 
@@ -33,6 +37,7 @@ class LocalQueries extends ScheduleQueriesService {
   readonly executions: ScheduleQueries['executions']
   readonly agenda: ScheduleQueries['agenda']
   readonly preview: ScheduleQueries['preview']
+  readonly features: ScheduleQueries['features']
 
   constructor(ctx: Context, queries: ScheduleQueries) {
     super(ctx)
@@ -42,6 +47,7 @@ class LocalQueries extends ScheduleQueriesService {
     this.executions = queries.executions
     this.agenda = queries.agenda
     this.preview = queries.preview
+    this.features = queries.features
   }
 }
 

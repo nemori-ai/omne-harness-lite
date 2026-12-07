@@ -25,7 +25,7 @@ import { sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/
 import { toolHitlHolder } from '../rows/tool-hitl/holder.ts'
 import { toolRuntimeHolder, witnessed } from '../rows/tool-runtime/holder.ts'
 import { hitlCardAudience } from './hitl-entry-principals.ts'
-import { toolDecisionsIssuerOf } from './principals.ts'
+import { personCallIssuerOf, toolDecisionsIssuerOf } from './principals.ts'
 import type { EntryObjectModule } from '../types.ts'
 
 class EntryToolClock extends ToolClockService {
@@ -84,6 +84,7 @@ export const toolClock: EntryObjectModule = {
         .get(sessionWorkPrincipalsKey)
       return work
     }
+    holder.personCalls = personCallIssuerOf(env)
     holder.verifier = () => {
       const verifier: PrincipalVerifier | undefined = env
         .readTrusted(principalVerifierKey)

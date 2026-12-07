@@ -24,12 +24,17 @@ const family = z.strictObject({
 
 export const modelRequestPreparationConfig = z.strictObject({
   maxCitedCalls: count,
+  /** How long a generation call may take from its preparation: its deadline. */
+  generationDeadlineMs: count,
   openai: family,
   anthropic: family,
   qwen: family,
   kimi: family,
   deepseek: family,
   glm: family,
+  minimax: family,
+  google: family,
+  xai: family,
 })
 
 export type ModelRequestPreparationConfig = z.output<typeof modelRequestPreparationConfig>

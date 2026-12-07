@@ -18,12 +18,15 @@
      - with Fold, an applied commit that follows the held value by one puts its own value into
        the view; any other applied commit empties the view; without Fold every applied commit
        empties it;
+     - with Carried, the answer to an applied commit carries the fact as the store holds it
+       right after applying it; the process puts that into the view when no other commit was
+       sent while this one was on its way, none is on its way now and no outcome is unknown;
      - an unknown outcome puts the view in doubt until the process restarts.
 
    Bugs names one defect at a time; each bad-*.cfg must end in a violation. *)
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Commits, Readers, MaxRestarts, Fold, Bugs
+CONSTANTS Commits, Readers, MaxRestarts, Fold, Carried, Bugs
 
 Bug(b) == b \in Bugs
 None == "none"
@@ -43,9 +46,10 @@ VARIABLES
   started,   \* per reader: the epoch its read began in
   seen,      \* per reader: what the store answered
   hits,      \* reads answered from the view (a witness that the view is used at all)
-  restarts
+  restarts,
+  crowded    \* a commit was sent while another was on its way, and some are still on their way
 
-vars == <<stored, cstate, known, result, held, inFlight, doubt, epoch, rstate, started, seen, hits, restarts>>
+vars == <<stored, cstate, known, result, held, inFlight, doubt, epoch, rstate, started, seen, hits, restarts, crowded>>
 
 Versions == 0..Cardinality(Commits)
 
@@ -63,6 +67,7 @@ TypeOK ==
   /\ seen \in [Readers -> Versions]
   /\ hits \in Nat
   /\ restarts \in 0..MaxRestarts
+  /\ crowded \in BOOLEAN
 
 Init ==
   /\ stored = 0
@@ -78,6 +83,7 @@ Init ==
   /\ seen = [r \in Readers |-> 0]
   /\ hits = 0
   /\ restarts = 0
+  /\ crowded = FALSE
 
 Usable == held # Empty /\ inFlight = 0 /\ ~doubt
 
@@ -86,6 +92,7 @@ Send(c) ==
   /\ cstate[c] = "idle"
   /\ cstate' = [cstate EXCEPT ![c] = "sent"]
   /\ inFlight' = inFlight + 1
+  /\ crowded' = (crowded \/ inFlight > 0)
   /\ UNCHANGED <<stored, known, result, held, doubt, epoch, rstate, started, seen, hits, restarts>>
 
 (* The store applies it, or decides not to. *)
@@ -94,12 +101,12 @@ Apply(c) ==
   /\ stored' = stored + 1
   /\ result' = [result EXCEPT ![c] = stored + 1]
   /\ cstate' = [cstate EXCEPT ![c] = "applied"]
-  /\ UNCHANGED <<known, held, inFlight, doubt, epoch, rstate, started, seen, hits, restarts>>
+  /\ UNCHANGED <<known, held, inFlight, doubt, epoch, rstate, started, seen, hits, restarts, crowded>>
 
 Drop(c) ==
   /\ cstate[c] = "sent"
   /\ cstate' = [cstate EXCEPT ![c] = "dropped"]
-  /\ UNCHANGED <<stored, known, result, held, inFlight, doubt, epoch, rstate, started, seen, hits, restarts>>
+  /\ UNCHANGED <<stored, known, result, held, inFlight, doubt, epoch, rstate, started, seen, hits, restarts, crowded>>
 
 (* The process is told the commit was applied. *)
 ToldOk(c) ==
@@ -108,9 +115,13 @@ ToldOk(c) ==
   /\ cstate' = [cstate EXCEPT ![c] = "done"]
   /\ inFlight' = inFlight - 1
   /\ epoch' = IF Bug("no-epoch-at-outcome") THEN epoch ELSE epoch + 1
-  /\ held' = IF Fold /\ held # Empty /\ (result[c] = held + 1 \/ Bug("fold-any"))
+  /\ held' = IF Carried
+               THEN IF (~crowded \/ Bug("carried-crowded")) /\ inFlight = 1 /\ ~doubt
+                      THEN result[c] ELSE Empty
+               ELSE IF Fold /\ held # Empty /\ (result[c] = held + 1 \/ Bug("fold-any"))
                THEN result[c]
                ELSE IF Bug("keep-after-ok") THEN held ELSE Empty
+  /\ crowded' = (crowded /\ inFlight > 1)
   /\ UNCHANGED <<stored, result, doubt, rstate, started, seen, hits, restarts>>
 
 (* The process is told the commit was not applied. *)
@@ -120,6 +131,7 @@ ToldFail(c) ==
   /\ cstate' = [cstate EXCEPT ![c] = "done"]
   /\ inFlight' = inFlight - 1
   /\ epoch' = epoch + 1
+  /\ crowded' = (crowded /\ inFlight > 1)
   /\ UNCHANGED <<stored, result, held, doubt, rstate, started, seen, hits, restarts>>
 
 (* The process is told nothing can be said. The store may not have decided yet. *)
@@ -129,6 +141,7 @@ ToldUnknown(c) ==
   /\ inFlight' = inFlight - 1
   /\ epoch' = epoch + 1
   /\ doubt' = IF Bug("trust-after-unknown") THEN doubt ELSE TRUE
+  /\ crowded' = (crowded /\ inFlight > 1)
   /\ UNCHANGED <<stored, cstate, result, held, rstate, started, seen, hits, restarts>>
 
 (* A read answered from the view. *)
@@ -136,20 +149,20 @@ Hit(r) ==
   /\ rstate[r] = "idle"
   /\ IF Bug("in-flight-ignored") THEN held # Empty /\ ~doubt ELSE Usable
   /\ hits' = IF hits < 2 THEN hits + 1 ELSE hits
-  /\ UNCHANGED <<stored, cstate, known, result, held, inFlight, doubt, epoch, rstate, started, seen, restarts>>
+  /\ UNCHANGED <<stored, cstate, known, result, held, inFlight, doubt, epoch, rstate, started, seen, restarts, crowded>>
 
 (* A read that asks the store. *)
 Ask(r) ==
   /\ rstate[r] = "idle"
   /\ rstate' = [rstate EXCEPT ![r] = "asked"]
   /\ started' = [started EXCEPT ![r] = epoch]
-  /\ UNCHANGED <<stored, cstate, known, result, held, inFlight, doubt, epoch, seen, hits, restarts>>
+  /\ UNCHANGED <<stored, cstate, known, result, held, inFlight, doubt, epoch, seen, hits, restarts, crowded>>
 
 StoreAnswers(r) ==
   /\ rstate[r] = "asked"
   /\ rstate' = [rstate EXCEPT ![r] = "answered"]
   /\ seen' = [seen EXCEPT ![r] = stored]
-  /\ UNCHANGED <<stored, cstate, known, result, held, inFlight, doubt, epoch, started, hits, restarts>>
+  /\ UNCHANGED <<stored, cstate, known, result, held, inFlight, doubt, epoch, started, hits, restarts, crowded>>
 
 Fresh(r) == epoch = started[r] /\ inFlight = 0 /\ ~doubt
 
@@ -157,7 +170,7 @@ AnswerArrives(r) ==
   /\ rstate[r] = "answered"
   /\ rstate' = [rstate EXCEPT ![r] = "idle"]
   /\ held' = IF Fresh(r) \/ Bug("late-answer-kept") THEN seen[r] ELSE held
-  /\ UNCHANGED <<stored, cstate, known, result, inFlight, doubt, epoch, started, seen, hits, restarts>>
+  /\ UNCHANGED <<stored, cstate, known, result, inFlight, doubt, epoch, started, seen, hits, restarts, crowded>>
 
 (* The process stops and starts again. Its store workers stop with it: a commit the store had
    not decided is decided now, one way or the other, and nothing is applied later. *)
@@ -172,6 +185,7 @@ Restart ==
   /\ doubt' = FALSE
   /\ epoch' = epoch + 1
   /\ rstate' = [r \in Readers |-> "idle"]
+  /\ crowded' = FALSE
   /\ UNCHANGED <<known, result, started, seen, hits>>
 
 Next ==

@@ -103,6 +103,8 @@ export const schedulesCommandNames = [
   'replace',
   ...control.options,
   'recover',
+  'features',
+  'subscribe',
 ] as const
 export type SchedulesCommandName = (typeof schedulesCommandNames)[number]
 
@@ -146,6 +148,13 @@ const shapes = {
   stop: z.strictObject({ schedule: scheduleId, revision, reason: reason.optional() }),
   discard: z.strictObject({ schedule: scheduleId, revision, reason: reason.optional() }),
   recover: z.strictObject({ operation: schedule.ScheduleOperationRefSchema }),
+  features: z.strictObject({}),
+  subscribe: z.strictObject({
+    feature: schedule.ScheduleRefSchema.optional(),
+    schedule: scheduleId.optional(),
+    revision: revision.optional(),
+    parameters: schedule.ScheduleFeatureParametersSchema.optional(),
+  }),
 } as const satisfies Record<SchedulesCommandName, z.ZodType>
 
 export type SchedulesArguments = {
@@ -171,12 +180,22 @@ export const schedulesSummaries: Readonly<Record<SchedulesCommandName, string>> 
   stop: 'Stop a schedule for good.',
   discard: 'Discard your own draft for good.',
   recover: 'Read the outcome of a write that answered unknown, by its operation.',
+  features: 'The system features the owner can subscribe to, with their parameters and defaults.',
+  subscribe:
+    'Subscribe to a system feature, which makes it a schedule; with schedule and revision instead of feature, change the parameters of that subscription.',
 }
 
 export function schedulesContract(name: SchedulesCommandName): ParameterContract {
   const document = z.toJSONSchema(shapes[name], { io: 'input', unrepresentable: 'any' })
   const { $schema: _dialect, ...schema } = document as Record<string, unknown>
   return { schema: tree(schema), vocabulary, descriptions: [] }
+}
+
+/** A new subscription names the feature; a change names the schedule it made, the revision read and the new parameters. */
+function subscribesOrChanges(params: object): boolean {
+  const has = (field: string) => field in params
+  if (has('feature')) return !has('schedule') && !has('revision')
+  return has('schedule') && has('revision') && has('parameters')
 }
 
 const strictJson = createDefaultParameterCodec(limits)
@@ -199,6 +218,12 @@ export function schedulesParameterCodec(
         return fail({
           kind: 'invalid',
           reason: 'update takes exactly one of label and instruction',
+        })
+      if (name === 'subscribe' && !subscribesOrChanges(parsed.data))
+        return fail({
+          kind: 'invalid',
+          reason:
+            'subscribe takes feature, or schedule with revision and parameters to change a subscription',
         })
       return succeed({ command: name, params: parsed.data } as SchedulesArguments)
     },

@@ -407,7 +407,7 @@ function Specimen() {
         </InlineNotice>
       </Family>
       <Family title="空状态与加载">
-        <EmptyState still title="还没有会话" hint="新建一个，从这里开始。" />
+        <EmptyState icon={AddIcon} still title="还没有会话" hint="新建一个，从这里开始。" />
         <div className="specimen-row">
           <LoadingState label="正在读" />
           <LoadingIndicator />

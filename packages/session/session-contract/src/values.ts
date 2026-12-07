@@ -1,4 +1,4 @@
-import type { SavedModelSelection } from './control-values.ts'
+import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
 import type { SessionPermissions } from './permission-values.ts'
 import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts'
 import type { PermissionDefinitionRef, PermissionRule } from '@omne-harness/permissions'
@@ -128,9 +128,17 @@ export type RunFailure =
         | 'extension-stop'
         | 'guard'
     }>
+export type RunStanding = Readonly<Record<string, unknown>>
+export type RunCallRecord = Readonly<{
+  call: number
+  node: string
+  request: string
+  outcome: Readonly<{ kind: string; answer: string }>
+}>
 export type RunEnd = Readonly<{
   conclusion: 'complete' | 'fail' | 'cancelled'
   failure: RunFailure | null
+  standing?: RunStanding
 }>
 export type RunTerminal = Readonly<{
   run: RunId
@@ -171,7 +179,7 @@ export type Waiting =
   | Readonly<{ kind: 'dependency'; owner: string; position: string }>
 export type BackgroundDisposition =
   | Readonly<{ kind: 'input'; input: InputId }>
-  | Readonly<{ kind: 'kept'; reason: 'archived' | 'frozen' }>
+  | Readonly<{ kind: 'kept'; reason: 'archived' | 'frozen' | 'awaited' | 'once' }>
 export type ControlTarget =
   | Readonly<{ kind: 'run'; run: RunId }>
   | Readonly<{ kind: 'producer'; producer: ProducerRef }>
@@ -303,6 +311,7 @@ export type Modes = Readonly<{
   collaboration: 'co-work' | 'auto-drive'
 }>
 export type WorkspaceAttachment = Readonly<{ instance: string; basis: string }>
+export type SelectedDrb = Readonly<{ drb: string; basis: string }>
 export type SessionCreation = Readonly<{
   definition: Readonly<{ name: string; candidate: Adoption }>
   execution: Adoption
@@ -310,16 +319,20 @@ export type SessionCreation = Readonly<{
   purpose: string
   workspace: WorkspaceId | null
   workspaceAttachment: WorkspaceAttachment | null
+  drb?: SelectedDrb
   modes:
     | Readonly<{ kind: 'explicit'; value: Modes }>
     | Readonly<{ kind: 'tenant-default'; source: Adoption }>
   initial: Extract<RoutedInput, { kind: 'ordinary' }> | null
   entryContract: Adoption
   initialModelSelection?: SavedModelSelection
+  initialLoop?: SavedLoopSelection
   residentAdoption?: ResidentAdoption
   initialization?: InitializationSources
   relation?: Relation
   attendance?: Attendance
+  closing?: ClosingDisposition
+  once?: true
   fork?: import('./fork.ts').SessionFork
 }>
 export type InitializationSource = Readonly<{
@@ -386,6 +399,7 @@ export type DeclarationChange =
       kind: 'workspace'
       value: WorkspaceId | null
       workspaceAttachment: WorkspaceAttachment | null
+      drb?: SelectedDrb
       basis: DurableEvidence
     }>
   | (Readonly<{ kind: 'model' }> & SavedModelSelection)
@@ -414,6 +428,8 @@ export type Relation =
   | Readonly<{ kind: 'child'; parent: SessionId; basis: DurableEvidence }>
   | Readonly<{ kind: 'handoff'; origin: SessionId; basis: DurableEvidence }>
 export type Attendance = 'attended' | 'unattended'
+
+export type ClosingDisposition = 'custody' | 'withdraw'
 export type SessionTree = Readonly<{ root: SessionId; depth: number }>
 export type ClockSample = Readonly<{ at: string; protocol: Adoption; source: DurableEvidence }>
 export type IdleCoverage = Readonly<{

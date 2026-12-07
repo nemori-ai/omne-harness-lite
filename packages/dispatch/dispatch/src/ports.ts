@@ -1,4 +1,15 @@
-import type { CallContext, Instant, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
+import type {
+  CallContext,
+  Dispatch,
+  GraphFact,
+  Instant,
+  LoopGraph,
+  NamedLoop,
+  ReportShape,
+  ReportsAnswer,
+  SessionRef,
+  TenantId,
+} from '@omne-harness/dispatch-contract'
 
 export type AuthorityAction = 'dispatch' | 'withdraw' | 'report' | 'message' | 'read'
 export type AuthorityAnswer = 'permitted' | 'denied' | 'unavailable'
@@ -37,6 +48,17 @@ export interface ContextCopies {
   ): Promise<PortRead<ContextMoment>>
 }
 
+export type LoopFitAnswer =
+  | Readonly<{ kind: 'fits'; basis: NamedLoop['basis'] }>
+  | Readonly<{ kind: 'unfit'; detail: string }>
+
+export type WorkflowHeld = Readonly<{
+  version: string
+  graph: LoopGraph
+  input: ReportShape | null
+  outcome: ReportShape | null
+}>
+
 export interface AgentDefinitions {
   /** The type of the definition of this name as the dispatching session sees it now, or null when it sees none. */
   typeOf(
@@ -44,6 +66,21 @@ export interface AgentDefinitions {
     name: string,
     dispatcher: SessionRef,
   ): Promise<PortRead<'master' | 'non-master' | null>>
+  loopFit(
+    tenant: TenantId,
+    asked: Readonly<{ loop: string; agent: string }>,
+    dispatcher: SessionRef,
+  ): Promise<PortRead<LoopFitAnswer>>
+  graphFit(
+    tenant: TenantId,
+    asked: Readonly<{ graph: LoopGraph; agent: string }>,
+    dispatcher: SessionRef,
+  ): Promise<PortRead<GraphFact>>
+  workflowOf(tenant: TenantId, name: string): Promise<PortRead<WorkflowHeld | null>>
+}
+
+export interface DispatchReports {
+  told(dispatch: Dispatch): Promise<ReportsAnswer>
 }
 
 export interface Clock {

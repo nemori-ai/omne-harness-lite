@@ -1,5 +1,5 @@
 import { pageBundlesProtocol } from '@omne-harness/page-bundle-protocol'
-import { createClient, type Transport } from '@omne-harness/sdk/core'
+import { createClient, type ReadRetry, type Transport } from '@omne-harness/sdk/core'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import { PAGE_BUNDLES } from '../shared/page-bundle-path.ts'
 import { partsOf, type Part } from './plugin-files.ts'
@@ -37,8 +37,11 @@ export function pageBundleFileAt(pathname: string): PageBundleFileAt | undefined
   return { version, path }
 }
 
-export async function listPageBundles(transport: Transport): Promise<PageBundleList> {
-  const answer = await createClient(pageBundlesProtocol, transport).list({})
+export async function listPageBundles(
+  transport: Transport,
+  readRetry: ReadRetry,
+): Promise<PageBundleList> {
+  const answer = await createClient(pageBundlesProtocol, transport, { readRetry }).list({})
   if (answer.outcome === 'denied') return { kind: 'denied' }
   if (answer.outcome !== 'succeeded') return { kind: 'unavailable' }
   const versions = answer.body.versions.map(each => ({ ...each, time: encodeInstant(each.time) }))
@@ -49,8 +52,9 @@ export async function listPageBundles(transport: Transport): Promise<PageBundleL
 export async function openPageBundleFile(
   transport: Transport,
   at: PageBundleFileAt,
+  readRetry: ReadRetry,
 ): Promise<PageBundleFile> {
-  const client = createClient(pageBundlesProtocol, transport)
+  const client = createClient(pageBundlesProtocol, transport, { readRetry })
   const ask = (offset: number) =>
     client['read-file']({ version: at.version, path: at.path, offset, limit: PART_BYTES })
   const first = await ask(0)

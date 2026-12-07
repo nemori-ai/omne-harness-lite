@@ -324,6 +324,7 @@ describe('exact interpreter and replay evidence', () => {
   it.each([
     'sha256:5f2509c9e01e5e248f8ea47eca236bdeec25981cd6b62e89c4e166175743f196',
     'sha256:ebca6f5b3f2831d77efc80b3e91bf8f66d01a76297c0d82341441dcb048909db',
+    'sha256:46c57d0bda8e58aa139fea36f567ad9fe59ae6a4b78a2549df86555556979613',
   ])('replays the release %s and appends a current selection to its snapshot', digest => {
     const initial = batch()
     const prior = { ...SESSION_INTERPRETER, digest }

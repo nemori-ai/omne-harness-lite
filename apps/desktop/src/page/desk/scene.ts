@@ -42,7 +42,8 @@ export type SceneWhere =
 export type NoteTo = Readonly<{ kind: 'new' }> | Readonly<{ kind: 'target'; key: string }>
 export type NoteTarget = Readonly<{ key: string; label: string }>
 export type NoteFate =
-  | Readonly<{ kind: 'sending' | 'accepted' | 'unknown' }>
+  | Readonly<{ kind: 'sending' | 'accepted' }>
+  | Readonly<{ kind: 'unknown'; openable?: true }>
   | Readonly<{ kind: 'failed'; reason: string }>
 
 export type NotePicture = Readonly<{ id: string; name: string }>
@@ -68,6 +69,8 @@ export type SceneNote = Readonly<{
   phrases?: readonly NotePhrase[]
 }>
 
+export type SceneTold = Readonly<{ id: string; text: string }>
+
 export type SceneFrame = Readonly<{ rect: Rect; covered: readonly Rect[]; closed: boolean }>
 
 /** What the shell hands the desk page to draw: points on the screen; a home `rewrite` rewrites the ring first. */
@@ -79,6 +82,7 @@ export type Scene = Readonly<{
   where: SceneWhere
   label: readonly FigureLabelLine[] | null
   note: SceneNote | null
+  told?: SceneTold | null
   frame: SceneFrame | null
 }>
 
@@ -93,6 +97,7 @@ export type DeskInput =
   | 'close'
   | 'show'
   | 'settings'
+  | 'told'
 
 /** From the shell to the desk page. */
 export type Down =
@@ -159,6 +164,7 @@ const INPUTS: readonly string[] = [
   'close',
   'show',
   'settings',
+  'told',
 ]
 const MODES: readonly string[] = ['none', 'hand', 'rest', 'home']
 
@@ -216,6 +222,9 @@ const isNote = (value: unknown): boolean => {
   )
 }
 
+const isSceneTold = (value: unknown): boolean =>
+  value == null || (isText(fields(value)?.['id']) && isText(fields(value)?.['text']))
+
 function isScene(value: unknown): value is Scene {
   const scene = fields(value)
   return (
@@ -225,7 +234,8 @@ function isScene(value: unknown): value is Scene {
     isSceneLook(scene['look']) &&
     fields(scene['figure']) !== undefined &&
     isWhere(scene['where']) &&
-    isNote(scene['note'])
+    isNote(scene['note']) &&
+    isSceneTold(scene['told'])
   )
 }
 

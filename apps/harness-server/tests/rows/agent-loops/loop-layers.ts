@@ -5,6 +5,7 @@ import {
   type AssetLayerSource,
   type Candidate,
 } from '@omne-harness/assets'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import type { LoopLayers } from '../../../src/rows/agent-loops/catalog.ts'
 
 export type Held = Readonly<{
@@ -19,14 +20,14 @@ export const definition = (name: string) => ({
   name,
   summary: `The ${name} loop.`,
   description: '',
-  source: 'return finish("")\n',
+  graph: straightLoop(['take', 'model']),
   points: [],
 })
 
 const assetOf = (name: string) => `asset-${name}`
 
-function idOf(name: string) {
-  const id = capabilityId('LoopDefinition', name)
+function idOf(name: string, category: string) {
+  const id = capabilityId(category, name)
   if (!id.ok) throw new Error(id.rejected)
   return id.id
 }
@@ -47,7 +48,11 @@ function stored(value: object) {
 }
 
 /** A tenant's loop layers holding these definitions; a fault makes one read of them fail. */
-export function layersOf(held: readonly Held[], fault?: Fault): LoopLayers {
+export function layersOf(
+  held: readonly Held[],
+  fault?: Fault,
+  category = 'LoopDefinition',
+): LoopLayers {
   const versionOf = (one: Held) => one.version ?? 'sha256:v1'
   const candidateOf = (one: Held): Candidate => ({
     asset: assetOf(one.name),
@@ -57,7 +62,7 @@ export function layersOf(held: readonly Held[], fault?: Fault): LoopLayers {
     replaceLocked: false,
   })
   const entryOf = (one: Held): AssetEntry => ({
-    capability: idOf(one.name),
+    capability: idOf(one.name, category),
     layer: 'tenant',
     asset: assetOf(one.name),
     version: versionOf(one),

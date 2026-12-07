@@ -7,11 +7,13 @@
       {
         "point": "shell.tokens",
         "key": "shell.app",
+        "title": "全应用的颜色",
         "data": { "--omne-accent": "#0a7a4a" }
       },
       {
         "point": "shell.part-style",
         "key": "session.composer.send",
+        "title": "对话页的发送钮",
         "data": { "base": { "border-radius": "999px" }, "hover": { "opacity": "0.9" } }
       }
     ]

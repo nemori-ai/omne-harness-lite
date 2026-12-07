@@ -9,7 +9,7 @@ import { modelRowsOperatorConfig, savedTenant } from '../../r9/support.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import type { ReleaseTree } from '../../support/release-tree.ts'
 
-export const SEES = 'openai/gpt-6.1-sol'
+export const SEES = 'openai/gpt-6.2-sol'
 export const READS_WORDS_ONLY = 'test/words-only'
 type Resolve = ModelProfiles<unknown>['resolve']
 

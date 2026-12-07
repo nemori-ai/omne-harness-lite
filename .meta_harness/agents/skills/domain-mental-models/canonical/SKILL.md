@@ -29,7 +29,8 @@ description: "本项目各领域的心智模型与跨领域协调的模型：每
 | 进程这一层的装配：官方层与租户层、谁能换官方的行、一行怎样在服务不停时换、坏了怎样自恢复或重启、版本目录与指针 | [references/assembly.md](references/assembly.md) |
 | 装上、卸下、替换；在途的工作怎样处置；Cordis 该做什么 | [references/cross-domain.md](references/cross-domain.md)「动态性与 Cordis」 |
 | 在会话这个领域里：输入、Run、生命周期、会话日志 | [references/session.md](references/session.md) |
-| 在 Agent 这个领域里：循环、拓展点、对 Model 和 Tool 的调用 | [references/agent.md](references/agent.md) |
+| 在 Agent 这个领域里：环图与图引擎、官方环、拓展点、无人值守、对 Model 和 Tool 的调用 | [references/agent.md](references/agent.md) |
+| 一个 agent 把事交给另一个 agent：派发、报告、撤回；动态工作流、承载会话、中断怎样级联 | [references/dispatch.md](references/dispatch.md) |
 | 发布或读取运行数据 | [references/runtime-context.md](references/runtime-context.md) |
 | 领域怎样对客户端开放；入口、协议、接入插件、界面模块 | [references/access.md](references/access.md) |
 | 一个工具、Skill 或 MCP 动作从登记到被 agent 用上，经过哪几个拥有者；哪些互不决定 | [references/cross-domain.md](references/cross-domain.md)「能力怎样到 agent 手上」 |
@@ -46,13 +47,14 @@ description: "本项目各领域的心智模型与跨领域协调的模型：每
 | Tool 作为被调用的一方：受理核什么、不判什么、定义与贡献的寿命 | [references/tool.md](references/tool.md) |
 | 一份事实该存几份、存多久；一次调用写进存储多少 | [references/cross-domain.md](references/cross-domain.md)「存一次，寿命跟着用途」 |
 | 在工作区这个领域里：登记与实例、关系与授权、管理类型、附着核验、会话的工作目录、agent 自己更换 | [references/workspace.md](references/workspace.md) |
+| 为一件事把几样资源放在一起：DRB 拥有什么、资源种类怎样接上来、会话选 DRB 时得到什么、释放怎样跨通知收场 | [references/drb.md](references/drb.md) |
 | Model 作为被调用的一方：受理核什么、不判什么；调用的寿命；型号、供应商与引擎 | [references/model.md](references/model.md) |
 | 一次模型请求的输入怎样算出来；每一块归谁；采用点上定下的与每次现算的；压缩 | [references/request-context.md](references/request-context.md) |
 | 动作在哪里跑：落点、设施、提供者；Tool 向执行环境要什么；受限执行域 | [references/execution-environment.md](references/execution-environment.md) |
 | 设置项与权限项由谁声明、值配在哪一层、求值怎样给出胜出的值；它和授权的分别 | [references/settings-and-permissions.md](references/settings-and-permissions.md) |
 | 在媒体这个领域里：非文字内容的保管与上传、表示与转换件、受理时的处理件、存放与元数据的端口；或别的领域要存、取、引用图片、语音、文件 | [references/media.md](references/media.md) |
 
-还没有写的领域：通知；日历与日程；画布；用量；身份；派发；目标。碰到它们时读根 `AGENTS.md` 的两张图和跨领域那一份，再读那个领域的正文（`docs/domains/` 下它的目录）。
+还没有写的领域：通知；日历与日程；画布；用量；身份；目标。碰到它们时读根 `AGENTS.md` 的两张图和跨领域那一份，再读那个领域的正文（`docs/domains/` 下它的目录）。
 
 ## 这些文字的地位
 

@@ -1,6 +1,6 @@
 import { isReplayTag } from '@omne-harness/message'
 import type { Supplier, FixedModelRequest } from '../index.ts'
-import type { MaterializedTransport, PreparedTransport, TransportFact } from '../provider/index.ts'
+import type { MaterializedTransport, PreparedTransport, SentFact } from '../provider/index.ts'
 import { DEFAULT_SUPPLIER } from './conformance-defaults.ts'
 import {
   expect,
@@ -61,9 +61,9 @@ async function viaMaterialized<T>(
 
 async function collect<P>(
   scene: Scene<P>,
-  stream: AsyncIterable<TransportFact>,
-): Promise<readonly TransportFact[]> {
-  const facts: TransportFact[] = []
+  stream: AsyncIterable<SentFact>,
+): Promise<readonly SentFact[]> {
+  const facts: SentFact[] = []
   const iterator = stream[Symbol.asyncIterator]()
   let finished = false
   try {
@@ -86,7 +86,7 @@ async function collectThenClose<P>(
   scene: Scene<P>,
   materialized: MaterializedTransport,
   signal: AbortSignal,
-): Promise<readonly TransportFact[]> {
+): Promise<readonly SentFact[]> {
   try {
     return await collect(scene, materialized.start(signal))
   } finally {

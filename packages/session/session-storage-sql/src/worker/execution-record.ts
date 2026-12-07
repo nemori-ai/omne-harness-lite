@@ -9,6 +9,7 @@ import {
   EXECUTION_FACT_MAX_BYTES,
   sha256,
 } from '../codec.ts'
+import { publishedEvents } from './execution-events.ts'
 import { findPreadmission, preadmissionRecord } from './read-preadmission.ts'
 import { packText } from '@omne-harness/sql-contract/worker'
 import { big, oneRow, text, type Executor, type Row } from './support.ts'
@@ -498,7 +499,13 @@ function publish(port: Executor, write: Write): ParticipantReply {
   const broken = writeAdoption(port, { tenant, session, execution }, write.adoption)
   if (broken !== null) return { kind: 'failed', diagnostic: broken }
   if (write.settledBy !== null) reclaim(port, tenant, execution, next, write.settledBy)
-  return { kind: 'participated', response: { published: String(next), digest: write.digest } }
+  const touched = [execution, ...write.boundaries.map(boundary => boundary.execution)]
+  const carried = publishedEvents(port, { tenant, session }, next, touched)
+  return {
+    kind: 'participated',
+    response: { published: String(next), digest: write.digest },
+    ...(carried === undefined ? {} : { carried }),
+  }
 }
 
 function reclaim(

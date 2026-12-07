@@ -18,7 +18,8 @@ import {
   type HostFileDiagnostic,
 } from '../host-file-batch.ts'
 import { failed, reject, unknown } from '../host-paths.ts'
-import { createMacosPaths, type RootIdentity } from './paths.ts'
+import type { RootAt } from '../scope-fences.ts'
+import { createMacosPaths, type MacosRootIdentity } from './paths.ts'
 import { invoke } from './transport.ts'
 import { runBatch, type NativeBatchEntry, type BatchEvent } from './batch-transport.ts'
 
@@ -26,7 +27,7 @@ type Commit = Parameters<FileBatch['commitBatch']>[0]
 type Recover = Parameters<FileBatch['recoverBatch']>[0]
 type Options = Readonly<{
   files: Pick<FileSystemFacility<unknown>, 'read'>
-  rootIdentity?: () => Promise<RootIdentity | undefined>
+  rootIdentity?: RootAt<MacosRootIdentity>
   stateDirectory?: string
   generation: string
   running: Set<string>

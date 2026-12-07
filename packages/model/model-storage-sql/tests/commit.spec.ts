@@ -1,6 +1,10 @@
-import { isJudgedModelRequest, requestHead } from '@omne-harness/model-contract/provider'
+import {
+  isJudgedModelRequest,
+  judgeFixedModelRequest,
+  requestHead,
+} from '@omne-harness/model-contract/provider'
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   decodeDispatchId,
@@ -8,6 +12,7 @@ import {
   decodeModelOperationId,
   decodeOutputCursor,
   decodeRevision,
+  type FixedModelRequest,
   type LlmModelRequest,
   type ModelCallId,
   type ModelFailure,
@@ -36,12 +41,15 @@ import {
 import {
   CALL_READ_MAX_ROWS,
   PART_MERGE_THRESHOLD,
+  REQUEST_CHUNK,
+  REQUEST_MANIFEST,
   TABLES,
   callHandler,
   createSqlModelStorage,
   dispatchFactEffortMigration,
   dispatchFactsMigration,
   modelMigration,
+  requestChunkMigration,
   pendingHandler,
   requestHandler,
   type BindingBase,
@@ -105,6 +113,7 @@ function sqliteStorage() {
     modelMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     dispatchFactsMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     dispatchFactEffortMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
+    requestChunkMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     const domain = { db, receipts: new Map<string, ReceiptV2>() }
     domains.set(name, domain)
     return domain
@@ -378,6 +387,7 @@ function write(
   operation: ModelOperationId,
   change: Change,
   tenant: string = A,
+  body: FixedModelRequest = REQUEST,
 ): Promise<Outcome<string, ModelFailure>> {
   return store.run(
     () => {
@@ -392,7 +402,7 @@ function write(
         expected: original,
         call: next,
         binding: bindingOf(call, original === undefined ? 'admit' : 'control'),
-        ...(original === undefined && next !== undefined && { body: REQUEST }),
+        ...(original === undefined && next !== undefined && { body }),
       })
       return { ok: 'written' }
     },
@@ -458,7 +468,12 @@ describe('commit and read back', () => {
     expect(read.record?.document).toEqual(document)
     expect(read.held).toBe(1)
     const markers = new Set<number>()
-    for (const table of Object.values(TABLES))
+    const written = [
+      ...Object.values(TABLES).filter(table => table !== TABLES.request),
+      REQUEST_MANIFEST,
+      REQUEST_CHUNK,
+    ]
+    for (const table of written)
       for (const item of table.columns.filter(column => column.kind === 'json'))
         for (const [cell] of sqlite.rows('domain-a', `SELECT ${item.name} FROM ${table.name}`)) {
           if (cell === null) continue
@@ -998,6 +1013,43 @@ describe('tenant share', () => {
     const read = await store.readBody(A, callId('c1'))
     expect(read).toEqual({ ok: REQUEST })
     expect('ok' in read && isJudgedModelRequest(read.ok)).toBe(true)
+  })
+
+  it('hands the request it just admitted to the first read without asking the store', async () => {
+    const sqlite = sqliteStorage()
+    const store = createSqlModelStorage(options(sqlite.storage))
+    const judged = judgeFixedModelRequest(REQUEST)
+    if (!('ok' in judged)) throw new Error('fixture: the request is judged')
+    const admit = () => admitted(callId('c1'), opId('a1'))
+    await write(store, callId('c1'), opId('a1'), admit, A, judged.ok)
+    const reads = vi.spyOn(sqlite.storage, 'read')
+    const first = await store.readBody(A, callId('c1'))
+    expect(reads).not.toHaveBeenCalled()
+    expect(first).toEqual({ ok: judged.ok })
+    expect('ok' in first && first.ok).toBe(judged.ok)
+    expect(await store.readBody(A, callId('c1'))).toEqual({ ok: REQUEST })
+    expect(reads).toHaveBeenCalled()
+  })
+
+  it('keeps no request that the judge has not judged: the read answers the stored one', async () => {
+    const sqlite = sqliteStorage()
+    const store = createSqlModelStorage(options(sqlite.storage))
+    await write(store, callId('c1'), opId('a1'), () => admitted(callId('c1'), opId('a1')))
+    const read = await store.readBody(A, callId('c1'))
+    expect('ok' in read && isJudgedModelRequest(read.ok)).toBe(true)
+  })
+
+  it('does not hand a request it admitted once the call has released it', async () => {
+    const sqlite = sqliteStorage()
+    const store = createSqlModelStorage(options(sqlite.storage))
+    await write(store, callId('c1'), opId('a1'), () => admitted(callId('c1'), opId('a1')))
+    await write(
+      store,
+      callId('c1'),
+      opId('rel'),
+      edit(doc => (doc.request = null)),
+    )
+    expect(await store.readBody(A, callId('c1'))).toEqual({ ok: null })
   })
 
   it('reports the held share and does not count a call whose request is released', async () => {
@@ -1650,7 +1702,8 @@ describe('a read of a call beside a write of it', () => {
       }),
     )
     const call = callId('unserved')
-    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    const writer = createSqlModelStorage(options({ ...provider.storage, database: {} }))
+    await write(writer, call, opId('admit'), () => admitted(call, opId('admit')))
     const seen = () =>
       store.run(() => ({ ok: store.documents(A).calls.has(call) }), { tenant: A, call })
     failing.next = true

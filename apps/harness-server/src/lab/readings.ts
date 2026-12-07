@@ -17,6 +17,43 @@ export const labVisibility: Visibility = new Map([
   [LAB_READINGS_ROW.id as RowId, [storageHostKey as ServiceName]],
 ])
 
+const STORAGE_ROW = 'storage'
+
+type Fields = Readonly<Record<string, unknown>>
+
+const isFields = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const counting = (item: unknown): unknown =>
+  isFields(item) &&
+  item['id'] === STORAGE_ROW &&
+  (item['config'] === undefined || isFields(item['config']))
+    ? { ...item, config: { ...item['config'], statementReadings: true } }
+    : item
+
+/** The storage counts statements, from the release row or an operator `replace`; what is malformed stays for the tree. */
+export function withStatementReadings<
+  I extends Readonly<{ distribution: unknown; operator?: unknown }>,
+>(inputs: I): I {
+  const { distribution, operator } = inputs
+  return {
+    ...inputs,
+    ...(isFields(distribution) && Array.isArray(distribution['rows'])
+      ? { distribution: { ...distribution, rows: distribution['rows'].map(counting) } }
+      : {}),
+    ...(isFields(operator) && Array.isArray(operator['ops'])
+      ? {
+          operator: {
+            ...operator,
+            ops: operator['ops'].map(op =>
+              isFields(op) && op['kind'] === 'replace' ? counting(op) : op,
+            ),
+          },
+        }
+      : {}),
+  }
+}
+
 /** What the storage of this run counted so far; null while the tree has no storage host. */
 export type ReadingsSource = { read: (() => StorageReadings) | null }
 
@@ -49,12 +86,13 @@ export type StepLine = Readonly<{
   homeBytes: number
   requestDigest: string
   step: number | null
+  gatewayMs: number
   storage: StorageReadings | null
 }>
 
-/** The line a model request leaves as it arrives: which request, what it carried, what the storage had counted. */
+/** The line a model request leaves as it arrives: which request, what it carried, what the gateway had spent on the ones before, what the storage had counted. */
 export function stepLine(
-  request: Readonly<{ index: number; rawBody: string; path: string }>,
+  request: Readonly<{ index: number; rawBody: string; path: string; answeredMs?: number }>,
   source: ReadingsSource,
   step: number | null = null,
   home: string = homedir(),
@@ -67,6 +105,7 @@ export function stepLine(
     homeBytes: (request.rawBody.split(home).length - 1) * Buffer.byteLength(home),
     requestDigest: `sha256:${createHash('sha256').update(request.rawBody).digest('hex')}`,
     step,
+    gatewayMs: request.answeredMs ?? 0,
     storage: source.read?.() ?? null,
   }
 }

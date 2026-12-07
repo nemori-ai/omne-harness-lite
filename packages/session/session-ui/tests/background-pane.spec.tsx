@@ -39,7 +39,7 @@ const item = (id: string, extra: Partial<BackgroundCallItem> = {}): BackgroundCa
 
 function storeWith(
   view: BackgroundCallsView,
-  answer: Promise<string> = Promise.resolve('已请求停止'),
+  answer: Promise<string | null> = Promise.resolve(null),
 ) {
   const stop = vi.fn(() => answer)
   const store = {
@@ -54,13 +54,11 @@ const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-call="$
 const triggerOf = (id: string) =>
   rowOf(id).querySelector<HTMLElement>('[data-slot="collapsible-trigger"]')!
 const detailOf = (id: string) => rowOf(id).querySelector<HTMLElement>('[data-expand-content]')!
-const stepsOf = (id: string) =>
-  [...rowOf(id).querySelectorAll('dl[aria-label="停止的进度"] .fact-list-row')].map(row => [
-    row.querySelector('dt')?.textContent,
-    row.querySelector('dd')?.textContent,
-  ])
+const stopping = (id: string) =>
+  triggerOf(id).querySelector('[role="status"][aria-label="正在停"] [data-loading-indicator]') !==
+  null
 
-function pane(calls: readonly BackgroundCallItem[], answer?: Promise<string>) {
+function pane(calls: readonly BackgroundCallItem[], answer?: Promise<string | null>) {
   const made = storeWith({ kind: 'listed', calls }, answer)
   const detail = vi.fn((call: string) => <i data-testid={`detail-${call}`} />)
   render(<BackgroundPane store={made.store} tenant="t" session="s" detail={detail} />)
@@ -68,41 +66,43 @@ function pane(calls: readonly BackgroundCallItem[], answer?: Promise<string>) {
 }
 
 describe('a call in 后台 is one process row (C26)', () => {
-  it('the row is the short number in monospace, the intent and a word from the state table', () => {
+  it('the row is the intent; running, what the list holds, says no word; no number anywhere', () => {
     pane([item('b1')])
     const trigger = triggerOf('b1')
-    expect(trigger.querySelector('.omne-background-call-id')?.textContent).toBe('b1')
     expect(trigger.querySelector('.omne-background-call-intent')?.textContent).toBe('构建前端产物')
-    const word = trigger.querySelector('[data-state-word]')
-    expect([word?.getAttribute('data-state-word'), word?.textContent]).toEqual([
-      'working',
-      '处理中',
-    ])
+    expect(trigger.querySelector('[data-state-word]')).toBeNull()
+    expect(rowOf('b1').textContent).not.toContain('b1')
   })
 
-  it('every state Tool reports is a word of the table, never one written here', () => {
+  it('a call with no intent is named by what it runs, never by a placeholder', () => {
+    const label = { intent: null, tool: 'Shell', command: 'execute', preview: 'pnpm build' }
+    pane([item('b1', { label } as Partial<BackgroundCallItem>)])
+    expect(triggerOf('b1').querySelector('.omne-background-call-intent')?.textContent).toBe(
+      'Shell execute',
+    )
+    expect(rowOf('b1').querySelector('.omne-background-call-action')).toBeNull()
+    expect(rowOf('b1').textContent).not.toContain('没有写意图')
+  })
+
+  it('each other state Tool reports is one word (queued, ended, not known); stopping is the activity mark', () => {
     const states = ['queued', 'running', 'ended-pending', 'stopping', 'unknown'] as const
     pane(states.map((status, index) => item(`b${index + 1}`, { status })))
     const words = states.map((_, index) =>
       triggerOf(`b${index + 1}`).querySelector('[data-state-word]'),
     )
-    expect(words.map(word => word?.getAttribute('data-state-word'))).toEqual([
-      'queued',
-      'working',
-      'ended',
-      'working',
-      'unknown',
+    expect(
+      words.map(word => [word?.textContent ?? null, word?.getAttribute('data-fact') ?? null]),
+    ).toEqual([
+      ['排队中', 'accepted'],
+      [null, null],
+      ['已结束', 'released'],
+      [null, null],
+      ['结果不明', 'unknown'],
     ])
-    expect(words.map(word => word?.textContent)).toEqual([
-      '排队中',
-      '处理中',
-      '已结束',
-      '处理中',
-      '未确认',
-    ])
+    expect(stopping('b4')).toBe(true)
   })
 
-  it('it unfolds in place: the action, the command and its preview on a code surface, the last line, then the detail', () => {
+  it("it unfolds in place: the action, the command and its preview on a code surface, then the detail; the last line is the output's own", () => {
     const { detail } = pane([item('b1')])
     expect(triggerOf('b1').getAttribute('aria-expanded')).toBe('false')
     expect(detailOf('b1').getAttribute('aria-hidden')).toBe('true')
@@ -114,13 +114,12 @@ describe('a call in 后台 is one process row (C26)', () => {
     expect(parts.map(part => part.className || part.tagName)).toEqual([
       'omne-background-call-action',
       'code-surface',
-      'omne-background-call-last',
       'I',
     ])
     expect(parts[0]?.textContent).toBe('Shell')
     expect(parts[1]?.querySelector('.code-surface-name')?.textContent).toBe('execute')
     expect(parts[1]?.querySelector('pre')?.textContent).toBe('pnpm build')
-    expect(parts[2]?.textContent).toBe('step 3/7')
+    expect(shown.textContent).not.toContain('step 3/7')
     expect(detail).toHaveBeenCalledWith('ref-b1')
     expect(screen.getByTestId('detail-ref-b1')).toBeTruthy()
   })
@@ -141,7 +140,7 @@ describe('a call in 后台 is one process row (C26)', () => {
     expect(rowOf('b3').querySelector('.code-surface-name')?.textContent).toBe('预览')
   })
 
-  it('the progress of a stop is a table of three rows; a step reached has words, who stopped is in it', () => {
+  it('a stop not yet proven is the activity mark on the row, named 正在停; who stopped it is said only when it was not the person', () => {
     const stop = (progress: 'requested' | 'accepted' | 'proven') =>
       ({ initiator: 'user', reason: '不需要了', progress }) as BackgroundCallItem['stop']
     pane([
@@ -151,23 +150,11 @@ describe('a call in 后台 is one process row (C26)', () => {
       item('b4', { stop: { initiator: 'agent', reason: null, progress: 'requested' } }),
       item('b5'),
     ])
-    expect(stepsOf('b1')).toEqual([
-      ['已请求', '你：不需要了'],
-      ['已受理', ''],
-      ['已证实停下', ''],
-    ])
-    expect(stepsOf('b2')).toEqual([
-      ['已请求', '你：不需要了'],
-      ['已受理', '工具'],
-      ['已证实停下', ''],
-    ])
-    expect(stepsOf('b3')).toEqual([
-      ['已请求', '你：不需要了'],
-      ['已受理', '工具'],
-      ['已证实停下', '工具'],
-    ])
-    expect(stepsOf('b4')[0]).toEqual(['已请求', 'agent'])
-    expect(stepsOf('b5')).toEqual([])
+    expect(['b1', 'b2', 'b3', 'b4', 'b5'].map(stopping)).toEqual([true, true, true, true, false])
+    expect(triggerOf('b1').querySelector('[data-state-word]')).toBeNull()
+    const told = (id: string) => rowOf(id).querySelector('.omne-background-call-last')?.textContent
+    expect([told('b1'), told('b4')]).toEqual([undefined, 'Agent 要停下它'])
+    expect(document.body.textContent).not.toMatch(/已请求|已受理|已证实/u)
     expect(document.querySelector('[role="progressbar"], progress, meter')).toBeNull()
   })
 
@@ -181,7 +168,7 @@ describe('a call in 后台 is one process row (C26)', () => {
       within(rowOf(id).querySelector<HTMLElement>('.omne-background-call-row')!)
         .getAllByRole('button')
         .map(button => button.getAttribute('aria-label') ?? button.textContent)
-    expect(actions('b1')).toEqual(['b1构建前端产物处理中', '停止'])
+    expect(actions('b1')).toEqual(['构建前端产物', '停止'])
     expect(iconButton(rowOf('b1'), '停止', 'stop').getAttribute('data-size')).toBe('icon-compact')
     expect(actions('b2')).toHaveLength(1)
     expect(actions('b3')).toHaveLength(1)
@@ -214,7 +201,7 @@ describe('a call in 后台 is one process row (C26)', () => {
 
 describe('what a stop that did not land says (C26)', () => {
   it('in words: a refusal gives its reason, a result nobody knows is said as such, no outcome code', async () => {
-    const said: string[] = []
+    const said: (string | null)[] = []
     for (const outcome of ['denied', 'unknown', 'basis-unavailable']) {
       const client = {
         'list-background-calls': async () => ({ outcome: 'succeeded', body: { calls: [] } }),
@@ -225,7 +212,7 @@ describe('what a stop that did not land says (C26)', () => {
     }
     expect(said).toEqual([
       '停止没有送达：没有权限，或登录已失效。',
-      '停止的结果不知道。',
+      '不知道停没停下，可以再停一次。',
       '停止没有送达：服务端暂时不能处理，稍后再试。',
     ])
   })
@@ -317,6 +304,37 @@ describe('the 后台 item of the side area (C26)', () => {
   })
 })
 
+describe('when the last call in the background ends (C26)', () => {
+  it('后台 stays for this session and says it is empty; another session has none', () => {
+    const others = [{ id: 'notes', label: '笔记', node: <p>notes</p> }]
+    const running = storeWith({ kind: 'listed', calls: [item('b1')] }).store
+    const idle = storeWith({ kind: 'listed', calls: [] }).store
+    const side = (store: BackgroundCallsStore, session: string) => (
+      <SideWithBackground
+        entries={others}
+        store={store}
+        tenant="t"
+        session={session}
+        detail={() => null}
+      />
+    )
+    const view = render(side(running, 's'))
+    fireEvent.click(screen.getByRole('button', { name: /^后台/ }))
+    view.rerender(side(idle, 's'))
+    const tab = screen.getByRole('button', { name: /^后台/ })
+    expect(tab.querySelector('.omne-session-side-number')).toBeNull()
+    expect(screen.getByText('没有在后台的调用。')).toBeTruthy()
+    view.rerender(side(idle, 'other'))
+    expect(screen.queryByRole('button', { name: /^后台/ })).toBeNull()
+  })
+
+  it('a call whose output no domain draws keeps its last line', () => {
+    const made = storeWith({ kind: 'listed', calls: [item('b1')] })
+    render(<BackgroundPane store={made.store} tenant="t" session="s" detail={() => []} />)
+    expect(rowOf('b1').querySelector('.omne-background-call-last')?.textContent).toBe('step 3/7')
+  })
+})
+
 async function settle(): Promise<void> {
   await act(async () => {
     for (let round = 0; round < 5; round += 1) await Promise.resolve()
@@ -388,7 +406,7 @@ describe('pressing the hint opens the side area on 后台 (C26)', () => {
   })
 
   it('narrow: the light ink bubble opens on 后台, and the tab stays chosen when it docks again', async () => {
-    const room = stubRoom(1100, BOXES)
+    const room = stubRoom(800, BOXES)
     await openedWithCalls()
     expect(side()).toBeNull()
     fireEvent.click(hint(), { detail: 1 })
@@ -400,7 +418,7 @@ describe('pressing the hint opens the side area on 后台 (C26)', () => {
   })
 
   it('pressed from the keyboard, the bubble takes the focus; from the pointer, it does not', async () => {
-    stubRoom(1100, BOXES)
+    stubRoom(800, BOXES)
     await openedWithCalls()
     const frame = async () =>
       act(async () => {

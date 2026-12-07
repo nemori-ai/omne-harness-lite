@@ -20,7 +20,7 @@ import {
 } from '@omne-harness/model-contract/provider'
 import { createScriptedTransport } from '@omne-harness/model-contract/testing'
 import { createTestModelDependencies } from '@omne-harness/model/testing'
-import type { ModelConfiguration, SendResources } from '@omne-harness/model'
+import { withoutProducts, type ModelConfiguration, type SendResources } from '@omne-harness/model'
 
 function decoded<T>(reply: { ok: T } | { failure: unknown }): T {
   if ('failure' in reply)
@@ -244,7 +244,7 @@ export function createAcceptanceAssembly(script: {
           },
           startWithCredential(materialized, _syntheticCredential, signal) {
             if (materialized !== owned) throw new Error('Foreign acceptance materialization')
-            const facts = materialized.start(signal)
+            const facts = withoutProducts(materialized.start(signal))
             return {
               async *[Symbol.asyncIterator]() {
                 await gate
@@ -313,6 +313,7 @@ export const configuration: ModelConfiguration = {
   outputBatchDelayMs: 0,
   observerBufferBytes: 4096,
   observerCheckIntervalMs: 25,
+  jobFollowIntervalMs: 25,
   resultPageTargetBytes: 1024,
   readIdleMs: 1000,
 }

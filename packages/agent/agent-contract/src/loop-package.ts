@@ -6,65 +6,40 @@ import {
   type JudgeContext,
   type Judgment,
   type PackageLayout,
-  type PackageManifestEntry,
   type PackageReader,
 } from '@omne-harness/assets'
-import { fail, succeed } from '@omne-harness/operation-result'
-import {
-  entryText,
-  frontmatterFields,
-  said,
-  splitFrontmatter,
-  type Fields,
-  type Read,
-} from './frontmatter.ts'
+import { succeed } from '@omne-harness/operation-result'
+import { said, type Fields, type Read } from './frontmatter.ts'
+import { GRAPH_BODY_LIMITS, readGraphPackage, type GraphPackageFiles } from './graph-package.ts'
 import {
   LOOP_FILE,
-  LOOP_SCRIPT,
+  LOOP_GRAPH_FILE,
   decodeLoopDefinition,
   type LoopDefinition,
   type LoopPointDeclaration,
 } from './loop-definition.ts'
 
-const FIELDS = ['name', 'summary', 'points']
-const BODY_LIMITS = Object.freeze({
-  maxBytes: 512 * 1024,
-  maxDepth: 32,
-  maxItems: 4096,
-  maxMembers: 256,
-  maxStringLength: 65_536,
-  maxNumberLength: 32,
+const FILES: GraphPackageFiles = Object.freeze({
+  doc: LOOP_FILE,
+  graph: LOOP_GRAPH_FILE,
+  what: 'a loop definition',
+  fields: ['name', 'summary', 'points'],
 })
+const BODY_LIMITS = GRAPH_BODY_LIMITS
 
 const TOO_LARGE = `${LOOP_FILE}: the definition is too large or too deep to keep`
 
-/** The two files a loop definition is, and nothing else. */
-function filesOf(
-  entries: readonly PackageManifestEntry[],
-): Read<readonly [PackageManifestEntry, PackageManifestEntry]> {
-  const declared = entries.find(each => each.path === LOOP_FILE)
-  const script = entries.find(each => each.path === LOOP_SCRIPT)
-  if (declared === undefined) return said(`the directory has no ${LOOP_FILE} at its root`)
-  if (script === undefined) return said(`the directory has no ${LOOP_SCRIPT} at its root`)
-  const other = entries.find(each => each !== declared && each !== script)
-  return other === undefined
-    ? succeed([declared, script])
-    : said(
-        `a loop definition is ${LOOP_FILE} and ${LOOP_SCRIPT}; the directory also has ${other.path}`,
-      )
-}
-
 /** The body kept for a definition: the decoded one, defaults filled, with no description when none was given. */
-function canonicalBody(fields: Fields, description: string, source: string): Read<JsonValue> {
+function canonicalBody(fields: Fields, description: string, graph: JsonValue): Read<JsonValue> {
   const read = readBodyText(
-    JSON.stringify({ ...fields, description, source, points: fields['points'] ?? [] }),
+    JSON.stringify({ ...fields, description, graph, points: fields['points'] ?? [] }),
     BODY_LIMITS,
   )
   if (read.kind !== 'ok') return said(TOO_LARGE)
   const decoded = decodeLoopDefinition(read.value)
   if (!('ok' in decoded)) {
     const { code, reason } = decoded.failure
-    return said(code === 'invalid-source' ? reason : `${LOOP_FILE}: ${reason}`)
+    return said(code === 'invalid-graph' ? reason : `${LOOP_FILE}: ${reason}`)
   }
   const { description: kept, ...rest } = decoded.ok
   const canonical = readBodyText(
@@ -75,22 +50,9 @@ function canonicalBody(fields: Fields, description: string, source: string): Rea
 }
 
 async function inspect(pkg: PackageReader): Promise<Read<JsonValue>> {
-  const manifest = await pkg.manifest()
-  if (!('ok' in manifest)) return fail({ kind: 'source-failed', failure: manifest.failure })
-  const files = filesOf(manifest.ok.entries)
-  if (!('ok' in files)) return files
-  const [declared, script] = files.ok
-  const text = await entryText(pkg, declared)
-  if (!('ok' in text)) return text
-  const source = await entryText(pkg, script)
-  if (!('ok' in source)) return source
-  const parts = splitFrontmatter(text.ok)
-  if (parts === undefined)
-    return said(
-      `${LOOP_FILE} has no frontmatter: it starts with a line of three dashes, then the fields, then a line of three dashes`,
-    )
-  const fields = frontmatterFields(LOOP_FILE, parts.yaml, FIELDS)
-  return 'ok' in fields ? canonicalBody(fields.ok, parts.rest.trim(), source.ok) : fields
+  const read = await readGraphPackage(pkg, FILES)
+  if (!('ok' in read)) return read
+  return canonicalBody(read.ok.fields, read.ok.description, read.ok.graph)
 }
 
 export const loopDefinitionLayout: PackageLayout = Object.freeze({
@@ -100,7 +62,7 @@ export const loopDefinitionLayout: PackageLayout = Object.freeze({
 })
 
 const schemaRead = readBodyText(
-  '{"kind":"loop-definition-body","properties":{"name":"string","summary":"string","description?":"string","source":"string","points":"[{name,side,shape,allows?,rewritable?}]"}}',
+  '{"kind":"loop-definition-body","properties":{"name":"string","summary":"string","description?":"string","graph":"object","points":"[{name,side,shape,allows?,rewritable?}]"}}',
   {
     maxBytes: 1000,
     maxDepth: 8,
@@ -120,7 +82,7 @@ function judge(body: unknown, context?: JudgeContext): Judgment {
     : Object.freeze({ ok: false, rejected: decoded.failure.code })
 }
 
-const ALLOW_TEXT = { rewrite: '可改写', veto: '可否决', ask: '可问人' } as const
+const ALLOW_TEXT = { rewrite: '可改写', inject: '可提醒', veto: '可否决', ask: '可问人' } as const
 const MAX_FACTS = 8
 
 function pointText(point: LoopPointDeclaration): string {

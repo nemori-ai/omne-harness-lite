@@ -274,6 +274,7 @@ function storageConfig(storageRoot: string): SqliteStorageConfig {
   return {
     storageRoot,
     admissionQueueLimit: 100,
+    admissionPerShare: 100,
     globalAdmissionLimit: 100,
     admissionWaitMs: 1000,
     lockWaitMs: 1000,
@@ -290,6 +291,7 @@ function storageConfig(storageRoot: string): SqliteStorageConfig {
     reservedWriterSlots: 1,
     maxReadWorkersPerDomain: 1,
     readQueuePerDomain: 50,
+    readQueuePerShare: 50,
     readQueueGlobal: 50,
     readQueueTimeoutMs: 10000,
     maxReadInputBytes: 1 << 20,

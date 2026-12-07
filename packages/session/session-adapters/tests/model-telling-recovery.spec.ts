@@ -13,7 +13,7 @@ it.each(['committed', 'not-submitted'] as const)(
   async standing => {
     const s = await sqlScene('reminder-original-identity', { storage: 'real' })
     try {
-      ok(await s.view.journal.open(s.openInput))
+      ok(await s.view.loopJournal.openLoop(s.openInput))
       const judged = judgeMessage({
         id: 'msg_abcdefghijklmnopqrstuv',
         role: 'system_reminder',
@@ -103,7 +103,7 @@ it.each(['committed', 'not-submitted'] as const)(
 it('C3/C6 two Session reminder preparers re-read after a conditional commit conflict', async () => {
   const s = await sqlScene('reminder-preparers', { storage: 'real' })
   try {
-    ok(await s.view.journal.open(s.openInput))
+    ok(await s.view.loopJournal.openLoop(s.openInput))
     const judged = judgeMessage({
       id: 'msg_abcdefghijklmnopqrstuv',
       role: 'system_reminder',
@@ -213,7 +213,7 @@ it.each(['definite', 'unknown'] as const)(
   async secondResult => {
     const s = await sqlScene(`reminder-pending-${secondResult}`, { storage: 'real' })
     try {
-      ok(await s.view.journal.open(s.openInput))
+      ok(await s.view.loopJournal.openLoop(s.openInput))
       const snapshot = ok(await s.port.readWork(s.access))
       const scope = openContextScope({ ...s.access, snapshot })
       if (scope === null) throw new Error('expected scope')

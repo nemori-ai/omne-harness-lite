@@ -38,7 +38,7 @@ import { createCompactionAssessment, freezeCompaction } from './compaction.ts'
 import { readMemento, saveMemento, type RequestMemento } from './request-memento.ts'
 import {
   absentDefinitions,
-  definitionContributions,
+  definitionPrompt,
   promptContributions,
   residentContributions,
   failureOfAssembly,
@@ -89,22 +89,20 @@ async function promptGroupOf<P>(
   definition: Adoption | undefined,
   segments: NonNullable<RuntimeConditions['segments']>,
 ): Promise<StagedGroups<P>['prompt']> {
-  const resident = residentContributions(segments, scope)
   if (definition === undefined)
     return {
       kind: 'value',
       value: {
-        promptContributions: promptContributions(null, resident),
+        promptContributions: promptContributions(null, residentContributions(segments, scope)),
         assembleContext: { scope, definition: null, workspace: null, keys: {} },
       },
     }
   const read = await definitions({ access, definition })
   if (read.kind !== 'value') return read
-  const own = read.value === null ? null : definitionContributions(definition, scope, read.value)
   return {
     kind: 'value',
     value: {
-      promptContributions: promptContributions(own, resident),
+      promptContributions: definitionPrompt(definition, scope, read.value, segments),
       assembleContext: { scope, definition: canonical(definition), workspace: null, keys: {} },
     },
   }

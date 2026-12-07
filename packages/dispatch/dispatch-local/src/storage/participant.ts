@@ -3,6 +3,7 @@ import {
   applyEvent,
   confirmStop,
   recordDelivery,
+  recordNotice,
   type DispatchTxn,
 } from '@omne-harness/dispatch'
 import type { JsonValue } from '@omne-harness/sql-contract'
@@ -15,6 +16,7 @@ const RUN: Record<ScriptName, (txn: DispatchTxn, command: never) => unknown> = {
   accept: acceptDispatch,
   apply: applyEvent,
   recordDelivery,
+  recordNotice,
   confirmStop,
 }
 

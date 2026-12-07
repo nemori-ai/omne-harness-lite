@@ -22,7 +22,8 @@
   },
   "files": [
     "dist",
-    "src/view/session-ui.css"
+    "src/view/session-ui.css",
+    "src/view/preview-tabs.css"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",

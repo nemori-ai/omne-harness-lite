@@ -40,6 +40,10 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Canvas/lock:deny',
         'Canvas/read:auto',
         'Code/run:auto',
+        'DRB/delete:ask',
+        'DRB/release:ask',
+        'DynamicWorkflow/read:auto',
+        'DynamicWorkflow/run:auto',
         'Files/read:auto',
         'Files/write:ask',
         'Goal/propose:auto',
@@ -51,6 +55,8 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Jobs/start:auto',
         'Loops/read:auto',
         'Loops/select:auto',
+        'Models/call:ask',
+        'Models/read:auto',
         'Notifications/read:auto',
         'Notifications/send:ask',
         'Notifications/subscribe:auto',
@@ -59,6 +65,7 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'OmneExtensions/change:auto',
         'OmneExtensions/clear-data:ask',
         'OmneExtensions/configure:ask',
+        'OmneExtensions/connect-source:ask',
         'OmneExtensions/export:auto',
         'OmneExtensions/read:auto',
         'OmneExtensions/run-code:auto',
@@ -78,7 +85,10 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Web/fetch:ask',
         'Web/read:auto',
       ])
-      for (const value of permissions)
+      // A gate its owner bounds at ask (DRB release and delete) has only deny and ask; no layer bounds any gate.
+      const choicesOf = (value: (typeof permissions)[number]) =>
+        nameOf(value.owner) === 'DRB' ? ['deny', 'ask'] : ['deny', 'ask', 'auto']
+      for (const value of permissions) {
         expect(value).toMatchObject({
           kind: 'permission',
           revision: '0',
@@ -88,6 +98,8 @@ it('a login principal sets the Shell run permission to deny on the release tree 
           bound: null,
           editable: { kind: 'yes' },
         })
+        expect(value.choices.map(choice => choice.value)).toEqual(choicesOf(value))
+      }
       const before = await face.describe(item)
       expect(before).toMatchObject({ kind: 'described', item: { kind: 'permission', own: null } })
       if (before.kind !== 'described') throw new Error(JSON.stringify(before))

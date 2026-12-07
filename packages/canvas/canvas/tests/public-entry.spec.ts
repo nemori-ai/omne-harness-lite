@@ -8,12 +8,16 @@ it('the root entry gives the canvas, the reads, the scripts every store runs and
     'awayOf',
     'createCanvas',
     'createCanvasChanges',
+    'createPileDrain',
     'lockItems',
     'observed',
+    'pendingPileEventsOf',
+    'pileHappenings',
     'pileItems',
     'placeReference',
     'placingOf',
     'scatterPile',
+    'settlePileEvents',
     'takeItems',
   ])
 })

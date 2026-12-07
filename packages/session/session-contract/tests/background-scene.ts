@@ -29,7 +29,7 @@ export const acceptedReminder = (text = 'background done'): Message => {
     blocks: [
       {
         kind: 'text',
-        id: expect.stringMatching(/^blk_[0-9a-f]{32}$/u),
+        id: expect.stringMatching(/^blk_[0-9a-f]{32}\/named$/u),
         visibility: { toHuman: true, toModel: true },
         text: 'This is background call b1 (Shell execute: build).',
       },
@@ -55,6 +55,7 @@ export const outcomeOf = (
   kind: 'background-outcome',
   producer: of,
   result,
+  ended: 'completed',
   reminder: reminder(),
   source: evidence(source),
 })
@@ -110,6 +111,7 @@ export function observation(
   name: string,
   after: number,
   parts: readonly (readonly SessionEntriesInterpretation[])[],
+  channel: SessionEntriesObservation['channel'] = 'tool-received',
 ): SessionEntriesObservation {
   const items: SessionEntriesItem[] = parts.map((interpretation, at) => ({
     ordinal: String(after + at + 1),
@@ -123,14 +125,14 @@ export function observation(
     session: c.s.base.session,
     run: c.run,
     execution: c.execution,
-    channel: 'tool-received',
+    channel,
     operation: operationId(`entries-${name}`),
     after: String(after),
     through,
     position: through,
     boundary: {
       execution: c.execution,
-      channel: 'tool-received',
+      channel,
       revision: through,
       executionEvidence: evidence(`agent/head/${through}`),
       count: through,

@@ -104,7 +104,9 @@ async function world(initial: ProtocolStanding, login: 'signed-in' | 'signed-out
   }
   const notes = () => section('notes')
   const said = () =>
-    [...(notes()?.querySelectorAll('.shell-page-lack') ?? [])].map(e => e.textContent)
+    [...(notes()?.querySelectorAll('.shell-page-lack') ?? [])].map(
+      e => e.querySelector('p')?.textContent,
+    )
   return { shell, mounts, serve, tell, notes, said }
 }
 
@@ -121,31 +123,30 @@ describe('a page whose module lacks a protocol it needs', () => {
     expect(w.mounts.count).toBe(1)
   })
 
-  it('stays in the navigation and says which protocol the server does not serve; the other pages do not change', async () => {
+  it('stays in the navigation and says the server does not serve what it needs, naming the protocol under 详情; the other pages do not change', async () => {
     const w = await world({ kind: 'absent' })
     const withdraw = await w.serve(NOTES)
     const chat = section('chat')?.innerHTML
     await withdraw({ kind: 'absent' })
     expect(navTitles()).toEqual(['笔记'])
     expect(w.notes()?.querySelector('[data-notes]')).toBeNull()
-    expect(w.said()).toEqual(['这一页现在用不了：服务端没有提供它要用的 notes/v1。'])
+    expect(w.said()).toEqual(['这一页现在用不了：服务端没有提供它要的功能。'])
+    expect(w.notes()?.querySelector('.shell-page-lack code')?.textContent).toBe('notes/v1')
     expect(section('chat')?.innerHTML).toBe(chat)
   })
 
   it('says the major the server serves, and which side is the old one', async () => {
     const w = await world({ kind: 'other-major', served: [2] })
     expect(w.said()).toEqual([
-      '这一页现在用不了：它要用的是 notes/v1，服务端提供的是 v2。这个应用的版本旧了，需要更新。',
+      '这一页现在用不了：它和服务端的版本对不上。这个应用的版本旧了，需要更新。',
     ])
     await w.tell(NOTES, { kind: 'other-major', served: [0] })
-    expect(w.said()).toEqual([
-      '这一页现在用不了：它要用的是 notes/v1，服务端提供的是 v0。服务端的版本旧了。',
-    ])
+    expect(w.said()).toEqual(['这一页现在用不了：它和服务端的版本对不上。服务端的版本旧了。'])
   })
 
   it('says that the server has two of it', async () => {
     const w = await world({ kind: 'conflict' })
-    expect(w.said()).toEqual(['这一页现在用不了：它要用的 notes/v1 在服务端有两份，都没有生效。'])
+    expect(w.said()).toEqual(['这一页现在用不了：服务端有两份它要的功能，互相冲突。'])
   })
 
   it('two holders of one client are one item: the page is drawn', async () => {
@@ -161,21 +162,19 @@ describe('a page whose module lacks a protocol it needs', () => {
     await w.serve(NOTES, 1)
     await w.serve(NOTES, 2)
     expect(w.notes()?.querySelector('[data-notes]')).toBeNull()
-    expect(w.said()).toEqual([
-      '这一页现在用不了：它要用的 notes/v1 在这个应用里装了两份，都没有生效。',
-    ])
+    expect(w.said()).toEqual(['这一页现在用不了：这个应用里装了两份它要的部分，互相冲突。'])
   })
 
   it('says that this application holds no client of a protocol the server serves', async () => {
     const w = await world({ kind: 'open' })
-    expect(w.said()).toEqual(['这一页现在用不了：这个应用没有装 notes/v1 的客户端。'])
+    expect(w.said()).toEqual(['这一页现在用不了：这个应用里缺它要的一部分。'])
   })
 
   it('waits without a notice while the connection has not told what is served', async () => {
     const w = await world({ kind: 'connecting' })
     expect(w.said()).toEqual([])
     expect(w.notes()?.querySelector('[data-notes]')).toBeNull()
-    expect(w.notes()?.querySelector('.shell-connecting')?.textContent).toContain('正在连接服务')
+    expect(w.notes()?.querySelector('.omne-loading-state')?.textContent).toContain('正在连接服务')
   })
 
   it('mounts the page anew when the protocol is back', async () => {
@@ -199,7 +198,7 @@ describe('a connection that comes after the page', () => {
       modules: [chatPage, notesModule({ count: 0 })],
     })
     await shell.provide(CHAT)
-    expect(section('notes')?.querySelector('.shell-connecting')).not.toBeNull()
+    expect(section('notes')?.querySelector('.omne-loading-state')).not.toBeNull()
     expect(section('notes')?.querySelector('.shell-page-lack')).toBeNull()
     const connection = {
       availability: {
@@ -213,10 +212,12 @@ describe('a connection that comes after the page', () => {
       shell.root.reflect.provide('connection', connection)
       await settle()
     })
-    expect(section('notes')?.querySelector('.shell-connecting')).toBeNull()
+    expect(section('notes')?.querySelector('.omne-loading-state')).toBeNull()
     expect(
-      [...(section('notes')?.querySelectorAll('.shell-page-lack') ?? [])].map(e => e.textContent),
-    ).toEqual(['这一页现在用不了：服务端没有提供它要用的 notes/v1。'])
+      [...(section('notes')?.querySelectorAll('.shell-page-lack') ?? [])].map(
+        e => e.querySelector('p')?.textContent,
+      ),
+    ).toEqual(['这一页现在用不了：服务端没有提供它要的功能。'])
   })
 })
 
@@ -226,11 +227,13 @@ describe('the login gate of a module that lacks a protocol it needs', () => {
   it('waits while the connection has not told what is served, then says what is missing, then is the gate', async () => {
     const w = await world({ kind: 'connecting' }, 'signed-out')
     expect(card()?.querySelector('[data-notes-gate]')).toBeNull()
-    expect(card()?.querySelector('.shell-connecting')?.textContent).toContain('正在连接服务')
+    expect(card()?.querySelector('.omne-loading-state')?.textContent).toContain('正在连接服务')
     await w.tell(NOTES, { kind: 'absent' })
     expect(
-      [...(card()?.querySelectorAll('.shell-page-lack') ?? [])].map(e => e.textContent),
-    ).toEqual(['登录现在用不了：服务端没有提供它要用的 notes/v1。'])
+      [...(card()?.querySelectorAll('.shell-page-lack') ?? [])].map(
+        e => e.querySelector('p')?.textContent,
+      ),
+    ).toEqual(['登录现在用不了：服务端没有提供它要的功能。'])
     await w.serve(NOTES)
     expect(card()?.querySelector('[data-notes-gate]')).not.toBeNull()
     expect(card()?.querySelector('.shell-page-lack')).toBeNull()
@@ -275,10 +278,11 @@ describe('the page on show', () => {
 })
 
 describe('lackText', () => {
-  it('names a point nobody gives', () => {
-    expect(lackText({ kind: 'point', point: 'notes.shelf' })).toBe(
-      '这一页现在用不了：它要用的 notes.shelf 没有人提供。',
-    )
+  it('says the application lacks a part, and names the point under 详情', () => {
+    expect(lackText({ kind: 'point', point: 'notes.shelf' })).toEqual({
+      text: '这一页现在用不了：这个应用里缺它要的一部分。',
+      detail: 'notes.shelf',
+    })
   })
 
   it('does not blame a side when the server serves majors on both sides of the wanted one', () => {
@@ -290,7 +294,10 @@ describe('lackText', () => {
         served: [1, 3],
         majors: [2],
       }),
-    ).toBe('这一页现在用不了：它要用的是 notes/v2，服务端提供的是 v1、v3。')
+    ).toEqual({
+      text: '这一页现在用不了：它和服务端的版本对不上。',
+      detail: 'notes/v2，服务端是 v1、v3',
+    })
   })
 })
 
@@ -304,7 +311,10 @@ describe('lackText, a served major between the wanted ones', () => {
         served: [2],
         majors: [3, 1],
       }),
-    ).toBe('这一页现在用不了：它要用的是 notes/v3，服务端提供的是 v2。')
+    ).toEqual({
+      text: '这一页现在用不了：它和服务端的版本对不上。',
+      detail: 'notes/v3，服务端是 v2',
+    })
   })
 })
 

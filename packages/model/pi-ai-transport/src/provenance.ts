@@ -10,6 +10,7 @@ export type RecordFact =
   | 'cache'
   | 'system-placement'
   | 'usage-fields'
+  | 'output-schema'
 
 export type FactSource = Readonly<{ measuredAt: string; evidence: string; note?: string }>
 
@@ -27,4 +28,5 @@ export const RECORD_FACTS: readonly RecordFact[] = [
   'cache',
   'system-placement',
   'usage-fields',
+  'output-schema',
 ]

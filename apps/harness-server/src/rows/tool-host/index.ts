@@ -38,6 +38,7 @@ export const toolHostConfig = z
         Schedules: z.strictObject({ resultMaxBytes: positive }).optional(),
         Jobs: z.strictObject({ resultMaxBytes: positive }).optional(),
         Notifications: z.strictObject({ resultMaxBytes: positive }).optional(),
+        DRB: z.strictObject({ resultMaxBytes: positive }).optional(),
         Canvas: z.strictObject({ resultMaxBytes: positive }).optional(),
         AppView: z
           .strictObject({
@@ -50,6 +51,8 @@ export const toolHostConfig = z
           .optional(),
         Sessions: z.strictObject({ resultMaxBytes: positive }).optional(),
         Agents: z.strictObject({ resultMaxBytes: positive }).optional(),
+        DynamicWorkflow: z.strictObject({ resultMaxBytes: positive }).optional(),
+        Models: z.strictObject({ resultMaxBytes: positive }).optional(),
         Goal: z.strictObject({ resultMaxBytes: positive }).optional(),
         SwitchWorkspace: z.strictObject({ resultMaxBytes: positive }).optional(),
         Loops: z.strictObject({ resultMaxBytes: positive }).optional(),

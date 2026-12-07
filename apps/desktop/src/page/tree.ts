@@ -8,7 +8,7 @@ import {
 } from '@omne-harness/client-assembly/cordis'
 import type { ProtocolContract } from '@omne-harness/public-contract'
 import type { Transport } from '@omne-harness/sdk/core'
-import { readRetryDelayMs } from './read-retry.ts'
+import { readRetryDelayMs } from '../shared/read-retry.ts'
 
 export type ClientTree = {
   watch(service: string, listener: (value: unknown) => void): () => void

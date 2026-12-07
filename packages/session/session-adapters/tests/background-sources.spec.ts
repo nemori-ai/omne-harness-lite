@@ -12,6 +12,7 @@ import {
   BACKGROUND_STOP_SOURCE,
   createBackgroundDerivedInputs,
   createSessionCallControlPlugin,
+  LIVE_CALL_SOURCE,
 } from '@omne-harness/session-adapters/cordis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
@@ -34,6 +35,22 @@ describe('the two input sources of background calls', () => {
     })
     expect(admitSource(BACKGROUND_STOP_SOURCE, SESSION, {})).toMatchObject({
       source: { name: 'session.background-stop', wakes: false },
+    })
+  })
+
+  it('admit the events of a live call as Session, waking only when asked to', () => {
+    expect(admitSource(LIVE_CALL_SOURCE, SESSION, { wake: true })).toMatchObject({
+      kind: 'admitted',
+      source: {
+        name: 'session.live-call',
+        label: 'Live call',
+        role: 'system_reminder',
+        wakes: true,
+        countsTowardCapacity: false,
+      },
+    })
+    expect(admitSource(LIVE_CALL_SOURCE, SESSION, { wake: false })).toMatchObject({
+      source: { wakes: false },
     })
   })
 
@@ -79,14 +96,19 @@ describe('the call control plugin registers the sources and provides their admis
       principal: () => Promise.resolve({ ok: 'coordinator' }),
     })
 
-  it('registers both sources while the point is there, and withdraws them when it unloads', async () => {
+  it('registers the derived sources while the point is there, and withdraws them when it unloads', async () => {
     const root = new Context()
     await root.plugin(DynamisService)
     await root.plugin(sessionInputSourcesPlugin, { scopeOf: () => ['tenant', 't'] })
     const fiber = await root.plugin(control())
     const sources = root.get(sessionInputSourcesKey)!
-    for (const declared of [BACKGROUND_OUTCOME_SOURCE, BACKGROUND_STOP_SOURCE])
+    const derived = [BACKGROUND_OUTCOME_SOURCE, BACKGROUND_STOP_SOURCE, LIVE_CALL_SOURCE]
+    for (const declared of derived)
       expect(sources.official(declared.name)).toEqual({ kind: 'registered', declaration: declared })
+    expect(root.get(sessionDerivedInputsKey)?.admission('live-call')).toEqual({
+      declaration: LIVE_CALL_SOURCE,
+      subject: SESSION,
+    })
     expect(root.get(sessionDerivedInputsKey)?.admission('background-stop')).toEqual({
       declaration: BACKGROUND_STOP_SOURCE,
       subject: SESSION,
@@ -94,6 +116,7 @@ describe('the call control plugin registers the sources and provides their admis
     await fiber.dispose()
     expect(sources.official(BACKGROUND_OUTCOME_SOURCE.name)).toEqual({ kind: 'absent' })
     expect(sources.official(BACKGROUND_STOP_SOURCE.name)).toEqual({ kind: 'absent' })
+    expect(sources.official(LIVE_CALL_SOURCE.name)).toEqual({ kind: 'absent' })
     expect(root.get(sessionDerivedInputsKey)).toBeUndefined()
   })
 

@@ -4,6 +4,7 @@ import type {
   EventTypeName,
   Instant,
   Locator,
+  Origin,
   RecipientRef,
   SendIdentity,
   SourceName,
@@ -37,6 +38,7 @@ export type BoxEntry = NotificationRecord &
     body: string
     locator: Locator | null
     external: boolean
+    origin: Origin | null
   }>
 
 export type StandingItem = Readonly<{
@@ -61,6 +63,7 @@ export type UnitEntry = Readonly<{
   source: SourceName
   type: EventTypeName
   title: string
+  emitter: RecipientRef | null
 }>
 
 export type UnitBody =
@@ -85,6 +88,7 @@ export type DeliveryUnit = Readonly<{
   members: readonly SendIdentity[]
   body: UnitBody
   formedAt: Instant
+  depth: number
 }>
 
 export type DeliveryResult =

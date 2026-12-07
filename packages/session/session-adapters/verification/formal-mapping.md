@@ -1,6 +1,6 @@
 # 形式模型与规格、代码的对照
 
-本页对照 `session-adapters/verification` 下六个有限模型：进程代次与准入记录（`generation-handoff`）、Agent 事实族（`journal-facts`）、执行日志的开放集（`journal-open-set`）、会话工作目录（`working-directory`）、执行记录的确认与回收（`execution-settlement`）、日志解释与条目消费的次序（`binding-order`）。条款在包组规格 [`packages/session/SPEC.md`](../../SPEC.md)；Agent 一侧的承诺在 [Agent 规格](../../../agent/SPEC.md)。模型检查只说明有限范围内的设计性质。配置预期见下表；运行器按预期判读，正控要求无反例，负控要求命中指定性质。手写的无界证明见 [proofs/](proofs/)。
+本页对照 `session-adapters/verification` 下七个有限模型：进程代次与准入记录（`generation-handoff`）、Agent 事实族（`journal-facts`）、执行日志的开放集（`journal-open-set`）、会话工作目录（`working-directory`）、执行记录的确认与回收（`execution-settlement`）、日志解释与条目消费的次序（`binding-order`）、跨调用留着的关闭条目（`closed-keep`）。条款在包组规格 [`packages/session/SPEC.md`](../../SPEC.md)；Agent 一侧的承诺在 [Agent 规格](../../../agent/SPEC.md)。模型检查只说明有限范围内的设计性质。配置预期见下表；运行器按预期判读，正控要求无反例，负控要求命中指定性质。手写的无界证明见 [proofs/](proofs/)。
 
 ## generation-handoff
 
@@ -123,21 +123,21 @@
 
 `WorkingDirectory.tla` 检查会话工作目录与文件范围在更换、设置改动、步的边界、工具调用的受理与进程重建任意交错下的四条性质。一个值是一对：目录与文件范围；范围由租户的「工作区之外的文件」算出，步前动作读这项设置，两半一起提交。采用的承诺：Session 规格[日志与提交](../../SPEC.md#日志与提交)里会话工作目录的规则，Tool 规格里固定请求钉住工作目录与文件范围的规则。模型里的耐久事实是会话的选择、租户的设置、块在最近一次步边界提交的值、写给模型的最后一条提醒、每次已受理调用钉住的值；活体只有持有者的「已告知」，重建时丢。
 
-| 性质（模型名）    | 含义                                                   | 负控：去掉的规则                                                                                                             |
-| ----------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `PinnedDirectory` | 一次调用执行时用的值等于它第一次受理时钉住的值         | `bad-exec-reread` 执行时重新读块；`bad-volatile-pin` 钉住的值不耐久，重建后重新取                                            |
-| `ToldDirectory`   | 一次调用钉住的目录与范围等于模型发出它时被告知的那一份 | `bad-live-read` 受理时读最新的选择；`bad-direct-publish` 更换的提交直接改块；`bad-recover-latest` 重建后按最新的选择给块赋值；`bad-accept-reads-setting` 受理时另读设置算范围 |
-| `NoRefusal`       | 没有调用因为没有目录而被答不可用，跨重建也成立         | `bad-volatile-block` 重建时把块丢掉                                                                                          |
-| `ToldAtBoundary`  | 走到模型请求的一步，已经把这一步开始时的选择与设置告知了模型 | `bad-refresh-after-read` 先读变化、后刷新；`bad-stale-reach` 步前只按选择刷新，范围沿用上一次 |
+| 性质（模型名）    | 含义                                                         | 负控：去掉的规则                                                                                                                                                              |
+| ----------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PinnedDirectory` | 一次调用执行时用的值等于它第一次受理时钉住的值               | `bad-exec-reread` 执行时重新读块；`bad-volatile-pin` 钉住的值不耐久，重建后重新取                                                                                             |
+| `ToldDirectory`   | 一次调用钉住的目录与范围等于模型发出它时被告知的那一份       | `bad-live-read` 受理时读最新的选择；`bad-direct-publish` 更换的提交直接改块；`bad-recover-latest` 重建后按最新的选择给块赋值；`bad-accept-reads-setting` 受理时另读设置算范围 |
+| `NoRefusal`       | 没有调用因为没有目录而被答不可用，跨重建也成立               | `bad-volatile-block` 重建时把块丢掉                                                                                                                                           |
+| `ToldAtBoundary`  | 走到模型请求的一步，已经把这一步开始时的选择与设置告知了模型 | `bad-refresh-after-read` 先读变化、后刷新；`bad-stale-reach` 步前只按选择刷新，范围沿用上一次                                                                                 |
 
-| 配置                                                                 | 预期                                                                                                       |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `working-directory`、`working-directory-wide`                        | 无反例。前者两个目录、两档、两次调用、两次更换、一次改设置、三步、一次重建；后者三个目录、三档、三次调用、三次更换、两次改设置、四步、两次重建 |
-| `bad-live-read`、`bad-direct-publish`、`bad-recover-latest`、`bad-accept-reads-setting` | 命中 `ToldDirectory`                                                                                       |
-| `bad-volatile-block`                                                 | 命中 `NoRefusal`                                                                                           |
-| `bad-exec-reread`、`bad-volatile-pin`                                | 命中 `PinnedDirectory`                                                                                     |
-| `bad-refresh-after-read`、`bad-stale-reach`                          | 命中 `ToldAtBoundary`                                                                                      |
-| `witness-new-directory`、`witness-outlives-switch`、`witness-new-reach`、`witness-outlives-setting`、`witness-resume` | 见证：有调用在新目录里、照新范围执行；有调用在更换或改设置之后仍照原值执行完；有调用还没受理时发生了重建。证明正控不是空转 |
+| 配置                                                                                                                  | 预期                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `working-directory`、`working-directory-wide`                                                                         | 无反例。前者两个目录、两档、两次调用、两次更换、一次改设置、三步、一次重建；后者三个目录、三档、三次调用、三次更换、两次改设置、四步、两次重建 |
+| `bad-live-read`、`bad-direct-publish`、`bad-recover-latest`、`bad-accept-reads-setting`                               | 命中 `ToldDirectory`                                                                                                                           |
+| `bad-volatile-block`                                                                                                  | 命中 `NoRefusal`                                                                                                                               |
+| `bad-exec-reread`、`bad-volatile-pin`                                                                                 | 命中 `PinnedDirectory`                                                                                                                         |
+| `bad-refresh-after-read`、`bad-stale-reach`                                                                           | 命中 `ToldAtBoundary`                                                                                                                          |
+| `witness-new-directory`、`witness-outlives-switch`、`witness-new-reach`、`witness-outlives-setting`、`witness-resume` | 见证：有调用在新目录里、照新范围执行；有调用在更换或改设置之后仍照原值执行完；有调用还没受理时发生了重建。证明正控不是空转                     |
 
 环境假设：一个会话同一时刻只有一个 Run，一个 Run 的步串行；一步的调用都在下一步开始之前受理；一步开始之前的动作失败时这一步不发模型请求；设置可以在任何时刻改。模型检查只说明这些假设与上界之内的设计性质。
 
@@ -174,7 +174,7 @@
 | S3 Run 与执行同时终结        | 工作快照里 Run 的终态与执行的 `terminal` 由同一个 `run.terminal` 条目写下                                                                                                                                                                          | `session-contract` 的 `applyRunTerminal`                                                                                                                                                                                                                                                                                                                                                        |
 | S4 清扫的时机                | 本代际第一次打开租户域时唤醒并清扫；没做完时，本代际之后的一次打开再做；本代际的读写不等清扫做完                                                                                                                                                   | `agent-journal.ts` 的 `domainOf` 调 `createTenantSweep`，没做完就在下次打开时再做；服务就绪时执行日志那一行对每个已登记的租户打开一次（`openTenant`）                                                                                                                                                                                                                                           |
 | S5 清扫只删更早的代际        | 清扫带着当前写者代际，只删别的代际结清的墓碑与 `er_operation`；同一时刻只有一个写者代际在写，别的代际就是更早的                                                                                                                                    | `execution-record.ts` 的 `sweep` 与读处理 `execution-record.retired` 按 `settled_by` 比；写者代际在 `createSessionLogJournal` 里每个实例新取一个                                                                                                                                                                                                                                                |
-| S6 终结责任只建两类          | 输出责任与调用责任；其余各类在模型里视为已结清。清单在终结之前开出，输出责任覆盖到终结事件之前                                                                                                                                                     | `testing/journal-finishing.ts` 的 `buildObligations`、`callObligations`                                                                                                                                                                                                                                                                                                                         |
+| S6 终结责任只建两类          | 输出责任与调用责任；其余各类在模型里视为已结清。清单在终结之前开出，输出责任覆盖到终结事件之前                                                                                                                                                     | 执行记录一支：写入者不收还欠着调用、卡或压缩的 `finished`（`agent-contract/src/loop-record.ts` 的 `loopObligations`）；收尾之后的观察记为 `finish.obligation`（`testing/journal-loop.ts`）                                                                                                                                                                                                      |
 | S7 消费与解释终会发生        | 被唤醒的解释与条目消费、确认、被调用方的交付、打开租户域与清扫的再做都是弱公平                                                                                                                                                                     | Agent 记录每次写入之后的唤醒（`announcePublished`）、两边消费提交之后的互相唤醒（`announce`）与新代际的唤醒；新代际第一次打开租户域靠服务就绪时逐个租户的打开，清扫的再做靠本代际之后的读写打开租户域                                                                                                                                                                                           |
 | S8 失败的确认不留待办        | 一次确认失败与进程中断同样只靠新代际的唤醒补回；模型只经崩溃丢掉确认                                                                                                                                                                               | `acknowledgeReceived` 失败时只记日志                                                                                                                                                                                                                                                                                                                                                            |
 | S9 唤醒不丢                  | 进程活着时，一次消费正在跑时来的唤醒，之后还会再跑一轮；模型里一个执行每边至多一个待处理的唤醒                                                                                                                                                     | `subscribePublished` 每个会话一条队列，每次唤醒排一轮；一轮读到当时日志里的全部                                                                                                                                                                                                                                                                                                                 |
@@ -247,3 +247,25 @@
 | `HandOver`                | `T5` 的交接：会话还没解释绑定时答 `NOT_INTERPRETED`，Agent 按依赖等待                                                                                         |
 | `Interpret`、`Unconsumed` | `journal-interpretation.ts` 的 `awaitsDelivery`：事件处理的交付（占位，或版本相同的结果）还在消费位置之后，就停在这个事件之前，只先提交这个事件里还没有的绑定 |
 | `Consume`                 | `tool-log-consumption.ts` 的 `round` 与 `translate`                                                                                                           |
+
+## closed-keep
+
+`ClosedKeep.tla` 检查执行记录的提供者跨调用留着的关闭条目：一个执行的条目，存储不再改关闭条目的本体，只会丢内容或在结清时整执行回收。提供者在自己的发布答复里确认头，调用开头头可能动过时读一次头；一次调用里答出的「有」以调用开头的头为准，之后别的写入者的发布被这次调用的发布所带的头挡住，所以性质在提供者的头等于存储的头的时刻陈述。
+
+| 性质（模型名）      | 含义                                           | 负控：去掉的控制                                                    |
+| ------------------- | ---------------------------------------------- | ------------------------------------------------------------------- |
+| `KeptIsHeld`        | 头对得上时，副本里的每个条目存储里都有         | `bad-no-clear-on-foreign` 调用开头见到更新的头不清副本；`bad-no-forget-settled` 本进程结清时不去掉这个执行的条目 |
+| `LentContentIsHeld` | 头对得上时，借出的内容存储里都还在             | `bad-keep-content` 连内容一起留                                     |
+
+| 模型                         | 实现                                                                                                                       |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `Fetch`                      | `item-read.ts` 的 `fetchClosed`：读到的关闭条目经 `ClosedKeep.keep` 留下，有内容的、材料、点名的块没读到的不留            |
+| `Sync`                       | `agent-journal.ts` 的 `sync`：冷的、或读到的头比本进程知道的新时 `kept.clear()`                                    |
+| `OwnSettle` 的 `ForgetSettled` | `settled-executions.ts` 的 `forget`：执行进入已结清时 `kept.settled(execution)`；本进程的结清与读到的结清都经这里     |
+| `Evict`                      | `closed-keep.ts` 的字节上界，从最早留下的开始放掉                                                                          |
+
+| 配置                                                       | 预期                       |
+| ---------------------------------------------------------- | -------------------------- |
+| `keep`                                                     | 无反例（正控）             |
+| `bad-no-clear-on-foreign`、`bad-no-forget-settled`         | 命中 `KeptIsHeld`          |
+| `bad-keep-content`                                         | 命中 `LentContentIsHeld`   |

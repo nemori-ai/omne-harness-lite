@@ -132,28 +132,29 @@ describe('the policy the provider loads', () => {
 })
 
 describe('the sources this group registers for itself', () => {
-  it('what agents post: a one-off event about the agent that wrote it, weak for people, off for agents', () => {
+  it('what agents post: two one-off event types about the agent that wrote it, an urgent one strong for people and a routine one weak, both off for agents', () => {
+    const type = (name: string, label: string, use: string, person: 'weak' | 'strong') => ({
+      name,
+      label,
+      description: `一个 agent 写给人或别的 agent 看的一条${use}。对象是写它的那个 agent。`,
+      kind: { kind: 'event' },
+      subject: { presence: 'required', hint: '写这一条的 agent 的引用' },
+      subscribable: ['person', 'agent'],
+      nameable: ['person', 'agent'],
+      defaults: { person, agent: 'off' },
+      external: false,
+    })
     expect(AGENT_POSTS).toEqual({
       name: 'agent.posts',
       label: 'Agent 写的',
       types: [
-        {
-          name: 'post',
-          label: 'Agent 写的一条',
-          description:
-            '一个 agent 整理好、写给人或别的 agent 看的一条内容。对象是写它的那个 agent。',
-          kind: { kind: 'event' },
-          subject: { presence: 'required', hint: '写这一条的 agent 的引用' },
-          subscribable: ['person', 'agent'],
-          nameable: ['person', 'agent'],
-          defaults: { person: 'weak', agent: 'off' },
-          external: false,
-        },
+        type('urgent', '要紧的一条', '要人尽快知道的事', 'strong'),
+        type('routine', '例行的一条', '例行的内容，例如定期的报告', 'weak'),
       ],
     })
   })
 
-  it('its own standing item: a blocked destination, for people only, that nobody can be named for', () => {
+  it('its own standing items: a blocked destination and a failed strategy, for people only, that nobody can be named for', () => {
     expect(NOTIFICATION_SYSTEM).toEqual({
       name: 'notification.system',
       label: '通知',
@@ -164,6 +165,17 @@ describe('the sources this group registers for itself', () => {
           description: '通知推不到某个投递去处。通知仍在收件箱里。',
           kind: { kind: 'standing', binding: 'notification.delivery-blocked' },
           subject: { presence: 'required', hint: '受阻的投递去处' },
+          subscribable: ['person'],
+          nameable: [],
+          defaults: { person: 'weak', agent: 'off' },
+          external: false,
+        },
+        {
+          name: 'strategy-unavailable',
+          label: '策略不可用',
+          description: '某个收件人选的注意力策略这一次答不出，通知照缺省策略提醒。',
+          kind: { kind: 'standing', binding: 'notification.strategy-unavailable' },
+          subject: { presence: 'required', hint: '策略不可用的收件人' },
           subscribable: ['person'],
           nameable: [],
           defaults: { person: 'weak', agent: 'off' },

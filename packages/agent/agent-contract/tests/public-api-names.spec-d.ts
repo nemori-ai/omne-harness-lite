@@ -25,11 +25,9 @@ import type {
   AgentAccessOperation,
   AgentAccessTarget,
   AgentAdoptions,
-  AgentCheckpoint,
   AgentClock,
   AgentConclusion,
   AgentDirectory,
-  AgentEvaluator,
   AgentEvent,
   AgentEventBody,
   AgentExecutionControl,
@@ -46,9 +44,8 @@ import type {
   AgentJournal,
   AgentJournalAttachment,
   AgentJournalEntry,
-  AgentJournalFinishing,
-  AgentJournalObservation,
   AgentJournalReading,
+  AgentLoopJournal,
   AgentJournalRecording,
   AgentMaterials,
   AgentObservation,
@@ -89,57 +86,21 @@ import type {
   ExecutionControl,
   ExecutionMutation,
   ExecutionRevision,
-  ExecutionSnapshot,
   ExecutionState,
+  ExecutionStatusSnapshot,
   ExtensionImplementations,
   ExtensionOutput,
   ExtensionReplayBinding,
   Failure,
   FailureCandidate,
   FinalRequest,
-  FinishAuthorization,
-  FinishIntent,
-  FinishResult,
-  CancellationBlock,
-  CancellationDecision,
-  CancellationJudgmentInput,
-  CancellationJudgmentRecord,
-  CancellationPolicy,
-  CancellationPolicyInstallation,
-  CancellationUnknown,
-  CandidateSupersession,
-  ContinuationRequest,
-  ExecutionSettlement,
   ExtensionInvocationResult,
-  FinishCandidate,
-  FinishCandidateContent,
-  FinishObligation,
-  FinishObligations,
-  FinishRoute,
-  HandoffRecordMaterial,
   InvocationUnresolved,
-  JournalCommitState,
-  LegacyF2Entry,
-  LegacyInvocationReturn,
-  MigrationRecord,
-  ObligationCategory,
-  ObligationDisposition,
   PendingReason,
-  RecoveryAction,
-  RecoveryContinuation,
-  ResponsibilityCoverage,
-  SettlementRequest,
-  SettlementResult,
-  TerminalParticipantFacts,
-  ToolAssociationRecord,
   GuardFact,
   GuardLevel,
   HandoffChange,
-  HandoffCustody,
-  HandoffCustodyAttempt,
   HandoffDecision,
-  HandoffExclusionRecord,
-  HandoffFactSource,
   HandoffHistory,
   HandoffLookup,
   HandoffOutcome,
@@ -148,7 +109,6 @@ import type {
   HandoffReference,
   HandoffRequest,
   HandoffResolution,
-  HandoffRetirement,
   ExecutionHandoff,
   IdentityFailure,
   InputEntry,
@@ -163,10 +123,11 @@ import type {
   InputBatchId,
   InputId,
   JournalCapabilities,
-  JournalCommit,
+  LoopAdoptionPin,
   LoopExtensionImplementation,
+  LoopJournalCommit,
+  LoopRecordRead,
   LoopExtensionDeclaration,
-  LoopFacts,
   Material,
   MessageHandoff,
   MessageSource,
@@ -176,7 +137,6 @@ import type {
   ModelRecipient,
   ModelReplyAdmission,
   ModelSelection,
-  Next,
   Passage,
   PassageCard,
   PassageId,
@@ -231,9 +191,7 @@ type Landed = {
   AdmissionDecision: AdmissionDecision
   Adoption: Adoption
   AdvancementFact: AdvancementFact
-  AgentCheckpoint: AgentCheckpoint
   AgentConclusion: AgentConclusion
-  AgentEvaluator: AgentEvaluator
   AgentExecutionId: AgentExecutionId
   AgentIdentity: AgentIdentity<'k'>
   AgentInstanceId: AgentInstanceId
@@ -268,11 +226,7 @@ type Landed = {
   GuardFact: GuardFact
   GuardLevel: GuardLevel
   HandoffChange: HandoffChange
-  HandoffCustody: HandoffCustody
-  HandoffCustodyAttempt: HandoffCustodyAttempt
   HandoffDecision: HandoffDecision
-  HandoffExclusionRecord: HandoffExclusionRecord
-  HandoffFactSource: HandoffFactSource
   HandoffHistory: HandoffHistory
   HandoffLookup: HandoffLookup
   HandoffOutcome: HandoffOutcome
@@ -281,7 +235,6 @@ type Landed = {
   HandoffReference: HandoffReference
   HandoffRequest: HandoffRequest
   HandoffResolution: HandoffResolution
-  HandoffRetirement: HandoffRetirement
   ExecutionHandoff: ExecutionHandoff
   IdentityFailure: IdentityFailure
   InputEntry: InputEntry
@@ -295,7 +248,6 @@ type Landed = {
   InputBatch: InputBatch
   InputBatchId: InputBatchId
   InputId: InputId
-  LoopFacts: LoopFacts
   Material: Material<ContentBlock>
   MessageHandoff: MessageHandoff<string>
   MessageSource: MessageSource
@@ -304,7 +256,6 @@ type Landed = {
   ModelReplyAdmission: ModelReplyAdmission
   ModelSelection: ModelSelection<string>
   NamedCapturedRead: NamedCapturedRead
-  Next: Next
   Passage: Passage
   PassageCard: PassageCard
   PassageId: PassageId
@@ -357,8 +308,6 @@ type Landed = {
   AgentInstanceHost: AgentInstanceHost<string>
   AgentJournal: AgentJournal<string>
   AgentJournalAttachment: AgentJournalAttachment<string>
-  AgentJournalFinishing: AgentJournalFinishing<string>
-  AgentJournalObservation: AgentJournalObservation<string>
   AgentJournalReading: AgentJournalReading<string>
   AgentJournalRecording: AgentJournalRecording<string>
   AgentObservation: AgentObservation
@@ -375,44 +324,10 @@ type Landed = {
   EventPage: EventPage
   ExecutionControl: ExecutionControl
   ExecutionMutation: ExecutionMutation<string>
-  ExecutionSnapshot: ExecutionSnapshot
   ExecutionState: ExecutionState
-  FinishAuthorization: FinishAuthorization
-  FinishIntent: FinishIntent
-  FinishResult: FinishResult
-  CancellationBlock: CancellationBlock
-  CancellationDecision: CancellationDecision
-  CancellationJudgmentInput: CancellationJudgmentInput
-  CancellationJudgmentRecord: CancellationJudgmentRecord
-  CancellationPolicy: CancellationPolicy
-  CancellationPolicyInstallation: CancellationPolicyInstallation
-  CancellationUnknown: CancellationUnknown
-  CandidateSupersession: CandidateSupersession
-  ContinuationRequest: ContinuationRequest<unknown>
-  ExecutionSettlement: ExecutionSettlement
-  FinishCandidate: FinishCandidate
-  FinishCandidateContent: FinishCandidateContent
-  FinishObligation: FinishObligation
-  FinishObligations: FinishObligations
-  FinishRoute: FinishRoute
-  HandoffRecordMaterial: HandoffRecordMaterial
   InvocationUnresolved: InvocationUnresolved
-  JournalCommitState: JournalCommitState
-  LegacyF2Entry: LegacyF2Entry
-  LegacyInvocationReturn: LegacyInvocationReturn
-  MigrationRecord: MigrationRecord
-  ObligationCategory: ObligationCategory
-  ObligationDisposition: ObligationDisposition
   PendingReason: PendingReason
-  RecoveryAction: RecoveryAction
-  RecoveryContinuation: RecoveryContinuation
-  ResponsibilityCoverage: ResponsibilityCoverage
-  SettlementRequest: SettlementRequest<string>
-  SettlementResult: SettlementResult
-  TerminalParticipantFacts: TerminalParticipantFacts
-  ToolAssociationRecord: ToolAssociationRecord
   JournalCapabilities: JournalCapabilities
-  JournalCommit: JournalCommit<string>
   QuiesceResult: QuiesceResult
   Registration: Registration
   RegistrationState: RegistrationState
@@ -473,32 +388,6 @@ describe('the identity brands', () => {
 })
 
 describe('the discriminants of the evaluation chapter', () => {
-  it('Next has the fourteen kinds of the loop nodes', () => {
-    expectTypeOf<KindOf<Next>>().toEqualTypeOf<
-      | 'reconcile'
-      | 'take-inputs'
-      | 'prepare-request'
-      | 'compact'
-      | 'commit-transition'
-      | 'resume-request'
-      | 'extension'
-      | 'admit-model'
-      | 'admit-message'
-      | 'admit-tools'
-      | 'consume'
-      | 'wait'
-      | 'try-finish'
-      | 'stop'
-    >()
-    expectTypeOf<Extract<Next, { kind: 'stop' }>['reason']>().toEqualTypeOf<
-      'cancelled' | 'terminal' | 'superseded' | 'suspended'
-    >()
-    expectTypeOf<Extract<Next, { kind: 'wait' }>['waiting']>().toEqualTypeOf<readonly Waiting[]>()
-    expectTypeOf<Extract<Next, { kind: 'admit-model' }>['preparation']>().toEqualTypeOf<
-      Extract<Preparation, { kind: 'ready' }>
-    >()
-  })
-
   it('Failure has the six shapes and the group of the plain kinds', () => {
     expectTypeOf<KindOf<Failure>>().toEqualTypeOf<
       | 'denied'
@@ -548,7 +437,7 @@ describe('the discriminants of the evaluation chapter', () => {
     void model.call
     // @ts-expect-error Admission operation is encoded in the locator.
     void model.admission
-    expectTypeOf(model.purpose).toEqualTypeOf<ModelPurpose>()
+    expectTypeOf(model.purpose).toEqualTypeOf<ModelPurpose | 'live'>()
     expectTypeOf(tool.call).toEqualTypeOf<undefined>()
     expectTypeOf(tool.admission).toEqualTypeOf<undefined>()
     expectTypeOf(tool.purpose).toEqualTypeOf<'action'>()
@@ -596,18 +485,9 @@ describe('the discriminants of the evaluation chapter', () => {
   it('Reply resolves to an Outcome of the value or a Failure', () => {
     expectTypeOf<Reply<number>>().toEqualTypeOf<Promise<Outcome<number, Failure>>>()
   })
-
-  it('AgentEvaluator speaks Outcome and Continuation', () => {
-    expectTypeOf<ReturnType<AgentEvaluator['next']>>().toEqualTypeOf<Outcome<Next, Failure>>()
-    expectTypeOf<ReturnType<AgentEvaluator['encode']>>().toEqualTypeOf<Continuation>()
-    expectTypeOf<ReturnType<AgentEvaluator['decode']>>().toEqualTypeOf<
-      Outcome<AgentCheckpoint, Failure>
-    >()
-  })
 })
 
 describe('the reply admission read of D5 (verified prefix, fixed range, tail)', () => {
-  type Request = Parameters<AgentJournal<string>['readReplyAdmissions']>[0]
   type Page = Extract<ReplyAdmissionPage, { kind: 'page' }>
   const sequence = '1' as ReplyAdmissionSequence
   const basis: DurableEvidence = { owner: 'o', record: 'r', revision: '1', digest: 'd' }
@@ -630,9 +510,6 @@ describe('the reply admission read of D5 (verified prefix, fixed range, tail)', 
     >()
     expectTypeOf<keyof ReplyAdmissionItem>().toEqualTypeOf<'sequence' | 'fact' | 'publication'>()
     expectTypeOf<KindOf<ReplyAdmissionRead>>().toEqualTypeOf<'unverified' | 'verified'>()
-    expectTypeOf<AgentCheckpoint['replyAdmissionRead']>().toEqualTypeOf<ReplyAdmissionRead>()
-    expectTypeOf<Request['from']>().toEqualTypeOf<ReplyAdmissionFrom>()
-    expectTypeOf<Request['after']>().toEqualTypeOf<ReplyAdmissionPageCursor | null>()
   })
 
   it('keeps the sequence and the cursor apart from a plain string', () => {
@@ -730,14 +607,8 @@ describe('the reply admission read of D5 (verified prefix, fixed range, tail)', 
       consecutiveDenials: '0',
       totalDenials: '0',
     }
-    const access = {} as Access<string>
-    const execution = 'e' as AgentExecutionId
-    // @ts-expect-error the request needs from: a lower bound is never left out
-    const _request: Request = { ...access, execution, through: basis, after: null, limit: 1 }
     // @ts-expect-error a verified read needs its prefix
     const _verified: ReplyAdmissionRead = { kind: 'verified' }
-    // @ts-expect-error the checkpoint needs its read position
-    const _checkpoint: AgentCheckpoint = {} as Omit<AgentCheckpoint, 'replyAdmissionRead'>
   })
 })
 
@@ -767,10 +638,8 @@ describe('the discriminants of the request chapter', () => {
     expectTypeOf<CompactionState>().not.toHaveProperty('stepRequest')
   })
 
-  it('a checkpoint keeps only the preparations that cannot be computed again', () => {
-    expectTypeOf<AgentCheckpoint['requestPreparation']>().toEqualTypeOf<SavedPreparation | null>()
+  it('a saved preparation is one that cannot be computed again', () => {
     expectTypeOf<KindOf<SavedPreparation>>().toEqualTypeOf<'needs-compaction' | 'cannot-fit'>()
-    expectTypeOf<AgentCheckpoint['voided']>().toEqualTypeOf<readonly VoidedIntent[]>()
   })
 
   it('a voided intent names the answer that closed it', () => {
@@ -787,10 +656,6 @@ describe('the discriminants of the request chapter', () => {
     expectTypeOf<Of<'model'>['reference']>().toEqualTypeOf<M.ModelInvocationRef>()
     expectTypeOf<Of<'tool'>['reference']>().toEqualTypeOf<undefined>()
     expectTypeOf<Of<'tool'>['action']>().toEqualTypeOf<ActionId>()
-  })
-
-  it('a checkpoint holds no retry state of the main model call', () => {
-    expectTypeOf<AgentCheckpoint>().not.toHaveProperty('modelRetry')
   })
 
   it('prepare excludes the compaction purpose', () => {
@@ -1093,14 +958,11 @@ describe('the discriminants of the passage ledger', () => {
 describe('the discriminants of the coordination chapter', () => {
   it('ExecutionState has five kinds and each carries its own members', () => {
     expectTypeOf<KindOf<ExecutionState>>().toEqualTypeOf<
-      'reconciling' | 'advancing' | 'waiting' | 'settling' | 'suspended' | 'ended'
+      'reconciling' | 'advancing' | 'waiting' | 'suspended' | 'ended'
     >()
     expectTypeOf<Extract<ExecutionState, { kind: 'waiting' }>['waits']>().toEqualTypeOf<
       readonly Waiting[]
     >()
-    expectTypeOf<
-      Extract<ExecutionState, { kind: 'settling' }>['intent']
-    >().toEqualTypeOf<FinishIntent>()
     expectTypeOf<
       Extract<ExecutionState, { kind: 'suspended' }>['handoff']
     >().toEqualTypeOf<DurableEvidence>()
@@ -1110,17 +972,6 @@ describe('the discriminants of the coordination chapter', () => {
     expectTypeOf<
       Extract<ExecutionState, { kind: 'ended' }>['conclusion']
     >().toEqualTypeOf<AgentConclusion>()
-  })
-
-  it('FinishResult separates ended, changed and blocked with five blocking reasons', () => {
-    expectTypeOf<KindOf<FinishResult>>().toEqualTypeOf<'ended' | 'changed' | 'blocked'>()
-    expectTypeOf<Extract<FinishResult, { kind: 'blocked' }>['reason']>().toEqualTypeOf<
-      'inputs' | 'controls' | 'operations' | 'passages' | 'custody'
-    >()
-    expectTypeOf<
-      Extract<FinishResult, { kind: 'ended' }>['receipt']
-    >().toEqualTypeOf<CommandReceipt>()
-    expectTypeOf<KindOf<FinishAuthorization>>().toEqualTypeOf<'advancement' | 'cancel'>()
   })
 
   it('ExecutionControl names the four controls, the Tool intents and the call each targets', () => {
@@ -1151,9 +1002,18 @@ describe('the discriminants of the coordination chapter', () => {
     expectTypeOf<ControlRecord['stages']['accepted']>().toEqualTypeOf<ControlStageFact>()
   })
 
-  it('AgentEventBody has seven kinds; a commit carries neither the ended nor the entry kind', () => {
+  it('AgentEventBody has ten kinds; an append carries neither the ended nor the entry kind', () => {
     expectTypeOf<KindOf<AgentEventBody>>().toEqualTypeOf<
-      'input-taken' | 'message' | 'producer' | 'entry' | 'waiting' | 'control' | 'ended'
+      | 'input-taken'
+      | 'message'
+      | 'producer'
+      | 'entry'
+      | 'waiting'
+      | 'control'
+      | 'ended'
+      | 'voided'
+      | 'unassociated'
+      | 'call-recorded'
     >()
     expectTypeOf<
       Extract<AgentEventBody, { kind: 'entry' }>['entry']
@@ -1161,11 +1021,16 @@ describe('the discriminants of the coordination chapter', () => {
     expectTypeOf<
       Extract<AgentEventBody, { kind: 'control' }>['stage']
     >().toEqualTypeOf<ControlStage>()
-    expectTypeOf<KindOf<JournalCommit<string>['events'][number]>>().toEqualTypeOf<
-      'input-taken' | 'message' | 'producer' | 'waiting' | 'control'
-    >()
-    expectTypeOf<KindOf<JournalCommit<string>['state']>>().toEqualTypeOf<
-      'reconciling' | 'advancing' | 'waiting' | 'settling' | 'suspended'
+    // The writer allocates `voided` and `unassociated` as it does `ended` and refuses them from an append.
+    expectTypeOf<KindOf<LoopJournalCommit<string>['events'][number]>>().toEqualTypeOf<
+      | 'input-taken'
+      | 'message'
+      | 'producer'
+      | 'waiting'
+      | 'control'
+      | 'voided'
+      | 'unassociated'
+      | 'call-recorded'
     >()
   })
 
@@ -1232,8 +1097,8 @@ describe('the discriminants of the coordination chapter', () => {
     expectTypeOf<ReturnType<AgentRuntime<string>['invoke']>>().toEqualTypeOf<
       Reply<AgentExecutionHandle<string>>
     >()
-    expectTypeOf<ReturnType<AgentExecutionRecovery<string>['load']>>().toEqualTypeOf<
-      Reply<ExecutionSnapshot>
+    expectTypeOf<ReturnType<AgentExecutionRecovery<string>['status']>>().toEqualTypeOf<
+      Reply<ExecutionStatusSnapshot>
     >()
   })
 
@@ -1265,64 +1130,42 @@ describe('the discriminants of the Journal chapter', () => {
     expectTypeOf<EffectIntent['pending']>().toEqualTypeOf<PendingCall>()
   })
 
-  it('AgentJournal is assignable to each of its five role groups and adds the capabilities', () => {
+  it('AgentJournal is assignable to each of its three role groups and adds the capabilities', () => {
     expectTypeOf<AgentJournal<string>>().toExtend<AgentJournalAttachment<string>>()
     expectTypeOf<AgentJournal<string>>().toExtend<AgentJournalRecording<string>>()
-    expectTypeOf<AgentJournal<string>>().toExtend<AgentJournalFinishing<string>>()
-    expectTypeOf<AgentJournal<string>>().toExtend<AgentJournalObservation<string>>()
     expectTypeOf<AgentJournal<string>>().toExtend<AgentJournalReading<string>>()
     expectTypeOf<AgentJournal<string>['capabilities']>().toEqualTypeOf<JournalCapabilities>()
   })
 
-  it('the groups keep the capabilities apart: reading holds no write, finishing holds one operation', () => {
-    expectTypeOf<keyof AgentJournalFinishing<string>>().toEqualTypeOf<
-      'tryFinish' | 'prepareFinish' | 'commitSettlement'
-    >()
-    expectTypeOf<
-      keyof AgentJournalObservation<string>
-    >().toEqualTypeOf<'recordTerminalObservation'>()
+  it('the groups keep the capabilities apart: reading holds no write', () => {
     expectTypeOf<keyof AgentJournalReading<string>>().toEqualTypeOf<
-      | 'load'
-      | 'inputs'
-      | 'readReplyAdmissions'
-      | 'readCancellationInstallation'
-      | 'readFinish'
-      | 'query'
-      | 'inputAcceptance'
-      | 'output'
+      'inputs' | 'reach' | 'query' | 'inputAcceptance' | 'output'
     >()
-    expectTypeOf<keyof AgentJournalAttachment<string>>().toEqualTypeOf<
-      'open' | 'attach' | 'detach'
-    >()
+    expectTypeOf<keyof AgentJournalAttachment<string>>().toEqualTypeOf<'attach' | 'detach'>()
     expectTypeOf<AgentJournalReading<string>['output']>().toEqualTypeOf<
       Pick<AgentExecutionEvents<string>, 'read' | 'events'>
     >()
-    expectTypeOf<AgentJournalRecording<string>>().not.toExtend<AgentJournalFinishing<string>>()
     expectTypeOf<AgentJournalReading<string>>().not.toExtend<AgentJournalRecording<string>>()
   })
 
-  it('commits carry the handoff change, open takes the two acceptance parts, submit takes its lineage and the snapshot lists the handoffs', () => {
-    expectTypeOf<JournalCommit<string>['handoff']>().toEqualTypeOf<HandoffChange | null>()
-    expectTypeOf<KindOf<HandoffChange>>().toEqualTypeOf<'prepare' | 'resolve' | 'retire'>()
-    expectTypeOf<Extract<HandoffChange, { kind: 'retire' }>['excluded']>().toEqualTypeOf<
-      Extract<HandoffResolution, { kind: 'excluded' }>
-    >()
+  it('appends carry the handoff change, openLoop takes the two acceptance parts and the adoption, submit takes its lineage and the record reads the pending handoff', () => {
+    expectTypeOf<LoopJournalCommit<string>['handoff']>().toEqualTypeOf<HandoffChange | undefined>()
+    expectTypeOf<KindOf<HandoffChange>>().toEqualTypeOf<'prepare' | 'resolve'>()
     expectTypeOf<KindOf<HandoffHistory>>().toEqualTypeOf<
       'pending' | 'committed' | 'not-applicable' | 'retained'
     >()
-    expectTypeOf<ExecutionSnapshot['handoffs']>().toEqualTypeOf<readonly ExecutionHandoff[]>()
     expectTypeOf<ExecutionHandoff['resolution']>().toEqualTypeOf<Extract<
       HandoffResolution,
       { kind: 'recorded' | 'excluded' }
     > | null>()
-    expectTypeOf<AgentCheckpoint['currentHandoff']>().toEqualTypeOf<HandoffReference | null>()
+    expectTypeOf<LoopRecordRead['handoff']>().toEqualTypeOf<PendingHandoff | null>()
     expectTypeOf<ActionSlot['handoff']>().toEqualTypeOf<HandoffReference | null>()
-    expectTypeOf<Parameters<AgentJournalAttachment<string>['open']>[0]>().toEqualTypeOf<
+    expectTypeOf<Parameters<AgentLoopJournal<string>['openLoop']>[0]>().toEqualTypeOf<
       ExecutionMutation<string> &
         Readonly<{
           originals: readonly [OriginalInputAcceptance, ...OriginalInputAcceptance[]]
           runtime: InvokeRuntimeContext
-          checkpoint: AgentCheckpoint
+          adoption: LoopAdoptionPin
         }>
     >()
     expectTypeOf<KindOf<JournalSubmitLineage>>().toEqualTypeOf<'new-input' | 'recognize-input'>()
@@ -1330,28 +1173,8 @@ describe('the discriminants of the Journal chapter', () => {
       Parameters<AgentJournalRecording<string>['submit']>[0]['lineage']
     >().toEqualTypeOf<JournalSubmitLineage>()
     expectTypeOf<keyof AgentJournalRecording<string>>().toEqualTypeOf<
-      | 'commit'
-      | 'submit'
-      | 'control'
-      | 'acknowledge'
-      | 'recordResult'
-      | 'recordControl'
-      | 'recordHandoff'
+      'submit' | 'control' | 'acknowledge' | 'recordResult' | 'recordControl'
     >()
-    expectTypeOf<Parameters<AgentJournalRecording<string>['recordHandoff']>[0]>().toEqualTypeOf<
-      ExecutionMutation<string> &
-        Readonly<{
-          original: Extract<HandoffResolution, { kind: 'recorded' | 'excluded' }>
-          custody: HandoffCustody | null
-        }>
-    >()
-    expectTypeOf<HandoffCustody['protocol']>().toEqualTypeOf<'hand-off-custody-successor/1'>()
-    expectTypeOf<HandoffCustody['priorExcluded']>().toEqualTypeOf<
-      readonly HandoffExclusionRecord[]
-    >()
-    expectTypeOf<HandoffCustody['factSource']>().toEqualTypeOf<HandoffFactSource>()
-    expectTypeOf<HandoffCustodyAttempt['state']>().toEqualTypeOf<'committed' | 'excluded'>()
-    expectTypeOf<ExecutionHandoff['retirement']>().toEqualTypeOf<HandoffRetirement | null>()
     expectTypeOf<keyof PreparedCompactionCommit>().toEqualTypeOf<
       | 'preparation'
       | 'task'
@@ -1394,9 +1217,6 @@ describe('the discriminants of the Journal chapter', () => {
     expectTypeOf<
       Extract<QueryConclusion, { kind: 'committed' }>['receipt']
     >().toEqualTypeOf<CommandReceipt>()
-    expectTypeOf<ReturnType<AgentJournalFinishing<string>['tryFinish']>>().toEqualTypeOf<
-      Reply<FinishResult>
-    >()
     expectTypeOf<
       Parameters<AgentJournalRecording<string>['recordControl']>[0]['stage']
     >().toEqualTypeOf<Exclude<ControlStage, 'accepted'>>()
@@ -1489,229 +1309,10 @@ describe('Tool association and control references', () => {
   })
 })
 
-describe('S3: the finish projection, the candidate commit, the obligations and the settlement', () => {
-  it('FinishIntent is the projection the Journal maintains: candidate, nullable obligations, nullable beforeTerminal', () => {
-    expectTypeOf<FinishIntent['candidate']>().toEqualTypeOf<AgentOperationId>()
-    expectTypeOf<FinishIntent['obligations']>().toEqualTypeOf<DurableEvidence | null>()
-    expectTypeOf<FinishIntent['beforeTerminal']>().toEqualTypeOf<DurableEvidence | null>()
-    expectTypeOf<FinishIntent['conclusion']>().toEqualTypeOf<AgentConclusion>()
-  })
-  it('a commit writes the candidate content in `finish` and a settling state without the intent', () => {
-    expectTypeOf<JournalCommit<string>['finish']>().toEqualTypeOf<FinishCandidateContent | null>()
-    expectTypeOf<JournalCommit<string>['state']>().toEqualTypeOf<JournalCommitState>()
-    expectTypeOf<Extract<JournalCommitState, { kind: 'settling' }>>().toEqualTypeOf<
-      Readonly<{ kind: 'settling' }>
-    >()
-    expectTypeOf<KindOf<JournalCommitState>>().toEqualTypeOf<
-      'reconciling' | 'advancing' | 'waiting' | 'settling' | 'suspended'
-    >()
-    expectTypeOf<keyof FinishCandidateContent>().toEqualTypeOf<
-      'origin' | 'conclusion' | 'failure' | 'inputWatermark' | 'conditions'
-    >()
-    expectTypeOf<FinishCandidate['checkpoint']>().toEqualTypeOf<AgentCheckpoint>()
-    expectTypeOf<KindOf<FinishRoute>>().toEqualTypeOf<'author' | 'cancellation'>()
-    expectTypeOf<
-      Extract<FinishRoute, { kind: 'author' }>['beforeTerminal']
-    >().toEqualTypeOf<DurableEvidence | null>()
-    expectTypeOf<KindOf<Extract<FinishRoute, { kind: 'cancellation' }>['origin']>>().toEqualTypeOf<
-      'native' | 'migration'
-    >()
-    expectTypeOf<KindOf<LegacyF2Entry>>().toEqualTypeOf<'not-started' | 'recorded'>()
-  })
-  it('the snapshot carries the issued obligations and the settlement projection at one revision', () => {
-    expectTypeOf<ExecutionSnapshot['finishObligations']>().toEqualTypeOf<FinishObligations | null>()
-    expectTypeOf<ExecutionSnapshot['settlement']>().toEqualTypeOf<ExecutionSettlement>()
-    expectTypeOf<ExecutionSettlement['currentJudgment']>().toEqualTypeOf<AgentOperationId | null>()
-    expectTypeOf<ExecutionSettlement['candidate']>().toEqualTypeOf<FinishCandidate | null>()
-    expectTypeOf<ExecutionSettlement['route']>().toEqualTypeOf<FinishRoute | null>()
-    expectTypeOf<ExecutionSettlement['migrations']>().toEqualTypeOf<readonly MigrationRecord[]>()
-    expectTypeOf<ExecutionSettlement['judgments']>().toEqualTypeOf<
-      readonly CancellationJudgmentRecord[]
-    >()
-    expectTypeOf<ExecutionSettlement['supersessions']>().toEqualTypeOf<
-      readonly CandidateSupersession[]
-    >()
-    expectTypeOf<FinishObligations['items']>().toEqualTypeOf<readonly FinishObligation[]>()
-    expectTypeOf<FinishObligations['coverage']>().toEqualTypeOf<ResponsibilityCoverage>()
-    expectTypeOf<KindOf<FinishObligation>>().toEqualTypeOf<
-      | 'accepted-input'
-      | 'control'
-      | 'operation'
-      | 'handoff'
-      | 'call'
-      | 'passage'
-      | 'card-round'
-      | 'result'
-      | 'material'
-      | 'output'
-      | 'terminal-observation'
-    >()
-    expectTypeOf<ObligationCategory>().toEqualTypeOf<
-      'inputs' | 'controls' | 'operations' | 'passages' | 'custody'
-    >()
-    expectTypeOf<KeysOfUnion<FinishObligation>>().not.toExtend<'category'>()
-    expectTypeOf<
-      Extract<FinishObligation, { kind: 'operation' }>['result']
-    >().toEqualTypeOf<DurableEvidence | null>()
-    expectTypeOf<Extract<FinishObligation, { kind: 'call' }>['interruptions']>().toEqualTypeOf<
-      readonly AgentOperationId[]
-    >()
-    expectTypeOf<
-      Extract<FinishObligation, { kind: 'card-round' }>['invalidate']
-    >().toEqualTypeOf<Readonly<{ operation: AgentOperationId; reason: DurableEvidence }> | null>()
-    expectTypeOf<
-      Extract<FinishObligation, { kind: 'material' }>['acceptance']
-    >().toEqualTypeOf<DurableEvidence | null>()
-    expectTypeOf<FinishObligation['disposition']>().toEqualTypeOf<ObligationDisposition>()
-    expectTypeOf<KindOf<ObligationDisposition>>().toEqualTypeOf<
-      'settled' | 'held' | 'pending' | 'unknown'
-    >()
-    expectTypeOf<
-      Extract<ObligationDisposition, { kind: 'pending' }>['reason']
-    >().toEqualTypeOf<PendingReason>()
-    expectTypeOf<
-      Extract<ObligationDisposition, { kind: 'pending' }>['required']
-    >().toEqualTypeOf<RecoveryContinuation>()
+describe('the reason a finished record is kept and the extension invocation result', () => {
+  it('PendingReason names the open responsibilities Session still waits on', () => {
     expectTypeOf<'required-judgment'>().toExtend<PendingReason>()
     expectTypeOf<'handoff-history'>().toExtend<PendingReason>()
-    expectTypeOf<KindOf<RecoveryContinuation>>().toEqualTypeOf<RecoveryAction>()
-    expectTypeOf<RecoveryAction>().toEqualTypeOf<
-      | 'original-operation-query'
-      | 'original-invoke-recovery'
-      | 'tool-association-retain'
-      | 'producer-query'
-      | 'producer-receive'
-      | 'producer-release'
-      | 'card-lookup'
-      | 'card-read'
-      | 'card-invalidate'
-      | 'material-read'
-      | 'input-read'
-      | 'output-read-ack'
-      | 'terminal-observe'
-      | 'restore-source'
-      | 'handoff-lookup'
-      | 'handoff-exclude'
-      | 'handoff-record'
-      | 'handoff-source-recovery'
-    >()
-    expectTypeOf<KeysOfUnion<RecoveryContinuation>>().toEqualTypeOf<
-      'kind' | 'request' | 'owner' | 'custodian' | 'purpose'
-    >()
-    expectTypeOf<KindOf<ContinuationRequest<unknown>>>().toEqualTypeOf<
-      'parameters' | 'record' | 'unresolved'
-    >()
-    expectTypeOf<Extract<ContinuationRequest<unknown>, { kind: 'unresolved' }>>().toEqualTypeOf<
-      Readonly<{ kind: 'unresolved'; key: string; missing: DurableEvidence }>
-    >()
-    expectTypeOf<
-      Extract<RecoveryContinuation, { kind: 'original-operation-query' }>['purpose']
-    >().toEqualTypeOf<'query'>()
-    expectTypeOf<
-      Extract<RecoveryContinuation, { kind: 'handoff-lookup' }>['purpose']
-    >().toEqualTypeOf<'read-message-handoff'>()
-    expectTypeOf<
-      Extract<RecoveryContinuation, { kind: 'handoff-exclude' }>['purpose']
-    >().toEqualTypeOf<'exclude-message-handoff'>()
-    expectTypeOf<
-      Extract<RecoveryContinuation, { kind: 'handoff-record' }>['purpose']
-    >().toEqualTypeOf<'record-message-handoff'>()
-    expectTypeOf<
-      Extract<RecoveryContinuation, { kind: 'handoff-record' }>['request']
-    >().toEqualTypeOf<
-      ContinuationRequest<
-        Readonly<{
-          operation: AgentOperationId
-          handoff: HandoffReference
-          original: Extract<HandoffResolution, { kind: 'recorded' | 'excluded' }>
-          provider: Adoption
-          material: HandoffRecordMaterial
-          custody: HandoffCustody | null
-        }>
-      >
-    >()
-    expectTypeOf<
-      Extract<RecoveryContinuation, { kind: 'tool-association-retain' }>['purpose']
-    >().toEqualTypeOf<'reconcile'>()
-    expectTypeOf<KindOf<TerminalParticipantFacts>>().toEqualTypeOf<'standalone' | 'coordinated'>()
-  })
-  it('prepareFinish issues the list under an authorization, expected and candidate', () => {
-    expectTypeOf<Parameters<AgentJournalFinishing<string>['prepareFinish']>[0]>().toEqualTypeOf<
-      ExecutionMutation<string> &
-        Readonly<{
-          authorization: FinishAuthorization
-          expected: ExecutionRevision
-          candidate: AgentOperationId
-        }>
-    >()
-    expectTypeOf<ReturnType<AgentJournalFinishing<string>['prepareFinish']>>().toEqualTypeOf<
-      Reply<Readonly<{ receipt: CommandReceipt; obligations: DurableEvidence }>>
-    >()
-  })
-  it('commitSettlement takes the six variants and answers each with its record', () => {
-    expectTypeOf<Parameters<AgentJournalFinishing<string>['commitSettlement']>[0]>().toEqualTypeOf<
-      SettlementRequest<string>
-    >()
-    expectTypeOf<ReturnType<AgentJournalFinishing<string>['commitSettlement']>>().toEqualTypeOf<
-      Reply<SettlementResult>
-    >()
-    expectTypeOf<KindOf<SettlementRequest<string>>>().toEqualTypeOf<
-      | 'establish-cancellation'
-      | 'migrate-cancellation'
-      | 'judge-cancellation'
-      | 'record-card-reconciliation'
-      | 'record-legacy-return'
-      | 'record-tool-association'
-    >()
-    expectTypeOf<KindOf<SettlementResult>>().toEqualTypeOf<KindOf<SettlementRequest<string>>>()
-    expectTypeOf<
-      Extract<SettlementRequest<string>, { kind: 'establish-cancellation' }>['authorization']
-    >().toEqualTypeOf<Extract<FinishAuthorization, { kind: 'cancel' }>>()
-    expectTypeOf<
-      Extract<SettlementRequest<string>, { kind: 'judge-cancellation' }>['expected']
-    >().toEqualTypeOf<ExecutionRevision>()
-    expectTypeOf<
-      KeysOfUnion<Extract<SettlementRequest<string>, { kind: 'record-tool-association' }>>
-    >().not.toExtend<'expected' | 'checkpoint' | 'state' | 'events' | 'effects' | 'caller'>()
-    expectTypeOf<
-      Extract<SettlementResult, { kind: 'migrate-cancellation' }>['migration']
-    >().toEqualTypeOf<MigrationRecord>()
-    expectTypeOf<
-      Extract<SettlementResult, { kind: 'judge-cancellation' }>['judgment']
-    >().toEqualTypeOf<CancellationJudgmentRecord>()
-    expectTypeOf<
-      Extract<SettlementResult, { kind: 'record-legacy-return' }>['legacyReturn']
-    >().toEqualTypeOf<LegacyInvocationReturn>()
-    expectTypeOf<
-      Extract<SettlementResult, { kind: 'record-tool-association' }>['association']
-    >().toEqualTypeOf<ToolAssociationRecord>()
-    expectTypeOf<MigrationRecord['priorExcluded']>().toExtend<object | null>()
-    expectTypeOf<KindOf<CancellationDecision>>().toEqualTypeOf<'allowed' | 'blocked' | 'unknown'>()
-    expectTypeOf<ReturnType<CancellationPolicy['judge']>>().toEqualTypeOf<CancellationDecision>()
-    expectTypeOf<
-      Parameters<CancellationPolicy['judge']>[0]
-    >().toEqualTypeOf<CancellationJudgmentInput>()
-    expectTypeOf<CancellationBlock['category']>().toEqualTypeOf<ObligationCategory>()
-    expectTypeOf<CancellationUnknown['reason']>().toEqualTypeOf<
-      | 'original-operation-unknown'
-      | 'source-unavailable'
-      | 'source-not-authenticated'
-      | 'coverage-incomplete'
-      | 'policy-unavailable'
-      | 'qualification-unavailable'
-    >()
-    expectTypeOf<keyof CancellationPolicyInstallation>().toEqualTypeOf<
-      | 'record'
-      | 'decision'
-      | 'policy'
-      | 'inputSchema'
-      | 'implementation'
-      | 'legacyProtocols'
-      | 'admission'
-    >()
-    expectTypeOf<
-      CancellationJudgmentRecord['supersedes']
-    >().toEqualTypeOf<AgentOperationId | null>()
   })
   it('the extension invocation result has the non-final invocationUnresolved branch', () => {
     expectTypeOf<KindOf<ExtensionInvocationResult>>().toEqualTypeOf<

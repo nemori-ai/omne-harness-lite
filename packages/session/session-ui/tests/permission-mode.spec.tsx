@@ -39,11 +39,9 @@ describe('the permission mode of a session', () => {
   it('says nothing of a change that took, the dropdown shows it; says why one did not, and an unknown one as not known', () => {
     expect(changeText(mode('auto_permission', '1'))).toBeNull()
     expect(changeText({ outcome: 'no-change', body: { mode: 'never', revision: '0' } })).toBeNull()
-    expect(changeText({ outcome: 'conflict', body: {} })).toBe(
-      '模式刚被改过，已重新读取，请再选一次',
-    )
-    expect(changeText({ outcome: 'unknown' })).toBe('不知道改没改成，已重新读取')
-    expect(changeText({ outcome: 'denied' })).toBe('没有改成：denied')
+    expect(changeText({ outcome: 'conflict', body: {} })).toBe('模式刚在别处改过，再选一次')
+    expect(changeText({ outcome: 'unknown' })).toBe('不知道改没改成，以现在显示的为准')
+    expect(changeText({ outcome: 'denied' })).toBe('没有改成：没有权限，或登录已失效。')
   })
 
   it('asks the change at the revision it read, then reads the mode again', async () => {
@@ -92,13 +90,17 @@ describe('the permission mode of a session', () => {
     expect(screen.queryByRole('button', { name: '需要时拒绝' })).toBeNull()
     fireEvent.keyDown(trigger, { key: 'Enter' })
     const options = await screen.findAllByRole('option')
-    expect(options.map(option => option.textContent)).toEqual([
-      '需要时拒绝',
-      '需要时问我',
-      '跳过询问',
+    const said = (option: HTMLElement) =>
+      [...option.querySelectorAll('.omne-session-option-text, .omne-session-option-detail')].map(
+        node => node.firstChild?.textContent,
+      )
+    expect(options.map(said)).toEqual([
+      ['需要时拒绝', 'agent 要你许可的动作直接不做'],
+      ['需要时问我', 'agent 要你许可的动作先停下来问你'],
+      ['跳过询问', 'agent 的动作不再问你，直接做'],
     ])
     await act(async () => {
-      fireEvent.click(screen.getByRole('option', { name: '需要时拒绝' }))
+      fireEvent.click(screen.getByRole('option', { name: /^需要时拒绝/u }))
     })
     expect(change.mock.calls[0]?.[0]).toMatchObject({ mode: 'never', expectedRevision: '0' })
     expect(screen.queryByRole('status')).toBeNull()
@@ -117,9 +119,9 @@ describe('the permission mode of a session', () => {
     fireEvent.keyDown(screen.getByRole('combobox', { name: '权限处理' }), { key: 'Enter' })
     await screen.findAllByRole('option')
     await act(async () => {
-      fireEvent.click(screen.getByRole('option', { name: '需要时拒绝' }))
+      fireEvent.click(screen.getByRole('option', { name: /^需要时拒绝/u }))
     })
-    expect(screen.getByRole('status').textContent).toBe('模式刚被改过，已重新读取，请再选一次')
+    expect(screen.getByRole('status').textContent).toBe('模式刚在别处改过，再选一次')
     expect(screen.getByRole('combobox', { name: '权限处理' }).textContent).toBe('跳过询问')
   })
 })

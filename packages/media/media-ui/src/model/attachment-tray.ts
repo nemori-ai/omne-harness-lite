@@ -1,4 +1,5 @@
 import type { TenantId } from '@omne-harness/public-contract'
+import { DOCUMENT_TYPES } from './document-types.ts'
 import { prepareMedium, type Failed, type Ready } from './prepare.ts'
 import { uploadMedium, type Committed, type MediaClient, type Reference } from './upload.ts'
 
@@ -53,6 +54,7 @@ export type TrayDeps = Readonly<{
   newId: () => string
   preview: (file: PickedFile) => string | null
   release: (preview: string) => void
+  notTaken?: string
 }> &
   DraftOf
 
@@ -67,10 +69,10 @@ export const ACCEPTED_TYPES: readonly string[] = [
   'audio/webm',
   'audio/flac',
   'audio/aac',
-  'application/pdf',
+  ...DOCUMENT_TYPES,
 ]
 const SOURCE = 'media'
-const NOT_ACCEPTED = '只能附加图片、语音或 PDF'
+const NOT_ACCEPTED = '此格式不能作为会话附件'
 const kindOf = (mediaType: string): AttachmentKind =>
   mediaType.startsWith('image/') ? 'image' : mediaType.startsWith('audio/') ? 'voice' : 'file'
 
@@ -78,6 +80,7 @@ const kindOf = (mediaType: string): AttachmentKind =>
 export class AttachmentTray {
   readonly #deps: TrayDeps
   readonly #listeners = new Set<() => void>()
+  readonly #files = new Map<string, PickedFile>()
   #items: readonly Attachment[] = []
   #disposed = false
 
@@ -101,7 +104,9 @@ export class AttachmentTray {
         name: file.name,
         bytes: file.size,
         preview: IMAGE_TYPES.includes(file.type) ? this.#deps.preview(file) : null,
-        state: accepted ? { kind: 'uploading', sent: 0 } : { kind: 'failed', reason: NOT_ACCEPTED },
+        state: accepted
+          ? { kind: 'uploading', sent: 0 }
+          : { kind: 'failed', reason: this.#deps.notTaken ?? NOT_ACCEPTED },
       }
     })
     this.#changed([...this.#items, ...added])
@@ -114,20 +119,29 @@ export class AttachmentTray {
   remove(id: string): void {
     const gone = this.#items.find(item => item.id === id)
     if (gone === undefined) return
+    this.#files.delete(id)
     if (gone.preview !== null) this.#deps.release(gone.preview)
     this.#changed(this.#items.filter(item => item.id !== id))
   }
 
-  /** Asks the server again to make the representation of one that failed to be prepared. */
+  /** Prepares again one that failed to be prepared, or uploads again, under a new name, one whose upload did not take. */
   retry(id: string): void {
     const item = this.#items.find(each => each.id === id)
-    if (item?.state.kind !== 'failed' || item.state.ref === undefined) return
-    void this.#prepare(id, item.state.ref)
+    if (item?.state.kind !== 'failed') return
+    if (item.state.ref !== undefined) {
+      void this.#prepare(id, item.state.ref)
+      return
+    }
+    const file = this.#files.get(id)
+    if (item.state.again !== true || file === undefined) return
+    this.#set(id, { kind: 'uploading', sent: 0 })
+    void this.#upload(id, file, this.#deps.newId())
   }
 
   /** The draft is gone: uploads in flight stop, and nothing more is offered. */
   dispose(): void {
     this.#disposed = true
+    this.#files.clear()
     for (const { preview } of this.#items) if (preview !== null) this.#deps.release(preview)
     this.#items = []
   }
@@ -141,19 +155,20 @@ export class AttachmentTray {
     this.#changed(this.#items.map(item => (item.id === id ? { ...item, state } : item)))
   }
 
-  async #upload(id: string, file: PickedFile): Promise<void> {
+  async #upload(id: string, file: PickedFile, upload = id): Promise<void> {
     const { client, tenant } = this.#deps
+    this.#files.set(id, file)
     let bytes: Uint8Array
     try {
       bytes = await file.read()
     } catch {
-      this.#set(id, { kind: 'failed', reason: '这个文件读不出来' })
+      this.#set(id, { kind: 'failed', reason: '这个文件读不出来', again: true })
       return
     }
     const outcome = await uploadMedium({
       client,
       tenant,
-      upload: id,
+      upload,
       mediaType: file.type,
       bytes,
       name: file.name,
@@ -161,10 +176,11 @@ export class AttachmentTray {
       cancelled: () => !this.#held(id),
     })
     if (outcome.kind === 'committed') {
+      this.#files.delete(id)
       this.#noted(id, outcome.facts)
       await this.#prepare(id, outcome.ref)
     }
-    if (outcome.kind === 'failed') this.#set(id, { kind: 'failed', reason: outcome.reason })
+    if (outcome.kind === 'failed') this.#set(id, outcome)
   }
 
   #noted(id: string, facts: Committed['facts']): void {

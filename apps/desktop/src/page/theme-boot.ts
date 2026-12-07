@@ -46,9 +46,9 @@ export function bootVisual(
   else root.dataset.size = size
 }
 
-/** The face the device stays on, and the tokens the whole app was last tinted with, until the changes'
- sheet takes over. */
-export function bootLocal(host: Pick<Window, 'localStorage'>, root: BootRoot): void {
+/** The face the device stays on, and the tokens the whole app was last tinted with, until the changes' sheet takes
+ over; a look's tokens only where `looks` is true, since the window that draws its parts takes on the look whole. */
+export function bootLocal(host: Pick<Window, 'localStorage'>, root: BootRoot, looks = true): void {
   function read(key: string): string | null {
     try {
       return host.localStorage.getItem(key)
@@ -62,6 +62,7 @@ export function bootLocal(host: Pick<Window, 'localStorage'>, root: BootRoot): v
     tokens = JSON.parse(read('omne.tokens') ?? 'null')
   } catch {}
   if (tokens === null || typeof tokens !== 'object' || Array.isArray(tokens)) return
+  if (!looks && typeof (tokens as Record<string, unknown>)['look'] === 'string') return
   const written: string[] = []
   for (const [name, value] of Object.entries(tokens)) {
     if (!/^--omne-[a-z0-9-]+$/.test(name)) continue
@@ -84,7 +85,7 @@ export function themeBootScript(
   const root = 'document.documentElement'
   return [
     `;(${bootVisual.toString()})(${kernel},window,${root},${JSON.stringify(VISUAL_KEY)})`,
-    `;(${bootLocal.toString()})(window,${root})`,
+    `;(${bootLocal.toString()})(window,${root},false)`,
     '',
   ].join('\n')
 }

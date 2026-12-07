@@ -28,10 +28,10 @@ import {
 import { runInProcess, type InProcessOptions } from './support/in-process.ts'
 
 const SENTINEL = 'exa-cli-sentinel-9d2c-never-printed'
-const WEB = { category: 'tool', name: 'Web' }
+const WEB = { category: 'web-search', name: 'Exa' }
 const WEB_OWNER = { kind: 'asset', ...WEB }
-const NAMED_WEB = { kind: 'asset', name: 'Web' }
-const ITEM = 'exa.apiKey'
+const NAMED_WEB = { kind: 'asset', name: 'Exa' }
+const ITEM = 'apiKey'
 
 let root: string
 let state: string
@@ -94,7 +94,7 @@ describe('setting set', () => {
   it('reads the secret, sets it for the acting tenant and prints no secret', async () => {
     const service = await serve()
     await login(service)
-    const result = await cli(['setting', 'set', 'tool:Web', ITEM])
+    const result = await cli(['setting', 'set', 'web-search:Exa', ITEM])
     expect(result.code).toBe(0)
     expect(result.credentialReads).toBe(1)
     const sent = seenOf(service, 'set-setting')
@@ -128,7 +128,7 @@ describe('setting set', () => {
       }),
     )
     await login(service)
-    const result = await cli(['setting', 'set', 'tool:Web', ITEM])
+    const result = await cli(['setting', 'set', 'web-search:Exa', ITEM])
     expect(result.code).toBe(0)
     const operations = service.seen.map(seen => seen.operation)
     expect(operations.slice(-2)).toEqual(['describe-setting', 'set-setting'])
@@ -143,7 +143,7 @@ describe('setting set', () => {
   it('reports a revision conflict as it is and does not write again', async () => {
     const service = await serve(answerFor('set-setting', { outcome: 'conflict', body: {} }))
     await login(service)
-    const result = await cli(['setting', 'set', 'tool:Web', ITEM])
+    const result = await cli(['setting', 'set', 'web-search:Exa', ITEM])
     expect(result.code).toBe(3)
     expect(JSON.parse(result.stdout)).toMatchObject({ result: 'response', outcome: 'conflict' })
     expect(countOf(service, 'set-setting')).toBe(1)
@@ -153,7 +153,7 @@ describe('setting set', () => {
   it('does not write when the item cannot be read, and reports why', async () => {
     const service = await serve(answerFor('describe-setting', { outcome: 'not-visible', body: {} }))
     await login(service)
-    const result = await cli(['setting', 'set', 'tool:Web', ITEM])
+    const result = await cli(['setting', 'set', 'web-search:Exa', ITEM])
     expect(result.code).toBe(3)
     expect(JSON.parse(result.stdout)).toMatchObject({ result: 'response', outcome: 'not-visible' })
     expect(countOf(service, 'set-setting')).toBe(0)
@@ -164,9 +164,9 @@ describe('setting set', () => {
     const service = await serve()
     await login(service)
     for (const args of [
-      ['setting', 'set', 'Web', ITEM, SENTINEL],
-      ['setting', 'set', 'Web', ITEM, '--secret', SENTINEL],
-      ['setting', 'set', 'Web', ITEM, `--secret=${SENTINEL}`],
+      ['setting', 'set', 'Exa', ITEM, SENTINEL],
+      ['setting', 'set', 'Exa', ITEM, '--secret', SENTINEL],
+      ['setting', 'set', 'Exa', ITEM, `--secret=${SENTINEL}`],
     ]) {
       const result = await cli(args)
       expect(result.code, args.join(' ')).toBe(2)
@@ -180,7 +180,7 @@ describe('setting set', () => {
   it('an empty secret is a usage error and sends nothing', async () => {
     const service = await serve()
     await login(service)
-    const result = await cli(['setting', 'set', 'Web', ITEM], {
+    const result = await cli(['setting', 'set', 'Exa', ITEM], {
       credential: { kind: 'credential', value: '' },
     })
     expect(result.code).toBe(2)
@@ -189,7 +189,7 @@ describe('setting set', () => {
   })
 
   it('without a login it reads no secret', async () => {
-    const result = await cli(['setting', 'set', 'Web', ITEM])
+    const result = await cli(['setting', 'set', 'Exa', ITEM])
     expect(result.code).toBe(1)
     expect(result.credentialReads).toBe(0)
   })
@@ -206,7 +206,7 @@ describe('setting set', () => {
   ] as const)('a %s answer exits %i and prints no secret', async (outcome, code) => {
     const service = await serve(answerFor('set-setting', { outcome, body: bodyOf(outcome) }))
     await login(service)
-    const result = await cli(['setting', 'set', 'Web', ITEM])
+    const result = await cli(['setting', 'set', 'Exa', ITEM])
     expect(result.code).toBe(code)
     expect(JSON.parse(result.stdout)).toMatchObject({ outcome })
     expect(visible(result)).not.toContain(SENTINEL)
@@ -248,7 +248,7 @@ describe('setting set', () => {
       },
     }
     const code = await run(
-      ['setting', 'set', 'Web', ITEM],
+      ['setting', 'set', 'Exa', ITEM],
       {
         stdout: text => {
           stdout += text
@@ -278,7 +278,7 @@ describe('setting set --value', () => {
   it('writes an ordinary value given as JSON, reading no secret', async () => {
     const service = await serve(describedOrdinary)
     await login(service)
-    const result = await cli(['setting', 'set', 'Web', 'maxResults', '--value', '20'])
+    const result = await cli(['setting', 'set', 'Exa', 'maxResults', '--value', '20'])
     expect(result.code).toBe(0)
     expect(result.credentialReads).toBe(0)
     expect(seenOf(service, 'set-setting')?.body).toEqual({
@@ -294,7 +294,7 @@ describe('setting set --value', () => {
   it('takes a JSON string, so a text value is quoted', async () => {
     const service = await serve(describedOrdinary)
     await login(service)
-    const result = await cli(['setting', 'set', 'Web', 'maxResults', '--value', '"Asia/Tokyo"'])
+    const result = await cli(['setting', 'set', 'Exa', 'maxResults', '--value', '"Asia/Tokyo"'])
     expect(result.code).toBe(0)
     expect(seenOf(service, 'set-setting')?.body).toMatchObject({
       value: { kind: 'ordinary', value: 'Asia/Tokyo' },
@@ -308,7 +308,7 @@ describe('setting set --value', () => {
     const result = await cli([
       'setting',
       'set',
-      'Web',
+      'Exa',
       'maxResults',
       '--value',
       JSON.stringify(value),
@@ -322,7 +322,7 @@ describe('setting set --value', () => {
   it('unset takes no value', async () => {
     const service = await serve(describedOrdinary)
     await login(service)
-    const result = await cli(['setting', 'unset', 'Web', 'maxResults', '--value', '1'])
+    const result = await cli(['setting', 'unset', 'Exa', 'maxResults', '--value', '1'])
     expect(result.code).toBe(2)
     expect(countOf(service, 'clear-setting')).toBe(0)
   })
@@ -330,7 +330,7 @@ describe('setting set --value', () => {
   it('a value that is not JSON is a usage error and sends nothing', async () => {
     const service = await serve(describedOrdinary)
     await login(service)
-    const result = await cli(['setting', 'set', 'Web', 'maxResults', '--value', 'Asia/Tokyo'])
+    const result = await cli(['setting', 'set', 'Exa', 'maxResults', '--value', 'Asia/Tokyo'])
     expect(result.code).toBe(2)
     expect(result.stderr).toBe('omne setting set: --value takes a JSON value\n')
     expect(countOf(service, 'describe-setting')).toBe(0)
@@ -340,7 +340,7 @@ describe('setting set --value', () => {
   it('refuses a value for a secret item, sends no write and prints no value', async () => {
     const service = await serve()
     await login(service)
-    const result = await cli(['setting', 'set', 'tool:Web', ITEM, '--value', `"${SENTINEL}"`])
+    const result = await cli(['setting', 'set', 'web-search:Exa', ITEM, '--value', `"${SENTINEL}"`])
     expect(result.code).toBe(2)
     expect(result.stderr).toBe(
       'omne setting set: a secret is read from the prompt, not from --value\n',
@@ -353,9 +353,9 @@ describe('setting set --value', () => {
 
 describe('the asset selector', () => {
   it.each([
-    ['tool:Web', WEB],
-    ['Web', { name: 'Web' }],
-    ['tool:Web:v2', { category: 'tool', name: 'Web:v2' }],
+    ['web-search:Exa', WEB],
+    ['Exa', { name: 'Exa' }],
+    ['web-search:Exa:v2', { category: 'web-search', name: 'Exa:v2' }],
   ])('%s is sent as %j', async (asset, expected) => {
     const service = await serve()
     await login(service)
@@ -378,7 +378,7 @@ describe('the asset selector', () => {
     expect(listed['scope']).toEqual({ kind: 'asset', asset: expected })
   })
 
-  it.each([':Web', 'tool:', ':', ''])('%j is a usage error and sends nothing', async asset => {
+  it.each([':Exa', 'tool:', ':', ''])('%j is a usage error and sends nothing', async asset => {
     const service = await serve()
     await login(service)
     const result = await cli(['setting', 'show', asset, ITEM])
@@ -392,7 +392,7 @@ describe('setting show', () => {
   it('prints the two layers of the item as two lines', async () => {
     const service = await serve()
     await login(service)
-    const result = await cli(['setting', 'show', 'Web', ITEM])
+    const result = await cli(['setting', 'show', 'Exa', ITEM])
     expect(result.code).toBe(0)
     expect(result.credentialReads).toBe(0)
     const sent = seenOf(service, 'describe-setting')
@@ -416,7 +416,7 @@ describe('setting show', () => {
       }),
     )
     await login(service)
-    const result = await cli(['setting', 'show', 'Web', ITEM])
+    const result = await cli(['setting', 'show', 'Exa', ITEM])
     expect(result.stdout).toBe(lines)
   })
 
@@ -428,7 +428,7 @@ describe('setting show', () => {
       }),
     )
     await login(service)
-    const result = await cli(['setting', 'show', 'Web', ITEM])
+    const result = await cli(['setting', 'show', 'Exa', ITEM])
     expect(result.code).toBe(0)
     expect(result.stdout).toBe('Not a secret setting (ordinary). Add --json to read it.\n')
   })
@@ -436,7 +436,7 @@ describe('setting show', () => {
   it('prints the result object with --json', async () => {
     const service = await serve()
     await login(service)
-    const result = await cli(['setting', 'show', 'Web', ITEM, '--json'])
+    const result = await cli(['setting', 'show', 'Exa', ITEM, '--json'])
     expect(result.code).toBe(0)
     expect(JSON.parse(result.stdout)).toEqual({
       result: 'response',
@@ -449,7 +449,7 @@ describe('setting show', () => {
   it('names a non-success outcome and exits by it', async () => {
     const service = await serve(answerFor('describe-setting', { outcome: 'not-visible', body: {} }))
     await login(service)
-    const result = await cli(['setting', 'show', 'Web', ITEM])
+    const result = await cli(['setting', 'show', 'Exa', ITEM])
     expect(result.code).toBe(3)
     expect(result.stdout).toBe('Result: not-visible\n')
     expect(result.stderr).toBe('')
@@ -462,7 +462,7 @@ describe('setting show', () => {
     const result = await cli([
       'setting',
       'show',
-      'Web',
+      'Exa',
       ITEM,
       '--server',
       `http://127.0.0.1:${port}`,
@@ -475,7 +475,7 @@ describe('setting show', () => {
   it('prints an uncertain result and exits 5 when the answer cannot be trusted', async () => {
     const service = await serve(answerFor('describe-setting', { outcome: 'unknown', body: {} }))
     await login(service)
-    const result = await cli(['setting', 'show', 'Web', ITEM])
+    const result = await cli(['setting', 'show', 'Exa', ITEM])
     expect(result.code).toBe(5)
     expect(result.stdout).toBe('Result: uncertain\n')
     expect(result.stderr).toBe('omne setting show: result uncertain\n')
@@ -493,7 +493,7 @@ describe('setting unset', () => {
     const body = bodyOf(outcome)
     const service = await serve(answerFor('clear-setting', { outcome, body }))
     await login(service)
-    const result = await cli(['setting', 'unset', 'Web', ITEM])
+    const result = await cli(['setting', 'unset', 'Exa', ITEM])
     expect(result.code).toBe(code)
     expect(JSON.parse(result.stdout)).toMatchObject({ outcome, body })
     const sent = seenOf(service, 'clear-setting')
@@ -517,7 +517,7 @@ describe('setting unset', () => {
       }),
     )
     await login(service)
-    await cli(['setting', 'unset', 'Web', ITEM])
+    await cli(['setting', 'unset', 'Exa', ITEM])
     expect(seenOf(service, 'clear-setting')?.body).toMatchObject({ expectedRevision: '17' })
   })
 })
@@ -542,7 +542,7 @@ describe('setting list', () => {
       expect.objectContaining({ owner: WEB_OWNER, item: ITEM, kind: 'secret' }),
     )
     expect(printed.body.completeness).toBe('complete')
-    const one = await cli(['setting', 'list', 'tool:Web'])
+    const one = await cli(['setting', 'list', 'web-search:Exa'])
     expect(one.code).toBe(0)
     expect(seenOf(service, 'list-settings')?.body).toMatchObject({
       scope: { kind: 'asset', asset: WEB },
@@ -653,17 +653,17 @@ describe('usage errors', () => {
     const sentBefore = service.seen.length
     for (const [args, message] of [
       [['setting', 'set'], 'omne setting set: missing <asset>\nRun omne --help for usage.\n'],
-      [['setting', 'set', 'Web'], 'omne setting set: missing <item>\nRun omne --help for usage.\n'],
+      [['setting', 'set', 'Exa'], 'omne setting set: missing <item>\nRun omne --help for usage.\n'],
       [
-        ['setting', 'show', 'Web'],
+        ['setting', 'show', 'Exa'],
         'omne setting show: missing <item>\nRun omne --help for usage.\n',
       ],
       [['setting', 'unset'], 'omne setting unset: missing <asset>\nRun omne --help for usage.\n'],
-      [['setting', 'show', 'Web', ITEM, 'more'], commandUnrecognized('setting show')],
-      [['setting', 'unset', 'Web', ITEM, 'more'], commandUnrecognized('setting unset')],
-      [['setting', 'list', 'Web', ITEM], commandUnrecognized('setting list')],
+      [['setting', 'show', 'Exa', ITEM, 'more'], commandUnrecognized('setting show')],
+      [['setting', 'unset', 'Exa', ITEM, 'more'], commandUnrecognized('setting unset')],
+      [['setting', 'list', 'Exa', ITEM], commandUnrecognized('setting list')],
       [['setting', 'list', '--json'], commandUnrecognized('setting list')],
-      [['setting', 'show', 'Web', ITEM, '--server'], commandUnrecognized('setting show')],
+      [['setting', 'show', 'Exa', ITEM, '--server'], commandUnrecognized('setting show')],
     ] as const) {
       const result = await cli(args)
       expect(result.code, args.join(' ')).toBe(2)
@@ -676,7 +676,7 @@ describe('usage errors', () => {
   it('options may stand between the words', async () => {
     const service = await serve()
     await login(service)
-    const result = await cli(['setting', 'show', '--server', service.origin, 'Web', ITEM])
+    const result = await cli(['setting', 'show', '--server', service.origin, 'Exa', ITEM])
     expect(result.code).toBe(0)
     expect(seenOf(service, 'describe-setting')?.body).toMatchObject({
       owner: NAMED_WEB,
@@ -702,7 +702,7 @@ describe('the built bin', () => {
       stdin: 'pw-not-the-secret\n',
     })
     expect(logged.status).toBe(0)
-    const result = await runCliAsync(sandbox, ['setting', 'set', 'Web', ITEM], {
+    const result = await runCliAsync(sandbox, ['setting', 'set', 'Exa', ITEM], {
       omneHome: home,
       omneServer: service.origin,
       stdin: `${SENTINEL}\n`,

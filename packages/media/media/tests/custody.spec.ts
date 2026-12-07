@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { ProcessCrashed } from '@omne-harness/media-contract/testing'
-import { T1, digestOf, failureOf, holder, ok, pdf, png, tenantText, world } from './world.ts'
+import {
+  T1,
+  MP4,
+  digestOf,
+  failureOf,
+  holder,
+  mp3,
+  ok,
+  pdf,
+  png,
+  tenantText,
+  world,
+} from './world.ts'
 
 const IMAGE = png(4, 3, 7)
 async function* chunks(bytes: Uint8Array, size = 5): AsyncIterable<Uint8Array> {
@@ -68,6 +80,37 @@ describe('a product a referrer puts', () => {
     expect(await w.liveKeys()).toEqual([product.ref.key])
   })
 
+  it('takes a video and puts it in a file block', async () => {
+    const w = world()
+    const video = ok(
+      await w.media.custody.put({
+        tenant: T1,
+        mediaType: 'video/mp4',
+        bytes: chunks(MP4),
+        holder: holder('call-v'),
+      }),
+    )
+    expect(video.facts).toEqual({ kind: 'file' })
+  })
+
+  it('takes an mp3 and puts it in a voice block with its length', async () => {
+    const w = world({ maxBytes: { image: 64, voice: 65_536, video: 64, file: 64 } })
+    const voice = ok(
+      await w.media.custody.put({
+        tenant: T1,
+        mediaType: 'audio/mpeg',
+        bytes: chunks(mp3()),
+        holder: holder('call-s'),
+      }),
+    )
+    expect(voice.facts).toEqual({
+      kind: 'voice',
+      durationMs: 1000,
+      sampleRate: 44_100,
+      channels: 2,
+    })
+  })
+
   it('over the limit, of an unknown type or of another type than declared is refused and leaves nothing', async () => {
     const w = world()
     const put = (mediaType: string, bytes: Uint8Array) =>
@@ -75,7 +118,8 @@ describe('a product a referrer puts', () => {
     expect(await put('application/pdf', pdf('x'.repeat(80)))).toEqual({
       failure: { kind: 'too-large', limit: 64 },
     })
-    expect(failureOf(await put('video/mp4', IMAGE))).toBe('unsupported-type')
+    expect(failureOf(await put('audio/ogg', IMAGE))).toBe('unsupported-type')
+    expect(failureOf(await put('video/mp4', IMAGE))).toBe('type-mismatch')
     expect(failureOf(await put('image/png', pdf('text')))).toBe('type-mismatch')
     expect(failureOf(await put('image/png', png(201, 1)))).toBe('over-budget')
     expect(await w.liveKeys()).toEqual([])
@@ -386,4 +430,46 @@ describe('a crash of the process (C8)', () => {
     })
     expect(await w.liveKeys()).toEqual([])
   })
+})
+
+it('holds published UTF-8 files and opaque bytes without changing their content', async () => {
+  for (const [mediaType, bytes] of [
+    ['text/markdown', new TextEncoder().encode('# Report')],
+    ['text/html', new TextEncoder().encode('<h1>Report</h1>')],
+    ['application/octet-stream', new Uint8Array([0, 255, 1])],
+  ] as const) {
+    const w = world()
+    const put = ok(
+      await w.media.custody.put({
+        tenant: T1,
+        mediaType,
+        bytes: chunks(bytes),
+        holder: holder('published'),
+      }),
+    )
+    expect(put.facts).toEqual({ kind: 'file' })
+    expect(
+      ok(await w.media.variants.open({ tenant: T1, ref: put.ref, target: null })).bytes,
+    ).toEqual(bytes)
+    expect(ok(await w.media.custody.describe({ tenant: T1, ref: put.ref })).state).toBe('held')
+  }
+})
+
+it('refuses malformed UTF-8 and invalid JSON before publishing', async () => {
+  const w = world()
+  for (const [mediaType, bytes] of [
+    ['text/markdown', new Uint8Array([255])],
+    ['application/json', new TextEncoder().encode('{broken')],
+  ] as const)
+    expect(
+      failureOf(
+        await w.media.custody.put({
+          tenant: T1,
+          mediaType,
+          bytes: chunks(bytes),
+          holder: holder('published'),
+        }),
+      ),
+    ).toBe('type-mismatch')
+  expect(await w.liveKeys()).toEqual([])
 })

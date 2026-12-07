@@ -23,6 +23,7 @@ import {
   type AgentReceivedRecords,
   type AgentRegistrationId,
   type CurrentConditions,
+  type RunCancels,
   type CompactionInputStore,
   type ContextCompaction,
   type DecisionCards,
@@ -33,7 +34,7 @@ import {
   type ToolReceptionTargets,
   type AgentLoopJournal,
   type LoopDefinitions,
-  type LoopPrograms,
+  type LoopGraphs,
   type LoopSelection,
   type ModelSelection,
   type NestedActionAdmission,
@@ -68,26 +69,17 @@ export abstract class AgentJournalService<P> extends Service implements AgentJou
   constructor(ctx: Context) {
     super(ctx, AgentJournalService.provide)
   }
-  abstract readonly open: AgentJournal<P>['open']
   abstract readonly attach: AgentJournal<P>['attach']
   abstract readonly detach: AgentJournal<P>['detach']
-  abstract readonly commit: AgentJournal<P>['commit']
   abstract readonly submit: AgentJournal<P>['submit']
   abstract readonly control: AgentJournal<P>['control']
   abstract readonly acknowledge: AgentJournal<P>['acknowledge']
   abstract readonly recordResult: AgentJournal<P>['recordResult']
   abstract readonly recordControl: AgentJournal<P>['recordControl']
-  abstract readonly recordHandoff: AgentJournal<P>['recordHandoff']
-  abstract readonly prepareFinish: AgentJournal<P>['prepareFinish']
-  abstract readonly tryFinish: AgentJournal<P>['tryFinish']
-  abstract readonly commitSettlement: AgentJournal<P>['commitSettlement']
-  abstract readonly recordTerminalObservation: AgentJournal<P>['recordTerminalObservation']
-  abstract readonly load: AgentJournal<P>['load']
   abstract readonly inputs: AgentJournal<P>['inputs']
-  abstract readonly readReplyAdmissions: AgentJournal<P>['readReplyAdmissions']
+  abstract readonly reach: AgentJournal<P>['reach']
   abstract readonly query: AgentJournal<P>['query']
   abstract readonly inputAcceptance: AgentJournal<P>['inputAcceptance']
-  abstract readonly readFinish?: NonNullable<AgentJournal<P>['readFinish']>
   abstract readonly output: AgentJournal<P>['output']
   abstract readonly capabilities: AgentJournal<P>['capabilities']
 }
@@ -142,18 +134,19 @@ export abstract class LoopDefinitionsService<P> extends Service implements LoopD
     super(ctx, LoopDefinitionsService.provide)
   }
   abstract readonly resolve: LoopDefinitions<P>['resolve']
+  abstract readonly facts: LoopDefinitions<P>['facts']
 }
 export const agentLoopDefinitionsKey = LoopDefinitionsService.provide
 
 /** @owner packages/agent/agent-cordis-contract */
-export abstract class LoopProgramsService<P> extends Service implements LoopPrograms<P> {
-  static readonly provide = 'agentLoopPrograms'
+export abstract class LoopGraphsService<P> extends Service implements LoopGraphs<P> {
+  static readonly provide = 'agentLoopGraphs'
   constructor(ctx: Context) {
-    super(ctx, LoopProgramsService.provide)
+    super(ctx, LoopGraphsService.provide)
   }
-  abstract readonly run: LoopPrograms<P>['run']
+  abstract readonly read: LoopGraphs<P>['read']
 }
-export const agentLoopProgramsKey = LoopProgramsService.provide
+export const agentLoopGraphsKey = LoopGraphsService.provide
 
 /** @owner packages/agent/agent-cordis-contract */
 export abstract class ActionAdmissionService<P> extends Service implements ActionAdmission<P> {
@@ -211,7 +204,6 @@ export abstract class AgentAdoptionsService<P> extends Service implements AgentA
     super(ctx, AgentAdoptionsService.provide)
   }
   abstract readonly resolve: AgentAdoptions<P>['resolve']
-  abstract readonly handover: AgentAdoptions<P>['handover']
 }
 export const agentAdoptionsKey = AgentAdoptionsService.provide
 
@@ -224,6 +216,16 @@ export abstract class CurrentConditionsService<P> extends Service implements Cur
   abstract readonly read: CurrentConditions<P>['read']
 }
 export const agentConditionsKey = CurrentConditionsService.provide
+
+/** @owner packages/agent/agent-cordis-contract */
+export abstract class RunCancelsService<P> extends Service implements RunCancels<P> {
+  static readonly provide = 'agentRunCancels'
+  constructor(ctx: Context) {
+    super(ctx, RunCancelsService.provide)
+  }
+  abstract readonly request: RunCancels<P>['request']
+}
+export const agentRunCancelsKey = RunCancelsService.provide
 
 /** @owner packages/agent/agent-cordis-contract */
 export abstract class RequestPreparationService<P>
@@ -341,7 +343,6 @@ export abstract class AgentExecutionRecoveryService<P>
     super(ctx, AgentExecutionRecoveryService.provide)
   }
   abstract readonly query: AgentExecutionRecovery<P>['query']
-  abstract readonly load: AgentExecutionRecovery<P>['load']
   abstract readonly status: AgentExecutionRecovery<P>['status']
   abstract readonly reconcile: AgentExecutionRecovery<P>['reconcile']
   abstract readonly detach: AgentExecutionRecovery<P>['detach']
@@ -901,13 +902,14 @@ declare module '@deepseek-ai/cordis' {
     agentModelSelection: ModelSelectionService<unknown>
     agentLoopSelection: LoopSelectionService<unknown>
     agentLoopDefinitions: LoopDefinitionsService<unknown>
-    agentLoopPrograms: LoopProgramsService<unknown>
+    agentLoopGraphs: LoopGraphsService<unknown>
     agentActionAdmission: ActionAdmissionService<unknown>
     agentDecisionCards: DecisionCardsService<unknown>
     agentMessageHandoff: MessageHandoffService<unknown>
     agentExtensions: ExtensionImplementationsService<unknown>
     agentAdoptions: AgentAdoptionsService<unknown>
     agentConditions: CurrentConditionsService<unknown>
+    agentRunCancels: RunCancelsService<unknown>
     agentRequests: RequestPreparationService<unknown>
     agentCompaction: ContextCompactionService<unknown>
     agentCompactionInputs: CompactionInputStoreService<unknown>

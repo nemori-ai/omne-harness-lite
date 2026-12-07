@@ -62,6 +62,15 @@ function rowSchema(allowlist: readonly string[]) {
   })
 }
 
+const absolutePath = z.string().refine(isAbsolute, 'expected an absolute path')
+
+/** An external row: its implementation comes from the version directory the operator names. */
+const directoryRowSchema = z.strictObject({
+  id: rowIdSchema,
+  directory: absolutePath,
+  config: dataSchema,
+})
+
 export function distributionSchema(allowlist: readonly string[]) {
   return z.strictObject({ rows: z.array(rowSchema(allowlist)) }).superRefine((value, ctx) => {
     const seen = new Set<string>()
@@ -88,13 +97,11 @@ export function operatorSchema(allowlist: readonly string[]) {
         z.strictObject({
           kind: z.literal('insert'),
           after: rowIdSchema,
-          row: rowSchema(allowlist),
+          row: z.union([rowSchema(allowlist), directoryRowSchema]),
         }),
       ]),
     ),
     /** The version directories this deployment takes without a publisher's signature. */
-    versionDirectories: z
-      .array(z.string().refine(isAbsolute, 'expected an absolute path'))
-      .optional(),
+    versionDirectories: z.array(absolutePath).optional(),
   })
 }

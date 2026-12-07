@@ -21,7 +21,7 @@ export const mediaTrayChip = definePart({
 export const mediaTrayAttach = definePart({
   name: 'media.tray.attach',
   label: '加附件',
-  summary: '选图片、语音或 PDF',
+  summary: '选择会话附件',
   within: 'media.tray',
   depths: ['tokens', 'style'],
   when: '打开一段会话时',

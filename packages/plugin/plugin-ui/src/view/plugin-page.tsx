@@ -1,38 +1,59 @@
 import {
   BackIcon,
   Button,
+  Disclosure,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   EmptyState,
+  FactList,
+  FactRow,
+  GlideMenu,
   IconButton,
   ImpactPanel,
   InlineNotice,
   ListReadingRow,
   LoadingState,
   MoreIcon,
+  NoticeLine,
+  OpenIcon,
   ReadingDocument,
   ReadingToolbar,
   StatusPill,
   Switch,
+  ResourceIcon,
 } from '@omne-harness/ui-kit'
-import { memberName } from '@omne-harness/plugin-protocol'
-import { useCallback, useEffect, useState, useSyncExternalStore, type JSX } from 'react'
+import { BACK_IN_EFFECT, memberName, rivalIn } from '@omne-harness/plugin-protocol'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type JSX,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import type {
   DeclaredSettings,
   PlacedMember,
   PluginEffect,
   PluginEntry,
   PluginGovernance,
+  PluginNotice,
   PluginView,
   PublisherView,
   TakenBack,
 } from './plugin-port.ts'
 import type { KeptDataFace } from './kept-data.ts'
 import { ClearPanel, KeptSection, useKept } from './kept-section.tsx'
+import { causeOf, standingWords } from './standing-words.ts'
 
 export const PLUGIN_CATEGORY = 'plugin'
+
+export const PLUGIN_TITLE = '插件'
 
 type Go = (category: string, name: string) => void
 
@@ -66,7 +87,11 @@ export function PluginPage({
   return <PluginBody view={view} declared={declared} pointAt={pointAt} go={go} data={data} />
 }
 
-type Declared = (name: string) => DeclaredSettings
+export type Declared = (name: string) => DeclaredSettings
+
+export type Kind = Readonly<{ category: string; title: string }>
+
+const PLUGIN_KIND: Kind = { category: PLUGIN_CATEGORY, title: PLUGIN_TITLE }
 
 type BodyProps = Readonly<{
   view: PluginView
@@ -79,6 +104,8 @@ type BodyProps = Readonly<{
 function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Element {
   const snapshot = useSyncExternalStore(view.subscribe, view.getSnapshot)
   const [shown, setShown] = useState<string | null>(pointAt ?? null)
+  const list = useRef<HTMLUListElement>(null)
+  const returnTo = useRef<string | null>(null)
   useEffect(() => {
     if (pointAt !== undefined) setShown(pointAt)
   }, [pointAt])
@@ -87,45 +114,87 @@ function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Eleme
     view.openAsset(shown)
     return () => view.closeAsset(shown)
   }, [view, shown])
-  if (snapshot.kind === 'reading') return <LoadingState label="正在读取 Plugin……" />
-  if (snapshot.kind === 'unreadable')
-    return <Notice text={snapshot.notice.text} retry={view.read} />
-  const { assets } = snapshot
-  if (assets.kind === 'reading') return <LoadingState label="正在读取 Plugin……" />
-  if (assets.kind === 'unreadable') return <Notice text={assets.notice.text} retry={view.read} />
-  const entry = shown === null ? undefined : assets.entries.find(each => each.row.name === shown)
-  if (entry !== undefined)
-    return (
-      <PluginReading
-        entry={entry}
-        view={view}
-        declared={declared}
-        go={go}
-        data={data}
-        onBack={() => setShown(null)}
-      />
-    )
-  if (assets.entries.length === 0) return <EmptyState title="还没有 Plugin。" />
+  useEffect(() => {
+    const name = returnTo.current
+    if (shown !== null || name === null) return
+    returnTo.current = null
+    const rows = list.current?.querySelectorAll<HTMLElement>('[data-plugin-row]') ?? []
+    for (const row of rows) if (row.dataset['pluginRow'] === name) row.focus()
+  }, [shown])
+  const listed = snapshot.kind === 'read' ? snapshot.assets : snapshot
+  const gone =
+    shown !== null && 'entries' in listed && !listed.entries.some(each => each.row.name === shown)
+  useEffect(() => {
+    if (!gone) return
+    setShown(null)
+    list.current?.querySelector<HTMLElement>('[data-plugin-row]')?.focus()
+  }, [gone])
+  if (listed.kind === 'reading') return <LoadingState label={`正在读取${PLUGIN_TITLE}……`} />
+  if (listed.kind === 'unreadable') return <Notice notice={listed.notice} retry={view.read} />
+  const entry = shown === null ? undefined : listed.entries.find(each => each.row.name === shown)
+  const leave = (): void => {
+    returnTo.current = shown
+    setShown(null)
+  }
   return (
-    <ul className="plugin-view-list" aria-label="Plugin">
-      {assets.entries.map(({ row }) => (
-        <li key={row.name}>
-          <ListReadingRow
-            title={row.summary?.title ?? row.name}
-            {...(row.summary !== null && { facts: row.summary.description })}
-            {...(!row.enabled && { time: <StatusPill tone="neutral">已禁用</StatusPill> })}
-            onSelect={() => setShown(row.name)}
-          />
-        </li>
-      ))}
-    </ul>
+    <>
+      {listed.entries.length === 0 ? (
+        <EmptyState icon={ResourceIcon} title={NO_PLUGIN} hint={NO_PLUGIN_HINT} />
+      ) : (
+        <div hidden={entry !== undefined}>
+          <GlideMenu>
+            <ul ref={list} className="plugin-view-list" aria-label={PLUGIN_TITLE}>
+              {listed.entries.map(({ row }) => (
+                <li key={row.name}>
+                  <ListReadingRow
+                    data-plugin-row={row.name}
+                    data-asset-row={row.name}
+                    title={row.summary?.title ?? row.name}
+                    {...(row.summary !== null && { facts: row.summary.description })}
+                    {...(!row.enabled && {
+                      time: <StatusPill tone="neutral">已禁用</StatusPill>,
+                    })}
+                    onSelect={() => setShown(row.name)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </GlideMenu>
+        </div>
+      )}
+      {entry !== undefined && (
+        <PluginReading
+          key={entry.row.name}
+          kind={PLUGIN_KIND}
+          entry={entry}
+          view={view}
+          declared={declared}
+          go={go}
+          data={data}
+          onBack={leave}
+        />
+      )}
+    </>
   )
 }
 
-function Notice({ text, retry }: Readonly<{ text: string; retry: () => void }>): JSX.Element {
+const NO_PLUGIN = `装上的${PLUGIN_TITLE}会列在这里。`
+const NO_PLUGIN_HINT = '在会话里让 agent 写一份并发布，或按「新建」上传一个目录。'
+const TONE = { refused: 'danger', unavailable: 'caution', unknown: 'unknown' } as const
+
+const toneOf = (kind: string) => (kind in TONE ? TONE[kind as keyof typeof TONE] : 'caution')
+
+function Notice({
+  notice,
+  retry,
+}: Readonly<{ notice: PluginNotice; retry: () => void }>): JSX.Element {
   return (
-    <InlineNotice tone="caution" role="alert" action={{ label: '重试', onClick: retry }}>
-      <p>{text}</p>
+    <InlineNotice
+      tone={toneOf(notice.kind)}
+      role={notice.kind === 'unknown' ? 'status' : 'alert'}
+      action={{ label: '重试', onClick: retry }}
+    >
+      <p>{notice.text}</p>
     </InlineNotice>
   )
 }
@@ -139,11 +208,19 @@ const GROUPS = [
   },
 ] as const
 
-/** The standing a place has, in the words the page uses; one it does not know is shown as it came. */
+/** The standing a place has, in the words the page uses; one it does not know reads as not known. */
 const STANDING: Readonly<Record<string, string>> = {
   'not in effect': '没有生效',
   'not known': '还不知道',
   conflict: '撞键',
+}
+
+const standingOf = (standing: string): string => STANDING[standing] ?? '还不知道'
+
+const unshownWords = ({ standing, says }: PlacedMember): string | undefined => {
+  const words = [standing in STANDING ? '' : standing, standingWords(says) === null ? says : '']
+  const left = words.filter(word => word !== '').join(' · ')
+  return left === '' ? undefined : left
 }
 
 /** What the page can tell of what the plugin brought: still being read the first time, or told (nothing when it cannot tell). */
@@ -151,12 +228,15 @@ type Told =
   | Readonly<{ kind: 'reading' }>
   | Readonly<{ kind: 'told'; effect: PluginEffect | undefined }>
 
-const publishedBy = (publisher: PublisherView): string =>
-  publisher.kind === 'person'
-    ? '由人发布'
-    : publisher.kind === 'agent'
-      ? `由会话 ${publisher.session} 里的 agent 发布`
-      : '不知道是谁发布的'
+const publishedBy = (publisher: PublisherView): string | null =>
+  publisher.kind === 'person' ? '由人发布' : publisher.kind === 'agent' ? '由 agent 发布' : null
+
+function PublishedBy({
+  publisher,
+}: Readonly<{ publisher: PublisherView | undefined }>): JSX.Element | null {
+  const by = publisher === undefined ? null : publishedBy(publisher)
+  return by === null ? null : <p className="plugin-view-description">{by}</p>
+}
 
 const toldOf = ({ detail }: PluginEntry): Told => {
   if (detail === null || (detail.kind === 'reading' && detail.shown === undefined))
@@ -166,6 +246,59 @@ const toldOf = ({ detail }: PluginEntry): Told => {
 }
 
 type Asking = 'enable' | 'disable' | 'remove' | null
+
+type Asked = Readonly<{
+  kind: Exclude<Asking, null>
+  reading: boolean
+  brings: readonly PlacedMember[]
+  reaches: readonly string[] | undefined
+  takenBack: readonly TakenBack[] | null
+  lead: string | null
+  kept: string | undefined
+}>
+
+type DisableSays = Readonly<{ quiet: boolean; lead: string | null; kept: string }>
+
+function disableSays(
+  effect: PluginEffect | undefined,
+  worn: boolean | undefined,
+  ownsSettings: boolean,
+): DisableSays {
+  const forAgent = effect?.places.some(place => place.category !== null) === true
+  const others = effect?.disable?.some(line => line.of !== null) === true
+  return {
+    quiet: worn === false && effect !== undefined && !forAgent && !others,
+    lead: worn === true ? '正穿着这一套：关掉后界面回到自带的样子。' : null,
+    kept: `${ownsSettings ? '它的设置与权限。' : ''}再启用时原样回来。${forAgent ? '正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。' : ''}`,
+  }
+}
+
+function useAsked(told: Told, worn: boolean | undefined, ownsSettings: boolean) {
+  const effect = told.kind === 'told' ? told.effect : undefined
+  const reading = told.kind === 'reading'
+  const brings = effect?.places.filter(place => place.code === true) ?? []
+  const disable = disableSays(effect, worn, ownsSettings)
+  const [asking, setAsking] = useState<Asking>(null)
+  const [held, setHeld] = useState<Asked | null>(null)
+  const takenBack = asking === null || asking === 'enable' ? null : (effect?.[asking] ?? null)
+  const asked: Asked | null =
+    asking === null
+      ? held
+      : {
+          kind: asking,
+          reading,
+          brings,
+          reaches: effect?.reaches,
+          takenBack,
+          lead: asking === 'disable' ? disable.lead : null,
+          kept: asking === 'disable' ? disable.kept : KEPT[asking],
+        }
+  const settle = (): void => {
+    setHeld(asked)
+    setAsking(null)
+  }
+  return { asking, asked, setAsking, settle, brings, quiet: disable.quiet }
+}
 
 /** The rows of the settings one plugin declared, read while its page is open; none while they are read. */
 function useDeclared(declared: Declared, name: string) {
@@ -190,36 +323,68 @@ const NO_SUBSCRIBE = () => () => undefined
 const READING_DECLARED = { kind: 'reading' } as const
 const NOTHING_READ = () => READING_DECLARED
 
-type ReadingProps = Readonly<{
+export type ReadingProps = Readonly<{
+  kind: Kind
+  facts?: ReactNode
   entry: PluginEntry
   view: PluginView
   declared: Declared
   go: Go
   data: KeptDataFace | undefined
   onBack: () => void
+  worn?: boolean | undefined
 }>
 
-function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps): JSX.Element {
+export function PluginReading({
+  kind,
+  facts,
+  worn,
+  entry,
+  view,
+  declared,
+  go,
+  data,
+  onBack,
+}: ReadingProps): JSX.Element {
   const { row, settings, action } = entry
   const own = useDeclared(declared, row.name)
-  const OwnRow = own.Row
+  const nothingToSet = settings.length === 0 && own.keys.length === 0
   const kept = useKept(data, row.name)
   const [clearing, setClearing] = useState(false)
   const title = row.summary?.title ?? row.name
   const told = toldOf(entry)
   const effect = told.kind === 'told' ? told.effect : undefined
-  const [asking, setAsking] = useState<Asking>(null)
+  const { asking, asked, setAsking, settle, brings, quiet } = useAsked(told, worn, !nothingToSet)
   const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
-  const troubled = row.enabled && effect?.places.some(place => place.standing !== 'in effect')
-  const takenBack = asking === null || asking === 'enable' ? null : (effect?.[asking] ?? null)
-  const brings = effect?.places.filter(place => place.code === true) ?? []
+  const troubled =
+    row.enabled &&
+    effect?.places.some(place => place.standing !== 'in effect' && place.standing !== 'not known')
   const Row = view.Row
+  const pressed = action.kind === 'submitting' || action.kind === 'unknown' ? action.sent : null
+  const busy = pressed !== null
+  const heading = useRef<HTMLHeadingElement>(null)
+  const switchId = useId()
+  const toggle = useRef<HTMLButtonElement>(null)
+  const more = useRef<HTMLButtonElement>(null)
+  const askedFrom = useRef<HTMLElement | null>(null)
+  const ask = (kind: Exclude<Asking, null>): void => {
+    if (busy) return
+    askedFrom.current = kind === 'remove' ? more.current : toggle.current
+    setAsking(kind)
+  }
+  useEffect(() => heading.current?.focus(), [])
+  const leave = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return
+    event.preventDefault()
+    onBack()
+  }
   return (
-    <section aria-label={title}>
+    <section className="plugin-view-reading" aria-label={title} onKeyDown={leave}>
       <ReadingToolbar
         name={
           <>
-            Plugin<span aria-hidden="true"> › </span>
+            {kind.title}
+            <span aria-hidden="true"> › </span>
             {title}
           </>
         }
@@ -229,84 +394,69 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
           </IconButton>
         }
       >
-        <span className="plugin-view-standing">{row.enabled ? '启用着' : '已禁用'}</span>
+        <label htmlFor={switchId} className="plugin-view-standing">
+          启用
+        </label>
         <Switch
+          id={switchId}
+          ref={toggle}
           checked={row.enabled}
           aria-label={`启用「${title}」`}
+          aria-busy={pressed !== null && pressed.request.kind !== 'remove'}
           onCheckedChange={on => {
-            if (!on) setAsking('disable')
-            else if (told.kind === 'reading' || brings.length > 0) setAsking('enable')
+            if (busy) return
+            if (!on && quiet) view.setEnabled(row.name, false)
+            else if (!on) ask('disable')
+            else if (told.kind === 'reading' || brings.length > 0) ask('enable')
             else view.setEnabled(row.name, true)
           }}
         />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton label="更多">
+            <IconButton ref={more} label="更多" aria-busy={pressed?.request.kind === 'remove'}>
               <MoreIcon aria-hidden="true" />
             </IconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setClearing(true)}>删掉它存的东西…</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setAsking('remove')}>移除整份…</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => ask('remove')}>移除整份…</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </ReadingToolbar>
       <ReadingDocument>
-        <h2 className="plugin-view-title">{title}</h2>
+        <h2 ref={heading} className="plugin-view-title" tabIndex={-1} data-initial-focus="">
+          {title}
+        </h2>
         {row.summary !== null && (
           <p className="plugin-view-description">{row.summary.description}</p>
         )}
-        {publisher !== undefined && (
-          <p className="plugin-view-description">{publishedBy(publisher)}</p>
-        )}
-        {(action.kind === 'refused' || action.kind === 'unknown') && (
-          <InlineNotice tone="caution" role="alert">
-            <p>{action.notice.text}</p>
-          </InlineNotice>
-        )}
+        <PublishedBy publisher={publisher} />
+        <Reaches hosts={effect?.reaches} />
+        {facts}
+        <ActionLine action={action} confirm={() => view.confirmAsset(row.name)} />
         {troubled === true && (
           <InlineNotice tone="caution" role="status">
             <p>有一处没有生效，原因写在那一样下面。别的照常。</p>
           </InlineNotice>
         )}
-        <h3 className="plugin-view-section">它带来了什么</h3>
-        <p className="plugin-view-hint">
-          一起生效，一起收回，不能单独启用或禁用；要停一个工具，把这份 Plugin 的权限设成「不允许」。
-        </p>
-        {told.kind === 'reading' ? (
-          <LoadingState label="正在读取它带来的东西……" />
-        ) : effect === undefined ? (
-          <p className="plugin-view-hint">这一次说不出它带来了什么。</p>
-        ) : (
-          GROUPS.map(group => {
-            const members = effect.places.filter(group.holds)
-            return members.length === 0 ? null : (
-              <div key={group.title}>
-                <h4 className="plugin-view-group-title">{group.title}</h4>
-                <ul className="plugin-view-members">
-                  {members.map(member => (
-                    <Member
-                      key={`${member.point}\n${member.key}\n${member.id ?? ''}`}
-                      member={member}
-                      enabled={row.enabled}
-                      go={go}
-                    />
-                  ))}
-                </ul>
-              </div>
-            )
-          })
+        <h3 className="plugin-view-section">
+          {kind === PLUGIN_KIND ? '它带来了什么' : '它改的地方'}
+        </h3>
+        {kind === PLUGIN_KIND && (
+          <p className="plugin-view-hint">
+            一起生效，一起收回，不能单独启用或禁用；要停一个工具，把这份{PLUGIN_TITLE}
+            的权限设成「不允许」。
+          </p>
         )}
-        <h3 className="plugin-view-section">设置与权限</h3>
-        {settings.length === 0 && own.keys.length === 0 ? (
-          <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
-        ) : (
-          <>
-            {settings.map(setting => (
-              <Row key={setting.key} rowKey={setting.key} />
-            ))}
-            {OwnRow !== undefined && own.keys.map(key => <OwnRow key={key} rowKey={key} />)}
-          </>
+        <Brought told={told} enabled={row.enabled} go={go} />
+        {(kind === PLUGIN_KIND || !nothingToSet) && (
+          <SettingsSection
+            enabled={row.enabled}
+            nothingToSet={nothingToSet}
+            permissions={settings.filter(setting => setting.view.kind !== 'ordinary')}
+            Row={Row}
+            own={own}
+          />
         )}
         <KeptSection amount={kept.amount} />
       </ReadingDocument>
@@ -320,19 +470,93 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         onCleared={kept.reread}
       />
       <AskingPanel
-        asking={asking}
+        open={asking !== null}
+        asked={asked}
         title={title}
-        reading={told.kind === 'reading'}
-        brings={brings}
-        takenBack={takenBack}
-        close={() => setAsking(null)}
+        returnFocus={() => askedFrom.current}
+        close={settle}
         confirm={() => {
           if (asking === 'remove') view.remove(row.name)
           else view.setEnabled(row.name, asking === 'enable')
-          setAsking(null)
+          settle()
         }}
       />
     </section>
+  )
+}
+
+function ActionLine({
+  action,
+  confirm,
+}: Readonly<{ action: PluginEntry['action']; confirm: () => void }>): JSX.Element | null {
+  if (action.kind === 'refused') return <NoticeLine notice={action.notice} />
+  if (action.kind !== 'unknown') return null
+  const again = action.confirming ? undefined : { label: '再确认一次', onClick: confirm }
+  return <NoticeLine notice={action.notice} action={again} />
+}
+
+function SettingsSection({
+  enabled,
+  nothingToSet,
+  permissions,
+  Row,
+  own,
+}: Readonly<{
+  enabled: boolean
+  nothingToSet: boolean
+  permissions: PluginEntry['settings']
+  Row: PluginView['Row']
+  own: ReturnType<typeof useDeclared>
+}>): JSX.Element {
+  const OwnRow = own.Row
+  return (
+    <>
+      <h3 className="plugin-view-section">设置与权限</h3>
+      {!enabled ? (
+        <p className="plugin-view-hint">启用之后，它的设置与权限才生效，也在这里改。</p>
+      ) : nothingToSet ? (
+        <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
+      ) : (
+        <ul className="plugin-view-settings">
+          {permissions.map(setting => (
+            <Row key={setting.key} rowKey={setting.key} />
+          ))}
+          {OwnRow !== undefined && own.keys.map(key => <OwnRow key={key} rowKey={key} />)}
+        </ul>
+      )}
+    </>
+  )
+}
+
+function Brought({
+  told,
+  enabled,
+  go,
+}: Readonly<{ told: Told; enabled: boolean; go: Go }>): JSX.Element {
+  if (told.kind === 'reading') return <LoadingState label="正在读取它带来的东西……" />
+  const { effect } = told
+  if (effect === undefined) return <p className="plugin-view-hint">这一次说不出它带来了什么。</p>
+  return (
+    <>
+      {GROUPS.map(group => {
+        const members = effect.places.filter(group.holds)
+        return members.length === 0 ? null : (
+          <div key={group.title}>
+            <h4 className="plugin-view-group-title">{group.title}</h4>
+            <ul className="plugin-view-members">
+              {members.map(member => (
+                <Member
+                  key={`${member.point}\n${member.key}\n${member.id ?? ''}`}
+                  member={member}
+                  enabled={enabled}
+                  go={go}
+                />
+              ))}
+            </ul>
+          </div>
+        )
+      })}
+    </>
   )
 }
 
@@ -343,14 +567,31 @@ function Member({
   go,
 }: Readonly<{ member: PlacedMember; enabled: boolean; go: Go }>): JSX.Element {
   const { category } = member
+  const troubled = enabled && member.standing !== 'in effect'
+  const rival = troubled ? rivalIn(member.says) : undefined
+  const cause = troubled ? causeOf(member.says) : undefined
   return (
     <li className="plugin-view-member">
       <span>{memberName(member)}</span>
-      {enabled && member.standing !== 'in effect' && (
-        <span className="plugin-view-member-trouble">
-          <StatusPill tone="caution">{STANDING[member.standing] ?? member.standing}</StatusPill>{' '}
-          {member.says}
-        </span>
+      {troubled && (
+        <div className="plugin-view-member-trouble" title={unshownWords(member)}>
+          {member.standing === 'not known' ? null : (
+            <>
+              <StatusPill tone="caution">{standingOf(member.standing)}</StatusPill>{' '}
+            </>
+          )}
+          {standingWords(member.says)}
+          {rival !== undefined && (
+            <IconButton label={`去插件「${rival}」`} onClick={() => go(PLUGIN_CATEGORY, rival)}>
+              <OpenIcon aria-hidden="true" />
+            </IconButton>
+          )}
+          {cause !== undefined && (
+            <Disclosure label="详情">
+              <code className="plugin-view-cause">{cause}</code>
+            </Disclosure>
+          )}
+        </div>
       )}
       {category !== null && (
         <Button variant="link" onClick={() => go(category, member.key)}>
@@ -361,29 +602,29 @@ function Member({
   )
 }
 
-/** What enabling, disabling or removing would bring or take back, asked before it is done. */
+/** What enabling, disabling or removing would bring or take back, asked before it is done; while it closes, what it last asked. */
 function AskingPanel({
-  asking,
+  open,
+  asked,
   title,
-  reading,
-  brings,
-  takenBack,
+  returnFocus,
   close,
   confirm,
 }: Readonly<{
-  asking: Asking
+  open: boolean
+  asked: Asked | null
   title: string
-  reading: boolean
-  brings: readonly PlacedMember[]
-  takenBack: readonly TakenBack[] | null
+  returnFocus: () => HTMLElement | null
   close: () => void
   confirm: () => void
-}>): JSX.Element {
+}>): JSX.Element | null {
+  if (asked === null) return null
+  const { kind: asking, reading, brings, reaches, takenBack, lead, kept } = asked
   return (
     <ImpactPanel
-      open={asking !== null}
-      onOpenChange={open => {
-        if (!open) close()
+      open={open}
+      onOpenChange={next => {
+        if (!next) close()
       }}
       title={
         asking === 'enable'
@@ -398,26 +639,34 @@ function AskingPanel({
             label={asking === 'enable' ? '正在读取它会装上什么……' : '正在读取会收回什么……'}
           />
         ) : asking === 'enable' ? (
-          <CodeList places={brings} />
+          <>
+            <CodeList places={brings} />
+            <Reaches hosts={reaches} />
+          </>
         ) : (
-          <TakenBackList lines={takenBack} />
+          <>
+            {lead !== null && <p>{lead}</p>}
+            <TakenBackList lines={takenBack} />
+          </>
         )
       }
-      kept={
-        asking === 'disable'
-          ? '它的设置与权限。再启用时原样回来。正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。'
-          : undefined
-      }
+      kept={kept}
       confirmLabel={
         asking === 'enable' ? '启用整份' : asking === 'remove' ? '移除整份' : '禁用整份'
       }
       cancelLabel={asking === 'enable' ? '不启用' : asking === 'remove' ? '不移除' : '不禁用'}
       tone={asking === 'remove' ? 'danger' : 'default'}
       confirmDisabled={reading}
+      returnFocus={returnFocus}
       onConfirm={confirm}
     />
   )
 }
+
+const KEPT = {
+  enable: undefined,
+  remove: '不会保留：它的设置与权限随之退出；移除不能撤销。',
+} as const
 
 function CodeList({ places }: Readonly<{ places: readonly PlacedMember[] }>): JSX.Element {
   if (places.length === 0) return <p>它只带数据，没有会运行的代码。</p>
@@ -432,16 +681,51 @@ function CodeList({ places }: Readonly<{ places: readonly PlacedMember[] }>): JS
   )
 }
 
+function Reaches({
+  hosts,
+}: Readonly<{ hosts: readonly string[] | undefined }>): JSX.Element | null {
+  if (hosts === undefined || hosts.length === 0) return null
+  return (
+    <FactList>
+      <FactRow term="会连">
+        <ul className="plugin-view-hosts">
+          {hosts.map(host => (
+            <li key={host}>{host}</li>
+          ))}
+        </ul>
+      </FactRow>
+    </FactList>
+  )
+}
+
 function TakenBackList({ lines }: Readonly<{ lines: readonly TakenBack[] | null }>): JSX.Element {
   if (lines === null) return <p>这一次说不出会收回什么。</p>
   if (lines.length === 0) return <p>没有要收回的。</p>
+  const own = lines.filter(line => line.of === null)
+  const others = lines.filter(line => line.of !== null)
+  const keyOf = (line: TakenBack): string =>
+    `${line.of ?? ''}\n${line.point}\n${line.key}\n${line.id ?? ''}`
   return (
-    <ul className="plugin-view-taken-back">
-      {lines.map(line => (
-        <li key={`${line.of ?? ''}\n${line.point}\n${line.key}\n${line.id ?? ''}`}>
-          {memberName(line)}
-        </li>
-      ))}
-    </ul>
+    <>
+      {own.length > 0 && (
+        <ul className="plugin-view-taken-back" aria-label="收回">
+          {own.map(line => (
+            <li key={keyOf(line)}>{memberName(line)}</li>
+          ))}
+        </ul>
+      )}
+      {others.length > 0 && (
+        <ul className="plugin-view-taken-back" aria-label="别的插件">
+          {others.map(line => (
+            <li key={keyOf(line)}>
+              插件「{line.of}」的{memberName(line)}
+              {line.says === BACK_IN_EFFECT
+                ? '重新生效'
+                : '等着：它的点随这一份一起走，回来后再放上'}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }

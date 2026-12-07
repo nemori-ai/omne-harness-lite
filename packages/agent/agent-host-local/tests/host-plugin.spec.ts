@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createAgentRuntime } from '@omne-harness/agent'
+import { createLoopRuntime } from '@omne-harness/agent'
 import { agentHostConfig } from '../src/host-config.ts'
 import { createAgentHostPluginOver } from '../src/testing.ts'
 import {
@@ -58,8 +58,9 @@ describe('loading', () => {
     ['an unknown coordination mode', { ...hostConfig, coordination: 'shared' }],
     ['a joint commit kind twice', { ...hostConfig, jointCommits: ['message', 'message'] }],
     ['a loop guard policy without a digest', { ...hostConfig, loopGuardPolicy: { owner: 'a' } }],
-    ['a step limit of zero', { ...hostConfig, maxRunSteps: 0 }],
-    ['a step limit that is not a whole number', { ...hostConfig, maxRunSteps: 2.5 }],
+    ['a call limit of zero', { ...hostConfig, maxLoopCalls: 0 }],
+    ['a call limit that is not a whole number', { ...hostConfig, maxLoopCalls: 2.5 }],
+    ['the removed step limit', { ...hostConfig, maxRunSteps: 50 }],
     [
       'the removed model retry policy',
       { ...hostConfig, modelRetry: { maxAttempts: 1, maxElapsedMs: 0, delaysMs: [0], jitter: 0 } },
@@ -82,12 +83,12 @@ describe('loading', () => {
   })
 })
 
-describe('the step limit of an execution', () => {
+describe('the call limit of an execution', () => {
   async function limitSeen(config: unknown): Promise<unknown> {
     const seen: unknown[] = []
-    const plugin = createAgentHostPluginOver((dependencies, options) => {
-      seen.push(options.configuration.maxRunSteps)
-      return createAgentRuntime(dependencies, options)
+    const plugin = createAgentHostPluginOver(async (dependencies, options, reports) => {
+      seen.push(options.configuration.maxLoopCalls)
+      return createLoopRuntime(dependencies, options, reports)
     })
     const host = await world({ plugin, config })
     await host.host
@@ -97,12 +98,12 @@ describe('the step limit of an execution', () => {
     return seen[0]
   }
 
-  it('hands the configured maxRunSteps to the Agent factory', async () => {
-    expect(await limitSeen({ ...hostConfig, maxRunSteps: 7 })).toBe(7)
+  it('hands the configured maxLoopCalls to the Agent factory', async () => {
+    expect(await limitSeen({ ...hostConfig, maxLoopCalls: 7 })).toBe(7)
   })
 
-  it('negative control: without maxRunSteps the host gives none, and the factory default holds', async () => {
-    expect('maxRunSteps' in hostConfig).toBe(false)
+  it('negative control: without maxLoopCalls the host gives none, and the factory default holds', async () => {
+    expect('maxLoopCalls' in hostConfig).toBe(false)
     expect(await limitSeen(hostConfig)).toBeUndefined()
   })
 })

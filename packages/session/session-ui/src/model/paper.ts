@@ -23,6 +23,7 @@ export type PaperElementSubject = Readonly<{ reference: PaperReference; frame: P
 export type PaperPickerSubject = Readonly<{
   query: string
   pick: (reference: PaperReference) => void
+  onSheet: (reference: PaperReference) => boolean
 }>
 
 export type ArchivedScan =
@@ -92,7 +93,7 @@ export function paperRow(
   }
 }
 
-const latestFirst = (left: ListedSession, right: ListedSession): number => {
+export const latestFirst = (left: ListedSession, right: ListedSession): number => {
   if (left.lastActivityAt === null || right.lastActivityAt === null)
     return (left.lastActivityAt === null ? 1 : 0) - (right.lastActivityAt === null ? 1 : 0)
   return compareInstants(right.lastActivityAt, left.lastActivityAt)
@@ -129,6 +130,11 @@ export class ArchivedDirectory {
   }
 
   read = (tenant: string): ArchivedScan | undefined => this.#scans.get(tenant)
+
+  has = (tenant: string, session: string): boolean => {
+    const scan = this.#scans.get(tenant)
+    return scan?.kind === 'read' && scan.rows.has(session)
+  }
 
   subscribe(tenant: string, listener: () => void): () => void {
     const listeners = this.#listeners.get(tenant) ?? new Set()

@@ -1,0 +1,247 @@
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { fail, succeed } from '@omne-harness/operation-result'
+import type {
+  CommandTable,
+  ToolCommandBackground,
+  ToolGate,
+  ToolProgramAccess,
+} from '@omne-harness/tool-contract'
+import { z } from 'zod'
+import {
+  commandGuide,
+  defineCommandTool,
+  type CheckpointedToolExecutor,
+  defineToolOperation,
+  describedAdoption,
+  type ToolExecutionContext,
+  type ToolExecutor,
+  type ToolImplementationModule,
+  type ToolMessageContentBlock,
+  type ToolOperation,
+  type ToolOperationParameters,
+} from '@omne-harness/tool-contract/provider'
+import { callExecutor, generateExecutor } from './calling.ts'
+import { callWait } from './contract.ts'
+import { generatedCodec, generatedOutput, type Generated } from './generating.ts'
+import { modelsOf } from './port.ts'
+import {
+  answerParts,
+  answerReturns,
+  programAccessOf,
+  programContract,
+  renderedReturns,
+  said,
+  type Said,
+} from './program.ts'
+import {
+  CALL_COMMANDS,
+  OWNER,
+  modelsAdoption,
+  modelsCommandNames,
+  modelsContract,
+  modelsParameterCodec,
+  modelsSummaries,
+  type ModelsArguments,
+  type ModelsCommandName,
+} from './protocol.ts'
+import { inspectModel, listProviders, searchModels, type Answer } from './queries.ts'
+
+const MODELS_GATES: readonly ToolGate[] = [
+  { id: 'read', title: '查看模型', default: 'auto' },
+  { id: 'call', title: '调用模型', default: 'ask' },
+]
+const MODELS_GATE_OF: Readonly<Record<ModelsCommandName, string>> = {
+  help: 'read',
+  providers: 'read',
+  search: 'read',
+  inspect: 'read',
+  generate: 'call',
+  chat: 'call',
+  decide: 'call',
+}
+
+const ENCODING = 'wrapped' as const
+/** A generation takes long and its products come back to the session: it never holds the turn. */
+const GENERATE_IN_BACKGROUND: ToolCommandBackground = { unless: [], start: 'launch' }
+const UNREACHABLE =
+  'the models of this tenant cannot be reached from this call now. Try again later.'
+
+const guide = [
+  'Models reads the models of this tenant the way a person sees them in the model list: search lists the candidates of a kind with whether each can be used and why not; inspect gives the facts of one model; providers gives the providers and whether each has a usable key.',
+  'A model you cannot use says why: not enabled, no key, a modality it does not take, locked, or out of your scope. The tenant turns models on and sets keys; Models only reads them.',
+  'The price of a call is not known before it: its cost is recorded after it. Live models are listed, but a live call is started by a live loop, not by Models.',
+  'chat asks one model one question without tools. maxOutputTokens counts the reasoning of a reasoning model too: a small one can end the call before any text, and the result then says the model stopped at its limit. output is a JSON Schema the provider holds the reply to: the reply is then JSON text of that shape. Its keywords are type, properties, required, additionalProperties, items, enum and description; a model that takes no output schema refuses the call and says so.',
+  'generate makes an image with a generation model. Inspect the model first: its parameters are what it takes, prompt among them, with the values each allows. It runs in the background from the start: give it an intent, then go on; its result wakes you as a reminder. The person sees the images; you get a receipt with the content reference and facts of each image, and the usage and cost. Pass a reference on as media, for example to chat, to have a model look at it. Do not poll and do not generate the same thing again.',
+  'decide asks a decision model typed questions about one material, for example {"model": "<a decisions model>", "ask": {"state": "The build passed on the last commit.", "questions": {"passed": {"type": "noul", "instructions": "Did the build pass?"}, "verdict": {"type": "choice", "instructions": "Is it ready to ship?", "criteria": {"ship": "safe to release", "hold": "needs more work"}}}}}. Each question needs instructions that say what to judge: decision models refuse a question without them. A noul question is answered with a probability that it holds, a choice question with one option name, a score question with a score.',
+  'A failure starts with its reason, then says what to do.',
+].join('\n\n')
+
+const textBody = {
+  kind: 'text',
+  codec: describedAdoption({
+    owner: OWNER,
+    name: 'utf8-text-body',
+    revision: '1',
+    encoding: 'UTF-8',
+  }),
+} as const
+
+const menu: CommandTable = {
+  name: 'Models',
+  encoding: ENCODING,
+  guide,
+  commands: modelsCommandNames.map(name => ({
+    name,
+    summary: modelsSummaries[name],
+    parameters: { kind: 'declared', value: modelsContract(name) },
+    returns: answerReturns(name, textBody),
+  })),
+}
+
+async function answerOf(
+  args: ModelsArguments,
+  context: Pick<ToolExecutionContext, 'signal'>,
+): Promise<Answer> {
+  if (args.command === 'help')
+    return succeed({
+      head: `done Models help${args.params.name === undefined ? '' : ` ${args.params.name}`}\n${commandGuide(menu, args.params.name)}`,
+      data: null,
+    })
+  const source = modelsOf(context)
+  if (source === undefined) return fail({ reason: UNREACHABLE })
+  switch (args.command) {
+    case 'providers':
+      return listProviders(source)
+    case 'search':
+      return searchModels(source, args.params)
+    case 'inspect':
+      return inspectModel(source, args.params)
+    case 'generate':
+    case 'chat':
+    case 'decide':
+      return fail({ reason: `${args.command} runs through its checkpoint executor` })
+  }
+}
+
+/** A failed answer is thrown with its reason: the call fails with that reason as its result. */
+export const modelsExecutor = {
+  async execute(
+    args: ModelsArguments,
+    _environment: null,
+    context: ToolExecutionContext,
+  ): Promise<Said> {
+    const answer = await answerOf(args, context)
+    if ('failure' in answer) throw new Error(answer.failure.reason)
+    if (args.command === 'help') return { text: answer.ok.head }
+    return said(answer.ok.head, answer.ok.data, modelsOf(context)?.byProgram === true)
+  },
+}
+
+const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })
+
+type Operation = ToolOperation<null, ToolMessageContentBlock>
+type Declared = Extract<ToolOperationParameters, { kind: 'declared' }>
+
+const isCall = (name: ModelsCommandName) => CALL_COMMANDS.some(command => command === name)
+
+/** generate renders its own result: the images go to the person as blocks, its receipt to the model. */
+function generateOperation(maximum: number) {
+  return defineToolOperation<ModelsArguments, Generated, null, ToolMessageContentBlock, Declared>({
+    parameters: { kind: 'declared', value: modelsContract('generate') },
+    returns: renderedReturns('generate', textBody, generatedCodec(maximum).adoption),
+    author: {
+      kind: 'structured',
+      parameters: modelsParameterCodec('generate'),
+      waits: [callWait],
+      executor: generateExecutor as CheckpointedToolExecutor<ModelsArguments, Generated, null>,
+      codec: generatedCodec(maximum),
+      output: generatedOutput(maximum),
+      program: programContract('generate'),
+    },
+  })
+}
+
+function operationOf(name: ModelsCommandName, maximum: number) {
+  if (name === 'generate') return generateOperation(maximum)
+  return defineToolOperation<ModelsArguments, Said, null, ToolMessageContentBlock, Declared>({
+    parameters: { kind: 'declared', value: modelsContract(name) },
+    returns: answerReturns(name, textBody),
+    author: {
+      kind: 'ordinary',
+      parameters: modelsParameterCodec(name),
+      waits: isCall(name) ? [callWait] : [],
+      executor: (isCall(name) ? callExecutor : modelsExecutor) as ToolExecutor<
+        ModelsArguments,
+        Said,
+        null
+      >,
+      ...answerParts(name, maximum),
+    },
+  })
+}
+
+export function createModelsAuthor(
+  construction: JsonValue,
+): ReturnType<ToolImplementationModule<null, ToolMessageContentBlock>['createAuthor']> {
+  const read = constructionSchema.safeParse(JSON.parse(writeJsonText(construction)))
+  if (!read.success)
+    return fail({ field: 'construction', reason: 'Models takes only resultMaxBytes, at least 64' })
+  const operations: Record<
+    string,
+    {
+      summary: string
+      operation: Operation
+      release: Readonly<{ gate: string }>
+      background?: ToolCommandBackground
+      program: ToolProgramAccess
+      readOnly: boolean
+    }
+  > = {}
+  for (const name of modelsCommandNames) {
+    const operation = operationOf(name, read.data.resultMaxBytes)
+    if ('failure' in operation)
+      return fail({ field: 'commands', reason: JSON.stringify(operation.failure) })
+    operations[name] = {
+      summary: modelsSummaries[name],
+      operation: operation.ok,
+      release: { gate: MODELS_GATE_OF[name] },
+      program: programAccessOf(name),
+      readOnly: MODELS_GATE_OF[name] === 'read',
+      ...(name === 'generate' ? { background: GENERATE_IN_BACKGROUND } : {}),
+    }
+  }
+  const author = defineCommandTool({
+    gates: MODELS_GATES,
+    implementation: {
+      description:
+        'Find the models of this tenant and what each takes and gives; ask one a question, or make an image with one.',
+      backgroundAllowed: true,
+      declarations: {
+        adoption: modelsAdoption,
+        environment: null,
+        attachments: [],
+        inputModalities: ['text'],
+        // The images of generate are for the person: the model perceives only text from Models.
+        outputModalities: ['text'],
+        settings: null,
+      },
+    },
+    encoding: ENCODING,
+    guide,
+    commands: operations,
+  })
+  return 'failure' in author
+    ? fail({ field: 'commands', reason: JSON.stringify(author.failure) })
+    : author
+}
+
+export const modelsToolModule: ToolImplementationModule<null, ToolMessageContentBlock> = {
+  executor: describedAdoption({
+    owner: OWNER,
+    name: 'Models',
+    revision: '1',
+    changes:
+      'Read the model view of the tenant of the call: providers, candidates by need, and the facts of one model.',
+  }),
+  createAuthor: createModelsAuthor,
+}

@@ -1,0 +1,40 @@
+@import '@omne-harness/ui-kit/layers.css';
+
+@layer omne-builtin {
+.workspace-detail > .omne-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.workspace-form {
+  display: grid;
+  gap: var(--omne-space-block);
+}
+.workspace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--omne-space-inline);
+}
+.workspace-instances {
+  display: grid;
+  gap: var(--omne-space-inline);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.workspace-instances li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--omne-space-inline);
+}
+.workspace-instance-address {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workspace-instance-state {
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+}
+}

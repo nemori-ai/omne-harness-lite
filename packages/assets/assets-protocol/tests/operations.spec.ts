@@ -1,5 +1,5 @@
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
-import type { Codec } from '@omne-harness/public-contract'
+import { revisionOf, type Codec } from '@omne-harness/public-contract'
 import { describe, expect, it } from 'vitest'
 import { assetsProtocol } from '@omne-harness/assets-protocol'
 
@@ -41,10 +41,13 @@ const table = {
   'describe-category': { identity: 'login', effect: 'read', limit: 'small' },
   'list-assets': { identity: 'login', effect: 'read', limit: 'small' },
   'describe-asset': { identity: 'login', effect: 'read', limit: 'small' },
+  'describe-asset-portrait': { identity: 'login', effect: 'read', limit: 'small' },
   'create-asset': { identity: 'login', effect: 'commit', limit: 'input' },
   'begin-asset-upload': { identity: 'login', effect: 'commit', limit: 'input' },
   'append-asset-upload': { identity: 'login', effect: 'commit', limit: 'input' },
   'commit-asset-upload': { identity: 'login', effect: 'commit', limit: 'small' },
+  'check-asset': { identity: 'login', effect: 'read', limit: 'input' },
+  'read-asset-version': { identity: 'login', effect: 'read', limit: 'small' },
   'set-asset-enabled': { identity: 'login', effect: 'commit', limit: 'small' },
   'remove-asset': { identity: 'login', effect: 'commit', limit: 'small' },
   'query-asset-operation': { identity: 'login', effect: 'read', limit: 'input' },
@@ -62,10 +65,13 @@ const outcomes = {
   'describe-category': ['not-found'],
   'list-assets': ['not-found', 'invalid'],
   'describe-asset': ['not-found'],
+  'describe-asset-portrait': ['not-found'],
   'create-asset': published,
   'begin-asset-upload': ['invalid', 'not-found', 'conflict', 'limited', 'unknown'],
   'append-asset-upload': ['not-found', 'invalid', 'unknown'],
   'commit-asset-upload': published,
+  'check-asset': ['invalid', 'not-found', 'conflict'],
+  'read-asset-version': ['not-found'],
   'set-asset-enabled': holding,
   'remove-asset': holding,
   'query-asset-operation': [
@@ -201,6 +207,10 @@ describe('bodies', () => {
       { tenant, ...skill },
       { tenant, category: 'skill' },
     ],
+    'describe-asset-portrait': [
+      { tenant, ...skill },
+      { tenant, name: 'review' },
+    ],
     'create-asset': [
       { tenant, operation: 'op-1', category: 'fixture', name: 'a', body: { depth: [1, 'a'] } },
       { tenant, category: 'fixture', name: 'a', body: {} },
@@ -216,6 +226,14 @@ describe('bodies', () => {
     'commit-asset-upload': [
       { tenant, upload: 'up-1' },
       { tenant, operation: 'up-1' },
+    ],
+    'check-asset': [
+      { tenant, ...skill, expect: 'absent', content: { kind: 'upload', upload: 'up-1' } },
+      { tenant, ...skill, content: { kind: 'zip', upload: 'up-1' } },
+    ],
+    'read-asset-version': [
+      { tenant, ...skill, version: 'sha256:1', path: 'SKILL.md', offset: 0, limit: 4 },
+      { tenant, ...skill, version: 'sha256:1', offset: -1 },
     ],
     'set-asset-enabled': [
       { tenant, operation: 'op-2', holding: 'held-1', enabled: false },
@@ -242,6 +260,65 @@ describe('bodies', () => {
         const { tenant: _tenant, ...withoutTenant } = good as Record<string, unknown>
         rejects(operations[name as Name].body, withoutTenant)
       }
+  })
+
+  it('create-asset, begin-asset-upload and their recall take expect absent alone, from revision 12 (AS-37)', () => {
+    const create = { tenant, operation: 'op-1', ...skill, body: {}, expect: 'absent' }
+    expectRoundTrip(operations['create-asset'].body, create)
+    rejects(operations['create-asset'].body, { ...create, expect: 'present' })
+    expectRoundTrip(operations['begin-asset-upload'].body, {
+      tenant,
+      operation: 'up-1',
+      ...skill,
+      manifest,
+      expect: 'absent',
+    })
+    const { tenant: _tenant, operation: _operation, ...request } = create
+    expectRoundTrip(operations['query-asset-operation'].body, {
+      tenant,
+      operation: 'op-1',
+      request: { kind: 'create-asset', ...request },
+    })
+    expect(revisionOf(assetsProtocol)).toBe(12)
+    const read = operations['create-asset'].body.read(tree(create), limits)
+    if (!read.ok) throw new Error('create did not read')
+    const older = operations['create-asset'].body.write(read.value, limits, 11)
+    if (!older.ok) throw new Error('create did not write at revision 11')
+    expect(JSON.parse(writeJsonText(older.value))).not.toHaveProperty('expect')
+  })
+
+  it('check-asset answers the version and references, or a refusal of a publish (AS-38)', () => {
+    const answers = operations['check-asset'].outcomes
+    expectRoundTrip(answers.succeeded, {
+      version: 'sha256:1',
+      references: [{ category: 'skill', name: 'helper' }],
+    })
+    expectRoundTrip(answers.invalid, { reason: 'incomplete', missing: ['SKILL.md'] })
+    expectRoundTrip(answers['not-found'], {})
+    expectRoundTrip(answers.conflict, {})
+    expectRoundTrip(operations['check-asset'].body, {
+      tenant,
+      ...skill,
+      content: { kind: 'data', body: { depth: [1] } },
+    })
+  })
+
+  it('read-asset-version answers a body, a manifest with digests, or one page of a file (AS-39)', () => {
+    const answers = operations['read-asset-version'].outcomes
+    expectRoundTrip(answers.succeeded, { kind: 'data', body: { depth: [1] } })
+    expectRoundTrip(answers.succeeded, {
+      kind: 'directory',
+      entries: [{ path: 'SKILL.md', bytes: 9, digest: 'sha256:2' }],
+    })
+    expectRoundTrip(answers.succeeded, { kind: 'part', part: 'IyBS', next: 3, bytes: 9 })
+    expectRoundTrip(answers.succeeded, { kind: 'part', part: '', next: null, bytes: 9 })
+    expectRoundTrip(answers['not-found'], {})
+    expectRoundTrip(operations['read-asset-version'].body, {
+      tenant,
+      ...skill,
+      version: 'sha256:1',
+    })
+    rejects(answers.succeeded, { kind: 'directory', entries: [{ path: 'SKILL.md', bytes: 9 }] })
   })
 
   it('an appended part is base64 text, read back to the same bytes', () => {
@@ -352,6 +429,38 @@ describe('answers', () => {
     rejects(codec, { item: { ...views.ordinary, declaration: withoutGroup } })
   })
 
+  it('an ordinary view carries the names of its enum values and its unit from revision 7, and not before', () => {
+    const codec = operations['describe-setting'].outcomes.succeeded
+    const labels = [{ value: 'read', title: '许读', description: '可以读工作区之外的文件。' }]
+    const labelled = { item: { ...views.ordinary, enumLabels: labels, unit: '分钟' } }
+    expectRoundTrip(codec, labelled)
+    const read = codec.read(tree(labelled), limits)
+    if (!read.ok) throw new Error('the labelled view does not read')
+    const older = codec.write(read.value, limits, 6)
+    expect(older.ok && JSON.parse(writeJsonText(older.value))).toEqual({ item: views.ordinary })
+    expect(codec.read(tree(labelled), limits, 6).ok).toBe(false)
+    rejects(codec, { item: { ...views.ordinary, enumLabels: [{ value: 'read', title: '许读' }] } })
+  })
+
+  it('a directory category says where a package writes its name from revision 8, and not before', () => {
+    const codec = operations['describe-category'].outcomes.succeeded
+    const limits8 = { files: 1, fileBytes: 2, totalBytes: 3 }
+    const base = { category: 'plugin', title: '插件', summary: '一份清单。', hint: null }
+    const named = {
+      ...base,
+      creation: { kind: 'directory', limits: limits8, nameAt: 'plugin.json#/name' },
+    }
+    expectRoundTrip(codec, named)
+    const read = codec.read(tree(named), limits)
+    if (!read.ok) throw new Error('the named category does not read')
+    const older = codec.write(read.value, limits, 7)
+    expect(older.ok && JSON.parse(writeJsonText(older.value))).toEqual({
+      ...base,
+      creation: { kind: 'directory', limits: limits8 },
+    })
+    expect(codec.read(tree(named), limits, 7).ok).toBe(false)
+  })
+
   it.each(Object.entries(views))('a described %s view carries its revision', (_, view) => {
     const codec = operations['describe-setting'].outcomes.succeeded
     expectRoundTrip(codec, { item: view })
@@ -433,6 +542,135 @@ describe('answers', () => {
       ])
         expectRoundTrip(codec, { ...base, content, standing })
     rejects(codec, { ...base, content: { kind: 'directory' }, standing: { kind: 'selected' } })
+  })
+
+  it('a portrait came at revision 10 and is a read', () => {
+    const operation = operations['describe-asset-portrait']
+    expect([operation.identity, operation.effect, operation.since]).toEqual(['login', 'read', 10])
+  })
+
+  it('a portrait carries every block and inline kind, or null when the category draws none', () => {
+    const codec = operations['describe-asset-portrait'].outcomes.succeeded
+    const measured = (name: string, text: string) => ({ name, text, bytes: 6, shown: 6 })
+    const asset = (kind: string) => ({
+      kind: 'asset',
+      category: 'tool',
+      name: 'Shell',
+      state: { kind },
+    })
+    const portrait = {
+      lead: { caption: '给模型的说明', text: measured('description', 'Runs.') },
+      standing: [
+        { kind: 'text', text: '3 个命令' },
+        { kind: 'caution', text: '会改动' },
+      ],
+      sections: [
+        {
+          id: 'all',
+          title: '全部',
+          blocks: [
+            {
+              kind: 'facts',
+              facts: [
+                {
+                  name: '谁带着它',
+                  value: [
+                    asset('held'),
+                    asset('disabled'),
+                    asset('absent'),
+                    asset('unknown'),
+                    {
+                      kind: 'asset',
+                      category: 'tool',
+                      name: 'X',
+                      state: { kind: 'not-in-effect', says: '被禁止' },
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              kind: 'rows',
+              columns: ['命令'],
+              rows: [
+                {
+                  cells: [
+                    [
+                      { kind: 'code', text: 'run' },
+                      { kind: 'setting', item: 'gate', text: '询问' },
+                    ],
+                  ],
+                  detail: [
+                    {
+                      kind: 'rows',
+                      columns: ['参数'],
+                      rows: [{ cells: [[{ kind: 'text', text: 'a' }]], detail: [] }],
+                    },
+                    { kind: 'code', text: measured('call', '{}') },
+                  ],
+                },
+              ],
+            },
+            { kind: 'share', parts: [{ name: '指令', bytes: 10 }] },
+            { kind: 'bars', bars: [{ label: [asset('held')], bytes: 4 }] },
+            { kind: 'document', text: measured('SKILL.md', '# 标题') },
+            { kind: 'tree', entries: [{ path: 'SKILL.md', bytes: 8 }] },
+            ...['every-round', 'discovery', 'read', 'use', 'error', 'named'].map(moment => ({
+              kind: 'footprint',
+              moment,
+              what: '原文',
+              texts: [measured('t', '你好')],
+            })),
+            { kind: 'note', text: '按下一轮' },
+            { kind: 'gap', says: '现在算不出' },
+          ],
+        },
+      ],
+    }
+    expectRoundTrip(codec, { portrait })
+    expectRoundTrip(codec, { portrait: { ...portrait, lead: null } })
+    expectRoundTrip(codec, { portrait: null })
+    const blocks = (block: unknown) => ({
+      portrait: { ...portrait, sections: [{ id: 's', title: 'S', blocks: [block] }] },
+    })
+    rejects(codec, blocks({ kind: 'chart' }))
+    rejects(codec, blocks({ kind: 'footprint', moment: 'later', what: '', texts: [] }))
+    rejects(codec, blocks({ kind: 'document', text: { name: 'a', text: 'b' } }))
+    rejects(codec, {})
+    const nested = {
+      cells: [],
+      detail: [
+        {
+          kind: 'rows',
+          columns: [],
+          rows: [{ cells: [], detail: [{ kind: 'note', text: 'deep' }] }],
+        },
+      ],
+    }
+    rejects(codec, blocks({ kind: 'rows', columns: [], rows: [nested] }))
+  })
+
+  it('an effect names the hosts it reaches from revision 9, and not before', () => {
+    const codec = operations['describe-asset'].outcomes.succeeded
+    const effect = { places: [], clients: null, advice: null, disable: null, remove: null }
+    const base = {
+      item: row,
+      revision: 3,
+      content: { kind: 'data', body: {} },
+      standing: { kind: 'selected' },
+      settings: false,
+    }
+    const reaching = {
+      ...base,
+      effect: { ...effect, reaches: ['feeds.example.com', '127.0.0.1:8080'] },
+    }
+    expectRoundTrip(codec, reaching)
+    const read = codec.read(tree(reaching), limits)
+    if (!read.ok) throw new Error('the reaching effect does not read')
+    const older = codec.write(read.value, limits, 8)
+    expect(older.ok && JSON.parse(writeJsonText(older.value))).toEqual({ ...base, effect })
+    expect(codec.read(tree(reaching), limits, 8).ok).toBe(false)
+    rejects(codec, { ...base, effect: { ...effect, reaches: [''] } })
   })
 
   it('a creation answers the version, the holding and whether it changed; a refusal its reason', () => {

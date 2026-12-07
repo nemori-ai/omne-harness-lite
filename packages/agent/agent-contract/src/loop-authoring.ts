@@ -1,0 +1,80 @@
+import {
+  LOOP_DEFINITION_CATALOG,
+  type LoopNodeCatalog,
+  type LoopNodeEntry,
+} from './loop-catalog.ts'
+
+/** What each kind of node does and what its answer holds, said to an agent that writes a loop; one per kind of the catalog. */
+export const LOOP_NODE_SUMMARIES = {
+  take: 'Takes the inputs that wait for the run. answer.inputs lists each input with id, text and source, and with background, live or media when it came from them. Without wait, it takes what is there at once, even nothing. With wait true, it waits for a person. With wait a list of sources, it waits for an input from one of them. most limits how many it takes.',
+  model:
+    'Asks the model of the session with the conversation so far. On reply, answer has text and actions, each action with id, name and arguments. On the other outcomes, answer has text.',
+  act: 'Does the actions of one reply, given by their ids. answer.outcomes has one item for each action, with id, kind, ok, text and data.',
+  compact: 'Compacts the conversation of the session.',
+  extend:
+    'Gives object to a point that this definition declares. answer.object is the object after the extensions at the point. answer.veto says why an extension stopped it.',
+  tool: 'Calls the tool in name with arguments. answer has ok, text and data, where data is JSON or null. With detach true, the call runs in the background. answer.backgrounded names it, and its outcome comes back later as an input from session.background-outcome.',
+  code: 'Runs program with the Code tool on input. answer has ok, text and data.',
+  runtime_context:
+    'Reads the named blocks of the runtime context. answer.values maps each block to its value. answer.missing lists the blocks that were not there.',
+  media: 'Reads the media in ref as its original or as text. answer.data holds what it read.',
+  chat: 'Asks the model in model one question: prompt, with system and media when given. answer has text, and limit is true when the reply stopped at its output limit. With output, a JSON Schema, answer.value is the reply read by that schema. The schema is of a subset: the top is an object, and every object gives properties, lists each of them once in required and sets additionalProperties to false. An array gives items. Any other value gives one type (string, number, integer, boolean or null) and may give enum. Any schema may give description.',
+  decide:
+    'Asks the decisions model in model one question about state: instructions say what to judge, and the model chooses one of options. The node leaves by the name of the chosen option, and answer.choice is that name.',
+  generate:
+    'Asks the generation model in model to make media from parameters. answer.products lists each product with kind and ref.',
+  live_open:
+    'Opens a live call with the live model in model and gives it instructions. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call.',
+  live_say:
+    'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).',
+  live_end:
+    'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.',
+  agent:
+    'Gives instruction to the agent in agent, with loop, expectation and shape when given. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool.',
+  workflow:
+    'Runs the published workflow definition in name on input. answer has ok, text and data of its outcome, and withdrawn when it was interrupted. With detach true, it runs in the background like a detached tool.',
+  finish:
+    'Ends the run, and says reply when given. The node leaves by vetoed when a veto stops the end.',
+  fail: 'Ends the run as failed, because of reason. cause cannot-fit says that the loop does not fit the session.',
+} as const satisfies Readonly<Record<keyof typeof LOOP_DEFINITION_CATALOG, string>>
+
+function fieldsOf(entry: LoopNodeEntry): string {
+  const said = Object.entries(entry.fields).map(
+    ([name, rule]) =>
+      `${name}${rule.form === 'literal' ? ' literal' : ''}${rule.required ? '' : '?'}`,
+  )
+  return said.length === 0 ? 'no fields' : said.join(', ')
+}
+
+function outcomesOf(entry: LoopNodeEntry): string {
+  const own = [
+    ...(entry.named === undefined ? [] : [`each key of ${entry.named}`]),
+    ...entry.outcomes,
+  ]
+  const variants = entry.variants.map(
+    variant =>
+      ` With ${variant.field} ${'listed' in variant ? 'a list' : JSON.stringify(variant.equals)}: ${variant.outcomes.join(', ')}.`,
+  )
+  return `Outcomes: ${own.length === 0 ? 'none' : own.join(', ')}.${variants.join('')}`
+}
+
+/** One line for each kind of node of a catalog: its fields, what it does, its outcomes. */
+export function loopNodeTable<C extends LoopNodeCatalog>(
+  catalog: C,
+  summaries: Readonly<Record<keyof C & string, string>>,
+): readonly string[] {
+  return Object.entries(catalog).map(([kind, entry]) => {
+    const top = entry.where === 'top' ? ', top level only' : ''
+    return `- ${kind} (${fieldsOf(entry)})${top}: ${summaries[kind as keyof C & string]} ${outcomesOf(entry)}`
+  })
+}
+
+/** How to write a graph whose nodes come from a catalog: its shape, its routes, the kinds of node, choice and map. */
+export function loopGraphGuide(catalog: LoopNodeCatalog): readonly string[] {
+  return [
+    'A graph is { start, vars?, nodes }. A node is { kind, its fields, exits }: exits gives every outcome of the node where to go. An exit is one route { to, when?, set?, back? } or a list of routes, each but the last with a when and the last without; the first whose when holds is taken. set writes variables of vars from expressions. The fields of a node read only the variables. The when and set of an exit also read answer, what the node was answered. Inside a map body, item and index are also read. A body has vars of its own. It reads the variables around it and sets only its own. Its return node gives one value to the map. Expressions are CEL, and json(value) gives any value as JSON text. A route that goes back to a node already passed must bound the cycle: back is "budget" (the calls an execution may make bound it) or { "max": n, "exhausted": node }.',
+    'The kinds of node, their fields and their outcomes follow. ? marks an optional field. literal marks a field that takes a JSON value as written, not an expression.',
+    ...loopNodeTable(catalog, LOOP_NODE_SUMMARIES),
+    'choice makes no call and has evaluated. Its routes are tried in order. map (fields over, join "settle" or "first", limit?, body) runs body, a graph, once for each item of over, at most limit at a time. With join settle it has done, and answer.results has one { ok, value } or { ok, reason } for each item. With join first it has won (answer.value, answer.index) and none. return (field value) and raise (field reason) end one run of a body.',
+  ]
+}

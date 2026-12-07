@@ -72,6 +72,7 @@ import {
   dispatchFactsMigration,
   modelMigration,
   pendingHandler,
+  requestChunkMigration,
   requestHandler,
   type SqlModelCommandsOptions,
 } from '@omne-harness/model-storage-sql'
@@ -355,6 +356,7 @@ function sqliteStorage(): SqlStorage {
     modelMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     dispatchFactsMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     dispatchFactEffortMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
+    requestChunkMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     const domain = { db, receipts: new Map<string, Receipt>() }
     domains.set(name, domain)
     return domain
@@ -721,6 +723,7 @@ function commandsServiceOver(commands: ModelCommands<unknown>) {
     declare readonly decideRetry: ModelCommands<unknown>['decideRetry']
     declare readonly settle: ModelCommands<unknown>['settle']
     declare readonly control: ModelCommands<unknown>['control']
+    declare readonly recordPropagation: ModelCommands<unknown>['recordPropagation']
     declare readonly acquireRead: ModelCommands<unknown>['acquireRead']
     declare readonly nextRead: ModelCommands<unknown>['nextRead']
     declare readonly endRead: ModelCommands<unknown>['endRead']

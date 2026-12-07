@@ -29,6 +29,8 @@ const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
 const DENIED = Object.freeze({ outcome: 'denied' as const })
 const UNKNOWN = Object.freeze({ outcome: 'unknown' as const })
 const NOT_FOUND = Object.freeze({ outcome: 'not-found' as const, body: {} })
+/** The owner of every holder a public caller names: no referent inside the host writes it (ME-13). */
+const PUBLIC_HOLDER = `${mediaProtocol.name}/v${mediaProtocol.major}`
 
 const standing = (status: UploadStatus) => ({
   outcome: 'succeeded' as const,
@@ -207,6 +209,16 @@ export function createMediaContribution(
             outcome: 'succeeded',
             body: { preprocess },
           }),
+          { 'invalid-reference': () => NOT_FOUND },
+        )
+      },
+      async 'hold-media'(call, body) {
+        const media = await admitted(call.principal, body.tenant)
+        if ('outcome' in media) return media
+        const holder = { ...body.holder, owner: PUBLIC_HOLDER }
+        return write(
+          () => media.custody.hold({ tenant: body.tenant, ref: body.ref, holder }),
+          ({ facts }): Answer<'hold-media'> => ({ outcome: 'succeeded', body: { facts } }),
           { 'invalid-reference': () => NOT_FOUND },
         )
       },

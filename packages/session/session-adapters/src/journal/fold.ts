@@ -405,10 +405,20 @@ function foldTargetBound(
       pending: fact.pending,
       consumption: fact.consumption,
       instance: fact.instance,
+      taken: fact.taken,
       pub,
       ord,
     },
   ]
+}
+
+// Tool answered it never took the call: the binding by its reference closes and no result is taken by it.
+function foldTargetUnbound(draft: Draft, fact: FactOf<'target.unbound'>): void {
+  draft.bindings = draft.bindings.map(item =>
+    item.reference === fact.reference && item.consumption === fact.consumption
+      ? { ...item, unbound: fact.basis }
+      : item,
+  )
 }
 
 function foldFinishCandidate(
@@ -634,6 +644,7 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
       foldReplyJudged(draft, fact, pub, revision)
       break
     case 'message.published':
+    case 'loop.call-recorded':
       break
     case 'handoff.prepared':
       foldHandoffPrepared(draft, fact, pub)
@@ -659,10 +670,13 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
     case 'target.bound':
       foldTargetBound(draft, fact, pub, ord)
       break
+    case 'target.unbound':
+      foldTargetUnbound(draft, fact)
+      break
     case 'loop.entry':
       draft.loop = [
         ...draft.loop,
-        { index: fact.index, entry: fact.entry, values: fact.values, pub, ord },
+        { index: fact.index, entry: fact.entry, values: fact.values, pub, ord, revision },
       ]
       break
     case 'finish.candidate':

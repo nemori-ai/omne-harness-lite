@@ -6,8 +6,13 @@ import { ok, png, T1, T2, world } from './world.ts'
 const holder = { owner: 'tool-host', work: 'call-1', position: 'result', purpose: 'product' }
 const PICTURE = png(4, 3, 1)
 
-function storeOver(custody: Pick<Custody, 'put'> | undefined) {
-  return createToolMediaStore<string>(() => custody)
+const unasked = async (): Promise<never> => {
+  throw new Error('not asked')
+}
+function storeOver(custody: Partial<Pick<Custody, 'put' | 'hold'>> | undefined) {
+  return createToolMediaStore<string>(() =>
+    custody === undefined ? undefined : { put: unasked, hold: unasked, ...custody },
+  )
 }
 const put = (
   store: ReturnType<typeof storeOver>,
@@ -89,5 +94,52 @@ describe('the store of products of Tool over media', () => {
     }
     await put(storeOver(custody))
     expect(seen).toEqual([{ tenant: T1, mediaType: 'image/png', holder, bytes: [...PICTURE] }])
+  })
+
+  it('holds for another holder a product media keeps: one more holder, the facts it has', async () => {
+    const w = world()
+    const store = storeOver(w.media.custody)
+    const stored = ok(await put(store))
+    const other = { ...holder, owner: 'models', work: 'session-1' }
+    const held = await store.hold({
+      principal: 'someone',
+      tenant: T1,
+      holder: other,
+      ref: stored.ref,
+    })
+    expect(held).toEqual({ ok: stored })
+    expect(await w.holders(T1, stored.ref)).toBe(2)
+  })
+
+  it('refuses alike to hold another tenant’s product and none at all', async () => {
+    const w = world()
+    const store = storeOver(w.media.custody)
+    const stored = ok(await put(store))
+    const refusal = {
+      failure: { kind: 'invalid', reason: 'the reference is not a medium of this tenant' },
+    }
+    expect(await store.hold({ principal: 'x', tenant: T2, holder, ref: stored.ref })).toEqual(
+      refusal,
+    )
+    const none = { ...stored.ref, key: 'n'.repeat(stored.ref.key.length) }
+    expect(await store.hold({ principal: 'x', tenant: T1, holder, ref: none })).toEqual(refusal)
+  })
+
+  it.each([
+    [undefined, { kind: 'unavailable', operation: 'media.hold', reason: 'media is not there' }],
+    [
+      { kind: 'unavailable', dependency: 'index' },
+      { kind: 'unavailable', operation: 'media.hold', reason: 'media: index is unavailable' },
+    ],
+    [
+      { kind: 'outcome-unknown' },
+      { kind: 'unknown', operation: 'media.hold', reason: 'media did not say whether it holds it' },
+    ],
+  ] as const)('turns %o of a hold into its own answer', async (failure, answer) => {
+    const custody = failure === undefined ? undefined : { hold: async () => ({ failure }) }
+    const ref = { storage: 'memory', key: 'k', mediaType: 'image/png', bytes: '1', digest: 'd' }
+    expect(await storeOver(custody).hold({ principal: 'x', tenant: T1, holder, ref })).toEqual({
+      failure: answer,
+    })
   })
 })

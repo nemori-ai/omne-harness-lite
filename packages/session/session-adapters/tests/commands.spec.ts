@@ -32,7 +32,7 @@ function source(
 }
 
 describe('the commands the session brings', () => {
-  it('are six in the reserved space, each saying its arguments, what it does while a run goes on and when it takes effect', async () => {
+  it('are six in the reserved space, the most used first and archive last, each saying its arguments in words, what it does while a run goes on and when it takes effect', async () => {
     const { commands } = source()
     expect(commands.space).toBe('omne-official')
     expect(commands.name).toBe('session-commands')
@@ -48,15 +48,18 @@ describe('the commands the session brings', () => {
         ]),
     ).toEqual([
       ['model', 'system', [{ name: '模型名', candidates: true }], 'now', 'next-request'],
-      ['permission', 'system', [{ name: '模式', candidates: true }], 'now', 'now'],
-      ['archive', 'system', undefined, 'now', 'now'],
-      ['reload', 'system', undefined, 'now', 'next-request'],
-      ['loop', 'system', [{ name: '名字', candidates: true }], 'now', 'next-run'],
       ['effort', 'system', [{ name: '档位', candidates: true }], 'now', 'next-request'],
+      ['permission', 'system', [{ name: '模式', candidates: true }], 'now', 'now'],
+      ['loop', 'system', [{ name: '名字', candidates: true }], 'now', 'next-run'],
+      ['reload', 'system', undefined, 'now', 'next-request'],
+      ['archive', 'system', undefined, 'now', 'now'],
     ])
+    expect('ok' in listed && listed.ok.find(entry => entry.name === 'permission')?.hint).toBe(
+      '<模式>',
+    )
   })
 
-  it('/loop names one loop for the next runs, or default to go back to the current loop', async () => {
+  it('/loop names one loop for the next runs; default is the official loop, selected like any other (D6)', async () => {
     const { take, commands } = source()
     const listed = await commands.list(asker, signal)
     expect('ok' in listed && listed.ok.find(entry => entry.name === 'loop')).toMatchObject({
@@ -73,7 +76,7 @@ describe('the commands the session brings', () => {
       },
     })
     expect(await take('loop', ' careful ')).toEqual(selecting('careful'))
-    expect(await take('loop', 'default')).toEqual(selecting(null))
+    expect(await take('loop', 'default')).toEqual(selecting('default'))
     for (const args of ['', '  ', 'two words'])
       expect(await take('loop', args)).toEqual({
         ok: { kind: 'invalid', reason: 'name one loop, or default' },
@@ -210,7 +213,7 @@ describe('the commands the session brings', () => {
     const offered = (name: string, param: number, more: Partial<Ports> = {}) =>
       source(succeed('7'), more).commands.candidates!(asker, name, param, signal)
 
-    it('of /loop are the loops the asker can select and default, marking the one in use', async () => {
+    it('of /loop are the loops the asker can select and the official loop, marking the one selected', async () => {
       const loops = async () =>
         succeed([
           { name: 'careful', summary: 'Reviews before it replies.' },
@@ -221,16 +224,18 @@ describe('the commands the session brings', () => {
         ok: [
           { value: 'careful', title: 'Reviews before it replies.', current: true },
           { value: 'broken', unavailable: '两份同名' },
-          { value: 'default', title: '不选，回到现行的环' },
+          { value: 'default', title: '官方环' },
         ],
       })
-      expect(await offer({ selectedLoop: async () => succeed(null) })).toStrictEqual({
+      expect(await offer({ selectedLoop: async () => succeed('default') })).toStrictEqual({
         ok: [
           { value: 'careful', title: 'Reviews before it replies.' },
           { value: 'broken', unavailable: '两份同名' },
-          { value: 'default', title: '不选，回到现行的环', current: true },
+          { value: 'default', title: '官方环', current: true },
         ],
       })
+      const none = await offer({ selectedLoop: async () => succeed(null) })
+      expect('ok' in none && none.ok.some(each => 'current' in each)).toBe(false)
       const unread = await offer({})
       expect('ok' in unread && unread.ok.some(each => 'current' in each)).toBe(false)
       expect(await offer({ loops: async () => fail('unavailable') })).toEqual({

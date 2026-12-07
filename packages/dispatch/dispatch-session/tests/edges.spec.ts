@@ -20,6 +20,8 @@ import {
   world,
 } from './world.ts'
 
+const STOPPED = { kind: 'stopped', nodes: { done: [], stopped: [] } }
+
 const RUN = 'run_1' as RunId
 const str = (value: string) => ({ kind: 'string', value })
 const obj = (members: Record<string, unknown>) => ({
@@ -54,14 +56,17 @@ describe('the end of the latest run, read back from the end of the history', () 
     const { reply } = reading([page([ended(), said(text('one'), tool, text('two'))])])
     expect(await reply()).toEqual({
       kind: 'read',
-      value: { outcome: 'completed', reply: 'one\ntwo' },
+      value: { outcome: 'completed', reason: null, node: null, reply: 'one\ntwo' },
     })
   })
 
   it('passes over what is neither a reply nor a start of the run', async () => {
     const note = entry('message.user', obj({}))
     const { reply } = reading([page([ended(), note, ended('run_0'), said(text('mine'))])])
-    expect(await reply()).toEqual({ kind: 'read', value: { outcome: 'completed', reply: 'mine' } })
+    expect(await reply()).toEqual({
+      kind: 'read',
+      value: { outcome: 'completed', reason: null, node: null, reply: 'mine' },
+    })
   })
 
   it('takes the first end of a run it meets for the latest, and no entry of another kind that looks like one', async () => {
@@ -72,7 +77,7 @@ describe('the end of the latest run, read back from the end of the history', () 
     const { reply } = reading([page([lookalike, ended('run_2'), said(text('latest'))])])
     expect(await reply()).toEqual({
       kind: 'read',
-      value: { outcome: 'completed', reply: 'latest' },
+      value: { outcome: 'completed', reason: null, node: null, reply: 'latest' },
     })
   })
 
@@ -80,7 +85,7 @@ describe('the end of the latest run, read back from the end of the history', () 
     const found = reading([page([ended()], 'c1'), page([], 'c2'), page([said(text('late'))])])
     expect(await found.reply()).toEqual({
       kind: 'read',
-      value: { outcome: 'completed', reply: 'late' },
+      value: { outcome: 'completed', reason: null, node: null, reply: 'late' },
     })
     expect(found.asked).toEqual([null, 'c1', 'c2'])
     const short = reading([page([ended()]), page([said(text('never read'))])])
@@ -112,7 +117,7 @@ describe('a tenant text that is no tenant', () => {
   it('asks Session nothing, and answers as for a session the tenant does not have', async () => {
     const { sessions, calls } = world()
     const dispatch = dispatchOf()
-    const started = { id: dispatch.id, session: PEER }
+    const started = { id: dispatch.id, session: PEER, mode: dispatch.mode }
     expect(await sessions.startFate(OTHER_TENANT, started)).toEqual({
       kind: 'read',
       value: { kind: 'absent' },
@@ -121,7 +126,7 @@ describe('a tenant text that is no tenant', () => {
       kind: 'read',
       value: false,
     })
-    expect(await sessions.cancelStart(OTHER_TENANT, started)).toBe('stopped')
+    expect(await sessions.cancelStart(OTHER_TENANT, started)).toEqual(STOPPED)
     expect(
       await sessions.create(OTHER_TENANT, { session: PEER, dispatch, permission: 'never' }),
     ).toEqual({ kind: 'failed', detail: 'not-a-tenant' })
@@ -160,15 +165,19 @@ describe('a call to Session whose result is not known', () => {
     async (_name, answer) => {
       const dispatch = dispatchOf()
       const identities = identitiesOf('instruction', dispatch.id)
-      const started = { id: dispatch.id, session: identities.session as unknown as SessionRef }
+      const started = {
+        id: dispatch.id,
+        session: identities.session as unknown as SessionRef,
+        mode: dispatch.mode,
+      }
       const unread = world()
       unread.script.fates.set(identities.input, answer as never)
-      expect(await unread.sessions.cancelStart(TENANT, started)).toBe('unknown')
+      expect(await unread.sessions.cancelStart(TENANT, started)).toEqual({ kind: 'unknown' })
       expect(unread.made('cancelRun')).toEqual([])
       const unstopped = world()
       unstopped.script.fates.set(identities.input, { ok: { kind: 'taken', run: RUN } })
       unstopped.script.cancel = answer as never
-      expect(await unstopped.sessions.cancelStart(TENANT, started)).toBe('unknown')
+      expect(await unstopped.sessions.cancelStart(TENANT, started)).toEqual({ kind: 'unknown' })
       expect(unstopped.made('cancelRun')).toHaveLength(1)
     },
   )

@@ -13,6 +13,7 @@ import {
   toolCalls,
   toolCallsByRequest,
   toolResults,
+  unsettledExecutions,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 
@@ -120,11 +121,17 @@ function seed(tree: ReleaseTree, files: Readonly<Record<string, string>>): strin
   return directory
 }
 
+// A Run's execution settles a little after the Run ends; the tree stops only once it has, as the other release cases do.
 async function ended(tree: ReleaseTree, session: string, what: string, runs = 1) {
   const entries = await pollUntil(
     `the Run of ${what} to end`,
     () => historyOf(tree, session),
     value => value.filter(entry => entry.kind === 'run.terminal').length === runs,
+  )
+  await pollUntil(
+    `the execution of ${what} to settle`,
+    () => unsettledExecutions(tree.storageRoot, session),
+    count => count === 0,
   )
   return { session, entries, result: toolResults(entries).join('\n') }
 }
@@ -339,19 +346,19 @@ it.each([
   },
 )
 
-it('HS-53 without the row of the restricted domain Code is not available, and other tools run as before', async () => {
+// A loop is a graph Agent walks itself and needs no domain; a program does. With no domain the program does not run on
+// the host: Code says the domain is not there, nothing the program would have called is called, and the Run ends.
+it('HS-53 without the row of the restricted domain no program runs on the host: Code says so and the Run goes on to its end', async () => {
   const exit = await onReleaseTree(
     { script: codeScript, permission: 'bypass-permissions', withoutRows: ['execution-program'] },
     async tree => {
-      seed(tree, { 'a.txt': 'still readable' })
-      const { session, result } = await ran(tree, 'read')
-      expect(result).toContain('Code is not available now (dependency-unavailable:program.run)')
-      expect(callsOf(tree, 'Code')).toHaveLength(0)
-      const sent = await tree.cli(['send-input', '--session', session, '--text', 'start: direct'])
-      expect(sent.status, sent.stderr).toBe(0)
-      const direct = await ended(tree, session, 'the direct read', 2)
-      expect(direct.result).toContain('still readable')
-      expect(callsOf(tree, 'Files')).toHaveLength(1)
+      seed(tree, { 'a.txt': 'hello world', 'b.txt': 'second file' })
+      const { result } = await ran(tree, 'read')
+      expect(result).toContain(
+        'Code is not available now (dependency-unavailable:program.run). Continue without it.',
+      )
+      expect(result).not.toContain('done Code execute')
+      expect(callsOf(tree, 'Files')).toEqual([])
     },
   )
   expect(exit).toBe(0)

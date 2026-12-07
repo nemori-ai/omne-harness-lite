@@ -31,6 +31,12 @@ export function decodeScope(value: unknown): StorageScope | null {
   return null
 }
 
+export function decodeShare(options: unknown): string | null {
+  const share = isRecord(options) ? options['share'] : undefined
+  if (share === undefined) return ''
+  return isName(share, DOMAIN_BYTES) ? share : null
+}
+
 export type DecodedIdentity = Readonly<{
   fields: Omit<SqlIdentity, 'protocolVersion'> | null
   identity: SqlIdentity | null

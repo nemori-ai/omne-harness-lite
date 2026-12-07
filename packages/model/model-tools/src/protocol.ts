@@ -1,0 +1,194 @@
+import { z } from 'zod'
+import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { fail, succeed } from '@omne-harness/operation-result'
+import type { ParameterContract } from '@omne-harness/tool-contract'
+import {
+  createDefaultParameterCodec,
+  describedAdoption,
+  type ParameterCodec,
+} from '@omne-harness/tool-contract/provider'
+
+export const OWNER = '@omne-harness/model-tools'
+
+export const modelsAdoption = describedAdoption({
+  owner: OWNER,
+  name: 'models-protocol',
+  revision: '1',
+  changes:
+    'One declaration with the command named in the call; the tenant and the session come from the call.',
+})
+const vocabulary = describedAdoption({
+  owner: OWNER,
+  name: 'json-schema',
+  revision: '2020-12',
+  dialect: 'https://json-schema.org/draft/2020-12/schema',
+})
+const TEXT_CEILING = 65_536
+const limits = {
+  maxBytes: 1_048_576,
+  maxDepth: 16,
+  maxItems: 1024,
+  maxMembers: 64,
+  maxStringLength: TEXT_CEILING,
+  maxNumberLength: 32,
+}
+
+export function tree(value: unknown): JsonValue {
+  const read = readJsonText(JSON.stringify(value), limits)
+  if (read.kind !== 'ok') throw new TypeError('Models protocol JSON is not bounded')
+  return read.value
+}
+
+export const modelsCommandNames = [
+  'help',
+  'providers',
+  'search',
+  'inspect',
+  'generate',
+  'chat',
+  'decide',
+] as const
+/** The commands that make a Model call: each waits for it. */
+export const CALL_COMMANDS = ['generate', 'chat', 'decide'] as const
+export type CallCommand = (typeof CALL_COMMANDS)[number]
+export type ModelsCommandName = (typeof modelsCommandNames)[number]
+
+export const SEARCHABLE_KINDS = ['llm', 'decisions', 'live', 'generation'] as const
+export const MODALITY_NAMES = ['text', 'image', 'voice', 'video'] as const
+
+// One modality written alone is a list of one: models write it so, and nothing is lost.
+const modalities = z.preprocess(
+  value => (typeof value === 'string' ? [value] : value),
+  z.array(z.enum(MODALITY_NAMES)).min(1).max(4),
+)
+const model = z.string().min(1).max(200)
+const text = z.string().min(1).max(TEXT_CEILING)
+/** A medium as a content reference: the JSON a Models answer or a canvas identifier writes. */
+const reference = z.strictObject({
+  storage: z.string().min(1).max(200),
+  key: z.string().min(1).max(512),
+  mediaType: z.string().min(1).max(255),
+  bytes: z.string().regex(/^(0|[1-9][0-9]*)$/u),
+  digest: z.string().min(1).max(200),
+})
+// The ask of a decision call, as the decision contract has it: one material, and named questions of three types.
+const material = [
+  z.string().min(1),
+  z.array(z.unknown()).min(1),
+  z.record(z.string(), z.unknown()),
+] as const
+const state = z.union(material).describe('The material to judge: text, or a JSON object or list.')
+const guidance = z.union([...material, z.null()])
+const question = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z
+      .literal('noul')
+      .describe('Whether a statement holds; answered as a probability from 0 to 1.'),
+    instructions: guidance.optional(),
+    criteria: z.strictObject({ true: guidance.optional(), false: guidance.optional() }).optional(),
+  }),
+  z.strictObject({
+    type: z
+      .literal('choice')
+      .describe('Which one of named options; answered with one option name.'),
+    instructions: guidance.optional(),
+    criteria: z
+      .record(z.string().min(1), guidance)
+      .describe('Each option by its name, with what it means.'),
+  }),
+  z.strictObject({
+    type: z.literal('score').describe('How far along a scale; answered with a score.'),
+    instructions: guidance.optional(),
+    criteria: z.array(state).min(1).describe('The levels of the scale, from lowest to highest.'),
+  }),
+])
+const ask = z.strictObject({
+  state,
+  questions: z.record(z.string().min(1), question).describe('Each question by a name you choose.'),
+})
+
+const shapes = {
+  help: z.strictObject({ name: z.enum(modelsCommandNames).optional() }),
+  providers: z.strictObject({}),
+  search: z.strictObject({
+    kind: z.enum(SEARCHABLE_KINDS).optional(),
+    input: modalities.optional(),
+    output: modalities.optional(),
+  }),
+  inspect: z.strictObject({ model, kind: z.enum(SEARCHABLE_KINDS).optional() }),
+  generate: z.strictObject({
+    model,
+    parameters: z
+      .record(z.string().min(1).max(64), z.union([text, z.number(), z.boolean()]))
+      .describe(
+        'Each parameter by its name, as inspect of the model declares them; prompt is one.',
+      ),
+  }),
+  chat: z.strictObject({
+    model,
+    prompt: text,
+    system: text.optional(),
+    media: z.array(reference).min(1).max(8).optional(),
+    maxOutputTokens: z.int().min(1).max(1_000_000).optional(),
+    output: z
+      .record(z.string(), z.unknown())
+      .optional()
+      .describe(
+        'A JSON Schema the reply is held to by the provider. Every object lists all its properties in required and sets additionalProperties to false.',
+      ),
+  }),
+  decide: z.strictObject({ model, ask }),
+} as const satisfies Record<ModelsCommandName, z.ZodType>
+
+export type ModelsArguments = {
+  [K in ModelsCommandName]: Readonly<{ command: K; params: z.output<(typeof shapes)[K]> }>
+}[ModelsCommandName]
+export type ArgumentsOf<K extends ModelsCommandName> = Extract<ModelsArguments, { command: K }>
+
+export const modelsSummaries: Readonly<Record<ModelsCommandName, string>> = {
+  help: 'Read command usage.',
+  providers:
+    'The model providers of this tenant: whether each key works, and the models on, by kind.',
+  search:
+    'The models of a kind you can use now, what each takes and gives, and why one cannot be used.',
+  inspect:
+    'The facts of one model: what it takes and gives, its limits and parameters, its usage unit.',
+  generate:
+    'Make an image with a generation model; it runs in the background, and the person sees the images.',
+  chat: 'Ask another model one question, without tools; it sees the media you name.',
+  decide: 'Put typed questions about one material to a decision model and take its answers.',
+}
+
+/** The contract's values are immutable, which zod writes as `readOnly`: in a schema that means "do not send". */
+const sendable = (ctx: { jsonSchema: { readOnly?: boolean } }) => {
+  delete ctx.jsonSchema.readOnly
+}
+
+export function modelsContract(name: ModelsCommandName): ParameterContract {
+  const document = z.toJSONSchema(shapes[name], { override: sendable })
+  const { $schema: _dialect, ...schema } = document as Record<string, unknown>
+  return { schema: tree(schema), vocabulary, descriptions: [] }
+}
+
+const strictJson = createDefaultParameterCodec(limits)
+
+/** Parses one command's params. A field the command does not have is invalid: it is never dropped silently. */
+export function modelsParameterCodec(name: ModelsCommandName): ParameterCodec<ModelsArguments> {
+  if ('failure' in strictJson) throw new TypeError(strictJson.failure.reason)
+  const base = strictJson.ok
+  return {
+    adoption: modelsAdoption,
+    parse(input) {
+      const read = base.parse(input)
+      if ('failure' in read) return read
+      const parsed = shapes[name].safeParse(JSON.parse(writeJsonText(read.ok)))
+      if (!parsed.success) {
+        const problems = parsed.error.issues.map(({ path, message }) =>
+          path.length === 0 ? message : `${path.join('.')}: ${message}`,
+        )
+        return fail({ kind: 'invalid', reason: problems.join('; ') })
+      }
+      return succeed({ command: name, params: parsed.data } as ModelsArguments)
+    },
+  }
+}

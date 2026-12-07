@@ -9,6 +9,7 @@ import {
   type ModelFailure,
   type ModelFault,
   type ModelOperationId,
+  type TransportFailure,
 } from '@omne-harness/model-contract'
 import {
   MODEL_SEND,
@@ -143,9 +144,25 @@ export function mediaRefusal(refusal: MediaRefusal): MediaEnd {
     },
   }
 }
+export function materializeRefusal(failure: MaterializeFailure): TransportFailure {
+  if (failure.kind === 'media') return mediaRefusal(failure).failure
+  if (failure.kind === 'over-limit')
+    return { kind: 'invalid', field: 'request.bytes', reason: 'over-limit' }
+  return failure
+}
 function transportRefusal(failure: MaterializeFailure): RefusalReason {
   if (failure.kind === 'media') return mediaRefusal(failure)
   if (failure.kind === 'unavailable') return { failure }
+  if (failure.kind === 'over-limit')
+    return {
+      failure: { kind: 'invalid', field: 'request.bytes', reason: 'over-limit' },
+      fault: {
+        cause: 'input-over-limit',
+        diagnostic: 'request-over-limit',
+        upstreamStatus: null,
+        reported: { metric: failure.metric, limit: failure.limit, actual: failure.actual },
+      },
+    }
   const causes = { denied: 'excluded', invalid: 'input-rejected', unsupported: 'modality' } as const
   return {
     failure,
@@ -160,6 +177,16 @@ function operation(): ModelOperationId {
   const decoded = decodeModelOperationId(`mop_${randomBytes(16).toString('hex')}`)
   if ('ok' in decoded) return decoded.ok
   throw new Error('invalid generated Model operation')
+}
+
+async function confirmedForStart<P>(
+  options: ModelSendBoundaryOptions<P>,
+  entry: Materialization,
+  written: ReturnType<Commands['recordMaterialization']>,
+): ReturnType<Commands['recordMaterialization']> {
+  const result = await written
+  if (!('failure' in result)) await options.beforeStart?.({ tenant: entry.tenant })
+  return result
 }
 
 export function createAttemptRunner<P>(
@@ -350,7 +377,7 @@ export function createAttemptRunner<P>(
           window: attempt.window,
         },
         confirmation: 'new',
-        run: entry => commands.recordMaterialization(entry),
+        run: entry => confirmedForStart(options, entry, commands.recordMaterialization(entry)),
       },
     }
     return { kind: 'continue' }

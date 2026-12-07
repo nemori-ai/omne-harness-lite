@@ -26,7 +26,9 @@ it('exports the pure functions of the contract', async () => {
     'isEngineName',
     'isInconvertibleReason',
     'isMediaKey',
+    'matchesMediaType',
     'modalityOf',
+    'mp3Facts',
     'representationHolder',
     'sniffMediaType',
     'wavFacts',
@@ -47,7 +49,7 @@ it.each([
 it('sniffs nothing from bytes of no known type, a RIFF of another form, or too few bytes', () => {
   expect(sniffMediaType(head(...ascii('plain text')))).toBeNull()
   expect(sniffMediaType(head(...ascii('GIF89a')))).toBeNull()
-  expect(sniffMediaType(head(...ascii('ID3'), 4))).toBeNull()
+  expect(sniffMediaType(head(...ascii('ID3'), 4))).toBe('audio/mpeg')
   expect(sniffMediaType(head(...ascii('RIFF'), 1, 2, 3, 4, ...ascii('AVI ')))).toBeNull()
   expect(sniffMediaType(head(...ascii('RIFX'), 1, 2, 3, 4, ...ascii('WAVE')))).toBeNull()
   expect(sniffMediaType(head(...ascii('RIFX'), 1, 2, 3, 4, ...ascii('WEBP')))).toBeNull()

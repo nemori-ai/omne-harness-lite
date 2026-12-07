@@ -22,21 +22,38 @@ export const CONTROL_WORDS: Readonly<Record<ScheduleCard['control'], string>> = 
   superseded: '已被取代',
 }
 
-export const STANDING_WORDS: Readonly<Record<ScheduleCard['standing'], string>> = {
-  ready: '能按时运行',
+/** The controls after which a schedule never runs again. */
+export const ENDED: ReadonlySet<ScheduleCard['control']> = new Set([
+  'stopped',
+  'exhausted',
+  'discarded',
+  'superseded',
+])
+
+const STANDING_WORDS: Readonly<Record<Exclude<ScheduleCard['standing'], 'ready'>, string>> = {
   blocked: '暂时受阻',
   terminallyInvalidated: '永久失效',
 }
 
-export function authorText(author: ScheduleCard['author']): string {
-  switch (author.kind) {
-    case 'human':
-      return '你'
-    case 'agent':
-      return `agent（会话 ${author.session}）`
-    case 'system':
-      return '系统'
-  }
+export function authorText(author: Exclude<ScheduleCard['author'], { kind: 'agent' }>): string {
+  return author.kind === 'human' ? '你' : '系统'
+}
+
+const AUTHORED: Readonly<Record<ScheduleCard['author']['kind'], string>> = {
+  human: '你建的日程',
+  agent: 'agent 建的日程',
+  system: '系统的日程',
+}
+
+export const scheduleName = (schedule: Pick<ScheduleCard, 'label' | 'author'>): string =>
+  schedule.label ?? AUTHORED[schedule.author.kind]
+
+const NAME_LENGTH = 15
+/** A session as a person knows it: 会话「its title」, cut when long, or 一个会话 while its title cannot be read; never its reference. */
+export function sessionText(title: string | null | undefined): string {
+  if (title === null || title === undefined || title === '') return '一个会话'
+  const points = [...title]
+  return `会话「${points.length <= NAME_LENGTH ? title : `${points.slice(0, NAME_LENGTH).join('')}…`}」`
 }
 
 /** A local date-time of the tenant's zone, as a person reads it: `2026-11-30 17:00`. */
@@ -44,18 +61,11 @@ export function localText(local: string): string {
   return local.replace('T', ' ').replace(/:00$/, '')
 }
 
-/** The next time as a person reads it; a schedule not in effect has none, whatever the answer carries. */
-export function nextText(schedule: Pick<ScheduleCard, 'control' | 'next'>): string {
-  if (schedule.control === 'paused') return '暂停中'
-  if (schedule.control !== 'active' || schedule.next === null) return '没有下一次'
-  return localText(schedule.next.local)
-}
-
-export function runnableText(schedule: Pick<ScheduleCard, 'control' | 'standing'>): string {
-  if (schedule.control === 'active') return STANDING_WORDS[schedule.standing]
-  if (schedule.control === 'draft') return '还没生效'
-  if (schedule.control === 'paused') return '恢复之前不会运行'
-  return '不会再运行'
+export function nextText(
+  schedule: Pick<ScheduleCard, 'control' | 'standing' | 'next'>,
+): string | undefined {
+  if (schedule.control !== 'active' || schedule.standing !== 'ready') return undefined
+  return schedule.next === null ? '没有下一次' : localText(schedule.next.local)
 }
 
 /** Why a schedule has no planned times; one in effect has them, so nothing to say. */
@@ -66,10 +76,12 @@ export function unplannedText(control: ScheduleCard['control']): string | undefi
   return `${CONTROL_WORDS[control]}，不会再到点。`
 }
 
-/** The calendar and version an upcoming time's working days came from; none when its days need no calendar. */
-export function calendarText(item: Upcoming): string | undefined {
-  return item.calendar === null ? undefined : `（${item.calendar}，版本 ${item.version ?? '未知'}）`
+const ARCHIVE_TARGET = /^([^:]+):(.+)\.[^.:]+:([^:]+)$/u
+export function archivePlace(target: string): string {
+  const [, , member, name] = ARCHIVE_TARGET.exec(target) ?? []
+  return member === undefined || name === undefined ? target : `「${member}」的 ${name}`
 }
+export const archiveDrb = (target: string): string | undefined => ARCHIVE_TARGET.exec(target)?.[1]
 
 /** What a schedule says of itself when it is not the normal one, in effect and able to run on time: the word its
  * row and its record both write, and the tone the record gives it. */

@@ -1,6 +1,6 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import {
-  createAgentRuntime,
+  createLoopRuntime,
   createModelReceiverState,
   createToolReceiverState,
   type AgentDependencies,
@@ -30,7 +30,8 @@ import {
   agentLoopJournalKey,
   agentLoopSelectionKey,
   agentLoopDefinitionsKey,
-  agentLoopProgramsKey,
+  agentLoopGraphsKey,
+  agentRunCancelsKey,
   agentModelSelectionKey,
   agentReceivedCommitsKey,
   agentRequestsKey,
@@ -40,12 +41,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { definePlugin, type DefinedPlugin } from '@omne-harness/kernel-basis/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { modelRuntimeKey } from '@omne-harness/model-cordis-contract/cordis'
-import {
-  createHaltLedger,
-  DEFAULT_HALT_LIMIT,
-  HALT_LEDGER_EXECUTIONS,
-  haltBounded,
-} from './halt-ledger.ts'
+import { createHaltLedger, DEFAULT_HALT_LIMIT, HALT_LEDGER_EXECUTIONS } from './halt-ledger.ts'
 import { agentHostConfig, type AgentHostConfig } from './host-config.ts'
 import type { HostSupplied } from './host-statics.ts'
 import {
@@ -114,7 +110,6 @@ class LocalPublicationAuthority extends AgentPublicationAuthorityService<unknown
 
 class LocalExecutionRecovery extends AgentExecutionRecoveryService<unknown> {
   readonly query: Host['recovery']['query']
-  readonly load: Host['recovery']['load']
   readonly status: Host['recovery']['status']
   readonly reconcile: Host['recovery']['reconcile']
   readonly detach: Host['recovery']['detach']
@@ -123,7 +118,6 @@ class LocalExecutionRecovery extends AgentExecutionRecoveryService<unknown> {
   constructor(ctx: Context, host: Host) {
     super(ctx)
     this.query = host.recovery.query
-    this.load = host.recovery.load
     this.status = host.recovery.status
     this.reconcile = host.recovery.reconcile
     this.detach = host.recovery.detach
@@ -208,13 +202,17 @@ function toolReceptionChild(
   }
 }
 
+export type AgentHostPluginOptions = Readonly<{
+  lostContact?: LostContact
+  deferReception?: boolean
+  supplied?: HostSupplied
+  /** The observer of each acceptance and drive of the loop engine; the factory gives its runtime its own. */
+  measure?: AgentMeasure
+}>
+
 export function createAgentHostPlugin(
   factory: RuntimeFactory,
-  options: Readonly<{
-    lostContact?: LostContact
-    deferReception?: boolean
-    supplied?: HostSupplied
-  }> = {},
+  options: AgentHostPluginOptions = {},
 ): AgentHostPlugin {
   const live = new Set<Host>()
   const deferred = deferral<Host>(options.deferReception === true)
@@ -263,7 +261,8 @@ export function createAgentHostPlugin(
       agentLoopJournalKey,
       agentLoopSelectionKey,
       agentLoopDefinitionsKey,
-      agentLoopProgramsKey,
+      agentLoopGraphsKey,
+      agentRunCancelsKey,
       'agentHostPrincipal',
     ],
     apply(ctx, config) {
@@ -274,7 +273,8 @@ export function createAgentHostPlugin(
       const host = createHost({
         ctx,
         config,
-        factory: haltBounded(factory, halts, message => ctx.logger('agent-host').warn(message)),
+        factory,
+        engine: { halts, ...(options.measure === undefined ? {} : { measure: options.measure }) },
         statics: {
           ...options.supplied,
           journal: ctx.agentJournal,
@@ -294,7 +294,8 @@ export function createAgentHostPlugin(
             journal: ctx.agentLoopJournal,
             selection: ctx.agentLoopSelection,
             definitions: ctx.agentLoopDefinitions,
-            programs: ctx.agentLoopPrograms,
+            graphs: ctx.agentLoopGraphs,
+            runs: ctx.agentRunCancels,
           },
         },
         principal: ctx.get('agentHostPrincipal'),
@@ -359,13 +360,19 @@ export function createAgentHostPlugin(
   })
 }
 
-export const agentHostPlugin: AgentHostPlugin = createAgentHostPlugin(
-  (dependencies, options, extras) => createAgentRuntime(dependencies, options, extras),
-)
+const engineFactory: RuntimeFactory = async (dependencies, options, reports) =>
+  createLoopRuntime(dependencies, options, reports)
+
+export const agentHostPlugin: AgentHostPlugin = createAgentHostPlugin(engineFactory)
 
 export type AgentHostLocalPluginInput = Readonly<{
   measure?: AgentMeasure
   toolRequests?: AgentDependencies<unknown, ContentBlock>['toolRequests']
+  namedCalls?: AgentDependencies<unknown, ContentBlock>['namedCalls']
+  destinations?: AgentDependencies<unknown, ContentBlock>['destinations']
+  contextReads?: AgentDependencies<unknown, ContentBlock>['contextReads']
+  media?: AgentDependencies<unknown, ContentBlock>['media']
+  liveCalls?: AgentDependencies<unknown, ContentBlock>['liveCalls']
   /** The tenant source of enabled loop extensions. Without it an extension chain has no tenant members. */
   enabledExtensions?: AgentDependencies<unknown, ContentBlock>['enabledExtensions']
   /** The trusted system extensions of the assembly. Without it an extension chain has no system members. */
@@ -376,23 +383,22 @@ export type AgentHostLocalPluginInput = Readonly<{
 }>
 
 export function createAgentHostLocalPlugin(input: AgentHostLocalPluginInput = {}): AgentHostPlugin {
-  const { measure, toolRequests, enabledExtensions, systemExtensions, lostContact } = input
+  const { measure, toolRequests, namedCalls, enabledExtensions, systemExtensions } = input
+  const { destinations, contextReads, media, liveCalls, lostContact } = input
   const supplied = {
     ...(toolRequests === undefined ? {} : { toolRequests }),
+    ...(namedCalls === undefined ? {} : { namedCalls }),
+    ...(destinations === undefined ? {} : { destinations }),
+    ...(contextReads === undefined ? {} : { contextReads }),
+    ...(media === undefined ? {} : { media }),
+    ...(liveCalls === undefined ? {} : { liveCalls }),
     ...(enabledExtensions === undefined ? {} : { enabledExtensions }),
     ...(systemExtensions === undefined ? {} : { systemExtensions }),
   }
-  return createAgentHostPlugin(
-    (dependencies, options, extras) =>
-      createAgentRuntime(
-        dependencies,
-        options,
-        measure === undefined ? extras : { ...extras, measure },
-      ),
-    {
-      supplied,
-      ...(lostContact === undefined ? {} : { lostContact }),
-      ...(input.deferReception === undefined ? {} : { deferReception: input.deferReception }),
-    },
-  )
+  return createAgentHostPlugin(engineFactory, {
+    supplied,
+    ...(measure === undefined ? {} : { measure }),
+    ...(lostContact === undefined ? {} : { lostContact }),
+    ...(input.deferReception === undefined ? {} : { deferReception: input.deferReception }),
+  })
 }

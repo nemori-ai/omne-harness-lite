@@ -66,7 +66,7 @@ import type {
   RowId,
   RowState,
   ServiceName,
-  TreeRow,
+  PluginRow,
 } from '../../../../src/types.ts'
 import { holdRunTime, hostTime } from '../../../../src/entry/time.ts'
 
@@ -92,6 +92,7 @@ export function providerConfig(
   return {
     storageRoot,
     admissionQueueLimit: 64,
+    admissionPerShare: 64,
     globalAdmissionLimit: 256,
     admissionWaitMs: 1000,
     lockWaitMs: 5000,
@@ -108,6 +109,7 @@ export function providerConfig(
     reservedWriterSlots: 4,
     maxReadWorkersPerDomain: 2,
     readQueuePerDomain: 32,
+    readQueuePerShare: 32,
     readQueueGlobal: 256,
     readQueueTimeoutMs: LOCAL_READ_WAIT_MS,
     maxReadInputBytes: 262144,
@@ -203,7 +205,7 @@ export function accessPolicyRow(
   return { plugin, check }
 }
 
-export function treeRow(id: string, plugin: string, config: unknown = {}): TreeRow {
+export function treeRow(id: string, plugin: string, config: unknown = {}): PluginRow {
   return { id: id as RowId, plugin, config, source: 'distribution' }
 }
 

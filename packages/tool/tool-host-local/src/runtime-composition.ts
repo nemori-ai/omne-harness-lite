@@ -12,7 +12,7 @@ import {
   type ToolLedgerPorts,
   type ToolLedgerStore,
 } from '@omne-harness/tool'
-import type { ToolCatalog } from '@omne-harness/tool-contract'
+import type { Reply, ToolCatalog, ToolFailure } from '@omne-harness/tool-contract'
 import {
   defaultResultPolicy,
   type ToolBindings,
@@ -278,97 +278,145 @@ export function createRuntimeDependencies(
 
 export type RuntimeSourceRecovery = Pick<
   LocalToolControlSubjectsInput<unknown>,
-  'project' | 'resolveSessionWork'
+  'project' | 'resolveSessionWork' | 'resolvePersonCall'
 >
 
-function sourceSession(value: unknown, tenant: CallAccess<unknown>['tenant']): string | null {
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    !('kind' in value) ||
-    value.kind !== 'acting-for-tenant' ||
-    !('tenant' in value) ||
-    !isTenantShape(value.tenant) ||
-    canonicalDigest(value.tenant) !== canonicalDigest(tenant) ||
-    !('actor' in value) ||
-    typeof value.actor !== 'object' ||
-    value.actor === null ||
-    !('component' in value.actor) ||
-    value.actor.component !== 'sessionWorkPrincipals' ||
-    ('kind' in value.actor && value.actor.kind !== 'system') ||
-    !('work' in value) ||
-    typeof value.work !== 'object' ||
-    value.work === null ||
-    !('owner' in value.work) ||
-    value.work.owner !== 'session' ||
-    !('work' in value.work) ||
-    typeof value.work.work !== 'string' ||
-    value.work.work.length === 0
+type Source = Readonly<{ kind: 'session'; session: string } | { kind: 'person'; account: string }>
+type SourceKind = Readonly<{ owner: string; source(work: string): Source }>
+/** How each issuer's kept principal names its caller: the owner of its work, and the source that work is. */
+const SOURCE_KINDS: Readonly<Record<'sessionWorkPrincipals' | 'personCalls', SourceKind>> = {
+  sessionWorkPrincipals: { owner: 'session', source: session => ({ kind: 'session', session }) },
+  personCalls: { owner: 'harness.person-calls', source: account => ({ kind: 'person', account }) },
+}
+const ISSUERS = { session: 'sessionWorkPrincipals', person: 'personCalls' } as const
+
+function recordOf(value: unknown): Readonly<Record<string, unknown>> | null {
+  return typeof value === 'object' && value !== null
+    ? (value as Readonly<Record<string, unknown>>)
+    : null
+}
+
+function sameTenant(value: unknown, tenant: CallAccess<unknown>['tenant']): boolean {
+  return isTenantShape(value) && canonicalDigest(value) === canonicalDigest(tenant)
+}
+
+/** The issuer a kept principal's actor names, when it is one of the two and acts as the system. */
+function sourceKindOf(value: unknown): SourceKind | null {
+  const actor = recordOf(value)
+  if (actor === null) return null
+  const { component } = actor
+  if (component !== 'sessionWorkPrincipals' && component !== 'personCalls') return null
+  return 'kind' in actor && actor.kind !== 'system' ? null : SOURCE_KINDS[component]
+}
+
+/** The caller a kept principal names: the work of one session, or the person of one account. */
+function sourceOf(value: unknown, tenant: CallAccess<unknown>['tenant']): Source | null {
+  const kept = recordOf(value)
+  if (kept?.kind !== 'acting-for-tenant' || !sameTenant(kept.tenant, tenant)) return null
+  const kind = sourceKindOf(kept.actor)
+  const work = recordOf(kept.work)
+  if (kind === null || work?.owner !== kind.owner) return null
+  return typeof work.work === 'string' && work.work.length > 0 ? kind.source(work.work) : null
+}
+
+function resolveSource(
+  recovery: RuntimeSourceRecovery,
+  tenant: CallAccess<unknown>['tenant'],
+  source: Source,
+): ReturnType<RuntimeSourceRecovery['resolveSessionWork']> {
+  if (source.kind === 'session')
+    return recovery.resolveSessionWork({ tenant, session: source.session })
+  return (
+    recovery.resolvePersonCall?.({ tenant, account: source.account }) ??
+    runtimeUnavailable('personCalls')
   )
-    return null
-  return value.work.work
+}
+
+type SourceAccessInput = Readonly<{
+  store: LocalToolRuntimeInput['store']
+  sources: LocalToolRuntimeInput['sources']
+  access: LocalToolRuntimeInput['access']
+  recovery: RuntimeSourceRecovery
+}>
+type Wake = Parameters<LocalInstanceInput<unknown>['resolveAccess']>[0]
+type KeptCall = NonNullable<Awaited<ReturnType<typeof keptCall>>>
+const deniedRecovery = () => fail({ kind: 'denied', action: 'recover' } as const)
+
+/** The call row the ledger keeps for the wake: null when the read is not complete or names another call. */
+async function keptCall(store: SourceAccessInput['store'], wake: Wake) {
+  const read = await store.read({ kind: 'call', ...wake })
+  if (read.kind !== 'complete') return null
+  const row = read.records.find(record => record.kind === 'call')
+  return row?.kind === 'call' &&
+    row.call.call === wake.call &&
+    canonicalDigest(row.call.tenant) === canonicalDigest(wake.tenant)
+    ? row.call
+    : null
+}
+
+function refusedBy(failure: ToolFailure, issuer: string): Reply<never> {
+  return failure.kind === 'denied' ? Promise.resolve(deniedRecovery()) : runtimeUnavailable(issuer)
+}
+
+/** The principal the call was made for, again: resolved from its source and projected back to that same source. */
+async function recoveredPrincipal(
+  input: SourceAccessInput,
+  wake: Wake,
+  call: KeptCall,
+): Reply<unknown> {
+  const binding = await input.sources.recoverBinding({
+    tenant: wake.tenant,
+    call: call.call,
+    admission: call.admission,
+    request: call.request,
+  })
+  if ('failure' in binding) return runtimeUnavailable('invocation-source')
+  const source = sourceOf(binding.ok.principal, wake.tenant)
+  if (source === null) return runtimeUnavailable('invocation-source-principal')
+  const resolved = await resolveSource(input.recovery, wake.tenant, source)
+  if ('failure' in resolved) return refusedBy(resolved.failure, ISSUERS[source.kind])
+  const projected = await input.recovery.project(resolved.ok)
+  if ('failure' in projected) return refusedBy(projected.failure, ISSUERS[source.kind])
+  if (
+    !tenantCodec.encode(projected.ok.tenant).ok ||
+    canonicalDigest(sourceOf(projected.ok, wake.tenant)) !== canonicalDigest(source)
+  )
+    return deniedRecovery()
+  return succeed(resolved.ok)
+}
+
+/** The access, when the call's admission still holds for it and it may recover and write the call now. */
+async function admittedAccess(
+  input: SourceAccessInput,
+  access: CallAccess<unknown>,
+  call: KeptCall,
+): Reply<CallAccess<unknown>> {
+  const verified = await input.sources.guard.verify({
+    ...access,
+    operation: call.admission,
+    request: call.request,
+  })
+  if (verified.kind === 'forged' || verified.kind === 'denied') return deniedRecovery()
+  if (verified.kind !== 'trusted') return runtimeUnavailable('invocation-source')
+  for (const action of ['recover', 'write'] as const) {
+    const verdict = await input.access.guard.qualify({ ...access, action })
+    if (verdict.kind === 'denied') return fail({ kind: 'denied', action })
+    if (verdict.kind !== 'allowed') return runtimeUnavailable('tool-access')
+  }
+  return succeed(access)
 }
 
 export function createRuntimeSourceAccess(
-  input: Readonly<{
-    store: LocalToolRuntimeInput['store']
-    sources: LocalToolRuntimeInput['sources']
-    access: LocalToolRuntimeInput['access']
-    recovery: RuntimeSourceRecovery
-  }>,
+  input: SourceAccessInput,
 ): LocalInstanceInput<unknown>['resolveAccess'] {
   return async wake => {
     try {
-      if (!tenantCodec.encode(wake.tenant).ok) return fail({ kind: 'denied', action: 'recover' })
-      const read = await input.store.read({ kind: 'call', ...wake })
-      if (read.kind !== 'complete') return runtimeUnavailable('invocation-source')
-      const row = read.records.find(record => record.kind === 'call')
-      if (
-        row?.kind !== 'call' ||
-        row.call.call !== wake.call ||
-        canonicalDigest(row.call.tenant) !== canonicalDigest(wake.tenant)
-      )
-        return runtimeUnavailable('invocation-source')
-      const call = row.call
-      const binding = await input.sources.recoverBinding({
-        tenant: wake.tenant,
-        call: call.call,
-        admission: call.admission,
-        request: call.request,
-      })
-      if ('failure' in binding) return runtimeUnavailable('invocation-source')
-      const session = sourceSession(binding.ok.principal, wake.tenant)
-      if (session === null) return runtimeUnavailable('invocation-source-principal')
-      const resolved = await input.recovery.resolveSessionWork({ tenant: wake.tenant, session })
-      if ('failure' in resolved)
-        return resolved.failure.kind === 'denied'
-          ? fail({ kind: 'denied', action: 'recover' })
-          : runtimeUnavailable('sessionWorkPrincipals')
-      const projected = await input.recovery.project(resolved.ok)
-      if ('failure' in projected)
-        return projected.failure.kind === 'denied'
-          ? fail({ kind: 'denied', action: 'recover' })
-          : runtimeUnavailable('sessionWorkPrincipals')
-      if (
-        !tenantCodec.encode(projected.ok.tenant).ok ||
-        sourceSession(projected.ok, wake.tenant) !== session
-      )
-        return fail({ kind: 'denied', action: 'recover' })
-      const access = { ...wake, principal: resolved.ok }
-      const verified = await input.sources.guard.verify({
-        ...access,
-        operation: call.admission,
-        request: call.request,
-      })
-      if (verified.kind === 'forged' || verified.kind === 'denied')
-        return fail({ kind: 'denied', action: 'recover' })
-      if (verified.kind !== 'trusted') return runtimeUnavailable('invocation-source')
-      for (const action of ['recover', 'write'] as const) {
-        const verdict = await input.access.guard.qualify({ ...access, action })
-        if (verdict.kind === 'denied') return fail({ kind: 'denied', action })
-        if (verdict.kind !== 'allowed') return runtimeUnavailable('tool-access')
-      }
-      return succeed(access)
+      if (!tenantCodec.encode(wake.tenant).ok) return deniedRecovery()
+      const call = await keptCall(input.store, wake)
+      if (call === null) return runtimeUnavailable('invocation-source')
+      const principal = await recoveredPrincipal(input, wake, call)
+      if ('failure' in principal) return principal
+      return await admittedAccess(input, { ...wake, principal: principal.ok }, call)
     } catch {
       return runtimeUnavailable('invocation-source')
     }

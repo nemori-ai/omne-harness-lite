@@ -5,6 +5,7 @@ import {
   type Clock,
   type ContextCopies,
   type DispatchAuthority,
+  type DispatchReports,
   type DispatchSessions,
   type ReportWaits,
 } from '@omne-harness/dispatch'
@@ -27,6 +28,7 @@ export type DispatchLocalOptions = Readonly<{
     waits: ReportWaits
     copies: ContextCopies
     definitions: AgentDefinitions
+    reports?: DispatchReports
   }>
   clock: Clock
   timers: Timers
@@ -104,7 +106,7 @@ export async function createDispatchLocalApplication(
     limits: { maxOpen: policy.maxOpen },
     hints: { wake },
   })
-  const { advance, reconcile, dispatcherArchived, ...dispatching } = registry
+  const { advance, reconcile, dispatcherArchived, callClosed, ...dispatching } = registry
 
   async function scan(): Promise<void> {
     const tenants = await options.sql.tenants()
@@ -129,7 +131,7 @@ export async function createDispatchLocalApplication(
     reconciling: {
       advance: (tenant, id) =>
         lifetime.stopping ? Promise.resolve() : lifetime.track(advance(tenant, id)),
-      ...guarded({ reconcile, dispatcherArchived }, lifetime, 'unavailable'),
+      ...guarded({ reconcile, dispatcherArchived, callClosed }, lifetime, 'unavailable'),
     },
     scan,
     close() {

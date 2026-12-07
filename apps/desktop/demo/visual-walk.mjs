@@ -410,7 +410,7 @@ const HELPERS = `
     [...document.querySelectorAll('section[data-page=conversation]:not([hidden]) header button[aria-controls]')]
       .find(button => button.textContent.trim() === 'Agent')
   const bubble = () => document.querySelector('.omne-session-side[data-presentation=bubble]')
-  /** Where the page is wide enough at this size (1160 × the size factor), the side content docks instead. */
+  /** Where the page is wide enough at this size (832 × the size factor), the side content docks instead. */
   const docked = () => document.querySelector(
     'section[data-page=conversation]:not([hidden]) .omne-session-side[data-presentation=docked][data-open=true]')
   const openSide = async () => {
@@ -727,6 +727,30 @@ async function reportTold(walk) {
 }
 
 const ON_ASSETS = `await goTo('资产'); await seated('home')`
+
+/** The page of one asset: its category chosen, any page open there closed, its row entered and its portrait drawn. */
+const onAsset = (tab, name) => `
+  await goTo('资产')
+  const assets = document.querySelector('section[data-page=assets]')
+  const panel = () => assets.querySelector('[role=tabpanel]:not([hidden])')
+  const tab = await wait('the tab ' + ${JSON.stringify(tab)}, () =>
+    [...assets.querySelectorAll('[role=tablist][aria-label="资产的类别"] [role=tab]')].find(item => item.textContent === ${JSON.stringify(tab)}))
+  tab.click()
+  await wait('the panel of the tab', () => tab.getAttribute('aria-selected') === 'true' && panel())
+  for (let back = panel().querySelector('.assets-asset button[aria-label^="回到"]'); back; back = panel().querySelector('.assets-asset button[aria-label^="回到"]')) {
+    back.click()
+    await sleep(100)
+  }
+  const row = await wait('the row of ' + ${JSON.stringify(name)}, () =>
+    panel().querySelector('li.assets-item[aria-label=' + JSON.stringify(${JSON.stringify(name)}) + '] [data-asset-row]'))
+  row.click()
+  await wait('the portrait of ' + ${JSON.stringify(name)}, () => panel().querySelector('.assets-asset .assets-portrait'))
+  await seated('home')`
+/** Scrolls the open asset page to the start of its portrait, the information part. */
+const TO_PORTRAIT = `
+  document.querySelector('section[data-page=assets] [role=tabpanel]:not([hidden]) .assets-asset .assets-portrait')
+    .scrollIntoView({ block: 'start' })
+  await sleep(100)`
 
 /** The calendar page with its shipped calendars and their health read: no loading state left in that section. */
 const ON_CALENDAR = `
@@ -1455,7 +1479,64 @@ const SCENES = [
     ],
   },
   { id: 'D4-assets', title: '资产', act: `await goTo('资产')` },
+  {
+    id: 'D4a-asset-tool',
+    title: '资产 › 工具 › Shell：身份与管理区',
+    act: onAsset('工具', 'Shell'),
+  },
+  {
+    id: 'D4b-asset-tool-info',
+    title: '资产 › 工具 › Shell：信息区的全貌',
+    act: onAsset('工具', 'Shell'),
+    each: `await restFolded(); ${TO_PORTRAIT}`,
+  },
+  {
+    id: 'D4c-asset-agent',
+    title: '资产 › 智能体 › coding：身份',
+    act: onAsset('智能体', 'coding'),
+  },
+  {
+    id: 'D4d-asset-agent-info',
+    title: '资产 › 智能体 › coding：信息区的全貌',
+    act: onAsset('智能体', 'coding'),
+    each: `await restFolded(); ${TO_PORTRAIT}`,
+  },
+  {
+    id: 'D4e-asset-skill',
+    title: '资产 › 技能 › skill-authoring：身份',
+    act: onAsset('技能', 'skill-authoring'),
+  },
+  {
+    id: 'D4f-asset-skill-info',
+    title: '资产 › 技能 › skill-authoring：信息区的全貌',
+    act: onAsset('技能', 'skill-authoring'),
+    each: `await restFolded(); ${TO_PORTRAIT}`,
+  },
+  {
+    id: 'D4g-asset-trail',
+    title: '从 coding 的全貌点进 Shell：工具条写来路',
+    act: [
+      onAsset('智能体', 'coding'),
+      `
+      const link = [...document.querySelectorAll('section[data-page=assets] [role=tabpanel]:not([hidden]) .assets-portrait button')]
+        .find(button => button.textContent.trim().startsWith('Shell'))
+      link.click()
+      await wait('the page of Shell', () =>
+        document.querySelector('section[data-page=assets] [role=tabpanel]:not([hidden]) .assets-asset .assets-asset-title')?.textContent === 'Shell')`,
+    ],
+  },
   { id: 'D6-settings', title: '设置', tiers: true, act: `await goTo('设置')` },
+  {
+    id: 'D6b-settings-long-choices',
+    title: '设置：档名很长的分段控件',
+    act: `await goTo('设置')`,
+    each: `await restFolded()
+      const title = await wait('the examiner row', () =>
+        [...document.querySelectorAll('section[data-page=settings] .assets-setting-title')].find(item =>
+          item.textContent === '查验用的定义与型号'))
+      title.scrollIntoView({ block: 'center' })
+      await sleep(100)`,
+  },
   { id: 'D9-usage', title: '用量', act: `await goTo('用量')` },
   // The fold shows only where the side docks: in the 1440 window at the two smaller text sizes.
   ...tipScenes('T2-tip-side-fold', '侧边区的收起钮的提示', {

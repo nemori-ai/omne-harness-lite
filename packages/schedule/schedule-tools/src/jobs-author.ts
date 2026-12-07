@@ -1,6 +1,11 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail } from '@omne-harness/operation-result'
-import type { CommandTable, ToolCommandRelease, ToolGate } from '@omne-harness/tool-contract'
+import type {
+  CommandTable,
+  ToolCommandRelease,
+  ToolGate,
+  ToolProgramAccess,
+} from '@omne-harness/tool-contract'
 import {
   commandGuide,
   defineCommandTool,
@@ -24,6 +29,8 @@ import {
   type JobsCommandName,
 } from './jobs-protocol.ts'
 import { jobsOf } from './port.ts'
+import { programAccessOf, programOf, returnsOf } from './program.ts'
+import { answeredOrFailed } from './text.ts'
 
 const GATES: readonly ToolGate[] = [
   { id: 'read', title: '查看', default: 'auto' },
@@ -54,7 +61,7 @@ const menu: CommandTable = {
     name,
     summary: jobsSummaries[name],
     parameters: { kind: 'declared', value: jobsContract(name) },
-    returns,
+    returns: returnsOf('Jobs', name, returns),
   })),
 }
 
@@ -74,7 +81,7 @@ async function execute(args: JobsArguments, execution: ToolExecutionContext): Pr
 
 export const jobsExecutor = {
   execute: (args: JobsArguments, _environment: null, context: ToolExecutionContext) =>
-    execute(args, context),
+    answeredOrFailed(execute(args, context)),
 }
 
 export function createJobsAuthor(
@@ -89,6 +96,7 @@ export function createJobsAuthor(
       summary: string
       operation: ToolOperation<null, ToolMessageContentBlock>
       release: ToolCommandRelease
+      program: ToolProgramAccess
       readOnly: boolean
     }
   > = {}
@@ -101,13 +109,14 @@ export function createJobsAuthor(
       Extract<ToolOperationParameters, { kind: 'declared' }>
     >({
       parameters: { kind: 'declared', value: jobsContract(name) },
-      returns,
+      returns: returnsOf('Jobs', name, returns),
       author: {
         kind: 'ordinary',
         parameters: jobsParameterCodec(name),
         waits: [],
         executor: jobsExecutor,
         ...textResult('Jobs', maximum),
+        program: programOf('Jobs', name),
       },
     })
     if ('failure' in operation)
@@ -116,6 +125,7 @@ export function createJobsAuthor(
       summary: jobsSummaries[name],
       operation: operation.ok,
       release: { gate: GATE_OF[name] },
+      program: programAccessOf('Jobs', name),
       readOnly: GATE_OF[name] === 'read',
     }
   }

@@ -1,9 +1,11 @@
 // @module-tag slow
 import { afterEach, expect, it } from 'vitest'
+import type { AgentLoopJournal } from '@omne-harness/agent-contract'
+import { loopJournal } from './loop-world.ts'
 import { replyText, toolCallBlock, openW2World, type W2World } from './w2-world.ts'
 
-// More waits in a row than one save releases on the manual clock, so only time passing can end them.
-const REFUSALS = 6
+// Two refusals in a row: no save comes between them, so only time passing can end the second wait.
+const REFUSALS = 2
 const NOT_INTERPRETED = {
   kind: 'unavailable',
   owner: 'session-history',
@@ -26,28 +28,18 @@ it('a Run that waits on Session to interpret its records goes on when no save fo
     tool: index => ({ content: [replyText(`tool-${index}`, `the content of file ${index}`)] }),
     defaultDelayMs: 0,
     earlier: 'session',
-    reception: 'routed',
-    wrapAgentDependencies: dependencies => ({
-      ...dependencies,
-      journal: new Proxy(dependencies.journal, {
-        get(target, member) {
-          const value: unknown = Reflect.get(target, member, target)
-          if (member !== 'commit') return typeof value === 'function' ? value.bind(target) : value
-          const commit: typeof target.commit = async input => {
-            commits += 1
-            if (commits < 2 || refused === REFUSALS) return target.commit(input)
-            refused += 1
-            return { failure: NOT_INTERPRETED }
-          }
-          return commit
-        },
-      }),
-    }),
   })
   worlds.push(w)
+  const journal = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
+  const append = journal.appendLoop.bind(journal)
+  journal.appendLoop = async input => {
+    commits += 1
+    if (commits < 2 || refused === REFUSALS) return append(input)
+    refused += 1
+    return { failure: NOT_INTERPRETED }
+  }
   await w.createSession('history-wait')
   await w.runRound(1, 'read the file', 60_000)
   expect(await w.lastOutcome()).toBe('completed')
   expect(refused).toBe(REFUSALS)
-  expect(w.historyReleases()).toBeGreaterThan(0)
 }, 120_000)

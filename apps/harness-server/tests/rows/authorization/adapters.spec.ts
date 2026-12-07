@@ -51,6 +51,11 @@ import {
   type AccessPorts,
 } from '../../../src/rows/authorization/adapters.ts'
 import { identityClock } from '../../../src/entry/identity-clock.ts'
+import {
+  accountTextOf,
+  PERSON_CALLS_COMPONENT,
+  PERSON_CALLS_OWNER,
+} from '../../../src/rows/tool-runtime/person-call.ts'
 import { SESSION_POLICY } from '../../../src/rows/authorization/session-policy.ts'
 import { authorization } from '../../../src/rows/authorization/row.ts'
 import { authorizationConfig } from '../../../src/rows/authorization/action-rules.ts'
@@ -1646,6 +1651,58 @@ describe('Tool access qualification', () => {
         await guard.qualify({ ...input, principal: w.system('sessionWorkPrincipals'), action }),
       ).toEqual({ kind: 'denied', reason: 'session-work-and-call-required' })
     expect(w.seen.admissions).toHaveLength(before)
+  })
+  it('lets the call of a person act as the work of a session does, and only for its own tenant (806)', async () => {
+    const w = world()
+    const guard = createToolAccessGuard(() => w.ports.admission)
+    const actor = w.system(PERSON_CALLS_COMPONENT)
+    const personOf = (
+      tenant: TenantId,
+      owner = PERSON_CALLS_OWNER,
+      work = accountTextOf(tenant)!,
+    ) => okOf(w.issuer.issueActingForTenant({ actor, tenant, work: { owner, work } }), 'person')
+    const input = { principal: personOf(A), tenant: A, call: toolCallId('tc_person') }
+    const actions = [
+      'admit',
+      'control',
+      'write',
+      'start',
+      'recover',
+      'lookup',
+      'read-result',
+    ] as const
+    const answers: Record<string, unknown> = {}
+    for (const action of actions) answers[action] = await guard.qualify({ ...input, action })
+    expect(answers).toEqual(Object.fromEntries(actions.map(a => [a, { kind: 'allowed' }])))
+    expect(w.seen.admissions.at(-1)?.access).toEqual({ principal: input.principal, tenant: A })
+    const others = {
+      otherTenant: await guard.qualify({ ...input, tenant: B, action: 'admit' }),
+      ofTenantB: await guard.qualify({ ...input, principal: personOf(B), action: 'admit' }),
+      otherAccount: await guard.qualify({
+        ...input,
+        principal: personOf(A, PERSON_CALLS_OWNER, accountTextOf(B)!),
+        action: 'admit',
+      }),
+      otherComponent: await guard.qualify({
+        ...input,
+        principal: okOf(
+          w.issuer.issueActingForTenant({
+            actor: w.system('notPersonCalls'),
+            tenant: A,
+            work: { owner: PERSON_CALLS_OWNER, work: accountTextOf(A)! },
+          }),
+          'forged',
+        ),
+        action: 'admit',
+      }),
+    }
+    const refused = { kind: 'denied', reason: 'session-work-and-call-required' }
+    expect(others).toEqual({
+      otherTenant: refused,
+      ofTenantB: refused,
+      otherAccount: refused,
+      otherComponent: refused,
+    })
   })
 })
 

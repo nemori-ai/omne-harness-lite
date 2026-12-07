@@ -7,7 +7,7 @@ const bodyOf = (name: string) => {
 }
 
 describe('the provider bodies of the release', () => {
-  it('OpenRouter: its streaming and decisions endpoints, an accounting that looks a cost up, and the one apiKey item', () => {
+  it('OpenRouter: its streaming, decisions and images endpoints, an accounting that looks a cost up, and the one apiKey item', () => {
     expect(bodyOf('openrouter')).toEqual({
       name: 'openrouter',
       endpoints: [
@@ -23,6 +23,9 @@ describe('the provider bodies of the release', () => {
           endMarker: '[DONE]',
         },
         { protocol: 'decisions', url: 'https://openrouter.ai/api/alpha/decisions' },
+        { protocol: 'images', url: 'https://openrouter.ai/api/v1/images', endMarker: '[DONE]' },
+        { protocol: 'videos', url: 'https://openrouter.ai/api/v1/videos' },
+        { protocol: 'speech', url: 'https://openrouter.ai/api/v1/audio/speech' },
       ],
       accounting: {
         place: 'openrouter',

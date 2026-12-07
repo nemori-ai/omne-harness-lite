@@ -131,8 +131,8 @@ description: 在本项目发卡、开工、进轨道、提升与接受时的步�
 
 一程默认一次进轨道。切片在一程的工作分支上累积，切片之间只跑接入节「改动成员的合入检查」那一格的成员测试与预检，不各开 PR、不各跑准入、不各等 gate；下面六步在一程最终的头上走一次。一程之外有会话点名在等某一片时，这一片提前走六步，卡评论写明谁在等。分法归 pqw `slice-closeout` 的「两个尺度」。
 
-1. 同步轨道头：先 `git fetch`，在工作分支上用普通的 `git merge` 合并 `origin/integration/mainline`，解决冲突并提交；轨道头有破坏性改动时先读它的 PR。同步由事件触发：开 PR 之前，以及轨道头进了破坏性改动之后；不按日历。
-2. 先跑改动成员的合入检查（接入节那一格），再 `pnpm run preflight`，最后在最终 head 上跑一次 `pnpm run admission`。准入的每一步都向整机的令牌池要核、不读缓存，不是第一道检测器。整跑没有通过时不重排整跑：照 `references/admission-evidence.md`「整跑没有通过时」把每处失败归类，再按类补证。时红时绿的失败不归给机器的负载。没验到的写「没验」与原因，不写成通过。证据要盖住什么、轨道头前进了怎么办、确认说明怎样写、哪些情形必须整跑，都在那一页。
+1. 看轨道头：先 `git fetch`，再试算合并（`git merge-tree --write-tree HEAD origin/integration/mainline`）。没有冲突、对方也碰不到这个 PR 改的行为时不合并，gate 发布时自己合。有冲突才在工作分支上用普通的 `git merge` 合并、解决并提交；轨道头有破坏性改动时先读它的 PR。合并与不合并各要补什么证据，照 `references/admission-evidence.md`「轨道头在准入之后前进了」。
+2. 先跑改动成员的合入检查（接入节那一格），再 `pnpm run preflight`，再在最终 head 上按影响面拼准入证据：从改动的行为算出影响面里会被改坏的用例文件（含别的成员里的端到端）并跑它们，判据是相对基线的差集，新增的红为空，起点上本来就红的逐条登记，归类先拿合并点上同一成员同一层的报告做差，不先跑。整次 `pnpm run admission` 按依赖带上全部下游成员，每一步都向整机的令牌池要核、不读缓存，只在负责人点名整跑、或拼不出证据时起；它没有通过时不重排整跑，照 `references/admission-evidence.md`「整跑没有通过时」把每处失败归类，再按类补证。时红时绿的失败不归给机器的负载。没验到的写「没验」与原因，不写成通过。证据要盖住什么、轨道头前进了怎么办、确认说明怎样写、哪些情形必须整跑，都在那一页。
    改动碰到契约成员时，「契约变化」一节照 `references/contract-change.md` 判级别。
 3. 推送个人工作分支，开 PR 进 `integration/mainline`，用 PR 模板 `.github/pull_request_template.md`，写「所含的卡」（只列本卡）与「契约变化」两节。标题与正文按 `CONTRIBUTING.md` 写，标题用具体的 `type(scope)`。PR 标题和正文不加 `Generated with <agent>` 一类的工具署名页脚，宿主自动附加的也删掉。每次上下文压缩之后，重新对照 `CONTRIBUTING.md` 核对这些格式。
 4. gate：派发 `gh workflow run gate-publish.yml --ref github-gate -f pr=<号> -f head=<完整 head>`，参数见 `github-gate` 分支的 `gate/README.md`。

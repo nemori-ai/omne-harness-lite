@@ -75,6 +75,7 @@ const asked = await askedDecision(
     effectiveArguments: '{"command":"execute","params":{"script":"rm notes.txt"}}',
     gateTitle: '执行',
     lasting: { allow: false, deny: false },
+    alwaysAsks: false,
     evidence: decisionEvidence('provider-test', '1', {}),
   },
 )

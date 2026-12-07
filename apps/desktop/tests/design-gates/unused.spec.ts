@@ -30,7 +30,15 @@ interface Allowance {
   readonly firstUser: string
 }
 
-const UNUSED_ON_PURPOSE: ReadonlyMap<string, Allowance> = new Map<string, Allowance>([])
+const UNUSED_ON_PURPOSE: ReadonlyMap<string, Allowance> = new Map<string, Allowance>([
+  [
+    'AppointmentIcon',
+    {
+      reason: '日历页的空节不再画，它的最后一个用处随之没了；删不删这个导出归共用件',
+      firstUser: 'WC',
+    },
+  ],
+])
 
 type Reader = (path: string) => SyntaxNode | undefined
 

@@ -138,6 +138,14 @@ export function compactionInputText(input: CompactionInput): string {
   return canonical(input)
 }
 
+/** The ways a compaction the provider ran ends without a result. */
+export const COMPACTION_FAILURES = [
+  'execution-failed',
+  'execution-limit',
+  'invalid-output',
+  'source-lost',
+] as const
+
 export type CompactionOutcome =
   | Readonly<{ kind: 'completed'; message: CompactionMessage }>
   | Readonly<{
@@ -147,7 +155,7 @@ export type CompactionOutcome =
     }>
   | Readonly<{
       kind: 'failed'
-      reason: 'execution-failed' | 'execution-limit' | 'invalid-output' | 'source-lost'
+      reason: (typeof COMPACTION_FAILURES)[number]
       diagnostic: string
     }>
   | Readonly<{ kind: 'cancelled'; operation: CompactionOperationId }>

@@ -2,6 +2,7 @@ import { defaultBackoff } from '@omne-harness/client-assembly'
 import type { NotificationProtocol } from '@omne-harness/notification-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
+import type { Instant } from '@omne-harness/utc-instant'
 import {
   INITIAL,
   deniedEnd,
@@ -88,6 +89,14 @@ export class InboxDriver {
     this.dispatch({ kind: 'mark', key, operation })
   }
 
+  canSnooze(): boolean {
+    return this.#client['snooze-notification'] !== undefined
+  }
+
+  snooze(key: string, until: Instant | null): void {
+    this.dispatch({ kind: 'snooze', key, until })
+  }
+
   open(key: string): void {
     this.dispatch({ kind: 'open', key })
   }
@@ -135,6 +144,13 @@ export class InboxDriver {
         const { key, ref, operation } = effect
         void notSent(() => client.mark({ ...target, ...ref, operation })).then(answer =>
           this.dispatch({ kind: 'mark-answered', key, answer }),
+        )
+        return
+      }
+      case 'snooze': {
+        const { key, ref, until } = effect
+        void notSent(() => client['snooze-notification']!({ ...target, ...ref, until })).then(
+          answer => this.dispatch({ kind: 'snooze-answered', key, answer }),
         )
         return
       }

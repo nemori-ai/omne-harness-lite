@@ -73,6 +73,9 @@
 - `StorageReadings` · `types.d.ts`
 - `StorageResidual` · `types.d.ts`
 - `StorageScope` · `types.d.ts`
+- `StorageStatementCount` · `types.d.ts`
+- `StorageSyncCount` · `types.d.ts`
+- `StorageSyncResult` · `types.d.ts`
 - `TenantDomain` · `types.d.ts`
 - `TenantDomainAccess` · `types.d.ts`
 - `TenantDomainListing` · `types.d.ts`
@@ -86,16 +89,19 @@
 - `combinationManifest` · `manifest.d.ts`
 - `commitRejectionNature` · `rejection.d.ts`
 - `inputDigestV2` · `digest.d.ts`
+- `inputDigestV2Written` · `digest.d.ts`
 - `manifestDigest` · `manifest.d.ts`
 
 ## 入口 `./cordis` · `cordis.d.ts`
 
 - `StorageHostService` · `cordis.d.ts`
 - `StorageService` · `cordis.d.ts`
+- `StorageSyncService` · `cordis.d.ts`
 - `TenantDomainLookupService` · `cordis.d.ts`
 - `TenantDomainsService` · `cordis.d.ts`
 - `storageHostKey` · `cordis.d.ts`
 - `storageKey` · `cordis.d.ts`
+- `storageSyncKey` · `cordis.d.ts`
 - `tenantDomainLookupKey` · `cordis.d.ts`
 - `tenantDomainsKey` · `cordis.d.ts`
 
@@ -147,7 +153,7 @@ export declare function jsonShape(value: JsonValue): Readonly<{
 
 ```ts
 import { Service, type Context } from '@deepseek-ai/cordis';
-import type { SqlStorage, StorageHost, TenantDomainLookup, TenantDomains } from './types.ts';
+import type { SqlStorage, StorageControl, StorageHost, TenantDomainLookup, TenantDomains } from './types.ts';
 export declare abstract class StorageService extends Service implements SqlStorage {
     static readonly provide = "storage";
     constructor(ctx: Context);
@@ -166,6 +172,12 @@ export declare abstract class StorageHostService extends Service implements Stor
     abstract readonly attachControl: StorageHost['attachControl'];
 }
 export declare const storageHostKey = "storageHost";
+export declare abstract class StorageSyncService extends Service {
+    static readonly provide = "storageSync";
+    constructor(ctx: Context);
+    abstract readonly sync: StorageControl['sync'];
+}
+export declare const storageSyncKey = "storageSync";
 export declare abstract class TenantDomainsService<P> extends Service implements TenantDomains<P> {
     static readonly provide = "tenantDomains";
     constructor(ctx: Context);
@@ -182,6 +194,7 @@ declare module '@deepseek-ai/cordis' {
     interface Context {
         storage: StorageService;
         storageHost: StorageHostService;
+        storageSync: StorageSyncService;
         tenantDomains: TenantDomainsService<unknown>;
         tenantDomainLookup: TenantDomainLookupService;
     }
@@ -193,6 +206,7 @@ declare module '@deepseek-ai/cordis' {
 ```ts
 import type { CommitRequestV2 } from './types.ts';
 export declare function inputDigestV2(request: CommitRequestV2): string;
+export declare function inputDigestV2Written(request: CommitRequestV2, written: readonly string[]): string;
 ```
 
 ## 声明文件 `fields.d.ts`
@@ -221,7 +235,7 @@ export declare function clipDiagnostic(text: string, limit: number): string;
 ```ts
 export type * from './types.ts';
 export { combinationManifest, manifestDigest } from './manifest.ts';
-export { inputDigestV2 } from './digest.ts';
+export { inputDigestV2, inputDigestV2Written } from './digest.ts';
 export { commitRejectionNature, type RejectionNature } from './rejection.ts';
 ```
 
@@ -438,11 +452,13 @@ export type CommitRequestV2 = Readonly<{
 }>;
 export type CommitOptions = Readonly<{
     signal?: AbortSignal;
+    share?: string;
 }>;
 export type FailureCategory = 'participant_reported' | 'sql_error' | 'port_violation' | 'fact_violation' | 'participant_threw' | 'invalid_reply' | 'response_limit';
 export type ParticipatedReply = Readonly<{
     kind: 'participated';
     response: JsonValue;
+    carried?: string;
 }>;
 export type StoppingReply = Readonly<{
     kind: 'conflict';
@@ -570,6 +586,7 @@ export type ReadRequest = Readonly<{
 }>;
 export type ReadOptions = Readonly<{
     signal?: AbortSignal;
+    share?: string;
 }>;
 export type ReadUnavailableReason = 'closing' | 'invalid' | 'read_limit' | 'handler_unavailable' | 'queue_full' | 'domain_unavailable' | 'schema_unavailable' | 'queue_timeout' | 'read_timeout' | 'worker_exited' | 'read_failed';
 type PreDecodeReadReason = 'closing' | 'invalid';
@@ -734,17 +751,44 @@ export type StorageParticipantCount = Readonly<{
     domain: string;
     participant: string;
     committed: number;
+    bytes?: number;
+}>;
+export type StorageStatementCount = Readonly<{
+    domain: string;
+    owner: string;
+    sql: string;
+    executed: number;
+    micros: number;
+    rows: number;
+    changes: number;
+    fullscanSteps: number;
+    vmSteps: number;
+    writtenBytes?: number;
+    plan: readonly string[];
 }>;
 export type StorageQueryCount = Readonly<{
     domain: string;
     answered: number;
     unknown: number;
 }>;
+export type StorageSyncCount = Readonly<{
+    domain: string;
+    synced: number;
+    failed: number;
+}>;
 export type StorageReadings = Readonly<{
     reads: readonly StorageReadCount[];
     commits: readonly StorageCommitCount[];
     participants: readonly StorageParticipantCount[];
     queries: readonly StorageQueryCount[];
+    syncs: readonly StorageSyncCount[];
+    statements?: readonly StorageStatementCount[];
+}>;
+export type StorageSyncResult = Readonly<{
+    kind: 'synced';
+}> | Readonly<{
+    kind: 'unknown';
+    diagnostic: StorageDiagnostic;
 }>;
 export interface StorageControl {
     close(input: Readonly<{
@@ -752,6 +796,9 @@ export interface StorageControl {
     }>): Promise<StorageCloseResult>;
     assemblyReportSettled(): void;
     readings(): StorageReadings;
+    sync(input?: Readonly<{
+        tenant?: string;
+    }>): Promise<StorageSyncResult>;
 }
 export interface StorageHost {
     readonly materials: SqlMaterialCatalog;

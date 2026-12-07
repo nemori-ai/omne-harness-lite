@@ -19,7 +19,7 @@ export function CopyButton({
 
   readonly copiedLabel: string
 
-  readonly failedLabel?: string
+  readonly failedLabel: string
 
   readonly size?: 'icon' | 'icon-compact'
   readonly className?: string
@@ -44,8 +44,7 @@ export function CopyButton({
     revert.current = setTimeout(() => setOutcome('idle'), CONFIRMATION_MS)
   }
 
-  const name =
-    outcome === 'copied' ? copiedLabel : outcome === 'failed' ? (failedLabel ?? label) : label
+  const name = outcome === 'copied' ? copiedLabel : outcome === 'failed' ? failedLabel : label
 
   return (
     <IconButton

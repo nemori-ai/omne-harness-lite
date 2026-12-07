@@ -1,4 +1,6 @@
-import { statSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
 import { stubPlugin } from '../src/cordis.ts'
@@ -6,12 +8,21 @@ import { askControl, controlPath } from '../src/control-port.ts'
 import { defineRow } from '../src/row.ts'
 import { serveOnce, type ServeRun } from './fixtures/serve/harness.ts'
 import { fixturePlugins, fixtureStorageHost, syntheticRow } from './fixtures/serve/index.ts'
+import { externalRowDirectory, externalRowSource } from './support/external-row.ts'
 import { publisher, rowModule, versionDirectory } from './support/version-directory.ts'
 
 const log = (): string[] => ((globalThis as { __swapLog?: string[] }).__swapLog ??= [])
+const scratches: string[] = []
 afterEach(() => {
   log().length = 0
+  for (const base of scratches.splice(0)) rmSync(base, { recursive: true, force: true })
 })
+
+function scratch(): string {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'swap-external-')))
+  scratches.push(base)
+  return base
+}
 
 /** The row the tests swap: a leaf that declared the swap of its implementation. */
 function leaf(options: { swap?: 'implementation'; provides?: string[]; contract?: string } = {}) {
@@ -45,6 +56,7 @@ async function serving(
     publisherKeys?: readonly string[]
     named?: readonly string[]
     extra?: Readonly<Record<string, Plugin.Object>>
+    external?: Readonly<{ id: string; directory: string }>
   },
   body: (
     swap: (row: string, directory: string) => Promise<Asked>,
@@ -61,9 +73,13 @@ async function serving(
         { id: 'fx-entry', plugin: 'fxEntry', config: {} },
       ],
     },
-    ...(options.named === undefined
-      ? {}
-      : { operator: { ops: [], versionDirectories: options.named } }),
+    operator: {
+      ops:
+        options.external === undefined
+          ? []
+          : [{ kind: 'insert', after: 'fx-leaf', row: { ...options.external, config: {} } }],
+      ...(options.named === undefined ? {} : { versionDirectories: options.named }),
+    },
     plugins: {
       stubPlugin,
       fixtureStorage: fixturePlugins.fixtureStorage,
@@ -260,6 +276,32 @@ describe('换一行：经本机的控制口（C13、C19、C20）', () => {
     ])
     expect(raw.at(-1)).toMatchObject({ outcome: 'refused', reason: 'bad-request' })
     expect(log()).toEqual(['v1', 'v1:gone'])
+  })
+
+  it('外部行不在运行中换：被拒，写明它是外部行', async () => {
+    const key = publisher()
+    const directory = externalRowDirectory(scratch(), {
+      'row.mjs': externalRowSource({ row: 'fx-ext', requires: {} }),
+    })
+    const next = versionDirectory(
+      rowModule({ row: 'fx-ext', mark: 'x', swap: 'implementation' }),
+      key,
+    )
+    let answer: Asked = []
+    const run = await serving(
+      { publisherKeys: [key.publicKey], external: { id: 'fx-ext', directory } },
+      async swap => {
+        answer = await swap('fx-ext', next)
+      },
+    )
+    expect(run.of('external-row')).toEqual([
+      { kind: 'external-row', id: 'fx-ext', admission: 'admitted' },
+    ])
+    expect(answer.at(-1)).toMatchObject({
+      outcome: 'refused',
+      reason: 'external-row',
+      detail: 'fx-ext is an external row: change its directory or configuration and restart',
+    })
   })
 
   it('一次只换一行：前一次还没有结局时再来一次，被拒', async () => {

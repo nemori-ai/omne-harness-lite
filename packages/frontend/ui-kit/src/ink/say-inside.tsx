@@ -11,6 +11,7 @@ import {
 import { Textarea } from '../controls/textarea.tsx'
 import { CloseIcon, ConversationIcon } from '../icons/index.ts'
 import { IconButton } from '../patterns/icon-button.tsx'
+import { Prose } from '../prose/prose.tsx'
 import { useRedrawn } from '../redraw/redraw.ts'
 import {
   hasPictures,
@@ -44,19 +45,26 @@ function SayTo({
   readonly onTarget: (target: string) => void
   readonly choosing: React.RefObject<boolean>
 }): React.JSX.Element {
+  const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null)
+  const chosen = note.targets?.find(target => target.id === note.target)
   return (
     <Select
-      value={note.target ?? ''}
+      value={chosen?.id ?? ''}
       onValueChange={onTarget}
       disabled={note.targets === undefined}
       onOpenChange={open => {
         choosing.current = open
       }}
     >
-      <SelectTrigger size="sm" className="omne-say-to" aria-label={label}>
-        <SelectValue placeholder={label} />
+      <SelectTrigger ref={setTrigger} size="sm" className="omne-say-to" aria-label={label}>
+        <SelectValue placeholder={label}>{chosen?.name}</SelectValue>
       </SelectTrigger>
-      <SelectContent position="popper">
+      <SelectContent
+        position="popper"
+        align="start"
+        className="omne-say-to-list"
+        collisionBoundary={trigger?.closest<HTMLElement>('.omne-say-bubble') ?? null}
+      >
         {(note.targets ?? []).map(target => (
           <SelectItem key={target.id} value={target.id}>
             {target.name}
@@ -197,7 +205,11 @@ function SayReplyBlock({
         stuck.current = atEnd(event.currentTarget)
       }}
     >
-      {reply.text !== '' && <p className="omne-say-reply-text">{reply.text}</p>}
+      {reply.text !== '' && (
+        <div className="omne-say-reply-text">
+          <Prose text={reply.text} isAnimating={reply.state === 'coming'} />
+        </div>
+      )}
       {reply.state === 'unknown' && <p className="omne-say-reply-told">{words.replyUnknown}</p>}
       {reply.more === true && <p className="omne-say-reply-told">{words.replyMore}</p>}
     </div>
@@ -217,7 +229,8 @@ function SayRow({
 }): React.JSX.Element {
   return (
     <div className="omne-say-row">
-      {note.fate?.kind === 'accepted' && (
+      {(note.fate?.kind === 'accepted' ||
+        (note.fate?.kind === 'unknown' && note.fate.openable === true)) && (
         <IconButton label={words.open} size="icon-compact" onClick={act.open}>
           <ConversationIcon />
         </IconButton>

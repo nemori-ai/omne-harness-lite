@@ -109,7 +109,7 @@ describe('the record of a goal', () => {
       wake: null,
       observed: null,
     }
-    const kept = { ...record, examination: NO_EXAMINATION }
+    const kept = { ...record, examination: NO_EXAMINATION, closure: null }
     expect(GoalRecordSchema.parse(kept)).toEqual(kept)
     expect(GoalRecordSchema.parse(record)).toEqual(kept)
     expect(GoalRecordSchema.safeParse({ ...record, since: '' }).success).toBe(false)

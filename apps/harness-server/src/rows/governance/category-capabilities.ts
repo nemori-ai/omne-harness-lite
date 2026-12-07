@@ -19,7 +19,7 @@ import {
 } from '@omne-harness/settings-local'
 import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
 import { canonicalDigest } from '@omne-harness/tool'
-import type { CategoryGateTemplate } from '../../entry/category-gates.ts'
+import { templateNamed, type CategoryGateTemplate } from '../../entry/category-gates.ts'
 import type { PermissionDeclaration } from '../../entry/permission-declarations.ts'
 import {
   GOVERNED_PARTICIPANT,
@@ -34,6 +34,7 @@ import {
   type ToolInstallationResult,
 } from './tool-installation.ts'
 import { installOrganizationSource } from './tool-installation-source.ts'
+import type { GovernedToolSettings } from './tool-settings-rebase.ts'
 
 export const MAX_SCOPE_LEASES = 128
 
@@ -50,6 +51,8 @@ export type CategoryCapabilitiesOptions = Readonly<{
   organizationId: string
   organizationTargets: ReturnType<typeof createStandaloneSettingsOwner>
   declare(declaration: PermissionDeclaration): () => void
+  /** Brings the stored values of one adopted, declared capability onto its current settings definition. */
+  settle(settings: GovernedToolSettings): Promise<void>
   warn(message: string): void
 }>
 
@@ -102,20 +105,13 @@ async function heldBy(
   return parsed.success ? parsed.data : undefined
 }
 
-// The enabled ones whose template is the one the assembly names for the category, in a fixed order.
+// The enabled ones whose template means the one the assembly names for the category, in a fixed order.
 function namedBy(
   templates: ReadonlyMap<string, CategoryGateTemplate>,
   all: readonly GovernedCategoryCapability[],
 ) {
   return all
-    .filter(capability => {
-      const template = templates.get(capability.template.category)
-      return (
-        capability.enabled &&
-        template !== undefined &&
-        canonicalText(template) === canonicalText(capability.template)
-      )
-    })
+    .filter(capability => capability.enabled && templateNamed(templates, capability.template))
     .toSorted((left, right) =>
       left.declaration.reference.definitionId.localeCompare(
         right.declaration.reference.definitionId,
@@ -184,11 +180,34 @@ function definitionsOf(
   }
 }
 
+// A definition whose content changed leaves the stored values behind until its owner rebases them.
+async function settleAdopted(
+  options: CategoryCapabilitiesOptions,
+  unsettled: Set<string>,
+  adopted: ReadonlySet<string>,
+  leased: ReadonlyMap<string, Leased>,
+) {
+  for (const key of unsettled) {
+    const capability = adopted.has(key) ? leased.get(key)?.capability : undefined
+    if (capability === undefined) continue
+    unsettled.delete(key)
+    if (capability.target.kind !== 'asset') continue
+    const { assetRef, category, name } = capability.publication.reference
+    const settings = { name: `${category}:${name}`, assetRef, target: capability.target }
+    await options.settle(settings).catch(() => {
+      options.warn(
+        `the stored settings of ${settings.name} could not be brought onto its current definition`,
+      )
+    })
+  }
+}
+
 export function createCategoryCapabilities(options: CategoryCapabilitiesOptions) {
   const templates = new Map(options.templates.map(template => [template.category, template]))
   let desired: readonly GovernedCategoryCapability[] = []
   const leased = new Map<string, Leased>()
   const adopted = new Set<string>()
+  const unsettled = new Set<string>()
   const released = new Map<string, number>()
   let refused: readonly RefusedCapability[] = []
   let declared: (() => void)[] = []
@@ -209,6 +228,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     if (result.kind !== 'released' && result.kind !== 'already-released') return false
     const key = keyOf(lease.capability)
     released.set(key, (released.get(key) ?? 0) + 1)
+    unsettled.delete(key)
     return true
   }
 
@@ -272,13 +292,17 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
       if (leased.has(key)) continue
       const lease = await register(current, capability)
       if (lease === undefined) over.push(refusal(capability, 'registration'))
-      else leased.set(key, lease)
+      else {
+        leased.set(key, lease)
+        unsettled.add(key)
+      }
     }
     refused = over
     const result = await adoptLeased(current, keys)
     if (result.kind === 'installed') {
       for (const key of leased.keys()) if (keys.has(key)) adopted.add(key)
       publish()
+      await settleAdopted(options, unsettled, adopted, leased)
     }
     return result
   }

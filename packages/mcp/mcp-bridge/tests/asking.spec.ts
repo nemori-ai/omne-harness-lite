@@ -216,6 +216,24 @@ describe('a peer that asks a person for input (C109, MC-30)', () => {
     expect(w.continued).toHaveLength(1)
   })
 
+  it('another call parked on the same bytes is another call: each answer is sent once, to its own call', async () => {
+    const { w, records } = arranged()
+    const { call, suspension } = await suspendedCall(w)
+    w.continuesWith(() => done)
+    const first = resumeOf(call, suspension, { kind: 'answer', value: { q1: 'Tuesday' } })
+    const second = { ...first, invocation: 'call-2' }
+    await w.source.resume?.(first)
+    await w.source.resume?.(second)
+    expect(w.continued.map(sent => sent.request.correlationKey)).toEqual(['call-1', 'call-2'])
+    const digest = checkpointDigest(suspension.state)
+    expect(records.marks().map(mark => (JSON.parse(mark) as string[]).slice(1))).toEqual([
+      ['call-1', digest],
+      ['call-2', digest],
+    ])
+    await expect(w.source.resume?.(second)).rejects.toThrow('was already sent once')
+    expect(w.continued).toHaveLength(2)
+  })
+
   it('without the records, or when they cannot be written, nothing is sent and the call did not start', async () => {
     for (const cut of ['absent', 'unavailable'] as const) {
       const { w, records, remove } = arranged()

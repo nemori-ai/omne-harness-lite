@@ -1415,3 +1415,58 @@ it('records the send before a microtask queued by its synchronous start can run'
     await collect(sent.facts)
   }
 })
+
+it('starts the request only after beforeStart resolves, and hands it the tenant of the demand', async () => {
+  const f = await sendFixture()
+  const asked: unknown[] = []
+  let pass: () => void = () => undefined
+  const sender = f.makeSender({
+    beforeStart: input => {
+      asked.push(input.tenant)
+      return new Promise<void>(resolve => (pass = resolve))
+    },
+  })
+  const sending = sender.send(f.demand, signal())
+  await vi.waitFor(() => expect(asked).toEqual([f.demand.tenant]))
+  expect(f.counts().starts).toBe(0)
+  pass()
+  const result = await sending
+  expect(result.kind).toBe('started')
+  expect(f.counts().starts).toBe(1)
+  if (result.kind === 'started') await collect(result.facts)
+})
+
+it('does not ask beforeStart when the materialization was not written', async () => {
+  const f = await sendFixture({ max: 1 })
+  const fault = faultCommands(f, 'recordMaterialization', 'not-applied')
+  let asked = 0
+  const sender = f.makeSender({
+    commands: fault.commands,
+    beforeStart: () => {
+      asked += 1
+      return Promise.resolve()
+    },
+  })
+  expect((await sender.send(f.demand, signal())).kind).toBe('unknown')
+  expect(asked).toBe(0)
+  expect(f.counts().starts).toBe(0)
+})
+
+it('does not start when beforeStart rejects, and asks again when the same send comes again', async () => {
+  const f = await sendFixture()
+  let refuse = true
+  const sender = f.makeSender({
+    beforeStart: () => (refuse ? Promise.reject(new Error('not on disk')) : Promise.resolve()),
+  })
+  expect(await sender.send(f.demand, signal())).toEqual({
+    kind: 'unknown',
+    dispatch: f.demand.dispatch,
+    diagnostic: 'materialization-commit-unknown',
+  })
+  expect(f.counts().starts).toBe(0)
+  refuse = false
+  const again = await sender.send(f.demand, signal())
+  expect(again.kind).toBe('started')
+  expect(f.counts().starts).toBe(1)
+  if (again.kind === 'started') await collect(again.facts)
+})

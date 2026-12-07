@@ -1,0 +1,2497 @@
+{
+  "observedOn": "2026-12-04",
+  "model": "minimax/minimax-m4",
+  "providerOrder": [
+    "minimax"
+  ],
+  "allowFallbacks": false,
+  "note": "Hashes are of the request and response bodies kept with the probe output; requireParameters says whether the request asked the gateway to refuse parameters the endpoint does not take.",
+  "calibration": [
+    {
+      "name": "system-none",
+      "upstream": 205,
+      "counted": 53,
+      "residual": 152
+    },
+    {
+      "name": "system-short",
+      "upstream": 202,
+      "counted": 70,
+      "residual": 132
+    },
+    {
+      "name": "calib-code",
+      "upstream": 268,
+      "counted": 123,
+      "residual": 145
+    },
+    {
+      "name": "calib-zh",
+      "upstream": 222,
+      "counted": 79,
+      "residual": 143
+    },
+    {
+      "name": "image-base",
+      "upstream": 214,
+      "counted": 61,
+      "residual": 153
+    },
+    {
+      "name": "tool-auto-strict",
+      "upstream": 447,
+      "counted": 97,
+      "residual": 350
+    },
+    {
+      "name": "tools-two",
+      "upstream": 511,
+      "counted": 139,
+      "residual": 372
+    },
+    {
+      "name": "effort-hard-high",
+      "upstream": 227,
+      "counted": 87,
+      "residual": 140
+    },
+    {
+      "name": "replay-bare",
+      "upstream": 238,
+      "counted": 116,
+      "residual": 122
+    }
+  ],
+  "samples": {
+    "cache-1": {
+      "requireParameters": false,
+      "requestSha256": "61734b6ddd54bb959fe97ee99d282716f21f14ddcb3d309b8d3034941015a5b3",
+      "responseSha256": "57c4df152a11f0f3070aeba922c5e66cf04e4e602e7d23d90d42e2333bab227c",
+      "status": 200,
+      "requestId": "gen-1796357200-wTi1BJE0Lu6DxH36P2a2",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1577,
+        "completion_tokens": 2,
+        "total_tokens": 1579,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0011718,
+          "upstream_inference_prompt_cost": 0.0011656,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0011718"
+      }
+    },
+    "cache-2": {
+      "requireParameters": false,
+      "requestSha256": "fda68d5dfca0376586c02a1bf2c40ebb608a37358b6c5358cc1204bbc0f98a42",
+      "responseSha256": "17ce14a008091327b51b1675991af432a338f4ab177c6ce6f9821018a5f1e95f",
+      "status": 200,
+      "requestId": "gen-1796357201-6BFbIDfoYDNzZfNyHTkO",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1599,
+        "completion_tokens": 30,
+        "total_tokens": 1629,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1576,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001902,
+          "upstream_inference_prompt_cost": 0.0000972,
+          "upstream_inference_completions_cost": 0.000093
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 29,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0001902"
+      }
+    },
+    "cache-3": {
+      "requireParameters": false,
+      "requestSha256": "a96c6ee41f18107f8546615cab08cd16c7d8a1d5d8216365613fe1acd8ff5bdd",
+      "responseSha256": "42967b85cab02c125225bed62ac4545a9cf3bc03496bf501bb02528ca484474e",
+      "status": 200,
+      "requestId": "gen-1796357203-Xp2SzgFckRfqMdXEWgL3",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1649,
+        "completion_tokens": 2,
+        "total_tokens": 1651,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1628,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001044,
+          "upstream_inference_prompt_cost": 0.0000982,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0001044"
+      }
+    },
+    "calib-code": {
+      "requireParameters": true,
+      "requestSha256": "465766d987acb338fd610a4bf811c72658abbd752ab4d49917d6738cd3120aef",
+      "responseSha256": "9c1c8bf6f5da5354814d7b3d8b1baf0d1d82ea08c201b933a560816a211fe456",
+      "status": 200,
+      "requestId": "gen-1796357422-XyaEE4vQHO4FxVnSWooW",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 268,
+        "completion_tokens": 24,
+        "total_tokens": 292,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001928,
+          "upstream_inference_prompt_cost": 0.0001184,
+          "upstream_inference_completions_cost": 0.0000744
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0001928"
+      }
+    },
+    "calib-plain": {
+      "requireParameters": true,
+      "requestSha256": "9b309681a480eccbed336e1c514728c3d9c814c4c6e565c5a2138e076ad8bbd5",
+      "responseSha256": "799e9b344e6247047ed422d2fc154f1e0e4fe25815bf762ce8222a73cb8d6edc",
+      "status": 200,
+      "requestId": "gen-1796357421-z36F0vBzgAnQzeOUc5LE",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 16,
+        "total_tokens": 221,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 204,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000606,
+          "upstream_inference_prompt_cost": 0.000011,
+          "upstream_inference_completions_cost": 0.0000496
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 15,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000606"
+      }
+    },
+    "calib-zh": {
+      "requireParameters": true,
+      "requestSha256": "ab34d69083ab21153dfd812ecf5e28aefd03c87d560742f88af34b43f36e3d23",
+      "responseSha256": "14c81242febc4907244afedae6678414803b8084aeb0046ffbce487edd1e5860",
+      "status": 200,
+      "requestId": "gen-1796357423-vp7uvNZLXRPigATfW5M2",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 222,
+        "completion_tokens": 353,
+        "total_tokens": 575,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0011279,
+          "upstream_inference_prompt_cost": 0.0000336,
+          "upstream_inference_completions_cost": 0.0010943
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 333,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0011279"
+      }
+    },
+    "changed-prefix": {
+      "requireParameters": true,
+      "requestSha256": "d858590d3d6d6b6c8e096b9c81912ec43bc33508df309b080eedc88ee23665d1",
+      "responseSha256": "6bc2e829cc4d35e5499a9678f34d7cc50f993b7f87daed8e006b8a56530dd630",
+      "status": 200,
+      "requestId": "gen-1796357414-1vkpICFqRoxGqZMBQuea",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 266,
+        "completion_tokens": 2,
+        "total_tokens": 268,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000123,
+          "upstream_inference_prompt_cost": 0.0001168,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000123"
+      }
+    },
+    "changed-prefix-bare": {
+      "requireParameters": true,
+      "requestSha256": "c2ec8ae24f9ffde297361f323070f6eabba0cf2ed648047ad4ba741300684ff0",
+      "responseSha256": "dfeb5ef034b013173f84e2e46f46feccfcc1c8624c3f93aced513eeb11db2a4f",
+      "status": 200,
+      "requestId": "gen-1796357510-4zfPaJkf6uLfZdg2hV1k",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 236,
+        "completion_tokens": 2,
+        "total_tokens": 238,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000099,
+          "upstream_inference_prompt_cost": 0.0000928,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000099"
+      }
+    },
+    "consecutive-user": {
+      "requireParameters": true,
+      "requestSha256": "aad325c17605d815507d3fc7511d906d6ab21e9c08547a4131f064eda8b48d9d",
+      "responseSha256": "7b853f0766a764b0fa8e22548e834bf4ecee8421fbc509b147d7dee44d09a464",
+      "status": 200,
+      "requestId": "gen-1796357406-giKvUDiXd6XVUBmxAtl4",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 212,
+        "completion_tokens": 2,
+        "total_tokens": 214,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000318,
+          "upstream_inference_prompt_cost": 0.0000256,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000318"
+      }
+    },
+    "default": {
+      "requireParameters": false,
+      "requestSha256": "ae48c21ae38cc87f47ece6b9a02517aaac0bf84d9fac468ae5a52ba2354ce53d",
+      "responseSha256": "972aafc3898ff4933e11b7c5d1c859009c5a56eb14e385ce281c6f1d7bdd7ee5",
+      "status": 200,
+      "requestId": "gen-1796357179-hNFi7VGxHXNzyY4G6fiy",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 10,
+        "total_tokens": 215,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 204,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000042,
+          "upstream_inference_prompt_cost": 0.000011,
+          "upstream_inference_completions_cost": 0.000031
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 9,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000042"
+      }
+    },
+    "effort-hard-default": {
+      "requireParameters": true,
+      "requestSha256": "4ed4dd4389fdeb5864c73982117665d05a05f977a988a26b7ecb7c13e7307f72",
+      "responseSha256": "00f36eca2dad3ad9200df24052a425279f2a637b1209881e42650f91a760225f",
+      "status": 200,
+      "requestId": "gen-1796357400-NttIeMHRMiF2G9ktgZHr",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 227,
+        "completion_tokens": 97,
+        "total_tokens": 324,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003383,
+          "upstream_inference_prompt_cost": 0.0000376,
+          "upstream_inference_completions_cost": 0.0003007
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 96,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0003383"
+      }
+    },
+    "effort-hard-high": {
+      "requireParameters": true,
+      "requestSha256": "96d8543cf90a1d3373a63b7dcfbdd8d9203125422182bbdc39fd412c34fe3267",
+      "responseSha256": "1e8571cdeb7438d03e3aa65c184d5bfd180ae313a71772a13c293fee486a2a1b",
+      "status": 200,
+      "requestId": "gen-1796357394-aO4laBzDzCrzUO4JrYRc",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 227,
+        "completion_tokens": 60,
+        "total_tokens": 287,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002716,
+          "upstream_inference_prompt_cost": 0.0000856,
+          "upstream_inference_completions_cost": 0.000186
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 59,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0002716"
+      }
+    },
+    "effort-hard-low": {
+      "requireParameters": true,
+      "requestSha256": "3475e9fdbf7183e2f66c59ff6e8c06be1d18dd637f7528199c78cf2c01dd2fb5",
+      "responseSha256": "f3a43408ed32251a0772bcd850eabe1a0c4624aa992273d490748fe1f9cba94a",
+      "status": 200,
+      "requestId": "gen-1796357391-wyweXUPuDoGwlokkf0Yg",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 227,
+        "completion_tokens": 94,
+        "total_tokens": 321,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000329,
+          "upstream_inference_prompt_cost": 0.0000376,
+          "upstream_inference_completions_cost": 0.0002914
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 93,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000329"
+      }
+    },
+    "effort-hard-max": {
+      "requireParameters": true,
+      "requestSha256": "3864ded3aacabfbe002bb05da3d154aa618d41d881f9e3cf092f6470452fd11d",
+      "responseSha256": "ab78fca91dcea7544ad0fdf75c88fd40b6f6634e8bdd657deb403aca4ae0c7f5",
+      "status": 200,
+      "requestId": "gen-1796357398-k5B8URoi4jX4tCaILuoz",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 227,
+        "completion_tokens": 107,
+        "total_tokens": 334,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003693,
+          "upstream_inference_prompt_cost": 0.0000376,
+          "upstream_inference_completions_cost": 0.0003317
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 106,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0003693"
+      }
+    },
+    "effort-hard-medium": {
+      "requireParameters": true,
+      "requestSha256": "8ddaa2236d7090372f69d8c7a71726e879ee64559749b20ba2e5f7d804fba77d",
+      "responseSha256": "3f47d9efe69e92a23f45112e9ba6e209017a0f07351c9e5af0691bdbe003bc02",
+      "status": 200,
+      "requestId": "gen-1796357393-AMfcXT0GiwzawQu5RpaT",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 227,
+        "completion_tokens": 81,
+        "total_tokens": 308,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003367,
+          "upstream_inference_prompt_cost": 0.0000856,
+          "upstream_inference_completions_cost": 0.0002511
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 80,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0003367"
+      }
+    },
+    "effort-hard-xhigh": {
+      "requireParameters": true,
+      "requestSha256": "68cc3eb3cfa6bc168afb719ba20c6d5d3ca260604ee4421c89154ffeb119d8ef",
+      "responseSha256": "45f3306ba525e9fc2eda954a58370c6685598a3426e6fa613ee3dc92e96e6623",
+      "status": 200,
+      "requestId": "gen-1796357396-0lTkddjzb1WRmhbQiguV",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 227,
+        "completion_tokens": 63,
+        "total_tokens": 290,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002329,
+          "upstream_inference_prompt_cost": 0.0000376,
+          "upstream_inference_completions_cost": 0.0001953
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 62,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0002329"
+      }
+    },
+    "effort-high": {
+      "requireParameters": false,
+      "requestSha256": "1f9c3b1e34068df7853a90a5f3da7f1902e59673b5d09b32e1b271d225d09962",
+      "responseSha256": "6351016eefb21fecd49de624739107ce449be3636c209b52c10f06a94bf5ad0a",
+      "status": 200,
+      "requestId": "gen-1796357183-V8Pqf7ytM9E42wrH05R5",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 2,
+        "total_tokens": 207,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000742,
+          "upstream_inference_prompt_cost": 0.000068,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000742"
+      }
+    },
+    "effort-low": {
+      "requireParameters": false,
+      "requestSha256": "717f05d7073b430d21790818152e310447ff85b916d037b72e30b675e2d1e62c",
+      "responseSha256": "dc11096f4daf9fb3487ba5e23f3d6794281a494779e589fcbb2a81c6654ee423",
+      "status": 200,
+      "requestId": "gen-1796357181-la6fOBms7aYp6wUzF131",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 2,
+        "total_tokens": 207,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000262,
+          "upstream_inference_prompt_cost": 0.00002,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000262"
+      }
+    },
+    "effort-max": {
+      "requireParameters": false,
+      "requestSha256": "b5438268071e8c02a8fce792677593c7e208017310e850ad97c97f80da4fa305",
+      "responseSha256": "23ac32ebf6b1fd6457e38fae1d52b82733782d7e99a4ca1428e0a64dac9388fa",
+      "status": 200,
+      "requestId": "gen-1796357185-GgUXaedP4NGIVCyTghFB",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 2,
+        "total_tokens": 207,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 204,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000172,
+          "upstream_inference_prompt_cost": 0.000011,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000172"
+      }
+    },
+    "effort-medium": {
+      "requireParameters": false,
+      "requestSha256": "d4dad1b4c5588705c9ff38e68847f3d8f3f18e0161535a148d1555f2cb26099c",
+      "responseSha256": "887402154be54de7802989e2afa3635d90107f5d092698b7e4cf9b954f6ea50e",
+      "status": 200,
+      "requestId": "gen-1796357182-RZr0O4u1NxazT86XdJF2",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 2,
+        "total_tokens": 207,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000742,
+          "upstream_inference_prompt_cost": 0.000068,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000742"
+      }
+    },
+    "effort-minimal": {
+      "requireParameters": false,
+      "requestSha256": "6c531750d7c4308add4695fb7cb189d6762fa56b57da6d0c02e59cf32fb73750",
+      "responseSha256": "906c9c8c2097dd8b5f3f547518c2e7f98841d65cea37c86f8728ad492ad06965",
+      "status": 200,
+      "requestId": "gen-1796357180-czOTREfSbVKyHxWBm0tQ",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 10,
+        "total_tokens": 215,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000051,
+          "upstream_inference_prompt_cost": 0.00002,
+          "upstream_inference_completions_cost": 0.000031
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 9,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000051"
+      }
+    },
+    "effort-none": {
+      "requireParameters": false,
+      "requestSha256": "cfc67550b423128b232777082903d69b55b5b72bb3f8f0592c317367704071cf",
+      "responseSha256": "c16ea617ac31c062c094064275186f1393392d5588a283ef34d927341e0fcd32",
+      "status": 400,
+      "error": "Reasoning is mandatory for this endpoint and cannot be disabled."
+    },
+    "effort-xhigh": {
+      "requireParameters": false,
+      "requestSha256": "4a84a52aa03c4f9f462512287713dc350848e79f41ac20b04aa7712e07a26959",
+      "responseSha256": "34c65430d045f30bb71450b5dd66c0c11469607c1809dbfb09ce5e0d623a4aca",
+      "status": 200,
+      "requestId": "gen-1796357184-pnbMZmYNfUCbXAdXIACq",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 2,
+        "total_tokens": 207,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000262,
+          "upstream_inference_prompt_cost": 0.00002,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000262"
+      }
+    },
+    "empty-user": {
+      "requireParameters": true,
+      "requestSha256": "9e1cc17e5f71a4aafb2e840f2567b655fe52cf73a1fd42a17cbfe00b3f74a1fe",
+      "responseSha256": "66f98361358257178a3959fc34a767c7462ea2b03696ca8f0772a203c07eee68",
+      "status": 400,
+      "error": "Input must have at least 1 token."
+    },
+    "ends-with-assistant": {
+      "requireParameters": false,
+      "requestSha256": "ff249be741dfe304b3b9155a1533c1fa234f0fc5f0b247547aeb1c6902be6d27",
+      "responseSha256": "f46dec263cf2ca35ca71174dbd3f912f82954a21b5592779d23cac6f8e9e484e",
+      "status": 200,
+      "requestId": "gen-1796357196-XVA59aMD83bhontG41g6",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 212,
+        "completion_tokens": 15,
+        "total_tokens": 227,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001201,
+          "upstream_inference_prompt_cost": 0.0000736,
+          "upstream_inference_completions_cost": 0.0000465
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 14,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0001201"
+      }
+    },
+    "image-1024x1024": {
+      "requireParameters": true,
+      "requestSha256": "a5b144a76eee3062ec5418347645791da95080a0b69ec77722a90b15f4fb5773",
+      "responseSha256": "3a12907c37fe3912de7094c5292ecc4a51209b5fe666afe1f6ad9f167de79f52",
+      "status": 200,
+      "requestId": "gen-1796357438-Je2eWOQpX97vXnz1E1dr",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1585,
+        "completion_tokens": 41,
+        "total_tokens": 1626,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0012511,
+          "upstream_inference_prompt_cost": 0.001124,
+          "upstream_inference_completions_cost": 0.0001271
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 37,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0012511"
+      }
+    },
+    "image-1024x512": {
+      "requireParameters": true,
+      "requestSha256": "11f40d461b327b50fdd873f66d708a570c0465cbe180e976d91e1b59432a2552",
+      "responseSha256": "4c862ab7606d1b869f181835d6845a750b401919cac4adde1924f0cdaf831066",
+      "status": 200,
+      "requestId": "gen-1796357440-ePFV7wF0cZD848QKvYk1",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 919,
+        "completion_tokens": 37,
+        "total_tokens": 956,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0007059,
+          "upstream_inference_prompt_cost": 0.0005912,
+          "upstream_inference_completions_cost": 0.0001147
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 33,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0007059"
+      }
+    },
+    "image-112x112": {
+      "requireParameters": true,
+      "requestSha256": "4c4dcac4bd008d0467439878ed53924f7aa172c0ed8430088d353c0a5ec9bbe6",
+      "responseSha256": "279152b97d3b188b30a9287a42684d4f0c7ca19f3b46ec9ab68d2992f73b15b0",
+      "status": 200,
+      "requestId": "gen-1796357430-Tizr6dvNuSDAD5dKXf8t",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 252,
+        "completion_tokens": 67,
+        "total_tokens": 319,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002653,
+          "upstream_inference_prompt_cost": 0.0000576,
+          "upstream_inference_completions_cost": 0.0002077
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 63,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0002653"
+      }
+    },
+    "image-140x28": {
+      "requireParameters": true,
+      "requestSha256": "0750a64cc6c70f1d7420b7fea15557c974afe29e5fe023169ef9a628c825068a",
+      "responseSha256": "b5af354e21b32f22618c8f6d875acbd5e6ab85d69637d8b55d4770c69e6c6191",
+      "status": 200,
+      "requestId": "gen-1796357514-H2jLBT7LDBGrd9GAcwsY",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 396,
+        "completion_tokens": 41,
+        "total_tokens": 437,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002999,
+          "upstream_inference_prompt_cost": 0.0001728,
+          "upstream_inference_completions_cost": 0.0001271
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 37,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0002999"
+      }
+    },
+    "image-168x168": {
+      "requireParameters": true,
+      "requestSha256": "8bd808300fe15b2596652d7cfd5d05259674837fc43c2e63eb5181dd1c86559e",
+      "responseSha256": "7a840a0e8c60c9875a533045e4915688f2d0ba433d92a707f9654205770b9e02",
+      "status": 200,
+      "requestId": "gen-1796357516-5lEEdzq6ZcY1GjbOHntx",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 252,
+        "completion_tokens": 68,
+        "total_tokens": 320,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002684,
+          "upstream_inference_prompt_cost": 0.0000576,
+          "upstream_inference_completions_cost": 0.0002108
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 64,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0002684"
+      }
+    },
+    "image-192x192": {
+      "requireParameters": true,
+      "requestSha256": "352db0a48d1a0d0e7d568bb2385f911246b6328b1ca2f0436d6595b15b7c9305",
+      "responseSha256": "e020aa0d8c503a258a8b1d630798ce56b598b32b1cf440651dfc770a7d582679",
+      "status": 200,
+      "requestId": "gen-1796357432-jibA0UcF2wvrWJPUTqcm",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 265,
+        "completion_tokens": 85,
+        "total_tokens": 350,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003315,
+          "upstream_inference_prompt_cost": 0.000068,
+          "upstream_inference_completions_cost": 0.0002635
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 81,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0003315"
+      }
+    },
+    "image-196x196": {
+      "requireParameters": true,
+      "requestSha256": "4f8eed5c2578c1d7b71694a9e1ba048505f25d70c12fa5bc6e8cc2912f714cdc",
+      "responseSha256": "886c5709fbf95a49fafa0eda6f9b45afe7a6d06086d8a1805b0eed3fa1acff5d",
+      "status": 200,
+      "requestId": "gen-1796357518-mq1GFc8LrqSckiSQ6Kf6",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 265,
+        "completion_tokens": 54,
+        "total_tokens": 319,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002354,
+          "upstream_inference_prompt_cost": 0.000068,
+          "upstream_inference_completions_cost": 0.0001674
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 50,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0002354"
+      }
+    },
+    "image-2048x2048": {
+      "requireParameters": true,
+      "requestSha256": "137f94a6b430594924759bd01e9b72ea77bc6f5ed3c6f6dfb7ab2ab66f6fc25f",
+      "responseSha256": "c3035acd89cb0f3d731acc4f384153ec6012a49bab0df6753eea8906155d2ea1",
+      "status": 200,
+      "requestId": "gen-1796357442-HUjIqMhaI9MdVH1GfZkq",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 5400,
+        "completion_tokens": 65,
+        "total_tokens": 5465,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0043775,
+          "upstream_inference_prompt_cost": 0.004176,
+          "upstream_inference_completions_cost": 0.0002015
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 61,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0043775"
+      }
+    },
+    "image-28x28": {
+      "requireParameters": true,
+      "requestSha256": "56231afc629598a9e44c68140e75c555ab9060636511a544c3e7b318c760aa2f",
+      "responseSha256": "e84322657910838717146a9078810a81da84a62e2ffd8c7a72b6dbcaa339365e",
+      "status": 200,
+      "requestId": "gen-1796357511-WhKaWarb2NCti0sjmZcn",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 252,
+        "completion_tokens": 30,
+        "total_tokens": 282,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001506,
+          "upstream_inference_prompt_cost": 0.0000576,
+          "upstream_inference_completions_cost": 0.000093
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 26,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0001506"
+      }
+    },
+    "image-384x384": {
+      "requireParameters": true,
+      "requestSha256": "3f8d4e673b58264b573433877dd5114db3638a4fb4de5107f02ab8bc6894a590",
+      "responseSha256": "1b2ab23f4fcdb6365824eadc39d3643e5221e2fe0a7e5a92677d393c0165f979",
+      "status": 200,
+      "requestId": "gen-1796357434-1cHeBcs16ofwwIjLHxex",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 412,
+        "completion_tokens": 35,
+        "total_tokens": 447,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003421,
+          "upstream_inference_prompt_cost": 0.0002336,
+          "upstream_inference_completions_cost": 0.0001085
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 31,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0003421"
+      }
+    },
+    "image-56x56": {
+      "requireParameters": true,
+      "requestSha256": "60b351eafecdbf801330297d0e3fa3a4803d88f990cff78c28418be7cc32bb33",
+      "responseSha256": "afa6e4340c21ad1184a08a469f96993ef1214fa77bf94b355714611afeba1e47",
+      "status": 200,
+      "requestId": "gen-1796357512-2MAcnWmsK2Dq9pzAF5bc",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 252,
+        "completion_tokens": 35,
+        "total_tokens": 287,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001661,
+          "upstream_inference_prompt_cost": 0.0000576,
+          "upstream_inference_completions_cost": 0.0001085
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 31,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0001661"
+      }
+    },
+    "image-768x768": {
+      "requireParameters": true,
+      "requestSha256": "f8cc466f8a938b5d358ac3aaec363a638d51492042f5230b57b650d5e39a5cf9",
+      "responseSha256": "e5497946fb69f5a80520d09d5f800a3069fadd94a8957fe69bd37f7ac5b521bf",
+      "status": 200,
+      "requestId": "gen-1796357436-aofk8dOnxfA6uZAEUJ4H",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1000,
+        "completion_tokens": 66,
+        "total_tokens": 1066,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0008606,
+          "upstream_inference_prompt_cost": 0.000656,
+          "upstream_inference_completions_cost": 0.0002046
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 62,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0008606"
+      }
+    },
+    "image-base": {
+      "requireParameters": true,
+      "requestSha256": "87b87e861e3e5984a7aae7cac1cd1e06d9f59b8c4fc12130e236d6ca5fff77f7",
+      "responseSha256": "287cfe38dc636fba774db25133461ea388b08202c38da1a7598cf4cf3dbe0140",
+      "status": 200,
+      "requestId": "gen-1796357428-MZmYHVM2ovTnQue4MFbt",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 214,
+        "completion_tokens": 110,
+        "total_tokens": 324,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0004162,
+          "upstream_inference_prompt_cost": 0.0000752,
+          "upstream_inference_completions_cost": 0.000341
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 105,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0004162"
+      }
+    },
+    "image-detail-auto-1024x1024": {
+      "requireParameters": true,
+      "requestSha256": "54382085a4b869d88676696cea6a3622e40f55f28d104cc753485934b0adad23",
+      "responseSha256": "529a508ef14bf7049c479551ad192337c4b1c02fce435631f7b0caf93269b2ff",
+      "status": 200,
+      "requestId": "gen-1796357783-uPalVePQwY52KgNLDDLg",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1585,
+        "completion_tokens": 29,
+        "total_tokens": 1614,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1584,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001699,
+          "upstream_inference_prompt_cost": 0.00008,
+          "upstream_inference_completions_cost": 0.0000899
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 25,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0001699"
+      }
+    },
+    "length": {
+      "requireParameters": true,
+      "requestSha256": "e038ecbfd07fb748eaf05f1bed8996d27b20e314628444a5e0a27790361b6d3f",
+      "responseSha256": "e09ed474bf53abee7300ed60fc16259b2cb7fa55f09975ad9d33b9ca81f8e496",
+      "status": 200,
+      "requestId": "gen-1796357420-BR5h4kAhD8jXMq6FXczV",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "length",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 227,
+        "completion_tokens": 16,
+        "total_tokens": 243,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000872,
+          "upstream_inference_prompt_cost": 0.0000376,
+          "upstream_inference_completions_cost": 0.0000496
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000872"
+      }
+    },
+    "output-schema": {
+      "requireParameters": true,
+      "requestSha256": "7e34aa8ee88a7e0bf618d741ca8efca1aa7be6f0746fe2e0efa822e066ab3f5e",
+      "responseSha256": "21c3fda7e8de5b5e6e725261b0fecf81076af90bb03426612eac2376fb212bea",
+      "status": 404,
+      "error": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection"
+    },
+    "output-schema-loose": {
+      "requireParameters": false,
+      "requestSha256": "daef15d37b784d13d4351daa614fb50949363199a0acb4b34674de13bb78267c",
+      "responseSha256": "9b98cd4088da96fa2dff5cb720f3b0f09094aca1ec57b3630187618849f7838d",
+      "status": 200,
+      "requestId": "gen-1796357519-7XboAmf3rjcl8aGLNOS4",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 212,
+        "completion_tokens": 58,
+        "total_tokens": 270,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002054,
+          "upstream_inference_prompt_cost": 0.0000256,
+          "upstream_inference_completions_cost": 0.0001798
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 51,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0002054"
+      }
+    },
+    "reasoning-off": {
+      "requireParameters": false,
+      "requestSha256": "48f950d3a263cea89e4a03546b1323a0c99f4f61149657971195bc3fec629f72",
+      "responseSha256": "c16ea617ac31c062c094064275186f1393392d5588a283ef34d927341e0fcd32",
+      "status": 400,
+      "error": "Reasoning is mandatory for this endpoint and cannot be disabled."
+    },
+    "reminder-developer": {
+      "requireParameters": true,
+      "requestSha256": "bdcc0c5f860070cb3a846ed6ed9517270cdddfadda00e8baf45c84f22d28ffd5",
+      "responseSha256": "bc8c492d66629fa344295035fe4c989e94c20956f0be949c27be0c2b0933f683",
+      "status": 200,
+      "requestId": "gen-1796357410-wvMcdvHSMy39vTygabj0",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 241,
+        "completion_tokens": 3,
+        "total_tokens": 244,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 180,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000671,
+          "upstream_inference_prompt_cost": 0.0000578,
+          "upstream_inference_completions_cost": 0.0000093
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000671"
+      }
+    },
+    "reminder-system": {
+      "requireParameters": true,
+      "requestSha256": "6de4a5583d4ad9bd625dd9c6ae4a0e97522f3dc0e59af22cf794df560ad20c3e",
+      "responseSha256": "7a9a893499ae3356f4b4104750f33cfb1133b9bad6527546f4f68ef216d6c940",
+      "status": 200,
+      "requestId": "gen-1796357409-kk0QAxG3VBQ9FrbnNI6w",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 241,
+        "completion_tokens": 3,
+        "total_tokens": 244,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 180,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000671,
+          "upstream_inference_prompt_cost": 0.0000578,
+          "upstream_inference_completions_cost": 0.0000093
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000671"
+      }
+    },
+    "replay-1": {
+      "requireParameters": false,
+      "requestSha256": "4c8d9ca4d2d6fd9036dfc98fc9427d6e2bcbb5da121392139a33b5c9b5de2e0b",
+      "responseSha256": "884996aa43cfa612f6ecdfac6b9371033f744f5cb157f02901c2f65872eba3dc",
+      "status": 200,
+      "requestId": "gen-1796357197-b8a6nNFlfohHzOXmwI8P",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 212,
+        "completion_tokens": 39,
+        "total_tokens": 251,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001465,
+          "upstream_inference_prompt_cost": 0.0000256,
+          "upstream_inference_completions_cost": 0.0001209
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 31,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0001465"
+      }
+    },
+    "replay-2": {
+      "requireParameters": false,
+      "requestSha256": "ea4b8ab04036e074d71373e1f02a56989a2626f74ffe9b714653974ff8f855f8",
+      "responseSha256": "ab3b224425e5b6619ddd4b54dee38f98b81f1cb0e5181e8994705342982b65db",
+      "status": 200,
+      "requestId": "gen-1796357198-Z2gd95oK397MbddiV8x3",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 268,
+        "completion_tokens": 13,
+        "total_tokens": 281,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001587,
+          "upstream_inference_prompt_cost": 0.0001184,
+          "upstream_inference_completions_cost": 0.0000403
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 12,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0001587"
+      }
+    },
+    "replay-bare": {
+      "requireParameters": true,
+      "requestSha256": "b11e2f15cbef2a9de2ac53aea3a1097dca5016eae637709c5ba4b4104db1ba45",
+      "responseSha256": "d584bd5fc2fc5272d6d7b45243c3fd4cc2fad978b6ed122bbeb0dfa5e0006c31",
+      "status": 200,
+      "requestId": "gen-1796357412-u2w42XeZUFhYjHod6pzp",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 238,
+        "completion_tokens": 2,
+        "total_tokens": 240,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 192,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000526,
+          "upstream_inference_prompt_cost": 0.0000464,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000526"
+      }
+    },
+    "replay-corrupt": {
+      "requireParameters": true,
+      "requestSha256": "090f805e3ccfef038049228ffb5afb1130605db4d4b41a61a7fe911d9c36a167",
+      "responseSha256": "fcc1148fda910dfab8cc7d6f1e7f94f26f616db2b807fe341eaa9c1bc9ff6e61",
+      "status": 200,
+      "requestId": "gen-1796357413-OWMJZIaGIAizM4fh36Rq",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 253,
+        "completion_tokens": 2,
+        "total_tokens": 255,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001126,
+          "upstream_inference_prompt_cost": 0.0001064,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0001126"
+      }
+    },
+    "replay-details": {
+      "requireParameters": true,
+      "requestSha256": "821aa4681ad491ba9d73c97157b921b7d4e3884c1fb72b7895e1d06f8178d0e6",
+      "responseSha256": "7ddcff6203c031b262431f3722254fd2ee4e551b79682dd9faeba94ea49ec2d7",
+      "status": 200,
+      "requestId": "gen-1796357411-tRC2mvhnvnmmYvwDbs8z",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 268,
+        "completion_tokens": 2,
+        "total_tokens": 270,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 264,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000226,
+          "upstream_inference_prompt_cost": 0.0000164,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000226"
+      }
+    },
+    "sampling-seed": {
+      "requireParameters": false,
+      "requestSha256": "9f0d897b51b66b1098dbc14320da03101ca17a840b9d834a1c007e9c96db31aa",
+      "responseSha256": "a25f99bb21030c6f8c6f9f6261ab9b9b7870dd1db7f327c8e45c841c258d8984",
+      "status": 200,
+      "requestId": "gen-1796357189-IhrySEhH1fNfGxvPw4ML",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 2,
+        "total_tokens": 207,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 204,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000172,
+          "upstream_inference_prompt_cost": 0.000011,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000172"
+      }
+    },
+    "sampling-temperature": {
+      "requireParameters": false,
+      "requestSha256": "bae8e7d0ef1f29c4c57d927ebec24ff6864ddfe9699a26f70ed964951f056ffa",
+      "responseSha256": "c5ebeca722deffe6a8ac7a1679a5cbf0535f01db952cf189e5a5e6cb72ecbd71",
+      "status": 200,
+      "requestId": "gen-1796357187-xT0DNEX5LQqIvzbvasY7",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 2,
+        "total_tokens": 207,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 204,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000172,
+          "upstream_inference_prompt_cost": 0.000011,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000172"
+      }
+    },
+    "sampling-top_k": {
+      "requireParameters": false,
+      "requestSha256": "b45cbd2ed214277929812fe580dc4133060588d00795de4147df13a38818b5cb",
+      "responseSha256": "1ebd272abddf8886c3e7847e7536fad7c727d3cfef94a7d3ad44cde9feb85080",
+      "status": 200,
+      "requestId": "gen-1796357188-lXl1dZviMpXRaNqgcox9",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 2,
+        "total_tokens": 207,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 204,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000172,
+          "upstream_inference_prompt_cost": 0.000011,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000172"
+      }
+    },
+    "sampling-top_p": {
+      "requireParameters": false,
+      "requestSha256": "7471dc7910760be826ba52e4830fb6ac7a69f6a0ff98f1fb3ef54ecc55f11b42",
+      "responseSha256": "df24513d3d7dfa2cafce216d32ce7ad8daa3ca6e18dd135e5a06eb3790733b68",
+      "status": 200,
+      "requestId": "gen-1796357187-2TOCh3A2z6Z1Rfqnpabz",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 10,
+        "total_tokens": 215,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 204,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000042,
+          "upstream_inference_prompt_cost": 0.000011,
+          "upstream_inference_completions_cost": 0.000031
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 9,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000042"
+      }
+    },
+    "stream-tool": {
+      "requireParameters": true,
+      "requestSha256": "46ed163e6b4b810d62070153e07b99ebf55607b49c3f63a66b68057866dc7ee8",
+      "status": 200,
+      "responseSha256": "4d0ac4b2af32aa5aff4f7418649e763772498cfe50222e1307b43f5fbc27f2b3",
+      "requestId": "gen-1796357415-ipnyDEjvcYak5dF82Pep",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "frames": 7,
+      "finish": "tool_calls",
+      "usage": {
+        "prompt_tokens": 483,
+        "completion_tokens": 112,
+        "total_tokens": 595,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0006376,
+          "upstream_inference_prompt_cost": 0.0002904,
+          "upstream_inference_completions_cost": 0.0003472
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 85,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0006376"
+      }
+    },
+    "strict-frequency_penalty": {
+      "requireParameters": true,
+      "requestSha256": "051ee29713b20e5ed4c967e24f17c2a0a51d388b1b736908829d5ba1ab59b6d1",
+      "responseSha256": "21c3fda7e8de5b5e6e725261b0fecf81076af90bb03426612eac2376fb212bea",
+      "status": 404,
+      "error": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection"
+    },
+    "strict-presence_penalty": {
+      "requireParameters": true,
+      "requestSha256": "97a9d2bf1387c8f487997f502cd774c6ed03f7eab62c005bf11b7f04457f409b",
+      "responseSha256": "21c3fda7e8de5b5e6e725261b0fecf81076af90bb03426612eac2376fb212bea",
+      "status": 404,
+      "error": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection"
+    },
+    "strict-seed": {
+      "requireParameters": true,
+      "requestSha256": "d3051f1f83b0c4bb52ff74ffa9889b10241527d67ea4444663a1e0b6b69fc721",
+      "responseSha256": "21c3fda7e8de5b5e6e725261b0fecf81076af90bb03426612eac2376fb212bea",
+      "status": 404,
+      "error": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection"
+    },
+    "strict-stop": {
+      "requireParameters": true,
+      "requestSha256": "8fd53478ee82690cbad6da5fcf602a09b588310d9e2a46ab7be5a015c5be683e",
+      "responseSha256": "21c3fda7e8de5b5e6e725261b0fecf81076af90bb03426612eac2376fb212bea",
+      "status": 404,
+      "error": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection"
+    },
+    "strict-temperature": {
+      "requireParameters": true,
+      "requestSha256": "fb323520e8009726131a1e6f6d45f7b0d60698145d5ca6de2760560d1ac8d9b8",
+      "responseSha256": "1fd99a8a1b8b2fb045d3fdcb547f5763d170ca0ad2c05be169ebb574c435a2e7",
+      "status": 200,
+      "requestId": "gen-1796357388-v5yYbsY14wD9TdRgniG6",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 2,
+        "total_tokens": 207,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 204,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000172,
+          "upstream_inference_prompt_cost": 0.000011,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000172"
+      }
+    },
+    "strict-top_p": {
+      "requireParameters": true,
+      "requestSha256": "55ab9daf2b1dd54405b7b7ff25d0d9f7bdf27eb8b4e874cc8eb2b7d920d48c05",
+      "responseSha256": "478f2ddeacc3568be38c9a7d6e72863a17269ea6ddb8b57638337b9410e6f494",
+      "status": 200,
+      "requestId": "gen-1796357389-8asT2orLjjC2PtzalZcq",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 2,
+        "total_tokens": 207,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 204,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000172,
+          "upstream_inference_prompt_cost": 0.000011,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000172"
+      }
+    },
+    "system-none": {
+      "requireParameters": true,
+      "requestSha256": "9b309681a480eccbed336e1c514728c3d9c814c4c6e565c5a2138e076ad8bbd5",
+      "responseSha256": "f96c341e1e780300ce143a0f85a38ccab9f98378e900e4921c71a3c1ca3c784e",
+      "status": 200,
+      "requestId": "gen-1796357508-fkrgfp6spZy0g2fmREps",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 205,
+        "completion_tokens": 10,
+        "total_tokens": 215,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 204,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000042,
+          "upstream_inference_prompt_cost": 0.000011,
+          "upstream_inference_completions_cost": 0.000031
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 9,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000042"
+      }
+    },
+    "system-short": {
+      "requireParameters": true,
+      "requestSha256": "79c914f9393f4d04c3fd63bcf44ff4a6013de349192c2c407df4363a772ba6cf",
+      "responseSha256": "705fd872ab0997efafaa7f5503f667f8a80b1987a52e559b1fe23bbb93339a55",
+      "status": 200,
+      "requestId": "gen-1796357509-SmTYdZ48x9MaSVQFlqlu",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 202,
+        "completion_tokens": 2,
+        "total_tokens": 204,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 180,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000328,
+          "upstream_inference_prompt_cost": 0.0000266,
+          "upstream_inference_completions_cost": 0.0000062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0000328"
+      }
+    },
+    "tool-auto": {
+      "requireParameters": false,
+      "requestSha256": "975e712bb3d9e335c39f8d29d3b07682586b20b47d7f4f9711ad3c43ae3e7e98",
+      "responseSha256": "cf4a0e0ee3c4998d4b80474fd8379ee02cfe14682a63793bbe6c516aeae24892",
+      "status": 200,
+      "requestId": "gen-1796357190-rvdrY9v3YoVOWeIyAe0Z",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "tool_calls",
+      "reasoningDetails": [],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 447,
+        "completion_tokens": 29,
+        "total_tokens": 476,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 184,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003095,
+          "upstream_inference_prompt_cost": 0.0002196,
+          "upstream_inference_completions_cost": 0.0000899
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0003095"
+      }
+    },
+    "tool-auto-strict": {
+      "requireParameters": true,
+      "requestSha256": "cd7166d194f86f1b8578092c9e83779aa479669fbddf81f18b0ad615b32b137a",
+      "responseSha256": "caca6c97249b727a8c73870baedf8b67e85c52aa73c0c36ff009d04cea5ad466",
+      "status": 200,
+      "requestId": "gen-1796357402-h3IZ24knupVjI8Z3WXV7",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "tool_calls",
+      "reasoningDetails": [],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 447,
+        "completion_tokens": 29,
+        "total_tokens": 476,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 444,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001145,
+          "upstream_inference_prompt_cost": 0.0000246,
+          "upstream_inference_completions_cost": 0.0000899
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0001145"
+      }
+    },
+    "tool-continuation": {
+      "requireParameters": true,
+      "requestSha256": "ab2eb646436e89c4ca4f1e1a682d97112a9c853a059f6b54888bb814fd1f2f47",
+      "responseSha256": "26a39defa22926db8ee52f0ff4229640453d24264da84d27ae8130217dd83d9e",
+      "status": 200,
+      "requestId": "gen-1796357418-1f07nSuHThOC0iRwl0h7",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 581,
+        "completion_tokens": 89,
+        "total_tokens": 670,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 556,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003237,
+          "upstream_inference_prompt_cost": 0.0000478,
+          "upstream_inference_completions_cost": 0.0002759
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 45,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0003237"
+      }
+    },
+    "tool-first": {
+      "requireParameters": true,
+      "requestSha256": "18a7d76724b119fcbbe37596c57ccef87e612b429f3a8f61d7e7da1a6af5f89b",
+      "responseSha256": "6a34d7180ffeb77c32bfdf98eb9ecbe2f6d47fd23c11e603bf778fac415b870c",
+      "status": 200,
+      "requestId": "gen-1796357416-Ztc2jX6ehQFkWsellh0Y",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 483,
+        "completion_tokens": 75,
+        "total_tokens": 558,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 480,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002589,
+          "upstream_inference_prompt_cost": 0.0000264,
+          "upstream_inference_completions_cost": 0.0002325
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 48,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0002589"
+      }
+    },
+    "tool-forced": {
+      "requireParameters": false,
+      "requestSha256": "43f635695158c7480e3812fd42a2c7bae96ced6cc0afb76bd31d2dad3d8db2ed",
+      "responseSha256": "8baf4807ad79b4aec236a4630d165f326e30995b4af289389bc90c03d96c8651",
+      "status": 200,
+      "requestId": "gen-1796357194-Ssd54qlm2Bi5h4Ud5GRt",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "tool_calls",
+      "reasoningDetails": [],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 447,
+        "completion_tokens": 29,
+        "total_tokens": 476,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 444,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001145,
+          "upstream_inference_prompt_cost": 0.0000246,
+          "upstream_inference_completions_cost": 0.0000899
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0001145"
+      }
+    },
+    "tool-name-64": {
+      "requireParameters": true,
+      "requestSha256": "c59c8ef01f3d5f4e2ff065027eb4929440b16cfcaa91299b379a65423bc0616d",
+      "responseSha256": "f5f9662028a41a34e2a9be9bd61e80b5159e0fea8bd344ada5469a4c06748f77",
+      "status": 200,
+      "requestId": "gen-1796357785-t8xEWZ41LZnN7ZZT0HGr",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "tool_calls",
+      "reasoningDetails": [],
+      "toolCalls": [
+        "get_weather_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "usage": {
+        "prompt_tokens": 455,
+        "completion_tokens": 47,
+        "total_tokens": 502,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0004137,
+          "upstream_inference_prompt_cost": 0.000268,
+          "upstream_inference_completions_cost": 0.0001457
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0004137"
+      }
+    },
+    "tool-named": {
+      "requireParameters": false,
+      "requestSha256": "97cb2b79974eabfe4d1d8d5d72235cef068c3e4b6232a0685e8cc02b9fda042b",
+      "responseSha256": "5e796e76fe8c1b64804f40d3120acddbc8db7bfa6e1ff25867f81dbc73eea6d2",
+      "status": 200,
+      "requestId": "gen-1796357195-ygABZvDHARjSM586Xdoq",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "tool_calls",
+      "reasoningDetails": [],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 447,
+        "completion_tokens": 29,
+        "total_tokens": 476,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 444,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001145,
+          "upstream_inference_prompt_cost": 0.0000246,
+          "upstream_inference_completions_cost": 0.0000899
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0001145"
+      }
+    },
+    "tool-named-other": {
+      "requireParameters": true,
+      "requestSha256": "a2b89ec32fd2acbb009cfa3e73e4ac8078435f5158b523489b8a298bbd442cdc",
+      "responseSha256": "ee775621d3dd4af909da97150e858b32cd272b20268003359a7e22380bbfc492",
+      "status": 404,
+      "error": "No endpoints found that support the provided 'tool_choice' value. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection"
+    },
+    "tool-none": {
+      "requireParameters": false,
+      "requestSha256": "b46e2f4748009a2cfcc3d2296909fbb315722ea17c85047551136c93b444c927",
+      "responseSha256": "bf4223ca34e85233aee2c1e40d385b7fb6a1c4364d2553b31a3617a92bbc2a47",
+      "status": 200,
+      "requestId": "gen-1796357191-gj0PxSRDpfmsRNPuDL3p",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 209,
+        "completion_tokens": 206,
+        "total_tokens": 415,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0007098,
+          "upstream_inference_prompt_cost": 0.0000712,
+          "upstream_inference_completions_cost": 0.0006386
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 165,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0007098"
+      }
+    },
+    "tool-none-strict": {
+      "requireParameters": true,
+      "requestSha256": "644a1b861dc1cc97a2cf89aa591c52f598dc7edc8e149ed68cbfa2d855094c12",
+      "responseSha256": "e60c3956b6935df8ea2435375889aa0b6d1466ad8db9ed84ccdd54ff6e95ca07",
+      "status": 200,
+      "requestId": "gen-1796357403-HtTgx942EPuLH5lfBF6A",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 209,
+        "completion_tokens": 173,
+        "total_tokens": 382,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 196,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0005565,
+          "upstream_inference_prompt_cost": 0.0000202,
+          "upstream_inference_completions_cost": 0.0005363
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 136,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0005565"
+      }
+    },
+    "tool-required-plain": {
+      "requireParameters": true,
+      "requestSha256": "fe197e1771115d0d3245e67dbc6f03ddfeac12b60d16060ac954fb4da2327eb9",
+      "responseSha256": "ee775621d3dd4af909da97150e858b32cd272b20268003359a7e22380bbfc492",
+      "status": 404,
+      "error": "No endpoints found that support the provided 'tool_choice' value. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection"
+    },
+    "tools-two": {
+      "requireParameters": true,
+      "requestSha256": "8d0ef7729614e9d1c8b638d126696102524b53235a9e0d5a5b64855e510f5317",
+      "responseSha256": "296f899fabce2a9b40a14657db2babad13a41212367e8d89f27dcd8c5c32bb8e",
+      "status": 200,
+      "requestId": "gen-1796357784-AgKClEcvaSHrScflwb0w",
+      "provider": "Minimax",
+      "upstreamModel": "minimax/minimax-m4",
+      "finish": "tool_calls",
+      "reasoningDetails": [],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 511,
+        "completion_tokens": 29,
+        "total_tokens": 540,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 280,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002887,
+          "upstream_inference_prompt_cost": 0.0001988,
+          "upstream_inference_completions_cost": 0.0000899
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0002887"
+      }
+    }
+  }
+}

@@ -8,6 +8,7 @@ const WITH_WORKSPACE = {
   ...(workOf() as { session: object }).session,
   workspace: { workspaceRef: 'w', instanceRef: 'i', basisRef: 'b' },
 }
+const WITH_DRB = { ...(workOf() as { session: object }).session, drbRef: 'drb_1' }
 const EXISTING = { session: { mode: 'existing', sessionRef: 'session-9' } }
 const NO_EVIDENCE = { ...DRAFT, criteria: [{ statement: '写完了', evidence: { kind: 'person' } }] }
 
@@ -113,6 +114,42 @@ describe('whether work stands, asked before it is saved', () => {
   })
 })
 
+describe('work that selects a DRB, asked before it is saved', () => {
+  it.each([
+    ['stands while the DRB is in use', null, { kind: 'accepted' }],
+    [
+      'is refused, saying why, when the DRB cannot be selected',
+      'the DRB drb_1 was released',
+      { kind: 'refused', reason: 'the DRB drb_1 was released' },
+    ],
+    [
+      'is not accepted while it is not known',
+      undefined,
+      { kind: 'unknown', reason: 'whether the DRB drb_1 is in use is not known now' },
+    ],
+  ])('%s', async (_, answer, accepted) => {
+    const w = world()
+    if (answer !== undefined) w.drbs.set('drb_1', answer)
+    expect(await w.executor.accepts?.(workOf({ session: WITH_DRB }), OWNER)).toEqual(accepted)
+  })
+
+  it('is refused for an owner that is no tenant, and work refused as written asks nothing', async () => {
+    const w = world()
+    w.drbs.set('drb_1', null)
+    const system = { kind: 'system', systemScopeRef: 'schedule' } as const
+    expect(await w.executor.accepts?.(workOf({ session: WITH_DRB }), system)).toEqual({
+      kind: 'refused',
+      reason: 'work of no tenant selects no DRB',
+    })
+    w.drbs.clear()
+    const written = workOf({
+      session: WITH_DRB,
+      materials: [{ resourceRef: 'r', versionRef: 'v' }],
+    })
+    expect(await w.executor.accepts?.(written, OWNER)).toMatchObject({ kind: 'refused' })
+  })
+})
+
 it('writes what is wrong with a body one clause an entry, the entry before its field', () => {
   expect(
     issuesText([
@@ -171,6 +208,8 @@ describe('start', () => {
             collaboration: 'auto-drive',
           },
           workspace: null,
+          drb: null,
+          parent: null,
         },
       },
     ])
@@ -191,6 +230,36 @@ describe('start', () => {
     expect(w.made).toMatchObject([
       { creation: { workspace: { workspaceRef: 'w', instanceRef: 'i', basisRef: 'b' } } },
     ])
+  })
+
+  it('creates the session as a child of the master session the work returns to', async () => {
+    const w = world()
+    const returnTo = { kind: 'external', targetRef: 'ses_master' }
+    const resultPolicy = { ...(workOf() as { resultPolicy: object }).resultPolicy }
+    const job = jobOf({ work: workOf({ returnTo, resultPolicy }) })
+    expect(await w.executor.start(job)).toMatchObject({ kind: 'started' })
+    expect(w.made.map(made => (made as { creation: { parent: unknown } }).creation.parent)).toEqual(
+      ['ses_master'],
+    )
+  })
+
+  it('creates the session with the DRB the work selects, and no workspace', async () => {
+    const w = world()
+    w.drbs.set('drb_1', null)
+    const job = jobOf({ work: workOf({ session: WITH_DRB }) })
+    expect(await w.executor.start(job)).toMatchObject({ kind: 'started' })
+    expect(w.made).toMatchObject([{ creation: { workspace: null, drb: 'drb_1' } }])
+  })
+
+  it('is blocked, saying why, when Session refuses the DRB at the start, and creates nothing else', async () => {
+    const w = world()
+    w.faults.create = { kind: 'refused', recoverable: true, reason: 'the DRB drb_1 was released' }
+    expect(await w.executor.start(jobOf({ work: workOf({ session: WITH_DRB }) }))).toEqual({
+      kind: 'notStarted',
+      recoverable: true,
+      reason: 'the DRB drb_1 was released',
+    })
+    expect(w.made).toEqual([])
   })
 
   it('asked again, recalls the session and the goal: nothing is created or set a second time', async () => {

@@ -350,7 +350,7 @@ export function runChecks(
   const reply = runCheck(port, check)
   if (reply.kind !== 'participated') return reply
   return {
-    kind: 'participated',
+    ...reply,
     response: {
       ...(reply.response as object),
       digest: `sha256:${sha256(canonicalText(raw ?? null))}`,

@@ -96,6 +96,7 @@ export function applyFact(table: FillTable, fact: TransportFact): boolean {
     case 'diagnostic':
     case 'response':
     case 'connect-retry':
+    case 'submitted':
     case 'ended':
       return true
   }

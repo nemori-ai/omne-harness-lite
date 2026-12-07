@@ -5,18 +5,16 @@ import type { Outcome } from '@omne-harness/operation-result'
 import type * as T from '@omne-harness/tool-contract'
 import type { AgentDefinition } from './definition.ts'
 import type {
-  AgentCheckpoint,
   AgentConclusion,
-  AgentEvaluator,
   Failure,
-  FailureCandidate,
   InputBatch,
   ProducedResult,
   Reply,
-  ReplyAdmissionProjection,
   Waiting,
 } from './evaluation.ts'
 import type { LoopExtensionDeclaration } from './extensions.ts'
+import type { LoopAttendance } from './loop-unattended.ts'
+import type { LoopCallAnswer, LoopClosing, LoopData } from './loop-record-shape.ts'
 import type {
   Access,
   Adoption,
@@ -27,46 +25,27 @@ import type {
   AgentRegistrationId,
   Authority,
   ConsumptionId,
-  Continuation,
   DurableEvidence,
   ExecutionAttachmentId,
   ExecutionRevision,
   InputId,
   PassageId,
 } from './identity.ts'
-import type { ExecutionSettlement, FinishObligations } from './finishing.ts'
-import type { EffectIntent, ExecutionHandoff } from './journal.ts'
 import type { AgentJournalEntry } from './receiving.ts'
 
 export type ExecutionState =
   | Readonly<{ kind: 'reconciling' | 'advancing' }>
   | Readonly<{ kind: 'waiting'; waits: readonly Waiting[] }>
-  | Readonly<{ kind: 'settling'; intent: FinishIntent }>
   | Readonly<{ kind: 'suspended'; handoff: DurableEvidence }>
   | Readonly<{ kind: 'ended'; conclusion: AgentConclusion; disposition: DurableEvidence }>
-export type ExecutionSnapshot = Readonly<{
+export type ExecutionStatusSnapshot = Readonly<{
   execution: AgentExecutionId
   revision: ExecutionRevision
   state: ExecutionState
-  checkpoint: AgentCheckpoint
-  inputWatermark: DurableEvidence
   history: DurableEvidence
-  replyAdmissions: ReplyAdmissionProjection
   executionAttachment: Authority | null
-  unresolved: readonly AgentOperationId[]
-  controls: readonly ControlRecord[]
-  results: readonly ResultResponsibility[]
-  effects: readonly EffectIntent[]
-  terminalObservations: readonly TerminalObservation[]
-  handoffs: readonly ExecutionHandoff[]
-  finishObligations: FinishObligations | null
-  settlement: ExecutionSettlement
-  output: Readonly<{ emittedThrough: string | null; acknowledgedThrough: string | null }>
+  definition: Adoption
 }>
-export type ExecutionStatusSnapshot = Pick<
-  ExecutionSnapshot,
-  'execution' | 'revision' | 'state' | 'history' | 'executionAttachment'
->
 export type AgentState =
   | Readonly<{ kind: 'idle'; instance: AgentInstanceId }>
   | Readonly<{ kind: 'reserved'; instance: AgentInstanceId }>
@@ -96,34 +75,16 @@ export type TerminalObservation = Readonly<{
   implementation: Adoption
   observed: DurableEvidence | null
 }>
-export type FinishIntent = Readonly<{
-  candidate: AgentOperationId
-  conclusion: AgentConclusion
-  inputWatermark: DurableEvidence
-  obligations: DurableEvidence | null
-  beforeTerminal: DurableEvidence | null
-  failure: FailureCandidate | null
-}>
-export type FinishResult =
-  | Readonly<{ kind: 'ended'; receipt: CommandReceipt }>
-  | Readonly<{ kind: 'changed'; revision: ExecutionRevision }>
-  | Readonly<{
-      kind: 'blocked'
-      reason: 'inputs' | 'controls' | 'operations' | 'passages' | 'custody'
-      source: DurableEvidence
-    }>
-export type FinishAuthorization =
-  | Readonly<{ kind: 'advancement'; authority: Authority }>
-  | Readonly<{ kind: 'cancel'; control: AgentOperationId; source: DurableEvidence }>
 export type ExecutionControl =
   | Readonly<{ kind: 'interrupt-model'; call: M.ModelCallId; reason: DurableEvidence }>
   // Each Tool control asks Tool for one intent. An urgent input sends `release-tool`; a
   // cancellation sends `withdraw-tool`.
   | Readonly<{
-      kind: 'interrupt-tool' | 'background-tool' | 'release-tool' | 'withdraw-tool'
+      kind: 'interrupt-tool' | 'background-tool' | 'release-tool'
       call: T.ToolCallId
       reason: DurableEvidence
     }>
+  | Readonly<{ kind: 'withdraw-tool'; call: T.ToolCallId; reason: DurableEvidence; reach?: 'all' }>
   | Readonly<{ kind: 'cancel'; reason: DurableEvidence }>
   | Readonly<{ kind: 'suspend'; reason: DurableEvidence }>
 export type ControlStage =
@@ -201,6 +162,20 @@ export type AgentEventBody =
       source: DurableEvidence
     }>
   | Readonly<{ kind: 'ended'; conclusion: AgentConclusion; disposition: DurableEvidence }>
+  | Readonly<{
+      kind: 'voided'
+      consumption: ConsumptionId
+      cause: 'not-accepted' | 'lost'
+      basis: DurableEvidence
+    }>
+  | Readonly<{ kind: 'unassociated'; consumption: ConsumptionId; basis: DurableEvidence }>
+  | Readonly<{
+      kind: 'call-recorded'
+      call: number
+      node: string
+      request: LoopData
+      answer: LoopCallAnswer
+    }>
 export type AgentEvent = Readonly<{
   execution: AgentExecutionId
   sequence: string
@@ -243,12 +218,20 @@ export interface AgentRuntime<P> {
   readonly instance: AgentInstanceId
   invoke(
     input: ExecutionMutation<P> &
-      Readonly<{ initial: InitialInputs; grant: DurableEvidence | null }>,
+      Readonly<{
+        initial: InitialInputs
+        grant: DurableEvidence | null
+        attendance: LoopAttendance
+        closing?: LoopClosing
+      }>,
   ): Reply<AgentExecutionHandle<P>>
   resume(
     input: ExecutionMutation<P> &
       Readonly<{ recovery: DurableEvidence; grant: DurableEvidence | null }>,
   ): Reply<AgentExecutionHandle<P>>
+  close(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
+  ): Reply<Readonly<{ kind: 'settled' | 'closing' }>>
 }
 export type AgentObservation =
   | Readonly<{ kind: 'state'; value: AgentState }>
@@ -275,7 +258,6 @@ export interface AgentExecutionRecovery<P> {
     | Readonly<{ kind: 'excluded'; evidence: DurableEvidence }>
     | Readonly<{ kind: 'unknown' }>
   >
-  load(input: Access<P> & Readonly<{ execution: AgentExecutionId }>): Reply<ExecutionSnapshot>
   status(
     input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
   ): Reply<ExecutionStatusSnapshot>
@@ -301,19 +283,9 @@ export interface AgentAdoptions<P> {
   resolve(input: Access<P> & Readonly<{ adoption: Adoption }>): Reply<
     Readonly<{
       definition: AgentDefinition
-      evaluator: AgentEvaluator
       extensions: readonly LoopExtensionDeclaration[]
     }>
   >
-  handover(
-    input: Access<P> &
-      Readonly<{
-        from: Adoption
-        to: Adoption
-        snapshot: ExecutionSnapshot
-        original: Continuation
-      }>,
-  ): Reply<Readonly<{ continuation: Continuation; evidence: DurableEvidence }>>
 }
 export type RegistrationState = 'published' | 'withdrawing' | 'withdrawn'
 export type Registration = Readonly<{

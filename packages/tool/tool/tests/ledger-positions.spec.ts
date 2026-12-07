@@ -99,6 +99,22 @@ describe('the position table of a program (TL-65 to TL-68)', () => {
     })
   })
 
+  it('keeps the media references a result gives with it, and a later result its own', async () => {
+    const { children } = await world()
+    ok(await children.register(at(1)))
+    ok(await children.handOff({ ...parent, ordinal: 1 }))
+    const medium = (key: string) => ({
+      kind: 'image' as const,
+      ref: { storage: 'local', key, mediaType: 'image/png', bytes: '9', digest: `sha256:${key}` },
+    })
+    const first = ok(await children.retain({ ...retained(1), media: [medium('a')] }))
+    expect(first).toMatchObject({ state: 'retained', media: [medium('a')] })
+    const later = ok(await children.retain({ ...retained(1, 'result-2'), media: [medium('b')] }))
+    expect(later).toMatchObject({ result: 'result-2', late: true, media: [medium('b')] })
+    const none = ok(await children.retain(retained(1, 'result-3')))
+    expect(none).not.toHaveProperty('media')
+  })
+
   it('retains nothing that was not handed off', async () => {
     const { children } = await world()
     ok(await children.register(at(1)))

@@ -17,16 +17,17 @@ import {
   readRecording,
   readReply,
   RECORD_CASE_NAMES,
+  modelOf,
   RECORD_CASES,
   replayRound,
   type RecordCaseName,
 } from './support/recording-cases.ts'
-import type { FamilyName } from './support/records.ts'
+import { LAB_ANTHROPIC, LAB_OPENAI } from './support/lab.ts'
 import { onlyDispatch, openReplay, recordedRequest, replayLabel } from './support/replay.ts'
 
-const FORMATS: Readonly<Record<FamilyName, string>> = {
-  'pi-ai-openai': 'openai-responses-v1',
-  'pi-ai-anthropic': 'anthropic-messages-v1',
+const FORMATS: Readonly<Record<string, string>> = {
+  [LAB_OPENAI.name]: 'openai-responses-v1',
+  [LAB_ANTHROPIC.name]: 'anthropic-messages-v1',
 }
 
 describe('each real recording replays through the assembled local path', () => {
@@ -38,7 +39,7 @@ describe('each real recording replays through the assembled local path', () => {
       const opened = await openReplay({ request, name, label: replayLabel('gate', name) })
       try {
         const { local, note } = opened
-        expect(note.model).toBe(item.model)
+        expect(note.model).toBe(modelOf(item))
         expect(opened.driven).toEqual({ ok: undefined })
 
         expect(opened.requests).toHaveLength(1)
@@ -59,7 +60,7 @@ describe('each real recording replays through the assembled local path', () => {
         const record = await onlyDispatch(local)
         expect(record.terminal).toEqual(ended[0]?.termination)
         const receipt = record.materialization?.receipt
-        expect(receipt?.replayFormat).toBe(FORMATS[item.family])
+        expect(receipt?.replayFormat).toBe(FORMATS[item.record.name])
         expect(receipt?.payloadDigest).toBe(note.payloadDigest)
 
         const reported = local.facts.filter(fact => fact.kind === 'account')
@@ -169,7 +170,7 @@ describe('the synthetic tool-call pieces replay through the assembled local path
     try {
       expect(run.driven).toEqual({ ok: undefined })
       expect(run.requests).toHaveLength(1)
-      expect(member(run.body, 'model')).toBe('openai/gpt-5.6-sol')
+      expect(member(run.body, 'model')).toBe(LAB_OPENAI.route.model)
       expect(member(run.body, 'tools')).toEqual([
         {
           type: 'function',
@@ -312,7 +313,7 @@ describe('the recorder over the synthetic tool-call stream', () => {
         .digest('hex')
       expect(sent).toHaveLength(1)
       expect(written).toEqual({
-        model: 'openai/gpt-5.6-sol',
+        model: LAB_OPENAI.route.model,
         payloadDigest: digest,
         recordedAt: '2026-11-02T00:00:00.000Z',
       })

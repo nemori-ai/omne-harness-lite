@@ -45,7 +45,7 @@ export function testAdoption(name: string): Adoption {
   }
 }
 
-export function notScripted(owner: string): Failure {
+function notScripted(owner: string): Failure {
   return { kind: 'unavailable', owner, diagnostic: `${owner} has no scripted answer` }
 }
 
@@ -193,8 +193,45 @@ function providerOf(route: string): ProviderName {
   return decoded.ok
 }
 
+/** A Model request to the scripted Model of `route`: no messages, no tools. */
+export function testModelRequest(
+  route = 'route-1',
+  profile: Adoption = testAdoption('profile'),
+  parameters: ReadyPreparation['request']['parameters'] = [],
+): ReadyPreparation['request'] {
+  return {
+    kind: 'llm',
+    profile,
+    suppliers: [
+      {
+        adoption: profile,
+        provider: providerOf(route),
+        model: 'test-model',
+        credential: { layer: 'official' },
+      },
+    ],
+    fallback: false,
+    retryPolicy: testAdoption('retry-policy'),
+    parameters,
+    system: [],
+    messages: [],
+    tools: [],
+    toolChoice: 'auto',
+    declarations: [
+      {
+        produces: `${route}/test-model`,
+        accepts: [`${route}/test-model`],
+        foreignThinking: 'omit',
+      },
+    ],
+    representation: testAdoption('representation'),
+    parameterAdoptions: [],
+    source: testAdoption('request-source'),
+  }
+}
+
 export function readyPreparation<P>(input: PrepareInput<P>): ReadyPreparation {
-  const profile = input.selection.recipient.profile
+  const { recipient, parameters } = input.selection
   return {
     kind: 'ready',
     id: input.action,
@@ -203,35 +240,7 @@ export function readyPreparation<P>(input: PrepareInput<P>): ReadyPreparation {
     source: testEvidence(`preparation/${input.action}`),
     state: { kind: 'null' },
     schema: testAdoption('preparation-state'),
-    request: {
-      kind: 'llm',
-      profile,
-      suppliers: [
-        {
-          adoption: profile,
-          provider: providerOf(input.selection.recipient.route),
-          model: 'test-model',
-          credential: { layer: 'official' },
-        },
-      ],
-      fallback: false,
-      retryPolicy: testAdoption('retry-policy'),
-      parameters: input.selection.parameters,
-      system: [],
-      messages: [],
-      tools: [],
-      toolChoice: 'auto',
-      declarations: [
-        {
-          produces: `${input.selection.recipient.route}/test-model`,
-          accepts: [`${input.selection.recipient.route}/test-model`],
-          foreignThinking: 'omit',
-        },
-      ],
-      representation: testAdoption('representation'),
-      parameterAdoptions: [],
-      source: testAdoption('request-source'),
-    },
+    request: testModelRequest(recipient.route, recipient.profile, parameters),
     budget: testEvidence(`budget/${input.action}`),
     recipient: input.selection.recipient,
     coverage: testEvidence(`coverage/${input.position.work}`),
@@ -283,7 +292,6 @@ export type TableAdoptions<P> = Readonly<{
   port: AgentAdoptions<P>
   define(adoption: Adoption, resolution: Resolution): void
   resolve: ScriptOf<AgentAdoptions<P>['resolve']>
-  handover: ScriptOf<AgentAdoptions<P>['handover']>
 }>
 
 function adoptionKey(adoption: Adoption): string {
@@ -299,17 +307,12 @@ export function createTableAdoptions<P>(): TableAdoptions<P> {
     const found = table.get(adoptionKey(input.adoption))
     return found === undefined ? fail(notScripted('agentAdoptions')) : succeed(found)
   })
-  const handover = scriptedMethod<
-    In<AgentAdoptions<P>['handover']>,
-    Out<AgentAdoptions<P>['handover']>
-  >(unavailable('agentAdoptions'))
   return {
-    port: { resolve: resolve.call, handover: handover.call },
+    port: { resolve: resolve.call },
     define(adoption, resolution) {
       table.set(adoptionKey(adoption), resolution)
     },
     resolve: resolve.script,
-    handover: handover.script,
   }
 }
 

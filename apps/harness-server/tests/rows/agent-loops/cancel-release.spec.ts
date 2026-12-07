@@ -1,5 +1,6 @@
 // @module-tag slow
 // Starts the release tree: a session on a loop that dispatched another session has its run cancelled.
+import { reactLoop } from '@omne-harness/agent-contract/testing'
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -23,14 +24,7 @@ name: talk
 summary: Asks the model and acts what it proposes until it only talks.
 ---
 `
-const TALK_SCRIPT = `await take()
-let reply = await model()
-while (reply.actions.length > 0) {
-  for (const action of reply.actions) await act(action)
-  reply = await model()
-}
-return finish('the talk loop took it')
-`
+const TALK_GRAPH = JSON.stringify(reactLoop({ finish: 'the talk loop took it' }))
 
 const inWorkspace = (tree: ReleaseTree, file: string) =>
   join(dirname(tree.storageRoot), 'workspace', file)
@@ -99,7 +93,7 @@ describe('a loop whose run is cancelled after it dispatched', () => {
         const published = await askerIn(tree)(
           publisher,
           [write('loops/talk/LOOP.md', TALK)],
-          [write('loops/talk/loop.ts', TALK_SCRIPT)],
+          [write('loops/talk/loop.json', TALK_GRAPH)],
           [
             extensions('publish', {
               id: 'op-loop-talk',

@@ -28,8 +28,25 @@
     height: var(--omne-control-height);
   }
 
+  .canvas-bare {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    translate: -50% 0;
+    margin: var(--omne-space-section) 0 0;
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-ui);
+    color: var(--omne-ink-faint);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
   .canvas-thing {
     display: contents;
+  }
+
+  .canvas-content {
+    height: 100%;
   }
 
   .canvas-generic {
@@ -78,10 +95,9 @@
     position: relative;
     height: 100%;
   }
-  .canvas-leaf > .canvas-more {
-    position: absolute;
-    top: 0;
-    right: 0;
+
+  .canvas-leaf-more {
+    display: contents;
   }
 
   .canvas-rename {
@@ -150,7 +166,18 @@
     width: calc(var(--spacing) * 90);
     max-height: calc(var(--spacing) * 120);
     padding: var(--omne-space-block);
+    border-radius: var(--omne-radius-card);
     background-color: var(--omne-surface-page);
+    box-shadow: var(--omne-elevation-raised);
+  }
+  .canvas-finder-dock {
+    position: absolute;
+    bottom: calc(var(--omne-control-height) + var(--omne-space-inline));
+    left: var(--omne-space-inline);
+    z-index: 2;
+  }
+  .canvas-finder-dock > .canvas-finder {
+    position: static;
   }
   .canvas-finder-found {
     display: flex;
@@ -177,11 +204,13 @@
 
   .canvas-intake {
     z-index: 1;
+    width: calc(var(--spacing) * 80);
+  }
+  .canvas-intake-body {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: var(--omne-space-inline);
-    width: calc(var(--spacing) * 80);
   }
 
   .canvas-found-spot {

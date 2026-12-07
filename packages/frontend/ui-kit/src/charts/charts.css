@@ -26,6 +26,9 @@
 .omne-chart-axis text {
   fill: var(--omne-chart-ink);
 }
+.omne-chart-unknown {
+  color: var(--omne-chart-axis);
+}
 .omne-chart-cursor {
   color: var(--omne-chart-grid);
   opacity: 0.6;
@@ -35,6 +38,7 @@
   border-radius: var(--omne-radius-control);
   background: var(--omne-tooltip);
   color: var(--omne-tooltip-ink);
+  box-shadow: var(--omne-elevation-overlay);
   font-size: var(--omne-text-caption);
 }
 .omne-chart-tooltip p,
@@ -70,7 +74,7 @@
   height: var(--omne-share-bar-height);
   border-radius: var(--omne-radius-pill);
 }
-.omne-share-legend {
+.omne-chart-legend {
   display: flex;
   flex-wrap: wrap;
   gap: var(--omne-space-inline);
@@ -84,6 +88,23 @@
   width: 6em;
   height: 1.4em;
   vertical-align: middle;
+}
+.omne-share-ring {
+  display: block;
+  width: var(--omne-icon-compact);
+  height: var(--omne-icon-compact);
+  transform: rotate(-90deg);
+}
+.omne-share-ring circle {
+  fill: none;
+  stroke-width: 2;
+}
+.omne-share-ring-track {
+  stroke: var(--omne-line);
+}
+.omne-share-ring-fill {
+  stroke: currentColor;
+  stroke-linecap: round;
 }
 .omne-stat {
   display: grid;

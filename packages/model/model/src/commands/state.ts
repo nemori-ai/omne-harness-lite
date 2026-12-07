@@ -46,6 +46,7 @@ import {
   revision,
   tenantKey,
   unavailable,
+  writeFingerprint,
 } from './value.ts'
 import {
   completionOf,
@@ -194,8 +195,10 @@ function sealBlock(
   dispatch: DispatchDocument,
   fact: Extract<TransportFact, { kind: 'block-seal' }>,
   prior: VisibleBlock | undefined,
+  generation: boolean,
 ): ModelFailure | null {
-  if (!prior && !sealsWhole(fact.block)) return invalid('block', 'unopened')
+  const whole = sealsWhole(fact.block) || (generation && 'ref' in fact.block)
+  if (!prior && !whole) return invalid('block', 'unopened')
   if (!prior && dispatch.blocks.some(b => BigInt(b.index) >= BigInt(fact.index)))
     return invalid('index', 'order')
   const failure = sealed(
@@ -258,8 +261,9 @@ function reduceFact(
   if (fact.kind === 'diagnostic') return diagnosticFact(dispatch, fact.value)
   if (fact.kind === 'response') return responseFact(dispatch, fact.request)
   if (fact.kind === 'connect-retry') return connectRetryFact(dispatch, fact.reason)
+  if (fact.kind === 'submitted') return submittedFact(dispatch, fact.job)
   if (fact.kind === 'ended') return endDispatch(call, dispatch, fact.termination)
-  return reduceBlock(dispatch, fact)
+  return reduceBlock(dispatch, fact, call.request?.kind === 'generation')
 }
 const MAX_REQUEST_BYTES = 256
 /** The first identity the upstream gave the request is kept; an empty or oversized one is not an identity. */
@@ -272,6 +276,15 @@ function responseFact(dispatch: DispatchDocument, request: string | null): Model
     Buffer.byteLength(request) <= MAX_REQUEST_BYTES
   )
     dispatch.record = { ...dispatch.record, request }
+  return null
+}
+/** A job handle is written once, with the save that received it; a later submission is not this dispatch's. */
+function submittedFact(
+  dispatch: DispatchDocument,
+  job: Extract<TransportFact, { kind: 'submitted' }>['job'],
+): ModelFailure | null {
+  if (dispatch.record.job !== undefined) return invalid('job', 'duplicate')
+  dispatch.record = { ...dispatch.record, job: structuredClone(job) }
   return null
 }
 function connectRetryFact(dispatch: DispatchDocument, reason: string): ModelFailure | null {
@@ -299,8 +312,9 @@ function reduceBlock(
   dispatch: DispatchDocument,
   fact: Exclude<
     TransportFact,
-    { kind: 'account' | 'diagnostic' | 'response' | 'connect-retry' | 'ended' }
+    { kind: 'account' | 'diagnostic' | 'response' | 'connect-retry' | 'submitted' | 'ended' }
   >,
+  generation: boolean,
 ): ModelFailure | null {
   if (!decimal(fact.index) || !Number.isSafeInteger(Number(fact.index)))
     return invalid('index', 'safe-integer')
@@ -308,7 +322,7 @@ function reduceBlock(
   if (fact.kind === 'block-open') return openBlock(dispatch, fact, prior)
   if (fact.kind === 'block-delta' || fact.kind === 'block-replace')
     return fillBlock(dispatch, fact, prior)
-  if (fact.kind === 'block-seal') return sealBlock(dispatch, fact, prior)
+  if (fact.kind === 'block-seal') return sealBlock(dispatch, fact, prior, generation)
   return trimBlock(dispatch, fact, prior)
 }
 export function reduceFacts(
@@ -714,7 +728,7 @@ export class ModelCommandCore<P> {
     const binding = root.operations.get(input.operation)
     const checked = args.check(original, root, binding !== undefined)
     if (checked) return { failure: checked }
-    const fingerprint = digest({ version: 1, fields: args.fields })
+    const fingerprint = writeFingerprint(args.fields)
     const replayed = this.replayWrite(args, original, binding, fingerprint)
     if (replayed) return replayed
     const pending = this.pendingWrite(root, input.call, args.method)

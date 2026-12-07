@@ -11,6 +11,7 @@ import {
 } from '@omne-harness/assets'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { decodeProviderName } from './provider-name.ts'
+import { MODALITIES, type Modality } from '@omne-harness/modality'
 import type { ModelModality } from './profile.ts'
 import { REASONING_EFFORTS, type ProviderName, type ReasoningEffort } from './root.ts'
 
@@ -37,7 +38,7 @@ type CatalogCommon = Readonly<{
   model: string
   title: string
   input: readonly ModelModality[]
-  output: readonly ModelModality[]
+  output: readonly Modality[]
   enabled: boolean
 }>
 export type LlmCatalog = Readonly<{
@@ -47,10 +48,17 @@ export type LlmCatalog = Readonly<{
 }>
 export type DecisionsCatalog = Readonly<{ kind: 'decisions'; maxQuestions?: string }>
 export type LiveCatalog = Readonly<{ kind: 'live'; maxSessionSeconds?: string }>
-export type CatalogModel = CatalogCommon & (LlmCatalog | DecisionsCatalog | LiveCatalog)
+export type GenerationCatalog = Readonly<{ kind: 'generation'; maxProducts?: string }>
+type OwnCatalog = LlmCatalog | DecisionsCatalog | LiveCatalog | GenerationCatalog
+export type CatalogModel = CatalogCommon & OwnCatalog
 export type CatalogKind = CatalogModel['kind']
 
-export const CATALOG_KINDS = ['llm', 'decisions', 'live'] as const satisfies readonly CatalogKind[]
+export const CATALOG_KINDS = [
+  'llm',
+  'decisions',
+  'live',
+  'generation',
+] as const satisfies readonly CatalogKind[]
 
 export type ProviderAccounting = Readonly<{
   place: string
@@ -58,12 +66,16 @@ export type ProviderAccounting = Readonly<{
   generation?: Readonly<{ requestHeader: string; path: string }>
 }>
 
+export type ProviderAuth = 'bearer' | 'key'
+
 export type ModelProviderBody = Readonly<{
   name: ProviderName
   endpoints: readonly ModelProviderEndpoint[]
   accounting: ProviderAccounting
   credentials: readonly CredentialItemDeclaration[]
   models: readonly CatalogModel[]
+  auth?: ProviderAuth
+  productHosts?: readonly string[]
 }>
 
 /** What a tenant chose over a catalog: the models of each kind that are on, and the default effort of some chat models. */
@@ -88,14 +100,17 @@ export type ModelProviderBodyRejection =
   | 'invalid-credentials'
   | 'duplicate-credential'
   | 'invalid-models'
+  | 'invalid-auth'
+  | 'invalid-product-hosts'
 
 const CREDENTIAL_ITEM = /^[a-zA-Z][a-zA-Z0-9]{0,63}$/u
 const HEADER_NAME = /^[a-z][a-z0-9-]{0,63}$/u
+const PRODUCT_HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/u
 const CREDENTIALS_GROUP = 'credentials'
 const SETTINGS_PROVIDER_ID = MODEL_PROVIDER_CATEGORY
 
 const schemaRead = readBodyText(
-  '{"kind":"model-provider-body","properties":{"name":"string","endpoints":[{"protocol":"string","url":"string","endMarker":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
+  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"endpoints":[{"protocol":"string","url":"string","endMarker":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
   {
     maxBytes: 2000,
     maxDepth: 8,
@@ -127,7 +142,19 @@ export function parseModelProviderBody(
     return fail('duplicate-credential')
   const models = modelsOf(field(body, 'models'))
   if (models === undefined) return fail('invalid-models')
-  return succeed({ name, endpoints, accounting, credentials, models })
+  const auth = authOf(field(body, 'auth'))
+  if (auth === 'invalid') return fail('invalid-auth')
+  const productHosts = productHostsOf(field(body, 'productHosts'))
+  if (productHosts === 'invalid') return fail('invalid-product-hosts')
+  return succeed({
+    name,
+    endpoints,
+    accounting,
+    credentials,
+    models,
+    ...(auth === undefined ? {} : { auth }),
+    ...(productHosts === undefined ? {} : { productHosts }),
+  })
 }
 
 export function readModelProviderBody(body: unknown): ModelProviderBody | undefined {
@@ -194,6 +221,19 @@ function endpointsOf(
     out.push({ protocol, url, endMarker })
   }
   return out
+}
+
+function authOf(value: JsonValue | undefined): ProviderAuth | undefined | 'invalid' {
+  if (value === undefined) return undefined
+  return value.kind === 'string' && (value.value === 'bearer' || value.value === 'key')
+    ? value.value
+    : 'invalid'
+}
+
+function productHostsOf(value: JsonValue | undefined): readonly string[] | undefined | 'invalid' {
+  if (value === undefined) return undefined
+  const hosts = textsOf(value)
+  return hosts !== undefined && hosts.every(host => PRODUCT_HOST.test(host)) ? hosts : 'invalid'
 }
 
 function accountingOf(value: JsonValue | undefined): ModelProviderBody['accounting'] | undefined {
@@ -286,6 +326,7 @@ const PREFERENCE_ITEMS = [
         llm: { type: 'object', additionalProperties: { type: 'boolean' } },
         decisions: { type: 'object', additionalProperties: { type: 'boolean' } },
         live: { type: 'object', additionalProperties: { type: 'boolean' } },
+        generation: { type: 'object', additionalProperties: { type: 'boolean' } },
       } satisfies Record<CatalogKind, unknown>,
       additionalProperties: false,
     },
@@ -378,6 +419,15 @@ function modalitiesOf(value: JsonValue | undefined): ModelModality[] | undefined
   return modalities.length === texts.length ? modalities : undefined
 }
 
+function outputsOf(value: JsonValue | undefined): Modality[] | undefined {
+  const texts = textsOf(value)
+  if (texts === undefined || texts.length === 0) return undefined
+  const modalities = texts.filter((text): text is Modality =>
+    MODALITIES.some(each => each === text),
+  )
+  return modalities.length === texts.length ? modalities : undefined
+}
+
 function effortsOf(value: JsonValue | undefined): ReasoningEffort[] | undefined {
   const texts = textsOf(value)
   if (texts === undefined) return undefined
@@ -416,7 +466,15 @@ function liveCatalogOf(entry: JsonValue): LiveCatalog | undefined {
     : { kind: 'live', maxSessionSeconds: limit.value }
 }
 
-function ownCatalogOf(entry: JsonValue): LlmCatalog | DecisionsCatalog | LiveCatalog | undefined {
+function generationCatalogOf(entry: JsonValue): GenerationCatalog | undefined {
+  const limit = statedLimit(entry, 'maxProducts')
+  if (limit === undefined) return undefined
+  return limit.value === undefined
+    ? { kind: 'generation' }
+    : { kind: 'generation', maxProducts: limit.value }
+}
+
+function ownCatalogOf(entry: JsonValue): OwnCatalog | undefined {
   switch (stringField(entry, 'kind')) {
     case 'llm':
       return llmCatalogOf(entry)
@@ -424,6 +482,8 @@ function ownCatalogOf(entry: JsonValue): LlmCatalog | DecisionsCatalog | LiveCat
       return decisionsCatalogOf(entry)
     case 'live':
       return liveCatalogOf(entry)
+    case 'generation':
+      return generationCatalogOf(entry)
   }
   return undefined
 }
@@ -433,7 +493,7 @@ function catalogModelOf(entry: JsonValue): CatalogModel | undefined {
   const title = stringField(entry, 'title')
   const enabled = field(entry, 'enabled')
   const input = modalitiesOf(field(entry, 'input'))
-  const output = modalitiesOf(field(entry, 'output'))
+  const output = outputsOf(field(entry, 'output'))
   const own = ownCatalogOf(entry)
   if (!model || !title || own === undefined) return undefined
   if (enabled?.kind !== 'boolean' || input === undefined || output === undefined) return undefined
@@ -470,6 +530,7 @@ export function preferencesOf(
     llm: new Set(),
     decisions: new Set(),
     live: new Set(),
+    generation: new Set(),
   }
   const chosen = new Map<string, ReasoningEffort>()
   for (const entry of body.models) {

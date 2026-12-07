@@ -22,13 +22,23 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import {
   DISPATCH_COMPONENT,
+  DRB_COMPONENT,
   GOAL_COMPONENT,
+  MODEL_TOOLS_COMPONENT,
+  NOTIFICATION_COMPONENT,
   SCHEDULE_COMPONENT,
   SESSION_MAINTAINER_COMPONENT,
 } from '../rows/authorization/grants.ts'
 import { SESSION_WORK_OWNER } from '../rows/authorization/principals.ts'
+import {
+  accountTextOf,
+  PERSON_CALLS_COMPONENT,
+  PERSON_CALLS_OWNER,
+} from '../rows/tool-runtime/person-call.ts'
 import { SESSION_WORK_COMPONENT } from '../rows/tool-runtime/session-work.ts'
 import type { EntryEnv, EntryObjectModule } from '../types.ts'
+
+export const MCP_NOTIFICATION_COMPONENT = 'mcp-notification'
 
 export const ENTRY_COMPONENTS = Object.freeze({
   sessionCoordinator: 'sessionPrincipals.coordinator',
@@ -42,6 +52,11 @@ export const ENTRY_COMPONENTS = Object.freeze({
   dispatch: DISPATCH_COMPONENT,
   goal: GOAL_COMPONENT,
   schedule: SCHEDULE_COMPONENT,
+  notification: NOTIFICATION_COMPONENT,
+  drb: DRB_COMPONENT,
+  modelTools: MODEL_TOOLS_COMPONENT,
+  mcpNotification: MCP_NOTIFICATION_COMPONENT,
+  personCalls: PERSON_CALLS_COMPONENT,
 })
 
 type EntryPrincipals = Readonly<{
@@ -58,6 +73,11 @@ type EntryPrincipals = Readonly<{
   dispatchActor: SystemPrincipal
   goalActor: SystemPrincipal
   scheduleActor: SystemPrincipal
+  notificationActor: SystemPrincipal
+  drbActor: SystemPrincipal
+  modelToolsActor: SystemPrincipal
+  mcpNotificationActor: SystemPrincipal
+  personCallsActor: SystemPrincipal
 }>
 
 function issueSystem(issuer: PrincipalIssuer, component: string): SystemPrincipal {
@@ -85,6 +105,11 @@ function createEntryPrincipals(): EntryPrincipals {
     dispatchActor: issueSystem(issuer, ENTRY_COMPONENTS.dispatch),
     goalActor: issueSystem(issuer, ENTRY_COMPONENTS.goal),
     scheduleActor: issueSystem(issuer, ENTRY_COMPONENTS.schedule),
+    notificationActor: issueSystem(issuer, ENTRY_COMPONENTS.notification),
+    drbActor: issueSystem(issuer, ENTRY_COMPONENTS.drb),
+    modelToolsActor: issueSystem(issuer, ENTRY_COMPONENTS.modelTools),
+    mcpNotificationActor: issueSystem(issuer, ENTRY_COMPONENTS.mcpNotification),
+    personCallsActor: issueSystem(issuer, ENTRY_COMPONENTS.personCalls),
   })
 }
 
@@ -183,6 +208,20 @@ export function schedulePrincipalOf(env: EntryEnv): SystemPrincipal {
   return principalsOf(env).scheduleActor
 }
 
+/** The system principal notifications work as: it puts a delivery unit into the session it is for, and nothing else. */
+export function notificationPrincipalOf(env: EntryEnv): SystemPrincipal {
+  return principalsOf(env).notificationActor
+}
+
+/** The system principal DRB's consumers port works as: it lists the sessions of a tenant, and nothing else. */
+export function drbPrincipalOf(env: EntryEnv): SystemPrincipal {
+  return principalsOf(env).drbActor
+}
+
+export function mcpNotificationPrincipalOf(env: EntryEnv): SystemPrincipal {
+  return principalsOf(env).mcpNotificationActor
+}
+
 export type SessionWorkIssue = (
   input: Readonly<{ tenant: TenantId; session: string }>,
 ) => Outcome<ActingForTenantPrincipal, IssueFailure>
@@ -195,6 +234,22 @@ export function sessionWorkIssuerOf(env: EntryEnv): SessionWorkIssue {
       tenant,
       work: { owner: SESSION_WORK_OWNER, work: session },
     })
+}
+
+export function personCallIssuerOf(
+  env: EntryEnv,
+): (tenant: TenantId) => ActingForTenantPrincipal | undefined {
+  const { issuer, personCallsActor } = principalsOf(env)
+  return (tenant: TenantId): ActingForTenantPrincipal | undefined => {
+    const account = accountTextOf(tenant)
+    if (account === undefined) return undefined
+    const result = issuer.issueActingForTenant({
+      actor: personCallsActor,
+      tenant,
+      work: { owner: PERSON_CALLS_OWNER, work: account },
+    })
+    return 'ok' in result ? result.ok : undefined
+  }
 }
 
 class EntryPrincipalVerifier extends PrincipalVerifierService {
@@ -247,4 +302,8 @@ export const sessionPrincipals: EntryObjectModule = {
   install(scope, env) {
     new EntrySessionPrincipals(scope, principalsOf(env))
   },
+}
+
+export function modelToolsPrincipalOf(env: EntryEnv): SystemPrincipal {
+  return principalsOf(env).modelToolsActor
 }

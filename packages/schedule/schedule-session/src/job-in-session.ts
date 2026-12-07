@@ -25,6 +25,7 @@ export const never = (reason: string) =>
   ({ kind: 'notStarted', recoverable: false, reason }) as const
 export const later = (reason: string) =>
   ({ kind: 'notStarted', recoverable: true, reason }) as const
+export const whenQuiet = (reason: string) => ({ ...later(reason), busy: true }) as const
 export const at = (ids: JobIdentities) => ({ tenant: ids.tenant, session: ids.session })
 export const mine = (goal: GoalRecord, ids: JobIdentities) =>
   goal.history[0]?.operation === ids.goal

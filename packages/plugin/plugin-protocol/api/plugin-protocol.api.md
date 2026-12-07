@@ -7,6 +7,7 @@
 ## 入口 `.` · `index.d.ts`
 
 - `Absent` · `side-state.d.ts`
+- `BACK_IN_EFFECT` · `says.d.ts`
 - `Bound` · `ports.d.ts`
 - `Caller` · `judge-member.d.ts`
 - `DataMember` · `manifest.d.ts`
@@ -31,6 +32,8 @@
 - `NO_FLOOR` · `floor.d.ts`
 - `Named` · `member-name.d.ts`
 - `Offered` · `wanted.d.ts`
+- `Outbound` · `manifest.d.ts`
+- `OutboundCredential` · `manifest.d.ts`
 - `Outcome` · `loader.d.ts`
 - `PackageFile` · `package.d.ts`
 - `PackageJudgment` · `package.d.ts`
@@ -39,6 +42,7 @@
 - `PluginManifest` · `manifest.d.ts`
 - `PluginProtocol` · `plugin-protocol.d.ts`
 - `PluginRefusal` · `plugin-protocol.d.ts`
+- `PluginSpot` · `plugin-protocol.d.ts`
 - `PointRules` · `judge-member.d.ts`
 - `Port` · `ports.d.ts`
 - `PortAnswer` · `ports.d.ts`
@@ -63,6 +67,7 @@
 - `Way` · `judge-member.d.ts`
 - `bindPorts` · `ports.d.ts`
 - `callerBound` · `judge-member.d.ts`
+- `conflictSays` · `says.d.ts`
 - `createLoader` · `loader.d.ts`
 - `fiberOf` · `floor.d.ts`
 - `fileRefs` · `package.d.ts`
@@ -83,6 +88,7 @@
 - `pluginProtocol` · `plugin-protocol.d.ts`
 - `readManifest` · `manifest.d.ts`
 - `reasonText` · `judge-member.d.ts`
+- `rivalIn` · `says.d.ts`
 - `standingOf` · `floor.d.ts`
 - `stepSide` · `side-state.d.ts`
 - `stepStrikes` · `strikes.d.ts`
@@ -121,14 +127,15 @@ export declare function standingOf(states: ReadonlyMap<string, Kept>): FloorStan
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type PluginKind, type PluginManifest, type Side, type SideName, } from './manifest.ts';
+export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OutboundCredential, type PluginKind, type PluginManifest, type Side, type SideName, } from './manifest.ts';
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
-export { pluginProtocol, type PluginProtocol, type ReportedPoint, type PluginRefusal, type ReportedPointContract, } from './plugin-protocol.ts';
+export { pluginProtocol, type PluginProtocol, type ReportedPoint, type PluginRefusal, type PluginSpot, type ReportedPointContract, } from './plugin-protocol.ts';
 export { UNWANTED, lacksText, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
 export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
 export { STRIKES_START, stepStrikes, type StrikeEvent, type StrikeStep, type Strikes, } from './strikes.ts';
 export { memberName, type Named } from './member-name.ts';
+export { BACK_IN_EFFECT, conflictSays, rivalIn } from './says.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';
 export { callerBound, genericItem, judgeMember, reasonText, wayOf, type Caller, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
 export { bindPorts, isBoundPorts, type Bound, type Port, type PortAnswer, type PortData, type PortFactory, } from './ports.ts';
@@ -256,6 +263,7 @@ export type Loader = Readonly<{
     states(): ReadonlyMap<string, Kept>;
     held(): ReadonlyMap<string, string>;
     appeared(name: string): void;
+    renewed(): void;
     lost(name: string, lacks: readonly Absent[]): void;
     halt(name: string, version: string, reason: string): void;
     watch(listener: () => void): () => void;
@@ -293,9 +301,20 @@ export type ModuleMember = MemberPlace & Readonly<{
 export type Member = DataMember | DirectoryMember | ModuleMember;
 export type SideName = 'client' | 'server';
 export type PluginKind = 'skin';
+export type OutboundCredential = Readonly<{
+    name: string;
+    title: string;
+    header: string;
+    format: string;
+}>;
+export type Outbound = Readonly<{
+    hosts: readonly string[];
+    credentials?: readonly OutboundCredential[];
+}>;
 export type Side = Readonly<{
     needs?: readonly string[];
     members: readonly Member[];
+    outbound?: Outbound;
 }>;
 export type PluginManifest = Readonly<{
     schema: typeof MANIFEST_SCHEMA;
@@ -425,6 +444,27 @@ declare const refusal: {
                     };
                 };
             };
+        };
+    };
+};
+declare const spot: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly point: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly key: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly id: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+            readonly optional: true;
         };
     };
 };
@@ -731,6 +771,7 @@ export declare const pluginProtocol: {
             readonly limit: "input";
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly client: string;
+                readonly form?: string;
                 readonly handed?: readonly string[];
                 readonly parts: readonly {
                     readonly closed?: {
@@ -744,7 +785,17 @@ export declare const pluginProtocol: {
                     readonly within: string | null;
                 }[];
                 readonly plugins: readonly {
+                    readonly elsewhere?: readonly {
+                        readonly id?: string;
+                        readonly key: string;
+                        readonly point: string;
+                    }[];
                     readonly name: string;
+                    readonly notCarried?: readonly {
+                        readonly id?: string;
+                        readonly key: string;
+                        readonly point: string;
+                    }[];
                     readonly reason: string | null;
                     readonly refused?: readonly {
                         readonly at: string;
@@ -804,6 +855,7 @@ export declare const pluginProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly clients: readonly {
                         readonly client: string;
+                        readonly form?: string;
                         readonly handed?: readonly string[];
                         readonly parts: readonly {
                             readonly closed?: {
@@ -817,7 +869,17 @@ export declare const pluginProtocol: {
                             readonly within: string | null;
                         }[];
                         readonly plugins: readonly {
+                            readonly elsewhere?: readonly {
+                                readonly id?: string;
+                                readonly key: string;
+                                readonly point: string;
+                            }[];
                             readonly name: string;
+                            readonly notCarried?: readonly {
+                                readonly id?: string;
+                                readonly key: string;
+                                readonly point: string;
+                            }[];
                             readonly reason: string | null;
                             readonly refused?: readonly {
                                 readonly at: string;
@@ -947,6 +1009,7 @@ export type PluginProtocol = typeof pluginProtocol;
 export type ReportedPoint = RuleValue<typeof point>;
 export type ReportedPointContract = NonNullable<ReportedPoint['contract']>;
 export type PluginRefusal = RuleValue<typeof refusal>;
+export type PluginSpot = RuleValue<typeof spot>;
 export {};
 ```
 
@@ -978,6 +1041,14 @@ export type Bound = Readonly<{
 }>;
 export declare const isBoundPorts: (value: unknown) => value is Bound['ports'];
 export declare function bindPorts<Caller>(factories: Readonly<Record<string, () => PortFactory<Caller> | undefined>>, caller: Caller): Bound;
+```
+
+## 声明文件 `says.d.ts`
+
+```ts
+export declare const conflictSays: (rival: string) => string;
+export declare const rivalIn: (says: string) => string | undefined;
+export declare const BACK_IN_EFFECT = "conflict \u2192 in effect";
 ```
 
 ## 声明文件 `side-state.d.ts`
@@ -1020,6 +1091,8 @@ export type SideEvent = Readonly<{
     kind: 'unlisted';
 }> | Readonly<{
     kind: 'restarted';
+}> | Readonly<{
+    kind: 'renewed';
 }> | Readonly<{
     kind: 'done';
 }> | Readonly<{
@@ -1076,7 +1149,7 @@ export declare function stepStrikes(state: Strikes, event: StrikeEvent, limit: n
 ## 声明文件 `wanted.d.ts`
 
 ```ts
-import type { Member, PluginKind, PluginManifest, SideName } from './manifest.ts';
+import type { Member, Outbound, PluginKind, PluginManifest, SideName } from './manifest.ts';
 import type { PackageFile } from './package.ts';
 export type Offered = Readonly<{
     version: string;
@@ -1089,6 +1162,7 @@ export type Wanted = Readonly<{
     kind?: PluginKind;
     members: readonly Member[];
     needs: readonly string[];
+    outbound?: Outbound;
     files: readonly PackageFile[];
 }>;
 export declare function wantedOf(offered: readonly Offered[], side: SideName): readonly Wanted[];

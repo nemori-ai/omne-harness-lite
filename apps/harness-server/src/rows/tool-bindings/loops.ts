@@ -10,6 +10,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   deriveSessionOperation,
   loopSelection,
+  loopSelectionText,
   type SessionId,
   type SessionManagement,
 } from '@omne-harness/session-contract'
@@ -24,7 +25,8 @@ import {
   type HeldLoop,
   type LoopLayers,
 } from '../agent-loops/catalog.ts'
-import { loopTarget } from '../session-access/loops.ts'
+import { loopFactsFor } from '../agent-adoptions/loop-facts.ts'
+import { loopStandingOf, loopTarget } from '../session-access/loops.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { verifySessionWork, type VerifiedSessionWork } from '../tool-runtime/session-work.ts'
@@ -33,6 +35,8 @@ type Parent = CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>
 export type LoopsPorts = Readonly<{
   session(): Promise<VerifiedSessionWork>
   layers(): Promise<LoopLayers | undefined>
+  standing: ReturnType<typeof loopStandingOf>
+  facts: ReturnType<typeof loopFactsFor>
   readWork: ReturnType<typeof sessionWorkReaderOf>
   management(): Pick<SessionManagement<unknown>, 'change'> | undefined
 }>
@@ -65,7 +69,8 @@ export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops 
       return work.failure.kind === 'denied'
         ? NOT_PERMITTED
         : unavailable(`the session answered ${work.failure.kind}`)
-    return { ok: { session, loop: loopSelection(work.ok) } }
+    const { adopted: adoption } = work.ok.definition
+    return { ok: { session, loop: loopSelectionText(loopSelection(work.ok)), adoption } }
   }
 
   async function committed(session: SessionId, name: string | null) {
@@ -135,10 +140,16 @@ export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops 
       const now = await selection()
       if ('failure' in now) return now
       if (now.ok.loop === name) return { ok: 'unchanged' }
-      if (name !== null) {
-        const check = await loopTarget(await ports.layers(), name)
-        if (check.kind === 'unavailable') return unavailable(UNREADABLE)
-        if (check.kind === 'refused') return { failure: { kind: 'refused', reason: check.reason } }
+      const { principal } = parent
+      const standing = await ports.standing({ principal, tenant, adoption: now.ok.adoption })
+      const facts = ports.facts({ principal, tenant })
+      const check = await loopTarget(await ports.layers(), name, standing, facts)
+      if (check.kind === 'unavailable') return unavailable(UNREADABLE)
+      if (check.kind === 'refused') {
+        const { reason, detail } = check
+        return reason === 'unknown-name' || reason === 'disabled'
+          ? { failure: { kind: 'refused', reason } }
+          : { failure: { kind: 'unfit', missing: detail ?? '' } }
       }
       return committed(now.ok.session, name)
     },
@@ -157,6 +168,8 @@ export function bindReleaseLoops(
     session: () =>
       verifySessionWork(toolRuntimeHolder(ctx).verifier(), parent.principal, parent.tenant),
     layers: () => layersOf({ tenant: parent.tenant }),
+    standing: loopStandingOf(ctx),
+    facts: loopFactsFor(ctx),
     readWork: sessionWorkReaderOf(ctx),
     management: () => intake.get(sessionKey, false)?.management,
   })

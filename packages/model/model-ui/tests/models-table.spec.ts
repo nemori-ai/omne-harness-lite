@@ -93,6 +93,23 @@ describe('the catalog a provider body carries', () => {
     expect(catalogOf({ models: [{ ...TALK, maxSessionSeconds: 1800 }] })).toBeUndefined()
   })
 
+  it('reads a generation model with the product limit it states, or as one that states none', () => {
+    const draw = {
+      ...TALK,
+      kind: 'generation',
+      input: ['text'],
+      output: ['image'],
+      maxProducts: '4',
+    }
+    const { maxSessionSeconds: _limit, ...shaped } = draw
+    expect(catalogOf({ models: [shaped] })?.[0]).toMatchObject({
+      kind: 'generation',
+      output: ['image'],
+      maxProducts: '4',
+    })
+    expect(catalogOf({ models: [{ ...shaped, maxProducts: 4 }] })).toBeUndefined()
+  })
+
   it('is not read from a body without a list of models, or with a model it cannot read', () => {
     for (const body of [undefined, null, {}, { models: {} }])
       expect(catalogOf(body)).toBeUndefined()

@@ -8,10 +8,14 @@ import {
   itemScope,
   type ItemKey,
 } from './item-rows.ts'
-import { handler, oneRow, PAGE_BYTES, PAGE_ROWS, type Executor } from './support.ts'
+import { EXECUTION_ITEM_KEYS_A_READ } from '../execution-reads.ts'
+import { handler, oneRow, PAGE_BYTES, type Executor } from './support.ts'
 
 const isKeyList = (keys: unknown): keys is readonly ItemKey[] =>
-  Array.isArray(keys) && keys.length > 0 && keys.length <= PAGE_ROWS && keys.every(isItemKey)
+  Array.isArray(keys) &&
+  keys.length > 0 &&
+  keys.length <= EXECUTION_ITEM_KEYS_A_READ &&
+  keys.every(isItemKey)
 
 function keysOf(input: JsonValue): readonly ItemKey[] {
   const keys = (input as Readonly<Record<string, unknown>>)['keys']

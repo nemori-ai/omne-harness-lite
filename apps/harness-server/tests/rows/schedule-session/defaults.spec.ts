@@ -1,7 +1,7 @@
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { describe, expect, it } from 'vitest'
 import { placedIn } from '../../../src/rows/schedule-session/calls.ts'
-import { savedModesOf, savedWorkspaceOf } from '../../../src/rows/schedule-session/defaults.ts'
+import { savedModesOf, savedResourceOf } from '../../../src/rows/schedule-session/defaults.ts'
 import { scheduleSessionSide } from '../../../src/rows/schedule/session-side.ts'
 
 const environment = { owner: 'o', name: 'local', revision: '3', digest: 'sha256:e' }
@@ -24,12 +24,23 @@ describe('what a schedule saves of the session a tool call is in', () => {
   })
 
   it('saves the workspace the session stands at with its attachment, and none for a session at none', () => {
-    expect(savedWorkspaceOf(created(null, null))).toBeNull()
-    expect(savedWorkspaceOf(created(WORKSPACE, { instance: 'i-1', basis: 'b-1' }))).toEqual({
-      workspaceRef: text,
-      instanceRef: 'i-1',
-      basisRef: 'b-1',
+    expect(savedResourceOf(created(null, null))).toEqual({ workspace: null })
+    expect(savedResourceOf(created(WORKSPACE, { instance: 'i-1', basis: 'b-1' }))).toEqual({
+      workspace: { workspaceRef: text, instanceRef: 'i-1', basisRef: 'b-1' },
     })
+  })
+
+  it('saves the DRB a session selects in place of a workspace, as it was created or as it changed since', () => {
+    const drb = { drb: 'drb_1', basis: 'basis-1' }
+    const selects = { creation: { workspace: null, workspaceAttachment: null, drb } } as never
+    const moved = {
+      creation: { workspace: WORKSPACE, workspaceAttachment: { instance: 'i-1', basis: 'b-1' } },
+      changes: [{ kind: 'workspace', value: null, workspaceAttachment: null, drb }],
+    } as never
+    expect([savedResourceOf(selects), savedResourceOf(moved)]).toEqual([
+      { workspace: null, drbRef: 'drb_1' },
+      { workspace: null, drbRef: 'drb_1' },
+    ])
   })
 
   it('takes the last change of workspace over what the session was created with', () => {
@@ -43,7 +54,9 @@ describe('what a schedule saves of the session a tool call is in', () => {
         },
       ],
     } as never
-    expect(savedWorkspaceOf(changed)).toMatchObject({ instanceRef: 'i-2', basisRef: 'b-2' })
+    expect(savedResourceOf(changed)).toEqual({
+      workspace: { workspaceRef: text, instanceRef: 'i-2', basisRef: 'b-2' },
+    })
   })
 })
 

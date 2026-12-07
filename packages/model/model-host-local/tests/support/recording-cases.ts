@@ -9,11 +9,9 @@ import {
   type ResultPart,
 } from '@omne-harness/model-contract'
 import { judgeModelRequest } from '@omne-harness/model-contract/provider'
-import { ANTHROPIC_RECORDS } from '@omne-harness/pi-ai-anthropic'
-import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
 import { createCertificate, startHttpsServer } from './https-server.ts'
+import { LAB_ANTHROPIC, LAB_OPENAI, readLabFixture, type LabRecord } from './lab.ts'
 import { assembleLocalHost, decoded, isGatewayPath } from './local-host.ts'
-import { readRecordFixture, type FamilyName } from './records.ts'
 
 export const RECORDING_FILES = { stream: 'stream.sse', note: 'recording.json' } as const
 
@@ -36,8 +34,7 @@ export const ALL_RECORD_CASE_NAMES = [...RECORD_CASE_NAMES, ...TOOL_CASE_NAMES] 
 export type RecordCaseName = (typeof ALL_RECORD_CASE_NAMES)[number]
 
 export type RecordCase = Readonly<{
-  family: FamilyName
-  model: string
+  record: LabRecord
   round: Readonly<{ kind: 'first' }> | Readonly<{ kind: 'continued'; first: RecordCaseName }>
   requiresReasoningState: boolean
   parameters: readonly Parameter[]
@@ -90,36 +87,31 @@ const WEATHER_TOOL: PlainTool = {
 
 export const RECORD_CASES: Readonly<Record<RecordCaseName, RecordCase>> = {
   'openai-reasoning': {
-    family: 'pi-ai-openai',
-    model: 'openai/gpt-5.6-sol',
+    record: LAB_OPENAI,
     round: { kind: 'first' },
     requiresReasoningState: true,
     parameters: OPENAI_PARAMETERS,
   },
   'anthropic-reasoning': {
-    family: 'pi-ai-anthropic',
-    model: 'anthropic/claude-sonnet-5',
+    record: LAB_ANTHROPIC,
     round: { kind: 'first' },
     requiresReasoningState: true,
     parameters: ANTHROPIC_PARAMETERS,
   },
   'openai-reasoning-continued': {
-    family: 'pi-ai-openai',
-    model: 'openai/gpt-5.6-sol',
+    record: LAB_OPENAI,
     round: { kind: 'continued', first: 'openai-reasoning' },
     requiresReasoningState: false,
     parameters: OPENAI_PARAMETERS,
   },
   'anthropic-reasoning-continued': {
-    family: 'pi-ai-anthropic',
-    model: 'anthropic/claude-sonnet-5',
+    record: LAB_ANTHROPIC,
     round: { kind: 'continued', first: 'anthropic-reasoning' },
     requiresReasoningState: false,
     parameters: ANTHROPIC_PARAMETERS,
   },
   'openai-tool-call': {
-    family: 'pi-ai-openai',
-    model: 'openai/gpt-5.6-sol',
+    record: LAB_OPENAI,
     round: { kind: 'first' },
     requiresReasoningState: true,
     parameters: TOOL_PARAMETERS,
@@ -127,8 +119,7 @@ export const RECORD_CASES: Readonly<Record<RecordCaseName, RecordCase>> = {
     requiresToolCall: true,
   },
   'openai-tool-call-continued': {
-    family: 'pi-ai-openai',
-    model: 'openai/gpt-5.6-sol',
+    record: LAB_OPENAI,
     round: { kind: 'continued', first: 'openai-tool-call' },
     requiresReasoningState: false,
     parameters: TOOL_PARAMETERS,
@@ -180,15 +171,13 @@ const NEXT_QUESTION = {
 }
 export const REPLY_ID = 'msg_r100000000000000000000'
 
-function familyRecord(item: RecordCase) {
-  const records = item.family === 'pi-ai-openai' ? OPENAI_RECORDS : ANTHROPIC_RECORDS
-  const record = records.find(entry => entry.name === item.model)
-  if (record === undefined) throw new Error(`no record ${item.model}`)
-  return record
+/** The upstream model a case's recording answered: what its note and its body name. */
+export function modelOf(item: RecordCase): string {
+  return item.record.route.model
 }
 
 export function firstRoundRequest(item: RecordCase): LlmModelRequest {
-  const { request } = readRecordFixture(item.family, familyRecord(item))
+  const { request } = readLabFixture(item.record)
   const [supplier] = request.suppliers
   const adoptions: readonly ParameterAdoption[] = item.parameters.map(parameter => ({
     supplier: supplier.adoption,

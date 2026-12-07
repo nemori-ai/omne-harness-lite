@@ -19,6 +19,7 @@ import type {
   ProviderFacts,
   Retirement,
 } from '@omne-harness/execution-environment-contract'
+import { filesScopeKey } from '@omne-harness/execution-environment-contract'
 import { commandSettings, type HostCommandOptions } from './host-command.ts'
 import { terminalSettings, type HostTerminalOptions } from './host-terminal.ts'
 import { createHostPlatform, type CommandPrerequisite } from './host-platform.ts'
@@ -181,7 +182,7 @@ function enginesByScope(
 ) {
   const joined = new Map<string, Joined>()
   const join = (scope: FilesScope = {}): Joined['engine'] => {
-    const key = JSON.stringify([scope.read ?? null, scope.write ?? null])
+    const key = JSON.stringify(filesScopeKey(scope))
     const known = joined.get(key) ?? internals.joinEngine({ ...options, scope }, diagnose)
     joined.set(key, known)
     return known.engine

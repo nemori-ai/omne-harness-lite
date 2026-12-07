@@ -17,11 +17,17 @@ export type {
   ModelInstanceDirectory,
   ModelInstanceHost,
   MaterializeFailure,
+  JobAnswer,
+  JobCancelAnswer,
+  JobHandle,
   MediaRefusal,
   ModelMedia,
   ModelMediaFailure,
   ModelMediaLimits,
   ModelMediaSource,
+  OmittedMedium,
+  ModelProductStore,
+  ProductStoreFailure,
   ModelProvider,
   ModelRetryPolicy,
   ModelSendBoundary,
@@ -37,6 +43,8 @@ export type {
   SendResult,
   TransportDispatch,
   TransportFact,
+  ProductFact,
+  SentFact,
   TransportTermination,
   WriteContext,
 } from '../provider-protocol.ts'
@@ -59,6 +67,7 @@ export type {
 export type { ModelTextTokenizer, TokenizationFailure, TokenizationSegment } from '../tokenizer.ts'
 export type { ModelDecisionPreparation } from '../decision-preparation.ts'
 export type { ModelLivePreparation } from '../live-preparation.ts'
+export type { ModelGenerationPreparation } from '../generation-preparation.ts'
 export type {
   ModelBindingFailure,
   ModelDriveInput,
@@ -105,6 +114,7 @@ export {
   judgeStoredModelRequest,
   judgeModelRequest,
 } from '../judge-request.ts'
+export { isJudgedMessage as isJudgedModelMessage, judgeModelMessage } from '../judged-messages.ts'
 export { requestHead, requestRepresentation } from '../request-head.ts'
 export { messagesWitness, witnessed } from '../messages-witness.ts'
 export { continuedMessages, judgeReplayDeclaration, projectReplay } from '../replay-values.ts'

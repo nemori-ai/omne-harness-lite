@@ -34,7 +34,7 @@ it('a named text is drawn folded under its name, and the person opens it to read
   expect(screen.getByText('先读改动，再说哪里不对。')).toBeTruthy()
 })
 
-it('a system command a member gave is a quiet line of what they typed', () => {
+it('a system command a member gave is on their side, as they typed it', () => {
   const recorded = {
     entryId: '2',
     revision: '2',
@@ -43,6 +43,12 @@ it('a system command a member gave is a quiet line of what they typed', () => {
   }
   const items = conversationItems(mergeHistory(EMPTY_CONTENT, [recorded]), false)
   expect(items).toEqual([
-    { kind: 'marker', key: '2', label: '执行了 /model z-ai/glm-5.3', failedRun: null },
+    {
+      kind: 'message',
+      key: '2',
+      role: 'user',
+      parts: [{ kind: 'text', key: '2', text: '/model z-ai/glm-5.3' }],
+      live: false,
+    },
   ])
 })

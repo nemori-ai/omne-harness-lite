@@ -37,7 +37,7 @@ export function categoriesOf(
 
 function serve(
   fake: FakeClient,
-  operation: 'list-assets' | 'describe-category' | 'describe-asset',
+  operation: 'list-assets' | 'describe-category' | 'describe-asset' | 'describe-asset-portrait',
   reply: (body: Record<string, unknown>) => unknown,
 ) {
   void (async () => {
@@ -64,13 +64,18 @@ export function serveAssetReads(
   rows: readonly AssetRowView[],
   describe: (row: AssetRowView) => unknown = described,
   creationOf?: Creation | ((category: string) => Creation | undefined),
+  completeness: 'complete' | 'partial' = 'complete',
+  portraitOf: (row: AssetRowView) => unknown = () => ({
+    outcome: 'succeeded',
+    body: { portrait: null },
+  }),
 ): void {
   serve(fake, 'list-assets', body => ({
     outcome: 'succeeded',
     body: {
       items: rows.filter(row => row.category === body['category']),
       next: null,
-      completeness: 'complete',
+      completeness,
     },
   }))
   serve(fake, 'describe-category', body => {
@@ -91,5 +96,9 @@ export function serveAssetReads(
     const row = rows.find(item => item.category === body['category'] && item.name === body['name'])
     if (row === undefined) return { outcome: 'not-found', body: {} }
     return { outcome: 'succeeded', body: describe(row) }
+  })
+  serve(fake, 'describe-asset-portrait', body => {
+    const row = rows.find(item => item.category === body['category'] && item.name === body['name'])
+    return row === undefined ? { outcome: 'not-found', body: {} } : portraitOf(row)
   })
 }

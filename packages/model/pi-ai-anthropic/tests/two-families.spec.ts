@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type LlmModelRequest } from '@omne-harness/model-contract'
-import { judgeModelRequest, type TransportFact } from '@omne-harness/model-contract/provider'
+import { judgeModelRequest, type SentFact } from '@omne-harness/model-contract/provider'
 import {
   checkModelProviderConformance,
   type ConformanceSubject,
@@ -175,7 +175,7 @@ function buildTransport(): Built {
   return { transport, network, sends: () => reads }
 }
 
-async function send(built: Built, request: LlmModelRequest): Promise<readonly TransportFact[]> {
+async function send(built: Built, request: LlmModelRequest): Promise<readonly SentFact[]> {
   const prepared = await built.transport.transport.prepare(request, request.suppliers[0], {
     resent: [],
   })
@@ -187,7 +187,7 @@ async function send(built: Built, request: LlmModelRequest): Promise<readonly Tr
     const chat = materialized.ok
     if (!('start' in chat)) throw new Error('materialize: a live binding')
     try {
-      const facts: TransportFact[] = []
+      const facts: SentFact[] = []
       for await (const fact of chat.start(new AbortController().signal)) facts.push(fact)
       return facts
     } finally {

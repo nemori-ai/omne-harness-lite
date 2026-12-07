@@ -132,6 +132,7 @@ export type Decision =
   | Readonly<{
       kind: 'entries'
       entries: readonly EncodedEntry[]
+      withdrawal?: Pick<IngressFacts, 'admitted'>
       progress?: Readonly<{
         run: RunId
         execution: string
@@ -148,7 +149,9 @@ export type Decision =
     }>
   | Readonly<{ kind: 'recovered'; receipt: CommitReceipt }>
   | Readonly<{ kind: 'rejected'; failure: SessionFailure }>
+export type IngressFacts = Readonly<{ withdrawn: boolean; admitted: CommitReceipt | null }>
 export type DecideReads = Readonly<{
+  ingress?: IngressFacts
   permissionChange?: SessionPermissionChangeBasis
   intakeLimits?: SessionIntakeLimits
   history?: SessionHistoryReads

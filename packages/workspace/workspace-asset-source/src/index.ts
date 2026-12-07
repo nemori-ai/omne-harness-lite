@@ -38,21 +38,37 @@ export type WorkspaceLayerInput<P> = Readonly<{
   sources: Pick<WorkspaceSources<P>, 'adopted' | 'open'>
   access: Access<P>
   key: string
+  /** Which of several workspaces in one layer this is; its refs carry it. Absent: the only one. */
+  member?: string
   /** The contract of a category, looked up when it is used: a category taken away reads as none. */
   contractOf(category: string): BodyContract | undefined
 }>
 
 type Placed = Pick<SourcePackage, 'root' | 'category' | 'name'>
 
-/** `workspace/<root>/<category>/<name>`: only where to find the package again. */
-export function workspaceAssetRef({ root, category, name }: Placed): string {
-  return `${LAYER}/${root}/${category}/${name}`
+/** `workspace/[<member>/]<root>/<category>/<name>`: where to find the package again, apart from another workspace's. */
+export function workspaceAssetRef({ root, category, name }: Placed, member?: string): string {
+  const at = member === undefined ? '' : `${encodeURIComponent(member)}/`
+  return `${LAYER}/${at}${root}/${category}/${name}`
 }
 
-function placedOf(assetRef: string): Placed | null {
-  const [layer, root, category, name, ...rest] = assetRef.split('/')
-  if (layer !== LAYER || rest.length > 0 || category === undefined || name === undefined)
-    return null
+/** The member a ref of the workspace layer names; null when it names none, undefined when it is no such ref. */
+export function workspaceMemberOf(assetRef: string): string | null | undefined {
+  const parts = assetRef.split('/')
+  if (parts[0] !== LAYER) return undefined
+  if (parts.length === 4) return null
+  if (parts.length !== 5) return undefined
+  try {
+    return decodeURIComponent(parts[1]!)
+  } catch {
+    return undefined
+  }
+}
+
+function placedOf(assetRef: string, member: string | undefined): Placed | null {
+  if (workspaceMemberOf(assetRef) !== (member ?? null)) return null
+  const [root, category, name] = assetRef.split('/').slice(member === undefined ? 1 : 2)
+  if (category === undefined || name === undefined) return null
   return ROOTS.includes(root as SourceRoot) ? { root: root as SourceRoot, category, name } : null
 }
 
@@ -86,7 +102,6 @@ const SOURCE_FAILURE: Readonly<Record<string, PackageSourceFailure>> = {
   'not-found': 'entry-not-found',
 }
 
-/** The files of one package, as the reading recorded them; a file that changed since is not read. */
 function readerOf<P>(input: WorkspaceLayerInput<P>, pkg: SourcePackage): PackageReader {
   return {
     manifest: async () => succeed({ entries: pkg.entries }),
@@ -125,8 +140,8 @@ const bodyOf = async <P>(input: WorkspaceLayerInput<P>, pkg: SourcePackage) => {
   return typeof judged === 'string' ? undefined : judged
 }
 
-const candidateOf = (pkg: SourcePackage): Candidate => ({
-  asset: workspaceAssetRef(pkg),
+const candidateOf = (pkg: SourcePackage, member?: string): Candidate => ({
+  asset: workspaceAssetRef(pkg, member),
   version: pkg.version,
   disabled: false,
   immutable: false,
@@ -149,17 +164,16 @@ async function validIn<P>(
   }
 }
 
-const entryOf = (pkg: SourcePackage): AssetEntry[] => {
+const entryOf = (pkg: SourcePackage, member?: string): AssetEntry[] => {
   const capability = capabilityId(pkg.category, pkg.name)
   if (!capability.ok) return []
   const { version } = pkg
-  const asset = workspaceAssetRef(pkg)
+  const asset = workspaceAssetRef(pkg, member)
   return [
     { capability: capability.id, layer: LAYER, asset, version, selection: 'follow', enabled: true },
   ]
 }
 
-/** The workspace as one asset layer: what the sources adopted for this turn, and nothing else. */
 export function workspaceLayerSource<P>(input: WorkspaceLayerInput<P>): AssetLayerSource {
   return {
     layer: LAYER,
@@ -174,7 +188,8 @@ export function workspaceLayerSource<P>(input: WorkspaceLayerInput<P>): AssetLay
       )
       // What the turn adopted is there but cannot be read: not read as gone, nor as another layer's.
       if (unreadable) return { layer: LAYER, state: 'unavailable' }
-      return { layer: LAYER, state: 'read', candidates: valid.map(candidateOf) }
+      const candidates = valid.map(pkg => candidateOf(pkg, input.member))
+      return { layer: LAYER, state: 'read', candidates }
     },
     async list(request) {
       if (request.limit < 1 || request.limit > MAX_ASSET_PAGE) return { state: 'invalid' }
@@ -182,9 +197,9 @@ export function workspaceLayerSource<P>(input: WorkspaceLayerInput<P>): AssetLay
       if ('state' in adopted) return adopted
       const { valid: found } = await validIn(input, adopted, request.category)
       const valid = found.filter(
-        pkg => request.after === null || workspaceAssetRef(pkg) > request.after,
+        pkg => request.after === null || workspaceAssetRef(pkg, input.member) > request.after,
       )
-      const items = valid.slice(0, request.limit).flatMap(entryOf)
+      const items = valid.slice(0, request.limit).flatMap(pkg => entryOf(pkg, input.member))
       const next = valid.length > request.limit ? (items.at(-1)?.asset ?? null) : null
       return { layer: LAYER, state: 'read', page: { items, next, completeness: 'complete' } }
     },
@@ -192,7 +207,7 @@ export function workspaceLayerSource<P>(input: WorkspaceLayerInput<P>): AssetLay
 }
 
 async function packageOf<P>(input: WorkspaceLayerInput<P>, assetRef: string, version: string) {
-  const placed = placedOf(assetRef)
+  const placed = placedOf(assetRef, input.member)
   if (placed === null) return undefined
   const adopted = await readingOf(input)
   if (typeof adopted === 'string') return undefined

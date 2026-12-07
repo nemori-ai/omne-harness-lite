@@ -71,6 +71,7 @@ describe('the ./participants entry', () => {
     expect(Object.keys(entry).sort()).toEqual([
       'EXECUTION_BATCH_MAX_FACTS',
       'EXECUTION_FACT_MAX_BYTES',
+      'EXECUTION_ITEM_KEYS_A_READ',
       'EXECUTION_RECORD_HANDLERS',
       'EXECUTION_RECORD_PARTICIPANT',
       'EXECUTION_RECORD_PROTOCOL',
@@ -81,6 +82,7 @@ describe('the ./participants entry', () => {
       'SESSION_EXECUTION_HANDLER',
       'SESSION_HISTORY_ROOT_HANDLER',
       'SESSION_INPUT_HANDLER',
+      'SESSION_INPUT_SOURCES_HANDLER',
       'SESSION_LOG_PARTICIPANTS',
       'SESSION_ORDINARY_BASIS',
       'SESSION_PARTICIPANT',
@@ -158,7 +160,9 @@ describe('the ./participants entry', () => {
       './codec.ts',
       './work-cache.ts',
       './session-reply.ts',
+      './execution-record-codec.ts',
     ])
+    expect(valuesOf('execution-record-codec.ts')).toEqual(['./session-reply.ts'])
   })
 
   it('re-exports the one landing, which takes values only from the reply reader and the work cache', () => {

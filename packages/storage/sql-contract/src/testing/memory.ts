@@ -760,7 +760,8 @@ export async function createMemorySqlStorage(
       return { kind: 'closed' }
     },
     assemblyReportSettled() {},
-    readings: () => ({ reads: [], commits: [], participants: [], queries: [] }),
+    readings: () => ({ reads: [], commits: [], participants: [], queries: [], syncs: [] }),
+    sync: () => Promise.resolve({ kind: 'synced' }),
   }
   return { storage, control }
 }

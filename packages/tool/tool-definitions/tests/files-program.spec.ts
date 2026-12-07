@@ -32,6 +32,8 @@ it('says of every command how it faces a program', () => {
     {
       read: 'open',
       open: 'closed',
+      publish: 'closed',
+      preview: 'closed',
       write: 'open',
       edit: 'open',
       patch: 'open',

@@ -4,11 +4,14 @@ import {
   createScheduleQueryApplication,
   type ScheduleManagementDependencies,
   type SchedulePredictionDependencies,
+  type ReadResult,
   type ScheduleQueryDependencies,
 } from '@omne-harness/schedule'
 import type {
   ScheduleCommands,
+  ScheduleId,
   ScheduleJobs,
+  ScheduleOwner,
   ScheduleQueries,
 } from '@omne-harness/schedule-contract'
 import { createScheduleCalculationWorker } from './calculation-worker/index.ts'
@@ -43,6 +46,8 @@ export type ScheduleLocalApplication = Readonly<{
   round?: () => Promise<unknown>
   /** Reading, cancelling and directly starting Jobs; absent without dispatch. */
   jobs?: ScheduleJobs
+  /** The schedules of an owner, not ended, whose new session selects this DRB. */
+  intending(owner: ScheduleOwner, drb: string): Promise<ReadResult<readonly ScheduleId[]>>
   close(): Promise<void>
 }>
 
@@ -92,7 +97,7 @@ export async function createScheduleLocalApplication(
           })
     const managed = dispatcher === undefined ? commands : waking(commands, dispatcher.wake)
     return {
-      ...bindLifetime(managed, queries, dispose, jobs),
+      ...bindLifetime(managed, queries, dispose, jobs, backend.intending),
       ...(dispatcher === undefined ? {} : { round: dispatcher.round }),
     }
   } catch (error) {
@@ -116,6 +121,8 @@ function waking(commands: ScheduleCommands, wake: () => void): ScheduleCommands 
     ...commands,
     create: (context, input) => told(commands.create(context, input)),
     execute: (context, input) => told(commands.execute(context, input)),
+    subscribe: (context, input) => told(commands.subscribe(context, input)),
+    changeSubscription: (context, input) => told(commands.changeSubscription(context, input)),
   }
 }
 
@@ -124,6 +131,7 @@ function bindLifetime(
   queries: ScheduleQueries,
   dispose: () => Promise<void>,
   jobs: ScheduleJobs | undefined,
+  intending: ScheduleLocalApplication['intending'],
 ): ScheduleLocalApplication {
   const lifetime = new ScheduleLocalLifetime()
   const rejected = () => ({ kind: 'rejected' as const, error: stoppedError() })
@@ -134,6 +142,10 @@ function bindLifetime(
       execute: (context, input) => lifetime.run(() => commands.execute(context, input), rejected),
       queryOperation: (context, input) =>
         lifetime.run(() => commands.queryOperation(context, input), failed),
+      subscribe: (context, input) =>
+        lifetime.run(() => commands.subscribe(context, input), rejected),
+      changeSubscription: (context, input) =>
+        lifetime.run(() => commands.changeSubscription(context, input), rejected),
     },
     queries: {
       list: (context, input) => lifetime.run(() => queries.list(context, input), failed),
@@ -143,6 +155,7 @@ function bindLifetime(
         lifetime.run(() => queries.executions(context, input), failed),
       agenda: (context, input) => lifetime.run(() => queries.agenda(context, input), failed),
       preview: (context, input) => lifetime.run(() => queries.preview(context, input), failed),
+      features: (context, input) => lifetime.run(() => queries.features(context, input), failed),
     },
     ...(jobs === undefined
       ? {}
@@ -159,6 +172,11 @@ function bindLifetime(
               lifetime.run(() => jobs.ofExecution(context, input), failed),
           },
         }),
+    intending: (owner, drb) =>
+      lifetime.run(
+        () => intending(owner, drb),
+        () => ({ kind: 'unavailable' as const, error: stoppedError() }),
+      ),
     close: () => lifetime.close(dispose),
   }
 }

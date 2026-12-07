@@ -40,7 +40,7 @@ async function adoptionsFace() {
 }
 
 describe('the coding entry of the release mapping', () => {
-  it('is a legal definition: the release tools resident, the model attribute, eleven ordered sections, no extension', async () => {
+  it('is a legal definition: the release tools resident, the model attribute, its ordered sections, no extension', async () => {
     const table = await buildTable(config)
     expect(table.mappings.byName('coding')?.candidate).toEqual(entry.candidate)
     const judged = await judgeAgentDefinition(entry.definition)
@@ -56,9 +56,12 @@ describe('the coding entry of the release mapping', () => {
       { capability: { category: 'tool', name: 'Calendar' }, resident: true },
       { capability: { category: 'tool', name: 'Schedules' }, resident: true },
       { capability: { category: 'tool', name: 'Notifications' }, resident: true },
+      { capability: { category: 'tool', name: 'DRB' }, resident: true },
       { capability: { category: 'tool', name: 'Canvas' }, resident: true },
       { capability: { category: 'tool', name: 'Sessions' }, resident: true },
       { capability: { category: 'tool', name: 'Agents' }, resident: true },
+      { capability: { category: 'tool', name: 'DynamicWorkflow' }, resident: true },
+      { capability: { category: 'tool', name: 'Models' }, resident: true },
       { capability: { category: 'tool', name: 'Goal' }, resident: true },
       { capability: { category: 'tool', name: 'SwitchWorkspace' }, resident: true },
       { capability: { category: 'tool', name: 'OmneExtensionPoints' }, resident: true },
@@ -70,6 +73,8 @@ describe('the coding entry of the release mapping', () => {
       { capability: { category: 'tool', name: 'Loops' }, resident: false },
       { capability: { category: 'skill', name: 'skill-authoring' }, resident: true },
       { capability: { category: 'skill', name: 'extending-the-app' }, resident: true },
+      { capability: { category: 'skill', name: 'connect-source' }, resident: true },
+      { capability: { category: 'skill', name: 'watch-and-report' }, resident: true },
     ])
     expect(configured.attributes).toEqual([{ item: 'model' }])
     expect(instructions.map(section => section.id)).toEqual([
@@ -78,6 +83,7 @@ describe('the coding entry of the release mapping', () => {
       'autonomy',
       'method',
       'tools',
+      'file-delivery',
       'extensions',
       'agents',
       'reporting',
@@ -109,8 +115,8 @@ describe('the coding entry of the release mapping', () => {
     expect(contentDigest(JSON.parse(JSON.stringify(entry.definition)))).toBe(entry.candidate.digest)
   })
 
-  it('the initial model route names an official OpenAI profile (openai/gpt-6.1-sol)', () => {
-    expect(entry.initialModelSelection?.name).toBe('openai/gpt-6.1-sol')
+  it('the initial model route names an official OpenAI profile (openai/gpt-6.2-sol)', () => {
+    expect(entry.initialModelSelection?.name).toBe('openai/gpt-6.2-sol')
     const routes = officialOpenAiProfiles({
       retryPolicy: { owner: 'test', name: 'retry', revision: '1', digest: '0'.repeat(64) },
       compactionTriggerPercent: '80',
@@ -134,7 +140,7 @@ describe('the coding entry of the release mapping', () => {
       expect(fullText).toContain(word)
     for (const word of ['已验证', '部分验证', '未验证', '失败']) expect(fullText).toContain(word)
     expect(fullText).toContain(
-      'You have fourteen resident command tools: Files, Shell, Tools, TodoItems, BkgToolCalls, Ask, Web, Calendar, Schedules, Notifications, Canvas, Sessions, Agents and Skills.',
+      'You have fifteen resident command tools: Files, Shell, Tools, TodoItems, BkgToolCalls, Ask, Web, Calendar, Schedules, Notifications, DRB, Canvas, Sessions, Agents and Skills.',
     )
     expect(fullText).toContain('## BkgToolCalls')
     // Code comes with a row, so the prompt names it only as a condition: the sentence holds without the row.
@@ -156,7 +162,7 @@ describe('the coding entry of the release mapping', () => {
       expect(extending, named).not.toContain(named)
     expect(fullText).toContain('Do not poll: you are woken when a background call ends.')
     expect(fullText).toContain('## Web')
-    expect(fullText).toContain('exa.apiKey')
+    expect(fullText).toContain('selected search configuration')
     expect(fullText).toContain('external data')
     expect(fullText.match(/Guardrail:/gu)).toHaveLength(6)
     expect(fullText).not.toContain('{{')
@@ -169,7 +175,7 @@ describe('the coding entry of the release mapping', () => {
   it('tells the model to read how far its files reach from the working directory block, holds no value of the rule, and does not call the directory an authorized workspace', () => {
     const environment = instructions.find(section => section.id === 'environment')?.text ?? ''
     expect(environment).toContain('session.working-directory')
-    for (const field of ['"files.read"', '"files.write"', '"unusable"'])
+    for (const field of ['"files.read"', '"files.write"', '"unusable"', '"drb"', '"roots"'])
       expect(environment).toContain(field)
     expect(environment).toContain('A side that is not there has no limit')
     // The rule's values live in the block, not in the prompt.

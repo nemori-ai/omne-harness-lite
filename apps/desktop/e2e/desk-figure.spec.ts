@@ -25,7 +25,7 @@ test.skip(process.platform !== 'darwin', '桌面层这一版只在 macOS 上有�
 const mainWindow = (app: ElectronApplication, act: 'minimize' | 'restore' | 'close') =>
   app.evaluate(({ BrowserWindow }, what) => {
     const main = BrowserWindow.getAllWindows().find(
-      each => !/\/(desk|shot)\.html/.test(each.webContents.getURL()),
+      each => !/\/(desk|shot|widget)\.html|^about:blank$/.test(each.webContents.getURL()),
     )
     main?.[what]()
   }, act)
@@ -34,7 +34,7 @@ const mainWindow = (app: ElectronApplication, act: 'minimize' | 'restore' | 'clo
 const mainFocused = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
-      .find(each => !/\/(desk|shot)\.html/.test(each.webContents.getURL()))
+      .find(each => !/\/(desk|shot|widget)\.html|^about:blank$/.test(each.webContents.getURL()))
       ?.isFocused(),
   )
 
@@ -106,7 +106,7 @@ test('在桌面上拿起形：放到别处它停在那里；拖回主窗口里�
   const [left, top] = (await desk.evaluate('[screenX, screenY]')) as [number, number]
   const content = await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
-      .find(each => !/\/(desk|shot)\.html/.test(each.webContents.getURL()))!
+      .find(each => !/\/(desk|shot|widget)\.html|^about:blank$/.test(each.webContents.getURL()))!
       .getContentBounds(),
   )
   // A point of this screen well clear of its edges and outside the main window: nothing clamps it.
@@ -157,7 +157,7 @@ test('双击桌面上的形：主窗口到前面，形留在桌面', async ({ la
   await expect(recall(page)).toBeVisible()
 })
 
-test('单击桌面上的形说一句话：缺省说给新会话，笺上写已发送，主窗口没有被聚焦；去对话页，主窗口到前面并打开那个会话', async ({
+test('单击桌面上的形说一句话：缺省说给新会话，笺上出现去对话页，主窗口没有被聚焦；去对话页，主窗口到前面并打开那个会话', async ({
   launchApp,
 }) => {
   const { app, page } = await launchApp()
@@ -173,7 +173,7 @@ test('单击桌面上的形说一句话：缺省说给新会话，笺上写已�
   const field = desk.getByRole('textbox', { name: '说一句话' })
   await field.fill(words)
   await field.press('Enter')
-  await expect(bubble.locator('.omne-say-line')).toHaveText('已发送', { timeout: 30_000 })
+  await expect(bubble.getByRole('button', { name: '去对话页' })).toBeVisible({ timeout: 30_000 })
   await expect(field).toHaveValue('')
   expect(await mainFocused(app)).toBe(false)
   await desk.getByRole('button', { name: '去对话页' }).click()
@@ -204,7 +204,7 @@ test('形在桌面上时开始一轮、让它问一个问题：桌面层的形�
   await expect(figure).toHaveAttribute('data-mode', 'rest')
 })
 
-test('回来：按空座、桌面层没了、主窗口重新加载、退出登录；最小化不动它；刚回来就再拿出去；关掉主窗口应用退出', async ({
+test('回来：按空座、桌面层没了、主窗口重新加载、退出登录；最小化不动它；刚回来就再拿出去；关掉主窗口桌面层跟着没了', async ({
   launchApp,
 }) => {
   test.setTimeout(300_000)
@@ -255,11 +255,16 @@ test('回来：按空座、桌面层没了、主窗口重新加载、退出登�
   await liftOut(page)
   await onDesk(app)
 
+  // On macOS the app stays without its main window; the desk layer goes with it.
   const launched = app.process()
   await mainWindow(app, 'close')
-  await expect
-    .poll(() => launched.exitCode ?? launched.signalCode, { timeout: 15_000 })
-    .not.toBeNull()
+  if (process.platform === 'darwin') {
+    await expect.poll(() => deskWindow(app), { timeout: 15_000 }).toBeNull()
+    expect(launched.exitCode ?? launched.signalCode).toBeNull()
+  } else
+    await expect
+      .poll(() => launched.exitCode ?? launched.signalCode, { timeout: 15_000 })
+      .not.toBeNull()
 })
 
 type Rect = Readonly<{ x: number; y: number; width: number; height: number }>
@@ -281,7 +286,7 @@ const middleOf = (rect: Rect): Point => ({
 async function besideMain(app: ElectronApplication, page: Page): Promise<Rect> {
   const room = await app.evaluate(({ BrowserWindow, screen }) => {
     const main = BrowserWindow.getAllWindows().find(
-      each => !/\/(desk|shot)\.html/.test(each.webContents.getURL()),
+      each => !/\/(desk|shot|widget)\.html|^about:blank$/.test(each.webContents.getURL()),
     )!
     const area = screen.getDisplayMatching(main.getBounds()).workArea
     const was = main.getBounds()
@@ -372,7 +377,7 @@ async function inFront(page: Page, other: OtherWindow): Promise<void> {
 const contentOf = (app: ElectronApplication): Promise<Rect> =>
   app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
-      .find(each => !/\/(desk|shot)\.html/.test(each.webContents.getURL()))!
+      .find(each => !/\/(desk|shot|widget)\.html|^about:blank$/.test(each.webContents.getURL()))!
       .getContentBounds(),
   )
 
@@ -422,7 +427,7 @@ async function sayAndOpen(app: ElectronApplication, page: Page, desk: Page): Pro
   const field = desk.getByRole('textbox', { name: '说一句话' })
   await field.fill(words)
   await field.press('Enter')
-  await expect(bubble.locator('.omne-say-line')).toHaveText('已发送', { timeout: 30_000 })
+  await expect(bubble.getByRole('button', { name: '去对话页' })).toBeVisible({ timeout: 30_000 })
   await desk.getByRole('button', { name: '去对话页' }).click()
   await expect.poll(() => mainFocused(app), { timeout: 10_000 }).toBe(true)
   await expect(bubble).toHaveCount(0, { timeout: 10_000 })
@@ -442,7 +447,7 @@ async function phraseAndOpen(app: ElectronApplication, page: Page, desk: Page): 
   const [words] = PHRASES
   if (words === undefined) throw new Error('no ready phrase')
   await desk.getByRole('button', { name: words, exact: true }).click()
-  await expect(bubble.locator('.omne-say-line')).toHaveText('已发送', { timeout: 30_000 })
+  await expect(bubble.getByRole('button', { name: '去对话页' })).toBeVisible({ timeout: 30_000 })
   await desk.getByRole('button', { name: '去对话页' }).click()
   await expect.poll(() => mainFocused(app), { timeout: 10_000 }).toBe(true)
   await expect(bubble).toHaveCount(0, { timeout: 10_000 })

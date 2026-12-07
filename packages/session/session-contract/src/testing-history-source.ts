@@ -214,7 +214,7 @@ export function createMemorySessionHistorySource(): MemorySessionHistorySource {
         return committed === undefined ? [] : [{ ...batch, commit: receipt(committed.row) }]
       })
       return {
-        index: { root, inputs, executions, attempts, batches, taken },
+        index: { root, inputs, executions, settled: [], attempts, batches, taken },
         reads: {
           root,
           scope,

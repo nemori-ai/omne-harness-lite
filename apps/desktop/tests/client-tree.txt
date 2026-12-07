@@ -26,6 +26,10 @@ system
           served-protocols#1  [effective]
         connection.server-points
           served:connection.server-points#1  [effective]
+        desktop.session-titles
+          desktop-session-titles#1  [effective]
+        drb.choices
+          drb-ui#1  [effective]
         human-intervention.release-detail
           human-intervention-ui#1  [effective]
         identity.account-preferences
@@ -38,6 +42,10 @@ system
           notification-ui#1  [effective]
         notification.inbox-sections
           notification-ui#1  [effective]
+        notification.object-picker
+          notification-ui#1  [effective]
+        plugin-ui.wear
+          plugin-ui#1  [effective]
         plugin.guest-forms
           DesktopShell#1  [effective]
         plugin.ports
@@ -56,9 +64,15 @@ system
           session-ui#1  [effective]
         session.dock
           session-ui#1  [effective]
+        session.file-name
+          session-ui#1  [effective]
         session.model-choice
           session-ui#1  [effective]
+        session.picker
+          session-ui#1  [effective]
         session.run-failure
+          session-ui#1  [effective]
+        session.runs-ended
           session-ui#1  [effective]
         session.side
           session-ui#1  [effective]
@@ -100,6 +114,8 @@ system
           DesktopShell#1  [effective]
         slash-command.composer
           slash-command-ui#1  [effective]
+        tool.call-media
+          tool-ui#1  [effective]
         usage.presentation
           usage-ui#1  [effective]
         usage.widget
@@ -108,12 +124,13 @@ system
           workspace-ui#1  [effective]
   client
     assets
-      assets.category  [keyed-list, v1.2]
-        skin
-          plugin-ui.skins  [effective, plugin-ui#1]
       assets.category-page  [list, v1.2]
         mcp  [effective, mcp-ui#1]
         plugin  [effective, plugin-ui.view#1]
+        skin  [effective, plugin-ui.view#1]
+      assets.control  [keyed-one]
+        object
+          web-settings-ui#1  [effective]
       assets.create-form  [keyed-list, v1.2]
         mcp
           mcp-ui.create  [effective, mcp-ui#1]
@@ -125,7 +142,7 @@ system
         model-provider
           model-provider-access  [effective, model-ui#1]
           model-provider-models  [effective, model-ui#1]
-      assets.control  [keyed-one]
+      assets.category  [keyed-list, v1.2]
     canvas
       canvas.element  [keyed-one]
         canvas.app
@@ -149,6 +166,8 @@ system
           served:calendar/v1#1  [effective]
         canvas/v1
           served:canvas/v1#1  [effective]
+        drbs/v2
+          served:drbs/v2#1  [effective]
         goal/v1
           served:goal/v1#1  [effective]
         human-intervention/v1
@@ -183,6 +202,12 @@ system
           served:workspace/v1#1  [effective]
       connection.server-points  [one, closed: grants-itself]
         served:connection.server-points#1  [effective]
+    desktop
+      desktop.session-titles  [one, closed: grants-itself]
+        desktop-session-titles#1  [effective]
+    drb
+      drb.choices  [one, closed: grants-itself]
+        drb-ui#1  [effective]
     human-intervention
       human-intervention.release-detail  [keyed-one, closed: speaks-as-system]
         schedule.activation@1
@@ -198,7 +223,19 @@ system
         model-ui#1  [effective]
     notification
       notification.entry  [keyed-one]
+        agent.posts
+          notification-ui#1  [effective]
       notification.inbox-sections  [list, v1.2]
+        decisions-in-inbox  [effective, human-intervention-ui#1]
+      notification.object-picker  [keyed-one]
+        agent.posts
+          notification-ui#1  [effective]
+        drb.drbs
+          drb-ui#1  [effective]
+        schedule.jobs
+          schedule-ui#1  [effective]
+        schedule.reminders
+          schedule-ui#1  [effective]
     plugin
       plugin.guest-forms  [keyed-one, build, closed: grants-itself]
         shell.keymap
@@ -212,6 +249,9 @@ system
         shell.tokens
           DesktopShell#1  [effective]
       plugin.ports  [keyed-one, build, closed: grants-itself]
+    plugin-ui
+      plugin-ui.wear  [one, closed: grants-itself]
+        plugin-ui#1  [effective]
     session
       session.block-reads-source  [one, closed: grants-itself]
         session-reads-ui#1  [effective]
@@ -234,10 +274,17 @@ system
       session.dock  [list, v1.2]
         decisions-in-session  [effective, human-intervention-ui#1]
         background-calls  [effective, session-ui#1]
+      session.file-name  [keyed-one]
+        file
+          media-ui#1  [effective]
       session.model-choice  [one, closed: grants-itself]
+        session-ui#1  [effective]
+      session.picker  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.run-failure  [list, v1.2]
         model-credential  [effective, model-ui#1]
+      session.runs-ended  [one, closed: grants-itself]
+        session-ui#1  [effective]
       session.side  [list, v1.2]
         goal  [effective, goal-ui#1]
         usage  [effective, usage-ui#1]
@@ -245,7 +292,11 @@ system
         usage.occupancy  [effective, usage-ui#1]
         schedule.job-provenance  [effective, schedule-ui#1]
       session.tool-call  [keyed-one]
+        Ask
+          tool-ui#1  [effective]
         Code
+          tool-ui#1  [effective]
+        Shell
           tool-ui#1  [effective]
     shell
       shell.actions  [list, v1.2]
@@ -280,8 +331,7 @@ system
         session.side-panel  [effective, session-ui#1]
         shell.palette  [effective, DesktopShell#1]
         shell.shortcuts  [effective, DesktopShell#1]
-        shell.help  [effective, DesktopShell#1]
-      shell.back  [one, v1.2]
+      shell.back  [one, v1.3]
         canvas-ui#1  [effective]
       shell.float  [list, v1.2]
         companion  [effective, session-ui#1]
@@ -299,6 +349,7 @@ system
         calendar  [effective, calendar-ui#1]
         workspaces  [effective, workspace-ui#1]
         assets  [effective, assets-ui#1]
+        drbs  [effective, drb-ui#1]
         settings  [effective, assets-ui#1]
         commands-and-keys  [effective, slash-command-ui#1]
         usage  [effective, usage-ui#1]
@@ -308,6 +359,10 @@ system
         assets.asset.actions
           assets-ui#1  [effective]
         assets.asset.detail
+          assets-ui#1  [effective]
+        assets.asset.portrait
+          assets-ui#1  [effective]
+        assets.asset.portrait.section
           assets-ui#1  [effective]
         assets.asset.settings
           assets-ui#1  [effective]
@@ -373,8 +428,28 @@ system
           canvas-ui#1  [effective]
         canvas.view
           canvas-ui#1  [effective]
+        drb.hand
+          drb-ui#1  [effective]
+        drb.list
+          drb-ui#1  [effective]
+        drb.list.row
+          drb-ui#1  [effective]
+        drb.member
+          drb-ui#1  [effective]
+        drb.operation
+          drb-ui#1  [effective]
+        drb.page
+          drb-ui#1  [effective]
+        drb.reading
+          drb-ui#1  [effective]
+        drb.record
+          drb-ui#1  [effective]
+        drb.refresh
+          drb-ui#1  [effective]
         goal.panel
           goal-ui#1  [effective]
+        human-intervention.inbox
+          human-intervention-ui#1  [effective]
         human-intervention.page
           human-intervention-ui#1  [effective]
         human-intervention.page.group
@@ -455,17 +530,71 @@ system
           notification-ui#1  [effective]
         notification.page.group
           notification-ui#1  [effective]
+        notification.page.preferences-toggle
+          notification-ui#1  [effective]
+        notification.page.standing
+          notification-ui#1  [effective]
+        notification.page.standing.row
+          notification-ui#1  [effective]
+        notification.preferences
+          notification-ui#1  [effective]
+        notification.preferences.ceiling
+          notification-ui#1  [effective]
+        notification.preferences.destinations.add
+          notification-ui#1  [effective]
+        notification.preferences.destinations.row
+          notification-ui#1  [effective]
+        notification.preferences.pane
+          notification-ui#1  [effective]
+        notification.preferences.strategy
+          notification-ui#1  [effective]
+        notification.preferences.strategy.batch
+          notification-ui#1  [effective]
+        notification.preferences.strategy.quiet
+          notification-ui#1  [effective]
+        notification.preferences.subscriptions.mine
+          notification-ui#1  [effective]
+        notification.preferences.subscriptions.subject
+          notification-ui#1  [effective]
+        notification.preferences.subscriptions.type
+          notification-ui#1  [effective]
+        notification.preferences.tabs
+          notification-ui#1  [effective]
+        notification.preferences.tabs.tab
+          notification-ui#1  [effective]
         notification.row
           notification-ui#1  [effective]
         notification.row.actions
           notification-ui#1  [effective]
         notification.row.detail
           notification-ui#1  [effective]
+        notification.row.post
+          notification-ui#1  [effective]
+        notification.row.snooze
+          notification-ui#1  [effective]
         notification.row.title
           notification-ui#1  [effective]
         schedule.activation
           schedule-ui#1  [effective]
+        schedule.archive
+          schedule-ui#1  [effective]
+        schedule.edit
+          schedule-ui#1  [effective]
+        schedule.feature
+          schedule-ui#1  [effective]
+        schedule.feature.cancel
+          schedule-ui#1  [effective]
+        schedule.feature.form
+          schedule-ui#1  [effective]
+        schedule.features
+          schedule-ui#1  [effective]
+        schedule.features.entry
+          schedule-ui#1  [effective]
         schedule.filter
+          schedule-ui#1  [effective]
+        schedule.form
+          schedule-ui#1  [effective]
+        schedule.form.preview
           schedule-ui#1  [effective]
         schedule.happened
           schedule-ui#1  [effective]
@@ -477,7 +606,11 @@ system
           schedule-ui#1  [effective]
         schedule.list.row
           schedule-ui#1  [effective]
+        schedule.new
+          schedule-ui#1  [effective]
         schedule.page
+          schedule-ui#1  [effective]
+        schedule.pause
           schedule-ui#1  [effective]
         schedule.reading
           schedule-ui#1  [effective]
@@ -601,6 +734,8 @@ system
           tool-ui#1  [effective]
         tool.code-card
           tool-ui#1  [effective]
+        tool.shell-call
+          tool-ui#1  [effective]
         usage.card
           usage-ui#1  [effective]
         usage.occupancy
@@ -642,12 +777,21 @@ system
     slash-command
       slash-command.composer  [one, closed: grants-itself]
         slash-command-ui#1  [effective]
+    tool
+      tool.call-media  [keyed-one]
+        file
+          media-ui#1  [effective]
+        image
+          media-ui#1  [effective]
+        voice
+          media-ui#1  [effective]
     usage
       usage.presentation  [keyed-list, v1.2]
         breakdown
           usage.share-bar  [effective, usage-ui#1]
           usage.share-list  [effective, usage-ui#1]
         reading
+          usage.ring  [effective, usage-ui#1]
           usage.percent  [effective, usage-ui#1]
         series
           usage.stacked-bar  [effective, usage-ui#1]

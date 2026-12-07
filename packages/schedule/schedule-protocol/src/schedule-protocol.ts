@@ -10,6 +10,7 @@ const count = { kind: 'count' } as const
 const positive = { kind: 'positive-integer' } as const
 const pageLimit = { kind: 'page-limit' } as const
 const json = { kind: 'json' } as const
+const parameters = { kind: 'parameters' } as const
 const boolean = { kind: 'boolean' } as const
 const nothing = { kind: 'null' } as const
 
@@ -36,12 +37,22 @@ const author = oneOf(
   object({ kind: { rule: literal('system') } }),
 )
 
-/** One upcoming time, and the calendar and version its working days came from. */
+/** One upcoming time, and the calendar and version its working days came from; the calendar's name when it has one. */
 const upcoming = object({
   at: { rule: instant },
   local: { rule: text },
   calendar: { rule: nullable(text) },
+  calendarTitle: { rule: text, optional: true, since: 3 },
   version: { rule: nullable(text) },
+  dueAt: { rule: instant, optional: true, since: 5 },
+})
+
+const subscription = object({
+  feature: { rule: text },
+  featureVersion: { rule: positive },
+  parameters: { rule: parameters },
+  staggerOffsetMs: { rule: count },
+  policyVersion: { rule: text },
 })
 
 /** A schedule as a list shows it. */
@@ -53,7 +64,18 @@ const card = object({
   author: { rule: author },
   next: { rule: nullable(upcoming) },
   revision: { rule: count },
+  subscription: { rule: subscription, optional: true, since: 5 },
 })
+
+const archive = oneOf(
+  object({ state: { rule: literal('awaiting') }, target: { rule: text } }),
+  object({
+    state: { rule: literal('confirmed') },
+    target: { rule: text },
+    by: { rule: text },
+    at: { rule: instant },
+  }),
+)
 
 const detail = object({
   ...card.fields,
@@ -61,6 +83,7 @@ const detail = object({
   definition: { rule: json },
   /** Why it cannot run now, while its standing is not ready. */
   reasons: { rule: array(text), optional: true },
+  archive: { rule: archive, optional: true, since: 7 },
 })
 
 const revision = object({
@@ -112,6 +135,14 @@ const manage = object({
   action: { rule: action },
 })
 
+const confirmArchive = object({
+  ...ofTenant,
+  actionId: { rule: text },
+  schedule: { rule: text },
+  revision: { rule: count },
+  confirm: { rule: boolean },
+})
+
 const jobState = literal('accepted', 'waiting', 'startPending', 'running', 'blocked', 'concluded')
 
 /** A Job as a history row shows it. */
@@ -158,6 +189,25 @@ const historyRow = oneOf(
   }),
 )
 
+const handing = literal('pending', 'unknown', 'handed', 'refused')
+
+const delivery = object({
+  item: { rule: literal('publication', 'return', 'archive') },
+  state: { rule: handing },
+  at: { rule: instant },
+  operationKey: { rule: text },
+  target: { rule: nullable(text) },
+  result: {
+    rule: object({
+      ref: { rule: text },
+      seriesId: { rule: nullable(text) },
+      scheduledAt: { rule: nullable(instant) },
+    }),
+  },
+  ref: { rule: nullable(text) },
+  refusal: { rule: nullable(text) },
+})
+
 /** One Job read in full: its fixed work, where it runs, why it stands where it is, and each step. */
 const jobDetail = object({
   ...jobCard.fields,
@@ -200,6 +250,55 @@ const jobDetail = object({
   events: {
     rule: array(object({ seq: { rule: positive }, kind: { rule: text }, at: { rule: instant } })),
   },
+  notices: {
+    rule: array(
+      object({
+        event: { rule: literal('started', 'succeeded', 'failed', 'cancelled', 'blocked', 'due') },
+        state: { rule: handing },
+        at: { rule: instant },
+        ref: { rule: nullable(text) },
+        refusal: { rule: nullable(text) },
+      }),
+    ),
+    optional: true,
+    since: 2,
+  },
+  deliveries: { rule: array(delivery), optional: true, since: 6 },
+})
+
+const feature = object({
+  name: { rule: text },
+  version: { rule: positive },
+  title: { rule: text },
+  description: { rule: text },
+  controllable: { rule: boolean },
+  parameters: {
+    rule: array(
+      object({
+        name: { rule: text },
+        kind: { rule: literal('string', 'number', 'boolean') },
+        title: { rule: text },
+        default: { rule: json },
+      }),
+    ),
+  },
+  staggerWindowMs: { rule: count },
+  policyVersion: { rule: text },
+})
+
+const subscribe = object({
+  ...ofTenant,
+  subscribeId: { rule: text },
+  feature: { rule: text },
+  parameters: { rule: parameters },
+})
+
+const changeSubscription = object({
+  ...ofTenant,
+  actionId: { rule: text },
+  schedule: { rule: text },
+  revision: { rule: count },
+  parameters: { rule: parameters },
 })
 
 const cancelJob = object({ ...ofTenant, actionId: { rule: text }, job: { rule: text } })
@@ -283,7 +382,11 @@ export const scheduleProtocol = defineProtocol({
       ),
       outcomes: {
         succeeded: ruleCodec(
-          object({ upcoming: { rule: array(upcoming) }, complete: { rule: boolean } }),
+          object({
+            upcoming: { rule: array(upcoming) },
+            complete: { rule: boolean },
+            remainingJobs: { rule: nullable(count), optional: true, since: 4 },
+          }),
         ),
         invalid: refused.invalid,
         unsupported: refused.unsupported,
@@ -321,6 +424,27 @@ export const scheduleProtocol = defineProtocol({
     'query-manage-schedule': {
       ...read,
       body: ruleCodec(manage),
+      outcomes: {
+        succeeded: ruleCodec(detail),
+        'not-committed': ruleCodec(object({})),
+        'not-visible': refused['not-visible'],
+      },
+    },
+    'confirm-archive': {
+      ...write,
+      since: 7,
+      body: ruleCodec(confirmArchive),
+      outcomes: {
+        succeeded: ruleCodec(detail),
+        invalid: refused.invalid,
+        conflict: refused.conflict,
+        'not-visible': refused['not-visible'],
+      },
+    },
+    'query-confirm-archive': {
+      ...read,
+      since: 7,
+      body: ruleCodec(confirmArchive),
       outcomes: {
         succeeded: ruleCodec(detail),
         'not-committed': ruleCodec(object({})),
@@ -386,6 +510,37 @@ export const scheduleProtocol = defineProtocol({
         succeeded: ruleCodec(jobDetail),
         'not-committed': ruleCodec(object({})),
         conflict: refused.conflict,
+      },
+    },
+    'list-features': {
+      ...read,
+      since: 5,
+      body: ruleCodec(object({ ...ofTenant })),
+      outcomes: { succeeded: ruleCodec(object({ items: { rule: array(feature) } })) },
+    },
+    'subscribe-feature': {
+      ...write,
+      since: 5,
+      body: ruleCodec(subscribe),
+      outcomes: {
+        succeeded: ruleCodec(detail),
+        invalid: refused.invalid,
+        unsupported: refused.unsupported,
+        conflict: refused.conflict,
+        limited: refused.limited,
+      },
+    },
+    'change-subscription': {
+      ...write,
+      since: 5,
+      body: ruleCodec(changeSubscription),
+      outcomes: {
+        succeeded: ruleCodec(detail),
+        invalid: refused.invalid,
+        unsupported: refused.unsupported,
+        conflict: refused.conflict,
+        limited: refused.limited,
+        'not-visible': refused['not-visible'],
       },
     },
   },

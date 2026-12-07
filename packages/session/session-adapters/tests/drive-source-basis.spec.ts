@@ -24,7 +24,7 @@ import {
 import { guard, operationId, ordinaryInput } from '@omne-harness/session-contract/testing'
 import { SessionService, sessionAgentDriveKey } from '@omne-harness/session-cordis-contract/cordis'
 import { createSessionAgentDrivePlugin } from '../src/cordis/agent-drive.ts'
-import { checkpoint, instance, ok, openInput, submitInput } from './fixtures/common-journal.ts'
+import { instance, ok, openInput, submitInput } from './fixtures/common-journal.ts'
 import { sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
 
 const disposers: (() => Promise<unknown>)[] = []
@@ -58,9 +58,10 @@ async function assembled(s: SqlScene) {
   })
   const runtimeOf = (id: AgentInstanceId): AgentRuntime<unknown> => ({
     instance: id,
+    close: async () => fail({ kind: 'unsupported' }),
     invoke: async input => {
       given.push(...input.initial)
-      const opened = await s.view.journal.open(
+      const opened = await s.view.loopJournal.openLoop(
         openInput({
           access: s.access,
           execution: input.execution,
@@ -68,7 +69,6 @@ async function assembled(s: SqlScene) {
           instance: instance(),
           grant: input.grant,
           initial: input.initial,
-          checkpoint: checkpoint(),
         }),
       )
       if ('failure' in opened) return opened
@@ -95,14 +95,8 @@ async function assembled(s: SqlScene) {
   class Recovery extends AgentExecutionRecoveryService<unknown> {
     readonly query: AgentExecutionRecoveryService<unknown>['query'] = input =>
       s.view.journal.query({ ...s.access, execution: input.execution, operation: input.operation })
-    readonly load: AgentExecutionRecoveryService<unknown>['load'] = async () =>
+    readonly status: AgentExecutionRecoveryService<unknown>['status'] = async () =>
       fail({ kind: 'unsupported' })
-    readonly status: AgentExecutionRecoveryService<unknown>['status'] = async input => {
-      const loaded = await this.load(input)
-      if ('failure' in loaded) return loaded
-      const { execution, revision, state, history, executionAttachment } = loaded.ok
-      return { ok: { execution, revision, state, history, executionAttachment } }
-    }
     readonly reconcile: AgentExecutionRecoveryService<unknown>['reconcile'] = async () =>
       fail({ kind: 'unsupported' })
     readonly detach: AgentExecutionRecoveryService<unknown>['detach'] = async () =>

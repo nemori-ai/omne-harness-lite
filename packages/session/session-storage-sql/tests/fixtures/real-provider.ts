@@ -84,6 +84,7 @@ export function realConfig(storageRoot: string): SqliteStorageConfig {
   return {
     storageRoot,
     admissionQueueLimit: 64,
+    admissionPerShare: 64,
     globalAdmissionLimit: 256,
     admissionWaitMs: 1000,
     lockWaitMs: 5000,
@@ -100,6 +101,7 @@ export function realConfig(storageRoot: string): SqliteStorageConfig {
     reservedWriterSlots: 4,
     maxReadWorkersPerDomain: 2,
     readQueuePerDomain: 32,
+    readQueuePerShare: 32,
     readQueueGlobal: 256,
     readQueueTimeoutMs: 5000,
     maxReadInputBytes: 262144,
@@ -545,6 +547,36 @@ export function agentPublisher(input: {
       })
       heads.set(key, { revision: event.revision, emitted, ended })
       seen.add(`${key}#${event.sequence}`)
+    },
+    // Settles an execution as the Agent writer of the named generation does once Session read all.
+    async settle(tenant: TenantId, session: string, execution: string, generation: string) {
+      const key = `${textOf(tenant)}/${session}/${execution}`
+      const prior = heads.get(key)
+      if (prior === undefined) throw new Error('settle an execution that published nothing')
+      const revision = String(BigInt(prior.revision) + 1n)
+      const through = String(prior.emitted)
+      await commit({
+        ...base(tenant, session, execution, await published(tenant, session)),
+        expected: prior.revision,
+        revision,
+        boundaries: [
+          {
+            execution,
+            revision,
+            receipt: evidence(`agent/${execution}/settled`),
+            emittedThrough: through,
+            acknowledged: through,
+            ended: (prior.ended ?? {
+              sequence: through,
+              source: evidence(`agent/${execution}/ended`),
+            }) as never,
+          },
+        ],
+        facts: [{ kind: 'batch', body: { settled: writes } }],
+        admissions: [],
+        settledBy: generation,
+      })
+      heads.set(key, { ...prior, revision })
     },
     async admit(admission: AgentAdmission): Promise<void> {
       const key = `${textOf(admission.tenant)}/${admission.session}/${admission.execution}`

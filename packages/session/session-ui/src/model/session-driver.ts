@@ -33,6 +33,8 @@ export type SessionDriverDeps = Readonly<{
 }>
 
 const HISTORY_PAGE_BYTES = '65536'
+/** How long a return to the window settles before the list is read again: focus and visibility arrive together. */
+export const BACK_SETTLE_MS = 250
 
 // The client throws only before anything is sent, so such a call provably did not leave: local unavailable.
 export function notSent<T>(
@@ -80,13 +82,13 @@ const CALLS: Calls = {
       token,
       answer,
     })),
-  'create-session': ({ createCallId, model, workspace }, { client }) =>
+  'create-session': ({ createCallId, model, resource }, { client }) =>
     notSent(() =>
       client['create-session']({
         createCallId,
         purpose: '',
         ...(model === undefined ? {} : { model }),
-        ...(workspace === undefined ? {} : { workspace }),
+        ...(resource === undefined ? {} : { resource }),
       }),
     ).then(answer => ({
       kind: 'create-answered',
@@ -133,6 +135,13 @@ const CALLS: Calls = {
       token,
       answer,
     })),
+  'read-older': ({ session, token, request }, { client, tenant }) =>
+    notSent(() => client['read-history'](historyBody(tenant, session, request))).then(answer => ({
+      kind: 'older-read',
+      session,
+      token,
+      answer,
+    })),
   'read-waiting': ({ session, token }, { client, tenant }) =>
     notSent(() => client['read-waiting']({ tenant, session })).then(answer => ({
       kind: 'waiting-read',
@@ -156,6 +165,7 @@ export class SessionDriver {
   readonly #timers = new Set<() => void>()
   readonly #deps: Required<SessionDriverDeps>
   readonly #saying = new Set<() => void>()
+  #back: (() => void) | null = null
   #disposed = false
 
   constructor(deps: SessionDriverDeps) {
@@ -180,12 +190,28 @@ export class SessionDriver {
     this.dispatch({ kind: 'list-load' })
   }
 
+  /** The person came back to the window: the first page is read once the burst of focus and visibility settles. */
+  cameBack(): void {
+    if (this.#disposed || this.#back !== null) return
+    const cancel = this.#deps.schedule(() => {
+      this.#timers.delete(cancel)
+      this.#back = null
+      this.dispatch({ kind: 'list-back' })
+    }, BACK_SETTLE_MS)
+    this.#back = cancel
+    this.#timers.add(cancel)
+  }
+
   loadMoreSessions(): void {
     this.dispatch({ kind: 'list-more' })
   }
 
   openSession(session: string): void {
     this.dispatch({ kind: 'open-session', session })
+  }
+
+  loadOlder(session: string): void {
+    this.dispatch({ kind: 'older-wanted', session })
   }
 
   createSession(choice: CreateChoice = {}): void {
@@ -264,6 +290,19 @@ export class SessionDriver {
     return notSent(() => client['read-input-fate']({ tenant, session, inputId }))
   }
 
+  /** Sends again, as a new input, words that were not sent. */
+  async resend(acceptId: string): Promise<void> {
+    const inputId = this.#deps.newId()
+    const messageId = await userMessageId(inputId)
+    this.dispatch({
+      kind: 'resend',
+      from: acceptId,
+      acceptId: this.#deps.newId(),
+      inputId,
+      messageId,
+    })
+  }
+
   confirmSend(acceptId: string): void {
     this.dispatch({ kind: 'send-confirm', acceptId })
   }
@@ -274,6 +313,10 @@ export class SessionDriver {
 
   retry(): void {
     this.dispatch({ kind: 'retry', controlId: this.#deps.newId() })
+  }
+
+  backInTouch(): void {
+    this.dispatch({ kind: 'back-in-touch' })
   }
 
   dispose(): void {

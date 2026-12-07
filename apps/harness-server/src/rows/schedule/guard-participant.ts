@@ -1,3 +1,4 @@
+import type { JsonValue } from '@omne-harness/json-text'
 import type { ParticipantModule, ParticipantPort } from '@omne-harness/sql-contract/worker'
 import { createScheduleManagementIdentity } from '@omne-harness/schedule'
 import { scheduleAuthorIdentity } from '@omne-harness/schedule-contract'
@@ -84,16 +85,19 @@ export default {
     const { command } = binding
     const fail = (code: 'forbidden' | 'stale_basis' | 'capacity_exceeded') => ({
       kind: 'conflict' as const,
-      basis: {
-        binding,
-        error: {
-          code,
-          message: `schedule guard: ${code}`,
-          retryable: code === 'stale_basis',
-          requestId: command.input.requestId,
-          details: {},
-        },
-      },
+      // A work's optional fields are absent in JSON; the round trip says so to the type.
+      basis: JSON.parse(
+        JSON.stringify({
+          binding,
+          error: {
+            code,
+            message: `schedule guard: ${code}`,
+            retryable: code === 'stale_basis',
+            requestId: command.input.requestId,
+            details: {},
+          },
+        }),
+      ) as JsonValue,
     })
     if (
       !same(requirement, scheduleManagementGuardRequirement(binding.scope, command)) ||

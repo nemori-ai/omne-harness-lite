@@ -162,4 +162,23 @@ describe('provider preparation outcomes through the public entry', () => {
       })
     },
   )
+
+  it('a request over the whole-request limit at materialization is a rejected start that names its bytes', async () => {
+    const refusal = {
+      kind: 'over-limit',
+      metric: 'request-bytes',
+      limit: '10485760',
+      actual: '14000000',
+    } as const
+    const given = controlled({ materializeOutcome: () => ({ failure: refusal }) as never })
+    const iterator = executeModel(request, given.transport, signal())[Symbol.asyncIterator]()
+    expect(await iterator.next()).toEqual({
+      done: false,
+      value: {
+        kind: 'not-started',
+        reason: 'rejected',
+        failure: { kind: 'invalid', field: 'request.bytes', reason: 'over-limit' },
+      },
+    })
+  })
 })

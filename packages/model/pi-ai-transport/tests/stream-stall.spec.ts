@@ -1,3 +1,4 @@
+import type { SentFact } from '@omne-harness/model-contract/provider'
 import type { ClientRequest, IncomingMessage, ServerResponse } from 'node:http'
 import type { RequestOptions } from 'node:https'
 import type { Socket } from 'node:net'
@@ -562,7 +563,7 @@ function handlerOf(stage: Stage, opened: RequestHandler): RequestHandler {
 async function withStalledTransport(
   stage: Stage,
   run: (scene: {
-    stream: AsyncIterable<TransportFact>
+    stream: AsyncIterable<SentFact>
     abort: () => void
     resources: NetworkInternals
     observed: TransportDiagnostic[]
@@ -617,7 +618,7 @@ describe('the termination of a stalled send', () => {
     async () => {
       await withStalledTransport('before the response', async ({ stream, resources, observed }) => {
         let stoppedBeforeEnd = false
-        const facts: TransportFact[] = []
+        const facts: SentFact[] = []
         const reading = (async () => {
           for await (const fact of stream) {
             if (fact.kind === 'ended')
@@ -643,7 +644,7 @@ describe('the termination of a stalled send', () => {
         'after the response began',
         async ({ stream, resources, observed }) => {
           let stoppedBeforeEnd = false
-          const facts: TransportFact[] = []
+          const facts: SentFact[] = []
           const iterator = stream[Symbol.asyncIterator]()
           for (let step = await iterator.next(); !step.done; step = await iterator.next()) {
             facts.push(step.value)
@@ -682,7 +683,7 @@ describe('the termination of a stalled send', () => {
       try {
         const stream = (await transport.materialize()).start(new AbortController().signal)
         const iterator = stream[Symbol.asyncIterator]()
-        const facts: TransportFact[] = []
+        const facts: SentFact[] = []
         const take = async (): Promise<void> => {
           const step = await iterator.next()
           if (step.done) throw new Error('the stream ended early')
@@ -727,7 +728,7 @@ describe('a stall racing a cancel', () => {
           await iterator.next()
           await iterator.next()
         }
-        const facts: TransportFact[] = []
+        const facts: SentFact[] = []
         const rest = (async () => {
           for (let step = await iterator.next(); !step.done; step = await iterator.next())
             facts.push(step.value)
@@ -767,7 +768,7 @@ describe('a stall racing a cancel', () => {
           await iterator.next()
           await iterator.next()
         }
-        const facts: TransportFact[] = []
+        const facts: SentFact[] = []
         const rest = (async () => {
           for (let step = await iterator.next(); !step.done; step = await iterator.next())
             facts.push(step.value)

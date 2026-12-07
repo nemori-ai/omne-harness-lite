@@ -1,5 +1,6 @@
+import type { ContentReference } from '@omne-harness/content-block'
 import { mediaPending, mediaRead, nativeParsing, type MediaView } from '../media.ts'
-import type { JsonValue } from '@omne-harness/json-text'
+import { sealJson, type JsonValue } from '@omne-harness/json-text'
 import type {
   Adoption,
   AssembledModelInput,
@@ -15,6 +16,7 @@ import type {
 import type { ProviderDiagnostic, TransportDispatch } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { PiMaterializedMedia } from '../family.ts'
+import { OUTPUT_NAME } from '../chat-completions/gateway.ts'
 import { bool, finite, lexeme, list, object, text } from '../chat-completions/json.ts'
 import { planParameters } from '../chat-completions/parameters.ts'
 import {
@@ -61,6 +63,16 @@ function parameterMembers(
       case 'reasoning.effort':
         reasoning['effort'] = text(param.value)
         continue
+      case 'response_format':
+        members['text'] = object({
+          format: object({
+            type: text('json_schema'),
+            name: text(OUTPUT_NAME),
+            strict: bool(true),
+            schema: param.value,
+          }),
+        })
+        continue
       default:
         return { failure: { kind: 'unsupported', field: param.field, adapter: context.adapter } }
     }
@@ -68,14 +80,18 @@ function parameterMembers(
   return { ok: members }
 }
 
-function itemsJson(items: readonly ResponsesItem[]): JsonValue {
-  return list(
-    items.map(item =>
-      item.kind === 'item'
-        ? item.json
-        : object({ ...item.members, type: text('message'), content: list(item.content) }),
-    ),
+const wireItems = new WeakMap<ResponsesItem, JsonValue>()
+
+function itemJson(item: ResponsesItem): JsonValue {
+  const known = wireItems.get(item)
+  if (known !== undefined) return known
+  const json = sealJson(
+    item.kind === 'item'
+      ? item.json
+      : object({ ...item.members, type: text('message'), content: list(item.content) }),
   )
+  wireItems.set(item, json)
+  return json
 }
 
 // The key names what stays the same over a session: the system prompt and the tool declarations,
@@ -119,7 +135,7 @@ function bodyOf(
       ...members.ok,
       ...cacheMembers(context, projection),
       instructions: projection.instructions === null ? undefined : text(projection.instructions),
-      input: itemsJson(projection.items),
+      input: list(projection.items.map(itemJson)),
       tools: projection.tools.length > 0 ? list(projection.tools) : undefined,
       tool_choice: projection.toolChoice,
       plugins,
@@ -155,22 +171,25 @@ function shown(
   return { ok: { body: body.ok, view, representation, media } }
 }
 
-export function planResponses(
+type PlanInput = Readonly<{
+  profile: ModelProfile<'llm'>
+  supplier: Supplier
+  assembled: AssembledModelInput
+}>
+
+export function responsesParameters(
   context: ResponsesContext,
-  input: Readonly<{
-    profile: ModelProfile<'llm'>
-    supplier: Supplier
-    assembled: AssembledModelInput
-  }>,
-): Outcome<
-  Readonly<{ parameters: readonly ParameterAdoption[]; representation: MeterRepresentation }>,
-  TransportFailure
-> {
+  input: PlanInput,
+): Outcome<readonly ParameterAdoption[], TransportFailure> {
+  const planned = declaredParameters(context, input)
+  return 'ok' in planned ? { ok: planned.ok.parameters } : planned
+}
+
+function declaredParameters(context: ResponsesContext, input: PlanInput) {
   const { profile, supplier, assembled } = input
   const declaration = profileDeclaration(context, profile, supplier)
   if (!('ok' in declaration)) return declaration
-  const media = mediaPending()
-  const planned = planParameters({
+  const parameters = planParameters({
     record: context.record,
     adapter: context.adapter,
     bindingEfforts: context.bindingEfforts,
@@ -180,11 +199,27 @@ export function planResponses(
     supplier: context.adapter,
     source: assembled.source,
   })
-  if (!('ok' in planned)) return planned
+  return 'ok' in parameters
+    ? { ok: { declaration: declaration.ok, parameters: parameters.ok } }
+    : parameters
+}
+
+export function planResponses(
+  context: ResponsesContext,
+  input: PlanInput,
+): Outcome<
+  Readonly<{ parameters: readonly ParameterAdoption[]; representation: MeterRepresentation }>,
+  TransportFailure
+> {
+  const { assembled } = input
+  const declared = declaredParameters(context, input)
+  if (!('ok' in declared)) return declared
+  const { declaration, parameters } = declared.ok
+  const media = mediaPending()
   const projection = projectResponses({
     record: context.record,
     adapter: context.adapter,
-    declaration: declaration.ok,
+    declaration,
     system: assembled.system,
     messages: assembled.messages,
     tools: assembled.tools,
@@ -194,7 +229,6 @@ export function planResponses(
     media,
   })
   if (!('ok' in projection)) return projection
-  const parameters = planned.ok
   const request = shown(context, {
     projection: projection.ok,
     applied: parameters.map(adoption => adoption.applied),
@@ -214,6 +248,7 @@ export function encodeResponses(
     media: readonly PiMaterializedMedia[]
     declaration: ReplayDeclaration
     resent: TransportDispatch['resent']
+    omitted?: readonly ContentReference[]
   }>,
 ): Outcome<
   Readonly<{
@@ -226,7 +261,7 @@ export function encodeResponses(
   TransportFailure
 > {
   const { request } = input
-  const media = mediaRead(input.media)
+  const media = mediaRead(input.media, input.omitted)
   const projection = projectResponses({
     record: context.record,
     adapter: context.adapter,

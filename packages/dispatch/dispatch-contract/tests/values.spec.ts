@@ -9,6 +9,7 @@ import {
   dispatchSchema,
   failureSchema,
   instantSchema,
+  interruptedSchema,
   isOpen,
   messageRequestSchema,
   reportSchema,
@@ -20,6 +21,23 @@ import {
 
 type Schema = { safeParse(value: unknown): { success: boolean } }
 const takes = (schema: Schema, value: unknown) => schema.safeParse(value).success
+
+describe('what interrupted a workflow', () => {
+  it('names who stopped it, and the nodes done and stopped once they are known', () => {
+    for (const by of ['dispatcher', 'call-stopped', 'dispatcher-archived', 'carrier'])
+      expect(takes(interruptedSchema, { by, nodes: null })).toBe(true)
+    const nodes = { done: ['take'], stopped: ['each/write'] }
+    expect(takes(interruptedSchema, { by: 'carrier', nodes })).toBe(true)
+    expect(takes(interruptedSchema, { by: 'someone', nodes: null })).toBe(false)
+    expect(takes(interruptedSchema, { nodes: null })).toBe(false)
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: null, more: 1 })).toBe(false)
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: { done: [] } })).toBe(false)
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: { ...nodes, more: [] } })).toBe(false)
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: { ...nodes, done: [''] } })).toBe(false)
+    const long = { ...nodes, stopped: ['x'.repeat(401)] }
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: long })).toBe(false)
+  })
+})
 const ID = `dsp_${'0123456789abcdef'.repeat(4)}`
 const AT = '2026-11-20T01:02:03.456Z'
 const RECORD = {
@@ -31,6 +49,7 @@ const RECORD = {
   agent: 'helper',
   instruction: 'look into it',
   expectation: null,
+  shape: null,
   context: null,
   session: 'session-child',
   state: 'accepted',
@@ -79,7 +98,7 @@ describe('what a dispatch carries', () => {
     expect(takes(reportSchema, { text: 'ab', origin: 'report', more: 1 })).toBe(false)
   })
 
-  it.each(['session-not-created', 'run-failed', 'run-cancelled'])(
+  it.each(['session-not-created', 'run-failed', 'run-cancelled', 'report-unfit'])(
     'takes the failure cause %s with a detail up to its ceiling',
     cause => {
       expect(takes(failureSchema, { cause, detail: '' })).toBe(true)
@@ -165,5 +184,36 @@ describe('what is asked of the registry', () => {
     expect(takes(messageRequestSchema, { ...message, id: 'x'.repeat(201) })).toBe(false)
     for (const member of ['to', 'text', 'id'])
       expect(takes(messageRequestSchema, { ...message, [member]: '' })).toBe(false)
+  })
+})
+
+describe('the loop a dispatch names', () => {
+  const basis = {
+    owner: 'agent-loops',
+    record: 'careful',
+    revision: 'sha256:v1',
+    digest: 'sha256:v1',
+  }
+  const asked = { mode: 'delegate', agent: 'helper', instruction: 'do it', call: 'call-1' }
+
+  it('a request may name one loop by its name, or none', () => {
+    expect(takes(dispatchRequestSchema, asked)).toBe(true)
+    expect(takes(dispatchRequestSchema, { ...asked, loop: 'careful' })).toBe(true)
+    expect(takes(dispatchRequestSchema, { ...asked, loop: null })).toBe(true)
+    for (const loop of ['', 'not a name', 7])
+      expect(takes(dispatchRequestSchema, { ...asked, loop })).toBe(false)
+  })
+
+  it('a record keeps the name with the judgment it was accepted by; a record written before reads as naming none', () => {
+    expect(takes(dispatchSchema, { ...RECORD, loop: { name: 'careful', basis } })).toBe(true)
+    expect(takes(dispatchSchema, { ...RECORD, loop: { name: 'careful' } })).toBe(false)
+    expect(
+      takes(dispatchSchema, {
+        ...RECORD,
+        loop: { name: 'careful', basis: { ...basis, digest: '' } },
+      }),
+    ).toBe(false)
+    const { loop: _loop, ...before } = { ...RECORD, loop: null }
+    expect(dispatchSchema.parse(before).loop).toBeNull()
   })
 })

@@ -2,7 +2,7 @@
 id: PD-usage-and-cost
 title: 用量与花费
 status: draft
-revision: 1
+revision: 2
 relations:
   supersedes: []
   depends-on: []

@@ -37,7 +37,7 @@ import {
   principalVerifier,
   sessionWorkIssuerOf,
 } from '../../../src/entry/principals.ts'
-import { storageHost } from '../../../src/entry/storage-host.ts'
+import { storageHost, storageSync } from '../../../src/entry/storage-host.ts'
 import { defineRow, rowDeclarationOf } from '../../../src/row.ts'
 import { authorization } from '../../../src/rows/authorization/row.ts'
 import { COMBINATION_VERSION } from '../../../src/rows/agent-journal/config.ts'
@@ -185,6 +185,7 @@ const entryObjects = [
   principalIssuer,
   workPrincipal,
   storageHost,
+  storageSync,
   cursorSigning,
   modelClock,
   modelHostAuthority,
@@ -210,6 +211,7 @@ describe('the model-records and model-host rows', () => {
           'modelClock',
           'principalVerifier',
           'tenantStanding',
+          'storageSync',
         ],
         phase: null,
         sameProviderGroup: 'model-records',

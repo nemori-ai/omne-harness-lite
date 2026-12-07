@@ -3,6 +3,8 @@ import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { tenantIdSchema } from '@omne-harness/notification-contract'
+import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
 import { identitiesOf } from '@omne-harness/schedule-session'
 import {
   scheduleCarriersKey,
@@ -24,6 +26,22 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { count, DRAFT, goalsOf, WRITE } from '../goal/journey.ts'
+
+/** The source and type of each notification in the owner's inbox, oldest first. */
+async function inboxSources(tree: ReleaseTree): Promise<(readonly [string, string])[]> {
+  const tenant = tenantCodec.encode(tree.registrar().tenant)
+  if (!tenant.ok) throw new Error('fixture: the tenant')
+  const asOwner = {
+    tenant: tenantIdSchema.parse(tenant.value),
+    subject: null,
+    actor: { kind: 'owner' },
+  } as const
+  const page = await tree.scope
+    .get(notificationInboxKey)
+    ?.list(asOwner, { recipient: { kind: 'person' }, filter: 'all', after: null, limit: 50 })
+  if (page?.kind !== 'done') return []
+  return page.value.entries.map(entry => [entry.source, entry.type] as const)
+}
 
 /** A carrier of deliverables, so that agent work with a result policy is not blocked for lack of one. */
 const PUBLICATION: AddedRow = {
@@ -106,7 +124,6 @@ const everyMinute = (instruction: unknown = DRAFT) => ({
     catchUp: { kind: 'none' },
     overlap: 'skip',
     misfire: null,
-    notifications: [],
   },
 })
 
@@ -283,6 +300,13 @@ describe('agent work in a new session on the release tree', () => {
                 run: started?.payload['run'],
               },
             })
+            // The goal is the Job's: its outcome reaches the owner as the Job's event, not also as a closure of a goal.
+            const told = await pollUntil(
+              'the success of the Job in the inbox of the owner',
+              () => inboxSources(tree),
+              seen => seen.length > 0,
+            )
+            expect(told).toEqual([['schedule.jobs', 'succeeded']])
           },
         ],
       )
@@ -667,7 +691,7 @@ describe('agent work in a session that exists, on the release tree', () => {
   )
 
   it(
-    'a session with a round of its own going blocks the Job as busy, and nothing of the Job enters that round; once the session is quiet the Job runs in a round of its own',
+    'a session with a round of its own going makes the Job wait for it, with no blocked notice, and nothing of the Job enters that round; once the session is quiet the Job runs in a round of its own',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const chat = toolCallsByRequest(body => (body.includes(WRITE.id) ? [] : [WRITE]))
@@ -689,8 +713,8 @@ describe('agent work in a session that exists, on the release tree', () => {
             const session = await tree.startSession('先做这件事')
             await held.asked
             const jobId = await startIn(tree, session, 'b-1')
-            const blocked = await jobOf(tree, jobId, job => job['state'] === 'blocked')
-            expect(blocked['reason']).toBe('the session is busy')
+            const waiting = await jobOf(tree, jobId, job => job['state'] === 'waiting')
+            expect(waiting['reason']).toBe('session-busy')
             const { goals, agent } = await goalsOf(tree, session)
             expect(await goals.read(agent, session)).toMatchObject({ kind: 'done', value: null })
             held.release()
@@ -701,6 +725,64 @@ describe('agent work in a session that exists, on the release tree', () => {
             expect(await goals.read(agent, session)).toMatchObject({
               value: { state: { generation: 1, outcome: { kind: 'achieved' } } },
             })
+            const told = await pollUntil(
+              'the success of the Job in the inbox of the owner',
+              () => inboxSources(tree),
+              seen =>
+                seen.some(([source, type]) => source === 'schedule.jobs' && type === 'succeeded'),
+            )
+            expect(told.filter(([source]) => source === 'schedule.jobs')).toEqual([
+              ['schedule.jobs', 'succeeded'],
+            ])
+          },
+        ],
+      )
+    },
+  )
+
+  it(
+    'a session that stays busy past the wait limit blocks the Job once, saying how long it waited; cancelled then, the Job is cancelled before its start',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const held = holding()
+      const waitsAMinute = {
+        schedule: { dispatch: { ...TREE.rowConfig.schedule.dispatch, busyWaitMs: 60_000 } },
+      }
+      await onReleaseTreeRuns(
+        {
+          ...TREE,
+          rowConfig: waitsAMinute,
+          script: answeringDecisions(held.script, () => ({ criterion: 'holds' })),
+          time: fastTime(),
+        },
+        [
+          async tree => {
+            const session = await tree.startSession('先做这件事')
+            await held.asked
+            const jobId = await startIn(tree, session, 'b-2')
+            const blocked = await jobOf(tree, jobId, job => job['state'] === 'blocked')
+            expect(blocked['reason']).toBe('the session stayed busy past the wait limit of 1 min')
+            const blocks = async () =>
+              (await inboxSources(tree)).filter(
+                ([source, type]) => source === 'schedule.jobs' && type === 'blocked',
+              ).length
+            await pollUntil('the blocked notice in the inbox of the owner', blocks, n => n > 0)
+            await new Promise(resolve => setTimeout(resolve, 12_000))
+            expect(await blocks()).toBe(1)
+            succeeded(
+              await tree.cli(['schedule', 'cancel-job', '--job', jobId, '--action-id', 'x-b2']),
+            )
+            const done = await jobOf(tree, jobId, job => job['state'] === 'concluded')
+            expect([done['outcome'], done['reason']]).toEqual([
+              'cancelled',
+              'cancelled-before-start',
+            ])
+            held.release()
+            await pollUntil(
+              'the round of the person to end',
+              () => historyOf(tree, session),
+              seen => count(seen, 'run.terminal') > 0,
+            )
           },
         ],
       )

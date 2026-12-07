@@ -92,7 +92,7 @@ it('the factory takes the configuration and gives a model transport, the cost lo
   >()
 })
 
-it('a route names its endpoints by interface, its accounting and auth, and the credential slot reads the secrets by item or nothing', () => {
+it('a route names its endpoints by interface, its accounting, auth and product hosts, and the credential slot reads the secrets by item or nothing', () => {
   expectTypeOf<PiRoute>().toEqualTypeOf<
     Readonly<{
       endpoints: Readonly<
@@ -103,7 +103,11 @@ it('a route names its endpoints by interface, its accounting and auth, and the c
             | 'responses'
             | 'decisions'
             | 'decisions-v1'
-            | 'live-sessions',
+            | 'live-sessions'
+            | 'images'
+            | 'queue'
+            | 'videos'
+            | 'speech',
             Readonly<{ url: string; endMarker: string | null }>
           >
         >
@@ -113,7 +117,8 @@ it('a route names its endpoints by interface, its accounting and auth, and the c
         costUnit: string
         generation?: Readonly<{ requestHeader: string; path: string }>
       }>
-      auth: Readonly<{ kind: 'bearer'; item: string }> | null
+      auth: Readonly<{ kind: 'bearer' | 'key'; item: string }> | null
+      productHosts?: readonly string[]
     }>
   >()
   expectTypeOf<PiCredentialSlot['read']>().returns.toEqualTypeOf<

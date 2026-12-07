@@ -53,6 +53,7 @@ import { releaseToolConsumer } from '../../entry/tool-forward-requests.ts'
 import { entrySourceScope } from '../../entry/tool-entry-sources.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
+import { drbMark, turnKeyOf } from '../tenant-assets/turn.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { verifySessionWork } from '../tool-runtime/session-work.ts'
 
@@ -125,7 +126,11 @@ function lacking(
   return lacked.length === 0 ? undefined : lacked
 }
 
-function entryOf(entry: CatalogEntry, needs: SkillsMissingTools | undefined): SkillsEntry {
+/** One catalog entry as the Skills tool shows it. */
+export function skillsEntryOf(
+  entry: CatalogEntry,
+  needs: SkillsMissingTools | undefined,
+): SkillsEntry {
   const description = entry.description === undefined ? {} : { description: entry.description }
   return entry.kind === 'adopted'
     ? {
@@ -171,7 +176,7 @@ function pageOf(
   })
 }
 
-const sourceOf = ({ basis }: Pick<ReadResult, 'basis'>): SkillsSource => ({
+export const skillsSourceOf = ({ basis }: Pick<ReadResult, 'basis'>): SkillsSource => ({
   layer: basis.layer,
   version: basis.assetVersion ?? basis.digest,
 })
@@ -183,7 +188,7 @@ function textOf(read: ReadResult): Outcome<SkillsText, SkillsFailure> {
     start: read.range.start,
     end: read.range.start + read.range.length,
     total: read.total,
-    source: sourceOf(read),
+    source: skillsSourceOf(read),
     ...(read.directory === undefined ? {} : { directory: read.directory }),
   })
 }
@@ -199,15 +204,15 @@ function sourcedText(read: SkillSourceText): SkillsText {
   return { text, start, end, total, source: { external: label } }
 }
 
-/** A call's scope: the key of the turn it is made in, once its session has stood at a workspace. */
-export function turnScopeOf(snapshot: WorkSnapshot): Readonly<{ key: string }> | null {
-  const stood =
-    snapshot.creation.workspace !== null ||
-    (snapshot.changes ?? []).some(change => change.kind === 'workspace' && change.value !== null)
-  return stood && snapshot.run.kind === 'active' ? { key: snapshot.run.run } : null
+type TurnScope = Readonly<{ key: string; drb?: string }>
+
+/** A call's scope: the key of the turn it is made in, once its session has had a selected resource. */
+export function turnScopeOf(snapshot: WorkSnapshot): TurnScope | null {
+  const key = turnKeyOf(snapshot)
+  return key === null ? null : { key, ...drbMark(snapshot) }
 }
 
-type Caller = Readonly<{ access: Access<unknown>; scope: Readonly<{ key: string }> | null }>
+type Caller = Readonly<{ access: Access<unknown>; scope: TurnScope | null }>
 
 const rangeOf = (offset: number, maxBytes: number) => ({
   start: offset,
@@ -358,7 +363,7 @@ export function createBoundSkills(parent: Parent, ports: SkillsBindingPorts): Sk
       return succeed({
         entries: page.ok.entries.map(({ kind, entry }) =>
           kind === 'asset'
-            ? entryOf(entry, lacking(toolsOf(entry), missing))
+            ? skillsEntryOf(entry, lacking(toolsOf(entry), missing))
             : sourcedEntryOf(entry),
         ),
         next: page.ok.next,
@@ -394,7 +399,7 @@ export function createBoundSkills(parent: Parent, ports: SkillsBindingPorts): Sk
             size: entry.size,
             ...(entry.mediaType === undefined ? {} : { mediaType: entry.mediaType }),
           })),
-          source: sourceOf(listed.ok),
+          source: skillsSourceOf(listed.ok),
           ...(listed.ok.directory === undefined ? {} : { directory: listed.ok.directory }),
         }),
       )

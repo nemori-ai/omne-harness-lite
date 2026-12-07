@@ -3,6 +3,7 @@ import {
   uninterpretedCalls,
   type DurableEvidence,
   type ExecutionHistoryBoundary,
+  type SettledExecution,
   type InputAdmissionBoundary,
   type InputAdmissionPage,
   type InputId,
@@ -49,12 +50,15 @@ const CONSEQUENCE_KINDS: Readonly<Record<SessionFactKind, true>> = {
   'registered-waiting': true,
   'input-taken': true,
   call: true,
+  'call-voided': true,
+  'call-unassociated': true,
   producer: true,
   waiting: true,
   control: true,
   ended: true,
   observed: true,
   deferred: true,
+  'call-recorded': true,
 }
 const isConsequenceKind = (kind: unknown): kind is SessionFactKind =>
   typeof kind === 'string' && Object.hasOwn(CONSEQUENCE_KINDS, kind)
@@ -568,16 +572,34 @@ type Context = Readonly<{
   upto?: bigint
 }>
 
-function focusedSequence(context: Context, execution: string): bigint {
+export const FACTS_AFTER = `SELECT eseq AS sequence, event, kinds FROM er_fact
+  WHERE tenant = ? AND execution = ? AND session = ? AND eseq > ? ORDER BY eseq LIMIT ?`
+export const FACT_AT = `SELECT eseq AS sequence, event, kinds FROM er_fact
+  WHERE tenant = ? AND execution = ? AND session = ? AND eseq = ? LIMIT ?`
+
+/** Facts past what was read, and the focused one before them: two index reads, as one OR walked the whole session. */
+export function factsAfter(
+  read: Reader,
+  execution: readonly [string, string, string],
+  at: Readonly<{ after: bigint; focused: bigint | null }>,
+): Row[] {
+  const { after, focused } = at
+  return [
+    ...(focused !== null && focused <= after ? read(FACT_AT, [...execution, focused]) : []),
+    ...read(FACTS_AFTER, [...execution, after]),
+  ]
+}
+
+function focusedSequence(context: Context, execution: string): bigint | null {
   const event = context.focus.event
-  return event !== null && event.execution === execution ? BigInt(event.sequence) : -1n
+  return event !== null && event.execution === execution ? BigInt(event.sequence) : null
 }
 
 function boundaryOf(
   context: Context,
   execution: string,
 ): Readonly<{
-  boundary: ExecutionHistoryBoundary
+  boundary: ExecutionHistoryBoundary | SettledExecution
   batches: SessionBatchRecord[]
   calls: SessionUninterpretedCall[]
 }> | null {
@@ -589,24 +611,18 @@ function boundaryOf(
       WHERE tenant = ? AND execution = ? AND session = ? LIMIT ?`,
     [scope.tenant, execution, scope.session],
   )[0]
-  if (row === undefined) return null
+  // A started execution leaves er_execution only by the sweep after its settlement.
+  const settled = { run: start.run, execution, started: start.started }
+  if (row === undefined) return { boundary: settled, batches: [], calls: [] }
   const receipt = evidenceOf(readable(row['receipt']))
   if (receipt === null || receipt.digest === 'unknown') return null
   const ended = endedOf(row['ended'])
   if (ended === 'malformed') return null
   const readThrough = executionReadThrough(snapshot as WorkSnapshot, start.run, execution) ?? '0'
-  const events = read(
-    `SELECT eseq AS sequence, event, kinds FROM er_fact
-      WHERE tenant = ? AND execution = ? AND session = ? AND (eseq > ? OR eseq = ?)
-      ORDER BY eseq LIMIT ?`,
-    [
-      scope.tenant,
-      execution,
-      scope.session,
-      BigInt(readThrough),
-      focusedSequence(context, execution),
-    ],
-  ).map(row => ({ ...row, event: packed(row['event']) }))
+  const events = factsAfter(read, [scope.tenant, execution, scope.session], {
+    after: BigInt(readThrough),
+    focused: focusedSequence(context, execution),
+  }).map(row => ({ ...row, event: packed(row['event']) }))
   const facts = factsOf(events)
   if (facts === null) return null
   const interpreted =
@@ -669,7 +685,7 @@ function batchesOf(events: readonly Row[], run: RunId, execution: string): Sessi
 
 type Closure = {
   admissions: Map<string, Row[]>
-  executions: Map<string, ExecutionHistoryBoundary | null>
+  executions: Map<string, ExecutionHistoryBoundary | SettledExecution | null>
   batches: SessionBatchRecord[]
   calls: SessionUninterpretedCall[]
 }
@@ -936,15 +952,15 @@ export function readHistory(
       { routed, root: root.source, unadmitted },
       { starts, attemptsByRun },
     )
-    const executions = [...closure.executions.values()].filter(
-      (boundary): boundary is ExecutionHistoryBoundary => boundary !== null,
-    )
+    const found = [...closure.executions.values()].filter(boundary => boundary !== null)
+    const executions = found.filter(boundary => 'revision' in boundary)
+    const settled = found.filter(boundary => !('revision' in boundary))
     const prefixes = executions.flatMap(boundary => {
       const prefix = observedPrefix(boundary)
       return prefix === null ? [] : [prefix]
     })
     return {
-      index: { root, inputs, executions, attempts, batches: closure.batches, taken: [] },
+      index: { root, inputs, executions, settled, attempts, batches: closure.batches, taken: [] },
       reads: {
         root,
         scope,

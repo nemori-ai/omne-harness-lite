@@ -8,6 +8,7 @@ it('the public entry exports the layer source, its bodies and readers, the layou
     'workspaceAssetRef',
     'workspaceBody',
     'workspaceLayerSource',
+    'workspaceMemberOf',
     'workspaceReader',
   ])
 })

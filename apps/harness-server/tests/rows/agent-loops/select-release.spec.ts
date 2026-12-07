@@ -1,5 +1,6 @@
 // @module-tag slow
 // Starts the release tree: a session selects a published loop definition through its protocol and with /loop.
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,7 +17,7 @@ name: careful
 summary: Asks the model and replies.
 ---
 `
-const SCRIPT = 'await take()\nreturn finish((await model()).text)\n'
+const GRAPH = JSON.stringify(straightLoop(['take', 'model'], { reply: 'heard.text' }))
 
 type Send = Parameters<ReleaseTree['clients']['session']['send-input']>[0]
 
@@ -44,7 +45,7 @@ describe('selecting a loop on the release tree', () => {
         const published = await askerIn(tree)(
           session,
           [write('loops/careful/LOOP.md', LOOP)],
-          [write('loops/careful/loop.ts', SCRIPT)],
+          [write('loops/careful/loop.json', GRAPH)],
           [
             extensions('publish', {
               id: 'op-loop-1',
@@ -76,7 +77,7 @@ describe('selecting a loop on the release tree', () => {
         ).toEqual({ outcome: 'no-change', body: { loop: 'careful' } })
         expect(await client['select-loop']({ ...target, controlId: 'c-3', loop: 'nope' })).toEqual({
           outcome: 'invalid',
-          body: { reason: 'unknown-name', detail: null },
+          body: { reason: 'unknown-name', detail: null, refusal: 'unknown-name' },
         })
         expect(await selected()).toBe('careful')
 
@@ -90,7 +91,7 @@ describe('selecting a loop on the release tree', () => {
           body: {
             candidates: [
               { value: 'careful', title: 'Asks the model and replies.', current: true },
-              { value: 'default', title: '不选，回到现行的环' },
+              { value: 'default', title: '官方环' },
             ],
           },
         })
@@ -117,7 +118,7 @@ describe('selecting a loop on the release tree', () => {
           outcome: 'succeeded',
           body: { operation: { name: 'omne-official:loop', outcome: 'succeeded' } },
         })
-        expect(await selected()).toBeNull()
+        expect(await selected()).toBe('default')
         expect(await send('in-loop-2', '/loop careful')).toMatchObject({
           outcome: 'succeeded',
           body: { operation: { name: 'omne-official:loop', outcome: 'succeeded' } },

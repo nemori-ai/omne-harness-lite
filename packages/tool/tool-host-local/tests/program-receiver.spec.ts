@@ -188,6 +188,36 @@ describe('the receiver of a program position (TL-73)', () => {
     })
   })
 
+  it('the position keeps the references of the media a person sees in the result, not the bytes and not what only the model reads', async () => {
+    const w = await world()
+    const ref = (key: string) => ({
+      storage: 'local',
+      key,
+      mediaType: 'image/png',
+      bytes: '9',
+      digest: `sha256:${key}`,
+    })
+    const facts = { kind: 'image', widthPixels: 4, heightPixels: 3 } as const
+    const image = (key: string, toModel: boolean, toHuman = true) => ({
+      kind: 'image',
+      id: `img_${key}`,
+      visibility: { toHuman, toModel },
+      ref: ref(key),
+      transcript: null,
+      facts,
+    })
+    const content = [
+      { kind: 'text', id: 'receipt', visibility: { toHuman: true, toModel: true }, text: 'done' },
+      image('shown', false),
+      image('hidden', true, false),
+    ]
+    const withMedia = { ...result, value: { ...result.value, content } } as unknown as typeof result
+    ok(await w.push(withMedia))
+    expect(w.log).toEqual([
+      ['retain', expect.objectContaining({ media: [{ kind: 'image', ref: ref('shown'), facts }] })],
+    ])
+  })
+
   it('a placeholder only moves the position to the background and does not answer the program', async () => {
     const w = await world()
     const gone = new AbortController()

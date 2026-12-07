@@ -1,6 +1,9 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { LOOP_ADOPTION, ok, operation } from './fixtures/common-journal.ts'
 import { handed, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
+import { evidence } from '@omne-harness/session-contract/testing'
+import { createSessionLogJournal } from '../src/cordis/agent-journal.ts'
 import { toolCall } from './fixtures/tool-call.ts'
 import type { LoopJournalCommit } from '@omne-harness/agent-contract'
 
@@ -12,8 +15,7 @@ afterEach(async () => {
 async function opened(name: string) {
   const s = await sqlScene(name, { storage: 'real' })
   scenes.push(s)
-  const { checkpoint: _opening, ...looped } = s.openInput
-  const receipt = ok(await s.view.loopJournal.openLoop({ ...looped, adoption: LOOP_ADOPTION }))
+  const receipt = ok(await s.view.loopJournal.openLoop(s.openInput))
   ok(await handed(s, String(s.initial.id), receipt.receipt.evidence))
   return { s, authority: receipt.authority }
 }
@@ -69,15 +71,23 @@ describe('a loop execution on SQL storage', () => {
     const request = { name: 'tool', arguments: { content: 'x'.repeat(5000), role: 'note' } }
     const member = JSON.stringify({ source: 'tenant', system: 'z'.repeat(200) })
     const passed = [
-      { kind: 'agent-pass', call: 2, point: 'before_action', chain: [member] },
+      { kind: 'agent-pass', call: 2, point: 'before_action', action: null, chain: [member] },
       {
         kind: 'agent-member',
         call: 2,
         point: 'before_action',
+        action: null,
         index: 0,
         conclusion: { output: { kind: 'observed' } },
       },
-      { kind: 'agent-passed', call: 2, point: 'before_action', outcome: 'go', effect: null },
+      {
+        kind: 'agent-passed',
+        call: 2,
+        point: 'before_action',
+        action: null,
+        outcome: 'go',
+        effect: null,
+      },
     ] as const
     await commit('ask', {
       append: [{ kind: 'asked', call: 2, target, request }, ...passed],
@@ -107,13 +117,47 @@ describe('a loop execution on SQL storage', () => {
     expect(status.output.emittedThrough).not.toBeNull()
   })
 
+  it('reads back what a call of the loop left for a person through a later generation, what it was asked and how it ended (C311)', async () => {
+    const { s, authority } = await opened('loop-sql-recorded')
+    const at = { ...s.access, execution: s.execution }
+    const before = ok(await s.view.loopJournal.loadLoop(at))
+    const { batch } = ok(await s.view.journal.inputs({ ...at, watermark: before.inputWatermark }))
+    const event = {
+      kind: 'call-recorded',
+      call: 1,
+      node: 'fan/read',
+      request: { name: 'read_file', arguments: { path: 'NOTES.md' } },
+      answer: { kind: 'inline', value: { text: 'z'.repeat(4500) } },
+    } as const
+    ok(
+      await s.view.loopJournal.appendLoop({
+        ...at,
+        operation: operation('take'),
+        authority,
+        expected: before.revision,
+        append: [
+          { kind: 'taken', call: 1, batch: batch.id },
+          { kind: 'fed', call: 1, answer: { kind: 'inline', value: null } },
+        ],
+        events: [{ kind: 'input-taken', batch }, event],
+        effects: [],
+        caller: { kind: 'none' },
+      }),
+    )
+    const page = ok(await s.fresh().journal.output.read({ ...at, after: null, limit: 10 }))
+    if (page.kind !== 'page') throw new Error('the events are unavailable')
+    expect(page.events.map(each => each.body)).toContainEqual(event)
+  })
+
   it('opens only with an adoption the record can keep, and a refused open leaves no execution', async () => {
     const s = await sqlScene('loop-sql-adoption', { storage: 'real' })
     scenes.push(s)
-    const { checkpoint: _opening, ...looped } = s.openInput
     const at = { ...s.access, execution: s.execution }
     expect(
-      await s.view.loopJournal.openLoop({ ...looped, adoption: { ...LOOP_ADOPTION, seed: 0.5 } }),
+      await s.view.loopJournal.openLoop({
+        ...s.openInput,
+        adoption: { ...LOOP_ADOPTION, version: '' },
+      }),
     ).toMatchObject({ failure: { kind: 'invalid', field: 'adoption' } })
     expect(await s.view.loopJournal.loadLoop(at)).toMatchObject({ failure: { kind: 'denied' } })
   })
@@ -128,15 +172,16 @@ describe('a loop execution on SQL storage', () => {
   it('settles an execution whose end has observers only once they concluded', async () => {
     const s = await sqlScene('loop-sql-observed')
     scenes.push(s)
-    const { checkpoint: _opening, ...looped } = s.openInput
-    const receipt = ok(await s.view.loopJournal.openLoop({ ...looped, adoption: LOOP_ADOPTION }))
+    const receipt = ok(await s.view.loopJournal.openLoop(s.openInput))
     ok(await handed(s, String(s.initial.id), receipt.receipt.evidence))
     const at = { ...s.access, execution: s.execution }
     const failure = {
+      kind: 'node-failed' as const,
       category: 'rejected' as const,
       failureKind: 'invalid' as const,
       diagnostic: 'the loop gave up',
       at: '2026-11-28T09:00:00.000Z',
+      cause: { owner: 'agent', record: 'run/loop/stopped', revision: '1', digest: 'sha256:x' },
     }
     const outcome = { kind: 'fail' as const, failure }
     const end: LoopJournalCommit<string> = {
@@ -149,8 +194,8 @@ describe('a loop execution on SQL storage', () => {
       caller: { kind: 'none' },
       append: [
         { kind: 'issued', call: 1, target: { kind: 'finish', outcome } },
-        { kind: 'agent-pass', call: 1, point: 'after_terminal', chain: ['witness'] },
-        { kind: 'finished', outcome },
+        { kind: 'agent-pass', call: 1, point: 'after_terminal', action: null, chain: ['witness'] },
+        { kind: 'finished', standing: NO_STANDING, outcome },
       ],
     }
     ok(await s.view.loopJournal.appendLoop(end))
@@ -176,13 +221,73 @@ describe('a loop execution on SQL storage', () => {
             kind: 'agent-member',
             call: 1,
             point: 'after_terminal',
+            action: null,
             index: 0,
             conclusion: { output: { kind: 'observed' } },
           },
-          { kind: 'agent-passed', call: 1, point: 'after_terminal', outcome: 'go', effect: null },
+          {
+            kind: 'agent-passed',
+            call: 1,
+            point: 'after_terminal',
+            action: null,
+            outcome: 'go',
+            effect: null,
+          },
         ],
       }),
     )
     expect(head()?.[0]).not.toBeNull()
+  })
+})
+
+describe('what the journal on SQL storage answers from the session log (AG-61, SE-46)', () => {
+  it('a batch names the source each input was admitted by, read from the log', async () => {
+    const { s } = await opened('loop-sql-provenance')
+    const at = { ...s.access, execution: s.execution }
+    const { inputWatermark } = ok(await s.view.loopJournal.loadLoop(at))
+    const page = ok(await s.view.journal.inputs({ ...at, watermark: inputWatermark }))
+    expect(page.batch.ordered).toEqual([s.initial.id])
+    expect(page.provenance).toEqual([{ source: 'test.person' }])
+  })
+
+  it('a batch takes at most as many inputs as asked, from the head; a count that is none is refused (AG-62)', async () => {
+    const { s } = await opened('loop-sql-most')
+    const at = { ...s.access, execution: s.execution }
+    const { inputWatermark: watermark } = ok(await s.view.loopJournal.loadLoop(at))
+    const none = ok(await s.view.journal.inputs({ ...at, watermark, most: 0 }))
+    expect([none.batch.ordered, none.provenance]).toEqual([[], []])
+    const one = ok(await s.view.journal.inputs({ ...at, watermark, most: 1 }))
+    expect(one.batch.ordered).toEqual([s.initial.id])
+    expect(await s.view.journal.inputs({ ...at, watermark, most: -1 })).toMatchObject({
+      failure: { kind: 'invalid', field: 'most' },
+    })
+  })
+
+  it('only the outcomes of background calls are judged: none is on its way, another source may still come', async () => {
+    const { s } = await opened('loop-sql-reach')
+    const at = { ...s.access, execution: s.execution }
+    const reach = (sources: readonly string[]) => s.view.journal.reach({ ...at, sources })
+    expect(ok(await reach(['test.background-outcome']))).toBe('unreachable')
+    expect(ok(await reach(['test.background-outcome', 'test.person']))).toBe('waiting')
+  })
+
+  it('cannot tell without a registered source of background outcomes: it answers unavailable, not unreachable', async () => {
+    const { s } = await opened('loop-sql-reach-unregistered')
+    const unregistered = createSessionLogJournal<string>({
+      storage: s.storage,
+      tenantDomainLookup: {
+        lookup: () => Promise.resolve({ kind: 'ready' as const, domain: s.domain }),
+      },
+      sessionAccessCheck: {
+        check: () => Promise.resolve({ kind: 'allowed' as const, evidence: evidence('access') }),
+      },
+      combination: s.combination,
+    }).forSession(s.access)
+    const sources = ['test.background-outcome']
+    expect(
+      await unregistered.journal.reach({ ...s.access, execution: s.execution, sources }),
+    ).toEqual({
+      failure: { kind: 'unavailable', owner: 'session-log', diagnostic: expect.any(String) },
+    })
   })
 })

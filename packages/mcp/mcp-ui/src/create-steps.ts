@@ -110,6 +110,8 @@ function placed(
   const endpoint = holdings.find(each => each.name === phase.name)
   const row = endpoint === undefined ? undefined : rowOf(endpoint, next.item)
   if (row === undefined) return { phase }
+  // A row read again after the write before it takes no write; it is sent once the row is read.
+  if (phase.sent !== row.key && row.read.kind !== 'read') return { phase }
   if (phase.sent !== row.key)
     return { phase: { ...phase, sent: row.key }, act: { key: row.key, placing: next } }
   switch (row.write.kind) {

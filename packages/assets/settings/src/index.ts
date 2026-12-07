@@ -1,7 +1,9 @@
 export * from './schema.ts'
 export {
   defineSettings,
+  settingsIdentity,
   type SettingsDefinitionResult,
+  type SettingsIdentity,
   type SettingsInputFailure,
 } from './definition.ts'
 export {

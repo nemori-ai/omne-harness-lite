@@ -32,12 +32,14 @@
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:fast": "vitest run --mode fast",
-    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false",
+    "acceptance": "vitest run --config vitest.acceptance.config.ts"
   },
   "dependencies": {
     "@deepseek-ai/cordis": "catalog:",
     "@omne-harness/agent-contract": "workspace:*",
     "@omne-harness/agent-cordis-contract": "workspace:*",
+    "@omne-harness/assets": "workspace:*",
     "@omne-harness/assets-cordis-contract": "workspace:*",
     "@omne-harness/agent": "workspace:*",
     "@omne-harness/content-block": "workspace:*",
@@ -51,6 +53,7 @@
   },
   "devDependencies": {
     "@omne-harness/agent-context": "workspace:*",
+    "@omne-harness/context-compaction": "workspace:*",
     "@omne-harness/dynamis-cordis": "workspace:*",
     "@omne-harness/message": "workspace:*",
     "@omne-harness/request-context": "workspace:*",

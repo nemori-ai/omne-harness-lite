@@ -20,7 +20,7 @@ import {
 import type { ProgramPosition } from '@omne-harness/tool-contract/provider'
 import type { ToolCallChild, ToolProtocol } from '@omne-harness/tool-protocol'
 import type { ToolCallFaces, ToolCallPrincipals } from './ports.ts'
-import { callView, childState, jsonOf, resultView, type ChildProgress } from './view.ts'
+import { callView, childState, jsonOf, mediumView, resultView, type ChildProgress } from './view.ts'
 
 export type ToolAccessContributionInput = Readonly<{
   faces: () => ToolCallFaces | undefined
@@ -210,6 +210,9 @@ export function createToolAccessContribution(input: ToolAccessContributionInput)
       preview: position.target.preview ?? '',
       state: childState(position, progress),
       child: position.state === 'registered' ? null : reference,
+      ...(position.state === 'retained' && position.media !== undefined
+        ? { media: position.media.map(mediumView) }
+        : {}),
     }
   }
 

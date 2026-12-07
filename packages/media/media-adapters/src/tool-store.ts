@@ -2,6 +2,7 @@ import type { Custody, PutFailure } from '@omne-harness/media-contract'
 import type { ToolMediaStore, ToolPrimitiveFailure } from '@omne-harness/tool-contract/provider'
 
 const PUT = 'media.put'
+const HOLD = 'media.hold'
 
 type Refusal = Extract<Awaited<ReturnType<Custody['put']>>, { failure: unknown }>['failure']
 
@@ -35,20 +36,48 @@ function refusalOf(failure: Refusal): ToolPrimitiveFailure {
   return (REFUSALS[failure.kind] as (failure: PutFailure) => ToolPrimitiveFailure)(failure)
 }
 
-/** Stores for Tool what a call produced: custody takes it and holds it for the call in one step. */
+type HoldRefusal = Extract<Awaited<ReturnType<Custody['hold']>>, { failure: unknown }>['failure']
+
+function holdRefusalOf(failure: HoldRefusal): ToolPrimitiveFailure {
+  switch (failure.kind) {
+    case 'invalid-reference':
+      return { kind: 'invalid', reason: 'the reference is not a medium of this tenant' }
+    case 'unavailable':
+      return {
+        kind: 'unavailable',
+        operation: HOLD,
+        reason: `media: ${failure.dependency} is unavailable`,
+      }
+    case 'outcome-unknown':
+      return { kind: 'unknown', operation: HOLD, reason: 'media did not say whether it holds it' }
+  }
+}
+
+const ABSENT = (operation: string) =>
+  ({ failure: { kind: 'unavailable', operation, reason: 'media is not there' } }) as const
+
+/** Stores for Tool what a call produced: custody takes it and holds it for the call in one step;
+ * or holds for the call a product that was stored by another owner. */
 export function createToolMediaStore<P>(
-  custody: () => Pick<Custody, 'put'> | undefined,
+  custody: () => Pick<Custody, 'put' | 'hold'> | undefined,
 ): ToolMediaStore<P> {
   return {
     async put({ tenant, holder, mediaType, bytes }) {
       const media = custody()
-      if (media === undefined)
-        return { failure: { kind: 'unavailable', operation: PUT, reason: 'media is not there' } }
+      if (media === undefined) return ABSENT(PUT)
       async function* whole() {
         yield bytes
       }
       const stored = await media.put({ tenant, mediaType, bytes: whole(), holder })
       return 'ok' in stored ? stored : { failure: refusalOf(stored.failure) }
+    },
+    async hold({ tenant, holder, ref }) {
+      const media = custody()
+      if (media === undefined) return ABSENT(HOLD)
+      const held = await media.hold({ tenant, ref, holder })
+      return 'ok' in held
+        ? { ok: { ref, facts: held.ok.facts } }
+        : { failure: holdRefusalOf(held.failure) }
     },
   }
 }

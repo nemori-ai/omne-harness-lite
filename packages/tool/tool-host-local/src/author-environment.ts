@@ -122,32 +122,39 @@ export function createAuthorEnvironment<P>(input: AuthorEnvironmentInput<P>): To
 }
 
 export const TOOL_PRODUCT_OWNER = '@omne-harness/tool-host-local/products'
-const PUT = 'media.put'
+export const toolProductHolder = (call: string): ConsumerRef => ({
+  owner: TOOL_PRODUCT_OWNER,
+  work: call,
+  position: 'result',
+  purpose: 'product',
+})
 
-/** The author names a media type and bytes; the tenant and the holder are those of this call. */
+/** The author names a media type and bytes, or a reference; the tenant and the holder are those of this call. */
 function productSink<P>(input: AuthorEnvironmentInput<P>): ToolMediaSink {
   const { principal, tenant, call } = input.access
-  const holder: ConsumerRef = {
-    owner: TOOL_PRODUCT_OWNER,
-    work: call,
-    position: 'result',
-    purpose: 'product',
+  const holder = toolProductHolder(call)
+  const through = async (
+    operation: string,
+    act: (store: ToolMediaStore<P>) => ReturnType<ToolMediaSink['put']>,
+  ): ReturnType<ToolMediaSink['put']> => {
+    const store = input.media()
+    if (store === undefined)
+      return fail({
+        kind: 'unavailable',
+        operation,
+        reason: 'no provider stores products on this host',
+      })
+    try {
+      return await act(store)
+    } catch {
+      return fail({ kind: 'unknown', operation, reason: 'the store did not answer' })
+    }
   }
   return Object.freeze({
-    async put({ mediaType, bytes }) {
-      const store = input.media()
-      if (store === undefined)
-        return fail({
-          kind: 'unavailable',
-          operation: PUT,
-          reason: 'no provider stores products on this host',
-        })
-      try {
-        return await store.put({ principal, tenant, holder, mediaType, bytes })
-      } catch {
-        return fail({ kind: 'unknown', operation: PUT, reason: 'the store did not answer' })
-      }
-    },
+    put: ({ mediaType, bytes }) =>
+      through('media.put', store => store.put({ principal, tenant, holder, mediaType, bytes })),
+    hold: ({ ref }) =>
+      through('media.hold', store => store.hold({ principal, tenant, holder, ref })),
   } satisfies ToolMediaSink)
 }
 

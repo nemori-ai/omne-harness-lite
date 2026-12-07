@@ -1,14 +1,20 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { adaptScreenshotsCss, SCREENSHOTS_CSS } from './scripts/screenshots-css.ts'
+import { PDF_DATA } from './src/shared/pdf-data.ts'
 
 let builds = 0
 const THEME_BOOT_SOURCES = [
   new URL('./src/page/theme-boot.ts', import.meta.url),
   new URL('./src/shared/visual-record.ts', import.meta.url),
 ]
+
+const pdfjs = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'))
 
 export default defineConfig({
   root: 'src/page',
@@ -37,6 +43,20 @@ export default defineConfig({
         this.emitFile({ type: 'asset', fileName: 'theme-boot.js', source })
       },
     },
+    {
+      name: 'omne-pdf-data',
+      generateBundle() {
+        for (const url of Object.values(PDF_DATA)) {
+          const folder = join(pdfjs, basename(url))
+          for (const name of readdirSync(folder))
+            this.emitFile({
+              type: 'asset',
+              fileName: `${url.slice(1)}${name}`,
+              source: readFileSync(join(folder, name)),
+            })
+        }
+      },
+    },
     react(),
     tailwindcss(),
   ],
@@ -51,6 +71,7 @@ export default defineConfig({
         index: fileURLToPath(new URL('./src/page/index.html', import.meta.url)),
         shot: fileURLToPath(new URL('./src/page/shot.html', import.meta.url)),
         desk: fileURLToPath(new URL('./src/page/desk.html', import.meta.url)),
+        widget: fileURLToPath(new URL('./src/page/widget.html', import.meta.url)),
       },
     },
   },

@@ -18,7 +18,7 @@ type Status = Body<'query-upload'>['status']
 
 export type UploadOutcome =
   | (Committed & Readonly<{ kind: 'committed' }>)
-  | Readonly<{ kind: 'failed'; reason: string }>
+  | Readonly<{ kind: 'failed'; reason: string; again?: true }>
   | Readonly<{ kind: 'cancelled' }>
 
 export type UploadInput = Readonly<{
@@ -36,19 +36,30 @@ export type UploadInput = Readonly<{
 
 const RECOVERIES = 2
 const NOT_SENT = { outcome: 'not-sent' } as const
-const WORDS: Readonly<Record<string, string>> = {
-  limited: '超过大小上限',
-  unsupported: '这种类型的文件不收',
-  'type-mismatch': '内容不是它声明的类型',
-  'digest-mismatch': '传到的内容与原件对不上',
-  'over-budget': '图片太大，解码不了',
+const WORDS: Readonly<Record<string, readonly [string, boolean]>> = {
+  limited: ['超过大小上限', false],
+  unsupported: ['这种类型的文件不收', false],
+  'type-mismatch': ['内容不是它声明的类型', false],
+  'over-budget': ['图片太大，解码不了', false],
+  denied: ['没有权限，或登录已失效', false],
+  'protocol-rejected': ['这里传不了附件', false],
+  'stage-not-provided': ['这里传不了附件', false],
+  'digest-mismatch': ['传到的内容与原件对不上', true],
+  'other-bytes': ['传到的内容与原件对不上', true],
+  'beyond-declared': ['传到的内容与原件对不上', true],
+  'not-found': ['这次上传在服务端已经不在了', true],
+  committed: ['这次上传在服务端已经收尾了', true],
+  unavailable: ['服务端暂时收不了，稍后再试', true],
+  'basis-unavailable': ['服务端暂时收不了，稍后再试', true],
 }
+const NOT_TAKEN: readonly [string, boolean] = ['服务端没有收下这份文件', true]
 const failed = (reason: string): UploadOutcome => ({ kind: 'failed', reason })
 
 function refusal(answer: { outcome: string; body?: unknown }): UploadOutcome {
   const reason = (answer.body as { reason?: unknown } | undefined)?.reason
-  const words = WORDS[typeof reason === 'string' ? reason : answer.outcome]
-  return failed(words ?? `上传没有成功（${answer.outcome}）`)
+  const [words, again] =
+    (typeof reason === 'string' ? WORDS[reason] : undefined) ?? WORDS[answer.outcome] ?? NOT_TAKEN
+  return again ? { kind: 'failed', reason: words, again } : failed(words)
 }
 
 // The client throws only before anything is sent: such a call did not leave.
@@ -68,7 +79,8 @@ async function digestOf(bytes: Uint8Array): Promise<string> {
 type Uploading = Extract<Status, { kind: 'uploading' }>
 type Turn = Status | UploadOutcome
 type Left = Readonly<{ outcome: string; body?: unknown }>
-const LOST = failed('连不上服务，没有传完')
+const LOST: UploadOutcome = { kind: 'failed', reason: '连不上服务，没有传完', again: true }
+const NOT_KNOWN: UploadOutcome = { kind: 'failed', reason: '不知道传上去没有', again: true }
 
 /** What a call that did not succeed leaves: ask where the upload is, go on from the server's count, or stop. */
 function unsettled(answer: Left, status: Uploading, resume: string): Turn | 'ask' {
@@ -97,7 +109,7 @@ export async function uploadMedium(input: UploadInput): Promise<UploadOutcome> {
   let asked = 0
   const where = async (): Promise<Turn> => {
     asked += 1
-    if (asked > RECOVERIES) return failed('上传的结果不知道，请去掉后重新附加')
+    if (asked > RECOVERIES) return NOT_KNOWN
     const found = await sent(() => client['query-upload']({ tenant, upload }))
     if (found.outcome === 'succeeded') return found.body.status
     return found.outcome === 'not-sent' ? LOST : refusal(found)
@@ -166,8 +178,7 @@ export async function readWhole(
     )
     if (page.outcome === 'not-sent') return { kind: 'unreadable', reason: '连不上服务' }
     if (page.outcome === 'not-found') return { kind: 'unreadable', reason: '这份内容不在了' }
-    if (page.outcome !== 'succeeded')
-      return { kind: 'unreadable', reason: `读不出来（${page.outcome}）` }
+    if (page.outcome !== 'succeeded') return { kind: 'unreadable', reason: '服务端没有给出内容' }
     pages.push(page.body.part)
     mediaType = page.body.mediaType
     offset = page.body.next

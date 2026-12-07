@@ -1,0 +1,23 @@
+export const LOOP_NAME_TEXT = '[A-Za-z][A-Za-z0-9_-]{0,63}'
+export const LOOP_NAME = new RegExp(`^${LOOP_NAME_TEXT}$`, 'u')
+
+/** The name of the official loop: a session selects it like any other, and no tenant's loop takes it. */
+export const OFFICIAL_LOOP_NAME = 'default'
+
+/** What is wrong with the default loop and the allowed loops a definition writes, read as plain values. */
+export function definitionLoopsProblem(
+  defaultLoop: unknown,
+  allowedLoops: unknown,
+): string | undefined {
+  const named = (value: unknown): value is string =>
+    typeof value === 'string' && LOOP_NAME.test(value)
+  if (defaultLoop !== undefined && !named(defaultLoop)) return 'defaultLoop is not a loop name'
+  if (allowedLoops === undefined) return undefined
+  if (!Array.isArray(allowedLoops) || !allowedLoops.every(named))
+    return 'allowedLoops is not a list of loop names'
+  if (new Set(allowedLoops).size !== allowedLoops.length) return 'allowedLoops names a loop twice'
+  const runs = defaultLoop ?? OFFICIAL_LOOP_NAME
+  return allowedLoops.includes(runs)
+    ? undefined
+    : `allowedLoops does not list ${runs}, the loop a session runs when it selects none`
+}

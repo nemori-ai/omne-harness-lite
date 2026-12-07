@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "name": "desk-clock",
+  "summary": "A clock on the desktop, a sentence in the menu bar and a chip in the main window.",
+  "client": {
+    "members": [
+      { "point": "desk.widget", "key": "desk-clock.face", "module": "clock.js", "export": "face" },
+      { "point": "desk.widget", "key": "desk-clock.broken", "module": "clock.js", "export": "broken" },
+      { "point": "desk.tray-title", "key": "", "module": "clock.js", "export": "tray" },
+      { "point": "shell.float", "key": "", "id": "desk-clock", "rank": 60, "title": "时钟", "module": "clock.js", "export": "chip" }
+    ]
+  }
+}

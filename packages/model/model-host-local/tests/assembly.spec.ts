@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createTestModelDependencies } from '@omne-harness/model/testing'
 import type { ModelPreparationLease, ModelProfile } from '@omne-harness/model-contract'
-import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
-import { composeFamilies } from '@omne-harness/pi-ai-transport'
+import { composeFamilies, recordAdoption } from '@omne-harness/pi-ai-transport'
 import {
   assembleLocalModel,
   type LocalModelConfig,
@@ -11,12 +10,11 @@ import {
 import { accountCodec, organizationCodec, tenant } from '@omne-harness/legal-identity'
 import { decoded, FAMILIES } from './support/local-host.ts'
 import { factorySupplier, officialProfile } from './support/profiles.ts'
-import { readRecordFixture } from './support/records.ts'
+import { LAB_OPENAI_OWNER, LAB_OPENAI_RESPONSES as RECORD, readLabFixture } from './support/lab.ts'
 import { assembleOver, type AssemblyFactories } from '../src/assembly.ts'
 
 type Principal = Readonly<{ subject: string }>
 
-const MODEL = 'openai/gpt-6-sol'
 const ACCESS = (() => {
   const account = accountCodec.parse('acc_abcdefghjkmnpqrstvwxyz2345')
   const organization = organizationCodec.parse('org_abcdefghjkmnpqrstvwxyz2345')
@@ -26,16 +24,13 @@ const ACCESS = (() => {
 
 function openAiProfile(): ModelProfile<'llm'> {
   return officialProfile({
-    family: 'pi-ai-openai',
-    model: MODEL,
+    supplier: recordAdoption(LAB_OPENAI_OWNER, RECORD),
     retryPolicy: { owner: 'tests', name: 'retry', revision: '1', digest: '0'.repeat(64) },
   })
 }
 
 async function measureOn(lease: ModelPreparationLease, profile: ModelProfile<'llm'>) {
-  const record = OPENAI_RECORDS.find(item => item.name === MODEL)
-  if (record === undefined) throw new Error(`no record ${MODEL}`)
-  const { request } = readRecordFixture('pi-ai-openai', record)
+  const { request } = readLabFixture(RECORD)
   const assembled = {
     system: request.system,
     messages: request.messages,
@@ -184,7 +179,7 @@ describe('assembleLocalModel', () => {
         diagnostic: 'adoption-not-installed',
       },
     })
-    expect(asked).toEqual([MODEL])
+    expect(asked).toEqual([RECORD.route.model])
     await local.close()
   })
 

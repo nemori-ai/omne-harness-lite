@@ -59,9 +59,18 @@ export function useLookedAt(): LookedAt {
 
 type Seen = Thing | Readonly<{ kind: 'many'; count: number }> | undefined
 
-/** The pointer first, then the focus, then what is selected. */
-function seenOf(looks: Looks, selected: ReadonlySet<string>): Seen {
-  const looked = looks.over ?? looks.focus
+/** Whether a thing looked at still lies on the sheet: a page taken away or put in a pile is looked at no more. */
+function present(canvas: CanvasBody, thing: Thing | undefined): thing is Thing {
+  if (thing === undefined) return false
+  if (thing.kind === 'pile') return canvas.piles.some(pile => pile.id === thing.id)
+  return canvas.items.some(
+    item => item.id === thing.id && item.state === 'on' && item.pile === null,
+  )
+}
+
+/** The pointer first, then the focus, then what is selected; each only while it is still on the sheet. */
+function seenOf(looks: Looks, selected: ReadonlySet<string>, canvas: CanvasBody): Seen {
+  const looked = [looks.over, looks.focus].find(thing => present(canvas, thing))
   if (looked !== undefined) return looked
   if (selected.size === 1) return { kind: 'item', id: [...selected][0]! }
   return selected.size > 1 ? { kind: 'many', count: selected.size } : undefined
@@ -72,7 +81,7 @@ function Who({ by, when }: Readonly<Pick<CanvasItemBody, 'by' | 'when'>>): JSX.E
   return (
     <span className="canvas-status-part">
       <Mark aria-hidden="true" className="canvas-status-icon" />
-      {by.kind === 'human' ? '人' : 'agent'}
+      {by.kind === 'human' ? '人' : 'Agent'}
       <Ago at={encodeInstant(when)} />
     </span>
   )
@@ -83,7 +92,7 @@ function ItemSaid({ item, standing }: Readonly<{ item: CanvasItemBody; standing:
   return (
     <>
       <span className="canvas-status-part canvas-status-what">
-        <span className="canvas-status-kind">{kindName(item, standing)}</span>
+        <span className="canvas-status-kind">{kindName(standing)}</span>
         {named === undefined ? null : <span className="canvas-status-name">{named}</span>}
       </span>
       <Who by={item.by} when={item.when} />
@@ -101,7 +110,7 @@ function PileSaid({ pile, pages }: Readonly<{ pile: CanvasPileBody; pages: numbe
   return (
     <>
       <span className="canvas-status-part canvas-status-what">
-        <span className="canvas-status-name">{pile.name ?? '没有名字的一叠'}</span>
+        <span className="canvas-status-name">{pile.name ?? '一叠'}</span>
         <span className="canvas-status-count">{pages} 页</span>
       </span>
       <Who by={pile.by} when={pile.when} />
@@ -139,7 +148,7 @@ export function CanvasStatus({ looking, canvas, standing, selected, tools }: Can
   return (
     <PaperStatus
       tools={tools}
-      info={said(seenOf(looks, selected), canvas, standing)}
+      info={said(seenOf(looks, selected, canvas), canvas, standing)}
       {...canvasStatus.props}
     />
   )

@@ -25,12 +25,30 @@
 .calendar-lookup-form {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--omne-space-inline);
   max-width: var(--omne-measure-decision);
 }
 
-.calendar-lookup-form [data-slot='input'] {
+.calendar-lookup-form > :first-child {
   flex: 1 1 calc(var(--spacing) * 44);
+}
+
+/* The version field keeps its room while no single calendar is picked, so picking one moves nothing. */
+.calendar-lookup-version {
+  flex: 0 1 calc(var(--spacing) * 36);
+}
+.calendar-lookup-version[data-away] {
+  visibility: hidden;
+}
+
+.calendar-lookup-problem {
+  margin: 0;
+  color: var(--omne-danger-ink);
+  font-size: var(--omne-text-caption);
+}
+
+.calendar-lookup-result:empty {
+  display: none;
 }
 }

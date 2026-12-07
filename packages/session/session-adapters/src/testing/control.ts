@@ -21,7 +21,9 @@ import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { resolveToolInvocationRef, resolveToolOperationRef } from '@omne-harness/tool-contract'
 import { canonical } from './session-values.ts'
 import { HistoryFailure, corrupt, unavailable } from './history-failure.ts'
-import type { MemoryExecution, OperationRecord } from './journal.ts'
+import { keepsLoop, type MemoryExecution, type OperationRecord } from './journal.ts'
+import { callSettlements } from './call-settlements.ts'
+import { modelSettlements } from './model-settlement.ts'
 import { operationText } from './journal-values.ts'
 import { answerRef, needClosed } from './closed-items.ts'
 import type { CommonRoot } from './root.ts'
@@ -131,29 +133,15 @@ function settledOf(
   execution: MemoryExecution,
   through: number,
 ): SessionControlSettlement[] {
-  const background = (root.agent.background.get(execution.id) ?? []).flatMap(fragment =>
-    Number(fragment.receipt.revision) <= through
-      ? [
-          {
-            kind: fragment.slot.kind,
-            binding: fragment.binding,
-            revision: String(fragment.receipt.revision),
-          },
-        ]
-      : [],
-  )
-  const model = (root.agent.modelSettlements.get(execution.id) ?? []).flatMap(fragment =>
-    Number(fragment.receipt.revision) <= through
-      ? [
-          {
-            kind: 'model' as const,
-            binding: fragment.binding,
-            revision: String(fragment.receipt.revision),
-          },
-        ]
-      : [],
-  )
-  return [...background, ...model]
+  if (!keepsLoop(execution)) return []
+  const model = modelSettlements(root, execution, through).map(item => ({
+    kind: 'model' as const,
+    ...item,
+  }))
+  return [...model, ...callSettlements(root, execution, through)].map(item => ({
+    ...item,
+    revision: String(item.revision),
+  }))
 }
 
 function urgentOf(root: CommonRoot, execution: MemoryExecution): SessionControlEvidence['urgent'] {
@@ -173,7 +161,7 @@ function urgentOf(root: CommonRoot, execution: MemoryExecution): SessionControlE
   })
 }
 
-export function controlEvidence(
+function controlEvidence(
   root: CommonRoot,
   execution: MemoryExecution,
   records: readonly ControlRecord[],
@@ -202,7 +190,7 @@ export function controlEventEvidence(
   return controlEvidence(root, execution, records, Number(original.revision))
 }
 
-export function decideOnRoot(
+function decideOnRoot(
   root: CommonRoot,
   execution: MemoryExecution,
   evidence: SessionControlEvidence,

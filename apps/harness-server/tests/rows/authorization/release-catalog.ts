@@ -30,6 +30,7 @@ const CONSTRUCTION: Readonly<Record<string, unknown>> = {
   Schedules: { resultMaxBytes: 64 },
   Jobs: { resultMaxBytes: 64 },
   Notifications: { resultMaxBytes: 64 },
+  DRB: { resultMaxBytes: 64 },
   Canvas: { resultMaxBytes: 64 },
   AppView: {
     resultMaxBytes: 4096,
@@ -40,6 +41,8 @@ const CONSTRUCTION: Readonly<Record<string, unknown>> = {
   },
   Sessions: { resultMaxBytes: 4096 },
   Agents: { resultMaxBytes: 4096 },
+  DynamicWorkflow: { resultMaxBytes: 4096 },
+  Models: { resultMaxBytes: 4096 },
   Goal: { resultMaxBytes: 4096 },
   SwitchWorkspace: { resultMaxBytes: 4096 },
   Loops: { resultMaxBytes: 4096 },

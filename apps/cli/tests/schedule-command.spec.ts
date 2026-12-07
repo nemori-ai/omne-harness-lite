@@ -67,12 +67,14 @@ const answers: Readonly<Record<string, unknown>> = {
   'create-schedule': detail,
   'query-create-schedule': detail,
   'manage-schedule': detail,
+  'confirm-archive': detail,
+  'query-confirm-archive': detail,
 }
 
-async function serve() {
+async function serve(own: Readonly<Record<string, unknown>> = answers) {
   const service = await startFakeService((seen: Seen) =>
-    Object.hasOwn(answers, seen.operation)
-      ? { outcome: 'succeeded', body: answers[seen.operation] }
+    Object.hasOwn(own, seen.operation)
+      ? { outcome: 'succeeded', body: own[seen.operation] }
       : defaultAnswer(seen),
   )
   services.push(service)
@@ -154,6 +156,31 @@ describe('omne schedule', () => {
     expect(body(service, 'manage-schedule')).toMatchObject({ schedule: 's-1', revision: 3, action })
   })
 
+  it('confirms the archive of a schedule an agent made, takes the confirmation back, and recalls either by the id it was sent with', async () => {
+    const service = await serve()
+    const at = ['schedule', 'confirm-archive', '--schedule', 's-1', '--revision', '3']
+    expect((await cli(at)).code).toBe(0)
+    expect(body(service, 'confirm-archive')).toEqual({
+      tenant: tenantText,
+      actionId: expect.any(String),
+      schedule: 's-1',
+      revision: 3,
+      confirm: true,
+    })
+    await cli([...at, '--withdraw', '--action-id', 'a-7'])
+    expect(body(service, 'confirm-archive')).toMatchObject({ actionId: 'a-7', confirm: false })
+    expect((await cli([...at, '--query'])).code).toBe(2)
+    expect(body(service, 'query-confirm-archive')).toBeUndefined()
+    await cli([...at, '--withdraw', '--action-id', 'a-7', '--query'])
+    expect(body(service, 'query-confirm-archive')).toEqual({
+      tenant: tenantText,
+      actionId: 'a-7',
+      schedule: 's-1',
+      revision: 3,
+      confirm: false,
+    })
+  })
+
   it('edits the instruction from a JSON file: the goal body the agent work is to achieve', async () => {
     const service = await serve()
     const path = definitionFile('{"purpose":"写周报","criteria":[]}')
@@ -194,6 +221,8 @@ describe('omne schedule', () => {
   it.each([
     [['create', '--definition-file', '/no/such/file.json']],
     [['pause', '--schedule', 's-1', '--revision', 'x']],
+    [['confirm-archive', '--schedule', 's-1', '--revision', 'x']],
+    [['confirm-archive', '--schedule', 's-1']],
     [['list', '--state', 'gone']],
     [['preview']],
     [['preview', '--schedule', 's', '--definition-file', '/x.json']],
@@ -223,6 +252,36 @@ describe('omne schedule', () => {
     expect((await cli(['schedule', 'session-jobs', '--session', 's-9'])).code).toBe(0)
     expect(body(service, 'read-session-jobs')).toEqual({ tenant: tenantText, session: 's-9' })
     expect((await cli(['schedule', 'session-jobs'])).code).toBe(2)
+  })
+
+  it('prints the publication, return and archive of a Job each on its own, as the protocol reads them', async () => {
+    const result = { ref: 'j-1', seriesId: null, scheduledAt: null }
+    const deliveries = [
+      {
+        item: 'publication',
+        state: 'handed',
+        at: '2027-01-01T00:02:00.000Z',
+        operationKey: 'k-1',
+        target: null,
+        result,
+        ref: 'p-1',
+        refusal: null,
+      },
+      {
+        item: 'archive',
+        state: 'refused',
+        at: '2027-01-01T00:02:00.000Z',
+        operationKey: 'k-2',
+        target: 'drb-1:reports.save:a.md',
+        result,
+        ref: null,
+        refusal: 'the author is an agent',
+      },
+    ]
+    await serve({ 'read-job': { ...job, deliveries } })
+    const shown = await cli(['schedule', 'job', '--job', 'j-1'])
+    expect(shown.code, shown.stderr).toBe(0)
+    expect(JSON.parse(shown.stdout).body.deliveries).toEqual(deliveries)
   })
 
   it('cancels a Job with a fresh client id; recalls it only by the id it was sent with', async () => {

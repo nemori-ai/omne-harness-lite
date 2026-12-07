@@ -10,6 +10,7 @@ import {
 } from './values.ts'
 import { ScheduleDefinitionSchema } from './definition.ts'
 import { ScheduleCandidateSchema } from './candidates.ts'
+import { ScheduleSubscriptionSchema } from './features.ts'
 export const ScheduleAuthorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('human'), actorRef: ref }),
   z.strictObject({
@@ -52,6 +53,12 @@ export const ScheduleStandingSchema = z.discriminatedUnion('kind', [
     reasons: z.array(ref).min(1),
   }),
 ])
+/** The owner's word that a schedule an agent made may archive: who, when, and the target it is of. */
+export const ScheduleArchiveConfirmationSchema = z.strictObject({
+  by: ref,
+  at: ScheduleInstantSchema,
+  targetRef: ref,
+})
 export const ScheduleViewSchema = z.strictObject({
   scheduleId: ScheduleIdSchema,
   owner: ScheduleOwnerSchema,
@@ -73,6 +80,8 @@ export const ScheduleViewSchema = z.strictObject({
   discardedBy: ref.nullable(),
   discardedAt: ScheduleInstantSchema.nullable(),
   sourceScheduleKey: ref.nullable(),
+  subscription: ScheduleSubscriptionSchema.nullable().default(null),
+  archiveConfirmation: ScheduleArchiveConfirmationSchema.nullable().default(null),
   eligibleConsumed: z.int().nonnegative(),
   acceptedJobCount: z.int().nonnegative(),
   observedAt: ScheduleInstantSchema,
@@ -93,6 +102,8 @@ export const ScheduleRevisionViewSchema = z.strictObject({
     'promote',
     'discard',
     'replace',
+    'confirmArchive',
+    'withdrawArchiveConfirmation',
   ]),
   occurredAt: ScheduleInstantSchema,
   reason: z.string().nullable(),
@@ -101,6 +112,7 @@ export const ScheduleRevisionViewSchema = z.strictObject({
   operationRef: ScheduleOperationRefSchema,
 })
 export type ScheduleView = z.infer<typeof ScheduleViewSchema>
+export type ScheduleArchiveConfirmation = z.infer<typeof ScheduleArchiveConfirmationSchema>
 export type ScheduleRevisionView = z.infer<typeof ScheduleRevisionViewSchema>
 export type ScheduleAuthorityEvidence = z.infer<typeof ScheduleAuthorityEvidenceSchema>
 export type ScheduleAuthor = z.infer<typeof ScheduleAuthorSchema>

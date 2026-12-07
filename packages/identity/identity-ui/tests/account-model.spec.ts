@@ -6,7 +6,15 @@ import {
   type AccountState,
   type TenantQuery,
 } from '../src/model/account.ts'
-import { TENANT_TEXT, deferred, loginSource, settle, tenantId, type Deferred } from './support.ts'
+import {
+  ORGANIZATION,
+  TENANT_TEXT,
+  deferred,
+  loginSource,
+  settle,
+  tenantId,
+  type Deferred,
+} from './support.ts'
 
 type Answer = Awaited<ReturnType<TenantQuery['query-current-tenant']>>
 
@@ -141,14 +149,14 @@ describe('账号块的模型：状态乘事件', () => {
   })
 
   describe('查的答复', () => {
-    it('成功：设租户，显示短的组织', async () => {
+    it('成功：设租户，带出组织的标识', async () => {
       const t = await reach('reading')
       await t.answer(SUCCEEDED)
       expect(t.scopes).toEqual([TENANT_TEXT])
       expect(t.model.current()).toEqual({
         kind: 'read',
         tenant: TENANT_TEXT,
-        short: 'org_0000…0000',
+        organization: ORGANIZATION,
       })
     })
     it.each([

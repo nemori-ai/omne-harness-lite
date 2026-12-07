@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   decodeActionId,
   decodeInputId,
-  type AgentJournal,
   type DurableEvidence,
   type PendingCall,
   type Waiting,
@@ -24,6 +23,14 @@ import {
 import { readExecutionInterpretation } from '../src/cordis/journal-state.ts'
 import { evidence, ok, operation, submitInput } from './fixtures/common-journal.ts'
 import { handed, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
+import {
+  askedOf,
+  commitOf,
+  issue,
+  nextCall,
+  takeLoop,
+  type LoopWrite,
+} from './fixtures/loop-writes.ts'
 
 const scenes: SqlScene[] = []
 afterEach(async () => {
@@ -36,57 +43,28 @@ async function scene(name: string) {
   return s
 }
 
-type CommitInput = Parameters<AgentJournal<string>['commit']>[0]
-
 const work = async (s: SqlScene): Promise<WorkSnapshot> =>
   ok(await s.port.readWork(s.sessionAccess))
 
+/** An append of what `change` writes on the record as it reads now; one with no entry of its own asks a call. */
 async function committed(
   s: SqlScene,
   label: string,
-  change: (loaded: Awaited<ReturnType<typeof loadOf>>) => Partial<CommitInput>,
+  change: (loaded: Awaited<ReturnType<typeof loadOf>>) => Partial<LoopWrite>,
 ) {
   const loaded = await loadOf(s)
-  const authority = loaded.executionAttachment
-  if (authority === null) throw new Error('an active attachment is expected')
-  return ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation(label),
-      authority,
-      expected: loaded.revision,
-      checkpoint: loaded.checkpoint,
-      state: { kind: 'advancing' },
-      events: [],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-      ...change(loaded),
-    }),
-  )
+  const written = change(loaded)
+  const write = { append: [askedOf(nextCall(loaded), label)], ...written }
+  return ok(await s.view.loopJournal.appendLoop(await commitOf(s, label, write)))
 }
 
 const loadOf = async (s: SqlScene) =>
-  ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
+  ok(await s.view.loopJournal.loadLoop({ ...s.access, execution: s.execution }))
 
 async function started(s: SqlScene) {
-  const opened = ok(await s.view.journal.open(s.openInput))
+  const opened = ok(await s.view.loopJournal.openLoop(s.openInput))
   ok(await handed(s, String(s.initial.id), opened.receipt.evidence))
-  const loaded = await loadOf(s)
-  const page = ok(
-    await s.view.journal.inputs({
-      ...s.access,
-      execution: s.execution,
-      watermark: loaded.inputWatermark,
-    }),
-  )
-  await committed(s, 'take', () => ({
-    checkpoint: { ...loaded.checkpoint, inputBatch: page.batch },
-    events: [{ kind: 'input-taken', batch: page.batch }],
-  }))
+  await takeLoop(s, 'take')
 }
 
 function modelWait(s: SqlScene) {
@@ -125,7 +103,7 @@ const lookup = (s: SqlScene) => ({
 
 async function interpretation(s: SqlScene, after = '0') {
   const read = await readExecutionInterpretation(
-    { storage: s.storage, tenantDomainLookup: lookup(s) },
+    { storage: { ...s.storage, database: {} }, tenantDomainLookup: lookup(s) },
     { tenant: s.access.tenant, session: s.access.session, execution: s.execution, after },
   )
   if (read.kind !== 'read' || read.execution === null) throw new Error('the execution is not read')
@@ -166,21 +144,9 @@ describe('the kinds of a fact row are the kinds of its normalized consequences',
     }))
     const pending = modelWait(s)
     const modelWaits: Waiting[] = [{ kind: 'producer', pending }]
-    await committed(s, 'model-wait', loaded => ({
-      checkpoint: { ...loaded.checkpoint, calls: [pending] },
-      state: { kind: 'waiting', waits: modelWaits },
-      events: [{ kind: 'waiting', waits: modelWaits }],
-      effects: [
-        {
-          pending,
-          action: pending.action,
-          authority: loaded.executionAttachment ?? (null as never),
-        },
-      ],
-    }))
+    await issue(s, 'model-wait', [pending], { events: [{ kind: 'waiting', waits: modelWaits }] })
     const dependency: Waiting[] = [{ kind: 'dependency', owner: 'test', position: 'p' }]
     await committed(s, 'dependency-wait', () => ({
-      state: { kind: 'waiting', waits: dependency },
       events: [{ kind: 'waiting', waits: dependency }],
     }))
 
@@ -210,7 +176,7 @@ describe('the reverse input directory row of an open names the original attempt'
     const before = await work(s)
     if (before.run.kind !== 'active' || before.run.advance === null)
       throw new Error('an active Run with an advance is expected')
-    ok(await s.view.journal.open(s.openInput))
+    ok(await s.view.loopJournal.openLoop(s.openInput))
     if (s.controls === null) throw new Error('the double storage is expected')
     const rows = s.controls.select('SELECT input, attempt FROM er_admission_attempt_idx').rows
     expect(rows.map(row => row.map(String))).toEqual([
@@ -276,18 +242,7 @@ describe('path P: the interpretation plugin reads the events after its progress 
     }))
     const pending = modelWait(s)
     const modelWaits: Waiting[] = [{ kind: 'producer', pending }]
-    await committed(s, 'model-wait', loaded => ({
-      checkpoint: { ...loaded.checkpoint, calls: [pending] },
-      state: { kind: 'waiting', waits: modelWaits },
-      events: [{ kind: 'waiting', waits: modelWaits }],
-      effects: [
-        {
-          pending,
-          action: pending.action,
-          authority: loaded.executionAttachment ?? (null as never),
-        },
-      ],
-    }))
+    await issue(s, 'model-wait', [pending], { events: [{ kind: 'waiting', waits: modelWaits }] })
     ok(
       await s.view.journal.control({
         ...s.access,
@@ -358,7 +313,7 @@ describe('path P: the interpretation plugin reads the events after its progress 
       events: output.events.filter(fact => fact.sequence !== '2'),
     }))
     const read = await readExecutionInterpretation(
-      { storage: s.storage, tenantDomainLookup: lookup(s) },
+      { storage: { ...s.storage, database: {} }, tenantDomainLookup: lookup(s) },
       { tenant: s.access.tenant, session: s.access.session, execution: s.execution, after: '0' },
     )
     expect(read).toMatchObject({
@@ -385,7 +340,7 @@ describe('path P: the interpretation plugin reads the events after its progress 
   }
   const readOf = (s: SqlScene, after = '0') =>
     readExecutionInterpretation(
-      { storage: s.storage, tenantDomainLookup: lookup(s) },
+      { storage: { ...s.storage, database: {} }, tenantDomainLookup: lookup(s) },
       { tenant: s.access.tenant, session: s.access.session, execution: s.execution, after },
     )
 
@@ -435,7 +390,7 @@ describe('path P: the interpretation plugin reads the events after its progress 
   it('an execution of another session reads as none', async () => {
     const s = await eventful('facts-other-session')
     const read = await readExecutionInterpretation(
-      { storage: s.storage, tenantDomainLookup: lookup(s) },
+      { storage: { ...s.storage, database: {} }, tenantDomainLookup: lookup(s) },
       {
         tenant: s.access.tenant,
         session: 'another-session' as never,
@@ -515,11 +470,10 @@ describe('a wait for many things at once', () => {
       owner: 'test',
       position: `position-${String(index)}`,
     }))
-    await committed(s, 'many-waits', () => ({
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-    }))
-    const loaded = await loadOf(s)
-    expect(loaded.state).toEqual({ kind: 'waiting', waits })
+    await committed(s, 'many-waits', () => ({ events: [{ kind: 'waiting', waits }] }))
+    // A loop execution keeps its waits in its events, not in its state: a fresh reader reads them back whole.
+    const read = { ...s.access, execution: s.execution, after: null, limit: 10 }
+    const page = ok(await s.fresh().journal.output.read(read))
+    expect(page.kind === 'page' && page.events.at(-1)?.body).toEqual({ kind: 'waiting', waits })
   })
 })

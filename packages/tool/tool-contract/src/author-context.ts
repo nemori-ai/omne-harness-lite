@@ -39,6 +39,10 @@ export interface ToolMediaSink {
   put(
     input: Readonly<{ mediaType: string; bytes: Uint8Array }>,
   ): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>
+  /** Makes this call hold a product another owner already stored, instead of handing its bytes again. */
+  hold(
+    input: Readonly<{ ref: ContentReference }>,
+  ): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>
 }
 declare const toolWaitContract: unique symbol
 export type ToolWaitProtocolDefinition<A, K extends 'ask' | 'resource'> = Readonly<{

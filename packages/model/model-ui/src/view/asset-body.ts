@@ -12,7 +12,7 @@ type KeyRow = Readonly<{
     official?: unknown
     editable?: Readonly<{ kind: string; reason?: string }>
   }>
-  write?: Readonly<{ kind: string; notice?: Readonly<{ text: string }> }>
+  write?: Readonly<{ kind: string; notice?: Readonly<{ kind?: string; text: string }> }>
   read?: Readonly<{ kind: string }>
 }>
 type Entry = Readonly<{

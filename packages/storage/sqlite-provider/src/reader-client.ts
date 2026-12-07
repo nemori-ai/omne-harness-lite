@@ -5,6 +5,7 @@ import type {
   ReaderReply,
   ReaderRequest,
 } from './worker/reader-protocol.ts'
+import type { StatementDelta } from './worker/statements.ts'
 import { WorkerExited } from './writer-client.ts'
 
 const READER_EXTENSION = import.meta.url.endsWith('.ts') ? 'ts' : 'js'
@@ -27,10 +28,17 @@ export class ReaderClient {
   private ended = false
   private closeRequested = false
 
-  constructor(env: ReaderEnv, onExit: () => void) {
+  constructor(
+    env: ReaderEnv,
+    onExit: () => void,
+    onStatements: (deltas: readonly StatementDelta[]) => void = () => undefined,
+  ) {
     this.generation = env.generation
     this.worker = new Worker(READER_URL, { workerData: env })
-    this.worker.on('message', (envelope: ReaderEnvelope) => this.receive(envelope))
+    this.worker.on('message', (envelope: ReaderEnvelope) => {
+      if (envelope.statements !== undefined) onStatements(envelope.statements)
+      this.receive(envelope)
+    })
     this.exited = new Promise(resolve => {
       this.worker.on('exit', () => {
         if (this.ended) return

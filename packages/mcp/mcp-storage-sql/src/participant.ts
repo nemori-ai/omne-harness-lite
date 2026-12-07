@@ -56,8 +56,11 @@ const RUN: Record<ScriptName, (port: SqlPort, command: never) => unknown> = {
     saveCatalog(port, input.key, input.revision, input.record)
     return { ok: 'written' }
   },
-  markContinuation(port, input: Readonly<{ tenant: string; checkpoint: string }>) {
-    return { ok: markOnce(port, input.tenant, input.checkpoint) }
+  markContinuation(
+    port,
+    input: Readonly<{ tenant: string; invocation: string; checkpoint: string }>,
+  ) {
+    return { ok: markOnce(port, input.tenant, input.invocation, input.checkpoint) }
   },
   recordTask(port, input: Readonly<{ key: TaskRowCells; account: string; row: Step }>) {
     insertTask(port, input.key, input.account, input.row)

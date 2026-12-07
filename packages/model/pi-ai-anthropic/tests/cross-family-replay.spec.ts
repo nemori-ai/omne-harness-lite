@@ -3,7 +3,7 @@ import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { type Parameter } from '@omne-harness/model-contract'
 import { judgeReplayDeclaration, projectReplay } from '@omne-harness/model-contract/provider'
 import { recordAdoption } from '@omne-harness/pi-ai-transport'
-import { ANTHROPIC_OWNER, type AnthropicRecord } from '@omne-harness/pi-ai-anthropic'
+import type { AnthropicRecord } from '@omne-harness/pi-ai-anthropic'
 import {
   assembledOf,
   bindingOf,
@@ -13,8 +13,8 @@ import {
   fixedRequest,
   message,
   officialProfile,
+  ownerOf,
   prefixBefore,
-  recordNamed,
   resultBlock,
   SOURCE,
   stateBlock,
@@ -25,10 +25,7 @@ import {
   tool,
   type RequestParts,
 } from './support/anthropic.ts'
-
-const SONNET = recordNamed('anthropic/claude-sonnet-5')
-const OPUS_55 = recordNamed('anthropic/claude-opus-5.5')
-const FABLE = recordNamed('anthropic/claude-fable-5.1')
+import { LAB_MESSAGES as LAB, LAB_PREFIX } from './support/lab.ts'
 
 const OPENAI_SCOPE = 'openrouter/openai/gpt-5.6-sol'
 const OPENAI_FORMAT = 'openai-responses-v1'
@@ -90,7 +87,7 @@ async function encoded(record: AnthropicRecord, parts: RequestParts) {
 
 describe('an OpenAI message in an Anthropic request', () => {
   it('leaves the foreign state and thinking out and carries the Anthropic group', async () => {
-    const { request, result } = await encoded(SONNET, { messages: history(SONNET) })
+    const { request, result } = await encoded(LAB, { messages: history(LAB) })
     if (!('ok' in result)) throw new Error(JSON.stringify(result.failure))
     const body: unknown = JSON.parse(writeJsonText(result.ok.body))
     expect(body).toMatchObject({
@@ -123,12 +120,12 @@ describe('an OpenAI message in an Anthropic request', () => {
   })
 
   it('the replay projection of the record names the foreign message in its diagnostics', () => {
-    const request = fixedRequest(SONNET, { messages: history(SONNET) })
+    const request = fixedRequest(LAB, { messages: history(LAB) })
     const declared = judgeReplayDeclaration(
       {
-        provider: SONNET.route.provider,
-        model: SONNET.route.model,
-        replay: SONNET.replay.declaration,
+        provider: LAB.route.provider,
+        model: LAB.route.model,
+        replay: LAB.replay.declaration,
       },
       0,
     )
@@ -136,12 +133,12 @@ describe('an OpenAI message in an Anthropic request', () => {
     const projection = projectReplay({
       messages: request.messages,
       declaration: declared.ok,
-      formats: new Set(SONNET.replay.formats.accepts),
+      formats: new Set(LAB.replay.formats.accepts),
       off: false,
       resent: new Set(),
       system: request.system,
       tools: request.tools,
-      binding: SONNET.replay.binding,
+      binding: LAB.replay.binding,
     })
     const [openai, anthropic] = request.messages.filter(item => item.role === 'assistant')
     expect(projection.treatments).toEqual([
@@ -151,17 +148,17 @@ describe('an OpenAI message in an Anthropic request', () => {
   })
 
   it('a group of another Anthropic model is foreign too: left out with a diagnostic', async () => {
-    const messages = history(SONNET).map((item, index) =>
+    const messages = history(LAB).map((item, index) =>
       index === 3
         ? message(
             'a2',
             'assistant',
             [textBlock('t2', 'claude answer'), stateBlock('s2', CLAUDE_PAYLOAD)],
-            ownReplay(recordNamed('anthropic/claude-opus-5'), [1]),
+            ownReplay(LAB_PREFIX, [1]),
           )
         : item,
     )
-    const { result } = await encoded(SONNET, { messages })
+    const { result } = await encoded(LAB, { messages })
     if (!('ok' in result)) throw new Error(JSON.stringify(result.failure))
     expect(writeJsonText(result.ok.body)).not.toContain('claude-signature')
     expect(result.ok.diagnostics.map(item => item.kind)).toEqual([
@@ -171,23 +168,23 @@ describe('an OpenAI message in an Anthropic request', () => {
   })
 
   it('foreign thinking under the rule adapter has no signed form and is refused', async () => {
-    const { result } = await encoded(SONNET, {
-      messages: history(SONNET),
-      declaration: { ...declarationOf(SONNET), foreignThinking: 'adapter' },
+    const { result } = await encoded(LAB, {
+      messages: history(LAB),
+      declaration: { ...declarationOf(LAB), foreignThinking: 'adapter' },
     })
     expect(result).toEqual({
       failure: {
         kind: 'unsupported',
         field: '/messages/1',
-        adapter: recordAdoption(ANTHROPIC_OWNER, SONNET),
+        adapter: recordAdoption(ownerOf(LAB), LAB),
       },
     })
   })
 
   it('foreign thinking under the rule text goes out as plain text and is metered, without its state', async () => {
-    const { result } = await encoded(SONNET, {
-      messages: history(SONNET),
-      declaration: { ...declarationOf(SONNET), foreignThinking: 'text' },
+    const { result } = await encoded(LAB, {
+      messages: history(LAB),
+      declaration: { ...declarationOf(LAB), foreignThinking: 'text' },
     })
     if (!('ok' in result)) throw new Error(JSON.stringify(result.failure))
     const messages = messagesOf(result.ok.body)
@@ -205,14 +202,14 @@ describe('an OpenAI message in an Anthropic request', () => {
 
 describe('own history', () => {
   it('own thinking without a sealed group is not written, never sent unsigned, and the request goes on', async () => {
-    const { result } = await encoded(SONNET, {
+    const { result } = await encoded(LAB, {
       messages: [
         message('u1', 'user', [textBlock('b1', 'Turn 1.')]),
         message(
           'a1',
           'assistant',
           [thinkingBlock('k1', 'unsigned'), textBlock('t1', 'Answer 1.')],
-          ownReplay(SONNET, []),
+          ownReplay(LAB, []),
         ),
         message('u2', 'user', [textBlock('b2', 'Turn 2.')]),
       ],
@@ -236,7 +233,7 @@ describe('own history', () => {
         type: 'reasoning.text',
       },
     ])
-    const { request, result } = await encoded(SONNET, {
+    const { request, result } = await encoded(LAB, {
       messages: [
         message('u1', 'user', [textBlock('b1', 'Turn 1.')]),
         message(
@@ -248,7 +245,7 @@ describe('own history', () => {
             stateBlock('s1', retired, ['k1']),
           ],
           {
-            replay: { scope: `openrouter/${SONNET.name}`, format: 'anthropic-claude-v1', at: [2] },
+            replay: { scope: `openrouter/${LAB.name}`, format: 'anthropic-claude-v1', at: [2] },
           },
         ),
         message('u2', 'user', [textBlock('b2', 'Turn 2.')]),
@@ -264,7 +261,7 @@ describe('own history', () => {
       {
         kind: 'replay-omitted',
         message: request.messages[1]?.id,
-        scope: `openrouter/${SONNET.name}`,
+        scope: `openrouter/${LAB.name}`,
         format: 'anthropic-claude-v1',
         omittedParts: 1,
         reason: 'format',
@@ -309,9 +306,7 @@ async function planned(record: AnthropicRecord, messages: readonly unknown[]) {
   return outcome.ok
 }
 
-const RECORDS = [OPUS_55, recordNamed('anthropic/claude-opus-5'), SONNET, FABLE].map(
-  record => [record.name, record] as const,
-)
+const RECORDS = [LAB_PREFIX, LAB].map(record => [record.name, record] as const)
 
 describe('a foreign tool turn', () => {
   it.each(
@@ -326,7 +321,7 @@ describe('a foreign tool turn', () => {
       const plan = await planned(record, foreign)
       expect(plan.parameters).toEqual([
         {
-          supplier: recordAdoption(ANTHROPIC_OWNER, record),
+          supplier: recordAdoption(ownerOf(record), record),
           applied: HIGH,
           origin: { kind: 'explicit', requested: HIGH, source: SOURCE },
         },
@@ -357,13 +352,13 @@ describe('a foreign tool turn', () => {
     },
   )
 
-  it('an own continuable last tool turn carries its group on claude-opus-5.5, on the prefix it was produced on', async () => {
-    const unmarked = toolTurn(`openrouter/${OPUS_55.name}`, FORMAT, CLAUDE_PAYLOAD)
-    const prefix = prefixBefore(OPUS_55, { messages: unmarked, tools: [tool('lookup')] }, 1)
-    const own = toolTurn(`openrouter/${OPUS_55.name}`, FORMAT, CLAUDE_PAYLOAD, false, prefix)
-    const plan = await planned(OPUS_55, own)
+  it('an own continuable last tool turn carries its group on a record bound to the prefix, on the prefix it was produced on', async () => {
+    const unmarked = toolTurn(`openrouter/${LAB_PREFIX.name}`, FORMAT, CLAUDE_PAYLOAD)
+    const prefix = prefixBefore(LAB_PREFIX, { messages: unmarked, tools: [tool('lookup')] }, 1)
+    const own = toolTurn(`openrouter/${LAB_PREFIX.name}`, FORMAT, CLAUDE_PAYLOAD, false, prefix)
+    const plan = await planned(LAB_PREFIX, own)
     expect(plan.parameters.map(item => item.applied)).toEqual([HIGH])
-    const { result } = await encoded(OPUS_55, {
+    const { result } = await encoded(LAB_PREFIX, {
       messages: own,
       tools: [tool('lookup')],
       parameters: [HIGH],
@@ -379,9 +374,9 @@ describe('a foreign tool turn', () => {
     expect(result.ok.diagnostics).toEqual([])
   })
 
-  it('the same group without the prefix it was produced on is left out on claude-opus-5.5', async () => {
-    const { request, result } = await encoded(OPUS_55, {
-      messages: toolTurn(`openrouter/${OPUS_55.name}`, FORMAT, CLAUDE_PAYLOAD),
+  it('the same group without the prefix it was produced on is left out on a record bound to the prefix', async () => {
+    const { request, result } = await encoded(LAB_PREFIX, {
+      messages: toolTurn(`openrouter/${LAB_PREFIX.name}`, FORMAT, CLAUDE_PAYLOAD),
       tools: [tool('lookup')],
       parameters: [HIGH],
     })
@@ -391,7 +386,7 @@ describe('a foreign tool turn', () => {
       {
         kind: 'replay-omitted',
         message: request.messages[1]?.id,
-        scope: `openrouter/${OPUS_55.name}`,
+        scope: `openrouter/${LAB_PREFIX.name}`,
         format: FORMAT,
         omittedParts: 1,
         reason: 'no-prefix',

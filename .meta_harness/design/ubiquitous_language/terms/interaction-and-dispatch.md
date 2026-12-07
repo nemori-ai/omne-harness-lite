@@ -28,9 +28,9 @@
 > assembled, who may withdraw the dispatched work, when the dispatching action ends, and
 > whether a person attends the session it creates.
 
-- **控制边界**：派发者可显式撤回 spawn／delegate 的工作；父 Run 停止不自动停止子会话执行，报告结束派发而不决定子 Run 终态。
+- **控制边界**：派发者可显式撤回 spawn／delegate 的工作；父 Run 停止不自动停止子会话执行，报告结束派发而不决定子 Run 终态。只有[承载会话](#ul-carrier-session--承载会话--carrier-session)例外：它那一轮被取消时，它派出去的、还在跑的节点一并停下。
 - **形态**：过程
-- **出处**：[元能力：派发有三种模式](../../product/meta-capabilities/design.md#三种派发模式)（rev 23）
+- **出处**：[元能力：派发有三种模式](../../product/meta-capabilities/design.md#三种派发模式)（rev 25）
 - **注意 ①**：**两处分水岭，各自只有一条。**`spawn` 与 `delegate` 只差
   「**它带着什么开始干活**」——**一个带副本加交代，一个只带交代**；
   `spawn`/`delegate` 与 `handoff` 只差
@@ -41,8 +41,9 @@
 - **注意 ④**：**「是不是独立主会话」这条分水岭还有另一个侧面——谁产生[子 agent](#ul-subagent--子-agent--subagent)。**
   `spawn`/`delegate` 产生，`handoff` 不产生。**这不是第六个维度**，两者在三种模式上取值一一对应
 - **注意 ⑥**：**三种方式是一个命令的参数**：工具 `Agents` 只有一个 `dispatch` 命令，方式写在 `mode` 里。**跟谁能[通信](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)不是派发的维度**——同租户未归档的会话之间都通
-- **注意 ⑦**：**派发可以嵌套，深度至多 2**：主会话是第 0 层，第 2 层的会话不能再 `spawn` 或 `delegate`；`handoff` 出的主会话从第 0 层算起
+- **注意 ⑦**：**派发可以嵌套，深度至多 3**：主会话是第 0 层，第 3 层的会话不能再 `spawn` 或 `delegate`；`handoff` 出的主会话从第 0 层算起
 - **注意 ⑧**：每次派发留下一条[派发记录](#ul-dispatch-record--派发记录--dispatch-record)，那才是有身份的东西
+- **注意 ⑨**：三种方式都可以再指名一个[环定义](capabilities-and-composition.md#ul-loop-definition--环定义--loop-definition)；不指名时建出的会话用那份 Agent 定义缺省的环
 - **注意 ⑤**：**`spawn` 的子会话是从派发者的会话[分叉](agent-runtime-loop.md#ul-session-fork--会话分叉--session-fork)出来的**
   （[三种派发模式](../../product/meta-capabilities/design.md#三种派发模式)，rev 15）——
   分叉点之前的对话两边按引用共享，**不复制**；**派发之后父这边发生的事，子看不见**
@@ -62,7 +63,7 @@
 
 - **形态**：属性
 - **出处**：[元能力：三种派发模式](../../product/meta-capabilities/design.md#三种派发模式) ·
-  [元能力：一次报告与后续消息](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 23）
+  [元能力：一次报告与后续消息](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 25）
 - **别混 ①**：与「**派发出去的 agent**」不是一回事——**后者含 `handoff`，它不含**。
   [agent 间通信](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)对两者一视同仁
 - **别混 ②**：**与 [agent 类型](capabilities-and-composition.md#ul-agent-type--agent-类型--agent-type)不是一回事**——
@@ -93,7 +94,7 @@
 
 - **归档边界**：接收会话归档期间拒绝新的消息，告知发送方；既有执行的迟到结果和账不丢失，也不作为新任务入队。
 - **形态**：规则
-- **出处**：[元能力：双向通信与消息失败](../../product/meta-capabilities/design.md#双向通信与消息失败)（rev 23）
+- **出处**：[元能力：双向通信与消息失败](../../product/meta-capabilities/design.md#双向通信与消息失败)（rev 25）
 - **注意 ①**：**「没有归档」就是通路存在的条件**——一个会话已被归档的 agent，不是「暂时联系不上」，是这条通路不存在了。
   **没有删除会话的概念，也就没有「会话结束」这回事**
 - **注意 ②**：**发不出去时要说清是哪一条不满足**：对方不存在或不在本租户（两者答同一句）、对方已归档、发给了自己、此刻不许。
@@ -121,7 +122,7 @@
 > **a report comes once**, messages any number of times.
 
 - **形态**：对象
-- **出处**：[元能力：报告与消息是两样东西](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 23）
+- **出处**：[元能力：报告与消息是两样东西](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 25）
 - **⚠️ 它终结的是这次派发，不是那个会话。**[子 agent](#ul-subagent--子-agent--subagent) 交回报告之后，
   它的会话不会因此归档，也不据此认定子 Run 终态；后续消息仍须满足[当前通信准入](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)。
   **不点破这一条，就会被做成「报告一到就把那个会话收掉」——而且不报错**
@@ -145,11 +146,46 @@
 > dispatching tool call.**
 
 - **形态**：对象
-- **出处**：[元能力：Agents 派发与通信](../../product/meta-capabilities/design.md#agents-派发与通信)（rev 23）
+- **出处**：[元能力：Agents 派发与通信](../../product/meta-capabilities/design.md#agents-派发与通信)（rev 25）
 - **身份靠什么**：受理时定下的派发标识；建出的会话的身份由它派生，所以重做认回同一个会话
 - **怎么生怎么灭**：受理即生；`spawn`、`delegate` 以报告成立、失败或撤回了结，`handoff` 以会话建成或建不成了结。了结之后仍读得到
 - **别混 ①**：**不是[子会话](agent-runtime-loop.md#ul-child-session--子会话--child-session)**。派发了结了，那个会话照旧在
 - **别混 ②**：**不是派发者那次工具调用**。调用被取消、被插队，记录与会话都不变
+
+### UL-dynamic-workflow · 动态工作流 · Dynamic Workflow
+
+> **中**：**agent 把一件铺得开的活编排成一张[环图](agent-runtime-loop.md#ul-loop-graph--环图--loop-graph)，一次交出去，在后台跑完，结局回到这段对话。**
+> 图里排的是派出去的 agent、单独的模型调用与工具调用。它问不到人；人和发起它的 agent 都能中断它。
+>
+> **EN**: **An agent arranges a piece of wide work as a loop graph, hands it over in one call,
+> lets it run to the end in the background, and gets the outcome back in the conversation.**
+> The graph arranges dispatched agents, standalone model calls and tool calls. It cannot ask a
+> person; both a person and the launching agent can interrupt it.
+
+- **形态**：过程
+- **出处**：[元能力：DynamicWorkflow 动态工作流](../../product/meta-capabilities/design.md#dynamicworkflow-动态工作流)（rev 25）；负责人 2026-12-02
+- **别混 ①**：**不是这个会话换上的环**——发起它的会话照旧用自己的环
+- **别混 ②**：**不是 Code 的程序**——程序编排工具调用，前台一口气跑完；动态工作流还能派 agent，在后台跑，进程丢了接着走
+- **注意 ①**：每一次留下一个[承载会话](#ul-carrier-session--承载会话--carrier-session)与一条[派发记录](#ul-dispatch-record--派发记录--dispatch-record)，那两样才是有身份的东西
+- **注意 ②**：跑通的图可以发布成[工作流定义](capabilities-and-composition.md#ul-workflow-definition--工作流定义--workflow-definition)，之后按名字发起
+
+### UL-carrier-session · 承载会话 · Carrier Session
+
+> **中**：**承载一次[动态工作流](#ul-dynamic-workflow--动态工作流--dynamic-workflow)的那个[子会话](agent-runtime-loop.md#ul-child-session--子会话--child-session)。**
+> 它[无人值守](agent-runtime-loop.md#ul-session-attendance--会话值守--session-attendance)，只收一份输入，只跑一次；
+> 它起初选的环就是交来的那张图；它的[收口处置](agent-runtime-loop.md#ul-closing-disposition--收口处置--closing-disposition)是「撤回」。
+> 人可以点进去看这张图、每个节点的交代与结局。
+>
+> **EN**: **The child session that carries one dynamic workflow.** It is unattended, takes one
+> input and runs once; the loop it starts with is the graph that was handed over; its closing
+> disposition is "withdraw". A person can open it and see the graph and what each node was
+> told and returned.
+
+- **形态**：变体（父：[子会话](agent-runtime-loop.md#ul-child-session--子会话--child-session)）
+- **出处**：[元能力：谁在跑它，人怎样看](../../product/meta-capabilities/design.md#谁在跑它人怎样看)（rev 25）；负责人 2026-12-02
+- **别混**：**不是 agent 节点的子会话**——图里一个派 agent 的节点另有它自己的子会话，在承载会话的下一层
+- **注意 ①**：它在会话树里占一层
+- **注意 ②**：它的那一轮被取消时，它派出去的、还在跑的节点一并停下。别的会话被取消时不替子会话取消
 
 ## 跟人
 
@@ -334,7 +370,7 @@
 > own**. **Several questions may be asked at once.**
 
 - **形态**：过程
-- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 23）
+- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 25）
 - **别混**：与系统发起的放行卡片**问的不是一类事**——
   **问询要的是信息或选择，答复交回 agent 接着想；放行卡片问的是许不许，答复交授权的拥有者，不经 agent**。
   agent 不拿问询向人要授权：人在问询里答的话不产生任何许可
@@ -356,7 +392,7 @@
 > is needed the system raises the release card.
 
 - **形态**：过程
-- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 23）
+- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 25）
 - **别混**：agent 主动问人的只有[问询](#ul-inquiry--问询--inquiry)，它不产生许可
 
 ### UL-session-authorization-context · 会话授权上下文 · Session Authorization Context
@@ -374,7 +410,7 @@
 > the session's run mode.
 
 - **形态**：对象
-- **出处**：[元能力：会话授权上下文](../../product/meta-capabilities/design.md#会话授权上下文)（rev 23）
+- **出处**：[元能力：会话授权上下文](../../product/meta-capabilities/design.md#会话授权上下文)（rev 25）
 - **注意 ①**：**流水里的每一笔是一次[授权表达](#ul-authorization-expression--授权表达--authorization-expression)**，
   **三个维度**——**来源**（结构化：界面上对着条目操作 / **语义化：用嘴说**）、
   **方向**（给出 / 撤回）、**作用域**（这一次 / 本会话 / **全局，即本租户下未来所有会话**）。
@@ -415,7 +451,7 @@
 > that the setting is effective.
 
 - **形态**：对象
-- **出处**：[元能力：一笔授权表达有三个维度](../../product/meta-capabilities/design.md#会话授权上下文)（rev 23）
+- **出处**：[元能力：一笔授权表达有三个维度](../../product/meta-capabilities/design.md#会话授权上下文)（rev 25）
 - **别混**：**不是[会话授权上下文](#ul-session-authorization-context--会话授权上下文--session-authorization-context)**——
   那是流水**整份**，这是流水里的**一笔**
 - **注意 ①**：**撤回也是一笔**——**不是把先前那笔擦掉**，是往后再记一笔
@@ -442,7 +478,7 @@
 > and no other domain copies it.
 
 - **形态**：属性
-- **出处**：[元能力：动作放行与环境准入](../../product/meta-capabilities/design.md#动作放行与环境准入)（rev 23）
+- **出处**：[元能力：动作放行与环境准入](../../product/meta-capabilities/design.md#动作放行与环境准入)（rev 25）
 - **别混**：**不是[放行详情](#ul-release-detail--放行详情--release-detail)**——
   放行详情讲这次调用要做什么，写给人看；授权引用讲这次放行凭什么，记在放行判断的记录里
 - **别混**：**不是一次工具调用的引用**——调用引用点名一次调用，授权引用点名一份授权；
@@ -495,7 +531,7 @@
 > but it does not become an input.
 
 - **形态**：属性
-- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 13）
+- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 15）
 - **别混**：**它不是工具结果的交付。**交付是 Tool 把结果推给受理时冻结的消费位置，有没有这项资格都照推；
   这项资格只管结局能不能再进会话，成为一条输入
 - **注意 ①**：裸写「投递资格」只在讲后台结局的一段里作数；跨 topic 引用写正式名
@@ -514,7 +550,7 @@
 > of a call that was stopped by itself.
 
 - **形态**：变体（父：[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)）
-- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 13）
+- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 15）
 - **别混**：**它不是被留存的结局。**被留存的结局不成为输入，模型读不到；不叫醒的输入是输入，模型在下一次承接时读到
 - **注意**：一条输入叫不叫醒由它的[输入来源](#ul-input-source--输入来源--input-source)决定，在受理时定下，之后不改
 
@@ -536,7 +572,7 @@
 > permission; whether a submission to one session is allowed is checked at every intake.
 
 - **形态**：对象
-- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 13）
+- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 15）
 - **别混 ①**：不是[来源标记](record-and-context.md#ul-source-tag--来源标记--source-tag)。来源标记是一条输入身上记着的那个值；输入来源是登记的那份声明，标记的值取自它的名字
 - **别混 ②**：不是[通知来源](#ul-notification-source--通知来源--notification-source)。通知来源向通知登记，说的是谁在发事件；输入来源向会话登记，说的是谁在送输入
 - **注意**：身份是它的名字，`<领域>.<名字>`。同名的第二份登记失败，不覆盖
@@ -553,7 +589,7 @@
 > session is not it.
 
 - **形态**：视图
-- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 13）
+- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 15）
 - **别混**：不是提交的结局。结局答「这一次送，会话接下了没有」；去向答「接下之后它怎样了」
 
 
@@ -569,7 +605,7 @@
 > search was complete: when it could not finish, the answer says so and does not say there is none.
 
 - **形态**：过程
-- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 13）
+- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 15）
 - **别混**：不是搜会话。搜会话按标题找会话；搜历史按消息里的字找到具体的那句话
 
 
@@ -583,7 +619,7 @@
 > message is a hit is decided by the original text in the session log.
 
 - **形态**：视图
-- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 13）
+- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 15）
 - **别混**：不是会话日志。它不保存任何别处没有的事实
 
 
@@ -600,7 +636,7 @@
 > identity of the call and has no meaning outside this session.
 
 - **形态**：属性
-- **出处**：[工具执行「前台和后台是等待与交付方式」](../../product/tool-execution/design.md#前台和后台是等待与交付方式)（rev 15）
+- **出处**：[工具执行「前台和后台是等待与交付方式」](../../product/tool-execution/design.md#前台和后台是等待与交付方式)（rev 16）
 - **别混**：**它不是调用引用。**调用引用是 Tool 认得的身份，跨会话有效；短号只在一个会话里指认一项
 
 ### UL-inbound-target · 投递目标 · Inbound Target
@@ -731,7 +767,7 @@
 - **出处**：[PF-016 §4 交付面](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-016-cli-tui-delivery-surface/design.md#交付面) ·
   [§5.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-016-cli-tui-delivery-surface/design.md#53-屏上的每一条都指得回日志里的一条) ·
   [§5.4](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-016-cli-tui-delivery-surface/design.md#54-人做的每一件事走的都是已有的路)（rev 13） ·
-  [桌面应用「产品需求描述」](../../product/desktop-application/design.md#产品需求描述)（rev 15）
+  [桌面应用「产品需求描述」](../../product/desktop-application/design.md#产品需求描述)（rev 19）
 - **⚠️ 别混**：**不是[会话据点](grounding-and-isolation.md#ul-session-base--会话据点--session-base)。**
   据点是这些会话事实**所在的那一处**，交付面**什么都不持有**；
   同一处据点上**可以同时开着好几处**在用它
@@ -883,7 +919,7 @@
 > at and what the agent changes are named by this name.
 
 - **形态**：位置
-- **出处**：[桌面应用：开发模式](../../product/desktop-application/design.md#开发模式)（rev 15）
+- **出处**：[桌面应用：开发模式](../../product/desktop-application/design.md#开发模式)（rev 19）
 - **别混**：不是[界面插入位置](#ul-ui-slot--界面插入位置--ui-slot)。界面插入位置是界面模块往里放东西的地方；界面部位是画出来、能被指认的东西。
 - **注意**：屏幕上的一处是它此刻的一个实例，没有名字，也没有跨时间的身份。一个没有声明名字的页面元素不是界面部位。
 
@@ -900,7 +936,7 @@
 > It has no effect: the page the person is looking at, the focus, the text in the input and the choices kept on the device do not change. With no client connected, the answer is that no client is there.
 
 - **形态**：过程
-- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)、[开发模式](../../product/desktop-application/design.md#开发模式)（rev 15）
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)、[开发模式](../../product/desktop-application/design.md#开发模式)（rev 19）
 - **别混**：不是执行环境的屏幕截取（那是服务端那台机器的屏幕）；「此刻」只看人用的那扇窗，不看整块屏幕；不是[界面开发模式](#ul-ui-developer-mode--界面开发模式--ui-developer-mode)里人的选取，也不在人的屏幕上标东西。
 
 ---
@@ -916,7 +952,7 @@
 > behaves as if the switch did not exist.
 
 - **形态**：状态
-- **出处**：[桌面应用：开发模式](../../product/desktop-application/design.md#开发模式)（rev 15）
+- **出处**：[桌面应用：开发模式](../../product/desktop-application/design.md#开发模式)（rev 19）
 - **别混**：不是应用的开发构建，也不是给开发者调试用的检查器。它是给使用者的。
 
 ---
@@ -931,7 +967,7 @@
 > kind it is, and what it draws. It does not change after the input is accepted.
 
 - **形态**：属性
-- **出处**：[桌面应用：开发模式](../../product/desktop-application/design.md#开发模式)（rev 15）
+- **出处**：[桌面应用：开发模式](../../product/desktop-application/design.md#开发模式)（rev 19）
 - **别混**：不是人写的字里的引用。它和人写的字分开，标题与搜索不含它。
 - **注意**：它是选中那一刻的记录。之后界面变了，它不变。还没随消息发出去的那一份只在交付面里，不是输入的一部分。
 
@@ -950,7 +986,7 @@
 > settings of an asset here, not in the Settings part.
 
 - **形态**：位置
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 15）
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 19）
 - **别混**：不是「设置」那一部分：设置只放不属于任何一份资产的设置项。
   不是[界面插入位置](#ul-ui-slot--界面插入位置--ui-slot)：它是资产的界面模块放进外壳「页面」这个位置里的一项。
 
@@ -960,19 +996,19 @@
 
 > **中**：**一类资产在[资产页](#ul-asset-page--资产页--asset-page)里自己的那一页。**
 > 它由这一类资产的[界面模块](#ul-ui-module--界面模块--ui-module)带来，画什么、怎样排由这一类自己定。
-> 这一类没有带来时用通用的页面：列出这个租户这一类正持有的资产，点开一份看它的[资产简介](capabilities-and-composition.md#ul-asset-summary--资产简介--asset-summary)、内容与设置项，并在这里新建、禁用、启用、移除；一份 plugin 带来的这一类条目也列在这里，标着来自哪份 plugin，只能看，回到那份 plugin 的页去改。同一类至多一页。简称类别页面。
+> 这一类没有带来时用通用的页面：列出这个租户这一类正持有的资产，点开一份看它的[资产简介](capabilities-and-composition.md#ul-asset-summary--资产简介--asset-summary)、内容与设置项，这一类给[资产全貌](capabilities-and-composition.md#ul-asset-portrait--资产全貌--asset-portrait)时还看它的全貌，并在这里新建、禁用、启用、移除；一份 plugin 带来的这一类条目也列在这里，标着来自哪份 plugin，只能看，回到那份 plugin 的页去改。同一类至多一页。简称类别页面。
 >
 > **EN**: **The page that one asset category has inside the asset page.** The UI module of that
 > category brings the page, and the category decides what the page shows and how. When the
 > category brings no page, a general page is used. The general page lists the assets of that
 > category that the tenant holds. A person opens one asset to see its asset summary, its content
-> and its setting entries, and creates, disables, enables and removes assets there. The entries of
+> and its setting entries, and its asset portrait when the category gives one, and creates, disables, enables and removes assets there. The entries of
 > that category that a plugin brought are listed there too, marked with the plugin they came from;
 > they can only be looked at, and are changed on the page of that plugin. One category has at most
 > one page.
 
 - **形态**：视图
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 15）
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 19）
 - **别混**：不是资产本身，也不存任何事实：页面上的每个值取自服务端此刻的答复。
   有没有这一页只说明这次部署装没装这一类的界面，不说明这个人许不许用这一类资产。
 - **注意**：它是放进资产页的[拓展点](architecture-core-and-extension.md#ul-extension-point--拓展点--extension-point)的一项[拓展贡献](architecture-core-and-extension.md#ul-extension-contribution--拓展贡献--extension-contribution)。
@@ -1022,7 +1058,7 @@
 > stands for and what it shows of the work stay the same.
 
 - **形态**：视图
-- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 15）
+- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 19）
 - **别混**：不是图标、头像或产品标志。不是 agent 本身：形只是 agent 在桌面应用里的样子，不带 agent 的任何事实。
   在桌面上的形不是另一个东西：它离开的座位空着，回去时还是坐那个座位。
 
@@ -1045,7 +1081,7 @@
 > the figure left shows nothing.
 
 - **形态**：位置
-- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形) · [「两面与翻面」](../../product/desktop-application/design.md#两面与翻面)（rev 15） ·
+- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形) · [「两面与翻面」](../../product/desktop-application/design.md#两面与翻面)（rev 19） ·
   [画布「应用的两面」](../../product/canvas/design.md#应用的两面)（rev 2）
 - **别混 ①**：不是[界面插入位置](#ul-ui-slot--界面插入位置--ui-slot)：插入位置里放的是界面模块的一项；座位上只坐形。
 - **别混 ②**：画布中间的座位不叫家。家只指正面侧栏左上角的那一个座位。
@@ -1066,7 +1102,7 @@
 > and has no result.
 
 - **形态**：位置
-- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 15）
+- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 19）
 - **别混**：不是[资产治理口](#ul-asset-governance-port--资产治理口--asset-governance-port)：那个口让宿主的事实与操作流向贡献方；形口让贡献方的数据流向外壳。
   报了一条不表示人看到了。
 - **注意**：它是[宿主交给贡献方的口](../../../../docs/architecture/cross-cutting-concepts.md#宿主交给贡献方的口)的一个，宿主是界面外壳。
@@ -1085,7 +1121,7 @@
 > Unresolved notifications and told notes do not count.
 
 - **形态**：视图
-- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 15）
+- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 19）
 - **别混**：不是通知的未了结条数：那个数不要人回答，界面上用中性的样子显示。
 
 ---
@@ -1103,7 +1139,7 @@
 > two sentences, light for a large block of content.
 
 - **形态**：视图
-- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 15）
+- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 19）
 - **别混**：应用自己的菜单、下拉、提示、确认与常驻在版面里的东西都不是墨框，它们用应用的平样式。
 
 ---
@@ -1125,7 +1161,7 @@
 > told note written does not mean that the person saw it, and closing the window removes it.
 
 - **形态**：视图
-- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 15）
+- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 19）
 - **别混**：不是[通知](#ul-notification--通知--notification)：通知在收件箱里有记录，告知笺只是一次提醒的样子。
 
 ---
@@ -1145,7 +1181,7 @@
 > page. Its default look is the ink motes, and a plugin can replace the look.
 
 - **形态**：视图
-- **出处**：[桌面应用「随身入口」](../../product/desktop-application/design.md#随身入口)（rev 15）
+- **出处**：[桌面应用「随身入口」](../../product/desktop-application/design.md#随身入口)（rev 19）
 - **别混**：不是 [Agent 形](#ul-agent-figure--agent-形--agent-figure)：形是 agent 本身，屏幕上只有一个；随身入口是人对 agent 说话的地方，不坐[形座位](#ul-figure-seat--形座位--figure-seat)，不写[待答数](#ul-awaiting-answer-count--待答数--awaiting-answer-count)。
 
 ---
@@ -1163,7 +1199,7 @@
 > While it is dragged, one dab stays.
 
 - **形态**：视图
-- **出处**：[桌面应用「随身入口」](../../product/desktop-application/design.md#随身入口)（rev 15）
+- **出处**：[桌面应用「随身入口」](../../product/desktop-application/design.md#随身入口)（rev 19）
 - **别混**：不是 [Agent 形](#ul-agent-figure--agent-形--agent-figure)：没有那一笔圆，不算进「屏幕上只有一个形」。不是活动标记：活动标记说某一处在加载，墨点说这里可以对 agent 说话。
 
 ---
@@ -1184,10 +1220,32 @@
 > returns to its seat.
 
 - **形态**：位置
-- **出处**：[桌面应用「把形拿出窗口」](../../product/desktop-application/design.md#把形拿出窗口)（rev 15）
+- **出处**：[桌面应用「把形拿出窗口」](../../product/desktop-application/design.md#把形拿出窗口)（rev 19）
 - **别混 ①**：不是[界面插入位置](#ul-ui-slot--界面插入位置--ui-slot)：界面模块不能往它里面放东西。皮肤与 plugin 改的样子到得了它，那是外壳把同一份样子交给了它。
 - **别混 ②**：不是[应用的面](#ul-application-face--应用的面--application-face)，也不是[画布](#ul-canvas--画布--canvas)。两面都在应用的窗口里。
 - **别混 ③**：不是截图时盖住屏幕的遮罩。遮罩只在人框选的那一会儿在，接走整块屏的指针。
+
+---
+
+### UL-desktop-widget · 桌面小组件 · Desktop Widget
+
+> **中**：**一份 [plugin](capabilities-and-composition.md#ul-plugin--插件--plugin) 放在桌面上的一块常驻小窗口**：它在所有窗口之上，标题栏由应用画并写明来自哪份 plugin，里面画的是这份 plugin 给的画法，数据与操作经服务端。
+> 一块小组件由放它的 plugin 与它的名字认出；只有持有这份 plugin 的租户看得到。plugin 放上它，它就有了；plugin 撤下它、被禁用或移除，它就没了。
+> 一台设备上的那块窗口是它在这台设备上的样子：在哪、贴没贴边、被人关没关掉，只记在这台设备上，不是它的事实。人关掉那块窗口，小组件仍在。
+>
+> **EN**: **A small window that stays on the desktop and that a plugin puts there.** It is above all
+> windows. The application draws its title bar, and the title bar shows which plugin it comes from.
+> Inside, it shows the drawing that the plugin gives. Its data and operations go through the server.
+> The plugin and the widget name identify one widget. Only the tenant that holds the plugin sees it.
+> It exists while the plugin puts it. It stops when the plugin removes it, or when a person disables
+> or removes the plugin. The window on one device is how the widget shows on that device. Its
+> position, its edge, and whether a person closed it are kept only on that device. They are not facts
+> of the widget. When a person closes the window, the widget still exists.
+
+- **形态**：对象
+- **出处**：[桌面应用「桌面小组件」](../../product/desktop-application/design.md#桌面小组件)（rev 19）
+- **别混 ①**：不是[桌面层](#ul-desk-layer--桌面层--desk-layer)：桌面层只画被拿出窗口的形，界面模块与 plugin 放不进东西；小组件是 plugin 放的。
+- **别混 ②**：不是 macOS 系统的小组件中心里的小组件：那些由系统画，不运行应用的代码。
 
 ---
 
@@ -1210,7 +1268,7 @@
 > stays in front.
 
 - **形态**：视图
-- **出处**：[桌面应用「随身入口」](../../product/desktop-application/design.md#随身入口)（rev 15）
+- **出处**：[桌面应用「随身入口」](../../product/desktop-application/design.md#随身入口)（rev 19）
 - **别混 ①**：不是[告知笺](#ul-told-note--告知笺--told-note)。告知笺是界面告诉人一件事；说话笺是人对 agent 说话。
 - **别混 ②**：不是随身入口。随身入口是窗口里人按的那一处，一直在窗口里；说话笺是写出来的那张笺。在桌面上，笺由形写出，不由随身入口写出。
 
@@ -1229,7 +1287,7 @@
 > next to it gives the application name and the window title.
 
 - **形态**：视图
-- **出处**：[桌面应用「把形拿出窗口」](../../product/desktop-application/design.md#把形拿出窗口)（rev 15）
+- **出处**：[桌面应用「把形拿出窗口」](../../product/desktop-application/design.md#把形拿出窗口)（rev 19）
 - **别混 ①**：不是[界面选择](#ul-ui-selection--界面选择--ui-selection)。界面选择选的是应用自己界面上的部位；观测框围的是别的应用的窗口。
 - **别混 ②**：不是 agent 自己看屏幕。读是人松手的那一下做的，图由人发给自己的会话。
 
@@ -1246,7 +1304,7 @@
 > that the person chose is a look-and-feel preference.
 
 - **形态**：属性
-- **出处**：[桌面应用「观感」](../../product/desktop-application/design.md#观感)（rev 15）
+- **出处**：[桌面应用「观感」](../../product/desktop-application/design.md#观感)（rev 19）
 - **别混**：不是窗口或浏览器的缩放：那会把整页当一张图放大，形与版式的规则都不再成立。
 
 ---
@@ -1267,7 +1325,7 @@
 > the front face. Before sign-in there is no face, only the sign-in gate.
 
 - **形态**：位置
-- **出处**：[桌面应用「产品需求描述」](../../product/desktop-application/design.md#产品需求描述) · [「两面与翻面」](../../product/desktop-application/design.md#两面与翻面)（rev 15） ·
+- **出处**：[桌面应用「产品需求描述」](../../product/desktop-application/design.md#产品需求描述) · [「两面与翻面」](../../product/desktop-application/design.md#两面与翻面)（rev 19） ·
   [画布「应用的两面」](../../product/canvas/design.md#应用的两面)（rev 2）
 - **别混 ①**：不是[交付面](#ul-delivery-surface--交付面--delivery-surface)。交付面是桌面应用、命令行应用这一类东西本身；应用的面是桌面应用窗口里的一面。
 - **别混 ②**：不是[共用界面件](../../../../packages/frontend/SPEC.md#纸的面)里的「纸面」。纸面是一张可以平移、缩放的纸，画布用它画出反面上的那张纸。
@@ -1376,7 +1434,7 @@
 > **EN**: One entry in one recipient's inbox. It is the record that an accepted notification event left for that recipient. It carries the level, cause and note that were fixed when the event was accepted, and the marks that the recipient put on it. One send leaves at most one notification for one recipient.
 
 - **形态**：对象
-- **出处**：[通知：几样东西分别成立](../../product/notifications/design.md#model)（rev 7）
+- **出处**：[通知：几样东西分别成立](../../product/notifications/design.md#model)（rev 8）
 - **别混**：不是会话规格里指「提交之后的唤醒」的那个通知；不是运行时 context 给模型的变化提醒；不是[复制通知](circulation-and-entitlement.md#ul-copy-notice--复制通知--copy-notice)。
 - **注意**：它在收件箱里就是已送达。往界面、会话或外面推的结果不改这一点。
 
@@ -1388,9 +1446,9 @@
 > **EN**: Something that produces notification events and is registered with the notification domain. It declares its name and a set of notification event types. The registration is a fact of the deployment. It is not per tenant, and it gives no principal the right to send.
 
 - **形态**：对象
-- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 7）
+- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 8）
 - **别混**：不是会话的输入来源。输入来源说一条输入是谁送进会话的；通知来源说一件事是哪里发生的。
-- **注意**：系统里的领域、agent、通知自己都可以是通知来源。[连接件](capabilities-and-composition.md#ul-connector--连接件--connector)恢复之后也是一种。
+- **注意**：系统里的领域、agent、通知自己都可以是通知来源；MCP 接入点（经适配）与 Plugin 带来的也是。[连接件](capabilities-and-composition.md#ul-connector--连接件--connector)不恢复。
 
 
 ### UL-notification-event-type · 通知事件类型 · Notification Event Type
@@ -1400,18 +1458,18 @@
 > **EN**: One kind of occurrence that a notification source declares. There are two kinds. A one-off event is sent by the source. A standing item is published by the source as runtime data and is never sent. The declaration says which recipient kinds can subscribe, whether a recipient can be named, the default level for each recipient kind, and whether the content comes from outside the system.
 
 - **形态**：属性
-- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 7）
+- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 8）
 - **别混**：[连接件事件类型](capabilities-and-composition.md#ul-connector-event-type--连接件事件类型--connector-event-type)是连接件这一种来源的事件类型。
 
 
 ### UL-notification-event · 通知事件 · Notification Event
 
-> **中**：一个通知来源交来的一次性事件的一次发生。它的身份是租户、来源与来源给的事件标识；同一个身份再交一次得到原来的结果。它带事件类型、它关于来源里的哪个对象、时刻与内容。
+> **中**：一个通知来源交来的一次性事件的一次发生。它的身份是租户、来源与来源给的事件标识；同一个身份再交一次得到原来的结果。它带事件类型、它关于来源里的哪一样或哪几样对象、时刻与内容。
 >
-> **EN**: One occurrence of a one-off event that a notification source hands over. Its identity is the tenant, the source and the event id that the source gives. A second send with the same identity returns the first result. It carries the event type, the subject in the source that it is about, the time and the content.
+> **EN**: One occurrence of a one-off event that a notification source hands over. Its identity is the tenant, the source and the event id that the source gives. A second send with the same identity returns the first result. It carries the event type, the subject or subjects in the source that it is about, the time and the content.
 
 - **形态**：对象
-- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 7）
+- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 8）
 - **别混**：不是内核总线上的事件，也不是会话日志里发生的事。「事件」裸用不是术语，见[冲突 C-11](../conflicts.md)。
 
 
@@ -1422,7 +1480,7 @@
 > **EN**: Something on a notification source's side that is still open and needs the recipient, for example a card that waits for a decision or a blocked schedule. Only the source decides whether it is open or closed. The source publishes the items that are open now. The notification domain reads them to remind the recipient and does not store them.
 
 - **形态**：视图
-- **出处**：[通知：还开着的事](../../product/notifications/design.md#j-no08)（rev 7）
+- **出处**：[通知：还开着的事](../../product/notifications/design.md#j-no08)（rev 8）
 - **别混**：不是[通知](#ul-notification--通知--notification)。它不进收件箱，收件人不能划掉它；了结它要在来源那里把事办了。
 
 
@@ -1433,8 +1491,8 @@
 > **EN**: The party that notifications are given to. There are two kinds: a person, which is the tenant itself, or an entrusted agent. To the notification domain an entrusted agent is an opaque reference that only the delivery channel able to reach it understands. A recipient exists within one tenant.
 
 - **形态**：对象
-- **出处**：[通知：agent 订阅一类事件](../../product/notifications/design.md#j-no05)（rev 7）
-- **注意**：两种收件人用同一套通知订阅、收件箱、强度与节拍。
+- **出处**：[通知：agent 订阅一类事件](../../product/notifications/design.md#j-no05)（rev 8）
+- **注意**：两种收件人用同一套通知订阅、收件箱、强度与注意力策略。
 
 
 ### UL-notification-inbox · 收件箱 · Notification Inbox
@@ -1444,30 +1502,30 @@
 > **EN**: All notifications of one notification recipient. For a person, the inbox is the "new" section of the panel in the interface.
 
 - **形态**：视图
-- **出处**：[通知：回来之后，在一个面板上看和处置](../../product/notifications/design.md#j-no02)（rev 7）
+- **出处**：[通知：回来之后，在一个面板上看和处置](../../product/notifications/design.md#j-no02)（rev 8）
 - **别混**：不是人工介入规格里「原等待的答复箱」，见冲突 C-88。
 
 
 ### UL-notification-subscription · 通知订阅 · Notification Subscription
 
-> **中**：一个通知收件人对一类通知事件、在一个范围里的选择：不收、弱或强。它还带一句备注、一个期限，以及它的创建者：user、agent 或 system，agent 时带它所在的会话与那一次工具调用。范围是全部、对象等于某个引用，或对象以某一段开头；越具体越优先。agent 的订阅许不许，在 agent 发起时由放行判断判过，订阅不另记同意。
+> **中**：一个通知收件人对一类通知事件、在一个范围里的选择：不收、弱或强。它还带一句备注、一个期限，以及它的创建者：user、agent 或 system，agent 时带它所在的会话与那一次工具调用。范围是全部、对象等于某个引用，或对象以某一段开头；它还可以带按来源声明的属性筛的条件，筛只收窄。越具体越优先：先比范围，再比有没有条件；一件事关于几样对象时，每个收件人在全部对象上取最具体的一条。agent 的订阅许不许，在 agent 发起时由放行判断判过，订阅不另记同意。
 >
-> **EN**: The choice that one notification recipient makes for one notification event type within a scope: off, weak or strong. It also carries a note, a term and its creator: user, agent or system; for an agent, the session it runs in and the tool call that made it. The scope is everything, a subject equal to a reference, or a subject that starts with a prefix. The most specific scope wins. Whether an agent may subscribe is judged by the admission decision when the agent starts the action; the subscription records no consent of its own.
+> **EN**: The choice that one notification recipient makes for one notification event type within a scope: off, weak or strong. It also carries a note, a term and its creator: user, agent or system; for an agent, the session it runs in and the tool call that made it. The scope is everything, a subject equal to a reference, or a subject that starts with a prefix. It may also carry a filter on attributes that the source declares; a filter only narrows. The most specific one wins: scope first, then whether it has a filter. When an event is about several subjects, each recipient takes the most specific subscription across all of them. Whether an agent may subscribe is judged by the admission decision when the agent starts the action; the subscription records no consent of its own.
 
 - **形态**：对象
-- **出处**：[通知：我定哪些要收](../../product/notifications/design.md#j-no03)（rev 7）
+- **出处**：[通知：我定哪些要收](../../product/notifications/design.md#j-no03)（rev 8）
 - **别混**：[事件订阅](capabilities-and-composition.md#ul-event-subscription--事件订阅--event-subscription)是连接件持有上的设置，定哪几种外部事件进系统，agent 不在运行时改它。通知订阅定进来之后谁收，agent 可以为自己订。
 - **别混**：[日程订阅](execution-and-outcome.md#ul-schedule-subscription--日程订阅--schedule-subscription)订的是系统提供的定时功能，不是事件。
 
 
 ### UL-notification-level · 通知强度 · Notification Level
 
-> **中**：通知订阅的取值，也是一条通知上定下的值。强：入箱之后立刻投递。弱：入箱之后不单独投递，等节拍。不收只是订阅的取值：这类事件不为这个收件人留下通知。
+> **中**：通知订阅的取值，也是一条通知上定下的值。强与弱各在什么时候提醒，由收件人的[注意力策略](#ul-attention-strategy--注意力策略--attention-strategy)定；缺省的策略里，强的入箱之后立刻投递，弱的不单独投递，等节拍。不收只是订阅的取值：这类事件不为这个收件人留下通知。
 >
-> **EN**: The value of a notification subscription, and the value fixed on a notification. Strong: the notification is delivered immediately after it enters the inbox. Weak: it is not delivered by itself and waits for the beat. Off is a subscription value only: no notification is left for this recipient.
+> **EN**: The value of a notification subscription, and the value fixed on a notification. When strong and weak notifications are brought up is decided by the recipient's attention strategy. In the default strategy a strong notification is delivered immediately after it enters the inbox, and a weak one is not delivered by itself and waits for the beat. Off is a subscription value only: no notification is left for this recipient.
 
 - **形态**：属性
-- **出处**：[通知：我定哪些要收](../../product/notifications/design.md#j-no03)（rev 7）
+- **出处**：[通知：我定哪些要收](../../product/notifications/design.md#j-no03)（rev 8）
 - **注意**：来源只给缺省强度，之后归收件人。被点名的收件人选了不收时按弱。
 
 
@@ -1478,28 +1536,28 @@
 > **EN**: One place where a notification recipient receives deliveries: a delivery channel, an address that the channel understands, the lowest level it takes, and whether it is enabled. One notification is delivered to every enabled destination of the recipient, and each delivery has its own result.
 
 - **形态**：对象
-- **出处**：[通知：同一条通知同时到几个地方](../../product/notifications/design.md#j-no04)（rev 7）
+- **出处**：[通知：同一条通知同时到几个地方](../../product/notifications/design.md#j-no04)（rev 8）
 - **别混**：连接件的[投递目标](#ul-inbound-target--投递目标--inbound-target)说外部事件送进哪个会话，见冲突 C-87。
 
 
 ### UL-delivery-channel · 投递渠道 · Delivery Channel
 
-> **中**：一种把通知推给收件人的办法，在通知这里登记过。它声明认哪种地址、出不出本系统，并承诺同一次投递再做一遍不产生第二份效果。
+> **中**：一种把通知推给收件人的办法，在通知这里登记过。它声明认哪种地址、出不出本系统，并承诺同一次投递再做一遍不产生第二份效果。应用内与会话输入两种是系统自带的；出本系统的由连接（一份 Plugin 或一个接入点）带来。
 >
-> **EN**: A way to deliver notifications to a recipient, registered with the notification domain. It declares which addresses it understands and whether it leaves the system. It promises that a repeated delivery with the same identity has no second effect.
+> **EN**: A way to deliver notifications to a recipient, registered with the notification domain. It declares which addresses it understands and whether it leaves the system. It promises that a repeated delivery with the same identity has no second effect. The in-app and session-input channels come with the system; channels that leave the system are brought by a connection (a Plugin or an MCP endpoint).
 
 - **形态**：对象
-- **出处**：[通知：同一条通知同时到几个地方](../../product/notifications/design.md#j-no04)（rev 7）
+- **出处**：[通知：同一条通知同时到几个地方](../../product/notifications/design.md#j-no04)（rev 8）
 
 
 ### UL-delivery-unit · 投递单元 · Delivery Unit
 
-> **中**：一次投递的单位：为一个投递去处定下的一组通知。强通知按最小间隔合成单元，节拍把当时该提醒的合成单元。单元的成员与内容在形成时定下，之后每次重投都是同一个单元。
+> **中**：一次投递的单位：为一个投递去处定下的一组通知。什么时候形成单元、带哪些，由收件人的注意力策略定，宿主守提醒上界与叫醒上界；缺省的策略里，强通知按最小间隔合成单元，节拍把当时该提醒的合成单元。单元的成员与内容在形成时定下，之后每次重投都是同一个单元。
 >
-> **EN**: The unit of one delivery: a set of notifications fixed for one delivery destination. Strong notifications are grouped into units under the minimum interval. A beat groups everything that needs a reminder at that time. The members and content of a unit are fixed when it is formed, and every retry delivers the same unit.
+> **EN**: The unit of one delivery: a set of notifications fixed for one delivery destination. The recipient's attention strategy decides when a unit is formed and what it holds, while the host keeps the reminder bound and the wake ceiling. In the default strategy strong notifications are grouped into units under the minimum interval, and a beat groups everything that needs a reminder at that time. The members and content of a unit are fixed when it is formed, and every retry delivers the same unit.
 
 - **形态**：对象
-- **出处**：[通知：agent 把事攒着](../../product/notifications/design.md#j-no06)（rev 7）
+- **出处**：[通知：agent 把事攒着](../../product/notifications/design.md#j-no06)（rev 8）
 
 
 ### UL-notification-delivered · 通知送达 · Notification Delivered
@@ -1509,7 +1567,7 @@
 > **EN**: A notification is in the recipient's inbox and the recipient can retrieve it at any time. This holds from the moment the notification event is accepted. No delivery result to any destination changes it.
 
 - **形态**：状态
-- **出处**：[通知：几样东西分别成立](../../product/notifications/design.md#model)（rev 7）
+- **出处**：[通知：几样东西分别成立](../../product/notifications/design.md#model)（rev 8）
 - **别混**：不是已投递、看过或了结；也不是模型与工具的[交付责任解除](execution-and-outcome.md#ul-delivery-release--交付责任解除--delivery-release)。
 
 
@@ -1520,18 +1578,92 @@
 > **EN**: A key that a send can carry. When a new notification with the same recipient, source and key enters the inbox, the earlier ones are marked as superseded by it and cannot be restored. By default the superseding notification is not delivered again.
 
 - **形态**：属性
-- **出处**：[通知：agent 写一条给人看](../../product/notifications/design.md#j-no07)（rev 7）
+- **出处**：[通知：agent 写一条给人看](../../product/notifications/design.md#j-no07)（rev 8）
 
 
 ### UL-notification-beat · 通知节拍 · Notification Beat
 
-> **中**：一个通知收件人的定时点。到点时收件箱里有该提醒的，就把它们合成一份摘要投递一次；没有就什么都不做。间隔由 owner 定。
+> **中**：缺省[注意力策略](#ul-attention-strategy--注意力策略--attention-strategy)里的那一个[通知批](#ul-notification-batch--通知批--notification-batch)：一个收件人按固定间隔的定时点。到点时收件箱里有该提醒的，就把它们合成一份摘要投递一次；没有就什么都不做。
 >
-> **EN**: A recurring point in time of one notification recipient. When it comes and the inbox has something that needs a reminder, those notifications are composed into one digest and delivered once. Otherwise nothing happens. The owner sets the interval.
+> **EN**: The one notification batch in the default attention strategy: a recurring point in time, at a fixed interval, of one notification recipient. When it comes and the inbox has something that needs a reminder, those notifications are composed into one digest and delivered once. Otherwise nothing happens.
 
 - **形态**：属性
-- **出处**：[通知：agent 把事攒着](../../product/notifications/design.md#j-no06)（rev 7）
+- **出处**：[通知：agent 把事攒着](../../product/notifications/design.md#j-no06)（rev 8）
 - **别混**：节拍只提醒已有的通知，不带任何工作。定期要 agent 做一件事归日程。
+
+### UL-attention-strategy · 注意力策略 · Attention Strategy
+
+> **中**：一个通知收件人的一份设定，决定命中它的通知什么时候、怎样提醒：一个[注意力策略种类](#ul-attention-strategy-kind--注意力策略种类--attention-strategy-kind)加这一种的参数，带修订号；没配过的收件人用缺省策略。它只管提醒，不管收不收：命中订阅的通知一定入箱。它是机械的，不调模型，也不按内容的意思判。
+>
+> **EN**: One setting of a notification recipient that decides when and how the notifications that match it are brought to its attention: an attention strategy kind plus that kind's parameters, with a revision number. A recipient that never set one uses the default strategy. It decides only on reminders, never on receipt: a notification that matches a subscription always enters the inbox. It is mechanical: it calls no model and does not judge content by meaning.
+
+- **形态**：属性
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+- **别混**：不是[通知订阅](#ul-notification-subscription--通知订阅--notification-subscription)。订阅定「收不收、强还是弱」，策略定「强的、弱的各在什么时候提醒」。
+- **注意**：不论策略怎样定，宿主守三条：每一条在它的[提醒上界](#ul-reminder-bound--提醒上界--reminder-bound)内被提醒（或已被顶替、了结）；agent 不被叫醒超过它的[叫醒上界](#ul-wake-ceiling--叫醒上界--wake-ceiling)；每次提醒捎带在下一次许可之前就会到期的。
+
+
+### UL-attention-strategy-kind · 注意力策略种类 · Attention Strategy Kind
+
+> **中**：一类注意力策略的做法，是拓展点 `notification.strategies` 上的一项，身份是它在这个点上的键，随放它的那份贡献挂上与撤下。它交参数的形状、核参数的规则，与一个纯的「此刻提醒哪些、下一次什么时候再看」。官方带一种「分级与分批」；一份 Plugin 可以带来别的。
+>
+> **EN**: One way of doing attention strategies: one item on the extension point `notification.strategies`. Its identity is its key on that point, and it appears and disappears with the contribution that carries it. It provides the shape of its parameters, the rule that checks them, and a pure decision of which notifications to remind now and when to look again. The official one is "tiered and batched"; a Plugin can bring others.
+
+- **形态**：对象
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+- **注意**：一种出错、超时或被撤下时，用它的收件人按缺省策略提醒，不丢、不停。
+
+
+### UL-notification-batch · 通知批 · Notification Batch
+
+> **中**：官方「分级与分批」策略里的一组通知：有名字、一张时刻表（星期几的几点）与一个提醒上界。归进这一批的弱通知（或写明进批的强通知）攒着，到时刻表上的点合成一份摘要提醒一次；没有该提醒的就不提醒。
+>
+> **EN**: A group of notifications in the official "tiered and batched" strategy. It has a name, a timetable (which days, at what times) and a reminder bound. The weak notifications routed into it (and strong ones routed into it on purpose) wait, and at each point of the timetable they are composed into one digest and brought up once. When nothing needs a reminder, nothing is brought up.
+
+- **形态**：属性
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+- **别混**：不是[投递单元](#ul-delivery-unit--投递单元--delivery-unit)。批是一项设定；单元是到点那一次实际形成、去投递的那一份。
+
+
+### UL-reminder-bound · 提醒上界 · Reminder Bound
+
+> **中**：一条待提醒的通知最晚什么时候必须被提醒：从它入箱（或收件人换策略）那一刻起，再过它所在批的这段时长。到了就提醒，不再等时刻表、安静时段或忙闲。它不小于叫醒上界的窗口。
+>
+> **EN**: The latest time by which a pending notification must be brought up: the duration set for its batch, counted from when it entered the inbox (or when the recipient switched strategy). When it is reached the notification is brought up, without waiting any longer for the timetable, quiet hours or busy state. It is never shorter than the window of the wake ceiling.
+
+- **形态**：属性
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+
+
+### UL-wake-ceiling · 叫醒上界 · Wake Ceiling
+
+> **中**：owner 给一个受托 agent 收件人定的上限：一个窗口里至多被提醒几次。agent 自己配的策略越不过它。
+>
+> **EN**: The limit that the owner sets for an entrusted agent recipient: at most so many reminders within one window. A strategy that the agent sets for itself cannot go beyond it.
+
+- **形态**：属性
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+
+
+### UL-quiet-hours · 安静时段 · Quiet Hours
+
+> **中**：注意力策略里的一段时间（星期几、从几点到几点）。段内只有点名的通知与写明能突破的事件类型立刻提醒，其余攒到段末一起提醒。
+>
+> **EN**: A span of time in an attention strategy (which days, from when to when). Inside it only notifications addressed by name and event types marked as able to break through are brought up at once; the rest wait and are brought up together when the span ends.
+
+- **形态**：属性
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+
+
+### UL-snooze · 稍后再提醒 · Snooze
+
+> **中**：收件人对收件箱里的一条说「到某个时刻再提醒我」。到那时之前这一条不进任何投递单元，到时照常提醒。它是收件人的处置：这一条仍在收件箱里，不算了结。
+>
+> **EN**: A recipient's request on one notification in its inbox: bring this up again at a given time. Until then the notification is in no delivery unit; at that time it is brought up as usual. It is a disposition by the recipient: the notification stays in the inbox and is not settled.
+
+- **形态**：过程
+- **出处**：[通知：回来之后，在一个面板上看和处置](../../product/notifications/design.md#j-no02)（rev 8）
+
 
 ### UL-command-name · 全名与短名 · Command Name
 

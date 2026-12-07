@@ -4,6 +4,8 @@ import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import { canonicalDigest } from '@omne-harness/tool'
+import type { SettingDefinitions } from '@omne-harness/settings'
+import { officialHolding, toolAsset } from '../assets/official-holdings.ts'
 import type { Adoption, DurableEvidence } from '@omne-harness/tool-contract'
 import {
   deriveDefinition,
@@ -40,6 +42,8 @@ export const WORKSPACE_TOOLS_PACKAGE = '@omne-harness/workspace-tools' as const
 export const PLUGIN_TOOLS_PACKAGE = '@omne-harness/plugin-tools' as const
 export const ASSETS_TOOLS_PACKAGE = '@omne-harness/assets-tools' as const
 export const AGENT_TOOLS_PACKAGE = '@omne-harness/agent-tools' as const
+export const DRB_TOOLS_PACKAGE = '@omne-harness/drb-tools' as const
+export const MODEL_TOOLS_PACKAGE = '@omne-harness/model-tools' as const
 /** The packages a release tool may come from; each is checked by the digest of its own artifacts. */
 export const RELEASE_PACKAGES = Object.freeze([
   TOOL_DEFINITIONS_PACKAGE,
@@ -55,6 +59,8 @@ export const RELEASE_PACKAGES = Object.freeze([
   PLUGIN_TOOLS_PACKAGE,
   ASSETS_TOOLS_PACKAGE,
   AGENT_TOOLS_PACKAGE,
+  DRB_TOOLS_PACKAGE,
+  MODEL_TOOLS_PACKAGE,
 ] as const)
 export type ReleasePackage = (typeof RELEASE_PACKAGES)[number]
 
@@ -159,6 +165,20 @@ export const RELEASE_TOOLS = Object.freeze([
     construction: Object.freeze(['resultMaxBytes']),
   }),
   Object.freeze({
+    name: 'DynamicWorkflow',
+    package: DISPATCH_TOOLS_PACKAGE,
+    capabilities: Object.freeze([] as string[]),
+    export: 'workflowToolModule',
+    construction: Object.freeze(['resultMaxBytes']),
+  }),
+  Object.freeze({
+    name: 'Models',
+    package: MODEL_TOOLS_PACKAGE,
+    capabilities: Object.freeze([] as string[]),
+    export: 'modelsToolModule',
+    construction: Object.freeze(['resultMaxBytes']),
+  }),
+  Object.freeze({
     name: 'Goal',
     package: GOAL_TOOLS_PACKAGE,
     capabilities: Object.freeze([] as string[]),
@@ -221,6 +241,13 @@ export const RELEASE_TOOLS = Object.freeze([
     construction: Object.freeze(['resultMaxBytes']),
   }),
   Object.freeze({
+    name: 'DRB',
+    package: DRB_TOOLS_PACKAGE,
+    capabilities: Object.freeze(['drb.services']),
+    export: 'drbToolModule',
+    construction: Object.freeze(['resultMaxBytes']),
+  }),
+  Object.freeze({
     name: 'Screen',
     package: TOOL_DEFINITIONS_PACKAGE,
     capabilities: Object.freeze(['screen.read']),
@@ -256,6 +283,24 @@ export type ReleaseToolExport = (typeof RELEASE_TOOLS)[number]['export']
 
 export const RELEASE_UNGATED: Readonly<Partial<Record<string, readonly string[]>>> = Object.freeze({
   Ask: ['ask'],
+  // DRB asks only before it ends one: work through it is judged by the gate of the tool it calls.
+  DRB: [
+    'show',
+    'do',
+    'find',
+    'create',
+    'use',
+    'leave',
+    'adjust',
+    'subscribe',
+    'unsubscribe',
+    'handoff',
+    'note',
+    'history',
+    'impact',
+    'derive',
+    'help',
+  ],
 })
 /** The tools of the release a program may call. The commands they open are in their own definitions. */
 export const RELEASE_PROGRAMMABLE: readonly string[] = Object.freeze([
@@ -263,6 +308,10 @@ export const RELEASE_PROGRAMMABLE: readonly string[] = Object.freeze([
   'Web',
   'Skills',
   'Shell',
+  'Agents',
+  'Models',
+  'Schedules',
+  'Jobs',
 ])
 export function namedUngated(tool: string): readonly string[] {
   return RELEASE_UNGATED[tool] ?? []
@@ -469,7 +518,11 @@ export function governanceOf(
   }) satisfies ToolGovernance
 }
 
-export type ReleasedDefinition = Readonly<{ digest: string; gates: readonly ReleasedGate[] }>
+export type ReleasedDefinition = Readonly<{
+  digest: string
+  gates: readonly ReleasedGate[]
+  ordinarySettings?: Pick<SettingDefinitions, 'groups' | 'items'>
+}>
 
 export function releasedDefinition(
   module: ReleaseModule,
@@ -481,10 +534,22 @@ export function releasedDefinition(
     throw new Error(`tool-release: construction refused (${created.failure.field})`)
   const definition = judgeToolDefinition(deriveDefinition(governance, created.ok.facts))
   if ('failure' in definition)
-    throw new Error(`tool-release: definition refused (${definition.failure.field})`)
+    throw new Error(
+      `tool-release: ${governance.asset.name} definition refused (${definition.failure.field})`,
+    )
+  const projected =
+    governance.asset.name === 'Web' ? officialHolding(toolAsset(definition.ok)) : undefined
   return {
     digest: canonicalDigest(definition.ok),
     gates: releasedGatesOf(definition.ok, namedUngated(governance.asset.name)),
+    ...(projected?.kind === 'declared'
+      ? {
+          ordinarySettings: {
+            groups: projected.definition.groups,
+            items: projected.definition.items,
+          },
+        }
+      : {}),
   }
 }
 
@@ -544,7 +609,7 @@ export function composeManifest(input: {
     const released = definitions[tool.name]
     if (released === undefined)
       throw new Error(`tool-release: no definition digest for ${tool.name}`)
-    const { digest: definition, gates } = released
+    const { digest: definition, gates, ordinarySettings } = released
     const core = {
       asset: {
         name: tool.name,
@@ -576,6 +641,7 @@ export function composeManifest(input: {
         module,
         definition,
         gates,
+        ...(ordinarySettings === undefined ? {} : { ordinarySettings }),
       }),
     }
   })
@@ -649,7 +715,7 @@ export async function loadToolRelease(input: {
     const definitions = Object.fromEntries(
       manifest.entries.map(entry => [
         entry.asset.name,
-        { digest: entry.definition, gates: entry.gates },
+        { digest: entry.definition, gates: entry.gates, ...ordinarySettingsOf(entry) },
       ]),
     )
     const expected = composeManifest({
@@ -668,6 +734,24 @@ export async function loadToolRelease(input: {
     })
   } catch {
     return unavailable('release recomputation failed')
+  }
+}
+
+function ordinarySettingsOf(
+  entry: ToolReleaseEntry,
+): Readonly<{ ordinarySettings?: Pick<SettingDefinitions, 'groups' | 'items'> }> {
+  const definition = entry.governance.declaration.settings[0]
+  if (definition === undefined) return {}
+  const permissionItems = new Set(
+    entry.governance.declaration.permissions.flatMap(
+      permission => permission.settings?.itemId ?? [],
+    ),
+  )
+  const items = definition.items.filter(item => !permissionItems.has(item.id))
+  if (items.length === 0) return {}
+  const groups = new Set(items.map(item => item.groupId))
+  return {
+    ordinarySettings: { items, groups: definition.groups.filter(group => groups.has(group.id)) },
   }
 }
 

@@ -33,18 +33,37 @@ describe('the goal panel', () => {
   it('shows how the goal stands, what is still short by number, the formal body, what the agent says and where each revision came from', async () => {
     const { view } = await shown()
     const text = view.container.textContent ?? ''
-    expect(text).toContain('处理中修订 1 · 用了 3 轮')
-    expect(text).toContain('A1用例全过证据显示没做到（判定）')
-    expect(text).toContain('预算20 轮剩 17用了 3 轮（系统读的）')
+    expect(text).toContain('处理中用了 3 轮')
+    expect(text).not.toContain('修订')
+    const cellsOf = (row: Element) => [...row.children].map(cell => cell.textContent)
+    const [head, ...rows] = [...view.container.querySelectorAll('.goal-gap tr')]
+    expect([...head!.querySelectorAll('th')].map(cell => cell.textContent)).toEqual([
+      '编号',
+      '应当',
+      '怎样判',
+      '读数',
+      '来源',
+    ])
+    expect(rows.map(cellsOf)).toEqual([
+      ['A1', '用例全过', '', '证据显示没做到自述：在做 · 还差三条', '判定'],
+      ['预算', '20 轮剩 17', '', '用了 3 轮', '系统读的'],
+    ])
+    const body = screen.getByRole('button', { name: '正文' })
+    expect(body.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(body)
+    expect(body.getAttribute('aria-expanded')).toBe('true')
     expect(view.container.querySelector('.goal-body h2')?.textContent).toBe('目的')
     expect(view.container.querySelector('.goal-body')?.textContent).toContain('[A1] 用例全过')
-    expect(text).toContain('A1在做 · 还差三条')
-    expect(text).toContain('dist/report.html')
-    expect(text).toContain('修订 1 · 在确认卡片上确认 · agent 起草 · ')
+    const told = screen.getByRole('heading', { name: 'agent 记的进展' }).nextElementSibling
+    expect([...told!.querySelectorAll('li')].map(item => item.textContent)).toEqual([
+      'dist/report.html',
+      '先量再改',
+    ])
+    expect(text).toContain('agent 起草 · 在确认卡片上确认 · ')
     expect(text).not.toContain('server-entry')
     const when = view.container.querySelector('.goal-list time')
     expect(when?.getAttribute('datetime')).toBe('2026-11-25T00:00:01.000Z')
-    expect(when?.parentElement?.getAttribute('title')).toBe('确认者 server-entry')
+    expect(when?.parentElement?.hasAttribute('title')).toBe(false)
     expect(text).toContain('把首页降下来')
     expect(view.container.querySelector('tr[data-open="yes"]')?.textContent).toContain('A1')
     expect(
@@ -65,13 +84,13 @@ describe('the goal panel', () => {
     }
     const { view } = await shown(reading({ ...goal, gap: [examined, ...rest] }))
     const row = view.container.querySelector('tr[data-reading="gathering"]')
-    expect(row?.textContent).toBe('A1用例全过查验动手在查（查验的一方）')
+    expect(row?.textContent).toBe('A1用例全过查验动手在查自述：在做 · 还差三条查验的一方')
     expect(view.container.textContent).not.toContain('在取证')
     cleanup()
     const judged = { ...first, verification: 'judge', reader: 'judge', value: 'fails' }
     const other = await shown(reading({ ...goal, gap: [judged, ...rest] }))
-    expect(other.view.container.querySelector('tr')?.textContent).toBe(
-      'A1用例全过判定读证据证据显示没做到（判定）',
+    expect(other.view.container.querySelector('tbody tr')?.textContent).toBe(
+      'A1用例全过判定读证据证据显示没做到自述：在做 · 还差三条判定',
     )
     cleanup()
     const told = {
@@ -81,11 +100,15 @@ describe('the goal panel', () => {
       short: '按右键蛇不转向，走了三局都一样',
     }
     const noted = await shown(reading({ ...goal, gap: [told, ...rest] }))
-    const cells = [...(noted.view.container.querySelector('tr')?.querySelectorAll('td') ?? [])]
+    const cells = [
+      ...(noted.view.container.querySelector('tbody tr')?.querySelectorAll('td') ?? []),
+    ]
     expect(cells.map(cell => cell.textContent)).toEqual([
       'A1',
-      '用例全过查验动手按右键蛇不转向，走了三局都一样',
-      '没做到（查验的一方）',
+      '用例全过按右键蛇不转向，走了三局都一样',
+      '查验动手',
+      '没做到自述：在做 · 还差三条',
+      '查验的一方',
     ])
   })
 
@@ -126,7 +149,7 @@ describe('the goal panel', () => {
     await settle()
     const row = view.container.querySelector('.goal-judge')
     expect(row?.textContent).toContain('判定用的型号')
-    expect(row?.textContent).toContain('照租户的设置')
+    expect(row?.textContent).toContain('跟随设置')
     expect(screen.getByRole('combobox', { name: '这段会话判定用的型号' })).toBeTruthy()
     fake.judge.read = { outcome: 'succeeded', body: { model: 'typesafe/jev-1.14', models } }
     await act(() => driver.read())
@@ -142,8 +165,15 @@ describe('the goal panel', () => {
     expect(denied.view.container.textContent).toContain('你不能看这个会话的目标。')
     expect(screen.getByRole('alert')).toBeTruthy()
     cleanup()
+    expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
+    cleanup()
     const away = await shown({ outcome: 'basis-unavailable' })
-    expect(away.view.container.textContent).toContain('服务端现在答不了，目标读不到。')
+    expect(away.view.container.textContent).toContain('目标现在读不出，稍后再试。')
+    away.script.read = reading(goalOf()) as never
+    fireEvent.click(button('重试'))
+    await settle()
+    expect(namesOf(away.calls)).toContain('read-goal')
+    expect(away.view.container.textContent).toContain('处理中用了 3 轮')
   })
 
   it('pauses a goal in progress and resumes a paused one, naming the goal it shows', async () => {
@@ -152,12 +182,12 @@ describe('the goal panel', () => {
     fireEvent.click(button('暂停目标'))
     await settle()
     expect(calls[0]).toMatchObject(['command-goal', { generation: 1, command: { kind: 'pause' } }])
-    expect(document.querySelector('.goal-head')?.textContent).toContain('已暂停你停的 · 修订')
+    expect(document.querySelector('.goal-head')?.textContent).toContain('已暂停你停的 · 用了')
     script.command = reading(goalOf()) as never
     fireEvent.click(button('恢复目标'))
     await settle()
     expect(calls[1]).toMatchObject(['command-goal', { command: { kind: 'resume' } }])
-    expect(document.querySelector('.goal-head')?.textContent).toContain('处理中修订')
+    expect(document.querySelector('.goal-head')?.textContent).toContain('处理中用了')
   })
 
   it('cancels only after the person confirms, and says what cancelling does first', async () => {
@@ -174,7 +204,7 @@ describe('the goal panel', () => {
     const stalled = await shown(
       reading(goalOf({ status: 'paused', pause: { by: 'verdict', row: 7, exit: null } })),
     )
-    expect(stalled.view.container.textContent).toContain('已暂停连续几次没有进展 · 修订')
+    expect(stalled.view.container.textContent).toContain('已暂停连续几次没有进展 · 用了')
     expect(screen.queryByRole('button', { name: /收场/u })).toBeNull()
     cleanup()
     const { calls } = await shown(
@@ -191,14 +221,15 @@ describe('the goal panel', () => {
   })
 
   it('raises the budget by a direct edit: the exit is replaced by its number, and the panel shows the goal as written', async () => {
-    const { calls } = await shown()
+    const { calls, driver } = await shown()
     fireEvent.click(button('改目标'))
     fireEvent.change(screen.getByLabelText('X1 的上限（轮）'), { target: { value: '30' } })
     fireEvent.click(button('改成这样'))
     await settle()
     expect(namesOf(calls)).toEqual(['write-goal'])
     expect(screen.queryByRole('form', { name: '改目标' })).toBeNull()
-    expect(document.body.textContent).toContain('修订 2')
+    expect(driver.getState().goal?.state.revision).toBe(2)
+    expect(document.body.textContent).not.toContain('修订')
   })
 
   it('sends nothing when nothing was changed or a limit is not a number, and says which', async () => {
@@ -239,7 +270,7 @@ describe('the goal panel', () => {
     expect(job.view.container.textContent).toContain(
       '这个会话无人值守，目标由建它的一方管，这里只读。',
     )
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getAllByRole('button').map(found => found.textContent)).toEqual(['正文'])
     cleanup()
     const ended = await shown(
       reading(
@@ -247,10 +278,10 @@ describe('the goal panel', () => {
       ),
     )
     expect(ended.view.container.querySelector('.goal-head')?.textContent).toContain(
-      '失败照退出 X1 收场，算没做成 · 修订',
+      '失败照退出 X1 收场，算没做成 · 用了',
     )
     expect(ended.view.container.querySelector('.goal-head')?.textContent).not.toContain('达成')
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getAllByRole('button').map(found => found.textContent)).toEqual(['正文'])
   })
 
   it('says what a refused command was refused for', async () => {

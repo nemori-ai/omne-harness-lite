@@ -22,7 +22,7 @@ import type {
 } from '@omne-harness/mcp-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonicalDigest } from '@omne-harness/tool'
-import { classify } from '../authorization/principals.ts'
+import { known } from './principal-key.ts'
 import { credentialBinding, CREDENTIAL_ITEM } from './credential.ts'
 
 export const MCP_CATEGORY = mcpEndpointGates.category
@@ -47,16 +47,20 @@ export type PlacedEndpoint = Readonly<{
 /** What the release knows of a tenant's endpoints. All are facts of the tenant: nobody is asked who reads. */
 export type EndpointFacts = Readonly<{
   placed(tenant: TenantId): Promise<Outcome<readonly PlacedEndpoint[], 'unknown'>>
-  /** The assets of the tenant; undefined when they cannot be had. */
+  /** The assets of the tenant; `none` for one that never registered any, undefined when they cannot be had. */
   assets(
     tenantRef: string,
-  ): Promise<Pick<AssetsLocal, 'listHeld' | 'readHeldCapability'> | undefined>
+  ): Promise<Pick<AssetsLocal, 'listHeld' | 'readHeldCapability'> | 'none' | undefined>
   /** The settings of one endpoint by item, read whole; `unknown` when they cannot be read. */
   settings(
     tenant: TenantId,
     endpoint: string,
   ): Promise<ReadonlyMap<string, EndpointSettingRead> | 'unknown'>
   credential(tenant: TenantId, endpoint: string): Promise<Outcome<CredentialPresence, 'unknown'>>
+  placedCredential(
+    tenant: TenantId,
+    holding: string,
+  ): Promise<Outcome<CredentialPresence, 'unknown'>>
 }>
 
 const UNSET = { kind: 'absent' } as const
@@ -90,6 +94,7 @@ async function heldOf(
 ): Promise<Outcome<Held | 'absent', 'unknown'>> {
   const capability = capabilityId(MCP_CATEGORY, name)
   const assets = await assetsOf(facts, tenant)
+  if (assets === 'none') return succeed('absent')
   if (assets === undefined || !capability.ok) return fail('unknown')
   const read = await assets.readHeldCapability({ capability: capability.id })
   if (read.kind === 'absent') return succeed('absent')
@@ -122,6 +127,7 @@ export async function heldEndpointRefs(
   const found: EndpointRef[] = placed.ok.flatMap(({ name, holding }) =>
     isEndpointName(name) && isEndpointHolding(holding) ? [{ name, holding }] : [],
   )
+  if (assets === 'none') return succeed(found)
   let after: string | null = null
   do {
     const page = await assets.listHeld({ category: MCP_CATEGORY, after, limit: MAX_ASSET_PAGE })
@@ -157,16 +163,11 @@ async function settingsOf(
   if (oauth && (clientId === undefined || clientId.kind === 'secret')) return fail('unknown')
   const kept = secured && !oauth ? await facts.credential(tenant, name) : succeed(undefined)
   if ('failure' in kept) return kept
-  const binding = oauth
-    ? credentialBinding(holdingRef, name, 'oauth')
-    : kept.ok?.bound === true
-      ? credentialBinding(holdingRef, name)
-      : undefined
   return succeed({
     settings: {
       target: valueOf(target, isConnectionTarget),
       connectTimeout: valueOf(timeout, isMillis),
-      credential: binding === undefined ? UNSET : { kind: 'value', value: binding },
+      credential: boundCredential(holdingRef, name, oauth, kept.ok),
       ...(clientId === undefined || clientId.kind === 'secret'
         ? {}
         : { clientId: valueOf(clientId, isClientId) }),
@@ -181,8 +182,19 @@ async function settingsOf(
   })
 }
 
-const STATIC_IN_PLUGIN =
-  "a plugin's endpoint cannot hold a static credential: its settings are the plugin's, which carry no secret"
+function boundCredential(
+  holding: string,
+  name: string,
+  oauth: boolean,
+  kept: CredentialPresence | undefined,
+): EndpointSettings['credential'] {
+  const binding = oauth
+    ? credentialBinding(holding, name, 'oauth')
+    : kept?.bound === true
+      ? credentialBinding(holding, name)
+      : undefined
+  return binding === undefined ? UNSET : { kind: 'value', value: binding }
+}
 
 async function placedSettings(
   facts: EndpointFacts,
@@ -202,21 +214,22 @@ async function placedSettings(
   if (target === undefined || target.kind === 'secret') return fail('unknown')
   if (timeout === undefined || timeout.kind === 'secret') return fail('unknown')
   if (clientId?.kind === 'secret') return fail('unknown')
-  const binding = auth === 'oauth' ? credentialBinding(holding, name, 'oauth') : undefined
-  const credential: EndpointSettings['credential'] =
-    auth === 'static'
-      ? { kind: 'invalid', text: STATIC_IN_PLUGIN }
-      : binding === undefined
-        ? UNSET
-        : { kind: 'value', value: binding }
+  const kept =
+    auth === 'static' ? await facts.placedCredential(tenant, holding) : succeed(undefined)
+  if ('failure' in kept) return fail('unknown')
   return succeed({
     settings: {
       target: valueOf(target, isConnectionTarget),
       connectTimeout: valueOf(timeout, isMillis),
-      credential,
+      credential: boundCredential(holding, name, auth === 'oauth', kept.ok),
       ...(clientId === undefined ? {} : { clientId: valueOf(clientId, isClientId) }),
     },
-    revisions: [target.revision, timeout.revision, clientId?.revision ?? ''],
+    revisions: [
+      target.revision,
+      timeout.revision,
+      clientId?.revision ?? '',
+      kept.ok?.revision ?? '',
+    ],
   })
 }
 
@@ -316,15 +329,21 @@ export function createEndpointAdoption(facts: EndpointFacts): AdoptionView<unkno
 
 const NOT_ELIGIBLE: EligibilityVerdict = { kind: 'refused', reason: 'not-eligible' }
 
-/** Who may use an endpoint: a login or a session's work of the tenant that holds it, while it is enabled. */
+/** Who may use an endpoint: a login or a session's work of the tenant that holds it, or the notification adapter asking for that tenant, while it is enabled. */
 export function createEndpointEligibility(
   facts: Pick<EndpointFacts, 'assets' | 'placed'>,
+  isAdapter: (principal: unknown) => boolean,
 ): UseEligibility<unknown> {
   return {
     async check(asker, endpoint) {
-      const who = classify(asker.principal)
-      if (who === null || who.column === 'system') return NOT_ELIGIBLE
-      if (!tenantEquals(who.principal.tenant, asker.tenant)) return NOT_ELIGIBLE
+      const who = known(asker.principal)
+      if (who === null) return NOT_ELIGIBLE
+      if (
+        who.column === 'system'
+          ? !isAdapter(who.principal)
+          : !tenantEquals(who.principal.tenant, asker.tenant)
+      )
+        return NOT_ELIGIBLE
       if (isPlaced(endpoint.holding)) {
         const placed = await placedOf(facts, asker.tenant, endpoint)
         if ('failure' in placed) return { kind: 'unknown' }

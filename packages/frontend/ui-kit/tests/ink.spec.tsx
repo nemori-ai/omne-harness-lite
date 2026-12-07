@@ -19,7 +19,7 @@ import { inkClock } from '../src/ink/clock.ts'
 import { THINK_CASUAL } from '../src/ink/doing-ink.ts'
 import { DoingPolicy, DWELL, LAG, SETTLE } from '../src/ink/doing.ts'
 import { CENTRE, DEFAULT_HAND } from '../src/ink/ink.ts'
-import { REACH } from '../src/ink/ink-canvas.ts'
+import { InkCanvas, REACH, type InkFrame } from '../src/ink/ink-canvas.ts'
 import {
   BUBBLE_STRENGTH,
   bubbleLines,
@@ -634,6 +634,78 @@ describe('the body of the figure drawn by another hand', () => {
   })
 })
 
+describe('what waits for the person is written by the stage, over any body', () => {
+  type Drawn = { readonly canvas: HTMLCanvasElement }
+  const drawsOf = (): Map<HTMLCanvasElement, InkFrame[]> => {
+    const draws = new Map<HTMLCanvasElement, InkFrame[]>()
+    vi.spyOn(InkCanvas.prototype, 'draw').mockImplementation(function (this: unknown, frame) {
+      const { canvas } = this as Drawn
+      draws.set(canvas, [...(draws.get(canvas) ?? []), frame])
+    })
+    return draws
+  }
+  const tonesIn = (frames: readonly InkFrame[] | undefined): Set<string> =>
+    new Set((frames ?? []).flatMap(frame => frame.marks.map(mark => mark.tone)))
+  const mascot: Redraw = (_kind, key, _subject, builtIn) =>
+    key === 'figure' ? <b data-mascot="" /> : builtIn()
+  const paperOf = (selector: string): HTMLCanvasElement => {
+    const paper = carried().querySelector<HTMLCanvasElement>(`${selector} canvas`)
+    if (paper === null) throw new Error(`no paper in ${selector}`)
+    return paper
+  }
+
+  it.each([
+    ['the built-in ink', undefined],
+    ['a body another hand draws', mascot],
+  ] as const)('over %s it writes the count in amber, after the body', (_, redraw) => {
+    reducedMotion()
+    const time = frameClock()
+    placeSeats()
+    const draws = drawsOf()
+    const page = <Page seats={[HOME]} waiting={3} />
+    render(redraw === undefined ? page : <RedrawProvider value={redraw}>{page}</RedrawProvider>)
+    time.wait(20)
+    expect(carried().lastElementChild?.matches('[data-figure-count]')).toBe(true)
+    expect(tonesIn(draws.get(paperOf('[data-figure-count]')))).toEqual(new Set(['amber']))
+    if (redraw === undefined)
+      expect(tonesIn(draws.get(paperOf('[data-figure-ink]')))).toEqual(new Set(['ink']))
+    else expect(carried().querySelector('[data-figure-ink]')).toBeNull()
+  })
+
+  it.each([0, 3])(
+    'a body another hand draws travels as the ink does: gone from both seats on the road, and only the count of %s is left behind',
+    waiting => {
+      const time = frameClock()
+      placeSeats()
+      const draws = drawsOf()
+      const view = render(
+        <RedrawProvider value={mascot}>
+          <Page seats={[HOME]} waiting={waiting} />
+        </RedrawProvider>,
+      )
+      time.wait(800)
+      expect(carried().querySelector('[data-mascot]')).not.toBeNull()
+      view.rerender(
+        <RedrawProvider value={mascot}>
+          <Page seats={[HOME, HEAD]} waiting={waiting} />
+        </RedrawProvider>,
+      )
+      time.wait(200)
+      expect(carried().dataset['phase']).toBe('flying')
+      expect(carried().querySelector('[data-mascot]')).toBeNull()
+      const left = [...document.querySelectorAll<HTMLElement>('.omne-figure-remnant')].filter(
+        paper => Math.abs(Number.parseFloat(paper.style.width) - FIGURE_SIZE * REACH) < 0.06,
+      )
+      expect(left).toHaveLength(waiting === 0 ? 0 : 1)
+      for (const paper of left)
+        expect(tonesIn(draws.get(paper.querySelector('canvas')!))).toEqual(new Set(['amber']))
+      time.wait(3000)
+      expect(carried().dataset['phase']).toBe('seated')
+      expect(carried().querySelector('[data-mascot]')).not.toBeNull()
+    },
+  )
+})
+
 describe('its frame loop rests when nothing happens', () => {
   it('asks for no frame once the circle is written and the ink is dry', () => {
     const time = frameClock()
@@ -655,6 +727,23 @@ describe('its frame loop rests when nothing happens', () => {
     asked = time.requested()
     time.wait(3000)
     expect(time.requested()).toBe(asked)
+    body.dispose()
+  })
+
+  it('hands what the figure left on its seat to the journey in the same turn it leaves, so no frame is drawn without it', () => {
+    const time = frameClock()
+    const body = new FigureBody()
+    const journeys = new Journeys(FIGURE_SIZE)
+    body.writeAnew()
+    time.wait(WRITE.circle + 50)
+    const bodyMarks: number[] = []
+    body.subscribe(frame => bodyMarks.push(frame.marks.length))
+    const left: number[] = []
+    journeys.subscribe(remnants => left.push(remnants.length))
+    journeys.travel(body, { x: 33, y: 80 }, { x: 840, y: 68 }, () => undefined)
+    expect(bodyMarks.at(-1)).toBe(0)
+    expect(left.at(-1)).toBeGreaterThan(0)
+    journeys.dispose()
     body.dispose()
   })
 
@@ -784,6 +873,31 @@ describe('what it does stays long enough to be seen (doing.ts)', () => {
   })
 })
 
+describe('a seat drawn anew in another place (UR-0057)', () => {
+  it('is walked to from where the figure sat, not jumped to, though it keeps its name', () => {
+    const time = frameClock()
+    placeSeats()
+    const store = new FigureStore()
+    const wide = seatElement(HOME)
+    const leave = store.seatAt(HOME.name, { element: wide, priority: 1, beside: () => undefined })
+    time.wait(800)
+    expect(store.getSnapshot()).toMatchObject({ seat: HOME.name, phase: 'seated' })
+    wide.remove()
+    leave()
+    moved.set(HOME.name, [636, 28])
+    store.seatAt(HOME.name, { element: seatElement(HOME), priority: 1, beside: () => undefined })
+    expect(store.getSnapshot().phase).toBe('flying')
+    expect(store.journeys.travelling).toBe(true)
+    time.wait(3000)
+    expect(store.getSnapshot()).toMatchObject({
+      seat: HOME.name,
+      phase: 'seated',
+      point: { x: 636, y: 28 },
+    })
+    store.dispose()
+  })
+})
+
 describe('a seat that only moves (R4 slice 06)', () => {
   it('has the figure back on it by the next frame, the seat and the page keeping their size, with no frame asked for', () => {
     const time = frameClock()
@@ -824,6 +938,45 @@ describe('a seat that only moves (R4 slice 06)', () => {
     for (let frame = 0; frame < 4; frame += 1) page.frame()
     expect(page.frame(), 'still, it hears of nothing more').toBe(0)
   }
+
+  it('follows a seat its row carried off when the row changes width, whether or not the move was seen', () => {
+    const time = frameClock()
+    placeSeats()
+    const seatBox = vi.mocked(HTMLElement.prototype.getBoundingClientRect).getMockImplementation()!
+    let rowWidth = 900
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.tagName === 'HEADER' ? boxed(0, 40, rowWidth, 56) : seatBox.call(this)
+    })
+    const sized = resizes()
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        public observe(): void {}
+        public unobserve(): void {}
+        public disconnect(): void {}
+        public takeRecords(): IntersectionObserverEntry[] {
+          return []
+        }
+      },
+    )
+    render(
+      <FigureStage label="形在想">
+        <FigureSeat name={HOME.name} priority={HOME.priority} />
+        <header>
+          <FigureSeat name={HEAD.name} priority={HEAD.priority} />
+        </header>
+      </FigureStage>,
+    )
+    time.wait(3000)
+    act(() => void sized())
+    expect(carried().style.transform).toBe(translateTo(HEAD.at, FIGURE_SIZE))
+    rowWidth = 1100
+    moved.set(HEAD.name, [736, 68])
+    act(() => void sized())
+    expect(carried().style.transform).toBe(translateTo([736, 68], FIGURE_SIZE))
+  })
 
   it('rests on a seat half hidden by what holds it, and follows it when it moves', () => {
     const time = frameClock()

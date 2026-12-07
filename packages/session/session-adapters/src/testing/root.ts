@@ -17,6 +17,7 @@ import type {
   CommandReceipt,
   ExecutionMutation,
   Failure,
+  LoopJournalOpen,
 } from '@omne-harness/agent-contract'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import { fail, type Outcome } from '@omne-harness/operation-result'
@@ -32,7 +33,6 @@ import type {
 } from '@omne-harness/session-contract'
 import type { JointDecision, JournalWrite, MemoryExecution } from './journal.ts'
 import { emptyReceivingState, type ReceivingState } from './journal-receiving.ts'
-import { copyFinishing } from './journal-finishing.ts'
 import { emptySessionView, type PublishedBatch, type SessionJournalView } from '../journal/index.ts'
 
 export type SessionState = Readonly<{
@@ -64,7 +64,7 @@ export type SessionState = Readonly<{
   >
   inputs: ReadonlyMap<InputId, Extract<RoutedInput, { kind: 'ordinary' }>>
 }>
-export type JournalOriginal = Readonly<{
+type JournalOriginal = Readonly<{
   method: JournalWrite
   input: object
   semantic: string
@@ -85,8 +85,6 @@ export type CommonRoot = Readonly<{
     executions: SharedMap<string, MemoryExecution>
     operations: OperationTable
     originals: SharedMap<string, readonly JournalOriginal[]>
-    effectSteps: SharedMap<string, import('@omne-harness/agent-contract').StepId>
-    modelSettlements: SharedMap<string, readonly import('./model-settlement.ts').ModelSettlement[]>
     originalByOperation: SharedMap<string, JournalOriginal>
     eventReceipts: SharedMap<string, CommandReceipt>
     ended: SharedMap<
@@ -96,7 +94,6 @@ export type CommonRoot = Readonly<{
         source: import('@omne-harness/session-contract').DurableEvidence
       }>
     >
-    background: SharedMap<string, readonly import('./background.ts').BackgroundFragment[]>
     controls: SharedMap<string, readonly import('@omne-harness/agent-contract').ControlRecord[]>
     pendingEvents: SharedMap<string, readonly import('@omne-harness/agent-contract').PendingCall[]>
     callOrigins: SharedMap<
@@ -164,15 +161,12 @@ function copyExecution(value: MemoryExecution): MemoryExecution {
     controls: [...value.controls],
     results: [...value.results],
     effects: [...value.effects],
-    observations: [...value.observations],
     stageReceipts: new Map(value.stageReceipts),
-    observed: new Map(value.observed),
     admissions: [...value.admissions],
     entries: value.entries.slice(),
     deliveries: new Map(value.deliveries),
     handoffs: value.handoffs.map(item => ({ ...item })),
-    custodyAttempts: new Map(value.custodyAttempts),
-    finishing: copyFinishing(value.finishing),
+    effectOperations: new Map(value.effectOperations),
   }
 }
 function forked<T extends object>(tables: T): T {
@@ -207,8 +201,6 @@ function emptyCommonRoot(): CommonRoot {
       operations: new OperationTable(),
       originals: new SharedMap(),
       originalByOperation: new SharedMap(),
-      effectSteps: new SharedMap(),
-      modelSettlements: new SharedMap(),
       eventReceipts: new SharedMap(),
       admissions: new SharedMap(),
       inputBatches: new SharedMap(),
@@ -216,7 +208,6 @@ function emptyCommonRoot(): CommonRoot {
       indexedEvents: new SharedMap(),
       human: new SharedMap(),
       ended: new SharedMap(),
-      background: new SharedMap(),
       controls: new SharedMap(),
       pendingEvents: new SharedMap(),
       callOrigins: new SharedMap(),
@@ -362,8 +353,8 @@ export function createCell<P>(tenant: TenantId, session: SessionId, hooks: Journ
         : evidence
     },
     planEvidence(
-      input: Parameters<AgentJournal<P>['open']>[0] | Parameters<AgentJournal<P>['submit']>[0],
-      method: 'open' | 'submit',
+      input: LoopJournalOpen<P> | Parameters<AgentJournal<P>['submit']>[0],
+      method: 'openLoop' | 'submit',
       evidence: import('@omne-harness/agent-contract').DurableEvidence,
     ) {
       const rejected = authorize(input, 'planEvidence')

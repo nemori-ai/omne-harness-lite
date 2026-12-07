@@ -11,16 +11,9 @@ import type { JournalWrite, MemoryExecution } from '../testing/journal.ts'
 import { admittedInput, openedInputs } from './admitted-inputs.ts'
 
 type CheckScope = Omit<Extract<SessionCheck, { kind: 'attach' }>, 'kind' | 'grant'>
-type OpenInput<P> = Parameters<AgentJournal<P>['open']>[0] | LoopJournalOpen<P>
 
 /** The writes whose whole part in a Session commit is the check they ask. */
-export const CHECK_ONLY: ReadonlySet<JournalWrite> = new Set([
-  'open',
-  'openLoop',
-  'attach',
-  'submit',
-  'tryFinish',
-])
+export const CHECK_ONLY: ReadonlySet<JournalWrite> = new Set(['openLoop', 'attach', 'submit'])
 
 /** What Session checks in the commit of an Agent write; null when the write asks no check. */
 export function sessionCheckOf<P>(
@@ -30,12 +23,11 @@ export function sessionCheckOf<P>(
   executions: Iterable<MemoryExecution>,
 ): Outcome<SessionCheck | null, Failure> {
   switch (method) {
-    case 'openLoop':
-    case 'open': {
-      const value = input as OpenInput<P>
+    case 'openLoop': {
+      const value = input as LoopJournalOpen<P>
       const initial = openedInputs(value.originals)
       if (value.runtime.grant === null || initial === null)
-        return fail({ kind: 'denied', action: 'open' })
+        return fail({ kind: 'denied', action: 'openLoop' })
       return succeed({ ...scope, kind: 'open', grant: value.runtime.grant, initial })
     }
     case 'attach': {
@@ -48,7 +40,6 @@ export function sessionCheckOf<P>(
       if (value === null) return fail({ kind: 'denied', action: 'submit' })
       return succeed({ ...scope, kind: 'submit', value })
     }
-    case 'tryFinish':
     case 'appendLoop': {
       const ended = askedEnd(method, input, executions)
       return succeed(ended === null ? null : { ...scope, kind: 'finish', ...ended })

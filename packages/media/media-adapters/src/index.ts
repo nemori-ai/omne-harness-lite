@@ -7,7 +7,9 @@ import type {
 import type { IntakeProcessor, IntakeVerdict } from '@omne-harness/session-contract'
 
 export { createModelMediaSource } from './model-source.ts'
+export { createLoopMedia, type LoopMediaReads } from './loop-media.ts'
 export { createToolMediaStore } from './tool-store.ts'
+export { createModelProductStore } from './model-store.ts'
 export {
   CONVERTER_CATEGORY,
   converterBodyContract,

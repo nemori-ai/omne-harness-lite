@@ -20,6 +20,7 @@ import { NO_FOCUS, readHistory } from '../src/worker/history-index.ts'
 import { settledDigest } from '../src/worker/settled-executions.ts'
 import { PROTOCOL } from '../src/worker/schema.ts'
 import { app, textOf, TENANT_A, type App } from './fixtures/app.ts'
+import { withoutCarried } from './fixtures/carried.ts'
 import { packText, unpacked } from './fixtures/packed.ts'
 import {
   activeRun,
@@ -66,13 +67,20 @@ const none: WorkFoldCounts = {
   republished: 0,
 }
 
-function portOver(a: App, workCache?: WorkCacheBounds) {
+function portOver(
+  a: App,
+  options: Readonly<{ workCache?: WorkCacheBounds; carried?: boolean }> = {},
+) {
+  const { workCache, carried = true } = options
   const hooks = new Map<string, () => Promise<void> | void>()
   const rewrites = new Map<string, (output: Record<string, unknown>) => Record<string, unknown>>()
   const storage: SqlStorage = {
     database: {},
     registerCombination: input => a.provider.storage.registerCombination(input),
-    commit: request => a.provider.storage.commit(request),
+    commit: async request => {
+      const result = await a.provider.storage.commit(request)
+      return carried ? result : withoutCarried(result)
+    },
     query: identity => a.provider.storage.query(identity),
     read: async (request, options) => {
       const hook = hooks.get(request.handler)
@@ -116,11 +124,23 @@ const accept = (a: App, port: Port, name: string) =>
     guards: [guard('login', 'login-entry', 'present')],
   })
 
+const FOLD_READS = new Set(['session.history', 'session.work-reads', 'session.calls-left'])
+
+const readsAfterTheCommit = (a: App, from: number): string[] => {
+  const calls = a.provider.calls.slice(from)
+  const committed = calls.findLastIndex(call => call.kind === 'commit')
+  return calls
+    .slice(committed + 1)
+    .flatMap(call => (call.kind === 'read' && FOLD_READS.has(call.handler) ? [call.handler] : []))
+}
+
 async function folds(a: App, commit: () => Promise<unknown>) {
   await readWork(a.port, a)
   const before = workFoldCounts(a.provider.storage)
+  const start = a.provider.calls.length
   ok(await commit())
   expect(since(a.provider.storage, before)).toEqual({ ...none, folded: 1 })
+  expect(readsAfterTheCommit(a, start)).toEqual([])
   const from = a.provider.calls.length
   const held = await readWork(a.port, a)
   expect(readsOf(a, WHOLE, from)).toBe(0)
@@ -447,7 +467,7 @@ describe('a fold that the cache does not keep', () => {
       [textOf(TENANT_A), 'session-1'],
     ).rows as unknown as [Uint8Array][]
     const bytes = chunks.reduce((sum, [value]) => sum + unpacked(value).length, stored.length)
-    const { port, storage } = portOver(a, { bytes })
+    const { port, storage } = portOver(a, { workCache: { bytes } })
     await readWork(port, a)
     const before = workFoldCounts(storage)
     ok(await accept(a, port, 'input-1'))
@@ -463,7 +483,7 @@ describe('a publication between the commit and its fold', () => {
       combination: { combinationVersion: 'c1', manifestDigest: 'a'.repeat(64) },
       domainOf: () => 'dom_0',
     })
-    const { port, storage, hooks } = portOver(a)
+    const { port, storage, hooks } = portOver(a, { carried: false })
     ok(await a.create(TENANT_A))
     ok(await a.accept(TENANT_A, 'session-1', 'input-1'))
     ok(await startRun(a, 'start-run-1'))
@@ -495,7 +515,7 @@ describe('a publication between the commit and its fold', () => {
 
   it('a newer tail at the index read: nothing is registered, and the next read is whole', async () => {
     const a = await app()
-    const { port, storage, hooks } = portOver(a)
+    const { port, storage, hooks } = portOver(a, { carried: false })
     const other = portOver(a)
     ok(await a.create(TENANT_A))
     await readWork(port, a)
@@ -518,7 +538,7 @@ describe('a publication between the commit and its fold', () => {
 describe('a publication while the index of the folded tail is read', () => {
   it('the fold registers at the answered count; readers that waited for it answer as a whole read', async () => {
     const a = await app()
-    const { port, storage, hooks } = portOver(a)
+    const { port, storage, hooks } = portOver(a, { carried: false })
     ok(await a.create(TENANT_A))
     const held = await readWork(port, a)
     let readers: Promise<WorkSnapshot>[] = []
@@ -567,7 +587,7 @@ describe('a publication before the basis of the batch is read again', () => {
       combination: { combinationVersion: 'c1', manifestDigest: 'a'.repeat(64) },
       domainOf: () => 'dom_0',
     })
-    const { port, storage, hooks } = portOver(a)
+    const { port, storage, hooks } = portOver(a, { carried: false })
     ok(await a.create(TENANT_A))
     ok(await a.accept(TENANT_A, 'session-1', 'input-1'))
     ok(await startRun(a, 'start-run-1'))
@@ -600,7 +620,7 @@ describe('a publication before the basis of the batch is read again', () => {
 describe('the index of this Worker went past the position before the batch', () => {
   it('the basis read is stale, nothing is registered, and the next read is whole', async () => {
     const a = await app()
-    const { port, storage, hooks } = portOver(a)
+    const { port, storage, hooks } = portOver(a, { carried: false })
     ok(await a.create(TENANT_A))
     ok(await a.accept(TENANT_A, 'session-1', 'input-1'))
     await readWork(port, a)
@@ -619,7 +639,7 @@ describe('the index of this Worker went past the position before the batch', () 
 describe('a fold that throws', () => {
   it('a reader waiting for it reads whole and answers the new tail', async () => {
     const a = await app()
-    const { port, storage, hooks, rewrites } = portOver(a)
+    const { port, storage, hooks, rewrites } = portOver(a, { carried: false })
     ok(await a.create(TENANT_A))
     const held = await readWork(port, a)
     const readers: Promise<WorkSnapshot>[] = []
@@ -648,7 +668,7 @@ describe('a fold that throws', () => {
 describe('a batch that reduce quarantines on the held snapshot', () => {
   it('is not registered; the quarantine is counted and the next read is whole', async () => {
     const a = await app()
-    const { port, storage, hooks } = portOver(a)
+    const { port, storage, hooks } = portOver(a, { carried: false })
     ok(await a.create(TENANT_A))
     await readWork(port, a)
     hooks.set('session.history', () => {
@@ -678,7 +698,7 @@ describe('a batch that reduce quarantines on the held snapshot', () => {
 describe('reads of the new version while the fold runs', () => {
   it('wait for the fold: no whole read, and every answer is at the new tail', async () => {
     const a = await app()
-    const { port, hooks } = portOver(a)
+    const { port, hooks } = portOver(a, { carried: false })
     ok(await a.create(TENANT_A))
     const held = await readWork(port, a)
     let readers: Promise<WorkSnapshot>[] = []

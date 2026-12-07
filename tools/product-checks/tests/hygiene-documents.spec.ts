@@ -37,6 +37,8 @@ describe('hygiene-document-allowlist', () => {
     'packages/model/tokenizer-tiktoken/verification/proofs/executor.md',
     'packages/plugin/plugin-host-local/skills/skin-authoring/SKILL.md',
     'packages/skills/skill-host-local/skills/skill-authoring/references/format.md',
+    'packages/agent/agent-contract/examples/loops/live-front/LOOP.md',
+    'packages/agent/agent-contract/examples/loops/live-front/worker/LOOP.md',
   ])('accepts %s', path => {
     expect(isAllowedDocument(path, open)).toBe(true)
   })
@@ -64,6 +66,9 @@ describe('hygiene-document-allowlist', () => {
     'packages/skills/skill-host-local/skills/skill-authoring/scripts/notes.md',
     'packages/plugin/plugin-host-local/skills/SKILL.md',
     'packages/plugin/skills/skin-authoring/SKILL.md',
+    'packages/agent/agent-contract/examples/loops/live-front/notes.md',
+    'packages/agent/agent-contract/examples/LOOP.md',
+    'packages/agent/agent-contract/examples/loops/a/b/c/LOOP.md',
   ])('rejects %s', path => {
     expect(isAllowedDocument(path, open)).toBe(false)
   })
@@ -97,5 +102,15 @@ describe('hygiene-document-allowlist', () => {
     expect(violations[0]).toMatchObject({ rule: 'hygiene-document-allowlist', line: 1 })
     expect(violations[0]?.message).toContain('白名单之外的文档')
     expect(documentViolations(current, emptyBaseline())).toHaveLength(3)
+  })
+})
+
+describe('a part of a spec is an allowed document', () => {
+  it('allows a file directly under docs/specs and nothing deeper or beside it', () => {
+    const none = () => false
+    expect(isAllowedDocument('apps/desktop/docs/specs/desk-layer.md', none)).toBe(true)
+    expect(isAllowedDocument('packages/frontend/docs/specs/actions-and-keys.md', none)).toBe(true)
+    expect(isAllowedDocument('apps/desktop/docs/notes.md', none)).toBe(false)
+    expect(isAllowedDocument('apps/desktop/docs/specs/a/b.md', none)).toBe(false)
   })
 })

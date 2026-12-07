@@ -57,7 +57,7 @@ const proposalOf = (args: ArgumentsOf<'propose'>): Proposal =>
     ? { kind: 'set', draft: args.params.body }
     : { kind: 'revise', changes: args.params.changes }
 
-/** The one card of a proposal: the rendered body, a confirm option that carries its base and digest, and a way out. */
+/** The one card of a proposal: the rendered body, a way out, and last, so the main button, a confirm option that carries its base and digest. */
 export function cardOf(proposed: Proposed) {
   const texts = TEXTS[proposed.kind]
   const changed = proposed.changed.length === 0 ? '' : `：${proposed.changed.join('、')}`
@@ -68,12 +68,12 @@ export function cardOf(proposed: Proposed) {
     description: proposed.rendered,
     declineConsequence: texts.skip,
     options: [
+      { id: DROP_OPTION, label: texts.drop, description: texts.skip },
       {
         id: confirmOptionId(proposed.base, proposed.digest),
         label: '确认',
         description: texts.confirm,
       },
-      { id: DROP_OPTION, label: texts.drop, description: texts.skip },
     ],
   } as const
 }

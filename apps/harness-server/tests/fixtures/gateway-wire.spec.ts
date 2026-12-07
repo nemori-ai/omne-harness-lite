@@ -3,7 +3,7 @@ import type { Adoption, LlmModelRequest, Supplier } from '@omne-harness/model-co
 import {
   judgeModelRequest,
   judgeReplayDeclaration,
-  type TransportFact,
+  type SentFact,
 } from '@omne-harness/model-contract/provider'
 import {
   recordAdoption,
@@ -50,6 +50,7 @@ const PARAMETERS: ParameterTable = {
   seed: UNSUPPORTED,
   'frequency-penalty': UNSUPPORTED,
   'presence-penalty': UNSUPPORTED,
+  'output-schema': UNSUPPORTED,
 }
 
 const HEAD = {
@@ -212,7 +213,7 @@ type Decoded = Readonly<{
   cost: readonly string[]
 }>
 
-function decodedOf(facts: readonly TransportFact[]): Decoded {
+function decodedOf(facts: readonly SentFact[]): Decoded {
   const blocks = facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))
   const account = facts.flatMap(fact => (fact.kind === 'account' ? [fact.value] : []))
   const state = blocks.flatMap(block => (block.kind === 'reasoning_state' ? [block.payload] : []))
@@ -800,9 +801,12 @@ describe('startModelGateway: the script reads chat, the release gets the interfa
       expect(seen).toEqual([
         {
           index: 0,
+          method: 'POST',
+          origin: new URL(gateway.url).origin,
           body: chatRequestOf(RESPONSES, raw),
           rawBody: raw,
           path: '/api/v1/chat/completions',
+          answeredMs: 0,
         },
       ])
       expect((await decode(RESPONSES, reply)).texts).toEqual(['Oslo is further north.'])

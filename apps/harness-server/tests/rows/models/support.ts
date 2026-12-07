@@ -1,0 +1,113 @@
+// What the release-tree tests of Models share: how the planned agent calls Models, how its answers
+// read, and the Model call a Models call made, as Model keeps it.
+import { expect } from 'vitest'
+import type { TenantId } from '@omne-harness/legal-identity'
+import { modelRuntimeKey } from '@omne-harness/model-cordis-contract/cordis'
+import { identitiesOf, type CallPurpose } from '@omne-harness/model-tools'
+import { toolRuntimeHolder } from '../../../src/rows/tool-runtime/holder.ts'
+import type { PlannedCall } from '../../support/planned-calls.ts'
+import { toolLedger, type ReleaseTree } from '../../support/release-tree.ts'
+
+// Models is resident in the coding definition: the agent calls it directly, never through Tools.
+export const models = (
+  command: string,
+  params: Record<string, unknown> = {},
+  intent?: string,
+): PlannedCall => ({ tool: 'Models', command, params, ...(intent === undefined ? {} : { intent }) })
+
+/** The JSON of each answer of one Models command in what the agent was given. */
+export function answersOf(said: string, command: string): Record<string, unknown>[] {
+  const head = new RegExp(`done Models ${command}[^\\n]*\\n(\\{.*\\})`, 'gu')
+  return [...said.matchAll(head)].map(
+    match => JSON.parse(match[1] ?? '{}') as Record<string, unknown>,
+  )
+}
+
+/** The first model of a kind that can be used now, as Models search lists it. */
+export function usable(said: string): string {
+  const [listed] = answersOf(said, 'search')
+  const line = ((listed?.['models'] ?? []) as Record<string, unknown>[]).find(
+    item => item['usable'],
+  )
+  if (line === undefined) throw new Error(`no usable model in ${said}`)
+  return String(line['model'])
+}
+
+/** The Models calls that made a Model call, by the command that made each, as Tool's ledger and Model keep them. */
+export async function callsByCommand(
+  tree: ReleaseTree,
+  tenant: TenantId,
+  session: string,
+): Promise<Readonly<Record<string, string>>> {
+  const calls = toolLedger(tree.storageRoot).filter(
+    row => row.tool === 'Models' && row.waits.length > 0,
+  )
+  const found: Record<string, string> = {}
+  // The Model call is derived from the tool call alone: the command comes from its consumer.
+  for (const { call } of calls)
+    found[(await modelCallOf(tree, tenant, session, call, 'chat')).consumer.purpose] = call
+  return found
+}
+
+/** The Model call a Models call made, as Model keeps it, read as the work principal of its session. */
+export async function modelCallOf(
+  tree: ReleaseTree,
+  tenant: TenantId,
+  session: string,
+  call: string,
+  purpose: CallPurpose,
+) {
+  const model = tree.scope.get(modelRuntimeKey)
+  if (model === undefined) throw new Error('Model is not here')
+  const { reference } = identitiesOf(tenant, session, call, purpose)
+  const issued = await toolRuntimeHolder(tree.scope)
+    .workPrincipals()
+    ?.forSession({ actor: 'coordinator', tenant, session: session as never })
+  if (issued === undefined || !('ok' in issued)) throw new Error(JSON.stringify(issued))
+  const found = await model.calls.inspect({ principal: issued.ok, tenant, reference })
+  if ('failure' in found || found.ok.kind !== 'found') throw new Error(JSON.stringify(found))
+  return found.ok.state
+}
+
+const ownerOf = (provider: string) =>
+  ({ kind: 'asset', category: 'model-provider', name: provider }) as const
+export const IMAGE_MODEL = 'openai/gpt-image-2.6-flare'
+
+/** Turns one generation model on for the tenant, as the switch on the models block of the asset page does:
+ * the release keeps generation models off until a tenant turns one on. */
+export async function turnOnFor(
+  tree: ReleaseTree,
+  tenant: TenantId,
+  provider: string,
+  model: string,
+): Promise<void> {
+  const assets = tree.clients.assets
+  const owner = ownerOf(provider)
+  const described = await assets['describe-setting']({
+    tenant,
+    owner,
+    item: 'model-switches',
+  })
+  if (described.outcome !== 'succeeded') throw new Error(`describe: ${described.outcome}`)
+  const on = { kind: 'boolean', value: true } as const
+  const switches = {
+    kind: 'object',
+    entries: [
+      { key: 'generation', value: { kind: 'object', entries: [{ key: model, value: on }] } },
+    ],
+  } as const
+  const written = await assets['set-setting']({
+    tenant,
+    owner,
+    item: 'model-switches',
+    operation: `turn-on-${model.replaceAll('/', '-')}`,
+    expectedRevision: described.body.item.revision,
+    value: { kind: 'ordinary', value: switches },
+  })
+  expect(written).toMatchObject({ outcome: 'succeeded' })
+}
+
+/** Turns the OpenRouter image model on for the tenant. */
+export async function turnOn(tree: ReleaseTree, tenant: TenantId): Promise<void> {
+  return turnOnFor(tree, tenant, 'openrouter', IMAGE_MODEL)
+}

@@ -2,6 +2,8 @@ import { z } from 'zod'
 import {
   admissionRefs,
   decideAdmission,
+  dueOf,
+  missedBefore,
   shownNext,
   type AdmissionFacts,
   type DispatchState,
@@ -12,7 +14,7 @@ import type { ParticipantPort, ReadPort } from '@omne-harness/sql-contract/worke
 import { canonical } from './encoding.ts'
 import { dispatchStateSchema, type DispatchCommandInput } from './dispatch-schema.ts'
 import { readRecord, saveRecord } from './records.ts'
-import { jobRecordSchema, stopPredecessors } from './dispatch-jobs.ts'
+import { jobRecordSchema, recordNotice, stopPredecessors } from './dispatch-jobs.ts'
 
 type Admit = Extract<DispatchCommandInput, { kind: 'admit' }>
 
@@ -28,6 +30,9 @@ export function readState(
   return row === undefined ? null : dispatchStateSchema.parse(JSON.parse(z.string().parse(row[0])))
 }
 
+const dueAtOf = (slot: DispatchState['next'] | undefined) =>
+  slot === undefined || slot === null ? null : dueOf(slot)
+
 export function saveState(
   port: ParticipantPort,
   owner: ScheduleOwner,
@@ -42,7 +47,7 @@ export function saveState(
       canonical(owner),
       scheduleId,
       value.revision,
-      value.selected[0]?.scheduledAt ?? value.next?.scheduledAt ?? null,
+      dueAtOf(value.selected[0] ?? value.next),
       canonical(value),
     ],
   )
@@ -128,7 +133,7 @@ export function lockedFacts(
         ? state.selected[0]?.scheduledAt !== command.slot.scheduledAt
         : state.selected.length > 0 ||
           (state.next !== null && state.next.scheduledAt < command.slot.scheduledAt) ||
-          command.slot.scheduledAt < lockedWatchStart(port, command.owner, state),
+          dueOf(command.slot) < lockedWatchStart(port, command.owner, state),
     },
     control: view.control,
     basisCurrent: view.revision === command.revision && state.revision === command.revision,
@@ -227,6 +232,8 @@ function writeJob(
     jobId,
     canonical({ kind: 'accepted', at, waiting }),
   ])
+  if (purpose.kind === 'reminder')
+    recordNotice(port, command.owner, { jobId, event: 'due', at, reason: null })
   return jobId
 }
 
@@ -363,12 +370,13 @@ export function writeClassification(
   const next = { ...record, view }
   saveRecord(port, command.exhausts ? exhausted(next, at) : next)
   const last = counted?.at(-1)?.scheduledAt
+  const edge = state.next === null ? command.through : missedBefore(command.through, state.next)
   saveState(port, command.owner, command.scheduleId, {
     ...state,
     disposedThrough:
       command.more && last !== undefined
         ? last
-        : (new Date(Date.parse(command.through) - 1).toISOString() as never),
+        : (new Date(Date.parse(edge) - 1).toISOString() as never),
     next: command.exhausts ? null : command.next,
     selected: command.selected,
     counting: command.more ? { through: command.through, cause: command.cause } : null,

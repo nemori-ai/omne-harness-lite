@@ -4,6 +4,7 @@ import { release as osRelease } from 'node:os'
 import {
   fileEffects,
   originRef,
+  scopeRoots,
   segmentsBelow,
   type EnvironmentBinding,
   type FacilityGuard,
@@ -139,9 +140,19 @@ async function permits(
   follow: boolean,
 ): Promise<boolean> {
   if (typeof value !== 'string') return false
-  const root = scope[effect]
-  if (root === undefined) return isAbsolute(value)
-  return (await placeAgainstRoot(root, value, follow)) !== 'outside'
+  const roots = scopeRoots(scope, effect)
+  if (roots === undefined) return isAbsolute(value)
+  return (await rootHolding(roots, value, follow)) !== undefined
+}
+
+async function rootHolding(
+  roots: readonly string[],
+  value: string,
+  follow: boolean,
+): Promise<string | undefined> {
+  for (const root of roots)
+    if ((await placeAgainstRoot(root, value, follow)) !== 'outside') return root
+  return undefined
 }
 
 const scopedOperation = (operation: string): operation is ScopedFileOperation =>
@@ -196,10 +207,15 @@ export async function nameUnder(
   input: Readonly<{ path: string; role: 'object' | 'parent' | 'ancestor' }>,
 ): Promise<NamingResult> {
   for (const effect of ['read', 'write'] as const) {
-    if (scope === undefined || !(await permits(scope, effect, input.path, false))) continue
-    const root = scope[effect]
-    const path = root === undefined ? input.path : resolve(root, input.path)
-    return nearestToken(root, path, input.role)
+    if (scope === undefined) continue
+    const roots = scopeRoots(scope, effect)
+    if (roots === undefined) {
+      if (!isAbsolute(input.path)) continue
+      return nearestToken(undefined, input.path, input.role)
+    }
+    const root = await rootHolding(roots, input.path, false)
+    if (root === undefined) continue
+    return nearestToken(root, resolve(root, input.path), input.role)
   }
   return fail({ kind: 'denied', action: 'name-host-object' })
 }
@@ -369,13 +385,13 @@ export function createReleaseEnvironment(
   const guard: FacilityGuard<unknown> = {
     async authorize(facility, operation, request) {
       try {
-        const work = await identity.sessionWork(request.access.principal, request.access.tenant)
-        if (work.kind === 'unavailable') {
-          unverified('the facility guard', work.diagnostic)
+        const caller = await identity.caller(request.access.principal, request.access.tenant)
+        if (caller.kind === 'unavailable') {
+          unverified('the facility guard', caller.diagnostic)
           return 'unavailable'
         }
         const scope = fences.scopeOf(request.origin)
-        if (work.kind !== 'session' || scope === undefined) return 'notAuthorized'
+        if (caller.kind === 'denied' || scope === undefined) return 'notAuthorized'
         return (await confinedToScope(scope, facility, operation, request))
           ? 'authorized'
           : 'notAuthorized'
@@ -387,12 +403,12 @@ export function createReleaseEnvironment(
 
   const naming: EnvironmentInput['naming'] = {
     async name(input) {
-      const work = await identity.sessionWork(input.principal, input.tenant)
-      if (work.kind === 'unavailable') {
-        unverified('the host object naming', work.diagnostic)
-        return unavailable('principalVerifier', work.diagnostic)
+      const caller = await identity.caller(input.principal, input.tenant)
+      if (caller.kind === 'unavailable') {
+        unverified('the host object naming', caller.diagnostic)
+        return unavailable('principalVerifier', caller.diagnostic)
       }
-      return nameUnder(work.kind === 'session' ? fences.scopeOf(input.origin) : undefined, input)
+      return nameUnder(caller.kind === 'denied' ? undefined : fences.scopeOf(input.origin), input)
     },
   }
 

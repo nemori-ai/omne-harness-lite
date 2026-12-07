@@ -27,6 +27,7 @@ import {
   MCP_SOURCE_PREFIX,
   mcpActionExecutor,
   type BridgeShape,
+  type EndpointGate,
 } from './convert.ts'
 import { answered, resumed, type Answer, type McpAsking } from './asking.ts'
 import { CONTINUATION_CHECKPOINT } from './continuation.ts'
@@ -51,6 +52,12 @@ export type McpBridgeDependencies<P> = Readonly<{
   /** How long a connection may take when the endpoint's own connection timeout is not set. */
   connectBound: Millis
   asking?: McpAsking
+  governedBy?: (ref: EndpointRef) => EndpointGovernance | undefined
+}>
+
+export type EndpointGovernance = Readonly<{
+  capability: Readonly<{ category: string; name: string }>
+  gate: EndpointGate
 }>
 
 type Row =
@@ -209,14 +216,15 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
     `${tenantText(access)}\n${deps.principalKey(access.principal)}`
 
   function convert(ref: EndpointRef, actions: readonly KnownAction[], open: boolean): Converted {
-    const made = endpointTool(ref.name, actions, deps.shape, open)
+    const governed = deps.governedBy?.(ref)
+    const made = endpointTool(ref.name, actions, deps.shape, open, governed?.gate)
     if ('failure' in made)
       return made.failure === 'no-action'
         ? 'the endpoint offers no action that can be called here'
         : 'the actions of the endpoint do not make a lawful tool'
     const down = actions.find(action => action.availability.kind === 'unavailable')
     return {
-      capability: { category: mcpEndpointGates.category, name: ref.name },
+      capability: governed?.capability ?? { category: mcpEndpointGates.category, name: ref.name },
       definition: made.ok.definition,
       executor: mcpActionExecutor,
       availability:

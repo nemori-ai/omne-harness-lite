@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "name": "pomodoro",
+  "summary": "A pomodoro timer on the desktop, and the time left in the menu bar while it runs.",
+  "client": {
+    "members": [
+      {
+        "point": "desk.widget",
+        "key": "pomodoro.timer",
+        "module": "pomodoro.js",
+        "export": "timer"
+      },
+      { "point": "desk.tray-title", "key": "", "module": "pomodoro.js", "export": "trayTitle" }
+    ]
+  }
+}

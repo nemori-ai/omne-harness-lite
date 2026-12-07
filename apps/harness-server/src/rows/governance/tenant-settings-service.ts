@@ -6,13 +6,17 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   createTenantSettings,
   type AssetTarget,
+  type SettingsChange,
+  type WriteOutcome,
   type SettingView,
   type TenantSettings,
   type TenantSettingsAssetRef,
 } from '@omne-harness/settings'
 import type { SqlStorage } from '@omne-harness/sql-contract'
+import type { CategoryGateTemplate } from '../../entry/category-gates.ts'
 import type { PermissionDeclaration } from '../../entry/permission-declarations.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
+import { searchConfigurationSelectionSchema } from '../web-search/category.ts'
 import type { DeclaredAsset } from '../settings/tenant-secrets.ts'
 import { createSettingsGuard, type CardsReader } from '../authorization/settings-access.ts'
 import { actingAdmit, createActingSettings, type ActingSettings } from './acting-settings.ts'
@@ -20,6 +24,7 @@ import type { TenantGovernanceHost } from './tenant-host.ts'
 import { createTenantSettingsPermissions } from './tenant-settings-permissions.ts'
 
 type Face = TenantSettings<unknown>
+export type SettingsChanges = (tenantRef: string, listener: () => void) => () => void
 
 /** @owner apps/harness-server/src/rows/governance */
 export abstract class TenantSettingsService extends Service implements Face {
@@ -31,6 +36,7 @@ export abstract class TenantSettingsService extends Service implements Face {
   abstract readonly describe: Face['describe']
   abstract readonly set: Face['set']
   abstract readonly clear: Face['clear']
+  abstract readonly changes: SettingsChanges
 }
 export const tenantSettingsKey = TenantSettingsService.provide
 
@@ -78,12 +84,14 @@ class TenantSettingsImpl extends TenantSettingsService {
   readonly describe: Face['describe']
   readonly set: Face['set']
   readonly clear: Face['clear']
-  constructor(ctx: Context, face: Face, writes: WriteCounts) {
+  readonly changes: SettingsChanges
+  constructor(ctx: Context, face: Face, writes: WriteCounts, changes: SettingsChanges) {
     super(ctx)
     this.list = input => face.list(input)
     this.describe = input => face.describe(input)
     this.set = input => writes.counted(input.tenant, face.set(input))
     this.clear = input => writes.counted(input.tenant, face.clear(input))
+    this.changes = changes
   }
 }
 
@@ -103,10 +111,12 @@ export type TenantSettingsServiceOptions = Readonly<{
   storage: Pick<SqlStorage, 'read'>
   release(): ToolRelease | undefined
   declared?(tenantRef: string): readonly PermissionDeclaration[]
+  categoryGates?: readonly CategoryGateTemplate[]
   identity: Readonly<{ verifier: PrincipalVerifier; standing: TenantStandingSource }>
   active(): boolean
   /** Where a card answer is read back; absent, no session work sets a tenant setting. */
   cards?: CardsReader
+  validateWrite?: (tenant: TenantId, command: SettingsChange) => Promise<WriteOutcome | null>
 }>
 
 const unavailable = { kind: 'rejected', reason: 'unavailable' } as const
@@ -165,16 +175,66 @@ export function createTenantSettingsFace(
     writer: {
       async write(input) {
         const settings = await settingsOf(input.tenant)
-        return settings === undefined ? unavailable : settings.writer.write(input)
+        if (settings === undefined) return unavailable
+        return settings.writer.write({
+          ...input,
+          beforeWrite: async () => {
+            const prior = await input.beforeWrite()
+            return prior ?? (await options.validateWrite?.(input.tenant, input.command)) ?? null
+          },
+        })
       },
     },
   })
 }
 
+export function settingsChangesOf(host: Pick<TenantGovernanceHost, 'settings'>): SettingsChanges {
+  return (tenantRef, listener) => {
+    let left = false
+    let leave = () => {}
+    void host.settings(tenantRef).then(
+      settings => {
+        if (!left && settings !== undefined) leave = settings.changes.subscribe(() => listener())
+      },
+      () => {},
+    )
+    return () => {
+      left = true
+      leave()
+    }
+  }
+}
+
 /** Provides the settings face people use, and the read of an asset's settings the release's rows use. */
-export function provideTenantSettings(ctx: Context, options: TenantSettingsServiceOptions) {
+export function provideTenantSettings(ctx: Context, given: TenantSettingsServiceOptions) {
+  const options: TenantSettingsServiceOptions = {
+    ...given,
+    validateWrite: async (tenant, command) => {
+      const prior = await given.validateWrite?.(tenant, command)
+      if (prior !== undefined && prior !== null) return prior
+      if (command.itemId !== 'searchConfiguration' || command.target.kind !== 'asset') return null
+      const asset = await settingsHoldingOf(given.host)(tenant, command.target)
+      if (asset?.category !== 'tool' || asset.name !== 'Web') return null
+      if (command.action.kind !== 'set') return null
+      const parsed = searchConfigurationSelectionSchema.safeParse(command.action.value)
+      if (!parsed.success) return { kind: 'invalid' }
+      const service = ctx.get('webSearchConfigurations', false)
+      if (service === undefined) return { kind: 'unavailable' }
+      try {
+        const result = await service.validateSelection({ tenant, selection: parsed.data })
+        return result.kind === 'valid' ? null : { kind: 'not-visible' }
+      } catch {
+        return { kind: 'unavailable' }
+      }
+    },
+  }
   const writes = writeCounts()
-  new TenantSettingsImpl(ctx, createTenantSettingsFace(options), writes)
+  new TenantSettingsImpl(
+    ctx,
+    createTenantSettingsFace(options),
+    writes,
+    settingsChangesOf(options.host),
+  )
   new TenantAssetSettingsImpl(
     ctx,
     createTenantSettingsFace(options, async () => (options.active() ? 'allowed' : 'unavailable')),

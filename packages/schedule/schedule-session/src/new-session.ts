@@ -40,13 +40,31 @@ function carried(job: ScheduleExecutorJob): Carried | string {
   return refusal ?? { ids, work: job.work as NewWork }
 }
 
+/** Work that selects a DRB stands while the DRB is one a session of the owner can select. */
+function drbAcceptance(calls: ExecutorCalls): NonNullable<ScheduleJobExecutor['accepts']> {
+  const judged = acceptanceOf(calls, refusalOf)
+  return async (work, owner) => {
+    const answer = await judged(work, owner)
+    const drb =
+      work.kind === 'agent' && work.session.mode === 'new' ? work.session.drbRef : undefined
+    if (answer.kind !== 'accepted' || drb === undefined) return answer
+    if (owner.kind !== 'tenant')
+      return { kind: 'refused', reason: 'work of no tenant selects no DRB' }
+    const read = await calls.sessions
+      .selectable({ tenant: owner.tenantId, drb })
+      .catch(() => UNAVAILABLE)
+    if (read.kind !== 'read') return unknown(`whether the DRB ${drb} is in use is not known now`)
+    return read.value === null ? answer : { kind: 'refused', reason: read.value }
+  }
+}
+
 /** Carries out agent work in a session of its own: the Job's instruction is the goal of that session, and the Job ends as that goal ends. */
 export function createNewSessionExecutor(calls: ExecutorCalls): ScheduleJobExecutor {
   const { sessions, goals } = calls
   const inSession = jobInSession(calls)
 
   return {
-    accepts: acceptanceOf(calls, refusalOf),
+    accepts: drbAcceptance(calls),
 
     async describe(job) {
       const taken = carried(job)
@@ -69,8 +87,9 @@ export function createNewSessionExecutor(calls: ExecutorCalls): ScheduleJobExecu
       const taken = carried(job)
       if (typeof taken === 'string') return never(taken)
       const { ids, work } = taken
-      const { agentDefinitionRef: agent, modes, workspace } = work.session
-      const creation = { agent, modes, workspace }
+      const { agentDefinitionRef: agent, modes, workspace, drbRef } = work.session
+      const parent = work.returnTo?.targetRef ?? null
+      const creation = { agent, modes, workspace, drb: drbRef ?? null, parent }
       const created = await sessions
         .create({ ...at(ids), operation: ids.create, creation })
         .catch(() => UNKNOWN)

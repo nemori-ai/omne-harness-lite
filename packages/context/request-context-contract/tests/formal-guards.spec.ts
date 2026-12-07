@@ -197,7 +197,9 @@ describe('CF: capacity outcomes are closed and visible', () => {
       const window = g.int(10, 200)
       const output = g.int(0, window - 1)
       const percent = g.int(1, 100)
-      const limit = window - output
+      const headroom = g.bool() ? g.int(0, 9) : null
+      // The meter judges the input of a whole request against the window.
+      const limit = window
       const checks = [
         check(
           'input-tokens',
@@ -221,10 +223,11 @@ describe('CF: capacity outcomes are closed and visible', () => {
         limits: [],
         policy: {
           triggerPercent: null,
-          headroomTokens: null,
+          headroomTokens: headroom === null ? null : String(headroom),
         },
       })
-      const trigger = Math.min(Math.floor((window * percent) / 100), window - output)
+      // Only the ratio and an explicit headroom set the trigger; the output limit plays no part.
+      const trigger = Math.floor((window * percent) / 100) - (headroom ?? 0)
       const fixedOver = fixedChecks.some(c => up(c) > BigInt(c.limit))
       const over = checks.some(c => up(c) > BigInt(c.limit))
       const input = up(checks[0] as M.BudgetCheck)
@@ -236,6 +239,26 @@ describe('CF: capacity outcomes are closed and visible', () => {
       if (!fixedOver && (over || input > BigInt(trigger)))
         expect(verdict.kind, `seed ${seed}`).toBe('needs-compaction')
     }
+  })
+
+  it('compacts a long-output model only once the input reaches the ratio of its window', () => {
+    // minimax-m4: a 1M window and a 524,288 output; the release ratio is 95%.
+    const verdict = (amount: string) =>
+      judgeBudget({
+        whole: { ...budget(), checks: [check('input-tokens', amount, '1000000', null)] },
+        fixedPart: { ...budget(), checks: [] },
+        context: {
+          window: { provided: '1000000', upstream: [] },
+          input: null,
+          output: { provided: '524288', upstream: [] },
+          compactionTriggerPercent: '95',
+        },
+        limits: [],
+        policy: { triggerPercent: null, headroomTokens: null },
+      }).kind
+    expect(verdict('476000')).toBe('fits')
+    expect(verdict('950000')).toBe('fits')
+    expect(verdict('950001')).toBe('needs-compaction')
   })
 
   it('a request that does not fit is never a shortened candidate, and plans at most once', async () => {

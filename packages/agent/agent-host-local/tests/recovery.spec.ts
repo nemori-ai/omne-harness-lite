@@ -4,15 +4,14 @@ import {
   decodeAgentInstanceId,
   decodeAgentOperationId,
   decodeInputId,
-  decodeStepId,
   type AcceptedInput,
-  type AgentCheckpoint,
   type AgentExecutionId,
   type AgentInstanceId,
   type AgentState,
   type DurableEvidence,
   type OriginalInputAcceptance,
 } from '@omne-harness/agent-contract'
+import { unchosenLoops } from '@omne-harness/agent-contract/testing'
 import { judgeMessage } from '@omne-harness/message'
 import { afterEach, describe, expect, it } from 'vitest'
 import { caller, occupied, ok, openWorld, slotOf, turns, type World } from './host-support.ts'
@@ -55,34 +54,12 @@ function input(): AcceptedInput {
   }
 }
 
-function checkpoint(): AgentCheckpoint {
-  return {
-    schema: { owner: 'host-test', name: 'checkpoint', revision: '1', digest: 'test:checkpoint' },
-    definition: { owner: 'host-test', name: 'definition', revision: '1', digest: 'test:def' },
-    step: ok(decodeStepId('step-1')),
-    position: 'E3',
-    calls: [],
-    passages: [],
-    batch: null,
-    inputBatch: null,
-    requestPreparation: null,
-    compaction: null,
-    adoptedContext: null,
-    guard: null,
-    chain: null,
-    priorConditions: null,
-    currentHandoff: null,
-    replyAdmissionRead: { kind: 'unverified' },
-    voided: [],
-  }
-}
-
 async function openExecution(host: World, instance: AgentInstanceId) {
   const initial = input()
   const runtime = {
     instance,
     scope: evidence('scope'),
-    definition: checkpoint().definition,
+    definition: { owner: 'host-test', name: 'definition', revision: '1', digest: 'test:def' },
     grant: null,
   }
   const entry = {
@@ -109,17 +86,15 @@ async function openExecution(host: World, instance: AgentInstanceId) {
       decision: { kind: 'prepared', message: initial.content, admission: evidence('admission') },
     },
   }
-  return ok(
-    await host.controls.journal.port.open({
-      ...caller('a'),
-      execution: EXECUTION,
-      operation: OPEN,
-      originals: [original],
-      runtime,
-      checkpoint: checkpoint(),
-    }),
-  )
+  return host.controls.journal.seed({
+    ...caller('a'),
+    execution: EXECUTION,
+    originals: [original],
+    runtime,
+  })
 }
+
+const attachmentOf = (host: World) => host.controls.journal.view(EXECUTION)?.executionAttachment
 
 const unknownInstance = ok(decodeAgentInstanceId('not-a-host-instance'))
 
@@ -127,32 +102,26 @@ describe('the recovery entry', () => {
   it('reads back by the original execution without a live runtime', async () => {
     const host = await world()
     const opened = await openExecution(host, unknownInstance)
-    const snapshot = ok(await host.recovery.load({ ...caller('a'), execution: EXECUTION }))
-    expect(snapshot.execution).toBe(EXECUTION)
-    expect(snapshot.revision).toBe(opened.receipt.revision)
     expect(
       await host.recovery.query({ ...caller('a'), execution: EXECUTION, operation: OPEN }),
     ).toEqual({ ok: { kind: 'committed', receipt: opened.receipt } })
     const checks = host.controls.access.check.calls.map(call => [call.operation, call.target])
-    expect(checks).toEqual([
-      ['load', { kind: 'execution', execution: EXECUTION }],
-      ['query', { kind: 'execution', execution: EXECUTION }],
-    ])
+    expect(checks).toEqual([['query', { kind: 'execution', execution: EXECUTION }]])
   })
 
   it('answers another tenant denied', async () => {
     const host = await world()
     await openExecution(host, unknownInstance)
-    expect(await host.recovery.load({ ...caller('b'), execution: EXECUTION })).toMatchObject({
-      failure: { kind: 'denied' },
-    })
+    expect(
+      await host.recovery.query({ ...caller('b'), execution: EXECUTION, operation: OPEN }),
+    ).toMatchObject({ failure: { kind: 'denied' } })
   })
 
   it('keeps a refusal of the access check and does not read the Journal', async () => {
     const host = await world()
     await openExecution(host, unknownInstance)
     host.refuseNext('load')
-    expect(await host.recovery.load({ ...caller('a'), execution: EXECUTION })).toEqual({
+    expect(await host.recovery.status({ ...caller('a'), execution: EXECUTION })).toEqual({
       failure: { kind: 'denied', action: 'load' },
     })
   })
@@ -196,8 +165,7 @@ describe('the recovery entry', () => {
       reason: evidence('handover'),
     })
     expect(refused).toEqual({ failure: { kind: 'denied', action: 'takeover' } })
-    const snapshot = ok(await host.recovery.load({ ...caller('a'), execution: EXECUTION }))
-    expect(snapshot.executionAttachment).toEqual(opened.authority)
+    expect(attachmentOf(host)).toEqual(opened.authority)
   })
 })
 
@@ -218,8 +186,7 @@ describe('a handover asked through the recovery entry', () => {
       failure: { kind: 'unavailable', owner: 'agent-host' },
     })
     expect(host.controls.access.check.calls.map(call => call.operation)).toEqual(['detach'])
-    const snapshot = ok(await host.recovery.load({ ...caller('a'), execution: EXECUTION }))
-    expect(snapshot.executionAttachment).toEqual(opened.authority)
+    expect(attachmentOf(host)).toEqual(opened.authority)
   })
 
   it('keeps a refusal of the access check and asks no runtime', async () => {
@@ -236,8 +203,7 @@ describe('a handover asked through the recovery entry', () => {
     const { instance } = ok(await host.provision.acquire(slotOf('a')))
     const opened = await openExecution(host, instance)
     expect(await asked(host, opened.authority)).toEqual({ failure: { kind: 'stale-advance' } })
-    const snapshot = ok(await host.recovery.load({ ...caller('a'), execution: EXECUTION }))
-    expect(snapshot.executionAttachment).toEqual(opened.authority)
+    expect(attachmentOf(host)).toEqual(opened.authority)
   })
 })
 
@@ -322,8 +288,7 @@ describe('the judgment of the runtime that holds an attachment (contact)', () =>
       evidence: evidence(`lock/${unknownInstance}`),
     })
     expect(host.controls.access.check.calls.map(call => call.operation)).toEqual(['load'])
-    const snapshot = ok(await host.recovery.load({ ...caller('a'), execution: EXECUTION }))
-    expect(snapshot.executionAttachment).toEqual(held.authority)
+    expect(attachmentOf(host)).toEqual(held.authority)
   })
 
   it('answers unknown when the assembly has no proof now', async () => {
@@ -362,8 +327,9 @@ describe('the control entry without a live runtime', () => {
     const receipt = ok(await host.control.control(cancel('a', 'cancel-1')))
     expect(receipt.execution).toBe(EXECUTION)
     expect(receipt.operation).toBe(operation('cancel-1'))
-    const snapshot = ok(await host.recovery.load({ ...caller('a'), execution: EXECUTION }))
-    expect(snapshot.controls.map(record => record.operation)).toEqual([operation('cancel-1')])
+    expect(host.controls.journal.view(EXECUTION)?.controls.map(record => record.operation)).toEqual(
+      [operation('cancel-1')],
+    )
     expect(host.controls.access.check.calls[0]).toMatchObject({
       operation: 'control',
       target: { kind: 'execution', execution: EXECUTION },
@@ -376,8 +342,7 @@ describe('the control entry without a live runtime', () => {
     expect(await host.control.control(cancel('b', 'cancel-b'))).toMatchObject({
       failure: { kind: 'denied' },
     })
-    const snapshot = ok(await host.recovery.load({ ...caller('a'), execution: EXECUTION }))
-    expect(snapshot.controls).toEqual([])
+    expect(host.controls.journal.view(EXECUTION)?.controls).toEqual([])
   })
 
   it('keeps a refusal of the access check and records nothing', async () => {
@@ -387,8 +352,7 @@ describe('the control entry without a live runtime', () => {
     expect(await host.control.control(cancel('a', 'cancel-refused'))).toEqual({
       failure: { kind: 'denied', action: 'control' },
     })
-    const snapshot = ok(await host.recovery.load({ ...caller('a'), execution: EXECUTION }))
-    expect(snapshot.controls).toEqual([])
+    expect(host.controls.journal.view(EXECUTION)?.controls).toEqual([])
   })
 })
 
@@ -403,10 +367,7 @@ describe('a sudden loss of a dependency', () => {
       expect.objectContaining({ instance, reason: 'contributor-removed' }),
     ])
     expect(host.quiesced).toEqual([])
-    const snapshot = ok(
-      await host.controls.journal.port.load({ ...caller('a'), execution: EXECUTION }),
-    )
-    expect(snapshot.executionAttachment).toEqual(opened.authority)
+    expect(attachmentOf(host)).toEqual(opened.authority)
   })
 })
 
@@ -426,8 +387,19 @@ const nestedAsk = (tenant: 'a' | 'b') => ({
 
 describe('AG-32 the nested action entry without a live runtime', () => {
   it('cannot answer now for an execution whose runtime is not on this host', async () => {
-    const host = await world()
-    await openExecution(host, unknownInstance)
+    let held: Awaited<ReturnType<typeof openExecution>>['authority'] | undefined
+    const reading = { revision: '1', state: { kind: 'advancing' }, history: [] }
+    const host = await openWorld({
+      factory: 'duties',
+      loops: {
+        journal: {
+          ...unchosenLoops<unknown>().journal,
+          loadLoop: async () => ({ ok: { ...reading, executionAttachment: held } }) as never,
+        },
+      },
+    })
+    opened.push(host)
+    held = (await openExecution(host, unknownInstance)).authority
     expect(await host.nested.admit(nestedAsk('a'))).toEqual({
       kind: 'unanswerable',
       diagnostic: 'no runtime here runs this execution',
@@ -452,17 +424,59 @@ describe('AG-32 the nested action entry without a live runtime', () => {
   it('cannot answer when the Journal throws, and says which read failed', async () => {
     const host = await openWorld({
       factory: 'duties',
-      journal: port => ({
-        ...port,
-        load: () => {
-          throw new Error('the store is away')
+      loops: {
+        journal: {
+          ...unchosenLoops<unknown>().journal,
+          loadLoop: () => {
+            throw new Error('the store is away')
+          },
         },
-      }),
+      },
     })
     opened.push(host)
     expect(await host.nested.admit(nestedAsk('a'))).toEqual({
       kind: 'unanswerable',
       diagnostic: 'the execution could not be read: unavailable',
     })
+  })
+})
+
+describe('the resume of an execution that keeps only a checkpoint (AG-45)', () => {
+  it('is refused as the record read answers, and leaves no attachment revision behind', async () => {
+    const refusal = {
+      kind: 'invalid',
+      field: 'execution',
+      reason: 'a checkpoint execution keeps no loop record for loadLoop',
+    } as const
+    const loops = unchosenLoops<unknown>()
+    const host = await openWorld({
+      factory: 'duties',
+      loops: { journal: { ...loops.journal, loadLoop: async () => ({ failure: refusal }) } },
+    })
+    opened.push(host)
+    const held = await openExecution(host, unknownInstance)
+    ok(
+      await host.recovery.detach({
+        ...caller('a'),
+        execution: EXECUTION,
+        operation: operation('detach-before-upgrade'),
+        authority: held.authority,
+        reason: evidence('upgrade'),
+      }),
+    )
+    const before = host.controls.journal.view(EXECUTION)!
+    const { instance } = ok(await host.provision.acquire(slotOf('a')))
+    const runtime = ok(await host.directory.resolve({ ...caller('a'), instance }))
+    const resumed = await runtime.resume({
+      ...caller('a'),
+      execution: EXECUTION,
+      operation: operation('resume-after-upgrade'),
+      recovery: null,
+      grant: null,
+    } as never)
+    expect(resumed).toEqual({ failure: refusal })
+    const after = host.controls.journal.view(EXECUTION)!
+    expect(after.revision).toBe(before.revision)
+    expect(after.executionAttachment).toBeNull()
   })
 })

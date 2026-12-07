@@ -1,4 +1,5 @@
 import { defaultResultPolicy } from '@omne-harness/tool-contract/provider'
+import { PROGRAM_PARENTS } from '../../entry/tool-program-requests.ts'
 import { TOOL_READ_ARGUMENTS } from '../../entry/tool-read-budget.ts'
 import { releaseCatalogViewOf } from '../tool-bindings/catalog-view.ts'
 import type { Context } from '@deepseek-ai/cordis'
@@ -40,7 +41,7 @@ import { releaseToolDecisions } from './decision-routes.ts'
 
 const OWNER = '@omne-harness/harness-server'
 
-function releasePermitRequirements(
+export function releasePermitRequirements(
   root: Context,
   identity: ReturnType<typeof createReleaseToolIdentity>,
 ): LocalToolRuntimeInput['permitRequirements'] {
@@ -69,13 +70,14 @@ function releasePermitRequirements(
           diagnostic:
             'not a release built-in tool, a tool the tenant holds now, or an entry of a source now in service',
         }
-      const work = await identity.sessionWork(input.principal, input.tenant)
-      if (work.kind === 'unavailable')
+      // Whether this was allowed was judged where it began: the Agent's admission, or the entry for a person.
+      const caller = await identity.caller(input.principal, input.tenant)
+      if (caller.kind === 'unavailable')
         return {
           kind: 'unavailable',
-          diagnostic: `the session work principal could not be verified: ${work.diagnostic}`,
+          diagnostic: `the session work principal could not be verified: ${caller.diagnostic}`,
         }
-      if (work.kind !== 'session')
+      if (caller.kind === 'denied')
         return { kind: 'unavailable', diagnostic: 'not a session work principal of the tenant' }
       return {
         kind: 'not-required',
@@ -121,7 +123,8 @@ function inputFor(
     },
     programs: {
       authority: () => root.get(toolStartAuthorityKey, false),
-      isParent: request => isReleaseToolRequest(releaseOf(root), request, 'Code'),
+      isParent: request =>
+        PROGRAM_PARENTS.some(name => isReleaseToolRequest(releaseOf(root), request, name)),
       children: () => holder.bundle?.value.children(),
     },
   })

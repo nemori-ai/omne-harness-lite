@@ -67,6 +67,7 @@ import {
   type ModelFacts,
 } from './worker/schema.ts'
 import { withPreferences } from './preference.ts'
+import { partyOfGovernanceRead } from './share.ts'
 
 export type GovernanceCore = Readonly<{
   stopped(): boolean
@@ -74,7 +75,7 @@ export type GovernanceCore = Readonly<{
   commit(operation: string, facts: GovernanceFacts): Promise<CommitResultV2>
   writeMembership(facts: GovernanceFacts): Promise<GovernanceReply | Unavailable>
   query(identity: SqlIdentity): Promise<QueryResultV2>
-  read(handler: string, input: JsonValue): Promise<ReadResult>
+  read(handler: string, input: JsonValue, party: string): Promise<ReadResult>
 }>
 
 export type GovernanceInput = Readonly<{
@@ -471,7 +472,7 @@ export function governanceOver(core: GovernanceCore, input: GovernanceInput): Id
   }
 
   const query = async (request: GovernanceReadInput): Promise<Answered | Unavailable> => {
-    const found = await core.read(HANDLERS.governance, request)
+    const found = await core.read(HANDLERS.governance, request, partyOfGovernanceRead(request))
     if (found.kind !== 'read')
       return unavailable(`governance-read-unavailable:${readReason(found)}`)
     const output = found.output

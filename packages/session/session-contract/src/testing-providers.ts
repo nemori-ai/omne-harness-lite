@@ -179,6 +179,7 @@ export function createMemoryAgentDrive(): MemoryAgentDrive {
     resume: input => write('resume', input, input),
     control: input => write('control', input, input),
     recordResult: input => write('recordResult', input, input),
+    close: async () => succeed('settled'),
     detach: async input => {
       const result = await write('detach', input, input)
       return 'failure' in result ? result : succeed(result.ok.evidence)

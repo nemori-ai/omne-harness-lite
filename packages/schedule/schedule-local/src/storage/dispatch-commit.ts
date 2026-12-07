@@ -21,6 +21,8 @@ import {
 } from './dispatch-records.ts'
 import { GUARD_FACT, RESULT_FACT } from './schema.ts'
 import { stepJob, writeDirect } from './dispatch-jobs.ts'
+import { commitNotice } from './dispatch-notices.ts'
+import { commitDelivery } from './dispatch-deliveries.ts'
 
 const exhausting = (command: DispatchCommandInput) =>
   (command.kind === 'classify' && command.exhausts) ||
@@ -100,6 +102,10 @@ export function executeDispatch(requirement: DispatchRequirement, port: Particip
     if (!writeDirect(port, command)) return stale
   } else if (command.kind === 'step') {
     if (!stepJob(port, command.owner, { ...command, at })) return stale
+  } else if (command.kind === 'notice') {
+    if (!commitNotice(port, { ...command, at })) return stale
+  } else if (command.kind === 'delivery') {
+    if (!commitDelivery(port, command)) return stale
   } else {
     const record = readRecord(port, command.owner, command.scheduleId)
     if (record === null || record.view.revision !== command.revision) return stale

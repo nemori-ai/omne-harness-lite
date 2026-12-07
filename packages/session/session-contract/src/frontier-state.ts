@@ -86,12 +86,18 @@ function consequenceKind(entry: SessionEntry): string | null {
         : 'call'
     case 'call.execution-fact':
       return 'producer'
+    case 'call.voided':
+      return 'call-voided'
+    case 'call.unassociated':
+      return 'call-unassociated'
     case 'extension.passage':
       return 'calls' in entry ? 'registered-waiting' : 'waiting'
     case 'control.progress':
       return 'control'
     case 'run.terminal':
       return 'ended'
+    case 'run.call-recorded':
+      return 'call-recorded'
     case 'history.annotated':
       return 'terminal' in entry ? 'ended' : null
     default:

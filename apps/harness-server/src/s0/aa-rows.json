@@ -18,6 +18,11 @@
     "schedule",
     "notification",
     "calendar-notification",
+    "schedule-notification",
+    "goal-notification",
+    "dispatch-notification",
+    "canvas-notification",
+    "mcp-notification",
     "media-storage-sql",
     "media-image",
     "media",
@@ -25,7 +30,9 @@
     "media-sweep",
     "media-intake",
     "media-model-source",
+    "media-model-store",
     "media-tool-store",
+    "web-search",
     "media-converters",
     "media-engine-transcribe",
     "media-engine-pdf",
@@ -100,13 +107,20 @@
     "goal",
     "goal-session",
     "schedule-session",
+    "notification-session",
     "goal-command",
+    "model-tools",
+    "model-tools-session",
     "goal-decisions",
     "system-extensions",
     "goal-check",
     "canvas",
     "session-canvas",
     "media-canvas",
+    "drb",
+    "drb-session",
+    "drb-resources",
+    "drb-notification",
     "server-entry",
     "identity-access",
     "session-access",
@@ -119,16 +133,19 @@
     "calendar-access",
     "schedule-access",
     "notification-access",
+    "drb-access",
     "media-access",
     "workspace-access",
     "tool-access",
     "model-access",
     "usage-access",
     "canvas-access",
+    "agent-access",
     "interface-access",
     "plugin-access",
     "plugin-host",
     "plugin-notification",
+    "plugin-outbound",
     "plugin-server",
     "plugin-storage",
     "page-bundle-access"
@@ -201,6 +218,7 @@
     {
       "row": "notification",
       "names": [
+        "notificationPrincipal",
         "storage",
         "tenantDomainLookup",
         "tenantDomainRegistration",
@@ -565,11 +583,53 @@
       ]
     },
     {
+      "row": "notification-session",
+      "names": [
+        "notificationPrincipal",
+        "sessionWorkPrincipals"
+      ]
+    },
+    {
+      "row": "model-tools-session",
+      "names": [
+        "modelToolsPrincipal"
+      ]
+    },
+    {
+      "row": "mcp-notification",
+      "names": [
+        "mcpNotificationPrincipal",
+        "tenantDomainScannerPrincipal"
+      ]
+    },
+    {
       "row": "canvas",
       "names": [
         "storage",
         "tenantDomainLookup",
         "tenantDomainRegistration"
+      ]
+    },
+    {
+      "row": "drb",
+      "names": [
+        "storage",
+        "tenantDomainLookup",
+        "tenantDomainRegistration",
+        "tenantDomainScannerPrincipal"
+      ]
+    },
+    {
+      "row": "drb-session",
+      "names": [
+        "drbPrincipal",
+        "sessionWorkPrincipals"
+      ]
+    },
+    {
+      "row": "drb-notification",
+      "names": [
+        "tenantDomainScannerPrincipal"
       ]
     },
     {
@@ -673,6 +733,13 @@
       ]
     },
     {
+      "row": "drb-access",
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
+    },
+    {
       "row": "media-access",
       "names": [
         "principalIssuer",
@@ -716,6 +783,14 @@
       ]
     },
     {
+      "row": "agent-access",
+      "names": [
+        "definitionMappings",
+        "principalIssuer",
+        "tenantStanding"
+      ]
+    },
+    {
       "row": "interface-access",
       "names": [
         "principalIssuer",
@@ -733,6 +808,12 @@
       "row": "plugin-notification",
       "names": [
         "tenantDomainScannerPrincipal"
+      ]
+    },
+    {
+      "row": "plugin-outbound",
+      "names": [
+        "settingsSecretCustody"
       ]
     },
     {

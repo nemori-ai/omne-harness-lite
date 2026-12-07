@@ -39,7 +39,6 @@ const agentDefinition = (purpose = '写周报') =>
       catchUp: { kind: 'none' },
       overlap: 'parallel',
       misfire: { kind: 'lapse' },
-      notifications: [],
     },
   })
 

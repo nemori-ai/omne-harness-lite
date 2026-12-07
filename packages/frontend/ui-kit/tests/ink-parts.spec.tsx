@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   FigureLabel,
@@ -162,6 +162,14 @@ const PIECES: readonly Piece[] = [
     own: { name: 'data-ink-strength', at: '.omne-told-note' },
   },
   {
+    name: 'ToldNote beside a figure box, with no stage (the desk layer)',
+    draw: data => (
+      <ToldNote said={{ id: 't1', text: '写好了' }} figure={FIGURE} bounds={BOUNDS} {...data} />
+    ),
+    root: '.omne-told-note',
+    own: { name: 'data-ink-strength', at: '.omne-told-note' },
+  },
+  {
     name: 'ObservationFrame',
     draw: data => (
       <ObservationFrame
@@ -240,4 +248,24 @@ describe('the pieces that draw in ink carry the data the caller gives (FE-I69)',
       expect(named.replace(` ${PART}="part"`, '')).toBe(bare)
     },
   )
+})
+
+describe('a bubble of ink never makes anyone wait (K11)', () => {
+  it.each([
+    ['a key pressed anywhere', () => fireEvent.keyDown(document.body, { key: 'x' })],
+    ['a press anywhere', () => fireEvent.pointerDown(document.body)],
+  ])('finishes its ink at once on %s while it is writing', (_, press) => {
+    const wait = frames()
+    render(
+      <InkBubble figure={FIGURE} origin={[340, 160]} role="note" reduced={false}>
+        字
+      </InkBubble>,
+    )
+    wait(40)
+    const bubble = found('.omne-ink-bubble')
+    expect(bubble.getAttribute('data-ink')).toBe('writing')
+    press()
+    wait(20)
+    expect(bubble.getAttribute('data-ink')).toBe('open')
+  })
 })

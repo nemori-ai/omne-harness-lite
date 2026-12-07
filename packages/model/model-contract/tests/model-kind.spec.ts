@@ -16,7 +16,7 @@ import { request } from './scripted-support.ts'
 
 describe('the kinds of model', () => {
   it('are a closed set, and each has its traits', () => {
-    expect(MODEL_KINDS).toEqual(['llm', 'decisions', 'live'])
+    expect(MODEL_KINDS).toEqual(['llm', 'decisions', 'live', 'generation'])
     expect(Object.keys(KIND_TRAITS).sort()).toEqual([...MODEL_KINDS].sort())
     expect(MODEL_KINDS.every(isModelKind)).toBe(true)
     expect(isModelKind('image')).toBe(false)
@@ -26,6 +26,7 @@ describe('the kinds of model', () => {
     expect(KIND_TRAITS.live).toEqual({ input: true, usage: 'second' })
     expect(KIND_TRAITS.llm).toEqual({ input: false, usage: 'token' })
     expect(KIND_TRAITS.decisions).toEqual({ input: false, usage: 'token' })
+    expect(KIND_TRAITS.generation).toEqual({ input: false, usage: 'upstream' })
   })
 })
 

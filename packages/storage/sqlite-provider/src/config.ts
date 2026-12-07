@@ -3,6 +3,7 @@ import { isAbsolute } from 'node:path'
 export type SqliteStorageConfig = Readonly<{
   storageRoot: string
   admissionQueueLimit: number
+  admissionPerShare: number
   globalAdmissionLimit: number
   admissionWaitMs: number
   lockWaitMs: number
@@ -19,6 +20,7 @@ export type SqliteStorageConfig = Readonly<{
   reservedWriterSlots: number
   maxReadWorkersPerDomain: number
   readQueuePerDomain: number
+  readQueuePerShare: number
   readQueueGlobal: number
   readQueueTimeoutMs: number
   maxReadInputBytes: number
@@ -43,6 +45,7 @@ export type SqliteStorageConfig = Readonly<{
   walReadPauseBytes: number
   walWriteStopBytes: number
   closeDeadlineMs: number
+  statementReadings?: boolean
 }>
 
 export type ConfigProblem = Readonly<{ field: string; rule: string }>
@@ -51,10 +54,11 @@ export type ConfigJudgement =
   | Readonly<{ kind: 'valid'; config: SqliteStorageConfig }>
   | Readonly<{ kind: 'invalid'; problems: readonly ConfigProblem[] }>
 
-type NumericField = Exclude<keyof SqliteStorageConfig, 'storageRoot'>
+type NumericField = Exclude<keyof SqliteStorageConfig, 'storageRoot' | 'statementReadings'>
 
 const NUMERIC_FIELDS: readonly NumericField[] = [
   'admissionQueueLimit',
+  'admissionPerShare',
   'globalAdmissionLimit',
   'admissionWaitMs',
   'lockWaitMs',
@@ -71,6 +75,7 @@ const NUMERIC_FIELDS: readonly NumericField[] = [
   'reservedWriterSlots',
   'maxReadWorkersPerDomain',
   'readQueuePerDomain',
+  'readQueuePerShare',
   'readQueueGlobal',
   'readQueueTimeoutMs',
   'maxReadInputBytes',
@@ -134,7 +139,9 @@ const RELATIONS: readonly Relation[] = [
     false,
     'admissionQueueLimit <= globalAdmissionLimit',
   ],
+  ['admissionPerShare', 'admissionQueueLimit', false, 'admissionPerShare <= admissionQueueLimit'],
   ['readQueuePerDomain', 'readQueueGlobal', false, 'readQueuePerDomain <= readQueueGlobal'],
+  ['readQueuePerShare', 'readQueuePerDomain', false, 'readQueuePerShare <= readQueuePerDomain'],
   ['queryQueuePerDomain', 'queryQueueGlobal', false, 'queryQueuePerDomain <= queryQueueGlobal'],
   [
     'controlQueuePerDomain',
@@ -177,6 +184,9 @@ export function validateConfig(input: unknown): ConfigJudgement {
   const root = input['storageRoot']
   if (typeof root !== 'string' || root === '' || !isAbsolute(root))
     problems.push({ field: 'storageRoot', rule: 'must be an absolute path' })
+  const counting = input['statementReadings']
+  if (counting !== undefined && typeof counting !== 'boolean')
+    problems.push({ field: 'statementReadings', rule: 'must be a boolean when given' })
   const bad = new Set<string>()
   for (const field of NUMERIC_FIELDS) {
     if (integerOk(input[field], field)) continue

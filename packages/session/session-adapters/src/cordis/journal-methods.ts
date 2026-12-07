@@ -1,11 +1,9 @@
 // The methods of the journal provider that only read: they take no Session snapshot.
 export const READS: ReadonlySet<string> = new Set([
-  'load',
   'loadLoop',
   'status',
-  'readCancellationInstallation',
   'inputs',
-  'readReplyAdmissions',
+  'reach',
   'query',
   'inputAcceptance',
   'output.read',

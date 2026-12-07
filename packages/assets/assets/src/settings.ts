@@ -1,7 +1,7 @@
 import { defineSettings, type SettingDefinitions } from '@omne-harness/settings'
 import type { PinnedBody } from './adoption.ts'
 import type { CategoryContracts } from './category-point.ts'
-import type { SyncBodyContract } from './identity.ts'
+import type { CapabilityId, SyncBodyContract } from './identity.ts'
 import { readSnapshot } from './read-body.ts'
 
 export type AssetSettingsProjection =
@@ -37,6 +37,7 @@ function declared(
 }
 
 const contextOf = (input: ProjectionInput) => ({
+  assetRef: input.assetRef,
   capabilityName: input.pinned.identity.name,
   definition: input.pinned.version,
 })
@@ -57,6 +58,16 @@ export async function projectAssetSettings(
   } catch {
     return { kind: 'rejected', reason: 'provider_unavailable' }
   }
+}
+
+/** The capabilities a body references, by the contract its category gives now; a category gone since answers by throwing. */
+export async function referencesOf(
+  categories: CategoryContracts,
+  input: ProjectionInput,
+): Promise<readonly CapabilityId[]> {
+  const contract = categories.lookup(input.pinned.identity.category)
+  if (!contract) throw new Error(`category ${input.pinned.identity.category} is not there`)
+  return contract.references(input.pinned.body, contextOf(input))
 }
 
 /** The same for an official asset, whose contract the host wrote and which answers at once. */

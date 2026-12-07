@@ -64,6 +64,11 @@ describe('the entries of the list as actions (C15)', () => {
     expect(items.every(item => item.kind === 'command')).toBe(true)
   })
 
+  it('titles a Skill by its name, not by the description written for the agent', () => {
+    const items = entryActions(CATALOG, () => writer().it)
+    expect(items.map(item => item.title)).toEqual(['归档', '换模型', '出计划', 'review'])
+  })
+
   it('says a system command that takes nothing and writes in every other entry', () => {
     const composer = writer()
     for (const item of entryActions(CATALOG, () => composer.it)) item.run()

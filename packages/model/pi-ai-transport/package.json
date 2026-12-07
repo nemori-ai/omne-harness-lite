@@ -60,7 +60,8 @@
     "@omne-harness/content-block": "workspace:*",
     "@omne-harness/json-text": "workspace:*",
     "@omne-harness/model-contract": "workspace:*",
-    "@omne-harness/operation-result": "workspace:*"
+    "@omne-harness/operation-result": "workspace:*",
+    "@omne-harness/prefix-digest": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

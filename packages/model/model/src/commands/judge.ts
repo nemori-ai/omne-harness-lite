@@ -98,7 +98,7 @@ type RecoveryTask = 'execute' | 'control' | 'handoff' | 'cleanup' | 'account'
 function producerTasks(call: CallDocument): RecoveryTask[] {
   const result: RecoveryTask[] = []
   if (call.state.phase !== 'settled') result.push('execute')
-  if (call.state.control.kind === 'requested' && call.state.control.propagation !== 'sent')
+  if (call.state.control.kind === 'requested' && call.state.control.propagation === 'pending')
     result.push('control')
   if (call.state.phase === 'settled') result.push('handoff')
   return result

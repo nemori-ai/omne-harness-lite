@@ -1,18 +1,31 @@
+import {
+  readJsonText,
+  writeJsonText,
+  type JsonLimits,
+  type JsonValue,
+} from '@omne-harness/json-text'
 import { tenantCodec, type TenantId as LegalTenantId } from '@omne-harness/legal-identity'
 import { encodeInstant, parseInstant, type Instant } from '@omne-harness/utc-instant'
 import type {
   CatalogChannel,
   CatalogSource,
+  Cause,
   DestinationView,
+  Filter,
   Marks,
   NotificationSummary,
+  StandingEntry,
   NotificationView,
+  StrategyReading,
   Subscription,
 } from '@omne-harness/notification-contract'
 import type {
   NotificationChannelBody,
   NotificationDestinationBody,
+  NotificationFilterBody,
   NotificationSourceBody,
+  NotificationStandingBody,
+  NotificationStrategyBody,
   NotificationSubscriptionBody,
   NotificationSummaryBody,
   NotificationViewBody,
@@ -41,17 +54,46 @@ export function tenantTextOf(tenant: LegalTenantId): string {
 }
 
 export function marksOf(marks: Marks): NotificationSummaryBody['marks'] {
-  const { seenAt, resolved, supersededBy } = marks
+  const { seenAt, resolved, supersededBy, snoozedUntil } = marks
   return {
     seenAt: seenAt === null ? null : instantOf(seenAt),
     resolved: resolved === null ? null : { how: resolved.how, at: instantOf(resolved.at) },
     supersededBy:
       supersededBy === null ? null : { source: supersededBy.source, event: supersededBy.eventId },
+    snoozedUntil: snoozedUntil === null ? null : instantOf(snoozedUntil),
   }
 }
 
+/** The protocol lists a filter's conditions one per attribute; the domain keys them by attribute. */
+export function filterBodyOf(filter: Filter): NotificationFilterBody {
+  return Object.entries(filter)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([attribute, condition]) =>
+      'equals' in condition
+        ? { attribute, equals: condition.equals }
+        : { attribute, in: [...condition.in] },
+    )
+}
+
+/** Null when one attribute has two conditions: the protocol cannot say which one is meant. */
+export function filterOf(body: NotificationFilterBody): Filter | null {
+  if (new Set(body.map(each => each.attribute)).size !== body.length) return null
+  return Object.fromEntries(body.map(({ attribute, ...condition }) => [attribute, condition]))
+}
+
+const withFilter = (filter: Filter | undefined): { filter?: NotificationFilterBody } =>
+  filter === undefined ? {} : { filter: filterBodyOf(filter) }
+
+function causeOf(cause: Cause): NotificationSummaryBody['cause'] {
+  if (cause.kind !== 'subscription') return cause
+  const { scope, filter, note } = cause
+  return { kind: 'subscription', scope, ...withFilter(filter), note }
+}
+
 export function summaryOf(summary: NotificationSummary): NotificationSummaryBody {
-  const { identity, recipient, sequence, type, title, level, cause, acceptedAt, marks } = summary
+  const { identity, recipient, sequence, type, title, level, cause, acceptedAt, marks, external } =
+    summary
+  const { subject, replaceKey } = summary
   return {
     source: identity.source,
     event: identity.eventId,
@@ -60,10 +102,18 @@ export function summaryOf(summary: NotificationSummary): NotificationSummaryBody
     type,
     title,
     level,
-    cause,
+    cause: causeOf(cause),
     acceptedAt: instantOf(acceptedAt),
     marks: marksOf(marks),
+    external,
+    subject,
+    replaceKey,
   }
+}
+
+export function standingOf(entry: StandingEntry): NotificationStandingBody {
+  const { id, source, type, subject, title, locator, since, level } = entry
+  return { id, source, type, subject, title, locator, since: instantOf(since), level }
 }
 
 export function viewOf(view: NotificationView): NotificationViewBody {
@@ -74,14 +124,15 @@ export function viewOf(view: NotificationView): NotificationViewBody {
 /** Who made a subscription, as a schedule's author is shown: an agent by its session. */
 function creatorOf(creator: Subscription['creator']): NotificationSubscriptionBody['creator'] {
   return creator.kind === 'agent'
-    ? { kind: 'agent', session: creator.originatingSessionRef }
+    ? { kind: 'agent', session: creator.originatingSessionRef, call: creator.originatingCallRef }
     : { kind: creator.kind }
 }
 
 export function subscriptionOf(subscription: Subscription): NotificationSubscriptionBody {
-  const { term } = subscription
+  const { term, filter, ...rest } = subscription
   return {
-    ...subscription,
+    ...rest,
+    ...withFilter(filter),
     term: term.kind === 'until' ? { kind: 'until', at: instantOf(term.at) } : term,
     creator: creatorOf(subscription.creator),
   }
@@ -106,6 +157,15 @@ export function sourceOf(source: CatalogSource): NotificationSourceBody {
       nameable: [...type.nameable],
       defaults: { person: type.defaults.person, agent: type.defaults.agent },
       external: type.external,
+      ...(type.attributes === undefined
+        ? {}
+        : {
+            attributes: type.attributes.map(({ name, label, atSource }) => ({
+              name,
+              label,
+              atSource,
+            })),
+          }),
     })),
   }
 }
@@ -113,4 +173,41 @@ export function sourceOf(source: CatalogSource): NotificationSourceBody {
 export function channelOf(channel: CatalogChannel): NotificationChannelBody {
   const { name, label, leavesSystem, addressHint } = channel
   return { name, label, leavesSystem, addressHint }
+}
+
+const WIDE: JsonLimits = {
+  maxBytes: 16_777_216,
+  maxDepth: 256,
+  maxItems: 1_000_000,
+  maxMembers: 100_000,
+  maxStringLength: 16_777_216,
+  maxNumberLength: 1_000,
+}
+
+function treeOf(value: unknown): JsonValue {
+  const read = readJsonText(JSON.stringify(value), WIDE)
+  if (read.kind !== 'ok') throw new TypeError('notification-access: params are not JSON')
+  return read.value
+}
+
+export const plainOf = (value: JsonValue): unknown => JSON.parse(writeJsonText(value))
+
+export function strategyOf({
+  chosen,
+  effective,
+  focus,
+  ceiling,
+  failure,
+}: StrategyReading): NotificationStrategyBody {
+  const { kind, params, revision, since } = effective
+  return {
+    chosen: chosen === null ? null : { kind: chosen.kind, params: treeOf(chosen.params) },
+    effective: { kind, params: treeOf(params), revision, since: instantOf(since) },
+    focus,
+    ceiling: ceiling === null ? null : { windowMs: ceiling.windowMs, max: ceiling.max },
+    failure:
+      failure === null
+        ? null
+        : { kind: failure.kind, reason: failure.reason, at: instantOf(failure.at) },
+  }
 }

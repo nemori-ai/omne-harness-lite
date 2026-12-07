@@ -1,8 +1,9 @@
 import type { AssetStandingView } from '@omne-harness/assets-protocol'
 import {
+  ActionTooltip,
   BackIcon,
+  Button,
   CodeSurface,
-  DeleteIcon,
   Disclosure,
   DropdownMenu,
   DropdownMenuContent,
@@ -11,17 +12,28 @@ import {
   FactList,
   FactRow,
   IconButton,
-  InlineConfirm,
+  ImpactPanel,
   InlineNotice,
   LoadingState,
   MoreIcon,
   ReadingDocument,
   ReadingToolbar,
   Section,
-  StatusPill,
+  Switch,
+  formatBytes,
+  NoticeLine,
+  STATE_LABELS,
 } from '@omne-harness/ui-kit'
-import { useEffect, useRef, type JSX, type KeyboardEvent, type ReactNode } from 'react'
-import type { Action, Described } from '../model/assets-machine.ts'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type JSX,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
+import { type Action, type Described, type Portrait } from '../model/assets-machine.ts'
 import type { AssetEntry, CategoryGovernance } from '../model/governance.ts'
 import { plainJson } from '../model/plain-json.ts'
 import type { Row } from '../model/settings-machine.ts'
@@ -32,7 +44,7 @@ import {
   assetsAssetSettings,
   assetsAssetToolbar,
 } from '../parts.ts'
-import { NoticeLine } from './notice.tsx'
+import { PortraitLead, PortraitSections, type PortraitLinks } from './portrait-view.tsx'
 import { RowView } from './setting-row.tsx'
 
 type AssetPageProps = Readonly<{
@@ -43,11 +55,21 @@ type AssetPageProps = Readonly<{
   /** The settings items an item of `assets.holding` draws itself. */
   claimed: readonly string[]
   onBack: () => void
+  /** Goes to another asset a portrait names; without it the names are not links. */
+  onFollow?: (category: string, name: string) => void
+  before?: string
 }>
 
-const OFFICIAL_LINE = '官方 · 部署装的，不能禁用或移除。'
+const OFFICIAL_LINE = '官方：不能禁用或移除'
 
-/** One asset on its own page: where it sits, its settings, what its category adds, then its details folded. */
+const shownPortrait = (portrait: Portrait | null) =>
+  portrait?.kind === 'read'
+    ? portrait.portrait
+    : portrait?.kind === 'reading'
+      ? (portrait.shown ?? null)
+      : null
+
+/** One asset on its own page: who it is, then what can be managed of it, then what its category tells of it. */
 export function AssetPage({
   entry,
   view,
@@ -55,29 +77,58 @@ export function AssetPage({
   holding,
   claimed,
   onBack,
+  onFollow,
+  before,
 }: AssetPageProps): JSX.Element {
   const { row } = entry
   const title = row.summary?.title ?? row.name
-  const back = useRef<HTMLButtonElement>(null)
-  useEffect(() => back.current?.focus(), [])
+  const heading = useRef<HTMLHeadingElement>(null)
+  const page = useRef<HTMLElement>(null)
+  useEffect(() => heading.current?.focus(), [])
+  const portrait = shownPortrait(entry.portrait)
+  const links: PortraitLinks = {
+    ...(onFollow === undefined ? {} : { asset: onFollow }),
+    setting: item => {
+      const row = page.current?.querySelector<HTMLElement>(
+        `[data-setting-item="${CSS.escape(item)}"]`,
+      )
+      row?.scrollIntoView({ block: 'center' })
+      row?.focus()
+    },
+  }
   const leave = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented) return
     event.preventDefault()
     onBack()
   }
   return (
-    <section className="assets-asset" aria-label={title} onKeyDown={leave} {...assetsAsset.props}>
+    <section
+      ref={page}
+      className="assets-asset"
+      aria-label={title}
+      onKeyDown={leave}
+      {...assetsAsset.props}
+    >
       <div {...assetsAssetToolbar.props}>
         <ReadingToolbar
           name={
-            <>
-              {label}
-              <span aria-hidden="true"> › </span>
-              {title}
-            </>
+            before === undefined ? (
+              label
+            ) : (
+              <span className="assets-asset-trail">
+                <Button variant="link" onClick={onBack}>
+                  {before}
+                </Button>
+                <span aria-hidden="true">›</span>
+                <span>{label}</span>
+              </span>
+            )
           }
           back={
-            <IconButton ref={back} label="回到列表" onClick={onBack}>
+            <IconButton
+              label={before === undefined ? '回到列表' : `回到 ${before}`}
+              onClick={onBack}
+            >
               <BackIcon aria-hidden="true" />
             </IconButton>
           }
@@ -87,16 +138,27 @@ export function AssetPage({
         </ReadingToolbar>
       </div>
       <ReadingDocument>
-        <h2 className="assets-asset-title">{title}</h2>
-        {row.summary !== null && row.summary.description !== '' && (
-          <p className="assets-asset-description">{row.summary.description}</p>
+        <h2 ref={heading} className="assets-asset-title" tabIndex={-1} data-initial-focus="">
+          {title}
+        </h2>
+        {portrait !== null ? (
+          <PortraitLead portrait={portrait} links={links} />
+        ) : (
+          row.summary !== null &&
+          row.summary.description !== '' && (
+            <p className="assets-asset-description">{row.summary.description}</p>
+          )
         )}
-        {!row.enabled && <StatusPill tone="neutral">已禁用</StatusPill>}
         <ActionLine action={entry.action} confirm={() => view.confirmAsset(row.name)} />
         <SettingsSection rows={entry.settings} claimed={claimed} view={view} />
         <div className="assets-holding-slot">{holding}</div>
+        <PortraitArea
+          portrait={entry.portrait}
+          links={links}
+          retry={() => view.openAsset(row.name)}
+        />
         <div {...assetsAssetDetail.props}>
-          <Disclosure label="详情">
+          <Disclosure label="这一份的详情">
             <Detail entry={entry} view={view} />
           </Disclosure>
         </div>
@@ -111,10 +173,23 @@ type SettingsProps = Readonly<{
   view: CategoryGovernance
 }>
 
-// The section goes when every setting of the asset is drawn by an item of `assets.holding`.
+function PortraitArea({
+  portrait,
+  links,
+  retry,
+}: Readonly<{ portrait: Portrait | null; links: PortraitLinks; retry: () => void }>) {
+  const shown = shownPortrait(portrait)
+  if (portrait?.kind === 'failed')
+    return <NoticeLine notice={portrait.notice} action={{ label: '重试', onClick: retry }} />
+  if (portrait?.kind === 'reading' && portrait.shown === undefined)
+    return <LoadingState label="正在读取这一份的全貌……" />
+  return shown === null ? null : <PortraitSections portrait={shown} links={links} />
+}
+
+// The section goes when the asset has no settings, or every one is drawn by an item of `assets.holding`.
 function SettingsSection({ rows, claimed, view }: SettingsProps) {
   const shown = rows.filter(row => !claimed.includes(row.view.item))
-  if (rows.length > 0 && shown.length === 0) return null
+  if (shown.length === 0) return null
   return (
     <Section id="assets-asset-settings" title="设置" {...assetsAssetSettings.props}>
       <Settings rows={shown} view={view} />
@@ -123,7 +198,6 @@ function SettingsSection({ rows, claimed, view }: SettingsProps) {
 }
 
 function Settings({ rows, view }: Readonly<{ rows: readonly Row[]; view: CategoryGovernance }>) {
-  if (rows.length === 0) return <p className="assets-asset-none">这一份没有可以改的设置。</p>
   return (
     <ul className="assets-settings-list">
       {rows.map(row => (
@@ -144,7 +218,9 @@ function Detail({ entry, view }: Readonly<{ entry: AssetEntry; view: CategoryGov
         <LoadingState label="正在读取这一份……" />
       )}
       {detail?.kind === 'absent' && (
-        <NoticeLine notice={{ kind: 'refused', text: '这一份已经不在了。' }} />
+        <InlineNotice tone="neutral" role="status">
+          <p>这一份已经不在了。</p>
+        </InlineNotice>
       )}
       {detail?.kind === 'failed' && (
         <NoticeLine
@@ -167,13 +243,19 @@ export function standingText(standing: AssetStandingView): string {
   switch (standing.kind) {
     case 'selected':
       return '在用'
-    case 'filtered':
-      return standing.by === null
-        ? FILTERED[standing.reason]
-        : `${FILTERED[standing.reason]}（${standing.by}）`
+    case 'filtered': {
+      const by = standing.by === null ? undefined : LAYER_NAMES[standing.by]
+      return by === undefined ? FILTERED[standing.reason] : `${FILTERED[standing.reason]}（${by}）`
+    }
     case 'unavailable':
-      return `不在用：${standing.layer} 这一层读不出`
+      return `不在用：${LAYER_NAMES[standing.layer] ?? standing.layer}${STATE_LABELS.unreadable}`
   }
+}
+
+const LAYER_NAMES: Readonly<Record<string, string>> = {
+  default: '默认层',
+  organization: '组织层',
+  tenant: '租户层',
 }
 
 const VERSION_SHOWN = 12
@@ -184,27 +266,30 @@ export function shortVersion(version: string): string {
   return digest.slice(0, VERSION_SHOWN)
 }
 
-const publishedBy = (publisher: NonNullable<Described['item']['publisher']>): string =>
-  'session' in publisher
-    ? `会话 ${publisher.session} 里的 agent`
-    : publisher.kind === 'person'
-      ? '人'
-      : '不知道'
+const publishedBy = (publisher: NonNullable<Described['item']['publisher']>): string | null =>
+  'session' in publisher ? '会话里的 agent' : publisher.kind === 'person' ? '人' : null
 
 function AssetFacts({ asset }: Readonly<{ asset: Described }>) {
   const { item, content, standing } = asset
+  const publisher = item.publisher === undefined ? null : publishedBy(item.publisher)
   return (
     <>
       <FactList>
-        <FactRow term="名字">{item.name}</FactRow>
+        {(item.summary?.title ?? item.name) !== item.name && (
+          <FactRow term="名字">{item.name}</FactRow>
+        )}
         <FactRow term="版本">
-          <span title={item.version}>{shortVersion(item.version)}</span>
+          <ActionTooltip label={item.version}>
+            <span className="assets-version" tabIndex={0} aria-label={item.version}>
+              {shortVersion(item.version)}
+            </span>
+          </ActionTooltip>
         </FactRow>
         <FactRow term="来源">{item.origin === 'official' ? '官方' : '本租户'}</FactRow>
-        {item.publisher !== undefined && (
-          <FactRow term="发布者">{publishedBy(item.publisher)}</FactRow>
+        {publisher !== null && <FactRow term="发布者">{publisher}</FactRow>}
+        {standing.kind !== 'selected' && (
+          <FactRow term="现在能不能用">{standingText(standing)}</FactRow>
         )}
-        <FactRow term="现在能不能用">{standingText(standing)}</FactRow>
         {item.summary?.facts.map(fact => (
           <FactRow key={fact.name} term={fact.name}>
             {fact.text}
@@ -218,14 +303,17 @@ function AssetFacts({ asset }: Readonly<{ asset: Described }>) {
           copy={{ label: '复制', copiedLabel: '已复制', failedLabel: '没有复制成' }}
         />
       ) : (
-        <ul className="assets-detail-files" aria-label="文件">
-          {content.entries.map(file => (
-            <li key={file.path}>
-              <span>{file.path}</span>
-              <span>{`${file.bytes} 字节`}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="assets-detail-content">
+          <h4 className="assets-detail-heading">文件</h4>
+          <ul className="assets-detail-files" aria-label="文件">
+            {content.entries.map(file => (
+              <li key={file.path}>
+                <span>{file.path}</span>
+                <span className="assets-detail-size">{formatBytes(file.bytes)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </>
   )
@@ -233,32 +321,51 @@ function AssetFacts({ asset }: Readonly<{ asset: Described }>) {
 
 const busy = (action: Action): boolean => action.kind === 'submitting' || action.kind === 'unknown'
 
+/** Enabled or not is a switch with its word, as on a plugin's page; removing is rarer, in the ⋯, asked once. */
 function AssetActions({ entry, view }: Readonly<{ entry: AssetEntry; view: CategoryGovernance }>) {
   const { row, action } = entry
+  const title = row.summary?.title ?? row.name
+  const [asking, setAsking] = useState(false)
+  const more = useRef<HTMLButtonElement>(null)
+  const switchId = useId()
   return (
     <div className="assets-asset-actions" {...assetsAssetActions.props}>
+      <label htmlFor={switchId} className="assets-asset-standing">
+        启用
+      </label>
+      <Switch
+        id={switchId}
+        checked={row.enabled}
+        aria-label={`启用「${title}」`}
+        aria-busy={busy(action)}
+        onCheckedChange={on => {
+          if (!busy(action)) view.setEnabled(row.name, on)
+        }}
+      />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <IconButton label="更多" disabled={busy(action)}>
+          <IconButton ref={more} label="更多">
             <MoreIcon aria-hidden="true" />
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => view.setEnabled(row.name, !row.enabled)}>
-            {row.enabled ? '禁用' : '启用'}
-          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setAsking(true)}>移除…</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <InlineConfirm
-        tone="danger"
+      <ImpactPanel
+        open={asking}
+        onOpenChange={setAsking}
+        title={`移除「${title}」`}
+        kept="不会保留：这一份的设置也随之退出；移除不能撤销。"
         confirmLabel="确认移除"
-        consequence="移除不能撤销，这一份的设置也随之退出。"
-        disabled={busy(action)}
-        aria-label="移除"
-        onConfirm={() => view.remove(row.name)}
-      >
-        <DeleteIcon aria-hidden="true" />
-      </InlineConfirm>
+        cancelLabel="不移除"
+        tone="danger"
+        returnFocus={() => more.current}
+        onConfirm={() => {
+          setAsking(false)
+          if (!busy(action)) view.remove(row.name)
+        }}
+      />
     </div>
   )
 }
@@ -266,22 +373,16 @@ function AssetActions({ entry, view }: Readonly<{ entry: AssetEntry; view: Categ
 function ActionLine({ action, confirm }: Readonly<{ action: Action; confirm: () => void }>) {
   switch (action.kind) {
     case 'none':
-      return null
     case 'submitting':
-      return <LoadingState label="正在提交……" />
     case 'done':
-      return (
-        <InlineNotice tone="good">
-          <p>{action.text}</p>
-        </InlineNotice>
-      )
+      return null
     case 'refused':
       return <NoticeLine notice={action.notice} />
     case 'unknown':
       return (
         <NoticeLine
           notice={action.notice}
-          action={action.confirming ? undefined : { label: '认回', onClick: confirm }}
+          action={action.confirming ? undefined : { label: '再确认一次', onClick: confirm }}
         />
       )
   }

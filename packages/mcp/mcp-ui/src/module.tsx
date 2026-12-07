@@ -13,7 +13,8 @@ import { mcpParts } from './parts.ts'
 import type { McpGovernance, McpStatus } from './port.ts'
 
 export type McpUiOptions = Readonly<{
-  page: PointSink<unknown>
+  /** The assets page's point for a category's own page; its subject names the asset pointed at. */
+  page: PointSink<Readonly<{ asset?: string }>>
   governance: ServiceKey<McpGovernance>
   /** Where a category gives its form under 新建 on the assets page; without it the generic form is drawn. */
   createForm?: KeyedPoint<Readonly<{ category: string }>>
@@ -35,8 +36,10 @@ export function createMcpUiModule({ page, governance, createForm }: McpUiOptions
         id: MCP_CATEGORY,
         order: 0,
         label: 'MCP',
-        render: ({ scope }) =>
-          scope === undefined ? null : <McpPage governance={port} tenant={scope} status={status} />,
+        render: ({ scope, subject }) =>
+          scope === undefined ? null : (
+            <McpPage governance={port} tenant={scope} status={status} asset={subject.asset} />
+          ),
       })
       createForm?.contribute(shell, MCP_CATEGORY, {
         id: 'mcp-ui.create',

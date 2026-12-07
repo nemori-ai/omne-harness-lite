@@ -5,11 +5,13 @@ type At = Readonly<{ tenant: string; session: string }>
 export type Read<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
 
 type NewSession = Extract<ScheduleAgentSessionPlan, { mode: 'new' }>
-/** What a Job fixes of the session it creates. The assembly adds what the definition and the release fix. */
+/** What a Job fixes of the session it creates: its selected resource is the workspace, or the DRB `drb` names; `parent` is the master session the work returns to, whose child it is (null: a main session). The assembly adds what the definition and the release fix. */
 export type CreationOfJob = Readonly<{
   agent: string
   modes: NewSession['modes']
   workspace: NewSession['workspace']
+  drb: string | null
+  parent: string | null
 }>
 
 export type Created =
@@ -25,11 +27,13 @@ export type SessionStanding = Readonly<{
   adopted: Readonly<{ name: string; version: string }>
 }>
 
-/** The calls of Session a Job makes, as the system principal of schedule and only on the sessions it created. */
 /** Where work began: the position to read after, null at the start of the history; and the first run begun after it. */
 export type RoundOfWork = Readonly<{ after: string | null; run: string | null }>
+/** The calls of Session and Goal a Job makes as the system principal of schedule: only on the sessions it created, and it owns the goal it sets. */
 export type SessionCalls = Readonly<{
   definition(input: Readonly<{ tenant: string; agent: string }>): Promise<Read<boolean>>
+  /** Whether a new session of the tenant can select this DRB now: null when it can, else why not. */
+  selectable(input: Readonly<{ tenant: string; drb: string }>): Promise<Read<string | null>>
   create(input: At & Readonly<{ operation: string; creation: CreationOfJob }>): Promise<Created>
   standing(input: At): Promise<Read<SessionStanding | null>>
   cancelRun(
@@ -41,7 +45,6 @@ export type SessionCalls = Readonly<{
 }>
 
 type Goal<T> = Promise<Outcome<T, GoalRefusal>>
-/** The calls of Goal a Job makes on the session it runs in: the Job is the owner of the goal it sets. */
 export type GoalCalls = Readonly<{
   read(at: At): Goal<GoalRecord | null>
   set(at: At & Readonly<{ operation: string; by: string; draft: unknown }>): Goal<GoalRecord>

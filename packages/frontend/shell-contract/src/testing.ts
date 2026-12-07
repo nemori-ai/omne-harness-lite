@@ -35,6 +35,8 @@ export class ReferenceShell extends ShellService {
     subscribe: () => () => undefined,
   }
 
+  waitingTitle: string | undefined = undefined
+
   /** What the item on the back asked of the shell, in order. */
   readonly asked: ('turn' | 'home')[] = []
 
@@ -55,7 +57,9 @@ export class ReferenceShell extends ShellService {
     const [item] = this.items('back')
     const turn = (): void => this.turn()
     const home = (): void => this.home()
-    return item === undefined ? null : item.render({ scope: this.scope.get(), turn, home })
+    return item === undefined
+      ? null
+      : item.render({ scope: this.scope.get(), turn, home, waitingTitle: this.waitingTitle })
   }
 
   attached(anchor: string, subject: string): ReactNode {

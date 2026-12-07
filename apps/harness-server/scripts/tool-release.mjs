@@ -27,6 +27,7 @@ const PROBES = [
     Schedules: { resultMaxBytes: 64 },
     Jobs: { resultMaxBytes: 64 },
     Notifications: { resultMaxBytes: 64 },
+    DRB: { resultMaxBytes: 64 },
     Canvas: { resultMaxBytes: 64 },
     AppView: {
       resultMaxBytes: 64,
@@ -37,6 +38,8 @@ const PROBES = [
     },
     Sessions: { resultMaxBytes: 1024 },
     Agents: { resultMaxBytes: 64 },
+    DynamicWorkflow: { resultMaxBytes: 64 },
+    Models: { resultMaxBytes: 64 },
     Goal: { resultMaxBytes: 64 },
     SwitchWorkspace: { resultMaxBytes: 16 },
     OmneExtensions: { resultMaxBytes: 64 },
@@ -85,6 +88,7 @@ const PROBES = [
     Schedules: { resultMaxBytes: 1048576 },
     Jobs: { resultMaxBytes: 1048576 },
     Notifications: { resultMaxBytes: 1048576 },
+    DRB: { resultMaxBytes: 1048576 },
     Canvas: { resultMaxBytes: 1048576 },
     AppView: {
       resultMaxBytes: 65536,
@@ -95,6 +99,8 @@ const PROBES = [
     },
     Sessions: { resultMaxBytes: 1048576 },
     Agents: { resultMaxBytes: 1048576 },
+    DynamicWorkflow: { resultMaxBytes: 1048576 },
+    Models: { resultMaxBytes: 1048576 },
     Goal: { resultMaxBytes: 1048576 },
     SwitchWorkspace: { resultMaxBytes: 1048576 },
     OmneExtensions: { resultMaxBytes: 1048576 },

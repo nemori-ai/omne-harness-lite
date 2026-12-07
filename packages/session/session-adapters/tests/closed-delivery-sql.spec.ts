@@ -6,35 +6,13 @@ import { evidence } from '@omne-harness/session-contract/testing'
 import { readExecutionInterpretation } from '../src/cordis/journal-state.ts'
 import { resultKey } from '../src/journal/index.ts'
 import { ok, operation } from './fixtures/common-journal.ts'
+import { feed, issue } from './fixtures/loop-writes.ts'
 import { sqlScene } from './fixtures/sql-scene.ts'
 
 it('a delivery of a result that has closed is recognized from the store, by a cold provider too', async () => {
   const s = await sqlScene('closed-delivery')
   try {
-    const journal = s.view.journal
-    const { authority } = ok(await journal.open(s.openInput))
-    const load = async () => ok(await journal.load({ ...s.access, execution: s.execution }))
-    const commit = async (name: string, change: object) => {
-      const loaded = await load()
-      ok(
-        await journal.commit({
-          ...s.access,
-          execution: s.execution,
-          operation: operation(name),
-          authority,
-          expected: loaded.revision,
-          checkpoint: loaded.checkpoint,
-          state: { kind: 'advancing' },
-          events: [],
-          effects: [],
-          caller: { kind: 'none' },
-          replyAdmission: null,
-          handoff: null,
-          finish: null,
-          ...change,
-        }),
-      )
-    }
+    ok(await s.view.loopJournal.openLoop(s.openInput))
     const result = sampleReceivedModelResult(s.access.tenant, 'closed-delivery')
     if (result.delivery.producer !== 'model' || result.delivery.key.kind !== 'result')
       throw new Error('fixture: a Model result entry')
@@ -49,12 +27,7 @@ it('a delivery of a result that has closed is recognized from the store, by a co
       fixed: evidence('request'),
     }
     const waits = [{ kind: 'producer' as const, pending }]
-    await commit('wait', {
-      checkpoint: { ...(await load()).checkpoint, calls: [pending] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [{ action: pending.action, pending, authority }],
-    })
+    await issue(s, 'wait', [pending], { events: [{ kind: 'waiting', waits }] })
     const { material: _material, ...draft } = result
     const commitReceived = async (name: string, view = s.view) => {
       const answer = ok(
@@ -92,25 +65,26 @@ it('a delivery of a result that has closed is recognized from the store, by a co
         authority: null,
         entry: first.entry,
       })
-    // The step is done with the call: once processed, its intent and result close.
-    await commit('processed', {
-      checkpoint: { ...(await load()).checkpoint, calls: [] },
-      events: [
-        {
-          kind: 'producer',
-          result: {
-            producer: {
-              kind: 'model',
-              call: ok(resolveModelInvocationRef(key.reference, s.access.tenant)).call,
+    // The record answers the call with its result: once processed, its intent and result close.
+    ok(
+      await feed(s, 'processed', pending, {
+        events: [
+          {
+            kind: 'producer',
+            result: {
+              producer: {
+                kind: 'model',
+                call: ok(resolveModelInvocationRef(key.reference, s.access.tenant)).call,
+              },
+              version: key.result,
+              delivery: null,
+              source: evidence('produced'),
             },
-            version: key.result,
-            delivery: null,
-            source: evidence('produced'),
+            consumption: result.consumption,
           },
-          consumption: result.consumption,
-        },
-      ],
-    })
+        ],
+      }),
+    )
     const open = (family: string, item: string) =>
       s.controls
         ?.select(`SELECT open FROM er_item WHERE family = '${family}' AND item = '${item}'`)

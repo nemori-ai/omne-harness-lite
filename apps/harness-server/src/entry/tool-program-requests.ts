@@ -1,3 +1,5 @@
+import { webSearchTarget } from '@omne-harness/tool-definitions'
+import type { WebSearchInput } from '@omne-harness/tool-host-local/web'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   callLabel,
@@ -23,7 +25,13 @@ import type { SourcedEntries } from './tool-entry-sources.ts'
 import { toolLimitsOf } from './tool-limits.ts'
 
 export type ProgramRequestPorts = ForwardRequestPorts &
-  Readonly<{ operatorSettings(tool: string): Readonly<Record<string, unknown>> | undefined }>
+  Readonly<{
+    searchTarget?: (
+      tenant: Parent['tenant'],
+      requested: WebSearchInput,
+    ) => Promise<string | undefined>
+    operatorSettings(tool: string): Readonly<Record<string, unknown>> | undefined
+  }>
 
 const EMPTY_PARAMS = { kind: 'object', entries: [] } as const
 const unavailable = (diagnostic: string) =>
@@ -34,8 +42,10 @@ const PROGRAM_INTENT = 'called by a program that Code runs'
 
 type Parent = Pick<ProgramParent<unknown>, 'principal' | 'tenant' | 'request'>
 
+/** The tools whose calls make calls of other tools: Code runs a program, DRB does an operation of a member. */
+export const PROGRAM_PARENTS = ['Code', 'DRB'] as const
 const isCode = (ports: ProgramRequestPorts, parent: Parent): boolean =>
-  isReleaseToolRequest(ports.release(), parent.request, 'Code')
+  PROGRAM_PARENTS.some(name => isReleaseToolRequest(ports.release(), parent.request, name))
 
 /** The trusted source of a program call's request: a listed target, the parent's pins, the target's own limits. */
 export function createProgramTargetRequests(ports: ProgramRequestPorts) {
@@ -59,7 +69,11 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
     })
     const { context, workspace, resources, scope, requesterScope, consumer, directory } =
       parent.request
+    const requested = availability.definition.name === 'Web' ? webSearchTarget(effective) : null
+    const releaseTarget =
+      requested === null ? undefined : await ports.searchTarget?.(parent.tenant, requested)
     return succeed({
+      ...(releaseTarget === undefined ? {} : { releaseTarget }),
       ...(directory === undefined ? {} : { directory }),
       availability: toolAvailabilityReference(availability),
       command,

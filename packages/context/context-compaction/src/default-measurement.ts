@@ -3,14 +3,12 @@ import type * as M from '@omne-harness/model-contract'
 import { replaySourceCall } from '@omne-harness/model-contract'
 import type { Message } from '@omne-harness/message'
 import { fail, succeed } from '@omne-harness/operation-result'
+import { fromModel, refused, unavailable } from './default-failures.ts'
 import { canonical } from './evidence.ts'
 
-export const measurementUnavailable = (diagnostic: string) =>
-  fail({
-    kind: 'unavailable' as const,
-    dependency: 'compaction-model-preparation',
-    diagnostic,
-  })
+const DEPENDENCY = 'compaction-model-preparation'
+const measurementUnavailable = (diagnostic: string) => unavailable(DEPENDENCY, diagnostic)
+const preparationFailure = (failure: M.ModelFailure) => fail(fromModel(failure, DEPENDENCY))
 
 export function roundedAmount(check: M.BudgetCheck): bigint {
   const decimal = (text: string) => {
@@ -56,7 +54,7 @@ export async function measureDefaultInput<P>(
     }),
   }
   const acquired = await resources.acquire({ ...access, profile, lineage })
-  if ('failure' in acquired) return measurementUnavailable(canonical(acquired.failure))
+  if ('failure' in acquired) return preparationFailure(acquired.failure)
   const lease = acquired.ok
   let outcome: Awaited<CompactionReply<readonly M.BudgetCheck[]>> = measurementUnavailable(
     'measurement did not finish',
@@ -78,7 +76,7 @@ async function measureLease(
 ): CompactionReply<readonly M.BudgetCheck[]> {
   const suppliers = profile.definition.suppliers
   if (lease.bindings.length !== suppliers.length)
-    return measurementUnavailable('incomplete supplier lease')
+    return refused('lease', 'incomplete supplier lease')
   const checked = new Set<string>()
   const checks: M.BudgetCheck[] = []
   for (const binding of lease.bindings) {
@@ -89,10 +87,10 @@ async function measureLease(
         canonical(candidate.adoption) === canonical(binding.supplier.adoption),
     )
     if (supplier === undefined || checked.has(canonical(supplier.adoption)))
-      return measurementUnavailable('unknown or duplicate supplier lease')
+      return refused('lease', 'unknown or duplicate supplier lease')
     checked.add(canonical(supplier.adoption))
     const planned = binding.rules.plan({ profile, supplier: binding.supplier, assembled })
-    if ('failure' in planned) return measurementUnavailable(canonical(planned.failure))
+    if ('failure' in planned) return preparationFailure(planned.failure)
     const measured = await binding.meter.measure({
       profile: profile.adoption,
       supplier,
@@ -102,9 +100,9 @@ async function measureLease(
       parameters: planned.ok.parameters,
       representation: planned.ok.representation,
     })
-    if ('failure' in measured) return measurementUnavailable(canonical(measured.failure))
-    if (measured.ok.kind !== 'complete')
-      return measurementUnavailable('summary media measurement is incomplete')
+    // Unread media answer `deferred-media` with the images counted from their facts; their byte
+    // limits are checked when the summary call materializes (Model SPEC, measurement).
+    if ('failure' in measured) return preparationFailure(measured.failure)
     if (
       !measured.ok.checks.some(
         check =>
@@ -113,11 +111,11 @@ async function measureLease(
           canonical(check.supplier) === canonical(supplier.adoption),
       )
     )
-      return measurementUnavailable('whole input token measurement missing')
+      return refused('measurement', 'whole input token measurement missing')
     if (
       measured.ok.checks.some(check => canonical(check.supplier) !== canonical(supplier.adoption))
     )
-      return measurementUnavailable('measurement names a different supplier')
+      return refused('measurement', 'measurement names a different supplier')
     checks.push(...measured.ok.checks)
   }
   return succeed(checks)
@@ -136,9 +134,6 @@ export function fits(
   target: boolean,
 ): boolean {
   if (checks.some(check => roundedAmount(check) > BigInt(check.limit))) return false
-  const context = input.target.profile.profile.definition.context
-  if (inputTokens(checks) + BigInt(context.output.provided) > BigInt(context.window.provided))
-    return false
   return (
     !target ||
     input.target.goals.every(goal => {
@@ -152,9 +147,7 @@ export function fits(
           matching.some(check => canonical(check.supplier) === canonical(supplier.adoption)),
         ) &&
         matching.every(check => {
-          const amount =
-            roundedAmount(check) +
-            (goal.metric === 'context-tokens' ? BigInt(context.output.provided) : 0n)
+          const amount = roundedAmount(check)
           return goal.relation === 'less-than'
             ? amount < BigInt(goal.limit)
             : amount <= BigInt(goal.limit)

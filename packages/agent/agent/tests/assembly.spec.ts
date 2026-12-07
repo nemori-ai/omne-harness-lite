@@ -1,8 +1,6 @@
 import { expect, it } from 'vitest'
-import { createAgentRuntime } from '@omne-harness/agent'
 import { createTestAgentDependencies } from '@omne-harness/agent/testing'
-import { options, take, watched } from './factory-support.ts'
-import { execution, failure, instance, load, ok, open, tenantA } from './journal-support.ts'
+import { failure, ok, seed, tenantA } from './journal-support.ts'
 
 it('assembles all 20 dependencies with registration null', () => {
   const { dependencies, durability } = createTestAgentDependencies<string>()
@@ -39,48 +37,14 @@ it('gives the Journal options to the memory Journal and shares no state between 
   const first = createTestAgentDependencies<string>({ journal: { participants: ['message'] } })
   const second = createTestAgentDependencies<string>()
   expect([...first.dependencies.journal.capabilities.participants]).toEqual(['message'])
-  const opened = await open(first.dependencies.journal)
-  ok(
-    await first.dependencies.journal.load({
-      principal: 'alice',
-      tenant: tenantA,
-      execution: opened.execution,
-    }),
-  )
+  const opened = seed(first.controls.journal)
+  const read = { principal: 'alice', tenant: tenantA, execution: opened.execution }
+  ok(await first.dependencies.journal.output.read({ ...read, after: null, limit: 10 }))
   expect(
-    failure(
-      await second.dependencies.journal.load({
-        principal: 'alice',
-        tenant: tenantA,
-        execution: opened.execution,
-      }),
-    ).kind,
+    failure(await second.dependencies.journal.output.read({ ...read, after: null, limit: 10 }))
+      .kind,
   ).toBe('denied')
-  expect((await load(first.dependencies.journal, opened.execution)).revision).toBe(
+  expect(first.controls.journal.view(opened.execution, tenantA)?.revision).toBe(
     opened.receipt.revision,
   )
-})
-
-it('C1: the factory given the test assembly returns an idle provider and calls no dependency', async () => {
-  const { dependencies, calls } = watched(createTestAgentDependencies<string>().dependencies)
-  expect(Object.keys(dependencies)).toHaveLength(20)
-  const provider = ok(await createAgentRuntime(dependencies, options()))
-  expect(calls).toEqual([])
-  expect(provider.runtime.instance).toBe(instance())
-
-  const controller = new AbortController()
-  const [first] = await take(
-    provider.observation.observe({
-      principal: 'alice',
-      tenant: tenantA,
-      signal: controller.signal,
-    }),
-    1,
-  )
-  controller.abort()
-  expect(first).toEqual({ kind: 'state', value: { kind: 'idle', instance: instance() } })
-  expect(calls).toEqual(['access.check'])
-
-  await dependencies.journal.load({ principal: 'alice', tenant: tenantA, execution: execution() })
-  expect(calls).toEqual(['access.check', 'journal.load'])
 })

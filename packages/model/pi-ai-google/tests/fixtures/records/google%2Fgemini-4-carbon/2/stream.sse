@@ -1,0 +1,42 @@
+data: {"id":"gen-1796361072-qO4jzZlp0MOBhVXdSJhj","object":"chat.completion.chunk","created":1796361072,"model":"google/gemini-4-carbon","provider":"Google AI Studio","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"**Calculating the Numbers**\n\nI'm currently focused on determining the count of integers between 1 and 99 that are divisible by either 3 or 7, but not both. This means I'm looking for the exclusive OR condition. I'll need to accurately identify the numbers and count them to proceed. I'm taking the approach of separately finding numbers divisible by 3 and 7, then accounting for those divisible by both to get the right count.\n\n\n","reasoning_details":[{"type":"reasoning.text","text":"**Calculating the Numbers**\n\nI'm currently focused on determining the count of integers between 1 and 99 that are divisible by either 3 or 7, but not both. This means I'm looking for the exclusive OR condition. I'll need to accurately identify the numbers and count them to proceed. I'm taking the approach of separately finding numbers divisible by 3 and 7, then accounting for those divisible by both to get the right count.\n\n\n","format":"google-gemini-v1","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+data: {"id":"gen-1796361072-qO4jzZlp0MOBhVXdSJhj","object":"chat.completion.chunk","created":1796361072,"model":"google/gemini-4-carbon","provider":"Google AI Studio","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"**Refining the Logic**\n\nI've refined the approach. I calculated the multiples of 3 (33), 7 (14), and their least common multiple, 21 (4). I calculated those divisible by 3 OR 7 to be 43, and the intersection, or those divisible by *both*, is 4. Subtracting to get the exclusive OR condition yields 39. Double-checking, I found this method to be sound.\n\n\n","reasoning_details":[{"type":"reasoning.text","text":"**Refining the Logic**\n\nI've refined the approach. I calculated the multiples of 3 (33), 7 (14), and their least common multiple, 21 (4). I calculated those divisible by 3 OR 7 to be 43, and the intersection, or those divisible by *both*, is 4. Subtracting to get the exclusive OR condition yields 39. Double-checking, I found this method to be sound.\n\n\n","format":"google-gemini-v1","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+data: {"id":"gen-1796361072-qO4jzZlp0MOBhVXdSJhj","object":"chat.completion.chunk","created":1796361072,"model":"google/gemini-4-carbon","provider":"Google AI Studio","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null,"reasoning_details":[{"type":"reasoning.encrypted","data":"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.eyJlbmRwb2ludF9zbHVnIjoiZ29vZ2xlL2dlbWluaS00LWNhcmJvbi0yMDI2MTExMHxnb29nbGUtYWktc3R1ZGlvIn0","format":"google-gemini-v1","id":"call_10286273322038282545","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796361072-qO4jzZlp0MOBhVXdSJhj","object":"chat.completion.chunk","created":1796361072,"model":"google/gemini-4-carbon","provider":"Google AI Studio","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"id":"call_10286273322038282545","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796361072-qO4jzZlp0MOBhVXdSJhj","object":"chat.completion.chunk","created":1796361072,"model":"google/gemini-4-carbon","provider":"Google AI Studio","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"{\"city\":\"Lima\"}"}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796361072-qO4jzZlp0MOBhVXdSJhj","object":"chat.completion.chunk","created":1796361072,"model":"google/gemini-4-carbon","provider":"Google AI Studio","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null},"finish_reason":"tool_calls","native_finish_reason":"STOP"}]}
+
+data: {"id":"gen-1796361072-qO4jzZlp0MOBhVXdSJhj","object":"chat.completion.chunk","created":1796361072,"model":"google/gemini-4-carbon","provider":"Google AI Studio","service_tier":"default","choices":[{"index":0,"delta":{"content":"","role":"assistant"},"finish_reason":"tool_calls","native_finish_reason":"STOP"}],"usage":{"prompt_tokens":140,"completion_tokens":693,"total_tokens":833,"cost":0.01442,"is_byok":false,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0},"cost_details":{"upstream_inference_cost":0.01442,"upstream_inference_prompt_cost":0.00056,"upstream_inference_completions_cost":0.01386},"completion_tokens_details":{"reasoning_tokens":671,"image_tokens":0,"audio_tokens":0}}}
+
+data: [DONE]
+

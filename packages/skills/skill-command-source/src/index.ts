@@ -1,7 +1,13 @@
 import { capabilityId } from '@omne-harness/assets'
 import type { Access, TenantId } from '@omne-harness/legal-identity'
 import { fail, type Outcome, succeed } from '@omne-harness/operation-result'
-import type { Asker, CommandEntry, EntrySource, Taken } from '@omne-harness/slash-command-contract'
+import type {
+  Asker,
+  CommandEntry,
+  EntrySource,
+  Origin,
+  Taken,
+} from '@omne-harness/slash-command-contract'
 import {
   type CatalogEntry,
   isSkillName,
@@ -57,16 +63,17 @@ async function bodyOf<W>(
     if (read.ok.complete) break
   }
   if (basis === undefined) return fail('unavailable')
-  return succeed({
-    kind: 'text',
-    text,
-    origin: {
-      name: `${SKILL_SPACE}:${name}`,
-      layer: basis.layer,
-      version: basis.assetVersion ?? '',
-      digest: basis.digest,
-    },
-  })
+  return succeed({ kind: 'text', text, origin: skillOrigin(name, basis) })
+}
+
+/** Whose text a Skill named by the person is: the model reads it in the line before the text. */
+export function skillOrigin(name: string, basis: SkillMaterialBasis): Origin {
+  return {
+    name: `${SKILL_SPACE}:${name}`,
+    layer: basis.layer,
+    version: basis.assetVersion ?? '',
+    digest: basis.digest,
+  }
 }
 
 /** The Skill catalogue in the shape of command entries. It adds no fact about any Skill, and reads through the same gate. */

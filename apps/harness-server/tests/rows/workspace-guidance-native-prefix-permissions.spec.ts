@@ -53,7 +53,7 @@ function scratch(prefix: string) {
 }
 
 it.each([
-  ['openai/gpt-6.1-sol', 'responses'],
+  ['openai/gpt-6.2-sol', 'responses'],
   ['deepseek/deepseek-v4.1-flash', 'chat'],
 ] as const)(
   'C4 native %s preserves encoded system and history items across both A-B-A switch entrances',
@@ -100,9 +100,9 @@ it.each([
             second = await registered(tree, b)
           const session = await sessionIn(tree, first)
           await run(tree, session)
-          await command(tree, ['select-workspace', '--session', session, ...second])
+          await command(tree, ['select-resource', '--session', session, ...second])
           await run(tree, session, 2)
-          await command(tree, ['select-workspace', '--session', session, ...first])
+          await command(tree, ['select-resource', '--session', session, ...first])
           const ended = await run(tree, session, 3)
           expect(ended.filter(entry => entry.kind === 'run.terminal')).toHaveLength(3)
           expect(packets).toHaveLength(5)

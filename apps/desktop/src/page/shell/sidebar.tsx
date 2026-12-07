@@ -14,6 +14,7 @@ import {
 import type { PageItem, SidebarItem, SidebarSide } from '@omne-harness/shell-contract'
 import {
   ActionTooltip,
+  ConnectionIcon,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuLabel,
@@ -37,6 +38,7 @@ import {
   TooltipTrigger,
   TurnIcon,
   ViewIcon,
+  focusSurface,
   type ResolvedTheme,
   type SizeController,
   type SizeTier,
@@ -46,6 +48,7 @@ import type { Connectivity } from '../connectivity.ts'
 import { goHome } from './home.ts'
 import { useSlot, useWatched } from './hooks.ts'
 import { Item } from './item.tsx'
+import { keyOfAction } from './keys.ts'
 import { useSidebarFoldMotion, type SidebarWidth } from './sidebar-motion.ts'
 import {
   shellSidebar,
@@ -70,6 +73,8 @@ export type ThemeSwitch = {
 export type SizeSwitch = Pick<SizeController, 'current' | 'set' | 'subscribe'>
 
 export const RECONNECTING_TEXT = '连不上服务。正在重连……'
+export const GIVEN_UP_TEXT = '连不上服务了，不再自动重试。选「再试一次」'
+export const CONNECTING_TEXT = '正在连接服务……'
 
 const THEMES: readonly (readonly [ThemeChoice, string])[] = [
   ['light', '浅色'],
@@ -158,20 +163,26 @@ function Home(props: {
         {props.seat === false ? (
           <span className="shell-home-seat" />
         ) : (
-          <FigureSeat name="home" className="shell-home-seat" />
+          <FigureSeat key={toward} name="home" className="shell-home-seat" />
         )}
       </a>
     </ActionTooltip>
   )
 }
 
-function keepInView(row: HTMLElement): () => void {
-  const reveal = (): void => row.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+function keepInColumnView(row: HTMLElement): () => void {
+  const column = row.closest<HTMLElement>('.shell-navigation-content')
+  if (column === null) return () => undefined
+  const reveal = (): void => {
+    const { top, bottom } = row.getBoundingClientRect()
+    const within = column.getBoundingClientRect()
+    if (top < within.top) column.scrollTop -= within.top - top
+    else if (bottom > within.bottom) column.scrollTop += bottom - within.bottom
+  }
   reveal()
   const resized = new ResizeObserver(reveal)
   resized.observe(row)
-  const column = row.closest('.shell-navigation-content')
-  if (column !== null) resized.observe(column)
+  resized.observe(column)
   return () => resized.disconnect()
 }
 
@@ -189,7 +200,7 @@ function PageRow(props: {
   useLayoutEffect(() => {
     const element = row.current
     if (!selected || element === null) return undefined
-    return keepInView(element)
+    return keepInColumnView(element)
   }, [selected])
   return (
     <RowHint expanded={props.expanded} label={page.title}>
@@ -333,6 +344,7 @@ function TurnMark(props: { state: ShellState; expanded: boolean }) {
     <IconButton
       label={TURN_LABEL}
       tooltipSide={props.expanded ? 'top' : toward}
+      shortcut={keyOfAction(props.state, 'shell.turn-face')}
       className="shell-turn"
       data-turn=""
       {...shellSidebarTurn.props}
@@ -343,9 +355,16 @@ function TurnMark(props: { state: ShellState; expanded: boolean }) {
   )
 }
 
-function Reconnecting(props: { connectivity: Connectivity }) {
-  if (props.connectivity !== 'disconnected') return null
-  return <LoadingState className="shell-reconnecting" label={RECONNECTING_TEXT} />
+export function Reconnecting(props: { connectivity: Connectivity }) {
+  if (props.connectivity === 'disconnected')
+    return <LoadingState className="shell-reconnecting" label={RECONNECTING_TEXT} />
+  if (props.connectivity !== 'given-up') return null
+  return (
+    <span role="status" aria-label={GIVEN_UP_TEXT} className="shell-reconnecting shell-given-up">
+      <ConnectionIcon aria-hidden="true" />
+      <span>{GIVEN_UP_TEXT}</span>
+    </span>
+  )
 }
 
 function SidebarBody(props: SidebarProps & { expanded: boolean; choose: (id: string) => void }) {
@@ -355,6 +374,7 @@ function SidebarBody(props: SidebarProps & { expanded: boolean; choose: (id: str
   const rest = pages.slice(1)
   const primary = rest.filter(page => segmentOf(page) === 'primary')
   const utility = rest.filter(page => segmentOf(page) === 'utility')
+  const primaryItems = items.filter(item => segmentOf(item) === 'primary')
   const entries = (segment: Segment) =>
     items
       .filter(item => segmentOf(item) === segment)
@@ -376,10 +396,15 @@ function SidebarBody(props: SidebarProps & { expanded: boolean; choose: (id: str
       data-expanded={expanded ? 'true' : 'false'}
       data-count-dots={expanded ? undefined : ''}
     >
-      <Reconnecting connectivity={props.connectivity} />
       <div className="shell-navigation-main">
         {rows('页面', primary, false)}
-        <div className="shell-sidebar-primary">{entries('primary')}</div>
+        <div className="shell-sidebar-primary">
+          {expanded && props.connectivity !== 'connected' && primaryItems.length === 0 ? (
+            <LoadingState className="shell-connecting" label={CONNECTING_TEXT} />
+          ) : (
+            entries('primary')
+          )}
+        </div>
       </div>
       <div className="shell-secondary">
         {utility.length === 0 ? null : rows('次要页面', utility, true)}
@@ -427,9 +452,11 @@ export function Sidebar(
             page={props.homePage}
             go={() => goHome(props.state)}
           />
+          {props.told}
           <IconButton
             label={expanded ? '收起侧栏' : '展开侧栏'}
             tooltipSide={towardOf(props.side)}
+            shortcut={keyOfAction(props.state, 'shell.sidebar')}
             className="shell-fold"
             {...shellSidebarFold.props}
             onClick={() => {
@@ -439,8 +466,8 @@ export function Sidebar(
           >
             <FoldIcon aria-hidden="true" data-icon-reversed={expanded ? undefined : ''} />
           </IconButton>
+          <Reconnecting connectivity={props.connectivity} />
         </div>
-        {props.told}
         <SidebarBody {...props} expanded={fold.labels} choose={props.state.page.choose} />
       </aside>
     </Toward.Provider>
@@ -491,35 +518,42 @@ function SheetNavigation(
           go={props.home}
           seat={props.seat}
         />
+        <Reconnecting connectivity={props.connectivity} />
       </div>
       <SidebarBody {...props} expanded choose={props.choose} />
     </div>
   )
 }
 
+type OpenedOn = Readonly<{ page: string | undefined; choices: number }>
+
+function toPage(): void {
+  const main = document.getElementById('shell-content')
+  const page = main?.querySelector<HTMLElement>('[data-page]:not([hidden])')
+  if (page != null) focusSurface(page)
+  if (!main?.contains(document.activeElement)) main?.focus({ preventScroll: true })
+}
+
 /** Below 768 a sheet over an inert page; the home beside its toggle is the seat until the sheet's own has come in. */
-export function NarrowNavigation(
-  props: SidebarProps & { side: SidebarSide; covering: (open: boolean) => void },
-) {
-  const [openedOn, setOpenedOn] = useState<{ readonly page: string | undefined } | null>(null)
-  if (openedOn !== null && openedOn.page !== props.shown) setOpenedOn(null)
+export function NarrowNavigation(props: SidebarProps & { covering: (open: boolean) => void }) {
+  const choices = useWatched(props.state.page.choices)
+  const [openedOn, setOpenedOn] = useState<OpenedOn | null>(null)
+  const [chose, setChose] = useState(false)
+  if (openedOn !== null && (openedOn.page !== props.shown || openedOn.choices !== choices)) {
+    setOpenedOn(null)
+    setChose(true)
+  }
   const open = openedOn !== null
   const [inside, arrived] = useArrived(open)
-  const { covering, side, ...navigation } = props
+  const { covering, ...navigation } = props
   useEffect(() => {
     covering(open)
     return () => covering(false)
   }, [covering, open])
-  const close = (): void => setOpenedOn(null)
-  const choose = (id: string): void => {
-    navigation.state.page.choose(id)
-    close()
-  }
   return (
-    <Toward.Provider value={towardOf(side)}>
+    <Toward.Provider value="right">
       <aside
         className="shell-sidebar"
-        {...shellSidebar.props}
         data-keyboard-region="sidebar"
         tabIndex={-1}
         data-width="sheet"
@@ -533,7 +567,10 @@ export function NarrowNavigation(
         />
         <Sheet
           open={open}
-          onOpenChange={opening => setOpenedOn(opening ? { page: navigation.shown } : null)}
+          onOpenChange={opening => {
+            setChose(false)
+            setOpenedOn(opening ? { page: navigation.shown, choices } : null)
+          }}
         >
           <SheetTrigger asChild>
             <IconButton
@@ -546,24 +583,28 @@ export function NarrowNavigation(
             </IconButton>
           </SheetTrigger>
           <SheetContent
-            side={towardOf(side)}
+            side="right"
             className="shell-sheet"
+            {...shellSidebar.props}
             closeLabel={SHEET_LABEL}
             aria-describedby={undefined}
+            onCloseAutoFocus={event => {
+              if (!chose) return
+              event.preventDefault()
+              toPage()
+            }}
           >
             <SheetTitle className="sr-only">{navigation.appName}</SheetTitle>
             <SheetNavigation
               {...navigation}
               inside={inside}
               seat={arrived}
-              choose={choose}
-              home={() => {
-                goHome(navigation.state)
-                close()
-              }}
+              choose={navigation.state.page.choose}
+              home={() => goHome(navigation.state)}
             />
           </SheetContent>
         </Sheet>
+        {open ? null : <Reconnecting connectivity={navigation.connectivity} />}
       </aside>
     </Toward.Provider>
   )

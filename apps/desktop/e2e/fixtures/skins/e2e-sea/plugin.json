@@ -9,7 +9,7 @@
         "point": "shell.tokens",
         "key": "shell.app",
         "data": {
-          "--omne-accent": "#0a7a4a"
+          "--omne-accent": "light-dark(#0a7a4a, #5fc596)"
         }
       },
       {

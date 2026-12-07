@@ -36,7 +36,7 @@
 
 ```ts
 import { Service, type Context, type Plugin } from '@deepseek-ai/cordis';
-import { type JsonValue, type OfficialAsset, type PackageReader, type CategoryContribution, type HeldHolding, type HeldItem, type HeldPoint, type HeldReading, type CategoryView, type TenantManagement, type TenantPublishing, type TenantPublishOutcome, type TenantPublishRequest } from '@omne-harness/assets';
+import { type JsonValue, type OfficialAsset, type PackageReader, type CategoryContribution, type HeldHolding, type HeldItem, type HeldPoint, type HeldReading, type CategoryView, type TenantManagement, type TenantPublishing, type TenantCheckOutcome, type TenantCheckRequest, type TenantPublishOutcome, type TenantPublishRequest } from '@omne-harness/assets';
 import { type Scope } from '@omne-harness/dynamis';
 import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis';
 import { type createSettingsRegistry, type IndependentSettingsView, type SettingDefinitions } from '@omne-harness/settings';
@@ -72,6 +72,7 @@ export declare class AssetPublishingService extends Service implements TenantPub
     private readonly publishing;
     constructor(ctx: Context, publishing: TenantPublishing<unknown>);
     publish(request: TenantPublishRequest<unknown>): Promise<TenantPublishOutcome>;
+    check(request: TenantCheckRequest<unknown>): Promise<TenantCheckOutcome>;
 }
 export declare class AssetManagementService extends Service {
     static readonly provide = "assetManagement";

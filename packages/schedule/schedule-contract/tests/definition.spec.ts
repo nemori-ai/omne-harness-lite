@@ -28,7 +28,6 @@ const purpose = {
   catchUp: { kind: 'none' },
   overlap: 'skip',
   misfire: { kind: 'lapse' },
-  notifications: [],
 }
 const definition = {
   label: '测试',
@@ -129,13 +128,34 @@ describe('complete schedule definitions', () => {
     expect(ScheduleDefinitionSchema.safeParse({ ...definition, purpose: reminder }).success).toBe(
       true,
     )
-    for (const field of ['work', 'scope', 'catchUp', 'notifications'])
+    for (const field of ['work', 'scope', 'catchUp'])
       expect(
         ScheduleDefinitionSchema.safeParse({
           ...definition,
           purpose: { ...reminder, [field]: purpose.work },
         }).success,
       ).toBe(false)
+  })
+  it('says which way misfire is wrong: a once execution takes one, any other gives null', () => {
+    const said = (value: unknown) => {
+      const parsed = ScheduleDefinitionSchema.safeParse(value)
+      return parsed.success ? [] : parsed.error.issues.map(issue => issue.message)
+    }
+    expect(said({ ...definition, purpose: { ...purpose, misfire: null } })).toEqual([
+      'A once execution takes a misfire policy: {kind: "lapse"} or {kind: "awaitRecovery"}',
+    ])
+    const daily = {
+      kind: 'cron',
+      expression: '0 9 * * *',
+      begin: '2026-01-01T00:00:00',
+      until: null,
+    }
+    expect(said({ ...definition, recurrence: daily })).toEqual([
+      'misfire must be null: only a once execution takes a misfire policy',
+    ])
+    expect(
+      said({ ...definition, recurrence: daily, purpose: { ...purpose, misfire: null } }),
+    ).toEqual([])
   })
   it('requires once misfire, limits and calendar consistency', () => {
     expect(
@@ -180,15 +200,6 @@ describe('reminder content boundaries', () => {
           content,
           admissionPolicy: 'reminder-window-v1',
           overlap: 'parallel',
-        },
-      }).success,
-    ).toBe(valid)
-    expect(
-      ScheduleDefinitionSchema.safeParse({
-        ...definition,
-        purpose: {
-          ...purpose,
-          notifications: [{ event: 'started', content, target: { kind: 'owner' } }],
         },
       }).success,
     ).toBe(valid)

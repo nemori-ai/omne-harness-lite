@@ -1,4 +1,5 @@
 import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 import { pathsOf } from './locations.ts'
 
@@ -41,9 +42,19 @@ const storageLimitsSchema = z.strictObject({
   maxWorkers: z.number().int().min(1).optional(),
   reservedWriterSlots: z.number().int().min(0).optional(),
   maxReadWorkersPerDomain: z.number().int().min(1).optional(),
+  readQueuePerShare: z.number().int().min(1).optional(),
+  admissionPerShare: z.number().int().min(1).optional(),
 })
 
 export type StorageLimits = z.infer<typeof storageLimitsSchema>
+
+const externalRowSchema = z.strictObject({
+  id: z.string().min(1),
+  directory: z.string().refine(isAbsolute, 'expected an absolute path'),
+  config: z.json(),
+})
+
+export type ExternalRowSetting = z.infer<typeof externalRowSchema>
 
 const settingsSchema = z.strictObject({
   version: z.literal(1),
@@ -56,6 +67,7 @@ const settingsSchema = z.strictObject({
       message: 'names a variable that looks like a secret',
     }),
   storage: storageLimitsSchema.optional(),
+  externalRows: z.array(externalRowSchema).optional(),
 })
 
 export type ServerSettings = z.infer<typeof settingsSchema>

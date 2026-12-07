@@ -17,14 +17,16 @@ const DOMAIN = [
   'done',
   'dismiss',
   'restore',
+  'snooze',
   'sources',
   'subscriptions',
   'subscribe',
   'unsubscribe',
+  'strategy',
 ]
 
 describe('the Notifications declaration', () => {
-  it('is one wrapped declaration: help and the eleven commands', () => {
+  it('is one wrapped declaration: help and the thirteen commands', () => {
     const { definition } = author()
     expect(judgeToolDefinition(definition)).toHaveProperty('ok')
     if (definition.kind !== 'commands') throw new Error('commands')
@@ -39,24 +41,36 @@ describe('the Notifications declaration', () => {
     const menu = commandMenu(definition).split('\n')
     expect(menu[0]).toContain('{"command": <name>, "params": {…fields}}')
     const line = (name: string) => menu.find(item => item.startsWith(`${name} `))
-    expect(line('send')).toMatch(/^send \{id, title, body\?, locator\?, replace\?, renotify\?\} - /)
+    expect(line('send')).toMatch(
+      /^send \{id, title, body\?, locator\?, replace\?, renotify\?, type\?=urgent\|routine\} - /,
+    )
     expect(line('sent')).toMatch(/^sent \{id\} - /)
     expect(line('inbox')).toMatch(/^inbox \{filter\?=unresolved\|all, after\?, limit\?\} - /)
     for (const name of ['read', 'done', 'dismiss', 'restore'])
       expect(line(name)).toMatch(new RegExp(`^${name} \\{source, event\\} - `))
     expect(line('subscribe')).toMatch(
-      /^subscribe \{source, type, level=off\|weak\|strong, scope\?, note\?, term\?\} - /,
+      /^subscribe \{source, type, level=off\|weak\|strong, scope\?, filter\?, note\?, term\?\} - /,
     )
-    expect(line('unsubscribe')).toMatch(/^unsubscribe \{source, type, scope\?\} - /)
+    expect(line('unsubscribe')).toMatch(/^unsubscribe \{source, type, scope\?, filter\?\} - /)
+    expect(line('snooze')).toMatch(/^snooze \{source, event, minutes\?, clear\?\} - /)
+    expect(line('strategy')).toMatch(/^strategy \{action=show\|set\|default, kind\?, params\?\} - /)
     for (const name of ['sources', 'subscriptions'])
       expect(line(name)).toMatch(new RegExp(`^${name} \\{\\} - `))
-    expect(menu.filter(item => DOMAIN.some(name => item.startsWith(`${name} `)))).toHaveLength(11)
+    expect(menu.filter(item => DOMAIN.some(name => item.startsWith(`${name} `)))).toHaveLength(13)
   })
 
   it('has no field through which a model could say who posts, from where, or how deep', () => {
     const fields = (name: 'send' | 'sent') =>
       Object.keys(JSON.parse(writeJsonText(notificationsContract(name).schema)).properties)
-    expect(fields('send')).toEqual(['id', 'title', 'body', 'locator', 'replace', 'renotify'])
+    expect(fields('send')).toEqual([
+      'id',
+      'title',
+      'body',
+      'locator',
+      'replace',
+      'renotify',
+      'type',
+    ])
     expect(fields('sent')).toEqual(['id'])
   })
 

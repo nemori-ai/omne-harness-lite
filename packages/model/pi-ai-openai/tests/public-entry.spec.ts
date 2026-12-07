@@ -7,6 +7,8 @@ it('the root entry exports the families, the profiles, the resources, the record
     'OPENAI_DECISIONS_RECORDS',
     'OPENAI_DIRECT_DECISIONS_OWNER',
     'OPENAI_DIRECT_DECISIONS_RECORDS',
+    'OPENAI_IMAGES_OWNER',
+    'OPENAI_IMAGES_RECORDS',
     'OPENAI_LIVE_OWNER',
     'OPENAI_LIVE_RECORDS',
     'OPENAI_OWNER',
@@ -15,10 +17,17 @@ it('the root entry exports the families, the profiles, the resources, the record
     'createOpenAiDecisionsFamily',
     'createOpenAiDirectDecisionsFamily',
     'createOpenAiFamily',
+    'createOpenAiImagesFamily',
     'createOpenAiLiveFamily',
     'officialOpenAiDecisionsProfiles',
+    'officialOpenAiImagesProfiles',
     'officialOpenAiLiveProfiles',
     'officialOpenAiProfiles',
     'openAiTokenizerResources',
   ])
+})
+
+it('the subpath entry testing exports the family over a given record table', async () => {
+  const testing: object = await import('@omne-harness/pi-ai-openai/testing')
+  expect(Object.keys(testing).toSorted()).toEqual(['defineOpenAiFamily'])
 })

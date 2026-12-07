@@ -15,35 +15,36 @@ export const SchedulePublicationPlanSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('master') }),
   z.strictObject({ kind: z.literal('provider'), providerRef: ref }),
 ])
-export const ScheduleResultPolicySchema = z
-  .strictObject({
-    audience: z.discriminatedUnion('kind', [
-      z.strictObject({ kind: z.literal('masterInternal') }),
-      z.strictObject({ kind: z.literal('userDeliverable'), target: ScheduleTargetSchema }),
-    ]),
-    publication: SchedulePublicationPlanSchema,
-    resultSeriesId: ScheduleUuidSchema.brand<'ScheduleResultSeriesId'>().nullable(),
-    attention: z.enum(['silent', 'inbox', 'notify']),
-    archive: z.discriminatedUnion('kind', [
-      z.strictObject({ kind: z.literal('none') }),
-      z.strictObject({ kind: z.literal('provider'), providerRef: ref, targetRef: ref }),
-    ]),
-  })
-  .superRefine((value, ctx) => {
-    if (
-      value.audience.kind === 'masterInternal' &&
-      (value.publication.kind !== 'none' || value.attention !== 'silent')
-    )
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Internal results require no publication and silent attention',
-      })
-    if (value.audience.kind === 'userDeliverable' && value.publication.kind === 'none')
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Deliverable results require a publication provider',
-      })
-  })
+const resultPolicy = z.strictObject({
+  audience: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('masterInternal') }),
+    z.strictObject({ kind: z.literal('userDeliverable'), target: ScheduleTargetSchema }),
+  ]),
+  publication: SchedulePublicationPlanSchema,
+  resultSeriesId: ScheduleUuidSchema.brand<'ScheduleResultSeriesId'>().nullable(),
+  attention: z.enum(['silent', 'inbox', 'notify']),
+  archive: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('none') }),
+    z.strictObject({ kind: z.literal('provider'), providerRef: ref, targetRef: ref }),
+  ]),
+})
+/** A result policy as its caller writes it: only what differs from the default; `completeAgentWork` fills the rest. */
+export const ScheduleResultPolicyAsWrittenSchema = resultPolicy.partial()
+export const ScheduleResultPolicySchema = resultPolicy.superRefine((value, ctx) => {
+  if (
+    value.audience.kind === 'masterInternal' &&
+    (value.publication.kind !== 'none' || value.attention !== 'silent')
+  )
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Internal results require no publication and silent attention',
+    })
+  if (value.audience.kind === 'userDeliverable' && value.publication.kind === 'none')
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Deliverable results require a publication provider',
+    })
+})
 export const ScheduleAgentModesSchema = z.strictObject({
   permission: z.enum(['never', 'auto_permission', 'bypass-permissions']),
   environmentAdoptionRef: ref,
@@ -55,13 +56,20 @@ export const ScheduleWorkspaceInputSchema = z.strictObject({
   basisRef: ref,
 })
 export const ScheduleMaterialInputSchema = z.strictObject({ resourceRef: ref, versionRef: ref })
+const ONE_RESOURCE = 'A new session selects a workspace or a DRB, not both'
+const oneResource = (value: Readonly<{ workspace?: unknown; drbRef?: unknown }>) =>
+  value.drbRef === undefined || value.workspace === null || value.workspace === undefined
+/** The selected resource of a new session is its workspace, or the DRB `drbRef` names; work saved before there was a DRB has no `drbRef`. */
 export const ScheduleAgentSessionPlanSchema = z.discriminatedUnion('mode', [
-  z.strictObject({
-    mode: z.literal('new'),
-    agentDefinitionRef: ref,
-    modes: ScheduleAgentModesSchema,
-    workspace: ScheduleWorkspaceInputSchema.nullable(),
-  }),
+  z
+    .strictObject({
+      mode: z.literal('new'),
+      agentDefinitionRef: ref,
+      modes: ScheduleAgentModesSchema,
+      workspace: ScheduleWorkspaceInputSchema.nullable(),
+      drbRef: ref.optional(),
+    })
+    .refine(oneResource, ONE_RESOURCE),
   z.strictObject({ mode: z.literal('existing'), sessionRef: ref }),
 ])
 export const ScheduleWorkSchema = z.discriminatedUnion('kind', [
@@ -90,11 +98,6 @@ export const ScheduleReminderContentSchema = z.strictObject({
     .nullable(),
   body: scheduleUtf8TextSchema(16_384),
 })
-export const ScheduleExecutionNotificationSchema = z.strictObject({
-  event: z.enum(['started', 'succeeded', 'failed', 'cancelled']),
-  content: ScheduleReminderContentSchema,
-  target: ScheduleTargetSchema,
-})
 export const ScheduleScopeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('fleet') }),
   z.strictObject({ kind: z.literal('device'), deviceRef: ref }),
@@ -114,13 +117,6 @@ const execution = {
   catchUp: ScheduleCatchUpSchema,
   overlap: ScheduleOverlapSchema,
   misfire: ScheduleMisfireSchema.nullable(),
-  notifications: z
-    .array(ScheduleExecutionNotificationSchema)
-    .max(4)
-    .refine(
-      items => new Set(items.map(item => item.event)).size === items.length,
-      'Each notification event occurs at most once',
-    ),
 }
 const reminder = z.strictObject({
   kind: z.literal('reminder'),
@@ -145,12 +141,15 @@ export const ScheduleWorkAsWrittenSchema = z.discriminatedUnion('kind', [
     kind: z.literal('agent'),
     instruction: ScheduleInstructionSchema,
     session: z.discriminatedUnion('mode', [
-      z.strictObject({
-        mode: z.literal('new'),
-        agentDefinitionRef: ref.optional(),
-        modes: ScheduleAgentModesSchema.optional(),
-        workspace: ScheduleWorkspaceInputSchema.nullable().optional(),
-      }),
+      z
+        .strictObject({
+          mode: z.literal('new'),
+          agentDefinitionRef: ref.optional(),
+          modes: ScheduleAgentModesSchema.optional(),
+          workspace: ScheduleWorkspaceInputSchema.nullable().optional(),
+          drbRef: ref.optional(),
+        })
+        .refine(oneResource, ONE_RESOURCE),
       z.strictObject({ mode: z.literal('existing'), sessionRef: ref }),
     ]),
     materials: z.array(ScheduleMaterialInputSchema).optional(),
@@ -158,7 +157,7 @@ export const ScheduleWorkAsWrittenSchema = z.discriminatedUnion('kind', [
       .strictObject({ kind: z.literal('external'), targetRef: ref })
       .nullable()
       .optional(),
-    resultPolicy: ScheduleResultPolicySchema.optional(),
+    resultPolicy: ScheduleResultPolicyAsWrittenSchema.optional(),
   }),
 ])
 export const SchedulePurposeAsWrittenSchema = z.discriminatedUnion('kind', [

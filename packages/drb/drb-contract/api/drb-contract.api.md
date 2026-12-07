@@ -1,0 +1,1409 @@
+# @omne-harness/drb-contract 的 API 快照
+
+<!-- omne-contract-api 快照格式 1 -->
+
+> 由 `omne-contract-api --write` 从 dist 的声明生成，不要手改。
+
+## 入口 `.` · `index.d.ts`
+
+- `Actor` · `values.d.ts`
+- `AdjustRefusal` · `adjust.d.ts`
+- `AdjustResult` · `adjust.d.ts`
+- `Admission` · `lifecycle.d.ts`
+- `Aggregate` · `aggregate.d.ts`
+- `Asker` · `resource.d.ts`
+- `Availability` · `resource.d.ts`
+- `Bound` · `resource.d.ts`
+- `BoundPath` · `bind.d.ts`
+- `CallOutcome` · `ports.d.ts`
+- `Calling` · `ports.d.ts`
+- `Change` · `adjust.d.ts`
+- `ChangesAnswer` · `resource.d.ts`
+- `Clock` · `ports.d.ts`
+- `CloseResult` · `release.d.ts`
+- `Closed` · `services.d.ts`
+- `Consumer` · `ports.d.ts`
+- `Consumers` · `ports.d.ts`
+- `Contribution` · `resource.d.ts`
+- `CreateInput` · `services.d.ts`
+- `Created` · `services.d.ts`
+- `DEFINITION_LIMITS` · `values.d.ts`
+- `DRB_KIND` · `values.d.ts`
+- `DRB_KIND_VIEW` · `resource.d.ts`
+- `DRB_RESOURCES_POINT` · `resource.d.ts`
+- `Definition` · `values.d.ts`
+- `DeriveInput` · `services.d.ts`
+- `Derived` · `derive.d.ts`
+- `Deriving` · `subscriptions.d.ts`
+- `Described` · `limits.d.ts`
+- `DirectoryRoot` · `resource.d.ts`
+- `DoInput` · `services.d.ts`
+- `Done` · `services.d.ts`
+- `Drb` · `values.d.ts`
+- `DrbClose` · `services.d.ts`
+- `DrbId` · `values.d.ts`
+- `DrbManage` · `services.d.ts`
+- `DrbOperate` · `services.d.ts`
+- `DrbOutbox` · `services.d.ts`
+- `DrbPorts` · `ports.d.ts`
+- `DrbSelections` · `services.d.ts`
+- `DrbServices` · `services.d.ts`
+- `DrbUse` · `services.d.ts`
+- `DrbView` · `services.d.ts`
+- `Feed` · `subscriptions.d.ts`
+- `Follow` · `subscriptions.d.ts`
+- `FollowInput` · `services.d.ts`
+- `Followed` · `subscriptions.d.ts`
+- `HandoffFate` · `values.d.ts`
+- `HandoffStanding` · `values.d.ts`
+- `Handoffs` · `ports.d.ts`
+- `IdleFacts` · `idle.d.ts`
+- `IdleStep` · `idle.d.ts`
+- `IdleSweep` · `services.d.ts`
+- `Impact` · `release.d.ts`
+- `ImpactView` · `services.d.ts`
+- `Instant` · `values.d.ts`
+- `Intent` · `subscriptions.d.ts`
+- `Json` · `values.d.ts`
+- `KindLookup` · `ports.d.ts`
+- `KindView` · `resource.d.ts`
+- `LastKnown` · `resource-answers.d.ts`
+- `LayerSource` · `resource.d.ts`
+- `Leaf` · `derive.d.ts`
+- `Level` · `subscriptions.d.ts`
+- `Life` · `values.d.ts`
+- `LimitRefusal` · `limits.d.ts`
+- `ListQuery` · `services.d.ts`
+- `MEMBER_LIMIT` · `values.d.ts`
+- `Member` · `values.d.ts`
+- `MemberAvailability` · `aggregate.d.ts`
+- `MemberCheck` · `values.d.ts`
+- `MemberId` · `values.d.ts`
+- `MemberPath` · `values.d.ts`
+- `MemberView` · `services.d.ts`
+- `NO_CONTRIBUTION` · `resource.d.ts`
+- `NewMember` · `services.d.ts`
+- `NoteInput` · `services.d.ts`
+- `Noted` · `services.d.ts`
+- `Operation` · `lifecycle.d.ts`
+- `OperationSource` · `resource.d.ts`
+- `OperationSpec` · `resource.d.ts`
+- `OperationView` · `services.d.ts`
+- `OutboxItem` · `services.d.ts`
+- `Outcome` · `services.d.ts`
+- `PendingSettle` · `services.d.ts`
+- `PortAnswer` · `ports.d.ts`
+- `PortRead` · `ports.d.ts`
+- `ProgramCalls` · `ports.d.ts`
+- `Recipient` · `subscriptions.d.ts`
+- `RecordEntry` · `values.d.ts`
+- `RecordKind` · `values.d.ts`
+- `RecordRead` · `values.d.ts`
+- `RecordWhat` · `values.d.ts`
+- `Refusal` · `values.d.ts`
+- `RequestResult` · `record.d.ts`
+- `Requested` · `record.d.ts`
+- `Resolved` · `resource.d.ts`
+- `ResourceKind` · `resource.d.ts`
+- `ResourceKinds` · `ports.d.ts`
+- `ResourceRef` · `values.d.ts`
+- `Role` · `values.d.ts`
+- `Schedules` · `ports.d.ts`
+- `Selection` · `services.d.ts`
+- `SettleEvent` · `resource.d.ts`
+- `SettleKey` · `services.d.ts`
+- `SettleSweep` · `services.d.ts`
+- `Settled` · `resource.d.ts`
+- `SleepPolicy` · `values.d.ts`
+- `Standing` · `lifecycle.d.ts`
+- `SubscriptionEntry` · `resource-answers.d.ts`
+- `Subscriptions` · `ports.d.ts`
+- `Supported` · `resource.d.ts`
+- `Target` · `subscriptions.d.ts`
+- `Tenant` · `adjust.d.ts`
+- `TenantId` · `values.d.ts`
+- `Unsettled` · `services.d.ts`
+- `Wanted` · `subscriptions.d.ts`
+- `Watching` · `resource-answers.d.ts`
+- `Written` · `subscriptions.d.ts`
+- `actorSchema` · `values.d.ts`
+- `admit` · `lifecycle.d.ts`
+- `aggregate` · `aggregate.d.ts`
+- `bindDirectoryPath` · `bind.d.ts`
+- `canonicalImpact` · `release.d.ts`
+- `canonicalIntent` · `record.d.ts`
+- `decideAdjust` · `adjust.d.ts`
+- `decideClose` · `release.d.ts`
+- `decideIdle` · `idle.d.ts`
+- `decideRequest` · `record.d.ts`
+- `definitionProblem` · `limits.d.ts`
+- `definitionSchema` · `values.d.ts`
+- `deriveSelection` · `derive.d.ts`
+- `deriveSubscriptions` · `subscriptions.d.ts`
+- `drbIdSchema` · `values.d.ts`
+- `drbSchema` · `values.d.ts`
+- `feedKey` · `subscriptions.d.ts`
+- `holdersOf` · `adjust.d.ts`
+- `innerAvailability` · `aggregate.d.ts`
+- `instantSchema` · `values.d.ts`
+- `intentKey` · `subscriptions.d.ts`
+- `kindNameSchema` · `values.d.ts`
+- `lastKnownOf` · `resource-answers.d.ts`
+- `leavesOf` · `derive.d.ts`
+- `lifeSchema` · `values.d.ts`
+- `memberAt` · `derive.d.ts`
+- `memberIdSchema` · `values.d.ts`
+- `memberSchema` · `values.d.ts`
+- `outersOf` · `adjust.d.ts`
+- `pageOf` · `limits.d.ts`
+- `pathBetween` · `adjust.d.ts`
+- `pathKey` · `subscriptions.d.ts`
+- `reach` · `derive.d.ts`
+- `reachedFrom` · `derive.d.ts`
+- `recipientKey` · `subscriptions.d.ts`
+- `refusal` · `values.d.ts`
+- `resourceRefSchema` · `values.d.ts`
+- `roleSchema` · `values.d.ts`
+- `settledOnWake` · `resource-answers.d.ts`
+- `sleepPolicySchema` · `values.d.ts`
+- `standingOf` · `lifecycle.d.ts`
+- `subscriptionEntrySchema` · `resource-answers.d.ts`
+- `subscriptionsOf` · `resource-answers.d.ts`
+- `targetKey` · `subscriptions.d.ts`
+- `tenantIdSchema` · `values.d.ts`
+- `touchedAt` · `idle.d.ts`
+- `wantedKey` · `subscriptions.d.ts`
+- `watchedBySubject` · `resource-answers.d.ts`
+- `watchingOf` · `resource-answers.d.ts`
+
+## 入口 `./testing` · `testing/index.d.ts`
+
+- `KindCase` · `testing/resource-kind-conformance.d.ts`
+- `KindSubject` · `testing/resource-kind-conformance.d.ts`
+- `resourceKindCases` · `testing/resource-kind-conformance.d.ts`
+
+## 声明文件 `adjust.d.ts`
+
+```ts
+import { type LimitRefusal } from './limits.ts';
+import { type Drb, type DrbId, type MemberId, type Refusal, type ResourceRef, type Role, type SleepPolicy } from './values.ts';
+export type Tenant = ReadonlyMap<DrbId, Drb>;
+export type Change = Readonly<{
+    title?: string;
+    purpose?: string;
+    scope?: string;
+    sleep?: SleepPolicy;
+    remove?: readonly MemberId[];
+    add?: readonly Readonly<{
+        ref: ResourceRef;
+        role: Role;
+        at?: number;
+    }>[];
+    move?: readonly Readonly<{
+        id: MemberId;
+        to: number;
+    }>[];
+    roles?: readonly Readonly<{
+        id: MemberId;
+        role: Role;
+    }>[];
+}>;
+export type AdjustRefusal = Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle'> | LimitRefusal;
+export type AdjustResult = Readonly<{
+    kind: 'adjusted';
+    drb: Drb;
+    added: readonly MemberId[];
+    touchesGraph: boolean;
+}> | Readonly<{
+    kind: 'refused';
+    refusal: AdjustRefusal;
+    current?: number;
+    through?: readonly DrbId[];
+}>;
+export declare function pathBetween(tenant: Tenant, from: DrbId, to: DrbId): readonly DrbId[] | null;
+export declare function decideAdjust(tenant: Tenant, id: DrbId, expected: number, change: Change, now: Drb['updatedAt']): AdjustResult;
+export declare function holdersOf(tenant: Tenant, inner: DrbId): readonly DrbId[];
+export declare function outersOf(tenant: Tenant, inner: DrbId): readonly DrbId[];
+```
+
+## 声明文件 `aggregate.d.ts`
+
+```ts
+import type { Availability } from './resource.ts';
+import type { MemberId } from './values.ts';
+export type MemberAvailability = Readonly<{
+    member: MemberId;
+    availability: Availability;
+}>;
+export type Aggregate = Readonly<{
+    members: readonly MemberAvailability[];
+    ready: number;
+    notReady: number;
+    unknown: number;
+}>;
+export declare function aggregate(answers: readonly MemberAvailability[]): Aggregate;
+export declare function innerAvailability(state: 'awake' | 'sleeping' | 'released' | 'deleted' | 'absent'): Availability;
+```
+
+## 声明文件 `bind.d.ts`
+
+```ts
+export type BoundPath = Readonly<{
+    ok: true;
+    path: string;
+}> | Readonly<{
+    ok: false;
+    reason: 'empty' | 'nul' | 'absolute' | 'outside' | 'scope-root';
+}>;
+export declare function bindDirectoryPath(root: string, input: string): BoundPath;
+```
+
+## 声明文件 `derive.d.ts`
+
+```ts
+import type { Tenant } from './adjust.ts';
+import type { Contribution, DirectoryRoot, LayerSource } from './resource.ts';
+import { type DrbId, type Member, type MemberPath, type ResourceRef } from './values.ts';
+export type Leaf = Readonly<{
+    path: MemberPath;
+    member: Member;
+    within: DrbId;
+}>;
+export declare function leavesOf(tenant: Tenant, selection: ResourceRef | null, onExpand?: (drb: DrbId) => void): readonly Leaf[];
+export declare function reach(tenant: Tenant, selection: ResourceRef | null): readonly DrbId[];
+export declare function reachedFrom(tenant: Tenant, id: DrbId): readonly DrbId[];
+export type Derived = Readonly<{
+    roots: readonly (DirectoryRoot & Readonly<{
+        from: MemberPath;
+    }>)[];
+    layer: readonly (LayerSource & Readonly<{
+        from: MemberPath;
+    }>)[];
+}>;
+export declare function deriveSelection(leaves: readonly Leaf[], contributionOf: (leaf: Leaf) => Contribution): Derived;
+export declare function memberAt(tenant: Tenant, from: DrbId, path: MemberPath): Readonly<{
+    member: Member;
+    within: DrbId;
+}> | null;
+```
+
+## 声明文件 `idle.d.ts`
+
+```ts
+import type { Instant, RecordEntry, SleepPolicy } from './values.ts';
+export type IdleStep = 'sleep' | 'wake' | 'stay';
+export type IdleFacts = Readonly<{
+    policy: SleepPolicy;
+    sleeping: boolean;
+    users: readonly (Instant | null)[];
+    touched: Instant;
+    now: Instant;
+}>;
+export declare function decideIdle(facts: IdleFacts): IdleStep;
+export declare function touchedAt(records: readonly RecordEntry[]): Instant | null;
+```
+
+## 声明文件 `index.d.ts`
+
+```ts
+export * from './adjust.ts';
+export * from './aggregate.ts';
+export * from './bind.ts';
+export * from './derive.ts';
+export * from './idle.ts';
+export * from './lifecycle.ts';
+export * from './limits.ts';
+export type * from './ports.ts';
+export * from './record.ts';
+export * from './release.ts';
+export * from './resource-answers.ts';
+export * from './resource.ts';
+export type * from './services.ts';
+export * from './subscriptions.ts';
+export * from './values.ts';
+```
+
+## 声明文件 `lifecycle.d.ts`
+
+```ts
+import { type Drb, type Refusal } from './values.ts';
+export type Standing = 'awake' | 'sleeping' | 'released' | 'deleted' | 'absent';
+export type Operation = 'view' | 'adjust' | 'sleep' | 'wake' | 'impact' | 'release' | 'derive' | 'delete' | 'work';
+export type Admission = Readonly<{
+    kind: 'admitted';
+}> | Readonly<{
+    kind: 'idempotent';
+}> | Readonly<{
+    kind: 'refused';
+    refusal: Refusal<'not-found' | 'released'>;
+}>;
+export declare function standingOf(drb: Drb | undefined): Standing;
+export declare function admit(operation: Operation, standing: Standing): Admission;
+```
+
+## 声明文件 `limits.d.ts`
+
+```ts
+import { type Refusal, type ResourceRef, type Role, type SleepPolicy } from './values.ts';
+export type Described = Readonly<{
+    title: string;
+    purpose: string;
+    scope: string;
+    members: readonly Readonly<{
+        ref: ResourceRef;
+        role: Role;
+    }>[];
+    sleep: SleepPolicy;
+}>;
+export type LimitRefusal = Refusal<'too-many-members' | 'too-long' | 'empty' | 'out-of-range'>;
+export declare function definitionProblem(described: Described): LimitRefusal | null;
+export declare function pageOf<T>(read: readonly T[], limit: number): Readonly<{
+    items: readonly T[];
+    more: boolean;
+}>;
+```
+
+## 声明文件 `ports.d.ts`
+
+```ts
+import type { Asker, ResourceKind } from './resource.ts';
+import type { Recipient, Target, Wanted } from './subscriptions.ts';
+import type { DrbId, HandoffStanding, Instant, Json, TenantId } from './values.ts';
+export type PortRead<T> = Readonly<{
+    kind: 'read';
+    value: T;
+}> | Readonly<{
+    kind: 'unavailable';
+    reason: string;
+}>;
+export type Consumer = Readonly<{
+    ref: string;
+    idleSince: Instant | null;
+}>;
+export interface Consumers {
+    using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>;
+    select(asker: Asker, consumer: string, drb: DrbId | null, request: string): Promise<PortAnswer>;
+    selected(tenant: TenantId, consumer: string): Promise<PortRead<DrbId | null>>;
+}
+export type PortAnswer = Readonly<{
+    kind: 'done';
+}> | Readonly<{
+    kind: 'refused';
+    reason: string;
+}> | Readonly<{
+    kind: 'unavailable';
+    reason: string;
+}> | Readonly<{
+    kind: 'unknown';
+}>;
+export interface Subscriptions {
+    of(tenant: TenantId, drb: DrbId): Promise<PortRead<readonly string[]>>;
+    standing(tenant: TenantId, drb: DrbId): Promise<PortRead<readonly Readonly<{
+        consumer: string;
+        origin: Json;
+    }>[]>>;
+    origin(asker: Asker, recipient: Recipient): Promise<PortRead<Json>>;
+    has(tenant: TenantId, recipient: Recipient, target: Target): Promise<PortRead<boolean>>;
+    write(tenant: TenantId, wanted: Wanted): Promise<PortAnswer>;
+    remove(tenant: TenantId, recipient: Recipient, target: Target): Promise<PortAnswer>;
+}
+export interface Handoffs {
+    able(asker: Asker, to: string): Promise<PortAnswer>;
+    hand(asker: Asker, to: string, input: string, words: string): Promise<PortAnswer>;
+    fate(asker: Asker, to: string, input: string): Promise<PortRead<HandoffStanding>>;
+}
+export interface Schedules {
+    intending(tenant: TenantId, drb: DrbId): Promise<PortRead<readonly string[]>>;
+}
+export type CallOutcome = Readonly<{
+    kind: 'called';
+    call: string;
+    result: Json;
+    value?: Json;
+}> | Readonly<{
+    kind: 'refused';
+    reason: string;
+    next?: string;
+}> | Readonly<{
+    kind: 'unavailable';
+    reason: string;
+}> | Readonly<{
+    kind: 'unknown';
+    call: string | null;
+}>;
+export type Calling = (target: Readonly<{
+    tool: string;
+    command: string;
+}>, args: Json, accepted?: (call: string) => Promise<void>) => Promise<CallOutcome>;
+export interface ProgramCalls {
+    call(asker: Asker, target: Readonly<{
+        tool: string;
+        command: string;
+    }>, args: Json, on: Readonly<{
+        drb: DrbId;
+        accepted?: (call: string) => Promise<void>;
+    }>): Promise<CallOutcome>;
+    unsettled(asker: Asker, calls: readonly string[]): Promise<PortRead<readonly string[]>>;
+    outcome(asker: Asker, call: string): Promise<PortRead<Json>>;
+}
+export interface Clock {
+    now(): Instant;
+}
+export type KindLookup = Readonly<{
+    kind: 'registered';
+    resource: ResourceKind;
+}> | Readonly<{
+    kind: 'absent';
+}>;
+export interface ResourceKinds {
+    lookup(name: string, tenant: TenantId): KindLookup;
+    list(tenant: TenantId): readonly Readonly<{
+        name: string;
+        resource: ResourceKind;
+    }>[] | undefined;
+}
+export type DrbPorts = Readonly<{
+    consumers: Consumers | undefined;
+    subscriptions: Subscriptions | undefined;
+    handoffs: Handoffs | undefined;
+    schedules: Schedules | undefined;
+    programCalls: ProgramCalls | undefined;
+}>;
+```
+
+## 声明文件 `record.d.ts`
+
+```ts
+export type Requested = Readonly<{
+    request: string;
+    intent: string;
+    call: string | null;
+}>;
+export type RequestResult = Readonly<{
+    kind: 'new';
+}> | Readonly<{
+    kind: 'same';
+    call: string | null;
+}> | Readonly<{
+    kind: 'conflict';
+}>;
+export declare function decideRequest(entries: readonly Requested[], request: string, intent: string): RequestResult;
+export declare function canonicalIntent(value: unknown): string;
+```
+
+## 声明文件 `release.d.ts`
+
+```ts
+import { type Drb, type Refusal } from './values.ts';
+export type Impact = Readonly<{
+    users: readonly string[];
+    subscribers: readonly string[];
+    schedules: readonly string[];
+    unsettled: readonly string[];
+}>;
+export declare function canonicalImpact(action: 'release' | 'delete', impact: Impact): string;
+export type CloseResult = Readonly<{
+    kind: 'close';
+}> | Readonly<{
+    kind: 'already';
+}> | Readonly<{
+    kind: 'refused';
+    refusal: Refusal<'not-found' | 'impact-changed'>;
+    basis?: string;
+}>;
+export declare function decideClose(action: 'release' | 'delete', drb: Drb | undefined, confirmed: string, current: string): CloseResult;
+```
+
+## 声明文件 `resource-answers.d.ts`
+
+```ts
+import { z } from 'zod';
+import type { Availability, ChangesAnswer, Settled } from './resource.ts';
+import { type Instant } from './values.ts';
+export type LastKnown = Readonly<{
+    state: 'ready' | 'missing' | 'unavailable';
+    at: Instant;
+}>;
+export declare const subscriptionEntrySchema: z.ZodObject<{
+    type: z.ZodString;
+    scope: z.ZodOptional<z.ZodDiscriminatedUnion<[
+        z.ZodObject<{
+            kind: z.ZodLiteral<"all">;
+        }, z.core.$strict>,
+        z.ZodObject<{
+            kind: z.ZodLiteral<"subject">;
+            equals: z.ZodString;
+        }, z.core.$strict>,
+        z.ZodObject<{
+            kind: z.ZodLiteral<"subject-prefix">;
+            prefix: z.ZodString;
+        }, z.core.$strict>
+    ], "kind">>;
+    filter: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [
+        z.ZodObject<{
+            equals: z.ZodString;
+        }, z.core.$strict>,
+        z.ZodObject<{
+            in: z.ZodArray<z.ZodString>;
+        }, z.core.$strict>
+    ]>>>;
+}, z.core.$strict>;
+export type SubscriptionEntry = Readonly<z.infer<typeof subscriptionEntrySchema>>;
+export type Watching = Readonly<{
+    state: 'watching';
+}> | Readonly<{
+    state: 'interrupted';
+    since: Instant;
+    reason: string;
+}>;
+export declare function subscriptionsOf(answer: ChangesAnswer): readonly SubscriptionEntry[] | null;
+export declare function watchingOf(answer: ChangesAnswer): Watching | null;
+export declare function lastKnownOf(answer: Availability): LastKnown | null;
+export declare function watchedBySubject(source: string, types: readonly string[] | undefined, subject: string): ChangesAnswer;
+export declare function settledOnWake(now: Availability): Settled;
+```
+
+## 声明文件 `resource.d.ts`
+
+```ts
+import type { LastKnown, SubscriptionEntry, Watching } from './resource-answers.ts';
+import type { DrbId, Json, ResourceRef, Role, TenantId } from './values.ts';
+export type Asker = Readonly<{
+    tenant: TenantId;
+    principal: unknown;
+}>;
+export type Resolved = Readonly<{
+    state: 'found';
+    title: string;
+    describe: string;
+}> | Readonly<{
+    state: 'not-found';
+}> | Readonly<{
+    state: 'basis-unavailable';
+    reason: string;
+}>;
+export type Availability = Readonly<{
+    state: 'ready';
+}> | Readonly<{
+    state: 'missing';
+    condition: string;
+    next: string;
+}> | Readonly<{
+    state: 'unavailable';
+    reason: string;
+}> | Readonly<{
+    state: 'basis-unavailable';
+    reason: string;
+    lastKnown?: LastKnown;
+}>;
+export type Supported<T> = Readonly<{
+    state: 'supported';
+    value: T;
+}> | Readonly<{
+    state: 'unsupported';
+    reason: string;
+}>;
+export type Bound = Readonly<{
+    ok: true;
+    arguments: Json;
+    request?: string;
+}> | Readonly<{
+    ok: false;
+    reason: string;
+}>;
+export type OperationSource = Readonly<{
+    member: string;
+    operation: string;
+    input: Json;
+}>;
+export type OperationSpec = Readonly<{
+    name: string;
+    summary: string;
+    parameters: Json;
+    target: Readonly<{
+        tool: string;
+        command: string;
+    }>;
+    bind(input: Json, scope: Json | undefined, given?: Json): Bound;
+    source?(input: Json): OperationSource | null;
+    conditions?: readonly string[];
+    effect: 'internal' | 'external';
+}>;
+export type ChangesAnswer = Readonly<{
+    state: 'observable';
+    source: string;
+    filter: Json;
+    subscriptions?: readonly SubscriptionEntry[];
+    standing?: Watching;
+}> | Readonly<{
+    state: 'query-only';
+    how: string;
+}> | Readonly<{
+    state: 'unsupported';
+    reason: string;
+}>;
+export type DirectoryRoot = Readonly<{
+    directory: string;
+    scope: Json;
+}>;
+export type LayerSource = Readonly<{
+    key: string;
+    source: Json;
+}>;
+export type Contribution = Readonly<{
+    roots: readonly DirectoryRoot[];
+    layer: readonly LayerSource[];
+}>;
+export declare const NO_CONTRIBUTION: Contribution;
+export type SettleEvent = 'sleep' | 'wake' | 'release' | 'delete';
+export type Settled = Readonly<{
+    state: 'done';
+    verified?: boolean;
+    note?: string;
+}> | Readonly<{
+    state: 'basis-unavailable';
+    reason: string;
+}>;
+export interface ResourceKind {
+    readonly title: string;
+    readonly reference: string;
+    resolve(ref: ResourceRef, asker: Asker): Promise<Resolved>;
+    availability(ref: ResourceRef, asker: Asker): Promise<Availability>;
+    operations(ref: ResourceRef, role: Role, asker: Asker): Promise<Supported<readonly OperationSpec[]>>;
+    changes(ref: ResourceRef, asker: Asker): Promise<ChangesAnswer>;
+    contributes(ref: ResourceRef, asker: Asker): Promise<Contribution>;
+    settle(ref: ResourceRef, event: SettleEvent, drb: DrbId, asker: Asker): Promise<Settled>;
+}
+export declare const DRB_RESOURCES_POINT = "drb.resources";
+export type KindView = Readonly<{
+    kind: string;
+    title: string;
+    reference: string;
+}>;
+export declare const DRB_KIND_VIEW: KindView;
+```
+
+## 声明文件 `services.d.ts`
+
+```ts
+import type { Aggregate } from './aggregate.ts';
+import type { Change } from './adjust.ts';
+import type { Derived } from './derive.ts';
+import type { Standing } from './lifecycle.ts';
+import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts';
+import type { Impact } from './release.ts';
+import type { Follow, Followed, Level, Recipient } from './subscriptions.ts';
+import type { Asker, Availability, ChangesAnswer, KindView, Resolved, SettleEvent } from './resource.ts';
+import type { Actor, Drb, DrbId, Instant, Json, Member, MemberCheck, MemberId, MemberPath, RecordKind, RecordRead, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
+export type Outcome<T> = Readonly<{
+    kind: 'done';
+    value: T;
+}> | Readonly<{
+    kind: 'refused';
+    refusal: Refusal;
+}> | Readonly<{
+    kind: 'basis-unavailable';
+    reason: string;
+}> | Readonly<{
+    kind: 'unknown';
+}>;
+export type OutboxItem = Readonly<{
+    id: string;
+    kind: 'source-closed';
+    drb: DrbId;
+    how: 'released' | 'deleted';
+    at: Instant;
+}> | Readonly<{
+    id: string;
+    kind: 'member-life';
+    holder: DrbId;
+    member: DrbId;
+    how: 'released' | 'deleted';
+    at: Instant;
+    outers?: readonly DrbId[];
+}> | Readonly<{
+    id: string;
+    kind: 'operation';
+    drb: DrbId;
+    seq: number;
+    by: Actor;
+    member: MemberPath;
+    operation: string;
+    call: string | null;
+    at: Instant;
+    outers?: readonly DrbId[];
+}> | Readonly<{
+    id: string;
+    kind: 'woke';
+    drb: DrbId;
+    seq: number;
+    by: Actor;
+    checks: readonly MemberCheck[];
+    at: Instant;
+    outers?: readonly DrbId[];
+}> | Readonly<{
+    id: string;
+    kind: 'subscriptions';
+    at: Instant;
+}> | Readonly<{
+    id: string;
+    kind: 'unsubscribe-members';
+    drb: DrbId;
+    at: Instant;
+}> | Readonly<{
+    id: string;
+    kind: 'note';
+    drb: DrbId;
+    seq: number;
+    by: Actor;
+    member: MemberPath | null;
+    words: string;
+    at: Instant;
+    outers?: readonly DrbId[];
+}>;
+export type PendingSettle = Readonly<{
+    drb: DrbId;
+    member: MemberId;
+    event: SettleEvent;
+    since: Instant;
+    reason: string;
+    ref?: ResourceRef;
+    role?: string;
+}>;
+export type OperationView = Readonly<{
+    name: string;
+    summary: string;
+    parameters: Json;
+    effect: 'internal' | 'external';
+    conditions: readonly string[];
+}>;
+export type MemberView = Readonly<{
+    member: Member;
+    resolved: Resolved;
+    availability: Availability;
+    operations: readonly OperationView[] | Readonly<{
+        unsupported: string;
+    }>;
+    changes: ChangesAnswer;
+}>;
+export type DrbView = Readonly<{
+    drb: Drb;
+    standing: Standing;
+    members: readonly MemberView[] | null;
+    aggregate: Aggregate | null;
+    users: PortRead<readonly Consumer[]>;
+    subscribers: PortRead<readonly string[]>;
+    follows: readonly Follow[];
+    recorded: number;
+    recent: readonly RecordRead[];
+    handoffs: readonly RecordRead[];
+    pending: readonly PendingSettle[];
+}>;
+export type NewMember = Readonly<{
+    ref: ResourceRef;
+    role: Role;
+}>;
+export type CreateInput = Readonly<{
+    title: string;
+    purpose: string;
+    scope: string;
+    members: readonly NewMember[];
+    sleep?: SleepPolicy;
+    request: string;
+}>;
+export type DeriveInput = Omit<CreateInput, 'members'> & Readonly<{
+    from: DrbId;
+    keep: readonly Readonly<{
+        member: MemberId;
+        ref?: ResourceRef;
+        role?: Role;
+    }>[];
+    reference: boolean;
+    add: readonly NewMember[];
+}>;
+export type Created = Readonly<{
+    drb: Drb;
+    recalled: boolean;
+    members: readonly MemberView[];
+}>;
+export type ListQuery = Readonly<{
+    state: 'open' | 'released';
+    text: string;
+    limit: number;
+}>;
+export type DoInput = Readonly<{
+    drb: DrbId;
+    operation: string;
+    input: Json;
+    request: string | null;
+}>;
+export type Done = Readonly<{
+    call: string | null;
+    result: Json;
+    recalled: boolean;
+}>;
+export type ImpactView = Readonly<{
+    action: 'release' | 'delete';
+    open: boolean;
+    impact: Impact;
+    basis: string;
+    stays: readonly string[];
+    seenSeq: number;
+    calls: readonly string[];
+}>;
+export type Closed = Readonly<{
+    drb: Drb;
+    pending: readonly string[];
+}>;
+export type Selection = (Derived & Readonly<{
+    state: 'usable';
+    revision: number;
+    unread: readonly MemberPath[];
+}>) | Readonly<{
+    state: 'unusable';
+    reason: string;
+}>;
+export interface DrbManage {
+    kinds(asker: Asker): Promise<Outcome<readonly KindView[]>>;
+    show(asker: Asker, id: DrbId): Promise<Outcome<DrbView>>;
+    list(asker: Asker, query: ListQuery): Promise<Outcome<readonly Drb[]>>;
+    create(asker: Asker, by: Actor, input: CreateInput): Promise<Outcome<Created>>;
+    derive(asker: Asker, by: Actor, input: DeriveInput): Promise<Outcome<Created>>;
+    adjust(asker: Asker, by: Actor, id: DrbId, expected: number, change: Change): Promise<Outcome<Readonly<{
+        drb: Drb;
+        added: readonly MemberId[];
+    }>>>;
+    history(asker: Asker, id: DrbId, after: number, limit: number, kinds?: readonly RecordKind[]): Promise<Outcome<readonly RecordRead[]>>;
+}
+export type FollowInput = Readonly<{
+    recipient: Recipient;
+    drb: DrbId;
+    member: string | null;
+    level?: Level;
+}>;
+export interface DrbUse {
+    use(asker: Asker, by: Actor, consumer: string, drb: DrbId, request: string): Promise<Outcome<null>>;
+    leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<DrbId | null>>;
+    moved(asker: Asker, by: Actor, consumer: string, to: DrbId | null): Promise<Outcome<null>>;
+    subscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>;
+    unsubscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>;
+    standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>>;
+    handoff(asker: Asker, by: Actor, input: Readonly<{
+        drb: DrbId;
+        to: string;
+        request: string;
+        words: string;
+    }>): Promise<Outcome<null>>;
+    note(asker: Asker, by: Actor, input: NoteInput): Promise<Outcome<Noted>>;
+}
+export type NoteInput = Readonly<{
+    drb: DrbId;
+    member: string | null;
+    words: string;
+    request: string | null;
+}>;
+export type Noted = Readonly<{
+    seq: number;
+    recalled: boolean;
+}>;
+export interface DrbOperate {
+    do(asker: Asker, by: Actor, input: DoInput, calling?: Calling): Promise<Outcome<Done>>;
+}
+export interface DrbClose {
+    impact(asker: Asker, id: DrbId, action: 'release' | 'delete'): Promise<Outcome<ImpactView>>;
+    release(asker: Asker, by: Actor, id: DrbId, basis: string): Promise<Outcome<Closed>>;
+    delete(asker: Asker, by: Actor, id: DrbId, basis: string): Promise<Outcome<Closed>>;
+    sleep(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>;
+    wake(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>;
+    idle(asker: Asker, by: Actor): Promise<Outcome<IdleSweep>>;
+    retry(asker: Asker, by: Actor): Promise<Outcome<SettleSweep>>;
+    unsettled(asker: Asker): Promise<Outcome<readonly Unsettled[]>>;
+}
+export type IdleSweep = Readonly<{
+    slept: readonly DrbId[];
+    woke: readonly DrbId[];
+    unread: readonly Readonly<{
+        drb: DrbId;
+        reason: string;
+    }>[];
+}>;
+export type SettleKey = Readonly<{
+    drb: DrbId;
+    member: MemberId;
+    event: SettleEvent;
+}>;
+export type SettleSweep = Readonly<{
+    settled: readonly SettleKey[];
+    left: readonly (SettleKey & Readonly<{
+        reason: string;
+    }>)[];
+}>;
+export type Unsettled = Readonly<{
+    drb: DrbId;
+    title: string;
+    roles: readonly string[];
+    since: Instant;
+}>;
+export interface DrbSelections {
+    of(asker: Asker, id: DrbId): Promise<Outcome<Selection>>;
+    adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Selection>>;
+    adopted(asker: Asker, key: string): Promise<Outcome<Selection | null>>;
+}
+export interface DrbOutbox {
+    pending(tenant: TenantId): Promise<PortRead<readonly OutboxItem[]>>;
+    handed(tenant: TenantId, id: string): Promise<PortAnswer>;
+    settle(tenant: TenantId, kind: OutboxItem['kind']): Promise<PortAnswer>;
+}
+export type DrbServices = Readonly<{
+    manage: DrbManage;
+    use: DrbUse;
+    operate: DrbOperate;
+    close: DrbClose;
+    selection: DrbSelections;
+    outbox: DrbOutbox;
+}>;
+```
+
+## 声明文件 `subscriptions.d.ts`
+
+```ts
+import type { Tenant } from './adjust.ts';
+import type { SubscriptionEntry } from './resource-answers.ts';
+import type { DrbId, Instant, Json, MemberId, MemberPath } from './values.ts';
+export type Recipient = Readonly<{
+    kind: 'session';
+    consumer: string;
+}> | Readonly<{
+    kind: 'person';
+}>;
+export type Level = 'weak' | 'strong';
+export type Intent = Readonly<{
+    drb: DrbId;
+    recipient: Recipient;
+    member: MemberPath | null;
+    level: Level;
+    origin: Json;
+    at: Instant;
+}>;
+export type Feed = Readonly<{
+    within: DrbId;
+    member: MemberId;
+    feed: Readonly<{
+        source: string;
+        entries: readonly SubscriptionEntry[];
+    }> | null;
+}>;
+export type Follow = Pick<Intent, 'recipient' | 'member' | 'level'>;
+export type Target = Readonly<{
+    kind: 'drb';
+    drb: DrbId;
+}> | Readonly<{
+    kind: 'member';
+    source: string;
+    entry: SubscriptionEntry;
+}>;
+export type Wanted = Readonly<{
+    recipient: Recipient;
+    target: Target;
+    level: Level;
+    origin: Json;
+}>;
+export type Written = Wanted & Readonly<{
+    state: 'writing' | 'written' | 'theirs' | 'refused';
+    reason?: string;
+}>;
+export type Followed = Readonly<{
+    following: number;
+    waiting: readonly string[];
+}>;
+export declare const pathKey: (member: MemberPath | null) => string;
+export declare const intentKey: (intent: Pick<Intent, 'drb' | 'recipient' | 'member'>) => string;
+export declare const recipientKey: (recipient: Recipient) => string;
+export declare const targetKey: (target: Target) => string;
+export declare const wantedKey: (wanted: Pick<Wanted, 'recipient' | 'target'>) => string;
+export declare const feedKey: (within: DrbId, member: MemberId) => string;
+export type Deriving = Readonly<{
+    intents: readonly Intent[];
+    tenant: Tenant;
+    reaches(recipient: Recipient, drb: DrbId): boolean;
+    feedOf(within: DrbId, member: MemberId): Feed['feed'] | undefined;
+}>;
+export declare function deriveSubscriptions(input: Deriving): readonly Wanted[];
+```
+
+## 声明文件 `testing/index.d.ts`
+
+```ts
+export { resourceKindCases, type KindCase, type KindSubject } from './resource-kind-conformance.ts';
+```
+
+## 声明文件 `testing/resource-kind-conformance.d.ts`
+
+```ts
+import { type Asker, type ResourceKind, type ResourceRef, type Role } from '../index.ts';
+export type KindSubject = Readonly<{
+    kind: ResourceKind;
+    blind: ResourceKind;
+    asker: Asker;
+    role: Role;
+    found: ResourceRef;
+    absent: ResourceRef;
+    stranger?: Asker;
+    observable?: ResourceRef;
+    queryOnly?: ResourceRef;
+    partial: Readonly<Record<string, readonly string[]>>;
+}>;
+export type KindCase = Readonly<{
+    name: string;
+    run(make: () => Promise<KindSubject>): Promise<void>;
+}>;
+export declare const resourceKindCases: readonly KindCase[];
+```
+
+## 声明文件 `values.d.ts`
+
+```ts
+import { z } from 'zod';
+type Brand<Name extends string> = string & {
+    readonly __brand: Name;
+};
+export type DrbId = Brand<'DrbId'>;
+export type MemberId = Brand<'DrbMemberId'>;
+export type TenantId = Brand<'DrbTenantId'>;
+export type Instant = Brand<'DrbInstant'>;
+export declare const drbIdSchema: z.ZodType<DrbId, unknown, z.core.$ZodTypeInternals<DrbId, unknown>>;
+export declare const memberIdSchema: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+export declare const tenantIdSchema: z.ZodType<TenantId, unknown, z.core.$ZodTypeInternals<TenantId, unknown>>;
+export declare const instantSchema: z.ZodType<Instant, unknown, z.core.$ZodTypeInternals<Instant, unknown>>;
+export declare const kindNameSchema: z.ZodString;
+export declare const DRB_KIND = "drb";
+export type Json = string | number | boolean | null | readonly Json[] | {
+    readonly [key: string]: Json;
+};
+export declare const MEMBER_LIMIT = 64;
+export declare const DEFINITION_LIMITS: Readonly<{
+    title: 120;
+    purpose: 600;
+    scope: 600;
+    roleName: 80;
+    rolePurpose: 400;
+    identity: 500;
+    neverReason: 200;
+    idleMinutes: 525600;
+}>;
+export declare const resourceRefSchema: z.ZodReadonly<z.ZodObject<{
+    kind: z.ZodString;
+    identity: z.ZodString;
+    scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+}, z.core.$strict>>;
+export type ResourceRef = z.infer<typeof resourceRefSchema>;
+export declare const roleSchema: z.ZodReadonly<z.ZodObject<{
+    name: z.ZodString;
+    purpose: z.ZodString;
+}, z.core.$strict>>;
+export type Role = z.infer<typeof roleSchema>;
+export declare const memberSchema: z.ZodReadonly<z.ZodObject<{
+    id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+    ref: z.ZodReadonly<z.ZodObject<{
+        kind: z.ZodString;
+        identity: z.ZodString;
+        scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+    }, z.core.$strict>>;
+    role: z.ZodReadonly<z.ZodObject<{
+        name: z.ZodString;
+        purpose: z.ZodString;
+    }, z.core.$strict>>;
+}, z.core.$strict>>;
+export type Member = z.infer<typeof memberSchema>;
+export type MemberPath = readonly MemberId[];
+export declare const sleepPolicySchema: z.ZodDiscriminatedUnion<[
+    z.ZodReadonly<z.ZodObject<{
+        kind: z.ZodLiteral<"never">;
+        reason: z.ZodString;
+    }, z.core.$strict>>,
+    z.ZodReadonly<z.ZodObject<{
+        kind: z.ZodLiteral<"idle">;
+        afterMinutes: z.ZodNumber;
+    }, z.core.$strict>>
+], "kind">;
+export type SleepPolicy = z.infer<typeof sleepPolicySchema>;
+export declare const definitionSchema: z.ZodReadonly<z.ZodObject<{
+    revision: z.ZodNumber;
+    title: z.ZodString;
+    purpose: z.ZodString;
+    scope: z.ZodString;
+    members: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+        id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+        ref: z.ZodReadonly<z.ZodObject<{
+            kind: z.ZodString;
+            identity: z.ZodString;
+            scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+        }, z.core.$strict>>;
+        role: z.ZodReadonly<z.ZodObject<{
+            name: z.ZodString;
+            purpose: z.ZodString;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>>>;
+    sleep: z.ZodDiscriminatedUnion<[
+        z.ZodReadonly<z.ZodObject<{
+            kind: z.ZodLiteral<"never">;
+            reason: z.ZodString;
+        }, z.core.$strict>>,
+        z.ZodReadonly<z.ZodObject<{
+            kind: z.ZodLiteral<"idle">;
+            afterMinutes: z.ZodNumber;
+        }, z.core.$strict>>
+    ], "kind">;
+}, z.core.$strict>>;
+export type Definition = z.infer<typeof definitionSchema>;
+export declare const actorSchema: z.ZodDiscriminatedUnion<[
+    z.ZodReadonly<z.ZodObject<{
+        kind: z.ZodLiteral<"person">;
+        principal: z.ZodString;
+    }, z.core.$strict>>,
+    z.ZodReadonly<z.ZodObject<{
+        kind: z.ZodLiteral<"agent">;
+        principal: z.ZodString;
+        consumer: z.ZodString;
+    }, z.core.$strict>>,
+    z.ZodReadonly<z.ZodObject<{
+        kind: z.ZodLiteral<"system">;
+        component: z.ZodString;
+    }, z.core.$strict>>
+], "kind">;
+export type Actor = z.infer<typeof actorSchema>;
+export declare const lifeSchema: z.ZodDiscriminatedUnion<[
+    z.ZodReadonly<z.ZodObject<{
+        state: z.ZodLiteral<"open">;
+        sleep: z.ZodEnum<{
+            awake: "awake";
+            sleeping: "sleeping";
+        }>;
+    }, z.core.$strict>>,
+    z.ZodReadonly<z.ZodObject<{
+        state: z.ZodLiteral<"released">;
+        at: z.ZodType<Instant, unknown, z.core.$ZodTypeInternals<Instant, unknown>>;
+        by: z.ZodDiscriminatedUnion<[
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"person">;
+                principal: z.ZodString;
+            }, z.core.$strict>>,
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"agent">;
+                principal: z.ZodString;
+                consumer: z.ZodString;
+            }, z.core.$strict>>,
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"system">;
+                component: z.ZodString;
+            }, z.core.$strict>>
+        ], "kind">;
+    }, z.core.$strict>>,
+    z.ZodReadonly<z.ZodObject<{
+        state: z.ZodLiteral<"deleted">;
+        at: z.ZodType<Instant, unknown, z.core.$ZodTypeInternals<Instant, unknown>>;
+        by: z.ZodDiscriminatedUnion<[
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"person">;
+                principal: z.ZodString;
+            }, z.core.$strict>>,
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"agent">;
+                principal: z.ZodString;
+                consumer: z.ZodString;
+            }, z.core.$strict>>,
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"system">;
+                component: z.ZodString;
+            }, z.core.$strict>>
+        ], "kind">;
+    }, z.core.$strict>>
+], "state">;
+export type Life = z.infer<typeof lifeSchema>;
+export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
+    id: z.ZodType<DrbId, unknown, z.core.$ZodTypeInternals<DrbId, unknown>>;
+    tenant: z.ZodType<TenantId, unknown, z.core.$ZodTypeInternals<TenantId, unknown>>;
+    definition: z.ZodReadonly<z.ZodObject<{
+        revision: z.ZodNumber;
+        purpose: z.ZodString;
+        scope: z.ZodString;
+        members: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+            id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+            ref: z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodString;
+                identity: z.ZodString;
+                scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+            }, z.core.$strict>>;
+            role: z.ZodReadonly<z.ZodObject<{
+                name: z.ZodString;
+                purpose: z.ZodString;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>>>;
+        sleep: z.ZodDiscriminatedUnion<[
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"never">;
+                reason: z.ZodString;
+            }, z.core.$strict>>,
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"idle">;
+                afterMinutes: z.ZodNumber;
+            }, z.core.$strict>>
+        ], "kind">;
+        title: z.ZodString;
+    }, z.core.$strict>>;
+    minted: z.ZodNumber;
+    createdBy: z.ZodDiscriminatedUnion<[
+        z.ZodReadonly<z.ZodObject<{
+            kind: z.ZodLiteral<"person">;
+            principal: z.ZodString;
+        }, z.core.$strict>>,
+        z.ZodReadonly<z.ZodObject<{
+            kind: z.ZodLiteral<"agent">;
+            principal: z.ZodString;
+            consumer: z.ZodString;
+        }, z.core.$strict>>,
+        z.ZodReadonly<z.ZodObject<{
+            kind: z.ZodLiteral<"system">;
+            component: z.ZodString;
+        }, z.core.$strict>>
+    ], "kind">;
+    derivedFrom: z.ZodNullable<z.ZodReadonly<z.ZodObject<{
+        drb: z.ZodType<DrbId, unknown, z.core.$ZodTypeInternals<DrbId, unknown>>;
+        revision: z.ZodNumber;
+    }, z.core.$strict>>>;
+    life: z.ZodDiscriminatedUnion<[
+        z.ZodReadonly<z.ZodObject<{
+            state: z.ZodLiteral<"open">;
+            sleep: z.ZodEnum<{
+                awake: "awake";
+                sleeping: "sleeping";
+            }>;
+        }, z.core.$strict>>,
+        z.ZodReadonly<z.ZodObject<{
+            state: z.ZodLiteral<"released">;
+            at: z.ZodType<Instant, unknown, z.core.$ZodTypeInternals<Instant, unknown>>;
+            by: z.ZodDiscriminatedUnion<[
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"person">;
+                    principal: z.ZodString;
+                }, z.core.$strict>>,
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"agent">;
+                    principal: z.ZodString;
+                    consumer: z.ZodString;
+                }, z.core.$strict>>,
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"system">;
+                    component: z.ZodString;
+                }, z.core.$strict>>
+            ], "kind">;
+        }, z.core.$strict>>,
+        z.ZodReadonly<z.ZodObject<{
+            state: z.ZodLiteral<"deleted">;
+            at: z.ZodType<Instant, unknown, z.core.$ZodTypeInternals<Instant, unknown>>;
+            by: z.ZodDiscriminatedUnion<[
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"person">;
+                    principal: z.ZodString;
+                }, z.core.$strict>>,
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"agent">;
+                    principal: z.ZodString;
+                    consumer: z.ZodString;
+                }, z.core.$strict>>,
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"system">;
+                    component: z.ZodString;
+                }, z.core.$strict>>
+            ], "kind">;
+        }, z.core.$strict>>
+    ], "state">;
+    createdAt: z.ZodType<Instant, unknown, z.core.$ZodTypeInternals<Instant, unknown>>;
+    updatedAt: z.ZodType<Instant, unknown, z.core.$ZodTypeInternals<Instant, unknown>>;
+}, z.core.$strict>>;
+export type Drb = z.infer<typeof drbSchema>;
+export type Refusal<C extends string = string> = Readonly<{
+    code: C;
+    reason: string;
+    next: string;
+    detail?: Readonly<Record<string, Json>>;
+}>;
+export declare const refusal: <C extends string>(code: C, reason: string, next: string) => Refusal<C>;
+export type RecordWhat = Readonly<{
+    kind: 'created' | 'adjusted' | 'derived' | 'slept' | 'woke' | 'released' | 'deleted';
+    revision: number;
+}> | Readonly<{
+    kind: 'operation';
+    member: MemberPath;
+    operation: string;
+    request: string | null;
+    intent: string;
+}> | Readonly<{
+    kind: 'call';
+    of: number;
+    call: string;
+}> | Readonly<{
+    kind: 'no-call';
+    of: number;
+    reason: string;
+}> | Readonly<{
+    kind: 'handoff';
+    to: string;
+    input: string;
+}> | Readonly<{
+    kind: 'note';
+    member: MemberPath | null;
+    words: string;
+    request: string | null;
+}> | Readonly<{
+    kind: 'used' | 'left';
+    consumer: string;
+}> | Readonly<{
+    kind: 'checked';
+    members: readonly MemberCheck[];
+}> | Readonly<{
+    kind: 'unsettled-at-release';
+    call: string;
+}>;
+export type MemberCheck = Readonly<{
+    member: MemberId;
+    role: string;
+    verified: boolean;
+    note?: string;
+}>;
+export type RecordEntry = Readonly<{
+    drb: DrbId;
+    seq: number;
+    at: Instant;
+    by: Actor;
+    what: RecordWhat;
+}>;
+export type RecordKind = RecordWhat['kind'];
+export type HandoffStanding = Readonly<{
+    kind: 'waiting';
+    returnedFrom: string | null;
+}> | Readonly<{
+    kind: 'working';
+    run: string;
+}> | Readonly<{
+    kind: 'ended';
+    outcome: 'completed' | 'failed' | 'cancelled';
+    run: string;
+}> | Readonly<{
+    kind: 'settled';
+    by: 'cancelled' | 'archived' | 'frozen';
+}> | Readonly<{
+    kind: 'not-taken';
+    reason: string;
+}> | Readonly<{
+    kind: 'absent';
+}>;
+export type HandoffFate = HandoffStanding | Readonly<{
+    kind: 'unavailable';
+    reason: string;
+}>;
+export type RecordRead = RecordEntry & Readonly<{
+    fate: HandoffFate | null;
+}>;
+export {};
+```

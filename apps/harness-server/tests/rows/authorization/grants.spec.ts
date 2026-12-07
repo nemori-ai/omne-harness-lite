@@ -61,7 +61,10 @@ describe('the release grant table', () => {
     expect(Object.keys(MAINTENANCE_GRANTS).sort()).toEqual([
       'agent-host',
       'dispatch',
+      'drb',
       'goal',
+      'model-tools',
+      'notification',
       'schedule',
       'sessionPrincipals.maintainer',
       'tenant-domain-scanner',
@@ -87,6 +90,18 @@ describe('the release grant table', () => {
   it('gives dispatch the three purposes of a part of another domain, and nothing else', () => {
     expect(MAINTENANCE_GRANTS.dispatch.purposes).toEqual([
       'session-create',
+      'session-input',
+      'input-fate',
+    ])
+  })
+
+  it('gives Models handing a session the result of a call no call waits for any more, and nothing else', () => {
+    expect(MAINTENANCE_GRANTS['model-tools'].purposes).toEqual(['session-input'])
+  })
+
+  it('gives DRB listing the sessions of a tenant and handing one an input as its source, and nothing else', () => {
+    expect(MAINTENANCE_GRANTS.drb.purposes).toEqual([
+      'session-directory',
       'session-input',
       'input-fate',
     ])
@@ -256,6 +271,11 @@ describe('the holder projection', () => {
     ])
     expect(projection[SESSION_MAINTAINER_COMPONENT]).toEqual([
       { table: 'session', operation: 'pending', purpose: 'pending-sessions' },
+    ])
+    expect(projection.drb).toEqual([
+      { table: 'session', operation: 'accept', purpose: 'session-input' },
+      { table: 'session', operation: 'readInputFate', purpose: 'input-fate' },
+      { table: 'session', operation: 'directory.list', purpose: 'session-directory' },
     ])
   })
 })

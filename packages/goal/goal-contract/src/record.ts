@@ -25,6 +25,9 @@ export const WakeSchema = z.strictObject({
 /** A reminder owed to the session: written with the change that owes it, cleared when it was handed over. */
 export type Wake = z.infer<typeof WakeSchema>
 
+export const ClosureSchema = z.strictObject({ at: z.string().min(1) })
+export type Closure = z.infer<typeof ClosureSchema>
+
 export const ObservedSchema = z.strictObject({
   call: z.string().min(1),
   answer: z.enum(['pass', 'continue', 'tell']),
@@ -45,6 +48,7 @@ export const GoalRecordSchema = z.strictObject({
   wake: WakeSchema.nullable(),
   observed: ObservedSchema.nullable(),
   examination: ExaminationSchema.default(NO_EXAMINATION),
+  closure: ClosureSchema.nullable().default(null),
 })
 /** Everything kept about one goal of a session: the facts live here and nowhere in the session. */
 export type GoalRecord = z.infer<typeof GoalRecordSchema>

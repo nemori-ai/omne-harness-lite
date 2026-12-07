@@ -64,6 +64,7 @@ const CREATE = { kind: 'create-session', createCallId: 'c9' }
 const OPEN = (session: string) => [
   { kind: 'observe', session, generation: 1 },
   { kind: 'read-history', session, token: 1, request: { cursor: null } },
+  { kind: 'read-waiting', session, token: 1 },
 ]
 const LEAVE = { kind: 'stop-observing', generation: 1 }
 
@@ -393,7 +394,7 @@ describe('结局是对状态的一次读', () => {
     }).state
     expect(sayFate(notCommitted, SAID_S)).toEqual({
       kind: 'failed',
-      reason: '已确认：这条消息没有被受理。可以重新发送。',
+      reason: '确认过了：这条消息没有发出。',
     })
   })
 

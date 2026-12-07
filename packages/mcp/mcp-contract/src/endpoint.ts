@@ -23,6 +23,7 @@ export const mcpCategoryDisplay: CategoryDisplay = Object.freeze({
     'auth static: the key is a secret, set by the person on the 资产 page, tab MCP, in the section of this endpoint (凭据). Tell them so; never ask for a key in the chat.',
     'auth oauth: the person clicks 连接 in that section and agrees in the browser. If the server wants an application registered first (GitHub does), the section says what to register and where its client identifier goes.',
     'Its actions are one tool, mcp__<name>, with a command for each action: find it with Tools search (query the name) and call it with Tools execute. The first call asks the person.',
+    'A plugin can bring endpoints too: a member on the point mcp.endpoints with the same data. Each one has its own permission and, with auth static, its own key; the person sets those and its address on the 插件 page, in the section 设置与权限 of that plugin.',
   ].join('\n'),
 })
 import { judgeJsonValue, type JsonValue } from '@omne-harness/json-text'
@@ -119,7 +120,12 @@ export const mcpEndpointGates = Object.freeze({
   category: 'mcp',
   ownerId: 'mcp.endpoint-gates',
   gates: Object.freeze([
-    Object.freeze({ id: 'invoke', title: '调用这个接入点的动作', default: 'ask' as const }),
+    Object.freeze({
+      id: 'invoke',
+      title: '调用这个接入点的动作',
+      description: '{name} 列出的每个动作都按这一项放行。',
+      default: 'ask' as const,
+    }),
   ]),
 })
 

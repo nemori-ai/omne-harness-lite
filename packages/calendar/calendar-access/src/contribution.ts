@@ -18,6 +18,8 @@ export type CalendarContributionInput = Readonly<{
   principals: CalendarPrincipals
   faces: () => CalendarFaces | undefined
   requestId: () => string
+  titleOf?: (calendar: string) => string | undefined
+  sourceTitleOf?: (source: string) => string | undefined
 }>
 
 type Operations = CalendarProtocol['operations']
@@ -99,12 +101,19 @@ function questionOf(question: Question): CalendarQuestion | undefined {
   return parsed.success ? parsed.data : undefined
 }
 
-function calendarOf(info: CalendarInfo) {
+type TitleOf = NonNullable<CalendarContributionInput['titleOf']>
+const titled = (titleOf: TitleOf | undefined, key: string) => {
+  const title = titleOf?.(key)
+  return title === undefined ? {} : { title }
+}
+
+function calendarOf(info: CalendarInfo, titleOf: TitleOf | undefined) {
   const published = info.versions.items.find(
     version => version.versionId === info.publishedVersionId,
   )
   return {
     calendar: info.calendarId,
+    ...titled(titleOf, info.calendarId),
     timezone: info.timezone,
     version: info.publishedVersionId,
     coverageStart: published?.coverageStart ?? null,
@@ -130,7 +139,7 @@ function namedBasis(body: Readonly<{ calendar?: string; version?: string }>) {
       : ({ kind: 'latest' } as const),
   } as const
 }
-function healthOf(item: CalendarHealth) {
+function healthOf(item: CalendarHealth, sourceTitleOf: TitleOf | undefined) {
   const left = item.remainingCoverageDays
   return {
     calendar: String(item.calendarId),
@@ -146,6 +155,7 @@ function healthOf(item: CalendarHealth) {
     pendingRuns: item.pendingRuns,
     sources: item.sources.map(({ sourceId, observation, consecutiveFailures }) => ({
       source: String(sourceId),
+      ...titled(sourceTitleOf, String(sourceId)),
       observation: observation.kind,
       reason: observation.reason,
       consecutiveFailures,
@@ -175,7 +185,7 @@ function resultOf({ result }: CalendarResolution) {
 export function createCalendarContribution(
   input: CalendarContributionInput,
 ): Omit<AccessContribution<CalendarProtocol>, 'protocol'> {
-  const { principals } = input
+  const { principals, titleOf, sourceTitleOf } = input
 
   /** Steps one to three: the login acts for the tenant, the principal is current, the faces are here. */
   async function prepare(login: Parameters<CalendarPrincipals['actingFor']>[0], tenant: TenantId) {
@@ -211,7 +221,10 @@ export function createCalendarContribution(
     const listed = await read(() => ready.faces.queries.list(ready.context, { limit: 100 }))
     if (listed === undefined) return UNAVAILABLE
     if (listed.kind === 'error') return fixedRefusal(listed.error)
-    return { outcome: 'succeeded', body: { calendars: listed.value.items.map(calendarOf) } }
+    return {
+      outcome: 'succeeded',
+      body: { calendars: listed.value.items.map(info => calendarOf(info, titleOf)) },
+    }
   }
 
   const readSupplyHealth: Handlers['read-supply-health'] = async (call, body) => {
@@ -220,7 +233,10 @@ export function createCalendarContribution(
     const health = await read(async () => {
       const answered = await ready.faces.queries.health(ready.context)
       return answered.kind === 'ok'
-        ? { kind: 'ok' as const, calendars: answered.value.map(healthOf) }
+        ? {
+            kind: 'ok' as const,
+            calendars: answered.value.map(item => healthOf(item, sourceTitleOf)),
+          }
         : answered
     })
     if (health === undefined) return UNAVAILABLE
@@ -238,6 +254,7 @@ export function createCalendarContribution(
       outcome: 'succeeded',
       body: {
         calendar: calendar.calendarId,
+        ...titled(titleOf, calendar.calendarId),
         timezone: activeTimezone,
         revision: environmentRevision,
         version: calendar.publishedVersionId,
@@ -264,6 +281,7 @@ export function createCalendarContribution(
       outcome: 'succeeded',
       body: {
         calendar: calendarId,
+        ...titled(titleOf, calendarId),
         version: versionId,
         coverageStart,
         coverageEnd,

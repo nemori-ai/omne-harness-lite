@@ -79,12 +79,6 @@ const recorded: Facts[number] = {
   predecessor: null,
   custody: null,
 }
-const holds = (side: 'held' | 'released', step: number): Facts[number] => ({
-  kind: 'hold.changed',
-  step: at(step),
-  held: side === 'held' ? [['handoff', handoffKey(H)]] : [],
-  released: side === 'released' ? [['handoff', handoffKey(H)]] : [],
-})
 
 describe('a hand-off prepared at a step', () => {
   it('is open while it is neither resolved nor retired, whatever the step', () => {
@@ -109,12 +103,6 @@ describe('a hand-off prepared at a step', () => {
     expect(
       folded([[moved(1), prepared], [resolved], [moved(2, { currentHandoff: other })]]).handoffOpen,
     ).toBe(false)
-  })
-
-  it('once resolved, is open after its step while the checkpoint holds it, and closed when it lets go', () => {
-    const held = [[moved(1), prepared], [resolved, holds('held', 1)], [moved(2)]]
-    expect(folded(held).handoffOpen).toBe(true)
-    expect(folded([...held, [holds('released', 2)]]).handoffOpen).toBe(false)
   })
 })
 

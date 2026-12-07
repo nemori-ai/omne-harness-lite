@@ -1,8 +1,6 @@
 import {
   CodeSurface,
-  CommandsIcon,
   Disclosure,
-  DisclosureContent,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -10,16 +8,16 @@ import {
   FactList,
   FactRow,
   IconButton,
+  MediaPile,
   MoreIcon,
   ProcessIcon,
+  ProcessLine,
   Prose,
   StateWord,
-  TraceHeader,
-  type Icon,
 } from '@omne-harness/ui-kit'
-import type { PartProps } from '@omne-harness/shell-contract'
-import { memo, useContext, useId, useState, type ReactNode } from 'react'
-import { toolCallState, type Item, type Part } from '../model/conversation.ts'
+import { memo, useContext, useState, type ReactNode } from 'react'
+import type { CallSaid } from '../model/call-controls.ts'
+import { callStanding, type CallStanding, type Item, type Part } from '../model/conversation.ts'
 import { isRecord, type Plain } from '../model/plain.ts'
 import {
   BlockSlotContext,
@@ -28,6 +26,7 @@ import {
   ToolCallSlotContext,
   type ToolCallPart,
 } from './block-slot.ts'
+import { PreviewContext } from './preview.tsx'
 import { PartDrawContext } from './part-draw.ts'
 import {
   sessionTranscriptAgentMessage,
@@ -36,52 +35,6 @@ import {
   sessionTranscriptToolCall,
   sessionTranscriptUserMessage,
 } from '../parts.ts'
-
-/** A process line (`TraceRow` family): icon, name, state word, unfolding in place; quiet, the figure speaks. */
-function ProcessLine({
-  icon,
-  name,
-  word,
-  live = false,
-  light = false,
-  children,
-  partProps,
-}: {
-  readonly icon?: Icon
-  readonly name: ReactNode
-  readonly word?: ReactNode
-  readonly live?: boolean
-  readonly light?: boolean
-  readonly partProps?: PartProps
-  readonly children: ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  const region = useId()
-  return (
-    <div className="omne-process" data-weight={light ? 'light' : undefined} {...partProps}>
-      <TraceHeader
-        state={live ? 'live' : 'settled'}
-        quiet
-        announce={false}
-        {...(icon === undefined ? {} : { icon })}
-        label={
-          <span className="omne-process-label">
-            {name}
-            {word}
-          </span>
-        }
-        expanded={open}
-        controls={region}
-        onToggle={() => setOpen(!open)}
-      />
-      <div id={region}>
-        <DisclosureContent open={open}>
-          <div className="omne-process-body">{children}</div>
-        </DisclosureContent>
-      </div>
-    </div>
-  )
-}
 
 const isEmptyObject = (value: Plain): boolean => isRecord(value) && Object.keys(value).length === 0
 
@@ -104,10 +57,19 @@ function Value({ value }: { readonly value: Plain }) {
   )
 }
 
+const INTENT = 'intent'
+
+function intentOf(value: Plain): string | null {
+  const intent = isRecord(value) ? value[INTENT] : undefined
+  return typeof intent === 'string' && intent.trim() !== '' ? intent : null
+}
+
 function Arguments({ value }: { readonly value: Plain }) {
   if (value === null || isEmptyObject(value)) return null
   if (!isRecord(value)) return <CodeSurface name="参数" text={summary(value)} />
-  const rows = Object.entries(value).filter(([, item]) => !isEmptyObject(item))
+  const rows = Object.entries(value).filter(
+    ([name, item]) => !isEmptyObject(item) && !(name === INTENT && intentOf(value) !== null),
+  )
   if (rows.length === 0) return null
   return (
     <FactList aria-label="参数">
@@ -187,9 +149,9 @@ function NoteParts({ parts }: { readonly parts: readonly Part[] }) {
 
 const RAW_NOTE: Readonly<Record<ToolCallPart['state'], string | null>> = {
   complete: null,
-  generating: '还在生成',
-  incomplete: '没有生成完',
-  unparsed: '解析不了',
+  generating: null,
+  incomplete: '参数不完整',
+  unparsed: '参数的格式不对',
 }
 
 function Result({ parts }: { readonly parts: readonly Part[] }) {
@@ -203,25 +165,63 @@ function Result({ parts }: { readonly parts: readonly Part[] }) {
   )
 }
 
-/** A tool result carries no outcome, so the transcript knows of no failed call. */
-function toolWord(part: ToolCallPart): Readonly<{ word: ReactNode; live: boolean }> {
-  const state = toolCallState(part)
-  if (state === 'completed') return { word: <StateWord state="completed" />, live: false }
-  if (state === 'no-result')
-    return { word: <span className="omne-process-word">没有结果</span>, live: false }
-  return { word: <StateWord state="working" />, live: true }
+const UNKNOWN_RESULT = <StateWord state="unknown" title="不知道它做没做成" />
+
+/** Working and returned say nothing: the line's ink and the figure show the one, its settling the other. */
+const CALL_WORD: Readonly<Record<CallStanding, ReactNode>> = {
+  working: null,
+  returned: null,
+  failed: <StateWord state="failed" />,
+  denied: <StateWord state="refused" />,
+  background: <StateWord state="background" />,
+  cancelled: <StateWord state="cancelled" />,
+  ended: UNKNOWN_RESULT,
+  'no-result': UNKNOWN_RESULT,
+}
+
+function CallName({ name, args }: { readonly name: string; readonly args: Plain }) {
+  const intent = intentOf(args)
+  return (
+    <>
+      <code className="omne-process-name">{name}</code>
+      {intent === null ? null : <span className="omne-process-intent">{intent}</span>}
+    </>
+  )
 }
 
 function ToolCall({ part }: { readonly part: ToolCallPart }) {
-  const { word, live } = toolWord(part)
+  if (part.name === null) return null
+  return <NamedCall part={part} name={part.name} />
+}
+
+function NamedCall({ part, name }: { readonly part: ToolCallPart; readonly name: string }) {
+  const standing = callStanding(part)
+  const live = standing === 'working'
   const note = RAW_NOTE[part.state]
+  const [said, setSaid] = useState<CallSaid>(null)
   return (
     <ProcessLine
-      icon={CommandsIcon}
-      name={<code className="omne-process-name">{part.name ?? '（名字还没生成）'}</code>}
-      word={word}
+      icon={ProcessIcon}
+      name={<CallName name={name} args={part.arguments} />}
+      word={CALL_WORD[standing]}
       live={live}
-      partProps={sessionTranscriptToolCall.props}
+      end={
+        live && part.callId !== null ? (
+          <CallControls call={part.callId} onSaid={setSaid} />
+        ) : undefined
+      }
+      note={
+        said === null || !live ? undefined : (
+          <p
+            className="omne-process-note"
+            data-tone={said.failed ? 'danger' : undefined}
+            role="status"
+          >
+            {said.text}
+          </p>
+        )
+      }
+      {...sessionTranscriptToolCall.props}
     >
       {part.raw === null ? (
         <Arguments value={part.arguments} />
@@ -232,24 +232,33 @@ function ToolCall({ part }: { readonly part: ToolCallPart }) {
         </>
       )}
       {part.result === null ? null : <Result parts={part.result.parts} />}
-      {live && part.callId !== null ? <CallControls call={part.callId} /> : null}
     </ProcessLine>
   )
 }
 
-function CallControls({ call }: { readonly call: string }) {
+function CallControls({
+  call,
+  onSaid,
+}: {
+  readonly call: string
+  readonly onSaid: (said: CallSaid) => void
+}) {
   const controls = useContext(CallControlContext)
   if (controls === null) return null
+  const act = (control: (call: string) => Promise<CallSaid>) => () => {
+    onSaid(null)
+    void control(call).then(onSaid)
+  }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label="这个调用" size="icon-compact">
+        <IconButton label="这个调用" size="icon-compact" tooltipSide="bottom">
           <MoreIcon aria-hidden="true" />
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        <DropdownMenuItem onSelect={() => controls.background(call)}>转到后台</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => controls.stop(call)}>停掉这个调用</DropdownMenuItem>
+        <DropdownMenuItem onSelect={act(controls.background)}>转到后台</DropdownMenuItem>
+        <DropdownMenuItem onSelect={act(controls.stop)}>停掉这个调用</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -263,13 +272,7 @@ function DrawnToolCall({ part }: { readonly part: ToolCallPart }) {
 
 function Reasoning({ text, live }: { readonly text: string; readonly live: boolean }) {
   return (
-    <ProcessLine
-      icon={ProcessIcon}
-      name="推理"
-      word={<StateWord state={live ? 'thinking' : 'completed'} />}
-      live={live}
-      partProps={sessionTranscriptReasoning.props}
-    >
+    <ProcessLine icon={ProcessIcon} name="推理" live={live} {...sessionTranscriptReasoning.props}>
       <div className="omne-process-reading">
         <Prose text={text} isAnimating={live} />
       </div>
@@ -280,11 +283,15 @@ function Reasoning({ text, live }: { readonly text: string; readonly live: boole
 const inBubble = (part: Part): boolean =>
   part.kind === 'text' || part.kind === 'named' || part.kind === 'media' || part.kind === 'unknown'
 
-function MediaPart({ part }: { readonly part: Extract<Part, { kind: 'media' }> }) {
+const MEDIA_WORD: Readonly<Record<string, string>> = { image: '图片', voice: '语音', file: '文件' }
+
+type MediaPart = Extract<Part, { kind: 'media' }>
+
+function MediaPart({ part }: { readonly part: MediaPart }) {
   const slot = useContext(BlockSlotContext)
   const placeholder = (
     <p className="omne-placeholder">
-      〔{part.media}〕{part.detail}
+      〔{MEDIA_WORD[part.media] ?? '附件'}〕{part.detail}
     </p>
   )
   return slot === null || part.source === null
@@ -292,20 +299,85 @@ function MediaPart({ part }: { readonly part: Extract<Part, { kind: 'media' }> }
     : slot(part.media, part.source, placeholder)
 }
 
-function BubblePart({ part, live }: { readonly part: Part; readonly live: boolean }) {
+const MEDIA_NOUN: Readonly<Record<string, string>> = {
+  image: '张图',
+  voice: '段语音',
+  file: '个文件',
+}
+
+function MediaGroup({
+  items,
+  side,
+}: {
+  readonly items: readonly MediaPart[]
+  readonly side: 'start' | 'end'
+}) {
+  const kinds = new Set(items.map(item => item.media))
+  const noun = kinds.size === 1 ? (MEDIA_NOUN[items[0]!.media] ?? '项') : '项'
+  return (
+    <MediaPile
+      side={side}
+      label={`${String(items.length)} ${noun}`}
+      items={items.map(part => ({ key: part.key, content: <MediaPart part={part} /> }))}
+    />
+  )
+}
+
+type GroupedMedia = Readonly<{
+  kind: 'media-group'
+  key: string
+  items: readonly MediaPart[]
+}>
+
+function groupMedia(words: readonly Part[]): readonly (Part | GroupedMedia)[] {
+  const runs: (Part | GroupedMedia)[] = []
+  let media: MediaPart[] = []
+  const close = () => {
+    if (media.length === 1) runs.push(media[0] as MediaPart)
+    else if (media.length > 1) runs.push({ kind: 'media-group', key: media[0]!.key, items: media })
+    media = []
+  }
+  for (const part of words) {
+    if (part.kind === 'media') media.push(part)
+    else {
+      close()
+      runs.push(part)
+    }
+  }
+  close()
+  return runs
+}
+
+function BubblePart({
+  part,
+  live,
+  linked,
+}: {
+  readonly part: Part
+  readonly live: boolean
+  readonly linked: boolean
+}) {
+  const preview = useContext(PreviewContext)
+  const onLink = linked ? preview?.openLink : undefined
   switch (part.kind) {
     case 'text':
-      return <Prose text={part.text} isAnimating={live} />
+      return (
+        <Prose text={part.text} isAnimating={live} {...(onLink === undefined ? {} : { onLink })} />
+      )
     case 'named':
       return (
         <Disclosure label={`引用了 ${part.name}`}>
-          <Prose text={part.text} isAnimating={false} />
+          <Prose
+            text={part.text}
+            isAnimating={false}
+            {...(onLink === undefined ? {} : { onLink })}
+          />
         </Disclosure>
       )
     case 'media':
       return <MediaPart part={part} />
     case 'unknown':
-      return <p className="omne-placeholder">不认识的内容种类：{part.partKind}</p>
+      return <p className="omne-placeholder">这一段内容在这里显示不了</p>
     default:
       return null
   }
@@ -319,14 +391,7 @@ function LinePart({ part, live }: { readonly part: Part; readonly live: boolean 
       return <DrawnToolCall part={part} />
     case 'tool-result':
       return (
-        <ProcessLine
-          icon={CommandsIcon}
-          name={
-            <span>
-              工具结果 <code className="omne-process-name">{part.callId}</code>
-            </span>
-          }
-        >
+        <ProcessLine icon={ProcessIcon} name="工具结果">
           <Result parts={part.result.parts} />
         </ProcessLine>
       )
@@ -386,7 +451,22 @@ function Parts({
       {runsOf(parts).map(run => {
         if ('line' in run)
           return <LinePart key={run.key} part={run.line} live={live && run.key === last} />
-        const words = run.words.map(part => <BubblePart key={part.key} part={part} live={live} />)
+        const words = groupMedia(run.words).map(part =>
+          part.kind === 'media-group' ? (
+            <MediaGroup
+              key={part.key}
+              items={part.items}
+              side={role === 'user' ? 'start' : 'end'}
+            />
+          ) : (
+            <BubblePart
+              key={part.key}
+              part={part}
+              live={live}
+              linked={role === 'assistant' || role === 'tool'}
+            />
+          ),
+        )
         return role === undefined ? (
           <div key={run.key} className="omne-process-reading">
             {words}
@@ -413,12 +493,32 @@ export function speakerOf(item: Item): 'user' | 'agent' | undefined {
 const messagePart = (role: string): typeof sessionTranscriptUserMessage =>
   role === 'user' ? sessionTranscriptUserMessage : sessionTranscriptAgentMessage
 
-function Message({ item }: { readonly item: Extract<Item, { kind: 'message' }> }) {
+/** Words on their way: how far the sending got, and what is said under them. */
+export type Sending = Readonly<{ status: string; note: ReactNode }>
+
+function Message({
+  item,
+  sending,
+}: {
+  readonly item: Extract<Item, { kind: 'message' }>
+  readonly sending?: Sending | undefined
+}) {
   const drawer = useContext(PartDrawContext)
   const part = messagePart(item.role)
-  const content = <Parts parts={item.parts} live={item.live} role={item.role} />
+  const content = (
+    <>
+      <Parts parts={item.parts} live={item.live} role={item.role} />
+      {sending?.note}
+    </>
+  )
   const builtIn = (): ReactNode => (
-    <article className="omne-message" data-role={item.role} data-live={item.live} {...part.props}>
+    <article
+      className="omne-message"
+      data-role={item.role}
+      data-live={item.live}
+      data-pending={sending?.status}
+      {...part.props}
+    >
       <span className="omne-message-speaker">{SPEAKER[item.role]}</span>
       {content}
     </article>
@@ -436,15 +536,17 @@ export const ItemView = memo(function ItemView({
   item,
   failed = false,
   receipt = false,
+  sending,
 }: {
   readonly item: Item
   /** A marker of a run that failed: its words take the failure colour. */
   readonly failed?: boolean
   readonly receipt?: boolean
+  readonly sending?: Sending
 }) {
   switch (item.kind) {
     case 'message':
-      return <Message item={item} />
+      return <Message item={item} sending={sending} />
     case 'note':
       return (
         <ProcessLine name={item.label} light>
@@ -460,6 +562,6 @@ export const ItemView = memo(function ItemView({
         </div>
       )
     case 'unknown':
-      return <div className="omne-placeholder">不认识的历史条目种类：{item.entryKind}</div>
+      return <div className="omne-placeholder">这一条记录在这里显示不了</div>
   }
 })

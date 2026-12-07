@@ -102,6 +102,41 @@ export function stepOfToolAction(position: string): StepId | null {
   return 'ok' in step ? step.ok : null
 }
 
+const LOOP_CALL = /^loop-call-(?:0|[1-9]\d*)(?:-a[1-9]\d*)?$/u
+const LOOP_DETACH = /^loop-detach-(?:0|[1-9]\d*)(?:-a[1-9]\d*)?$/u
+
+const counts = (value: number) => Number.isSafeInteger(value) && value >= 0
+
+/** The action of a call a loop makes for itself; made again after the callee took none, each attempt has its own. */
+export function loopCallAction(call: number, attempt = 0): ReturnType<typeof decodeActionId> {
+  if (!counts(call) || !counts(attempt)) return fail({ field: 'ActionId', reason: 'type' })
+  return decodeActionId(attempt === 0 ? `loop-call-${call}` : `loop-call-${call}-a${attempt}`)
+}
+
+/** The action of a call a loop makes without waiting for it: its final outcome comes back as an input. */
+export function loopDetachAction(call: number, attempt = 0): ReturnType<typeof decodeActionId> {
+  if (!counts(call) || !counts(attempt)) return fail({ field: 'ActionId', reason: 'type' })
+  return decodeActionId(attempt === 0 ? `loop-detach-${call}` : `loop-detach-${call}-a${attempt}`)
+}
+
+export function loopLiveAction(call: number): ReturnType<typeof decodeActionId> {
+  if (!counts(call)) return fail({ field: 'ActionId', reason: 'type' })
+  return decodeActionId(`loop-live-${call}`)
+}
+
+/** The action of a read a loop makes: it has no effect and answers at once. */
+export function loopReadAction(call: number): ReturnType<typeof decodeActionId> {
+  if (!counts(call)) return fail({ field: 'ActionId', reason: 'type' })
+  return decodeActionId(`loop-read-${call}`)
+}
+
+export const isLoopDetachAction = (position: string): boolean => LOOP_DETACH.test(position)
+
+/** Whether a node of a loop waits at this consumer position for the outcome of its own call: moved to the background, the outcome is still that node's. */
+export function awaitsOutcome(position: string): boolean {
+  return LOOP_CALL.test(position)
+}
+
 const ADMISSION_SUFFIX = '/admission'
 
 export function admissionPassageOf(action: ActionId): ReturnType<typeof decodePassageId> {

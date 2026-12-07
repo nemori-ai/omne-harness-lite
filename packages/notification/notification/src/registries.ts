@@ -7,6 +7,8 @@ import {
   type SourceDeclaration,
   type SourceLookup,
   type SourceName,
+  type HostedStrategyKind,
+  type StrategyLookup,
   type TenantId,
 } from '@omne-harness/notification-contract'
 
@@ -94,5 +96,29 @@ export function createChannelRegistry(onChange: () => void = () => {}): ChannelR
         : { kind: 'registered', channel: one }
     },
     list: () => open.filter(channel => named(channel.name).length === 1),
+  }
+}
+
+export interface NotificationStrategies {
+  lookup(name: string, tenant: TenantId): StrategyLookup
+}
+
+export type StrategyRegistry = NotificationStrategies &
+  Readonly<{ register(name: string, strategy: HostedStrategyKind): () => void }>
+
+export function createStrategyRegistry(): StrategyRegistry {
+  let held: readonly Readonly<{ name: string; strategy: HostedStrategyKind }>[] = []
+  return {
+    register(name, strategy) {
+      const mine = { name, strategy }
+      held = [...held, mine]
+      return () => void (held = held.filter(each => each !== mine))
+    },
+    lookup(name) {
+      const one = only(held.filter(each => each.name === name))
+      return one === 'none' || one === 'two'
+        ? { kind: 'absent' }
+        : { kind: 'registered', strategy: one.strategy }
+    },
   }
 }

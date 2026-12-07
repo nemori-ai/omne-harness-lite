@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterAll, describe, expect, it } from 'vitest'
-import { MIN_SQLITE_VERSION, applyPragmas, isSupportedSqliteVersion } from '../src/worker/open.ts'
+import {
+  MIN_SQLITE_VERSION,
+  applyPragmas,
+  applySyncMode,
+  isSupportedSqliteVersion,
+} from '../src/worker/open.ts'
 
 const settings = { walAutocheckpointPages: 1000, journalSizeLimitBytes: 67108864 }
 
@@ -49,6 +54,19 @@ describe('pragma read-back', () => {
     expect(db.prepare('pragma wal_autocheckpoint').get()).toEqual({ wal_autocheckpoint: 1000 })
     expect(db.prepare('pragma journal_size_limit').get()).toEqual({ journal_size_limit: 67108864 })
     db.close()
+  })
+
+  it('a tenant domain commits without a sync, a system domain keeps a sync at every commit', async () => {
+    const tenant = new DatabaseSync(join(await dir, 'tenant.sqlite'))
+    applyPragmas(tenant, settings)
+    expect(applySyncMode(tenant, { kind: 'tenant', tenant: 't' })).toEqual({ kind: 'ok' })
+    expect(tenant.prepare('pragma synchronous').get()).toEqual({ synchronous: 1 })
+    tenant.close()
+    const system = new DatabaseSync(join(await dir, 'system.sqlite'))
+    applyPragmas(system, settings)
+    expect(applySyncMode(system, { kind: 'system' })).toEqual({ kind: 'ok' })
+    expect(system.prepare('pragma synchronous').get()).toEqual({ synchronous: 2 })
+    system.close()
   })
 
   it('reports a mismatch when the database cannot take WAL', () => {

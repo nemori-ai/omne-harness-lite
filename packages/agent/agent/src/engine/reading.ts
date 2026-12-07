@@ -1,12 +1,12 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { Message } from '@omne-harness/message'
-import type { ToolDelivery } from '@omne-harness/tool-contract'
+import type { ToolDelivery, ToolResultData } from '@omne-harness/tool-contract'
 import type {
   AgentPoint,
+  ActionId,
   LoopCall,
   LoopData,
-  LoopEffectTarget,
-  LoopFailure,
+  LoopFailureCause,
   LoopFinishTarget,
   LoopRecordEntry,
   LoopRecordView,
@@ -14,14 +14,17 @@ import type {
 
 // What the engine reads off results and records: answers for the decider, whether an end is asked, what ends the execution.
 
-export const isAskedEnd = (call: LoopCall): boolean =>
-  call.kind === 'issued' &&
-  !call.fed &&
-  call.target.kind === 'finish' &&
-  call.target.outcome.kind === 'complete'
+type AskedEnd = Extract<LoopCall, { kind: 'issued' }> & Readonly<{ target: LoopFinishTarget }>
+
+/** An end the loop asked, complete or failed, that is not written yet. */
+export const isAskedEnd = (call: LoopCall): call is AskedEnd =>
+  call.kind === 'issued' && !call.fed && call.target.kind === 'finish'
 
 export const textOf = (message: Message): string =>
   message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n')
+
+export const mediaOf = (message: Message): LoopData =>
+  message.blocks.flatMap(block => ('ref' in block ? [{ ...block.ref }] : []))
 
 export function toolAnswer(
   delivery: Extract<ToolDelivery<ContentBlock>, { kind: 'result' }>,
@@ -30,30 +33,73 @@ export function toolAnswer(
     .flatMap(block => (block.kind === 'text' ? [block.text] : []))
     .join('\n')
   const { data } = delivery.value
+  const { terminal } = delivery
+  const withdrawn =
+    terminal.kind === 'interrupted' && terminal.cause.kind === 'control' && terminal.cause.withdrawn
   return {
-    ok: delivery.terminal.kind === 'completed',
-    text: delivery.terminal.kind === 'failed' ? `${text}\n${delivery.terminal.diagnostic}` : text,
-    data: data.kind === 'json' ? (data.value as LoopData) : null,
+    ok: terminal.kind === 'completed',
+    text: terminal.kind === 'failed' ? `${text}\n${terminal.diagnostic}` : text,
+    data: data.kind === 'json' ? plainOf(data.value) : null,
+    ...(withdrawn ? { withdrawn: true } : {}),
   }
 }
 
-export const sameTarget = (
-  left: LoopEffectTarget | LoopFinishTarget,
-  right: LoopEffectTarget,
-): boolean => JSON.stringify(left) === JSON.stringify(right)
+type Tree = Extract<ToolResultData, { kind: 'json' }>['value']
 
-export function asideOf(
+/** The value a result carries, as the data a node reads: the tree of a JSON value, member by member. */
+function plainOf(tree: Tree): LoopData {
+  switch (tree.kind) {
+    case 'null':
+      return null
+    case 'boolean':
+    case 'string':
+      return tree.value
+    case 'number':
+      return Number(tree.lexeme)
+    case 'array':
+      return tree.items.map(plainOf)
+    case 'object':
+      return Object.fromEntries(tree.entries.map(({ key, value }) => [key, plainOf(value)]))
+  }
+}
+
+/** A failure the record already holds, not yet stamped with the instant the execution ends on it. */
+export type Aside = Readonly<{ diagnostic: string; from: number }> &
+  (LoopFailureCause | Readonly<{ kind: 'extension-stop' }>)
+
+type Member = Extract<LoopRecordEntry, { kind: 'agent-member' }>
+type Output = Readonly<{ kind?: unknown; reason?: unknown; terminal?: unknown }>
+const outputOf = (entry: Member) => (entry.conclusion as Readonly<{ output?: Output }>).output
+
+/** Each stop a member asked as cancelled: not an end of its own but a cancel request, keyed by the member (Agent SPEC 293). */
+export function stopsAsked(
   entries: readonly LoopRecordEntry[],
-): Readonly<{ category: LoopFailure['category']; reason: string }> | null {
+): readonly Readonly<{ key: string; output: LoopData }>[] {
+  return entries.flatMap(entry => {
+    if (entry.kind !== 'agent-member') return []
+    const output = outputOf(entry)
+    if (output?.kind !== 'stop' || output.terminal !== 'cancelled') return []
+    const served = entry.action === null ? '' : `-${entry.action}`
+    const key = `loop-${entry.call}-${entry.point}${served}-stop-${entry.index}`
+    return [{ key, output: output as LoopData }]
+  })
+}
+
+export function asideOf(entries: readonly LoopRecordEntry[]): Aside | null {
   for (const entry of entries) {
-    if (entry.kind !== 'agent-member') continue
-    const output = (
-      entry.conclusion as Readonly<{ output?: Readonly<{ kind?: unknown; reason?: unknown }> }>
-    ).output
-    if (output?.kind === 'stop')
+    if (entry.kind === 'fed' && entry.answer.kind === 'failed')
       return {
-        category: 'exception',
-        reason: `${entry.point}: an extension stopped the execution: ${String(output.reason ?? 'no reason')}`,
+        ...entry.answer.cause,
+        diagnostic: `call ${entry.call}: ${entry.answer.diagnostic}`,
+        from: entry.call,
+      }
+    if (entry.kind !== 'agent-member') continue
+    const output = outputOf(entry)
+    if (output?.kind === 'stop' && output.terminal !== 'cancelled')
+      return {
+        kind: 'extension-stop',
+        from: entry.call,
+        diagnostic: `${entry.point}: an extension stopped the execution: ${String(output.reason ?? 'no reason')}`,
       }
   }
   return null
@@ -67,26 +113,40 @@ const BEFORE_THE_REQUEST: readonly AgentPoint[] = [
 
 export type OwedReminder = Readonly<{
   call: number
-  point: AgentPoint
+  point: string
+  action: ActionId | null
   index: number
   message: Message
 }>
 
-/** The first injected reminder not in history yet that is due: its pass ended, and the call it serves is answered unless the point precedes the request. */
+const injected = (conclusion: LoopData): Message | null => {
+  const { output } = conclusion as Readonly<{ output?: Readonly<{ kind?: unknown }> }>
+  return output?.kind === 'inject' ? (output as Readonly<{ message: Message }>).message : null
+}
+
+/** The first injected reminder not in history yet that is due: its pass ended, and the call it serves is answered unless the point precedes the request; at a loop's point, once the decider is answered. */
 export function owedReminder(
   view: LoopRecordView,
   entries: readonly LoopRecordEntry[],
 ): OwedReminder | null {
   for (const entry of entries) {
+    if (entry.kind === 'member') {
+      const pass = view.calls[entry.call - 1]
+      const message = injected(entry.conclusion)
+      if (pass?.kind !== 'pass' || !pass.fed || message === null) continue
+      if (pass.reminded.includes(entry.index)) continue
+      return { call: entry.call, point: pass.point, action: null, index: entry.index, message }
+    }
     if (entry.kind !== 'agent-member') continue
-    const { call, point, index } = entry
-    const output = (entry.conclusion as Readonly<{ output?: Readonly<{ kind?: unknown }> }>).output
-    if (output?.kind !== 'inject') continue
-    const pass = view.passes.find(item => item.call === call && item.point === point)
+    const { call, point, action, index } = entry
+    const message = injected(entry.conclusion)
+    if (message === null) continue
+    const pass = view.passes.find(
+      item => item.call === call && item.point === point && item.action === action,
+    )
     if (pass === undefined || pass.outcome === null || pass.reminded.includes(index)) continue
     if (!BEFORE_THE_REQUEST.includes(point) && view.calls[call - 1]?.fed === false) continue
-    const { message } = output as Readonly<{ message: Message }>
-    return { call, point, index, message }
+    return { call, point, action, index, message }
   }
   return null
 }

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { goalsKey, type GoalsService } from '@omne-harness/goal-cordis-contract/cordis'
 import { GOAL_SOURCES, NO_ENTRY } from '@omne-harness/goal-session'
@@ -21,7 +22,9 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
+import type { Principal } from '@omne-harness/access-cordis-contract'
 import { contextInitialization } from '../../assembly/session-context-initialization.ts'
+import { drbTargets } from '../drb-session/targets.ts'
 import { goalHolder } from '../goal/holder.ts'
 import {
   definitionMappingsKey,
@@ -37,7 +40,6 @@ export type ScheduleSessionPorts = Readonly<{
   workPrincipals(): SessionWorkPrincipals<unknown> | undefined
 }>
 
-/** No run going, no input waiting and no call in the background: nothing will move the session by itself. */
 export function standingOf(
   work: Pick<
     WorkSnapshot,
@@ -64,6 +66,29 @@ export function placedIn(saved: CreationOfJob['workspace']) {
   return workspace.ok ? { workspace: workspace.value, attachment } : undefined
 }
 
+type DrbChoice =
+  | Readonly<{ kind: 'selected'; selected: NonNullable<SessionCreation['drb']> }>
+  | Readonly<{ kind: 'refused'; reason: string }>
+  | Readonly<{ kind: 'unavailable' }>
+
+/** Whether a session of the tenant can select the DRB at this moment, by the check Session makes before it selects one. */
+export async function drbChoiceOf(
+  ctx: Context,
+  system: unknown,
+  tenant: TenantId,
+  drb: string,
+): Promise<DrbChoice> {
+  const asked = { principal: system as Principal, tenant, drb }
+  const check = await drbTargets(ctx)
+    .check(asked)
+    .catch(() => UNAVAILABLE)
+  if (check.kind === 'selectable') return { kind: 'selected', selected: check.selected }
+  if (check.kind !== 'refused') return UNAVAILABLE
+  const reason =
+    check.reason === 'not-in-use' ? `the DRB ${drb} was released` : `no DRB ${drb} is found`
+  return { kind: 'refused', reason }
+}
+
 const RUN_STARTED = ['run.started']
 const RUN_PAGE_BYTES = 65_536
 const FORWARD = { direction: 'forward', pageBytes: RUN_PAGE_BYTES } as const
@@ -78,7 +103,6 @@ export function firstRunIn(entries: readonly Readonly<{ kind: string; payload: J
 export const ownRound = (initial: readonly string[], start: string): boolean =>
   initial.length === 1 && initial[0] === start
 
-/** The input a goal's start reminder of this request is, as the goal's own adapter derives it. */
 export const startInputOf = (tenant: TenantId, session: SessionId, request: string) =>
   sourceRequestIdentities({ tenant, source: GOAL_SOURCES.start, request, session }).input
 
@@ -87,6 +111,62 @@ export function refusedBy(failure: SessionFailure): Created {
   const reason =
     failure.kind === 'invalid' ? `invalid: ${failure.field}: ${failure.reason}` : failure.kind
   return { kind: 'refused', recoverable: failure.kind === 'denied', reason }
+}
+
+export function relationOf(
+  parent: string | null,
+  session: string,
+): Pick<SessionCreation, 'relation'> {
+  if (parent === null) return {}
+  const digest = createHash('sha256').update(session).digest('hex')
+  const basis = {
+    owner: '@omne-harness/schedule-session',
+    record: `schedule-job-session/${session}`,
+    revision: '1',
+    digest: `sha256:${digest}`,
+  }
+  return { relation: { kind: 'child', parent: parent as SessionId, basis } }
+}
+
+async function creationOf(
+  ctx: Context,
+  system: unknown,
+  tenant: TenantId,
+  input: Parameters<ExecutorCalls['sessions']['create']>[0],
+): Promise<SessionCreation | Created> {
+  const { creation } = input
+  const mappings = ctx.get(definitionMappingsKey)
+  if (mappings === undefined) return UNKNOWN
+  const resolved = await mappedDefinitionFor(mappings, { tenant }, creation.agent)
+  if (resolved === 'unavailable') return UNKNOWN
+  if (resolved === undefined)
+    return { kind: 'refused', recoverable: true, reason: `no Agent definition ${creation.agent}` }
+  const { tenantDefaults, ...mapped } = resolved
+  const fixed = mappings.modesFor(creation.agent)?.modes
+  const { permission, collaboration } = creation.modes
+  const placed = placedIn(creation.workspace)
+  if (placed === undefined)
+    return { kind: 'refused', recoverable: false, reason: 'invalid: workspace: not a workspace' }
+  // The DRB is judged at this moment; one released or not found blocks the Job, never another resource.
+  const chosen = creation.drb === null ? null : await drbChoiceOf(ctx, system, tenant, creation.drb)
+  if (chosen?.kind === 'unavailable') return UNKNOWN
+  if (chosen?.kind === 'refused')
+    return { kind: 'refused', recoverable: true, reason: chosen.reason }
+  return {
+    ...mapped,
+    definition: { name: creation.agent, candidate: resolved.candidate },
+    purpose: 'schedule',
+    workspace: placed?.workspace ?? null,
+    workspaceAttachment: placed?.attachment ?? null,
+    ...(chosen === null ? {} : { drb: chosen.selected }),
+    modes:
+      fixed === undefined
+        ? { kind: 'tenant-default', source: tenantDefaults }
+        : { kind: 'explicit', value: { ...fixed, permission, collaboration } },
+    initial: null,
+    attendance: 'unattended',
+    ...relationOf(creation.parent, input.session),
+  }
 }
 
 /** The calls a Job makes of Session and Goal as this release makes them. A tenant text that names no tenant reads as nothing there. */
@@ -118,37 +198,6 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
     return 'ok' in read ? read.ok : undefined
   }
 
-  async function creationOf(
-    tenant: TenantId,
-    creation: Parameters<ExecutorCalls['sessions']['create']>[0]['creation'],
-  ): Promise<SessionCreation | Created> {
-    const mappings = ctx.get(definitionMappingsKey)
-    if (mappings === undefined) return UNKNOWN
-    const resolved = await mappedDefinitionFor(mappings, { tenant }, creation.agent)
-    if (resolved === 'unavailable') return UNKNOWN
-    if (resolved === undefined)
-      return { kind: 'refused', recoverable: true, reason: `no Agent definition ${creation.agent}` }
-    const { tenantDefaults, ...mapped } = resolved
-    const fixed = mappings.modesFor(creation.agent)?.modes
-    const { permission, collaboration } = creation.modes
-    const placed = placedIn(creation.workspace)
-    if (placed === undefined)
-      return { kind: 'refused', recoverable: false, reason: 'invalid: workspace: not a workspace' }
-    return {
-      ...mapped,
-      definition: { name: creation.agent, candidate: resolved.candidate },
-      purpose: 'schedule',
-      workspace: placed?.workspace ?? null,
-      workspaceAttachment: placed?.attachment ?? null,
-      modes:
-        fixed === undefined
-          ? { kind: 'tenant-default', source: tenantDefaults }
-          : { kind: 'explicit', value: { ...fixed, permission, collaboration } },
-      initial: null,
-      attendance: 'unattended',
-    }
-  }
-
   return {
     sessions: {
       async definition({ tenant: text, agent }) {
@@ -161,12 +210,19 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
           ? UNAVAILABLE
           : { kind: 'read', value: resolved !== undefined }
       },
+      async selectable({ tenant: text, drb }) {
+        const tenant = legal(text)
+        if (tenant === undefined) return { kind: 'read', value: `no DRB ${drb} is found` }
+        const chosen = await drbChoiceOf(ctx, system, tenant, drb)
+        if (chosen.kind === 'unavailable') return UNAVAILABLE
+        return { kind: 'read', value: chosen.kind === 'refused' ? chosen.reason : null }
+      },
       async create(input) {
         const tenant = legal(input.tenant)
         if (tenant === undefined)
           return { kind: 'refused', recoverable: false, reason: 'not-a-tenant' }
         const service = intake()
-        const creation = await creationOf(tenant, input.creation)
+        const creation = await creationOf(ctx, system, tenant, input)
         if ('kind' in creation) return creation
         if (service === undefined) return UNKNOWN
         const request = {

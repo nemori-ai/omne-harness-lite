@@ -3,7 +3,6 @@ import {
   decodeExecutionAttachmentId,
   decodeExecutionRevision,
   decodeInputBatchId,
-  type AgentCheckpoint,
   type AgentExecutionId,
   type AgentOperationId,
   type DurableEvidence,
@@ -52,35 +51,26 @@ export function semanticKey(method: string, input: object): string {
   return `${method}:sha256:${createHash('sha256').update(canonical(rest)).digest('hex')}`
 }
 
-// Two checkpoints are the same when every member is: the form of a kept member is not written again.
-export function sameCheckpoint(left: AgentCheckpoint, right: AgentCheckpoint): boolean {
-  const shaped = (checkpoint: AgentCheckpoint): Readonly<Record<string, unknown>> => ({
-    ...checkpoint,
-    adoptedRequest: checkpoint.adoptedRequest ?? null,
+const withoutInstance = (value: object): object =>
+  Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'instance'))
+
+// A repeated loop open chose its instance afresh: it is the original open all the same, whichever
+// instance asks again, the one its inputs were admitted under included (Agent SPEC 109).
+export function openLoopKey(
+  input: Readonly<{ runtime: object; adoption: object; originals: readonly object[] }>,
+): string {
+  const originals = input.originals.map(original => {
+    const { outcome } = original as { outcome?: { origin?: object | null } }
+    const origin = outcome?.origin
+    return typeof origin === 'object' && origin !== null
+      ? { ...original, outcome: { ...outcome, origin: withoutInstance(origin) } }
+      : original
   })
-  const one = shaped(left)
-  const other = shaped(right)
-  for (const name of new Set([...Object.keys(one), ...Object.keys(other)]))
-    if (canonical(one[name]) !== canonical(other[name])) return false
-  return true
-}
-
-export function openKey(input: Readonly<{ runtime: object }>): string {
-  const runtime = Object.fromEntries(
-    Object.entries(input.runtime).filter(([key]) => key !== 'instance'),
-  )
-  return semanticKey('open', { ...input, runtime })
-}
-
-// A repeated loop open chose its instance, start time and seed afresh: it is the original open all the same.
-export function openLoopKey(input: Readonly<{ runtime: object; adoption: object }>): string {
-  const runtime = Object.fromEntries(
-    Object.entries(input.runtime).filter(([key]) => key !== 'instance'),
-  )
-  const adoption = Object.fromEntries(
-    Object.entries(input.adoption).filter(([key]) => key !== 'startedAt' && key !== 'seed'),
-  )
-  return semanticKey('openLoop', { ...input, runtime, adoption })
+  return semanticKey('openLoop', {
+    ...input,
+    runtime: withoutInstance(input.runtime),
+    originals,
+  })
 }
 
 function minted<T>(decoded: Outcome<T, unknown>, text: string): T {
@@ -175,4 +165,18 @@ export const latestAttachment = (execution: MemoryExecution): Attachment | undef
 export function activeAttachment(execution: MemoryExecution): Attachment | undefined {
   const latest = execution.attachments.at(-1)
   return latest?.status === 'active' ? latest : undefined
+}
+
+export function exactDataFields(value: unknown, fields: readonly string[]): boolean {
+  if (typeof value !== 'object' || value === null) return false
+  const prototype = Object.getPrototypeOf(value)
+  if (prototype !== Object.prototype && prototype !== null) return false
+  const keys = Reflect.ownKeys(value)
+  return (
+    keys.length === fields.length &&
+    fields.every(field => {
+      const descriptor = Object.getOwnPropertyDescriptor(value, field)
+      return descriptor !== undefined && 'value' in descriptor
+    })
+  )
 }

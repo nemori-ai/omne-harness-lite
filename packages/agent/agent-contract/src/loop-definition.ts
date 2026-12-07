@@ -1,14 +1,20 @@
 import { type CategoryDisplay, type JsonValue, type JudgeContext } from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { checkJsonSchema } from './check.ts'
+import { checkJsonSchema, RUNTIME_DATA_LIMITS } from './check.ts'
 import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
+import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
+import { loopGraphGuide } from './loop-authoring.ts'
+import { parseLoopGraph } from './loop-check.ts'
+import { loopCalls, type LoopGraph, type LoopGraphProblem, type LoopRegion } from './loop-graph.ts'
+import { LOOP_NAME, LOOP_NAME_TEXT, OFFICIAL_LOOP_NAME } from './loop-name.ts'
+import type { LoopData } from './loop-record.ts'
 
 export const LOOP_FILE = 'LOOP.md'
-export const LOOP_SCRIPT = 'loop.ts'
+export const LOOP_GRAPH_FILE = 'loop.json'
 
-export const LOOP_POINT_ALLOWS = ['rewrite', 'veto', 'ask'] as const
+export const LOOP_POINT_ALLOWS = ['rewrite', 'inject', 'veto', 'ask'] as const
 export type LoopPointAllow = (typeof LOOP_POINT_ALLOWS)[number]
 
 export type LoopPointDeclaration = Readonly<{
@@ -23,7 +29,7 @@ export type LoopDefinition = Readonly<{
   name: string
   summary: string
   description: string
-  source: string
+  graph: LoopData
   points: readonly LoopPointDeclaration[]
 }>
 
@@ -32,34 +38,32 @@ export type LoopDefinitionRefusal =
   | 'name-mismatch'
   | 'invalid-summary'
   | 'invalid-description'
-  | 'invalid-source'
+  | 'invalid-graph'
   | 'invalid-points'
   | 'unknown-field'
 
 export type LoopDefinitionProblem = Readonly<{ code: LoopDefinitionRefusal; reason: string }>
 
-const BODY_KEYS = ['name', 'summary', 'description', 'source', 'points', 'manifest']
+const BODY_KEYS = ['name', 'summary', 'description', 'graph', 'points', 'manifest']
 const POINT_KEYS = ['name', 'side', 'shape', 'allows', 'rewritable']
-const LOOP_NAME_TEXT = '[A-Za-z][A-Za-z0-9_-]{0,63}'
 const POINT_NAME_TEXT = '[a-z][a-z0-9_]{0,63}'
-const LOOP_NAME = new RegExp(`^${LOOP_NAME_TEXT}$`, 'u')
 const POINT_NAME = new RegExp(`^${POINT_NAME_TEXT}$`, 'u')
 /** <loop>.<point>, by the rules of both names. */
 export const LOOP_POINT_POSITION = new RegExp(`^${LOOP_NAME_TEXT}\\.${POINT_NAME_TEXT}$`, 'u')
 const MAX_POINTS = 32
-const RESERVED_NAME = 'default'
+export { OFFICIAL_LOOP_NAME }
 
 type Plain = Readonly<Record<string, unknown>>
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>
 
-const isPlain = (value: unknown): value is Plain =>
+export const isPlain = (value: unknown): value is Plain =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const problem = (code: LoopDefinitionRefusal, reason: string): Decoded<never> =>
   fail({ code, reason })
-const unread = (value: Plain, known: readonly string[]) =>
+export const unread = (value: Plain, known: readonly string[]) =>
   Object.keys(value).find(key => !known.includes(key))
 
-function freezeDeep<T>(value: T): T {
+export function freezeDeep<T>(value: T): T {
   if (typeof value === 'object' && value !== null) {
     for (const child of Object.values(value)) freezeDeep(child)
     Object.freeze(value)
@@ -177,10 +181,10 @@ function nameOf(value: unknown, context?: JudgeContext): Decoded<string> {
       'invalid-name',
       `name ${JSON.stringify(value)} is not letters, digits, - and _ starting with a letter; the points of the loop are written <name>.<point>`,
     )
-  if (value === RESERVED_NAME)
+  if (value === OFFICIAL_LOOP_NAME)
     return problem(
       'invalid-name',
-      `name ${RESERVED_NAME} is the word /loop uses to go back to the current loop; name the loop otherwise`,
+      `name ${OFFICIAL_LOOP_NAME} is the official loop's; name the loop otherwise`,
     )
   return context?.capabilityName === undefined || value === context.capabilityName
     ? succeed(value)
@@ -201,14 +205,45 @@ function descriptionOf(value: unknown): Decoded<string> {
     : problem('invalid-description', 'the description is not text')
 }
 
-function sourceOf(value: unknown): Decoded<string> {
-  return typeof value === 'string' && value.trim() !== ''
-    ? succeed(value)
-    : problem('invalid-source', `${LOOP_SCRIPT} is empty`)
+function pointProblem(region: LoopRegion, points: readonly LoopPointDeclaration[]): string | null {
+  for (const [name, node] of loopCalls(region)) {
+    if (node.entry !== 'extend') continue
+    const { point, side } = node.request
+    const asked = point?.form === 'literal' ? point.value : null
+    const declared = points.find(each => each.name === asked)
+    const named = points.length === 0 ? 'none' : points.map(each => each.name).join(', ')
+    if (declared === undefined)
+      return `${name}: the point "${String(asked)}" is not declared (declared: ${named})`
+    const at = side?.form === 'literal' ? side.value : null
+    if (declared.side !== at)
+      return `${name}: the definition declares the point "${declared.name}" as ${declared.side}, not ${String(at)}`
+  }
+  return null
+}
+
+export const loopGraphProblemText = ({ node, exit, reason }: LoopGraphProblem): string =>
+  [node, exit, reason].filter(part => part !== null).join(': ')
+
+/** Why a loop graph does not pass its check with these points declared beside it; the graph when it passes. */
+export function checkLoopGraph(
+  value: unknown,
+  points: readonly LoopPointDeclaration[],
+): Outcome<LoopData, string> {
+  const parsed = parseLoopGraph(value, LOOP_DEFINITION_CATALOG)
+  if (!('ok' in parsed)) return fail(parsed.failure.map(loopGraphProblemText).join('; '))
+  const graph: LoopGraph = parsed.ok
+  const unheld = pointProblem(graph, points)
+  return unheld === null ? succeed(value as LoopData) : fail(unheld)
+}
+
+function graphOf(value: unknown, points: readonly LoopPointDeclaration[]): Decoded<LoopData> {
+  const checked = checkLoopGraph(value, points)
+  if ('ok' in checked) return checked
+  return problem('invalid-graph', `${LOOP_GRAPH_FILE}: ${checked.failure}`)
 }
 
 /** A body as plain data: a JSON tree read here or kept in storage; anything else is none. */
-function plainOf(body: unknown): Plain | undefined {
+export function plainOf(body: unknown): Plain | undefined {
   try {
     const plain: unknown = JSON.parse(writeJsonText(body as JsonValue))
     return isPlain(plain) ? plain : undefined
@@ -230,7 +265,12 @@ export async function pointObjectProblem(
   object: unknown,
 ): Promise<string | null> {
   if (!isPlain(object)) return 'the object is not a JSON object'
-  const checked = await checkJsonSchema(`agent.loop-point.${point.name}`, point.shape, object)
+  const checked = await checkJsonSchema(
+    `agent.loop-point.${point.name}`,
+    point.shape,
+    object,
+    RUNTIME_DATA_LIMITS,
+  )
   switch (checked.kind) {
     case 'valid':
       return null
@@ -258,16 +298,16 @@ export function decodeLoopDefinition(
   if (!('ok' in summary)) return summary
   const description = descriptionOf(plain['description'])
   if (!('ok' in description)) return description
-  const source = sourceOf(plain['source'])
-  if (!('ok' in source)) return source
   const points = pointsOf(plain['points'])
   if (!('ok' in points)) return points
+  const graph = graphOf(plain['graph'], points.ok)
+  if (!('ok' in graph)) return graph
   return succeed(
     freezeDeep({
       name: name.ok,
       summary: summary.ok,
       description: description.ok,
-      source: source.ok,
+      graph: graph.ok,
       points: points.ok,
     }),
   )
@@ -275,26 +315,32 @@ export function decodeLoopDefinition(
 
 export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '环定义',
-  summary: '一种推进方式：一段脚本决定一轮里先做什么、后做什么，可以声明别人能挂拓展件的点。',
-  creation: `一个目录，根下 ${LOOP_FILE} 与 ${LOOP_SCRIPT}：${LOOP_FILE} 的头部写名字、说明与点，${LOOP_SCRIPT} 是脚本。`,
+  summary: '一种推进方式：一张图决定一轮里先做什么、后做什么，可以声明别人能挂拓展件的点。',
+  creation: `一个目录，根下 ${LOOP_FILE} 与 ${LOOP_GRAPH_FILE}：${LOOP_FILE} 的头部写名字、说明与点，${LOOP_GRAPH_FILE} 是环图。`,
   authoring: [
-    `A loop definition is a directory with ${LOOP_FILE} and ${LOOP_SCRIPT}. ${LOOP_FILE}, whole and minimal:`,
+    `A loop definition is a directory with ${LOOP_FILE} and ${LOOP_GRAPH_FILE}. ${LOOP_FILE}, whole and minimal:`,
     '---',
     'name: careful',
     'summary: Asks the model, and lets a review point stop a reply before it is given.',
     'points:',
     '  - { name: review, side: before, shape: { type: object, properties: { text: { type: string } } }, allows: [veto] }',
     '---',
-    `and ${LOOP_SCRIPT} beside it:`,
-    'await take()',
-    'for (;;) {',
-    '  const reply = await model()',
-    '  if (reply.actions.length > 0) { await Promise.all(reply.actions.map(act)); continue }',
-    "  const review = await extend({ point: 'review', object: { text: reply.text } })",
-    '  if (!review.veto) return finish(reply.text)',
-    '}',
-    `${LOOP_SCRIPT} decides what the run does next: take() takes the waiting input, model() asks the model with the conversation so far, act(action) runs an action the model asked for, tool({ name, arguments }) calls a tool for the script alone, extend({ point, object }) passes a declared point and answers { object } as the members left it or { veto: reason }, finish(reply) and fail(reason) end the run. Each answers once and is kept, so the script runs again from the top with the same answers: it reads no clock, no random number, no file and no network.`,
-    'A point is {name, side: before|after, shape, allows?, rewritable?}. shape is the JSON Schema of the object extend gives; allows lists what an extension there may do beyond looking: rewrite (the fields in rewritable), veto (before only) and ask. Extensions are put on a point as <loop>.<point>.',
-    'Published, a session takes it with /loop <name> or with Loops use; the run after that goes by it.',
+    `and ${LOOP_GRAPH_FILE} beside it, the graph:`,
+    '{ "start": "take", "vars": { "reply": null }, "nodes": {',
+    '  "take": { "kind": "take", "exits": { "taken": { "to": "model" } } },',
+    '  "model": { "kind": "model", "exits": {',
+    '    "reply": [ { "when": "size(answer.actions) > 0", "set": { "reply": "answer" }, "to": "act" },',
+    '               { "set": { "reply": "answer" }, "to": "review" } ],',
+    '    "interrupted": { "to": "end" }, "no_reply": { "to": "end" }, "not_taken": { "to": "end" },',
+    '    "rejected": { "to": "model", "back": "budget" }, "lost": { "to": "model", "back": "budget" },',
+    '    "needs_compaction": { "to": "end" }, "blocked": { "to": "end" } } },',
+    '  "act": { "kind": "act", "actions": "reply.actions.map(action, action.id)",',
+    '    "exits": { "done": { "to": "model", "back": "budget" } } },',
+    '  "review": { "kind": "extend", "point": "review", "side": "before", "object": "{\\"text\\": reply.text}",',
+    '    "exits": { "passed": { "to": "end" }, "vetoed": { "to": "model", "back": "budget" } } },',
+    '  "end": { "kind": "finish", "exits": { "vetoed": { "to": "model", "back": "budget" } } } } }',
+    ...loopGraphGuide(LOOP_DEFINITION_CATALOG),
+    'A point is {name, side: before|after, shape, allows?, rewritable?}. shape is the JSON Schema of the object extend gives; allows lists what an extension there may do (rewrite, inject, veto, ask) and rewritable the paths a rewrite may change.',
+    'Publishing checks the whole graph and refuses it with every node and exit that is wrong. Published, a session takes it with /loop <name> or with Loops use; the run after that goes by it.',
   ].join('\n'),
 })

@@ -16,7 +16,7 @@ import type {
 import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonical } from './canonical.ts'
-import { AGENT_OWNER, positionExecution } from './loop/identities.ts'
+import { AGENT_OWNER, positionExecution } from './identities.ts'
 import { receptionOperation } from './receiving.ts'
 
 export type AgentCustodyQuestion<P> = Readonly<{

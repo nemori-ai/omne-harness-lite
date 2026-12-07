@@ -10,9 +10,13 @@ import {
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   PLUGIN_CATEGORY,
+  memberItemId,
+  memberSettingItems,
+  placedData,
   pluginBodyContract,
   pluginCategoryDisplay,
   pluginPluginsPoint,
+  skinBodyContract,
 } from '@omne-harness/plugin-host-local'
 
 const encoder = new TextEncoder()
@@ -194,7 +198,14 @@ describe('inspecting a package', () => {
 
   it('rejects a package without a manifest', async () => {
     const { answer } = await inspect({ 'main.js': '' })
-    expect(answer).toEqual(rejected('the package has no plugin.json'))
+    expect(answer).toEqual(rejected('manifest-missing: the package has no plugin.json'))
+  })
+
+  it('rejects a manifest that is not JSON with a code, naming the file and the line it broke on', async () => {
+    const broken = '{\n  "schema": 1,\n  "name": "tidy"\n  "summary": "x"\n}\n'
+    expect((await inspect({ 'plugin.json': broken })).answer).toEqual(
+      rejected('not-json: plugin.json line 4'),
+    )
   })
 
   it('rejects a manifest that cannot be read, with what is wrong with it', async () => {
@@ -299,6 +310,31 @@ describe('inspecting a package', () => {
   })
 })
 
+describe('what a body puts at a point as data', () => {
+  it('reads the data members of the server side at one point, as the manifest wrote them, with the name', async () => {
+    const { answer } = await inspect({
+      'plugin.json': manifest({
+        server: [
+          { point: 'media.converters', key: 'pdf', data: { kind: 'pdf' } },
+          { point: 'mcp.endpoints', key: 'docs', data: { name: 'docs' } },
+          { point: 'notes.makers', key: 'zip', module: 'zip.js', export: 'make' },
+        ],
+      }),
+      'zip.js': 'export const make = () => ({})',
+    })
+    if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
+    expect(placedData(answer.ok, 'media.converters')).toEqual({
+      name: 'tidy',
+      items: [{ key: 'pdf', data: { kind: 'pdf' } }],
+    })
+    expect(placedData(answer.ok, 'nowhere')).toEqual({ name: 'tidy', items: [] })
+    const client = await inspect({ 'plugin.json': manifest({ client: [TOKENS] }) })
+    if (!('ok' in client.answer)) throw new Error(JSON.stringify(client.answer))
+    expect(placedData(client.answer.ok, 'media.converters')).toEqual({ name: 'tidy', items: [] })
+    expect(placedData({ kind: 'string', value: 'x' }, 'media.converters')).toBeUndefined()
+  })
+})
+
 describe('judging a body', () => {
   async function bodyOf(name = 'tidy'): Promise<JsonValue> {
     const { answer } = await inspect({ 'plugin.json': manifest({ client: [TOKENS] }, name) })
@@ -316,7 +352,7 @@ describe('judging a body', () => {
     const { contract } = world()
     expect(contract.judge(await bodyOf(), { capabilityName: 'other' })).toEqual({
       ok: false,
-      rejected: 'the manifest names tidy; it is published as other',
+      rejected: 'name-mismatch: the manifest names tidy; it is published as other',
     })
   })
 
@@ -328,10 +364,264 @@ describe('judging a body', () => {
     },
   )
 
+  it('sums a body up with the name and summary its manifest writes (UR-0598)', async () => {
+    const { contract } = world()
+    expect(await contract.summarize?.(await bodyOf())).toEqual({
+      title: 'tidy',
+      description: 'Keeps things tidy.',
+      facts: [],
+    })
+  })
+
   it('declares nothing and refers to nothing', async () => {
     const { contract } = world()
     const body = await bodyOf()
     expect(contract.deriveDeclarations(body)).toEqual({ entries: [] })
     expect(contract.references(body)).toEqual([])
+  })
+})
+
+describe('the settings of a plugin', () => {
+  const TOKEN = { name: 'token', title: 'API token', header: 'authorization', format: 'Bearer {}' }
+  const KEY = { name: 'key', title: 'Key of the feed', header: 'x-api-key', format: '{}' }
+  async function settingsOf(outbound: unknown) {
+    const { contract } = world()
+    const text = JSON.stringify({
+      schema: 1,
+      name: 'feeds',
+      summary: 'Reads feeds.',
+      server: { members: [], ...(outbound !== undefined && { outbound }) },
+    })
+    const answer = await contract.layout!.inspect(packageOf({ 'plugin.json': text }))
+    if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
+    return contract.settings?.(answer.ok)
+  }
+  const item = (id: string, title: string, header: string) => ({
+    id,
+    groupId: 'credentials',
+    category: 'placement-identity',
+    presentation: {
+      title,
+      description: `这份 plugin 向外发请求时带的凭据，放进请求头 ${header}。`,
+      impact: '下一次请求带上新值；没有设时带这份凭据的请求被拒。',
+      clear: '这一层不再提供这份凭据。',
+      adoption: 'next-read',
+    },
+    valueSchema: { type: 'string', minLength: 1 },
+    default: { kind: 'absent' },
+    merge: 'override',
+    sensitivity: 'secret',
+  })
+
+  it('are one secret item for each credential the manifest declares to reach out with', async () => {
+    const content = {
+      providerId: 'plugin.outbound',
+      definitionId: 'feeds',
+      groups: [
+        {
+          id: 'credentials',
+          parentId: null,
+          title: '凭据',
+          description: 'plugin feeds 向外发请求时由宿主放进请求头的凭据。',
+          order: 0,
+        },
+      ],
+      items: [
+        item('token', 'API token', 'authorization'),
+        item('key', 'Key of the feed', 'x-api-key'),
+      ],
+    }
+    const version = digestBytes(encoder.encode(JSON.stringify(content)))
+    expect(await settingsOf({ hosts: ['x.io'], credentials: [TOKEN, KEY] })).toEqual({
+      ...content,
+      version,
+    })
+  })
+
+  it('take in what the category of a data member keeps secret for it, under the member, and hand out every item of the member for whoever governs it', async () => {
+    const { categories, contract } = world()
+    const settingItem = (id: string, more: object) => ({
+      id,
+      groupId: 'own',
+      category: 'placement-identity',
+      presentation: { title: id, description: 'd', impact: 'i', clear: 'c', adoption: 'next-read' },
+      valueSchema: { type: 'string' },
+      default: { kind: 'absent' },
+      merge: 'override',
+      sensitivity: 'ordinary',
+      ...more,
+    })
+    const asked: unknown[] = []
+    categories.contribute({
+      point: 'x.endpoints',
+      display: { title: 't', summary: 's' },
+      contract: {
+        ...base('endpoint'),
+        judge: () => ({ ok: true }),
+        settings: (body, context) => {
+          asked.push(context)
+          const keyed = field(body, 'auth')?.kind === 'string'
+          return {
+            providerId: 'x',
+            definitionId: 'y',
+            version: 'v',
+            groups: [],
+            items: [
+              settingItem('target', {}),
+              ...(keyed ? [settingItem('credential', { sensitivity: 'secret' })] : []),
+              settingItem('invoke', { category: 'governance' }),
+            ],
+          } as never
+        },
+      },
+    })
+    const member = (key: string, data: object) => ({ point: 'x.endpoints', key, data })
+    const text = JSON.stringify({
+      schema: 1,
+      name: 'platform',
+      summary: 'A platform.',
+      server: {
+        members: [
+          member('mail', { auth: 'static' }),
+          member('docs', {}),
+          { point: 'media.converters', key: 'plain', data: { kind: 'text' } },
+        ],
+        outbound: { hosts: ['x.io'], credentials: [TOKEN] },
+      },
+    })
+    const answer = await contract.layout!.inspect(packageOf({ 'plugin.json': text }))
+    if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
+    const all = await memberSettingItems(categories, answer.ok)
+    expect(all.map(each => [each.category, each.key, each.item.id])).toEqual([
+      ['endpoint', 'mail', 'target'],
+      ['endpoint', 'mail', 'credential'],
+      ['endpoint', 'mail', 'invoke'],
+      ['endpoint', 'docs', 'target'],
+      ['endpoint', 'docs', 'invoke'],
+    ])
+    expect(asked).toEqual([{ capabilityName: 'mail' }, { capabilityName: 'docs' }])
+    const settings = await contract.settings?.(answer.ok)
+    expect(settings?.groups.map(group => [group.id, group.title, group.order])).toEqual([
+      ['credentials', '凭据', 0],
+      ['endpoint:mail', 'mail', 1],
+    ])
+    expect(
+      settings?.items.map(each => [
+        each.id,
+        each.groupId,
+        each.presentation.title,
+        each.sensitivity,
+      ]),
+    ).toEqual([
+      ['token', 'credentials', 'API token', 'secret'],
+      ['endpoint-mail-credential', 'endpoint:mail', 'mail：credential', 'secret'],
+    ])
+    expect(memberItemId('endpoint', 'mail', 'credential')).toBe('endpoint-mail-credential')
+    // A key a gate id cannot hold is stood for by a digest of it: the same each time, the category and the item still readable.
+    const odd = memberItemId('endpoint', 'Team_Mail', 'invoke')
+    expect(odd).toMatch(/^endpoint-x[0-9a-f]{32}-invoke$/u)
+    expect(memberItemId('endpoint', 'Team_Mail', 'invoke')).toBe(odd)
+    expect(memberItemId('endpoint', 'Team_Mail', 'credential')).toBe(
+      odd.replace(/invoke$/u, 'credential'),
+    )
+    expect(memberItemId('endpoint', 'team_mail', 'invoke')).not.toBe(odd)
+    expect(memberItemId('mcp', 'x'.repeat(40), 'invoke')).toMatch(/^mcp-x[0-9a-f]{32}-invoke$/u)
+    expect(memberItemId('mcp', '-mail', 'invoke')).toMatch(/^mcp-x[0-9a-f]{32}-invoke$/u)
+  })
+
+  it('ask a category only for a data member on the server, and take nothing where no category stands at the point, it is unusable, it declares no settings, or it declares none for this member', async () => {
+    const { contract } = world()
+    const text = manifest({ server: [CONVERTER, SKILL], client: [TOKENS] }, 'platform')
+    const files = { 'plugin.json': text, 'skills/tidy-up/SKILL.md': '# tidy' }
+    const answer = await contract.layout!.inspect(packageOf(files))
+    if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
+    const declared = { items: [{ id: 'a' }] }
+    const asked: string[] = []
+    type Over = Readonly<{ standing?: unknown; found?: unknown }>
+    const view = (over: Over) =>
+      ({
+        atPoint: (point: string) => (asked.push(`at ${point}`), over.standing),
+        lookup: (category: string) => (asked.push(`lookup ${category}`), over.found),
+      }) as never
+    const standing = { category: 'fake' }
+    const settings = (given: unknown) => ({ settings: () => given })
+    const of = async (over: Over) =>
+      (await memberSettingItems(view(over), answer.ok)).map(each => [
+        each.category,
+        each.key,
+        each.item.id,
+      ])
+    expect(await of({ standing, found: settings(declared) })).toEqual([['fake', 'pdf', 'a']])
+    expect(asked).toEqual(['at media.converters', 'lookup fake'])
+    asked.length = 0
+    expect(await of({ found: settings(declared) })).toEqual([])
+    const unusable = { category: '', unusable: 'conflict', detail: 'two say it' }
+    expect(await of({ standing: unusable, found: settings(declared) })).toEqual([])
+    expect(asked).toEqual(['at media.converters', 'at media.converters'])
+    expect(await of({ standing })).toEqual([])
+    expect(await of({ standing, found: {} })).toEqual([])
+    expect(await of({ standing, found: settings(null) })).toEqual([])
+    await expect(
+      memberSettingItems(view({ standing }), { kind: 'object', entries: [] }),
+    ).rejects.toThrow()
+  })
+
+  it('are the secrets of the members alone when the plugin reaches out with no credential: one group for each member, said to be what that member needs', async () => {
+    const { categories, contract } = world()
+    categories.contribute({
+      point: 'x.endpoints',
+      display: { title: 't', summary: 's' },
+      contract: {
+        ...base('endpoint'),
+        judge: () => ({ ok: true }),
+        settings: () =>
+          ({
+            providerId: 'x',
+            definitionId: 'y',
+            version: 'v',
+            groups: [],
+            items: [
+              {
+                id: 'credential',
+                groupId: 'own',
+                presentation: { title: '凭据' },
+                sensitivity: 'secret',
+              },
+            ],
+          }) as never,
+      },
+    })
+    const member = (key: string) => ({ point: 'x.endpoints', key, data: {} })
+    const text = manifest({ server: [member('mail'), member('docs')] }, 'platform')
+    const answer = await contract.layout!.inspect(packageOf({ 'plugin.json': text }))
+    if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
+    const settings = await contract.settings?.(answer.ok)
+    expect(settings?.groups).toEqual([
+      {
+        id: 'endpoint:mail',
+        parentId: null,
+        title: 'mail',
+        description: '这份 plugin 带来的 mail（endpoint）要的秘密。',
+        order: 1,
+      },
+      {
+        id: 'endpoint:docs',
+        parentId: null,
+        title: 'docs',
+        description: '这份 plugin 带来的 docs（endpoint）要的秘密。',
+        order: 2,
+      },
+    ])
+    expect(settings?.items.map(each => [each.id, each.groupId, each.presentation.title])).toEqual([
+      ['endpoint-mail-credential', 'endpoint:mail', 'mail：凭据'],
+      ['endpoint-docs-credential', 'endpoint:docs', 'docs：凭据'],
+    ])
+  })
+
+  it('are none without a credential, and a skin declares none', async () => {
+    expect(await settingsOf(undefined)).toBeNull()
+    expect(await settingsOf({ hosts: ['x.io'] })).toBeNull()
+    expect(await settingsOf({ hosts: ['x.io'], credentials: [] })).toBeNull()
+    expect(skinBodyContract(createCategoryPoint()).settings).toBeUndefined()
   })
 })

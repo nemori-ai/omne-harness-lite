@@ -74,7 +74,7 @@ it('附着位置的名字是 session.composer-attachments，交回附件的口�
   expect(sessionComposerIntakeKey).toBe('session.composer-intake')
 })
 
-it('放进来的项画在输入框的表单里，收到会话标识、草稿标识与当前租户', async () => {
+it('放进来的项画在输入框的表单里、字段下面那一行的左边，与发送钮同一行，收到会话标识、草稿标识与当前租户', async () => {
   const { seen } = await opened()
   const item = screen.getByTestId('pictures')
   expect(item.closest('form')).toBe(
@@ -82,6 +82,9 @@ it('放进来的项画在输入框的表单里，收到会话标识、草稿标�
   )
   expect(seen.at(-1)).toEqual({ session: 'ses_a', draft: item.textContent, scope: TENANT })
   expect(item.textContent).not.toBe('')
+  const row = item.closest('.omne-composer-actions')
+  expect(row?.contains(screen.getByRole('button', { name: '发送' }))).toBe(true)
+  expect(row?.firstElementChild?.contains(item)).toBe(true)
 })
 
 it('附件没备好时不能发送；备好之后只有附件也能发送，发出之后草稿换新', async () => {

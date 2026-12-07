@@ -11,7 +11,7 @@ export {
 } from './shell.ts'
 export { createScriptAuthor, scriptToolModule } from './script.ts'
 export { attachScriptHost, scriptHostOf, type ScriptHost, type ScriptPlace } from './script-port.ts'
-export { createSkillsAuthor, skillsToolModule } from './skills.ts'
+export { createSkillsAuthor, skillsEntryText, skillsReadHead, skillsToolModule } from './skills.ts'
 export { skillsCommandNames } from './skills-protocol.ts'
 export { attachSkillsAccess, skillsAccessOf } from './skills-port.ts'
 export type {
@@ -50,7 +50,12 @@ export type {
   BackgroundStopAnswer,
   BoundBackgroundCalls,
 } from './background-calls-port.ts'
-export { createWebAuthor, webToolModule } from './web.ts'
+export {
+  createWebAuthor,
+  webToolModule,
+  DEFAULT_WEB_SEARCH_RESULTS,
+  webSearchTarget,
+} from './web.ts'
 export { attachWebAccess, webAccessOf } from './web-port.ts'
 export type { FetchedPage, SearchHit, WebAccess, WebFailure } from './web-port.ts'
 export type {
@@ -72,3 +77,11 @@ export {
   createAskAuthor,
 } from './ask.ts'
 export type { AskArguments, AskCommand, AskCommandEntry } from './ask-protocol.ts'
+export {
+  drawToolPortrait,
+  toolDeclarationTexts,
+  toolPortrait,
+  type ToolCarrier,
+  type ToolPortraitFacts,
+  type ToolPortraitPorts,
+} from './tool-portrait.ts'

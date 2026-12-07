@@ -122,6 +122,9 @@ export interface AgentDrivePort {
           | Readonly<{ kind: 'confirmed'; receipt: DurableEvidence }>
       }>,
   ): DriveReply<DriveReceipt>
+  close(
+    input: Readonly<{ tenant: TenantId; session: SessionId }>,
+  ): DriveReply<'closing' | 'settled'>
   query(input: DriveTarget): DriveReply<'committed' | 'excluded' | 'unknown'>
   inspect(input: Omit<DriveTarget, 'operation'>): DriveReply<ExecutionStatus>
   prewarm(
@@ -184,6 +187,7 @@ export type MutationName =
   | 'removeTodo'
   | 'markTodoComplete'
   | 'accept'
+  | 'withdrawInput'
   | 'startRun'
   | 'claim'
   | 'reload'

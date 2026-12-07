@@ -1,7 +1,16 @@
-import { terminalOf, type Content, type HistoryEntry, type LiveBlock } from './content.ts'
-import { isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
+import {
+  terminalOf,
+  type Content,
+  type HistoryEntry,
+  type Kept,
+  type LiveBlock,
+} from './content.ts'
+import { deliveredFiles } from './file-preview.ts'
+import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
 
-export type ToolResultView = Readonly<{ parts: readonly Part[] }>
+export type CallOutcome = 'returned' | 'failed' | 'denied' | 'background' | 'ended' | 'cancelled'
+
+export type ToolResultView = Readonly<{ parts: readonly Part[]; outcome: CallOutcome }>
 
 export type Part =
   | Readonly<{ kind: 'text'; key: string; text: string }>
@@ -17,6 +26,7 @@ export type Part =
       state: 'complete' | 'incomplete' | 'unparsed' | 'generating'
       result: ToolResultView | null
       ended: boolean
+      reference?: string
     }>
   | Readonly<{ kind: 'tool-result'; key: string; callId: string; result: ToolResultView }>
   | Readonly<{
@@ -35,6 +45,8 @@ export type Item =
       role: 'user' | 'assistant' | 'tool'
       parts: readonly Part[]
       live: boolean
+      message?: string
+      at?: string
     }>
   | Readonly<{ kind: 'note'; key: string; label: string; parts: readonly Part[] }>
   | Readonly<{
@@ -43,6 +55,7 @@ export type Item =
       label: string
       failedRun: string | null
       run?: string
+      failures?: number
     }>
   | Readonly<{ kind: 'unknown'; key: string; entryKind: string }>
 
@@ -52,18 +65,13 @@ type PartFrom = (block: Block, key: string, kind: string, message: string | null
 /** Where a block that is not words stands: its message, its own id, and the block as read. */
 export type BlockSource = Readonly<{ message: string; block: string; content: Plain }>
 
-function mediaTypeOf(block: Block): string | undefined {
-  const ref = block['ref']
-  return textOf(block['mediaType']) ?? (isRecord(ref) ? textOf(ref['mediaType']) : undefined)
-}
-
 const media: PartFrom = (block, key, kind, message) => {
   const id = textOf(block['id'])
   return {
     kind: 'media',
     key,
     media: kind,
-    detail: textOf(block['transcript']) ?? mediaTypeOf(block) ?? '',
+    detail: textOf(block['transcript']) ?? '',
     source: message === null || id === undefined ? null : { message, block: id, content: block },
   }
 }
@@ -116,27 +124,65 @@ function argumentsOf(value: Plain): Plain {
   return plainOfTree(value) ?? value
 }
 
+const NOTICE_OUTCOME: ReadonlyMap<string, CallOutcome> = new Map([
+  ['failed', 'failed'],
+  ['stopped', 'cancelled'],
+  ['denied', 'denied'],
+  ['placeholder', 'background'],
+  ['run-ended', 'ended'],
+  ['returned', 'returned'],
+])
+
+function noticeOf(block: Plain): CallOutcome | undefined {
+  const id = isRecord(block) && block['kind'] === 'text' ? textOf(block['id']) : undefined
+  return id === undefined ? undefined : NOTICE_OUTCOME.get(id.slice(id.lastIndexOf('/') + 1))
+}
+
+export const sentKey = (message: string): string => `sent:${message}`
+
 function messageParts({ blocks, id }: MessageRead, prefix: string): Part[] {
   const parts: Part[] = []
-  let body: Part[] | null = null
+  let result: { parts: Part[]; outcome: CallOutcome } | null = null
   blocks.forEach((block, at) => {
     const key = `${prefix}:${at}`
     if (isRecord(block) && block['kind'] === 'reasoning_state') return
+    if (
+      isRecord(block) &&
+      block['kind'] === 'file' &&
+      isRecord(block['visibility']) &&
+      block['visibility']['toHuman'] === false
+    )
+      return
     if (isRecord(block) && block['kind'] === 'tool_result') {
-      body = []
-      parts.push({
-        kind: 'tool-result',
-        key,
-        callId: textOf(block['callId']) ?? '',
-        result: { parts: body },
-      })
+      result = { parts: [], outcome: 'returned' }
+      parts.push({ kind: 'tool-result', key, callId: textOf(block['callId']) ?? '', result })
+      return
+    }
+    const notice = result === null ? undefined : noticeOf(block)
+    if (result !== null && notice !== undefined) {
+      result.outcome = notice
       return
     }
     const part = contentPart(block, key, id)
-    if (body !== null && part.kind !== 'tool-call') body.push(part)
+    if (result !== null && part.kind !== 'tool-call') result.parts.push(part)
     else parts.push(part)
   })
   return parts
+}
+
+function toolMessageParts(entry: HistoryEntry, message: MessageRead): Part[] {
+  const parts = messageParts(message, entry.entryId)
+  const files = new Set(deliveredFiles([entry]).map(file => file.source.content))
+  if (files.size === 0) return parts
+  const delivered = (part: Part): boolean =>
+    part.kind === 'media' && part.source !== null && files.has(part.source.content)
+  return parts.flatMap((part): Part[] => {
+    if (part.kind !== 'tool-result' || part.result.outcome !== 'returned') return [part]
+    const cards = part.result.parts.filter(delivered)
+    if (cards.length === 0) return [part]
+    const details = part.result.parts.filter(each => !delivered(each))
+    return [{ ...part, result: { ...part.result, parts: details } }, ...cards]
+  })
 }
 
 type MessageRead = Readonly<{ role: string; id: string | null; blocks: readonly Plain[] }>
@@ -152,9 +198,9 @@ function messageOf(entry: HistoryEntry): MessageRead | null {
   }
 }
 
-function liveParts(blocks: readonly LiveBlock[]): Part[] {
+function liveParts(blocks: readonly LiveBlock[], prefix = 'live'): Part[] {
   return blocks.flatMap((block): Part[] => {
-    const key = `live:${block.index}`
+    const key = `${prefix}:${block.index}`
     if (block.kind === 'sealed') {
       if (isRecord(block.block) && block.block['kind'] === 'reasoning_state') return []
       return [contentPart(block.block, key)]
@@ -186,19 +232,13 @@ function liveParts(blocks: readonly LiveBlock[]): Part[] {
   })
 }
 
-const TERMINAL: Readonly<Record<string, string>> = {
-  completed: '这一轮已完成',
-  failed: '这一轮失败了',
-  cancelled: '这一轮已取消',
-}
-
 function terminalMarker(entry: HistoryEntry): Item {
   const terminal = terminalOf(entry)
   const outcome = terminal?.outcome ?? ''
   return {
     kind: 'marker',
     key: entry.entryId,
-    label: TERMINAL[outcome] ?? '这一轮已结束',
+    label: outcome === 'failed' ? '这一轮失败了' : '',
     failedRun: outcome === 'failed' ? (terminal?.run ?? null) : null,
     ...(terminal?.run == null ? {} : { run: terminal.run }),
   }
@@ -206,30 +246,93 @@ function terminalMarker(entry: HistoryEntry): Item {
 
 type Walk = {
   readonly results: Map<string, ToolResultView>
+  readonly calls: Map<string, Part>
+  readonly references: Map<string, string>
   readonly toolParts: Map<string, Part[]>
   readonly callIds: Set<string>
   readonly endedCalls: Set<string>
   readonly openCalls: string[]
+  readonly taken: Set<string>
+  readonly accepted: Map<string, string>
+  readonly drawn: Set<string>
+  readonly inLine: Set<string>
+  readonly reminders: Map<string, HistoryEntry>
+  readonly takenReminders: Set<string>
+  runOpen: boolean
+}
+
+const idOf = (message: MessageRead | null): string | null => message?.id ?? null
+
+type Closed = { readonly revision: string; readonly result: { outcome: CallOutcome } }
+
+function settleClosed(entries: readonly HistoryEntry[], closed: readonly Closed[]): void {
+  const cancelled = new Set(
+    entries.flatMap(entry => (terminalOf(entry)?.outcome === 'cancelled' ? [entry.revision] : [])),
+  )
+  for (const { revision, result } of closed)
+    if (cancelled.has(revision)) result.outcome = 'cancelled'
 }
 
 function walkOf(entries: readonly HistoryEntry[]): Walk {
   const walk: Walk = {
     results: new Map(),
+    calls: new Map(),
+    references: new Map(),
     toolParts: new Map(),
     callIds: new Set(),
     endedCalls: new Set(),
     openCalls: [],
+    taken: new Set(),
+    accepted: new Map(),
+    drawn: new Set(),
+    inLine: new Set(),
+    reminders: new Map(),
+    takenReminders: new Set(),
+    runOpen: false,
   }
+  const closed: Closed[] = []
+  const bound = new Map<string, string>()
+  const acted = new Map<string, string>()
   for (const entry of entries) {
-    const message = entry.kind === 'message.tool' ? messageOf(entry) : null
-    if (message === null) continue
-    const parts = messageParts(message, entry.entryId)
-    walk.toolParts.set(entry.entryId, parts)
-    for (const part of parts)
-      if (part.kind === 'tool-result' && !walk.results.has(part.callId))
-        walk.results.set(part.callId, part.result)
+    if (entry.kind === 'call.bound') noteBinding(bound, entry.payload)
+    const message = messageOf(entry)
+    noteMessage(walk, entry, message)
+    if (entry.kind !== 'message.tool' || message === null) continue
+    noteActions(acted, message)
+    noteToolMessage(walk, closed, entry, message)
+  }
+  settleClosed(entries, closed)
+  for (const [call, action] of acted) {
+    const reference = bound.get(action)
+    if (reference !== undefined) walk.references.set(call, reference)
   }
   return walk
+}
+
+function noteMessage(walk: Walk, entry: HistoryEntry, message: MessageRead | null): void {
+  const id = idOf(message)
+  if (id === null) return
+  if (entry.kind === 'message.user') walk.accepted.set(id, entry.entryId)
+  if (entry.kind === 'message.system_reminder') walk.reminders.set(id, entry)
+  if (entry.kind !== 'message.delivered') return
+  if (message?.role === 'user') walk.taken.add(id)
+  if (message?.role === 'system_reminder') walk.takenReminders.add(id)
+}
+
+function noteToolMessage(
+  walk: Walk,
+  closed: Closed[],
+  entry: HistoryEntry,
+  message: MessageRead,
+): void {
+  const parts = toolMessageParts(entry, message)
+  walk.toolParts.set(entry.entryId, parts)
+  for (const part of parts) {
+    if (part.kind !== 'tool-result') continue
+    if (part.result.outcome === 'ended')
+      closed.push({ revision: entry.revision, result: part.result as Closed['result'] })
+    if (!walk.results.has(part.callId)) walk.results.set(part.callId, part.result)
+  }
 }
 
 function linkCall(walk: Walk, part: Part): Part {
@@ -239,7 +342,52 @@ function linkCall(walk: Walk, part: Part): Part {
     walk.openCalls.push(part.callId)
   }
   const result = part.callId === null ? null : (walk.results.get(part.callId) ?? null)
-  return { ...part, result }
+  const reference = part.callId === null ? undefined : walk.references.get(part.callId)
+  const linked = { ...part, result, ...(reference === undefined ? {} : { reference }) }
+  if (part.callId !== null) walk.calls.set(part.callId, linked)
+  return linked
+}
+
+const endOf = (block: Plain): string | undefined => {
+  const id = isRecord(block) ? textOf(block['id']) : undefined
+  return id?.slice(id.lastIndexOf('/') + 1)
+}
+
+function noteBinding(bound: Map<string, string>, payload: Plain): void {
+  const registration = isRecord(payload) ? payload['registration'] : undefined
+  const binding = isRecord(registration) ? registration['binding'] : undefined
+  const producer = isRecord(binding) ? binding['producer'] : undefined
+  if (!isRecord(binding) || !isRecord(producer) || producer['kind'] !== 'tool') return
+  const action = textOf(binding['action'])
+  const reference = textOf(producer['call'])
+  if (action !== undefined && reference !== undefined) bound.set(action, reference)
+}
+
+function noteActions(acted: Map<string, string>, message: MessageRead): void {
+  for (const block of message.blocks) {
+    if (!isRecord(block) || block['kind'] !== 'tool_result') continue
+    const id = textOf(block['id'])
+    const call = textOf(block['callId'])
+    if (id?.endsWith('/result') === true && call !== undefined)
+      acted.set(call, id.slice(0, -'/result'.length))
+  }
+}
+
+function outcomeOf(message: MessageRead, prefix: string): ToolResultView {
+  const result: { parts: Part[]; outcome: CallOutcome } = { parts: [], outcome: 'returned' }
+  let ended = false
+  message.blocks.forEach((block, at) => {
+    if (!isRecord(block) || endOf(block) === 'named') return
+    if (isRecord(block['visibility']) && block['visibility']['toHuman'] === false) return
+    const notice = noticeOf(block)
+    if (notice !== undefined) {
+      if (!ended) result.outcome = notice
+      ended = true
+      return
+    }
+    result.parts.push(contentPart(block, `${prefix}:${at}`, message.id))
+  })
+  return result
 }
 
 const withResults = (walk: Walk, parts: readonly Part[]): Part[] =>
@@ -253,15 +401,52 @@ const unknownItem: ItemFrom = (_walk, entry) => ({
   entryKind: entry.kind,
 })
 
-const chatItem: ItemFrom = (walk, entry) => {
-  const message = messageOf(entry)
-  if (message === null) return unknownItem(walk, entry)
+function chatOf(walk: Walk, message: MessageRead, key: string, role: 'user' | 'assistant'): Item {
+  const id = message.id
+  const prefix = role === 'user' && id !== null ? sentKey(id) : key
   return {
     kind: 'message',
-    key: entry.entryId,
-    role: entry.kind === 'message.user' ? 'user' : 'assistant',
-    parts: withResults(walk, messageParts(message, entry.entryId)),
+    key,
+    role,
+    parts: withResults(walk, messageParts(message, prefix)),
     live: false,
+    ...(id === null ? {} : { message: id }),
+  }
+}
+
+const assistantItem: ItemFrom = (walk, entry) => {
+  const message = messageOf(entry)
+  return message === null
+    ? unknownItem(walk, entry)
+    : chatOf(walk, message, entry.entryId, 'assistant')
+}
+
+/** A person's words stand where a run took them; accepted while a run was underway, they wait in line till then. */
+const userItem: ItemFrom = (walk, entry) => {
+  const message = messageOf(entry)
+  if (message === null) return unknownItem(walk, entry)
+  const id = message.id
+  if (id !== null && walk.taken.has(id)) return null
+  if (walk.runOpen) {
+    walk.inLine.add(entry.entryId)
+    return null
+  }
+  return chatOf(walk, message, entry.entryId, 'user')
+}
+
+const deliveredItem: ItemFrom = (walk, entry) => {
+  const message = messageOf(entry)
+  const id = idOf(message)
+  if (message === null || id === null) return null
+  if (message.role === 'system_reminder') {
+    const reminder = walk.reminders.get(id)
+    return reminder === undefined ? null : outcomeItem(walk, reminder)
+  }
+  if (message.role !== 'user' || walk.drawn.has(id)) return null
+  walk.drawn.add(id)
+  return {
+    ...chatOf(walk, message, walk.accepted.get(id) ?? entry.entryId, 'user'),
+    at: entry.entryId,
   }
 }
 
@@ -281,24 +466,51 @@ const noteItem: ItemFrom = (walk, entry) => {
   return {
     kind: 'note',
     key: entry.entryId,
-    label: entry.kind === 'message.system_reminder' ? '系统提醒' : '内部工具消息',
+    label: '内部工具消息',
     parts: message === null ? [] : withResults(walk, messageParts(message, entry.entryId)),
   }
+}
+
+const BACKGROUND_OUTCOME = 'background-tool-execution'
+
+const backgroundOutcomeItem: ItemFrom = (walk, entry) => {
+  const id = idOf(messageOf(entry))
+  return id !== null && walk.takenReminders.has(id) ? null : outcomeItem(walk, entry)
+}
+
+const outcomeItem: ItemFrom = (walk, entry) => {
+  const source = isRecord(entry.payload) ? entry.payload['source'] : undefined
+  const call =
+    isRecord(source) && source['owner'] === BACKGROUND_OUTCOME
+      ? textOf(source['record'])
+      : undefined
+  const message = messageOf(entry)
+  if (call === undefined || message === null) return null
+  const found = [...walk.references].find(([, reference]) => reference === call)
+  const original = found === undefined ? undefined : walk.calls.get(found[0])
+  if (original?.kind !== 'tool-call') return null
+  const key = entry.entryId
+  const { outcome, parts } = outcomeOf(message, key)
+  const shown = parts.filter(part => part.kind === 'media')
+  const result = { outcome, parts: parts.filter(part => part.kind !== 'media') }
+  const drawn = { ...original, key: `${key}:outcome`, result, ended: true }
+  return { kind: 'message', key, role: 'tool', parts: [drawn, ...shown], live: false }
 }
 
 const markerItem =
   (label: string): ItemFrom =>
   (_walk, entry) => ({ kind: 'marker', key: entry.entryId, label, failedRun: null })
 
-/** A system command a member gave: written as the person typed it, its result in what follows. */
+/** A system command a member gave: on the person's side, as they typed it; its result in what follows. */
 const commandItem: ItemFrom = (walk, entry) => {
   const { payload } = entry
   const name = isRecord(payload) ? textOf(payload['name']) : undefined
   const args = isRecord(payload) ? (textOf(payload['args']) ?? '') : ''
   if (name === undefined) return unknownItem(walk, entry)
   const short = name.slice(name.lastIndexOf(':') + 1)
-  const label = `执行了 /${short}${args === '' ? '' : ` ${args}`}`
-  return { kind: 'marker', key: entry.entryId, label, failedRun: null }
+  const text = `/${short}${args === '' ? '' : ` ${args}`}`
+  const key = entry.entryId
+  return { kind: 'message', key, role: 'user', parts: [{ kind: 'text', key, text }], live: false }
 }
 
 /** The session froze: which resident tool lost the shape it was adopted with; the session takes no new turn after it. */
@@ -310,46 +522,86 @@ const frozenItem: ItemFrom = (walk, entry) => {
   return { kind: 'marker', key: entry.entryId, label, failedRun: null }
 }
 
-/** Why the run went on with the definition the session stood at, or why it waits: for the person, not the model. */
+/** Why the run waits for a definition it can use: for the person. A run that went on with the old one is not told. */
 const adoptionNoteItem: ItemFrom = (walk, entry) => {
   const note = isRecord(entry.payload) ? entry.payload['note'] : undefined
   const kind = isRecord(note) ? textOf(note['kind']) : undefined
   const reason = isRecord(note) ? textOf(note['reason']) : undefined
   if (reason === undefined || (kind !== 'kept' && kind !== 'waiting'))
     return unknownItem(walk, entry)
-  const label =
-    kind === 'kept'
-      ? `这一轮照原来的定义开始，新版没用上：${reason}`
-      : `还没开始这一轮，在等能用的定义：${reason}`
+  if (kind === 'kept') return null
+  const label = `还没开始这一轮，在等能用的定义：${reason}`
   return { kind: 'marker', key: entry.entryId, label, failedRun: null }
 }
 
 const terminalItem: ItemFrom = (walk, entry) => {
   for (const callId of walk.openCalls.splice(0)) walk.endedCalls.add(callId)
+  walk.runOpen = false
   return terminalMarker(entry)
 }
 
+const startedItem: ItemFrom = (walk, entry) => {
+  walk.runOpen = true
+  return { kind: 'marker', key: entry.entryId, label: '新的一轮开始', failedRun: null }
+}
+
 const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
-  ['message.user', chatItem],
-  ['message.assistant', chatItem],
+  ['message.user', userItem],
+  ['message.delivered', deliveredItem],
+  ['message.assistant', assistantItem],
   ['message.tool', toolItem],
   ['message.tool_internal', noteItem],
-  ['message.system_reminder', noteItem],
+  ['message.system_reminder', backgroundOutcomeItem],
+  ['call.bound', () => null],
+  ['run.call-recorded', () => null],
   ['message.compaction', markerItem('前面的对话已压缩')],
-  ['run.started', markerItem('新的一轮开始')],
+  ['run.started', startedItem],
   ['run.terminal', terminalItem],
   ['session.command-recorded', commandItem],
   ['session.frozen', frozenItem],
   ['session.adoption-noted', adoptionNoteItem],
 ])
 
-export function conversationItems(content: Content, runActive: boolean): readonly Item[] {
-  const walk = walkOf(content.entries)
+function keptItem(walk: Walk, kept: Kept): Item {
+  return {
+    kind: 'message',
+    key: `kept:${kept.anchor}`,
+    role: 'assistant',
+    parts: withResults(walk, liveParts(kept.blocks, `kept:${kept.anchor}`)),
+    live: false,
+  }
+}
+
+function walked(
+  entries: readonly HistoryEntry[],
+  kept: readonly Kept[] = [],
+): Readonly<{ walk: Walk; items: Item[] }> {
+  const walk = walkOf(entries)
   const items: Item[] = []
-  for (const entry of content.entries) {
+  let left = kept
+  for (const entry of entries) {
+    if (entry.kind === 'run.terminal') {
+      const before = left.filter(each => compareDecimal(each.anchor, entry.revision) < 0)
+      left = left.filter(each => !before.includes(each))
+      items.push(...before.map(each => keptItem(walk, each)))
+    }
     const item = (ENTRY_ITEM.get(entry.kind) ?? unknownItem)(walk, entry)
     if (item !== null) items.push(item)
   }
+  return { walk, items }
+}
+
+export function inLine(entries: readonly HistoryEntry[]): (position: string) => boolean {
+  const lined = walked(entries).walk.inLine
+  const users = entries.filter(entry => entry.kind === 'message.user')
+  return position => {
+    const message = users.findLast(entry => compareDecimal(entry.entryId, position) < 0)
+    return message !== undefined && lined.has(message.entryId)
+  }
+}
+
+export function conversationItems(content: Content, runActive: boolean): readonly Item[] {
+  const { walk, items } = walked(content.entries, content.kept)
   if (content.live !== null)
     items.push({
       kind: 'message',
@@ -377,14 +629,64 @@ function endCalls(item: Item, ended: ReadonlySet<string>, runActive: boolean): I
 
 type ToolCallView = Extract<Part, { kind: 'tool-call' }>
 
-/** Where a call stands: it has a result, its run ended without one, or it is still going. */
-export function toolCallState(part: ToolCallView): 'working' | 'completed' | 'no-result' {
-  if (part.result !== null) return 'completed'
+export type CallStanding = 'working' | 'no-result' | CallOutcome
+
+export function callStanding(part: ToolCallView): CallStanding {
+  if (part.result !== null) return part.result.outcome
   return part.ended ? 'no-result' : 'working'
+}
+
+type SubjectState = 'working' | 'completed' | 'failed' | 'no-result'
+
+const SUBJECT_STATE: Readonly<Record<CallStanding, SubjectState>> = {
+  working: 'working',
+  background: 'working',
+  returned: 'completed',
+  failed: 'failed',
+  denied: 'no-result',
+  ended: 'no-result',
+  cancelled: 'no-result',
+  'no-result': 'no-result',
+}
+
+export function toolCallState(part: ToolCallView): SubjectState {
+  return SUBJECT_STATE[callStanding(part)]
 }
 
 /** The words of the result of a call; null while there is none. */
 export function toolResultText(part: ToolCallView): string | null {
   if (part.result === null) return null
   return part.result.parts.flatMap(each => (each.kind === 'text' ? [each.text] : [])).join('\n')
+}
+
+type Marker = Extract<Item, { kind: 'marker' }>
+
+const failedMarker = (item: Item | undefined): item is Marker =>
+  item?.kind === 'marker' && item.failedRun !== null
+
+export function firstFrom(items: readonly Item[], entry: string): Item | undefined {
+  return items.find(item => {
+    const at = item.kind === 'message' ? (item.at ?? item.key) : item.key
+    return /^\d+$/u.test(at) && compareDecimal(at, entry) >= 0
+  })
+}
+
+export function joinFailures(items: readonly Item[]): readonly Item[] {
+  const joined: Item[] = []
+  for (const item of items) {
+    const before = joined.at(-1)
+    if (!failedMarker(item) || !failedMarker(before)) {
+      joined.push(item)
+      continue
+    }
+    const failures = (before.failures ?? 1) + 1
+    joined[joined.length - 1] = {
+      ...before,
+      label: `失败了 ${failures} 次`,
+      failedRun: item.failedRun,
+      ...(item.run === undefined ? {} : { run: item.run }),
+      failures,
+    }
+  }
+  return joined
 }

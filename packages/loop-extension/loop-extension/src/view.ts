@@ -5,7 +5,7 @@ import type {
   ExtensionPosition,
   LoopExtensionDeclaration,
   LoopPointPosition,
-  Position,
+  AgentPoint,
 } from '@omne-harness/agent-contract'
 import type { EnabledExtensionsView, EnabledMember } from '@omne-harness/loop-extension-contract'
 
@@ -101,7 +101,7 @@ function placed<Where extends ExtensionPosition>(
 /** The members of one position, in ascending order of the capability name. */
 export function membersAt(
   view: EnabledExtensionsView,
-  place: Readonly<{ position: Position; dimension: Dimension | null }>,
+  place: Readonly<{ position: AgentPoint; dimension: Dimension | null }>,
 ): readonly EnabledExtension[] {
   return placed(
     view,

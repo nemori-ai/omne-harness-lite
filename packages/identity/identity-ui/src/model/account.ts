@@ -6,7 +6,7 @@ import type { ShellLoginState } from '@omne-harness/shell-contract'
 export type AccountState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'reading' }
-  | { readonly kind: 'read'; readonly tenant: string; readonly short: string }
+  | { readonly kind: 'read'; readonly tenant: string; readonly organization: string }
   | { readonly kind: 'failed'; readonly text: string; readonly tone: 'neutral' | 'caution' }
 
 export type TenantQuery = Pick<ClientOf<IdentityProtocol>, 'query-current-tenant'>
@@ -32,8 +32,8 @@ const READING: AccountState = { kind: 'reading' }
 
 export const FAILED_TEXT = {
   denied: '登录可能已经失效，正在确认……',
-  uncertain: '没有收到可信的答复，读不到当前租户。',
-  unavailable: '读不到当前租户：服务暂时不可用。',
+  uncertain: '读不到账号：没有收到可信的答复。',
+  unavailable: '读不到账号：服务暂时不可用。',
 } as const
 
 export function tenantText(tenant: TenantId): string {
@@ -41,9 +41,6 @@ export function tenantText(tenant: TenantId): string {
   if (!text.ok) throw new TypeError('a tenant decoded from an answer did not encode')
   return text.value
 }
-
-const shorten = (text: string): string =>
-  text.length <= 14 ? text : `${text.slice(0, 8)}…${text.slice(-4)}`
 
 /** A known fact (the service is unavailable) is said in the attention tone; a result not known yet is neutral. */
 function failed(outcome: string): AccountState {
@@ -71,7 +68,7 @@ export function createAccountModel(ports: AccountPorts): AccountModel {
     if (answer.outcome !== 'succeeded') return enter(failed(answer.outcome))
     const tenant = tenantText(answer.body.tenantId)
     ports.scope.set(tenant)
-    enter({ kind: 'read', tenant, short: shorten(answer.body.tenantId.organization.text) })
+    enter({ kind: 'read', tenant, organization: answer.body.tenantId.organization.text })
   }
 
   function follow(login: ShellLoginState): void {

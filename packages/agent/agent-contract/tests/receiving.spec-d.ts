@@ -24,10 +24,12 @@ import type {
   AgentJournalEntry,
   Authority,
   CommandReceipt,
-  ExecutionSnapshot,
+  ExecutionStatusSnapshot,
   JournalEntryItem,
   JournalEntryPage,
   JournalEntryRecord,
+  LoopRecordEntry,
+  LoopRecordRead,
   ReceivedDelivery,
   ReceivedEntry,
   Reply,
@@ -39,10 +41,10 @@ describe('the receiving entries', () => {
     expectTypeOf<AgentJournalEntry['kind']>().toEqualTypeOf<'start-fence' | 'received'>()
   })
 
-  it('reuse the delivery keys of Model and Tool, one branch per kind of key; the events of a live call are not received', () => {
+  it('reuse the delivery keys of Model and Tool, one branch per kind of key; the events of a live call are received too', () => {
     type Model = Extract<ReceivedDelivery, { producer: 'model' }>
     type Tool = Extract<ReceivedDelivery, { producer: 'tool' }>
-    expectTypeOf<Model['key']>().toEqualTypeOf<Exclude<M.ModelDeliveryKey, { kind: 'live' }>>()
+    expectTypeOf<Model['key']>().toEqualTypeOf<M.ModelDeliveryKey>()
     expectTypeOf<Tool['key']>().toEqualTypeOf<T.ToolDeliveryKey>()
     expectTypeOf<Extract<Model, { key: { kind: 'result' } }>['accounts']>().toEqualTypeOf<
       readonly M.ModelAccountSnapshot[]
@@ -95,9 +97,10 @@ describe('the record input', () => {
   })
 })
 
-describe('the snapshot', () => {
-  it('carries no receiving entries: they are read through the paged and per-consumption reads', () => {
-    expectTypeOf<Extract<keyof ExecutionSnapshot, 'entries'>>().toEqualTypeOf<never>()
+describe('the execution reads', () => {
+  it('carry no receiving entries: they are read through the paged and per-consumption reads', () => {
+    expectTypeOf<Extract<keyof ExecutionStatusSnapshot, 'entries'>>().toEqualTypeOf<never>()
+    expectTypeOf<LoopRecordRead['entries'][number]>().toEqualTypeOf<LoopRecordEntry>()
     expectTypeOf<AgentJournalEntries<string>['read']>().returns.toEqualTypeOf<
       Reply<JournalEntryPage>
     >()

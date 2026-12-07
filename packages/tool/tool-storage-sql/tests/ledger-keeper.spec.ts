@@ -9,7 +9,8 @@ import {
 import { createMemoryToolLedgerStore } from '@omne-harness/tool/testing'
 import { decodeToolRevision } from '@omne-harness/tool-contract/provider'
 import { createSqlToolLedgerStore } from '../src/index.ts'
-import { keeping, LedgerKeeper } from '../src/ledger-keeper.ts'
+import { DUE_KEPT } from '../src/due-index.ts'
+import { judged, keeping, LedgerKeeper, snapshotOf } from '../src/ledger-keeper.ts'
 import { openApp, TENANT_A } from './fixtures/app.ts'
 
 function revision(text: string) {
@@ -27,8 +28,12 @@ const keyOf = (name: string) => recordKey(host(name))
 
 function scene() {
   const memory = createMemoryToolLedgerStore()
-  const trips = { read: 0, readRecord: 0, commit: 0 }
-  const raw: Pick<ToolLedgerStore, 'read' | 'readRecord' | 'commit'> = {
+  const trips = { read: 0, readRecord: 0, commit: 0, due: 0 }
+  const raw: Pick<ToolLedgerStore, 'read' | 'readRecord' | 'commit' | 'due'> = {
+    due: (tenant, now, limit) => {
+      trips.due += 1
+      return memory.due(tenant, now, limit)
+    },
     read: domain => {
       trips.read += 1
       return memory.read(domain)
@@ -72,6 +77,16 @@ function scene() {
     names,
   }
 }
+
+it('a record read at the revision of a whole snapshot leaves it whole', () => {
+  const whole = snapshotOf({ kind: 'complete', revision: revision('7'), records: [host('a')] })
+  const after = judged(
+    whole,
+    { kind: 'complete', revision: revision('7'), record: host('a') },
+    keyOf('a'),
+  )
+  expect(after.whole).toBe(true)
+})
 
 describe('reads after a whole read or a commit', () => {
   it('answer from the snapshot without a round trip', async () => {
@@ -183,31 +198,240 @@ describe('a read of one record of a domain that was never read whole', () => {
   })
 })
 
+function gated(s: ReturnType<typeof scene>) {
+  let release: () => void = () => undefined
+  let applied: () => void = () => undefined
+  const open = new Promise<void>(resolve => {
+    release = resolve
+  })
+  const done = new Promise<void>(resolve => {
+    applied = resolve
+  })
+  const raw: typeof s.raw = {
+    ...s.raw,
+    commit: async input => {
+      const answer = await s.raw.commit(input)
+      applied()
+      await open
+      return answer
+    },
+  }
+  return { raw, applied: done, release: () => release() }
+}
+
 describe('the answer "absent"', () => {
-  it('for one record is the answer of the store, not of the snapshot', async () => {
+  it('for a key a whole snapshot lacks comes from the snapshot, at its revision, as a cold read answers', async () => {
     const s = scene()
     await s.put(s.store, DOMAIN, host('a'))
     await s.names()
-    await s.put(s.raw, DOMAIN, host('late'))
-    const answer = await s.store.readRecord(DOMAIN, keyOf('late'))
-    expect(answer).toMatchObject({ kind: 'complete', record: host('late') })
+    const before = { ...s.trips }
+    const answer = await s.store.readRecord(DOMAIN, keyOf('none'))
+    expect(s.trips).toEqual(before)
+    expect(answer).toEqual(await s.memory.readRecord(DOMAIN, keyOf('none')))
   })
 
-  it('for a domain without records is the answer of the store', async () => {
+  it('for a domain without records comes from the empty whole snapshot after one read', async () => {
     const s = scene()
     expect(await s.names()).toEqual([])
-    await s.put(s.raw, DOMAIN, host('late'))
-    expect(await s.names()).toEqual([keyOf('late')])
+    const before = { ...s.trips }
+    expect(await s.store.read(DOMAIN)).toEqual(await s.memory.read(DOMAIN))
+    expect(await s.store.readRecord(DOMAIN, keyOf('none'))).toMatchObject({ record: null })
+    expect(s.trips).toEqual(before)
   })
 
-  it('confirms the snapshot when the store has the same revision: later reads make no round trip', async () => {
+  it('at revision 0 for one record makes the domain known whole and empty', async () => {
+    const s = scene()
+    expect(await s.store.readRecord(DOMAIN, keyOf('a'))).toEqual({
+      kind: 'complete',
+      revision: '0',
+      record: null,
+    })
+    const before = { ...s.trips }
+    expect(await s.store.read(DOMAIN)).toEqual({ kind: 'complete', revision: '0', records: [] })
+    expect(await s.store.readRecord(DOMAIN, keyOf('b'))).toMatchObject({ record: null })
+    await s.put(s.store, DOMAIN, host('b'))
+    expect(await s.names()).toEqual([keyOf('b')])
+    expect(await s.store.readRecord(DOMAIN, keyOf('c'))).toMatchObject({ record: null })
+    expect({ read: s.trips.read, readRecord: s.trips.readRecord }).toEqual({
+      read: before.read,
+      readRecord: before.readRecord,
+    })
+  })
+
+  it('while a commit of the domain is in flight is the answer of the store, and is not kept', async () => {
     const s = scene()
     await s.put(s.store, DOMAIN, host('a'))
     await s.names()
+    const slow = gated(s)
+    const writer = keeping(s.keeper, slow.raw)
+    const commit = s.put(writer, DOMAIN, host('late'))
+    await slow.applied
+    expect(await s.store.readRecord(DOMAIN, keyOf('late'))).toMatchObject({ record: host('late') })
+    expect(await s.store.read(DOMAIN)).toEqual(await s.memory.read(DOMAIN))
+    const asked = { ...s.trips }
+    slow.release()
+    expect((await commit).kind).toBe('committed')
+    expect(await s.names()).toEqual([keyOf('a'), keyOf('late')])
     expect(await s.store.readRecord(DOMAIN, keyOf('none'))).toMatchObject({ record: null })
+    expect({ read: s.trips.read, readRecord: s.trips.readRecord }).toEqual({
+      read: asked.read,
+      readRecord: asked.readRecord,
+    })
+  })
+
+  it('in another domain is not held back by a commit in flight', async () => {
+    const s = scene()
+    expect(await s.names(OTHER)).toEqual([])
+    await s.put(s.store, DOMAIN, host('a'))
+    const slow = gated(s)
+    const commit = s.put(keeping(s.keeper, slow.raw), DOMAIN, host('b'))
+    await slow.applied
     const before = { ...s.trips }
-    expect(await s.names()).toEqual([keyOf('a')])
+    expect(await s.store.readRecord(OTHER, keyOf('none'))).toMatchObject({ record: null })
     expect(s.trips).toEqual(before)
+    slow.release()
+    await commit
+  })
+})
+
+const at = (minute: number) => `2026-12-01T00:${String(minute).padStart(2, '0')}:00.000Z` as never
+const LAST = '9999-12-31T23:59:59.999Z' as never
+
+describe('the due read', () => {
+  async function schedule(
+    s: ReturnType<typeof scene>,
+    via: ReturnType<typeof scene>['store'],
+    domain: LedgerDomain,
+    writes: LedgerCommitInput['writes'],
+  ) {
+    const current = await s.memory.read(domain)
+    if (current.kind !== 'complete') throw new Error('fixture read failed')
+    const drop = writes.some(write => write.kind === 'drop')
+    return via.commit({
+      domain,
+      expected: current.revision,
+      revision: drop ? revision('0') : revision(`${Number(current.revision) + 1}`),
+      writes,
+    })
+  }
+
+  it('loads the index of the tenant once and folds every commit of the keeper into it, as a cold read answers', async () => {
+    const s = scene()
+    await schedule(s, s.store, DOMAIN, [{ kind: 'schedule', key: 't1', dueAt: at(5) }])
+    expect(await s.store.due(TENANT_A, LAST, 100)).toEqual(await s.memory.due(TENANT_A, LAST, 100))
+    expect(s.trips.due).toBe(1)
+    await schedule(s, s.store, OTHER, [{ kind: 'schedule', key: 't2', dueAt: at(1) }])
+    await schedule(s, s.store, DOMAIN, [
+      { kind: 'schedule', key: 't1', dueAt: at(9) },
+      { kind: 'schedule', key: 't3', dueAt: at(3) },
+    ])
+    await schedule(s, s.store, OTHER, [{ kind: 'unschedule', key: 't2' }])
+    for (const [now, limit] of [
+      [LAST, 100],
+      [at(4), 100],
+      [LAST, 1],
+      [at(0), 5],
+    ] as const)
+      expect(await s.store.due(TENANT_A, now, limit)).toEqual(
+        await s.memory.due(TENANT_A, now, limit),
+      )
+    await schedule(s, s.store, DOMAIN, [{ kind: 'drop' }])
+    expect(await s.store.due(TENANT_A, LAST, 100)).toEqual({ kind: 'complete', entries: [] })
+    expect(s.trips.due).toBe(1)
+  })
+
+  it('asks the store while a commit that changes the index is in flight, and does not keep that answer', async () => {
+    const s = scene()
+    expect(await s.store.due(TENANT_A, LAST, 100)).toEqual({ kind: 'complete', entries: [] })
+    const slow = gated(s)
+    const writer = keeping(s.keeper, slow.raw)
+    const commit = schedule(s, writer, DOMAIN, [{ kind: 'schedule', key: 't1', dueAt: at(5) }])
+    await slow.applied
+    expect(await s.store.due(TENANT_A, LAST, 100)).toEqual(await s.memory.due(TENANT_A, LAST, 100))
+    expect(s.trips.due).toBe(2)
+    slow.release()
+    expect((await commit).kind).toBe('committed')
+    expect(await s.store.due(TENANT_A, LAST, 100)).toEqual(await s.memory.due(TENANT_A, LAST, 100))
+    expect(s.trips.due).toBe(2)
+  })
+
+  it('is not held back by a commit in flight that leaves the index alone', async () => {
+    const s = scene()
+    await s.store.due(TENANT_A, LAST, 100)
+    const slow = gated(s)
+    const commit = s.put(keeping(s.keeper, slow.raw), DOMAIN, host('a'))
+    await slow.applied
+    await s.store.due(TENANT_A, LAST, 100)
+    expect(s.trips.due).toBe(1)
+    slow.release()
+    await commit
+  })
+
+  it('after a commit that changes the index answered unknown asks the store: a write that lands later is seen', async () => {
+    const s = scene()
+    await s.store.due(TENANT_A, LAST, 100)
+    s.memory.injectCommit('unknown-dropped')
+    const lost = await schedule(s, s.store, DOMAIN, [{ kind: 'schedule', key: 't1', dueAt: at(5) }])
+    expect(lost.kind).toBe('unknown')
+    expect(await s.store.due(TENANT_A, LAST, 100)).toEqual({ kind: 'complete', entries: [] })
+    await schedule(s, s.raw, DOMAIN, [{ kind: 'schedule', key: 't1', dueAt: at(5) }])
+    expect(await s.store.due(TENANT_A, LAST, 100)).toEqual(await s.memory.due(TENANT_A, LAST, 100))
+    expect(await s.store.due(TENANT_A, LAST, 100)).toMatchObject({ entries: [{ key: 't1' }] })
+  })
+
+  it('keeps an index only from a read that cannot have been cut', async () => {
+    const tripsWith = async (count: number) => {
+      const s = scene()
+      await schedule(
+        s,
+        s.raw,
+        DOMAIN,
+        Array.from({ length: count }, (_, index) => ({
+          kind: 'schedule' as const,
+          key: `t${String(index)}`,
+          dueAt: at(1),
+        })),
+      )
+      for (let round = 0; round < 2; round += 1)
+        expect(await s.store.due(TENANT_A, LAST, 3)).toEqual(await s.memory.due(TENANT_A, LAST, 3))
+      return s.trips.due
+    }
+    expect(await tripsWith(DUE_KEPT - 1)).toBe(1)
+    expect(await tripsWith(DUE_KEPT)).toBe(4)
+  })
+
+  it('folds a write into the entries of its own domain and key only', async () => {
+    const s = scene()
+    const QUEUE: LedgerDomain = { kind: 'queue', tenant: TENANT_A, key: 'kept' }
+    const key = keyOf('r')
+    await schedule(s, s.store, DOMAIN, [{ kind: 'schedule', key, dueAt: at(1) }])
+    await schedule(s, s.store, QUEUE, [
+      { kind: 'put', record: host('r') },
+      { kind: 'schedule', key, dueAt: at(2) },
+    ])
+    expect(await s.store.due(TENANT_A, LAST, 100)).toEqual(await s.memory.due(TENANT_A, LAST, 100))
+    const deleted = await schedule(s, s.store, QUEUE, [
+      { kind: 'delete', key },
+      { kind: 'schedule', key: 'later', dueAt: at(9) },
+    ])
+    expect(deleted.kind).toBe('committed')
+    await schedule(s, s.store, DOMAIN, [{ kind: 'drop' }])
+    expect(await s.store.due(TENANT_A, LAST, 100)).toEqual(await s.memory.due(TENANT_A, LAST, 100))
+    expect(await s.store.due(TENANT_A, LAST, 100)).toMatchObject({
+      entries: [{ key }, { key: 'later' }],
+    })
+    expect(s.trips.due).toBe(1)
+  })
+})
+
+describe('one domain written by its callers in different shapes', () => {
+  it('is one snapshot: a commit through one shape is seen through the other', async () => {
+    const s = scene()
+    const reordered = { key: DOMAIN.key, tenant: DOMAIN.tenant, kind: 'host' } as LedgerDomain
+    expect(await s.names(reordered)).toEqual([])
+    await s.put(s.store, DOMAIN, host('a'))
+    expect(await s.store.readRecord(reordered, keyOf('a'))).toMatchObject({ record: host('a') })
+    expect(await s.names(reordered)).toEqual([keyOf('a')])
   })
 })
 
@@ -268,6 +492,54 @@ describe('a commit answer that tells nothing', () => {
       expect(await s.store.read(DOMAIN)).toEqual(await s.memory.read(DOMAIN))
     },
   )
+
+  it('leaves the domain in doubt: a write that lands later is seen, because "absent" is asked of the store', async () => {
+    const s = scene()
+    await s.put(s.store, DOMAIN, host('a'))
+    s.memory.injectCommit('unknown-dropped')
+    expect((await s.put(s.store, DOMAIN, host('b'))).kind).toBe('unknown')
+    expect(await s.names()).toEqual([keyOf('a')])
+    await s.put(s.raw, DOMAIN, host('b'))
+    expect(await s.store.readRecord(DOMAIN, keyOf('b'))).toMatchObject({ record: host('b') })
+    expect(await s.store.read(DOMAIN)).toEqual(await s.memory.read(DOMAIN))
+  })
+
+  it('leaves other domains settled', async () => {
+    const s = scene()
+    expect(await s.names(OTHER)).toEqual([])
+    s.memory.injectCommit('unknown-dropped')
+    expect((await s.put(s.store, DOMAIN, host('b'))).kind).toBe('unknown')
+    const before = { ...s.trips }
+    expect(await s.store.readRecord(OTHER, keyOf('none'))).toMatchObject({ record: null })
+    expect(s.trips).toEqual(before)
+  })
+
+  it('in more domains than the keeper tracks leaves every domain in doubt', async () => {
+    const s = scene()
+    expect(await s.names(OTHER)).toEqual([])
+    for (let n = 0; n <= 512; n += 1) {
+      s.memory.injectCommit('unknown-dropped')
+      const domain: LedgerDomain = { kind: 'host', tenant: TENANT_A, key: `doubt-${n}` }
+      expect((await s.put(s.store, domain, host('x'))).kind).toBe('unknown')
+    }
+    const before = s.trips.readRecord
+    expect(await s.store.readRecord(OTHER, keyOf('none'))).toMatchObject({ record: null })
+    expect(s.trips.readRecord).toBe(before + 1)
+  })
+
+  it('thrown by the store leaves the domain in doubt', async () => {
+    const s = scene()
+    await s.put(s.store, DOMAIN, host('a'))
+    const throwing = keeping(s.keeper, {
+      ...s.raw,
+      commit: () => Promise.reject(new Error('lost')),
+    })
+    await expect(s.put(throwing, DOMAIN, host('b'))).rejects.toThrow('lost')
+    expect(await s.names()).toEqual([keyOf('a')])
+    const before = s.trips.readRecord
+    expect(await s.store.readRecord(DOMAIN, keyOf('b'))).toMatchObject({ record: null })
+    expect(s.trips.readRecord).toBe(before + 1)
+  })
 
   it('unavailable wrote nothing: the snapshot stays', async () => {
     const s = scene()
@@ -344,6 +616,78 @@ describe('what a read hands out', () => {
     expect(await s.store.readRecord(DOMAIN, keyOf('a'))).toMatchObject({
       record: host('a', { n: [1] }),
     })
+  })
+})
+
+describe('over the real provider, every answer of the keeper', () => {
+  it('is the answer of a cold store at that moment, through puts, deletes and drops', async () => {
+    const app = await openApp()
+    try {
+      const store = createSqlToolLedgerStore(app.options)
+      const cold = () =>
+        createSqlToolLedgerStore({
+          ...app.options,
+          storage: { ...app.options.storage, database: {} },
+        })
+      const domains: LedgerDomain[] = ['d0', 'd1', 'd2'].map(key => ({
+        kind: 'host',
+        tenant: TENANT_A,
+        key,
+      }))
+      const keys = ['k0', 'k1', 'k2', 'k3']
+      let seed = 7
+      const pick = (n: number) => {
+        seed = (seed * 1103515245 + 12345) % 2147483648
+        return seed % n
+      }
+      let next = 0
+      let compared = 0
+      for (let step = 0; step < 120; step += 1) {
+        const domain = domains[pick(domains.length)] as LedgerDomain
+        const read = await store.read(domain)
+        if (read.kind !== 'complete') throw new Error(`read answered ${read.kind}`)
+        next += 1
+        const choice = pick(10)
+        const key = keys[pick(keys.length)] as string
+        const writes: LedgerCommitInput['writes'] =
+          choice === 0
+            ? [{ kind: 'drop' }]
+            : choice < 3
+              ? [{ kind: 'delete', key: keyOf(key) }]
+              : choice < 6
+                ? [{ kind: 'put', record: host(key, step) }]
+                : choice < 9
+                  ? [{ kind: 'schedule', key, dueAt: at(1 + pick(2)) }]
+                  : [{ kind: 'unschedule', key }]
+        const answer = await store.commit({
+          domain,
+          expected: read.revision,
+          revision: choice === 0 ? revision('0') : revision(`${next}`),
+          writes,
+        })
+        expect(answer.kind).toBe('committed')
+        const fresh = cold()
+        for (const [now, limit] of [
+          [LAST, 100],
+          [at(1), 100],
+          [LAST, 3],
+        ] as const)
+          expect(await store.due(TENANT_A, now, limit)).toEqual(
+            await fresh.due(TENANT_A, now, limit),
+          )
+        for (const probe of domains) {
+          expect(await store.read(probe)).toEqual(await fresh.read(probe))
+          for (const name of keys)
+            expect(await store.readRecord(probe, keyOf(name))).toEqual(
+              await fresh.readRecord(probe, keyOf(name)),
+            )
+          compared += 1
+        }
+      }
+      expect(compared).toBe(360)
+    } finally {
+      app.close()
+    }
   })
 })
 

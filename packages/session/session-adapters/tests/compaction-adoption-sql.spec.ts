@@ -5,6 +5,8 @@ import { retainedCompaction, compactionFixtureGeneration } from './fixtures/comp
 import { ok, operation } from './fixtures/common-journal.ts'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { createSessionLogJournal } from '../src/cordis/agent-journal.ts'
+import { resultKey } from '../src/journal/index.ts'
+import { askedOf, nextCall } from './fixtures/loop-writes.ts'
 
 it.each([
   ['compaction-adoption-sql', 'real', null],
@@ -20,8 +22,8 @@ it.each([
     const forked = name.includes('forked')
     const s = await sqlScene(name, { storage, ...(forked ? { forked: true as const } : {}) })
     try {
-      const began = ok(await s.view.journal.open(s.openInput))
-      const opened = { ...began, receipt: await takeInputs(s, s.view.journal) }
+      ok(await s.view.loopJournal.openLoop(s.openInput))
+      await takeInputs(s, s.view, 'compaction-take')
       const page = ok(
         await s.port.history.readModelView({
           ...s.access,
@@ -56,10 +58,15 @@ it.each([
         derivation: compactionFixtureGeneration,
       })
       if (!('ok' in message)) throw new Error('compaction expected')
-      const retained = await retainedCompaction(
-        { ...s, opened, history: s.port.history },
-        message.ok,
-      )
+      const view = { ...s.view, received: s.view.received! }
+      const retained = await retainedCompaction({ ...s, view, history: s.port.history }, message.ok)
+      // The result the compaction kept, open while it waits to be adopted; the double store shows it.
+      const resultOpen = () =>
+        s.controls
+          ?.select(
+            `SELECT open FROM er_item WHERE family = 'result' AND item = '${resultKey(retained.value.consumption, retained.value.result.version)}'`,
+          )
+          .rows.map(row => Number(row[0]))
       let armed = false
       let injected = false
       const intercepted: SqlStorage = {
@@ -87,7 +94,7 @@ it.each([
       }
       const journal =
         fault === null
-          ? s.fresh().journal
+          ? s.fresh().loopJournal
           : createSessionLogJournal<string>({
               storage: intercepted,
               tenantDomainLookup: { lookup: async () => ({ kind: 'ready', domain: s.domain }) },
@@ -95,59 +102,33 @@ it.each([
                 check: async () => ({ kind: 'allowed', evidence: retained.receipt.evidence }),
               },
               combination: s.combination,
-            }).forSession(s.access).journal
-      const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
-      expect(loaded.results).toEqual([
-        expect.objectContaining({
-          consumption: retained.value.consumption,
-          result: {
-            producer: { kind: 'compaction', task: retained.value.task },
-            version: retained.value.result.version,
-            delivery: null,
-            source: retained.value.result.evidence,
-          },
-          custody: retained.value.received,
-        }),
-      ])
-      const request = {
-        ...s.access,
-        execution: s.execution,
-        operation: operation('adopt'),
-        authority: opened.authority,
-        expected: retained.receipt.revision,
-        checkpoint: retained.checkpoint,
-        state: { kind: 'advancing' as const },
-        events: [],
-        effects: [],
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-        caller: {
-          kind: 'context-transition' as const,
-          value: retained.value,
-          admission: retained.value.admission,
-        },
-      }
-      const stale = await journal.commit({
+            }).forSession(s.access).loopJournal
+      if (storage === 'double') expect(resultOpen()).toEqual([1])
+      const request = retained.write
+      const transition = request.caller
+      if (transition.kind !== 'context-transition') throw new Error('a context transition expected')
+      const stale = await journal.appendLoop({
         ...request,
         operation: operation('stale'),
-        caller: { ...request.caller, value: { ...retained.value, epoch: 'stale' } },
+        caller: { ...transition, value: { ...retained.value, epoch: 'stale' } },
       })
-      expect(stale, JSON.stringify(stale)).toHaveProperty('failure.kind', 'changed')
+      // The adoption is the transition its hand-off prepared: another epoch is refused before Session.
+      expect(stale, JSON.stringify(stale)).toMatchObject({
+        failure: { kind: 'invalid', field: 'caller' },
+      })
       armed = fault !== null
-      const first = await journal.commit(request)
+      const first = await journal.appendLoop(request)
       if (fault !== null) {
         expect(injected).toBe(true)
         expect(first).toHaveProperty('failure.kind', 'commit-unknown')
       }
-      const adopted = fault === null ? ok(first) : ok(await s.fresh().journal.commit(request))
-      const recovered = s.fresh().journal
-      expect(ok(await recovered.commit(request))).toEqual(adopted)
-      const state = ok(await recovered.load({ ...s.access, execution: s.execution }))
-      expect(
-        state.results,
-        'the adopted result is processed and released, so it left the snapshot',
-      ).toEqual([])
+      const adopted =
+        fault === null ? ok(first) : ok(await s.fresh().loopJournal.appendLoop(request))
+      const recovered = s.fresh().loopJournal
+      expect(ok(await recovered.appendLoop(request))).toEqual(adopted)
+      const state = ok(await recovered.loadLoop({ ...s.access, execution: s.execution }))
+      // The adopted result is processed and released: nothing of it stays open.
+      if (storage === 'double') expect(resultOpen()).toEqual([0])
       const sessionState = ok(await s.port.readWork(s.access))
       expect(sessionState.run).toMatchObject({
         kind: 'active',
@@ -161,7 +142,7 @@ it.each([
         revision: adopted.revision,
       })
       expect(
-        await recovered.commit({
+        await recovered.appendLoop({
           ...request,
           expected: state.revision,
           operation: operation('again'),
@@ -202,19 +183,16 @@ it.each([
         const material = ok(
           await s.fresh().materials.read({ ...s.access, source: source.material }),
         )
-        const current = ok(await recovered.load({ ...s.access, execution: s.execution }))
+        const current = ok(await recovered.loadLoop({ ...s.access, execution: s.execution }))
+        const { handoff: _handoff, ...plain } = request
         ok(
-          await recovered.commit({
-            ...request,
+          await recovered.appendLoop({
+            ...plain,
             operation: operation('continue-after-compaction'),
             expected: current.revision,
+            append: [askedOf(nextCall(current), 'after-compaction')],
+            events: [],
             caller: { kind: 'none' },
-            checkpoint: {
-              ...current.checkpoint,
-              position: 'R0',
-              compaction: null,
-              requestPreparation: null,
-            },
           }),
         )
         expect(

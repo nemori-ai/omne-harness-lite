@@ -120,6 +120,8 @@ export type ToolProgramOutput<R> =
       adoption: Adoption
       schema: ToolValueSchema<unknown>
       /** `null`: this answer has no value for a program, only text to read (a refusal, a notice). */
+      /** A declared program call with no value can still return a classified failure. */
+      failure?(value: R): import('./program.ts').ProgramCallFailure | undefined
       encode(value: R): Outcome<JsonValue | null, Readonly<{ reason: string }>>
     }>
 export type ToolAuthor<A, R, E, B extends ContentBlock> = Readonly<{

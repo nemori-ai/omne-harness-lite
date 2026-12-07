@@ -12,7 +12,7 @@ import {
   type ToolResultVersion,
   type ToolTerminal,
 } from '@omne-harness/tool-contract'
-import type { ToolChildren } from '@omne-harness/tool-contract/provider'
+import type { PositionMedium, ToolChildren } from '@omne-harness/tool-contract/provider'
 import { readIssued, sourceKey } from './invocation-forwarding.ts'
 import type { LocalInvocationSourceInput } from './invocation-source.ts'
 import { programPositionOf, TOOL_PROGRAM_OWNER } from './program-source.ts'
@@ -68,6 +68,26 @@ export function createProgramArrivals(): ProgramArrivals {
   }
 }
 
+/** The most media of one result a position keeps the references of. */
+const MAX_POSITION_MEDIA = 16
+
+/** The media of a result a person sees, as references: the position keeps them so the child's products stay findable. */
+function mediaOf(content: readonly ContentBlock[]): PositionMedium[] {
+  return content
+    .flatMap(block =>
+      'ref' in block && block.visibility.toHuman
+        ? [
+            {
+              kind: block.kind,
+              ref: block.ref,
+              ...(block.facts === undefined ? {} : { facts: block.facts }),
+            },
+          ]
+        : [],
+    )
+    .slice(0, MAX_POSITION_MEDIA)
+}
+
 const retainedFailure = (failure: ToolFailure) => {
   if (failure.kind === 'commit-unknown') return fail({ kind: 'outcome-unknown' as const })
   if (failure.kind === 'denied') return fail({ kind: 'denied' as const })
@@ -119,7 +139,14 @@ export function createProgramReceiver<P, B extends ContentBlock>(
     }
     const { terminal, effect } = delivery
     const result = delivery.key.result
-    const kept = await children.retain({ ...at, result, terminal, effect })
+    const media = mediaOf(delivery.value.content)
+    const kept = await children.retain({
+      ...at,
+      result,
+      terminal,
+      effect,
+      ...(media.length === 0 ? {} : { media }),
+    })
     if ('failure' in kept) return retainedFailure(kept.failure)
     const data = structuredClone(delivery.value.data)
     arrivals.arrived(access.tenant, delivery.consumer, { result, terminal, effect, data })

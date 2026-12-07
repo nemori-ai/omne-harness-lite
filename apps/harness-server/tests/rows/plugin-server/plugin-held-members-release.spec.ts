@@ -53,6 +53,7 @@ describe("a plugin's members on the categories of the release", () => {
               category: 'plugin',
               name: 'counter',
               dir: 'work/counter',
+              brings: 'code',
             }),
           ])
           expect(published).toContain('done OmneExtensions publish')

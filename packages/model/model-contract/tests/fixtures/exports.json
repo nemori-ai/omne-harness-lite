@@ -300,6 +300,31 @@
               "name": "ModelKind",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "GenerationRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationModelRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationRequestHead",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationParameter",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GENERATION_REPRESENTATION",
+              "kind": "value",
+              "pending": false
             }
           ]
         },
@@ -1011,6 +1036,41 @@
               "name": "ProfileCommon",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "GENERATION_PARAMETERS",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "GENERATION_OUTPUTS",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "GenerationParameterName",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationValueRule",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationParameterDeclaration",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationOutput",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationProfile",
+              "kind": "type",
+              "pending": false
             }
           ]
         },
@@ -1218,6 +1278,106 @@
               "pending": false
             }
           ]
+        },
+        {
+          "title": "点名型号的调用：形成请求与读结局",
+          "names": [
+            {
+              "name": "NamedCallPorts",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedCallOrigin",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedCallRefusal",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedChat",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedDecision",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedGeneration",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedLive",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedCallEnd",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "formNamedChat",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "formNamedDecision",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "formNamedGeneration",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "formNamedLive",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "namedCallEnd",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "namedCallReply",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "namedCallProducts",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "outputSchemaDefect",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "outputMisfit",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "outputValueOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "readOutputSchema",
+              "kind": "value",
+              "pending": false
+            }
+          ]
         }
       ]
     },
@@ -1248,6 +1408,16 @@
             },
             {
               "name": "isJudgedModelRequest",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "isJudgedModelMessage",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "judgeModelMessage",
               "kind": "value",
               "pending": false
             },
@@ -1333,6 +1503,11 @@
             },
             {
               "name": "MediaRefusal",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "OmittedMedium",
               "kind": "type",
               "pending": false
             },
@@ -1540,6 +1715,38 @@
               "name": "ModelProvider",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "ModelProductStore",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ProductStoreFailure",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ProductFact",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "SentFact",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "JobAnswer",
+              "kind": "type"
+            },
+            {
+              "name": "JobCancelAnswer",
+              "kind": "type"
+            },
+            {
+              "name": "JobHandle",
+              "kind": "type"
             }
           ]
         },
@@ -1798,6 +2005,11 @@
             },
             {
               "name": "ModelLivePreparation",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ModelGenerationPreparation",
               "kind": "type",
               "pending": false
             }
@@ -2307,6 +2519,15 @@
               "name": "preferencesOf",
               "kind": "value",
               "pending": false
+            },
+            {
+              "name": "GenerationCatalog",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ProviderAuth",
+              "kind": "type"
             }
           ]
         }

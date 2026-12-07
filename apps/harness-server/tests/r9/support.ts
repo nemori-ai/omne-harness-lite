@@ -86,7 +86,11 @@ export const DIAGNOSTICS_KINDS = [
   'message.compaction',
 ] as const
 
-export function modelRowsOperatorConfig(options: { storageRoot: string; modelRoute?: string }) {
+export function modelRowsOperatorConfig(options: {
+  storageRoot: string
+  modelRoute?: string
+  unacknowledgedResults?: number
+}) {
   const profiles = {
     retryPolicy: { owner: 'r9', name: 'retry', revision: '1', digest: '0'.repeat(64) },
     compactionTriggerPercent: '80',
@@ -108,12 +112,16 @@ export function modelRowsOperatorConfig(options: { storageRoot: string; modelRou
   }
   const preparation = {
     maxCitedCalls: 1_024,
+    generationDeadlineMs: 900_000,
     openai: family,
     anthropic: structuredClone(family),
     qwen: structuredClone(family),
     kimi: structuredClone(family),
     deepseek: structuredClone(family),
     glm: structuredClone(family),
+    minimax: structuredClone(family),
+    google: structuredClone(family),
+    xai: structuredClone(family),
   }
   const host = {
     host: { concurrencyLimit: 4, wakeCapacity: 64, scanBatchSize: 10, scanIntervalMs: 1000 },
@@ -161,13 +169,18 @@ export function modelRowsOperatorConfig(options: { storageRoot: string; modelRou
         evidence: { ...MODEL_TEST_ADOPTION, name: 'goal-decisions-consumer-evidence' },
         work: { kind: 'exempt' },
       },
+      {
+        consumerOwner: '@omne-harness/model-tools',
+        evidence: { ...MODEL_TEST_ADOPTION, name: 'model-tools-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
     ],
     limits: {
       scanPageCalls: 100,
       resultPageParts: 16,
       resultPageTargetBytes: 4096,
       readIdleMs: 1000,
-      unacknowledgedResults: 1,
+      unacknowledgedResults: options.unacknowledgedResults ?? 1,
     },
     requestChunkBytes: 65536,
     combinationVersion: COMBINATION_VERSION,
@@ -203,6 +216,7 @@ export function modelRowsOperatorConfig(options: { storageRoot: string; modelRou
       endpoints: {
         openrouter: options.modelRoute ?? UNUSED_MODEL_ROUTE,
         openai: options.modelRoute ?? UNUSED_MODEL_ROUTE,
+        fal: options.modelRoute ?? UNUSED_MODEL_ROUTE,
       },
       transportLimits: {
         connectTimeoutMs: 5000,
@@ -210,6 +224,8 @@ export function modelRowsOperatorConfig(options: { storageRoot: string; modelRou
         maxErrorBodyBytes: 4096,
         maxEventBytes: 1_048_576,
         maxDecisionBytes: 524_288,
+        maxProductBytes: 20_971_520,
+        maxRequestBytes: 10_485_760,
         json: {
           maxBytes: 1_048_576,
           maxDepth: 64,
@@ -241,6 +257,7 @@ export const TEST_OPENAI_DEPLOYMENT_KEY = 'r9-test-openai-factory-secret'
 const TEST_DEPLOYMENT_KEYS: Readonly<Record<string, string>> = {
   openrouter: TEST_DEPLOYMENT_KEY,
   openai: TEST_OPENAI_DEPLOYMENT_KEY,
+  fal: 'r9-test-fal-factory-secret',
 }
 
 export function seedTestVault(path: string): string {
@@ -318,10 +335,13 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
       Schedules: { resultMaxBytes: 65_536 },
       Jobs: { resultMaxBytes: 65_536 },
       Notifications: { resultMaxBytes: 65_536 },
+      DRB: { resultMaxBytes: 65_536 },
       Canvas: { resultMaxBytes: 65_536 },
       AppView: { resultMaxBytes: 65_536, ...LOCAL_IMAGE_BUDGET },
       Sessions: { resultMaxBytes: 131_072 },
       Agents: { resultMaxBytes: 1_048_576 },
+      DynamicWorkflow: { resultMaxBytes: 1_048_576 },
+      Models: { resultMaxBytes: 131_072 },
       Goal: { resultMaxBytes: 1_048_576 },
       SwitchWorkspace: { resultMaxBytes: 65_536 },
       Loops: { resultMaxBytes: 65_536 },
@@ -332,9 +352,6 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
     },
     web: {
       search: {
-        endpoint: options.exaEndpoint ?? 'https://127.0.0.1:9/search',
-        type: 'lite',
-        highlightChars: 200,
         timeoutMs: 5000,
       },
       fetch: { maxRedirects: 5, timeoutMs: 10_000, maxBodyBytes: 1_048_576 },
@@ -406,7 +423,10 @@ export const NOTIFICATION_POLICY = {
   deliverTimeoutMs: 5000,
   beat: { defaultMinutes: 60, minMinutes: 5, maxMinutes: 1440 },
   scanIntervalMs: 60_000,
-  recipients: { person: { channel: 'in-app', minLevel: 'weak' }, agent: null },
+  recipients: {
+    person: { channel: 'in-app', minLevel: 'weak' },
+    agent: { channel: 'session-input', minLevel: 'weak' },
+  },
 }
 
 export const CANVAS_POLICY = {
@@ -437,6 +457,7 @@ export function operatorLayer(options: {
   modelRoute?: string
   maxJsonDepth?: number
   exaEndpoint?: string
+  unacknowledgedResults?: number
 }): unknown {
   const deadline = options.shutdownDeadlineMs ?? SHUTDOWN_DEADLINE_MS
   const model = modelRowsOperatorConfig(options)
@@ -518,10 +539,13 @@ export function operatorLayer(options: {
       },
       { kind: 'replace', id: 'skills', config: { ranking: SEARCH_RANKING } },
       { kind: 'replace', id: 'notification', config: { policy: NOTIFICATION_POLICY } },
+      // No least time between two strong units into a session, so no test waits on the clock.
+      { kind: 'replace', id: 'notification-session', config: { minIntervalMs: 0 } },
       { kind: 'replace', id: 'dispatch', config: { policy: DISPATCH_POLICY } },
       { kind: 'replace', id: 'goal', config: { policy: GOAL_POLICY } },
       { kind: 'replace', id: 'goal-decisions', config: { pollMs: 20, deadlineMs: 30_000 } },
       { kind: 'replace', id: 'canvas', config: { policy: CANVAS_POLICY } },
+      { kind: 'replace', id: 'drb', config: { kindTimeoutMs: 10_000 } },
       { kind: 'replace', id: 'workspace', config: { node: 'local' } },
       {
         kind: 'replace',

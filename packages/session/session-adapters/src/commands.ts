@@ -1,3 +1,4 @@
+import { OFFICIAL_LOOP_NAME } from '@omne-harness/agent-contract'
 import { fail, type Outcome, succeed } from '@omne-harness/operation-result'
 import {
   type Asker,
@@ -44,9 +45,6 @@ export type SessionCommandPorts<P> = Readonly<{
   selectedLoop(asker: Asker<P>, signal: AbortSignal): Promise<Outcome<string | null, 'unavailable'>>
 }>
 
-/** The word that clears the selection: the session goes back to the current loop. */
-const DEFAULT_LOOP = 'default'
-
 const MODES: readonly Candidate[] = Object.freeze([
   { value: 'never', title: '需要询问时拒绝' },
   { value: 'auto_permission', title: '需要询问时问人' },
@@ -66,29 +64,23 @@ const ENTRIES: readonly CommandEntry[] = Object.freeze([
   },
   {
     space: RESERVED_SPACE,
+    name: 'effort',
+    kind: 'system',
+    title: '换这段会话用的推理档位；模型不变',
+    hint: '<档位>',
+    params: [{ name: '档位', candidates: true }],
+    whileRunning: 'now',
+    takesEffect: 'next-request',
+  },
+  {
+    space: RESERVED_SPACE,
     name: 'permission',
     kind: 'system',
     title: '改这段会话的权限处理模式',
-    hint: '<never | auto_permission | bypass-permissions>',
+    hint: '<模式>',
     params: [{ name: '模式', candidates: true }],
     whileRunning: 'now',
     takesEffect: 'now',
-  },
-  {
-    space: RESERVED_SPACE,
-    name: 'archive',
-    kind: 'system',
-    title: '归档这段会话；在跑的一轮随之取消',
-    whileRunning: 'now',
-    takesEffect: 'now',
-  },
-  {
-    space: RESERVED_SPACE,
-    name: 'reload',
-    kind: 'system',
-    title: '用上这段会话的定义此刻的版本',
-    whileRunning: 'now',
-    takesEffect: 'next-request',
   },
   {
     space: RESERVED_SPACE,
@@ -102,13 +94,19 @@ const ENTRIES: readonly CommandEntry[] = Object.freeze([
   },
   {
     space: RESERVED_SPACE,
-    name: 'effort',
+    name: 'reload',
     kind: 'system',
-    title: '换这段会话用的推理档位；模型不变',
-    hint: '<档位>',
-    params: [{ name: '档位', candidates: true }],
+    title: '用上这段会话的定义此刻的版本',
     whileRunning: 'now',
     takesEffect: 'next-request',
+  },
+  {
+    space: RESERVED_SPACE,
+    name: 'archive',
+    kind: 'system',
+    title: '归档这段会话；在跑的一轮随之取消',
+    whileRunning: 'now',
+    takesEffect: 'now',
   },
 ])
 
@@ -181,9 +179,8 @@ function takers<P>(ports: SessionCommandPorts<P>): Readonly<Record<string, Take<
     },
     async loop({ asker, naming }) {
       const name = naming.args.trim()
-      if (name === '' || /\s/u.test(name)) return invalid(`name one loop, or ${DEFAULT_LOOP}`)
-      const loop = name === DEFAULT_LOOP ? null : name
-      return operation(asker, 'select-loop', { controlId: controlOf(naming), loop })
+      if (name === '' || /\s/u.test(name)) return invalid(`name one loop, or ${OFFICIAL_LOOP_NAME}`)
+      return operation(asker, 'select-loop', { controlId: controlOf(naming), loop: name })
     },
     async effort({ asker, naming, signal }) {
       const effort = naming.args.trim()
@@ -237,7 +234,7 @@ function offers<P>(ports: SessionCommandPorts<P>): Readonly<Record<string, Offer
       ])
       if (!('ok' in loops)) return loops
       const current = 'ok' in selected ? selected.ok : undefined
-      const back = { value: DEFAULT_LOOP, title: '不选，回到现行的环' }
+      const official = { value: OFFICIAL_LOOP_NAME, title: '官方环' }
       return succeed([
         ...loops.ok.map(({ name, summary, unavailable }) => ({
           value: name,
@@ -245,7 +242,7 @@ function offers<P>(ports: SessionCommandPorts<P>): Readonly<Record<string, Offer
           ...(name === current ? { current: true as const } : {}),
           ...(unavailable === undefined ? {} : { unavailable }),
         })),
-        current === null ? { ...back, current: true as const } : back,
+        current === OFFICIAL_LOOP_NAME ? { ...official, current: true as const } : official,
       ])
     },
     async effort(asker, signal) {

@@ -33,6 +33,7 @@ import {
   ADMISSION_ATTEMPT_TABLES,
   ADOPTION_MIGRATION,
   ADOPTION_TABLES,
+  UNSETTLED_MIGRATION,
   BLOCK_MIGRATION,
   BLOCK_TABLES,
   FACT_BLOB_MIGRATION,
@@ -76,6 +77,7 @@ import {
   COMPACTION_INDEX_TABLES,
 } from './worker/compaction-index-migration.ts'
 import { CALL_LEFT_MIGRATION, CALL_LEFT_TABLES } from './worker/call-left.ts'
+import { CALL_LEFT_POSITION_MIGRATION } from './worker/call-left-position-migration.ts'
 import { FORK_MIGRATION, FORK_TABLES } from './worker/fork.ts'
 
 const extension = import.meta.url.endsWith('.ts') ? '.ts' : '.js'
@@ -150,6 +152,10 @@ const blockMigrationRef = Object.freeze({ owner: BLOCK_MIGRATION.owner, id: BLOC
 const adoptionMigrationRef = Object.freeze({
   owner: ADOPTION_MIGRATION.owner,
   id: ADOPTION_MIGRATION.id,
+})
+const unsettledMigrationRef = Object.freeze({
+  owner: UNSETTLED_MIGRATION.owner,
+  id: UNSETTLED_MIGRATION.id,
 })
 const indexMigrations = [
   MODEL_PROVENANCE_MIGRATION,
@@ -300,6 +306,11 @@ export const HANDLERS: readonly Handler[] = [
   },
   { handler: 'session.input', file: 'read-input', tables: ['sl_journal', 'sl_input'] },
   {
+    handler: 'session.input-sources',
+    file: 'read-input-sources',
+    tables: ['sl_journal', 'sl_entry'],
+  },
+  {
     handler: 'session.model-selection',
     file: 'read-model-selection',
     tables: ['sl_journal', 'sl_state', ...STATE_ITEM_TABLES, 'sl_entry', 'sl_operation'],
@@ -337,7 +348,12 @@ export const HANDLERS: readonly Handler[] = [
     tables: ['sl_journal', 'sl_model_view', MODEL_PROVENANCE_TABLE, 'sl_blob', ...FORK_TABLES],
     migrations: [...factMigrations, FORK_MIGRATION],
   },
-  { handler: 'session.pending', file: 'read-pending', tables: ['sl_pending_idx'] },
+  {
+    handler: 'session.pending',
+    file: 'read-pending',
+    tables: ['sl_pending_idx', 'er_execution'],
+    migrations: [migrationRef, unsettledMigrationRef],
+  },
   {
     handler: 'session.search-sessions',
     file: 'read-search-sessions',
@@ -631,6 +647,9 @@ export function sessionStorageMaterials(
         PERMISSION_CURRENT_MIGRATION,
       ]),
       migrationOf(CALL_LEFT_MIGRATION, 'call-left-migration', [migrationRef]),
+      migrationOf(CALL_LEFT_POSITION_MIGRATION, 'call-left-position-migration', [
+        CALL_LEFT_MIGRATION,
+      ]),
       migrationOf(FORK_MIGRATION, 'fork-migration', [COMPACTION_INDEX_MIGRATION]),
       migrationOf(sessionStandingMigrationRef, 'session-standing-migration', [
         sessionArchiveMigrationRef,
@@ -649,6 +668,7 @@ export function sessionStorageMaterials(
       migrationOf(itemMigrationRef, 'item-migration', [factBlobMigrationRef]),
       migrationOf(blockMigrationRef, 'block-migration', [itemMigrationRef]),
       migrationOf(adoptionMigrationRef, 'adoption-migration', [blockMigrationRef]),
+      migrationOf(unsettledMigrationRef, 'unsettled-migration', [adoptionMigrationRef]),
     ],
     readHandlers: HANDLERS.map(item => {
       const file = module(item.file)

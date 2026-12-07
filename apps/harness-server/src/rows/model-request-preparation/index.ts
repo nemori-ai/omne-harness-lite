@@ -1,14 +1,17 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import {
+  modelClockKey,
   modelCommandsKey,
   modelCredentialKey,
   modelDecisionPreparationKey,
+  modelGenerationPreparationKey,
   modelLivePreparationKey,
   modelProfilesKey,
   modelRequestPreparationKey,
 } from '@omne-harness/model-cordis-contract/cordis'
 import {
   createDecisionPreparation,
+  createGenerationPreparation,
   createLivePreparation,
   type DecisionPreparationOptions,
 } from '@omne-harness/model-host-local'
@@ -16,6 +19,7 @@ import { chatBindingsOf } from '@omne-harness/pi-ai-transport'
 import {
   createModelRequestPreparationPlugin,
   serveModelDecisionPreparation,
+  serveModelGenerationPreparation,
   serveModelLivePreparation,
 } from '@omne-harness/model-host-local/cordis'
 import { modelTokenizersKey } from '@omne-harness/tokenizer-tiktoken/cordis'
@@ -56,6 +60,16 @@ const plugin: Plugin.Object = {
     }
     serveModelDecisionPreparation(ctx, createDecisionPreparation({ profiles, supplierOf }))
     serveModelLivePreparation(ctx, createLivePreparation({ profiles, supplierOf }))
+    // The clock is read at each preparation: while it is away a generation is not prepared.
+    serveModelGenerationPreparation(
+      ctx,
+      createGenerationPreparation({
+        profiles,
+        supplierOf,
+        now: () => ctx.get(modelClockKey, false)?.now() ?? null,
+        deadlineMs: config.generationDeadlineMs,
+      }),
+    )
     const preparation = createModelRequestPreparationPlugin({
       bindings: chatBindingsOf(bindings),
       supplierOf,
@@ -70,7 +84,12 @@ export const modelRequestPreparationRow = defineRow({
   implementation: 'real',
   swap: 'rerun',
   manifest: {
-    provides: [modelRequestPreparationKey, modelDecisionPreparationKey, modelLivePreparationKey],
+    provides: [
+      modelRequestPreparationKey,
+      modelDecisionPreparationKey,
+      modelLivePreparationKey,
+      modelGenerationPreparationKey,
+    ],
     injects: [modelCommandsKey, modelTokenizersKey],
     sameProviderGroup: null,
   },

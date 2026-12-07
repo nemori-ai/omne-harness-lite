@@ -1,3 +1,4 @@
+import { currentSearchDestination } from '../web-search/target.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import {
   toolBindingsKey,
@@ -27,6 +28,8 @@ type Bindings = LocalToolBindingsService<unknown, unknown, never>
 export function createReleaseProgramCalls(ctx: Context): LocalProgramCalls<unknown> {
   const bundle = () => toolRuntimeHolder(ctx).bundle?.value
   const ports: ProgramRequestPorts = {
+    searchTarget: async (tenant, requested) =>
+      (await currentSearchDestination(ctx, tenant, requested))?.fingerprint,
     release: () => releaseOf(ctx),
     catalog: () => ctx.get(toolCatalogKey, false),
     view: () => releaseCatalogViewOf(ctx),

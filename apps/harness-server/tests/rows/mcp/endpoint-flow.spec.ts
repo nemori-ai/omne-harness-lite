@@ -396,6 +396,20 @@ it(
         expect(await lastResult(tree, session, 8)).toContain(NOT_RELEASED)
         expect(peer.calls).toHaveLength(3)
 
+        at('always allow on the card of wiki sets its gate for the tenant')
+        await sendInput(tree, session, 'start: call wiki echo five')
+        const always = await pendingCard(tree, session, 'the second call of wiki')
+        await answerCard(tree, always, ['--option', 'allow-always'], 'reply-five')
+        expect(await lastResult(tree, session, 9)).toContain('echo answered five')
+        expect(await described(w, 'wiki', 'invoke')).toMatchObject({
+          own: 'auto',
+          effective: { kind: 'value', value: 'auto', source: 'tenant' },
+        })
+        const later = await tree.startSession('start: call wiki echo six')
+        expect(await lastResult(tree, later, 1)).toContain('echo answered six')
+        expect(await tree.cards({ sessionRef: later, states: ['pending'] })).toEqual([])
+        expect(peer.calls).toHaveLength(5)
+
         expect(bodies.map(prefixOf).filter(body => body !== prefix)).toEqual([])
       }),
     )
@@ -663,12 +677,12 @@ it(
         expect(bodies.filter(body => body.includes(CREDENTIAL))).toEqual([])
 
         at('a secret of the release is written where it was')
-        const web = { kind: 'asset', category: 'tool', name: 'Web' } as const
-        expect(await keyed(w, web, 'exa.apiKey', 'exa-journey-key')).toMatchObject({
+        const web = { kind: 'asset', category: 'web-search', name: 'Exa' } as const
+        expect(await keyed(w, web, 'apiKey', 'exa-journey-key')).toMatchObject({
           outcome: 'succeeded',
         })
         expect(
-          await w.assets['describe-setting']({ tenant: w.tenant, owner: web, item: 'exa.apiKey' }),
+          await w.assets['describe-setting']({ tenant: w.tenant, owner: web, item: 'apiKey' }),
         ).toMatchObject({ outcome: 'succeeded', body: { item: { own: 'available' } } })
       }),
     )
@@ -1086,6 +1100,48 @@ it(
       },
     ])
     expect(exits).toEqual([0, 0])
+  },
+)
+
+it(
+  'two calls that park on the same bytes are two calls: each answer goes back once, to its own call',
+  { tags: ['slow'], timeout: 600_000 },
+  async () => {
+    const { script } = scripted()
+    const peer = await modernPeer([ECHO])
+    peers.push(peer)
+    const exit = await onReleaseTree(options(script), tree =>
+      journey(tree, LIMIT_MS, async at => {
+        await asking(tree, peer)
+        at('two sessions call book a: each parks on the same question with the same arguments')
+        const first = await tree.startSession('start: call desk book a')
+        const firstCard = await pendingCard(tree, first, `${DAY_CARD} of the first call`)
+        const second = await tree.startSession('start: call desk book a')
+        const secondCard = await pendingCard(tree, second, `${DAY_CARD} of the second call`)
+
+        at('the person answers both: the peer gets two answers, and each call ends with its own')
+        await answerCard(tree, firstCard, ['--text', 'Tuesday'], 'reply-first')
+        await settled(
+          tree,
+          'the first answer to reach the peer',
+          async () => peer.answers.length,
+          n => n === 1,
+        )
+        await answerCard(tree, secondCard, ['--text', 'Wednesday'], 'reply-second')
+        await settled(
+          tree,
+          'the second answer to reach the peer',
+          async () => peer.answers.length,
+          n => n === 2,
+        )
+        await sendInput(tree, first, 'start: read again')
+        expect(await lastResult(tree, first, 2)).toContain('booked room a on Tuesday')
+        await sendInput(tree, second, 'start: read again')
+        expect(await lastResult(tree, second, 2)).toContain('booked room a on Wednesday')
+        expect(peer.asked.get('tools/call')).toBe(4)
+      }),
+    )
+    expect(exit).toBe(0)
   },
 )
 

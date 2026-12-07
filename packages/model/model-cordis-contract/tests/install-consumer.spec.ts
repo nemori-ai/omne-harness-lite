@@ -30,6 +30,7 @@ const closureMembers = [
   '@omne-harness/call-account',
   '@omne-harness/content-block',
   '@omne-harness/exchange-refs',
+  '@omne-harness/json-shape',
   '@omne-harness/message',
   '@omne-harness/stream-arrival',
   '@omne-harness/utc-instant',

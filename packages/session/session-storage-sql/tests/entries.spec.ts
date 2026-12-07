@@ -313,6 +313,7 @@ describe('commitEntries accepts the outcome of a backgrounded call as an input',
               kind: 'background-outcome',
               producer,
               result: 'rv-1',
+              ended: 'completed',
               reminder,
               source: evidence('t/result'),
             },
@@ -347,13 +348,13 @@ describe('commitEntries accepts the outcome of a backgrounded call as an input',
     const read = ok<{ message: Message }>(
       await a.port.readInput({ ...a.access(TENANT_A), session: base.session, input }),
     )
-    // The session names the call in a first block, ahead of what the tool sent.
+    // The session names the call in a first block (its id ends in `/named`), ahead of what the tool sent.
     expect(read.message).toEqual({
       ...reminder,
       blocks: [
         {
           kind: 'text',
-          id: expect.stringMatching(/^blk_[0-9a-f]{32}$/u),
+          id: expect.stringMatching(/^blk_[0-9a-f]{32}\/named$/u),
           visibility: { toHuman: true, toModel: true },
           text: 'This is background call b1 (Shell execute: build).',
         },

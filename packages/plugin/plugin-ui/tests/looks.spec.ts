@@ -148,9 +148,9 @@ describe('the look of the tenant on show', () => {
     expect(w.wear.view()).toStrictEqual({
       listed: true,
       skins: [
-        { name: 'ink', state: 'loaded' },
-        { name: 'kelp', state: 'failed', reason: 'its module threw' },
-        { name: 'sea', state: 'loaded' },
+        { name: 'ink', state: 'loaded', tokens: {} },
+        { name: 'kelp', state: 'failed', reason: 'its module threw', tokens: {} },
+        { name: 'sea', state: 'loaded', tokens: {} },
       ],
       worn: 'ink',
       choice: named('ink'),
@@ -193,7 +193,7 @@ describe('the look of the tenant on show', () => {
     settle(w, { sea: loaded, ink: loaded })
     w.wear.settle(new Set(['ink']), states({ sea: loaded, ink: loaded }))
     expect(w.last()).toBe('ink')
-    expect(w.wear.view()?.skins).toEqual([{ name: 'ink', state: 'loaded' }])
+    expect(w.wear.view()?.skins).toEqual([{ name: 'ink', state: 'loaded', tokens: {} }])
   })
 
   it('with nothing remembered and one skin up, wears it and remembers it; a second skin does not take it off', () => {

@@ -1,3 +1,4 @@
+import type { SettingDefinitions } from '@omne-harness/settings'
 import { GovernanceDefinitionBundleSchema } from '@omne-harness/governance-contract'
 import { projectPermissionSettings, type PermissionDefinition } from '@omne-harness/permissions'
 import { canonicalDigest } from '@omne-harness/tool'
@@ -31,6 +32,7 @@ export const releasedGateSchema = z.strictObject({
   id: z.string().min(1),
   title: z.string().min(1),
   default: z.enum(['deny', 'ask', 'auto']),
+  ceiling: z.enum(['ask', 'deny']).optional(),
   commands: z.array(z.string().min(1)),
 })
 export type ReleasedGate = z.infer<typeof releasedGateSchema>
@@ -57,15 +59,41 @@ export function releasedGatesOf(
 }
 
 function gatePolicy(name: string, gate: ReleasedGate) {
-  const commands = gate.commands.length === 0 ? '' : `（${gate.commands.join('、')}）`
+  const { commands } = gate
+  const covers =
+    commands.length === 0
+      ? '全部调用'
+      : ` ${commands.join('、')} ${commands.length === 1 ? '这条命令' : '这几条命令'}`
   return gateRules({
     title: `${name}：${gate.title}`,
-    description: `控制 ${name} 工具里归「${gate.title}」的命令${commands}。允许调用不代表执行环境可用或操作一定成功。`,
+    description: `管 ${name} 的${covers}。`,
     default: gate.default,
+    ...(gate.ceiling === undefined ? {} : { ceiling: gate.ceiling }),
   })
 }
 
-export function gateRules(gate: Pick<ReleasedGate, 'title' | 'default'> & { description: string }) {
+/** The three values of every gate, strictest first, as a person reads them now. */
+export const GATE_VALUES = [
+  { id: 'deny', title: '不允许', description: 'agent 不能用。', permitsOperation: false },
+  { id: 'ask', title: '询问', description: '每次先问你。', permitsOperation: true },
+  { id: 'auto', title: '自动', description: '直接用，不问你。', permitsOperation: true },
+] as const
+const GATE_EFFECTS = { deny: 'deny', ask: 'need-decision', auto: 'allow' } as const
+
+/** A gate under a ceiling has only the values no wider than it; without one, all three. */
+function valuesUnder(ceiling: ReleasedGate['ceiling']) {
+  const widest =
+    ceiling === undefined
+      ? GATE_VALUES.length
+      : 1 + GATE_VALUES.findIndex(value => value.id === ceiling)
+  return GATE_VALUES.slice(0, widest)
+}
+
+export function gateRules(
+  gate: Pick<ReleasedGate, 'title' | 'default' | 'ceiling'> & { description: string },
+) {
+  const values = valuesUnder(gate.ceiling)
+  const ids = values.map(value => value.id)
   return {
     title: gate.title,
     description: gate.description,
@@ -76,25 +104,13 @@ export function gateRules(gate: Pick<ReleasedGate, 'title' | 'default'> & { desc
       { kind: 'tenant', description: '允许本租户中的适用调用，仍受组织上界限制。' },
     ],
     assignmentLayers: ['organization', 'tenant', 'session'],
-    values: [
-      { id: 'deny', title: '不允许', description: '不启动此工具调用。', permitsOperation: false },
-      { id: 'ask', title: '询问', description: '需要取得适用的人工许可。', permitsOperation: true },
-      { id: 'auto', title: '自动', description: '本项不要求另行询问。', permitsOperation: true },
-    ],
+    values: values.map(value => ({ ...value })),
     comparison: {
-      strictOrder: ['deny', 'ask', 'auto'],
-      distances: [
-        [0, 1, 2],
-        [1, 0, 1],
-        [2, 1, 0],
-      ],
+      strictOrder: ids,
+      distances: ids.map((_, row) => ids.map((_, column) => Math.abs(row - column))),
     },
     defaultRule: { pick: gate.default, allowedSet: null },
-    effects: [
-      { value: 'deny', effect: 'deny' },
-      { value: 'ask', effect: 'need-decision' },
-      { value: 'auto', effect: 'allow' },
-    ],
+    effects: ids.map(value => ({ value, effect: GATE_EFFECTS[value] })),
     interpretationRef: PERMISSION_INTERPRETATION,
   } satisfies Pick<
     PermissionDefinition,
@@ -176,6 +192,7 @@ type ControlledTool = {
   module: { package: string; export: string; executor: Adoption; artifacts: string }
   definition: string
   gates: readonly ReleasedGate[]
+  ordinarySettings?: Pick<SettingDefinitions, 'groups' | 'items'>
 }
 
 export function toolPermissionRelease(input: ControlledTool): ToolPermissionRelease {
@@ -224,10 +241,30 @@ function releaseAtVersion(
     return { permission, settings: projection.definition, binding, effects }
   })
   const [first] = gates
+  const base =
+    first?.settings ??
+    (input.ordinarySettings === undefined
+      ? undefined
+      : {
+          ...toolSettingsDefinitionOf(input.name),
+          version: settingsVersion,
+          groups: [],
+          items: [],
+        })
   const settings =
-    first === undefined
+    base === undefined
       ? []
-      : [{ ...first.settings, items: gates.flatMap(gate => gate.settings.items) }]
+      : [
+          {
+            ...base,
+            version: settingsVersion,
+            groups: [...(first?.settings.groups ?? []), ...(input.ordinarySettings?.groups ?? [])],
+            items: [
+              ...gates.flatMap(gate => gate.settings.items),
+              ...(input.ordinarySettings?.items ?? []),
+            ],
+          },
+        ]
   const reference = { ownerId: TOOL_GOVERNANCE_OWNER, definitionId: `tool.${input.name}`, version }
   const body = {
     reference,

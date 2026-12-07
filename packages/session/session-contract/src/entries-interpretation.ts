@@ -10,6 +10,7 @@ import type { RoutedInput, WorkSnapshot } from './values.ts'
 import { encodeEntry } from './entries.ts'
 import { decideProducerFact } from './decide-receive.ts'
 import { decideBackground } from './background-outcome.ts'
+import { decideLive } from './live-heard.ts'
 import type { IntakeTerms } from './input-sources.ts'
 import { digestOf } from './operations.ts'
 import {
@@ -156,6 +157,7 @@ const INTERPRETATION_KINDS: ReadonlySet<string> = new Set([
   'account',
   'backgrounded',
   'background-outcome',
+  'live-heard',
 ])
 
 function refusedAt(failure: SessionFailure, field: string): never {
@@ -223,6 +225,14 @@ function interpret(
         admitted.push(...step.admitted)
         current = { ...current, backgroundPlaceholders: step.placeholders, controls: step.controls }
         if (step.ordinal !== undefined) current = { ...current, backgroundOrdinal: step.ordinal }
+        if (step.calls !== undefined) current = { ...current, backgroundCalls: step.calls }
+        return
+      }
+      if (fact.kind === 'live-heard') {
+        const step = decideLive(current, fact, origin, derived)
+        if (step.kind === 'rejected') refusedAt(step.failure, field)
+        out.push(...step.entries)
+        admitted.push(...step.admitted)
         return
       }
       const decision = decideProducerFact(

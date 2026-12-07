@@ -11,7 +11,7 @@ import { ITEM_FAILED_TEXT } from '../src/page/shell/item.tsx'
 import { activeSeat } from '../src/page/shell/seats.ts'
 import { bindActionKeys } from '../src/page/shell/dispatch.ts'
 import { faceActions } from '../src/page/shell/layout-actions.ts'
-import { FACE_TEXT } from '../src/page/shell/shell.tsx'
+import { FACE_TEXT, TO_FRONT_LABEL } from '../src/page/shell/shell.tsx'
 import { TURN_LABEL } from '../src/page/shell/sidebar.tsx'
 import { fakeGate, placeholder } from './support/fake-modules.tsx'
 import {
@@ -97,12 +97,12 @@ function backModule(
 }
 
 const homing = (): Plugin.Object =>
-  backModule(({ turn, home }) => (
+  backModule(({ turn, home, waitingTitle }) => (
     <>
       <button type="button" onClick={turn}>
         翻回去
       </button>
-      <button type="button" onClick={home}>
+      <button type="button" onClick={home} title={waitingTitle ?? ''}>
         回家
       </button>
     </>
@@ -222,6 +222,21 @@ describe('外壳：两面', () => {
     expect(section('settings')?.hidden).toBe(false)
     expect(section('chat')?.hidden).toBe(true)
     expect(screen.getByText('对话占位')).toBe(chat)
+  })
+
+  it('每一面记着自己的焦点：翻回来时还给原来那个控件（UR-0462）', async () => {
+    await signedIn([homing()])
+    const fold = document.querySelector<HTMLElement>('.shell-fold')!
+    act(() => fold.focus())
+    expect(press()).toBe(true)
+    expect(onShow()).toBe('back')
+    const turnBack = screen.getByRole('button', { name: '翻回去' })
+    act(() => turnBack.focus())
+    expect(press()).toBe(true)
+    expect(onShow()).toBe('front')
+    expect(document.activeElement).toBe(fold)
+    expect(press()).toBe(true)
+    expect(document.activeElement).toBe(turnBack)
   })
 
   it('只认这个平台的那一组：换成另一个修饰键、多按 Alt、按 ⌘⇧P 都不翻', async () => {
@@ -396,7 +411,10 @@ describe('外壳：两面', () => {
     const t = await signedIn([homing(), later.plugin])
     await t.provide(CHAT)
     press()
+    const homeTitle = () => screen.getByRole('button', { name: '回家' }).title
+    expect(homeTitle()).toBe('')
     later.report({ doing: 'idle', waiting: 1, waitingPage: 'later' })
+    expect(homeTitle()).toBe('later')
     goHome()
     expect(onShow()).toBe('front')
     expect(section('later')?.hidden).toBe(false)
@@ -441,6 +459,17 @@ describe('外壳：两面', () => {
     expect(face('back')?.textContent).toContain('back-b')
     expect(press()).toBe(true)
     expect(onShow()).toBe('back')
+  })
+
+  it('两份反面冲突时外壳照画自己的反面座位与「翻到正面」：按它回到正面', async () => {
+    await signedIn([
+      backModule(() => placeholder('甲的反面'), 'back-a'),
+      backModule(() => placeholder('乙的反面'), 'back-b'),
+    ])
+    press()
+    expect(face('back')?.querySelector('[data-figure-seat="back"]')).not.toBeNull()
+    act(() => screen.getByRole('button', { name: TO_FRONT_LABEL }).click())
+    expect(onShow()).toBe('front')
   })
 
   it('浮层在两面之上：翻到哪一面，浮层的项都在原处，不在收起的一面里', async () => {
@@ -554,6 +583,30 @@ describe('外壳：翻面的入口', () => {
     expect(activeSeat()?.dataset['figureSeat']).toBe('canvas')
     press()
     expect(activeSeat()?.dataset['figureSeat']).toBe('home')
+  })
+
+  it('反面那一项不放座位时形坐外壳自己的反面座位；对形按右键翻回正面', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const side = this.dataset['figureSeat'] === undefined ? 0 : 32
+      return {
+        left: 10,
+        top: 10,
+        width: side,
+        height: side,
+        right: 10 + side,
+        bottom: 10 + side,
+        x: 10,
+        y: 10,
+        toJSON: () => ({}),
+      } as DOMRect
+    })
+    await signedIn([backModule(() => placeholder('plugin 的反面'))])
+    press()
+    expect(activeSeat()?.dataset['figureSeat']).toBe('back')
+    expect(rightPressFigure()).toBe(true)
+    expect(onShow()).toBe('front')
   })
 
   it('翻完在隐藏的状态文字里说现在露着哪一面；没翻过时不说', async () => {

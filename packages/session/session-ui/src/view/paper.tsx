@@ -171,21 +171,35 @@ export function PaperSession({
   )
 }
 
+function pickFacts(item: ListedSession, onSheet: boolean): ReactNode {
+  const lifecycle = lifecycleOf(item)
+  if (lifecycle === undefined && !onSheet) return undefined
+  return (
+    <>
+      {lifecycle === undefined ? null : <StateWord state={lifecycle} />}
+      {onSheet ? <span className="omne-paper-on-sheet">已在纸上</span> : null}
+    </>
+  )
+}
+
 function PickRow({
   item,
   now,
+  onSheet,
   onPick,
 }: {
   readonly item: ListedSession
   readonly now: number
+  readonly onSheet: boolean
   readonly onPick: () => void
 }) {
-  const lifecycle = lifecycleOf(item)
+  const facts = pickFacts(item, onSheet)
   const at = item.lastActivityAt
   return (
     <ListReadingRow
+      mark={<EntityKindIcon kind="conversation" />}
       title={sessionName(item)}
-      {...(lifecycle === undefined ? {} : { facts: <StateWord state={lifecycle} /> })}
+      {...(facts === undefined ? {} : { facts })}
       {...(at === null ? {} : { time: <Ago at={encodeInstant(at)} now={now} /> })}
       onSelect={onPick}
     />
@@ -224,6 +238,7 @@ function Picks({
             <PickRow
               item={item}
               now={now}
+              onSheet={subject.onSheet({ kind: SESSION_KIND, ref: item.session })}
               onPick={() => subject.pick({ kind: SESSION_KIND, ref: item.session })}
             />
           </li>

@@ -1,4 +1,9 @@
-import type { SendResource, SendResources } from '@omne-harness/model'
+import {
+  storingProducts,
+  type CurrentProductStore,
+  type SendResource,
+  type SendResources,
+} from '@omne-harness/model'
 import { isDeepStrictEqual } from 'node:util'
 import type {
   DispatchId,
@@ -7,13 +12,14 @@ import type {
   ModelFailure,
   TransportFailure,
 } from '@omne-harness/model-contract'
-import type {
-  MaterializedLiveTransport,
-  MaterializedTransport,
-  ModelMediaSource,
-  ModelTransport,
-  PreparedTransport,
-  SendDemand,
+import {
+  isJudgedModelRequest,
+  type MaterializedLiveTransport,
+  type MaterializedTransport,
+  type ModelMediaSource,
+  type ModelTransport,
+  type PreparedTransport,
+  type SendDemand,
 } from '@omne-harness/model-contract/provider'
 import {
   createPiTransport,
@@ -38,6 +44,20 @@ import {
 } from './receive-evidence.ts'
 
 type Materialized = MaterializedTransport | MaterializedLiveTransport
+
+export function demandOf<P>(input: SendDemand<P>): SendDemand<P> {
+  const { principal, tenant, execution, request, ...binding } = input
+  return {
+    ...structuredClone(binding),
+    request: isJudgedModelRequest(request) ? request : structuredClone(request),
+    principal,
+    tenant,
+    execution: { ...execution },
+  }
+}
+
+export const sameRequest = (given: FixedModelRequest, held: FixedModelRequest): boolean =>
+  given === held || isDeepStrictEqual(given, held)
 type Secrets = ReadonlyMap<string, string>
 
 export type RequestDisclosure = (request: FixedModelRequest) => TransportFailure | null
@@ -53,6 +73,7 @@ export type PiSendResourcesConfig<P = unknown> = Readonly<{
   requestDisclosure?: RequestDisclosure
   onConnectRetry?: (retry: ConnectRetryReport) => void
   media?: CurrentMediaSource<P>
+  products?: CurrentProductStore<P>
 }>
 
 export type ConnectRetryReport = Readonly<{
@@ -125,7 +146,7 @@ export function sendResourcesOver<P>(
   }>,
 ): PiSendResources<P> {
   const { config, createTransport } = input
-  const { onConnectRetry, requestDisclosure, media, ...transportBase } = config
+  const { onConnectRetry, requestDisclosure, media, products, ...transportBase } = config
   const proofs = materializationRecords(config.materialization)
   const receipts = receiveRecords({ execution: config.materialization.execution })
   // The probe checks the configuration once, so a bad route or limit fails the assembly, not the
@@ -137,6 +158,8 @@ export function sendResourcesOver<P>(
   )
   const open = new Set<SendResource>()
   let closing: Promise<void> | undefined
+  const transportFor = (secrets: Secrets) =>
+    createTransport({ ...transportBase, credential: { read: () => secrets } })
 
   function acquireOne(demand: SendDemand<P>, owner: object): SendResource {
     let secrets: ReadonlyMap<string, string> | undefined
@@ -157,10 +180,7 @@ export function sendResourcesOver<P>(
         if (inactive) return Promise.resolve({ failure: SOURCE_UNAVAILABLE })
         // The resource prepares the demand it was acquired for; what the dispatch leaves out is
         // the send boundary's, from the durable record of the dispatch.
-        if (
-          !isDeepStrictEqual(request, demand.request) ||
-          !isDeepStrictEqual(supplier, demand.supplier)
-        )
+        if (!sameRequest(request, demand.request) || !isDeepStrictEqual(supplier, demand.supplier))
           return Promise.resolve({
             failure: { kind: 'invalid', field: 'demand', reason: 'binding' },
           })
@@ -198,7 +218,7 @@ export function sendResourcesOver<P>(
       transport,
       startWithCredential: (materialized, value, signal) =>
         withSecrets(materialized, value, () => {
-          const facts = materialized.start(signal)
+          const facts = storingProducts(materialized.start(signal), demand, products, signal)
           return received === null ? facts : recordingFacts(facts, received)
         }),
       openWithCredential: (materialized, value, signal) =>
@@ -233,8 +253,7 @@ export function sendResourcesOver<P>(
       if (closing !== undefined) return { failure: CLOSED }
       const qualification = config.materialization.execution(input.execution)
       if ('failure' in qualification) return qualification
-      const { principal, tenant, execution, ...binding } = input
-      const demand = { ...structuredClone(binding), principal, tenant, execution: { ...execution } }
+      const demand = demandOf(input)
       const owner = {}
       const failure = proofs.reserve(owner, demand)
       if (failure !== null) return { failure }
@@ -245,19 +264,54 @@ export function sendResourcesOver<P>(
         throw error
       }
     },
-    async lookupCost({ supplier, request, secrets }, signal) {
-      if (closing !== undefined) return { kind: 'unavailable', diagnostic: 'send-resources-closed' }
-      const pi = createTransport({ ...transportBase, credential: { read: () => secrets } })
-      try {
-        return await pi.lookupCost(supplier, request, signal)
-      } finally {
-        await pi.close()
-      }
-    },
+    ...upstreamPorts(transportFor, () => closing !== undefined, products),
     close() {
       closing ??= closeAll()
       return closing
     },
+  }
+}
+
+function upstreamPorts<P>(
+  transportFor: (secrets: Secrets) => PiTransport,
+  closed: () => boolean,
+  products: CurrentProductStore<P> | undefined,
+): Pick<SendResources<P>, 'lookupCost' | 'follow' | 'cancelJob'> {
+  const refused = { kind: 'unavailable' as const, diagnostic: 'send-resources-closed' }
+  return {
+    async lookupCost({ supplier, request, secrets }, signal) {
+      if (closed()) return refused
+      return viaTransport(transportFor(secrets), pi => pi.lookupCost(supplier, request, signal))
+    },
+    async follow({ supplier, job, secrets, demand }, signal) {
+      if (closed()) return refused
+      const answer = await viaTransport(transportFor(secrets), async ({ transport }) =>
+        transport.follow === undefined
+          ? { kind: 'unavailable' as const, diagnostic: 'job-follow-unsupported' }
+          : transport.follow(supplier, job, signal),
+      )
+      if (answer.kind !== 'finished') return answer
+      return {
+        kind: 'finished' as const,
+        facts: storingProducts(answer.facts, demand, products, signal),
+      }
+    },
+    async cancelJob({ supplier, job, secrets }, signal) {
+      if (closed()) return 'unavailable' as const
+      return viaTransport(transportFor(secrets), async ({ transport }) =>
+        transport.cancelJob === undefined
+          ? ('unsupported' as const)
+          : transport.cancelJob(supplier, job, signal),
+      )
+    },
+  }
+}
+
+async function viaTransport<R>(pi: PiTransport, use: (pi: PiTransport) => Promise<R>): Promise<R> {
+  try {
+    return await use(pi)
+  } finally {
+    await pi.close()
   }
 }
 

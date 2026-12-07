@@ -1,3 +1,4 @@
+import { withoutProducts } from '../src/products.ts'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createHash } from 'node:crypto'
 import { accountCodec, organizationCodec, tenant, tenantEquals } from '@omne-harness/legal-identity'
@@ -213,7 +214,7 @@ export function createExampleAssembly(script: {
           },
           startWithCredential(materialized, _syntheticCredential, signal) {
             if (materialized !== owned) throw new Error('Foreign example materialization')
-            const facts = materialized.start(signal)
+            const facts = withoutProducts(materialized.start(signal))
             return {
               async *[Symbol.asyncIterator]() {
                 await gate
@@ -277,6 +278,7 @@ export const configuration: ModelConfiguration = {
   outputBatchDelayMs: 0,
   observerBufferBytes: 4096,
   observerCheckIntervalMs: 25,
+  jobFollowIntervalMs: 25,
   resultPageTargetBytes: 1024,
   readIdleMs: 1000,
 }

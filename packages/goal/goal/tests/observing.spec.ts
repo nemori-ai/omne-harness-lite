@@ -567,6 +567,7 @@ describe('what a check withstands', () => {
     (key: string) =>
     (store: GoalStore): GoalStore => ({
       commit: (tenant, command) => store.commit(tenant, command),
+      closureTold: (...input) => store.closureTold(...input),
       latest: async (tenant, session) =>
         session === key ? UNAVAILABLE : store.latest(tenant, session),
       owing: tenant => store.owing(tenant),
@@ -586,6 +587,7 @@ describe('what a check withstands', () => {
             ? { kind: 'committed', value: { kind: 'stale', current: null } }
             : store.commit(tenant, command)
         },
+        closureTold: (...input) => store.closureTold(...input),
         latest: (tenant, session) => store.latest(tenant, session),
         owing: tenant => store.owing(tenant),
         examinedBy: (tenant, examiner) => store.examinedBy(tenant, examiner),

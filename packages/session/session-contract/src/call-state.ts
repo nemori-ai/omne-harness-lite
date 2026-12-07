@@ -37,7 +37,12 @@ function validateCallFields(
 }
 export function associated(binding: CallBinding, purpose: string): SessionCallRegistration {
   if (binding.producer.kind === 'model') {
-    if (purpose !== 'main' && purpose !== 'compaction' && purpose !== 'extension')
+    if (
+      purpose !== 'main' &&
+      purpose !== 'compaction' &&
+      purpose !== 'extension' &&
+      purpose !== 'live'
+    )
       invalidAt('registration.purpose', 'invalid Model purpose')
     return { kind: 'associated', binding: { ...binding, producer: binding.producer }, purpose }
   }
@@ -129,6 +134,43 @@ export function registerCall(
     draft.taken = []
   if (prior?.registration.kind === 'tool-intent') associateWaiting(draft, consumption, binding)
 }
+/** A call whose intent its callee authoritatively excluded is no longer out: it leaves the registrations and waits.
+ * One refused before Session registered it leaves nothing behind. */
+export function voidCall(draft: Draft, consumption: ConsumptionId, basis: DurableEvidence): null {
+  const gone = (item: Readonly<{ consumption: ConsumptionId }>) => item.consumption === consumption
+  const bound = draft.consumptions.find(item => item.id === consumption)
+  draft.callRegistrations = (draft.callRegistrations ?? []).map(item =>
+    gone(item) ? { ...item, voided: basis } : item,
+  )
+  draft.callWaits = (draft.callWaits ?? []).filter(item => !gone(item))
+  draft.waiting = draft.waiting.filter(
+    item =>
+      item.kind !== 'producer' ||
+      bound === undefined ||
+      !equalValue(item.binding.producer, bound.binding.producer),
+  )
+  return null
+}
+
+/** Tool never took the call its association names: the call is its intent again, bound anew by a later association. */
+export function unassociateCall(draft: Draft, consumption: ConsumptionId): null {
+  const record = draft.callRegistrations?.find(item => item.consumption === consumption)
+  if (record === undefined) return null
+  const { registration } = record
+  if (registration.kind !== 'associated' || registration.binding.producer.kind !== 'tool')
+    invalidAt('unassociated.registration', 'not a Tool call bound to its producer')
+  const { producer, ...fields } = registration.binding
+  const intent = { kind: 'tool-intent', ...fields, purpose: 'action' } as const
+  draft.callRegistrations = (draft.callRegistrations ?? []).map(item =>
+    item.consumption === consumption ? { ...item, registration: intent, association: null } : item,
+  )
+  draft.consumptions = draft.consumptions.filter(item => item.id !== consumption)
+  draft.waiting = draft.waiting.filter(
+    item => item.kind !== 'producer' || !equalValue(item.binding.producer, producer),
+  )
+  return null
+}
+
 function associateWaiting(draft: Draft, consumption: ConsumptionId, binding: CallBinding): void {
   for (const wait of draft.callWaits ?? [])
     if (

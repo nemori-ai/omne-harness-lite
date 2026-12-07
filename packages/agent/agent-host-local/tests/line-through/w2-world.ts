@@ -1,28 +1,25 @@
 import {
   agentToolDeliverySchema,
-  createAgentRuntime,
   type AgentDependencies,
+  type AgentMeasureEvent,
 } from '@omne-harness/agent'
 import { testAdoption, testToolDefinition } from '@omne-harness/agent/testing'
 import {
   type Access,
   type AgentExecutionId,
   type DurableEvidence,
-  type ExecutionSnapshot,
   type Material,
-  type PendingCall,
   type ReceivedCommitResult,
   type ReceivedEntry,
   type Reply,
 } from '@omne-harness/agent-contract'
-import {
-  createTestCancellationPolicy,
-  testCancellationPolicyInstallation,
-} from '@omne-harness/agent-contract/testing'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { Message } from '@omne-harness/message'
 import { tenantEquals } from '@omne-harness/legal-identity'
-import { agentToolReceptionTargetsKey } from '@omne-harness/agent-cordis-contract/cordis'
+import {
+  agentLoopJournalKey,
+  agentToolReceptionTargetsKey,
+} from '@omne-harness/agent-cordis-contract/cordis'
 import {
   decodeDispatchId,
   decodeProviderName,
@@ -30,10 +27,17 @@ import {
   type DispatchId,
   type ModelDelivery,
   type ModelFault,
+  type ModelOperationId,
   type ResultPart,
 } from '@omne-harness/model-contract'
 import { historySessionOf } from '@omne-harness/session-adapters'
-import type { ModelViewRead, RunEnd, SessionHistory } from '@omne-harness/session-contract'
+import type {
+  ModelViewRead,
+  RunEnd,
+  SessionCreation,
+  SessionHistory,
+  loopGraphDigest,
+} from '@omne-harness/session-contract'
 import {
   createSessionAgentJournalPlugin,
   createSessionHistorySource,
@@ -53,11 +57,15 @@ import {
   encodeToolOperationRef,
   resolveToolInvocationRef,
   type BackgroundSource,
+  type ToolDefiniteFailure,
   type ToolOperationId,
   type ToolDelivery,
   type ToolInvokeOutcome,
+  type ToolInvocationRef,
   type ToolInvokeRequest,
   type ToolState,
+  type ToolTerminal,
+  type ToolResultData,
 } from '@omne-harness/tool-contract'
 import {
   decodeToolDeliveryId,
@@ -72,7 +80,10 @@ import {
 } from '@omne-harness/session-contract/testing'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { createLocalToolReceiver, createToolReceiverState } from '../../src/index.ts'
-import { createAgentHostPlugin } from '../../src/host-plugin.ts'
+import {
+  createAgentHostLocalPlugin,
+  type AgentHostLocalPluginInput,
+} from '../../src/host-plugin.ts'
 import type { LostContact } from '../../src/host.ts'
 import {
   type LineWorldOptions,
@@ -159,9 +170,13 @@ export type ModelStep = Readonly<{
   /** The output count the account of this call reports, when the step needs one. */
   outputTokens?: string
   partial?: readonly ContentBlock[]
+  /** The text of a reply cut short: the call settles with it as the part that did not complete. */
+  cut?: string
   hold?: Promise<unknown>
   /** The call ends failed with this fault instead of completing. */
   fault?: ModelFault
+  /** Once `hold` lets go, the call ends interrupted by the stop this answers, as Model ends a call it was asked to stop. */
+  stoppedBy?: () => ModelOperationId
 }>
 
 export type ModelScript = (admission: ModelAdmission) => ModelStep
@@ -177,6 +192,8 @@ export type ModelReplyRecord = Readonly<{
 
 export type ToolStep = Readonly<{
   content: readonly ContentBlock[]
+  /** How the call ended; completed when not given. */
+  terminal?: ToolTerminal
   delayMs?: number
   hold?: Promise<unknown>
   /** The call moves to the background: its placeholder is pushed first, its result after `hold`. */
@@ -185,6 +202,9 @@ export type ToolStep = Readonly<{
   late?: Promise<unknown>
   /** Tool moves the call to the background when asked to: its placeholder is pushed then. Needs `movableTools`. */
   movable?: true
+  /** Tool takes no call: it answers this definite failure, as it does a request it does not allow. */
+  refused?: ToolDefiniteFailure
+  data?: ToolResultData
 }>
 export type ToolScript = (index: number, request: ToolInvokeRequest) => ToolStep
 
@@ -238,19 +258,24 @@ function plainJson(value: unknown): unknown {
   }
 }
 
-function fixedToolRequest(consumer: ToolInvokeRequest['consumer']): ToolInvokeRequest {
+type RequestInput = Parameters<NonNullable<Dependencies['toolRequests']>['prepare']>[0]
+
+// Built from what it is asked for, as the trusted source is: the arguments and the definition are the judged ones.
+export function preparedRequest(input: RequestInput): ToolInvokeRequest {
+  const { consumer, definition, effectiveArguments: effective } = input
   const adoption = (name: string) => testAdoption(`w2-${name}`)
+  const original = JSON.stringify(plainJson(input.original.arguments))
   return ok(
     judgeToolInvokeRequest({
       availability: {
         kind: 'available',
         executor: adoption('executor'),
         layer: { kind: 'official' },
-        definition: adoption('read_file'),
+        definition,
         name: 'read_file',
       },
       command: null,
-      arguments: { original: '{}', effective: '{}', complete: true },
+      arguments: { original, effective, complete: true },
       label: { intent: null, tool: 'read_file', command: null, preview: '' },
       settings: adoption('settings'),
       context: adoption('context'),
@@ -264,32 +289,10 @@ function fixedToolRequest(consumer: ToolInvokeRequest['consumer']): ToolInvokeRe
       },
       consumer,
       batchDecision: null,
-      mode: 'foreground',
+      mode: input.mode ?? 'foreground',
       limits: { concurrency: 1, scopeBudget: null, foregroundMs: null, backgroundAfterMs: null },
     }),
   )
-}
-
-type AssociatedTool = Extract<PendingCall, { kind: 'tool'; association: 'associated' }>
-
-function associatedOf(snapshot: ExecutionSnapshot): AssociatedTool[] {
-  return [
-    ...snapshot.checkpoint.calls,
-    ...(snapshot.checkpoint.batch?.actions ?? []).flatMap(action =>
-      action.call === null ? [] : [action.call],
-    ),
-  ].filter(
-    (call): call is AssociatedTool => call.kind === 'tool' && call.association === 'associated',
-  )
-}
-
-function stable(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value)
-  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([, member]) => member !== undefined)
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-  return `{${entries.map(([key, member]) => `${JSON.stringify(key)}:${stable(member)}`).join(',')}}`
 }
 
 export type W2Options = Readonly<{
@@ -300,15 +303,31 @@ export type W2Options = Readonly<{
   receiverRecords?: number
   root?: string
   storageLimits?: LineWorldOptions['storageLimits']
-  maxRunSteps?: number
+  maxLoopCalls?: number
+  /** The check times of the engine's waits; a delay past the driver's horizon is never released by a save. */
+  reconciliationDelaysMs?: readonly number[]
+  /** How long an idle instance stays before the host reclaims it; without it, past any test. */
+  instanceIdleMs?: number
+  denialBackoffMs?: number
+  /** Whose message admission the agent asks: Session's, or the scripted one a case can make reject. */
+  handoff?: 'scripted' | 'external'
+  compaction?: LineWorldOptions['compaction']
+  measure?: LineWorldOptions['measure']
+  /** What the Agent of the host measures, as the host's observer gets it. */
+  agentMeasure?: (event: AgentMeasureEvent) => void
   progression?: 'evaluate-completion' | 'continue'
-  onHandoff?: (input: unknown, answer: unknown) => void
-  wrapAgentDependencies?: (dependencies: Dependencies) => Dependencies
+  /** Without it the host is given no trusted Tool request source. */
+  toolSource?: false
   wrapModelReceiver?: LineWorldOptions['wrapModelReceiver']
-  reception?: LineWorldOptions['reception']
   earlier?: 'double' | 'session'
   plugins?: readonly PluginMount[]
   toolRequests?: Partial<NonNullable<Dependencies['toolRequests']>>
+  /** The other end of the loop nodes that call a model by its name; a world without it blocks those calls. */
+  namedCalls?: NonNullable<Dependencies['namedCalls']>
+  destinations?: NonNullable<Dependencies['destinations']>
+  contextReads?: NonNullable<Dependencies['contextReads']>
+  media?: NonNullable<Dependencies['media']>
+  liveCalls?: NonNullable<Dependencies['liveCalls']>
   report?: (report: JournalPublicationReport) => void
   wrapStorage?: NonNullable<LineWorldOptions['wrapStorage']>
   receivedCommit?: (commit: (input: never) => Promise<unknown>, input: never) => Promise<unknown>
@@ -343,6 +362,7 @@ const LONG_RUN_LIMITS = {
 
 const DEFAULT_DELAY_MS = 300
 const RELEASES_PER_SAVE = 3
+const QUIET_MS = 50
 
 export async function openW2World(options: W2Options) {
   const counters: RoundCounters = createRoundCounters()
@@ -355,7 +375,7 @@ export async function openW2World(options: W2Options) {
       ok: { kind: 'tool', definition: testToolDefinition(testAdoption('w2-read_file')) },
     }),
     prepare: async input => {
-      const request = fixedToolRequest(input.consumer)
+      const request = preparedRequest(input)
       toolRequests.push(request)
       return { ok: request }
     },
@@ -373,8 +393,6 @@ export async function openW2World(options: W2Options) {
   const answeredTerminals = new Set<string>()
   const endedRuns: { run: string; execution: AgentExecutionId; outcome: string }[] = []
   let afterSave: () => void = () => undefined
-  // A wait on Session's interpretation ends by time passing, not by a save; the doubles let time pass for it.
-  const clockWatch = { historyWait: false }
   const observe = (event: unknown): void => {
     if ((event as { kind?: string }).kind === 'round-complete') roundsComplete += 1
     recorder?.observe(event as MeasureEvent)
@@ -389,27 +407,48 @@ export async function openW2World(options: W2Options) {
     ad05?: (target: never) => Promise<unknown>
     ad06?: (target: never) => Promise<unknown>
   } = {}
+  const hostPlugin = observedHost(
+    options,
+    {
+      ...(options.toolSource === false ? {} : { toolRequests: toolRequestSource }),
+      ...(options.namedCalls === undefined ? {} : { namedCalls: options.namedCalls }),
+      ...(options.destinations === undefined ? {} : { destinations: options.destinations }),
+      ...(options.contextReads === undefined ? {} : { contextReads: options.contextReads }),
+      ...(options.media === undefined ? {} : { media: options.media }),
+      ...(options.liveCalls === undefined ? {} : { liveCalls: options.liveCalls }),
+      ...(options.enabledExtensions === undefined
+        ? {}
+        : { enabledExtensions: options.enabledExtensions }),
+      ...(options.systemExtensions === undefined
+        ? {}
+        : { systemExtensions: options.systemExtensions }),
+    },
+    observe,
+  )
   const w = await openLineWorld({
     wrapStorage: storage => {
       const counted = countingStorage(storage, counters)
       return options.wrapStorage === undefined ? counted : options.wrapStorage(counted)
     },
     journalPlugin: combination => [
-      createSessionAgentJournalPlugin({
-        cancellation: {
-          installation: testCancellationPolicyInstallation,
-          policy: createTestCancellationPolicy(),
-        },
-        ...(options.report === undefined ? {} : { report: options.report }),
-      }),
+      createSessionAgentJournalPlugin(
+        options.report === undefined ? {} : { report: options.report },
+      ),
       combination,
     ],
     ...(options.report === undefined ? {} : { journalReport: options.report }),
-    ...(options.reception === undefined ? {} : { reception: options.reception }),
-    handoff: 'external',
+    handoff: options.handoff ?? 'external',
+    ...(options.compaction === undefined ? {} : { compaction: options.compaction }),
+    ...(options.measure === undefined ? {} : { measure: options.measure }),
     hostConfig: {
-      instanceIdleMs: 2_000_000_000,
-      ...(options.maxRunSteps === undefined ? {} : { maxRunSteps: options.maxRunSteps }),
+      instanceIdleMs: options.instanceIdleMs ?? 2_000_000_000,
+      ...(options.maxLoopCalls === undefined ? {} : { maxLoopCalls: options.maxLoopCalls }),
+      ...(options.reconciliationDelaysMs === undefined
+        ? {}
+        : { reconciliationDelaysMs: options.reconciliationDelaysMs }),
+      ...(options.denialBackoffMs === undefined
+        ? {}
+        : { denialBackoffMs: options.denialBackoffMs }),
     },
     ...(options.receiverRecords === undefined ? {} : { receiverRecords: options.receiverRecords }),
     ...(options.root === undefined ? {} : { root: options.root }),
@@ -418,20 +457,7 @@ export async function openW2World(options: W2Options) {
     ...(options.deployedTenants === undefined ? {} : { deployedTenants: options.deployedTenants }),
     ...(options.progression === undefined ? {} : { progression: options.progression }),
     storageLimits: { ...LONG_RUN_LIMITS, ...options.storageLimits },
-    hostPlugin: observedHost(
-      options,
-      {
-        toolRequests: toolRequestSource,
-        ...(options.enabledExtensions === undefined
-          ? {}
-          : { enabledExtensions: options.enabledExtensions }),
-        ...(options.systemExtensions === undefined
-          ? {}
-          : { systemExtensions: options.systemExtensions }),
-      },
-      observe,
-      clockWatch,
-    ),
+    hostPlugin,
     ...(earlier === 'session' ? { holder: 'external' as const } : {}),
     sessionProvider: ObservedSession,
     contextPlugin: createAgentContextPlugin({ measure: observe }),
@@ -543,10 +569,17 @@ export async function openW2World(options: W2Options) {
           ...target,
           version: version.ok,
           termination:
-            step.fault === undefined
-              ? { kind: 'completed', reason: step.reason }
-              : { kind: 'failed', fault: step.fault },
-          parts: step.parts.map(block => ({ kind: 'sealed' as const, trims: [], block })) as never,
+            step.stoppedBy !== undefined
+              ? { kind: 'interrupted', control: step.stoppedBy() }
+              : step.fault === undefined
+                ? { kind: 'completed', reason: step.reason }
+                : { kind: 'failed', fault: step.fault },
+          parts: [
+            ...step.parts.map(block => ({ kind: 'sealed' as const, trims: [], block })),
+            ...(step.cut === undefined
+              ? []
+              : [{ kind: 'partial' as const, content: 'text', value: step.cut, trims: [] }]),
+          ] as never,
           source: evidenceOf(`w2/model/${call}`),
           pageSize: 10,
           pageTargetBytes: 65536,
@@ -578,13 +611,16 @@ export async function openW2World(options: W2Options) {
     },
   })
 
+  // A save releases the checks that follow it. The engine also checks on time alone (a dependency tried again, a
+  // callee asked whether it still holds a call, a control followed): while nothing is saved, time passes too, one
+  // near wait per quiet spell.
   let budget = 0
   let releases = 0
-  let historyReleases = 0
   let driving = true
+  let quietSince = Date.now()
   afterSave = () => {
     budget += RELEASES_PER_SAVE
-    clockWatch.historyWait = false
+    quietSince = Date.now()
   }
   const nearWait = (): number | null => {
     const horizon = Date.parse(w.clock.now()) + 60_000
@@ -595,19 +631,13 @@ export async function openW2World(options: W2Options) {
     return instants.length === 0 ? null : Math.min(...instants)
   }
   const driver = (async () => {
-    let lastHistoryRelease = 0
     while (driving) {
-      const history =
-        budget === 0 && clockWatch.historyWait && Date.now() - lastHistoryRelease >= 20
-      const at = budget > 0 || history ? nearWait() : null
+      const quiet = Date.now() - quietSince >= QUIET_MS
+      const at = budget > 0 || quiet ? nearWait() : null
       if (at !== null) {
-        if (budget > 0) {
-          budget -= 1
-          releases += 1
-        } else {
-          historyReleases += 1
-          lastHistoryRelease = Date.now()
-        }
+        if (budget > 0) budget -= 1
+        else quietSince = Date.now()
+        releases += 1
         w.clock.advanceTo(new Date(at).toISOString())
       }
       await sleep(2)
@@ -621,22 +651,6 @@ export async function openW2World(options: W2Options) {
   }
   const agentAccess: Access<unknown> = { principal: COORDINATOR, tenant: TENANT }
   const toolState = createToolReceiverState<unknown>()
-  const targetsOf = async (access: Access<unknown>, who: AgentExecutionId) => {
-    const loaded = await w.probeLog.load({ ...access, execution: who })
-    if ('failure' in loaded) return loaded
-    const instance = loaded.ok.executionAttachment?.instance
-    return {
-      ok:
-        instance === undefined
-          ? []
-          : associatedOf(loaded.ok).map(pending => ({
-              execution: who,
-              instance,
-              definition: loaded.ok.checkpoint.definition,
-              pending,
-            })),
-    }
-  }
   const made = createLocalToolReceiver<unknown>(
     {
       provider: w.receivedProvider,
@@ -647,35 +661,18 @@ export async function openW2World(options: W2Options) {
         attachments: 10000,
         inFlight: 64,
       }),
-      targets:
-        options.reception === 'routed'
-          ? {
-              resolve(input) {
-                const targets = w.ctx.get(agentToolReceptionTargetsKey)
-                if (targets === undefined)
-                  throw new Error('agentToolReceptionTargets is not provided')
-                return targets.resolve(input)
-              },
-              forExecution(input) {
-                const targets = w.ctx.get(agentToolReceptionTargetsKey)
-                if (targets === undefined)
-                  throw new Error('agentToolReceptionTargets is not provided')
-                return targets.forExecution(input)
-              },
-            }
-          : {
-              async resolve(input) {
-                const found = await targetsOf(input.access, await execution())
-                if ('failure' in found) return found
-                const target = found.ok.find(
-                  item =>
-                    item.pending.reference === input.reference &&
-                    stable(item.pending.position) === stable(input.consumer),
-                )
-                return { ok: target ?? null }
-              },
-              forExecution: input => targetsOf(input.access, input.execution),
-            },
+      targets: {
+        resolve(input) {
+          const targets = w.ctx.get(agentToolReceptionTargetsKey)
+          if (targets === undefined) throw new Error('agentToolReceptionTargets is not provided')
+          return targets.resolve(input)
+        },
+        forExecution(input) {
+          const targets = w.ctx.get(agentToolReceptionTargetsKey)
+          if (targets === undefined) throw new Error('agentToolReceptionTargets is not provided')
+          return targets.forExecution(input)
+        },
+      },
     },
     toolState,
   )
@@ -718,6 +715,7 @@ export async function openW2World(options: W2Options) {
     counters.toolInvoke()
     const index = (toolInvokes += 1) - 1
     const step = toolScript(index, request)
+    if (step.refused !== undefined) return { kind: 'rejected', failure: step.refused }
     const call = `tcall_${toolProcess}_${index}`
     const reference = ok(
       encodeToolInvocationRef({
@@ -733,7 +731,7 @@ export async function openW2World(options: W2Options) {
   async function deliver(
     index: number,
     call: string,
-    reference: AssociatedTool['reference'],
+    reference: ToolInvocationRef,
     request: ToolInvokeRequest,
     step: ToolStep,
   ): Promise<unknown> {
@@ -762,6 +760,8 @@ export async function openW2World(options: W2Options) {
         label: { intent: 'wait', tool: 'read_file', command: null, preview: '' },
         evidence: evidenceOf(`w2/tool/placeholder/${index}`),
       })
+      // A world that was closed took its receiver with it: what its tool still had to deliver has nowhere to go.
+      if (!driving) return
       if (placed === null || !('ok' in placed))
         throw new Error(`the placeholder was not saved: ${JSON.stringify(placed)}`)
       afterSave()
@@ -769,7 +769,7 @@ export async function openW2World(options: W2Options) {
     if (step.movable === true)
       movable.set(reference, operation => place({ kind: 'control', operation }))
     await sleep(definedDelay)
-    if (step.background === true) await place({ kind: 'launched' })
+    if (step.background === true || request.mode === 'background') await place({ kind: 'launched' })
     if (step.hold !== undefined) await step.hold
     const delivery: ToolDelivery<ContentBlock> = {
       kind: 'result',
@@ -782,13 +782,13 @@ export async function openW2World(options: W2Options) {
       consumer: request.consumer,
       delivery: ok(decodeToolDeliveryId(`delivery-w2-${index}`)),
       relation: 'original',
-      terminal: { kind: 'completed' },
+      terminal: step.terminal ?? { kind: 'completed' },
       actualTerminal: null,
       effect: { kind: 'not-occurred', evidence: evidenceOf(`w2/tool/effect/${index}`) },
       source: evidenceOf(`w2/tool/result/${index}`),
       value: {
         content: step.content,
-        data: { kind: 'none' },
+        data: step.data ?? { kind: 'none' },
         original: { kind: 'none' },
         attachments: [],
       },
@@ -867,14 +867,24 @@ export async function openW2World(options: W2Options) {
     })
   }
 
-  async function createSession(name: string): Promise<void> {
-    await w.probeLog.load({ ...agentAccess, execution: executionOf('exec-w2-probe-opening') })
+  async function createSession(
+    name: string,
+    more: Partial<SessionCreation> = {},
+    loopGraph?: Parameters<typeof loopGraphDigest>[0],
+  ): Promise<void> {
+    await w.probeLog.output.read({
+      ...agentAccess,
+      execution: executionOf('exec-w2-probe-opening'),
+      after: null,
+      limit: 1,
+    })
     w.bindings.controls.bind(TENANT, sessionId(SESSION))
     ok(
       await w.intake.management.create({
         ...intakeAccess,
         operation: operationId(`${name}-create`),
-        creation: creation(),
+        creation: { ...creation(), ...more },
+        ...(loopGraph === undefined ? {} : { loopGraph }),
       }),
     )
     if (earlier !== 'session') return
@@ -906,9 +916,17 @@ export async function openW2World(options: W2Options) {
     }
   }
 
+  const loopRecord = async (who: AgentExecutionId) => {
+    const journal = w.ctx.get(agentLoopJournalKey)
+    if (journal === undefined) throw new Error('no loop journal is assembled')
+    return journal.loadLoop({ ...agentAccess, execution: who })
+  }
+
   async function modelReferences(): Promise<string[]> {
-    const loaded = ok(await w.probeLog.load({ ...agentAccess, execution: await execution() }))
-    return loaded.checkpoint.calls.flatMap(call => (call.kind === 'model' ? [call.reference] : []))
+    const loaded = ok(await loopRecord(await execution()))
+    return loaded.effects.flatMap(effect =>
+      effect.pending.kind === 'model' ? [effect.pending.reference] : [],
+    )
   }
 
   async function lastTerminal(): Promise<string | null> {
@@ -922,7 +940,7 @@ export async function openW2World(options: W2Options) {
   }
 
   async function settled(who: AgentExecutionId): Promise<boolean> {
-    const read = await w.probeLog.load({ ...agentAccess, execution: who })
+    const read = await loopRecord(who)
     return 'failure' in read && read.failure.kind === 'terminal'
   }
 
@@ -1052,8 +1070,9 @@ export async function openW2World(options: W2Options) {
     until,
     warnings,
     consumers,
+    /** The ordered stop of the host, as the release tree stops it. */
+    stopHost: () => hostPlugin.quiesceAll({ signal: new AbortController().signal }),
     releases: () => releases,
-    historyReleases: () => historyReleases,
     roundCompletes: () => roundsComplete,
     lastTerminal,
     lastOutcome,
@@ -1091,45 +1110,20 @@ export async function openW2World(options: W2Options) {
   }
 }
 
-// The host the world runs: the production runtime with the doubles' tool requests, the test's handoff observer and
-// dependency wrapper, and every host receiver kept. A run that waits on Session's history marks `watch`.
+// The host the world runs: the production local host given the doubles' dependencies, each engine event observed.
 function observedHost(
-  options: Pick<W2Options, 'onHandoff' | 'wrapAgentDependencies' | 'lostContact'>,
-  supplied: Pick<Dependencies, 'toolRequests' | 'enabledExtensions' | 'systemExtensions'>,
+  options: Pick<W2Options, 'lostContact' | 'agentMeasure'>,
+  supplied: Omit<AgentHostLocalPluginInput, 'measure' | 'lostContact' | 'deferReception'>,
   observe: (event: unknown) => void,
-  watch: { historyWait: boolean },
 ) {
-  return createAgentHostPlugin(
-    (dependencies: Dependencies, runtimeOptions, extras) => {
-      const observed: Dependencies = {
-        ...dependencies,
-        handoff: {
-          ...dependencies.handoff,
-          prepare: async input => {
-            const answer = await dependencies.handoff.prepare(input)
-            options.onHandoff?.(input, answer)
-            return answer
-          },
-        },
-      }
-      return createAgentRuntime(
-        options.wrapAgentDependencies?.(observed) ?? observed,
-        runtimeOptions,
-        {
-          ...extras,
-          waiting: event => {
-            if (event.owner === 'session-history') watch.historyWait = true
-            extras.waiting(event)
-          },
-          measure: observe,
-        },
-      )
+  return createAgentHostLocalPlugin({
+    ...supplied,
+    measure: event => {
+      observe(event)
+      options.agentMeasure?.(event)
     },
-    {
-      supplied,
-      ...(options.lostContact === undefined ? {} : { lostContact: options.lostContact }),
-    },
-  )
+    ...(options.lostContact === undefined ? {} : { lostContact: options.lostContact }),
+  })
 }
 
 function headOf(evidence: DurableEvidence) {
@@ -1137,6 +1131,29 @@ function headOf(evidence: DurableEvidence) {
   return named !== null && named.tenant === textOf(TENANT) && named.session === SESSION
     ? { tenant: TENANT, session: sessionId(SESSION) }
     : null
+}
+
+const HOST_SERVICES = {
+  conditions: 'agentConditions',
+  handoff: 'agentMessageHandoff',
+  models: 'modelRuntime',
+  requests: 'agentRequests',
+} as const
+
+/** Brings the drive's next check: the world's clock moves only when told to, one reconciliation delay at a time. */
+export async function nextCheck(w: W2World): Promise<void> {
+  await w.until(() => w.clock.pending().length > 0, 10_000)
+  w.clock.advanceTo(new Date(Date.parse(w.clock.now()) + 1_000).toISOString())
+}
+
+/** A service the host reads on every call, as the engine and the current loop both meet it: a test replaces a method on it in place. */
+export function hostService<K extends keyof typeof HOST_SERVICES>(
+  w: W2World,
+  name: K,
+): Dependencies[K] {
+  const found = w.ctx.get(HOST_SERVICES[name]) as Dependencies[K] | undefined
+  if (found === undefined) throw new Error(`no ${HOST_SERVICES[name]} is provided`)
+  return found
 }
 
 export function evidenceOf(record: string): DurableEvidence {

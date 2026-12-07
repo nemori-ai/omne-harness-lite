@@ -9,6 +9,7 @@ import {
 import { decodeProviderName } from '@omne-harness/model-contract'
 import { describe, expect, it } from 'vitest'
 import { createProviderPreferences } from '../../src/assets/provider-preferences.ts'
+import { RELEASE_ENABLED_MODELS } from '../../src/assets/release-models.ts'
 import { tenantAssetSettingsKey } from '../../src/rows/governance/tenant-settings-service.ts'
 
 const openrouter = (() => {
@@ -78,6 +79,13 @@ const view = (item: string, value?: unknown, name = 'openrouter'): View => ({
 })
 
 const read = (ctx: Context) => createProviderPreferences(ctx).read({ provider: openrouter, access })
+const enabledOf = (answer: {
+  enabled: {
+    llm: ReadonlySet<string>
+    decisions: ReadonlySet<string>
+    generation: ReadonlySet<string>
+  }
+}) => new Set([...answer.enabled.llm, ...answer.enabled.decisions, ...answer.enabled.generation])
 
 describe('the preferences a tenant holds on a release provider (C4, C6)', () => {
   it('without values each model is as the release enables it', async () => {
@@ -85,9 +93,10 @@ describe('the preferences a tenant holds on a release provider (C4, C6)', () => 
       ctxWith(async () => [view('model-switches'), view('model-reasoning-efforts')]),
     )
     if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
-    expect(answer.ok.enabled.llm.size).toBe(25)
+    expect(enabledOf(answer.ok)).toEqual(RELEASE_ENABLED_MODELS)
     expect(answer.ok.enabled.decisions.size).toBe(3)
-    expect(answer.ok.enabled.llm.has('openai/gpt-6.1-sol')).toBe(true)
+    expect(answer.ok.enabled.generation.size).toBe(4)
+    expect(answer.ok.enabled.llm.has('openai/gpt-6.2-sol')).toBe(true)
     expect(answer.ok.efforts.size).toBe(0)
   })
 
@@ -95,15 +104,15 @@ describe('the preferences a tenant holds on a release provider (C4, C6)', () => 
     const answer = await read(
       ctxWith(async () => [
         view('model-switches', {
-          llm: { 'openai/gpt-6.1-sol': false, 'moonshotai/kimi-k3': true },
+          llm: { 'openai/gpt-6.2-sol': false, 'openai/gpt-6.1-sol': true },
         }),
         view('model-reasoning-efforts', { 'anthropic/claude-opus-5.5': 'high' }),
         view('model-switches', { llm: { 'anthropic/claude-opus-5.5': false } }, 'elsewhere'),
       ]),
     )
     if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
-    expect(answer.ok.enabled.llm.has('openai/gpt-6.1-sol')).toBe(false)
-    expect(answer.ok.enabled.llm.has('moonshotai/kimi-k3')).toBe(true)
+    expect(answer.ok.enabled.llm.has('openai/gpt-6.2-sol')).toBe(false)
+    expect(answer.ok.enabled.llm.has('openai/gpt-6.1-sol')).toBe(true)
     expect(answer.ok.enabled.llm.has('anthropic/claude-opus-5.5')).toBe(true)
     expect([...answer.ok.efforts]).toEqual([['anthropic/claude-opus-5.5', 'high']])
   })
@@ -117,7 +126,7 @@ describe('the preferences a tenant holds on a release provider (C4, C6)', () => 
     for (const views of [[], [{ ...view('model-switches'), kind: 'secret' as const }]]) {
       const answer = await read(ctxWith(async () => views))
       if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
-      expect(answer.ok.enabled.llm.size + answer.ok.enabled.decisions.size).toBe(28)
+      expect(enabledOf(answer.ok)).toEqual(RELEASE_ENABLED_MODELS)
     }
   })
 

@@ -8,12 +8,11 @@ import type {
   AgentLoopJournal,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { agentExecutionRecoveryKey } from '@omne-harness/agent-cordis-contract/cordis'
-import { decodeToolDeliveryId, decodeToolResultVersion } from '@omne-harness/tool-contract/provider'
-import { TENANT, ok } from './world.ts'
+import { TENANT } from './world.ts'
 import { evidenceOf, replyText, type W2World } from './w2-world.ts'
-import { loopJournal, openLoop, silent } from './loop-world.ts'
+import { loopJournal, openLoop, recordOf, settleLostCall, silent } from './loop-world.ts'
 
 const worlds: W2World[] = []
 const roots: string[] = []
@@ -22,11 +21,9 @@ afterEach(async () => {
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })
 
-const reader: LoopScript = async call => {
-  await call('take')
-  await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-  return call('finish', 'read')
-}
+const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+  finish: 'read',
+})
 
 /** Every entry that landed on the record from now on, in order. */
 function landedOn(w: W2World): LoopRecordEntry[] {
@@ -78,7 +75,7 @@ describe('a loop execution whose live drive is lost with its process', () => {
     const recovery = first.ctx.get(agentExecutionRecoveryKey)
     const contact = await recovery?.contact({ ...first.agentAccess, execution, authority: lost })
     expect(contact).toEqual({ ok: { kind: 'live' } })
-    const pending = (await loopJournalRead(first, execution)).effects[0]?.pending
+    const pending = (await recordOf(first, execution)).effects[0]?.pending
     if (pending?.kind !== 'tool' || pending.association !== 'associated')
       throw new Error('Tool did not take the call before the process went')
     await first.close()
@@ -100,34 +97,7 @@ describe('a loop execution whose live drive is lost with its process', () => {
       pushes.push(settle())
       return { ok: { kind: 'settled' as const } }
     })
-    const settle = () =>
-      w.toolReceiver.push({
-        access: w.agentAccess,
-        delivery: {
-          kind: 'result',
-          key: {
-            kind: 'result',
-            producer: 'tool',
-            reference: pending.reference,
-            result: ok(decodeToolResultVersion('result-before-restart')),
-          },
-          consumer: pending.position,
-          delivery: ok(decodeToolDeliveryId('delivery-before-restart')),
-          relation: 'original',
-          terminal: { kind: 'completed' },
-          actualTerminal: null,
-          effect: { kind: 'not-occurred', evidence: evidenceOf('w2/tool/effect/restart') },
-          source: evidenceOf('w2/tool/result/restart'),
-          value: {
-            content: [replyText('read', 'read')],
-            data: { kind: 'none' },
-            original: { kind: 'none' },
-            attachments: [],
-          },
-          account: null,
-        },
-        signal: new AbortController().signal,
-      })
+    const settle = () => settleLostCall(w, pending, 'restart')
     await w.until(() => w.endedRuns().length === 1, 60_000)
     expect(await Promise.all(pushes)).toContainEqual(
       expect.objectContaining({ ok: expect.anything() }),
@@ -142,9 +112,3 @@ describe('a loop execution whose live drive is lost with its process', () => {
     )
   }, 150_000)
 })
-
-async function loopJournalRead(w: W2World, execution: AgentExecutionId) {
-  const read = await loopJournal(w).loadLoop({ ...w.agentAccess, execution })
-  if ('failure' in read) throw new Error(`the record is not readable: ${read.failure.kind}`)
-  return read.ok
-}

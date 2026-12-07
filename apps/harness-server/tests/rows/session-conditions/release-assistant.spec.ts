@@ -145,7 +145,7 @@ describe('the release assistant definition has an initial model selection', () =
     const selection = assistantOf(release).initialModelSelection as
       | { name: string; basis: { digest: string } }
       | undefined
-    expect(selection?.name).toBe('openai/gpt-6.1-sol')
+    expect(selection?.name).toBe('openai/gpt-6.2-sol')
     expect(selection?.basis.digest).toBe(contentDigest({ name: selection?.name }))
   })
 

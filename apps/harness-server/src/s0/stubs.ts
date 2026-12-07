@@ -18,6 +18,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantStanding',
       'identityGovernance',
       'standingReservations',
+      'principalStanding',
     ],
     injects: ['storage', 'identityClock'],
   },
@@ -35,7 +36,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     provides: ['sessionBeforeIntake', 'sessionUtteranceResolver'],
     injects: ['dynamis'],
   },
-  'session-history-index': { provides: ['sessionHistoryIndex'], phase: 'composition' },
+  'session-history-index': {
+    provides: ['sessionHistoryIndex'],
+    injects: ['storageSync'],
+    phase: 'composition',
+  },
   'session-search': {
     provides: ['sessionSearch'],
     injects: [
@@ -52,6 +57,31 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'calendar-notification': {
     provides: [],
     injects: [],
+    phase: 'composition',
+  },
+  'schedule-notification': {
+    provides: [],
+    injects: [],
+    phase: 'composition',
+  },
+  'goal-notification': {
+    provides: [],
+    injects: [],
+    phase: 'composition',
+  },
+  'dispatch-notification': {
+    provides: [],
+    injects: [],
+    phase: 'composition',
+  },
+  'canvas-notification': {
+    provides: [],
+    injects: [],
+    phase: 'composition',
+  },
+  'mcp-notification': {
+    provides: ['mcpEventConsumer', 'mcpEventTroubles'],
+    injects: ['mcpNotificationPrincipal', 'tenantDomainScannerPrincipal'],
     phase: 'composition',
   },
   dispatch: {
@@ -81,6 +111,16 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['dispatchPrincipal', 'dynamis'],
     phase: 'composition',
   },
+  'model-tools': {
+    provides: [],
+    injects: ['dynamis'],
+    phase: 'composition',
+  },
+  'model-tools-session': {
+    provides: [],
+    injects: ['modelToolsPrincipal'],
+    phase: 'composition',
+  },
   goal: {
     provides: ['goals', 'goalChecking', 'goalReconciling'],
     injects: ['storage', 'tenantDomainLookup', 'tenantDomains', 'tenantDomainScannerPrincipal'],
@@ -88,7 +128,13 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   'goal-session': {
     provides: [],
-    injects: ['session', 'sessionInputSources', 'definitionMappings', 'goalPrincipal'],
+    injects: [
+      'session',
+      'sessionInputSources',
+      'definitionMappings',
+      'goalPrincipal',
+      'storageSync',
+    ],
     phase: 'composition',
   },
   'schedule-session': {
@@ -103,6 +149,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
     phase: 'composition',
   },
+  'notification-session': {
+    provides: [],
+    injects: ['notificationPrincipal'],
+    phase: 'composition',
+  },
   'goal-command': { provides: [], injects: ['commandEntrySources'] },
   'goal-decisions': {
     provides: [],
@@ -112,17 +163,31 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'system-extensions': { provides: ['harnessSystemExtensions'], injects: ['dynamis'] },
   'goal-check': { provides: [], injects: ['harnessSystemExtensions'] },
   canvas: {
-    provides: ['canvas', 'canvasChanges'],
+    provides: ['canvas', 'canvasChanges', 'canvasPileEvents'],
     injects: ['storage', 'dynamis', 'tenantDomainLookup'],
     phase: 'composition',
   },
   'session-canvas': { provides: [], injects: ['dynamis', 'canvas'] },
   'media-canvas': { provides: [], injects: ['dynamis', 'canvas'] },
+  drb: {
+    provides: ['drb', 'drbResources', 'drbPorts', 'drbChanges'],
+    injects: ['storage', 'dynamis', 'tenantDomainLookup', 'tenantDomainScannerPrincipal'],
+    phase: 'composition',
+  },
+  'drb-session': { provides: [], injects: ['drbPrincipal'], phase: 'composition' },
+  'drb-notification': {
+    provides: [],
+    injects: ['tenantDomainScannerPrincipal'],
+    phase: 'composition',
+  },
+  'drb-resources': { provides: [], injects: [], phase: 'composition' },
   usage: { provides: ['usage', 'usageSources'], injects: ['dynamis'] },
   'usage-adapters': { provides: ['usageSessionScope'], injects: ['usageSources'] },
   'usage-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'page-bundle-access': { injects: ['accessRegistry'] },
   'canvas-access': { injects: ['accessRegistry', 'principalIssuer'] },
+  'agent-access': { injects: ['accessRegistry', 'principalIssuer'] },
+  'drb-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'interface-access': {
     provides: ['interfaceInspections'],
     injects: ['accessRegistry', 'principalIssuer'],
@@ -130,6 +195,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'plugin-access': { provides: ['pluginReports'], injects: ['accessRegistry', 'principalIssuer'] },
   'plugin-host': { injects: ['assetCategories'] },
   'plugin-notification': { provides: [], injects: [], phase: 'composition' },
+  'plugin-outbound': { provides: [], injects: ['storageSync'], phase: 'composition' },
   'plugin-server': {
     provides: ['pluginServer'],
     injects: [
@@ -155,7 +221,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['runtimeContextTenantBlocks', 'tenantIndependentSettings'],
     phase: 'composition',
   },
-  dynamis: { provides: ['dynamis'] },
+  dynamis: { provides: ['deploymentContributions', 'dynamis'] },
   'asset-categories': { provides: ['assetCategories'], injects: ['dynamis'] },
   'tenant-assets': {
     provides: ['tenantAssets', 'assetPublishing', 'assetManagement', 'assetChanges'],
@@ -233,6 +299,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'notificationSources',
       'notificationChannels',
       'notificationChanges',
+      'notificationDemand',
       'notificationStanding',
     ],
     injects: [
@@ -241,6 +308,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantDomainLookup',
       'tenantDomains',
       'tenantDomainScannerPrincipal',
+      'notificationPrincipal',
     ],
     phase: 'composition',
   },
@@ -375,7 +443,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
   },
   'session-conditions': {
-    provides: ['agentConditions'],
+    provides: ['agentConditions', 'agentRunCancels'],
     injects: ['definitionMappings', 'session', 'storage', 'tenantDomainLookup'],
   },
   'agent-journal': {
@@ -389,6 +457,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentModelReceptionTargets',
       'agentToolReceptionTargets',
       'agentLoopJournal',
+      'agentLoopGraphs',
       'sessionAdoptedRequests',
       'sessionExecutionLog',
       'sessionExecutionStatus',
@@ -409,7 +478,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     provides: ['agentAdoptions', 'definitionMappings', 'agentDefinitionCatalog'],
   },
   'agent-loops': {
-    provides: ['agentLoopSelection', 'agentLoopDefinitions', 'agentLoopPrograms'],
+    provides: ['agentLoopSelection', 'agentLoopDefinitions'],
   },
   'adoption-sources': {
     provides: ['sessionAdoptionSource'],
@@ -445,7 +514,8 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentLoopJournal',
       'agentLoopSelection',
       'agentLoopDefinitions',
-      'agentLoopPrograms',
+      'agentLoopGraphs',
+      'agentRunCancels',
       'agentHostPrincipal',
       'telemetry',
     ],
@@ -476,7 +546,12 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'model-profiles': { provides: ['modelProfiles'], injects: ['modelPreferences'] },
   'model-tokenizers': { provides: ['modelTokenizers'], phase: 'composition' },
   'model-request-preparation': {
-    provides: ['modelRequestPreparation', 'modelDecisionPreparation', 'modelLivePreparation'],
+    provides: [
+      'modelRequestPreparation',
+      'modelDecisionPreparation',
+      'modelLivePreparation',
+      'modelGenerationPreparation',
+    ],
     injects: ['modelCommands', 'modelTokenizers'],
   },
   'model-credential': {
@@ -487,7 +562,14 @@ const TABLE: Readonly<Record<string, Entry>> = {
   settings: { provides: ['settingsSecretItems'], injects: ['settingsSecretCustody'] },
   'model-records': {
     provides: ['modelCommands', 'modelSendBoundary', 'modelDiagnostics', 'modelDispatchFacts'],
-    injects: ['storage', 'tenantDomainLookup', 'modelClock', 'principalVerifier', 'tenantStanding'],
+    injects: [
+      'storage',
+      'tenantDomainLookup',
+      'modelClock',
+      'principalVerifier',
+      'tenantStanding',
+      'storageSync',
+    ],
     group: 'model-records',
   },
   'tool-records': {
@@ -533,6 +615,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'mcpCallbackReceiver',
       'mcpEndpointConnect',
       'residentEndpoints',
+      'mcpMemberLook',
     ],
     injects: [
       'tenantAssets',
@@ -540,11 +623,12 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'toolEntrySources',
       'tenantDomainScannerPrincipal',
       'dynamis',
+      'storageSync',
     ],
   },
   'tool-bindings': {
     provides: ['toolBindings', 'toolCatalog', 'toolReleaseDetails'],
-    injects: ['toolContributionAuthority', 'dynamis'],
+    injects: ['toolContributionAuthority', 'dynamis', 'storageSync'],
   },
   skills: {
     provides: ['skillCatalog', 'skillAccess', 'sessionSkills', 'skillEntrySources'],
@@ -622,7 +706,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'loopExtensionRunLocations',
       'agentExtensions',
     ],
-    injects: ['runtimeContextTenantBlocks', 'dynamis'],
+    injects: ['runtimeContextTenantBlocks', 'dynamis', 'storageSync'],
   },
   'runtime-context': { provides: ['runtimeContext'], injects: ['runtimeContextTrust'] },
   'session-observation': {
@@ -630,12 +714,12 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['session', 'modelStreamReferences', 'modelStreamObservation'],
   },
   'server-entry': {
-    provides: ['accessCalls', 'accessRegistry'],
-    injects: ['principalIssuer', 'telemetry', 'dynamis'],
+    provides: ['accessCalls', 'accessRegistry', 'protocolCalls'],
+    injects: ['principalIssuer', 'telemetry', 'dynamis', 'storageSync'],
     phase: 'entry',
   },
   'identity-access': { injects: ['accessRegistry'] },
-  'session-access': { injects: ['accessRegistry', 'principalIssuer'] },
+  'session-access': { injects: ['accessRegistry', 'principalIssuer', 'storageSync'] },
   'assets-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'human-intervention-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'goal-access': { injects: ['accessRegistry', 'principalIssuer'] },
@@ -653,11 +737,16 @@ const TABLE: Readonly<Record<string, Entry>> = {
     provides: ['mediaStores', 'mediaEngines', 'media'],
     injects: ['mediaIndex', 'mediaImage', 'dynamis'],
   },
-  'media-storage-local': { injects: ['mediaStores'] },
+  'media-storage-local': { injects: ['mediaStores', 'storageSync'] },
   'media-sweep': { injects: ['media', 'tenantDomains', 'tenantDomainScannerPrincipal'] },
   'media-intake': { injects: ['media', 'sessionBeforeIntake'] },
   'media-model-source': { provides: ['modelMediaSource'], injects: ['media'] },
+  'media-model-store': { provides: ['modelProductStore'], injects: ['media'] },
   'media-tool-store': { provides: ['toolMediaStore'], injects: ['media'] },
+  'web-search': {
+    provides: ['webSearchConfigurations', 'webSearchEngines'],
+    injects: ['tenantAssets', 'assetCategories', 'dynamis', 'tenantAssetSettings'],
+  },
   'media-converters': {
     provides: ['mediaConverterDefinitions'],
     injects: ['tenantAssets', 'assetCategories'],

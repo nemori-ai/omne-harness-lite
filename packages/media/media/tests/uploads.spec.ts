@@ -28,7 +28,12 @@ describe('an upload session (T2)', () => {
     const w = world()
     const begin = (upload: string, mediaType: string, bytes: number) =>
       w.media.uploads.begin({ tenant: T1, upload, mediaType, bytes })
-    expect(failureOf(await begin('a', 'video/mp4', 4))).toBe('unsupported-type')
+    expect(ok(await begin('a', 'video/mp4', 4))).toEqual({
+      kind: 'uploading',
+      ticket: { upload: 'a', nextSequence: 0, partBytes: 8 },
+    })
+    expect(await begin('b', 'video/mp4', 65)).toEqual({ failure: { kind: 'too-large', limit: 64 } })
+    expect(failureOf(await begin('c', 'audio/ogg', 4))).toBe('unsupported-type')
     expect(await begin('has space', 'image/png', 4)).toEqual({
       failure: { kind: 'invalid', field: 'upload' },
     })

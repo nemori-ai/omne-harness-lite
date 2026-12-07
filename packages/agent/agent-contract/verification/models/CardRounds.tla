@@ -332,7 +332,7 @@ Cancel ==
                  ended, handbacks, barrierOk, handOk, adoptOk, crashes, losses, found>>
 
 \* The execution ends on the cancel route. Clause 10: before the end the Agent does not
-\* invalidate cards to end the execution. tryFinish fixes the card responsibilities.
+\* invalidate cards to end the execution. The finishing append is refused while a card is open.
 End ==
   /\ cancelled /\ ~ended /\ \A q \in Passages: inflight[q] = NoCall
   /\ ended' = TRUE

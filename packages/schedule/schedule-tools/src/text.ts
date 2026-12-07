@@ -1,8 +1,9 @@
-import type {
-  ScheduleCandidate,
-  ScheduleCommandResult,
-  ScheduleDomainError,
-  ScheduleView,
+import {
+  archiveStandingOf,
+  type ScheduleCandidate,
+  type ScheduleCommandResult,
+  type ScheduleDomainError,
+  type ScheduleView,
 } from '@omne-harness/schedule-contract'
 
 export function upcomingOf(candidate: ScheduleCandidate) {
@@ -11,7 +12,21 @@ export function upcomingOf(candidate: ScheduleCandidate) {
     local: candidate.adjustedLocal,
     calendar: candidate.basis.calendarId,
     version: candidate.basis.calendarVersionId,
+    ...(candidate.dueAt === null ? {} : { dueAt: candidate.dueAt }),
   }
+}
+
+const AWAITING =
+  'the owner confirms this archive once on the schedule; until then each period waits and nothing is stored'
+
+/** The archive of a schedule an agent made, while it concerns the owner: waiting for the confirmation, or who gave it. */
+function archiveOf(view: ScheduleView) {
+  const standing = archiveStandingOf(view)
+  if (standing.kind === 'not-needed') return {}
+  const target = standing.targetRef
+  return standing.kind === 'awaiting'
+    ? { archive: { state: 'awaiting', target, next: AWAITING } }
+    : { archive: { state: 'confirmed', target, by: standing.by, at: standing.at } }
 }
 
 export function summaryOf(view: ScheduleView) {
@@ -26,6 +41,8 @@ export function summaryOf(view: ScheduleView) {
         ? `agent session=${author.originatingSessionRef} call=${author.originatingCallRef}`
         : author.kind,
     next: view.nextOccurrence === null ? null : upcomingOf(view.nextOccurrence),
+    ...(view.subscription === null ? {} : { subscription: view.subscription }),
+    ...archiveOf(view),
   }
 }
 
@@ -48,6 +65,10 @@ const KIND: Partial<Record<ScheduleDomainError['code'], string>> = {
   missing_environment: 'not_configured',
   environment_incoherent: 'not_configured',
   unknown_calendar_version: 'coverage_insufficient',
+  unknown_feature: 'invalid',
+  invalid_parameters: 'invalid',
+  not_controllable: 'invalid',
+  already_subscribed: 'conflict',
 }
 
 /** One line for a refusal: <kind> reason=<why> code=<domain code>. */
@@ -61,4 +82,13 @@ export function writeLine(command: string, result: ScheduleCommandResult<Schedul
   if (result.kind === 'unknown')
     return `unknown reason=the write may or may not have happened; call recover with this operation operation=${result.operationRef}`
   return doneLine(command, { ...summaryOf(result.value), operation: result.operationRef })
+}
+
+const ANSWERED = /^(done|unknown|not_committed) /u
+
+/** A line that did what was asked, or does not know, is the result; any other line fails the call with it. */
+export async function answeredOrFailed(line: Promise<string>): Promise<string> {
+  const said = await line
+  if (!ANSWERED.test(said)) throw new Error(said)
+  return said
 }

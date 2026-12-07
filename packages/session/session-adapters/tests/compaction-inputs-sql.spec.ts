@@ -24,8 +24,8 @@ function options(s: SqlScene): SessionCompactionInputsOptions<string> {
 }
 
 async function inputOf(s: SqlScene) {
-  ok(await s.view.journal.open(s.openInput))
-  await takeInputs(s, s.view.journal)
+  ok(await s.view.loopJournal.openLoop(s.openInput))
+  await takeInputs(s, s.view)
   const { outputMessageId: _allocatedByHolder, ...sample } = sampleCompactionInput()
   const page = ok(
     await s.port.history.readModelView({

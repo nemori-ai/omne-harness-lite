@@ -18,6 +18,8 @@ export type ScheduleSessionDefaults = Readonly<{
     agentDefinitionRef: string
     modes: z.infer<typeof ScheduleAgentModesSchema>
     workspace: z.infer<typeof ScheduleWorkspaceInputSchema> | null
+    /** The DRB the session of the caller selects, in place of a workspace. */
+    drbRef?: string
   }> | null
 }>
 
@@ -31,20 +33,29 @@ const NEW_SESSION = ['agentDefinitionRef', 'modes', 'workspace'] as const
 const record = (value: unknown): Json | null =>
   typeof value === 'object' && value !== null ? (value as Json) : null
 
+function placedRef(at: string, ref: unknown, defaults: ScheduleSessionDefaults): unknown {
+  if (ref !== CURRENT) return ref
+  return (
+    defaults.current ?? {
+      kind: 'refused',
+      reason: `${at}: ${CURRENT} names the session of the caller, and this caller is in none`,
+    }
+  )
+}
+const isStop = (value: unknown): value is Stop => record(value)?.['kind'] === 'refused'
+
 function sessionOf(session: Json, defaults: ScheduleSessionDefaults): Json | Stop {
   if (session['mode'] === 'existing') {
-    if (session['sessionRef'] !== CURRENT) return session
-    return defaults.current === null
-      ? {
-          kind: 'refused',
-          reason: `session.sessionRef: ${CURRENT} names the session of the caller, and this caller is in none`,
-        }
-      : { ...session, sessionRef: defaults.current }
+    const sessionRef = placedRef('session.sessionRef', session['sessionRef'], defaults)
+    return isStop(sessionRef) ? sessionRef : { ...session, sessionRef }
   }
   if (NEW_SESSION.every(name => name in session)) return session
-  return defaults.forNew === null
-    ? { kind: 'basis-unavailable' }
-    : { ...defaults.forNew, ...session }
+  if (defaults.forNew === null) return { kind: 'basis-unavailable' }
+  // The resource a session leaves out is the one the caller's session selects; one it writes stands alone.
+  const { workspace, drbRef, ...taken } = defaults.forNew
+  if ('drbRef' in session || 'workspace' in session)
+    return { ...taken, workspace: null, ...session }
+  return { ...taken, workspace, ...(drbRef === undefined ? {} : { drbRef }), ...session }
 }
 
 /** Agent work as its caller wrote it, with what the caller's place fills in. It reads raw data before the schema does: what it does not know it leaves as it is. */
@@ -56,8 +67,24 @@ export function completeAgentWork(work: unknown, defaults: ScheduleSessionDefaul
   const placed = sessionOf(session, defaults)
   if ('kind' in placed && (placed['kind'] === 'refused' || placed['kind'] === 'basis-unavailable'))
     return placed as Stop
+  const back = record(written['returnTo'])
+  const targetRef =
+    back === null ? null : placedRef('returnTo.targetRef', back['targetRef'], defaults)
+  if (isStop(targetRef)) return targetRef
+  const returnTo = back === null ? written['returnTo'] : { ...back, targetRef }
   const rest = { materials: [], returnTo: null, resultPolicy: DEFAULT_AGENT_RESULT_POLICY }
-  return { kind: 'completed', work: { ...rest, ...written, session: placed } }
+  const policy = record(written['resultPolicy'])
+  const resultPolicy = policy === null ? {} : { resultPolicy: { ...rest.resultPolicy, ...policy } }
+  return {
+    kind: 'completed',
+    work: {
+      ...rest,
+      ...written,
+      ...resultPolicy,
+      ...('returnTo' in written ? { returnTo } : {}),
+      session: placed,
+    },
+  }
 }
 
 /** A definition with the work its execution carries completed; any other definition as it is. */

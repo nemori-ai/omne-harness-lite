@@ -1,6 +1,10 @@
 import type { GatewayScript } from '../fixtures/model-gateway.ts'
 
-type AskedQuestion = Readonly<{ type: string; criteria?: Readonly<Record<string, string>> }>
+type AskedQuestion = Readonly<{
+  type: string
+  instructions?: unknown
+  criteria?: Readonly<Record<string, string>>
+}>
 
 export type AskedDecision = Readonly<{
   model: string
@@ -39,6 +43,16 @@ function answerOf(
   return { type: 'choice', choice, probabilities: { [choice]: 0.97 } }
 }
 
+/** A question with no instructions is refused the way OpenAI's decision models refused it when measured on 2026-12-04. */
+function stemless(name: string) {
+  const message = `OpenAI Decisions needs instructions on every question; question "${name}" has none`
+  return {
+    status: 400,
+    contentType: 'application/json',
+    body: JSON.stringify({ error: { message, code: 400 } }),
+  }
+}
+
 /**
  * A gateway that also serves the decisions interface: a request with questions gets one JSON body
  * answering each of them as `judge` says for the nth such request; `judge` answering null gives a
@@ -53,6 +67,8 @@ export function answeringDecisions(
     const ask = decisionOf(request.rawBody)
     if (ask === null) return script(request)
     asked.push(ask)
+    const bare = Object.entries(ask.questions).find(([, asking]) => asking.instructions == null)
+    if (bare !== undefined) return stemless(bare[0])
     const judged = await judge(ask, asked.length - 1)
     if (judged !== null && 'refused' in judged)
       return {

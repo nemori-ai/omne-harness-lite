@@ -12,13 +12,9 @@ import {
 import { type DomainRef, type JsonValue, type SqlStorage } from '@omne-harness/sql-contract'
 import { decodeValue, encodeValue } from './codec.ts'
 import { readEntryTexts, StoredEntryMalformed } from './entry-codec.ts'
-import type { HistoryBasis, WorkIndexInput } from './worker/history-index.ts'
-import {
-  EXECUTIONS_NEEDED,
-  settledDigest,
-  settledText,
-  type SettledExecutions,
-} from './worker/settled-executions.ts'
+import type { HistoryBasis } from './worker/history-index.ts'
+import { EXECUTIONS_NEEDED } from './worker/settled-executions.ts'
+import { indexInput, settledOf, unindexed } from './work-input.ts'
 import { PROTOCOL } from './worker/schema.ts'
 
 export const WORK_CACHE_SESSIONS = 256
@@ -446,6 +442,14 @@ export function readCachedSessionWork(
   })
 }
 
+export type CarriedIndex = Readonly<{ value: JsonValue; attempts: string }>
+
+export type WorkCarried = Readonly<{
+  entries: readonly string[]
+  calls: JsonValue
+  basis?: CarriedIndex
+}>
+
 export type WorkFold = Readonly<{
   tail: string
   published: string
@@ -454,6 +458,7 @@ export type WorkFold = Readonly<{
   last: string
   indexed: boolean
   basis?: JsonValue
+  carried?: WorkCarried
 }>
 
 export type WorkFoldCounts = {
@@ -473,64 +478,6 @@ export function workFoldCounts(storage: SqlStorage): WorkFoldCounts {
 }
 
 const FOLD_PAGE_BYTES = 4 * 1024 * 1024
-
-function unindexed(snapshot: WorkSnapshot): WorkSnapshot {
-  const { historyIndex: _index, ...rest } = snapshot
-  return rest
-}
-
-function indexInput(snapshot: WorkSnapshot): JsonValue {
-  const reference = (execution: Readonly<{ execution: string; readThrough: string }>) => ({
-    execution: execution.execution,
-    readThrough: execution.readThrough,
-  })
-  const { run } = snapshot
-  const input: WorkIndexInput = {
-    tenant: snapshot.tenant,
-    session: snapshot.session,
-    revision: snapshot.revision,
-    pending: snapshot.pending,
-    run:
-      run.kind === 'active'
-        ? { kind: run.kind, run: run.run, execution: reference(run.execution) }
-        : { kind: run.kind },
-  }
-  return encodeValue(input)
-}
-
-type Settled = Readonly<{ digest: string; list: SettledExecutions }>
-
-const settledTexts = new WeakMap<object, string>()
-const settledLists = new WeakMap<object, Readonly<{ active: string | null; settled: Settled }>>()
-
-function textOfSettled(item: SettledExecutions[number]): string {
-  let text = settledTexts.get(item)
-  if (text === undefined) {
-    text = settledText(item)
-    settledTexts.set(item, text)
-  }
-  return text
-}
-
-function settledOf(snapshot: WorkSnapshot): Settled {
-  const all = snapshot.executions ?? []
-  const active = snapshot.run.kind === 'active' ? snapshot.run.run : null
-  const known = settledLists.get(all)
-  if (known?.active === active) return known.settled
-  const others = all.filter(item => item.run !== active)
-  const settled = {
-    digest: settledDigest(others.map(textOfSettled)),
-    list: others.map(item => ({
-      run: item.run,
-      execution: {
-        execution: item.execution.execution,
-        readThrough: item.execution.readThrough,
-      },
-    })),
-  }
-  settledLists.set(all, { active, settled })
-  return settled
-}
 
 async function readSettled(
   reach: WorkReach,
@@ -628,12 +575,29 @@ async function batchEntries(reach: WorkReach, fold: WorkFold): Promise<HistoryEn
     if (entries.length > Number(last - first) || next === null) break
     input = { ...input, mode: 'next', edge: next.edge, upper: next.upper }
   }
-  const whole =
-    entries.length === Number(last - first) + 1 &&
+  return wholeBatch(entries, fold) ? entries : null
+}
+
+function wholeBatch(entries: readonly HistoryEntry[], fold: WorkFold): boolean {
+  const first = BigInt(fold.first)
+  return (
+    entries.length === Number(BigInt(fold.last) - first) + 1 &&
     entries.every(
       (entry, at) => entry.id === String(first + BigInt(at)) && entry.revision === fold.tail,
     )
-  return whole ? entries : null
+  )
+}
+
+function carriedBasis(
+  carried: CarriedIndex,
+): Readonly<{ index: SessionHistoryIndex; reads: SessionHistoryReads }> {
+  const basis = decodeValue(carried.value) as Readonly<{
+    index: SessionHistoryIndex
+    reads: SessionHistoryReads
+  }>
+  const attempts = basis.index.attempts
+  if (carried.attempts !== '') attemptDigests.set(attempts, carried.attempts)
+  return { index: basis.index, reads: { ...basis.reads, attempts } }
 }
 
 async function decisionBasis(
@@ -689,7 +653,9 @@ async function folded(
   held: WorkSnapshot,
   fold: WorkFold,
 ): Promise<Indexed | null> {
-  const entries = await batchEntries(reach, fold)
+  const { carried } = fold
+  const entries =
+    carried === undefined ? await batchEntries(reach, fold) : readEntryTexts(carried.entries)
   if (entries === null) {
     counts.stale += 1
     return null
@@ -698,7 +664,10 @@ async function folded(
   let reads: SessionHistoryReads | undefined
   let attempts = held.historyIndex?.attempts
   if (fold.indexed) {
-    const basis = await decisionBasis(reach, held, fold)
+    const basis =
+      carried?.basis === undefined
+        ? await decisionBasis(reach, held, fold)
+        : carriedBasis(carried.basis)
     if (basis === null) {
       counts.stale += 1
       return null
@@ -707,7 +676,10 @@ async function folded(
     reads = basis.reads
     attempts = basis.index.attempts
   }
-  const left = await callsLeftFor(reach, held, fold, entries)
+  const left =
+    carried === undefined
+      ? await callsLeftFor(reach, held, fold, entries)
+      : (): readonly SessionCall[] => decodeValue(carried.calls) as readonly SessionCall[]
   if (left === null) {
     counts.stale += 1
     return null
@@ -718,7 +690,8 @@ async function folded(
     return null
   }
   const version = { tail: fold.tail, published: fold.published }
-  const indexed = await withIndex(reach, version, unindexed(reduced.snapshot), attempts)
+  const after = unindexed(reduced.snapshot)
+  const indexed = await withIndex(reach, version, after, attempts)
   if (indexed === null) counts.stale += 1
   return indexed
 }

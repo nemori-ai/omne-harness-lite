@@ -14,7 +14,7 @@ export type RouteAccounting = Readonly<{
   generation?: Readonly<{ requestHeader: string; path: string }>
 }>
 
-export type PiRouteAuth = Readonly<{ kind: 'bearer'; item: string }> | null
+export type PiRouteAuth = Readonly<{ kind: 'bearer' | 'key'; item: string }> | null
 
 /** The interface an engine speaks at the gateway. */
 export type EngineEndpoint = 'chat-completions' | 'messages' | 'responses'
@@ -23,9 +23,15 @@ export type DecisionsEndpoint = 'decisions' | 'decisions-v1'
 
 export type LiveEndpoint = 'live-sessions'
 
-export type ProviderEndpoint = EngineEndpoint | DecisionsEndpoint | LiveEndpoint
+export type GenerationEndpoint = 'images' | 'queue' | 'videos' | 'speech'
 
-export type Framing = 'events' | 'whole' | 'socket'
+export type ProviderEndpoint =
+  | EngineEndpoint
+  | DecisionsEndpoint
+  | LiveEndpoint
+  | GenerationEndpoint
+
+export type Framing = 'events' | 'whole' | 'socket' | 'job' | 'media'
 
 /** Every interface a provider can offer, with the kind of model it serves and its framing. */
 export const PROTOCOLS = {
@@ -35,6 +41,10 @@ export const PROTOCOLS = {
   decisions: { kind: 'decisions', framing: 'whole' },
   'decisions-v1': { kind: 'decisions', framing: 'whole' },
   'live-sessions': { kind: 'live', framing: 'socket' },
+  images: { kind: 'generation', framing: 'events' },
+  queue: { kind: 'generation', framing: 'job' },
+  videos: { kind: 'generation', framing: 'job' },
+  speech: { kind: 'generation', framing: 'media' },
 } as const satisfies Readonly<
   Record<ProviderEndpoint, Readonly<{ kind: ModelKind; framing: Framing }>>
 >
@@ -49,6 +59,7 @@ export type PiRoute = Readonly<{
   endpoints: Readonly<Partial<Record<ProviderEndpoint, PiRouteEndpoint>>>
   accounting: RouteAccounting
   auth: PiRouteAuth
+  productHosts?: readonly string[]
 }>
 
 export type PiCredentialSlot = Readonly<{ read(): ReadonlyMap<string, string> | undefined }>
@@ -64,6 +75,9 @@ export type PiTransportLimits = Readonly<{
   streamStallTimeoutMs?: number
   connectRetry?: ConnectRetryLimits
   maxDecisionBytes?: number
+  maxProductBytes?: number
+  maxDownloadBytes?: number
+  maxRequestBytes?: number
   maxErrorBodyBytes: number
   maxEventBytes: number
   json: JsonLimits
@@ -95,6 +109,7 @@ export type CheckedProviderRoute = Readonly<{
   endpoints: ReadonlyMap<ProviderEndpoint, Readonly<{ url: URL; endMarker: string | null }>>
   accounting: RouteAccounting
   auth: PiRouteAuth
+  productHosts: readonly string[]
 }>
 
 const ENGINE_ENDPOINTS: readonly EngineEndpoint[] = ['chat-completions', 'messages', 'responses']
@@ -192,8 +207,8 @@ function checkRoutes(
       if (!isProviderEndpoint(name))
         throw new RangeError(`a route names an unknown endpoint: ${name}`)
       if (endpoint !== undefined) {
-        if (PROTOCOLS[name].framing === 'whole' && endpoint.endMarker !== null)
-          throw new RangeError(`the ${name} endpoint accepts one whole response`)
+        if (PROTOCOLS[name].framing !== 'events' && endpoint.endMarker !== null)
+          throw new RangeError(`the ${name} endpoint does not read an event stream`)
         endpoints.set(name, checkEndpoint(endpoint, PROTOCOLS[name].framing === 'socket'))
       }
     }
@@ -202,21 +217,34 @@ function checkRoutes(
       endpoints,
       accounting: checkAccounting(route.accounting),
       auth: checkAuth(route.auth),
+      productHosts: checkProductHosts(route.productHosts),
     })
   }
   return checked
+}
+
+const HOST_NAME = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/u
+
+function checkProductHosts(hosts: readonly string[] | undefined): readonly string[] {
+  if (hosts === undefined) return []
+  if (
+    !Array.isArray(hosts) ||
+    !hosts.every(host => typeof host === 'string' && HOST_NAME.test(host))
+  )
+    throw new RangeError('each route productHosts must be absent or a list of dotted host names')
+  return Object.freeze([...hosts])
 }
 
 function checkAuth(auth: PiRouteAuth): PiRouteAuth {
   if (auth === null) return null
   if (
     !isObject(auth) ||
-    auth.kind !== 'bearer' ||
+    (auth.kind !== 'bearer' && auth.kind !== 'key') ||
     typeof auth.item !== 'string' ||
     auth.item === ''
   )
-    throw new RangeError('each route auth must be null or a bearer of a non-empty item')
-  return { kind: 'bearer', item: auth.item }
+    throw new RangeError('each route auth must be null or a bearer or key of a non-empty item')
+  return { kind: auth.kind, item: auth.item }
 }
 
 function checkAccounting(accounting: RouteAccounting): RouteAccounting {
@@ -252,6 +280,9 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     streamStallTimeoutMs,
     connectRetry,
     maxDecisionBytes,
+    maxProductBytes,
+    maxDownloadBytes,
+    maxRequestBytes,
     maxErrorBodyBytes,
     maxEventBytes,
     json,
@@ -267,6 +298,12 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
   const checkedRetry = checkConnectRetry(connectRetry)
   if (maxDecisionBytes !== undefined && !isPositiveInteger(maxDecisionBytes))
     throw new RangeError('limits.maxDecisionBytes must be absent or a positive integer')
+  if (maxProductBytes !== undefined && !isPositiveInteger(maxProductBytes))
+    throw new RangeError('limits.maxProductBytes must be absent or a positive integer')
+  if (maxDownloadBytes !== undefined && !isPositiveInteger(maxDownloadBytes))
+    throw new RangeError('limits.maxDownloadBytes must be absent or a positive integer')
+  if (maxRequestBytes !== undefined && !isPositiveInteger(maxRequestBytes))
+    throw new RangeError('limits.maxRequestBytes must be absent or a positive integer')
   if (!isPositiveInteger(maxErrorBodyBytes))
     throw new RangeError('limits.maxErrorBodyBytes must be a positive integer')
   if (!isPositiveInteger(maxEventBytes))
@@ -276,6 +313,9 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     ...(streamStallTimeoutMs === undefined ? {} : { streamStallTimeoutMs }),
     ...(checkedRetry === undefined ? {} : { connectRetry: checkedRetry }),
     ...(maxDecisionBytes === undefined ? {} : { maxDecisionBytes }),
+    ...(maxProductBytes === undefined ? {} : { maxProductBytes }),
+    ...(maxDownloadBytes === undefined ? {} : { maxDownloadBytes }),
+    ...(maxRequestBytes === undefined ? {} : { maxRequestBytes }),
     maxErrorBodyBytes,
     maxEventBytes,
     json: checkJsonLimits(json),

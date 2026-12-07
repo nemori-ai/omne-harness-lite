@@ -12,8 +12,14 @@ import type {
   StorageControl,
   StorageHost,
   StorageReadings,
+  StorageSyncResult,
 } from '@omne-harness/sql-contract'
-import { StorageHostService, storageHostKey } from '@omne-harness/sql-contract/cordis'
+import {
+  StorageHostService,
+  StorageSyncService,
+  storageHostKey,
+  storageSyncKey,
+} from '@omne-harness/sql-contract/cordis'
 import { S0_ASSEMBLY_LIFECYCLE_KEY } from '../row.ts'
 import { productionStorageCatalog } from '../rows/storage/production-catalog.ts'
 import { monotonicClock } from '../shutdown.ts'
@@ -109,14 +115,14 @@ async function closeAll(state: AdapterState, deadlineMonotonicMs: number): Promi
   }
 }
 
-type Counted = Readonly<Record<string, string | number>>
+type Counted = Readonly<Record<string, unknown>>
 
-/** The lists of several providers as one: rows of the same names add up. */
+/** The lists of several providers as one: rows of the same names add up; what is not a number is kept as first seen. */
 function summed<T extends Counted>(
   lists: readonly (readonly T[])[],
   names: readonly string[],
 ): T[] {
-  const rows = new Map<string, Record<string, string | number>>()
+  const rows = new Map<string, Record<string, unknown>>()
   for (const row of lists.flat()) {
     const key = JSON.stringify(names.map(name => row[name]))
     const kept = rows.get(key)
@@ -137,7 +143,12 @@ export class StorageHostAdapter extends StorageHostService {
   /** What the providers attached to this host counted so far. */
   readings(): StorageReadings {
     const all = this.state.controls.map(control => control.readings())
+    const statements = summed(
+      all.map(one => one.statements ?? []),
+      ['domain', 'owner', 'sql'],
+    )
     return {
+      ...(statements.length === 0 ? {} : { statements }),
       reads: summed(
         all.map(one => one.reads),
         ['domain', 'handler'],
@@ -154,7 +165,16 @@ export class StorageHostAdapter extends StorageHostService {
         all.map(one => one.queries),
         ['domain'],
       ),
+      syncs: summed(
+        all.map(one => one.syncs),
+        ['domain'],
+      ),
     }
+  }
+
+  async sync(input?: Readonly<{ tenant?: string }>): Promise<StorageSyncResult> {
+    const answers = await Promise.all(this.state.controls.map(control => control.sync(input)))
+    return answers.find(answer => answer.kind === 'unknown') ?? { kind: 'synced' }
   }
 
   constructor(ctx: Context, materials: SqlMaterialCatalog) {
@@ -203,19 +223,43 @@ export type StorageHostOptions = Readonly<{
   catalog?: () => SqlMaterialCatalog | Promise<SqlMaterialCatalog>
 }>
 
+type Hosts = StorageHostAdapter[]
+const HOSTS = Symbol('storage hosts of this assembly')
+const noHosts = (): Hosts => []
+
 export function storageHostModule(options: StorageHostOptions = {}): EntryObjectModule {
   const build = options.catalog ?? productionStorageCatalog
   return {
     name: storageHostKey,
     implementation: 'real',
     registersFor: [STORAGE_ROW],
-    async install(scope) {
+    async install(scope, env) {
       const catalog = await build()
       const problems = catalogProblems(catalog)
       if (problems.length > 0) throw new Error(`storage materials rejected: ${problems.join('; ')}`)
-      new StorageHostAdapter(scope, catalog)
+      env.once(HOSTS, noHosts).push(new StorageHostAdapter(scope, catalog))
     },
   }
 }
 
 export const storageHost: EntryObjectModule = storageHostModule()
+
+class EntryStorageSync extends StorageSyncService {
+  readonly sync: StorageSyncService['sync']
+
+  constructor(ctx: Context, hosts: Hosts) {
+    super(ctx)
+    this.sync = async input => {
+      const answers = await Promise.all(hosts.map(host => host.sync(input)))
+      return answers.find(answer => answer.kind === 'unknown') ?? { kind: 'synced' }
+    }
+  }
+}
+
+export const storageSync: EntryObjectModule = {
+  name: storageSyncKey,
+  implementation: 'real',
+  install(scope, env) {
+    new EntryStorageSync(scope, env.once(HOSTS, noHosts))
+  },
+}

@@ -1,0 +1,140 @@
+{
+  "start": "take",
+  "vars": {
+    "task": "",
+    "attempt": "",
+    "verdict": null,
+    "memory": []
+  },
+  "nodes": {
+    "take": {
+      "kind": "take",
+      "exits": {
+        "taken": {
+          "set": {
+            "task": "answer.inputs.map(i, i.text).join(\"\\n\")"
+          },
+          "to": "actor"
+        }
+      }
+    },
+    "actor": {
+      "kind": "chat",
+      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "system": "\"You are the Actor of a Reflexion agent. Solve the task. If lessons from earlier tries are given, apply every one of them and do not repeat those mistakes. Give only your answer.\"",
+      "prompt": "\"Task:\" + \"\\n\" + task + (size(memory) > 0 ? \"\\n\" + \"\\n\" + \"Lessons from earlier tries:\" + \"\\n\" + \"- \" + memory.join(\"\\n\" + \"- \") : \"\")",
+      "exits": {
+        "reply": {
+          "set": {
+            "attempt": "answer.text"
+          },
+          "to": "evaluator"
+        },
+        "failed": {
+          "to": "broken"
+        },
+        "blocked": {
+          "to": "broken"
+        }
+      }
+    },
+    "evaluator": {
+      "kind": "chat",
+      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "system": "\"You are the Evaluator of a Reflexion agent. Judge strictly whether the attempt fully and correctly solves the task. Set passed true only when it does. Name the concrete defects in critique.\"",
+      "prompt": "\"Task:\" + \"\\n\" + task + \"\\n\" + \"\\n\" + \"Attempt:\" + \"\\n\" + attempt",
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["passed", "score", "critique"],
+        "properties": {
+          "passed": {
+            "type": "boolean"
+          },
+          "score": {
+            "type": "number"
+          },
+          "critique": {
+            "type": "string"
+          }
+        }
+      },
+      "exits": {
+        "reply": {
+          "set": {
+            "verdict": "answer.value"
+          },
+          "to": "judge"
+        },
+        "failed": {
+          "to": "broken"
+        },
+        "blocked": {
+          "to": "broken"
+        }
+      }
+    },
+    "judge": {
+      "kind": "choice",
+      "exits": {
+        "evaluated": [
+          {
+            "when": "verdict.passed",
+            "to": "done"
+          },
+          {
+            "to": "reflect"
+          }
+        ]
+      }
+    },
+    "reflect": {
+      "kind": "chat",
+      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "system": "\"You are the Self-reflection step of a Reflexion agent. In two or three sentences say what went wrong in the attempt and what to do differently next time. Write a lesson, not a new answer.\"",
+      "prompt": "\"Task:\" + \"\\n\" + task + \"\\n\" + \"\\n\" + \"Attempt:\" + \"\\n\" + attempt + \"\\n\" + \"\\n\" + \"Evaluator critique:\" + \"\\n\" + verdict.critique",
+      "exits": {
+        "reply": {
+          "set": {
+            "memory": "memory + [answer.text]"
+          },
+          "to": "actor",
+          "back": {
+            "max": 2,
+            "exhausted": "give_up"
+          }
+        },
+        "failed": {
+          "to": "broken"
+        },
+        "blocked": {
+          "to": "broken"
+        }
+      }
+    },
+    "done": {
+      "kind": "finish",
+      "reply": "attempt",
+      "exits": {
+        "vetoed": {
+          "to": "actor",
+          "back": "budget"
+        }
+      }
+    },
+    "give_up": {
+      "kind": "finish",
+      "reply": "\"Not verified: the evaluator was not satisfied after 3 tries. Its last critique: \" + verdict.critique + \"\\n\" + \"\\n\" + \"Last attempt:\" + \"\\n\" + attempt",
+      "exits": {
+        "vetoed": {
+          "to": "actor",
+          "back": "budget"
+        }
+      }
+    },
+    "broken": {
+      "kind": "fail",
+      "reason": "\"Reflexion: a step could not run\""
+    }
+  }
+}

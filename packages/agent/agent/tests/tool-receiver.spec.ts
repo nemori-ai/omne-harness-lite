@@ -31,16 +31,17 @@ import { toolDeliveryMaterial, toolReceivedDraft } from '../src/tool-receiving-m
 import { json, plain, object } from '../src/receiving-values.ts'
 import {
   access,
+  adoption,
   otherTenant,
-  checkpoint,
   consumption,
+  entriesOf,
   evidence,
   execution,
   instance,
   ok,
-  openInput,
   operation,
-  loadWithEntries,
+  seedInput,
+  viewWithEntries,
 } from './journal-support.ts'
 
 const consumer: ConsumerRef = {
@@ -79,21 +80,12 @@ async function setup() {
       targets.set(pending.reference, {
         execution: execution(),
         instance: instance(),
-        definition: checkpoint().definition,
+        definition: adoption('definition'),
         pending,
       })
       return pending
     })
-    ok(
-      await journal.port.open(
-        openInput({
-          ...who,
-          execution: execution(),
-          operation: operation('open'),
-          checkpoint: { ...checkpoint(), calls },
-        }),
-      ),
-    )
+    journal.seed(seedInput({ ...who, execution: execution(), operation: operation('open'), calls }))
   }
   let allowed = true
   const qualifies = (who: Access<string>) =>
@@ -193,7 +185,7 @@ describe('Tool result receiver conformance', () => {
 it('receives a late result after detach and receiver reassembly with the original host state', async () => {
   const s = await setup()
   ok(await s.push())
-  const opened = await loadWithEntries(s.journal.provider, { ...access, execution: execution() })
+  const opened = await viewWithEntries(s.journal, { ...access, execution: execution() })
   if (!opened.executionAttachment) throw new Error('attachment expected')
   ok(
     await s.journal.port.detach({
@@ -213,7 +205,7 @@ it('receives a late result after detach and receiver reassembly with the origina
     delivery: ok(decodeToolDeliveryId('delivery-2')),
   }
   const saved = ok(await rebuilt.push({ access, delivery: late, signal: signal() }))
-  const loaded = await loadWithEntries(s.journal.provider, { ...access, execution: execution() })
+  const loaded = await viewWithEntries(s.journal, { ...access, execution: execution() })
   expect(loaded.entries).toHaveLength(2)
   const entry = loaded.entries?.[1]
   if (!entry || entry.kind !== 'received') throw new Error('received entry expected')
@@ -249,7 +241,7 @@ it.each(['applied', 'pending', 'dropped'] as const)(
     expect(await receiver.push({ access, delivery: s.delivery, signal: signal() })).toEqual({
       failure: { kind: 'outcome-unknown' },
     })
-    const before = await loadWithEntries(s.journal.provider, { ...access, execution: execution() })
+    const before = await viewWithEntries(s.journal, { ...access, execution: execution() })
     expect(before.entries).toHaveLength(outcome === 'applied' ? 1 : 0)
     if (outcome === 'pending') {
       const original = before.unresolved[0]
@@ -264,7 +256,7 @@ it.each(['applied', 'pending', 'dropped'] as const)(
     )
     expect(commits).toBe(1)
     expect(
-      (await loadWithEntries(s.journal.provider, { ...access, execution: execution() })).entries,
+      await entriesOf(s.journal.provider.entries, { ...access, execution: execution() }),
     ).toHaveLength(outcome === 'dropped' ? 0 : 1)
   },
 )
@@ -341,7 +333,7 @@ it('retains actual in-flight work after wait cancellation and saves once', async
     'ok',
   )
   expect(
-    (await loadWithEntries(s.journal.provider, { ...access, execution: execution() })).entries,
+    await entriesOf(s.journal.provider.entries, { ...access, execution: execution() }),
   ).toHaveLength(1)
 })
 
@@ -390,7 +382,7 @@ it('recovers saved results from the same journal by query, and a repeated push i
     ok: saved,
   })
   expect(
-    (await loadWithEntries(s.journal.provider, { ...access, execution: execution() })).entries,
+    await entriesOf(s.journal.provider.entries, { ...access, execution: execution() }),
   ).toHaveLength(1)
 })
 
@@ -424,7 +416,7 @@ it('checks the complete saved payload before returning the provider receipt', as
   })
   expect(s.state.receptions.size).toBe(1)
   expect(
-    (await loadWithEntries(s.journal.provider, { ...access, execution: execution() })).entries,
+    await entriesOf(s.journal.provider.entries, { ...access, execution: execution() }),
   ).toHaveLength(1)
 })
 
@@ -513,7 +505,7 @@ it('retains a later account revision independently and detects conflicting accou
     await s.push({ ...account, account: { ...account.account, place: 'conflicting' } }),
   ).toEqual({ failure: { kind: 'conflict' } })
   expect(
-    (await loadWithEntries(s.journal.provider, { ...access, execution: execution() })).entries,
+    await entriesOf(s.journal.provider.entries, { ...access, execution: execution() }),
   ).toHaveLength(2)
 })
 
@@ -550,6 +542,29 @@ it('checks the consuming tenant separately from decoding and rejects unknown sch
   expect(
     decodeAgentToolDeliveryMaterial({ ...material, schema: { ...material.schema, revision: '2' } }),
   ).toBeNull()
+})
+
+it('keeps the label of a placeholder as given, and refuses a label that is not one line', async () => {
+  const s = await setup()
+  const placeholder: Extract<ToolDelivery<ContentBlock>, { kind: 'placeholder' }> = {
+    kind: 'placeholder',
+    key: { kind: 'placeholder', producer: 'tool', reference: s.delivery.key.reference },
+    consumer: s.delivery.consumer,
+    delivery: ok(decodeToolDeliveryId('d0')),
+    source: { kind: 'launched' },
+    label: {
+      intent: 'wait for the build',
+      tool: 'Shell',
+      command: 'execute',
+      preview: 'pnpm build',
+    },
+    evidence: evidence('tool-placeholder'),
+  }
+  expect(
+    decodeAgentToolDeliveryMaterial(toolDeliveryMaterial(access, placeholder))?.delivery,
+  ).toEqual(placeholder)
+  const broken = { ...placeholder, label: { ...placeholder.label, intent: 'one\ntwo' } }
+  expect(decodeAgentToolDeliveryMaterial(toolDeliveryMaterial(access, broken))).toBeNull()
 })
 
 it('treats a second push of a key that is still being written as unknown without a second commit', async () => {
@@ -594,7 +609,7 @@ it('treats a second push of a key that is still being written as unknown without
     ok: saved,
   })
   expect(
-    (await loadWithEntries(s.journal.provider, { ...access, execution: execution() })).entries,
+    await entriesOf(s.journal.provider.entries, { ...access, execution: execution() }),
   ).toHaveLength(1)
 })
 

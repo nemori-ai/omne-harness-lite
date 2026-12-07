@@ -1,4 +1,9 @@
-import type { AssetRowView, AssetsProtocol, CreationDetail } from '@omne-harness/assets-protocol'
+import type {
+  AssetPortraitView,
+  AssetRowView,
+  AssetsProtocol,
+  CreationDetail,
+} from '@omne-harness/assets-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import {
   NOT_CREATING,
@@ -7,6 +12,7 @@ import {
   type CreationEvent,
   type Creating,
 } from './creation.ts'
+import { STATE_LABELS } from '@omne-harness/ui-kit'
 import { COMMON_SENTENCES, refusal, type Notice } from './notices.ts'
 
 type Client = ClientOf<AssetsProtocol>
@@ -14,6 +20,7 @@ type Answer<K extends Exclude<keyof Client, 'observe'>> = Awaited<ReturnType<Cli
 export type ListAnswer = Answer<'list-assets'>
 export type CategoryAnswer = Answer<'describe-category'>
 export type DetailAnswer = Answer<'describe-asset'>
+export type PortraitAnswer = Answer<'describe-asset-portrait'>
 export type ChangeAnswer = Answer<'set-asset-enabled'> | Answer<'remove-asset'>
 export type RecallAnswer = Answer<'query-asset-operation'>
 
@@ -30,13 +37,18 @@ export type Action =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'submitting'; sent: AssetSent }>
   | Readonly<{ kind: 'unknown'; sent: AssetSent; confirming: boolean; notice: Notice }>
-  | Readonly<{ kind: 'done'; text: string }>
+  | Readonly<{ kind: 'done' }>
   | Readonly<{ kind: 'refused'; notice: Notice }>
 
 export type Detail =
   | Readonly<{ kind: 'reading'; token: number; shown?: Described; stale: boolean }>
   | Readonly<{ kind: 'read'; asset: Described }>
   | Readonly<{ kind: 'absent' }>
+  | Readonly<{ kind: 'failed'; notice: Notice }>
+
+export type Portrait =
+  | Readonly<{ kind: 'reading'; token: number; shown?: AssetPortraitView | null }>
+  | Readonly<{ kind: 'read'; portrait: AssetPortraitView | null }>
   | Readonly<{ kind: 'failed'; notice: Notice }>
 
 export type ListedAssets = Readonly<{ items: readonly AssetRowView[]; partial: boolean }>
@@ -70,8 +82,11 @@ export type AssetsState = Readonly<{
   list: AssetList
   category: CategoryInfo
   details: ReadonlyMap<string, Detail>
+  portraits: ReadonlyMap<string, Portrait>
   actions: ReadonlyMap<string, Action>
   creating: Creating
+  /** An asset a creation made that no finished read of the list has shown yet: the list is not empty while it comes. */
+  arriving: string | null
   /** The last read token issued: a new read takes the next one, so a stale answer never matches. */
   issued: number
 }>
@@ -84,6 +99,7 @@ export type AssetsEvent =
   | Readonly<{ kind: 'open'; name: string }>
   | Readonly<{ kind: 'close'; name: string }>
   | Readonly<{ kind: 'detail-answered'; name: string; token: number; answer: DetailAnswer }>
+  | Readonly<{ kind: 'portrait-answered'; name: string; token: number; answer: PortraitAnswer }>
   | Readonly<{ kind: 'change'; name: string; request: AssetRequest; operation: string }>
   | Readonly<{ kind: 'change-answered'; name: string; operation: string; answer: ChangeAnswer }>
   | Readonly<{ kind: 'confirm'; name: string }>
@@ -95,6 +111,7 @@ export type AssetsEffect =
   | Readonly<{ kind: 'list'; token: number; after: string | null }>
   | Readonly<{ kind: 'category' }>
   | Readonly<{ kind: 'describe'; name: string; token: number }>
+  | Readonly<{ kind: 'portrait'; name: string; token: number }>
   | Readonly<{ kind: 'change'; name: string; sent: AssetSent }>
   | Readonly<{ kind: 'recall'; name: string; sent: AssetSent }>
   | CreationEffect
@@ -105,8 +122,10 @@ export const INITIAL_ASSETS: AssetsState = {
   list: { kind: 'unread' },
   category: { kind: 'unread' },
   details: new Map(),
+  portraits: new Map(),
   actions: new Map(),
   creating: NOT_CREATING,
+  arriving: null,
   issued: 0,
 }
 
@@ -123,26 +142,22 @@ type Refusal =
 
 const SENTENCES: Readonly<Record<Refusal, string>> = {
   ...COMMON_SENTENCES,
-  'basis-unavailable': '服务端暂时读不出需要的依据，稍后再试。',
-  invalid: '服务端认为这个请求不合规定。',
+  'basis-unavailable': '暂时读不到需要的信息，稍后再试。',
+  invalid: '这次改动不合规定，没有改成。',
   'not-found': '这一份已经不在了。',
   conflict: '这一份在别处改过了，没有改动。已重新读取。',
   limited: '服务端现在忙，稍后再试。',
 }
 
 const NOT_WRITABLE: Readonly<Record<'official' | 'removed', string>> = {
-  official: '这一份是部署装的官方资产，不能停用或移除。',
+  official: '这一份是官方的，不能禁用或移除。',
   removed: '这一份已经移除了。',
 }
 
-const DONE: Readonly<Record<AssetRequest['kind'], string>> = {
-  enable: '已启用。',
-  disable: '已禁用。',
-  remove: '已移除。',
-}
-
 export const notice = (outcome: string): Notice =>
-  refusal(outcome, SENTENCES[outcome as Refusal] ?? `服务端答：${outcome}。`)
+  SENTENCES[outcome as Refusal] === undefined
+    ? { ...refusal(outcome, '没有改成。'), detail: outcome }
+    : refusal(outcome, SENTENCES[outcome as Refusal])
 
 const same = (state: AssetsState): AssetsStep => ({ state, effects: [] })
 
@@ -184,7 +199,11 @@ function listAnswered(state: AssetsState, token: number, answer: ListAnswer): As
       state: { ...state, list: { ...list, gathered, partial } },
       effects: [{ kind: 'list', token, after: answer.body.next }],
     }
-  const read = { ...state, list: { kind: 'read', items: gathered, partial } } as const
+  const read = {
+    ...state,
+    arriving: null,
+    list: { kind: 'read', items: gathered, partial },
+  } as const
   return list.stale ? readList(read) : same(read)
 }
 
@@ -208,10 +227,44 @@ function open(state: AssetsState, name: string): AssetsStep {
     shown === undefined
       ? { kind: 'reading', token, stale: false }
       : { kind: 'reading', token, shown, stale: false }
+  const before = state.portraits.get(name)
+  const kept =
+    before?.kind === 'read'
+      ? before.portrait
+      : before?.kind === 'reading'
+        ? before.shown
+        : undefined
+  const portrait: Portrait =
+    kept === undefined ? { kind: 'reading', token } : { kind: 'reading', token, shown: kept }
   return {
-    state: { ...state, issued: token, details: withEntry(state.details, name, reading) },
-    effects: [{ kind: 'describe', name, token }],
+    state: {
+      ...state,
+      issued: token,
+      details: withEntry(state.details, name, reading),
+      portraits: withEntry(state.portraits, name, portrait),
+    },
+    effects: [
+      { kind: 'describe', name, token },
+      { kind: 'portrait', name, token },
+    ],
   }
+}
+
+function portraitAnswered(
+  state: AssetsState,
+  name: string,
+  token: number,
+  answer: PortraitAnswer,
+): AssetsStep {
+  const current = state.portraits.get(name)
+  if (current?.kind !== 'reading' || current.token !== token) return same(state)
+  const portrait: Portrait =
+    answer.outcome === 'succeeded'
+      ? { kind: 'read', portrait: answer.body.portrait }
+      : answer.outcome === 'not-found'
+        ? { kind: 'read', portrait: null }
+        : { kind: 'failed', notice: notice(answer.outcome) }
+  return same({ ...state, portraits: withEntry(state.portraits, name, portrait) })
 }
 
 function detailAnswered(
@@ -289,9 +342,8 @@ function settle(
     ({ ...state, actions: withEntry(state.actions, name, action) }) satisfies AssetsState
   switch (outcome) {
     case 'succeeded':
-      return reread(record({ kind: 'done', text: DONE[sent.request.kind] }))
     case 'no-change':
-      return reread(record({ kind: 'done', text: '没有变化：已经是这个状态。' }))
+      return reread(record({ kind: 'done' }))
     case 'not-writable':
       return same(
         record({
@@ -309,7 +361,10 @@ function settle(
           kind: 'unknown',
           sent,
           confirming: false,
-          notice: { kind: 'unknown', text: '结果不明：可能已经改了，也可能没有。认回一下再决定。' },
+          notice: {
+            kind: 'unknown',
+            text: `${STATE_LABELS.unknown}：可能已经改了，也可能没有。先确认一次再决定。`,
+          },
         }),
       )
     case 'conflict':
@@ -384,9 +439,15 @@ export function stepAssets(state: AssetsState, event: AssetsEvent): AssetsStep {
     case 'open':
       return open(state, event.name)
     case 'close':
-      return same({ ...state, details: withEntry(state.details, event.name, undefined) })
+      return same({
+        ...state,
+        details: withEntry(state.details, event.name, undefined),
+        portraits: withEntry(state.portraits, event.name, undefined),
+      })
     case 'detail-answered':
       return detailAnswered(state, event.name, event.token, event.answer)
+    case 'portrait-answered':
+      return portraitAnswered(state, event.name, event.token, event.answer)
     case 'change':
       return change(state, event.name, event.request, event.operation)
     case 'change-answered':
@@ -402,6 +463,8 @@ export function stepAssets(state: AssetsState, event: AssetsEvent): AssetsStep {
     case 'create-answered':
     case 'confirm-create':
     case 'confirm-create-answered':
+    case 'dismiss-create':
+    case 'finish-create':
       return creation(state, event)
   }
 }
@@ -409,7 +472,12 @@ export function stepAssets(state: AssetsState, event: AssetsEvent): AssetsStep {
 function creation(state: AssetsState, event: CreationEvent): AssetsStep {
   const step = stepCreation(state.creating, event, name => holdingOf(state, name) !== undefined)
   if (step.creating === state.creating) return same(state)
-  const next = { ...state, creating: step.creating }
+  const made = step.creating.kind === 'done' && state.creating.kind !== 'done'
+  const next = {
+    ...state,
+    creating: step.creating,
+    ...(made && step.creating.kind === 'done' && { arriving: step.creating.name }),
+  }
   if (!step.reread) return { state: next, effects: step.effects }
   const reread = readList(next)
   return { state: reread.state, effects: [...step.effects, ...reread.effects] }

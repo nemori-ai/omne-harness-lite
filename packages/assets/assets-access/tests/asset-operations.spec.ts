@@ -4,6 +4,8 @@ import {
   type AssetRow,
   type CapabilityId,
   type CategoryEffect,
+  type CategoryPortrait,
+  type PortraitAnswer,
 } from '@omne-harness/assets'
 import { assetsProtocol } from '@omne-harness/assets-protocol'
 import { readJsonText, type JsonLimits, type JsonValue } from '@omne-harness/json-text'
@@ -30,10 +32,13 @@ type Operations = (typeof assetsProtocol)['operations']
 type Name =
   | 'list-assets'
   | 'describe-asset'
+  | 'describe-asset-portrait'
   | 'create-asset'
   | 'begin-asset-upload'
   | 'append-asset-upload'
   | 'commit-asset-upload'
+  | 'check-asset'
+  | 'read-asset-version'
   | 'set-asset-enabled'
   | 'remove-asset'
   | 'query-asset-operation'
@@ -73,6 +78,7 @@ const ROW_WIRE = {
 const bodies = (target: FixtureLogin): Record<Name, unknown> => ({
   'list-assets': { tenant: target.tenantText, category: 'skill', after: null, limit: 10 },
   'describe-asset': { tenant: target.tenantText, category: 'skill', name: 'review' },
+  'describe-asset-portrait': { tenant: target.tenantText, category: 'skill', name: 'review' },
   'create-asset': {
     tenant: target.tenantText,
     operation: 'op-1',
@@ -95,6 +101,22 @@ const bodies = (target: FixtureLogin): Record<Name, unknown> => ({
     bytes: 'IyBSZXZpZXcK',
   },
   'commit-asset-upload': { tenant: target.tenantText, upload: 'up-1' },
+  'check-asset': {
+    tenant: target.tenantText,
+    category: 'skill',
+    name: 'review',
+    expect: 'absent',
+    content: { kind: 'upload', upload: 'up-1' },
+  },
+  'read-asset-version': {
+    tenant: target.tenantText,
+    category: 'skill',
+    name: 'review',
+    version: 'sha256:1',
+    path: 'SKILL.md',
+    offset: 4,
+    limit: 2,
+  },
   'set-asset-enabled': {
     tenant: target.tenantText,
     operation: 'op-2',
@@ -112,15 +134,25 @@ const bodies = (target: FixtureLogin): Record<Name, unknown> => ({
 const METHOD: Record<Name, Method> = {
   'list-assets': 'list',
   'describe-asset': 'describe',
+  'describe-asset-portrait': 'describe',
   'create-asset': 'createFromData',
   'begin-asset-upload': 'beginUpload',
   'append-asset-upload': 'appendUpload',
   'commit-asset-upload': 'createFromUpload',
+  'check-asset': 'check',
+  'read-asset-version': 'readVersion',
   'set-asset-enabled': 'setEnabled',
   'remove-asset': 'remove',
   'query-asset-operation': 'recall',
 }
-const READS: readonly Name[] = ['list-assets', 'describe-asset', 'query-asset-operation']
+const READS: readonly Name[] = [
+  'list-assets',
+  'describe-asset',
+  'describe-asset-portrait',
+  'check-asset',
+  'read-asset-version',
+  'query-asset-operation',
+]
 const NAMES = Object.keys(METHOD) as Name[]
 
 function setup(categories?: CategoriesPort) {
@@ -252,6 +284,20 @@ describe('what each operation hands to the face', () => {
       },
       appendUpload: { ...acting, operationId: 'up-1', path: 'SKILL.md', offset: 0 },
       createFromUpload: { ...acting, operationId: 'up-1' },
+      check: {
+        ...acting,
+        capability: id('skill', 'review'),
+        content: { kind: 'upload', upload: 'up-1' },
+        expect: 'absent',
+      },
+      readVersion: {
+        ...acting,
+        capability: id('skill', 'review'),
+        version: 'sha256:1',
+        path: 'SKILL.md',
+        offset: 4,
+        limit: 2,
+      },
       setEnabled: { ...acting, operationId: 'op-2', holding: 'held-1', enabled: false },
       remove: { ...acting, operationId: 'op-3', holding: 'held-1' },
       recall: {
@@ -271,7 +317,9 @@ describe('what each operation hands to the face', () => {
     const manifest = [{ path: 'SKILL.md', bytes: 9 }]
     for (const request of [
       { kind: 'create-asset', category: 'note', name: 'a', body: { a: 1 } },
+      { kind: 'create-asset', category: 'note', name: 'a', body: { a: 1 }, expect: 'absent' },
       { kind: 'begin-asset-upload', category: 'skill', name: 'review', manifest },
+      { kind: 'begin-asset-upload', category: 'skill', name: 'review', manifest, expect: 'absent' },
       { kind: 'commit-asset-upload' },
       { kind: 'remove-asset', holding: 'held-1' },
     ])
@@ -282,7 +330,9 @@ describe('what each operation hands to the face', () => {
       })
     expect(world.calls.map(c => c.input['request'])).toEqual([
       { kind: 'create', capability: id('note', 'a') },
+      { kind: 'create', capability: id('note', 'a'), expect: 'absent' },
       { kind: 'begin', capability: id('skill', 'review'), entries: manifest },
+      { kind: 'begin', capability: id('skill', 'review'), entries: manifest, expect: 'absent' },
       { kind: 'commit' },
       { kind: 'remove', holding: 'held-1' },
     ])
@@ -322,6 +372,52 @@ const HOLDING_TABLE = [
 ] as const
 
 const TABLES: Record<Name, readonly (readonly [unknown, unknown])[]> = {
+  'read-asset-version': [
+    [
+      { kind: 'body', body: { kind: 'null' } },
+      { outcome: 'succeeded', body: { kind: 'data', body: { kind: 'null' } } },
+    ],
+    [
+      { kind: 'manifest', entries: [{ path: 'SKILL.md', bytes: 9, digest: 'sha256:2' }] },
+      {
+        outcome: 'succeeded',
+        body: { kind: 'directory', entries: [{ path: 'SKILL.md', bytes: 9, digest: 'sha256:2' }] },
+      },
+    ],
+    [
+      { kind: 'part', part: new Uint8Array([1, 2]), next: 6, bytes: 9 },
+      {
+        outcome: 'succeeded',
+        body: { kind: 'part', part: new Uint8Array([1, 2]), next: 6, bytes: 9 },
+      },
+    ],
+    [{ kind: 'absent' }, { outcome: 'not-found', body: {} }],
+    [{ kind: 'denied' }, { outcome: 'denied' }],
+    [{ kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
+  ],
+  'check-asset': [
+    [
+      { kind: 'checked', version: 'sha256:1', references: [id('note', 'b')] },
+      {
+        outcome: 'succeeded',
+        body: { version: 'sha256:1', references: [{ category: 'note', name: 'b' }] },
+      },
+    ],
+    [{ kind: 'absent' }, { outcome: 'not-found', body: {} }],
+    [{ kind: 'unknown-category' }, { outcome: 'not-found', body: {} }],
+    [
+      { kind: 'incomplete', missing: ['a'] },
+      { outcome: 'invalid', body: { reason: 'incomplete', missing: ['a'] } },
+    ],
+    [
+      { kind: 'invalid', reason: 'bad' },
+      { outcome: 'invalid', body: { reason: 'bad' } },
+    ],
+    [{ kind: 'conflict' }, { outcome: 'conflict', body: {} }],
+    [{ kind: 'operation-conflict' }, { outcome: 'conflict', body: {} }],
+    [{ kind: 'denied' }, { outcome: 'denied' }],
+    [{ kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
+  ],
   'list-assets': [
     [
       { kind: 'page', items: [ROW], next: 'review', completeness: 'complete' },
@@ -376,6 +472,11 @@ const TABLES: Record<Name, readonly (readonly [unknown, unknown])[]> = {
         },
       },
     ],
+    [{ kind: 'absent' }, { outcome: 'not-found', body: {} }],
+    [{ kind: 'denied' }, { outcome: 'denied' }],
+    [{ kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
+  ],
+  'describe-asset-portrait': [
     [{ kind: 'absent' }, { outcome: 'not-found', body: {} }],
     [{ kind: 'denied' }, { outcome: 'denied' }],
     [{ kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
@@ -566,6 +667,31 @@ describe('describe-asset with a category that tells its effect', () => {
     })
   })
 
+  it('tells the hosts it reaches when the category names them, and leaves them out when it names none', async () => {
+    const effectWith = async (reaches: readonly string[] | undefined) => {
+      const placed = placement('placed')
+      const world = setup(
+        categoriesWith({
+          placement: {
+            of: async input => {
+              const told = await placed.of(input)
+              return told.kind === 'placed' && reaches !== undefined ? { ...told, reaches } : told
+            },
+          },
+          impact,
+        }),
+      )
+      world.state.answer = asset
+      const answer = await world.call('describe-asset')
+      expect(writes('describe-asset', answer)).toBe(true)
+      return 'body' in answer ? (answer.body as { effect?: object }).effect : undefined
+    }
+    const hosts = ['feeds.example.com', '127.0.0.1:8080']
+    const without = await effectWith(undefined)
+    expect(await effectWith(hosts)).toStrictEqual({ ...without, reaches: hosts })
+    expect(without !== undefined && 'reaches' in without).toBe(false)
+  })
+
   it('leaves the effect out when where it is placed cannot be read now, or the category tells none', async () => {
     for (const categories of [
       categoriesWith({ placement: placement('unavailable'), impact }),
@@ -577,6 +703,149 @@ describe('describe-asset with a category that tells its effect', () => {
       expect(answer.outcome).toBe('succeeded')
       expect('body' in answer && 'effect' in (answer.body as object)).toBe(false)
     }
+  })
+})
+
+describe('describe-asset-portrait', () => {
+  const held = {
+    kind: 'asset',
+    row: ROW,
+    revision: 3,
+    content: { kind: 'directory', entries: [{ path: 'SKILL.md', bytes: 9 }] },
+    standing: { kind: 'selected' },
+    settings: false,
+  }
+  const drawn: PortraitAnswer = {
+    kind: 'drawn',
+    portrait: {
+      lead: {
+        caption: 'agent 凭这句话决定用不用它',
+        text: { name: 'description', text: 'Reviews.' },
+      },
+      standing: [{ kind: 'text', text: '2 个文件' }],
+      sections: [
+        {
+          id: 'tree',
+          title: '目录',
+          blocks: [{ kind: 'tree', entries: [{ path: 'SKILL.md', bytes: 9 }] }],
+        },
+      ],
+    },
+  }
+  const asked: { tenant: string; capability: CapabilityId }[] = []
+  const portraitOf = (answer: () => Promise<PortraitAnswer>): CategoryPortrait => ({
+    of: async input => {
+      asked.push(input)
+      return answer()
+    },
+  })
+  const categories = (
+    standing: 'usable' | 'conflict' | 'unread' | 'none',
+    portrait?: CategoryPortrait,
+  ) =>
+    ({
+      describe: (category: string) =>
+        standing === 'none'
+          ? undefined
+          : standing === 'usable'
+            ? {
+                category,
+                display: { title: '技能', summary: 's' },
+                creation: 'directory',
+                point: 'skill.skills',
+              }
+            : { category, unusable: standing, detail: 'two contributions' },
+      portraitOf: () => (standing === 'usable' ? portrait : undefined),
+    }) as unknown as CategoriesPort
+
+  async function ask(port: CategoriesPort | undefined) {
+    asked.length = 0
+    const world = setup(port)
+    world.state.answer = held
+    return world.call('describe-asset-portrait')
+  }
+
+  it('answers the portrait the category drew, read in and measured, asked for the acting tenant', async () => {
+    const answer = await ask(
+      categories(
+        'usable',
+        portraitOf(async () => drawn),
+      ),
+    )
+    expect(writes('describe-asset-portrait', answer)).toBe(true)
+    expect(answer).toEqual({
+      outcome: 'succeeded',
+      body: {
+        portrait: {
+          lead: {
+            caption: 'agent 凭这句话决定用不用它',
+            text: { name: 'description', text: 'Reviews.', bytes: 8, shown: 8 },
+          },
+          standing: [{ kind: 'text', text: '2 个文件' }],
+          sections: [
+            {
+              id: 'tree',
+              title: '目录',
+              blocks: [{ kind: 'tree', entries: [{ path: 'SKILL.md', bytes: 9 }] }],
+            },
+          ],
+        },
+      },
+    })
+    expect(asked).toEqual([{ tenant: ALICE.tenantText, capability: id('skill', 'review') }])
+  })
+
+  it('answers null when the category is usable and draws no portrait', async () => {
+    expect(await ask(categories('usable'))).toEqual({
+      outcome: 'succeeded',
+      body: { portrait: null },
+    })
+  })
+
+  it.each([
+    ['the categories cannot be had', undefined],
+    ['the category is in conflict', categories('conflict')],
+    ['the category cannot be read', categories('unread')],
+    ['the category is not registered', categories('none')],
+    [
+      'the portrait answers its basis is unavailable',
+      categories(
+        'usable',
+        portraitOf(async () => ({ kind: 'unavailable', reason: 'the catalog is down' })),
+      ),
+    ],
+    [
+      'the portrait throws',
+      categories(
+        'usable',
+        portraitOf(async () => {
+          throw new Error('secret detail')
+        }),
+      ),
+    ],
+    [
+      'the portrait draws a wrong shape',
+      categories(
+        'usable',
+        portraitOf(async () => ({ kind: 'drawn', portrait: { lead: 3 } }) as never),
+      ),
+    ],
+  ])('answers basis-unavailable when %s, with nothing of why', async (_, port) => {
+    const answer = await ask(port)
+    expect(answer).toEqual({ outcome: 'basis-unavailable' })
+  })
+
+  it('does not ask the portrait for an asset the tenant does not hold', async () => {
+    const world = setup(
+      categories(
+        'usable',
+        portraitOf(async () => drawn),
+      ),
+    )
+    world.state.answer = { kind: 'absent' }
+    asked.length = 0
+    expect(await world.call('describe-asset-portrait')).toEqual({ outcome: 'not-found', body: {} })
+    expect(asked).toEqual([])
   })
 })
 

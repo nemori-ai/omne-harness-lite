@@ -20,6 +20,7 @@
 - `ModelDecisionPreparationService` · `cordis.d.ts`
 - `ModelDiagnosticsService` · `cordis.d.ts`
 - `ModelDispatchFactsService` · `cordis.d.ts`
+- `ModelGenerationPreparationService` · `cordis.d.ts`
 - `ModelHostAuthorityService` · `cordis.d.ts`
 - `ModelInstanceHostService` · `cordis.d.ts`
 - `ModelInstancesService` · `instances.d.ts`
@@ -28,6 +29,7 @@
 - `ModelMediaSourceService` · `cordis.d.ts`
 - `ModelPreferencesService` · `cordis.d.ts`
 - `ModelPreparationResourcesService` · `cordis.d.ts`
+- `ModelProductStoreService` · `cordis.d.ts`
 - `ModelProfileMaintenanceService` · `cordis.d.ts`
 - `ModelProfilesService` · `cordis.d.ts`
 - `ModelPublication` · `registration.d.ts`
@@ -51,6 +53,7 @@
 - `modelDecisionPreparationKey` · `cordis.d.ts`
 - `modelDiagnosticsKey` · `cordis.d.ts`
 - `modelDispatchFactsKey` · `cordis.d.ts`
+- `modelGenerationPreparationKey` · `cordis.d.ts`
 - `modelHostAuthorityKey` · `cordis.d.ts`
 - `modelInstanceHostKey` · `cordis.d.ts`
 - `modelInstancesKey` · `instances.d.ts`
@@ -59,6 +62,7 @@
 - `modelMediaSourceKey` · `cordis.d.ts`
 - `modelPreferencesKey` · `cordis.d.ts`
 - `modelPreparationResourcesKey` · `cordis.d.ts`
+- `modelProductStoreKey` · `cordis.d.ts`
 - `modelProfileMaintenanceKey` · `cordis.d.ts`
 - `modelProfilesKey` · `cordis.d.ts`
 - `modelProvidersPoint` · `cordis.d.ts`
@@ -93,7 +97,7 @@
 import { Service, type Context as CordisContext } from '@deepseek-ai/cordis';
 import type { TenantId } from '@omne-harness/legal-identity';
 import type { ConsumerRef, ModelCallId, ModelDiagnostics, ModelDispatchFacts, ModelLiveCalls, ModelPreparationResources, ModelResultReceiver, ModelRuntime, ModelStreamReferences, ModelStreamObservation, Revision } from '@omne-harness/model-contract';
-import type { CredentialPort, ModelClock, ModelCommands, ModelDecisionPreparation, ModelHostAuthority, ModelLivePreparation, ModelInstanceHost, ModelMediaSource, ModelPreferencesPort, ModelProfileMaintenance, ModelProfiles, ModelRequestPreparation, ModelRetryPolicy, ModelSendBoundary } from '@omne-harness/model-contract/provider';
+import type { CredentialPort, ModelClock, ModelCommands, ModelDecisionPreparation, ModelGenerationPreparation, ModelHostAuthority, ModelLivePreparation, ModelInstanceHost, ModelMediaSource, ModelProductStore, ModelPreferencesPort, ModelProfileMaintenance, ModelProfiles, ModelRequestPreparation, ModelRetryPolicy, ModelSendBoundary } from '@omne-harness/model-contract/provider';
 import type { ModelInstancesService } from './instances.ts';
 import { type ModelResultReceiverTable } from './receivers.ts';
 import type { ModelPublicationAuthority } from './registration.ts';
@@ -120,6 +124,12 @@ export declare abstract class ModelMediaSourceService<P = unknown> extends Servi
     abstract readonly open: ModelMediaSource<P>['open'];
 }
 export declare const modelMediaSourceKey = "modelMediaSource";
+export declare abstract class ModelProductStoreService<P = unknown> extends Service implements ModelProductStore<P> {
+    static readonly provide = "modelProductStore";
+    constructor(ctx: CordisContext);
+    abstract readonly store: ModelProductStore<P>['store'];
+}
+export declare const modelProductStoreKey = "modelProductStore";
 export declare abstract class ModelStreamReferencesService<P> extends Service implements ModelStreamReferences<P> {
     static readonly provide = "modelStreamReferences";
     constructor(ctx: CordisContext);
@@ -162,6 +172,7 @@ export declare abstract class ModelCommandsService<P> extends Service implements
     abstract readonly decideRetry: ModelCommands<P>['decideRetry'];
     abstract readonly settle: ModelCommands<P>['settle'];
     abstract readonly control: ModelCommands<P>['control'];
+    abstract readonly recordPropagation: ModelCommands<P>['recordPropagation'];
     abstract readonly acquireRead: ModelCommands<P>['acquireRead'];
     abstract readonly nextRead: ModelCommands<P>['nextRead'];
     abstract readonly endRead: ModelCommands<P>['endRead'];
@@ -177,6 +188,8 @@ export declare abstract class ModelSendBoundaryService<P> extends Service implem
     static readonly provide = "modelSendBoundary";
     constructor(ctx: CordisContext);
     abstract readonly send: ModelSendBoundary<P>['send'];
+    readonly follow?: NonNullable<ModelSendBoundary<P>['follow']>;
+    readonly cancelJob?: NonNullable<ModelSendBoundary<P>['cancelJob']>;
 }
 export declare const modelSendBoundaryKey = "modelSendBoundary";
 export declare abstract class ModelInstanceHostService<P> extends Service implements ModelInstanceHost<P> {
@@ -240,6 +253,12 @@ export declare abstract class ModelLivePreparationService<P> extends Service imp
     abstract readonly prepare: ModelLivePreparation<P>['prepare'];
 }
 export declare const modelLivePreparationKey = "modelLivePreparation";
+export declare abstract class ModelGenerationPreparationService<P> extends Service implements ModelGenerationPreparation<P> {
+    static readonly provide = "modelGenerationPreparation";
+    constructor(ctx: CordisContext);
+    abstract readonly prepare: ModelGenerationPreparation<P>['prepare'];
+}
+export declare const modelGenerationPreparationKey = "modelGenerationPreparation";
 export declare abstract class ModelLiveCallsService<P> extends Service implements ModelLiveCalls<P> {
     static readonly provide = "modelLiveCalls";
     constructor(ctx: CordisContext);
@@ -288,6 +307,7 @@ declare module '@deepseek-ai/cordis' {
         modelRequestPreparation: ModelRequestPreparationService<unknown>;
         modelDecisionPreparation?: ModelDecisionPreparationService<unknown>;
         modelLivePreparation?: ModelLivePreparationService<unknown>;
+        modelGenerationPreparation?: ModelGenerationPreparationService<unknown>;
         modelLiveCalls?: ModelLiveCallsService<unknown>;
         modelPreparationResources: ModelPreparationResourcesService<unknown>;
         modelHostAuthority: ModelHostAuthorityService<unknown>;
@@ -296,6 +316,7 @@ declare module '@deepseek-ai/cordis' {
         modelStreamObservation?: ModelStreamObservationService<unknown>;
         modelCredential?: ModelCredentialService;
         modelMediaSource?: ModelMediaSourceService;
+        modelProductStore?: ModelProductStoreService;
     }
     interface Events {
         'model-cordis-contract/call-changed'(tenant: TenantId, call: ModelCallId, revision: Revision): void;

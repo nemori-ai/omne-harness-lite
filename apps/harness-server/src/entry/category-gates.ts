@@ -3,7 +3,12 @@ import type { AssetPublicationRef } from '@omne-harness/assets-local'
 import { canonicalText } from '@omne-harness/authorization'
 import { GovernanceIdSchema } from '@omne-harness/governance-contract'
 import { projectPermissionSettings, type PermissionDefinition } from '@omne-harness/permissions'
-import { SettingsIdSchema, defineSettings, type SettingDefinitions } from '@omne-harness/settings'
+import {
+  SettingsIdSchema,
+  defineSettings,
+  settingsIdentity,
+  type SettingDefinitions,
+} from '@omne-harness/settings'
 import { canonicalDigest } from '@omne-harness/tool'
 import { z } from 'zod'
 import { PERMISSION_INTERPRETATION } from '../rows/governance/permission-interpretation.ts'
@@ -21,11 +26,13 @@ export const categoryGateTemplateSchema = z.strictObject({
       z.strictObject({
         id: SettingsIdSchema,
         title: z.string().min(1),
+        /** What picking a value decides, said to a person; `{name}` stands for the name of the capability. */
+        description: z.string().min(1),
         default: z.enum(['deny', 'ask', 'auto']),
       }),
     )
-    .min(1)
-    .max(16),
+    .min(1),
+  declared: z.strictObject({ default: z.enum(['deny', 'ask', 'auto']) }).optional(),
 })
 export const categoryGateTemplatesSchema = z
   .array(categoryGateTemplateSchema)
@@ -37,13 +44,32 @@ export const categoryGateTemplatesSchema = z
     'one template for each category and owner',
   )
 export type CategoryGateTemplate = z.infer<typeof categoryGateTemplateSchema>
-type CategoryGate = CategoryGateTemplate['gates'][number]
+export type CategoryGate = CategoryGateTemplate['gates'][number]
+export type MoreGates = (
+  body: Parameters<NonNullable<BodyContract['settings']>>[0],
+) => readonly CategoryGate[] | Promise<readonly CategoryGate[]>
 
 const UNPUBLISHED = { kind: 'asset' as const, assetId: 'unpublished', releaseRef: 'unpublished' }
 const equal = (left: unknown, right: unknown) => canonicalText(left) === canonicalText(right)
 
 export function categoryCapabilityId(category: string, name: string): string {
   return `${category}.${name}`
+}
+
+/** What a template means: which gates, with which defaults, owned by whom. Titles are how it is presented. */
+export function categoryGateIdentity({ category, ownerId, gates }: CategoryGateTemplate) {
+  return { category, ownerId, gates: gates.map(gate => ({ id: gate.id, default: gate.default })) }
+}
+
+/** How a gate of a capability is presented; read from the template each time, never from a stored copy. */
+export function categoryGatePresentation(
+  name: string,
+  gate: CategoryGate,
+): Readonly<{ title: string; description: string }> {
+  return {
+    title: gate.title,
+    description: gate.description.replaceAll('{name}', name),
+  }
 }
 
 export function categoryEnforcementKey(category: string, gate: Pick<CategoryGate, 'id'>): string {
@@ -61,11 +87,7 @@ function gatePermission(
     effects,
     interpretationRef: _interpretation,
     ...rules
-  } = gateRules({
-    title: gate.title,
-    description: `控制 ${template.category} 类别里 ${name} 的「${gate.title}」。允许调用不代表对端可用或操作一定成功。`,
-    default: gate.default,
-  })
+  } = gateRules({ ...categoryGatePresentation(name, gate), default: gate.default })
   const group = `${categoryCapabilityId(template.category, name)}.permissions`
   return {
     ...rules,
@@ -116,7 +138,10 @@ export function gatedSettings(
   }
   const definition = defineSettings({
     ...body,
-    version: canonicalDigest({ own: own?.version ?? null, body }).slice(7),
+    version: canonicalDigest({
+      own: own === null ? null : settingsIdentity(own),
+      body: settingsIdentity(body),
+    }).slice(7),
   })
   if (definition.kind !== 'defined') throw new Error('Category gate settings are invalid')
   return definition.definition
@@ -129,10 +154,12 @@ export function gatedCategoryContract(
 export function gatedCategoryContract(
   contract: BodyContract,
   template: CategoryGateTemplate,
+  more?: MoreGates,
 ): BodyContract
 export function gatedCategoryContract(
   contract: BodyContract,
   template: CategoryGateTemplate,
+  more?: MoreGates,
 ): BodyContract {
   if (contract.category !== template.category)
     throw new Error('Category gate template names another category')
@@ -142,10 +169,82 @@ export function gatedCategoryContract(
       const name = context?.capabilityName
       if (name === undefined) throw new Error('Category gate settings need the capability name')
       const given = contract.settings?.(body, context) ?? null
-      return given instanceof Promise
-        ? given.then(settings => gatedSettings(template, name, settings))
-        : gatedSettings(template, name, given)
+      if (more === undefined)
+        return given instanceof Promise
+          ? given.then(settings => gatedSettings(template, name, settings))
+          : gatedSettings(template, name, given)
+      return Promise.all([given, more(body)]).then(([settings, gates]) =>
+        gatedSettings({ ...template, gates: [...template.gates, ...gates] }, name, settings),
+      )
     },
+  }
+}
+
+/** Whether a further gate of a template carries, for a member, a gate another named category has: `<category>-<key>-<gate>` with that gate's default. */
+function carriedGate(
+  templates: ReadonlyMap<string, CategoryGateTemplate>,
+  carrier: string,
+  gate: Pick<CategoryGate, 'id' | 'default'>,
+): boolean {
+  return [...templates.values()].some(
+    template =>
+      template.category !== carrier &&
+      template.gates.some(named => {
+        const [front, back] = [`${template.category}-`, `-${named.id}`]
+        const key = gate.id.slice(front.length, gate.id.length - back.length)
+        return (
+          gate.id.startsWith(front) &&
+          gate.id.endsWith(back) &&
+          gate.id.length > front.length + back.length &&
+          !key.startsWith('-') &&
+          gate.default === named.default
+        )
+      }),
+  )
+}
+
+/** Whether a template found with a capability means what the assembly names: its own gates, then gates carried or declared. */
+export function templateNamed(
+  templates: ReadonlyMap<string, CategoryGateTemplate>,
+  found: CategoryGateTemplate,
+): boolean {
+  const named = templates.get(found.category)
+  if (named === undefined) return false
+  const own = { ...found, gates: found.gates.slice(0, named.gates.length) }
+  const declared = (gate: CategoryGate) => named.declared?.default === gate.default
+  return (
+    canonicalText(categoryGateIdentity(named)) === canonicalText(categoryGateIdentity(own)) &&
+    found.gates
+      .slice(named.gates.length)
+      .every(gate => carriedGate(templates, found.category, gate) || declared(gate))
+  )
+}
+
+export function gateOfItem(id: string, title: string, item: StoredItem): CategoryGate | undefined {
+  const pick = item.default.kind === 'value' ? pickOf(item.default.value) : undefined
+  return item.category !== 'governance' || pick === undefined
+    ? undefined
+    : { id, title, description: item.presentation.description, default: pick }
+}
+
+type StoredItem = SettingDefinitions['items'][number]
+
+/** A gate's permission worded as the stored copy was, so the declaration matches what was stored at publication. */
+function asStored<P extends PermissionDefinition>(permission: P, item: StoredItem | undefined): P {
+  if (item === undefined) return permission
+  const { presentation } = item
+  const label = (id: string) => presentation.enumLabels?.find(found => found.value === id)
+  return {
+    ...permission,
+    title: presentation.title,
+    description: presentation.description,
+    approvalEffect: presentation.impact,
+    values: permission.values.map(value => {
+      const stored = label(value.id)
+      return stored === undefined
+        ? value
+        : { ...value, title: stored.title, description: stored.description }
+    }),
   }
 }
 
@@ -170,11 +269,15 @@ export function categoryGateRelease(input: {
   }
   const implementationRef = `${category}/${canonicalDigest(publication).slice(7)}`
   const gates = template.gates.map(gate => {
-    const { effects, ...permission } = gatePermission(template, name, gate, settings.version, {
+    const { effects, ...made } = gatePermission(template, name, gate, settings.version, {
       origin,
       itemId: gate.id,
       revision: version,
     })
+    const permission = asStored(
+      made,
+      settings.items.find(item => item.id === gate.id),
+    )
     const binding = {
       capabilityId: permission.capabilityId,
       enforcementKey: permission.enforcementKey,
@@ -234,7 +337,12 @@ export function storedCategoryGateTemplate(
     if (item.category !== 'governance') continue
     const pick = item.default.kind === 'value' ? pickOf(item.default.value) : undefined
     if (pick === undefined) return undefined
-    gates.push({ id: item.id, title: item.presentation.title, default: pick })
+    gates.push({
+      id: item.id,
+      title: item.presentation.title,
+      description: item.presentation.description,
+      default: pick,
+    })
   }
   const template = categoryGateTemplateSchema.safeParse({
     category: publication.category,

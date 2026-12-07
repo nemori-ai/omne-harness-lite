@@ -11,6 +11,7 @@
         "packages/session/session-diagnostics-protocol",
         "packages/agent/agent-contract",
         "packages/agent/agent-cordis-contract",
+        "packages/agent/agent-protocol",
         "packages/context/runtime-context-contract",
         "packages/context/runtime-context-cordis-contract",
         "packages/context/request-context-contract",
@@ -74,7 +75,10 @@
         "packages/workspace/workspace-protocol",
         "packages/schedule/schedule-protocol",
         "packages/goal/goal-protocol",
-        "packages/slash-command/slash-command-protocol"
+        "packages/slash-command/slash-command-protocol",
+        "packages/drb/drb-contract",
+        "packages/drb/drb-cordis-contract",
+        "packages/drb/drb-protocol"
       ]
     },
     {
@@ -87,6 +91,7 @@
       "title": "平台与接入",
       "contracts": [
         "packages/assembly/kernel-basis",
+        "packages/dynamis/dynamis-cordis",
         "packages/common/json-text",
         "packages/common/operation-result",
         "packages/common/call-account"

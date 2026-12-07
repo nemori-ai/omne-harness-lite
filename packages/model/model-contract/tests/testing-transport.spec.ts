@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Adoption, MaterializationReceipt } from '@omne-harness/model-contract'
-import type { MaterializedTransport, TransportFact } from '@omne-harness/model-contract/provider'
+import type { MaterializedTransport, SentFact } from '@omne-harness/model-contract/provider'
 import {
   createScriptedTransport,
   type ScriptedTransportScript,
@@ -43,8 +43,8 @@ async function materialize(scripted: ReturnType<typeof createScriptedTransport>)
   return { prepared, materialized }
 }
 
-async function collect(stream: AsyncIterable<TransportFact>): Promise<TransportFact[]> {
-  const seen: TransportFact[] = []
+async function collect(stream: AsyncIterable<SentFact>): Promise<SentFact[]> {
+  const seen: SentFact[] = []
   for await (const fact of stream) seen.push(fact)
   return seen
 }
@@ -98,7 +98,7 @@ describe('a scripted transport that loses the stream', () => {
     const failure = new Error('connection reset')
     const scripted = createScriptedTransport(script({ ending: { kind: 'throws', error: failure } }))
     const { materialized } = await materialize(scripted)
-    const seen: TransportFact[] = []
+    const seen: SentFact[] = []
     const caught = await (async () => {
       try {
         for await (const fact of materialized.start(new AbortController().signal)) seen.push(fact)
@@ -211,7 +211,7 @@ describe('cancelling a scripted stream', () => {
 
   it('ends with a confirmed interruption when the signal aborts between facts', async () => {
     const { materialized, abort } = await started({})
-    const seen: TransportFact[] = []
+    const seen: SentFact[] = []
     for await (const fact of materialized.start(abort.signal)) {
       seen.push(fact)
       abort.abort()
@@ -224,7 +224,7 @@ describe('cancelling a scripted stream', () => {
 
   it('ends with a confirmed interruption when the signal aborts after the last fact', async () => {
     const { materialized, abort } = await started({ facts: [facts[0]!] })
-    const seen: TransportFact[] = []
+    const seen: SentFact[] = []
     for await (const fact of materialized.start(abort.signal)) {
       seen.push(fact)
       abort.abort()

@@ -40,6 +40,7 @@ import {
 } from './ledger-start.ts'
 import { commonOf, keptRelation, resumePlanningBody, type StateBody } from './ledger-state.ts'
 import type { CallRecord, OperationReceipt, TenantId, WaitLedgerRecord } from './ledger-store.ts'
+import { owedAfterLeaving } from './ledger-release-plan.ts'
 
 type Resume = Extract<ToolStartRecord, { kind: 'resume' }>
 
@@ -233,6 +234,7 @@ export function decideResumePlan(
           ...record,
           state,
           environment: null,
+          retired: owedAfterLeaving(snapshot, record),
           preparations: [...record.preparations, preparation],
         },
       }),

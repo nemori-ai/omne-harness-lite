@@ -1,6 +1,13 @@
 import type { ClientLine, PlacedLine, RefusedLine } from '@omne-harness/assets'
-import type { PluginManifest, SideName } from '@omne-harness/plugin-protocol'
+import {
+  conflictSays,
+  type Member,
+  type PluginManifest,
+  type SideName,
+} from '@omne-harness/plugin-protocol'
 import { named, placedOf, rivals, type KnownPoint, type PluginHeld } from './effect.ts'
+
+type Spot = Readonly<{ point: string; key: string; id?: string }>
 
 /** What one connected client last told of this plugin; `state` is null when it told nothing of it. */
 export type ClientTold = Readonly<{
@@ -8,6 +15,7 @@ export type ClientTold = Readonly<{
   state: 'loaded' | 'failed' | 'held' | 'waiting' | null
   reason: string | null
   refused?: readonly RefusedLine[]
+  notCarried?: readonly Spot[]
 }>
 
 /** How the server stands with the version the tenant holds; `state` is null when it has not taken it up yet. */
@@ -53,22 +61,34 @@ function toldBy({ client, state, reason, refused }: ClientTold): ClientLine {
   return { label: `${client}, connected`, says, ...lines }
 }
 
-type Standing = Readonly<{ standing: string; says: string }>
+type Standing = Readonly<{ standing: string; says: string; broke?: true }>
 
 const IN_EFFECT: Standing = { standing: 'in effect', says: '' }
 
-function clientStanding(clients: readonly ClientTold[] | null): Standing {
+const carries = (client: ClientTold, { point, key, id }: Member): boolean =>
+  !(client.notCarried ?? []).some(
+    spot => spot.point === point && spot.key === key && spot.id === id,
+  )
+
+function clientStanding(clients: readonly ClientTold[] | null, member: Member): Standing {
   if (clients === null) return { standing: 'not known', says: 'the clients cannot be read now' }
   if (clients.length === 0) return { standing: 'not known', says: 'no client is connected to say' }
-  if (clients.some(client => client.state === 'failed'))
-    return { standing: 'not in effect', says: 'the client could not load it' }
-  if (clients.some(client => client.state === 'held'))
+  const carrying = clients.filter(client => client.state !== null && carries(client, member))
+  const failed = carrying.find(client => client.state === 'failed')
+  if (failed !== undefined)
+    return {
+      standing: 'not in effect',
+      says: `the client could not load it: ${failed.reason ?? 'no reason was told'}`,
+      broke: true,
+    }
+  if (carrying.some(client => client.state === 'held'))
     return { standing: 'not in effect', says: 'the app stopped loading it' }
-  if (clients.some(client => client.state === 'waiting'))
+  if (carrying.some(client => client.state === 'waiting'))
     return { standing: 'not in effect', says: 'the client waits for what it lacks' }
+  if (carrying.some(client => client.state === 'loaded')) return IN_EFFECT
   if (clients.some(client => client.state === null))
     return { standing: 'not known', says: 'a client has not loaded it yet' }
-  return IN_EFFECT
+  return { standing: 'not known', says: 'no connected client carries this point' }
 }
 
 function serverStanding(server: ServerTold | null): Standing {
@@ -88,6 +108,7 @@ function serverStanding(server: ServerTold | null): Standing {
       return {
         standing: 'not in effect',
         says: `the server could not load it: ${server.reason ?? 'no reason was told'}`,
+        broke: true,
       }
     case 'waiting':
       return {
@@ -102,13 +123,14 @@ function serverStanding(server: ServerTold | null): Standing {
   }
 }
 
-function standingOf(input: PluginPlacementInput, side: SideName): Standing {
+function standingOf(input: PluginPlacementInput, side: SideName, member: Member): Standing {
   if (!input.enabled) return { standing: 'not in effect', says: 'it is disabled' }
-  return side === 'server' ? serverStanding(input.server) : clientStanding(input.clients)
+  return side === 'server' ? serverStanding(input.server) : clientStanding(input.clients, member)
 }
 
 /** Where a held plugin is placed and whether each place is in effect, from its manifest and what each side told. */
 export function pluginPlacement(input: PluginPlacementInput): PluginPlacement {
+  let broke = false
   const lines = placedOf(input.manifest).map((placed): PlacedLine => {
     const { point, key, id } = placed.member
     const { side } = placed
@@ -120,21 +142,15 @@ export function pluginPlacement(input: PluginPlacementInput): PluginPlacement {
       code: 'module' in placed.member,
     }
     const [rival] = input.enabled ? rivals(input.name, placed, input.held) : []
-    return rival === undefined
-      ? { ...where, ...standingOf(input, side) }
-      : {
-          ...where,
-          standing: 'conflict',
-          says: `with plugin ${rival}; neither is in effect, the built-in shows`,
-        }
+    if (rival !== undefined) return { ...where, standing: 'conflict', says: conflictSays(rival) }
+    const { standing, says, broke: fault } = standingOf(input, side, placed.member)
+    broke ||= fault === true
+    return { ...where, standing, says }
   })
   const places = named(lines, placedOf(input.manifest), input.points ?? [])
-  const failed =
-    input.clients?.some(client => client.state === 'failed') === true ||
-    (input.manifest.server !== undefined && input.server?.state === 'failed')
   return {
     places,
     clients: input.clients === null ? null : input.clients.map(toldBy),
-    advice: failed ? 'Fix the file and publish again, or disable it.' : null,
+    advice: broke ? 'Fix the file and publish again, or disable it.' : null,
   }
 }

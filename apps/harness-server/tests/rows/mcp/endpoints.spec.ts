@@ -1,12 +1,16 @@
 import { expect, it } from 'vitest'
+import { inProcessPrincipalAuthority } from '@omne-harness/identity'
 import {
   accountCodec,
   organizationCodec,
   tenant,
+  tenantCodec,
   type TenantId,
 } from '@omne-harness/legal-identity'
 import type { EndpointRef } from '@omne-harness/mcp-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { mcpNotificationPrincipalOf } from '../../../src/entry/principals.ts'
+import { LOGIN_WORK_OWNER } from '../../../src/rows/authorization/principals.ts'
 import { credentialBinding } from '../../../src/rows/mcp/credential.ts'
 import {
   createEndpointAdoption,
@@ -17,6 +21,8 @@ import {
   type EndpointFacts,
   type PlacedEndpoint,
 } from '../../../src/rows/mcp/endpoints.ts'
+import { isNotificationAdapter } from '../../../src/rows/mcp/principal-key.ts'
+import { fixtureEnv } from '../../entry/support.ts'
 
 function tenantOf(last: string): TenantId {
   const organization = organizationCodec.parse(`org_0123456789abcdefghjkmnpqr${last}`)
@@ -71,6 +77,9 @@ function factsWith(
         ['client-id', { kind: 'unset', revision: '0' }],
       ]),
     credential: async () => presence(),
+    placedCredential: async () => {
+      throw new Error('an endpoint the tenant holds keeps its credential under its own settings')
+    },
   }
 }
 
@@ -142,7 +151,11 @@ const bodyOf = (auth: string) => ({
   ],
 })
 const placedRef = { name: 'notes', holding: 'plugin:tidy/notes' } as unknown as EndpointRef
-function placedFacts(placed: Partial<PlacedEndpoint> = {}, auth = 'none'): EndpointFacts {
+function placedFacts(
+  placed: Partial<PlacedEndpoint> = {},
+  auth = 'none',
+  kept: Outcome<CredentialPresence, 'unknown'> = succeed({ bound: false, revision: 'unbound' }),
+): EndpointFacts {
   const endpoint = {
     name: 'notes',
     holding: 'plugin:tidy/notes',
@@ -165,7 +178,11 @@ function placedFacts(placed: Partial<PlacedEndpoint> = {}, auth = 'none'): Endpo
       }) as never,
     settings: async (_tenant, key) => (key === 'plugin:tidy/notes' ? settings : new Map()),
     credential: async () => {
-      throw new Error("a plugin's endpoint asks no kept credential")
+      throw new Error("a plugin's endpoint keeps no credential under settings of its own")
+    },
+    placedCredential: async (_tenant, holding) => {
+      if (auth !== 'static') throw new Error('only a static endpoint asks for a kept credential')
+      return holding === 'plugin:tidy/notes' ? kept : fail('unknown')
     },
   }
 }
@@ -190,7 +207,19 @@ it("lists an endpoint a plugin put, and adopts it with the plugin's settings for
   ])
 })
 
-it("binds the grant of a plugin's OAuth endpoint to the plugin and the key; a static one says why it cannot connect", async () => {
+it('a tenant that never registered assets holds no endpoint: only what its plugins put, and no held one is asked of; assets that cannot be had are not known', async () => {
+  const none = { ...placedFacts(), assets: async () => 'none' as const }
+  expect(await heldEndpointRefs(none, home)).toEqual(succeed([placedRef]))
+  const adoption = createEndpointAdoption({ ...none, placed: async () => succeed([]) })
+  expect(await adoption.endpoints({ principal: null, tenant: home }, null)).toEqual(succeed([]))
+  expect(await adoption.endpoint({ principal: null, tenant: home }, ref)).toEqual(
+    succeed('not-adopted'),
+  )
+  const away = { ...placedFacts(), assets: async () => undefined }
+  expect(await heldEndpointRefs(away, home)).toEqual(fail('unknown'))
+})
+
+it("binds the grant of a plugin's OAuth endpoint to the plugin and the key; a static one is bound once its credential is kept under the plugin, unset before, and not known while the custody is away", async () => {
   const asker = { principal: null, tenant: home }
   const oauth = await createEndpointAdoption(placedFacts({}, 'oauth')).endpoint(asker, placedRef)
   if (!('ok' in oauth) || oauth.ok === 'not-adopted') throw new Error(JSON.stringify(oauth))
@@ -198,16 +227,18 @@ it("binds the grant of a plugin's OAuth endpoint to the plugin and the key; a st
     kind: 'value',
     value: credentialBinding('plugin:tidy/notes', 'notes', 'oauth'),
   })
-  const staticOne = await createEndpointAdoption(placedFacts({}, 'static')).endpoint(
-    asker,
-    placedRef,
-  )
-  if (!('ok' in staticOne) || staticOne.ok === 'not-adopted')
-    throw new Error(JSON.stringify(staticOne))
-  expect(staticOne.ok.settings.credential).toEqual({
-    kind: 'invalid',
-    text: "a plugin's endpoint cannot hold a static credential: its settings are the plugin's, which carry no secret",
+  const adoptedWith = async (kept?: Outcome<CredentialPresence, 'unknown'>) =>
+    createEndpointAdoption(placedFacts({}, 'static', kept)).endpoint(asker, placedRef)
+  const unbound = await adoptedWith()
+  if (!('ok' in unbound) || unbound.ok === 'not-adopted') throw new Error(JSON.stringify(unbound))
+  expect(unbound.ok.settings.credential).toEqual({ kind: 'absent' })
+  const bound = await adoptedWith(succeed({ bound: true, revision: 'live/1' }))
+  if (!('ok' in bound) || bound.ok === 'not-adopted') throw new Error(JSON.stringify(bound))
+  expect(bound.ok.settings.credential).toEqual({
+    kind: 'value',
+    value: credentialBinding('plugin:tidy/notes', 'notes'),
   })
+  expect(await adoptedWith(fail('unknown'))).toEqual(fail('unknown'))
 })
 
 it('an identity no plugin of the tenant puts now is not adopted and not eligible; a disabled one is refused as disabled', async () => {
@@ -224,7 +255,7 @@ it('an identity no plugin of the tenant puts now is not adopted and not eligible
   }
   const login = { principal, tenant: home } as never
   const eligibility = (placed: Partial<PlacedEndpoint>) =>
-    createEndpointEligibility(placedFacts(placed))
+    createEndpointEligibility(placedFacts(placed), isNotificationAdapter)
   expect(await eligibility({}).check(login, other)).toEqual({
     kind: 'refused',
     reason: 'not-eligible',
@@ -232,5 +263,94 @@ it('an identity no plugin of the tenant puts now is not adopted and not eligible
   expect(await eligibility({ enabled: false }).check(login, placedRef)).toEqual({
     kind: 'refused',
     reason: 'disabled',
+  })
+  const adapter = { principal: mcpNotificationPrincipalOf(fixtureEnv([]).env), tenant: home }
+  expect(await eligibility({}).check(adapter, placedRef)).toEqual({ kind: 'granted' })
+  expect(await eligibility({ enabled: false }).check(adapter, placedRef)).toEqual({
+    kind: 'refused',
+    reason: 'disabled',
+  })
+})
+
+// The notification adapter uses an endpoint as the tenant it is asked for does: held by that tenant and enabled.
+it('who may use a held endpoint: each principal against each fact of the endpoint, the tenant always the asked one', async () => {
+  const other = tenantOf('t')
+  const { env } = fixtureEnv([])
+  const authority = inProcessPrincipalAuthority()
+  const loginOf = (of: TenantId) => {
+    const actor = authority.issuer.issueSystem({ component: 'identity' })
+    if (!('ok' in actor)) throw new Error(JSON.stringify(actor))
+    const login = authority.issuer.issueActingForTenant({
+      actor: actor.ok,
+      tenant: of,
+      work: { owner: LOGIN_WORK_OWNER, work: 'login-1' },
+    })
+    if (!('ok' in login)) throw new Error(JSON.stringify(login))
+    return login.ok
+  }
+  const another = authority.issuer.issueSystem({ component: 'tenant-domain-scanner' })
+  if (!('ok' in another)) throw new Error(JSON.stringify(another))
+  const principals = {
+    'login of the tenant': loginOf(home),
+    'login of another tenant': loginOf(other),
+    'notification adapter': mcpNotificationPrincipalOf(env),
+    'another system principal': another.ok,
+    'a value no one issued': { kind: 'stranger' },
+  }
+  const holding = (enabled: boolean) => ({
+    kind: 'holding',
+    holding: { name: 'docs', holdingRef: 'held-docs', enabled, state: 'held' },
+  })
+  const homeFacts = {
+    'held and enabled': () => holding(true),
+    'held and disabled': () => holding(false),
+    'not held': () => ({ kind: 'absent' }),
+    unreadable: () => ({ kind: 'rejected', reason: 'unavailable' }),
+  }
+  const encoded = tenantCodec.encode(home)
+  if (!encoded.ok) throw new Error('bad tenant sample')
+  const homeRef = encoded.value
+  const factsOf = (read: () => object): EndpointFacts =>
+    ({
+      placed: async () => succeed([]),
+      assets: async (tenantRef: string) => ({
+        readHeldCapability: async () => (tenantRef === homeRef ? read() : holding(true)),
+      }),
+    }) as never
+  const table: Record<string, Record<string, unknown>> = {}
+  for (const [who, principal] of Object.entries(principals)) {
+    table[who] = {}
+    for (const [fact, read] of Object.entries(homeFacts))
+      table[who][fact] = await createEndpointEligibility(
+        factsOf(read),
+        isNotificationAdapter,
+      ).check({ principal, tenant: home }, ref)
+  }
+  const granted = { kind: 'granted' }
+  const disabled = { kind: 'refused', reason: 'disabled' }
+  const refused = { kind: 'refused', reason: 'not-eligible' }
+  const unknown = { kind: 'unknown' }
+  const allRefused = {
+    'held and enabled': refused,
+    'held and disabled': refused,
+    'not held': refused,
+    unreadable: refused,
+  }
+  expect(table).toEqual({
+    'login of the tenant': {
+      'held and enabled': granted,
+      'held and disabled': disabled,
+      'not held': refused,
+      unreadable: unknown,
+    },
+    'login of another tenant': allRefused,
+    'notification adapter': {
+      'held and enabled': granted,
+      'held and disabled': disabled,
+      'not held': refused,
+      unreadable: unknown,
+    },
+    'another system principal': allRefused,
+    'a value no one issued': allRefused,
   })
 })

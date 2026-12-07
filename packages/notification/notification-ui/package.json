@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@omne-harness/client-assembly": "workspace:*",
+    "@omne-harness/json-text": "workspace:*",
     "@omne-harness/notification-protocol": "workspace:*",
     "@omne-harness/public-contract": "workspace:*",
     "@omne-harness/sdk": "workspace:*",

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Agent implementation without Cordis: construction types, a factory that checks the assembly and returns an idle provider with guarded faces, and the ./testing assembly",
+  "description": "Agent implementation without Cordis: construction types, the loop engine that drives an execution by the loop the session chose, the official loop, the producer receivers, and the ./testing assembly",
   "engines": {
     "node": ">=24"
   },
@@ -27,8 +27,7 @@
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:fast": "vitest run --mode fast",
-    "test:slow": "vitest run --mode slow --typecheck.enabled=false",
-    "acceptance": "vitest run --config vitest.acceptance.config.ts"
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
   },
   "dependencies": {
     "@omne-harness/agent-contract": "workspace:*",

@@ -1,3 +1,4 @@
+import { initialLoopProblem, loopSelection } from './loop-selection.ts'
 import { decideModelProjection } from './model-projection.ts'
 import { acceptedOrdinary } from './accepted-ordinary.ts'
 import { validSelectionEffort } from './control-values.ts'
@@ -25,14 +26,14 @@ import type {
   SessionOperationId,
 } from './identity.ts'
 import type { Adoption } from './identity.ts'
-import { tenantEquals, workspaceCodec, type WorkspaceId } from '@omne-harness/legal-identity'
+import { tenantEquals } from '@omne-harness/legal-identity'
 import type {
   BoundedClose,
   DeclarationChange,
   RoutedInput,
   RunTerminal,
+  SessionCreation,
   WorkSnapshot,
-  WorkspaceAttachment,
 } from './values.ts'
 import type { HistoryEntry, ProducerFact } from './faces.ts'
 import type { GuardCommand, SessionCommand } from './ports.ts'
@@ -70,6 +71,8 @@ import {
   adoptionNoted,
   completeEvidence,
 } from './decision-support.ts'
+import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
+import { judgeSelected } from './judge-selected.ts'
 import { judgeFork, judgeStanding } from './standing.ts'
 import { closingEntries } from './run-closure.ts'
 import { pendingAfterTerminal } from './input-leases.ts'
@@ -92,35 +95,6 @@ function emptyAdoption(adoption: Adoption): boolean {
   return [adoption.owner, adoption.name, adoption.revision, adoption.digest].some(
     part => part.length === 0,
   )
-}
-
-function mintedWorkspace(workspace: WorkspaceId): boolean {
-  return workspaceCodec.encode(workspace).ok
-}
-
-function textRefusal(value: unknown): string | null {
-  if (typeof value !== 'string') return 'type'
-  return value.length === 0 ? 'empty' : null
-}
-
-function judgeWorkspace(
-  workspace: WorkspaceId | null,
-  attachment: WorkspaceAttachment | null | undefined,
-  path: Readonly<{ workspace: string; attachment: string }>,
-): Decision | null {
-  if (attachment === undefined) return invalid(path.attachment, 'the field is missing')
-  if (workspace === null)
-    return attachment === null
-      ? null
-      : invalid(path.attachment, 'an attachment without a workspace')
-  if (!mintedWorkspace(workspace)) return invalid(path.workspace, 'not a legal WorkspaceId')
-  if (attachment === null || typeof attachment !== 'object')
-    return invalid(path.attachment, 'a workspace without an attachment object')
-  for (const field of ['instance', 'basis'] as const) {
-    const reason = textRefusal(attachment[field])
-    if (reason !== null) return invalid(`${path.attachment}.${field}`, reason)
-  }
-  return null
 }
 
 export function runIdOf(session: SessionId, first: InputId, predecessor: RunId | null): RunId {
@@ -148,6 +122,17 @@ function commandEvidence(operation: SessionOperationId, what: string): DurableEv
   }
 }
 
+/** The model and the loop a creation starts with each carry a name and the evidence of the judgment that let them in. */
+function initialSelectionsRefusal(creation: SessionCreation): Decision | null {
+  const { initialModelSelection: model, initialLoop: loop } = creation
+  if (model !== undefined && (!model.name || !completeEvidence(model.basis)))
+    return invalid('creation.initialModelSelection', 'empty name or incomplete evidence')
+  if (!validSelectionEffort(model?.reasoningEffort))
+    return invalid('creation.initialModelSelection.reasoningEffort', 'invalid reasoning effort')
+  const wrong = initialLoopProblem(loop)
+  return wrong === null ? null : invalid(wrong.field, wrong.reason)
+}
+
 function decideCreate(
   previous: WorkSnapshot | null,
   command: Extract<SessionCommand, { kind: 'create' }>,
@@ -163,16 +148,14 @@ function decideCreate(
   if (emptyAdoption(creation.execution)) return invalid('creation.execution', 'incomplete adoption')
   if (emptyAdoption(creation.entryContract))
     return invalid('creation.entryContract', 'incomplete adoption')
-  const initialModel = creation.initialModelSelection
-  if (initialModel !== undefined && (!initialModel.name || !completeEvidence(initialModel.basis)))
-    return invalid('creation.initialModelSelection', 'empty name or incomplete evidence')
-  if (!validSelectionEffort(initialModel?.reasoningEffort))
-    return invalid('creation.initialModelSelection.reasoningEffort', 'invalid reasoning effort')
-  const workspace = judgeWorkspace(creation.workspace, creation.workspaceAttachment, {
+  const initial = initialSelectionsRefusal(creation)
+  if (initial !== null) return initial
+  const selected = judgeSelected(creation, creation.workspaceAttachment, {
     workspace: 'creation.workspace',
     attachment: 'creation.workspaceAttachment',
+    drb: 'creation.drb',
   })
-  if (workspace !== null) return workspace
+  if (selected !== null) return selected
   if (creation.modes.kind === 'explicit' && emptyAdoption(creation.modes.value.environment))
     return invalid('creation.modes.value.environment', 'incomplete adoption')
   if (creation.modes.kind === 'tenant-default' && emptyAdoption(creation.modes.source))
@@ -567,6 +550,8 @@ function decideChange(
   if (moved !== null) return moved
   if (declaration.kind === 'loop' && declaration.name === '')
     return invalid('declaration.name', 'empty loop selection')
+  if (declaration.kind === 'loop' && loopSelection(snapshot).kind === 'graph')
+    return invalid('declaration', 'the session runs the graph it was created with')
   if (declaration.kind === 'model') {
     if (!declaration.name) return invalid('declaration.name', 'empty model selection')
     if (!validSelectionEffort(declaration.reasoningEffort))
@@ -591,10 +576,15 @@ function decideChange(
       )
     )
       return invalid('declaration.value', 'the original workspace-load item is not ready')
-    const refused = judgeWorkspace(declaration.value, declaration.workspaceAttachment, {
-      workspace: 'declaration.value',
-      attachment: 'declaration.workspaceAttachment',
-    })
+    const refused = judgeSelected(
+      { workspace: declaration.value, drb: declaration.drb },
+      declaration.workspaceAttachment,
+      {
+        workspace: 'declaration.value',
+        attachment: 'declaration.workspaceAttachment',
+        drb: 'declaration.drb',
+      },
+    )
     if (refused !== null) return refused
   }
   const source = commandEvidence(command.input.operation, 'change')
@@ -605,6 +595,7 @@ function decideChange(
           kind: 'session.workspace-changed',
           workspace: declaration.value,
           workspaceAttachment: declaration.workspaceAttachment,
+          ...(declaration.drb === undefined ? {} : { drb: declaration.drb }),
           basis: declaration.basis,
         },
         sessionOrigin(source),
@@ -906,6 +897,8 @@ function decideCommand(
   const limits = reads.intakeLimits ?? DEFAULT_SESSION_INTAKE_LIMITS
   if (command.kind === 'create') return decideCreate(previous, command, guards, limits, reads)
   if (previous === null) return rejected({ kind: 'denied', action: command.kind })
+  const gated = ingressGate(command, reads)
+  if (gated !== null) return gated
   switch (command.kind) {
     case 'addTodo':
     case 'removeTodo':
@@ -915,6 +908,8 @@ function decideCommand(
       return decideInitializationComplete(previous, command, guards, reads)
     case 'accept':
       return decideAccept(previous, command, limits, reads)
+    case 'withdrawInput':
+      return decideWithdrawal(command, reads)
     case 'startRun':
       return decideStartRun(previous, command)
     case 'recordMessage':

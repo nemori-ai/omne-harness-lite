@@ -42,6 +42,8 @@ export type GatewayParam =
       value: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
     }>
   | Readonly<{ field: 'store'; value: false }>
+  /** The output schema; each interface writes it its own way, named here as Chat Completions names it. */
+  | Readonly<{ field: 'response_format'; value: JsonValue }>
 
 export type GatewayField = GatewayParam['field']
 
@@ -111,7 +113,9 @@ export type ParameterRule<K extends ParameterKind> =
 
 export type ParameterTable = Readonly<{ [K in ParameterKind]: ParameterRule<K> }>
 
-export type ExtensionRule = Readonly<{ definition: Adoption; field: GatewayField }>
+/** An extension writes any field but the output schema's: that one is a unified parameter. */
+export type ExtensionField = Exclude<GatewayField, 'response_format'>
+export type ExtensionRule = Readonly<{ definition: Adoption; field: ExtensionField }>
 
 export type ChatCompletionsRecord = PiModelRecordHead &
   Readonly<{

@@ -420,6 +420,22 @@ describe('the provider model catalog (C1, C2)', () => {
     expect(Object.hasOwn(parsed.ok.models[2] ?? {}, 'maxQuestions')).toBe(false)
   })
 
+  it('reads a generation model beside a chat model, its one output and the product limit it states or none', () => {
+    const draw = { kind: 'generation', model: 'vendor/draw', title: 'Draw', enabled: true }
+    const limited = { ...draw, input: ['text'], output: ['image'], maxProducts: '4' }
+    const film = {
+      ...draw,
+      model: 'vendor/film',
+      input: ['text'],
+      output: ['video'],
+      enabled: false,
+    }
+    const parsed = parseModelProviderBody(body(plainBody({ models: [MODEL, limited, film] })))
+    if (!('ok' in parsed)) throw new Error(String(parsed.failure))
+    expect(parsed.ok.models).toEqual([MODEL, limited, film])
+    expect(Object.hasOwn(parsed.ok.models[2] ?? {}, 'maxProducts')).toBe(false)
+  })
+
   it('reads a live model beside a chat model, with the session limit it states or none', () => {
     const talk = { kind: 'live', model: 'vendor/talk', title: 'Talk', enabled: true }
     const common = { input: ['text', 'voice'], output: ['text', 'voice'] }
@@ -485,6 +501,11 @@ describe('the provider model catalog (C1, C2)', () => {
       'a live model whose session limit is written as null',
       { models: [{ ...MODEL, kind: 'live', maxSessionSeconds: null }] },
     ],
+    [
+      'a generation model whose product limit is no positive integer',
+      { models: [{ ...MODEL, kind: 'generation', maxProducts: '0' }] },
+    ],
+    ['an output that is no modality', { models: [{ ...MODEL, output: ['text', 'film'] }] }],
     ['one model of one kind twice', { models: [MODEL, { ...MODEL, title: 'Again' }] }],
   ])('refuses %s', (_case, change) => {
     expect(parseModelProviderBody(body(plainBody(change)))).toEqual({
@@ -559,6 +580,7 @@ describe('the provider model catalog (C1, C2)', () => {
         llm: { type: 'object', additionalProperties: { type: 'boolean' } },
         decisions: { type: 'object', additionalProperties: { type: 'boolean' } },
         live: { type: 'object', additionalProperties: { type: 'boolean' } },
+        generation: { type: 'object', additionalProperties: { type: 'boolean' } },
       },
       additionalProperties: false,
     })
@@ -592,7 +614,7 @@ describe('the preferences of a tenant over the catalog (C4, C5, C7)', () => {
 
   it('without settings each model is as the release enables it, with no default effort', () => {
     const preferences = preferencesOf(catalog(), undefined, undefined)
-    expect(on(preferences)).toEqual({ llm: ['m/on'], decisions: [], live: [] })
+    expect(on(preferences)).toEqual({ llm: ['m/on'], decisions: [], live: [], generation: [] })
     expect([...preferences.efforts]).toEqual([])
   })
 
@@ -602,6 +624,7 @@ describe('the preferences of a tenant over the catalog (C4, C5, C7)', () => {
       llm: ['m/off'],
       decisions: [],
       live: [],
+      generation: [],
     })
   })
 
@@ -628,6 +651,7 @@ describe('the preferences of a tenant over the catalog (C4, C5, C7)', () => {
       llm: ['m/both'],
       decisions: [],
       live: [],
+      generation: [],
     })
   })
 
@@ -672,7 +696,7 @@ describe('the preferences of a tenant over the catalog (C4, C5, C7)', () => {
       { llm: { 'm/elsewhere': true, 'm/off': 'yes' }, image: { 'm/off': true } },
       { 'm/elsewhere': 'low', 'm/on': 'max' },
     )
-    expect(on(preferences)).toEqual({ llm: ['m/on'], decisions: [], live: [] })
+    expect(on(preferences)).toEqual({ llm: ['m/on'], decisions: [], live: [], generation: [] })
     expect(preferences.efforts.size).toBe(0)
     expect(preferencesOf(catalog(), [true], 'high')).toEqual(
       preferencesOf(catalog(), undefined, undefined),

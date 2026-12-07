@@ -18,6 +18,7 @@ export { heldBlock, type HeldBlock } from './cordis/context-records.ts'
 export {
   createStepDirectory,
   directoryInForce,
+  type DrbDirectoryTargets,
   type StepDirectory,
   type StepDirectoryInput,
   type StepDirectoryPorts,
@@ -51,6 +52,7 @@ export {
   type DefaultModesFailure,
   type SessionConditionsInput,
 } from './cordis/conditions.ts'
+export { createSessionRunCancelsPlugin } from './cordis/run-cancels.ts'
 export { createSessionContextHolder } from './cordis/context-holder.ts'
 export {
   createSessionJournalInterpretationPlugin,
@@ -115,6 +117,7 @@ export {
   type ToolLogConsumed,
   type ToolLogTarget,
 } from './cordis/tool-log-consumption.ts'
+export { createLoopContextReads, type LoopContextReadPorts } from './cordis/loop-context-reads.ts'
 export {
   createModelReminders,
   type ModelReminderFailure,
@@ -128,6 +131,7 @@ export {
   BACKGROUND_OUTCOME_SOURCE,
   BACKGROUND_STOP_SOURCE,
   createBackgroundDerivedInputs,
+  LIVE_CALL_SOURCE,
 } from './cordis/background-sources.ts'
 export {
   createIntakeBudgetReader,

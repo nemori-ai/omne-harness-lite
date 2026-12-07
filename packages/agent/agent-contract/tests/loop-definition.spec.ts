@@ -8,6 +8,7 @@ import {
 import { readBodyText } from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
 import {
+  checkLoopGraph,
   decodeLoopDefinition,
   loopBodyContract,
   loopDefinitionCategoryDisplay,
@@ -40,7 +41,44 @@ function packageOf(files: Readonly<Record<string, string | Uint8Array>>): Packag
   }
 }
 
-const SCRIPT = 'const batch = await take()\nreturn finish((await model()).text)\n'
+const again = { to: 'model', back: 'budget' } as const
+const ended = { to: 'end' } as const
+const REVIEW = {
+  kind: 'extend',
+  point: 'review',
+  side: 'before',
+  object: '{"draft": draft.text}',
+  exits: { passed: ended, vetoed: again },
+}
+// Asks the model and acts what it proposes; with `review`, a reply that proposes nothing goes through that node first.
+const graphWith = (review: object | null) => ({
+  start: 'take',
+  vars: { draft: null },
+  nodes: {
+    take: { kind: 'take', exits: { taken: { to: 'model' } } },
+    model: {
+      kind: 'model',
+      exits: {
+        reply: [
+          { when: 'size(answer.actions) > 0', set: { draft: 'answer' }, to: 'act' },
+          { set: { draft: 'answer' }, to: review === null ? 'end' : 'review' },
+        ],
+        interrupted: ended,
+        no_reply: ended,
+        not_taken: ended,
+        rejected: again,
+        lost: again,
+        needs_compaction: ended,
+        blocked: ended,
+      },
+    },
+    act: { kind: 'act', actions: 'draft.actions.map(action, action.id)', exits: { done: again } },
+    ...(review === null ? {} : { review }),
+    end: { kind: 'finish', exits: { vetoed: again } },
+  },
+})
+const GRAPH = graphWith(null)
+const GRAPH_TEXT = JSON.stringify(GRAPH, null, 2)
 const LOOP = `---
 name: planner
 summary: Plans first, then asks the model step by step.
@@ -70,8 +108,8 @@ const withPoints = (points: string) =>
   LOOP.replace(/points:\n[\s\S]*?\n---/u, `points:\n${points}\n---`)
 
 describe('a loop definition package', () => {
-  it('reads the name, the summary, the points, the description and the script', async () => {
-    const judged = await judge({ 'LOOP.md': LOOP, 'loop.ts': SCRIPT })
+  it('reads the name, the summary, the points, the description and the graph', async () => {
+    const judged = await judge({ 'LOOP.md': LOOP, 'loop.json': GRAPH_TEXT })
     if (!('ok' in judged)) throw new Error(JSON.stringify(judged.failure))
     const { manifest, ...body } = JSON.parse(writeJsonText(judged.ok.body)) as Record<
       string,
@@ -82,7 +120,7 @@ describe('a loop definition package', () => {
       name: 'planner',
       summary: 'Plans first, then asks the model step by step.',
       description: 'Plans the work before it starts.',
-      source: SCRIPT,
+      graph: GRAPH,
       points: [
         {
           name: 'review',
@@ -97,31 +135,115 @@ describe('a loop definition package', () => {
   })
 
   it('is refused, with the reason, when a file is missing or another is there', async () => {
-    expect(await refusal({ 'loop.ts': SCRIPT })).toContain('LOOP.md')
-    expect(await refusal({ 'LOOP.md': LOOP })).toContain('loop.ts')
-    expect(await refusal({ 'LOOP.md': LOOP, 'loop.ts': SCRIPT, 'extra.md': 'x' })).toContain(
-      'extra.md',
+    expect(await refusal({ 'loop.json': GRAPH_TEXT })).toContain('LOOP.md')
+    expect(await refusal({ 'LOOP.md': LOOP })).toContain('loop.json')
+    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': GRAPH_TEXT, 'extra.md': 'x' })).toBe(
+      'a loop definition is LOOP.md and loop.json; the directory also has extra.md',
     )
-    expect(await refusal({ 'LOOP.md': LOOP, 'loop.ts': '  \n' })).toBe('loop.ts is empty')
-    expect(await refusal({ 'LOOP.md': LOOP, 'loop.ts': new Uint8Array([0xff]) })).toContain('UTF-8')
+    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': '  \n' })).toBe('loop.json is not JSON')
+    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': '{ start: take }' })).toBe(
+      'loop.json is not JSON',
+    )
+    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': new Uint8Array([0xff]) })).toContain(
+      'UTF-8',
+    )
+  })
+
+  it('is refused when its graph does not pass the check, saying each node and exit it found wrong', async () => {
+    const { blocked: _, ...fewer } = GRAPH.nodes.model.exits
+    const nodes = {
+      ...GRAPH.nodes,
+      model: { ...GRAPH.nodes.model, exits: fewer },
+      end: { kind: 'finish', exits: {} },
+    }
+    const broken = JSON.stringify({ ...GRAPH, nodes })
+    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': broken })).toBe(
+      [
+        'loop.json: model: blocked: there is no exit for "blocked"; model\'s outcomes are reply, interrupted, no_reply, not_taken, rejected, needs_compaction, lost, blocked',
+        'end: vetoed: there is no exit for "vetoed"; end\'s outcomes are vetoed',
+      ].join('; '),
+    )
+    // A problem of the graph as a whole names no node and no exit.
+    const astray = JSON.stringify({ ...GRAPH, start: 'nowhere' })
+    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': astray })).toBe(
+      `loop.json: the start "nowhere" is not a node; the nodes are ${Object.keys(GRAPH.nodes).join(', ')}`,
+    )
+  })
+
+  it('says a refusal of the declaration comes from LOOP.md', async () => {
+    const vetoing = withPoints(
+      '  - { name: noted, side: after, shape: { type: object }, allows: [veto] }',
+    )
+    expect(
+      await refusal({ 'LOOP.md': vetoing, 'loop.json': JSON.stringify(graphWith(null)) }),
+    ).toBe('LOOP.md: the point "noted" is after: it cannot allow veto')
+  })
+
+  it('is refused when its graph hands an object to a point the definition does not declare, or on the other side', async () => {
+    const at = (point: string, side: string) =>
+      JSON.stringify(graphWith({ ...REVIEW, point, side }))
+    expect('ok' in (await judge({ 'LOOP.md': LOOP, 'loop.json': at('review', 'before') }))).toBe(
+      true,
+    )
+    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': at('polish', 'before') })).toBe(
+      'loop.json: review: the point "polish" is not declared (declared: review, noted)',
+    )
+    const exits = { passed: ended }
+    const noted = JSON.stringify(graphWith({ ...REVIEW, point: 'noted', side: 'after', exits }))
+    expect('ok' in (await judge({ 'LOOP.md': LOOP, 'loop.json': noted }))).toBe(true)
+    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': at('noted', 'before') })).toBe(
+      'loop.json: review: the definition declares the point "noted" as after, not before',
+    )
+    // A node inside the body of a map is held to the same declaration.
+    const each = (point: string) => {
+      const note = { kind: 'extend', point, side: 'after', object: '{"item": item}' }
+      const nodes = {
+        note: { ...note, exits: { passed: { to: 'out' } } },
+        out: { kind: 'return', value: 'item' },
+      }
+      const body = { start: 'note', nodes }
+      const all = { kind: 'map', over: '["a", "b"]', join: 'settle', body, exits: { done: ended } }
+      return JSON.stringify(graphWith(all))
+    }
+    expect('ok' in (await judge({ 'LOOP.md': LOOP, 'loop.json': each('noted') }))).toBe(true)
+    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': each('polish') })).toBe(
+      'loop.json: note: the point "polish" is not declared (declared: review, noted)',
+    )
+    // A map that is in order does not end the look at the nodes after it.
+    const fine = JSON.parse(each('noted')) as { nodes: Record<string, { exits: object }> }
+    fine.nodes['review']!.exits = { done: { to: 'late' } }
+    const late = { ...REVIEW, point: 'polish' }
+    const after = JSON.stringify({ ...fine, nodes: { ...fine.nodes, late } })
+    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': after })).toBe(
+      'loop.json: late: the point "polish" is not declared (declared: review, noted)',
+    )
+  })
+
+  it('checks a graph handed in with no point beside it: one that extends is refused, one that does not passes as it is', () => {
+    expect(checkLoopGraph(graphWith(REVIEW), [])).toEqual({
+      failure: 'review: the point "review" is not declared (declared: none)',
+    })
+    const plain = graphWith(null)
+    expect(checkLoopGraph(plain, [])).toEqual({ ok: plain })
+    expect(checkLoopGraph({ start: 'nowhere', vars: {}, nodes: {} }, [])).toHaveProperty('failure')
   })
 
   it('reads a frontmatter never closed as none, and an empty one as no fields', async () => {
-    expect(await refusal({ 'LOOP.md': '---\nname: planner\n', 'loop.ts': SCRIPT })).toContain(
+    expect(await refusal({ 'LOOP.md': '---\nname: planner\n', 'loop.json': GRAPH_TEXT })).toContain(
       'has no frontmatter',
     )
-    expect(await refusal({ 'LOOP.md': '---\n---\n', 'loop.ts': SCRIPT })).toContain(
+    expect(await refusal({ 'LOOP.md': '---\n---\n', 'loop.json': GRAPH_TEXT })).toContain(
       'not a mapping of fields',
     )
     const deep = `{ type: object, properties: ${'{ a: '.repeat(40)}{ type: string }${' }'.repeat(40)} }`
     const point = `  - { name: deep, side: before, shape: ${deep} }`
-    expect(await refusal({ 'LOOP.md': withPoints(point), 'loop.ts': SCRIPT })).toContain(
+    expect(await refusal({ 'LOOP.md': withPoints(point), 'loop.json': GRAPH_TEXT })).toContain(
       'too large or too deep',
     )
   })
 
   it('answers a source that cannot be read as the source failing', async () => {
-    const files = packageOf({ 'LOOP.md': LOOP, 'loop.ts': SCRIPT })
+    const files = packageOf({ 'LOOP.md': LOOP, 'loop.json': GRAPH_TEXT })
     const opens: readonly PackageReader['open'][] = [
       async () => ({ failure: 'material-unavailable' }),
       async (path, digest) =>
@@ -157,26 +279,30 @@ describe('a loop definition package', () => {
   })
 
   it('is refused when the frontmatter is missing, not YAML or has a field that is not read', async () => {
-    expect(await refusal({ 'LOOP.md': 'no frontmatter', 'loop.ts': SCRIPT })).toContain(
+    expect(await refusal({ 'LOOP.md': 'no frontmatter', 'loop.json': GRAPH_TEXT })).toContain(
       'frontmatter',
     )
-    expect(await refusal({ 'LOOP.md': '---\nname: [\n---\n', 'loop.ts': SCRIPT })).toContain('YAML')
+    expect(await refusal({ 'LOOP.md': '---\nname: [\n---\n', 'loop.json': GRAPH_TEXT })).toContain(
+      'YAML',
+    )
     expect(
       await refusal({
         'LOOP.md': LOOP.replace('summary:', 'model: x\nsummary:'),
-        'loop.ts': SCRIPT,
+        'loop.json': GRAPH_TEXT,
       }),
     ).toContain('"model"')
     expect(
-      await refusal({ 'LOOP.md': LOOP.replace(/summary:.*\n/u, ''), 'loop.ts': SCRIPT }),
+      await refusal({ 'LOOP.md': LOOP.replace(/summary:.*\n/u, ''), 'loop.json': GRAPH_TEXT }),
     ).toContain('summary')
   })
 
   it('is refused when the name is not the published one, or would not fit `<loop>.<point>`', async () => {
-    expect(await refusal({ 'LOOP.md': LOOP, 'loop.ts': SCRIPT }, 'other')).toBe('name-mismatch')
+    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': GRAPH_TEXT }, 'other')).toBe(
+      'name-mismatch',
+    )
     expect(
       await refusal(
-        { 'LOOP.md': LOOP.replace('name: planner', 'name: a.b'), 'loop.ts': SCRIPT },
+        { 'LOOP.md': LOOP.replace('name: planner', 'name: a.b'), 'loop.json': GRAPH_TEXT },
         'a.b',
       ),
     ).toContain('name')
@@ -230,7 +356,7 @@ describe('a loop definition package', () => {
       ['  - { name: review, side: before, shape: { type: object }, when: always }', '"when"'],
     ]
     for (const [points, word] of cases) {
-      const reason = await refusal({ 'LOOP.md': withPoints(points), 'loop.ts': SCRIPT })
+      const reason = await refusal({ 'LOOP.md': withPoints(points), 'loop.json': GRAPH_TEXT })
       expect(reason, points).toContain(word)
     }
   })
@@ -238,7 +364,7 @@ describe('a loop definition package', () => {
   it('may declare no points, and keeps no description it was not given', async () => {
     const judged = await judge({
       'LOOP.md': '---\nname: planner\nsummary: Asks the model.\n---\n',
-      'loop.ts': SCRIPT,
+      'loop.json': GRAPH_TEXT,
     })
     if (!('ok' in judged)) throw new Error(JSON.stringify(judged.failure))
     const body = JSON.parse(writeJsonText(judged.ok.body)) as Record<string, unknown>
@@ -252,10 +378,10 @@ describe('a loop definition package', () => {
         { length: count },
         (_, index) => `  - { name: p${String(index)}, side: after, shape: { type: object } }`,
       ).join('\n')
-    expect('ok' in (await judge({ 'LOOP.md': withPoints(points(32)), 'loop.ts': SCRIPT }))).toBe(
-      true,
-    )
-    expect(await refusal({ 'LOOP.md': withPoints(points(33)), 'loop.ts': SCRIPT })).toContain(
+    expect(
+      'ok' in (await judge({ 'LOOP.md': withPoints(points(32)), 'loop.json': GRAPH_TEXT })),
+    ).toBe(true)
+    expect(await refusal({ 'LOOP.md': withPoints(points(33)), 'loop.json': GRAPH_TEXT })).toContain(
       'more than 32 points',
     )
   })
@@ -277,7 +403,7 @@ describe('the loop definition body', () => {
   const whole = {
     name: 'planner',
     summary: 'Asks the model.',
-    source: SCRIPT,
+    graph: GRAPH,
     points: [
       {
         name: 'review',
@@ -309,9 +435,9 @@ describe('the loop definition body', () => {
       ok: false,
       rejected: 'unknown-field',
     })
-    expect(contract.judge(body({ ...whole, source: '' }))).toEqual({
+    expect(contract.judge(body({ ...whole, graph: {} }))).toEqual({
       ok: false,
-      rejected: 'invalid-source',
+      rejected: 'invalid-graph',
     })
     expect(contract.judge(body(whole), { capabilityName: 'other' } as never)).toEqual({
       ok: false,
@@ -324,14 +450,17 @@ describe('the loop definition body', () => {
     expect(refused({ name: 'a.b' })).toEqual({ ok: false, rejected: 'invalid-name' })
     expect(refused({ name: 5 })).toEqual({ ok: false, rejected: 'invalid-name' })
     expect(refused({ name: 'default' })).toEqual({ ok: false, rejected: 'invalid-name' })
+    expect(decodeLoopDefinition(body({ ...whole, name: 'default' }))).toMatchObject({
+      failure: { reason: "name default is the official loop's; name the loop otherwise" },
+    })
     expect(refused({ summary: '  ' })).toEqual({ ok: false, rejected: 'invalid-summary' })
     expect(refused({ summary: 5 })).toEqual({ ok: false, rejected: 'invalid-summary' })
     expect(refused({ description: 5 })).toEqual({ ok: false, rejected: 'invalid-description' })
-    expect(refused({ source: 5 })).toEqual({ ok: false, rejected: 'invalid-source' })
+    expect(refused({ graph: 5 })).toEqual({ ok: false, rejected: 'invalid-graph' })
     expect(refused({ points: 'x' })).toEqual({ ok: false, rejected: 'invalid-points' })
     expect(refused({ points: [null] })).toEqual({ ok: false, rejected: 'invalid-points' })
     expect(contract.deriveDeclarations(body(whole))).toEqual({ entries: [] })
-    expect(() => contract.summarize?.(body({ ...whole, source: '' }))).toThrow(TypeError)
+    expect(() => contract.summarize?.(body({ ...whole, graph: {} }))).toThrow(TypeError)
     const shape = { type: 'object', default: null }
     const withNull = { ...whole, points: [{ ...whole.points[0], shape }] }
     expect(decodeLoopDefinition(body(withNull))).toMatchObject({ ok: { points: [{ shape }] } })
@@ -381,6 +510,18 @@ describe('the loop definition body', () => {
     expect(loopDefinitionCategoryDisplay.title).toBe('环定义')
     expect(loopDefinitionCategoryDisplay.summary).not.toBe('')
     expect(loopDefinitionCategoryDisplay.authoring).toContain('LOOP.md')
-    expect(loopDefinitionCategoryDisplay.authoring).toContain('loop.ts')
+    expect(loopDefinitionCategoryDisplay.authoring).toContain('loop.json')
+  })
+
+  it('shows a graph that is JSON and passes the check with the point the example declares', () => {
+    const authoring = loopDefinitionCategoryDisplay.authoring ?? ''
+    const from = authoring.indexOf('{ "start"')
+    const graph = JSON.parse(
+      authoring.slice(from, authoring.indexOf('\nA graph is', from)),
+    ) as object
+    const shape = { type: 'object', properties: { text: { type: 'string' } } }
+    const points = [{ name: 'review', side: 'before', shape, allows: ['veto'] }]
+    const example = { name: 'careful', summary: 'Asks the model.', description: '', graph, points }
+    expect(decodeLoopDefinition(body(example))).toMatchObject({ ok: { name: 'careful', graph } })
   })
 })

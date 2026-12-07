@@ -1,9 +1,12 @@
 import { z } from 'zod'
 import {
   ScheduleCandidateSchema,
+  ScheduleDeliveryItemSchema,
   ScheduleIdSchema,
   ScheduleInstantSchema,
   ScheduleJobIdSchema,
+  ScheduleNoticeEventSchema,
+  ScheduleNoticeStateSchema,
   ScheduleOwnerSchema,
   ScheduleReceiptIdSchema,
   ScheduleRefSchema,
@@ -12,6 +15,13 @@ import {
 import { PARTICIPANT, quotaEffectSchema, quotaHoldingSchema, storageScopeSchema } from './schema.ts'
 
 export const DISPATCH_MIGRATION = { owner: PARTICIPANT, id: 'schedule-dispatch-1' }
+export const NOTICES_MIGRATION = { owner: PARTICIPANT, id: 'schedule-notices-1' }
+export const NOTICES_TABLES = ['sc_job_notices']
+/** The schedules that select a DRB, by the DRB: a column of `sc_schedules`. */
+export const DRB_MIGRATION = { owner: PARTICIPANT, id: 'schedule-drb-1' }
+/** What concluded Jobs deliver besides their execution, one row per Job and item. */
+export const DELIVERIES_MIGRATION = { owner: PARTICIPANT, id: 'schedule-deliveries-1' }
+export const DELIVERIES_TABLES = ['sc_job_deliveries']
 export const DISPATCH_TABLES = [
   'sc_watch',
   'sc_dispatch',
@@ -77,6 +87,7 @@ const jobFactsSchema = z.strictObject({
   executionRef: z.string().min(1).nullable(),
   outcome: z.enum(['succeeded', 'failed', 'cancelled']).nullable(),
   reason: z.string().nullable(),
+  busySince: z.string().min(1).optional(),
 })
 const jobEventSchema = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -94,7 +105,12 @@ const jobEventSchema = z.discriminatedUnion('kind', [
     executionRef: z.string().min(1),
     running: z.boolean(),
   }),
-  z.strictObject({ kind: z.literal('notStarted'), recoverable: z.boolean(), reason: z.string() }),
+  z.strictObject({
+    kind: z.literal('notStarted'),
+    recoverable: z.boolean(),
+    reason: z.string(),
+    busy: z.strictObject({ at: z.string().min(1), limitMs: z.number().positive() }).optional(),
+  }),
   z.strictObject({
     kind: z.literal('ended'),
     report: z.enum(['succeeded', 'failed', 'stopped']),
@@ -102,6 +118,11 @@ const jobEventSchema = z.discriminatedUnion('kind', [
     reason: z.string(),
   }),
 ])
+const noticeFactsSchema = z.strictObject({
+  state: ScheduleNoticeStateSchema,
+  ref: z.string().min(1).nullable(),
+  refusal: z.string().min(1).nullable(),
+})
 export const dispatchCommandSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('beat'), ...target, gapMs: z.int().positive() }),
   z.strictObject({
@@ -126,6 +147,22 @@ export const dispatchCommandSchema = z.discriminatedUnion('kind', [
     event: jobEventSchema,
     next: jobFactsSchema,
     operation: z.string().min(1).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('notice'),
+    ...target,
+    jobId: ScheduleJobIdSchema,
+    event: ScheduleNoticeEventSchema,
+    from: noticeFactsSchema,
+    next: noticeFactsSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('delivery'),
+    ...target,
+    jobId: ScheduleJobIdSchema,
+    item: ScheduleDeliveryItemSchema,
+    from: noticeFactsSchema,
+    next: noticeFactsSchema,
   }),
   z.strictObject({
     kind: z.literal('classify'),

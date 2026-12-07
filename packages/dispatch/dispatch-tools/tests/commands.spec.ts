@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Dispatch } from '@omne-harness/dispatch-contract'
 import { agentsExecutor, answerAgents } from '../src/author.ts'
+import { targetOf } from '../src/commands.ts'
 import { agentsOf, attachAgents, type AgentsCallSource, type BoundAgents } from '../src/port.ts'
 import type { AgentsArguments } from '../src/protocol.ts'
 import { CONTEXT, SELF, dispatchOf, done, refused, world } from './world.ts'
@@ -62,6 +63,14 @@ describe('targets', () => {
     })
   })
 
+  it('shows each definition as targetOf gives it, word for word in the text', async () => {
+    const w = world()
+    const answer = await ask(w, { command: 'targets', params: {} })
+    if (!('ok' in answer)) throw new Error('no targets')
+    const listed = await w.bound.targets()
+    for (const target of listed ?? []) expect(answer.ok).toContain(JSON.stringify(targetOf(target)))
+  })
+
   it('is unavailable when the definitions cannot be read', async () => {
     const w = world({}, { targets: async () => undefined })
     expect(await ask(w, { command: 'targets', params: {} })).toMatchObject({
@@ -91,6 +100,14 @@ describe('show', () => {
       expectation: null,
     })
     expect(w.made('show')).toEqual([[CONTEXT, reported.id]])
+  })
+
+  it('reads who stopped an interrupted workflow and which nodes finished and which were stopped (C307)', async () => {
+    const interrupted = { by: 'carrier', nodes: { done: ['take'], stopped: ['hold'] } } as const
+    const ended = { ...reported, mode: 'workflow', state: 'withdrawn', report: null, interrupted }
+    const w = world({ show: async () => done(ended as never) })
+    const shown = valueOf(await ask(w, { command: 'show', params: { dispatch: reported.id } }))
+    expect(shown.value).toMatchObject({ mode: 'workflow', state: 'withdrawn', interrupted })
   })
 
   it('leaves out the report, the failure and the stop of a dispatch that has none', async () => {
@@ -232,6 +249,17 @@ describe('report', () => {
     const w = world({ report: async () => refused(reason) })
     expect(await ask(w, { command: 'report', params: { text: 'x' } })).toMatchObject({
       failure: { kind },
+    })
+  })
+
+  it('fails a report that does not fit the declared shape, saying where, so the agent hands back another', async () => {
+    const where = 'the report does not fit its schema: the value/n is not a whole number'
+    const w = world({ report: async () => ({ kind: 'refused', reason: 'unfit', detail: where }) })
+    expect(await ask(w, { command: 'report', params: { text: '{"n": 1.5}' } })).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason: `unfit: the report does not fit the shape the dispatcher declared: ${where}; hand back a report that does`,
+      },
     })
   })
 })
@@ -493,7 +521,7 @@ describe('the executor of the commands that do not wait', () => {
     const w = world({ show: async () => refused('no-such-dispatch') })
     const context = attached(w) as never
     const help = await agentsExecutor.execute({ command: 'help', params: {} }, null, context)
-    expect(help.startsWith('done Agents help\n')).toBe(true)
+    expect(typeof help === 'string' && help.startsWith('done Agents help\n')).toBe(true)
     const failing = agentsExecutor.execute(
       { command: 'show', params: { dispatch: reported.id } },
       null,
@@ -512,6 +540,43 @@ describe('the executor of the commands that do not wait', () => {
       agentsExecutor.execute(dispatch as never, null, attached(w) as never),
     ).rejects.toThrow('dispatch runs through its checkpoint executor')
     expect(w.asked).toEqual([])
+  })
+})
+
+describe('what a program gets of a command', () => {
+  const started: Dispatch = dispatchOf({ state: 'started' })
+  const ofShow = (w: World) =>
+    agentsExecutor.execute(
+      { command: 'show', params: { dispatch: started.id } },
+      null,
+      attached(w) as never,
+    )
+
+  it('gives the value an open command shows, with its text, to every caller: a program, a model, a node of a loop', async () => {
+    const w = world({ show: async () => done(started) })
+    const answer = await ofShow(w)
+    const text = typeof answer === 'string' ? answer : answer.text
+    expect(answer).toEqual({ text, data: valueOf({ ok: text }).value })
+    expect(valueOf({ ok: text }).value).toEqual({
+      dispatch: started.id,
+      mode: started.mode,
+      agent: started.agent,
+      session: started.session,
+      dispatcher: started.dispatcher,
+      state: 'started',
+      delivery: null,
+      expectation: started.expectation,
+    })
+  })
+
+  it('gives only text for a command closed to programs', async () => {
+    const programmed = world({})
+    const help = await agentsExecutor.execute(
+      { command: 'help', params: {} },
+      null,
+      attached(programmed) as never,
+    )
+    expect(typeof help).toBe('string')
   })
 })
 

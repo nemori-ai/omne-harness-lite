@@ -3,6 +3,7 @@ import { formatNumber, formatPercent } from './format.ts'
 import {
   CHART_COPY,
   ChartFrame,
+  ChartLegend,
   markClass,
   Unknown,
   type ChartCopy,
@@ -80,18 +81,9 @@ export function ShareBar({
           />
         ))}
       </svg>
-      <ul className="omne-share-legend">
-        {segments.map(segment => (
-          <li key={segment.key}>
-            <span
-              className={cn('omne-chart-swatch', markClass(segment.index))}
-              aria-hidden="true"
-            />
-            {segment.label}
-          </li>
-        ))}
+      <ChartLegend series={segments}>
         {unknown > 0 && <li className="omne-share-unknown">{copy.unknownCount(unknown)}</li>}
-      </ul>
+      </ChartLegend>
     </ChartFrame>
   )
 }
@@ -150,6 +142,24 @@ export function Sparkline({
       {runsOf(values, low, span).map(run => (
         <path key={run} d={run} fill="none" stroke="currentColor" />
       ))}
+    </svg>
+  )
+}
+
+const RING = 2 * Math.PI * 5
+
+export function ShareRing({ share }: { readonly share: number }): React.JSX.Element {
+  const filled = (Math.min(Math.max(share, 0), 100) / 100) * RING
+  return (
+    <svg className="omne-share-ring" viewBox="0 0 14 14" aria-hidden="true">
+      <circle className="omne-share-ring-track" cx="7" cy="7" r="5" />
+      <circle
+        className="omne-share-ring-fill"
+        cx="7"
+        cy="7"
+        r="5"
+        strokeDasharray={`${String(filled)} ${String(RING)}`}
+      />
     </svg>
   )
 }

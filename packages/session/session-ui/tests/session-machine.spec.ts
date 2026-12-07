@@ -6,6 +6,7 @@ import {
   type Event,
   type Open,
   type State,
+  type CreateAnswer,
 } from '../src/model/session-machine.ts'
 import { stopFace } from '../src/model/composer.ts'
 import { stepList, UNREAD, type SessionList } from '../src/model/session-list.ts'
@@ -139,6 +140,7 @@ describe('建会话的答复', () => {
     expect(next.effects.slice(1)).toEqual([
       { kind: 'observe', session: S, generation: 1 },
       { kind: 'read-history', session: S, token: 1, request: { cursor: null } },
+      { kind: 'read-waiting', session: S, token: 1 },
     ])
   })
   it('被拒：回到还没有会话，带一句人话', () => {
@@ -150,12 +152,14 @@ describe('建会话的答复', () => {
       'protocol-rejected',
       'basis-unavailable',
     ] as const) {
-      const answer =
+      const answer: CreateAnswer =
         outcome === 'limited'
           ? { outcome, body: { resource: 'pending-inputs' as const, limit: 1 } }
-          : outcome === 'invalid' || outcome === 'conflict'
+          : outcome === 'invalid'
             ? { outcome, body: {} }
-            : { outcome }
+            : outcome === 'conflict'
+              ? { outcome, body: {} }
+              : { outcome }
       const next = run(
         INITIAL,
         { kind: 'create', createCallId: 'c1' },
@@ -817,6 +821,37 @@ describe('观察结束与重连', () => {
     })
     expect(asOpen(back.state).observation).toEqual({ kind: 'live', generation: 2 })
   })
+  it('连接回来了：不等退避，换一代马上重开观察，旧一代的到点作废；没在重连时什么都不做', () => {
+    const waiting = step(running(), {
+      kind: 'observation-ended',
+      session: S,
+      generation: 1,
+      end: { kind: 'uncertain' },
+    }).state
+    const back = step(waiting, { kind: 'back-in-touch' })
+    expect(asOpen(back.state).observation).toEqual({ kind: 'connecting', generation: 3 })
+    expect(back.effects).toEqual([
+      { kind: 'stop-observing', generation: 2 },
+      { kind: 'observe', session: S, generation: 3 },
+    ])
+    expect(step(back.state, { kind: 'reconnect-due', session: S, generation: 2 }).effects).toEqual(
+      [],
+    )
+    const live = running()
+    expect(step(live, { kind: 'back-in-touch' })).toEqual({ state: live, effects: [] })
+  })
+  it('取消结果未知：通知里的钮名与钮上的一字不差', () => {
+    const unknown = step(cancelling(), {
+      kind: 'cancel-answered',
+      session: S,
+      controlId: 'k1',
+      answer: { outcome: 'uncertain' },
+    }).state
+    expect(asOpen(unknown).notice).toEqual({
+      kind: 'unknown',
+      text: '不知道停没停下，可以按「再确认停止」再问一次。',
+    })
+  })
   it('作废：旧一代的到点不开观察', () => {
     const waiting = step(running(), {
       kind: 'observation-ended',
@@ -829,7 +864,37 @@ describe('观察结束与重连', () => {
 })
 
 describe('读历史', () => {
-  it('一页没读到已知条目且没读完：接着读下一页', () => {
+  it('keeps the initial complete snapshot watermark when a newer read completes before rendering', () => {
+    const initial = step(open(), {
+      kind: 'history-read',
+      session: S,
+      token: 1,
+      answer: {
+        outcome: 'succeeded',
+        body: page([userEntry('1', '1', 'old')], '1', 'older'),
+      },
+    }).state
+    expect(asOpen(initial).openedThrough).toBe('1')
+    const requested = step(initial, {
+      kind: 'frame',
+      session: S,
+      generation: 1,
+      frame: stateFrame(null, '2'),
+    }).state
+    const newer = step(requested, {
+      kind: 'history-read',
+      session: S,
+      token: 2,
+      answer: {
+        outcome: 'succeeded',
+        body: page([userEntry('2', '2', 'new')], '2'),
+      },
+    }).state
+    expect(asOpen(newer).openedThrough).toBe('1')
+    expect(asOpen(newer).content.readThrough).toBe('2')
+  })
+
+  it('打开时只读最新的一页：没读到头也停下，记下往前读的游标', () => {
     const next = step(open(), {
       kind: 'history-read',
       session: S,
@@ -839,10 +904,41 @@ describe('读历史', () => {
         body: page([userEntry('1', '1', 'hi', 'msg_x')], '1', 'cur-2'),
       },
     })
+    expect(next.effects).toEqual([])
+    const state = asOpen(next.state)
+    expect(state.content.readThrough).toBe('1')
+    expect(state.history.reading).toBeNull()
+    expect(state.older).toMatchObject({ cursor: 'cur-2', exhausted: false, reading: null })
+  })
+  it('跟上新内容的读：一页没碰到已有的条目且没读完，接着读下一页', () => {
+    const opened = step(open(), {
+      kind: 'history-read',
+      session: S,
+      token: 1,
+      answer: { outcome: 'succeeded', body: page([userEntry('1', '1', 'old')], '1', 'cur-old') },
+    }).state
+    const behind = step(opened, {
+      kind: 'frame',
+      session: S,
+      generation: 1,
+      frame: stateFrame(null, '9'),
+    })
+    expect(behind.effects).toContainEqual({
+      kind: 'read-history',
+      session: S,
+      token: 2,
+      request: { cursor: null },
+    })
+    const next = step(behind.state, {
+      kind: 'history-read',
+      session: S,
+      token: 2,
+      answer: { outcome: 'succeeded', body: page([userEntry('9', '9', 'new')], '9', 'cur-gap') },
+    })
     expect(next.effects).toEqual([
-      { kind: 'read-history', session: S, token: 1, request: { cursor: 'cur-2' } },
+      { kind: 'read-history', session: S, token: 2, request: { cursor: 'cur-gap' } },
     ])
-    expect(asOpen(next.state).content.readThrough).toBeNull()
+    expect(asOpen(next.state).older).toMatchObject({ cursor: 'cur-old' })
   })
   it('读完：条目合并；已提交的输入不再挂着', () => {
     const sent = step(open(), send).state
@@ -922,6 +1018,123 @@ describe('读历史', () => {
   })
 })
 
+describe('往前翻页', () => {
+  const opened = (next: string | null = 'cur-2'): Open =>
+    asOpen(
+      step(open(), {
+        kind: 'history-read',
+        session: S,
+        token: 1,
+        answer: { outcome: 'succeeded', body: page([userEntry('5', '5', 'latest')], '5', next) },
+      }).state,
+    )
+  const wanted: Event = { kind: 'older-wanted', session: S }
+  const older = (token: number, answer: Extract<Event, { kind: 'older-read' }>['answer']) =>
+    ({ kind: 'older-read', session: S, token, answer }) as const
+
+  it('打开的那一页还没读完时不往前读', () => {
+    expect(step(open(), wanted).effects).toEqual([])
+  })
+
+  it('要更早的：从打开那一页留下的游标读一页；已经在读时不再发', () => {
+    const asked = step(opened(), wanted)
+    expect(asked.effects).toEqual([
+      { kind: 'read-older', session: S, token: 1, request: { cursor: 'cur-2' } },
+    ])
+    expect(step(asked.state, wanted).effects).toEqual([])
+  })
+
+  it('更早的一页到了：接在已有的前面，游标前移，不自己接着读', () => {
+    const asked = step(opened(), wanted).state
+    const next = step(
+      asked,
+      older(1, { outcome: 'succeeded', body: page([userEntry('2', '2', 'older')], '5', 'cur-3') }),
+    )
+    expect(next.effects).toEqual([])
+    const state = asOpen(next.state)
+    expect(state.content.entries.map(entry => entry.entryId)).toEqual(['2', '5'])
+    expect(state.older).toMatchObject({ cursor: 'cur-3', exhausted: false, reading: null })
+    expect(step(next.state, wanted).effects).toEqual([
+      { kind: 'read-older', session: S, token: 2, request: { cursor: 'cur-3' } },
+    ])
+  })
+
+  it('读到会话开头：记下到头了，之后不再读', () => {
+    const asked = step(opened(), wanted).state
+    const next = step(
+      asked,
+      older(1, { outcome: 'succeeded', body: page([userEntry('1', '1', 'first')], '5') }),
+    ).state
+    expect(asOpen(next).older).toMatchObject({ exhausted: true, reading: null })
+    expect(step(next, wanted).effects).toEqual([])
+    expect(step(opened(null), wanted).effects).toEqual([])
+  })
+
+  it('一页里全是已有的条目：不等人再滑，接着往前读', () => {
+    const asked = step(opened(), wanted).state
+    const next = step(
+      asked,
+      older(1, { outcome: 'succeeded', body: page([userEntry('5', '5', 'latest')], '5', 'cur-3') }),
+    )
+    expect(next.effects).toEqual([
+      { kind: 'read-older', session: S, token: 2, request: { cursor: 'cur-3' } },
+    ])
+  })
+
+  it('游标被拒（签它的键换了）：从末尾重新往回读', () => {
+    const asked = step(opened(), wanted).state
+    const next = step(asked, older(1, { outcome: 'invalid', body: {} }))
+    expect(next.effects).toEqual([
+      { kind: 'read-older', session: S, token: 2, request: { cursor: null } },
+    ])
+    const again = step(next.state, older(2, { outcome: 'invalid', body: {} }))
+    expect(again.effects).toEqual([])
+    expect(asOpen(again.state).older.failure).not.toBeNull()
+  })
+
+  it('读不到：记下提示，下次要更早的时用同一个游标再读', () => {
+    const asked = step(opened(), wanted).state
+    for (const answer of [
+      { outcome: 'unavailable' },
+      { outcome: 'uncertain' },
+      { outcome: 'basis-unavailable' },
+    ] as const) {
+      const failed = step(asked, older(1, answer))
+      expect(failed.effects).toEqual([])
+      expect(asOpen(failed.state).older).toMatchObject({
+        reading: null,
+        cursor: 'cur-2',
+        failure: { kind: 'unavailable', text: '更早的历史暂时读不到，往上滑会再读。' },
+      })
+      expect(step(failed.state, wanted).effects).toEqual([
+        { kind: 'read-older', session: S, token: 2, request: { cursor: 'cur-2' } },
+      ])
+    }
+  })
+
+  it('被拒：会话不可用；别的读取编号或别的会话的答复不改状态', () => {
+    const asked = step(opened(), wanted).state
+    expect(step(asked, older(1, { outcome: 'denied' })).state).toMatchObject({
+      kind: 'unavailable',
+    })
+    expect(step(asked, older(7, { outcome: 'denied' })).state).toBe(asked)
+    expect(
+      step(asked, {
+        kind: 'older-read',
+        session: 'ses_other',
+        token: 1,
+        answer: { outcome: 'denied' },
+      }).state,
+    ).toBe(asked)
+    expect(step(asked, { kind: 'older-wanted', session: 'ses_other' }).state).toBe(asked)
+    const idle = opened()
+    expect(step(idle, { kind: 'older-wanted', session: 'ses_other' })).toEqual({
+      state: idle,
+      effects: [],
+    })
+  })
+})
+
 describe('不可达与作废的格', () => {
   const events: Event[] = [
     { kind: 'frame', session: S, generation: 1, frame: stateFrame('r', '1') },
@@ -932,6 +1145,8 @@ describe('不可达与作废的格', () => {
     { kind: 'cancel-answered', session: S, controlId: 'k', answer: { outcome: 'uncertain' } },
     { kind: 'send-answered', session: S, acceptId: 'a', answer: { outcome: 'uncertain' } },
     { kind: 'send-confirm', acceptId: 'a' },
+    { kind: 'older-wanted', session: S },
+    { kind: 'older-read', session: S, token: 1, answer: { outcome: 'unavailable' } },
   ]
   it('还没有会话、建会话中、会话不可用：会话的事件都不改状态', () => {
     const creating = step(INITIAL, { kind: 'create', createCallId: 'c1' }).state
@@ -952,6 +1167,7 @@ describe('打开会话', () => {
   const opening = [
     { kind: 'observe', session: OTHER, generation: 1 },
     { kind: 'read-history', session: OTHER, token: 1, request: { cursor: null } },
+    { kind: 'read-waiting', session: OTHER, token: 1 },
   ]
   it('还没有会话：和建会话成功走同一条路，开观察，从末尾读历史', () => {
     const next = step(INITIAL, pick)
@@ -1026,6 +1242,7 @@ describe('打开会话', () => {
     expect(again.effects).toEqual([
       { kind: 'observe', session: S, generation: 1 },
       { kind: 'read-history', session: S, token: 1, request: { cursor: null } },
+      { kind: 'read-waiting', session: S, token: 1 },
     ])
   })
 })
@@ -1334,6 +1551,7 @@ describe('活动之后重读列表；列表与会话互不干扰', () => {
       { kind: 'stop-observing', generation: 1 },
       { kind: 'observe', session: 'ses_2', generation: 1 },
       { kind: 'read-history', session: 'ses_2', token: 1, request: { cursor: null } },
+      { kind: 'read-waiting', session: 'ses_2', token: 1 },
     ])
   })
 })

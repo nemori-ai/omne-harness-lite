@@ -4,7 +4,7 @@ import {
   WAIT_RESPONSE_MAX_BYTES,
 } from '@omne-harness/tool-contract/provider'
 import { ConfigError } from '../../config-schema.ts'
-import type { TreeRow } from '../../types.ts'
+import type { PluginRow } from '../../types.ts'
 
 export const SUSPENSION_COMMAND_BYTES =
   2 *
@@ -14,7 +14,7 @@ export const SUSPENSION_COMMAND_BYTES =
     WAIT_RESPONSE_MAX_BYTES,
   )
 
-export function checkSuspensionCommandBound(rows: readonly TreeRow[]): void {
+export function checkSuspensionCommandBound(rows: readonly PluginRow[]): void {
   const storage = rows.find(row => row.id === 'storage' && row.plugin === 'storageRow')
   const records = rows.find(row => row.id === 'tool-records' && row.plugin === 'toolRecordsRow')
   if (storage === undefined || records === undefined) return

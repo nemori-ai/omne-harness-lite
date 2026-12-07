@@ -87,6 +87,10 @@ export type SessionFailure =
         | 'cancelled'
     }>
 export type Reply<T> = Promise<Outcome<T, SessionFailure>>
+export type InputWithdrawal =
+  | Readonly<{ kind: 'withdrawn'; receipt: CommitReceipt }>
+  | Readonly<{ kind: 'already-accepted'; receipt: CommitReceipt; admitted: CommitReceipt }>
+
 export type CommitReceipt = Readonly<{
   operation: SessionOperationId
   revision: SessionRevision
@@ -151,6 +155,7 @@ export interface SessionWork<P> {
   accept(
     input: Mutation<P> & Readonly<{ value: RoutedInput; seen?: SenderView }>,
   ): Reply<CommitReceipt>
+  withdrawInput(input: Mutation<P> & Readonly<{ acceptId: string }>): Reply<InputWithdrawal>
   readWork(input: SessionAccess<P>): Reply<WorkSnapshot>
   readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>
   readWaiting(input: SessionAccess<P>): Reply<SessionWaiting | null>
@@ -286,14 +291,16 @@ export interface SessionManagement<P> {
     input: Mutation<P> & Readonly<{ expected: SessionRevision; observation: IdleObservation }>,
   ): Reply<CommitReceipt>
   create(
-    input: Mutation<P> & Readonly<{ creation: SessionCreation }>,
+    input: Mutation<P> & Readonly<{ creation: SessionCreation; loopGraph?: JsonValue }>,
   ): Reply<Readonly<{ receipt: CommitReceipt; state: WorkSnapshot }>>
   completeInitialization(
     input: Mutation<P> & Readonly<{ result: InitializationResult }>,
   ): Reply<CommitReceipt>
   change(input: Mutation<P> & Readonly<{ declaration: DeclarationChange }>): Reply<CommitReceipt>
   setResident(input: Mutation<P> & Readonly<{ resident: boolean }>): Reply<CommitReceipt>
-  recordCommand(input: Mutation<P> & Readonly<{ name: string; args: string }>): Reply<CommitReceipt>
+  recordCommand(
+    input: Mutation<P> & Readonly<{ name: string; args: string; acceptId: string }>,
+  ): Reply<CommitReceipt>
   configureAutoArchive(
     input: Mutation<P> & Readonly<{ policy: AutoArchivePolicy }>,
   ): Reply<CommitReceipt>
@@ -366,6 +373,7 @@ export type PendingReason =
   | 'tasks'
   | 'inputs'
   | 'run'
+  | 'execution'
   | 'idle-armed'
   | 'release'
 export type ResidentReference = Readonly<{

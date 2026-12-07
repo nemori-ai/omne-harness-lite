@@ -52,6 +52,34 @@ describe('the files scope of the release execution environment', () => {
   })
 })
 
+describe('a side with several roots: a path is inside when one of them holds it', () => {
+  const OTHER = resolve('/tool-b-notes')
+  const several = { read: [ROOT, OTHER], write: [OTHER] }
+
+  it('judges each path as the contract does, and a move by both of its paths', async () => {
+    const paths = [ROOT, inside, join(OTHER, 'n.txt'), outside, `${OTHER}2/x`, `${OTHER}/../x`]
+    const operations: Readonly<Record<FileEffect, string>> = { read: 'stat', write: 'write' }
+    for (const path of paths)
+      for (const effect of ['read', 'write'] as const)
+        expect(
+          await confinedToScope(several, 'files', operations[effect], { path }),
+          `${effect} ${path}`,
+        ).toBe(withinScope(several, effect, path))
+    const copy = { path: inside, target: { path: join(OTHER, 'copy.txt') } }
+    expect(await confinedToScope(several, 'files', 'copy', copy)).toBe(true)
+    expect(await confinedToScope(several, 'files', 'move', copy)).toBe(false)
+    expect(await confinedToScope({ read: [], write: [] }, 'files', 'stat', { path: ROOT })).toBe(
+      false,
+    )
+  })
+
+  it('starts a command only where it may write, and resolves a relative path against the root that holds it', async () => {
+    expect(await confinedToScope(several, 'command', 'run', { cwd: OTHER })).toBe(true)
+    expect(await confinedToScope(several, 'command', 'run', { cwd: ROOT })).toBe(false)
+    expect(await confinedToScope(several, 'files', 'read', { path: 'a/b.txt' })).toBe(true)
+  })
+})
+
 describe('the guard checks every path of a facility request by its effect', () => {
   it('reads below the read root and writes below the write root; a side with no root is not limited', async () => {
     expect(await confinedToScope(writeOnly, 'files', 'read', { path: outside })).toBe(true)
@@ -238,11 +266,14 @@ describe('the binding hands the retained view as both retention ledgers (#1137)'
 })
 
 describe('the facility guard of a call holds the files pinned when the call was prepared', () => {
-  const bound = async (directory: Readonly<Record<string, unknown>>) => {
+  const bound = async (
+    directory: Readonly<Record<string, unknown>>,
+    caller: Readonly<{ kind: string }> = { kind: 'session' },
+  ) => {
     const scope = decodeScopeRef({ ref: 'session-scope:pinned-files' })
     if ('failure' in scope) throw new Error('fixture scope')
     const holder = toolRuntimeHolder({ root: {} } as unknown as Context)
-    const identity = { sessionWork: async () => ({ kind: 'session' }) }
+    const identity = { caller: async () => caller }
     const { input } = createReleaseEnvironment(holder, identity as unknown as ReleaseToolIdentity, {
       workspaces: () => undefined,
       commitAttempts: 1,
@@ -284,5 +315,24 @@ describe('the facility guard of a call holds the files pinned when the call was 
     const authorize = await bound({ path: ROOT, workspace: null })
     expect(await authorize('read', outside)).toBe('notAuthorized')
     expect(await authorize('read', inside)).toBe('authorized')
+  })
+
+  it('holds the call of a person to the files it was pinned to, as it holds a session', async () => {
+    const person = { kind: 'person' }
+    const authorize = await bound({ path: ROOT, workspace: null, files: { write: ROOT } }, person)
+    const seen = [
+      await authorize('read', outside),
+      await authorize('write', outside),
+      await authorize('write', inside),
+    ]
+    expect(seen).toEqual(['authorized', 'notAuthorized', 'authorized'])
+  })
+
+  it('authorizes nothing for a principal that is neither a session nor a person', async () => {
+    const authorize = await bound({ path: ROOT, workspace: null }, { kind: 'denied' })
+    expect([await authorize('read', inside), await authorize('write', inside)]).toEqual([
+      'notAuthorized',
+      'notAuthorized',
+    ])
   })
 })

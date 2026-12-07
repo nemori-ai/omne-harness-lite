@@ -9,6 +9,7 @@ import {
 import {
   EditIcon,
   IconButton,
+  InlineConfirm,
   InlineNotice,
   PageColumn,
   PageHeader,
@@ -16,12 +17,13 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableHead,
   TableRow,
   UndoIcon,
   ValuePill,
 } from '@omne-harness/ui-kit'
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { KeyBindings, SaveState } from '../model/bindings.ts'
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { KeyBindings } from '../model/bindings.ts'
 
 type Actions = Readonly<{
   items(): readonly ActionItem[]
@@ -33,21 +35,18 @@ type KeysNow = Readonly<{
   subscribe(listener: () => void): () => void
 }>
 
-const GROUPS: readonly (readonly [string, (action: ActionItem) => boolean])[] = [
-  ['系统命令', action => action.kind === 'command' && action.group === '系统命令'],
-  ['提示词命令', action => action.kind === 'command' && action.group === '提示词命令'],
+const UNLISTED = '打开一段会话才列得出：这一组的命令随会话而定'
+
+const GROUPS: readonly (readonly [string, (action: ActionItem) => boolean, string?])[] = [
+  ['系统命令', action => action.kind === 'command' && action.group === '系统命令', UNLISTED],
+  ['提示词命令', action => action.kind === 'command' && action.group === '提示词命令', UNLISTED],
   ['控制', action => action.kind === 'control'],
   ['界面动作', action => action.kind === 'ui'],
 ]
+const BLOCK_ABOVE = { paddingTop: 'var(--omne-space-block)' } as const
 
 const slashOf = (action: ActionItem): string =>
   action.slash ?? `/${action.id.slice(action.id.lastIndexOf('.') + 1)}`
-
-const SAVED: Readonly<Record<SaveState['kind'], string>> = {
-  saved: '改动存在账号名下',
-  saving: '正在存到账号名下……',
-  unsaved: '',
-}
 
 type Asking =
   | Readonly<{ kind: 'idle' }>
@@ -55,7 +54,7 @@ type Asking =
   | Readonly<{ kind: 'which' }>
 type Told =
   | Readonly<{ kind: 'none' }>
-  | Readonly<{ kind: 'refused'; why: string; swap?: () => void }>
+  | Readonly<{ kind: 'refused'; action: string; why: string; swap?: () => void }>
   | Readonly<{ kind: 'found'; text: string }>
 
 /** Waits for one key in the capture phase, ahead of the dispatcher; Escape gives up. */
@@ -75,31 +74,70 @@ function useOneKey(asking: Asking, mac: boolean, take: (chord: string | null) =>
   }, [asking, mac, take])
 }
 
+const SPOKEN: Readonly<Record<string, string>> = {
+  Mod: 'Command',
+  Ctrl: 'Control',
+  Alt: 'Option',
+  Enter: 'Return',
+}
+
+/** A chord as a screen reader says it: Command K, not the glyphs. */
+const spokenChord = (chord: string, mac: boolean): string =>
+  chord
+    .split('+')
+    .map(part => (mac ? (SPOKEN[part] ?? part) : part === 'Mod' ? 'Ctrl' : part))
+    .join(' ')
+
+function SpokenChord({ chord, mac }: { readonly chord: string; readonly mac: boolean }) {
+  return (
+    <>
+      <span aria-hidden="true">{chordLabel(chord, mac)}</span>
+      <span className="sr-only">{spokenChord(chord, mac)}</span>
+    </>
+  )
+}
+
 type Row = Readonly<{
   action: ActionItem
   keyed: KeymapRow | undefined
   changed: boolean
+  waiting: boolean
   mac: boolean
   onRebind: () => void
   onReset: () => void
 }>
 
-function ActionRow({ action, keyed, changed, mac, onRebind, onReset }: Row) {
-  const can = action.available()
+// Both stand in one grid cell, so the column is as wide as the wider: asking for a key moves nothing.
+const STACKED = { gridArea: '1 / 1' } as const
+const shownIf = (on: boolean) => ({ ...STACKED, visibility: on ? 'visible' : 'hidden' }) as const
+
+function KeyOfRow({ keyed, waiting, mac }: Pick<Row, 'keyed' | 'waiting' | 'mac'>) {
   return (
-    <TableRow>
+    <span style={{ display: 'inline-grid' }}>
+      <span style={shownIf(!waiting)}>
+        {keyed === undefined ? '—' : <SpokenChord chord={keyed.chord} mac={mac} />}
+      </span>
+      <span className="text-ink-muted" style={shownIf(waiting)} data-waiting={waiting}>
+        按新键…（Esc 放弃）
+      </span>
+    </span>
+  )
+}
+
+function ActionRow({ action, keyed, changed, waiting, mac, onRebind, onReset }: Row) {
+  return (
+    <TableRow aria-busy={waiting || undefined}>
       <TableCell>
         <code>{slashOf(action)}</code>
       </TableCell>
       <TableCell>{action.title}</TableCell>
       <TableCell>
-        {keyed === undefined ? '—' : chordLabel(keyed.chord, mac)}
+        <KeyOfRow keyed={keyed} waiting={waiting} mac={mac} />
         {changed ? <ValuePill>改过</ValuePill> : null}
       </TableCell>
-      <TableCell>{can === true ? '能用' : can}</TableCell>
       <TableCell>
         {action.kind === 'command' ? null : (
-          <IconButton label="改键" size="icon-compact" onClick={onRebind}>
+          <IconButton label="改键" size="icon-compact" data-rebind={action.id} onClick={onRebind}>
             <EditIcon aria-hidden="true" />
           </IconButton>
         )}
@@ -113,6 +151,7 @@ function ActionRow({ action, keyed, changed, mac, onRebind, onReset }: Row) {
   )
 }
 
+/** The look-up asked from the header answers under it; a row's own key is asked and refused in that row. */
 function Notices({
   asking,
   told,
@@ -124,26 +163,31 @@ function Notices({
 }) {
   return (
     <>
-      {asking.kind === 'idle' ? null : (
-        <InlineNotice
-          tone="info"
-          title={asking.kind === 'key' ? `请按「${asking.action.title}」的新键` : '请按一个键'}
-        >
+      {asking.kind === 'which' ? (
+        <InlineNotice tone="info" title="请按一个键">
           Esc 放弃。
         </InlineNotice>
-      )}
-      {told.kind === 'refused' ? (
+      ) : null}
+      {told.kind === 'found' ? (
+        <InlineNotice tone="neutral" title={told.text} onDismiss={dismiss} />
+      ) : null}
+    </>
+  )
+}
+
+function Refusal({ told, dismiss }: { readonly told: Told; readonly dismiss: () => void }) {
+  if (told.kind !== 'refused') return null
+  return (
+    <TableRow>
+      <TableCell colSpan={4}>
         <InlineNotice
           tone="caution"
           title={told.why}
           {...(told.swap === undefined ? {} : { action: { label: '换过来', onClick: told.swap } })}
           onDismiss={dismiss}
         />
-      ) : null}
-      {told.kind === 'found' ? (
-        <InlineNotice tone="neutral" title={told.text} onDismiss={dismiss} />
-      ) : null}
-    </>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -153,6 +197,7 @@ function useKeyAnswers(
   bindings: KeyBindings,
   keys: KeysNow,
   mac: boolean,
+  backTo: (action: string) => void,
 ) {
   const changes = useSyncExternalStore(bindings.subscribe, bindings.changes)
   const now = useSyncExternalStore(keys.subscribe, keys.now)
@@ -161,16 +206,24 @@ function useKeyAnswers(
   const keymap = keymapOf(all, { ...now, ...changes }, mac)
   const keyOf = (id: string): KeymapRow | undefined => keymap.find(row => row.action === id)
   const give = (action: ActionItem, chord: string): void => {
-    const judged = judgeBinding(keymap, action, chord)
+    const judged = judgeBinding(
+      keymap,
+      action,
+      chord,
+      id => all.find(each => each.id === id)?.title,
+      key => chordLabel(key, mac),
+    )
     if (judged.ok) return void bindings.change({ ...changes, [action.id]: judged.chord })
     const { clash } = judged
     const mine = keyOf(action.id)?.chord ?? null
     const swap = (other: string) => () => {
       void bindings.change({ ...changes, [action.id]: chord, [other]: mine })
       setTold({ kind: 'none' })
+      backTo(action.id)
     }
     setTold({
       kind: 'refused',
+      action: action.id,
       why: judged.why,
       ...(clash === undefined ? {} : { swap: swap(clash) }),
     })
@@ -207,53 +260,87 @@ export function KeysPage({
 }) {
   const all = useSyncExternalStore(actions.subscribe, actions.items)
   const state = useSyncExternalStore(bindings.subscribe, bindings.state)
+  const root = useRef<HTMLDivElement>(null)
+  const backTo = (id: string): void =>
+    root.current?.querySelector<HTMLElement>(`[data-rebind="${CSS.escape(id)}"]`)?.focus()
   const { changes, asking, setAsking, told, setTold, keyOf, reset } = useKeyAnswers(
     all,
     bindings,
     keys,
     mac,
+    backTo,
   )
+  const dismiss = (): void => setTold({ kind: 'none' })
   return (
-    <PageColumn>
+    <PageColumn ref={root}>
       <PageHeader
         title="命令与快捷键"
-        description={state.kind === 'unsaved' ? state.why : SAVED[state.kind]}
+        {...(state.kind === 'unsaved' && { description: state.why })}
         actions={
           <>
             <IconButton label="按一个键查它绑在哪" onClick={() => setAsking({ kind: 'which' })}>
               <SearchIcon aria-hidden="true" />
             </IconButton>
-            <IconButton label="全部恢复缺省" onClick={() => void bindings.change({})}>
+            <InlineConfirm
+              tone="default"
+              aria-label="全部恢复缺省"
+              disabled={Object.keys(changes).length === 0}
+              confirmLabel={`恢复 ${String(Object.keys(changes).length)} 处改过的键`}
+              onConfirm={() => void bindings.change({})}
+            >
               <UndoIcon aria-hidden="true" />
-            </IconButton>
+            </InlineConfirm>
           </>
         }
       />
-      <Notices asking={asking} told={told} dismiss={() => setTold({ kind: 'none' })} />
-      {GROUPS.map(([group, belongs]) => {
-        const members = all.filter(belongs)
-        if (members.length === 0) return null
-        return (
-          <section key={group} aria-label={group}>
-            <h2 className="omne-section-title">{group}</h2>
-            <Table>
-              <TableBody>
-                {members.map(action => (
+      <Notices asking={asking} told={told} dismiss={dismiss} />
+      <Table>
+        {GROUPS.map(([group, belongs, unlisted], at) => {
+          const members = all.filter(belongs)
+          if (members.length === 0 && unlisted === undefined) return null
+          return (
+            <TableBody key={group} aria-label={group}>
+              <tr>
+                <td colSpan={4} style={at === 0 ? undefined : BLOCK_ABOVE}>
+                  <h2 className="omne-section-title">{group}</h2>
+                </td>
+              </tr>
+              <TableRow>
+                <TableHead>命令</TableHead>
+                <TableHead>做什么</TableHead>
+                <TableHead>键</TableHead>
+                <TableHead aria-label="改键" />
+              </TableRow>
+              {members.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-ink-muted">
+                    {unlisted}
+                  </TableCell>
+                </TableRow>
+              ) : null}
+              {members.map(action => (
+                <Fragment key={action.id}>
                   <ActionRow
-                    key={action.id}
                     action={action}
                     keyed={keyOf(action.id)}
                     changed={Object.hasOwn(changes, action.id)}
+                    waiting={asking.kind === 'key' && asking.action.id === action.id}
                     mac={mac}
-                    onRebind={() => setAsking({ kind: 'key', action })}
+                    onRebind={() => {
+                      setTold({ kind: 'none' })
+                      setAsking({ kind: 'key', action })
+                    }}
                     onReset={() => reset(action.id)}
                   />
-                ))}
-              </TableBody>
-            </Table>
-          </section>
-        )
-      })}
+                  {told.kind === 'refused' && told.action === action.id ? (
+                    <Refusal told={told} dismiss={dismiss} />
+                  ) : null}
+                </Fragment>
+              ))}
+            </TableBody>
+          )
+        })}
+      </Table>
     </PageColumn>
   )
 }

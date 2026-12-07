@@ -1,5 +1,8 @@
+import { GRAPH_BODY_LIMITS } from '@omne-harness/agent-contract'
 import { canvasConfig } from '../../src/rows/canvas/index.ts'
 import { notificationConfig } from '../../src/rows/notification/index.ts'
+import { notificationSessionConfig } from '../../src/rows/notification-session/index.ts'
+import { drbConfig } from '../../src/rows/drb/index.ts'
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,14 +16,17 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { SEARCH_RANKING } from '../../src/entry/search-ranking.ts'
 import { resolveLocations } from '../../src/local/locations.ts'
-import { captureShellEnvironment, isSecretName } from '../../src/local/settings.ts'
+import { captureShellEnvironment, isSecretName, parseSettings } from '../../src/local/settings.ts'
+import { loadTree } from '../../src/plugin-tree.ts'
 import {
   LOCAL_CONCURRENT_MODEL_CALLS,
   LOCAL_DIAGNOSTICS_KINDS,
   LOCAL_DIAGNOSTICS_LIMITS,
+  LOCAL_CLIENT_HISTORY_KINDS,
   LOCAL_HISTORY_KINDS,
   WINDOWS_POWERSHELL_PRELUDE,
   LocalProfileError,
+  externalRowInserts,
   localOperatorLayer,
   shellArguments,
   storageCloseDeadlineMs,
@@ -135,6 +141,11 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(JSON.stringify(layer)).not.toMatch(/factorySecret|must-not-leak/)
   })
 
+  it('gives the storage room for the deepest body a graph category allows: a body kept as a tree takes three levels per level of its JSON', () => {
+    const depth = releaseRow('storage')?.config?.['maxJsonDepth']
+    expect(depth).toBeGreaterThanOrEqual(3 * GRAPH_BODY_LIMITS.maxDepth + 16)
+  })
+
   it('keeps the values the release owns: maxJsonDepth, jointCommits, coordination', () => {
     expect(configOf(layer, 'storage')).toMatchObject({
       maxJsonDepth: releaseRow('storage')?.config?.['maxJsonDepth'],
@@ -146,8 +157,9 @@ describe('localOperatorLayer over the bundled distribution', () => {
     })
   })
 
-  it('gives the Agent a step limit a goal can use its rounds under: 500 steps a run', () => {
-    expect(configOf(layer, 'agent-host')).toMatchObject({ maxRunSteps: 500 })
+  it('gives the Agent a call limit a goal can use its rounds under: 2000 calls a run, 500 steps at four calls a step', () => {
+    expect(configOf(layer, 'agent-host')).toMatchObject({ maxLoopCalls: 2000 })
+    expect(configOf(layer, 'agent-host')).not.toHaveProperty('maxRunSteps')
   })
 
   it('gives the retry values to the Model host, and none to the Agent', () => {
@@ -196,6 +208,38 @@ describe('localOperatorLayer over the bundled distribution', () => {
           ),
         ),
       ).toEqual({ maxWorkers: 8, reservedWriterSlots: 0, maxReadWorkersPerDomain: 3 })
+    })
+  })
+
+  describe('the storage quotas of one share', () => {
+    const quotas = (config: Record<string, unknown> | undefined) => ({
+      readQueuePerShare: config?.['readQueuePerShare'],
+      admissionPerShare: config?.['admissionPerShare'],
+    })
+    const withStorage = (storage?: Record<string, number>) => {
+      const base = input('linux')
+      return localOperatorLayer({
+        ...base,
+        settings: { ...base.settings, ...(storage === undefined ? {} : { storage }) },
+      })
+    }
+
+    it('are 4 reads and 8 commits when the settings give none, each within what its domain may hold', () => {
+      const config = configOf(withStorage(), 'storage')
+      expect(quotas(config)).toEqual({ readQueuePerShare: 4, admissionPerShare: 8 })
+      expect(config?.['readQueuePerDomain']).toBeGreaterThanOrEqual(4)
+      expect(config?.['admissionQueueLimit']).toBeGreaterThanOrEqual(8)
+    })
+
+    it('take the value the settings give, each by itself', () => {
+      expect(quotas(configOf(withStorage({ readQueuePerShare: 6 }), 'storage'))).toEqual({
+        readQueuePerShare: 6,
+        admissionPerShare: 8,
+      })
+      expect(quotas(configOf(withStorage({ admissionPerShare: 16 }), 'storage'))).toEqual({
+        readQueuePerShare: 4,
+        admissionPerShare: 16,
+      })
     })
   })
 
@@ -255,10 +299,12 @@ describe('localOperatorLayer over the bundled distribution', () => {
               'skills',
               'secret-custody',
               'notification',
+              'notification-session',
               'dispatch',
               'goal',
               'goal-decisions',
               'canvas',
+              'drb',
               'workspace',
               'session-history-index',
               'media-storage-local',
@@ -268,13 +314,23 @@ describe('localOperatorLayer over the bundled distribution', () => {
     )
   })
 
-  it('gives the notification row one whole policy that its schema takes, with every surface of the person reached in the application', () => {
+  it('gives the DRB row the bound of one question to a resource kind, as its schema takes it', () => {
+    expect(drbConfig.parse(configOf(layer, 'drb'))).toEqual({ kindTimeoutMs: 10_000 })
+  })
+
+  it('gives the row that puts deliveries into sessions the least time between two strong units, as its schema takes it', () => {
+    expect(notificationSessionConfig.parse(configOf(layer, 'notification-session'))).toEqual({
+      minIntervalMs: 600_000,
+    })
+  })
+
+  it('gives the notification row one whole policy that its schema takes, with the person reached in the application and an agent in its session', () => {
     const config = configOf(layer, 'notification')
     expect(Object.keys(config ?? {})).toEqual(['policy'])
     const parsed = notificationConfig.parse(config)
     expect(parsed.policy.recipients).toEqual({
       person: { channel: 'in-app', minLevel: 'weak' },
-      agent: null,
+      agent: { channel: 'session-input', minLevel: 'weak' },
     })
     expect(parsed.policy.retry.backoffMs.length).toBeLessThan(parsed.policy.retry.maxAttempts)
   })
@@ -349,6 +405,15 @@ describe('localOperatorLayer over the bundled distribution', () => {
         'session.frozen',
       ]),
     )
+    // The client reads the bindings of the calls and what a loop's own calls left for a person; an agent
+    // reading sessions with the Sessions tool reads neither.
+    expect(LOCAL_CLIENT_HISTORY_KINDS).toEqual([
+      ...LOCAL_HISTORY_KINDS,
+      'call.bound',
+      'run.call-recorded',
+    ])
+    expect(LOCAL_HISTORY_KINDS).not.toContain('call.bound')
+    expect(LOCAL_HISTORY_KINDS).not.toContain('run.call-recorded')
   })
 
   const resultBounds = z.record(z.string(), z.object({ resultMaxBytes: z.number() }))
@@ -372,10 +437,13 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Calendar',
       'Canvas',
       'Code',
+      'DRB',
+      'DynamicWorkflow',
       'Files',
       'Goal',
       'Jobs',
       'Loops',
+      'Models',
       'Notifications',
       'OmneExtensionPoints',
       'OmneExtensions',
@@ -398,6 +466,8 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Skills',
       'Sessions',
       'Agents',
+      'DynamicWorkflow',
+      'Models',
       'Goal',
       'OmneExtensionPoints',
       'OmneExtensions',
@@ -411,6 +481,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Schedules',
       'Jobs',
       'Notifications',
+      'DRB',
       'Canvas',
       'SwitchWorkspace',
       'Loops',
@@ -556,5 +627,44 @@ describe('storageCloseDeadlineMs', () => {
   ])('D = %i gives %i, never above D', (deadline, close) => {
     expect(storageCloseDeadlineMs(deadline)).toBe(close)
     expect(storageCloseDeadlineMs(deadline)).toBeLessThanOrEqual(deadline)
+  })
+})
+
+describe('external rows of the local settings', () => {
+  const lastRelease = distribution.rows.at(-1)!.id
+  const ext = [
+    { id: 'ext-a', directory: '/versions/a', config: {} },
+    { id: 'ext-b', directory: '/versions/b', config: { k: 1 } },
+  ]
+
+  it('the settings file may list external rows; a relative directory is not valid', () => {
+    const settings = { ...input('linux').settings, externalRows: ext }
+    expect(parseSettings(settings)).toEqual({ kind: 'read', settings })
+    const relative = parseSettings({
+      ...settings,
+      externalRows: [{ id: 'ext', directory: 'versions/a', config: {} }],
+    })
+    expect(relative).toMatchObject({ kind: 'invalid' })
+  })
+
+  it('each becomes an insert after the last release row, in the order listed', () => {
+    expect(externalRowInserts(distribution, ext)).toEqual([
+      { kind: 'insert', after: lastRelease, row: ext[0] },
+      { kind: 'insert', after: 'ext-a', row: ext[1] },
+    ])
+    expect(externalRowInserts(distribution, [])).toEqual([])
+  })
+
+  it('the tree gets them after every release row and keeps the release rows as they were', () => {
+    const allowlist = [...new Set(distribution.rows.map(row => row.plugin))]
+    const plain = loadTree(distribution, { ops: [] }, allowlist)
+    const tree = loadTree(distribution, { ops: externalRowInserts(distribution, ext) }, allowlist)
+    expect(tree.rows.slice(0, -2)).toEqual(plain.rows)
+    expect(tree.rows.slice(-2).map(row => row.id)).toEqual(['ext-a', 'ext-b'])
+    expect(tree.named).toEqual(['/versions/a', '/versions/b'])
+  })
+
+  it('a distribution without rows takes no external row', () => {
+    expect(() => externalRowInserts({ rows: [] }, ext)).toThrow(LocalProfileError)
   })
 })

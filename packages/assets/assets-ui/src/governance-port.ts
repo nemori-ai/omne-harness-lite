@@ -20,7 +20,7 @@ export const assetGovernanceKey = serviceKey<AssetGovernance>('assets.governance
 
 const UNREADABLE_TENANT: CategorySnapshot = {
   kind: 'unreadable',
-  notice: { kind: 'refused', text: '外壳给的租户读不懂，读不出这一类的资产。' },
+  notice: { kind: 'refused', text: '认不出现在登录的是谁，读不了这一类的资产。重新登录再试。' },
 }
 
 const nothing = (): void => undefined

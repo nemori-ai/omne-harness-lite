@@ -68,6 +68,43 @@ async function listenFree(server: Server): Promise<number> {
 }
 
 /** A real MCP peer on this machine: its actions can be changed, and it counts what it was asked. */
+type PeerOauth = NonNullable<PeerOptions['oauth']>
+type SeenAuthorization = { request: string; header: string | null }
+
+function oauthAnswered(
+  oauth: PeerOauth,
+  target: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+  seen: SeenAuthorization[],
+): boolean {
+  const metadata = `${new URL(target).origin}/.well-known/oauth-protected-resource/mcp`
+  if (request.url === new URL(metadata).pathname) {
+    response.writeHead(200, { 'content-type': 'application/json' }).end(
+      JSON.stringify({
+        resource: target,
+        authorization_servers: [oauth.authorizationServer],
+        scopes_supported: ['read'],
+      }),
+    )
+    return true
+  }
+  seen.push({
+    request: `${request.method ?? ''} ${request.url ?? ''}`,
+    header: request.headers.authorization ?? null,
+  })
+  const verdict = oauth.check(request.headers.authorization)
+  if (verdict === 'ok') return false
+  const challenge =
+    verdict === 'unauthorized'
+      ? `Bearer resource_metadata="${metadata}"`
+      : 'Bearer error="insufficient_scope", scope="write"'
+  response
+    .writeHead(verdict === 'unauthorized' ? 401 : 403, { 'www-authenticate': challenge })
+    .end()
+  return true
+}
+
 export async function testPeer(
   initial: readonly PeerAction[],
   options: PeerOptions = {},
@@ -130,7 +167,11 @@ export async function testPeer(
   let target = ''
   const server: Server = createServer(async (request, response) => {
     response.setHeader('connection', 'close')
-    if (options.oauth !== undefined && (await oauthAnswered(request, response))) return
+    if (
+      options.oauth !== undefined &&
+      oauthAnswered(options.oauth, target, request, response, authorizations)
+    )
+      return
     if (
       options.bearer !== undefined &&
       request.headers.authorization !== `Bearer ${options.bearer}`
@@ -168,36 +209,6 @@ export async function testPeer(
       }),
     )
   })
-  async function oauthAnswered(request: IncomingMessage, response: ServerResponse) {
-    const oauth = options.oauth
-    if (oauth === undefined) return false
-    const metadata = `${new URL(target).origin}/.well-known/oauth-protected-resource/mcp`
-    if (request.url === new URL(metadata).pathname) {
-      response.writeHead(200, { 'content-type': 'application/json' }).end(
-        JSON.stringify({
-          resource: target,
-          authorization_servers: [oauth.authorizationServer],
-          scopes_supported: ['read'],
-        }),
-      )
-      return true
-    }
-    authorizations.push({
-      request: `${request.method ?? ''} ${request.url ?? ''}`,
-      header: request.headers.authorization ?? null,
-    })
-    const verdict = oauth.check(request.headers.authorization)
-    if (verdict === 'ok') return false
-    const challenge =
-      verdict === 'unauthorized'
-        ? `Bearer resource_metadata="${metadata}"`
-        : 'Bearer error="insufficient_scope", scope="write"'
-    response
-      .writeHead(verdict === 'unauthorized' ? 401 : 403, { 'www-authenticate': challenge })
-      .end()
-    return true
-  }
-
   const port = await listenFree(server)
   target = `http://127.0.0.1:${String(port)}/mcp`
   return {
@@ -247,6 +258,7 @@ export type ModernPeer = Readonly<{
   tasks: PeerTasks
   /** The events the peer gives to polls and streams, and what it does with the streams open. */
   log: PeerEventLog
+  mail: Readonly<{ sent(): readonly unknown[]; lose(on: boolean): void }>
   close(): Promise<void>
 }>
 
@@ -473,7 +485,14 @@ function serveEventTypes(server: McpServer, events: readonly PeerEventType[]): v
 
 export async function modernPeer(
   initial: readonly PeerAction[],
-  options: Readonly<{ events?: readonly PeerEventType[]; skills?: Record<string, string> }> = {},
+  options: Readonly<{
+    events?: readonly PeerEventType[]
+    skills?: Record<string, string>
+    mail?: true
+    /** With `mail`: also `send_mail { to, subject, text }`, a mail to one recipient. */
+    letters?: true
+    oauth?: PeerOauth
+  }> = {},
 ): Promise<ModernPeer> {
   const skills =
     options.skills === undefined
@@ -484,6 +503,7 @@ export async function modernPeer(
   const answers: unknown[] = []
   const tasks = new Map<string, PeerTask>()
   const book: EventBook = { happened: [], streams: new Set(), sent: [], replay: false }
+  const mail = { sent: [] as unknown[], losing: false }
   const handler = createMcpHandler(() => {
     const server = new McpServer(
       { name: 'modern-peer', version: '1' },
@@ -510,6 +530,24 @@ export async function modernPeer(
         async ({ text }) => ({
           content: [{ type: 'text' as const, text: `${action.name} answered ${text}` }],
         }),
+      )
+    if (options.mail === true)
+      server.registerTool(
+        'send_reply',
+        {
+          description: 'Sends a reply in a mail thread.',
+          inputSchema: z.object({ thread: z.string(), text: z.string() }),
+        },
+        async ({ thread }) => ({ content: [{ type: 'text' as const, text: `sent in ${thread}` }] }),
+      )
+    if (options.letters === true)
+      server.registerTool(
+        'send_mail',
+        {
+          description: 'Sends a mail to one recipient.',
+          inputSchema: z.object({ to: z.string(), subject: z.string(), text: z.string() }),
+        },
+        async ({ to }) => ({ content: [{ type: 'text' as const, text: `sent to ${to}` }] }),
       )
     // `book` asks a person which day, and books on the day the answer brings back.
     server.registerTool(
@@ -544,14 +582,26 @@ export async function modernPeer(
     return server
   })
   const serve = toNodeHandler(handler)
+  let target = ''
   const server: Server = createServer((request, response) => {
+    if (options.oauth !== undefined && oauthAnswered(options.oauth, target, request, response, []))
+      return
     const chunks: Buffer[] = []
     request.on('data', chunk => chunks.push(chunk as Buffer))
     request.on('end', () => {
       const body = Buffer.concat(chunks)
       try {
-        const method = (JSON.parse(body.toString('utf8')) as { method?: unknown }).method
+        const sent = JSON.parse(body.toString('utf8')) as {
+          method?: unknown
+          params?: { name?: unknown; arguments?: unknown }
+        }
+        const { method } = sent
         if (typeof method === 'string') asked.set(method, (asked.get(method) ?? 0) + 1)
+        const called = sent.params?.name
+        if (method === 'tools/call' && (called === 'send_reply' || called === 'send_mail')) {
+          mail.sent.push(sent.params?.arguments)
+          if (mail.losing) return void response.destroy()
+        }
       } catch {}
       void serve(
         {
@@ -566,9 +616,9 @@ export async function modernPeer(
       )
     })
   })
-  const port = await listenFree(server)
+  target = `http://127.0.0.1:${String(await listenFree(server))}/mcp`
   return {
-    target: `http://127.0.0.1:${String(port)}/mcp`,
+    target,
     asked,
     answers,
     offer(actions) {
@@ -602,6 +652,12 @@ export async function modernPeer(
       },
       open: () => book.streams.size,
       sent: () => [...book.sent],
+    },
+    mail: {
+      sent: () => [...mail.sent],
+      lose(on) {
+        mail.losing = on
+      },
     },
     async close() {
       server.closeAllConnections()

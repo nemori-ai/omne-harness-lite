@@ -1,5 +1,6 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
-import { fail } from '@omne-harness/operation-result'
+import type { TenantId } from '@omne-harness/legal-identity'
+import { fail, succeed } from '@omne-harness/operation-result'
 import type {
   ToolMessageContentBlock,
   ToolStartAuthority,
@@ -19,9 +20,15 @@ import {
 import { createToolMessageResultCodec } from '@omne-harness/tool'
 import { DEFAULT_ENTRY_SOURCE_POLICY } from '@omne-harness/tool-host-local'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import {
+  OUTBOUND_GATE_KEY,
+  mayLeave,
+  outboundGateOf,
+  scopeOfTenant,
+  type BeforeOutbound,
+} from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { webPortEntry } from './web-port.ts'
-import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { createReleaseAvailability } from './availability.ts'
 import { releaseCatalogViewOf } from './catalog-view.ts'
@@ -43,11 +50,13 @@ import { bindReleaseAppView } from './app-view.ts'
 import { bindReleaseCanvas } from './canvas.ts'
 import { bindReleaseSessions } from './sessions.ts'
 import { bindReleaseAgents } from './agents.ts'
+import { bindReleaseModels } from './models.ts'
 import { bindReleaseGoal } from './goal.ts'
 import { bindReleaseSwitchWorkspace } from './switch-workspace.ts'
 import { bindReleaseLoops } from './loops.ts'
 import { bindReleaseExtensionPoints } from './extension-points.ts'
 import { attachReleaseExtensions, bindReleaseExtensions } from './extensions.ts'
+import { attachReleaseDrb, bindReleaseDrb } from './drb.ts'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { ToolBindingKey } from '@omne-harness/tool-contract/provider'
 import { attachScriptHost } from '@omne-harness/tool-definitions'
@@ -74,11 +83,14 @@ const DOMAIN_TOOLS = [
   ['AppView', bindReleaseAppView],
   ['Sessions', bindReleaseSessions],
   ['Agents', bindReleaseAgents],
+  ['DynamicWorkflow', bindReleaseAgents],
+  ['Models', bindReleaseModels],
   ['Goal', bindReleaseGoal],
   ['SwitchWorkspace', bindReleaseSwitchWorkspace],
   ['Loops', bindReleaseLoops],
   ['OmneExtensionPoints', bindReleaseExtensionPoints],
   ['OmneExtensions', bindReleaseExtensions],
+  ['DRB', bindReleaseDrb],
 ] as const
 type Attachments = Readonly<{
   tools: ReturnType<typeof createReleaseToolsCapability> | null
@@ -98,7 +110,6 @@ export function releaseCapability(
   ctx: Context,
   attachments: Attachments,
 ): NonNullable<Input['capability']> {
-  const custody = () => ctx.get(settingsSecretCustodyKey)
   return (input, scope) => {
     const release = releaseOf(ctx)
     const { start } = input
@@ -116,9 +127,16 @@ export function releaseCapability(
       isReleaseToolRequest(release, input.request, 'Code')
     )
       return attachments.programs.bind({ ...input, start }, withTools)
+    // DRB do makes one call of the tool an operation names, as a program does.
+    const withPrograms =
+      attachments.programs !== undefined &&
+      start.kind === 'start' &&
+      isReleaseToolRequest(release, input.request, 'DRB')
+        ? attachments.programs.bind({ ...input, start }, withTools)
+        : withTools
     const withTodos = isReleaseToolRequest(release, input.request, 'TodoItems')
-      ? bindReleaseTodoItems(ctx, input, withTools)
-      : withTools
+      ? bindReleaseTodoItems(ctx, input, withPrograms)
+      : withPrograms
     const withCalls = isReleaseToolRequest(release, input.request, 'BkgToolCalls')
       ? bindReleaseBackgroundCalls(ctx, input, withTodos)
       : withTodos
@@ -127,7 +145,7 @@ export function releaseCapability(
       : withCalls
     const withWeb =
       attachments.web !== null && isReleaseToolRequest(release, input.request, 'Web')
-        ? bindReleaseWeb(input, withSkills, attachments.web, custody)
+        ? bindReleaseWeb(ctx, input, withSkills, attachments.web)
         : withSkills
     const domain = DOMAIN_TOOLS.find(([name]) => isReleaseToolRequest(release, input.request, name))
     if (domain !== undefined) return domain[1](ctx, input, withWeb)
@@ -144,7 +162,21 @@ export function releaseCapability(
 const startUnavailable = (diagnostic: string) =>
   fail({ kind: 'unavailable' as const, dependency: toolStartAuthorityKey, diagnostic })
 
-export function startAuthorityProxy(ctx: Context): ToolStartAuthority<unknown> {
+const NOT_ON_DISK = 'what the start rests on is not on disk'
+
+/** The executor enters a start only after this answers `started`: so `started` is answered only once the gate lets the effect leave. */
+export function startAuthorityProxy(
+  ctx: Context,
+  pass: BeforeOutbound = () => Promise.resolve(),
+): ToolStartAuthority<unknown> {
+  const startedOnDisk = async (
+    tenant: TenantId,
+    progress: Awaited<ReturnType<ToolStartAuthority<unknown>['inspect']>>,
+  ): ReturnType<ToolStartAuthority<unknown>['inspect']> => {
+    if ('failure' in progress || progress.ok.kind !== 'started') return progress
+    if (await mayLeave(pass, scopeOfTenant(tenant))) return progress
+    return succeed({ kind: 'unknown', diagnostic: NOT_ON_DISK })
+  }
   const current = (): ToolStartAuthorityService<unknown> | undefined => {
     const service: unknown = ctx.get(toolStartAuthorityKey)
     return service instanceof ToolStartAuthorityService
@@ -163,8 +195,10 @@ export function startAuthorityProxy(ctx: Context): ToolStartAuthority<unknown> {
   const proxy: ToolStartAuthority<unknown> = {
     exclude: input => call(service => service.exclude(input)),
     prepare: input => call(service => service.prepare(input)),
-    consume: input => call(service => service.consume(input)),
-    inspect: input => call(service => service.inspect(input)),
+    consume: input =>
+      call(async service => startedOnDisk(input.tenant, await service.consume(input))),
+    inspect: input =>
+      call(async service => startedOnDisk(input.tenant, await service.inspect(input))),
     invalidate: input => call(service => service.invalidate(input)),
   }
   return Object.freeze(proxy)
@@ -194,7 +228,7 @@ export function bundleSettle(ctx: Context): Input['settle'] {
 
 const bindingsPlugin: Plugin.Object = {
   name: 'tool-bindings',
-  inject: [toolContributionAuthorityKey, dynamisKey],
+  inject: [toolContributionAuthorityKey, dynamisKey, OUTBOUND_GATE_KEY],
   Config: toolBindingsConfig,
   apply(ctx: Context, raw: unknown) {
     const config = toolBindingsConfig.parse(raw)
@@ -215,7 +249,7 @@ const bindingsPlugin: Plugin.Object = {
       availability: createReleaseAvailability(ctx),
       view: releaseCatalogViewOf(ctx),
       search: { ...SEARCH_RANKING, maxCachedCorpora: 16 },
-      authority: startAuthorityProxy(ctx),
+      authority: startAuthorityProxy(ctx, outboundGateOf(ctx)),
       scope: bundleScope(ctx),
       settle: bundleSettle(ctx),
       capability: releaseCapability(ctx, {
@@ -228,6 +262,7 @@ const bindingsPlugin: Plugin.Object = {
           const detached = [
             attachReleaseScheduleReads(ctx, input),
             attachReleaseExtensions(ctx, input),
+            attachReleaseDrb(ctx, input),
           ]
           return () => detached.forEach(detach => detach())
         },
@@ -249,7 +284,9 @@ const bindingsPlugin: Plugin.Object = {
     const { web } = config
     if (web !== undefined)
       ctx.inject([dynamisKey], child => {
-        ;(child.get(dynamisKey) as DynamisService).put([webPortEntry(web.fetch)])
+        ;(child.get(dynamisKey) as DynamisService).put([
+          webPortEntry(web.fetch, outboundGateOf(ctx)),
+        ])
       })
   },
 }
@@ -260,7 +297,7 @@ export const toolBindingsRow = defineRow({
   swap: 'rerun',
   manifest: {
     provides: [toolBindingsKey, toolCatalogKey, toolReleaseDetailsKey],
-    injects: [toolContributionAuthorityKey, dynamisKey],
+    injects: [toolContributionAuthorityKey, dynamisKey, OUTBOUND_GATE_KEY],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },

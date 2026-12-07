@@ -1,11 +1,13 @@
 export { McpPage, type McpPageProps } from './mcp-page.tsx'
 export type {
+  McpAsset,
+  McpAssetAction,
+  McpAssets,
   McpBody,
   McpCreating,
   McpEndpoint,
   McpGovernance,
   McpNotice,
-  McpPermission,
   McpRow,
   McpSnapshot,
   McpStatus,

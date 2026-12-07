@@ -1,5 +1,6 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
+import { agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
 import type { CallContext, Dispatch, SessionRef } from '@omne-harness/dispatch-contract'
 import { tenantIdSchema } from '@omne-harness/dispatch-contract'
 import { dispatchingKey } from '@omne-harness/dispatch-cordis-contract/cordis'
@@ -10,14 +11,29 @@ import {
   onReleaseTree,
   pollUntil,
   toolCallsThenText,
+  type ReleaseTree,
 } from '../../support/release-tree.ts'
+
+/** The attendance each loop execution on the tree pins when it opens its record, in the order they open. */
+function pinnedAttendances(tree: ReleaseTree): unknown[] {
+  const journal = tree.scope.get(agentLoopJournalKey)
+  const open: unknown = journal === undefined ? undefined : Reflect.get(journal, 'openLoop')
+  if (journal === undefined || typeof open !== 'function')
+    throw new Error('the release has no loop journal')
+  const pinned: unknown[] = []
+  Reflect.set(journal, 'openLoop', (input: { adoption?: { attendance?: unknown } }) => {
+    pinned.push(input.adoption?.attendance)
+    return Reflect.apply(open, journal, [input]) as unknown
+  })
+  return pinned
+}
 
 const textOf = (entries: readonly { kind: string; payload: unknown }[], kind: string) =>
   entries.filter(entry => entry.kind === kind).map(entry => JSON.stringify(entry.payload))
 
 describe('a dispatch on the release tree, asked through the service', () => {
   it(
-    'creates an unattended child session, takes its last reply as the report, and sends the report to the dispatching session when no call waits',
+    'creates an unattended child session whose execution pins that nobody attends, takes its last reply as the report, and sends the report to the dispatching session when no call waits',
     { timeout: 300_000 },
     async () => {
       await onReleaseTree(
@@ -28,6 +44,7 @@ describe('a dispatch on the release tree, asked through the service', () => {
         },
         async tree => {
           const { tenant } = tree.registrar()
+          const pinned = pinnedAttendances(tree)
           const parent = await tree.startSession('Say hello.')
           await pollUntil(
             'the first run of the parent',
@@ -96,6 +113,7 @@ describe('a dispatch on the release tree, asked through the service', () => {
             () => historyOf(tree, parent),
             entries => entries.filter(entry => entry.kind === 'run.terminal').length >= 2,
           )
+          expect(pinned).toEqual(['attended', 'unattended', 'attended'])
         },
       )
     },

@@ -97,6 +97,72 @@ describe('completing agent work before it is read by the schema', () => {
     expect(ScheduleWorkSchema.safeParse(completed(agent({ mode: 'new' }), HERE)).success).toBe(true)
   })
 
+  it('a new session that selects a DRB takes the definition and modes it leaves out, and no workspace', () => {
+    const work = completed(agent({ mode: 'new', drbRef: 'drb_1' }), HERE)
+    expect(work).toEqual(
+      agent(
+        {
+          mode: 'new',
+          agentDefinitionRef: 'coding',
+          modes: MODES,
+          workspace: null,
+          drbRef: 'drb_1',
+        },
+        REST,
+      ),
+    )
+    expect(ScheduleWorkSchema.parse(work)).toEqual(work)
+  })
+
+  it('a new session that leaves its resource out takes the one the session of the caller selects, workspace or DRB; one it writes stands alone', () => {
+    const inDrb: ScheduleSessionDefaults = {
+      current: 'session-7',
+      forNew: { agentDefinitionRef: 'coding', modes: MODES, workspace: null, drbRef: 'drb_7' },
+    }
+    const session = (more: object) => ({
+      mode: 'new',
+      agentDefinitionRef: 'coding',
+      modes: MODES,
+      ...more,
+    })
+    const left = completed(agent({ mode: 'new' }), inDrb)
+    expect([
+      left,
+      completed(agent({ mode: 'new', workspace: WORKSPACE }), inDrb),
+      completed(agent({ mode: 'new', workspace: null }), inDrb),
+      completed(agent({ mode: 'new', drbRef: 'drb_1' }), inDrb),
+      completed(agent({ mode: 'new', drbRef: 'drb_1' }), HERE),
+    ]).toEqual([
+      agent(session({ workspace: null, drbRef: 'drb_7' }), REST),
+      agent(session({ workspace: WORKSPACE }), REST),
+      agent(session({ workspace: null }), REST),
+      agent(session({ workspace: null, drbRef: 'drb_1' }), REST),
+      agent(session({ workspace: null, drbRef: 'drb_1' }), REST),
+    ])
+    expect(ScheduleWorkSchema.parse(left)).toEqual(left)
+  })
+
+  it('a new session selects a workspace or a DRB, not both', () => {
+    const session = {
+      mode: 'new',
+      agentDefinitionRef: 'coding',
+      modes: MODES,
+      workspace: WORKSPACE,
+      drbRef: 'd',
+    }
+    const both = agent(session, REST)
+    const issues = (schema: typeof ScheduleWorkSchema | typeof ScheduleWorkAsWrittenSchema) => {
+      const parsed = schema.safeParse(both)
+      return parsed.success ? [] : parsed.error.issues.map(issue => issue.message)
+    }
+    expect([issues(ScheduleWorkSchema), issues(ScheduleWorkAsWrittenSchema)]).toEqual([
+      ['A new session selects a workspace or a DRB, not both'],
+      ['A new session selects a workspace or a DRB, not both'],
+    ])
+    const one = agent({ ...session, workspace: null }, REST)
+    expect(ScheduleWorkSchema.parse(one)).toEqual(one)
+  })
+
   it('has no basis to complete a new session when the defaults could not be read, and none is needed when all three are written', () => {
     expect(completeAgentWork(agent({ mode: 'new' }), NOWHERE)).toEqual({
       kind: 'basis-unavailable',
@@ -117,6 +183,21 @@ describe('completing agent work before it is read by the schema', () => {
     expect(completed(agent({ mode: 'existing', sessionRef: 's-1' }, written), HERE)).toEqual(
       agent({ mode: 'existing', sessionRef: 's-1' }, written),
     )
+  })
+
+  it('a return to `current` is to the session the caller is in, the same as a session named `current`', () => {
+    const back = { returnTo: { kind: 'external', targetRef: 'current' } }
+    const work = completed(agent({ mode: 'new' }, back), HERE)
+    expect(work).toMatchObject({ returnTo: { kind: 'external', targetRef: 'session-7' } })
+    expect(ScheduleWorkSchema.parse(work)).toEqual(work)
+    for (const defaults of [PERSON, NOWHERE])
+      expect(
+        completeAgentWork(agent({ mode: 'existing', sessionRef: 's-1' }, back), defaults),
+      ).toEqual({
+        kind: 'refused',
+        reason:
+          'returnTo.targetRef: current names the session of the caller, and this caller is in none',
+      })
   })
 
   it.each([
@@ -175,6 +256,57 @@ describe('completing the work of a definition', () => {
   })
 })
 
+describe('a result policy written in part', () => {
+  const ARCHIVE = {
+    kind: 'provider',
+    providerRef: 'drb',
+    targetRef: 'drb_1:products.keep:daily.md',
+  }
+  const policyOf = (work: unknown) => (work as { resultPolicy: unknown }).resultPolicy
+
+  it('takes the defaults for what it leaves out: only the archive is written, the rest is published in the session of the Job, silent', () => {
+    const written = agent({ mode: 'new' }, { resultPolicy: { archive: ARCHIVE } })
+    expect(ScheduleWorkAsWrittenSchema.safeParse(written).success).toBe(true)
+    const work = completed(written, HERE)
+    expect(policyOf(work)).toEqual({ ...DEFAULT_AGENT_RESULT_POLICY, archive: ARCHIVE })
+    expect(ScheduleWorkSchema.parse(work)).toEqual(work)
+    expect(policyOf(completed(agent({ mode: 'new' }, { resultPolicy: {} }), HERE))).toEqual(
+      DEFAULT_AGENT_RESULT_POLICY,
+    )
+  })
+
+  it('keeps every field that is written, and a whole policy as it is', () => {
+    const loud = { attention: 'notify', archive: ARCHIVE }
+    const whole = { ...DEFAULT_AGENT_RESULT_POLICY, attention: 'inbox' }
+    expect([
+      policyOf(completed(agent({ mode: 'new' }, { resultPolicy: loud }), HERE)),
+      policyOf(completed(agent({ mode: 'new' }, { resultPolicy: whole }), HERE)),
+    ]).toEqual([{ ...DEFAULT_AGENT_RESULT_POLICY, ...loud }, whole])
+  })
+
+  it('is still refused when what it writes is not a policy: a field it does not know, a value that is none, or a combination the whole policy forbids', () => {
+    const read = (resultPolicy: unknown) => {
+      const written = agent({ mode: 'new' }, { resultPolicy })
+      const work = completed(written, HERE)
+      return [
+        ScheduleWorkAsWrittenSchema.safeParse(written).success,
+        ScheduleWorkSchema.safeParse(work).success,
+      ]
+    }
+    expect([
+      read({ archive: ARCHIVE, extra: 1 }),
+      read({ attention: 'shout' }),
+      read({ audience: { kind: 'masterInternal' } }),
+      read('silent'),
+    ]).toEqual([
+      [false, false],
+      [false, false],
+      [true, false],
+      [false, false],
+    ])
+  })
+})
+
 describe('work as its caller writes it', () => {
   const read = (work: unknown) => ScheduleWorkAsWrittenSchema.safeParse(work).success
   it('takes agent work that leaves out what its place fills in, and the whole work too', () => {
@@ -203,22 +335,15 @@ describe('work as its caller writes it', () => {
       catchUp: { kind: 'none' },
       overlap: 'skip',
       misfire: null,
-      notifications: [],
     }
     const written = { kind: 'execution', work: agent({ mode: 'new' }), ...rest }
     expect(SchedulePurposeAsWrittenSchema.safeParse(written).success).toBe(true)
     expect(SchedulePurposeSchema.safeParse(written).success).toBe(false)
     const whole = { ...written, work: completed(written.work, HERE) }
     expect(SchedulePurposeSchema.safeParse(whole).success).toBe(true)
-    const twice = {
-      ...written,
-      notifications: [1, 2].map(() => ({
-        event: 'failed',
-        content: { title: null, body: 'b' },
-        target: { kind: 'owner' },
-      })),
-    }
-    expect(SchedulePurposeAsWrittenSchema.safeParse(twice).success).toBe(false)
+    const notifying = { ...written, notifications: [] }
+    expect(SchedulePurposeAsWrittenSchema.safeParse(notifying).success).toBe(false)
+    expect(SchedulePurposeSchema.safeParse({ ...whole, notifications: [] }).success).toBe(false)
     const tea = {
       kind: 'reminder',
       content: { title: null, body: 'tea' },

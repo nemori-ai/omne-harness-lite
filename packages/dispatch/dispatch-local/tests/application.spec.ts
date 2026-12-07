@@ -165,6 +165,9 @@ describe('the lifecycle of the provider', () => {
     ).toEqual({ kind: 'basis-unavailable' })
     expect(await application.reconciling.reconcile(T1)).toBe('unavailable')
     expect(await application.reconciling.dispatcherArchived(T1, PARENT)).toBe('unavailable')
+    expect(await application.reconciling.callClosed(T1, dispatch.call, 'withdrawn')).toBe(
+      'unavailable',
+    )
     await expect(application.reconciling.advance(T1, dispatch.id)).resolves.toBeUndefined()
     expect(manual.delays().includes(60_000)).toBe(false)
     expect(manual.fire(0)).toBeLessThanOrEqual(1)
@@ -183,5 +186,34 @@ describe('the lifecycle of the provider', () => {
     const closing = application.close()
     const [outcome] = await Promise.all([flying, closing])
     expect(outcome).toMatchObject({ kind: 'done', value: { state: 'started' } })
+  })
+})
+
+describe('the event of a report is owed in the storage until a teller takes it', () => {
+  it('keeps an event a stopped process did not tell across a reopened database, and tells it at the next start', async () => {
+    const first = await openSqlWorld()
+    const ports = fakePorts()
+    const before = await openApplication(first, ports)
+    const reported = done(await before.application.dispatching.dispatch(ctx(), ASK))
+    await before.application.dispatching.report(ctx(reported.session), 'the report')
+    await before.application.close()
+    await first.close()
+
+    const reopened = await openSqlWorld({ root: first.root })
+    worlds.push(reopened)
+    expect((await stored(reopened, reported.id)).notice).toBe('pending')
+    const told: string[] = []
+    const reports = {
+      told: async (dispatch: Dispatch) => {
+        told.push(`${dispatch.id}:${dispatch.state}`)
+        return { kind: 'taken' } as const
+      },
+    }
+    const after = await openApplication(reopened, ports, { ports: { ...ports, reports } })
+    expect({ notice: (await stored(reopened, reported.id)).notice, told }).toEqual({
+      notice: 'taken',
+      told: [`${reported.id}:reported`],
+    })
+    await after.application.close()
   })
 })

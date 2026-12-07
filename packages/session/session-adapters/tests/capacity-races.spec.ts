@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest'
-import { scene, ok, operation, operationId, evidence } from './fixtures/common-journal.ts'
+import { scene, ok, operationId, evidence } from './fixtures/common-journal.ts'
+import { append, askedOf, nextCall, read, takeWrite } from './fixtures/loop-writes.ts'
 import { cancel, freeze } from './fixtures/progression.ts'
 
 it('an indivisible final batch exceeding capacity leaves neither freeze nor release entries', async () => {
@@ -39,20 +40,9 @@ it('oversized required original material fails preparation without releasing its
     }),
     waits = [{ kind: 'dependency' as const, owner: 'test', position: 'large'.repeat(300000) }]
   ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('large-wait'),
-      authority: s.opened.authority,
-      expected: s.opened.receipt.revision,
-      checkpoint: s.checkpoint,
-      state: { kind: 'waiting', waits },
+    await append(s, 'large-wait', {
+      append: [askedOf(nextCall(await read(s)), 'large-wait')],
       events: [{ kind: 'waiting', waits }],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
     }),
   )
   ok(await freeze(s))
@@ -66,32 +56,10 @@ it('oversized required original material fails preparation without releasing its
   ).toBe(false)
 })
 it('Session final publication wins before a paused business taken and the old grant is rejected', async () => {
-  const s = await scene('session-wins'),
-    loaded = ok(await s.view.journal.load({ ...s.access, execution: s.execution })),
-    page = ok(
-      await s.view.journal.inputs({
-        ...s.access,
-        execution: s.execution,
-        watermark: loaded.inputWatermark,
-      }),
-    )
-  const request = {
-    ...s.access,
-    execution: s.execution,
-    operation: operation('paused-taken'),
-    authority: s.opened.authority,
-    expected: loaded.revision,
-    checkpoint: { ...loaded.checkpoint, inputBatch: page.batch },
-    state: { kind: 'advancing' as const },
-    events: [{ kind: 'input-taken' as const, batch: page.batch }],
-    effects: [],
-    caller: { kind: 'none' as const },
-    replyAdmission: null,
-    handoff: null,
-    finish: null,
-  }
-  const pause = s.view.controls.pauseWrite(request, 'commit'),
-    write = s.view.journal.commit(request)
+  const s = await scene('session-wins')
+  const request = await takeWrite(s, 'paused-taken')
+  const pause = s.view.controls.pauseWrite(request, 'appendLoop'),
+    write = s.view.loopJournal.appendLoop(request)
   await pause.reached
   ok(await freeze(s))
   ok(await cancel(s))

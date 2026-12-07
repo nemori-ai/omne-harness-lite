@@ -119,7 +119,7 @@ const BEGIN = '[external data begins'
 const END = '[external data ends]'
 
 describe('Web author: declaration and help', () => {
-  it('publishes one wrapped declaration with help, search and fetch, no environment and one secret setting', async () => {
+  it('publishes one wrapped declaration with help, search and fetch, no environment and one search configuration setting', async () => {
     const test = fixture()
     expect(judgeToolDefinition(test.definition)).toHaveProperty('ok')
     if (test.definition.kind !== 'commands') throw new Error('commands')
@@ -132,7 +132,11 @@ describe('Web author: declaration and help', () => {
       outputModalities: ['text'],
     })
     expect(test.implementation.facts.declarations.settings?.items).toEqual([
-      expect.objectContaining({ path: ['exa', 'apiKey'], category: 'binding', sensitive: true }),
+      expect.objectContaining({
+        path: ['searchConfiguration'],
+        category: 'binding',
+        sensitive: false,
+      }),
     ])
     expect(test.implementation.facts.description).not.toContain('{"command"')
     const help = await test.run('help', {})
@@ -142,11 +146,11 @@ describe('Web author: declaration and help', () => {
     const search = await test.run('help', { name: 'search' })
     expect(search).toBe(`done Web help search\n${commandGuide(test.definition, 'search')}`)
     expect(search).toContain('Usage: Web {"command": "search", "params": {query, limit?}}')
-    expect(search).toContain('exa.apiKey')
+    expect(search).toContain('search configuration')
     expect(test.decode('help', { name: 'browse' }).parsed).toHaveProperty('failure')
   })
 
-  it('declares exa.apiKey as a secret Settings item', () => {
+  it('projects the selected asset as a public holding reference', () => {
     const test = fixture()
     const projected = toolBodyContract().settings?.(toolAssetBody(test.definition), {
       capabilityName: test.definition.name,
@@ -154,11 +158,11 @@ describe('Web author: declaration and help', () => {
     })
     expect(projected?.items).toEqual([
       expect.objectContaining({
-        id: 'exa.apiKey',
+        id: 'searchConfiguration',
         category: 'binding',
-        sensitivity: 'secret',
+        sensitivity: 'ordinary',
         default: { kind: 'absent' },
-        valueSchema: { type: 'string', minLength: 1 },
+        valueSchema: expect.objectContaining({ type: 'object', title: 'Web search configuration' }),
       }),
     ])
     expect(projected?.items[0]?.presentation).toMatchObject({ adoption: 'next-read' })
@@ -330,11 +334,11 @@ describe('Web author: failures', () => {
       expect(text.startsWith(`${kind} reason=`)).toBe(true)
     },
   )
-  it('unconfigured names the Web setting exa.apiKey; upstream carries the status; not-text the media type', async () => {
+  it('unconfigured points to the Exa asset settings; upstream carries the status; not-text the media type', async () => {
     const test = fixture()
     expect(
       await test.run('search', { query: 'q' }, access({ failure: { kind: 'unconfigured' } })),
-    ).toContain('Web setting exa.apiKey')
+    ).toContain('open the Exa asset settings and set apiKey')
     expect(
       await test.run(
         'search',
@@ -421,7 +425,32 @@ describe('Web author: what a program is given', () => {
     )
     expect(failed.value).toEqual({ text: expect.stringContaining('timeout reason=') })
     const detached = await test.raw('search', { query: 'q' }, undefined, true)
-    expect(detached.value).toEqual({ text: expect.stringContaining('unavailable') })
+    expect(detached.value).toMatchObject({
+      text: expect.stringContaining('unavailable'),
+      failure: { kind: 'unavailable' },
+    })
+    const lost = await test.raw(
+      'search',
+      { query: 'test' },
+      access({ failure: { kind: 'unknown', diagnostic: 'response lost after sending' } }),
+      true,
+    )
+    expect(lost.value).toMatchObject({
+      failure: {
+        kind: 'unknown',
+        effect: 'unknown',
+        message: 'unknown reason=response lost after sending',
+      },
+    })
+    const missing = await test.raw(
+      'search',
+      { query: 'test' },
+      access({ failure: { kind: 'unconfigured' } }),
+      true,
+    )
+    expect(missing.value).toMatchObject({
+      failure: { effect: 'none', message: expect.stringContaining('Exa asset settings') },
+    })
   })
 })
 

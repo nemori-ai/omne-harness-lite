@@ -11,6 +11,8 @@ type Route = Readonly<{
   window: string
   image?: ImageTokenRule
   explicitToolNone: boolean
+  /** What a request with an output schema came to on this route. */
+  outputSchema: 'fits' | 'filtered' | 'ignored'
 }>
 
 type Effort = 'low' | 'medium' | 'high' | 'max'
@@ -19,7 +21,7 @@ const absent = { kind: 'absent' } as const
 
 const MAX_OUTPUT = '131072'
 const effort = (value: Effort) => ({ field: 'reasoning.effort', value }) as const
-const PARAMETERS: ParameterTable = {
+const parameters = (route: Route): ParameterTable => ({
   temperature: unsupported,
   'top-p': unsupported,
   stop: unsupported,
@@ -44,7 +46,19 @@ const PARAMETERS: ParameterTable = {
       max: effort('max'),
     },
   },
-}
+  'output-schema':
+    route.outputSchema === 'fits'
+      ? { support: 'supported', default: absent, accept: {}, wire: { field: 'response_format' } }
+      : unsupported,
+})
+
+const OUTPUT_SCHEMA_NOTES = {
+  fits: 'One request with a three-property schema and a prompt that did not ask for JSON: the reply was a JSON object that fits the schema.',
+  filtered:
+    'One request with a three-property schema, sent twice: the gateway answered 404, the pinned upstream removed by its parameter filter.',
+  ignored:
+    'One request with a three-property schema, sent twice: accepted with 200, and the replies were the lists [3] and [2,102,650], not held to the schema.',
+} as const
 
 function provenanceFor(route: Route): RecordProvenance {
   const evidence = 'packages/model/pi-ai-glm/tests/fixtures/observations/' + route.model + '.json'
@@ -82,6 +96,11 @@ function provenanceFor(route: Route): RecordProvenance {
     'usage-fields': fact(
       'Stream receipts give prompt, completion, cache and billed cost. Cold calibration covers the single tool and 17 released tool schemas using the family representation and o200k proxy.',
     ),
+    'output-schema': {
+      measuredAt: '2026-12-04',
+      evidence: 'packages/model/pi-ai-glm/tests/fixtures/observations/output-schema.json',
+      note: OUTPUT_SCHEMA_NOTES[route.outputSchema],
+    },
   }
 }
 
@@ -94,7 +113,7 @@ function record(route: Route): GlmRecord {
   const format = route.model + '-reasoning-text/1'
   return {
     name,
-    revision: '1',
+    revision: '2',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.upstream], reports: [route.reports] },
@@ -107,7 +126,7 @@ function record(route: Route): GlmRecord {
       usageTail: { maxFrames: 2 },
       toolNames: { rule: 'underscore/1', maxLength: 64 },
     },
-    parameters: PARAMETERS,
+    parameters: parameters(route),
     extensions: [],
     replay: { declaration: {}, formats: { produces: format, accepts: [format] } },
     accepts: { forcedToolChoice: false, namedToolChoice: false },
@@ -146,15 +165,17 @@ function record(route: Route): GlmRecord {
 const GLM_IMAGE_TOKENS = { tilePixels: '28', tokensPerTile: '1', overheadTokens: '2' } as const
 
 const ZAI = { upstream: 'z-ai/fp8', reports: 'Z.AI', explicitToolNone: false, window: '1048576' }
+const FITS = { outputSchema: 'fits' } as const
+const FILTERED = { outputSchema: 'filtered' } as const
 
 export const GLM_RECORDS = [
-  record({ ...ZAI, model: 'glm-5.1', window: '202752' }),
-  record({ ...ZAI, model: 'glm-5.2' }),
-  record({ ...ZAI, model: 'glm-5.3' }),
-  record({ ...ZAI, model: 'glm-5.3-flash', image: GLM_IMAGE_TOKENS }),
-  record({ ...ZAI, model: 'glm-5.3-flashx', image: GLM_IMAGE_TOKENS }),
-  record({ ...ZAI, model: 'glm-5.3-flashx-legal', image: GLM_IMAGE_TOKENS }),
+  record({ ...ZAI, ...FILTERED, model: 'glm-5.2' }),
+  record({ ...ZAI, outputSchema: 'ignored', model: 'glm-5.3' }),
+  record({ ...ZAI, ...FITS, model: 'glm-5.3-flash', image: GLM_IMAGE_TOKENS }),
+  record({ ...ZAI, ...FITS, model: 'glm-5.3-flashx', image: GLM_IMAGE_TOKENS }),
+  record({ ...ZAI, ...FITS, model: 'glm-5.3-flashx-legal', image: GLM_IMAGE_TOKENS }),
   record({
+    ...FILTERED,
     model: 'glm-5.3-prime',
     upstream: 'alibaba',
     reports: 'Alibaba',

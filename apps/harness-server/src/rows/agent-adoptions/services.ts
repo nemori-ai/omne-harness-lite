@@ -7,12 +7,13 @@ import {
   MAX_ASSET_PAGE,
 } from '@omne-harness/assets'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import { agentEvaluator } from '@omne-harness/agent'
 import {
   definitionListing,
+  definitionLoopStanding,
   judgeAdoption,
   type AgentAdoptions,
   type AgentDefinitionListing,
+  type LoopStanding,
 } from '@omne-harness/agent-contract'
 import { AgentAdoptionsService } from '@omne-harness/agent-cordis-contract/cordis'
 import { fail, succeed } from '@omne-harness/operation-result'
@@ -29,7 +30,7 @@ import { inWorkspace, type AssetLayers } from '../tenant-assets/layers.ts'
 import { turnOfAccess } from '../tenant-assets/turn.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import type { Adoption } from '@omne-harness/session-contract'
-import { AgentDefinitionCatalogService } from './definition-catalog.ts'
+import { AgentDefinitionCatalogService, type DefinitionReferences } from './definition-catalog.ts'
 import { officialAssetRef } from '../../assets/official-holdings.ts'
 import type { MappingTable } from './table.ts'
 
@@ -89,6 +90,30 @@ export class AgentDefinitionCatalogImpl extends AgentDefinitionCatalogService {
     }
     const held = await this.heldBy({ tenant, ...(turn === undefined ? {} : { turn }) })
     return held === undefined ? undefined : [...seen, ...held]
+  }
+
+  async definitionReferences(
+    tenant: TenantId,
+  ): Promise<readonly DefinitionReferences[] | undefined> {
+    const visible = await this.visibleTo(tenant)
+    if (visible === undefined) return undefined
+    const found: DefinitionReferences[] = []
+    for (const { name } of visible) {
+      const read = await this.reading.named({ tenant }, name)
+      if (read.kind === 'unavailable') return undefined
+      if (read.kind === 'found') found.push({ name, references: read.side.definition.references })
+    }
+    return found
+  }
+
+  async loopStandingOf(
+    tenant: TenantId,
+    name: string,
+    turn?: DefinitionAsker['turn'],
+  ): Promise<LoopStanding | null | undefined> {
+    const read = await this.reading.named({ tenant, ...(turn === undefined ? {} : { turn }) }, name)
+    if (read.kind === 'unavailable') return undefined
+    return read.kind === 'found' ? definitionLoopStanding(read.side.definition) : null
   }
 
   private async heldBy(
@@ -175,23 +200,7 @@ export class AgentAdoptionsImpl extends AgentAdoptionsService<unknown> {
       return fail({ kind: 'invalid', field: 'adoption', reason: read.reason })
     return succeed({
       definition: read.side.definition,
-      evaluator: agentEvaluator,
       extensions: read.side.extensions,
     })
-  }
-
-  readonly handover: AgentAdoptions<unknown>['handover'] = async input => {
-    for (const field of ['from', 'to'] as const) {
-      const judged = judgeAdoption(input[field])
-      if ('failure' in judged)
-        return fail({ kind: 'invalid', field, reason: judged.failure.reason })
-      if (this.agentSideOf(judged.ok) === undefined)
-        return fail({
-          kind: 'invalid',
-          field,
-          reason: 'not a definition adoption of this deployment',
-        })
-    }
-    return fail({ kind: 'unsupported' })
   }
 }

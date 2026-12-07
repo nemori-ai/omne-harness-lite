@@ -137,6 +137,6 @@ describe('the paper keys under the shell dispatcher', () => {
     expect(pressOn(item, { key: '/', code: 'Slash' })).toBe(true)
     expect(ran).toEqual(['/'])
     pressOn(item, { key: '?', code: 'Slash', shiftKey: true })
-    expect(screen.getByRole('listbox', { name: '此刻能按的键' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: '此刻能按的键' })).toBeTruthy()
   })
 })

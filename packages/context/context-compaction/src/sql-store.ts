@@ -36,14 +36,21 @@ function isRecord(value: JsonValue): value is { readonly [key: string]: JsonValu
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-async function readTaskValue(storage: SqlStorage, input: JsonValue): CompactionReply<JsonValue> {
-  const result = await storage.read({
-    domain: COMPACTION_SQL_DOMAIN,
-    handler: 'context.compaction.tasks.read',
-    protocol: '1',
-    requestKey: randomUUID(),
-    input,
-  })
+async function readTaskValue(
+  storage: SqlStorage,
+  input: JsonValue,
+  tenant: string | null,
+): CompactionReply<JsonValue> {
+  const result = await storage.read(
+    {
+      domain: COMPACTION_SQL_DOMAIN,
+      handler: 'context.compaction.tasks.read',
+      protocol: '1',
+      requestKey: randomUUID(),
+      input,
+    },
+    tenant === null ? undefined : { share: tenant },
+  )
   return result.kind === 'read'
     ? succeed(result.output)
     : unavailable(`read ${JSON.stringify(result)}`)
@@ -56,7 +63,7 @@ function taskContent(
 ) {
   return contentOf(
     {
-      read: input => readTaskValue(storage, input),
+      read: input => readTaskValue(storage, input, tenant),
       async write(facts, key) {
         const identity = {
           ...COMPACTION_SQL_DOMAIN,
@@ -64,12 +71,15 @@ function taskContent(
           protocolVersion: '2' as const,
           operationKey: digest([tenant, key]),
         }
-        const committed = await storage.commit({
-          identity,
-          combinationVersion: combination.combinationVersion,
-          manifestDigest: combination.manifestDigest,
-          commands: [{ participant: 'context.compaction.tasks', facts }],
-        })
+        const committed = await storage.commit(
+          {
+            identity,
+            combinationVersion: combination.combinationVersion,
+            manifestDigest: combination.manifestDigest,
+            commands: [{ participant: 'context.compaction.tasks', facts }],
+          },
+          { share: tenant },
+        )
         const result = committed.kind === 'unknown' ? await storage.query(identity) : committed
         if (result.kind === 'committed') return succeed(undefined)
         if (result.kind === 'unknown' || result.kind === 'settled')
@@ -87,14 +97,13 @@ export async function createCompactionSqlStore(
   const combination = compactionSqlRegistration()
   const registered = await storage.registerCombination(combination)
   if (registered.kind !== 'registered') return unavailable(`registration ${registered.kind}`)
-  const readValue = (input: JsonValue) => readTaskValue(storage, input)
   const content = (ref: CompactionTaskRef, tenant: string) =>
     taskContent(storage, combination, ref, tenant)
   type Stored = Readonly<{ record: CompactionRecord | null; manifest: RecordManifest | null }>
   async function readStored(ref: CompactionTaskRef): CompactionReply<Stored> {
     const key = keyOf(ref)
     if ('failure' in key) return key
-    const found = await readValue({ key: key.ok.key })
+    const found = await readTaskValue(storage, { key: key.ok.key }, key.ok.tenant)
     if ('failure' in found) return found
     if (found.ok === null) return succeed({ record: null, manifest: null })
     if (typeof found.ok !== 'string') return unavailable('invalid stored record')
@@ -140,28 +149,31 @@ export async function createCompactionSqlStore(
           protocolVersion: '2' as const,
           operationKey: digest([key.ok.key, expected, encoded.ok]),
         }
-        const committed = await storage.commit({
-          identity,
-          combinationVersion: combination.combinationVersion,
-          manifestDigest: combination.manifestDigest,
-          commands: [
-            {
-              participant: 'context.compaction.tasks',
-              facts: {
-                key: key.ok.key,
-                authority: ref.authority,
-                tenant: key.ok.tenant,
-                task: ref.task,
-                digest: ref.requestDigest,
-                expected,
-                revision: record.state.revision,
-                live: record.state.phase === 'pending' || record.state.physical !== 'settled',
-                reference: reference.ok,
-                record: JSON.stringify(saved.ok),
+        const committed = await storage.commit(
+          {
+            identity,
+            combinationVersion: combination.combinationVersion,
+            manifestDigest: combination.manifestDigest,
+            commands: [
+              {
+                participant: 'context.compaction.tasks',
+                facts: {
+                  key: key.ok.key,
+                  authority: ref.authority,
+                  tenant: key.ok.tenant,
+                  task: ref.task,
+                  digest: ref.requestDigest,
+                  expected,
+                  revision: record.state.revision,
+                  live: record.state.phase === 'pending' || record.state.physical !== 'settled',
+                  reference: reference.ok,
+                  record: JSON.stringify(saved.ok),
+                },
               },
-            },
-          ],
-        })
+            ],
+          },
+          { share: key.ok.tenant },
+        )
         const result = committed.kind === 'unknown' ? await storage.query(identity) : committed
         if (result.kind === 'committed') return succeed(value)
         if (result.kind === 'unknown' || result.kind === 'settled')
@@ -180,7 +192,7 @@ export async function createCompactionSqlStore(
       })
     },
     async pending(input) {
-      const page = await readValue(input)
+      const page = await readTaskValue(storage, input, null)
       if ('failure' in page) return page
       if (!Array.isArray(page.ok)) return unavailable('invalid pending page')
       const refs: CompactionTaskRef[] = []

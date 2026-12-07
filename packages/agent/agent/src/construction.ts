@@ -11,17 +11,16 @@ import type {
   Adoption,
   AgentAccessCheck,
   AgentAdoptions,
+  LoopCallDestinations,
+  LoopContextReads,
+  LoopMedia,
+  LoopNamedCalls,
   AgentClock,
-  AgentExecutionRecovery,
-  AgentHandle,
   AgentInstanceId,
   AgentJournal,
   AgentJournalEntries,
   AgentMaterials,
   AgentRegistrationHandle,
-  AgentRuntime,
-  AgentRuntimeControl,
-  NestedActionAdmission,
   CallerCommit,
   ContextCompaction,
   CompactionInputReader,
@@ -58,7 +57,9 @@ export type AgentConfiguration = Readonly<{
   jointCommits: readonly Exclude<CallerCommit['kind'], 'none'>[]
   coordination: JournalCapabilities['coordination']
   loopGuardPolicy: Adoption
-  maxRunSteps?: number
+  maxLoopCalls?: number
+  /** How many transitions the decider may walk in one wake; past it the execution ends on a guard. */
+  maxWakeTransitions?: number
 }>
 
 export type AgentRuntimeOptions = Readonly<{
@@ -75,9 +76,16 @@ export type AgentDependencies<P, B extends ContentBlock> = Readonly<{
   toolRequests?: Readonly<{
     describe(input: ToolRequestInput<P>): Reply<ToolCallDescription>
     prepare(
-      input: ToolRequestInput<P> & Readonly<{ definition: Adoption }>,
+      input: ToolRequestInput<P> & Readonly<{ definition: Adoption; releaseTarget?: string }>,
     ): Reply<T.ToolInvokeRequest>
   }>
+  /** The other end of the nodes that call a model by its name; an assembly without it blocks those calls. */
+  namedCalls?: LoopNamedCalls<P>
+  /** Where a call a loop node made without waiting went, told from the call alone without reading a store; without it the node gets the reference alone. */
+  destinations?: LoopCallDestinations<P>
+  contextReads?: LoopContextReads<P>
+  media?: LoopMedia<P>
+  liveCalls?: M.ModelLiveCalls<P>
   adoptions: AgentAdoptions<P>
   conditions: CurrentConditions<P>
   requests: RequestPreparation<P>
@@ -111,13 +119,6 @@ type ToolRequestInput<P> = Access<P> &
     original: ActionToolCall
     effectiveArguments: string
     consumer: T.ToolInvokeRequest['consumer']
+    /** A call a loop node makes without waiting for it; the source prepares it in the background. */
+    mode?: 'background'
   }>
-
-export interface AgentProvider<P> {
-  readonly runtime: AgentRuntime<P>
-  readonly observation: AgentHandle<P>
-  readonly recovery: AgentExecutionRecovery<P>
-  readonly control: AgentRuntimeControl<P>
-  /** Asks the running execution whether an action a program makes under a waiting tool call may run. */
-  readonly nested: NestedActionAdmission<P>
-}

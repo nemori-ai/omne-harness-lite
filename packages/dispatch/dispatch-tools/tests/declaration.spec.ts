@@ -8,6 +8,7 @@ import {
   commandGuide,
   deriveDefinition,
   judgeToolDefinition,
+  programFunctions,
 } from '@omne-harness/tool-contract/provider'
 import {
   agentsCommandNames,
@@ -75,6 +76,37 @@ describe('the Agents declaration', () => {
     })
   })
 
+  it('opens dispatch, show and withdraw to programs with a value each, and closes the others', () => {
+    const { created } = author()
+    const definition = deriveDefinition(
+      {
+        asset: { name: 'Agents', adoption: agentsToolModule.executor },
+        requiredCapabilities: [],
+        programmable: true,
+      },
+      created.facts,
+    )
+    expect(judgeToolDefinition(definition)).toHaveProperty('ok')
+    if (definition.kind !== 'commands') throw new Error('commands')
+    expect(definition.commands.map(item => [item.name, item.program])).toEqual([
+      ['help', { kind: 'closed' }],
+      ['targets', { kind: 'closed' }],
+      ['dispatch', { kind: 'open', unless: [] }],
+      ['show', { kind: 'open', unless: [] }],
+      ['withdraw', { kind: 'open', unless: [] }],
+      ['report', { kind: 'closed' }],
+      ['message', { kind: 'closed' }],
+      ['list', { kind: 'closed' }],
+    ])
+    expect(
+      programFunctions(definition).map(one => [one.command, one.returns.program.kind]),
+    ).toEqual([
+      ['dispatch', 'json'],
+      ['show', 'json'],
+      ['withdraw', 'json'],
+    ])
+  })
+
   it('needs an intent on a dispatch, which runs in the background, and on no other command', () => {
     const { decode } = author()
     const params = { mode: 'delegate', agent: 'coding', instruction: 'do it' }
@@ -91,7 +123,7 @@ describe('the Agents declaration', () => {
     const menu = commandMenu(definition).split('\n')
     const line = (name: string) => menu.find(item => item.startsWith(`${name} `))
     expect(line('dispatch')).toMatch(
-      /^dispatch \{mode=spawn\|delegate\|handoff, agent, instruction, expectation\?\} - /,
+      /^dispatch \{mode=spawn\|delegate\|handoff, agent, instruction, expectation\?, shape\?, loop\?\} - /,
     )
     expect(line('message')).toMatch(/^message \{to, text, id\?\} - /)
     expect(line('report')).toMatch(/^report \{text\} - /)
@@ -106,7 +138,14 @@ describe('the Agents declaration', () => {
   it('has no field through which a model could say which session dispatches, reports or sends', () => {
     const fields = (name: (typeof agentsCommandNames)[number]) =>
       Object.keys(JSON.parse(writeJsonText(agentsContract(name).schema)).properties ?? {})
-    expect(fields('dispatch')).toEqual(['mode', 'agent', 'instruction', 'expectation'])
+    expect(fields('dispatch')).toEqual([
+      'mode',
+      'agent',
+      'instruction',
+      'expectation',
+      'shape',
+      'loop',
+    ])
     expect(fields('report')).toEqual(['text'])
     expect(fields('message')).toEqual(['to', 'text', 'id'])
     expect(fields('withdraw')).toEqual(['dispatch'])

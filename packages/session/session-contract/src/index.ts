@@ -52,12 +52,15 @@ export type {
   RecoveryTask,
   Relation,
   Attendance,
+  ClosingDisposition,
   SessionTree,
   ResidentTool,
   ResultConsumption,
   RoutedInput,
+  RunCallRecord,
   RunEnd,
   RunFailure,
+  RunStanding,
   RunState,
   RunTerminal,
   ScopeReleaseDisposition,
@@ -67,12 +70,14 @@ export type {
   SessionWaiting,
   Waiting,
   WorkSnapshot,
+  SelectedDrb,
   WorkspaceAttachment,
 } from './values.ts'
 export type {
   AdmittedMessage,
   DeliveredInputs,
   CommitReceipt,
+  InputWithdrawal,
   CompactionContextRead,
   Completion,
   EntryClass,
@@ -112,8 +117,11 @@ export {
   deriveDriveOperation,
   deriveIngressOperation,
   deriveSessionOperation,
+  ingressOperations,
+  withdrawalOf,
   type DriveOperationElements,
   type IngressFamily,
+  type IngressOperations,
   type SessionOperationElements,
 } from './operations.ts'
 export type {
@@ -197,6 +205,7 @@ export {
   type CompletionJudgment,
   type ControlScope,
   type DecideReads,
+  type IngressFacts,
   type Decision,
   type EncodedEntry,
   type IdleJudgment,
@@ -209,6 +218,14 @@ export {
 } from './judgments.ts'
 export { decide, commandDigest, runIdOf } from './decide.ts'
 export {
+  ingressFacts,
+  ingressReads,
+  ingressLookup,
+  withdrawalAnswer,
+  type HeldOperation,
+  type IngressLookup,
+} from './decide-withdrawal.ts'
+export {
   RELATIONS_TO_REFERENCE,
   relationToReference,
   type DirectoryStanding,
@@ -216,20 +233,30 @@ export {
 } from './directory-relation.ts'
 export {
   MAX_SESSION_DEPTH,
+  atDeepestLayer,
   childRecorded,
   judgeStanding,
   relatedOf,
   relatedSessionOf,
   standingOf,
+  closingOf,
   type ChildRecord,
   type RelatedSession,
 } from './standing.ts'
 export {
   workspaceGeneration,
+  selectedResource,
   workspaceSelection,
+  type SelectedResource,
   type WorkspaceSelection,
 } from './workspace-selection.ts'
-export { loopSelection } from './loop-selection.ts'
+export {
+  handedGraphProblem,
+  loopGraphDigest,
+  loopSelection,
+  loopSelectionText,
+  type SessionLoopSelection,
+} from './loop-selection.ts'
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts'
 export { batchEvidence } from './batch-evidence.ts'
 export {
@@ -247,6 +274,7 @@ export {
 } from './authorizations.ts'
 export { batchCallKeys, reduce } from './reduce.ts'
 export { consumptionIdOf } from './decide-results.ts'
+export { judgeSourceReach, type SourceReach, type SourceReachQuestion } from './source-reach.ts'
 export {
   decideCompactionCommit,
   projectCompactionCommit,
@@ -284,7 +312,7 @@ export type {
   RunExecution,
   ContextScopeBinding,
 } from './values.ts'
-export { INITIALIZATION_PROTOCOL } from './initialization-schema.ts'
+export { INITIALIZATION_PROTOCOL, recordedInput } from './initialization-schema.ts'
 export type {
   InitialAdoption,
   InitializationAdoption,
@@ -304,6 +332,7 @@ export type {
   InputAdmissionBoundary,
   InputAdmissionMember,
   ExecutionHistoryBoundary,
+  SettledExecution,
   SessionFactBoundary,
   SessionBatchRecord,
   SessionAttemptRecord,
@@ -327,6 +356,7 @@ export {
   callKeysOutside,
   callWithLate,
   lendCalls,
+  settledInBackground,
   type SessionCallBinding,
   type SessionCall,
   type SessionCallKeys,

@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest'
+import type { AcceptedInput, AgentJournalEntry } from '@omne-harness/agent-contract'
+import { decodeAgentExecutionId, decodeInputId } from '@omne-harness/agent-contract'
+import { inputSourceName, type WorkSnapshot } from '@omne-harness/session-contract'
+import { provenanceOf, reachOf } from '../src/journal/session-reads.ts'
+import { ok } from './fixtures/common-journal.ts'
+
+const input = (id: string): AcceptedInput => ({
+  id: ok(decodeInputId(id)),
+  content: {} as AcceptedInput['content'],
+  source: null,
+  priority: 'ordinary',
+})
+const BACKGROUND = inputSourceName('session.background-outcome')
+const call = { kind: 'tool', call: 'call-1' } as const
+const calls = [
+  { consumption: 'c-1', producer: call, input: 'input-2', ended: 'failed' },
+] as unknown as WorkSnapshot['backgroundCalls']
+
+describe('the sources of a batch, from what Session admitted (AG-61)', () => {
+  it('names each source; an outcome of a background call also names the call and how it ended', () => {
+    const sources = new Map([
+      ['input-1', { source: 'test.person' }],
+      ['input-2', { source: 'session.background-outcome' }],
+    ])
+    expect(ok(provenanceOf([input('input-1'), input('input-2')], sources, calls, null))).toEqual([
+      { source: 'test.person' },
+      { source: 'session.background-outcome', background: { call: 'call-1', ended: 'failed' } },
+    ])
+  })
+
+  it('an input no admission names is not given a source: the batch is unavailable', () => {
+    const answer = provenanceOf([input('input-1')], new Map(), undefined, null)
+    expect(answer).toEqual({
+      failure: {
+        kind: 'unavailable',
+        owner: 'session-log',
+        diagnostic: 'no admission names the source of input-1',
+      },
+    })
+  })
+})
+
+describe('what a live call said, given with each of its inputs (C216)', () => {
+  const LIVE = 'session.live-call'
+  const said = {
+    call: 'ref-1',
+    seq: 2,
+    at: '2026-12-04T00:00:00.000Z',
+    event: { t: 'asleep', on: true },
+  }
+
+  it('gives an input of the live source what its call said, and reads no said of another source', () => {
+    const admitted = new Map([
+      ['input-1', { source: LIVE, said }],
+      ['input-2', { source: 'test.person', said }],
+      ['input-3', { source: LIVE }],
+    ])
+    const inputs = [input('input-1'), input('input-2'), input('input-3')]
+    expect(ok(provenanceOf(inputs, admitted, undefined, LIVE))).toEqual([
+      { source: LIVE, live: said },
+      { source: 'test.person' },
+      { source: LIVE },
+    ])
+  })
+
+  it('does not hand on what is not data: the batch is unavailable', () => {
+    const admitted = new Map([['input-1', { source: LIVE, said: { seq: Number.NaN } }]])
+    expect(provenanceOf([input('input-1')], admitted, undefined, LIVE)).toMatchObject({
+      failure: { kind: 'unavailable', diagnostic: 'what the call said of input-1 is not data' },
+    })
+  })
+})
+
+describe('whether named sources still reach, from the journal entries and the snapshot (SE-46)', () => {
+  const at = ok(decodeAgentExecutionId('execution-1'))
+  const snapshot = (position: string | null) =>
+    ({
+      pending: [],
+      entriesProgress:
+        position === null
+          ? []
+          : [{ execution: String(at), channel: 'tool-received', position, through: position }],
+    }) as unknown as WorkSnapshot
+  const tool = { kind: 'received', delivery: { producer: 'tool' } } as AgentJournalEntry
+  const model = { kind: 'received', delivery: { producer: 'model' } } as AgentJournalEntry
+  const ask = (entries: readonly AgentJournalEntry[], held: WorkSnapshot | null) =>
+    reachOf(
+      held,
+      { execution: at, sources: [BACKGROUND], entries },
+      { background: BACKGROUND, live: null },
+    )
+
+  it('cannot tell while an entry Tool delivered lies past what Session consumed; entries of Model do not count', () => {
+    expect(ask([tool, model], snapshot(null))).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(ok(ask([tool, model], snapshot('1')))).toBe('unreachable')
+    expect(ask([tool, model, tool], snapshot('1'))).toMatchObject({
+      failure: {
+        kind: 'unavailable',
+        diagnostic: 'Session has not consumed every entry delivered to the execution',
+      },
+    })
+  })
+
+  it('skips the entries the journal closed: they were consumed', () => {
+    const closed = [tool, undefined, model] as unknown as readonly AgentJournalEntry[]
+    expect(ok(ask(closed, snapshot('1')))).toBe('unreachable')
+  })
+
+  it('waits for the live source while Model entries lie past what Session consumed of them', () => {
+    const live = inputSourceName('session.live-call')
+    const held = {
+      ...snapshot('1'),
+      consumptions: [],
+      callRegistrations: [],
+    } as unknown as WorkSnapshot
+    const judged = (entries: readonly AgentJournalEntry[]) =>
+      reachOf(held, { execution: at, sources: [live], entries }, { background: BACKGROUND, live })
+    expect(ok(judged([]))).toBe('unreachable')
+    expect(judged([model])).toMatchObject({ failure: { kind: 'unavailable' } })
+  })
+
+  it('a session with no work state cannot tell', () => {
+    expect(ask([], null)).toMatchObject({
+      failure: {
+        kind: 'unavailable',
+        owner: 'session-log',
+        diagnostic: 'the session holds no work state',
+      },
+    })
+  })
+})

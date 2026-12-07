@@ -1,0 +1,259 @@
+{
+  "start": "take",
+  "vars": {
+    "task": "",
+    "outline": null,
+    "draft": null,
+    "final": null,
+    "why": ""
+  },
+  "nodes": {
+    "take": {
+      "kind": "take",
+      "exits": {
+        "taken": {
+          "set": {
+            "task": "answer.inputs.map(i, i.text).join(\"\\n\")"
+          },
+          "to": "outline_call"
+        }
+      }
+    },
+    "outline_call": {
+      "kind": "chat",
+      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "system": "\"Step 1 of 3. Turn the request into an outline for a short explanatory note: the topic, the audience, and the key points, one sentence each. Give the number of key points the request asks for; when it names none, give 3 to 5.\"",
+      "prompt": "\"Request:\" + \"\\n\" + task",
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["topic", "audience", "points"],
+        "properties": {
+          "topic": {
+            "type": "string"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "exits": {
+        "reply": {
+          "set": {
+            "outline": "answer.value"
+          },
+          "to": "check_outline"
+        },
+        "failed": {
+          "set": {
+            "why": "\"link 1 (outline) model call failed\""
+          },
+          "to": "stop"
+        },
+        "blocked": {
+          "set": {
+            "why": "\"link 1 (outline) model call was blocked\""
+          },
+          "to": "stop"
+        }
+      }
+    },
+    "check_outline": {
+      "kind": "code",
+      "program": "const blank = (s) => typeof s !== \"string\" || !/\\S/.test(s);\nconst o = input.outline;\nif (!o || blank(o.topic)) return { pass: false, reason: 'check 1 failed: the outline has no topic' };\nconst n = Array.isArray(o.points) ? o.points.length : 0;\nif (n < 3 || n > 5) return { pass: false, reason: 'check 1 failed: the outline has ' + n + ' key points, it needs 3 to 5' };\nif (o.points.some(blank)) return { pass: false, reason: 'check 1 failed: the outline has a blank key point' };\nif (new Set(o.points.map((p) => p.trim().toLowerCase())).size !== n) return { pass: false, reason: 'check 1 failed: the outline repeats a key point' };\nreturn { pass: true, reason: 'ok' };",
+      "input": "{\"outline\": outline}",
+      "exits": {
+        "result": [
+          {
+            "when": "answer.data.pass == true",
+            "to": "draft_call"
+          },
+          {
+            "set": {
+              "why": "answer.data.reason"
+            },
+            "to": "stop"
+          }
+        ],
+        "failed": {
+          "set": {
+            "why": "\"check 1 failed: the check program could not run\""
+          },
+          "to": "stop"
+        },
+        "blocked": {
+          "set": {
+            "why": "\"check 1 failed: the check program was blocked\""
+          },
+          "to": "stop"
+        }
+      }
+    },
+    "draft_call": {
+      "kind": "chat",
+      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "system": "\"Step 2 of 3. Write the draft from the outline: a title and exactly one paragraph for each key point, in the same order.\"",
+      "prompt": "\"Request:\" + \"\\n\" + task + \"\\n\" + \"\\n\" + \"Outline:\" + \"\\n\" + json(outline)",
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "paragraphs"],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "paragraphs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "exits": {
+        "reply": {
+          "set": {
+            "draft": "answer.value"
+          },
+          "to": "check_draft"
+        },
+        "failed": {
+          "set": {
+            "why": "\"link 2 (draft) model call failed\""
+          },
+          "to": "stop"
+        },
+        "blocked": {
+          "set": {
+            "why": "\"link 2 (draft) model call was blocked\""
+          },
+          "to": "stop"
+        }
+      }
+    },
+    "check_draft": {
+      "kind": "code",
+      "program": "const blank = (s) => typeof s !== \"string\" || !/\\S/.test(s);\nconst { outline, draft } = input;\nif (!draft || blank(draft.title)) return { pass: false, reason: 'check 2 failed: the draft has no title' };\nconst ps = Array.isArray(draft.paragraphs) ? draft.paragraphs : [];\nif (ps.length !== outline.points.length) return { pass: false, reason: 'check 2 failed: the draft has ' + ps.length + ' paragraphs for ' + outline.points.length + ' key points' };\nif (ps.some((p) => blank(p) || p.trim().length < 40)) return { pass: false, reason: 'check 2 failed: a paragraph is blank or shorter than 40 characters' };\nif (new Set(ps.map((p) => p.trim())).size !== ps.length) return { pass: false, reason: 'check 2 failed: two paragraphs are the same' };\nreturn { pass: true, reason: 'ok' };",
+      "input": "{\"outline\": outline, \"draft\": draft}",
+      "exits": {
+        "result": [
+          {
+            "when": "answer.data.pass == true",
+            "to": "polish_call"
+          },
+          {
+            "set": {
+              "why": "answer.data.reason"
+            },
+            "to": "stop"
+          }
+        ],
+        "failed": {
+          "set": {
+            "why": "\"check 2 failed: the check program could not run\""
+          },
+          "to": "stop"
+        },
+        "blocked": {
+          "set": {
+            "why": "\"check 2 failed: the check program was blocked\""
+          },
+          "to": "stop"
+        }
+      }
+    },
+    "polish_call": {
+      "kind": "chat",
+      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "system": "\"Step 3 of 3. Polish the draft into the final note: keep the title, join the paragraphs into one body, fix the wording, add nothing the draft does not say. The body has at most 300 words; give its word count.\"",
+      "prompt": "\"Draft:\" + \"\\n\" + json(draft)",
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "body", "word_count"],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "word_count": {
+            "type": "integer"
+          }
+        }
+      },
+      "exits": {
+        "reply": {
+          "set": {
+            "final": "answer.value"
+          },
+          "to": "check_final"
+        },
+        "failed": {
+          "set": {
+            "why": "\"link 3 (polish) model call failed\""
+          },
+          "to": "stop"
+        },
+        "blocked": {
+          "set": {
+            "why": "\"link 3 (polish) model call was blocked\""
+          },
+          "to": "stop"
+        }
+      }
+    },
+    "check_final": {
+      "kind": "code",
+      "program": "const blank = (s) => typeof s !== \"string\" || !/\\S/.test(s);\nconst { final } = input;\nif (!final || blank(final.title) || blank(final.body)) return { pass: false, reason: 'check 3 failed: the final note has no title or no body' };\nconst words = final.body.trim().split(/\\s+/).length;\nif (words > 300) return { pass: false, reason: 'check 3 failed: the body has ' + words + ' words (counted by the program), the limit is 300' };\nif (words < 40) return { pass: false, reason: 'check 3 failed: the body has only ' + words + ' words (counted by the program), it needs at least 40' };\nreturn { pass: true, reason: 'ok', words };",
+      "input": "{\"final\": final}",
+      "exits": {
+        "result": [
+          {
+            "when": "answer.data.pass == true",
+            "to": "end"
+          },
+          {
+            "set": {
+              "why": "answer.data.reason"
+            },
+            "to": "stop"
+          }
+        ],
+        "failed": {
+          "set": {
+            "why": "\"check 3 failed: the check program could not run\""
+          },
+          "to": "stop"
+        },
+        "blocked": {
+          "set": {
+            "why": "\"check 3 failed: the check program was blocked\""
+          },
+          "to": "stop"
+        }
+      }
+    },
+    "end": {
+      "kind": "finish",
+      "reply": "final.title + \"\\n\" + \"\\n\" + final.body",
+      "exits": {
+        "vetoed": {
+          "to": "stop",
+          "back": "budget"
+        }
+      }
+    },
+    "stop": {
+      "kind": "fail",
+      "reason": "why"
+    }
+  }
+}

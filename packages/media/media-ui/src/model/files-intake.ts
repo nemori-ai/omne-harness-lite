@@ -10,6 +10,7 @@ export const MEDIA_OBJECT = 'media.object'
 
 export type Placing = Readonly<{ size: Readonly<{ width: number; height: number }> }>
 
+const NOT_ON_PAPER = '这类文件放不到纸上'
 const IMAGE_WIDTH = 176
 const IMAGE_HEIGHTS = { least: 88, most: 232 } as const
 
@@ -45,6 +46,7 @@ export class FilesIntake {
       newId: deps.newId,
       preview: () => null,
       release: () => undefined,
+      notTaken: NOT_ON_PAPER,
     })
     this.tray.subscribe(() => this.#look())
   }

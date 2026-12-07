@@ -133,6 +133,7 @@ it('identical text is a receipt-only noChange despite later observation time', (
       ...input.request.input,
       patch: { kind: 'label', label: definition.label },
     }),
+    subscription: null,
   } as const
   expect(
     decide({
@@ -375,6 +376,7 @@ it('draft text changes preserve the time axis; actual rule changes advance it', 
   const request = {
     kind: 'execute',
     input: ScheduleCommandSchema.parse({ ...input.request.input, definition: revised }),
+    subscription: null,
   } as const
   expect(
     decide({
@@ -440,7 +442,6 @@ it('executionText only edits an agent instruction and preserves the original wor
       catchUp: { kind: 'none' },
       overlap: 'parallel',
       misfire: { kind: 'lapse' },
-      notifications: [],
     },
   })
   const view = { ...current.view, definition: agentDefinition }
@@ -450,6 +451,7 @@ it('executionText only edits an agent instruction and preserves the original wor
       ...base.request.input,
       patch: { kind: 'executionText', instruction: { purpose: 'New instruction' }, label: null },
     }),
+    subscription: null,
   } as const
   const input = {
     ...base,

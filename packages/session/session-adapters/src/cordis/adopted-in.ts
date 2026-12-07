@@ -9,8 +9,9 @@ import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ExecutionView, RequestView } from '../journal/index.ts'
 import { blobRowDigest } from './journal-batch.ts'
 import { readBlob, type Reader, type Scope } from './journal-read.ts'
+import { keep } from '../testing/canonical.ts'
 
-export type AdoptedPart = Readonly<{
+type AdoptedPart = Readonly<{
   order: string
   execution: string
   reference: string
@@ -31,7 +32,7 @@ export type ChoicesRead =
 const unread = (diagnostic: string): Unread => ({ kind: 'unavailable', diagnostic })
 
 /** The request adopted last in the session, or the one adopted for the named model call. */
-export function adoptedIn(
+function adoptedIn(
   executions: Iterable<ExecutionView>,
   reference: string | undefined,
 ): Readonly<{ execution: string; request: RequestView }> | null {
@@ -56,6 +57,24 @@ function parsed(payload: string): Readonly<{ record: JsonValue }> | Unread {
   } catch (error) {
     return unread(`the record block does not decode: ${String(error)}`)
   }
+}
+
+const lastParsed = new WeakMap<
+  Map<string, string>,
+  Readonly<{ digest: string; body: Readonly<{ record: JsonValue }> }>
+>()
+
+function recordOf(
+  blobs: Map<string, string>,
+  digest: string,
+  payload: string,
+): Readonly<{ record: JsonValue }> | Unread {
+  const known = lastParsed.get(blobs)
+  if (known?.digest === digest) return known.body
+  const body = parsed(payload)
+  if ('kind' in body) return body
+  lastParsed.set(blobs, { digest, body: keep(body) })
+  return body
 }
 
 async function kept(read: Reader, scope: Scope): Promise<AdoptedPart | null | Unread> {
@@ -95,7 +114,7 @@ async function live(
     blobs.set(digest, found)
     payload = found
   }
-  const body = parsed(payload)
+  const body = recordOf(blobs, digest, payload)
   if ('kind' in body) return body
   return {
     kind: 'value',

@@ -113,7 +113,26 @@ const block: Check<ToolMessageContentBlock> = (value, at) => {
 }
 
 const resultData = variant('kind', {
-  none: record({ kind: literal('none') }),
+  none: record(
+    { kind: literal('none') },
+    {
+      failure: record({
+        kind: literal(
+          'denied',
+          'unsupported',
+          'invalid',
+          'limit',
+          'unavailable',
+          'failed',
+          'interrupted',
+          'no-response',
+          'unknown',
+        ),
+        effect: literal('none', 'occurred', 'unknown'),
+        message: filled,
+      }),
+    },
+  ),
   json: record({
     kind: literal('json'),
     contract: adoption,

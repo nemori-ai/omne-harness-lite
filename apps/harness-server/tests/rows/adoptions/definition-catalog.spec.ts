@@ -109,6 +109,22 @@ it('lists the definitions of the release to a tenant, each with its name, type a
   ])
 })
 
+it('says how the definition of a name stands to loops: the tools it references, and an open scope when it writes none', async () => {
+  const catalog = await catalogOf(releaseConfig())
+  const assistant = await catalog.loopStandingOf(fixtureTenant('a'), 'assistant')
+  expect(assistant).toMatchObject({ default: null, scope: { kind: 'any' }, tools: [] })
+  const coding = await catalog.loopStandingOf(fixtureTenant('a'), 'coding')
+  expect(coding?.tools).toEqual(expect.arrayContaining(['Files', 'Shell']))
+})
+
+it('has no standing for a name the tenant does not see, and does not know one while what the tenant holds cannot be read', async () => {
+  const catalog = await catalogOf(releaseConfig())
+  expect(await catalog.loopStandingOf(fixtureTenant('a'), 'nobody')).toBeNull()
+  const { catalog: bare } = await treeOf(releaseConfig(), { bare: true })
+  expect(await bare.loopStandingOf(fixtureTenant('a'), 'nobody')).toBeUndefined()
+  expect(await bare.loopStandingOf(fixtureTenant('a'), 'coding')).toMatchObject({ default: null })
+})
+
 it('gives each entry nothing but the three members, frozen, in the order of the table', async () => {
   const catalog = await catalogOf(mappingConfig())
   const listed = (await catalog.visibleTo(fixtureTenant('b'))) ?? []

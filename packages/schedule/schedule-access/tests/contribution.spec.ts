@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { BodyOf, LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
+import { parseInstant } from '@omne-harness/utc-instant'
 import { scheduleProtocol } from '@omne-harness/schedule-protocol'
 import { tenant, tenantCodec } from '@omne-harness/legal-identity'
 import {
   DEFAULT_AGENT_RESULT_POLICY,
+  ScheduleCandidateSchema,
+  ScheduleFeatureCatalogSchema,
+  SchedulePreviewViewSchema,
+  ScheduleSubscriptionSchema,
   type ScheduleCallContext,
   type ScheduleInstant,
 } from '@omne-harness/schedule-contract'
@@ -28,6 +33,7 @@ const context = {
 } as unknown as ScheduleCallContext
 const at = '2026-11-17T00:00:00.000Z'
 const ID = '7d1c2c0e-3b1f-4a52-9c1b-8f3e2a6d5b40'
+const REMINDER = { kind: 'reminder' }
 const view = (control: string) => ({
   scheduleId: ID,
   owner: { kind: 'tenant', tenantId: 't', ownerId: 'a' },
@@ -39,11 +45,12 @@ const view = (control: string) => ({
   },
   createdBy: 'p',
   createdAt: at,
-  definition: { label: control },
+  definition: { label: control, purpose: REMINDER },
   revision: 2,
   control,
   standing: { kind: 'ready' },
   nextOccurrence: null,
+  subscription: null,
 })
 const error = (code: string) => ({
   code,
@@ -76,6 +83,7 @@ function world(
   faces: Partial<Record<string, unknown>> | null,
   refused?: 'denied' | 'basis-unavailable',
   newSessionDefaults: NewSessionDefaults = async () => FOR_NEW,
+  calendarTitleOf?: (calendar: string) => string | undefined,
 ) {
   const asked: [string, unknown][] = []
   const watchers: { tenantText: string; listener: { changed(): void; closed(): void } }[] = []
@@ -86,7 +94,7 @@ function world(
     if (value instanceof Error) throw value
     return value
   }
-  const all = ['list', 'get', 'revisions', 'agenda', 'preview', 'executions']
+  const all = ['list', 'get', 'revisions', 'agenda', 'preview', 'executions', 'features']
   const built =
     faces === null
       ? undefined
@@ -96,6 +104,8 @@ function world(
             create: reply('create'),
             execute: reply('execute'),
             queryOperation: reply('queryOperation'),
+            subscribe: reply('subscribe'),
+            changeSubscription: reply('changeSubscription'),
           },
           jobs: {
             get: reply('job.get'),
@@ -123,6 +133,7 @@ function world(
     requestId: () => 'r-1',
     clock: { now: () => at as ScheduleInstant },
     newSessionDefaults,
+    ...(calendarTitleOf === undefined ? {} : { calendarTitleOf }),
   })
   return {
     ops: contribution.operations,
@@ -337,24 +348,101 @@ const create = {
 }
 
 describe('preview', () => {
-  const candidate = {
-    scheduledAt: '2026-11-30T09:00:00.000Z',
-    displayLocal: '2026-11-30T17:00:00',
-    basis: { calendarId: 'cn-legal-holidays', calendarVersionId: 'v1' },
+  const basis = {
+    timezone: 'Asia/Shanghai',
+    tzdbVersion: '2026a',
+    calendarId: 'cn-legal-holidays',
+    calendarVersionId: 'v1',
+    publicationGeneration: 1,
+    environmentRevision: null,
+    ruleEngineVersion: 'r1',
+    definitionRevision: 0,
   }
+  const candidate = {
+    sourceKeys: ['daily'],
+    originalLocals: ['2026-11-30T17:00:00'],
+    adjustedLocal: '2026-11-30T17:00:00',
+    scheduledAt: '2026-11-30T09:00:00.000Z',
+    dueAt: null,
+    utcOffset: '+08:00',
+    dstDisposition: 'unique' as const,
+    dateExplanation: [],
+    basis,
+    eligibleOrdinal: 1,
+  }
+  const instant = (text: string) => {
+    const parsed = parseInstant(text)
+    if (!parsed.ok) throw new TypeError(text)
+    return parsed.value
+  }
+  const previewView = SchedulePreviewViewSchema.parse({
+    candidates: [candidate],
+    excluded: [],
+    basis,
+    complete: true,
+    observedThrough: '2026-11-30T09:00:00.000Z',
+    reason: null,
+    remainingEligible: 3,
+    remainingJobs: 2,
+  })
 
-  it('previews a definition, at most a hundred times, and names the calendar of each time', async () => {
+  it('previews a definition, at most a hundred times, names the calendar of each time and how many more Jobs it takes', async () => {
     const { ops, asked } = world({
-      preview: { kind: 'ok', value: { candidates: [candidate], complete: true } },
+      preview: { kind: 'ok', value: previewView },
     })
     const answer = await ops.preview(call, {
       tenant: tenantId,
       source: { kind: 'definition', definition: DEFINITION },
       count: 500,
     })
-    expect(answer).toMatchObject({ outcome: 'succeeded', body: { complete: true } })
+    expect(answer).toEqual({
+      outcome: 'succeeded',
+      body: {
+        upcoming: [
+          {
+            at: instant('2026-11-30T09:00:00.000Z'),
+            local: '2026-11-30T17:00:00',
+            calendar: 'cn-legal-holidays',
+            version: 'v1',
+          },
+        ],
+        complete: true,
+        remainingJobs: 2,
+      },
+    })
     expect(asked).toMatchObject([
       ['preview', { source: { kind: 'inline' }, count: 100, after: at }],
+    ])
+  })
+
+  it('gives each time the name of its calendar when the calendar has one', async () => {
+    const titles: Readonly<Record<string, string>> = { 'cn-legal-holidays': '中国法定节假日' }
+    const daily = {
+      ...candidate,
+      basis: { calendarId: null, calendarVersionId: null },
+    }
+    const unnamed = { ...candidate, basis: { calendarId: 'kr-holidays', calendarVersionId: 'v1' } }
+    const { ops } = world(
+      {
+        preview: { kind: 'ok', value: { candidates: [candidate, daily, unnamed], complete: true } },
+      },
+      undefined,
+      undefined,
+      calendar => titles[calendar],
+    )
+    const answer = await ops.preview(call, {
+      tenant: tenantId,
+      source: { kind: 'definition', definition: DEFINITION },
+      count: 3,
+    })
+    expect(
+      answer.outcome === 'succeeded'
+        ? answer.body.upcoming.map(item => [item.calendar, item.calendarTitle])
+        : answer,
+    ).toEqual([
+      ['cn-legal-holidays', '中国法定节假日'],
+      [null, undefined],
+      ['kr-holidays', undefined],
     ])
   })
 
@@ -498,6 +586,125 @@ describe('recall', () => {
   })
 })
 
+/** A schedule an agent made that archives each period into TARGET, as its view stands confirmed or not. */
+const TARGET = 'drb_1:成品库.keep:daily.md'
+const archiving = (archiveConfirmation: unknown) => ({
+  ...view('active'),
+  definition: {
+    label: 'daily',
+    purpose: {
+      kind: 'execution',
+      work: {
+        kind: 'agent',
+        resultPolicy: { archive: { kind: 'provider', providerRef: 'drb', targetRef: TARGET } },
+      },
+    },
+  },
+  archiveConfirmation,
+})
+const confirming = (confirm: boolean) => ({
+  tenant: tenantId,
+  actionId: 'a-9',
+  schedule: ID,
+  revision: 2,
+  confirm,
+})
+
+describe('the confirmation of an archive', () => {
+  const done = (value: unknown) => ({
+    kind: 'committed',
+    operationRef: 'o',
+    value,
+    replayed: false,
+  })
+
+  it("sends the owner's word and its withdrawal as the two domain commands, under one key per client id, and answers whether the archive still waits", async () => {
+    const waiting = world({ execute: done(archiving(null)) })
+    const answer = await waiting.ops['confirm-archive'](call, confirming(false))
+    expect(answer).toMatchObject({
+      outcome: 'succeeded',
+      body: { archive: { state: 'awaiting', target: TARGET } },
+    })
+    const confirmed = { by: 'acc_1', at, targetRef: TARGET }
+    const stands = world({ execute: done(archiving(confirmed)) })
+    expect(
+      wire('confirm-archive', await stands.ops['confirm-archive'](call, confirming(true))),
+    ).toMatchObject({
+      outcome: 'succeeded',
+      body: { archive: { state: 'confirmed', target: TARGET, by: 'acc_1', at } },
+    })
+    const sent = [...waiting.asked, ...stands.asked].map(([, input]) => input)
+    expect(sent).toMatchObject([
+      { scheduleId: ID, action: 'withdrawArchiveConfirmation', reason: null },
+      { scheduleId: ID, action: 'confirmArchive', reason: null, meta: { expectedRevision: 2 } },
+    ])
+    const keys = sent.map(input => (input as { meta: { operationKey: string } }).meta.operationKey)
+    expect([keys[0] === keys[1], keys[0]?.startsWith('confirm-archive:')]).toEqual([true, true])
+  })
+
+  it('says nothing of an archive where none waits for the owner: a confirmation of another target is none of this one', async () => {
+    const other = world({ get: ok(archiving({ by: 'acc_1', at, targetRef: 'drb_2:a.keep:x' })) })
+    const read = { tenant: tenantId, schedule: ID }
+    expect(await other.ops['read-schedule'](call, read)).toMatchObject({
+      body: { archive: { state: 'awaiting', target: TARGET } },
+    })
+    const plain = await world({ get: ok(view('active')) }).ops['read-schedule'](call, read)
+    expect('archive' in (plain as { body: object }).body).toBe(false)
+  })
+
+  it('answers a refusal as the domain gave it, a conflict of revisions too; an unknown write stays unknown; a malformed id is refused before asking', async () => {
+    const refusing = (code: string) =>
+      world({ execute: { kind: 'rejected', error: error(code) } }).ops['confirm-archive'](
+        call,
+        confirming(true),
+      )
+    expect([
+      await refusing('invalid_transition'),
+      await refusing('revision_conflict'),
+      await refusing('forbidden'),
+    ]).toMatchObject([
+      { outcome: 'invalid', body: { code: 'invalid_transition' } },
+      { outcome: 'conflict', body: { code: 'revision_conflict' } },
+      { outcome: 'not-visible' },
+    ])
+    const unknown = world({ execute: new Error('the wire broke') })
+    expect(await unknown.ops['confirm-archive'](call, confirming(true))).toMatchObject({
+      outcome: 'unknown',
+    })
+    const { ops, asked } = world({})
+    expect(await ops['confirm-archive'](call, { ...confirming(true), schedule: 'x' })).toEqual({
+      outcome: 'invalid',
+      body: { code: 'invalid_input' },
+    })
+    expect(asked).toEqual([])
+  })
+
+  it('is recalled by the same body: committed is the schedule, never committed says so, and a malformed id was never sent', async () => {
+    const committed = {
+      kind: 'ok',
+      value: { kind: 'committed', operationRef: 'o', result: archiving(null), replayed: true },
+    }
+    const recalled = world({ queryOperation: committed })
+    expect(await recalled.ops['query-confirm-archive'](call, confirming(true))).toMatchObject({
+      outcome: 'succeeded',
+      body: { archive: { state: 'awaiting' } },
+    })
+    expect(recalled.asked).toMatchObject([
+      [
+        'queryOperation',
+        {
+          identity: { operation: 'schedule.confirmArchive', aggregate: { kind: 'entity', id: ID } },
+        },
+      ],
+    ])
+    const { ops, asked } = world({})
+    expect(
+      await ops['query-confirm-archive'](call, { ...confirming(true), schedule: 'x' }),
+    ).toEqual({ outcome: 'not-visible', body: {} })
+    expect(asked).toEqual([])
+  })
+})
+
 describe('the remaining human actions', () => {
   const committed = { kind: 'committed', operationRef: 'o', value: view('draft'), replayed: false }
 
@@ -593,12 +800,12 @@ const detail = {
     catchUp: { kind: 'none' },
     overlap: 'parallel',
     misfire: null,
-    notifications: [],
   },
   definitionRevision: 1,
   reason: null,
   executionWhere: { kind: 'program', programRef: 'probe', executionRef: 'program:g:j' },
   events: [{ seq: 1, kind: 'accepted', at }],
+  notices: [{ event: 'succeeded', state: 'handed', at, ref: 'notice-1', refusal: null }],
 }
 const shownJob = {
   job: JOB,
@@ -619,6 +826,7 @@ const shownJob = {
   reason: null,
   where: { kind: 'program', program: 'probe', execution: 'program:g:j' },
   events: [{ seq: 1, kind: 'accepted', at }],
+  notices: [{ event: 'succeeded', state: 'handed', at, ref: 'notice-1', refusal: null }],
 }
 const ok = (value: unknown) => ({ kind: 'ok', value })
 const failed = (code: string) => ({ kind: 'error', error: error(code) })
@@ -756,6 +964,65 @@ describe('Jobs: list, read, cancel, start', () => {
       wire('read-job', await world({ 'job.get': new Error('x') }).ops['read-job'](call, body)),
     ).toEqual({
       outcome: 'basis-unavailable',
+    })
+  })
+
+  it('hands the publication, return and archive of a Job as the domain answers them, each on its own; a domain that reads none gives none', async () => {
+    const result = { ref: `series-1:${at}`, seriesId: 'series-1', scheduledAt: at }
+    const deliveries = [
+      {
+        item: 'publication',
+        state: 'handed',
+        at,
+        operationKey: 'k-publication',
+        target: null,
+        result,
+        ref: 'published-1',
+        refusal: null,
+      },
+      {
+        item: 'return',
+        state: 'unknown',
+        at,
+        operationKey: 'k-return',
+        target: 'session-master',
+        result,
+        ref: null,
+        refusal: null,
+      },
+      {
+        item: 'archive',
+        state: 'refused',
+        at,
+        operationKey: 'k-archive',
+        target: 'drb-1:reports.save:2026-11.md',
+        result: { ref: JOB, seriesId: null, scheduledAt: null },
+        ref: null,
+        refusal: 'the author is an agent',
+      },
+    ]
+    const body = { tenant: tenantId, job: JOB }
+    const read = async (answer: unknown) =>
+      wire('read-job', await world({ 'job.get': ok(answer) }).ops['read-job'](call, body))
+    expect(await read({ ...detail, deliveries })).toEqual({
+      outcome: 'succeeded',
+      body: { ...shownJob, deliveries },
+    })
+    expect(await read({ ...detail, deliveries: [] })).toEqual({
+      outcome: 'succeeded',
+      body: { ...shownJob, deliveries: [] },
+    })
+    expect(await read(detail)).toEqual({ outcome: 'succeeded', body: shownJob })
+  })
+
+  it('leaves out the two events of a published result: schedule/v3 cannot say them, and they reach their audience through Notification', async () => {
+    const result = (event: string) => ({ event, state: 'pending', at, ref: null, refusal: null })
+    const notices = [...detail.notices, result('result.notify'), result('result.inbox')]
+    const body = { tenant: tenantId, job: JOB }
+    const ops = world({ 'job.get': ok({ ...detail, notices }) }).ops
+    expect(wire('read-job', await ops['read-job'](call, body))).toEqual({
+      outcome: 'succeeded',
+      body: shownJob,
     })
   })
 
@@ -939,7 +1206,6 @@ describe('agent work a person writes is completed before it is read', () => {
         catchUp: { kind: 'none' },
         overlap: 'skip',
         misfire: null,
-        notifications: [],
       },
     })
   const committed = { kind: 'committed', operationRef: 'o', value: view('active'), replayed: false }
@@ -1037,5 +1303,245 @@ describe('agent work a person writes is completed before it is read', () => {
         work: tree(agent(current)),
       }),
     ).toEqual({ outcome: 'not-committed', body: {} })
+  })
+})
+
+describe('system features', () => {
+  const params = (value: object) => {
+    const read = tree(value)
+    if (read.kind !== 'object') throw new TypeError('parameters')
+    return read
+  }
+  const catalog = ScheduleFeatureCatalogSchema.parse({
+    features: [
+      {
+        name: 'daily-digest',
+        version: 2,
+        title: '每日摘要',
+        description: '每天早上汇总昨天的事',
+        controllable: true,
+        parameters: {
+          hour: { kind: 'number', title: '几点', default: 9 },
+          topic: { kind: 'string', title: '主题', default: '全部' },
+          quiet: { kind: 'boolean', title: '安静', default: false },
+        },
+        staggerWindowMs: 600000,
+        policyVersion: 'p-1',
+      },
+    ],
+  })
+  const subscription = ScheduleSubscriptionSchema.parse({
+    feature: 'daily-digest',
+    featureVersion: 2,
+    parameters: { hour: 8 },
+    staggerOffsetMs: 250000,
+    policyVersion: 'p-1',
+  })
+  const next = ScheduleCandidateSchema.parse({
+    sourceKeys: ['daily'],
+    originalLocals: ['2026-11-30T08:00:00'],
+    adjustedLocal: '2026-11-30T08:00:00',
+    scheduledAt: '2026-11-30T00:00:00.000Z',
+    dueAt: '2026-11-30T00:04:10.000Z',
+    utcOffset: '+08:00',
+    dstDisposition: 'unique',
+    dateExplanation: [],
+    basis: {
+      calendarId: null,
+      calendarVersionId: null,
+      timezone: 'Asia/Shanghai',
+      tzdbVersion: '2025b',
+      publicationGeneration: null,
+      environmentRevision: null,
+      ruleEngineVersion: 'r1',
+      definitionRevision: 0,
+    },
+    eligibleOrdinal: 1,
+  })
+  const subscribed = { ...view('active'), nextOccurrence: next, subscription }
+  const instant = (text: string) => {
+    const parsed = parseInstant(text)
+    if (!parsed.ok) throw new TypeError(text)
+    return parsed.value
+  }
+  const answered = {
+    outcome: 'succeeded',
+    body: {
+      schedule: ID,
+      label: 'active',
+      control: 'active',
+      standing: 'ready',
+      author: { kind: 'agent', session: 'session-1' },
+      next: {
+        at: instant('2026-11-30T00:00:00.000Z'),
+        local: '2026-11-30T08:00:00',
+        calendar: null,
+        version: null,
+        dueAt: instant('2026-11-30T00:04:10.000Z'),
+      },
+      revision: 2,
+      subscription: { ...subscription, parameters: tree({ hour: 8 }) },
+      createdAt: instant(at),
+      definition: tree({ label: 'active', purpose: REMINDER }),
+    },
+  }
+  const subscribe = {
+    tenant: tenantId,
+    subscribeId: 's-1',
+    feature: 'daily-digest',
+    parameters: params({ hour: 8 }),
+  }
+  const change = {
+    tenant: tenantId,
+    actionId: 'a-1',
+    schedule: ID,
+    revision: 2,
+    parameters: params({ hour: 7, quiet: true }),
+  }
+  const committed = { kind: 'committed', operationRef: 'op-1', value: subscribed, replayed: false }
+
+  it('lists each feature with its parameters by name and their defaults; an empty catalog is an empty list, an unreadable one is no basis', async () => {
+    const { ops, asked } = world({ features: { kind: 'ok', value: catalog } })
+    expect(await ops['list-features'](call, { tenant: tenantId })).toEqual({
+      outcome: 'succeeded',
+      body: {
+        items: [
+          {
+            name: 'daily-digest',
+            version: 2,
+            title: '每日摘要',
+            description: '每天早上汇总昨天的事',
+            controllable: true,
+            parameters: [
+              { name: 'hour', kind: 'number', title: '几点', default: tree(9) },
+              { name: 'topic', kind: 'string', title: '主题', default: tree('全部') },
+              { name: 'quiet', kind: 'boolean', title: '安静', default: tree(false) },
+            ],
+            staggerWindowMs: 600000,
+            policyVersion: 'p-1',
+          },
+        ],
+      },
+    })
+    expect(asked).toEqual([['features', {}]])
+    const empty = world({ features: { kind: 'ok', value: { features: [] } } })
+    expect(await empty.ops['list-features'](call, { tenant: tenantId })).toEqual({
+      outcome: 'succeeded',
+      body: { items: [] },
+    })
+    for (const failed of [
+      { kind: 'error', error: error('provider_failure') },
+      new Error('point unreadable'),
+    ]) {
+      const { ops: down } = world({ features: failed })
+      expect(await down['list-features'](call, { tenant: tenantId })).toEqual({
+        outcome: 'basis-unavailable',
+      })
+    }
+  })
+
+  it('subscribes with the parameters as the schedule takes them, and answers the schedule it made with its subscription and when it is really due', async () => {
+    const { ops, asked } = world({ subscribe: committed })
+    expect(await ops['subscribe-feature'](call, subscribe)).toEqual(answered)
+    expect(asked).toEqual([
+      [
+        'subscribe',
+        {
+          feature: 'daily-digest',
+          parameters: { hour: 8 },
+          meta: {
+            operationKey: expect.stringMatching(/^subscribe:[0-9a-f]{64}$/),
+            expectedRevision: null,
+          },
+        },
+      ],
+    ])
+    await ops['subscribe-feature'](call, subscribe)
+    const keys = asked.map(
+      ([, input]) => (input as { meta: { operationKey: string } }).meta.operationKey,
+    )
+    expect(new Set(keys).size).toBe(1)
+  })
+
+  it('changes the parameters of a subscription as one revision of its schedule', async () => {
+    const { ops, asked } = world({ changeSubscription: committed })
+    expect(await ops['change-subscription'](call, change)).toEqual(answered)
+    expect(asked).toEqual([
+      [
+        'changeSubscription',
+        {
+          scheduleId: ID,
+          parameters: { hour: 7, quiet: true },
+          meta: {
+            operationKey: expect.stringMatching(/^change-subscription:[0-9a-f]{64}$/),
+            expectedRevision: 2,
+          },
+        },
+      ],
+    ])
+  })
+
+  it.each([
+    [
+      'unknown_feature',
+      { outcome: 'invalid', body: { code: 'unknown_feature', reason: 'unknown_feature' } },
+    ],
+    [
+      'invalid_parameters',
+      { outcome: 'invalid', body: { code: 'invalid_parameters', reason: 'invalid_parameters' } },
+    ],
+    ['not_controllable', { outcome: 'unsupported', body: { code: 'not_controllable' } }],
+    ['feature_unavailable', { outcome: 'unsupported', body: { code: 'feature_unavailable' } }],
+    ['already_subscribed', { outcome: 'conflict', body: { code: 'already_subscribed' } }],
+    ['capacity_exceeded', { outcome: 'limited', body: {} }],
+  ])('a subscription refused with %s answers it in its outcome', async (code, outcome) => {
+    const rejected = { kind: 'rejected', error: error(code) }
+    const { ops } = world({ subscribe: rejected, changeSubscription: rejected })
+    expect(await ops['subscribe-feature'](call, subscribe)).toEqual(outcome)
+    expect(await ops['change-subscription'](call, change)).toEqual(outcome)
+  })
+
+  it('a change of a schedule that is not visible, or not a schedule id, answers not visible; a subscription has no such outcome', async () => {
+    const { ops, asked } = world({
+      changeSubscription: { kind: 'rejected', error: error('not_found') },
+    })
+    expect(await ops['change-subscription'](call, change)).toEqual({
+      outcome: 'not-visible',
+      body: {},
+    })
+    expect(await ops['change-subscription'](call, { ...change, schedule: 'not an id' })).toEqual({
+      outcome: 'not-visible',
+      body: {},
+    })
+    expect(asked).toHaveLength(1)
+    const other = world({ subscribe: { kind: 'rejected', error: error('forbidden') } })
+    expect(await other.ops['subscribe-feature'](call, subscribe)).toEqual({ outcome: 'denied' })
+  })
+
+  it('refuses a feature name the schedule cannot take and parameters that are not text, numbers or truth values, before the domain', async () => {
+    const { ops, asked } = world({ subscribe: committed, changeSubscription: committed })
+    expect(await ops['subscribe-feature'](call, { ...subscribe, feature: '' })).toEqual({
+      outcome: 'invalid',
+      body: { code: 'unknown_feature' },
+    })
+    const nested = params({ hour: { at: 8 } })
+    expect(await ops['subscribe-feature'](call, { ...subscribe, parameters: nested })).toEqual({
+      outcome: 'invalid',
+      body: { code: 'invalid_parameters' },
+    })
+    expect(await ops['change-subscription'](call, { ...change, parameters: nested })).toEqual({
+      outcome: 'invalid',
+      body: { code: 'invalid_parameters' },
+    })
+    expect(asked).toEqual([])
+  })
+
+  it('a subscription whose answer is not known, or whose call threw, is unknown', async () => {
+    const unknown = { kind: 'unknown', operationRef: 'op-1', retryAfterMs: 0 }
+    for (const reply of [unknown, new Error('lost')]) {
+      const { ops } = world({ subscribe: reply, changeSubscription: reply })
+      expect(await ops['subscribe-feature'](call, subscribe)).toEqual({ outcome: 'unknown' })
+      expect(await ops['change-subscription'](call, change)).toEqual({ outcome: 'unknown' })
+    }
   })
 })

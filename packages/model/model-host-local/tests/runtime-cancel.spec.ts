@@ -19,7 +19,6 @@ import {
   type ResultPart,
 } from '@omne-harness/model-contract'
 import type { ModelCommands } from '@omne-harness/model-contract/provider'
-import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
 import { assembleLocalModel } from '@omne-harness/model-host-local'
 import { createTestCredentials } from './support/credentials.ts'
 import { createCertificate, startHttpsServer, type HttpsFixture } from './support/https-server.ts'
@@ -31,7 +30,7 @@ import {
   gatewayEndpoints,
 } from './support/local-host.ts'
 import { factorySupplier } from './support/profiles.ts'
-import { readRecordFixture } from './support/records.ts'
+import { LAB_OPENAI_RESPONSES, readLabFixture } from './support/lab.ts'
 
 const CONSUMER = 'runtime-cancel-consumer'
 const ADOPTION: Adoption = {
@@ -55,16 +54,15 @@ function decoded<T>(outcome: { ok: T } | { failure: unknown }): T {
   throw new Error(`refused: ${JSON.stringify(outcome.failure)}`)
 }
 
-const record = OPENAI_RECORDS.find(item => item.name === 'openai/gpt-6-sol')
-if (record === undefined) throw new Error('no record openai/gpt-6-sol')
-const { request } = readRecordFixture('pi-ai-openai', record)
+const { request } = readLabFixture(LAB_OPENAI_RESPONSES)
+const MODEL = LAB_OPENAI_RESPONSES.route.model
 
 const sse = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`
 // The record speaks the Responses interface: a text item opens, then the stream is held.
 const ITEM = { id: 'msg_1', type: 'message', role: 'assistant', phase: 'final_answer' }
 const PART = { type: 'output_text', text: '', annotations: [] }
 const HEAD = [
-  { type: 'response.created', response: { id: 'resp_1', model: 'openai/gpt-6-sol', output: [] } },
+  { type: 'response.created', response: { id: 'resp_1', model: MODEL, output: [] } },
   { type: 'response.output_item.added', output_index: 0, item: { ...ITEM, content: [] } },
   { type: 'response.content_part.added', output_index: 0, content_index: 0, part: PART },
   {
@@ -95,7 +93,7 @@ const TAIL =
       type: 'response.completed',
       response: {
         id: 'resp_1',
-        model: 'openai/gpt-6-sol',
+        model: MODEL,
         status: 'completed',
         output: [{ ...ITEM, status: 'completed', content: [DONE_PART] }],
         usage: {

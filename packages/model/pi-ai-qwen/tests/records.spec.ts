@@ -13,9 +13,9 @@ const [RECORD] = RECORDS
 if (RECORD === undefined) throw new Error('no Qwen record')
 
 describe('the one Qwen record', () => {
-  it('is qwen/qwen3.8-omni-flash at revision 1, current, routed through OpenRouter to the same name', () => {
+  it('is qwen/qwen3.8-omni-flash at revision 2, current, routed through OpenRouter to the same name', () => {
     expect(RECORDS.map(record => `${record.name}/${record.revision}`)).toEqual([
-      'qwen/qwen3.8-omni-flash/1',
+      'qwen/qwen3.8-omni-flash/2',
     ])
     expect(RECORD.status).toBe('current')
     expect(RECORD.route).toEqual({ provider: 'openrouter', model: 'qwen/qwen3.8-omni-flash' })
@@ -113,7 +113,12 @@ describe('the one Qwen record', () => {
   it('cites its own stream for every fact, measured 2026-11-21, each with a note naming the probe', () => {
     const stream = `packages/model/pi-ai-qwen/tests/fixtures/records/${encodeURIComponent(RECORD.name)}/${RECORD.revision}/stream.sse`
     expect(Object.keys(RECORD.provenance).toSorted()).toEqual([...RECORD_FACTS].toSorted())
-    for (const fact of RECORD_FACTS) {
+    expect(RECORD.provenance['output-schema']).toMatchObject({
+      measuredAt: '2026-12-04',
+      evidence: 'packages/model/pi-ai-qwen/tests/fixtures/observations/output-schema.json',
+      note: expect.stringContaining('does not fit the schema'),
+    })
+    for (const fact of RECORD_FACTS.filter(item => item !== 'output-schema')) {
       expect(RECORD.provenance[fact], fact).toMatchObject({
         measuredAt: '2026-11-21',
         evidence: stream,

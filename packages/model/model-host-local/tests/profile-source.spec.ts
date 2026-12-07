@@ -335,7 +335,12 @@ const chosen = (enabled: readonly string[], efforts: readonly (readonly [string,
     async read() {
       return {
         ok: {
-          enabled: { llm: new Set(enabled), decisions: new Set(), live: new Set() },
+          enabled: {
+            llm: new Set(enabled),
+            decisions: new Set(),
+            live: new Set(),
+            generation: new Set(),
+          },
           efforts: new Map(efforts),
         },
       }
@@ -388,7 +393,12 @@ it('reads the preferences once per provider and with the access of the reader', 
       seen.push(input)
       return {
         ok: {
-          enabled: { llm: new Set(['on/route']), decisions: new Set(), live: new Set() },
+          enabled: {
+            llm: new Set(['on/route']),
+            decisions: new Set(),
+            live: new Set(),
+            generation: new Set(),
+          },
           efforts: new Map(),
         },
       }

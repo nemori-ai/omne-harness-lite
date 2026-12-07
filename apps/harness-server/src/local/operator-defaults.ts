@@ -1,7 +1,13 @@
 import { GOAL_DECISIONS_CONSUMER } from '@omne-harness/goal-decisions'
+import { MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { z } from 'zod'
 import { pathsOf, type ServerLocations } from './locations.ts'
-import { isSecretName, type ServerSettings, type StorageLimits } from './settings.ts'
+import {
+  isSecretName,
+  type ExternalRowSetting,
+  type ServerSettings,
+  type StorageLimits,
+} from './settings.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../assembly/compaction-provider.ts'
 import { SEARCH_RANKING } from '../entry/search-ranking.ts'
 
@@ -16,11 +22,18 @@ export const LOCAL_HISTORY_KINDS = [
   'message.assistant',
   'message.tool',
   'message.system_reminder',
+  'message.delivered',
   'run.started',
   'run.terminal',
   'session.command-recorded',
   'session.frozen',
   'session.adoption-noted',
+] as const
+
+export const LOCAL_CLIENT_HISTORY_KINDS = [
+  ...LOCAL_HISTORY_KINDS,
+  'call.bound',
+  'run.call-recorded',
 ] as const
 
 export const LOCAL_HISTORY_SEARCH = {
@@ -47,7 +60,14 @@ export const LOCAL_HISTORY_SEARCH = {
     maxConcurrent: 2,
     maxQueued: 8,
   },
-  follow: { pageBytes: 512 * 1024, maxSteps: 32, intervalMs: 5000, compactPages: 16, restRatio: 1 },
+  follow: {
+    pageBytes: 512 * 1024,
+    maxSteps: 32,
+    intervalMs: 5000,
+    settleMs: 1000,
+    compactPages: 16,
+    restRatio: 1,
+  },
 } as const
 
 export const LOCAL_DIAGNOSTICS_KINDS = [
@@ -79,7 +99,7 @@ const ADOPTION = {
 
 const PROFILES = {
   retryPolicy: { ...ADOPTION, name: 'local-single-user/retry' },
-  compactionTriggerPercent: '80',
+  compactionTriggerPercent: '95',
   updatedAt: '2026-11-02T00:00:00Z',
 } as const
 
@@ -121,12 +141,16 @@ const PREPARATION = {
   // A reply that carries reasoning state cites the call that produced it, and a request cites
   // every such reply it carries; the bound guards one preparation against an unbounded read.
   maxCitedCalls: 1_024,
+  generationDeadlineMs: 900_000,
   openai: FAMILY,
   anthropic: FAMILY,
   qwen: FAMILY,
   kimi: FAMILY,
   deepseek: FAMILY,
   glm: FAMILY,
+  minimax: FAMILY,
+  google: FAMILY,
+  xai: FAMILY,
 } as const
 
 export const LOCAL_CONCURRENT_MODEL_CALLS = 20
@@ -192,6 +216,11 @@ function modelRecords(combinationVersion: string) {
         evidence: { ...ADOPTION, name: 'local-single-user/goal-decisions-consumer-evidence' },
         work: { kind: 'exempt' },
       },
+      {
+        consumerOwner: MODELS_CONSUMER,
+        evidence: { ...ADOPTION, name: 'local-single-user/model-tools-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
     ],
     limits: {
       scanPageCalls: 100,
@@ -238,6 +267,9 @@ function modelRecords(combinationVersion: string) {
         connectTimeoutMs: 10_000,
         connectRetry: { backoffMs: [500, 1000] },
         maxDecisionBytes: 524_288,
+        maxProductBytes: 20_971_520,
+        maxDownloadBytes: 268_435_456,
+        maxRequestBytes: 10_485_760,
         maxErrorBodyBytes: 4096,
         maxEventBytes: 1_048_576,
         json: {
@@ -257,6 +289,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
   return {
     storageRoot,
     admissionQueueLimit: 64,
+    admissionPerShare: limits.admissionPerShare ?? 8,
     globalAdmissionLimit: 256,
     admissionWaitMs: 1000,
     lockWaitMs: STORAGE_LOCK_WAIT_MS,
@@ -272,6 +305,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     reservedWriterSlots: limits.reservedWriterSlots ?? 4,
     maxReadWorkersPerDomain: limits.maxReadWorkersPerDomain ?? 2,
     readQueuePerDomain: 32,
+    readQueuePerShare: limits.readQueuePerShare ?? 4,
     readQueueGlobal: 256,
     readQueueTimeoutMs: LOCAL_READ_WAIT_MS,
     maxReadInputBytes: 262_144,
@@ -439,7 +473,7 @@ const AGENT_HOST = {
   loopGuardPolicy: { ...ADOPTION, name: 'local-single-user/loop-guard' },
   instanceIdleMs: 60_000,
   haltLimit: 3,
-  maxRunSteps: 500,
+  maxLoopCalls: 2000,
 } as const
 
 const LOCAL_NODE = 'local'
@@ -459,7 +493,7 @@ const CANVAS_POLICY = {
 
 export const LOCAL_GOVERNANCE_OPENING = { installationConcurrency: 8 } as const
 
-/** A person gets every notification on the application's own surfaces. An agent has no destination until sessions take input from notifications. */
+/** A person gets every notification on the application's own surfaces, an entrusted agent as an input of its session. */
 const NOTIFICATION_POLICY = {
   bodyLength: 16_384,
   causalDepth: 3,
@@ -469,8 +503,16 @@ const NOTIFICATION_POLICY = {
   deliverTimeoutMs: 10_000,
   beat: { defaultMinutes: 60, minMinutes: 5, maxMinutes: 1_440 },
   scanIntervalMs: 60_000,
-  recipients: { person: { channel: 'in-app', minLevel: 'weak' }, agent: null },
+  recipients: {
+    person: { channel: 'in-app', minLevel: 'weak' },
+    agent: { channel: 'session-input', minLevel: 'weak' },
+  },
 }
+
+const DRB = { kindTimeoutMs: 10_000 }
+
+/** Two strong units into one session lie at least this far apart; what comes in between goes in one unit. */
+const NOTIFICATION_SESSION = { minIntervalMs: 600_000 }
 
 const TELEMETRY_BUDGETS = {
   maxRecordBytes: 16_384,
@@ -531,6 +573,21 @@ export type ReplaceOperation = Readonly<{
 
 export type OperatorLayer = Readonly<{ ops: readonly ReplaceOperation[] }>
 
+export type InsertOperation = Readonly<{ kind: 'insert'; after: string; row: ExternalRowSetting }>
+
+export type LocalLayer = Readonly<{ ops: readonly (ReplaceOperation | InsertOperation)[] }>
+
+export function externalRowInserts(
+  distribution: unknown,
+  rows: readonly ExternalRowSetting[] = [],
+): readonly InsertOperation[] {
+  if (rows.length === 0) return []
+  const last = [...releaseRows(distribution).keys()].at(-1)
+  if (last === undefined)
+    throw new LocalProfileError('the distribution has no row to place the external rows after')
+  return rows.map((row, index) => ({ kind: 'insert', after: rows[index - 1]?.id ?? last, row }))
+}
+
 const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Files: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, ...LOCAL_OPEN_LIMITS },
   Tools: { resultMaxBytes: 65_536, outputModalities: ['text'] },
@@ -543,10 +600,13 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Schedules: { resultMaxBytes: 65_536 },
   Jobs: { resultMaxBytes: 65_536 },
   Notifications: { resultMaxBytes: 65_536 },
+  DRB: { resultMaxBytes: 65_536 },
   Canvas: { resultMaxBytes: 65_536 },
   AppView: { resultMaxBytes: 65_536, ...LOCAL_IMAGE_BUDGET },
   Sessions: { resultMaxBytes: 131_072 },
   Agents: { resultMaxBytes: 1_048_576 },
+  DynamicWorkflow: { resultMaxBytes: 1_048_576 },
+  Models: { resultMaxBytes: 131_072 },
   Goal: { resultMaxBytes: 1_048_576 },
   SwitchWorkspace: { resultMaxBytes: 65_536 },
   Loops: { resultMaxBytes: 65_536 },
@@ -621,9 +681,6 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
         },
         web: {
           search: {
-            endpoint: 'https://api.exa.ai/search',
-            type: 'lite',
-            highlightChars: 1000,
             timeoutMs: 15_000,
           },
           fetch: { maxRedirects: 5, timeoutMs: 30_000, maxBodyBytes: 5 * 1024 * 1024 },
@@ -644,10 +701,14 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('notification')
       ? ([['notification', { policy: NOTIFICATION_POLICY }]] as const)
       : []),
+    ...(rows.has('notification-session')
+      ? ([['notification-session', NOTIFICATION_SESSION]] as const)
+      : []),
     ...(rows.has('dispatch') ? ([['dispatch', { policy: DISPATCH_POLICY }]] as const) : []),
     ...(rows.has('goal') ? ([['goal', { policy: GOAL_POLICY }]] as const) : []),
     ...(rows.has('goal-decisions') ? ([['goal-decisions', GOAL_DECISIONS_POLICY]] as const) : []),
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
+    ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
     ...(rows.has('workspace') ? ([['workspace', { node: LOCAL_NODE }]] as const) : []),
     ['execution-host', { stateDirectory: locations.hostFilesDir }],
     [

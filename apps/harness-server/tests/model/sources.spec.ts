@@ -22,6 +22,17 @@ const REQUIRED: ModelNeed<'llm'> = {
 }
 
 const DECISION_ROUTES = ['openai/gpt-6-luna-decisions', 'typesafe/jev-1.13', 'typesafe/jev-1.14']
+const GENERATION_ROUTES = [
+  'openai/gpt-image-2.6-flare',
+  'google/veo-3.1-lite',
+  'google/gemini-3.8-flash-tts',
+  'fal-ai/kokoro/american-english',
+  'fal-ai/minimax-music/v2.6',
+  'bytedance-seed/seedream-5-5',
+  'bytedance/seedance-2.5',
+  'bytedance-seed/seed-tts-3-0',
+  'bytedance-seed/seed-audio-1-5',
+]
 
 describe('the official send sources', () => {
   it('name every official profile of the release families with the adoption the real profiles plugin resolves, and are official', async () => {
@@ -34,11 +45,26 @@ describe('the official send sources', () => {
     const routes = [...new Set(sources.map(source => source.model))]
     const families = new Set(sources.map(source => source.model.split('/')[0]))
     expect(families).toEqual(
-      new Set(['openai', 'anthropic', 'qwen', 'moonshotai', 'deepseek', 'z-ai', 'typesafe']),
+      new Set([
+        'openai',
+        'anthropic',
+        'qwen',
+        'moonshotai',
+        'deepseek',
+        'z-ai',
+        'minimax',
+        'google',
+        'x-ai',
+        'typesafe',
+        'bytedance-seed',
+        'bytedance',
+      ]),
     )
-    expect(routes.filter(model => /^(deepseek|moonshotai|z-ai)\//.test(model)).toSorted()).toEqual([
-      'deepseek/deepseek-v3.2',
-      'deepseek/deepseek-v3.2-exp',
+    expect(
+      routes
+        .filter(model => /^(deepseek|google|minimax|moonshotai|x-ai|z-ai)\//.test(model))
+        .toSorted(),
+    ).toEqual([
       'deepseek/deepseek-v4-flash',
       'deepseek/deepseek-v4-flash-0731',
       'deepseek/deepseek-v4-flash-vision-exp',
@@ -46,10 +72,18 @@ describe('the official send sources', () => {
       'deepseek/deepseek-v4-pro-0813',
       'deepseek/deepseek-v4.1-flash',
       'deepseek/deepseek-v4.1-flash-1017',
+      'google/gemini-3.8-flash-tts',
+      'google/gemini-4-argon',
+      'google/gemini-4-carbon',
+      'google/gemini-4-hydrogen',
+      'google/gemini-4-neon',
+      'google/veo-3.1-lite',
+      'minimax/minimax-m4',
       'moonshotai/kimi-k2.7-code',
       'moonshotai/kimi-k3',
       'moonshotai/kimi-k3.1-pro',
-      'z-ai/glm-5.1',
+      'x-ai/grok-4.6',
+      'x-ai/grok-4.7',
       'z-ai/glm-5.2',
       'z-ai/glm-5.3',
       'z-ai/glm-5.3-flash',
@@ -81,7 +115,26 @@ describe('the official send sources', () => {
         }),
       ])
     }
-    for (const route of routes.filter(route => !DECISION_ROUTES.includes(route))) {
+    for (const route of GENERATION_ROUTES) {
+      const judged = await profiles.resolve({
+        ...access,
+        route,
+        required: { kind: 'generation', source: REQUIRED.source },
+      })
+      if (!('ok' in judged) || judged.ok.kind !== 'resolved')
+        throw new Error(`${route}: not resolved`)
+      const [supplier] = judged.ok.profile.definition.suppliers
+      expect(all.filter(source => source.model === route)).toEqual([
+        expect.objectContaining({
+          profile: judged.ok.profile.adoption,
+          supplier: supplier.adoption,
+          provider: supplier.provider,
+          official: true,
+        }),
+      ])
+    }
+    const once = [...DECISION_ROUTES, ...GENERATION_ROUTES]
+    for (const route of routes.filter(route => !once.includes(route))) {
       const matching = sources.filter(source => source.model === route)
       const resolved = await profiles.resolve({
         principal: Object.freeze({ subject: 'test' }),

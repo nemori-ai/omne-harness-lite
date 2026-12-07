@@ -151,3 +151,15 @@ it('captures a real asset publication without requiring a Settings declaration',
   ).toMatchObject({ kind: 'committed' })
   expect(await capture(w)).toMatchObject({ kind: 'rolled_back' })
 })
+it('a check of a publication answers checked with what its category references, and commits nothing', async () => {
+  const w = await openWorld()
+  worlds.push(w)
+  const publish = { assetRef: 'asset-a', pinned: pinned(), expectedRevision: 0 }
+  expect(await w.owner.checkPublication({ operationId: 'check-1', ...publish })).toEqual({
+    kind: 'checked',
+    references: [],
+  })
+  expect(await w.owner.publish({ operationId: 'publish-1', ...publish })).toMatchObject({
+    kind: 'committed',
+  })
+})

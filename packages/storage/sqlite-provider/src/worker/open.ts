@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import type { StorageScope } from '@omne-harness/sql-contract'
 
 export const MIN_SQLITE_VERSION = '3.51.3'
 
@@ -45,4 +46,13 @@ export function applyPragmas(
     if (got !== want) return { kind: 'mismatch', diagnostic: `pragma_${name}_mismatch` }
   }
   return { kind: 'ok' }
+}
+
+/** A tenant domain takes a commit without a sync: the provider syncs its log when asked. A system domain syncs at every commit. */
+export function applySyncMode(db: DatabaseSync, scope: StorageScope): PragmaJudgement {
+  if (scope.kind === 'system') return { kind: 'ok' }
+  db.exec('pragma synchronous = NORMAL')
+  return read(db, 'synchronous') === 1
+    ? { kind: 'ok' }
+    : { kind: 'mismatch', diagnostic: 'pragma_synchronous_mismatch' }
 }

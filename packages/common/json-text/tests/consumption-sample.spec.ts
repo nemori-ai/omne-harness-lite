@@ -89,6 +89,7 @@ describe('consumption sample', () => {
       './judge.ts',
       './key-set.ts',
       './read.ts',
+      './seal.ts',
       './types.ts',
       './write.ts',
       'jsonc-parser',

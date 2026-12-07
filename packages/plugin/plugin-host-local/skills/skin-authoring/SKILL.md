@@ -81,7 +81,8 @@ The key `figure` on `shell.piece` draws the body of the agent's figure. The subj
 | `flying` | moves by itself to a point                                        |
 | `held`   | follows the hand, or stays where the hand let it go               |
 
-- `doing` is `idle`, `thinking`, `looking`, `writing` or `background`. `waiting` is the count of what waits for the person.
+- `doing` is `idle`, `thinking`, `looking`, `writing` or `background`. `waiting` is the count of what waits for the person. The shell writes that count above your body, in amber, the same for every skin. Do not draw it, and do not draw amber.
+- While the figure travels, the shell takes your body off its seat and puts it back on the new seat when the stroke lands. Do not animate the move yourself.
 - The shell places the figure, moves it and takes the press. Draw only the body, inside a square of `size` pixels.
 - The same drawing is used in the window and on the desktop. There is no phase for "outside the window".
 

@@ -16,7 +16,6 @@ import {
   agentJournalCombination,
   createAgentJournalRow,
 } from '../../../src/rows/agent-journal/index.ts'
-import { releaseCancellation } from '../../../src/entry/cancellation-installation.ts'
 import { compositeManifestDigest } from '../../../src/rows/session-storage/composite.ts'
 import { storageCatalog } from '../../../src/rows/storage/catalog.ts'
 import {
@@ -41,7 +40,7 @@ async function start(): Promise<LoadedTree> {
     // No Runtime Context here: the row under test is the release row without telling the model.
     rows: [
       ...storage.specs,
-      declared(createAgentJournalRow({ cancellation: releaseCancellation }), {
+      declared(createAgentJournalRow(), {
         combinationVersion: agentJournalCombination().combinationVersion,
       }),
     ],
@@ -59,6 +58,8 @@ describe('the agent-journal row: declaration', () => {
         provides: [
           'agentCompactionInputs',
           'agentJournal',
+          'agentLoopJournal',
+          'agentLoopGraphs',
           'agentJournalEntries',
           'agentMaterials',
           'agentReceivedCommits',
@@ -67,6 +68,7 @@ describe('the agent-journal row: declaration', () => {
           'agentToolReceptionTargets',
           'sessionAdoptedRequests',
           'sessionExecutionLog',
+          'sessionExecutionStatus',
           'sessionModelHistoryReadiness',
         ],
         injects: [
@@ -82,6 +84,7 @@ describe('the agent-journal row: declaration', () => {
         sameProviderGroup: 'agent-journal',
       },
       lifecycle: { kind: 'none' },
+      swap: 'rerun',
     })
   })
 
@@ -89,7 +92,7 @@ describe('the agent-journal row: declaration', () => {
     const manifest = compositeManifestDigest(storageCatalog())
     if (manifest.kind !== 'manifest') throw new Error(manifest.diagnostic)
     expect(agentJournalCombination()).toEqual({
-      combinationVersion: 'session-composite/28',
+      combinationVersion: 'session-composite/35',
       manifestDigest: manifest.digest,
     })
   })

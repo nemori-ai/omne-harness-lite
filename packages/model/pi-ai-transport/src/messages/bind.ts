@@ -20,7 +20,12 @@ import { recordDeclaration } from '../chat-completions/projection.ts'
 import { object, sorted, text } from '../chat-completions/json.ts'
 import type { FamilyMeter, GatewayField, ParameterTable } from '../chat-completions/vocabulary.ts'
 import { createMessagesDecoder } from './decoder.ts'
-import { encodeMessages, planMessages, type MessagesContext } from './request.ts'
+import {
+  encodeMessages,
+  messagesParameters,
+  planMessages,
+  type MessagesContext,
+} from './request.ts'
 import type { MessagesLimits, MessagesRecord } from './vocabulary.ts'
 
 export type MessagesBindingInput = Readonly<{
@@ -31,6 +36,7 @@ export type MessagesBindingInput = Readonly<{
   limits: MessagesLimits
   /** The byte limit of one image of this profile; absent, images have none. */
   imageBytes?: number
+  requestBytes?: number
   release(): Promise<void>
 }>
 
@@ -41,6 +47,7 @@ const MESSAGES_FIELDS: ReadonlySet<GatewayField> = new Set([
   'temperature',
   'top_p',
   'reasoning.effort',
+  'response_format',
 ])
 
 function wiredFields(table: ParameterTable): readonly GatewayField[] {
@@ -115,9 +122,12 @@ export function bindMessages(input: MessagesBindingInput): PiChatBinding {
     supplier,
     adoption,
     mediaLimits: wireLimits(record.wire, { image: input.imageBytes }),
+    ...(input.requestBytes === undefined ? {} : { requestBytes: input.requestBytes }),
     counting: meter.instance.basis,
     rules: Object.freeze({
       plan: (planInput: Parameters<typeof planMessages>[1]) => planMessages(context, planInput),
+      parameters: (planInput: Parameters<typeof planMessages>[1]) =>
+        messagesParameters(context, planInput),
     }),
     meter: meter.instance,
     endpoint: 'messages',

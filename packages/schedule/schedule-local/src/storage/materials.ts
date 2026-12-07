@@ -14,9 +14,17 @@ import {
   RESULT_FACT,
   TABLES,
 } from './schema.ts'
-import { DISPATCH_MIGRATION, DISPATCH_TABLES } from './dispatch-schema.ts'
+import {
+  DELIVERIES_MIGRATION,
+  DELIVERIES_TABLES,
+  DISPATCH_MIGRATION,
+  DISPATCH_TABLES,
+  DRB_MIGRATION,
+  NOTICES_MIGRATION,
+  NOTICES_TABLES,
+} from './dispatch-schema.ts'
 
-const OWNED = [...TABLES, ...DISPATCH_TABLES]
+const OWNED = [...TABLES, ...DISPATCH_TABLES, ...NOTICES_TABLES, ...DELIVERIES_TABLES]
 
 export type ScheduleManagementSqlMaterials = Readonly<{
   participants: readonly ParticipantDescriptor[]
@@ -36,6 +44,9 @@ export function scheduleManagementSqlMaterials(): ScheduleManagementSqlMaterials
   const migration = file('migration')
   const reader = file('read')
   const dispatchMigration = file('dispatch-migration')
+  const noticesMigration = file('notices-migration')
+  const drbMigration = file('drb-migration')
+  const deliveriesMigration = file('deliveries-migration')
   return {
     participants: [
       {
@@ -59,6 +70,24 @@ export function scheduleManagementSqlMaterials(): ScheduleManagementSqlMaterials
         checksum: dispatchMigration.digest,
         requires: [MIGRATION],
       },
+      {
+        ...NOTICES_MIGRATION,
+        moduleUrl: noticesMigration.moduleUrl,
+        checksum: noticesMigration.digest,
+        requires: [MIGRATION, DISPATCH_MIGRATION],
+      },
+      {
+        ...DRB_MIGRATION,
+        moduleUrl: drbMigration.moduleUrl,
+        checksum: drbMigration.digest,
+        requires: [MIGRATION, DISPATCH_MIGRATION, NOTICES_MIGRATION],
+      },
+      {
+        ...DELIVERIES_MIGRATION,
+        moduleUrl: deliveriesMigration.moduleUrl,
+        checksum: deliveriesMigration.digest,
+        requires: [MIGRATION, DISPATCH_MIGRATION, NOTICES_MIGRATION, DRB_MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -68,7 +97,13 @@ export function scheduleManagementSqlMaterials(): ScheduleManagementSqlMaterials
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: OWNED,
-        requiresMigrations: [MIGRATION, DISPATCH_MIGRATION],
+        requiresMigrations: [
+          MIGRATION,
+          DISPATCH_MIGRATION,
+          NOTICES_MIGRATION,
+          DRB_MIGRATION,
+          DELIVERIES_MIGRATION,
+        ],
         maxRowsRead: 505,
         maxOutputBytes: 8 * 1024 * 1024,
       },

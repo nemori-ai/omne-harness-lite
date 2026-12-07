@@ -29,7 +29,7 @@ import {
   type Snapshot,
   type LateVersion,
 } from './ledger-decider.ts'
-import { planEnvironmentRelease, processCustodyCovered } from './ledger-environment-release.ts'
+import { planOwedReleases, processCustodyCovered } from './ledger-release-plan.ts'
 
 import { lateVersionOf, releasedQueue } from './ledger-ending.ts'
 import { dropSuspensionContent, nextState, type WriteCommand } from './ledger-start.ts'
@@ -216,11 +216,11 @@ export function decidePreserveResult<B extends ContentBlock>(
   const completed = final.terminal.kind === 'completed'
   const covered = completed && processCustodyCovered(snapshot, final.result)
   const planned = covered
-    ? planEnvironmentRelease(snapshot, call, saved.evidence, materialized, mint)
-    : succeed(null)
+    ? planOwedReleases(snapshot, call, saved.evidence, materialized, mint)
+    : succeed([])
   if ('failure' in planned) return reply(planned)
-  const plan = planned.ok
-  if (plan !== null && plan.release.operation === command.operation)
+  const plan = planned.ok[0] ?? null
+  if (planned.ok.some(each => each.release.operation === command.operation))
     return reply(fail({ kind: 'conflict', operation: command.operation }))
   if (call.environment === null)
     return reply(invalid('environment', 'original-preparation-required'))
@@ -291,7 +291,7 @@ export function decidePreserveResult<B extends ContentBlock>(
         basis: saved.evidence,
       },
     }),
-    ...(plan?.writes ?? []),
+    ...planned.ok.flatMap(each => each.writes),
     // TL-69: a program that ends another way than by returning is closed for all of its calls.
     ...(completed || snapshot.program?.fence !== undefined
       ? []

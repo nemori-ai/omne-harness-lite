@@ -9,34 +9,11 @@ import { mediaImageRow } from '../../../src/rows/media-image/index.ts'
 import { mediaRow } from '../../../src/rows/media/index.ts'
 import { mediaSweepRow } from '../../../src/rows/media-sweep/index.ts'
 import { rowManifests } from '../../../src/s0/stubs.ts'
-import { runOmne } from '../../r9/support.ts'
-import {
-  onReleaseTreeRuns,
-  toolCallsThenText,
-  type ReleaseTree,
-} from '../../support/release-tree.ts'
-import { digestOf, mediaClientOf, noisePng } from './support.ts'
+import { onReleaseTreeRuns, toolCallsThenText } from '../../support/release-tree.ts'
+import { digestOf, mediaClientOf, noisePng, stranger } from './support.ts'
 
 const PICTURE = noisePng(420, 300)
 const UPLOAD = 'release-upload-1'
-
-async function stranger(tree: ReleaseTree) {
-  const base = dirname(tree.home)
-  const home = join(base, 'frank')
-  for (const command of ['register', 'login'])
-    expect(
-      (
-        await runOmne({
-          args: [command, '--login-identifier', 'frank'],
-          home,
-          server: `http://127.0.0.1:${String(tree.port)}`,
-          cwd: base,
-          credential: 'frank-pw-media-release-3c9e',
-        })
-      ).status,
-    ).toBe(0)
-  return mediaClientOf(tree.port, home)
-}
 
 describe('the six media rows', () => {
   it.each([
@@ -48,7 +25,7 @@ describe('the six media rows', () => {
       ['mediaStores', 'mediaEngines', 'media'],
       ['mediaIndex', 'mediaImage', 'dynamis'],
     ],
-    [mediaStorageLocalRow, 'media-storage-local', [], ['mediaStores']],
+    [mediaStorageLocalRow, 'media-storage-local', [], ['mediaStores', 'storageSync']],
     [mediaSweepRow, 'media-sweep', [], ['media', 'tenantDomains', 'tenantDomainScannerPrincipal']],
     [mediaAccessRow, 'media-access', [], ['accessRegistry', 'principalIssuer']],
   ] as const)(
@@ -68,7 +45,7 @@ describe('the six media rows', () => {
   )
 
   it(
-    'take a picture in parts, go on after a restart, commit it, recall it and page it back byte for byte (C10)',
+    'take a picture in parts, go on after a restart, commit it, recall it, page it back byte for byte and hold it under a holder the caller names (C10, ME-13)',
     { tags: ['slow'], timeout: 360_000 },
     async () => {
       const exitCodes = await onReleaseTreeRuns({ script: toolCallsThenText(() => []) }, [
@@ -212,6 +189,19 @@ describe('the six media rows', () => {
           expect(described.status, described.stderr).toBe(0)
           expect(JSON.parse(described.stdout)).toMatchObject({
             body: { state: 'staged', preprocess: { kind: 'not-needed' } },
+          })
+
+          const holder = { work: 'dataset-1', position: 'data', purpose: 'dataset' }
+          expect(await other.client['hold-media']({ tenant: other.tenant, ref, holder })).toEqual({
+            outcome: 'not-found',
+            body: {},
+          })
+          const held = { outcome: 'succeeded', body: { facts } }
+          expect(await client['hold-media']({ tenant, ref, holder })).toEqual(held)
+          expect(await client['hold-media']({ tenant, ref, holder })).toEqual(held)
+          expect(await client['describe-media']({ tenant, ref })).toEqual({
+            outcome: 'succeeded',
+            body: { state: 'held', facts, preprocess: { kind: 'not-needed' } },
           })
           const categories = await tree.cli(['asset', 'categories'])
           expect(categories.status, categories.stderr).toBe(0)

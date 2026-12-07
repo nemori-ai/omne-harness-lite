@@ -229,6 +229,13 @@ export const SESSION_POLICY = Object.freeze({
     member('BkgToolCalls 的绑定按短号认一项，#1329 C23'),
     deny(NO_SYSTEM_READ),
   ),
+  withdrawInput: row(
+    member(
+      'packages/session/SPEC.md「受理与输入」撤回一条输入；协议 `withdraw-input` 的身份是登录',
+    ),
+    deny(NO_SOURCE),
+    deny(NO_SOURCE),
+  ),
   readInput: row(
     deny(NO_SOURCE),
     member('SS:553，AD:446 AD-14 读输入，DA4 §4.1'),
@@ -297,7 +304,10 @@ export const SESSION_POLICY = Object.freeze({
   'directory.list': row(
     member('RFC-0015 §8「列出会话」：登录的人按租户成员放行，不看租户角色。目标为租户分支'),
     member('工具 `Sessions` 列同租户的会话，发行应用规格「授权」，#1427 C9。目标为租户分支'),
-    deny(NO_SYSTEM_READ),
+    matrix(
+      'session-directory',
+      'DRB 的使用者端口列一个租户没归档的会话，packages/session/SPEC.md「所选资源是一份 DRB 时另守几条」，#1816。目标为租户分支',
+    ),
   ),
   references: row(
     deny(SYSTEM_ONLY),

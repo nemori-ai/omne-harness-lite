@@ -8,8 +8,9 @@ import {
   decodeInputId,
   type AcceptedInput,
   type AgentJournal,
+  type AgentLoopJournal,
 } from '@omne-harness/agent-contract'
-import { agentJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
+import { agentJournalKey, agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { judgeMessage } from '@omne-harness/message'
 import { fail } from '@omne-harness/operation-result'
@@ -69,15 +70,12 @@ import type {
 } from '@omne-harness/sql-contract/worker'
 import { StorageService, TenantDomainLookupService } from '@omne-harness/sql-contract/cordis'
 import { createSqliteStorage as createRealStorage } from '@omne-harness/sqlite-provider'
-import {
-  createTestCancellationPolicy,
-  testCancellationPolicyInstallation,
-} from '@omne-harness/agent-contract/testing'
 import type { DurableEvidence } from '@omne-harness/agent-contract'
 import { createSessionLogJournal } from '../../src/cordis/agent-journal.ts'
 import { SessionLogAgentJournalProvider } from '../../src/cordis/agent-journal-provider.ts'
 import { encodeSessionSlotRef } from '../../src/slot-ref.ts'
-import { checkpoint, instance, ok, openInput, operation } from './common-journal.ts'
+import { instance, ok, openInput, operation } from './common-journal.ts'
+import { takeLoop, type LoopScene } from './loop-writes.ts'
 
 const COMBINATION = 'c1'
 
@@ -308,7 +306,6 @@ export type SqlSceneOptions = Readonly<{
   storageRoot?: string
   decide?: (request: SessionAccessRequest<string>) => SessionAccessDecision
   registered?: 'own' | 'none'
-  cancellation?: 'installed'
   manifest?: string
   instance?: 'slot'
   /** The session of the scene is forked from the whole view of another session made first. */
@@ -434,18 +431,11 @@ export async function sqlScene(name = 'sql-session', options: SqlSceneOptions = 
     storage,
     tenantDomainLookup,
     sessionAccessCheck,
+    derived: testingDerivedInputs(),
     combination:
       options.manifest === undefined
         ? combination
         : { combinationVersion: COMBINATION, manifestDigest: options.manifest },
-    ...(options.cancellation === 'installed'
-      ? {
-          cancellation: {
-            installation: testCancellationPolicyInstallation,
-            policy: createTestCancellationPolicy(),
-          },
-        }
-      : {}),
   }
   const journals = createSessionLogJournal<string>(journalOptions)
   const view = journals.forSession(access)
@@ -527,7 +517,6 @@ export async function sqlScene(name = 'sql-session', options: SqlSceneOptions = 
   }
   const [initial] = initials
   if (initial === undefined) throw new Error('a Run without an initial input')
-  const opening = checkpoint()
   const input = openInput({
     access,
     execution,
@@ -535,7 +524,6 @@ export async function sqlScene(name = 'sql-session', options: SqlSceneOptions = 
     instance: instance(),
     grant: started.receipt.source,
     initial: initials,
-    checkpoint: opening,
   })
   const sessionAccess: SessionAccess<string> = access
   return {
@@ -555,7 +543,6 @@ export async function sqlScene(name = 'sql-session', options: SqlSceneOptions = 
     grant: started.receipt.source,
     initial,
     openInput: input,
-    checkpoint: opening,
     decided,
     close,
     tenantText,
@@ -655,38 +642,13 @@ export function handed(s: SqlScene, id: string, receipt: DurableEvidence, label 
   })
 }
 
-/**
- * Takes the inputs the execution holds, the way the first commit of a step does. The Session
- * delivers them to the model view in the same commit.
- */
+/** Takes the inputs the execution holds, as a loop does: Session delivers them to the model view in the same commit. */
 export async function takeInputs(
   s: Pick<SqlScene, 'access' | 'execution'>,
-  journal: AgentJournal<string>,
+  view: LoopScene['view'],
   name = 'take',
 ) {
-  const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
-  const authority = loaded.executionAttachment
-  if (authority === null) throw new Error('an active attachment is expected')
-  const page = ok(
-    await journal.inputs({ ...s.access, execution: s.execution, watermark: loaded.inputWatermark }),
-  )
-  return ok(
-    await journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation(name),
-      authority,
-      expected: loaded.revision,
-      checkpoint: { ...loaded.checkpoint, inputBatch: page.batch },
-      state: { kind: 'advancing' },
-      events: [{ kind: 'input-taken', batch: page.batch }],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  return takeLoop({ access: s.access, execution: s.execution, view }, name)
 }
 
 export async function nextRun(s: SqlScene, n: number): Promise<SqlScene> {
@@ -763,7 +725,6 @@ export async function nextRun(s: SqlScene, n: number): Promise<SqlScene> {
       instance: instance(),
       grant: initial.source,
       initial,
-      checkpoint: checkpoint(),
     }),
   }
 }
@@ -899,6 +860,11 @@ export async function cordisScene(s: SqlScene, options: CordisSceneOptions = {})
     mount,
     journalFiber: journal,
     journal: () => face<AgentJournal<string>>(agentJournalKey),
+    /** Both Journal ports as the provider serves them, for a loop write. */
+    ports: () => ({
+      journal: face<AgentJournal<string>>(agentJournalKey),
+      loopJournal: face<AgentLoopJournal<string>>(agentLoopJournalKey),
+    }),
     async dispose() {
       for (const fiber of fibers.splice(0).reverse()) await fiber.dispose()
     },

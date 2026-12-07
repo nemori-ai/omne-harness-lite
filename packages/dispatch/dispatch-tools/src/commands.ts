@@ -1,5 +1,5 @@
 import type { Dispatch } from '@omne-harness/dispatch-contract'
-import type { BoundAgents, Reached, SessionLine } from './port.ts'
+import type { AgentTarget, BoundAgents, Reached, SessionLine } from './port.ts'
 import type { AgentsCommandName, ArgumentsOf } from './protocol.ts'
 import { completed, reading, refused, unavailable, writing, type Answer } from './results.ts'
 
@@ -25,7 +25,7 @@ function deliveryOf({ delivery }: Dispatch): string | null {
 
 /** One dispatch as it is read: only what it has is shown. */
 function shown(dispatch: Dispatch) {
-  const { failure, stop } = dispatch
+  const { failure, stop, interrupted } = dispatch
   return {
     dispatch: dispatch.id,
     mode: dispatch.mode,
@@ -36,6 +36,7 @@ function shown(dispatch: Dispatch) {
     ...(dispatch.report === null ? {} : { report: dispatch.report }),
     ...(failure === null ? {} : { failure }),
     ...(stop === null ? {} : { stop }),
+    ...(interrupted === null ? {} : { interrupted }),
     delivery: deliveryOf(dispatch),
     expectation: dispatch.expectation,
   }
@@ -46,6 +47,11 @@ const WITHDRAWN =
 const REPORTED =
   'The report is handed back. There is one report for this work: you can end your turn.'
 const MODES = { master: ['spawn', 'delegate', 'handoff'], 'non-master': ['spawn', 'delegate'] }
+
+/** One agent definition as `targets` shows it to the model. */
+export function targetOf({ name, type, summary }: AgentTarget) {
+  return { agent: name, type, summary, modes: MODES[type] }
+}
 const DEFAULT_PAGE = 20
 
 const briefOf = ({ id, state, mode }: Dispatch) => ({ id, state, mode })
@@ -120,14 +126,7 @@ export const HANDLERS: { [K in Reaching]: Handler<K> } = {
     const targets = await bound.targets().catch(() => undefined)
     if (targets === undefined)
       return unavailable('targets', 'the agent definitions cannot be read now')
-    return completed('targets', {
-      targets: targets.map(({ name, type, summary }) => ({
-        agent: name,
-        type,
-        summary,
-        modes: MODES[type],
-      })),
-    })
+    return completed('targets', { targets: targets.map(targetOf) })
   },
   show: ({ dispatching, context }, { dispatch }) =>
     reading('show', () => dispatching.show(context, dispatch), shown),

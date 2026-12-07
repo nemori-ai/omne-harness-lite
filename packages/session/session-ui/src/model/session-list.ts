@@ -26,6 +26,7 @@ export type SessionList =
 
 export type ListEvent =
   | Readonly<{ kind: 'list-load' }>
+  | Readonly<{ kind: 'list-back' }>
   | Readonly<{ kind: 'list-more' }>
   | Readonly<{ kind: 'list-read'; token: number; answer: ListAnswer }>
 
@@ -33,8 +34,9 @@ export type ListEffect = Readonly<{ kind: 'list-sessions'; token: number; cursor
 
 export type ListStep = Readonly<{ list: SessionList; effects: readonly ListEffect[] }>
 
+/** What a session is called to a person; one with no title yet is a new session, its id is not on the surface. */
 export function sessionName(item: ListedSession): string {
-  return item.title ?? `未命名的会话 ${item.session.slice(0, 8)}`
+  return item.title ?? '新会话'
 }
 
 export type Relation = NonNullable<ListedSession['relation']>
@@ -113,6 +115,8 @@ export function stepList(list: SessionList, event: ListEvent): ListStep {
   switch (event.kind) {
     case 'list-load':
       return readFirst(list)
+    case 'list-back':
+      return list.kind === 'reading' ? { list, effects: [] } : readFirst(list)
     case 'list-more':
       return readMore(list)
     case 'list-read':

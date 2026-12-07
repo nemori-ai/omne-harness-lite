@@ -1,10 +1,11 @@
 import type { PortRead } from '@omne-harness/dispatch'
-import type { Dispatch, DispatchId } from '@omne-harness/dispatch-contract'
+import type { CallClosing, Dispatch, DispatchId } from '@omne-harness/dispatch-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   DurableEvidence,
   Reply,
   ToolFailure,
+  ToolState,
   ToolWaitId,
   WaitRecord,
 } from '@omne-harness/tool-contract'
@@ -23,14 +24,14 @@ import {
 
 type Access = CallAccess<unknown>
 type Tenant = Access['tenant']
-type Facts = Pick<ToolRecovery, 'waits' | 'waitRequest' | 'tasks'>
+type Facts = Pick<ToolRecovery, 'waits' | 'waitRequest' | 'tasks' | 'state'>
 type Bridge = ToolDecisionBridge<unknown>
 
 export type ReportBridgeInput = Readonly<{
   recoveryOf: (access: Access) => Reply<Facts>
   dispatchOf: (tenant: Tenant, id: DispatchId) => Promise<PortRead<Dispatch | null>>
-  /** The wait of this dispatch was closed: an outcome that is there now goes to its second place. */
-  waitClosed: (tenant: Tenant, id: DispatchId) => void
+  /** The report wait of a dispatching call was closed, and how its call ended: the registry finds the dispatch by the call. Asked again, it is recalled. */
+  callClosed: (tenant: Tenant, call: string, how: CallClosing) => Promise<'done' | 'unavailable'>
 }>
 
 const invalid = (field: string, reason: string): Outcome<never, ToolFailure> =>
@@ -61,6 +62,14 @@ function dispatchIdOf(facts: Facts, wait: ToolWaitId): Outcome<DispatchId, ToolF
   if (kept === null || kept.wait !== wait) return invalid('request', 'the wait request is not kept')
   const id = readReportWaitRequest(kept.request)
   return id === null ? invalid('request', 'the kept request names no dispatch') : succeed(id)
+}
+
+/** How the call of a closed wait ended: a control withdrew it, a control stopped it, or it ended with no control. */
+function closingOf(state: ToolState): CallClosing {
+  if (state.phase !== 'settled' || state.terminal.kind !== 'interrupted') return 'ended'
+  const { cause } = state.terminal
+  if (cause.kind !== 'control') return 'ended'
+  return cause.withdrawn ? 'withdrawn' : 'stopped'
 }
 
 const closing = (access: Access, wait: ToolWaitId, terminal: DurableEvidence, cause: string) =>
@@ -102,11 +111,15 @@ export function createReportBridge(input: ReportBridgeInput): Bridge {
     return { value, evidence: evidence(`dispatch-outcome/${dispatch.id}`, [JSON.stringify(value)]) }
   }
 
-  const tell = async (access: Access, wait: ToolWaitId): Promise<void> => {
-    const facts = await input.recoveryOf(access)
-    if ('failure' in facts) return
-    const id = dispatchIdOf(facts.ok, wait)
-    if ('ok' in id) input.waitClosed(access.tenant, id.ok)
+  // A withdrawal is told before the closing is acknowledged, so Tool asks again until it holds.
+  const tell = async (access: Access, wait: ToolWaitId): Promise<boolean> => {
+    const facts = await input.recoveryOf(access).catch(() => undefined)
+    if (facts === undefined || 'failure' in facts) return false
+    const closed = facts.ok.waits.find(item => item.intent.wait === wait)
+    if (closed === undefined || !isReportWait(closed)) return true
+    const how = closingOf(facts.ok.state)
+    const told = await input.callClosed(access.tenant, access.call, how).catch(() => undefined)
+    return told === 'done'
   }
 
   const recall = async (request: Parameters<Bridge['inspectOperation']>[0], facts: Facts) => {
@@ -158,8 +171,10 @@ export function createReportBridge(input: ReportBridgeInput): Bridge {
         : invalid('decision', 'the decision is not the outcome of the dispatch of the wait')
     },
     invalidate: async request => {
-      await tell(request, request.wait).catch(() => undefined)
-      return succeed(closing(request, request.wait, request.terminal, request.cause))
+      const told = await tell(request, request.wait)
+      return told
+        ? succeed(closing(request, request.wait, request.terminal, request.cause))
+        : UNAVAILABLE
     },
     inspectOperation: async request => {
       const facts = await input.recoveryOf(request)

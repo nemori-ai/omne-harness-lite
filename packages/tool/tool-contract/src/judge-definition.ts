@@ -267,7 +267,18 @@ const gateId: Check<string> = (value, at) => {
   if (typeof value !== 'string') return reject(at, 'type')
   return /^[a-z][a-z0-9-]{0,47}$/u.test(value) ? succeed(value) : reject(at, 'gate-id')
 }
-const gate = record({ id: gateId, title: oneLine, default: literal('deny', 'ask', 'auto') })
+const GATE_ORDER: readonly string[] = ['deny', 'ask', 'auto']
+const gate = refine(
+  record(
+    { id: gateId, title: oneLine, default: literal('deny', 'ask', 'auto') },
+    { ceiling: literal('ask', 'deny') },
+  ),
+  (value, at) =>
+    value.ceiling !== undefined &&
+    GATE_ORDER.indexOf(value.default) > GATE_ORDER.indexOf(value.ceiling)
+      ? { field: member(at, 'default'), reason: 'wider-than-ceiling' }
+      : undefined,
+)
 export const toolGates = unique(nonEmpty(list(gate)), entry => entry.id, 'id')
 const detailKind: Check<string> = (value, at) => {
   if (typeof value !== 'string') return reject(at, 'type')

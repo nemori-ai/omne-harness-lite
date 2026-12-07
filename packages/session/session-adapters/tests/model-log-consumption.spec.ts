@@ -33,16 +33,17 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { createSessionModelLogConsumptionPlugin } from '../src/cordis/model-log-consumption.ts'
 import { evidence, ok, operation, operationId, scene } from './fixtures/common-journal.ts'
+import { issue } from './fixtures/loop-writes.ts'
 import { SCHEMA, materialOf, type Draft } from './fixtures/model-delivery.ts'
 import { textOf } from './fixtures/tool-delivery.ts'
 
-async function modelScene(name: string, bind = true) {
+async function modelScene(name: string, bind = true, purpose: 'main' | 'live' = 'main') {
   const s = await scene(name)
   const result = sampleReceivedModelResult(s.access.tenant, name)
   if (result.delivery.producer !== 'model') throw new Error('fixture: a Model entry')
   const pending: Extract<PendingCall, { kind: 'model' }> = {
     kind: 'model',
-    purpose: 'main',
+    purpose,
     action: ok(decodeActionId('action')),
     reference: result.delivery.key.reference,
     consumption: result.consumption,
@@ -50,23 +51,7 @@ async function modelScene(name: string, bind = true) {
     fixed: evidence('request'),
   }
   const waits = [{ kind: 'producer' as const, pending }]
-  ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('pending'),
-      authority: s.opened.authority,
-      expected: s.opened.receipt.revision,
-      checkpoint: { ...s.checkpoint, calls: [pending] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [{ pending, action: pending.action, authority: s.opened.authority }],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  await issue(s, 'pending', [pending], { events: [{ kind: 'waiting', waits }] })
   const bindCall = async () =>
     ok(
       await s.backend.controls.interpret({
@@ -296,6 +281,120 @@ describe('a Model received entry becomes one entries-channel Session batch', () 
     expect(f.commits[1]?.start).toMatchObject({ kind: 'saved', progress: { through: '1' } })
     expect(entriesKinds(s).slice(3)).toEqual(['account.linked', 'entries.interpreted'])
   })
+
+  it('a result with one reported account among unreported ones links the account', async () => {
+    const s = await modelScene('mixed-accounts')
+    const result = s.result
+    if (!('accounts' in result.delivery)) throw new Error('fixture: a Model result')
+    const [reported] = result.delivery.accounts
+    if (reported === undefined) throw new Error('fixture: one account')
+    const dispatch = `${reported.dispatch}x` as typeof reported.dispatch
+    const mixed: ReceivedEntry = {
+      ...result,
+      delivery: { ...result.delivery, accounts: [{ dispatch, account: null }, reported] },
+    }
+    await receive(s, mixed, 'mixed')
+    const f = await assembled(s)
+
+    ok(await f.consume())
+
+    expect(entriesKinds(s)).toEqual([
+      'call.execution-fact',
+      'account.linked',
+      'entries.interpreted',
+    ])
+  })
+})
+
+describe('a live call', () => {
+  const at = '2026-12-05T00:00:00Z'
+
+  async function receiveLive(s: ModelScene, frames: readonly unknown[], to: number) {
+    const draft: Draft = {
+      ...s.result,
+      delivery: {
+        producer: 'model',
+        key: { kind: 'live', reference: s.result.delivery.key.reference, from: 1, to },
+      },
+    }
+    const received = s.view.received
+    if (received === null) throw new Error('fixture: the provider serves received commits')
+    ok(
+      await received.commit({
+        ...s.access,
+        execution: s.execution,
+        operation: operation('receive-live'),
+        entry: draft,
+        material: materialOf(s.access.tenant, draft, value => ({
+          ...value,
+          delivery: { ...(value.delivery as object), frames },
+        })),
+      }),
+    )
+  }
+
+  it('each frame Model delivered is heard: an event by its number, a dropped run as a gap', async () => {
+    const s = await modelScene('live-frames', true, 'live')
+    const event = { t: 'started', expiresAt: null }
+    await receiveLive(s, [{ seq: 1, at, event }, { gap: { from: 2, to: 3 } }], 3)
+    const f = await assembled(s)
+
+    await f.consume()
+
+    const call = s.result.delivery.key.reference
+    expect(f.commits[0]?.observation.items[0]?.interpretation).toMatchObject([
+      { kind: 'live-heard', producer: { kind: 'model', call }, said: { call, seq: 1, at, event } },
+      {
+        kind: 'live-heard',
+        producer: { kind: 'model', call },
+        said: { call, gap: { from: 2, to: 3 } },
+      },
+    ])
+  })
+
+  it('the result of a live call is its execution fact and the end of its source', async () => {
+    const s = await modelScene('live-end', true, 'live')
+    await receive(s, s.result, 'result')
+    const f = await assembled(s)
+
+    await f.consume()
+
+    const call = s.result.delivery.key.reference
+    const parts = f.commits[0]?.observation.items[0]?.interpretation
+    expect(parts?.map(part => part.kind)).toEqual(['execution', 'account', 'live-heard'])
+    expect(parts?.[2]).toMatchObject({ said: { call, ended: { kind: 'completed' } } })
+  })
+
+  it('a result ends no live source when the live call registered in the work is another one', async () => {
+    const s = await modelScene('live-other')
+    await receive(s, s.result, 'result')
+    let added = 0
+    const f = await assembled(s, {
+      work: snapshot => ({
+        ...snapshot,
+        callRegistrations: (snapshot.callRegistrations ?? []).flatMap(record => {
+          if (record.registration.kind !== 'associated' || record.registration.purpose !== 'main')
+            return [record]
+          added += 1
+          const consumption = `${record.consumption}-other` as typeof record.consumption
+          return [
+            record,
+            {
+              ...record,
+              consumption,
+              registration: { ...record.registration, purpose: 'live' as const },
+            },
+          ]
+        }),
+      }),
+    })
+
+    ok(await f.consume())
+
+    expect(added).toBeGreaterThan(0)
+    const parts = f.commits[0]?.observation.items[0]?.interpretation
+    expect(parts?.map(part => part.kind)).toEqual(['execution', 'account'])
+  })
 })
 
 describe('after a commit', () => {
@@ -322,7 +421,7 @@ describe('after a commit', () => {
         return receivedEverything(snapshot)
       },
       load: async input => {
-        const loaded = await s.view.journal.load(input)
+        const loaded = await s.view.status(input)
         return 'ok' in loaded
           ? succeed({
               ...loaded.ok,
@@ -435,7 +534,7 @@ describe('trigger: the event of the Journal plugin wakes the consumption', () =>
     const f = await assembled(s, {
       load: async input => {
         loads += 1
-        const loaded = await s.view.journal.load(input)
+        const loaded = await s.view.status(input)
         return 'ok' in loaded && loads === 2
           ? succeed({ ...loaded.ok, revision: `${loaded.ok.revision}-moved` as never })
           : loaded
@@ -622,6 +721,33 @@ describe('failures stay failures and commit nothing', () => {
     expect(f.commits).toHaveLength(0)
   })
 
+  it('an account delivery whose material holds another account is not trusted: invalid', async () => {
+    const s = await modelScene('account-other')
+    await receive(s, s.result, 'result')
+    const account = sampleReceivedModelAccount(s.access.tenant, s.name, '1')
+    let tamper = false
+    const f = await assembled(s, {
+      read: async input => {
+        const read = await s.view.materials.read(input)
+        if (!tamper || 'failure' in read) return read
+        const { material: _material, ...draft } = account
+        return succeed(
+          materialOf(s.access.tenant, draft, value => {
+            const delivery = value.delivery as { account: { usage: object[] } }
+            const usage = [{ name: 'input', state: 'known', lexeme: '13', unit: 'token' }]
+            return { ...value, delivery: { ...delivery, account: { ...delivery.account, usage } } }
+          }),
+        )
+      },
+    })
+    ok(await f.consume())
+    await receive(s, account, 'account')
+    tamper = true
+
+    expect(await f.consume()).toMatchObject({ failure: { kind: 'invalid' } })
+    expect(f.commits).toHaveLength(1)
+  })
+
   it('a consumption that is not the one Session bound to the call: invalid', async () => {
     const s = await modelScene('other-consumption')
     await receive(s, s.result, 'result')
@@ -739,12 +865,14 @@ describe('failures stay failures and commit nothing', () => {
         return s.backend.transactions.commitEntries(input)
       },
     })
-    const agent = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
+    const agent = ok(await s.view.loopJournal.loadLoop({ ...s.access, execution: s.execution }))
 
     expect(await f.consume()).toEqual({
       failure: { kind: 'unavailable', owner: 'session-storage', diagnostic: 'down' },
     })
-    expect(ok(await s.view.journal.load({ ...s.access, execution: s.execution }))).toEqual(agent)
+    expect(ok(await s.view.loopJournal.loadLoop({ ...s.access, execution: s.execution }))).toEqual(
+      agent,
+    )
     expect(await progressOf(s)).toBeUndefined()
 
     expect(ok(await f.consume())).toMatchObject({ committed: true, progress: { through: '1' } })

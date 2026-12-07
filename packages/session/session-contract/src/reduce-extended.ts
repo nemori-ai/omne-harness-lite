@@ -14,7 +14,13 @@ import {
   invalidAt,
   missingAt,
 } from './session-validation.ts'
-import { associated, registerCall, registeredWaiting } from './call-state.ts'
+import {
+  associated,
+  registerCall,
+  registeredWaiting,
+  unassociateCall,
+  voidCall,
+} from './call-state.ts'
 import {
   applyBackgroundSettled,
   applyBackgroundStop,
@@ -119,6 +125,7 @@ function applyWorkspaceChanged(
       kind: 'workspace',
       value: entry.workspace,
       workspaceAttachment: entry.workspaceAttachment,
+      ...(entry.drb === undefined ? {} : { drb: entry.drb }),
       basis: entry.basis,
     },
   ]
@@ -385,6 +392,8 @@ export function applyExtended(
       draft.resident = entry.resident
       return null
     case 'session.command-recorded':
+    case 'intake.withdrawn':
+    case 'intake.acceptance-confirmed':
     case 'session.adoption-noted':
       return null
     case 'session.child-recorded':
@@ -397,6 +406,7 @@ export function applyExtended(
       return applyInputsReleased(draft, entry)
     case 'hitl.decision':
     case 'run.attempt-exited':
+    case 'run.call-recorded':
       return null
     case 'history.annotated':
       return applyHistoryAnnotated(draft, entry)
@@ -412,6 +422,10 @@ export function applyExtended(
     case 'call.execution-fact':
     case 'account.linked':
       return applyProducerFact(draft, entry)
+    case 'call.voided':
+      return voidCall(draft, entry.consumption, entry.basis)
+    case 'call.unassociated':
+      return unassociateCall(draft, entry.consumption)
     case 'call.backgrounded':
       return applyBackgrounded(draft, entry)
     case 'call.background-settled':

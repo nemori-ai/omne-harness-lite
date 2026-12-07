@@ -7,9 +7,11 @@ import {
   DeviceIcon,
   IconButton,
   Input,
+  LoadingIndicator,
   RetryIcon,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import { documentType } from '../model/document-types.ts'
 import {
   ACCEPTED_TYPES,
   AttachmentTray,
@@ -19,7 +21,7 @@ import {
 } from '../model/attachment-tray.ts'
 import { Recorder, type Microphone, type RecorderState } from '../model/recorder.ts'
 import { Snapper, type ScreenSource, type SnapperState } from '../model/snapper.ts'
-import { UNREADABLE } from '../model/prepare.ts'
+import { NO_WORDS, UNREADABLE } from '../model/prepare.ts'
 import type { MediaClient } from '../model/upload.ts'
 import {
   mediaTray,
@@ -42,23 +44,40 @@ export type AttachmentTrayProps = Readonly<{
 const NONE: readonly Attachment[] = []
 const idle = () => () => undefined
 
-const READY: Readonly<Record<'none' | 'converted' | 'inconvertible', string>> = {
-  none: '已备好',
-  converted: '已转出文字（较长，另存了一份）',
-  inconvertible: '已备好，没有可转出的文字',
+/** The words a chip says: why it failed, that no words came out of it, or the few words a voice was made into. */
+export function statusOf(item: Attachment): string | null {
+  const { state } = item
+  if (state.kind === 'failed') return state.reason
+  if (state.kind !== 'ready') return null
+  if (state.outcome === 'converted') return state.text
+  if (state.outcome === 'none') return null
+  return state.reason === undefined ? NO_WORDS : UNREADABLE[state.reason]
 }
 
-/** How far one attachment has come, in words: what its chip and a file handed to a canvas say. */
-export function statusOf(item: Attachment): string {
+const percentOf = (item: Attachment, sent: number): number =>
+  item.bytes === 0 ? 0 : Math.floor((sent / item.bytes) * 100)
+
+/** How far one attachment has come: its upload as a line filling under it, its preparing as the loading ink, else words. */
+export function ChipStatus({ item }: Readonly<{ item: Attachment }>) {
   const { state } = item
-  if (state.kind === 'ready' && state.reason !== undefined)
-    return `已附上，${UNREADABLE[state.reason]}`
-  if (state.kind === 'ready')
-    return state.text === null ? READY[state.outcome] : `已转出：${state.text}`
-  if (state.kind === 'failed') return state.reason
-  if (state.kind === 'preparing') return '在转换…'
-  const percent = item.bytes === 0 ? 0 : Math.floor((state.sent / item.bytes) * 100)
-  return `上传中 ${String(percent)}%`
+  if (state.kind === 'uploading')
+    return (
+      <span
+        className="omne-media-chip-progress"
+        role="progressbar"
+        aria-label={`上传 ${item.name}`}
+        aria-valuenow={percentOf(item, state.sent)}
+        style={{ inlineSize: `${String(percentOf(item, state.sent))}%` }}
+      />
+    )
+  if (state.kind === 'preparing')
+    return (
+      <span className="omne-media-chip-busy" role="status" aria-label={`在读 ${item.name}`}>
+        <LoadingIndicator size="sm" />
+      </span>
+    )
+  const said = statusOf(item)
+  return said === null ? null : <span className="omne-media-chip-status">{said}</span>
 }
 
 function useTray(props: AttachmentTrayProps): AttachmentTray | null {
@@ -83,7 +102,10 @@ function useTray(props: AttachmentTrayProps): AttachmentTray | null {
 
 export const pickedOf = (file: File): PickedFile => ({
   name: file.name,
-  type: file.type,
+  type:
+    file.type === '' || file.type === 'application/octet-stream'
+      ? (documentType(file.name) ?? file.type)
+      : file.type,
   size: file.size,
   read: async () => new Uint8Array(await file.arrayBuffer()),
   blob: file,
@@ -96,7 +118,9 @@ function attach(tray: AttachmentTray | null, files: Iterable<File> | null | unde
   return true
 }
 
-/** Pictures pasted into or dropped on the form this element stands in are attached too. */
+const DROP_MARK = 'data-media-drop'
+
+/** Pictures pasted into or dropped on the form this element stands in are attached too; while files are dragged over it the form is marked, and its line darkens. */
 function useFormDrops(root: RefObject<HTMLElement | null>, tray: AttachmentTray | null): void {
   useEffect(() => {
     const form = root.current?.closest('form')
@@ -104,19 +128,29 @@ function useFormDrops(root: RefObject<HTMLElement | null>, tray: AttachmentTray 
     const onPaste = (event: ClipboardEvent) => {
       if (attach(tray, event.clipboardData?.files)) event.preventDefault()
     }
+    const over = (on: boolean) => form.toggleAttribute(DROP_MARK, on)
     const onDrop = (event: DragEvent) => {
+      over(false)
       if (attach(tray, event.dataTransfer?.files)) event.preventDefault()
     }
     const onDragOver = (event: DragEvent) => {
-      if (event.dataTransfer?.types.includes('Files') === true) event.preventDefault()
+      if (event.dataTransfer?.types.includes('Files') !== true) return
+      event.preventDefault()
+      over(true)
+    }
+    const onDragLeave = (event: DragEvent) => {
+      if (!(event.relatedTarget instanceof Node && form.contains(event.relatedTarget))) over(false)
     }
     form.addEventListener('paste', onPaste)
     form.addEventListener('drop', onDrop)
     form.addEventListener('dragover', onDragOver)
+    form.addEventListener('dragleave', onDragLeave)
     return () => {
+      over(false)
       form.removeEventListener('paste', onPaste)
       form.removeEventListener('drop', onDrop)
       form.removeEventListener('dragover', onDragOver)
+      form.removeEventListener('dragleave', onDragLeave)
     }
   }, [root, tray])
 }
@@ -125,7 +159,7 @@ const STILL: RecorderState = { kind: 'idle', problem: null }
 const SAYING: Readonly<Partial<Record<RecorderState['kind'], string>>> = {
   opening: '松开结束',
   recording: '松开结束',
-  encoding: '在转成 WAV…',
+  encoding: '在存录音…',
 }
 const HOLD_KEYS = new Set([' ', 'Enter'])
 
@@ -151,6 +185,18 @@ function RecordButton({
   const { recorder, state } = useRecorder(tray, microphone)
   const press = () => void recorder?.press()
   const release = () => void recorder?.release()
+  const holding = state.kind === 'opening' || state.kind === 'recording'
+  useEffect(() => {
+    if (!holding || recorder === null) return undefined
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      recorder.discard()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [holding, recorder])
   return (
     <>
       <IconButton
@@ -158,7 +204,7 @@ function RecordButton({
         size="icon-compact"
         label="按住录音"
         {...mediaTrayRecord.props}
-        aria-pressed={state.kind === 'opening' || state.kind === 'recording'}
+        aria-pressed={holding}
         disabled={recorder === null || state.kind === 'encoding'}
         onPointerDown={press}
         onPointerUp={release}
@@ -247,26 +293,21 @@ function ScreenshotButton({
 type ChipProps = Readonly<{ item: Attachment; onRemove: () => void; onRetry: () => void }>
 
 function Chip({ item, onRemove, onRetry }: ChipProps) {
-  const retryable = item.state.kind === 'failed' && item.state.ref !== undefined
+  const { state } = item
+  const retryable = state.kind === 'failed' && (state.ref !== undefined || state.again === true)
   return (
-    <li className="omne-media-chip" {...mediaTrayChip.props} data-state={item.state.kind}>
+    <li className="omne-media-chip" {...mediaTrayChip.props} data-state={state.kind}>
       {item.preview === null ? null : <img src={item.preview} alt={`${item.name} 的预览`} />}
       <span className="omne-media-chip-name">{item.name}</span>
-      <span className="omne-media-chip-status">{statusOf(item)}</span>
+      <ChipStatus item={item} />
       {retryable ? (
         <IconButton type="button" size="icon-compact" label={`重试 ${item.name}`} onClick={onRetry}>
           <RetryIcon />
         </IconButton>
       ) : null}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-compact"
-        aria-label={`去掉 ${item.name}`}
-        onClick={onRemove}
-      >
+      <IconButton type="button" size="icon-compact" label={`去掉 ${item.name}`} onClick={onRemove}>
         <DeleteIcon />
-      </Button>
+      </IconButton>
     </li>
   )
 }
@@ -277,6 +318,7 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
   const items = useSyncExternalStore(tray?.subscribe ?? idle, tray?.read ?? (() => NONE))
   const root = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  const picker = useRef<HTMLButtonElement>(null)
   useFormDrops(root, tray)
   return (
     <div className="omne-media-tray" {...mediaTray.props} ref={root}>
@@ -286,7 +328,10 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
             <Chip
               key={item.id}
               item={item}
-              onRemove={() => tray?.remove(item.id)}
+              onRemove={() => {
+                tray?.remove(item.id)
+                picker.current?.focus()
+              }}
               onRetry={() => tray?.retry(item.id)}
             />
           ))}
@@ -307,7 +352,8 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
       <IconButton
         type="button"
         size="icon-compact"
-        label="附加图片、语音或 PDF"
+        label="选择会话附件"
+        ref={picker}
         {...mediaTrayAttach.props}
         onClick={() => input.current?.click()}
       >

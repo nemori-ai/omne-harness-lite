@@ -1,6 +1,6 @@
-import { Ago, ImpactPanel, LoadingState } from '@omne-harness/ui-kit'
+import { Ago, formatBytes, ImpactPanel, LoadingState } from '@omne-harness/ui-kit'
 import { useEffect, useState, type JSX } from 'react'
-import { sizeText, type KeptAmount, type KeptDataFace } from './kept-data.ts'
+import { type KeptAmount, type KeptDataFace } from './kept-data.ts'
 
 type Amount = KeptAmount | Readonly<{ kind: 'reading' }>
 
@@ -26,7 +26,7 @@ export function useKept(data: KeptDataFace | undefined, name: string) {
 }
 
 const amountText = (amount: Extract<Amount, { kind: 'read' }>) =>
-  `${String(amount.entries)} 条，共 ${sizeText(amount.bytes)}`
+  `${String(amount.entries)} 条，共 ${formatBytes(amount.bytes)}`
 
 export function KeptSection({ amount }: Readonly<{ amount: Amount }>): JSX.Element {
   return (
@@ -50,7 +50,7 @@ export function KeptSection({ amount }: Readonly<{ amount: Amount }>): JSX.Eleme
         </p>
       )}
       <p className="plugin-view-hint">
-        禁用或移除这份 Plugin 都不删这些；再装上同名的一份还读得到。要删，在「更多」里删。
+        禁用或移除这份插件都不删这些；再装上同名的一份还读得到。要删，在「更多」里删。
       </p>
     </>
   )
@@ -67,8 +67,8 @@ type ClearPanelProps = Readonly<{
 }>
 
 const REFUSED: Readonly<Record<string, string>> = {
-  denied: '你现在不能替这个租户删它存的东西。',
-  'basis-unavailable': '现在删不了：存储答不上来。什么都没删。',
+  denied: '你没有权限删它存的东西。',
+  'basis-unavailable': '现在删不了，什么都没删。稍后再试。',
 }
 
 /** Asks before everything the plugin keeps goes; a clear whose end is not known says so, and asking again is safe. */
@@ -94,7 +94,7 @@ export function ClearPanel(props: ClearPanelProps): JSX.Element {
           <p>它存的全部东西，删了找不回来。</p>
         )
       }
-      kept="这份 Plugin 本身、它的设置与权限。之后它还能再存。"
+      kept="这份插件本身、它的设置与权限。之后它还能再存。"
       confirmLabel="删掉"
       cancelLabel="不删"
       tone="danger"

@@ -1,176 +1,45 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { Failure } from './evaluation.ts'
-import type { ActionId, AgentOperationId, ConsumptionId, InputBatchId } from './identity.ts'
-
-export type CallNo = number
-
-export type LoopData =
-  | null
-  | boolean
-  | number
-  | string
-  | readonly LoopData[]
-  | Readonly<{ [key: string]: LoopData }>
-
-export type LoopAdoptionPin = Readonly<{
-  name: string
-  version: string
-  startedAt: number
-  seed: number
-}>
-
-export type LoopEffectTarget =
-  | Readonly<{ kind: 'model'; action: ActionId }>
-  | Readonly<{ kind: 'act'; action: ActionId }>
-  | Readonly<{ kind: 'tool'; tool: string; action: ActionId }>
-
-export type LoopFailure = Readonly<{
-  category: 'exception' | 'invariant' | 'rejected'
-  failureKind: Failure['kind']
-  diagnostic: string
-  at: string
-}>
-
-export type LoopFinishTarget = Readonly<{
-  kind: 'finish'
-  outcome: Readonly<{ kind: 'complete' }> | Readonly<{ kind: 'fail'; failure: LoopFailure }>
-}>
-
-export type LoopAnswer =
-  | Readonly<{ kind: 'received'; consumption: ConsumptionId }>
-  | Readonly<{ kind: 'inline'; value: LoopData }>
-
-export type LoopOutcome =
-  | Readonly<{ kind: 'complete' }>
-  | Readonly<{ kind: 'cancelled' }>
-  | Readonly<{ kind: 'fail'; failure: LoopFailure }>
-
-/** Agent's points: a pass at one hangs under the call it serves (0 is the execution itself) and takes no call number. */
-export const AGENT_POINTS = [
-  'execution_started',
-  'before_model_call',
-  'after_model_call',
-  'before_action',
-  'after_action',
-  'before_terminal',
-  'after_terminal',
-] as const
-export type AgentPoint = (typeof AGENT_POINTS)[number]
-export type AgentPassOutcome = 'go' | 'veto'
-
-export type LoopRecordEntry =
-  | Readonly<{ kind: 'adopted'; adoption: LoopAdoptionPin }>
-  | Readonly<{ kind: 'taken'; call: CallNo; batch: InputBatchId }>
-  /** A call to the outside as the decider asked it, written before admission is asked. */
-  | Readonly<{ kind: 'asked'; call: CallNo; target: LoopEffectTarget; request: LoopData }>
-  | Readonly<{ kind: 'issued'; call: CallNo; target: LoopEffectTarget | LoopFinishTarget }>
-  | Readonly<{
-      kind: 'blocked'
-      call: CallNo
-      target: LoopEffectTarget
-      by: string
-      reason: string
-    }>
-  | Readonly<{
-      kind: 'pass-opened'
-      call: CallNo
-      point: string
-      object: LoopData
-      chain: readonly string[]
-    }>
-  | Readonly<{ kind: 'member'; call: CallNo; index: number; conclusion: LoopData }>
-  | Readonly<{ kind: 'agent-pass'; call: number; point: AgentPoint; chain: readonly string[] }>
-  | Readonly<{
-      kind: 'agent-member'
-      call: number
-      point: AgentPoint
-      index: number
-      conclusion: LoopData
-    }>
-  | Readonly<{
-      kind: 'agent-passed'
-      call: number
-      point: AgentPoint
-      outcome: AgentPassOutcome
-      effect: LoopData
-    }>
-  | Readonly<{ kind: 'reminded'; call: number; point: AgentPoint; index: number }>
-  | Readonly<{ kind: 'fed'; call: CallNo; answer: LoopAnswer }>
-  | Readonly<{ kind: 'custody'; call: CallNo; why: 'background' | 'cancel' }>
-  | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
-  | Readonly<{ kind: 'finished'; outcome: LoopOutcome }>
-
-type CallOpening =
-  | Extract<LoopRecordEntry, { kind: 'taken' | 'asked' }>
-  | (Extract<LoopRecordEntry, { kind: 'issued' | 'blocked' }> & Readonly<{ request?: LoopData }>)
-type CallSettling = Readonly<{ fed: boolean; held: boolean }>
-
-export type LoopCall =
-  | (CallOpening & CallSettling)
-  | (Readonly<{
-      kind: 'pass'
-      call: CallNo
-      point: string
-      object: LoopData
-      chain: readonly string[]
-    }> &
-      CallSettling &
-      Readonly<{ members: number }>)
-
-export type LoopRecordState =
-  | Readonly<{ kind: 'open' }>
-  | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
-  | Readonly<{ kind: 'finished'; outcome: LoopOutcome }>
-
-export type AgentPass = Readonly<{
-  call: number
-  point: AgentPoint
-  chain: readonly string[]
-  members: number
-  outcome: AgentPassOutcome | null
-  effect: LoopData | null
-  reminded: readonly number[]
-}>
-
-export type LoopRecordView = Readonly<{
-  adoption: LoopAdoptionPin
-  calls: readonly LoopCall[]
-  passes: readonly AgentPass[]
-  fed: readonly CallNo[]
-  state: LoopRecordState
-  length: number
-}>
-
-export type LoopRecordRule =
-  | 'not-adopted'
-  | 'adopted-again'
-  | 'call-out-of-order'
-  | 'after-cancel'
-  | 'after-finish'
-  | 'unknown-call'
-  | 'not-asked'
-  | 'unanswered'
-  | 'pass-again'
-  | 'members-open'
-  | 'not-passed'
-  | 'not-a-pass'
-  | 'member-out-of-order'
-  | 'settled'
-  | 'not-external'
-  | 'custody-reason'
-  | 'already-cancelled'
-  | 'finish-outcome'
-  | 'obligations-open'
-
-export type LoopRecordBreak = Readonly<{ at: number; rule: LoopRecordRule }>
-
-export type LoopObligation = Readonly<{ call: CallNo; kind: 'model' | 'act' | 'tool' | 'pass' }>
+import { nestedActionOf } from './identity.ts'
+import type { ActionId } from './identity.ts'
+import type { LoopAct, LoopSlot } from './loop-act.ts'
+import type { LoopRecordBreak, LoopRecordRule } from './loop-record-rules.ts'
+import type { LoopOutcome } from './loop-outcome.ts'
+import type { LoopFinalStanding } from './loop-record-shape.ts'
+export * from './loop-record-shape.ts'
+import { NEEDS_COMPACTION } from './loop-record-shape.ts'
+import type {
+  CallNo,
+  LoopAdoptionPin,
+  LoopIssueTarget,
+  LoopReadTarget,
+  LoopActTarget,
+  LoopAtOnceTarget,
+  LoopEffectTarget,
+  LoopAnswer,
+  LoopRecordEntry,
+  LoopCall,
+  LoopNested,
+  LoopCard,
+  LoopRecordState,
+  AgentPass,
+  LoopCompaction,
+  LoopRecordView,
+  LoopObligation,
+  LoopHumanWait,
+} from './loop-record-shape.ts'
 
 type Draft = {
   adoption: LoopAdoptionPin
   calls: LoopCall[]
   passes: AgentPass[]
+  acts: LoopAct[]
+  cards: LoopCard[]
+  compactions: LoopCompaction[]
+  nested: LoopNested[]
   fed: CallNo[]
+  openLive: CallNo[]
+  voided: LoopRecordView['voided'][number][]
+  stopping: ActionId[]
   state: LoopRecordState
   length: number
 }
@@ -186,14 +55,20 @@ export function foldLoopRecord(
     adoption: first.adoption,
     calls: [],
     passes: [],
+    acts: [],
+    cards: [],
+    compactions: [],
+    nested: [],
     fed: [],
+    openLive: [],
+    voided: [],
+    stopping: [],
     state: { kind: 'open' },
     length: 1,
   }
   return extendLoopRecord(start, rest)
 }
 
-/** The view with these entries appended, judged by the same rules; the given view is not changed. */
 export function extendLoopRecord(
   view: LoopRecordView,
   entries: readonly LoopRecordEntry[],
@@ -202,7 +77,14 @@ export function extendLoopRecord(
     ...view,
     calls: [...view.calls],
     passes: [...view.passes],
+    acts: [...view.acts],
+    cards: [...view.cards],
+    compactions: [...view.compactions],
+    nested: [...view.nested],
     fed: [...view.fed],
+    openLive: [...view.openLive],
+    voided: [...view.voided],
+    stopping: [...view.stopping],
   }
   for (const entry of entries) {
     const broken = apply(draft, entry)
@@ -214,72 +96,178 @@ export function extendLoopRecord(
       ...draft,
       calls: [...draft.calls],
       passes: [...draft.passes],
+      acts: [...draft.acts],
+      cards: [...draft.cards],
+      compactions: [...draft.compactions],
+      nested: [...draft.nested],
       fed: [...draft.fed],
+      openLive: [...draft.openLive],
+      voided: [...draft.voided],
+      stopping: [...draft.stopping],
     }),
   )
 }
 
-/** The calls to the outside that are open: neither fed to the decider nor with the custodian. */
+/** What is still open: outside calls neither fed nor held, sent actions without a slot, cards not answered or closed. */
 export function loopObligations(view: LoopRecordView): readonly LoopObligation[] {
-  return view.calls.flatMap((call): LoopObligation[] => {
-    if (call.fed || call.held) return []
+  const calls = view.calls.flatMap((call): LoopObligation[] => {
+    if ((call.fed && !view.openLive.includes(call.call)) || call.held) return []
     if (call.kind === 'pass') return [{ call: call.call, kind: 'pass' }]
     if (call.kind === 'issued' && call.target.kind !== 'finish')
-      return [{ call: call.call, kind: call.target.kind }]
+      return [{ call: call.call, kind: call.target.kind, action: call.target.action }]
     return []
   })
+  const acts = view.acts.flatMap((act): LoopObligation[] =>
+    act.sent && act.slot === null && !act.held
+      ? [{ call: act.call, kind: 'act', action: act.action }]
+      : [],
+  )
+  const cards = view.cards.flatMap((card): LoopObligation[] =>
+    isOpen(card) ? [{ call: card.call, kind: 'card', round: card.round }] : [],
+  )
+  return [...calls, ...acts, ...cards]
+}
+
+export function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[] {
+  return view.cards.flatMap(({ call, action, point, passage, round, state, cards }) =>
+    state === 'presented' ? [{ call, action, point, passage, round, cards }] : [],
+  )
+}
+
+/** The allowed actions of a batch the barrier and the order let out now, in the order they were named. */
+export function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[] {
+  if (!barrierOpen(view, call)) return []
+  const acts = view.acts.filter(act => act.call === call)
+  return acts.flatMap((act, at) =>
+    act.verdict?.kind === 'allowed' && !act.sent && !waitsOnEarlier(acts.slice(0, at), act)
+      ? [act.action]
+      : [],
+  )
+}
+
+const isOpen = (card: LoopCard): boolean => card.state === 'opened' || card.state === 'presented'
+
+function barrierOpen(view: Pick<LoopRecordView, 'acts' | 'cards'>, call: CallNo): boolean {
+  const open = view.cards.some(card => card.call === call && isOpen(card))
+  return !open && view.acts.every(act => act.call !== call || act.verdict !== null)
+}
+
+const concurrent = (act: LoopAct): boolean =>
+  act.verdict?.kind === 'allowed' && act.verdict.concurrent
+
+// An allowed action starts after each earlier one started, and after it ended unless both may run at the same time.
+const waitsOnEarlier = (earlier: readonly LoopAct[], act: LoopAct): boolean =>
+  earlier.some(
+    item =>
+      item.verdict?.kind === 'allowed' &&
+      (!item.sent || (item.slot === null && !(concurrent(item) && concurrent(act)))),
+  )
+
+type Rule<K extends LoopRecordEntry['kind']> = (
+  draft: Draft,
+  entry: Extract<LoopRecordEntry, { kind: K }>,
+) => Step
+
+const issuedOrBlocked: Rule<'issued' | 'blocked'> = (draft, entry) => {
+  if (draft.cards.some(card => card.call === entry.call && isOpen(card))) return 'card-open'
+  return entry.target.kind === 'finish'
+    ? open(draft, entry.call, { ...entry, fed: false, held: false })
+    : answered(draft, entry, entry.target)
+}
+
+const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
+  adopted: () => 'adopted-again',
+  taken: (draft, entry) => open(draft, entry.call, { ...entry, fed: false, held: false }),
+  asked: (draft, entry) =>
+    entry.target.kind === 'act'
+      ? batch(draft, entry, entry.target)
+      : open(draft, entry.call, { ...entry, fed: false, held: false }),
+  issued: (draft, entry) => issuedOrBlocked(draft, entry),
+  blocked: (draft, entry) => issuedOrBlocked(draft, entry),
+  'pass-opened': (draft, { call, point, object, chain }) =>
+    open(draft, call, {
+      kind: 'pass',
+      call,
+      point,
+      object,
+      chain,
+      members: 0,
+      reminded: [],
+      fed: false,
+      held: false,
+    }),
+  member: (draft, entry) => concluded(draft, entry.call, entry.index),
+  withdrawing: (draft, { call, of }) => {
+    const waited = draft.calls[of - 1]
+    if (waited === undefined || waited.fed || of >= call) return 'withdrawn-unwaited'
+    return open(draft, call, { kind: 'withdrawal', call, of, fed: false, held: false })
+  },
+  'agent-pass': (draft, entry) => agentPass(draft, entry),
+  'agent-member': (draft, entry) => agentSettled(draft, entry),
+  'agent-passed': (draft, entry) => agentSettled(draft, entry),
+  reminded: (draft, entry) => reminded(draft, entry),
+  judged: (draft, entry) => judged(draft, entry),
+  'nested-asked': (draft, entry) => nestedAsked(draft, entry),
+  'nested-judged': (draft, entry) => nestedJudged(draft, entry),
+  sent: (draft, entry) => sent(draft, entry),
+  slot: (draft, entry) => slotted(draft, entry),
+  said: (draft, entry) => said(draft, entry),
+  'card-opened': (draft, entry) => cardOpened(draft, entry),
+  'card-presented': (draft, entry) => cardSettled(draft, entry),
+  'card-answered': (draft, entry) => cardSettled(draft, entry),
+  'card-closed': (draft, entry) => cardSettled(draft, entry),
+  fed: (draft, entry) => fedTo(draft, entry.call, entry.answer),
+  'compaction-needed': (draft, entry) => compactionNeeded(draft, entry),
+  compacting: (draft, entry) => compacting(draft, entry),
+  compacted: (draft, entry) => compacted(draft, entry),
+  custody: (draft, entry) =>
+    entry.action === null
+      ? handedOver(draft, entry.call, entry.why)
+      : actHeld(draft, entry.call, entry.action, entry.why),
+  cancelled: (draft, entry) => {
+    if (draft.state.kind === 'cancelled') return 'already-cancelled'
+    draft.state = { kind: 'cancelled', control: entry.control }
+    return null
+  },
+  finished: (draft, entry) => finished(draft, entry.outcome, entry.standing),
+  voided: (draft, entry) => voidedIntent(draft, entry),
+  'live-ended': (draft, entry) => liveEnded(draft, entry.call),
+  stopping: (draft, entry) => stopping(draft, entry.call, entry.action),
 }
 
 function apply(draft: Draft, entry: LoopRecordEntry): Step {
   if (draft.state.kind === 'finished') return observed(draft, entry)
-  switch (entry.kind) {
-    case 'adopted':
-      return 'adopted-again'
-    case 'taken':
-    case 'asked':
-      return open(draft, entry.call, { ...entry, fed: false, held: false })
-    case 'issued':
-    case 'blocked':
-      return entry.target.kind === 'finish'
-        ? open(draft, entry.call, { ...entry, fed: false, held: false })
-        : answered(draft, entry)
-    case 'pass-opened':
-      return open(draft, entry.call, {
-        kind: 'pass',
-        call: entry.call,
-        point: entry.point,
-        object: entry.object,
-        chain: entry.chain,
-        members: 0,
-        fed: false,
-        held: false,
-      })
-    case 'member':
-      return concluded(draft, entry.call, entry.index)
-    case 'agent-pass':
-      return agentPass(draft, entry)
-    case 'agent-member':
-    case 'agent-passed':
-      return agentSettled(draft, entry)
-    case 'reminded':
-      return reminded(draft, entry)
-    case 'fed':
-      return fedTo(draft, entry.call)
-    case 'custody':
-      return handedOver(draft, entry.call, entry.why)
-    case 'cancelled':
-      if (draft.state.kind === 'cancelled') return 'already-cancelled'
-      draft.state = { kind: 'cancelled', control: entry.control }
-      return null
-    case 'finished':
-      return finished(draft, entry.outcome)
-  }
+  const rule = RULES[entry.kind] as (draft: Draft, entry: LoopRecordEntry) => Step
+  return rule(draft, entry)
 }
 
 function open(draft: Draft, call: CallNo, opened: LoopCall): Step {
   if (draft.state.kind === 'cancelled') return 'after-cancel'
   if (call !== draft.calls.length + 1) return 'call-out-of-order'
   draft.calls.push(opened)
+  return null
+}
+
+function batch(
+  draft: Draft,
+  entry: Extract<LoopRecordEntry, { kind: 'asked' }>,
+  target: LoopActTarget,
+): Step {
+  const { actions } = target
+  if (actions.length === 0 || new Set(actions).size !== actions.length) return 'batch-shape'
+  if (draft.acts.some(act => actions.includes(act.action))) return 'acted-again'
+  const opened = open(draft, entry.call, { ...entry, fed: false, held: false })
+  if (opened !== null) return opened
+  for (const action of actions)
+    draft.acts.push({
+      call: entry.call,
+      action,
+      verdict: null,
+      sent: false,
+      slot: null,
+      held: false,
+      said: false,
+    })
   return null
 }
 
@@ -296,43 +284,156 @@ function settle(
   return null
 }
 
-// Admission answered an asked call: it is issued or blocked as it was asked, under the same number.
 function answered(
   draft: Draft,
   entry: Extract<LoopRecordEntry, { kind: 'issued' | 'blocked' }>,
+  target: LoopIssueTarget | LoopReadTarget,
 ): Step {
   if (draft.state.kind === 'cancelled') return 'after-cancel'
+  const compaction = compactionRule(draft, entry, target)
+  if (compaction !== null) return compaction
   return settle(draft, entry.call, found => {
-    if (found.kind !== 'asked' || found.fed || !sameTarget(found.target, entry.target))
-      return 'not-asked'
-    const point = entry.target.kind === 'model' ? 'before_model_call' : 'before_action'
-    const before = draft.passes[passAt(draft, entry.call, point)]
-    if (entry.kind === 'issued' && before?.outcome !== 'go') return 'not-passed'
+    if (found.kind !== 'asked' || found.fed || !sameTarget(found.target, target)) return 'not-asked'
+    if (entry.kind === 'issued' && target.kind !== 'compact' && !carriesPass(draft, entry.call)) {
+      const point = target.kind === 'model' && !target.named ? 'before_model_call' : 'before_action'
+      if (draft.passes[passAt(draft, entry.call, point, null)]?.outcome !== 'go')
+        return 'not-passed'
+    }
     return { ...entry, request: found.request, fed: false, held: false }
   })
 }
 
-const sameTarget = (left: LoopEffectTarget, right: LoopEffectTarget | LoopFinishTarget): boolean =>
-  JSON.stringify(left) === JSON.stringify(right)
-
-const passAt = (draft: Draft, call: number, point: AgentPoint): number =>
-  draft.passes.findIndex(item => item.call === call && item.point === point)
-
-function agentPass(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'agent-pass' }>): Step {
-  if (draft.state.kind === 'cancelled') return 'after-cancel'
-  if (entry.call > draft.calls.length) return 'unknown-call'
-  if (passAt(draft, entry.call, entry.point) >= 0) return 'pass-again'
-  const { call, point, chain } = entry
-  draft.passes.push({ call, point, chain, members: 0, outcome: null, effect: null, reminded: [] })
+// One preparation compacts at most once, right after the model call that saved it; the next request needs none.
+function compactionRule(
+  draft: Draft,
+  entry: Extract<LoopRecordEntry, { kind: 'issued' | 'blocked' }>,
+  target: LoopIssueTarget | LoopReadTarget,
+): Step {
+  const last = draft.calls
+    .slice(0, entry.call - 1)
+    .filter(isAnswered)
+    .filter(call => call.target.kind === 'model' || call.target.kind === 'compact')
+    .at(-1)
+  if (target.kind !== 'compact' || entry.kind !== 'issued')
+    return needsCompaction(entry) && isCompaction(last) ? 'compacted-already' : null
+  const at = draft.compactions.length - 1
+  const needed = draft.compactions[at]
+  if (!needsCompaction(last) || needed === undefined || needed.call !== last?.call)
+    return 'not-compactable'
+  if (needed.compact !== null) return 'compacted-already'
+  draft.compactions[at] = { ...needed, compact: entry.call }
   return null
 }
 
-// A member concludes in order within its chain; the pass ends go only once every member has.
+function carriesPass(draft: Draft, call: CallNo): boolean {
+  const last = draft.calls
+    .slice(0, call - 1)
+    .filter(isAnswered)
+    .filter(item => item.target.kind === 'model' || item.target.kind === 'compact')
+    .at(-1)
+  const compaction = draft.compactions.find(item => item.compact === last?.call)
+  return compaction?.transition != null && compaction.preparation.original.beforeModelCall !== null
+}
+
+function compactionNeeded(
+  draft: Draft,
+  entry: Extract<LoopRecordEntry, { kind: 'compaction-needed' }>,
+): Step {
+  const found = draft.calls[entry.call - 1]
+  if (!needsCompaction(found) || found?.fed) return 'not-compactable'
+  if (draft.compactions.some(item => item.call === entry.call)) return 'compacted-already'
+  draft.compactions.push({
+    call: entry.call,
+    preparation: entry.preparation,
+    compact: null,
+    task: null,
+    transition: null,
+  })
+  return null
+}
+
+function compacting(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'compacting' }>): Step {
+  const at = draft.compactions.findIndex(item => item.compact === entry.call)
+  const found = draft.compactions[at]
+  if (found === undefined) return 'not-compacting'
+  if (found.task !== null) return 'compacted-already'
+  draft.compactions[at] = { ...found, task: entry.task }
+  return null
+}
+
+function compacted(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'compacted' }>): Step {
+  const at = draft.compactions.findIndex(item => item.compact === entry.call)
+  const found = draft.compactions[at]
+  if (found === undefined || found.task === null) return 'not-compacting'
+  if (found.transition !== null || draft.calls[entry.call - 1]?.fed) return 'compacted-already'
+  draft.compactions[at] = { ...found, transition: entry.transition }
+  return null
+}
+
+const needsCompaction = (call: LoopCall | LoopRecordEntry | undefined): boolean =>
+  call?.kind === 'blocked' && call.target.kind === 'model' && call.by === NEEDS_COMPACTION
+
+const isCompaction = (call: LoopCall | undefined): boolean =>
+  call?.kind === 'issued' && call.target.kind === 'compact'
+
+const isAnswered = (
+  call: LoopCall,
+): call is Extract<LoopCall, { kind: 'issued' | 'blocked' }> &
+  Readonly<{ target: LoopIssueTarget }> =>
+  (call.kind === 'issued' || call.kind === 'blocked') && call.target.kind !== 'finish'
+
+const sameTarget = (left: LoopEffectTarget, right: LoopIssueTarget | LoopReadTarget): boolean =>
+  JSON.stringify(left) === JSON.stringify(right)
+
+const passAt = (draft: Draft, call: number, point: string, action: ActionId | null): number =>
+  draft.passes.findIndex(
+    item => item.call === call && item.point === point && item.action === action,
+  )
+
+const actAt = (draft: Draft, call: CallNo, action: ActionId): number =>
+  draft.acts.findIndex(item => item.call === call && item.action === action)
+
+const actsOf = (draft: Draft, call: CallNo): readonly LoopAct[] =>
+  draft.acts.filter(item => item.call === call)
+
+const isBatch = (draft: Draft, call: number): boolean => {
+  const found = draft.calls[call - 1]
+  return found?.kind === 'asked' && found.target.kind === 'act'
+}
+
+function agentPass(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'agent-pass' }>): Step {
+  if (draft.state.kind === 'cancelled') return 'after-cancel'
+  const { call, point, action, chain } = entry
+  if (call > draft.calls.length) return 'unknown-call'
+  const actionPoint = point === 'before_action' || point === 'after_action'
+  const named = isBatch(draft, call) && actionPoint
+  if (named !== (action !== null)) return 'not-in-batch'
+  if (action !== null) {
+    const act = draft.acts[actAt(draft, call, action)]
+    const nested = point === 'before_action' && nestedAt(draft, call, action) !== undefined
+    if (act === undefined && !nested) return 'not-in-batch'
+    const passed = act?.sent === true || act?.slot?.kind === 'denied'
+    if (point === 'after_action' && !passed) return 'not-sent'
+  }
+  if (passAt(draft, call, point, action) >= 0) return 'pass-again'
+  draft.passes.push({
+    call,
+    point,
+    action,
+    chain,
+    members: 0,
+    outcome: null,
+    effect: null,
+    reminded: [],
+  })
+  return null
+}
+
 function agentSettled(
   draft: Draft,
   entry: Extract<LoopRecordEntry, { kind: 'agent-member' | 'agent-passed' }>,
 ): Step {
-  const at = passAt(draft, entry.call, entry.point)
+  const at = passAt(draft, entry.call, entry.point, entry.action)
   const found = draft.passes[at]
   if (found === undefined) return 'not-a-pass'
   if (found.outcome !== null) return 'settled'
@@ -359,12 +460,238 @@ function observed(draft: Draft, entry: LoopRecordEntry): Step {
 }
 
 function reminded(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'reminded' }>): Step {
-  const at = passAt(draft, entry.call, entry.point)
+  if (draft.calls[entry.call - 1]?.kind === 'pass') return loopReminded(draft, entry)
+  const at = passAt(draft, entry.call, entry.point, entry.action)
   const found = draft.passes[at]
   if (found === undefined) return 'not-a-pass'
   if (found.outcome === null || entry.index >= found.members) return 'member-out-of-order'
   if (found.reminded.includes(entry.index)) return 'settled'
   draft.passes[at] = { ...found, reminded: [...found.reminded, entry.index] }
+  return null
+}
+
+function loopReminded(
+  draft: Draft,
+  { call, point, action, index }: Extract<LoopRecordEntry, { kind: 'reminded' }>,
+): Step {
+  return settle(draft, call, found => {
+    if (found.kind !== 'pass' || found.point !== point || action !== null) return 'not-a-pass'
+    if (!found.fed || index >= found.members) return 'member-out-of-order'
+    if (found.reminded.includes(index)) return 'settled'
+    return { ...found, reminded: [...found.reminded, index] }
+  })
+}
+
+function judged(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'judged' }>): Step {
+  if (draft.state.kind === 'cancelled') return 'after-cancel'
+  const { call, action, verdict } = entry
+  const at = actAt(draft, call, action)
+  const found = draft.acts[at]
+  if (found === undefined) return 'not-in-batch'
+  if (found.verdict !== null) return 'judged-again'
+  if (draft.cards.some(card => card.call === call && card.action === action && isOpen(card)))
+    return 'card-open'
+  if (
+    verdict.kind === 'allowed' &&
+    draft.passes[passAt(draft, call, 'before_action', action)]?.outcome !== 'go'
+  )
+    return 'not-passed'
+  draft.acts[at] = { ...found, verdict }
+  return null
+}
+
+const nestedAt = (draft: Draft, call: CallNo, action: ActionId): LoopNested | undefined =>
+  draft.nested.find(item => item.call === call && item.action === action)
+
+function nestedAsked(
+  draft: Draft,
+  entry: Extract<LoopRecordEntry, { kind: 'nested-asked' }>,
+): Step {
+  if (draft.state.kind === 'cancelled') return 'after-cancel'
+  const { call, parent, ordinal } = entry
+  const act = draft.acts[actAt(draft, call, parent)]
+  if (act === undefined) return 'not-in-batch'
+  if (!act.sent || act.slot !== null || act.held) return 'parent-settled'
+  const action = nestedActionOf(parent, ordinal)
+  if (!('ok' in action) || nestedAt(draft, call, action.ok) !== undefined) return 'nested-again'
+  draft.nested.push({ call, parent, ordinal, action: action.ok, verdict: null })
+  return null
+}
+
+function nestedJudged(
+  draft: Draft,
+  entry: Extract<LoopRecordEntry, { kind: 'nested-judged' }>,
+): Step {
+  const at = draft.nested.findIndex(
+    item =>
+      item.call === entry.call && item.parent === entry.parent && item.ordinal === entry.ordinal,
+  )
+  const found = draft.nested[at]
+  if (found === undefined) return 'not-asked'
+  if (found.verdict !== null) return 'judged-again'
+  const { call, action } = found
+  if (draft.cards.some(card => card.call === call && card.action === action && isOpen(card)))
+    return 'card-open'
+  if (entry.verdict.kind === 'allowed') {
+    if (draft.state.kind === 'cancelled') return 'after-cancel'
+    if (draft.passes[passAt(draft, call, 'before_action', action)]?.outcome !== 'go')
+      return 'not-passed'
+  }
+  draft.nested[at] = { ...found, verdict: entry.verdict }
+  return null
+}
+
+function sent(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'sent' }>): Step {
+  if (draft.state.kind === 'cancelled') return 'after-cancel'
+  const { call, action } = entry
+  const at = actAt(draft, call, action)
+  const found = draft.acts[at]
+  if (found === undefined) return 'not-in-batch'
+  if (found.sent) return 'sent-again'
+  if (found.verdict?.kind !== 'allowed') return 'not-allowed'
+  if (!barrierOpen(draft, call)) return 'barrier-closed'
+  const siblings = actsOf(draft, call)
+  if (waitsOnEarlier(siblings.slice(0, siblings.indexOf(found)), found)) return 'out-of-order'
+  draft.acts[at] = { ...found, sent: true }
+  return null
+}
+
+function slotted(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'slot' }>): Step {
+  const { call, action, slot } = entry
+  const at = actAt(draft, call, action)
+  const found = draft.acts[at]
+  if (found === undefined) return 'not-in-batch'
+  if (found.slot !== null || found.held) return 'settled'
+  const waits = slotWaits(draft, found, slot)
+  if (waits !== null) return waits
+  draft.acts[at] = { ...found, slot }
+  return null
+}
+
+function said(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'said' }>): Step {
+  if (draft.state.kind === 'cancelled') return 'after-cancel'
+  const acts = actsOf(draft, entry.call)
+  const at = acts.findIndex(act => act.action === entry.action)
+  const found = acts[at]
+  if (found === undefined) return 'not-in-batch'
+  if (found.said) return 'said-again'
+  if (acts.some(act => act.slot === null)) return 'unslotted'
+  if (acts.slice(0, at).some(act => !act.said)) return 'out-of-order'
+  draft.acts[actAt(draft, entry.call, entry.action)] = { ...found, said: true }
+  return null
+}
+
+function slotWaits(draft: Draft, act: LoopAct, slot: LoopSlot): Step {
+  if (slot.kind === 'denied') {
+    if (act.verdict?.kind !== 'denied') return 'not-denied'
+    return barrierOpen(draft, act.call) ? null : 'barrier-closed'
+  }
+  if (!act.sent) return 'not-sent'
+  if (slot.kind !== 'received') return null
+  const after = draft.passes[passAt(draft, act.call, 'after_action', act.action)]
+  return after === undefined || after.outcome === null ? 'not-passed' : null
+}
+
+function cardOpened(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'card-opened' }>): Step {
+  if (draft.state.kind === 'cancelled') return 'after-cancel'
+  const { call, action, point, passage, round } = entry
+  if (call > draft.calls.length) return 'unknown-call'
+  if (action !== null && actAt(draft, call, action) < 0 && !nestedAt(draft, call, action))
+    return 'not-in-batch'
+  if (draft.cards.some(card => card.round === round)) return 'round-again'
+  const same = (card: LoopCard) =>
+    card.call === call && card.action === action && card.point === point
+  if (draft.cards.some(card => same(card) && isOpen(card))) return 'card-open'
+  draft.cards.push({
+    call,
+    action,
+    point,
+    passage,
+    round,
+    state: 'opened',
+    closing: null,
+    cards: [],
+  })
+  return null
+}
+
+function cardSettled(
+  draft: Draft,
+  entry: Extract<LoopRecordEntry, { kind: 'card-presented' | 'card-answered' | 'card-closed' }>,
+): Step {
+  const at = draft.cards.findIndex(card => card.round === entry.round)
+  const found = draft.cards[at]
+  if (found === undefined) return 'unknown-card'
+  const cancelled = draft.state.kind === 'cancelled'
+  if (!isOpen(found)) return 'settled'
+  switch (entry.kind) {
+    case 'card-presented':
+      if (cancelled) return 'after-cancel'
+      if (found.state !== 'opened') return 'settled'
+      draft.cards[at] = { ...found, state: 'presented', cards: entry.cards }
+      return null
+    case 'card-answered':
+      if (cancelled) return 'after-cancel'
+      if (found.state !== 'presented') return 'not-presented'
+      draft.cards[at] = { ...found, state: 'answered' }
+      return null
+    case 'card-closed':
+      if ((entry.why === 'cancelled') !== cancelled) return 'closing-reason'
+      draft.cards[at] = { ...found, state: 'closed', closing: entry.why }
+      return null
+  }
+}
+
+function voidable(draft: Draft, call: CallNo, action: ActionId): 'model' | 'tool' | null {
+  const found = draft.calls[call - 1]
+  if (found?.kind === 'issued' && !found.fed) {
+    const { target } = found
+    const outside = target.kind === 'model' || target.kind === 'tool'
+    return outside && target.action === action ? target.kind : null
+  }
+  const act = draft.acts.find(item => item.call === call && item.action === action)
+  return act?.sent === true && act.slot === null ? 'tool' : null
+}
+
+// A void sends a model intent the Model never took again under its next action; any other void is answered next.
+function voidedIntent(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'voided' }>): Step {
+  const { call, action, cause, again } = entry
+  const intent = voidable(draft, call, action)
+  if (intent === null || (intent === 'tool' && cause !== 'not-accepted')) return 'not-voidable'
+  if (again !== null && (intent !== 'model' || cause !== 'not-accepted' || again === action))
+    return 'not-voidable'
+  draft.voided.push({ call, action, cause })
+  const found = draft.calls[call - 1]
+  if (again === null || found?.kind !== 'issued' || found.target.kind !== 'model') return null
+  const request = found.request ?? null
+  const next = { ...found.target, action: again }
+  draft.calls[call - 1] = { kind: 'asked', call, target: next, request, fed: false, held: false }
+  return null
+}
+
+const isLive = (call: LoopCall): boolean =>
+  call.kind === 'issued' && call.target.kind === 'model' && call.target.named === 'live'
+
+// A live call stays open from the answer that opened it until its end is recorded; nothing else closes it.
+function liveEnded(draft: Draft, call: CallNo): Step {
+  const found = draft.calls[call - 1]
+  if (found === undefined) return 'unknown-call'
+  if (!isLive(found)) return 'not-live'
+  if (!found.fed) return 'unanswered'
+  const at = draft.openLive.indexOf(call)
+  if (at < 0) return 'settled'
+  draft.openLive.splice(at, 1)
+  return null
+}
+
+function stopping(draft: Draft, call: CallNo, action: ActionId): Step {
+  if (draft.state.kind !== 'cancelled') return 'stopping-before-cancel'
+  if (draft.stopping.includes(action)) return 'stopping-again'
+  const owed = loopObligations(draft).some(
+    o => o.call === call && 'action' in o && o.action === action,
+  )
+  if (!owed) return 'settled'
+  draft.stopping.push(action)
   return null
 }
 
@@ -377,10 +704,37 @@ function concluded(draft: Draft, call: CallNo, index: number): Step {
   })
 }
 
-function fedTo(draft: Draft, call: CallNo): Step {
+const AT_ONCE: ReadonlySet<string> = new Set(['read', 'live'])
+
+/** Whether a call of this target is answered at once: asked and fed in one commit, never issued. */
+export function answersAtOnce(target: LoopEffectTarget): target is LoopAtOnceTarget {
+  return AT_ONCE.has(target.kind)
+}
+
+function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
   return settle(draft, call, found => {
-    if (found.kind === 'asked') return 'unanswered'
     if (found.fed) return 'settled'
+    if (found.kind === 'withdrawal') {
+      if (answer.kind !== 'inline') return 'answer-shape'
+      draft.fed.push(call)
+      return { ...found, fed: true }
+    }
+    const batched = found.kind === 'asked' && found.target.kind === 'act'
+    if (!batched && answer.kind === 'slots') return 'answer-shape'
+    if (batched && answer.kind !== 'slots' && answer.kind !== 'failed') return 'answer-shape'
+    const model = found.kind === 'issued' && found.target.kind === 'model'
+    if (answer.kind === 'rejected' && !model) return 'answer-shape'
+    const outside = found.kind !== 'pass' && found.kind !== 'taken' && found.target.kind !== 'act'
+    if (
+      answer.kind === 'failed' &&
+      !batched &&
+      !(outside && ['model', 'compact'].includes(found.target.kind))
+    )
+      return 'answer-shape'
+    if (batched && actsOf(draft, call).some(act => act.slot === null)) return 'unanswered'
+    if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
+    if (found.kind === 'asked' && !batched && !answersAtOnce(found.target)) return 'unanswered'
+    if (isLive(found) && answer.kind === 'inline') draft.openLive.push(call)
     draft.fed.push(call)
     return { ...found, fed: true }
   })
@@ -399,13 +753,24 @@ function handedOver(draft: Draft, call: CallNo, why: 'background' | 'cancel'): S
   })
 }
 
-function finished(draft: Draft, outcome: LoopOutcome): Step {
+function actHeld(draft: Draft, call: CallNo, action: ActionId, why: 'background' | 'cancel'): Step {
+  const at = actAt(draft, call, action)
+  const found = draft.acts[at]
+  if (found === undefined) return 'not-in-batch'
+  if (!found.sent) return 'not-sent'
+  if (found.slot !== null || found.held) return 'settled'
+  if (why !== 'cancel' || draft.state.kind !== 'cancelled') return 'custody-reason'
+  draft.acts[at] = { ...found, held: true }
+  return null
+}
+
+function finished(draft: Draft, outcome: LoopOutcome, standing: LoopFinalStanding): Step {
   const cancelled = draft.state.kind === 'cancelled'
   if (cancelled !== (outcome.kind === 'cancelled')) return 'finish-outcome'
   if (outcome.kind === 'complete' && !draft.calls.some(finishCalled)) return 'finish-outcome'
-  if (loopObligations(draft).length > 0 || draft.passes.some(passOpenAtEnd))
+  if (loopObligations(draft).length > 0 || (!cancelled && draft.passes.some(passOpenAtEnd)))
     return 'obligations-open'
-  draft.state = { kind: 'finished', outcome }
+  draft.state = { kind: 'finished', outcome, standing }
   return null
 }
 

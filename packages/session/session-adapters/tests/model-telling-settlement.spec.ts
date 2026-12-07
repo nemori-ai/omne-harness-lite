@@ -10,7 +10,7 @@ it.each([4, 20])(
   async initial => {
     const s = await sqlScene('model-step-settlement', { storage: 'real' })
     try {
-      ok(await s.view.journal.open(s.openInput))
+      ok(await s.view.loopJournal.openLoop(s.openInput))
       const snapshot = ok(await s.port.readWork(s.access))
       let pending = initial
       let refreshed = 0
@@ -56,13 +56,13 @@ it.each([4, 20])(
           forget() {},
         },
       })
-      const journal = holder.forSession(s.access).journal
+      const view = holder.forSession(s.access)
       if (initial === 4) {
-        await takeInputs(s, journal)
+        await takeInputs(s, view)
         expect(pending).toBe(0)
         expect(refreshed).toBe(5)
       } else {
-        await expect(takeInputs(s, journal)).rejects.toThrow(
+        await expect(takeInputs(s, view)).rejects.toThrow(
           'the model step prerequisites kept changing',
         )
         expect(pending).toBe(4)

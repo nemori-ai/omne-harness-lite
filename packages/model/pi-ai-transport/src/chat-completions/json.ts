@@ -1,4 +1,4 @@
-import type { JsonEntry, JsonValue } from '@omne-harness/json-text'
+import { isSealedJson, sealJson, type JsonEntry, type JsonValue } from '@omne-harness/json-text'
 
 export function text(value: string): JsonValue {
   return { kind: 'string', value }
@@ -33,7 +33,19 @@ export function object(members: Readonly<Record<string, JsonValue | undefined>>)
   return { kind: 'object', entries: entries.toSorted(byKey) }
 }
 
+const sortedUnits = new WeakMap<JsonValue, JsonValue>()
+
+/** The tree with each object's keys in order; a sealed unit is sorted once and stays a unit. */
 export function sorted(value: JsonValue): JsonValue {
+  if (!isSealedJson(value)) return sortedTree(value)
+  const known = sortedUnits.get(value)
+  if (known !== undefined) return known
+  const made = sealJson(sortedTree(value))
+  sortedUnits.set(value, made)
+  return made
+}
+
+function sortedTree(value: JsonValue): JsonValue {
   switch (value.kind) {
     case 'array':
       return { kind: 'array', items: value.items.map(sorted) }

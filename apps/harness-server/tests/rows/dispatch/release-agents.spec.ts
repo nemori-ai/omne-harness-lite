@@ -516,7 +516,7 @@ describe('the Agents tool on the release tree', () => {
           'Agents dispatch: agent: Invalid input: expected string, received undefined',
         )
         expect(failed.outcomes).toMatch(
-          /Usage: Agents \{"command": "dispatch", [^\n]*"params": \{mode=spawn\|delegate\|handoff, agent, instruction, expectation\?\}\}/u,
+          /Usage: Agents \{"command": "dispatch", [^\n]*"params": \{mode=spawn\|delegate\|handoff, agent, instruction, expectation\?, shape\?, loop\?\}\}/u,
         )
         expect(second.results).toContain('done Sessions list sessions=')
         const listed =

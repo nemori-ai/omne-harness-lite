@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import { Context } from '@deepseek-ai/cordis'
-import { act, cleanup, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { notificationProtocol } from '@omne-harness/notification-protocol'
-import { partsOn } from '@omne-harness/shell-contract'
+import { partsOn, type ServiceKey } from '@omne-harness/shell-contract'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
 import {
   INBOX_SECTIONS,
   NOTIFICATION_ENTRY,
+  createNotificationUiModule,
   inboxSections,
   notificationEntry,
   notificationUiModule,
@@ -15,6 +16,8 @@ import {
 import { entry, page } from './fixtures/entries.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
+import { SOURCES, subscription } from './fixtures/preferences.ts'
+import type { SessionTitles } from '../src/model/sessions.ts'
 import { startShell } from './fixtures/reference-shell.ts'
 
 const TENANT =
@@ -62,7 +65,7 @@ it('without the protocol client it keeps its page and puts nothing else', async 
   expect(shell.items('attached')).toEqual([])
 })
 
-it('declares its seven parts, whether or not the protocol is served', async () => {
+it('declares its twenty-three parts, whether or not the protocol is served', async () => {
   const { root, shell } = await startShell()
   await root.plugin(notificationUiModule)
   const read = partsOn(shell.registry())
@@ -71,9 +74,30 @@ it('declares its seven parts, whether or not the protocol is served', async () =
     ['notification.page', 'shell.workspace.page'],
     ['notification.page.filter', 'notification.page'],
     ['notification.page.group', 'notification.page'],
+    ['notification.page.preferences-toggle', 'notification.page'],
+    ['notification.page.standing', 'notification.page'],
+    ['notification.page.standing.row', 'notification.page.standing'],
+    ['notification.preferences', 'notification.page'],
+    ['notification.preferences.ceiling', 'notification.preferences.pane'],
+    ['notification.preferences.destinations.add', 'notification.preferences.pane'],
+    ['notification.preferences.destinations.row', 'notification.preferences.pane'],
+    ['notification.preferences.pane', 'notification.preferences'],
+    ['notification.preferences.strategy', 'notification.preferences.pane'],
+    ['notification.preferences.strategy.batch', 'notification.preferences.strategy'],
+    ['notification.preferences.strategy.quiet', 'notification.preferences.strategy'],
+    ['notification.preferences.subscriptions.mine', 'notification.preferences.pane'],
+    [
+      'notification.preferences.subscriptions.subject',
+      'notification.preferences.subscriptions.type',
+    ],
+    ['notification.preferences.subscriptions.type', 'notification.preferences.pane'],
+    ['notification.preferences.tabs', 'notification.preferences'],
+    ['notification.preferences.tabs.tab', 'notification.preferences.tabs'],
     ['notification.row', 'notification.page.group'],
     ['notification.row.actions', 'notification.row'],
     ['notification.row.detail', 'notification.row'],
+    ['notification.row.post', 'notification.row'],
+    ['notification.row.snooze', 'notification.row.actions'],
     ['notification.row.title', 'notification.row'],
   ])
 })
@@ -274,4 +298,40 @@ it('a drawing can stand around the row the page draws itself, and one that throw
   })
   expect(rowsOf(framed)).toEqual(plain)
   expect(framed.getByTestId('framed').querySelector('.notification-title')).not.toBeNull()
+})
+
+it("the session titles the assembly lends head the groups of the agents' subscriptions", async () => {
+  const { root, shell } = await startShell()
+  const fake = createFakeClient({ tenantSubscriptions: true })
+  await serveProtocol(root, notificationProtocol, fake.client)
+  const titlesKey = 'test.session-titles' as ServiceKey<SessionTitles>
+  shell.offer(titlesKey, {
+    read: async (_tenant, sessions) =>
+      new Map(sessions.map(session => [session, session === 's-1' ? '写周报' : null])),
+  })
+  await root.plugin(createNotificationUiModule({ sessionTitles: titlesKey }))
+  shell.tenant = TENANT
+  const drawn = render(<>{shell.items('pages')[0]!.render({ scope: TENANT })}</>)
+  await settle()
+  fireEvent.click(drawn.getByRole('button', { name: '订阅与提醒' }))
+  const ofAgent = (session: string) =>
+    subscription('done', { kind: 'all' }, 'strong', {
+      recipient: { kind: 'agent', ref: session },
+      creator: { kind: 'agent', session, call: 'call-1' },
+    })
+  ;(await fake.next('list-sources')).answer({ outcome: 'succeeded', body: { sources: SOURCES } })
+  ;(await fake.next('list-subscriptions')).answer({
+    outcome: 'succeeded',
+    body: { subscriptions: [] },
+  })
+  ;(await fake.next('list-tenant-subscriptions')).answer({
+    outcome: 'succeeded',
+    body: { subscriptions: [ofAgent('s-1'), ofAgent('s-2')] },
+  })
+  await settle()
+  await settle()
+  expect(drawn.getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)).toEqual([
+    '写周报',
+    '一个会话',
+  ])
 })

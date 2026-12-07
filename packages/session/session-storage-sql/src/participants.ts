@@ -58,7 +58,9 @@ export const SESSION_INPUT_HANDLER = 'session.input'
 export const SESSION_EXECUTION_HANDLER = 'session.execution'
 export const SESSION_ENTRY_MESSAGE_HANDLER = 'session.entry-message'
 export const SESSION_COMPACTION_INPUT_CHECK_HANDLER = 'session.compaction-input-check'
+export const SESSION_INPUT_SOURCES_HANDLER = 'session.input-sources'
 export {
+  EXECUTION_ITEM_KEYS_A_READ,
   EXECUTION_RECORD_HANDLERS,
   decodeExecutionRequestChoices,
   decodeExecutionSessionAdoption,
@@ -396,8 +398,6 @@ export type ExecutionBatch = Readonly<{
   facts: readonly ExecutionFact[]
 }>
 
-export type ExecutionRecordDenied = Readonly<{ kind: 'denied' }>
-export type ExecutionRecordMissing = Readonly<{ kind: 'missing'; published: string }>
 export type ExecutionRecordSettled = Readonly<{ kind: 'settled'; published: string }>
 export type ExecutionReclaimedBatch = Readonly<{ published: string; execution: string }>
 
@@ -417,9 +417,6 @@ export type ExecutionRecordFactsPage =
     }>
   | ExecutionRecordMissing
   | ExecutionRecordDenied
-
-const isTextOrNull = (value: JsonValue | undefined): value is string | null =>
-  value === null || typeof value === 'string'
 
 function factOf(value: JsonValue): ExecutionFact | null {
   const fact = recordOf(value)
@@ -444,20 +441,6 @@ function factOf(value: JsonValue): ExecutionFact | null {
     : null
 }
 
-function listDecoded<T>(
-  value: JsonValue | undefined,
-  decode: (item: JsonValue) => T | null,
-): T[] | null {
-  if (!Array.isArray(value)) return null
-  const out: T[] = []
-  for (const item of value as readonly JsonValue[]) {
-    const decoded = decode(item)
-    if (decoded === null) return null
-    out.push(decoded)
-  }
-  return out
-}
-
 function batchOf(value: JsonValue): ExecutionBatch | null {
   const batch = recordOf(value)
   const facts = listDecoded(batch?.['facts'], factOf)
@@ -470,16 +453,6 @@ function batchOf(value: JsonValue): ExecutionBatch | null {
         operation: (batch['operation'] ?? null) as string | null,
         facts,
       }
-    : null
-}
-
-function refusalOf(
-  value: Readonly<{ readonly [key: string]: JsonValue }>,
-): ExecutionRecordDenied | ExecutionRecordMissing | null {
-  if (value['kind'] === 'denied') return { kind: 'denied' }
-  const published = value['published']
-  return value['kind'] === 'missing' && typeof published === 'string'
-    ? { kind: 'missing', published }
     : null
 }
 
@@ -573,78 +546,6 @@ export type ExecutionRecordEventsRead = Readonly<{
   execution: string
   after: string
 }>
-export type ExecutionEvent = Readonly<{
-  sequence: string
-  published: string
-  ord: number
-  kind: string
-  kinds: readonly string[]
-  source: JsonValue
-  consequences: JsonValue
-  control: JsonValue
-  batch: JsonValue
-  body: JsonValue
-}>
-export type ExecutionRecordEventsPage =
-  | Readonly<{
-      kind: 'events'
-      revision: string
-      receipt: JsonValue
-      emittedThrough: string
-      ended: JsonValue
-      events: readonly ExecutionEvent[]
-      next: string | null
-    }>
-  | ExecutionRecordMissing
-  | ExecutionRecordDenied
-
-function eventOf(value: JsonValue): ExecutionEvent | null {
-  const event = recordOf(value)
-  if (event === null) return null
-  const { sequence, published, ord, kind, kinds } = event
-  return typeof sequence === 'string' &&
-    typeof published === 'string' &&
-    typeof ord === 'number' &&
-    typeof kind === 'string' &&
-    Array.isArray(kinds) &&
-    kinds.every(item => typeof item === 'string')
-    ? {
-        sequence,
-        published,
-        ord,
-        kind,
-        kinds: kinds as string[],
-        source: event['source'] ?? null,
-        consequences: event['consequences'] ?? null,
-        control: event['control'] ?? null,
-        batch: event['batch'] ?? null,
-        body: event['body'] ?? null,
-      }
-    : null
-}
-
-export function decodeExecutionRecordEvents(output: JsonValue): ExecutionRecordEventsPage | null {
-  const value = recordOf(output)
-  if (value === null) return null
-  if (value['kind'] !== 'events') return refusalOf(value)
-  const events = listDecoded(value['events'], eventOf)
-  const { revision, emittedThrough, next } = value
-  return typeof revision === 'string' &&
-    typeof emittedThrough === 'string' &&
-    isTextOrNull(next ?? null) &&
-    events !== null
-    ? {
-        kind: 'events',
-        revision,
-        receipt: value['receipt'] ?? null,
-        emittedThrough,
-        ended: value['ended'] ?? null,
-        events,
-        next: (next ?? null) as string | null,
-      }
-    : null
-}
-
 export type ExecutionItemKey = Readonly<{ family: string; item: string }>
 export type ExecutionItem = Readonly<{
   family: string
@@ -916,6 +817,7 @@ export {
   type PublishedCountPlan,
   type PublishedCounts,
 } from './published-count.ts'
+export type { KeptEventsRead } from './kept-events.ts'
 
 export function decodeSessionWork(output: JsonValue): SessionWorkRead | null {
   const value = recordOf(output)
@@ -965,3 +867,17 @@ export {
   sessionCommitDigest,
   type SessionCommitBasis,
 } from './commit-basis.ts'
+import {
+  isTextOrNull,
+  listDecoded,
+  refusalOf,
+  type ExecutionRecordDenied,
+  type ExecutionRecordMissing,
+} from './execution-record-codec.ts'
+export {
+  decodeExecutionRecordEvents,
+  type ExecutionEvent,
+  type ExecutionRecordDenied,
+  type ExecutionRecordEventsPage,
+  type ExecutionRecordMissing,
+} from './execution-record-codec.ts'

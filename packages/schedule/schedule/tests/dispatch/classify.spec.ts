@@ -12,7 +12,6 @@ const execution = (change: Record<string, unknown> = {}) =>
     catchUp: { kind: 'latest', maximum: 1 },
     overlap: 'parallel',
     misfire: null,
-    notifications: [],
     ...change,
   }) as never
 const reminder = {
@@ -119,5 +118,12 @@ describe('the next time a schedule in effect shows', () => {
   it('is none while that slot came due before anybody watched, or when there is no slot', () => {
     expect(shownNext(slot(8), watchedFrom)).toBeNull()
     expect(shownNext(null, watchedFrom)).toBeNull()
+  })
+  it('of a staggered slot, by its due time: an original time before the watch start still shows', () => {
+    const staggered = {
+      scheduledAt: '2026-11-04T08:00:00.000Z',
+      dueAt: '2026-11-04T09:30:00.000Z',
+    } as never
+    expect(shownNext(staggered, watchedFrom)).toEqual(staggered)
   })
 })

@@ -58,6 +58,7 @@ import {
   sha256Hex,
   type IdentifierSource,
 } from './identifiers.ts'
+import { partyOfFacts, shareOf } from './share.ts'
 import {
   IDENTITY_DOMAIN,
   IDENTITY_SCOPE,
@@ -265,10 +266,30 @@ function decodeLogin(row: NonNullable<LoginByProofOutput['login']>): LoginRecord
   }
 }
 
-function coordinationCommit(
-  storage: SqlStorage,
-  combination: Pick<IdentitySqlCombination, 'combinationVersion' | 'manifestDigest'>,
-) {
+type Combination = Pick<IdentitySqlCombination, 'combinationVersion' | 'manifestDigest'>
+
+function partyCommit(storage: SqlStorage, combination: Combination) {
+  return (operation: string, facts: IdentityFacts): Promise<CommitResultV2> =>
+    storage.commit(
+      {
+        identity: { ...DOMAIN, operation, protocolVersion: '2', operationKey: operationKey() },
+        combinationVersion: combination.combinationVersion,
+        manifestDigest: combination.manifestDigest,
+        commands: [{ participant: IDENTITY_PARTICIPANT, facts }],
+      },
+      { share: shareOf(partyOfFacts(facts)) },
+    )
+}
+
+function partyRead(storage: SqlStorage) {
+  return (handler: string, input: JsonValue, party: string | null): Promise<ReadResult> =>
+    storage.read(
+      { domain: DOMAIN, handler, protocol: '1', requestKey: requestKey(), input },
+      party === null ? undefined : { share: shareOf(party) },
+    )
+}
+
+function coordinationCommit(storage: SqlStorage, combination: Combination) {
   return (
     facts: Readonly<Record<string, JsonValue>>,
     identity: SqlIdentity,
@@ -285,7 +306,7 @@ function coordinationCommit(
 
 function standingReadOf(
   provider: Readonly<{
-    read: (handler: string, input: JsonValue) => Promise<ReadResult>
+    read: (handler: string, input: JsonValue, party: string | null) => Promise<ReadResult>
     view: WriterView<TenantStandingReading>
     stopped: () => boolean
   }>,
@@ -295,7 +316,7 @@ function standingReadOf(
     record: string,
     notMember: TenantStandingReading,
   ): Promise<TenantStandingReading> => {
-    const found = await provider.read(HANDLERS.standing, { tenantText })
+    const found = await provider.read(HANDLERS.standing, { tenantText }, tenantText)
     if (found.kind !== 'read')
       return { kind: 'unavailable', diagnostic: `membership-unavailable:${readReason(found)}` }
     const output = parseStanding(found.output)
@@ -390,20 +411,7 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
       : { unavailable: done.code }
   }
 
-  const commit = (operation: string, facts: IdentityFacts): Promise<CommitResultV2> => {
-    const identity: SqlIdentity = {
-      ...DOMAIN,
-      operation,
-      protocolVersion: '2',
-      operationKey: operationKey(),
-    }
-    return storage.commit({
-      identity,
-      combinationVersion: combination.combinationVersion,
-      manifestDigest: combination.manifestDigest,
-      commands: [{ participant: IDENTITY_PARTICIPANT, facts }],
-    })
-  }
+  const commit = partyCommit(storage, combination)
 
   const recall = async (identity: SqlIdentity, attempts: number): Promise<Recall> => {
     for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -414,8 +422,7 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     return 'unknown'
   }
 
-  const read = (handler: string, input: JsonValue): Promise<ReadResult> =>
-    storage.read({ domain: DOMAIN, handler, protocol: '1', requestKey: requestKey(), input })
+  const read = partyRead(storage)
 
   const registerAndActivate: IdentityOperations['registerAndActivate'] = async input => {
     const parsed = parseCredentialInput(input)
@@ -472,7 +479,11 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
       return unavailable('deadline-out-of-range')
     const parsed = parseCredentialInput(input)
     if (parsed === undefined) return UNIFORM_AUTH_FAILURE
-    const basis = await read(HANDLERS.issueBasis, { loginIdentifier: parsed.loginIdentifier })
+    const basis = await read(
+      HANDLERS.issueBasis,
+      { loginIdentifier: parsed.loginIdentifier },
+      parsed.loginIdentifier,
+    )
     if (basis.kind !== 'read') return unavailable(`account-basis-unavailable:${readReason(basis)}`)
     const found = parseIssueBasis(basis.output)
     if (found === undefined) return unavailable('account-basis-malformed')
@@ -521,7 +532,8 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     const loginProof = field(input, 'loginProof')
     if (!isText(loginProof) || loginProof === '') return INVALID
     if (stopped) return unavailable('provider-stopped')
-    const found = await read(HANDLERS.loginByProof, { proofDigest: sha256Hex(loginProof) })
+    const proofDigest = sha256Hex(loginProof)
+    const found = await read(HANDLERS.loginByProof, { proofDigest }, proofDigest)
     if (found.kind !== 'read') return unavailable(`login-record-unavailable:${readReason(found)}`)
     const output = parseLoginByProof(found.output)
     if (output === undefined) return unavailable('login-record-malformed')
@@ -560,7 +572,7 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     readTime: () => readTime(),
     commit: coordinationCommit(storage, combination),
     query: identity => storage.query(identity),
-    read: input => read('identity.coordination', input),
+    read: input => read('identity.coordination', input, null),
     ...(input.principalVerifier === undefined ? {} : { verifier: input.principalVerifier }),
     ...(input.destinationResolver === undefined ? {} : { resolver: input.destinationResolver }),
   })

@@ -740,6 +740,26 @@
               "pending": false
             },
             {
+              "name": "FileRoots",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "scopeRoots",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "scopeRootOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "filesScopeKey",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "windowsPathSegments",
               "kind": "value",
               "pending": false

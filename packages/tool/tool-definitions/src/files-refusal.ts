@@ -1,5 +1,8 @@
 import {
   fileEffects,
+  scopeRootOf,
+  scopeRoots,
+  segmentsBelow,
   withinScope,
   type FileEffect,
   type FilesScope,
@@ -40,6 +43,20 @@ function askedOf(command: string, args: Arguments, directory: WorkingDirectory |
 }
 
 const REFUSED = /^rejected request="[^"]*" reason=notAuthorized/u
+const UNSUPPORTED = /^rejected request="[^"]*" reason=unsupported$/u
+const ACROSS =
+  'the paths are under two different roots of the files this session may reach, and this machine cannot move or copy across them'
+
+/** Whether no root of the scope holds every path asked: the paths lie across two of its roots. */
+function acrossRoots(scope: FilesScope, asked: readonly Asked[]): boolean {
+  const roots = [...(scopeRoots(scope, 'read') ?? []), ...(scopeRoots(scope, 'write') ?? [])]
+  if (
+    asked.length < 2 ||
+    asked.some(each => scopeRootOf(scope, each.effect, each.path) === undefined)
+  )
+    return false
+  return !roots.some(root => asked.every(each => segmentsBelow(root, each.path) !== undefined))
+}
 
 // The fence decides; a refusal outside the files this call may reach only says why, by `withinScope`.
 export function explainedRefusal(
@@ -52,7 +69,12 @@ export function explainedRefusal(
   }>,
 ): string {
   const { scope } = input
-  if (scope === undefined || !REFUSED.test(text)) return text
+  if (scope === undefined) return text
+  if (UNSUPPORTED.test(text))
+    return acrossRoots(scope, askedOf(input.command, input.args, input.directory))
+      ? `${text} ${ACROSS}`
+      : text
+  if (!REFUSED.test(text)) return text
   const outside = askedOf(input.command, input.args, input.directory).find(
     asked => !withinScope(scope, asked.effect, asked.path),
   )

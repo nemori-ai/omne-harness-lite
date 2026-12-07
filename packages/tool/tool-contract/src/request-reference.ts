@@ -22,6 +22,7 @@ function callFieldsOf(request: ToolCallFields): ToolCallFields {
     resources: request.resources,
     scope: request.scope,
     consumer: request.consumer,
+    ...(request.releaseTarget === undefined ? {} : { releaseTarget: request.releaseTarget }),
     batchDecision: request.batchDecision,
     mode: request.mode,
     limits: request.limits,

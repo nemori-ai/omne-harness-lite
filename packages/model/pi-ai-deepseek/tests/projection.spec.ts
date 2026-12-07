@@ -299,16 +299,7 @@ it.each(
       declarations: [declaration.ok],
       tools: [{ name: 'dispatch', description: 'Read an item.', argumentsSchema: asJson.value }],
     })
-    const expected =
-      model === 'deepseek/deepseek-v3.2-exp'
-        ? {
-            ...schema,
-            properties: {
-              ...schema.properties,
-              options: { type: 'object', properties: {}, additionalProperties: true },
-            },
-          }
-        : schema
+    const expected = schema
     await withBinding(async binding => {
       const out = encoded(binding, input)
       const wire = JSON.parse(writeJsonText(out.body))

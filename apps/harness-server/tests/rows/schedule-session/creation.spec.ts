@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { describe, expect, it } from 'vitest'
@@ -35,7 +36,7 @@ const job = (n: number) => ({
   tenant: TENANT,
   session: `session-${String(n)}`,
   operation: `sop_${String(n)}`,
-  creation: { agent: 'coding', modes: MODES, workspace: null },
+  creation: { agent: 'coding', modes: MODES, workspace: null, drb: null, parent: null },
 })
 
 function fixture() {
@@ -106,6 +107,27 @@ describe('the session a Job creates on the release', () => {
         },
       },
       initial: null,
+      attendance: 'unattended',
+    })
+  })
+
+  it('is the child of the master session the work returns to, unattended, with the Job session as evidence', async () => {
+    const f = fixture()
+    const made = { ...job(1), creation: { ...job(1).creation, parent: 'ses_master' } }
+    expect(await f.sessions.create(made)).toEqual({ kind: 'created' })
+    const digest = createHash('sha256').update('session-1').digest('hex')
+    const { relation, attendance } = f.created[0]?.creation ?? {}
+    expect({ relation, attendance }).toEqual({
+      relation: {
+        kind: 'child',
+        parent: 'ses_master',
+        basis: {
+          owner: '@omne-harness/schedule-session',
+          record: 'schedule-job-session/session-1',
+          revision: '1',
+          digest: `sha256:${digest}`,
+        },
+      },
       attendance: 'unattended',
     })
   })

@@ -1,6 +1,7 @@
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { parseInstant, type Instant } from '@omne-harness/utc-instant'
 import {
+  archiveStandingOf,
   completeAgentWork,
   completeDefinition,
   ScheduleDefinitionSchema,
@@ -13,7 +14,11 @@ import {
   type ScheduleDomainError,
   type ScheduleInstruction,
   type ScheduleExecutionRow,
+  type ScheduleFeatureInfo,
+  type ScheduleSubscription,
+  type ScheduleJobDelivery,
   type ScheduleJobDetail,
+  type ScheduleJobNotice,
   type ScheduleJobRun,
   type ScheduleRevisionView,
   type ScheduleWork,
@@ -81,6 +86,26 @@ export function upcomingOf(candidate: ScheduleCandidate) {
     local: candidate.adjustedLocal as string,
     calendar: candidate.basis.calendarId,
     version: candidate.basis.calendarVersionId,
+    ...(candidate.dueAt === null ? {} : { dueAt: instantOf(candidate.dueAt) }),
+  }
+}
+
+function subscriptionOf(subscription: ScheduleSubscription) {
+  const parameters = treeOf(subscription.parameters)
+  if (parameters.kind !== 'object') throw new TypeError('schedule-access: parameters are an object')
+  return { ...subscription, parameters }
+}
+
+/** A feature as the protocol lists it: each declared parameter by name, with its default. */
+export function featureOf(feature: ScheduleFeatureInfo) {
+  return {
+    ...feature,
+    parameters: Object.entries(feature.parameters).map(([name, parameter]) => ({
+      name,
+      kind: parameter.kind,
+      title: parameter.title,
+      default: treeOf(parameter.default),
+    })),
   }
 }
 
@@ -100,7 +125,21 @@ export function cardOf(view: ScheduleView) {
     author: authorOf(view),
     next: view.nextOccurrence === null ? null : upcomingOf(view.nextOccurrence),
     revision: view.revision,
+    ...(view.subscription === null ? {} : { subscription: subscriptionOf(view.subscription) }),
   }
+}
+
+type Archive =
+  | Readonly<{ state: 'awaiting'; target: string }>
+  | Readonly<{ state: 'confirmed'; target: string; by: string; at: ReturnType<typeof instantOf> }>
+
+function archiveOf(view: ScheduleView): { archive?: Archive } {
+  const standing = archiveStandingOf(view)
+  if (standing.kind === 'not-needed') return {}
+  const target = standing.targetRef
+  if (standing.kind === 'awaiting') return { archive: { state: 'awaiting', target } }
+  const { by, at } = standing
+  return { archive: { state: 'confirmed', target, by, at: instantOf(at) } }
 }
 
 export function detailOf(view: ScheduleView) {
@@ -109,6 +148,7 @@ export function detailOf(view: ScheduleView) {
     createdAt: instantOf(view.createdAt),
     definition: treeOf(view.definition),
     ...(view.standing.kind === 'ready' ? {} : { reasons: [...view.standing.reasons] }),
+    ...archiveOf(view),
   }
 }
 
@@ -132,6 +172,8 @@ const INVALID = new Set([
   'invalid_timezone',
   'invalid_transition',
   'no_future_slot',
+  'unknown_feature',
+  'invalid_parameters',
 ])
 const UNSUPPORTED = new Set([
   'missing_environment',
@@ -139,6 +181,8 @@ const UNSUPPORTED = new Set([
   'unknown_calendar_version',
   'coverage_insufficient',
   'search_limit',
+  'not_controllable',
+  'feature_unavailable',
 ])
 const CONFLICT = new Set([
   'revision_conflict',
@@ -146,6 +190,7 @@ const CONFLICT = new Set([
   'stale_cursor',
   'operation_key_conflict',
   'preparation_conflict',
+  'already_subscribed',
 ])
 
 /** One kind per domain error; another tenant's schedule and a missing one answer the same. */
@@ -240,6 +285,20 @@ function whereOf(where: ScheduleJobDetail['executionWhere']) {
   return { kind: 'session' as const, session: where.sessionRef, account }
 }
 
+const V3_NOTICE_EVENTS = ['started', 'succeeded', 'failed', 'cancelled', 'blocked', 'due'] as const
+type V3Notice = ScheduleJobNotice & Readonly<{ event: (typeof V3_NOTICE_EVENTS)[number] }>
+const sayableInV3 = (notice: ScheduleJobNotice): notice is V3Notice =>
+  (V3_NOTICE_EVENTS as readonly string[]).includes(notice.event)
+
+function deliveryOf(delivery: ScheduleJobDelivery) {
+  const { result } = delivery
+  return {
+    ...delivery,
+    at: instantOf(delivery.at),
+    result: { ...result, scheduledAt: at(result.scheduledAt) },
+  } as const
+}
+
 export function jobDetailOf(detail: ScheduleJobDetail) {
   const work = detail.purpose.kind === 'execution' ? detail.purpose.work : null
   return {
@@ -253,5 +312,9 @@ export function jobDetailOf(detail: ScheduleJobDetail) {
     work: treeOf(work),
     where: whereOf(detail.executionWhere),
     events: detail.events.map(event => ({ ...event, at: instantOf(event.at) })),
+    notices: detail.notices
+      .filter(sayableInV3)
+      .map(notice => ({ ...notice, at: instantOf(notice.at) })),
+    ...(detail.deliveries === undefined ? {} : { deliveries: detail.deliveries.map(deliveryOf) }),
   } as const
 }

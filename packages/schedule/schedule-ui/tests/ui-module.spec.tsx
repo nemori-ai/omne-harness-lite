@@ -21,20 +21,31 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 beforeAll(stubAnimation)
 afterEach(cleanup)
 
-it('M0 declares its thirteen parts, whether or not the protocol is served', async () => {
+it('M0 declares its twenty-four parts, whether or not the protocol is served', async () => {
   const { root, shell } = await startShell()
   await root.plugin(scheduleUiModule)
   const read = partsOn(shell.registry())
   expect(read.kind === 'read' && read.conflicts).toEqual([])
   expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within])).toEqual([
     ['schedule.activation', 'human-intervention.paper.card.detail'],
+    ['schedule.archive', 'schedule.reading'],
+    ['schedule.edit', 'schedule.reading'],
+    ['schedule.feature', 'schedule.features'],
+    ['schedule.feature.cancel', 'schedule.feature'],
+    ['schedule.feature.form', 'schedule.feature'],
+    ['schedule.features', 'schedule.reading'],
+    ['schedule.features.entry', 'schedule.list'],
     ['schedule.filter', 'schedule.list'],
+    ['schedule.form', 'schedule.reading'],
+    ['schedule.form.preview', 'schedule.form'],
     ['schedule.happened', 'schedule.reading'],
     ['schedule.job', 'schedule.reading'],
     ['schedule.job.cancel', 'schedule.reading'],
     ['schedule.list', 'schedule.page'],
     ['schedule.list.row', 'schedule.list'],
+    ['schedule.new', 'schedule.page'],
     ['schedule.page', 'shell.workspace.page'],
+    ['schedule.pause', 'schedule.reading'],
     ['schedule.reading', 'schedule.page'],
     ['schedule.refresh', 'schedule.page'],
     ['schedule.run', 'schedule.reading'],

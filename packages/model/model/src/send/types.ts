@@ -10,6 +10,9 @@ import type {
 import type {
   CostLookupAnswer,
   CredentialPort,
+  JobAnswer,
+  JobCancelAnswer,
+  JobHandle,
   LiveSession,
   MaterializedLiveTransport,
   MaterializedTransport,
@@ -60,6 +63,21 @@ export interface SendResources<P> {
     input: Readonly<{ supplier: Supplier; request: string; secrets: ReadonlyMap<string, string> }>,
     signal: AbortSignal,
   ): Promise<CostLookupAnswer>
+  /** One look at a job of a supplier; the secrets go into the request header only. */
+  follow?(
+    input: Readonly<{
+      supplier: Supplier
+      job: JobHandle
+      secrets: ReadonlyMap<string, string>
+      demand: SendDemand<P>
+    }>,
+    signal: AbortSignal,
+  ): Promise<JobAnswer>
+  /** Asks a supplier to stop one of its jobs. */
+  cancelJob?(
+    input: Readonly<{ supplier: Supplier; job: JobHandle; secrets: ReadonlyMap<string, string> }>,
+    signal: AbortSignal,
+  ): Promise<JobCancelAnswer>
 }
 export type ModelSendBoundaryOptions<P> = Readonly<{
   commands: ModelCommands<P>
@@ -67,4 +85,6 @@ export type ModelSendBoundaryOptions<P> = Readonly<{
   credentials: CredentialPort<P>
   resources: SendResources<P>
   maxRetainedAttempts: number
+  /** Awaited after the materialization is confirmed and before the request starts; a rejection means the request must not start. */
+  beforeStart?: (input: Readonly<{ tenant: SendDemand<P>['tenant'] }>) => Promise<void>
 }>

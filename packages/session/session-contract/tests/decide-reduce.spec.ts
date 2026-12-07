@@ -1,4 +1,5 @@
 import fc from 'fast-check'
+import { createHash } from 'node:crypto'
 import {
   createMemorySessionHistorySource,
   TESTING_SOURCES,
@@ -19,8 +20,12 @@ import {
   judgeRunStart,
   openWork,
   reduce,
+  selectedResource,
+  workspaceGeneration,
   workspaceSelection,
+  handedGraphProblem,
   loopSelection,
+  loopSelectionText,
   resolveCascade,
   resolveControlScope,
   runCancelledBy,
@@ -45,6 +50,9 @@ import {
 import { encodeEntry } from '../src/entries.ts'
 import type { SessionEntry } from '../src/entries.ts'
 import { initializationGuards } from './initialization-fixture.ts'
+
+// A store that holds no operation: no input a command names was withdrawn or admitted before.
+const HOLDS_NOTHING = { withdrawn: false, admitted: null } as const
 
 const access = memoryAccess('tester')
 const history = createMemorySessionHistorySource()
@@ -71,6 +79,7 @@ function commit(previous: WorkSnapshot | null, command: SessionCommand): WorkSna
     previous = { ...previous, historyIndex: material.index }
   const decision = decide(previous, command, guards, null, {
     compaction: null,
+    ingress: HOLDS_NOTHING,
     ...(material === undefined ? {} : { history: material.reads }),
   })
   if (decision.kind !== 'entries') throw new Error(`decide: ${JSON.stringify(decision)}`)
@@ -192,7 +201,9 @@ describe('create and completeInitialization', () => {
       kind: 'create',
       input: { ...base, operation: operationId('create-2'), creation: creation() },
     }
-    expect(decide(created, second, [], null, { compaction: null })).toMatchObject({
+    expect(
+      decide(created, second, [], null, { compaction: null, ingress: HOLDS_NOTHING }),
+    ).toMatchObject({
       kind: 'rejected',
       failure: { kind: 'invalid', field: 'session' },
     })
@@ -206,7 +217,9 @@ describe('create and completeInitialization', () => {
         value: ordinaryInput('x'),
       },
     }
-    expect(decide(created, foreign, [], null, { compaction: null })).toEqual({
+    expect(
+      decide(created, foreign, [], null, { compaction: null, ingress: HOLDS_NOTHING }),
+    ).toEqual({
       kind: 'rejected',
       failure: { kind: 'denied', action: 'accept' },
     })
@@ -222,7 +235,7 @@ function decisionOf(
   previous: WorkSnapshot | null = null,
   guards = initializationGuards(command, previous),
 ) {
-  return decide(previous, command, guards, null, { compaction: null })
+  return decide(previous, command, guards, null, { compaction: null, ingress: HOLDS_NOTHING })
 }
 
 function member(tree: JsonValue | undefined, key: string): JsonValue | undefined {
@@ -241,7 +254,7 @@ function createdRows(edit: (payload: JsonValue) => JsonValue): CommittedBatch {
   return { revision: '1' as never, entries }
 }
 
-const changeWorkspace = (value: unknown, attached: unknown): SessionCommand =>
+const changeWorkspace = (value: unknown, attached: unknown, drb?: unknown): SessionCommand =>
   ({
     kind: 'change',
     input: {
@@ -251,6 +264,7 @@ const changeWorkspace = (value: unknown, attached: unknown): SessionCommand =>
         kind: 'workspace',
         value,
         workspaceAttachment: attached,
+        ...(drb === undefined ? {} : { drb }),
         basis: evidence('select'),
       },
     },
@@ -412,12 +426,30 @@ describe('the workspace selection: a sixth-family WorkspaceId with its attachmen
     })
   })
 
+  it.each([
+    ['an empty name', { name: '', basis: evidence('model') }],
+    ['incomplete evidence', { name: 'route', basis: { ...evidence('model'), digest: '' } }],
+  ])('rejects a creation whose initial model has %s', (_case, initialModelSelection) => {
+    expect(decisionOf(createCommand({ initialModelSelection }), null, [])).toMatchObject({
+      kind: 'rejected',
+      failure: {
+        kind: 'invalid',
+        field: 'creation.initialModelSelection',
+        reason: 'empty name or incomplete evidence',
+      },
+    })
+  })
+
   it('rejects a non-uniform effort before it can enter the session journal', () => {
     const selection = { name: 'route', basis: evidence('model'), reasoningEffort: 'max' as never }
     expect(decisionOf(createCommand({ initialModelSelection: selection }), null, [])).toMatchObject(
       {
         kind: 'rejected',
-        failure: { kind: 'invalid', field: 'creation.initialModelSelection.reasoningEffort' },
+        failure: {
+          kind: 'invalid',
+          field: 'creation.initialModelSelection.reasoningEffort',
+          reason: 'invalid reasoning effort',
+        },
       },
     )
     const created = commit(null, createCommand())
@@ -492,22 +524,25 @@ const changeModel = (name: string): SessionCommand => ({
   },
 })
 
+const NONE = { kind: 'none' }
+const named = (name: string) => ({ kind: 'named', name })
+
 describe('the loop a session has selected', () => {
   it('is none until one is selected, then the last selection; default clears it', () => {
     const created = commit(null, createCommand())
-    expect(loopSelection(created)).toBeNull()
+    expect(loopSelection(created)).toEqual(NONE)
     const chosen = commit(created, changeLoop('careful'))
-    expect(loopSelection(chosen)).toBe('careful')
+    expect(loopSelection(chosen)).toEqual(named('careful'))
     const again = commit(chosen, changeLoop('planner'))
-    expect(loopSelection(again)).toBe('planner')
-    expect(loopSelection(commit(again, changeLoop(null)))).toBeNull()
+    expect(loopSelection(again)).toEqual(named('planner'))
+    expect(loopSelection(commit(again, changeLoop(null)))).toEqual(NONE)
   })
 
   it('is read from the loop changes alone, whatever else changed', () => {
     const created = commit(null, createCommand())
-    expect(loopSelection(commit(created, changeModel('other-model')))).toBeNull()
+    expect(loopSelection(commit(created, changeModel('other-model')))).toEqual(NONE)
     const chosen = commit(created, changeLoop('careful'))
-    expect(loopSelection(commit(chosen, changeModel('other-model')))).toBe('careful')
+    expect(loopSelection(commit(chosen, changeModel('other-model')))).toEqual(named('careful'))
   })
 
   it('is written as its own entry, and leaves the declarations revision alone', () => {
@@ -535,7 +570,121 @@ describe('the loop a session has selected', () => {
       kind: 'rejected',
       failure: { kind: 'invalid', field: 'declaration' },
     })
-    expect(loopSelection(chosen)).toBe('careful')
+    expect(loopSelection(chosen)).toEqual(named('careful'))
+  })
+})
+
+describe('the loop a session is created with (SE-45)', () => {
+  const careful = { name: 'careful', basis: evidence('loop') }
+
+  it('is the selection until the session selects another; a cleared selection does not fall back to it', () => {
+    const created = commit(null, createCommand({ initialLoop: careful }))
+    expect(loopSelection(created)).toEqual(named('careful'))
+    expect(loopSelection(commit(created, changeModel('other-model')))).toEqual(named('careful'))
+    const again = commit(created, changeLoop('planner'))
+    expect(loopSelection(again)).toEqual(named('planner'))
+    expect(loopSelection(commit(again, changeLoop(null)))).toEqual(NONE)
+    expect(loopSelection(commit(created, changeLoop(null)))).toEqual(NONE)
+  })
+
+  it.each([
+    ['an empty name', { ...careful, name: '' }],
+    [
+      'a judgment without complete evidence',
+      { ...careful, basis: { ...careful.basis, digest: '' } },
+    ],
+  ])(
+    'is refused with %s: the creation says which loop it carries and by which judgment',
+    (_case, initialLoop) => {
+      expect(decisionOf(createCommand({ initialLoop }), null, [])).toMatchObject({
+        kind: 'rejected',
+        failure: {
+          kind: 'invalid',
+          field: 'creation.initialLoop',
+          reason: 'empty name or incomplete evidence',
+        },
+      })
+    },
+  )
+})
+
+describe('a graph handed in with the creation (C304)', () => {
+  // The digest is the SHA-256 of the graph written with its keys in order; worked out by hand here.
+  const text = '{"nodes":{"take":{"kind":"take"}},"start":"take","vars":{}}'
+  const graph = JSON.parse(text) as JsonValue
+  const another = JSON.parse(text.replace('"start":"take"', '"start":"other"')) as JsonValue
+  const digest = `sha256:${createHash('sha256').update(text).digest('hex')}`
+  const handed = { digest, basis: evidence('loop') }
+  const careful = { name: 'careful', basis: evidence('loop') }
+  const creating = (initialLoop: unknown, loopGraph?: unknown): SessionCommand =>
+    ({
+      kind: 'create',
+      input: {
+        ...base,
+        operation: operationId('create'),
+        creation: creation({ initialLoop } as never),
+        ...(loopGraph === undefined ? {} : { loopGraph }),
+      },
+    }) as SessionCommand
+  const refusal = (field: string, reason: string) => ({
+    kind: 'rejected',
+    failure: { kind: 'invalid', field, reason },
+  })
+
+  it('reads as one text: the digest, as a name reads as the name and none as null', () => {
+    expect(loopSelectionText({ kind: 'graph', digest })).toBe(digest)
+    expect(loopSelectionText({ kind: 'named', name: 'careful' })).toBe('careful')
+    expect(loopSelectionText({ kind: 'none' })).toBeNull()
+  })
+
+  it('is selected by its digest', () => {
+    expect(loopSelection(commit(null, creating(handed, graph)))).toEqual({ kind: 'graph', digest })
+  })
+
+  it('passes intake with the very graph its digest names, and only so', () => {
+    expect(handedGraphProblem(handed, graph)).toBeNull()
+    expect(handedGraphProblem(undefined, undefined)).toBeNull()
+    expect(handedGraphProblem(careful, undefined)).toBeNull()
+  })
+
+  it.each([
+    ['the graph is not handed in', handed, undefined, 'the graph the loop names is not handed in'],
+    ['another graph is handed in', handed, another, 'the graph differs from its digest'],
+    ['no loop names the graph', undefined, graph, 'no loop of the creation names the graph'],
+    ['a named loop is beside it', careful, graph, 'no loop of the creation names the graph'],
+  ])('is turned away at intake when %s', (_case, initialLoop, loopGraph, reason) => {
+    expect(handedGraphProblem(initialLoop as never, loopGraph)).toEqual({
+      field: 'loopGraph',
+      reason,
+    })
+  })
+
+  it.each([
+    [
+      'the judgment has no complete evidence',
+      { digest, basis: { ...handed.basis, digest: '' } },
+      'empty digest or incomplete evidence',
+    ],
+    [
+      'the digest is empty',
+      { digest: '', basis: handed.basis },
+      'empty digest or incomplete evidence',
+    ],
+    ['it names a loop and a graph both', { ...handed, name: 'careful' }, 'both a name and a graph'],
+  ])('is refused as recorded when %s', (_case, initialLoop, reason) => {
+    expect(decisionOf(creating(initialLoop, graph), null, [])).toMatchObject(
+      refusal('creation.initialLoop', reason),
+    )
+  })
+
+  it('keeps the session on its graph: selecting a loop, or clearing it, is refused', () => {
+    const created = commit(null, creating(handed, graph))
+    for (const name of ['careful', null])
+      expect(decisionOf(changeLoop(name), created)).toMatchObject(
+        refusal('declaration', 'the session runs the graph it was created with'),
+      )
+    expect(decisionOf(changeModel('other-model'), created)).toMatchObject({ kind: 'entries' })
+    expect(loopSelection(created)).toEqual({ kind: 'graph', digest })
   })
 })
 
@@ -575,6 +724,130 @@ describe('the workspace a session stands at', () => {
     const cleared = commit(moved, changeWorkspace(null, null))
     expect(workspaceSelection(cleared)).toBeNull()
     expect(cleared.revisions.workspace).toBe('2')
+  })
+
+  it('stands at a DRB in place of a workspace: created with it, changed to it, and away from it', () => {
+    const drb = { drb: 'drb_1', basis: 'in-use@3' }
+    const created = commit(null, createCommand({ drb }))
+    expect(selectedResource(created)).toEqual({ kind: 'drb', ...drb })
+    expect(workspaceSelection(created)).toBeNull()
+    const attached = commit(created, changeWorkspace(workspace(), workspaceAttachment))
+    expect(selectedResource(attached)).toEqual({
+      kind: 'workspace',
+      workspace: workspace(),
+      attachment: workspaceAttachment,
+    })
+    const other = { drb: 'drb_2', basis: 'in-use@1' }
+    const reselected = commit(attached, changeWorkspace(null, null, other))
+    expect(selectedResource(reselected)).toEqual({ kind: 'drb', ...other })
+    expect(reselected.revisions.workspace).toBe('2')
+    expect(workspaceGeneration(reselected)).toBe('2')
+    expect(selectedResource(commit(reselected, changeWorkspace(null, null)))).toBeNull()
+  })
+
+  it('refuses a DRB selected with a workspace, and one without its identity or its basis', () => {
+    const none = commit(null, createCommand())
+    const both = changeWorkspace(workspace(), workspaceAttachment, { drb: 'drb_1', basis: 'b' })
+    expect(decisionOf(both, none)).toMatchObject({
+      kind: 'rejected',
+      failure: {
+        kind: 'invalid',
+        field: 'declaration.drb',
+        reason: 'a DRB selected with a workspace',
+      },
+    })
+    for (const [drb, field] of [
+      [{ drb: '', basis: 'b' }, 'declaration.drb.drb'],
+      [{ drb: 'drb_1', basis: '' }, 'declaration.drb.basis'],
+      [{ drb: 'drb_1' }, 'declaration.drb.basis'],
+      ['drb_1', 'declaration.drb'],
+    ] as const)
+      expect(decisionOf(changeWorkspace(null, null, drb), none), field).toMatchObject({
+        kind: 'rejected',
+        failure: { kind: 'invalid', field },
+      })
+    expect(decisionOf(createCommand({ drb: { drb: 'drb_1', basis: '' } }))).toMatchObject({
+      kind: 'rejected',
+      failure: { kind: 'invalid', field: 'creation.drb.basis' },
+    })
+    expect(
+      decisionOf(
+        createCommand({
+          workspace: workspace(),
+          workspaceAttachment,
+          drb: { drb: 'd', basis: 'b' },
+        }),
+      ),
+    ).toMatchObject({ kind: 'rejected', failure: { kind: 'invalid', field: 'creation.drb' } })
+    expect(selectedResource(none)).toBeNull()
+  })
+
+  it('says field and reason of each refusal of a selection, in a creation and in a change', () => {
+    const none = commit(null, createCommand())
+    const badWorkspace = { name: 'WorkspaceId', text: WORKSPACE_TEXT }
+    const table: readonly (readonly [unknown, unknown, unknown, string, string])[] = [
+      [workspace(), undefined, undefined, 'workspaceAttachment', 'the field is missing'],
+      [null, undefined, undefined, 'workspaceAttachment', 'the field is missing'],
+      [
+        null,
+        workspaceAttachment,
+        undefined,
+        'workspaceAttachment',
+        'an attachment without a workspace',
+      ],
+      [badWorkspace, workspaceAttachment, undefined, 'workspace', 'not a legal WorkspaceId'],
+      [
+        workspace(),
+        null,
+        undefined,
+        'workspaceAttachment',
+        'a workspace without an attachment object',
+      ],
+      [
+        workspace(),
+        'host-1',
+        undefined,
+        'workspaceAttachment',
+        'a workspace without an attachment object',
+      ],
+      [
+        workspace(),
+        { ...workspaceAttachment, instance: 7 },
+        undefined,
+        'workspaceAttachment.instance',
+        'type',
+      ],
+      [
+        workspace(),
+        { ...workspaceAttachment, basis: '' },
+        undefined,
+        'workspaceAttachment.basis',
+        'empty',
+      ],
+      [null, null, null, 'drb', 'not a selected DRB'],
+      [null, null, 'drb_1', 'drb', 'not a selected DRB'],
+      [null, null, { drb: 7, basis: 'b' }, 'drb.drb', 'type'],
+      [null, null, { drb: 'drb_1', basis: '' }, 'drb.basis', 'empty'],
+    ]
+    for (const [value, attached, drb, field, reason] of table) {
+      const failure = (prefix: string, suffix = field) => ({
+        kind: 'rejected',
+        failure: { kind: 'invalid', field: `${prefix}.${suffix}`, reason },
+      })
+      expect(decisionOf(changeWorkspace(value, attached, drb), none)).toEqual(
+        failure('declaration', field === 'workspace' ? 'value' : field),
+      )
+      if (value === badWorkspace) continue
+      expect(
+        decisionOf(
+          createCommand({
+            workspace: value as never,
+            workspaceAttachment: attached as never,
+            drb: drb as never,
+          }),
+        ),
+      ).toEqual(failure('creation'))
+    }
   })
 
   it('every legal change is one entry, a change to the selection it already stands at too', () => {
@@ -889,7 +1162,7 @@ describe('the pure judgments at their edges', () => {
       input: { ...base, operation: operationId('accept-terms'), value },
     }
     const decided = (guards: readonly GuardCommand[]) =>
-      decide(previous, command, guards, null, { compaction: null })
+      decide(previous, command, guards, null, { compaction: null, ingress: HOLDS_NOTHING })
     const unavailable = (reason: string) => ({
       kind: 'rejected',
       failure: {
@@ -916,7 +1189,10 @@ describe('the pure judgments at their edges', () => {
       },
     })
     expect(
-      decide(previous, other, testingIntakeGuards(other, component), null, { compaction: null }),
+      decide(previous, other, testingIntakeGuards(other, component), null, {
+        compaction: null,
+        ingress: HOLDS_NOTHING,
+      }),
     ).toEqual({
       kind: 'rejected',
       failure: {

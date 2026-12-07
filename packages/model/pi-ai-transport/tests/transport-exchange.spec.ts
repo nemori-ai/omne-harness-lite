@@ -1,3 +1,4 @@
+import type { SentFact } from '@omne-harness/model-contract/provider'
 // @module-tag slow — starts an openssl child process and a real local HTTPS server, and waits for
 import { IncomingMessage, type ServerResponse } from 'node:http'
 import type { ProviderDiagnostic, TransportFact } from '@omne-harness/model-contract/provider'
@@ -266,9 +267,9 @@ describe('a start that sends', () => {
 
 describe('the end marker', () => {
   async function nextWithin(
-    iterator: AsyncIterator<TransportFact>,
+    iterator: AsyncIterator<SentFact>,
     ms: number,
-  ): Promise<IteratorResult<TransportFact> | 'timeout'> {
+  ): Promise<IteratorResult<SentFact> | 'timeout'> {
     let timer: NodeJS.Timeout | undefined
     const late = new Promise<'timeout'>(resolve => {
       timer = setTimeout(() => resolve('timeout'), ms)
@@ -280,11 +281,9 @@ describe('the end marker', () => {
     }
   }
 
-  async function readAll(
-    stream: AsyncIterable<TransportFact>,
-  ): Promise<(TransportFact | 'timeout')[]> {
+  async function readAll(stream: AsyncIterable<SentFact>): Promise<(SentFact | 'timeout')[]> {
     const iterator = stream[Symbol.asyncIterator]()
-    const seen: (TransportFact | 'timeout')[] = []
+    const seen: (SentFact | 'timeout')[] = []
     for (;;) {
       const step = await nextWithin(iterator, 1_000)
       if (step === 'timeout') {
@@ -525,7 +524,7 @@ describe('stopping a started send', () => {
     res.write(`data: ${TEXT('first')}\n\n`)
   }
 
-  async function readTwo(iterator: AsyncIterator<TransportFact>): Promise<void> {
+  async function readTwo(iterator: AsyncIterator<SentFact>): Promise<void> {
     expect((await iterator.next()).value).toEqual(RESPONSE)
     expect((await iterator.next()).value).toMatchObject({ kind: 'block-open' })
     expect((await iterator.next()).value).toMatchObject({ kind: 'block-delta' })
@@ -561,7 +560,7 @@ describe('stopping a started send', () => {
         expect((await iterator.next()).value).toEqual(RESPONSE)
         expect((await iterator.next()).value).toMatchObject({ kind: 'block-open' })
         controller.abort()
-        const rest: TransportFact[] = []
+        const rest: SentFact[] = []
         for (let step = await iterator.next(); step.done !== true; step = await iterator.next())
           rest.push(step.value)
         expect(rest).toEqual([{ kind: 'block-delta', index: '0', delta: 'hi' }, COMPLETED])

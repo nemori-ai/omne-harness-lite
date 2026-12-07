@@ -185,6 +185,7 @@ async function answer(plan: () => Plan, ports: AccessPorts): Promise<Verdict> {
 
 const MUTATIONS = {
   accept: true,
+  withdrawInput: true,
   startRun: true,
   claim: true,
   reload: true,
@@ -501,6 +502,17 @@ function sessionMatrixRequest(
       return {
         ...base,
         operation: { owner: 'session', name: 'pending' },
+        target: {
+          kind: 'tenant',
+          tenant: target.tenant,
+          resource: { owner: 'session', kind: 'tenant', key: tenantText(target.tenant) },
+        },
+      }
+    case 'session-directory':
+      if (target.kind !== 'tenant') return null
+      return {
+        ...base,
+        operation: { owner: 'session', name: 'directory.list' },
         target: {
           kind: 'tenant',
           tenant: target.tenant,

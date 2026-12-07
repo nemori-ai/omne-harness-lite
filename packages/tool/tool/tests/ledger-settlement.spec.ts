@@ -1,7 +1,7 @@
 import { createToolLedger } from '@omne-harness/tool'
 import { createMemoryToolClock } from '@omne-harness/tool-contract/testing'
 import { mintEvidence } from '../src/evidence.ts'
-import { settlementOperation } from '../src/ledger-environment-release.ts'
+import { settlementOperation } from '../src/ledger-release-plan.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { decodeToolRevision } from '@omne-harness/tool-contract/provider'
 import { auditQueues, admitCall } from './start-values.ts'

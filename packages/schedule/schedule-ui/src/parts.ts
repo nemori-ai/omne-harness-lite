@@ -111,6 +111,104 @@ export const scheduleJobCancel = definePart({
   when: '打开的作业还没收场时',
 })
 
+export const scheduleFeaturesEntry = definePart({
+  name: 'schedule.features.entry',
+  label: '系统功能的入口',
+  summary: '列表里打开系统功能的一行',
+  within: 'schedule.list',
+  depths: ['tokens', 'style'],
+  when: '有系统功能，或系统功能读不出时',
+})
+
+export const scheduleFeatures = definePart({
+  name: 'schedule.features',
+  label: '系统功能',
+  summary: '系统带来的功能，可控的能自己订',
+  within: 'schedule.reading',
+  depths: ['tokens', 'style'],
+  when: '打开系统功能且读到时',
+})
+
+export const scheduleFeature = definePart({
+  name: 'schedule.feature',
+  label: '一项系统功能',
+  summary: '一项功能的说明、参数、错峰与订阅',
+  within: 'schedule.features',
+  depths: ['tokens', 'style'],
+  when: '打开系统功能且读到时',
+})
+
+export const scheduleFeatureForm = definePart({
+  name: 'schedule.feature.form',
+  label: '订阅的参数',
+  summary: '订阅或改参数时填的表',
+  within: 'schedule.feature',
+  depths: ['tokens', 'style'],
+  when: '点开订阅或改参数时',
+})
+
+export const scheduleFeatureCancel = definePart({
+  name: 'schedule.feature.cancel',
+  label: '取消订阅',
+  summary: '停掉订阅来的那份日程',
+  within: 'schedule.feature',
+  depths: ['tokens', 'style'],
+  when: '这一项已订时',
+})
+
+export const scheduleNew = definePart({
+  name: 'schedule.new',
+  label: '新建日程',
+  summary: '页头上打开新建的表单',
+  within: 'schedule.page',
+  depths: ['tokens', 'style'],
+})
+
+export const scheduleForm = definePart({
+  name: 'schedule.form',
+  label: '日程的表单',
+  summary: '新建或修改一份日程时填的表',
+  within: 'schedule.reading',
+  depths: ['tokens', 'style'],
+  when: '新建或修改日程时',
+})
+
+export const schedulePreview = definePart({
+  name: 'schedule.form.preview',
+  label: '表单的接下来三次',
+  summary: '提交之前，照填的样子算出的接下来三次',
+  within: 'schedule.form',
+  depths: ['tokens', 'style'],
+  when: '表单填到能算时',
+})
+
+export const scheduleEdit = definePart({
+  name: 'schedule.edit',
+  label: '修改日程',
+  summary: '打开填好现在样子的表单',
+  within: 'schedule.reading',
+  depths: ['tokens', 'style'],
+  when: '打开的日程能用表单改时',
+})
+
+export const schedulePause = definePart({
+  name: 'schedule.pause',
+  label: '暂停或恢复',
+  summary: '生效的日程可以暂停，暂停的可以恢复',
+  within: 'schedule.reading',
+  depths: ['tokens', 'style'],
+  when: '打开的日程生效或暂停时',
+})
+
+export const scheduleArchive = definePart({
+  name: 'schedule.archive',
+  label: '归档的确认',
+  summary: 'agent 建的日程把成果存到哪，等你确认还是已经确认',
+  within: 'schedule.reading',
+  depths: ['tokens', 'style'],
+  when: '打开的日程由 agent 建并且要归档时',
+})
+
 export const scheduleParts = [
   scheduleRefresh,
   scheduleFilter,
@@ -125,4 +223,15 @@ export const scheduleParts = [
   scheduleHappened,
   scheduleJob,
   scheduleJobCancel,
+  scheduleFeaturesEntry,
+  scheduleFeatures,
+  scheduleFeature,
+  scheduleFeatureForm,
+  scheduleFeatureCancel,
+  scheduleNew,
+  scheduleForm,
+  schedulePreview,
+  scheduleEdit,
+  schedulePause,
+  scheduleArchive,
 ] as const

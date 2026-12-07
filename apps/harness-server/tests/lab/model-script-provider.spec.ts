@@ -12,6 +12,8 @@ const chat = (...texts: string[]) =>
   JSON.stringify({ model: 'openai/m', messages: texts.map(content => ({ role: 'user', content })) })
 const asked = (rawBody: string, path = '/api/v1/chat/completions') => ({
   index: 0,
+  method: 'POST',
+  origin: 'https://openrouter.ai',
   body: rawBody,
   rawBody,
   path,
@@ -76,6 +78,33 @@ describe('a gateway whose script passes a request on', () => {
   }
   afterEach(async () => {
     for (const close of closing.splice(0)) await close()
+  })
+
+  it('keeps trusting a gateway that is still open when one opened before it closes', async () => {
+    const first = await startModelGateway(request => scriptedAnswer(SCRIPT, request))
+    first.trustInProcess()
+    const second = await lab(() => null)
+    await first.close()
+    const answered = await fetch(second.url, { method: 'POST', body: chat('你好') })
+    expect(answered.status).toBe(200)
+  })
+
+  it('tells each request how long it spent answering the ones before it, and nothing for the first', async () => {
+    const told: (number | undefined)[] = []
+    const gateway = await startModelGateway(request => {
+      told.push(request.answeredMs)
+      const until = performance.now() + 20
+      while (performance.now() < until);
+      return scriptedAnswer(SCRIPT, request)
+    })
+    gateway.trustInProcess()
+    closing.push(() => gateway.close())
+    for (const text of ['你好', '你好', '你好'])
+      await (await fetch(gateway.url, { method: 'POST', body: chat(text) })).text()
+    const [first = -1, second = -1, third = -1] = told
+    expect(first).toBe(0)
+    expect(second).toBeGreaterThanOrEqual(20)
+    expect(third).toBeGreaterThanOrEqual(second + 20)
   })
 
   it('sends the request as it came, authorization and body, and gives back what the provider answered; the next request is the script’s again', async () => {

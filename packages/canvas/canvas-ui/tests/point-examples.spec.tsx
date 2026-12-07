@@ -27,7 +27,11 @@ it('the example of canvas.element draws the identifier of the reference', async 
 
 it('the example of canvas.picker shows the query and picks through the port it is given', async () => {
   const picked: CanvasReference[] = []
-  const subject = { query: '周报', pick: (reference: CanvasReference) => picked.push(reference) }
+  const subject = {
+    query: '周报',
+    pick: (reference: CanvasReference) => picked.push(reference),
+    onSheet: () => false,
+  }
   expect(await drawnExample(canvasPicker, subject)).toBe('<p>周报</p>')
 })
 

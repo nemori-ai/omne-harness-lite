@@ -2,31 +2,58 @@ import {
   DropdownMenuItem,
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@omne-harness/ui-kit'
-import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { useOffered } from './use-offered.ts'
-import type { ModelChoice, ModelSelectionStore, ReasoningEffort } from '../model/model-selection.ts'
+import {
+  EFFORT_WORD,
+  type ModelChoice,
+  type ModelSelectionStore,
+  type ReasoningEffort,
+} from '../model/model-selection.ts'
 import {
   FOLD_RANK,
   FoldedChoice,
+  type FoldedOption,
+  groupsOf,
   HeadingChoice,
   HeadingEntriesContext,
   useHeadingFolded,
   useHeadingOpening,
   useHeadingRead,
+  useSaidOnce,
 } from './heading-fold.tsx'
 import { useModelChoiceAsked } from '../model/model-choice-ask.ts'
 import { sessionHeaderModel } from '../parts.ts'
+import { outcomeSentence } from '../model/notices.ts'
 
 const EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const satisfies readonly ReasoningEffort[]
 const DEFAULT = 'default'
 const defaultLabel = (choice: ModelChoice | undefined) =>
-  `模型默认（${choice?.defaultReasoningEffort ?? '供应商默认'}）`
+  `模型默认（${choice?.defaultReasoningEffort === undefined ? '供应商默认' : EFFORT_WORD[choice.defaultReasoningEffort]}）`
+const effortFace = (effort: ReasoningEffort | undefined) =>
+  `推理 · ${effort === undefined ? '默认' : EFFORT_WORD[effort]}`
 
-type ChoiceProps = Parameters<typeof FoldedChoice>[0]
+/** A route is the provider, then the model's own name: the name is what a person reads, the provider its group. */
+const nameOf = (route: string): string => route.slice(route.lastIndexOf('/') + 1)
+const providerOf = (route: string): string | undefined =>
+  route.includes('/') ? route.slice(0, route.indexOf('/')) : undefined
+
+/** `brief` is the face in the bar when it differs from the value the `⋯` writes after the name. */
+type ChoiceProps = Parameters<typeof FoldedChoice>[0] & Readonly<{ brief?: string }>
 
 type Opening = Readonly<{ open?: boolean; onOpenChange?: (open: boolean) => void }>
 
@@ -34,6 +61,7 @@ function InlineChoice({
   label,
   value,
   shown,
+  brief = shown,
   options,
   onPick,
   onOpen,
@@ -57,24 +85,34 @@ function InlineChoice({
       }}
     >
       <SelectTrigger aria-label={label} size="sm">
-        <SelectValue>{shown}</SelectValue>
+        <SelectValue>{brief}</SelectValue>
       </SelectTrigger>
-      <SelectContent>
-        {options.map(option => (
-          <SelectItem
-            key={option.value}
-            className="omne-session-model-option"
-            value={option.value}
-            disabled={option.disabled ?? false}
-          >
-            {option.label}
-            {option.note == null ? null : (
-              <span className="omne-session-model-note">（{option.note}）</span>
+      <SelectContent position="popper" align="end">
+        {groupsOf(options).map(group => (
+          <Fragment key={group.name ?? ''}>
+            {group.name === undefined ? (
+              group.options.map(optionItem)
+            ) : (
+              <SelectGroup>
+                <SelectLabel>{group.name}</SelectLabel>
+                {group.options.map(optionItem)}
+              </SelectGroup>
             )}
-          </SelectItem>
+          </Fragment>
         ))}
       </SelectContent>
     </Select>
+  )
+}
+
+function optionItem(option: FoldedOption) {
+  return (
+    <SelectItem key={option.value} value={option.value} disabled={option.disabled ?? false}>
+      {option.label}
+      {option.note == null ? null : (
+        <span className="omne-session-model-note">（{option.note}）</span>
+      )}
+    </SelectItem>
   )
 }
 
@@ -83,9 +121,21 @@ function routeOption(choice: ModelChoice, previous: ReasoningEffort | undefined)
     previous !== undefined && choice.reasoningEfforts?.includes(previous) ? previous : undefined
   const usesDefault = choice.selectable && previous !== effort
   const note = usesDefault
-    ? [choice.note, `未提供 ${previous}，切换并使用模型默认强度`].filter(Boolean).join('；')
+    ? [
+        choice.note,
+        `未提供${previous === undefined ? '' : EFFORT_WORD[previous]}档，切换并使用模型默认强度`,
+      ]
+        .filter(Boolean)
+        .join('；')
     : choice.note
-  return { value: choice.route, label: choice.route, disabled: !choice.selectable, note, effort }
+  return {
+    value: choice.route,
+    label: nameOf(choice.route),
+    group: providerOf(choice.route),
+    disabled: !choice.selectable,
+    note,
+    effort,
+  }
 }
 
 // A model that cannot be picked is offered while it is the current one, or while this session's
@@ -101,7 +151,8 @@ function routesOf(
   if (!choices.some(choice => choice.route === model))
     routes.unshift({
       value: model,
-      label: model,
+      label: nameOf(model),
+      group: providerOf(model),
       disabled: true,
       note: '不在现在的列表里',
       effort: undefined,
@@ -135,6 +186,7 @@ export function ModelAction({ store, tenant, session }: Props) {
   const listing = useOffered(store, where, inBar)
   const entries = useContext(HeadingEntriesContext)
   const [said, say] = useState<string | null>(null)
+  useSaidOnce(said, say)
   const [open, setOpen] = useAskedOpen({ store, tenant, session }, inBar)
   const opening = useHeadingOpening(FOLD_RANK.model)
   useEffect(() => {
@@ -142,7 +194,7 @@ export function ModelAction({ store, tenant, session }: Props) {
   }, [store, tenant, session, inBar])
   if (view.kind === 'unread') return null
   if (view.kind === 'unreadable') {
-    const reason = `模型读不到：${view.reason}`
+    const reason = `模型读不到：${outcomeSentence(view.reason)}`
     return (
       <HeadingChoice
         rank={FOLD_RANK.model}
@@ -161,20 +213,23 @@ export function ModelAction({ store, tenant, session }: Props) {
   const modelChoice = (tell: (text: string) => void): ChoiceProps => ({
     label: '模型',
     value: view.model,
-    shown: view.model,
+    shown: nameOf(view.model),
     options: routes,
     // What the session holds changes as it goes: the list is read again whenever it is opened.
     onOpen: () => void store.loadChoices(where),
     onPick(model) {
       const selected = routes?.find(option => option.value === model)
       if (selected !== undefined && !selected.disabled)
-        void store.select(tenant, session, model, selected.effort, entries).then(tell)
+        void store.select(tenant, session, model, selected.effort, entries).then(text => {
+          if (text !== null) tell(text)
+        })
     },
   })
   const effortChoice = (tell: (text: string) => void): ChoiceProps => ({
     label: '推理强度',
     value: view.reasoningEffort ?? DEFAULT,
-    shown: view.reasoningEffort ?? defaultLabel(current),
+    shown: view.reasoningEffort === undefined ? '默认' : EFFORT_WORD[view.reasoningEffort],
+    brief: effortFace(view.reasoningEffort),
     options:
       choices === null
         ? null
@@ -184,7 +239,7 @@ export function ModelAction({ store, tenant, session }: Props) {
               const supported = current?.reasoningEfforts?.includes(value)
               return {
                 value,
-                label: value,
+                label: EFFORT_WORD[value],
                 disabled: !current?.selectable || !supported,
                 note: supported ? null : '此型号未提供',
               }
@@ -193,7 +248,9 @@ export function ModelAction({ store, tenant, session }: Props) {
     onPick(picked) {
       const effort = EFFORTS.find(value => value === picked)
       if (picked !== DEFAULT && effort === undefined) return
-      void store.select(tenant, session, view.model, effort).then(tell)
+      void store.select(tenant, session, view.model, effort).then(text => {
+        if (text !== null) tell(text)
+      })
     },
   })
   return (
@@ -203,7 +260,11 @@ export function ModelAction({ store, tenant, session }: Props) {
         <span className="omne-session-model" {...sessionHeaderModel.props}>
           <InlineChoice {...modelChoice(say)} open={open} onOpenChange={setOpen} />
           <InlineChoice {...effortChoice(say)} />
-          {said === null ? null : <span role="status">{said}</span>}
+          {said === null ? null : (
+            <span className="omne-session-receipt" role="status">
+              {said}
+            </span>
+          )}
         </span>
       }
       menu={tell => (

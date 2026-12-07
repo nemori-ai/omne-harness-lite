@@ -1,10 +1,19 @@
 import type { Reply } from './evaluation.ts'
-import type { Access, AgentExecutionId } from './identity.ts'
+import type { Access, AgentExecutionId, AgentOperationId, DurableEvidence } from './identity.ts'
 import type { LoopDefinition } from './loop-definition.ts'
+import type { LoopAsks, LoopFacts } from './loop-fit.ts'
+import type { LoopNamedCall } from './loop-named.ts'
 import type { LoopData } from './loop-record.ts'
+import type { ActionId } from './identity.ts'
+import type { FixedModelRequest, ResultPart, Termination } from '@omne-harness/model-contract'
+import type { ToolCallId } from '@omne-harness/tool-contract'
+import type { ContentReference } from '@omne-harness/content-block'
 
 /** The loop the coordinator of an execution has selected now; none goes by the current loop. */
-export type LoopChoice = Readonly<{ kind: 'none' }> | Readonly<{ kind: 'named'; name: string }>
+export type LoopChoice =
+  | Readonly<{ kind: 'none' }>
+  | Readonly<{ kind: 'named'; name: string }>
+  | Readonly<{ kind: 'graph'; digest: string }>
 
 export interface LoopSelection<P> {
   read(input: Access<P> & Readonly<{ execution: AgentExecutionId }>): Reply<LoopChoice>
@@ -13,34 +22,78 @@ export interface LoopSelection<P> {
 /** A loop definition by name: the exact version held now. */
 export type ResolvedLoop = Readonly<{ name: string; version: string; definition: LoopDefinition }>
 
-export interface LoopDefinitions<P> {
-  resolve(input: Access<P> & Readonly<{ name: string }>): Reply<ResolvedLoop>
-}
+/** The owner of the Run took the request to cancel it, or the Run had already ended. */
+export type RunCancelAnswer = 'requested' | 'ended'
 
-export type LoopProgramCall = Readonly<{ ordinal: number; entry: string; argument: LoopData }>
-export type LoopProgramOutcome =
-  | Readonly<{ kind: 'returned'; value: LoopData | null }>
-  | Readonly<{ kind: 'threw'; name: string; message: string }>
-  | Readonly<{ kind: 'stopped'; reason: string }>
-export type LoopProgramRun = Readonly<{
-  outcome: Promise<LoopProgramOutcome>
-  /** Answers the call of this ordinal with the value the record fed it. */
-  answer(ordinal: number, value: LoopData): void
-  abort(): void
-}>
-
-/** One run of a decider in the program facility: no clock, randomness or world but what it is given. */
-export interface LoopPrograms<P> {
-  run(
+/** Asks the owner of the Run an execution advances to cancel it: what a member's stop as cancelled is (Agent SPEC 293). */
+export interface RunCancels<P> {
+  request(
     input: Access<P> &
       Readonly<{
         execution: AgentExecutionId
-        source: string
-        entries: readonly string[]
-        startedAt: number
-        seed: number
-        onCall(call: LoopProgramCall): void
-        onIdle(issued: number): void
+        operation: AgentOperationId
+        reason: DurableEvidence
       }>,
-  ): Reply<LoopProgramRun>
+  ): Reply<RunCancelAnswer>
+}
+
+export interface LoopGraphs<P> {
+  read(input: Access<P> & Readonly<{ digest: string }>): Reply<LoopData>
+}
+
+export interface LoopDefinitions<P> {
+  /** The loop of this name in force; with `version`, that version of it as it was pinned, or the basis is unavailable. */
+  resolve(input: Access<P> & Readonly<{ name: string; version?: string }>): Reply<ResolvedLoop>
+  facts(input: Access<P> & Readonly<{ asks: LoopAsks }>): Reply<LoopFacts>
+}
+
+export type LoopNamedFormed =
+  | Readonly<{ kind: 'formed'; request: FixedModelRequest; fixed: DurableEvidence }>
+  | Readonly<{ kind: 'refused'; text: string }>
+
+/** The other end of the nodes that call a model by its name. Agent issues the call and waits for it; this names the tool action whose gate the call is judged by, forms its request and reads what came back as the answer of the node. */
+export interface LoopNamedCalls<P> {
+  gate(call: LoopNamedCall): Readonly<{ name: string; arguments: LoopData }>
+  form(
+    input: Access<P> &
+      Readonly<{ execution: AgentExecutionId; action: ActionId; call: LoopNamedCall }>,
+  ): Reply<LoopNamedFormed>
+  read(
+    input: Readonly<{
+      call: LoopNamedCall
+      termination: Termination
+      parts: readonly ResultPart[]
+    }>,
+  ): LoopData
+}
+
+export interface LoopCallDestinations<P> {
+  of(
+    input: Access<P> & Readonly<{ tool: string; arguments: LoopData; call: ToolCallId }>,
+  ): Reply<Readonly<Record<string, LoopData>> | null>
+}
+
+export type LoopContextRead =
+  | Readonly<{
+      kind: 'read'
+      values: Readonly<Record<string, LoopData>>
+      missing: readonly Readonly<{ block: string; cause: string }>[]
+    }>
+  | Readonly<{ kind: 'refused'; reason: string }>
+  | Readonly<{ kind: 'unavailable'; reason: string }>
+
+export interface LoopContextReads<P> {
+  read(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId; blocks: readonly string[] }>,
+  ): Reply<LoopContextRead>
+}
+
+export type LoopMediaAnswer =
+  | Readonly<{ kind: 'result'; data: Readonly<Record<string, LoopData>> }>
+  | Readonly<{ kind: 'failed'; reason: string }>
+
+export interface LoopMedia<P> {
+  represent(
+    input: Access<P> & Readonly<{ ref: ContentReference; as: 'original' | 'text' }>,
+  ): Reply<LoopMediaAnswer>
 }

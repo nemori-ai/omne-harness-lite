@@ -9,6 +9,21 @@ export function indexCompactionCall(port: Executor, scope: Scope, row: HistoryEn
   const entry = decoded.ok
   if (entry === null) return
   const key = [scope.tenant, scope.session]
+  if (entry.kind === 'voided') {
+    port.execute(
+      'UPDATE sl_compaction_call SET open = 0 WHERE tenant = ? AND session = ? AND consumption = ?',
+      [...key, entry.consumption],
+    )
+    return
+  }
+  if (entry.kind === 'unassociated') {
+    port.execute(
+      `UPDATE sl_compaction_call SET association = NULL, bound = 0, open = 0
+      WHERE tenant = ? AND session = ? AND consumption = ?`,
+      [...key, entry.consumption],
+    )
+    return
+  }
   if (entry.kind === 'bound') {
     const bound = entry.associated
     const previous = oneRow(
@@ -66,17 +81,30 @@ export function indexCompactionCall(port: Executor, scope: Scope, row: HistoryEn
   )
 }
 
-export function openCompactionCalls(port: Executor, scope: Scope): readonly string[] {
+/** The calls the index holds open, each with the entries that protect it. */
+export function openCompactionCalls(
+  port: Executor,
+  scope: Scope,
+): readonly Readonly<{ consumption: string; entries: readonly string[] }>[] {
   const rows = rowsOf(
     port,
-    `SELECT registered, association FROM sl_compaction_call INDEXED BY sl_compaction_open_call_idx
+    `SELECT consumption, registered, association FROM sl_compaction_call INDEXED BY sl_compaction_open_call_idx
     WHERE tenant = ? AND session = ? AND open = 1 ORDER BY consumption LIMIT 100001`,
     [scope.tenant, scope.session],
   )
   if (rows.length > 100000) throw new Error('the current call protection exceeds the read bound')
-  return rows.flatMap(row =>
-    row['association'] === null
-      ? [text(row['registered'])]
-      : [text(row['registered']), text(row['association'])],
+  return rows.map(row => ({
+    consumption: text(row['consumption']),
+    entries:
+      row['association'] === null
+        ? [text(row['registered'])]
+        : [text(row['registered']), text(row['association'])],
+  }))
+}
+
+export function closeCompactionCall(port: Executor, scope: Scope, consumption: string): void {
+  port.execute(
+    'UPDATE sl_compaction_call SET open = 0 WHERE tenant = ? AND session = ? AND consumption = ?',
+    [scope.tenant, scope.session, consumption],
   )
 }

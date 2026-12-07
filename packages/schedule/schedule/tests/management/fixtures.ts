@@ -166,7 +166,7 @@ export function decisionInput(
   control: ScheduleControl = 'active',
 ): ManagementDecisionInput {
   const input = command(action)
-  const request: ManagementRequest = { kind: 'execute', input }
+  const request: ManagementRequest = { kind: 'execute', input, subscription: null }
   const authorized = access()
   return {
     requestId: context.requestId,
@@ -203,6 +203,7 @@ export function createInput(initial: 'active' | 'draft' = 'active'): ManagementD
       initial: initial === 'active' ? { kind: 'active' } : { kind: 'draft', reason: 'Prepare' },
       meta: { operationKey: 'create:one', expectedRevision: null },
     },
+    subscription: null,
   }
   return {
     requestId: context.requestId,

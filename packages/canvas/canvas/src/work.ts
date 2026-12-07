@@ -5,6 +5,8 @@ import type {
   ItemId,
   Mover,
   Pile,
+  PileEvent,
+  PileHappening,
   PileId,
   Spot,
 } from '@omne-harness/canvas-contract'
@@ -28,6 +30,8 @@ export class Work {
   readonly items: Map<ItemId, Item> = new Map()
   readonly piles: Map<PileId, Pile> = new Map()
   private readonly before = new Map<string, string>()
+  private readonly firstItems = new Map<ItemId, Item>()
+  private readonly firstPiles = new Map<PileId, Pile>()
   private readonly dropped = new Set<ItemId>()
   private rank: number
   private readonly revision: number
@@ -46,6 +50,7 @@ export class Work {
     for (const item of facts.items(canvas, 'on')) this.load(item)
     for (const pile of facts.piles(canvas)) {
       this.piles.set(pile.id, pile)
+      this.firstPiles.set(pile.id, pile)
       this.before.set(`pile:${pile.id}`, canonical(pile))
     }
     this.rank = facts.nextRank(canvas)
@@ -54,6 +59,7 @@ export class Work {
 
   private load(item: Item): Item {
     this.items.set(item.id, item)
+    this.firstItems.set(item.id, item)
     this.before.set(`item:${item.id}`, canonical(item))
     return item
   }
@@ -128,6 +134,14 @@ export class Work {
     if (!items && !piles) return null
     const revision = this.revision + 1
     this.facts.setHead(this.canvas, revision, this.rank)
+    const { canvas, by, when } = this
+    for (const [pile, what, name] of pileHappenings(
+      this.firstPiles,
+      this.piles,
+      this.firstItems,
+      this.items,
+    ))
+      this.facts.recordPileEvent({ canvas, revision, pile, what, name, by, when })
     return revision
   }
 
@@ -161,4 +175,45 @@ export class Work {
       }
     return changed
   }
+}
+
+const memberOf = (item: Item | undefined) => (item?.state === 'on' ? item.pile : null)
+
+/** What one write did to each pile it touched: the first happening that holds, in the order of `PILE_HAPPENINGS`. */
+export function pileHappenings(
+  pilesBefore: ReadonlyMap<PileId, Pile>,
+  pilesAfter: ReadonlyMap<PileId, Pile>,
+  itemsBefore: ReadonlyMap<ItemId, Item>,
+  itemsAfter: ReadonlyMap<ItemId, Item>,
+): readonly (readonly [PileId, PileHappening, PileEvent['name']])[] {
+  const entered = new Set<PileId>()
+  const left = new Set<PileId>()
+  for (const id of new Set([...itemsBefore.keys(), ...itemsAfter.keys()])) {
+    const from = memberOf(itemsBefore.get(id))
+    const to = memberOf(itemsAfter.get(id))
+    if (from === to) continue
+    if (to !== null) entered.add(to)
+    if (from !== null) left.add(from)
+  }
+  const told: [PileId, PileHappening, PileEvent['name']][] = []
+  for (const id of [...new Set([...pilesBefore.keys(), ...pilesAfter.keys()])].sort()) {
+    const before = pilesBefore.get(id)
+    const after = pilesAfter.get(id)
+    const what: PileHappening | null =
+      before === undefined
+        ? 'piled'
+        : after === undefined
+          ? 'scattered'
+          : entered.has(id)
+            ? 'entered'
+            : left.has(id)
+              ? 'left'
+              : before.name !== after.name
+                ? 'renamed'
+                : before.at.x !== after.at.x || before.at.y !== after.at.y
+                  ? 'moved'
+                  : null
+    if (what !== null) told.push([id, what, (after ?? before)!.name])
+  }
+  return told
 }

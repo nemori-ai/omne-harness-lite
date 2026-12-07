@@ -13,7 +13,7 @@ import { createChatCompletionsDecoder } from './decoder.ts'
 import { GATEWAY_FIELDS } from './gateway.ts'
 import { defaultParameter, judgeParameter, PARAMETER_KINDS } from './parameters.ts'
 import { convertTool, recordDeclaration } from './projection.ts'
-import { encodeRequest, planRequest, type RequestContext } from './request.ts'
+import { encodeRequest, planRequest, requestParameters, type RequestContext } from './request.ts'
 import { TOOL_NAME_RULES, toolNamesOf, type ToolNames } from './tool-names.ts'
 import type {
   ChatCompletionsLimits,
@@ -35,6 +35,8 @@ export type ChatCompletionsBindingInput = Readonly<{
   imageBytes?: number
   /** The byte limit of one voice of this profile; absent, voices have none. */
   voiceBytes?: number
+  /** The whole request bytes this profile takes; absent, the deployment default applies. */
+  requestBytes?: number
   release(): Promise<void>
 }>
 
@@ -174,9 +176,12 @@ export function bindChatCompletions(input: ChatCompletionsBindingInput): PiChatB
     supplier,
     adoption,
     mediaLimits: wireLimits(record.wire, { image: input.imageBytes, voice: input.voiceBytes }),
+    ...(input.requestBytes === undefined ? {} : { requestBytes: input.requestBytes }),
     counting: meter.instance.basis,
     rules: Object.freeze({
       plan: (planInput: Parameters<typeof planRequest>[1]) => planRequest(context, planInput),
+      parameters: (planInput: Parameters<typeof planRequest>[1]) =>
+        requestParameters(context, planInput),
     }),
     meter: meter.instance,
     endpoint: 'chat-completions',

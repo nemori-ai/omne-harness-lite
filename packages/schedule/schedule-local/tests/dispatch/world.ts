@@ -49,7 +49,6 @@ export function everyMinute(change: Partial<ScheduleDefinition> = {}): ScheduleD
       catchUp: { kind: 'none' },
       overlap: 'parallel',
       misfire: null,
-      notifications: [],
     },
     ...change,
   })
@@ -68,13 +67,19 @@ export type DispatchWorldOptions = Readonly<{
   agent?: ScheduleJobExecutor
   /** The application runs its own dispatcher, as the release does: started with it, woken by its commands. */
   watching?: boolean
+  /** The system features owners can subscribe to; absent: none. */
+  features?: NonNullable<Parameters<typeof openWorld>[0]>['features']
+  /** Opens as a later build: one more migration, so another combination of the domain. */
+  later?: boolean
 }>
 
 /** Real SQLite, real prediction, a simulated time the test moves, and a dispatcher whose rounds the test calls. */
 export async function dispatchWorld(options: DispatchWorldOptions = {}) {
-  const world = await openWorld(
-    options.root === undefined ? {} : { root: options.root, configure: false },
-  )
+  const world = await openWorld({
+    ...(options.root === undefined ? {} : { root: options.root, configure: false }),
+    ...(options.features === undefined ? {} : { features: options.features }),
+    ...(options.later === true ? { later: true } : {}),
+  })
   const time = simulatedTime({ wall: options.wall ?? START + 10_000 })
   const local = localOptions(world)
   const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 4 })
@@ -113,6 +118,7 @@ export async function dispatchWorld(options: DispatchWorldOptions = {}) {
         gapMs: options.gapMs ?? 5 * MINUTE,
         roundLimit: 20,
         classifyPages: 10,
+        busyWaitMs: 1_800_000,
       },
     } satisfies ScheduleDispatchOptions
   }

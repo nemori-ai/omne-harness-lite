@@ -16,6 +16,7 @@ import {
   type Wanted,
 } from '@omne-harness/plugin-protocol'
 import { CATALOG } from '@omne-harness/dynamis'
+import { placedAt, type PlacedData } from './placed.ts'
 
 export type ServerEntry = Readonly<{
   point: string
@@ -44,6 +45,7 @@ export type GuestContext = Readonly<{
   key: string
   plugin: string
   bind: (principal: unknown) => Bound
+  placed?: (point: string) => readonly PlacedData[]
   within?: <T>(run: () => T) => T
 }>
 
@@ -159,9 +161,11 @@ function guestContext(
   key: string,
   plugin: string,
   bind: GuestContext['bind'],
+  members: readonly Member[],
 ): GuestContext {
   const within = ports.within === undefined ? undefined : ports.within.bind(ports)
-  return { key, plugin, bind, ...(within !== undefined && { within }) }
+  const placed = (point: string) => placedAt(members, point)
+  return { key, plugin, bind, placed, ...(within !== undefined && { within }) }
 }
 
 function formedBy(
@@ -178,12 +182,10 @@ function formedBy(
 async function madeBy(
   ports: ServerInstallPorts,
   pending: Pending,
-  bind: GuestContext['bind'],
-  plugin: string,
+  context: GuestContext,
 ): Promise<unknown> {
   const { member, file, form, rules } = pending
-  const context = guestContext(ports, member.key, plugin, bind)
-  const { within } = context
+  const { within, bind } = context
   const traced = <T>(run: () => T): T => (within === undefined ? run() : within(run))
   const loaded = await traced(() => ports.load(file)).catch((error: unknown) => {
     throw new Error(`${file.path} could not be loaded: ${reasonOf(error)}`)
@@ -220,10 +222,7 @@ async function madeOf(
 ): Promise<Readonly<{ item: unknown }> | string> {
   if (step.kind === 'item') return step
   if (step.kind === 'formed') return formedBy(step, context)
-  return madeBy(ports, step.pending, context.bind, context.plugin).then(
-    item => ({ item }),
-    reasonOf,
-  )
+  return madeBy(ports, step.pending, context).then(item => ({ item }), reasonOf)
 }
 
 const uniqueOf = (lacks: readonly Absent[]): readonly Absent[] =>
@@ -283,7 +282,8 @@ export function serverInstall(ports: ServerInstallPorts): (wanted: Wanted) => Pr
       const label = labelOf(index)
       const step = steps[index]
       if (!isReady(step)) continue
-      const made = await madeOf(ports, step, guestContext(ports, member.key, name, needed.bind))
+      const context = guestContext(ports, member.key, name, needed.bind, members)
+      const made = await madeOf(ports, step, context)
       if (typeof made === 'string') return failed(`${label}: ${made}`)
       const digest = memberDigest(member, files)
       entries.push({

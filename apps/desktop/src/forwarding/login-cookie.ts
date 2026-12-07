@@ -1,8 +1,9 @@
 import { loginStateCodec, type LoginStateId } from '@omne-harness/legal-identity'
+import { LOGIN_COOKIE } from '../shared/login-cookie.ts'
 
 export type CookieLogin = Readonly<{ proof: string; tenant: string; loginId: LoginStateId }>
 
-export const LOGIN_COOKIE = 'omne_login'
+export { LOGIN_COOKIE }
 
 /** Not the login's lifetime: the server decides that. The cookie only must not be lost first. */
 export const LOGIN_COOKIE_MAX_AGE_S = 365 * 24 * 60 * 60

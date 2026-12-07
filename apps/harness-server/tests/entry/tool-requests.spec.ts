@@ -134,7 +134,7 @@ async function world() {
     release: () => releaseOf(fixture.root),
     operatorSettings: () => ({}),
     interaction: async () =>
-      succeed({ attendance: 'attended', humanInteraction: true, child: false }),
+      succeed({ attendance: 'attended', humanInteraction: true, child: false, deepest: false }),
     workingDirectory: async () =>
       succeed({ state: 'default', directory: '/srv/default', files: {} }),
   }
@@ -598,6 +598,20 @@ describe('the trusted Tool request source', () => {
     )
   })
 
+  it('prepares in the background a call a loop node makes without waiting, whatever the call says; admission judges (C209)', async () => {
+    const { ports, principalA } = await world()
+    const source = createReleaseToolRequests(ports)
+    const args = '{"command":"execute","intent":"test call","params":{"script":"sleep 9"}}'
+    const input = {
+      ...actionInput(principalA, TENANT_A, 'Shell', args),
+      mode: 'background' as const,
+    }
+    const described = await source.describe(input)
+    if ('failure' in described || described.ok.kind === 'answered') throw new Error('describe')
+    const answer = await source.prepare({ ...input, definition: described.ok.definition.adoption })
+    expect((okOf(answer, 'prepare') as ToolInvokeRequest).mode).toBe('background')
+  })
+
   it('answers unavailable when the principal verifier is absent (authorization source missing)', async () => {
     const { ports, principalA } = await world()
     expect(await prepared({ ...ports, verifier: () => undefined }, principalA)).toMatchObject({
@@ -732,7 +746,7 @@ const ASK = JSON.stringify({
 describe('the meta-capability host: Ask runs only while the session lets the model ask a person', () => {
   type Interaction = Readonly<{ humanInteraction: boolean }> | null
   const facts = (value: NonNullable<Interaction>) =>
-    ({ attendance: 'attended', child: false, ...value }) as const
+    ({ attendance: 'attended', child: false, deepest: false, ...value }) as const
 
   async function hosted(interaction: () => Interaction) {
     const { ports, principalA } = await world()

@@ -211,3 +211,22 @@ describe('the ink of a name line: faint until the page is looked at', () => {
     expect(lifted(button)).toBe(true)
   })
 })
+
+describe('a page laid over another covers it down to its name line', () => {
+  it('fills its name line, and the gap above it, with the colour of the paper', () => {
+    render(
+      <Board>
+        <PaperPage box={BOX} name="报告" onPlace={() => undefined} />
+      </Board>,
+    )
+    const name = screen.getByRole('group', { name: '报告' }).querySelector('.omne-paper-name')!
+    expect(declares(name, PAPER, /background-color\s*:\s*var\(--omne-surface-page\)/)).toBe(true)
+    expect(
+      declares(
+        name,
+        PAPER,
+        /box-shadow\s*:\s*0 calc\(var\(--spacing\) \* -1\) var\(--omne-surface-page\)/,
+      ),
+    ).toBe(true)
+  })
+})

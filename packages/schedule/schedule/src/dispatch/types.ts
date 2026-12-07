@@ -1,8 +1,10 @@
 import type {
   ScheduleCandidate,
+  ScheduleDeliveryItem,
   ScheduleId,
   ScheduleInstant,
   ScheduleJobId,
+  ScheduleNoticeEvent,
   ScheduleOwner,
   ScheduleReceiptId,
   ScheduleRevisionView,
@@ -11,6 +13,8 @@ import type {
 import type { ScheduleRecord } from '../management/types.ts'
 import type { Admission, AdmissionFacts } from './admission.ts'
 import type { JobEvent, JobFacts } from './job.ts'
+import type { DispatchDelivery } from './deliveries.ts'
+import type { DispatchNotice, NoticeFacts } from './notices.ts'
 
 export type WatchCause = 'enabled' | 'resumed' | 'recovered' | 'takeover'
 
@@ -59,6 +63,8 @@ export type DispatchPending = Readonly<{
   watch: Readonly<{ beatAt: ScheduleInstant; watchFrom: ScheduleInstant }> | null
   earliest: ScheduleInstant | null
   jobs: readonly DispatchJob[]
+  notices: readonly DispatchNotice[]
+  deliveries: readonly DispatchDelivery[]
 }>
 
 /** What a commit takes from outside the lock: facts no transaction can read, prepared before it. */
@@ -94,6 +100,24 @@ export type DispatchCommand =
       next: JobFacts
       at: ScheduleInstant
       operation?: string
+    }>
+  | Readonly<{
+      kind: 'notice'
+      owner: ScheduleOwner
+      jobId: ScheduleJobId
+      event: ScheduleNoticeEvent
+      from: NoticeFacts
+      next: NoticeFacts
+      at: ScheduleInstant
+    }>
+  | Readonly<{
+      kind: 'delivery'
+      owner: ScheduleOwner
+      jobId: ScheduleJobId
+      item: ScheduleDeliveryItem
+      from: NoticeFacts
+      next: NoticeFacts
+      at: ScheduleInstant
     }>
   | Readonly<{
       kind: 'classify'

@@ -95,7 +95,17 @@ function controlAnswer<const T extends Fields, const R extends Rule>(controlled:
 }
 
 const empty = ruleCodec(object({}))
-const workspaceTarget = object({ workspace: { rule: text }, instance: { rule: text } })
+const workspaceTarget = object({
+  kind: { rule: literal('workspace') },
+  workspace: { rule: text },
+  instance: { rule: text },
+})
+// What a session selects to work in: an instance of a workspace, or a DRB. Never both.
+const resource = {
+  kind: 'one-of',
+  rules: [workspaceTarget, object({ kind: { rule: literal('drb') }, drb: { rule: text } })],
+} as const
+const drbRoot = object({ member: { rule: text }, directory: { rule: text } })
 const limited = ruleCodec(
   object({
     resource: { rule: literal('pending-inputs', 'input-bytes') },
@@ -407,6 +417,8 @@ export type ObserveSessionFrame = RuleValue<typeof observeSessionFrame>
 
 const blockPosition = object({ message: { rule: text }, block: { rule: text } })
 
+const loopRefusal = literal('unknown-name', 'disabled', 'not-allowed', 'unfit')
+
 export const sessionProtocol = defineProtocol({
   name: 'session',
   major: 1,
@@ -420,14 +432,23 @@ export const sessionProtocol = defineProtocol({
           createCallId: { rule: text },
           definition: { rule: text, optional: true },
           model: { rule: text, optional: true },
-          workspace: { rule: workspaceTarget, optional: true },
+          resource: { rule: resource, optional: true },
           purpose: { rule: anyText },
+          loop: { rule: text, optional: true, since: 8 },
         }),
       ),
       outcomes: {
         succeeded: ruleCodec(object({ session: { rule: session }, recovered: { rule: boolean } })),
         limited,
-        invalid: empty,
+        invalid: ruleCodec(
+          object({
+            loop: {
+              rule: object({ reason: { rule: loopRefusal }, detail: { rule: nullable(anyText) } }),
+              optional: true,
+              since: 8,
+            },
+          }),
+        ),
         conflict: empty,
       },
       countsAsAccess: true,
@@ -506,6 +527,22 @@ export const sessionProtocol = defineProtocol({
       body: ruleCodec(object({ ...target, acceptId: { rule: text } })),
       outcomes: { succeeded: empty, 'not-committed': empty, unknown: true },
       countsAsAccess: true,
+    },
+    'withdraw-input': {
+      identity: 'login',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(object({ ...target, acceptId: { rule: text } })),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            kind: { rule: literal('withdrawn', 'already-accepted') },
+            recovered: { rule: boolean },
+          }),
+        ),
+      },
+      countsAsAccess: true,
+      since: 7,
     },
     'read-history': {
       identity: 'login',
@@ -741,7 +778,7 @@ export const sessionProtocol = defineProtocol({
       },
       countsAsAccess: true,
     },
-    'select-workspace': {
+    'select-resource': {
       identity: 'login',
       effect: 'commit',
       limit: 'small',
@@ -749,7 +786,7 @@ export const sessionProtocol = defineProtocol({
         object({
           ...target,
           controlId: { rule: text },
-          workspace: { rule: nullable(workspaceTarget) },
+          resource: { rule: nullable(resource) },
         }),
       ),
       outcomes: {
@@ -757,7 +794,9 @@ export const sessionProtocol = defineProtocol({
           object({ controlId: { rule: text }, directory: { rule: nullable(text) } }),
         ),
         invalid: ruleCodec(
-          object({ reason: { rule: literal('not-permitted', 'instance-unavailable') } }),
+          object({
+            reason: { rule: literal('not-permitted', 'instance-unavailable', 'not-in-use') },
+          }),
         ),
         archived: empty,
         frozen: empty,
@@ -766,7 +805,7 @@ export const sessionProtocol = defineProtocol({
       },
       countsAsAccess: true,
     },
-    'read-workspace-selection': {
+    'read-resource-selection': {
       identity: 'login',
       effect: 'read',
       limit: 'small',
@@ -774,9 +813,10 @@ export const sessionProtocol = defineProtocol({
       outcomes: {
         succeeded: ruleCodec(
           object({
-            workspace: { rule: nullable(workspaceTarget) },
-            state: { rule: literal('default', 'attached', 'unusable') },
+            resource: { rule: nullable(resource) },
+            state: { rule: literal('default', 'attached', 'drb', 'unusable') },
             directory: { rule: nullable(text) },
+            roots: { rule: { kind: 'array', item: drbRoot } },
             reason: { rule: nullable(text) },
             revision: { rule: anyText },
           }),
@@ -829,6 +869,7 @@ export const sessionProtocol = defineProtocol({
           object({
             reason: { rule: literal('unknown-name', 'disabled') },
             detail: { rule: nullable(anyText) },
+            refusal: { rule: loopRefusal, optional: true, since: 8 },
           }),
         ),
         archived: empty,

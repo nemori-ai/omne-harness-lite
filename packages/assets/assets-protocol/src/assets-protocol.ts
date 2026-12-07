@@ -70,6 +70,7 @@ const creationDetail = oneOf(
         totalBytes: { rule: count },
       }),
     },
+    nameAt: { rule: text, optional: true, since: 8 },
   }),
 )
 
@@ -99,6 +100,11 @@ const assetRow = object({
   enabled: { rule: boolean },
   holding: { rule: text },
   origin: { rule: literal('customized', 'official') },
+  settingsHolding: {
+    rule: object({ providerId: { rule: text }, definitionId: { rule: text } }),
+    optional: true,
+    since: 11,
+  },
   summary: { rule: nullable(assetSummary) },
   from: { rule: text, optional: true, since: 2 },
   publisher: { rule: publisher, optional: true, since: 5 },
@@ -119,7 +125,7 @@ const impactLine = object({
   says: { rule: said },
   ...titles,
 })
-/** Where a held one is placed and whether each place is in effect, and what disabling or removing it takes back. */
+/** Where a held one is placed and whether each place is in effect, what disabling or removing it takes back, and from revision 9 the hosts it reaches. */
 const assetEffect = object({
   places: {
     rule: array(
@@ -141,6 +147,7 @@ const assetEffect = object({
   advice: { rule: nullable(text) },
   disable: { rule: nullable(array(impactLine)) },
   remove: { rule: nullable(array(impactLine)) },
+  reaches: { rule: array(text), optional: true, since: 9 },
 })
 const assetContent = oneOf(
   object({ kind: { rule: literal('data') }, body: { rule: json } }),
@@ -159,10 +166,31 @@ const standing = oneOf(
   object({ kind: { rule: literal('unavailable') }, layer: { rule: text } }),
 )
 const manifest = array(object({ path: { rule: text }, bytes: { rule: count } }))
+const versionRead = oneOf(
+  object({ kind: { rule: literal('data') }, body: { rule: json } }),
+  object({
+    kind: { rule: literal('directory') },
+    entries: {
+      rule: array(object({ path: { rule: text }, bytes: { rule: count }, digest: { rule: text } })),
+    },
+  }),
+  object({
+    kind: { rule: literal('part') },
+    part: { rule: { kind: 'bytes' } },
+    next: { rule: oneOf(count, nothing) },
+    bytes: { rule: count },
+  }),
+)
 const received = array(object({ path: { rule: text }, bytes: { rule: count } }))
 
-const createRequest = { ...capability, body: { rule: json } } as const
-const beginRequest = { ...capability, manifest: { rule: manifest } } as const
+/** The one expectation a publish can state: the asset is new on the tenant's layer (AS-37). */
+const expectation = { expect: { rule: literal('absent'), optional: true, since: 12 } } as const
+const createRequest = { ...capability, body: { rule: json }, ...expectation } as const
+const beginRequest = { ...capability, manifest: { rule: manifest }, ...expectation } as const
+const checkedContent = oneOf(
+  object({ kind: { rule: literal('data') }, body: { rule: json } }),
+  object({ kind: { rule: literal('upload') }, upload: { rule: text } }),
+)
 const holdingRequest = { holding: { rule: text } } as const
 const assetRequest = oneOf(
   object({ kind: { rule: literal('create-asset') }, ...createRequest }),
@@ -243,6 +271,18 @@ const settingView = {
       effective: { rule: object({ value: { rule: presence }, source: { rule: nullable(layer) } }) },
       lockedBy: { rule: nullable(literal('organization')) },
       editable: { rule: editable },
+      enumLabels: {
+        rule: array(
+          object({
+            value: { rule: json },
+            title: { rule: anyText },
+            description: { rule: anyText },
+          }),
+        ),
+        optional: true,
+        since: 7,
+      },
+      unit: { rule: anyText, optional: true, since: 7 },
     }),
     object({
       ...head,
@@ -328,6 +368,83 @@ const publishOutcomes = {
 } as const
 
 const assetRead = { identity: 'login', effect: 'read', limit: 'small' } as const
+
+const referenceState = oneOf(
+  object({ kind: { rule: literal('held', 'disabled', 'absent', 'unknown') } }),
+  object({ kind: { rule: literal('not-in-effect') }, says: { rule: anyText } }),
+)
+const portraitInline = oneOf(
+  object({ kind: { rule: literal('text', 'code', 'caution') }, text: { rule: anyText } }),
+  object({
+    kind: { rule: literal('asset') },
+    category: { rule: anyText },
+    name: { rule: anyText },
+    state: { rule: referenceState },
+  }),
+  object({ kind: { rule: literal('setting') }, item: { rule: anyText }, text: { rule: anyText } }),
+)
+const inlines = array(portraitInline)
+const measuredText = object({
+  name: { rule: anyText },
+  text: { rule: anyText },
+  bytes: { rule: count },
+  shown: { rule: count },
+})
+const parts = array(object({ name: { rule: anyText }, bytes: { rule: count } }))
+const entries = array(object({ path: { rule: anyText }, bytes: { rule: count } }))
+/** The blocks a row's detail holds; their own rows open no further. */
+const leafBlocks = [
+  object({
+    kind: { rule: literal('facts') },
+    facts: { rule: array(object({ name: { rule: anyText }, value: { rule: inlines } })) },
+  }),
+  object({ kind: { rule: literal('share') }, parts: { rule: parts } }),
+  object({
+    kind: { rule: literal('bars') },
+    bars: { rule: array(object({ label: { rule: inlines }, bytes: { rule: count } })) },
+  }),
+  object({ kind: { rule: literal('document', 'code') }, text: { rule: measuredText } }),
+  object({ kind: { rule: literal('tree') }, entries: { rule: entries } }),
+  object({
+    kind: { rule: literal('footprint') },
+    moment: { rule: literal('every-round', 'discovery', 'read', 'use', 'error', 'named') },
+    what: { rule: anyText },
+    texts: { rule: array(measuredText) },
+  }),
+  object({ kind: { rule: literal('note') }, text: { rule: anyText } }),
+  object({ kind: { rule: literal('gap') }, says: { rule: anyText } }),
+] as const
+const cells = { cells: { rule: array(inlines) } } as const
+const closed = { kind: 'array', item: oneOf(...leafBlocks), max: 0 } as const
+const innerBlock = oneOf(
+  ...leafBlocks,
+  object({
+    kind: { rule: literal('rows') },
+    columns: { rule: array(anyText) },
+    rows: { rule: array(object({ ...cells, detail: { rule: closed } })) },
+  }),
+)
+const portraitBlock = oneOf(
+  ...leafBlocks,
+  object({
+    kind: { rule: literal('rows') },
+    columns: { rule: array(anyText) },
+    rows: { rule: array(object({ ...cells, detail: { rule: array(innerBlock) } })) },
+  }),
+)
+const assetPortrait = object({
+  lead: { rule: nullable(object({ caption: { rule: anyText }, text: { rule: measuredText } })) },
+  standing: { rule: inlines },
+  sections: {
+    rule: array(
+      object({
+        id: { rule: anyText },
+        title: { rule: anyText },
+        blocks: { rule: array(portraitBlock) },
+      }),
+    ),
+  },
+})
 const assetWrite = { identity: 'login', effect: 'commit', limit: 'small' } as const
 
 export type SettingView = RuleValue<typeof settingView>
@@ -338,6 +455,7 @@ export type AssetRowView = RuleValue<typeof assetRow>
 export type AssetContentView = RuleValue<typeof assetContent>
 export type AssetStandingView = RuleValue<typeof standing>
 export type AssetRequest = RuleValue<typeof assetRequest>
+export type AssetPortraitView = RuleValue<typeof assetPortrait>
 
 export const assetsProtocol = defineProtocol({
   name: 'assets',
@@ -486,6 +604,15 @@ export const assetsProtocol = defineProtocol({
         'not-found': empty,
       },
     },
+    'describe-asset-portrait': {
+      ...assetRead,
+      since: 10,
+      body: ruleCodec(object({ ...ofTenant, ...capability })),
+      outcomes: {
+        succeeded: ruleCodec(object({ portrait: { rule: nullable(assetPortrait) } })),
+        'not-found': empty,
+      },
+    },
     'create-asset': {
       ...assetWrite,
       limit: 'input',
@@ -526,6 +653,41 @@ export const assetsProtocol = defineProtocol({
       ...assetWrite,
       body: ruleCodec(object({ ...ofTenant, upload: { rule: text } })),
       outcomes: publishOutcomes,
+    },
+    /** What a create or a commit of this content would answer, with nothing written and the upload kept (AS-38). */
+    'check-asset': {
+      ...assetRead,
+      limit: 'input',
+      since: 12,
+      body: ruleCodec(
+        object({ ...ofTenant, ...capability, ...expectation, content: { rule: checkedContent } }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({ version: { rule: text }, references: { rule: array(object(capability)) } }),
+        ),
+        invalid: refused,
+        'not-found': empty,
+        conflict: empty,
+      },
+    },
+    'read-asset-version': {
+      ...assetRead,
+      since: 12,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          ...capability,
+          version: { rule: text },
+          path: { rule: text, optional: true },
+          offset: { rule: count, optional: true },
+          limit: { rule: count, optional: true },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(versionRead),
+        'not-found': empty,
+      },
     },
     'set-asset-enabled': {
       ...assetWrite,

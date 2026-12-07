@@ -1,8 +1,10 @@
-import { randomUUID } from 'node:crypto'
-import type { AgentExecutionId, AgentOperationId } from '@omne-harness/agent-contract'
+import { createHash, randomUUID } from 'node:crypto'
+import type { AgentExecutionId, AgentOperationId, Failure } from '@omne-harness/agent-contract'
 import {
   EXECUTION_RECORD_HANDLERS,
   EXECUTION_RECORD_PROTOCOL,
+  SESSION_INPUT_SOURCES_HANDLER,
+  SESSION_READ_PROTOCOL,
   decodeExecutionRecordBlob,
   decodeExecutionRecordEvents,
   decodeExecutionRecordFacts,
@@ -16,8 +18,24 @@ import {
 import type { DomainRef, JsonValue, ReadRequest, SqlStorage } from '@omne-harness/sql-contract'
 import { decodeRows, type FactRow, type PublishedBatch } from '../journal/index.ts'
 import { standingOf, type GenerationStanding } from '../journal-commit.ts'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { SessionDerivedInputs, WorkSnapshot } from '@omne-harness/session-contract'
+import {
+  provenanceOf,
+  reachOf,
+  unreadable,
+  type Admitted,
+  type JournalSessionReads,
+} from '../journal/session-reads.ts'
 
 export const READ_ATTEMPTS = 3
+
+export function storageOperation(execution: string, operation: string): string {
+  return `aop_${createHash('sha256')
+    .update(JSON.stringify([execution, operation]))
+    .digest('hex')
+    .slice(0, 40)}`
+}
 
 export type Scope = Readonly<{ tenant: string; session: string }>
 
@@ -45,7 +63,7 @@ export const readerOf =
   (handler, input) =>
     readOutput(storage, { domain, handler, protocol: EXECUTION_RECORD_PROTOCOL, input })
 
-export type ReadBatch = Readonly<{
+type ReadBatch = Readonly<{
   pub: number
   batch: PublishedBatch | null
   events: readonly ExecutionFact[]
@@ -75,7 +93,7 @@ function rowOf(scope: Scope, pub: number, operation: string | null, fact: Execut
   }
 }
 
-export function splitBatch(scope: Scope, stored: ExecutionBatch): ReadBatch | 'malformed' {
+function splitBatch(scope: Scope, stored: ExecutionBatch): ReadBatch | 'malformed' {
   const pub = Number(stored.published)
   const sorted = [...stored.facts].sort((left, right) => left.ord - right.ord)
   const family: FactRow[] = []
@@ -137,7 +155,12 @@ export async function readTouched(read: Reader, scope: Scope, after: number): Pr
   return unread('the Agent records of the session kept changing while they were read')
 }
 
-export async function readOpenExecutions(read: Reader, scope: Scope): Promise<OpenRead> {
+/** The executions of a session not ended yet; with `until: 'settled'`, those whose record is not settled. */
+export async function readOpenExecutions(
+  read: Reader,
+  scope: Scope,
+  until: 'ended' | 'settled' = 'ended',
+): Promise<OpenRead> {
   const unread = (diagnostic: string): OpenRead => ({ kind: 'unavailable', diagnostic })
   for (let attempt = 0; attempt < READ_ATTEMPTS; attempt += 1) {
     let after: string | null = null
@@ -149,6 +172,7 @@ export async function readOpenExecutions(read: Reader, scope: Scope): Promise<Op
         tenant: scope.tenant,
         session: scope.session,
         after,
+        until,
       })
       if (output.kind === 'unread')
         return unread(`the open executions of the session are not readable: ${output.reason}`)
@@ -326,4 +350,74 @@ export async function readBlob(
   if (output.kind === 'unread') return null
   const decoded = decodeExecutionRecordBlob(output.output)
   return decoded?.kind === 'blob' ? decoded.payload : null
+}
+
+type Booked = Readonly<{ tenantText: string; session: string }>
+type Ask<B> = Readonly<{
+  domainOf(book: B): Promise<Outcome<DomainRef, Failure>>
+  snapshotOf(book: B, domain: DomainRef): Promise<Outcome<WorkSnapshot | null, Failure>>
+}>
+
+async function admittedBy(
+  storage: SqlStorage,
+  domain: DomainRef,
+  book: Booked,
+  inputs: Parameters<JournalSessionReads['provenance']>[0],
+): Promise<Outcome<ReadonlyMap<string, Admitted>, Failure>> {
+  const read = await readOutput(storage, {
+    domain,
+    handler: SESSION_INPUT_SOURCES_HANDLER,
+    protocol: SESSION_READ_PROTOCOL,
+    input: { tenant: book.tenantText, session: book.session, inputs: inputs.map(({ id }) => id) },
+  })
+  const output =
+    read.kind === 'read'
+      ? (read.output as { kind?: unknown; sources?: unknown; said?: unknown })
+      : null
+  const sources = output?.kind === 'sources' ? output.sources : undefined
+  if (!plainRecord(sources))
+    return fail(unreadable('the admissions of the session are not readable'))
+  const said = plainRecord(output?.said) ? output.said : {}
+  const admitted = Object.entries(sources as Record<string, string>).map(
+    ([input, source]): [string, Admitted] => [
+      input,
+      input in said ? { source, said: said[input] } : { source },
+    ],
+  )
+  return succeed(new Map(admitted))
+}
+
+const plainRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** What the journal of one session asks of that session's log, read from the store. */
+export function sqlSessionReads<B extends Booked>(
+  { storage, derived }: Readonly<{ storage: SqlStorage; derived?: SessionDerivedInputs }>,
+  book: B,
+  ask: Ask<NoInfer<B>>,
+): JournalSessionReads {
+  return {
+    async provenance(inputs) {
+      const domain = await ask.domainOf(book)
+      if ('failure' in domain) return domain
+      const sources = await admittedBy(storage, domain.ok, book, inputs)
+      if ('failure' in sources) return sources
+      const work = await ask.snapshotOf(book, domain.ok)
+      const live = derived?.admission('live-call')?.declaration.name ?? null
+      return 'failure' in work
+        ? work
+        : provenanceOf(inputs, sources.ok, work.ok?.backgroundCalls, live)
+    },
+    async reach(question) {
+      const domain = await ask.domainOf(book)
+      if ('failure' in domain) return domain
+      const work = await ask.snapshotOf(book, domain.ok)
+      if ('failure' in work) return work
+      const background = derived?.admission('background-outcome')?.declaration.name
+      const live = derived?.admission('live-call')?.declaration.name ?? null
+      return background === undefined
+        ? fail(unreadable('no source of background outcomes is registered now'))
+        : reachOf(work.ok, question, { background, live })
+    },
+  }
 }

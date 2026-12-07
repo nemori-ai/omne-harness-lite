@@ -1,7 +1,12 @@
 import { z } from 'zod'
 import { scopeOfLayer } from '@omne-harness/assets'
 import { canvasAppKind, tenantIdSchema, type TenantId } from '@omne-harness/canvas-contract'
-import { canvasChangesKey, canvasKey, putKind } from '@omne-harness/canvas-cordis-contract/cordis'
+import {
+  canvasChangesKey,
+  canvasKey,
+  canvasPileEventsKey,
+  putKind,
+} from '@omne-harness/canvas-cordis-contract/cordis'
 import { canvasPersistenceParticipant, canvasPolicySchema } from '@omne-harness/canvas-local'
 import { createCanvasLocalPlugin } from '@omne-harness/canvas-local/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
@@ -21,6 +26,7 @@ import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createDomainBindings, type Combination } from '../storage/tenant-bindings.ts'
 import { liveCallOrigin } from '../tool-bindings/live-calls.ts'
 import { createCanvasAuthority } from './authority.ts'
+import { canvasHolder } from './holder.ts'
 import { canvasMovers } from './movers.ts'
 
 export const canvasConfig = z.strictObject({ policy: canvasPolicySchema })
@@ -40,7 +46,7 @@ export const canvasRow = defineRow({
   implementation: 'real',
   swap: 'rerun',
   manifest: {
-    provides: [canvasKey, canvasChangesKey],
+    provides: [canvasKey, canvasChangesKey, canvasPileEventsKey],
     injects: [storageKey, dynamisKey, tenantDomainLookupKey],
     sameProviderGroup: null,
   },
@@ -64,6 +70,7 @@ export const canvasRow = defineRow({
       PARTICIPANTS,
       text => tenantIdSchema.parse(text),
     )
+    const holder = canvasHolder(ctx)
     const provider = ctx.plugin(createCanvasLocalPlugin(), {
       policy,
       sql: bindings,
@@ -71,6 +78,11 @@ export const canvasRow = defineRow({
         authority: createCanvasAuthority(),
         movers: canvasMovers(liveCallOrigin(ctx)),
         scopeOf: tenant => scopeOfLayer('tenant', tenant),
+        // Read at each telling: while canvas-notification is not started the events stay kept.
+        pileChanges: {
+          told: (tenant, event) =>
+            holder.pileChanges?.told(tenant, event) ?? Promise.resolve({ kind: 'unavailable' }),
+        },
       },
     })
     await provider.await()

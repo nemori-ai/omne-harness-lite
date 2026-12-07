@@ -22,7 +22,7 @@ export type SessionsPortDeps = Readonly<{
   accept(): SessionService['work']['accept'] | undefined
 }>
 
-type Send = Readonly<{
+export type Send = Readonly<{
   source: InputSourceName
   session: SessionId
   text: string
@@ -51,8 +51,8 @@ function sendOf(input: unknown, plugin: string): Send | Readonly<{ refused: stri
 }
 
 /** The one input a request is: its ids and words come from the request alone, so sending it again is the same input. */
-function inputOf(
-  plugin: string,
+export function sourceInputOf(
+  owner: string,
   send: Send,
   input: InputId,
 ): Extract<RoutedInput, { kind: 'ordinary' }> | Readonly<{ refused: string }> {
@@ -70,7 +70,7 @@ function inputOf(
     ],
   })
   if (!('ok' in message)) return { refused: `invalid: text makes no message: ${message.rejected}` }
-  const origin = { owner: `plugin:${plugin}`, record: send.request, revision: '1' }
+  const origin = { owner, record: send.request, revision: '1' }
   return {
     kind: 'ordinary',
     input,
@@ -81,7 +81,7 @@ function inputOf(
   }
 }
 
-function refusalOf(failure: SessionFailure): string {
+export function refusalOf(failure: SessionFailure): string {
   if (failure.kind === 'invalid') return `invalid: ${failure.field}: ${failure.reason}`
   if (failure.kind === 'limited') return `limited: ${failure.resource} (${failure.limit})`
   return failure.kind
@@ -98,7 +98,7 @@ export function sessionsPort(deps: SessionsPortDeps): PortFactory<PortCaller> {
       if (!legal.ok || accept === undefined)
         return { outcome: 'unavailable', reason: 'Session is not there now' }
       const ids = sourceRequestIdentities({ ...send, tenant: legal.value })
-      const value = inputOf(plugin, send, ids.input)
+      const value = sourceInputOf(`plugin:${plugin}`, send, ids.input)
       if ('refused' in value) return { outcome: 'refused', reason: value.refused }
       const request = { principal, tenant: legal.value, session: send.session, value }
       const answer = await accept({ ...request, operation: ids.accept })
@@ -121,6 +121,17 @@ export function sessionsPortDeps(ctx: Context): SessionsPortDeps {
       const work = (intake.get(sessionKey, false) as SessionService | undefined)?.work
       return work && (request => work.accept(request))
     },
+  }
+}
+
+/** Where an input is now, as the intake caller class reads it; undefined while Session is not there. It is not lent to plugins. */
+export function inputFateRead(
+  ctx: Context,
+): () => SessionService['work']['readInputFate'] | undefined {
+  const intake = ctx.intercept(sessionKey, { caller: 'intake' })
+  return () => {
+    const work = (intake.get(sessionKey, false) as SessionService | undefined)?.work
+    return work && (request => work.readInputFate(request))
   }
 }
 

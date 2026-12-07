@@ -8,14 +8,8 @@ describe(
   'a dispatch commit decides again under the lock',
   { tags: ['slow'], timeout: 120_000 },
   () => {
-    async function prepared() {
-      const w = await dispatchWorld()
-      const id = await w.create(everyMinute(), 'store')
-      const dispatcher = w.dispatcher()
-      await dispatcher.round()
-      await dispatcher.close()
-      w.time.advance(MINUTE)
-      const store = createScheduleDispatchSqlStore({
+    const storeOf = (w: Awaited<ReturnType<typeof dispatchWorld>>) =>
+      createScheduleDispatchSqlStore({
         storage: w.world.storage,
         scope: w.world.scope,
         owner: context.owner,
@@ -30,6 +24,14 @@ describe(
           }),
         },
       })
+    async function prepared() {
+      const w = await dispatchWorld()
+      const id = await w.create(everyMinute(), 'store')
+      const dispatcher = w.dispatcher()
+      await dispatcher.round()
+      await dispatcher.close()
+      w.time.advance(MINUTE)
+      const store = storeOf(w)
       const pending = await store.pending(new Date(w.time.source.now()).toISOString() as never, 20)
       if (pending.kind !== 'ok') throw new Error('pending unavailable')
       const [item] = pending.value.due
@@ -70,6 +72,28 @@ describe(
         expect(w.jobs(id)).toHaveLength(1)
       } finally {
         await w.close()
+      }
+    })
+
+    it('a later build, under its own combination of the domain, recalls the admission the build before committed', async () => {
+      const { w, id, store, command } = await prepared()
+      const first = await store.commit(command)
+      await w.close()
+      const later = await dispatchWorld({ root: w.world.root, later: true })
+      try {
+        expect({
+          first,
+          again: await storeOf(later).commit(command),
+          jobs: later.jobs(id).length,
+          builds: later.rows('SELECT combination_version AS v FROM _sql_registration ORDER BY v'),
+        }).toEqual({
+          first: { kind: 'committed', replayed: false },
+          again: { kind: 'committed', replayed: true },
+          jobs: 1,
+          builds: [{ v: 'fixture-schedule/1' }, { v: 'fixture-schedule/2' }],
+        })
+      } finally {
+        await later.close()
       }
     })
 

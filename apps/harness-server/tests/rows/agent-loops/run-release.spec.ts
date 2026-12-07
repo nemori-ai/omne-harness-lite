@@ -1,5 +1,6 @@
 // @module-tag slow
 // Starts the release tree: a session that chose a published program loop is driven by it to a reply, through a tool call admission lets out.
+import { reactLoop } from '@omne-harness/agent-contract/testing'
 import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +11,7 @@ import type { BuiltinExtensions } from '@omne-harness/loop-extension-contract'
 import { askerIn, extensions, files, plannedModel } from '../../support/planned-calls.ts'
 import { tenantOf as publishingTenantOf } from '../loop-extension/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
+import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -23,29 +25,65 @@ name: echo
 summary: Says back what it was asked.
 ---
 `
-const SCRIPT = `const taken = await take()
-const read = await tool({
-  name: 'Files',
-  arguments: { command: 'read', intent: 'check the loop file', params: { path: 'loops/echo/LOOP.md' } },
+const kept = (name: string) => ({ to: 'end', set: { [name]: 'answer' } })
+const finishing = (reply: string) => ({
+  kind: 'finish',
+  reply,
+  exits: { vetoed: { to: 'end', back: 'budget' } },
 })
-const said = taken.inputs.map(input => input.text).join(' ')
-const file = read.ok && read.text.includes('name: echo') ? 'reads back' : 'does not read: ' + read.text
-return finish(\`you said: \${said}; the loop file \${file}\`)
-`
+const toolNode = (name: string, argument: unknown, into: string) => ({
+  kind: 'tool',
+  name: JSON.stringify(name),
+  arguments: JSON.stringify(argument),
+  exits: { result: kept(into), failed: kept(into), blocked: kept(into) },
+})
+// Takes the input, reads its own LOOP.md with Files, and says both back.
+const GRAPH = JSON.stringify({
+  start: 'take',
+  vars: { said: null, read: null },
+  nodes: {
+    take: {
+      kind: 'take',
+      exits: { taken: { to: 'read', set: { said: 'answer.inputs[0].text' } } },
+    },
+    read: toolNode(
+      'Files',
+      { command: 'read', intent: 'check the loop file', params: { path: 'loops/echo/LOOP.md' } },
+      'read',
+    ),
+    end: finishing(
+      '"you said: " + said + "; the loop file " + (read.ok && read.text.contains("name: echo") ? "reads back" : "does not read: " + read.text)',
+    ),
+  },
+})
 
 const TALK = `---
 name: talk
 summary: Asks the model and acts what it proposes until it only talks.
 ---
 `
-const TALK_SCRIPT = `await take()
-let reply = await model()
-while (reply.actions.length > 0) {
-  for (const action of reply.actions) await act(action)
-  reply = await model()
-}
-return finish()
+const TALK_GRAPH = JSON.stringify(reactLoop())
+
+const ASKER = `---
+name: asker
+summary: Runs a shell line itself, once a person lets it.
+---
 `
+const ASKER_GRAPH = JSON.stringify({
+  start: 'take',
+  vars: { ran: null },
+  nodes: {
+    take: { kind: 'take', exits: { taken: { to: 'run' } } },
+    run: toolNode(
+      'Shell',
+      { command: 'execute', intent: 'say it is done', params: { script: 'echo program-done' } },
+      'ran',
+    ),
+    end: finishing(
+      'ran.ok && ran.text.contains("program-done") ? "it ran" : "it did not run: " + ran.text',
+    ),
+  },
+})
 
 const GUARD: LoopExtensionDeclaration = {
   name: 'guard',
@@ -64,12 +102,28 @@ points:
     allows: [veto]
 ---
 `
-const CAREFUL_SCRIPT = `const taken = await take()
-const asked = taken.inputs.map(input => input.text).join(' ')
-const first = await extend({ point: 'review', object: { text: 'rough ' + asked } })
-const second = await extend({ point: 'review', object: { text: 'fair ' + asked } })
-return finish('first: ' + (first.veto ?? 'passed') + '; second: ' + (second.veto ?? second.object.text))
-`
+const reviewed = (text: string, into: string, to: string) => ({
+  kind: 'extend',
+  point: 'review',
+  side: 'before',
+  object: `{"text": "${text} " + asked}`,
+  exits: { passed: { to, set: { [into]: 'answer' } }, vetoed: { to, set: { [into]: 'answer' } } },
+})
+const CAREFUL_GRAPH = JSON.stringify({
+  start: 'take',
+  vars: { asked: null, first: null, second: null },
+  nodes: {
+    take: {
+      kind: 'take',
+      exits: { taken: { to: 'first', set: { asked: 'answer.inputs[0].text' } } },
+    },
+    first: reviewed('rough', 'first', 'second'),
+    second: reviewed('fair', 'second', 'end'),
+    end: finishing(
+      '"first: " + (has(first.veto) ? first.veto : "passed") + "; second: " + (has(second.veto) ? second.veto : second.object.text)',
+    ),
+  },
+})
 const CRITIC: LoopExtensionDeclaration<LoopPointPosition> = {
   name: 'critic',
   position: 'careful.review',
@@ -100,7 +154,7 @@ describe('a program loop on the release tree', () => {
         const published = await askerIn(tree)(
           session,
           [write('loops/echo/LOOP.md', LOOP)],
-          [write('loops/echo/loop.ts', SCRIPT)],
+          [write('loops/echo/loop.json', GRAPH)],
           [
             extensions('publish', {
               id: 'op-loop-run',
@@ -172,7 +226,7 @@ describe('a program loop on the release tree', () => {
         const wrote = await askerIn(tree)(
           careful,
           [write('loops/careful/LOOP.md', CAREFUL)],
-          [write('loops/careful/loop.ts', CAREFUL_SCRIPT)],
+          [write('loops/careful/loop.json', CAREFUL_GRAPH)],
           [
             extensions('publish', {
               id: 'op-loop-careful',
@@ -231,7 +285,7 @@ describe('a program loop on the release tree', () => {
         const published = await asker(
           session,
           [write('loops/talk/LOOP.md', TALK)],
-          [write('loops/talk/loop.ts', TALK_SCRIPT)],
+          [write('loops/talk/loop.json', TALK_GRAPH)],
           [
             extensions('publish', {
               id: 'op-loop-talk',
@@ -270,6 +324,72 @@ describe('a program loop on the release tree', () => {
         expect(callId).toBeDefined()
         expect(JSON.stringify(last[2]?.payload)).toContain(`"callId":"${callId}"`)
         expect(tree.modelAuthorizations().length - asked).toBe(2)
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'a program loop whose own tool call needs a person waits on the card, and goes on once the person answers through the CLI',
+    { tags: ['slow'], timeout: 420_000 },
+    async () => {
+      const project = realpathSync(mkdtempSync(join(tmpdir(), 'loop-asker-')))
+      const options = { script: plannedModel, permission: 'bypass-permissions' }
+      const exitCode = await onReleaseTree(options, async tree => {
+        const { workspace, instance } = (await ok(tree, ['workspace', 'register', project])).body
+        const at = ['--workspace', String(workspace), '--instance', String(instance)]
+        const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
+        const session = String(created.body['session'])
+        const write = (path: string, text: string) =>
+          files('write', { path, text, mode: 'create', parents: true })
+        const published = await askerIn(tree)(
+          session,
+          [write('loops/asker/LOOP.md', ASKER)],
+          [write('loops/asker/loop.json', ASKER_GRAPH)],
+          [
+            extensions('publish', {
+              id: 'op-loop-asker',
+              category: 'LoopDefinition',
+              name: 'asker',
+              dir: 'loops/asker',
+            }),
+          ],
+        )
+        expect(published).toContain('done OmneExtensions publish')
+        const tenant = tenantOf(savedTenant(tree.home))
+        expect(
+          await tree.clients.session['select-loop']({
+            tenant,
+            session,
+            controlId: 'c-asker',
+            loop: 'asker',
+          }),
+        ).toMatchObject({ outcome: 'succeeded' })
+        const mode = (await ok(tree, ['read-permission-mode', '--session', session])).body
+        await ok(tree, [
+          'change-permission-mode',
+          '--session',
+          session,
+          '--mode',
+          'auto_permission',
+          '--expected-revision',
+          String(mode['revision']),
+        ])
+
+        const sent = await tree.cli(['send-input', '--session', session, '--text', 'run it'])
+        expect(sent.status, sent.stderr).toBe(0)
+        const card = await pendingCard(tree, session, 'the program call')
+        await answerCard(tree, card, ['--option', 'allow-once'], 'reply-asker')
+        const entries = await pollUntil(
+          'the asker loop run to end',
+          () => historyOf(tree, session),
+          seen => seen.filter(entry => entry.kind === 'run.terminal').length >= 2,
+        )
+        const ended = entries.filter(entry => entry.kind === 'run.terminal').at(-1)
+        expect(JSON.stringify(ended?.payload)).toContain('"completed"')
+        const reply = entries.filter(entry => entry.kind === 'message.assistant').at(-1)
+        expect(textsOf(reply?.payload)).toEqual(['it ran'])
+        expect(await tree.cards({ sessionRef: session, states: ['pending'] })).toEqual([])
       })
       expect(exitCode).toBe(0)
     },

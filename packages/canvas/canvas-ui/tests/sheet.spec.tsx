@@ -72,9 +72,9 @@ describe('the sheet draws what was read', () => {
     expect(drawn.dataset['state']).toBe('closed')
     expect(within(drawn).getByText('2')).toBeTruthy()
     const leaves = Array.from(drawn.querySelectorAll('[data-depth]')).map(
-      leaf => leaf.querySelector('.canvas-generic-ref, [data-standing]')?.textContent,
+      leaf => leaf.querySelector('[data-standing]')?.textContent,
     )
-    expect(leaves).toEqual(['便签ref-u', '便签ref-o'])
+    expect(leaves).toEqual(['便签', '便签'])
     fireEvent.click(within(drawn).getByRole('button', { name: '展开' }))
     expect(drawn.dataset['state']).toBe('open')
     fireEvent.click(within(drawn).getByRole('button', { name: '收起' }))
@@ -93,11 +93,11 @@ describe('the sheet draws what was read', () => {
     const pileGroup = screen.getByRole('group', { name: '周报' })
     for (const [thing, who] of [
       [page('a'), '人'],
-      [page('b'), 'agent'],
-      [pileGroup, 'agent'],
+      [page('b'), 'Agent'],
+      [pileGroup, 'Agent'],
     ] as const) {
       expect(thing.querySelector('svg[data-icon="contact"], svg[data-icon="assistant"]')).toBeNull()
-      expect(thing.textContent).not.toMatch(/(?:人|agent) · /u)
+      expect(thing.textContent).not.toMatch(/(?:人|Agent) · /u)
       const said = within(thing).getByText(new RegExp(`^最近由 ?${who} ?摆放 · \\S`, 'u'))
       expect(said.closest('[aria-hidden="true"]')).toBeNull()
     }
@@ -142,7 +142,7 @@ describe('a drag is a preview; the release sends a command, and the sheet is rea
     return world
   }
 
-  it('the landing goes out on the grid; until the answer the page is not settled and stays where it was', async () => {
+  it('the landing goes out on the grid; until the answer the page is not settled and stays faint where it was let go', async () => {
     const world = await dragged()
     const sent = await world.fake.next('arrange')
     expect(sent.body).toEqual({
@@ -151,7 +151,7 @@ describe('a drag is a preview; the release sends a command, and the sheet is rea
       items: [{ item: 'a', at: { x: 96, y: 104 } }],
     })
     expect(page('a').getAttribute('aria-busy')).toBe('true')
-    expect(placedAt(page('a'))).toMatchObject({ x: 80, y: 80 })
+    expect(placedAt(page('a'))).toMatchObject({ x: 96, y: 104 })
     sent.answer({ outcome: 'succeeded', body: { revision: 2 } })
     await settle()
     expect(page('a').getAttribute('aria-busy')).toBe('true')

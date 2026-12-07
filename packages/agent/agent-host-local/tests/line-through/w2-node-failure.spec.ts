@@ -3,7 +3,8 @@ import { afterEach, expect, it } from 'vitest'
 import type { AgentExecutionId } from '@omne-harness/agent-contract'
 import { operationId } from '@omne-harness/session-contract/testing'
 import { intakeAccess, ok, type ModelAdmission } from './world.ts'
-import { openW2World, replyText, toolCallBlock, type W2World } from './w2-world.ts'
+import { appendedTo, entriesOf } from './loop-world.ts'
+import { hostService, openW2World, replyText, toolCallBlock, type W2World } from './w2-world.ts'
 
 const worlds: W2World[] = []
 afterEach(async () => {
@@ -16,7 +17,6 @@ it('keeps a cancelled producer callback away from the next Run', async () => {
   const admissions: ModelAdmission[] = []
   const replays: Array<() => Promise<unknown>> = []
   const w = await openW2World({
-    reception: 'routed',
     wrapModelReceiver: receiver => ({
       ...receiver,
       async push(input) {
@@ -59,7 +59,6 @@ it('keeps a cancelled producer callback away from the next Run', async () => {
     const { run } = ok(await w.probe.readWork(intakeAccess))
     if (run.kind !== 'active') throw new Error('the first Run is not active')
     const firstExecution = await w.execution()
-    const firstAccess = { ...w.agentAccess, execution: firstExecution }
     ok(
       await w.intake.work.cancelRun({
         ...intakeAccess,
@@ -69,14 +68,9 @@ it('keeps a cancelled producer callback away from the next Run', async () => {
       }),
     )
     await expect
-      .poll(
-        async () => {
-          const snapshot = ok(await w.fresh().load(firstAccess))
-          return snapshot.state.kind
-        },
-        { timeout: 10_000 },
-      )
-      .toBe('settling')
+      .poll(async () => (await entriesOf(w, firstExecution)).at(-1), { timeout: 10_000 })
+      .toEqual({ kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) })
+    expect(await w.settled(firstExecution)).toBe(false)
     expect(w.modelCalls).toHaveLength(1)
     expect(w.tools.invoke.calls).toHaveLength(0)
     firstRelease.resolve()
@@ -116,20 +110,18 @@ it('retains a failed execution and hands its untaken input to the Run a new inpu
   const failedExecutions: AgentExecutionId[] = []
   const w = await openW2World({
     model: a => ({ parts: [replyText(`reply-${a.index}`, 'second run answer')], reason: 'stop' }),
-    wrapAgentDependencies: dependencies => ({
-      ...dependencies,
-      conditions: {
-        read(input) {
-          if (failedExecutions.length === 0) {
-            failedExecutions.push(input.advance.execution)
-            throw new Error('one conditions read fails')
-          }
-          return dependencies.conditions.read(input)
-        },
-      },
-    }),
   })
   worlds.push(w)
+  const conditions = hostService(w, 'conditions')
+  const read = conditions.read.bind(conditions)
+  conditions.read = input => {
+    if (failedExecutions.length === 0) {
+      failedExecutions.push(input.advance.execution)
+      throw new Error('one conditions read fails')
+    }
+    return read(input)
+  }
+  const landed = appendedTo(w)
   await w.createSession('node-failure')
   await w.runRound(1, 'retry this input after the failed execution', 10_000)
   const [execution] = failedExecutions
@@ -141,48 +133,49 @@ it('retains a failed execution and hands its untaken input to the Run a new inpu
     awaitingPerson: true,
   })
   expect(w.modelCalls).toHaveLength(0)
-  const access = { ...w.agentAccess, execution }
-  const first = ok(await w.fresh().load(access))
-  expect(first.state).toMatchObject({ kind: 'ended', conclusion: { kind: 'fail' } })
-  expect(first.checkpoint.calls.filter(call => call.kind === 'model')).toHaveLength(0)
-  expect(first.settlement.candidate?.failure).toMatchObject({
-    kind: 'node-failed',
-    node: 'E2',
-    category: 'exception',
-  })
-  const inputs = ok(await w.fresh().inputs({ ...access, watermark: first.inputWatermark }))
-  expect(inputs.batch.ordered).toHaveLength(1)
-  const obligations = first.finishObligations?.items.filter(item => item.kind === 'accepted-input')
-  expect(obligations).toHaveLength(1)
-  expect(obligations?.[0]).toMatchObject({ taken: null, disposition: { kind: 'held' } })
-  const events = ok(await w.fresh().output.read({ ...access, after: null, limit: 100 }))
-  if (events.kind !== 'page') throw new Error('the original events are unavailable')
-  expect(events.events.filter(event => event.body.kind === 'input-taken')).toHaveLength(0)
-  expect(events.events.filter(event => event.body.kind === 'ended')).toHaveLength(1)
+  // The fault ends the execution before it takes anything: the end passes before_terminal, then it is written.
+  expect(landed).toEqual([
+    { kind: 'agent-pass', call: 0, action: null, point: 'before_terminal', chain: [] },
+    {
+      kind: 'agent-passed',
+      call: 0,
+      action: null,
+      point: 'before_terminal',
+      outcome: 'go',
+      effect: null,
+    },
+    {
+      kind: 'finished',
+      outcome: { kind: 'fail', failure: expect.objectContaining({ category: 'exception' }) },
+      standing: expect.any(Object),
+    },
+  ])
 
   const [failedEnd] = w.endedRuns()
-  expect(await w.runEnd(failedEnd!.run)).toMatchObject({
+  const failedRun = await w.runEnd(failedEnd!.run)
+  expect(failedRun).toMatchObject({
     conclusion: 'fail',
-    failure: { kind: 'node-failed', node: 'E2', category: 'exception' },
+    failure: { kind: 'node-failed', node: 'loop:default', category: 'exception' },
   })
+  // An exception hands over no sentence it vouches for: the end names no diagnostic (Session SPEC 292).
+  expect(failedRun?.failure).not.toHaveProperty('diagnostic')
 
   await w.runRound(2, 'the person answers the failure', 10_000)
   expect(await w.lastOutcome()).toBe('completed')
   const second = w.endedRuns().at(-1)!
   expect(second.execution).not.toBe(execution)
-  expect(await w.runEnd(second.run)).toEqual({ conclusion: 'complete', failure: null })
-  expect((await w.batchesTaken(second.run)).flat()).toEqual([...inputs.batch.ordered, 'in-2'])
+  expect(await w.runEnd(second.run)).toEqual({
+    conclusion: 'complete',
+    failure: null,
+    standing: expect.any(Object),
+  })
+  expect((await w.batchesTaken(second.run)).flat()).toEqual(['in-1', 'in-2'])
   const secondCalls = w.modelCalls.length
   expect(ok(await w.probe.readWork(intakeAccess))).toMatchObject({
     run: { kind: 'terminal', terminal: { outcome: 'completed' } },
     pending: [],
   })
-  const retained = ok(await w.probeLog.load(access))
-  expect(retained.state).toEqual(first.state)
-  expect(retained.settlement.candidate).toEqual(first.settlement.candidate)
-  expect(ok(await w.probeLog.inputs({ ...access, watermark: first.inputWatermark }))).toEqual(
-    inputs,
-  )
+  expect(await w.runEnd(failedEnd!.run)).toEqual(failedRun)
 
   await w.runRound(3, 'a fresh question after recovery', 10_000)
   expect(await w.lastOutcome()).toBe('completed')
@@ -191,7 +184,7 @@ it('retains a failed execution and hands its untaken input to the Run a new inpu
   expect(third.execution).not.toBe(second.execution)
   expect(third.execution).not.toBe(execution)
   expect((await w.batchesTaken(third.run)).flat()).toEqual(['in-3'])
-  expect(ok(await w.probeLog.load(access)).state).toEqual(first.state)
+  expect(await w.runEnd(failedEnd!.run)).toEqual(failedRun)
 })
 
 it.each([false, true])(
@@ -202,7 +195,6 @@ it.each([false, true])(
     const firstExecutions: AgentExecutionId[] = []
     let failed = false
     const w = await openW2World({
-      reception: 'routed',
       model: a => ({
         parts: [replyText(`reply-${a.index}`, `answer ${a.index}`)],
         reason: 'stop',
@@ -218,21 +210,24 @@ it.each([false, true])(
           return answer
         },
       }),
-      wrapAgentDependencies: dependencies => ({
-        ...dependencies,
-        conditions: {
-          read(input) {
-            if (firstExecutions.length === 0) firstExecutions.push(input.advance.execution)
-            if (failFirst && replays.length > 0 && !failed) {
-              failed = true
-              throw new Error('one conditions read fails after the original result was saved')
-            }
-            return dependencies.conditions.read(input)
-          },
-        },
-      }),
     })
     worlds.push(w)
+    const conditions = hostService(w, 'conditions')
+    const read = conditions.read.bind(conditions)
+    conditions.read = input => {
+      if (firstExecutions.length === 0) firstExecutions.push(input.advance.execution)
+      return read(input)
+    }
+    // The first read after the original result was saved: the admission of its reply.
+    const handoff = hostService(w, 'handoff')
+    const prepare = handoff.prepare.bind(handoff)
+    handoff.prepare = async input => {
+      if (failFirst && replays.length > 0 && !failed) {
+        failed = true
+        throw new Error('one handoff fails after the original result was saved')
+      }
+      return prepare(input)
+    }
     try {
       await w.createSession(`duplicate-${failFirst}`)
       await w.runRound(1, 'first question', 10_000, 'settled')
@@ -269,9 +264,62 @@ it.each([false, true])(
       expect(await w.lastOutcome()).toBe('completed')
       const second = w.endedRuns().at(-1)!
       expect(second.execution).toBe(secondExecution)
-      expect(await w.runEnd(second.run)).toEqual({ conclusion: 'complete', failure: null })
+      expect(await w.runEnd(second.run)).toEqual({
+        conclusion: 'complete',
+        failure: null,
+        standing: expect.any(Object),
+      })
     } finally {
       release.resolve()
     }
   },
 )
+
+it('after a node fault only closes: a model call the Model never took is answered so, not sent again', async () => {
+  let admits = 0
+  let faulted = false
+  const w = await openW2World({
+    model: () => ({ parts: [replyText('r', 'never')], reason: 'stop' }),
+    wrapModels: models => ({
+      ...models,
+      calls: {
+        ...models.calls,
+        async admit(input) {
+          admits += 1
+          throw new Error(`the answer of admission ${String(input.call)} was lost on the way back`)
+        },
+        async contact() {
+          return { ok: { kind: faulted ? 'not-accepted' : 'unknown' } }
+        },
+      },
+    }),
+  })
+  worlds.push(w)
+  const entries = w.ctx.get('agentJournalEntries') as {
+    receivedOf: (input: unknown) => Promise<unknown>
+  }
+  const receivedOf = entries.receivedOf.bind(entries)
+  entries.receivedOf = input => {
+    if (admits === 0 || faulted) return receivedOf(input)
+    faulted = true
+    return Promise.resolve({
+      failure: { kind: 'invalid', field: 'consumption', reason: 'damaged' },
+    })
+  }
+  const landed = appendedTo(w)
+  await w.createSession('fault-closes')
+  await w.accept('in-1', 'say something')
+  await w.until(async () => (await w.lastOutcome()) === 'failed', 15_000)
+  expect(admits).toBe(1)
+  expect(landed.filter(entry => entry.kind === 'fed' && entry.call === 2)).toEqual([
+    {
+      kind: 'fed',
+      call: 2,
+      answer: { kind: 'inline', value: expect.objectContaining({ ok: false }) },
+    },
+  ])
+  expect(landed.at(-1)).toMatchObject({
+    kind: 'finished',
+    outcome: { kind: 'fail', failure: { kind: 'node-failed', failureKind: 'invalid' } },
+  })
+})

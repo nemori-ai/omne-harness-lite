@@ -1,28 +1,11 @@
 import assert from 'node:assert/strict'
-import type {
-  AgentCheckpoint,
-  ReplyAdmissionFrom,
-  ReplyAdmissionPage,
-  ReplyAdmissionPrefix,
-} from './evaluation.ts'
-import {
-  decodeReplyAdmissionPageCursor,
-  decodeReplyAdmissionSequence,
-  type Adoption,
-  type AgentOperationId,
-  type DurableEvidence,
-  type ReplyAdmissionPageCursor,
-} from './identity.ts'
-import type { AgentJournal, HandoffCustody, OriginalInputAcceptance } from './journal.ts'
-import type { PendingHandoff } from './passages.ts'
+import type { OriginalInputAcceptance } from './journal.ts'
+import type { LoopOutcome } from './loop-outcome.ts'
+import { NO_STANDING } from './testing-graphs.ts'
 import { uncoveredCase, type ConformanceCase } from './testing-case.ts'
-import { finishingCases } from './testing-journal-finishing.ts'
-import { openSnapshotCases } from './testing-journal-open.ts'
 import {
-  admitReply,
-  advancement,
   advances,
-  afterTerminalPassage,
+  asked,
   cancelControl,
   commitAt,
   controlEvents,
@@ -30,46 +13,35 @@ import {
   endCancelled,
   events,
   evidence,
-  excluded,
-  failedContent,
-  finishInput,
-  handoffOf,
-  identity,
+  finishWrite,
   input,
-  intentOf,
-  load,
   newSubmit,
+  nextCall,
   notSuccessful,
   ok,
   operation,
   outcomeOf,
   pendingHandoff,
-  prepareCommit,
-  prepareOrdinaryEnd,
   prepared,
+  prepareWrite,
   PROVIDER,
   query,
+  read,
   recognizingSubmit,
   refused,
-  requireInstallation,
-  replyRequest,
-  resolveCommit,
+  resolveWrite,
   stage,
   submitAcceptance,
-  takeInputs,
+  take,
+  takeWrite,
   type AgentJournalCoreFixture,
-  type AgentJournalCoreOpened,
-  type AgentJournalReplyAdmissionControls,
 } from './testing-journal-helpers.ts'
+import { loopRecordCases } from './testing-journal-loop.ts'
 
 export type {
   AgentJournalCoreFixture,
-  AgentJournalCoreOpenOptions,
+  AgentJournalCoreJournal,
   AgentJournalCoreOpened,
-  AgentJournalReplyAdmissionControls,
-  ReplyAdmissionDamage,
-  ReplyAdmissionReadStatistics,
-  SettlementQualification,
 } from './testing-journal-helpers.ts'
 
 export function agentJournalCoreConformance<P>(
@@ -81,9 +53,12 @@ export function agentJournalCoreConformance<P>(
       run: async () => {
         const opened = await fixture.open('q3-one-revision')
         const { journal } = opened
-        const snapshot = await load(opened)
-        const commit = commitAt(opened, snapshot, 'commit')
-        assert.deepEqual(await advances(opened, () => journal.commit(commit)), [1, 0], 'commit')
+        const appended = await takeWrite(opened, 'append')
+        assert.deepEqual(
+          await advances(opened, () => journal.appendLoop(appended)),
+          [1, 0],
+          'appendLoop',
+        )
         const submit = newSubmit(opened, 'submit', await opened.acceptInput('2'))
         assert.deepEqual(await advances(opened, () => journal.submit(submit)), [1, 0], 'submit')
         const control = cancelControl(opened)
@@ -109,27 +84,30 @@ export function agentJournalCoreConformance<P>(
       },
     },
     {
-      name: 'Q3: a commit that establishes no new fact does not advance the revision, answers the current revision, writes no event and is still queryable',
+      name: 'Q3: the same append again answers its receipt without a revision or an event and stays queryable; an append that adds nothing is invalid and writes nothing; another write under its operation conflicts',
       run: async () => {
         const opened = await fixture.open('q3-unchanged-commit')
         const { journal } = opened
-        const first = commitAt(opened, await load(opened), 'first')
-        const receipt = await ok(journal.commit(first), 'the first commit')
-        const before = await load(opened)
+        const first = await takeWrite(opened, 'first')
+        const receipt = await ok(journal.appendLoop(first), 'the first append')
+        const before = await read(opened)
         const emitted = (await events(opened)).length
-        const unchanged = commitAt(opened, before, 'unchanged', opened.authority, {
-          checkpoint: first.checkpoint,
-        })
-        const again = await ok(journal.commit(unchanged), 'the unchanged commit')
-        assert.equal(again.revision, receipt.revision, 'the receipt names the current revision')
-        assert.equal(again.operation, unchanged.operation)
-        assert.deepEqual(await load(opened), before, 'nothing of the execution changed')
+        assert.deepEqual(await ok(journal.appendLoop(first), 'the retry'), receipt)
+        assert.deepEqual(await read(opened), before, 'the retry wrote nothing')
         assert.equal((await events(opened)).length, emitted, 'no event was written')
-        assert.deepEqual(await query(opened, unchanged.operation), {
-          kind: 'committed',
-          receipt: again,
-        })
-        assert.deepEqual(await ok(journal.commit(unchanged), 'retry'), again)
+        assert.deepEqual(await query(opened, first.operation), { kind: 'committed', receipt })
+        await refused(
+          journal.appendLoop(commitAt(opened, before, 'unchanged')),
+          'invalid',
+          'an append that adds nothing',
+        )
+        assert.deepEqual(await read(opened), before, 'nothing of the execution changed')
+        assert.equal((await events(opened)).length, emitted, 'no event was written')
+        await refused(
+          journal.appendLoop({ ...first, append: first.append.slice(0, 1) }),
+          'conflict',
+          'another write under the operation of the first',
+        )
       },
     },
     {
@@ -140,14 +118,14 @@ export function agentJournalCoreConformance<P>(
         const value = await opened.acceptInput('7')
         const original = newSubmit(opened, 'submit-a', value)
         const first = await ok(journal.submit(original), 'the first submit')
-        const before = await load(opened)
+        const before = await read(opened)
         const second = await ok(
           journal.submit(recognizingSubmit(opened, 'submit-b', value, original.lineage.original)),
           'the recognizing submit',
         )
         assert.equal(second.operation, operation('submit-b'), 'the receipt names B')
         assert.equal(second.revision, first.revision, 'at the revision of the recognized fact')
-        assert.deepEqual(await load(opened), before, 'the snapshot did not change')
+        assert.deepEqual(await read(opened), before, 'the record did not change')
         assert.deepEqual(await query(opened, operation('submit-b')), {
           kind: 'committed',
           receipt: second,
@@ -164,17 +142,17 @@ export function agentJournalCoreConformance<P>(
           'conflict',
           'the same input with other content',
         )
-        assert.deepEqual(await load(opened), before)
+        assert.deepEqual(await read(opened), before)
       },
     },
     {
-      name: 'new-input submit: the operation must be the original entry, the origin must be a submit, the H must be prepared; the acceptance publishes the external H as committed history',
+      name: 'new-input submit: the operation must be the original entry, the origin must be a submit, the H must be prepared; the acceptance commits at one new revision and answers by the input identity, and an input never accepted answers null',
       run: async () => {
         const opened = await fixture.open('submit-new-input')
         const { journal } = opened
         const value = await opened.acceptInput('4')
         const submit = newSubmit(opened, 'submit-4', value)
-        const before = await load(opened)
+        const before = await read(opened)
         await refused(
           journal.submit({ ...submit, operation: operation('another') }),
           'invalid',
@@ -208,20 +186,23 @@ export function agentJournalCoreConformance<P>(
           'invalid',
           'a new-input submit whose H is not prepared',
         )
-        assert.deepEqual(await load(opened), before, 'the refusals wrote nothing')
+        assert.deepEqual(await read(opened), before, 'the refusals wrote nothing')
         const receipt = await ok(journal.submit(submit), 'the new input')
-        const after = await load(opened)
+        const after = await read(opened)
         assert.equal(Number(after.revision), Number(before.revision) + 1)
-        const listed = handoffOf(after, submit.lineage.original.handoff)
-        assert.deepEqual(listed.history, {
-          kind: 'committed',
-          operation: submit.operation,
-          revision: receipt.revision,
-        })
-        assert.deepEqual(listed.resolution, {
-          kind: 'recorded',
-          outcome: submit.lineage.original.outcome,
-        })
+        assert.equal(receipt.revision, after.revision)
+        assert.deepEqual(await query(opened, submit.operation), { kind: 'committed', receipt })
+        const at = { ...opened.access, execution: opened.execution, input: value.id }
+        assert.deepEqual(
+          await ok(journal.inputAcceptance(at), 'inputAcceptance'),
+          submit.lineage.original,
+          'the acceptance answers by the input identity',
+        )
+        assert.equal(
+          await ok(journal.inputAcceptance({ ...at, input: input('never').id }), 'never accepted'),
+          null,
+          'an input the execution never accepted answers null, not a guess',
+        )
       },
     },
     {
@@ -266,7 +247,7 @@ export function agentJournalCoreConformance<P>(
           [control.operation, 'intent-established', 'unresolved'],
           [control.operation, 'intent-established', 'reached'],
         ])
-        const before = await load(opened)
+        const before = await read(opened)
         const emitted = (await events(opened)).length
         const recognized = await ok(
           journal.recordControl({ ...reached, operation: operation('intent-again') }),
@@ -274,7 +255,7 @@ export function agentJournalCoreConformance<P>(
         )
         assert.equal(recognized.operation, operation('intent-again'))
         assert.equal(recognized.revision, second.revision, 'at the revision of the fact')
-        assert.deepEqual(await load(opened), before, 'no new revision')
+        assert.deepEqual(await read(opened), before, 'no new revision')
         assert.equal((await events(opened)).length, emitted, 'no second event')
         assert.deepEqual(await query(opened, operation('intent-again')), {
           kind: 'committed',
@@ -296,7 +277,7 @@ export function agentJournalCoreConformance<P>(
         await ok(journal.control(control), 'control')
         const reached = stage(opened, 'intent', control.operation, 'intent-established')
         await ok(journal.recordControl(reached), 'the established stage')
-        const before = await load(opened)
+        const before = await read(opened)
         const emitted = (await events(opened)).length
         const contradicting = {
           ...reached,
@@ -309,7 +290,7 @@ export function agentJournalCoreConformance<P>(
           'contradicting evidence',
         )
         assert.deepEqual(failure, { kind: 'conflict', operation: contradicting.operation })
-        const after = await load(opened)
+        const after = await read(opened)
         assert.equal(
           Number(after.revision),
           Number(before.revision) + 1,
@@ -327,13 +308,13 @@ export function agentJournalCoreConformance<P>(
           await refused(journal.recordControl(contradicting), 'conflict', 'the same retry'),
           failure,
         )
-        assert.deepEqual(await load(opened), after, 'the retry wrote nothing')
+        assert.deepEqual(await read(opened), after, 'the retry wrote nothing')
         await refused(
           journal.recordControl({ ...contradicting, source: evidence('stage/third') }),
           'conflict',
           'another input under the rejected operation',
         )
-        assert.deepEqual(await load(opened), after, 'no second audit')
+        assert.deepEqual(await read(opened), after, 'no second audit')
         assert.deepEqual(await query(opened, contradicting.operation), conclusion)
         assert.equal((await query(opened, reached.operation)).kind, 'committed')
       },
@@ -367,10 +348,9 @@ export function agentJournalCoreConformance<P>(
       },
     },
     {
-      name: 'R2 and Q1b: after ended, evidence that contradicts a reached intent or a reached late stage is persistently rejected, not answered terminal',
+      name: 'R2 and Q1b: after a cancelled end, evidence that contradicts a reached intent or a reached late stage is persistently rejected, not answered terminal',
       run: async () => {
         const opened = await fixture.open('r2-after-ended')
-        if (!(await requireInstallation(opened))) return
         const { journal } = opened
         const control = cancelControl(opened)
         await ok(journal.control(control), 'control')
@@ -393,11 +373,12 @@ export function agentJournalCoreConformance<P>(
         )
         await ok(journal.recordControl(confirmed), 'the confirmation')
         await endCancelled(opened, control.operation)
+        assert.equal((await read(opened)).state.kind, 'ended')
         for (const [name, original] of [
           ['intent-other', intent],
           ['confirmed-other', confirmed],
         ] as const) {
-          const before = await load(opened)
+          const before = await read(opened)
           const contradicting = {
             ...original,
             operation: operation(name),
@@ -408,7 +389,7 @@ export function agentJournalCoreConformance<P>(
             'conflict',
             `${name} after ended`,
           )
-          const after = await load(opened)
+          const after = await read(opened)
           assert.equal(Number(after.revision), Number(before.revision) + 1, 'the audit revision')
           assert.deepEqual(after.controls, before.controls, 'the stage facts did not change')
           const conclusion = await query(opened, contradicting.operation)
@@ -443,14 +424,14 @@ export function agentJournalCoreConformance<P>(
       },
     },
     {
-      name: 'Q1b: after a lawful ended, the three late stages are saved with a new revision and no event; a new intent or revocation returns terminal',
+      name: 'Q1b: after a lawful end, the three late stages are saved with a new revision and no event; a new intent or revocation returns terminal',
       run: async () => {
         const opened = await fixture.open('q1b-late-stages')
         const { journal } = opened
         const control = cancelControl(opened)
         await ok(journal.control(control), 'control')
         const ended = await end(opened)
-        const before = await load(opened)
+        const before = await read(opened)
         const emitted = await events(opened)
         assert.equal(emitted.at(-1)?.body.kind, 'ended')
         for (const which of [
@@ -465,7 +446,7 @@ export function agentJournalCoreConformance<P>(
           assert.ok(Number(late.revision) > Number(before.revision), 'a new revision')
           assert.deepEqual(await events(opened), emitted, 'no event after ended')
         }
-        const after = await load(opened)
+        const after = await read(opened)
         assert.deepEqual(after.state, before.state, 'the ended conclusion did not change')
         assert.equal(after.controls[0]?.stages['duty-released']?.state, 'reached')
         for (const which of ['intent-established', 'qualification-revoked'] as const) {
@@ -475,26 +456,38 @@ export function agentJournalCoreConformance<P>(
             `${which} after ended`,
           )
         }
-        assert.deepEqual(await load(opened), after, 'terminal wrote nothing')
+        assert.deepEqual(await read(opened), after, 'terminal wrote nothing')
         assert.equal(ended.execution, opened.execution)
       },
     },
     {
-      name: 'Q11: after ended, a new commit, detach, tryFinish, submit, a recognizing submit of an accepted input and attach return terminal; the original end is recognized',
+      name: 'Q11: after the end, a new append, a second end, detach, submit, a recognizing submit of an accepted input and attach return terminal; the original end is recognized',
       run: async () => {
         const opened = await fixture.open('q11-terminal')
         const { journal } = opened
         const value = await opened.acceptInput('8')
         const accepted = newSubmit(opened, 'submit-8', value)
         await ok(journal.submit(accepted), 'an input accepted before the end')
-        await takeInputs(opened)
-        const ready = await prepareOrdinaryEnd(opened, 'end')
-        const finish = finishInput(opened, ready, 'end')
-        const first = await ok(journal.tryFinish(finish), 'the end')
-        assert.equal(first.kind, 'ended')
-        const before = await load(opened)
-        assert.deepEqual(await ok(journal.tryFinish(finish), 'the same end again'), first)
-        await refused(journal.commit(commitAt(opened, before, 'after-end')), 'terminal', 'commit')
+        await take(opened)
+        const finish = finishWrite(opened, await read(opened), 'end')
+        const first = await ok(journal.appendLoop(finish), 'the end')
+        const before = await read(opened)
+        assert.equal(before.state.kind, 'ended')
+        assert.deepEqual(await ok(journal.appendLoop(finish), 'the same end again'), first)
+        await refused(
+          journal.appendLoop(
+            commitAt(opened, before, 'after-end', opened.authority, {
+              append: [asked(nextCall(before), 'after-end')],
+            }),
+          ),
+          'terminal',
+          'an append',
+        )
+        await refused(
+          journal.appendLoop(finishWrite(opened, before, 'second-end')),
+          'terminal',
+          'a second end',
+        )
         await refused(
           journal.detach({
             ...opened.access,
@@ -505,11 +498,6 @@ export function agentJournalCoreConformance<P>(
           }),
           'terminal',
           'detach',
-        )
-        await refused(
-          journal.tryFinish(finishInput(opened, before, 'second-end', undefined, finish.intent)),
-          'terminal',
-          'a new tryFinish',
         )
         await refused(
           journal.submit(newSubmit(opened, 'submit-after-end', await opened.acceptInput('9'))),
@@ -540,28 +528,32 @@ export function agentJournalCoreConformance<P>(
           'terminal',
           'attach',
         )
-        assert.deepEqual(await load(opened), before, 'nothing was written after ended')
+        assert.deepEqual(await read(opened), before, 'nothing was written after ended')
       },
     },
     {
-      name: 'Q11: after ended, a commit with a stale expected revision returns terminal, not changed',
+      name: 'Q11: after the end, an append with a stale expected revision returns terminal, not changed',
       run: async () => {
         const opened = await fixture.open('q11-terminal-before-changed')
         const { journal } = opened
-        const stale = await load(opened)
+        const stale = await read(opened)
         await end(opened)
-        const before = await load(opened)
+        const before = await read(opened)
         assert.notEqual(stale.revision, before.revision)
         await refused(
-          journal.commit(commitAt(opened, stale, 'stale-after-end')),
+          journal.appendLoop(
+            commitAt(opened, stale, 'stale-after-end', opened.authority, {
+              append: [asked(nextCall(stale), 'stale-after-end')],
+            }),
+          ),
           'terminal',
-          'a stale commit after ended',
+          'a stale append after ended',
         )
-        assert.deepEqual(await load(opened), before)
+        assert.deepEqual(await read(opened), before)
       },
     },
     {
-      name: 'Q11: a superseded attachment gets stale-advance before terminal for commit, tryFinish and detach, and before changed for a commit with a stale expected revision',
+      name: 'Q11: a superseded attachment gets stale-advance before terminal for an append, an end and detach, and before changed for an append with a stale expected revision',
       run: async () => {
         const opened = await fixture.open('q11-stale-advance')
         if (opened.takeover === undefined) {
@@ -569,40 +561,36 @@ export function agentJournalCoreConformance<P>(
           return
         }
         const { journal } = opened
-        await takeInputs(opened)
-        const stale = await load(opened)
+        await take(opened)
+        const stale = await read(opened)
         const successor = await opened.takeover('successor')
-        const current = await load(opened)
+        const current = await read(opened)
         assert.notEqual(stale.revision, current.revision, 'the takeover advanced the revision')
+        const oldAppend = (name: string, at = stale) =>
+          commitAt(opened, at, name, opened.authority, { append: [asked(nextCall(at), name)] })
         await refused(
-          journal.commit(commitAt(opened, stale, 'stale-old-commit', opened.authority)),
+          journal.appendLoop(oldAppend('stale-old-append')),
           'stale-advance',
-          'the old attachment commits with a stale expected revision',
+          'the old attachment appends with a stale expected revision',
         )
-        const ready = await prepareOrdinaryEnd(opened, 'end', successor)
-        const intent = intentOf(ready)
         await refused(
-          journal.tryFinish(
-            finishInput(opened, ready, 'old-end-before', advancement(opened.authority)),
-          ),
+          journal.appendLoop(finishWrite(opened, current, 'old-end-before')),
           'stale-advance',
           'the old attachment ends before the successor',
         )
-        const finish = await ok(
-          journal.tryFinish(finishInput(opened, ready, 'end', advancement(successor))),
+        const finished = await ok(
+          journal.appendLoop(finishWrite(opened, current, 'end', successor)),
           'the successor ends',
         )
-        assert.equal(finish.kind, 'ended')
-        const before = await load(opened)
+        const before = await read(opened)
+        assert.equal(finished.revision, before.revision)
         await refused(
-          journal.commit(commitAt(opened, before, 'old-commit', opened.authority)),
+          journal.appendLoop(oldAppend('old-append', before)),
           'stale-advance',
-          'the old attachment commits',
+          'the old attachment appends',
         )
         await refused(
-          journal.tryFinish(
-            finishInput(opened, before, 'old-end', advancement(opened.authority), intent),
-          ),
+          journal.appendLoop(finishWrite(opened, current, 'old-end')),
           'stale-advance',
           'the old attachment ends',
         )
@@ -617,11 +605,11 @@ export function agentJournalCoreConformance<P>(
           'stale-advance',
           'the old attachment detaches',
         )
-        assert.deepEqual(await load(opened), before)
+        assert.deepEqual(await read(opened), before)
       },
     },
     {
-      name: 'Q13: a second detach of a detached attachment recognizes the original handoff at its revision; a new operation recognizes a registered terminal observation',
+      name: 'Q13: a second detach of a detached attachment recognizes the original handoff at its revision; an observation of the end is taken at any expected revision, its retry recognizes the original receipt, and it is not recorded twice',
       run: async () => {
         const opened = await fixture.open('q13-detach-observation')
         const { journal } = opened
@@ -634,11 +622,11 @@ export function agentJournalCoreConformance<P>(
             reason: evidence('reason'),
           })
         const handoff = await ok(detach('detach-a'), 'detach')
-        const detached = await load(opened)
+        const detached = await read(opened)
         assert.equal(detached.state.kind, 'suspended')
         const again = await ok(detach('detach-b'), 'the second detach')
         assert.deepEqual(again, handoff, 'the original handoff evidence')
-        assert.deepEqual(await load(opened), detached, 'no new revision')
+        assert.deepEqual(await read(opened), detached, 'no new revision')
         const recognized = await query(opened, operation('detach-b'))
         assert.equal(recognized.kind, 'committed')
         if (recognized.kind === 'committed')
@@ -648,37 +636,40 @@ export function agentJournalCoreConformance<P>(
             'at the revision of the handoff',
           )
         const reopened = await fixture.open('q13-observation')
-        const passage = afterTerminalPassage('observer')
-        const snapshot = await load(reopened)
+        await take(reopened)
+        const open = await read(reopened)
+        const call = nextCall(open)
+        const outcome: LoopOutcome = { kind: 'complete' }
+        const at = { call, point: 'after_terminal', action: null } as const
         await ok(
-          reopened.journal.commit(
-            commitAt(reopened, snapshot, 'passage', reopened.authority, {
-              checkpoint: { ...snapshot.checkpoint, position: 'F2', passages: [passage] },
+          reopened.journal.appendLoop(
+            commitAt(reopened, open, 'end', reopened.authority, {
+              append: [
+                { kind: 'issued', call, target: { kind: 'finish', outcome } },
+                { kind: 'agent-pass', ...at, chain: ['observer'] },
+                { kind: 'finished', outcome, standing: NO_STANDING },
+              ],
             }),
           ),
-          'the passage commit',
+          'the end that its observer owes',
         )
-        const ended = await end(reopened)
-        const record = (name: string, observed: DurableEvidence) =>
-          reopened.journal.recordTerminalObservation({
-            ...reopened.access,
-            execution: reopened.execution,
-            operation: operation(name),
-            terminal: ended.evidence,
-            passage: passage.id,
-            implementation: passage.implementation,
-            observed,
-          })
-        const first = await ok(record('observe-a', evidence('observed')), 'the observation')
-        const after = await load(reopened)
-        const second = await ok(record('observe-b', evidence('observed')), 'the same value again')
-        assert.equal(second.operation, operation('observe-b'))
-        assert.equal(second.revision, first.revision, 'at the revision of the registration')
-        assert.deepEqual(await load(reopened), after, 'no new revision')
-        assert.deepEqual(await query(reopened, operation('observe-b')), {
-          kind: 'committed',
-          receipt: second,
+        const ended = await read(reopened)
+        const observe = commitAt(reopened, open, 'observe-a', reopened.authority, {
+          append: [
+            { kind: 'agent-member', ...at, index: 0, conclusion: { observed: true } },
+            { kind: 'agent-passed', ...at, outcome: 'go', effect: null },
+          ],
         })
+        const first = await ok(reopened.journal.appendLoop(observe), 'the observation')
+        assert.equal(Number(first.revision), Number(ended.revision) + 1)
+        const after = await read(reopened)
+        assert.deepEqual(await ok(reopened.journal.appendLoop(observe), 'its retry'), first)
+        assert.deepEqual(await read(reopened), after, 'no new revision')
+        await notSuccessful(
+          reopened.journal.appendLoop({ ...observe, operation: operation('observe-b') }),
+          'the same observation under a new operation',
+        )
+        assert.deepEqual(await read(reopened), after, 'the observation is recorded once')
       },
     },
     {
@@ -686,16 +677,10 @@ export function agentJournalCoreConformance<P>(
       run: async () => {
         const opened = await fixture.open('q13-ack-result')
         const { journal } = opened
-        await takeInputs(opened)
-        await ok(
-          journal.commit(
-            commitAt(opened, await load(opened), 'wait', opened.authority, {
-              state: { kind: 'waiting', waits: [] },
-              events: [{ kind: 'waiting', waits: [] }],
-            }),
-          ),
-          'a second event',
-        )
+        await take(opened, 'take-1')
+        const second = await opened.acceptInput('2')
+        await ok(journal.submit(newSubmit(opened, 'submit-2', second)), 'a second input')
+        await take(opened, 'take-2')
         const ack = (name: string, through: string) =>
           journal.acknowledge({
             ...opened.access,
@@ -704,15 +689,15 @@ export function agentJournalCoreConformance<P>(
             through,
             receipt: null,
           })
-        const second = await ok(ack('ack-2', '2'), 'acknowledge 2')
-        const before = await load(opened)
+        const covering = await ok(ack('ack-2', '2'), 'acknowledge 2')
+        const before = await read(opened)
         const lower = await ok(ack('ack-1', '1'), 'a lower through')
         assert.equal(lower.operation, operation('ack-1'))
-        assert.equal(lower.revision, second.revision, 'at the revision of the covering prefix')
-        assert.deepEqual(await load(opened), before, 'the prefix did not move back')
+        assert.equal(lower.revision, covering.revision, 'at the revision of the covering prefix')
+        assert.deepEqual(await read(opened), before, 'the prefix did not move back')
         const same = await ok(ack('ack-2-again', '2'), 'the same prefix again')
-        assert.equal(same.revision, second.revision)
-        assert.deepEqual(await load(opened), before)
+        assert.equal(same.revision, covering.revision)
+        assert.deepEqual(await read(opened), before)
         assert.deepEqual(await query(opened, operation('ack-1')), {
           kind: 'committed',
           receipt: lower,
@@ -741,11 +726,11 @@ export function agentJournalCoreConformance<P>(
           })
         assert.deepEqual(await advances(opened, () => record('result-a')), [1, 0], 'recordResult')
         const recorded = await ok(record('result-a'), 'the responsibility')
-        const after = await load(opened)
+        const after = await read(opened)
         const again = await ok(record('result-b'), 'the same responsibility under a new operation')
         assert.equal(again.operation, operation('result-b'))
         assert.equal(again.revision, recorded.revision, 'at the revision of the responsibility')
-        assert.deepEqual(await load(opened), after, 'no new revision')
+        assert.deepEqual(await read(opened), after, 'no new revision')
         assert.deepEqual(await query(opened, operation('result-b')), {
           kind: 'committed',
           receipt: again,
@@ -753,105 +738,77 @@ export function agentJournalCoreConformance<P>(
       },
     },
     {
-      name: 'P: a commit with handoff.prepare saves the complete PendingHandoff, sets currentHandoff to H, lists the H as pending in load.handoffs at the same revision, and a second P at the same position while H is undetermined does not succeed',
+      name: 'P: an append that prepares a handoff alone saves the complete PendingHandoff and reads it back as pending at one new revision; a P that comes with entries is invalid, and no other P succeeds while that H is undetermined',
       run: async () => {
         const opened = await fixture.open('p-prepare')
         const { journal } = opened
-        const snapshot = await load(opened)
-        const request = pendingHandoff(opened, snapshot, 'h1')
+        const before = await read(opened)
+        const request = pendingHandoff(opened, before, 'h1')
         await refused(
-          journal.commit(
-            commitAt(opened, snapshot, 'p-without-pointer', opened.authority, {
+          journal.appendLoop(
+            commitAt(opened, before, 'p-with-entries', opened.authority, {
+              append: [asked(nextCall(before), 'p-with-entries')],
               handoff: { kind: 'prepare', request },
             }),
           ),
           'invalid',
-          'a P whose checkpoint does not point at H',
+          'a P that comes with entries',
         )
         const receipt = await ok(
-          journal.commit(prepareCommit(opened, snapshot, 'p1', request)),
+          journal.appendLoop(prepareWrite(opened, before, 'p1', request)),
           'P',
         )
-        const after = await load(opened)
-        assert.equal(Number(after.revision), Number(snapshot.revision) + 1)
-        assert.deepEqual(after.checkpoint.currentHandoff, request.reference)
-        const listed = handoffOf(after, request.reference)
-        assert.deepEqual(listed.request, request)
-        assert.deepEqual(listed.history, { kind: 'pending' })
-        assert.equal(listed.resolution, null)
-        assert.ok(listed.prepared !== null, 'the P basis is kept')
+        const after = await read(opened)
+        assert.equal(Number(after.revision), Number(before.revision) + 1)
+        assert.equal(receipt.revision, after.revision)
+        assert.deepEqual(after.handoff, request, 'the pending handoff is the complete request')
         assert.deepEqual(await query(opened, operation('p1')), { kind: 'committed', receipt })
-        const other = pendingHandoff(opened, after, 'h2')
         await notSuccessful(
-          journal.commit(prepareCommit(opened, after, 'p2', other)),
+          journal.appendLoop(
+            prepareWrite(opened, after, 'p2', pendingHandoff(opened, after, 'h2')),
+          ),
           'a second P at the same position',
         )
-        const elsewhere: PendingHandoff = {
-          ...pendingHandoff(opened, after, 'h3'),
-          position: { step: after.checkpoint.step, node: 'I8', slot: null },
-        }
+        const elsewhere = pendingHandoff(opened, after, 'h3', 'elsewhere')
         const overriding = await refused(
-          journal.commit(prepareCommit(opened, after, 'p3', elsewhere)),
+          journal.appendLoop(prepareWrite(opened, after, 'p3', elsewhere)),
           'invalid',
-          'a P at another position while h1 holds the pointer',
+          'a P at another position while h1 is undetermined',
         )
-        assert.equal(
-          overriding.kind === 'invalid' ? overriding.field : '',
-          'checkpoint.currentHandoff',
-        )
-        assert.deepEqual(await load(opened), after, 'the original H stays')
+        assert.equal(overriding.kind === 'invalid' ? overriding.field : '', 'handoff')
+        assert.deepEqual(await read(opened), after, 'the original H stays')
       },
     },
     {
-      name: 'Ja resolve: a prepared outcome publishes exactly its message with one message event, fixes the history as committed by this Ja, clears currentHandoff and advances one revision; the retry recognizes the receipt; an outcome that does not match P, or a Ja without the message, is invalid',
+      name: 'Ja resolve: a prepared outcome publishes exactly its message with one message event, clears the pending handoff and advances one revision; the retry recognizes the receipt; an outcome that does not match P, or a Ja without the message, is invalid',
       run: async () => {
         const opened = await fixture.open('ja-resolve')
         const { journal } = opened
-        const request = pendingHandoff(opened, await load(opened), 'h1')
-        await ok(journal.commit(prepareCommit(opened, await load(opened), 'p1', request)), 'P')
+        const open = await read(opened)
+        const request = pendingHandoff(opened, open, 'h1')
+        await ok(journal.appendLoop(prepareWrite(opened, open, 'p1', request)), 'P')
         const prepared1 = prepared(request)
-        const before = await load(opened)
+        const before = await read(opened)
         const emitted = (await events(opened)).length
         const mismatched = prepared(pendingHandoff(opened, before, 'h9'))
         await refused(
-          journal.commit(resolveCommit(opened, before, 'ja-mismatch', mismatched)),
+          journal.appendLoop(resolveWrite(opened, before, 'ja-mismatch', mismatched)),
           'invalid',
           'a resolve whose outcome names another request',
         )
         await refused(
-          journal.commit(resolveCommit(opened, before, 'ja-no-message', prepared1, { events: [] })),
+          journal.appendLoop(
+            resolveWrite(opened, before, 'ja-no-message', prepared1, { events: [] }),
+          ),
           'invalid',
           'a prepared resolve without its message event',
         )
-        await refused(
-          journal.commit(
-            resolveCommit(opened, before, 'ja-pointer', prepared1, {
-              checkpoint: { ...before.checkpoint, position: 'Q4' },
-            }),
-          ),
-          'invalid',
-          'a resolve that keeps currentHandoff pointing at H',
-        )
-        const moved = await refused(
-          journal.commit(
-            resolveCommit(opened, before, 'ja-moves-pointer', prepared1, {
-              checkpoint: {
-                ...before.checkpoint,
-                position: 'Q4',
-                currentHandoff: pendingHandoff(opened, before, 'h9').reference,
-              },
-            }),
-          ),
-          'invalid',
-          'a resolve that moves the pointer to an H that was never prepared',
-        )
-        assert.equal(moved.kind === 'invalid' ? moved.field : '', 'checkpoint.currentHandoff')
-        assert.deepEqual(await load(opened), before, 'the refusals wrote nothing')
-        const ja = resolveCommit(opened, before, 'ja1', prepared1)
-        const receipt = await ok(journal.commit(ja), 'Ja')
-        const after = await load(opened)
+        assert.deepEqual(await read(opened), before, 'the refusals wrote nothing')
+        const ja = resolveWrite(opened, before, 'ja1', prepared1)
+        const receipt = await ok(journal.appendLoop(ja), 'Ja')
+        const after = await read(opened)
         assert.equal(Number(after.revision), Number(before.revision) + 1)
-        assert.equal(after.checkpoint.currentHandoff, null)
+        assert.equal(after.handoff, null)
         const all = await events(opened)
         assert.equal(all.length, emitted + 1, 'one message event')
         assert.deepEqual(all.at(-1)?.body, {
@@ -859,29 +816,23 @@ export function agentJournalCoreConformance<P>(
           message: request.candidate,
           source: evidence(`admission/${request.reference.operation}`),
         })
-        const listed = handoffOf(after, request.reference)
-        assert.deepEqual(listed.history, {
-          kind: 'committed',
-          operation: ja.operation,
-          revision: receipt.revision,
-        })
-        assert.deepEqual(listed.resolution, { kind: 'recorded', outcome: prepared1 })
-        assert.deepEqual(await ok(journal.commit(ja), 'the retry'), receipt)
-        assert.deepEqual(await load(opened), after, 'the retry wrote nothing')
+        assert.deepEqual(await ok(journal.appendLoop(ja), 'the retry'), receipt)
+        assert.deepEqual(await read(opened), after, 'the retry wrote nothing')
         await notSuccessful(
-          journal.commit(resolveCommit(opened, after, 'ja-again', prepared1)),
+          journal.appendLoop(resolveWrite(opened, after, 'ja-again', prepared1)),
           'a second Ja of the same H',
         )
       },
     },
     {
-      name: 'Ja resolve of a rejected outcome: no message enters the history and no event is written, the history is not-applicable, currentHandoff is cleared and one revision is allocated',
+      name: 'Ja resolve of a rejected outcome: no message enters the history and no event is written, the pending handoff is cleared and one revision is allocated',
       run: async () => {
         const opened = await fixture.open('ja-rejected')
         const { journal } = opened
-        const request = pendingHandoff(opened, await load(opened), 'h1')
-        await ok(journal.commit(prepareCommit(opened, await load(opened), 'p1', request)), 'P')
-        const before = await load(opened)
+        const open = await read(opened)
+        const request = pendingHandoff(opened, open, 'h1')
+        await ok(journal.appendLoop(prepareWrite(opened, open, 'p1', request)), 'P')
+        const before = await read(opened)
         const emitted = (await events(opened)).length
         const rejected = outcomeOf(request, {
           kind: 'rejected',
@@ -889,8 +840,8 @@ export function agentJournalCoreConformance<P>(
           evidence: evidence('rejected/h1'),
         })
         await refused(
-          journal.commit(
-            resolveCommit(opened, before, 'ja-published', rejected, {
+          journal.appendLoop(
+            resolveWrite(opened, before, 'ja-published', rejected, {
               events: [
                 { kind: 'message', message: request.candidate, source: evidence('rejected/h1') },
               ],
@@ -900,1018 +851,16 @@ export function agentJournalCoreConformance<P>(
           'a rejected resolve that publishes the candidate',
         )
         const receipt = await ok(
-          journal.commit(resolveCommit(opened, before, 'ja1', rejected)),
+          journal.appendLoop(resolveWrite(opened, before, 'ja1', rejected)),
           'the rejected Ja',
         )
-        const after = await load(opened)
+        const after = await read(opened)
         assert.equal(Number(after.revision), Number(before.revision) + 1)
         assert.equal(receipt.revision, after.revision)
         assert.equal((await events(opened)).length, emitted, 'no event')
-        assert.equal(after.checkpoint.currentHandoff, null)
-        const listed = handoffOf(after, request.reference)
-        assert.deepEqual(listed.history, { kind: 'not-applicable' })
-        assert.deepEqual(listed.resolution, { kind: 'recorded', outcome: rejected })
+        assert.equal(after.handoff, null)
       },
     },
-    {
-      name: 'Ja retire: a trusted excluded internal H retires with currentHandoff cleared and the position kept at the source node; the retirement names the retire Ja; the history is not-applicable; a retire of an H the Journal did not prepare, or one that moves the position, is invalid',
-      run: async () => {
-        const opened = await fixture.open('ja-retire')
-        const { journal } = opened
-        const request = pendingHandoff(opened, await load(opened), 'h1')
-        await ok(journal.commit(prepareCommit(opened, await load(opened), 'p1', request)), 'P')
-        const before = await load(opened)
-        const retire = (name: string, excludedH: PendingHandoff, position = 'I3') =>
-          commitAt(opened, before, name, opened.authority, {
-            checkpoint: { ...before.checkpoint, position, currentHandoff: null },
-            handoff: { kind: 'retire', excluded: excluded(excludedH), reason: evidence('retire') },
-          })
-        await refused(
-          journal.commit(retire('retire-unknown', pendingHandoff(opened, before, 'h9'))),
-          'invalid',
-          'a retire of an H the Journal did not prepare',
-        )
-        await refused(
-          journal.commit(retire('retire-moved', request, 'I8')),
-          'invalid',
-          'a retire that moves the position',
-        )
-        assert.deepEqual(await load(opened), before)
-        const ja = retire('retire1', request)
-        const receipt = await ok(journal.commit(ja), 'the retire Ja')
-        const after = await load(opened)
-        assert.equal(Number(after.revision), Number(before.revision) + 1)
-        assert.equal(after.checkpoint.currentHandoff, null)
-        assert.equal(after.checkpoint.position, 'I3')
-        const listed = handoffOf(after, request.reference)
-        assert.deepEqual(listed.history, { kind: 'not-applicable' })
-        assert.deepEqual(listed.resolution, excluded(request))
-        assert.deepEqual(listed.retirement, {
-          operation: ja.operation,
-          revision: receipt.revision,
-          reason: evidence('retire'),
-        })
-        const successor = pendingHandoff(opened, after, 'h2', request.reference)
-        await ok(journal.commit(prepareCommit(opened, after, 'p2', successor)), 'the successor P')
-        const pointed = await load(opened)
-        assert.deepEqual(pointed.checkpoint.currentHandoff, successor.reference)
-        const retiredAgain = await refused(
-          journal.commit(
-            commitAt(opened, pointed, 'retire-not-current', opened.authority, {
-              checkpoint: { ...pointed.checkpoint, position: 'I3', currentHandoff: null },
-              handoff: { kind: 'retire', excluded: excluded(request), reason: evidence('retire') },
-            }),
-          ),
-          'invalid',
-          'a retire of an H that already has its history disposition is invalid',
-        )
-        assert.equal(retiredAgain.kind, 'invalid')
-        assert.deepEqual(
-          handoffOf(await load(opened), request.reference).history,
-          listed.history,
-          'the history of the retired H did not change',
-        )
-        const kept = await refused(
-          journal.commit(
-            commitAt(opened, pointed, 'retire-keeps-pointer', opened.authority, {
-              checkpoint: { ...pointed.checkpoint, position: 'I3' },
-              handoff: {
-                kind: 'retire',
-                excluded: excluded(successor),
-                reason: evidence('retire'),
-              },
-            }),
-          ),
-          'invalid',
-          'a retire whose checkpoint keeps the pointer',
-        )
-        assert.equal(kept.kind === 'invalid' ? kept.field : '', 'checkpoint.currentHandoff')
-        assert.deepEqual(await load(opened), pointed, 'the refusals wrote nothing')
-      },
-    },
-    {
-      name: 'Rh root: recordHandoff merges a recorded outcome as the custody root with one new revision, without touching currentHandoff, the checkpoint or the events; the same input again answers the same receipt with no new revision; after ended a prepared result is retained',
-      run: async () => {
-        const opened = await fixture.open('rh-root')
-        const { journal } = opened
-        const request = pendingHandoff(opened, await load(opened), 'h1')
-        await ok(journal.commit(prepareCommit(opened, await load(opened), 'p1', request)), 'P')
-        const before = await load(opened)
-        const emitted = (await events(opened)).length
-        const record = {
-          ...opened.access,
-          execution: opened.execution,
-          operation: operation('rh1'),
-          original: { kind: 'recorded' as const, outcome: prepared(request) },
-          custody: null,
-        }
-        assert.deepEqual(await advances(opened, () => journal.recordHandoff(record)), [1, 0], 'Rh')
-        const receipt = await ok(journal.recordHandoff(record), 'the root')
-        const after = await load(opened)
-        assert.deepEqual(after.checkpoint, before.checkpoint, 'Rh does not change the checkpoint')
-        assert.deepEqual(after.checkpoint.currentHandoff, request.reference)
-        assert.equal((await events(opened)).length, emitted, 'no event')
-        const listed = handoffOf(after, request.reference)
-        assert.deepEqual(listed.resolution, { kind: 'recorded', outcome: prepared(request) })
-        assert.deepEqual(listed.history, { kind: 'pending' }, 'Rh does not publish')
-        assert.deepEqual(listed.custody, {
-          root: record.operation,
-          chain: [{ operation: record.operation, predecessor: null, state: 'committed' }],
-          committed: record.operation,
-        })
-        assert.deepEqual(await query(opened, record.operation), { kind: 'committed', receipt })
-        await refused(
-          journal.recordHandoff({ ...record, original: excluded(request) }),
-          'conflict',
-          'the root with another payload',
-        )
-        await end(opened, 'end', opened.authority, failedContent('end'))
-        const retained = handoffOf(await load(opened), request.reference)
-        assert.equal(retained.history.kind, 'retained', 'the terminal disposition retains it')
-        const anotherOpened = await fixture.open('rh-after-ended')
-        const unpublished = pendingHandoff(anotherOpened, await load(anotherOpened), 'h3')
-        await ok(
-          anotherOpened.journal.commit(
-            prepareCommit(anotherOpened, await load(anotherOpened), 'p3', unpublished),
-          ),
-          'P',
-        )
-        await end(anotherOpened, 'end', anotherOpened.authority, failedContent('end'))
-        const lateRecord = await ok(
-          anotherOpened.journal.recordHandoff({
-            ...anotherOpened.access,
-            execution: anotherOpened.execution,
-            operation: operation('rh3'),
-            original: { kind: 'recorded', outcome: prepared(unpublished) },
-            custody: null,
-          }),
-          'Rh after ended',
-        )
-        const lateListed = handoffOf(await load(anotherOpened), unpublished.reference)
-        assert.equal(lateListed.history.kind, 'retained')
-        assert.equal(lateListed.custody?.committed, lateRecord.operation)
-      },
-    },
-    {
-      name: 'Rh custody chain: a permanently excluded attempt answers invalid(operation, operation-permanently-excluded) forever, only its one direct successor with the exclusion chain can succeed, and a successor that skips the chain or names an attempt that is not excluded is invalid',
-      run: async () => {
-        const opened = await fixture.open('rh-successor')
-        if (opened.faultNext === undefined) {
-          await uncoveredCase('', 'faultNext control').run()
-          return
-        }
-        const { journal } = opened
-        const request = pendingHandoff(opened, await load(opened), 'h1')
-        await ok(journal.commit(prepareCommit(opened, await load(opened), 'p1', request)), 'P')
-        const original = { kind: 'recorded' as const, outcome: prepared(request) }
-        const root = {
-          ...opened.access,
-          execution: opened.execution,
-          operation: operation('rh-root'),
-          original,
-          custody: null,
-        }
-        const custody = (
-          predecessor: AgentOperationId,
-          priorExcluded: HandoffCustody['priorExcluded'],
-        ): HandoffCustody => ({
-          protocol: 'hand-off-custody-successor/1',
-          custodyRoot: root.operation,
-          rootRequest: evidence(`request/${root.operation}`),
-          factSource: {
-            owner: PROVIDER.owner,
-            adoption: PROVIDER,
-            record: 'record/h1',
-            version: '1',
-          },
-          predecessor: { operation: predecessor, request: evidence(`request/${predecessor}`) },
-          priorExcluded,
-        })
-        const exclusionOf = (
-          excludedOperation: AgentOperationId,
-          predecessor: AgentOperationId | null,
-        ) => ({
-          operation: excludedOperation,
-          method: 'recordHandoff' as const,
-          request: evidence(`request/${excludedOperation}`),
-          predecessor,
-          authority: evidence(`exclusion/${excludedOperation}`),
-          fence: evidence(`fence/${excludedOperation}`),
-        })
-        const successorOf = (
-          name: string,
-          predecessor: AgentOperationId,
-          chain: HandoffCustody['priorExcluded'],
-        ) => ({
-          ...root,
-          operation: operation(name),
-          custody: custody(predecessor, chain),
-        })
-        await refused(
-          journal.recordHandoff(successorOf('rh-early', root.operation, [])),
-          'invalid',
-          'a successor of an attempt that was never excluded',
-        )
-        opened.faultNext('recordHandoff', 'dropped')
-        await refused(journal.recordHandoff(root), 'commit-unknown', 'the dropped root')
-        assert.equal((await query(opened, root.operation)).kind, 'excluded')
-        const before = await load(opened)
-        const fence = await refused(
-          journal.recordHandoff(root),
-          'invalid',
-          'the same attempt after its permanent exclusion',
-        )
-        assert.deepEqual(fence, {
-          kind: 'invalid',
-          field: 'operation',
-          reason: 'operation-permanently-excluded',
-        })
-        assert.deepEqual(await load(opened), before, 'the fence writes nothing')
-        assert.equal((await query(opened, root.operation)).kind, 'excluded', 'query keeps excluded')
-        await refused(
-          journal.recordHandoff(successorOf('rh-skip', root.operation, [])),
-          'invalid',
-          'a successor whose chain omits the excluded predecessor',
-        )
-        const successor = successorOf('rh-2', root.operation, [exclusionOf(root.operation, null)])
-        const receipt = await ok(journal.recordHandoff(successor), 'the one successor')
-        const after = await load(opened)
-        assert.equal(Number(after.revision), Number(before.revision) + 1)
-        assert.deepEqual(handoffOf(after, request.reference).custody, {
-          root: root.operation,
-          chain: [
-            { operation: root.operation, predecessor: null, state: 'excluded' },
-            { operation: successor.operation, predecessor: root.operation, state: 'committed' },
-          ],
-          committed: successor.operation,
-        })
-        assert.deepEqual(await ok(journal.recordHandoff(successor), 'the retry'), receipt)
-        assert.deepEqual(await load(opened), after, 'the retry wrote nothing')
-        await refused(
-          journal.recordHandoff(
-            successorOf('rh-3', root.operation, [exclusionOf(root.operation, null)]),
-          ),
-          'invalid',
-          'a second successor of the same excluded predecessor',
-        )
-        await refused(
-          journal.recordHandoff(
-            successorOf('rh-4', successor.operation, [exclusionOf(root.operation, null)]),
-          ),
-          'invalid',
-          'a successor of a committed attempt',
-        )
-      },
-    },
-    ...finishingCases(fixture),
-    ...openSnapshotCases(fixture),
-    ...replyAdmissionCases(fixture, true),
-  ]
-}
-
-type Opened<P> = AgentJournalCoreOpened<P>
-type Page = Extract<ReplyAdmissionPage, { kind: 'page' }>
-type ReadInput<P> = Parameters<AgentJournal<P>['readReplyAdmissions']>[0]
-type Controls<P> = AgentJournalReplyAdmissionControls<P>
-
-const ORIGIN: ReplyAdmissionFrom = { kind: 'origin' }
-
-function fromPrefix(prefix: ReplyAdmissionPrefix): ReplyAdmissionFrom {
-  return { kind: 'prefix', prefix }
-}
-
-function readInput<P>(
-  opened: Opened<P>,
-  from: ReplyAdmissionFrom,
-  through: DurableEvidence,
-  after: ReplyAdmissionPageCursor | null,
-  limit: number,
-): ReadInput<P> {
-  return { ...opened.access, execution: opened.execution, from, through, after, limit }
-}
-
-async function readOne<P>(opened: Opened<P>, input: ReadInput<P>): Promise<ReplyAdmissionPage> {
-  return ok(opened.journal.readReplyAdmissions(input), 'readReplyAdmissions')
-}
-
-function pageOf(read: ReplyAdmissionPage, what: string): Page {
-  assert.equal(read.kind, 'page', `${what} should be a page, got ${JSON.stringify(read)}`)
-  if (read.kind !== 'page') throw new Error('unreachable')
-  return read
-}
-
-async function readAll<P>(
-  opened: Opened<P>,
-  from: ReplyAdmissionFrom,
-  through: DurableEvidence,
-  limit: number,
-): Promise<Page[]> {
-  const pages: Page[] = []
-  let after: ReplyAdmissionPageCursor | null = null
-  for (let guard = 0; guard < 100_000; guard += 1) {
-    const page = pageOf(
-      await readOne(opened, readInput(opened, from, through, after, limit)),
-      'read',
-    )
-    pages.push(page)
-    if (page.tail.kind === 'complete') return pages
-    after = page.tail.next
-  }
-  throw new assert.AssertionError({ message: 'the range never completed' })
-}
-
-function sequences(pages: readonly Page[]): string[] {
-  return pages.flatMap(page => page.items.map(item => item.sequence))
-}
-
-function range(first: number, last: number): string[] {
-  return Array.from({ length: last - first + 1 }, (_, index) => String(first + index))
-}
-
-function caseName(name: string): string {
-  return name.slice(0, 32).replace(/[^a-z0-9]+/giu, '-')
-}
-
-function plain<P>(
-  name: string,
-  fixture: AgentJournalCoreFixture<P>,
-  run: (opened: Opened<P>) => Promise<void>,
-): ConformanceCase {
-  return { name, run: async () => run(await fixture.open(caseName(name))) }
-}
-
-function controlled<P>(
-  name: string,
-  fixture: AgentJournalCoreFixture<P>,
-  covered: boolean,
-  run: (opened: Opened<P>, controls: Controls<P>) => Promise<void>,
-): ConformanceCase {
-  if (!covered) return uncoveredCase(name, 'replyAdmissions controls')
-  return {
-    name,
-    run: async () => {
-      const opened = await fixture.open(caseName(name))
-      const controls = opened.replyAdmissions
-      if (controls === undefined)
-        throw new assert.AssertionError({
-          message: 'uncovered: the fixture has no replyAdmissions controls',
-        })
-      await run(opened, controls)
-    },
-  }
-}
-
-async function writeRead<P>(
-  opened: Opened<P>,
-  name: string,
-  read: AgentCheckpoint['replyAdmissionRead'],
-) {
-  const snapshot = await load(opened)
-  return opened.journal.commit(
-    commitAt(opened, snapshot, name, opened.authority, {
-      checkpoint: { ...snapshot.checkpoint, position: name, replyAdmissionRead: read },
-    }),
-  )
-}
-
-async function foreignPrefix<P>(
-  controls: Controls<P>,
-  name: string,
-): Promise<ReplyAdmissionPrefix> {
-  const foreign = await controls.foreign(name)
-  await admitReply(foreign, 1)
-  return (await load(foreign)).replyAdmissions.prefix
-}
-
-function replyAdmissionCases<P>(
-  fixture: AgentJournalCoreFixture<P>,
-  covered: boolean,
-): readonly ConformanceCase[] {
-  return [
-    plain(
-      'D5 page 1: from origin the sequences are dense from 1, each fact is its predecessor plus one, and end = start + items',
-      fixture,
-      async opened => {
-        for (let index = 1; index <= 5; index += 1) await admitReply(opened, index)
-        const projection = (await load(opened)).replyAdmissions
-        assert.equal(projection.prefix.sequence, '5')
-        const pages = await readAll(opened, ORIGIN, projection.through, 2)
-        assert.deepEqual(sequences(pages), range(1, 5))
-        assert.equal(pages[0]?.start.sequence, '0', 'the first page of origin starts at zero')
-        for (const page of pages) {
-          assert.equal(
-            BigInt(page.end.sequence),
-            BigInt(page.start.sequence) + BigInt(page.items.length),
-            'end = start + items.length',
-          )
-          page.items.forEach((item, offset) =>
-            assert.equal(BigInt(item.sequence), BigInt(page.start.sequence) + BigInt(offset + 1)),
-          )
-        }
-      },
-    ),
-    plain(
-      'D5 page 2: each item is the original fact of this execution with the evidence of its own original Ja',
-      fixture,
-      async opened => {
-        await admitReply(opened, 1)
-        await admitReply(opened, 2, 'rejected')
-        const snapshot = await load(opened)
-        const [page] = await readAll(opened, ORIGIN, snapshot.replyAdmissions.through, 10)
-        assert.deepEqual(
-          page?.items.map(item => [item.fact.decision, item.fact.call, item.fact.resultVersion]),
-          [
-            ['admitted', 'mcall_reply000000000001', 'v1'],
-            ['rejected', 'mcall_reply000000000002', 'v1'],
-          ],
-        )
-        assert.ok(
-          page?.items[1]?.fact.source.record.startsWith('no/core-reply-2-'),
-          'the own source',
-        )
-        for (const item of page?.items ?? [])
-          assert.ok(item.publication.record.length > 0, 'an item names its original publication')
-        assert.notDeepEqual(page?.items[0]?.publication, page?.items[1]?.publication)
-      },
-    ),
-    plain(
-      'D5 page 3: the end of a page is the start of the next and the end of the range is the projection prefix; an empty range is one complete page with start = end',
-      fixture,
-      async opened => {
-        for (let index = 1; index <= 3; index += 1) await admitReply(opened, index)
-        const projection = (await load(opened)).replyAdmissions
-        const pages = await readAll(opened, ORIGIN, projection.through, 1)
-        for (let at = 1; at < pages.length; at += 1)
-          assert.deepEqual(pages[at]?.start, pages[at - 1]?.end, 'pages continue')
-        assert.deepEqual(pages.at(-1)?.end, projection.prefix)
-        const empty = await readAll(opened, fromPrefix(projection.prefix), projection.through, 5)
-        assert.deepEqual(empty, [
-          {
-            kind: 'page',
-            through: projection.through,
-            start: projection.prefix,
-            end: projection.prefix,
-            items: [],
-            tail: { kind: 'complete' },
-          },
-        ])
-      },
-    ),
-    plain(
-      'D5 page 4: tail is complete exactly at the target prefix; a more tail carries at least one fact, stays below the target and its cursor moves on',
-      fixture,
-      async opened => {
-        for (let index = 1; index <= 4; index += 1) await admitReply(opened, index)
-        const projection = (await load(opened)).replyAdmissions
-        const pages = await readAll(opened, ORIGIN, projection.through, 3)
-        const cursors = new Set<string>()
-        for (const page of pages) {
-          if (page.tail.kind === 'more') {
-            assert.ok(page.items.length >= 1, 'a more page carries a fact')
-            assert.ok(BigInt(page.end.sequence) < BigInt(projection.prefix.sequence))
-            assert.ok(!cursors.has(page.tail.next), 'the cursor moves on')
-            cursors.add(page.tail.next)
-          } else assert.deepEqual(page.end, projection.prefix)
-        }
-        assert.equal(pages.length, 2)
-      },
-    ),
-    controlled(
-      'D5 page 5 and page bounds: a provider bound of 20 under limit 100 answers 20 facts and more; fewer than limit is not completion; an oversized fact gets a page of its own',
-      fixture,
-      covered,
-      async (opened, controls) => {
-        await controls.seed(25)
-        const projection = (await load(opened)).replyAdmissions
-        controls.limitPages({ items: 20, bytes: null })
-        const first = pageOf(
-          await readOne(opened, readInput(opened, ORIGIN, projection.through, null, 100)),
-          'first',
-        )
-        assert.equal(first.items.length, 20)
-        assert.equal(first.tail.kind, 'more', 'fewer than limit is not completion')
-        controls.limitPages({ items: null, bytes: 1 })
-        const single = await readAll(opened, ORIGIN, projection.through, 100)
-        assert.equal(single.length, 25, 'every oversized fact has a page of its own')
-        assert.ok(single.every(page => page.items.length === 1))
-        controls.limitPages({ items: null, bytes: null })
-      },
-    ),
-    plain(
-      'D5 fixed range: a fact admitted while the range is read stays out of it; the next load extends the target and a read from the old end reads only the new fact',
-      fixture,
-      async opened => {
-        for (let index = 1; index <= 3; index += 1) await admitReply(opened, index)
-        const fixed = (await load(opened)).replyAdmissions
-        const first = pageOf(
-          await readOne(opened, readInput(opened, ORIGIN, fixed.through, null, 2)),
-          'first',
-        )
-        await admitReply(opened, 4)
-        assert.equal(first.tail.kind, 'more')
-        if (first.tail.kind !== 'more') return
-        const rest = pageOf(
-          await readOne(opened, readInput(opened, ORIGIN, fixed.through, first.tail.next, 10)),
-          'rest',
-        )
-        assert.deepEqual(
-          rest.items.map(item => item.sequence),
-          ['3'],
-        )
-        assert.deepEqual(rest.end, fixed.prefix, 'the target stays the fixed one')
-        assert.equal(rest.tail.kind, 'complete')
-        const next = (await load(opened)).replyAdmissions
-        assert.equal(next.prefix.sequence, '4')
-        assert.deepEqual(sequences(await readAll(opened, fromPrefix(rest.end), next.through, 10)), [
-          '4',
-        ])
-      },
-    ),
-    plain('D5 repeat: the same request answers the same facts and range', fixture, async opened => {
-      for (let index = 1; index <= 3; index += 1) await admitReply(opened, index)
-      const projection = (await load(opened)).replyAdmissions
-      const input = readInput(opened, ORIGIN, projection.through, null, 2)
-      assert.deepEqual(await readOne(opened, input), await readOne(opened, input))
-    }),
-    controlled(
-      'D5 cursor binding: a cursor of another range, another lower bound, another execution, another tenant or cut down to a sequence is refused',
-      fixture,
-      covered,
-      async (opened, controls) => {
-        for (let index = 1; index <= 4; index += 1) await admitReply(opened, index)
-        const early = (await load(opened)).replyAdmissions
-        await admitReply(opened, 5)
-        const later = (await load(opened)).replyAdmissions
-        const first = pageOf(
-          await readOne(opened, readInput(opened, ORIGIN, early.through, null, 1)),
-          'first',
-        )
-        assert.equal(first.tail.kind, 'more')
-        if (first.tail.kind !== 'more') return
-        const cursor = first.tail.next
-        assert.ok(
-          'ok' in
-            (await opened.journal.readReplyAdmissions(
-              readInput(opened, ORIGIN, early.through, cursor, 1),
-            )),
-          'the cursor of the range itself continues',
-        )
-        await refused(
-          opened.journal.readReplyAdmissions(readInput(opened, ORIGIN, later.through, cursor, 1)),
-          'invalid',
-          'a cursor of another through',
-        )
-        const second = pageOf(
-          await readOne(opened, readInput(opened, ORIGIN, early.through, cursor, 1)),
-          'second',
-        )
-        assert.equal(second.tail.kind, 'more')
-        if (second.tail.kind !== 'more') return
-        await refused(
-          opened.journal.readReplyAdmissions(
-            readInput(opened, fromPrefix(first.end), early.through, second.tail.next, 1),
-          ),
-          'invalid',
-          'a cursor inside the range of another lower bound',
-        )
-        const sibling = await controls.sibling('cursor-sibling')
-        for (let index = 1; index <= 4; index += 1) await admitReply(sibling, index)
-        const siblingRange = (await load(sibling)).replyAdmissions
-        await refused(
-          sibling.journal.readReplyAdmissions(
-            readInput(sibling, ORIGIN, siblingRange.through, cursor, 1),
-          ),
-          'invalid',
-          'a cursor of another execution of the same tenant',
-        )
-        await refused(
-          opened.journal.readReplyAdmissions(
-            readInput(
-              opened,
-              ORIGIN,
-              early.through,
-              identity(decodeReplyAdmissionPageCursor(first.end.sequence), 'cursor'),
-              1,
-            ),
-          ),
-          'invalid',
-          'a cursor cut down to a sequence',
-        )
-        const foreign = await controls.foreign('cursor-foreign')
-        for (let index = 1; index <= 4; index += 1) await admitReply(foreign, index)
-        const foreignRange = (await load(foreign)).replyAdmissions
-        await refused(
-          foreign.journal.readReplyAdmissions(
-            readInput(foreign, ORIGIN, foreignRange.through, cursor, 1),
-          ),
-          'denied',
-          'a cursor of another tenant on its own execution',
-        )
-      },
-    ),
-    plain(
-      'D5 identity: a replay of the same call and result version recognizes the original fact without a new sequence or basis; another decision conflicts; another step or action keeps the current answer (R-598 not adopted)',
-      fixture,
-      async opened => {
-        await admitReply(opened, 1)
-        const before = (await load(opened)).replyAdmissions
-        await admitReply(opened, 2, 'admitted', 'mcall_reply000000000001')
-        const replayed = (await load(opened)).replyAdmissions
-        assert.deepEqual(replayed.prefix, before.prefix, 'no new sequence and no new basis')
-        const snapshot = await load(opened)
-        const request = replyRequest(opened, snapshot, 3, 'mcall_reply000000000001')
-        await ok(opened.journal.commit(prepareCommit(opened, snapshot, 'p-flip', request)), 'P')
-        const flip = outcomeOf(request, {
-          kind: 'rejected',
-          reason: 'flip',
-          evidence: evidence('flip'),
-        })
-        await refused(
-          opened.journal.commit(resolveCommit(opened, await load(opened), 'ja-flip', flip)),
-          'conflict',
-          'the same key with another decision',
-        )
-        assert.equal((await load(opened)).replyAdmissions.prefix.sequence, '1')
-      },
-    ),
-    controlled(
-      'D5 identity across executions: the same call text in another execution of the tenant is its own fact',
-      fixture,
-      covered,
-      async (opened, controls) => {
-        await admitReply(opened, 1)
-        const sibling = await controls.sibling('identity-sibling')
-        await admitReply(sibling, 1)
-        const theirs = (await load(sibling)).replyAdmissions.prefix
-        assert.equal(theirs.sequence, '1')
-        assert.notDeepEqual(theirs.basis, (await load(opened)).replyAdmissions.prefix.basis)
-      },
-    ),
-    plain(
-      'D5 atomic Ja: a dropped Ja leaves no fact, prefix or projection change; the applied one establishes all of them with the continuation',
-      fixture,
-      async opened => {
-        const faultNext = opened.faultNext
-        assert.ok(faultNext !== undefined, 'the atomic Ja case needs faultNext')
-        const snapshot = await load(opened)
-        const request = replyRequest(opened, snapshot, 1)
-        await ok(opened.journal.commit(prepareCommit(opened, snapshot, 'p-drop', request)), 'P')
-        const before = await load(opened)
-        faultNext('commit', 'dropped')
-        await refused(
-          opened.journal.commit(resolveCommit(opened, before, 'ja-drop', prepared(request))),
-          'commit-unknown',
-          'the dropped Ja',
-        )
-        const after = await load(opened)
-        assert.deepEqual(after.replyAdmissions, before.replyAdmissions, 'no fact, prefix or count')
-        assert.deepEqual(after.checkpoint.currentHandoff, request.reference, 'no continuation')
-        await ok(
-          opened.journal.commit(resolveCommit(opened, after, 'ja-again', prepared(request))),
-          'Ja',
-        )
-        const applied = await load(opened)
-        assert.equal(applied.replyAdmissions.prefix.sequence, '1')
-        assert.equal(applied.checkpoint.currentHandoff, null)
-        assert.deepEqual(
-          sequences(await readAll(opened, ORIGIN, applied.replyAdmissions.through, 10)),
-          ['1'],
-        )
-      },
-    ),
-    controlled(
-      'D5 gap missing-fact: a missing fact inside the range is a gap; the verified pages stop before it and the range never completes',
-      fixture,
-      covered,
-      async (opened, controls) => {
-        await controls.seed(3)
-        const projection = (await load(opened)).replyAdmissions
-        await controls.damage({ kind: 'missing-fact', sequence: 2 })
-        const verified: string[] = []
-        let read = await readOne(opened, readInput(opened, ORIGIN, projection.through, null, 10))
-        for (let guard = 0; guard < 10 && read.kind === 'page'; guard += 1) {
-          verified.push(...read.items.map(item => item.sequence))
-          assert.equal(read.tail.kind, 'more', 'a range with a missing fact never completes')
-          if (read.tail.kind !== 'more') break
-          read = await readOne(
-            opened,
-            readInput(opened, ORIGIN, projection.through, read.tail.next, 10),
-          )
-        }
-        assert.equal(read.kind === 'gap' && read.reason, 'missing-fact')
-        assert.deepEqual(verified, ['1'], 'only the fact before the gap is verified')
-      },
-    ),
-    controlled(
-      'D5 gap retention: a lower bound before the retained facts is a gap, never a read from the retained start',
-      fixture,
-      covered,
-      async (opened, controls) => {
-        await controls.seed(6)
-        const projection = (await load(opened)).replyAdmissions
-        const [first] = await readAll(opened, ORIGIN, projection.through, 2)
-        assert.ok(first !== undefined)
-        await controls.damage({ kind: 'retention', from: 4 })
-        const read = await readOne(
-          opened,
-          readInput(opened, fromPrefix(first.end), projection.through, null, 10),
-        )
-        assert.equal(read.kind === 'gap' && read.reason, 'retention')
-      },
-    ),
-    controlled(
-      'D5 gap missing-basis: a lawful prefix whose basis the Journal lost is a gap, neither invalid nor an empty history',
-      fixture,
-      covered,
-      async (opened, controls) => {
-        await controls.seed(4)
-        const projection = (await load(opened)).replyAdmissions
-        const [first] = await readAll(opened, ORIGIN, projection.through, 2)
-        assert.ok(first !== undefined)
-        await controls.damage({ kind: 'missing-basis', sequence: Number(first.end.sequence) })
-        const read = await readOne(
-          opened,
-          readInput(opened, fromPrefix(first.end), projection.through, null, 10),
-        )
-        assert.equal(read.kind === 'gap' && read.reason, 'missing-basis')
-      },
-    ),
-    controlled(
-      'D5 gap range-unavailable: a through that no longer resolves is a gap; a new load gives a new range from the same prefix',
-      fixture,
-      covered,
-      async (opened, controls) => {
-        await controls.seed(2)
-        const old = (await load(opened)).replyAdmissions
-        await controls.seed(2)
-        await controls.damage({ kind: 'range-unavailable', below: 3 })
-        const read = await readOne(
-          opened,
-          readInput(opened, fromPrefix(old.prefix), old.through, null, 10),
-        )
-        assert.equal(read.kind === 'gap' && read.reason, 'range-unavailable')
-        const fresh = (await load(opened)).replyAdmissions
-        assert.deepEqual(
-          sequences(await readAll(opened, fromPrefix(old.prefix), fresh.through, 10)),
-          ['3', '4'],
-        )
-      },
-    ),
-    controlled(
-      'D5 lower bound classification: a prefix of another tenant is denied, a prefix of another execution of the tenant is invalid',
-      fixture,
-      covered,
-      async (opened, controls) => {
-        await admitReply(opened, 1)
-        const projection = (await load(opened)).replyAdmissions
-        const sibling = await controls.sibling('bound-sibling')
-        await admitReply(sibling, 1)
-        const theirs = (await load(sibling)).replyAdmissions.prefix
-        await refused(
-          opened.journal.readReplyAdmissions(
-            readInput(opened, fromPrefix(theirs), projection.through, null, 10),
-          ),
-          'invalid',
-          'a prefix of another execution',
-        )
-        await refused(
-          opened.journal.readReplyAdmissions(
-            readInput(
-              opened,
-              fromPrefix(await foreignPrefix(controls, 'bound-foreign')),
-              projection.through,
-              null,
-              10,
-            ),
-          ),
-          'denied',
-          'a prefix of another tenant',
-        )
-      },
-    ),
-    controlled(
-      'D5 commit-time check 1: a read position whose basis belongs to another execution of the tenant is invalid at checkpoint.replyAdmissionRead, to another tenant denied',
-      fixture,
-      covered,
-      async (opened, controls) => {
-        await admitReply(opened, 1)
-        const sibling = await controls.sibling('check-sibling')
-        await admitReply(sibling, 1)
-        const theirs = (await load(sibling)).replyAdmissions.prefix
-        const before = await load(opened)
-        const other = await refused(
-          writeRead(opened, 'other-execution', { kind: 'verified', prefix: theirs }),
-          'invalid',
-          'another execution',
-        )
-        assert.equal(other.kind === 'invalid' && other.field, 'checkpoint.replyAdmissionRead')
-        await refused(
-          writeRead(opened, 'other-tenant', {
-            kind: 'verified',
-            prefix: await foreignPrefix(controls, 'check-foreign'),
-          }),
-          'denied',
-          'another tenant',
-        )
-        assert.equal((await load(opened)).revision, before.revision, 'nothing was written')
-      },
-    ),
-    plain(
-      'D5 commit-time check 3: a verified position of this execution is saved; one that goes back or back to unverified is invalid, and one whose sequence its basis does not name is invalid',
-      fixture,
-      async opened => {
-        for (let index = 1; index <= 3; index += 1) await admitReply(opened, index)
-        const projection = (await load(opened)).replyAdmissions
-        const pages = await readAll(opened, ORIGIN, projection.through, 1)
-        const second = pages[1]?.end
-        assert.ok(second !== undefined)
-        await ok(
-          writeRead(opened, 'save-3', { kind: 'verified', prefix: projection.prefix }),
-          'save 3',
-        )
-        assert.deepEqual((await load(opened)).checkpoint.replyAdmissionRead, {
-          kind: 'verified',
-          prefix: projection.prefix,
-        })
-        const back = await refused(
-          writeRead(opened, 'back-2', { kind: 'verified', prefix: second }),
-          'invalid',
-          'a position that goes back',
-        )
-        assert.equal(back.kind === 'invalid' && back.field, 'checkpoint.replyAdmissionRead')
-        await refused(
-          writeRead(opened, 'unverified', { kind: 'unverified' }),
-          'invalid',
-          'back to unverified',
-        )
-        await refused(
-          writeRead(opened, 'forged', {
-            kind: 'verified',
-            prefix: {
-              sequence: identity(decodeReplyAdmissionSequence('9'), '9'),
-              basis: projection.prefix.basis,
-            },
-          }),
-          'invalid',
-          'a sequence its basis does not name',
-        )
-      },
-    ),
-    controlled(
-      'D5 commit-time check: a lawful basis whose material the Journal lost answers unavailable with missing-basis and writes nothing',
-      fixture,
-      covered,
-      async (opened, controls) => {
-        await controls.seed(3)
-        const snapshot = await load(opened)
-        await controls.damage({ kind: 'missing-basis', sequence: 3 })
-        const lost = await refused(
-          writeRead(opened, 'lost', { kind: 'verified', prefix: snapshot.replyAdmissions.prefix }),
-          'unavailable',
-          'a lost basis',
-        )
-        assert.ok(lost.kind === 'unavailable' && lost.diagnostic.includes('missing-basis'))
-        assert.equal((await load(opened)).revision, snapshot.revision, 'nothing was written')
-      },
-    ),
-    controlled(
-      'D5 rule change: a converted rule rebuilds the projection with the same counts; without a conversion load is unavailable; the read from the verified prefix does not change',
-      fixture,
-      covered,
-      async (opened, controls) => {
-        await admitReply(opened, 1, 'rejected')
-        await admitReply(opened, 2, 'rejected')
-        const before = (await load(opened)).replyAdmissions
-        const rule: Adoption = {
-          owner: 'suite',
-          name: 'rule',
-          revision: '2',
-          digest: 'suite:rule/2',
-        }
-        await controls.changeRule(rule, 'rebuild')
-        const rebuilt = (await load(opened)).replyAdmissions
-        assert.deepEqual(rebuilt.rule, rule)
-        assert.equal(rebuilt.consecutiveDenials, '2')
-        assert.equal(rebuilt.totalDenials, '2')
-        assert.deepEqual(rebuilt.prefix, before.prefix, 'the prefix does not depend on the rule')
-        await controls.changeRule({ ...rule, revision: '3', digest: 'suite:rule/3' }, 'none')
-        await refused(
-          opened.journal.load({ ...opened.access, execution: opened.execution }),
-          'unavailable',
-          'a rule change without a conversion',
-        )
-        assert.deepEqual(
-          sequences(await readAll(opened, fromPrefix(before.prefix), rebuilt.through, 10)),
-          [],
-          'the verified prefix still bounds the read',
-        )
-      },
-    ),
-    controlled(
-      'D5 read qualification: each page, a read from a verified prefix and the query of an old Ja check the current qualification; after it is given back the read goes on from the same prefix and nothing was undone',
-      fixture,
-      covered,
-      async (opened, controls) => {
-        const receipt = await admitReply(opened, 1)
-        await admitReply(opened, 2)
-        const projection = (await load(opened)).replyAdmissions
-        const first = pageOf(
-          await readOne(opened, readInput(opened, ORIGIN, projection.through, null, 1)),
-          'first',
-        )
-        assert.equal(first.tail.kind, 'more')
-        if (first.tail.kind !== 'more') return
-        controls.readable(false)
-        await refused(
-          opened.journal.readReplyAdmissions(
-            readInput(opened, ORIGIN, projection.through, first.tail.next, 1),
-          ),
-          'denied',
-          'the second page without qualification',
-        )
-        await refused(
-          opened.journal.readReplyAdmissions(
-            readInput(opened, fromPrefix(first.end), projection.through, null, 1),
-          ),
-          'denied',
-          'a read from a verified prefix without qualification',
-        )
-        await refused(
-          opened.journal.query({
-            ...opened.access,
-            execution: opened.execution,
-            operation: receipt.operation,
-          }),
-          'denied',
-          'the query of an old Ja without qualification',
-        )
-        controls.readable(true)
-        const rest = await readAll(opened, fromPrefix(first.end), projection.through, 10)
-        assert.deepEqual(sequences(rest), ['2'])
-        assert.equal((await load(opened)).replyAdmissions.prefix.sequence, '2')
-      },
-    ),
-    controlled(
-      'D5 complexity: at 100 and 10000 facts a read of 0, 1 and L+1 new facts scans, decodes and folds the same, its pages depend only on the new facts, and checkpoint writes equal the ordinary commits',
-      fixture,
-      covered,
-      async (_opened, controls) => {
-        const limit = 10
-        const measure = async (scale: number) => {
-          const subject = await controls.sibling(`scale-${scale}`)
-          const own = subject.replyAdmissions
-          assert.ok(own !== undefined, 'a sibling has its controls')
-          await own.seed(scale)
-          const rows: Record<string, number>[] = []
-          for (const delta of [0, 1, limit + 1]) {
-            const verified = (await load(subject)).replyAdmissions.prefix
-            if (delta > 0) await own.seed(delta)
-            const before = own.statistics()
-            const snapshot = await load(subject)
-            const pages = await readAll(
-              subject,
-              fromPrefix(verified),
-              snapshot.replyAdmissions.through,
-              limit,
-            )
-            await ok(
-              subject.journal.commit(
-                commitAt(subject, snapshot, `ordinary-${scale}-${delta}`, subject.authority, {
-                  checkpoint: {
-                    ...snapshot.checkpoint,
-                    position: `I0-${delta}`,
-                    replyAdmissionRead: { kind: 'verified', prefix: pages.at(-1)?.end ?? verified },
-                  },
-                }),
-              ),
-              'ordinary commit',
-            )
-            const after = own.statistics()
-            rows.push({
-              delta,
-              scanned: after.scanned - before.scanned,
-              decoded: after.decoded - before.decoded,
-              pages: after.pages - before.pages,
-              folds: after.folds - before.folds,
-              loads: after.loads - before.loads,
-              checkpointWrites: after.checkpointWrites - before.checkpointWrites,
-            })
-          }
-          return rows
-        }
-        const small = await measure(100)
-        const large = await measure(10_000)
-        assert.deepEqual(large, small, 'the work of a read does not grow with the history')
-        for (const row of small) {
-          const delta = row['delta'] ?? 0
-          assert.equal(row['decoded'], delta, 'only the new facts are decoded')
-          assert.equal(row['scanned'], delta, 'only the new facts are scanned')
-          assert.equal(row['folds'], 0, 'a load folds nothing')
-          assert.equal(row['loads'], 1)
-          assert.equal(row['checkpointWrites'], 1, 'one ordinary commit, one checkpoint write')
-          assert.equal(row['pages'], Math.max(1, Math.ceil(delta / limit)))
-        }
-      },
-    ),
+    ...loopRecordCases(fixture),
   ]
 }

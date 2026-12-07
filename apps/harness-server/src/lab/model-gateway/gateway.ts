@@ -17,13 +17,22 @@ export type GatewayAnswer = Readonly<{
   status: number
   contentType: string
   body: string
+  headers?: Readonly<Record<string, string>>
   rest?: Readonly<{ after: Promise<void>; body: string }>
 }>
 
 // A script answers in chat-completions terms whatever interface the request was sent on.
 // `body` is the chat request equal to the one sent, `rawBody` the bytes as sent, `path` the path of the request line.
 export type GatewayScript = (
-  request: Readonly<{ index: number; body: string; rawBody: string; path: string }>,
+  request: Readonly<{
+    index: number
+    method: string
+    origin: string
+    body: string
+    rawBody: string
+    path: string
+    answeredMs?: number
+  }>,
 ) => GatewayAnswer | Promise<GatewayAnswer>
 /** Where a request goes instead of to the script, as it came: null when the script answers it. */
 export type GatewayRoute = (request: Parameters<GatewayScript>[0]) => string | null
@@ -45,6 +54,9 @@ async function passOn(
   if (answered.body !== null) for await (const chunk of answered.body) response.write(chunk)
   response.end()
 }
+
+const now = (): number =>
+  /* wall-clock: operation-timing -- what the gateway itself spends answering a request, for the readings of the lab */ performance.now()
 
 const refusal: GatewayScript = () => ({
   status: 400,
@@ -99,6 +111,7 @@ export async function startModelGateway(
   const { keyPath, certPath } = certificate(directory)
   const cert = readFileSync(certPath, 'utf8')
   let count = 0
+  let answeredMs = 0
   const authorizations: (string | null)[] = []
   const server = createServer({ key: readFileSync(keyPath), cert }, (request, response) => {
     const index = count
@@ -108,12 +121,21 @@ export async function startModelGateway(
     const chunks: Buffer[] = []
     request.on('data', (chunk: Buffer) => chunks.push(chunk))
     request.on('end', () => {
+      const began = now()
       void Promise.resolve()
         .then(async () => {
           const rawBody = Buffer.concat(chunks).toString('utf8')
           const spoken = interfacePath(path, rawBody)
           const body = chatRequestOf(spoken, rawBody)
-          const asked = { index, body, rawBody, path }
+          const asked = {
+            index,
+            method: request.method ?? 'GET',
+            origin: `https://${request.headers.host ?? '127.0.0.1'}`,
+            body,
+            rawBody,
+            path,
+            answeredMs,
+          }
           const to = route(asked)
           if (to === null) return renderReply(spoken, await answer(asked))
           await passOn(to, request.headers, rawBody, response)
@@ -121,13 +143,18 @@ export async function startModelGateway(
         })
         .then(reply => {
           if (reply === null) return
-          response.writeHead(reply.status, { 'content-type': reply.contentType })
+          response.writeHead(reply.status, {
+            'content-type': reply.contentType,
+            ...reply.headers,
+          })
           if (reply.rest === undefined) {
             response.end(reply.body)
+            answeredMs += now() - began
             return
           }
           const rest = reply.rest
           response.write(reply.body)
+          answeredMs += now() - began
           void rest.after.then(
             () => response.end(rest.body),
             () => response.end(rest.body),
@@ -144,22 +171,24 @@ export async function startModelGateway(
     server.listen(0, '127.0.0.1', () => resolve())
   })
   const { port } = server.address() as AddressInfo
-  let restore: string[] | undefined
+  let trusted = false
   return {
     url: `https://127.0.0.1:${String(port)}${GATEWAY_PATH}`,
     certPath,
     requests: () => count,
     authorizations: () => [...authorizations],
+    // Each gateway adds and takes back its own certificate only: another gateway of the process may trust its own.
     trustInProcess: () => {
-      if (restore !== undefined) return
-      restore = getCACertificates('default')
-      setDefaultCACertificates([...restore, cert])
+      if (trusted) return
+      trusted = true
+      setDefaultCACertificates([...getCACertificates('default'), cert])
     },
     close: async () => {
       server.closeAllConnections()
       await new Promise<void>(resolve => server.close(() => resolve()))
-      if (restore !== undefined) setDefaultCACertificates(restore)
-      restore = undefined
+      if (trusted)
+        setDefaultCACertificates(getCACertificates('default').filter(each => each !== cert))
+      trusted = false
       rmSync(directory, { recursive: true, force: true })
     },
   }

@@ -11,22 +11,19 @@ import { runCompactionCommand } from './compaction-command.ts'
 import { writePermissionCurrent } from './permission-current.ts'
 import { writeCompactionIndex } from './compaction-index.ts'
 import { callsLeft, lentTo, writeCallsLeft, type CallsLeft } from './call-left.ts'
+import { callsBefore, carriedOf, workOf } from './work-carried.ts'
 import { pendingReasons } from './pending-reasons.ts'
 import { readSessionBasis } from './session-basis.ts'
 import { SESSION_COMMIT_PROTOCOL, type SessionCommitBasis } from '../commit-basis.ts'
 import type { SessionPermissionChangeBasis } from '@omne-harness/session-contract'
 import {
   commandDigest,
-  controlAnswer,
   sessionIntakeLimits,
   type SessionIntakeLimits,
   childRecorded,
-  consumptionIdOf,
   decide,
   judgeIdle,
   reduce,
-  advanceAnswerOf,
-  startAnswerOf,
   type CommitReceipt,
   type GuardCommand,
   type HistoryEntry,
@@ -46,12 +43,12 @@ import { decodeValue, encodeValue, plainOf } from '../codec.ts'
 import { runChecks } from './check.ts'
 import { maintainResidents } from './resident-index.ts'
 import { commandReads, journalOf } from './command-reads.ts'
+import { resultOf } from './results.ts'
 import { judgeEntries, type EntriesBatch } from './entries.ts'
 import { admittedInputs, writeInputs } from './input-rows.ts'
 import { LogGap, readHistory, type HistoryBasis, type SessionHistory } from './history-index.ts'
 import { commandBasis, commandHistory } from './command-history.ts'
 import { judgeLog, readCoveringHead, type CoveringSnapshot, type LogBatch } from './log.ts'
-import type { SessionWorkReply } from '../participants.ts'
 import { writeSessionList } from './session-list.ts'
 import { assemble, deepFreeze, writeState, type StoredState } from './state-rows.ts'
 import {
@@ -61,7 +58,6 @@ import {
   definiteBasis,
   oneRow,
   packed,
-  readVersion,
   refusingMalformedEntries,
   text,
   type Row,
@@ -157,6 +153,7 @@ const participated = (
   recovered: boolean,
   work?: JsonValue,
   batch?: JsonValue,
+  carried?: string,
 ): ParticipantReply => ({
   kind: 'participated',
   response: {
@@ -165,94 +162,13 @@ const participated = (
     ...(work === undefined ? {} : { work }),
     ...(batch === undefined ? {} : { batch }),
   },
+  ...(carried === undefined ? {} : { carried }),
 })
-
-export const WORK_BASIS_BYTES = 16 * 1024
-
-function workOf(
-  port: ParticipantPort,
-  input: Readonly<{
-    tenant: string
-    session: string
-    revision: string
-    bytes: number
-    entries: readonly HistoryEntry[]
-    decided: HistoryBasis | 'none'
-  }>,
-): SessionWorkReply {
-  const { tenant, session, revision, bytes, entries, decided } = input
-  const work: SessionWorkReply = {
-    tail: revision,
-    // Read after this transaction moved the journal row to revision.
-    published: readVersion(port, { tenant, session })?.published ?? '0',
-    bytes,
-    first: (entries[0] as HistoryEntry).id,
-    last: (entries[entries.length - 1] as HistoryEntry).id,
-    indexed: decided !== 'none',
-  }
-  if (decided === 'none') return work
-  const encoded = encodeValue(decided)
-  return JSON.stringify(encoded).length > WORK_BASIS_BYTES ? work : { ...work, basis: encoded }
-}
 
 const stopped = (failure: SessionFailure): ParticipantReply => ({
   kind: 'conflict',
   basis: { failure: encodeValue(failure) },
 })
-
-export function resultOf(
-  command: SessionCommand,
-  snapshot: WorkSnapshot,
-  receipt: CommitReceipt,
-): unknown {
-  switch (command.kind) {
-    case 'addTodo':
-    case 'removeTodo':
-    case 'markTodoComplete': {
-      const item = snapshot.todos?.find(todo =>
-        command.kind === 'addTodo'
-          ? todo.createdAt === receipt.revision
-          : todo.id === command.input.item,
-      )
-      return item === undefined ? null : { receipt, item }
-    }
-    case 'create':
-      return { receipt, state: snapshot }
-    case 'startRun':
-      return startAnswerOf(command, snapshot, receipt)
-    case 'claim':
-    case 'reload':
-      return advanceAnswerOf(command, snapshot, receipt)
-    case 'finishRun': {
-      if (snapshot.run.kind !== 'terminal')
-        throw new Error('finishRun committed without a terminal')
-      return { receipt, terminal: snapshot.run.terminal }
-    }
-    case 'preserveResult':
-    case 'completeConsumption':
-    case 'completeExternalConsumption':
-      return receipt.source
-    case 'bindExternalCall':
-      return { receipt, consumption: consumptionIdOf(command.input.binding) }
-    case 'control':
-    case 'interrupt':
-      return { receipt, ...controlAnswer(snapshot, command) }
-    case 'cancelRun':
-    case 'stopCall': {
-      const progress = snapshot.controls.find(item => item.operation === command.input.operation)
-      if (progress === undefined) return null
-      return {
-        operation: receipt.operation,
-        source: receipt.source,
-        answer: { kind: 'requested', progress },
-      }
-    }
-    case 'considerAutoArchive':
-      return { result: 'archived', receipt }
-    default:
-      return receipt
-  }
-}
 
 function autoArchiveResult(snapshot: WorkSnapshot): string {
   const observation = snapshot.idle?.observation
@@ -580,9 +496,8 @@ type CommandBatch = Readonly<{
   prepared: WorkSnapshot | null
   history: SessionHistory | null
   basis: HistoryBasis | null
-  entries: Extract<Decision, { kind: 'entries' }>['entries']
-  admitted?: Extract<Decision, { kind: 'entries' }>['admitted']
-}>
+}> &
+  Pick<Extract<Decision, { kind: 'entries' }>, 'entries' | 'admitted' | 'withdrawal'>
 
 function publishCommand(
   port: ParticipantPort,
@@ -593,14 +508,16 @@ function publishCommand(
   const { command, evidence } = received
   const { tenant, session, operation, journal, previous } = start
   const { tail, seq, revision, entries } = positioned(port, start, batch.entries, command)
+  const left = callsLeft(port, { tenant, session })
   const reduced = reduce(
     batch.prepared,
     { revision, entries } as never,
     batch.history === null ? undefined : batch.history.reads,
-    callsLeft(port, { tenant, session }),
+    left,
   )
   if (reduced.kind === 'quarantined')
     return definite('quarantined', `reduce quarantined: ${reduced.diagnostic}`)
+  const calls = callsBefore(batch.prepared, { revision, entries }, left)
   const { historyIndex: _index, ...snapshot } = reduced.snapshot
   const receipt = batchReceipt({ tenant, session, operation, seq, revision, entries })
 
@@ -622,7 +539,7 @@ function publishCommand(
   const granted = recordAttemptGrants(port, { tenant, session, entries, receipt })
   if (granted !== null) return granted
   writeInputs(port, { tenant, session }, admittedInputs(command, batch.admitted))
-  const result = resultOf(command, withIndex(port, command, snapshot), receipt)
+  const result = resultOf(command, withIndex(port, command, snapshot), receipt, batch)
   if (result === null)
     return {
       kind: 'failed',
@@ -644,15 +561,12 @@ function publishCommand(
   const work =
     batch.history === null || batch.basis === null
       ? undefined
-      : workOf(port, {
-          tenant,
-          session,
-          revision,
-          bytes,
-          entries,
-          decided: batch.basis,
-        })
-  const settled = participated(result, false, work, committed)
+      : workOf(port, { tenant, session, revision, bytes, entries, decided: batch.basis })
+  const carried =
+    batch.history === null || batch.basis === null
+      ? undefined
+      : carriedOf({ entries, basis: batch.history, calls })
+  const settled = participated(result, false, work, committed, carried)
   return withChildRecord(port, received, tenant, settled)
 }
 
@@ -786,17 +700,26 @@ function publishSameLog(
   })
   if (moved !== null) return moved
   const decided = 'decision' in batch ? batch.decision : 'none'
+  const carried =
+    batch.calls === undefined
+      ? undefined
+      : carriedOf({
+          entries,
+          basis: 'history' in batch && batch.history !== undefined ? batch.history : null,
+          calls: batch.calls,
+        })
   return participated(
     batch.answer,
     false,
     workOf(port, { tenant, session, revision, bytes, entries, decided }),
     committed,
+    carried,
   )
 }
 
 function withDigest(reply: ParticipantReply, digest: string, extra: object = {}): ParticipantReply {
   return reply.kind === 'participated'
-    ? { kind: 'participated', response: { ...(reply.response as object), ...extra, digest } }
+    ? { ...reply, response: { ...(reply.response as object), ...extra, digest } }
     : reply
 }
 
@@ -954,10 +877,7 @@ function runCommandFacts(
       : undefined
   const reply = runCommand({ command, guards, evidence, at }, port, intakeLimits, permissionChange)
   return reply.kind === 'participated'
-    ? {
-        kind: 'participated',
-        response: { ...(reply.response as object), digest: commandDigest(command) },
-      }
+    ? { ...reply, response: { ...(reply.response as object), digest: commandDigest(command) } }
     : reply
 }
 

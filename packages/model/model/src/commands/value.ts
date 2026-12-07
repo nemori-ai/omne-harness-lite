@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { digestText, type DigestPiece, type DigestState } from '@omne-harness/prefix-digest'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   decodeModelOperationId,
@@ -42,24 +43,96 @@ function canonicalArray(value: readonly unknown[]): string {
   }
   return `[${entries.join(',')}]`
 }
+function member(value: object, key: string): string {
+  const descriptor = Object.getOwnPropertyDescriptor(value, key) ?? {}
+  if (!('value' in descriptor)) throw new TypeError('Model values must be data')
+  return `${JSON.stringify(key)}:${canonical(descriptor.value)}`
+}
+
+const COMMA: DigestPiece = Object.freeze({ key: Object.freeze({}), text: () => ',' })
+
+type Split = Readonly<{ head: string; pieces: readonly DigestPiece[]; tail: string; first: object }>
+const splits = new WeakMap<object, Split>()
+
+function splitOf(request: object): Split | null {
+  const known = splits.get(request)
+  if (known !== undefined) return known
+  const messages: unknown = Object.hasOwn(request, 'messages')
+    ? Reflect.get(request, 'messages')
+    : undefined
+  if (!Array.isArray(messages)) return null
+  const judged: readonly object[] = messages
+  const [first] = judged
+  if (first === undefined) return null
+  const keys = Object.keys(request).sort()
+  const at = keys.indexOf('messages')
+  const made: Split = {
+    head: `{${keys
+      .slice(0, at)
+      .map(key => `${member(request, key)},`)
+      .join('')}"messages":[`,
+    pieces: judged.flatMap((message, index): DigestPiece[] => {
+      const piece = { key: message, text: () => canonical(message) }
+      return index === 0 ? [piece] : [COMMA, piece]
+    }),
+    tail: `]${keys
+      .slice(at + 1)
+      .map(key => `,${member(request, key)}`)
+      .join('')}}`,
+    first,
+  }
+  splits.set(request, made)
+  return made
+}
+
 const judgedTexts = new WeakMap<object, string>()
 function canonicalObject(value: object): string {
   const known = judgedTexts.get(value)
   if (known !== undefined) return known
-  const text = `{${Object.keys(value)
-    .sort()
-    .map(key => {
-      const descriptor = Object.getOwnPropertyDescriptor(value, key)
-      if (descriptor === undefined || !('value' in descriptor))
-        throw new TypeError('Model values must be data')
-      return `${JSON.stringify(key)}:${canonical(descriptor.value)}`
-    })
-    .join(',')}}`
+  const split = isJudgedModelRequest(value) ? splitOf(value) : null
+  const text =
+    split === null
+      ? `{${Object.keys(value)
+          .sort()
+          .map(key => member(value, key))
+          .join(',')}}`
+      : `${split.head}${split.pieces.map(piece => piece.text()).join('')}${split.tail}`
   if (isJudgedModelRequest(value)) judgedTexts.set(value, text)
   return text
 }
+
+const progress = new WeakMap<object, DigestState>()
+
+function splitDigest(split: Split): string {
+  const done = digestText(split, 'hex', progress.get(split.first) ?? null)
+  progress.set(split.first, done.state)
+  return done.digest
+}
+const judgedDigests = new WeakMap<object, string>()
 export function digest(value: unknown): string {
-  return createHash('sha256').update(canonical(value)).digest('hex')
+  if (!isJudgedModelRequest(value))
+    return createHash('sha256').update(canonical(value)).digest('hex')
+  const known = judgedDigests.get(value)
+  if (known !== undefined) return known
+  const split = splitOf(value)
+  const made =
+    split === null
+      ? createHash('sha256').update(canonical(value)).digest('hex')
+      : splitDigest(split)
+  judgedDigests.set(value, made)
+  return made
+}
+export function writeFingerprint(fields: unknown): string {
+  const named =
+    typeof fields === 'object' && fields !== null && !Array.isArray(fields)
+      ? Object.fromEntries(
+          Object.entries(fields).map(([key, value]) => [
+            key,
+            isJudgedModelRequest(value) ? { judged: digest(value) } : value,
+          ]),
+        )
+      : fields
+  return digest({ version: 2, fields: named })
 }
 export function modelRequestDigest(request: FixedModelRequest): string {
   return digest(request)

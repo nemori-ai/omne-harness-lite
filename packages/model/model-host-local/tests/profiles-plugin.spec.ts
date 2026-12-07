@@ -8,8 +8,11 @@ import { officialOpenAiProfiles, OPENAI_RECORDS } from '@omne-harness/pi-ai-open
 import { ANTHROPIC_RECORDS, officialAnthropicProfiles } from '@omne-harness/pi-ai-anthropic'
 import { DEEPSEEK_RECORDS, officialDeepSeekProfiles } from '@omne-harness/pi-ai-deepseek'
 import { GLM_RECORDS, officialGlmProfiles } from '@omne-harness/pi-ai-glm'
+import { GOOGLE_RECORDS, officialGoogleProfiles } from '@omne-harness/pi-ai-google'
 import { officialKimiProfiles, KIMI_RECORDS } from '@omne-harness/pi-ai-kimi'
+import { MINIMAX_RECORDS, officialMiniMaxProfiles } from '@omne-harness/pi-ai-minimax'
 import { officialQwenProfiles, QWEN_RECORDS } from '@omne-harness/pi-ai-qwen'
+import { officialXaiProfiles, XAI_RECORDS } from '@omne-harness/pi-ai-xai'
 import { expect, it } from 'vitest'
 import { serveModelCredential } from '../src/cordis.ts'
 import { ModelProfilesLocalPlugin } from '../src/cordis.ts'
@@ -60,9 +63,32 @@ const ROUTES = [
   ...KIMI_RECORDS,
   ...DEEPSEEK_RECORDS,
   ...GLM_RECORDS,
+  ...MINIMAX_RECORDS,
+  ...GOOGLE_RECORDS,
+  ...XAI_RECORDS,
 ]
   .filter(record => record.status === 'current')
   .map(record => record.name)
+
+const OFFICIAL = (() => {
+  const input = { retryPolicy: RETRY, compactionTriggerPercent: CONFIG.compactionTriggerPercent }
+  return [
+    ...officialOpenAiProfiles(input),
+    ...officialAnthropicProfiles(input),
+    ...officialQwenProfiles(input),
+    ...officialKimiProfiles(input),
+    ...officialDeepSeekProfiles(input),
+    ...officialGlmProfiles(input),
+    ...officialMiniMaxProfiles(input),
+    ...officialGoogleProfiles(input),
+    ...officialXaiProfiles(input),
+  ]
+})()
+const DEFINITION_OF = new Map(ROUTES.map((route, index) => [route, OFFICIAL[index]]))
+
+function takes(route: string, modality: 'voice' | 'image'): boolean {
+  return DEFINITION_OF.get(route)?.input.includes(modality) ?? false
+}
 
 async function loaded() {
   const ctx = new Context()
@@ -86,15 +112,7 @@ it('resolves every official route of the installed families to the profile defin
   const { ctx } = await loaded()
   const service = ctx.modelProfiles
   if (service === undefined) throw new Error('no modelProfiles service')
-  const input = { retryPolicy: RETRY, compactionTriggerPercent: CONFIG.compactionTriggerPercent }
-  const official = [
-    ...officialOpenAiProfiles(input),
-    ...officialAnthropicProfiles(input),
-    ...officialQwenProfiles(input),
-    ...officialKimiProfiles(input),
-    ...officialDeepSeekProfiles(input),
-    ...officialGlmProfiles(input),
-  ]
+  const official = OFFICIAL
   expect(official).toHaveLength(ROUTES.length)
   for (const [index, route] of ROUTES.entries()) {
     const resolved = must(
@@ -139,51 +157,54 @@ it('lists every current record as a selectable choice, all with an unavailable c
   ).toEqual(new Set(ROUTES))
 })
 
-it('answers a voice requirement as unselectable with only the modality reason, on the same profile', async () => {
+it('answers a voice requirement as unselectable with only the modality reason, on the same profile, on every route that takes no voice', async () => {
   const { ctx } = await loaded()
   const service = ctx.modelProfiles
   if (service === undefined) throw new Error('no modelProfiles service')
-  const route = ROUTES[0] ?? ''
-  const plain = must(
-    await service.resolve({
-      principal,
-      tenant: TENANT,
-      route,
-      required: requirement(['text']),
-    }),
-  )
-  const voice = must(
-    await service.resolve({
-      principal,
-      tenant: TENANT,
-      route,
-      required: requirement(['text', 'voice']),
-    }),
-  )
-  if (plain.kind !== 'resolved' || voice.kind !== 'resolved') throw new Error('expected resolved')
-  expect(voice.selectable).toBe(false)
-  expect(voice.reasons).toEqual(['modality'])
-  expect(voice.profile).toBe(plain.profile)
+  for (const route of ROUTES.filter(route => !takes(route, 'voice'))) {
+    const plain = must(
+      await service.resolve({
+        principal,
+        tenant: TENANT,
+        route,
+        required: requirement(['text']),
+      }),
+    )
+    const voice = must(
+      await service.resolve({
+        principal,
+        tenant: TENANT,
+        route,
+        required: requirement(['text', 'voice']),
+      }),
+    )
+    if (plain.kind !== 'resolved' || voice.kind !== 'resolved') throw new Error('expected resolved')
+    expect(voice.selectable, route).toBe(false)
+    expect(voice.reasons, route).toEqual(['modality'])
+    expect(voice.profile, route).toBe(plain.profile)
+  }
 })
 
-it('serves qwen/qwen3.8-omni-flash as the official profile that takes voice', async () => {
+it('serves every official profile that takes voice as selectable for a voice requirement', async () => {
   const { ctx } = await loaded()
   const service = ctx.modelProfiles
   if (service === undefined) throw new Error('no modelProfiles service')
-  const voice = must(
-    await service.resolve({
-      principal,
-      tenant: TENANT,
-      route: 'qwen/qwen3.8-omni-flash',
-      required: requirement(['text', 'voice']),
-    }),
-  )
-  if (voice.kind !== 'resolved') throw new Error(`the Qwen route is ${voice.kind}`)
-  expect(voice.selectable).toBe(true)
-  expect(voice.profile.definition.input).toEqual(['text', 'voice'])
+  for (const route of ROUTES.filter(route => takes(route, 'voice'))) {
+    const voice = must(
+      await service.resolve({
+        principal,
+        tenant: TENANT,
+        route,
+        required: requirement(['text', 'voice']),
+      }),
+    )
+    if (voice.kind !== 'resolved') throw new Error(`the route ${route} is ${voice.kind}`)
+    expect(voice.selectable, route).toBe(true)
+    expect(voice.profile.definition.input, route).toEqual(DEFINITION_OF.get(route)?.input)
+  }
 })
 
-it('offers image input on the three GLM Flash routes when an image is required', async () => {
+it('offers image input on exactly the routes whose profile takes an image, when an image is required', async () => {
   const { ctx, fiber } = await loaded()
   try {
     const service = ctx.modelProfiles
@@ -197,17 +218,9 @@ it('offers image input on the three GLM Flash routes when an image is required',
       }),
     )
     const selectable = choices.choices.flatMap(choice =>
-      choice.kind === 'resolved' &&
-      choice.selectable &&
-      choice.profile.identity.route.startsWith('z-ai/')
-        ? [choice.profile.identity.route]
-        : [],
+      choice.kind === 'resolved' && choice.selectable ? [choice.profile.identity.route] : [],
     )
-    expect(selectable.toSorted()).toEqual([
-      'z-ai/glm-5.3-flash',
-      'z-ai/glm-5.3-flashx',
-      'z-ai/glm-5.3-flashx-legal',
-    ])
+    expect(selectable.toSorted()).toEqual(ROUTES.filter(route => takes(route, 'image')).toSorted())
   } finally {
     await fiber.dispose()
   }
@@ -444,7 +457,7 @@ it('reads the current trusted credential service for the caller without consumin
       ),
     ).toBe(true)
     // One read per provider of the official profiles, each once.
-    expect(reads.toSorted()).toEqual(['openai', 'openrouter'])
+    expect(reads.toSorted()).toEqual(['fal', 'openai', 'openrouter'])
     configured = true
     const second = must(await service.list(input))
     expect(
@@ -453,7 +466,7 @@ it('reads the current trusted credential service for the caller without consumin
           choice.kind === 'resolved' && choice.selectable && choice.credential === 'available',
       ),
     ).toBe(true)
-    expect(reads.toSorted()).toEqual(['openai', 'openai', 'openrouter', 'openrouter'])
+    expect(reads.toSorted()).toEqual(['fal', 'fal', 'openai', 'openai', 'openrouter', 'openrouter'])
   } finally {
     await ctx.fiber.dispose()
   }

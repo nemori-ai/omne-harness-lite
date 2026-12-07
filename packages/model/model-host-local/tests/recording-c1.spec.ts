@@ -24,6 +24,7 @@ import {
 } from './support/local-host.ts'
 import {
   RECORD_CASE_NAMES,
+  modelOf,
   RECORD_CASES,
   RECORDING_FILES,
   type RecordCaseName,
@@ -71,6 +72,7 @@ function kindsOf(facts: readonly TransportFact[]): readonly KindRun[] {
       case 'diagnostic':
       case 'response':
       case 'connect-retry':
+      case 'submitted':
       case 'ended':
         break
       default: {
@@ -178,7 +180,7 @@ async function assembledRun(name: RecordCaseName, request: LlmModelRequest) {
   const opened = await openReplay({ request, name, label: replayLabel('c1', name) })
   try {
     const { local, note } = opened
-    expect(note.model).toBe(item.model)
+    expect(note.model).toBe(modelOf(item))
     expect(opened.driven).toEqual({ ok: undefined })
     expect(opened.requests).toHaveLength(1)
     expect(opened.requests[0]?.headers.authorization).toBe(`Bearer ${PLACEHOLDER}`)
@@ -239,7 +241,7 @@ describe('the fact sequence of each real recording keeps the six transport oblig
         mkdirSync(out, { recursive: true })
         const evidence = {
           case: name,
-          family: item.family,
+          record: item.record.name,
           ...path,
           obligations: obligations.map(({ obligation, status }) => ({ obligation, status })),
           credential: CREDENTIAL,

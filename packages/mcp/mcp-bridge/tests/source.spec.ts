@@ -202,6 +202,34 @@ describe('what the source gives, for each state of an endpoint', () => {
     expect(entry?.definition.name).toBe('mcp__docs')
   })
 
+  it('an endpoint the assembly says is governed by another capability carries that capability and its gate, on the tool and on every command; the others stay their own', async () => {
+    const gate = { id: 'mcp-docs-invoke', title: 'docs：调用这个接入点的动作' }
+    const capability = { category: 'plugin', name: 'platform' }
+    const w = world(50, undefined, ref => (ref.name === 'docs' ? { capability, gate } : undefined))
+    w.adopt(home, 'docs', 'wiki')
+    w.offers('docs', [action('search'), action('fetch')])
+    w.offers('wiki', [action('search')])
+    const entries = (await listing(w, alice)).entries
+    const told = entries.map(({ capability: of, definition }) => {
+      if (definition.kind !== 'commands') throw new Error('an endpoint is a tool of commands')
+      return [definition.name, of, definition.gates, definition.commands.map(each => each.release)]
+    })
+    expect(told).toEqual([
+      [
+        'mcp__docs',
+        capability,
+        [{ ...gate, default: 'ask' }],
+        [{ gate: gate.id }, { gate: gate.id }],
+      ],
+      [
+        'mcp__wiki',
+        { category: 'mcp', name: 'wiki' },
+        [{ id: 'invoke', title: '调用这个接入点的动作', default: 'ask' }],
+        [{ gate: 'invoke' }],
+      ],
+    ])
+  })
+
   // C208 MC-35: what the agent gets of an endpoint is its actions; connecting and disconnecting are the person's.
   it('an entry offers the actions of the endpoint and nothing that connects or disconnects it', async () => {
     const w = world()

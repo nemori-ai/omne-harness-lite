@@ -63,7 +63,10 @@ const resolution = {
   },
 }
 
-function world(faces: Partial<{ health: unknown; resolve: unknown; answer: unknown }> | null) {
+function world(
+  faces: Partial<{ health: unknown; resolve: unknown; answer: unknown }> | null,
+  sourceTitleOf?: (source: string) => string | undefined,
+) {
   const asked: [string, unknown[]][] = []
   const reply =
     (name: string, value: unknown) =>
@@ -91,6 +94,7 @@ function world(faces: Partial<{ health: unknown; resolve: unknown; answer: unkno
     },
     faces: () => built,
     requestId: () => 'r-1',
+    ...(sourceTitleOf === undefined ? {} : { sourceTitleOf }),
   })
   return { ops: contribution.operations, asked }
 }
@@ -123,6 +127,23 @@ describe('read-supply-health', () => {
       ],
       reasons: ['Some source observations are unknown'],
     })
+  })
+  it('says a source by what the release says it gives, and without a title when the release says nothing', async () => {
+    const titles: Readonly<Record<string, string>> = { 'cao-syukujitsu-csv': '内阁府公布的祝日表' }
+    const other = { ...health.sources[0]!, sourceId: 'unnamed-feed' }
+    const both = { ...health, sources: [...health.sources, other] }
+    const answer: any = await world({ health: { kind: 'ok', value: [both] } }, source =>
+      Object.hasOwn(titles, source) ? titles[source] : undefined,
+    ).ops['read-supply-health'](call, { tenant: tenantId })
+    expect(
+      answer.body.calendars[0].sources.map((source: { source: string; title?: string }) => [
+        source.source,
+        source.title,
+      ]),
+    ).toEqual([
+      ['cao-syukujitsu-csv', '内阁府公布的祝日表'],
+      ['unnamed-feed', undefined],
+    ])
   })
   it('carries what the domain does not know as null, and a last success as an instant', async () => {
     const unknown = {

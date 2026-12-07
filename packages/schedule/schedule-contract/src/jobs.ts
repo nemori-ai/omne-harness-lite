@@ -8,6 +8,8 @@ import {
   ScheduleRefSchema as ref,
   type ScheduleCallContext,
 } from './values.ts'
+import { ScheduleJobNoticeSchema } from './notices.ts'
+import { ScheduleJobDeliverySchema } from './deliveries.ts'
 import { SchedulePurposeSchema, ScheduleWorkSchema } from './work.ts'
 
 /** One Job read in full: what it was fixed to do, where it runs, how it went and each step it took. */
@@ -40,6 +42,9 @@ export const ScheduleJobDetailSchema = z.strictObject({
   events: z.array(
     z.strictObject({ seq: z.int().positive(), kind: ref, at: ScheduleInstantSchema }),
   ),
+  notices: z.array(ScheduleJobNoticeSchema).readonly(),
+  /** Publication, return and archive, each with its own state; absent where they are not read. */
+  deliveries: z.array(ScheduleJobDeliverySchema).readonly().optional(),
 })
 export const ScheduleJobRequestSchema = z.strictObject({ jobId: ScheduleJobIdSchema })
 export const ScheduleJobsOfExecutionRequestSchema = z.strictObject({

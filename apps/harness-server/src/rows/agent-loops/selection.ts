@@ -32,8 +32,7 @@ export class LoopSelectionImpl extends LoopSelectionService<unknown> {
         },
       )
       if ('failure' in located) return located
-      const name = loopSelection(located.ok.snapshot)
-      return succeed(name === null ? { kind: 'none' } : { kind: 'named', name })
+      return succeed(loopSelection(located.ok.snapshot))
     }
   }
 }

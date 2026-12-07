@@ -84,6 +84,17 @@ function readCallRows(input: JsonValue, port: ReadPort): JsonValue {
   const tenant = textInput(scope, 'tenant')
   const call = textInput(scope, 'call')
   const operation = scope['operation'] === null ? null : textInput(scope, 'operation')
+  const read = callRowsOf(port, tenant, call, operation)
+  if (read === 'over-bound') throw new Error('the call exceeds the row bound')
+  return read
+}
+
+export function callRowsOf(
+  port: ReadPort,
+  tenant: string,
+  call: string,
+  operation: string | null,
+): JsonValue | 'over-bound' {
   const head = rows(
     port,
     `SELECT ${columnList(TABLES.call)} FROM md_call WHERE tenant = ? AND call = ? LIMIT 1`,
@@ -115,7 +126,7 @@ function readCallRows(input: JsonValue, port: ReadPort): JsonValue {
       WHERE tenant = ? AND call = ? ORDER BY seq, block, part LIMIT ?`,
     [tenant, call, BigInt(budget - dispatches.length + 1)],
   )
-  if (dispatches.length + parts.length > budget) throw new Error('the call exceeds the row bound')
+  if (dispatches.length + parts.length > budget) return 'over-bound'
   return { call: head, dispatches, parts, operation: operationRow, held }
 }
 
@@ -159,8 +170,9 @@ function readRequestChunk(input: JsonValue, port: ReadPort): JsonValue {
   if (held === undefined) return { chunk: null }
   const chunk = rows(
     port,
-    `SELECT total, body FROM md_request
-      WHERE tenant = ? AND call = ? AND digest = ? AND seq = ? LIMIT 1`,
+    `SELECT r.total AS total, c.body AS body FROM md_request r
+      JOIN md_chunk c ON c.tenant = r.tenant AND c.chunk = r.chunk
+      WHERE r.tenant = ? AND r.call = ? AND r.digest = ? AND r.seq = ? LIMIT 1`,
     [tenant, call, String(held['request_digest']), BigInt(seq)],
   )[0]
   return {

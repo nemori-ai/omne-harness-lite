@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createHistoryFollower, followTenant } from '../src/index.ts'
 import { literals, queryOf } from './support.ts'
 import { S1, S2, S3, TENANT, keysOf, said, world } from './search-support.ts'
@@ -189,7 +189,7 @@ describe('reading ahead while appending', () => {
 })
 
 describe('the follower of a process (SH-2, SH-4)', () => {
-  function following(over: { intervalMs?: number; maxSteps?: number } = {}) {
+  function following(over: { intervalMs?: number; settleMs?: number; maxSteps?: number } = {}) {
     const { w } = logged()
     const reports: string[] = []
     const compacted: number[] = []
@@ -199,6 +199,7 @@ describe('the follower of a process (SH-2, SH-4)', () => {
       log: w.log.reader,
       limits: { pageBytes: 1, maxSteps: over.maxSteps ?? 2 },
       intervalMs: over.intervalMs ?? 60_000,
+      settleMs: over.settleMs ?? 60_000,
       compactPages: 7,
       report: diagnostic => reports.push(diagnostic),
     })
@@ -226,6 +227,39 @@ describe('the follower of a process (SH-2, SH-4)', () => {
     expect(w.index.coverOf(1, S1).through).toBe('4')
     expect(reports).toEqual([])
     follower.stop()
+  })
+
+  it('commits nudged within the settle time are followed in one pass', async () => {
+    const { w, follower } = following({ maxSteps: 100 })
+    follower.poke(TENANT)
+    await follower.idle()
+    const stamps = w.log.reads.stamps
+    for (let commit = 0; commit < 5; commit += 1) {
+      w.log.commit(S1, [said(`late ${String(commit)}`)], 100 + commit)
+      follower.nudge(TENANT)
+    }
+    expect(w.log.reads.stamps).toBe(stamps)
+    await follower.idle()
+    expect(w.log.reads.stamps).toBe(stamps + 1)
+    expect(w.index.coverOf(1, S1).through).toBe('8')
+    follower.stop()
+  })
+
+  it('a nudge is followed once the settle time is over, and not before', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const { w, follower } = following({ settleMs: 1000, maxSteps: 100 })
+      const stamps = w.log.reads.stamps
+      follower.nudge(TENANT)
+      vi.advanceTimersByTime(999)
+      expect(w.log.reads.stamps).toBe(stamps)
+      vi.advanceTimersByTime(1)
+      await follower.idle()
+      expect(w.log.reads.stamps).toBe(stamps + 1)
+      follower.stop()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('follows again when the index changed under it, though the logs did not move', async () => {

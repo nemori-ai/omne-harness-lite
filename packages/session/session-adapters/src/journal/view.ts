@@ -23,6 +23,7 @@ import type {
   StepId,
   Waiting,
   LoopRecordEntry,
+  LoopRecordView,
 } from '@omne-harness/agent-contract'
 import type { ModelInvocationRef } from '@omne-harness/model-contract'
 import type { ToolInvocationRef, ToolOperationRef } from '@omne-harness/tool-contract'
@@ -52,7 +53,7 @@ export type Stamp = Readonly<{
 }>
 
 // A voided intent as the view holds it: in the order the batches voided them.
-export type VoidedView = FactOf<'intent.voided'> & Readonly<{ pub: number; ord: number }>
+type VoidedView = FactOf<'intent.voided'> & Readonly<{ pub: number; ord: number }>
 
 export type AttachmentView = Readonly<{
   authority: Authority
@@ -125,7 +126,7 @@ export type ResultView = Readonly<{
 
 export type ReceivedView = NonNullable<ResultView['received']>
 
-export type AdmittedView = Readonly<{
+type AdmittedView = Readonly<{
   consecutive: number
   total: number
   last: DurableEvidence | null
@@ -236,7 +237,7 @@ export type ObligationView = Readonly<{
 
 export const listKey = (candidate: AgentOperationId, list: number): string => `${candidate}/${list}`
 
-export type FinishView = Readonly<{
+type FinishView = Readonly<{
   candidates: readonly CandidateView[]
   lists: ReadonlyMap<string, ObligationListView>
   obligations: ReadonlyMap<string, ObligationView>
@@ -267,8 +268,10 @@ export type BindingView = Readonly<{
   pending: Ref<PendingCall>
   consumption: ConsumptionId
   instance: AgentInstanceId
+  taken: boolean
   pub: number
   ord: number
+  unbound?: DurableEvidence
 }>
 
 export type ExclusionEntry = Readonly<{
@@ -298,12 +301,13 @@ export type RejectionEntry = Readonly<{
   revision: number
 }>
 
-export type LoopEntryView = Readonly<{
+type LoopEntryView = Readonly<{
   index: number
   entry: LoopRecordEntry
   values: Ref | null
   pub: number
   ord: number
+  revision: number
 }>
 
 export type ExecutionView = Readonly<{
@@ -450,34 +454,64 @@ export function heldBatchOf(view: ExecutionView): string | null {
   return view.cursor.inputBatch ?? null
 }
 
+const folds = new WeakMap<readonly LoopEntryView[], LoopRecordView | null>()
+
+export function loopFold(view: ExecutionView): LoopRecordView | null {
+  if (folds.has(view.loop)) return folds.get(view.loop) ?? null
+  const entries = [...view.loop].sort((a, b) => a.index - b.index).map(item => item.entry)
+  const folded = entries.length === 0 ? null : foldLoopRecord(entries)
+  if (folded !== null && !('ok' in folded))
+    throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
+  const record = folded === null ? null : folded.ok
+  folds.set(view.loop, record)
+  return record
+}
+
 const owedActions = new WeakMap<readonly LoopEntryView[], ReadonlySet<string>>()
 
 export function loopOwedActions(view: ExecutionView): ReadonlySet<string> {
   const known = owedActions.get(view.loop)
   if (known !== undefined) return known
-  const entries = [...view.loop].sort((a, b) => a.index - b.index).map(item => item.entry)
-  const folded = entries.length === 0 ? null : foldLoopRecord(entries)
-  if (folded !== null && !('ok' in folded))
-    throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
-  const owed = new Set(folded === null ? [] : loopObligations(folded.ok).map(item => item.call))
-  const actions = new Set(
-    (folded?.ok.calls ?? []).flatMap(call =>
-      call.kind === 'issued' && call.target.kind !== 'finish' && owed.has(call.call)
+  const folded = loopFold(view)
+  const owed = folded === null ? [] : loopObligations(folded)
+  const actions = new Set(owed.flatMap(item => ('action' in item ? [item.action] : [])))
+  owedActions.set(view.loop, actions)
+  return actions
+}
+
+export function loopCustodyKept(view: ExecutionView): boolean {
+  const folded = loopFold(view)
+  if (folded === null) return true
+  const held = [
+    ...folded.calls.flatMap(call =>
+      call.held && call.kind === 'issued' && call.target.kind !== 'finish'
         ? [call.target.action]
         : [],
     ),
+    ...folded.acts.flatMap(act => (act.held ? [act.action] : [])),
+  ]
+  if (held.length === 0) return true
+  const received = new Set(
+    [...view.results.values()].flatMap(item =>
+      item.received === null ? [] : [item.consumption as string],
+    ),
   )
-  owedActions.set(view.loop, actions)
-  return actions
+  return held.every(action => {
+    const consumption = view.intents.get(action)?.pending.consumption
+    return consumption !== undefined && received.has(consumption)
+  })
 }
 
 export function loopUnprocessed(view: ExecutionView, consumption: string): boolean {
   if (view.opened === null || !isLoopRecord(view.opened.schema)) return false
   const fed = [...view.loop].some(
     ({ entry }) =>
-      entry.kind === 'fed' &&
-      entry.answer.kind === 'received' &&
-      entry.answer.consumption === consumption,
+      (entry.kind === 'fed' &&
+        (entry.answer.kind === 'received' || entry.answer.kind === 'rejected') &&
+        entry.answer.consumption === consumption) ||
+      (entry.kind === 'slot' &&
+        entry.slot.kind === 'received' &&
+        entry.slot.consumption === consumption),
   )
   if (!fed) return false
   return ![...view.results.values()].some(
@@ -487,9 +521,22 @@ export function loopUnprocessed(view: ExecutionView, consumption: string): boole
   )
 }
 
+export function loopCompacting(view: ExecutionView, consumption: string): boolean {
+  if (view.opened === null || !isLoopRecord(view.opened.schema)) return false
+  const asked = [...view.loop].some(
+    ({ entry }) => entry.kind === 'compacting' && entry.task.consumption === consumption,
+  )
+  return (
+    asked &&
+    ![...view.results.values()].some(
+      result => result.consumption === consumption && result.stages.processed !== undefined,
+    )
+  )
+}
+
 export const handoffKey = (reference: HandoffReference): string => canonical(reference)
 
-export const custodiesUnder = (reference: HandoffReference): string => `${handoffKey(reference)}/`
+const custodiesUnder = (reference: HandoffReference): string => `${handoffKey(reference)}/`
 export const custodyKey = (reference: HandoffReference, attempt: AgentOperationId): string =>
   `${custodiesUnder(reference)}${attempt}`
 

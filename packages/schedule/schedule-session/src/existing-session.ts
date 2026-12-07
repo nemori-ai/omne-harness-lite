@@ -11,6 +11,7 @@ import {
   jobInSession,
   later,
   mine,
+  whenQuiet,
   never,
   unknown,
   type Facts,
@@ -75,7 +76,7 @@ export function createExistingSessionExecutor(calls: ExecutorCalls): ScheduleJob
     if (opened.kind === 'read' && opened.value === false) {
       const cancelled = await goals.command({ ...at(ids), command: 'cancel' }).catch(() => UNKNOWN)
       return cancelled.kind === 'done'
-        ? later(BUSY)
+        ? whenQuiet(BUSY)
         : unknown('whether the goal set in a round of another was cancelled is not known')
     }
     const running = opened.kind === 'read' ? opened.value === true : await inSession.running(ids)
@@ -113,7 +114,8 @@ export function createExistingSessionExecutor(calls: ExecutorCalls): ScheduleJob
         return { kind: 'started', executionRef: ids.session, running: facts.standing.run !== null }
       if (!facts.standing.usable) return never(CLOSED)
       const block = blockOf(facts)
-      return block === null ? begin(taken) : later(block)
+      if (block === null) return begin(taken)
+      return block === BUSY ? whenQuiet(block) : later(block)
     },
 
     async inspect(job) {

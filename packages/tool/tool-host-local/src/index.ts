@@ -3,7 +3,7 @@ export type {
   StartPermitRequirements,
 } from './start-permit-requirements.ts'
 export { createLocalToolLoader, type LocalToolLoaderInput } from './author-loader.ts'
-export { TOOL_PRODUCT_OWNER } from './author-environment.ts'
+export { TOOL_PRODUCT_OWNER, toolProductHolder } from './author-environment.ts'
 export {
   createLocalReleaseDetails,
   type LocalReleaseDetailsInput,
@@ -146,3 +146,12 @@ export {
   type GuestEntryShape,
   type GuestTool,
 } from './guest-entry-source.ts'
+export type {
+  GuestAnswers,
+  GuestAsking,
+  GuestContinuations,
+  GuestPersonAnswer,
+  GuestPersonAsk,
+  GuestPersonQuestion,
+  GuestPersonReply,
+} from './guest-asking.ts'

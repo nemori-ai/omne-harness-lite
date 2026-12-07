@@ -25,6 +25,7 @@ import {
   gatesOf,
   OWN_BYTES,
   OWN_READS,
+  QUANTITIES,
   UNSWEPT_READS,
   READ_BUDGET,
   READS,
@@ -32,8 +33,11 @@ import {
   sampleOf,
   timesOf,
   VIEWED_BUDGET,
+  WALL,
+  SYNCS,
   type Axis,
   type Budget,
+  type UnitBudget,
 } from './scale.ts'
 import { SERIES_ROUNDS, seriesGatesOf, seriesReadingsOf } from './series.ts'
 
@@ -43,7 +47,7 @@ const ASSEMBLY = {
   server: 'harness-server-lab',
   definition: 'coding',
   model: 'scripted gateway',
-  storage: { backend: 'sqlite', journalMode: 'wal', synchronous: 'full' },
+  storage: { backend: 'sqlite', journalMode: 'wal', synchronous: 'before-effects' },
 } as const
 
 const SETTINGS = { journalMode: 'wal', synchronous: 'full' } as const
@@ -65,6 +69,7 @@ const LIMITS = [
   'The script reports what it read and wrote, as an upstream does. An upstream that reports nothing is not covered: the meter then has no call to start from, and every request reads again each earlier call its history cites.',
   'Counts are those of the storage port: SQL statements, pages and system calls under a read or a commit are not counted.',
   'Times are those of one run on one machine and gate nothing.',
+  'The wall time of a step runs from one model request reaching the script to the next, taken where the driver receives the line the lab writes for each: it holds the answer of the script, the run of the tool and what the lab does to write that line.',
 ]
 
 export type Tier = Readonly<{
@@ -74,9 +79,9 @@ export type Tier = Readonly<{
   known?: Readonly<Record<string, Acceptance>>
 }>
 
-type Judged = Omit<Measured, 'digests'>
+export type Judged = Omit<Measured, 'digests'>
 
-type Definition = Readonly<{
+export type Definition = Readonly<{
   id: string
   title: string
   limits: readonly string[]
@@ -93,18 +98,24 @@ const planOf = (definition: Definition, name: string, tier: Tier): Plan => ({
       steps: round.steps.map(calls => calls.map(call => JSON.stringify(call))),
       inputBytes: round.inputBytes ?? null,
       attachBytes: round.attachBytes ?? null,
+      ...(round.said === undefined
+        ? {}
+        : { said: round.said.map(one => [one.textBytes, one.reasoningBytes]) }),
     })),
     scales: [...tier.scales],
     files: tier.setup?.files ?? null,
     restartBefore: [...(tier.setup?.restartBefore ?? [])],
     watchAfter: [...(tier.setup?.watchAfter ?? [])],
+    ...(tier.setup?.follow === true
+      ? { follow: true, rules: (tier.setup.rules ?? []).map(rule => JSON.stringify(rule)) }
+      : {}),
   },
   assembly: { ...ASSEMBLY, compactionTrigger: tier.setup?.compactionTrigger ?? 'release' },
   settings: SETTINGS,
   release: true,
 })
 
-function suiteOf(definition: Definition): Suite {
+export function suiteOf(definition: Definition): Suite {
   const tierOf = (tier: string): Tier => {
     const shape = definition.tiers[tier]
     if (shape === undefined) throw new Error(`${definition.id} has no tier ${tier}`)
@@ -160,7 +171,7 @@ export function measuredOf(
       : { gates: [], controls: [] }
   return {
     readings: [
-      ...readingsOf(steps, axis),
+      ...readingsOf(steps, { ...axis, read: [...(axis.read ?? QUANTITIES), WALL, SYNCS] }),
       ...floorOf(steps),
       ...(series === undefined ? [] : seriesReadingsOf(trajectory.rounds)),
       ...timesOf(trajectory),
@@ -196,6 +207,23 @@ const BUDGET: Budget = {
   from: 'the cost model: what a step reads once the writer answers the standing of the account and the version of the work from its own view',
 }
 
+const UNIT: UnitBudget = {
+  commits: 8,
+  reads: 20,
+  from: 'the cost model of a step as one unit of work: what the domains write joins one write set, the process reads from that set what it wrote, and the set is committed once before each effect outside the process',
+}
+
+const within = (reason: string): Acceptance => ({ card: '#1811', reason })
+
+const NOT_ONE_UNIT: Readonly<Record<string, Acceptance>> = {
+  'commits of a step within the budget of a unit of work': within(
+    'a step commits once for every move of its state machines, each commit on its own: the journal of the Agent, Tool, Session and Model, 81 commits when this was accepted. The budget runs B1 to B3 of #1667 join what no effect outside the process stands between',
+  ),
+  'reads of a step within the budget of a unit of work': within(
+    'a step reads back what the process has just written and reduces it again, and reads whole records where it needs one row: 284 reads when this was accepted. The budget runs B1 to B5 of #1667 take these out',
+  ),
+}
+
 const SMALL_TOOL =
   'The tool is the listing of a directory with one file: large results, background calls and attachments are in their own suites.'
 
@@ -203,6 +231,17 @@ const steps = (count: number): RoundShape => ({
   steps: Array.from({ length: count }, () => [LIST]),
 })
 const rounds = (count: number): RoundShape[] => Array.from({ length: count }, () => steps(1))
+
+export const stepsJudged = (trajectory: Trajectory, tier: Tier): Judged =>
+  measuredOf(trajectory, {
+    name: 'step',
+    from: 'multi-step: a step reads and commits the same whichever step of the round it is',
+    scales: tier.scales,
+    placeOf: step => step.step,
+    budget: BUDGET,
+    unit: UNIT,
+    known: { 'commit bytes beyond the request of a step': REQUEST_NAMED, ...NOT_ONE_UNIT },
+  })
 
 export const MULTI_STEP = suiteOf({
   id: 'multi-step',
@@ -212,16 +251,27 @@ export const MULTI_STEP = suiteOf({
     short: { rounds: [steps(32)], scales: [4, 8, 16, 32] },
     full: { rounds: [steps(64)], scales: [8, 16, 32, 64] },
   },
-  judge: (trajectory, tier) =>
-    measuredOf(trajectory, {
-      name: 'step',
-      from: 'multi-step: a step reads and commits the same whichever step of the round it is',
-      scales: tier.scales,
-      placeOf: step => step.step,
-      budget: BUDGET,
-      known: { 'commit bytes beyond the request of a step': REQUEST_NAMED },
-    }),
+  judge: stepsJudged,
 })
+
+export const roundsJudged = (trajectory: Trajectory, tier: Tier): Judged =>
+  measuredOf(
+    trajectory,
+    {
+      name: 'round',
+      from: 'multi-round: a step reads and commits the same however many rounds came before',
+      scales: tier.scales,
+      placeOf: step => step.round,
+      budget: BUDGET,
+      unit: UNIT,
+      known: {
+        'commit bytes beyond the request of a step': REQUEST_NAMED,
+        ...NOT_ONE_UNIT,
+        ...tier.known,
+      },
+    },
+    tier.known ?? {},
+  )
 
 export const MULTI_ROUND = suiteOf({
   id: 'multi-round',
@@ -244,19 +294,7 @@ export const MULTI_ROUND = suiteOf({
       },
     },
   },
-  judge: (trajectory, tier) =>
-    measuredOf(
-      trajectory,
-      {
-        name: 'round',
-        from: 'multi-round: a step reads and commits the same however many rounds came before',
-        scales: tier.scales,
-        placeOf: step => step.round,
-        budget: BUDGET,
-        known: { 'commit bytes beyond the request of a step': REQUEST_NAMED, ...tier.known },
-      },
-      tier.known ?? {},
-    ),
+  judge: roundsJudged,
 })
 
 const KIB = 1024
@@ -306,6 +344,23 @@ const launching = (count: number): RoundShape => ({
   steps: Array.from({ length: count }, () => [BACKGROUND]),
 })
 
+const DUE_TIMERS: Acceptance = {
+  card: '#1823',
+  reason:
+    'with calls that really run in the background, the reads of a step rise with the calls that are open: about 295, 326, 390 and 1350 to 1570 at 2, 4, 8 and 16, of which the due timers of the tool ledger (tool.due.read) are 1080 to 1300 at 16, and a step takes 4.3 to 5.2 s there against 0.95 s. Every run of a call instance first reads the due timers of its tenant and wakes the call of the next one (tool-host-local, foreground-timers): a candidate cause, not yet told apart by an experiment. The baseline before this card was taken without the session bus in the environment of the lab: every call handed to the background was then rejected as unavailable at once, and no process ran.',
+}
+
+export const backgroundJudged = (trajectory: Trajectory, tier: Tier): Judged =>
+  measuredOf(trajectory, {
+    name: 'open background calls',
+    from: 'background-calls: a step reads and commits the same however many calls are open in the background',
+    scales: tier.scales,
+    placeOf: step => step.step,
+    gated: [READS],
+    read: [clocked(COMMITS), clocked(COMMIT_BYTES), READS],
+    known: { 'reads of a step': DUE_TIMERS, ...tier.known },
+  })
+
 export const BACKGROUND_CALLS = suiteOf({
   id: 'background-calls',
   title: 'commands left running in the background: what a step costs as more of them are open',
@@ -317,16 +372,7 @@ export const BACKGROUND_CALLS = suiteOf({
     short: { rounds: [launching(16)], scales: [2, 4, 8, 16] },
     full: { rounds: [launching(32)], scales: [4, 8, 16, 32] },
   },
-  judge: (trajectory, tier) =>
-    measuredOf(trajectory, {
-      name: 'open background calls',
-      from: 'background-calls: a step reads and commits the same however many calls are open in the background',
-      scales: tier.scales,
-      placeOf: step => step.step,
-      gated: [COMMITS, READS],
-      read: [COMMITS, clocked(COMMIT_BYTES), READS],
-      known: {},
-    }),
+  judge: backgroundJudged,
 })
 
 const ATTACHED_KIB = [64, 128, 256, 512]

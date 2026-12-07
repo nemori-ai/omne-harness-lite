@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { SessionId } from '@omne-harness/session-contract'
 import {
   DEFINITION,
+  SESSION_DEFINITION,
   createWorld,
   fixtureLogin,
   loginIdentity,
@@ -32,6 +33,8 @@ const select = (world: World, session: string, loop: string | null, controlId = 
     loop,
   })
 
+const HELD = { kind: 'read', definition: SESSION_DEFINITION } as const
+
 const changes = (world: World) =>
   world.session.controls.calls().filter(call => call.method === 'change')
 
@@ -43,7 +46,9 @@ describe('select-loop', () => {
       outcome: 'succeeded',
       body: { controlId: 'control-1', loop: 'careful' },
     })
-    expect(world.loops.calls().map(call => call.name)).toEqual(['careful'])
+    expect(world.loops.calls().map(({ name, definition }) => ({ name, definition }))).toEqual([
+      { name: 'careful', definition: SESSION_DEFINITION },
+    ])
     const [change] = changes(world)
     expect(change?.input).toMatchObject({
       kind: 'loop',
@@ -52,15 +57,19 @@ describe('select-loop', () => {
     })
   })
 
-  it.each(['unknown-name', 'disabled'] as const)(
-    'a name the tenant cannot select (%s) is refused with the reason, and nothing changes',
+  it.each(['unknown-name', 'disabled', 'not-allowed', 'unfit'] as const)(
+    'a name the session cannot select (%s) is refused with the reason, and nothing changes',
     async reason => {
       const world = createWorld()
       const session = await created(world)
       world.loops.answer({ kind: 'refused', reason, detail: 'held twice' })
       expect(await select(world, session, 'careful')).toEqual({
         outcome: 'invalid',
-        body: { reason, detail: 'held twice' },
+        body: {
+          reason: reason === 'unknown-name' ? reason : 'disabled',
+          detail: 'held twice',
+          refusal: reason,
+        },
       })
       expect(changes(world)).toEqual([])
     },
@@ -80,7 +89,7 @@ describe('select-loop', () => {
   it('default clears the selection without asking about any name', async () => {
     const world = createWorld()
     const session = await created(world)
-    world.loopReads.answer({ kind: 'read', loop: 'careful', revision: '4' })
+    world.loopReads.answer({ ...HELD, loop: 'careful', revision: '4' })
     expect(await select(world, session, null)).toEqual({
       outcome: 'succeeded',
       body: { controlId: 'control-1', loop: null },
@@ -92,15 +101,15 @@ describe('select-loop', () => {
   it('the selection it already has commits nothing; the same control identity recalls its commit', async () => {
     const world = createWorld()
     const session = await created(world)
-    world.loopReads.answer({ kind: 'read', loop: 'careful', revision: '4' })
+    world.loopReads.answer({ ...HELD, loop: 'careful', revision: '4' })
     expect(await select(world, session, 'careful', 'control-2')).toEqual({
       outcome: 'no-change',
       body: { loop: 'careful' },
     })
     expect(changes(world)).toEqual([])
-    world.loopReads.answer({ kind: 'read', loop: null, revision: '4' })
+    world.loopReads.answer({ ...HELD, loop: null, revision: '4' })
     await select(world, session, 'careful', 'control-3')
-    world.loopReads.answer({ kind: 'read', loop: 'careful', revision: '5' })
+    world.loopReads.answer({ ...HELD, loop: 'careful', revision: '5' })
     expect(await select(world, session, 'careful', 'control-3')).toEqual({
       outcome: 'succeeded',
       body: { controlId: 'control-3', loop: 'careful' },
@@ -154,7 +163,7 @@ describe('select-loop', () => {
   it('the selection it already has: a recall that cannot be read or is refused is passed on', async () => {
     const world = createWorld()
     const session = await created(world)
-    world.loopReads.answer({ kind: 'read', loop: 'careful', revision: '4' })
+    world.loopReads.answer({ ...HELD, loop: 'careful', revision: '4' })
     world.session.controls.failQueryWith({ kind: 'archived' })
     expect(await select(world, session, 'careful')).toEqual({ outcome: 'archived', body: {} })
     world.session.controls.failQueryWith(undefined)
@@ -184,7 +193,7 @@ describe('read-loop-selection', () => {
       outcome: 'succeeded',
       body: { loop: null, revision: '1' },
     })
-    world.loopReads.answer({ kind: 'read', loop: 'careful', revision: '9' })
+    world.loopReads.answer({ ...HELD, loop: 'careful', revision: '9' })
     expect(await read(world, session)).toEqual({
       outcome: 'succeeded',
       body: { loop: 'careful', revision: '9' },

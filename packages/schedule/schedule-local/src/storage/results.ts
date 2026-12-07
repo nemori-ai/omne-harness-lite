@@ -7,9 +7,26 @@ import {
   ScheduleNotCommittedProofsSchema,
   type ScheduleOperationView,
 } from '@omne-harness/schedule-contract'
-import type { QueryResultV2, ReceiptV2, StorageScope } from '@omne-harness/sql-contract'
-import { commandDigest, commandMatches, domainError, equal, sqlIdentity } from './encoding.ts'
-import { scheduleManagementGuardRequirement } from './guards.ts'
+import type {
+  FactCommandV2,
+  QueryResultV2,
+  ReceiptV2,
+  StorageScope,
+} from '@omne-harness/sql-contract'
+import {
+  commandDigest,
+  commandMatches,
+  domainError,
+  equal,
+  receiptOf,
+  sqlIdentity,
+} from './encoding.ts'
+import {
+  scheduleManagementGuardRequirement,
+  scheduleManagementRequirementFacts,
+  type ScheduleManagementGuardRequirement,
+  type ScheduleManagementSqlGuards,
+} from './guards.ts'
 import {
   GUARD_FACT,
   PARTICIPANT,
@@ -25,10 +42,21 @@ export type RecoveryTarget = Pick<OperationIdentity, 'scope' | 'address'> & {
 export type ReceiptOptions = Readonly<{
   scope: StorageScope
   transactionDomain: string
-  combinationVersion: string
-  manifestDigest: string
-  guardParticipant: string
+  guards: ScheduleManagementSqlGuards
 }>
+/** The commands of one management commit: the outside guard, then this group's persistence. */
+export function managementCommands(
+  guards: ScheduleManagementSqlGuards,
+  requirement: ScheduleManagementGuardRequirement,
+): readonly FactCommandV2[] {
+  return [
+    guards.command(requirement),
+    {
+      participant: PARTICIPANT,
+      facts: { requirement: scheduleManagementRequirementFacts(requirement) },
+    },
+  ]
+}
 export function unknownView(
   operationRef: ScheduleOperationView['operationRef'],
 ): Extract<ScheduleOperationView, { kind: 'pending' | 'unknown' }> {
@@ -57,6 +85,14 @@ function validBinding(
     commandMatches(options.scope, binding.command)
   )
 }
+function sameRequest(
+  receipt: ReceiptV2,
+  options: ReceiptOptions,
+  binding: ScheduleManagementGuardBinding,
+): boolean {
+  const requirement = scheduleManagementGuardRequirement(binding.scope, binding.command)
+  return receiptOf(receipt, managementCommands(options.guards, requirement))
+}
 function mismatch(
   binding: ScheduleManagementGuardBinding,
   target: RecoveryTarget,
@@ -82,16 +118,11 @@ function receiptView(
   target: RecoveryTarget,
 ): ScheduleOperationView {
   const unknown = unknownView(createScheduleManagementOperationRef(target.scope, target.address))
-  if (
-    !equal(receipt.identity, sqlIdentity(options.scope, options.transactionDomain, target)) ||
-    receipt.combinationVersion !== options.combinationVersion ||
-    receipt.manifestDigest !== options.manifestDigest ||
-    !/^[a-f0-9]{64}$/.test(receipt.inputDigest)
-  )
+  if (!equal(receipt.identity, sqlIdentity(options.scope, options.transactionDomain, target)))
     return unknown
   const guard = receipt.responses[0]
   const own = receipt.responses[1]
-  if (guard?.participant !== options.guardParticipant || guard.protocol !== GUARD_FACT.protocol)
+  if (guard?.participant !== options.guards.participant || guard.protocol !== GUARD_FACT.protocol)
     return unknown
   if (receipt.kind === 'rolled_back') {
     const stopping = receipt.responses.at(-1)
@@ -109,6 +140,7 @@ function receiptView(
     if (
       !parsed.success ||
       !validBinding(parsed.data.binding, options, target) ||
+      !sameRequest(receipt, options, parsed.data.binding) ||
       parsed.data.error.requestId !== parsed.data.binding.command.input.requestId
     )
       return unknown
@@ -136,6 +168,7 @@ function receiptView(
   if (
     !parsed.success ||
     !validBinding(parsed.data.binding, options, target) ||
+    !sameRequest(receipt, options, parsed.data.binding) ||
     !validGuard(guard.reply, parsed.data.binding)
   )
     return unknown

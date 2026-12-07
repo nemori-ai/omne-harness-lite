@@ -1,4 +1,9 @@
-export type Notice = Readonly<{ kind: 'refused' | 'unavailable' | 'unknown'; text: string }>
+export type Notice = Readonly<{
+  kind: 'refused' | 'unavailable' | 'unknown'
+  text: string
+  /** The server's own word, when it gave a code and not a sentence: kept out of the text. */
+  detail?: string
+}>
 
 /** What every write and read of this module says for the outcomes that mean the same everywhere. */
 export const COMMON_SENTENCES = {

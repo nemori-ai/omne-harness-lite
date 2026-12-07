@@ -74,6 +74,9 @@ export type ProgramDisposalInput<P, B extends ContentBlock> = Readonly<{
   /** The host's own move of the guard of a position: the caller already holds the write of the parent. */
   moveGuard: OwnGuardMove
   commands: Pick<ToolCommands<P, B>, 'control'>
+  schedule: (
+    wake: Readonly<{ tenant: CallAccess<P>['tenant']; call: ToolCallId }>,
+  ) => Promise<unknown>
 }>
 
 /** What a host does for one position behind the barrier: bars its start, and asks its call to stop. */
@@ -107,7 +110,10 @@ export function createProgramDisposal<P, B extends ContentBlock>(
           operation,
           intent: { kind: 'stop' },
         })
-        if ('ok' in answer) return stopProgressOf(answer.ok.progress)
+        if ('ok' in answer) {
+          await input.schedule({ tenant, call }).catch(() => undefined)
+          return stopProgressOf(answer.ok.progress)
+        }
         return answer.failure.kind === 'commit-unknown' || answer.failure.kind === 'unavailable'
           ? 'unknown'
           : 'refused'

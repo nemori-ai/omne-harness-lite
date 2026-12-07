@@ -1,6 +1,7 @@
 import { sorted } from './json.ts'
 import { createHash } from 'node:crypto'
-import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { isSealedJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { entriesText, listDigester, type ListText } from '../list-digest.ts'
 import type {
   Adoption,
   BudgetCheck,
@@ -41,6 +42,24 @@ export function calibratedMethod(
     : Object.freeze({ ...meter, name: `${meter.name}+${suffixes.join('+')}` })
 }
 
+const TOKEN_INPUT = '\u0000omne-token-input\u0000'
+const MARK = JSON.stringify(TOKEN_INPUT)
+const digestUnits = listDigester()
+
+const escaped = (text: string): string => JSON.stringify(text).slice(1, -1)
+
+function unitsOf(tokenInput: JsonValue, before: string, after: string): ListText | null {
+  const [messages, ...rest] = tokenInput.kind === 'object' ? tokenInput.entries : []
+  if (messages?.key !== 'messages' || messages.value.kind !== 'array') return null
+  const others = rest.length === 0 ? '' : `,${entriesText(rest)}`
+  return {
+    head: `${before}"${escaped('{"messages":[')}`,
+    items: messages.value.items,
+    tail: `${escaped(`]${others}}`)}"${after}`,
+    write: each => escaped(writeJsonText(each)),
+  }
+}
+
 export function calibratedDigest(
   input: Readonly<{
     measure: MeterFacts
@@ -48,7 +67,7 @@ export function calibratedDigest(
   }>,
 ): string {
   const { measure, calibration } = input
-  const fixed = {
+  const fixedWith = (tokenInput: string) => ({
     profile: measure.profile,
     supplier: measure.supplier,
     context: measure.context,
@@ -56,13 +75,24 @@ export function calibratedDigest(
     parameters: measure.parameters,
     representation: {
       adoption: measure.representation.adoption,
-      tokenInput: writeJsonText(sorted(measure.representation.tokenInput)),
+      tokenInput,
       media: measure.representation.media,
     },
     calibration:
       calibration.anchor === null && calibration.outputs.length === 0 ? undefined : calibration,
-  }
-  return createHash('sha256').update(JSON.stringify(fixed)).digest('hex')
+  })
+  const tokenInput = sorted(measure.representation.tokenInput)
+  const outer = JSON.stringify(fixedWith(TOKEN_INPUT))
+  const where = outer.indexOf(MARK)
+  const units = outer.includes(MARK, where + 1)
+    ? null
+    : unitsOf(tokenInput, outer.slice(0, where), outer.slice(where + MARK.length))
+  return (
+    (units === null ? null : digestUnits(units)) ??
+    createHash('sha256')
+      .update(JSON.stringify(fixedWith(writeJsonText(tokenInput))))
+      .digest('hex')
+  )
 }
 
 export function unitExtras(
@@ -124,11 +154,9 @@ function inputCheck<U extends MeteredUnit>(
   const { measure, rules, amount } = input
   const supplier = measure.supplier.adoption
   const { context } = measure
+  // The input of a whole request may take the window; the output takes what the input leaves.
   const separate = context.input
-  const limit =
-    separate === null
-      ? BigInt(context.window.provided) - BigInt(context.output.provided)
-      : BigInt(separate.provided)
+  const limit = BigInt((separate ?? context.window).provided)
   const upstream = upstreamOf((separate ?? context.window).upstream, supplier)
   return {
     supplier,
@@ -200,6 +228,16 @@ async function countWith(
   return { ok: BigInt(counted.ok.tokens) }
 }
 
+function ownedFacts(facts: MeterFacts): MeterFacts {
+  const { tokenInput } = facts.representation
+  if (!isSealedJson(tokenInput)) return structuredClone(facts)
+  const copied = structuredClone({
+    ...facts,
+    representation: { ...facts.representation, tokenInput: null },
+  })
+  return { ...copied, representation: { ...copied.representation, tokenInput } }
+}
+
 async function measureCalibrated<U extends MeteredUnit>(
   input: Readonly<{
     rules: CalibratedMeterRules<U>
@@ -215,7 +253,7 @@ async function measureCalibrated<U extends MeteredUnit>(
   if (!sameAdoption(representation.adoption, rules.adoptions.representation))
     return { failure: { kind: 'unsupported', field: 'representation', adapter } }
   const { assembled: _assembled, ...facts } = submitted
-  const measure = structuredClone(facts)
+  const measure = ownedFacts(facts)
   const calibration = structuredClone(input.calibration)
   const owned = measure.representation
   const units = rules.contentOf(owned.tokenInput)

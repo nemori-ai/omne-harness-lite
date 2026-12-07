@@ -7,9 +7,16 @@ import {
   type TenantId,
 } from '@omne-harness/dispatch-contract'
 import {
+  workflowBodyContract,
+  workflowDefinitionCategoryDisplay,
+} from '@omne-harness/agent-contract'
+import { categoryContributionPlugin } from '@omne-harness/assets-cordis-contract/cordis'
+import {
   dispatchReconcilingKey,
+  dispatchWorkflowsPoint,
   dispatchingKey,
 } from '@omne-harness/dispatch-cordis-contract/cordis'
+import { WORKFLOW_DEFINITION_RULES } from '@omne-harness/dispatch-tools'
 import { dispatchPersistenceParticipant, dispatchPolicySchema } from '@omne-harness/dispatch-local'
 import { createDispatchLocalPlugin } from '@omne-harness/dispatch-local/cordis'
 import {
@@ -29,6 +36,11 @@ import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
 import { agentDefinitionCatalogKey } from '../agent-adoptions/definition-catalog.ts'
+import { loopFactsOf } from '../agent-adoptions/loop-facts.ts'
+import type { SessionId } from '@omne-harness/session-contract'
+import { LOOP_CATEGORY } from '../agent-loops/catalog.ts'
+import { WORKFLOW_CATEGORY } from './workflows.ts'
+import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { DISPATCH_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import {
@@ -43,6 +55,7 @@ import {
   lateCopies,
   createDispatchAuthority,
   definitionsOf,
+  lateReports,
   lateSessions,
   lateWaits,
 } from './ports.ts'
@@ -86,6 +99,18 @@ export const dispatchRow = defineRow({
     const system: unknown = ctx.get(DISPATCH_PRINCIPAL_KEY)
     installRowGrant(ctx, DISPATCH_COMPONENT)
     const holder = dispatchHolder(ctx)
+    const loopLayersOf = askerLayersOf(ctx, LOOP_CATEGORY)
+    const workflowLayersOf = askerLayersOf(ctx, WORKFLOW_CATEGORY)
+    ctx.plugin(
+      categoryContributionPlugin(
+        'workflow-definition-category',
+        {
+          contract: workflowBodyContract(WORKFLOW_DEFINITION_RULES),
+          display: workflowDefinitionCategoryDisplay(WORKFLOW_DEFINITION_RULES),
+        },
+        dispatchWorkflowsPoint,
+      ),
+    )
     const bindings = createDomainBindings<TenantId>(
       {
         storage: ctx.get(storageKey) as SqlStorage,
@@ -111,9 +136,20 @@ export const dispatchRow = defineRow({
         sessions: lateSessions(holder),
         waits: lateWaits(holder),
         copies: lateCopies(holder),
+        reports: lateReports(holder),
         definitions: definitionsOf(
           () => ctx.get(agentDefinitionCatalogKey),
           () => holder.turns,
+          tenant => loopLayersOf({ tenant }),
+          async (tenant, dispatcher, turn, asks) => {
+            const coordinator = await toolRuntimeHolder(ctx)
+              .workPrincipals()
+              ?.forSession({ actor: 'coordinator', tenant, session: dispatcher as SessionId })
+            if (coordinator === undefined || 'failure' in coordinator) return undefined
+            const asker = { principal: coordinator.ok, tenant, ...(turn === null ? {} : { turn }) }
+            return loopFactsOf(ctx, asker, asks)
+          },
+          tenant => workflowLayersOf({ tenant }),
         ),
       },
       clock: { now: nowOf(ctx) },

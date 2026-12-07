@@ -93,6 +93,7 @@ describe('a suite that asks for the gates over the rounds', () => {
     reads: 900,
     commits: 81,
     commitBytes: 1_000_000,
+    wallMs: 1000,
     requestBytes: 60_000 + 700 * round,
     homeBytes: 0,
     otherRequests: 0,
@@ -117,6 +118,8 @@ describe('a suite that asks for the gates over the rounds', () => {
     wallMs: 1,
     processorMs: null,
     requests: count * 2,
+    session: 's',
+    others: 0,
   })
 
   it('holds them only on a run of exactly the rounds the judgment reads; a shorter run keeps the readings', () => {

@@ -1,19 +1,29 @@
 import type { TenantId } from '@omne-harness/public-contract'
 import {
+  AudioIcon,
   Button,
+  CloseIcon,
   DownloadIcon,
+  FileIcon,
+  ImageIcon,
   IconButton,
   LoadingState,
   PlayIcon,
+  ViewIcon,
   Sheet,
   SheetContent,
   SheetTitle,
+  useInMediaPile,
 } from '@omne-harness/ui-kit'
 import type { ContentBlockKind } from '@omne-harness/content-block'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { PrintDocument } from '../model/preview-document.ts'
+import { FilePreview } from './file-preview.tsx'
+import type { PdfData } from './pdf-pages.tsx'
 import { IMAGE_TYPES } from '../model/attachment-tray.ts'
 import { mediaFile, mediaPicture, mediaRead } from '../parts.ts'
 import { UNREADABLE, unreadableOf, type Unreadable } from '../model/prepare.ts'
+import { kindName } from '../model/document-types.ts'
 import { saveName } from '../model/save-name.ts'
 import { readWhole, type DisplayTarget, type MediaClient, type Reference } from '../model/upload.ts'
 
@@ -25,6 +35,11 @@ export type MediaBlockProps = Readonly<{
   tenant: TenantId
   content: unknown
   modelRead?: string | undefined
+  preview?: true | undefined
+  openPreview?: (() => void) | undefined
+  openWeb?: ((url: string) => void) | undefined
+  printDocument?: PrintDocument | undefined
+  pdfData?: PdfData | undefined
   /** Where the original opens: in place of the thumbnail, as in a message; or over the paper, as on a canvas. */
   opens?: 'in-place' | 'over'
 }>
@@ -76,26 +91,35 @@ type Shown =
   | Readonly<{ kind: 'shown'; url: string }>
   | Readonly<{ kind: 'unreadable'; reason: string }>
 
+const READING: Shown = { kind: 'reading' }
+
 /** The address of the bytes of a medium, read through the protocol: the original, or a thumbnail. */
 function useAddress(props: MediaBlockProps, ref: Reference, whole: boolean): Shown {
   const { client, tenant } = props
-  const [shown, setShown] = useState<Shown>({ kind: 'reading' })
+  const of = `${ref.storage} ${ref.key} ${ref.digest}`
+  const [read, setRead] = useState<{ of: string; shown: Shown }>({ of, shown: READING })
   useEffect(() => {
     let live = true
-    let url: string | null = null
-    setShown({ kind: 'reading' })
-    void readWhole({ client, tenant, ref, target: whole ? null : THUMBNAIL }).then(read => {
+    void readWhole({ client, tenant, ref, target: whole ? null : THUMBNAIL }).then(answer => {
       if (!live) return
-      if (read.kind === 'unreadable') return setShown(read)
-      url = URL.createObjectURL(new Blob([new Uint8Array(read.bytes)], { type: read.mediaType }))
-      setShown({ kind: 'shown', url })
+      if (answer.kind === 'unreadable') return setRead({ of, shown: answer })
+      const url = URL.createObjectURL(
+        new Blob([new Uint8Array(answer.bytes)], { type: answer.mediaType }),
+      )
+      setRead({ of, shown: { kind: 'shown', url } })
     })
     return () => {
       live = false
-      if (url !== null) URL.revokeObjectURL(url)
     }
-  }, [client, tenant, ref.storage, ref.key, ref.digest, whole])
-  return shown
+  }, [client, tenant, of, whole])
+  const url = read.shown.kind === 'shown' ? read.shown.url : null
+  useEffect(
+    () => () => {
+      if (url !== null) URL.revokeObjectURL(url)
+    },
+    [url],
+  )
+  return read.of === of ? read.shown : READING
 }
 
 const altOf = (read: Read): string => (read.size === null ? '图片' : `图片 ${read.size}`)
@@ -112,7 +136,8 @@ function Original(props: MediaBlockProps & { readonly read: Read }) {
 }
 
 function Picture(props: MediaBlockProps & { readonly read: Read }) {
-  const over = props.opens === 'over'
+  const inPile = useInMediaPile()
+  const over = props.opens === 'over' || inPile
   const [whole, setWhole] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const shown = useAddress(props, props.read.ref, whole && !over)
@@ -173,7 +198,7 @@ type Described = Extract<
 >['body']
 
 function useDescription(
-  props: MediaBlockProps,
+  props: Pick<MediaBlockProps, 'client' | 'tenant'>,
   ref: Reference | null,
   asks: boolean,
 ): Described | null {
@@ -223,9 +248,20 @@ function WithRead({ kind, modelRead, note = null, children }: Said) {
   )
 }
 
+const KIND_GLYPHS: Readonly<Record<string, typeof FileIcon>> = {
+  image: ImageIcon,
+  voice: AudioIcon,
+}
+
+function KindGlyph({ kind }: Readonly<{ kind: string }>) {
+  const Glyph = KIND_GLYPHS[kind] ?? FileIcon
+  return <Glyph className="omne-media-kind" />
+}
+
 const unread = (kind: string) => (
   <p className="omne-media-line" {...mediaFile.props}>
-    〔{kind}〕这一块的内容读不懂
+    <KindGlyph kind={kind} />
+    这一块的内容读不懂
   </p>
 )
 
@@ -293,19 +329,56 @@ function Retrieve({ client, tenant, medium, name }: RetrieveProps) {
   )
 }
 
+const nameOf = (content: unknown, described: Described | null): string | undefined =>
+  isRecord(content) && typeof content['name'] === 'string' ? content['name'] : described?.name
+
 function FileLine(
   props: MediaBlockProps & { readonly read: Read; readonly described: Described | null },
 ) {
   const { ref } = props.read
-  const name = props.described?.name
+  const name = nameOf(props.content, props.described)
   return (
-    <div className="omne-media-row">
-      <p className="omne-media-line" {...mediaFile.props}>
-        〔{props.read.kind}〕{name === undefined ? '' : `${name} · `}
-        {ref.mediaType} · {sizeText(ref.bytes)}
-      </p>
-      <Retrieve client={props.client} tenant={props.tenant} medium={ref} name={name} />
-    </div>
+    <>
+      <div className="omne-media-row">
+        {props.preview ? (
+          <h3 className="omne-media-filename" title={name}>
+            {saveName(name, ref.mediaType)}
+          </h3>
+        ) : (
+          <p className="omne-media-line" title={ref.mediaType} {...mediaFile.props}>
+            <KindGlyph kind={props.read.kind} />
+            {name === undefined ? '' : `${name} · `}
+            {kindName(ref.mediaType)} · {sizeText(ref.bytes)}
+          </p>
+        )}
+        {props.openPreview && (
+          <IconButton label="预览文件" size="icon-compact" onClick={props.openPreview}>
+            <ViewIcon />
+          </IconButton>
+        )}
+        <Retrieve client={props.client} tenant={props.tenant} medium={ref} name={name} />
+      </div>
+      {props.preview && (
+        <FilePreview
+          key={JSON.stringify([props.tenant, ref.storage, ref.key, ref.digest])}
+          client={props.client}
+          tenant={props.tenant}
+          medium={ref}
+          name={saveName(name, ref.mediaType)}
+          openWeb={props.openWeb}
+          print={props.printDocument}
+          pdfData={props.pdfData}
+        />
+      )}
+    </>
+  )
+}
+
+export function FileName(props: Pick<MediaBlockProps, 'client' | 'tenant' | 'content'>) {
+  const read = readBlock(props.content)
+  const described = useDescription(props, typeof read === 'string' ? null : read.ref, true)
+  return typeof read === 'string' ? null : (
+    <>{saveName(nameOf(props.content, described), read.ref.mediaType)}</>
   )
 }
 
@@ -313,12 +386,21 @@ function FileBlock(props: MediaBlockProps) {
   const read = readBlock(props.content)
   const described = useDescription(props, typeof read === 'string' ? null : read.ref, true)
   const note = described === null ? null : unreadableOf(described.preprocess)
+  const video = typeof read === 'string' || !read.ref.mediaType.startsWith('video/') ? null : read
   return (
     <WithRead kind="file" modelRead={props.modelRead} note={note}>
       {typeof read === 'string' ? (
         unread(read)
       ) : (
-        <FileLine {...props} read={read} described={described} />
+        <>
+          <FileLine
+            {...props}
+            preview={video === null ? props.preview : undefined}
+            read={read}
+            described={described}
+          />
+          {video === null ? null : <Video {...props} medium={video.ref} />}
+        </>
       )}
     </WithRead>
   )
@@ -341,20 +423,38 @@ function Player(props: MediaBlockProps & { readonly medium: Reference }) {
   return <audio className="omne-media-player" controls autoPlay src={shown.url} />
 }
 
+function Video(props: MediaBlockProps & { readonly medium: Reference }) {
+  const shown = useAddress(props, props.medium, true)
+  if (shown.kind === 'reading') return <LoadingState label="正在读视频…" />
+  if (shown.kind === 'unreadable')
+    return <p className="omne-media-line">视频读不出来：{shown.reason}</p>
+  return <video className="omne-media-player" controls preload="metadata" src={shown.url} />
+}
+
 function Voice(props: MediaBlockProps & { readonly read: Read }) {
   const { ref } = props.read
   const [playing, setPlaying] = useState(false)
   const inline = isRecord(props.content) && typeof props.content['transcript'] === 'string'
   const described = useDescription(props, ref, !inline)
   const transcript = transcriptOf(props.content, described)
-  const length = durationText(props.content) ?? ref.mediaType
+  const length = durationText(props.content) ?? kindName(ref.mediaType)
   return (
     <div className="omne-media-voice">
       <div className="omne-media-row">
-        <p className="omne-media-line" {...mediaFile.props}>
-          〔{props.read.kind}〕{length} · {sizeText(ref.bytes)}
+        <p className="omne-media-line" title={ref.mediaType} {...mediaFile.props}>
+          <KindGlyph kind={props.read.kind} />
+          {length} · {sizeText(ref.bytes)}
         </p>
-        {playing ? null : (
+        {playing ? (
+          <IconButton
+            type="button"
+            size="icon-compact"
+            label="收起播放器"
+            onClick={() => setPlaying(false)}
+          >
+            <CloseIcon />
+          </IconButton>
+        ) : (
           <IconButton
             type="button"
             size="icon-compact"

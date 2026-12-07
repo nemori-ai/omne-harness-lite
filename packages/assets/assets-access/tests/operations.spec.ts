@@ -176,6 +176,15 @@ describe('describe-setting', () => {
     })
   })
 
+  it('an ordinary item goes out with the names of its enum values and its unit as the face gave them', async () => {
+    const world = createWorld()
+    const enumLabels = [{ value: 'read', title: '许读', description: '可以读，不能写。' }]
+    const item = { ...VIEWS.ordinary, enumLabels, unit: '分钟' }
+    world.answer({ describe: { kind: 'described', item } })
+    const answer = await call(world, 'describe-setting', ALICE)
+    expect(wire('describe-setting', answer)).toEqual({ outcome: 'succeeded', body: { item } })
+  })
+
   it.each(Object.entries(VIEWS))('a described %s item carries its revision', async (_, view) => {
     const world = createWorld()
     world.answer({ describe: { kind: 'described', item: view } })

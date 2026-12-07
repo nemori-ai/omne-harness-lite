@@ -81,7 +81,7 @@ export async function measureToolRun(options: RunOptions): Promise<RunMeasuremen
     defaultDelayMs: 20,
     root,
     storageLimits: { maxCommandBytes: RELEASE_COMMAND_LIMIT, ...options.storageLimits },
-    maxRunSteps: options.steps + 2,
+    maxLoopCalls: 4 * (options.steps + 2),
   })
   let ended: RunMeasurement['ended'] = 'completed'
   let outcome: string | null = null

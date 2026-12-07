@@ -19,10 +19,12 @@ import type {
   ModelClock,
   ModelCommands,
   ModelDecisionPreparation,
+  ModelGenerationPreparation,
   ModelHostAuthority,
   ModelLivePreparation,
   ModelInstanceHost,
   ModelMediaSource,
+  ModelProductStore,
   ModelPreferencesPort,
   ModelProfileMaintenance,
   ModelProfiles,
@@ -98,6 +100,24 @@ export abstract class ModelMediaSourceService<P = unknown>
   abstract readonly open: ModelMediaSource<P>['open']
 }
 export const modelMediaSourceKey = ModelMediaSourceService.provide
+
+/**
+ * The product seam of the send stage: read at each product, absent when no owner of media is installed.
+ * @owner packages/model/model-cordis-contract
+ */
+export abstract class ModelProductStoreService<P = unknown>
+  extends Service
+  implements ModelProductStore<P>
+{
+  static readonly provide = 'modelProductStore'
+
+  constructor(ctx: CordisContext) {
+    super(ctx, ModelProductStoreService.provide)
+  }
+
+  abstract readonly store: ModelProductStore<P>['store']
+}
+export const modelProductStoreKey = ModelProductStoreService.provide
 
 /** @owner packages/model/model-cordis-contract */
 export abstract class ModelStreamReferencesService<P>
@@ -190,6 +210,7 @@ export abstract class ModelCommandsService<P> extends Service implements ModelCo
   abstract readonly decideRetry: ModelCommands<P>['decideRetry']
   abstract readonly settle: ModelCommands<P>['settle']
   abstract readonly control: ModelCommands<P>['control']
+  abstract readonly recordPropagation: ModelCommands<P>['recordPropagation']
   abstract readonly acquireRead: ModelCommands<P>['acquireRead']
   abstract readonly nextRead: ModelCommands<P>['nextRead']
   abstract readonly endRead: ModelCommands<P>['endRead']
@@ -211,6 +232,8 @@ export abstract class ModelSendBoundaryService<P> extends Service implements Mod
   }
 
   abstract readonly send: ModelSendBoundary<P>['send']
+  declare readonly follow?: NonNullable<ModelSendBoundary<P>['follow']>
+  declare readonly cancelJob?: NonNullable<ModelSendBoundary<P>['cancelJob']>
 }
 export const modelSendBoundaryKey = ModelSendBoundaryService.provide
 
@@ -344,6 +367,21 @@ export abstract class ModelLivePreparationService<P>
 }
 export const modelLivePreparationKey = ModelLivePreparationService.provide
 
+/** @owner packages/model/model-cordis-contract */
+export abstract class ModelGenerationPreparationService<P>
+  extends Service
+  implements ModelGenerationPreparation<P>
+{
+  static readonly provide = 'modelGenerationPreparation'
+
+  constructor(ctx: CordisContext) {
+    super(ctx, ModelGenerationPreparationService.provide)
+  }
+
+  abstract readonly prepare: ModelGenerationPreparation<P>['prepare']
+}
+export const modelGenerationPreparationKey = ModelGenerationPreparationService.provide
+
 /**
  * The three entries of a running live call: a command, the planned end, and its media. They reach
  * the body of the call only in the process that holds it.
@@ -444,6 +482,7 @@ declare module '@deepseek-ai/cordis' {
     modelRequestPreparation: ModelRequestPreparationService<unknown>
     modelDecisionPreparation?: ModelDecisionPreparationService<unknown>
     modelLivePreparation?: ModelLivePreparationService<unknown>
+    modelGenerationPreparation?: ModelGenerationPreparationService<unknown>
     modelLiveCalls?: ModelLiveCallsService<unknown>
     modelPreparationResources: ModelPreparationResourcesService<unknown>
     modelHostAuthority: ModelHostAuthorityService<unknown>
@@ -452,6 +491,7 @@ declare module '@deepseek-ai/cordis' {
     modelStreamObservation?: ModelStreamObservationService<unknown>
     modelCredential?: ModelCredentialService
     modelMediaSource?: ModelMediaSourceService
+    modelProductStore?: ModelProductStoreService
   }
   interface Events {
     /**

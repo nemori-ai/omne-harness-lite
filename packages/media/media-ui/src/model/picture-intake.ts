@@ -74,7 +74,7 @@ export function createPictureIntake(deps: PictureIntakeDeps): Readonly<{
     if (closed) return failed(UNAVAILABLE)
     if (pictures.length === 0) return { kind: 'taken', attachments: [] }
     const tenant = readTenantText(scope)
-    if (tenant === undefined) return failed('读不懂这是哪个租户')
+    if (tenant === undefined) return failed('读不出当前账户，重新登录再试')
     const files: PickedFile[] = []
     const refused: string[] = []
     for (const { name, bytes } of pictures) {

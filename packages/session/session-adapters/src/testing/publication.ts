@@ -1,3 +1,8 @@
+import { canonical } from './canonical.ts'
+
+export const publicationKey = (cell: Readonly<{ namespace: string }>, operation: string) =>
+  canonical([cell.namespace, operation])
+
 export function publicationHooks() {
   const pauses = new Map<string, { reached(): void; released: Promise<void> }>()
   const faults = new Map<string, 'before-publish' | 'after-publish'>()

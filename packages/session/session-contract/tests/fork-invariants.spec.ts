@@ -170,8 +170,11 @@ describe('a session forked from a forked session reads no deeper than its layer 
     succeeded(await createWith(grand, childOf(child, await pointOf(child))), 'layer 2')
     await stepping(grand)
     const deeper = grand.peer('deeper-1')
-    const answer = await createWith(deeper, childOf(grand, await pointOf(grand)))
-    expect(refused(answer, 'layer 3')).toMatchObject({
+    succeeded(await createWith(deeper, childOf(grand, await pointOf(grand))), 'layer 3')
+    await stepping(deeper)
+    const deepest = deeper.peer('deepest-1')
+    const answer = await createWith(deepest, childOf(deeper, await pointOf(deeper)))
+    expect(refused(answer, 'layer 4')).toMatchObject({
       kind: 'invalid',
       field: 'creation.relation',
     })

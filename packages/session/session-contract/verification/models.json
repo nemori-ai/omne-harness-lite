@@ -1,7 +1,7 @@
 {
   "member": "session-contract",
   "model": "models/background-calls/BackgroundCalls.tla",
-  "scope": "finite model BackgroundCalls: one session, one or two backgrounded tool calls, at most two user stops and two outcome deliveries for each call, one human input, one archive. Each action is one session commit; the order of pending inputs, freezing, unarchiving, the Tool side of a stop and the physical end of the execution are not modelled. Safety only. No refinement proof to the implementation. Finite model InputDelivery: one session, three inputs of which one is a quiet stop reminder, at most three Runs and three model replies. It follows which inputs a model request shows and whether the brackets agree with it; a taking and its delivery are one action, the order of submits is free, cancellation, archive and compaction are not modelled. Safety only. No refinement proof to the implementation. Finite model SearchCoverage: two sessions with at most three log positions each, at most two index generations, one query at a time read in three steps, one process kill. Every log position stands for a matching message. The tailer, a rebuild with a swap at any time and the query steps interleave freely. Safety only; that the tailer catches up, a damaged index file and the verification of a candidate against the log are not modelled. No refinement proof to the implementation. Finite model SessionFork: two or three sessions, of which all but the first are forked from another, at most five entries on the position axis of a session, at most two compactions of a session. The moment of a fork is fixed in one step and the session is created in a later one; the source writes and compacts in between and afterwards. It follows which rows a view shows through its segments and which entry a position names. The content of a message, the validity of a prefix as a model request, work state, tenants, access and the archive are not modelled. Safety only. No refinement proof to the implementation.",
+  "scope": "finite model BackgroundCalls: one session, one or two backgrounded tool calls, at most two user stops and two outcome deliveries for each call, one human input, one archive. Each action is one session commit; the order of pending inputs, freezing, unarchiving, the Tool side of a stop and the physical end of the execution are not modelled. Safety only. No refinement proof to the implementation. Finite model InputDelivery: one session, three inputs of which one is a quiet stop reminder, at most three Runs and three model replies. It follows which inputs a model request shows and whether the brackets agree with it; a taking and its delivery are one action, the order of submits is free, cancellation, archive and compaction are not modelled. Safety only. No refinement proof to the implementation. Finite model SearchCoverage: two sessions with at most three log positions each, at most two index generations, one query at a time read in three steps, one process kill. Every log position stands for a matching message. The tailer, a rebuild with a swap at any time and the query steps interleave freely. Safety only; that the tailer catches up, a damaged index file and the verification of a candidate against the log are not modelled. No refinement proof to the implementation. Finite model SessionFork: two, three or four sessions, of which all but the first are forked from another, at most five entries on the position axis of a session, at most two compactions of a session. The moment of a fork is fixed in one step and the session is created in a later one; the source writes and compacts in between and afterwards. It follows which rows a view shows through its segments and which entry a position names. The content of a message, the validity of a prefix as a model request, work state, tenants, access and the archive are not modelled. Safety only. No refinement proof to the implementation. Finite model InputWithdrawal: one session, one original input that the parser reads either as a message or as a command, at most two sends of it, two withdrawals and one process restart; archive and unarchive at any time. Each action is one session commit or one step of the request queue; other inputs, Runs and the model view are not modelled. Safety only. No refinement proof to the implementation. Finite model AwaitedOutcome: one Run and one tool call a node of its loop waits for; Tool moves the call to the background and delivers one result; one cancel. Each action is one commit of its owner. It follows who consumes the result: the node, or the conversation as an input. A failed Run, an archive, a stop of the call, redeliveries and a node that does not wait are not modelled. Safety only. No refinement proof to the implementation.",
   "workers": 2,
   "timeoutSeconds": 600,
   "cases": [
@@ -49,6 +49,24 @@
       "name": "fork-three-sessions",
       "model": "models/session-fork/SessionFork.tla",
       "config": "models/session-fork/three-sessions.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "withdrawal-design",
+      "model": "models/input-withdrawal/InputWithdrawal.tla",
+      "config": "models/input-withdrawal/design.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "fork-four-sessions",
+      "model": "models/session-fork/SessionFork.tla",
+      "config": "models/session-fork/four-sessions.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "awaited-outcome",
+      "model": "models/awaited-outcome/AwaitedOutcome.tla",
+      "config": "models/awaited-outcome/one-call.cfg",
       "expected": "complete"
     }
   ],
@@ -178,6 +196,34 @@
       "invariant": "PrefixStable",
       "old": "ELSE segs[p][e] \\o <<[src |-> p, ep |-> e, from |-> 1, to |-> n - inherited]>>",
       "new": "ELSE <<[src |-> p, ep |-> e, from |-> 1, to |-> n - inherited]>>"
+    },
+    {
+      "name": "awaited-outcome-always-input",
+      "base": "awaited-outcome",
+      "old": "Disposition == IF Processed \\/ StillAwaited THEN \"kept\" ELSE \"input\"",
+      "new": "Disposition == \"input\"",
+      "invariant": "OneConsumer"
+    },
+    {
+      "name": "awaited-ignores-processed",
+      "base": "awaited-outcome",
+      "old": "Processed == node = \"fed\"",
+      "new": "Processed == FALSE",
+      "invariant": "OneConsumer"
+    },
+    {
+      "name": "awaited-cancel-keeps-advance",
+      "base": "awaited-outcome",
+      "old": "MayAdvance == run = \"active\"",
+      "new": "MayAdvance == run # \"ended\"",
+      "invariant": "OneConsumer"
+    },
+    {
+      "name": "awaited-ignores-cancel",
+      "base": "awaited-outcome",
+      "old": "StillAwaited == run = \"active\"",
+      "new": "StillAwaited == run # \"ended\"",
+      "invariant": "LetGoComesBack"
     }
   ],
   "controls": [
@@ -246,6 +292,30 @@
       "model": "models/search-coverage/SearchCoverage.tla",
       "config": "models/search-coverage/bad-silent-budget.cfg",
       "expected": "S1_Complete"
+    },
+    {
+      "name": "withdrawal-gate-before-recall",
+      "model": "models/input-withdrawal/InputWithdrawal.tla",
+      "config": "models/input-withdrawal/gate-before-recall.cfg",
+      "expected": "SendAnswersTrue"
+    },
+    {
+      "name": "withdrawal-no-gate",
+      "model": "models/input-withdrawal/InputWithdrawal.tla",
+      "config": "models/input-withdrawal/no-gate.cfg",
+      "expected": "WithdrawnNeverAdmitted"
+    },
+    {
+      "name": "withdrawal-volatile-withdrawal",
+      "model": "models/input-withdrawal/InputWithdrawal.tla",
+      "config": "models/input-withdrawal/volatile-withdrawal.cfg",
+      "expected": "WithdrawAnswersTrue"
+    },
+    {
+      "name": "withdrawal-message-only",
+      "model": "models/input-withdrawal/InputWithdrawal.tla",
+      "config": "models/input-withdrawal/message-only.cfg",
+      "expected": "WithdrawnNeverAdmitted"
     }
   ]
 }

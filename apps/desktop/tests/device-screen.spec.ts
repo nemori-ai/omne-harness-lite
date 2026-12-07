@@ -250,7 +250,7 @@ describe('the device screen route', () => {
     )
     const failed = await call(thrown, 'POST', '/device/screen')
     expect(failed?.status).toBe(500)
-    expect(await failed?.json()).toEqual({ reason: 'failed', detail: '屏幕后端出错' })
+    expect(await failed?.json()).toEqual({ reason: 'failed', detail: '截图没有成功' })
     expect(log).toEqual(['hide', 'list', 'capture main null', 'show'])
     log.length = 0
     const gone = deviceScreenRoute(

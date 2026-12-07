@@ -114,13 +114,11 @@ async function shown(body: unknown | undefined) {
   return { shell, fake }
 }
 
-it('the page of a provider: where its requests go and the interfaces it speaks, read from its body', async () => {
+it('the page of a provider: where its requests go, read from its body; not the interfaces it speaks', async () => {
   const { shell, fake } = await shown(OPENROUTER)
   expect(screen.getByRole('heading', { name: '接入方式' })).toBeTruthy()
   expect(screen.getByText('请求发往').nextElementSibling?.textContent).toBe('openrouter.ai')
-  expect(screen.getByText('接口').nextElementSibling?.textContent).toBe(
-    'Chat Completions、Messages',
-  )
+  expect(screen.queryByText('接口')).toBeNull()
   // The access block and the models block each open the category; the port shares one reading.
   expect(fake.opened).toEqual([`${TENANT}|model-provider`, `${TENANT}|model-provider`])
   expect(shell.items('attached').map(item => item.id)).toEqual([PROVIDER_BLOCK_ID, MODELS_BLOCK_ID])

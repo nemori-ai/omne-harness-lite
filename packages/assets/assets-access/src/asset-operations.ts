@@ -14,6 +14,7 @@ import {
   type CreationMode,
   type HoldingOutcome,
   type ManagedAsset,
+  type ManagedCheck,
   type ManagedList,
   type ManagedRequest,
   type RecallOutcome,
@@ -21,7 +22,10 @@ import {
   type UploadAppend,
   type UploadBegin,
   type UploadCommit,
+  type VersionRead,
   type CategoryEffect,
+  readPortrait,
+  type AssetPortrait,
 } from '@omne-harness/assets'
 import type { AssetsProtocol, CreationDetail } from '@omne-harness/assets-protocol'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -40,10 +44,13 @@ type AssetHandlers = Pick<
   | 'describe-category'
   | 'list-assets'
   | 'describe-asset'
+  | 'describe-asset-portrait'
   | 'create-asset'
   | 'begin-asset-upload'
   | 'append-asset-upload'
   | 'commit-asset-upload'
+  | 'check-asset'
+  | 'read-asset-version'
   | 'set-asset-enabled'
   | 'remove-asset'
   | 'query-asset-operation'
@@ -53,6 +60,12 @@ export type AssetOperationsInput = Readonly<{
   management: () => ManagementPort | undefined
   categories: () => CategoriesPort | undefined
   principals: TargetTenantPrincipals
+  settingsHolding?:
+    | ((
+        tenant: string,
+        row: AssetRow,
+      ) => Promise<Readonly<{ providerId: string; definitionId: string }> | undefined>)
+    | undefined
 }>
 
 const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
@@ -72,7 +85,9 @@ const publisherView = (publisher: Publisher) =>
     ? ({ kind: 'agent', session: publisher.session } as const)
     : ({ kind: publisher.kind } as const)
 
-function rowView(row: AssetRow) {
+function rowView(
+  row: AssetRow & { settingsHolding?: Readonly<{ providerId: string; definitionId: string }> },
+) {
   const { summary } = row
   return {
     category: row.capability.category,
@@ -82,6 +97,7 @@ function rowView(row: AssetRow) {
     enabled: row.enabled,
     holding: row.holding,
     origin: row.origin,
+    ...(row.settingsHolding === undefined ? {} : { settingsHolding: row.settingsHolding }),
     ...(row.from === undefined ? {} : { from: row.from }),
     ...(row.publisher === undefined ? {} : { publisher: publisherView(row.publisher) }),
     summary:
@@ -184,6 +200,50 @@ function committed(outcome: UploadCommit): Answer<'commit-asset-upload'> {
   return published(outcome)
 }
 
+function checked(outcome: ManagedCheck): Answer<'check-asset'> {
+  switch (outcome.kind) {
+    case 'checked': {
+      const references = outcome.references.map(({ category, name }) => ({ category, name }))
+      return { outcome: 'succeeded', body: { version: outcome.version, references } }
+    }
+    case 'absent':
+    case 'unknown-category':
+      return NOT_FOUND
+    case 'incomplete':
+      return { outcome: 'invalid', body: { reason: 'incomplete', missing: [...outcome.missing] } }
+    case 'denied':
+      return DENIED
+    case 'unavailable':
+      return UNAVAILABLE
+    case 'conflict':
+    case 'operation-conflict':
+      return CONFLICT
+    case 'invalid':
+      return { outcome: 'invalid', body: { reason: outcome.reason } }
+  }
+}
+
+function versionRead(read: VersionRead): Answer<'read-asset-version'> {
+  switch (read.kind) {
+    case 'body':
+      return { outcome: 'succeeded', body: { kind: 'data', body: read.body } }
+    case 'manifest': {
+      const entries = read.entries.map(({ path, bytes, digest }) => ({ path, bytes, digest }))
+      return { outcome: 'succeeded', body: { kind: 'directory', entries } }
+    }
+    case 'part': {
+      const { part, next, bytes } = read
+      return { outcome: 'succeeded', body: { kind: 'part', part, next, bytes } }
+    }
+    case 'absent':
+      return NOT_FOUND
+    case 'denied':
+      return DENIED
+    case 'unavailable':
+      return UNAVAILABLE
+  }
+}
+
 function begun(outcome: UploadBegin): Answer<'begin-asset-upload'> {
   switch (outcome.kind) {
     case 'accepted':
@@ -280,8 +340,13 @@ function recalled(outcome: RecallOutcome): Answer<'query-asset-operation'> {
 function detailOf(mode: CreationMode, contract: BodyContract): CreationDetail {
   if (mode === 'data') return { kind: 'data', schema: contract.schema }
   if (mode === 'directory' && contract.layout !== undefined) {
-    const { files, fileBytes, totalBytes } = contract.layout.limits
-    return { kind: 'directory', limits: { files, fileBytes, totalBytes } }
+    const { limits, nameAt } = contract.layout
+    const { files, fileBytes, totalBytes } = limits
+    return {
+      kind: 'directory',
+      limits: { files, fileBytes, totalBytes },
+      ...(nameAt === undefined ? {} : { nameAt }),
+    }
   }
   return { kind: 'none' }
 }
@@ -295,8 +360,13 @@ function requestOf(
       const made = capabilityId(request.category, request.name)
       if (!made.ok) return undefined
       return request.kind === 'create-asset'
-        ? { kind: 'create', capability: made.id }
-        : { kind: 'begin', capability: made.id, entries: request.manifest }
+        ? { kind: 'create', capability: made.id, expect: request.expect }
+        : {
+            kind: 'begin',
+            capability: made.id,
+            entries: request.manifest,
+            expect: request.expect,
+          }
     }
     case 'commit-asset-upload':
       return { kind: 'commit' }
@@ -384,13 +454,69 @@ async function effectOf(
       advice: placed.advice,
       disable: disable === undefined ? null : linesOf(disable),
       remove: remove === undefined ? null : linesOf(remove),
+      ...(placed.reaches === undefined ? {} : { reaches: placed.reaches }),
     }
   } catch {
     return undefined
   }
 }
 
-export function createAssetOperations(input: AssetOperationsInput): AssetHandlers {
+/** What the category of a held asset draws of it: null when a usable category draws none; undefined when it cannot be told now. */
+async function portraitOf(
+  categories: CategoriesPort | undefined,
+  tenant: string,
+  capability: CapabilityId,
+): Promise<AssetPortrait | null | undefined> {
+  const listing = categories?.describe(capability.category, tenant)
+  if (categories === undefined || listing === undefined || 'unusable' in listing) return undefined
+  const portrait = categories.portraitOf(capability.category, tenant)
+  if (portrait === undefined) return null
+  try {
+    const answer = await portrait.of({ tenant, capability })
+    return answer.kind === 'drawn' ? readPortrait(answer.portrait) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function withSettingsHolding(
+  input: AssetOperationsInput,
+  tenant: string,
+  value: ManagedList,
+): Promise<ManagedList>
+function withSettingsHolding(
+  input: AssetOperationsInput,
+  tenant: string,
+  value: ManagedAsset,
+): Promise<ManagedAsset>
+async function withSettingsHolding(
+  input: AssetOperationsInput,
+  tenant: string,
+  value: ManagedList | ManagedAsset,
+): Promise<ManagedList | ManagedAsset> {
+  const project = async (row: AssetRow): Promise<AssetRow> => {
+    const settingsHolding = await input.settingsHolding?.(tenant, row)
+    return settingsHolding === undefined ? row : { ...row, settingsHolding }
+  }
+  if (value.kind === 'page') return { ...value, items: await Promise.all(value.items.map(project)) }
+  if (value.kind === 'asset') return { ...value, row: await project(value.row) }
+  return value
+}
+
+type Seat = Readonly<{
+  acting(
+    login: LoginIdentity,
+    tenant: TenantId,
+  ): Promise<Acting | typeof DENIED | typeof UNAVAILABLE>
+  withCapability<T>(
+    category: string,
+    name: string,
+    refused: T,
+    use: (capability: CapabilityId) => Promise<T>,
+  ): Promise<T>
+}>
+
+function seatOf(input: AssetOperationsInput): Seat {
   async function acting(
     login: LoginIdentity,
     tenant: TenantId,
@@ -416,7 +542,22 @@ export function createAssetOperations(input: AssetOperationsInput): AssetHandler
     const made = capabilityId(category, name)
     return made.ok ? use(made.id) : Promise.resolve(refused)
   }
+  return { acting, withCapability }
+}
 
+type ReadName =
+  | 'describe-category'
+  | 'list-assets'
+  | 'describe-asset'
+  | 'describe-asset-portrait'
+  | 'check-asset'
+  | 'read-asset-version'
+  | 'query-asset-operation'
+
+function readOperations(
+  input: AssetOperationsInput,
+  { acting, withCapability }: Seat,
+): Pick<AssetHandlers, ReadName> {
   return {
     async 'describe-category'(call, body) {
       const asker = await categoryAsker(input.principals, call.principal, body.tenant)
@@ -443,7 +584,8 @@ export function createAssetOperations(input: AssetOperationsInput): AssetHandler
       if ('outcome' in a) return a
       const { category, after, limit } = body
       const page = await read(() => a.face.list({ ...a, category, after, limit }))
-      return 'outcome' in page ? page : listed(page)
+      if ('outcome' in page) return page
+      return listed(await withSettingsHolding(input, a.tenant, page))
     },
     async 'describe-asset'(call, body) {
       const a = await acting(call.principal, body.tenant)
@@ -451,18 +593,69 @@ export function createAssetOperations(input: AssetOperationsInput): AssetHandler
       return withCapability(body.category, body.name, NOT_FOUND, async capability => {
         const asset = await read(() => a.face.describe({ ...a, capability }))
         if ('outcome' in asset) return asset
-        const answer = described(asset)
+        const answer = described(await withSettingsHolding(input, a.tenant, asset))
         if (answer.outcome !== 'succeeded') return answer
         const effect = await effectOf(input.categories(), a.tenant, capability)
         return effect === undefined ? answer : { ...answer, body: { ...answer.body, effect } }
       })
     },
+    async 'describe-asset-portrait'(call, body) {
+      const a = await acting(call.principal, body.tenant)
+      if ('outcome' in a) return a
+      return withCapability(body.category, body.name, NOT_FOUND, async capability => {
+        const asset = await read(() => a.face.describe({ ...a, capability }))
+        if ('outcome' in asset) return asset
+        const held = described(asset)
+        if (held.outcome !== 'succeeded') return held
+        const portrait = await portraitOf(input.categories(), a.tenant, capability)
+        return portrait === undefined ? UNAVAILABLE : { outcome: 'succeeded', body: { portrait } }
+      })
+    },
+    async 'check-asset'(call, body) {
+      const a = await acting(call.principal, body.tenant)
+      if ('outcome' in a) return a
+      return withCapability(body.category, body.name, NAME_REFUSED, async capability => {
+        const outcome = await read(() =>
+          a.face.check({ ...a, capability, content: body.content, expect: body.expect }),
+        )
+        return 'outcome' in outcome ? outcome : checked(outcome)
+      })
+    },
+    async 'read-asset-version'(call, { tenant, category, name, ...asked }) {
+      const a = await acting(call.principal, tenant)
+      if ('outcome' in a) return a
+      return withCapability(category, name, NOT_FOUND, async capability => {
+        const outcome = await read(() => a.face.readVersion({ ...a, capability, ...asked }))
+        return 'outcome' in outcome ? outcome : versionRead(outcome)
+      })
+    },
+    async 'query-asset-operation'(call, body) {
+      const a = await acting(call.principal, body.tenant)
+      if ('outcome' in a) return a
+      const request = requestOf(body.request)
+      if (request === undefined) return NAME_REFUSED
+      const outcome = await read(() =>
+        a.face.recall({ ...a, operationId: body.operation, request }),
+      )
+      return 'outcome' in outcome ? outcome : recalled(outcome)
+    },
+  }
+}
+
+function writeOperations({ acting, withCapability }: Seat): Omit<AssetHandlers, ReadName> {
+  return {
     async 'create-asset'(call, body) {
       const a = await acting(call.principal, body.tenant)
       if ('outcome' in a) return a
       return withCapability(body.category, body.name, NAME_REFUSED, async capability => {
         const outcome = await write(() =>
-          a.face.createFromData({ ...a, operationId: body.operation, capability, body: body.body }),
+          a.face.createFromData({
+            ...a,
+            operationId: body.operation,
+            capability,
+            body: body.body,
+            expect: body.expect,
+          }),
         )
         return 'outcome' in outcome ? outcome : published(outcome)
       })
@@ -477,6 +670,7 @@ export function createAssetOperations(input: AssetOperationsInput): AssetHandler
             operationId: body.operation,
             capability,
             entries: body.manifest,
+            expect: body.expect,
           }),
         )
         return 'outcome' in outcome ? outcome : begun(outcome)
@@ -513,15 +707,10 @@ export function createAssetOperations(input: AssetOperationsInput): AssetHandler
       const outcome = await write(() => a.face.remove({ ...a, operationId: operation, holding }))
       return 'outcome' in outcome ? outcome : changed(outcome)
     },
-    async 'query-asset-operation'(call, body) {
-      const a = await acting(call.principal, body.tenant)
-      if ('outcome' in a) return a
-      const request = requestOf(body.request)
-      if (request === undefined) return NAME_REFUSED
-      const outcome = await read(() =>
-        a.face.recall({ ...a, operationId: body.operation, request }),
-      )
-      return 'outcome' in outcome ? outcome : recalled(outcome)
-    },
   }
+}
+
+export function createAssetOperations(input: AssetOperationsInput): AssetHandlers {
+  const seat = seatOf(input)
+  return { ...readOperations(input, seat), ...writeOperations(seat) }
 }

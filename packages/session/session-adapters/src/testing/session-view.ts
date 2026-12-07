@@ -33,10 +33,8 @@ export function sessionView<P>(
         coordination: 'coordinated',
         participants: new Set(['message', 'context-transition', 'custody', 'processed']),
       },
-      open: input => invoke(input, 'journal.open', view => view.journal.open(input)),
       attach: input => invoke(input, 'journal.attach', view => view.journal.attach(input)),
       detach: input => invoke(input, 'journal.detach', view => view.journal.detach(input)),
-      commit: input => invoke(input, 'journal.commit', view => view.journal.commit(input)),
       submit: input => invoke(input, 'journal.submit', view => view.journal.submit(input)),
       control: input => invoke(input, 'journal.control', view => view.journal.control(input)),
       acknowledge: input =>
@@ -45,47 +43,8 @@ export function sessionView<P>(
         invoke(input, 'journal.recordResult', view => view.journal.recordResult(input)),
       recordControl: input =>
         invoke(input, 'journal.recordControl', view => view.journal.recordControl(input)),
-      recordHandoff: input =>
-        invoke(input, 'journal.recordHandoff', view => view.journal.recordHandoff(input)),
-      prepareFinish: input =>
-        invoke(input, 'journal.prepareFinish', view => view.journal.prepareFinish(input)),
-      tryFinish: input => invoke(input, 'journal.tryFinish', view => view.journal.tryFinish(input)),
-      commitSettlement: input =>
-        invoke(input, 'journal.commitSettlement', view => view.journal.commitSettlement(input)),
-      recordTerminalObservation: input =>
-        invoke(input, 'journal.recordTerminalObservation', view =>
-          view.journal.recordTerminalObservation(input),
-        ),
-      readCancellationInstallation: input =>
-        invoke(
-          input,
-          'journal.readCancellationInstallation',
-          async view =>
-            (await view.journal.readCancellationInstallation?.(input)) ??
-            fail({
-              kind: 'unavailable',
-              owner: 'session-log-journal',
-              diagnostic: 'the session Journal has no cancellation installation read',
-            }),
-        ),
-      load: input => invoke(input, 'journal.load', view => view.journal.load(input)),
       inputs: input => invoke(input, 'journal.inputs', view => view.journal.inputs(input)),
-      readReplyAdmissions: input =>
-        invoke(input, 'journal.readReplyAdmissions', view =>
-          view.journal.readReplyAdmissions(input),
-        ),
-      readFinish: input =>
-        invoke(
-          input,
-          'journal.readFinish',
-          async view =>
-            (await view.journal.readFinish?.(input)) ??
-            fail({
-              kind: 'unavailable',
-              owner: 'session-log-journal',
-              diagnostic: 'the session Journal has no finish read',
-            }),
-        ),
+      reach: input => invoke(input, 'journal.reach', view => view.journal.reach(input)),
       query: input => invoke(input, 'journal.query', view => view.journal.query(input)),
       inputAcceptance: input =>
         invoke(input, 'journal.inputAcceptance', view => view.journal.inputAcceptance(input)),

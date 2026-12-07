@@ -66,6 +66,20 @@ const OPERATIONS = {
       signal,
     },
   },
+  'hold-media': {
+    body: {
+      tenant: ALICE.tenant,
+      ref,
+      holder: { work: 'dataset-1', position: 'data', purpose: 'dataset' },
+    },
+    method: 'hold',
+    commits: true,
+    input: {
+      tenant: ALICE.tenant,
+      ref,
+      holder: { owner: 'media/v1', work: 'dataset-1', position: 'data', purpose: 'dataset' },
+    },
+  },
 } as const
 type Name = keyof typeof OPERATIONS
 const NAMES = Object.keys(OPERATIONS) as Name[]
@@ -309,8 +323,24 @@ describe('what the domain answers becomes an outcome of the protocol', () => {
       { failure: { kind: 'invalid-reference' } },
       { outcome: 'not-found', body: {} },
     ],
+    ['hold-media', { ok: { facts } }, { outcome: 'succeeded', body: { facts } }],
+    ['hold-media', { failure: { kind: 'invalid-reference' } }, { outcome: 'not-found', body: {} }],
   ] as const)('%s: %j', async (name, reply, answer) => {
     expect(await call(answering(name, reply), name)).toEqual(answer)
+  })
+
+  it('hold-media keeps media/v1 as the owner of the holder whatever the body says (ME-13)', async () => {
+    const world = answering('hold-media', { ok: { facts } })
+    const forged = {
+      tenant: ALICE.tenant,
+      ref,
+      holder: { ...OPERATIONS['hold-media'].body.holder, owner: 'session/v1' },
+    }
+    expect(await call(world, 'hold-media', forged)).toEqual({
+      outcome: 'succeeded',
+      body: { facts },
+    })
+    expect(world.calls).toEqual([{ method: 'hold', input: OPERATIONS['hold-media'].input }])
   })
 
   it('describe-media adds where the preprocessing of the medium stands, read after its state', async () => {

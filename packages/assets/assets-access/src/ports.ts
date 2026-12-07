@@ -72,6 +72,8 @@ export type SettingView = Readonly<{
         effective: Readonly<{ value: Presence; source: Layer | null }>
         lockedBy: 'organization' | null
         editable: Editable
+        enumLabels?: readonly Readonly<{ value: SettingJson; title: string; description: string }>[]
+        unit?: string
       }>
     | Readonly<{
         kind: 'permission'
@@ -127,7 +129,7 @@ type WriteInput = ItemInput & Readonly<{ operation: string; expectedRevision: st
 
 export type CategoriesPort = Pick<
   CategoryView,
-  'list' | 'describe' | 'lookup' | 'atPoint' | 'effectOf'
+  'list' | 'describe' | 'lookup' | 'atPoint' | 'effectOf' | 'portraitOf'
 >
 
 export type ManagementPort = TenantManagement<Principal>

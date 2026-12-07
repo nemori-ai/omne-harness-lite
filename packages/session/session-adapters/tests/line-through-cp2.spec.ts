@@ -40,15 +40,13 @@ describe('the Journal and the Session log commit together on the real sqlite-pro
   it('one storage commit holds the Agent records and the Session participation, and both sides show it', async () => {
     const world = await open(await newRoot())
     const { execution, open: opening } = await seedCp2(world)
-    const opened = ok(await world.journal().open(opening))
-    const loaded = ok(await world.journal().load({ ...own, execution }))
+    ok(await world.loopJournal().openLoop(opening))
+    const request = await messageCommit(world, execution)
     const before = await world.published()
     const sessionBefore = await world.sessionRevision()
     world.commits.length = 0
 
-    const receipt = ok(
-      await world.journal().commit(messageCommit(execution, opened.authority, loaded)),
-    )
+    const receipt = ok(await world.loopJournal().appendLoop(request))
 
     expect(world.commits).toHaveLength(1)
     const [seen] = world.commits
@@ -68,30 +66,32 @@ describe('the Journal and the Session log commit together on the real sqlite-pro
     expect(after.agent).toBe(String(BigInt(before.agent) + 1n))
     expect(after.session).toBe(after.agent)
     expect(BigInt(await world.sessionRevision())).toBeGreaterThan(BigInt(sessionBefore))
-    expect(ok(await world.journal().load({ ...own, execution })).revision).toBe(receipt.revision)
+    expect(ok(await world.loopJournal().loadLoop({ ...own, execution })).revision).toBe(
+      receipt.revision,
+    )
   })
 
   it('a principal of another tenant is denied for the execution, and nothing is written', async () => {
     const world = await open(await newRoot())
     const { execution, open: opening } = await seedCp2(world)
-    const opened = ok(await world.journal().open(opening))
-    const loaded = ok(await world.journal().load({ ...own, execution }))
+    ok(await world.loopJournal().openLoop(opening))
+    const request = await messageCommit(world, execution)
+    const loaded = ok(await world.loopJournal().loadLoop({ ...own, execution }))
     const before = await world.published()
     world.commits.length = 0
 
-    expect(await world.journal().load({ ...other, execution })).toEqual({
-      failure: { kind: 'denied', action: 'load' },
+    expect(await world.loopJournal().loadLoop({ ...other, execution })).toEqual({
+      failure: { kind: 'denied', action: 'loadLoop' },
     })
-    const foreign: JournalCommitRequest = {
-      ...messageCommit(execution, opened.authority, loaded),
-      ...other,
-    }
-    expect(await world.journal().commit(foreign)).toEqual({
-      failure: { kind: 'denied', action: 'commit' },
+    const foreign: JournalCommitRequest = { ...request, ...other }
+    expect(await world.loopJournal().appendLoop(foreign)).toEqual({
+      failure: { kind: 'denied', action: 'appendLoop' },
     })
     expect(world.commits).toEqual([])
     expect(await world.published()).toEqual(before)
-    expect(ok(await world.journal().load({ ...own, execution })).revision).toBe(loaded.revision)
+    expect(ok(await world.loopJournal().loadLoop({ ...own, execution })).revision).toBe(
+      loaded.revision,
+    )
   })
 })
 
@@ -132,24 +132,24 @@ describe('a process killed after the commit', () => {
 
     const world = await open(root)
     const execution = line.request.execution
-    expect(ok(await world.journal().load({ ...own, execution })).revision).toBe(
+    expect(ok(await world.loopJournal().loadLoop({ ...own, execution })).revision).toBe(
       line.receipt.revision,
     )
     expect(await world.published()).toEqual(line.published)
 
     world.commits.length = 0
-    const again = await world.journal().commit(line.request)
+    const again = await world.loopJournal().appendLoop(line.request)
     expect(again).toEqual({ ok: line.receipt })
 
-    expect(ok(await world.journal().load({ ...own, execution })).revision).toBe(
+    expect(ok(await world.loopJournal().loadLoop({ ...own, execution })).revision).toBe(
       line.receipt.revision,
     )
     expect(await world.published()).toEqual(line.published)
     expect(await world.sessionRevision()).toBe(line.sessionRevision)
     expect(world.commits.filter(seen => seen.result.kind === 'committed')).toEqual([])
 
-    expect(await world.journal().load({ ...other, execution })).toEqual({
-      failure: { kind: 'denied', action: 'load' },
+    expect(await world.loopJournal().loadLoop({ ...other, execution })).toEqual({
+      failure: { kind: 'denied', action: 'loadLoop' },
     })
   })
 })

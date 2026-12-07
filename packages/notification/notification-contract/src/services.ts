@@ -17,14 +17,21 @@ import type {
   sendIdentitySchema,
   sendRequestSchema,
 } from './values.ts'
+import type { StrategyChoice, StrategyReading, WakeCeiling } from './attention.ts'
 import type { MarkOperation } from './decide-mark.ts'
-import type { Destination, DestinationRef, MinLevel } from './delivery-model.ts'
+import type { Destination, DestinationRef, MinLevel, StandingItem } from './delivery-model.ts'
 import type {
   SubscriptionRefusal,
   subscriptionChangeSchema,
   subscriptionKeySchema,
 } from './decide-subscription.ts'
 import type { Subscription } from './model.ts'
+import type {
+  ScopeClosed,
+  ScopeClosingInput,
+  ScopeCloseRefusal,
+  ScopePruneInput,
+} from './scopes.ts'
 
 export type Actor =
   | Readonly<{ kind: 'owner' }>
@@ -61,6 +68,14 @@ export interface NotificationSending {
     ctx: CallContext,
     identity: SendIdentityInput,
   ): Promise<Outcome<SendStatus, ParseRefusal | 'not-permitted'>>
+  closeScope(
+    ctx: CallContext,
+    closing: ScopeClosingInput,
+  ): Promise<Outcome<ScopeClosed, ParseRefusal | ScopeCloseRefusal>>
+  prune(
+    ctx: CallContext,
+    prune: ScopePruneInput,
+  ): Promise<Outcome<null, ParseRefusal | 'not-permitted'>>
 }
 
 export type InboxFilter = 'unresolved' | 'all'
@@ -83,12 +98,15 @@ export type NotificationSummary = Readonly<{
   cause: Cause
   acceptedAt: Instant
   marks: Marks
+  external: boolean
+  subject: string | null
+  replaceKey: string | null
 }>
 
 export type InboxPage = Readonly<{ entries: readonly NotificationSummary[]; next: number | null }>
 
 export type NotificationView = NotificationSummary &
-  Readonly<{ subject: string | null; at: Instant; body: string; locator: Locator | null }>
+  Readonly<{ at: Instant; body: string; locator: Locator | null }>
 
 export type NotificationRef = Readonly<{ recipient: RecipientRef; identity: SendIdentity }>
 export type NotificationRefInput = Readonly<{
@@ -100,8 +118,14 @@ export type NotificationRefInput = Readonly<{
 export type InboxReadRefusal = 'invalid-request' | 'not-found'
 export type InboxRefusal = InboxReadRefusal | 'restore-first' | 'superseded'
 
+export type StandingEntry = StandingItem & Readonly<{ level: BoxedLevel }>
+
 export interface NotificationInbox {
   list(ctx: CallContext, query: InboxQuery): Promise<Outcome<InboxPage, InboxReadRefusal>>
+  standing(
+    ctx: CallContext,
+    recipient: RecipientRef,
+  ): Promise<Outcome<readonly StandingEntry[], InboxReadRefusal>>
   /** Reads one notification in full. Reading does not mark it seen. */
   read(
     ctx: CallContext,
@@ -111,6 +135,11 @@ export interface NotificationInbox {
     ctx: CallContext,
     ref: NotificationRefInput,
     operation: MarkOperation,
+  ): Promise<Outcome<Marks, InboxRefusal>>
+  snooze(
+    ctx: CallContext,
+    ref: NotificationRefInput,
+    until: Instant | null,
   ): Promise<Outcome<Marks, InboxRefusal>>
 }
 
@@ -127,6 +156,12 @@ export type Beat =
 export type RecipientRefusal = 'invalid-request' | 'not-permitted'
 export type SubscriptionRemovalRefusal = RecipientRefusal | 'invalid-scope' | 'not-own-recipient'
 export type BeatRefusal = RecipientRefusal | 'out-of-range'
+export type StrategyRefusal =
+  | RecipientRefusal
+  | 'unknown-kind'
+  | Readonly<{ kind: 'not-usable'; why: string }>
+  | Readonly<{ kind: 'over-ceiling'; ceiling: WakeCeiling }>
+export type CeilingRefusal = RecipientRefusal | Readonly<{ kind: 'bound-shorter'; batch: string }>
 
 export interface NotificationSubscriptions {
   /** Sets one subscription. It affects sends accepted afterwards, never what is in an inbox. */
@@ -140,12 +175,32 @@ export interface NotificationSubscriptions {
     ctx: CallContext,
     recipient: RecipientRef,
   ): Promise<Outcome<readonly Subscription[], RecipientRefusal>>
+  listTenant(ctx: CallContext): Promise<Outcome<readonly Subscription[], 'not-permitted'>>
   beat(ctx: CallContext, recipient: RecipientRef): Promise<Outcome<Beat, RecipientRefusal>>
   setBeat(
     ctx: CallContext,
     recipient: RecipientRef,
     beat: Beat,
   ): Promise<Outcome<Beat, BeatRefusal>>
+  strategy(
+    ctx: CallContext,
+    recipient: RecipientRef,
+  ): Promise<Outcome<StrategyReading, RecipientRefusal>>
+  setStrategy(
+    ctx: CallContext,
+    recipient: RecipientRef,
+    chosen: StrategyChoice,
+  ): Promise<Outcome<StrategyReading, StrategyRefusal>>
+  setFocus(
+    ctx: CallContext,
+    recipient: RecipientRef,
+    on: boolean,
+  ): Promise<Outcome<StrategyReading, RecipientRefusal>>
+  setCeiling(
+    ctx: CallContext,
+    recipient: RecipientRef,
+    ceiling: WakeCeiling | null,
+  ): Promise<Outcome<StrategyReading, CeilingRefusal>>
 }
 
 export type DestinationState = 'enabled' | 'disabled' | 'channel-absent'
@@ -187,7 +242,14 @@ export interface NotificationDestinations {
 
 export type CatalogEventType = Pick<
   EventTypeDeclaration,
-  'name' | 'label' | 'description' | 'subscribable' | 'nameable' | 'defaults' | 'external'
+  | 'name'
+  | 'label'
+  | 'description'
+  | 'subscribable'
+  | 'nameable'
+  | 'defaults'
+  | 'external'
+  | 'attributes'
 > &
   Readonly<{
     kind: 'event' | 'standing'

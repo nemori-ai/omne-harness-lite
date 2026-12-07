@@ -24,13 +24,18 @@ import { adoption as vocabulary, tree } from './protocol.ts'
 import { textBody, textReturns } from './returns.ts'
 import { bounded, utf8Length } from './text.ts'
 
-/** How one command faces a program: it gives a value of `schema`, or is closed. */
+/** How one command faces a program: it gives a value of `schema`, or is closed. `value`: closed, and its answer has a value every caller is given. */
 export type ProgramSide =
   | Readonly<{ kind: 'data'; schema: object; external: boolean; unless?: readonly string[] }>
+  | Readonly<{ kind: 'value'; schema: object; external: boolean }>
   | Readonly<{ kind: 'closed' }>
 
 /** What a command answers: the text a reader gets and, when the answer has one, the value a program gets. */
-export type Answer = Readonly<{ text: string; data?: unknown }>
+export type Answer = Readonly<{
+  text: string
+  data?: unknown
+  failure?: import('@omne-harness/tool-contract').ProgramCallFailure
+}>
 
 /** The most one value handed to a program may take as JSON text. */
 export const PROGRAM_DATA_MAX_BYTES = 8 * 1024 * 1024
@@ -49,7 +54,7 @@ const answerCodec = describedAdoption({
 })
 
 export function programAccess(side: ProgramSide): ToolProgramAccess {
-  return side.kind === 'closed' ? side : { kind: 'open', unless: side.unless ?? [] }
+  return side.kind === 'data' ? { kind: 'open', unless: side.unless ?? [] } : { kind: 'closed' }
 }
 
 function toJson(value: unknown): JsonValue {
@@ -67,7 +72,9 @@ function toJson(value: unknown): JsonValue {
   }
 }
 
-type Data = Extract<ProgramSide, { kind: 'data' }>
+type Data = Exclude<ProgramSide, { kind: 'closed' }>
+const valued = (side: ProgramSide | undefined): side is Data =>
+  side !== undefined && side.kind !== 'closed'
 const idOf = (name: string) => `@omne-harness/tool-definitions/program/${name}`
 
 function declared(name: string, side: Data): Extract<ToolProgramDeclaration, { kind: 'json' }> {
@@ -90,7 +97,7 @@ function answerReturns(
   name: string,
   side: Data,
 ): Extract<ToolReturnDeclaration, { kind: 'ordinary' }> {
-  const id = `${idOf(name)}/answer`
+  const id = side.kind === 'value' ? 'answer-output' : `${idOf(name)}/answer`
   const document = { type: 'object', required: ['text'], properties: { text: { type: 'string' } } }
   return {
     kind: 'ordinary',
@@ -131,6 +138,7 @@ function answerParts(name: string, side: Data, maximum: number) {
           }),
       }),
     },
+    failure: value => value.failure,
     encode: value => succeed(value.data === undefined ? null : toJson(value.data)),
   }
   return {
@@ -202,7 +210,7 @@ export type CommandOperationSpec<A, E> = Readonly<{
 }>
 
 export function commandReturns(entry: string, text: Adoption, side: ProgramSide | undefined) {
-  return side?.kind === 'data' ? answerReturns(entry, side) : textReturns(text)
+  return valued(side) ? answerReturns(entry, side) : textReturns(text)
 }
 
 /** One command as an operation: its text is bounded; a command with a value keeps the value whole. */
@@ -216,11 +224,14 @@ export function commandOperation<A, E>(
   const parameters = { kind: 'declared', value: spec.parameters } as const
   const common = { kind: 'ordinary', parameters: spec.arguments, waits: [] } as const
   const bound = async (args: A, environment: E, execution: ToolExecutionContext) => {
-    const { text, data } = await run(args, environment, execution)
+    const { text, data, failure } = await run(args, environment, execution)
     const shown = bounded(text, maximum)
-    return isProgramCall(execution) && data !== undefined ? { text: shown, data } : { text: shown }
+    if (side?.kind !== 'value' && !isProgramCall(execution)) return { text: shown }
+    if (failure !== undefined)
+      return { text: shown, failure: { ...failure, message: bounded(failure.message, maximum) } }
+    return data === undefined ? { text: shown } : { text: shown, data }
   }
-  if (side?.kind === 'data')
+  if (valued(side))
     return defineToolOperation<A, Answer, E, ToolMessageContentBlock, Declared>({
       parameters,
       returns: answerReturns(entry, side),

@@ -32,6 +32,19 @@ export {
   type UnreachableDrawing,
 } from './projection.ts'
 export {
+  ACTION_TOKENS,
+  NEAR_RESERVED,
+  RESERVED_TOKENS,
+  apart,
+  tokensPutBy,
+  tooNear,
+  type ActionToken,
+  type Apart,
+  type Painted,
+  type Reserved,
+} from './reserved.ts'
+export {
+  APP_PART,
   KEYMAP_POINT,
   LAYOUT_POINT,
   RENDER_POINT,
@@ -136,8 +149,10 @@ export type {
   SlotItems,
   SlotName,
 } from './slots.ts'
+export { FELL_BACK } from './host.ts'
 export type {
   Described,
+  DrawnAt,
   Fallen,
   Hosted,
   LoginCredentials,

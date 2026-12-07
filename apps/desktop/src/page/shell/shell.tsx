@@ -1,5 +1,6 @@
 import {
   memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -18,19 +19,26 @@ import type {
 } from '@omne-harness/shell-contract'
 import {
   AppTooltipProvider,
+  EmptyState,
+  FileIcon,
   RedrawProvider,
   FIGURE_SIZE,
   FigureSeat,
   FigureStage,
   FlipLayer,
+  IconButton,
   InkBubble,
   InlineNotice,
   LoadingState,
+  OutOfTouch,
+  PageColumn,
+  TurnIcon,
   useFaceFlip,
   useSizeFactor,
   type Box,
   type FaceFlip,
   type FigureControl,
+  ContactIcon,
 } from '@omne-harness/ui-kit'
 import type { Connectivity } from '../connectivity.ts'
 import { NO_FIGURE_DEVICE, type FigureDevice } from './desk/device.ts'
@@ -38,12 +46,12 @@ import { useStay } from './desk/stay.ts'
 import { Float } from './float.tsx'
 import type { ShellNote } from './say-note.ts'
 import { useShellNote, useShutOnTurn } from './say-note-view.tsx'
-import { goHome, homeOf, mergedOf } from './home.ts'
+import { goHome, homeOf, mergedOf, waitingTitleOf } from './home.ts'
 import type { FloatPlaces } from './float-place.ts'
 import { useConflicts, useSlot, useWatched } from './hooks.ts'
-import { Item } from './item.tsx'
+import { Item, PageFailed } from './item.tsx'
 import { runAction } from './dispatch.ts'
-import { bindShellKeys, shellKeys } from './keys.ts'
+import { bindShellKeys, keyOfAction, shellKeys } from './keys.ts'
 import { ShellPalette } from './palette.tsx'
 import { lackText, type Lack, type LackSlot } from './lacks.ts'
 import {
@@ -54,20 +62,24 @@ import {
   shellWorkspace,
   shellWorkspacePage,
 } from './parts.ts'
-import { pressSeat, useSeatedHome } from './seats.ts'
+import { BACK_SEAT, pressSeat, useSeatedHome } from './seats.ts'
 import {
+  CONNECTING_TEXT,
+  GIVEN_UP_TEXT,
   NarrowNavigation,
   RECONNECTING_TEXT,
+  Reconnecting,
   Sidebar,
   type SidebarProps,
   type SizeSwitch,
   type ThemeSwitch,
 } from './sidebar.tsx'
 import type { SidebarWidth } from './sidebar-motion.ts'
-import type { Face, PageFocus, ShellState } from './state.ts'
-import { ToldAtHome } from './told.tsx'
+import type { Face, PageFocus, PageLeft, ShellState } from './state.ts'
+import { deskTold, ToldAtHome, toldPlace, type FigureAt } from './told.tsx'
 
 export type { SizeSwitch, ThemeSwitch } from './sidebar.tsx'
+export { CONNECTING_TEXT }
 
 export type ConnectivitySource = {
   current(): Connectivity
@@ -85,7 +97,7 @@ export type ShellProps = Readonly<{
   missingAtForwarding?: readonly string[]
 }>
 
-export const NO_LOGIN_TEXT = '这个部署没有开放登录'
+export const NO_LOGIN_TEXT = '这个服务没有开放登录'
 export const RECALL_TEXT = '叫它回来'
 
 /** What the hidden status line says the figure is written as doing. */
@@ -137,25 +149,32 @@ export function figureText(merged: MergedFigure): string {
   return merged.subject === undefined ? said : `${said}：${merged.subject}`
 }
 
+export const STALE_TEXT = '应用的版本旧了，需要重启。'
+
 function StaleApp(props: { missing: readonly string[] }) {
   if (props.missing.length === 0) return null
   return (
-    <InlineNotice tone="caution" role="alert" className="shell-banner" still>
-      {`应用的版本旧了，需要重启。它不认得这个页面要用的：${props.missing.join('、')}。`}
-    </InlineNotice>
+    <InlineNotice
+      tone="caution"
+      role="alert"
+      className="shell-banner"
+      still
+      title={STALE_TEXT}
+      detail={props.missing.join('、')}
+    />
   )
 }
 
 export const THREW_TEXT = '界面有几块启动时出错，没有起来'
 export const HELD_TEXT = '连着两次让应用起不来，已经停掉'
-export const HELD_HINT = '换一版，或者不再装它，就放开'
+export const HELD_HINT = '换一版，或者禁用再启用，就再试一次'
 
 function Fallen(props: { state: ShellState }) {
   const fallen = useWatched(props.state.fallen)
   const named = (why: 'threw' | 'held'): string =>
     fallen
       .filter(each => each.why === why)
-      .map(each => each.name)
+      .map(each => each.label ?? each.name)
       .join('、')
   const threw = named('threw')
   const held = named('held')
@@ -206,6 +225,8 @@ export const gateConflictText = (by: readonly string[]): string =>
 export const backConflictText = (by: readonly string[]): string =>
   `反面有 ${by.length} 份，来自 ${by.join('、')}，都没有显示。`
 
+export const TO_FRONT_LABEL = '翻到正面'
+
 function Gate(props: { state: ShellState; connectivity: Connectivity }) {
   const [gate] = useSlot(props.state.slots, 'gate')
   const [conflict] = useConflicts(props.state.slots, 'gate')
@@ -228,9 +249,9 @@ function Gate(props: { state: ShellState; connectivity: Connectivity }) {
         ) : gate !== undefined ? (
           <Item key={gate.id} render={() => gate.render({})} />
         ) : props.connectivity === 'connecting' ? (
-          <LoadingState className="shell-connecting" label={CONNECTING_TEXT} />
+          <LoadingState label={CONNECTING_TEXT} />
         ) : (
-          <p className="shell-gate-closed">{NO_LOGIN_TEXT}</p>
+          <EmptyState icon={ContactIcon} title={NO_LOGIN_TEXT} still />
         )}
       </div>
     </div>
@@ -252,9 +273,7 @@ function Outside(props: {
       {...shellApp.props}
     >
       <div className="shell-drag-strip" aria-hidden="true" />
-      {props.connectivity === 'disconnected' ? (
-        <LoadingState className="shell-reconnecting" label={RECONNECTING_TEXT} />
-      ) : null}
+      <Reconnecting connectivity={props.connectivity} />
       <StaleApp missing={props.missing} />
       <Fallen state={props.state} />
       {props.login === 'signing-out' ? (
@@ -266,19 +285,24 @@ function Outside(props: {
   )
 }
 
-export const CONNECTING_TEXT = '正在连接服务……'
-
 /** A page or gate whose module lacks something it needs: one sentence for each, or the wait for the connection. */
 export function Lacks(props: { lacks: readonly Lack[]; slot: LackSlot }) {
   const said = props.lacks.flatMap(lack =>
     lack.kind === 'connecting' ? [] : [lackText(lack, props.slot)],
   )
-  if (said.length < props.lacks.length)
-    return <LoadingState className="shell-connecting" label={CONNECTING_TEXT} />
-  return [...new Set(said)].map(text => (
-    <InlineNotice key={text} tone="caution" role="status" className="shell-page-lack" still>
-      {text}
-    </InlineNotice>
+  if (said.length < props.lacks.length) return <LoadingState label={CONNECTING_TEXT} />
+  const details = new Map<string, string[]>()
+  for (const { text, detail } of said) details.set(text, [...(details.get(text) ?? []), detail])
+  return [...details].map(([text, detail]) => (
+    <InlineNotice
+      key={text}
+      tone="caution"
+      role="status"
+      className="shell-page-lack"
+      still
+      title={text}
+      detail={[...new Set(detail)].join('、')}
+    />
   ))
 }
 
@@ -340,6 +364,7 @@ function Back(props: {
   scope: string | undefined
   item: BackItem | undefined
   conflict: SlotConflict | undefined
+  waitingTitle: string | undefined
   away: boolean
   leaving: boolean
   element: React.RefObject<HTMLElement | null>
@@ -359,12 +384,29 @@ function Back(props: {
       tabIndex={-1}
       inert={props.away}
     >
+      <FigureSeat name={BACK_SEAT} priority={0} className="shell-back-seat" />
       {conflict !== undefined ? (
-        <InlineNotice tone="danger" role="alert" className="shell-banner" still>
-          {backConflictText(conflict.by)}
-        </InlineNotice>
+        <>
+          <InlineNotice tone="danger" role="alert" className="shell-banner" still>
+            {backConflictText(conflict.by)}
+          </InlineNotice>
+          <IconButton
+            label={TO_FRONT_LABEL}
+            shortcut={keyOfAction(state, 'shell.turn-face')}
+            className="shell-back-turn"
+            onClick={() => state.face.turn()}
+          >
+            <TurnIcon aria-hidden="true" />
+          </IconButton>
+        </>
       ) : item !== undefined ? (
-        <BackBody key={item.id} item={item} scope={scope} state={state} />
+        <BackBody
+          key={item.id}
+          item={item}
+          scope={scope}
+          state={state}
+          waitingTitle={props.waitingTitle}
+        />
       ) : null}
     </section>
   )
@@ -374,12 +416,15 @@ const BackBody = memo(function BackBody(props: {
   item: BackItem
   scope: string | undefined
   state: ShellState
+  waitingTitle: string | undefined
 }) {
-  const { item, scope, state } = props
+  const { item, scope, state, waitingTitle } = props
   return (
     <Item
       scope={scope}
-      render={() => item.render({ scope, turn: state.face.turn, home: () => goHome(state) })}
+      render={() =>
+        item.render({ scope, turn: state.face.turn, home: () => goHome(state), waitingTitle })
+      }
     />
   )
 })
@@ -390,9 +435,16 @@ const WorkspacePage = memo(function WorkspacePage(props: {
   scope: string | undefined
   focus: PageFocus | undefined
   lacks: readonly Lack[]
+  home: PageItem | undefined
+  goHome: () => void
 }) {
-  const { page, scope, focus, lacks } = props
-  const toPage = focus?.page === page.id ? { scope, subject: focus.subject } : { scope }
+  const { page, scope, focus, lacks, home, goHome } = props
+  const way =
+    home === undefined || home.id === page.id ? undefined : { title: home.title, go: goHome }
+  const toPage = useMemo(
+    () => (focus?.page === page.id ? { scope, subject: focus.subject } : { scope }),
+    [focus, page.id, scope],
+  )
   return (
     <section
       className="shell-page"
@@ -404,22 +456,96 @@ const WorkspacePage = memo(function WorkspacePage(props: {
       {lacks.length > 0 ? (
         <Lacks lacks={lacks} slot="pages" />
       ) : (
-        <Item scope={scope} render={() => page.render(toPage)} />
+        <Item
+          scope={scope}
+          failed={error => <PageFailed title={page.title} error={error} home={way} />}
+          render={() => page.render(toPage)}
+        />
       )}
     </section>
   )
 })
 
+export const pageLeftText = (left: PageLeft): string =>
+  left.named === undefined
+    ? `「${left.title}」这一页撤下了。`
+    : `「${left.title}」这一页随${left.named}撤下了。`
+
+/** Where the page that was taken away stood: the focus it held comes here. */
+function PageGone(props: { left: PageLeft }) {
+  const section = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const now = document.activeElement
+    if (now === null || now === document.body) section.current?.focus({ preventScroll: true })
+  }, [])
+  const { left } = props
+  return (
+    <section
+      ref={section}
+      className="shell-page"
+      aria-label={left.title}
+      data-page-gone={left.id}
+      tabIndex={-1}
+    >
+      <PageColumn>
+        <EmptyState
+          icon={FileIcon}
+          role="status"
+          still
+          title={<span title={left.by}>{pageLeftText(left)}</span>}
+        />
+      </PageColumn>
+    </section>
+  )
+}
+
+/** Each face keeps where its focus was; showing it again gives that back, unless the focus has gone somewhere since. */
+function useFaceFocus(
+  face: Face,
+  faces: Readonly<Record<Face, React.RefObject<HTMLElement | null>>>,
+): void {
+  const kept = useRef<Partial<Record<Face, HTMLElement>>>({})
+  const { front, back } = faces
+  useEffect(() => {
+    const roots = [
+      ['front', front.current],
+      ['back', back.current],
+    ] as const
+    const listening = roots.flatMap(([side, root]) => {
+      if (root === null) return []
+      const keep = (event: FocusEvent): void => {
+        if (event.target instanceof HTMLElement) kept.current[side] = event.target
+      }
+      root.addEventListener('focusin', keep)
+      return [() => root.removeEventListener('focusin', keep)]
+    })
+    return () => {
+      for (const stop of listening) stop()
+    }
+  })
+  useEffect(() => {
+    const root = faces[face].current
+    const element = kept.current[face]
+    const now = document.activeElement
+    const lost = now === null || now === document.body || root?.contains(now) !== true
+    if (!lost || element === undefined || root?.contains(element) !== true) return
+    if (element.closest('[inert],[hidden]') === null) element.focus({ preventScroll: true })
+  }, [face, faces])
+}
+
 function Workspace(
   props: SidebarProps & {
     missing: readonly string[]
+    waitingTitle: string | undefined
     floats: FloatPlaces
     note: ShellNote | null
     settings: () => void
+    figure: FigureAt
   },
 ) {
   const { state, pages, shown } = props
   const focus = useWatched(state.page.focus)
+  const left = useWatched(state.page.left)
   const scope = useWatched(state.scope)
   const face = useWatched(state.face)
   const side = useWatched(state.side)
@@ -431,15 +557,21 @@ function Workspace(
   useShutOnTurn(note, flip, face)
   const front = useRef<HTMLDivElement>(null)
   const backFace = useRef<HTMLElement>(null)
+  useFaceFocus(
+    face,
+    useMemo(() => ({ front, back: backFace }), []),
+  )
   const wide = useWide()
   const [width, setWidth] = useState<SidebarWidth>('expanded')
   const [covered, setCovered] = useState(false)
   const sidebar = useRef<HTMLElement>(null)
   const home = useSeatedHome()
-  const room = wide && width === 'expanded' && home
+  const homeItem = pages.find(page => page.id === props.homePage)
+  const toHome = useCallback(() => goHome(state), [state])
+  const room = toldPlace(props.figure, wide && width === 'expanded' && home)
   const lacksOf = useLacks(state)
   useEffect(() => state.told.room(room), [state.told, room])
-  useEffect(() => () => state.told.room(false), [state.told])
+  useEffect(() => () => state.told.room(undefined), [state.told])
   useEffect(() => bindFigureTurn(state), [state])
   return (
     <div className="app-shell" {...shellApp.props}>
@@ -447,6 +579,7 @@ function Workspace(
         ref={front}
         className="shell-face shell-front"
         data-face="front"
+        data-layout={wide ? 'wide' : 'narrow'}
         data-side={side}
         data-flip-leaving={leaving === 'front' ? '' : undefined}
         inert={onBack}
@@ -461,7 +594,7 @@ function Workspace(
             told={<ToldAtHome state={state} sidebar={sidebar} />}
           />
         ) : (
-          <NarrowNavigation {...props} side={side} covering={setCovered} />
+          <NarrowNavigation {...props} covering={setCovered} />
         )}
         <main
           id="shell-content"
@@ -482,8 +615,13 @@ function Workspace(
               scope={scope}
               focus={focus}
               lacks={lacksOf('pages', page.id)}
+              home={homeItem}
+              goHome={toHome}
             />
           ))}
+          {left !== undefined && shown === undefined ? (
+            <PageGone key={left.id} left={left} />
+          ) : null}
         </main>
       </div>
       <Back
@@ -491,6 +629,7 @@ function Workspace(
         scope={scope}
         item={back}
         conflict={backConflict}
+        waitingTitle={props.waitingTitle}
         away={!onBack}
         leaving={leaving === 'back'}
         element={backFace}
@@ -526,10 +665,16 @@ export function Shell(props: ShellProps) {
   useEffect(() => state.size.bind(props.size), [state, props.size])
   useEffect(() => bindShellKeys(window, keys), [keys])
   const homePage = homeOf(merged, pages)
-  const doing = merged.doing === 'idle' ? undefined : merged.doing
+  const outOfTouch =
+    login === 'signed-in' && (connectivity === 'disconnected' || connectivity === 'given-up')
+  const doing = merged.doing === 'idle' || outOfTouch ? undefined : merged.doing
   const figureControl = useRef<FigureControl>(null)
   const device = props.figureDevice ?? NO_FIGURE_DEVICE
   const note = useShellNote(state)
+  const told = useMemo(
+    () => deskTold(state.told, (page, subject) => state.page.choose(page, subject)),
+    [state],
+  )
   const stay = useStay(
     device,
     figureControl,
@@ -542,58 +687,70 @@ export function Shell(props: ShellProps) {
     state.scope,
     state,
     note,
+    told,
   )
+  const figureAt: FigureAt = stay.deskRoom ? 'desk' : stay.away ? 'away' : 'here'
   return (
     <RedrawProvider value={state.redraw.draw}>
-      <AppTooltipProvider>
-        <FigureStage
-          doing={doing}
-          moment={merged.moment}
-          waiting={merged.waiting}
-          label={figureText(merged)}
-          onPress={pressSeat}
-          liftable
-          onHand={stay.hand}
-          away={stay.away}
-          awayLabel={RECALL_TEXT}
-          onRecall={stay.recall}
-          control={figureControl}
-          {...shellFigure.props}
-        >
-          <a
-            className="shell-skip"
-            href={login === 'signed-in' && face === 'back' ? '#shell-back' : '#shell-content'}
-            data-control="link"
+      <OutOfTouch.Provider value={outOfTouch}>
+        <AppTooltipProvider>
+          <FigureStage
+            doing={doing}
+            moment={merged.moment}
+            waiting={merged.waiting}
+            label={
+              !outOfTouch
+                ? figureText(merged)
+                : connectivity === 'given-up'
+                  ? GIVEN_UP_TEXT
+                  : RECONNECTING_TEXT
+            }
+            onPress={() => pressSeat(() => goHome(state))}
+            liftable
+            onHand={stay.hand}
+            away={stay.away}
+            awayLabel={RECALL_TEXT}
+            onRecall={stay.recall}
+            control={figureControl}
+            {...shellFigure.props}
           >
-            跳到正文
-          </a>
-          {login === 'signed-in' ? (
-            <Workspace
-              appName={props.appName}
-              state={state}
-              connectivity={connectivity}
-              theme={props.theme}
-              size={props.size}
-              pages={pages}
-              shown={shown}
-              homePage={homePage}
-              missing={missing}
-              floats={props.floats}
-              note={note}
-              settings={device.settings}
-            />
-          ) : (
-            <Outside state={state} login={login} connectivity={connectivity} missing={missing} />
-          )}
-        </FigureStage>
-        <ShellPalette
-          palette={palette}
-          actions={keys.actions}
-          mac={keys.mac}
-          changes={keys.changes}
-          run={action => void runAction(action, keys)}
-        />
-      </AppTooltipProvider>
+            <a
+              className="shell-skip"
+              href={login === 'signed-in' && face === 'back' ? '#shell-back' : '#shell-content'}
+              data-control="link"
+            >
+              跳到正文
+            </a>
+            {login === 'signed-in' ? (
+              <Workspace
+                appName={props.appName}
+                state={state}
+                connectivity={connectivity}
+                theme={props.theme}
+                size={props.size}
+                pages={pages}
+                shown={shown}
+                homePage={homePage}
+                waitingTitle={waitingTitleOf(merged, pages)}
+                missing={missing}
+                floats={props.floats}
+                note={note}
+                settings={device.settings}
+                figure={figureAt}
+              />
+            ) : (
+              <Outside state={state} login={login} connectivity={connectivity} missing={missing} />
+            )}
+          </FigureStage>
+          <ShellPalette
+            palette={palette}
+            actions={keys.actions}
+            mac={keys.mac}
+            changes={keys.changes}
+            run={action => void runAction(action, keys)}
+          />
+        </AppTooltipProvider>
+      </OutOfTouch.Provider>
     </RedrawProvider>
   )
 }

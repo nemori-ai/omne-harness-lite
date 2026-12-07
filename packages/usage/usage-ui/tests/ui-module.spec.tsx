@@ -117,7 +117,7 @@ describe('the usage interface module in its three places (C27)', () => {
     expect(on('usage.panel')).toHaveLength(1)
     expect(on('usage.panel')[0]?.closest('[data-omne-part="usage.page"]')).not.toBeNull()
     expect(on('usage.panel.bar')[0]?.classList.contains('usage-panel-bar')).toBe(true)
-    expect(on('usage.panel.menu')[0]?.getAttribute('aria-label')).toBe('更多操作')
+    expect(on('usage.panel.menu')[0]?.getAttribute('aria-label')).toBe('更多')
     expect(on('usage.card')[0]?.classList.contains('usage-card')).toBe(true)
     expect(document.querySelectorAll('svg.recharts-surface').length).toBeGreaterThan(0)
     expect(
@@ -126,11 +126,13 @@ describe('the usage interface module in its three places (C27)', () => {
     cleanup()
     render(<>{anchored(shell, 'session.status')[0]?.render({ scope: TENANT, subject: SESSION })}</>)
     await settle()
-    expect(document.querySelector('.usage-percent [aria-hidden="true"]')?.textContent).toBe('0.75%')
+    expect(document.querySelector('.usage-ring')?.getAttribute('aria-label')).toMatch(
+      /^上下文 0\.75%，/u,
+    )
     expect(
       document
         .querySelector('[data-omne-part="usage.occupancy"]')
-        ?.classList.contains('usage-percent'),
+        ?.classList.contains('usage-ring'),
     ).toBe(true)
     expect(
       document.querySelector('[data-omne-part="usage.panel"]')?.getAttribute('data-position'),
@@ -182,7 +184,7 @@ describe('the usage interface module in its three places (C27)', () => {
       '首字延迟（中位）',
     ])
     expect([...(facts?.querySelectorAll('dd') ?? [])].map(value => value.textContent)).toEqual([
-      '0.0123 USD1 笔未知',
+      '0.0123 USD1 笔费用不知道',
       '3,600',
       '3',
       '25%',
@@ -198,18 +200,27 @@ describe('the usage interface module in its three places (C27)', () => {
     expect(document.querySelector('.usage-panel[data-position="tenant"] .fact-list')).toBeNull()
   })
 
-  it('in the status, a known occupancy is one quiet number; what it is, as of when, is in its hint', async () => {
+  it('in the status, a known occupancy is a small ring with no words; what it is, as of when, is in its hint', async () => {
     const status = await statusWith(() => ({ outcome: 'succeeded', body: KNOWN_OCCUPANCY }))
-    const figure = status?.querySelector<HTMLElement>('.usage-percent')
-    const said = figure?.getAttribute('title') ?? ''
+    const ring = status?.querySelector<HTMLElement>('.usage-ring')
+    const said = ring?.getAttribute('aria-label') ?? ''
     expect(said).toMatch(
       /^上下文 0\.75%，截至上一次请求（\d{2}\/\d{2} \d{2}:\d{2} · openai\/gpt-5\.6-sol）$/u,
     )
-    expect(figure?.querySelector('[aria-hidden="true"]')?.textContent).toBe('0.75%')
-    expect(screen.getByText(said).className).toBe('sr-only')
-    expect(status?.textContent).toBe(`0.75%${said}`)
-    expect(figure?.dataset['tone']).toBeUndefined()
-    expect(status?.querySelector('[role="meter"], svg')).toBeNull()
+    expect(ring?.getAttribute('role')).toBe('img')
+    expect(ring?.tabIndex).toBe(0)
+    expect(status?.textContent).toBe('')
+    const fill =
+      ring?.querySelector('.omne-share-ring-fill')?.getAttribute('stroke-dasharray') ?? ''
+    expect(Number(fill.split(' ')[0])).toBeCloseTo((0.75 / 100) * 2 * Math.PI * 5, 5)
+    expect(ring?.dataset['tone']).toBeUndefined()
+  })
+
+  it('fills the ring no further than full when the share is past 100%', async () => {
+    const status = await statusWith(() => known('120', null))
+    const fill =
+      status?.querySelector('.omne-share-ring-fill')?.getAttribute('stroke-dasharray') ?? ''
+    expect(Number(fill.split(' ')[0])).toBeCloseTo(2 * Math.PI * 5, 5)
   })
 
   it.each([
@@ -217,9 +228,9 @@ describe('the usage interface module in its three places (C27)', () => {
     ['past 100% with no mark', '120', null, 'caution'],
     ['at the compaction mark', '80', '80', undefined],
     ['at 100% with no mark', '100', null, undefined],
-  ])('the number is amber %s, else muted', async (_case, percent, mark, tone) => {
+  ])('the ring is amber %s, else faint', async (_case, percent, mark, tone) => {
     const status = await statusWith(() => known(percent, mark))
-    expect(status?.querySelector<HTMLElement>('.usage-percent')?.dataset['tone']).toBe(tone)
+    expect(status?.querySelector<HTMLElement>('.usage-ring')?.dataset['tone']).toBe(tone)
   })
 
   it.each([
@@ -238,7 +249,9 @@ describe('the usage interface module in its three places (C27)', () => {
     const status = await statusWith(occupancy as () => Answer | Promise<never>)
     expect(status).not.toBeNull()
     expect(status?.textContent).toBe('')
-    expect(status?.querySelector('.usage-percent, [role="meter"], svg, [role="status"]')).toBeNull()
+    expect(
+      status?.querySelector('.usage-ring, .usage-percent, [role="img"], svg, [role="status"]'),
+    ).toBeNull()
   })
 
   it('keeps its page without the usage protocol, and puts the session side and status only while it is served', async () => {
@@ -297,7 +310,7 @@ describe('the usage interface module in its three places (C27)', () => {
     render(<>{shell.items('pages')[0]?.render({ scope: TENANT })}</>)
     await settle()
     expect(document.querySelector('.usage-card[data-widget="usage.summary"]')?.textContent).toBe(
-      '概览正在读取……',
+      '概览正在读取概览',
     )
   })
 

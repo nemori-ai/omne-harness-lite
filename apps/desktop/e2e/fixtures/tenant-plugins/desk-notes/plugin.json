@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "name": "desk-notes",
+  "summary": "A widget that shows the first note another plugin keeps on its server side.",
+  "client": {
+    "needs": ["notes/v1"],
+    "members": [
+      { "point": "desk.widget", "key": "desk-notes.first", "module": "notes.js", "export": "first" }
+    ]
+  }
+}

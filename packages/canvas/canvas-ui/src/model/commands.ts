@@ -25,7 +25,7 @@ export type Command =
   | Readonly<{ op: 'lock'; body: Readonly<{ items: readonly string[]; locked: boolean }> }>
   | Readonly<{
       op: 'place'
-      body: Readonly<{ reference: CanvasItemBody['reference']; near: Spot; size?: Size }>
+      body: Readonly<{ reference: CanvasItemBody['reference']; near?: Spot; size?: Size }>
     }>
 
 export const itemKey = (item: string): string => `item:${item}`
@@ -60,9 +60,9 @@ const CONFLICT_TEXT = new Map([
   ['locked', '它锁着，先解开才能动。'],
   ['taken', '它已经被拿走了。'],
   ['in-pile', '它在一叠里，先从这一叠拿出来。'],
-  ['kind-undeclared', '这一类现在没有声明。'],
+  ['kind-undeclared', '这类东西现在动不了。'],
   ['full', '纸上摆满了，先拿走几样。'],
-  ['not-admitted', '它的拥有者没有接受它。'],
+  ['not-admitted', '这样东西不让摆到纸上。'],
 ])
 
 const INVALID_TEXT = new Map([
@@ -71,7 +71,7 @@ const INVALID_TEXT = new Map([
 ])
 
 export const UNKNOWN_TEXT = '不知道这一步做成了没有，纸上画的是刚读到的样子。'
-const NOT_UNDERSTOOD = '画布没读懂这一步。'
+const NOT_UNDERSTOOD = '这一步没有做成。'
 
 type ByReason = Readonly<{ reasons: ReadonlyMap<string, string>; otherwise: string }>
 

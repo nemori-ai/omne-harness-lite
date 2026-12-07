@@ -17,6 +17,8 @@ import {
   type CategoryView,
   type TenantManagement,
   type TenantPublishing,
+  type TenantCheckOutcome,
+  type TenantCheckRequest,
   type TenantPublishOutcome,
   type TenantPublishRequest,
 } from '@omne-harness/assets'
@@ -159,7 +161,7 @@ function shapedLayout(layout: unknown): boolean {
 
 function shapedCategory(key: string, item: unknown): CategoryContribution | undefined {
   if (!isRecord(item) || item['category'] !== key) return undefined
-  const { contract, display, effect, generalCreation } = item
+  const { contract, display, effect, portrait, generalCreation } = item
   if (!isRecord(contract) || contract['category'] !== key || !shapedLayout(contract['layout']))
     return undefined
   if (BODY_FUNCTIONS.some(name => typeof contract[name] !== 'function')) return undefined
@@ -168,6 +170,8 @@ function shapedCategory(key: string, item: unknown): CategoryContribution | unde
   if (!isRecord(display) || !isText(display['title']) || !isText(display['summary']))
     return undefined
   if (!(effect === undefined || isRecord(effect))) return undefined
+  if (!(portrait === undefined || (isRecord(portrait) && typeof portrait['of'] === 'function')))
+    return undefined
   if (!(generalCreation === undefined || generalCreation === 'closed')) return undefined
   try {
     return admitCategory(item as unknown as CategoryContribution)
@@ -317,6 +321,10 @@ export class AssetPublishingService extends Service implements TenantPublishing<
 
   publish(request: TenantPublishRequest<unknown>): Promise<TenantPublishOutcome> {
     return this.publishing.publish(request)
+  }
+
+  check(request: TenantCheckRequest<unknown>): Promise<TenantCheckOutcome> {
+    return this.publishing.check(request)
   }
 }
 

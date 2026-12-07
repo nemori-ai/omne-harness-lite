@@ -1,5 +1,5 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
-import { agentConditionsKey } from '@omne-harness/agent-cordis-contract/cordis'
+import { agentConditionsKey, agentRunCancelsKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   createSessionConditionsPlugin,
@@ -77,7 +77,11 @@ export const sessionConditionsRow = defineRow({
   row: 'session-conditions',
   implementation: 'real',
   swap: 'rerun',
-  manifest: { provides: [agentConditionsKey], injects: INJECTS, sameProviderGroup: null },
+  manifest: {
+    provides: [agentConditionsKey, agentRunCancelsKey],
+    injects: INJECTS,
+    sameProviderGroup: null,
+  },
   lifecycle: { kind: 'none' },
   plugin,
 })

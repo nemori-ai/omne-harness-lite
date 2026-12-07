@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { tenantCodec, type TenantId as LegalTenantId } from '@omne-harness/legal-identity'
-import { tenantIdSchema, type StandingRead } from '@omne-harness/notification-contract'
+import {
+  PULL_TROUBLES_KEY,
+  SOURCE_DOWN_TYPE,
+  tenantIdSchema,
+  type StandingRead,
+} from '@omne-harness/notification-contract'
 import type { StaticBlock, StaticRegistration } from '@omne-harness/runtime-context-contract'
 import { createTestAuthorityPorts } from '@omne-harness/runtime-context-contract/testing'
 import { createRuntimeContext } from '@omne-harness/runtime-context'
@@ -10,6 +15,7 @@ import { withTenantScopeBindings } from '../../../src/entry/runtime-context-trus
 import {
   DELIVERY_BLOCKED_KEY,
   createStandingItemsReader,
+  pullTroublesContribution,
   standingContribution,
   standingItemsBinding,
 } from '../../../src/rows/notification/standing.ts'
@@ -169,6 +175,27 @@ describe('Notification reads standing items through the tenant-level scope (C14)
     expect(await w.standing.read(textOf(A))).toMatchObject({ kind: 'ok' })
     breakIt(w)
     expect(await w.standing.read(textOf(A))).toEqual({ kind })
+  })
+
+  it('reads 信源断了 of the sources that pull beside the blocked destinations, from a block of its own', async () => {
+    const w = world()
+    const down = { ...item('d'), source: 'demo.feed', type: SOURCE_DOWN_TYPE, subject: null }
+    const pulls = pullTroublesContribution(async tenant =>
+      tenant === textOf(A) ? { kind: 'ok', items: [down] as never } : { kind: 'ok', items: [] },
+    )
+    w.content.current = {
+      blocks: [...(w.own.blocks ?? []), ...(pulls.blocks ?? [])],
+      needs: [...(w.own.needs ?? []), ...(pulls.needs ?? [])],
+    }
+    expect([
+      await w.standing.read(textOf(A)),
+      await w.standing.read(textOf(B)),
+      pulls.blocks?.map(block => block.declaration.key),
+    ]).toEqual([
+      { kind: 'ok', items: [item('a'), down] },
+      { kind: 'ok', items: [] },
+      [PULL_TROUBLES_KEY],
+    ])
   })
 
   it('answers unknown for a tenant text that is not a tenant', async () => {

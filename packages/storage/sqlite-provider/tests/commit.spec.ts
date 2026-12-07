@@ -1,7 +1,12 @@
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CommitResultV2, FactCommandV2, RolledBackV2 } from '@omne-harness/sql-contract'
+import {
+  inputDigestV2,
+  type CommitResultV2,
+  type FactCommandV2,
+  type RolledBackV2,
+} from '@omne-harness/sql-contract'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { canonicalJson } from '../src/json.ts'
 import { tick } from './gate.ts'
@@ -134,6 +139,19 @@ describe('execution and evidence', () => {
     expect(rows('select count(*) n from t_ledger')).toEqual([{ n: 1 }])
   })
 
+  it('keeps in the receipt the input digest the contract gives for the whole request', async () => {
+    const provider = await ready()
+    const request = commitRequest(built, {
+      commands: [
+        command('auditor'),
+        command('ledger', { note: 'z', nested: { b: [1, 'é'], a: null } }),
+      ],
+    })
+    const committed = await provider.storage.commit(request)
+    if (committed.kind !== 'committed') throw new Error(committed.kind)
+    expect(committed.inputDigest).toBe(inputDigestV2(request))
+  })
+
   it('stores the receipt in the packed text form and recalls it as it was committed', async () => {
     const { storage, control } = await ready()
     const committed = await storage.commit(commitRequest(built))
@@ -183,6 +201,95 @@ describe('execution and evidence', () => {
   })
 })
 
+describe('a value a participant carries to the caller', () => {
+  it('reaches this call within the reply budgets; a recall of the receipt has none', async () => {
+    const { storage } = await ready()
+    const request = commitRequest(built, {
+      commands: [command('ledger', { mode: 'carried' }), command('auditor')],
+    })
+    const committed = await storage.commit(request)
+    expect(committed.kind === 'committed' && committed.responses[0]?.reply).toEqual({
+      kind: 'participated',
+      response: { id: '1', changes: '1' },
+      carried: JSON.stringify({ echo: 'n' }),
+    })
+    const recalled = await storage.commit(request)
+    expect(recalled.kind === 'committed' && recalled.recalled).toBe(true)
+    expect(recalled.kind === 'committed' && recalled.responses[0]?.reply).toEqual({
+      kind: 'participated',
+      response: { id: '1', changes: '1' },
+    })
+  })
+
+  it('over the reply budget is dropped, and the commit stands', async () => {
+    const { storage } = await ready()
+    const committed = await storage.commit(
+      commitRequest(built, {
+        commands: [command('ledger', { mode: 'carried-big' }), command('auditor')],
+      }),
+    )
+    expect(committed.kind === 'committed' && committed.responses[0]?.reply).toEqual({
+      kind: 'participated',
+      response: { id: '1', changes: '1' },
+    })
+    expect(rows('select count(*) as n from t_ledger')).toEqual([{ n: 1 }])
+  })
+
+  const RESPONSES =
+    JSON.stringify({ changes: '1', id: '1' }).length +
+    JSON.stringify({ count: '1', max: '1', saw: '1' }).length
+  const LEDGER_CARRIED = JSON.stringify({ echo: 'n' })
+  const AUDITOR_CARRIED = JSON.stringify({ saw: '1' })
+  const budget = (operation: number) =>
+    ready({ maxDiagnosticBytes: 64, maxResponseBytes: 64, maxOperationResponseBytes: operation })
+  const carryingBoth = () =>
+    commitRequest(built, {
+      commands: [command('ledger', { mode: 'carried' }), command('auditor', { mode: 'carried' })],
+    })
+  const carriedOf = (result: Awaited<ReturnType<Provider['storage']['commit']>>) =>
+    result.kind === 'committed'
+      ? result.responses.map(entry => (entry.reply as { carried?: string }).carried ?? null)
+      : result.kind
+
+  it('takes only what the operation budget leaves after every response, and never fails the commit', async () => {
+    const { storage } = await budget(RESPONSES + LEDGER_CARRIED.length - 1)
+    const committed = await storage.commit(
+      commitRequest(built, {
+        commands: [command('ledger', { mode: 'carried' }), command('auditor')],
+      }),
+    )
+    expect(carriedOf(committed)).toEqual([null, null])
+  })
+
+  it('counts each value it keeps against the operation budget, in command order', async () => {
+    const { storage } = await budget(RESPONSES + LEDGER_CARRIED.length + AUDITOR_CARRIED.length - 1)
+    expect(carriedOf(await storage.commit(carryingBoth()))).toEqual([LEDGER_CARRIED, null])
+  })
+
+  it('keeps a value that fits one reply budget exactly', async () => {
+    const reply = JSON.stringify({ changes: '1', id: '1' }).length + LEDGER_CARRIED.length
+    const { storage } = await ready({
+      maxDiagnosticBytes: reply,
+      maxResponseBytes: reply,
+      maxOperationResponseBytes: 1024,
+    })
+    const committed = await storage.commit(
+      commitRequest(built, {
+        commands: [command('ledger', { mode: 'carried' }), command('auditor')],
+      }),
+    )
+    expect(carriedOf(committed)).toEqual([LEDGER_CARRIED, null])
+  })
+
+  it('keeps every value that fits the operation budget exactly', async () => {
+    const { storage } = await budget(RESPONSES + LEDGER_CARRIED.length + AUDITOR_CARRIED.length)
+    expect(carriedOf(await storage.commit(carryingBoth()))).toEqual([
+      LEDGER_CARRIED,
+      AUDITOR_CARRIED,
+    ])
+  })
+})
+
 describe('failure classification (SPEC 7.6)', () => {
   const cases: readonly [string, string][] = [
     ['write-foreign', 'port_violation'],
@@ -199,6 +306,7 @@ describe('failure classification (SPEC 7.6)', () => {
     ['catch-participate', 'sql_error'],
     ['throw', 'participant_threw'],
     ['invalid', 'invalid_reply'],
+    ['carried-number', 'invalid_reply'],
     ['big', 'response_limit'],
   ]
   for (const [mode, category] of cases) {
@@ -407,7 +515,7 @@ describe('rejection order (SPEC 7.2, adjacent steps)', () => {
       expect(diagnosticOf(result)).toMatch(/^command_limit: maxRequestBytes 5\d\d\d > 5000$/)
     })
 
-    it('judges the facts of a command twice before it is sent: once for the limits, once for the digest of the input', async () => {
+    it('judges the facts of a command once before it is sent: the digest of the input takes the text written for the limits', async () => {
       const { storage } = await ready()
       const marker = `marker-${'m'.repeat(64)}`
       const judged = vi.spyOn(String.prototype, 'isWellFormed')
@@ -415,7 +523,7 @@ describe('rejection order (SPEC 7.2, adjacent steps)', () => {
         await storage.commit(
           commitRequest(built, { commands: [command('ledger', { text: marker })] }),
         )
-        expect(judged.mock.contexts.filter(each => String(each) === marker)).toHaveLength(2)
+        expect(judged.mock.contexts.filter(each => String(each) === marker)).toHaveLength(1)
       } finally {
         judged.mockRestore()
       }

@@ -47,7 +47,8 @@ const sending = createSending({
   limits: { bodyLength: 4000, causalDepth: 3 },
   defaults,
 })
-const inbox = createInbox({ authority, store, clock, pageLimit: 50 })
+const standing = fakeStanding()
+const inbox = createInbox({ authority, store, standing, sources, clock, pageLimit: 50 })
 const creators = fakeCreators()
 const subscriptions = createSubscriptions({
   authority,
@@ -65,11 +66,12 @@ channels.register(inApp)
 channels.register(sessionInput)
 const hints = fakeHints()
 const delivery = createDelivery({
+  principal: Object.freeze({ kind: 'system', ref: 'notification' }),
   store,
   channels,
   sources,
   authority,
-  standing: fakeStanding(),
+  standing,
   clock,
   hints,
   defaults,

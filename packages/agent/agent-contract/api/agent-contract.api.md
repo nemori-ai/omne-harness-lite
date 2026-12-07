@@ -9,7 +9,7 @@
 - `ACTION_ADMISSION_DECLARATION` · `extensions.d.ts`
 - `ACTION_ADMISSION_IMPLEMENTATION` · `extensions.d.ts`
 - `AGENT_IDENTITY_MAX_LENGTH` · `identity.d.ts`
-- `AGENT_POINTS` · `loop-record.d.ts`
+- `AGENT_POINTS` · `loop-record-shape.d.ts`
 - `AGENT_TYPES` · `definition.d.ts`
 - `ATTRIBUTE_ITEMS` · `definition.d.ts`
 - `AcceptedInput` · `execution.d.ts`
@@ -36,13 +36,11 @@
 - `AgentAccessTarget` · `execution.d.ts`
 - `AgentActionQualification` · `action-qualification.d.ts`
 - `AgentAdoptions` · `execution.d.ts`
-- `AgentCheckpoint` · `evaluation.d.ts`
 - `AgentClock` · `execution.d.ts`
 - `AgentConclusion` · `evaluation.d.ts`
 - `AgentDefinition` · `definition.d.ts`
 - `AgentDefinitionListing` · `definition.d.ts`
 - `AgentDirectory` · `execution.d.ts`
-- `AgentEvaluator` · `evaluation.d.ts`
 - `AgentEvent` · `execution.d.ts`
 - `AgentEventBody` · `execution.d.ts`
 - `AgentExecutionControl` · `execution.d.ts`
@@ -60,17 +58,15 @@
 - `AgentJournalAttachment` · `journal.d.ts`
 - `AgentJournalEntries` · `receiving.d.ts`
 - `AgentJournalEntry` · `receiving.d.ts`
-- `AgentJournalFinishing` · `journal.d.ts`
-- `AgentJournalObservation` · `journal.d.ts`
 - `AgentJournalReading` · `journal.d.ts`
 - `AgentJournalRecording` · `journal.d.ts`
 - `AgentLoopJournal` · `loop-journal.d.ts`
 - `AgentMaterials` · `passages.d.ts`
 - `AgentObservation` · `execution.d.ts`
 - `AgentOperationId` · `identity.d.ts`
-- `AgentPass` · `loop-record.d.ts`
-- `AgentPassOutcome` · `loop-record.d.ts`
-- `AgentPoint` · `loop-record.d.ts`
+- `AgentPass` · `loop-record-shape.d.ts`
+- `AgentPassOutcome` · `loop-record-shape.d.ts`
+- `AgentPoint` · `loop-record-shape.d.ts`
 - `AgentReceivedCommits` · `receiving.d.ts`
 - `AgentReceivedProvider` · `receiving.d.ts`
 - `AgentReceivedRecords` · `receiving.d.ts`
@@ -85,21 +81,13 @@
 - `AttributeItem` · `definition.d.ts`
 - `Authority` · `identity.d.ts`
 - `BatchJudgment` · `judgment.d.ts`
-- `CallNo` · `loop-record.d.ts`
+- `COMPACTION_FAILURES` · `compaction.d.ts`
+- `CallNo` · `loop-record-shape.d.ts`
 - `CallerCommit` · `journal.d.ts`
-- `CancellationBlock` · `finishing.d.ts`
-- `CancellationDecision` · `finishing.d.ts`
-- `CancellationJudgmentInput` · `finishing.d.ts`
-- `CancellationJudgmentRecord` · `finishing.d.ts`
-- `CancellationPolicy` · `finishing.d.ts`
-- `CancellationPolicyInstallation` · `finishing.d.ts`
-- `CancellationUnknown` · `finishing.d.ts`
-- `CandidateSupersession` · `finishing.d.ts`
 - `CapabilityRef` · `definition.d.ts`
 - `CapturedRead` · `passages.d.ts`
 - `CardAnswer` · `passages.d.ts`
 - `CardOption` · `extensions.d.ts`
-- `CardReconciliationRecord` · `finishing.d.ts`
 - `CardRemark` · `passages.d.ts`
 - `CardReply` · `passages.d.ts`
 - `CardRequest` · `passages.d.ts`
@@ -136,11 +124,9 @@
 - `ConsumptionId` · `identity.d.ts`
 - `ContextCompaction` · `compaction.d.ts`
 - `Continuation` · `identity.d.ts`
-- `ContinuationRequest` · `finishing.d.ts`
 - `ControlRecord` · `execution.d.ts`
 - `ControlStage` · `execution.d.ts`
 - `ControlStageFact` · `execution.d.ts`
-- `CoverageFacet` · `finishing.d.ts`
 - `CurrentConditions` · `request.d.ts`
 - `DECISION_CARD_DRAFT_SCHEMA` · `judge-output.d.ts`
 - `DecisionCardDraft` · `extensions.d.ts`
@@ -154,14 +140,11 @@
 - `EnabledExtensions` · `passages.d.ts`
 - `ErrorPolicy` · `extensions.d.ts`
 - `EventPage` · `execution.d.ts`
-- `ExcludedPredecessor` · `finishing.d.ts`
 - `ExecutionAttachmentId` · `identity.d.ts`
 - `ExecutionControl` · `execution.d.ts`
 - `ExecutionHandoff` · `journal.d.ts`
 - `ExecutionMutation` · `execution.d.ts`
 - `ExecutionRevision` · `identity.d.ts`
-- `ExecutionSettlement` · `finishing.d.ts`
-- `ExecutionSnapshot` · `execution.d.ts`
 - `ExecutionState` · `execution.d.ts`
 - `ExecutionStatusSnapshot` · `execution.d.ts`
 - `ExtensionChain` · `passages.d.ts`
@@ -177,32 +160,19 @@
 - `Failure` · `evaluation.d.ts`
 - `FailureCandidate` · `evaluation.d.ts`
 - `FinalRequest` · `request.d.ts`
-- `FinishAuthorization` · `execution.d.ts`
-- `FinishCandidate` · `finishing.d.ts`
-- `FinishCandidateContent` · `finishing.d.ts`
-- `FinishIntent` · `execution.d.ts`
-- `FinishObligation` · `finishing.d.ts`
-- `FinishObligations` · `finishing.d.ts`
-- `FinishResult` · `execution.d.ts`
-- `FinishRoute` · `finishing.d.ts`
+- `GRAPH_BODY_LIMITS` · `graph-package.d.ts`
 - `GuardFact` · `evaluation.d.ts`
 - `GuardLevel` · `evaluation.d.ts`
 - `HandoffChange` · `journal.d.ts`
-- `HandoffCustody` · `journal.d.ts`
-- `HandoffCustodyAttempt` · `journal.d.ts`
 - `HandoffDecision` · `passages.d.ts`
-- `HandoffExclusionRecord` · `journal.d.ts`
-- `HandoffFactSource` · `journal.d.ts`
 - `HandoffHistory` · `journal.d.ts`
 - `HandoffLookup` · `passages.d.ts`
 - `HandoffOutcome` · `passages.d.ts`
 - `HandoffPosition` · `passages.d.ts`
 - `HandoffPrepare` · `passages.d.ts`
-- `HandoffRecordMaterial` · `finishing.d.ts`
 - `HandoffReference` · `passages.d.ts`
 - `HandoffRequest` · `passages.d.ts`
 - `HandoffResolution` · `passages.d.ts`
-- `HandoffRetirement` · `journal.d.ts`
 - `INSTRUCTION_LIMITS` · `definition.d.ts`
 - `IdentityFailure` · `identity.d.ts`
 - `InitialInputs` · `execution.d.ts`
@@ -212,42 +182,92 @@
 - `InputHandoff` · `passages.d.ts`
 - `InputId` · `identity.d.ts`
 - `InputOrigin` · `passages.d.ts`
+- `InputProvenance` · `journal.d.ts`
 - `InstructionSection` · `definition.d.ts`
 - `InvocationUnresolved` · `extensions.d.ts`
 - `InvokeRuntimeContext` · `passages.d.ts`
 - `JournalCapabilities` · `journal.d.ts`
-- `JournalCommit` · `journal.d.ts`
-- `JournalCommitState` · `journal.d.ts`
 - `JournalEntryItem` · `receiving.d.ts`
 - `JournalEntryPage` · `receiving.d.ts`
 - `JournalEntryRecord` · `receiving.d.ts`
 - `JournalSubmitLineage` · `journal.d.ts`
 - `Judgment` · `judgment.d.ts`
+- `LOOP_CARD_CLOSINGS` · `loop-record-shape.d.ts`
+- `LOOP_DEFINITION_CATALOG` · `loop-catalog.d.ts`
 - `LOOP_FILE` · `loop-definition.d.ts`
+- `LOOP_GRAPH_FILE` · `loop-definition.d.ts`
+- `LOOP_GRAPH_LIMITS` · `loop-check.d.ts`
 - `LOOP_POINT_ALLOWS` · `loop-definition.d.ts`
 - `LOOP_RECORD_SCHEMA` · `loop-journal.d.ts`
-- `LOOP_SCRIPT` · `loop-definition.d.ts`
-- `LegacyF2Entry` · `finishing.d.ts`
-- `LegacyInvocationReturn` · `finishing.d.ts`
-- `LoopAdoptionPin` · `loop-record.d.ts`
-- `LoopAnswer` · `loop-record.d.ts`
-- `LoopCall` · `loop-record.d.ts`
+- `LoopAct` · `loop-act.d.ts`
+- `LoopActTarget` · `loop-record-shape.d.ts`
+- `LoopAdmissionAnswer` · `loop-act.d.ts`
+- `LoopAdoptionPin` · `loop-record-shape.d.ts`
+- `LoopAnswer` · `loop-record-shape.d.ts`
+- `LoopAsks` · `loop-fit.d.ts`
+- `LoopAtOnceTarget` · `loop-record-shape.d.ts`
+- `LoopAttendance` · `loop-unattended.d.ts`
+- `LoopBound` · `loop-graph.d.ts`
+- `LoopCall` · `loop-record-shape.d.ts`
+- `LoopCallAnswer` · `loop-record-shape.d.ts`
+- `LoopCallDestinations` · `loop-ports.d.ts`
+- `LoopCallNode` · `loop-graph.d.ts`
+- `LoopCard` · `loop-record-shape.d.ts`
+- `LoopCardClosing` · `loop-record-shape.d.ts`
+- `LoopCardState` · `loop-record-shape.d.ts`
 - `LoopChoice` · `loop-ports.d.ts`
-- `LoopData` · `loop-record.d.ts`
+- `LoopChoiceNode` · `loop-graph.d.ts`
+- `LoopClosing` · `loop-record-shape.d.ts`
+- `LoopCompaction` · `loop-record-shape.d.ts`
+- `LoopCompactionTask` · `loop-record-shape.d.ts`
+- `LoopContextRead` · `loop-ports.d.ts`
+- `LoopContextReads` · `loop-ports.d.ts`
+- `LoopData` · `loop-record-shape.d.ts`
 - `LoopDefinition` · `loop-definition.d.ts`
 - `LoopDefinitionProblem` · `loop-definition.d.ts`
 - `LoopDefinitionRefusal` · `loop-definition.d.ts`
 - `LoopDefinitions` · `loop-ports.d.ts`
-- `LoopEffectTarget` · `loop-record.d.ts`
+- `LoopEffectTarget` · `loop-record-shape.d.ts`
+- `LoopExit` · `loop-graph.d.ts`
+- `LoopExitCount` · `loop-record-shape.d.ts`
 - `LoopExtensionDeclaration` · `extensions.d.ts`
 - `LoopExtensionImplementation` · `extensions.d.ts`
-- `LoopFacts` · `evaluation.d.ts`
-- `LoopFailure` · `loop-record.d.ts`
-- `LoopFinishTarget` · `loop-record.d.ts`
+- `LoopFacts` · `loop-fit.d.ts`
+- `LoopFailure` · `loop-outcome.d.ts`
+- `LoopFailureCause` · `loop-outcome.d.ts`
+- `LoopField` · `loop-graph.d.ts`
+- `LoopFieldRule` · `loop-catalog.d.ts`
+- `LoopFinalStanding` · `loop-record-shape.d.ts`
+- `LoopFinishTarget` · `loop-record-shape.d.ts`
+- `LoopFit` · `loop-fit.d.ts`
+- `LoopGraph` · `loop-graph.d.ts`
+- `LoopGraphProblem` · `loop-graph.d.ts`
+- `LoopGraphProblemCode` · `loop-graph.d.ts`
+- `LoopGraphs` · `loop-ports.d.ts`
+- `LoopHumanWait` · `loop-record-shape.d.ts`
+- `LoopIssueTarget` · `loop-record-shape.d.ts`
 - `LoopJournalCommit` · `loop-journal.d.ts`
 - `LoopJournalOpen` · `loop-journal.d.ts`
-- `LoopObligation` · `loop-record.d.ts`
-- `LoopOutcome` · `loop-record.d.ts`
+- `LoopKinds` · `loop-fit.d.ts`
+- `LoopLack` · `loop-fit.d.ts`
+- `LoopLiveTarget` · `loop-record-shape.d.ts`
+- `LoopMapNode` · `loop-graph.d.ts`
+- `LoopMedia` · `loop-ports.d.ts`
+- `LoopMediaAnswer` · `loop-ports.d.ts`
+- `LoopNamedCall` · `loop-named.d.ts`
+- `LoopNamedCalls` · `loop-ports.d.ts`
+- `LoopNamedFormed` · `loop-ports.d.ts`
+- `LoopNames` · `loop-fit.d.ts`
+- `LoopNeeds` · `loop-fit.d.ts`
+- `LoopNested` · `loop-record-shape.d.ts`
+- `LoopNode` · `loop-graph.d.ts`
+- `LoopNodeCatalog` · `loop-catalog.d.ts`
+- `LoopNodeEntry` · `loop-catalog.d.ts`
+- `LoopNodeUse` · `loop-catalog.d.ts`
+- `LoopNodeVariant` · `loop-catalog.d.ts`
+- `LoopObligation` · `loop-record-shape.d.ts`
+- `LoopOutcome` · `loop-outcome.d.ts`
+- `LoopPersonVariant` · `loop-catalog.d.ts`
 - `LoopPointAllow` · `loop-definition.d.ts`
 - `LoopPointConclusion` · `extensions.d.ts`
 - `LoopPointDeclaration` · `loop-definition.d.ts`
@@ -256,42 +276,47 @@
 - `LoopPointOutput` · `extensions.d.ts`
 - `LoopPointPassage` · `passages.d.ts`
 - `LoopPointPosition` · `extensions.d.ts`
-- `LoopProgramCall` · `loop-ports.d.ts`
-- `LoopProgramOutcome` · `loop-ports.d.ts`
-- `LoopProgramRun` · `loop-ports.d.ts`
-- `LoopPrograms` · `loop-ports.d.ts`
-- `LoopRecordBreak` · `loop-record.d.ts`
-- `LoopRecordEntry` · `loop-record.d.ts`
+- `LoopRaiseNode` · `loop-graph.d.ts`
+- `LoopReadFrom` · `loop-record-shape.d.ts`
+- `LoopReadTarget` · `loop-record-shape.d.ts`
+- `LoopRecordBreak` · `loop-record-rules.d.ts`
+- `LoopRecordEntry` · `loop-record-shape.d.ts`
 - `LoopRecordRead` · `loop-journal.d.ts`
-- `LoopRecordRule` · `loop-record.d.ts`
-- `LoopRecordState` · `loop-record.d.ts`
-- `LoopRecordView` · `loop-record.d.ts`
+- `LoopRecordRule` · `loop-record-rules.d.ts`
+- `LoopRecordState` · `loop-record-shape.d.ts`
+- `LoopRecordView` · `loop-record-shape.d.ts`
+- `LoopRegion` · `loop-graph.d.ts`
+- `LoopReturnNode` · `loop-graph.d.ts`
+- `LoopRoute` · `loop-graph.d.ts`
 - `LoopSelection` · `loop-ports.d.ts`
+- `LoopShareCount` · `loop-record-shape.d.ts`
+- `LoopSlot` · `loop-act.d.ts`
+- `LoopStanding` · `loop-fit.d.ts`
+- `LoopStopCount` · `loop-record-shape.d.ts`
+- `LoopVerdict` · `loop-act.d.ts`
+- `LoopWay` · `loop-graph.d.ts`
 - `Material` · `passages.d.ts`
 - `MaterialDescription` · `passages.d.ts`
 - `MaterialReaders` · `passages.d.ts`
 - `MessageHandoff` · `passages.d.ts`
 - `MessageSource` · `passages.d.ts`
-- `MigrationRecord` · `finishing.d.ts`
 - `ModelPurpose` · `evaluation.d.ts`
 - `ModelReceptionTarget` · `receiving.d.ts`
 - `ModelReceptionTargets` · `receiving.d.ts`
 - `ModelRecipient` · `request.d.ts`
 - `ModelReplyAdmission` · `evaluation.d.ts`
 - `ModelSelection` · `request.d.ts`
+- `NEEDS_COMPACTION` · `loop-record-shape.d.ts`
 - `NamedCapturedRead` · `passages.d.ts`
 - `NeedDeclaration` · `extensions.d.ts`
+- `NeededCompaction` · `loop-record-shape.d.ts`
 - `NestedActionAdmission` · `passages.d.ts`
 - `NestedActionTarget` · `passages.d.ts`
 - `NestedActionVerdict` · `passages.d.ts`
-- `Next` · `evaluation.d.ts`
-- `ObligationCategory` · `finishing.d.ts`
-- `ObligationDisposition` · `finishing.d.ts`
-- `OpenScope` · `snapshot.d.ts`
+- `OFFICIAL_LOOP_NAME` · `loop-name.d.ts`
 - `OriginalInputAcceptance` · `journal.d.ts`
 - `OutputRefusalReason` · `judgment.d.ts`
-- `POSITIONS` · `extensions.d.ts`
-- `POSITION_OUTPUTS` · `judge-output.d.ts`
+- `POINT_OUTPUTS` · `judge-output.d.ts`
 - `POWERS` · `extensions.d.ts`
 - `Passage` · `passages.d.ts`
 - `PassageCard` · `passages.d.ts`
@@ -302,9 +327,8 @@
 - `PendingCall` · `evaluation.d.ts`
 - `PendingHandoff` · `passages.d.ts`
 - `PendingReason` · `finishing.d.ts`
-- `Position` · `extensions.d.ts`
-- `PositionOutputKey` · `judge-output.d.ts`
-- `PositionOutputs` · `judge-output.d.ts`
+- `PointOutputKey` · `judge-output.d.ts`
+- `PointOutputs` · `judge-output.d.ts`
 - `Power` · `extensions.d.ts`
 - `Preparation` · `request.d.ts`
 - `PreparedCompactionCommit` · `compaction.d.ts`
@@ -319,8 +343,6 @@
 - `ReceivedDelivery` · `receiving.d.ts`
 - `ReceivedEntry` · `receiving.d.ts`
 - `ReceptionSettled` · `receiving.d.ts`
-- `RecoveryAction` · `finishing.d.ts`
-- `RecoveryContinuation` · `finishing.d.ts`
 - `RefusalReason` · `judgment.d.ts`
 - `RegisteredReads` · `passages.d.ts`
 - `Registration` · `execution.d.ts`
@@ -340,14 +362,14 @@
 - `ResidentSegmentText` · `evaluation.d.ts`
 - `ResidentTool` · `effect.d.ts`
 - `ResolvedLoop` · `loop-ports.d.ts`
-- `ResponsibilityCoverage` · `finishing.d.ts`
 - `ResultResponsibility` · `execution.d.ts`
+- `RunCancelAnswer` · `loop-ports.d.ts`
+- `RunCancels` · `loop-ports.d.ts`
 - `RuntimeConditions` · `evaluation.d.ts`
 - `SUMMARY_LIMITS` · `definition.d.ts`
 - `SavedPreparation` · `request.d.ts`
 - `SelectedModel` · `request.d.ts`
-- `SettlementRequest` · `finishing.d.ts`
-- `SettlementResult` · `finishing.d.ts`
+- `SourceReachAnswer` · `journal.d.ts`
 - `StartFenceEntry` · `receiving.d.ts`
 - `StepId` · `identity.d.ts`
 - `StructureFailure` · `identity.d.ts`
@@ -355,25 +377,32 @@
 - `SubmitDelivery` · `passages.d.ts`
 - `SystemExtensions` · `passages.d.ts`
 - `TerminalObservation` · `execution.d.ts`
-- `TerminalParticipantFact` · `finishing.d.ts`
-- `TerminalParticipantFacts` · `finishing.d.ts`
 - `ToolAcceptance` · `evaluation.d.ts`
-- `ToolAssociationRecord` · `finishing.d.ts`
-- `ToolIntentKey` · `finishing.d.ts`
 - `ToolReceptionTarget` · `receiving.d.ts`
 - `ToolReceptionTargets` · `receiving.d.ts`
 - `UnavailabilityPolicy` · `extensions.d.ts`
 - `UtcInstantText` · `identity.d.ts`
 - `VisibleHistoryEntry` · `compaction.d.ts`
 - `VoidedIntent` · `evaluation.d.ts`
+- `WORKFLOW_FILE` · `workflow-definition.d.ts`
+- `WORKFLOW_GRAPH_FILE` · `workflow-definition.d.ts`
 - `Waiting` · `evaluation.d.ts`
+- `WorkflowDefinition` · `workflow-definition.d.ts`
+- `WorkflowDefinitionProblem` · `workflow-definition.d.ts`
+- `WorkflowDefinitionRefusal` · `workflow-definition.d.ts`
+- `WorkflowRules` · `workflow-definition.d.ts`
+- `WorkflowShape` · `workflow-definition.d.ts`
 - `acceptanceIn` · `snapshot.d.ts`
 - `admissionActionOf` · `identity.d.ts`
 - `admissionPassageOf` · `identity.d.ts`
 - `agentBodyContract` · `body-contract.d.ts`
 - `agentDefinitionCategoryDisplay` · `body-contract.d.ts`
+- `answersAtOnce` · `loop-record.d.ts`
+- `awaitsOutcome` · `identity.d.ts`
 - `cardDraftOf` · `judge-output.d.ts`
 - `cardRequestOf` · `judge-output.d.ts`
+- `checkLoopExpression` · `loop-expression.d.ts`
+- `checkLoopGraph` · `loop-definition.d.ts`
 - `compactionGeneration` · `compaction.d.ts`
 - `compactionInputText` · `compaction.d.ts`
 - `compactionRequestText` · `compaction.d.ts`
@@ -403,85 +432,107 @@
 - `decodeReplyAdmissionPageCursor` · `identity.d.ts`
 - `decodeReplyAdmissionSequence` · `identity.d.ts`
 - `decodeStepId` · `identity.d.ts`
+- `decodeWorkflowDefinition` · `workflow-definition.d.ts`
 - `definitionImpact` · `effect.d.ts`
 - `definitionListing` · `definition.d.ts`
+- `definitionLoopStanding` · `loop-fit.d.ts`
 - `definitionPlaces` · `effect.d.ts`
 - `encodeCompactionInput` · `compaction-codec.d.ts`
 - `encodeCompactionRequest` · `compaction-codec.d.ts`
 - `encodeCompactionTaskRef` · `compaction-codec.d.ts`
 - `encodeCompactionTaskState` · `compaction-codec.d.ts`
-- `endsWithUntakenInput` · `finishing.d.ts`
+- `evaluateLoopExpression` · `loop-expression.d.ts`
 - `extendLoopRecord` · `loop-record.d.ts`
 - `foldLoopRecord` · `loop-record.d.ts`
+- `isLoopData` · `loop-record-codec.d.ts`
+- `isLoopDetachAction` · `identity.d.ts`
 - `isLoopPointPosition` · `loop-definition.d.ts`
 - `judgeAccess` · `identity.d.ts`
 - `judgeAdoption` · `identity.d.ts`
 - `judgeAgentDefinition` · `judge-definition.d.ts`
 - `judgeAuthority` · `identity.d.ts`
+- `judgeCardDraft` · `judge-output.d.ts`
 - `judgeEvidence` · `identity.d.ts`
 - `judgeExtensionDeclaration` · `judge-extensions.d.ts`
 - `judgeExtensionOutput` · `judge-output.d.ts`
 - `judgeHandoffPrepare` · `judge-handoff.d.ts`
+- `judgeInjectedReminder` · `judge-output.d.ts`
 - `judgeInputOrigin` · `judge-handoff.d.ts`
 - `judgeLoopExtensions` · `judge-extensions.d.ts`
 - `loopBodyContract` · `loop-package.d.ts`
+- `loopCallAction` · `identity.d.ts`
+- `loopCalls` 仅类型 · `loop-graph.d.ts`
+- `loopConclusion` · `loop-outcome.d.ts`
 - `loopDefinitionCategoryDisplay` · `loop-definition.d.ts`
 - `loopDefinitionLayout` · `loop-package.d.ts`
+- `loopDetachAction` · `identity.d.ts`
+- `loopExitRoutes` · `loop-graph.d.ts`
+- `loopFit` · `loop-fit.d.ts`
+- `loopGraphData` · `loop-graph.d.ts`
+- `loopGraphDispatches` · `loop-fit.d.ts`
+- `loopGraphGuide` · `loop-authoring.d.ts`
+- `loopGraphNeeds` · `loop-fit.d.ts`
+- `loopGraphProblemText` · `loop-definition.d.ts`
+- `loopHumanWaits` · `loop-record.d.ts`
+- `loopLackText` · `loop-fit.d.ts`
+- `loopLiveAction` · `identity.d.ts`
+- `loopNamedCallOf` · `loop-named.d.ts`
+- `loopNeeds` · `loop-fit.d.ts`
+- `loopNodeExits` · `loop-graph.d.ts`
+- `loopNodeOutcomes` 仅类型 · `loop-catalog.d.ts`
+- `loopNodeVariant` 仅类型 · `loop-catalog.d.ts`
+- `loopNodeWays` 仅类型 · `loop-graph.d.ts`
 - `loopObligations` · `loop-record.d.ts`
 - `loopPointPosition` · `loop-definition.d.ts`
+- `loopReadAction` · `identity.d.ts`
+- `loopRegionReach` 仅类型 · `loop-graph.d.ts`
+- `loopSendable` · `loop-record.d.ts`
+- `narrowLoopCatalog` · `loop-catalog.d.ts`
 - `nestedActionOf` · `identity.d.ts`
 - `nestedPositionOf` · `identity.d.ts`
-- `obligationCategoryOf` · `finishing.d.ts`
-- `openItems` · `snapshot.d.ts`
+- `parseLoopGraph` · `loop-check.d.ts`
 - `pointObjectProblem` · `loop-definition.d.ts`
 - `stepOfToolAction` · `identity.d.ts`
 - `toolActionOf` · `identity.d.ts`
+- `unattendedLoopGraph` · `loop-unattended.d.ts`
+- `withLoopFacts` · `loop-fit.d.ts`
+- `workflowBodyContract` · `workflow-package.d.ts`
+- `workflowDefinitionCategoryDisplay` · `workflow-definition.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
 
 - `AgentJournalCoreFixture` · `testing-journal-helpers.d.ts`
-- `AgentJournalCoreOpenOptions` · `testing-journal-helpers.d.ts`
+- `AgentJournalCoreJournal` · `testing-journal-helpers.d.ts`
 - `AgentJournalCoreOpened` · `testing-journal-helpers.d.ts`
 - `AgentJournalEntriesFixture` · `testing-journal-entries.d.ts`
-- `AgentJournalReplyAdmissionControls` · `testing-journal-helpers.d.ts`
 - `ConformanceCase` · `testing-case.d.ts`
-- `JournalReplayState` · `testing-journal-replay.d.ts`
-- `JournalReplayStep` · `testing-journal-replay.d.ts`
-- `JournalReplayTrace` · `testing-journal-replay.d.ts`
-- `LoopScript` · `testing-loops.d.ts`
+- `HEARD_POINT` · `testing-graphs.d.ts`
+- `LoopEnd` · `testing-graphs.d.ts`
+- `LoopStep` · `testing-graphs.d.ts`
 - `MemoryAgentJournalEntries` · `testing-journal-entries.d.ts`
+- `NO_STANDING` · `testing-graphs.d.ts`
 - `ReceivedCommitFixture` · `testing-received-fixture.d.ts`
 - `RecordFault` · `testing-journal-entries.d.ts`
-- `ReplyAdmissionDamage` · `testing-journal-helpers.d.ts`
-- `ReplyAdmissionReadStatistics` · `testing-journal-helpers.d.ts`
 - `RequiredReceivedCommits` · `testing-received-fixture.d.ts`
-- `SettlementQualification` · `testing-journal-helpers.d.ts`
-- `TEST_CANCELLATION_IMPLEMENTATION` · `testing-cancellation.d.ts`
-- `TEST_CANCELLATION_INPUT_SCHEMA` · `testing-cancellation.d.ts`
-- `TEST_CANCELLATION_POLICY` · `testing-cancellation.d.ts`
-- `TestHostRecord` · `testing-cancellation.d.ts`
 - `agentJournalCoreConformance` · `testing-journal-core.d.ts`
 - `agentJournalEntriesConformance` · `testing-journal-entries.d.ts`
-- `agentJournalReplayConformance` · `testing-journal-replay.d.ts`
-- `agentJournalReplayTraces` · `testing-journal-replay.d.ts`
-- `agentJournalViolatingTraces` · `testing-journal-replay.d.ts`
 - `createMemoryAgentJournalEntries` · `testing-journal-entries.d.ts`
-- `createTestCancellationPolicy` · `testing-cancellation.d.ts`
 - `describeMaterial` · `testing-journal-reads.d.ts`
 - `entryPage` · `testing-journal-reads.d.ts`
+- `graphLoops` · `testing-loops.d.ts`
+- `hearThen` · `testing-graphs.d.ts`
 - `materialDigest` · `testing-journal-reads.d.ts`
 - `memoryAgentJournalEntriesFixture` · `testing-journal-entries.d.ts`
 - `memoryReceivedCommitFixture` · `testing-received-memory.d.ts`
+- `reactLoop` · `testing-graphs.d.ts`
 - `receivedEntriesOf` · `testing-journal-reads.d.ts`
-- `replayJournalTrace` · `testing-journal-replay.d.ts`
 - `sampleCompactionAdoption` · `testing-compaction.d.ts`
 - `sampleCompactionInput` · `testing-compaction.d.ts`
 - `sampleReceivedModelAccount` · `testing-journal-samples.d.ts`
 - `sampleReceivedModelResult` · `testing-journal-samples.d.ts`
 - `sampleReceivedToolAccount` · `testing-journal-samples.d.ts`
 - `sampleStartFence` · `testing-journal-samples.d.ts`
-- `scriptedLoops` · `testing-loops.d.ts`
-- `testCancellationPolicyInstallation` · `testing-cancellation.d.ts`
+- `straightLoop` · `testing-graphs.d.ts`
 - `unchosenLoops` · `testing-loops.d.ts`
 
 ## 声明文件 `action-qualification.d.ts`
@@ -523,6 +574,7 @@ export declare const adoptionShape: z.ZodObject<{
     revision: z.ZodString;
     digest: z.ZodString;
 }, z.core.$strict>;
+export declare const RUNTIME_DATA_LIMITS: JsonLimits;
 export type Checked<T> = {
     readonly kind: 'valid';
     readonly value: T;
@@ -550,7 +602,7 @@ export declare function openCheckDomain(): SchemaProvider;
 export declare function closeCheckDomain(provider: SchemaProvider): void;
 export declare function copyPlain(value: unknown, limits?: JsonLimits): Plain;
 export declare function checkJson<T>(id: string, schema: z.ZodType<T>, value: unknown, domain?: SchemaProvider): Promise<Checked<T>>;
-export declare function checkJsonSchema(id: string, document: Readonly<Record<string, unknown>>, value: unknown): Promise<Checked<unknown>>;
+export declare function checkJsonSchema(id: string, document: Readonly<Record<string, unknown>>, value: unknown, limits?: JsonLimits): Promise<Checked<unknown>>;
 export {};
 ```
 
@@ -558,7 +610,8 @@ export {};
 
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
-import type { CompactionHandoff, CompactionInput, CompactionOutcome, CompactionRequest, CompactionTaskRef, CompactionTaskState } from './compaction.ts';
+import { type CompactionHandoff, type CompactionInput, type CompactionOutcome, type CompactionRequest, type CompactionTaskRef, type CompactionTaskState } from './compaction.ts';
+import type { NeededCompaction } from './loop-record.ts';
 import { type StructureFailure } from './identity.ts';
 export declare function encodeCompactionRequest(request: CompactionRequest): Outcome<string, StructureFailure>;
 export declare function decodeCompactionRequest(text: string): Outcome<CompactionRequest, StructureFailure>;
@@ -570,6 +623,7 @@ export declare function encodeCompactionTaskRef(ref: CompactionTaskRef): Outcome
 export declare function decodeCompactionTaskRef(text: string): Outcome<CompactionTaskRef, StructureFailure>;
 export declare function decodeCompactionHandoff(text: string): Outcome<CompactionHandoff, StructureFailure>;
 export declare function decodeCompactionOutcome(text: string): Outcome<CompactionOutcome, StructureFailure>;
+export declare function judgeNeededCompaction(value: unknown): Outcome<NeededCompaction, StructureFailure>;
 ```
 
 ## 声明文件 `compaction.d.ts`
@@ -664,6 +718,12 @@ export declare function compactionRequestText(request: Omit<CompactionRequest, '
     ref: Omit<CompactionTaskRef, 'requestDigest'>;
 }>): string;
 export declare function compactionInputText(input: CompactionInput): string;
+export declare const COMPACTION_FAILURES: readonly [
+    'execution-failed',
+    'execution-limit',
+    'invalid-output',
+    'source-lost'
+];
 export type CompactionOutcome = Readonly<{
     kind: 'completed';
     message: CompactionMessage;
@@ -673,7 +733,7 @@ export type CompactionOutcome = Readonly<{
     diagnostic: string;
 }> | Readonly<{
     kind: 'failed';
-    reason: 'execution-failed' | 'execution-limit' | 'invalid-output' | 'source-lost';
+    reason: (typeof COMPACTION_FAILURES)[number];
     diagnostic: string;
 }> | Readonly<{
     kind: 'cancelled';
@@ -836,6 +896,8 @@ export type AgentDefinition = {
     readonly attributes: readonly AttributeDeclaration[];
     readonly instructions?: readonly InstructionSection[];
     readonly permissionBounds?: readonly PermissionUpperBound[];
+    readonly defaultLoop?: string;
+    readonly allowedLoops?: readonly string[];
 };
 export type AgentDefinitionListing = Readonly<{
     name: string;
@@ -864,7 +926,7 @@ export type DefinitionFacts = Readonly<{
     residents: readonly ResidentTool[];
     inert: readonly string[];
 }>;
-export type DefinitionTold<Line> = Readonly<{
+type DefinitionTold<Line> = Readonly<{
     lines: readonly Line[];
     advice: string | null;
 }>;
@@ -873,21 +935,20 @@ export declare function definitionPlaces(point: string, toolPoint: string, stand
     places: readonly PlacedLine[];
     advice: string | null;
 }>;
+export {};
 ```
 
 ## 声明文件 `evaluation.d.ts`
 
 ```ts
-import type { CompactionTaskIdentity, PreparedCompactionCommit } from './compaction.ts';
+import type { CompactionTaskIdentity } from './compaction.ts';
 import type { Outcome } from '@omne-harness/operation-result';
-import type { Message, ToolCallPart } from '@omne-harness/message';
+import type { ToolCallPart } from '@omne-harness/message';
 import type * as M from '@omne-harness/model-contract';
 import type * as T from '@omne-harness/tool-contract';
-import type { ControlRecord, ResultResponsibility } from './execution.ts';
-import type { Adoption, ActionBatchId, ActionId, AgentInstant, AgentOperationId, CardRoundId, ConsumerRef, ConsumptionId, Continuation, DurableEvidence, InputBatchId, InputId, PassageId, ReplyAdmissionPageCursor, ReplyAdmissionSequence, StepId } from './identity.ts';
+import type { Adoption, ActionBatchId, ActionId, AgentInstant, AgentOperationId, CardRoundId, ConsumerRef, ConsumptionId, DurableEvidence, InputBatchId, InputId, PassageId, ReplyAdmissionPageCursor, ReplyAdmissionSequence, StepId } from './identity.ts';
 import type { JsonValue } from '@omne-harness/json-text';
-import type { ExtensionChain, HandoffReference, MessageSource, Passage } from './passages.ts';
-import type { CompactionState, Preparation, SavedPreparation } from './request.ts';
+import type { HandoffReference, MessageSource } from './passages.ts';
 export type ProducedResult = Readonly<{
     producer: Readonly<{
         kind: 'model';
@@ -1028,7 +1089,7 @@ type PendingCommon = Readonly<{
 export type PendingCall = PendingCommon & (Readonly<{
     kind: 'model';
     reference: M.ModelInvocationRef;
-    purpose: ModelPurpose;
+    purpose: ModelPurpose | 'live';
 }> | (Readonly<{
     kind: 'tool';
     purpose: 'action';
@@ -1207,26 +1268,6 @@ export type VoidedIntent = Readonly<{
     cause: 'not-accepted';
     basis: DurableEvidence;
 }>;
-export type AgentCheckpoint = Readonly<{
-    schema: Adoption;
-    definition: Adoption;
-    step: StepId;
-    position: string;
-    calls: readonly PendingCall[];
-    passages: readonly Passage[];
-    batch: ActionBatch | null;
-    inputBatch: InputBatch | null;
-    requestPreparation: SavedPreparation | null;
-    compaction: CompactionState | null;
-    adoptedContext: DurableEvidence | null;
-    adoptedRequest?: AdoptedRequest | null;
-    guard: GuardFact | null;
-    chain: ExtensionChain | null;
-    priorConditions: DurableEvidence | null;
-    currentHandoff: HandoffReference | null;
-    replyAdmissionRead: ReplyAdmissionRead;
-    voided: readonly VoidedIntent[];
-}>;
 export type RuntimeConditions = Readonly<{
     source: DurableEvidence;
     configuration: Adoption;
@@ -1288,80 +1329,6 @@ export type AdvancementFact = Readonly<{
     kind: 'current' | 'stopping' | 'ended' | 'superseded';
     source: DurableEvidence;
 }>;
-export type LoopFacts = Readonly<{
-    advancement: AdvancementFact;
-    checkpoint: AgentCheckpoint;
-    conditions: RuntimeConditions;
-    batch: InputBatch;
-    inputs: readonly Message[];
-    producers: readonly ProducerDecisionView[];
-    consumption: readonly ResultResponsibility[];
-    replyAdmissions: ReplyAdmissionProjection;
-    controls: readonly ControlRecord[];
-}>;
-export type Next = Readonly<{
-    kind: 'reconcile';
-    calls: readonly PendingCall[];
-}> | Readonly<{
-    kind: 'take-inputs';
-    position: string;
-}> | Readonly<{
-    kind: 'prepare-request';
-    step: StepId;
-    previous: Preparation | null;
-}> | Readonly<{
-    kind: 'compact';
-    original: Extract<Preparation, {
-        kind: 'needs-compaction';
-    }>;
-}> | Readonly<{
-    kind: 'commit-transition';
-    value: PreparedCompactionCommit;
-}> | Readonly<{
-    kind: 'resume-request';
-    original: Extract<Preparation, {
-        kind: 'needs-compaction';
-    }>;
-    transition: DurableEvidence;
-}> | Readonly<{
-    kind: 'extension';
-    passage: PassageId;
-}> | Readonly<{
-    kind: 'admit-model';
-    preparation: Extract<Preparation, {
-        kind: 'ready';
-    }>;
-}> | Readonly<{
-    kind: 'admit-message';
-    source: MessageSource;
-    candidate: Message;
-}> | Readonly<{
-    kind: 'admit-tools';
-    batch: ActionBatch;
-}> | Readonly<{
-    kind: 'consume';
-    consumption: ConsumptionId;
-    result: ProducedResult;
-}> | Readonly<{
-    kind: 'wait';
-    waiting: readonly Waiting[];
-}> | Readonly<{
-    kind: 'try-finish';
-    conclusion: AgentConclusion;
-    failure: FailureCandidate | null;
-}> | Readonly<{
-    kind: 'stop';
-    reason: 'cancelled' | 'terminal' | 'superseded' | 'suspended';
-}>;
-export interface AgentEvaluator {
-    initial(input: Readonly<{
-        definition: Adoption;
-        step: StepId;
-    }>): Outcome<AgentCheckpoint, Failure>;
-    next(input: LoopFacts): Outcome<Next, Failure>;
-    encode(value: AgentCheckpoint): Continuation;
-    decode(value: Continuation): Outcome<AgentCheckpoint, Failure>;
-}
 export {};
 ```
 
@@ -1374,20 +1341,17 @@ import type * as M from '@omne-harness/model-contract';
 import type { Outcome } from '@omne-harness/operation-result';
 import type * as T from '@omne-harness/tool-contract';
 import type { AgentDefinition } from './definition.ts';
-import type { AgentCheckpoint, AgentConclusion, AgentEvaluator, Failure, FailureCandidate, InputBatch, ProducedResult, Reply, ReplyAdmissionProjection, Waiting } from './evaluation.ts';
+import type { AgentConclusion, Failure, InputBatch, ProducedResult, Reply, Waiting } from './evaluation.ts';
 import type { LoopExtensionDeclaration } from './extensions.ts';
-import type { Access, Adoption, AgentExecutionId, AgentInstanceId, AgentInstant, AgentOperationId, AgentRegistrationId, Authority, ConsumptionId, Continuation, DurableEvidence, ExecutionAttachmentId, ExecutionRevision, InputId, PassageId } from './identity.ts';
-import type { ExecutionSettlement, FinishObligations } from './finishing.ts';
-import type { EffectIntent, ExecutionHandoff } from './journal.ts';
+import type { LoopAttendance } from './loop-unattended.ts';
+import type { LoopCallAnswer, LoopClosing, LoopData } from './loop-record-shape.ts';
+import type { Access, Adoption, AgentExecutionId, AgentInstanceId, AgentInstant, AgentOperationId, AgentRegistrationId, Authority, ConsumptionId, DurableEvidence, ExecutionAttachmentId, ExecutionRevision, InputId, PassageId } from './identity.ts';
 import type { AgentJournalEntry } from './receiving.ts';
 export type ExecutionState = Readonly<{
     kind: 'reconciling' | 'advancing';
 }> | Readonly<{
     kind: 'waiting';
     waits: readonly Waiting[];
-}> | Readonly<{
-    kind: 'settling';
-    intent: FinishIntent;
 }> | Readonly<{
     kind: 'suspended';
     handoff: DurableEvidence;
@@ -1396,29 +1360,14 @@ export type ExecutionState = Readonly<{
     conclusion: AgentConclusion;
     disposition: DurableEvidence;
 }>;
-export type ExecutionSnapshot = Readonly<{
+export type ExecutionStatusSnapshot = Readonly<{
     execution: AgentExecutionId;
     revision: ExecutionRevision;
     state: ExecutionState;
-    checkpoint: AgentCheckpoint;
-    inputWatermark: DurableEvidence;
     history: DurableEvidence;
-    replyAdmissions: ReplyAdmissionProjection;
     executionAttachment: Authority | null;
-    unresolved: readonly AgentOperationId[];
-    controls: readonly ControlRecord[];
-    results: readonly ResultResponsibility[];
-    effects: readonly EffectIntent[];
-    terminalObservations: readonly TerminalObservation[];
-    handoffs: readonly ExecutionHandoff[];
-    finishObligations: FinishObligations | null;
-    settlement: ExecutionSettlement;
-    output: Readonly<{
-        emittedThrough: string | null;
-        acknowledgedThrough: string | null;
-    }>;
+    definition: Adoption;
 }>;
-export type ExecutionStatusSnapshot = Pick<ExecutionSnapshot, 'execution' | 'revision' | 'state' | 'history' | 'executionAttachment'>;
 export type AgentState = Readonly<{
     kind: 'idle';
     instance: AgentInstanceId;
@@ -1454,41 +1403,19 @@ export type TerminalObservation = Readonly<{
     implementation: Adoption;
     observed: DurableEvidence | null;
 }>;
-export type FinishIntent = Readonly<{
-    candidate: AgentOperationId;
-    conclusion: AgentConclusion;
-    inputWatermark: DurableEvidence;
-    obligations: DurableEvidence | null;
-    beforeTerminal: DurableEvidence | null;
-    failure: FailureCandidate | null;
-}>;
-export type FinishResult = Readonly<{
-    kind: 'ended';
-    receipt: CommandReceipt;
-}> | Readonly<{
-    kind: 'changed';
-    revision: ExecutionRevision;
-}> | Readonly<{
-    kind: 'blocked';
-    reason: 'inputs' | 'controls' | 'operations' | 'passages' | 'custody';
-    source: DurableEvidence;
-}>;
-export type FinishAuthorization = Readonly<{
-    kind: 'advancement';
-    authority: Authority;
-}> | Readonly<{
-    kind: 'cancel';
-    control: AgentOperationId;
-    source: DurableEvidence;
-}>;
 export type ExecutionControl = Readonly<{
     kind: 'interrupt-model';
     call: M.ModelCallId;
     reason: DurableEvidence;
 }> | Readonly<{
-    kind: 'interrupt-tool' | 'background-tool' | 'release-tool' | 'withdraw-tool';
+    kind: 'interrupt-tool' | 'background-tool' | 'release-tool';
     call: T.ToolCallId;
     reason: DurableEvidence;
+}> | Readonly<{
+    kind: 'withdraw-tool';
+    call: T.ToolCallId;
+    reason: DurableEvidence;
+    reach?: 'all';
 }> | Readonly<{
     kind: 'cancel';
     reason: DurableEvidence;
@@ -1578,6 +1505,21 @@ export type AgentEventBody = Readonly<{
     kind: 'ended';
     conclusion: AgentConclusion;
     disposition: DurableEvidence;
+}> | Readonly<{
+    kind: 'voided';
+    consumption: ConsumptionId;
+    cause: 'not-accepted' | 'lost';
+    basis: DurableEvidence;
+}> | Readonly<{
+    kind: 'unassociated';
+    consumption: ConsumptionId;
+    basis: DurableEvidence;
+}> | Readonly<{
+    kind: 'call-recorded';
+    call: number;
+    node: string;
+    request: LoopData;
+    answer: LoopCallAnswer;
 }>;
 export type AgentEvent = Readonly<{
     execution: AgentExecutionId;
@@ -1634,11 +1576,18 @@ export interface AgentRuntime<P> {
     invoke(input: ExecutionMutation<P> & Readonly<{
         initial: InitialInputs;
         grant: DurableEvidence | null;
+        attendance: LoopAttendance;
+        closing?: LoopClosing;
     }>): Reply<AgentExecutionHandle<P>>;
     resume(input: ExecutionMutation<P> & Readonly<{
         recovery: DurableEvidence;
         grant: DurableEvidence | null;
     }>): Reply<AgentExecutionHandle<P>>;
+    close(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+    }>): Reply<Readonly<{
+        kind: 'settled' | 'closing';
+    }>>;
 }
 export type AgentObservation = Readonly<{
     kind: 'state';
@@ -1683,9 +1632,6 @@ export interface AgentExecutionRecovery<P> {
     }> | Readonly<{
         kind: 'unknown';
     }>>;
-    load(input: Access<P> & Readonly<{
-        execution: AgentExecutionId;
-    }>): Reply<ExecutionSnapshot>;
     status(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
     }>): Reply<ExecutionStatusSnapshot>;
@@ -1718,17 +1664,7 @@ export interface AgentAdoptions<P> {
         adoption: Adoption;
     }>): Reply<Readonly<{
         definition: AgentDefinition;
-        evaluator: AgentEvaluator;
         extensions: readonly LoopExtensionDeclaration[];
-    }>>;
-    handover(input: Access<P> & Readonly<{
-        from: Adoption;
-        to: Adoption;
-        snapshot: ExecutionSnapshot;
-        original: Continuation;
-    }>): Reply<Readonly<{
-        continuation: Continuation;
-        evidence: DurableEvidence;
     }>>;
 }
 export type RegistrationState = 'published' | 'withdrawing' | 'withdrawn';
@@ -1831,21 +1767,10 @@ import type { JsonValue } from '@omne-harness/json-text';
 import type { Message } from '@omne-harness/message';
 import type * as M from '@omne-harness/model-contract';
 import type { ActionId, Adoption, AgentExecutionId, AgentInstant, CardRoundId, DurableEvidence, PassageId, UtcInstantText } from './identity.ts';
+import type { AgentPoint } from './loop-record.ts';
 import type { CardAnswer, CardRemark, Subject } from './passages.ts';
-export declare const POSITIONS: readonly [
-    'execution_started',
-    'before_compaction',
-    'after_compaction',
-    'before_model_call',
-    'after_model_call',
-    'before_action',
-    'after_action',
-    'before_terminal',
-    'after_terminal'
-];
-export type Position = (typeof POSITIONS)[number];
 export type LoopPointPosition = `${string}.${string}`;
-export type ExtensionPosition = Position | LoopPointPosition;
+export type ExtensionPosition = AgentPoint | LoopPointPosition;
 export type Dimension = Readonly<{
     ending: 'complete_reply' | 'failure';
 }> | Readonly<{
@@ -1873,7 +1798,7 @@ export type NeedDeclaration = Readonly<{
     schema: Adoption;
     required: boolean;
 }>;
-export type LoopExtensionDeclaration<Where extends ExtensionPosition = Position> = Readonly<{
+export type LoopExtensionDeclaration<Where extends ExtensionPosition = AgentPoint> = Readonly<{
     name: string;
     position: Where;
     dimension?: Dimension;
@@ -1889,7 +1814,7 @@ export type LoopExtensionDeclaration<Where extends ExtensionPosition = Position>
 export declare const ACTION_ADMISSION_DECLARATION: LoopExtensionDeclaration;
 export declare const ACTION_ADMISSION_IMPLEMENTATION: Adoption;
 export type ExtensionInput = Readonly<{
-    position: Position;
+    position: AgentPoint;
     dimension?: Dimension;
     subject: Subject;
     earlier: readonly Conclusion[];
@@ -1901,6 +1826,8 @@ export type LoopPointObject = Readonly<{
 }>;
 export type LoopPointOutput = Readonly<{
     kind: 'observed';
+}> | Extract<ExtensionOutput, {
+    kind: 'inject';
 }> | Readonly<{
     kind: 'rewrite';
     subject: LoopPointObject;
@@ -1961,7 +1888,7 @@ export type DecisionCardDraft = Readonly<{
         ...CardOption[]
     ];
     about: Readonly<{
-        position: Position;
+        position: ExtensionPosition;
         action?: ActionId;
     }>;
     proposedRewrite?: Readonly<{
@@ -2008,7 +1935,7 @@ export type ActionIdentity = Readonly<{
     action?: never;
     call: M.ModelCallId;
 }> | Readonly<{
-    position: Exclude<Position, 'before_action' | 'after_action' | 'after_model_call'>;
+    position: Exclude<AgentPoint, 'before_action' | 'after_action' | 'after_model_call'>;
     action?: never;
     call?: never;
 }>;
@@ -2090,575 +2017,7 @@ export interface LoopExtensionImplementation {
 ## 声明文件 `finishing.d.ts`
 
 ```ts
-import type * as T from '@omne-harness/tool-contract';
-import type { AcceptedInput, AgentAccessOperation, ControlRecord, ExecutionMutation, CommandReceipt, FinishAuthorization, ResultResponsibility, TerminalObservation } from './execution.ts';
-import type { AgentCheckpoint, AgentConclusion, FailureCandidate, PendingCall } from './evaluation.ts';
-import type { ExtensionInvocationMode, ExtensionInvocationResult } from './extensions.ts';
-import type { Access, ActionId, Adoption, AgentExecutionId, AgentOperationId, CardRoundId, ConsumerRef, ConsumptionId, DurableEvidence, ExecutionRevision, InputBatchId, InputId, PassageId } from './identity.ts';
-import type { ExecutionHandoff, HandoffCustody } from './journal.ts';
-import type { CardRound, HandoffLookup, HandoffReference, HandoffResolution, Passage, PendingHandoff } from './passages.ts';
-import type { ProducedResult } from './evaluation.ts';
-export type FinishCandidateContent = Readonly<{
-    origin: DurableEvidence;
-    conclusion: AgentConclusion;
-    failure: FailureCandidate | null;
-    inputWatermark: DurableEvidence;
-    conditions: DurableEvidence;
-}>;
-export type FinishCandidate = Readonly<{
-    candidate: AgentOperationId;
-    origin: DurableEvidence;
-    conclusion: AgentConclusion;
-    failure: FailureCandidate | null;
-    inputWatermark: DurableEvidence;
-    checkpoint: AgentCheckpoint;
-    conditions: DurableEvidence;
-}>;
-export type LegacyF2Entry = Readonly<{
-    kind: 'not-started';
-    ordinal: number;
-    declaration: DurableEvidence;
-    implementation: Adoption;
-    passage: PassageId | null;
-    exclusion: DurableEvidence;
-}> | Readonly<{
-    kind: 'recorded';
-    passage: Passage;
-    version: DurableEvidence;
-}>;
-export type FinishRoute = Readonly<{
-    kind: 'author';
-    record: DurableEvidence;
-    candidate: AgentOperationId;
-    policy: Adoption;
-    plan: readonly LegacyF2Entry[];
-    beforeTerminal: DurableEvidence | null;
-}> | Readonly<{
-    kind: 'cancellation';
-    record: DurableEvidence;
-    candidate: AgentOperationId;
-    control: AgentOperationId;
-    policy: Adoption;
-    installation: DurableEvidence;
-    origin: Readonly<{
-        kind: 'native';
-        operation: AgentOperationId;
-    }> | Readonly<{
-        kind: 'migration';
-        operation: AgentOperationId;
-    }>;
-}>;
-export type CandidateSupersession = Readonly<{
-    from: AgentOperationId;
-    to: AgentOperationId;
-    control: AgentOperationId | null;
-    revision: ExecutionRevision;
-    route: FinishRoute;
-}>;
 export type PendingReason = 'input-disposition' | 'cancel-intent' | 'qualification-revocation' | 'operation-resolution' | 'call-custody' | 'required-judgment' | 'passage-custody' | 'card-custody' | 'result-custody' | 'material-custody' | 'output-custody' | 'observation-custody' | 'handoff-history';
-export type RecoveryAction = 'original-operation-query' | 'original-invoke-recovery' | 'tool-association-retain' | 'producer-query' | 'producer-receive' | 'producer-release' | 'card-lookup' | 'card-read' | 'card-invalidate' | 'material-read' | 'input-read' | 'output-read-ack' | 'terminal-observe' | 'restore-source' | 'handoff-lookup' | 'handoff-exclude' | 'handoff-record' | 'handoff-source-recovery';
-export type ContinuationRequest<Parameters> = Readonly<{
-    kind: 'parameters';
-    value: Parameters;
-}> | Readonly<{
-    kind: 'record';
-    schema: Adoption;
-    record: DurableEvidence;
-}> | Readonly<{
-    kind: 'unresolved';
-    key: string;
-    missing: DurableEvidence;
-}>;
-type ContinuationHead<K extends RecoveryAction, Parameters, Purpose extends AgentAccessOperation = AgentAccessOperation> = Readonly<{
-    kind: K;
-    request: ContinuationRequest<Parameters>;
-    owner: string;
-    custodian: ConsumerRef | null;
-    purpose: Purpose;
-}>;
-export type HandoffRecordMaterial = Readonly<{
-    kind: 'source-bound-request';
-}> | Readonly<{
-    kind: 'observed-operation';
-    originalCall: DurableEvidence;
-}>;
-export type RecoveryContinuation = ContinuationHead<'original-operation-query', Readonly<{
-    execution: AgentExecutionId;
-    operation: AgentOperationId;
-}>, 'query'> | ContinuationHead<'original-invoke-recovery', Readonly<{
-    intent: ToolIntentKey;
-    fixed: DurableEvidence;
-}>> | ContinuationHead<'tool-association-retain', Readonly<{
-    intent: ToolIntentKey;
-    request: DurableEvidence;
-    source: DurableEvidence;
-    priorExcluded: ExcludedPredecessor | null;
-}>, 'reconcile'> | ContinuationHead<'producer-query', Readonly<{
-    pending: PendingCall;
-}>> | ContinuationHead<'producer-receive', Readonly<{
-    result: ProducedResult;
-    consumption: ConsumptionId;
-}>> | ContinuationHead<'producer-release', Readonly<{
-    result: ProducedResult;
-    consumption: ConsumptionId;
-}>> | ContinuationHead<'card-lookup', Readonly<{
-    passage: PassageId;
-    round: CardRoundId;
-}>> | ContinuationHead<'card-read', Readonly<{
-    passage: PassageId;
-    round: CardRoundId;
-}>> | ContinuationHead<'card-invalidate', Readonly<{
-    passage: PassageId;
-    round: CardRoundId;
-    reason: DurableEvidence;
-}>> | ContinuationHead<'material-read', Readonly<{
-    identity: string;
-    consumer: ConsumerRef;
-}>> | ContinuationHead<'input-read', Readonly<{
-    input: InputId;
-}>> | ContinuationHead<'output-read-ack', Readonly<{
-    after: string | null;
-    through: string | null;
-}>> | ContinuationHead<'terminal-observe', Readonly<{
-    passage: PassageId;
-    terminal: DurableEvidence;
-    implementation: Adoption;
-}>, 'record-terminal-observation'> | ContinuationHead<'restore-source', Readonly<{
-    source: DurableEvidence;
-}>> | ContinuationHead<'handoff-lookup', Readonly<{
-    lookup: HandoffLookup;
-    provider: Adoption;
-}>, 'read-message-handoff'> | ContinuationHead<'handoff-exclude', Readonly<{
-    request: PendingHandoff;
-    prepared: DurableEvidence;
-    control: AgentOperationId;
-}>, 'exclude-message-handoff'> | ContinuationHead<'handoff-record', Readonly<{
-    operation: AgentOperationId;
-    handoff: HandoffReference;
-    original: Extract<HandoffResolution, {
-        kind: 'recorded' | 'excluded';
-    }>;
-    provider: Adoption;
-    material: HandoffRecordMaterial;
-    custody: HandoffCustody | null;
-}>, 'record-message-handoff'> | ContinuationHead<'handoff-source-recovery', Readonly<{
-    handoff: Extract<HandoffReference, {
-        kind: 'execution';
-    }>;
-    prepare: AgentOperationId;
-    apply: AgentOperationId | null;
-    request: PendingHandoff;
-    material: DurableEvidence | null;
-}>, 'query'>;
-export type CancellationUnknown = Readonly<{
-    owner: string;
-    key: string;
-    position: DurableEvidence;
-    reason: 'original-operation-unknown' | 'source-unavailable' | 'source-not-authenticated' | 'coverage-incomplete' | 'policy-unavailable' | 'qualification-unavailable';
-}>;
-export type ObligationDisposition = Readonly<{
-    kind: 'settled';
-    completion: DurableEvidence;
-}> | Readonly<{
-    kind: 'held';
-    custodian: ConsumerRef;
-    acceptance: DurableEvidence;
-    retained: DurableEvidence;
-    continuation: RecoveryContinuation;
-}> | Readonly<{
-    kind: 'pending';
-    reason: PendingReason;
-    required: RecoveryContinuation;
-}> | Readonly<{
-    kind: 'unknown';
-    question: CancellationUnknown;
-    required: RecoveryContinuation;
-}>;
-export type ObligationCategory = 'inputs' | 'controls' | 'operations' | 'passages' | 'custody';
-type ObligationHead<K extends string> = Readonly<{
-    kind: K;
-    key: string;
-    source: DurableEvidence;
-    version: DurableEvidence;
-    position: ConsumerRef | null;
-    disposition: ObligationDisposition;
-}>;
-export type FinishObligation = (ObligationHead<'accepted-input'> & Readonly<{
-    input: InputId;
-    value: AcceptedInput;
-    acceptance: AgentOperationId;
-    origin: DurableEvidence;
-    taken: InputBatchId | null;
-}>) | (ObligationHead<'control'> & Readonly<{
-    control: AgentOperationId;
-}>) | (ObligationHead<'operation'> & Readonly<{
-    operation: AgentOperationId;
-    method: string;
-    request: DurableEvidence;
-    resolution: 'committed' | 'rejected' | 'excluded' | 'unknown';
-    result: DurableEvidence | null;
-}>) | (ObligationHead<'handoff'> & Readonly<{
-    handoff: HandoffReference;
-    record: ExecutionHandoff;
-}>) | (ObligationHead<'call'> & Readonly<{
-    action: ActionId;
-    intent: AgentOperationId;
-    pending: PendingCall;
-    started: DurableEvidence | null;
-    outcome: DurableEvidence | null;
-    interruptions: readonly AgentOperationId[];
-    custodian: ConsumerRef | null;
-}>) | (ObligationHead<'passage'> & Readonly<{
-    passage: Passage;
-    candidate: AgentOperationId;
-    route: DurableEvidence;
-    implementation: Adoption;
-    superseded: boolean;
-}>) | (ObligationHead<'card-round'> & Readonly<{
-    passage: PassageId;
-    round: CardRound;
-    present: DurableEvidence | null;
-    lookups: readonly AgentOperationId[];
-    invalidate: Readonly<{
-        operation: AgentOperationId;
-        reason: DurableEvidence;
-    }> | null;
-}>) | (ObligationHead<'result'> & Readonly<{
-    responsibility: ResultResponsibility;
-    material: DurableEvidence | null;
-}>) | (ObligationHead<'material'> & Readonly<{
-    identity: string;
-    consumer: ConsumerRef;
-    schema: Adoption;
-    resultVersion: DurableEvidence;
-    material: DurableEvidence;
-    custodian: ConsumerRef | null;
-    acceptance: DurableEvidence | null;
-}>) | (ObligationHead<'output'> & Readonly<{
-    emittedThrough: string | null;
-    acknowledgedThrough: string | null;
-    retention: DurableEvidence;
-}>) | (ObligationHead<'terminal-observation'> & Readonly<{
-    observation: TerminalObservation;
-    terminal: DurableEvidence | null;
-}>);
-export declare function endsWithUntakenInput(candidate: Pick<FinishCandidateContent, 'conclusion' | 'failure'>): boolean;
-export declare function obligationCategoryOf(kind: FinishObligation['kind']): ObligationCategory;
-export type CoverageFacet = Readonly<{
-    owner: string;
-    version: DurableEvidence;
-    read: DurableEvidence;
-}>;
-export type ResponsibilityCoverage = Readonly<{
-    readRevision: ExecutionRevision;
-    inputWatermark: DurableEvidence;
-    operations: CoverageFacet;
-    candidates: CoverageFacet;
-    passages: CoverageFacet;
-    results: CoverageFacet;
-    materials: CoverageFacet;
-    output: CoverageFacet;
-    controls: CoverageFacet;
-    observations: CoverageFacet;
-    handoffs: CoverageFacet;
-}>;
-export type TerminalParticipantFact = Readonly<{
-    owner: string;
-    protocol: Adoption;
-    source: DurableEvidence;
-    version: DurableEvidence;
-    condition: Readonly<{
-        kind: 'ready' | 'changed' | 'unknown';
-    }> | Readonly<{
-        kind: 'blocked';
-        category: ObligationCategory;
-        source: DurableEvidence;
-    }>;
-    purpose: DurableEvidence;
-}>;
-export type TerminalParticipantFacts = Readonly<{
-    kind: 'standalone';
-    basis: DurableEvidence;
-}> | Readonly<{
-    kind: 'coordinated';
-    association: DurableEvidence;
-    participants: readonly TerminalParticipantFact[];
-}>;
-export type FinishObligations = Readonly<{
-    operation: AgentOperationId;
-    revision: ExecutionRevision;
-    evidence: DurableEvidence;
-    candidate: AgentOperationId;
-    conclusion: AgentConclusion;
-    failure: FailureCandidate | null;
-    inputWatermark: DurableEvidence;
-    checkpoint: DurableEvidence;
-    conditions: DurableEvidence;
-    items: readonly FinishObligation[];
-    coverage: ResponsibilityCoverage;
-}>;
-export type CancellationPolicyInstallation = Readonly<{
-    record: DurableEvidence;
-    decision: DurableEvidence;
-    policy: Adoption;
-    inputSchema: Adoption;
-    implementation: Adoption;
-    legacyProtocols: readonly Readonly<{
-        protocol: Adoption;
-        checkpointSchema: Adoption;
-        recognition: DurableEvidence;
-    }>[];
-    admission: DurableEvidence;
-}>;
-export type CancellationJudgmentInput = Readonly<{
-    tenant: Access<unknown>['tenant'];
-    execution: AgentExecutionId;
-    candidate: FinishCandidate;
-    control: ControlRecord;
-    route: Extract<FinishRoute, {
-        kind: 'cancellation';
-    }>;
-    readRevision: ExecutionRevision;
-    coverage: ResponsibilityCoverage;
-    items: readonly FinishObligation[];
-    participants: TerminalParticipantFacts;
-}>;
-export type CancellationBlock = Readonly<{
-    category: ObligationCategory;
-    key: string;
-    reason: PendingReason;
-    source: DurableEvidence;
-    required: RecoveryContinuation;
-}>;
-export type CancellationDecision = Readonly<{
-    kind: 'allowed';
-    basis: readonly DurableEvidence[];
-}> | Readonly<{
-    kind: 'blocked';
-    reasons: readonly [
-        CancellationBlock,
-        ...CancellationBlock[]
-    ];
-}> | Readonly<{
-    kind: 'unknown';
-    questions: readonly [
-        CancellationUnknown,
-        ...CancellationUnknown[]
-    ];
-    knownBlocked: readonly CancellationBlock[];
-}>;
-export interface CancellationPolicy {
-    readonly policy: Adoption;
-    readonly implementation: Adoption;
-    judge(input: CancellationJudgmentInput): CancellationDecision;
-}
-export type CancellationJudgmentRecord = Readonly<{
-    operation: AgentOperationId;
-    receipt: CommandReceipt;
-    evidence: DurableEvidence;
-    policy: Adoption;
-    implementation: Adoption;
-    inputSchema: Adoption;
-    installation: DurableEvidence;
-    qualification: DurableEvidence;
-    candidate: AgentOperationId;
-    control: AgentOperationId;
-    route: DurableEvidence;
-    input: CancellationJudgmentInput;
-    decision: CancellationDecision;
-    revision: ExecutionRevision;
-    supersedes: AgentOperationId | null;
-}>;
-export type ExcludedPredecessor = Readonly<{
-    operation: AgentOperationId;
-    request: DurableEvidence;
-    exclusion: DurableEvidence;
-    chain: readonly AgentOperationId[];
-}>;
-export type MigrationRecord = Readonly<{
-    operation: AgentOperationId;
-    receipt: CommandReceipt;
-    evidence: DurableEvidence;
-    candidate: AgentOperationId;
-    control: AgentOperationId;
-    from: Readonly<{
-        route: Extract<FinishRoute, {
-            kind: 'author';
-        }>;
-        policy: Adoption;
-        definition: Adoption;
-        schema: Adoption;
-        beforeTerminal: DurableEvidence | null;
-        extensions: readonly Adoption[];
-    }>;
-    progress: readonly LegacyF2Entry[];
-    to: Readonly<{
-        policy: Adoption;
-        implementation: Adoption;
-        inputSchema: Adoption;
-        installation: DurableEvidence;
-        admission: DurableEvidence;
-    }>;
-    qualification: Readonly<{
-        attribution: DurableEvidence;
-        target: AgentExecutionId;
-        issuer: DurableEvidence;
-        check: DurableEvidence;
-    }>;
-    fence: DurableEvidence;
-    coverage: ResponsibilityCoverage;
-    obligations: readonly FinishObligation[];
-    supersession: Readonly<{
-        from: DurableEvidence;
-        to: DurableEvidence;
-        candidate: CandidateSupersession | null;
-    }>;
-    priorExcluded: ExcludedPredecessor | null;
-}>;
-export type LegacyInvocationReturn = Readonly<{
-    operation: AgentOperationId;
-    receipt: CommandReceipt;
-    passage: PassageId;
-    candidate: AgentOperationId;
-    route: DurableEvidence;
-    input: DurableEvidence;
-    mode: ExtensionInvocationMode;
-    implementation: Adoption;
-    source: DurableEvidence;
-    result: ExtensionInvocationResult;
-    received: DurableEvidence;
-    custody: DurableEvidence;
-    revision: ExecutionRevision;
-}>;
-export type ToolIntentKey = Readonly<{
-    intent: AgentOperationId;
-    action: ActionId;
-    position: ConsumerRef;
-}>;
-export type ToolAssociationRecord = Readonly<{
-    operation: AgentOperationId;
-    receipt: CommandReceipt;
-    intent: ToolIntentKey;
-    request: DurableEvidence;
-    source: DurableEvidence;
-    association: Readonly<{
-        kind: 'no-proven-reference';
-    }> | Readonly<{
-        kind: 'commit-unknown';
-        reference: T.ToolInvocationRef;
-    }> | Readonly<{
-        kind: 'accepted';
-        reference: T.ToolInvocationRef;
-        receipt: DurableEvidence;
-    }>;
-    obligation: FinishObligation;
-    priorExcluded: ExcludedPredecessor | null;
-    revision: ExecutionRevision;
-}>;
-export type CardReconciliationRecord = Readonly<{
-    operation: AgentOperationId;
-    receipt: CommandReceipt;
-    passage: PassageId;
-    round: CardRoundId;
-    candidate: AgentOperationId;
-    route: DurableEvidence;
-    original: DurableEvidence;
-    obligation: Extract<FinishObligation, {
-        kind: 'card-round';
-    }>;
-    revision: ExecutionRevision;
-}>;
-export type ExecutionSettlement = Readonly<{
-    candidate: FinishCandidate | null;
-    route: FinishRoute | null;
-    currentJudgment: AgentOperationId | null;
-    candidates: readonly FinishCandidate[];
-    routes: readonly FinishRoute[];
-    supersessions: readonly CandidateSupersession[];
-    migrations: readonly MigrationRecord[];
-    judgments: readonly CancellationJudgmentRecord[];
-    cardReconciliations: readonly CardReconciliationRecord[];
-    legacyReturns: readonly LegacyInvocationReturn[];
-    toolAssociations: readonly ToolAssociationRecord[];
-}>;
-type CancelAuthorization = Extract<FinishAuthorization, {
-    kind: 'cancel';
-}>;
-export type SettlementRequest<P> = ExecutionMutation<P> & (Readonly<{
-    kind: 'establish-cancellation';
-    authorization: CancelAuthorization;
-    expected: ExecutionRevision;
-    installation: DurableEvidence;
-    predecessor: AgentOperationId | null;
-}> | Readonly<{
-    kind: 'migrate-cancellation';
-    authorization: CancelAuthorization;
-    expected: ExecutionRevision;
-    candidate: AgentOperationId;
-    originalRoute: DurableEvidence;
-    installation: DurableEvidence;
-    priorExcluded: ExcludedPredecessor | null;
-}> | Readonly<{
-    kind: 'judge-cancellation';
-    authorization: CancelAuthorization;
-    expected: ExecutionRevision;
-    candidate: AgentOperationId;
-    route: DurableEvidence;
-    installation: DurableEvidence;
-}> | Readonly<{
-    kind: 'record-card-reconciliation';
-    passage: PassageId;
-    round: CardRoundId;
-    candidate: AgentOperationId;
-    route: DurableEvidence;
-    original: DurableEvidence;
-}> | Readonly<{
-    kind: 'record-legacy-return';
-    passage: PassageId;
-    candidate: AgentOperationId;
-    route: DurableEvidence;
-    request: DurableEvidence;
-    source: DurableEvidence;
-}> | Readonly<{
-    kind: 'record-tool-association';
-    intent: ToolIntentKey;
-    request: DurableEvidence;
-    source: DurableEvidence;
-    priorExcluded: ExcludedPredecessor | null;
-}>);
-export type SettlementResult = Readonly<{
-    kind: 'establish-cancellation';
-    receipt: CommandReceipt;
-    candidate: FinishCandidate;
-    route: Extract<FinishRoute, {
-        kind: 'cancellation';
-    }>;
-    supersession: CandidateSupersession | null;
-}> | Readonly<{
-    kind: 'migrate-cancellation';
-    receipt: CommandReceipt;
-    migration: MigrationRecord;
-    route: Extract<FinishRoute, {
-        kind: 'cancellation';
-    }>;
-}> | Readonly<{
-    kind: 'judge-cancellation';
-    receipt: CommandReceipt;
-    judgment: CancellationJudgmentRecord;
-}> | Readonly<{
-    kind: 'record-card-reconciliation';
-    receipt: CommandReceipt;
-    reconciliation: CardReconciliationRecord;
-}> | Readonly<{
-    kind: 'record-legacy-return';
-    receipt: CommandReceipt;
-    legacyReturn: LegacyInvocationReturn;
-}> | Readonly<{
-    kind: 'record-tool-association';
-    receipt: CommandReceipt;
-    association: ToolAssociationRecord;
-}>;
-export {};
 ```
 
 ## 声明文件 `frontmatter.d.ts`
@@ -2675,6 +2034,33 @@ export declare function splitFrontmatter(text: string): Readonly<{
     rest: string;
 }> | undefined;
 export declare function frontmatterFields(file: string, yaml: string, known: readonly string[]): Read<Fields>;
+```
+
+## 声明文件 `graph-package.d.ts`
+
+```ts
+import { type JsonValue, type PackageReader } from '@omne-harness/assets';
+import { type Fields, type Read } from './frontmatter.ts';
+export declare const GRAPH_BODY_LIMITS: Readonly<{
+    maxBytes: number;
+    maxDepth: 32;
+    maxItems: 4096;
+    maxMembers: 256;
+    maxStringLength: 65536;
+    maxNumberLength: 32;
+}>;
+export type GraphPackageFiles = Readonly<{
+    doc: string;
+    graph: string;
+    what: string;
+    fields: readonly string[];
+}>;
+export type GraphPackage = Readonly<{
+    fields: Fields;
+    description: string;
+    graph: JsonValue;
+}>;
+export declare function readGraphPackage(pkg: PackageReader, files: GraphPackageFiles): Promise<Read<GraphPackage>>;
 ```
 
 ## 声明文件 `identity.d.ts`
@@ -2742,6 +2128,12 @@ export declare const decodeActionId: IdentityDecoder<ActionId, "ActionId">;
 export declare const decodePassageId: IdentityDecoder<PassageId, "PassageId">;
 export declare function toolActionOf(step: StepId, ordinal: number): ReturnType<typeof decodeActionId>;
 export declare function stepOfToolAction(position: string): StepId | null;
+export declare function loopCallAction(call: number, attempt?: number): ReturnType<typeof decodeActionId>;
+export declare function loopDetachAction(call: number, attempt?: number): ReturnType<typeof decodeActionId>;
+export declare function loopLiveAction(call: number): ReturnType<typeof decodeActionId>;
+export declare function loopReadAction(call: number): ReturnType<typeof decodeActionId>;
+export declare const isLoopDetachAction: (position: string) => boolean;
+export declare function awaitsOutcome(position: string): boolean;
 export declare function admissionPassageOf(action: ActionId): ReturnType<typeof decodePassageId>;
 export declare function admissionActionOf(passage: PassageId): ActionId | null;
 export declare function nestedActionOf(parent: ActionId, ordinal: number): ReturnType<typeof decodeActionId>;
@@ -2773,23 +2165,36 @@ export declare function judgeAuthority(value: unknown): Outcome<Authority, Struc
 
 ```ts
 export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contract.ts';
-export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_SCRIPT, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
+export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, checkLoopGraph, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopGraphProblemText, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
 export type { LoopDefinition, LoopDefinitionProblem, LoopDefinitionRefusal, LoopPointAllow, LoopPointDeclaration, } from './loop-definition.ts';
+export { GRAPH_BODY_LIMITS } from './graph-package.ts';
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts';
-export { endsWithUntakenInput, obligationCategoryOf } from './finishing.ts';
+export { WORKFLOW_FILE, WORKFLOW_GRAPH_FILE, decodeWorkflowDefinition, workflowDefinitionCategoryDisplay, } from './workflow-definition.ts';
+export type { WorkflowDefinition, WorkflowDefinitionProblem, WorkflowDefinitionRefusal, WorkflowRules, WorkflowShape, } from './workflow-definition.ts';
+export { workflowBodyContract } from './workflow-package.ts';
+export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts';
+export type * from './loop-graph.ts';
+export { loopExitRoutes, loopGraphData, loopNodeExits } from './loop-graph.ts';
+export type * from './loop-catalog.ts';
+export { LOOP_DEFINITION_CATALOG, narrowLoopCatalog } from './loop-catalog.ts';
+export { loopGraphGuide } from './loop-authoring.ts';
+export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts';
+export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts';
+export type * from './loop-fit.ts';
+export { definitionLoopStanding, loopFit, loopGraphDispatches, loopGraphNeeds, loopLackText, loopNeeds, withLoopFacts, } from './loop-fit.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
-export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POSITIONS, POWERS, } from './extensions.ts';
+export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
 export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts';
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
-export { DECISION_CARD_DRAFT_SCHEMA, POSITION_OUTPUTS, cardDraftOf, cardRequestOf, judgeExtensionOutput, } from './judge-output.ts';
-export type { ExtensionOutputJudgeInput, PositionOutputKey, PositionOutputs, } from './judge-output.ts';
+export { DECISION_CARD_DRAFT_SCHEMA, POINT_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, judgeInjectedReminder, } from './judge-output.ts';
+export type { ExtensionOutputJudgeInput, PointOutputKey, PointOutputs } from './judge-output.ts';
 export type { AgentDefinition, AgentDefinitionListing, AgentType, AssetReference, AttributeDeclaration, AttributeItem, CapabilityRef, InstructionSection, } from './definition.ts';
-export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
+export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, awaitsOutcome, isLoopDetachAction, loopCallAction, loopDetachAction, loopLiveAction, loopReadAction, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
 export type * from './evaluation.ts';
 export type * from './compaction.ts';
-export { compactionGeneration, compactionRequestText, compactionInputText } from './compaction.ts';
-export { acceptanceIn, openItems, type OpenScope } from './snapshot.ts';
+export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, } from './compaction.ts';
+export { acceptanceIn } from './snapshot.ts';
 export { encodeCompactionRequest, decodeCompactionRequest, encodeCompactionInput, decodeCompactionInput, encodeCompactionTaskState, decodeCompactionTaskState, encodeCompactionTaskRef, decodeCompactionTaskRef, decodeCompactionHandoff, decodeCompactionOutcome, } from './compaction-codec.ts';
 export type * from './execution.ts';
 export type * from './extensions.ts';
@@ -2799,12 +2204,18 @@ export type * from './journal.ts';
 export type * from './passages.ts';
 export type * from './receiving.ts';
 export type * from './request.ts';
+export type * from './loop-named.ts';
+export { loopNamedCallOf } from './loop-named.ts';
 export type * from './loop-ports.ts';
+export type * from './loop-act.ts';
+export type * from './loop-record-rules.ts';
 export type * from './loop-record.ts';
+export type * from './loop-outcome.ts';
+export { loopConclusion } from './loop-outcome.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
-export { AGENT_POINTS, extendLoopRecord, foldLoopRecord, loopObligations } from './loop-record.ts';
-export { decodeLoopRecordEntry } from './loop-record-codec.ts';
+export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, NEEDS_COMPACTION, } from './loop-record.ts';
+export { decodeLoopRecordEntry, isLoopData } from './loop-record-codec.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
 export type * from './action-qualification.ts';
 export { definitionImpact, definitionPlaces, type DefinitionFacts, type ResidentTool, } from './effect.ts';
@@ -2816,11 +2227,11 @@ export { definitionImpact, definitionPlaces, type DefinitionFacts, type Resident
 import type { PreparedCompactionCommit } from './compaction.ts';
 import type { ToolOperationRef } from '@omne-harness/tool-contract';
 import type { Message } from '@omne-harness/message';
-import type { AgentCheckpoint, InputBatch, ModelReplyAdmission, PendingCall, ProducedResult, Reply, ReplyAdmissionFrom, ReplyAdmissionPage } from './evaluation.ts';
+import type { InputBatch, PendingCall, ProducedResult, Reply } from './evaluation.ts';
+import type { LoopData } from './loop-record-shape.ts';
 import type { HandoffOutcome, HandoffReference, HandoffRequest, HandoffResolution, InputEntry, InvokeRuntimeContext, PendingHandoff } from './passages.ts';
-import type { AgentEventBody, AgentExecutionControl, AgentExecutionEvents, AgentExecutionInput, AgentExecutionRecovery, CommandReceipt, ControlStage, ExecutionMutation, ExecutionSnapshot, ExecutionState, FinishAuthorization, FinishIntent, FinishResult } from './execution.ts';
-import type { Access, ActionId, InputId, Adoption, AgentExecutionId, AgentOperationId, Authority, ConsumptionId, DurableEvidence, ExecutionRevision, PassageId, ReplyAdmissionPageCursor } from './identity.ts';
-import type { FinishCandidateContent, SettlementRequest, SettlementResult } from './finishing.ts';
+import type { AgentExecutionControl, AgentExecutionEvents, AgentExecutionInput, AgentExecutionRecovery, CommandReceipt, ControlStage, ExecutionMutation } from './execution.ts';
+import type { Access, ActionId, InputId, AgentExecutionId, AgentOperationId, Authority, ConsumptionId, DurableEvidence, ExecutionRevision } from './identity.ts';
 export type CallerCommit = Readonly<{
     kind: 'none';
 }> | Readonly<{
@@ -2854,31 +2265,6 @@ export type HandoffChange = Readonly<{
 }> | Readonly<{
     kind: 'resolve';
     outcome: HandoffOutcome;
-}> | Readonly<{
-    kind: 'retire';
-    excluded: Extract<HandoffResolution, {
-        kind: 'excluded';
-    }>;
-    reason: DurableEvidence;
-}>;
-export type JournalCommitState = Exclude<ExecutionState, {
-    kind: 'ended' | 'settling';
-}> | Readonly<{
-    kind: 'settling';
-}>;
-export type JournalCommit<P> = ExecutionMutation<P> & Readonly<{
-    authority: Authority;
-    expected: ExecutionRevision;
-    checkpoint: AgentCheckpoint;
-    state: JournalCommitState;
-    finish: FinishCandidateContent | null;
-    events: readonly Exclude<AgentEventBody, {
-        kind: 'ended' | 'entry';
-    }>[];
-    effects: readonly EffectIntent[];
-    caller: CallerCommit;
-    replyAdmission: ModelReplyAdmission | null;
-    handoff: HandoffChange | null;
 }>;
 export type HandoffHistory = Readonly<{
     kind: 'pending';
@@ -2892,16 +2278,6 @@ export type HandoffHistory = Readonly<{
     kind: 'retained';
     disposition: DurableEvidence;
 }>;
-export type HandoffRetirement = Readonly<{
-    operation: AgentOperationId;
-    revision: ExecutionRevision;
-    reason: DurableEvidence;
-}>;
-export type HandoffCustodyAttempt = Readonly<{
-    operation: AgentOperationId;
-    predecessor: AgentOperationId | null;
-    state: 'committed' | 'excluded';
-}>;
 export type ExecutionHandoff = Readonly<{
     handoff: HandoffReference;
     request: HandoffRequest;
@@ -2910,12 +2286,6 @@ export type ExecutionHandoff = Readonly<{
         kind: 'recorded' | 'excluded';
     }> | null;
     history: HandoffHistory;
-    retirement: HandoffRetirement | null;
-    custody: Readonly<{
-        root: AgentOperationId;
-        chain: readonly HandoffCustodyAttempt[];
-        committed: AgentOperationId | null;
-    }> | null;
 }>;
 export type OriginalInputAcceptance = Readonly<{
     entry: InputEntry;
@@ -2931,43 +2301,7 @@ export type JournalSubmitLineage = Readonly<{
     kind: 'recognize-input';
     original: OriginalInputAcceptance;
 }>;
-export type HandoffFactSource = Readonly<{
-    owner: string;
-    adoption: Adoption;
-    record: string;
-    version: string;
-}>;
-export type HandoffExclusionRecord = Readonly<{
-    operation: AgentOperationId;
-    method: 'recordHandoff';
-    request: DurableEvidence;
-    predecessor: AgentOperationId | null;
-    authority: DurableEvidence;
-    fence: DurableEvidence;
-}>;
-export type HandoffCustody = Readonly<{
-    protocol: 'hand-off-custody-successor/1';
-    custodyRoot: AgentOperationId;
-    rootRequest: DurableEvidence;
-    factSource: HandoffFactSource;
-    predecessor: Readonly<{
-        operation: AgentOperationId;
-        request: DurableEvidence;
-    }>;
-    priorExcluded: readonly HandoffExclusionRecord[];
-}>;
 export interface AgentJournalAttachment<P> {
-    open(input: ExecutionMutation<P> & Readonly<{
-        originals: readonly [
-            OriginalInputAcceptance,
-            ...OriginalInputAcceptance[]
-        ];
-        runtime: InvokeRuntimeContext;
-        checkpoint: AgentCheckpoint;
-    }>): Reply<Readonly<{
-        receipt: CommandReceipt;
-        authority: Authority;
-    }>>;
     attach(input: ExecutionMutation<P> & Readonly<{
         instance: InvokeRuntimeContext['instance'];
         grant: DurableEvidence | null;
@@ -2980,7 +2314,6 @@ export interface AgentJournalAttachment<P> {
     detach(input: Parameters<AgentExecutionRecovery<P>['detach']>[0]): Reply<DurableEvidence>;
 }
 export interface AgentJournalRecording<P> {
-    commit(input: JournalCommit<P>): Reply<CommandReceipt>;
     submit(input: Parameters<AgentExecutionInput<P>['submit']>[0] & Readonly<{
         lineage: JournalSubmitLineage;
     }>): Reply<CommandReceipt>;
@@ -3008,73 +2341,42 @@ export interface AgentJournalRecording<P> {
         state: 'reached' | 'unresolved';
         source: DurableEvidence;
     }>): Reply<CommandReceipt>;
-    recordHandoff(input: ExecutionMutation<P> & Readonly<{
-        original: Extract<HandoffResolution, {
-            kind: 'recorded' | 'excluded';
-        }>;
-        custody: HandoffCustody | null;
-    }>): Reply<CommandReceipt>;
 }
-export interface AgentJournalFinishing<P> {
-    prepareFinish(input: ExecutionMutation<P> & Readonly<{
-        authorization: FinishAuthorization;
-        expected: ExecutionRevision;
-        candidate: AgentOperationId;
-    }>): Reply<Readonly<{
-        receipt: CommandReceipt;
-        obligations: DurableEvidence;
-    }>>;
-    tryFinish(input: ExecutionMutation<P> & Readonly<{
-        authorization: FinishAuthorization;
-        expected: ExecutionRevision;
-        intent: FinishIntent;
-    }>): Reply<FinishResult>;
-    commitSettlement(input: SettlementRequest<P>): Reply<SettlementResult>;
-}
-export interface AgentJournalObservation<P> {
-    recordTerminalObservation(input: ExecutionMutation<P> & Readonly<{
-        terminal: DurableEvidence;
-        passage: PassageId;
-        implementation: Adoption;
-        observed: DurableEvidence;
-    }>): Reply<CommandReceipt>;
-}
+export type InputProvenance = Readonly<{
+    source: string;
+    background?: Readonly<{
+        call: string;
+        ended: string;
+    }>;
+    live?: LoopData;
+}>;
+export type SourceReachAnswer = 'unreachable' | 'waiting';
 export interface AgentJournalReading<P> {
-    load(input: Access<P> & Readonly<{
-        execution: AgentExecutionId;
-    }>): Reply<ExecutionSnapshot>;
-    readCancellationInstallation?(input: Access<P> & Readonly<{
-        execution: AgentExecutionId;
-    }>): Reply<DurableEvidence>;
     inputs(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
         watermark: DurableEvidence;
+        most?: number;
     }>): Reply<Readonly<{
         batch: InputBatch;
         messages: readonly Message[];
+        provenance: readonly InputProvenance[];
     }>>;
-    readReplyAdmissions(input: Access<P> & Readonly<{
+    reach(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
-        from: ReplyAdmissionFrom;
-        through: DurableEvidence;
-        after: ReplyAdmissionPageCursor | null;
-        limit: number;
-    }>): Reply<ReplyAdmissionPage>;
+        sources: readonly string[];
+    }>): Reply<SourceReachAnswer>;
     query(input: ExecutionMutation<P>): ReturnType<AgentExecutionRecovery<P>['query']>;
     inputAcceptance(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
         input: InputId;
     }>): Reply<OriginalInputAcceptance | null>;
-    readFinish?(input: Access<P> & Readonly<{
-        execution: AgentExecutionId;
-    }>): Reply<FinishIntent | null>;
     readonly output: Pick<AgentExecutionEvents<P>, 'read' | 'events'>;
 }
 export type JournalCapabilities = Readonly<{
     coordination: 'standalone' | 'coordinated';
     participants: ReadonlySet<Exclude<CallerCommit['kind'], 'none'>>;
 }>;
-export interface AgentJournal<P> extends AgentJournalAttachment<P>, AgentJournalRecording<P>, AgentJournalFinishing<P>, AgentJournalObservation<P>, AgentJournalReading<P> {
+export interface AgentJournal<P> extends AgentJournalAttachment<P>, AgentJournalRecording<P>, AgentJournalReading<P> {
     readonly capabilities: JournalCapabilities;
 }
 ```
@@ -3084,7 +2386,6 @@ export interface AgentJournal<P> extends AgentJournalAttachment<P>, AgentJournal
 ```ts
 import { type AgentDefinition } from './definition.ts';
 import { type Judgment } from './judgment.ts';
-export declare function utf8Length(text: string): number;
 export declare function instructionsProblem(sections: readonly Readonly<{
     id: string;
     text: string;
@@ -3117,8 +2418,9 @@ export {};
 ## 声明文件 `judge-output.d.ts`
 
 ```ts
-import { type DecisionCardDraft, type Dimension, type ExtensionOutput, type Position, type Power } from './extensions.ts';
+import { type DecisionCardDraft, type Dimension, type ExtensionOutput, type Power } from './extensions.ts';
 import { type Adoption } from './identity.ts';
+import { type AgentPoint } from './loop-record.ts';
 import type { CardRequest, Subject } from './passages.ts';
 import type { Judgment, OutputRefusalReason } from './judgment.ts';
 type OutputKind = ExtensionOutput['kind'];
@@ -3129,14 +2431,14 @@ type Ending = Extract<Dimension, {
 type Scope = Extract<Dimension, {
     scope: unknown;
 }>['scope'];
-export type PositionOutputKey = Exclude<Position, SplitPosition> | `before_model_call/${NonNullable<ExtensionOutputJudgeInput['purpose']>}` | `after_model_call/${Ending}` | `after_action/${Scope}`;
-export type PositionOutputs = Readonly<{
+export type PointOutputKey = Exclude<AgentPoint, SplitPosition> | `before_model_call/${NonNullable<ExtensionOutputJudgeInput['purpose']>}` | `after_model_call/${Ending}` | `after_action/${Scope}`;
+export type PointOutputs = Readonly<{
     allowed: readonly OutputKind[];
     rewritable: readonly (readonly string[])[];
 }>;
-export declare const POSITION_OUTPUTS: Readonly<Record<PositionOutputKey, PositionOutputs>>;
+export declare const POINT_OUTPUTS: Readonly<Record<PointOutputKey, PointOutputs>>;
 export type ExtensionOutputJudgeInput = Readonly<{
-    position: Position;
+    position: AgentPoint;
     dimension: Dimension | null;
     purpose: 'main' | null;
     power: Power;
@@ -3144,7 +2446,12 @@ export type ExtensionOutputJudgeInput = Readonly<{
     subject: Subject;
     output: unknown;
 }>;
+type InjectedMessage = Extract<ExtensionOutput, {
+    kind: 'inject';
+}>['message'];
 export declare function judgeExtensionOutput(input: ExtensionOutputJudgeInput): Judgment<ExtensionOutput, OutputRefusalReason>;
+export declare function judgeInjectedReminder(value: unknown): InjectedMessage | null;
+export declare function judgeCardDraft(value: unknown): DecisionCardDraft | null;
 export declare const DECISION_CARD_DRAFT_SCHEMA: Adoption;
 export declare function cardRequestOf(identity: string, draft: DecisionCardDraft): CardRequest;
 export declare function cardDraftOf(request: CardRequest): DecisionCardDraft | null;
@@ -3183,16 +2490,561 @@ export declare const AGENT_FILE = "AGENT.md";
 export declare const agentDefinitionLayout: PackageLayout;
 ```
 
+## 声明文件 `loop-act.d.ts`
+
+```ts
+import type { ActionId, ConsumptionId, DurableEvidence } from './identity.ts';
+import type { CallNo } from './loop-record.ts';
+import type { DenialCategory } from './passages.ts';
+export type LoopAdmissionAnswer = Readonly<{
+    evidence: DurableEvidence;
+    notice: string | null;
+    releaseTarget?: string;
+}>;
+export type LoopVerdict = Readonly<{
+    kind: 'allowed';
+    concurrent: boolean;
+    request: DurableEvidence | null;
+    admission: LoopAdmissionAnswer;
+}> | Readonly<{
+    kind: 'denied';
+    by: string;
+    reason: string;
+    category: DenialCategory | null;
+    admission: LoopAdmissionAnswer | null;
+}>;
+export type LoopSlot = Readonly<{
+    kind: 'received';
+    consumption: ConsumptionId;
+}> | Readonly<{
+    kind: 'background';
+}> | Readonly<{
+    kind: 'denied';
+}> | Readonly<{
+    kind: 'refused';
+    reason: string;
+}>;
+export type LoopAct = Readonly<{
+    call: CallNo;
+    action: ActionId;
+    verdict: LoopVerdict | null;
+    sent: boolean;
+    slot: LoopSlot | null;
+    held: boolean;
+    said: boolean;
+}>;
+```
+
+## 声明文件 `loop-authoring.d.ts`
+
+```ts
+import { type LoopNodeCatalog } from './loop-catalog.ts';
+export declare const LOOP_NODE_SUMMARIES: {
+    readonly take: 'Takes the inputs that wait for the run. answer.inputs lists each input with id, text and source, and with background, live or media when it came from them. Without wait, it takes what is there at once, even nothing. With wait true, it waits for a person. With wait a list of sources, it waits for an input from one of them. most limits how many it takes.';
+    readonly model: 'Asks the model of the session with the conversation so far. On reply, answer has text and actions, each action with id, name and arguments. On the other outcomes, answer has text.';
+    readonly act: 'Does the actions of one reply, given by their ids. answer.outcomes has one item for each action, with id, kind, ok, text and data.';
+    readonly compact: 'Compacts the conversation of the session.';
+    readonly extend: 'Gives object to a point that this definition declares. answer.object is the object after the extensions at the point. answer.veto says why an extension stopped it.';
+    readonly tool: 'Calls the tool in name with arguments. answer has ok, text and data, where data is JSON or null. With detach true, the call runs in the background. answer.backgrounded names it, and its outcome comes back later as an input from session.background-outcome.';
+    readonly code: 'Runs program with the Code tool on input. answer has ok, text and data.';
+    readonly runtime_context: 'Reads the named blocks of the runtime context. answer.values maps each block to its value. answer.missing lists the blocks that were not there.';
+    readonly media: 'Reads the media in ref as its original or as text. answer.data holds what it read.';
+    readonly chat: 'Asks the model in model one question: prompt, with system and media when given. answer has text, and limit is true when the reply stopped at its output limit. With output, a JSON Schema, answer.value is the reply read by that schema. The schema is of a subset: the top is an object, and every object gives properties, lists each of them once in required and sets additionalProperties to false. An array gives items. Any other value gives one type (string, number, integer, boolean or null) and may give enum. Any schema may give description.';
+    readonly decide: 'Asks the decisions model in model one question about state: instructions say what to judge, and the model chooses one of options. The node leaves by the name of the chosen option, and answer.choice is that name.';
+    readonly generate: 'Asks the generation model in model to make media from parameters. answer.products lists each product with kind and ref.';
+    readonly live_open: 'Opens a live call with the live model in model and gives it instructions. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call.';
+    readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
+    readonly live_end: 'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.';
+    readonly agent: 'Gives instruction to the agent in agent, with loop, expectation and shape when given. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool.';
+    readonly workflow: 'Runs the published workflow definition in name on input. answer has ok, text and data of its outcome, and withdrawn when it was interrupted. With detach true, it runs in the background like a detached tool.';
+    readonly finish: 'Ends the run, and says reply when given. The node leaves by vetoed when a veto stops the end.';
+    readonly fail: 'Ends the run as failed, because of reason. cause cannot-fit says that the loop does not fit the session.';
+};
+export declare function loopNodeTable<C extends LoopNodeCatalog>(catalog: C, summaries: Readonly<Record<keyof C & string, string>>): readonly string[];
+export declare function loopGraphGuide(catalog: LoopNodeCatalog): readonly string[];
+```
+
+## 声明文件 `loop-catalog.d.ts`
+
+```ts
+import { type ModelKind } from '@omne-harness/model-contract';
+import { z } from 'zod';
+import type { LoopData } from './loop-record.ts';
+export type LoopFieldRule = Readonly<{
+    form: 'expression';
+    required: boolean;
+}> | Readonly<{
+    form: 'literal';
+    required: boolean;
+    accepts: z.ZodType;
+}>;
+export type LoopNodeVariant = Readonly<{
+    field: string;
+    outcomes: readonly string[];
+}> & (Readonly<{
+    equals: LoopData;
+}> | Readonly<{
+    listed: true;
+}>);
+export type LoopPersonVariant = LoopNodeVariant & Readonly<{
+    unattended: string;
+}>;
+export type LoopNodeUse = Readonly<{
+    of: 'tool';
+    name: string;
+}> | Readonly<{
+    of: 'tool' | 'definition' | 'workflow';
+    field: string;
+}> | Readonly<{
+    of: 'model';
+    kind: ModelKind;
+}>;
+export type LoopNodeEntry = Readonly<{
+    fields: Readonly<Record<string, LoopFieldRule>>;
+    outcomes: readonly string[];
+    named?: string;
+    uses: readonly LoopNodeUse[];
+}> & (Readonly<{
+    where: 'top';
+    variants: readonly (LoopNodeVariant | LoopPersonVariant)[];
+}> | Readonly<{
+    where: 'anywhere';
+    variants: readonly LoopNodeVariant[];
+}>);
+export type LoopNodeCatalog = Readonly<Record<string, LoopNodeEntry>>;
+export declare function narrowLoopCatalog(catalog: LoopNodeCatalog, narrowing: Readonly<{
+    kinds: readonly string[];
+    without: readonly string[];
+    required: Readonly<Record<string, readonly string[]>>;
+}>): LoopNodeCatalog;
+export declare function loopNodeVariant(entry: LoopNodeEntry, literals: Readonly<Record<string, LoopData>>): LoopNodeVariant | LoopPersonVariant | null;
+export declare function loopNodeOutcomes(entry: LoopNodeEntry, literals: Readonly<Record<string, LoopData>>): readonly string[];
+export declare const LOOP_DEFINITION_CATALOG: {
+    readonly take: {
+        readonly where: 'top';
+        readonly fields: {
+            readonly wait: LoopFieldRule;
+            readonly most: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "taken"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+            {
+                readonly field: 'wait';
+                readonly equals: true;
+                readonly outcomes: readonly [
+                    "taken",
+                    "nobody"
+                ];
+                readonly unattended: 'nobody';
+            },
+            {
+                readonly field: 'wait';
+                readonly listed: true;
+                readonly outcomes: readonly [
+                    "taken",
+                    "unreachable"
+                ];
+            }
+        ];
+    };
+    readonly model: {
+        readonly where: 'top';
+        readonly fields: {
+            readonly model: LoopFieldRule;
+        };
+        readonly uses: readonly [
+            {
+                readonly of: 'model';
+                readonly kind: 'llm';
+            }
+        ];
+        readonly outcomes: readonly [
+            "reply",
+            "interrupted",
+            "no_reply",
+            "not_taken",
+            "rejected",
+            "needs_compaction",
+            "lost",
+            "blocked"
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly act: {
+        readonly where: 'top';
+        readonly fields: {
+            readonly actions: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "done"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly compact: {
+        readonly where: 'top';
+        readonly fields: {};
+        readonly outcomes: readonly [
+            "done"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly extend: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly point: LoopFieldRule;
+            readonly side: LoopFieldRule;
+            readonly object: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "passed"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+            {
+                readonly field: 'side';
+                readonly equals: 'before';
+                readonly outcomes: readonly [
+                    "passed",
+                    "vetoed"
+                ];
+            }
+        ];
+    };
+    readonly tool: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly name: LoopFieldRule;
+            readonly arguments: LoopFieldRule;
+            readonly detach: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "result",
+            "failed",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'tool';
+                readonly field: 'name';
+            }
+        ];
+        readonly variants: readonly [
+            {
+                field: string;
+                equals: boolean;
+                outcomes: string[];
+            }
+        ];
+    };
+    readonly code: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly program: LoopFieldRule;
+            readonly input: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "result",
+            "failed",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'tool';
+                readonly name: 'Code';
+            }
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly runtime_context: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly blocks: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "read",
+            "refused",
+            "unavailable"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly media: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly ref: LoopFieldRule;
+            readonly as: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "result",
+            "failed",
+            "blocked"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly chat: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly model: LoopFieldRule;
+            readonly prompt: LoopFieldRule;
+            readonly system: LoopFieldRule;
+            readonly media: LoopFieldRule;
+            readonly max_output_tokens: LoopFieldRule;
+            readonly output: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "reply",
+            "failed",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'model';
+                readonly kind: 'llm';
+            }
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly decide: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly model: LoopFieldRule;
+            readonly state: LoopFieldRule;
+            readonly instructions: LoopFieldRule;
+            readonly options: LoopFieldRule;
+        };
+        readonly outcomes: string[];
+        readonly named: 'options';
+        readonly uses: readonly [
+            {
+                readonly of: 'model';
+                readonly kind: 'decisions';
+            }
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly generate: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly model: LoopFieldRule;
+            readonly parameters: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "made",
+            "failed",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'model';
+                readonly kind: 'generation';
+            }
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly live_open: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly model: LoopFieldRule;
+            readonly instructions: LoopFieldRule;
+            readonly history: LoopFieldRule;
+            readonly voice: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "opened",
+            "failed",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'model';
+                readonly kind: 'live';
+            }
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly live_say: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly call: LoopFieldRule;
+            readonly use: LoopFieldRule;
+            readonly about: LoopFieldRule;
+            readonly content: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "taken",
+            "seen",
+            "refused",
+            "unavailable"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly live_end: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly call: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "requested",
+            "settled",
+            "unavailable"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly agent: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly agent: LoopFieldRule;
+            readonly instruction: LoopFieldRule;
+            readonly loop: LoopFieldRule;
+            readonly expectation: LoopFieldRule;
+            readonly shape: LoopFieldRule;
+            readonly detach: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "report",
+            "failed",
+            "withdrawn",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'tool';
+                readonly name: 'Agents';
+            },
+            {
+                readonly of: 'definition';
+                readonly field: 'agent';
+            }
+        ];
+        readonly variants: readonly [
+            {
+                field: string;
+                equals: boolean;
+                outcomes: string[];
+            }
+        ];
+    };
+    readonly workflow: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly name: LoopFieldRule;
+            readonly input: LoopFieldRule;
+            readonly detach: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "result",
+            "failed",
+            "withdrawn",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'tool';
+                readonly name: 'DynamicWorkflow';
+            },
+            {
+                readonly of: 'workflow';
+                readonly field: 'name';
+            }
+        ];
+        readonly variants: readonly [
+            {
+                field: string;
+                equals: boolean;
+                outcomes: string[];
+            }
+        ];
+    };
+    readonly finish: {
+        readonly where: 'top';
+        readonly fields: {
+            readonly reply: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "vetoed"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly fail: {
+        readonly where: 'top';
+        readonly fields: {
+            readonly reason: LoopFieldRule;
+            readonly cause: LoopFieldRule;
+            readonly vetoable: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+            {
+                readonly field: 'vetoable';
+                readonly equals: true;
+                readonly outcomes: readonly [
+                    "vetoed"
+                ];
+            }
+        ];
+    };
+};
+```
+
+## 声明文件 `loop-check.d.ts`
+
+```ts
+import type { JsonLimits } from '@omne-harness/json-text';
+import { type Outcome } from '@omne-harness/operation-result';
+import { type LoopNodeCatalog } from './loop-catalog.ts';
+import { type LoopGraph, type LoopGraphProblem } from './loop-graph.ts';
+export declare const LOOP_GRAPH_LIMITS: JsonLimits;
+export declare function parseLoopGraph(raw: unknown, catalog: LoopNodeCatalog): Outcome<LoopGraph, readonly LoopGraphProblem[]>;
+```
+
 ## 声明文件 `loop-definition.d.ts`
 
 ```ts
 import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { LoopPointPosition } from './extensions.ts';
+import { type LoopGraphProblem } from './loop-graph.ts';
+import { OFFICIAL_LOOP_NAME } from './loop-name.ts';
+import type { LoopData } from './loop-record.ts';
 export declare const LOOP_FILE = "LOOP.md";
-export declare const LOOP_SCRIPT = "loop.ts";
+export declare const LOOP_GRAPH_FILE = "loop.json";
 export declare const LOOP_POINT_ALLOWS: readonly [
     'rewrite',
+    'inject',
     'veto',
     'ask'
 ];
@@ -3208,33 +3060,212 @@ export type LoopDefinition = Readonly<{
     name: string;
     summary: string;
     description: string;
-    source: string;
+    graph: LoopData;
     points: readonly LoopPointDeclaration[];
 }>;
-export type LoopDefinitionRefusal = 'invalid-name' | 'name-mismatch' | 'invalid-summary' | 'invalid-description' | 'invalid-source' | 'invalid-points' | 'unknown-field';
+export type LoopDefinitionRefusal = 'invalid-name' | 'name-mismatch' | 'invalid-summary' | 'invalid-description' | 'invalid-graph' | 'invalid-points' | 'unknown-field';
 export type LoopDefinitionProblem = Readonly<{
     code: LoopDefinitionRefusal;
     reason: string;
 }>;
 export declare const LOOP_POINT_POSITION: RegExp;
+export { OFFICIAL_LOOP_NAME };
+type Plain = Readonly<Record<string, unknown>>;
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>;
+export declare const isPlain: (value: unknown) => value is Plain;
+export declare const unread: (value: Plain, known: readonly string[]) => string | undefined;
+export declare function freezeDeep<T>(value: T): T;
+export declare const loopGraphProblemText: ({ node, exit, reason }: LoopGraphProblem) => string;
+export declare function checkLoopGraph(value: unknown, points: readonly LoopPointDeclaration[]): Outcome<LoopData, string>;
+export declare function plainOf(body: unknown): Plain | undefined;
 export declare const loopPointPosition: (loop: string, point: string) => LoopPointPosition;
 export declare const isLoopPointPosition: (value: unknown) => value is LoopPointPosition;
 export declare function pointObjectProblem(point: LoopPointDeclaration, object: unknown): Promise<string | null>;
 export declare function decodeLoopDefinition(body: unknown, context?: JudgeContext): Decoded<LoopDefinition>;
 export declare const loopDefinitionCategoryDisplay: CategoryDisplay;
+```
+
+## 声明文件 `loop-expression.d.ts`
+
+```ts
+import { type Outcome } from '@omne-harness/operation-result';
+import type { LoopData } from './loop-record.ts';
+export declare function checkLoopExpression(source: string, readable: readonly string[]): string | null;
+export declare function evaluateLoopExpression(source: string, data: Readonly<Record<string, LoopData>>): Outcome<LoopData, string>;
+```
+
+## 声明文件 `loop-fit.d.ts`
+
+```ts
+import type { ModelKind } from '@omne-harness/model-contract';
+import type { AgentDefinition } from './definition.ts';
+import type { LoopNodeCatalog } from './loop-catalog.ts';
+import { type LoopGraph, type LoopRegion } from './loop-graph.ts';
+import type { LoopData } from './loop-record.ts';
+export type LoopNeeds = Readonly<{
+    tools: readonly string[];
+    definitions: readonly string[];
+    modelKinds: readonly ModelKind[];
+    workflows: readonly string[];
+}>;
+export type LoopNames = Readonly<{
+    kind: 'any';
+}> | Readonly<{
+    kind: 'listed';
+    names: readonly string[];
+}>;
+export type LoopKinds = Readonly<{
+    kind: 'any';
+}> | Readonly<{
+    kind: 'listed';
+    kinds: readonly ModelKind[];
+}>;
+export type LoopStanding = Readonly<{
+    default: string | null;
+    scope: LoopNames;
+    tools: readonly string[];
+    definitions: LoopNames;
+    modelKinds: LoopKinds;
+    workflows: LoopNames;
+}>;
+export type LoopLack = Readonly<{
+    what: 'scope';
+    loop: string;
+}> | Readonly<{
+    what: 'tool' | 'definition' | 'workflow';
+    name: string;
+}> | Readonly<{
+    what: 'model-kind';
+    kind: ModelKind;
+}>;
+export type LoopFit = Readonly<{
+    fits: true;
+}> | Readonly<{
+    fits: false;
+    lacks: readonly [
+        LoopLack,
+        ...LoopLack[]
+    ];
+}>;
+export declare function loopNeeds(graph: LoopGraph, catalog: LoopNodeCatalog): LoopNeeds;
+export declare function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding): LoopFit;
+export declare function loopGraphDispatches(graph: LoopRegion): boolean;
+export declare function loopGraphNeeds(graph: LoopData, catalog: LoopNodeCatalog): LoopNeeds;
+export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds' | 'workflows'>;
+export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds' | 'workflows'>;
+export declare const withLoopFacts: (standing: LoopStanding, facts: LoopFacts) => LoopStanding;
+export declare function definitionLoopStanding(definition: Pick<AgentDefinition, 'references' | 'defaultLoop' | 'allowedLoops'>): LoopStanding;
+export declare function loopLackText(lack: LoopLack): string;
+```
+
+## 声明文件 `loop-graph.d.ts`
+
+```ts
+import type { LoopData } from './loop-record.ts';
+export type LoopBound = Readonly<{
+    by: 'budget';
+}> | Readonly<{
+    by: 'count';
+    max: number;
+    exhausted: string;
+}>;
+export type LoopRoute = Readonly<{
+    to: string;
+    set: Readonly<Record<string, string>>;
+    back: LoopBound | null;
+}>;
+export type LoopExit = Readonly<{
+    guarded: readonly (LoopRoute & Readonly<{
+        when: string;
+    }>)[];
+    otherwise: LoopRoute;
+}>;
+export type LoopField = Readonly<{
+    form: 'expression';
+    source: string;
+}> | Readonly<{
+    form: 'literal';
+    value: LoopData;
+}>;
+export type LoopCallNode = Readonly<{
+    kind: 'call';
+    entry: string;
+    request: Readonly<Record<string, LoopField>>;
+    exits: Readonly<Record<string, LoopExit>>;
+    unattended: string | null;
+}>;
+export type LoopChoiceNode = Readonly<{
+    kind: 'choice';
+    evaluated: LoopExit;
+}>;
+export type LoopMapNode = Readonly<{
+    kind: 'map';
+    over: string;
+    limit: number | null;
+    body: LoopRegion;
+}> & (Readonly<{
+    join: 'settle';
+    done: LoopExit;
+}> | Readonly<{
+    join: 'first';
+    won: LoopExit;
+    none: LoopExit;
+}>);
+export type LoopReturnNode = Readonly<{
+    kind: 'return';
+    value: string | null;
+}>;
+export type LoopRaiseNode = Readonly<{
+    kind: 'raise';
+    reason: string | null;
+}>;
+export type LoopNode = LoopCallNode | LoopChoiceNode | LoopMapNode | LoopReturnNode | LoopRaiseNode;
+export type LoopRegion = Readonly<{
+    start: string;
+    vars: Readonly<Record<string, LoopData>>;
+    nodes: Readonly<Record<string, LoopNode>>;
+}>;
+declare const checked: unique symbol;
+export type LoopGraph = LoopRegion & Readonly<{
+    [checked]: true;
+}>;
+export type LoopGraphProblemCode = 'malformed' | 'unknown-start' | 'invalid-name' | 'unknown-kind' | 'misplaced-kind' | 'unknown-field' | 'missing-field' | 'invalid-field' | 'missing-exit' | 'extra-exit' | 'invalid-table' | 'invalid-bound' | 'unknown-target' | 'unknown-variable' | 'invalid-expression' | 'unbounded-cycle' | 'unreachable';
+export type LoopGraphProblem = Readonly<{
+    code: LoopGraphProblemCode;
+    path: readonly string[];
+    node: string | null;
+    exit: string | null;
+    reason: string;
+}>;
+export declare function loopNodeExits(node: LoopNode): readonly (readonly [
+    string,
+    LoopExit
+])[];
+export declare function loopExitRoutes(exit: LoopExit): readonly LoopRoute[];
+export type LoopWay = Readonly<{
+    outcome: string;
+    to: string;
+    bound: boolean;
+}>;
+export declare function loopNodeWays(node: LoopNode): readonly LoopWay[];
+export declare function loopCalls(region: LoopRegion): [
+    name: string,
+    node: LoopCallNode
+][];
+export declare function loopRegionReach({ start, nodes }: LoopRegion): ReadonlySet<string>;
+export declare function loopGraphData({ start, vars, nodes }: LoopRegion): LoopData;
 export {};
 ```
 
 ## 声明文件 `loop-journal.d.ts`
 
 ```ts
-import type { InputBatch, Reply } from './evaluation.ts';
+import type { AdoptedRequest, InputBatch, ModelReplyAdmission, Reply } from './evaluation.ts';
 import type { AgentEventBody, CommandReceipt, ControlRecord, ExecutionMutation, ExecutionState } from './execution.ts';
 import type { Access, Adoption, AgentExecutionId, Authority, DurableEvidence, ExecutionRevision } from './identity.ts';
-import type { CallerCommit, EffectIntent, OriginalInputAcceptance } from './journal.ts';
+import type { CallerCommit, EffectIntent, HandoffChange, OriginalInputAcceptance } from './journal.ts';
 import type { LoopAdoptionPin, LoopRecordEntry } from './loop-record.ts';
-import type { InvokeRuntimeContext } from './passages.ts';
+import type { InvokeRuntimeContext, PendingHandoff } from './passages.ts';
 export declare const LOOP_RECORD_SCHEMA: Adoption;
 export type LoopJournalOpen<P> = ExecutionMutation<P> & Readonly<{
     originals: readonly [
@@ -3253,6 +3284,14 @@ export type LoopJournalCommit<P> = ExecutionMutation<P> & Readonly<{
     }>[];
     effects: readonly EffectIntent[];
     caller: CallerCommit;
+    handoff?: Extract<HandoffChange, {
+        kind: 'prepare' | 'resolve';
+    }>;
+    replyAdmission?: ModelReplyAdmission;
+    adopted?: Readonly<{
+        request: AdoptedRequest;
+        coverage: DurableEvidence | null;
+    }>;
 }>;
 export type LoopRecordRead = Readonly<{
     revision: ExecutionRevision;
@@ -3261,10 +3300,12 @@ export type LoopRecordRead = Readonly<{
     effects: readonly EffectIntent[];
     history: DurableEvidence;
     executionAttachment: Authority | null;
+    lastAttachment: Authority;
     definition: Adoption;
     inputBatch: InputBatch | null;
     controls: readonly ControlRecord[];
     state: ExecutionState;
+    handoff: PendingHandoff | null;
 }>;
 export interface AgentLoopJournal<P> {
     openLoop(input: LoopJournalOpen<P>): Reply<Readonly<{
@@ -3276,6 +3317,83 @@ export interface AgentLoopJournal<P> {
         execution: AgentExecutionId;
     }>): Reply<LoopRecordRead>;
 }
+```
+
+## 声明文件 `loop-name.d.ts`
+
+```ts
+export declare const LOOP_NAME_TEXT = "[A-Za-z][A-Za-z0-9_-]{0,63}";
+export declare const LOOP_NAME: RegExp;
+export declare const OFFICIAL_LOOP_NAME = "default";
+export declare function definitionLoopsProblem(defaultLoop: unknown, allowedLoops: unknown): string | undefined;
+```
+
+## 声明文件 `loop-named.d.ts`
+
+```ts
+import type { LoopData, LoopIssueTarget } from './loop-record.ts';
+export type LoopNamedCall = Readonly<{
+    command: NonNullable<Extract<LoopIssueTarget, {
+        kind: 'model';
+    }>['named']>;
+    fields: Readonly<Record<string, LoopData>>;
+}>;
+type Target = Readonly<{
+    kind: string;
+    named?: LoopNamedCall['command'];
+}>;
+export declare function loopNamedCallOf(target: Target, request: LoopData | undefined): LoopNamedCall | null;
+export {};
+```
+
+## 声明文件 `loop-outcome.d.ts`
+
+```ts
+import type { ModelCallId, ModelFault } from '@omne-harness/model-contract';
+import type { COMPACTION_FAILURES } from './compaction.ts';
+import type { AgentConclusion, Failure } from './evaluation.ts';
+import type { DurableEvidence } from './identity.ts';
+export type LoopFailureCause = Readonly<{
+    kind: 'no-reply';
+    call: ModelCallId;
+    fault: ModelFault | null;
+    truncated: boolean;
+}> | Readonly<{
+    kind: 'cannot-fit';
+    reason: 'fixed' | 'protected-floor' | 'after-compaction';
+}> | Readonly<{
+    kind: 'compaction-failed';
+    reason: (typeof COMPACTION_FAILURES)[number] | 'cancelled';
+}> | Readonly<{
+    kind: 'message-rejected';
+}> | Readonly<{
+    kind: 'model-refused';
+    failure: 'denied' | 'invalid' | 'unsupported';
+}>;
+export type LoopFailure = Readonly<{
+    diagnostic: string;
+    at: string;
+    cause: DurableEvidence;
+}> & (Readonly<{
+    kind: 'node-failed';
+    category: 'exception' | 'invariant' | 'rejected';
+    failureKind: Failure['kind'];
+    node?: string;
+}> | Readonly<{
+    kind: 'extension-stop';
+}> | Readonly<{
+    kind: 'guard';
+    limit: 'calls' | 'transitions';
+}> | LoopFailureCause);
+export type LoopOutcome = Readonly<{
+    kind: 'complete';
+}> | Readonly<{
+    kind: 'cancelled';
+}> | Readonly<{
+    kind: 'fail';
+    failure: LoopFailure;
+}>;
+export declare const loopConclusion: (outcome: LoopOutcome, basis: DurableEvidence) => AgentConclusion;
 ```
 
 ## 声明文件 `loop-package.d.ts`
@@ -3290,14 +3408,23 @@ export declare function loopBodyContract(): SyncBodyContract;
 
 ```ts
 import type { Reply } from './evaluation.ts';
-import type { Access, AgentExecutionId } from './identity.ts';
+import type { Access, AgentExecutionId, AgentOperationId, DurableEvidence } from './identity.ts';
 import type { LoopDefinition } from './loop-definition.ts';
+import type { LoopAsks, LoopFacts } from './loop-fit.ts';
+import type { LoopNamedCall } from './loop-named.ts';
 import type { LoopData } from './loop-record.ts';
+import type { ActionId } from './identity.ts';
+import type { FixedModelRequest, ResultPart, Termination } from '@omne-harness/model-contract';
+import type { ToolCallId } from '@omne-harness/tool-contract';
+import type { ContentReference } from '@omne-harness/content-block';
 export type LoopChoice = Readonly<{
     kind: 'none';
 }> | Readonly<{
     kind: 'named';
     name: string;
+}> | Readonly<{
+    kind: 'graph';
+    digest: string;
 }>;
 export interface LoopSelection<P> {
     read(input: Access<P> & Readonly<{
@@ -3309,42 +3436,91 @@ export type ResolvedLoop = Readonly<{
     version: string;
     definition: LoopDefinition;
 }>;
+export type RunCancelAnswer = 'requested' | 'ended';
+export interface RunCancels<P> {
+    request(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        operation: AgentOperationId;
+        reason: DurableEvidence;
+    }>): Reply<RunCancelAnswer>;
+}
+export interface LoopGraphs<P> {
+    read(input: Access<P> & Readonly<{
+        digest: string;
+    }>): Reply<LoopData>;
+}
 export interface LoopDefinitions<P> {
     resolve(input: Access<P> & Readonly<{
         name: string;
+        version?: string;
     }>): Reply<ResolvedLoop>;
+    facts(input: Access<P> & Readonly<{
+        asks: LoopAsks;
+    }>): Reply<LoopFacts>;
 }
-export type LoopProgramCall = Readonly<{
-    ordinal: number;
-    entry: string;
-    argument: LoopData;
+export type LoopNamedFormed = Readonly<{
+    kind: 'formed';
+    request: FixedModelRequest;
+    fixed: DurableEvidence;
+}> | Readonly<{
+    kind: 'refused';
+    text: string;
 }>;
-export type LoopProgramOutcome = Readonly<{
-    kind: 'returned';
-    value: LoopData | null;
+export interface LoopNamedCalls<P> {
+    gate(call: LoopNamedCall): Readonly<{
+        name: string;
+        arguments: LoopData;
+    }>;
+    form(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        action: ActionId;
+        call: LoopNamedCall;
+    }>): Reply<LoopNamedFormed>;
+    read(input: Readonly<{
+        call: LoopNamedCall;
+        termination: Termination;
+        parts: readonly ResultPart[];
+    }>): LoopData;
+}
+export interface LoopCallDestinations<P> {
+    of(input: Access<P> & Readonly<{
+        tool: string;
+        arguments: LoopData;
+        call: ToolCallId;
+    }>): Reply<Readonly<Record<string, LoopData>> | null>;
+}
+export type LoopContextRead = Readonly<{
+    kind: 'read';
+    values: Readonly<Record<string, LoopData>>;
+    missing: readonly Readonly<{
+        block: string;
+        cause: string;
+    }>[];
 }> | Readonly<{
-    kind: 'threw';
-    name: string;
-    message: string;
+    kind: 'refused';
+    reason: string;
 }> | Readonly<{
-    kind: 'stopped';
+    kind: 'unavailable';
     reason: string;
 }>;
-export type LoopProgramRun = Readonly<{
-    outcome: Promise<LoopProgramOutcome>;
-    answer(ordinal: number, value: LoopData): void;
-    abort(): void;
-}>;
-export interface LoopPrograms<P> {
-    run(input: Access<P> & Readonly<{
+export interface LoopContextReads<P> {
+    read(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
-        source: string;
-        entries: readonly string[];
-        startedAt: number;
-        seed: number;
-        onCall(call: LoopProgramCall): void;
-        onIdle(issued: number): void;
-    }>): Reply<LoopProgramRun>;
+        blocks: readonly string[];
+    }>): Reply<LoopContextRead>;
+}
+export type LoopMediaAnswer = Readonly<{
+    kind: 'result';
+    data: Readonly<Record<string, LoopData>>;
+}> | Readonly<{
+    kind: 'failed';
+    reason: string;
+}>;
+export interface LoopMedia<P> {
+    represent(input: Access<P> & Readonly<{
+        ref: ContentReference;
+        as: 'original' | 'text';
+    }>): Reply<LoopMediaAnswer>;
 }
 ```
 
@@ -3352,45 +3528,77 @@ export interface LoopPrograms<P> {
 
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
-import { type LoopRecordEntry } from './loop-record.ts';
+import { type LoopData, type LoopRecordEntry } from './loop-record.ts';
 type Read<T> = Outcome<T, string>;
+export declare function isLoopData(value: unknown): value is LoopData;
 export declare function decodeLoopRecordEntry(value: unknown): Read<LoopRecordEntry>;
 export {};
 ```
 
-## 声明文件 `loop-record.d.ts`
+## 声明文件 `loop-record-rules.d.ts`
 
 ```ts
-import { type Outcome } from '@omne-harness/operation-result';
-import type { Failure } from './evaluation.ts';
-import type { ActionId, AgentOperationId, ConsumptionId, InputBatchId } from './identity.ts';
+export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'withdrawn-unwaited' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again' | 'said-again' | 'unslotted' | 'unsaid' | 'not-voidable' | 'not-live' | 'stopping-before-cancel' | 'stopping-again';
+export type LoopRecordBreak = Readonly<{
+    at: number;
+    rule: LoopRecordRule;
+}>;
+```
+
+## 声明文件 `loop-record-shape.d.ts`
+
+```ts
+import type { ActionId, AgentOperationId, CardRoundId, ConsumptionId, DurableEvidence, InputBatchId, PassageId } from './identity.ts';
+import type { LoopAct, LoopSlot, LoopVerdict } from './loop-act.ts';
+import type { Preparation } from './request.ts';
+import type { CompactionTaskIdentity } from './compaction.ts';
+import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts';
+import type { LoopAttendance } from './loop-unattended.ts';
+import type { ConsumerRef } from './identity.ts';
 export type CallNo = number;
 export type LoopData = null | boolean | number | string | readonly LoopData[] | Readonly<{
     [key: string]: LoopData;
 }>;
-export type LoopAdoptionPin = Readonly<{
+export type LoopClosing = 'custody' | 'withdraw';
+type PinnedTerms = Readonly<{
+    attendance: LoopAttendance;
+    closing: LoopClosing;
+}>;
+export type LoopAdoptionPin = (Readonly<{
     name: string;
     version: string;
-    startedAt: number;
-    seed: number;
-}>;
-export type LoopEffectTarget = Readonly<{
+}> & PinnedTerms) | (Readonly<{
+    digest: string;
+}> & PinnedTerms);
+export type LoopIssueTarget = Readonly<{
     kind: 'model';
     action: ActionId;
-}> | Readonly<{
-    kind: 'act';
-    action: ActionId;
+    named?: 'chat' | 'decide' | 'generate' | 'live';
 }> | Readonly<{
     kind: 'tool';
     tool: string;
     action: ActionId;
+}> | Readonly<{
+    kind: 'compact';
+    action: ActionId;
 }>;
-export type LoopFailure = Readonly<{
-    category: 'exception' | 'invariant' | 'rejected';
-    failureKind: Failure['kind'];
-    diagnostic: string;
-    at: string;
+export type LoopReadFrom = 'runtime_context' | 'media';
+export type LoopActTarget = Readonly<{
+    kind: 'act';
+    actions: readonly ActionId[];
 }>;
+export type LoopReadTarget = Readonly<{
+    kind: 'read';
+    from: LoopReadFrom;
+    action: ActionId;
+}>;
+export type LoopLiveTarget = Readonly<{
+    kind: 'live';
+    act: 'say' | 'end';
+    action: ActionId;
+}>;
+export type LoopAtOnceTarget = LoopReadTarget | LoopLiveTarget;
+export type LoopEffectTarget = LoopIssueTarget | LoopActTarget | LoopAtOnceTarget;
 export type LoopFinishTarget = Readonly<{
     kind: 'finish';
     outcome: Readonly<{
@@ -3399,22 +3607,43 @@ export type LoopFinishTarget = Readonly<{
         kind: 'fail';
         failure: LoopFailure;
     }>;
+    vetoable?: true;
 }>;
 export type LoopAnswer = Readonly<{
     kind: 'received';
     consumption: ConsumptionId;
 }> | Readonly<{
+    kind: 'rejected';
+    consumption: ConsumptionId;
+    reason: string;
+}> | Readonly<{
     kind: 'inline';
     value: LoopData;
-}>;
-export type LoopOutcome = Readonly<{
-    kind: 'complete';
 }> | Readonly<{
-    kind: 'cancelled';
+    kind: 'slots';
 }> | Readonly<{
-    kind: 'fail';
-    failure: LoopFailure;
+    kind: 'failed';
+    consumption: ConsumptionId | null;
+    cause: LoopFailureCause;
+    diagnostic: string;
 }>;
+export type NeededCompaction = Extract<Preparation, {
+    kind: 'needs-compaction';
+}>;
+export type LoopCompactionTask = Readonly<{
+    task: CompactionTaskIdentity;
+    consumption: ConsumptionId;
+    consumer: ConsumerRef;
+}>;
+export declare const LOOP_CARD_CLOSINGS: readonly [
+    'invalidated',
+    'superseded',
+    'refused',
+    'cancelled',
+    'released',
+    'withdrawn'
+];
+export type LoopCardClosing = (typeof LOOP_CARD_CLOSINGS)[number];
 export declare const AGENT_POINTS: readonly [
     'execution_started',
     'before_model_call',
@@ -3441,11 +3670,11 @@ export type LoopRecordEntry = Readonly<{
 }> | Readonly<{
     kind: 'issued';
     call: CallNo;
-    target: LoopEffectTarget | LoopFinishTarget;
+    target: LoopIssueTarget | LoopFinishTarget;
 }> | Readonly<{
     kind: 'blocked';
     call: CallNo;
-    target: LoopEffectTarget;
+    target: LoopIssueTarget | LoopReadTarget;
     by: string;
     reason: string;
 }> | Readonly<{
@@ -3460,34 +3689,117 @@ export type LoopRecordEntry = Readonly<{
     index: number;
     conclusion: LoopData;
 }> | Readonly<{
+    kind: 'withdrawing';
+    call: CallNo;
+    of: CallNo;
+}> | Readonly<{
     kind: 'agent-pass';
     call: number;
     point: AgentPoint;
+    action: ActionId | null;
     chain: readonly string[];
 }> | Readonly<{
     kind: 'agent-member';
     call: number;
     point: AgentPoint;
+    action: ActionId | null;
     index: number;
     conclusion: LoopData;
 }> | Readonly<{
     kind: 'agent-passed';
     call: number;
     point: AgentPoint;
+    action: ActionId | null;
     outcome: AgentPassOutcome;
     effect: LoopData;
 }> | Readonly<{
     kind: 'reminded';
     call: number;
-    point: AgentPoint;
+    point: string;
+    action: ActionId | null;
     index: number;
+}> | Readonly<{
+    kind: 'judged';
+    call: CallNo;
+    action: ActionId;
+    verdict: LoopVerdict;
+}> | Readonly<{
+    kind: 'nested-asked';
+    call: CallNo;
+    parent: ActionId;
+    ordinal: number;
+    request: LoopData;
+}> | Readonly<{
+    kind: 'nested-judged';
+    call: CallNo;
+    parent: ActionId;
+    ordinal: number;
+    verdict: LoopVerdict;
+}> | Readonly<{
+    kind: 'sent';
+    call: CallNo;
+    action: ActionId;
+}> | Readonly<{
+    kind: 'slot';
+    call: CallNo;
+    action: ActionId;
+    slot: LoopSlot;
+}> | Readonly<{
+    kind: 'said';
+    call: CallNo;
+    action: ActionId;
+}> | Readonly<{
+    kind: 'card-opened';
+    call: number;
+    action: ActionId | null;
+    point: string;
+    passage: PassageId;
+    round: CardRoundId;
+    request: LoopData;
+}> | Readonly<{
+    kind: 'card-presented';
+    round: CardRoundId;
+    cards: readonly DurableEvidence[];
+}> | Readonly<{
+    kind: 'card-answered';
+    round: CardRoundId;
+    answer: LoopData;
+}> | Readonly<{
+    kind: 'card-closed';
+    round: CardRoundId;
+    why: Exclude<LoopCardClosing, 'released'>;
+}> | Readonly<{
+    kind: 'card-closed';
+    round: CardRoundId;
+    why: 'released';
+    control: AgentOperationId;
 }> | Readonly<{
     kind: 'fed';
     call: CallNo;
     answer: LoopAnswer;
 }> | Readonly<{
+    kind: 'live-ended';
+    call: CallNo;
+}> | Readonly<{
+    kind: 'stopping';
+    call: CallNo;
+    action: ActionId;
+}> | Readonly<{
+    kind: 'compaction-needed';
+    call: CallNo;
+    preparation: NeededCompaction;
+}> | Readonly<{
+    kind: 'compacting';
+    call: CallNo;
+    task: LoopCompactionTask;
+}> | Readonly<{
+    kind: 'compacted';
+    call: CallNo;
+    transition: DurableEvidence;
+}> | Readonly<{
     kind: 'custody';
     call: CallNo;
+    action: ActionId | null;
     why: 'background' | 'cancel';
 }> | Readonly<{
     kind: 'cancelled';
@@ -3495,6 +3807,14 @@ export type LoopRecordEntry = Readonly<{
 }> | Readonly<{
     kind: 'finished';
     outcome: LoopOutcome;
+    standing: LoopFinalStanding;
+}> | Readonly<{
+    kind: 'voided';
+    call: CallNo;
+    action: ActionId;
+    cause: 'not-accepted' | 'lost';
+    again: ActionId | null;
+    basis: DurableEvidence;
 }>;
 type CallOpening = Extract<LoopRecordEntry, {
     kind: 'taken' | 'asked';
@@ -3508,6 +3828,10 @@ type CallSettling = Readonly<{
     held: boolean;
 }>;
 export type LoopCall = (CallOpening & CallSettling) | (Readonly<{
+    kind: 'withdrawal';
+    call: CallNo;
+    of: CallNo;
+}> & CallSettling) | (Readonly<{
     kind: 'pass';
     call: CallNo;
     point: string;
@@ -3515,7 +3839,26 @@ export type LoopCall = (CallOpening & CallSettling) | (Readonly<{
     chain: readonly string[];
 }> & CallSettling & Readonly<{
     members: number;
+    reminded: readonly number[];
 }>);
+export type LoopNested = Readonly<{
+    call: CallNo;
+    parent: ActionId;
+    ordinal: number;
+    action: ActionId;
+    verdict: LoopVerdict | null;
+}>;
+export type LoopCardState = 'opened' | 'presented' | 'answered' | 'closed';
+export type LoopCard = Readonly<{
+    call: number;
+    action: ActionId | null;
+    point: string;
+    passage: PassageId;
+    round: CardRoundId;
+    state: LoopCardState;
+    closing: LoopCardClosing | null;
+    cards: readonly DurableEvidence[];
+}>;
 export type LoopRecordState = Readonly<{
     kind: 'open';
 }> | Readonly<{
@@ -3524,42 +3867,117 @@ export type LoopRecordState = Readonly<{
 }> | Readonly<{
     kind: 'finished';
     outcome: LoopOutcome;
+    standing: LoopFinalStanding;
+}>;
+export type LoopCallAnswer = LoopAnswer | Readonly<{
+    kind: 'withdrawn';
+}>;
+export type LoopExitCount = Readonly<{
+    node: string;
+    exit: string;
+    times: number;
+}>;
+export type LoopShareCount = Readonly<{
+    node: string;
+    returned: number;
+    raised: number;
+    withdrawn: number;
+}>;
+export type LoopStopCount = Readonly<{
+    node: string;
+    times: number;
+}>;
+export type LoopFinalStanding = Readonly<{
+    exits: readonly LoopExitCount[];
+    shares: readonly LoopShareCount[];
+    stopped: readonly LoopStopCount[];
 }>;
 export type AgentPass = Readonly<{
     call: number;
     point: AgentPoint;
+    action: ActionId | null;
     chain: readonly string[];
     members: number;
     outcome: AgentPassOutcome | null;
     effect: LoopData | null;
     reminded: readonly number[];
 }>;
+export type LoopCompaction = Readonly<{
+    call: CallNo;
+    preparation: NeededCompaction;
+    compact: CallNo | null;
+    task: LoopCompactionTask | null;
+    transition: DurableEvidence | null;
+}>;
 export type LoopRecordView = Readonly<{
     adoption: LoopAdoptionPin;
     calls: readonly LoopCall[];
     passes: readonly AgentPass[];
+    acts: readonly LoopAct[];
+    cards: readonly LoopCard[];
+    compactions: readonly LoopCompaction[];
+    nested: readonly LoopNested[];
     fed: readonly CallNo[];
+    openLive: readonly CallNo[];
+    voided: readonly Pick<Extract<LoopRecordEntry, {
+        kind: 'voided';
+    }>, 'call' | 'action' | 'cause'>[];
+    stopping: readonly ActionId[];
     state: LoopRecordState;
     length: number;
 }>;
-export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open';
-export type LoopRecordBreak = Readonly<{
-    at: number;
-    rule: LoopRecordRule;
-}>;
 export type LoopObligation = Readonly<{
     call: CallNo;
-    kind: 'model' | 'act' | 'tool' | 'pass';
+    kind: 'model' | 'tool' | 'compact' | 'act';
+    action: ActionId;
+}> | Readonly<{
+    call: CallNo;
+    kind: 'pass';
+}> | Readonly<{
+    call: number;
+    kind: 'card';
+    round: CardRoundId;
 }>;
+export type LoopHumanWait = Readonly<{
+    call: number;
+    action: ActionId | null;
+    point: string;
+    passage: PassageId;
+    round: CardRoundId;
+    cards: readonly DurableEvidence[];
+}>;
+export declare const NEEDS_COMPACTION = "needs-compaction";
+export {};
+```
+
+## 声明文件 `loop-record.d.ts`
+
+```ts
+import { type Outcome } from '@omne-harness/operation-result';
+import type { ActionId } from './identity.ts';
+import type { LoopRecordBreak } from './loop-record-rules.ts';
+export * from './loop-record-shape.ts';
+import type { CallNo, LoopAtOnceTarget, LoopEffectTarget, LoopRecordEntry, LoopRecordView, LoopObligation, LoopHumanWait } from './loop-record-shape.ts';
 export declare function foldLoopRecord(entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function extendLoopRecord(view: LoopRecordView, entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function loopObligations(view: LoopRecordView): readonly LoopObligation[];
-export {};
+export declare function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[];
+export declare function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[];
+export declare function answersAtOnce(target: LoopEffectTarget): target is LoopAtOnceTarget;
+```
+
+## 声明文件 `loop-unattended.d.ts`
+
+```ts
+import { type LoopGraph } from './loop-graph.ts';
+export type LoopAttendance = 'attended' | 'unattended';
+export declare function unattendedLoopGraph(graph: LoopGraph): LoopGraph;
 ```
 
 ## 声明文件 `passages.d.ts`
 
 ```ts
+import type { AgentPoint } from './loop-record.ts';
 import type { PreparedCompactionCommit, CompactionOutcome } from './compaction.ts';
 import type { Message } from '@omne-harness/message';
 import type { ContentBlock } from '@omne-harness/content-block';
@@ -3569,7 +3987,7 @@ import type * as M from '@omne-harness/model-contract';
 import type * as T from '@omne-harness/tool-contract';
 import type { ActionToolCall, AgentConclusion, GuardFact, PendingCall, ProducedResult, Reply } from './evaluation.ts';
 import type { AcceptedInput } from './execution.ts';
-import type { Conclusion, DecisionCardDraft, Dimension, ExtensionInvocationMode, ExtensionOutput, ExtensionPosition, LoopExtensionDeclaration, LoopExtensionImplementation, LoopPointPosition, Position } from './extensions.ts';
+import type { Conclusion, DecisionCardDraft, Dimension, ExtensionInvocationMode, ExtensionOutput, ExtensionPosition, LoopExtensionDeclaration, LoopExtensionImplementation, LoopPointPosition } from './extensions.ts';
 import type { Access, Adoption, ActionBatchId, ActionId, AgentExecutionId, AgentInstanceId, AgentOperationId, Authority, CardRoundId, ConsumerRef, DurableEvidence, ExecutionRevision, InputId, PassageId, StepId } from './identity.ts';
 import type { Preparation } from './request.ts';
 export type CapturedRead = Readonly<{
@@ -3693,7 +4111,7 @@ export type PassageProgress = Readonly<{
 }>;
 export type Passage = Readonly<{
     id: PassageId;
-    position: Position;
+    position: AgentPoint;
     dimension: Dimension | null;
     purpose: 'main' | null;
     action: ActionId | null;
@@ -3772,21 +4190,21 @@ export type ChainMember = Readonly<{
 }>;
 export type ExtensionChain = Readonly<{
     pass: string;
-    position: Position;
+    position: AgentPoint;
     dimension: Dimension | null;
     purpose: 'main' | null;
     members: readonly ChainMember[];
     basis: DurableEvidence | null;
     unread?: DurableEvidence;
 }>;
-export type EnabledExtension<Where extends ExtensionPosition = Position> = Readonly<{
+export type EnabledExtension<Where extends ExtensionPosition = AgentPoint> = Readonly<{
     declaration: LoopExtensionDeclaration<Where>;
     implementation: Adoption;
 }>;
 export interface EnabledExtensions<P> {
     read(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
-        position: Position;
+        position: AgentPoint;
         dimension: Dimension | null;
         purpose: 'main' | null;
     }>): Reply<Readonly<{
@@ -3815,11 +4233,15 @@ export interface ExtensionImplementations<P> {
 }
 export interface SystemExtensions<P> {
     resolve(input: Access<P> & Readonly<{
-        passage: Passage;
+        passage: Passage | LoopPointPassage;
     }>): Reply<LoopExtensionImplementation>;
+    readPoint(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        point: LoopPointPosition;
+    }>): Reply<readonly EnabledExtension<LoopPointPosition>[]>;
     read(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
-        position: Position;
+        position: AgentPoint;
         dimension: Dimension | null;
         purpose: 'main' | null;
     }>): Reply<readonly EnabledExtension[]>;
@@ -3872,6 +4294,7 @@ export type AdmissionDecision = Readonly<{
     kind: 'allow';
     evidence: DurableEvidence;
     notice?: string;
+    releaseTarget?: string;
 }> | Readonly<{
     kind: 'deny';
     category: DenialCategory;
@@ -3902,6 +4325,7 @@ export interface ActionAdmission<P> {
         decision: Readonly<{
             card: DurableEvidence;
             answer: CardAnswer | CardRemark;
+            questionDetail?: JsonValue;
         }> | null;
         batch?: Readonly<{
             id: ActionBatchId;
@@ -3921,6 +4345,7 @@ export type NestedActionTarget = Readonly<{
 }>;
 export type NestedActionVerdict = Readonly<{
     kind: 'allowed';
+    releaseTarget?: string;
 }> | Readonly<{
     kind: 'denied';
     reason: string;
@@ -4215,6 +4640,11 @@ export type ReceivedDelivery = Readonly<{
     }>;
     account: CallAccount;
 }> | Readonly<{
+    producer: 'model';
+    key: Extract<M.ModelDeliveryKey, {
+        kind: 'live';
+    }>;
+}> | Readonly<{
     producer: 'tool';
     key: Extract<T.ToolDeliveryKey, {
         kind: 'result';
@@ -4379,6 +4809,7 @@ export interface ModelSelection<P> {
         history: DurableEvidence;
         conditions: RuntimeConditions;
         alterations: readonly DurableEvidence[];
+        route?: string;
     }>): Reply<SelectedModel>;
 }
 export type Preparation = Readonly<{
@@ -4491,23 +4922,8 @@ export interface CurrentConditions<P> {
 ## 声明文件 `snapshot.d.ts`
 
 ```ts
-import type { AgentCheckpoint } from './evaluation.ts';
-import type { ExecutionSnapshot, ExecutionState, ResultResponsibility } from './execution.ts';
 import type { InputId } from './identity.ts';
-import type { EffectIntent, ExecutionHandoff, OriginalInputAcceptance } from './journal.ts';
-import type { HandoffReference } from './passages.ts';
-type OpenItems = Pick<ExecutionSnapshot, 'results' | 'effects' | 'handoffs'>;
-export type OpenScope = Readonly<{
-    state: ExecutionState;
-    checkpoint: AgentCheckpoint;
-    inputOpen(input: InputId): boolean;
-}>;
-export declare function finishingState(state: ExecutionState): boolean;
-export declare function openResult(result: ResultResponsibility): boolean;
-export declare function openEffect(checkpoint: AgentCheckpoint, effect: EffectIntent): boolean;
-export declare function sameHandoff(left: HandoffReference, right: HandoffReference): boolean;
-export declare function openHandoff(scope: OpenScope, record: ExecutionHandoff): boolean;
-export declare function openItems(scope: OpenScope, items: OpenItems): OpenItems;
+import type { ExecutionHandoff, OriginalInputAcceptance } from './journal.ts';
 type HandoffFacts = Pick<ExecutionHandoff, 'handoff' | 'request' | 'resolution' | 'history'>;
 export declare function acceptanceIn(records: readonly HandoffFacts[], input: InputId): OriginalInputAcceptance | null;
 export {};
@@ -4529,72 +4945,12 @@ export declare function unknownMember(members: OwnMembers, known: readonly strin
 export declare function identityMember<T extends AgentIdentity<string>>(members: OwnMembers, name: string, decode: (value: unknown) => Outcome<T, IdentityFailure>): Outcome<T, StructureFailure>;
 ```
 
-## 声明文件 `testing-cancellation.d.ts`
-
-```ts
-import type { TenantId } from '@omne-harness/legal-identity';
-import type * as T from '@omne-harness/tool-contract';
-import type { CancellationPolicy, CancellationPolicyInstallation, CancellationUnknown, ToolIntentKey } from './finishing.ts';
-import type { ExtensionInvocationMode, ExtensionInvocationResult } from './extensions.ts';
-import type { Adoption, AgentExecutionId, AgentOperationId, CardRoundId, DurableEvidence, PassageId } from './identity.ts';
-export declare const TEST_CANCELLATION_POLICY: Adoption;
-export declare const TEST_CANCELLATION_INPUT_SCHEMA: Adoption;
-export declare const TEST_CANCELLATION_IMPLEMENTATION: Adoption;
-export declare const testCancellationPolicyInstallation: CancellationPolicyInstallation;
-export declare function createTestCancellationPolicy(): CancellationPolicy;
-export type TestHostRecord = Readonly<{
-    kind: 'legacy-return';
-    tenant: TenantId;
-    execution: AgentExecutionId;
-    passage: PassageId;
-    input: DurableEvidence;
-    mode: ExtensionInvocationMode;
-    implementation: Adoption;
-    started: DurableEvidence;
-    result: ExtensionInvocationResult;
-    received: DurableEvidence;
-    custody: DurableEvidence;
-}> | Readonly<{
-    kind: 'tool-return';
-    intent: ToolIntentKey;
-    request: DurableEvidence;
-    returned: Readonly<{
-        kind: 'commit-unknown';
-        reference: T.ToolInvocationRef;
-    }> | Readonly<{
-        kind: 'accepted';
-        reference: T.ToolInvocationRef;
-        receipt: DurableEvidence;
-    }>;
-    received: DurableEvidence;
-    custody: DurableEvidence;
-}> | Readonly<{
-    kind: 'card-reconciliation';
-    tenant: TenantId;
-    execution: AgentExecutionId;
-    passage: PassageId;
-    round: CardRoundId;
-    result: Readonly<{
-        kind: 'known';
-        present: DurableEvidence | null;
-        lookups: readonly AgentOperationId[];
-        invalidate: Readonly<{
-            operation: AgentOperationId;
-            reason: DurableEvidence;
-        }> | null;
-    }> | Readonly<{
-        kind: 'unknown';
-        reason: CancellationUnknown['reason'];
-    }>;
-}>;
-```
-
 ## 声明文件 `testing-case.d.ts`
 
 ```ts
 import { type TenantId } from '@omne-harness/legal-identity';
 import type { AgentEvent, CommandReceipt } from './execution.ts';
-import type { Adoption, Authority, DurableEvidence } from './identity.ts';
+import type { Authority, DurableEvidence } from './identity.ts';
 import type { AgentJournalEntry } from './receiving.ts';
 export type ConformanceCase = Readonly<{
     name: string;
@@ -4605,7 +4961,6 @@ export type ConformanceCase = Readonly<{
     run: () => Promise<never>;
 }>;
 export declare function uncoveredCase(name: string, capability: string): ConformanceCase;
-export declare const DOUBLE_EVENT_SCHEMA: Adoption;
 export type ProjectingExecution = Readonly<{
     authority: Authority;
     ended: boolean;
@@ -4630,12 +4985,50 @@ export declare const sampleCompactionAdoption: {
 export declare function sampleCompactionInput(): CompactionInput;
 ```
 
+## 声明文件 `testing-graphs.d.ts`
+
+```ts
+import type { LoopPointDeclaration } from './loop-definition.ts';
+import type { LoopData, LoopFinalStanding } from './loop-record.ts';
+export declare const NO_STANDING: LoopFinalStanding;
+export declare const HEARD_POINT: LoopPointDeclaration;
+export declare const hearThen: (to: string) => LoopData;
+export type LoopStep = 'take' | 'hear' | 'model' | 'act' | 'compact' | readonly [
+    'tool',
+    name: string,
+    argument?: LoopData
+] | readonly [
+    'extend',
+    point: string,
+    object: LoopData,
+    side?: 'before' | 'after'
+] | readonly [
+    'if-actions',
+    ...LoopStep[]
+];
+export type LoopEnd = Readonly<{
+    finish?: string;
+}> | Readonly<{
+    reply: string;
+}> | Readonly<{
+    fail: string;
+}>;
+export declare function straightLoop(steps: readonly LoopStep[], end?: LoopEnd): LoopData;
+type React = LoopEnd & Readonly<{
+    compaction?: boolean;
+    hear?: 'act' | 'all';
+    after?: readonly LoopStep[];
+}>;
+export declare function reactLoop(options?: React): LoopData;
+export {};
+```
+
 ## 声明文件 `testing-journal-core.d.ts`
 
 ```ts
 import { type ConformanceCase } from './testing-case.ts';
 import { type AgentJournalCoreFixture } from './testing-journal-helpers.ts';
-export type { AgentJournalCoreFixture, AgentJournalCoreOpenOptions, AgentJournalCoreOpened, AgentJournalReplyAdmissionControls, ReplyAdmissionDamage, ReplyAdmissionReadStatistics, SettlementQualification, } from './testing-journal-helpers.ts';
+export type { AgentJournalCoreFixture, AgentJournalCoreJournal, AgentJournalCoreOpened, } from './testing-journal-helpers.ts';
 export declare function agentJournalCoreConformance<P>(fixture: AgentJournalCoreFixture<P>): readonly ConformanceCase[];
 ```
 
@@ -4706,92 +5099,39 @@ export declare function memoryAgentJournalEntriesFixture<P>(access: Access<P>, o
 }>;
 ```
 
-## 声明文件 `testing-journal-finishing.d.ts`
-
-```ts
-import { type ConformanceCase } from './testing-case.ts';
-import { type AgentJournalCoreFixture } from './testing-journal-helpers.ts';
-export declare function finishingCases<P>(fixture: AgentJournalCoreFixture<P>): readonly ConformanceCase[];
-```
-
 ## 声明文件 `testing-journal-helpers.d.ts`
 
 ```ts
 import { type Message } from '@omne-harness/message';
 import type { Outcome } from '@omne-harness/operation-result';
-import type { AgentCheckpoint, Failure, ProducedResult, Reply } from './evaluation.ts';
-import type { AcceptedInput, AgentEvent, CommandReceipt, ControlRecord, ExecutionSnapshot, FinishAuthorization, FinishIntent } from './execution.ts';
-import type { CancellationPolicyInstallation, FinishCandidateContent, SettlementRequest, SettlementResult } from './finishing.ts';
-import { type Access, type Adoption, type AgentExecutionId, type AgentOperationId, type Authority, type ConsumptionId, type DurableEvidence } from './identity.ts';
-import type { AgentJournal, ExecutionHandoff, JournalCommit, OriginalInputAcceptance } from './journal.ts';
-import type { HandoffOutcome, HandoffReference, HandoffResolution, Passage, PendingHandoff } from './passages.ts';
-import type { TestHostRecord } from './testing-cancellation.ts';
+import type { Failure, ProducedResult, Reply } from './evaluation.ts';
+import type { AcceptedInput, AgentEvent, CommandReceipt } from './execution.ts';
+import { type Access, type AgentExecutionId, type AgentOperationId, type Authority, type ConsumptionId, type DurableEvidence } from './identity.ts';
+import type { AgentJournal, OriginalInputAcceptance } from './journal.ts';
+import type { AgentLoopJournal, LoopJournalCommit, LoopRecordRead } from './loop-journal.ts';
+import { type LoopRecordEntry } from './loop-record.ts';
+import type { HandoffOutcome, HandoffReference, PendingHandoff } from './passages.ts';
+export type AgentJournalCoreJournal<P> = AgentJournal<P> & AgentLoopJournal<P>;
 export interface AgentJournalCoreOpened<P> {
-    readonly journal: AgentJournal<P>;
+    readonly journal: AgentJournalCoreJournal<P>;
     readonly access: Access<P>;
     readonly execution: AgentExecutionId;
     readonly receipt: CommandReceipt;
     readonly authority: Authority;
-    readonly checkpoint: AgentCheckpoint;
     readonly acceptInput: (name: string) => Promise<AcceptedInput>;
     readonly produceResult?: (name: string) => Promise<Readonly<{
         result: ProducedResult;
         consumption: ConsumptionId;
         transfer: Parameters<AgentJournal<P>['recordResult']>[0]['transfer'];
     }>>;
-    readonly faultNext?: (method: 'recordControl' | 'submit' | 'recordHandoff' | 'commit' | 'prepareFinish' | 'tryFinish' | 'commitSettlement', outcome: 'applied' | 'dropped' | 'pending') => void;
+    readonly faultNext?: (method: 'recordControl' | 'submit' | 'appendLoop', outcome: 'applied' | 'dropped' | 'pending') => void;
     readonly otherAccess?: Access<P>;
     readonly takeover?: (name: string) => Promise<Authority>;
-    readonly installation?: CancellationPolicyInstallation | null;
-    readonly hostRecord?: (record: TestHostRecord) => Promise<DurableEvidence>;
-    readonly seedLegacyCandidate?: (name: string) => Promise<Readonly<{
-        candidate: AgentOperationId;
-    }>>;
-    readonly qualify?: (held: readonly SettlementQualification[]) => void;
-    readonly replyAdmissions?: AgentJournalReplyAdmissionControls<P>;
 }
-export type ReplyAdmissionDamage = Readonly<{
-    kind: 'missing-fact';
-    sequence: number;
-}> | Readonly<{
-    kind: 'missing-basis';
-    sequence: number;
-}> | Readonly<{
-    kind: 'retention';
-    from: number;
-}> | Readonly<{
-    kind: 'range-unavailable';
-    below: number;
-}>;
-export type ReplyAdmissionReadStatistics = Readonly<{
-    seeks: number;
-    scanned: number;
-    decoded: number;
-    pages: number;
-    folds: number;
-    loads: number;
-    checkpointWrites: number;
-}>;
-export interface AgentJournalReplyAdmissionControls<P> {
-    seed(count: number): Promise<void>;
-    damage(damage: ReplyAdmissionDamage): Promise<void>;
-    limitPages(limits: Readonly<{
-        items: number | null;
-        bytes: number | null;
-    }>): void;
-    statistics(): ReplyAdmissionReadStatistics;
-    changeRule(rule: Adoption, conversion: 'rebuild' | 'none'): Promise<void>;
-    readable(allowed: boolean): void;
-    sibling(name: string): Promise<AgentJournalCoreOpened<P>>;
-    foreign(name: string): Promise<AgentJournalCoreOpened<P>>;
-}
-export type SettlementQualification = 'settle' | 'migrate-cancellation' | 'reconcile';
-export type AgentJournalCoreOpenOptions = Readonly<{
-    cancellationPolicy?: 'installed' | 'absent';
-}>;
 export interface AgentJournalCoreFixture<P> {
-    open(name: string, options?: AgentJournalCoreOpenOptions): Promise<AgentJournalCoreOpened<P>>;
+    open(name: string): Promise<AgentJournalCoreOpened<P>>;
 }
+type Opened<P> = AgentJournalCoreOpened<P>;
 export declare function identity<T>(decoded: Outcome<T, unknown>, what: string): T;
 export declare const operation: (name: string) => AgentOperationId;
 export declare const evidence: (record: string) => DurableEvidence;
@@ -4801,15 +5141,13 @@ export declare const PROVIDER: {
     revision: string;
     digest: string;
 };
-export declare function message(text: string, suffix: string, role?: 'user' | 'assistant'): Message;
 export declare function input(id: string, text?: string): AcceptedInput;
 export declare function ok<T>(reply: Reply<T>, what: string): Promise<T>;
 export declare function refused<T>(reply: Reply<T>, kind: Failure['kind'], what: string): Promise<Failure>;
 export declare function notSuccessful<T>(reply: Reply<T>, what: string): Promise<void>;
-export declare function load<P>(opened: AgentJournalCoreOpened<P>): Promise<ExecutionSnapshot>;
-export declare function revision<P>(opened: AgentJournalCoreOpened<P>): Promise<number>;
-export declare function events<P>(opened: AgentJournalCoreOpened<P>): Promise<readonly AgentEvent[]>;
-export declare function query<P>(opened: AgentJournalCoreOpened<P>, id: AgentOperationId): Promise<Readonly<{
+export declare function read<P>(opened: Opened<P>): Promise<LoopRecordRead>;
+export declare function events<P>(opened: Opened<P>): Promise<readonly AgentEvent[]>;
+export declare function query<P>(opened: Opened<P>, id: AgentOperationId): Promise<Readonly<{
     kind: 'committed';
     receipt: CommandReceipt;
 }> | Readonly<{
@@ -4825,9 +5163,16 @@ export declare function query<P>(opened: AgentJournalCoreOpened<P>, id: AgentOpe
 }> | Readonly<{
     kind: 'unknown';
 }>>;
-export declare function commitAt<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, authority?: Authority, overrides?: Partial<JournalCommit<P>>): JournalCommit<P>;
-export declare function submitAcceptance<P>(opened: AgentJournalCoreOpened<P>, name: string, value: AcceptedInput, decision?: HandoffOutcome['decision']): OriginalInputAcceptance;
-export declare function newSubmit<P>(opened: AgentJournalCoreOpened<P>, name: string, value: AcceptedInput): {
+export declare function nextCall(record: LoopRecordRead): number;
+export declare function commitAt<P>(opened: Opened<P>, record: LoopRecordRead, name: string, authority?: Authority, overrides?: Partial<LoopJournalCommit<P>>): LoopJournalCommit<P>;
+export declare function asked(call: number, name: string): LoopRecordEntry;
+export declare function takeWrite<P>(opened: Opened<P>, name?: string): Promise<LoopJournalCommit<P>>;
+export declare function take<P>(opened: Opened<P>, name?: string): Promise<CommandReceipt>;
+export declare function finishWrite<P>(opened: Opened<P>, record: LoopRecordRead, name: string, authority?: Authority): LoopJournalCommit<P>;
+export declare function end<P>(opened: Opened<P>, name?: string, authority?: Authority): Promise<CommandReceipt>;
+export declare function endCancelled<P>(opened: Opened<P>, control: AgentOperationId, name?: string): Promise<CommandReceipt>;
+export declare function submitAcceptance<P>(opened: Opened<P>, name: string, value: AcceptedInput, decision?: HandoffOutcome['decision']): OriginalInputAcceptance;
+export declare function newSubmit<P>(opened: Opened<P>, name: string, value: AcceptedInput): {
     principal: P;
     tenant: import("@omne-harness/legal-identity").TenantId;
     execution: AgentExecutionId;
@@ -4849,7 +5194,7 @@ export declare function newSubmit<P>(opened: AgentJournalCoreOpened<P>, name: st
         }>;
     };
 };
-export declare function recognizingSubmit<P>(opened: AgentJournalCoreOpened<P>, name: string, value: AcceptedInput, original: OriginalInputAcceptance): {
+export declare function recognizingSubmit<P>(opened: Opened<P>, name: string, value: AcceptedInput, original: OriginalInputAcceptance): {
     principal: P;
     tenant: import("@omne-harness/legal-identity").TenantId;
     execution: AgentExecutionId;
@@ -4871,17 +5216,12 @@ export declare function recognizingSubmit<P>(opened: AgentJournalCoreOpened<P>, 
         }>;
     };
 };
-export declare function pendingHandoff<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, predecessorHandoff?: PendingHandoff['predecessorHandoff']): PendingHandoff;
+export declare function pendingHandoff<P>(opened: Opened<P>, record: LoopRecordRead, name: string, node?: string): PendingHandoff;
 export declare function outcomeOf(request: PendingHandoff, decision: HandoffOutcome['decision']): HandoffOutcome;
 export declare function prepared(request: PendingHandoff): HandoffOutcome;
-export declare function excluded(request: PendingHandoff): Extract<HandoffResolution, {
-    kind: 'excluded';
-}>;
-export declare function prepareCommit<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, request: PendingHandoff): JournalCommit<P>;
-export declare function resolveCommit<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, outcome: HandoffOutcome, overrides?: Partial<JournalCommit<P>>): JournalCommit<P>;
-export declare function handoffOf(snapshot: ExecutionSnapshot, reference: HandoffReference): ExecutionHandoff;
-export declare function takeInputs<P>(opened: AgentJournalCoreOpened<P>, name?: string): Promise<void>;
-export declare function cancelControl<P>(opened: AgentJournalCoreOpened<P>, name?: string): {
+export declare function prepareWrite<P>(opened: Opened<P>, record: LoopRecordRead, name: string, request: PendingHandoff): LoopJournalCommit<P>;
+export declare function resolveWrite<P>(opened: Opened<P>, record: LoopRecordRead, name: string, outcome: HandoffOutcome, overrides?: Partial<LoopJournalCommit<P>>): LoopJournalCommit<P>;
+export declare function cancelControl<P>(opened: Opened<P>, name?: string): {
     principal: P;
     tenant: import("@omne-harness/legal-identity").TenantId;
     execution: AgentExecutionId;
@@ -4896,7 +5236,7 @@ export declare function cancelControl<P>(opened: AgentJournalCoreOpened<P>, name
         }>;
     };
 };
-export declare function stage<P>(opened: AgentJournalCoreOpened<P>, name: string, target: AgentOperationId, which: 'intent-established' | 'qualification-revoked' | 'producer-confirmed' | 'physically-stopped' | 'duty-released', state?: 'reached' | 'unresolved', source?: Readonly<{
+export declare function stage<P>(opened: Opened<P>, name: string, target: AgentOperationId, which: 'intent-established' | 'qualification-revoked' | 'producer-confirmed' | 'physically-stopped' | 'duty-released', state?: 'reached' | 'unresolved', source?: Readonly<{
     owner: string;
     record: string;
     revision: string;
@@ -4921,81 +5261,21 @@ export declare function controlEvents(all: readonly AgentEvent[]): (readonly [
     import("./execution.ts").ControlStage,
     "reached" | "unresolved"
 ])[];
-export declare function afterTerminalPassage(name: string): Passage;
-export declare function advances<P>(opened: AgentJournalCoreOpened<P>, write: () => Promise<unknown>): Promise<readonly [
+export declare function advances<P>(opened: Opened<P>, write: () => Promise<unknown>): Promise<readonly [
     number,
     number
 ]>;
-export declare function candidateContent(snapshot: ExecutionSnapshot, name: string, overrides?: Partial<FinishCandidateContent>): FinishCandidateContent;
-export declare function f1Commit<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, authority?: Authority, finish?: FinishCandidateContent): JournalCommit<P>;
-export declare function f2Commit<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, authority?: Authority): JournalCommit<P>;
-export declare function intentOf(snapshot: ExecutionSnapshot): FinishIntent;
-export declare function candidateOf(snapshot: ExecutionSnapshot): AgentOperationId;
-export declare function advancement(authority: Authority): FinishAuthorization;
-export declare function cancelAuthorization(snapshot: ExecutionSnapshot, control: AgentOperationId): Extract<FinishAuthorization, {
-    kind: 'cancel';
-}>;
-export declare function controlOf(snapshot: ExecutionSnapshot, control: AgentOperationId): ControlRecord;
-export declare function prepareInput<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, authorization?: FinishAuthorization, candidate?: AgentOperationId): {
-    principal: P;
-    tenant: import("@omne-harness/legal-identity").TenantId;
-    execution: AgentExecutionId;
-    operation: AgentOperationId;
-    authorization: FinishAuthorization;
-    expected: import("./identity.ts").ExecutionRevision;
-    candidate: AgentOperationId;
-};
-export declare function finishInput<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, authorization?: FinishAuthorization, intent?: FinishIntent): {
-    principal: P;
-    tenant: import("@omne-harness/legal-identity").TenantId;
-    execution: AgentExecutionId;
-    operation: AgentOperationId;
-    authorization: FinishAuthorization;
-    expected: import("./identity.ts").ExecutionRevision;
-    intent: Readonly<{
-        candidate: AgentOperationId;
-        conclusion: import("./evaluation.ts").AgentConclusion;
-        inputWatermark: DurableEvidence;
-        obligations: DurableEvidence | null;
-        beforeTerminal: DurableEvidence | null;
-        failure: import("./evaluation.ts").FailureCandidate | null;
-    }>;
-};
-export declare function failedContent(name: string): Partial<FinishCandidateContent>;
-export declare function nodeFailedContent(name: string): Partial<FinishCandidateContent>;
-export declare function untakenInputContent(kind: 'node-failed' | 'extension-stop' | 'ordinary-fail' | 'complete'): Partial<FinishCandidateContent>;
-export declare function prepareOrdinaryEnd<P>(opened: AgentJournalCoreOpened<P>, name: string, authority?: Authority, content?: Partial<FinishCandidateContent>): Promise<ExecutionSnapshot>;
-export declare function end<P>(opened: AgentJournalCoreOpened<P>, name?: string, authority?: Authority, content?: Partial<FinishCandidateContent>): Promise<CommandReceipt>;
-export declare function settlement<P, K extends SettlementRequest<P>['kind']>(opened: AgentJournalCoreOpened<P>, name: string, body: Omit<Extract<SettlementRequest<P>, {
-    kind: K;
-}>, keyof Access<P> | 'execution' | 'operation'>): Extract<SettlementRequest<P>, {
-    kind: K;
-}>;
-export declare function installationOf<P>(opened: AgentJournalCoreOpened<P>): CancellationPolicyInstallation;
-export declare function requireInstallation<P>(opened: AgentJournalCoreOpened<P>): Promise<boolean>;
-export declare function effectiveCancel<P>(opened: AgentJournalCoreOpened<P>, name?: string): Promise<AgentOperationId>;
-export declare function establish<P>(opened: AgentJournalCoreOpened<P>, control: AgentOperationId, name?: string): Promise<Extract<SettlementResult, {
-    kind: 'establish-cancellation';
-}>>;
-export declare function judge<P>(opened: AgentJournalCoreOpened<P>, control: AgentOperationId, name?: string): Promise<Extract<SettlementResult, {
-    kind: 'judge-cancellation';
-}>>;
-export declare function endCancelled<P>(opened: AgentJournalCoreOpened<P>, control: AgentOperationId, name?: string, options?: Readonly<{
-    establish?: boolean;
-}>): Promise<CommandReceipt>;
 export declare const MISSING_EXECUTION: AgentExecutionId;
-export declare function requireOtherAccess<P>(opened: AgentJournalCoreOpened<P>): Promise<Access<P> | undefined>;
-export declare function foreignDenied<P>(opened: AgentJournalCoreOpened<P>, other: Access<P>, method: Parameters<NonNullable<AgentJournalCoreOpened<P>['faultNext']>>[0], id: AgentOperationId, call: (access: Access<P>, execution: AgentExecutionId) => Reply<unknown>): Promise<void>;
-export declare function replyRequest<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, index: number, call?: string): PendingHandoff;
-export declare function admitReply<P>(opened: AgentJournalCoreOpened<P>, index: number, decision?: 'admitted' | 'rejected', call?: string): Promise<CommandReceipt>;
+export declare function requireOtherAccess<P>(opened: Opened<P>): Promise<Access<P> | undefined>;
+export {};
 ```
 
-## 声明文件 `testing-journal-open.d.ts`
+## 声明文件 `testing-journal-loop.d.ts`
 
 ```ts
 import type { ConformanceCase } from './testing-case.ts';
 import { type AgentJournalCoreFixture } from './testing-journal-helpers.ts';
-export declare function openSnapshotCases<P>(fixture: AgentJournalCoreFixture<P>): readonly ConformanceCase[];
+export declare function loopRecordCases<P>(fixture: AgentJournalCoreFixture<P>): readonly ConformanceCase[];
 ```
 
 ## 声明文件 `testing-journal-reads.d.ts`
@@ -5009,46 +5289,6 @@ export declare function entryPage(entries: readonly AgentJournalEntry[], after: 
 export declare function receivedEntriesOf(entries: readonly AgentJournalEntry[], consumption: ConsumptionId): readonly ReceivedEntry[];
 export declare function materialDigest<B extends ContentBlock>(value: Material<B>): string;
 export declare function describeMaterial<B extends ContentBlock>(value: Material<B>): MaterialDescription;
-```
-
-## 声明文件 `testing-journal-replay.d.ts`
-
-```ts
-import { AssertionError } from 'node:assert/strict';
-import type { ConformanceCase } from './testing-case.ts';
-import { type AgentJournalCoreFixture } from './testing-journal-helpers.ts';
-export type JournalReplayState = Readonly<{
-    status: 'advancing' | 'settling' | 'ended';
-    conclusion: 'none' | 'complete' | 'failed' | 'cancelled';
-    route: 'none' | 'author' | 'cancellation';
-    handoff: boolean;
-}>;
-export type JournalReplayStep = Readonly<{
-    action: string;
-    reply: string;
-    state: JournalReplayState;
-}>;
-export type JournalReplayTrace = Readonly<{
-    name: string;
-    origin: string;
-    steps: readonly JournalReplayStep[];
-}>;
-export type JournalReplayObservation = Readonly<{
-    reply: string;
-    state: JournalReplayState;
-}>;
-export declare class JournalReplayMismatch extends AssertionError {
-    readonly step: number;
-    constructor(trace: JournalReplayTrace, step: number, observed: JournalReplayObservation);
-}
-export declare function checkJournalTrace(trace: JournalReplayTrace, perform: (step: JournalReplayStep, index: number) => Promise<JournalReplayObservation>): Promise<void>;
-export declare function replayJournalTrace<P>(fixture: AgentJournalCoreFixture<P>, trace: JournalReplayTrace): Promise<void>;
-export declare function agentJournalReplayConformance<P>(fixture: AgentJournalCoreFixture<P>, traces?: Readonly<{
-    conforming: readonly JournalReplayTrace[];
-    violating: readonly JournalReplayTrace[];
-}>): readonly ConformanceCase[];
-export declare const agentJournalReplayTraces: readonly JournalReplayTrace[];
-export declare const agentJournalViolatingTraces: readonly JournalReplayTrace[];
 ```
 
 ## 声明文件 `testing-journal-samples.d.ts`
@@ -5077,22 +5317,26 @@ export declare function sampleReceivedToolAccount(tenant: TenantId, name: string
 ## 声明文件 `testing-loops.d.ts`
 
 ```ts
+import type { AssetReference } from './definition.ts';
 import type { AgentLoopJournal } from './loop-journal.ts';
 import type { LoopPointDeclaration } from './loop-definition.ts';
-import type { LoopDefinitions, LoopPrograms, LoopSelection } from './loop-ports.ts';
+import type { LoopDefinitions, LoopGraphs, RunCancels, LoopSelection } from './loop-ports.ts';
 import type { LoopData } from './loop-record.ts';
 export declare function unchosenLoops<P>(): Readonly<{
     journal: AgentLoopJournal<P>;
     selection: LoopSelection<P>;
     definitions: LoopDefinitions<P>;
-    programs: LoopPrograms<P>;
+    graphs: LoopGraphs<P>;
+    runs: RunCancels<P>;
 }>;
-export type LoopScript = (call: (entry: string, argument?: LoopData) => Promise<LoopData>) => Promise<LoopData | null>;
-export declare function scriptedLoops<P>(scripts: Readonly<Record<string, LoopScript>>, points?: Readonly<Record<string, readonly LoopPointDeclaration[]>>): Readonly<{
+export declare function graphLoops<P>(graphs: Readonly<Record<string, LoopData>>, points?: Readonly<Record<string, readonly LoopPointDeclaration[]>>, handed?: Readonly<Record<string, LoopData>>): Readonly<{
     selection: LoopSelection<P>;
     definitions: LoopDefinitions<P>;
-    programs: LoopPrograms<P>;
-    choose(name: string | null): void;
+    graphs: LoopGraphs<P>;
+    choose(choice: string | Readonly<{
+        digest: string;
+    }> | null): void;
+    references(): readonly AssetReference[];
 }>;
 ```
 
@@ -5174,7 +5418,7 @@ import { type Authority, type AgentExecutionId, type DurableEvidence } from './i
 import type { Material } from './passages.ts';
 import type { AgentJournalEntry, ReceivedCommitInput, ReceivedCommitValue, ReceivedEntry } from './receiving.ts';
 import type { RecordFault } from './testing-journal-entries.ts';
-export type KeptOperation = {
+type KeptOperation = {
     kind: 'record';
     text: string;
     receipt: CommandReceipt;
@@ -5222,6 +5466,7 @@ export declare function receiptOf<P>(state: MemoryExecution, input: ExecutionMut
 export declare function sourceOf<P, B extends ContentBlock>(input: ReceivedCommitInput<P, B>): DurableEvidence;
 export declare function mutationFailure<P>(input: ExecutionMutation<P>): Failure | null;
 export declare function receivedFailure<P, B extends ContentBlock>(input: ReceivedCommitInput<P, B>): Failure | null;
+export {};
 ```
 
 ## 声明文件 `testing.d.ts`
@@ -5229,12 +5474,52 @@ export declare function receivedFailure<P, B extends ContentBlock>(input: Receiv
 ```ts
 export type { ConformanceCase } from './testing-case.ts';
 export { agentJournalEntriesConformance, createMemoryAgentJournalEntries, memoryAgentJournalEntriesFixture, sampleReceivedModelAccount, sampleReceivedModelResult, sampleReceivedToolAccount, sampleStartFence, type AgentJournalEntriesFixture, type MemoryAgentJournalEntries, type RecordFault, } from './testing-journal-entries.ts';
-export { agentJournalCoreConformance, type AgentJournalCoreFixture, type AgentJournalCoreOpenOptions, type AgentJournalCoreOpened, type AgentJournalReplyAdmissionControls, type ReplyAdmissionDamage, type ReplyAdmissionReadStatistics, type SettlementQualification, } from './testing-journal-core.ts';
-export { createTestCancellationPolicy, TEST_CANCELLATION_IMPLEMENTATION, TEST_CANCELLATION_INPUT_SCHEMA, TEST_CANCELLATION_POLICY, testCancellationPolicyInstallation, type TestHostRecord, } from './testing-cancellation.ts';
+export { agentJournalCoreConformance, type AgentJournalCoreFixture, type AgentJournalCoreJournal, type AgentJournalCoreOpened, } from './testing-journal-core.ts';
 export { memoryReceivedCommitFixture } from './testing-received-memory.ts';
 export type { ReceivedCommitFixture, RequiredReceivedCommits } from './testing-received-fixture.ts';
-export { agentJournalReplayConformance, agentJournalReplayTraces, agentJournalViolatingTraces, replayJournalTrace, type JournalReplayState, type JournalReplayStep, type JournalReplayTrace, } from './testing-journal-replay.ts';
 export { describeMaterial, entryPage, materialDigest, receivedEntriesOf, } from './testing-journal-reads.ts';
 export { sampleCompactionInput, sampleCompactionAdoption } from './testing-compaction.ts';
-export { scriptedLoops, unchosenLoops, type LoopScript } from './testing-loops.ts';
+export { graphLoops, unchosenLoops } from './testing-loops.ts';
+export { HEARD_POINT, NO_STANDING, hearThen, reactLoop, straightLoop, type LoopEnd, type LoopStep, } from './testing-graphs.ts';
+```
+
+## 声明文件 `workflow-definition.d.ts`
+
+```ts
+import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets';
+import { type Outcome } from '@omne-harness/operation-result';
+import type { LoopNodeCatalog } from './loop-catalog.ts';
+import type { LoopData } from './loop-record.ts';
+export declare const WORKFLOW_FILE = "WORKFLOW.md";
+export declare const WORKFLOW_GRAPH_FILE = "workflow.json";
+export type WorkflowShape = Readonly<Record<string, unknown>>;
+export type WorkflowDefinition = Readonly<{
+    name: string;
+    summary: string;
+    description: string;
+    graph: LoopData;
+    input: WorkflowShape | null;
+    outcome: WorkflowShape | null;
+}>;
+export type WorkflowRules = Readonly<{
+    catalog: LoopNodeCatalog;
+    shapeDefect(shape: WorkflowShape, of: 'input' | 'outcome'): string | null;
+}>;
+export type WorkflowDefinitionRefusal = 'invalid-name' | 'name-mismatch' | 'invalid-summary' | 'invalid-description' | 'invalid-graph' | 'invalid-shape' | 'unknown-field';
+export type WorkflowDefinitionProblem = Readonly<{
+    code: WorkflowDefinitionRefusal;
+    reason: string;
+}>;
+type Decoded<Value> = Outcome<Value, WorkflowDefinitionProblem>;
+export declare function decodeWorkflowDefinition(rules: WorkflowRules, body: unknown, context?: JudgeContext): Decoded<WorkflowDefinition>;
+export declare function workflowDefinitionCategoryDisplay(rules: WorkflowRules): CategoryDisplay;
+export {};
+```
+
+## 声明文件 `workflow-package.d.ts`
+
+```ts
+import { type SyncBodyContract } from '@omne-harness/assets';
+import { type WorkflowRules } from './workflow-definition.ts';
+export declare function workflowBodyContract(rules: WorkflowRules): SyncBodyContract;
 ```

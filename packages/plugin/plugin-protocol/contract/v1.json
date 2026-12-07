@@ -5,11 +5,13 @@
     "3": "sha256:2822e85a47c5cb1ab293949b38475980b37473627bfe8ea49369a7e10770241f",
     "4": "sha256:ae4e522a9b7224a18fad48a6940fedeea4d4f56f0735223f38b8eac4daa2522b",
     "5": "sha256:ff07a15c77871b73d46751471bebc2131bb0489a8a2c4fd541fd32931152b6a1",
-    "6": "sha256:a9318e093c472db38b6d713d6fb839cad5236f7b30bb9117f222c807a6a2032c"
+    "6": "sha256:a9318e093c472db38b6d713d6fb839cad5236f7b30bb9117f222c807a6a2032c",
+    "7": "sha256:732b195679f5c0d2d1c8d16fc6b525c5cbbfcbd2e587a922f0f8ad2af1d0b8b0",
+    "8": "sha256:51670a1c2e078b920632140da93f53515c2133c3fe71067497306c112d2f818a"
   },
   "major": 1,
   "name": "plugin",
-  "revision": 6,
+  "revision": 8,
   "rules": {
     "observations": {
       "observe-wanted": {
@@ -178,6 +180,13 @@
                           "kind": "text"
                         }
                       },
+                      "form": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "text"
+                        },
+                        "since": 7
+                      },
                       "handed": {
                         "optional": true,
                         "rule": {
@@ -267,10 +276,66 @@
                         "rule": {
                           "item": {
                             "fields": {
+                              "elsewhere": {
+                                "optional": true,
+                                "rule": {
+                                  "item": {
+                                    "fields": {
+                                      "id": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "key": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "point": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  "kind": "array"
+                                },
+                                "since": 7
+                              },
                               "name": {
                                 "rule": {
                                   "kind": "text"
                                 }
+                              },
+                              "notCarried": {
+                                "optional": true,
+                                "rule": {
+                                  "item": {
+                                    "fields": {
+                                      "id": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "key": {
+                                        "rule": {
+                                          "kind": "string"
+                                        }
+                                      },
+                                      "point": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  "kind": "array"
+                                },
+                                "since": 8
                               },
                               "reason": {
                                 "rule": {
@@ -804,6 +869,13 @@
                 "kind": "text"
               }
             },
+            "form": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              },
+              "since": 7
+            },
             "handed": {
               "optional": true,
               "rule": {
@@ -893,10 +965,66 @@
               "rule": {
                 "item": {
                   "fields": {
+                    "elsewhere": {
+                      "optional": true,
+                      "rule": {
+                        "item": {
+                          "fields": {
+                            "id": {
+                              "optional": true,
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "key": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "point": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        "kind": "array"
+                      },
+                      "since": 7
+                    },
                     "name": {
                       "rule": {
                         "kind": "text"
                       }
+                    },
+                    "notCarried": {
+                      "optional": true,
+                      "rule": {
+                        "item": {
+                          "fields": {
+                            "id": {
+                              "optional": true,
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "key": {
+                              "rule": {
+                                "kind": "string"
+                              }
+                            },
+                            "point": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        "kind": "array"
+                      },
+                      "since": 8
                     },
                     "reason": {
                       "rule": {

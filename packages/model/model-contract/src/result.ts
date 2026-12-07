@@ -44,6 +44,7 @@ export type ModelFaultCause =
   | 'persistence'
   | 'policy-unavailable'
   | 'upstream-protocol'
+  | 'output-unavailable'
   | 'unclassified'
 export function faultIsTransient(cause: ModelFaultCause): boolean {
   switch (cause) {
@@ -61,6 +62,7 @@ export function faultIsTransient(cause: ModelFaultCause): boolean {
     case 'persistence':
     case 'policy-unavailable':
     case 'upstream-protocol':
+    case 'output-unavailable':
     case 'unclassified':
       return false
     default: {

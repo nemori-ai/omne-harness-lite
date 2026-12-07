@@ -75,7 +75,7 @@ export function ChoiceList({
 
   return (
     <ChoosingContext.Provider value={{ value, disabled, choose: onValueChange }}>
-      <GlideMenu className={cn('omne-choice-list', className)}>
+      <GlideMenu className={cn('omne-choice-list', className)} follows="pointer">
         <div
           ref={host}
           role="radiogroup"

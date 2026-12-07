@@ -1,5 +1,6 @@
 import type { CodeMember, ImpactLine } from '@omne-harness/assets'
 import {
+  BACK_IN_EFFECT,
   membersOf,
   reasonText,
   type Member,
@@ -20,6 +21,7 @@ export type KnownPoint = Readonly<{
   dataKeys?: readonly string[]
   closed?: Readonly<{ why: string; note: string }>
   title?: string
+  keyTitles?: Readonly<Record<string, string>>
 }>
 
 export type PluginImpactInput = Readonly<{
@@ -134,10 +136,12 @@ export function named<L extends Readonly<{ point: string; key: string; id?: stri
     const member = members.find(
       ({ member: m }) => m.point === each.point && m.key === each.key && m.id === each.id,
     )?.member
-    const pointTitle = points.find(point => point.name === each.point)?.title
+    const point = points.find(known => known.name === each.point)
+    const title = member?.title ?? point?.keyTitles?.[each.key]
+    const pointTitle = point?.title
     return {
       ...each,
-      ...(member?.title !== undefined && { title: member.title }),
+      ...(title !== undefined && { title }),
       ...(pointTitle !== undefined && { pointTitle }),
     }
   })
@@ -196,7 +200,7 @@ function arriving(input: PluginImpactInput, placed: Placed): Told {
       line(
         '!',
         placed,
-        `→ conflict with plugin ${rival} (same tenant). Neither would be in effect; the built-in would show.`,
+        `→ conflict with plugin ${rival} (same tenant). Neither would be in effect.`,
       ),
       line('~', placed, 'in effect → conflict', rival),
     ],
@@ -212,10 +216,7 @@ function leaving(input: PluginImpactInput, placed: Placed): Told {
       advice: null,
     }
   return {
-    lines: [
-      line('-', placed, '→ no longer in effect'),
-      line('~', placed, 'conflict → in effect', rival),
-    ],
+    lines: [line('-', placed, '→ no longer in effect'), line('~', placed, BACK_IN_EFFECT, rival)],
     advice: null,
   }
 }
@@ -232,8 +233,10 @@ function loadsOf(manifest: PluginManifest): string {
   const sides = (['client', 'server'] as const).filter(
     side => (manifest[side]?.members.length ?? 0) > 0,
   )
-  if (sides.length === 0) return 'nothing to load: the manifest writes no member.'
-  return `loads on: ${sides.join(', ')}.${sides.includes('server') ? '' : ' Server: nothing to load.'}`
+  const hosts = manifest.server?.outbound?.hosts ?? []
+  const reaches = hosts.length === 0 ? '' : ` Reaches out to: ${hosts.join(', ')}.`
+  if (sides.length === 0) return `nothing to load: the manifest writes no member.${reaches}`
+  return `loads on: ${sides.join(', ')}.${sides.includes('server') ? '' : ' Server: nothing to load.'}${reaches}`
 }
 
 function waitersOn(input: PluginImpactInput, now: readonly Placed[]): readonly ImpactLine[] {

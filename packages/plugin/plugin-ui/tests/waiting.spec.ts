@@ -118,6 +118,24 @@ describe('a plugin whose part is declared later', () => {
     expect(t.styles()).toEqual(['late.part by plugin:tint'])
   })
 
+  it('takes back one that is up when the part it stands on goes away, and waits for it again as it would were it loaded now (UR-0703)', async () => {
+    const t = await world()
+    const host = given('late', 'v1', {
+      point: 'shell.parts',
+      key: 'late.part',
+      data: { label: '后来的部位', summary: '一份 Plugin 后来声明的部位', depths: ['style'] },
+    })
+    const tint = given('tint', 'v1', style('late.part', 'red'))
+    t.source.set(ALICE, [tint, host])
+    await vi.waitFor(() => expect(t.told('tint')).toMatchObject({ state: 'loaded', reason: null }))
+    t.source.set(ALICE, [tint])
+    await vi.waitFor(() => expect(t.told('tint')?.waiting).toEqual(['late.part']))
+    expect(t.styles()).toEqual([])
+    t.source.set(ALICE, [tint, host])
+    await vi.waitFor(() => expect(t.told('tint')).toMatchObject({ state: 'loaded', reason: null }))
+    expect(t.styles()).toEqual(['late.part by plugin:tint'])
+  })
+
   it('waits for every part it lacks, and loads only when all of them are declared', async () => {
     const t = await world()
     t.source.set(ALICE, [

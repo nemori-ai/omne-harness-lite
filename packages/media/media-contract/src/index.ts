@@ -13,6 +13,8 @@ export {
   digestText,
   isMediaKey,
   modalityOf,
+  matchesMediaType,
+  mp3Facts,
   sniffMediaType,
   wavFacts,
 } from './sniff.ts'

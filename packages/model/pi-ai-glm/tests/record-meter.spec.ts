@@ -10,6 +10,7 @@ import { GLM_RECORDS, officialGlmProfiles } from '../src/index.ts'
 import { FAMILY } from './support/glm.ts'
 
 const root = fileURLToPath(new URL('./fixtures/records/', import.meta.url))
+// Historical request bytes paired with the recorded token measurements below, not live tool help.
 const release = JSON.parse(
   readFileSync(new URL('./fixtures/release-tools.json', import.meta.url), 'utf8'),
 ) as {

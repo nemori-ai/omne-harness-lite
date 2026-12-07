@@ -1,0 +1,175 @@
+{
+  "start": "take",
+  "vars": {
+    "task": "",
+    "plan": null,
+    "evidence": [],
+    "i": 0,
+    "solution": ""
+  },
+  "nodes": {
+    "take": {
+      "kind": "take",
+      "exits": {
+        "taken": {
+          "set": {
+            "task": "answer.inputs.map(i, i.text).join(\"\\n\")"
+          },
+          "to": "planner"
+        }
+      }
+    },
+    "planner": {
+      "kind": "chat",
+      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "system": "\"You are the Planner of a ReWOO agent. Write the WHOLE plan now, before any tool has run, so you see no results. The plan is a set of parallel lists: entry i of purposes, tools, commands and targets together describe step i. Each step is one call of one tool. Steps run independently and with no model between them, so a step must not need the result of another step. Allowed: tool Files with command read or list and target a file or directory path; tool Shell with command execute and target a read-only shell script; tool Web with command search and target a query, or command fetch and target a URL. Use as few steps as the task needs, at most 6. If the task needs no tool, return empty lists.\"",
+      "prompt": "\"Task:\" + \"\\n\" + task",
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["reasoning", "purposes", "tools", "commands", "targets"],
+        "properties": {
+          "reasoning": {
+            "type": "string"
+          },
+          "purposes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "exits": {
+        "reply": [
+          {
+            "when": "size(answer.value.tools) == size(answer.value.purposes) && size(answer.value.tools) == size(answer.value.commands) && size(answer.value.tools) == size(answer.value.targets) && size(answer.value.tools) <= 6 && answer.value.tools.all(t, t in [\"Files\", \"Shell\", \"Web\"])",
+            "set": {
+              "plan": "answer.value"
+            },
+            "to": "next_step"
+          },
+          {
+            "to": "no_plan"
+          }
+        ],
+        "failed": {
+          "to": "no_plan"
+        },
+        "blocked": {
+          "to": "no_plan"
+        }
+      }
+    },
+    "next_step": {
+      "kind": "choice",
+      "exits": {
+        "evaluated": [
+          {
+            "when": "i < size(plan.tools)",
+            "to": "worker"
+          },
+          {
+            "to": "solver"
+          }
+        ]
+      }
+    },
+    "worker": {
+      "kind": "tool",
+      "name": "plan.tools[i]",
+      "arguments": "plan.tools[i] == \"Files\" ? {\"command\": plan.commands[i], \"params\": {\"path\": plan.targets[i]}} : plan.tools[i] == \"Shell\" ? {\"command\": \"execute\", \"intent\": plan.purposes[i], \"params\": {\"script\": plan.targets[i]}} : plan.commands[i] == \"search\" ? {\"command\": \"search\", \"params\": {\"query\": plan.targets[i]}} : {\"command\": \"fetch\", \"params\": {\"url\": plan.targets[i]}}",
+      "exits": {
+        "result": {
+          "set": {
+            "evidence": "evidence + [{\"step\": i, \"purpose\": plan.purposes[i], \"tool\": plan.tools[i], \"ok\": answer.ok, \"text\": answer.text}]",
+            "i": "i + 1"
+          },
+          "to": "next_step",
+          "back": {
+            "max": 6,
+            "exhausted": "solver"
+          }
+        },
+        "failed": {
+          "set": {
+            "evidence": "evidence + [{\"step\": i, \"purpose\": plan.purposes[i], \"tool\": plan.tools[i], \"ok\": false, \"text\": answer.text}]",
+            "i": "i + 1"
+          },
+          "to": "next_step",
+          "back": {
+            "max": 6,
+            "exhausted": "solver"
+          }
+        },
+        "blocked": {
+          "set": {
+            "evidence": "evidence + [{\"step\": i, \"purpose\": plan.purposes[i], \"tool\": plan.tools[i], \"ok\": false, \"text\": \"blocked\"}]",
+            "i": "i + 1"
+          },
+          "to": "next_step",
+          "back": {
+            "max": 6,
+            "exhausted": "solver"
+          }
+        }
+      }
+    },
+    "solver": {
+      "kind": "chat",
+      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "system": "\"You are the Solver of a ReWOO agent. Answer the task using only the plan and the evidence from the workers. If a step failed or evidence is missing, say so instead of guessing.\"",
+      "prompt": "\"Task:\" + \"\\n\" + task + \"\\n\" + \"Plan:\" + \"\\n\" + json(plan) + \"\\n\" + \"Evidence:\" + \"\\n\" + json(evidence)",
+      "exits": {
+        "reply": {
+          "set": {
+            "solution": "answer.text"
+          },
+          "to": "end"
+        },
+        "failed": {
+          "to": "no_answer"
+        },
+        "blocked": {
+          "to": "no_answer"
+        }
+      }
+    },
+    "end": {
+      "kind": "finish",
+      "reply": "solution",
+      "exits": {
+        "vetoed": {
+          "to": "solver",
+          "back": "budget"
+        }
+      }
+    },
+    "no_plan": {
+      "kind": "fail",
+      "reason": "\"ReWOO: the planner gave no usable plan\""
+    },
+    "no_answer": {
+      "kind": "fail",
+      "reason": "\"ReWOO: the solver gave no answer\""
+    }
+  }
+}

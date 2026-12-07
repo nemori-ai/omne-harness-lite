@@ -1,16 +1,26 @@
 import { fail, succeed } from '@omne-harness/operation-result'
+import type { AssetReference } from './definition.ts'
 import type { Failure } from './evaluation.ts'
+import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
+import { parseLoopGraph } from './loop-check.ts'
+import { loopNeeds } from './loop-fit.ts'
 import type { AgentLoopJournal } from './loop-journal.ts'
-import type { LoopDefinition, LoopPointDeclaration } from './loop-definition.ts'
+import type { LoopPointDeclaration } from './loop-definition.ts'
+import type { LoopFacts } from './loop-fit.ts'
 import type {
+  LoopChoice,
   LoopDefinitions,
-  LoopProgramCall,
-  LoopProgramOutcome,
-  LoopProgramRun,
-  LoopPrograms,
+  LoopGraphs,
+  RunCancels,
   LoopSelection,
 } from './loop-ports.ts'
 import type { LoopData } from './loop-record.ts'
+
+const GIVEN: LoopFacts = {
+  definitions: { kind: 'any' },
+  modelKinds: { kind: 'any' },
+  workflows: { kind: 'any' },
+}
 
 const unchosen: Failure = {
   kind: 'unavailable',
@@ -23,21 +33,18 @@ export function unchosenLoops<P>(): Readonly<{
   journal: AgentLoopJournal<P>
   selection: LoopSelection<P>
   definitions: LoopDefinitions<P>
-  programs: LoopPrograms<P>
+  graphs: LoopGraphs<P>
+  runs: RunCancels<P>
 }> {
   const refused = () => Promise.resolve(fail(unchosen))
   return {
     journal: { openLoop: refused, appendLoop: refused, loadLoop: refused },
     selection: { read: () => Promise.resolve(succeed({ kind: 'none' })) },
-    definitions: { resolve: refused },
-    programs: { run: refused },
+    definitions: { resolve: refused, facts: () => Promise.resolve(succeed(GIVEN)) },
+    graphs: { read: refused },
+    runs: { request: refused },
   }
 }
-
-/** A decider written as a function: every call it makes is the next ordinal of its record. */
-export type LoopScript = (
-  call: (entry: string, argument?: LoopData) => Promise<LoopData>,
-) => Promise<LoopData | null>
 
 const absent = (name: string): Failure => ({
   kind: 'unavailable',
@@ -45,101 +52,67 @@ const absent = (name: string): Failure => ({
   diagnostic: `no loop is named ${name}`,
 })
 
-// One run of a script: a call waits for its answer; the run is idle once every call it made waits.
-function runScript(
-  script: LoopScript,
-  onCall: (call: LoopProgramCall) => void,
-  onIdle: (issued: number) => void,
-): LoopProgramRun {
-  const waiting = new Map<number, (value: LoopData) => void>()
-  let issued = 0
-  let done = false
-  const stopped = Promise.withResolvers<LoopProgramOutcome>()
-  const check = () =>
-    setTimeout(() => {
-      if (!done && waiting.size > 0) onIdle(issued)
-    }, 0)
-  const call = (entry: string, argument: LoopData = null): Promise<LoopData> => {
-    if (done) return new Promise(() => undefined)
-    issued += 1
-    const ordinal = issued
-    const answered = new Promise<LoopData>(resolve => waiting.set(ordinal, resolve))
-    onCall({ ordinal, entry, argument })
-    check()
-    return answered
-  }
-  const ran = Promise.resolve()
-    .then(() => script(call))
-    .then(
-      (value): LoopProgramOutcome => ({ kind: 'returned', value }),
-      (error: unknown): LoopProgramOutcome => ({
-        kind: 'threw',
-        name: error instanceof Error ? error.name : 'Error',
-        message: error instanceof Error ? error.message : String(error),
-      }),
-    )
-  return {
-    outcome: Promise.race([ran, stopped.promise]).then(outcome => {
-      done = true
-      return outcome
-    }),
-    answer(ordinal, value) {
-      const settle = waiting.get(ordinal)
-      if (done || settle === undefined) return
-      waiting.delete(ordinal)
-      settle(value)
-      check()
-    },
-    abort() {
-      done = true
-      stopped.resolve({ kind: 'stopped', reason: 'aborted' })
-    },
-  }
-}
+const unstored = (digest: string): Failure => ({
+  kind: 'unavailable',
+  owner: 'testing-loops',
+  diagnostic: `no graph is stored as ${digest}`,
+})
 
-/** The loop ports of an assembly whose loops are scripts: a session chooses one by `choose`. */
-export function scriptedLoops<P>(
-  scripts: Readonly<Record<string, LoopScript>>,
+/** The loop ports of an assembly whose loops are graphs: a session chooses one by name, or one `handed` in by its digest. */
+export function graphLoops<P>(
+  graphs: Readonly<Record<string, LoopData>>,
   points: Readonly<Record<string, readonly LoopPointDeclaration[]>> = {},
+  handed: Readonly<Record<string, LoopData>> = {},
 ): Readonly<{
   selection: LoopSelection<P>
   definitions: LoopDefinitions<P>
-  programs: LoopPrograms<P>
-  choose(name: string | null): void
+  graphs: LoopGraphs<P>
+  choose(choice: string | Readonly<{ digest: string }> | null): void
+  /** The references a definition needs for every one of these graphs to fit it. */
+  references(): readonly AssetReference[]
 }> {
-  let chosen: string | null = null
-  const definition = (name: string): LoopDefinition => ({
+  let chosen: LoopChoice = { kind: 'none' }
+  const resolved = (name: string, graph: LoopData) => ({
     name,
-    summary: `The script ${name}.`,
-    description: `The script ${name}.`,
-    source: name,
-    points: points[name] ?? [],
+    version: '1',
+    definition: {
+      name,
+      summary: `The graph ${name}.`,
+      description: `The graph ${name}.`,
+      graph,
+      points: points[name] ?? [],
+    },
   })
-  const known = (name: string) => Object.hasOwn(scripts, name)
   return {
     selection: {
-      read: () =>
-        Promise.resolve(
-          succeed(chosen === null ? { kind: 'none' } : { kind: 'named', name: chosen }),
-        ),
+      read: () => Promise.resolve(succeed(chosen)),
     },
     definitions: {
-      resolve: ({ name }) =>
-        Promise.resolve(
-          known(name)
-            ? succeed({ name, version: '1', definition: definition(name) })
-            : fail(absent(name)),
-        ),
+      resolve: ({ name }) => {
+        const graph = graphs[name]
+        return Promise.resolve(
+          graph === undefined ? fail(absent(name)) : succeed(resolved(name, graph)),
+        )
+      },
+      facts: () => Promise.resolve(succeed(GIVEN)),
     },
-    programs: {
-      run: input => {
-        const script = scripts[input.source]
-        if (script === undefined) return Promise.resolve(fail(absent(input.source)))
-        return Promise.resolve(succeed(runScript(script, input.onCall, input.onIdle)))
+    graphs: {
+      read: ({ digest }) => {
+        const graph = handed[digest]
+        return Promise.resolve(graph === undefined ? fail(unstored(digest)) : succeed(graph))
       },
     },
-    choose(name) {
-      chosen = name
+    choose(choice) {
+      if (choice === null) chosen = { kind: 'none' }
+      else if (typeof choice === 'string') chosen = { kind: 'named', name: choice }
+      else chosen = { kind: 'graph', digest: choice.digest }
+    },
+    references() {
+      const tools = [...Object.values(graphs), ...Object.values(handed)].flatMap(graph => {
+        const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
+        return 'ok' in parsed ? loopNeeds(parsed.ok, LOOP_DEFINITION_CATALOG).tools : []
+      })
+      return [...new Set(tools)].map(name => ({ capability: { category: 'tool', name } }))
     },
   }
 }

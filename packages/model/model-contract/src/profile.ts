@@ -98,11 +98,46 @@ export type LiveProfile = Readonly<{
   audioFormats: readonly [string, ...string[]]
   maxSessionSeconds: string | null
 }>
+export const GENERATION_PARAMETERS = [
+  'prompt',
+  'text',
+  'negativePrompt',
+  'count',
+  'aspectRatio',
+  'resolution',
+  'durationSeconds',
+  'quality',
+  'audio',
+  'voice',
+  'lyrics',
+  'seed',
+] as const
+export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number]
+export type GenerationValueRule =
+  | Readonly<{ kind: 'text'; maxLength: string }>
+  | Readonly<{ kind: 'integer'; min: string; max: string }>
+  | Readonly<{ kind: 'choice'; values: readonly [string, ...string[]] }>
+  | Readonly<{ kind: 'switch' }>
+export type GenerationParameterDeclaration = Readonly<{
+  name: GenerationParameterName
+  required: boolean
+  value: GenerationValueRule
+}>
+export type GenerationOutput = 'image' | 'video' | 'voice'
+export const GENERATION_OUTPUTS: readonly GenerationOutput[] = ['image', 'video', 'voice']
+export type GenerationProfile = Readonly<{
+  kind: 'generation'
+  output: readonly [GenerationOutput]
+  parameters: readonly GenerationParameterDeclaration[]
+  maxProducts: string
+  usageUnit?: string
+}>
 export type ProfileKind = ModelKind
 export type ModelProfileDefinition<K extends ProfileKind = ProfileKind> = Readonly<{
   llm: ProfileCommon & LlmProfile
   decisions: ProfileCommon & DecisionsProfile
   live: ProfileCommon & LiveProfile
+  generation: Omit<ProfileCommon, 'output'> & GenerationProfile
 }>[K]
 export type ModelProfile<K extends ProfileKind = ProfileKind> = Readonly<{
   identity: ProfileIdentity

@@ -17,7 +17,8 @@ const LIMITS: JsonLimits = {
   maxNumberLength: 64,
 }
 
-const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?$/
+/** A JSON number as a person types it. */
+export const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?$/
 
 function valueOf(field: FormField, entered: string | boolean): JsonValue | string {
   switch (field.control.kind) {

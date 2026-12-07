@@ -1,3 +1,4 @@
+import { awaitsOutcome, isLoopDetachAction } from '@omne-harness/agent-contract'
 import type { ToolLedgerStore, ToolSourceGuard } from '@omne-harness/tool'
 import { canonicalDigest } from '@omne-harness/tool'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
@@ -45,10 +46,17 @@ export function withTargetResidency(
 }
 
 /** What the view must say of the target, by who consumes the call; a program may call any tool it lists. */
+const AGENT = '@omne-harness/agent'
 const REQUIRED: Readonly<Partial<Record<string, Parameters<typeof targetResidency>[3]>>> = {
-  '@omne-harness/agent': 'resident',
+  [AGENT]: 'resident',
   [TOOL_FORWARDING_OWNER]: 'nonresident',
   [TOOL_PROGRAM_OWNER]: 'listed',
+}
+
+/** A call a loop makes for itself is like a program's: its definition named the tool, so the view only has to list it. */
+function requiredOf({ owner, position }: FixedToolRequest['consumer']) {
+  if (owner === AGENT && (awaitsOutcome(position) || isLoopDetachAction(position))) return 'listed'
+  return REQUIRED[owner]
 }
 
 export function currentTargetResidency(
@@ -57,7 +65,7 @@ export function currentTargetResidency(
 ): ToolTargetAvailability<unknown> {
   return {
     async qualify(input) {
-      const required = REQUIRED[input.request.consumer.owner]
+      const required = requiredOf(input.request.consumer)
       if (required === undefined) return { kind: 'allowed' }
       const target = await targetResidency(
         view(),

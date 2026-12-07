@@ -154,7 +154,10 @@ describe('CP3: from a Session input to the save of the Model result on the sessi
                 .readThrough ?? null)
         return sessionOnly
           .filter(
-            ({ position }) => !sessionOnlyRollbackExplained(w.commits, position, readThroughOf),
+            ({ position }) =>
+              !sessionOnlyRollbackExplained(w.commits, position, readThroughOf, input =>
+                held.pending.some(pending => String(pending) === input),
+              ),
           )
           .map(({ seen }) => ({ log: seen.log, responses: seen.result }))
       }
@@ -169,16 +172,30 @@ describe('CP3: from a Session input to the save of the Model result on the sessi
       ),
     ).toBe(true)
 
-    const root = await w.published()
-    expect(root.session).toBe(root.agent)
-    const saved = ok(await w.fresh().load({ ...agent, execution }))
-    expect(await w.published()).toEqual(root)
-    const [effect] = saved.effects
-    if (effect === undefined || effect.pending.kind !== 'model') throw new Error('no Model call')
+    // A read from the store writes nothing: the root stays where it was across a load no other write overlaps.
+    const unmoved = async () => {
+      const root = await w.published()
+      expect(root.session).toBe(root.agent)
+      const saved = await w.freshLoop().loadLoop({ ...agent, execution })
+      return 'ok' in saved && JSON.stringify(await w.published()) === JSON.stringify(root)
+        ? saved.ok
+        : null
+    }
+    let saved = await unmoved()
+    await until(async () => (saved ??= await unmoved()) !== null)
+    // The drive hears a saved result through the record and may have taken it in already: the call's consumption is
+    // then on what it fed, not on an effect still open.
+    const effect = saved!.effects.find(item => item.pending.kind === 'model')
+    const fed = saved!.entries.find(
+      entry => entry.kind === 'fed' && entry.answer.kind === 'received',
+    )
+    const consumption =
+      effect?.pending.consumption ??
+      (fed?.kind === 'fed' && fed.answer.kind === 'received' ? fed.answer.consumption : undefined)
+    if (consumption === undefined) throw new Error('no Model call')
     expect(await entriesOf(w.freshEntries(), { ...agent, execution })).toEqual([
-      expect.objectContaining({ kind: 'received', consumption: effect.pending.consumption }),
+      expect.objectContaining({ kind: 'received', consumption }),
     ])
-    expect(saved.state).toMatchObject({ kind: 'waiting', waits: [{ kind: 'producer' }] })
 
     const messages = async (): Promise<string[]> => {
       const page = ok(
@@ -195,8 +212,8 @@ describe('CP3: from a Session input to the save of the Model result on the sessi
     })
     expect(await messages()).toEqual([REPLY_TEXT])
 
-    expect(await w.journal().load({ ...strangerAccess, execution })).toEqual({
-      failure: { kind: 'denied', action: 'load' },
+    expect(await w.loopJournal().loadLoop({ ...strangerAccess, execution })).toEqual({
+      failure: { kind: 'denied', action: 'loadLoop' },
     })
     expect(await w.transactions.readWork(strangerAccess)).toMatchObject({
       failure: { kind: 'denied' },

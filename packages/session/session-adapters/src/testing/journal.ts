@@ -1,35 +1,19 @@
-import { compactionGeneration } from '@omne-harness/agent-contract'
-import { pendingCalls } from './pending.ts'
-import { controlStageOf, controlTarget, type ToolControlRecord } from './journal-controls.ts'
-import { canonical, canonicalOfKept, copySharingKept, keep } from './canonical.ts'
-import { openEffectsAt, openSnapshotItems } from './execution-open-set.ts'
-import { stepOf } from './execution-progress.ts'
+import { causedTarget, controlStageOf, type ToolControlRecord } from './journal-controls.ts'
+import { canonical, copySharingKept } from './canonical.ts'
+import { stepOf, type LoopProgress } from './execution-progress.ts'
 import type { JournalCell, TransactionAnswer } from './root.ts'
-import { closedObligations, landClosed, landOnce } from './closed-items.ts'
+import { landOnce } from './closed-items.ts'
 import { landEntry } from './closed-rows.ts'
 import { eventPage } from './event-pages.ts'
 import {
-  admissionCounters,
-  admissionProjectionOf,
-  admit,
-  damagedLedger,
-  knownAdmission,
+  admissionScopeOf,
   originLedger,
-  readAdmissionPage,
-  readingAdmissions,
-  checkedReadPosition,
-  rebuild,
   type AdmissionRecord,
   type AdmissionLedger,
   type AdmissionScope,
-  type AdmissionCounters,
-  type AdmissionDamage,
-  type AdmissionPageLimits,
 } from './reply-admissions.ts'
 import { closedBindingOf } from './binding-targets.ts'
 import { createInputRanges } from './input-ranges.ts'
-import { issueFacts, LEDGER_KINDS, obligationChanges, touchedBy } from './obligation-ledger.ts'
-import { acknowledgedFacts } from './obligation-ledger.ts'
 import {
   fixAnswer,
   keptAnswer,
@@ -44,14 +28,9 @@ import {
 } from './operation-answers.ts'
 import type {
   AcceptedInput,
-  AgentCheckpoint,
   AgentLoopJournal,
   LoopJournalCommit,
   LoopJournalOpen,
-  InputBatch,
-  LoopRecordEntry,
-  LoopRecordView,
-  StepId,
   AgentEvent,
   AgentEventBody,
   AgentExecutionId,
@@ -60,7 +39,6 @@ import type {
   Authority,
   CallerCommit,
   CommandReceipt,
-  ConsumerRef,
   Reply,
   ConsumptionId,
   ControlRecord,
@@ -72,53 +50,21 @@ import type {
   ExecutionHandoff,
   ExecutionMutation,
   ExecutionRevision,
-  ExecutionSnapshot,
   ExecutionState,
   Failure,
-  FinishResult,
-  HandoffCustody,
   HandoffReference,
   HandoffRequest,
   HandoffResolution,
-  InputBatchId,
   InputId,
-  JournalCommit,
-  ModelReplyAdmission,
   OriginalInputAcceptance,
-  ReplyAdmissionPage,
   ResultResponsibility,
-  TerminalObservation,
   Adoption,
   Access,
   AgentJournalEntry,
   AgentReceivedProvider,
-  CancellationJudgmentInput,
-  CancellationJudgmentRecord,
-  CancellationPolicy,
-  CancellationPolicyInstallation,
-  CardReconciliationRecord,
-  FinishAuthorization,
-  FinishCandidate,
-  FinishObligation,
-  FinishRoute,
-  JournalCommitState,
-  LegacyF2Entry,
-  LegacyInvocationReturn,
-  MigrationRecord,
-  SettlementResult,
-  ObligationDisposition,
-  RecoveryContinuation,
-  TerminalParticipantFact,
-  ToolAssociationRecord,
 } from '@omne-harness/agent-contract'
-import type { TestHostRecord } from './host-record.ts'
-import {
-  decodeActionId,
-  decodeAgentExecutionId,
-  decodeAgentOperationId,
-} from '@omne-harness/agent-contract'
+import { decodeAgentExecutionId, decodeAgentOperationId } from '@omne-harness/agent-contract'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
-import { decodeModelCallId, resolveModelInvocationRef } from '@omne-harness/model-contract'
 import {
   resolveToolInvocationRef,
   resolveToolOperationRef,
@@ -139,33 +85,23 @@ import {
   journalEvidence,
   operationText,
   revisionOf,
-  openKey,
-  sameCheckpoint,
   semanticKey,
   sequenceOf,
   JOURNAL_OWNER,
   activeAttachment,
+  exactDataFields,
   latestAttachment,
 } from './journal-values.ts'
+import type { JournalSessionReads } from '../journal/session-reads.ts'
 import {
   advances,
   answer as answerOf,
   batchEvidence,
   batchOf as buildBatch,
   blobOf,
-  blobsOf,
-  checkpointOf,
-  cursorMoved,
-  holdsMoved,
-  cursorPlaced,
   emptyExecutionView,
-  modelAttempt,
   receiptOf as batchReceiptOf,
-  sourceOpen,
-  stampOfReceipt,
-  BATCH_MAX_FACTS,
   refOf,
-  voidedFacts,
   type Answer,
   type Blob,
   type ExclusionReason,
@@ -175,129 +111,47 @@ import {
   type PublishedBatch,
   type ResultStage,
 } from '../journal/index.ts'
-import { listKey } from '../journal/view.ts'
 import {
-  beforeTerminalOpen,
-  buildObligations,
-  candidateOf,
-  currentCandidate,
-  currentObligations,
-  currentRoute,
-  finishCheck,
-  intentOf,
-  projectionOf,
-  routeOf,
-  sameContent,
-  settlementOf,
-  type FinishingRecords,
-  applyCandidate,
-  applySettlement,
-  candidateFact,
-  candidateOfView,
-  listOfView,
-  listsIssued,
-  callObligations,
-  resultObligations,
-  routeOfView,
-  settlementBlock,
-  settlementOfFact,
-  supersessionOf,
-  type RecordedSettlement,
-} from './journal-finishing.ts'
-import { settlementKeeping } from './settlement-answers.ts'
-import {
-  type CandidateRequest,
-  type CustodyRequest,
-  type HandoffApply,
   copy,
-  custodyTargetFailure,
-  custodyBasis,
-  custodyChain,
-  custodyGroups,
-  handoffRecord,
   heldHandoff,
   acceptedInput,
   inputAcceptanceOf,
   invalid,
-  preparedHandoff,
-  retiredHandoff,
   sameEvidence,
   sameValue,
-  undetermined,
-  validatedCustody,
 } from './journal-handoff-checks.ts'
-import {
-  initialInputs,
-  inputHandoff,
-  openedBlobs,
-  openedExecution,
-  openedFacts,
-  openRefusal,
-  stepBegun,
-} from './journal-open.ts'
-import {
-  completeResponsibility,
-  eventFacts,
-  handledFact,
-  intendedFacts,
-  newEffectsOf,
-  participation,
-  producerCallOf,
-  responsibilityOf,
-} from './commit-steps.ts'
+import { initialInputs, inputHandoff, openedExecution, openRefusal } from './journal-open.ts'
+import { participation, producerCallOf } from './commit-steps.ts'
 import { createLoopJournal } from './journal-loop.ts'
 
 export type JointCommitKind = Exclude<CallerCommit['kind'], 'none'>
 
 export type JournalWrite =
-  | 'open'
   | 'openLoop'
   | 'appendLoop'
   | 'attach'
   | 'detach'
-  | 'commit'
   | 'submit'
   | 'control'
   | 'acknowledge'
   | 'recordResult'
   | 'recordControl'
-  | 'recordHandoff'
-  | 'prepareFinish'
-  | 'tryFinish'
-  | 'commitSettlement'
-  | 'recordTerminalObservation'
   | 'received'
   | 'record'
   | 'preserve'
 
 /** The writes that can join the Session in their own commit, through their caller. */
-export type JointWrite = 'commit' | 'appendLoop' | 'recordResult'
+export type JointWrite = 'appendLoop' | 'recordResult'
 
 export function writeCaller<P>(input: ExecutionMutation<P>, method: JointWrite): CallerCommit {
   return method === 'recordResult'
     ? (input as Parameters<AgentJournal<P>['recordResult']>[0]).transfer
-    : (input as Parameters<AgentJournal<P>['commit']>[0] | LoopJournalCommit<P>).caller
+    : (input as LoopJournalCommit<P>).caller
 }
 
-// A loop write or read needs the authority of the checkpoint one it stands beside.
-const LOOP_COUNTERPARTS: Readonly<Record<string, string>> = {
-  openLoop: 'open',
-  appendLoop: 'commit',
-  loadLoop: 'load',
-  status: 'load',
-}
+export type JournalRead = 'loadLoop' | 'status' | 'inputs' | 'query' | 'read'
 
-export type JournalRead =
-  | 'load'
-  | 'loadLoop'
-  | 'status'
-  | 'inputs'
-  | 'readReplyAdmissions'
-  | 'readFinish'
-  | 'query'
-  | 'read'
-
-export type WriteFault =
+type WriteFault =
   | Readonly<{ kind: 'unavailable' }>
   | Readonly<{ kind: 'commit-unknown'; outcome: 'applied' | 'dropped' | 'pending' }>
 
@@ -336,7 +190,7 @@ export type MemoryAgentJournalOptions<P> = Readonly<{
 
   grant?: Qualification<
     P,
-    Readonly<{ execution: AgentExecutionId; grant: DurableEvidence; method: 'open' | 'attach' }>
+    Readonly<{ execution: AgentExecutionId; grant: DurableEvidence; method: 'openLoop' | 'attach' }>
   >
 
   custodian?: Qualification<P, Readonly<{ execution: AgentExecutionId }>>
@@ -348,17 +202,7 @@ export type MemoryAgentJournalOptions<P> = Readonly<{
   eventSchema?: Adoption
 
   replyAdmissionRule?: Adoption
-
-  cancellation?: Readonly<{
-    installation: CancellationPolicyInstallation
-    policy: CancellationPolicy
-  }>
-
-  hostRecords?: ReadonlyMap<string, TestHostRecord>
-
-  terminalParticipant?: (
-    input: Readonly<{ execution: AgentExecutionId; control: AgentOperationId }>,
-  ) => TerminalParticipantFact
+  sessionReads: JournalSessionReads
 }>
 
 export type MemoryAgentJournal<P> = Readonly<{
@@ -401,28 +245,7 @@ export type MemoryAgentJournal<P> = Readonly<{
     tenant?: TenantId,
   ): boolean
 
-  seedLegacyCandidate(
-    execution: AgentExecutionId,
-    candidate: AgentOperationId,
-    tenant?: TenantId,
-  ): boolean
-
   applyRetention(execution: AgentExecutionId, tenant?: TenantId): number
-
-  replyAdmissions: SessionReplyAdmissionControls
-}>
-
-export type SessionReplyAdmissionControls = Readonly<{
-  seed(execution: AgentExecutionId, count: number, tenant?: TenantId): boolean
-  damage(execution: AgentExecutionId, damage: AdmissionDamage, tenant?: TenantId): boolean
-  limitPages(limits: AdmissionPageLimits): void
-  statistics(): Readonly<AdmissionCounters>
-  changeRule(
-    execution: AgentExecutionId,
-    rule: Adoption,
-    conversion: 'rebuild' | 'none',
-    tenant?: TenantId,
-  ): boolean
 }>
 
 export type Attachment = {
@@ -451,7 +274,7 @@ export type ExecutionCommon = {
   id: AgentExecutionId
   tenant: TenantId
   revision: number
-  state: JournalCommitState | Extract<ExecutionState, { kind: 'ended' }>
+  state: ExecutionState
   attachments: Attachment[]
   inputs: AcceptedInput[]
   inputRevisions: Map<InputId, number>
@@ -464,35 +287,29 @@ export type ExecutionCommon = {
   results: ResultResponsibility[]
   resultRevisions: Map<string, number>
   effects: EffectIntent[]
-  observations: TerminalObservation[]
 
   stageReceipts: Map<string, CommandReceipt>
 
-  observed: Map<TerminalObservation['passage'], CommandReceipt>
   admissions: (AdmissionRecord | undefined)[]
   admissionLedger: AdmissionLedger
   entries: AgentJournalEntry[]
   // Every entry each consumption it still holds received, in order.
   deliveries: Map<ConsumptionId, readonly ReceivedEntry[]>
   handoffs: HandoffRecord[]
-  custodyAttempts: Map<AgentOperationId, CustodyAttempt>
-  finishing: FinishingRecords
+  effectOperations: Map<string, AgentOperationId>
   serial: number
 }
 
-export type LoopProgress = {
-  entries: LoopRecordEntry[]
-  view: LoopRecordView
-  definition: Adoption
-  step: StepId
-  inputBatch: InputBatch | null
-}
-type CheckpointProgress = { checkpoint: AgentCheckpoint; loop: null }
-export type ExecutionProgress = CheckpointProgress | { checkpoint: null; loop: LoopProgress }
+/** An execution recorded before loop records keeps none (`loop` is null): every loop read answers it invalid. */
+export type ExecutionProgress = { loop: LoopProgress | null }
 export type MemoryExecution = ExecutionCommon & ExecutionProgress
-export type CheckpointExecution = ExecutionCommon & CheckpointProgress
-export type LoopExecution = ExecutionCommon & { checkpoint: null; loop: LoopProgress }
-export type ExecutionStatus = Pick<ExecutionSnapshot, 'revision' | 'output'>
+export type LoopExecution = ExecutionCommon & { loop: LoopProgress }
+export const keepsLoop = (execution: MemoryExecution): execution is LoopExecution =>
+  execution.loop !== null
+export type ExecutionStatus = Readonly<{
+  revision: ExecutionRevision
+  output: Readonly<{ emittedThrough: string | null; acknowledgedThrough: string | null }>
+}>
 
 export type HandoffRecord = {
   handoff: HandoffReference
@@ -500,14 +317,7 @@ export type HandoffRecord = {
   prepared: DurableEvidence | null
   resolution: Extract<HandoffResolution, { kind: 'recorded' | 'excluded' }> | null
   history: ExecutionHandoff['history']
-  retirement: ExecutionHandoff['retirement']
 }
-
-type CustodyAttempt = Readonly<{
-  handoff: HandoffReference
-  original: Extract<HandoffResolution, { kind: 'recorded' | 'excluded' }>
-  custody: HandoffCustody | null
-}>
 
 type Execution = MemoryExecution
 
@@ -607,50 +417,11 @@ function sameResultKey(
   return canonical(left.producer) === canonical(right.producer) && left.version === right.version
 }
 
-function interruptionsOf(
-  effect: EffectIntent,
-  controls: readonly ControlRecord[],
-  tenant: TenantId,
-): AgentOperationId[] {
-  const pending = effect.pending
-  return controls
-    .filter(control => {
-      const command = control.command
-      if (command.kind === 'interrupt-model') {
-        if (pending.kind !== 'model') return false
-        const parts = resolveModelInvocationRef(pending.reference, tenant)
-        return 'ok' in parts && parts.ok.call === command.call
-      }
-      if (isToolControl(control))
-        return (
-          pending.kind === 'tool' &&
-          pending.association === 'associated' &&
-          control.toolInvocation === pending.reference
-        )
-      return false
-    })
-    .map(control => control.operation)
-}
-
 function isToolControl(record: ControlRecord): record is ToolControlRecord {
   return record.command.kind.endsWith('-tool')
 }
 const MALFORMED_RETAINED_TOOL_INVOCATION =
   'memory-journal:malformed-retained-tool-invocation' as ToolInvocationRef
-
-function exactDataFields(value: unknown, fields: readonly string[]): boolean {
-  if (typeof value !== 'object' || value === null) return false
-  const prototype = Object.getPrototypeOf(value)
-  if (prototype !== Object.prototype && prototype !== null) return false
-  const keys = Reflect.ownKeys(value)
-  return (
-    keys.length === fields.length &&
-    fields.every(field => {
-      const descriptor = Object.getOwnPropertyDescriptor(value, field)
-      return descriptor !== undefined && 'value' in descriptor
-    })
-  )
-}
 
 type RetainedFaultInput = Parameters<
   MemoryAgentJournal<unknown>['setRetainedToolInvocationFault']
@@ -758,23 +529,16 @@ function attachedRecord(
   }
 }
 
-function handoffsOf(
-  execution: Execution,
-  custody: (handoff: HandoffReference) => ExecutionHandoff['custody'],
-): readonly ExecutionHandoff[] {
-  return execution.handoffs.map(record => ({ ...record, custody: custody(record.handoff) }))
-}
-
 function acceptanceFailure(
-  method: 'open' | 'submit',
+  method: 'openLoop' | 'submit',
   input: ExecutionMutation<unknown>,
   original: OriginalInputAcceptance,
 ): Failure | undefined {
   const { entry, handoff, outcome } = original
-  if (entry.kind !== (method === 'open' ? 'invoke' : 'submit'))
+  if (entry.kind !== (method === 'openLoop' ? 'invoke' : 'submit'))
     return invalid(
       'original.entry',
-      `not the entry of ${method === 'open' ? 'an invoke' : 'a submit'}`,
+      `not the entry of ${method === 'openLoop' ? 'an invoke' : 'a submit'}`,
     )
   if (entry.operation !== input.operation)
     return invalid('original.entry', 'not the entry of this operation')
@@ -800,9 +564,25 @@ function acceptanceFailure(
   return undefined
 }
 
+function pendingOf(record: OperationRecord, execution: Execution): record is Pending {
+  return (
+    record.kind === 'pending' &&
+    record.execution === execution.id &&
+    tenantEquals(record.tenant, execution.tenant)
+  )
+}
+
+function outputOf(execution: Execution): ExecutionStatus['output'] {
+  const emitted = execution.events.length
+  return {
+    emittedThrough: emitted === 0 ? null : String(emitted),
+    acknowledgedThrough: execution.acknowledged === 0 ? null : String(execution.acknowledged),
+  }
+}
+
 export function createJournal<P>(
   cell: JournalCell<P>,
-  options: MemoryAgentJournalOptions<P> = {},
+  options: MemoryAgentJournalOptions<P>,
 ): MemoryAgentJournal<P> {
   const retainedToolInvocationFaults = options.retainedToolInvocationFaults === true
   const retainedToolInvocationBaselines = new Map<string, ToolInvocationRef>()
@@ -811,8 +591,6 @@ export function createJournal<P>(
   const eventSchema: Adoption = options.eventSchema ?? DEFAULT_EVENT_SCHEMA
   let admissionRule: Adoption = options.replyAdmissionRule ?? DEFAULT_REPLY_ADMISSION_RULE
   const state = () => cell.state().agent
-  const admissionStatistics = admissionCounters()
-  let pageLimits: AdmissionPageLimits = { items: null, bytes: null }
   const executionKey = (tenant: TenantId, id: AgentExecutionId) => {
     const encoded = tenantCodec.encode(tenant)
     return JSON.stringify([encoded.ok ? encoded.value : null, id])
@@ -834,30 +612,15 @@ export function createJournal<P>(
     return text.ok ? operationText(text.value, execution, operation) : undefined
   }
 
-  function qualificationsOf(action: string, input: object): readonly string[] {
-    if (action === 'preserve') return ['materials.preserve']
-    const counterpart = LOOP_COUNTERPARTS[action]
-    if (counterpart !== undefined) return [counterpart]
-    if (action !== 'commitSettlement' || !('kind' in input)) return [action]
-    switch (input.kind) {
-      case 'establish-cancellation':
-      case 'judge-cancellation':
-        return ['settle']
-      case 'migrate-cancellation':
-        return ['settle', 'migrate-cancellation']
-      default:
-        return ['reconcile']
-    }
-  }
+  const qualificationOf = (action: string) =>
+    action === 'preserve' ? 'materials.preserve' : action
 
   function owned(
     input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
     action: string,
   ): Outcome<Execution, Failure> {
-    for (const name of qualificationsOf(action, input)) {
-      const rejected = cell.authorize(input, name)
-      if (rejected) return fail(rejected)
-    }
+    const rejected = cell.authorize(input, qualificationOf(action))
+    if (rejected) return fail(rejected)
     if (cell.gate() !== null)
       return fail({ kind: 'unavailable', owner: 'session-history', diagnostic: cell.gate()! })
     const execution = state().executions.get(executionKey(input.tenant, input.execution))
@@ -867,35 +630,20 @@ export function createJournal<P>(
     return succeed(execution)
   }
 
-  function ownedCheckpoint(
-    input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
-    action: string,
-  ): Outcome<CheckpointExecution, Failure> {
-    const found = owned(input, action)
-    if ('failure' in found) return found
-    const execution = found.ok
-    return execution.loop === null
-      ? succeed(execution)
-      : fail(invalid('execution', `a loop execution keeps no checkpoint for ${action}`))
-  }
-
   function ownedLoop(
     input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
     action: string,
   ): Outcome<LoopExecution, Failure> {
     const found = owned(input, action)
     if ('failure' in found) return found
-    const execution = found.ok
-    return execution.loop === null
-      ? fail(invalid('execution', `a checkpoint execution keeps no loop record for ${action}`))
-      : succeed(execution)
+    return keepsLoop(found.ok)
+      ? succeed(found.ok)
+      : fail(invalid('execution', `the execution keeps no loop record for ${action}`))
   }
 
-  type OpenInput = Parameters<AgentJournal<P>['open']>[0] | LoopJournalOpen<P>
-
   function openAdmission(
-    action: 'open' | 'openLoop',
-    input: OpenInput,
+    action: 'openLoop',
+    input: LoopJournalOpen<P>,
     key: string,
   ): Readonly<{ answer: Attempt<Opened> }> | Readonly<{ authority: Authority }> {
     const { originals, runtime } = input
@@ -906,11 +654,11 @@ export function createJournal<P>(
     if (original !== undefined) return { answer: answer(original) }
     if (existing !== undefined) return { answer: answer(fail(conflict(input.operation))) }
     const malformed =
-      originals.map(item => acceptanceFailure('open', input, item)).find(Boolean) ??
+      originals.map(item => acceptanceFailure('openLoop', input, item)).find(Boolean) ??
       openRefusal(originals, runtime)
     if (malformed !== undefined) return { answer: answer(fail(malformed)) }
     if (
-      !grantHolds({ ...input, grant: runtime.grant }, 'open') ||
+      !grantHolds({ ...input, grant: runtime.grant }, 'openLoop') ||
       initialInputs(originals).some(value => value.source === null)
     )
       return { answer: answer(fail(denied(action))) }
@@ -926,7 +674,7 @@ export function createJournal<P>(
   }
 
   function storeOpened(
-    input: OpenInput,
+    input: LoopJournalOpen<P>,
     authority: Authority,
     revision: number,
     serial: number,
@@ -937,14 +685,6 @@ export function createJournal<P>(
     const execution = openedExecution(input, authority, revision, serial, progress, ledger)
     state().executions.set(executionKey(input.tenant, input.execution), execution)
     return execution
-  }
-
-  function nextEvidence(execution: Execution, what: string, revision: number): DurableEvidence {
-    const serial = execution.serial + 1
-    if (cell.writing()) execution.serial = serial
-    return cell.issueEvidence(
-      journalEvidence(`${cell.namespace}/${execution.id}/${what}/${serial}`, revision),
-    )
   }
 
   function reservedReceipt(
@@ -1037,7 +777,7 @@ export function createJournal<P>(
       cell.transact(input, method, () =>
         run(method, fault, input, key, prepare, beforeRecognition, decision, onDropped, keeping),
       )
-    if (method === 'commit' || method === 'appendLoop' || method === 'recordResult') {
+    if (method === 'appendLoop' || method === 'recordResult') {
       const caller = writeCaller(input, method)
       const participates = options.participates?.(input, method) ?? caller.kind !== 'none'
       if (participates && options.qualifyParticipation) {
@@ -1079,14 +819,10 @@ export function createJournal<P>(
     const fault = writeFaults.get(method)?.shift()
     const target = state().executions.get(executionKey(input.tenant, input.execution))
     const foreign =
-      target === undefined
-        ? method !== 'open' && method !== 'openLoop'
-        : !tenantEquals(target.tenant, input.tenant)
+      target === undefined ? method !== 'openLoop' : !tenantEquals(target.tenant, input.tenant)
     if (foreign) return fail(denied(method))
-    for (const name of qualificationsOf(method, input)) {
-      const refused = cell.authorize(input, name)
-      if (refused) return fail(refused)
-    }
+    const refused = cell.authorize(input, qualificationOf(method))
+    if (refused) return fail(refused)
     return succeed({ fault })
   }
 
@@ -1193,10 +929,8 @@ export function createJournal<P>(
         if (advanced) {
           const captured = cell.committed(input, method, receipt)
           if (captured) return { kind: 'answered', value: fail(captured) }
-          if (method !== 'tryFinish') {
-            const participation = cell.participate(input, method, receipt, decision)
-            if (participation !== undefined) return { kind: 'answered', value: fail(participation) }
-          }
+          const participation = cell.participate(input, method, receipt, decision)
+          if (participation !== undefined) return { kind: 'answered', value: fail(participation) }
         }
         cell.touch()
         fixAnswer(state(), at, input, {
@@ -1312,21 +1046,6 @@ export function createJournal<P>(
       'receipt' in derived ? ({ ...derived, receipt } as Answer) : derived,
     )
     prepared.project(batch, folded)
-    const owed = advanced
-      ? ledgerChanges(
-          input.tenant,
-          input.execution,
-          BATCH_MAX_FACTS - batch.facts.length,
-          batch.facts,
-        )
-      : null
-    if (owed !== null) {
-      const amended: PublishedBatch = { ...batch, facts: [...batch.facts, ...owed.facts] }
-      for (const [digest, value] of owed.blobs)
-        if (!agent.blobs.has(digest)) agent.blobs.set(digest, copySharingKept(value))
-      agent.log = [...agent.log.slice(0, -1), amended]
-      agent.view = landClosed(agent, prior, amended)
-    }
     return succeed({ value, receipt, advanced })
   }
 
@@ -1362,23 +1081,6 @@ export function createJournal<P>(
       batchEvidence(mint, coordinates as PublishedBatch, revision),
     )
     return receiptOf(execution, operation, revision, evidence, 'applied')
-  }
-
-  function plannedOf(derived: Answer, planned: CommandReceipt): CommandReceipt {
-    if (!('receipt' in derived) || !sameValue(derived.receipt, planned))
-      throw new TypeError('the finishing batch derived another receipt than the planned one')
-    return derived.receipt
-  }
-
-  function candidateCheckpoint(
-    execution: AgentExecutionId,
-    candidate: AgentOperationId,
-    revision: number,
-  ): DurableEvidence {
-    return journalEvidence(
-      `${cell.namespace}/${execution}/candidate/${candidate}/checkpoint`,
-      revision,
-    )
   }
 
   function unpublishedExclusions(
@@ -1437,14 +1139,6 @@ export function createJournal<P>(
     })
   }
 
-  function pendingOf(record: OperationRecord, execution: Execution): record is Pending {
-    return (
-      record.kind === 'pending' &&
-      record.execution === execution.id &&
-      tenantEquals(record.tenant, execution.tenant)
-    )
-  }
-
   function fence(execution: Execution): void {
     for (const [key, record] of state().operations.pendingOf(execution.id)) {
       if (!pendingOf(record, execution) || record.key.startsWith('received:')) continue
@@ -1464,7 +1158,7 @@ export function createJournal<P>(
 
   function grantHolds(
     input: Access<P> & Readonly<{ execution: AgentExecutionId; grant: DurableEvidence | null }>,
-    method: 'open' | 'attach',
+    method: 'openLoop' | 'attach',
   ): boolean {
     if (input.grant === null || options.grant === undefined) return false
     return options.grant({
@@ -1476,51 +1170,8 @@ export function createJournal<P>(
     })
   }
 
-  function admissionScope(tenant: TenantId, id: AgentExecutionId): AdmissionScope {
-    const encoded = tenantCodec.encode(tenant)
-    return {
-      parts: [encoded.ok ? encoded.value : '', cell.session, id],
-      owner: JOURNAL_OWNER,
-      mint: journalEvidence,
-    }
-  }
-
-  function snapshotOf(execution: CheckpointExecution): Outcome<ExecutionSnapshot, Failure> {
-    const replyAdmissions = admissionProjectionOf(
-      admissionScope(execution.tenant, execution.id),
-      execution.admissionLedger,
-      admissionRule,
-    )
-    if ('failure' in replyAdmissions) return replyAdmissions
-    const unresolved: AgentOperationId[] = []
-    for (const [, record] of state().operations.pendingOf(execution.id))
-      if (pendingOf(record, execution)) unresolved.push(record.operation)
-    const groups = custodyGroups(execution)
-    const shown = stateOf(execution)
-    // The core replaces elements and never mutates them in place, so a snapshot keeps what it saw. What the core keeps is shared, not copied: a copy cost every `load` the whole history.
-    return succeed<ExecutionSnapshot>({
-      ...copySharingKept({
-        execution: execution.id,
-        revision: revisionOf(execution.revision),
-        state: shown,
-        checkpoint: execution.checkpoint,
-        inputWatermark: ranges.watermarkOf(execution),
-        history: journalEvidence(`${cell.namespace}/${execution.id}/history`, execution.revision),
-        replyAdmissions: replyAdmissions.ok,
-        executionAttachment: activeAttachment(execution)?.authority ?? null,
-        unresolved,
-        finishObligations: currentObligations(execution.finishing) ?? null,
-        settlement: settlementOf(execution.finishing),
-        output: outputOf(execution),
-      }),
-      controls: [...execution.controls],
-      terminalObservations: [...execution.observations],
-      ...openSnapshotItems(
-        { execution, shown, from: ranges.takenFrom(execution) },
-        handoffsOf(execution, handoff => custodyOf(execution, handoff, groups)),
-      ),
-    })
-  }
+  const admissionScope = (tenant: TenantId, id: AgentExecutionId): AdmissionScope =>
+    admissionScopeOf(cell.session, tenant, id)
 
   const readPage = (execution: Execution, after: string | null, limit: number) =>
     eventPage(
@@ -1531,874 +1182,13 @@ export function createJournal<P>(
       () => cell.quarantine('confirmed original event gap'),
     )
 
-  function stateOf(execution: Execution): ExecutionState {
-    if (execution.state.kind !== 'settling') return execution.state
-    const intent = intentOf(execution.finishing)
-    if (intent === undefined)
-      throw new Error('session Journal defect: a settling execution without a candidate')
-    return { kind: 'settling', intent }
-  }
-
-  function pendingWrites(execution: Execution, operation: AgentOperationId) {
-    const found: { operation: AgentOperationId; method: string }[] = []
-    for (const [, record] of state().operations.pendingOf(execution.id)) {
-      if (pendingOf(record, execution) && record.operation !== operation)
-        found.push({ operation: record.operation, method: record.key.split(':')[0] ?? '' })
-    }
-    return found
-  }
-
-  function ledgerSource(execution: CheckpointExecution) {
-    return {
-      id: execution.id,
-      execution: `${cell.namespace}/${execution.id}`,
-      revision: execution.revision,
-      checkpoint: execution.checkpoint,
-      results: execution.results,
-      entries: [...execution.deliveries.values()].flatMap(list => list.slice(0, 1)),
-      effects: execution.effects,
-      interruptionsOf: (effect: EffectIntent) =>
-        interruptionsOf(effect, execution.controls, execution.tenant),
-      modelCallOf: (effect: EffectIntent) => {
-        if (effect.pending.kind !== 'model') return null
-        const parts = resolveModelInvocationRef(effect.pending.reference, execution.tenant)
-        return 'ok' in parts ? parts.ok.call : null
-      },
-      finishing: execution.finishing,
-    }
-  }
-
-  function ledgerChanges(
-    tenant: TenantId,
-    id: AgentExecutionId,
-    room: number,
-    facts: readonly FactBody[],
-  ) {
-    const execution = state().executions.get(executionKey(tenant, id))
-    if (execution === undefined || execution.loop !== null || room <= 0) return null
-    const source = ledgerSource(execution)
-    const changes = obligationChanges(
-      [...callObligations(source), ...resultObligations(source)],
-      viewOf(id).finish.obligations,
-      source.execution,
-      execution.revision,
-      LEDGER_KINDS,
-      room,
-      touchedBy(facts),
-      obligation => sourceOpen(obligation, viewOf(id)),
-    )
-    return changes.facts.length === 0 ? null : changes
-  }
-
-  function obligationsOf(
-    execution: CheckpointExecution,
-    candidate: FinishCandidate,
-    operation: AgentOperationId,
-  ): ReturnType<typeof buildObligations> {
-    const takenInputs = new Map<InputId, InputBatchId>()
-    for (const event of execution.events)
-      if (event.body.kind === 'input-taken')
-        for (const input of event.body.batch.ordered) takenInputs.set(input, event.body.batch.id)
-    return buildObligations(
-      {
-        id: execution.id,
-        execution: `${cell.namespace}/${execution.id}`,
-        revision: execution.revision,
-        checkpoint: execution.checkpoint,
-        inputs: execution.inputs,
-        committedInputBatchOf: input => takenInputs.get(input.id) ?? null,
-        acceptanceOf: input => {
-          for (const record of execution.handoffs)
-            if (record.handoff.kind === 'input' && record.handoff.input === input.id)
-              return record.handoff.entry
-          return undefined
-        },
-        controls: execution.controls,
-        results: execution.results,
-        entries: [...execution.deliveries.values()].flatMap(list => list.slice(0, 1)),
-        effects: execution.effects,
-        interruptionsOf: effect => interruptionsOf(effect, execution.controls, execution.tenant),
-        modelCallOf: effect => {
-          if (effect.pending.kind !== 'model') return null
-          const parts = resolveModelInvocationRef(effect.pending.reference, execution.tenant)
-          return 'ok' in parts ? parts.ok.call : null
-        },
-        emitted: execution.events.length,
-        acknowledged: execution.acknowledged,
-        unpublished: handoffsOf(execution, () => null).filter(
-          record => record.history.kind === 'pending',
-        ),
-        pending: pendingWrites(execution, operation),
-        finishing: execution.finishing,
-      },
-      candidate,
-    )
-  }
-
-  function effectiveCancels(execution: Execution): readonly ControlRecord[] {
-    return execution.controls.filter(
-      record =>
-        record.command.kind === 'cancel' &&
-        record.stages['intent-established']?.state === 'reached',
-    )
-  }
-
-  function participantsOf(
-    execution: Execution,
-    control: AgentOperationId,
-  ): CancellationJudgmentInput['participants'] {
-    const fact = options.terminalParticipant?.({ execution: execution.id, control })
-    return {
-      kind: 'coordinated',
-      association: coordination(execution),
-      participants: fact === undefined ? [] : [copy(fact)],
-    }
-  }
-
-  function coordination(execution: Execution): DurableEvidence {
-    return journalEvidence(`${cell.namespace}/${execution.id}/coordination`, 0)
-  }
-
-  function cancelCheck(
-    execution: Execution,
-    authorization: Extract<FinishAuthorization, { kind: 'cancel' }>,
-    action: string,
-  ):
-    | Readonly<{ kind: 'failure'; failure: Failure }>
-    | Readonly<{ kind: 'held'; control: ControlRecord }> {
-    const control = effectiveCancels(execution).find(
-      record => record.operation === authorization.control,
-    )
-    if (control === undefined) return { kind: 'failure', failure: denied(action) }
-    if (!sameEvidence(control.stages.accepted.source, authorization.source))
-      return {
-        kind: 'failure',
-        failure: invalid('authorization.source', 'not the source of the saved control'),
-      }
-    return { kind: 'held', control }
-  }
-
-  function settleRefusal(
-    input: Access<P> &
-      Readonly<{ execution: AgentExecutionId; authorization: FinishAuthorization }>,
-  ): Failure | undefined {
-    return input.authorization.kind === 'cancel' ? cell.authorize(input, 'settle') : undefined
-  }
-
-  function blockedReason(
-    execution: Execution,
-    candidate: FinishCandidate,
-    items: readonly FinishObligation[],
-    listed: readonly FinishObligation[],
-  ) {
-    const route = currentRoute(execution.finishing)
-    return finishCheck(
-      {
-        items,
-        listed,
-        participants:
-          route?.kind === 'cancellation'
-            ? participantsOf(execution, route.control)
-            : { kind: 'coordinated', association: coordination(execution), participants: [] },
-        finishing: execution.finishing,
-      },
-      candidate,
-    )
-  }
-
-  function handoffWrite(
-    execution: CheckpointExecution,
-    input: JournalCommit<P>,
-  ): Outcome<HandoffApply, Failure> {
-    const change = input.handoff
-    const pointer = input.checkpoint.currentHandoff
-    if (change === null) {
-      if (!sameValue(pointer, execution.checkpoint.currentHandoff))
-        return fail(invalid('checkpoint.currentHandoff', 'only a handoff change moves it'))
-      return succeed(() => {})
-    }
-    switch (change.kind) {
-      case 'prepare':
-        return preparedHandoff(execution, input, change.request, state())
-      case 'resolve':
-        return resolvedHandoff(execution, input, change.outcome)
-      case 'retire':
-        return retiredHandoff(execution, input, change)
-      default: {
-        const _exhaustive: never = change
-        return _exhaustive
-      }
-    }
-  }
-
-  function resolvedHandoff(
-    execution: CheckpointExecution,
-    input: JournalCommit<P>,
-    outcome: Extract<NonNullable<JournalCommit<P>['handoff']>, { kind: 'resolve' }>['outcome'],
-  ): Outcome<HandoffApply, Failure> {
-    const request = outcome.request
-    if (request.kind !== 'execution')
-      return fail(invalid('handoff', 'a Ja applies an internal request'))
-    const record = handoffRecord(execution, request.reference)
-    if (record === undefined || !sameValue(record.request, request))
-      return fail(invalid('handoff', 'the outcome does not name the prepared request'))
-    if (!undetermined(record))
-      return fail(invalid('handoff', 'the H already has its history disposition'))
-    if (record.resolution !== null && !sameValue(record.resolution, { kind: 'recorded', outcome }))
-      return fail(invalid('handoff', 'the outcome differs from the recorded one'))
-    if (!sameValue(execution.checkpoint.currentHandoff, request.reference))
-      return fail(invalid('checkpoint.currentHandoff', 'the H is not the current one'))
-    if (input.checkpoint.currentHandoff !== null)
-      return fail(invalid('checkpoint.currentHandoff', 'a Ja clears the pointer'))
-    const decision = outcome.decision
-    const published = input.events.filter(
-      event =>
-        event.kind === 'message' &&
-        sameValue(
-          event.message,
-          decision.kind === 'prepared' ? decision.message : request.candidate,
-        ),
-    )
-    if (decision.kind === 'prepared') {
-      if (published.length !== 1)
-        return fail(invalid('events', 'a prepared Ja publishes its message once'))
-      const event = published[0]
-      if (event?.kind === 'message' && !sameValue(event.source, decision.admission))
-        return fail(invalid('events', 'the message event names the admission of the H'))
-    } else if (published.length > 0) {
-      return fail(invalid('events', 'a rejected candidate does not enter the history'))
-    }
-    const caller = input.caller
-    if (caller.kind === 'message') {
-      if (
-        decision.kind !== 'prepared' ||
-        !sameValue(caller.message, decision.message) ||
-        !sameValue(caller.source, outcome.record) ||
-        !sameValue(caller.admission, decision.admission)
-      )
-        return fail(invalid('caller', 'the message commit does not match the outcome of the H'))
-    } else if (caller.kind === 'context-transition') {
-      if (
-        request.source.kind !== 'context-transition' ||
-        decision.kind !== 'prepared' ||
-        !sameValue(caller.value, request.source.transition) ||
-        !sameValue(caller.admission, decision.admission)
-      )
-        return fail(invalid('caller', 'the transition commit does not match the outcome of the H'))
-    }
-    if (request.source.kind === 'model-reply') {
-      const admission = input.replyAdmission
-      const basis = decision.kind === 'prepared' ? decision.admission : decision.evidence
-      if (
-        admission === null ||
-        admission.call !== request.source.call ||
-        admission.resultVersion !== request.source.result.version ||
-        admission.decision !== (decision.kind === 'prepared' ? 'admitted' : 'rejected') ||
-        !sameValue(admission.source, basis)
-      )
-        return fail(invalid('replyAdmission', 'the admission fact does not match the H'))
-    }
-    return succeed(revision => {
-      record.resolution = { kind: 'recorded', outcome: copy(outcome) }
-      record.history =
-        decision.kind === 'prepared'
-          ? { kind: 'committed', operation: input.operation, revision: revisionOf(revision) }
-          : { kind: 'not-applicable' }
-    })
-  }
-
-  function custodyOf(
-    execution: Execution,
-    handoff: HandoffReference,
-    groups: ReturnType<typeof custodyGroups> = custodyGroups(execution),
-  ): Exclude<ExecutionHandoff['custody'], null> | null {
-    return custodyChain(groups.get(canonicalOfKept(handoff)) ?? [], operation => {
-      const at = operationKey(execution.tenant, execution.id, operation)
-      const held = at === undefined ? undefined : state().operations.get(at)
-      // The log decides: an exclusion folded into the view holds over a write still held pending.
-      if (held?.kind === 'excluded' || viewOf(execution.id).excluded.has(operation))
-        return 'excluded'
-      const answer = operationAnswer(
-        state(),
-        { tenant: execution.tenant, execution: execution.id, operation },
-        true,
-      )
-      return answer?.kind === 'committed' ? 'committed' : undefined
-    })
-  }
-
-  type CandidateVariant = CandidateRequest<P>
-  type CancellationRoute = Extract<FinishRoute, { kind: 'cancellation' }>
-
-  function recordedBatch(
-    execution: Execution,
-    planned: CommandReceipt,
-    result: RecordedSettlement,
-  ): Attempt<SettlementResult> {
-    const finishing = execution.finishing
-    const stored = blobOf(settlementBlock(result))
-    return {
-      kind: 'batch',
-      facts: [
-        {
-          kind: 'settlement.recorded',
-          variant: result.kind,
-          record: refOf(stored[1]),
-          evidence: planned.evidence,
-        },
-      ],
-      blobs: [stored],
-      kinds: [],
-      derive: derived => {
-        if (derived.kind !== 'settlement') throw new TypeError('a settlement answers its record')
-        return settlementOfFact(
-          derived.record,
-          plannedOf(derived, planned),
-          finishing,
-          state().blobs,
-        )
-      },
-      project: (batch, view) => {
-        const recorded = view.settlements.find(item => item.pub === batch.pub)
-        if (recorded === undefined) throw new TypeError('the settlement record did not fold')
-        applySettlement(
-          finishing,
-          settlementOfFact(recorded.record, planned, finishing, state().blobs),
-        )
-        execution.revision = view.revision
-      },
-    }
-  }
-
-  function settleCandidate(
-    execution: CheckpointExecution,
-    input: CandidateVariant,
-    key: string,
-  ): Attempt<SettlementResult> {
-    const installed = options.cancellation
-    if (installed === undefined)
-      return answer(fail(damaged('no cancellation policy is installed on this binding')))
-    if (execution.state.kind === 'ended') return answer(fail({ kind: 'terminal' }))
-    const checked = cancelCheck(execution, input.authorization, 'commitSettlement')
-    if (checked.kind === 'failure') return answer(fail(checked.failure))
-    const control = checked.control
-    if (control.command.kind !== 'cancel')
-      throw new Error('session Journal defect: an effective cancel without a cancel command')
-    const cause = control.command.reason
-    const installation = installed.installation
-    if (!sameEvidence(installation.record, input.installation))
-      return answer(fail({ kind: 'changed' }))
-    if (input.expected !== revisionOf(execution.revision)) return answer(fail({ kind: 'changed' }))
-    const finishing = execution.finishing
-    const current = currentCandidate(finishing)
-    const route = currentRoute(finishing)
-    const revision = execution.revision + 1
-    const receipt = plannedReceipt(execution, input.operation, key)
-    const evidence = receipt.evidence
-    const cancellationRoute = (
-      candidate: AgentOperationId,
-      origin: CancellationRoute['origin'],
-    ): CancellationRoute => ({
-      kind: 'cancellation',
-      record: journalEvidence(`${cell.namespace}/${execution.id}/route/r${revision}`, revision),
-      candidate,
-      control: control.operation,
-      policy: copy(installation.policy),
-      installation: copy(installation.record),
-      origin,
-    })
-    switch (input.kind) {
-      case 'establish-cancellation': {
-        if (input.predecessor !== null && candidateOf(finishing, input.predecessor) === undefined)
-          return answer(fail(invalid('predecessor', 'not a candidate of this execution')))
-        if ((current?.candidate ?? null) !== input.predecessor)
-          return answer(fail({ kind: 'changed' }))
-        if (current?.conclusion.kind === 'cancelled')
-          return answer(
-            fail(invalid('predecessor', 'a cancelled candidate is not superseded by establish')),
-          )
-        const candidate: FinishCandidate = {
-          candidate: input.operation,
-          origin: copy(control.stages.accepted.source),
-          conclusion: { kind: 'cancelled', cause: copy(cause) },
-          failure: null,
-          inputWatermark: ranges.watermarkOf(execution),
-          checkpoint: copy(execution.checkpoint),
-          conditions: copy(
-            control.stages['intent-established']?.source ?? control.stages.accepted.source,
-          ),
-        }
-        const established = cancellationRoute(candidate.candidate, {
-          kind: 'native',
-          operation: input.operation,
-        })
-        const supersession = supersessionOf(finishing, candidate.candidate, established, revision)
-        const settling = { kind: 'settling' } as const
-        const establishedFact = candidateFact(
-          candidate,
-          established,
-          supersession?.from ?? null,
-          settling,
-        )
-        const facts: FactBody[] = [establishedFact.fact]
-        if (viewOf(execution.id).cursor.state !== 'settling')
-          facts.push({
-            kind: 'cursor.moved',
-            step: execution.checkpoint.step,
-            members: { state: 'settling' },
-          })
-        const folded = () => {
-          const view = viewOf(execution.id).finish.candidates.find(
-            item => item.candidate === candidate.candidate,
-          )
-          if (view === undefined) throw new TypeError('the established candidate did not fold')
-          return {
-            candidate: candidateOfView(view, state().blobs),
-            route: routeOfView(view, state().blobs),
-          }
-        }
-        return {
-          kind: 'batch',
-          facts,
-          blobs: establishedFact.blobs,
-          kinds: [],
-          derive: derived => {
-            const read = folded()
-            if (read.route.kind !== 'cancellation')
-              throw new TypeError('an establish folds a cancellation route')
-            return {
-              kind: 'establish-cancellation',
-              receipt: plannedOf(derived, receipt),
-              candidate: read.candidate,
-              route: read.route,
-              supersession,
-            }
-          },
-          project: (_batch, view) => {
-            const read = folded()
-            applyCandidate(finishing, read.candidate, read.route, supersession)
-            execution.state = { kind: 'settling' }
-            execution.revision = view.revision
-          },
-        }
-      }
-      case 'migrate-cancellation': {
-        const candidate = candidateOf(finishing, input.candidate)
-        if (candidate === undefined)
-          return answer(fail(invalid('candidate', 'not a candidate of this execution')))
-        if (candidate.candidate !== finishing.current) return answer(fail({ kind: 'changed' }))
-        if (candidate.conclusion.kind !== 'cancelled')
-          return answer(fail(invalid('candidate', 'only a cancelled candidate migrates')))
-        const from = routeOf(finishing, input.originalRoute)
-        if (from === undefined)
-          return answer(fail(invalid('originalRoute', 'not a route of this execution')))
-        if (from.kind !== 'author')
-          return answer(fail(invalid('originalRoute', 'not an author route')))
-        if (route === undefined || route.record.record !== from.record.record)
-          return answer(fail({ kind: 'changed' }))
-        const switched = cancellationRoute(candidate.candidate, {
-          kind: 'migration',
-          operation: input.operation,
-        })
-        const built = obligationsOf(execution, candidate, input.operation)
-        const progress: LegacyF2Entry[] = execution.checkpoint.passages
-          .filter(passage => passage.position === 'before_terminal')
-          .map(passage => ({
-            kind: 'recorded',
-            passage: copy(passage),
-            version: journalEvidence(
-              `${cell.namespace}/${execution.id}/passage/${passage.id}`,
-              execution.revision,
-            ),
-          }))
-        const migration: MigrationRecord = {
-          operation: input.operation,
-          receipt,
-          evidence,
-          candidate: candidate.candidate,
-          control: control.operation,
-          from: {
-            route: copy(from),
-            policy: copy(from.policy),
-            definition: copy(execution.checkpoint.definition),
-            schema: copy(execution.checkpoint.schema),
-            beforeTerminal: copy(from.beforeTerminal),
-            extensions: [],
-          },
-          progress,
-          to: {
-            policy: copy(installation.policy),
-            implementation: copy(installation.implementation),
-            inputSchema: copy(installation.inputSchema),
-            installation: copy(installation.record),
-            admission: copy(installation.admission),
-          },
-          qualification: {
-            attribution: copy(input.authorization.source),
-            target: execution.id,
-            issuer: copy(installation.decision),
-            check: evidence,
-          },
-          fence: evidence,
-          coverage: built.coverage,
-          obligations: built.items,
-          supersession: { from: copy(from.record), to: copy(switched.record), candidate: null },
-          priorExcluded: copy(input.priorExcluded),
-        }
-        return recordedBatch(execution, receipt, {
-          kind: 'migrate-cancellation',
-          receipt,
-          migration,
-          route: switched,
-        })
-      }
-      case 'judge-cancellation': {
-        const candidate = candidateOf(finishing, input.candidate)
-        if (candidate === undefined)
-          return answer(fail(invalid('candidate', 'not a candidate of this execution')))
-        if (candidate.candidate !== finishing.current) return answer(fail({ kind: 'changed' }))
-        const named = routeOf(finishing, input.route)
-        if (named === undefined)
-          return answer(fail(invalid('route', 'not a route of this execution')))
-        if (named.kind !== 'cancellation')
-          return answer(fail(invalid('route', 'not a cancellation route')))
-        if (route === undefined || route.record.record !== named.record.record)
-          return answer(fail({ kind: 'changed' }))
-        if (named.control !== control.operation)
-          return answer(
-            fail(invalid('authorization.control', 'not the control of the judged route')),
-          )
-        const built = obligationsOf(execution, candidate, input.operation)
-        const judged: CancellationJudgmentInput = {
-          tenant: execution.tenant,
-          execution: execution.id,
-          candidate: copy(candidate),
-          control: copy(control),
-          route: copy(named),
-          readRevision: revisionOf(execution.revision),
-          coverage: built.coverage,
-          items: built.items,
-          participants: participantsOf(execution, control.operation),
-        }
-        let decision: CancellationJudgmentRecord['decision']
-        try {
-          decision = copy(installed.policy.judge(copy(judged)))
-        } catch (error) {
-          return answer(fail(damaged(`the cancellation policy threw: ${String(error)}`)))
-        }
-        if (!['allowed', 'blocked', 'unknown'].includes(decision.kind))
-          return answer(fail(damaged('the cancellation policy answered an unknown decision')))
-        const judgment: CancellationJudgmentRecord = {
-          operation: input.operation,
-          receipt,
-          evidence,
-          policy: copy(installation.policy),
-          implementation: copy(installation.implementation),
-          inputSchema: copy(installation.inputSchema),
-          installation: copy(installation.record),
-          qualification: copy(input.authorization.source),
-          candidate: candidate.candidate,
-          control: control.operation,
-          route: copy(named.record),
-          input: judged,
-          decision,
-          revision: revisionOf(revision),
-          supersedes: finishing.currentJudgment,
-        }
-        return recordedBatch(execution, receipt, { kind: 'judge-cancellation', receipt, judgment })
-      }
-      default: {
-        const _exhaustive: never = input
-        return _exhaustive
-      }
-    }
-  }
-
-  function settleCustody(
-    execution: CheckpointExecution,
-    input: CustodyRequest<P>,
-    key: string,
-  ): Attempt<SettlementResult> {
-    const finishing = execution.finishing
-    const target = custodyTargetFailure(execution, input)
-    if (target !== undefined) return answer(fail(target))
-    const source = input.kind === 'record-card-reconciliation' ? input.original : input.source
-    const record = options.hostRecords?.get(source.record)
-    if (record === undefined)
-      return answer(fail(damaged(`the host answers no record for ${source.record}`)))
-    if (record.kind !== 'tool-return') {
-      if (!tenantEquals(record.tenant, execution.tenant))
-        return answer(fail(denied('commitSettlement')))
-      if (record.execution !== execution.id)
-        return answer(
-          fail(
-            invalid(
-              input.kind === 'record-card-reconciliation' ? 'original' : 'source',
-              'a host record of another execution',
-            ),
-          ),
-        )
-    }
-    const revision = execution.revision + 1
-    const receipt = plannedReceipt(execution, input.operation, key)
-    const evidence = receipt.evidence
-    switch (input.kind) {
-      case 'record-card-reconciliation': {
-        const passage = execution.checkpoint.passages.find(item => item.id === input.passage)
-        const round =
-          passage?.progress.kind === 'asked'
-            ? passage.progress.rounds.find(item => item.round === input.round)
-            : undefined
-        if (passage === undefined || round === undefined)
-          throw new Error('session Journal defect: the card round was checked before the source')
-        if (
-          record.kind !== 'card-reconciliation' ||
-          record.passage !== input.passage ||
-          record.round !== input.round
-        )
-          return answer(fail(invalid('original', 'not a reconciliation of this round')))
-        const custodian: ConsumerRef = {
-          owner: 'cards',
-          work: execution.id,
-          position: passage.id,
-          purpose: 'card-custody',
-        }
-        const key = `${passage.id}/${round.round}`
-        const lookup: RecoveryContinuation = {
-          kind: 'card-lookup',
-          request: { kind: 'parameters', value: { passage: passage.id, round: round.round } },
-          owner: 'cards',
-          custodian: null,
-          purpose: 'reconcile',
-        }
-        const result = record.result
-        const reconciliation: CardReconciliationRecord = {
-          operation: input.operation,
-          receipt,
-          passage: input.passage,
-          round: input.round,
-          candidate: input.candidate,
-          route: copy(input.route),
-          original: copy(input.original),
-          obligation: {
-            kind: 'card-round',
-            key,
-            source: copy(source),
-            version: evidence,
-            position: null,
-            disposition:
-              result.kind === 'known'
-                ? {
-                    kind: 'held',
-                    custodian,
-                    acceptance: copy(source),
-                    retained: copy(source),
-                    continuation: lookup,
-                  }
-                : {
-                    kind: 'unknown',
-                    question: {
-                      owner: 'cards',
-                      key,
-                      position: copy(source),
-                      reason: result.reason,
-                    },
-                    required: lookup,
-                  },
-            passage: passage.id,
-            round: copy(round),
-            present: result.kind === 'known' ? copy(result.present) : null,
-            lookups: result.kind === 'known' ? [...result.lookups] : [],
-            invalidate: result.kind === 'known' ? copy(result.invalidate) : null,
-          },
-          revision: revisionOf(revision),
-        }
-        return recordedBatch(execution, receipt, {
-          kind: 'record-card-reconciliation',
-          receipt,
-          reconciliation,
-        })
-      }
-      case 'record-legacy-return': {
-        if (
-          record.kind !== 'legacy-return' ||
-          record.passage !== input.passage ||
-          !sameEvidence(record.input, input.request)
-        )
-          return answer(fail(invalid('source', 'not the return of this invocation')))
-        const legacyReturn: LegacyInvocationReturn = {
-          operation: input.operation,
-          receipt,
-          passage: input.passage,
-          candidate: input.candidate,
-          route: copy(input.route),
-          input: copy(input.request),
-          mode: copy(record.mode),
-          implementation: copy(record.implementation),
-          source: copy(input.source),
-          result: copy(record.result),
-          received: copy(record.received),
-          custody: copy(record.custody),
-          revision: revisionOf(revision),
-        }
-        return recordedBatch(execution, receipt, {
-          kind: 'record-legacy-return',
-          receipt,
-          legacyReturn,
-        })
-      }
-      case 'record-tool-association': {
-        const effect = execution.effects.find(item => item.action === input.intent.action)
-        if (effect === undefined)
-          throw new Error('session Journal defect: the Tool intent was checked before the source')
-        if (record.kind !== 'tool-return')
-          return answer(fail(invalid('source', 'not the return of this intent')))
-        const reference = resolveToolInvocationRef(record.returned.reference, execution.tenant)
-        if ('failure' in reference)
-          return answer(fail(invalid('source', 'the returned reference is malformed')))
-        if (!sameValue(record.intent, input.intent) || !sameEvidence(record.request, input.request))
-          return answer(fail(invalid('source', 'not the return of this intent')))
-        const parts = reference.ok
-        const contradicted = finishing.toolAssociations.some(known => {
-          if (known.intent.action !== input.intent.action) return false
-          if (known.association.kind === 'no-proven-reference') return false
-          const prior = resolveToolInvocationRef(known.association.reference, execution.tenant)
-          return (
-            'ok' in prior &&
-            (prior.ok.call !== parts.call || prior.ok.admission !== parts.admission)
-          )
-        })
-        if (contradicted) return answer(fail(conflict(input.operation)))
-        const custodian: ConsumerRef = {
-          owner: 'host',
-          work: execution.id,
-          position: input.intent.action,
-          purpose: 'call-custody',
-        }
-        const continuation: RecoveryContinuation = {
-          kind: 'tool-association-retain',
-          request: {
-            kind: 'parameters',
-            value: {
-              intent: copy(input.intent),
-              request: copy(input.request),
-              source: copy(input.source),
-              priorExcluded: copy(input.priorExcluded),
-            },
-          },
-          owner: 'host',
-          custodian,
-          purpose: 'reconcile',
-        }
-        const disposition: ObligationDisposition =
-          record.returned.kind === 'accepted'
-            ? {
-                kind: 'held',
-                custodian,
-                acceptance: copy(record.received),
-                retained: copy(record.custody),
-                continuation,
-              }
-            : {
-                kind: 'unknown',
-                question: {
-                  owner: 'host',
-                  key: input.intent.action,
-                  position: copy(input.source),
-                  reason: 'original-operation-unknown',
-                },
-                required: continuation,
-              }
-        const obligation: Extract<FinishObligation, { kind: 'call' }> = {
-          kind: 'call',
-          key: input.intent.action,
-          source: copy(effect.pending.fixed),
-          version: evidence,
-          position: copy(effect.pending.position),
-          disposition,
-          action: input.intent.action,
-          intent: input.intent.intent,
-          pending: copy(effect.pending),
-          started: copy(record.received),
-          outcome: null,
-          interruptions: interruptionsOf(effect, execution.controls, execution.tenant),
-          custodian,
-        }
-        const association: ToolAssociationRecord = {
-          operation: input.operation,
-          receipt,
-          intent: copy(input.intent),
-          request: copy(input.request),
-          source: copy(input.source),
-          association: copy(record.returned),
-          obligation,
-          priorExcluded: copy(input.priorExcluded),
-          revision: revisionOf(revision),
-        }
-        return recordedBatch(execution, receipt, {
-          kind: 'record-tool-association',
-          receipt,
-          association,
-        })
-      }
-      default: {
-        const _exhaustive: never = input
-        return _exhaustive
-      }
-    }
-  }
-
   const port: AgentJournal<P> = {
     capabilities: Object.freeze({ coordination: 'coordinated' as const, participants }),
-
-    open(input) {
-      const key = openKey(input)
-      const { originals, runtime } = input
-      return write('open', input, key, () => {
-        const admitted = openAdmission('open', input, key)
-        if ('answer' in admitted) return admitted.answer
-        const { authority } = admitted
-        const checkpoint = input.checkpoint
-        const bound = receiving.newBindings(
-          { id: input.execution, tenant: input.tenant, checkpoint, loop: null, effects: [] },
-          runtime.instance,
-        )
-        const facts: FactBody[] = [
-          {
-            kind: 'exec.opened',
-            definition: checkpoint.definition,
-            schema: checkpoint.schema,
-            instance: runtime.instance,
-            scope: runtime.scope,
-            coordination: 'coordinated',
-          },
-          { kind: 'exec.attached', authority, grant: runtime.grant, basis: { kind: 'open' } },
-          ...openedFacts(originals),
-          ...cursorPlaced(checkpoint, { kind: 'advancing' }),
-          ...bound.facts,
-        ]
-        const blobs: Blob[] = [...openedBlobs(originals), ...blobsOf(checkpoint), ...bound.blobs]
-        return {
-          kind: 'batch',
-          facts,
-          blobs,
-          kinds: [],
-          derive: openedIn,
-          project: (batch, view) => {
-            const execution = storeOpened(input, authority, view.revision, batch.pub, {
-              checkpoint: checkpointOf(view, state().blobs),
-              loop: null,
-            })
-            receiving.applyBindings(execution, bound)
-          },
-        }
-      })
-    },
 
     attach(input) {
       const key = semanticKey('attach', input)
       return write('attach', input, key, () => {
-        const found = owned(input, 'attach')
+        const found = ownedLoop(input, 'attach')
         if ('failure' in found) return answer(found)
         const execution = found.ok
         const original = recognizedAnswer<{ receipt: CommandReceipt; authority: Authority }>(
@@ -2468,7 +1258,7 @@ export function createJournal<P>(
     detach(input) {
       const key = semanticKey('detach', input)
       return write('detach', input, key, () => {
-        const found = owned(input, 'detach')
+        const found = ownedLoop(input, 'detach')
         if ('failure' in found) return answer(found)
         const execution = found.ok
         const original = recognizedAnswer<DurableEvidence>(state(), input, key)
@@ -2521,375 +1311,6 @@ export function createJournal<P>(
           },
         }
       })
-    },
-
-    commit(input) {
-      keep(input.checkpoint)
-      const key = semanticKey('commit', input)
-      const prepare = (): Attempt<CommandReceipt> => {
-        const found = ownedCheckpoint(input, 'commit')
-        if ('failure' in found) return answer(found)
-        const execution = found.ok
-        const allocated = input.events.find(
-          body => (body.kind as string) === 'entry' || (body.kind as string) === 'ended',
-        )
-        if (allocated !== undefined)
-          return answer(
-            fail(invalid('events', `the Journal allocates the ${allocated.kind} event body`)),
-          )
-        if (input.finish !== null && input.state.kind !== 'settling')
-          return answer(fail(invalid('finish', 'only a settling commit carries a candidate')))
-        const fact = input.replyAdmission
-        if (
-          fact !== null &&
-          (!fact.step ||
-            !fact.action ||
-            !fact.call ||
-            !fact.resultVersion ||
-            !completeEvidence(fact.source))
-        )
-          return answer(fail(invalid('replyAdmission', 'incomplete original admission')))
-        const original = recognizedAnswer<CommandReceipt>(state(), input, key)
-        if (original !== undefined) return answer(original)
-        if (!holds(execution, input.authority)) return answer(fail({ kind: 'stale-advance' }))
-        if (execution.state.kind === 'ended') return answer(fail({ kind: 'terminal' }))
-        if (input.expected !== revisionOf(execution.revision)) {
-          return answer(fail({ kind: 'changed' }))
-        }
-        const finishing = execution.finishing
-        const current = currentCandidate(finishing)
-        if (input.state.kind === 'settling' && input.finish === null && current === undefined)
-          return answer(fail(invalid('state', 'a settling commit before any candidate')))
-        if (
-          input.finish !== null &&
-          input.finish.conclusion.kind !== 'cancelled' &&
-          effectiveCancels(execution).length > 0
-        )
-          return answer(fail({ kind: 'changed' }))
-        const establishes =
-          input.finish !== null &&
-          (current === undefined ||
-            !sameContent(current, input.finish) ||
-            semanticKey('checkpoint', current.checkpoint) !==
-              semanticKey('checkpoint', input.checkpoint))
-        const route = currentRoute(finishing)
-        const proves =
-          input.state.kind === 'settling' &&
-          input.finish === null &&
-          route?.kind === 'author' &&
-          route.beforeTerminal === null &&
-          !beforeTerminalOpen(input.checkpoint)
-        const added = newEffectsOf(execution, input.effects, input.operation)
-        if (!('ok' in added)) return answer(added)
-        let admission: ModelReplyAdmission | null = null
-        if (input.replyAdmission !== null) {
-          const fact = input.replyAdmission
-          const known = knownAdmission(execution.admissions, fact)
-          if (known !== undefined && known.fact.decision !== fact.decision) {
-            return answer(fail(conflict(input.operation)))
-          }
-          if (known === undefined) admission = copy(fact)
-        }
-        const scope = admissionScope(execution.tenant, execution.id)
-        const readFailure = checkedReadPosition(state(), execution, scope, {
-          next: input.checkpoint.replyAdmissionRead,
-          counters: admissionStatistics,
-        })
-        if (readFailure !== undefined) return answer(fail(readFailure))
-        const handoffChange = handoffWrite(execution, input)
-        if ('failure' in handoffChange) return answer(handoffChange)
-        const compacted = input.caller.kind === 'context-transition' ? input.caller.value : null
-        const consumed =
-          input.caller.kind === 'processed' && input.caller.result.producer.kind === 'compaction'
-            ? input.caller
-            : compacted === null
-              ? null
-              : {
-                  result: {
-                    producer: { kind: 'compaction' as const, task: compacted.task },
-                    version: compacted.result.version,
-                    delivery: null,
-                    source: compacted.result.evidence,
-                  },
-                  consumption: compacted.consumption,
-                }
-        const held = consumed === null ? null : responsibilityOf(execution, consumed)
-        if (held !== null && !('ok' in held)) return answer(held)
-        const kept = held === null ? null : held.ok
-        const responsibility = kept?.held
-        if (compacted !== null) {
-          const task = execution.checkpoint.compaction
-          const preparation = execution.checkpoint.requestPreparation
-          const held = cell.state().receiving.materials.get(canonical(compacted.received))
-          const material = held?.value
-          if (
-            task === null ||
-            !sameValue(task.task, compacted.task) ||
-            task.consumption !== compacted.consumption ||
-            !sameValue(task.result, compacted.result) ||
-            !sameValue(task.received, compacted.received) ||
-            !sameValue(responsibility?.custody, compacted.received) ||
-            preparation?.kind !== 'needs-compaction' ||
-            preparation.id !== compacted.preparation ||
-            !sameValue(preparation.input, task.input) ||
-            !sameValue(compacted.history, task.input.source) ||
-            !sameValue(compacted.message.derivation, compactionGeneration(task.task)) ||
-            responsibility?.completion !== null
-          )
-            return answer(
-              fail(
-                invalid('caller', 'the compaction result is not the current unprocessed result'),
-              ),
-            )
-          if (
-            held?.execution !== execution.id ||
-            material?.kind !== 'compaction' ||
-            !sameValue(material.result, consumed?.result) ||
-            material.outcome.kind !== 'completed' ||
-            !sameValue(material.outcome.message, compacted.message)
-          )
-            return answer(
-              fail(invalid('caller', 'the compaction message is not the durably retained result')),
-            )
-        }
-        if (
-          consumed !== null &&
-          input.caller.kind === 'processed' &&
-          responsibility?.completion !== null &&
-          !sameValue(responsibility?.completion, input.caller.completion)
-        )
-          return answer(fail(conflict(input.operation)))
-        const refused =
-          input.caller.kind === 'none'
-            ? undefined
-            : participation<CommandReceipt>(responses, input.caller.kind)
-        if (refused !== undefined) return refused
-        const unchanged =
-          sameCheckpoint(execution.checkpoint, input.checkpoint) &&
-          semanticKey('state', execution.state) === semanticKey('state', input.state) &&
-          input.events.length === 0 &&
-          added.ok.length === 0 &&
-          !establishes &&
-          !proves &&
-          admission === null &&
-          input.caller.kind === 'none' &&
-          input.handoff === null
-        if (unchanged)
-          return {
-            kind: 'batch',
-            facts: [],
-            blobs: [],
-            kinds: [],
-            derive: receiptIn,
-            project: () => {},
-          }
-        const revision = execution.revision + 1
-        const evidence = ownEvidence(execution.id, key, revision)
-        const caller = input.caller
-        const facts: FactBody[] = []
-        const blobs: Blob[] = []
-        const completion = caller.kind === 'processed' ? caller.completion : evidence
-        if (consumed !== null) facts.push(handledFact(consumed, completion, null))
-        const view = viewOf(execution.id)
-        const taken = input.checkpoint.inputBatch
-        if (
-          taken !== null &&
-          !view.steps.some(item => item.batch.id === taken.id) &&
-          !input.events.some(body => body.kind === 'input-taken')
-        )
-          facts.push(stepBegun(input.checkpoint.step, taken))
-        const adopted = input.checkpoint.adoptedRequest ?? null
-        const adoptedBefore = execution.checkpoint.adoptedRequest ?? null
-        if (adopted !== null && canonical(adopted) !== canonical(adoptedBefore)) {
-          blobs.push(blobOf(adopted.record))
-          facts.push({
-            kind: 'request.adopted',
-            step: input.checkpoint.step,
-            attempt: modelAttempt(input.checkpoint),
-            reference: adopted.reference,
-            fixed: copy(adopted.fixed),
-            schema: copy(adopted.schema),
-            record: refOf(adopted.record),
-            coverage: input.checkpoint.adoptedContext,
-          })
-        }
-        const voidedNow = input.checkpoint.voided.slice(execution.checkpoint.voided.length)
-        const closed = voidedFacts(view, voidedNow)
-        if (closed === null)
-          return answer(fail(invalid('checkpoint.voided', 'the voided request was not adopted')))
-        facts.push(...closed)
-        const { step } = input.checkpoint
-        const brought = eventFacts(execution, input.events, {
-          step,
-          evidence,
-          taken: () => step,
-          publishes: admission === null,
-        })
-        facts.push(...brought.facts, ...intendedFacts(added.ok, step))
-        blobs.push(...brought.blobs)
-        const admitted =
-          admission === null
-            ? null
-            : admit(scope, execution.admissionLedger, admission, revision, evidence)
-        if (admitted !== null) {
-          if (admitted.record.basis === null)
-            throw new TypeError('a new reply admission has no prefix basis')
-          const reply = input.events.find(body => body.kind === 'message')
-          if (reply?.kind === 'message') blobs.push(blobOf(reply.message))
-          facts.push({
-            kind: 'reply.judged',
-            sequence: execution.admissionLedger.projection.sequence + 1,
-            fact: copy(admitted.record.fact),
-            basis: admitted.record.basis,
-            publication: evidence,
-            message: reply?.kind === 'message' ? refOf(reply.message) : null,
-            source: reply?.kind === 'message' ? copy(reply.source) : null,
-            history: input.handoff?.kind === 'resolve' ? copy(input.handoff.outcome.record) : null,
-          })
-        }
-        const handoff = input.handoff
-        if (handoff?.kind === 'prepare') {
-          blobs.push(blobOf(handoff.request))
-          facts.push({
-            kind: 'handoff.prepared',
-            handoff: copy(handoff.request.reference),
-            step: handoff.request.position.step,
-            request: refOf(handoff.request),
-            prepared: evidence,
-          })
-        } else if (handoff?.kind === 'resolve' && handoff.outcome.request.kind === 'execution') {
-          blobs.push(blobOf(handoff.outcome))
-          facts.push({
-            kind: 'handoff.resolved',
-            handoff: copy(handoff.outcome.request.reference),
-            resolution: 'recorded',
-            outcome: refOf(handoff.outcome),
-            history: handoff.outcome.decision.kind === 'prepared' ? evidence : null,
-          })
-        } else if (handoff?.kind === 'retire' && handoff.excluded.request.kind === 'execution') {
-          blobs.push(blobOf(handoff.excluded))
-          facts.push({
-            kind: 'handoff.retired',
-            handoff: copy(handoff.excluded.request.reference),
-            reason: copy(handoff.reason),
-            excluded: refOf(handoff.excluded),
-          })
-        }
-        const routeRecord = journalEvidence(
-          `${cell.namespace}/${execution.id}/route/${input.operation}`,
-          revision,
-        )
-        const established =
-          establishes && input.finish !== null
-            ? (() => {
-                const candidate: FinishCandidate = {
-                  candidate: input.operation,
-                  ...copy(input.finish),
-                  checkpoint: copy(input.checkpoint),
-                }
-                const authorRoute: FinishRoute = {
-                  kind: 'author',
-                  record: routeRecord,
-                  candidate: input.operation,
-                  policy: copy(input.checkpoint.definition),
-                  plan: [],
-                  beforeTerminal: null,
-                }
-                const supersession = supersessionOf(
-                  finishing,
-                  candidate.candidate,
-                  authorRoute,
-                  revision,
-                )
-                const built = candidateFact(
-                  candidate,
-                  authorRoute,
-                  supersession?.from ?? null,
-                  input.state,
-                )
-                facts.push(built.fact)
-                blobs.push(...built.blobs)
-                return { candidate: candidate.candidate, supersession }
-              })()
-            : null
-        if (proves && route?.kind === 'author')
-          facts.push({ kind: 'finish.proved', route: copy(route.record), beforeTerminal: evidence })
-        const moved = cursorMoved(view, input.checkpoint, input.state)
-        if (moved !== null) {
-          blobs.push(...blobsOf(input.checkpoint))
-          facts.push(moved, ...holdsMoved(view, input.checkpoint))
-        }
-        const bound = receiving.newBindings(
-          {
-            ...execution,
-            checkpoint: input.checkpoint,
-            effects: openEffectsAt(execution, stateOf(execution), input.checkpoint),
-          },
-          input.authority.instance,
-        )
-        facts.push(...bound.facts)
-        blobs.push(...bound.blobs)
-        return {
-          kind: 'batch',
-          facts,
-          blobs,
-          kinds:
-            caller.kind === 'none' ||
-            ((caller.kind === 'custody' || caller.kind === 'processed') &&
-              caller.result.producer.kind === 'compaction')
-              ? []
-              : [caller.kind],
-          derive: receiptIn,
-          project: (_batch, folded) => {
-            if (folded.revision !== revision)
-              throw new TypeError('the commit batch reached another revision than it judged')
-            handoffChange.ok(revision, evidence)
-            const checkpoint = checkpointOf(folded, state().blobs)
-            if (!sameCheckpoint(checkpoint, input.checkpoint))
-              throw new TypeError('the folded facts name another checkpoint than the commit')
-            execution.checkpoint = checkpoint
-            if (consumed !== null && kept !== null)
-              completeResponsibility(execution, consumed, kept, completion, revision)
-            receiving.applyBindings(execution, bound)
-            execution.state = copy(input.state)
-            for (const effect of input.effects) {
-              if (!execution.effects.some(existing => existing.action === effect.action)) {
-                execution.effects.push(copy(effect))
-                finishing.effectOperations.set(effect.action, input.operation)
-              }
-            }
-            if (established !== null) {
-              const view = folded.finish.candidates.find(
-                item => item.candidate === established.candidate,
-              )
-              if (view === undefined) throw new TypeError('the established candidate did not fold')
-              applyCandidate(
-                finishing,
-                candidateOfView(view, state().blobs),
-                routeOfView(view, state().blobs),
-                established.supersession,
-              )
-            }
-            if (proves && route?.kind === 'author')
-              finishing.routes[finishing.routes.indexOf(route)] = {
-                ...route,
-                beforeTerminal: evidence,
-              }
-            if (admitted !== null) {
-              execution.admissions = [...execution.admissions, admitted.record]
-              execution.admissionLedger = admitted.ledger
-            }
-            admissionStatistics.checkpointWrites += 1
-            execution.revision = revision
-            appendEvents(execution, input.events, evidence)
-          },
-        }
-      }
-      const beforeRecognition = (): Failure | undefined =>
-        input.caller.kind !== 'none' && !participants.has(input.caller.kind)
-          ? { kind: 'unsupported' }
-          : undefined
-      return write('commit', input, key, prepare, beforeRecognition)
     },
 
     submit(input) {
@@ -2997,7 +1418,7 @@ export function createJournal<P>(
         const original = recognizedAnswer<CommandReceipt>(state(), input, key)
         if (original !== undefined) return answer(original)
         if (execution.state.kind === 'ended') return answer(fail({ kind: 'terminal' }))
-        const target = controlTarget(input.command, pendingCalls(execution), execution.tenant)
+        const target = causedTarget(input.command, execution)
         if ('failure' in target) return answer(target)
         const evidence = ownEvidence(execution.id, key, execution.revision + 1)
         const record: ControlRecord = {
@@ -3052,7 +1473,7 @@ export function createJournal<P>(
           )
         return {
           kind: 'batch',
-          facts: acknowledgedFacts(viewOf(execution.id).finish.obligations, through),
+          facts: [{ kind: 'ack.through', sequence: through }],
           blobs: [],
           kinds: [],
           derive: receiptIn,
@@ -3309,410 +1730,10 @@ export function createJournal<P>(
       )
     },
 
-    recordHandoff(input) {
-      const key = semanticKey('recordHandoff', input)
-      const request =
-        input.original.kind === 'recorded' ? input.original.outcome.request : input.original.request
-      const reference = request.reference
-      const validated = (execution: Execution, need: boolean) => {
-        const basis = custodyBasis(state(), execution, reference, need)
-        const chain = custodyOf(execution, reference, basis.groups)
-        return { record: basis.record, checked: validatedCustody(basis, input, request, chain) }
-      }
-      const prepare = (): Attempt<CommandReceipt> => {
-        const found = owned(input, 'recordHandoff')
-        if ('failure' in found) return answer(found)
-        const execution = found.ok
-        const original = recognizedAnswer<CommandReceipt>(state(), input, key)
-        if (original !== undefined) return answer(original)
-        const at = operationKey(input.tenant, input.execution, input.operation)
-        const fixed = at === undefined ? undefined : state().operations.get(at)
-        if (fixed?.kind === 'excluded')
-          return answer(fail(invalid('operation', 'operation-permanently-excluded')))
-        const { record, checked } = validated(execution, true)
-        if ('failure' in checked) return answer(checked)
-        if (record === undefined) throw new Error('recordHandoff: the validated record is missing')
-        execution.custodyAttempts.set(input.operation, checked.ok)
-        const custody = input.custody
-        const facts: FactBody[] = []
-        if (custody !== null && !viewOf(execution.id).excluded.has(custody.predecessor.operation)) {
-          const prior = custody.priorExcluded.at(-1)
-          facts.push({
-            kind: 'op.excluded',
-            operation: custody.predecessor.operation,
-            reason: 'handoff',
-            evidence: copy(custody.predecessor.request),
-            predecessor: prior === undefined ? null : prior.predecessor,
-          })
-        }
-        facts.push({
-          kind: 'handoff.recorded',
-          handoff: copy(reference),
-          resolution: input.original.kind,
-          outcome: refOf(input.original),
-          predecessor: custody === null ? null : custody.predecessor.operation,
-          custody: custody === null ? null : refOf(custody),
-        })
-        return {
-          kind: 'batch',
-          facts,
-          blobs:
-            custody === null ? [blobOf(input.original)] : [blobOf(input.original), blobOf(custody)],
-          kinds: [],
-          derive: receiptIn,
-          project: (_batch, view) => {
-            if (record.resolution === null) record.resolution = copy(input.original)
-            if (execution.state.kind === 'ended' && record.history.kind === 'pending')
-              record.history = { kind: 'retained', disposition: execution.state.disposition }
-            execution.revision = view.revision
-          },
-        }
-      }
-      const dropped = () => {
-        const found = owned(input, 'recordHandoff')
-        if ('failure' in found) return
-        const execution = found.ok
-        if (execution.custodyAttempts.has(input.operation)) return
-        const { checked } = validated(execution, false)
-        if (!('failure' in checked)) execution.custodyAttempts.set(input.operation, checked.ok)
-      }
-      return write('recordHandoff', input, key, prepare, undefined, dropped)
-    },
-
-    prepareFinish(input) {
-      const key = semanticKey('prepareFinish', input)
-      type Issued = Readonly<{ receipt: CommandReceipt; obligations: DurableEvidence }>
-      return write(
-        'prepareFinish',
-        input,
-        key,
-        () => {
-          const found = ownedCheckpoint(input, 'prepareFinish')
-          if ('failure' in found) return answer(found)
-          const execution = found.ok
-          const original = recognizedAnswer<Issued>(state(), input, key)
-          if (original !== undefined) return answer(original)
-          const authorization = input.authorization
-          if (authorization.kind === 'advancement' && !holds(execution, authorization.authority))
-            return answer(fail({ kind: 'stale-advance' }))
-          if (execution.state.kind === 'ended') return answer(fail({ kind: 'terminal' }))
-          if (authorization.kind === 'cancel') {
-            const checked = cancelCheck(execution, authorization, 'prepareFinish')
-            if (checked.kind === 'failure') return answer(fail(checked.failure))
-          }
-          const finishing = execution.finishing
-          const candidate = candidateOf(finishing, input.candidate)
-          if (
-            candidate !== undefined &&
-            (candidate.conclusion.kind === 'cancelled') !== (authorization.kind === 'cancel')
-          )
-            return answer(fail(denied('prepareFinish')))
-          if (authorization.kind === 'advancement' && effectiveCancels(execution).length > 0)
-            return answer(fail({ kind: 'changed' }))
-          if (execution.state.kind !== 'settling') return answer(fail({ kind: 'changed' }))
-          if (input.expected !== revisionOf(execution.revision))
-            return answer(fail({ kind: 'changed' }))
-          if (candidate === undefined)
-            return answer(fail(invalid('candidate', 'not a candidate of this execution')))
-          if (candidate.candidate !== finishing.current) return answer(fail({ kind: 'changed' }))
-          const planned = plannedReceipt(execution, input.operation, key)
-          const evidence = planned.evidence
-          const built = obligationsOf(execution, candidate, input.operation)
-          const ordinal = listsIssued(finishing, candidate.candidate) + 1
-          const issued = issueFacts(
-            candidate.candidate,
-            ordinal,
-            built.items,
-            built.coverage,
-            evidence,
-            viewOf(execution.id).finish.obligations,
-            `${cell.namespace}/${execution.id}`,
-            execution.revision,
-            obligation => sourceOpen(obligation, viewOf(execution.id)),
-            ids => closedObligations(state(), execution.id, ids),
-          )
-          return {
-            kind: 'batch',
-            facts: issued.facts,
-            blobs: issued.blobs,
-            kinds: [],
-            derive: derived => {
-              if (derived.kind !== 'obligations')
-                throw new TypeError('a prepareFinish answers its obligations')
-              return { receipt: plannedOf(derived, planned), obligations: derived.obligations }
-            },
-            project: (_batch, view) => {
-              const folded = view.finish.lists.get(listKey(candidate.candidate, ordinal))
-              if (folded === undefined) throw new TypeError('the issued list did not fold')
-              const list = listOfView(
-                folded,
-                candidate,
-                candidateCheckpoint(execution.id, candidate.candidate, view.revision),
-                state().blobs,
-              )
-              if (!sameValue(list.items, built.items) || !sameValue(list.coverage, built.coverage))
-                throw new TypeError('the issued list read back from its facts is another list')
-              finishing.issued.set(list.evidence.record, list)
-              finishing.obligations = list.evidence.record
-              execution.revision = view.revision
-            },
-          }
-        },
-        () => settleRefusal(input),
-      )
-    },
-
-    tryFinish(input) {
-      const key = semanticKey('tryFinish', input)
-      return write(
-        'tryFinish',
-        input,
-        key,
-        () => {
-          const found = ownedCheckpoint(input, 'tryFinish')
-          if ('failure' in found) return answer(found)
-          const execution = found.ok
-          const original = recognizedAnswer<FinishResult>(state(), input, key)
-          if (original !== undefined) return answer(original)
-          const changed = answer<FinishResult>(
-            succeed({ kind: 'changed', revision: revisionOf(execution.revision) }),
-          )
-          const authorization = input.authorization
-          if (authorization.kind === 'advancement' && !holds(execution, authorization.authority))
-            return answer(fail({ kind: 'stale-advance' }))
-          if (execution.state.kind === 'ended') return answer(fail({ kind: 'terminal' }))
-          const finishing = execution.finishing
-          if (authorization.kind === 'cancel') {
-            const checked = cancelCheck(execution, authorization, 'tryFinish')
-            if (checked.kind === 'failure') return answer(fail(checked.failure))
-            const route = currentRoute(finishing)
-            if (route?.kind === 'cancellation' && route.control !== authorization.control)
-              return answer(
-                fail(invalid('authorization.control', 'not the control of the current route')),
-              )
-          }
-          const candidate = currentCandidate(finishing)
-          if (
-            candidate !== undefined &&
-            (candidate.conclusion.kind === 'cancelled') !== (authorization.kind === 'cancel')
-          )
-            return answer(fail(denied('tryFinish')))
-          if (authorization.kind === 'advancement' && effectiveCancels(execution).length > 0)
-            return changed
-          const intent = intentOf(finishing)
-          if (
-            candidate === undefined ||
-            intent === undefined ||
-            execution.state.kind !== 'settling'
-          )
-            return changed
-          if (input.expected !== revisionOf(execution.revision)) return changed
-          const given = input.intent.obligations
-          if (given === null)
-            return answer(fail(invalid('intent.obligations', 'the obligations are not issued')))
-          const list = finishing.issued.get(given.record)
-          if (list === undefined || !sameEvidence(list.evidence, given))
-            return answer(fail(invalid('intent.obligations', 'not a list this Journal issued')))
-          if (list.candidate !== candidate.candidate)
-            return answer(fail(invalid('intent.obligations', 'the list of another candidate')))
-          if (semanticKey('finish-intent', intent) !== semanticKey('finish-intent', input.intent))
-            return changed
-          const closure = obligationsOf(execution, candidate, input.operation).items
-          if (projectionOf(closure) !== projectionOf(list.items)) return changed
-          const boundary = ranges.watermarkRange(execution, candidate.inputWatermark.record)
-          if (boundary === undefined || boundary.to < execution.inputs.length) return changed
-          const check = blockedReason(execution, candidate, closure, list.items)
-          if (check.kind === 'changed') return changed
-          if (check.kind === 'blocked') return answer(succeed(copy(check.value)))
-          if (check.kind === 'unknown') return answer(fail(damaged(check.diagnostic)))
-          const receipt = plannedReceipt(execution, input.operation, key)
-          const participation = cell.participate(input, 'tryFinish', receipt, null)
-          if (participation !== undefined) {
-            return participation.kind === 'changed' ? changed : answer(fail(participation))
-          }
-          return {
-            kind: 'batch',
-            facts: [
-              {
-                kind: 'finish.ended',
-                candidate: candidate.candidate,
-                conclusion: candidate.conclusion,
-                disposition: receipt.evidence,
-              },
-            ],
-            blobs: [],
-            kinds: [],
-            derive: derived => {
-              if (derived.kind !== 'ended') throw new TypeError('a tryFinish answers its end')
-              return { kind: 'ended', receipt: plannedOf(derived, receipt) }
-            },
-            project: (_batch, view) => {
-              const ended = view.finish.ended
-              if (ended === null) throw new TypeError('the end did not fold')
-              const disposition = ended.disposition
-              execution.state = {
-                kind: 'ended',
-                conclusion: copy(ended.conclusion),
-                disposition,
-              }
-              execution.observations = execution.checkpoint.passages
-                .filter(passage => passage.position === 'after_terminal')
-                .map(passage => ({
-                  terminal: disposition,
-                  passage: passage.id,
-                  implementation: copy(passage.implementation),
-                  observed: null,
-                }))
-              for (const record of execution.handoffs) {
-                if (record.history.kind === 'pending')
-                  record.history = { kind: 'retained', disposition }
-              }
-              execution.revision = view.revision
-              appendEvents(
-                execution,
-                [{ kind: 'ended', conclusion: copy(ended.conclusion), disposition }],
-                disposition,
-              )
-            },
-          }
-        },
-        () => settleRefusal(input),
-      )
-    },
-
-    commitSettlement(input) {
-      const key = semanticKey('commitSettlement', input)
-      const keeping = settlementKeeping(() => ({
-        records: state().executions.get(executionKey(input.tenant, input.execution))?.finishing,
-        view: viewOf(input.execution),
-        blobs: state().blobs,
-      }))
-      const prepare = (): Attempt<SettlementResult> => {
-        const found = ownedCheckpoint(input, 'commitSettlement')
-        if ('failure' in found) return answer(found)
-        const execution = found.ok
-        const original = recognizedAnswer(state(), input, key, keeping)
-        if (original !== undefined) return answer(original)
-        switch (input.kind) {
-          case 'establish-cancellation':
-          case 'migrate-cancellation':
-          case 'judge-cancellation':
-            return settleCandidate(execution, input, key)
-          case 'record-card-reconciliation':
-          case 'record-legacy-return':
-          case 'record-tool-association':
-            return settleCustody(execution, input, key)
-          default: {
-            const _exhaustive: never = input
-            return _exhaustive
-          }
-        }
-      }
-      return write('commitSettlement', input, key, prepare, undefined, undefined, keeping)
-    },
-
-    recordTerminalObservation(input) {
-      const key = semanticKey('recordTerminalObservation', input)
-      const prepare = (): Attempt<CommandReceipt> => {
-        const found = ownedCheckpoint(input, 'recordTerminalObservation')
-        if ('failure' in found) return answer(found)
-        const execution = found.ok
-        const original = recognizedAnswer<CommandReceipt>(state(), input, key)
-        if (original !== undefined) return answer(original)
-        const index = execution.observations.findIndex(item => item.passage === input.passage)
-        const item = execution.observations[index]
-        if (item === undefined) {
-          return answer(fail(invalid('passage', 'not a pending post-terminal observation')))
-        }
-        if (
-          !sameEvidence(item.terminal, input.terminal) ||
-          semanticKey('adoption', item.implementation) !==
-            semanticKey('adoption', input.implementation)
-        ) {
-          return answer(fail(conflict(input.operation)))
-        }
-        if (item.observed !== null) {
-          if (!sameEvidence(item.observed, input.observed))
-            return answer(fail(conflict(input.operation)))
-          const first = execution.observed.get(input.passage)
-          if (first !== undefined)
-            return recognitionBatch(stampOfReceipt(first), Number(first.revision), 'applied')
-        }
-        const planned = plannedReceipt(execution, input.operation, key)
-        const observed = input.observed
-        return {
-          kind: 'batch',
-          facts: [
-            {
-              kind: 'observation.recorded',
-              terminal: item.terminal,
-              passage: item.passage,
-              implementation: item.implementation,
-              observed,
-            },
-          ],
-          blobs: [],
-          kinds: [],
-          derive: derived => plannedOf(derived, planned),
-          project: (batch, view) => {
-            const fact = view.observations.find(entry => entry.pub === batch.pub)
-            if (fact === undefined) throw new TypeError('the observation did not fold')
-            execution.observations[index] = { ...item, observed: copy(fact.observed) }
-            execution.observed.set(input.passage, planned)
-            execution.revision = view.revision
-          },
-        }
-      }
-      const beforeRecognition = (): Failure | undefined =>
-        options.observer !== undefined &&
-        !options.observer({
-          principal: input.principal,
-          tenant: input.tenant,
-          execution: input.execution,
-        })
-          ? denied('recordTerminalObservation')
-          : undefined
-      return write('recordTerminalObservation', input, key, prepare, beforeRecognition)
-    },
-
-    async readCancellationInstallation(input) {
-      const fault = readFault('load')
-      if (fault !== undefined) return fault
-      const found = owned(input, 'load')
-      if ('failure' in found) return found
-      return options.cancellation === undefined
-        ? fail(damaged('no cancellation policy is installed on this binding'))
-        : succeed(copy(options.cancellation.installation.record))
-    },
-
-    async load(input) {
-      const fault = readFault('load')
-      if (fault !== undefined) return fault
-      const found = ownedCheckpoint(input, 'load')
-      if ('failure' in found) return found
-      admissionStatistics.loads += 1
-      return snapshotOf(found.ok)
-    },
-
     async inputAcceptance(input) {
       const found = owned(input, 'inputAcceptance')
       if ('failure' in found) return found
       return succeed(copy(inputAcceptanceOf(state(), found.ok, viewOf(found.ok.id), input.input)))
-    },
-
-    async readFinish(input) {
-      const fault = readFault('readFinish')
-      if (fault !== undefined) return fault
-      const found = owned(input, 'readFinish')
-      if ('failure' in found) return found
-      const execution = found.ok
-      if (execution.loop !== null) return loops.intent(execution)
-      if (execution.state.kind !== 'settling' && execution.state.kind !== 'ended')
-        return succeed(null)
-      const intent = intentOf(execution.finishing)
-      if (intent === undefined)
-        return fail(damaged(`a ${execution.state.kind} execution without a finish candidate`))
-      return succeed(copy(intent))
     },
 
     async inputs(input) {
@@ -3721,21 +1742,14 @@ export function createJournal<P>(
       const found = owned(input, 'inputs')
       if ('failure' in found) return found
       const execution = found.ok
-      const range = ranges.watermarkRange(execution, input.watermark.record)
-      if (
-        range === undefined ||
-        !sameEvidence(
-          input.watermark,
-          journalEvidence(
-            `${cell.namespace}/${execution.id}/inputs/${range.from}-${range.to}`,
-            range.to,
-          ),
-        )
-      )
-        return fail(invalid('watermark', 'not a watermark of this execution'))
+      const range = ranges.takeRange(execution, input.watermark, input.most)
+      if (typeof range === 'string')
+        return fail(invalid(range, `not a ${range === 'most' ? 'count' : 'watermark'} it can take`))
+      const taken = execution.inputs.slice(range.from, range.to)
+      const provenance = await options.sessionReads.provenance(taken)
+      if ('failure' in provenance) return provenance
       const id = batchIdOf(execution.id, range.from, range.to)
       ranges.minted(execution, id, range)
-      const taken = execution.inputs.slice(range.from, range.to)
       return succeed({
         batch: {
           id,
@@ -3743,27 +1757,15 @@ export function createJournal<P>(
           ordered: taken.map(accepted => accepted.id),
         },
         messages: copy(taken.map(accepted => accepted.content)),
+        provenance: copy(provenance.ok),
       })
     },
 
-    async readReplyAdmissions(input): Promise<Outcome<ReplyAdmissionPage, Failure>> {
-      const fault = readFault('readReplyAdmissions')
-      if (fault !== undefined) return fault
-      const found = owned(input, 'readReplyAdmissions')
+    async reach({ sources, ...input }) {
+      const found = owned(input, 'reach')
       if ('failure' in found) return found
-      const execution = found.ok
-      return readingAdmissions(state(), execution, rows =>
-        readAdmissionPage(
-          admissionScope(execution.tenant, execution.id),
-          rows,
-          execution.admissionLedger,
-          input,
-          pageLimits,
-          execution.revision,
-          'readReplyAdmissions',
-          admissionStatistics,
-        ),
-      )
+      const { id, entries } = found.ok
+      return options.sessionReads.reach({ execution: id, sources, entries })
     },
 
     async query(input) {
@@ -3870,14 +1872,6 @@ export function createJournal<P>(
     },
     ...(options.custodian === undefined ? {} : { custodian: options.custodian }),
   })
-  function outputOf(execution: Execution): ExecutionSnapshot['output'] {
-    const emitted = execution.events.length
-    return {
-      emittedThrough: emitted === 0 ? null : String(emitted),
-      acknowledgedThrough: execution.acknowledged === 0 ? null : String(execution.acknowledged),
-    }
-  }
-
   async function status(
     input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
   ): Reply<ExecutionStatus> {
@@ -3893,7 +1887,7 @@ export function createJournal<P>(
     admit: (input, key) => openAdmission('openLoop', input, key),
     derive: openedIn,
     store: (input, authority, revision, serial, loop) =>
-      storeOpened(input, authority, revision, serial, { checkpoint: null, loop }),
+      storeOpened(input, authority, revision, serial, { loop }),
     owned: ownedLoop,
     recognized: (input, key) => recognizedAnswer(state(), input, key),
     holds,
@@ -3902,14 +1896,15 @@ export function createJournal<P>(
     plannedReceipt,
     appendEvents,
     watermarkOf: execution => ranges.watermarkOf(execution),
+    admissionScope: execution => admissionScope(execution.tenant, execution.id),
     standingOf: execution => ({
       history: journalEvidence(`${cell.namespace}/${execution.id}/history`, execution.revision),
       executionAttachment: activeAttachment(execution)?.authority ?? null,
     }),
     participation: kind => participation(responses, kind),
     participates: kind => participants.has(kind),
-    newBindings: receiving.newBindings,
-    applyBindings: receiving.applyBindings,
+    receiving,
+    retained: received => cell.state().receiving.materials.get(canonical(received)),
     viewOf,
     damaged,
   })
@@ -4001,46 +1996,6 @@ export function createJournal<P>(
         return false
       })
     },
-    seedLegacyCandidate(id, candidate, tenant) {
-      return cell.mutateExecution(id, () => {
-        const matches = [...state().executions.values()].filter(
-          value => value.id === id && (tenant === undefined || tenantEquals(tenant, value.tenant)),
-        )
-        const execution = matches.length === 1 ? matches[0] : undefined
-        if (execution === undefined || execution.loop !== null || execution.state.kind === 'ended')
-          return false
-        const finishing = execution.finishing
-        const revision = execution.revision + 1
-        const legacy = (what: string): DurableEvidence =>
-          journalEvidence(`${cell.namespace}/${execution.id}/legacy/${candidate}/${what}`, revision)
-        const seeded: FinishCandidate = {
-          candidate,
-          origin: legacy('origin'),
-          conclusion: { kind: 'cancelled', cause: legacy('cause') },
-          failure: null,
-          inputWatermark: ranges.watermarkOf(execution),
-          checkpoint: copy(execution.checkpoint),
-          conditions: legacy('conditions'),
-        }
-        const route: FinishRoute = {
-          kind: 'author',
-          record: nextEvidence(execution, 'route', revision),
-          candidate,
-          policy: copy(execution.checkpoint.definition),
-          plan: [],
-          beforeTerminal: nextEvidence(execution, 'legacy-proof', revision),
-        }
-        finishing.candidates.push(seeded)
-        finishing.routes.push(route)
-        finishing.current = candidate
-        finishing.route = route.record.record
-        finishing.currentJudgment = null
-        finishing.obligations = null
-        execution.state = { kind: 'settling' }
-        execution.revision = revision
-        return true
-      })
-    },
     applyRetention(id, tenant) {
       return cell.mutateExecution(id, () => {
         const matches = [...state().executions.values()].filter(
@@ -4053,88 +2008,5 @@ export function createJournal<P>(
         return execution.retainedFrom - before
       })
     },
-    replyAdmissions: {
-      seed(id, count, tenant) {
-        return cell.mutateExecution(id, () => {
-          const execution = only(id, tenant)
-          if (
-            execution === undefined ||
-            execution.loop !== null ||
-            execution.state.kind === 'ended'
-          )
-            return false
-          const scope = admissionScope(execution.tenant, execution.id)
-          const revision = execution.revision + 1
-          const records = [...execution.admissions]
-          let ledger = execution.admissionLedger
-          for (let index = 0; index < count; index += 1) {
-            const sequence = ledger.projection.sequence + 1
-            const call = decodeModelCallId(`mcall_seed${String(sequence).padStart(12, '0')}`)
-            const action = decodeActionId(`seed-${sequence}/action`)
-            if ('failure' in call || 'failure' in action) return false
-            const fact: ModelReplyAdmission = {
-              step: execution.checkpoint.step,
-              action: action.ok,
-              call: call.ok,
-              resultVersion: 'v1',
-              decision: 'admitted',
-              source: journalEvidence(
-                `${cell.namespace}/${execution.id}/seed/${sequence}`,
-                revision,
-              ),
-            }
-            const publication = nextEvidence(execution, 'commit', revision)
-            const admitted = admit(scope, ledger, fact, revision, publication)
-            records.push(admitted.record)
-            ledger = admitted.ledger
-          }
-          execution.admissions = records
-          execution.admissionLedger = ledger
-          execution.revision = revision
-          return true
-        })
-      },
-      damage(id, damage, tenant) {
-        return cell.mutateExecution(id, () => {
-          const execution = only(id, tenant)
-          if (execution === undefined) return false
-          const next = damagedLedger(execution.admissions, execution.admissionLedger, damage)
-          if (next === undefined) return false
-          execution.admissions = next.records.filter(
-            (record): record is AdmissionRecord => record !== undefined,
-          )
-          execution.admissionLedger = next.ledger
-          return true
-        })
-      },
-      limitPages(limits) {
-        pageLimits = { ...limits }
-      },
-      statistics: () => ({ ...admissionStatistics }),
-      changeRule(id, rule, conversion, tenant) {
-        return cell.mutateExecution(id, () => {
-          const execution = only(id, tenant)
-          if (execution === undefined) return false
-          admissionRule = copy(rule)
-          if (conversion === 'none') return true
-          const projection = rebuild(
-            execution.admissions,
-            execution.admissionLedger,
-            rule,
-            admissionStatistics,
-          )
-          if (projection === undefined) return false
-          execution.admissionLedger = { ...execution.admissionLedger, projection }
-          return true
-        })
-      },
-    },
-  }
-
-  function only(id: AgentExecutionId, tenant: TenantId | undefined): Execution | undefined {
-    const matches = [...state().executions.values()].filter(
-      value => value.id === id && (tenant === undefined || tenantEquals(tenant, value.tenant)),
-    )
-    return matches.length === 1 ? matches[0] : undefined
   }
 }

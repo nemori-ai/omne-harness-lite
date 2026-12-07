@@ -5,7 +5,7 @@ import { encodeEntry } from './entries.ts'
 import type { HistoryEntry, SessionFailure } from './faces.ts'
 import type { ConsumptionId, InputId } from './identity.ts'
 import type { SessionEntriesInterpretation } from './interpretation-values.ts'
-import type { Decision, EncodedEntry } from './judgments.ts'
+import { cancelEstablished, type Decision, type EncodedEntry } from './judgments.ts'
 import { digestOf } from './operations.ts'
 import type {
   BackgroundDisposition,
@@ -14,7 +14,7 @@ import type {
   RoutedInput,
   WorkSnapshot,
 } from './values.ts'
-import { settledControls } from './call-control.ts'
+import { backgroundedControls, settledControls } from './call-control.ts'
 import { equalValue } from './session-validation.ts'
 import { namedText, stopReminderInput, stoppedText } from './stop-reminder.ts'
 import { controlSource, originOf } from './decision-support.ts'
@@ -53,6 +53,7 @@ export type BackgroundStep =
       controls: readonly ControlProgress[]
       /** The last short number given, this step's included. */
       ordinal?: number
+      calls?: readonly BackgroundCallRecord[]
     }>
   | Readonly<{ kind: 'rejected'; failure: SessionFailure }>
 
@@ -69,13 +70,43 @@ export function backgroundRecordOf(
   return (snapshot.backgroundCalls ?? []).find(item => item.consumption === consumption) ?? null
 }
 
-// Only archiving revokes the outcome (SW-I14); a stopped call's outcome comes back, waking nobody.
+export type CameOutcome = Readonly<{ result: string; awaitedBy?: string }>
+
+const NOBODY_WAITS: CameOutcome = { result: '' }
+
+function stillAwaited(snapshot: WorkSnapshot, consumption: ConsumptionId, came: CameOutcome) {
+  if (came.awaitedBy === undefined) return false
+  const processed = snapshot.consumptions.some(
+    item =>
+      item.id === consumption &&
+      item.results.some(
+        result => result.result.version === came.result && result.completion !== null,
+      ),
+  )
+  const { run } = snapshot
+  const advancing = run.kind === 'active' && run.execution.execution === came.awaitedBy
+  return processed || (advancing && !cancelEstablished(snapshot, run.run))
+}
+
 export function judgeBackgroundOutcome(
+  snapshot: WorkSnapshot,
+  consumption: ConsumptionId,
+  came: CameOutcome = NOBODY_WAITS,
+): BackgroundOutcomeJudgment {
+  const judged = eligibility(snapshot, consumption)
+  const awaited = judged.kind !== 'refused' && stillAwaited(snapshot, consumption, came)
+  return awaited ? { kind: 'kept', reason: 'awaited' } : judged
+}
+
+// Only archiving revokes the outcome (SW-I14); a stopped call's outcome comes back, waking nobody.
+function eligibility(
   snapshot: WorkSnapshot,
   consumption: ConsumptionId,
 ): BackgroundOutcomeJudgment {
   if (!(snapshot.backgroundPlaceholders ?? []).includes(consumption)) return { kind: 'refused' }
   if (snapshot.lifecycle === 'archived') return { kind: 'kept', reason: 'archived' }
+  if (snapshot.creation.once === true && snapshot.run.kind !== 'active')
+    return { kind: 'kept', reason: 'once' }
   const stop = backgroundRecordOf(snapshot, consumption)?.stop ?? null
   if (snapshot.run.kind === 'active') return { kind: 'input', destination: 'current-run', stop }
   if (snapshot.frozen !== null) return { kind: 'kept', reason: 'frozen' }
@@ -103,6 +134,9 @@ function decideBackgrounded(
     return invalid('producer', 'the call is already backgrounded')
   const ordinal = (snapshot.backgroundOrdinal ?? 0) + 1
   const { producer, label, how: source } = fact
+  const bound = snapshot.consumptions.find(item => item.id === consumption)?.binding.producer
+  const record = { consumption, producer: bound ?? producer, ordinal, label, source }
+  const reconciled = backgroundedControls(snapshot.controls, bound ?? producer)
   return {
     kind: 'entries',
     entries: [
@@ -110,11 +144,17 @@ function decideBackgrounded(
         { kind: 'call.backgrounded', consumption, producer, ordinal, label, source },
         origin,
       ),
+      ...reconciled.map(progress =>
+        encodeEntry({ kind: 'control.progress', progress, fact: null }, origin),
+      ),
     ],
     admitted: [],
     placeholders: [...placeholders, consumption],
-    controls: snapshot.controls,
+    controls: snapshot.controls.map(
+      control => reconciled.find(item => item.operation === control.operation) ?? control,
+    ),
     ordinal,
+    calls: [...(snapshot.backgroundCalls ?? []), record as BackgroundCallRecord],
   }
 }
 
@@ -147,11 +187,12 @@ function reminderInput(
   }
 }
 
-function reminderEntries(
+export function reminderEntries(
   snapshot: WorkSnapshot,
   input: Ordinary,
   source: AdmittedSource,
   origin: HistoryEntry['origin'],
+  said?: unknown,
 ): readonly EncodedEntry[] {
   const run = snapshot.run.kind === 'active' ? snapshot.run.run : null
   return [
@@ -175,13 +216,14 @@ function reminderEntries(
         run,
         origin: input.origin,
         source,
+        ...(said === undefined ? {} : { said }),
       },
       origin,
     ),
   ]
 }
 
-const noTerms = (what: string): Extract<SessionFailure, { kind: 'unavailable' }> => ({
+export const noTerms = (what: string): Extract<SessionFailure, { kind: 'unavailable' }> => ({
   kind: 'unavailable',
   owner: INTAKE_GUARD_OWNER,
   diagnostic: `the source of ${what} is not registered, or refuses Session`,
@@ -226,7 +268,7 @@ function decideOutcome(
   const bound = outcomeBinding(snapshot, fact)
   if ('kind' in bound) return bound
   const { consumption } = bound
-  const judged = judgeBackgroundOutcome(snapshot, consumption)
+  const judged = judgeBackgroundOutcome(snapshot, consumption, fact)
   if (judged.kind === 'refused') return invalid('producer', 'the call is not backgrounded')
   const placeholders = (snapshot.backgroundPlaceholders ?? []).filter(item => item !== consumption)
   const released = settledControls(snapshot.controls, fact.producer)
@@ -235,7 +277,13 @@ function decideOutcome(
   )
   const settled = (disposition: BackgroundDisposition) => [
     encodeEntry(
-      { kind: 'call.background-settled', consumption, result: fact.result, disposition },
+      {
+        kind: 'call.background-settled',
+        consumption,
+        result: fact.result,
+        ended: fact.ended,
+        disposition,
+      },
       origin,
     ),
     ...released.map(progress =>
@@ -332,9 +380,12 @@ export function applyBackgroundSettled(
           ? [{ ...item, input: entry.disposition.input }]
           : [],
     )
-  const settled = entry.disposition.kind
+  const { disposition } = entry
+  const settled = disposition.kind
+  const input = disposition.kind === 'input' ? { input: disposition.input } : {}
+  const ended = entry.ended === undefined ? {} : { ended: entry.ended }
   draft.backgroundCalls = (draft.backgroundCalls ?? []).map(item =>
-    item.consumption === entry.consumption ? { ...item, settled } : item,
+    item.consumption === entry.consumption ? { ...item, settled, ...input, ...ended } : item,
   )
   return null
 }

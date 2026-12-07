@@ -5,7 +5,7 @@ export type SessionCallRegistration =
   | Readonly<{
       kind: 'associated'
       binding: CallBinding & Readonly<{ producer: Extract<ProducerRef, { kind: 'model' }> }>
-      purpose: 'main' | 'compaction' | 'extension'
+      purpose: 'main' | 'compaction' | 'extension' | 'live'
     }>
   | Readonly<{
       kind: 'associated'
@@ -25,5 +25,7 @@ export type SessionCallRecord = Readonly<{
   registration: SessionCallRegistration
   registered: DurableEvidence
   association: DurableEvidence | null
+  /** Agent voided the call: it is out, and what comes for it later is kept under it. */
+  voided?: DurableEvidence
 }>
 export type SessionCallWait = Readonly<{ consumption: ConsumptionId; position: string }>

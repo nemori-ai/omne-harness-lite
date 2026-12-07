@@ -1,0 +1,22 @@
+import { expect, it } from 'vitest'
+
+it('the cordis entry exports the four services, their keys, the point and its helpers', async () => {
+  const cordis = (await import('@omne-harness/drb-cordis-contract/cordis')) as Record<
+    string,
+    unknown
+  >
+  expect(Object.keys(cordis).sort()).toEqual([
+    'DrbChangesService',
+    'DrbPortsService',
+    'DrbResourcesService',
+    'DrbService',
+    'RESOURCE_KIND_EXAMPLE',
+    'drbChangesKey',
+    'drbKey',
+    'drbPortsKey',
+    'drbResourcesKey',
+    'putResourceKind',
+    'resourceKindProblem',
+    'resourcesOn',
+  ])
+})

@@ -1,42 +1,44 @@
 import { completeEvidence } from './journal-values.ts'
-import type { CommandReceipt, ModelReplyAdmission, PendingCall } from '@omne-harness/agent-contract'
+import type {
+  ActionId,
+  ModelReplyAdmission,
+  PendingCall,
+  StepId,
+} from '@omne-harness/agent-contract'
 import type { CallBinding } from '@omne-harness/session-contract'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import type { CommonRoot } from './root.ts'
-import type { MemoryExecution } from './journal.ts'
-import { pendingCalls, registration } from './history.ts'
+import type { LoopExecution } from './journal.ts'
+import { loopStep, type LoopProgress } from './execution-progress.ts'
+import { registration } from './call-registration.ts'
+import { pendingCalls } from './pending.ts'
 import { canonical } from './canonical.ts'
 
-export type ModelSettlement = Readonly<{
-  receipt: CommandReceipt
-  admission: ModelReplyAdmission
-  pending: Extract<PendingCall, { kind: 'model' }>
-  binding: CallBinding
-}>
-export function captureModelSettlement(
-  root: CommonRoot,
-  execution: MemoryExecution,
-  receipt: CommandReceipt,
-  admission: ModelReplyAdmission | null,
-): readonly ModelSettlement[] {
-  if (!admission || !admission.resultVersion || !completeEvidence(admission.source)) return []
-  if (!execution.admissions.some(item => item && canonical(item.fact) === canonical(admission)))
-    return []
-  const candidates = pendingCalls(execution)
-    .filter(
-      (pending): pending is Extract<PendingCall, { kind: 'model' }> =>
-        pending.kind === 'model' && pending.action === admission.action,
-    )
-    .filter(pending => {
-      const value = resolveModelInvocationRef(pending.reference, execution.tenant)
-      return 'ok' in value && value.ok.call === admission.call
-    })
-  const unique = new Map(candidates.map(pending => [canonical(pending), pending]))
-  if (unique.size !== 1) return []
-  const pending = unique.values().next().value
-  if (!pending) return []
-  if (root.agent.effectSteps.get(`${execution.id}\0${pending.action}`) !== admission.step) return []
-  const stored =
+/** A model call the record settled for Session's control: its reply admitted or rejected. */
+export type ModelSettlement = Readonly<{ revision: number; binding: CallBinding }>
+
+type ModelPending = Extract<PendingCall, { kind: 'model' }>
+
+// The step the loop stood in once the commit that issued this model action had landed.
+function issuedStep({ entries, revisions }: LoopProgress, action: ActionId): StepId | null {
+  const at = entries.findIndex(
+    entry =>
+      entry.kind === 'issued' && entry.target.kind === 'model' && entry.target.action === action,
+  )
+  if (at < 0) return null
+  let step = loopStep(0)
+  entries.forEach((entry, index) => {
+    if (entry.kind === 'taken' && revisions[index]! <= revisions[at]!) step = loopStep(entry.call)
+  })
+  return step
+}
+
+function received(
+  execution: LoopExecution,
+  pending: ModelPending,
+  admission: ModelReplyAdmission,
+): boolean {
+  return (
     execution.results.some(
       item =>
         item.consumption === pending.consumption &&
@@ -54,15 +56,40 @@ export function captureModelSettlement(
         item.delivery.key.reference === pending.reference &&
         item.delivery.key.result === admission.resultVersion,
     )
-  if (!stored) return []
-  const value = registration(root, execution, pending)
-  if (value.kind !== 'associated') return []
-  const fragment = { receipt, admission, pending, binding: value.binding }
-  return (root.agent.modelSettlements.get(execution.id) ?? []).some(
-    item =>
-      canonical(item.admission) === canonical(admission) &&
-      canonical(item.binding) === canonical(value.binding),
   )
-    ? []
-    : [structuredClone(fragment)]
+}
+
+// The one model call this admission judged, when the record holds its result and its registration is associated.
+function bindingOf(
+  root: CommonRoot,
+  execution: LoopExecution,
+  admission: ModelReplyAdmission,
+): CallBinding | null {
+  if (!admission.resultVersion || !completeEvidence(admission.source)) return null
+  const candidates = pendingCalls(execution).filter((pending): pending is ModelPending => {
+    if (pending.kind !== 'model' || pending.action !== admission.action) return false
+    const value = resolveModelInvocationRef(pending.reference, execution.tenant)
+    return 'ok' in value && value.ok.call === admission.call
+  })
+  const unique = new Map(candidates.map(pending => [canonical(pending), pending]))
+  const pending = unique.size === 1 ? unique.values().next().value : undefined
+  if (pending === undefined) return null
+  if (issuedStep(execution.loop, pending.action) !== admission.step) return null
+  if (!received(execution, pending, admission)) return null
+  const value = registration(root, execution, pending)
+  return value.kind === 'associated' ? value.binding : null
+}
+
+/** The settlements the reply admissions hold through a revision, each at the revision of the commit that admitted it. */
+export function modelSettlements(
+  root: CommonRoot,
+  execution: LoopExecution,
+  through: number,
+): readonly ModelSettlement[] {
+  return execution.admissions.flatMap(record => {
+    if (record === undefined || !record.present) return []
+    const revision = Number(record.publication.revision)
+    const binding = revision > through ? null : bindingOf(root, execution, record.fact)
+    return binding === null ? [] : [{ revision, binding }]
+  })
 }

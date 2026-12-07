@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Plugin } from '@deepseek-ai/cordis'
 import type { ReactNode } from 'react'
 import { needProtocol } from '@omne-harness/shell-contract'
@@ -14,9 +14,9 @@ import {
 } from '@omne-harness/assets-ui/cordis'
 import { serverPointsContract } from '@omne-harness/client-assembly'
 import { createMcpUiModule } from '@omne-harness/mcp-ui/cordis'
-import { ITEM_FAILED_TEXT } from '../src/page/shell/item.tsx'
+import { ITEM_FAILED_TEXT, pageFailedText } from '../src/page/shell/item.tsx'
 import { NO_LOGIN_TEXT } from '../src/page/shell/shell.tsx'
-import { RECONNECTING_TEXT } from '../src/page/shell/sidebar.tsx'
+import { GIVEN_UP_TEXT, RECONNECTING_TEXT } from '../src/page/shell/sidebar.tsx'
 import { LOGOUT_UNKNOWN_TEXT } from '../src/page/shell/state.ts'
 import { fakeGate, fakeSidebar } from './support/fake-modules.tsx'
 import {
@@ -86,7 +86,7 @@ describe('外壳：登录之外', () => {
     expect(screen.getByText('正在连接服务……')).toBeTruthy()
     expect(screen.queryByText(NO_LOGIN_TEXT)).toBeNull()
     act(() => t.connectivity.set('connected'))
-    expect(screen.getByText(NO_LOGIN_TEXT)).toBeTruthy()
+    expect(screen.getByText(NO_LOGIN_TEXT).closest('.empty-state')).not.toBeNull()
   })
 
   it('正在退出时只显示「正在退出」', async () => {
@@ -158,9 +158,9 @@ describe('外壳：没起来的', () => {
 
   it('底停掉了一份 plugin：写明是哪一份、为什么停、怎样放开；放开了这句话就走', async () => {
     const t = await setup({ login: 'signed-in' })
-    act(() => t.root.shell.markStart('plugin:fancy@0123456789abcdef', 'held'))
+    act(() => t.root.shell.markStart('plugin:fancy@0123456789abcdef', 'held', '皮肤「fancy」'))
     expect(screen.getByRole('alert').textContent).toBe(
-      'plugin:fancy@0123456789abcdef 连着两次让应用起不来，已经停掉。换一版，或者不再装它，就放开。',
+      '皮肤「fancy」 连着两次让应用起不来，已经停掉。换一版，或者禁用再启用，就再试一次。',
     )
     act(() => t.root.shell.markStart('plugin:fancy@0123456789abcdef', 'gone'))
     expect(screen.queryByRole('alert')).toBeNull()
@@ -169,7 +169,7 @@ describe('外壳：没起来的', () => {
 
 describe('外壳：连接', () => {
   it.each(['signed-out', 'signed-in'] as const)(
-    '%s 时连接断开：一行中性的字写原因、说正在重连，带活动标记；连上了这行就走',
+    '%s 时连接断开：一行中性的字写原因、说正在重连，带活动标记，登录后写在家那一行留着的地方；连上了这行就走',
     async login => {
       const t = await setup({ login })
       expect(screen.queryByRole('status', { name: RECONNECTING_TEXT })).toBeNull()
@@ -179,7 +179,7 @@ describe('外壳：连接', () => {
       expect(line.querySelector('[data-loading-indicator]')).not.toBeNull()
       expect(screen.queryByRole('alert')).toBeNull()
       if (login === 'signed-in')
-        expect(document.querySelector('.shell-sidebar')?.contains(line)).toBe(true)
+        expect(line.parentElement?.classList.contains('shell-brand-row')).toBe(true)
       else
         expect(
           document.querySelector('.shell-outside')?.firstElementChild?.nextElementSibling,
@@ -190,12 +190,30 @@ describe('外壳：连接', () => {
   )
 
   it.each(['signed-out', 'signed-in'] as const)(
-    '%s 时转发层少了页面要用的协议：主区上方写应用的版本旧了、需要重启，列出少的那几样；不少时不写',
+    '%s 时应用不再重试：同一处一句静止的话，说连不上、不再自动重试、怎样再试，不说正在重连；再试时回到正在重连',
+    async login => {
+      const t = await setup({ login })
+      act(() => t.connectivity.set('disconnected'))
+      act(() => t.connectivity.set('given-up'))
+      const line = screen.getByRole('status', { name: GIVEN_UP_TEXT })
+      expect(line.textContent).toBe('连不上服务了，不再自动重试。选「再试一次」')
+      expect(line.querySelector('[data-loading-indicator]')).toBeNull()
+      expect(document.body.textContent).not.toContain('正在重连')
+      if (login === 'signed-in')
+        expect(line.parentElement?.classList.contains('shell-brand-row')).toBe(true)
+      act(() => t.connectivity.set('disconnected'))
+      expect(screen.getByRole('status', { name: RECONNECTING_TEXT })).toBeTruthy()
+      expect(screen.queryByText('连不上服务了，不再自动重试。选「再试一次」')).toBeNull()
+    },
+  )
+
+  it.each(['signed-out', 'signed-in'] as const)(
+    '%s 时转发层少了页面要用的协议：主区上方写应用的版本旧了、需要重启，少的那几样在详情里；不少时不写',
     async login => {
       await setup({ login, missingAtForwarding: ['human-intervention/v1'] })
-      expect(screen.getByRole('alert').textContent).toBe(
-        '应用的版本旧了，需要重启。它不认得这个页面要用的：human-intervention/v1。',
-      )
+      const alert = screen.getByRole('alert')
+      expect(alert.querySelector('p')?.textContent).toBe('应用的版本旧了，需要重启。')
+      expect(alert.querySelector('code')?.textContent).toBe('human-intervention/v1')
       cleanup()
       await setup({ login, missingAtForwarding: [] })
       expect(screen.queryByRole('alert')).toBeNull()
@@ -241,16 +259,32 @@ describe('外壳：页面', () => {
     expect(screen.getByText('对话占位')).toBe(chat)
   })
 
-  it('撤掉当前显示的页面，回到次序最前的一页；它回来也不抢回前面', async () => {
+  it('撤掉正看着的那一页：原地一句谁撤的，焦点落在那里；它回来也不抢回前面；去别处它就不在了', async () => {
     const t = await setup({ login: 'signed-in' })
     await t.provide(CHAT)
     const withdraw = await t.provide(SETTINGS)
     fireEvent.click(screen.getByRole('link', { name: '设置' }))
     await withdraw()
     expect(section('settings')).toBeNull()
-    expect(current()).toBe('家')
+    expect(section('chat')!.hidden).toBe(true)
+    expect(current()).toBeUndefined()
+    const gone = document.querySelector<HTMLElement>('[data-page-gone="settings"]')!
+    expect(gone.textContent).toContain('「设置」这一页随「fake-page-settings」撤下了。')
+    expect(document.activeElement).toBe(gone)
     await t.provide(SETTINGS)
+    expect(current()).toBeUndefined()
+    fireEvent.click(home()!)
     expect(current()).toBe('家')
+    expect(document.querySelector('[data-page-gone]')).toBeNull()
+  })
+
+  it('没有点过的那一页撤下时不留话，主区仍是次序最前的一页', async () => {
+    const t = await setup({ login: 'signed-in' })
+    await t.provide(CHAT)
+    const withdraw = await t.provide(SETTINGS)
+    await withdraw()
+    expect(current()).toBe('家')
+    expect(document.querySelector('[data-page-gone]')).toBeNull()
   })
 
   it('一页都没有时主区空着', async () => {
@@ -285,7 +319,7 @@ describe('外壳：页面', () => {
     await withdraw()
     stop()
     act(() => t.service.navigate('chat'))
-    expect(seen).toEqual(['settings', 'chat', 'settings', 'chat'])
+    expect(seen).toEqual(['settings', 'chat', 'settings', undefined])
     expect(Object.keys(t.service.page).sort()).toEqual(['get', 'subscribe'])
   })
 
@@ -755,10 +789,39 @@ describe('外壳：一项坏了只坏这一项', () => {
       ],
     })
     expect(navTitles()).toEqual(['页fine'])
-    expect(section('bad')?.querySelector('.shell-item-failed')?.textContent).toBe(ITEM_FAILED_TEXT)
+    const notice = section('bad')?.querySelector<HTMLElement>('.shell-page-failed')
+    expect(notice?.textContent).toContain(pageFailedText('页bad'))
+    expect(notice?.getAttribute('data-tone')).toBe('danger')
+    expect(
+      within(notice!).getByRole('button', { name: '详情' }).getAttribute('aria-expanded'),
+      'what was thrown stays folded',
+    ).toBe('false')
+    expect(
+      within(notice!)
+        .getAllByRole('button')
+        .map(button => button.textContent),
+      'the page the home goes to is this one: no way out to offer',
+    ).toEqual(['详情'])
     expect(section('fine')?.querySelector('[data-fine]')).not.toBeNull()
     expect(document.querySelector('[data-placeholder="侧栏占位"]')).not.toBeNull()
-    expect(failed()).toHaveLength(1)
+    expect(failed()).toHaveLength(0)
+  })
+
+  it('一页抛出而它不是家要去的那页：一句话写明是哪一页，抛出的文字收在详情里，带去家的那一页的钮', async () => {
+    const t = await setup({
+      login: 'signed-in',
+      modules: [
+        pageModule('fine', 0, () => <p data-fine="">好的一页</p>),
+        pageModule('bad', 1, boom),
+      ],
+    })
+    act(() => t.state.page.choose('bad'))
+    const notice = section('bad')!.querySelector<HTMLElement>('.shell-page-failed')!
+    expect(notice.textContent).toContain(pageFailedText('页bad'))
+    fireEvent.click(within(notice).getByRole('button', { name: '详情' }))
+    expect(notice.textContent).toContain('boom')
+    fireEvent.click(within(notice).getByRole('button', { name: '去页fine' }))
+    expect(t.state.page.get()).toBe('fine')
   })
 
   it('资产页上一个类别的页面抛出：只有它那一页读不出，页签、别的类别的页面与设置页照常', async () => {
@@ -815,7 +878,7 @@ describe('外壳：一项坏了只坏这一项', () => {
     await act(async () => {
       await settle()
     })
-    expect(section('settings')?.textContent).toContain('这一层还没有不属于资产的设置。')
+    expect(section('settings')?.textContent).toContain('不属于资产的设置会按组列在这里。')
   })
 
   it('侧栏区的一项抛出：只有它读不出，别的侧栏项与页面照常', async () => {
@@ -1128,20 +1191,16 @@ describe('资产页：类别带来自己的页面（MCP）', () => {
   const tabTexts = () => [...page().querySelectorAll('[role=tab]')].map(tab => tab.textContent)
   const shownPanel = () => page().querySelector('[role=tabpanel]:not([hidden])')!
 
-  it('MCP 的界面模块在：MCP 这一类画它自己的页面，不画通用的；权限它自己画，别的设置项用默认部件', async () => {
+  it('MCP 的界面模块在：MCP 这一类画它自己的页面，不画通用的；调用权限与别的设置项都用默认部件，权限在前', async () => {
     await opened([...fakeAssets, assetsUiModule, mcpUiModule])
     expect(tabTexts()).toEqual(['MCP'])
     const panel = shownPanel()
     expect(panel.querySelector('.mcp-page')).not.toBeNull()
     expect(panel.querySelector('.assets-category')).toBeNull()
-    expect(
-      screen
-        .getByRole('group', { name: '调用这个接入点的动作' })
-        .querySelector('[aria-pressed="true"]')?.textContent,
-    ).toBe('询问')
+    expect(panel.querySelector('[data-segment][aria-pressed="true"]')?.textContent).toBe('询问')
     expect(
       [...panel.querySelectorAll('.assets-setting-title')].map(title => title.textContent),
-    ).toEqual(['连接目标'])
+    ).toEqual(['调用这个接入点的动作', '连接目标'])
   })
 
   it('MCP 的界面模块撤下：这一类回到通用的页面；它回来，又画它自己的', async () => {
@@ -1164,6 +1223,9 @@ describe('资产页：类别带来自己的页面（MCP）', () => {
     expect(page().querySelector('.mcp-page')).toBeNull()
   })
 
+  /** React numbers `useId` by mount order, so the 详情 fold's region id is the one part that follows the order. */
+  const GENERATED_ID = /_r_[0-9a-z]+_/g
+
   it('资产协议、资产的界面模块、MCP 的界面模块按三种次序加载，资产页逐字相同', async () => {
     const modules = [fakeAssets, [assetsUiModule], [mcpUiModule]]
     const markups: string[] = []
@@ -1173,7 +1235,7 @@ describe('资产页：类别带来自己的页面（MCP）', () => {
       [1, 2, 0],
     ]) {
       await opened(order.flatMap(index => modules[index]!))
-      markups.push(page().outerHTML)
+      markups.push(page().outerHTML.replaceAll(GENERATED_ID, '_r_'))
       cleanup()
     }
     expect(markups[0]).toContain('mcp-page')

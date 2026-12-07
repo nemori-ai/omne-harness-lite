@@ -6,7 +6,6 @@ import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { composeFamilies, defineFamily, RECORD_FACTS } from '@omne-harness/pi-ai-transport'
 import { checkRecordFixtures, fixtureDirectory } from '@omne-harness/pi-ai-transport/testing'
 import {
-  OPENAI_OWNER,
   OPENAI_RECORDS,
   type OpenAiRecord,
   type OpenAiResponsesRecord,
@@ -18,7 +17,8 @@ import {
   RECORDS_DIRECTORY,
   renderedCases,
 } from './support/fixture-files.ts'
-import { FAMILY, recordNamed } from './support/openai.ts'
+import { FAMILY, LAB_FAMILY, ownerOf, recordNamed } from './support/openai.ts'
+import { LAB_CHAT } from './support/lab.ts'
 
 const root = fileURLToPath(FIXTURES_ROOT)
 const REPOSITORY = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -26,10 +26,11 @@ const SHOWN = { toHuman: true, toModel: true }
 const rendered = renderedCases()
 
 function oneRecordFamily(name: string) {
-  const contributions = composeFamilies([FAMILY])
+  const contributions = composeFamilies([FAMILY, LAB_FAMILY])
+  const record = recordNamed(name)
   return defineFamily({
-    owner: OPENAI_OWNER,
-    records: [recordNamed(name)],
+    owner: ownerOf(record),
+    records: [record],
     acquire: (_record, supplier, signal) => contributions.acquire(supplier, signal),
   })
 }
@@ -107,9 +108,9 @@ function detailsOf(frames: readonly unknown[]): readonly Readonly<Record<string,
   })
 }
 
-describe('a stream captured from the real gateway: openai/gpt-5.6-sol at medium effort', () => {
+describe('a stream captured from the real gateway on the route of the lab chat record, at medium effort', () => {
   const captured = join(root, CAPTURED_DIRECTORY)
-  const record = recordNamed('openai/gpt-5.6-sol')
+  const record = LAB_CHAT
   const directory = join(captured, fixtureDirectory(record))
   const frames = dataFrames(readFileSync(join(directory, 'stream.sse'), 'utf8'))
   const facts: readonly TransportFact[] = JSON.parse(
@@ -151,7 +152,7 @@ describe('a stream captured from the real gateway: openai/gpt-5.6-sol at medium 
     const usage = accounts[0]?.kind === 'account' ? accounts[0].value.usage : []
     expect(usage).toEqual(
       expect.arrayContaining([
-        { name: 'input', state: 'known', lexeme: '33', unit: 'token' },
+        { name: 'input', state: 'unknown', unit: 'token' },
         { name: 'output', state: 'known', lexeme: '98', unit: 'token' },
         { name: 'reasoning', state: 'known', lexeme: '91', unit: 'token' },
       ]),

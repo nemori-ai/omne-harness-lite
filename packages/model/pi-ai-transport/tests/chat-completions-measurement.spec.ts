@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
-import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { createHash, Hash } from 'node:crypto'
+import { describe, expect, it, vi } from 'vitest'
+import { sealJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type {
   ModelCountingBasis,
   ModelInputMeter,
@@ -31,6 +31,9 @@ import {
 } from './support/chat-record.ts'
 import { componentAdoption, countingBasis, createGatewayMeter } from '../src/family-kit/index.ts'
 import { recordAdoption } from '../src/index.ts'
+import { sorted as sortedJson } from '../src/chat-completions/json.ts'
+import { chatRepresentation } from '../src/family-kit/index.ts'
+import { freezeThrough } from '../src/frozen.ts'
 
 const METER = adoption('meter')
 const OUTPUT_GROUP = 'family-output-group-estimated/1'
@@ -266,6 +269,29 @@ describe('createCalibratedMeter', () => {
   const inputAmount = (result: Awaited<ReturnType<ModelInputMeter['measure']>>) =>
     'ok' in result ? result.ok.checks[0]?.measurement.amount : result.failure
 
+  it('measures a sealed token input as it measures the same input unsealed', async () => {
+    const unit = (text: string): JsonValue => ({
+      kind: 'object',
+      entries: [{ key: 'text', value: { kind: 'string', value: text } }],
+    })
+    const input = (): JsonValue => ({
+      kind: 'object',
+      entries: [
+        { key: 'messages', value: { kind: 'array', items: [unit('one')] } },
+        { key: 'tools', value: { kind: 'array', items: [] } },
+      ],
+    })
+    const meter = createCalibratedMeter(rules())
+    const at = (tokenInput: JsonValue) => ({
+      ...metered,
+      representation: { ...metered.representation, tokenInput },
+    })
+    for (const calibration of [NO_CALIBRATION, anchored('100')])
+      expect(await meter.measureCalibrated(at(sealJson(input())), calibration)).toEqual(
+        await meter.measureCalibrated(at(input()), calibration),
+      )
+  })
+
   it('refuses another supplier, another representation and another schema; measures a request whose media are pending and defers them', async () => {
     const meter = createCalibratedMeter(rules())
     expect(
@@ -434,7 +460,7 @@ describe('createCalibratedMeter', () => {
   const evidence = adoption('evidence')
   const withContext = (context: MeasureInput['context']): MeasureInput => ({ ...metered, context })
 
-  it('bounds the request input by the window less the output limit, with the upstream limit of this supplier', async () => {
+  it('bounds the request input by the window, not the window less the output limit, with the upstream limit of this supplier', async () => {
     const measured = await createCalibratedMeter(rules()).measure(
       withContext({
         window: {
@@ -466,7 +492,7 @@ describe('createCalibratedMeter', () => {
           method: METER,
           marginSource: adoption('margin'),
         },
-        limit: '900',
+        limit: '1000',
         constraint: {
           profile: measure.profile,
           upstream: { kind: 'finite', amount: '900', source: evidence },
@@ -704,5 +730,146 @@ describe('createCalibratedMeter', () => {
         amounts.add(JSON.stringify(inputAmount(expected)))
       }
     expect(amounts.size).toBe(4)
+  })
+})
+
+describe('the digest of a growing token input', () => {
+  const shape = { instructionRole: 'system', imageDetail: 'auto', files: false }
+  const turnOf = (at: number) =>
+    freezeThrough({
+      role: at % 2 === 1 ? 'assistant' : 'user',
+      message: `m${at}`,
+      blocks: [{ kind: 'text', text: `say "${at}" é😀 `.repeat(40) }],
+      replay: { kind: 'none' },
+    })
+  const turns = Array.from({ length: 80 }, (_, at) => turnOf(at))
+  const measured = (count: number): MeasureInput => ({
+    ...measure,
+    representation: {
+      ...measure.representation,
+      ...chatRepresentation(
+        {
+          instruction: [{ kind: 'text', text: 'rules' }],
+          turns: turns.slice(0, count),
+          tools: [],
+          toolChoice: 'auto',
+          applied: [],
+        } as never,
+        shape,
+      ),
+    },
+  })
+  const reference = (input: MeasureInput, calibration: MeterCalibration) => {
+    const sortedText = writeJsonText(sortedJson(input.representation.tokenInput))
+    const fixed = {
+      profile: input.profile,
+      supplier: input.supplier,
+      context: input.context,
+      limits: input.limits,
+      parameters: input.parameters,
+      representation: {
+        adoption: input.representation.adoption,
+        tokenInput: sortedText,
+        media: input.representation.media,
+      },
+      calibration:
+        calibration.anchor === null && calibration.outputs.length === 0 ? undefined : calibration,
+    }
+    return createHash('sha256').update(JSON.stringify(fixed)).digest('hex')
+  }
+
+  it('is the digest of the whole input, at every length and calibration', () => {
+    for (const count of [0, 1, 2, 40, 79, 80])
+      for (const calibration of [NO_CALIBRATION, anchored('100')]) {
+        const input = measured(count)
+        expect(calibratedDigest({ measure: input, calibration })).toBe(
+          reference(input, calibration),
+        )
+      }
+  })
+
+  it('hashes a longer input from where the shorter one ended', () => {
+    calibratedDigest({ measure: measured(79), calibration: NO_CALIBRATION })
+    const longer = measured(80)
+    const update = vi.spyOn(Hash.prototype, 'update')
+    const digest = calibratedDigest({ measure: longer, calibration: NO_CALIBRATION })
+    const hashed = update.mock.calls.reduce((sum, [text]) => sum + String(text).length, 0)
+    update.mockRestore()
+    expect(digest).toBe(reference(longer, NO_CALIBRATION))
+    expect(hashed).toBeLessThan(writeJsonText(longer.representation.tokenInput).length / 10)
+  })
+
+  it('is the digest of the whole text when the messages are all the input has', () => {
+    const alone = (count: number): MeasureInput => {
+      const input = measured(count)
+      const { tokenInput } = input.representation
+      const entries =
+        tokenInput.kind === 'object'
+          ? tokenInput.entries.filter(each => each.key === 'messages')
+          : []
+      const only = sealJson<JsonValue>({ kind: 'object', entries })
+      return { ...input, representation: { ...input.representation, tokenInput: only } }
+    }
+    calibratedDigest({ measure: alone(9), calibration: NO_CALIBRATION })
+    const longer = alone(10)
+    const digest = calibratedDigest({ measure: longer, calibration: NO_CALIBRATION })
+    expect(digest).toBe(reference(longer, NO_CALIBRATION))
+  })
+})
+
+describe('the units a token input keeps', () => {
+  const view = (turns: readonly unknown[], instruction: string) =>
+    ({
+      instruction: [{ kind: 'text', text: instruction }],
+      turns,
+      tools: [],
+      toolChoice: 'auto',
+      applied: [],
+    }) as never
+  const turnsOf = () =>
+    Array.from({ length: 4 }, (_, at) => ({
+      role: at % 2 === 1 ? 'assistant' : 'user',
+      message: `m${at}`,
+      blocks: [
+        { kind: 'text', text: `t${at}` },
+        { kind: 'image', mediaType: 'image/png' },
+        { kind: 'file' },
+      ],
+      replay: at % 2 === 1 ? { kind: 'plain', text: `why ${at}` } : { kind: 'none' },
+    }))
+  const shapes = [
+    { instructionRole: 'system', imageDetail: 'low', files: true },
+    { instructionRole: 'developer', imageDetail: null, files: false },
+    { instructionRole: 'system', imageDetail: 'auto', files: false },
+    { instructionRole: 'system', imageDetail: 'low', files: false },
+    { instructionRole: 'system', imageDetail: null, files: false },
+  ]
+
+  it('are the units a fresh representation writes, for every shape and instruction', () => {
+    const kept = turnsOf().map(turn => freezeThrough(turn))
+    for (const instruction of ['rules', 'other rules', 'rules'])
+      for (const shape of [...shapes, ...shapes]) {
+        const now = chatRepresentation(view(kept, instruction), shape)
+        const fresh = chatRepresentation(view(turnsOf(), instruction), shape)
+        expect(writeJsonText(now.tokenInput)).toBe(writeJsonText(fresh.tokenInput))
+        expect(now.units).toEqual(fresh.units)
+        const [first] = (JSON.parse(writeJsonText(now.tokenInput)) as { messages: unknown[] })
+          .messages
+        expect(first).toEqual({
+          role: shape.instructionRole,
+          content: [{ type: 'text', text: instruction }],
+        })
+      }
+  })
+
+  it('writes a turn that is not frozen anew, so a change in it shows', () => {
+    const shape = shapes[0] ?? { instructionRole: 'system', imageDetail: null, files: false }
+    const [turn] = turnsOf()
+    if (turn === undefined) throw new Error('fixture turn')
+    chatRepresentation(view([turn], 'rules'), shape)
+    turn.blocks[0] = { kind: 'text', text: 'changed' }
+    expect(writeJsonText(chatRepresentation(view([turn], 'rules'), shape).tokenInput)).toContain(
+      'changed',
+    )
   })
 })

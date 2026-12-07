@@ -89,6 +89,7 @@ const residentNames = [
   'Canvas',
   'Sessions',
   'Agents',
+  'DynamicWorkflow',
   'Goal',
   'SwitchWorkspace',
   'OmneExtensionPoints',
@@ -350,7 +351,7 @@ describe('the first create of a tenant over the release rows of the Session path
       const tree = await start(base, 'release')
       await loadReleaseAuthors(tree)
       const creation = await releaseCreation('coding')
-      expect(creation.initialModelSelection?.name).toBe('openai/gpt-6.1-sol')
+      expect(creation.initialModelSelection?.name).toBe('openai/gpt-6.2-sol')
       const created = await create(tree, creation, 'coding-first')
       expect(created).toEqual({ ok: expect.anything() })
       if (!('ok' in created)) throw new Error('unreachable')
@@ -362,7 +363,7 @@ describe('the first create of a tenant over the release rows of the Session path
       const read = await faces(tree, 'coordinator').work.readWork(codingAccess)
       expect(read).toMatchObject({ ok: { lifecycle: 'dormant', tenant: TENANT_A } })
       const selection = await faces(tree, 'intake').work.readModelSelection(codingAccess)
-      expect(selection).toMatchObject({ ok: { selection: { name: 'openai/gpt-6.1-sol' } } })
+      expect(selection).toMatchObject({ ok: { selection: { name: 'openai/gpt-6.2-sol' } } })
     },
   )
 

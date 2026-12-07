@@ -1,9 +1,11 @@
 import type { PointContributor } from '@omne-harness/shell-contract'
 import {
+  ActionTooltip,
   AreaChart,
   formatNumber,
   LineChart,
   ShareBar,
+  ShareRing,
   StackedBarChart,
   type ChartRow,
   type ChartSeries,
@@ -26,13 +28,40 @@ const reading = (data: Drawn) => ({
   caption: typeof data['caption'] === 'string' ? data['caption'] : null,
 })
 
-/** A quiet number: what it is, as of when, is in its hint. Past the compaction mark or past 100% it is amber. */
-function Percent({ data }: { readonly data: Drawn }): React.JSX.Element | null {
+/** What a reading says in words, and whether it needs care: past the compaction mark, or past 100%. */
+function spoken(data: Drawn) {
   const { percent, mark, caption } = reading(data)
   if (percent === null) return null
   const shown = `${formatNumber(percent)}%`
   const said = `${label(data)} ${shown}${caption === null ? '' : `，${caption}`}`
-  const caution = percent > 100 || (mark !== null && percent > mark)
+  return { percent, shown, said, caution: percent > 100 || (mark !== null && percent > mark) }
+}
+
+/** A small ring that fills with the share: the words are in its hint, on hover or focus; amber when it needs care. */
+function Ring({ data }: { readonly data: Drawn }): React.JSX.Element | null {
+  const read = spoken(data)
+  if (read === null) return null
+  return (
+    <ActionTooltip label={read.said}>
+      <span
+        className="usage-ring"
+        {...usageOccupancy.props}
+        role="img"
+        aria-label={read.said}
+        tabIndex={0}
+        data-tone={read.caution ? 'caution' : undefined}
+      >
+        <ShareRing share={read.percent} />
+      </span>
+    </ActionTooltip>
+  )
+}
+
+/** A quiet number: what it is, as of when, is in its hint. Past the compaction mark or past 100% it is amber. */
+function Percent({ data }: { readonly data: Drawn }): React.JSX.Element | null {
+  const read = spoken(data)
+  if (read === null) return null
+  const { shown, said, caution } = read
   return (
     <span
       className="usage-percent"
@@ -81,6 +110,7 @@ export const NATIVE_PRESENTATIONS = {
     },
   ],
   reading: [
+    { id: 'usage.ring', label: '圆环', draw: (data: Drawn) => <Ring data={data} /> },
     { id: 'usage.percent', label: '百分比', draw: (data: Drawn) => <Percent data={data} /> },
   ],
 } as const

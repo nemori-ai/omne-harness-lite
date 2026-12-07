@@ -76,6 +76,8 @@ export type CallRecord = Readonly<{
   state: ToolState
   preparations: readonly PreparationRecord[]
   environment: ConfirmedEnvironment | null
+  /** Environments the call no longer uses whose release waits for the call's result to keep their process output. */
+  retired?: readonly ConfirmedEnvironment[]
   start: ToolStartRecord | null
   startRejection: StartRejection | null
   execution: ToolExecutionRef | null

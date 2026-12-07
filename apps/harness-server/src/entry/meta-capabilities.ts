@@ -3,7 +3,10 @@ import type { Outcome } from '@omne-harness/operation-result'
 import type { SessionAccess } from '@omne-harness/session-contract'
 import { unmetConditions, type ToolDefinition } from '@omne-harness/tool-contract'
 
-export type SessionFacts = Pick<SessionInteraction, 'attendance' | 'humanInteraction' | 'child'> &
+export type SessionFacts = Pick<
+  SessionInteraction,
+  'attendance' | 'humanInteraction' | 'child' | 'deepest'
+> &
   Readonly<{ examining?: boolean | undefined }>
 
 export type SessionInteractionRead = (
@@ -28,6 +31,10 @@ const CONDITIONS: Readonly<Record<string, Condition>> = Object.freeze({
   dispatched: {
     holds: facts => facts.child,
     lacking: 'this session was not dispatched by another agent',
+  },
+  'room-below': {
+    holds: facts => !facts.deepest,
+    lacking: 'this session is at the deepest layer: no session can be made below it',
   },
   examining: {
     holds: facts => facts.examining === true,

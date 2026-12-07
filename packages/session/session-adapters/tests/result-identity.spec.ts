@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { evidence, ok, operation } from './fixtures/common-journal.ts'
+import { resultsOf } from './fixtures/progression.ts'
 import { resultCall } from './fixtures/result-call.ts'
 
 for (const kind of ['custody', 'processed'] as const)
@@ -20,7 +21,7 @@ for (const kind of ['custody', 'processed'] as const)
         },
         before = {
           root: s.view.controls.root(),
-          agent: ok(await s.view.journal.load(request)),
+          agent: ok(await s.view.loopJournal.loadLoop(request)),
           session: ok(await s.backend.transactions.readWork(s.access)),
           rows: s.backend.controls.entriesOf(s.access.tenant, s.access.session),
           answer: await s.view.journal.query(request),
@@ -29,7 +30,7 @@ for (const kind of ['custody', 'processed'] as const)
         failure: { kind: 'conflict' },
       })
       expect(s.view.controls.root()).toBe(before.root)
-      expect(ok(await s.view.journal.load(request))).toEqual(before.agent)
+      expect(ok(await s.view.loopJournal.loadLoop(request))).toEqual(before.agent)
       expect(ok(await s.backend.transactions.readWork(s.access))).toEqual(before.session)
       expect(s.backend.controls.entriesOf(s.access.tenant, s.access.session)).toEqual(before.rows)
       expect(await s.view.journal.query(request)).toEqual(before.answer)
@@ -71,7 +72,7 @@ for (const kind of ['custody', 'processed'] as const)
         ).toMatchObject({ failure: { kind: 'conflict' } })
     }
     expect(s.view.controls.root()).toBe(root)
-    const results = ok(await s.view.journal.load(request)).results
+    const results = resultsOf(s)
     expect(results).toHaveLength(1)
     expect(results[0]?.result).toEqual(request.result)
   })

@@ -5,7 +5,7 @@ import type {
   SqlStorage,
 } from '@omne-harness/sql-contract'
 import type { Core } from './core.ts'
-import { DOMAIN_BYTES, decodeScope, isName } from './fields.ts'
+import { DOMAIN_BYTES, decodeScope, decodeShare, isName } from './fields.ts'
 import { canonicalJson, isStrictJson, jsonShape, utf8Length } from './json.ts'
 
 export function createRead(core: Core): SqlStorage['read'] {
@@ -24,6 +24,10 @@ export function createRead(core: Core): SqlStorage['read'] {
   }
 }
 
+const overInputLimit = (input: Parameters<typeof jsonShape>[0], config: Core['config']): boolean =>
+  jsonShape(input).depth > config.maxJsonDepth ||
+  utf8Length(canonicalJson(input)) > config.maxReadInputBytes
+
 function answerRead(core: Core): SqlStorage['read'] {
   const { config } = core
   return async (input: ReadRequest, options): Promise<ReadResult> => {
@@ -39,9 +43,11 @@ function answerRead(core: Core): SqlStorage['read'] {
     if (core.lifecycle.closing) return unavailable('closing')
     if (options?.signal?.aborted === true) return { kind: 'cancelled', requestKey }
     const scope = decodeScope(raw?.domain?.scope)
+    const share = decodeShare(options)
     if (
       requestKey === null ||
       scope === null ||
+      share === null ||
       !isName(raw?.domain?.transactionDomain, DOMAIN_BYTES) ||
       !isName(raw.handler) ||
       !isName(raw.protocol) ||
@@ -49,11 +55,7 @@ function answerRead(core: Core): SqlStorage['read'] {
       !isStrictJson(raw.input)
     )
       return unavailable('invalid')
-    if (
-      jsonShape(raw.input).depth > config.maxJsonDepth ||
-      utf8Length(canonicalJson(raw.input)) > config.maxReadInputBytes
-    )
-      return unavailable('read_limit', 'input_limit')
+    if (overInputLimit(raw.input, config)) return unavailable('read_limit', 'input_limit')
     const handler = core.catalog.readHandlers.find(
       item => item.handler === raw.handler && item.protocol === raw.protocol,
     )
@@ -62,6 +64,7 @@ function answerRead(core: Core): SqlStorage['read'] {
     const outcome = await core.readers
       .read({
         domain: raw.domain.transactionDomain,
+        share,
         scope,
         handler,
         input: raw.input,

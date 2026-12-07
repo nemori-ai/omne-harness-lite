@@ -302,7 +302,9 @@ describe('limits', () => {
   })
 
   it('a full admission queue refuses the surplus, and refused operations left nothing while accepted ones are committed', async () => {
-    const app = await open({ config: { admissionQueueLimit: 2, groupMaxOperations: 2 } })
+    const app = await open({
+      config: { admissionQueueLimit: 2, admissionPerShare: 2, groupMaxOperations: 2 },
+    })
     const names = Array.from({ length: 10 }, (_, index) => `burst-${String(index)}`)
     const results = await Promise.all(names.map(name => app.create(TENANT_A, name)))
     const accepted = results.filter(result => 'ok' in result).length

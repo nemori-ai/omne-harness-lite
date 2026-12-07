@@ -27,8 +27,9 @@
   padding-bottom: calc(var(--spacing) * 4);
 }
 
-.schedule-calendar {
-  color: var(--omne-ink-muted);
+.schedule-record-session {
+  height: auto;
+  padding: 0;
 }
 
 .schedule-upcoming {
@@ -50,8 +51,6 @@
   font-size: var(--omne-text-ui);
   font-weight: var(--omne-weight-heading);
 }
-.schedule-runs-aside,
-.schedule-run-word,
 .schedule-run-fact {
   color: var(--omne-ink-muted);
   font-weight: normal;
@@ -96,5 +95,55 @@
 }
 .schedule-job-provenance {
   color: var(--omne-ink-muted);
+}
+.schedule-feature-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 2);
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+.schedule-feature-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--spacing);
+  align-items: center;
+  max-width: calc(var(--spacing) * 72);
+}
+.schedule-feature-actions button {
+  white-space: nowrap;
+}
+.schedule-feature-actions .omne-inline-confirm {
+  justify-content: flex-end;
+}
+.schedule-feature-form {
+  display: grid;
+  gap: calc(var(--spacing) * 3);
+  padding-block: calc(var(--spacing) * 2);
+}
+.schedule-form {
+  display: grid;
+  gap: calc(var(--spacing) * 4);
+  max-width: calc(var(--spacing) * 160);
+}
+.schedule-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.schedule-weekdays > legend {
+  margin-bottom: calc(var(--spacing) * 2);
+  padding: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-ui);
+}
+.schedule-weekday {
+  display: inline-flex;
+  gap: var(--spacing);
+  align-items: center;
 }
 }

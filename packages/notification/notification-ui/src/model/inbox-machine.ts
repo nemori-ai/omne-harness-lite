@@ -4,12 +4,17 @@ import type {
   NotificationViewBody,
 } from '@omne-harness/notification-protocol'
 import type { ClientOf, ObservationEnd } from '@omne-harness/sdk/core'
+import { encodeInstant, type Instant } from '@omne-harness/utc-instant'
+import { wallNow } from './snooze-times.ts'
 
 type Client = ClientOf<NotificationProtocol>
-type Answer<K extends Exclude<keyof Client, 'observe'>> = Awaited<ReturnType<Client[K]>>
+type Answer<K extends Exclude<keyof Client, 'observe'>> = Awaited<
+  ReturnType<NonNullable<Client[K]>>
+>
 type NotSent = Readonly<{ outcome: 'unavailable' }>
 export type ListAnswer = Answer<'list-inbox'> | NotSent
 export type MarkAnswer = Answer<'mark'> | NotSent
+export type SnoozeAnswer = Answer<'snooze-notification'> | NotSent
 export type ReadAnswer = Answer<'read-notification'> | NotSent
 export type SourcesAnswer = Answer<'list-sources'> | NotSent
 export type InboxEnd = ObservationEnd<NotificationProtocol['observations']['observe-changes']>
@@ -18,8 +23,10 @@ export type Entry = NotificationSummaryBody
 export type Filter = 'unresolved' | 'all'
 export type MarkOperation = 'seen' | 'done' | 'dismiss' | 'restore'
 export type Ref = Pick<Entry, 'source' | 'event'>
+export type Pending = MarkOperation | 'snooze'
 
 export const keyOf = (ref: Ref): string => JSON.stringify([ref.source, ref.event])
+const typeKey = (source: string, type: string): string => JSON.stringify([source, type])
 
 export const PAGE_CAP = 20
 
@@ -52,6 +59,7 @@ export type Opened = Readonly<{
 
 export type Catalog = Readonly<{
   labels: Readonly<Record<string, string>>
+  types: Readonly<Record<string, string>>
   reading: number | null
 }>
 
@@ -63,7 +71,7 @@ export type State = Readonly<{
   live: Live
   generation: number
   tokens: number
-  marking: Readonly<Record<string, MarkOperation>>
+  marking: Readonly<Record<string, Pending>>
   notices: Readonly<Record<string, Notice>>
   opened: Opened | null
   catalog: Catalog
@@ -79,7 +87,7 @@ export const INITIAL: State = {
   marking: {},
   notices: {},
   opened: null,
-  catalog: { labels: {}, reading: null },
+  catalog: { labels: {}, types: {}, reading: null },
 }
 
 export type Event =
@@ -91,6 +99,8 @@ export type Event =
   | Readonly<{ kind: 'list-answered'; token: number; answer: ListAnswer }>
   | Readonly<{ kind: 'mark'; key: string; operation: MarkOperation }>
   | Readonly<{ kind: 'mark-answered'; key: string; answer: MarkAnswer }>
+  | Readonly<{ kind: 'snooze'; key: string; until: Instant | null }>
+  | Readonly<{ kind: 'snooze-answered'; key: string; answer: SnoozeAnswer }>
   | Readonly<{ kind: 'open'; key: string }>
   | Readonly<{ kind: 'read-answered'; token: number; answer: ReadAnswer }>
   | Readonly<{ kind: 'sources-answered'; token: number; answer: SourcesAnswer }>
@@ -101,6 +111,7 @@ export type Effect =
   | Readonly<{ kind: 'reconnect-later'; generation: number; attempt: number }>
   | Readonly<{ kind: 'list'; token: number; filter: Filter; after: number | null }>
   | Readonly<{ kind: 'mark'; key: string; ref: Ref; operation: MarkOperation }>
+  | Readonly<{ kind: 'snooze'; key: string; ref: Ref; until: Instant | null }>
   | Readonly<{ kind: 'read'; token: number; ref: Ref }>
   | Readonly<{ kind: 'sources'; token: number }>
 
@@ -185,18 +196,24 @@ function without<T>(record: Readonly<Record<string, T>>, key: string): Readonly<
   return rest
 }
 
-function mark(state: State, key: string, operation: MarkOperation): Step {
+function pend(state: State, key: string, pending: Pending, effect: (ref: Ref) => Effect): Step {
   const entry = state.entries.find(item => keyOf(item) === key)
   if (entry === undefined || key in state.marking) return still(state)
   return {
     state: {
       ...state,
-      marking: { ...state.marking, [key]: operation },
+      marking: { ...state.marking, [key]: pending },
       notices: without(state.notices, key),
     },
-    effects: [{ kind: 'mark', key, ref: { source: entry.source, event: entry.event }, operation }],
+    effects: [effect({ source: entry.source, event: entry.event })],
   }
 }
+
+const mark = (state: State, key: string, operation: MarkOperation): Step =>
+  pend(state, key, operation, ref => ({ kind: 'mark', key, ref, operation }))
+
+const snooze = (state: State, key: string, until: Instant | null): Step =>
+  pend(state, key, 'snooze', ref => ({ kind: 'snooze', key, ref, until }))
 
 const NOTICES = {
   'not-found': 'gone',
@@ -209,8 +226,10 @@ const NOTICES = {
   unavailable: 'unavailable',
 } as const
 
-function markAnswered(state: State, event: Extract<Event, { kind: 'mark-answered' }>): Step {
-  const { key, answer } = event
+function answered(
+  state: State,
+  { key, answer }: Readonly<{ key: string; answer: MarkAnswer | SnoozeAnswer }>,
+): Step {
   if (!(key in state.marking)) return still(state)
   const settled: State = { ...state, marking: without(state.marking, key) }
   if (answer.outcome === 'succeeded' || answer.outcome === 'no-change') {
@@ -271,11 +290,16 @@ function sourcesAnswered(state: State, event: Extract<Event, { kind: 'sources-an
   const { catalog } = state
   if (catalog.reading !== event.token) return still(state)
   const { answer } = event
-  const labels =
-    answer.outcome === 'succeeded'
-      ? Object.fromEntries(answer.body.sources.map(source => [source.name, source.label]))
-      : catalog.labels
-  return still({ ...state, catalog: { labels, reading: null } })
+  if (answer.outcome !== 'succeeded')
+    return still({ ...state, catalog: { ...catalog, reading: null } })
+  const { sources } = answer.body
+  const labels = Object.fromEntries(sources.map(source => [source.name, source.label]))
+  const types = Object.fromEntries(
+    sources.flatMap(source =>
+      source.types.map(type => [typeKey(source.name, type.name), type.label]),
+    ),
+  )
+  return still({ ...state, catalog: { labels, types, reading: null } })
 }
 
 function frame(state: State, event: Extract<Event, { kind: 'frame' }>): Step {
@@ -319,7 +343,9 @@ const HANDLERS: Handlers = {
   'reconnect-due': reconnectDue,
   'list-answered': listAnswered,
   mark: (state, event) => mark(state, event.key, event.operation),
-  'mark-answered': markAnswered,
+  'mark-answered': answered,
+  snooze: (state, event) => snooze(state, event.key, event.until),
+  'snooze-answered': answered,
   open: (state, event) => open(state, event.key),
   close: state => still(state.opened === null ? state : { ...state, opened: null }),
   'read-answered': readAnswered,
@@ -336,15 +362,31 @@ const newestFirst = (a: Entry, b: Entry) => b.sequence - a.sequence
 export const isOpen = (entry: Entry): boolean =>
   entry.marks.resolved === null && entry.marks.supersededBy === null
 
-/** The two sections of the panel, newest first. A notification a newer one replaced counts as settled. */
-export function sectionsOf(
-  state: State,
-): Readonly<{ open: readonly Entry[]; settled: readonly Entry[] }> {
-  const sorted = [...state.entries].sort(newestFirst)
-  return { open: sorted.filter(isOpen), settled: sorted.filter(entry => !isOpen(entry)) }
+export function snoozedUntil(entry: Entry, now: number): Instant | null {
+  const until = entry.marks.snoozedUntil ?? null
+  return until !== null && Date.parse(encodeInstant(until)) > now ? until : null
 }
 
-export const openCount = (state: State): number => state.entries.filter(isOpen).length
+const waiting = (entry: Entry, now: number): boolean =>
+  isOpen(entry) && snoozedUntil(entry, now) === null
+
+/** The two sections, newest first; replaced counts as settled, and unresolved omits what is put off. */
+export function sectionsOf(
+  state: State,
+  now: number = wallNow(),
+): Readonly<{ open: readonly Entry[]; settled: readonly Entry[] }> {
+  const sorted = [...state.entries].sort(newestFirst)
+  const open = sorted.filter(state.filter === 'unresolved' ? e => waiting(e, now) : isOpen)
+  return { open, settled: sorted.filter(entry => !isOpen(entry)) }
+}
+
+export const openCount = (state: State, now: number = wallNow()): number =>
+  state.entries.filter(entry => waiting(entry, now)).length
 
 export const labelOf = (state: State, source: string): string | undefined =>
   Object.hasOwn(state.catalog.labels, source) ? state.catalog.labels[source] : undefined
+
+export const typeLabelOf = (state: State, source: string, type: string): string | undefined => {
+  const key = typeKey(source, type)
+  return Object.hasOwn(state.catalog.types, key) ? state.catalog.types[key] : undefined
+}

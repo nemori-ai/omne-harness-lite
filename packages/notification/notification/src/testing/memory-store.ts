@@ -1,18 +1,25 @@
 import {
+  filterKey,
   recipientKey,
   type Beat,
   type BoxEntry,
+  type ClosedScope,
   type Destination,
   type DestinationRef,
   type InboxPage,
+  type Instant,
   type InboxQuery,
   type Marks,
   type NotificationRecord,
   type NotificationRef,
   type NotificationSummary,
   type NotificationView,
+  type PullState,
   type RecipientRef,
   type SendIdentity,
+  type StrategyRecord,
+  type StrategyFailure,
+  type WakeCeiling,
   type Subscription,
   type SubscriptionKey,
   type TenantId,
@@ -24,10 +31,20 @@ import {
   formStrongUnit,
   recordDelivery,
   remindStanding,
+  strongPendingAt,
 } from '../transactions/deliver.ts'
 import { writeDestination } from '../transactions/destinations.ts'
-import { markNotification } from '../transactions/mark.ts'
-import { writeBeat, writeSubscription } from '../transactions/subscribe.ts'
+import { markNotification, snoozeNotification } from '../transactions/mark.ts'
+import { writePullState } from '../transactions/pull.ts'
+import { closeScope, pruneScopes } from '../transactions/scopes.ts'
+import {
+  writeBeat,
+  writeCeiling,
+  writeFocus,
+  writeStrategy,
+  writeStrategyFailure,
+  writeSubscription,
+} from '../transactions/subscribe.ts'
 import type { NotificationTxn, SendRecord, StoredUnit } from '../txn.ts'
 
 /** One tenant's facts. Plain data, so a transaction is a copy that replaces the original. */
@@ -37,11 +54,28 @@ export type TenantFacts = {
   recipients: Map<string, RecipientRef>
   subscriptions: Map<string, Subscription>
   beats: Map<string, Beat>
+  strategies: Map<string, StrategyRecord>
+  focus: Set<string>
+  ceilings: Map<string, WakeCeiling>
+  failures: Map<string, Readonly<{ recipient: RecipientRef; failure: StrategyFailure }>>
   destinations: Map<string, Destination>
   units: Map<string, StoredUnit>
   reminders: Set<string>
+  members: Map<string, Member>
+  pulls: Map<string, PullState>
+  closedScopes: Map<string, ClosedScope>
   sequence: number
 }
+
+type Member = Readonly<{
+  recipient: string
+  destination: string
+  source: string
+  eventId: string
+  unit: string
+  kind: string
+  formedAt: Instant
+}>
 
 const emptyFacts = (): TenantFacts => ({
   sends: new Map(),
@@ -49,17 +83,67 @@ const emptyFacts = (): TenantFacts => ({
   recipients: new Map([['person', { kind: 'person' }]]),
   subscriptions: new Map(),
   beats: new Map(),
+  strategies: new Map(),
+  focus: new Set(),
+  ceilings: new Map(),
+  failures: new Map(),
   destinations: new Map(),
   units: new Map(),
   reminders: new Set(),
+  members: new Map(),
+  pulls: new Map(),
+  closedScopes: new Map(),
   sequence: 0,
 })
+
+const MARKER = { source: '', eventId: '' }
+
+const membersOf = (facts: TenantFacts, recipient: RecipientRef) =>
+  [...facts.members.values()].filter(member => member.recipient === recipientKey(recipient))
+
+function inStrongUnit(facts: TenantFacts, ref: DestinationRef, identity: SendIdentity): boolean {
+  return membersOf(facts, ref.recipient).some(
+    member =>
+      member.destination === ref.id &&
+      member.kind === 'strong' &&
+      member.source === identity.source &&
+      member.eventId === identity.eventId,
+  )
+}
+
+function lastUnitAt(
+  facts: TenantFacts,
+  recipient: RecipientRef,
+  identity: SendIdentity,
+  on: string | null = null,
+) {
+  const times = membersOf(facts, recipient)
+    .filter(member => on === null || member.destination === on)
+    .filter(member => member.source === identity.source && member.eventId === identity.eventId)
+    .map(member => member.formedAt)
+    .sort()
+  return times.at(-1) ?? null
+}
+
+function recentUnits(facts: TenantFacts, recipient: RecipientRef, limit: number): Instant[] {
+  const units = new Map(membersOf(facts, recipient).map(member => [member.unit, member.formedAt]))
+  const sorted = [...units.entries()].sort(([a, at], [b, bt]) =>
+    at === bt ? (a < b ? -1 : 1) : at < bt ? -1 : 1,
+  )
+  return sorted.slice(Math.max(0, sorted.length - limit)).map(([, at]) => at)
+}
 
 const sendKey = (source: string, eventId: string) => JSON.stringify([source, eventId])
 const notificationKey = (recipient: RecipientRef, identity: SendIdentity) =>
   JSON.stringify([recipientKey(recipient), identity.source, identity.eventId])
 export const subscriptionKey = (key: SubscriptionKey) =>
-  JSON.stringify([recipientKey(key.recipient), key.source, key.type, key.scope])
+  JSON.stringify([
+    recipientKey(key.recipient),
+    key.source,
+    key.type,
+    key.scope,
+    filterKey(key.filter),
+  ])
 
 const destinationKey = (ref: DestinationRef) =>
   JSON.stringify([recipientKey(ref.recipient), ref.id])
@@ -69,13 +153,16 @@ const unresolved = (marks: Marks) => marks.resolved === null && marks.superseded
 
 const beatOf = (facts: TenantFacts, recipient: RecipientRef): Beat =>
   facts.beats.get(recipientKey(recipient)) ?? { kind: 'default' }
+const strategyOf = (facts: TenantFacts, recipient: RecipientRef) =>
+  facts.strategies.get(recipientKey(recipient)) ?? null
 
 function boxEntry(facts: TenantFacts, record: NotificationRecord): BoxEntry {
   const send = facts.sends.get(sendKey(record.identity.source, record.identity.eventId))!
   const { type, content } = send.event
   const { title, body, locator } = content
   const { source } = record.identity
-  return { ...record, source, type, title, body, locator, external: send.external }
+  const { origin } = send.event
+  return { ...record, source, type, title, body, locator, external: send.external, origin }
 }
 
 export function memoryTxn(facts: TenantFacts): NotificationTxn {
@@ -87,6 +174,20 @@ export function memoryTxn(facts: TenantFacts): NotificationTxn {
     send: (source, eventId) => facts.sends.get(sendKey(source, eventId)) ?? null,
     insertSend(record) {
       facts.sends.set(sendKey(record.identity.source, record.identity.eventId), record)
+    },
+    replaceSend(record) {
+      facts.sends.set(sendKey(record.identity.source, record.identity.eventId), record)
+    },
+    subscriptionsIn: (source, scope) =>
+      [...facts.subscriptions.values()].filter(
+        subscription =>
+          subscription.source === source &&
+          subscription.scope.kind === 'subject' &&
+          subscription.scope.equals === scope,
+      ),
+    closedScope: (source, scope) => facts.closedScopes.get(sendKey(source, scope)) ?? null,
+    putClosedScope(record) {
+      facts.closedScopes.set(sendKey(record.source, record.scope), record)
     },
     recipients: () => [...facts.recipients.values()],
     ensureRecipient(recipient) {
@@ -116,6 +217,26 @@ export function memoryTxn(facts: TenantFacts): NotificationTxn {
     setBeat(recipient, beat) {
       facts.beats.set(recipientKey(recipient), beat)
     },
+    strategy: recipient => strategyOf(facts, recipient),
+    putStrategy(recipient, record) {
+      facts.strategies.set(recipientKey(recipient), record)
+    },
+    focus: recipient => facts.focus.has(recipientKey(recipient)),
+    putFocus(recipient, on) {
+      if (on) facts.focus.add(recipientKey(recipient))
+      else facts.focus.delete(recipientKey(recipient))
+    },
+    ceiling: recipient => facts.ceilings.get(recipientKey(recipient)) ?? null,
+    putCeiling(recipient, ceiling) {
+      if (ceiling === null) facts.ceilings.delete(recipientKey(recipient))
+      else facts.ceilings.set(recipientKey(recipient), ceiling)
+    },
+    strategyFailure: recipient => facts.failures.get(recipientKey(recipient))?.failure ?? null,
+    putStrategyFailure(recipient, failure) {
+      if (failure === null) facts.failures.delete(recipientKey(recipient))
+      else facts.failures.set(recipientKey(recipient), { recipient, failure })
+    },
+    putPullState: state => void facts.pulls.set(state.source, state),
     nextSequence: () => ++facts.sequence,
     notification: (recipient, identity) =>
       facts.notifications.get(notificationKey(recipient, identity)) ?? null,
@@ -131,10 +252,11 @@ export function memoryTxn(facts: TenantFacts): NotificationTxn {
         record => record.identity.source === source && record.replaceKey === replaceKey,
       ),
     currentSequence: () => facts.sequence,
-    pendingStrong: (recipient, after) =>
-      boxOf(recipient)
+    pendingStrong: (destination, after) =>
+      boxOf(destination.recipient)
         .filter(record => record.level === 'strong' && !record.quiet && record.sequence > after)
         .filter(record => unresolved(record.marks))
+        .filter(record => !inStrongUnit(facts, destination, record.identity))
         .sort((a, b) => a.sequence - b.sequence)
         .map(record => boxEntry(facts, record)),
     unresolved: recipient =>
@@ -156,6 +278,26 @@ export function memoryTxn(facts: TenantFacts): NotificationTxn {
     putUnit(unit) {
       facts.units.set(unit.id, unit)
     },
+    noteMembers(unit, members) {
+      const recipient = recipientKey(unit.destination.recipient)
+      const rows = members.length === 0 ? [MARKER] : members
+      for (const { source, eventId } of rows) {
+        const member = {
+          recipient,
+          destination: unit.destination.id,
+          source,
+          eventId,
+          unit: unit.id,
+          kind: unit.kind,
+          formedAt: unit.formedAt,
+        }
+        const key = JSON.stringify([recipient, member.destination, source, eventId, unit.id])
+        facts.members.set(key, member)
+      }
+    },
+    lastUnitAt: (destination, identity) =>
+      lastUnitAt(facts, destination.recipient, identity, destination.id),
+    recentUnits: (recipient, limit) => recentUnits(facts, recipient, limit),
     reminded: (recipient, item) => facts.reminders.has(reminderKey(recipient, item)),
     insertReminder(recipient, item) {
       facts.reminders.add(reminderKey(recipient, item))
@@ -193,6 +335,26 @@ function summary(facts: TenantFacts, record: NotificationRecord): NotificationSu
     cause,
     acceptedAt,
     marks,
+    external: send.external,
+    subject: send.event.subject,
+    replaceKey: send.event.replaceKey,
+  }
+}
+
+type Commit = <T>(tenant: TenantId, script: (txn: NotificationTxn) => T) => Promise<StoreAnswer<T>>
+type Read = <T>(tenant: TenantId, query: (facts: TenantFacts) => T) => StoreRead<T>
+
+function sourceFaces(
+  commit: Commit,
+  read: Read,
+): Pick<NotificationStore, 'setPullState' | 'pullStates' | 'closeScope' | 'prune'> {
+  const bySource = (a: PullState, b: PullState) =>
+    a.source < b.source ? -1 : a.source > b.source ? 1 : 0
+  return {
+    setPullState: (tenant, command) => commit(tenant, txn => writePullState(txn, command)),
+    closeScope: (tenant, command) => commit(tenant, txn => closeScope(txn, command)),
+    prune: (tenant, command) => commit(tenant, txn => pruneScopes(txn, command)),
+    pullStates: async tenant => read(tenant, facts => [...facts.pulls.values()].sort(bySource)),
   }
 }
 
@@ -244,22 +406,33 @@ export function createMemoryStore(): MemoryStore {
     facts: factsOf,
     accept: (tenant, command) => commit(tenant, txn => acceptSend(txn, command)),
     mark: (tenant, command) => commit(tenant, txn => markNotification(txn, command)),
+    snooze: (tenant, command) => commit(tenant, txn => snoozeNotification(txn, command)),
     subscribe: (tenant, command) => commit(tenant, txn => writeSubscription(txn, command)),
     setBeat: (tenant, command) =>
       commit(tenant, txn => {
         writeBeat(txn, command)
         return null
       }),
+    setStrategy: (tenant, command) => commit(tenant, txn => writeStrategy(txn, command)),
+    setFocus: (tenant, command) => commit(tenant, txn => writeFocus(txn, command)),
+    setCeiling: (tenant, command) => commit(tenant, txn => writeCeiling(txn, command)),
+    noteStrategyFailure: (tenant, command) =>
+      commit(tenant, txn => writeStrategyFailure(txn, command)),
     subscription: async (tenant, key) =>
       read(tenant, facts => facts.subscriptions.get(subscriptionKey(key)) ?? null),
     subscriptions: async (tenant, recipient) =>
       read(tenant, facts => memoryTxn(facts).subscriptionsOf(recipient)),
+    tenantSubscriptions: async tenant => read(tenant, facts => [...facts.subscriptions.values()]),
     beat: async (tenant, recipient) => read(tenant, facts => beatOf(facts, recipient)),
+    strategy: async (tenant, recipient) => read(tenant, facts => strategyOf(facts, recipient)),
+    focus: async (tenant, recipient) =>
+      read(tenant, facts => facts.focus.has(recipientKey(recipient))),
     destination: (tenant, command) => commit(tenant, txn => writeDestination(txn, command)),
     formStrong: (tenant, command) => commit(tenant, txn => formStrongUnit(txn, command)),
     formBeat: (tenant, command) => commit(tenant, txn => formBeatUnit(txn, command)),
     remind: (tenant, command) => commit(tenant, txn => remindStanding(txn, command)),
     recordDelivery: (tenant, command) => commit(tenant, txn => recordDelivery(txn, command)),
+    ...sourceFaces(commit, read),
     destinations: async (tenant, recipient) =>
       read(tenant, facts => memoryTxn(facts).destinations(recipient)),
     delivery: async (tenant, now) =>
@@ -272,15 +445,23 @@ export function createMemoryStore(): MemoryStore {
         due: [...facts.units.values()].filter(
           unit => unit.state === 'pending' && unit.dueAt <= now,
         ),
+        failures: [...facts.failures.values()],
       })),
-    pendingStrong: async (tenant, ref) =>
+    pendingStrong: async (tenant, ref, now) =>
       read(tenant, facts => {
         const txn = memoryTxn(facts)
         const destination = txn.destinations(ref.recipient).find(entry => entry.id === ref.id)
-        return destination === undefined
-          ? []
-          : txn.pendingStrong(ref.recipient, destination.strongCursor)
+        return destination === undefined ? [] : strongPendingAt(txn, destination, now)
       }),
+    attention: async (tenant, recipient, identities, limit) =>
+      read(tenant, facts => ({
+        lastUnitAt: identities.map(identity => lastUnitAt(facts, recipient, identity)),
+        recentUnits: recentUnits(facts, recipient, limit),
+        strategy: strategyOf(facts, recipient),
+        focus: facts.focus.has(recipientKey(recipient)),
+        ceiling: facts.ceilings.get(recipientKey(recipient)) ?? null,
+        failure: facts.failures.get(recipientKey(recipient))?.failure ?? null,
+      })),
     unresolved: async (tenant, recipient) =>
       read(tenant, facts => memoryTxn(facts).unresolved(recipient)),
     subscriptionsFor: async (tenant, source, type) =>
@@ -318,10 +499,9 @@ export function createMemoryStore(): MemoryStore {
         const record = facts.notifications.get(notificationKey(ref.recipient, ref.identity))
         if (record === undefined) return null
         const { event } = facts.sends.get(sendKey(ref.identity.source, ref.identity.eventId))!
-        const { subject, at, content } = event
+        const { at, content } = event
         return {
           ...summary(facts, record),
-          subject,
           at,
           body: content.body,
           locator: content.locator,

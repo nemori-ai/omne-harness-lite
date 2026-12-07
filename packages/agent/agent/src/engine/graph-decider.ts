@@ -1,0 +1,217 @@
+import {
+  LOOP_DEFINITION_CATALOG,
+  NEEDS_COMPACTION,
+  parseLoopGraph,
+  unattendedLoopGraph,
+  type LoopAttendance,
+  type LoopData,
+  type LoopFinalStanding,
+  type LoopGraph,
+  type LoopRecordView,
+} from '@omne-harness/agent-contract'
+import {
+  finalStanding,
+  nodePath,
+  standing,
+  start,
+  step,
+  type LoopBudget,
+  type LoopEngineCall,
+  type LoopEngineState,
+  type LoopStanding,
+} from '../graph-engine/index.ts'
+import {
+  differs,
+  isRecord,
+  requestOf,
+  type AskedCall,
+  type LoopRequest,
+  type Wake,
+} from './loop-request.ts'
+
+/** What the decider hears of a model call Model authoritatively never took, once the execution only closes. */
+export const MODEL_NOT_TAKEN = 'the model took no call'
+
+const said = (heard: LoopData, key: string) => (isRecord(heard) ? heard[key] : undefined)
+
+function modelOutcome(heard: LoopData): string {
+  const blocked = said(heard, 'blocked')
+  if (blocked !== undefined) return blocked === NEEDS_COMPACTION ? 'needs_compaction' : 'blocked'
+  if (said(heard, 'rejected') !== undefined) return 'rejected'
+  if (said(heard, 'lost') === true) return 'lost'
+  if (said(heard, 'ok') === true) return 'reply'
+  if (said(heard, 'interrupted') === true) return 'interrupted'
+  return said(heard, 'text') === MODEL_NOT_TAKEN ? 'not_taken' : 'no_reply'
+}
+
+const DONE = new Map([
+  ['tool', 'result'],
+  ['code', 'result'],
+  ['chat', 'reply'],
+  ['generate', 'made'],
+  ['media', 'result'],
+  ['live_open', 'opened'],
+])
+
+function answered(heard: LoopData, done: string): string {
+  if (said(heard, 'blocked') !== undefined) return 'blocked'
+  return said(heard, 'ok') === true ? done : 'failed'
+}
+
+function decided(heard: LoopData): string {
+  if (said(heard, 'refused') === true) return 'refused'
+  const choice = said(heard, 'choice')
+  return answered(heard, typeof choice === 'string' ? choice : 'failed')
+}
+
+const delegated = (done: string) => (heard: LoopData) =>
+  said(heard, 'withdrawn') === true ? 'withdrawn' : answered(heard, done)
+
+const vetoedOr = (heard: LoopData, otherwise: string) =>
+  said(heard, 'veto') === undefined ? otherwise : 'vetoed'
+
+const contextRead = (heard: LoopData) =>
+  said(heard, 'refused') !== undefined
+    ? 'refused'
+    : said(heard, 'unavailable') !== undefined
+      ? 'unavailable'
+      : 'read'
+
+const saidOf = (ends: readonly string[]) => (heard: LoopData) =>
+  ends.find(end => said(heard, end) !== undefined) ?? 'unavailable'
+
+const ENDS = new Map<string, (heard: LoopData) => string>([
+  ...[...DONE].map(([entry, done]) => [entry, (heard: LoopData) => answered(heard, done)] as const),
+  ['take', heard => (said(heard, 'unreachable') === true ? 'unreachable' : 'taken')],
+  ['model', modelOutcome],
+  ['decide', decided],
+  ['agent', delegated('report')],
+  ['workflow', delegated('result')],
+  ['extend', heard => vetoedOr(heard, 'passed')],
+  ['act', () => 'done'],
+  ['compact', () => 'done'],
+  ['runtime_context', contextRead],
+  ['live_say', saidOf(['taken', 'seen', 'refused', 'unavailable'])],
+  ['live_end', saidOf(['requested', 'settled', 'unavailable'])],
+])
+
+/** The outcome of a node that the answer the record fed its call amounts to. */
+export function outcomeOf(entry: string, heard: LoopData): string {
+  if (said(heard, 'backgrounded') !== undefined) return 'backgrounded'
+  return ENDS.get(entry)?.(heard) ?? 'vetoed'
+}
+
+const located = (...parts: readonly (string | null)[]) =>
+  parts.filter(part => part !== null).join(': ')
+const failing = (...where: readonly (string | null)[]): LoopRequest => {
+  return { kind: 'fail', reason: located(...where), cannotFit: false, vetoable: false }
+}
+
+/** The request a call of the engine is to the driver; one the driver cannot make is a failure that says why. */
+export function requestFor({ place, ask }: LoopEngineCall): LoopRequest {
+  if (ask.kind === 'withdraw') return { kind: 'withdraw', of: ask.of }
+  const request = requestOf(ask.entry, ask.request)
+  return typeof request === 'string' ? failing(place.node, request) : request
+}
+
+type Recorded = Pick<LoopRecordView, 'fed' | 'calls'>
+
+export type DetachedStanding = Readonly<{ node: string; call: number; reference: string }>
+
+/** The graph engine as the decider of one drive: it folds what the record fed on from where the last wake left it. */
+export class GraphDecider {
+  private readonly graph: LoopGraph
+  private readonly budget: LoopBudget
+  private state: LoopEngineState
+  private readonly calls: LoopEngineCall[]
+  private fed = 0
+  private matched = 0
+  private readonly detached = new Map<string, DetachedStanding>()
+
+  constructor(graph: LoopGraph, budget: LoopBudget) {
+    const begun = start(graph, budget)
+    this.graph = graph
+    this.budget = budget
+    this.state = begun.state
+    this.calls = [...begun.calls]
+  }
+
+  wake(view: Recorded, answers: Pick<ReadonlyMap<number, LoopData>, 'get'>): Wake {
+    for (; this.state.fault === null && this.fed < view.fed.length; this.fed += 1) {
+      const call = view.fed[this.fed]!
+      const asked = this.calls[call - 1]
+      const heard = answers.get(call)
+      if (asked === undefined)
+        return { kind: 'diverged', call, reason: 'the record answers a call not asked' }
+      if (heard === undefined) throw new TypeError(`the record feeds call ${call} with no answer`)
+      const outcome = asked.ask.kind === 'node' ? outcomeOf(asked.ask.entry, heard) : 'withdrawn'
+      const next = step(this.graph, this.state, { call, outcome, data: heard }, this.budget)
+      if ('failure' in next) return { kind: 'diverged', call, reason: next.failure.reason }
+      this.state = next.ok.state
+      this.calls.push(...next.ok.calls)
+      this.follow(asked, call, heard)
+    }
+    return this.asked(view)
+  }
+
+  standingAfter(
+    view: Recorded,
+    answers: Pick<ReadonlyMap<number, LoopData>, 'get'>,
+  ): LoopFinalStanding {
+    this.wake(view, answers)
+    return finalStanding(this.graph, this.state)
+  }
+
+  nodeOf(call: number): string | null {
+    const asked = this.calls[call - 1]
+    return asked === undefined ? null : nodePath(asked.place)
+  }
+
+  standing(): Readonly<{ graph: LoopStanding; detached: readonly DetachedStanding[] }> {
+    return { graph: standing(this.graph, this.state), detached: [...this.detached.values()] }
+  }
+
+  private follow(asked: LoopEngineCall, call: number, heard: LoopData): void {
+    const reference = said(said(heard, 'backgrounded') ?? null, 'call')
+    if (typeof reference === 'string')
+      this.detached.set(reference, { node: asked.place.node, call, reference })
+    const inputs = said(heard, 'inputs')
+    if (!Array.isArray(inputs)) return
+    for (const input of inputs)
+      this.detached.delete(String(said(said(input, 'background') ?? null, 'call')))
+  }
+
+  // A call within the record must be the recorded one; a call beyond it is asked now.
+  private asked(view: Recorded): Wake {
+    const { fault } = this.state
+    const requests = this.calls.slice(this.matched).map(requestFor)
+    if (fault?.kind === 'evaluation')
+      requests.push(failing(fault.place.node, fault.exit, fault.source, fault.reason))
+    const asked: AskedCall[] = []
+    for (const [at, request] of requests.entries()) {
+      const call = this.matched + at + 1
+      const recorded = view.calls[call - 1]
+      const reason = recorded === undefined ? null : differs(request, recorded)
+      if (reason !== null) return { kind: 'diverged', call, reason }
+      if (recorded === undefined) asked.push({ call, request })
+    }
+    this.matched = Math.min(this.calls.length, view.calls.length)
+    if (fault?.kind === 'transitions') return { kind: 'exceeded', diagnostic: fault.reason }
+    return asked.length > 0 ? { kind: 'asked', calls: asked } : { kind: 'waiting' }
+  }
+}
+
+/** The decider of a drive on this graph; where nobody attends, on the graph derived from it that waits for no person. */
+export function graphDecider(
+  raw: LoopData,
+  budget: LoopBudget,
+  attendance: LoopAttendance,
+): GraphDecider {
+  const parsed = parseLoopGraph(raw, LOOP_DEFINITION_CATALOG)
+  if ('ok' in parsed) {
+    const graph = attendance === 'unattended' ? unattendedLoopGraph(parsed.ok) : parsed.ok
+    return new GraphDecider(graph, budget)
+  }
+  const found = parsed.failure.map(({ node, exit, reason }) => located(node, exit, reason))
+  throw new TypeError(`the loop's graph does not pass its check: ${found.join('; ')}`)
+}

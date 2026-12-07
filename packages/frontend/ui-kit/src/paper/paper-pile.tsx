@@ -32,6 +32,7 @@ export type PileLeaf = Readonly<{
   key: string
   name: string
   content: React.ReactNode
+  aside?: React.ReactNode
   size?: Size
 }>
 
@@ -97,7 +98,12 @@ function Leaf({
         } as React.CSSProperties
       }
     >
-      {open ? <span className="omne-paper-name-text omne-paper-quiet">{leaf.name}</span> : null}
+      {open ? (
+        <div className="omne-paper-pile-leaf-name omne-paper-quiet">
+          <span className="omne-paper-name-text">{leaf.name}</span>
+          {leaf.aside === undefined ? null : <span className="omne-paper-aside">{leaf.aside}</span>}
+        </div>
+      ) : null}
       <div className="omne-paper-leaf">{leaf.content}</div>
     </div>
   )
@@ -111,9 +117,9 @@ export function PaperPile({
   onOpenChange,
   onPlace,
   aside,
-  pending = false,
+  pending,
   roleDescription = '一叠',
-  unnamedLabel = '没有名字的一叠',
+  unnamedLabel = '一叠',
   handleLabel,
   handleDescription = '把手',
   openLabel = '展开',
@@ -137,7 +143,7 @@ export function PaperPile({
   readonly className?: string
 }): React.JSX.Element {
   const frame = usePaperFrame()
-  const carry = useCarry({ box, frame, onPlace, onPress: undefined, resizable: false })
+  const carry = useCarry({ box, frame, onPlace, onPress: undefined, resizable: false, pending })
   const title = name ?? unnamedLabel
   const drawn = open ? leaves : leaves.slice(0, SHOWN)
   const sizes = sizesOf(drawn, box)

@@ -27,7 +27,7 @@ import type {
   Termination,
   CallState,
 } from './result.ts'
-import type { MaterializationReceipt } from './provider-protocol.ts'
+import type { JobHandle, MaterializationReceipt } from './provider-protocol.ts'
 import type { DurableEvidence } from './result.ts'
 import type { CallAccount } from '@omne-harness/call-account'
 import type { MessagesWitness } from './messages-witness.ts'
@@ -109,6 +109,7 @@ export type DispatchRecord = Readonly<{
   instants?: DispatchInstants
   /** The upstream's identity of this request, taken from a response header; used only to look up its cost. */
   request?: string
+  job?: JobHandle
   connectRetries?: readonly ConnectRetryReason[]
   lookup?: Readonly<{ misses: number; exhausted: boolean }>
   lateDelivered?: string

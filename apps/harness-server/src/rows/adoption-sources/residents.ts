@@ -205,7 +205,7 @@ async function plannedTools<P>(
   return succeed(material)
 }
 
-const SKILLS_SEGMENT = 'skills'
+export const SKILLS_SEGMENT = 'skills'
 const SKILL_CATEGORY = skillBodyContract().category
 
 const lineDigest = (line: string) => `sha256:${createHash('sha256').update(line).digest('hex')}`

@@ -22,7 +22,7 @@ if [ $# -gt 1 ]; then
   shift
   cfgs=("$@")
 else
-  cfgs=(view-clear view-fold bad-in-flight-ignored bad-no-epoch-at-outcome bad-late-answer-kept bad-trust-after-unknown bad-keep-after-ok bad-fold-any bad-witness-hit-clear bad-witness-hit-fold)
+  cfgs=(view-clear view-fold view-carried bad-carried-crowded bad-witness-hit-carried bad-in-flight-ignored bad-no-epoch-at-outcome bad-late-answer-kept bad-trust-after-unknown bad-keep-after-ok bad-fold-any bad-witness-hit-clear bad-witness-hit-fold)
 fi
 
 : > "$out/summary.txt"

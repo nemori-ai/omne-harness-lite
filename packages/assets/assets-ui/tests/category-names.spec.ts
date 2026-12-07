@@ -40,7 +40,7 @@ it('a refused page or a failed call is failed with its reason, never an empty li
   ;(await refused.next('list-categories')).answer({ outcome: 'basis-unavailable' })
   expect(await refusedReading).toEqual({
     kind: 'failed',
-    notice: { kind: 'refused', text: '服务端暂时读不出需要的依据，稍后再试。' },
+    notice: { kind: 'refused', text: '暂时读不到需要的信息，稍后再试。' },
   })
 
   const failing = createCategoryNames({
