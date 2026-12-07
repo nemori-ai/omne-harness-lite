@@ -31,9 +31,14 @@ import {
   type ReceiptV2,
   type SqlIdentity,
 } from '@omne-harness/sql-contract'
-import { canonicalText, decodeValue, encodeValue } from './codec.ts'
+import { blobDigest, canonicalText, decodeValue, encodeValue } from './codec.ts'
 import { OWNER } from './cursor.ts'
-import { SESSION_PARTICIPANT, decodeSessionReply, sessionCommandFacts } from './participants.ts'
+import {
+  SESSION_PARTICIPANT,
+  decodeSessionReply,
+  executionRecordBlobFacts,
+  sessionCommandFacts,
+} from './participants.ts'
 import { heardOf, throughSessionLog } from './committed.ts'
 import {
   domainOf,
@@ -80,10 +85,18 @@ const attemptOf = (
 type Submission = Omit<CommitRequestV2, 'identity'>
 type Submit = () => Promise<Outcome<Submission, SessionFailure>>
 
-const ordinaryOf = <P>(context: Context<P>, command: FactCommandV2): Submission => ({
+const ordinaryOf = <P>(context: Context<P>, commands: readonly FactCommandV2[]): Submission => ({
   ...context.options.combination,
-  commands: sessionCommitCommands([command]),
+  commands: sessionCommitCommands(commands),
 })
+
+// A graph handed in with a create is kept once, by the owner of the content table, in the same commit.
+function handedGraph(command: SessionCommand): readonly FactCommandV2[] {
+  if (command.kind !== 'create' || command.input.loopGraph === undefined) return []
+  const payload = canonicalText(command.input.loopGraph)
+  const blob = { digest: blobDigest(payload), media: 'application/json', payload }
+  return [executionRecordBlobFacts({ tenant: command.input.tenant, blobs: [blob] })]
+}
 
 function protectedSubmission<P>(
   source: SessionProtectedBasisSource<P>,
@@ -291,7 +304,7 @@ export async function commitFacts<P>(
   domain: TenantDomainRef,
   session: string,
   expected: Expected,
-  command: FactCommandV2,
+  commands: readonly FactCommandV2[],
   mark: Recall = markRecovered,
   submit?: Submit,
 ): Promise<Outcome<unknown, SessionFailure>> {
@@ -304,7 +317,7 @@ export async function commitFacts<P>(
     let submission: Submission
     if (submit === undefined) {
       identity = attemptOf(domain, session, operation, attempt)
-      submission = ordinaryOf(context, command)
+      submission = ordinaryOf(context, commands)
     } else {
       const slot = await generationFrom(context, domain, session, expected, attempt, mark)
       if (slot.kind === 'answered') return slot.answer
@@ -399,7 +412,10 @@ async function commitAllowed<P>(
     command.kind !== 'change' ||
     command.input.declaration.kind !== 'permission-assignment'
   )
-    return commitFacts(context, domain, command.input.session, expected, facts)
+    return commitFacts(context, domain, command.input.session, expected, [
+      ...handedGraph(command),
+      facts,
+    ])
   const qualification = allowed.writeQualification
   if (qualification === undefined) return failure({ kind: 'denied', action: command.kind })
   return commitFacts(
@@ -407,7 +423,7 @@ async function commitAllowed<P>(
     domain,
     command.input.session,
     expected,
-    facts,
+    [facts],
     markRecovered,
     protectedSubmission(source, { access, command, qualification, session: facts }),
   )
@@ -426,10 +442,9 @@ async function lookup<P>(
   }
   const result = await context.options.storage.commit({
     identity,
-    ...ordinaryOf(
-      context,
+    ...ordinaryOf(context, [
       sessionFacts({ intent: 'query', tenant: domain.text, session, operation }),
-    ),
+    ]),
   })
   if (result.kind !== 'committed')
     return failure(unavailable(`the receipt lookup did not commit: ${result.kind}`))

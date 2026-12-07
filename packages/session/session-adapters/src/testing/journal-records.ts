@@ -132,6 +132,14 @@ function bodyOf(
         : { kind: 'message', message: blob(blobs, fact.message), source: fact.source }
     case 'message.published':
       return { kind: 'message', message: blob(blobs, fact.message), source: fact.source }
+    case 'loop.call-recorded':
+      return {
+        kind: 'call-recorded',
+        call: fact.call,
+        node: fact.node,
+        request: blob(blobs, fact.request),
+        answer: blob(blobs, fact.answer),
+      }
     case 'control.stage':
       return {
         kind: 'control',

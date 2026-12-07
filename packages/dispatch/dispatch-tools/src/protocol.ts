@@ -75,7 +75,7 @@ const shapes = {
   help: z.strictObject({ name: z.enum(agentsCommandNames).optional() }),
   targets: z.strictObject({}),
   dispatch: z.strictObject({
-    mode: z.enum(DISPATCH_MODES),
+    mode: z.enum(DISPATCH_MODES).exclude(['workflow']),
     agent: z.string().min(1).max(200),
     instruction: text,
     expectation: z.string().min(1).max(4000).optional(),
@@ -134,31 +134,41 @@ const sendable = (ctx: { jsonSchema: { readOnly?: boolean } }) => {
   delete ctx.jsonSchema.readOnly
 }
 
-export function agentsContract(name: AgentsCommandName): ParameterContract {
-  const document = z.toJSONSchema(shapes[name], { override: sendable })
+export const agentsContract = (name: AgentsCommandName): ParameterContract =>
+  contractOf(shapes[name])
+
+export function contractOf(shape: z.ZodType): ParameterContract {
+  const document = z.toJSONSchema(shape, { override: sendable })
   const { $schema: _dialect, ...schema } = document as Record<string, unknown>
   return { schema: tree(schema), vocabulary, descriptions: [] }
 }
 
 const strictJson = createDefaultParameterCodec(limits)
 
+export const agentsParameterCodec = (name: AgentsCommandName): ParameterCodec<AgentsArguments> =>
+  commandCodec(shapes[name], name, agentsAdoption)
+
 /** Parses one command's params. A field the command does not have is invalid: it is never dropped silently. */
-export function agentsParameterCodec(name: AgentsCommandName): ParameterCodec<AgentsArguments> {
+export function commandCodec<A>(
+  shape: z.ZodType,
+  name: string,
+  adoption: typeof agentsAdoption,
+): ParameterCodec<A> {
   if ('failure' in strictJson) throw new TypeError(strictJson.failure.reason)
   const base = strictJson.ok
   return {
-    adoption: agentsAdoption,
+    adoption,
     parse(input) {
       const read = base.parse(input)
       if ('failure' in read) return read
-      const parsed = shapes[name].safeParse(JSON.parse(writeJsonText(read.ok)))
+      const parsed = shape.safeParse(JSON.parse(writeJsonText(read.ok)))
       if (!parsed.success) {
         const problems = parsed.error.issues.map(({ path, message }) =>
           path.length === 0 ? message : `${path.join('.')}: ${message}`,
         )
         return fail({ kind: 'invalid', reason: problems.join('; ') })
       }
-      return succeed({ command: name, params: parsed.data } as AgentsArguments)
+      return succeed({ command: name, params: parsed.data } as A)
     },
   }
 }

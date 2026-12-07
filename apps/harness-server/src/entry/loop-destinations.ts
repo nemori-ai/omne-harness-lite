@@ -9,8 +9,8 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import { toolRuntimeHolder } from '../rows/tool-runtime/holder.ts'
 import { verifySessionWork } from '../rows/tool-runtime/session-work.ts'
 
-/** The call whose run in the background is a dispatch. */
-const DISPATCHING = { tool: 'Agents', command: 'dispatch' } as const
+/** The calls whose run in the background is a dispatch: a delegated dispatch, and the run of a workflow. */
+const DISPATCHING: Readonly<Record<string, string>> = { Agents: 'dispatch', DynamicWorkflow: 'run' }
 const OWNER = 'loopDestinations'
 
 const commandOf = (given: LoopData): LoopData | undefined =>
@@ -25,8 +25,8 @@ export function createLoopDestinations(
 ): LoopCallDestinations<unknown> {
   return {
     async of({ principal, tenant, tool, arguments: given, call }) {
-      if (tool !== DISPATCHING.tool || commandOf(given) !== DISPATCHING.command)
-        return succeed(null)
+      const command = DISPATCHING[tool]
+      if (command === undefined || commandOf(given) !== command) return succeed(null)
       const work = await verifySessionWork(verifier(), principal, tenant)
       if (work.kind === 'unavailable')
         return fail({ kind: 'unavailable', owner: OWNER, diagnostic: work.diagnostic })

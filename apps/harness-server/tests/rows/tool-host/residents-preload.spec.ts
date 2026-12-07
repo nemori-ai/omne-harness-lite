@@ -27,6 +27,7 @@ const CODING = [
   'Canvas',
   'Code',
   'DRB',
+  'DynamicWorkflow',
   'Files',
   'Notifications',
   'OmneExtensionPoints',

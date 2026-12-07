@@ -118,6 +118,15 @@ const ASKING = new Map<string, Asking>(
             detach: detach === true,
           }
         : 'agent is not the name of an agent definition, or instruction is not text',
+    workflow: ({ name, input, detach }) =>
+      typeof name === 'string' && name !== '' && typeof input === 'string'
+        ? {
+            kind: 'tool',
+            tool: 'DynamicWorkflow',
+            arguments: running(name, input),
+            detach: detach === true,
+          }
+        : 'name is not the name of a workflow definition, or input is not text',
     live_open: fields =>
       typeof fields['instructions'] === 'string'
         ? named('live', fields)
@@ -166,6 +175,12 @@ const delegating = (agent: string, instruction: string, more: LoopFields): LoopD
   command: 'dispatch',
   intent: `delegate to ${agent}`,
   params: { mode: 'delegate', agent, instruction, ...more },
+})
+
+const running = (name: string, input: string): LoopData => ({
+  command: 'run',
+  intent: `run workflow ${name}`,
+  params: { name, input },
 })
 
 const executing = (code: string, input: LoopData | undefined): LoopData =>

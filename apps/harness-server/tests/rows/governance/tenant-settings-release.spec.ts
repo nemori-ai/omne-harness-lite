@@ -42,6 +42,8 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Code/run:auto',
         'DRB/delete:ask',
         'DRB/release:ask',
+        'DynamicWorkflow/read:auto',
+        'DynamicWorkflow/run:auto',
         'Files/read:auto',
         'Files/write:ask',
         'Goal/propose:auto',

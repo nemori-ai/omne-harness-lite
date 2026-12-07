@@ -10,7 +10,10 @@ import type { ToolCallId } from '@omne-harness/tool-contract'
 import type { ContentReference } from '@omne-harness/content-block'
 
 /** The loop the coordinator of an execution has selected now; none goes by the current loop. */
-export type LoopChoice = Readonly<{ kind: 'none' }> | Readonly<{ kind: 'named'; name: string }>
+export type LoopChoice =
+  | Readonly<{ kind: 'none' }>
+  | Readonly<{ kind: 'named'; name: string }>
+  | Readonly<{ kind: 'graph'; digest: string }>
 
 export interface LoopSelection<P> {
   read(input: Access<P> & Readonly<{ execution: AgentExecutionId }>): Reply<LoopChoice>
@@ -32,6 +35,10 @@ export interface RunCancels<P> {
         reason: DurableEvidence
       }>,
   ): Reply<RunCancelAnswer>
+}
+
+export interface LoopGraphs<P> {
+  read(input: Access<P> & Readonly<{ digest: string }>): Reply<LoopData>
 }
 
 export interface LoopDefinitions<P> {

@@ -31,6 +31,7 @@ export { sampleCompactionInput, sampleCompactionAdoption } from './testing-compa
 export { graphLoops, unchosenLoops } from './testing-loops.ts'
 export {
   HEARD_POINT,
+  NO_STANDING,
   hearThen,
   reactLoop,
   straightLoop,

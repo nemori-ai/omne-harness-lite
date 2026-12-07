@@ -63,6 +63,7 @@ describe('every loop definition the tenant holds', () => {
 const GIVEN = async (): Promise<LoopFacts> => ({
   definitions: { kind: 'any' },
   modelKinds: { kind: 'any' },
+  workflows: { kind: 'any' },
 })
 
 describe('whether a session of an Agent definition may select a name', () => {
@@ -183,6 +184,7 @@ describe('what only the moment can say of a loop (AG-53, as the session sees it)
       return {
         definitions: { kind: 'listed', names: [] },
         modelKinds: { kind: 'listed', kinds: [] },
+        workflows: { kind: 'listed', names: [] },
       }
     }
     expect(await loopTarget(layers, 'careful', open, none)).toEqual({

@@ -1,20 +1,14 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ContentBlock } from '@omne-harness/content-block'
+import type { DurableEvidence, ToolFailure, ToolRenderedResult } from '@omne-harness/tool-contract'
 import type {
-  DurableEvidence,
-  ToolOperationId,
-  ToolFailure,
-  ToolRenderedResult,
-} from '@omne-harness/tool-contract'
-import type {
-  PreparationRecord,
   ReleaseRecord,
   ReleaseProgress,
+  ResultPolicy,
   ToolTask,
 } from '@omne-harness/tool-contract/provider'
-import { decodeToolOperationId } from '@omne-harness/tool-contract'
 import { invalid, type MutationInput } from './boundary.ts'
-import { digestOf, mintEvidence, sameFactValue } from './evidence.ts'
+import { mintEvidence, sameFactValue } from './evidence.ts'
 import {
   operationRecord,
   put,
@@ -27,94 +21,12 @@ import {
 
 import { taskKey, type CallRecord, type LedgerWrite } from './ledger-store.ts'
 import { releaseBasisOf } from './ledger-start.ts'
-
-export function settlementOperation(
-  purpose: 'release-environment',
-  place: unknown,
-): ToolOperationId {
-  const decoded = decodeToolOperationId(`${purpose}:${digestOf(place)}`)
-  if ('failure' in decoded) throw new Error('invalid internal settlement operation')
-  return decoded.ok
-}
-
-export function processCustodyCovered<B extends ContentBlock>(
-  snapshot: Snapshot,
-  value: ToolRenderedResult<B>,
-): boolean {
-  const retained = value.attachments
-  return [...snapshot.facts.values()].every(
-    saved =>
-      saved.fact.kind !== 'process' ||
-      saved.fact.blocks.every(({ content }) => {
-        if ('ref' in content) return retained.some(ref => sameFactValue(ref, content.ref))
-        return content.kind !== 'file'
-      }),
-  )
-}
-
-export function releaseIntent(preparation: PreparationRecord, custody: DurableEvidence) {
-  return { preparation, custody }
-}
-
-export function planEnvironmentRelease(
-  snapshot: Snapshot,
-  call: CallRecord,
-  final: DurableEvidence,
-  custody: DurableEvidence,
-  mint: Mint,
-): Outcome<
-  Readonly<{ release: ReleaseRecord; writes: readonly LedgerWrite[] }> | null,
-  ToolFailure
-> {
-  const environment = call.environment
-  if (environment === null) return succeed(null)
-  const preparation = call.preparations.find(item => item.operation === environment.preparation)
-  if (preparation === undefined) return succeed(null)
-  const known = snapshot.releases.get(preparation.operation)
-  if (known !== undefined) return succeed({ release: known.release, writes: [] })
-  const operation = settlementOperation('release-environment', {
-    tenant: call.tenant,
-    call: call.call,
-    preparation: preparation.operation,
-    final,
-  })
-  const inputDigest = digestOf(releaseIntent(preparation, custody))
-  const operationReceipt = recall(snapshot, operation, inputDigest, 'plan-release')
-  if ('failure' in operationReceipt) return operationReceipt
-  const release: ReleaseRecord = {
-    tenant: call.tenant,
-    call: call.call,
-    operation,
-    adoption: preparation.adoption,
-    inputDigest,
-    preparation: preparation.operation,
-    resource: environment.resources,
-    custody,
-  }
-  return succeed({
-    release,
-    writes: [
-      put({
-        kind: 'environment-release',
-        environmentRelease: {
-          release,
-          progress: { kind: 'pending', diagnostic: 'environment-release-pending' },
-        },
-      }),
-      put({
-        kind: 'task',
-        task: {
-          kind: 'release',
-          operation,
-          state: 'pending',
-          diagnostic: null,
-          release,
-        },
-      }),
-      put(operationRecord({ ...release, inputDigest }, { kind: 'plan-release', release }, mint)),
-    ],
-  })
-}
+import {
+  planEnvironmentRelease,
+  planOwedReleases,
+  processCustodyCovered,
+  settledResultValue,
+} from './ledger-release-plan.ts'
 
 type CleanupCommand = MutationInput<unknown> & Readonly<{ inputDigest: string }>
 export type PlanReleaseCommand = CleanupCommand &
@@ -156,7 +68,8 @@ export function decidePlanRelease<B extends ContentBlock>(
   const call = snapshot.call
   if (call === null) return reply(invalid('call', 'unknown-call'))
   const preparation = call.preparations.find(item => sameFactValue(item, command.preparation))
-  if (preparation === undefined || call.environment?.preparation !== preparation.operation)
+  const { environment } = call
+  if (preparation === undefined || environment?.preparation !== preparation.operation)
     return reply(invalid('preparation', 'not-original-preparation'))
   const basis = releaseBasisOf(snapshot)
   if (basis?.kind !== 'physical-end' || call.state.phase !== 'settled')
@@ -173,12 +86,19 @@ export function decidePlanRelease<B extends ContentBlock>(
     !processCustodyCovered(snapshot, value)
   )
     return reply(unsupported)
-  const planned = planEnvironmentRelease(snapshot, call, basis.proof, command.custody, mint)
+  const planned = planEnvironmentRelease(
+    snapshot,
+    call,
+    environment,
+    basis.proof,
+    command.custody,
+    mint,
+  )
   if ('failure' in planned) return reply(planned)
   if (planned.ok === null) return reply(invalid('preparation', 'not-original-preparation'))
   const { release, writes } = planned.ok
   if (
-    !sameFactValue(release.resource, call.environment.resources) ||
+    !sameFactValue(release.resource, environment.resources) ||
     !sameFactValue(release.custody, command.custody)
   )
     return reply(invalid('release', 'not-original-release'))
@@ -260,11 +180,12 @@ export function decideRecordRelease(
   }
 }
 
-export function decideRecordFactsTask(
+export function decideRecordFactsTask<B extends ContentBlock>(
   snapshot: Snapshot,
   command: RecordTaskCommand,
   mint: Mint,
   unsupported: Outcome<never, ToolFailure>,
+  policy: ResultPolicy<B>,
 ): Decision<DurableEvidence> {
   const known = recall(snapshot, command.operation, command.inputDigest, 'record-task')
   if ('failure' in known) return reply(known)
@@ -300,6 +221,8 @@ export function decideRecordFactsTask(
     mint.revision,
     { task, resolution },
   )
+  const given = givenBackAtBarrier(snapshot, call, resolution.reason, policy, evidence, mint)
+  if ('failure' in given) return reply(given)
   return {
     kind: 'commit',
     value: evidence,
@@ -307,6 +230,29 @@ export function decideRecordFactsTask(
       put({ kind: 'task', task: { ...task, state: 'blocked', diagnostic: resolution.reason } }),
       put(operationRecord(command, { kind: 'record-task', evidence }, mint)),
       revisedCall(call, mint),
+      ...given.ok,
     ],
   }
+}
+
+// The source of an ended call said it has nothing more: what the result keeps of its output is all there is, so its environments go back.
+function givenBackAtBarrier<B extends ContentBlock>(
+  snapshot: Snapshot,
+  call: CallRecord,
+  reason: string,
+  policy: ResultPolicy<B>,
+  basis: DurableEvidence,
+  mint: Mint,
+): Outcome<readonly LedgerWrite[], ToolFailure> {
+  if (reason !== 'settled-facts-source-ended') return succeed([])
+  const value = settledResultValue(snapshot, policy)
+  if ('failure' in value) return value
+  if (value.ok === null || !processCustodyCovered(snapshot, value.ok)) return succeed([])
+  const plans = planOwedReleases(snapshot, call, basis, basis, mint)
+  if ('failure' in plans) return plans
+  const writes = plans.ok.flatMap(each => each.writes)
+  const settle = snapshot.tasks.find(task => task.kind === 'settle')
+  return succeed(
+    settle === undefined ? writes : [...writes, { kind: 'delete', key: taskKey(settle) }],
+  )
 }

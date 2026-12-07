@@ -9,6 +9,7 @@ import {
   dispatchSchema,
   failureSchema,
   instantSchema,
+  interruptedSchema,
   isOpen,
   messageRequestSchema,
   reportSchema,
@@ -20,6 +21,23 @@ import {
 
 type Schema = { safeParse(value: unknown): { success: boolean } }
 const takes = (schema: Schema, value: unknown) => schema.safeParse(value).success
+
+describe('what interrupted a workflow', () => {
+  it('names who stopped it, and the nodes done and stopped once they are known', () => {
+    for (const by of ['dispatcher', 'call-stopped', 'dispatcher-archived', 'carrier'])
+      expect(takes(interruptedSchema, { by, nodes: null })).toBe(true)
+    const nodes = { done: ['take'], stopped: ['each/write'] }
+    expect(takes(interruptedSchema, { by: 'carrier', nodes })).toBe(true)
+    expect(takes(interruptedSchema, { by: 'someone', nodes: null })).toBe(false)
+    expect(takes(interruptedSchema, { nodes: null })).toBe(false)
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: null, more: 1 })).toBe(false)
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: { done: [] } })).toBe(false)
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: { ...nodes, more: [] } })).toBe(false)
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: { ...nodes, done: [''] } })).toBe(false)
+    const long = { ...nodes, stopped: ['x'.repeat(401)] }
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: long })).toBe(false)
+  })
+})
 const ID = `dsp_${'0123456789abcdef'.repeat(4)}`
 const AT = '2026-11-20T01:02:03.456Z'
 const RECORD = {

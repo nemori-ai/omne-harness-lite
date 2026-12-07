@@ -89,6 +89,7 @@ const residentNames = [
   'Canvas',
   'Sessions',
   'Agents',
+  'DynamicWorkflow',
   'Goal',
   'SwitchWorkspace',
   'OmneExtensionPoints',

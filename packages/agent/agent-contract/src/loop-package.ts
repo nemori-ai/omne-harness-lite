@@ -6,19 +6,11 @@ import {
   type JudgeContext,
   type Judgment,
   type PackageLayout,
-  type PackageManifestEntry,
   type PackageReader,
 } from '@omne-harness/assets'
-import { writeJsonText } from '@omne-harness/json-text'
-import { fail, succeed } from '@omne-harness/operation-result'
-import {
-  entryText,
-  frontmatterFields,
-  said,
-  splitFrontmatter,
-  type Fields,
-  type Read,
-} from './frontmatter.ts'
+import { succeed } from '@omne-harness/operation-result'
+import { said, type Fields, type Read } from './frontmatter.ts'
+import { GRAPH_BODY_LIMITS, readGraphPackage, type GraphPackageFiles } from './graph-package.ts'
 import {
   LOOP_FILE,
   LOOP_GRAPH_FILE,
@@ -27,33 +19,15 @@ import {
   type LoopPointDeclaration,
 } from './loop-definition.ts'
 
-const FIELDS = ['name', 'summary', 'points']
-const BODY_LIMITS = Object.freeze({
-  maxBytes: 512 * 1024,
-  maxDepth: 32,
-  maxItems: 4096,
-  maxMembers: 256,
-  maxStringLength: 65_536,
-  maxNumberLength: 32,
+const FILES: GraphPackageFiles = Object.freeze({
+  doc: LOOP_FILE,
+  graph: LOOP_GRAPH_FILE,
+  what: 'a loop definition',
+  fields: ['name', 'summary', 'points'],
 })
+const BODY_LIMITS = GRAPH_BODY_LIMITS
 
 const TOO_LARGE = `${LOOP_FILE}: the definition is too large or too deep to keep`
-
-/** The two files a loop definition is, and nothing else. */
-function filesOf(
-  entries: readonly PackageManifestEntry[],
-): Read<readonly [PackageManifestEntry, PackageManifestEntry]> {
-  const declared = entries.find(each => each.path === LOOP_FILE)
-  const graph = entries.find(each => each.path === LOOP_GRAPH_FILE)
-  if (declared === undefined) return said(`the directory has no ${LOOP_FILE} at its root`)
-  if (graph === undefined) return said(`the directory has no ${LOOP_GRAPH_FILE} at its root`)
-  const other = entries.find(each => each !== declared && each !== graph)
-  return other === undefined
-    ? succeed([declared, graph])
-    : said(
-        `a loop definition is ${LOOP_FILE} and ${LOOP_GRAPH_FILE}; the directory also has ${other.path}`,
-      )
-}
 
 /** The body kept for a definition: the decoded one, defaults filled, with no description when none was given. */
 function canonicalBody(fields: Fields, description: string, graph: JsonValue): Read<JsonValue> {
@@ -76,26 +50,9 @@ function canonicalBody(fields: Fields, description: string, graph: JsonValue): R
 }
 
 async function inspect(pkg: PackageReader): Promise<Read<JsonValue>> {
-  const manifest = await pkg.manifest()
-  if (!('ok' in manifest)) return fail({ kind: 'source-failed', failure: manifest.failure })
-  const files = filesOf(manifest.ok.entries)
-  if (!('ok' in files)) return files
-  const [declared, drawn] = files.ok
-  const text = await entryText(pkg, declared)
-  if (!('ok' in text)) return text
-  const written = await entryText(pkg, drawn)
-  if (!('ok' in written)) return written
-  const graph = readBodyText(written.ok, BODY_LIMITS)
-  if (graph.kind !== 'ok') return said(`${LOOP_GRAPH_FILE} is not JSON`)
-  const parts = splitFrontmatter(text.ok)
-  if (parts === undefined)
-    return said(
-      `${LOOP_FILE} has no frontmatter: it starts with a line of three dashes, then the fields, then a line of three dashes`,
-    )
-  const fields = frontmatterFields(LOOP_FILE, parts.yaml, FIELDS)
-  if (!('ok' in fields)) return fields
-  const drawing = JSON.parse(writeJsonText(graph.value)) as JsonValue
-  return canonicalBody(fields.ok, parts.rest.trim(), drawing)
+  const read = await readGraphPackage(pkg, FILES)
+  if (!('ok' in read)) return read
+  return canonicalBody(read.ok.fields, read.ok.description, read.ok.graph)
 }
 
 export const loopDefinitionLayout: PackageLayout = Object.freeze({

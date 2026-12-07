@@ -35,6 +35,7 @@ const dispatchIn = (state: DispatchState): Dispatch => ({
   delivery: null,
   notice: null,
   loop: null,
+  interrupted: null,
   acceptedAt: T0,
   changedAt: T0,
 })
@@ -44,8 +45,9 @@ const EVENTS: readonly DispatchEvent[] = [
   { kind: 'session-failed', detail: 'no such definition' },
   { kind: 'report', text: 'another report' },
   { kind: 'run-ended', reply: 'the final reply' },
-  { kind: 'run-failed', cause: 'run-cancelled', detail: 'cancelled' },
-  { kind: 'withdraw' },
+  { kind: 'run-failed', detail: 'the model refused' },
+  { kind: 'run-cancelled', detail: 'cancelled' },
+  { kind: 'withdraw', by: 'dispatcher' },
   { kind: 'dispatcher-archived' },
 ]
 
@@ -93,6 +95,14 @@ it('owes an event exactly on the steps that make a dispatch report or fail', () 
       'handed-off': '-',
     },
     'run-failed': {
+      accepted: '-',
+      started: 'pending',
+      reported: '-',
+      failed: '-',
+      withdrawn: '-',
+      'handed-off': '-',
+    },
+    'run-cancelled': {
       accepted: '-',
       started: 'pending',
       reported: '-',

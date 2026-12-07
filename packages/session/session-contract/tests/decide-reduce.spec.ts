@@ -1,4 +1,5 @@
 import fc from 'fast-check'
+import { createHash } from 'node:crypto'
 import {
   createMemorySessionHistorySource,
   TESTING_SOURCES,
@@ -22,7 +23,9 @@ import {
   selectedResource,
   workspaceGeneration,
   workspaceSelection,
+  handedGraphProblem,
   loopSelection,
+  loopSelectionText,
   resolveCascade,
   resolveControlScope,
   runCancelledBy,
@@ -521,22 +524,25 @@ const changeModel = (name: string): SessionCommand => ({
   },
 })
 
+const NONE = { kind: 'none' }
+const named = (name: string) => ({ kind: 'named', name })
+
 describe('the loop a session has selected', () => {
   it('is none until one is selected, then the last selection; default clears it', () => {
     const created = commit(null, createCommand())
-    expect(loopSelection(created)).toBeNull()
+    expect(loopSelection(created)).toEqual(NONE)
     const chosen = commit(created, changeLoop('careful'))
-    expect(loopSelection(chosen)).toBe('careful')
+    expect(loopSelection(chosen)).toEqual(named('careful'))
     const again = commit(chosen, changeLoop('planner'))
-    expect(loopSelection(again)).toBe('planner')
-    expect(loopSelection(commit(again, changeLoop(null)))).toBeNull()
+    expect(loopSelection(again)).toEqual(named('planner'))
+    expect(loopSelection(commit(again, changeLoop(null)))).toEqual(NONE)
   })
 
   it('is read from the loop changes alone, whatever else changed', () => {
     const created = commit(null, createCommand())
-    expect(loopSelection(commit(created, changeModel('other-model')))).toBeNull()
+    expect(loopSelection(commit(created, changeModel('other-model')))).toEqual(NONE)
     const chosen = commit(created, changeLoop('careful'))
-    expect(loopSelection(commit(chosen, changeModel('other-model')))).toBe('careful')
+    expect(loopSelection(commit(chosen, changeModel('other-model')))).toEqual(named('careful'))
   })
 
   it('is written as its own entry, and leaves the declarations revision alone', () => {
@@ -564,7 +570,7 @@ describe('the loop a session has selected', () => {
       kind: 'rejected',
       failure: { kind: 'invalid', field: 'declaration' },
     })
-    expect(loopSelection(chosen)).toBe('careful')
+    expect(loopSelection(chosen)).toEqual(named('careful'))
   })
 })
 
@@ -573,12 +579,12 @@ describe('the loop a session is created with (SE-45)', () => {
 
   it('is the selection until the session selects another; a cleared selection does not fall back to it', () => {
     const created = commit(null, createCommand({ initialLoop: careful }))
-    expect(loopSelection(created)).toBe('careful')
-    expect(loopSelection(commit(created, changeModel('other-model')))).toBe('careful')
+    expect(loopSelection(created)).toEqual(named('careful'))
+    expect(loopSelection(commit(created, changeModel('other-model')))).toEqual(named('careful'))
     const again = commit(created, changeLoop('planner'))
-    expect(loopSelection(again)).toBe('planner')
-    expect(loopSelection(commit(again, changeLoop(null)))).toBeNull()
-    expect(loopSelection(commit(created, changeLoop(null)))).toBeNull()
+    expect(loopSelection(again)).toEqual(named('planner'))
+    expect(loopSelection(commit(again, changeLoop(null)))).toEqual(NONE)
+    expect(loopSelection(commit(created, changeLoop(null)))).toEqual(NONE)
   })
 
   it.each([
@@ -600,6 +606,86 @@ describe('the loop a session is created with (SE-45)', () => {
       })
     },
   )
+})
+
+describe('a graph handed in with the creation (C304)', () => {
+  // The digest is the SHA-256 of the graph written with its keys in order; worked out by hand here.
+  const text = '{"nodes":{"take":{"kind":"take"}},"start":"take","vars":{}}'
+  const graph = JSON.parse(text) as JsonValue
+  const another = JSON.parse(text.replace('"start":"take"', '"start":"other"')) as JsonValue
+  const digest = `sha256:${createHash('sha256').update(text).digest('hex')}`
+  const handed = { digest, basis: evidence('loop') }
+  const careful = { name: 'careful', basis: evidence('loop') }
+  const creating = (initialLoop: unknown, loopGraph?: unknown): SessionCommand =>
+    ({
+      kind: 'create',
+      input: {
+        ...base,
+        operation: operationId('create'),
+        creation: creation({ initialLoop } as never),
+        ...(loopGraph === undefined ? {} : { loopGraph }),
+      },
+    }) as SessionCommand
+  const refusal = (field: string, reason: string) => ({
+    kind: 'rejected',
+    failure: { kind: 'invalid', field, reason },
+  })
+
+  it('reads as one text: the digest, as a name reads as the name and none as null', () => {
+    expect(loopSelectionText({ kind: 'graph', digest })).toBe(digest)
+    expect(loopSelectionText({ kind: 'named', name: 'careful' })).toBe('careful')
+    expect(loopSelectionText({ kind: 'none' })).toBeNull()
+  })
+
+  it('is selected by its digest', () => {
+    expect(loopSelection(commit(null, creating(handed, graph)))).toEqual({ kind: 'graph', digest })
+  })
+
+  it('passes intake with the very graph its digest names, and only so', () => {
+    expect(handedGraphProblem(handed, graph)).toBeNull()
+    expect(handedGraphProblem(undefined, undefined)).toBeNull()
+    expect(handedGraphProblem(careful, undefined)).toBeNull()
+  })
+
+  it.each([
+    ['the graph is not handed in', handed, undefined, 'the graph the loop names is not handed in'],
+    ['another graph is handed in', handed, another, 'the graph differs from its digest'],
+    ['no loop names the graph', undefined, graph, 'no loop of the creation names the graph'],
+    ['a named loop is beside it', careful, graph, 'no loop of the creation names the graph'],
+  ])('is turned away at intake when %s', (_case, initialLoop, loopGraph, reason) => {
+    expect(handedGraphProblem(initialLoop as never, loopGraph)).toEqual({
+      field: 'loopGraph',
+      reason,
+    })
+  })
+
+  it.each([
+    [
+      'the judgment has no complete evidence',
+      { digest, basis: { ...handed.basis, digest: '' } },
+      'empty digest or incomplete evidence',
+    ],
+    [
+      'the digest is empty',
+      { digest: '', basis: handed.basis },
+      'empty digest or incomplete evidence',
+    ],
+    ['it names a loop and a graph both', { ...handed, name: 'careful' }, 'both a name and a graph'],
+  ])('is refused as recorded when %s', (_case, initialLoop, reason) => {
+    expect(decisionOf(creating(initialLoop, graph), null, [])).toMatchObject(
+      refusal('creation.initialLoop', reason),
+    )
+  })
+
+  it('keeps the session on its graph: selecting a loop, or clearing it, is refused', () => {
+    const created = commit(null, creating(handed, graph))
+    for (const name of ['careful', null])
+      expect(decisionOf(changeLoop(name), created)).toMatchObject(
+        refusal('declaration', 'the session runs the graph it was created with'),
+      )
+    expect(decisionOf(changeModel('other-model'), created)).toMatchObject({ kind: 'entries' })
+    expect(loopSelection(created)).toEqual({ kind: 'graph', digest })
+  })
 })
 
 describe('the workspace a session stands at', () => {

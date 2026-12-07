@@ -553,6 +553,7 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['message.tool_internal', noteItem],
   ['message.system_reminder', backgroundOutcomeItem],
   ['call.bound', () => null],
+  ['run.call-recorded', () => null],
   ['message.compaction', markerItem('前面的对话已压缩')],
   ['run.started', startedItem],
   ['run.terminal', terminalItem],

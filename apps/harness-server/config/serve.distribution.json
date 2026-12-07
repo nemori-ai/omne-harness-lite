@@ -116,6 +116,11 @@
               "tool": "Agents"
             },
             {
+              "id": "dynamic-workflow",
+              "effect": "allow",
+              "tool": "DynamicWorkflow"
+            },
+            {
               "id": "models",
               "effect": "allow",
               "tool": "Models"
@@ -533,7 +538,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:34c10337be2d2131c019c9994ef26eb3f583917ef588493d5a4962911df8de09"
+              "digest": "sha256:42752b4ea1c6214e2d7bb3d7098ce0c9c1074516459f106463bfbb39cc74d348"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -668,6 +673,13 @@
                   "capability": {
                     "category": "tool",
                     "name": "Agents"
+                  },
+                  "resident": true
+                },
+                {
+                  "capability": {
+                    "category": "tool",
+                    "name": "DynamicWorkflow"
                   },
                   "resident": true
                 },

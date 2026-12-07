@@ -65,6 +65,8 @@ async function categoriesAndAssets(assets: Assets, tenant: TenantId) {
   if (categories.outcome !== 'succeeded') throw new Error(categories.outcome)
   expect(categories.body.items.map(item => [item.category, item.creation])).toEqual([
     ['AgentDefinition', 'directory'],
+    ['LoopDefinition', 'directory'],
+    ['WorkflowDefinition', 'directory'],
     ['converter', 'data'],
     [FIXTURE, 'data'],
     [FIXTURE_BUNDLE, 'directory'],
@@ -76,6 +78,7 @@ async function categoriesAndAssets(assets: Assets, tenant: TenantId) {
     ['skill', 'directory'],
     ['skin', 'directory'],
     ['tool', 'directory'],
+    ['web-search', 'data'],
   ])
   expect(await assets['describe-category']({ category: FIXTURE })).toMatchObject({
     outcome: 'succeeded',

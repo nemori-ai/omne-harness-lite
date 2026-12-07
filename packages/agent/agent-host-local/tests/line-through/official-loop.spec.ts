@@ -571,7 +571,11 @@ describe('how the official loop ends', () => {
     await w.runRound(1, 'keep reading', 30_000)
     expect(await w.lastOutcome()).toBe('failed')
     const [ended] = w.endedRuns()
-    expect(await w.runEnd(ended!.run)).toEqual({ conclusion: 'fail', failure: { kind: 'guard' } })
+    expect(await w.runEnd(ended!.run)).toEqual({
+      conclusion: 'fail',
+      failure: { kind: 'guard' },
+      standing: expect.any(Object),
+    })
     expect(failures(landed)).toMatchObject([{ kind: 'guard', limit: 'calls' }])
     expect(model.asked()).toBe(2)
     expect(w.tools.invoke.calls).toHaveLength(1)
@@ -586,6 +590,19 @@ describe('how the official loop ends', () => {
     expect(model.asked()).toBe(1)
   })
 
+  it('ends with the standing it walked, and Session keeps it with the end as Agent wrote it (C311)', async () => {
+    const model = counted(() => ({ parts: [replyText('said', 'said it')], reason: 'stop' }))
+    const w = await openOfficial({ model, tool: () => ({ content: [] }) })
+    const landed = appendedTo(w)
+    await w.createSession('official-standing')
+    await w.runRound(1, 'say something', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    const finished = landed.find(entry => entry.kind === 'finished')
+    if (finished?.kind !== 'finished') throw new Error('the execution did not finish')
+    expect(finished.standing.exits).toContainEqual({ node: 'take', exit: 'taken', times: 1 })
+    const [ended] = w.endedRuns()
+    expect((await w.runEnd(ended!.run))?.standing).toEqual(finished.standing)
+  })
   it.each([
     ['allowed', 'cancelled', 'cancelled', 0],
     ['denied', 'complete', 'completed', 1],
@@ -614,7 +631,7 @@ describe('how the official loop ends', () => {
       await w.accept('in-1', 'say something')
       await w.until(() => landed.some(entry => entry.kind === 'finished'), 30_000)
       expect(landed.filter(entry => entry.kind === 'finished')).toEqual([
-        { kind: 'finished', outcome: { kind: outcome } },
+        { kind: 'finished', outcome: { kind: outcome }, standing: expect.any(Object) },
       ])
       // A stop is a request to cancel the Run, not a failure: Session cancels it, and the execution follows.
       await w.until(async () => (await w.lastOutcome()) !== null, 15_000)

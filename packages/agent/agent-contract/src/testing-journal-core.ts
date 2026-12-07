@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import type { OriginalInputAcceptance } from './journal.ts'
 import type { LoopOutcome } from './loop-outcome.ts'
+import { NO_STANDING } from './testing-graphs.ts'
 import { uncoveredCase, type ConformanceCase } from './testing-case.ts'
 import {
   advances,
@@ -646,7 +647,7 @@ export function agentJournalCoreConformance<P>(
               append: [
                 { kind: 'issued', call, target: { kind: 'finish', outcome } },
                 { kind: 'agent-pass', ...at, chain: ['observer'] },
-                { kind: 'finished', outcome },
+                { kind: 'finished', outcome, standing: NO_STANDING },
               ],
             }),
           ),

@@ -79,6 +79,7 @@ describe('a main model call the Model does not take', () => {
     expect(await w.runEnd(ended!.run)).toEqual({
       conclusion: 'fail',
       failure: { kind: 'model-refused', failure: 'denied' },
+      standing: expect.any(Object),
     })
   })
 

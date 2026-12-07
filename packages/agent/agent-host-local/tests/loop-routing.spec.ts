@@ -355,8 +355,10 @@ describe('what the host does with the reports of the loop engine', () => {
     expect(halts.refusal(EXECUTION)).toBeNull()
     expect(warned.at(-1)).toContain(`agent run ended with a failure: tenant=`)
     expect(warned.at(-1)).toContain(
-      `execution=${EXECUTION} failure=node-failed category=exception diagnostic=boom`,
+      `execution=${EXECUTION} failure=node-failed category=exception kind=invalid node=- diagnostic=boom`,
     )
+    reports.endedFailed(EXECUTION, { ...FAULT, node: 'both/read' })
+    expect(warned.at(-1)).toContain('kind=invalid node=both/read diagnostic=boom')
   })
 
   it('starts the count again when the record moved on between two stops', () => {

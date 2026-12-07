@@ -49,19 +49,11 @@ function bridgeOf(ctx: Context, system: unknown) {
         ? { kind: 'read', value: null }
         : UNAVAILABLE
     },
-    async callWithdrawn(tenant, id) {
+    async callClosed(tenant, call, how) {
       const text = textOf(tenant)
       const reconciling = ctx.get(dispatchReconcilingKey)
       if (text === undefined || reconciling === undefined) return 'unavailable'
-      return reconciling.callWithdrawn(text, id).catch(() => 'unavailable' as const)
-    },
-    waitClosed(tenant, id) {
-      const text = textOf(tenant)
-      if (text !== undefined)
-        void ctx
-          .get(dispatchReconcilingKey)
-          ?.advance(text, id)
-          .catch(() => undefined)
+      return reconciling.callClosed(text, call, how).catch(() => 'unavailable' as const)
     },
   })
 }

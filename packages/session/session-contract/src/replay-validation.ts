@@ -46,6 +46,12 @@ function validateNoReply(failure: Failure<'no-reply'>): void {
 
 function validateRunEnd(end: RunEnd): void {
   if (!CONCLUSIONS.has(end.conclusion)) invalidAt('ended.end.conclusion', 'not a conclusion')
+  const { standing } = end
+  if (
+    standing !== undefined &&
+    (typeof standing !== 'object' || standing === null || Array.isArray(standing))
+  )
+    invalidAt('ended.end.standing', 'not an object')
   const { failure } = end
   if (failure === null) return
   switch (failure.kind) {
@@ -180,6 +186,7 @@ export function validateReplayedConsequences(
         evidenceFields(consequence.basis, 'unassociated.basis')
         break
       case 'input-taken':
+      case 'call-recorded':
       case 'observed':
         break
       default: {
