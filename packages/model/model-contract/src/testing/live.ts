@@ -1,5 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
+import type { Message } from '@omne-harness/message'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ConformanceCall, ConformanceLive } from '../conformance/conformance-types.ts'
 import { decodeModelCallId } from '../identity-values.ts'
@@ -15,6 +16,9 @@ type LiveState = {
   body: boolean
   control: ControlState
   readonly commands: Map<ModelOperationId, LiveCommandOutcome | 'pending'>
+  readonly history: readonly Message[]
+  /** The history the session was started with; null until it was. */
+  opening: readonly Message[] | null
 }
 
 const NOT_FOUND: ModelFailure = { kind: 'invalid', field: 'call', reason: 'not-found' }
@@ -106,7 +110,7 @@ export function createLiveDouble<P>(
         })
       },
     },
-    async admit(label) {
+    async admit(label, history = []) {
       const decoded = decodeModelCallId(`mcall_cf-live-${label}`)
       if (!('ok' in decoded)) throw new Error(`no call identity for ${label}`)
       calls.set(decoded.ok, {
@@ -114,6 +118,8 @@ export function createLiveDouble<P>(
         body: false,
         control: { kind: 'none' },
         commands: new Map(),
+        history,
+        opening: null,
       })
       return { tenant: input.tenant, call: decoded.ok }
     },
@@ -122,11 +128,15 @@ export function createLiveDouble<P>(
       if (target.step === 'open' && state.phase === 'admitted') {
         state.phase = 'open'
         state.body = true
+        state.opening = state.history
       }
       if (target.step === 'close') {
         state.phase = 'settled'
         state.body = false
       }
+    },
+    async opening(target) {
+      return must(target).opening
     },
     async loseBody(target) {
       must(target).body = false

@@ -67,7 +67,7 @@ describe('the conformance suite on live calls', () => {
       waitMs: 300,
     })
     const live = report.results.filter(result => LIVE(result.obligation))
-    expect(live).toHaveLength(10)
+    expect(live).toHaveLength(11)
     expect(live.filter(result => result.status !== 'pass')).toEqual([])
   })
 
@@ -81,6 +81,13 @@ describe('the conformance suite on live calls', () => {
     })
     const live = report.results.filter(result => LIVE(result.obligation))
     expect(new Set(live.map(result => result.status))).toEqual(new Set(['not-applicable']))
+  })
+
+  it('fails a double that drops the history the call was admitted with', async () => {
+    const { failing } = await failures(subject =>
+      withLivePart(subject, live => ({ ...live, admit: label => live.admit(label) })),
+    )
+    expect(failing).toEqual(['live-history-reaches-upstream'])
   })
 
   it('fails a double that takes a command before the session opened', async () => {

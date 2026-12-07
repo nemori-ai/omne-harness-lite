@@ -133,7 +133,16 @@ const decisions = (maxQuestions: string | null): ModelProfileDefinition<'decisio
   kind: 'decisions',
   maxQuestions,
 })
-const live = (maxSessionSeconds: string | null): ModelProfileDefinition<'live'> => ({
+const LIVE_LIMITS = {
+  instructionsTokens: '16384',
+  historyMessages: '128',
+  historyTokens: '8192',
+  commandTokens: '500',
+}
+const live = (
+  maxSessionSeconds: string | null,
+  limits: Readonly<Record<string, string>> = {},
+): ModelProfileDefinition<'live'> => ({
   ...common,
   kind: 'live',
   input: ['voice', 'text'],
@@ -141,6 +150,7 @@ const live = (maxSessionSeconds: string | null): ModelProfileDefinition<'live'> 
   voices: ['marin'],
   audioFormats: ['pcm16'],
   maxSessionSeconds,
+  limits: { ...LIVE_LIMITS, ...limits },
 })
 
 describe('meetsNeed', () => {
@@ -198,6 +208,17 @@ describe('profileProblems of a decisions and a live profile', () => {
     ['ten', ['maxSessionSeconds']],
   ])('holds the session length of a live profile %s to a positive decimal', (seconds, fields) => {
     expect(profileProblems(live(seconds))).toEqual(fields)
+  })
+
+  it.each([
+    [{}, []],
+    [{ historyMessages: '0' }, ['limits.historyMessages']],
+    [
+      { instructionsTokens: 'many', commandTokens: '-1' },
+      ['limits.instructionsTokens', 'limits.commandTokens'],
+    ],
+  ])('holds each limit of a live profile %o to a positive decimal', (limits, fields) => {
+    expect(profileProblems(live(null, limits))).toEqual(fields)
   })
 })
 

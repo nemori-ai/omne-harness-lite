@@ -31,6 +31,7 @@ it('the root entry exports exactly the runtime values of the consumer face', asy
       'GENERATION_PARAMETERS',
       'GENERATION_REPRESENTATION',
       'LIVE_REPRESENTATION',
+      'estimateLiveTokens',
       'MODEL_REFERENCE_MAX_LENGTH',
       'REASONING_EFFORTS',
       'accountUndelivered',

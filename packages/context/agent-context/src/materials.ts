@@ -31,3 +31,16 @@ export function createContextMaterials(options: ContextMaterialsOptions): Contex
     key: evidence => readRecord(owner, evidence),
   }
 }
+
+export function placeOf(
+  tenant: string,
+  target: Readonly<{ scope: { ref: string } }>,
+  advance: Readonly<{ execution: string; executionAttachment: string }>,
+): Place {
+  return {
+    tenant,
+    scope: target.scope.ref,
+    execution: advance.execution,
+    attachment: advance.executionAttachment,
+  }
+}

@@ -1,4 +1,5 @@
 import { judgeContentBlock, type ContentBlock } from '@omne-harness/content-block'
+import { judgeMessage, type Message } from '@omne-harness/message'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { LiveCommand, LivePhaseRefusal } from '../live-call.ts'
 import type { ModelFailure } from '../result.ts'
@@ -40,6 +41,18 @@ const say = (content: readonly ContentBlock[]): LiveCommand => ({
   content,
 })
 const SAY = say([words('the meeting moved to three')])
+function message(id: string, role: string, text: string): Message {
+  const judged = judgeMessage({ id, role, blocks: [words(text)] })
+  if ('rejected' in judged)
+    throw new Error(`a live check message is not a message: ${judged.rejected}`)
+  return judged.ok
+}
+/** One message of each role a live session opens with; the developer is a system reminder. */
+const HISTORY = [
+  message('msg_cf_live_opening_turn_0', 'system_reminder', 'the caller is Priya'),
+  message('msg_cf_live_opening_turn_1', 'user', 'I am calling about my order'),
+  message('msg_cf_live_opening_turn_2', 'assistant', 'I can help with your order'),
+]
 
 function liveOf<P>(scene: Scene<P>): ConformanceLive<P> {
   const { live } = scene.subject
@@ -271,6 +284,20 @@ function callChecks<P>(): readonly Check<P>[] {
         expect(
           same(theirs, none),
           `another tenant's call answers ${show(theirs)}, a missing call ${show(none)}`,
+        )
+      },
+    },
+    {
+      name: 'live-history-reaches-upstream',
+      requires: ['live'],
+      async run(scene) {
+        const live = liveOf(scene)
+        const call = await live.admit('history', HISTORY)
+        await live.upstream({ ...call, step: 'open' })
+        const told = await live.opening(call)
+        expect(
+          same(told, HISTORY),
+          `the session was started with ${show(told)}, not the history of the call`,
         )
       },
     },

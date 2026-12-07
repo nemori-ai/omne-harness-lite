@@ -13,7 +13,7 @@ import type {
   LiveModelRequest,
 } from '@omne-harness/model-contract'
 import type { LoopNamedCalls } from '@omne-harness/agent-contract'
-import { testEvidence, testModelRequest } from '@omne-harness/agent/testing'
+import { testAdoption, testEvidence, testModelRequest } from '@omne-harness/agent/testing'
 import { COORDINATOR, TENANT } from './world.ts'
 
 const head = testModelRequest()
@@ -30,6 +30,12 @@ const LIVE_REQUEST: LiveModelRequest = {
   voice: null,
   media: { via: 'link', audio: 'pcm16' },
 }
+export const LIVE_LIMITS = {
+  instructionsTokens: '16384',
+  historyMessages: '128',
+  historyTokens: '8192',
+  commandTokens: '500',
+} as const
 /** The other end of a loop's named calls that forms every one as this live request. */
 export const LIVE_NAMED: LoopNamedCalls<unknown> = {
   gate: call => ({ name: 'Models', arguments: { command: call.command, params: call.fields } }),
@@ -37,6 +43,9 @@ export const LIVE_NAMED: LoopNamedCalls<unknown> = {
     ok: { kind: 'formed', request: LIVE_REQUEST, fixed: testEvidence('live-request') },
   }),
   read: () => ({ ok: true, text: '', limit: false }),
+  live: async ({ model }) => ({
+    ok: { kind: 'live', route: model ?? 'v-1', profile: testAdoption('live'), limits: LIVE_LIMITS },
+  }),
 }
 
 type Phase = 'connecting' | 'open' | 'closing' | 'settled'

@@ -19,5 +19,5 @@ test('RC-owned identities and revisions stay in their original types', () => {
   expectTypeOf<Parameters<HistorySource<string>['read']>[0]['access']>().not.toBeNullable()
   expectTypeOf<Extract<HistoryRow, { message: { role: 'user' } }>['sourceCall']>().toBeNever()
   expectTypeOf<CompactionPolicy['triggerPercent']>().toEqualTypeOf<string | null>()
-  expectTypeOf<keyof AssemblyOperations<string>>().toEqualTypeOf<'assemble' | 'resume'>()
+  expectTypeOf<keyof AssemblyOperations<string>>().toEqualTypeOf<'assemble' | 'resume' | 'open'>()
 })

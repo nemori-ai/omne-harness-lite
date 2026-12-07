@@ -82,6 +82,7 @@ function port(over: Partial<LoopNamedCalls<unknown>> = {}) {
       seen.read.push(input)
       return { ok: true, text: 'what the port read', limit: false }
     },
+    live: async () => ({ ok: { kind: 'refused', text: 'no live model here' } }),
     ...over,
   }
   return { calls, seen }

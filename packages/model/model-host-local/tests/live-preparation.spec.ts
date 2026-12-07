@@ -1,6 +1,11 @@
 import { accountCodec, organizationCodec, tenant as tenantOf } from '@omne-harness/legal-identity'
 import { createModelProfiles, NO_RESEND_RETRY_POLICY, type SupplierPort } from '@omne-harness/model'
-import type { ModelFailure } from '@omne-harness/model-contract'
+import {
+  estimateLiveTokens,
+  formNamedLive,
+  type ModelFailure,
+  type NamedCallOrigin,
+} from '@omne-harness/model-contract'
 import { judgeFixedModelRequest } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import { createLivePreparation } from '../src/live-preparation.ts'
@@ -97,7 +102,7 @@ function scene({
       ...(more.history === undefined ? {} : { history: more.history }),
       source: SOURCE,
     })
-  return { asked, prepare }
+  return { asked, prepare, preparation }
 }
 
 describe('the fixed request of a live call', () => {
@@ -201,5 +206,63 @@ describe('the fixed request of a live call', () => {
     expect(await prepare({ history: [{ role: 'nobody' }] as never })).toEqual({
       failure: { kind: 'invalid', field: '/history/0', reason: 'message' },
     })
+  })
+})
+
+describe('the limits of the live profile on the fixed request', () => {
+  const origin: NamedCallOrigin = {
+    evidence: { owner: 'tests', record: 'call-1', revision: '1', digest: '4'.repeat(64) },
+    message: `msg_${'a'.repeat(22)}`,
+    source: SOURCE,
+  }
+  const access = { principal: 'alice', tenant }
+  const limits = DEFINITION.kind === 'live' ? DEFINITION.limits : undefined
+  // Through the named call, which makes the history the preparation is given.
+  async function form(instructions: string, history: readonly { role: string; text: string }[]) {
+    const { preparation } = scene()
+    const lives = () => preparation
+    return formNamedLive({ lives }, access, origin, { model: MODEL, instructions, history })
+  }
+  const turns = (count: number, text = 'hi') =>
+    Array.from({ length: count }, (_, at) => ({ role: at % 2 === 0 ? 'user' : 'assistant', text }))
+  const refusal = (text: string) => ({ failure: { kind: 'refused', code: 'prepare', text } })
+  // A text the estimate counts as exactly this many tokens.
+  const sized = (tokens: number) => 'abc'.repeat(tokens)
+
+  it('reads the four limits of the profile', () => {
+    expect(limits).toEqual({
+      instructionsTokens: '16384',
+      historyMessages: '128',
+      historyTokens: '8192',
+      commandTokens: '500',
+    })
+    expect(estimateLiveTokens(sized(8192))).toBe(8192)
+  })
+
+  it('forms a request at each limit', async () => {
+    const most = await form(sized(16384), turns(128, sized(64)))
+    if (!('ok' in most)) throw new Error(JSON.stringify(most))
+    expect(most.ok.history).toHaveLength(128)
+    expect(most.ok.instructions).toBe(sized(16384))
+  })
+
+  it.each([
+    [
+      'a history of 129 messages',
+      () => form('be brief', turns(129)),
+      'the request to lab/live is not valid at history: 129 messages, at most 128.',
+    ],
+    [
+      'a history of 8193 tokens by the estimate',
+      () => form('be brief', [...turns(127, sized(64)), { role: 'user', text: sized(65) }]),
+      'the request to lab/live is not valid at history: 8193 tokens by the estimate, at most 8192.',
+    ],
+    [
+      'instructions of 16385 tokens by the estimate',
+      () => form(sized(16385), []),
+      'the request to lab/live is not valid at instructions: 16385 tokens by the estimate, at most 16384.',
+    ],
+  ] as const)('refuses %s, naming the limit, given and most', async (_case, run, text) => {
+    expect(await run()).toEqual(refusal(text))
   })
 })

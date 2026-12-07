@@ -169,18 +169,24 @@ async function readHistoryValue<P>(
   return got(value)
 }
 
-export async function readInputs<P>(
+type CoreGroups<P> = Readonly<{
+  control: InputGroups<P>['control']
+  history: InputGroups<P>['history']
+  prompt: InputGroups<P>['prompt']
+  tokens: Pick<Tokens, 'history' | 'prompt' | 'control'>
+  rows: readonly HistoryRow[]
+  historyRead: StableInputs<P>['historyRead']
+}>
+
+/** The groups every request of a call is derived from: control, history and the system prompt. */
+async function readCore<P>(
   call: AssemblyCall<P>,
   target: ContextTarget,
   sources: ContextSources<P>,
-  options: InputReadOptions = {},
-): Promise<StableInputs<P> | Failure> {
+  options: InputReadOptions,
+): Promise<CoreGroups<P> | Failure> {
   const g = sources.groups
-  const simple = async <K extends Exclude<GroupName, 'identity' | 'history'>>(name: K) =>
-    stableGroup(name, [() => g[name].readCount(call)], () =>
-      sourceValue(g[name].readSource(call) as Promise<SourceRead<InputGroups<P>[K]>>, name),
-    )
-  const control = await simple('control')
+  const control = await simpleGroup(call, sources, 'control')
   if (control.kind !== 'stable') return control
   const cached = usableMaterial(call, target, options)
   const attempt: HistoryAttempt = {
@@ -206,23 +212,60 @@ export async function readInputs<P>(
   )
   const { rows, historyRead } = attempt
   if (history.kind !== 'stable') return history
-  const prompt = await simple('prompt')
+  const prompt = await simpleGroup(call, sources, 'prompt')
   if (prompt.kind !== 'stable') return prompt
-  const model = await simple('model')
+  return {
+    control: control.value,
+    history: history.value,
+    prompt: prompt.value,
+    tokens: { history: history.token, prompt: prompt.token, control: control.token },
+    rows,
+    historyRead,
+  }
+}
+
+function simpleGroup<P, K extends Exclude<GroupName, 'identity' | 'history'>>(
+  call: AssemblyCall<P>,
+  sources: ContextSources<P>,
+  name: K,
+) {
+  const g = sources.groups
+  return stableGroup(name, [() => g[name].readCount(call)], () =>
+    sourceValue(g[name].readSource(call) as Promise<SourceRead<InputGroups<P>[K]>>, name),
+  )
+}
+
+export type OpeningInputs<P> = Readonly<{ kind: 'opening' } & CoreGroups<P>>
+
+/** What an opening of a live call reads: the same groups as a request, but no model and no tools of the session. */
+export async function readOpeningInputs<P>(
+  call: AssemblyCall<P>,
+  target: ContextTarget,
+  sources: ContextSources<P>,
+  options: InputReadOptions = {},
+): Promise<OpeningInputs<P> | Failure> {
+  const core = await readCore(call, target, sources, options)
+  return 'kind' in core ? core : { kind: 'opening', ...core }
+}
+
+export async function readInputs<P>(
+  call: AssemblyCall<P>,
+  target: ContextTarget,
+  sources: ContextSources<P>,
+  options: InputReadOptions = {},
+): Promise<StableInputs<P> | Failure> {
+  const core = await readCore(call, target, sources, options)
+  if ('kind' in core) return core
+  const model = await simpleGroup(call, sources, 'model')
   if (model.kind !== 'stable') return model
-  const tools = await simple('tools')
+  const tools = await simpleGroup(call, sources, 'tools')
   if (tools.kind !== 'stable') return tools
+  const { control, history, prompt, rows, historyRead } = core
   return {
     kind: 'inputs',
     rows,
     historyRead,
-    tokens: {
-      history: history.token,
-      prompt: prompt.token,
-      model: model.token,
-      tools: tools.token,
-      control: control.token,
-    },
+    tokens: { ...core.tokens, model: model.token, tools: tools.token },
     input: {
       target,
       identity: {
@@ -231,18 +274,18 @@ export async function readInputs<P>(
         position: call.position,
         candidate: call.candidate,
       },
-      history: history.value.evidence,
-      inputs: history.value.inputs,
-      adopted: history.value.adopted,
-      transition: history.value.transition,
-      promptContributions: prompt.value.promptContributions,
-      assembleContext: prompt.value.assembleContext,
+      history: history.evidence,
+      inputs: history.inputs,
+      adopted: history.adopted,
+      transition: history.transition,
+      promptContributions: prompt.promptContributions,
+      assembleContext: prompt.assembleContext,
       selection: model.value,
       tools: tools.value,
-      conditions: control.value.conditions,
-      previous: control.value.previous,
-      alterations: control.value.alterations,
-      beforeModelCall: control.value.beforeModelCall,
+      conditions: control.conditions,
+      previous: control.previous,
+      alterations: control.alterations,
+      beforeModelCall: control.beforeModelCall,
     },
   }
 }

@@ -222,6 +222,7 @@ export declare abstract class RequestPreparationService<P> extends Service imple
     abstract readonly prepare: RequestPreparation<P>['prepare'];
     abstract readonly assessCompaction: RequestPreparation<P>['assessCompaction'];
     abstract readonly resume: RequestPreparation<P>['resume'];
+    abstract readonly prepareOpening: RequestPreparation<P>['prepareOpening'];
 }
 export declare const agentRequestsKey = "agentRequests";
 export declare abstract class ContextCompactionService<P> extends Service implements ContextCompaction<P> {

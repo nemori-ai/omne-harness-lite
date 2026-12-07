@@ -151,7 +151,17 @@ describe('officialLiveProfilesOf', () => {
     revision: '1',
     route: { provider: 'openai', model: name },
     status,
-    live: { voices: ['marin'], audioFormats: ['pcm16'], maxSessionSeconds: null },
+    live: {
+      voices: ['marin'],
+      audioFormats: ['pcm16'],
+      maxSessionSeconds: null,
+      limits: {
+        instructionsTokens: { max: '16384', evidence: 'read' },
+        historyMessages: { max: '128', evidence: 'measured' },
+        historyTokens: { max: '8192', evidence: 'measured' },
+        commandTokens: { max: '500', evidence: 'read' },
+      },
+    },
     profile: { input: ['voice', 'text'], output: ['voice', 'text'], evidence: 'tests' },
   })
 
@@ -170,6 +180,12 @@ describe('officialLiveProfilesOf', () => {
         voices: ['marin'],
         audioFormats: ['pcm16'],
         maxSessionSeconds: null,
+        limits: {
+          instructionsTokens: '16384',
+          historyMessages: '128',
+          historyTokens: '8192',
+          commandTokens: '500',
+        },
         retryPolicy: INPUT.retryPolicy,
       },
     ])

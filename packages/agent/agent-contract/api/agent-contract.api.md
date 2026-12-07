@@ -253,6 +253,7 @@
 - `LoopJournalOpen` · `loop-journal.d.ts`
 - `LoopKinds` · `loop-fit.d.ts`
 - `LoopLack` · `loop-fit.d.ts`
+- `LoopLiveModel` · `loop-ports.d.ts`
 - `LoopLiveTarget` · `loop-record-shape.d.ts`
 - `LoopMapNode` · `loop-graph.d.ts`
 - `LoopMedia` · `loop-ports.d.ts`
@@ -317,6 +318,11 @@
 - `NestedActionTarget` · `passages.d.ts`
 - `NestedActionVerdict` · `passages.d.ts`
 - `OFFICIAL_LOOP_NAME` · `loop-name.d.ts`
+- `OPENING_INSTRUCTIONS_JOINT` · `request.d.ts`
+- `Opening` · `request.d.ts`
+- `OpeningCoverage` · `request.d.ts`
+- `OpeningRecipient` · `request.d.ts`
+- `OpeningTurn` · `request.d.ts`
 - `OriginalInputAcceptance` · `journal.d.ts`
 - `OutputRefusalReason` · `judgment.d.ts`
 - `POINT_OUTPUTS` · `judge-output.d.ts`
@@ -496,6 +502,7 @@
 - `narrowLoopCatalog` · `loop-catalog.d.ts`
 - `nestedActionOf` · `identity.d.ts`
 - `nestedPositionOf` · `identity.d.ts`
+- `openingInstructions` · `request.d.ts`
 - `parseLoopGraph` · `loop-check.d.ts`
 - `pointObjectProblem` · `loop-definition.d.ts`
 - `stepOfToolAction` · `identity.d.ts`
@@ -2212,6 +2219,7 @@ export type * from './journal.ts';
 export type * from './passages.ts';
 export type * from './receiving.ts';
 export type * from './request.ts';
+export { OPENING_INSTRUCTIONS_JOINT, openingInstructions } from './request.ts';
 export type * from './loop-named.ts';
 export { loopNamedCallOf } from './loop-named.ts';
 export type * from './loop-ports.ts';
@@ -2561,7 +2569,7 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly chat: 'Asks the model in model one question: prompt, with system and media when given. answer has text, and limit is true when the reply stopped at its output limit. With output, a JSON Schema, answer.value is the reply read by that schema. The schema is of a subset: the top is an object, and every object gives properties, lists each of them once in required and sets additionalProperties to false. An array gives items. Any other value gives one type (string, number, integer, boolean or null) and may give enum. Any schema may give description.';
     readonly decide: 'Asks the decisions model in model one question about state: instructions say what to judge, and the model chooses one of options. The node leaves by the name of the chosen option, and answer.choice is that name.';
     readonly generate: 'Asks the generation model in model to make media from parameters. answer.products lists each product with kind and ref.';
-    readonly live_open: 'Opens a live call with the live model in model and gives it instructions. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call.';
+    readonly live_open: 'Opens a live call with the live model in model and gives it instructions. Without model, it takes the live model the person can choose now, the first by name when there are several. With conversation true, the call opens on the conversation of the session so far: the instructions of the Agent definition come before instructions, and the words said so far are the history of the call. Give history or conversation, not both. media is a handshake reference: with it, the voice goes straight between a device and the model. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call.';
     readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
     readonly live_end: 'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.';
     readonly agent: 'Gives instruction to an agent. mode delegate (the default) hands it to the Agent definition in agent; mode spawn starts a new agent, from agent when given. loop, model, effort, expectation and shape are passed on when given; model is the name of a chat model and effort is low, medium, high or xhigh. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool. A live loop cannot dispatch to a live loop: the node leaves by blocked.';
@@ -2613,6 +2621,7 @@ export type LoopNodeEntry = Readonly<{
     fields: Readonly<Record<string, LoopFieldRule>>;
     outcomes: readonly string[];
     named?: string;
+    exclusive?: readonly string[];
     uses: readonly LoopNodeUse[];
 }> & (Readonly<{
     where: 'top';
@@ -2878,8 +2887,14 @@ export declare const LOOP_DEFINITION_CATALOG: {
             readonly model: LoopFieldRule;
             readonly instructions: LoopFieldRule;
             readonly history: LoopFieldRule;
+            readonly conversation: LoopFieldRule;
             readonly voice: LoopFieldRule;
+            readonly media: LoopFieldRule;
         };
+        readonly exclusive: readonly [
+            "conversation",
+            "history"
+        ];
         readonly outcomes: readonly [
             "opened",
             "failed",
@@ -3469,6 +3484,7 @@ import type { LoopAsks, LoopFacts } from './loop-fit.ts';
 import type { LoopNamedCall } from './loop-named.ts';
 import type { LoopData } from './loop-record.ts';
 import type { ActionId } from './identity.ts';
+import type { OpeningRecipient } from './request.ts';
 import type { FixedModelRequest, ResultPart, Termination } from '@omne-harness/model-contract';
 import type { ToolCallId } from '@omne-harness/tool-contract';
 import type { ContentReference } from '@omne-harness/content-block';
@@ -3513,6 +3529,12 @@ export interface LoopDefinitions<P> {
         asks: LoopAsks;
     }>): Reply<LoopFacts>;
 }
+export type LoopLiveModel = (Readonly<{
+    kind: 'live';
+}> & OpeningRecipient) | Readonly<{
+    kind: 'refused';
+    text: string;
+}>;
 export type LoopNamedFormed = Readonly<{
     kind: 'formed';
     request: FixedModelRequest;
@@ -3536,6 +3558,9 @@ export interface LoopNamedCalls<P> {
         termination: Termination;
         parts: readonly ResultPart[];
     }>): LoopData;
+    live(input: Access<P> & Readonly<{
+        model: string | null;
+    }>): Reply<LoopLiveModel>;
 }
 export interface LoopCallDestinations<P> {
     of(input: Access<P> & Readonly<{
@@ -4928,6 +4953,42 @@ export type FinalRequest = Readonly<{
     coverage: DurableEvidence;
     alterations: readonly DurableEvidence[];
 }>;
+export type OpeningRecipient = Readonly<{
+    route: string;
+    profile: Adoption;
+    limits: M.LiveLimits;
+}>;
+export type OpeningTurn = Readonly<{
+    role: 'developer' | 'user' | 'assistant';
+    text: string;
+}>;
+export type OpeningCoverage = Readonly<{
+    history: Readonly<{
+        epoch: string;
+        read: number;
+        dropped: number;
+        delivered: number;
+        tokens: number;
+    }>;
+    measurement: 'estimate';
+    instructions: Readonly<{
+        tokens: number;
+        cut: number;
+    }>;
+    placeholders: number;
+    record: DurableEvidence;
+}>;
+export type Opening = Readonly<{
+    kind: 'ready';
+    instructions: string;
+    history: readonly OpeningTurn[];
+    coverage: OpeningCoverage;
+}> | Readonly<{
+    kind: 'unavailable';
+    reason: string;
+}>;
+export declare const OPENING_INSTRUCTIONS_JOINT = "\n\n";
+export declare function openingInstructions(prepared: string, own: string): string;
 export interface RequestPreparation<P> {
     prepare(input: Access<P> & Readonly<{
         advance: Authority;
@@ -4965,6 +5026,17 @@ export interface RequestPreparation<P> {
     }>): Reply<Exclude<Preparation, {
         kind: 'needs-compaction';
     }>>;
+    prepareOpening(input: Access<P> & Readonly<{
+        advance: Authority;
+        action: ActionId;
+        position: ConsumerRef;
+        history: DurableEvidence;
+        inputs: InputBatch;
+        conditions: RuntimeConditions;
+        recipient: OpeningRecipient;
+        instructions: string;
+        definition?: Adoption;
+    }>): Reply<Opening>;
 }
 export interface CurrentConditions<P> {
     read(input: Access<P> & Readonly<{
