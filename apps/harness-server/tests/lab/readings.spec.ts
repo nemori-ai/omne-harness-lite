@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { StorageReadings } from '@omne-harness/sql-contract'
 import {
   entryKindsLine,
+  everyStorage,
   stepLine,
   storageLine,
   withStatementReadings,
@@ -65,6 +66,49 @@ describe('the line a model request leaves in the lab', () => {
       error: 'the storage is not up',
     })
     expect(storageLine(up)).toEqual({ kind: 'lab-storage', ok: true, storage: COUNTED })
+  })
+
+  it('adds up what every process of a daemon counted, and says which one did not answer', () => {
+    const worker: StorageReadings = {
+      reads: [],
+      commits: [
+        {
+          domain: 'session/t/s',
+          committed: 3,
+          operations: 5,
+          recalled: 0,
+          rolledBack: 0,
+          unknown: 0,
+          conflicted: 0,
+          rejected: 0,
+          bytes: 10,
+        },
+      ],
+      participants: [],
+      queries: [],
+      syncs: [{ domain: 'session/t/s', synced: 2, failed: 0 }],
+      statements: [],
+    }
+    expect(
+      everyStorage([storageLine(up), { kind: 'lab-storage', ok: true, storage: worker }]),
+    ).toEqual({
+      kind: 'lab-storage',
+      ok: true,
+      storage: {
+        reads: COUNTED.reads,
+        commits: worker.commits,
+        participants: [],
+        queries: [],
+        syncs: worker.syncs,
+        statements: [],
+      },
+    })
+    expect(everyStorage([storageLine(up), undefined])).toEqual({
+      kind: 'lab-storage',
+      ok: false,
+      error: 'process 2 of the daemon did not answer',
+    })
+    expect(everyStorage([storageLine(up), storageLine(down)])).toEqual(storageLine(down))
   })
 })
 

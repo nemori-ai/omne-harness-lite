@@ -190,6 +190,22 @@ export class Domains {
     return gone
   }
 
+  async release(domain: string): Promise<boolean> {
+    await this.departing.get(domain)
+    const entry = this.entries.get(domain)
+    if (entry === undefined) return true
+    if (entry.state !== 'ready' || this.holds.has(domain) || entry.wal.state !== 'normal')
+      return false
+    this.entries.delete(domain)
+    this.lastHeld.delete(domain)
+    const gone = entry.client.close().then(() => {
+      if (this.departing.get(domain) === gone) this.departing.delete(domain)
+    })
+    this.departing.set(domain, gone)
+    await gone
+    return true
+  }
+
   private async takeSlot(domain: string): Promise<boolean> {
     for (;;) {
       if (this.lifecycle.closing) return false
@@ -262,7 +278,11 @@ export class Domains {
     const entry = this.entries.get(domain)
     if (entry?.state !== 'ready') return null
     const owned = (this.config.writeSetLingerMs ?? 0) > 0 && isOwnerDomain(domain)
-    return entry.writeSet.open || owned ? entry.client : null
+    return entry.writeSet.open || owned || this.exclusive(domain) ? entry.client : null
+  }
+
+  exclusive(domain: string): boolean {
+    return this.config.exclusiveOwnerDomains === true && isOwnerDomain(domain)
   }
 
   private noteWriteSet(domain: string, writeSet: WriteSetState, note: WriteSetNote): void {
@@ -358,6 +378,7 @@ export class Domains {
           catalog: this.catalog,
           ...this.writerLimits(),
           generation: this.workerGeneration,
+          exclusive: this.exclusive(domain),
         },
         () => {
           const current = this.entries.get(domain)

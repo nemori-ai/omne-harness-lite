@@ -285,7 +285,8 @@ export class ReaderPool {
 
   private async enqueue(task: Task): Promise<void> {
     const { job } = task
-    if (this.domains.readable(job.domain) === null) {
+    const closed = this.domains.exclusive(job.domain) && this.domains.peekReady(job.domain) === null
+    if (closed || this.domains.readable(job.domain) === null) {
       let outcome: Awaited<ReturnType<Domains['ensure']>>
       try {
         outcome = await this.domains.ensure(job.domain, null)

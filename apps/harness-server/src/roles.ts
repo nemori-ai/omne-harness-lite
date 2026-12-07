@@ -33,7 +33,11 @@ export function rowsOfRole(
       picked.push({
         ...row,
         plugin: 'serviceStorageRow',
-        config: { socket: storageSocket, holder },
+        config: {
+          socket: storageSocket,
+          holder,
+          ...(slot === undefined ? {} : { local: row.config, unitPort: unitPortOf(workerSocket) }),
+        },
       })
       continue
     }
@@ -60,6 +64,14 @@ export function rowsOfRole(
     else picked.push(row)
   }
   return picked
+}
+
+function unitPortOf(workerSocket: string): Readonly<{ prefix: string; suffix: string }> {
+  const at = workerSocket.lastIndexOf('worker-')
+  const rest = workerSocket.slice(at).replace(/^worker-\d+/, '')
+  return rest === '.sock'
+    ? { prefix: workerSocket.slice(0, at), suffix: '.unit' }
+    : { prefix: `${workerSocket.slice(0, at)}unit-`, suffix: rest }
 }
 
 /** Each worker holds an execution slot of its own, so the model and tool facts of a tenant are one worker's; the first keeps the plain name. */

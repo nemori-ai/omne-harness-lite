@@ -30,6 +30,8 @@ export type StorageCall =
   | Readonly<{ op: 'ask'; args: readonly [topic: string, asking: unknown] }>
   | Readonly<{ op: 'open'; args: readonly [domain: string, owner: string] }>
   | Readonly<{ op: 'close'; args: readonly [domain: string] }>
+  | Readonly<{ op: 'owner'; args: readonly [domain: string] }>
+  | Readonly<{ op: 'left'; args: readonly [owner: string] }>
 
 export type StorageAsks = Readonly<Record<string, (asking: unknown) => Promise<unknown>>>
 
@@ -75,6 +77,8 @@ export function dispatchStorage(
       return storage.read(...call.args)
     case 'open':
     case 'close':
+    case 'owner':
+    case 'left':
       throw new Error('a lease needs the connection that asks for it')
     default:
       throw new Error('unknown storage operation')
@@ -142,6 +146,10 @@ export function serveStorage(
       }
       case 'close':
         return leases.close(domainKey(call), holderOf(socket))
+      case 'owner':
+        return leases.ownerOf(domainKey(call)) ?? null
+      case 'left':
+        return leases.leftBy(domainKey(call))
       case 'commit': {
         const [request, options] = call.args
         if (!leases.admits(commitDomain(request), holderOf(socket), options?.epoch))
@@ -247,6 +255,14 @@ function operationsOver(call: Call): SqlStorage {
   return storage
 }
 
+export type UnitOwner = Readonly<{ owner: string; live: boolean }>
+
+const unlessGone = <T, G>(asked: Promise<T>, gone: G): Promise<T | G> =>
+  asked.catch((error: unknown) => {
+    if (error instanceof StorageServiceGone) return gone
+    throw error
+  })
+
 export type ServiceStorage = SqlStorage &
   Readonly<{
     sync: Sync
@@ -255,6 +271,8 @@ export type ServiceStorage = SqlStorage &
     release(domain: string): Promise<boolean>
     hold(domain: string): Promise<HoldAnswer>
     holding(domain: string): number | undefined
+    ownerOf(domain: string): Promise<UnitOwner | null | undefined>
+    leftBy(owner: string): Promise<readonly string[]>
     close(): void
   }>
 
@@ -392,6 +410,10 @@ export function connectStorage(
       release,
       hold: (domain: string) => holds.hold(domain),
       holding: (domain: string) => holds.epochOf(domain),
+      ownerOf: (domain: string) =>
+        unlessGone(call('owner', [domain]) as Promise<UnitOwner | null>, undefined),
+      leftBy: (owner: string) =>
+        unlessGone(call('left', [owner]) as Promise<readonly string[]>, []),
       close: () => {
         closed = true
         live?.destroy()

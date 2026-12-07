@@ -356,6 +356,8 @@ describe('N workers under one daemon', () => {
       'storage.sock',
       'worker-0.sock',
       'worker-1.sock',
+      'worker-1.unit',
+      'worker-2.unit',
     ])
     served.child.stdin?.end()
     expect(await served.closed).toBe(0)

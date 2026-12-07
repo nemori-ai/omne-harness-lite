@@ -9,12 +9,12 @@ import { serveVisibility } from '../profile.ts'
 import { defineRow } from '../row.ts'
 import type { RowId, ServiceName, Visibility } from '../types.ts'
 
-/** The row lives where the storage host is: the storage service of a daemon, or the one process. */
+/** The row lives where a storage host is: the storage service and every worker of a daemon, or the one process. */
 export const LAB_READINGS_ROW = {
   id: 'lab-readings',
   plugin: 'labReadings',
   config: {},
-  roles: ['storage'],
+  roles: ['storage', 'worker'],
 } as const
 
 /** What the rows of the release see, and the storage host for the row that reads its counts. */
@@ -124,6 +124,34 @@ export const storageLine = (source: ReadingsSource): StorageLine =>
   source.read === null
     ? { kind: 'lab-storage', ok: false, error: 'the storage is not up' }
     : { kind: 'lab-storage', ok: true, storage: source.read() }
+
+export function everyStorage(told: readonly unknown[]): StorageLine {
+  const parts: StorageReadings[] = []
+  for (const [index, line] of told.entries()) {
+    const answered = line as StorageLine | undefined
+    if (answered?.kind !== 'lab-storage')
+      return {
+        kind: 'lab-storage',
+        ok: false,
+        error: `process ${String(index + 1)} of the daemon did not answer`,
+      }
+    if (!answered.ok) return answered
+    parts.push(answered.storage)
+  }
+  const statements = parts.flatMap(part => part.statements ?? [])
+  return {
+    kind: 'lab-storage',
+    ok: true,
+    storage: {
+      reads: parts.flatMap(part => part.reads),
+      commits: parts.flatMap(part => part.commits),
+      participants: parts.flatMap(part => part.participants),
+      queries: parts.flatMap(part => part.queries),
+      syncs: parts.flatMap(part => part.syncs),
+      ...(parts.some(part => part.statements !== undefined) ? { statements } : {}),
+    },
+  }
+}
 
 export type EntryKindsLine = Readonly<{ kind: 'lab-entry-kinds'; kinds: readonly string[] }>
 

@@ -23,8 +23,15 @@ export type SqliteStorageInput = Readonly<{
   syncLog?: SyncLog
 }>
 
+/** The domains of one owner in a provider that opens them under the exclusive lock. */
+export type OwnerDomains = Readonly<{
+  locked(domain: string): boolean
+  open(domain: string): Promise<Readonly<{ kind: string; diagnostic?: string }>>
+  release(domain: string): Promise<boolean>
+}>
+
 export type CreateSqliteStorageResult =
-  | Readonly<{ kind: 'created'; storage: SqlStorage; control: StorageControl }>
+  | Readonly<{ kind: 'created'; storage: SqlStorage; control: StorageControl; owned: OwnerDomains }>
   | Readonly<{
       kind: 'rejected'
       reason: 'config_invalid' | 'material_invalid' | 'declared_combination_invalid'
@@ -93,9 +100,20 @@ export async function createSqliteStorage(
     read: createRead(core),
   }
   attachNotices(storage, notices)
+  const owned: OwnerDomains = {
+    locked: domain => core.domains.exclusive(domain) && core.domains.peekReady(domain) !== null,
+    open: async domain => {
+      const outcome = await core.domains.ensure(domain, null)
+      return 'diagnostic' in outcome
+        ? { kind: outcome.kind, diagnostic: outcome.diagnostic }
+        : { kind: outcome.kind }
+    },
+    release: domain => core.domains.release(domain),
+  }
   return {
     kind: 'created',
     storage,
+    owned,
     control: createControl({
       config: core.config,
       lifecycle: core.lifecycle,

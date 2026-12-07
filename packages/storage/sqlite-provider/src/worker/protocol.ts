@@ -35,6 +35,7 @@ export type WorkerEnv = Readonly<{
   writeSetLingerMs: number
   generation: number
   statementReadings: boolean
+  exclusive: boolean
 }>
 
 export type WithdrawnReply = Readonly<{ kind: 'withdrawn' }>

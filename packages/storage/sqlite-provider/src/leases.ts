@@ -76,6 +76,20 @@ export class Leases {
     for (const [domain, held] of this.#held) if (held.holder === holder) this.#held.delete(domain)
   }
 
+  ownerOf(domain: string): Readonly<{ owner: string; live: boolean }> | undefined {
+    const held = this.#held.get(domain)
+    if (held !== undefined) return { owner: held.owner, live: true }
+    const owner = this.#kept.get(domain)?.owner ?? null
+    return owner === null ? undefined : { owner, live: false }
+  }
+
+  leftBy(owner: string): string[] {
+    const left: string[] = []
+    for (const [domain, kept] of this.#kept)
+      if (kept.owner === owner && !this.#held.has(domain)) left.push(domain)
+    return left
+  }
+
   held(domain: string): Lease | undefined {
     const held = this.#held.get(domain)
     return held === undefined ? undefined : { epoch: held.epoch, owner: held.owner }

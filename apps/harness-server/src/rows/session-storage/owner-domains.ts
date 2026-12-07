@@ -6,6 +6,7 @@ import {
   type SqlStorage,
   type TenantDomainLookupResult,
 } from '@omne-harness/sql-contract'
+import { UNIT_HELD_ELSEWHERE } from '@omne-harness/sqlite-provider'
 import { storageCatalog } from '../storage/catalog.ts'
 import {
   SESSION_DOMAIN_PARTICIPANTS,
@@ -36,6 +37,8 @@ export function createOwnerDomains(options: OwnerDomainOptions): OwnerDomainAcce
     slot: digestOf(SLOT_DOMAIN_PARTICIPANTS),
   }
   const known = new Map<string, Promise<TenantDomainLookupResult>>()
+  // A domain another process holds is that holder's to register: it has its name here, and is asked about again.
+  const elsewhere = new Set<string>()
 
   const register = async (
     tenant: string,
@@ -52,14 +55,19 @@ export function createOwnerDomains(options: OwnerDomainOptions): OwnerDomainAcce
       participants: [...participants],
     }
     let result = await options.storage.registerCombination(input)
+    const ready = {
+      kind: 'ready',
+      domain: { scope: input.scope, transactionDomain: text },
+    } as const
+    if (result.kind === 'unknown' && result.diagnostic === UNIT_HELD_ELSEWHERE) {
+      elsewhere.add(text)
+      return ready
+    }
     if (result.kind === 'unknown' && options.isOpen())
       result = await options.storage.registerCombination(input)
     switch (result.kind) {
       case 'registered':
-        return {
-          kind: 'ready',
-          domain: { scope: { kind: 'tenant', tenant }, transactionDomain: text },
-        }
+        return ready
       case 'rejected_before_accept':
         return { kind: 'unavailable', diagnostic: `registration rejected: ${result.reason}` }
       case 'unknown':
@@ -79,7 +87,7 @@ export function createOwnerDomains(options: OwnerDomainOptions): OwnerDomainAcce
     known.set(text, task)
     // A failed registration is not remembered: the next commit asks again.
     void task.then(result => {
-      if (result.kind !== 'ready') known.delete(text)
+      if (result.kind !== 'ready' || elsewhere.delete(text)) known.delete(text)
     })
     return task
   }

@@ -1,0 +1,98 @@
+// The domain of one owner, opened under the exclusive lock: nothing else reads or writes its file.
+import { DatabaseSync } from 'node:sqlite'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { domainFileOf } from '../src/domain-file.ts'
+import type { OwnerDomains } from '../src/provider.ts'
+import { buildReadMaterials, closeProviders, readRequest, readyProvider } from './read-support.ts'
+import {
+  command,
+  commitRequest,
+  identity,
+  makeWorkspace,
+  type Built,
+  type Workspace,
+} from './support.ts'
+
+const HELD = { writeSetLingerMs: 60_000, exclusiveOwnerDomains: true }
+const OWNED = 'session/tenant-a/one'
+const SHARED = 'tenant/tenant-a'
+
+let workspace: Workspace
+let built: Built
+
+beforeEach(async () => {
+  workspace = await makeWorkspace()
+  built = await buildReadMaterials(workspace, {})
+})
+
+afterEach(async () => {
+  await closeProviders()
+  await workspace.remove()
+})
+
+/** What another connection to the file of the domain sees: its tables, or that the file is locked. */
+function probe(domain: string): 'open' | 'locked' {
+  const other = new DatabaseSync(domainFileOf(workspace.storageRoot, domain), {
+    timeout: 0,
+    readOnly: true,
+  })
+  try {
+    other.prepare('select count(*) from sqlite_master').get()
+    return 'open'
+  } catch (error) {
+    if (((error as { errcode?: number }).errcode ?? 0) % 256 === 5) return 'locked'
+    throw error
+  } finally {
+    other.close()
+  }
+}
+
+const note = (key: string, domain: string) =>
+  commitRequest(built, {
+    identity: identity({ operationKey: key, transactionDomain: domain }),
+    commands: [command('ledger', { note: key })],
+  })
+
+describe('the domain of one owner under the exclusive lock', () => {
+  it('is locked to every other connection while its writer is open', async () => {
+    await readyProvider(workspace, built, HELD, 0, OWNED)
+    expect(probe(OWNED)).toBe('locked')
+  })
+
+  it('stays open to other connections when the assembly did not ask for the lock', async () => {
+    await readyProvider(workspace, built, { writeSetLingerMs: 60_000 }, 0, OWNED)
+    expect(probe(OWNED)).toBe('open')
+  })
+
+  it('leaves a domain that others read open to them', async () => {
+    await readyProvider(workspace, built, HELD, 0, SHARED)
+    expect(probe(SHARED)).toBe('open')
+  })
+
+  it('answers its commits and reads through the one connection that holds the lock', async () => {
+    const provider = await readyProvider(workspace, built, HELD, 0, OWNED)
+    expect((await provider.storage.commit(note('a', OWNED))).kind).toBe('committed')
+    expect((await provider.control.sync()).kind).toBe('synced')
+    const read = await provider.storage.read(readRequest('rows', { limit: 5 }, OWNED))
+    expect(read.kind).toBe('read')
+    expect(probe(OWNED)).toBe('locked')
+  })
+
+  it('opens its connection again for a read after it was closed, and holds the lock again', async () => {
+    const provider = await readyProvider(workspace, built, HELD, 0, OWNED)
+    const { owned } = provider as typeof provider & { owned: OwnerDomains }
+    expect(await owned.release(OWNED)).toBe(true)
+    expect(owned.locked(OWNED)).toBe(false)
+    expect(probe(OWNED)).toBe('open')
+    const read = await provider.storage.read(readRequest('rows', { limit: 5 }, OWNED))
+    expect(read.kind).toBe('read')
+    expect(owned.locked(OWNED)).toBe(true)
+    expect(probe(OWNED)).toBe('locked')
+  })
+
+  it('lets the lock go when the provider closes', async () => {
+    await readyProvider(workspace, built, HELD, 0, OWNED)
+    await closeProviders()
+    expect(probe(OWNED)).toBe('open')
+  })
+})

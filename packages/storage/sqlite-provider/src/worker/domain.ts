@@ -269,6 +269,8 @@ export async function openDomain(
   }
   state.db = db
   try {
+    // Set before the first access, so the lock is taken with it and no other connection maps the log.
+    if (env.exclusive) db.exec('pragma locking_mode = EXCLUSIVE')
     const version = (db.prepare('select sqlite_version() as v').get() as { v: string }).v
     if (!isSupportedSqliteVersion(version))
       return { kind: 'quarantined', diagnostic: 'sqlite_version_below_floor' }

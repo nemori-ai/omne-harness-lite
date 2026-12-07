@@ -40,6 +40,7 @@ import {
   LAB_READINGS_ROW,
   labReadingsRow,
   labVisibility,
+  everyStorage,
   stepLine,
   storageLine,
   type ReadingsSource,
@@ -238,8 +239,10 @@ async function serve(argv: readonly string[]): Promise<number> {
     (ask as AskChild)(role, LAB_TOPIC, { line }, slot).then(lines => lines[0])
   const readings = async () => {
     if (ask === undefined) return storageLine(counted)
-    const told = await askLab('storage', 'readings')
-    return told ?? { kind: 'lab-storage', ok: false, error: 'the storage service did not answer' }
+    const told = [await askLab('storage', 'readings')]
+    for (let slot = 1; slot <= workers; slot += 1)
+      told.push(await askLab('worker', 'readings', slot))
+    return everyStorage(told)
   }
   const onLine = async (line: string): Promise<void> => {
     if (line === '') return

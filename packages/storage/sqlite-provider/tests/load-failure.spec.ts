@@ -79,6 +79,7 @@ function envOf(catalog: SqlMaterialCatalog): WorkerEnv {
     writeSetLingerMs: 0,
     generation: 1,
     statementReadings: false,
+    exclusive: false,
     checkpointIntervalMs: 1000,
     checkpointWalBytes: 16777216,
     walReadPauseBytes: 67108864,

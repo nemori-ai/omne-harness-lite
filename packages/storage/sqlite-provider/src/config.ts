@@ -48,6 +48,8 @@ export type SqliteStorageConfig = Readonly<{
   statementReadings?: boolean
   /** How long the write set of a tenant domain may stay uncommitted. Absent or 0: every group commits at once. */
   writeSetLingerMs?: number
+  /** This process is the holder of the domains of one owner: each is opened under the exclusive lock. */
+  exclusiveOwnerDomains?: boolean
 }>
 
 export type ConfigProblem = Readonly<{ field: string; rule: string }>
@@ -58,7 +60,7 @@ export type ConfigJudgement =
 
 type NumericField = Exclude<
   keyof SqliteStorageConfig,
-  'storageRoot' | 'statementReadings' | 'writeSetLingerMs'
+  'storageRoot' | 'statementReadings' | 'writeSetLingerMs' | 'exclusiveOwnerDomains'
 >
 
 const NUMERIC_FIELDS: readonly NumericField[] = [
@@ -192,6 +194,9 @@ export function validateConfig(input: unknown): ConfigJudgement {
   const counting = input['statementReadings']
   if (counting !== undefined && typeof counting !== 'boolean')
     problems.push({ field: 'statementReadings', rule: 'must be a boolean when given' })
+  const exclusive = input['exclusiveOwnerDomains']
+  if (exclusive !== undefined && typeof exclusive !== 'boolean')
+    problems.push({ field: 'exclusiveOwnerDomains', rule: 'must be a boolean when given' })
   const linger = input['writeSetLingerMs']
   if (
     linger !== undefined &&

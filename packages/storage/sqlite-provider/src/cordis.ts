@@ -10,7 +10,9 @@ import { StorageService, storageHostKey } from '@omne-harness/sql-contract/cordi
 import { validateConfig, type SqliteStorageConfig } from './config.ts'
 import { leaseKeyOf } from './leases.ts'
 import { createSqliteStorage } from './provider.ts'
-import { connectStorage } from './service.ts'
+import { connectStorage, serveStorage, type ServiceStorage } from './service.ts'
+import { unitStorage } from './unit-storage.ts'
+import { rmSync } from 'node:fs'
 
 class SqliteStorageService extends StorageService {
   readonly database: SqlStorage['database']
@@ -66,7 +68,14 @@ export const SqliteStoragePlugin = definePlugin({
   },
 })
 
-export type StorageServiceConfig = Readonly<{ socket: string; holder?: string }>
+/** A worker that holds units keeps the domains of one owner itself: `local` is the provider it opens them
+ *  with, `unitPort` names the socket each holder answers reads of its units on. */
+export type StorageServiceConfig = Readonly<{
+  socket: string
+  holder?: string
+  local?: SqliteStorageConfig
+  unitPort?: Readonly<{ prefix: string; suffix: string }>
+}>
 
 /** The storage a worker assembles: the same operations, answered by the storage service of its assembly. */
 export const SqliteStorageServicePlugin = definePlugin({
@@ -81,13 +90,33 @@ export const SqliteStorageServicePlugin = definePlugin({
           return { issues: [{ message: 'socket must name the storage service socket' }] }
         if (holder !== undefined && (typeof holder !== 'string' || holder === ''))
           return { issues: [{ message: 'holder must name what this process holds domains as' }] }
-        return { value: holder === undefined ? { socket } : { socket, holder } }
+        const { local, unitPort } = (value ?? {}) as Partial<StorageServiceConfig>
+        if (local !== undefined) {
+          const judged = validateConfig(local)
+          if (judged.kind === 'invalid')
+            return {
+              issues: judged.problems.map(problem => ({
+                message: `local.${problem.field}: ${problem.rule}`,
+              })),
+            }
+          if (holder === undefined) return { issues: [{ message: 'local needs the holder name' }] }
+        }
+        return {
+          value: {
+            socket,
+            ...(holder === undefined ? {} : { holder }),
+            ...(local === undefined ? {} : { local }),
+            ...(unitPort === undefined ? {} : { unitPort }),
+          },
+        }
       },
     },
   },
   inject: [storageHostKey],
   async apply(ctx, config) {
     const { holder } = config
+    if (config.local !== undefined && holder !== undefined)
+      return applyUnitHolder(ctx, { ...config, holder, local: config.local })
     const storage = await connectStorage(
       config.socket,
       holder === undefined
@@ -118,3 +147,107 @@ export const SqliteStorageServicePlugin = definePlugin({
     ctx.effect(() => () => storage.close())
   },
 })
+
+type UnitHolderConfig = StorageServiceConfig &
+  Readonly<{ holder: string; local: SqliteStorageConfig }>
+
+const NOT_HELD = 'unit_not_held'
+
+function heldReads(local: SqlStorage, locked: (domain: string) => boolean): SqlStorage {
+  const refuse = (): never => {
+    throw new Error('the unit port answers reads only')
+  }
+  return {
+    database: Object.freeze({}),
+    registerCombination: refuse,
+    commit: refuse,
+    query: refuse,
+    read: (request, options) =>
+      locked(request.domain.transactionDomain)
+        ? local.read(request, options)
+        : Promise.resolve({
+            kind: 'unavailable',
+            requestKey: request.requestKey,
+            reason: 'domain_unavailable',
+            diagnostic: NOT_HELD,
+          }),
+  }
+}
+
+function peersOf(port: NonNullable<StorageServiceConfig['unitPort']>, own: string) {
+  const links = new Map<string, Promise<ServiceStorage>>()
+  const linked = (owner: string): Promise<ServiceStorage> => {
+    const known = links.get(owner)
+    if (known !== undefined) return known
+    const dialed = connectStorage(`${port.prefix}${owner}${port.suffix}`)
+    links.set(owner, dialed)
+    void dialed.catch(() => links.delete(owner))
+    return dialed
+  }
+  return {
+    of: (owner: string): Pick<SqlStorage, 'read'> | undefined =>
+      owner === own
+        ? undefined
+        : {
+            read: (request, options) =>
+              linked(owner)
+                .then(holder => holder.read(request, options))
+                .catch(() => ({
+                  kind: 'unavailable' as const,
+                  requestKey: request.requestKey,
+                  reason: 'domain_unavailable' as const,
+                  diagnostic: 'unit_holder_unreachable',
+                })),
+          },
+    close: (): void => {
+      for (const link of links.values()) void link.then(holder => holder.close()).catch(() => {})
+    },
+  }
+}
+
+async function applyUnitHolder(ctx: Context, config: UnitHolderConfig): Promise<void> {
+  const host = ctx.storageHost
+  const created = await createSqliteStorage({
+    config: { ...config.local, exclusiveOwnerDomains: true },
+    materials: host.materials,
+    closeLeases: host.closeLeases,
+  })
+  if (created.kind === 'rejected')
+    throw new Error(`sqlite storage rejected (${created.reason}): ${created.problems.join('; ')}`)
+  const service = await connectStorage(config.socket, {
+    holder: { owner: config.holder, claims: () => false },
+  })
+  const peers = config.unitPort === undefined ? undefined : peersOf(config.unitPort, config.holder)
+  const storage = unitStorage({
+    local: { storage: created.storage, sync: created.control.sync, ...created.owned },
+    service,
+    ...(peers === undefined ? {} : { peer: peers.of }),
+  })
+  const port =
+    config.unitPort === undefined
+      ? undefined
+      : await serveStorage({
+          socket: `${config.unitPort.prefix}${config.holder}${config.unitPort.suffix}`,
+          storage: heldReads(created.storage, created.owned.locked),
+          unlink: path => rmSync(path, { force: true }),
+        })
+  new SqliteStorageService(ctx, storage, storage.holdDomain, storage.heldDomain)
+  const closeLinks = (): void => {
+    peers?.close()
+    void port?.close()
+    storage.close()
+  }
+  host.attachControl({
+    close: input => {
+      closeLinks()
+      return created.control.close(input)
+    },
+    assemblyReportSettled: () => created.control.assemblyReportSettled(),
+    readings: () => created.control.readings(),
+    sync: scope => storage.sync(scope),
+  })
+  ctx.effect(() => () => {
+    closeLinks()
+    return created.control.close({ initiator: 'disposal' })
+  })
+}
