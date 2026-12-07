@@ -239,6 +239,7 @@ export abstract class RequestPreparationService<P>
   abstract readonly prepare: RequestPreparation<P>['prepare']
   abstract readonly assessCompaction: RequestPreparation<P>['assessCompaction']
   abstract readonly resume: RequestPreparation<P>['resume']
+  abstract readonly prepareOpening: RequestPreparation<P>['prepareOpening']
 }
 export const agentRequestsKey = RequestPreparationService.provide
 

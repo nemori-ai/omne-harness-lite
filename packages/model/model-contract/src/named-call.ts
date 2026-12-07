@@ -81,6 +81,7 @@ export type NamedLive = Readonly<{
   instructions: string
   history?: readonly unknown[] | undefined
   voice?: string | undefined
+  media?: unknown
 }>
 export type NamedGeneration = Readonly<{
   model: string
@@ -259,11 +260,19 @@ export async function formNamedLive<P>(
   ports: Pick<NamedCallPorts<P>, 'lives'>,
   access: Access<P>,
   origin: NamedCallOrigin,
-  { model, instructions, history = [], voice }: NamedLive,
+  { model, instructions, history = [], voice, media }: NamedLive,
 ): Promise<Outcome<LiveModelRequest, NamedCallRefusal>> {
   const lives = ports.lives()
   if (lives === undefined)
     return refuse('unavailable', 'unreachable', 'the live models cannot be reached now.')
+  if (media !== undefined)
+    return typeof media === 'string' && media !== ''
+      ? refuse(
+          'refused',
+          'cannot-talk',
+          `${model} cannot take its voice straight from a device: no profile gives evidence for that way yet.`,
+        )
+      : refuse('refused', 'invalid-content', 'media is not a handshake reference.')
   const turns = turnsOf(history, origin.message)
   if (typeof turns === 'number')
     return refuse(

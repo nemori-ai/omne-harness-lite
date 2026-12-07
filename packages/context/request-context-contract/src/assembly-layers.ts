@@ -25,7 +25,9 @@ export function assembledInput<P>(
 
 // The history layer is the model view of the session log, in log order. Nothing outside the log
 // enters a request, so a later request starts with an earlier one while the log only grows.
-export function layersOf(prepared: StablePreparation): RequestLayers {
+export function layersOf(
+  prepared: Pick<StablePreparation, 'prompt' | 'declarations' | 'view'>,
+): RequestLayers {
   return {
     systemPrompt: prepared.prompt.blocks,
     toolDeclarations: prepared.declarations,

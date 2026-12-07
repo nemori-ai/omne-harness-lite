@@ -78,6 +78,15 @@
 - `NativeCapability` · `representation.d.ts`
 - `NativeRequirement` · `representation.d.ts`
 - `NewInputBatch` · `values.d.ts`
+- `OPENING_PLACEHOLDERS` · `opening.d.ts`
+- `OpeningCoverage` · `opening.d.ts`
+- `OpeningDerivation` · `opening.d.ts`
+- `OpeningMaterial` · `opening.d.ts`
+- `OpeningRequest` · `opening.d.ts`
+- `OpeningRole` · `opening.d.ts`
+- `OpeningTurn` · `opening.d.ts`
+- `OpeningUnused` · `opening.d.ts`
+- `OpeningView` · `opening.d.ts`
 - `PREFIX_BREAK_REASONS` · `values.d.ts`
 - `PassageRef` · `refs.d.ts`
 - `Path` · `schema-primitives.d.ts`
@@ -155,6 +164,11 @@
 - `measureCandidate` · `measurement.d.ts`
 - `modalityOfBlock` · `representation.d.ts`
 - `nativeRequirement` · `representation.d.ts`
+- `openingInstructions` · `opening.d.ts`
+- `openingOf` · `opening.d.ts`
+- `openingTokens` · `opening.d.ts`
+- `openingTurns` · `opening.d.ts`
+- `openingWithout` · `opening.d.ts`
 - `project` · `projection.d.ts`
 - `projectForHuman` · `projection.d.ts`
 - `projectMessageForModel` · `projection.d.ts`
@@ -255,7 +269,7 @@ import type * as M from '@omne-harness/model-contract';
 import type { Message } from '@omne-harness/message';
 import type { AssemblyInput, RequestLayers } from './values.js';
 export declare function assembledInput<P>(input: AssemblyInput<P>, layers: RequestLayers, messages: readonly Message[]): M.AssembledModelInput;
-export declare function layersOf(prepared: StablePreparation): RequestLayers;
+export declare function layersOf(prepared: Pick<StablePreparation, 'prompt' | 'declarations' | 'view'>): RequestLayers;
 ```
 
 ## 声明文件 `assembly-outcome.d.ts`
@@ -455,6 +469,8 @@ export { LAYER_ORDER, PREFIX_BREAK_REASONS, callIdentity } from './values.js';
 export type { FixedRequestRecord, FixedRequestRecordRejection } from './fixed-request.js';
 export { encodeFixedRequestRecord, decodeFixedRequestRecord } from './fixed-request.js';
 export { measureCandidate } from './measurement.js';
+export type { OpeningCoverage, OpeningDerivation, OpeningMaterial, OpeningRequest, OpeningRole, OpeningTurn, OpeningUnused, OpeningView, } from './opening.js';
+export { OPENING_PLACEHOLDERS, openingInstructions, openingOf, openingTokens, openingTurns, openingWithout, } from './opening.js';
 ```
 
 ## 声明文件 `input-read.d.ts`
@@ -464,7 +480,7 @@ import type { ContextTarget, GroupToken, PrincipalKey } from './refs.js';
 import { type HistoryReadMode } from './history-read.js';
 import { type CachedAssemblyMaterial } from './reuse.js';
 import type { HistoryRow } from './ports.js';
-import type { AssemblyCall, AssemblyFailure, AssemblyInput, AssemblyUnknown, PreparedInputKey } from './values.js';
+import type { AssemblyCall, AssemblyFailure, AssemblyInput, AssemblyUnknown, InputGroups, PreparedInputKey } from './values.js';
 import type { ContextSources, SourceRead } from './sources.js';
 export declare const GROUP_READ_ATTEMPTS = 2;
 type Failure = AssemblyFailure | AssemblyUnknown;
@@ -501,6 +517,18 @@ export type InputReadOptions = Readonly<{
     generation?: PreparedInputKey['generation'];
     cached?: CachedAssemblyMaterial | null;
 }>;
+type CoreGroups<P> = Readonly<{
+    control: InputGroups<P>['control'];
+    history: InputGroups<P>['history'];
+    prompt: InputGroups<P>['prompt'];
+    tokens: Pick<Tokens, 'history' | 'prompt' | 'control'>;
+    rows: readonly HistoryRow[];
+    historyRead: StableInputs<P>['historyRead'];
+}>;
+export type OpeningInputs<P> = Readonly<{
+    kind: 'opening';
+} & CoreGroups<P>>;
+export declare function readOpeningInputs<P>(call: AssemblyCall<P>, target: ContextTarget, sources: ContextSources<P>, options?: InputReadOptions): Promise<OpeningInputs<P> | Failure>;
 export declare function readInputs<P>(call: AssemblyCall<P>, target: ContextTarget, sources: ContextSources<P>, options?: InputReadOptions): Promise<StableInputs<P> | Failure>;
 export {};
 ```
@@ -590,6 +618,111 @@ export type Continuation = Readonly<{
 export declare function lineageFor<P>(access: Access<P>, projected: readonly ProjectedMessage[], messages: readonly Message[], continuation: Continuation | null): M.PreparationLineage | AssemblyFailure;
 ```
 
+## 声明文件 `opening-stable.d.ts`
+
+```ts
+import type { OpeningInputs } from './input-read.js';
+import { type OpeningDerivation, type OpeningRequest } from './opening.js';
+import type { RepresentationPolicyPort } from './ports.js';
+import type { AssemblyFailure } from './values.js';
+export declare function openingStable<P>(read: OpeningInputs<P>, request: OpeningRequest, policy: RepresentationPolicyPort): OpeningDerivation | AssemblyFailure;
+```
+
+## 声明文件 `opening.d.ts`
+
+```ts
+import { type ContentBlock } from '@omne-harness/content-block';
+import { type LiveLimits } from '@omne-harness/model-contract';
+import type { RecordEntryRef } from '@omne-harness/message';
+import type { Adoption, EpochId } from './refs.js';
+import type { RepresentationPolicyPort } from './ports.js';
+import type { Coverage, HistoryUpper, ProjectedMessage } from './values.js';
+export declare const OPENING_PLACEHOLDERS: Readonly<{
+    readonly image: '[image]';
+    readonly voice: '[voice]';
+    readonly file: '[file]';
+}>;
+export type OpeningRole = 'developer' | 'user' | 'assistant';
+export type OpeningTurn = Readonly<{
+    role: OpeningRole;
+    text: string;
+    from: RecordEntryRef;
+}>;
+export type OpeningUnused = 'unavailable' | 'failed' | 'still-over-limit';
+export type OpeningCoverage = Readonly<{
+    recipient: Readonly<{
+        route: string;
+        profile: Adoption;
+    }>;
+    history: Readonly<{
+        epoch: EpochId;
+        upper: HistoryUpper;
+        read: number;
+        delivered: number;
+        tokens: number;
+    }>;
+    measurement: 'estimate';
+    compaction: 'not-needed' | Readonly<{
+        unused: OpeningUnused;
+    }>;
+    instructions: Readonly<{
+        tokens: number;
+        cut: number;
+    }>;
+    placeholders: number;
+    prompt: Readonly<{
+        sections: Coverage['prompt']['sections'];
+        digest: string;
+    }>;
+}>;
+export type OpeningView = Readonly<{
+    instructions: string;
+    history: readonly OpeningTurn[];
+    coverage: OpeningCoverage;
+}>;
+export type OpeningDerivation = Readonly<{
+    kind: 'fits' | 'over';
+    view: OpeningView;
+}>;
+export type OpeningRequest = Readonly<{
+    recipient: Readonly<{
+        route: string;
+        profile: Adoption;
+        limits: LiveLimits;
+    }>;
+    instructions: Readonly<{
+        own: string;
+        joint: string;
+    }>;
+}>;
+export type OpeningMaterial = Readonly<{
+    request: OpeningRequest;
+    history: Readonly<{
+        epoch: EpochId;
+        upper: HistoryUpper;
+        messages: readonly ProjectedMessage[];
+    }>;
+    prompt: Readonly<{
+        blocks: readonly ContentBlock[];
+        sections: Coverage['prompt']['sections'];
+        digest: string;
+    }>;
+    policy: RepresentationPolicyPort;
+}>;
+export declare function openingTurns(messages: readonly ProjectedMessage[], policy: RepresentationPolicyPort): Readonly<{
+    turns: readonly OpeningTurn[];
+    placeholders: number;
+}>;
+export declare function openingTokens(turns: readonly Pick<OpeningTurn, 'text'>[]): number;
+export declare function openingInstructions(system: string, request: OpeningRequest): Readonly<{
+    text: string;
+    tokens: number;
+    cut: number;
+}>;
+export declare function openingOf(material: OpeningMaterial): OpeningDerivation;
+export declare function openingWithout(view: OpeningView, unused: OpeningUnused): OpeningView;
+```
+
 ## 声明文件 `operation-context.d.ts`
 
 ```ts
@@ -629,7 +762,8 @@ import type * as M from '@omne-harness/model-contract';
 import type { CompactionContext, RecordEntryRef } from '@omne-harness/message';
 import type { ContentBlock } from '@omne-harness/content-block';
 import type { Access, Adoption } from './refs.js';
-import type { AssemblyCall, AssemblyResult, HistoryCursor, HistoryEvidence, InvalidReason, RepresentationOption } from './values.js';
+import type { OpeningDerivation, OpeningRequest } from './opening.js';
+import type { AssemblyCall, AssemblyFailure, AssemblyResult, AssemblyUnknown, HistoryCursor, HistoryEvidence, InvalidReason, RepresentationOption } from './values.js';
 export type { HistoryRow } from './values.js';
 import type { HistoryRow } from './values.js';
 export type HistoryPage = Readonly<{
@@ -710,6 +844,7 @@ export type AssemblyPolicies = Readonly<{
 export interface AssemblyOperations<P> {
     assemble(call: AssemblyCall<P>): Promise<AssemblyResult>;
     resume(call: AssemblyCall<P>): Promise<AssemblyResult>;
+    open(call: AssemblyCall<P>, request: OpeningRequest): Promise<OpeningDerivation | AssemblyFailure | AssemblyUnknown>;
 }
 ```
 

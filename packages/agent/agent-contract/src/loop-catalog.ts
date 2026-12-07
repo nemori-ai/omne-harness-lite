@@ -24,6 +24,7 @@ export type LoopNodeEntry = Readonly<{
   fields: Readonly<Record<string, LoopFieldRule>>
   outcomes: readonly string[]
   named?: string
+  exclusive?: readonly string[]
   uses: readonly LoopNodeUse[]
 }> &
   (
@@ -223,11 +224,14 @@ export const LOOP_DEFINITION_CATALOG = {
   live_open: {
     where: 'anywhere',
     fields: {
-      model: expression(true),
+      model: expression(false),
       instructions: expression(true),
       history: expression(false),
+      conversation: literal(z.literal(true)),
       voice: expression(false),
+      media: expression(false),
     },
+    exclusive: ['conversation', 'history'],
     outcomes: ['opened', 'failed', 'blocked'],
     uses: [{ of: 'model', kind: 'live' }],
     variants: [],

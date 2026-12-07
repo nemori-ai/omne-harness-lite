@@ -129,9 +129,11 @@ const ASKING = new Map<string, Asking>(
           }
         : 'name is not the name of a workflow definition, or input is not text',
     live_open: fields =>
-      typeof fields['instructions'] === 'string'
-        ? named('live', fields)
-        : 'instructions is not text',
+      typeof fields['instructions'] !== 'string'
+        ? 'instructions is not text'
+        : fields['model'] === undefined
+          ? { kind: 'named', command: 'live', fields }
+          : named('live', fields),
     live_say: ({ call, use, about = null, content }) =>
       !isCall(call)
         ? NOT_A_CALL
