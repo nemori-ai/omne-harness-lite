@@ -95,9 +95,12 @@ const result = (exitCode: ServeResult['exitCode'], accepting: boolean): ServeRes
   implementations: { real: 0, 'contract-double': 0, 's0-double': 0 },
 })
 
-/** Starts the storage service and the workers, and answers clients through this process. */
-export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
+type Prepared = Readonly<{ tree: ReturnType<typeof loadTree>; lock: Readonly<{ release(): void }> }>
+
+async function prepared(options: DaemonOptions): Promise<Prepared | undefined> {
   const { stderr, stateRoot } = options
+  const said = (error: unknown): undefined =>
+    void stderr(`daemon: ${error instanceof Error ? error.message : String(error)}`)
   const allowlist = [
     ...serveProfile().allowlist,
     ...Object.keys(options.extraPlugins ?? {}),
@@ -108,21 +111,33 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
   try {
     tree = loadTree(options.distribution, options.operator, allowlist)
   } catch (error) {
-    stderr(`daemon: ${error instanceof Error ? error.message : String(error)}`)
-    return result(2, false)
+    return said(error)
   }
   const opened = await openState(stateRoot, tree.rows, line => stderr(`daemon: ${line}`))
-  if (opened.kind === 'refused') {
-    stderr(`daemon: ${opened.reason}`)
-    return result(2, false)
-  }
+  if (opened.kind === 'refused') return void stderr(`daemon: ${opened.reason}`)
   try {
     prepareTreeDirectory(pluginRows(tree.rows))
   } catch (error) {
-    stderr(`daemon: ${error instanceof Error ? error.message : String(error)}`)
+    said(error)
     opened.lock.release()
-    return result(2, false)
+    return undefined
   }
+  return { tree, lock: opened.lock }
+}
+
+type Cast = Readonly<{
+  workers: number
+  files: ChildFiles
+  storage: ChildName
+  slots: readonly ChildName[]
+  names: readonly ChildName[]
+  liveness: Liveness
+  front: Front
+  children: Children
+}>
+
+function castOf(options: DaemonOptions): Cast {
+  const { stderr, stateRoot } = options
   const machine = { cores: availableParallelism(), memoryBytes: totalmem() }
   const { workers, distribution } = settledWorkers(options.distribution, machine)
   const files = assemblyFiles({ ...options, distribution })
@@ -131,7 +146,6 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     role: 'worker',
     slot: at + 1,
   }))
-  const names = [storage, ...slots]
   const liveness = new Liveness(WORKER_HEARTBEAT.unresponsiveMs, () =>
     /* wall-clock: observation-time -- when a worker last answered */ Date.now(),
   )
@@ -163,18 +177,28 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
       if (from.slot !== undefined) liveness.answered(from.slot)
     },
   })
-  const giveUp = (what: string): ServeResult => {
-    stderr(`daemon: ${what} did not come up`)
-    children.kill()
-    opened.lock.release()
-    return result(3, false)
-  }
-  if ((await children.start(storage)) === undefined) return giveUp('the storage service')
+  return { workers, files, storage, slots, names: [storage, ...slots], liveness, front, children }
+}
+
+async function notUp({ children, storage, slots, liveness }: Cast): Promise<string | undefined> {
+  if ((await children.start(storage)) === undefined) return 'the storage service'
   const up = await Promise.all(slots.map(slot => children.start(slot)))
-  if (up.includes(undefined)) return giveUp('a worker')
+  if (up.includes(undefined)) return 'a worker'
   for (const name of slots) liveness.ready(name.slot as number)
-  const heartbeat = beatWorkers(children, slots, liveness, stderr)
-  const door = await listenDoor(front, entryPortOf(pluginRows(tree.rows)) ?? options.port)
+  return undefined
+}
+
+type Served = Readonly<{
+  heartbeat: ReturnType<typeof setInterval>
+  door: Server
+  control: Awaited<ReturnType<typeof openControl>> | undefined
+}>
+
+async function serving(options: DaemonOptions, cast: Cast, port: number): Promise<Served> {
+  const { stderr, stateRoot } = options
+  const { children, storage, slots, names, workers } = cast
+  const heartbeat = beatWorkers(children, slots, cast.liveness, stderr)
+  const door = await listenDoor(cast.front, port)
   const ask: AskChild = async (role, topic, asking, slot) => {
     const child = children.of(role === 'storage' ? storage : { role, slot: slot ?? 1 })
     const lines: Line[] = []
@@ -207,6 +231,52 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     workers,
     children: names.map(name => ({ ...name, accepting: true, pid: children.of(name)?.pid ?? 0 })),
   })
+  return { heartbeat, door, control }
+}
+
+async function wound(
+  options: DaemonOptions,
+  cast: Cast,
+  served: Served,
+  ended: Readonly<{ loop: Awaited<ReturnType<typeof supervise>>; lock: Prepared['lock'] }>,
+): Promise<boolean> {
+  const { children, names, files } = cast
+  const { loop, lock } = ended
+  clearInterval(served.heartbeat)
+  await served.control?.close()
+  await new Promise<void>(resolve => {
+    served.door.close(() => resolve())
+  })
+  if (loop !== undefined) options.write(loop)
+  const left = await stopAll(children, names, options.shutdownDeadlineMs)
+  rmSync(files.distribution, { force: true })
+  if (files.operator !== undefined) rmSync(files.operator, { force: true })
+  for (const name of names) rmSync(socketOf(options.stateRoot, name), { force: true })
+  lock.release()
+  const settled = left.every(each => each.overall === 'settled')
+  options.write({
+    kind: 'shutdown-result',
+    overall: settled ? 'settled' : 'incomplete',
+    children: left,
+  })
+  return loop === undefined && settled
+}
+
+/** Starts the storage service and the workers, and answers clients through this process. */
+export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
+  const ready = await prepared(options)
+  if (ready === undefined) return result(2, false)
+  const cast = castOf(options)
+  const { children, liveness, front } = cast
+  const down = await notUp(cast)
+  if (down !== undefined) {
+    options.stderr(`daemon: ${down} did not come up`)
+    children.kill()
+    ready.lock.release()
+    return result(3, false)
+  }
+  const port = entryPortOf(pluginRows(ready.tree.rows)) ?? options.port
+  const served = await serving(options, cast, port)
   const loop = await supervise(
     children,
     options.stop,
@@ -221,22 +291,6 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
       front.reassign()
     },
   )
-  clearInterval(heartbeat)
-  await control?.close()
-  await new Promise<void>(resolve => {
-    door.close(() => resolve())
-  })
-  if (loop !== undefined) options.write(loop)
-  const ended = await stopAll(children, names, options.shutdownDeadlineMs)
-  rmSync(files.distribution, { force: true })
-  if (files.operator !== undefined) rmSync(files.operator, { force: true })
-  for (const name of names) rmSync(socketOf(stateRoot, name), { force: true })
-  opened.lock.release()
-  const settled = ended.every(each => each.overall === 'settled')
-  options.write({
-    kind: 'shutdown-result',
-    overall: settled ? 'settled' : 'incomplete',
-    children: ended,
-  })
-  return result(loop === undefined && settled ? 0 : 3, true)
+  const clean = await wound(options, cast, served, { loop, lock: ready.lock })
+  return result(clean ? 0 : 3, true)
 }

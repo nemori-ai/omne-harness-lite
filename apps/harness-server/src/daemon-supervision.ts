@@ -60,6 +60,14 @@ const nameOf = (child: Child): ChildName => ({
   ...(child.slot === undefined ? {} : { slot: child.slot }),
 })
 
+const whoOf = (name: ChildName) => ({ role: name.role, slot: name.slot ?? null })
+
+const stopAsked = (stop: AbortSignal): Promise<'stop'> =>
+  new Promise(resolve => {
+    if (stop.aborted) resolve('stop')
+    else stop.addEventListener('abort', () => resolve('stop'), { once: true })
+  })
+
 function crashLoopOf(name: ChildName): CrashLoop {
   const limit = name.role === 'storage' ? STORAGE_RESTART_LIMIT : WORKER_RESTART_LIMIT
   return {
@@ -80,16 +88,13 @@ export async function supervise(
   returned?: (name: ChildName, accepting: boolean) => void,
 ): Promise<CrashLoop | undefined> {
   const log = new RestartLog(Date.now)
-  const asked = new Promise<'stop'>(resolve => {
-    if (stop.aborted) resolve('stop')
-    else stop.addEventListener('abort', () => resolve('stop'), { once: true })
-  })
+  const asked = stopAsked(stop)
   for (;;) {
     const woken = await Promise.race([asked, children.fallen()])
     if (woken === 'stop') return undefined
     const name = nameOf(woken)
     if (name.slot !== undefined) forgot?.(name.slot)
-    const fell = { role: name.role, slot: name.slot ?? null }
+    const fell = whoOf(name)
     const { exitCode: code, signalCode: signal } = woken.process
     write({ kind: 'child-exited', ...fell, code, signal })
     if (!log.allows(name)) return crashLoopOf(name)

@@ -122,6 +122,33 @@ function carriedExpectation(state: unknown): Carried {
 
 type Listed = Pick<WorkSnapshot, 'lifecycle'> & Partial<Pick<WorkSnapshot, 'definition'>> & Standing
 
+type CachedRow = ReturnType<typeof oneRow>
+
+function timesOf(
+  row: CachedRow,
+  batch: Readonly<{
+    at: string | null
+    previous: Pick<WorkSnapshot, 'lifecycle'> | null
+    entries: readonly HistoryEntry[]
+  }>,
+) {
+  const { at, previous, entries } = batch
+  const active = previous === null || entries.some(entry => ACTIVITY_KINDS.has(entry.kind))
+  const born = previous === null ? at : null
+  return {
+    lastActivityAt: active ? at : nullable(row?.['last_activity_at'] ?? null),
+    created: row === undefined ? born : nullable(row['created_at']),
+  }
+}
+
+function labelsOf(row: CachedRow, snapshot: Listed, entries: readonly HistoryEntry[]) {
+  const kept = row === undefined ? '' : text(row['definition'])
+  return {
+    title: nullable(row?.['title'] ?? null) ?? titleOf(entries),
+    definition: snapshot.definition?.name ?? kept,
+  }
+}
+
 /** The commit time lands here; the tenant's directory row follows as a projection, in its own commit. */
 export function planSessionDirectory(
   port: Executor,
@@ -152,11 +179,8 @@ export function planSessionDirectory(
   )
   // A projection that arrives with an older seq must not undo what a newer one wrote (E1).
   if (row !== undefined && Number(row['seq']) >= Number(seq)) return []
-  const active = previous === null || entries.some(entry => ACTIVITY_KINDS.has(entry.kind))
-  const lastActivityAt = active ? at : nullable(row?.['last_activity_at'] ?? null)
-  const title = nullable(row?.['title'] ?? null) ?? titleOf(entries)
-  const created = row === undefined ? (previous === null ? at : null) : nullable(row['created_at'])
-  const definition = snapshot.definition?.name ?? (row === undefined ? '' : text(row['definition']))
+  const { created, lastActivityAt } = timesOf(row, batch)
+  const { title, definition } = labelsOf(row, snapshot, entries)
   port.execute(
     'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, definition, seq) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [tenant, session, created, lastActivityAt, title, definition, seq],

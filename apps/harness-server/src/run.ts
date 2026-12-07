@@ -501,6 +501,28 @@ function implementationCounts(rows: readonly RowSpec[]): Readonly<{
 type Started = Extract<StartResult, { kind: 'started' }>
 type StartFailure = Exclude<StartResult, { kind: 'started' }>
 
+type Starts = Awaited<ReturnType<typeof startsWithin>> | undefined
+
+function startVerdict(starts: Starts, started: Started) {
+  const { exitCode, outcome } = started.report
+  if (starts === undefined) return { code: exitCode, outcome, startFailure: undefined }
+  if (typeof starts === 'string')
+    return { code: 4 as const, outcome: starts, startFailure: undefined }
+  return { code: 3 as const, outcome: 'start-failed' as const, startFailure: starts }
+}
+
+async function refusedBeforeAccepting(
+  input: Readonly<{ beforeAccepting?: () => Promise<void>; options: RunServeOptions }>,
+): Promise<boolean> {
+  try {
+    await input.beforeAccepting?.()
+    return false
+  } catch (error) {
+    input.options.stderr(`serve: ${error instanceof Error ? error.message : String(error)}`)
+    return true
+  }
+}
+
 async function startAndReport(
   input: Readonly<{
     registry: RowSupervision
@@ -522,17 +544,9 @@ async function startAndReport(
     barrierCalls > 0
       ? await startsWithin(input, input.options.readinessTimeoutMs, input.options.stop)
       : undefined
-  const startFailure = typeof starts === 'string' ? undefined : starts
-  let startCode: 0 | 3 | 4 =
-    starts === undefined ? started.report.exitCode : typeof starts === 'string' ? 4 : 3
-  if (startCode === 0 && input.beforeAccepting !== undefined) {
-    try {
-      await input.beforeAccepting()
-    } catch (error) {
-      input.options.stderr(`serve: ${error instanceof Error ? error.message : String(error)}`)
-      startCode = 3
-    }
-  }
+  const verdict = startVerdict(starts, started)
+  const refused = verdict.code === 0 && (await refusedBeforeAccepting(input))
+  const startCode = refused ? 3 : verdict.code
   for (const state of started.report.rows) write({ kind: 'row-state', ...state })
   const durability = await probeDurableFiles(input.options.stateRoot).catch((error: unknown) => ({
     unreadable: String((error as { code?: unknown }).code ?? error),
@@ -544,14 +558,9 @@ async function startAndReport(
     accepting: startCode === 0,
     durability: { ...durability, levels: durabilityLevels() },
     enabledRows: input.enabledRows,
-    outcome:
-      starts === undefined
-        ? started.report.outcome
-        : typeof starts === 'string'
-          ? starts
-          : 'start-failed',
+    outcome: verdict.outcome,
     stuck: started.report.stuck,
-    ...(startFailure === undefined ? {} : { startFailure }),
+    ...(verdict.startFailure === undefined ? {} : { startFailure: verdict.startFailure }),
     implementations: input.implementations,
     external: input.external(),
     barrierCalls,
