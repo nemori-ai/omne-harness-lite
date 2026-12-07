@@ -6,6 +6,7 @@ import type { CommitNotice } from '@omne-harness/sql-contract'
 import { connectStorage, dispatchStorage, serveStorage } from '../src/service.ts'
 import { domainFileOf } from '../src/domain-file.ts'
 import { noticesOf } from '../src/notices.ts'
+import { readRequest } from './read-support.ts'
 import {
   buildMaterials,
   commitRequest,
@@ -268,10 +269,46 @@ describe('the storage service', () => {
     storage.close()
   })
 
+  it('answers every operation as unknown once the service is gone, and claims nothing for its leases', async () => {
+    const storage = await served()
+    const [server] = servers.splice(0)
+    await server?.close()
+    const asked = registration(built)
+    expect(await storage.registerCombination(asked)).toEqual({
+      kind: 'unknown',
+      key: {
+        scope: asked.scope,
+        transactionDomain: asked.transactionDomain,
+        combinationVersion: asked.combinationVersion,
+      },
+      diagnostic: 'storage_service_gone',
+    })
+    expect(await storage.query(identity())).toEqual({
+      kind: 'unknown',
+      identity: identity(),
+      diagnostic: 'storage_service_gone',
+    })
+    const reading = { ...readRequest('rows'), requestKey: 'read-1' }
+    expect(await storage.read(reading)).toEqual({
+      kind: 'unavailable',
+      requestKey: 'read-1',
+      reason: 'worker_exited',
+      diagnostic: 'storage_service_gone',
+    })
+    expect(await storage.ownerOf('tenant-a/domain-a')).toBeUndefined()
+    expect(await storage.leftBy('worker-2')).toEqual([])
+    expect(storage.holding('tenant-a/domain-a')).toBeUndefined()
+    storage.close()
+  })
+
   it('refuses an operation it does not know instead of crashing', async () => {
     expect(() => dispatchStorage(provider.storage, { op: 'vacuum' } as never)).toThrow(
       'unknown storage operation',
     )
+    for (const op of ['open', 'close', 'owner', 'left'])
+      expect(() => dispatchStorage(provider.storage, { op, args: ['d', 'o'] } as never)).toThrow(
+        'a lease needs the connection that asks for it',
+      )
   })
 
   it('lets one connection hold a domain and answers held to another, with the epoch and its holder', async () => {

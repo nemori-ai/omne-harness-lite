@@ -248,4 +248,73 @@ describe('the storage of a worker that holds units', () => {
       await new Promise(resolve => setImmediate(resolve))
     expect([...new Set(heard)].sort()).toEqual([UNIT, SHARED].sort())
   })
+
+  it('answers a query of a unit it holds, and unknown for a unit another worker holds', async () => {
+    const a = await holding('worker-1')
+    expect((await a.storage.commit(note('a', UNIT))).kind).toBe('committed')
+    const asked = identity({ operationKey: 'a', transactionDomain: UNIT })
+    expect((await a.storage.query(asked)).kind).toBe('committed')
+    const b = await worker('worker-2')
+    expect(await b.storage.query(asked)).toEqual({
+      kind: 'unknown',
+      identity: asked,
+      diagnostic: 'epoch_not_current',
+    })
+  })
+
+  it('registers nothing in a unit another worker holds, and says the outcome is unknown', async () => {
+    await holding('worker-1')
+    const b = await worker('worker-2')
+    const asked = registration(built, { transactionDomain: UNIT })
+    expect(await b.storage.registerCombination(asked)).toEqual({
+      kind: 'unknown',
+      key: {
+        scope: asked.scope,
+        transactionDomain: UNIT,
+        combinationVersion: asked.combinationVersion,
+      },
+      diagnostic: 'epoch_not_current',
+    })
+  })
+
+  it('holds a domain that is not a unit through the service alone, and opens nothing for it here', async () => {
+    const a = await worker('worker-1')
+    const tenant: DomainRef = { scope: TENANT_A, transactionDomain: SHARED }
+    expect(await a.storage.holdDomain(tenant)).toEqual({ kind: 'opened', epoch: 1 })
+    expect(a.storage.heldDomain(tenant)).toBe(1)
+    expect(a.local.owned.opens(SHARED)).toBe(0)
+  })
+
+  it('says the service is gone for a unit it holds no longer and cannot ask about', async () => {
+    await holding('worker-1')
+    const b = await worker('worker-2')
+    await server?.close()
+    server = null
+    const read = await b.storage.read(readRequest('rows', { limit: 5 }, UNIT))
+    expect(read).toMatchObject({
+      kind: 'unavailable',
+      reason: 'domain_unavailable',
+      diagnostic: 'storage_service_gone',
+    })
+  })
+
+  it('stops telling a subscriber that left, about its own units and about the service alike', async () => {
+    const a = await holding('worker-1')
+    await a.storage.registerCombination(registration(built, { transactionDomain: SHARED }))
+    const first: string[] = []
+    const last: string[] = []
+    const leave = noticesOf(a.storage)?.subscribe((notice: CommitNotice) => {
+      if ('domain' in notice) first.push(notice.domain.transactionDomain)
+    })
+    noticesOf(a.storage)?.subscribe((notice: CommitNotice) => {
+      if ('domain' in notice) last.push(notice.domain.transactionDomain)
+    })
+    leave?.()
+    await a.storage.commit(note('a', UNIT))
+    await a.storage.commit(note('b', SHARED))
+    for (let tries = 0; tries < 2000 && !last.includes(SHARED); tries += 1)
+      await new Promise(resolve => setImmediate(resolve))
+    expect([...new Set(last)].sort()).toEqual([UNIT, SHARED].sort())
+    expect(first).toEqual([])
+  })
 })
