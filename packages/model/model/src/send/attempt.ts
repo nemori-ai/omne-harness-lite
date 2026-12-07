@@ -198,10 +198,11 @@ async function confirmedForStart<P>(
 async function acquireResources<P>(
   options: ModelSendBoundaryOptions<P>,
   attempt: SendAttempt<P>,
+  dispatches: readonly DispatchRecord[],
   dispatch: DispatchRecord,
 ): Promise<{ ok: MaterializedTransport | MaterializedLiveTransport } | RefusalReason> {
   const input = attempt.input
-  const device = await offerOf(input, options.handshake)
+  const device = await offerOf(input, options.handshake, { for: options.handshakeWait, dispatches })
   if ('failure' in device) return device
   attempt.device = device.ok
   const acquired = await options.resources.acquire(input)
@@ -358,7 +359,7 @@ export function createAttemptRunner<P>(
         kind: 'complete',
         result: stop(id, attempt, unavailable('model-send', 'cancelled-before-prepare')),
       }
-    const materialized = await acquireResources(options, attempt, dispatch)
+    const materialized = await acquireResources(options, attempt, records.ok, dispatch)
     if ('failure' in materialized) {
       if (materialized.fault !== undefined) {
         attempt.stage = { kind: 'refusal', result: { kind: 'refused', ...materialized } }

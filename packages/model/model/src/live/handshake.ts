@@ -1,19 +1,39 @@
 import type {
+  DispatchRecord,
   FixedModelRequest,
   LiveHandshakeTarget,
   LiveOffer,
   ModelFailure,
+  ModelFault,
   ModelLiveHandshake,
   Termination,
 } from '@omne-harness/model-contract'
 import type { LiveDevice } from '@omne-harness/model-contract/provider'
-import type { Outcome } from '@omne-harness/operation-result'
 
 export type HandshakeSource = (() => ModelLiveHandshake | undefined) | undefined
+/** How long a send may wait for the side holding the device from the first dispatch of its call, and the time now. */
+export type HandshakeWait = Readonly<{ ms: number; now: () => string }>
+type Refusal = Readonly<{ failure: ModelFailure; fault?: ModelFault }>
 
-const refused = (diagnostic: string): Readonly<{ failure: ModelFailure }> => ({
+const refused = (diagnostic: string, ends: boolean): Refusal => ({
   failure: { kind: 'unavailable', dependency: 'live-handshake', diagnostic },
+  ...(ends && {
+    fault: {
+      cause: 'upstream-unavailable',
+      upstreamStatus: null,
+      diagnostic: `live-${diagnostic}`,
+    },
+  }),
 })
+
+/** Whether the wait for the side holding the device is over: always without a wait, else past it from the first dispatch. */
+function waited(wait: HandshakeWait | undefined, dispatches: readonly DispatchRecord[]): boolean {
+  if (wait === undefined) return true
+  const now = Date.parse(wait.now())
+  const prepared = dispatches.map(each => Date.parse(each.instants?.prepared ?? ''))
+  const first = Math.min(now, ...prepared.filter(Number.isFinite))
+  return !(now - first < wait.ms)
+}
 
 /** The handshake of a call whose voice goes straight from a device; null for every other call. */
 export function handshakeOf(
@@ -36,19 +56,21 @@ async function quietly(said: () => Promise<unknown>): Promise<void> {
 export async function offerOf(
   input: Parameters<typeof handshakeOf>[0],
   source: HandshakeSource,
-): Promise<Outcome<LiveDevice | undefined, ModelFailure>> {
+  wait: Readonly<{ for?: HandshakeWait | undefined; dispatches: readonly DispatchRecord[] }>,
+): Promise<{ ok: LiveDevice | undefined } | Refusal> {
   const target = handshakeOf(input)
   if (target === null) return { ok: undefined }
   const port = source?.()
-  if (port === undefined) return refused('handshake-absent')
+  if (port === undefined) return refused('handshake-absent', true)
   let offer: LiveOffer
   try {
     offer = await port.offer(target)
   } catch {
     offer = { kind: 'unavailable' }
   }
-  if (offer.kind === 'unknown-handshake') return refused('handshake-unknown')
-  if (offer.kind !== 'offer') return refused('handshake-unavailable')
+  if (offer.kind === 'unknown-handshake') return refused('handshake-unknown', true)
+  if (offer.kind !== 'offer')
+    return refused('handshake-unavailable', waited(wait.for, wait.dispatches))
   return {
     ok: {
       offer: offer.sdp,

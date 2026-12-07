@@ -265,7 +265,12 @@ export function liveFixture(
     const send = assembly.controls.send.createSender({
       resources,
       commands,
-      ...(direct === undefined ? {} : { handshake: direct.handshake }),
+      ...(direct === undefined
+        ? {}
+        : {
+            handshake: direct.handshake,
+            handshakeWait: { ms: live.deadlines.openMs, now: assembly.dependencies.clock.now },
+          }),
     })
     return createModelRuntime({ ...assembly.dependencies, commands, send, live }, configuration)
   }

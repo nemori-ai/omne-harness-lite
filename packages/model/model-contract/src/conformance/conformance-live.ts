@@ -370,6 +370,11 @@ function directChecks<P>(): readonly Check<P>[] {
         expect(sessions === 0, `a call on an unknown handshake made ${sessions} upstream sessions`)
         const told = heard(scene, call.call)
         expect(same(told, ['offer']), `the port of an unknown handshake got ${show(told)}`)
+        refusedInPhase(
+          await command(scene, call.call, operationId('unknown-handshake')),
+          'settled',
+          'a command on a call whose handshake no one knows',
+        )
       },
     },
     {

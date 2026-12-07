@@ -183,12 +183,9 @@ export function liveSubjectPart(
           ...input.request,
           media: { via: 'direct', handshake },
         })
-        const asked = () => input.handshake.calls().some(each => each.input.call === call)
         await input.until(
-          () =>
-            current.holdsLiveBody({ tenant, call }) ||
-            (asked() && input.upstreams.of(call).opens() === 0),
-          `the live body or the refusal of ${call}`,
+          async () => current.holdsLiveBody({ tenant, call }) || (await input.settled(call)),
+          `the live body or the end of ${call}`,
         )
         return { tenant, call }
       },

@@ -8,6 +8,25 @@ import { unbox } from './memory-fixture.ts'
 const SECRET = 'sk-FAKE-model-direct-0123456789'
 const OFFER = 'v=0 offer of the device'
 
+const fault = (diagnostic: string) => ({
+  phase: 'settled',
+  send: 'not-sent',
+  terminal: {
+    kind: 'failed',
+    fault: { cause: 'upstream-unavailable', upstreamStatus: null, diagnostic },
+  },
+})
+
+/** The call settled, and its one dispatch was surely not sent and ended with the fault it names. */
+async function endedUnsent(f: ReturnType<typeof liveFixture>) {
+  const [dispatch, ...more] = unbox(await f.assembly.dependencies.commands.dispatches(f.target))
+  return {
+    phase: (await f.state()).phase,
+    send: dispatch?.send,
+    terminal: more.length > 0 ? more : dispatch?.terminal,
+  }
+}
+
 function direct(port: LiveHandshakeDouble | undefined = createHandshakeDouble()) {
   port?.know(HANDSHAKE, OFFER)
   const f = liveFixture({ direct: { handshake: () => port, secret: SECRET } })
@@ -67,24 +86,67 @@ describe('a direct live call in Model (C301)', () => {
   const unknown = (): LiveHandshakeDouble | undefined => createHandshakeDouble()
   const absent = (): LiveHandshakeDouble | undefined => undefined
   it.each([
-    ['answers no such handshake', unknown, 'handshake-unknown', ['offer']],
-    ['is not in the assembly', absent, 'handshake-absent', []],
+    ['answers no such handshake', unknown, 'live-handshake-unknown', ['offer']],
+    ['is not in the assembly', absent, 'live-handshake-absent', []],
   ] as const)(
-    'refuses the send as without basis, surely unsent, when the side holding the device %s',
+    'ends the call at once, surely unsent, when the side holding the device %s',
     async (_case, make, diagnostic, told) => {
       const port = make()
       const f = liveFixture({ direct: { handshake: () => port, secret: SECRET } })
       await f.admitted()
-      expect(await f.drive()).toEqual({
-        failure: { kind: 'unavailable', dependency: 'live-handshake', diagnostic },
-      })
+      expect(await f.drive()).toEqual({ ok: undefined })
+      expect(await endedUnsent(f)).toEqual(fault(diagnostic))
+      await f.restart()
       expect(f.upstream.seen.opens).toBe(0)
       expect(f.devices).toEqual([])
       expect(port?.calls().map(each => each.method) ?? []).toEqual(told)
-      const [dispatch] = unbox(await f.assembly.dependencies.commands.dispatches(f.target))
-      expect(dispatch).toMatchObject({ send: 'prepared', materialization: null })
     },
   )
+
+  /** A side holding the device that is away for the first few offers it is asked. */
+  function awayFor(times: number) {
+    const port = createHandshakeDouble()
+    port.know(HANDSHAKE, OFFER)
+    let asked = 0
+    const away: LiveHandshakeDouble = {
+      ...port,
+      async offer(input) {
+        asked += 1
+        return asked <= times ? { kind: 'unavailable' } : port.offer(input)
+      },
+    }
+    const f = liveFixture({ direct: { handshake: () => away, secret: SECRET } })
+    return { f, port, asked: () => asked }
+  }
+
+  it('asks again for the offer within the open deadline while the side holding the device is away', async () => {
+    const { f, port, asked } = awayFor(1)
+    await f.admitted()
+    expect(await f.drive()).toEqual({
+      failure: {
+        kind: 'unavailable',
+        dependency: 'live-handshake',
+        diagnostic: 'handshake-unavailable',
+      },
+    })
+    expect((await f.state()).phase).toBe('running')
+    f.advance(1_000)
+    void f.restart()
+    await eventually(() => f.upstream.seen.opens === 1)
+    expect(asked()).toBe(2)
+    expect(port.calls().map(each => each.method)).toEqual(['offer', 'answer'])
+  })
+
+  it('ends the call as a session that did not open once the side holding the device stays away past the open deadline', async () => {
+    const { f, asked } = awayFor(Infinity)
+    await f.admitted()
+    await f.drive()
+    f.advance(5_000)
+    expect(await f.restart()).toEqual({ ok: undefined })
+    expect(await endedUnsent(f)).toEqual(fault('live-handshake-unavailable'))
+    expect(asked()).toBe(2)
+    expect(f.upstream.seen.opens).toBe(0)
+  })
 
   it('tells the device once that the call did not open when it is refused after the offer was taken', async () => {
     const port = createHandshakeDouble()

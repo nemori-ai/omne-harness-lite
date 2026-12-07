@@ -54,6 +54,7 @@ export type LocalModelConfig<P> = Readonly<{
   beforeStart?: ModelSendBoundaryOptions<P>['beforeStart']
   /** The side holding the devices of direct live calls, read at each send. */
   handshake?: ModelSendBoundaryOptions<P>['handshake']
+  handshakeWait?: ModelSendBoundaryOptions<P>['handshakeWait']
   media?: PiSendResourcesConfig<P>['media']
   products?: PiSendResourcesConfig<P>['products']
   preparation: Readonly<{
@@ -145,6 +146,7 @@ export function assembleOver<P, N extends ClosableNetwork>(
       maxRetainedAttempts: config.maxRetainedAttempts,
       ...(config.beforeStart === undefined ? {} : { beforeStart: config.beforeStart }),
       ...(config.handshake === undefined ? {} : { handshake: config.handshake }),
+      ...(config.handshakeWait === undefined ? {} : { handshakeWait: config.handshakeWait }),
     })
   } catch (error) {
     abandon(network, resources)

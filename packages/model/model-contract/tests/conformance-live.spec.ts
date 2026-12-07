@@ -177,14 +177,17 @@ describe('the conformance suite on live calls', () => {
     expect(failing).toEqual(['live-command-outside-profile-refused'])
   })
 
-  it('fails a double that answers a command after settle as seen', async () => {
+  it('fails a double that answers a command after settle as seen, also on a call ended for its unknown handshake', async () => {
     const { failing } = await breaking(
       commandsAnswering(
         answer => refusedFor(answer, 'settled'),
         succeed({ state: 'seen', outcome: 'pending' }),
       ),
     )
-    expect(failing).toEqual(['live-command-after-settle-refused'])
+    expect(failing).toEqual([
+      'live-command-after-settle-refused',
+      'live-direct-unknown-handshake-unsent',
+    ])
   })
 
   it('fails a double that accepts an end before the session opened', async () => {
