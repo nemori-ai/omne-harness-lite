@@ -5,11 +5,14 @@ import { needProtocol, serviceKey } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { LoopDriver, type AgentClient } from './model/loop-driver.ts'
 import { agentParts } from './parts.ts'
-import { SessionLoop } from './view/session-loop.tsx'
+import { SessionLoop, SessionLoopRow, type OnDispatched } from './view/session-loop.tsx'
 
-/** How to draw the loop of one session: whose, and whether a session that runs once shows the run that ended. */
+type Whose = Readonly<{ tenant: string; session: string }>
+
+/** How to draw the loop of one session, whole or as one row, and what the drawing tells the one who placed it. */
 export type SessionLoopView = Readonly<{
-  draw(input: Readonly<{ tenant: string; session: string; ended: boolean }>): ReactNode
+  draw(input: Whose & Readonly<{ ended: boolean; onDispatched?: OnDispatched }>): ReactNode
+  row(input: Whose & Readonly<{ onRunning?: (running: boolean) => void }>): ReactNode
 }>
 
 export const sessionLoopViewKey = serviceKey<SessionLoopView>('agent.session-loop')
@@ -33,9 +36,17 @@ export function createAgentUiModule(): UiModule {
         return held
       }
       provide(sessionLoopViewKey, {
-        draw: ({ tenant, session, ended }) => {
+        draw: ({ tenant, session, ended, onDispatched }) => {
           const driver = driverOf(tenant, session)
-          return driver === undefined ? null : <SessionLoop driver={driver} ended={ended} />
+          return driver === undefined ? null : (
+            <SessionLoop driver={driver} ended={ended} onDispatched={onDispatched} />
+          )
+        },
+        row: ({ tenant, session, onRunning }) => {
+          const driver = driverOf(tenant, session)
+          return driver === undefined ? null : (
+            <SessionLoopRow driver={driver} onRunning={onRunning} />
+          )
         },
       })
       return () => drivers.clear()

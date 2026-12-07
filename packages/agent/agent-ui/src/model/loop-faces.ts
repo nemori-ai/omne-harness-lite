@@ -32,7 +32,12 @@ export type ShareCount = Readonly<{
 export type Standing =
   | Readonly<{ kind: 'resting' }>
   | Readonly<{ kind: 'unread' }>
-  | Readonly<{ kind: 'live'; regions: readonly RegionShown[]; exits: readonly ExitShown[] }>
+  | Readonly<{
+      kind: 'live'
+      regions: readonly RegionShown[]
+      exits: readonly ExitShown[]
+      detached?: readonly Readonly<{ node: string; session?: string }>[]
+    }>
   | Readonly<{
       kind: 'ended'
       exits: readonly ExitShown[]
@@ -88,6 +93,7 @@ type Reading = Readonly<{
   bounds: ReadonlyMap<string, readonly [times: number, max: number]>
   shares: ReadonlyMap<string, Tally>
   stopped: ReadonlySet<string>
+  sent: ReadonlyMap<string, number>
 }>
 type Located = RegionShown & Readonly<{ at: string; within: string }>
 type Place = Readonly<{ at: string; within: string; level: Chart; stop: ChartStop; top: boolean }>
@@ -99,6 +105,7 @@ const NOTHING: Reading = {
   bounds: new Map(),
   shares: new Map(),
   stopped: new Set(),
+  sent: new Map(),
 }
 
 /** Where each region stands, by the path of the node it stands on, its maps' bodies under the map. */
@@ -136,7 +143,11 @@ function countsOf(exits: readonly ExitShown[]): Pick<Reading, 'counts' | 'reache
   }
 }
 
-function liveReading(regions: readonly RegionShown[], exits: readonly ExitShown[]): Reading {
+function liveReading({
+  regions,
+  exits,
+  detached = [],
+}: Extract<Standing, { kind: 'live' }>): Reading {
   const standing = new Map<string, number>()
   const bounds = new Map<string, readonly [number, number]>()
   const shares = new Map<string, Tally>()
@@ -149,7 +160,12 @@ function liveReading(regions: readonly RegionShown[], exits: readonly ExitShown[
       bounds.set(at, [Math.max(times, bounds.get(at)?.[0] ?? 0), max])
     }
   }
-  return { ...NOTHING, ...countsOf(exits), standing, bounds, shares }
+  const sent = new Map<string, number>()
+  for (const [, path] of sentOut({ kind: 'live', regions, exits, detached })) {
+    const at = joined(path)
+    sent.set(at, (sent.get(at) ?? 0) + 1)
+  }
+  return { ...NOTHING, ...countsOf(exits), standing, bounds, shares, sent }
 }
 
 function endedReading(ended: Extract<Standing, { kind: 'ended' }>): Reading {
@@ -179,7 +195,7 @@ function readingOf(standing: Standing): Reading {
     case 'unread':
       return NOTHING
     case 'live':
-      return liveReading(standing.regions, standing.exits)
+      return liveReading(standing)
     case 'ended':
       return endedReading(standing)
   }
@@ -233,6 +249,8 @@ function roundsSaid(reading: Reading, { within, level, stop, top }: Place): stri
 function tailOf(reading: Reading, place: Place): string | null {
   const shares = reading.shares.get(place.at)
   if (shares !== undefined) return sharesSaid(shares)
+  const sent = reading.sent.get(place.at)
+  if (sent !== undefined) return `派出 ${sent}`
   const here = reading.standing.get(place.at) ?? 0
   if (here > 1) return `${here} 份`
   const bound = reading.bounds.get(place.at)
@@ -259,6 +277,28 @@ function titleOf({ stop, top }: Place, state: LineState, official: boolean): str
   if (state === 'waiting') return '等你说话'
   if (stop.person && official) return PERSON[1]
   return (official && top ? OFFICIAL_TITLES[stop.kind] : undefined) ?? stop.id
+}
+
+/** Which stop sent each session a live run dispatched, by the path of the stop. */
+export function sentOut(standing: Standing): ReadonlyMap<string, readonly string[]> {
+  const sent = new Map<string, readonly string[]>()
+  if (standing.kind !== 'live') return sent
+  for (const { node, session } of standing.detached ?? [])
+    if (session !== undefined) sent.set(session, node.split('/'))
+  return sent
+}
+
+/** How a run ended, by what its top ends and its stopped calls say. */
+export function endedAs(
+  chart: Chart,
+  ended: Extract<Standing, { kind: 'ended' }>,
+): 'done' | 'failed' | 'stopped' {
+  if (ended.stopped.length > 0) return 'stopped'
+  const reading = endedReading(ended)
+  const failed = chart.stops.some(stop =>
+    stop.ends.some(end => end.kind !== 'return' && counted(reading, '', end.arrival) > 0),
+  )
+  return failed ? 'failed' : 'done'
 }
 
 /** The faces of a chart under a standing: each stop's state, words and tail, each line walked or not. */

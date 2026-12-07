@@ -72,7 +72,6 @@ import { Composer } from './composer.tsx'
 import {
   FOLD_RANK,
   HeadingFoldContext,
-  HeadingEntriesContext,
   HeadingRevisionContext,
   useHeadingFold,
   useSaidOnce,
@@ -85,6 +84,7 @@ import { useReadsPoint } from './read-block.tsx'
 import { useFollowBottom, useOlderAbove } from './scroll.ts'
 import { FigureControl, SideFrameContext, useSideFrame } from './side-frame.tsx'
 import { TranscriptRow, usePublication } from './transcript-arrivals.tsx'
+import { OpenHistoryContext, useOpenHistory } from './open-history.ts'
 import { useSession } from './use-session.ts'
 import { WaitingNotice, waitingAnchor } from './waiting-notice.tsx'
 import { useShownEntry } from './shown-entry.ts'
@@ -250,6 +250,7 @@ function Page({
   const drawer = useContext(PartDrawContext)
   const outOfTouch = useBackInTouch(driver)
   const point = useReadsPoint(state)
+  const history = useOpenHistory(state)
   if (state.kind === 'none')
     return (
       <div className="omne-session-page" data-empty="" ref={setPage}>
@@ -267,11 +268,7 @@ function Page({
         {known === null ? null : <OpenPreview />}
         <HeadingFoldContext.Provider value={fold.bar}>
           <HeadingRevisionContext.Provider value={state.kind === 'open' ? state.revision : null}>
-            <HeadingEntriesContext.Provider
-              value={state.kind === 'open' ? state.content.entries : NO_ENTRIES}
-            >
-              {open === null ? null : heading(open)}
-            </HeadingEntriesContext.Provider>
+            {open === null ? null : heading(open)}
           </HeadingRevisionContext.Provider>
         </HeadingFoldContext.Provider>
         {known === null ? null : (
@@ -311,17 +308,19 @@ function Page({
         {...(parts.webPreview === undefined ? {} : { webPreview: parts.webPreview })}
       >
         {preview => (
-          <div className="omne-session-page" ref={setPage}>
-            <Backdrop empty={false} />
-            {drawer === null ? header() : sessionHeader.draw(drawer, header, { title })}
-            <div className="omne-session-body">
-              <div className="omne-session-main">
-                <Body state={state} made={made} driver={driver} {...parts} />
-                {outOfTouch ? null : <ConnectionLine state={state} />}
+          <OpenHistoryContext.Provider value={history}>
+            <div className="omne-session-page" ref={setPage}>
+              <Backdrop empty={false} />
+              {drawer === null ? header() : sessionHeader.draw(drawer, header, { title })}
+              <div className="omne-session-body">
+                <div className="omne-session-main">
+                  <Body state={state} made={made} driver={driver} {...parts} />
+                  {outOfTouch ? null : <ConnectionLine state={state} />}
+                </div>
+                {state.kind === 'open' ? side(state.session, preview) : null}
               </div>
-              {state.kind === 'open' ? side(state.session, preview) : null}
             </div>
-          </div>
+          </OpenHistoryContext.Provider>
         )}
       </PreviewBoundary>
     </SideFrameContext.Provider>

@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import type { LoopView } from '../src/model/loop-machine.ts'
-import { SessionLoop } from '../src/view/session-loop.tsx'
+import { SessionLoop, SessionLoopRow } from '../src/view/session-loop.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { OFFICIAL } from './fixtures/graphs.ts'
 import { treeOf } from './fixtures/tree.ts'
@@ -97,4 +97,68 @@ it('says a graph it cannot read is unreadable, not empty', () => {
     } as never,
   })
   expect(screen.getByText('这张环图读不出。')).toBeTruthy()
+})
+
+const still = (view: Partial<LoopView>) => ({
+  view: { shown: null, link: 'open', problem: null, ...view } as LoopView,
+  subscribe: () => () => undefined,
+})
+
+it('reports which stop sent each session the run sent out, and counts them at that stop (C407)', () => {
+  const sent: ReadonlyMap<string, string>[] = []
+  const sending = {
+    ...driven,
+    standing: {
+      ...standing,
+      regions: [{ path: [], node: 'act', walked: [] }],
+      detached: [
+        { node: 'act', call: 3, reference: 'r1', session: 'ses-child-1' },
+        { node: 'act', call: 4, reference: 'r2', session: 'ses-child-2' },
+        { node: 'act', call: 5, reference: 'r3' },
+      ],
+    },
+  }
+  render(
+    <SessionLoop
+      driver={still({ shown: sending as never })}
+      ended={false}
+      onDispatched={map => sent.push(map)}
+    />,
+  )
+  expect(sent.at(-1)).toEqual(
+    new Map([
+      ['ses-child-1', '执行动作'],
+      ['ses-child-2', '执行动作'],
+    ]),
+  )
+  const act = screen.getAllByRole('option').find(row => row.textContent?.includes('执行动作'))
+  expect(act?.textContent).toContain('派出 2')
+})
+
+it('draws one row of a session: its loop, where it stands, three drops while it runs (C407)', () => {
+  const running: boolean[] = []
+  render(
+    <SessionLoopRow
+      driver={still({ shown: driven as never })}
+      onRunning={on => running.push(on)}
+    />,
+  )
+  const row = document.querySelector('.agent-loop-row')
+  expect(row?.textContent).toBe('官方环模型调用')
+  expect(row?.querySelector('[data-loading-indicator]')).not.toBeNull()
+  expect(running).toEqual([true])
+  cleanup()
+  render(
+    <SessionLoopRow driver={still({ shown: idle as never })} onRunning={on => running.push(on)} />,
+  )
+  expect(document.querySelector('.agent-loop-row')?.textContent).toBe('官方环做完了')
+  expect(document.querySelector('[data-loading-indicator]')).toBeNull()
+  expect(running).toEqual([true, false])
+})
+
+it('draws a row still reading as the kit loading state, and says it does not run', () => {
+  const running: boolean[] = []
+  render(<SessionLoopRow driver={still({})} onRunning={on => running.push(on)} />)
+  expect(screen.getByRole('status', { name: '正在读' })).toBeTruthy()
+  expect(running).toEqual([false])
 })

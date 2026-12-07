@@ -7,7 +7,6 @@ import {
   serviceKey,
   type AttachedEntry,
   type ItemOf,
-  type Reader,
   type RenderPointSink,
   type ServiceKey,
 } from '@omne-harness/shell-contract'
@@ -65,8 +64,9 @@ import {
   type SessionBlockSubject,
 } from './points.ts'
 import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
+import { ChildSessionsStore } from './model/child-sessions.ts'
 import type { SessionLoopSource } from './model/session-loop.ts'
-import { BackgroundHint, SideWithBackground } from './view/background-pane.tsx'
+import { BackgroundHint, SideWithBackground, type LoopTab } from './view/background-pane.tsx'
 import { Companion, COMPANION } from './view/companion.tsx'
 import { ConversationPage } from './view/conversation-page.tsx'
 import { FigureReport } from './view/figure-report.tsx'
@@ -215,7 +215,7 @@ function placesOf(shell: ShellService) {
 function sideDrawer(
   shell: ShellService,
   background: BackgroundCallsStore,
-  loop: Reader<SessionLoopSource>,
+  loop: LoopTab,
   scope: string | undefined,
 ) {
   return (session: string, preview?: AttachedEntry): ReactNode =>
@@ -490,6 +490,14 @@ const apply = (
   ]
   const workspaces = providedWorkspaces(client, provide, taken)
   const background = new BackgroundCallsStore(client)
+  const loopTab: LoopTab = {
+    source: loop,
+    children: new ChildSessionsStore(client),
+    enter: session => {
+      const target = conversationTarget(session)
+      shell.navigate(target.page, target.subject)
+    },
+  }
   const modes = new PermissionModeStore(client)
   const held = new SessionWorkStore(client)
   const waitingCalls = waitingCallsOf(held)
@@ -581,7 +589,7 @@ const apply = (
                 {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                 reply={replyDrawer(reads, scope)}
                 toolCall={toolCallDrawer(shell)}
-                side={sideDrawer(shell, background, loop, scope)}
+                side={sideDrawer(shell, background, loopTab, scope)}
               />
             </ModelChoiceAskContext.Provider>
           </PartDrawContext.Provider>

@@ -2,7 +2,9 @@ import { iconNames } from '@omne-harness/ui-kit'
 import { describe, expect, it } from 'vitest'
 import { chartOf } from '../src/model/loop-chart.ts'
 import {
+  endedAs,
   facesOf,
+  sentOut,
   type ExitShown,
   type RegionShown,
   type Standing,
@@ -414,5 +416,55 @@ describe('what the faces keep exact', () => {
       false,
     )
     expect(faces.stop(['each', 'answer']).state).toBe('doing')
+  })
+})
+
+describe('the agents a run sent out (C407)', () => {
+  const sending: Standing = {
+    kind: 'live',
+    regions: [
+      at('each', { shares: ['open', 'open', 'open'] }),
+      at('answer', { path: [0] }),
+      at('answer', { path: [1] }),
+      at('answer', { path: [2] }),
+    ],
+    exits: [],
+    detached: [
+      { node: 'each/answer', session: 's1' },
+      { node: 'each/answer', session: 's2' },
+      { node: 'each/answer' },
+    ],
+  }
+
+  it('writes how many sessions a stop sent out, counting only calls dispatched to a session', () => {
+    expect(facesOf(triage, sending, false).stop(['each', 'answer']).tail).toBe('派出 2')
+  })
+
+  it('tells which stop sent each session, by its path', () => {
+    expect([...sentOut(sending)]).toEqual([
+      ['s1', ['each', 'answer']],
+      ['s2', ['each', 'answer']],
+    ])
+    expect([...sentOut({ kind: 'resting' })]).toEqual([])
+  })
+
+  it('tells how a run ended from its top ends: stopped, failed, or done', () => {
+    const ended = (
+      exits: readonly ExitShown[],
+      stopped: readonly { node: string; times: number }[] = [],
+    ) => endedAs(official, { kind: 'ended', exits, shares: [], stopped })
+    expect(ended([way('take', 'taken', 'model', 1), way('model', 'reply', 'finish', 1)])).toBe(
+      'done',
+    )
+    expect(ended([way('before_compaction', 'vetoed', 'fail_cannot_fit', 1)])).toBe('failed')
+    expect(ended([way('take', 'taken', 'model', 1)], [{ node: 'model', times: 1 }])).toBe('stopped')
+    expect(
+      endedAs(triage, {
+        kind: 'ended',
+        exits: [way('each/repro', 'failed', 'gave_up', 1)],
+        shares: [{ node: 'each', returned: 0, raised: 1, withdrawn: 0 }],
+        stopped: [],
+      }),
+    ).toBe('done')
   })
 })

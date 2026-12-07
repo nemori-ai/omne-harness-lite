@@ -109,3 +109,14 @@ it('draws the official loop of a session at rest: 等你说话 at taking the inp
     ),
   ).toBe(true)
 })
+
+it('draws one row of a session sent out, and nothing for a tenant it cannot read (C407)', async () => {
+  const { root, shell } = await startShell()
+  await serveProtocol(root, agentProtocol, client)
+  await root.plugin(createAgentUiModule())
+  const view = providedOn(shell, sessionLoopViewKey)!
+  expect(view.row({ tenant: 'not a tenant', session: 'session-2' })).toBeNull()
+  render(<>{view.row({ tenant: TENANT, session: 'session-2' })}</>)
+  await settle()
+  expect(document.querySelector('.agent-loop-row')?.textContent).toBe('官方环还没开始')
+})

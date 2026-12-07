@@ -1,35 +1,22 @@
-import { useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { SessionLoopBody } from '@omne-harness/agent-protocol'
-import { writeJsonText } from '@omne-harness/json-text'
-import { InlineNotice, LineMap, LoadingState, type LineFaces } from '@omne-harness/ui-kit'
-import { chartOf, regionOf, type Chart } from '../model/loop-chart.ts'
-import { facesOf, type Standing } from '../model/loop-faces.ts'
+import {
+  InlineNotice,
+  LineMap,
+  LoadingIndicator,
+  LoadingState,
+  type LineFaces,
+} from '@omne-harness/ui-kit'
+import { graphOf, isOfficial, nameOf, standingOf } from '../model/loop-body.ts'
+import { regionOf, type Chart } from '../model/loop-chart.ts'
+import { facesOf, sentOut } from '../model/loop-faces.ts'
 import type { LoopDriver } from '../model/loop-driver.ts'
 import type { LoopView } from '../model/loop-machine.ts'
+import { PROBLEM_WORDS, rowOf } from '../model/loop-row.ts'
 
-const OFFICIAL = 'default'
-
-type Pin = Extract<SessionLoopBody, { kind: 'idle' }>['next']['pin']
-
-const nameOf = (pin: Pin): string =>
-  pin.kind === 'graph' ? '交来的图' : pin.name === OFFICIAL ? '官方环' : pin.name
-
-function pinOf(body: SessionLoopBody): Pin {
-  return body.kind === 'idle' ? body.next.pin : body.loop.pin
-}
-
-function graphOf(body: SessionLoopBody): Chart | null {
-  const graph = body.kind === 'idle' ? body.next.graph : body.loop.graph
-  return chartOf(JSON.parse(writeJsonText(graph)))
-}
-
-function standingOf(body: SessionLoopBody, ended: boolean): Standing {
-  if (body.kind === 'driven') return { kind: 'live', ...body.standing }
-  if (body.kind === 'undriven') return { kind: 'unread' }
-  if (body.kind === 'idle' && ended && body.last !== undefined)
-    return { kind: 'ended', ...body.last.standing }
-  return { kind: 'resting' }
-}
+type Source = Pick<LoopDriver, 'subscribe' | 'view'>
+/** Which stop sent each session the run dispatched: the session, and the title of the stop. */
+export type OnDispatched = (sent: ReadonlyMap<string, string>) => void
 
 /** While the frames do not come, nothing on the map says it is happening now: what stood is drawn as walked. */
 function stale(faces: LineFaces): LineFaces {
@@ -52,12 +39,6 @@ function stale(faces: LineFaces): LineFaces {
   }
 }
 
-const PROBLEMS = {
-  'not-found': '这个会话不在了。',
-  denied: '没有权限看这个会话的环。',
-  unreadable: '现在读不出这个会话的环，过一会儿再试。',
-} as const
-
 function nowOf(body: SessionLoopBody, faces: LineFaces, chart: Chart, ended: boolean): string {
   if (body.kind === 'undriven') return '这一次执行开着，读不出它站在哪。'
   if (body.kind === 'idle')
@@ -68,26 +49,43 @@ function nowOf(body: SessionLoopBody, faces: LineFaces, chart: Chart, ended: boo
   return doing === undefined ? '正在推进。' : `正在做：${doing[1].title}。`
 }
 
-function Drawn({ body, ended, live }: { body: SessionLoopBody; ended: boolean; live: boolean }) {
+function Drawn({
+  body,
+  ended,
+  live,
+  onDispatched,
+}: {
+  body: SessionLoopBody
+  ended: boolean
+  live: boolean
+  onDispatched: OnDispatched | undefined
+}) {
   const [selected, setSelected] = useState<readonly string[] | null>(null)
   const chart = useMemo(() => graphOf(body), [body])
   const region = useMemo(() => (chart === null ? null : regionOf(chart)), [chart])
-  if (chart === null || region === null)
+  const standing = standingOf(body, ended)
+  const faces = chart === null ? null : facesOf(chart, standing, isOfficial(body))
+  const sent = JSON.stringify(
+    faces === null
+      ? []
+      : [...sentOut(standing)].map(([session, path]) => [session, faces.stop(path).title]),
+  )
+  useEffect(() => {
+    onDispatched?.(new Map(JSON.parse(sent) as [string, string][]))
+  }, [sent, onDispatched])
+  if (chart === null || region === null || faces === null)
     return <InlineNotice tone="unknown" title="这张环图读不出。" still />
-  const pin = pinOf(body)
-  const official = pin.kind === 'named' && pin.name === OFFICIAL
-  const faces = facesOf(chart, standingOf(body, ended), official)
-  const shown = live ? faces : stale(faces)
+  const name = nameOf(body)
   return (
     <>
       <p className="agent-loop-now">
-        <span className="agent-loop-name">{nameOf(pin)}</span>
+        <span className="agent-loop-name">{name}</span>
         {live ? nowOf(body, faces, chart, ended) : '下面是断开之前的样子。'}
       </p>
       <LineMap
-        label={`${nameOf(pin)}的线路`}
+        label={`${name}的线路`}
         region={region}
-        faces={shown}
+        faces={live ? faces : stale(faces)}
         selected={selected}
         onSelect={setSelected}
       />
@@ -99,9 +97,11 @@ function Drawn({ body, ended, live }: { body: SessionLoopBody; ended: boolean; l
 export function SessionLoop({
   driver,
   ended,
+  onDispatched,
 }: {
-  readonly driver: Pick<LoopDriver, 'subscribe' | 'view'>
+  readonly driver: Source
   readonly ended: boolean
+  readonly onDispatched?: OnDispatched | undefined
 }) {
   const view: LoopView = useSyncExternalStore(driver.subscribe, () => driver.view)
   const { shown, link, problem } = view
@@ -110,12 +110,35 @@ export function SessionLoop({
       {link === 'lost' && problem !== 'denied' && (
         <InlineNotice tone="caution" title="连接断了，正在重连。" still />
       )}
-      {problem !== null && <InlineNotice tone="unknown" title={PROBLEMS[problem]} still />}
+      {problem !== null && <InlineNotice tone="unknown" title={PROBLEM_WORDS[problem]} still />}
       {shown === null ? (
         problem === null && <LoadingState label="正在读这个会话的环" />
       ) : (
-        <Drawn body={shown} ended={ended} live={link !== 'lost'} />
+        <Drawn body={shown} ended={ended} live={link !== 'lost'} onDispatched={onDispatched} />
       )}
     </section>
+  )
+}
+
+/** One row of a session's loop: its name, where it stands or how it ended, three drops while it runs. */
+export function SessionLoopRow({
+  driver,
+  onRunning,
+}: {
+  readonly driver: Source
+  readonly onRunning?: ((running: boolean) => void) | undefined
+}) {
+  const row = rowOf(useSyncExternalStore(driver.subscribe, () => driver.view))
+  const running = row.kind === 'said' && row.running
+  useEffect(() => {
+    onRunning?.(running)
+  }, [running, onRunning])
+  if (row.kind === 'reading') return <LoadingState label="正在读" className="agent-loop-row" />
+  return (
+    <span className="agent-loop-row">
+      {row.name !== '' && <span className="agent-loop-name">{row.name}</span>}
+      <span>{row.now}</span>
+      {row.running && <LoadingIndicator size="sm" />}
+    </span>
   )
 }

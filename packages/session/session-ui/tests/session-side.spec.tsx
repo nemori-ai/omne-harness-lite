@@ -184,12 +184,17 @@ it('没有人提供环的画法时没有「环」页签；有人提供就出现�
   ))
   let back = () => undefined as void
   await act(async () => {
-    back = providerOf(root, TAKEN.sessionLoop).attach({ draw })
+    back = providerOf(root, TAKEN.sessionLoop).attach({ draw, row: () => null })
     await new Promise(resolve => setTimeout(resolve, 0))
   })
   expect(panel()?.querySelector('.omne-session-side-title')?.textContent).toBe('环')
   expect(screen.getByTestId('loop').textContent).toBe('ses_a|false')
-  expect(draw).toHaveBeenLastCalledWith({ tenant: TENANT, session: 'ses_a', ended: false })
+  expect(draw).toHaveBeenLastCalledWith({
+    tenant: TENANT,
+    session: 'ses_a',
+    ended: false,
+    onDispatched: expect.any(Function),
+  })
   await act(async () => {
     back()
     await new Promise(resolve => setTimeout(resolve, 0))
@@ -202,7 +207,10 @@ it('「环」排在别人放的页签之后：别的页签在前，点「环」�
   const { root } = await opened()
   await contribute(root, 'goal', ctx => sessionSide.contribute(ctx.shell, side('goal', 10, '目标')))
   await act(async () => {
-    providerOf(root, TAKEN.sessionLoop).attach({ draw: () => <p data-testid="loop">环图</p> })
+    providerOf(root, TAKEN.sessionLoop).attach({
+      draw: () => <p data-testid="loop">环图</p>,
+      row: () => null,
+    })
     await new Promise(resolve => setTimeout(resolve, 0))
   })
   expect(tabs()).toEqual(['目标', '环'])

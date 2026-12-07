@@ -12,6 +12,14 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
+  .agent-loop-row {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
   .agent-loop-name {
     margin-inline-end: var(--omne-space-inline);
     color: var(--omne-ink-primary);
