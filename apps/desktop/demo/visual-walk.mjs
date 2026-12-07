@@ -188,6 +188,14 @@ const REST_ASK = '把开发服务器换到一个空闲的端口'
 const LONG_ASK = '跑一遍构建，把每个包的结果列出来'
 const SLOW_ASK = '慢慢写一份迁移说明'
 const BACKGROUND_ASK = '把页面的构建放到后台盯着'
+const DISPATCH_ASK = '派一个 agent 去读一遍 README'
+/** The agent sent out (B12-loop-children) knows it is one by the line its starting input carries. */
+const DISPATCHED = 'Dispatching session: '
+const DISPATCH = JSON.stringify({
+  command: 'dispatch',
+  intent: '读 README',
+  params: { mode: 'delegate', agent: 'coding', instruction: '读一遍 README，写一句它是做什么的。' },
+})
 /** The releases of the replies held halfway, until the scene that asked for one leaves. */
 const held = []
 const releaseHeld = () => {
@@ -230,6 +238,7 @@ function halfway(body) {
 function afterTool(said) {
   if (said.includes(LONG_ASK)) return '构建跑完了：48 个包都通过。'
   if (said.includes(BACKGROUND_ASK)) return '构建在后台跑着，跑完了我再告诉你。'
+  if (said.includes(DISPATCH_ASK)) return '派了一个 agent 去读 README，它读完会告诉我。'
   return '命令跑完了，输出是 visual-walk。'
 }
 
@@ -246,6 +255,9 @@ function answer({ body }) {
       body: JSON.stringify({ error: { message: 'the input is rejected', code: 400 } }),
     }
   if (said.includes(SLOW_ASK)) return { ...reply, ...halfway(body) }
+  if (JSON.stringify(messages).includes(DISPATCHED)) return { ...reply, ...halfway(body) }
+  if (said.includes(DISPATCH_ASK) && !messages.some(message => message.role === 'tool'))
+    return { ...reply, body: calls(body, [call(0, 'call_dispatch_visual', 'Agents', DISPATCH)]) }
   if (last?.role === 'tool') return { ...reply, body: final(body, afterTool(said)) }
   if (said.includes(LONG_ASK))
     return { ...reply, body: calls(body, [call(0, 'call_shell_long', 'Shell', LONG_SHELL)]) }
@@ -1398,6 +1410,32 @@ const SCENES = [
       () => releaseHeld(),
       `await wait('the held reply to finish', () => transcript().includes('删掉旧文件'))`,
     ],
+  },
+  {
+    id: 'B12-loop-children',
+    title: '环：派出去的 agent 在图下一个一行，在跑的缺省展开成它自己的线路',
+    act: `await fresh(); await say(${JSON.stringify(DISPATCH_ASK)}, '它读完会告诉我')`,
+    each:
+      ON_LOOP +
+      `
+      await wait('a session sent out, running', () =>
+        conversation().querySelector('.omne-session-child [data-loading-indicator]') !== null)
+      await wait('its own line map, open', () =>
+        conversation().querySelector('.omne-session-child [data-open=true] .omne-linemap [role=option][data-state=doing]') !== null)`,
+    leave: [() => releaseHeld()],
+  },
+  {
+    id: 'B13-loop-child-done',
+    title: '环：派出去的 agent 交回了报告，它那一行收着，写着做完了',
+    act: `await rest()`,
+    each:
+      ON_LOOP +
+      `
+      await wait('the session sent out done', () =>
+        conversation().querySelector('.omne-session-child .agent-loop-row')?.textContent.includes('做完了'))
+      await wait('its row closed', () =>
+        conversation().querySelector('.omne-session-child [data-expand]')?.getAttribute('data-open') === 'false')`,
+    leave: `await closeSide()`,
   },
   {
     id: 'T1-told',

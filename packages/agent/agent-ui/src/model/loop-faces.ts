@@ -71,6 +71,7 @@ const END_WORDS = { fail: STATE_LABELS.failed, raise: '出错', return: '交回'
 const OFFICIAL_TITLES: Readonly<Record<string, string>> = {
   take: '取输入',
   model: '模型调用',
+  wait_person: PERSON[1],
   act: '执行动作',
   compact: '压缩',
   finish: '完成',
@@ -275,8 +276,7 @@ function endsOf(reading: Reading, { within, stop, top }: Place): LineEnd[] {
 
 function titleOf({ stop, top }: Place, state: LineState, official: boolean): string {
   if (state === 'waiting') return '等你说话'
-  if (stop.person && official) return PERSON[1]
-  return (official && top ? OFFICIAL_TITLES[stop.kind] : undefined) ?? stop.id
+  return (official && top ? OFFICIAL_TITLES[stop.id] : undefined) ?? stop.id
 }
 
 /** Which stop sent each session a live run dispatched, by the path of the stop. */

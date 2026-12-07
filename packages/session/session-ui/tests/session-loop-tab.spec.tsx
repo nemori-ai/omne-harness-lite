@@ -165,3 +165,15 @@ it('leaves a still mark at the row of the one who spoke where motion is reduced'
   expect(drop?.dataset['still']).toBe('true')
   expect(drop?.style.translate).not.toBe('0 0')
 })
+
+it('reads the sessions sent out again when this session has new entries, as one it sent out after the tab was drawn (C407)', async () => {
+  const { loop } = source()
+  const { store, list } = storeOf(listPage([]), listPage([listed('ses_a', '甲')]))
+  const { rerender } = tab(loop, store, [said('1')])
+  await settle()
+  expect(titles()).toEqual([])
+  rerender([said('1'), said('2')])
+  await settle()
+  expect(list).toHaveBeenCalledTimes(2)
+  expect(titles()).toEqual(['甲'])
+})

@@ -468,3 +468,28 @@ describe('the agents a run sent out (C407)', () => {
     ).toBe('done')
   })
 })
+
+describe('the official loop where nobody can be waited for (C407)', () => {
+  it('names its stops as the attended loop does, the stop for a person too, though it no longer waits', () => {
+    const nodes = OFFICIAL.nodes as Record<string, unknown>
+    const unattended = chartOf({
+      ...OFFICIAL,
+      nodes: {
+        ...nodes,
+        wait_person: {
+          kind: 'choice',
+          exits: { evaluated: [{ to: 'fail_blocked', set: {} }] },
+        },
+      },
+    })!
+    const faces = facesOf(unattended, { kind: 'resting' }, true)
+    expect(unattended.stops.map(({ id }) => faces.stop([id]).title)).toEqual([
+      '等你说话',
+      '模型调用',
+      '等人说话',
+      '压缩',
+      '执行动作',
+      '完成',
+    ])
+  })
+})

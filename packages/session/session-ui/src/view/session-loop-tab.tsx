@@ -29,8 +29,10 @@ type Said = Readonly<{ entry: string; from: string }>
 const NONE: ReadonlyMap<string, never> = new Map<string, never>()
 const NO_CHILDREN: readonly ListedSession[] = []
 
-/** The latest sentence that newly came to this session from another session, by the entry that holds it. */
-function useLatestSaid(session: string): Said | null {
+/** The entries that newly came to this session, and the latest of them that is a sentence from another session. */
+function useArrivals(
+  session: string,
+): Readonly<{ arrivals: ReadonlySet<string>; said: Said | null }> {
   const { entries, loaded } = useContext(OpenHistoryContext)
   const { arrivals } = usePublication(
     session,
@@ -38,13 +40,13 @@ function useLatestSaid(session: string): Said | null {
     loaded,
   )
   return useMemo(() => {
-    let latest: Said | null = null
+    let said: Said | null = null
     for (const entry of entries) {
       const from = isRecord(entry.payload) ? textOf(entry.payload['sender']) : undefined
       if (from !== undefined && arrivals.has(entry.entryId) && entry.kind.startsWith('message.'))
-        latest = { entry: entry.entryId, from }
+        said = { entry: entry.entryId, from }
     }
-    return latest
+    return { arrivals, said }
   }, [entries, arrivals])
 }
 
@@ -142,19 +144,21 @@ export function SessionLoopTab({
   const rows = useRef(new Map<string, HTMLElement>())
   const asked = useRef(new Set<string>())
   const listed = view.kind === 'listed' ? view.children : null
-  const said = useLatestSaid(session)
+  const { arrivals, said } = useArrivals(session)
   useEffect(() => {
     if (said !== null) setDrop(said)
   }, [said])
   useEffect(() => {
+    if (arrivals.size > 0) void store.refresh(tenant, session)
+  }, [arrivals, store, tenant, session])
+  useEffect(() => {
     if (listed === null) return
     const known = new Set(listed.map(item => item.session))
-    const heard = [...sent.keys(), ...(said === null ? [] : [said.from])]
-    const fresh = heard.filter(child => !known.has(child) && !asked.current.has(child))
+    const fresh = [...sent.keys()].filter(child => !known.has(child) && !asked.current.has(child))
     if (fresh.length === 0) return
     for (const child of fresh) asked.current.add(child)
     void store.refresh(tenant, session)
-  }, [listed, sent, said, store, tenant, session])
+  }, [listed, sent, store, tenant, session])
   const children = listed ?? NO_CHILDREN
   const onRunning = useCallback(
     (child: string, on: boolean) =>
