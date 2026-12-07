@@ -150,6 +150,7 @@ it('exports exactly the declared root runtime surface', () => {
     'routeInput',
     'runCancelledBy',
     'runIdOf',
+    'runLoopSelection',
     'runStartInputs',
     'screenInput',
     'selectedResource',

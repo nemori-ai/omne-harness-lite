@@ -1524,7 +1524,7 @@ describe('an input accepted with a reselection of the loop (SE-49)', () => {
   it('LegNeverInTextRun: while a run that started on another loop is unfinished, the leg waits for it to end', () => {
     const active = running()
     if (active.run.kind !== 'active') throw new Error('no active run')
-    expect(active.run.loop).toBeNull()
+    expect(active.run.loop).toEqual(NONE)
     const decision = decided(accepting('leg', LIVE), active)
     expect(routedOf(decision)).toHaveProperty('after', true)
     const reduced = commit(active, accepting('leg', LIVE))
@@ -1550,7 +1550,7 @@ describe('an input accepted with a reselection of the loop (SE-49)', () => {
       },
     })
     if (active.run.kind !== 'active') throw new Error('no active run')
-    expect(active.run.loop).toBe('live')
+    expect(active.run.loop).toEqual(named('live'))
     // The call ended and the front selected its loop back; the round is not over when the member calls again.
     const restored = commit(active, changeLoop('planner'))
     const decision = decided(accepting('leg', LIVE), restored)

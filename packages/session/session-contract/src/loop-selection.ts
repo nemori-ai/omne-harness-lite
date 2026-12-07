@@ -34,6 +34,14 @@ export function loopSelection(snapshot: LoopHistory): SessionLoopSelection {
   return selectionAfter(snapshot.changes ?? [], snapshot.creation)
 }
 
+export function runLoopSelection(
+  snapshot: LoopHistory & Pick<WorkSnapshot, 'run'>,
+  run: string,
+): SessionLoopSelection {
+  const active = snapshot.run.kind === 'active' && snapshot.run.run === run ? snapshot.run : null
+  return active?.loop ?? loopSelection(snapshot)
+}
+
 export type SessionLoopSelections = Readonly<{
   current: SessionLoopSelection
   previous: SessionLoopSelection
