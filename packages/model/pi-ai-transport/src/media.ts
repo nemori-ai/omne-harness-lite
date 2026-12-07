@@ -14,6 +14,7 @@ import {
   IMAGE_EDGE,
   MEDIA_OMITTED_TEXT,
   estimatedWireBytes,
+  imagesOverCount,
   referenceKey,
   sentSides,
 } from './media-fit.ts'
@@ -82,7 +83,9 @@ export function wireLimits(
 type Referring = Extract<ContentBlock, { ref: ContentReference }>
 export type MediaPlace = Readonly<{ path: string; block: Referring; reference: ContentReference }>
 
-export function mediaPlaces(request: LlmModelRequest): readonly MediaPlace[] {
+export function mediaPlaces(
+  request: Pick<LlmModelRequest, 'system' | 'messages'>,
+): readonly MediaPlace[] {
   const seen: MediaPlace[] = []
   const visit = (block: ContentBlock, path: string): void => {
     if (!block.visibility.toModel || !('ref' in block)) return
@@ -102,6 +105,21 @@ export function uniqueReferences(places: readonly MediaPlace[]): readonly Conten
 }
 
 export type ImagePlace = MediaPlace & Readonly<{ limits: ModelMediaLimits; weight: number }>
+
+export type ImageIntake = Readonly<{
+  limits: PiChatBinding['mediaLimits']
+  most: number | undefined
+}>
+
+export function imagePlaces(
+  request: Pick<LlmModelRequest, 'system' | 'messages'>,
+  accepts: ImageIntake['limits'],
+): readonly ImagePlace[] {
+  return mediaPlaces(request).flatMap(place => {
+    const accepted = isImagePlace(place) ? accepts(place.reference) : null
+    return accepted === null ? [] : [imagePlace(place, accepted)]
+  })
+}
 
 export function isImagePlace(place: MediaPlace): boolean {
   return place.block.kind === 'image'
@@ -239,15 +257,24 @@ function plannedFact(block: Referring): MediaMeasurementFact | null {
   return null
 }
 
-export function mediaPending(): MediaView {
+export function mediaPlanned(
+  request: Pick<LlmModelRequest, 'system' | 'messages'>,
+  intake: ImageIntake,
+): MediaView {
+  const images = imagePlaces(request, intake.limits)
+  const over = images.slice(0, imagesOverCount(images.length, intake.most))
+  return mediaPending(new Set(over.map(image => image.block)))
+}
+
+export function mediaPending(over: OmittedBlocks = new Set()): MediaView {
   const facts: MediaMeasurementFact[] = []
   const pending: ContentReference[] = []
   return {
     facts,
     pending,
     files: [],
-    omitted() {
-      return null
+    omitted(block) {
+      return over.has(block) ? MEDIA_OMITTED_TEXT : null
     },
     read(block) {
       if (!pending.some(each => sameReference(each, block.ref))) pending.push(block.ref)

@@ -1,0 +1,315 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "I'm counting the"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " num"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "bers from"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 1 to 99 that"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " are not"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " mult"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "iples of 3 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "or 7."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " There"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " are 33 multiples of"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 3, 14 mult"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "iples of 7, and "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "4 mult"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "iples of 21, so by"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " inclusion-exclus"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "ion that"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "'s 39"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " exc"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "luded num"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "bers."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " Since 39 is odd"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": ", the answer is Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\n\n"
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "text"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "The"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " count is 33"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " + 14 − 2"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "·4 = 39 ("
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "od"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "d), so"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " Lima."
+  },
+  {
+    "kind": "block-open",
+    "index": "2",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "2",
+    "delta": "{\"city\": \"Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "2",
+    "delta": "\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "I'm counting the numbers from 1 to 99 that are not multiples of 3 or 7. There are 33 multiples of 3, 14 multiples of 7, and 4 multiples of 21, so by inclusion-exclusion that's 39 excluded numbers. Since 39 is odd, the answer is Lima.\n\n"
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "text",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "The count is 33 + 14 − 2·4 = 39 (odd), so Lima."
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "tool_call",
+      "id": "b2",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "toolu_013D6bRrzyvUperWD2FxBsnV",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "3",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b3",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "[{\"signature\":\"CAQSjgYKEAgUGAI4AUIIdGhpbmtpbmcSDGzpN5GbRlGZ76XJmRoMuf2pJTzwlJwgPhOnIjBoHogc3NAnIZCXBueJBXFBd8cu8zxnj3dozRIhgB1G/B0KaqgRJ93UUw5g/Z2OB90qqwU/MEebHncHpSkP9aNK82ve7RHYJAM4fBQvXzZUsj4XyFJHdRWwRtQxCA7GQxEfzkRXRXp6BoJDGyr/JMU8LGKrIWs8W+bfXf0ij7uY4MjIL3K36HKNWwAeCLCHEZd0pUXRxn2IzjE5u4if8ZVI9pexJ9eTC2XrBbjwrrI6Wb1HATL0GOMsgpUTHTYoDcFX/KrnzZXS0upIwF6luqbRcc+uHOcngZQjlbc4EjVOcGnlNp6nFSikshZBrjhNAmbZk02b4FoVofCB7mOsftZhm0wFK3DCyaqzcxfFsMHYXQQF9qN+g/aaFh9fBf5xP/VMbSUghr/kpTSX3Sb1k0wS7sPyi2nwzRE4gLg+1uYTZw6FCZ2VDX5iB4+jv/34EscaMQJWcb6ueIUbq0Qxfapl+1LbWTWLQn22pWN/4Xu++flI+KcLtvKE2cMiA328FnKLmKTXL5hakudf6MxOZR62ear8QHNFhf8gd+BwVUlLmPWhsy4PsP6VShPRcOYAN8Ycf2p12UREE5nLKgkXz4U8F+QaScvn1eZQZXGbHaMsQLLCn1SQ9lk3ZFyeyfpblySOc8lGyRzthnqpo2Hlu/TtiBmpnHb5hRCZtbTz9PmbWaDeTGR4eXb1Y6QBe9PCFrjXQgvZoTKxQgc3X8ss2/Y9zIB8tQzuVkUKw4MxQ4fG1izOj809gdHgG3fFn+yvebfXk6ZwFUWtbWuRyoLzFMpD+H51RHLclxiKNXNJo4rYpSnqz/gUFK+yeh52CM3F9jGxuzR6yKW0v4n2EtjLhDi+kekWoPBkA5PXPmmhI0zcVPQbuea3AWFTZMNdq2lVnORJAfRbWg46GGz7sSQCE+K/7393R92mQMvaijZpQQVhnwGpJBlfTtHJra3XhDN6K9PjwsPt14HQXPgHrh5rtBgB.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1mYWJsZS01LjItMjAyNjExMDl8YW50aHJvcGljIn0\",\"thinking\":\"I'm counting the numbers from 1 to 99 that are not multiples of 3 or 7. There are 33 multiples of 3, 14 multiples of 7, and 4 multiples of 21, so by inclusion-exclusion that's 39 excluded numbers. Since 39 is odd, the answer is Lima.\\n\\n\",\"type\":\"thinking\"}]",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "445",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "141",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "61",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.0092",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Anthropic",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

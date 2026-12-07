@@ -3,8 +3,10 @@ import {
   IMAGE_PART_OVERHEAD_BYTES,
   base64Bytes,
   cutOf,
-  cutSpacing,
   imageBudget,
+  imageRoom,
+  imagesOverCount,
+  sharedLine,
   estimatedWireBytes,
   sentSides,
 } from '../src/media-fit.ts'
@@ -51,8 +53,73 @@ describe('the bytes the images of a request may take', () => {
       expect(() => imageBudget(limit, 0)).toThrow(/positive integer/)
   })
 
-  it('spaces the cut places half of what images take at most apart', () => {
-    expect([cutSpacing(32 * MIB), cutSpacing(8), cutSpacing(1)]).toEqual([14 * MIB, 3, 1])
+  it('leaves the images seven eighths of the limit at most, and never nothing', () => {
+    expect([imageRoom(32 * MIB), imageRoom(8), imageRoom(1)]).toEqual([28 * MIB, 7, 1])
+  })
+})
+
+describe('the images over the count a model takes', () => {
+  it('are the oldest, as many as the request has too many', () => {
+    expect([
+      imagesOverCount(31, 30),
+      imagesOverCount(30, 30),
+      imagesOverCount(3, 30),
+      imagesOverCount(45, 1),
+    ]).toEqual([1, 0, 0, 44])
+  })
+
+  it('are none when the model sets no count', () => {
+    expect(imagesOverCount(10_000, undefined)).toBe(0)
+  })
+})
+
+describe('the one line for every limit the images are held to', () => {
+  it('is the bytes of the images, cut in halves of their room, when bytes are the only limit', () => {
+    expect(sharedLine([{ takes: [300, 700, 500], most: 1000 }])).toEqual({
+      weights: [300, 700, 500],
+      spacing: 500,
+    })
+  })
+
+  it('is one for each image, cut in halves of the count, when the count is the only limit', () => {
+    expect(sharedLine([{ takes: [1, 1, 1], most: 30 }])).toEqual({
+      weights: [1, 1, 1],
+      spacing: 15,
+    })
+    expect(sharedLine([{ takes: [1, 1], most: 1 }]).spacing).toBe(1)
+  })
+
+  it('weighs an image by the larger share it takes: of the count, or of the bytes', () => {
+    // Of 30 images one is a thirtieth; of 1000 bytes, 20 are a fiftieth and 100 are a tenth.
+    const line = sharedLine([
+      { takes: [1, 1], most: 30 },
+      { takes: [20, 100], most: 1000 },
+    ])
+    expect(line).toEqual({ weights: [1000, 3000], spacing: 15_000 })
+  })
+
+  it('has no image and one cell when no limit is set', () => {
+    expect(sharedLine([])).toEqual({ weights: [], spacing: 1 })
+  })
+
+  it('cuts small images by their count and large ones by their bytes, on generated runs', () => {
+    const next = random(11)
+    const seen = new Set<string>()
+    for (let round = 0; round < 300; round++) {
+      const count = 2 + Math.floor(next() * 40)
+      const room = 1_000 + Math.floor(next() * 9_000)
+      const bytes = Array.from({ length: 1 + Math.floor(next() * 60) }, () =>
+        Math.floor(next() * room * 0.6),
+      )
+      const { weights, spacing } = sharedLine([
+        { takes: bytes.map(() => 1), most: count },
+        { takes: bytes, most: room },
+      ])
+      expect(spacing).toBe(Math.floor((count * room) / 2))
+      expect(weights).toEqual(bytes.map(each => Math.max(room, each * count)))
+      seen.add(`${count}:${room}:${bytes.join(',')}`)
+    }
+    expect(seen.size).toBeGreaterThan(295)
   })
 })
 

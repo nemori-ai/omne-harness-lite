@@ -50,7 +50,7 @@ const PICTURES: LlmModelRequest = {
   system: [referenceBlock('a'), referenceBlock('b'), referenceBlock('c')],
 }
 
-type Probe = { requestBytes?: number; encoded: number; refuseEncode?: boolean }
+type Probe = { requestBytes?: number; imageCount?: number; encoded: number; refuseEncode?: boolean }
 
 function binding(supplier: Supplier, probe: Probe): PiChatBinding {
   const counting: ModelCountingBasis = {
@@ -77,6 +77,7 @@ function binding(supplier: Supplier, probe: Probe): PiChatBinding {
         ? { mediaTypes: ['application/pdf'], maxBytes: 10_000_000, image: null }
         : IMAGE_LIMITS,
     ...(probe.requestBytes === undefined ? {} : { requestBytes: probe.requestBytes }),
+    ...(probe.imageCount === undefined ? {} : { imageCount: probe.imageCount }),
     counting,
     rules: { plan: () => ({ failure: refused }) },
     meter: {
@@ -137,7 +138,7 @@ afterEach(async () => {
 function setup(
   limit: number | undefined,
   requestBytes?: number,
-  faults: Readonly<{ unreadable?: string; refuseEncode?: boolean }> = {},
+  faults: Readonly<{ unreadable?: string; refuseEncode?: boolean; imageCount?: number }> = {},
 ): {
   reads: string[]
   encodes(): number
@@ -147,6 +148,7 @@ function setup(
     encoded: 0,
     ...(requestBytes === undefined ? {} : { requestBytes }),
     ...(faults.refuseEncode === undefined ? {} : { refuseEncode: faults.refuseEncode }),
+    ...(faults.imageCount === undefined ? {} : { imageCount: faults.imageCount }),
   }
   const families: PiFamilyContributions = {
     async acquire() {
@@ -423,5 +425,71 @@ describe('the whole-request limit of an LLM request', () => {
     if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
     expect(reads).toHaveLength(3)
     await sent.close()
+  })
+})
+
+describe('the most images a model takes in one request', () => {
+  const sentAndLeft = async (
+    prepared: PreparedTransport,
+  ): Promise<readonly [readonly string[], readonly string[]]> => {
+    const sent = await materializeOf(prepared)
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    await sent.close()
+    return [
+      sent.receipt.media?.map(each => each.reference.key) ?? [],
+      sent.receipt.omitted?.map(each => each.reference.key) ?? [],
+    ]
+  }
+
+  it('sends every image while the request has no more than that', async () => {
+    const { prepare } = setup(20_000_000, undefined, { imageCount: 3 })
+    expect(await sentAndLeft(await prepare())).toEqual([['a', 'b', 'c'], []])
+  })
+
+  it('leaves out the oldest images, a whole cell of them: half of the count', async () => {
+    // Of four at most, cells of two begin at the first, third and fifth image.
+    const { reads, prepare } = setup(20_000_000, undefined, { imageCount: 4 })
+    expect(await sentAndLeft(await prepare(pictures('a', 'b', 'c', 'd', 'e')))).toEqual([
+      ['c', 'd', 'e'],
+      ['a', 'b'],
+    ])
+    expect(reads).toEqual(['e', 'd', 'c'])
+  })
+
+  it('holds without a byte limit, encoding once and reading only what it sends', async () => {
+    const { reads, encodes, prepare } = setup(undefined, undefined, { imageCount: 4 })
+    expect(await sentAndLeft(await prepare(pictures('a', 'b', 'c', 'd', 'e', 'f')))).toEqual([
+      ['c', 'd', 'e', 'f'],
+      ['a', 'b'],
+    ])
+    expect([reads, encodes()]).toEqual([['c', 'd', 'e', 'f'], 1])
+  })
+
+  it('holds together with the bytes: the kept images begin where both are met', async () => {
+    // 14000 bytes take two images of 5592, so four must go; the count alone asks for two.
+    const { reads, prepare } = setup(16_000, undefined, { imageCount: 4 })
+    expect(await sentAndLeft(await prepare(pictures('a', 'b', 'c', 'd', 'e', 'f')))).toEqual([
+      ['e', 'f'],
+      ['a', 'b', 'c', 'd'],
+    ])
+    expect(reads).toEqual(['f', 'e', 'd'])
+  })
+
+  it('leaves out the same images as the conversation grows, three more at a time of six at most', async () => {
+    const keys = 'abcdefghijklmnopqrstuvwx'.split('')
+    const sizes: number[] = []
+    let before: readonly string[] = []
+    for (let count = 1; count <= keys.length; count++) {
+      const [sent, left] = await sentAndLeft(
+        await setup(20_000_000, undefined, { imageCount: 6 }).prepare(
+          pictures(...keys.slice(0, count)),
+        ),
+      )
+      expect(sent.length).toBeLessThanOrEqual(6)
+      expect(left.slice(0, before.length)).toEqual(before)
+      if (left.length !== before.length) sizes.push(left.length)
+      before = left
+    }
+    expect(sizes).toEqual([3, 6, 9, 12, 15, 18])
   })
 })

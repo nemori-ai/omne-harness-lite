@@ -34,8 +34,7 @@ import {
 } from './family.ts'
 import {
   gatherMedia,
-  imagePlace,
-  isImagePlace,
+  imagePlaces,
   mediaPlaces,
   readOne,
   uniqueReferences,
@@ -51,6 +50,7 @@ export type PiRequestSend = Readonly<{
   representation: Adoption
   replayFormat: string | null
   requestBytes?: number
+  imageCount?: number
   references: readonly ContentReference[]
   images: readonly ImagePlace[]
   media(
@@ -137,11 +137,9 @@ function chatSend(
       representation: request.representation,
       replayFormat: binding.replayFormat,
       ...(binding.requestBytes === undefined ? {} : { requestBytes: binding.requestBytes }),
+      ...(binding.imageCount === undefined ? {} : { imageCount: binding.imageCount }),
       references: uniqueReferences(mediaPlaces(request)),
-      images: mediaPlaces(request).flatMap(place => {
-        const accepted = isImagePlace(place) ? binding.mediaLimits(place.reference) : null
-        return accepted === null ? [] : [imagePlace(place, accepted)]
-      }),
+      images: imagePlaces(request, binding.mediaLimits),
       media: (read, signal) => gatherMedia({ request, binding, read, signal }),
       readImage: (read, image, signal) => readOne(read, image.reference, image.limits, signal),
       encode: (media, resent, omitted) =>

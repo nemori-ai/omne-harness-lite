@@ -35,9 +35,28 @@ export function imageBudget(limit: number, fixed: number): number {
   return Math.max(0, limit - step * Math.ceil(fixed / step))
 }
 
-/** How far apart the places lie where the kept images may begin: half of what images take at most. */
-export function cutSpacing(limit: number): number {
-  return Math.max(1, Math.floor((limit - reserveStep(limit)) / 2))
+export function imageRoom(limit: number): number {
+  return Math.max(1, limit - reserveStep(limit))
+}
+
+export function imagesOverCount(images: number, most: number | undefined): number {
+  return most === undefined ? 0 : Math.max(0, images - most)
+}
+
+export type ImageLimit = Readonly<{ takes: readonly number[]; most: number }>
+
+/** One line for every limit: an image weighs the largest share it takes of a limit, and a cell is half a limit. */
+export function sharedLine(
+  limits: readonly ImageLimit[],
+): Readonly<{ weights: readonly number[]; spacing: number }> {
+  const whole = limits.reduce((product, limit) => product * limit.most, 1)
+  const images = limits[0]?.takes.length ?? 0
+  return {
+    weights: Array.from({ length: images }, (_, index) =>
+      Math.max(...limits.map(limit => (limit.takes[index] ?? 0) * (whole / limit.most))),
+    ),
+    spacing: Math.max(1, Math.floor(whole / 2)),
+  }
 }
 
 export function sentSides(

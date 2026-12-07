@@ -53,7 +53,7 @@ export type WireProfile = Readonly<{
     reminder: 'system' | 'developer' | 'user'
   }>
   content: 'compact' | 'parts'
-  cache: Readonly<{ kind: 'none' }> | Readonly<{ kind: 'last-message'; ttl: '5m' | '1h' }>
+  cache: Readonly<{ kind: 'none' }> | Readonly<{ kind: 'explicit'; ttl: '5m' | '1h' }>
   image: Readonly<{
     mediaTypes: readonly string[]
     detail: 'low' | 'high' | 'auto'
