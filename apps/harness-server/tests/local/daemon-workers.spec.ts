@@ -73,7 +73,7 @@ function probe(port: number): Promise<Probe> {
       process.execPath,
       [
         '-e',
-        `fetch('http://127.0.0.1:${String(port)}/api/access/v1/protocols',{method:'POST',body:'{}'}).then(async r=>{process.stdout.write(JSON.stringify({status:r.status,body:await r.text()}))}).catch(()=>process.exit(1))`,
+        `fetch('http://127.0.0.1:${String(port)}/api/access/v1/protocols',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}).then(async r=>{process.stdout.write(JSON.stringify({status:r.status,body:await r.text()}))}).catch(()=>process.exit(1))`,
       ],
       { cwd: root, env: process.env },
     )
