@@ -497,6 +497,13 @@ export {
   type SessionFork,
 } from './fork.ts'
 export {
+  FORK_SETTLED_WINDOW,
+  forkPointAtEnd,
+  forkRowOf,
+  settledAt,
+  type ForkRow,
+} from './fork-settled.ts'
+export {
   sourceRequestIdentities,
   type SourceRequest,
   type SourceRequestIdentities,

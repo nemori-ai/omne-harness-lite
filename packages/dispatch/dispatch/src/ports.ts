@@ -42,7 +42,7 @@ export type ContextMoment =
   | Readonly<{ kind: 'none' }>
 
 export interface ContextCopies {
-  /** Fixes the moment of the dispatcher's conversation its session of a spawn is forked at: before the asking message. A text only stored and handed on. */
+  /** Fixes the moment of the dispatcher's conversation its session of a spawn is forked at: before the asking message, or its end now when no model step asks. A text only stored and handed on. */
   moment(
     tenant: TenantId,
     dispatcher: SessionRef,

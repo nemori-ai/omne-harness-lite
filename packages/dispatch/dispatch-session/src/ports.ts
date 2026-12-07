@@ -48,6 +48,6 @@ export type SessionCalls = Readonly<{
   history(
     input: At & Readonly<{ kinds: readonly string[]; cursor: string | null; pageBytes: number }>,
   ): Promise<Called<HistoryPage>>
-  /** The point before the asking message, read as the session itself; null when the session has no such message. */
-  forkPoint(input: At & Readonly<{ asking: string }>): Promise<PortRead<ForkPoint | null>>
+  /** The point before the asking message, or the end of the view when none asks, read as the session; null: none. */
+  forkPoint(input: At & Readonly<{ asking: string | null }>): Promise<PortRead<ForkPoint | null>>
 }>

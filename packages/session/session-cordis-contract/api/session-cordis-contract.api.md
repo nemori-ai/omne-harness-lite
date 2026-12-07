@@ -89,10 +89,12 @@
 - `ExecutionRef` · 包 `@omne-harness/session-contract`
 - `ExecutionStatus` · 包 `@omne-harness/session-contract`
 - `ExternalCompletion` · 包 `@omne-harness/session-contract`
+- `FORK_SETTLED_WINDOW` · 包 `@omne-harness/session-contract`
 - `ForkFacts` · 包 `@omne-harness/session-contract`
 - `ForkPoint` · 包 `@omne-harness/session-contract`
 - `ForkPointJudgment` · 包 `@omne-harness/session-contract`
 - `ForkPointRead` · 包 `@omne-harness/session-contract`
+- `ForkRow` · 包 `@omne-harness/session-contract`
 - `FreezeVerdict` · 包 `@omne-harness/session-contract`
 - `GuardCommand` · 包 `@omne-harness/session-contract`
 - `HeldOperation` · 包 `@omne-harness/session-contract`
@@ -421,8 +423,10 @@
 - `expectedHolds` · 包 `@omne-harness/session-contract`
 - `expectedRevision` · 包 `@omne-harness/session-contract`
 - `foldInputFate` · 包 `@omne-harness/session-contract`
+- `forkPointAtEnd` · 包 `@omne-harness/session-contract`
 - `forkPointBefore` · 包 `@omne-harness/session-contract`
 - `forkPointText` · 包 `@omne-harness/session-contract`
+- `forkRowOf` · 包 `@omne-harness/session-contract`
 - `handedGraphProblem` · 包 `@omne-harness/session-contract`
 - `heldBack` · 包 `@omne-harness/session-contract`
 - `incompleteAuthorization` · 包 `@omne-harness/session-contract`
@@ -499,6 +503,7 @@
 - `sessionInputBytes` · 包 `@omne-harness/session-contract`
 - `sessionIntakeLimits` · 包 `@omne-harness/session-contract`
 - `sessionModesBlock` · 包 `@omne-harness/session-contract`
+- `settledAt` · 包 `@omne-harness/session-contract`
 - `settledInBackground` · 包 `@omne-harness/session-contract`
 - `shortCallId` · 包 `@omne-harness/session-contract`
 - `sourceRequestIdentities` · 包 `@omne-harness/session-contract`

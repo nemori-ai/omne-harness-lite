@@ -26,8 +26,8 @@ export type Refusal =
   | ShowRefusal
 type Kind = 'invalid' | 'unsupported' | 'capacity' | 'conflict'
 
-/** Every refusal of the domain is a failed result that names the reason and what to do about it. */
-const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
+/** Every refusal of the domain is a failed result that names the reason and what to do; the third text is a default detail. */
+const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string, string?]>> = {
   'invalid-request': ['invalid', 'the dispatch services refuse a value of this command'],
   'not-permitted': ['unsupported', 'this call may not do that'],
   'dispatcher-archived': ['unsupported', 'this session is archived; it cannot dispatch'],
@@ -72,7 +72,8 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
   ],
   'context-unavailable': [
     'unsupported',
-    'this conversation has no moment to fork at now; use delegate and write the context into the instruction',
+    '{detail}; use delegate and write the context into the instruction',
+    'this conversation has no moment to fork at now',
   ],
   conflict: ['conflict', 'this call already asked for another dispatch'],
   'to-self': ['invalid', 'a message goes to another session, not to your own'],
@@ -99,9 +100,9 @@ const operationOf = (command: CommandRef) => (command.includes('.') ? command : 
 export const completed = (command: CommandRef, value: unknown): Answer =>
   succeed(`done ${operationOf(command).replace('.', ' ')}\n${JSON.stringify(value)}`)
 
-export function refused(reason: Refusal, detail = 'it does not say what is missing'): Failed {
-  const [kind, hint] = REFUSALS[reason]
-  return fail({ kind, reason: `${reason}: ${hint.replace('{detail}', detail)}` })
+export function refused(reason: Refusal, detail?: string): Failed {
+  const [kind, hint, unnamed = 'it does not say what is missing'] = REFUSALS[reason]
+  return fail({ kind, reason: `${reason}: ${hint.replace('{detail}', detail ?? unnamed)}` })
 }
 
 export const unavailable = (command: CommandRef, why: string): Failed =>

@@ -172,6 +172,16 @@ describe('the dispatch command: the first segment', () => {
     })
   })
 
+  it('tells a call no model step made why the conversation has no moment to fork at', async () => {
+    const detail =
+      'this conversation has a tool call that is not answered yet, so it has no moment to fork at now'
+    const w = world({ dispatch: async () => ({ ...refused('context-unavailable'), detail }) })
+    const first = await dispatchExecutor.initial(ARGS, null, segment(w))
+    expect('failure' in first && first.failure.reason).toEqual(
+      `context-unavailable: ${detail}; use delegate and write the context into the instruction`,
+    )
+  })
+
   it('answers that the result is not known, and that the basis is unavailable, as the registry does', async () => {
     const unknown = world({ dispatch: async () => ({ kind: 'unknown' }) })
     expect(await dispatchExecutor.initial(ARGS, null, segment(unknown))).toMatchObject({

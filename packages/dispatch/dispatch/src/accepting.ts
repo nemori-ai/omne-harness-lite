@@ -203,9 +203,18 @@ async function factsOf(
   return { facts, agent, context, loop, model, defined }
 }
 
+const UNSETTLED =
+  'this conversation has a tool call that is not answered yet, so it has no moment to fork at now'
+
 /** What is wrong is said only with the refusal it explains: each place of a graph on its own line. */
-function refusalOf(decision: Extract<AcceptDecision, { kind: 'refuse' }>, judged: Judged) {
+function refusalOf(
+  decision: Extract<AcceptDecision, { kind: 'refuse' }>,
+  judged: Judged,
+  ctx: CallContext,
+) {
   const { reason } = decision
+  if (reason === 'context-unavailable' && ctx.asking === null)
+    return { kind: 'refused', reason, detail: UNSETTLED } as const
   if ('problems' in decision)
     return { kind: 'refused', reason, detail: decision.problems.join('\n') } as const
   if ('detail' in decision) return { kind: 'refused', reason, detail: decision.detail } as const
@@ -242,7 +251,7 @@ async function judgedOffer(env: Environment, ctx: CallContext, request: Dispatch
   if (judged === null) return UNAVAILABLE
   if (!('facts' in judged)) return judged
   const decision = decideAccept(judged.facts)
-  if (decision.kind === 'refuse') return refusalOf(decision, judged)
+  if (decision.kind === 'refuse') return refusalOf(decision, judged, ctx)
   const model = judged.model.fact === 'unfit' ? null : judged.model.selection
   const proposed = { ...candidate(env, ctx, request, judged.agent), model }
   const { context, defined } = judged

@@ -89,10 +89,12 @@
 - `ExecutionRef` · `values.d.ts`
 - `ExecutionStatus` · `ports.d.ts`
 - `ExternalCompletion` · `faces.d.ts`
+- `FORK_SETTLED_WINDOW` · `fork-settled.d.ts`
 - `ForkFacts` · `fork.d.ts`
 - `ForkPoint` · `fork.d.ts`
 - `ForkPointJudgment` · `fork.d.ts`
 - `ForkPointRead` · `faces.d.ts`
+- `ForkRow` · `fork-settled.d.ts`
 - `FreezeVerdict` · `values.d.ts`
 - `GuardCommand` · `ports.d.ts`
 - `HeldOperation` · `decide-withdrawal.d.ts`
@@ -405,8 +407,10 @@
 - `expectedHolds` · `judgments.d.ts`
 - `expectedRevision` · `judgments.d.ts`
 - `foldInputFate` · `input-fate.d.ts`
+- `forkPointAtEnd` · `fork-settled.d.ts`
 - `forkPointBefore` · `fork.d.ts`
 - `forkPointText` · `fork.d.ts`
+- `forkRowOf` · `fork-settled.d.ts`
 - `handedGraphProblem` · `loop-selection.d.ts`
 - `heldBack` · `intake.d.ts`
 - `incompleteAuthorization` · `authorizations.d.ts`
@@ -483,6 +487,7 @@
 - `sessionInputBytes` · `intake.d.ts`
 - `sessionIntakeLimits` · `intake.d.ts`
 - `sessionModesBlock` · `block.d.ts`
+- `settledAt` · `fork-settled.d.ts`
 - `settledInBackground` · `call-settlement.d.ts`
 - `shortCallId` · `background-calls.d.ts`
 - `sourceRequestIdentities` · `source-requests.d.ts`
@@ -2490,7 +2495,7 @@ export type ForkPointRead = Readonly<{
 }>;
 export interface SessionHistory<P> {
     readForkPoint(input: SessionAccess<P> & Readonly<{
-        asking: string;
+        asking: string | null;
     }>): Reply<ForkPointRead>;
     readCompactionContext(input: SessionAccess<P> & Readonly<{
         basis: ModelViewBasis;
@@ -2586,6 +2591,24 @@ export type SessionFaces<P> = Readonly<{
 export {};
 ```
 
+## 声明文件 `fork-settled.d.ts`
+
+```ts
+import type { ForkPoint } from './fork.ts';
+export type ForkRow = Readonly<{
+    role: string;
+    calls: readonly string[];
+    answers: readonly string[];
+}>;
+export declare const FORK_SETTLED_WINDOW = 64;
+export declare function forkRowOf(message: unknown): ForkRow;
+export declare function settledAt(rows: readonly ForkRow[], upper: string): boolean;
+export declare function forkPointAtEnd(epoch: string, view: Readonly<{
+    upper: string;
+    rows: readonly ForkRow[];
+}>, tail: string): ForkPoint | null;
+```
+
 ## 声明文件 `fork.d.ts`
 
 ```ts
@@ -2607,6 +2630,7 @@ export type ForkFacts = Readonly<{
     running: boolean;
     floor: string;
     tail: string;
+    settled?: boolean;
 }>;
 export type ForkPointJudgment = 'boundary' | 'unknown-epoch' | 'out-of-bounds' | 'not-a-boundary';
 export declare function judgeForkPoint(point: ForkPoint, facts: ForkFacts): ForkPointJudgment;
@@ -2893,6 +2917,7 @@ export { backgroundCallView, shortCallId } from './background-calls.ts';
 export type { BackgroundCallLabel, BackgroundCallResolution, BackgroundCallRecord, BackgroundCallSource, BackgroundCallState, BackgroundCallStatus, BackgroundCallStop, BackgroundCallView, StopInitiator, StopView, } from './background-calls.ts';
 export { compactionContextForView, isAcceptedInputRecord } from './model-view.ts';
 export { forkPointBefore, forkPointText, judgeForkPoint, ownPositionAfter, parseForkPoint, type ForkFacts, type ForkPoint, type ForkPointJudgment, type SessionFork, } from './fork.ts';
+export { FORK_SETTLED_WINDOW, forkPointAtEnd, forkRowOf, settledAt, type ForkRow, } from './fork-settled.ts';
 export { sourceRequestIdentities, type SourceRequest, type SourceRequestIdentities, } from './source-requests.ts';
 export { INPUT_FATE_KINDS, foldInputFate, type InputFate } from './input-fate.ts';
 export { PENDING_PAGE_LIMIT, PENDING_PREVIEW_CHARS, inputFateOfRows, pendingAcceptances, pendingInputOf, pendingPageOf, previewOf, waitingCalls, type PendingInput, type PendingPage, type WaitingCall, } from './intake-reads.ts';
@@ -4526,8 +4551,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:70f5a0ea582049e451ef9f071f1e7f9c6860dceac4fa3fb7a7fec5dc05fedd6c";
-export declare const SESSION_RELEASE_DIGEST = "sha256:70f5a0ea582049e451ef9f071f1e7f9c6860dceac4fa3fb7a7fec5dc05fedd6c";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:75f831a47b6cc9aa1999d4d7f8277b2333bec9cd610376daf86e220dc9d25783";
+export declare const SESSION_RELEASE_DIGEST = "sha256:75f831a47b6cc9aa1999d4d7f8277b2333bec9cd610376daf86e220dc9d25783";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -4932,7 +4957,7 @@ export declare const chained: <S extends Held>(store: S) => S & {
     }>[];
     inherited: number;
 };
-export declare function pointRead(store: Outcome<Held, SessionFailure>, key: Outcome<string, SessionFailure>, asking: string): Outcome<ForkPointRead, SessionFailure>;
+export declare function pointRead(store: Outcome<Held, SessionFailure>, key: Outcome<string, SessionFailure>, asking: string | null): Outcome<ForkPointRead, SessionFailure>;
 type HistoryAsk = Readonly<{
     inherited?: true;
     from: unknown;

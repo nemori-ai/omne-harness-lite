@@ -155,7 +155,7 @@ export const dispatchRow = defineRow({
           tenant => workflowLayersOf({ tenant }),
         ),
         models: modelChoicesOf({
-          targets: () => modelTargets(ctx),
+          targets: () => modelTargets(ctx, () => toolRuntimeHolder(ctx).workPrincipals()),
           defaultOf: lateDefaultModels(holder),
         }),
       },
