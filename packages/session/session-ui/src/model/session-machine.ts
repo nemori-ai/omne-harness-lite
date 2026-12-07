@@ -836,9 +836,20 @@ function historyPage(state: Open, token: number, page: HistoryPage): Step {
       ],
     }
   const done = historyDone(merged, page.upper)
-  return state.history.again || (done.revision !== null && behind(done, done.revision))
-    ? startHistoryRead(done)
-    : same(done)
+  const step =
+    state.history.again || (done.revision !== null && behind(done, done.revision))
+      ? startHistoryRead(done)
+      : same(done)
+  if (!opening || step.state.kind !== 'open') return step
+  const ask = askOlder(step.state.older)
+  if (ask === null) return step
+  return {
+    state: { ...step.state, older: ask.older },
+    effects: [
+      ...step.effects,
+      { kind: 'read-older', session: state.session, token: ask.older.issued, request: ask.request },
+    ],
+  }
 }
 
 function onOlderWanted(state: State, session: string): Step {

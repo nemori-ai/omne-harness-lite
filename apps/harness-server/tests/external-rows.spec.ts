@@ -211,6 +211,13 @@ describe('the contract members the kit gives', () => {
     expect(members).toEqual([...members].sort())
   })
 
+  test.each(members.map(name => [name]))(
+    'gives every one it promises: the server depends on %s',
+    async name => {
+      await expect(externalKit(new Set(members)).use(name)).resolves.toBeTypeOf('object')
+    },
+  )
+
   test('are packages of the installation, never the server itself', () => {
     expect(members.every(name => name.startsWith('@omne-harness/'))).toBe(true)
     expect(members).not.toContain('@omne-harness/harness-server')

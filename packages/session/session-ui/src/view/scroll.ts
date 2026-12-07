@@ -82,19 +82,37 @@ export function isNearTop(geometry: ScrollGeometry): boolean {
 
 type Seen = { first: string | null; height: number; top: number }
 
-/** Asks for what lies further back while the reader is within a screen of the top; rows that arrive above keep the reader's place. */
+/** Asks for what lies further back when the reader moves up to within a screen of the top, or wheels
+ * up where the content cannot move; a render alone asks nothing. Rows above keep the reader's place. */
 export function useOlderAbove(
   scroller: RefObject<HTMLDivElement | null>,
   first: string | null,
   load: (() => void) | null,
 ): () => void {
   const seen = useRef<Seen | null>(null)
-  const check = useCallback(() => {
+  const lastTop = useRef<number | null>(null)
+  const ask = useCallback(() => {
+    const element = scroller.current
+    if (element === null) return
+    if (load !== null && element.clientHeight > 0 && isNearTop(element)) load()
+  }, [scroller, load])
+  const onScroll = useCallback(() => {
     const element = scroller.current
     if (element === null) return
     if (seen.current !== null) seen.current.top = element.scrollTop
-    if (load !== null && element.clientHeight > 0 && isNearTop(element)) load()
-  }, [scroller, load])
+    const before = lastTop.current
+    lastTop.current = element.scrollTop
+    if (before !== null && element.scrollTop < before) ask()
+  }, [ask])
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (element === null || load === null) return
+    const wheel = (event: WheelEvent) => {
+      if (event.deltaY < 0) ask()
+    }
+    element.addEventListener('wheel', wheel)
+    return () => element.removeEventListener('wheel', wheel)
+  }, [scroller, ask, load])
   useLayoutEffect(() => {
     const element = scroller.current
     if (element === null) return
@@ -105,8 +123,8 @@ export function useOlderAbove(
       first !== before.first &&
       element.scrollTop === before.top
     if (above) element.scrollTop = before.top + element.scrollHeight - before.height
+    if (lastTop.current === null) lastTop.current = element.scrollTop
     seen.current = { first, height: element.scrollHeight, top: element.scrollTop }
   })
-  useLayoutEffect(check)
-  return check
+  return onScroll
 }
