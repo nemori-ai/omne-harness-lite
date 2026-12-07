@@ -233,7 +233,7 @@
 
 | ID | 中文 | English | 一句话 |
 |---|---|---|---|
-| [UL-single-active-execution](terms/agent-runtime-loop.md#ul-single-active-execution--会话内单活跃--single-active-execution) | 会话内单活跃 | Single Active Execution | **一个会话同一时刻至多一个活跃 Run、一个活跃 agent runtime**（GPT-Live 时重裁） |
+| [UL-single-active-execution](terms/agent-runtime-loop.md#ul-single-active-execution--会话内单活跃--single-active-execution) | 会话内单活跃 | Single Active Execution | **一个会话同一时刻至多一个活跃 Run、一个活跃 agent runtime**；通话是这一轮里的一次模型调用，不带来第二个 |
 | [UL-session](terms/agent-runtime-loop.md#ul-session--会话--session) | 会话 | Session | 一段协作的耐久身份与归属边界，**不要求有人说过话**；冻结后不再开始新的运行 |
 | [UL-primary-session](terms/agent-runtime-loop.md#ul-primary-session--主会话--primary-session) | 主会话 | Primary Session | 不是任何会话之子会话的那个；**彼此生命周期独立** |
 | [UL-child-session](terms/agent-runtime-loop.md#ul-child-session--子会话--child-session) | 子会话 | Child Session | `delegate`/`spawn` 出的子 agent 所在的会话；**`spawn` 的从父会话分叉而来，`delegate` 的不带父的对话** |
@@ -533,6 +533,9 @@
 | [UL-sender-view](terms/interaction-and-dispatch.md#ul-sender-view--发送方所见--sender-view) | 发送方所见 | Sender View | 提交时随输入带上的识别结果；受理侧再认，不等就整条不受理 |
 | [UL-shell-action](terms/interaction-and-dispatch.md#ul-shell-action--外壳动作--shell-action) | 外壳动作 | Shell Action | 客户端动作表里按名字登记的一件事；键、面板、按钮只引用名字；裸写「动作」不作术语 |
 | [UL-key-binding](terms/interaction-and-dispatch.md#ul-key-binding--键位绑定--key-binding) | 键位绑定 | Key Binding | 「哪一层、哪个键、哪个外壳动作」；缺省随应用，改动跟账号 |
+| [UL-live-call](terms/interaction-and-dispatch.md#ul-live-call--通话--live-call) | 通话 | Live Call | 人和一个会话的 agent 用声音实时说话的一段，由一次 `live` 类型的模型调用承载，属于引起它的那一轮；**不是会话的一种模式** |
+| [UL-call-leg](terms/interaction-and-dispatch.md#ul-call-leg--接听--call-leg) | 接听 | Call Leg | 一台设备对一通通话的一次接入；只在运行期存在；它没了设备就收线，**通话的结局不由它定** |
+| [UL-live-delegation](terms/interaction-and-dispatch.md#ul-live-delegation--通话委托--live-delegation) | 通话委托 | Live Delegation | 通话中 `live` 类型的模型把一件事交给这个会话的 agent 去办的一次交出，带编号；**不是派发的 `delegate` 模式** |
 
 ## [记录与上下文](terms/record-and-context.md)
 
@@ -604,6 +607,7 @@
 
 | [UL-model-adaptation-binding](terms/capabilities-and-composition.md#ul-model-adaptation-binding--模型适配绑定--model-adaptation-binding) | 模型适配绑定 | Model Adaptation Binding | 调用所持有的精确适配版本与配置属性，更新不改变旧绑定 |
 | [UL-model-prefix-cache-policy](terms/capabilities-and-composition.md#ul-model-prefix-cache-policy--模型前缀缓存策略--model-prefix-cache-policy) | 模型前缀缓存策略 | Model Prefix Cache Policy | 绑定内的缓存配置属性，不代表真实缓存命中 |
+| [UL-live-call-opening-view](terms/record-and-context.md#ul-live-call-opening-view--通话开场视图--live-call-opening-view) | 通话开场视图 | Live Call Opening View | 接通一通通话时交给 `live` 类型的模型的那一份会话历史：从末尾往前取、只取文字、到型号上限为止，接通时固定；**不是那个模型自己的上下文** |
 
 返回[统一语言入口](README.md)
 

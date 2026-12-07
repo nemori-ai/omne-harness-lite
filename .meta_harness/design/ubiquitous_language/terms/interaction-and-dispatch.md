@@ -531,7 +531,7 @@
 > but it does not become an input.
 
 - **形态**：属性
-- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 15）
+- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 16）
 - **别混**：**它不是工具结果的交付。**交付是 Tool 把结果推给受理时冻结的消费位置，有没有这项资格都照推；
   这项资格只管结局能不能再进会话，成为一条输入
 - **注意 ①**：裸写「投递资格」只在讲后台结局的一段里作数；跨 topic 引用写正式名
@@ -550,7 +550,7 @@
 > of a call that was stopped by itself.
 
 - **形态**：变体（父：[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)）
-- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 15）
+- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 16）
 - **别混**：**它不是被留存的结局。**被留存的结局不成为输入，模型读不到；不叫醒的输入是输入，模型在下一次承接时读到
 - **注意**：一条输入叫不叫醒由它的[输入来源](#ul-input-source--输入来源--input-source)决定，在受理时定下，之后不改
 
@@ -572,7 +572,7 @@
 > permission; whether a submission to one session is allowed is checked at every intake.
 
 - **形态**：对象
-- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 15）
+- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 16）
 - **别混 ①**：不是[来源标记](record-and-context.md#ul-source-tag--来源标记--source-tag)。来源标记是一条输入身上记着的那个值；输入来源是登记的那份声明，标记的值取自它的名字
 - **别混 ②**：不是[通知来源](#ul-notification-source--通知来源--notification-source)。通知来源向通知登记，说的是谁在发事件；输入来源向会话登记，说的是谁在送输入
 - **注意**：身份是它的名字，`<领域>.<名字>`。同名的第二份登记失败，不覆盖
@@ -589,7 +589,7 @@
 > session is not it.
 
 - **形态**：视图
-- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 15）
+- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 16）
 - **别混**：不是提交的结局。结局答「这一次送，会话接下了没有」；去向答「接下之后它怎样了」
 
 
@@ -605,7 +605,7 @@
 > search was complete: when it could not finish, the answer says so and does not say there is none.
 
 - **形态**：过程
-- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 15）
+- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 16）
 - **别混**：不是搜会话。搜会话按标题找会话；搜历史按消息里的字找到具体的那句话
 
 
@@ -619,7 +619,7 @@
 > message is a hit is decided by the original text in the session log.
 
 - **形态**：视图
-- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 15）
+- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 16）
 - **别混**：不是会话日志。它不保存任何别处没有的事实
 
 
@@ -767,7 +767,7 @@
 - **出处**：[PF-016 §4 交付面](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-016-cli-tui-delivery-surface/design.md#交付面) ·
   [§5.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-016-cli-tui-delivery-surface/design.md#53-屏上的每一条都指得回日志里的一条) ·
   [§5.4](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-016-cli-tui-delivery-surface/design.md#54-人做的每一件事走的都是已有的路)（rev 13） ·
-  [桌面应用「产品需求描述」](../../product/desktop-application/design.md#产品需求描述)（rev 19）
+  [桌面应用「产品需求描述」](../../product/desktop-application/design.md#产品需求描述)（rev 20）
 - **⚠️ 别混**：**不是[会话据点](grounding-and-isolation.md#ul-session-base--会话据点--session-base)。**
   据点是这些会话事实**所在的那一处**，交付面**什么都不持有**；
   同一处据点上**可以同时开着好几处**在用它
@@ -919,7 +919,7 @@
 > at and what the agent changes are named by this name.
 
 - **形态**：位置
-- **出处**：[桌面应用：开发模式](../../product/desktop-application/design.md#开发模式)（rev 19）
+- **出处**：[桌面应用：开发模式](../../product/desktop-application/design.md#开发模式)（rev 20）
 - **别混**：不是[界面插入位置](#ul-ui-slot--界面插入位置--ui-slot)。界面插入位置是界面模块往里放东西的地方；界面部位是画出来、能被指认的东西。
 - **注意**：屏幕上的一处是它此刻的一个实例，没有名字，也没有跨时间的身份。一个没有声明名字的页面元素不是界面部位。
 
@@ -936,7 +936,7 @@
 > It has no effect: the page the person is looking at, the focus, the text in the input and the choices kept on the device do not change. With no client connected, the answer is that no client is there.
 
 - **形态**：过程
-- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)、[开发模式](../../product/desktop-application/design.md#开发模式)（rev 19）
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)、[开发模式](../../product/desktop-application/design.md#开发模式)（rev 20）
 - **别混**：不是执行环境的屏幕截取（那是服务端那台机器的屏幕）；「此刻」只看人用的那扇窗，不看整块屏幕；不是[界面开发模式](#ul-ui-developer-mode--界面开发模式--ui-developer-mode)里人的选取，也不在人的屏幕上标东西。
 
 ---
@@ -952,7 +952,7 @@
 > behaves as if the switch did not exist.
 
 - **形态**：状态
-- **出处**：[桌面应用：开发模式](../../product/desktop-application/design.md#开发模式)（rev 19）
+- **出处**：[桌面应用：开发模式](../../product/desktop-application/design.md#开发模式)（rev 20）
 - **别混**：不是应用的开发构建，也不是给开发者调试用的检查器。它是给使用者的。
 
 ---
@@ -967,7 +967,7 @@
 > kind it is, and what it draws. It does not change after the input is accepted.
 
 - **形态**：属性
-- **出处**：[桌面应用：开发模式](../../product/desktop-application/design.md#开发模式)（rev 19）
+- **出处**：[桌面应用：开发模式](../../product/desktop-application/design.md#开发模式)（rev 20）
 - **别混**：不是人写的字里的引用。它和人写的字分开，标题与搜索不含它。
 - **注意**：它是选中那一刻的记录。之后界面变了，它不变。还没随消息发出去的那一份只在交付面里，不是输入的一部分。
 
@@ -986,7 +986,7 @@
 > settings of an asset here, not in the Settings part.
 
 - **形态**：位置
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 19）
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 20）
 - **别混**：不是「设置」那一部分：设置只放不属于任何一份资产的设置项。
   不是[界面插入位置](#ul-ui-slot--界面插入位置--ui-slot)：它是资产的界面模块放进外壳「页面」这个位置里的一项。
 
@@ -1008,7 +1008,7 @@
 > one page.
 
 - **形态**：视图
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 19）
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 20）
 - **别混**：不是资产本身，也不存任何事实：页面上的每个值取自服务端此刻的答复。
   有没有这一页只说明这次部署装没装这一类的界面，不说明这个人许不许用这一类资产。
 - **注意**：它是放进资产页的[拓展点](architecture-core-and-extension.md#ul-extension-point--拓展点--extension-point)的一项[拓展贡献](architecture-core-and-extension.md#ul-extension-contribution--拓展贡献--extension-contribution)。
@@ -1058,7 +1058,7 @@
 > stands for and what it shows of the work stay the same.
 
 - **形态**：视图
-- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 19）
+- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 20）
 - **别混**：不是图标、头像或产品标志。不是 agent 本身：形只是 agent 在桌面应用里的样子，不带 agent 的任何事实。
   在桌面上的形不是另一个东西：它离开的座位空着，回去时还是坐那个座位。
 
@@ -1081,7 +1081,7 @@
 > the figure left shows nothing.
 
 - **形态**：位置
-- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形) · [「两面与翻面」](../../product/desktop-application/design.md#两面与翻面)（rev 19） ·
+- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形) · [「两面与翻面」](../../product/desktop-application/design.md#两面与翻面)（rev 20） ·
   [画布「应用的两面」](../../product/canvas/design.md#应用的两面)（rev 2）
 - **别混 ①**：不是[界面插入位置](#ul-ui-slot--界面插入位置--ui-slot)：插入位置里放的是界面模块的一项；座位上只坐形。
 - **别混 ②**：画布中间的座位不叫家。家只指正面侧栏左上角的那一个座位。
@@ -1102,7 +1102,7 @@
 > and has no result.
 
 - **形态**：位置
-- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 19）
+- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 20）
 - **别混**：不是[资产治理口](#ul-asset-governance-port--资产治理口--asset-governance-port)：那个口让宿主的事实与操作流向贡献方；形口让贡献方的数据流向外壳。
   报了一条不表示人看到了。
 - **注意**：它是[宿主交给贡献方的口](../../../../docs/architecture/cross-cutting-concepts.md#宿主交给贡献方的口)的一个，宿主是界面外壳。
@@ -1121,7 +1121,7 @@
 > Unresolved notifications and told notes do not count.
 
 - **形态**：视图
-- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 19）
+- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 20）
 - **别混**：不是通知的未了结条数：那个数不要人回答，界面上用中性的样子显示。
 
 ---
@@ -1139,7 +1139,7 @@
 > two sentences, light for a large block of content.
 
 - **形态**：视图
-- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 19）
+- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 20）
 - **别混**：应用自己的菜单、下拉、提示、确认与常驻在版面里的东西都不是墨框，它们用应用的平样式。
 
 ---
@@ -1161,7 +1161,7 @@
 > told note written does not mean that the person saw it, and closing the window removes it.
 
 - **形态**：视图
-- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 19）
+- **出处**：[桌面应用「Agent 在屏幕上的形」](../../product/desktop-application/design.md#agent-在屏幕上的形)（rev 20）
 - **别混**：不是[通知](#ul-notification--通知--notification)：通知在收件箱里有记录，告知笺只是一次提醒的样子。
 
 ---
@@ -1181,7 +1181,7 @@
 > page. Its default look is the ink motes, and a plugin can replace the look.
 
 - **形态**：视图
-- **出处**：[桌面应用「随身入口」](../../product/desktop-application/design.md#随身入口)（rev 19）
+- **出处**：[桌面应用「随身入口」](../../product/desktop-application/design.md#随身入口)（rev 20）
 - **别混**：不是 [Agent 形](#ul-agent-figure--agent-形--agent-figure)：形是 agent 本身，屏幕上只有一个；随身入口是人对 agent 说话的地方，不坐[形座位](#ul-figure-seat--形座位--figure-seat)，不写[待答数](#ul-awaiting-answer-count--待答数--awaiting-answer-count)。
 
 ---
@@ -1199,7 +1199,7 @@
 > While it is dragged, one dab stays.
 
 - **形态**：视图
-- **出处**：[桌面应用「随身入口」](../../product/desktop-application/design.md#随身入口)（rev 19）
+- **出处**：[桌面应用「随身入口」](../../product/desktop-application/design.md#随身入口)（rev 20）
 - **别混**：不是 [Agent 形](#ul-agent-figure--agent-形--agent-figure)：没有那一笔圆，不算进「屏幕上只有一个形」。不是活动标记：活动标记说某一处在加载，墨点说这里可以对 agent 说话。
 
 ---
@@ -1220,7 +1220,7 @@
 > returns to its seat.
 
 - **形态**：位置
-- **出处**：[桌面应用「把形拿出窗口」](../../product/desktop-application/design.md#把形拿出窗口)（rev 19）
+- **出处**：[桌面应用「把形拿出窗口」](../../product/desktop-application/design.md#把形拿出窗口)（rev 20）
 - **别混 ①**：不是[界面插入位置](#ul-ui-slot--界面插入位置--ui-slot)：界面模块不能往它里面放东西。皮肤与 plugin 改的样子到得了它，那是外壳把同一份样子交给了它。
 - **别混 ②**：不是[应用的面](#ul-application-face--应用的面--application-face)，也不是[画布](#ul-canvas--画布--canvas)。两面都在应用的窗口里。
 - **别混 ③**：不是截图时盖住屏幕的遮罩。遮罩只在人框选的那一会儿在，接走整块屏的指针。
@@ -1243,7 +1243,7 @@
 > of the widget. When a person closes the window, the widget still exists.
 
 - **形态**：对象
-- **出处**：[桌面应用「桌面小组件」](../../product/desktop-application/design.md#桌面小组件)（rev 19）
+- **出处**：[桌面应用「桌面小组件」](../../product/desktop-application/design.md#桌面小组件)（rev 20）
 - **别混 ①**：不是[桌面层](#ul-desk-layer--桌面层--desk-layer)：桌面层只画被拿出窗口的形，界面模块与 plugin 放不进东西；小组件是 plugin 放的。
 - **别混 ②**：不是 macOS 系统的小组件中心里的小组件：那些由系统画，不运行应用的代码。
 
@@ -1268,7 +1268,7 @@
 > stays in front.
 
 - **形态**：视图
-- **出处**：[桌面应用「随身入口」](../../product/desktop-application/design.md#随身入口)（rev 19）
+- **出处**：[桌面应用「随身入口」](../../product/desktop-application/design.md#随身入口)（rev 20）
 - **别混 ①**：不是[告知笺](#ul-told-note--告知笺--told-note)。告知笺是界面告诉人一件事；说话笺是人对 agent 说话。
 - **别混 ②**：不是随身入口。随身入口是窗口里人按的那一处，一直在窗口里；说话笺是写出来的那张笺。在桌面上，笺由形写出，不由随身入口写出。
 
@@ -1287,7 +1287,7 @@
 > next to it gives the application name and the window title.
 
 - **形态**：视图
-- **出处**：[桌面应用「把形拿出窗口」](../../product/desktop-application/design.md#把形拿出窗口)（rev 19）
+- **出处**：[桌面应用「把形拿出窗口」](../../product/desktop-application/design.md#把形拿出窗口)（rev 20）
 - **别混 ①**：不是[界面选择](#ul-ui-selection--界面选择--ui-selection)。界面选择选的是应用自己界面上的部位；观测框围的是别的应用的窗口。
 - **别混 ②**：不是 agent 自己看屏幕。读是人松手的那一下做的，图由人发给自己的会话。
 
@@ -1304,7 +1304,7 @@
 > that the person chose is a look-and-feel preference.
 
 - **形态**：属性
-- **出处**：[桌面应用「观感」](../../product/desktop-application/design.md#观感)（rev 19）
+- **出处**：[桌面应用「观感」](../../product/desktop-application/design.md#观感)（rev 20）
 - **别混**：不是窗口或浏览器的缩放：那会把整页当一张图放大，形与版式的规则都不再成立。
 
 ---
@@ -1325,7 +1325,7 @@
 > the front face. Before sign-in there is no face, only the sign-in gate.
 
 - **形态**：位置
-- **出处**：[桌面应用「产品需求描述」](../../product/desktop-application/design.md#产品需求描述) · [「两面与翻面」](../../product/desktop-application/design.md#两面与翻面)（rev 19） ·
+- **出处**：[桌面应用「产品需求描述」](../../product/desktop-application/design.md#产品需求描述) · [「两面与翻面」](../../product/desktop-application/design.md#两面与翻面)（rev 20） ·
   [画布「应用的两面」](../../product/canvas/design.md#应用的两面)（rev 2）
 - **别混 ①**：不是[交付面](#ul-delivery-surface--交付面--delivery-surface)。交付面是桌面应用、命令行应用这一类东西本身；应用的面是桌面应用窗口里的一面。
 - **别混 ②**：不是[共用界面件](../../../../packages/frontend/SPEC.md#纸的面)里的「纸面」。纸面是一张可以平移、缩放的纸，画布用它画出反面上的那张纸。
@@ -1718,5 +1718,48 @@
 - **注意**：不是某个租户的设置；它是账号的偏好，切换租户不变
 
 ---
+
+## 通话
+
+### UL-live-call · 通话 · Live Call
+
+> **中**：**人和一个会话的 agent 用声音实时说话的一段**：从接通到收场，两边可以同时说。
+> 它由一次 `live` 类型的模型调用承载，属于引起它的那一轮；同一个会话同一时刻至多一通。
+>
+> **EN**: **A stretch in which a person and the agent of one session talk by voice in real
+> time**, from connection to its end; both sides may speak at once. One model call of kind
+> `live` carries it, and it belongs to the run that opened it. A session has at most one at a time.
+
+- **形态**：对象
+- **出处**：[通话：在任何会话里通话](../../product/live/design.md#在任何会话里通话) · [通话里办事](../../product/live/design.md#通话里办事)（rev 1）
+- **别混**：**不是会话的一种模式**。会话没有「通话模式」：通话只是其中一轮在做的事，打完电话接着打字的还是同一个会话。
+  也不是[一次模型调用](execution-and-outcome.md#ul-model-call--一次模型调用--model-call)的一份回复：它进行中两边一直在送内容，没有「完整的一份回复」。
+- **注意**：通话的声音不保存；留在会话里的是说过的话的文字。
+
+### UL-call-leg · 接听 · Call Leg
+
+> **中**：**一台设备对一通[通话](#ul-live-call--通话--live-call)的一次接入**：从人在这台设备上按下通话，到这台设备收线。
+> 它只在运行期存在，不留耐久记录；它没了，这台设备就收线，通话的结局不由它定。
+>
+> **EN**: **One attachment of one device to one live call**, from the moment a person presses
+> call on that device until the device hangs up. It exists at run time only and leaves no
+> durable record. When it is gone the device hangs up; it does not decide how the call ended.
+
+- **形态**：对象
+- **出处**：[通话：接听](../../product/live/design.md#接听)（rev 1）
+- **别混**：**不是通话本身**。通话怎样收场、花了多少，是那次模型调用的事实；接听只说「哪台设备的麦克风接着它」。
+
+### UL-live-delegation · 通话委托 · Live Delegation
+
+> **中**：**通话中，`live` 类型的模型把一件它自己办不了的事交给这个会话的 agent 去办的一次交出**。
+> 每一件有自己的编号；agent 的答复点名这个编号交回通话。
+>
+> **EN**: **One handing-over, during a live call, of a piece of work that the `live` model
+> cannot do itself to the agent of the session.** Each has its own identifier, and the
+> agent's answer goes back into the call under that identifier.
+
+- **形态**：对象
+- **出处**：[通话：通话里办事](../../product/live/design.md#通话里办事)（rev 1）
+- **别混**：**不是 [agent 派发](#ul-agent-dispatch--agent-派发--agent-dispatch)的 `delegate` 模式**。派发把事交给另一个会话的 agent；通话委托不建会话，办事的就是这个会话自己的 agent。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
