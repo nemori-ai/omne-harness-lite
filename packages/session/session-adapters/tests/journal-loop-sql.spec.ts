@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { LOOP_ADOPTION, ok, operation } from './fixtures/common-journal.ts'
 import { handed, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
@@ -116,6 +117,38 @@ describe('a loop execution on SQL storage', () => {
     expect(status.output.emittedThrough).not.toBeNull()
   })
 
+  it('reads back what a call of the loop left for a person through a later generation, what it was asked and how it ended (C311)', async () => {
+    const { s, authority } = await opened('loop-sql-recorded')
+    const at = { ...s.access, execution: s.execution }
+    const before = ok(await s.view.loopJournal.loadLoop(at))
+    const { batch } = ok(await s.view.journal.inputs({ ...at, watermark: before.inputWatermark }))
+    const event = {
+      kind: 'call-recorded',
+      call: 1,
+      node: 'fan/read',
+      request: { name: 'read_file', arguments: { path: 'NOTES.md' } },
+      answer: { kind: 'inline', value: { text: 'z'.repeat(4500) } },
+    } as const
+    ok(
+      await s.view.loopJournal.appendLoop({
+        ...at,
+        operation: operation('take'),
+        authority,
+        expected: before.revision,
+        append: [
+          { kind: 'taken', call: 1, batch: batch.id },
+          { kind: 'fed', call: 1, answer: { kind: 'inline', value: null } },
+        ],
+        events: [{ kind: 'input-taken', batch }, event],
+        effects: [],
+        caller: { kind: 'none' },
+      }),
+    )
+    const page = ok(await s.fresh().journal.output.read({ ...at, after: null, limit: 10 }))
+    if (page.kind !== 'page') throw new Error('the events are unavailable')
+    expect(page.events.map(each => each.body)).toContainEqual(event)
+  })
+
   it('opens only with an adoption the record can keep, and a refused open leaves no execution', async () => {
     const s = await sqlScene('loop-sql-adoption', { storage: 'real' })
     scenes.push(s)
@@ -162,7 +195,7 @@ describe('a loop execution on SQL storage', () => {
       append: [
         { kind: 'issued', call: 1, target: { kind: 'finish', outcome } },
         { kind: 'agent-pass', call: 1, point: 'after_terminal', action: null, chain: ['witness'] },
-        { kind: 'finished', outcome },
+        { kind: 'finished', standing: NO_STANDING, outcome },
       ],
     }
     ok(await s.view.loopJournal.appendLoop(end))

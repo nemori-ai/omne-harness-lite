@@ -1,5 +1,8 @@
 import type { LoopPointDeclaration } from './loop-definition.ts'
-import type { LoopData } from './loop-record.ts'
+import type { LoopData, LoopFinalStanding } from './loop-record.ts'
+
+/** The standing of a finished entry a test writes by hand: nothing walked. */
+export const NO_STANDING: LoopFinalStanding = Object.freeze({ exits: [], shares: [], stopped: [] })
 
 /** The point a graph of a test hands what a node answered to: nothing may act there, the record keeps the object. */
 export const HEARD_POINT: LoopPointDeclaration = Object.freeze({

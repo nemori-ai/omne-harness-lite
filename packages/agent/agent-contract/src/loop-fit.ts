@@ -3,7 +3,7 @@ import type { AgentDefinition } from './definition.ts'
 import type { LoopNodeCatalog, LoopNodeUse } from './loop-catalog.ts'
 import { parseLoopGraph } from './loop-check.ts'
 import { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts'
-import { loopCalls, type LoopCallNode, type LoopGraph } from './loop-graph.ts'
+import { loopCalls, type LoopCallNode, type LoopGraph, type LoopRegion } from './loop-graph.ts'
 import type { LoopData } from './loop-record.ts'
 
 export type LoopNeeds = Readonly<{
@@ -100,15 +100,25 @@ export function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding):
 
 const NOTHING: LoopNeeds = { tools: [], definitions: [], modelKinds: [], workflows: [] }
 
+const DISPATCHING: ReadonlySet<string> = new Set(['agent', 'workflow'])
+
+export function loopGraphDispatches(graph: LoopRegion): boolean {
+  return Object.values(graph.nodes).some(
+    node =>
+      (node.kind === 'call' && DISPATCHING.has(node.entry)) ||
+      (node.kind === 'map' && loopGraphDispatches(node.body)),
+  )
+}
+
 /** What the graph of a loop definition asks for. A graph that does not pass the check asks for nothing and is still held to the scope: refusing it is the decider's. */
 export function loopGraphNeeds(graph: LoopData, catalog: LoopNodeCatalog): LoopNeeds {
   const parsed = parseLoopGraph(graph, catalog)
   return 'ok' in parsed ? loopNeeds(parsed.ok, catalog) : NOTHING
 }
 
-export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds'>
+export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds' | 'workflows'>
 
-export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds'>
+export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds' | 'workflows'>
 
 export const withLoopFacts = (standing: LoopStanding, facts: LoopFacts): LoopStanding => ({
   ...standing,

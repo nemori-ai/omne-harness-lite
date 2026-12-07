@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest'
-import { reportMisfit, reportShapeDefect } from '@omne-harness/dispatch-contract'
+import {
+  inputMisfit,
+  inputShapeDefect,
+  reportMisfit,
+  reportShapeDefect,
+} from '@omne-harness/dispatch-contract'
 
 const SHAPE = {
   type: 'object',
@@ -22,4 +27,14 @@ it('a report is held to its shape as JSON text', () => {
     'the report does not fit its schema: the value/city is not text',
   )
   expect(reportMisfit(SHAPE, 'Paris')).toBe('the report is not JSON')
+})
+
+it('the input of a workflow definition is held to the shape the definition declares, in its own words (C309)', () => {
+  expect(inputShapeDefect(SHAPE)).toBeNull()
+  expect(inputShapeDefect({ type: 'string' })).toBe('the input shape is not of type object')
+  expect(inputMisfit(SHAPE, '{"city": "Paris"}')).toBeNull()
+  expect(inputMisfit(SHAPE, '{"city": 1}')).toBe(
+    'the input does not fit its schema: the value/city is not text',
+  )
+  expect(inputMisfit(SHAPE, 'Paris')).toBe('the input is not JSON')
 })

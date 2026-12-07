@@ -54,6 +54,9 @@ export type DriverPolicy = Readonly<{ stepsPerRun: number; retryDelayMs: number 
 
 const MAX_RETRY_DELAY_MS = 60_000
 
+// A full quota is no answer about this call: the resume segment asks again under a new preparation once the drive runs it later.
+const CAPACITY: ReadonlySet<string> = new Set(['quotaExceeded', 'globalCapacityExceeded'])
+
 export function laterRunDelayMs(retryDelayMs: number, level: number): number {
   const cap = Math.max(retryDelayMs, MAX_RETRY_DELAY_MS)
   return Math.min(retryDelayMs * 2 ** Math.min(level, 32), cap)
@@ -115,6 +118,17 @@ function retryable(failure: ToolFailure): boolean {
 
 function blocked(diagnostic: string): DriverStop {
   return { kind: 'blocked', diagnostic }
+}
+
+async function resumeRejected(
+  { reason }: Readonly<{ reason: string }>,
+  replan: () => Promise<StepResult>,
+): Promise<StepResult> {
+  if (!CAPACITY.has(reason))
+    return blocked(`the environment of the resume segment was rejected: ${reason}`)
+  const planned = await replan()
+  if (planned.kind === 'failed') return planned
+  return blocked(`the resume segment waits for execution capacity: ${reason}`)
 }
 
 function transient(failure: ToolFailure): boolean {
@@ -486,7 +500,7 @@ export function createToolDriver<P, B extends ContentBlock, E>(
       }
       case 'rejected':
         if (task.preparation.purpose === 'resume')
-          return blocked(`the environment of the resume segment was rejected: ${prepared.reason}`)
+          return resumeRejected(prepared, () => replanResume(step, recovery, task.preparation))
         return excludeAndReject(step, recovery, `environment: ${prepared.reason}`)
       case 'excluded':
         return blocked(

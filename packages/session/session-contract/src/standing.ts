@@ -4,7 +4,14 @@ import { judgeForkPoint, type ForkFacts } from './fork.ts'
 import type { SessionId, SessionOperationId } from './identity.ts'
 import type { Decision, EncodedEntry } from './judgments.ts'
 import { digestOf } from './operations.ts'
-import type { Attendance, Relation, SessionCreation, SessionTree, WorkSnapshot } from './values.ts'
+import type {
+  Attendance,
+  ClosingDisposition,
+  Relation,
+  SessionCreation,
+  SessionTree,
+  WorkSnapshot,
+} from './values.ts'
 
 /** The deepest layer a session can stand at: a main session is layer 0, and no session has a child below this one. */
 export const MAX_SESSION_DEPTH = 3
@@ -30,6 +37,9 @@ export function standingOf(
     tree: snapshot.tree ?? { root: snapshot.session, depth: 0 },
   }
 }
+
+export const closingOf = (snapshot: Pick<WorkSnapshot, 'creation'>): ClosingDisposition =>
+  snapshot.creation.closing ?? 'custody'
 
 export function relatedOf(snapshot: WorkSnapshot): RelatedSession {
   return {

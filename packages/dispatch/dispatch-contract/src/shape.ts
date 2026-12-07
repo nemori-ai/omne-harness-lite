@@ -17,5 +17,18 @@ export function reportMisfit(shape: unknown, text: string): string | null {
   return 'failure' in value ? value.failure : null
 }
 
+const INPUT = { schema: 'the input shape', text: 'the input' } as const
+
+export function inputShapeDefect(shape: unknown): string | null {
+  const read = readShape(shape, INPUT)
+  return 'failure' in read ? read.failure : null
+}
+
+export function inputMisfit(shape: unknown, text: string): string | null {
+  const read = readShape(shape, INPUT)
+  const value = 'ok' in read ? valueUnder(read.ok, text, INPUT) : read
+  return 'failure' in value ? value.failure : null
+}
+
 export const reportShapeSchema = z.record(z.string(), z.json())
 export type ReportShape = z.infer<typeof reportShapeSchema>

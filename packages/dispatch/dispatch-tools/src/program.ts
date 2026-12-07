@@ -63,6 +63,7 @@ const DOCUMENTS = {
       report: object,
       failure: object,
       stop: object,
+      interrupted: object,
       delivery: stringOrNull,
       expectation: stringOrNull,
     },

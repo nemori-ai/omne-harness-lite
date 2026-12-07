@@ -8,12 +8,17 @@ import type {
   DurableEvidence,
   LoopData,
   LoopRecordEntry,
+  PendingCall,
 } from '@omne-harness/agent-contract'
 import { HEARD_POINT } from '@omne-harness/agent-contract/testing'
 import { testEvidence } from '@omne-harness/agent/testing'
 import { succeed } from '@omne-harness/operation-result'
 import { waitingCalls } from '@omne-harness/session-contract'
-import { agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
+import {
+  agentExecutionRecoveryKey,
+  agentJournalKey,
+  agentLoopJournalKey,
+} from '@omne-harness/agent-cordis-contract/cordis'
 import { operationId } from '@omne-harness/session-contract/testing'
 import {
   decodeToolCallId,
@@ -24,6 +29,7 @@ import {
   type ToolInvocationRef,
   type ToolState,
 } from '@omne-harness/tool-contract'
+import { decodeToolDeliveryId, decodeToolResultVersion } from '@omne-harness/tool-contract/provider'
 import { intakeAccess, ok, TENANT } from './world.ts'
 import {
   evidenceOf,
@@ -280,8 +286,13 @@ export function toolReferenceAt(index: number): ToolInvocationRef {
 }
 
 /** Tool takes every control it is told and confirms it; `told` keeps the call and the intent of each. */
-export function toolTakesControls(w: W2World, told: { reference: string; intent: string }[]): void {
+export function toolTakesControls(
+  w: W2World,
+  told: { reference: string; intent: string }[],
+  seen?: (intent: unknown, reference: string) => void,
+): void {
   w.tools.commands.control.always(async input => {
+    seen?.(input.intent, input.reference)
     told.push({ reference: input.reference, intent: input.intent.kind })
     const parts = ok(resolveToolInvocationRef(input.reference, TENANT))
     const operation = ok(decodeToolOperationId(`top_w2_control_${told.length}`))
@@ -359,4 +370,76 @@ export function twoCallsOut() {
     ...(index < 2 ? { hold: gates[index]!.promise } : {}),
   })
   return { loop: TWO_CALLS, tool, open: () => gates.forEach(gate => gate.resolve()) }
+}
+
+export async function instanceOf(w: W2World, execution: AgentExecutionId) {
+  const recovery = w.ctx.get(agentExecutionRecoveryKey)
+  if (recovery === undefined) throw new Error('no execution recovery is assembled')
+  const status = await recovery.status({ ...w.agentAccess, execution })
+  const attachment = 'ok' in status ? status.ok.executionAttachment : null
+  if (attachment === null) throw new Error('the execution has no attachment')
+  return attachment.instance
+}
+
+export async function nextAfter(
+  worlds: W2World[],
+  first: W2World,
+  open: (gone: string) => Promise<W2World>,
+) {
+  const execution = await first.execution()
+  const gone = await instanceOf(first, execution)
+  worlds.splice(worlds.indexOf(first), 1)
+  await first.close()
+  const next = await open(gone)
+  const journal = next.ctx.get(agentJournalKey)
+  if (journal === undefined) throw new Error('no journal is assembled')
+  const attached = { count: 0 }
+  const attach = journal.attach.bind(journal)
+  Object.assign(journal, {
+    attach: (input: Parameters<typeof attach>[0]) => {
+      attached.count += 1
+      return attach(input)
+    },
+  })
+  return { next, execution, attached }
+}
+
+/** The loop record of `execution` as `w` reads it now. */
+export async function recordOf(w: W2World, execution: AgentExecutionId) {
+  const read = await loopJournal(w).loadLoop({ ...w.agentAccess, execution })
+  if ('failure' in read) throw new Error(`the record is not readable: ${read.failure.kind}`)
+  return read.ok
+}
+
+export type AssociatedToolCall = Extract<PendingCall, { kind: 'tool'; association: 'associated' }>
+
+/** Tool takes back a call another process started and settles it: its result goes the usual way (Tool SPEC 活体、失联与收场). */
+export function settleLostCall(w: W2World, pending: AssociatedToolCall, name: string) {
+  return w.toolReceiver.push({
+    access: w.agentAccess,
+    delivery: {
+      kind: 'result',
+      key: {
+        kind: 'result',
+        producer: 'tool',
+        reference: pending.reference,
+        result: ok(decodeToolResultVersion(`result-before-${name}`)),
+      },
+      consumer: pending.position,
+      delivery: ok(decodeToolDeliveryId(`delivery-before-${name}`)),
+      relation: 'original',
+      terminal: { kind: 'completed' },
+      actualTerminal: null,
+      effect: { kind: 'not-occurred', evidence: evidenceOf(`w2/tool/effect/${name}`) },
+      source: evidenceOf(`w2/tool/result/${name}`),
+      value: {
+        content: [replyText('read', 'read')],
+        data: { kind: 'none' },
+        original: { kind: 'none' },
+        attachments: [],
+      },
+      account: null,
+    },
+    signal: new AbortController().signal,
+  })
 }

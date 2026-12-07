@@ -26,12 +26,16 @@ export function identity(domain: DomainRef, operationId: string): SqlIdentity {
 export function scopeRef(domain: DomainRef): string | null {
   return domain.scope.kind === 'tenant' ? domain.scope.tenant : null
 }
+// How deep a record may nest is the storage's to say (maxJsonDepth); this bound only keeps the walk off a runaway
+// nesting. A body kept as a tree takes three levels per level of its JSON, so a smaller bound refuses bodies a category allows.
+const MAX_NESTING = 256
+
 export function withinBudget(value: unknown): boolean {
   const active = new Set<object>()
   let nodes = 0,
     bytes = 0
   function visit(item: unknown, depth: number): boolean {
-    if (++nodes > 50000 || depth > 32) return false
+    if (++nodes > 50000 || depth > MAX_NESTING) return false
     if (typeof item === 'string') {
       bytes += Buffer.byteLength(item)
       return bytes <= 1024 * 1024

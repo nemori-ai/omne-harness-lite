@@ -19,6 +19,7 @@ export type LoopFailure = Readonly<{ diagnostic: string; at: string; cause: Dura
         kind: 'node-failed'
         category: 'exception' | 'invariant' | 'rejected'
         failureKind: Failure['kind']
+        node?: string
       }>
     | Readonly<{ kind: 'extension-stop' }>
     | Readonly<{ kind: 'guard'; limit: 'calls' | 'transitions' }>

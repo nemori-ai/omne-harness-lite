@@ -39,7 +39,7 @@ export function createOutcomes(env: Environment): Pick<Dispatching, 'withdraw' |
       if (known.kind !== 'read') return UNAVAILABLE
       if (known.value === null) return { kind: 'refused', reason: 'no-such-dispatch' }
       if (known.value.dispatcher !== ctx.session) return DENIED
-      const event: DispatchEvent = { kind: 'withdraw' }
+      const event: DispatchEvent = { kind: 'withdraw', by: 'dispatcher' }
       const answer = await store.apply(ctx.tenant, { of: { id }, event, at: clock.now() })
       return applied(env, ctx.tenant, answer, 'no-such-dispatch')
     },

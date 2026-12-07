@@ -19,7 +19,12 @@ function holding(version: string) {
       asked.push({ name: input.name, version: input.version })
       return succeed(held(version))
     },
-    facts: async () => succeed({ definitions: { kind: 'any' }, modelKinds: { kind: 'any' } }),
+    facts: async () =>
+      succeed({
+        definitions: { kind: 'any' },
+        modelKinds: { kind: 'any' },
+        workflows: { kind: 'any' },
+      }),
   }
   return { asked, definitions }
 }

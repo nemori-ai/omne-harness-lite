@@ -35,6 +35,21 @@ export function decimal(value: unknown, field: string): bigint {
     invalidAt(field, 'expected canonical nonnegative decimal')
   return BigInt(value)
 }
+const text = (value: unknown): boolean => typeof value === 'string' && value.trim() !== ''
+
+export function callRecordFields(record: Readonly<Record<string, unknown>>): void {
+  const { call, outcome } = record
+  if (!Number.isSafeInteger(call) || (call as number) < 1)
+    invalidAt('recorded.call', 'not a call number')
+  if (!text(record['node'])) invalidAt('recorded.node', 'not text')
+  if (!text(record['request'])) invalidAt('recorded.request', 'not text')
+  if (typeof outcome !== 'object' || outcome === null)
+    invalidAt('recorded.outcome', 'not an object')
+  const end = outcome as Record<string, unknown>
+  if (!text(end['kind'])) invalidAt('recorded.outcome.kind', 'not text')
+  if (!text(end['answer'])) invalidAt('recorded.outcome.answer', 'not text')
+}
+
 export function evidenceFields(value: unknown, field: string): void {
   if (typeof value !== 'object' || value === null || Array.isArray(value))
     invalidAt(field, 'expected evidence')

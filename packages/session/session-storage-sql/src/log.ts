@@ -39,7 +39,7 @@ export async function commitLog<P>(
     domain.ok,
     observation.session,
     { operation: observation.operation, digest: digestSessionLog(observation) },
-    await withCommitTime(context, facts),
+    [await withCommitTime(context, facts)],
     recalled,
   )
   return settled as Outcome<SessionLogReceipt, SessionFailure>

@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import { setImmediate as nextTurn } from 'node:timers/promises'
 import { setFlagsFromString } from 'node:v8'
@@ -71,7 +72,11 @@ describe('the end of a loop record on the production session-log Journal', () =>
           const cold = s.fresh()
           const after = ok(await cold.loopJournal.loadLoop({ ...s.access, execution: s.execution }))
           expect(after.state).toMatchObject({ kind: 'ended', conclusion: { kind: 'fail' } })
-          expect(after.entries.at(-1)).toEqual({ kind: 'finished', outcome: failed })
+          expect(after.entries.at(-1)).toEqual({
+            kind: 'finished',
+            standing: NO_STANDING,
+            outcome: failed,
+          })
           expect(after.inputWatermark).toEqual(before.inputWatermark)
           expect(ok(await cold.journal.inputs(inputRead))).toEqual(original)
           const events = ok(

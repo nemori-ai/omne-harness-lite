@@ -51,6 +51,7 @@ function world(options: World = {}) {
 const EVERYTHING: LoopAsks = {
   definitions: ['helper', 'ghost'],
   modelKinds: ['llm', 'generation', 'decisions'],
+  workflows: [],
 }
 
 describe('what the moment gives of what a loop asks (AG-53)', () => {
@@ -59,6 +60,7 @@ describe('what the moment gives of what a loop asks (AG-53)', () => {
     expect(await loopFactsOf(ctx, ASKER, EVERYTHING)).toEqual({
       definitions: { kind: 'listed', names: ['helper'] },
       modelKinds: { kind: 'listed', kinds: ['llm'] },
+      workflows: { kind: 'listed', names: [] },
     })
     expect(reads[0]).toEqual(['visibleTo', TENANT, undefined])
     expect(reads.slice(1)).toMatchObject(
@@ -71,11 +73,18 @@ describe('what the moment gives of what a loop asks (AG-53)', () => {
 
   it('reads nothing for what is not asked', async () => {
     const { ctx, reads } = world()
-    expect(await loopFactsOf(ctx, ASKER, { definitions: [], modelKinds: [] })).toEqual({
+    const nothing = { definitions: [], modelKinds: [], workflows: [] }
+    expect(await loopFactsOf(ctx, ASKER, nothing)).toEqual({
       definitions: { kind: 'listed', names: [] },
       modelKinds: { kind: 'listed', kinds: [] },
+      workflows: { kind: 'listed', names: [] },
     })
     expect(reads).toEqual([])
+  })
+
+  it('cannot be read while the workflow definitions a loop names cannot: the assets of the tenant are not there', async () => {
+    const asks = { definitions: [], modelKinds: [], workflows: ['triage'] }
+    expect(await loopFactsOf(world().ctx, ASKER, asks)).toBeUndefined()
   })
 
   it.each([
@@ -90,7 +99,8 @@ describe('what the moment gives of what a loop asks (AG-53)', () => {
 
   it('for an access that is not a session’s work, reads the definitions without a turn', async () => {
     const { ctx, reads } = world()
-    const given = await loopFactsFor(ctx)(ASKER)({ definitions: ['coder'], modelKinds: [] })
+    const asks = { definitions: ['coder'], modelKinds: [], workflows: [] }
+    const given = await loopFactsFor(ctx)(ASKER)(asks)
     expect(given?.definitions).toEqual({ kind: 'listed', names: ['coder'] })
     expect(reads).toEqual([['visibleTo', TENANT, undefined]])
   })

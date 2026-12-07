@@ -16,7 +16,7 @@ import {
 } from '@omne-harness/agent-contract'
 import { agentAdoptionsKey } from '@omne-harness/agent-cordis-contract/cordis'
 import type { LoopSelections, LoopTargetCheck, LoopTargets } from '@omne-harness/session-access'
-import { loopSelection } from '@omne-harness/session-contract'
+import { loopSelection, loopSelectionText } from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { LOOP_CATEGORY, type LoopLayers, oneLoop } from '../agent-loops/catalog.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
@@ -102,7 +102,7 @@ export function loopSelections(ctx: Context): LoopSelections {
       const { definition, revision } = work.ok
       return {
         kind: 'read',
-        loop: loopSelection(work.ok),
+        loop: loopSelectionText(loopSelection(work.ok)),
         revision: String(revision),
         definition: definition.adopted,
       }

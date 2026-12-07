@@ -13,7 +13,7 @@ import {
   type ReceivedEntry,
   type ToolReceptionTargets,
 } from '@omne-harness/agent-contract'
-import { sampleReceivedModelResult } from '@omne-harness/agent-contract/testing'
+import { sampleReceivedModelResult, NO_STANDING } from '@omne-harness/agent-contract/testing'
 import {
   agentModelReceptionTargetsKey,
   agentReceivedCommitsKey,
@@ -120,7 +120,12 @@ function terminalEnd(s: SqlScene): unknown {
   return (JSON.parse(text) as { body: { end: unknown } }).body.end
 }
 
+// The end Session keeps: the failure as the record ended with it, and the standing the loop ended on.
 function endOfLoop(failure: LoopFailure): unknown {
+  return { ...(endFailureOf(failure) as object), standing: NO_STANDING }
+}
+
+function endFailureOf(failure: LoopFailure): unknown {
   const conclusion = 'fail'
   if (failure.kind === 'no-reply')
     return {
@@ -522,6 +527,7 @@ describe('the Session acknowledges an execution once it has received all of it',
       const read = () => journal.loopJournal.loadLoop({ ...s.access, execution: s.execution })
       expect(ok(await read()).entries.at(-1)).toEqual({
         kind: 'finished',
+        standing: NO_STANDING,
         outcome: { kind: 'fail', failure: written },
       })
       await f.interpret()

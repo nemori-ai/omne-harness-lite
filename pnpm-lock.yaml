@@ -3685,6 +3685,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
+      '@omne-harness/assets':
+        specifier: workspace:*
+        version: link:../../assets/assets
       '@omne-harness/dispatch-contract':
         specifier: workspace:*
         version: link:../dispatch-contract
@@ -3819,6 +3822,9 @@ importers:
 
   packages/dispatch/dispatch-tools:
     dependencies:
+      '@omne-harness/agent-contract':
+        specifier: workspace:*
+        version: link:../../agent/agent-contract
       '@omne-harness/dispatch-contract':
         specifier: workspace:*
         version: link:../dispatch-contract
@@ -9145,6 +9151,9 @@ importers:
       '@typescript/typescript6':
         specifier: 'catalog:'
         version: 6.0.2
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

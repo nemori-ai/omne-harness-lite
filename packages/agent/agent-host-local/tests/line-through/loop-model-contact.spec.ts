@@ -168,7 +168,7 @@ describe('a main model call the Model answers lost (Agent SPEC 118–121)', () =
     const { w, landed } = await lostThenLate('model-lost-late')
     await w.until(() => landed.some(entry => entry.kind === 'finished'), 20_000)
     expect(landed.filter(entry => entry.kind === 'finished')).toEqual([
-      { kind: 'finished', outcome: { kind: 'complete' } },
+      { kind: 'finished', outcome: { kind: 'complete' }, standing: expect.any(Object) },
     ])
     expect(voided(landed)).toEqual([expect.objectContaining({ cause: 'lost' })])
     expect(w.modelCalls).toHaveLength(2)

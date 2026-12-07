@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import type {
   Failure,
@@ -6,7 +7,12 @@ import type {
   LoopRecordRead,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { LoopDrive, type DriveFor, type LoopEngineDependencies } from '../src/engine/drive.ts'
+import {
+  LoopDrive,
+  drivenLoop,
+  type DriveFor,
+  type LoopEngineDependencies,
+} from '../src/engine/drive.ts'
 import { createAgentMeasurer } from '../src/measure.ts'
 import { OFFICIAL_LOOP } from '../src/official-loop/index.ts'
 import { evidence, execution, operation } from './journal-support.ts'
@@ -22,12 +28,16 @@ const FAILURE: LoopFailure = {
 }
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'script', version: 'v1', attendance: 'attended' },
+  adoption: { name: 'script', version: 'v1', attendance: 'attended', closing: 'custody' },
 }
-const FAILED: LoopRecordEntry = { kind: 'finished', outcome: { kind: 'fail', failure: FAILURE } }
+const FAILED: LoopRecordEntry = {
+  kind: 'finished',
+  standing: NO_STANDING,
+  outcome: { kind: 'fail', failure: FAILURE },
+}
 const CANCELLED: readonly LoopRecordEntry[] = [
   { kind: 'cancelled', control: operation('cancel-1') },
-  { kind: 'finished', outcome: { kind: 'cancelled' } },
+  { kind: 'finished', standing: NO_STANDING, outcome: { kind: 'cancelled' } },
 ]
 const DOWN = { kind: 'unavailable', owner: 'agentConditions', diagnostic: 'down' } as const
 
@@ -46,7 +56,7 @@ function driveOn(entries: readonly LoopRecordEntry[], commits: Outcome<unknown, 
     access: alice,
     execution: execution(),
     delaysMs: [1_000],
-    loop: OFFICIAL_LOOP.definition,
+    loop: drivenLoop(OFFICIAL_LOOP.definition),
     transitionLimit: 100,
     nested: () => [],
     measurer: createAgentMeasurer(undefined),

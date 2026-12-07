@@ -27,6 +27,7 @@ import type {
   InitializationGuardResult,
   InitializationState,
 } from './initialization-schema.ts'
+import { recordedInput } from './initialization-schema.ts'
 
 class InitializationRefusal extends Error {
   readonly failure: SessionFailure
@@ -273,7 +274,7 @@ export function decideInitializationCreate(
     const { candidate: _candidate, ...adoption } = facts.initialAdoption
     const created: Extract<SessionEntry, { kind: 'session.created' }> = {
       kind: 'session.created',
-      ...command.input,
+      ...recordedInput(command.input),
       ...(tree === null ? {} : { tree }),
       initializationProtocol: 1,
       initialAdoption: facts.initialAdoption,

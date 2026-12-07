@@ -134,6 +134,7 @@ import {
   decideRecordRelease,
   decideRecordFactsTask,
 } from './ledger-environment-release.ts'
+import { settledResultValue } from './ledger-release-plan.ts'
 import { checkSettlement, decidePreserveResult } from './ledger-settlement.ts'
 import { excluded, excludedSince } from './ledger-exclusion.ts'
 import type { ToolLedgerAction, ToolLedgerGuards } from './ledger-guards.ts'
@@ -1601,23 +1602,20 @@ export function createToolLedger<P, B extends ContentBlock>(
         }
         return Promise.resolve(
           succeed(async (snapshot, mint) => {
-            let value: ToolResult<B> | null = null
-            const state = snapshot.call?.state
-            const record =
-              state?.phase === 'settled' ? snapshot.results.get(state.result) : undefined
-            if (!snapshot.operations.has(command.operation) && record !== undefined) {
-              const loaded = await resultValue(context, record)
-              if ('failure' in loaded) return { kind: 'reply', outcome: loaded }
+            const value = snapshot.operations.has(command.operation)
+              ? succeed(null)
+              : settledResultValue<B>(snapshot, guards.policy)
+            if ('failure' in value) return { kind: 'reply', outcome: value }
+            if (value.ok !== null) {
               const allowed = await access(context, 'write')
               if ('failure' in allowed) return { kind: 'reply', outcome: allowed }
-              value = loaded.ok
             }
             return decidePlanRelease(
               snapshot,
               command,
               mint,
               unsupported('planRelease', 'independent output custody'),
-              value,
+              value.ok,
             )
           }),
         )
@@ -1689,6 +1687,7 @@ export function createToolLedger<P, B extends ContentBlock>(
                     'recordTask',
                     'settled facts blocked, refused registrations and done invalidations only',
                   ),
+                  guards.policy,
                 ),
           ),
         )

@@ -25,7 +25,7 @@ function deliveryOf({ delivery }: Dispatch): string | null {
 
 /** One dispatch as it is read: only what it has is shown. */
 function shown(dispatch: Dispatch) {
-  const { failure, stop } = dispatch
+  const { failure, stop, interrupted } = dispatch
   return {
     dispatch: dispatch.id,
     mode: dispatch.mode,
@@ -36,6 +36,7 @@ function shown(dispatch: Dispatch) {
     ...(dispatch.report === null ? {} : { report: dispatch.report }),
     ...(failure === null ? {} : { failure }),
     ...(stop === null ? {} : { stop }),
+    ...(interrupted === null ? {} : { interrupted }),
     delivery: deliveryOf(dispatch),
     expectation: dispatch.expectation,
   }

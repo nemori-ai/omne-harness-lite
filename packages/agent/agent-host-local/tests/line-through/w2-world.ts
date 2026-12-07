@@ -36,6 +36,7 @@ import type {
   RunEnd,
   SessionCreation,
   SessionHistory,
+  loopGraphDigest,
 } from '@omne-harness/session-contract'
 import {
   createSessionAgentJournalPlugin,
@@ -759,6 +760,8 @@ export async function openW2World(options: W2Options) {
         label: { intent: 'wait', tool: 'read_file', command: null, preview: '' },
         evidence: evidenceOf(`w2/tool/placeholder/${index}`),
       })
+      // A world that was closed took its receiver with it: what its tool still had to deliver has nowhere to go.
+      if (!driving) return
       if (placed === null || !('ok' in placed))
         throw new Error(`the placeholder was not saved: ${JSON.stringify(placed)}`)
       afterSave()
@@ -864,7 +867,11 @@ export async function openW2World(options: W2Options) {
     })
   }
 
-  async function createSession(name: string, more: Partial<SessionCreation> = {}): Promise<void> {
+  async function createSession(
+    name: string,
+    more: Partial<SessionCreation> = {},
+    loopGraph?: Parameters<typeof loopGraphDigest>[0],
+  ): Promise<void> {
     await w.probeLog.output.read({
       ...agentAccess,
       execution: executionOf('exec-w2-probe-opening'),
@@ -877,6 +884,7 @@ export async function openW2World(options: W2Options) {
         ...intakeAccess,
         operation: operationId(`${name}-create`),
         creation: { ...creation(), ...more },
+        ...(loopGraph === undefined ? {} : { loopGraph }),
       }),
     )
     if (earlier !== 'session') return
