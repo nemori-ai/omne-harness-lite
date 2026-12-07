@@ -2,7 +2,7 @@
   "request": {
     "kind": "llm",
     "profile": {
-      "owner": "pi-ai-kimi-tests",
+      "owner": "pi-ai-google-tests",
       "name": "profile",
       "revision": "1",
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -10,13 +10,13 @@
     "suppliers": [
       {
         "adoption": {
-          "owner": "@omne-harness/pi-ai-kimi",
-          "name": "moonshotai/kimi-k3.1-pro",
+          "owner": "@omne-harness/pi-ai-google",
+          "name": "google/gemini-4-hydrogen",
           "revision": "3",
-          "digest": "2234bc0beb2c79f1edd97a6ccfa1d3fc1f87d1d05ded1759ed7835119772094e"
+          "digest": "6feb50819602c387d8a7ed3da8a698aea04fa1d7547e34bd56654fe61658b7a4"
         },
         "provider": "openrouter",
-        "model": "moonshotai/kimi-k3.1-pro",
+        "model": "google/gemini-4-hydrogen",
         "credential": {
           "layer": "official"
         }
@@ -24,7 +24,7 @@
     ],
     "fallback": false,
     "retryPolicy": {
-      "owner": "pi-ai-kimi-tests",
+      "owner": "pi-ai-google-tests",
       "name": "retry",
       "revision": "1",
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -123,26 +123,26 @@
     "toolChoice": "auto",
     "declarations": [
       {
-        "produces": "openrouter/moonshotai/kimi-k3.1-pro",
+        "produces": "openrouter/google/gemini-4-hydrogen",
         "accepts": [
-          "openrouter/moonshotai/kimi-k3.1-pro"
+          "openrouter/google/gemini-4-hydrogen"
         ],
         "foreignThinking": "omit"
       }
     ],
     "representation": {
-      "owner": "@omne-harness/pi-ai-kimi",
-      "name": "moonshotai/kimi-k3.1-pro#representation",
+      "owner": "@omne-harness/pi-ai-google",
+      "name": "google/gemini-4-hydrogen#representation",
       "revision": "3",
-      "digest": "2234bc0beb2c79f1edd97a6ccfa1d3fc1f87d1d05ded1759ed7835119772094e"
+      "digest": "6feb50819602c387d8a7ed3da8a698aea04fa1d7547e34bd56654fe61658b7a4"
     },
     "parameterAdoptions": [
       {
         "supplier": {
-          "owner": "@omne-harness/pi-ai-kimi",
-          "name": "moonshotai/kimi-k3.1-pro",
+          "owner": "@omne-harness/pi-ai-google",
+          "name": "google/gemini-4-hydrogen",
           "revision": "3",
-          "digest": "2234bc0beb2c79f1edd97a6ccfa1d3fc1f87d1d05ded1759ed7835119772094e"
+          "digest": "6feb50819602c387d8a7ed3da8a698aea04fa1d7547e34bd56654fe61658b7a4"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -155,7 +155,7 @@
             "value": "1024"
           },
           "source": {
-            "owner": "pi-ai-kimi-tests",
+            "owner": "pi-ai-google-tests",
             "name": "source",
             "revision": "1",
             "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -164,10 +164,10 @@
       },
       {
         "supplier": {
-          "owner": "@omne-harness/pi-ai-kimi",
-          "name": "moonshotai/kimi-k3.1-pro",
+          "owner": "@omne-harness/pi-ai-google",
+          "name": "google/gemini-4-hydrogen",
           "revision": "3",
-          "digest": "2234bc0beb2c79f1edd97a6ccfa1d3fc1f87d1d05ded1759ed7835119772094e"
+          "digest": "6feb50819602c387d8a7ed3da8a698aea04fa1d7547e34bd56654fe61658b7a4"
         },
         "applied": {
           "kind": "reasoning-effort",
@@ -180,7 +180,7 @@
             "value": "high"
           },
           "source": {
-            "owner": "pi-ai-kimi-tests",
+            "owner": "pi-ai-google-tests",
             "name": "source",
             "revision": "1",
             "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -189,7 +189,7 @@
       }
     ],
     "source": {
-      "owner": "pi-ai-kimi-tests",
+      "owner": "pi-ai-google-tests",
       "name": "source",
       "revision": "1",
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -207,11 +207,11 @@
         "role": "user"
       }
     ],
-    "model": "moonshotai/kimi-k3.1-pro",
+    "model": "google/gemini-4-hydrogen",
     "provider": {
       "allow_fallbacks": false,
       "order": [
-        "moonshotai/mxfp4"
+        "google-vertex/global"
       ],
       "require_parameters": true
     },

@@ -11,12 +11,12 @@
       {
         "adoption": {
           "owner": "@omne-harness/pi-ai-kimi",
-          "name": "moonshotai/kimi-k3",
+          "name": "moonshotai/kimi-k2.7-code",
           "revision": "3",
-          "digest": "bfd7633be676bfbd9046078c002ba1452f5fe01559470d7ede4c4da804154a64"
+          "digest": "b520912deae4b066f3c1215b7b3399d31310b76f4755fbb248808f4746838dbb"
         },
         "provider": "openrouter",
-        "model": "moonshotai/kimi-k3",
+        "model": "moonshotai/kimi-k2.7-code",
         "credential": {
           "layer": "official"
         }
@@ -123,26 +123,26 @@
     "toolChoice": "auto",
     "declarations": [
       {
-        "produces": "openrouter/moonshotai/kimi-k3",
+        "produces": "openrouter/moonshotai/kimi-k2.7-code",
         "accepts": [
-          "openrouter/moonshotai/kimi-k3"
+          "openrouter/moonshotai/kimi-k2.7-code"
         ],
         "foreignThinking": "omit"
       }
     ],
     "representation": {
       "owner": "@omne-harness/pi-ai-kimi",
-      "name": "moonshotai/kimi-k3#representation",
+      "name": "moonshotai/kimi-k2.7-code#representation",
       "revision": "3",
-      "digest": "bfd7633be676bfbd9046078c002ba1452f5fe01559470d7ede4c4da804154a64"
+      "digest": "b520912deae4b066f3c1215b7b3399d31310b76f4755fbb248808f4746838dbb"
     },
     "parameterAdoptions": [
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-kimi",
-          "name": "moonshotai/kimi-k3",
+          "name": "moonshotai/kimi-k2.7-code",
           "revision": "3",
-          "digest": "bfd7633be676bfbd9046078c002ba1452f5fe01559470d7ede4c4da804154a64"
+          "digest": "b520912deae4b066f3c1215b7b3399d31310b76f4755fbb248808f4746838dbb"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -165,9 +165,9 @@
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-kimi",
-          "name": "moonshotai/kimi-k3",
+          "name": "moonshotai/kimi-k2.7-code",
           "revision": "3",
-          "digest": "bfd7633be676bfbd9046078c002ba1452f5fe01559470d7ede4c4da804154a64"
+          "digest": "b520912deae4b066f3c1215b7b3399d31310b76f4755fbb248808f4746838dbb"
         },
         "applied": {
           "kind": "reasoning-effort",
@@ -207,7 +207,7 @@
         "role": "user"
       }
     ],
-    "model": "moonshotai/kimi-k3",
+    "model": "moonshotai/kimi-k2.7-code",
     "provider": {
       "allow_fallbacks": false,
       "order": [

@@ -113,7 +113,7 @@ function record(route: Route): DeepSeekRecord {
   const format = route.model + '-reasoning-text/1'
   return {
     name,
-    revision: '2',
+    revision: route.image ? '3' : '2',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.upstream], reports: [route.reports] },
@@ -135,12 +135,15 @@ function record(route: Route): DeepSeekRecord {
       output: ['text'],
       context: { window: limit(route.window), input: null, output: limit(route.output) },
       limits: route.image
-        ? [{ metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } }]
+        ? [
+            { metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } },
+            { metric: 'image-count', provided: '30', upstream: { kind: 'finite', amount: '30' } },
+          ]
         : [],
       evidence:
         'Window and output capacity come from the pinned endpoint snapshot. ' +
         (route.image
-          ? 'The adapter accepts PNGs up to 4 MiB. Image calibration uses measured prompt deltas for synthetic PNGs.'
+          ? 'The adapter accepts PNGs up to 4 MiB. Image calibration uses measured prompt deltas for synthetic PNGs. Measured on 2026-12-07: a request with 30 images was answered (images-30); one with 31 answered 404, no endpoint accepting that many images (images-31).'
           : 'The adapter declares text input.'),
     },
     rules: {

@@ -176,6 +176,14 @@ const AI_STUDIO_BODY = {
     'A request body of 19669855 bytes was answered (body-19mb); one of 24587249 bytes answered 413 "Request body exceeds the provider maximum size: 24588992 bytes exceeds the 20000000 byte limit for Google AI Studio" (body-24mb). The gateway counted 1743 bytes more than were sent, so the adapter offers 19900000.',
 } as const
 
+const VERTEX_BODY = {
+  revision: '3',
+  upstream: '31457280',
+  provided: '31000000',
+  evidence:
+    'Measured on 2026-12-07: a request whose images are 31286604 bytes of base64 was answered (body-31.3mb); one with 31588812 bytes answered 413 "Downloaded image content cannot exceed 30MB" (body-31.6mb). The edge is taken as 30 MiB of image content, and the adapter offers 31000000 bytes for the whole request.',
+} as const
+
 const ACCEPTED =
   'none answered 400 "Reasoning is mandatory for this endpoint and cannot be disabled." (effort-none); minimal, low, medium, high, xhigh and max answered 200 (effort-*)'
 
@@ -209,6 +217,7 @@ export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
   record({
     model: 'gemini-4-hydrogen',
     upstream: 'google-vertex/global',
+    body: VERTEX_BODY,
     reports: 'Google',
     output: '943718',
     cold: '7',
@@ -221,6 +230,7 @@ export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
   record({
     model: 'gemini-4-neon',
     upstream: 'google-vertex/global',
+    body: VERTEX_BODY,
     reports: 'Google',
     output: '943718',
     cold: '10',

@@ -2,7 +2,7 @@
   "request": {
     "kind": "llm",
     "profile": {
-      "owner": "pi-ai-kimi-tests",
+      "owner": "pi-ai-google-tests",
       "name": "profile",
       "revision": "1",
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -10,13 +10,13 @@
     "suppliers": [
       {
         "adoption": {
-          "owner": "@omne-harness/pi-ai-kimi",
-          "name": "moonshotai/kimi-k2.7-code",
-          "revision": "2",
-          "digest": "9c260cd4844c4462e2a4be74fed6566b6df95882a02c0d6cc07e289562a4391c"
+          "owner": "@omne-harness/pi-ai-google",
+          "name": "google/gemini-4-neon",
+          "revision": "3",
+          "digest": "458c837a651fd12d3b68de28d8089dccb4baf19339878fe6512896df736054f5"
         },
         "provider": "openrouter",
-        "model": "moonshotai/kimi-k2.7-code",
+        "model": "google/gemini-4-neon",
         "credential": {
           "layer": "official"
         }
@@ -24,7 +24,7 @@
     ],
     "fallback": false,
     "retryPolicy": {
-      "owner": "pi-ai-kimi-tests",
+      "owner": "pi-ai-google-tests",
       "name": "retry",
       "revision": "1",
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -123,26 +123,26 @@
     "toolChoice": "auto",
     "declarations": [
       {
-        "produces": "openrouter/moonshotai/kimi-k2.7-code",
+        "produces": "openrouter/google/gemini-4-neon",
         "accepts": [
-          "openrouter/moonshotai/kimi-k2.7-code"
+          "openrouter/google/gemini-4-neon"
         ],
         "foreignThinking": "omit"
       }
     ],
     "representation": {
-      "owner": "@omne-harness/pi-ai-kimi",
-      "name": "moonshotai/kimi-k2.7-code#representation",
-      "revision": "2",
-      "digest": "9c260cd4844c4462e2a4be74fed6566b6df95882a02c0d6cc07e289562a4391c"
+      "owner": "@omne-harness/pi-ai-google",
+      "name": "google/gemini-4-neon#representation",
+      "revision": "3",
+      "digest": "458c837a651fd12d3b68de28d8089dccb4baf19339878fe6512896df736054f5"
     },
     "parameterAdoptions": [
       {
         "supplier": {
-          "owner": "@omne-harness/pi-ai-kimi",
-          "name": "moonshotai/kimi-k2.7-code",
-          "revision": "2",
-          "digest": "9c260cd4844c4462e2a4be74fed6566b6df95882a02c0d6cc07e289562a4391c"
+          "owner": "@omne-harness/pi-ai-google",
+          "name": "google/gemini-4-neon",
+          "revision": "3",
+          "digest": "458c837a651fd12d3b68de28d8089dccb4baf19339878fe6512896df736054f5"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -155,7 +155,7 @@
             "value": "1024"
           },
           "source": {
-            "owner": "pi-ai-kimi-tests",
+            "owner": "pi-ai-google-tests",
             "name": "source",
             "revision": "1",
             "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -164,10 +164,10 @@
       },
       {
         "supplier": {
-          "owner": "@omne-harness/pi-ai-kimi",
-          "name": "moonshotai/kimi-k2.7-code",
-          "revision": "2",
-          "digest": "9c260cd4844c4462e2a4be74fed6566b6df95882a02c0d6cc07e289562a4391c"
+          "owner": "@omne-harness/pi-ai-google",
+          "name": "google/gemini-4-neon",
+          "revision": "3",
+          "digest": "458c837a651fd12d3b68de28d8089dccb4baf19339878fe6512896df736054f5"
         },
         "applied": {
           "kind": "reasoning-effort",
@@ -180,7 +180,7 @@
             "value": "high"
           },
           "source": {
-            "owner": "pi-ai-kimi-tests",
+            "owner": "pi-ai-google-tests",
             "name": "source",
             "revision": "1",
             "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -189,7 +189,7 @@
       }
     ],
     "source": {
-      "owner": "pi-ai-kimi-tests",
+      "owner": "pi-ai-google-tests",
       "name": "source",
       "revision": "1",
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -207,11 +207,11 @@
         "role": "user"
       }
     ],
-    "model": "moonshotai/kimi-k2.7-code",
+    "model": "google/gemini-4-neon",
     "provider": {
       "allow_fallbacks": false,
       "order": [
-        "moonshotai"
+        "google-vertex/global"
       ],
       "require_parameters": true
     },
