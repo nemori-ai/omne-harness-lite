@@ -24,6 +24,8 @@ export type ChildSetting = Readonly<{
   stderr: (line: string) => void
   /** What a child announces about itself, by the child it came from. */
   announce?: (from: ChildName, message: Readonly<Record<string, unknown>>) => void
+  /** A child started or answered the heartbeat: the ports that served it are there. */
+  onAlive?: (from: ChildName) => void
 }>
 
 function argsOf(name: ChildName, setting: ChildSetting): string[] {
@@ -101,9 +103,14 @@ export function startChild(
   spawned.once('error', () => readySeen(false))
   // An answer carries the number of the question; an announcement carries none.
   spawned.on('message', (said: unknown) => {
-    if (typeof said !== 'object' || said === null || 'control' in said) return
+    if (typeof said !== 'object' || said === null) return
+    if ('control' in said) {
+      if (said.control === 'pong') setting.onAlive?.(name)
+      return
+    }
     setting.announce?.(name, said as Readonly<Record<string, unknown>>)
   })
+  setting.onAlive?.(name)
   return {
     child: { ...name, pid: spawned.pid ?? 0, process: spawned, shutdown, exited },
     ready,

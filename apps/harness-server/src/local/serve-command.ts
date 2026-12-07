@@ -247,9 +247,17 @@ export async function serveUntilStopped(
   const onSigterm = () => requestStop('SIGTERM')
   // A child of the daemon leaves when the daemon does: its channel to the daemon closes with it.
   const onParentGone = () => requestStop('parent gone')
+  // The daemon's heartbeat: a stopped process does not answer it, so its holder can be replaced.
+  const onMessage = (said: unknown) => {
+    if (typeof said !== 'object' || said === null) return
+    if (Reflect.get(said, 'control') === 'ping') process.send?.({ control: 'pong' })
+  }
   process.once('SIGINT', onSigint)
   process.once('SIGTERM', onSigterm)
-  if (process.connected) process.once('disconnect', onParentGone)
+  if (process.connected) {
+    process.once('disconnect', onParentGone)
+    process.on('message', onMessage)
+  }
   if (stopOnStdinClose) {
     process.stdin.once('end', () => requestStop('stdin closed'))
     process.stdin.once('close', () => requestStop('stdin closed'))
@@ -282,6 +290,7 @@ export async function serveUntilStopped(
     process.off('SIGINT', onSigint)
     process.off('SIGTERM', onSigterm)
     process.off('disconnect', onParentGone)
+    process.off('message', onMessage)
     if (stopOnStdinClose) process.stdin.destroy()
   }
 }

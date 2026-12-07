@@ -1,5 +1,6 @@
 import { request, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { socketOf } from './daemon-supervision.ts'
+import { UNIT_POISON } from './local/operator-defaults.ts'
 import { addressOf, routeKeyOf, type RouteDeclaration } from './route-request.ts'
 import { RouteTable } from './route-table.ts'
 import type { S0Record } from './run.ts'
@@ -55,6 +56,7 @@ export class Front {
   }
 
   fell(slot: number): void {
+    for (const unit of this.#table.unitsOn(slot)) this.#noteFall(unit)
     this.#table.fell(slot)
     this.#declared.delete(slot)
     for (const [owner, each] of this.#owners) if (each === slot) this.#owners.delete(owner)
@@ -109,6 +111,21 @@ export class Front {
     tries: number,
   ): void {
     const slot = this.#choose({ url: incoming.url ?? '/', headers: incoming.headers, body })
+    if (slot === 'poisoned') {
+      this.#options.stderr('daemon: the unit is paused after its holders fell too often')
+      const payload = JSON.stringify({
+        outcome: 'paused',
+        reason: 'the unit stopped its workers too many times; retry-run resumes it',
+      })
+      if (!outgoing.headersSent)
+        outgoing.writeHead(503, {
+          'content-type': 'application/json',
+          'content-length': String(Buffer.byteLength(payload)),
+          connection: 'close',
+        })
+      outgoing.end(payload)
+      return
+    }
     if (slot === undefined) {
       this.#options.stderr('daemon: no worker takes this request')
       return stop(503)
@@ -158,6 +175,23 @@ export class Front {
     forwarded.end(body)
   }
 
+  readonly #poison = new Map<string, number[]>()
+  readonly #poisoned = new Set<string>()
+
+  #noteFall(unit: string): void {
+    if (this.#poisoned.has(unit)) return
+    const now = /* wall-clock: observation-time -- falls over the poison window */ Date.now()
+    const kept = (this.#poison.get(unit) ?? []).filter(at => at > now - UNIT_POISON.withinMs)
+    kept.push(now)
+    if (kept.length < UNIT_POISON.max) {
+      this.#poison.set(unit, kept)
+      return
+    }
+    this.#poison.delete(unit)
+    this.#poisoned.add(unit)
+    this.#options.write({ kind: 'unit-poisoned', unit, falls: kept.length, withinMs: UNIT_POISON.withinMs })
+  }
+
   #unitOf(incoming: IncomingMessage, body: Buffer): string | undefined {
     const address = addressOf(incoming.url ?? '/')
     const declaration = address === undefined ? undefined : this.#merged().get(address)
@@ -170,12 +204,16 @@ export class Front {
       headers: Record<string, string | string[] | undefined>
       body: Buffer
     }>,
-  ): number | undefined {
+  ): number | 'poisoned' | undefined {
     const address = addressOf(given.url)
     const declaration = address === undefined ? undefined : this.#merged().get(address)
     const unit =
       declaration === undefined ? undefined : routeKeyOf(declaration, given.headers, given.body)
     if (unit !== undefined) {
+      if (this.#poisoned.has(unit)) {
+        if (address?.endsWith('/retry-run') === true) this.#poisoned.delete(unit)
+        else return 'poisoned'
+      }
       const before = this.#table.of(unit)
       if (before !== undefined && !this.#options.live(before.slot)) this.#table.fell(before.slot)
       const assignment = this.#table.claim(unit, slot => this.#options.live(slot))

@@ -6,6 +6,7 @@ export class RouteTable {
   readonly #slots: readonly number[]
   readonly #units = new Map<string, Assignment>()
   #epoch = 0
+  readonly #fellFrom = new Map<string, number>()
 
   constructor(slots: readonly number[]) {
     this.#slots = [...slots].sort((left, right) => left - right)
@@ -25,12 +26,18 @@ export class RouteTable {
     return count
   }
 
+  unitsOn(slot: number): string[] {
+    return [...this.#units].flatMap(([unit, each]) => (each.slot === slot ? [unit] : []))
+  }
+
   claim(unit: string, among: (slot: number) => boolean = () => true): Assignment | undefined {
     const known = this.#units.get(unit)
     if (known !== undefined) return known
     const live = this.#slots.filter(among)
     if (live.length === 0) return undefined
-    const [least] = [...live].sort(
+    const fellFrom = this.#fellFrom.get(unit)
+    const spread = live.filter(slot => slot !== fellFrom)
+    const [least] = [...(spread.length === 0 ? live : spread)].sort(
       (left, right) => this.unitsOf(left) - this.unitsOf(right) || left - right,
     )
     if (least === undefined) return undefined
@@ -68,8 +75,12 @@ export class RouteTable {
     return assignment
   }
 
-  /** The slot's worker ended: whatever it held is claimed again. */
+  /** The slot's worker ended: whatever it held is claimed again, at another slot first. */
   fell(slot: number): void {
-    for (const [unit, each] of this.#units) if (each.slot === slot) this.#units.delete(unit)
+    for (const [unit, each] of this.#units) {
+      if (each.slot !== slot) continue
+      this.#units.delete(unit)
+      this.#fellFrom.set(unit, slot)
+    }
   }
 }

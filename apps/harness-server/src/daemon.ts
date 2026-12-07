@@ -14,7 +14,8 @@ import type { RunServeOptions, ServeResult } from './run.ts'
 import { openState } from './state-open.ts'
 import { prepareTreeDirectory } from './startup-directory.ts'
 import { stampState } from './state-stamp.ts'
-import { workersOf, type ChildName } from './workers.ts'
+import { WORKER_HEARTBEAT } from './local/operator-defaults.ts'
+import { labelOf, workersOf, type ChildName } from './workers.ts'
 
 type Line = Readonly<Record<string, unknown>>
 
@@ -41,6 +42,18 @@ function assemblyFiles(options: DaemonOptions): ChildFiles {
   const operator = join(options.stateRoot, 'daemon-operator.json')
   writeFileSync(operator, JSON.stringify(options.operator), { mode: 0o600 })
   return { distribution, operator }
+}
+
+function workerAnswers(
+  children: Children,
+  lastAlive: ReadonlyMap<string, number>,
+  slot: number,
+): boolean {
+  if (children.of({ role: 'worker', slot }) === undefined) return false
+  const answered = lastAlive.get(labelOf({ role: 'worker', slot }))
+  if (answered === undefined) return true
+  const silence = /* wall-clock: observation-time -- how long a child stays silent */ Date.now() - answered
+  return silence < WORKER_HEARTBEAT.unresponsiveMs
 }
 
 /** Starts the storage service and the workers, and answers clients through this process. */
@@ -87,10 +100,12 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     slot: at + 1,
   }))
   const names = [storage, ...slots]
+  const lastAlive = new Map<string, number>()
+  const alive = (slot: number): boolean => workerAnswers(children, lastAlive, slot)
   const front = new Front({
     stateRoot,
     slots,
-    live: slot => children.of({ role: 'worker', slot }) !== undefined,
+    live: alive,
     write: record => options.write(record),
     stderr,
   })
@@ -102,6 +117,7 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     forward: record => options.write(record),
     stderr,
     announce: (from, message) => front.announced(from, message),
+    onAlive: from => lastAlive.set(labelOf(from), /* wall-clock: observation-time -- last answer */ Date.now()),
   })
   const giveUp = (what: string): ServeResult => {
     stderr(`daemon: ${what} did not come up`)
@@ -112,6 +128,20 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
   if ((await children.start(storage)) === undefined) return giveUp('the storage service')
   const up = await Promise.all(slots.map(slot => children.start(slot)))
   if (up.includes(undefined)) return giveUp('a worker')
+  // A worker that stops answering is killed: its socket may still take requests the stopped process never reads.
+  const heartbeat = setInterval(() => {
+    for (const slot of slots) {
+      const child = children.of(slot)
+      if (child === undefined) continue
+      if (!alive(slot.slot as number)) {
+        stderr(`daemon: worker ${String(slot.slot)} stopped answering; killing it`)
+        child.process.kill('SIGKILL')
+        continue
+      }
+      child.process.send?.({ control: 'ping' })
+    }
+  }, WORKER_HEARTBEAT.everyMs)
+  heartbeat.unref?.()
   const door = createServer()
   front.serve(door)
   await new Promise<void>((resolve, reject) => {
@@ -154,6 +184,7 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     children: names.map(name => ({ ...name, accepting: true, pid: children.of(name)?.pid ?? 0 })),
   })
   const loop = await supervise(children, options.stop, options.write, slot => front.fell(slot))
+  clearInterval(heartbeat)
   await control?.close()
   await new Promise<void>(resolve => {
     door.close(() => resolve())

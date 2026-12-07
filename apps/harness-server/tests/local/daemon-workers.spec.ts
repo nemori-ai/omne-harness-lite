@@ -538,6 +538,139 @@ describe('N workers under one daemon', () => {
     expect(await served.closed).toBe(0)
   }, 240_000)
 
+  it('kills a holder that stopped answering, and reassigns its session only after it exited', async () => {
+    const { env, port } = await setUpPort()
+    const served = daemon(env, daemonDistribution('stuck', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const stateRoot = join(String(env['OMNE_SERVER_HOME']), 'state')
+    const front = `http://127.0.0.1:${String(port)}`
+    const home = join(root, 'cli-stuck')
+    mkdirSync(home, { recursive: true })
+    const omne = async (...args: string[]) => {
+      const ran = await runOmne({
+        args,
+        home,
+        server: front,
+        cwd: root,
+        credential: 'a-test-password',
+      })
+      if (ran.status !== 0) throw new Error(`omne ${args.join(' ')}: ${ran.stdout}${ran.stderr}`)
+      return bodyOf(ran)
+    }
+    await omne('register', '--login-identifier', 'stuck')
+    await omne('login', '--login-identifier', 'stuck')
+    const created = await omne('create-session', '--definition', 'coding')
+    const session = String(created['session'])
+    await omne('send-input', '--session', session, '--text', 'first')
+    const routes = () => served.all().filter(r => r['kind'] === 'route')
+    expect(await settle(() => routes().length >= 1, 30_000), served.stderr.join(' | ')).toBe(true)
+    const held = routes().at(-1) ?? {}
+    const slot = Number(held['slot'])
+    const pid = Number(
+      ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === slot)?.['pid'],
+    )
+    if (!(pid > 0)) throw new Error('no pid of the holder')
+    process.kill(pid, 'SIGSTOP')
+    // The daemon must stop sending work to it, kill it, and only then let another slot claim the session.
+    const exited = await served.waitFor(
+      r => r['kind'] === 'child-exited' && Number(r['slot']) === slot,
+      45_000,
+    )
+    expect(exited, served.stderr.join(' | ')).toMatchObject({ signal: 'SIGKILL' })
+    await omne('send-input', '--session', session, '--text', 'after the stop')
+    expect(
+      await settle(() => routes().at(-1)?.['slot'] !== slot, 60_000),
+      JSON.stringify(routes()),
+    ).toBe(true)
+    const probe = await storageProbe(stateRoot)
+    const again = routes().at(-1) ?? {}
+    expect(Number(again['epoch'])).toBeGreaterThan(Number(held['epoch']))
+    expect(await probe.holderOf(session)).toMatchObject({
+      kind: 'held',
+      owner: `worker-${String(again['slot'])}`,
+    })
+    probe.close()
+    served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
+  }, 240_000)
+
+  it('stops assigning a unit whose holders keep falling, and resumes it when a person retries', async () => {
+    const { env, port } = await setUpPort()
+    const served = daemon(env, daemonDistribution('poison', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const front = `http://127.0.0.1:${String(port)}`
+    const home = join(root, 'cli-poison')
+    mkdirSync(home, { recursive: true })
+    const omne = async (...args: string[]) => {
+      const ran = await runOmne({
+        args,
+        home,
+        server: front,
+        cwd: root,
+        credential: 'a-test-password',
+      })
+      if (ran.status !== 0) throw new Error(`omne ${args.join(' ')}: ${ran.stdout}${ran.stderr}`)
+      return bodyOf(ran)
+    }
+    await omne('register', '--login-identifier', 'poison')
+    await omne('login', '--login-identifier', 'poison')
+    const created = await omne('create-session', '--definition', 'coding')
+    const session = String(created['session'])
+    await omne('send-input', '--session', session, '--text', 'first')
+    const routes = () => served.all().filter(r => r['kind'] === 'route')
+    expect(await settle(() => routes().length >= 1, 30_000), served.stderr.join(' | ')).toBe(true)
+    const pids = new Map<number, number>(
+      ((started?.['children'] as Record_[]) ?? []).flatMap(c =>
+        typeof c['slot'] === 'number' ? [[Number(c['slot']), Number(c['pid'])]] : [],
+      ),
+    )
+    for (let round = 0; round < 3; round += 1) {
+      const slot = Number(routes().at(-1)?.['slot'])
+      const pid = pids.get(slot)
+      if (!(pid !== undefined && pid > 0)) throw new Error('no pid of the holder')
+      process.kill(pid, 'SIGKILL')
+      const again = await served.waitFor(
+        r => r['kind'] === 'child-restarted' && Number(r['slot']) === slot,
+        60_000,
+      )
+      expect(again, served.stderr.join(' | ')).toBeDefined()
+      pids.set(slot, Number(again?.['pid']))
+      if (round < 2) await omne('send-input', '--session', session, '--text', `round ${String(round)}`)
+    }
+    // The third fall is one too many: the front says so, and no new holder is chosen.
+    const before = routes().length
+    // The unit key the front saw: the acting tenant it took from the call, then the session.
+    const tenant = String(routes().at(-1)?.['unit']).split('/')[0] ?? ''
+    const paused = await fetch(`${front}/api/session/v1/send-input`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'omne-acting-tenant': tenant },
+      body: JSON.stringify({ session, text: 'while paused' }),
+    })
+    expect(paused.status).toBe(503)
+    const said = (await paused.json()) as { outcome?: string; reason?: string }
+    expect(said.outcome).toBe('paused')
+    expect(String(said.reason)).toContain('retry-run')
+    expect(routes().length).toBe(before)
+    const poisoned = served.all().find(r => r['kind'] === 'unit-poisoned')
+    expect(poisoned).toMatchObject({ falls: 3 })
+    // A person's retry clears it: the request itself reaches a worker again.
+    await fetch(`${front}/api/session/v1/retry-run`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'omne-acting-tenant': tenant },
+      body: JSON.stringify({ tenant, session, controlId: 'retry:test', run: 'a-run' }),
+    }).catch(() => undefined)
+    await omne('send-input', '--session', session, '--text', 'after the retry')
+    expect(
+      await settle(() => routes().length > before, 60_000),
+      JSON.stringify(routes()),
+    ).toBe(true)
+    expect(served.all().find(r => r['kind'] === 'unit-poisoned')).toEqual(poisoned)
+    served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
+  }, 300_000)
+
   it('refuses a body larger than the cap both profiles share, before any worker sees it', async () => {
     const { env, port } = await setUpPort()
     const served = daemon(env, daemonDistribution('big', 1))

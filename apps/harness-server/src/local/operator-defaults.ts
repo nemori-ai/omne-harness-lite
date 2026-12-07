@@ -18,6 +18,10 @@ export const DEFAULT_ROOT_DISPOSAL_DEADLINE_MS = 10_000
 export const DEFAULT_DEPENDENCY_DEADLINE_MS = 30_000
 
 export const WORKER_RESTART_LIMIT = { max: 5, withinMs: 10_000 } as const
+
+export const WORKER_HEARTBEAT = { everyMs: 1_000, unresponsiveMs: 5_000 } as const
+
+export const UNIT_POISON = { max: 3, withinMs: 10 * 60_000 } as const
 export const STORAGE_RESTART_LIMIT = { max: 3, withinMs: 60_000 } as const
 
 export const WORKER_COUNT_RULE = {

@@ -7,7 +7,7 @@ import { catchUpOnNotices } from '../../../src/rows/session-storage/noticed-catc
 const storageOf = (): SqlStorage => ({ database: {} }) as unknown as SqlStorage
 
 const tenantDomain = (tenant: string, domain: string) => ({
-  scope: { kind: 'tenant', tenant },
+  scope: { kind: 'tenant' as const, tenant },
   transactionDomain: domain,
 })
 
