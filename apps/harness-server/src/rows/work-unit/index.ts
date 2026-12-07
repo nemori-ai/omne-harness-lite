@@ -20,7 +20,7 @@ import {
   type TenantJobPorts,
 } from './tenant-jobs.ts'
 
-export { tenantJobsKey, TenantJobsService, tenantJobsOf } from './tenant-jobs.ts'
+export { tenantJobsKey, TenantJobsService, tenantJobsOf, textOf } from './tenant-jobs.ts'
 
 export const workUnitConfig = z.strictObject({
   tickMs: z.number().int().min(1000).max(2_147_483_647).default(15_000),

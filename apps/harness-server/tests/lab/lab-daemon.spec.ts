@@ -475,21 +475,24 @@ describe('the lab assembly under the daemon profile', () => {
           )
             return []
           const text = typeof record.fields?.text === 'string' ? record.fields.text : ''
-          return text.startsWith('tenant job started: job=media-sweep')
-            ? [{ slot: line['slot'], text }]
-            : []
+          return text.startsWith('tenant job started: job=') ? [{ slot: line['slot'], text }] : []
         })
       const tenantOf = (line: { text: string }) => /tenant=([^\s]+)/u.exec(line.text)?.[1] ?? ''
+      const jobOf = (line: { text: string }) => /job=([^\s]+)/u.exec(line.text)?.[1] ?? ''
+      const JOBS = ['goal', 'media-sweep', 'notification']
       // A beat that comes after the tenant exists, on every worker at once.
       serving.child.stdin?.write('skip 10m\n')
-      await until(() => runs().length > 0, 'the tenant job to run', 90_000)
+      await until(
+        () => JOBS.every(job => runs().some(line => jobOf(line) === job)),
+        'every tenant job to run',
+        90_000,
+      )
       await new Promise(done => setTimeout(done, 5_000))
       const seen = runs()
-      const tenants = new Set(seen.map(tenantOf))
-      expect(tenants.size).toBeGreaterThan(0)
-      const counts = new Map<string, number>()
-      for (const tenant of seen.map(tenantOf)) counts.set(tenant, (counts.get(tenant) ?? 0) + 1)
-      expect([...counts.entries()].filter(([, count]) => count !== 1)).toEqual([])
+      expect(new Set(seen.map(tenantOf)).size).toBe(1)
+      // Each job of the tenant started once, and all of them on the worker that holds the tenant unit.
+      expect(seen.map(jobOf).sort()).toEqual(JOBS)
+      expect(new Set(seen.map(line => line.slot)).size).toBe(1)
       serving.child.stdin?.end()
       expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
     },

@@ -123,7 +123,13 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   goal: {
     provides: ['goals', 'goalChecking', 'goalReconciling'],
-    injects: ['storage', 'tenantDomainLookup', 'tenantDomains', 'tenantDomainScannerPrincipal'],
+    injects: [
+      'storage',
+      'tenantDomainLookup',
+      'tenantDomains',
+      'tenantDomainScannerPrincipal',
+      'tenantJobs',
+    ],
     phase: 'composition',
   },
   'goal-session': {
@@ -310,6 +316,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantDomains',
       'tenantDomainScannerPrincipal',
       'notificationPrincipal',
+      'tenantJobs',
     ],
     phase: 'composition',
   },

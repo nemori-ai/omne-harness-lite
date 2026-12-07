@@ -37,6 +37,7 @@ export type GoalLocalOptions = Readonly<{
     examining: GoalExamining
     changes?: GoalChanges
     closures?: GoalClosures
+    owns?: (tenant: string) => Promise<boolean>
   }>
   clock: Clock
   timers: Timers
@@ -104,12 +105,16 @@ export async function createGoalLocalApplication(
     woken.add(tenant)
     timers.after(policy.reconcileIntervalMs, () => {
       woken.delete(tenant)
-      if (!lifetime.stopping) lifetime.track(registry.reconcile(tenant)).catch(report)
+      if (!lifetime.stopping) lifetime.track(reconcile(tenant)).catch(report)
     })
   }
 
-  const registry = createGoals({ ...options.ports, store, clock: options.clock, hints: { wake } })
-  const { reconcile, observe, compacted, reran, ...goals } = registry
+  const { owns = () => Promise.resolve(true), ...ports } = options.ports
+  const registry = createGoals({ ...ports, store, clock: options.clock, hints: { wake } })
+  const { reconcile: settle, observe, compacted, reran, ...goals } = registry
+  const reconcile = async (tenant: string): Promise<void> => {
+    if (await owns(tenant)) await settle(tenant)
+  }
 
   async function scan(): Promise<void> {
     const tenants = await options.sql.tenants()

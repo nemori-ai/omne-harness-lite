@@ -76,6 +76,32 @@ describe('the local provider', () => {
     await second.application.close()
   })
 
+  it('settles what a goal owes only in the process that owns the tenant', async () => {
+    const sql = await world()
+    const theirs = fakePorts()
+    const mine = fakePorts()
+    theirs.sessions.sendNext('unknown')
+    const other = optionsOf(sql, theirs, {
+      ports: { ...theirs, owns: () => Promise.resolve(false) },
+    })
+    const elsewhere = await createGoalLocalApplication(other.options)
+    await elsewhere.goals.write(OWNER, SET)
+    const sentThere = theirs.sessions.woken.length
+    expect(await sql.store.owing(T1)).toMatchObject({ kind: 'read', value: [{ session: SESSION }] })
+    other.manual.fire()
+    await settled()
+    await elsewhere.scan()
+    expect(theirs.sessions.woken).toHaveLength(sentThere)
+    expect(await sql.store.owing(T1)).toMatchObject({ kind: 'read', value: [{ session: SESSION }] })
+
+    const owning = optionsOf(sql, mine, { ports: { ...mine, owns: () => Promise.resolve(true) } })
+    const here = await createGoalLocalApplication(owning.options)
+    expect(mine.sessions.woken.map(wake => wake.request)).toEqual(['start/1/1'])
+    expect(await sql.store.owing(T1)).toEqual({ kind: 'read', value: [] })
+    await elsewhere.close()
+    await here.close()
+  })
+
   it('once closing began it admits nothing and settles no goal', async () => {
     const sql = await world()
     const { application, manual } = await openApplication(sql, fakePorts())
