@@ -140,3 +140,130 @@ describe('the declarations a mounted protocol gives', () => {
     expect(at('query-create-session')).toBeUndefined()
   })
 })
+
+describe('what names nothing to route by', () => {
+  const tenantA =
+    '{"organization":"org_1agv4vfym4e07zx6k6nt7md0nr","account":"acc_znvan1y6t8hz4rr91pmkan1cx4"}'
+  const tenantB =
+    '{"organization":"org_1agv4vfym4e07zx6k6nt7md0nr","account":"acc_00000000000000000000000002"}'
+
+  it('takes a path only under the api, with a named protocol, a major version and one or two names', () => {
+    const none = [
+      'api/sessions/v1/send-input',
+      '/x/api/sessions/v1/send-input',
+      '/api/sessions/v1',
+      '/api/sessions/v1/',
+      '/api/sessions/v1/a/b/c',
+      '/api/9sessions/v1/send',
+      '/api/!sessions/v1/send',
+      '/api/sessions!/v1/send',
+      '/api/ses_sions/v1/send',
+      '/api/sessions/xv1/send',
+      '/api/sessions/v1x/send',
+      '/api/sessions/v01/send',
+      '/api/sessions/v1/send/in_put',
+      '/api/sessions/v1/9a/b',
+    ]
+    for (const path of none) expect(addressOf(path), path).toBeUndefined()
+    expect(addressOf('/api/s/v9/a/b')).toBe('s/v9/a/b')
+  })
+
+  it('reads no route key from a body that is JSON and not an object', () => {
+    for (const body of ['null', '5', 'true'])
+      expect(routeKeyOf(declaration, {}, Buffer.from(body)), body).toBeUndefined()
+  })
+
+  it('takes the tenant the body names before the acting tenant, and the acting tenant when the body names none it can read', () => {
+    const routed: RouteDeclaration = { ...declaration, tenantField: 'tenant' }
+    const headers = { 'omne-acting-tenant': tenantB }
+    const key = (tenant: unknown) =>
+      routeKeyOf(routed, headers, Buffer.from(JSON.stringify({ session: 's-1', tenant })))
+    expect(key(JSON.parse(tenantA))).toBe(`${tenantA}/s-1`)
+    expect(key(tenantA)).toBe(`${tenantA}/s-1`)
+    expect(key({ organization: 'not an organization' })).toBe(`${tenantB}/s-1`)
+    expect(key(7)).toBe(`${tenantB}/s-1`)
+    expect(key(null)).toBe(`${tenantB}/s-1`)
+  })
+
+  it('names no unit for a body that is not an object, has no session, or has no tenant to go under', () => {
+    const headers = { 'omne-acting-tenant': tenantA }
+    expect(unitOf(declaration, headers, null)).toBeUndefined()
+    expect(unitOf(declaration, headers, 'text')).toBeUndefined()
+    expect(unitOf(declaration, headers, { session: '' })).toBeUndefined()
+    expect(unitOf(declaration, {}, { session: 's-1' })).toBeUndefined()
+    expect(unitOf(declaration, headers, { session: 's-1' })).toEqual({
+      tenant: tenantA,
+      session: 's-1',
+    })
+    const routed: RouteDeclaration = { ...declaration, tenantField: 'tenant' }
+    expect(unitOf(routed, headers, { session: 's-1', tenant: readTenantText(tenantB) })).toEqual({
+      tenant: tenantB,
+      session: 's-1',
+    })
+    expect(unitOf(routed, headers, { session: 's-1', tenant: 7 })).toEqual({
+      tenant: tenantA,
+      session: 's-1',
+    })
+  })
+
+  const text = (kind: string) => ({ rule: { kind } })
+  const body = (fields: unknown, kind = 'object') => ({ body: { rule: { kind, fields } } })
+  const either = (...rules: unknown[]) => ({ body: { rule: { kind: 'one-of', rules } } })
+
+  it('routes an operation only when every form of its body names the session as a text', () => {
+    const contract = {
+      name: 'thing',
+      major: 2,
+      operations: {
+        plain: body({ session: text('session') }),
+        'with-tenant': body({ session: text('text-64'), tenant: text('tenant') }),
+        'tenant-not-text': body({ session: text('string'), tenant: text('number') }),
+        numbered: body({ session: text('number') }),
+        'kind-not-named': body({ session: { rule: {} } }),
+        'rule-not-an-object': body({ session: { rule: 'text' } }),
+        'field-not-an-object': body({ session: 'text' }),
+        'no-fields': { body: { rule: { kind: 'object' } } },
+        'not-an-object': body({ session: text('string') }, 'list'),
+        'no-body': {},
+        'no-rule': { body: {} },
+        either: either(
+          { kind: 'object', fields: { session: text('string') } },
+          { kind: 'object', fields: { session: text('text') } },
+        ),
+        'either-not': either(
+          { kind: 'object', fields: { session: text('string') } },
+          { kind: 'object', fields: { other: text('string') } },
+        ),
+        'either-none': { body: { rule: { kind: 'one-of', rules: 'none' } } },
+      },
+      observations: {
+        watch: { open: { rule: { kind: 'object', fields: { session: text('any-text') } } } },
+        all: { open: { rule: { kind: 'object', fields: {} } } },
+      },
+    }
+    expect(routesOf(contract as never)).toEqual([
+      { address: 'thing/v2/plain', field: 'session' },
+      { address: 'thing/v2/with-tenant', field: 'session', tenantField: 'tenant' },
+      { address: 'thing/v2/tenant-not-text', field: 'session' },
+      { address: 'thing/v2/either', field: 'session' },
+      { address: 'thing/v2/observe/watch', field: 'session' },
+    ])
+  })
+
+  it('reads a field as a text only for the kinds that are texts', () => {
+    const routed = (kind: string) =>
+      routesOf({
+        name: 'thing',
+        major: 1,
+        operations: { op: body({ session: text(kind) }) },
+      } as never).length
+    expect(['string', 'text', 'tenant', 'session', 'any-text', 'text-any'].map(routed)).toEqual([
+      1, 1, 1, 1, 1, 1,
+    ])
+    expect(['number', 'context', 'a-text', ''].map(routed)).toEqual([0, 0, 0, 0])
+  })
+
+  it('gives no routes for a contract with no observations', () => {
+    expect(routesOf({ name: 'thing', major: 1, operations: {} } as never)).toEqual([])
+  })
+})

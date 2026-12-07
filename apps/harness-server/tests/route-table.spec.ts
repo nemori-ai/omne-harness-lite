@@ -79,4 +79,74 @@ describe('the units the daemon remembers', () => {
   it('claims nothing when the assembly has no worker', () => {
     expect(new RouteTable([]).claim('tenant/a/session/1')).toBeUndefined()
   })
+
+  it('knows its slots in order, whatever order they were given in, and takes the lowest of equals first', () => {
+    const table = new RouteTable([10, 2, 1])
+    expect(table.slots()).toEqual([1, 2, 10])
+    expect(['a', 'b', 'c', 'd'].map(unit => table.claim(unit)?.slot)).toEqual([1, 2, 10, 1])
+  })
+
+  it('lists the units on a slot, and only those', () => {
+    const table = new RouteTable([1, 2])
+    for (const unit of ['a', 'b', 'c']) table.claim(unit)
+    expect(table.unitsOn(1)).toEqual(['a', 'c'])
+    expect(table.unitsOn(2)).toEqual(['b'])
+    expect(table.unitsOn(3)).toEqual([])
+    table.fell(1)
+    expect(table.unitsOn(1)).toEqual([])
+    expect(table.unitsOn(2)).toEqual(['b'])
+    expect(table.home('b')).toBeUndefined()
+  })
+
+  it('claims a new unit only among the workers that run', () => {
+    const table = new RouteTable([1, 2, 3])
+    const up = (slot: number): boolean => slot !== 1
+    expect(['a', 'b', 'c'].map(unit => table.claim(unit, up)?.slot)).toEqual([2, 3, 2])
+  })
+
+  it('takes a report of an equal epoch only from the slot it already has, and a newer one from any slot it knows', () => {
+    const table = new RouteTable([1, 2])
+    const first = table.claim('a')
+    expect(first).toEqual({ slot: 1, epoch: 1 })
+    expect(table.confirmed(1, 'a', 1)).toBe(true)
+    expect(table.confirmed(2, 'a', 1)).toBe(false)
+    expect(table.of('a')).toEqual({ slot: 1, epoch: 1 })
+    expect(table.confirmed(3, 'a', 9)).toBe(false)
+    expect(table.confirmed(3, 'unknown', 9)).toBe(false)
+    expect(table.confirmed(2, 'a', 7)).toBe(true)
+    expect(table.of('a')).toEqual({ slot: 2, epoch: 7 })
+    expect(table.confirmed(1, 'a', 6)).toBe(false)
+    expect(table.claim('b')).toEqual({ slot: 1, epoch: 8 })
+    expect(table.confirmed(1, 'b', 3)).toBe(false)
+    expect(table.claim('c')?.epoch).toBe(9)
+  })
+
+  it('ends the wait of a unit when a worker confirms it or the daemon redirects it', () => {
+    const table = new RouteTable([1, 2])
+    table.claim('a')
+    table.claim('b')
+    table.fell(1)
+    expect(table.home('a')).toBe(1)
+    expect(table.confirmed(2, 'a', 5)).toBe(true)
+    expect(table.home('a')).toBeUndefined()
+    table.belongs('b', 1)
+    expect(table.home('b')).toBe(1)
+    expect(table.of('b')).toBeUndefined()
+    expect(table.redirect('b', 2)).toEqual({ slot: 2, epoch: 6 })
+    expect(table.home('b')).toBeUndefined()
+    expect(table.of('b')).toEqual({ slot: 2, epoch: 6 })
+  })
+
+  it('moves nothing to a slot it does not know, and forgets a unit only at the epoch it was refused at', () => {
+    const table = new RouteTable([1, 2])
+    table.claim('a')
+    expect(table.redirect('a', 3)).toBeUndefined()
+    table.belongs('a', 3)
+    expect(table.of('a')).toEqual({ slot: 1, epoch: 1 })
+    table.refused('a', 2)
+    table.refused('unknown', 1)
+    expect(table.of('a')).toEqual({ slot: 1, epoch: 1 })
+    table.refused('a', 1)
+    expect(table.of('a')).toBeUndefined()
+  })
 })

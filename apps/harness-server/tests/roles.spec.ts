@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { ConfigError } from '../src/config-schema.ts'
 import { loadTree } from '../src/plugin-tree.ts'
-import { rowsFor, rowsOf } from '../src/roles.ts'
-import { pluginRows, type Role } from '../src/types.ts'
+import { rowsFor, rowsOf, rowsOfRole, unitOwnerOf } from '../src/roles.ts'
+import { pluginRows, type PluginRow, type Role } from '../src/types.ts'
 
 const allowlist = ['stubPlugin'] as const
 const row = (id: string, roles?: readonly Role[]) => ({
@@ -98,5 +98,128 @@ describe('rowsFor', () => {
     const tree = load({ rows: [row('a')] })
     expect(rowsFor('worker', pluginRows(tree.rows)).map(r => r.id)).toEqual(['a'])
     expect(rowsFor('daemon', pluginRows(tree.rows))).toEqual([])
+  })
+})
+
+describe('the rows one process of a role assembles', () => {
+  const tree = (): PluginRow[] =>
+    [
+      {
+        id: 'storage',
+        plugin: 'storageRow',
+        config: { storageRoot: '/state/storage' },
+        roles: ['storage'],
+      },
+      { id: 'session-storage', plugin: 'sessionStorageRow', config: { slot: 'local', keep: 1 } },
+      {
+        id: 'session-access',
+        plugin: 'sessionAccessRow',
+        config: { requestJournalFile: '/state/requests.jsonl' },
+      },
+      { id: 'server-entry', plugin: 'serverEntryRow', config: { listenPort: 7 } },
+      { id: 'front', plugin: 'frontRow', config: {}, roles: ['daemon'] },
+      { id: 'other', plugin: 'otherRow', config: { as: 'it is' } },
+    ] as unknown as PluginRow[]
+  const byId = (rows: readonly PluginRow[]) =>
+    new Map<string, PluginRow>(rows.map(row => [String(row.id), row]))
+
+  test('the storage service assembles exactly its own rows, as they are', () => {
+    expect(rowsOfRole('storage', tree(), '/state', undefined)).toEqual([tree()[0]])
+  })
+
+  test('the first worker asks the storage service, keeps its units itself, and listens on its own socket', () => {
+    const rows = rowsOfRole('worker', tree(), '/state', 0)
+    expect(rows.map(row => row.id)).toEqual([
+      'storage',
+      'session-storage',
+      'session-access',
+      'server-entry',
+      'other',
+    ])
+    const made = byId(rows)
+    expect(made.get('storage')).toEqual({
+      id: 'storage',
+      plugin: 'serviceStorageRow',
+      roles: ['storage'],
+      config: {
+        socket: '/state/storage.sock',
+        holder: 'worker-1',
+        local: { storageRoot: '/state/storage' },
+        unitPort: { prefix: '/state/', suffix: '.unit' },
+      },
+    })
+    expect(made.get('session-storage')?.config).toEqual({
+      slot: 'local',
+      keep: 1,
+      directoryService: { socket: '/state/storage.sock' },
+    })
+    expect(made.get('session-access')?.config).toEqual({
+      requestJournalFile: '/state/requests.jsonl',
+    })
+    expect(made.get('server-entry')?.config).toEqual({
+      listenPort: 7,
+      listenPath: '/state/worker-0.sock',
+      unitOwner: 'worker-1',
+    })
+    expect(made.get('other')).toEqual(tree()[5])
+  })
+
+  test('a later worker holds an execution slot, a request journal and a name of its own', () => {
+    const made = byId(rowsOfRole('worker', tree(), '/state', 1))
+    expect(made.get('storage')?.config).toMatchObject({ holder: 'worker-2' })
+    expect(made.get('session-storage')?.config).toEqual({
+      slot: 'local-2',
+      keep: 1,
+      directoryService: { socket: '/state/storage.sock' },
+    })
+    expect(made.get('session-access')?.config).toEqual({
+      requestJournalFile: '/state/requests-2.jsonl',
+    })
+    expect(made.get('server-entry')?.config).toEqual({
+      listenPort: 7,
+      listenPath: '/state/worker-1.sock',
+      unitOwner: 'worker-2',
+    })
+  })
+
+  test('names the slot after local when the row names none, and leaves a journal it was not given alone', () => {
+    const bare = tree().map(row =>
+      row.id === 'session-storage' || row.id === 'session-access' ? { ...row, config: {} } : row,
+    ) as unknown as PluginRow[]
+    const made = byId(rowsOfRole('worker', bare, '/state', 2))
+    expect(made.get('session-storage')?.config).toEqual({
+      slot: 'local-3',
+      directoryService: { socket: '/state/storage.sock' },
+    })
+    expect(made.get('session-access')?.config).toEqual({})
+  })
+
+  test('a worker that was given no slot keeps no units itself and names no owner', () => {
+    const made = byId(rowsOfRole('worker', tree(), '/state', undefined))
+    expect(made.get('storage')?.config).toEqual({
+      socket: '/state/storage.sock',
+      holder: 'worker-1',
+    })
+    expect(made.get('server-entry')?.config).toEqual({
+      listenPort: 7,
+      listenPath: '/state/worker-1.sock',
+    })
+    expect(made.get('session-storage')?.config).toEqual({
+      slot: 'local',
+      keep: 1,
+      directoryService: { socket: '/state/storage.sock' },
+    })
+  })
+
+  test('leaves a stand-in for the session storage as it is, and gives the daemon only its own rows', () => {
+    const stood = tree().map(row =>
+      row.id === 'session-storage' ? { ...row, plugin: 'stubPlugin' } : row,
+    ) as unknown as PluginRow[]
+    expect(byId(rowsOfRole('worker', stood, '/state', 1)).get('session-storage')).toEqual(stood[1])
+    expect(rowsOfRole('daemon', tree(), '/state', undefined)).toEqual([tree()[4]])
+  })
+
+  test('names a worker after its slot, counted from one', () => {
+    expect([unitOwnerOf(0), unitOwnerOf(3)]).toEqual(['worker-1', 'worker-4'])
   })
 })
