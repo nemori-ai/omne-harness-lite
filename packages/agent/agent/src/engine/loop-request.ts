@@ -268,7 +268,15 @@ const AGAINST: { readonly [K in LoopRequest['kind']]: Against<K> } = {
     const call = held(recorded)
     if (call?.target.kind !== 'model' || call.target.named !== request.command)
       return `the record has ${describe(recorded)}, not a ${request.command} of a named model`
-    return canonical(call.request) === canonical(request.fields)
+    const written =
+      request.command === 'live' && isRecord(call.request ?? null)
+        ? Object.fromEntries(
+            Object.entries(call.request as Record<string, LoopData>).filter(
+              ([k]) => k !== 'opening',
+            ),
+          )
+        : call.request
+    return canonical(written) === canonical(request.fields)
       ? null
       : `the record asked a ${request.command} with other fields`
   },

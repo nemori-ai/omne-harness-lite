@@ -8,7 +8,6 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import {
   decodeCandidateRef,
   decodePositionRef,
-  openingWithout,
   type Access,
   type AssemblyCall,
   type AssemblyOperations,
@@ -59,7 +58,7 @@ function unread(failure: Failure) {
 }
 
 function ready(view: OpeningView, record: DurableEvidence): Opening {
-  const { history, measurement, compaction, instructions, placeholders } = view.coverage
+  const { history, measurement, instructions, placeholders } = view.coverage
   return {
     kind: 'ready',
     instructions: view.instructions,
@@ -68,11 +67,11 @@ function ready(view: OpeningView, record: DurableEvidence): Opening {
       history: {
         epoch: history.epoch,
         read: history.read,
+        dropped: history.dropped,
         delivered: history.delivered,
         tokens: history.tokens,
       },
       measurement,
-      compaction,
       instructions,
       placeholders,
       record,
@@ -114,11 +113,8 @@ export function createOpeningPreparation<P>(
       instructions: { own: input.instructions, joint: OPENING_INSTRUCTIONS_JOINT },
     }
     const answer = await given.staged(tenant, access, target, call, groups.ok, async operations => {
-      const derived = await operations.open(call, request)
-      if (!('view' in derived)) return { failure: failureOfAssembly(derived) }
-      // No compaction is assembled for an opening: a history past the limits is left out.
-      const view =
-        derived.kind === 'fits' ? derived.view : openingWithout(derived.view, 'unavailable')
+      const view = await operations.open(call, request)
+      if ('kind' in view) return { failure: failureOfAssembly(view) }
       return { ok: ready(view, given.materials.mint('coverage', place, view.coverage)) }
     })
     return 'ok' in answer ? succeed(answer.ok) : unread(answer.failure)

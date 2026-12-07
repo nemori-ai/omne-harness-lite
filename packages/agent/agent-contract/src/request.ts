@@ -106,9 +106,14 @@ export type OpeningRecipient = Readonly<{ route: string; profile: Adoption; limi
 export type OpeningTurn = Readonly<{ role: 'developer' | 'user' | 'assistant'; text: string }>
 /** What an opening shows of how it was made; the preparer gives its record, the caller keeps it as it is. */
 export type OpeningCoverage = Readonly<{
-  history: Readonly<{ epoch: string; read: number; delivered: number; tokens: number }>
+  history: Readonly<{
+    epoch: string
+    read: number
+    dropped: number
+    delivered: number
+    tokens: number
+  }>
   measurement: 'estimate'
-  compaction: 'not-needed' | Readonly<{ unused: 'unavailable' | 'failed' | 'still-over-limit' }>
   instructions: Readonly<{ tokens: number; cut: number }>
   placeholders: number
   record: DurableEvidence

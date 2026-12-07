@@ -74,46 +74,54 @@ async function opened(history: readonly Message[], given = request()) {
   return operationsFor(input, ports, policies).open(input.identity, given)
 }
 
+const TURNS = [
+  { role: 'user', text: 'what is the weather in Oslo', from: entry('entry:0') },
+  { role: 'assistant', text: 'Let me look it up.', from: entry('entry:1') },
+  { role: 'assistant', text: 'It rains, 4 degrees.', from: entry('entry:3') },
+  { role: 'user', text: `a wet street\n\n${OPENING_PLACEHOLDERS.image}`, from: entry('entry:4') },
+  { role: 'developer', text: 'The person shares their screen.', from: entry('entry:5') },
+]
+const coverageOf = (kept: number, tokens: number) => ({
+  recipient: { route: 'lab/live', profile: adoption },
+  history: { epoch, upper: upper(5), read: 5, dropped: 5 - kept, delivered: kept, tokens },
+  measurement: 'estimate',
+  instructions: { tokens: estimateLiveTokens('be brief'), cut: 0 },
+  placeholders: 1,
+  prompt: { sections: [], digest: expect.any(String) },
+})
+
 describe('the opening of a live call (CX-50)', () => {
   it('takes the words of the history: no tool call or result, a placeholder for a picture without text', async () => {
-    const derived = await opened(HISTORY)
-    expect(derived).toEqual({
-      kind: 'fits',
-      view: {
-        instructions: '',
-        history: [
-          { role: 'user', text: 'what is the weather in Oslo', from: entry('entry:0') },
-          { role: 'assistant', text: 'Let me look it up.', from: entry('entry:1') },
-          { role: 'assistant', text: 'It rains, 4 degrees.', from: entry('entry:3') },
-          {
-            role: 'user',
-            text: `a wet street\n\n${OPENING_PLACEHOLDERS.image}`,
-            from: entry('entry:4'),
-          },
-          { role: 'developer', text: 'The person shares their screen.', from: entry('entry:5') },
-        ],
-        coverage: {
-          recipient: { route: 'lab/live', profile: adoption },
-          history: { epoch, upper: upper(5), read: 5, delivered: 5, tokens: 40 },
-          measurement: 'estimate',
-          compaction: 'not-needed',
-          instructions: { tokens: estimateLiveTokens('be brief'), cut: 0 },
-          placeholders: 1,
-          prompt: { sections: [], digest: expect.any(String) },
-        },
-      },
+    expect(await opened(HISTORY)).toEqual({
+      instructions: '',
+      history: TURNS,
+      coverage: coverageOf(5, 40),
     })
   })
 
-  it('says over when the history is past the number of messages or of tokens the model takes', async () => {
-    const byCount = await opened(HISTORY, request({ historyMessages: '4' }))
-    const byTokens = await opened(HISTORY, request({ historyTokens: '39' }))
+  it('keeps the most recent turns that fit when the history is past a limit, and says how many it dropped', async () => {
+    const byCount = await opened(HISTORY, request({ historyMessages: '3' }))
+    expect(byCount).toEqual({
+      instructions: '',
+      history: TURNS.slice(2),
+      coverage: coverageOf(3, 25),
+    })
+    const byTokens = await opened(HISTORY, request({ historyTokens: '24' }))
+    expect(byTokens).toEqual({
+      instructions: '',
+      history: TURNS.slice(3),
+      coverage: coverageOf(2, 18),
+    })
     const atBoth = await opened(HISTORY, request({ historyMessages: '5', historyTokens: '40' }))
-    expect([byCount, byTokens, atBoth].map(each => ('kind' in each ? each.kind : null))).toEqual([
-      'over',
-      'over',
-      'fits',
-    ])
+    expect('history' in atBoth ? atBoth.history : null).toEqual(TURNS)
+  })
+
+  it('gives no history when the last turn alone is past the token limit', async () => {
+    expect(await opened(HISTORY, request({ historyTokens: '10' }))).toEqual({
+      instructions: '',
+      history: [],
+      coverage: coverageOf(0, 0),
+    })
   })
 })
 

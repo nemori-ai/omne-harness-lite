@@ -83,7 +83,7 @@ describe('the opening of a live call, on the release tree (AG-65, CX-50)', () =>
         'Print the marker, then say done.',
       )
       expect(JSON.stringify(ready.history)).not.toContain('opening-tool-done')
-      expect(ready.coverage.compaction).toBe('not-needed')
+      expect(ready.coverage.history.dropped).toBe(0)
     },
   )
 })

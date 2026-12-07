@@ -17,18 +17,17 @@ const WORDS_ONLY: NativeCapability = Object.freeze({ input: Object.freeze(['text
 
 export type OpeningRole = 'developer' | 'user' | 'assistant'
 export type OpeningTurn = Readonly<{ role: OpeningRole; text: string; from: RecordEntryRef }>
-export type OpeningUnused = 'unavailable' | 'failed' | 'still-over-limit'
 export type OpeningCoverage = Readonly<{
   recipient: Readonly<{ route: string; profile: Adoption }>
   history: Readonly<{
     epoch: EpochId
     upper: HistoryUpper
     read: number
+    dropped: number
     delivered: number
     tokens: number
   }>
   measurement: 'estimate'
-  compaction: 'not-needed' | Readonly<{ unused: OpeningUnused }>
   instructions: Readonly<{ tokens: number; cut: number }>
   placeholders: number
   prompt: Readonly<{ sections: Coverage['prompt']['sections']; digest: string }>
@@ -38,8 +37,6 @@ export type OpeningView = Readonly<{
   history: readonly OpeningTurn[]
   coverage: OpeningCoverage
 }>
-export type OpeningDerivation = Readonly<{ kind: 'fits' | 'over'; view: OpeningView }>
-
 export type OpeningRequest = Readonly<{
   recipient: Readonly<{ route: string; profile: Adoption; limits: LiveLimits }>
   instructions: Readonly<{ own: string; joint: string }>
@@ -134,49 +131,47 @@ export function openingInstructions(
 const systemText = (blocks: readonly ContentBlock[]) =>
   blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n\n')
 
-/** The opening of a live call: the layers of a request whose recipient is that live model, and whether its history fits. */
-export function openingOf(material: OpeningMaterial): OpeningDerivation {
-  const { request, history, prompt } = material
-  const { limits } = request.recipient
-  const instructions = openingInstructions(systemText(prompt.blocks), request)
-  const { turns, placeholders } = openingTurns(history.messages, material.policy)
-  const tokens = openingTokens(turns)
-  const fits =
-    turns.length <= Number(limits.historyMessages) && tokens <= Number(limits.historyTokens)
-  return {
-    kind: fits ? 'fits' : 'over',
-    view: {
-      instructions: instructions.text,
-      history: turns,
-      coverage: {
-        recipient: { route: request.recipient.route, profile: request.recipient.profile },
-        history: {
-          epoch: history.epoch,
-          upper: history.upper,
-          read: turns.length,
-          delivered: turns.length,
-          tokens,
-        },
-        measurement: 'estimate',
-        compaction: 'not-needed',
-        instructions: { tokens: instructions.tokens, cut: instructions.cut },
-        placeholders,
-        prompt: { sections: prompt.sections, digest: prompt.digest },
-      },
-    },
+/** The most recent turns that fit, whole: the oldest go first, and a turn past the limit alone ends the tail. */
+export function openingTail(
+  turns: readonly OpeningTurn[],
+  limits: Pick<LiveLimits, 'historyMessages' | 'historyTokens'>,
+): Readonly<{ kept: readonly OpeningTurn[]; tokens: number }> {
+  const most = Number(limits.historyMessages)
+  const budget = Number(limits.historyTokens)
+  let start = turns.length
+  let tokens = 0
+  while (start > 0 && turns.length - start < most) {
+    const cost = estimateLiveTokens(turns[start - 1]?.text ?? '')
+    if (tokens + cost > budget) break
+    tokens += cost
+    start -= 1
   }
+  return { kept: turns.slice(start), tokens }
 }
 
-/** The view with no history: what an opening is when its history did not fit and no compaction made it fit. */
-export function openingWithout(view: OpeningView, unused: OpeningUnused): OpeningView {
-  const { coverage } = view
+/** The opening of a live call: the layers of a request whose recipient is that live model, its history cut to fit. */
+export function openingOf(material: OpeningMaterial): OpeningView {
+  const { request, history, prompt } = material
+  const instructions = openingInstructions(systemText(prompt.blocks), request)
+  const { turns, placeholders } = openingTurns(history.messages, material.policy)
+  const { kept, tokens } = openingTail(turns, request.recipient.limits)
   return {
-    ...view,
-    history: [],
+    instructions: instructions.text,
+    history: kept,
     coverage: {
-      ...coverage,
-      history: { ...coverage.history, delivered: 0, tokens: 0 },
-      compaction: { unused },
+      recipient: { route: request.recipient.route, profile: request.recipient.profile },
+      history: {
+        epoch: history.epoch,
+        upper: history.upper,
+        read: turns.length,
+        dropped: turns.length - kept.length,
+        delivered: kept.length,
+        tokens,
+      },
+      measurement: 'estimate',
+      instructions: { tokens: instructions.tokens, cut: instructions.cut },
+      placeholders,
+      prompt: { sections: prompt.sections, digest: prompt.digest },
     },
   }
 }

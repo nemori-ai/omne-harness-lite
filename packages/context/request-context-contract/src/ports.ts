@@ -2,7 +2,7 @@ import type * as M from '@omne-harness/model-contract'
 import type { CompactionContext, RecordEntryRef } from '@omne-harness/message'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { Access, Adoption } from './refs.js'
-import type { OpeningDerivation, OpeningRequest } from './opening.js'
+import type { OpeningRequest, OpeningView } from './opening.js'
 import type {
   AssemblyCall,
   AssemblyFailure,
@@ -87,5 +87,5 @@ export interface AssemblyOperations<P> {
   open(
     call: AssemblyCall<P>,
     request: OpeningRequest,
-  ): Promise<OpeningDerivation | AssemblyFailure | AssemblyUnknown>
+  ): Promise<OpeningView | AssemblyFailure | AssemblyUnknown>
 }

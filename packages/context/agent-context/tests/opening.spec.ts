@@ -59,9 +59,8 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
         { role: 'user', text: 'thanks' },
       ],
       coverage: {
-        history: { epoch: expect.any(String), read: 2, delivered: 2, tokens: 5 },
+        history: { epoch: expect.any(String), read: 2, dropped: 0, delivered: 2, tokens: 5 },
         measurement: 'estimate',
-        compaction: 'not-needed',
         instructions: {
           tokens: estimateLiveTokens(`# Role\n# Trust${OPENING_INSTRUCTIONS_JOINT}be brief`),
           cut: 0,
@@ -73,29 +72,39 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
     expect(w.materials.key(ready.coverage.record)?.kind).toBe('coverage')
   })
 
-  it('gives no history when the history is past a limit and no compaction is assembled, and writes nothing', async () => {
+  it('keeps the most recent turn that fits, asks no compaction and leaves the model view of the session as it was', async () => {
     const w = await world()
-    const before = {
+    let compactions = 0
+    const context = w.parts.history.compactionContext.bind(w.parts.history)
+    Reflect.set(w.parts.history, 'compactionContext', async (input: never) => {
+      compactions += 1
+      return context(input)
+    })
+    const seen = async () => ({
+      rows: await w.f.history.read({
+        access: w.access,
+        evidence: w.f.history.evidence(),
+        cursor: null,
+        budgetBytes: 1 << 20,
+      }),
       frozen: w.frozen.length,
       adopted: await w.adopted.readSource({ access: w.access, target: w.f.target }),
-    }
+    })
+    const before = await seen()
     const ready = readyOf(
       await w.requests.prepareOpening(openingInput(w, { historyMessages: '1' })),
     )
-    expect(ready.history).toEqual([])
+    expect(ready.history).toEqual([{ role: 'user', text: 'thanks' }])
     expect(ready.instructions).toBe('# Role\n# Trust')
-    expect(ready.coverage.compaction).toEqual({ unused: 'unavailable' })
     expect(ready.coverage.history).toEqual({
       epoch: expect.any(String),
       read: 2,
-      delivered: 0,
-      tokens: 0,
+      dropped: 1,
+      delivered: 1,
+      tokens: 2,
     })
-    const after = {
-      frozen: w.frozen.length,
-      adopted: await w.adopted.readSource({ access: w.access, target: w.f.target }),
-    }
-    expect(after).toEqual(before)
+    expect(await seen()).toEqual(before)
+    expect(compactions).toBe(0)
   })
 
   it('keeps the words of the node whole and cuts the system prompt from its end', async () => {

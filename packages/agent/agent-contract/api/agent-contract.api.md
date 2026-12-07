@@ -4965,13 +4965,11 @@ export type OpeningCoverage = Readonly<{
     history: Readonly<{
         epoch: string;
         read: number;
+        dropped: number;
         delivered: number;
         tokens: number;
     }>;
     measurement: 'estimate';
-    compaction: 'not-needed' | Readonly<{
-        unused: 'unavailable' | 'failed' | 'still-over-limit';
-    }>;
     instructions: Readonly<{
         tokens: number;
         cut: number;

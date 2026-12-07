@@ -80,12 +80,10 @@
 - `NewInputBatch` · `values.d.ts`
 - `OPENING_PLACEHOLDERS` · `opening.d.ts`
 - `OpeningCoverage` · `opening.d.ts`
-- `OpeningDerivation` · `opening.d.ts`
 - `OpeningMaterial` · `opening.d.ts`
 - `OpeningRequest` · `opening.d.ts`
 - `OpeningRole` · `opening.d.ts`
 - `OpeningTurn` · `opening.d.ts`
-- `OpeningUnused` · `opening.d.ts`
 - `OpeningView` · `opening.d.ts`
 - `PREFIX_BREAK_REASONS` · `values.d.ts`
 - `PassageRef` · `refs.d.ts`
@@ -166,9 +164,9 @@
 - `nativeRequirement` · `representation.d.ts`
 - `openingInstructions` · `opening.d.ts`
 - `openingOf` · `opening.d.ts`
+- `openingTail` · `opening.d.ts`
 - `openingTokens` · `opening.d.ts`
 - `openingTurns` · `opening.d.ts`
-- `openingWithout` · `opening.d.ts`
 - `project` · `projection.d.ts`
 - `projectForHuman` · `projection.d.ts`
 - `projectMessageForModel` · `projection.d.ts`
@@ -469,8 +467,8 @@ export { LAYER_ORDER, PREFIX_BREAK_REASONS, callIdentity } from './values.js';
 export type { FixedRequestRecord, FixedRequestRecordRejection } from './fixed-request.js';
 export { encodeFixedRequestRecord, decodeFixedRequestRecord } from './fixed-request.js';
 export { measureCandidate } from './measurement.js';
-export type { OpeningCoverage, OpeningDerivation, OpeningMaterial, OpeningRequest, OpeningRole, OpeningTurn, OpeningUnused, OpeningView, } from './opening.js';
-export { OPENING_PLACEHOLDERS, openingInstructions, openingOf, openingTokens, openingTurns, openingWithout, } from './opening.js';
+export type { OpeningCoverage, OpeningMaterial, OpeningRequest, OpeningRole, OpeningTurn, OpeningView, } from './opening.js';
+export { OPENING_PLACEHOLDERS, openingInstructions, openingOf, openingTail, openingTokens, openingTurns, } from './opening.js';
 ```
 
 ## 声明文件 `input-read.d.ts`
@@ -622,10 +620,10 @@ export declare function lineageFor<P>(access: Access<P>, projected: readonly Pro
 
 ```ts
 import type { OpeningInputs } from './input-read.js';
-import { type OpeningDerivation, type OpeningRequest } from './opening.js';
+import { type OpeningRequest, type OpeningView } from './opening.js';
 import type { RepresentationPolicyPort } from './ports.js';
 import type { AssemblyFailure } from './values.js';
-export declare function openingStable<P>(read: OpeningInputs<P>, request: OpeningRequest, policy: RepresentationPolicyPort): OpeningDerivation | AssemblyFailure;
+export declare function openingStable<P>(read: OpeningInputs<P>, request: OpeningRequest, policy: RepresentationPolicyPort): OpeningView | AssemblyFailure;
 ```
 
 ## 声明文件 `opening.d.ts`
@@ -648,7 +646,6 @@ export type OpeningTurn = Readonly<{
     text: string;
     from: RecordEntryRef;
 }>;
-export type OpeningUnused = 'unavailable' | 'failed' | 'still-over-limit';
 export type OpeningCoverage = Readonly<{
     recipient: Readonly<{
         route: string;
@@ -658,13 +655,11 @@ export type OpeningCoverage = Readonly<{
         epoch: EpochId;
         upper: HistoryUpper;
         read: number;
+        dropped: number;
         delivered: number;
         tokens: number;
     }>;
     measurement: 'estimate';
-    compaction: 'not-needed' | Readonly<{
-        unused: OpeningUnused;
-    }>;
     instructions: Readonly<{
         tokens: number;
         cut: number;
@@ -679,10 +674,6 @@ export type OpeningView = Readonly<{
     instructions: string;
     history: readonly OpeningTurn[];
     coverage: OpeningCoverage;
-}>;
-export type OpeningDerivation = Readonly<{
-    kind: 'fits' | 'over';
-    view: OpeningView;
 }>;
 export type OpeningRequest = Readonly<{
     recipient: Readonly<{
@@ -719,8 +710,11 @@ export declare function openingInstructions(system: string, request: OpeningRequ
     tokens: number;
     cut: number;
 }>;
-export declare function openingOf(material: OpeningMaterial): OpeningDerivation;
-export declare function openingWithout(view: OpeningView, unused: OpeningUnused): OpeningView;
+export declare function openingTail(turns: readonly OpeningTurn[], limits: Pick<LiveLimits, 'historyMessages' | 'historyTokens'>): Readonly<{
+    kept: readonly OpeningTurn[];
+    tokens: number;
+}>;
+export declare function openingOf(material: OpeningMaterial): OpeningView;
 ```
 
 ## 声明文件 `operation-context.d.ts`
@@ -762,7 +756,7 @@ import type * as M from '@omne-harness/model-contract';
 import type { CompactionContext, RecordEntryRef } from '@omne-harness/message';
 import type { ContentBlock } from '@omne-harness/content-block';
 import type { Access, Adoption } from './refs.js';
-import type { OpeningDerivation, OpeningRequest } from './opening.js';
+import type { OpeningRequest, OpeningView } from './opening.js';
 import type { AssemblyCall, AssemblyFailure, AssemblyResult, AssemblyUnknown, HistoryCursor, HistoryEvidence, InvalidReason, RepresentationOption } from './values.js';
 export type { HistoryRow } from './values.js';
 import type { HistoryRow } from './values.js';
@@ -844,7 +838,7 @@ export type AssemblyPolicies = Readonly<{
 export interface AssemblyOperations<P> {
     assemble(call: AssemblyCall<P>): Promise<AssemblyResult>;
     resume(call: AssemblyCall<P>): Promise<AssemblyResult>;
-    open(call: AssemblyCall<P>, request: OpeningRequest): Promise<OpeningDerivation | AssemblyFailure | AssemblyUnknown>;
+    open(call: AssemblyCall<P>, request: OpeningRequest): Promise<OpeningView | AssemblyFailure | AssemblyUnknown>;
 }
 ```
 

@@ -156,19 +156,17 @@ export { encodeFixedRequestRecord, decodeFixedRequestRecord } from './fixed-requ
 export { measureCandidate } from './measurement.js'
 export type {
   OpeningCoverage,
-  OpeningDerivation,
   OpeningMaterial,
   OpeningRequest,
   OpeningRole,
   OpeningTurn,
-  OpeningUnused,
   OpeningView,
 } from './opening.js'
 export {
   OPENING_PLACEHOLDERS,
   openingInstructions,
   openingOf,
+  openingTail,
   openingTokens,
   openingTurns,
-  openingWithout,
 } from './opening.js'

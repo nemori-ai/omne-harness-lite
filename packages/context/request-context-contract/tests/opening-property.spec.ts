@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { judgeMessage, type Message } from '@omne-harness/message'
+import { estimateLiveTokens } from '@omne-harness/model-contract'
 import {
   openingTokens,
-  openingWithout,
+  openingTurns,
   project,
-  type OpeningDerivation,
+  type OpeningView,
 } from '@omne-harness/request-context-contract'
 import { createScriptedRepresentationPolicy } from '@omne-harness/request-context-contract/testing'
 import { epoch, fixture, operationsFor, policiesFixture, rowWith, upper } from './fixtures.js'
@@ -85,36 +86,50 @@ async function derived(history: readonly Message[], seed: number) {
     input.identity,
     request(limitsOf(seed)),
   )
-  return { result: result as OpeningDerivation, rows }
+  return { result: result as OpeningView, rows }
 }
 
 const READABLE = new Set(['user', 'assistant', 'system_reminder', 'compaction'])
 const ROLE = { user: 'user', assistant: 'assistant', system_reminder: 'developer' } as const
 
 describe('the opening of any history (CX-50)', () => {
-  it('is words only, within the limits, each turn from a model-readable message, the same twice', async () => {
+  it('is words only, a suffix of the turns within the limits that one more turn would break, each from a model-readable message, the same twice', async () => {
     const seen = new Set<string>()
-    const kinds = { fits: 0, over: 0, placeholders: 0 }
+    const kinds = { whole: 0, cut: 0, empty: 0, placeholders: 0 }
     for (let seed = 1; seed <= CASES; seed++) {
       const history = historyOf(seed)
-      seen.add(JSON.stringify([history, limitsOf(seed)]))
+      const limits = limitsOf(seed)
+      seen.add(JSON.stringify([history, limits]))
       const { result, rows } = await derived(history, seed)
       const again = await derived(history, seed)
       expect(again.result).toEqual(result)
-      if (result.kind !== 'fits' && result.kind !== 'over') throw new Error(JSON.stringify(result))
-      kinds[result.kind] += 1
-      kinds.placeholders += result.view.coverage.placeholders
-      const ready =
-        result.kind === 'fits' ? result.view : openingWithout(result.view, 'unavailable')
-      const limits = limitsOf(seed)
-      expect(ready.history.length).toBeLessThanOrEqual(Number(limits.historyMessages))
-      expect(openingTokens(ready.history)).toBeLessThanOrEqual(Number(limits.historyTokens))
+      if (!('history' in result)) throw new Error(JSON.stringify(result))
+      const view = project(rows, epoch)
+      const all = openingTurns(view.messages, createScriptedRepresentationPolicy()).turns
+      const kept = result.history
+      expect(kept).toEqual(all.slice(all.length - kept.length))
+      expect(result.coverage.history).toMatchObject({
+        read: all.length,
+        dropped: all.length - kept.length,
+        delivered: kept.length,
+      })
+      const most = Number(limits.historyMessages)
+      const budget = Number(limits.historyTokens)
+      expect(kept.length).toBeLessThanOrEqual(most)
+      expect(openingTokens(kept)).toBeLessThanOrEqual(budget)
+      const next = all[all.length - kept.length - 1]
+      if (next !== undefined)
+        expect(
+          kept.length + 1 > most || openingTokens(kept) + estimateLiveTokens(next.text) > budget,
+        ).toBe(true)
+      kinds[kept.length === all.length ? 'whole' : kept.length === 0 ? 'empty' : 'cut'] += 1
+      kinds.placeholders += result.coverage.placeholders
       const readable = new Map(
-        project(rows, epoch)
-          .messages.filter(each => READABLE.has(each.message.role))
+        view.messages
+          .filter(each => READABLE.has(each.message.role))
           .map(each => [each.entry, each.message.role]),
       )
-      for (const turn of result.view.history) {
+      for (const turn of all) {
         expect(typeof turn.text === 'string' && turn.text !== '').toBe(true)
         const role = readable.get(turn.from) as keyof typeof ROLE | undefined
         expect(role === undefined ? null : ROLE[role]).toBe(turn.role)
@@ -124,7 +139,7 @@ describe('the opening of any history (CX-50)', () => {
       `opening property: ${String(seen.size)} distinct histories of ${String(CASES)}`,
       kinds,
     )
-    expect(kinds.fits > 0 && kinds.over > 0 && kinds.placeholders > 0).toBe(true)
     expect(seen.size).toBeGreaterThan(CASES / 2)
+    expect(kinds.whole > 0 && kinds.cut > 0 && kinds.empty > 0 && kinds.placeholders > 0).toBe(true)
   })
 })

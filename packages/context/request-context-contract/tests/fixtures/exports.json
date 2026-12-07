@@ -789,11 +789,6 @@
               "pending": false
             },
             {
-              "name": "OpeningDerivation",
-              "kind": "type",
-              "pending": false
-            },
-            {
               "name": "OpeningMaterial",
               "kind": "type",
               "pending": false
@@ -810,11 +805,6 @@
             },
             {
               "name": "OpeningTurn",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "OpeningUnused",
               "kind": "type",
               "pending": false
             },
@@ -849,7 +839,7 @@
               "pending": false
             },
             {
-              "name": "openingWithout",
+              "name": "openingTail",
               "kind": "value",
               "pending": false
             },

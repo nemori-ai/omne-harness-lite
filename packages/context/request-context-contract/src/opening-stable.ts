@@ -1,7 +1,7 @@
 import { declareTools } from './declare-tools.js'
 import { layersOf } from './assembly-layers.js'
 import type { OpeningInputs } from './input-read.js'
-import { openingOf, type OpeningDerivation, type OpeningRequest } from './opening.js'
+import { openingOf, type OpeningRequest, type OpeningView } from './opening.js'
 import type { RepresentationPolicyPort } from './ports.js'
 import { assembleSystemPrompt } from './prompt.js'
 import { project } from './projection.js'
@@ -12,7 +12,7 @@ export function openingStable<P>(
   read: OpeningInputs<P>,
   request: OpeningRequest,
   policy: RepresentationPolicyPort,
-): OpeningDerivation | AssemblyFailure {
+): OpeningView | AssemblyFailure {
   const { evidence } = read.history
   const view = project(read.rows, evidence.epoch)
   const prompt = assembleSystemPrompt(

@@ -1,4 +1,5 @@
 // @module-tag slow
+import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
 import type {
   LoopData,
@@ -29,14 +30,27 @@ const READY: Opening = {
     { role: 'developer', text: 'The person shares their screen.' },
   ],
   coverage: {
-    history: { epoch: 'e-1', read: 3, delivered: 3, tokens: 25 },
+    history: { epoch: 'e-1', read: 3, dropped: 0, delivered: 3, tokens: 25 },
     measurement: 'estimate',
-    compaction: 'not-needed',
     instructions: { tokens: 14, cut: 0 },
     placeholders: 0,
     record: { owner: 'context', record: 'coverage-1', revision: '1', digest: 'd' },
   },
 }
+
+// sha256 of [the prepared instructions, the turns as [role, text]]; 25 tokens is ceil(bytes / 3) summed over the turns.
+const DIGEST = `sha256:${createHash('sha256')
+  .update(
+    JSON.stringify([
+      'You are the voice of a helper.',
+      [
+        ['user', 'book the train to Bergen'],
+        ['assistant', 'Booked, seat 41.'],
+        ['developer', 'The person shares their screen.'],
+      ],
+    ]),
+  )
+  .digest('hex')}`
 
 const opening = (fields: Readonly<Record<string, LoopData>>): LoopData => ({
   start: 'take',
@@ -165,7 +179,13 @@ describe('a live call that opens on the conversation (AG-65)', () => {
     ])
     const entries = await recorded(w)
     expect(entries.find(entry => entry.kind === 'asked' && entry.target.kind === 'model')).toEqual(
-      expect.objectContaining({ request: { conversation: true, instructions: 'be brief' } }),
+      expect.objectContaining({
+        request: {
+          conversation: true,
+          instructions: 'be brief',
+          opening: { digest: DIGEST, messages: 3, tokens: 25 },
+        },
+      }),
     )
     const written = JSON.stringify(entries)
     for (const said of [READY.instructions, ...READY.history.map(turn => turn.text)])
