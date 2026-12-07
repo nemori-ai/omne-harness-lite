@@ -69,6 +69,7 @@ describe('a request for a workflow (C309)', () => {
     expect(dispatchRequestSchema.safeParse({ ...asked, graph: GRAPH }).success).toBe(true)
     expect(dispatchRequestSchema.safeParse({ ...asked, definition: 'triage' }).success).toBe(true)
     expect(dispatchRequestSchema.safeParse(asked).success).toBe(false)
+    expect(dispatchRequestSchema.safeParse({ ...asked, agent: 'helper' }).success).toBe(false)
     expect(
       dispatchRequestSchema.safeParse({ ...asked, graph: GRAPH, definition: 'triage' }).success,
     ).toBe(false)

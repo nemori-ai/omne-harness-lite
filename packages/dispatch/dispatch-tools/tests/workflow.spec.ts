@@ -490,7 +490,9 @@ describe('stop (C308)', () => {
 
   it('refuses a dispatch that is not a workflow, and withdraws nothing', async () => {
     const w = world({ show: async () => done(dispatchOf()) })
-    await expect(executorOf().execute(stop, null, segment(w))).rejects.toThrow(/not-a-workflow/u)
+    await expect(executorOf().execute(stop, null, segment(w))).rejects.toThrow(
+      'not-a-workflow: that dispatch is not a workflow: stop takes a workflow this session ran; withdraw other work with Agents',
+    )
     expect(w.made('withdraw')).toEqual([])
   })
 

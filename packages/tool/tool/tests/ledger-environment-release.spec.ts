@@ -615,6 +615,32 @@ describe('restricted settled facts task', () => {
     const after = (await f.load()).tasks
     expect(after.filter(current => current.kind === 'release')).toEqual([])
     expect(after.filter(current => current.kind === 'settle')).toMatchObject([{ state: 'blocked' }])
+    const written = f.commits
+      .at(-1)
+      ?.writes.map(row => (row.kind === 'put' ? row.record.kind : row.kind))
+    expect(written).toEqual(['task', 'operation', 'call', 'delete'])
+  })
+
+  it('finds nothing more to plan and no settle task to remove when the source says once more that it ended', async () => {
+    const f = await settlementFixture({
+      terminal: { kind: 'failed', cause: 'executor', diagnostic: 'failed' },
+    })
+    ok(await f.preserve())
+    const record = async (operation: string) => {
+      const task = (await f.load()).tasks.find(task => task.kind === 'facts')
+      if (task === undefined) throw new Error('fixture facts task')
+      return f.ledger.commands.recordTask({
+        ...f.access,
+        operation: operationId(operation),
+        task,
+        resolution: { kind: 'blocked', reason: 'settled-facts-source-ended' },
+      })
+    }
+    ok(await record('barrier-once'))
+    const once = (await f.load()).tasks
+    expect(once.filter(current => current.kind === 'settle')).toEqual([])
+    ok(await record('barrier-again'))
+    expect((await f.load()).tasks).toEqual(once)
   })
 
   it.each(['unknown-applied', 'unknown-dropped'] as const)(

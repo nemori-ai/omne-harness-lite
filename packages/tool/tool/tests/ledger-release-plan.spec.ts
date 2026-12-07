@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { defaultResultPolicy } from '@omne-harness/tool-contract/provider'
 import { digestOf } from '../src/evidence.ts'
-import { planOwedReleases } from '../src/ledger-release-plan.ts'
+import { planOwedReleases, settledResultValue } from '../src/ledger-release-plan.ts'
 import { decideResumePlan, resumePreparationOperation } from '../src/ledger-resumption.ts'
 import { decidePrepared } from '../src/ledger-start.ts'
 import { evidence, ok, operationId, principalA, tenantA } from './runtime-values.ts'
@@ -130,6 +131,16 @@ describe('the environment a resume segment leaves behind (TL-80)', () => {
   })
 })
 
+describe('settledResultValue: the result a settled call keeps', () => {
+  it('is none for a call the ledger does not know, and for one that has not settled', async () => {
+    const snapshot = await accepted(await suspendedCall())
+    expect(settledResultValue({ ...snapshot, call: null }, defaultResultPolicy)).toEqual({
+      ok: null,
+    })
+    expect(settledResultValue(snapshot, defaultResultPolicy)).toEqual({ ok: null })
+  })
+})
+
 describe('planOwedReleases: what a call gives back once its output is kept (TL-80)', () => {
   it('plans the environment it holds and each one it owes, every one under its own preparation', async () => {
     const snapshot = unreleased(await accepted(await suspendedCall()))
@@ -149,6 +160,11 @@ describe('planOwedReleases: what a call gives back once its output is kept (TL-8
       first.operation,
     ])
     expect(new Set(planned.ok.map(plan => plan.release.operation)).size).toBe(2)
+    const pending = { kind: 'pending', diagnostic: 'environment-release-pending' }
+    expect(planned.ok.flatMap(plan => putsOf(plan.writes, 'environment-release'))).toMatchObject([
+      { environmentRelease: { progress: pending } },
+      { environmentRelease: { progress: pending } },
+    ])
   })
 
   it('plans what is owed even when the call holds no environment at the moment', async () => {

@@ -760,6 +760,8 @@ export async function openW2World(options: W2Options) {
         label: { intent: 'wait', tool: 'read_file', command: null, preview: '' },
         evidence: evidenceOf(`w2/tool/placeholder/${index}`),
       })
+      // A world that was closed took its receiver with it: what its tool still had to deliver has nowhere to go.
+      if (!driving) return
       if (placed === null || !('ok' in placed))
         throw new Error(`the placeholder was not saved: ${JSON.stringify(placed)}`)
       afterSave()

@@ -194,10 +194,26 @@ describe('the environment of a call that ends before it starts (TL-80)', () => {
 })
 
 describe('a resume segment the quota refuses (TL-81)', () => {
-  it('waits for capacity under a new preparation and resumes once there is room, not held for ever', async () => {
+  it.each(['quotaExceeded', 'globalCapacityExceeded'] as const)(
+    'waits for capacity under a new preparation and resumes once there is room, not held for ever: %s',
+    resumesAfter,
+  )
+
+  it('stops at a refusal until the driver comes back to it: one preparation is refused a turn', async () => {
     let refusals = 0
     const built = setup((_operation, purpose) =>
-      purpose === 'resume' && (refusals += 1) <= 2 ? 'quotaExceeded' : null,
+      purpose === 'resume' ? ((refusals += 1), 'quotaExceeded') : null,
+    )
+    await suspended(built)
+    built.bridge.decide(FIRST, ANSWER)
+    await built.harness.drive('c1')
+    expect(refusals).toBe(1)
+  })
+
+  async function resumesAfter(reason: string) {
+    let refusals = 0
+    const built = setup((_operation, purpose) =>
+      purpose === 'resume' && (refusals += 1) <= 2 ? reason : null,
     )
     await suspended(built)
     await answered(built)
@@ -215,13 +231,23 @@ describe('a resume segment the quota refuses (TL-81)', () => {
       terminal: { kind: 'completed' },
     })
     expect([...built.environments.released].sort()).toEqual([...built.environments.prepared].sort())
-  })
+  }
 
-  it('keeps a resume refused for another reason suspended with its reason, as before', async () => {
-    const built = setup((_operation, purpose) => (purpose === 'resume' ? 'notAuthorized' : null))
+  it('keeps a resume refused for another reason suspended under the same preparation, as before', async () => {
+    const asked = new Set<string>()
+    const built = setup((operation, purpose) => {
+      if (purpose !== 'resume') return null
+      asked.add(operation)
+      return 'notAuthorized'
+    })
     await suspended(built)
     await answered(built)
+    for (let round = 0; round < 3; round += 1) {
+      await built.harness.drive('c1')
+      await settle(built.harness)
+    }
     expect((await built.harness.state('c1')).phase).toBe('suspended')
+    expect(asked.size).toBe(1)
   })
 })
 

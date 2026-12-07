@@ -118,6 +118,9 @@ describe('the end a loop asks for, as the record holds it', () => {
     expect(refused({ ...standing, stopped: {} })).toEqual({
       failure: 'the stop counts is not a list',
     })
+    expect(refused({ ...standing, stopped: [{ node: 'fan/work', times: 1, call: 2 }] })).toEqual({
+      failure: 'a stop count has the field "call"',
+    })
     expect(refused({ ...standing, shares: {} })).toEqual({
       failure: 'the share counts is not a list',
     })

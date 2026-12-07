@@ -137,8 +137,8 @@ describe('a loop definition package', () => {
   it('is refused, with the reason, when a file is missing or another is there', async () => {
     expect(await refusal({ 'loop.json': GRAPH_TEXT })).toContain('LOOP.md')
     expect(await refusal({ 'LOOP.md': LOOP })).toContain('loop.json')
-    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': GRAPH_TEXT, 'extra.md': 'x' })).toContain(
-      'extra.md',
+    expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': GRAPH_TEXT, 'extra.md': 'x' })).toBe(
+      'a loop definition is LOOP.md and loop.json; the directory also has extra.md',
     )
     expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': '  \n' })).toBe('loop.json is not JSON')
     expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': '{ start: take }' })).toBe(

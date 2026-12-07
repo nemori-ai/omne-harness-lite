@@ -194,6 +194,13 @@ async function quiet(w: W2World, execution: AgentExecutionId, commits: readonly 
   }, 15_000)
 }
 
+// A draft kept ahead of its entry is one per pass, named by the revision that pass read and by what it holds (Agent
+// SPEC, the identity of a draft). A drive that comes back reads a later revision, so the records are compared without it.
+function passless<E>(entries: readonly E[]): E[] {
+  const named = /\/\d+\/([0-9a-f]{32}\/(?:request|allowed))/g
+  return JSON.parse(JSON.stringify(entries).replace(named, '/$1')) as E[]
+}
+
 async function straightRun(
   person?: Person,
   calls?: readonly string[],
@@ -214,7 +221,7 @@ async function straightRun(
   await w.runRound(1, 'what does the readme say', 30_000, 'settled')
   return {
     outcome: await w.lastOutcome(),
-    entries: commits.flatMap(commit => commit.entries),
+    entries: passless(commits.flatMap(commit => commit.entries)),
     commits: commits.length,
     models: asked.count,
     tools: w.tools.invoke.calls.length,
@@ -265,7 +272,7 @@ async function lostAfter(
   const { settled } = await recordUntilSettled(next, execution, 15_000)
   return {
     outcome: next.endedRuns()[0]?.outcome,
-    entries: [...before, ...after].flatMap(commit => commit.entries),
+    entries: passless([...before, ...after].flatMap(commit => commit.entries)),
     commits: before.length + after.length,
     models: asked.count,
     tools: firstTools + next.tools.invoke.calls.length,

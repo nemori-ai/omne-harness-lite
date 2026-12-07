@@ -251,10 +251,8 @@ function givenBackAtBarrier<B extends ContentBlock>(
   const plans = planOwedReleases(snapshot, call, basis, basis, mint)
   if ('failure' in plans) return plans
   const writes = plans.ok.flatMap(each => each.writes)
-  const settle = snapshot.tasks.find(task => task.kind === 'settle' && task.state === 'blocked')
+  const settle = snapshot.tasks.find(task => task.kind === 'settle')
   return succeed(
-    writes.length === 0 || settle === undefined
-      ? writes
-      : [...writes, { kind: 'delete', key: taskKey(settle) }],
+    settle === undefined ? writes : [...writes, { kind: 'delete', key: taskKey(settle) }],
   )
 }

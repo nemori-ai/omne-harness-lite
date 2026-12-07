@@ -7,6 +7,7 @@ import {
 } from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
 import {
+  GRAPH_BODY_LIMITS,
   LOOP_DEFINITION_CATALOG,
   decodeWorkflowDefinition,
   narrowLoopCatalog,
@@ -72,6 +73,8 @@ outcome: { type: object, properties: { city: { type: string } }, required: [city
 Give it the items as JSON.
 `
 const GRAPH_TEXT = JSON.stringify(GRAPH)
+// The body keeps the graph one level down, and the graph keeps what a variable holds two levels down.
+const DEEPEST = GRAPH_BODY_LIMITS.maxDepth - 3
 
 const LIMITS = {
   maxBytes: 100_000,
@@ -126,13 +129,21 @@ describe('a workflow definition package', () => {
     expect(decodeWorkflowDefinition(RULES, judged.ok.body)).toMatchObject({
       ok: { description: '', input: null, outcome: null },
     })
+    const kept = JSON.parse(writeJsonText(judged.ok.body)) as Record<string, unknown>
+    expect(Object.keys(kept).sort()).toEqual(['graph', 'manifest', 'name', 'summary'])
+  })
+
+  it('takes the two files in whichever order the directory lists them', async () => {
+    expect(await judge({ 'workflow.json': GRAPH_TEXT, 'WORKFLOW.md': DOC })).toHaveProperty('ok')
   })
 
   it('is refused, with the reason, when a file is missing or another is there', async () => {
     expect(await refusal({ 'workflow.json': GRAPH_TEXT })).toContain('WORKFLOW.md')
     expect(await refusal({ 'WORKFLOW.md': DOC })).toContain('workflow.json')
     const more = { 'WORKFLOW.md': DOC, 'workflow.json': GRAPH_TEXT, 'extra.md': 'x' }
-    expect(await refusal(more)).toContain('extra.md')
+    expect(await refusal(more)).toBe(
+      'a workflow definition is WORKFLOW.md and workflow.json; the directory also has extra.md',
+    )
     expect(await refusal({ 'WORKFLOW.md': DOC, 'workflow.json': '{ start }' })).toBe(
       'workflow.json is not JSON',
     )
@@ -146,9 +157,29 @@ describe('a workflow definition package', () => {
       'WORKFLOW.md': DOC,
       'workflow.json': JSON.stringify({ ...GRAPH, nodes }),
     })
-    expect(said).toContain('workflow.json: ')
+    expect(said.startsWith('workflow.json: ')).toBe(true)
+    expect(said).toMatch(/"wait"; sort: /u)
     expect(said).toContain('sort')
     expect(said).toContain('take')
+  })
+
+  it('is refused as too large or too deep to keep when its graph is read but the whole definition is past the bound', async () => {
+    const nest = (levels: number): unknown => (levels === 0 ? 'x' : { deeper: nest(levels - 1) })
+    const outcomeAt = async (levels: number) => {
+      const graph = JSON.stringify({ ...GRAPH, vars: { held: nest(levels) } })
+      const judged = await judge({ 'WORKFLOW.md': DOC, 'workflow.json': graph })
+      if ('ok' in judged) return 'accepted'
+      return judged.failure.kind === 'invalid-package' ? judged.failure.reason : judged.failure.kind
+    }
+    expect([
+      await outcomeAt(DEEPEST),
+      await outcomeAt(DEEPEST + 1),
+      await outcomeAt(DEEPEST + 2),
+    ]).toEqual([
+      'accepted',
+      'WORKFLOW.md: the definition is too large or too deep to keep',
+      'workflow.json is not JSON',
+    ])
   })
 
   it('is refused when a shape is none its owner takes, or its name is not the one it is published under', async () => {
@@ -170,6 +201,56 @@ describe('a workflow definition package', () => {
   })
 })
 
+describe('a workflow definition body that is refused', () => {
+  const WHOLE = { name: 'triage', summary: 'Sorts the items it is given.', graph: GRAPH }
+  const refused = (body: object, context?: { capabilityName: string }) => {
+    const decoded = decodeWorkflowDefinition(RULES, stored(body), context)
+    if ('ok' in decoded) throw new Error('the body was accepted')
+    return decoded.failure
+  }
+
+  it('says which part is wrong by its code, and why in words', () => {
+    const named = (name: unknown) => ({
+      code: 'invalid-name',
+      reason: `name ${JSON.stringify(name)} is not letters, digits, - and _ starting with a letter`,
+    })
+    expect(refused({ ...WHOLE, name: true })).toEqual(named(true))
+    expect(refused({ ...WHOLE, name: '1st' })).toEqual(named('1st'))
+    expect(refused(WHOLE, { capabilityName: 'other' })).toEqual({
+      code: 'name-mismatch',
+      reason: 'name is triage, not the name it is published under',
+    })
+    expect(refused({ ...WHOLE, summary: 5 })).toEqual({
+      code: 'invalid-summary',
+      reason: 'summary is missing or is not text',
+    })
+    expect(refused({ ...WHOLE, summary: ' ' })).toEqual({
+      code: 'invalid-summary',
+      reason: 'summary: says nothing',
+    })
+    expect(refused({ ...WHOLE, description: 5 })).toEqual({
+      code: 'invalid-description',
+      reason: 'the description is not text',
+    })
+    expect(refused({ ...WHOLE, input: [] })).toEqual({
+      code: 'invalid-shape',
+      reason: 'input is not a shape: a JSON Schema written as a mapping',
+    })
+    expect(refused({ ...WHOLE, outcome: { type: 'string' } })).toEqual({
+      code: 'invalid-shape',
+      reason: 'the outcome shape is not of an object',
+    })
+    expect(refused({ ...WHOLE, graph: 5 }).code).toBe('invalid-graph')
+    expect(refused({ ...WHOLE, points: [] })).toEqual({
+      code: 'unknown-field',
+      reason: 'the body has the field "points"',
+    })
+    expect(decodeWorkflowDefinition(RULES, 5)).toEqual({
+      failure: { code: 'unknown-field', reason: 'the body is not an object' },
+    })
+  })
+})
+
 describe('the workflow definition category', () => {
   it('is named WorkflowDefinition, keeps its packages under workflows, and sums a definition up by its name, its summary and its shapes', async () => {
     const contract = workflowBodyContract(RULES)
@@ -185,10 +266,24 @@ describe('the workflow definition category', () => {
       ok: false,
       rejected: 'unknown-field',
     })
-    expect(contract.summarize?.(judged.ok.body)).toMatchObject({
+    expect(contract.summarize?.(judged.ok.body)).toEqual({
       title: 'triage',
       description: 'Sorts the items it is given.',
+      facts: [
+        { name: '输入', text: '照声明的形状写的 JSON' },
+        { name: '结局', text: '照声明的形状写的 JSON' },
+      ],
     })
+    expect(contract.summarize?.(stored(whole))?.facts).toEqual([
+      { name: '输入', text: '任意文字' },
+      { name: '结局', text: '任意文字' },
+    ])
+    expect(() => contract.summarize?.(stored({ name: 'triage', graph: GRAPH }))).toThrow(
+      'workflow definition body failed judgment: invalid-summary',
+    )
+    expect(contract.layout?.limits).toEqual({ files: 16, fileBytes: 65_536, totalBytes: 131_072 })
+    expect(contract.deriveDeclarations(judged.ok.body)).toEqual({ entries: [] })
+    expect(contract.references(judged.ok.body)).toEqual([])
   })
 
   it('tells how to write one: the two files, and the kinds of node the catalog of its owner has', () => {
@@ -197,5 +292,38 @@ describe('the workflow definition category', () => {
     expect(display.authoring).toContain('workflow.json')
     expect(display.authoring).toContain('- tool (')
     expect(display.authoring).not.toContain('- model (')
+    expect(display.title).toBe('工作流定义')
+    expect(display.summary).toBe('一张编排好的图：按名字发起一次，或在别的图里当一步用。')
+    expect(display.authoring).toContain(
+      'The kinds of node, their fields and their outcomes follow.',
+    )
+    expect(display.authoring).toContain('input and outcome are optional JSON Schemas of an object.')
+    expect(display.authoring).toContain('DynamicWorkflow run starts it by its name')
+  })
+
+  it('shows an example that passes its own check: the two files as written are a definition', async () => {
+    const lines = (workflowDefinitionCategoryDisplay(RULES).authoring ?? '').split('\n')
+    const open = lines.indexOf('---')
+    const close = lines.indexOf('---', open + 1)
+    const drawn = lines.indexOf('and workflow.json beside it, the graph:')
+    expect(lines[open - 1]).toContain('WORKFLOW.md, whole and minimal:')
+    const judged = await judge({
+      'WORKFLOW.md': `${lines.slice(open, close + 1).join('\n')}\n`,
+      'workflow.json': lines.slice(drawn + 1, drawn + 4).join('\n'),
+    })
+    if (!('ok' in judged)) throw new Error(JSON.stringify(judged.failure))
+    expect(decodeWorkflowDefinition(RULES, judged.ok.body)).toMatchObject({
+      ok: {
+        name: 'triage',
+        summary: 'Sorts the items it is given and says which need a person.',
+        input: {
+          type: 'object',
+          properties: { items: { type: 'array', items: { type: 'string' } } },
+          required: ['items'],
+          additionalProperties: false,
+        },
+        outcome: null,
+      },
+    })
   })
 })

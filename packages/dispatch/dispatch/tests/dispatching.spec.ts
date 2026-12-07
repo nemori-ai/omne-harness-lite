@@ -1216,6 +1216,16 @@ describe('the dispatching call closed by a withdrawal or a stop, found by its ca
     expect(await read(w, workflow.id)).toMatchObject({ stop: 'confirmed' })
   })
 
+  it('says its dispatcher stopped a workflow that session withdrew', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    w.sessions.cancelAnswers('requested')
+    valueOf(await w.registry.withdraw(w.ctx(), workflow.id))
+    expect(await read(w, workflow.id)).toMatchObject({
+      interrupted: { by: 'dispatcher', nodes: null },
+    })
+  })
+
   it('says its dispatcher stopped a workflow whose call was withdrawn while that session is there', async () => {
     const w = world()
     const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))

@@ -80,6 +80,15 @@ describe('a loop execution whose closing disposition is withdraw, cancelled with
       { kind: 'cancelled' },
       { kind: 'stopping', call: 2 },
     ])
+    // The call being withdrawn is on the page a person reads, with the stop as how it ended.
+    const kept = async () =>
+      (await w.logOf(['run.call-recorded'])).map(
+        entry => (entry.payload as { record: unknown }).record,
+      )
+    await w.until(async () => (await kept()).length > 0, 15_000)
+    expect(await kept()).toMatchObject([
+      { call: 2, node: 'step_2', outcome: { kind: 'withdrawn' } },
+    ])
 
     child.resolve()
     // The Run is cancelled once the cancel stands; the execution ends after, once the call is in.
