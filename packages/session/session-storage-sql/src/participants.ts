@@ -64,6 +64,7 @@ export {
   EXECUTION_ITEM_KEYS_A_READ,
   EXECUTION_RECORD_HANDLERS,
   decodeExecutionRequestChoices,
+  decodeExecutionRequestKeys,
   decodeExecutionSessionAdoption,
   type ExecutionSessionAdoption,
 } from './execution-reads.ts'

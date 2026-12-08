@@ -111,6 +111,7 @@ describe('the ./participants entry', () => {
       'decodeExecutionRecordReply',
       'decodeExecutionRecordRetired',
       'decodeExecutionRequestChoices',
+      'decodeExecutionRequestKeys',
       'decodeExecutionSessionAdoption',
       'decodeExecutionSweepReply',
       'decodePreadmissionRecord',

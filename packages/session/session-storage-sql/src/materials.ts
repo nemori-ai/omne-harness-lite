@@ -477,6 +477,13 @@ export const HANDLERS: readonly Handler[] = [
     migrations: itemMigrations,
   },
   {
+    handler: 'execution-record.request-keys',
+    file: 'read-request-keys',
+    tables: ['er_execution', ...ITEM_TABLES],
+    protocol: EXECUTION_RECORD_PROTOCOL,
+    migrations: itemMigrations,
+  },
+  {
     handler: 'execution-record.items',
     file: 'read-execution-items',
     tables: ['sl_journal', 'er_root', 'er_fact', 'er_execution', ...ITEM_TABLES],

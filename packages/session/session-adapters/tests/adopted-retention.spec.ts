@@ -137,7 +137,7 @@ describe('the adopted request of a session outlives the settle of its execution'
     expect(await restarted.choices('never')).toEqual({ kind: 'value', value: null })
   })
 
-  it('the request adopted for a call reads by its call while held, after its execution settles and after a restart', async () => {
+  it('the request adopted for a call reads by its call while its execution is unsettled, and after it settles while it is the one kept', async () => {
     const { s, target, m } = await world('retained-by-call')
     await openHanded(s, m.ports())
     await adopt(s, m.ports(), target, '1')
@@ -146,8 +146,8 @@ describe('the adopted request of a session outlives the settle of its execution'
     await adopt(s, m.ports(), target, '2')
     const two = await m.latest()
     expect(await m.byCall('2')).toEqual(two)
-    // The first call was answered and a later request adopted: the record no longer holds it.
-    expect(await m.byCall('1')).toEqual({ kind: 'value', value: null })
+    // A later request was adopted: the first left the open view, and the store still holds it.
+    expect(await m.byCall('1')).toEqual(one)
     await endAndSettle(s, m.ports())
     expect(await m.byCall('2')).toEqual(two)
     expect(await m.byCall('1')).toEqual({ kind: 'value', value: null })

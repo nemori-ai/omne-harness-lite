@@ -1,4 +1,4 @@
-import type { DurableEvidence } from '@omne-harness/agent-contract'
+import type { AgentExecutionId, DurableEvidence } from '@omne-harness/agent-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import type { SessionId } from '@omne-harness/session-contract'
@@ -7,11 +7,13 @@ import {
   SESSION_FORK_CALL_HANDLER,
   decodeSessionForkCall,
   EXECUTION_RECORD_HANDLERS,
+  decodeExecutionRecordItems,
   decodeExecutionRequestChoices,
+  decodeExecutionRequestKeys,
   decodeExecutionSessionAdoption,
 } from '@omne-harness/session-storage-sql/participants'
 import type { JsonValue } from '@omne-harness/sql-contract'
-import type { ExecutionView, RequestView } from '../journal/index.ts'
+import { viewOfItems, type ExecutionView, type RequestView } from '../journal/index.ts'
 import { blobRowDigest } from './journal-batch.ts'
 import { readBlob, type Reader, type Scope } from './journal-read.ts'
 import { keep } from '../testing/canonical.ts'
@@ -64,8 +66,7 @@ function adoptedIn(
       names !== undefined
         ? (execution.requests.findLast(
             each => each.voided === null && names(String(each.reference)),
-          ) ??
-          null)
+          ) ?? null)
         : reference === undefined
           ? execution.adopted
           : (execution.requests.findLast(each => each.reference === reference) ?? null)
@@ -158,6 +159,34 @@ async function live(
 }
 
 /** Without a reference, the adoption the session kept from a settled execution wins when later. */
+type Found = Readonly<{ execution: string; request: RequestView }>
+
+/** The request a call was adopted for that has left the open view, while its execution is unsettled. */
+async function storedFor(
+  read: Reader,
+  scope: Scope,
+  call: string,
+  names: (reference: string) => boolean,
+): Promise<Found | null | Unread> {
+  const output = await read(EXECUTION_RECORD_HANDLERS.requestKeys, { ...scope, call })
+  if (output.kind === 'unread') return unread(`the request keys are not readable: ${output.reason}`)
+  const key = decodeExecutionRequestKeys(output.output)?.find(each => names(each.item))
+  if (key === undefined) return null
+  const keys = [{ family: 'request', item: key.item }]
+  const items = await read(EXECUTION_RECORD_HANDLERS.items, {
+    ...scope,
+    execution: key.execution,
+    keys,
+  })
+  if (items.kind === 'unread') return unread(`the request is not readable: ${items.reason}`)
+  const found = decodeExecutionRecordItems(items.output)
+  if (found?.kind !== 'items') return null
+  const request = viewOfItems(key.execution as AgentExecutionId, found.items).requests.at(-1)
+  return request === undefined || request.voided !== null
+    ? null
+    : { execution: key.execution, request }
+}
+
 async function forkedFrom(read: Reader, scope: Scope): Promise<AdoptedRead | Forked> {
   const output = await read(SESSION_FORK_CALL_HANDLER, { ...scope })
   if (output.kind === 'unread') return unread(`the fork is not readable: ${output.reason}`)
@@ -179,7 +208,12 @@ export async function readAdoptedIn(
   if (input.by.inherited === true) return forkedFrom(input.session, input.scope)
   const { reference, call, tenant } = input.by
   const names = call === undefined ? undefined : namesCall(tenant, call)
-  const latest = adoptedIn(input.executions, reference, names)
+  const inView = adoptedIn(input.executions, reference, names)
+  const latest =
+    inView === null && names !== undefined && call !== undefined
+      ? await storedFor(input.read, input.scope, call, names)
+      : inView
+  if (latest !== null && 'kind' in latest) return latest
   if (reference !== undefined || (names !== undefined && latest !== null))
     return latest === null
       ? { kind: 'value', value: null }
@@ -187,7 +221,10 @@ export async function readAdoptedIn(
   const retained = await kept(input.read, input.scope)
   if (retained !== null && 'kind' in retained) return retained
   if (names !== undefined)
-    return { kind: 'value', value: retained !== null && names(retained.reference) ? retained : null }
+    return {
+      kind: 'value',
+      value: retained !== null && names(retained.reference) ? retained : null,
+    }
   if (
     latest === null ||
     (retained !== null && BigInt(retained.order) >= BigInt(latest.request.pub))
