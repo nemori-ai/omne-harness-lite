@@ -31,11 +31,17 @@ export type DefaultExecutionState = Readonly<{
   phase: 'running'
   configuration: DefaultCompactionConfiguration
   fixed: LlmModelRequest
+  /** The request with the material alone, kept while `fixed` is the original request with the instruction. */
+  fallback?: LlmModelRequest
   coverTo: RecordEntryRef
   retained: readonly RecordEntryRef[]
   attempt: number
   processed: readonly ProcessedSummary[]
 }>
+/** The diagnostic of a summary call on the original request whose reply called a tool: the next attempt has the material alone. */
+export const SUMMARY_CALLED_A_TOOL = 'the summary call on the original request suggested a tool'
+export const retriesWithMaterial = (outcome: SummaryOutcome): boolean =>
+  outcome.kind === 'failed' && outcome.diagnostic === SUMMARY_CALLED_A_TOOL
 export type DefaultPreparingState = Readonly<{
   version: 1
   phase: 'preparing'
@@ -67,9 +73,11 @@ export function readDefaultState(text: string): Awaited<CompactionReply<DefaultS
     return Object.keys(raw).length === 3
       ? succeed({ version: 1, phase: 'preparing', configuration })
       : invalid()
+  const fallback = raw.fallback === undefined ? undefined : judgeModelRequest('llm', raw.fallback)
   if (
     raw.phase !== 'running' ||
-    Object.keys(raw).length !== 8 ||
+    Object.keys(raw).length !== (fallback === undefined ? 8 : 9) ||
+    (fallback !== undefined && !('ok' in fallback)) ||
     typeof raw.coverTo !== 'string' ||
     !Array.isArray(raw.retained) ||
     !attempt(raw.attempt) ||
@@ -101,8 +109,8 @@ export function readDefaultState(text: string): Awaited<CompactionReply<DefaultS
     const outcome = decodeCompactionOutcome(JSON.stringify(item.outcome))
     if ('failure' in result || 'failure' in outcome || outcome.ok.kind === 'cancelled')
       return invalid()
-    if (item.attempt < raw.attempt && (!item.acknowledged || outcome.ok.kind !== 'cannot-fit'))
-      return invalid()
+    const retried = outcome.ok.kind === 'cannot-fit' || retriesWithMaterial(outcome.ok)
+    if (item.attempt < raw.attempt && (!item.acknowledged || !retried)) return invalid()
     processed.push({
       attempt: item.attempt,
       result: result.ok,
@@ -116,6 +124,9 @@ export function readDefaultState(text: string): Awaited<CompactionReply<DefaultS
     phase: 'running',
     configuration,
     fixed: fixed.ok,
+    ...(fallback !== undefined && 'ok' in fallback && fallback.ok.kind === 'llm'
+      ? { fallback: fallback.ok }
+      : {}),
     coverTo,
     retained,
     attempt: raw.attempt,

@@ -4,12 +4,14 @@ import { payableAmount, type CallAccount, type UsageItem } from '@omne-harness/c
 import type { ModelDispatchFact, ModelDispatchFacts } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ToolAccounts, ToolUsageFact } from '@omne-harness/tool-contract/provider'
-import type {
-  UsageCost,
-  UsageFact,
-  UsagePortFailure,
-  UsageSource,
-  UsageSourcePage,
+import {
+  CACHE_LOSS_KINDS,
+  type CacheLossKind,
+  type UsageCost,
+  type UsageFact,
+  type UsagePortFailure,
+  type UsageSource,
+  type UsageSourcePage,
 } from '@omne-harness/usage-contract'
 import { msBetween, msOfDuration } from './time.ts'
 
@@ -18,6 +20,26 @@ const UNKNOWN_USAGE: readonly UsageItem[] = [
   { name: 'input', state: 'unknown', unit: 'token' },
   { name: 'output', state: 'unknown', unit: 'token' },
 ]
+
+/** The split of a dispatch's input against the cache, with what was not read summed by cause. */
+function cacheOf(cache: NonNullable<ModelDispatchFact['cache']>): NonNullable<UsageFact['cache']> {
+  if (cache.kind === 'unmeasured') return { kind: 'unmeasured' }
+  const lost = Object.fromEntries(CACHE_LOSS_KINDS.map(kind => [kind, 0n])) as Record<
+    CacheLossKind,
+    bigint
+  >
+  for (const part of cache.lost) lost[part.cause] += BigInt(part.tokens)
+  return {
+    kind: 'measured',
+    read: cache.read,
+    lost: {
+      declared: String(lost.declared),
+      expired: String(lost.expired),
+      upstream: String(lost.upstream),
+      unexplained: String(lost.unexplained),
+    },
+  }
+}
 
 function costOf(account: CallAccount): UsageCost | null {
   if (account.cost.length === 0) return null
@@ -59,6 +81,7 @@ export function modelUsageFact(fact: ModelDispatchFact): UsageFact {
             compactAtPercent: fact.contextWindow.compactionTriggerPercent,
           },
     accounted: fact.account !== null,
+    ...(fact.cache === undefined ? {} : { cache: cacheOf(fact.cache) }),
   }
 }
 

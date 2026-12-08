@@ -108,6 +108,7 @@ describe('usage/v1 over the release tree, through the command line and a member 
           [
             'accounted',
             'at',
+            'cache',
             'cause',
             'connectRetries',
             'consumer',
@@ -122,6 +123,11 @@ describe('usage/v1 over the release tree, through the command line and a member 
             'window',
           ].sort(),
         )
+        expect(dispatch.cache).toEqual({
+          kind: 'measured',
+          read: '500',
+          lost: { declared: '0', expired: '0', upstream: '0', unexplained: '0' },
+        })
         expect(JSON.stringify(records.body)).not.toContain('hello')
 
         const ofSession = await run(

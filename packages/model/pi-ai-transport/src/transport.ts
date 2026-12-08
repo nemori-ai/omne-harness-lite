@@ -92,6 +92,7 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
       route,
       supplier,
       resent: Object.freeze([...dispatch.resent]),
+      ...(dispatch.continued === undefined ? {} : { continued: dispatch.continued }),
       device: dispatch.device,
       send,
       onClosed: () => open.delete(prepared),
@@ -195,12 +196,13 @@ function createPrepared(
     route: CheckedRoute
     supplier: Supplier
     resent: TransportDispatch['resent']
+    continued?: TransportDispatch['continued']
     device: TransportDispatch['device']
     send: PiSend
     onClosed: () => void
   }>,
 ): PreparedTransport {
-  const { config, route, supplier, resent, device, onClosed } = input
+  const { config, route, supplier, resent, continued, device, onClosed } = input
   const closing = new AbortController()
   let phase: PreparedPhase = { kind: 'open', send: input.send }
 
@@ -219,6 +221,7 @@ function createPrepared(
       route: { ...route, framing },
       supplier,
       resent,
+      ...(continued === undefined ? {} : { continued }),
       send,
       signal: either,
     })

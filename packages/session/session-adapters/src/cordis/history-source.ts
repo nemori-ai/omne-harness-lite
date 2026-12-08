@@ -4,14 +4,11 @@ import type { EnsureModelHistory } from './model-history-readiness.ts'
 import { contextEpochOf, sessionEpochOf } from './history-epoch.ts'
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
-import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import type { TenantId } from '@omne-harness/legal-identity'
 import { parseRecordEntryRef } from '@omne-harness/message'
-import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
-  decodeCommitOrder,
   decodeEpochId,
-  decodeFixedRequestRecord,
   decodeGroupToken,
   decodeHistorySequence,
   type Access,
@@ -21,7 +18,6 @@ import {
   type CompactionContextResult,
   type ContextReadEligibility,
   type ContextTarget,
-  type Coverage,
   type DurableEvidence,
   type GroupToken,
   type HistoryCursor,
@@ -58,8 +54,9 @@ import type {
   SessionAdoptedRequests,
 } from '@omne-harness/session-cordis-contract'
 import { sessionAdoptedRequestsKey, sessionKey } from '@omne-harness/session-cordis-contract/cordis'
-import { canonical, isKept, keep } from '../testing/canonical.ts'
+import { canonical } from '../testing/canonical.ts'
 import { under, type ParentScope } from './context-scope-readers.ts'
+import { adoptedFactOf, tenantText, type AdoptedFrom } from './adopted-fact.ts'
 
 const LOGGER = 'session-adapters/history-source'
 const SCOPE_INDEX_ENTRIES = 4096
@@ -89,29 +86,6 @@ const ADOPTED_AUTHORITY: AdoptedRequestSource<unknown>['authority'] = {
   name: 'session-ad04/adopted',
   revision: '1',
   digest: 'session-ad04:adopted',
-}
-
-const coverageDigests = new WeakMap<object, string>()
-
-function coverageDigest(coverage: Coverage): string {
-  const known = coverageDigests.get(coverage)
-  if (known !== undefined) return known
-  const made = createHash('sha256').update(canonical(coverage)).digest('base64url')
-  if (isKept(coverage)) coverageDigests.set(coverage, made)
-  return made
-}
-
-type Decoded = ReturnType<typeof decodeFixedRequestRecord>
-const decodedRecords = new WeakMap<object, Decoded>()
-
-function decodedRecord(record: unknown): Decoded {
-  if (typeof record !== 'object' || record === null || !isKept(record))
-    return decodeFixedRequestRecord(record)
-  const known = decodedRecords.get(record)
-  if (known !== undefined) return known
-  const made = keep(decodeFixedRequestRecord(record))
-  decodedRecords.set(record, made)
-  return made
 }
 
 interface WorkReads {
@@ -146,15 +120,6 @@ function describe(cause: unknown): string {
     return cause instanceof Error ? cause.message : String(cause)
   } catch {
     return 'a thrown value that has no text'
-  }
-}
-
-function tenantText(tenant: unknown): string | undefined {
-  try {
-    const encoded = tenantCodec.encode(tenant as TenantId)
-    return encoded.ok ? encoded.value : undefined
-  } catch {
-    return undefined
   }
 }
 
@@ -570,7 +535,7 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
       case 'unavailable':
         return unavailable(`adopted request: ${read.diagnostic}`)
       case 'value': {
-        if (read.value === null) return { kind: 'value', value: null }
+        if (read.value === null) return this.inherited(admitted)
         const fact = this.factOf(admitted, read.value)
         return fact.kind === 'other-scope' ? this.notYetFixed(input) : fact
       }
@@ -579,7 +544,15 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
     }
   }
 
-  private async savedOf(located: Located): Promise<SessionAdoptedRequestRead> {
+  /** A forked session that adopted no request yet continues the call its fork took over, while its source holds it. */
+  private async inherited(located: Located): Promise<SourceRead<AdoptedRequestFact | null>> {
+    const read = await this.savedOf(located, true)
+    if (read.kind !== 'value' || read.value === null) return { kind: 'value', value: null }
+    const fact = this.factOf(located, read.value, 'inherited')
+    return fact.kind === 'other-scope' ? { kind: 'value', value: null } : fact
+  }
+
+  private async savedOf(located: Located, inherited = false): Promise<SessionAdoptedRequestRead> {
     let requests: SessionAdoptedRequests<unknown> | undefined
     try {
       requests = this.scope.get(sessionAdoptedRequestsKey)
@@ -592,6 +565,7 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
       return await requests.readAdoptedRequest({
         access: located.access,
         session: located.session.session,
+        ...(inherited ? { inherited } : {}),
       })
     } catch (cause) {
       return unavailable(`the adopted request read threw: ${describe(cause)}`)
@@ -615,41 +589,9 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
       : unavailable('the target scope was retired: the request it fixed is not readable')
   }
 
-  private factOf(
-    located: Located,
-    saved: SessionAdoptedRequest,
-  ): SourceRead<AdoptedRequestFact> | Readonly<{ kind: 'other-scope' }> {
-    const decoded = decodedRecord(saved.record)
-    if ('failure' in decoded) return invalid('adopted', 'unsupported-format')
-    const record = decoded.ok
-    if (tenantText(record.target.tenant) !== located.tenant) return DENIED
-    if (record.target.scope.ref !== located.target.scope.ref) return { kind: 'other-scope' }
-    if (saved.coverage === null || coverageDigest(record.coverage) !== saved.coverage.digest)
-      return invalid('adopted', 'source-evidence-conflict')
-    const invocation = resolveModelInvocationRef(saved.reference, located.target.tenant)
-    if ('failure' in invocation) return invalid('adopted', 'source-evidence-conflict')
-    const order = decodeCommitOrder(saved.order)
-    if ('failure' in order) return this.defect('the adoption order is not a commit order')
-    return {
-      kind: 'value',
-      value: {
-        coverage: record.coverage,
-        target: located.target,
-        call: { tenant: located.target.tenant, call: invocation.ok.call },
-        candidate: record.candidate,
-        order: order.ok,
-        committed: saved.fixed,
-        // The record holds the basis the candidate was built on; the adoption names its call.
-        continuation:
-          record.continuation === null
-            ? null
-            : {
-                ...record.continuation,
-                call: { tenant: located.target.tenant, call: invocation.ok.call },
-                fixed: saved.fixed,
-              },
-      },
-    }
+  private factOf(located: Located, saved: SessionAdoptedRequest, from: AdoptedFrom = 'own') {
+    const fact = adoptedFactOf(located, saved, from)
+    return fact.kind === 'defect' ? this.defect(fact.diagnostic) : fact
   }
 
   private async adoptedCount(input: AdoptedRead<unknown>): Promise<SourceRead<GroupToken>> {

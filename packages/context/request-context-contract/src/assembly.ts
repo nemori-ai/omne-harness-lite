@@ -38,7 +38,7 @@ export async function assembleInputs<P>(
   })
   const represented = await representLayers(input, context, layers.history)
   if (represented.kind !== 'chosen') return represented
-  const assembled = assembledInput(input, layers, represented.messages)
+  const assembled = assembledInput(input, stable, represented.messages)
   const texts = messageTexts(assembled.messages)
   const facts = continuationFacts(
     input.history,

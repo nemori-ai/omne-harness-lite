@@ -4,12 +4,16 @@ import type { Message } from '@omne-harness/message'
 import type { AssemblyInput, RequestLayers } from './values.js'
 import { adoptionDigest } from './internal.js'
 import { buildModelInput } from './model-input.js'
+import { prefixReason } from './assembly-coverage.js'
+import { chainFor } from './chain.js'
 export function assembledInput<P>(
   input: AssemblyInput<P>,
-  layers: RequestLayers,
+  prepared: StablePreparation,
   messages: readonly Message[],
 ): M.AssembledModelInput {
+  const layers = layersOf(prepared)
   return buildModelInput(input.selection, {
+    ...chainFor(input, prefixReason(input, prepared)),
     system: layers.systemPrompt,
     messages,
     tools: layers.toolDeclarations.direct,

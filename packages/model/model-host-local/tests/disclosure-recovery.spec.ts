@@ -49,6 +49,9 @@ it('checks a fixed request recovered from SQLite under the new send activation p
         profile: line.profile,
         required: REQUIRED,
         assembled: {
+          followUp: 'expected',
+          change: 'none',
+          continues: null,
           system: recorded.system,
           messages,
           tools: recorded.tools,

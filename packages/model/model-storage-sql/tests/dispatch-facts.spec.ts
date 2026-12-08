@@ -269,6 +269,8 @@ describe('the dispatch facts of the Model records (C17)', () => {
         outcome: { kind: 'completed', reason: 'stop' },
         connectRetries: 0,
         account: expect.objectContaining({ usage: REPORT.usage, cost: REPORT.cost }),
+        // The receipt of this dispatch carries no fingerprint.
+        cache: { kind: 'unmeasured', why: 'no-fingerprint' },
         costLookup: 'not-needed',
         effort: { value: null, basis: 'provider' },
       },

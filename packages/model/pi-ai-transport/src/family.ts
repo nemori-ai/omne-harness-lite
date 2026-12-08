@@ -36,6 +36,7 @@ import type {
   ProviderDiagnostic,
 } from '@omne-harness/model-contract/provider'
 import type { ProductFiles } from './product-files.ts'
+import type { ContinuedMarks } from './wire-prefix.ts'
 
 export type PiProtocolFrame =
   | Readonly<{ kind: 'data'; value: JsonValue }>
@@ -76,6 +77,7 @@ export type PiChatBinding = Readonly<{
       declaration: ReplayDeclaration
       resent: TransportDispatch['resent']
       omitted?: ReadonlySet<ContentBlock>
+      continued?: ContinuedMarks
     }>,
   ): Outcome<
     Readonly<{

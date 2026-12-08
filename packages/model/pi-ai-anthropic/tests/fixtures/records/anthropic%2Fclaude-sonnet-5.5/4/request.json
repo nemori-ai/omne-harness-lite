@@ -245,6 +245,10 @@
     },
     "tools": [
       {
+        "cache_control": {
+          "ttl": "1h",
+          "type": "ephemeral"
+        },
         "description": "Read the current weather of one city.",
         "input_schema": {
           "properties": {
