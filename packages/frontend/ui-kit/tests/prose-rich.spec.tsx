@@ -107,6 +107,16 @@ it('names a saved picture after the last part of its address', () => {
   expect(onTheWeb('data:image/png;base64,AAAA')).toBe(false)
 })
 
+it('holds a place for a picture whose address is still being written', async () => {
+  const { container } = render(
+    <Prose text={'前文\n\n![一张图](https://example.com/a'} isAnimating />,
+  )
+  const place = await screen.findByRole('status', {}, { timeout: 5000 })
+  expect(place.textContent).toBe('图片在生成')
+  expect(place.getAttribute('title')).toBe('一张图')
+  expect(container.querySelector('.omne-image-actions')).toBeNull()
+})
+
 it('leaves the conversation where it was when the preview hands focus back to the picture it opened from', async () => {
   const { container } = render(
     <div data-testid="scroller" style={{ overflowY: 'auto' }}>

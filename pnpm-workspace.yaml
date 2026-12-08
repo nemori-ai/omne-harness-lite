@@ -103,8 +103,8 @@ catalog:
   '@tailwindcss/vite': 4.3.3
   katex: 0.16.27
   # ui-kit：流式 Markdown。core 给代码块、表格的无头部件；高亮与图表由 ui-kit 接 shiki 与 mermaid；katex 是 react 的可选 peer，ui-kit 引它的样式。
-  '@ai-markdown/core': 3.6.2
-  '@ai-markdown/react': 3.6.2
+  '@ai-markdown/core': 3.7.0
+  '@ai-markdown/react': 3.7.0
   shiki: 3.23.0
   mermaid: 11.17.2
   '@testing-library/react': 16.3.3

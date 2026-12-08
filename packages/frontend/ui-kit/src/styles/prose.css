@@ -199,7 +199,11 @@
   .omne-prose .omne-code-body pre {
     mask:
       linear-gradient(black, black) bottom / 100% var(--omne-code-bar) no-repeat add,
-      linear-gradient(to left, transparent, black calc(var(--omne-code-fade) * var(--omne-code-edge)))
+      linear-gradient(
+          to left,
+          transparent,
+          black calc(var(--omne-code-fade) * var(--omne-code-edge))
+        )
         intersect,
       var(--omne-code-rest);
     animation: omne-code-edge both;
@@ -449,7 +453,8 @@ body > .mermaidTooltip {
   max-width: 100%;
   height: auto;
 }
-.omne-prose .aimd-image:is([data-status='loading'], [data-status='error']) {
+.omne-prose
+  .aimd-image:is([data-status='generating'], [data-status='loading'], [data-status='error']) {
   min-width: calc(var(--spacing) * 48);
   min-height: calc(var(--spacing) * 32);
   background: var(--omne-surface-field);
@@ -474,7 +479,7 @@ body > .mermaidTooltip {
 .omne-prose .aimd-image-cover {
   display: none;
 }
-:is(.omne-prose, .aimd-image-preview) .aimd-image-feedback {
+:is(.omne-prose, .aimd-image-preview) :is(.aimd-image-feedback, .aimd-image-generating) {
   position: absolute;
   inset: 0;
   display: flex;
@@ -606,11 +611,19 @@ dialog.aimd-image-preview[data-phase='closing'],
   background: var(--omne-surface-overlay);
   box-shadow: var(--omne-elevation-hairline);
 }
-:is(.aimd-image-preview-close, .aimd-image-preview-switch, .aimd-image-preview-actions-action):hover:not(:disabled) {
+:is(
+    .aimd-image-preview-close,
+    .aimd-image-preview-switch,
+    .aimd-image-preview-actions-action
+  ):hover:not(:disabled) {
   background: var(--omne-hover);
   color: var(--omne-ink-primary);
 }
-:is(.aimd-image-preview-close, .aimd-image-preview-switch, .aimd-image-preview-actions-action):focus-visible {
+:is(
+  .aimd-image-preview-close,
+  .aimd-image-preview-switch,
+  .aimd-image-preview-actions-action
+):focus-visible {
   outline: var(--omne-ring-width) solid var(--omne-line-focus);
   outline-offset: var(--omne-ring-width);
 }

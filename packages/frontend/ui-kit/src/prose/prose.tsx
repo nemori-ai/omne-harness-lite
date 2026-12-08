@@ -78,7 +78,7 @@ const COMPONENTS = {
   table: ProseTable,
   a: ProseLink,
   img: ProseImage,
-} as AIMarkdownCustomComponents
+} satisfies AIMarkdownCustomComponents
 
 const ENGINE_PLUGINS = [removeComments]
 

@@ -31,6 +31,7 @@ function useImageLabels(): ImageLabels {
   return {
     loading: words.imageLoading,
     loadFailed: words.imageLoadFailed,
+    generating: words.imageGenerating,
     open: words.openImage,
     preview: words.imagePreview,
     actions: words.imageActions,
@@ -46,34 +47,8 @@ function useImageLabels(): ImageLabels {
   }
 }
 
-type Held = readonly (readonly [Element, number, number])[]
-
-let held: Held = []
-
-export function scrollersOf(element: Element): Held {
-  const found: [Element, number, number][] = []
-  for (let at = element.parentElement; at !== null; at = at.parentElement) {
-    if (at.scrollHeight > at.clientHeight || at.scrollWidth > at.clientWidth)
-      found.push([at, at.scrollTop, at.scrollLeft])
-  }
-  return found
-}
-
-export function restoreScroll(): void {
-  for (const [element, top, left] of held) {
-    element.scrollTop = top
-    element.scrollLeft = left
-  }
-  held = []
-}
-
 const GalleryImage = createMarkdownImage({
   labels: useImageLabels,
-  preview: {
-    onOpenChange: (open, { item }) => {
-      held = !open && item?.id instanceof Element ? scrollersOf(item.id) : []
-    },
-  },
   icons: {
     placeholder: ImageIcon,
     error: FailedIcon,
@@ -110,25 +85,25 @@ async function downloadImage(address: string): Promise<void> {
   }
 }
 
-function holdScroll(element: HTMLElement | null): (() => void) | undefined {
-  if (element === null) return undefined
-  const restoreAfterFocus = (): void => {
-    if (held.length > 0) queueMicrotask(restoreScroll)
-  }
-  element.addEventListener('focusin', restoreAfterFocus)
-  return () => element.removeEventListener('focusin', restoreAfterFocus)
-}
+const GENERATING = 'generating'
 
 export function ProseImage({
   src,
   alt,
   node: _node,
-}: ComponentProps<'img'> & { readonly node?: unknown }) {
+  'data-status': status,
+}: ComponentProps<'img'> & { readonly node?: unknown; readonly 'data-status'?: unknown }) {
   const words = useWords()
+  if (status === GENERATING)
+    return (
+      <span className="omne-image">
+        <GalleryImage alt={alt ?? ''} data-status={GENERATING} />
+      </span>
+    )
   if (typeof src !== 'string' || !onTheWeb(src))
     return alt ? <span className="omne-prose-image-words">{alt}</span> : null
   return (
-    <span className="omne-image" ref={holdScroll}>
+    <span className="omne-image">
       <GalleryImage src={src} alt={alt ?? ''} loading="lazy" referrerPolicy="no-referrer" />
       <span className="omne-image-actions">
         <IconButton

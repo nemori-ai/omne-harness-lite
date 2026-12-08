@@ -165,11 +165,11 @@ settings:
 catalogs:
   default:
     '@ai-markdown/core':
-      specifier: 3.6.2
-      version: 3.6.2
+      specifier: 3.7.0
+      version: 3.7.0
     '@ai-markdown/react':
-      specifier: 3.6.2
-      version: 3.6.2
+      specifier: 3.7.0
+      version: 3.7.0
     '@deepseek-ai/cordis':
       specifier: 4.1.0
       version: 4.1.0
@@ -4379,10 +4379,10 @@ importers:
     dependencies:
       '@ai-markdown/core':
         specifier: 'catalog:'
-        version: 3.6.2(katex@0.16.27)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
+        version: 3.7.0(katex@0.16.27)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
       '@ai-markdown/react':
         specifier: 'catalog:'
-        version: 3.6.2(katex@0.16.27)(mermaid@11.17.2)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(supports-color@7.2.0)
+        version: 3.7.0(katex@0.16.27)(mermaid@11.17.2)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(supports-color@7.2.0)
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
@@ -10364,12 +10364,12 @@ packages:
     resolution: {integrity: sha512-gs9WMD4D8eVbapffzV2QbUUVwAWH9MCXsLBtCPQXdW6r3xzWl8yqSTgUdRjhjLc6FLeZBSuePtSVW0tCP6ParQ==}
     engines: {node: '>=22.12.0'}
 
-  '@ai-markdown/core@3.6.2':
-    resolution: {integrity: sha512-bHtZA/6BakeUxiN0XEQaxckZy3wiuNMEffa/3A9F8rutBkmN/AatKBjNI7Bxe+Xq8foadiFZfNTmzD6/lkd3pw==}
+  '@ai-markdown/core@3.7.0':
+    resolution: {integrity: sha512-W9VWigH6RsRUjCTrZBOvgJ6I5Il+2JgKzQIiWuV3VI5z98DJTicB+R751UgTl43kTM3/a7f8Yoc5ACEyA8tQ9w==}
     engines: {node: '>=22.12.0'}
 
-  '@ai-markdown/engine@3.6.2':
-    resolution: {integrity: sha512-DzMqw3MRAirZo1DlXaqMjCdY908gPoXjDQfZojcgFysWvdjppWF3StsiJu7qfKyhx+QGbMRyPOaodtbe4f65Hg==}
+  '@ai-markdown/engine@3.7.0':
+    resolution: {integrity: sha512-/YIa/caCS+7lqRrLN3KhqzDMIp1F/k8uNZU4AjrlWNoi7EB9H62yrSFM37JMJrR3e/YyDeYbA2cwg4FhYEdsjA==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       katex: ^0.16.0 || ^0.17.0 || ^0.18.2
@@ -10383,8 +10383,8 @@ packages:
   '@ai-markdown/hast-util-raw@9.1.3':
     resolution: {integrity: sha512-sFACSqnxonv1ADvPw0CA3vc9WOK2pavRid8ebVRnG/rvp8OjvZi7U4nfAuT8IA8J04uP40FY5PedgRGRd5HHdw==}
 
-  '@ai-markdown/react@3.6.2':
-    resolution: {integrity: sha512-SmeT11DqN2c+YT/aiB68hzbHkUXvo8zOIomRw2d2uKumLVYOSn7xGWlcj0UdcRXZeF69/NTm9YZ8QslhtFUCGQ==}
+  '@ai-markdown/react@3.7.0':
+    resolution: {integrity: sha512-HL+fGPst/uz5NGtqefkVdmQvi1rupXjv/0O+EzDgFhZgNvgNbndCb47DPLEzmTggvDt09XY7bisR5tKAH5CRyg==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       katex: ^0.16.0 || ^0.17.0 || ^0.18.2
@@ -10400,8 +10400,8 @@ packages:
   '@ai-markdown/rehype-raw@7.0.3':
     resolution: {integrity: sha512-gKuxUO7yta2nRoWaZp7C3j1ZYbKKaHBm/OmbMAj949aSjUAH9uHPZu5jN0shC7kqwbNS5Eh+R2FCRifDuoHSvw==}
 
-  '@ai-markdown/remark-mark-highlight@1.0.5':
-    resolution: {integrity: sha512-WEKmP2xHNY+MgN4rvTsn7cfYoVe/XXw7jntmlNaVA6/a2lNFEyhZ6JWst9wKWNTHmvnoexJTZBY1NoOm0KtD3A==}
+  '@ai-markdown/remark-mark-highlight@1.0.6':
+    resolution: {integrity: sha512-LVWpG4fXpf39u4F3u1dxVYLPtLU9p/4O4ZVllcMLU8kTFdV8BPUmtv2U55ETCbzH6GyHBkS7ZgK/2yVLgd77kQ==}
     engines: {node: '>=22.12.0'}
 
   '@ant-design/colors@8.0.1':
@@ -15400,6 +15400,9 @@ packages:
   mdast-util-to-hast@13.2.1:
     resolution: {integrity: sha512-cctsq2wp5vTsLIcaymblUriiTcZd0CwWtCbLvrOzYCDZoWyMNV8sZ7krj09FSnsiJi3WVsHLM4k6Dq/yaPyCXA==}
 
+  mdast-util-to-hast@13.2.2:
+    resolution: {integrity: sha512-l2pnmOuqs+SGLVpTVXnRLQu5v1AzvDe181404fbXzzqObVxrAnnVxapAP27pUwzLBL/ABIkgUhGlPVU7QSvIFg==}
+
   mdast-util-to-markdown-cjk-friendly-gfm-strikethrough@1.0.2:
     resolution: {integrity: sha512-aidUweNq42Mok1p6KTJG7m0Ds0+njX3Sp6shhh3/VhwIkyWdn2SqEzkeiwJsK+Ksz0pL6vZUHrVFgFtyX9NMYg==}
     engines: {node: '>=18'}
@@ -15420,6 +15423,9 @@ packages:
 
   mdast-util-to-markdown@2.2.3:
     resolution: {integrity: sha512-dImdB6VZRMRac1SwAW6o1c0ESk/7pFFAMCMuKM+9v7LpTSthMM5nzXpqKw4Mjo66aXVKhNkyrP4bMB9MurPyWg==}
+
+  mdast-util-to-markdown@2.2.6:
+    resolution: {integrity: sha512-GDbyC4afP2aT/HEji0xCZw2EC3rx38tYMXPPM9nMPEVd9VF1876GjqxxIgne6IwrmywDRbMv4p1+uBNrmmAROA==}
 
   mdast-util-to-string@4.0.0:
     resolution: {integrity: sha512-0H44vDimn51F0YwvxSJSm0eCDOJTRlmN0R1yBh4HLj9wiV1Dn0QoXGbvFAWj2hSItVTlCmBF1hqKlIyUBVFLPg==}
@@ -16357,8 +16363,8 @@ packages:
   remark-stringify@11.0.0:
     resolution: {integrity: sha512-1OSmLd3awB/t8qdoEOMazZkNsfVTeY4fTsgzcQFdXNq8ToTN4ZGwrMnlda4K6smTFKD+GRV6O48i6Z4iKgPPpw==}
 
-  remend@1.3.1:
-    resolution: {integrity: sha512-N3DiY5qbRPoa5vkxn1oDLMyXOVTeo6Hp+XOj6SIqJAYUgLS0Q587gILPMom/qm86AQ/ZrcOdwEIzCz8V3J0nxQ==}
+  remend@1.5.1:
+    resolution: {integrity: sha512-Mvum2BFoAlLukpqIb5bCzzvjdNQk4w9OasdKEUuVkXTEPlWpiN3pRCbbSgOXWZIxbQFB16YL/s4D7PMnQ3oU5Q==}
 
   reprism@0.0.11:
     resolution: {integrity: sha512-VsxDR5QxZo08M/3nRypNlScw5r3rKeSOPdU/QhDmu3Ai3BJxHn/qgfXGWQp/tAxUtzwYNo9W6997JZR0tPLZsA==}
@@ -17189,10 +17195,10 @@ snapshots:
 
   '@ai-markdown/code-language-detector@1.1.2': {}
 
-  '@ai-markdown/core@3.6.2(katex@0.16.27)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)':
+  '@ai-markdown/core@3.7.0(katex@0.16.27)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
       '@ai-markdown/code-language-detector': 1.1.2
-      '@ai-markdown/engine': 3.6.2(katex@0.16.27)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@ai-markdown/engine': 3.7.0(katex@0.16.27)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       unist-util-visit: 5.2.0
@@ -17202,15 +17208,15 @@ snapshots:
       - micromark-util-types
       - supports-color
 
-  '@ai-markdown/engine@3.6.2(katex@0.16.27)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)':
+  '@ai-markdown/engine@3.7.0(katex@0.16.27)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
       '@ai-markdown/rehype-raw': 7.0.3
-      '@ai-markdown/remark-mark-highlight': 1.0.5(supports-color@7.2.0)
+      '@ai-markdown/remark-mark-highlight': 1.0.6(supports-color@7.2.0)
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       devlop: 1.1.0
       html-url-attributes: 3.0.1
-      mdast-util-to-hast: 13.2.1
+      mdast-util-to-hast: 13.2.2
       micromark-util-html-tag-name: 2.0.1
       micromark-util-normalize-identifier: 2.0.1
       micromark-util-sanitize-uri: 2.0.1
@@ -17228,7 +17234,7 @@ snapshots:
       remark-parse: 11.0.0(supports-color@7.2.0)
       remark-rehype: 11.1.2
       remark-squeeze-paragraphs: 6.0.0
-      remend: 1.3.1
+      remend: 1.5.1
       retext: 9.0.0
       retext-smartypants: 6.2.0
       unified: 11.0.5
@@ -17260,7 +17266,7 @@ snapshots:
       hast-util-from-parse5: '@ai-markdown/hast-util-from-parse5@8.0.5'
       hast-util-to-parse5: 8.0.1
       html-void-elements: 3.0.0
-      mdast-util-to-hast: 13.2.1
+      mdast-util-to-hast: 13.2.2
       parse5: 7.3.0
       unist-util-position: 5.0.0
       unist-util-visit: 5.2.0
@@ -17268,11 +17274,11 @@ snapshots:
       web-namespaces: 2.0.1
       zwitch: 2.0.4
 
-  '@ai-markdown/react@3.6.2(katex@0.16.27)(mermaid@11.17.2)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(supports-color@7.2.0)':
+  '@ai-markdown/react@3.7.0(katex@0.16.27)(mermaid@11.17.2)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(supports-color@7.2.0)':
     dependencies:
       '@ai-markdown/code-language-detector': 1.1.2
-      '@ai-markdown/core': 3.6.2(katex@0.16.27)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
-      '@ai-markdown/engine': 3.6.2(katex@0.16.27)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@ai-markdown/core': 3.7.0(katex@0.16.27)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@ai-markdown/engine': 3.7.0(katex@0.16.27)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
       '@types/hast': 3.0.5
       hast-util-to-jsx-runtime: 2.3.7(supports-color@7.2.0)
       react: 19.3.0
@@ -17292,11 +17298,11 @@ snapshots:
       hast-util-raw: '@ai-markdown/hast-util-raw@9.1.3'
       vfile: 6.0.3
 
-  '@ai-markdown/remark-mark-highlight@1.0.5(supports-color@7.2.0)':
+  '@ai-markdown/remark-mark-highlight@1.0.6(supports-color@7.2.0)':
     dependencies:
       '@types/mdast': 4.0.4
       mdast-util-from-markdown: 2.1.0(supports-color@7.2.0)
-      mdast-util-to-markdown: 2.2.3
+      mdast-util-to-markdown: 2.2.6
       micromark-util-chunked: 2.0.1
       micromark-util-classify-character: 2.0.1
       micromark-util-resolve-all: 2.0.1
@@ -21768,7 +21774,7 @@ snapshots:
       hast-util-to-text: 4.0.3
       hast-util-whitespace: 3.0.0
       mdast-util-phrasing: 4.1.0
-      mdast-util-to-hast: 13.2.1
+      mdast-util-to-hast: 13.2.2
       mdast-util-to-string: 4.0.0
       rehype-minify-whitespace: 6.0.2
       trim-trailing-lines: 2.1.0
@@ -22200,7 +22206,7 @@ snapshots:
       '@types/mdast': 4.0.4
       '@types/unist': 3.0.3
       mdast-util-from-markdown: 2.1.0(supports-color@7.2.0)
-      mdast-util-to-hast: 13.2.1
+      mdast-util-to-hast: 13.2.2
       mdast-util-to-markdown: 2.2.3
       micromark-extension-definition-list: 2.0.2
       unist-builder: 4.0.0
@@ -22363,6 +22369,18 @@ snapshots:
       unist-util-visit: 5.2.0
       vfile: 6.0.3
 
+  mdast-util-to-hast@13.2.2:
+    dependencies:
+      '@types/hast': 3.0.5
+      '@types/mdast': 4.0.4
+      '@ungap/structured-clone': 1.4.0
+      devlop: 1.1.0
+      micromark-util-sanitize-uri: 2.0.1
+      trim-lines: 3.0.1
+      unist-util-position: 5.0.0
+      unist-util-visit: 5.2.0
+      vfile: 6.0.3
+
   mdast-util-to-markdown-cjk-friendly-gfm-strikethrough@1.0.2(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(supports-color@7.2.0):
     dependencies:
       mdast-util-gfm-strikethrough: 2.0.1(supports-color@7.2.0)
@@ -22387,6 +22405,20 @@ snapshots:
       - micromark-util-types
 
   mdast-util-to-markdown@2.2.3:
+    dependencies:
+      '@types/mdast': 4.0.4
+      '@types/unist': 3.0.3
+      longest-streak: 3.1.0
+      mdast-util-phrasing: 4.1.0
+      mdast-util-to-string: 4.0.0
+      micromark-util-character: 2.1.1
+      micromark-util-classify-character: 2.0.1
+      micromark-util-decode-string: 2.0.1
+      micromark-util-html-tag-name: 2.0.1
+      unist-util-visit: 5.2.0
+      zwitch: 2.0.4
+
+  mdast-util-to-markdown@2.2.6:
     dependencies:
       '@types/mdast': 4.0.4
       '@types/unist': 3.0.3
@@ -23464,7 +23496,7 @@ snapshots:
     dependencies:
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
-      mdast-util-to-hast: 13.2.1
+      mdast-util-to-hast: 13.2.2
       unified: 11.0.5
       vfile: 6.0.3
 
@@ -23479,7 +23511,7 @@ snapshots:
       mdast-util-to-markdown: 2.2.3
       unified: 11.0.5
 
-  remend@1.3.1: {}
+  remend@1.5.1: {}
 
   reprism@0.0.11: {}
 
