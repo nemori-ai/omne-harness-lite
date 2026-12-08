@@ -62,11 +62,11 @@ it('通话进行中：抬头写「通话转写」与开始的时刻；每句一�
     ['user', '12:34', '好的'],
   ])
   expect(
-    [...block.querySelectorAll('.omne-message-speaker')].map(node => node.textContent),
+    [...block.querySelectorAll('.omne-call-who')].map(node => node.textContent),
   ).toEqual(['你', 'Agent', '你'])
 })
 
-it('通话结束：正常结束不多写字；被中断与失败各写一句原因，词用失败色，失败的成因名只在提示里', () => {
+it('通话结束：缺省收起成一行摘要（开始的时刻、句数）；正常结束不多写字，被中断与失败各写一句原因，词用失败色，成因名只在提示里', () => {
   const ended = (frame: Frame) => {
     cleanup()
     render(<ItemView item={blockOf([...talk, ...liveEntries(30, frame)])} />)
@@ -80,34 +80,69 @@ it('通话结束：正常结束不多写字；被中断与失败各写一句原�
   }
   const time = formatInstant(STARTED, 'h23')
   expect(ended({ call, kind: 'ended', outcome: 'completed' })).toEqual([
-    `通话转写 · ${time}`,
+    `通话转写 · ${time} · 3 句`,
     null,
     null,
   ])
-  expect(ended({ call, kind: 'ended' })).toEqual([`通话转写 · ${time}`, null, null])
+  expect(ended({ call, kind: 'ended' })).toEqual([`通话转写 · ${time} · 3 句`, null, null])
   expect(ended({ call, kind: 'ended', outcome: 'interrupted' })).toEqual([
-    `通话转写 · ${time}通话被中断了`,
+    `通话转写 · ${time} · 3 句通话被中断了`,
     'danger',
     null,
   ])
   expect(ended({ call, kind: 'ended', outcome: 'failed', reason: 'stream-lost' })).toEqual([
-    `通话转写 · ${time}通话失败了：连接断了`,
+    `通话转写 · ${time} · 3 句通话失败了：连接断了`,
     'danger',
     'stream-lost',
   ])
   expect(ended({ call, kind: 'ended', outcome: 'failed', reason: 'unclassified' })).toEqual([
-    `通话转写 · ${time}通话失败了`,
+    `通话转写 · ${time} · 3 句通话失败了`,
     'danger',
     'unclassified',
   ])
 })
 
-it('读屏与键盘：一块是有名字的区域，行是列表项，不放能按的东西、不抢焦点', () => {
+it('读屏与键盘：一块是有名字的区域，行是列表项；能按的只有块头那一个收起与展开，它是原生按钮并报出开合', () => {
   render(<ItemView item={blockOf(talk)} />)
   const block = screen.getByRole('region', { name: '通话转写' })
   expect(within(block).getByRole('list').tagName).toBe('OL')
-  expect(block.querySelectorAll('button, a, input, [tabindex]').length).toBe(0)
+  const controls = [...block.querySelectorAll('button, a, input, [tabindex]')]
+  expect(
+    controls.map(node => [node.tagName, node.getAttribute('aria-expanded'), node.textContent]),
+  ).toEqual([['BUTTON', 'true', `通话转写 · ${formatInstant(STARTED, 'h23')}`]])
   expect(within(block).getAllByRole('listitem').length).toBe(5)
+})
+
+const shownLines = (block: HTMLElement) =>
+  block.querySelector('[data-expand]')?.getAttribute('data-open') === 'true'
+
+it('收起与展开：进行中的一通缺省展开，点块头收起、再点展开；收起时块头写句数', () => {
+  render(<ItemView item={blockOf(talk)} />)
+  const block = screen.getByRole('region', { name: '通话转写' })
+  const head = within(block).getByRole('button')
+  const time = formatInstant(STARTED, 'h23')
+  const seen = () => [shownLines(block), head.getAttribute('aria-expanded'), head.textContent]
+  const open = seen()
+  fireEvent.click(head)
+  const folded = seen()
+  fireEvent.click(head)
+  expect([open, folded, seen()]).toEqual([
+    [true, 'true', `通话转写 · ${time}`],
+    [false, 'false', `通话转写 · ${time} · 3 句`],
+    [true, 'true', `通话转写 · ${time}`],
+  ])
+})
+
+it('挂断之后缺省收起成一行摘要，可以展开看全部的话', () => {
+  render(<ItemView item={blockOf([...talk, ...liveEntries(30, { call, kind: 'ended' })])} />)
+  const block = screen.getByRole('region', { name: '通话转写' })
+  const head = within(block).getByRole('button')
+  const before = [shownLines(block), head.getAttribute('aria-expanded')]
+  fireEvent.click(head)
+  expect([before, [shownLines(block), head.getAttribute('aria-expanded')]]).toEqual([
+    [false, 'false'],
+    [true, 'true'],
+  ])
 })
 
 async function settle(): Promise<void> {

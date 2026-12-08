@@ -1,6 +1,37 @@
-import { formatInstant } from '@omne-harness/ui-kit'
-import type { CallBlock, CallEnd, CallLine } from '../model/live-call.ts'
+import { DisclosureContent, DisclosureTrigger, formatInstant } from '@omne-harness/ui-kit'
+import { createContext, useContext, useId, useState, useSyncExternalStore } from 'react'
+import type { CallBlock, CallEnd, CallHead, CallLine } from '../model/live-call.ts'
 import { sessionTranscriptCall } from '../parts.ts'
+
+/** Which calls the person folded or unfolded on this page; one the person never touched is open until it ends. */
+export class CallFolds {
+  readonly #chosen = new Map<string, boolean>()
+  readonly #listeners = new Set<() => void>()
+
+  open(call: string, ended: boolean): boolean {
+    return this.#chosen.get(call) ?? !ended
+  }
+
+  choose(call: string, open: boolean): void {
+    this.#chosen.set(call, open)
+    for (const listener of this.#listeners) listener()
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener)
+    return () => void this.#listeners.delete(listener)
+  }
+}
+
+export const CallFoldsContext = createContext<CallFolds | null>(null)
+
+function useFold(call: string, ended: boolean): [boolean, (open: boolean) => void] {
+  const shared = useContext(CallFoldsContext)
+  const [own] = useState(() => new CallFolds())
+  const folds = shared ?? own
+  const open = useSyncExternalStore(folds.subscribe, () => folds.open(call, ended))
+  return [open, next => folds.choose(call, next)]
+}
 
 const FAILED_BECAUSE: Readonly<Record<string, string>> = {
   'upstream-unavailable': '没接通',
@@ -41,31 +72,48 @@ function Line({ line }: { readonly line: CallLine }) {
     )
   return (
     <li className="omne-call-line" data-role={line.who === 'user' ? 'user' : 'assistant'}>
-      <span className="omne-message-speaker">{line.who === 'user' ? '你' : 'Agent'}</span>
-      {line.atMs === null ? null : <time className="omne-call-at">{callMoment(line.atMs)}</time>}
+      <time className="omne-call-at">{line.atMs === null ? '' : callMoment(line.atMs)}</time>
+      <span className="omne-call-who">{line.who === 'user' ? '你' : 'Agent'}</span>
       <span className="omne-call-words">{line.text}</span>
     </li>
   )
 }
 
-/** A stretch of a live call's transcript: its head on the call's first block, a line for each thing said. */
+function headWords(head: CallHead, open: boolean): string {
+  const at = head.startedAt === null ? '' : ` · ${formatInstant(head.startedAt, 'h23')}`
+  return open ? `通话转写${at}` : `通话转写${at} · ${String(head.said)} 句`
+}
+
+/** A stretch of a call's transcript; the first block's head folds the whole call, and an ended call starts folded. */
 export function CallTranscript({ block }: { readonly block: CallBlock }) {
   const { head } = block
+  const [open, choose] = useFold(block.call, block.ended)
+  const region = useId()
   return (
     <section className="omne-call" aria-label="通话转写" {...sessionTranscriptCall.props}>
       {head === null ? null : (
         <p className="omne-call-head">
-          {head.startedAt === null
-            ? '通话转写'
-            : `通话转写 · ${formatInstant(head.startedAt, 'h23')}`}
+          <DisclosureTrigger
+            open={open}
+            controls={region}
+            size="compact"
+            className="omne-call-fold"
+            onToggle={() => choose(!open)}
+          >
+            {headWords(head, open)}
+          </DisclosureTrigger>
           {head.end === null ? null : <EndWords end={head.end} />}
         </p>
       )}
-      <ol className="omne-call-lines">
-        {block.lines.map(line => (
-          <Line key={line.key} line={line} />
-        ))}
-      </ol>
+      <div id={region}>
+        <DisclosureContent open={open}>
+          <ol className="omne-call-lines">
+            {block.lines.map(line => (
+              <Line key={line.key} line={line} />
+            ))}
+          </ol>
+        </DisclosureContent>
+      </div>
     </section>
   )
 }

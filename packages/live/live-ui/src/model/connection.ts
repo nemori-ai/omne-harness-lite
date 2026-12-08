@@ -11,6 +11,7 @@ import {
   type OfferReply,
   type PrepareFailure,
 } from './device.ts'
+import type { Levels } from './level.ts'
 
 /** Grace without the server before hanging up alone; making an offer; gathering its candidates; asking again. */
 export const CALL_GRACE_MS = 10_000
@@ -36,11 +37,14 @@ export type Peer = {
   close(): void
 }
 
-/** What the device takes from the browser: the microphone, a connection, a place to hear the other end. */
+export type Meter = Readonly<{ level(): number; close(): void }>
+
+/** What the device takes from the browser: the microphone, a connection, a place to hear the other end, meters. */
 export type CallBrowser = Readonly<{
   microphone(): Promise<MicStream>
   peer(): Peer
   hear(event: PeerTrackEvent): () => void
+  meter?(stream: unknown): Meter | null
 }>
 
 export type DeviceClock = Readonly<{
@@ -67,6 +71,9 @@ export type DeviceView = Readonly<{
 
 type Attempt = {
   readonly request: string
+  readonly sources: readonly string[] | undefined
+  local: Meter | null
+  remote: Meter | null
   done: boolean
   mic: MicStream | null
   peer: Peer | null
@@ -116,6 +123,7 @@ export class CallDevice {
   readonly #listeners = new Set<() => void>()
   #view: DeviceView = { state: IDLE, notice: null, muted: false, legTaken: false }
   #attempt: Attempt | null = null
+  #sources: readonly string[] | undefined = undefined
 
   constructor(options: CallDeviceOptions) {
     this.#options = options
@@ -128,9 +136,23 @@ export class CallDevice {
     return () => void this.#listeners.delete(listener)
   }
 
-  press(): void {
+  press(sources?: readonly string[]): void {
     if (this.#view.state.phase === 'idle') this.#set({ notice: null })
+    this.#sources = sources
     this.#dispatch({ kind: 'press-call', request: this.#options.request() })
+  }
+
+  levels(): Levels {
+    const attempt = this.#view.state.phase === 'in-call' ? this.#attempt : null
+    return {
+      remote: attempt?.remote?.level() ?? null,
+      local: attempt?.local?.level() ?? null,
+    }
+  }
+
+  leg(): string | null {
+    const { state } = this.#view
+    return state.phase === 'awaiting' || state.phase === 'in-call' ? state.leg : null
   }
 
   hangUp(): void {
@@ -161,7 +183,8 @@ export class CallDevice {
   #dispatch(event: DeviceEvent): void {
     const next = step(this.#view.state, event)
     if (next.kind === 'unreachable') return
-    if (event.kind === 'press-call' && next.kind === 'execute') this.#attempt = fresh(event.request)
+    if (event.kind === 'press-call' && next.kind === 'execute')
+      this.#attempt = fresh(event.request, this.#sources)
     this.#set({
       state: next.state,
       ...(next.state.phase === 'in-call' ? {} : { muted: false }),
@@ -209,6 +232,9 @@ export class CallDevice {
     attempt.done = true
     attempt.peer?.close()
     attempt.hearing?.()
+    attempt.local?.close()
+    attempt.remote?.close()
+    attempt.local = attempt.remote = null
     attempt.watch?.abort()
     attempt.grace?.()
     attempt.retry?.()
@@ -232,10 +258,14 @@ export class CallDevice {
     }
     attempt.mic = mic
     if (!this.#current(attempt)) return stopTracks(mic)
+    attempt.local = browser.meter?.(mic) ?? null
     const peer = browser.peer()
     attempt.peer = peer
     peer.addEventListener('track', (event: PeerTrackEvent) => {
-      if (this.#current(attempt)) attempt.hearing = browser.hear(event)
+      if (!this.#current(attempt)) return
+      attempt.hearing = browser.hear(event)
+      attempt.remote?.close()
+      attempt.remote = browser.meter?.(event.streams[0] ?? event.track) ?? null
     })
     peer.addEventListener('connectionstatechange', () => {
       if (peer.connectionState === 'failed' && this.#current(attempt))
@@ -260,8 +290,9 @@ export class CallDevice {
 
   async #give(attempt: Attempt, offer: string): Promise<void> {
     const { client, tenant, session } = this.#options
+    const sources = attempt.sources === undefined ? {} : { sources: [...attempt.sources] }
     const answer = await client
-      .offer({ tenant, session, request: attempt.request, offer })
+      .offer({ tenant, session, request: attempt.request, offer, ...sources })
       .catch(() => ({ outcome: 'uncertain' }) as const)
     this.#replied(attempt, replyOf(answer))
   }
@@ -349,8 +380,11 @@ export class CallDevice {
 const LOST: LegEndBody = { kind: 'runtime-lost' }
 const NOT_GIVEN: OfferReply = { kind: 'refused', notice: { kind: 'unavailable' } }
 
-const fresh = (request: string): Attempt => ({
+const fresh = (request: string, sources: readonly string[] | undefined): Attempt => ({
   request,
+  sources,
+  local: null,
+  remote: null,
   done: false,
   mic: null,
   peer: null,

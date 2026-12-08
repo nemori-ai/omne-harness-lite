@@ -34,6 +34,8 @@ system
           human-intervention-ui#1  [effective]
         identity.account-preferences
           identity-ui#1  [effective]
+        live.call-face
+          live-ui#1  [effective]
         media.picture-intake
           media-ui#1  [effective]
         model.choices
@@ -217,6 +219,9 @@ system
     identity
       identity.account-preferences  [one, closed: grants-itself]
         identity-ui#1  [effective]
+    live
+      live.call-face  [one, closed: grants-itself]
+        live-ui#1  [effective]
     media
       media.picture-intake  [one, closed: grants-itself]
         media-ui#1  [effective]
@@ -276,7 +281,6 @@ system
       session.dock  [list, v1.2]
         decisions-in-session  [effective, human-intervention-ui#1]
         background-calls  [effective, session-ui#1]
-        live-call  [effective, live-ui#1]
       session.file-name  [keyed-one]
         file
           media-ui#1  [effective]
@@ -489,17 +493,17 @@ system
           identity-ui#1  [effective]
         identity.login.submit
           identity-ui#1  [effective]
-        live.call
-          live-ui#1  [effective]
         live.call.busy
+          live-ui#1  [effective]
+        live.call.entry
           live-ui#1  [effective]
         live.call.mic
           live-ui#1  [effective]
-        live.call.press
+        live.call.sources
+          live-ui#1  [effective]
+        live.call.status
           live-ui#1  [effective]
         live.call.time
-          live-ui#1  [effective]
-        live.call.waiting
           live-ui#1  [effective]
         mcp.create
           mcp-ui#1  [effective]
@@ -642,6 +646,10 @@ system
         session.archived.item
           session-ui#1  [effective]
         session.backdrop
+          session-ui#1  [effective]
+        session.call-bar
+          session-ui#1  [effective]
+        session.call-stage
           session-ui#1  [effective]
         session.companion
           session-ui#1  [effective]

@@ -12,16 +12,22 @@ import {
   StateWord,
   StopIcon,
   ProcessIcon,
+  type StateLabel,
 } from '@omne-harness/ui-kit'
 import {
   useCallback,
   useContext,
   useId,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import type { BackgroundCallItem, BackgroundCallsStore } from '../model/background-calls.ts'
+import type {
+  BackgroundCallItem,
+  BackgroundCallsStore,
+  BackgroundCallsView,
+} from '../model/background-calls.ts'
 import { SideFrameContext } from './side-frame.tsx'
 import { SidePanel, type SideEntry } from './side-panel.tsx'
 import { sessionSideBackgroundCall } from '../parts.ts'
@@ -252,4 +258,87 @@ export function SideWithBackground({
   }
   const all = count > 0 || shownFor === session ? [...entries, entry] : entries
   return <SidePanel entries={all} />
+}
+
+type Handed = Readonly<{ id: string; title: string; status: BackgroundCallItem['status'] | 'gone' }>
+
+function useHanded(view: BackgroundCallsView, own: string | null): readonly Handed[] {
+  const seen = useRef(new Map<string, Handed>())
+  const ownSeen = useRef(own)
+  if (ownSeen.current !== own) {
+    ownSeen.current = own
+    seen.current = new Map()
+  }
+  if (view.kind !== 'listed') return [...seen.current.values()]
+  const now = view.calls.filter(call => call.producer.call !== own)
+  const listed = new Set(now.map(call => call.id))
+  for (const [id, was] of seen.current)
+    if (!listed.has(id)) seen.current.set(id, { ...was, status: 'gone' })
+  for (const call of now)
+    seen.current.set(call.id, { id: call.id, title: titleOf(call.label), status: call.status })
+  return [...seen.current.values()]
+}
+
+const HANDED_WORD: Readonly<Record<Handed['status'], StateLabel>> = {
+  queued: 'queued',
+  running: 'working',
+  'ended-pending': 'ended',
+  stopping: 'working',
+  unknown: 'unknown',
+  gone: 'ended',
+}
+
+/** What the call handed to the background: a line on the bar, a row each on the stage; each opens the side's 后台. */
+export function HandedWork({
+  store,
+  tenant,
+  session,
+  own,
+  at,
+}: {
+  readonly store: BackgroundCallsStore
+  readonly tenant: string
+  readonly session: string
+  readonly own: string | null
+  readonly at: 'bar' | 'stage'
+}) {
+  const frame = useContext(SideFrameContext)
+  const handed = useHanded(useBackgroundCalls(store, tenant, session), own)
+  const open = (keyboard: boolean): void => frame?.reveal(BACKGROUND_CALLS, keyboard)
+  if (at === 'bar') {
+    const going = handed.filter(item => item.status !== 'gone')
+    const [first] = going
+    if (first === undefined) return null
+    return (
+      <Button
+        variant="link"
+        size="compact"
+        className="omne-call-handed"
+        aria-controls={frame?.sideId}
+        onClick={event => open(event.detail === 0)}
+      >
+        后台：{first.title}
+        {going.length > 1 ? ` 等 ${String(going.length)} 件` : ''}
+      </Button>
+    )
+  }
+  if (handed.length === 0) return <p className="omne-call-rail-none">还没有交出的事</p>
+  return (
+    <ul className="omne-call-rail-list">
+      {handed.map(item => (
+        <li key={item.id} data-status={item.status}>
+          <Button
+            variant="ghost"
+            size="compact"
+            className="omne-call-rail-item"
+            aria-controls={frame?.sideId}
+            onClick={event => open(event.detail === 0)}
+          >
+            <span className="omne-call-rail-title">{item.title}</span>
+            <StateWord state={HANDED_WORD[item.status]} />
+          </Button>
+        </li>
+      ))}
+    </ul>
+  )
 }

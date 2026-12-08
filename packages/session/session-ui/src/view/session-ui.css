@@ -1,5 +1,6 @@
 @import '@omne-harness/ui-kit/layers.css';
 @import './preview-tabs.css';
+@import './call-places.css';
 
 @layer omne-builtin {
   .omne-session-sidebar {
@@ -845,16 +846,22 @@
   .omne-call {
     display: flex;
     flex-direction: column;
-    gap: var(--omne-space-inline);
+    gap: calc(var(--omne-space-inline) / 2);
+    max-width: var(--omne-measure-reading);
   }
   .omne-call-head {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0 var(--omne-space-block);
     margin: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
     line-height: var(--omne-leading-wrapped);
+  }
+  .omne-call-fold {
+    color: inherit;
+    font-size: inherit;
   }
   .omne-call-end[data-tone='danger'] {
     color: var(--omne-danger-ink);
@@ -862,45 +869,39 @@
   .omne-call-lines {
     display: flex;
     flex-direction: column;
-    gap: var(--omne-space-inline);
+    gap: calc(var(--omne-space-inline) / 2);
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .omne-call-line {
-    display: flex;
+  .omne-call-line,
+  .omne-call-note {
+    display: grid;
+    grid-template-columns: 3em 3.5em minmax(0, 1fr);
     align-items: baseline;
-    gap: var(--omne-space-inline);
-    width: fit-content;
-    max-width: min(100%, var(--omne-measure-reading));
-    padding: var(--omne-bubble-padding);
-    border-radius: var(--omne-radius-card);
-    background: var(--omne-bubble-assistant);
-    font-family: var(--omne-font-reading);
-    font-size: var(--omne-text-body);
-    line-height: var(--omne-leading-reading);
-    letter-spacing: var(--omne-reading-tracking);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-wrapped);
     overflow-wrap: anywhere;
   }
-  .omne-call-line[data-role='user'] {
-    max-width: 88%;
-    margin-left: auto;
-    background: var(--omne-bubble-user);
-    color: var(--omne-bubble-ink);
+  .omne-call-line[data-role='user'] .omne-call-words {
+    color: var(--omne-ink-primary);
+    font-weight: var(--omne-weight-strong);
+  }
+  .omne-call-who,
+  .omne-call-at {
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-call-at {
+    font-variant-numeric: tabular-nums;
   }
   .omne-call-words {
     min-width: 0;
   }
-  .omne-call-at {
-    flex: none;
-    font-family: var(--omne-font-ui);
+  .omne-call-note .omne-call-words {
+    grid-column: 3;
     font-size: var(--omne-text-caption);
-    font-variant-numeric: tabular-nums;
-  }
-  .omne-call-note {
-    color: var(--omne-ink-muted);
-    font-size: var(--omne-text-caption);
-    line-height: var(--omne-leading-wrapped);
   }
   .omne-session-reply-receipt {
     margin: 0;

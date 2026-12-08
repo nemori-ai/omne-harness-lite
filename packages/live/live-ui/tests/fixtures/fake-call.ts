@@ -145,8 +145,9 @@ type Pending = Readonly<{ operation: string; body: unknown; answer(value: Answer
 
 /** The browser and the client of live/v1 as doubles, with one log of what the device did, in order. */
 export function fakeCall(
-  options: { mic?: 'ok' | 'denied' | 'none' | 'held'; offerHangs?: boolean } = {},
+  options: { mic?: 'ok' | 'denied' | 'none' | 'held'; offerHangs?: boolean; metered?: boolean } = {},
 ) {
+  const levels: { local: number; remote: number } = { local: 0, remote: 0 }
   const log: string[] = []
   const tracks: FakeTrack[] = []
   const peers: FakePeer[] = []
@@ -181,6 +182,19 @@ export function fakeCall(
       log.push('hear')
       return () => log.push('unhear')
     },
+    ...(options.metered === true
+      ? {
+          meter(stream: unknown) {
+            const side = tracks.some(track =>
+              (stream as Partial<MicStream>).getTracks?.().includes(track),
+            )
+              ? 'local'
+              : 'remote'
+            log.push(`meter ${side}`)
+            return { level: () => levels[side], close: () => log.push(`unmeter ${side}`) }
+          },
+        }
+      : {}),
   }
   const operation = (name: string) => (body: unknown) =>
     new Promise<Answer>(answer => {
@@ -217,6 +231,7 @@ export function fakeCall(
   const last = (name: string) => calls.filter(call => call.operation === name).at(-1)
   return {
     log,
+    levels,
     tracks,
     liveTracks,
     peers,

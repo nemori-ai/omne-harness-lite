@@ -1,0 +1,161 @@
+@import '@omne-harness/ui-kit/layers.css';
+
+/* The call's places on the page of a session: the bar pinned above the composer, and the stage the column becomes. */
+@layer omne-builtin {
+  .omne-call-flow {
+    display: contents;
+  }
+  .omne-call-flow[hidden] {
+    display: none;
+  }
+  .omne-session-main > .omne-call-flow:first-child > :first-child:not(.omne-conversation) {
+    margin-top: calc(var(--spacing) * 2);
+  }
+  .omne-call-said {
+    flex: none;
+  }
+  .omne-call-bar {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--omne-space-inline) var(--omne-space-block);
+    padding: var(--omne-space-inline) var(--omne-space-block);
+    border-radius: var(--omne-radius-card);
+    background: var(--omne-surface-panel);
+    box-shadow: 0 0 0 1px var(--omne-line-subtle);
+    font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-ui);
+  }
+  .omne-call-bar-middle {
+    display: flex;
+    flex: 1 1 8em;
+    align-items: center;
+    gap: var(--omne-space-block);
+    min-width: 0;
+    overflow: clip;
+    overflow-clip-margin: var(--omne-ring-room);
+    color: var(--omne-ink-muted);
+  }
+  .omne-call-handed {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .omne-call-waiting {
+    flex: none;
+    color: var(--omne-caution-ink);
+    font-weight: var(--omne-weight-strong);
+  }
+  .omne-call-waiting:empty {
+    display: none;
+  }
+  .omne-call-stage {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .omne-call-stage-body {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: minmax(0, 1fr) calc(var(--spacing) * 65);
+    gap: var(--omne-space-section);
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--omne-ring-room);
+  }
+  .omne-call-stage-centre {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--omne-space-block);
+    min-width: 0;
+    text-align: center;
+  }
+  .omne-call-stage-seat {
+    display: block;
+    width: calc(var(--spacing) * 14);
+    height: calc(var(--spacing) * 14);
+  }
+  .omne-call-stage-words {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    max-width: var(--omne-measure-reading);
+  }
+  .omne-call-stage-now {
+    margin: 0;
+    font-family: var(--omne-font-reading);
+    font-size: var(--omne-text-lead);
+    line-height: var(--omne-leading-title);
+    text-wrap: balance;
+  }
+  .omne-call-stage-before {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-wrapped);
+  }
+  .omne-call-stage-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    padding-left: var(--omne-space-block);
+    box-shadow: -1px 0 0 var(--omne-line-subtle);
+  }
+  .omne-call-stage-rail h3 {
+    margin: var(--omne-space-inline) 0 0;
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+    font-weight: var(--omne-weight-strong);
+  }
+  .omne-call-rail-none {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-call-rail-list {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--omne-space-inline) / 2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .omne-call-rail-item {
+    justify-content: space-between;
+    width: 100%;
+    min-width: 0;
+  }
+  .omne-call-rail-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .omne-call-stage-cards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+  }
+  .omne-call-stage-dock {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--omne-space-inline);
+    padding: var(--omne-space-block) 0;
+    box-shadow: 0 -1px 0 var(--omne-line-subtle);
+  }
+  @media (max-width: 1099px) {
+    .omne-call-stage-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .omne-call-stage-rail {
+      padding: var(--omne-space-block) 0 0;
+      box-shadow: 0 -1px 0 var(--omne-line-subtle);
+    }
+  }
+}

@@ -1,24 +1,25 @@
 import { liveProtocol, type LiveProtocol } from '@omne-harness/live-protocol'
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { needProtocol, type PointSink } from '@omne-harness/shell-contract'
+import { needProtocol } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
+import { liveCallFaceKey, type LiveCallFace, type LivePlace } from './face.ts'
 import {
   CALL_GRACE_MS,
   CallDevice,
   type CallBrowser,
   type DeviceClock,
 } from './model/connection.ts'
+import { SourceBoard, sourceClientOf } from './model/sources.ts'
 import { liveParts } from './parts.ts'
 import { browserCall, systemClock } from './view/browser.ts'
-import { CallControl, type RunControl } from './view/call-control.tsx'
+import { callCells, type RunControl } from './view/call-cells.tsx'
 
 /** The session module's own action that stops the round: the call waits for it, or the person stops it to talk. */
 const STOP_ROUND = 'session.stop'
 
-/** What the assembly hands in: where the call stands in a conversation, how long the grace is, and the browser. */
+/** What the assembly hands in: how long the grace is, the browser and the clock. */
 export type LiveUiOptions = Readonly<{
-  sessionDock?: PointSink<{ readonly session: string; readonly waiting?: number }>
   graceMs?: number
   browser?: CallBrowser
   clock?: DeviceClock
@@ -33,7 +34,22 @@ function roundOf(shell: ShellService): RunControl {
   }
 }
 
-/** The call control in every conversation while `live/v1` is served; going away, every device hangs up. */
+/** One device and one board of sources per session and tenant, made the first time a cell asks. */
+function heldPer<T>(make: (place: LivePlace) => T | undefined) {
+  const held = new Map<string, T>()
+  return {
+    of(place: LivePlace): T | undefined {
+      const key = JSON.stringify([place.tenant, place.session])
+      if (held.has(key)) return held.get(key)
+      const made = make(place)
+      if (made !== undefined) held.set(key, made)
+      return made
+    },
+    all: () => [...held.values()],
+  }
+}
+
+/** The call's cells for every conversation while `live/v1` is served; going away, every device hangs up. */
 export function createLiveUiModule(options: LiveUiOptions = {}) {
   const graceMs = options.graceMs ?? CALL_GRACE_MS
   const browser = options.browser ?? browserCall
@@ -41,47 +57,41 @@ export function createLiveUiModule(options: LiveUiOptions = {}) {
   return defineUiModule({
     name: 'live-ui',
     needs: { live: needProtocol<ClientOf<LiveProtocol>>(liveProtocol) },
-    apply(shell, { live: client }) {
+    apply(shell, { live: client }, provide) {
       for (const part of liveParts) part.declare(shell)
-      const devices = new Map<string, CallDevice>()
-      const deviceOf = (scope: string, session: string): CallDevice | undefined => {
-        const key = JSON.stringify([scope, session])
-        const known = devices.get(key)
-        if (known !== undefined) return known
-        const tenant = readTenantText(scope)
+      const devices = heldPer(({ tenant: text, session }) => {
+        const tenant = readTenantText(text)
         if (tenant === undefined) return undefined
-        const made = new CallDevice({
-          client,
-          browser,
-          clock,
-          tenant,
-          session,
-          graceMs,
-          request: () => crypto.randomUUID(),
-        })
-        devices.set(key, made)
-        return made
-      }
-      const run = roundOf(shell)
-      options.sessionDock?.contribute(shell, {
-        id: 'live-call',
-        order: 20,
-        render: ({ scope, subject }) => {
-          const device = scope === undefined ? undefined : deviceOf(scope, subject.session)
-          return device === undefined ? null : (
-            <CallControl
-              device={device}
-              graceMs={graceMs}
-              now={clock.now}
-              run={run}
-              waiting={subject.waiting ?? 0}
-            />
-          )
-        },
+        const request = () => crypto.randomUUID()
+        return new CallDevice({ client, browser, clock, tenant, session, graceMs, request })
       })
+      const sourceClient = sourceClientOf(client)
+      const boards = heldPer(({ tenant: text, session }) => {
+        const tenant = readTenantText(text)
+        return sourceClient === null || tenant === undefined
+          ? undefined
+          : new SourceBoard(sourceClient, tenant, session)
+      })
+      const cells = callCells({
+        device: devices.of,
+        board: place => boards.of(place) ?? null,
+        run: roundOf(shell),
+        graceMs,
+        now: clock.now,
+      })
+      const face: LiveCallFace = {
+        subscribe: (place, listener) => devices.of(place)?.subscribe(listener) ?? (() => {}),
+        standing: place => {
+          const view = devices.of(place)?.read()
+          if (view === undefined) return 'none'
+          if (view.state.phase !== 'idle') return 'call'
+          return view.notice === null ? 'none' : 'notice'
+        },
+        ...cells,
+      }
+      provide(liveCallFaceKey, face)
       return () => {
-        for (const device of devices.values()) device.dispose()
-        devices.clear()
+        for (const device of devices.all()) device.dispose()
       }
     },
   })

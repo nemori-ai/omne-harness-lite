@@ -1,23 +1,14 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { liveProtocol } from '@omne-harness/live-protocol'
-import { definePoint, partsOn } from '@omne-harness/shell-contract'
-import { serveProtocol } from '@omne-harness/shell-contract/testing'
+import { partsOn } from '@omne-harness/shell-contract'
+import { providedOn, serveProtocol } from '@omne-harness/shell-contract/testing'
+import { useSyncExternalStore } from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createLiveUiModule } from '../src/cordis.ts'
+import { createLiveUiModule, liveCallFaceKey, type LiveCallFace } from '../src/cordis.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { GRACE, SESSION, TENANT_TEXT, fakeCall, flush } from './fixtures/fake-call.ts'
 import { startShell as startBare } from './fixtures/reference-shell.ts'
-
-const DOCK = 'session.dock'
-const dock = definePoint<{ readonly session: string; readonly waiting?: number }>({
-  title: 'test',
-  name: DOCK,
-  subject: {
-    encode: value => JSON.stringify(value),
-    decode: text => JSON.parse(text) as { session: string; waiting?: number },
-  },
-})
 
 beforeAll(stubAnimation)
 afterEach(() => {
@@ -25,11 +16,35 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-/** The module on a shell with the dock and the session module's stop action standing in, and a fake browser and client. */
-async function mounted(options: { mic?: 'ok' | 'denied'; waiting?: number } = {}) {
+const PLACE = { tenant: TENANT_TEXT, session: SESSION }
+
+/** The page's three places as the session page lays them out, filled by the face; the bar only while it stands. */
+function Places({ face }: { readonly face: LiveCallFace }) {
+  const standing = useSyncExternalStore(
+    listener => face.subscribe(PLACE, listener),
+    () => face.standing(PLACE),
+  )
+  return (
+    <>
+      <div data-testid="entry">
+        <face.Entry {...PLACE} />
+      </div>
+      {standing === 'none' ? null : (
+        <div data-testid="bar" data-standing={standing}>
+          <face.Status {...PLACE} at="bar" />
+          <face.Sources {...PLACE} at="bar" />
+          <face.Mute {...PLACE} at="bar" />
+          <face.HangUp {...PLACE} at="bar" />
+        </div>
+      )}
+    </>
+  )
+}
+
+/** The module on a shell with the session module's stop action standing in, and a fake browser and client. */
+async function mounted(options: { mic?: 'ok' | 'denied'; metered?: boolean } = {}) {
   const call = fakeCall(options)
   const { root, shell } = await startBare()
-  dock.declare(shell)
   shell.tenant = TENANT_TEXT
   const round = { running: false, stopped: 0 }
   shell.contribute('actions', {
@@ -42,21 +57,16 @@ async function mounted(options: { mic?: 'ok' | 'denied'; waiting?: number } = {}
     run: () => void (round.stopped += 1),
   })
   const served = await serveProtocol(root, liveProtocol, call.client)
-  await root.plugin(
-    createLiveUiModule({ sessionDock: dock, browser: call.browser, clock: call.clock }),
-  )
-  const subject = JSON.stringify(
-    options.waiting === undefined
-      ? { session: SESSION }
-      : { session: SESSION, waiting: options.waiting },
-  )
-  const view = render(<>{shell.attached(DOCK, subject)}</>)
+  await root.plugin(createLiveUiModule({ browser: call.browser, clock: call.clock }))
+  const face = providedOn(shell, liveCallFaceKey)
+  if (face === undefined) throw new Error('no face')
+  const view = render(<Places face={face} />)
   const settle = async () => {
     await act(async () => {
       await flush()
     })
   }
-  return { call, root, shell, round, view, settle, served }
+  return { call, root, shell, round, view, settle, served, face }
 }
 
 async function press(at: Awaited<ReturnType<typeof mounted>>) {
@@ -85,28 +95,44 @@ async function talking(at: Awaited<ReturnType<typeof mounted>>) {
 }
 
 describe('the module', () => {
-  it('puts one item in the dock and declares its six parts', async () => {
+  it('fills the page through the face it provides, puts nothing in any dock, and declares its six parts', async () => {
     const { shell } = await mounted()
-    expect(shell.items('attached').map(item => [item.id, item.anchor])).toEqual([
-      ['live-call', DOCK],
-    ])
+    expect(shell.items('attached')).toEqual([])
     const read = partsOn(shell.registry())
     expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within])).toEqual([
-      ['live.call', 'session.transcript'],
-      ['live.call.busy', 'live.call'],
-      ['live.call.mic', 'live.call'],
-      ['live.call.press', 'live.call'],
-      ['live.call.time', 'live.call'],
-      ['live.call.waiting', 'live.call'],
+      ['live.call.busy', 'session.call-bar'],
+      ['live.call.entry', 'session.composer'],
+      ['live.call.mic', 'live.call.status'],
+      ['live.call.sources', 'session.call-bar'],
+      ['live.call.status', 'session.call-bar'],
+      ['live.call.time', 'live.call.status'],
     ])
+  })
+
+  it('stands as none at idle, call from the press to the hang-up, notice after an end that says why', async () => {
+    const at = await mounted()
+    const seen = [at.face.standing(PLACE)]
+    await press(at)
+    seen.push(at.face.standing(PLACE))
+    await answer(at, READY)
+    seen.push(at.face.standing(PLACE))
+    await act(async () => {
+      at.call.watches[0]!.frame({
+        kind: 'changed',
+        view: { leg: 'L1', state: 'ended', reason: { kind: 'runtime-lost' } },
+      })
+      await flush()
+    })
+    seen.push(at.face.standing(PLACE))
+    expect(seen).toEqual(['none', 'call', 'call', 'notice'])
   })
 })
 
 describe('idle', () => {
-  it('is one button that says 通话, and no other words', async () => {
+  it('is one button that says 通话 in the entry, no bar, and no other words', async () => {
     const { view } = await mounted()
-    expect(screen.getByRole('button', { name: '通话' })).toBeTruthy()
-    expect(view.container.textContent).toEqual('通话')
+    expect(screen.getByTestId('entry').textContent).toEqual('通话')
+    expect([screen.queryByTestId('bar'), view.container.textContent]).toEqual([null, '通话'])
   })
 
   it('the call button is a native button in the tab order: the keyboard reaches it and the hang-up after it', async () => {
@@ -194,9 +220,25 @@ describe('while another round runs', () => {
     await press(at)
     await answer(at, READY)
     expect(screen.getByText('这一轮结束后接通')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '挂断' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '停下这一轮并通话' }))
     expect(at.round.stopped).toEqual(1)
     expect(at.call.calls.map(call => call.operation)).toEqual(['offer'])
+  })
+
+  it('取消 beside it gives the call up: the leg is left and the microphone stops', async () => {
+    const at = await mounted()
+    at.round.running = true
+    await press(at)
+    await answer(at, READY)
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    await at.settle()
+    const { tenant } = at.call.last('offer')!.body as { tenant: unknown }
+    expect([at.call.last('leave')?.body, at.call.liveTracks(), at.face.standing(PLACE)]).toEqual([
+      { tenant, session: SESSION, leg: 'L1' },
+      [],
+      'none',
+    ])
   })
 
   it('offers no stop once the session took the leg: the round that runs then is the call itself', async () => {
@@ -213,7 +255,8 @@ describe('while another round runs', () => {
       screen.queryByText('这一轮结束后接通'),
       screen.queryByRole('button', { name: '停下这一轮并通话' }),
       screen.getByRole('button', { name: '挂断' }).tagName,
-    ]).toEqual([null, null, 'BUTTON'])
+      screen.getByTestId('bar').textContent,
+    ]).toEqual([null, null, 'BUTTON', '接通中挂断'])
   })
 
   it('says nothing of a round when none runs', async () => {
@@ -245,7 +288,6 @@ describe('in a call', () => {
     fireEvent.click(unmute)
     expect(at.call.tracks[0]!.enabled).toEqual(true)
     expect(screen.getByRole('img', { name: '麦克风开着' })).toBeTruthy()
-    expect(screen.queryByRole('img', { name: '有事在等你决定' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '挂断' }))
     await at.settle()
     expect(at.call.last('leave')!.body).toMatchObject({ leg: 'L1' })
@@ -254,13 +296,40 @@ describe('in a call', () => {
   })
 })
 
-describe('a card waiting for the person', () => {
-  it('is marked in the call with a dot named 有事在等你决定, and nothing more', async () => {
-    const at = await mounted({ waiting: 2 })
-    expect(screen.queryByRole('img', { name: '有事在等你决定' })).toBeNull()
+describe('the word for where the call stands', () => {
+  it('is 通话中 where no meter reads either side', async () => {
+    const at = await mounted()
     await talking(at)
-    const dot = screen.getByRole('img', { name: '有事在等你决定' })
-    expect(dot.textContent).toEqual('')
+    expect(screen.getByTestId('bar').querySelector('[data-word]')?.textContent).toEqual('通话中')
+  })
+
+  it('follows the levels: 在听 with the microphone metered, 在说 while the other side is loud, 已静音 muted', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const at = await mounted({ metered: true })
+    await talking(at)
+    const word = () => screen.getByTestId('bar').querySelector('[data-word]')?.textContent
+    const tick = async (ms: number) => {
+      await at.call.clock.advance(ms)
+      await act(async () => {
+        vi.advanceTimersByTime(ms)
+      })
+    }
+    const seen = [word()]
+    await tick(150)
+    seen.push(word())
+    at.call.peers[0]!.fire('track', { track: {}, streams: [{}] })
+    at.call.levels.remote = 0.2
+    await tick(150)
+    seen.push(word())
+    at.call.levels.remote = 0
+    await tick(300)
+    seen.push(word())
+    await tick(300)
+    seen.push(word())
+    fireEvent.click(screen.getByRole('button', { name: '静音' }))
+    seen.push(word())
+    expect(seen).toEqual(['通话中', '在听', '在说', '在说', '在听', '已静音'])
+    expect(at.call.log.filter(line => line.startsWith('meter'))).toEqual(['meter local', 'meter remote'])
   })
 })
 
@@ -307,7 +376,7 @@ describe('ends that are not normal say why, back at idle', () => {
       })
       await flush()
     })
-    expect(at.view.container.textContent).toEqual('通话')
+    expect([at.view.container.textContent, at.face.standing(PLACE)]).toEqual(['通话', 'none'])
   })
 })
 

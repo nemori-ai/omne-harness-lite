@@ -63,7 +63,7 @@ import {
   type SessionBlockSubject,
 } from './points.ts'
 import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
-import { BackgroundHint, SideWithBackground } from './view/background-pane.tsx'
+import { BackgroundHint, HandedWork, SideWithBackground } from './view/background-pane.tsx'
 import { Companion, COMPANION } from './view/companion.tsx'
 import { ConversationPage } from './view/conversation-page.tsx'
 import { FigureReport } from './view/figure-report.tsx'
@@ -85,6 +85,10 @@ import { SubjectOpener } from './view/subject-opener.tsx'
 import { WorkspaceAction } from './view/workspace-selection.tsx'
 import { runsEndedOf, type SessionRunsEnded } from './model/runs-ended.ts'
 
+import type { SessionCallFace } from './model/call-face.ts'
+
+const BACKGROUND_HINT = 'background-calls'
+
 export const CONVERSATION_PAGE = 'conversation'
 export const SESSION_LIST = 'session-list'
 export const ARCHIVED_SESSIONS = 'archived-sessions'
@@ -102,6 +106,7 @@ export type SessionUiOptions = Readonly<{
   canvasPicker?: RenderPointSink<PaperPickerSubject>
   composerAssistant?: ServiceKey<ComposerAssistant>
   pictureIntake?: ServiceKey<PictureIntake>
+  callFace?: ServiceKey<SessionCallFace>
   webPreview?: (props: WebPreviewProps) => ReactNode
 }>
 
@@ -201,11 +206,16 @@ const fragments = (entries: readonly Readonly<{ id: string; node: ReactNode }>[]
 /** The places of the open session whose items stand one after another, as the page draws them. */
 function placesOf(shell: ShellService) {
   return {
-    dock: (session: string, waiting: number) =>
-      sessionDock.slot(shell, waiting > 0 ? { session, waiting } : { session }, fragments),
+    dock: (session: string) => sessionDock.slot(shell, { session }, fragments),
+    decisions: (session: string) =>
+      sessionDock.slot(shell, { session }, entries =>
+        fragments(entries.filter(entry => entry.id !== BACKGROUND_HINT)),
+      ),
     status: (session: string) => sessionStatus.slot(shell, { session }, fragments),
     failure: (subject: SessionRunFailureSubject) =>
       sessionRunFailure.slot(shell, subject, fragments),
+    attachments: (session: string, draft: string) =>
+      sessionComposerAttachments.slot(shell, { session, draft }, fragments),
   }
 }
 
@@ -359,6 +369,7 @@ const needsOf = (options: SessionUiOptions) => ({
   blockReads: needPoint(options.blockReads, { optional: true }),
   assistant: needPoint(options.composerAssistant, { optional: true }),
   pictureIntake: needPoint(options.pictureIntake, { optional: true }),
+  call: needPoint(options.callFace, { optional: true }),
 })
 
 type Apply = UiModuleDefinition<ReturnType<typeof needsOf>>['apply']
@@ -431,6 +442,13 @@ function SessionHeading({ stores, at, onOpenDrb }: HeadingProps) {
   )
 }
 
+const handedOf =
+  (store: BackgroundCallsStore, scope: string | undefined) =>
+  (session: string, own: string | null, at: 'bar' | 'stage') =>
+    scope === undefined ? null : (
+      <HandedWork store={store} tenant={scope} session={session} own={own} at={at} />
+    )
+
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -442,6 +460,7 @@ const apply = (
     blockReads,
     assistant,
     pictureIntake,
+    call,
   }: Given[1],
   provide: Given[2],
 ): ReturnType<Apply> => {
@@ -473,7 +492,7 @@ const apply = (
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
   sessionDock.contribute(shell, {
-    id: 'background-calls',
+    id: BACKGROUND_HINT,
     order: 10,
     render: ({ scope, subject }) =>
       scope === undefined ? null : (
@@ -540,13 +559,12 @@ const apply = (
                   )
                 }
                 waitingCalls={waitingCalls}
+                call={call}
+                handed={handedOf(background, scope)}
                 archived={standing}
                 {...placesOf(shell)}
                 drafts={drafts}
                 assistant={assistant}
-                attachments={(session, draft) =>
-                  sessionComposerAttachments.slot(shell, { session, draft }, fragments)
-                }
                 block={blockDrawer(shell, reads, scope)}
                 fileName={fileNameDrawer(shell)}
                 {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}

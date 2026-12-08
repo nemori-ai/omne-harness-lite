@@ -1,37 +1,49 @@
 @import '@omne-harness/ui-kit/layers.css';
 
 @layer omne-builtin {
-  .omne-live-call {
-    display: flex;
-    flex-direction: column;
-    gap: var(--omne-space-inline);
-    min-width: 0;
-  }
-
-  .omne-live-call-row {
-    display: flex;
+  .omne-live-entry,
+  .omne-live-status,
+  .omne-live-sources {
+    display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--omne-space-inline);
-    color: var(--omne-ink-muted);
+    min-width: 0;
     font-size: var(--omne-text-ui);
   }
 
-  .omne-live-call-mic {
+  .omne-live-status[data-at='stage'] {
+    flex-direction: column;
+    gap: calc(var(--omne-space-inline) / 2);
+  }
+
+  .omne-live-word {
+    color: var(--omne-ink-primary);
+    font-weight: var(--omne-weight-strong);
+  }
+
+  .omne-live-mic {
     display: inline-flex;
     color: var(--omne-ink-primary);
   }
 
-  .omne-live-call-waiting {
-    display: inline-block;
-    width: 0.5em;
-    height: 0.5em;
-    border-radius: var(--omne-radius-pill);
-    background: var(--omne-caution-ink);
+  .omne-live-time {
+    color: var(--omne-ink-muted);
+    font-variant-numeric: tabular-nums;
   }
 
-  .omne-live-call-time {
-    color: var(--omne-ink-primary);
-    font-variant-numeric: tabular-nums;
+  .omne-live-source {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--omne-space-inline) / 2);
+    color: var(--omne-ink-muted);
+  }
+
+  .omne-live-source[data-conflict] {
+    color: var(--omne-ink-faint);
+  }
+
+  .omne-live-chooser {
+    color: var(--omne-ink-muted);
   }
 }

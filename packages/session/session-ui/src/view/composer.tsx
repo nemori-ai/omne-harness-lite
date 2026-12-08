@@ -185,6 +185,7 @@ export type ComposerProps = Readonly<{
   scope: string | undefined
   status: ReactNode
   waiting: number
+  call?: ReactNode
   drafts: ComposerDraftStore
   attachments: (session: string, draft: string) => ReactNode
   assistant?: Reader<ComposerAssistant>
@@ -275,6 +276,14 @@ function useCallOpen(entries: Open['content']['entries']): boolean {
   return useMemo(() => callOpen(entries), [entries])
 }
 
+function useHelped(assistant: Reader<ComposerAssistant>, scope: string | undefined, state: Open) {
+  const helper = useHelper(assistant, scope, state.session)
+  const held = helper ?? IDLE
+  const assist = useSyncExternalStore(held.subscribe, held.read)
+  useRefusals(state, helper)
+  return { helper, assist }
+}
+
 export function Composer({
   state,
   claim = false,
@@ -282,6 +291,7 @@ export function Composer({
   scope,
   status,
   waiting,
+  call = null,
   drafts,
   attachments,
   assistant = NOBODY,
@@ -296,10 +306,7 @@ export function Composer({
   const menuId = useId()
   const draft = useSyncExternalStore(drafts.subscribe, () => drafts.read(session))
   useEffect(() => () => drafts.drop(session), [drafts, session])
-  const helper = useHelper(assistant, scope, session)
-  const held = helper ?? IDLE
-  const assist = useSyncExternalStore(held.subscribe, held.read)
-  useRefusals(state, helper)
+  const { helper, assist } = useHelped(assistant, scope, state)
   const canSend =
     draft.ready &&
     assist.blocked === null &&
@@ -409,6 +416,7 @@ export function Composer({
             onForceStop={() => driver.cancel('force')}
           />
         ) : null}
+        {call}
         <ComposerActionSlot
           keyOf={keyOf}
           face={stopFace(state.run)}

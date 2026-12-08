@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_CONTENT, mergeHistory, type WireEntry } from '../src/model/content.ts'
 import { conversationItems, joinCalls, type Item } from '../src/model/conversation.ts'
-import { callOpen } from '../src/model/live-call.ts'
+import { callOpen, lastSaid, openCall } from '../src/model/live-call.ts'
 import {
   assistantEntry,
   messageEntry,
@@ -81,7 +81,8 @@ describe('a live call in the conversation: one block of its transcript (Session 
         kind: 'call',
         key: '11',
         call,
-        head: { startedAt: STARTED, end: { outcome: 'failed', reason: 'stream-lost' } },
+        head: { startedAt: STARTED, end: { outcome: 'failed', reason: 'stream-lost' }, said: 3 },
+        ended: true,
         lines: [
           { kind: 'said', key: '13', who: 'user', text: '你好', atMs: 1200 },
           { kind: 'said', key: '15', who: 'agent', text: '在的', atMs: 3400 },
@@ -95,6 +96,7 @@ describe('a live call in the conversation: one block of its transcript (Session 
         key: '41',
         call,
         head: null,
+        ended: true,
         lines: [
           { kind: 'gap', key: '41' },
           { kind: 'handed', key: '43' },
@@ -145,7 +147,8 @@ describe('a live call in the conversation: one block of its transcript (Session 
         kind: 'call',
         key: '13',
         call,
-        head: { startedAt: null, end: { outcome: null, reason: null } },
+        head: { startedAt: null, end: { outcome: null, reason: null }, said: 1 },
+        ended: true,
         lines: [{ kind: 'said', key: '13', who: 'agent', text: '好', atMs: null }],
       },
     ])
@@ -160,8 +163,8 @@ describe('a live call in the conversation: one block of its transcript (Session 
     expect(
       items.map(item => (item.kind === 'call' ? [item.key, item.call, item.head] : item)),
     ).toEqual([
-      ['11', 'a', { startedAt: STARTED, end: null }],
-      ['13', 'b', { startedAt: null, end: null }],
+      ['11', 'a', { startedAt: STARTED, end: null, said: 1 }],
+      ['13', 'b', { startedAt: null, end: null, said: 0 }],
       ['15', 'a', null],
     ])
   })
@@ -234,5 +237,30 @@ describe('whether a call of the session is open', () => {
       ...liveEntries(30, { call: 'call-2', kind: 'started', seq: 1, at: STARTED }),
     ]
     expect(read(entries)).toBe(true)
+  })
+})
+
+describe('the call open now and its last words, for the stage', () => {
+  it('is the latest begun and not ended; its last two things said, oldest first', () => {
+    const entries = [
+      ...liveEntries(10, { call: 'a', kind: 'started', seq: 1 }),
+      ...liveEntries(12, { call: 'a', kind: 'transcript', seq: 2, who: 'caller', text: '一' }),
+      ...liveEntries(14, { call: 'a', kind: 'transcript', seq: 3, who: 'model', text: '二' }),
+      ...liveEntries(16, { call: 'a', kind: 'gap', from: 4, to: 5 }),
+      ...liveEntries(18, { call: 'a', kind: 'transcript', seq: 6, who: 'caller', text: '三' }),
+    ]
+    const read = mergeHistory(EMPTY_CONTENT, entries).entries
+    expect([openCall(read), lastSaid(read, 'a').map(line => [line.who, line.text])]).toEqual([
+      'a',
+      [
+        ['agent', '二'],
+        ['user', '三'],
+      ],
+    ])
+    const ended = mergeHistory(EMPTY_CONTENT, [
+      ...entries,
+      ...liveEntries(20, { call: 'a', kind: 'ended' }),
+    ]).entries
+    expect(openCall(ended)).toEqual(null)
   })
 })

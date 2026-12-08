@@ -64,12 +64,12 @@ identity.account.rail | 窄条里的账号钮 | 侧栏收成窄条时的账号 |
 identity.login | 登录的卡 | 登录门里的那张卡 | shell.gate | tokens style | 没登录时 | identity-ui
 identity.login.form | 登录的表单 | 填登录名与密码 | identity.login | tokens style | 没登录时 | identity-ui
 identity.login.submit | 登录按钮 | 提交登录或注册 | identity.login.form | tokens style | 没登录时 | identity-ui
-live.call | 通话 | 这个会话的通话：按下接通，通话中显示麦克风与时长，挂断 | session.transcript | tokens style | 打开一段会话时 | live-ui
-live.call.busy | 等这一轮结束 | 别的一轮在跑时：这一轮结束后接通，或停下这一轮并通话 | live.call | tokens style | 按通话时别的一轮在跑 | live-ui
-live.call.mic | 麦克风开着 | 通话中麦克风一直开着的记号 | live.call | tokens style | 通话中 | live-ui
-live.call.press | 通话或挂断 | 按下通话，接通前与通话中是挂断 | live.call | tokens style | 一直在 | live-ui
-live.call.time | 通话时长 | 这通通话已经多久 | live.call | tokens style | 通话中 | live-ui
-live.call.waiting | 有事在等你决定 | 这个会话有卡在等人回答时的一个点 | live.call | tokens style | 通话中有卡在等人 | live-ui
+live.call.busy | 等这一轮结束 | 别的一轮在跑时：这一轮结束后接通，或停下这一轮并通话，或取消 | session.call-bar | tokens style | 按通话时别的一轮在跑 | live-ui
+live.call.entry | 通话 | 输入框那一行里的通话入口；有输入来源时旁边选这一通开哪几项 | session.composer | tokens style | 这个会话空闲、没有在通话时 | live-ui
+live.call.mic | 麦克风开着 | 通话中麦克风一直开着的记号 | live.call.status | tokens style | 通话中 | live-ui
+live.call.sources | 输入来源 | 这通通话的输入来源，各一个开关 | session.call-bar | tokens style | 通话中且有输入来源时 | live-ui
+live.call.status | 通话的状态 | 接通中、在听、在说、已静音或通话中，带麦克风与时长 | session.call-bar | tokens style | 通话从按下到挂断 | live-ui
+live.call.time | 通话时长 | 这通通话已经多久 | live.call.status | tokens style | 通话中 | live-ui
 mcp.create | 新建接入点 | 一次填完名字、地址与认证的表 | assets.panel | tokens style | 在 MCP 页签点了「新建」时 | mcp-ui
 mcp.endpoint | 接入点 | 一个 MCP 接入点 | mcp.page | tokens style | 有接入点时 | mcp-ui
 mcp.endpoint.actions | 动作清单 | 这个接入点的动作，或清单为什么还没取得 | mcp.endpoint | tokens style | 这个接入点的状态读到时 | mcp-ui
@@ -141,6 +141,8 @@ schedule.upcoming | 接下来几次 | 这条日程之后几次的时间 | schedu
 session.archived | 已归档 | 收起来的归档会话 | shell.sidebar | tokens style | 一直在 | session-ui
 session.archived.item | 归档的一行 | 一段已归档的会话 | session.archived | tokens style | 展开已归档且有归档时 | session-ui
 session.backdrop | 对话页的背景 | 垫在对话页一切之下的一层，自带的什么都不画 | – | render | 有画法放在它上面时 | session-ui
+session.call-bar | 通话条 | 钉在输入框上方的一条：通话的状态与时长、后台在办的事、等你决定的条数、专注、静音与挂断 | – | tokens style | 这个会话在通话，或上一通没接通、断了时 | session-ui
+session.call-stage | 通话的舞台 | 专注时对话栏换成的一页：形与它在听在说、当前这一句、交出的事与等你决定的卡 | – | tokens style | 通话中点了「专注」时 | session-ui
 session.companion | 随身入口 | 浮在整个应用之上、能拖到任何地方的一处，在哪一页都能对 Agent 说一句话 | – | tokens style render | 登录之后 | session-ui
 session.companion.figure | 随身入口的形象 | 随身入口长什么样，按它开说话笺，按住它拖；自带的是几粒墨点，换上的画法不画成形 | session.companion | tokens style render | 登录之后 | session-ui
 session.composer | 输入区 | 底部写消息的地方 | – | tokens style render | 打开一段会话时 | session-ui
