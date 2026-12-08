@@ -1,8 +1,12 @@
-import type { Custody, PutFailure } from '@omne-harness/media-contract'
+import type { Custody, PutFailure, Variants, VariantFailure } from '@omne-harness/media-contract'
 import type { ToolMediaStore, ToolPrimitiveFailure } from '@omne-harness/tool-contract/provider'
 
 const PUT = 'media.put'
 const HOLD = 'media.hold'
+const READ = 'media.read'
+const NOT_A_MEDIUM =
+  'the reference is not a medium of this tenant: its key, digest, bytes and type must all be as its receipt gave them'
+const NOT_READABLE_YET = 'the medium is kept, but its bytes cannot be read yet'
 
 type Refusal = Extract<Awaited<ReturnType<Custody['put']>>, { failure: unknown }>['failure']
 
@@ -53,6 +57,25 @@ function holdRefusalOf(failure: HoldRefusal): ToolPrimitiveFailure {
   }
 }
 
+function readRefusalOf(
+  failure: VariantFailure | Readonly<{ kind: 'unavailable'; dependency: string }>,
+): ToolPrimitiveFailure {
+  switch (failure.kind) {
+    case 'invalid-reference':
+      return { kind: 'invalid', reason: NOT_A_MEDIUM }
+    case 'material-unavailable':
+      return { kind: 'unavailable', operation: READ, reason: NOT_READABLE_YET }
+    case 'too-large':
+      return { kind: 'too-large', reason: 'the original is over what media reads in one piece' }
+    case 'unavailable':
+      return {
+        kind: 'unavailable',
+        operation: READ,
+        reason: `media: ${failure.dependency} is unavailable`,
+      }
+  }
+}
+
 const ABSENT = (operation: string) =>
   ({ failure: { kind: 'unavailable', operation, reason: 'media is not there' } }) as const
 
@@ -60,6 +83,7 @@ const ABSENT = (operation: string) =>
  * or holds for the call a product that was stored by another owner. */
 export function createToolMediaStore<P>(
   custody: () => Pick<Custody, 'put' | 'hold'> | undefined,
+  variants: () => Pick<Variants, 'open'> | undefined,
 ): ToolMediaStore<P> {
   return {
     async put({ tenant, holder, mediaType, bytes }) {
@@ -78,6 +102,14 @@ export function createToolMediaStore<P>(
       return 'ok' in held
         ? { ok: { ref, facts: held.ok.facts } }
         : { failure: holdRefusalOf(held.failure) }
+    },
+    async read({ tenant, ref }) {
+      const media = variants()
+      if (media === undefined) return ABSENT(READ)
+      const opened = await media.open({ tenant, ref, target: null })
+      return 'ok' in opened
+        ? { ok: { mediaType: opened.ok.mediaType, bytes: opened.ok.bytes } }
+        : { failure: readRefusalOf(opened.failure) }
     },
   }
 }

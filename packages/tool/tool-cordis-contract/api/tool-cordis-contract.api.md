@@ -356,6 +356,7 @@ export declare abstract class ToolMediaStoreService<P> extends Service implement
     constructor(ctx: Context);
     abstract readonly put: ToolMediaStore<P>['put'];
     abstract readonly hold: ToolMediaStore<P>['hold'];
+    abstract readonly read: ToolMediaStore<P>['read'];
 }
 export declare const toolMediaStoreKey = "toolMediaStore";
 export type ToolPublication = Extract<Awaited<ReturnType<ToolInstanceHost<never>['publish']>>, {
