@@ -80,7 +80,7 @@ describe('a delivery whose consumer owner has no registered receiver', () => {
     expect(warnings[1]).toContain('in 2000 ms')
   })
 
-  it('does not pace a denied lookup', async () => {
+  it('paces a denied lookup as it paces every push that was not saved', async () => {
     const f = await fixture()
     const warnings: string[] = []
     const lookup = vi.fn(async () => fail({ kind: 'denied', action: 'recover' } as const))
@@ -92,13 +92,11 @@ describe('a delivery whose consumer owner has no registered receiver', () => {
     })
     await f.drive(worker)
     await f.drive(worker)
-    expect(lookup).toHaveBeenCalledTimes(2)
-    expect(warnings).toHaveLength(2)
-    for (const warning of warnings) {
-      expect(warning).toContain('failed definitively')
-      expect(warning).toContain('the lookup answered denied')
-      expect(warning).not.toContain('the next push is in')
-    }
+    expect(lookup).toHaveBeenCalledTimes(1)
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toContain('failed definitively')
+    expect(warnings[0]).toContain('the lookup answered denied')
+    expect(warnings[0]).toContain('the next push is in 1000 ms')
   })
 
   it('refuses a pacing whose cap is below its first wait', async () => {
