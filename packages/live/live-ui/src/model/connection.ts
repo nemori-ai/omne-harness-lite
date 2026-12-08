@@ -58,7 +58,12 @@ export type CallDeviceOptions = Readonly<{
   request(): string
 }>
 
-export type DeviceView = Readonly<{ state: DeviceState; notice: Notice | null; muted: boolean }>
+export type DeviceView = Readonly<{
+  state: DeviceState
+  notice: Notice | null
+  muted: boolean
+  legTaken: boolean
+}>
 
 type Attempt = {
   readonly request: string
@@ -109,7 +114,7 @@ export function replyOf(answer: OfferAnswer | RecognizeAnswer): OfferReply {
 export class CallDevice {
   readonly #options: CallDeviceOptions
   readonly #listeners = new Set<() => void>()
-  #view: DeviceView = { state: IDLE, notice: null, muted: false }
+  #view: DeviceView = { state: IDLE, notice: null, muted: false, legTaken: false }
   #attempt: Attempt | null = null
 
   constructor(options: CallDeviceOptions) {
@@ -157,7 +162,11 @@ export class CallDevice {
     const next = step(this.#view.state, event)
     if (next.kind === 'unreachable') return
     if (event.kind === 'press-call' && next.kind === 'execute') this.#attempt = fresh(event.request)
-    this.#set({ state: next.state, ...(next.state.phase === 'in-call' ? {} : { muted: false }) })
+    this.#set({
+      state: next.state,
+      ...(next.state.phase === 'in-call' ? {} : { muted: false }),
+      ...(next.state.phase === 'idle' || event.kind === 'press-call' ? { legTaken: false } : {}),
+    })
     const attempt = this.#attempt
     if (attempt === null) return
     for (const effect of next.effects) this.#run(attempt, effect)
@@ -301,6 +310,7 @@ export class CallDevice {
             this.#dispatch({ kind: 'connected', answer: frame.answer, at: clock.now() })
           else if (frame.view.state === 'ended')
             this.#dispatch({ kind: 'ended', reason: frame.view.reason })
+          else if (frame.view.state !== 'ready') this.#set({ legTaken: true })
         }
       } catch {
         if (!this.#current(attempt)) return

@@ -62,7 +62,12 @@ describe('from pressing call to giving the offer', () => {
     const call = fakeCall({ mic })
     call.device.press()
     await flush()
-    expect(call.device.read()).toEqual({ state: { phase: 'idle' }, notice: { kind }, muted: false })
+    expect(call.device.read()).toEqual({
+      state: { phase: 'idle' },
+      notice: { kind },
+      muted: false,
+      legTaken: false,
+    })
     expect(call.log).toEqual(['microphone'])
   })
 
@@ -99,7 +104,12 @@ describe('the answer and the end', () => {
     const reason = { kind: 'call-closed', outcome: 'completed' }
     call.watches[0]!.frame({ kind: 'changed', view: { leg: 'L1', state: 'ended', reason } })
     await flush()
-    expect(call.device.read()).toEqual({ state: { phase: 'idle' }, notice: null, muted: false })
+    expect(call.device.read()).toEqual({
+      state: { phase: 'idle' },
+      notice: null,
+      muted: false,
+      legTaken: false,
+    })
     expect(call.liveTracks()).toEqual([])
     expect(call.log).toContain('close')
     expect(call.last('leave')).toBeUndefined()
@@ -143,6 +153,7 @@ describe('the grace', () => {
       state: { phase: 'idle' },
       notice: { kind: 'unreachable' },
       muted: false,
+      legTaken: false,
     })
     expect(call.liveTracks()).toEqual([])
     expect(call.log).toContain('close')

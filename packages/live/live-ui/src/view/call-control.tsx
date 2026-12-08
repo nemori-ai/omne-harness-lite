@@ -41,7 +41,7 @@ export function CallControl({
   run,
   waiting,
 }: CallControlProps): React.JSX.Element {
-  const { state, notice, muted } = useSyncExternalStore(device.subscribe, device.read)
+  const { state, notice, muted, legTaken } = useSyncExternalStore(device.subscribe, device.read)
   useTick(state.phase !== 'idle')
   if (state.phase === 'idle') {
     const said = notice === null ? null : noticeText(notice, graceMs)
@@ -72,7 +72,7 @@ export function CallControl({
       />
     ) : null
   if (state.phase !== 'in-call') {
-    const busy = run.running()
+    const busy = !legTaken && run.running()
     return (
       <div className="omne-live-call" {...liveCall.props}>
         <div className="omne-live-call-row">
