@@ -156,6 +156,7 @@ describe('creating the session of a dispatch', () => {
             input: identities.input,
             source: 'dispatch.instruction',
             message: { role: 'system_reminder' },
+            sender: PARENT,
           },
         },
       },

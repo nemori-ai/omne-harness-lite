@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import {
   createSessionAgentJournalPlugin,
   sessionExecutionStatusKey,
+  sessionKeptValuesKey,
   sessionModelHistoryReadinessKey,
   type SessionAgentJournalPluginInput,
 } from '@omne-harness/session-adapters/cordis'
@@ -82,6 +83,7 @@ export function createAgentJournalRow(input: SessionAgentJournalPluginInput = {}
         sessionAdoptedRequestsKey,
         sessionExecutionLogKey,
         sessionExecutionStatusKey,
+        sessionKeptValuesKey,
         sessionModelHistoryReadinessKey,
       ],
       injects: [

@@ -34,6 +34,7 @@ import type {
   WorkspaceTargets,
   ResourceSelections,
   DrbTargets,
+  KeptValues,
   LoopSelections,
   LoopTargets,
   RunFailureCauses,
@@ -44,6 +45,7 @@ import type {
   TargetTenantPrincipals,
 } from './ports.ts'
 import { changePermissionMode, readPermissionMode } from './permission-mode.ts'
+import { readCallRecord } from './read-call-record.ts'
 import { readHistory } from './read-history.ts'
 import { sessionReadOperations } from './intake-reads.ts'
 import type { RequestDrain } from './request-drain.ts'
@@ -63,6 +65,7 @@ export type SessionContributionInput = Readonly<{
   resourceSelections: () => ResourceSelections | undefined
   loopTargets: () => LoopTargets | undefined
   loopSelections: () => LoopSelections | undefined
+  keptValues: () => KeptValues | undefined
   permissionModes: () => SessionPermissionModes | undefined
   principals: TargetTenantPrincipals
   facts: PrincipalFacts
@@ -193,6 +196,8 @@ export function createSessionContribution(
       'query-send-input': (call, body) => querySendInput(sending, call.principal, body),
       'withdraw-input': (call, body) => withdrawInput(held, call.principal, body),
       'read-history': (call, body) => readHistory({ admit, settings }, call.principal, body),
+      'read-call-record': (call, body) =>
+        readCallRecord({ admit, settings, kept: input.keptValues }, call.principal, body),
       ...sessionReadOperations(held),
       'cancel-run': (call, body) => cancelRun(held, call.principal, body),
       'stop-call': (call, body) => stopCall(held, call.principal, body),

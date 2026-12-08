@@ -142,6 +142,19 @@ describe('the values of an input are fixed by the writer from the source and the
     expect(refused(await s.accept('person-2'), 'over the limit')).toMatchObject({ kind: 'limited' })
   })
 
+  it('keeps the session an input came from in the message it writes, and writes none for an input from nobody', async () => {
+    const s = await scene()
+    succeeded(await s.create(), 'create')
+    s.as(SYSTEM)
+    const sender = `${'b'.repeat(63)}1`
+    const from = { ...reminderInput('from-child'), sender } as ReturnType<typeof reminderInput>
+    succeeded(await s.accept('from-child', from), 'sent by a session')
+    succeeded(await s.accept('from-nobody', reminderInput('from-nobody')), 'sent by nobody')
+    expect(
+      s.entries('message.system_reminder').map(entry => ('sender' in entry ? entry.sender : null)),
+    ).toEqual([sender, null])
+  })
+
   it('a system component cannot author a user message, by any declaration (SE-28)', async () => {
     const s = await scene()
     succeeded(await s.create(), 'create')

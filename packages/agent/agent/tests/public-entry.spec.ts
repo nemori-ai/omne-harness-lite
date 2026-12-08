@@ -14,7 +14,7 @@ function forbidden(specifier: string): boolean {
   )
 }
 
-it('root entry exports the loop engine and the official loop definition, the producer receivers, the action and Tool qualification reads, the custody evidence, the tool request material and the telemetry facade; construction shapes are types', () => {
+it('root entry exports the loop engine, the official loop definition and the two reads of a loop as it is shown, the producer receivers, the action and Tool qualification reads, the custody evidence, the tool request material and the telemetry facade; construction shapes are types', () => {
   expect(Object.keys(agent).sort()).toEqual([
     'AGENT_CONSUMER_OWNER',
     'LIVE_LOOP',
@@ -34,7 +34,9 @@ it('root entry exports the loop engine and the official loop definition, the pro
     'createModelReceiverState',
     'createToolReceiverState',
     'decodeAgentToolDeliveryMaterial',
+    'nextLoop',
     'officialLoop',
+    'pinnedLoop',
     'readModelDeliveryMaterial',
     'readToolDeliveryMaterial',
     'toolRequestMaterial',

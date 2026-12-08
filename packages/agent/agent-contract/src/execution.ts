@@ -32,6 +32,7 @@ import type {
   PassageId,
 } from './identity.ts'
 import type { AgentJournalEntry } from './receiving.ts'
+import type { LoopStandingObservation } from './loop-standing.ts'
 
 export type ExecutionState =
   | Readonly<{ kind: 'reconciling' | 'advancing' }>
@@ -239,6 +240,9 @@ export type AgentObservation =
 export interface AgentHandle<P> {
   readonly instance: AgentInstanceId
   observe(input: Access<P> & Readonly<{ signal: AbortSignal }>): AsyncIterable<AgentObservation>
+  standing?(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId; signal: AbortSignal }>,
+  ): AsyncIterable<LoopStandingObservation>
 }
 export interface AgentDirectory<P> {
   resolve(input: Access<P> & Readonly<{ instance: AgentInstanceId }>): Reply<AgentRuntime<P>>

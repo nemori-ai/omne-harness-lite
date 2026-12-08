@@ -277,6 +277,7 @@ describe('边界', () => {
       .filter(specifier => specifier.endsWith('-ui/cordis'))
       .sort()
     expect(modules).toEqual([
+      '@omne-harness/agent-ui/cordis',
       '@omne-harness/assets-ui/cordis',
       '@omne-harness/calendar-ui/cordis',
       '@omne-harness/canvas-ui/cordis',

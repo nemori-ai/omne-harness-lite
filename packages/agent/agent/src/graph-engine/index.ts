@@ -1,5 +1,4 @@
 export type * from './state.ts'
-export type * from './standing.ts'
 export { nodePath } from './place.ts'
-export { finalStanding, standing } from './standing.ts'
+export { exitCounts, finalStanding, standing } from './standing.ts'
 export { start, step } from './step.ts'

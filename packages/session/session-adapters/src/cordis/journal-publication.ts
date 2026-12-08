@@ -148,6 +148,8 @@ function readMaterials(facts: readonly FactBody[]): ReadonlySet<string> {
       out.add(blobRowDigest(fact.value.digest))
     else if (fact.kind === 'result.received' && fact.material !== null)
       out.add(blobRowDigest(fact.material.digest))
+    else if (fact.kind === 'loop.call-recorded')
+      for (const kept of [fact.request, fact.answer]) out.add(blobRowDigest(kept.digest))
   return out
 }
 

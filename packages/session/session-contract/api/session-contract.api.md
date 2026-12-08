@@ -1726,6 +1726,7 @@ export type SessionEntry = Readonly<{
     provenance?: readonly ModelProvenance[];
     message: Message;
     source: DurableEvidence;
+    sender?: SessionId;
     admission: DurableEvidence | null;
     consumption: ConsumptionId | null;
     participation: Participation | null;
@@ -4614,8 +4615,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:24c0c46b1a5f936c87983be11cea4d9b7e1c5dbad069abae75596d4f4eae451f";
-export declare const SESSION_RELEASE_DIGEST = "sha256:24c0c46b1a5f936c87983be11cea4d9b7e1c5dbad069abae75596d4f4eae451f";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:1a9687bdb052312ddab9b8afd46a30a39ee2632843de10335433f85431475bd5";
+export declare const SESSION_RELEASE_DIGEST = "sha256:1a9687bdb052312ddab9b8afd46a30a39ee2632843de10335433f85431475bd5";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5970,6 +5971,7 @@ export type RoutedInput = Readonly<{
     wake?: boolean;
     afterRun?: true;
     said?: unknown;
+    sender?: SessionId;
 }> | Readonly<{
     kind: 'card-decision';
     card: DurableEvidence;

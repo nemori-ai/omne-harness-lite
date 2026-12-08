@@ -1,3 +1,4 @@
+agent.session-loop | 环 | 这个会话的环：线路、现在站在哪、走过的路与数 | session.side | tokens style | 打开一段会话时 | agent-ui
 assets.asset | 一份资产的页 | 点进一份之后的整页 | assets.category | tokens style | 点进一份之后 | assets-ui
 assets.asset.actions | 资产的动作 | 禁用、启用、移除 | assets.asset.toolbar | tokens style | 点进一份本租户的资产之后 | assets-ui
 assets.asset.detail | 资产的详情 | 版本、来源、原始定义 | assets.asset | tokens style | 点进一份之后 | assets-ui
