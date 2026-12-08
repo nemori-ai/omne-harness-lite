@@ -75,6 +75,11 @@ export async function startLiveUpstream(
       const session = sessions.get(id)
       if (session === undefined) return 'refuse'
       session.link = link
+      link.listen(message => {
+        const type = String(message['type'])
+        if (type.endsWith('.append'))
+          say(link, { type: `${type}ed`, client_event_id: message['event_id'] })
+      })
       // The gateway answers the upgrade after the script: the first event goes once that answer is out.
       setImmediate(() => say(link, { type: 'session.started', session: { id } }))
       return 'open'

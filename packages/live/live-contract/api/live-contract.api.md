@@ -12,6 +12,18 @@
 - `EMPTY_BOOK` · `book.d.ts`
 - `EndReason` · `values.d.ts`
 - `HandshakeReply` · `legs.d.ts`
+- `IntakeContent` · `intake.d.ts`
+- `IntakeDelivery` · `intake.d.ts`
+- `IntakeEntry` · `intake.d.ts`
+- `IntakeHost` · `intake.d.ts`
+- `IntakeListing` · `intake.d.ts`
+- `IntakeSessionPort` · `intake.d.ts`
+- `IntakeSource` · `intake.d.ts`
+- `IntakeSourceView` · `intake.d.ts`
+- `IntakeSourcesReply` · `intake.d.ts`
+- `IntakeStop` · `intake.d.ts`
+- `IntakeSwitchReply` · `intake.d.ts`
+- `LIVE_INTAKE_SOURCES_POINT` · `intake.d.ts`
 - `Leg` · `values.d.ts`
 - `LegBook` · `book.d.ts`
 - `LegChange` · `legs.d.ts`
@@ -25,6 +37,7 @@
 - `LegReply` · `legs.d.ts`
 - `LegState` · `values.d.ts`
 - `LegView` · `values.d.ts`
+- `LiveIntake` · `intake.d.ts`
 - `LiveLegs` · `legs.d.ts`
 - `LoginRef` · `values.d.ts`
 - `NO_LIVE_MODEL` · `values.d.ts`
@@ -49,6 +62,9 @@
 - `follow` · `decide.d.ts`
 - `followIn` · `book.d.ts`
 - `forget` · `book.d.ts`
+- `intakeEntryProblem` · `intake.d.ts`
+- `intakeSourceProblem` · `intake.d.ts`
+- `isIntakeSourceName` · `intake.d.ts`
 - `offerTarget` · `book.d.ts`
 - `openLeg` · `decide.d.ts`
 - `recognizeLeg` · `book.d.ts`
@@ -173,6 +189,92 @@ export * from './book.ts';
 export * from './decide.ts';
 export type * from './legs.ts';
 export * from './values.ts';
+export * from './intake.ts';
+```
+
+## 声明文件 `intake.d.ts`
+
+```ts
+import type { Unavailable } from './legs.ts';
+import type { LegRef, SessionId, TenantId } from './values.ts';
+export declare const LIVE_INTAKE_SOURCES_POINT = "live.intake-sources";
+export type IntakeContent = Readonly<{
+    storage: string;
+    key: string;
+    mediaType: string;
+    bytes: string;
+    digest: string;
+}>;
+export type IntakeEntry = Readonly<{
+    text: string;
+    content?: IntakeContent;
+}>;
+export type IntakeHost = Readonly<{
+    tenant: TenantId;
+    session: SessionId;
+    member: string;
+    emit(entry: IntakeEntry): void;
+}>;
+export type IntakeStop = () => unknown;
+export type IntakeSource = Readonly<{
+    name: string;
+    label: string;
+    enabled: boolean;
+    start(host: IntakeHost): IntakeStop | Promise<IntakeStop>;
+}>;
+export type IntakeListing = Readonly<{
+    kind: 'read';
+    items: ReadonlyMap<string, IntakeSource>;
+    conflicts: readonly string[];
+}> | Unavailable;
+export type IntakeSourceView = Readonly<{
+    source: string;
+    label: string;
+    default: boolean;
+    on: boolean;
+}> | Readonly<{
+    source: string;
+    conflict: true;
+}>;
+export type IntakeSourcesReply = Readonly<{
+    kind: 'sources';
+    sources: readonly IntakeSourceView[];
+}> | Unavailable;
+export type IntakeSwitchReply = Readonly<{
+    kind: 'source';
+    view: IntakeSourceView;
+}> | Readonly<{
+    kind: 'not-found';
+}> | Unavailable;
+export interface LiveIntake {
+    sources(input: Readonly<{
+        tenant: TenantId;
+        session: SessionId;
+    }>): Promise<IntakeSourcesReply>;
+    switch(input: Readonly<{
+        tenant: TenantId;
+        leg: LegRef;
+        source: string;
+        on: boolean;
+    }>): Promise<IntakeSwitchReply>;
+}
+export type IntakeDelivery = 'accepted' | 'refused' | 'unknown';
+export type IntakeSessionPort = Readonly<{
+    entry(input: Readonly<{
+        leg: LegRef;
+        source: string;
+        sequence: number;
+        entry: IntakeEntry;
+    }>): Promise<IntakeDelivery>;
+    stopped(input: Readonly<{
+        leg: LegRef;
+        source: string;
+        reason: string;
+    }>): Promise<IntakeDelivery>;
+}>;
+export declare const isIntakeSourceName: (name: string) => boolean;
+export declare function intakeSourceProblem(item: unknown): string | null;
+export declare function intakeEntryProblem(entry: unknown): string | null;
 ```
 
 ## 声明文件 `legs.d.ts`
@@ -216,6 +318,7 @@ export type OfferInput = Readonly<{
     login: LoginRef;
     request: RequestId;
     offer: Offer;
+    sources?: readonly string[];
 }>;
 export type RecognizeInput = Readonly<{
     tenant: TenantId;

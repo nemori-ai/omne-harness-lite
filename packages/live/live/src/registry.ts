@@ -61,6 +61,13 @@ export type LegRegistryOptions = Readonly<{
   inputFate?: LegInputFatePort
   timers?: LegTimers
   policy?: LegPolicy
+  /** Told of each new leg with the sources its offer chose, and of each leg as it changes. */
+  watch?: LegWatch
+}>
+
+export type LegWatch = Readonly<{
+  offered(leg: LegRef, login: LoginRef, sources: readonly string[] | undefined): void
+  changed(leg: Leg): void
 }>
 
 type Listener = Readonly<{ login: LoginRef; listener: (change: LegChange) => void }>
@@ -73,6 +80,7 @@ export class LegRegistry implements LiveLegs {
   readonly #inputFate: LegInputFatePort
   readonly #timers: LegTimers
   readonly #policy: LegPolicy
+  readonly #watch: LegWatch | undefined
   #book: LegBook = EMPTY_BOOK
   #disposed = false
   readonly #expiries = new Map<string, () => void>()
@@ -84,6 +92,7 @@ export class LegRegistry implements LiveLegs {
     this.#inputFate = options.inputFate ?? GONE
     this.#timers = options.timers ?? SYSTEM_TIMERS
     this.#policy = options.policy ?? DEFAULT_LEG_POLICY
+    this.#watch = options.watch
   }
 
   async offer(input: OfferInput): Promise<OfferReply> {
@@ -99,6 +108,7 @@ export class LegRegistry implements LiveLegs {
     if (decision.kind === 'refuse') return { kind: 'refused', reason: decision.reason }
     if (decision.kind === 'idempotent') return { kind: 'leg', view: viewOf(decision.leg) }
     if (decision.kind === 'unreachable') return { kind: 'refused', reason: 'unreachable' }
+    this.#watch?.offered(fresh, input.login, input.sources)
     await this.#apply(decision)
     return this.#viewReply(fresh)
   }
@@ -203,6 +213,7 @@ export class LegRegistry implements LiveLegs {
     if (decision.kind !== 'execute') return Promise.resolve()
     this.#book = record(this.#book, decision.legs)
     for (const leg of decision.legs) if (leg.phase.state === 'ended') this.#retain(leg.ref)
+    for (const leg of decision.legs) this.#watch?.changed(leg)
     const deliveries: Promise<void>[] = []
     for (const effect of decision.effects) {
       const delivery = this.#effect(effect)
