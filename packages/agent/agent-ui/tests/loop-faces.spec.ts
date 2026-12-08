@@ -143,6 +143,28 @@ describe('the faces of the official loop', () => {
     expect(faces.stop(['take']).ends).toEqual([])
   })
 
+  it('names the veto in the hover of an end a veto is one of the ways into', () => {
+    const gated = chartOf({
+      start: 'take',
+      nodes: {
+        take: { kind: 'take', exits: { taken: [{ to: 'gate' }], vetoed: [{ to: 'out' }] } },
+        gate: {
+          kind: 'extend',
+          point: 'p',
+          exits: {
+            passed: [{ to: 'take', back: 'budget' }],
+            failed: [{ to: 'out' }],
+            vetoed: [{ to: 'out' }],
+          },
+        },
+        out: { kind: 'fail' },
+      },
+    })!
+    expect(facesOf(gated, live([at('take')], []), true).stop(['take']).ends).toEqual([
+      { key: 'fail', label: '失败', tone: 'failed', walked: false, count: null, hint: '被否决' },
+    ])
+  })
+
   it('names the stops of a graph somebody wrote by the names its author gave', () => {
     const faces = facesOf(official, { kind: 'resting' }, false)
     expect(faces.stop(['model']).title).toBe('model')
@@ -481,6 +503,17 @@ describe('the agents a run sent out (C407)', () => {
     expect(agentsAwaited(official, live([at('before_compaction')], []))).toBe(0)
     expect(agentsAwaited(official, live([at('act')], []))).toBe(1)
     expect(agentsAwaited(official, live([at('model')], []))).toBe(0)
+    const kinds = chartOf({
+      start: 'run',
+      nodes: {
+        run: { kind: 'workflow', exits: {} },
+        call: { kind: 'tool', exits: {} },
+        ask: { kind: 'chat', exits: {} },
+      },
+    })!
+    expect(agentsAwaited(kinds, live([at('run')], []))).toBe(1)
+    expect(agentsAwaited(kinds, live([at('call')], []))).toBe(1)
+    expect(agentsAwaited(kinds, live([at('ask')], []))).toBe(0)
     expect(agentsAwaited(triage, { kind: 'resting' })).toBe(0)
   })
 

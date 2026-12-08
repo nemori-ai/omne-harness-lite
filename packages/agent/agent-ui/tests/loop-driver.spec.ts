@@ -132,6 +132,26 @@ describe('the driver of one session loop', () => {
     expect(due).toHaveLength(0)
   })
 
+  it('drops the clock it set to open the frames again once the last watcher left, so a new watcher gets one stream', async () => {
+    vi.useFakeTimers()
+    try {
+      const { client, feeds, opens } = fakeClient([])
+      const driver = new LoopDriver({ client, tenant: TENANT, session: 's' })
+      const stop = driver.subscribe(() => undefined)
+      await vi.advanceTimersByTimeAsync(0)
+      feeds[0]!.end({ kind: 'unavailable' })
+      await vi.advanceTimersByTimeAsync(0)
+      stop()
+      driver.subscribe(() => undefined)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(opens).toHaveLength(2)
+      await vi.advanceTimersByTimeAsync(600_000)
+      expect(opens).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('reads an answer that threw as not known, and keeps no answer that came after the last watcher left', async () => {
     const { client, feeds, read } = fakeClient([])
     read.mockImplementationOnce(async () => {

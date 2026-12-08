@@ -272,6 +272,8 @@ describe('the checks tell a broken layout from a kept one', () => {
     expect(runsGoDown(cycle, drawn)).not.toEqual([])
     expect(seats(drawn)).toEqual(['A@0', 'B@0', 'C@0'])
     expect(ways(drawn)).toEqual(['A>B|0', 'B>C|0', 'C>A|0'])
+    const apart = region('A', 'A X Y', 'X>Y Y>X')
+    expect(oneRowEach(apart, layoutLines(apart))).toEqual([])
   })
 
   it('tells a way back moved among the runs', () => {

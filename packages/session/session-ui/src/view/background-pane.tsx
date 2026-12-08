@@ -246,6 +246,33 @@ export type LoopTab = Readonly<{
 }>
 
 /** The side area of a session: the entries others placed, then 环 while a drawing is offered, then 后台 while calls run there. */
+function useLoopTab(
+  loop: LoopTab | undefined,
+  tenant: string,
+  session: string,
+): readonly SideEntry[] {
+  const offered = loop?.source ?? NO_LOOP
+  const source = useSyncExternalStore(offered.subscribe, offered.get)
+  const kinds = loop?.kinds
+  const subscribe = useCallback(
+    (listener: () => void) => kinds?.subscribe(tenant, session, listener) ?? (() => undefined),
+    [kinds, tenant, session],
+  )
+  const kind = useSyncExternalStore(subscribe, () => kinds?.read(tenant, session) ?? 'other')
+  if (source === undefined || loop === undefined || kind === 'graph') return []
+  const node = (
+    <SessionLoopTab
+      key={`${tenant}\u0000${session}`}
+      source={source}
+      store={loop.children}
+      tenant={tenant}
+      session={session}
+      enter={loop.enter}
+    />
+  )
+  return [{ id: SESSION_LOOP, label: '环', node }]
+}
+
 export function SideWithBackground({
   entries,
   store,
@@ -272,34 +299,7 @@ export function SideWithBackground({
     ...(count > 0 ? { count } : {}),
     node: pane,
   }
-  const offered = loop?.source ?? NO_LOOP
-  const source = useSyncExternalStore(offered.subscribe, offered.get)
-  const kinds = loop?.kinds
-  const subscribe = useCallback(
-    (listener: () => void) => kinds?.subscribe(tenant, session, listener) ?? (() => undefined),
-    [kinds, tenant, session],
-  )
-  const kind = useSyncExternalStore(subscribe, () => kinds?.read(tenant, session) ?? 'other')
-  const drawn: readonly SideEntry[] =
-    source === undefined || loop === undefined || kind === 'graph'
-      ? []
-      : [
-          {
-            id: SESSION_LOOP,
-            label: '环',
-            node: (
-              <SessionLoopTab
-                key={`${tenant}\u0000${session}`}
-                source={source}
-                store={loop.children}
-                tenant={tenant}
-                session={session}
-                enter={loop.enter}
-              />
-            ),
-          },
-        ]
-  const own = [...entries, ...drawn]
+  const own = [...entries, ...useLoopTab(loop, tenant, session)]
   const all = count > 0 || shownFor === session ? [...own, entry] : own
   return <SidePanel entries={all} />
 }

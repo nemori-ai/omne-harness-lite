@@ -117,6 +117,18 @@ describe('select-loop', () => {
     expect(changes(world)).toHaveLength(1)
   })
 
+  it('reads a call record through the contribution: an entry of the session that is no record is not found (C408)', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    expect(
+      await ops(world)['read-call-record'](as(loginIdentity(ALICE)), {
+        tenant: ALICE.tenant,
+        session,
+        entry: '1',
+      }),
+    ).toEqual({ outcome: 'not-found', body: {} })
+  })
+
   it('cannot read the selection: answers the basis unavailable before anything else', async () => {
     for (const fault of ['unavailable', 'throw', 'removed'] as const) {
       const world = createWorld()

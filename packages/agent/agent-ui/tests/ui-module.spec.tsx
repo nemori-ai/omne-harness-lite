@@ -110,6 +110,29 @@ it('draws the official loop of a session at rest: 等你说话 at taking the inp
   ).toBe(true)
 })
 
+it('keeps one view of a session for its map and its row, and a view of its own for each other session', async () => {
+  const asked: string[] = []
+  const counting = {
+    ...client,
+    'read-session-loop': async ({ session }: { session: string }) => (asked.push(session), idle),
+  }
+  const { root, shell } = await startShell()
+  await serveProtocol(root, agentProtocol, counting)
+  await root.plugin(createAgentUiModule())
+  const view = providedOn(shell, sessionLoopViewKey)!
+  render(
+    <>
+      {view.draw({ tenant: TENANT, session: 'session-1', ended: false })}
+      {view.row({ tenant: TENANT, session: 'session-1' })}
+      {view.row({ tenant: TENANT, session: 'session-2' })}
+    </>,
+  )
+  await settle()
+  const reads = (session: string) => asked.filter(one => one === session).length
+  expect(reads('session-2')).toBeGreaterThan(0)
+  expect(reads('session-1')).toBe(reads('session-2'))
+})
+
 it('draws one row of a session sent out, and nothing for a tenant it cannot read (C407)', async () => {
   const { root, shell } = await startShell()
   await serveProtocol(root, agentProtocol, client)

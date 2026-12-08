@@ -61,7 +61,6 @@ export function createAgentUiModule(): UiModule {
           )
         },
       })
-      return () => drivers.clear()
     },
   })
 }

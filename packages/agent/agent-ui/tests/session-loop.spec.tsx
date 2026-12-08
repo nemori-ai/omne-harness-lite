@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import type { LoopView } from '../src/model/loop-machine.ts'
 import { SessionLoop, SessionLoopRow } from '../src/view/session-loop.tsx'
@@ -49,6 +49,39 @@ it('says what the run is doing now, by the stop it stands on', () => {
   drawn({ shown: driven as never })
   expect(now()).toBe('官方环正在做：模型调用。')
   expect(states()).toMatchObject({ 取输入: 'walked', 模型调用: 'doing', 执行动作: 'ahead' })
+  expect(screen.getByRole('listbox', { name: '官方环的线路' })).toBeTruthy()
+  expect(document.querySelector('[data-inline-notice]')).toBeNull()
+})
+
+it('says it waits for the person, or that it moves on at a point that is no stop, and draws both as walked once the link went', () => {
+  const at = (node: string) => ({
+    ...driven,
+    standing: { ...standing, regions: [{ path: [], node, walked: [] }] },
+  })
+  const bead = () =>
+    document.querySelector('[data-bead="before_compaction"]')?.getAttribute('data-state')
+  drawn({ shown: at('take') as never })
+  expect(now()).toBe('官方环等你说话。')
+  cleanup()
+  drawn({ shown: at('take') as never, link: 'lost' })
+  expect(states()).toMatchObject({ 等你说话: 'walked' })
+  cleanup()
+  drawn({ shown: at('before_compaction') as never })
+  expect(now()).toBe('官方环正在推进。')
+  expect(bead()).toBe('doing')
+  cleanup()
+  drawn({ shown: at('before_compaction') as never, link: 'lost' })
+  expect(bead()).toBe('walked')
+})
+
+it('reads with the kit loading state until something comes, and not once it is known nothing can be read', () => {
+  drawn({})
+  expect(screen.getByRole('status', { name: '正在读这个会话的环' })).toBeTruthy()
+  expect(document.querySelector('[data-inline-notice]')).toBeNull()
+  cleanup()
+  drawn({ problem: 'unreadable' })
+  expect(screen.queryByRole('status', { name: '正在读这个会话的环' })).toBeNull()
+  expect(screen.getByText('现在读不出这个会话的环，过一会儿再试。')).toBeTruthy()
 })
 
 it('marks what it drew as from before the link went, and lights nothing as happening now', () => {
@@ -58,7 +91,32 @@ it('marks what it drew as from before the link went, and lights nothing as happe
   expect(Object.values(states()).filter(state => state === 'doing' || state === 'waiting')).toEqual(
     [],
   )
-  expect(states()).toMatchObject({ 取输入: 'walked', 模型调用: 'walked' })
+  expect(states()).toMatchObject({ 取输入: 'walked', 模型调用: 'walked', 执行动作: 'ahead' })
+})
+
+it('leaves what lies ahead as ahead once the link went', () => {
+  const beads = () =>
+    Object.fromEntries(
+      [...document.querySelectorAll<HTMLElement>('[data-bead]')].map(bead => [
+        bead.dataset['bead'],
+        bead.dataset['state'],
+      ]),
+    )
+  const shown = {
+    ...driven,
+    standing: { ...standing, regions: [{ path: [], node: 'before_compaction', walked: [] }] },
+  }
+  drawn({ shown: shown as never })
+  const open = beads()
+  expect(open).toMatchObject({ before_compaction: 'doing' })
+  expect(Object.values(open)).toContain('ahead')
+  cleanup()
+  drawn({ shown: shown as never, link: 'lost' })
+  expect(beads()).toEqual(
+    Object.fromEntries(
+      Object.entries(open).map(([key, state]) => [key, state === 'doing' ? 'walked' : state]),
+    ),
+  )
 })
 
 it('says an open execution it cannot read where it stands, and lights nothing', () => {
@@ -178,6 +236,32 @@ it('draws one row of a session: its loop, where it stands, three drops while it 
   expect(document.querySelector('.agent-loop-row')?.textContent).toBe('官方环做完了')
   expect(document.querySelector('[data-loading-indicator]')).toBeNull()
   expect(running).toEqual([true, false])
+})
+
+it('reports again when the row it keeps drawing stops running, and draws no name for a row that has none', () => {
+  let view = { shown: driven, link: 'open', problem: null } as unknown as LoopView
+  const listeners = new Set<() => void>()
+  const told = (next: Partial<LoopView>) =>
+    act(() => {
+      view = { shown: null, link: 'open', problem: null, ...next } as LoopView
+      for (const listener of listeners) listener()
+    })
+  const driver = {
+    get view() {
+      return view
+    },
+    subscribe: (listener: () => void) => (
+      listeners.add(listener),
+      () => listeners.delete(listener)
+    ),
+  }
+  const running: boolean[] = []
+  render(<SessionLoopRow driver={driver} onRunning={on => running.push(on)} />)
+  told({ shown: idle as never })
+  expect(running).toEqual([true, false])
+  told({ problem: 'denied' })
+  expect(document.querySelector('.agent-loop-row .agent-loop-name')).toBeNull()
+  expect(document.querySelector('.agent-loop-row')?.textContent).toBe('没有权限看这个会话的环。')
 })
 
 it('draws a row still reading as the kit loading state, and says it does not run', () => {

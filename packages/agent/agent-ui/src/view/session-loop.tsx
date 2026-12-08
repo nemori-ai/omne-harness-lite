@@ -100,14 +100,19 @@ function Drawn({
   reports: Reports
 }) {
   const [selected, setSelected] = useState<readonly string[] | null>(null)
-  const chart = useMemo(() => graphOf(body), [body])
-  const region = useMemo(() => (chart === null ? null : regionOf(chart)), [chart])
+  const drawing = useMemo(() => {
+    const chart = graphOf(body)
+    return chart === null ? null : { chart, region: regionOf(chart) }
+  }, [body])
   const standing = standingOf(body, ended)
-  const faces = chart === null ? null : facesOf(chart, standing, isOfficial(body))
-  const awaiting = chart === null ? 0 : agentsAwaited(chart, standing)
-  useReports(faces, standing, selected, awaiting, reports)
-  if (chart === null || region === null || faces === null)
-    return <InlineNotice tone="unknown" title="这张环图读不出。" still />
+  const shown =
+    drawing === null
+      ? null
+      : { ...drawing, faces: facesOf(drawing.chart, standing, isOfficial(body)) }
+  const awaiting = shown === null ? 0 : agentsAwaited(shown.chart, standing)
+  useReports(shown?.faces ?? null, standing, selected, awaiting, reports)
+  if (shown === null) return <InlineNotice tone="unknown" title="这张环图读不出。" still />
+  const { chart, region, faces } = shown
   const name = nameOf(body)
   return (
     <>
