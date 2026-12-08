@@ -147,7 +147,7 @@ describe('a start that sends', () => {
           )
           expect(facts).toEqual([
             { kind: 'response', request },
-            failedWith('upstream-unavailable', 'http-503', '503'),
+            failedWith('upstream-unavailable', 'http-503: busy', '503'),
           ])
         },
       )
@@ -377,12 +377,19 @@ describe('the failures after the send', () => {
     [400, 'input-rejected'],
     [422, 'input-rejected'],
   ])(
-    'HTTP %i ends failed as %s with the status (429 marked throttled), without the error body or a header',
+    'HTTP %i ends failed as %s with the status (429 marked throttled) and the words of the upstream, without a header, the rest of the body or a key',
     async (status, cause) => {
       await withTransport(
         res => {
           res.writeHead(status, { 'x-upstream-secret': 'header-secret' })
-          res.end('{"error":"body-secret"}')
+          res.end(
+            JSON.stringify({
+              error: {
+                message: 'refused for key sk-or-v1-0123456789',
+                metadata: { other: 'body-secret' },
+              },
+            }),
+          )
         },
         async ({ resources, transport }) => {
           const facts = await collect(
@@ -391,9 +398,9 @@ describe('the failures after the send', () => {
           const marks = status === 429 ? ({ throttled: true } as const) : {}
           expect(facts).toEqual([
             RESPONSE,
-            failedWith(cause, `http-${status}`, String(status), marks),
+            failedWith(cause, `http-${status}: refused for key <secret>`, String(status), marks),
           ])
-          expect(JSON.stringify(facts)).not.toMatch(/secret/)
+          expect(JSON.stringify(facts)).not.toMatch(/header-secret|body-secret|sk-or/)
           expect(await slotFree(resources)).toBe(true)
         },
       )

@@ -23,6 +23,7 @@ import {
 import { closeSourceOnEarlyEnd } from './iteration.ts'
 import { readSseEvents, SseProtocolError } from './sse.ts'
 import { terminationOf, type SendEnd } from './termination.ts'
+import { wordsOfBody } from './upstream-words.ts'
 
 export type SendInput = Readonly<{
   exchange: HttpExchange
@@ -132,6 +133,10 @@ async function* decodeSend(
         kind: 'http-error',
         status: result.status,
         fault: refusalOf(decoder, result, replayCarried),
+        words:
+          result.errorBody.kind === 'complete'
+            ? wordsOfBody(UTF8.decode(result.errorBody.bytes))
+            : null,
       }
     case 'ok':
       break
