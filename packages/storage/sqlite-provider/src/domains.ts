@@ -40,6 +40,8 @@ export const WRITE_SET_LOST = 'write_set_lost'
 /** What the control side knows of the write set of a domain, from what its writer said last. */
 type WriteSetState = { open: boolean; flight: Promise<string | null> | null }
 
+const setAtRest = (writeSet: WriteSetState): boolean => !writeSet.open && writeSet.flight === null
+
 type LiveWorker = {
   readonly domain: string
   readonly leaseName: string
@@ -196,7 +198,7 @@ export class Domains {
       this.resting.delete(domain)
       const entry = this.entries.get(domain)
       if (entry?.state !== 'ready' || this.holds.has(domain)) return
-      if (entry.writeSet.open || entry.writeSet.flight !== null || entry.wal.state !== 'normal')
+      if (!setAtRest(entry.writeSet) || entry.wal.state !== 'normal')
         return this.restUntilIdle(domain)
       void this.release(domain)
     }, idleMs)
@@ -208,22 +210,19 @@ export class Domains {
     return this.workers.size + this.reserved
   }
 
-  yieldIdle(except: string | null): Promise<void> | null {
-    const leaving = this.departing.values().next()
-    if (leaving.done !== true) return leaving.value
-    let victim: ReadyDomain | null = null
-    let oldest = Number.POSITIVE_INFINITY
-    for (const entry of this.entries.values()) {
-      if (entry.state !== 'ready' || entry.domain === except) continue
-      if (this.holds.has(entry.domain) || entry.wal.state !== 'normal') continue
-      const at = this.lastHeld.get(entry.domain) ?? 0
-      if (at < oldest) {
-        victim = entry
-        oldest = at
-      }
-    }
-    if (victim === null) return null
-    const { domain, client } = victim
+  private idleOldestFirst(except: string | null): ReadyDomain[] {
+    const idle = [...this.entries.values()].filter(
+      (entry): entry is ReadyDomain =>
+        entry.state === 'ready' &&
+        entry.domain !== except &&
+        !this.holds.has(entry.domain) &&
+        entry.wal.state === 'normal',
+    )
+    const heldAt = (entry: ReadyDomain): number => this.lastHeld.get(entry.domain) ?? 0
+    return idle.sort((left, right) => heldAt(left) - heldAt(right))
+  }
+
+  private leave({ domain, client }: ReadyDomain): Promise<void> {
     this.entries.delete(domain)
     this.lastHeld.delete(domain)
     const gone = client.close().then(() => {
@@ -233,19 +232,24 @@ export class Domains {
     return gone
   }
 
+  yieldIdle(except: string | null): Promise<void> | null {
+    const leaving = this.departing.values().next()
+    if (leaving.done !== true) return leaving.value
+    const idle = this.idleOldestFirst(except)
+    const atRest = idle.find(entry => setAtRest(entry.writeSet))
+    if (atRest !== undefined) return this.leave(atRest)
+    const [oldest] = idle
+    return oldest === undefined ? null : this.settleWriteSet(oldest.domain).then(() => undefined)
+  }
+
   async release(domain: string): Promise<boolean> {
     await this.departing.get(domain)
     const entry = this.entries.get(domain)
     if (entry === undefined) return true
     if (entry.state !== 'ready' || this.holds.has(domain) || entry.wal.state !== 'normal')
       return false
-    this.entries.delete(domain)
-    this.lastHeld.delete(domain)
-    const gone = entry.client.close().then(() => {
-      if (this.departing.get(domain) === gone) this.departing.delete(domain)
-    })
-    this.departing.set(domain, gone)
-    await gone
+    if (!setAtRest(entry.writeSet)) return false
+    await this.leave(entry)
     return true
   }
 
