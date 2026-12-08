@@ -1,7 +1,7 @@
 import { readdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CommitNotice } from '@omne-harness/sql-contract'
 import { connectStorage, dispatchStorage, serveStorage } from '../src/service.ts'
 import { domainFileOf } from '../src/domain-file.ts'
@@ -297,6 +297,7 @@ describe('the storage service', () => {
     })
     expect(await storage.ownerOf('tenant-a/domain-a')).toBeUndefined()
     expect(await storage.leftBy('worker-2')).toEqual([])
+    expect(await storage.holders('tenant-a/domain-a')).toBeUndefined()
     expect(storage.holding('tenant-a/domain-a')).toBeUndefined()
     storage.close()
   })
@@ -305,10 +306,34 @@ describe('the storage service', () => {
     expect(() => dispatchStorage(provider.storage, { op: 'vacuum' } as never)).toThrow(
       'unknown storage operation',
     )
-    for (const op of ['open', 'close', 'owner', 'left'])
+    for (const op of ['open', 'close', 'owner', 'left', 'holders'])
       expect(() => dispatchStorage(provider.storage, { op, args: ['d', 'o'] } as never)).toThrow(
         'a lease needs the connection that asks for it',
       )
+  })
+
+  it('gives a domain that moves to another connection once the one that held it is gone, remembers both owners, and takes it back for a name', async () => {
+    const first = await served()
+    const second = await connectStorage(sockets[0] ?? '', {
+      holder: { owner: 'worker-3', claims: () => false },
+    })
+    const key = 'tenant-a/session/tenant-a/one'
+    expect(await first.open(key, 'worker-2')).toEqual({ kind: 'opened', epoch: 1 })
+    expect(await second.hold(key, true)).toEqual({ kind: 'held', epoch: 1, owner: 'worker-2' })
+    expect(await second.holders(key)).toEqual(['worker-2'])
+    first.close()
+    await vi.waitFor(async () => {
+      expect(await second.ownerOf(key)).toEqual({ owner: 'worker-2', live: false })
+    })
+    expect(await second.hold(key, false)).toEqual({ kind: 'held', epoch: 1, owner: 'worker-2' })
+    expect(await second.hold(key, true)).toEqual({ kind: 'opened', epoch: 2, took: 'worker-2' })
+    expect(second.holding(key)).toBe(2)
+    expect(await second.holders(key)).toEqual(['worker-2', 'worker-3'])
+    expect(await second.release(key, 'worker-2')).toBe(true)
+    expect(second.holding(key)).toBeUndefined()
+    expect(await second.ownerOf(key)).toEqual({ owner: 'worker-2', live: false })
+    expect(await second.holders('tenant-a/never-held')).toEqual([])
+    second.close()
   })
 
   it('lets one connection hold a domain and answers held to another, with the epoch and its holder', async () => {

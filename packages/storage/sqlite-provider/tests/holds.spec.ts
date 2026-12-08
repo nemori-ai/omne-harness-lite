@@ -15,9 +15,9 @@ async function request() {
 }
 
 function asked(answers: OpenAnswer[]) {
-  const calls: [string, string][] = []
-  const ask = (domain: string, owner: string): Promise<OpenAnswer> => {
-    calls.push([domain, owner])
+  const calls: unknown[][] = []
+  const ask = (domain: string, owner: string, moving?: boolean): Promise<OpenAnswer> => {
+    calls.push(moving === undefined ? [domain, owner] : [domain, owner, moving])
     return Promise.resolve(answers.shift() ?? { kind: 'unavailable', diagnostic: 'no answer left' })
   }
   return { calls, ask }
@@ -90,5 +90,20 @@ describe('the holds of one connection', () => {
       kind: 'unavailable',
       diagnostic: 'this connection holds as nobody',
     })
+  })
+
+  it('asks for a domain that moves by saying so, and for any other without a word', async () => {
+    const { calls, ask } = asked([
+      { kind: 'opened', epoch: 2, took: 'worker-1' },
+      { kind: 'opened', epoch: 1 },
+    ])
+    const holds = new Holds({ owner: 'worker-2', claims: () => false }, ask)
+    expect(await holds.hold(KEY, true)).toEqual({ kind: 'opened', epoch: 2, took: 'worker-1' })
+    expect(await holds.hold(KEY, true)).toEqual({ kind: 'opened', epoch: 2 })
+    expect(await holds.hold('tenant-a/slot', false)).toEqual({ kind: 'opened', epoch: 1 })
+    expect(calls).toEqual([
+      [KEY, 'worker-2', true],
+      ['tenant-a/slot', 'worker-2', false],
+    ])
   })
 })

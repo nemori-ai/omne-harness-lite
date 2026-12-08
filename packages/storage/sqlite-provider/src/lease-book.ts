@@ -12,7 +12,7 @@ export type LeaseBookDurability = Readonly<{
 export function openLeaseBook(
   path: string,
   platform: NodeJS.Platform = process.platform,
-): LeaseBook & Readonly<{ close(): void; durability(): LeaseBookDurability }> {
+): Required<LeaseBook> & Readonly<{ close(): void; durability(): LeaseBookDurability }> {
   const db = new DatabaseSync(path)
   db.exec('pragma journal_mode = WAL')
   db.exec('pragma synchronous = FULL')
@@ -20,7 +20,11 @@ export function openLeaseBook(
   db.exec(
     'create table if not exists lease (domain text primary key, epoch integer not null, owner text) without rowid',
   )
+  db.exec(
+    'create table if not exists lease_holder (domain text not null, owner text not null, primary key (domain, owner)) without rowid',
+  )
   const put = db.prepare('insert or replace into lease (domain, epoch, owner) values (?, ?, ?)')
+  const name = db.prepare('insert or ignore into lease_holder (domain, owner) values (?, ?)')
   return {
     read() {
       const kept = new Map<string, KeptLease>()
@@ -32,7 +36,25 @@ export function openLeaseBook(
       return kept
     },
     write(domain, kept) {
-      put.run(domain, kept.epoch, kept.owner)
+      if (kept.owner === null) return void put.run(domain, kept.epoch, kept.owner)
+      db.exec('begin immediate')
+      try {
+        put.run(domain, kept.epoch, kept.owner)
+        name.run(domain, kept.owner)
+        db.exec('commit')
+      } catch (error) {
+        db.exec('rollback')
+        throw error
+      }
+    },
+    holders() {
+      const held = new Map<string, string[]>()
+      const rows = db.prepare('select domain, owner from lease_holder order by domain, owner')
+      for (const row of rows.all()) {
+        const domain = String(row['domain'])
+        held.set(domain, [...(held.get(domain) ?? []), String(row['owner'])])
+      }
+      return held
     },
     close() {
       db.close()

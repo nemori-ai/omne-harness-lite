@@ -11,7 +11,7 @@ export type StorageScope =
   | Readonly<{ kind: 'system' }>
 
 export type HoldAnswer =
-  | Readonly<{ kind: 'opened'; epoch: number }>
+  | Readonly<{ kind: 'opened'; epoch: number; took?: string }>
   | Readonly<{ kind: 'held'; epoch: number; owner: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 

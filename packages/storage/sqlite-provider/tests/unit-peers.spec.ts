@@ -28,10 +28,15 @@ const port = () => ({ prefix: join(workspace.root, 'u-'), suffix: '.sock' })
 
 /** One holder: what it asks others with, and (when it is up) the port others reach it on. */
 async function holder(name: string, up = true) {
-  const made = unitPeers(port(), name, key => {
-    asked.push(key)
-    return Promise.resolve(key.endsWith('one') ? { owner: 'w9', live: true } : null)
-  })
+  const made = unitPeers(
+    port(),
+    name,
+    key => {
+      asked.push(key)
+      return Promise.resolve(key.endsWith('one') ? { owner: 'w9', live: true } : null)
+    },
+    { holders: () => Promise.resolve([]), holding: () => undefined },
+  )
   closing.push(() => made.close())
   if (!up) return { ...made, down: async () => undefined }
   const served = await serveStorage({
@@ -158,5 +163,61 @@ describe('a question to the process that holds units under a name', () => {
     first()
     expect(await one.peers.ask('w2', 'greet', {})).toEqual({ kind: 'answered', answer: 'second' })
     second()
+  })
+})
+
+describe('the names that held a unit before this process', () => {
+  const UNIT = {
+    scope: { kind: 'tenant', tenant: 't1' },
+    transactionDomain: 'session/t1/one',
+  } as const
+  const KEY = leaseKeyOf(UNIT.scope, UNIT.transactionDomain)
+
+  function held(script: { epoch: number | undefined; names: readonly string[] | undefined }) {
+    const read: string[] = []
+    const made = unitPeers(port(), 'w2', () => Promise.resolve(null), {
+      holders: key => {
+        read.push(key)
+        return Promise.resolve(script.names)
+      },
+      holding: key => (key === KEY ? script.epoch : undefined),
+    })
+    closing.push(() => made.close())
+    return { peers: made.peers, read }
+  }
+
+  it('are read from the service once for the epoch it holds the unit at, without its own name, and again at another epoch', async () => {
+    const script = {
+      epoch: 3 as number | undefined,
+      names: ['w1', 'w2', 'w3'] as readonly string[],
+    }
+    const { peers, read } = held(script)
+    expect(await peers.heldBefore(UNIT)).toEqual(['w1', 'w3'])
+    script.names = ['w1', 'w2', 'w3', 'w4']
+    expect(await peers.heldBefore(UNIT)).toEqual(['w1', 'w3'])
+    expect(read).toEqual([KEY])
+    script.epoch = 5
+    expect(await peers.heldBefore(UNIT)).toEqual(['w1', 'w3', 'w4'])
+    expect(read).toEqual([KEY, KEY])
+  })
+
+  it('are read every time while this process does not hold the unit, and are none for a unit only it held', async () => {
+    const script = { epoch: undefined as number | undefined, names: ['w2'] as readonly string[] }
+    const { peers, read } = held(script)
+    expect(await peers.heldBefore(UNIT)).toEqual([])
+    expect(await peers.heldBefore(UNIT)).toEqual([])
+    expect(read).toEqual([KEY, KEY])
+  })
+
+  it('cannot be told when the service cannot be asked, and that is asked again the next time', async () => {
+    const script = {
+      epoch: 3 as number | undefined,
+      names: undefined as readonly string[] | undefined,
+    }
+    const { peers, read } = held(script)
+    expect(await peers.heldBefore(UNIT)).toBeUndefined()
+    script.names = ['w1']
+    expect(await peers.heldBefore(UNIT)).toEqual(['w1'])
+    expect(read).toEqual([KEY, KEY])
   })
 })

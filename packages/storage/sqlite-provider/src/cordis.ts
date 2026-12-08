@@ -217,7 +217,7 @@ async function applyUnitHolder(ctx: Context, config: UnitHolderConfig): Promise<
   const peers =
     config.unitPort === undefined
       ? undefined
-      : unitPeers(config.unitPort, config.holder, domain => service.ownerOf(domain))
+      : unitPeers(config.unitPort, config.holder, domain => service.ownerOf(domain), service)
   const storage = unitStorage({
     local: { storage: created.storage, sync: created.control.sync, ...created.owned },
     service,

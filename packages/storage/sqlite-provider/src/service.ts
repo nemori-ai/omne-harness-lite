@@ -28,9 +28,10 @@ export type StorageCall =
   | Readonly<{ op: 'read'; args: readonly [ReadRequest, ReadOptions?] }>
   | Readonly<{ op: 'sync'; args: readonly [SyncScope?] }>
   | Readonly<{ op: 'ask'; args: readonly [topic: string, asking: unknown] }>
-  | Readonly<{ op: 'open'; args: readonly [domain: string, owner: string] }>
-  | Readonly<{ op: 'close'; args: readonly [domain: string] }>
+  | Readonly<{ op: 'open'; args: readonly [domain: string, owner: string, moving?: boolean] }>
+  | Readonly<{ op: 'close'; args: readonly [domain: string, to?: string] }>
   | Readonly<{ op: 'owner'; args: readonly [domain: string] }>
+  | Readonly<{ op: 'holders'; args: readonly [domain: string] }>
   | Readonly<{ op: 'left'; args: readonly [owner: string] }>
 
 export type StorageAsks = Readonly<Record<string, (asking: unknown) => Promise<unknown>>>
@@ -52,7 +53,7 @@ type Frame = Answer | Readonly<{ notice: CommitNotice }>
 /** The storage service stopped answering: what was in flight has no result, and the caller says unknown. */
 export class StorageServiceGone extends Error {}
 
-const LEASE_OPS: ReadonlySet<string> = new Set(['open', 'close', 'owner', 'left'])
+const LEASE_OPS: ReadonlySet<string> = new Set(['open', 'close', 'owner', 'left', 'holders'])
 
 function asked(asks: StorageAsks, [topic, asking]: Extract<StorageCall, { op: 'ask' }>['args']) {
   const answer = Object.hasOwn(asks, topic) ? asks[topic] : undefined
@@ -141,13 +142,17 @@ export function serveStorage(
   const serveCall = async (call: StorageCall, socket: Socket): Promise<unknown> => {
     switch (call.op) {
       case 'open': {
-        const [domain, owner] = call.args
-        return leases.open(domain, owner, holderOf(socket)) satisfies OpenAnswer
+        const [domain, owner, moving] = call.args
+        return leases.open(domain, owner, holderOf(socket), moving === true) satisfies OpenAnswer
       }
-      case 'close':
-        return leases.close(domainKey(call), holderOf(socket))
+      case 'close': {
+        const [domain, to] = call.args
+        return leases.close(domain, holderOf(socket), typeof to === 'string' ? to : null)
+      }
       case 'owner':
         return leases.ownerOf(domainKey(call)) ?? null
+      case 'holders':
+        return leases.holders(domainKey(call))
       case 'left':
         return leases.leftBy(domainKey(call))
       case 'commit': {
@@ -267,11 +272,12 @@ export type ServiceStorage = SqlStorage &
   Readonly<{
     sync: Sync
     ask(topic: string, asking: unknown): Promise<AskAnswer>
-    open(domain: string, owner: string): Promise<OpenAnswer>
-    release(domain: string): Promise<boolean>
-    hold(domain: string): Promise<HoldAnswer>
+    open(domain: string, owner: string, moving?: boolean): Promise<OpenAnswer>
+    release(domain: string, to?: string): Promise<boolean>
+    hold(domain: string, moving?: boolean): Promise<HoldAnswer>
     holding(domain: string): number | undefined
     ownerOf(domain: string): Promise<UnitOwner | null | undefined>
+    holders(domain: string): Promise<readonly string[] | undefined>
     leftBy(owner: string): Promise<readonly string[]>
     close(): void
   }>
@@ -290,8 +296,8 @@ export function connectStorage(
   let closed = false
   const local = new Notices(0)
   const gone = (): StorageServiceGone => new StorageServiceGone('storage service gone')
-  const holds = new Holds(options.holder, (domain, owner) =>
-    (call('open', [domain, owner]) as Promise<OpenAnswer>).catch(error => {
+  const holds = new Holds(options.holder, (domain, owner, moving) =>
+    (call('open', [domain, owner, moving === true]) as Promise<OpenAnswer>).catch(error => {
       if (error instanceof StorageServiceGone)
         return { kind: 'unavailable', diagnostic: 'storage_service_gone' } as const
       throw error
@@ -388,9 +394,9 @@ export function connectStorage(
             ? { kind: 'unknown', diagnostic: 'storage_service_gone' }
             : { kind: 'failed', diagnostic: errorText(error) },
       )
-    const release: ServiceStorage['release'] = domain => {
+    const release: ServiceStorage['release'] = (domain, to) => {
       holds.released(domain)
-      return (call('close', [domain]) as Promise<boolean>).catch(error => {
+      return (call('close', [domain, to]) as Promise<boolean>).catch(error => {
         if (error instanceof StorageServiceGone) return false
         throw error
       })
@@ -406,9 +412,11 @@ export function connectStorage(
       commit,
       sync,
       ask,
-      open: (domain: string, owner: string) => holds.open(domain, owner),
+      open: (domain: string, owner: string, moving?: boolean) => holds.open(domain, owner, moving),
       release,
-      hold: (domain: string) => holds.hold(domain),
+      hold: (domain: string, moving?: boolean) => holds.hold(domain, moving),
+      holders: (domain: string) =>
+        unlessGone(call('holders', [domain]) as Promise<readonly string[]>, undefined),
       holding: (domain: string) => holds.epochOf(domain),
       ownerOf: (domain: string) =>
         unlessGone(call('owner', [domain]) as Promise<UnitOwner | null>, undefined),

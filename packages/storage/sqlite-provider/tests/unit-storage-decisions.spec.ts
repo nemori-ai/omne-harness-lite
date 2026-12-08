@@ -59,10 +59,17 @@ function world(script: Partial<Script> = {}) {
     }) as unknown as SqlStorage
   const service = {
     ...answering('service'),
-    hold: (key: string) => (calls.push(`hold:${key}`), Promise.resolve(now.hold)),
+    hold: (key: string, moving?: boolean) => (
+      calls.push(moving === true ? `hold:${key}:moving` : `hold:${key}`),
+      Promise.resolve(now.hold)
+    ),
     holding: () => now.holding,
     ownerOf: () => (calls.push('ownerOf'), Promise.resolve(null)),
-    release: (key: string) => (calls.push(`release:${key}`), Promise.resolve(true)),
+    holders: (key: string) => (calls.push(`holders:${key}`), Promise.resolve(['worker-1'])),
+    release: (key: string, to?: string) => (
+      calls.push(to === undefined ? `release:${key}` : `release:${key}:${to}`),
+      Promise.resolve(true)
+    ),
   } as unknown as ServiceStorage
   const local = {
     storage: answering('local'),
@@ -84,7 +91,7 @@ describe('claiming a unit', () => {
   it('takes the lease from the service, then opens the domain here, and answers the lease', async () => {
     const w = world()
     expect(await w.storage.holdDomain(UNIT)).toEqual(OPENED)
-    expect(w.calls).toEqual([`hold:${KEY}`, `open:${UNIT.transactionDomain}`])
+    expect(w.calls).toEqual([`hold:${KEY}:moving`, `open:${UNIT.transactionDomain}`])
     const fresh = world({ opened: { kind: 'absent' } })
     expect(await fresh.storage.holdDomain(UNIT)).toEqual(OPENED)
   })
@@ -93,7 +100,7 @@ describe('claiming a unit', () => {
     for (const refused of [ELSEWHERE, AWAY]) {
       const w = world({ hold: refused })
       expect(await w.storage.holdDomain(UNIT)).toEqual(refused)
-      expect(w.calls).toEqual([`hold:${KEY}`])
+      expect(w.calls).toEqual([`hold:${KEY}:moving`])
     }
   })
 
@@ -110,6 +117,48 @@ describe('claiming a unit', () => {
     })
   })
 
+  it('asks for the domain of a session as one that moves, and for the domain of a slot as one that stays with its owner', async () => {
+    const SLOT: DomainRef = { scope: TENANT, transactionDomain: 'slot/tenant-a/local' }
+    const w = world()
+    await w.storage.holdDomain(UNIT)
+    await w.storage.holdDomain(SLOT)
+    expect(w.calls).toEqual([
+      `hold:${KEY}:moving`,
+      `open:${UNIT.transactionDomain}`,
+      `hold:${leaseKeyOf(SLOT.scope, SLOT.transactionDomain)}`,
+      `open:${SLOT.transactionDomain}`,
+    ])
+  })
+
+  it('gives a unit it took from another owner back to that owner when its domain does not open here', async () => {
+    const w = world({
+      hold: { kind: 'opened', epoch: 5, took: 'worker-1' },
+      opened: { kind: 'failed', diagnostic: 'locked by another' },
+    })
+    expect(await w.storage.holdDomain(UNIT)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'locked by another',
+    })
+    expect(w.calls).toEqual([
+      `hold:${KEY}:moving`,
+      `open:${UNIT.transactionDomain}`,
+      `release:${KEY}:worker-1`,
+    ])
+  })
+
+  it("keeps a unit that was its own, or nobody's, when its domain does not open here, and one it took when the domain opens", async () => {
+    const own = world({ opened: { kind: 'failed', diagnostic: 'worker_unavailable' } })
+    await own.storage.holdDomain(UNIT)
+    expect(own.calls).toEqual([`hold:${KEY}:moving`, `open:${UNIT.transactionDomain}`])
+    const taken = world({ hold: { kind: 'opened', epoch: 5, took: 'worker-1' } })
+    expect(await taken.storage.holdDomain(UNIT)).toEqual({
+      kind: 'opened',
+      epoch: 5,
+      took: 'worker-1',
+    })
+    expect(taken.calls).toEqual([`hold:${KEY}:moving`, `open:${UNIT.transactionDomain}`])
+  })
+
   it('answers at once, asking nobody, only while it has both the lock and the lease', async () => {
     const both = world({ locked: true, holding: 7 })
     expect(await both.storage.holdDomain(UNIT)).toEqual({ kind: 'opened', epoch: 7 })
@@ -117,7 +166,7 @@ describe('claiming a unit', () => {
     for (const half of [{ locked: true }, { holding: 7 }]) {
       const w = world(half)
       expect(await w.storage.holdDomain(UNIT)).toEqual(OPENED)
-      expect(w.calls).toEqual([`hold:${KEY}`, `open:${UNIT.transactionDomain}`])
+      expect(w.calls).toEqual([`hold:${KEY}:moving`, `open:${UNIT.transactionDomain}`])
     }
   })
 
@@ -246,7 +295,14 @@ describe('what a worker passes on', () => {
   it('lets a unit go through the service, with the answer of the service', async () => {
     const w = world()
     expect(await w.storage.release(KEY)).toBe(true)
-    expect(w.calls).toEqual([`release:${KEY}`])
+    expect(await w.storage.release(KEY, 'worker-1')).toBe(true)
+    expect(w.calls).toEqual([`release:${KEY}`, `release:${KEY}:worker-1`])
+  })
+
+  it('asks the service who held a unit, and answers what it said', async () => {
+    const w = world()
+    expect(await w.storage.holders(KEY)).toEqual(['worker-1'])
+    expect(w.calls).toEqual([`holders:${KEY}`])
   })
 
   it('tells a subscriber from whichever side has notices, and from neither without failing', () => {

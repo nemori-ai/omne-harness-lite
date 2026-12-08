@@ -18,7 +18,10 @@ export type UnitPeers = Readonly<{
   answer(topic: string, by: PeerAnswerer): () => void
   ask(owner: string, topic: string, asking: unknown): Promise<AskAnswer>
   holderOf(unit: DomainRef): Promise<UnitOwner | null | undefined>
+  heldBefore(unit: DomainRef): Promise<readonly string[] | undefined>
 }>
+
+type Held = Pick<ServiceStorage, 'holders' | 'holding'>
 
 type OwnerOf = ServiceStorage['ownerOf']
 
@@ -33,7 +36,17 @@ const failed = (error: unknown): AskAnswer => ({
 const plain = (value: unknown): unknown =>
   value === undefined ? undefined : (JSON.parse(JSON.stringify(value)) as unknown)
 
-export function unitPeers(port: UnitPort, self: string, ownerOf: OwnerOf) {
+export function unitPeers(port: UnitPort, self: string, ownerOf: OwnerOf, held: Held) {
+  const before = new Map<string, Readonly<{ epoch: number; names: readonly string[] }>>()
+  const heldBefore: UnitPeers['heldBefore'] = async unit => {
+    const key = leaseKeyOf(unit.scope, unit.transactionDomain)
+    const epoch = held.holding(key)
+    const known = before.get(key)
+    if (known !== undefined && known.epoch === epoch) return known.names
+    const names = (await held.holders(key))?.filter(name => name !== self)
+    if (names !== undefined && epoch !== undefined) before.set(key, { epoch, names })
+    return names
+  }
   const links = new Map<string, Promise<ServiceStorage>>()
   const answers: Record<string, PeerAnswerer> = {}
   const linked = (owner: string): Promise<ServiceStorage> => {
@@ -70,6 +83,7 @@ export function unitPeers(port: UnitPort, self: string, ownerOf: OwnerOf) {
             (): AskAnswer => ({ kind: 'unknown', diagnostic: UNIT_HOLDER_UNREACHABLE }),
           ),
     holderOf: unit => ownerOf(leaseKeyOf(unit.scope, unit.transactionDomain)),
+    heldBefore,
   }
   const asks: StorageAsks = answers
   return {
