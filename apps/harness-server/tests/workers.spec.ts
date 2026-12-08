@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultWorkers, RestartLog, settledWorkers, workersOf } from '../src/workers.ts'
+import { defaultWorkers, labelOf, RestartLog, settledWorkers, workersOf } from '../src/workers.ts'
 
 const GB = 1024 ** 3
 
@@ -78,5 +78,41 @@ describe('how often a child may come back', () => {
     }
     now += 1000
     expect(log.allows({ role: 'storage' })).toBe(false)
+  })
+
+  it('still counts a fall that is one millisecond inside the window, and forgets one exactly at its edge', () => {
+    let now = 0
+    const log = new RestartLog(() => now)
+    const worker = { role: 'worker', slot: 0 } as const
+    for (let fall = 0; fall < 5; fall += 1) expect(log.allows(worker)).toBe(true)
+    now = 9_999
+    expect(log.allows(worker)).toBe(false)
+    const edge = new RestartLog(() => now)
+    now = 0
+    for (let fall = 0; fall < 5; fall += 1) expect(edge.allows(worker)).toBe(true)
+    now = 10_000
+    expect(edge.allows(worker)).toBe(true)
+  })
+
+  it('names a child by its role, and by its slot when it has one', () => {
+    expect(labelOf({ role: 'storage' })).toBe('storage')
+    expect(labelOf({ role: 'worker', slot: 0 })).toBe('worker 0')
+  })
+})
+
+describe('what counts as a worker count the distribution said', () => {
+  const machine = { cores: 14, memoryBytes: 48 * GB }
+
+  it('takes one worker as said, not as unsaid', () => {
+    expect(settledWorkers({ workers: 1 }, machine).workers).toBe(1)
+  })
+
+  it('reads nothing from what is not a whole number of at least one, or from no object at all', () => {
+    for (const workers of ['4', 2.5, 0, -1, Number.NaN, null])
+      expect(settledWorkers({ workers }, machine).workers, String(workers)).toBe(6)
+    expect(workersOf(undefined)).toBe(1)
+    expect(workersOf('workers')).toBe(1)
+    expect(settledWorkers(undefined, machine)).toEqual({ workers: 6, distribution: { workers: 6 } })
+    expect(settledWorkers('ab', machine)).toEqual({ workers: 6, distribution: { workers: 6 } })
   })
 })
