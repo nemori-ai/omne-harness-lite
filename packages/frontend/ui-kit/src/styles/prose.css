@@ -105,17 +105,17 @@
   box-shadow: var(--omne-elevation-hairline);
 }
 .omne-prose .omne-code-header {
+  display: flex;
+  align-items: center;
+  gap: var(--omne-space-inline);
   height: var(--omne-code-header-height);
   padding: var(--spacing) var(--omne-code-actions-width) var(--spacing) calc(var(--spacing) * 3.5);
   color: var(--omne-ink-faint);
   font-size: var(--omne-text-caption);
 }
 .omne-prose .omne-code-status {
-  margin-inline-start: var(--omne-space-inline);
+  display: inline-flex;
   color: var(--omne-ink-muted);
-}
-.omne-prose .omne-code-header > :empty + .omne-code-status {
-  margin-inline-start: 0;
 }
 .omne-prose .omne-code-actions {
   position: absolute;
@@ -151,10 +151,10 @@
     linear-gradient(black, black) bottom / 100% var(--omne-code-bar) no-repeat add,
     var(--omne-code-rest);
 }
-.omne-prose .omne-code-body pre[data-wide='true']:not([data-capped], [data-tail]) {
+.omne-prose .omne-code-body pre[data-wide='true']:not([data-capped]) {
   --omne-code-bar: var(--omne-scrollbar-size);
 }
-.omne-prose .omne-code-body pre:is([data-capped], [data-tail]) {
+.omne-prose .omne-code-body pre[data-capped] {
   scrollbar-width: none;
 }
 .omne-prose .omne-code-body pre[data-capped='true'] {
@@ -163,19 +163,6 @@
     black calc(100% - var(--omne-code-fold)),
     transparent
   );
-}
-.omne-prose .omne-code-body pre[data-tail='true'] {
-  --omne-code-rest: linear-gradient(
-    to top,
-    black calc(100% - var(--omne-space-section)),
-    transparent
-  );
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-}
-.omne-prose .omne-code-body pre[data-tail='true'] > code {
-  flex: none;
 }
 .omne-prose .omne-code-body pre[data-whole='true'] {
   max-height: none;

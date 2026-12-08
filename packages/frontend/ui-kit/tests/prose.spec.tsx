@@ -576,7 +576,7 @@ function tallCode(): () => void {
 
 const LONG_CODE = Array.from({ length: 40 }, (_, at) => `const line${at} = ${at}`).join('\n')
 
-it('keeps the newest lines of a code block in view while it is written, and nothing scrolls inside it', async () => {
+it('caps a long code block from the top while it is written, the same as once it is closed', async () => {
   const restore = tallCode()
   const { container, rerender } = render(
     <Prose text={'```ts\n' + LONG_CODE.slice(0, 200)} isAnimating />,
@@ -584,19 +584,24 @@ it('keeps the newest lines of a code block in view while it is written, and noth
   rerender(<Prose text={'```ts\n' + LONG_CODE} isAnimating />)
   await settle()
   const pre = () => container.querySelector<HTMLPreElement>('.omne-code pre')!
-  expect(pre().dataset['tail']).toBe('true')
-  expect(pre().dataset['capped']).toBeUndefined()
-  expect(container.querySelector('.omne-code-expand')).toBeNull()
-  expect(within(container).queryByRole('button', { name: '看全部' })).toBeNull()
+  expect(container.querySelector('.omne-code-status')).not.toBeNull()
+  expect(pre().dataset['capped']).toBe('true')
+  expect(pre().dataset['tail']).toBeUndefined()
+  fireEvent.click(container.querySelector<HTMLElement>('.omne-code-expand')!)
+  expect(pre().dataset['whole']).toBe('true')
   restore()
 })
 
-it('says a code block is still being written in its header, and stops saying it once the block is closed', async () => {
+it('marks a code block still being written with the activity mark before its language, gone once it is closed', async () => {
   const { container, rerender } = render(<Prose text={'```ts\nconst a = 1'} isAnimating />)
   await settle()
   const status = () => container.querySelector('.omne-code-header .omne-code-status')
-  expect(status()?.textContent).toBe('还在生成')
-  expect(status()?.getAnimations?.() ?? []).toEqual([])
+  expect(status()?.getAttribute('role')).toBe('status')
+  expect(status()?.querySelector('[data-loading-indicator]')?.getAttribute('data-active')).toBe(
+    'true',
+  )
+  expect(status()?.querySelector('.sr-only')?.textContent).toBe('还在生成')
+  expect(status()?.nextElementSibling?.textContent).toBe('ts')
   rerender(<Prose text={'```ts\nconst a = 1\n```\n\n后面还有一句。'} isAnimating />)
   await vi.waitFor(() => expect(status()).toBeNull(), { timeout: 5000 })
 })
@@ -633,7 +638,7 @@ it('caps a finished code block with a fade and opens it whole in place', async (
   restore()
 })
 
-it('stays on the newest lines while more code arrives, though the bottom-aligned block reports no overflow', async () => {
+it('stays capped while more code arrives, though the block reports no overflow', async () => {
   vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
     this: HTMLElement,
   ) {
@@ -652,7 +657,7 @@ it('stays on the newest lines while more code arrives, though the bottom-aligned
   for (const end of [400, 500, 600, 700]) {
     rerender(<Prose text={'```ts\n' + LONG_CODE.slice(0, end)} isAnimating />)
     await settle()
-    seen.push(container.querySelector<HTMLPreElement>('.omne-code pre')?.dataset['tail'])
+    seen.push(container.querySelector<HTMLPreElement>('.omne-code pre')?.dataset['capped'])
   }
   expect(seen).toEqual(['true', 'true', 'true', 'true'])
   vi.restoreAllMocks()

@@ -27,6 +27,7 @@ import { useDarkTheme } from './markdown-diagrams.ts'
 import { codeFileName, saveFile } from './save-file.ts'
 import { stillWriting, useStream } from './stream.ts'
 import { useWords } from './words.ts'
+import { WritingMark } from './writing-mark.tsx'
 
 export type HastElement = NonNullable<MarkdownCodeBlockProps['node']>
 
@@ -109,7 +110,7 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
   }, [highlight.result, block.text])
   const capped = useCapped(pre, block.text)
   const wide = useWide(pre, block.text)
-  const folds = (capped || whole) && !writing
+  const folds = capped || whole
 
   if (parsed === null) return <pre {...props}>{children}</pre>
   if (diagram)
@@ -126,8 +127,8 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
   return (
     <figure className="omne-code" data-language={named ? language : 'text'}>
       <figcaption className="omne-code-header">
+        {writing ? <WritingMark /> : null}
         <span>{named ? language : ''}</span>
-        {writing ? <span className="omne-code-status">{words.codeWriting}</span> : null}
       </figcaption>
       <div className="omne-code-actions">
         <IconButton
@@ -158,8 +159,7 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
           {...props}
           ref={pre}
           id={region}
-          data-capped={capped && !whole && !writing ? 'true' : undefined}
-          data-tail={capped && writing ? 'true' : undefined}
+          data-capped={capped && !whole ? 'true' : undefined}
           data-whole={whole ? 'true' : undefined}
           data-wide={wide ? 'true' : undefined}
         >

@@ -18,6 +18,7 @@ import { PaperSurface } from '../paper/paper-surface.tsx'
 import { naturalSize, useDiagramPaper, type DiagramPaper, type Size } from './diagram-paper.ts'
 import { saveBlob, saveFile } from './save-file.ts'
 import { useWords } from './words.ts'
+import { WritingMark } from './writing-mark.tsx'
 
 export interface ProseDiagramProps {
   readonly code: string
@@ -187,8 +188,8 @@ export function ProseDiagram({ code, streaming, writing, dark, resetKey }: Prose
   return (
     <figure className="omne-code" data-language="mermaid">
       <figcaption className="omne-code-header">
+        {writing ? <WritingMark /> : null}
         <span>mermaid</span>
-        {writing ? <span className="omne-code-status">{words.codeWriting}</span> : null}
       </figcaption>
       <div className="omne-code-actions">
         {drawn === null ? null : <DiagramDownloads code={code} view={drawn} natural={natural} />}
