@@ -261,7 +261,7 @@ async function breaches(
       const before = previous.get(engine.model)
       previous.set(engine.model, wire)
       if (before === undefined) continue
-      const relation = relate({ kind: 'known', prefix: before.summary }, wire)
+      const relation = relate({ kind: 'known', prefix: before.summary, sentAt: null }, wire)
       seen.add(
         `${relation.kind} ${relation.kind === 'diverges' ? relation.layer : ''} ${assembled.change}`,
       )

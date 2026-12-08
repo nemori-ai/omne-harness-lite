@@ -4,7 +4,9 @@ import type { Amount } from '@omne-harness/call-account'
 import { instantText, type CheckedUsageQuery, type UsageEdge } from './check.ts'
 import { decimalOf, lexemeOf, numberOf, plus, ZERO, type Decimal } from './decimal.ts'
 import {
+  CACHE_LOSS_KINDS,
   TOKEN_KINDS,
+  type CacheLossKind,
   type TokenKind,
   type UsageCell,
   type UsageDimension,
@@ -106,7 +108,9 @@ class Cell {
   private cache = { part: ZERO, whole: ZERO }
   private reasoning = { part: ZERO, whole: ZERO }
   private speed = { output: ZERO, ms: 0 }
-  readonly excluded = { cacheHit: 0, reasoningShare: 0, outputPerSecond: 0 }
+  readonly excluded = { cacheHit: 0, cacheEfficiency: 0, reasoningShare: 0, outputPerSecond: 0 }
+  private cacheRead: Decimal = ZERO
+  private readonly lost = new Map<CacheLossKind, Decimal>()
 
   add({ fact, retry, tokens, cost }: Parsed): void {
     if (retry) this.retried += 1
@@ -129,6 +133,18 @@ class Cell {
     }
     if (toFirstContent !== null) this.firsts.push(toFirstContent)
     this.addRates(tokens, generation)
+    this.addCache(fact.cache)
+  }
+
+  private addCache(cache: UsageFact['cache']): void {
+    if (cache === undefined) return
+    if (cache.kind === 'unmeasured') {
+      this.excluded.cacheEfficiency += 1
+      return
+    }
+    this.cacheRead = plus(this.cacheRead, decimalOf(cache.read))
+    for (const kind of CACHE_LOSS_KINDS)
+      this.lost.set(kind, plus(this.lost.get(kind) ?? ZERO, decimalOf(cache.lost[kind])))
   }
 
   private addRates(tokens: Parsed['tokens'], generation: number | null): void {
@@ -181,8 +197,20 @@ class Cell {
         toFirstContent: distribution(this.firsts),
         whole: distribution(this.wholes),
       },
+      cacheLost: Object.fromEntries(
+        CACHE_LOSS_KINDS.map(kind => [kind, lexemeOf(this.lost.get(kind) ?? ZERO)]),
+      ) as NonNullable<UsageMeasures['cacheLost']>,
       rates: {
         cacheHit: ratio(numberOf(this.cache.part), numberOf(this.cache.whole)),
+        cacheEfficiency: ratio(
+          numberOf(this.cacheRead),
+          numberOf(
+            CACHE_LOSS_KINDS.reduce(
+              (sum, kind) => plus(sum, this.lost.get(kind) ?? ZERO),
+              this.cacheRead,
+            ),
+          ),
+        ),
         reasoningShare: ratio(numberOf(this.reasoning.part), numberOf(this.reasoning.whole)),
         retry: ratio(this.retried, units),
         failure: ratio(failures, units),

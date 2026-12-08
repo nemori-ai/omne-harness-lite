@@ -5,6 +5,7 @@ describe('the usage contract entry', () => {
   it('exports the folding functions and the value lists, nothing that needs Cordis or storage', async () => {
     const root = (await import('@omne-harness/usage-contract')) as Record<string, unknown>
     expect(Object.keys(root).sort()).toEqual([
+      'CACHE_LOSS_KINDS',
       'TOKEN_KINDS',
       'USAGE_BUCKETS',
       'USAGE_DIMENSIONS',

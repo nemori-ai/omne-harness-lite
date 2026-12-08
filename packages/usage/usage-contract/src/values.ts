@@ -36,7 +36,13 @@ export type UsageFact = Readonly<{
   window: Readonly<{ tokens: string; compactAtPercent: string | null }> | null
   /** Whether the producer holds an account for this unit, known numbers or not. */
   accounted: boolean
+  cache?: UsageCache
 }>
+export const CACHE_LOSS_KINDS = ['declared', 'expired', 'upstream', 'unexplained'] as const
+export type CacheLossKind = (typeof CACHE_LOSS_KINDS)[number]
+export type UsageCache =
+  | Readonly<{ kind: 'measured'; read: string; lost: Readonly<Record<CacheLossKind, string>> }>
+  | Readonly<{ kind: 'unmeasured' }>
 
 export type UsageConsumer = Readonly<{ owner: string; works: readonly string[] }>
 
@@ -80,8 +86,10 @@ export type UsageMeasures = Readonly<{
     toFirstContent: UsageDistribution
     whole: UsageDistribution
   }>
+  cacheLost?: Readonly<Record<CacheLossKind, string>>
   rates: Readonly<{
     cacheHit: UsageRatio
+    cacheEfficiency?: UsageRatio
     reasoningShare: UsageRatio
     retry: UsageRatio
     failure: UsageRatio
@@ -100,7 +108,12 @@ export type UsageCoverage = Readonly<{
   sources: readonly string[]
   undated: number
   costUnknown: number
-  excluded: Readonly<{ cacheHit: number; reasoningShare: number; outputPerSecond: number }>
+  excluded: Readonly<{
+    cacheHit: number
+    cacheEfficiency?: number
+    reasoningShare: number
+    outputPerSecond: number
+  }>
   earliest: UsageInstant | null
 }>
 export type UsageResult = Readonly<{

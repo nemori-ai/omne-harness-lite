@@ -80,8 +80,15 @@ describe('list-usage-records', () => {
       subject: { kind: 'tool_execution', id: 'exec-1' },
     }
     const unknownCost = { ...fact, cost: { state: 'unknown' }, cause: 'no-reply' }
+    const lost = { declared: '100', expired: '0', upstream: '30', unexplained: '0' }
+    const cached = { ...fact, cache: { kind: 'measured', read: '700', lost } }
+    const unmeasured = { ...fact, cache: { kind: 'unmeasured' } }
+    refused(records.outcomes.succeeded, {
+      entries: [{ ...fact, cache: { kind: 'measured', read: '700' } }],
+      next: null,
+    })
     expectRoundTrip(records.outcomes.succeeded, {
-      entries: [fact, undated, unknownCost],
+      entries: [fact, undated, unknownCost, cached, unmeasured],
       next: 'ur1.x',
     })
     expectRoundTrip(records.outcomes.succeeded, { entries: [], next: null })
