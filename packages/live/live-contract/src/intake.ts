@@ -7,7 +7,7 @@ export type IntakeContent = Readonly<{
   storage: string
   key: string
   mediaType: string
-  bytes: number
+  bytes: string
   digest: string
 }>
 
@@ -95,7 +95,7 @@ export function intakeEntryProblem(entry: unknown): string | null {
   if (!isRecord(content)) return 'the content of the entry is no reference'
   const texts = ['storage', 'key', 'mediaType', 'digest'].every(name => isText(content[name]))
   const bytes = content['bytes']
-  return texts && Number.isSafeInteger(bytes) && (bytes as number) >= 0
+  return texts && typeof bytes === 'string' && /^(0|[1-9][0-9]*)$/u.test(bytes)
     ? null
     : 'the content of the entry is no reference'
 }

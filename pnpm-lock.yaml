@@ -5564,6 +5564,12 @@ importers:
         specifier: workspace:*
         version: link:../../session/session-cordis-contract
     devDependencies:
+      '@omne-harness/dynamis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
       '@omne-harness/live':
         specifier: workspace:*
         version: link:../live

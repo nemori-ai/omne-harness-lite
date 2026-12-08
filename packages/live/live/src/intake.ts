@@ -76,6 +76,7 @@ type Call = {
   readonly items: Map<string, Item>
 }
 
+const CONFLICT = 'two different sources have this name, so neither starts'
 const stateOf = (item: Item): Item['state'] => item.state
 const UNAVAILABLE = { kind: 'unavailable' } as const
 const NOT_FOUND = { kind: 'not-found' } as const
@@ -208,6 +209,10 @@ export class IntakeRunner implements LiveIntake, LegWatch {
     if (listing.kind !== 'read') return
     for (const [key, source] of listing.items)
       if (this.#chosen(call, key, source)) void this.#start(call, key, source)
+    for (const source of listing.conflicts)
+      void this.#options.session
+        .stopped({ leg: call.ref, source, reason: CONFLICT })
+        .catch(() => 'unknown')
   }
 
   #end(call: Call): void {
