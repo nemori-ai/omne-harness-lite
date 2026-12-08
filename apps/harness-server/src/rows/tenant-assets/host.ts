@@ -16,7 +16,7 @@ export type TenantAssetsStore = Readonly<{
   storage: Storage
   materials: SqlMaterialCatalog
   packageRoot: string
-  stagingArea?: string
+  stagingArea?: string | undefined
   owns?: (tenant: string) => Promise<boolean>
   categories: Pick<CategoryView, 'lookup'>
   uploads?: UploadPolicy
@@ -52,7 +52,7 @@ export async function openTenantAssets(
     storage: store.storage,
     categories: contractsFor(store.categories, tenant ?? null),
     packageRoot: domainRoot(store.packageRoot, domain),
-    ...(store.stagingArea === undefined ? {} : { stagingArea: store.stagingArea }),
+    stagingArea: store.stagingArea,
     packageDurability: localDurableFiles,
     ...(store.uploads === undefined ? {} : { uploads: store.uploads }),
     ...(changed === undefined || tenant === undefined

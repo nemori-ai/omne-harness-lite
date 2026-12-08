@@ -387,6 +387,19 @@ function packagePublisher(
       await disk.swap(staging, final, request.capability.category)
   }
 
+  async function concluded(
+    prepared: Prepared,
+    request: PublishRequest,
+    recorded: AssetsMutationResult,
+  ): Promise<PackagePublishResult> {
+    if (recorded.kind === 'unknown') return { kind: 'unknown', operationId: request.operationId }
+    if (recorded.kind === 'committed') await mend(prepared, request)
+    await discard(prepared.staging)
+    return recorded.kind === 'rejected'
+      ? recordRejected(recorded.reason)
+      : { kind: 'published', version: prepared.version, changed: recorded.changed }
+  }
+
   return async request => {
     const prepared = await validate(request)
     if (!('ok' in prepared)) return rejected(prepared.failure)
@@ -396,12 +409,11 @@ function packagePublisher(
     if (!('ok' in revision)) return rejected({ kind: 'record-rejected', reason: revision.failure })
     // A create only of an asset that is there swaps nothing in: its receipt, if any, answers it.
     const createOnly = request.expect === 'absent'
-    const placing = !createOnly || revision.ok === 0
-    if (placing) {
+    if (!createOnly || revision.ok === 0) {
       const failed = await swapIn(prepared.ok, request)
       if (failed !== undefined) return failed
     }
-    const { version, body, staging } = prepared.ok
+    const { version, body } = prepared.ok
     const recorded = await records.publishAndHold({
       operationId,
       assetRef: ref,
@@ -410,11 +422,7 @@ function packagePublisher(
       holding: { scopeRef: holdingScope, ...request.holding },
       ...(request.publisher === undefined ? {} : { publisher: request.publisher }),
     })
-    if (recorded.kind === 'unknown') return { kind: 'unknown', operationId }
-    if (recorded.kind === 'committed' && placing) await mend(prepared.ok, request)
-    await discard(staging)
-    if (recorded.kind === 'rejected') return recordRejected(recorded.reason)
-    return { kind: 'published', version, changed: recorded.changed }
+    return concluded(prepared.ok, request, recorded)
   }
 }
 

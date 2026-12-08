@@ -38,7 +38,7 @@ export type AssetsLocalOptions = Readonly<{
   manifestDigest: string
   categories: CategoryContracts
   packageRoot?: string
-  stagingArea?: string
+  stagingArea?: string | undefined
   afterPackageStep?: (step: PackageStep) => void | Promise<void>
   packageDurability: DurableFiles
   /** Without a policy, or without a package root, uploads answer unavailable. */

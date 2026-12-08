@@ -117,7 +117,7 @@ export const tenantAssetsRow = defineRow({
       storage: ctx.storage,
       materials: await productionStorageCatalog(async () => release),
       packageRoot: config.packageRoot,
-      ...(config.stagingArea === undefined ? {} : { stagingArea: config.stagingArea }),
+      stagingArea: config.stagingArea,
       owns: (tenant: string) =>
         (ctx.get(tenantUnitsKey) as TenantUnits | undefined)?.owns(tenant) ?? Promise.resolve(true),
       categories,

@@ -35,6 +35,10 @@ it('a publish pins the directory before it looks whether it is there, and lets g
   expect(swapIn.indexOf('await disk.pin(')).toBeLessThan(swapIn.indexOf('await isDirectory(final)'))
   const publish = between('  return async request => {', '\nasync function placeOf(')
   const record = publish.indexOf('await records.publishAndHold(')
-  expect([record > -1, record < publish.indexOf('await discard(staging)')]).toEqual([true, true])
+  expect([record > -1, record < publish.indexOf('return concluded(')]).toEqual([true, true])
+  expect(publish).not.toContain('discard(')
+  expect(between('async function concluded(', '  return async request => {')).toContain(
+    'await discard(prepared.staging)',
+  )
   expect(between('async swap(staging, final, category)', '\n    },\n  }\n}')).not.toContain('rm(')
 })
