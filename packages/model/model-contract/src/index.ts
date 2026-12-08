@@ -146,6 +146,7 @@ export type {
   UpstreamLimit,
 } from './profile.ts'
 export {
+  assembledContent,
   GENERATION_OUTPUTS,
   GENERATION_PARAMETERS,
   isNativeFileType,

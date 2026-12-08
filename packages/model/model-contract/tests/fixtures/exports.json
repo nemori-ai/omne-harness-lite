@@ -958,6 +958,11 @@
               "pending": false
             },
             {
+              "name": "assembledContent",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "chatNeedOf",
               "kind": "value",
               "pending": false

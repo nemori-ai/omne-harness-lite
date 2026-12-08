@@ -235,6 +235,7 @@
 - `WireRelation` · `cache-account.d.ts`
 - `accountUndelivered` · `cost-lookup.d.ts`
 - `applyModelStreamDelta` · `model-stream-values.d.ts`
+- `assembledContent` · `profile.d.ts`
 - `chainOf` · `cache-account.d.ts`
 - `chatNeedOf` · `profile.d.ts`
 - `compareOutputCursors` · `identity-values.d.ts`
@@ -1775,7 +1776,7 @@ export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
 export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
-export { GENERATION_OUTPUTS, GENERATION_PARAMETERS, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
+export { assembledContent, GENERATION_OUTPUTS, GENERATION_PARAMETERS, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
 export type { ModelPreparationLease, ModelPreparationResources, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
 export type * from './diagnostics.ts';
@@ -2761,6 +2762,7 @@ export type AssembledModelInput = AssembledContent & Readonly<{
     change: DeclaredChange;
     continues: ModelCallId | null;
 }>;
+export declare function assembledContent(input: AssembledContent): AssembledContent;
 export interface ModelRequestPreparation<P> {
     prepare(input: Access<P> & Readonly<{
         profile: ModelProfile<'llm'>;

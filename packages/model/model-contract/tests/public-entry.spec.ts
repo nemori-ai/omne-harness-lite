@@ -82,6 +82,7 @@ it('the root entry exports exactly the runtime values of the consumer face', asy
       'mediaLimitMetric',
       'isNativeFileType',
       'isProfileOf',
+      'assembledContent',
       'chatNeedOf',
       'meetsNeed',
       'isReasoningEffort',

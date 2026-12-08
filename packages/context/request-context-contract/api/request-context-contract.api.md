@@ -253,7 +253,7 @@ import type * as M from '@omne-harness/model-contract';
 import type { StablePreparation } from './preparation.js';
 import type { RepresentationResult } from './representation.js';
 import type { AssemblyInput, Coverage, PrefixBreakReason } from './values.js';
-export declare function prefixReason(input: AssemblyInput<unknown>, prepared: Pick<StablePreparation, 'prompt' | 'declarations'>): PrefixBreakReason;
+export declare function prefixReason(input: AssemblyInput<unknown>, prepared: Pick<StablePreparation, 'prompt' | 'declarations' | 'view'>): PrefixBreakReason;
 export declare function assemblyCoverage(input: AssemblyInput<unknown>, prepared: StablePreparation, represented: Extract<RepresentationResult, {
     kind: 'chosen';
 }>, whole: M.RequestBudget): Coverage;

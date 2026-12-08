@@ -1,6 +1,6 @@
 import type { Access, CompactionInput, CompactionReply } from '@omne-harness/agent-contract'
 import type * as M from '@omne-harness/model-contract'
-import { replaySourceCall } from '@omne-harness/model-contract'
+import { assembledContent, replaySourceCall } from '@omne-harness/model-contract'
 import type { Message } from '@omne-harness/message'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { fromModel, refused, unavailable } from './default-failures.ts'
@@ -99,7 +99,7 @@ async function measureLease(
       supplier,
       context: profile.definition.context,
       limits: profile.definition.limits,
-      assembled,
+      assembled: assembledContent(assembled),
       parameters: planned.ok.parameters,
       representation: planned.ok.representation,
     })
