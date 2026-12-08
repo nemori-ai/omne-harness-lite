@@ -92,7 +92,7 @@ describe('an entry of an input source as an input of the session', () => {
   it('without an original is the text alone', async () => {
     const { made, accepted } = port()
     await made.entry({ leg: LEG, source: 'test.ticker', sequence: 2, entry: { text: 'tick 2' } })
-    const value = accepted[0]?.value as { message: { blocks: unknown[] }; said: unknown }
+    const value = accepted[0]?.value as unknown as { message: { blocks: unknown[] }; said: unknown }
     expect([value.message.blocks.length, value.said]).toEqual([
       1,
       { source: 'test.ticker', text: 'tick 2' },
