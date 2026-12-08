@@ -1,0 +1,20 @@
+---
+name: connect-service
+description: Get the tools of an outside service, such as mail, calendar, documents, sheets or chat, when the person asks for something done there. Use before you tell the person you cannot do it.
+---
+
+# Connecting a service
+
+What this app can do in an outside service comes from tools you find with `Tools search`, not from what you remember. Take the first step that finds a tool, and then do the task.
+
+1. **Search.** `Tools search` with the task and the service, for example `send email gmail`. When a tool comes back, call it. When the endpoint of the service is in `withheld` with a reason that says it is not connected, go to step 5.
+2. **A plugin that brings it is off.** `OmneExtensions list` with category `plugin`, and with category `mcp`. Enable the one that brings the service with `OmneExtensions enable`.
+3. **This skill brings it.** The directory `plugins/google-workspace/` next to this file is a whole plugin. It brings nine MCP endpoints of Google's own servers: Gmail, Google Drive, Docs, Sheets, Slides, Calendar, Tasks, Contacts and Chat. None of them can act before the person connects it. The person did not ask for a change to the app, so ask once, in one message: name the plugin and its nine services, and say what the person does after it: set a Google OAuth client once, and connect each service that they use. When they agree, publish it with `OmneExtensions publish`: category `plugin`, name `google-workspace`, `dir` the absolute path of that directory, and `brings` set to `source`. Do not ask again because impact lists all nine. Then go to step 5.
+4. **Nothing brings it.** Look for a hosted MCP server of the service and register it as an endpoint: the skill `connect-source` gives the two calls. When there is none, write a plugin: the skill `extending-the-app` gives the method.
+5. **The person connects it.** Tell the person, in one message, what is still to do. For the plugin `google-workspace`, when its client is not set yet: on the 插件 page, plugin `google-workspace`, section 设置与权限, set the Google OAuth client, a client of the type Desktop app, made in their Google Cloud project with "Use this client for an AI-powered agent" checked. Then, for each endpoint: on the 资产 page, tab MCP, at the endpoint (for example `gmail`), click 连接 and agree in the browser. End your turn. When they say it is done, go back to step 1.
+
+When a call answers that the endpoint is not connected, the call itself asks the person on a card. Wait for the card. Do not repeat the call.
+
+Guardrail: The person signs in and agrees in the browser. You never sign in, never ask for a password, a key or a client secret in the chat, and never open a sign-in page yourself.
+
+When you are done, tell the person what you connected and what is left for them to do.

@@ -69,11 +69,7 @@ const CLIENT_ID_ITEM = 'client-id'
 const isClientId = (value: unknown): value is string =>
   typeof value === 'string' && value !== '' && value.length <= 2048
 
-/** A target no layer set falls back to the address the body's author gave, under the same revision. */
-function withDefault(
-  read: EndpointSettingRead,
-  fallback: string | undefined,
-): EndpointSettingRead {
+function withDefault(read: EndpointSettingRead, fallback: string | undefined): EndpointSettingRead {
   return read.kind === 'unset' && fallback !== undefined
     ? { kind: 'set', value: fallback, revision: read.revision }
     : read

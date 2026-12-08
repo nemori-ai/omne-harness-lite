@@ -26,7 +26,7 @@ export {
   type CallbackVerdict,
   type TokenReading,
 } from './answers.ts'
-export type { BeginInput, BeginRefusal, Begun, CallbackOutcome } from './connect.ts'
+export type { BeginInput, BeginRefusal, Begun, CallbackOutcome, SharedClient } from './connect.ts'
 export type { McpAuthorizationDeps } from './deps.ts'
 export {
   chooseRegistration,

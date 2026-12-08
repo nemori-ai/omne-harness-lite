@@ -199,6 +199,7 @@ describe('adoptedContextDefinitions: the definitions the release adopted', () =>
         { capability: { category: 'tool', name: 'Loops' }, resident: false },
         { capability: { category: 'skill', name: 'skill-authoring' }, resident: true },
         { capability: { category: 'skill', name: 'extending-the-app' }, resident: true },
+        { capability: { category: 'skill', name: 'connect-service' }, resident: true },
         { capability: { category: 'skill', name: 'connect-source' }, resident: true },
         { capability: { category: 'skill', name: 'watch-and-report' }, resident: true },
       ],

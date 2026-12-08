@@ -29,6 +29,7 @@ import {
   type BridgeShape,
   type EndpointGate,
 } from './convert.ts'
+import { askToConnect, needsConnection } from './connect-ask.ts'
 import { answered, resumed, type Answer, type McpAsking } from './asking.ts'
 import { CONTINUATION_CHECKPOINT } from './continuation.ts'
 import { mcpTaskWait } from './task-wait.ts'
@@ -183,6 +184,19 @@ async function send<P>(
     connectBound: deps.connectBound,
   })
   const { asking } = deps
+  if (asking !== undefined && needsConnection(result)) {
+    const kept = {
+      ref,
+      action: known.ok.name,
+      definition: known.ok.definitionDigest,
+      args: call.arguments,
+      requests: [],
+      round: 1,
+      on: 'connect',
+    } as const
+    const asked = askToConnect({ ...deps, asking }, kept)
+    if (asked !== undefined) return asked
+  }
   const waits =
     result.kind === 'sent' &&
     (result.outcome.kind === 'inputRequired' ||

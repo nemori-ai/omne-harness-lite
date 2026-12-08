@@ -229,7 +229,10 @@ it("a plugin's endpoint nobody gave an address is at the address its body gives 
   ] as const)
   const defaulted = { ...facts, settings: async () => unset }
   const adopt = async (f: EndpointFacts) => {
-    const adopted = await createEndpointAdoption(f).endpoints({ principal: null, tenant: home }, null)
+    const adopted = await createEndpointAdoption(f).endpoints(
+      { principal: null, tenant: home },
+      null,
+    )
     if (!('ok' in adopted)) throw new Error(JSON.stringify(adopted))
     return adopted.ok.map(each => each.settings.target)
   }

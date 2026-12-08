@@ -123,3 +123,53 @@ describe('a first connection asks for what the endpoint declares (F2)', () => {
     expect(scopesToAsk(undefined, [], [])).toEqual([])
   })
 })
+
+describe('the client a plugin brings for an issuer is used when the endpoint has none (F5)', () => {
+  const shared = [
+    { issuer: `${GOOGLE_ISSUER}/`, clientId: 'plugin-client.apps.googleusercontent.com' },
+  ]
+
+  it('picks the shared client whose issuer is the server, the lone slash not counting', async () => {
+    const w = googleWorld()
+    const begun = await w.authorization.begin({
+      key: keyOf(),
+      target: RESOURCE,
+      sharedClients: shared,
+      redirectUri: REDIRECT,
+      initiator: 'alice',
+      signal: never,
+    })
+    if (!('ok' in begun)) throw new Error(JSON.stringify(begun))
+    expect(new URL(begun.ok.url).searchParams.get('client_id')).toBe(
+      'plugin-client.apps.googleusercontent.com',
+    )
+  })
+
+  it("the endpoint's own client wins over the shared one", async () => {
+    const w = googleWorld()
+    const begun = await w.authorization.begin({
+      key: keyOf(),
+      target: RESOURCE,
+      configured,
+      sharedClients: shared,
+      redirectUri: REDIRECT,
+      initiator: 'alice',
+      signal: never,
+    })
+    if (!('ok' in begun)) throw new Error(JSON.stringify(begun))
+    expect(new URL(begun.ok.url).searchParams.get('client_id')).toBe(configured.clientId)
+  })
+
+  it('a shared client for another issuer is not used: without registration the connection cannot begin', async () => {
+    const w = googleWorld()
+    const begun = await w.authorization.begin({
+      key: keyOf(),
+      target: RESOURCE,
+      sharedClients: [{ issuer: 'https://login.example', clientId: 'other' }],
+      redirectUri: REDIRECT,
+      initiator: 'alice',
+      signal: never,
+    })
+    expect(begun).toEqual({ failure: 'no-registration' })
+  })
+})

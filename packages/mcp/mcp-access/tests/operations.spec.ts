@@ -236,7 +236,7 @@ describe('step 4: list-endpoints', () => {
     [{ kind: 'lost', reason: 'session-ended' }, 'the endpoint could not be reached'],
     [
       { kind: 'lost', reason: 'authorization-required' },
-      'the endpoint requires an authorization this version cannot give',
+      'the endpoint is not connected: a person connects it on the 资产 page, tab MCP, with 连接',
     ],
     [
       { kind: 'lost', reason: 'credential-rejected' },
@@ -319,7 +319,13 @@ describe('step 4: list-endpoints', () => {
     })
     const answer = await world.list(alice)
     expect(bodyOf(answer)['items']).toMatchObject([
-      { catalog: { kind: 'not-acquired', reason: 'the credential of the endpoint is not set' } },
+      {
+        catalog: {
+          kind: 'not-acquired',
+          reason:
+            'the endpoint is not connected and has no credential: a person connects it on the 资产 page, tab MCP, with 连接, or sets its credential in its settings',
+        },
+      },
     ])
   })
 })
@@ -359,7 +365,7 @@ describe('why no actions are known, from what the endpoint is now', () => {
       'the credential is not set and the endpoint needs one',
       { auth: 'static', settings: { credential: { kind: 'absent' } } },
       {},
-      'the credential of the endpoint is not set',
+      'the endpoint is not connected and has no credential: a person connects it on the 资产 page, tab MCP, with 连接, or sets its credential in its settings',
     ],
     [
       'the connection is lost',
@@ -371,7 +377,7 @@ describe('why no actions are known, from what the endpoint is now', () => {
       'the authorization is the reason the connection is lost',
       {},
       { connection: { kind: 'lost', reason: 'authorization-required' } },
-      'the endpoint requires an authorization this version cannot give',
+      'the endpoint is not connected: a person connects it on the 资产 page, tab MCP, with 连接',
     ],
   ] as const)(
     'gives the reason when %s, alike in list and read',

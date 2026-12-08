@@ -6,6 +6,8 @@ export {
   placedData,
   PLUGIN_CATEGORY,
   PLUGIN_PACKAGE_LIMITS,
+  oauthClientItems,
+  oauthClientsOf,
   pluginBodyContract,
   pluginCategoryDisplay,
   pluginPluginsPoint,

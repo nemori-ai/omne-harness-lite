@@ -66,7 +66,11 @@ describe('parseEndpointBody', () => {
     ['scopes-invalid: an empty list of scopes', { ...http, scopes: [] }, 'scopes-invalid'],
     ['scopes-invalid: a scope with a space', { ...http, scopes: ['read write'] }, 'scopes-invalid'],
     ['scopes-invalid: a scope twice', { ...http, scopes: ['read', 'read'] }, 'scopes-invalid'],
-    ['defaults-invalid: an unknown default', { ...http, defaults: { timeout: 5 } }, 'defaults-invalid'],
+    [
+      'defaults-invalid: an unknown default',
+      { ...http, defaults: { timeout: 5 } },
+      'defaults-invalid',
+    ],
     [
       'defaults-invalid: a default target that is not https',
       { ...http, defaults: { target: 'http://notes.example/mcp' } },

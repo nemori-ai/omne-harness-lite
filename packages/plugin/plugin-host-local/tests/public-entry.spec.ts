@@ -24,6 +24,8 @@ it('the root entry exports the two categories, each with its contract and its po
     'memberItemId',
     'memberSettingItems',
     'noMemberOf',
+    'oauthClientItems',
+    'oauthClientsOf',
     'placedData',
     'pluginBodyContract',
     'pluginCategoryDisplay',
@@ -46,6 +48,7 @@ it('each skill it brings with the release is a package of its own: a SKILL.md th
   expect(OFFICIAL_SKILLS.map(skill => skill.name)).toEqual([
     'skin-authoring',
     'extending-the-app',
+    'connect-service',
     'widget-authoring',
   ])
   for (const skill of OFFICIAL_SKILLS) {

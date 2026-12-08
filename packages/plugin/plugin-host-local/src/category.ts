@@ -325,6 +325,56 @@ const OUTBOUND_GROUP = (name: string) => ({
   order: 0,
 })
 
+const OAUTH_GROUP = 'oauth-clients'
+
+export function oauthClientItems(n: number): Readonly<{ id: string; secret: string }> {
+  return { id: `oauth-${String(n)}-client-id`, secret: `oauth-${String(n)}-client-secret` }
+}
+
+export function oauthClientsOf(body: unknown): readonly Readonly<{
+  issuer: string
+  title: string
+  items: ReturnType<typeof oauthClientItems>
+}>[] {
+  const manifest = manifestOf(body)
+  if (typeof manifest === 'string') return []
+  return (manifest.server?.oauth?.clients ?? []).map((client, index) => ({
+    ...client,
+    items: oauthClientItems(index + 1),
+  }))
+}
+
+function oauthItems(manifest: PluginManifest): readonly SettingItem[] {
+  return (manifest.server?.oauth?.clients ?? []).flatMap((client, index) => {
+    const { id, secret } = oauthClientItems(index + 1)
+    const item = (itemId: string, title: string, what: string): SettingItem => ({
+      id: itemId,
+      groupId: OAUTH_GROUP,
+      category: 'placement-identity',
+      presentation: {
+        title: `${client.title}：${title}`,
+        description: `这份 plugin 带来的接入点连到 ${client.issuer} 时用的 OAuth 客户端的${what}；接入点自己填了客户端时用它自己的。`,
+        impact: '下一次连接用新值；已经连上的不受影响。',
+        clear: '这一层不再提供它；没有别的客户端时，连接答要先填 OAuth 客户端。',
+        adoption: 'next-read',
+      },
+      valueSchema: { type: 'string', minLength: 1 },
+      default: { kind: 'absent' },
+      merge: 'override',
+      sensitivity: 'secret',
+    })
+    return [item(id, '客户端 ID', '客户端 ID'), item(secret, '客户端 secret', '客户端 secret')]
+  })
+}
+
+const OAUTH_SETTINGS_GROUP = (name: string) => ({
+  id: OAUTH_GROUP,
+  parentId: null,
+  title: 'OAuth 客户端',
+  description: `plugin ${name} 带来的接入点连接时用的 OAuth 客户端。`,
+  order: 0,
+})
+
 export type MemberSettingItem = Readonly<{ category: string; key: string; item: SettingItem }>
 
 const GATE_ID = /^[a-z][a-z0-9-]{0,47}$/u
@@ -380,16 +430,22 @@ function secretSettings(
 ): SettingDefinitions | null {
   const credentials = manifest.server?.outbound?.credentials ?? []
   const secrets = members.filter(({ item }) => item.sensitivity === 'secret')
-  if (credentials.length === 0 && secrets.length === 0) return null
+  const oauth = oauthItems(manifest)
+  if (credentials.length === 0 && secrets.length === 0 && oauth.length === 0) return null
   const groups = [...new Set(secrets.map(({ category, key }) => `${category}\n${key}`))]
     .map(text => text.split('\n') as [string, string])
     .map(([category, key], index) => ({ ...memberGroup(category, key), order: index + 1 }))
   const content = {
     providerId: OUTBOUND_SETTINGS,
     definitionId: manifest.name,
-    groups: [...(credentials.length === 0 ? [] : [OUTBOUND_GROUP(manifest.name)]), ...groups],
+    groups: [
+      ...(credentials.length === 0 ? [] : [OUTBOUND_GROUP(manifest.name)]),
+      ...(oauth.length === 0 ? [] : [OAUTH_SETTINGS_GROUP(manifest.name)]),
+      ...groups,
+    ],
     items: [
       ...credentials.map(credentialItem),
+      ...oauth,
       ...secrets.map(({ category, key, item }) => ({
         ...item,
         id: memberItemId(category, key, item.id),
