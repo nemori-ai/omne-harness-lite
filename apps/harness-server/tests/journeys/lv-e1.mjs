@@ -22,11 +22,13 @@ let known = new Set()
 const answersIn = text =>
   [
     ...text.matchAll(
-      /Live call (\S+): question (\S+) on the (caller|model)'s last words: probability ([\d.]+)/gu,
+      /^#\d+ message\.system_reminder: Live call (\S+): question (\S+) on the (caller|model)'s last words: probability (\d+(?:\.\d+)?)/gmu,
     ),
   ].map(([, call, name, who, p]) => ({ call, name, who, p: Number(p) }))
 const endsIn = text => [
-  ...text.matchAll(/Live call (\S+): (it ended|it was interrupted|it failed[^\n]*)\./gu),
+  ...text.matchAll(
+    /^#\d+ message\.system_reminder: Live call (\S+): (it ended|it was interrupted|it failed[^\n]*)\./gmu,
+  ),
 ]
 const handed = text =>
   (text.match(/^#\d+ intake\.routed: Input \S+ from dispatch\.message/gmu) ?? []).length
