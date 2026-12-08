@@ -60,6 +60,21 @@ describe('the files a job product waits in', () => {
     expect(inFlight.size).toBe(0)
   })
 
+  it('removes the directory only after a writer still opening has closed, and nothing fails later', async () => {
+    const { resources, inFlight } = resourcesOf()
+    const files = await opened(resources)
+    const sink = files.write(0)
+    const errors: Error[] = []
+    sink.on('error', error => errors.push(error))
+    sink.write(Uint8Array.from([1, 2, 3]))
+    await files.discard()
+    expect(sink.closed).toBe(true)
+    expect(existsSync(dirname(files.path(0)))).toBe(false)
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(errors).toEqual([])
+    expect(inFlight.size).toBe(0)
+  })
+
   it('discards once however often asked, and opens nothing on a closed network', async () => {
     const { resources, inFlight } = resourcesOf()
     const files = await opened(resources)
