@@ -6,6 +6,7 @@ import {
   type Leg,
   type LegRef,
   type LegRefusal,
+  type LegInputFate,
   type LegView,
   type LoginRef,
   type Offer,
@@ -28,7 +29,7 @@ export type LegOperation =
   | Readonly<{ op: 'answer'; call: CallRef; answer: Answer }>
   | Readonly<{ op: 'not-opened'; call: CallRef; cause: UpstreamCause }>
   | Readonly<{ op: 'call-closed'; call: CallRef; outcome: string }>
-  | Readonly<{ op: 'expire' }>
+  | Readonly<{ op: 'expire'; fate: LegInputFate }>
   | Readonly<{ op: 'session-refused'; reason: string }>
   | Readonly<{ op: 'runtime-lost' }>
 
@@ -100,6 +101,24 @@ function offerTo(leg: Leg, operation: OfferOperation): LegDecision {
   }
 }
 
+/** A ready leg is not unclaimed while its input still waits for a round; once a round took it, the call has one
+ * more period to come. Gone, or not known, it expires. */
+function expire(
+  leg: Leg,
+  phase: Extract<Leg['phase'], { state: 'ready' }>,
+  fate: LegInputFate,
+): LegDecision {
+  const wait = (next: Leg): LegDecision => ({
+    kind: 'execute',
+    legs: [next],
+    effects: [{ effect: 'arm-expiry', leg: leg.ref }],
+  })
+  if (fate === 'waiting') return wait(leg)
+  if (fate === 'taken' && phase.extended !== true)
+    return wait({ ...leg, phase: { state: 'ready', extended: true } })
+  return end(leg, { kind: 'expired' }, false)
+}
+
 /** What one operation does to one leg: every state by every operation has an answer. */
 export function decide(leg: Leg, operation: LegOperation): LegDecision {
   const { phase } = leg
@@ -115,7 +134,7 @@ export function decide(leg: Leg, operation: LegOperation): LegDecision {
     case 'runtime-lost':
       return end(leg, { kind: 'runtime-lost' }, phase.state === 'ready')
     case 'expire':
-      return phase.state === 'ready' ? end(leg, { kind: 'expired' }, false) : unreachable(NO_TIMER)
+      return phase.state === 'ready' ? expire(leg, phase, operation.fate) : unreachable(NO_TIMER)
     case 'session-refused':
       return phase.state === 'ready'
         ? end(leg, { kind: 'not-opened', cause: { by: 'session', reason: operation.reason } }, true)

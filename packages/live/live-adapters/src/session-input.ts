@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { SessionInputPort } from '@omne-harness/live-contract'
+import type { LegInputFate, LegInputFatePort, SessionInputPort } from '@omne-harness/live-contract'
 import { judgeMessage } from '@omne-harness/message'
 import {
   inputSourceName,
@@ -98,7 +98,7 @@ export function createLegSessionInput<P>(ports: LegSessionPorts<P>): SessionInpu
         {
           kind: 'text',
           id: `blk_${id.slice(0, 32)}`,
-          visibility: { toHuman: true, toModel: true },
+          visibility: { toHuman: false, toModel: true },
           text: LEG_INPUT_TEXT,
         },
       ],
@@ -123,4 +123,39 @@ export function createLegSessionInput<P>(ports: LegSessionPorts<P>): SessionInpu
     return NOT_KNOWN.has(answer.failure.kind) ? UNKNOWN : refused(answer.failure.kind)
   }
   return input => give(input).catch(() => UNKNOWN)
+}
+
+export type LegFatePorts<P> = Readonly<{
+  caller: LegSessionPorts<P>['caller']
+  fate(): SessionWork<P>['readInputFate'] | undefined
+}>
+
+export function createLegInputFate<P>(ports: LegFatePorts<P>): LegInputFatePort {
+  async function read(input: Parameters<LegInputFatePort>[0]): Promise<LegInputFate> {
+    const caller = await ports.caller(input.tenant, input.login)
+    if (typeof caller === 'string') return 'unknown'
+    const fate = ports.fate()
+    if (fate === undefined) return 'unknown'
+    const { principal, tenant } = caller
+    const session = input.session as SessionId
+    const ids = sourceRequestIdentities({
+      tenant,
+      source: LIVE_LEG_SOURCE.name,
+      request: input.leg.leg,
+      session,
+    })
+    const answer = await fate({ principal, tenant, session, input: ids.input })
+    const neverAccepted = !('ok' in answer) && answer.failure.kind === 'denied'
+    if (!('ok' in answer)) return neverAccepted ? 'gone' : 'unknown'
+    switch (answer.ok.kind) {
+      case 'pending':
+        return 'waiting'
+      case 'taken':
+      case 'answered':
+        return 'taken'
+      default:
+        return 'gone'
+    }
+  }
+  return input => read(input).catch(() => 'unknown' as const)
 }

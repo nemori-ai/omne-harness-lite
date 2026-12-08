@@ -22,7 +22,7 @@ it('the entries give the plugin factory and the contribution factory and nothing
   const cordis = (await import('@omne-harness/live-access/cordis')) as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createLiveAccessPlugin'])
   const root = (await import('@omne-harness/live-access')) as Record<string, unknown>
-  expect(Object.keys(root)).toEqual(['createLiveContribution'])
+  expect(Object.keys(root).sort()).toEqual(['DEVICE_ABSENCE_MS', 'createLiveContribution'])
 })
 
 it('mounts live/v1 with every operation and its observation; going away, it ends the legs it opened as lost', async () => {
@@ -36,6 +36,7 @@ it('mounts live/v1 with every operation and its observation; going away, it ends
         loginOf: () => 'login-1',
       }),
       legs: () => legs,
+      absenceMs: 10_000,
     }),
   )
   const registry = root.get('accessRegistry') as unknown as RecordingRegistry

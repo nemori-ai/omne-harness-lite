@@ -17,6 +17,8 @@
 - `LegChange` · `legs.d.ts`
 - `LegDecision` · `decide.d.ts`
 - `LegEffect` · `decide.d.ts`
+- `LegInputFate` · `values.d.ts`
+- `LegInputFatePort` · `legs.d.ts`
 - `LegOperation` · `decide.d.ts`
 - `LegRef` · `values.d.ts`
 - `LegRefusal` · `values.d.ts`
@@ -25,6 +27,7 @@
 - `LegView` · `values.d.ts`
 - `LiveLegs` · `legs.d.ts`
 - `LoginRef` · `values.d.ts`
+- `NO_LIVE_MODEL` · `values.d.ts`
 - `NotOpenedCause` · `values.d.ts`
 - `Offer` · `values.d.ts`
 - `OfferInput` · `legs.d.ts`
@@ -91,7 +94,7 @@ export declare function forget(book: LegBook, ref: LegRef): LegBook;
 ## 声明文件 `decide.d.ts`
 
 ```ts
-import { type Answer, type CallRef, type Leg, type LegRef, type LegRefusal, type LegView, type LoginRef, type Offer, type RequestId, type UpstreamCause } from './values.ts';
+import { type Answer, type CallRef, type Leg, type LegRef, type LegRefusal, type LegInputFate, type LegView, type LoginRef, type Offer, type RequestId, type UpstreamCause } from './values.ts';
 export type OfferOperation = Readonly<{
     op: 'offer';
     login: LoginRef;
@@ -118,6 +121,7 @@ export type LegOperation = OfferOperation | Readonly<{
     outcome: string;
 }> | Readonly<{
     op: 'expire';
+    fate: LegInputFate;
 }> | Readonly<{
     op: 'session-refused';
     reason: string;
@@ -174,7 +178,7 @@ export * from './values.ts';
 ## 声明文件 `legs.d.ts`
 
 ```ts
-import type { Answer, CallRef, LegRef, LegRefusal, LegView, LoginRef, Offer, RequestId, SessionId, TenantId, UpstreamCause } from './values.ts';
+import type { Answer, CallRef, LegRef, LegInputFate, LegRefusal, LegView, LoginRef, Offer, RequestId, SessionId, TenantId, UpstreamCause } from './values.ts';
 export type Unavailable = Readonly<{
     kind: 'unavailable';
 }>;
@@ -237,6 +241,12 @@ export type SessionInputPort = (input: Readonly<{
 }> | Readonly<{
     kind: 'unknown';
 }>>;
+export type LegInputFatePort = (input: Readonly<{
+    tenant: TenantId;
+    session: SessionId;
+    login: LoginRef;
+    leg: LegRef;
+}>) => Promise<LegInputFate>;
 export interface LiveLegs {
     offer(input: OfferInput): Promise<OfferReply>;
     recognize(input: RecognizeInput): Promise<LegReply | Unavailable>;
@@ -288,9 +298,9 @@ export { createMemoryLegs, type MemoryLegs } from './memory.ts';
 
 ```ts
 import type { LiveLegs, SessionInputPort } from '../legs.ts';
-import { type Leg, type LegRef } from '../values.ts';
+import { type Leg, type LegInputFate, type LegRef } from '../values.ts';
 export type MemoryLegs = LiveLegs & Readonly<{
-    expire(leg: LegRef): void;
+    expire(leg: LegRef, fate?: LegInputFate): void;
     dispose(): void;
     legs(): readonly Leg[];
 }>;
@@ -312,6 +322,7 @@ export type LegRef = Readonly<{
     session: SessionId;
     leg: string;
 }>;
+export declare const NO_LIVE_MODEL = "no-live-model";
 export type LegState = 'ready' | 'taken' | 'connected' | 'ended';
 export type UpstreamCause = 'refused' | 'unreachable' | 'unknown';
 export type NotOpenedCause = Readonly<{
@@ -337,8 +348,10 @@ export type EndReason = Readonly<{
 }> | Readonly<{
     kind: 'runtime-lost';
 }>;
+export type LegInputFate = 'waiting' | 'taken' | 'gone' | 'unknown';
 export type Phase = Readonly<{
     state: 'ready';
+    extended?: true;
 }> | Readonly<{
     state: 'taken';
     call: CallRef;

@@ -9,6 +9,9 @@ export type Answer = string
 
 export type LegRef = Readonly<{ tenant: TenantId; session: SessionId; leg: string }>
 
+/** The reason a session refusal carries when the only thing missing is a live model that can be chosen now. */
+export const NO_LIVE_MODEL = 'no-live-model'
+
 export type LegState = 'ready' | 'taken' | 'connected' | 'ended'
 
 export type UpstreamCause = 'refused' | 'unreachable' | 'unknown'
@@ -24,8 +27,13 @@ export type EndReason =
   | Readonly<{ kind: 'superseded'; by: LegRef }>
   | Readonly<{ kind: 'runtime-lost' }>
 
+/** Where the input that handed a ready leg to its session is: still waiting to be taken, taken by a round, gone
+ * (returned, withdrawn, the session can no longer take it), or not known now. */
+export type LegInputFate = 'waiting' | 'taken' | 'gone' | 'unknown'
+
+/** `extended` on a ready leg: its input was taken at an expiry before, and it was given one more period. */
 export type Phase =
-  | Readonly<{ state: 'ready' }>
+  | Readonly<{ state: 'ready'; extended?: true }>
   | Readonly<{ state: 'taken'; call: CallRef }>
   | Readonly<{ state: 'connected'; call: CallRef; answer: Answer }>
   | Readonly<{ state: 'ended'; reason: EndReason }>

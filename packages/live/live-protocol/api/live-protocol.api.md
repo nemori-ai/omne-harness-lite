@@ -90,7 +90,13 @@ declare const reason: {
                                     };
                                     readonly reason: {
                                         rule: {
-                                            readonly kind: 'text';
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "agent-unsupported",
+                                                "no-model",
+                                                "session-unusable",
+                                                "denied"
+                                            ];
                                         };
                                     };
                                 };
@@ -247,7 +253,13 @@ declare const view: {
                                                         };
                                                         readonly reason: {
                                                             rule: {
-                                                                readonly kind: 'text';
+                                                                readonly kind: 'literal';
+                                                                readonly values: readonly [
+                                                                    "agent-unsupported",
+                                                                    "no-model",
+                                                                    "session-unusable",
+                                                                    "denied"
+                                                                ];
                                                             };
                                                         };
                                                     };
@@ -317,7 +329,7 @@ export declare const liveProtocol: {
                             readonly cause: "refused" | "unknown" | "unreachable";
                         } | {
                             readonly by: "session";
-                            readonly reason: string;
+                            readonly reason: "agent-unsupported" | "denied" | "no-model" | "session-unusable";
                         };
                         readonly kind: "not-opened";
                     } | {
@@ -363,7 +375,7 @@ export declare const liveProtocol: {
                             readonly cause: "refused" | "unknown" | "unreachable";
                         } | {
                             readonly by: "session";
-                            readonly reason: string;
+                            readonly reason: "agent-unsupported" | "denied" | "no-model" | "session-unusable";
                         };
                         readonly kind: "not-opened";
                     } | {
@@ -405,7 +417,7 @@ export declare const liveProtocol: {
                             readonly cause: "refused" | "unknown" | "unreachable";
                         } | {
                             readonly by: "session";
-                            readonly reason: string;
+                            readonly reason: "agent-unsupported" | "denied" | "no-model" | "session-unusable";
                         };
                         readonly kind: "not-opened";
                     } | {
@@ -459,7 +471,7 @@ export declare const liveProtocol: {
                             readonly cause: "refused" | "unknown" | "unreachable";
                         } | {
                             readonly by: "session";
-                            readonly reason: string;
+                            readonly reason: "agent-unsupported" | "denied" | "no-model" | "session-unusable";
                         };
                         readonly kind: "not-opened";
                     } | {

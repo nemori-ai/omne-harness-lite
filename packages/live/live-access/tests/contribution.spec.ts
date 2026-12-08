@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ABSENCE,
   ANOTHER,
   ME,
   OTHER,
@@ -104,15 +105,25 @@ describe('an offer', () => {
     expect(await w.offer(ME, 'third')).toEqual({ outcome: 'conflict', body: { reason: 'in-call' } })
   })
 
-  it('that the session refuses answers the leg ended, with the reason of the session', async () => {
+  it.each([
+    ['not-allowed', 'agent-unsupported'],
+    ['unknown-name', 'agent-unsupported'],
+    ['disabled', 'agent-unsupported'],
+    ['unfit', 'agent-unsupported'],
+    ['no-live-model', 'no-model'],
+    ['archived', 'session-unusable'],
+    ['frozen', 'session-unusable'],
+    ['not-found', 'session-unusable'],
+    ['denied', 'denied'],
+  ])('that the session refuses with %s answers the leg ended, saying %s', async (given, said) => {
     const w = world()
-    w.state.session = async () => ({ kind: 'refused', reason: 'not-allowed' })
+    w.state.session = async () => ({ kind: 'refused', reason: given })
     expect(await w.offer(ME)).toEqual({
       outcome: 'succeeded',
       body: {
         leg: expect.any(String),
         state: 'ended',
-        reason: { kind: 'not-opened', cause: { by: 'session', reason: 'not-allowed' } },
+        reason: { kind: 'not-opened', cause: { by: 'session', reason: said } },
       },
     })
   })
@@ -180,6 +191,54 @@ describe('watching a leg', () => {
   })
 })
 
+describe('a device that does not watch its leg', () => {
+  const left = (leg: string) => ({
+    outcome: 'succeeded',
+    body: { leg, state: 'ended', reason: { kind: 'left' } },
+  })
+  const recognize = (w: ReturnType<typeof world>) =>
+    w.call('recognize', ME, { tenant: TENANT, session: SESSION, request: 'press-1' })
+
+  it('one that never watches: past the absence the server ends the leg as left', async () => {
+    const w = world()
+    const { leg: number } = (await w.offer(ME)).body as { leg: string }
+    await w.advance(ABSENCE - 1)
+    expect(await recognize(w)).toEqual({
+      outcome: 'succeeded',
+      body: { leg: number, state: 'ready' },
+    })
+    await w.advance(1)
+    expect(await recognize(w)).toEqual(left(number))
+  })
+
+  it('one whose watch broke and came back within the absence: the leg stays', async () => {
+    const w = world()
+    const { leg: number } = (await w.offer(ME)).body as { leg: string }
+    const open = { tenant: TENANT, session: SESSION, leg: number }
+    const first = await w.observe(ME, open)
+    await w.advance(ABSENCE * 2)
+    first.abort()
+    await w.advance(ABSENCE - 1)
+    await w.observe(ME, open)
+    await w.advance(ABSENCE * 3)
+    expect(await recognize(w)).toEqual({
+      outcome: 'succeeded',
+      body: { leg: number, state: 'ready' },
+    })
+  })
+
+  it('one whose watch broke for good: past the absence the leg ends as left, though another login watches', async () => {
+    const w = world()
+    const { leg: number } = (await w.offer(ME)).body as { leg: string }
+    const open = { tenant: TENANT, session: SESSION, leg: number }
+    const mine = await w.observe(ME, open)
+    await w.observe(ANOTHER, open)
+    mine.abort()
+    await w.advance(ABSENCE)
+    expect(await recognize(w)).toEqual(left(number))
+  })
+})
+
 describe('the protocol going away', () => {
   it('ends every leg it opened that has not ended as lost, and no other', async () => {
     const w = world()
@@ -188,7 +247,7 @@ describe('the protocol going away', () => {
     expect(open).not.toEqual(left)
     await w.call('leave', ME, { tenant: TENANT, session: SESSION, leg: left })
     const { leg: other } = (await w.offer(ME, 'third')).body as { leg: string }
-    await w.held.loseAll(w.registry)
+    await w.held.loseAll()
     const recognized = await w.call('recognize', ME, {
       tenant: TENANT,
       session: SESSION,

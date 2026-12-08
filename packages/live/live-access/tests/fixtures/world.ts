@@ -20,6 +20,7 @@ export const TENANT = tenantText('acc_00000000000000000000000000')
 export const OTHER = tenantText('acc_00000000000000000000000001')
 export const SESSION = 'a'.repeat(64)
 export const OFFER = 'v=0 offer of the device'
+export const ABSENCE = 10_000
 
 type Operations = LiveProtocol['operations']
 export type Name = keyof Operations
@@ -69,7 +70,27 @@ export function world() {
     asked: [] as string[],
   }
   const registry = new LegRegistry({ sessionInput: input => state.session(input) })
+  const away = new Set<{ due: number; run: () => void }>()
+  const clock = { at: 0 }
+  const timers = {
+    after(ms: number, run: () => void) {
+      const timer = { due: clock.at + ms, run }
+      away.add(timer)
+      return () => void away.delete(timer)
+    },
+  }
+  /** Moves the plugin's clock: every absence that came due runs. */
+  const advance = async (ms: number) => {
+    clock.at += ms
+    for (const timer of [...away].filter(each => each.due <= clock.at)) {
+      away.delete(timer)
+      timer.run()
+    }
+    await new Promise(resolve => setTimeout(resolve, 0))
+  }
   const { contribution, held } = createLiveContribution({
+    absenceMs: ABSENCE,
+    timers,
     principals: {
       async actingFor(login, tenant) {
         state.asked.push(tenant)
@@ -97,5 +118,5 @@ export function world() {
   }
   const offer = (who: Login, request = 'press-1', tenant = TENANT) =>
     call('offer', who, { tenant, session: SESSION, request, offer: OFFER })
-  return { state, registry, contribution, held, call, observe, offer }
+  return { state, registry, contribution, held, call, observe, offer, advance }
 }

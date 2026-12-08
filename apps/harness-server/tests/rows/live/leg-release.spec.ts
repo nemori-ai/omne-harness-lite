@@ -5,8 +5,7 @@
 // hangs up. Then: a definition that does not allow live, a leg nothing takes, a reference no leg has.
 import { identityOperationsKey } from '@omne-harness/identity/cordis'
 import { loginStateCodec } from '@omne-harness/legal-identity'
-import { LEG_EXPIRY_MS } from '@omne-harness/live'
-import { legHandshake } from '@omne-harness/live-adapters'
+import { LEG_INPUT_TEXT, legHandshake, NO_LIVE_MODEL } from '@omne-harness/live-adapters'
 import type { LegChange, LegRef, LegView } from '@omne-harness/live-contract'
 import { liveLegsKey, type LiveLegsService } from '@omne-harness/live-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
@@ -179,11 +178,16 @@ describe('a leg on the release tree (C303)', () => {
   )
 
   it(
-    'gives its offer to the call the loop live opens, the answer to its login only, ends with the call, and the loop goes back',
+    'gives its offer to the call the loop live opens, the answer to its login only, ends with the call, and the loop goes back; the next typed round reads the call input the person never saw',
     { tags: ['slow'], timeout: TIMEOUT },
     async () => {
+      const bodies: string[] = []
+      const recording: GatewayScript = async request => {
+        bodies.push(request.body)
+        return textOnly(request)
+      }
       await withUpstream(
-        { script: textOnly, permission: 'bypass-permissions' },
+        { script: recording, permission: 'bypass-permissions' },
         async (tree, upstream) => {
           const { session, leg, mine, theirs } = await givenLeg(tree)
           const [made] = await within('the made session', upstream.made, seen => seen.length > 0)
@@ -218,6 +222,30 @@ describe('a leg on the release tree (C303)', () => {
             () => selectionOf(tree, session),
             loop => loop === null,
           )
+          const user = (await historyOf(tree, session)).find(entry => entry.kind === 'message.user')
+          if (user === undefined) throw new Error('no user message')
+          const blocks = (user.payload as { message: { blocks: object[] } }).message.blocks
+          expect(blocks).toEqual([
+            expect.objectContaining({
+              text: LEG_INPUT_TEXT,
+              visibility: { toHuman: false, toModel: true },
+            }),
+          ])
+          const before = bodies.length
+          const sent = await tree.cli([
+            'send-input',
+            '--session',
+            session,
+            '--text',
+            'what was that',
+          ])
+          expect(sent.status, sent.stderr).toBe(0)
+          const asked = await within(
+            'the typed round asks the model',
+            () => bodies.slice(before),
+            seen => seen.some(body => body.includes('what was that')),
+          )
+          expect(asked.find(body => body.includes('what was that'))).toContain(LEG_INPUT_TEXT)
         },
       )
     },
@@ -261,7 +289,36 @@ describe('a leg on the release tree (C303)', () => {
   )
 
   it(
-    'ends as expired when no call takes it in time: a run on another loop is in the session, so the leg waits',
+    'ends as not opened because no live model can be chosen when the tenant has none on, apart from a definition that does not allow live',
+    { tags: ['slow'], timeout: TIMEOUT },
+    async () => {
+      const exitCode = await onReleaseTree({ script: textOnly }, async tree => {
+        const tenant = savedTenant(tree.home)
+        const session = await createSession(tree, 'coding')
+        const login = await loginText(tree)
+        const given = await legsOf(tree).offer({
+          tenant,
+          session,
+          login,
+          request: 'r1',
+          offer: OFFER,
+        })
+        const leg = (given as { view: LegView }).view.leg
+        expect(given).toEqual({
+          kind: 'leg',
+          view: {
+            leg,
+            state: 'ended',
+            reason: { kind: 'not-opened', cause: { by: 'session', reason: NO_LIVE_MODEL } },
+          },
+        })
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'waits while a run on another loop holds the session for three periods, then the round of the leg takes it and the call opens',
     { tags: ['slow'], timeout: TIMEOUT },
     async () => {
       const held = Promise.withResolvers<void>()
@@ -272,35 +329,35 @@ describe('a leg on the release tree (C303)', () => {
         return textOnly(request)
       }
       const rowConfig = { live: { expiryMs: 2000 } }
-      await withUpstream({ script, rowConfig }, async (tree, upstream) => {
-        const tenant = savedTenant(tree.home)
-        const session = await tree.startSession('say something')
-        await within(
-          'the run on the default loop',
-          () => asked,
-          count => count === 1,
-        )
-        const login = await loginText(tree)
-        const legs = legsOf(tree)
-        const given = await legs.offer({ tenant, session, login, request: 'r1', offer: OFFER })
-        const leg = (given as { view: LegView }).view.leg
-        expect(given).toEqual({ kind: 'leg', view: { leg, state: 'ready' } })
-        const mine = follow(legs, tenant, login, leg)
-        const ended = await within(
-          'the leg ended',
-          () => lastView(mine),
-          view => view?.state === 'ended',
-          LEG_EXPIRY_MS / 2,
-        )
-        expect(ended).toEqual({ leg, state: 'ended', reason: { kind: 'expired' } })
-        held.resolve()
-        await within(
-          'the round of the leg to end',
-          () => historyOf(tree, session),
-          seen => seen.filter(entry => entry.kind === 'run.terminal').length >= 2,
-        )
-        expect(upstream.made()).toEqual([])
-      })
+      await withUpstream(
+        { script, rowConfig, permission: 'bypass-permissions' },
+        async (tree, upstream) => {
+          const tenant = savedTenant(tree.home)
+          const session = await tree.startSession('say something')
+          await within(
+            'the run on the default loop',
+            () => asked,
+            count => count === 1,
+          )
+          const login = await loginText(tree)
+          const legs = legsOf(tree)
+          const given = await legs.offer({ tenant, session, login, request: 'r1', offer: OFFER })
+          const leg = (given as { view: LegView }).view.leg
+          expect(given).toEqual({ kind: 'leg', view: { leg, state: 'ready' } })
+          const mine = follow(legs, tenant, login, leg)
+          await new Promise(resolve => setTimeout(resolve, 3 * 2000 + 500))
+          expect(lastView(mine)).toEqual({ leg, state: 'ready' })
+          expect(upstream.made()).toEqual([])
+          held.resolve()
+          await within('the made session', upstream.made, seen => seen.length > 0)
+          const connected = await within(
+            'the leg connected',
+            () => lastView(mine),
+            view => view?.state !== 'ready' && view?.state !== 'taken',
+          )
+          expect(connected).toEqual({ leg, state: 'connected' })
+        },
+      )
     },
   )
 

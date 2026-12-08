@@ -1,6 +1,6 @@
 {
   "digests": {
-    "1": "sha256:9ed096eb510ac323609f172c7fab07d94c32b5b5fb593fbc7a19649b19a154ec"
+    "1": "sha256:bdd6d873985df65c48ffdf3d80a1ba3accaedb4858afd96d689f793dd6683b7e"
   },
   "major": 1,
   "name": "live",
@@ -115,7 +115,13 @@
                                               },
                                               "reason": {
                                                 "rule": {
-                                                  "kind": "text"
+                                                  "kind": "literal",
+                                                  "values": [
+                                                    "agent-unsupported",
+                                                    "no-model",
+                                                    "session-unusable",
+                                                    "denied"
+                                                  ]
                                                 }
                                               }
                                             },
@@ -358,7 +364,13 @@
                                       },
                                       "reason": {
                                         "rule": {
-                                          "kind": "text"
+                                          "kind": "literal",
+                                          "values": [
+                                            "agent-unsupported",
+                                            "no-model",
+                                            "session-unusable",
+                                            "denied"
+                                          ]
                                         }
                                       }
                                     },
@@ -572,7 +584,13 @@
                                       },
                                       "reason": {
                                         "rule": {
-                                          "kind": "text"
+                                          "kind": "literal",
+                                          "values": [
+                                            "agent-unsupported",
+                                            "no-model",
+                                            "session-unusable",
+                                            "denied"
+                                          ]
                                         }
                                       }
                                     },
@@ -770,7 +788,13 @@
                                       },
                                       "reason": {
                                         "rule": {
-                                          "kind": "text"
+                                          "kind": "literal",
+                                          "values": [
+                                            "agent-unsupported",
+                                            "no-model",
+                                            "session-unusable",
+                                            "denied"
+                                          ]
                                         }
                                       }
                                     },

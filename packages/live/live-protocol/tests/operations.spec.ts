@@ -12,7 +12,10 @@ const ENDS = [
   { kind: 'not-opened', cause: { by: 'upstream', cause: 'refused' } },
   { kind: 'not-opened', cause: { by: 'upstream', cause: 'unreachable' } },
   { kind: 'not-opened', cause: { by: 'upstream', cause: 'unknown' } },
-  { kind: 'not-opened', cause: { by: 'session', reason: 'not-allowed' } },
+  { kind: 'not-opened', cause: { by: 'session', reason: 'agent-unsupported' } },
+  { kind: 'not-opened', cause: { by: 'session', reason: 'no-model' } },
+  { kind: 'not-opened', cause: { by: 'session', reason: 'session-unusable' } },
+  { kind: 'not-opened', cause: { by: 'session', reason: 'denied' } },
   { kind: 'call-closed', outcome: 'completed' },
   { kind: 'superseded', by: 'bmV3LWxlZw' },
 ]
@@ -83,6 +86,10 @@ describe('live/v1', () => {
       expectRoundTrip(operations.offer.outcomes.conflict, { reason })
     expect(readSample(operations.offer.outcomes.conflict, { reason: 'not-ready' }).ok).toBe(false)
     expect(readSample(operations.offer.outcomes.succeeded, { leg, state: 'ended' }).ok).toBe(false)
+    const free = { kind: 'not-opened', cause: { by: 'session', reason: 'not-allowed' } }
+    expect(
+      readSample(operations.offer.outcomes.succeeded, { leg, state: 'ended', reason: free }).ok,
+    ).toBe(false)
   })
 
   it('asks after the same request, and leaves a leg by its number', () => {

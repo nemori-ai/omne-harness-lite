@@ -17,12 +17,19 @@ import type {
   TakeReply,
   Unavailable,
 } from '../legs.ts'
-import { viewOf, type Leg, type LegRef, type LoginRef, type TenantId } from '../values.ts'
+import {
+  viewOf,
+  type Leg,
+  type LegInputFate,
+  type LegRef,
+  type LoginRef,
+  type TenantId,
+} from '../values.ts'
 
 /** A registry that answers by the contract, with no timers: the test says when a leg expires and when the whole of it is lost. */
 export type MemoryLegs = LiveLegs &
   Readonly<{
-    expire(leg: LegRef): void
+    expire(leg: LegRef, fate?: LegInputFate): void
     dispose(): void
     legs(): readonly Leg[]
   }>
@@ -138,9 +145,9 @@ export function createMemoryLegs(sessionInput: SessionInputPort): MemoryLegs {
     async closed(input) {
       return done(handshake(input, { op: 'call-closed', call: input.call, outcome: input.outcome }))
     },
-    expire(ref) {
+    expire(ref, fate = 'gone') {
       const leg = book.legs.get(ref.leg)
-      if (leg !== undefined) void apply(decide(leg, { op: 'expire' }))
+      if (leg !== undefined) void apply(decide(leg, { op: 'expire', fate }))
     },
     dispose() {
       for (const leg of book.legs.values()) void apply(decide(leg, { op: 'runtime-lost' }))

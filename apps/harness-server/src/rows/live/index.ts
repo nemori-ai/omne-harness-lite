@@ -2,7 +2,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Principal } from '@omne-harness/access-cordis-contract'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { ENDED_LEG_RETENTION_MS, LEG_EXPIRY_MS, LegRegistry } from '@omne-harness/live'
-import { createLegSessionInput, type LegSessionPorts } from '@omne-harness/live-adapters'
+import { loopLackText } from '@omne-harness/agent-contract'
+import {
+  createLegInputFate,
+  createLegSessionInput,
+  NO_LIVE_MODEL,
+  type LegSessionPorts,
+} from '@omne-harness/live-adapters'
 import {
   LiveHandshakeProvider,
   LiveLegsProvider,
@@ -16,8 +22,12 @@ import { defineRow } from '../../row.ts'
 import { accessIdentityOfCall } from '../server-entry/identity.ts'
 import { principalFacts } from '../session-access/index.ts'
 import { loopSelections, loopTargets } from '../session-access/loops.ts'
+import { inputFateRead } from '../session-input-sources/port.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
+
+/** How the check of a loop says no live model can be chosen now: the same text it writes, so the two cannot drift. */
+const NO_LIVE_MODEL_TEXT = loopLackText({ what: 'model-kind', kind: 'live' })
 
 /** The policy of the legs: how long a ready leg waits for a call (`expiryMs`), how long an ended one is kept (`endedRetentionMs`). */
 export const liveConfig = z.strictObject({
@@ -43,7 +53,12 @@ function legSessionPorts(ctx: Context): LegSessionPorts<Principal> {
       if (read.kind === 'read') return read.definition
       return read.kind === 'refused' ? { failure: read.failure } : 'unavailable'
     },
-    loop: input => targets.check(input),
+    async loop(input) {
+      const check = await targets.check(input)
+      if (check.kind !== 'refused' || check.reason !== 'unfit') return check
+      const lacks = (check.detail ?? '').split('; ')
+      return lacks.includes(NO_LIVE_MODEL_TEXT) ? { kind: 'refused', reason: NO_LIVE_MODEL } : check
+    },
     accept() {
       const work = (intake.get(sessionKey, false) as SessionService | undefined)?.work
       return work && (request => work.accept(request))
@@ -66,8 +81,10 @@ export const liveRow = defineRow({
   Config: liveConfig,
   async body(ctx, raw) {
     const policy = liveConfig.parse(raw)
+    const ports = legSessionPorts(ctx)
     const legs = new LegRegistry({
-      sessionInput: createLegSessionInput(legSessionPorts(ctx)),
+      sessionInput: createLegSessionInput(ports),
+      inputFate: createLegInputFate({ caller: ports.caller, fate: inputFateRead(ctx) }),
       policy,
     })
     ctx.effect(() => () => legs.dispose())

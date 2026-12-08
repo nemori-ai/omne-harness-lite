@@ -7,6 +7,8 @@ import type { LiveFaces, LivePrincipals } from './ports.ts'
 export type LiveAccessPluginInput = Readonly<{
   principals: (ctx: Context) => LivePrincipals
   legs: (ctx: Context) => LiveFaces | undefined
+  /** How long a device may not watch its leg before the server ends it as left. */
+  absenceMs: number
 }>
 
 const LIVE_ACCESS_PLUGIN = 'live-access'
@@ -21,6 +23,7 @@ export function createLiveAccessPlugin(input: LiveAccessPluginInput): Plugin.Obj
       const { contribution, held } = createLiveContribution({
         principals: input.principals(ctx),
         legs,
+        absenceMs: input.absenceMs,
       })
       ctx.plugin(
         defineAccessPlugin({
@@ -29,7 +32,7 @@ export function createLiveAccessPlugin(input: LiveAccessPluginInput): Plugin.Obj
           handlers: () => contribution,
         }),
       )
-      ctx.effect(() => () => void held.loseAll(legs()), 'live-access.lose-held')
+      ctx.effect(() => () => void held.loseAll(), 'live-access.lose-held')
     },
   }
 }

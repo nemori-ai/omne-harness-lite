@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
-import type { LiveFaces, LivePrincipals } from '@omne-harness/live-access'
+import { DEVICE_ABSENCE_MS, type LiveFaces, type LivePrincipals } from '@omne-harness/live-access'
 import { createLiveAccessPlugin } from '@omne-harness/live-access/cordis'
 import { liveLegsKey } from '@omne-harness/live-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
@@ -23,6 +23,7 @@ function principalsOf(ctx: Context): LivePrincipals {
 const plugin = createLiveAccessPlugin({
   principals: principalsOf,
   legs: ctx => ctx.get(liveLegsKey) as LiveFaces | undefined,
+  absenceMs: DEVICE_ABSENCE_MS,
 })
 
 export const liveAccessRow = defineRow({

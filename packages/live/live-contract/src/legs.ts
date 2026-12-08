@@ -2,6 +2,7 @@ import type {
   Answer,
   CallRef,
   LegRef,
+  LegInputFate,
   LegRefusal,
   LegView,
   LoginRef,
@@ -48,6 +49,11 @@ export type SessionInputPort = (
   | Readonly<{ kind: 'refused'; reason: string }>
   | Readonly<{ kind: 'unknown' }>
 >
+
+/** Where the input that handed this leg to its session is now; asked when a ready leg's period runs out. */
+export type LegInputFatePort = (
+  input: Readonly<{ tenant: TenantId; session: SessionId; login: LoginRef; leg: LegRef }>,
+) => Promise<LegInputFate>
 
 export interface LiveLegs {
   offer(input: OfferInput): Promise<OfferReply>

@@ -7,6 +7,7 @@ import {
 } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
 import {
+  createLegInputFate,
   createLegSessionInput,
   LEG_INPUT_TEXT,
   LIVE_LEG_SOURCE,
@@ -87,7 +88,8 @@ describe('the input a leg gives the session', () => {
     expect([
       message.role,
       message.blocks.map(block => ('text' in block ? block.text : null)),
-    ]).toEqual(['user', [LEG_INPUT_TEXT]])
+      message.blocks.map(block => block.visibility),
+    ]).toEqual(['user', [LEG_INPUT_TEXT], [{ toHuman: false, toModel: true }]])
     expect(await stateOf(legs)).toEqual({ leg, state: 'ready' })
   })
 
@@ -157,5 +159,60 @@ describe('the input a leg gives the session', () => {
       { kind: 'refused', reason: 'not-found' },
       { kind: 'unknown' },
     ])
+  })
+})
+
+describe('where the input of a leg is', () => {
+  const leg = { tenant: textOf(T1), session: 'ses_1', leg: 'leg-1' }
+  const asking = { tenant: leg.tenant, session: leg.session, login: 'login-erin', leg }
+  type Fate = Awaited<ReturnType<SessionWork<string>['readInputFate']>>
+  const fateOf = (
+    answer: Fate | Error,
+    caller: LegSessionPorts<string>['caller'] = async () => ERIN,
+  ) => {
+    const asked: unknown[] = []
+    const port = createLegInputFate<string>({
+      caller,
+      fate: () => async input => {
+        asked.push(input)
+        if (answer instanceof Error) throw answer
+        return answer
+      },
+    })
+    return { port, asked }
+  }
+
+  it('asks Session for the input the leg gave, as the member that gave it', async () => {
+    const { port, asked } = fateOf({ ok: { kind: 'pending', returnedFrom: null } })
+    expect(await port(asking)).toEqual('waiting')
+    const ids = sourceRequestIdentities({
+      tenant: T1,
+      source: LIVE_LEG_SOURCE.name,
+      request: 'leg-1',
+      session: 'ses_1' as SessionId,
+    })
+    expect(asked).toEqual([{ principal: 'p-erin', tenant: T1, session: 'ses_1', input: ids.input }])
+  })
+
+  it.each([
+    [{ ok: { kind: 'taken', run: 'r1' } }, 'taken'],
+    [{ ok: { kind: 'answered', run: 'r1', terminal: 'completed' } }, 'taken'],
+    [{ ok: { kind: 'settled', by: 'cancelled', run: null } }, 'gone'],
+    [{ ok: { kind: 'refused', reason: 'returned' } }, 'gone'],
+    [{ failure: { kind: 'denied' } }, 'gone'],
+    [{ failure: { kind: 'unavailable' } }, 'unknown'],
+    [new Error('down'), 'unknown'],
+  ] as const)('%o is %s', async (answer, expected) => {
+    expect(await fateOf(answer as never).port(asking)).toEqual(expected)
+  })
+
+  it('is not known while the login is not read or Session is not there', async () => {
+    expect(
+      await fateOf({ ok: { kind: 'pending', returnedFrom: null } }, async () => 'unavailable').port(
+        asking,
+      ),
+    ).toEqual('unknown')
+    const absent = createLegInputFate<string>({ caller: async () => ERIN, fate: () => undefined })
+    expect(await absent(asking)).toEqual('unknown')
   })
 })

@@ -14,7 +14,10 @@ const cause = {
   kind: 'one-of',
   rules: [
     object({ by: is('upstream'), cause: { rule: literal('refused', 'unreachable', 'unknown') } }),
-    object({ by: is('session'), reason: { rule: text } }),
+    object({
+      by: is('session'),
+      reason: { rule: literal('agent-unsupported', 'no-model', 'session-unusable', 'denied') },
+    }),
   ],
 } as const
 const reason = {

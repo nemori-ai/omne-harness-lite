@@ -27,7 +27,7 @@ const OPS = {
   answer: { op: 'answer', call: 'c1', answer: 'a1' },
   'not-opened': { op: 'not-opened', call: 'c1', cause: 'unreachable' },
   'call-closed': { op: 'call-closed', call: 'c1', outcome: 'completed' },
-  expire: { op: 'expire' },
+  expire: { op: 'expire', fate: 'gone' },
 } as const satisfies Record<string, LegOperation>
 type Column = keyof typeof OPS
 
@@ -222,3 +222,22 @@ describe('the two operations outside the seven', () => {
 function STATES_BY(operation: LegOperation): LegDecision[] {
   return [READY, TAKEN, CONNECTED, ENDED].map(leg => decide(leg, operation))
 }
+
+describe('a ready leg whose period ran out, by where its input is', () => {
+  const rearm: LegEffect = { effect: 'arm-expiry', leg: REF }
+  const extended: Leg = { ...READY, phase: { state: 'ready', extended: true } }
+  it.each([
+    ['waiting', READY, { kind: 'execute', legs: [READY], effects: [rearm] }],
+    ['waiting', extended, { kind: 'execute', legs: [extended], effects: [rearm] }],
+    ['taken', READY, { kind: 'execute', legs: [extended], effects: [rearm] }],
+    ['taken', extended, endAs(extended, { kind: 'expired' }, false)],
+    ['gone', READY, endAs(READY, { kind: 'expired' }, false)],
+    ['unknown', READY, endAs(READY, { kind: 'expired' }, false)],
+  ] as const)('%s, from %o', (fate, leg, answer) => {
+    expect(decide(leg, { op: 'expire', fate })).toEqual(answer)
+  })
+  it('an extended leg still looks ready to the device', () => {
+    const view = decide(extended, { op: 'leave' })
+    expect(view.kind).toEqual('execute')
+  })
+})

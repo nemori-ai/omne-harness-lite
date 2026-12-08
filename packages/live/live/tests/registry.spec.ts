@@ -1,4 +1,11 @@
-import type { LegChange, LegRef, OfferInput, SessionInputPort } from '@omne-harness/live-contract'
+import type {
+  LegChange,
+  LegInputFate,
+  LegInputFatePort,
+  LegRef,
+  OfferInput,
+  SessionInputPort,
+} from '@omne-harness/live-contract'
 import { legsConformance } from '@omne-harness/live-contract/testing'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_LEG_POLICY, LEG_EXPIRY_MS, LegRegistry, type LegTimers } from '../src/index.ts'
@@ -21,12 +28,14 @@ function manualTimers(): LegTimers & Readonly<{ advance(ms: number): void; pendi
   }
 }
 
+const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+
 const accept: SessionInputPort = async () => ({ kind: 'accepted' })
 const asked: OfferInput = { tenant: 't', session: 's', login: 'me', request: 'r1', offer: 'o1' }
 
-function world(sessionInput: SessionInputPort = accept) {
+function world(sessionInput: SessionInputPort = accept, inputFate?: LegInputFatePort) {
   const timers = manualTimers()
-  const legs = new LegRegistry({ sessionInput, timers })
+  const legs = new LegRegistry({ sessionInput, timers, ...(inputFate ? { inputFate } : {}) })
   return { legs, timers }
 }
 
@@ -93,13 +102,71 @@ describe('the answer', () => {
 })
 
 describe('the expiry', () => {
+  it('waits while the input of the leg waits for a round: three periods of another round, then the leg is taken', async () => {
+    const fates: LegInputFate[] = ['waiting', 'waiting', 'waiting']
+    const asks: unknown[] = []
+    const { legs, timers } = world(
+      accept,
+      async input => (asks.push(input), fates.shift() ?? 'taken'),
+    )
+    const leg = await open(legs)
+    for (let period = 0; period < 3; period++) {
+      timers.advance(LEG_EXPIRY_MS)
+      await settle()
+    }
+    expect(await legs.recognize(asked)).toEqual({ kind: 'leg', view: { leg, state: 'ready' } })
+    expect(asks).toEqual([1, 2, 3].map(() => ({ tenant: 't', session: 's', login: 'me', leg })))
+    expect(await legs.take(call(leg))).toEqual({ kind: 'offer', offer: 'o1' })
+    expect(timers.pending()).toBe(0)
+  })
+
+  it('gives a taken input one more period for its call; then, with no call, the leg expires', async () => {
+    const { legs, timers } = world(accept, async () => 'taken')
+    const leg = await open(legs)
+    timers.advance(LEG_EXPIRY_MS)
+    await settle()
+    expect(await legs.recognize(asked)).toEqual({ kind: 'leg', view: { leg, state: 'ready' } })
+    timers.advance(LEG_EXPIRY_MS)
+    await settle()
+    expect(await legs.recognize(asked)).toEqual({
+      kind: 'leg',
+      view: { leg, state: 'ended', reason: { kind: 'expired' } },
+    })
+  })
+
+  it.each(['gone', 'unknown'] as const)(
+    'expires a leg whose input is %s (returned, withdrawn, or not known)',
+    async fate => {
+      const { legs, timers } = world(accept, async () => fate)
+      const leg = await open(legs)
+      timers.advance(LEG_EXPIRY_MS)
+      await settle()
+      expect(await legs.recognize(asked)).toEqual({
+        kind: 'leg',
+        view: { leg, state: 'ended', reason: { kind: 'expired' } },
+      })
+    },
+  )
+
+  it('expires when asking where the input is throws', async () => {
+    const { legs, timers } = world(accept, async () => {
+      throw new Error('session is down')
+    })
+    const leg = await open(legs)
+    timers.advance(LEG_EXPIRY_MS)
+    await settle()
+    expect(await legs.recognize(asked)).toMatchObject({ view: { leg, state: 'ended' } })
+  })
+
   it('ends a ready leg as expired once the period has passed', async () => {
     const { legs, timers } = world()
     const leg = await open(legs)
     const seen = watch(legs, leg, 'me')
     timers.advance(LEG_EXPIRY_MS - 1)
+    await settle()
     expect(seen).toEqual([{ kind: 'changed', view: { leg, state: 'ready' } }])
     timers.advance(1)
+    await settle()
     expect(seen.at(-1)).toEqual({
       kind: 'changed',
       view: { leg, state: 'ended', reason: { kind: 'expired' } },
@@ -114,6 +181,7 @@ describe('the expiry', () => {
     await legs.take(call(leg))
     expect(timers.pending()).toBe(0)
     timers.advance(LEG_EXPIRY_MS * 3)
+    await settle()
     expect(await legs.recognize(asked)).toEqual({ kind: 'leg', view: { leg, state: 'taken' } })
   })
 
@@ -126,11 +194,13 @@ describe('the expiry', () => {
     })
     const leg = await open(legs)
     timers.advance(5)
+    await settle()
     expect(await legs.leave({ tenant: 't', leg })).toEqual({
       kind: 'leg',
       view: { leg, state: 'ended', reason: { kind: 'expired' } },
     })
     timers.advance(100)
+    await settle()
     expect(await legs.leave({ tenant: 't', leg })).toEqual({ kind: 'unavailable' })
   })
 })

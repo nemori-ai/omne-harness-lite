@@ -6,13 +6,23 @@ import type {
   LoginIdentity,
 } from '@omne-harness/access-cordis-contract'
 import { tenantCodec, type TenantId as LegalTenantId } from '@omne-harness/legal-identity'
-import type { LegChange, LegRef, LegView } from '@omne-harness/live-contract'
-import type { LegViewBody, LiveProtocol } from '@omne-harness/live-protocol'
+import {
+  NO_LIVE_MODEL,
+  type EndReason,
+  type LegChange,
+  type LegRef,
+  type LegView,
+} from '@omne-harness/live-contract'
+import type { LegEndBody, LegViewBody, LiveProtocol } from '@omne-harness/live-protocol'
+import { DEVICE_ABSENCE_MS, HeldLegs, SYSTEM_ABSENCE_TIMERS, type AbsenceTimers } from './held.ts'
 import type { LiveFaces, LivePrincipals } from './ports.ts'
 
 export type LiveContributionInput = Readonly<{
   principals: LivePrincipals
   legs: () => LiveFaces | undefined
+  /** How long the offering login may not watch its leg before it ends as left; `DEVICE_ABSENCE_MS` when absent. */
+  absenceMs?: number
+  timers?: AbsenceTimers
 }>
 
 type Handlers = AccessContribution<LiveProtocol>['operations']
@@ -31,15 +41,33 @@ function tenantText(tenant: LegalTenantId): string {
   return encoded.value
 }
 
+type SessionReason = Extract<
+  Extract<LegEndBody, { kind: 'not-opened' }>['cause'],
+  { by: 'session' }
+>['reason']
+const AGENT_UNSUPPORTED = new Set(['not-allowed', 'unknown-name', 'disabled', 'unfit'])
+
+/** What the device is told of a refusal of the session: the agent takes no calls, no live model can be chosen, the
+ * login may not, or the session cannot take it now (archived, frozen, any other kind). */
+export function sessionReason(reason: string): SessionReason {
+  if (AGENT_UNSUPPORTED.has(reason)) return 'agent-unsupported'
+  if (reason === NO_LIVE_MODEL) return 'no-model'
+  return reason === 'denied' ? 'denied' : 'session-unusable'
+}
+
+function endBody(reason: EndReason): LegEndBody {
+  if (reason.kind === 'superseded') return { kind: 'superseded', by: reason.by.leg }
+  if (reason.kind !== 'not-opened' || reason.cause.by !== 'session') return reason as LegEndBody
+  return {
+    kind: 'not-opened',
+    cause: { by: 'session', reason: sessionReason(reason.cause.reason) },
+  }
+}
+
 export function viewBody(view: LegView): LegViewBody {
   const leg = view.leg.leg
   if (view.state !== 'ended') return { leg, state: view.state }
-  const { reason } = view
-  return {
-    leg,
-    state: 'ended',
-    reason: reason.kind === 'superseded' ? { kind: 'superseded', by: reason.by.leg } : reason,
-  }
+  return { leg, state: 'ended', reason: endBody(view.reason) }
 }
 
 type Ready = Readonly<{ outcome: null; legs: LiveFaces; tenant: string; login: string }>
@@ -61,24 +89,6 @@ async function prepare(
     return { outcome: null, legs, tenant: text, login: loginText }
   } catch {
     return UNAVAILABLE
-  }
-}
-
-/** The legs this plugin opened that have not been seen to end: the protocol going away ends them as lost. */
-export class HeldLegs {
-  readonly #held = new Map<string, LegRef>()
-
-  hold(view: LegView): void {
-    if (view.state === 'ended') this.#held.delete(view.leg.leg)
-    else this.#held.set(view.leg.leg, view.leg)
-  }
-
-  /** Ends every leg held as lost, on the legs there now; with no legs there they are already gone. */
-  async loseAll(legs: LiveFaces | undefined): Promise<void> {
-    const held = [...this.#held.values()]
-    this.#held.clear()
-    if (legs === undefined) return
-    await Promise.all(held.map(leg => legs.lose({ tenant: leg.tenant, leg }).catch(() => null)))
   }
 }
 
@@ -107,9 +117,14 @@ function legObservation(input: LiveContributionInput, held: HeldLegs): FrameSour
       return UNAVAILABLE
     }
     if (subscribed.kind !== 'subscribed') return { outcome: 'invalid' }
-    const { stop } = subscribed
+    const release = held.watch(ref, ready.login)
+    const stop = () => {
+      subscribed.stop()
+      release()
+    }
     const { signal } = context
     signal.addEventListener('abort', rouse)
+    signal.addEventListener('abort', release, { once: true })
 
     async function* frames(): AsyncGenerator<FrameOf<LegObservation>, EndOf<LegObservation>> {
       try {
@@ -126,7 +141,7 @@ function legObservation(input: LiveContributionInput, held: HeldLegs): FrameSour
             yield { kind: 'answer', answer: change.answer }
             continue
           }
-          held.hold(change.view)
+          if (change.view.state === 'ended') held.ended(change.view.leg)
           yield { kind: 'changed', view: viewBody(change.view) }
           if (change.view.state === 'ended') return 'ended'
         }
@@ -144,7 +159,11 @@ export function createLiveContribution(input: LiveContributionInput): Readonly<{
   contribution: Omit<AccessContribution<LiveProtocol>, 'protocol'>
   held: HeldLegs
 }> {
-  const held = new HeldLegs()
+  const held = new HeldLegs(
+    input.legs,
+    input.absenceMs ?? DEVICE_ABSENCE_MS,
+    input.timers ?? SYSTEM_ABSENCE_TIMERS,
+  )
   const operations: Handlers = {
     async offer(call, body) {
       const ready = await prepare(input, call.principal, body.tenant)
@@ -154,7 +173,7 @@ export function createLiveContribution(input: LiveContributionInput): Readonly<{
       try {
         const reply = await legs.offer({ tenant, session, login, request, offer })
         if (reply.kind === 'leg') {
-          held.hold(reply.view)
+          held.hold(reply.view, login)
           return { outcome: 'succeeded', body: viewBody(reply.view) }
         }
         if (reply.kind === 'refused' && (CONFLICTS as readonly string[]).includes(reply.reason))
@@ -192,7 +211,7 @@ export function createLiveContribution(input: LiveContributionInput): Readonly<{
           leg: { tenant, session: body.session, leg: body.leg },
         })
         if (reply.kind !== 'leg') return NOT_FOUND
-        held.hold(reply.view)
+        if (reply.view.state === 'ended') held.ended(reply.view.leg)
         return { outcome: 'succeeded', body: viewBody(reply.view) }
       } catch {
         return UNKNOWN

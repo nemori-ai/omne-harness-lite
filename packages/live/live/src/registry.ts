@@ -17,6 +17,8 @@ import {
   type LegChange,
   type LegDecision,
   type LegEffect,
+  type LegInputFate,
+  type LegInputFatePort,
   type LegOperation,
   type LegRef,
   type LegReply,
@@ -40,6 +42,8 @@ export const DEFAULT_LEG_POLICY: LegPolicy = {
   endedRetentionMs: ENDED_LEG_RETENTION_MS,
 }
 
+const GONE: LegInputFatePort = async () => 'gone'
+
 export type LegPolicy = Readonly<{ expiryMs: number; endedRetentionMs: number }>
 export type LegTimers = Readonly<{ after(ms: number, run: () => void): () => void }>
 
@@ -53,6 +57,8 @@ export const SYSTEM_TIMERS: LegTimers = {
 
 export type LegRegistryOptions = Readonly<{
   sessionInput: SessionInputPort
+  /** Asked when a ready leg's period runs out; without it every such leg expires. */
+  inputFate?: LegInputFatePort
   timers?: LegTimers
   policy?: LegPolicy
 }>
@@ -64,6 +70,7 @@ const UNAVAILABLE: Unavailable = { kind: 'unavailable' }
 
 export class LegRegistry implements LiveLegs {
   readonly #sessionInput: SessionInputPort
+  readonly #inputFate: LegInputFatePort
   readonly #timers: LegTimers
   readonly #policy: LegPolicy
   #book: LegBook = EMPTY_BOOK
@@ -74,6 +81,7 @@ export class LegRegistry implements LiveLegs {
 
   constructor(options: LegRegistryOptions) {
     this.#sessionInput = options.sessionInput
+    this.#inputFate = options.inputFate ?? GONE
     this.#timers = options.timers ?? SYSTEM_TIMERS
     this.#policy = options.policy ?? DEFAULT_LEG_POLICY
   }
@@ -209,8 +217,7 @@ export class LegRegistry implements LiveLegs {
         const { leg } = effect
         const cancel = this.#timers.after(this.#policy.expiryMs, () => {
           this.#expiries.delete(leg.leg)
-          const now = this.#book.legs.get(leg.leg)
-          if (now !== undefined) void this.#apply(decide(now, { op: 'expire' }))
+          void this.#expire(leg)
         })
         this.#expiries.set(leg.leg, cancel)
         return undefined
@@ -231,6 +238,21 @@ export class LegRegistry implements LiveLegs {
       case 'deliver-input':
         return this.#deliver(effect.leg, effect.login)
     }
+  }
+
+  async #expire(ref: LegRef): Promise<void> {
+    const asked = this.#book.legs.get(ref.leg)
+    if (asked === undefined || asked.phase.state !== 'ready') return
+    const { tenant, session } = ref
+    const fate: LegInputFate = await this.#inputFate({
+      tenant,
+      session,
+      login: asked.login,
+      leg: ref,
+    }).catch(() => 'unknown' as const)
+    const now = this.#book.legs.get(ref.leg)
+    if (now === undefined || this.#disposed || this.#expiries.has(ref.leg)) return
+    await this.#apply(decide(now, { op: 'expire', fate }))
   }
 
   async #deliver(leg: LegRef, login: LoginRef): Promise<void> {
