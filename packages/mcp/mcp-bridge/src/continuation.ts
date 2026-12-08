@@ -18,7 +18,7 @@ export type Kept = Readonly<{
   requestState?: string
   requests: readonly FormRequest[]
   round: number
-  on: 'person' | 'task'
+  on: 'person' | 'task' | 'connect'
   task?: KeptTask
 }>
 
@@ -98,7 +98,7 @@ export function decodeKept(bytes: Uint8Array): Kept | undefined {
   const task = taskOf(saved['task'])
   if (
     task === 'unread' ||
-    (on !== 'person' && on !== 'task') ||
+    (on !== 'person' && on !== 'task' && on !== 'connect') ||
     (on === 'task' && task === undefined)
   )
     return undefined

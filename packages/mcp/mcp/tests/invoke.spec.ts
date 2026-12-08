@@ -418,6 +418,19 @@ describe('the send order: each step refuses with the place given back', () => {
     expect(c.p.requests('tools/call')).toHaveLength(0)
   })
 
+  it.each(['credential-rejected', 'authorization-required', 'credential-unavailable'] as const)(
+    'step 5: an action marked unavailable because the last connection lost its sign-in (%s) is still sent; the connection decides',
+    async reason => {
+      const c = arrange()
+      const known = await published(c)
+      const stored = await c.p.store.read(anonymousKey)
+      if (!('ok' in stored) || stored.ok === 'absent') throw new Error('nothing stored')
+      await c.p.store.write(anonymousKey, markUnavailable(stored.ok, reason), stored.ok.revision)
+      expect(await c.invoker.invoke(alice, request(known))).toMatchObject({ kind: 'sent' })
+      expect(c.p.requests('tools/call')).toHaveLength(1)
+    },
+  )
+
   it('step 5: an expected definition that is not the current one is definition-changed', async () => {
     const c = arrange()
     await published(c)

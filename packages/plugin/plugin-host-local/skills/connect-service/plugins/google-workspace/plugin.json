@@ -1,0 +1,184 @@
+{
+  "schema": 1,
+  "name": "google-workspace",
+  "summary": "Google 全家桶：Gmail、Drive、Docs、Sheets、Slides、Calendar、Tasks、联系人与 Chat，经 Google 官方的 MCP 服务接入。",
+  "server": {
+    "members": [
+      {
+        "point": "mcp.endpoints",
+        "key": "gmail",
+        "title": "Gmail",
+        "data": {
+          "name": "gmail",
+          "transport": "streamable-http",
+          "auth": "oauth",
+          "scopes": [
+            "https://www.googleapis.com/auth/gmail.readonly",
+            "https://www.googleapis.com/auth/gmail.compose",
+            "https://www.googleapis.com/auth/gmail.modify"
+          ],
+          "defaults": {
+            "target": "https://gmailmcp.googleapis.com/mcp/v1"
+          }
+        }
+      },
+      {
+        "point": "mcp.endpoints",
+        "key": "google-drive",
+        "title": "Google Drive",
+        "data": {
+          "name": "google-drive",
+          "transport": "streamable-http",
+          "auth": "oauth",
+          "scopes": [
+            "https://www.googleapis.com/auth/drive.readonly",
+            "https://www.googleapis.com/auth/drive.file"
+          ],
+          "defaults": {
+            "target": "https://drivemcp.googleapis.com/mcp/v1"
+          }
+        }
+      },
+      {
+        "point": "mcp.endpoints",
+        "key": "google-docs",
+        "title": "Google Docs",
+        "data": {
+          "name": "google-docs",
+          "transport": "streamable-http",
+          "auth": "oauth",
+          "scopes": [
+            "https://www.googleapis.com/auth/drive.readonly",
+            "https://www.googleapis.com/auth/drive.file",
+            "https://www.googleapis.com/auth/documents.readonly",
+            "https://www.googleapis.com/auth/documents"
+          ],
+          "defaults": {
+            "target": "https://docsmcp.googleapis.com/mcp/v1"
+          }
+        }
+      },
+      {
+        "point": "mcp.endpoints",
+        "key": "google-sheets",
+        "title": "Google Sheets",
+        "data": {
+          "name": "google-sheets",
+          "transport": "streamable-http",
+          "auth": "oauth",
+          "scopes": [
+            "https://www.googleapis.com/auth/drive.readonly",
+            "https://www.googleapis.com/auth/drive.file",
+            "https://www.googleapis.com/auth/spreadsheets.readonly",
+            "https://www.googleapis.com/auth/spreadsheets"
+          ],
+          "defaults": {
+            "target": "https://sheetsmcp.googleapis.com/mcp/v1"
+          }
+        }
+      },
+      {
+        "point": "mcp.endpoints",
+        "key": "google-slides",
+        "title": "Google Slides",
+        "data": {
+          "name": "google-slides",
+          "transport": "streamable-http",
+          "auth": "oauth",
+          "scopes": [
+            "https://www.googleapis.com/auth/drive.readonly",
+            "https://www.googleapis.com/auth/drive.file",
+            "https://www.googleapis.com/auth/presentations.readonly",
+            "https://www.googleapis.com/auth/presentations"
+          ],
+          "defaults": {
+            "target": "https://slidesmcp.googleapis.com/mcp/v1"
+          }
+        }
+      },
+      {
+        "point": "mcp.endpoints",
+        "key": "google-calendar",
+        "title": "Google Calendar",
+        "data": {
+          "name": "google-calendar",
+          "transport": "streamable-http",
+          "auth": "oauth",
+          "scopes": [
+            "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+            "https://www.googleapis.com/auth/calendar.events.freebusy",
+            "https://www.googleapis.com/auth/calendar.events.readonly",
+            "https://www.googleapis.com/auth/calendar.events"
+          ],
+          "defaults": {
+            "target": "https://calendarmcp.googleapis.com/mcp/v1"
+          }
+        }
+      },
+      {
+        "point": "mcp.endpoints",
+        "key": "google-tasks",
+        "title": "Google Tasks",
+        "data": {
+          "name": "google-tasks",
+          "transport": "streamable-http",
+          "auth": "oauth",
+          "scopes": [
+            "https://www.googleapis.com/auth/tasks.readonly",
+            "https://www.googleapis.com/auth/tasks"
+          ],
+          "defaults": {
+            "target": "https://tasksmcp.googleapis.com/mcp/v1"
+          }
+        }
+      },
+      {
+        "point": "mcp.endpoints",
+        "key": "google-contacts",
+        "title": "Google 联系人",
+        "data": {
+          "name": "google-contacts",
+          "transport": "streamable-http",
+          "auth": "oauth",
+          "scopes": [
+            "https://www.googleapis.com/auth/directory.readonly",
+            "https://www.googleapis.com/auth/userinfo.profile",
+            "https://www.googleapis.com/auth/contacts.readonly"
+          ],
+          "defaults": {
+            "target": "https://people.googleapis.com/mcp/v1"
+          }
+        }
+      },
+      {
+        "point": "mcp.endpoints",
+        "key": "google-chat",
+        "title": "Google Chat",
+        "data": {
+          "name": "google-chat",
+          "transport": "streamable-http",
+          "auth": "oauth",
+          "scopes": [
+            "https://www.googleapis.com/auth/chat.spaces.readonly",
+            "https://www.googleapis.com/auth/chat.memberships.readonly",
+            "https://www.googleapis.com/auth/chat.messages.readonly",
+            "https://www.googleapis.com/auth/chat.messages.create",
+            "https://www.googleapis.com/auth/chat.users.readstate",
+            "https://www.googleapis.com/auth/chat.users.spacesettings"
+          ],
+          "defaults": {
+            "target": "https://chatmcp.googleapis.com/mcp/v1"
+          }
+        }
+      }
+    ],
+    "oauth": {
+      "clients": [
+        {
+          "issuer": "https://accounts.google.com",
+          "title": "Google OAuth 客户端"
+        }
+      ]
+    }
+  }
+}

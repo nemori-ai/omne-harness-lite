@@ -31,6 +31,12 @@ export function createForwardedResultReader<P>(
   const config = provided === undefined ? undefined : { ...provided }
   if (config !== undefined && (!Number.isSafeInteger(config.pageBytes) || config.pageBytes <= 0))
     throw new TypeError('forwarding.results.pageBytes: range')
+  // A parent whose records are gone leaves the binding stored when it forwarded; a denial stays a denial.
+  const standsFor = async (
+    failure: Readonly<{ kind: string }>,
+    access: Parameters<typeof forwarding.standing>[0],
+    stored: Parameters<typeof forwarding.standing>[1],
+  ): Promise<boolean> => failure.kind !== 'denied' && (await forwarding.standing(access, stored))
   return async given => {
     if (config === undefined) return unavailable()
     const access = { ...given }
@@ -75,7 +81,8 @@ export function createForwardedResultReader<P>(
       if (stored.call !== reference.ok.call || stored.admission !== reference.ok.admission)
         return denied()
       const verified = await forwarding.verifyStored(access, stored)
-      if ('failure' in verified) return verified
+      if ('failure' in verified && !(await standsFor(verified.failure, access, stored)))
+        return verified
       const key = {
         kind: 'result' as const,
         producer: 'tool' as const,
@@ -124,7 +131,8 @@ export function createForwardedResultReader<P>(
       )
         return unavailable()
       const current = await forwarding.verifyStored(access, stored)
-      if ('failure' in current) return current
+      if ('failure' in current && !(await standsFor(current.failure, access, stored)))
+        return current
       const qualified = await qualify()
       return 'failure' in qualified
         ? qualified

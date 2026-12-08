@@ -297,3 +297,26 @@ it('reads a forwarded result when unrelated source history prevents a full domai
     await world.close()
   }
 })
+
+it('reads a forwarded result after the records of its parent were deleted, for the same subject only (#2099)', async () => {
+  const world = await fixture(async () => 'outlives-its-parent', undefined, 2, true)
+  try {
+    const parent = accepted(await world.api.invoke(world.forwardInvocation('outlived')))
+    await world.settledState(parent)
+    const answer = world.forwarded[0]
+    if (answer?.kind !== 'pending') throw new Error('pending target required')
+    const state = await world.settledState(answer.reference)
+    const call = resolveToolInvocationRef(parent, world.tenantA)
+    if ('failure' in call) throw new Error('parent reference required')
+    world.deleteCall(call.ok.call)
+    const request = { ...world.query(answer.reference), result: state.result, after: null }
+    await expect(world.plugins.forwardedResult(request)).resolves.toMatchObject({
+      ok: { value: { content: [{ text: 'outlives-its-parent' }] } },
+    })
+    await expect(
+      world.plugins.forwardedResult({ ...request, principal: 'mallory' }),
+    ).resolves.toMatchObject({ failure: { kind: 'denied' } })
+  } finally {
+    await world.close()
+  }
+})

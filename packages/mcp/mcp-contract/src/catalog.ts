@@ -18,6 +18,11 @@ export type UnavailableReason =
   | 'credential-rejected'
   | 'credential-unavailable'
 
+/** The last connection lost its sign-in: a call still goes out, and the connection then decides, so a person can be asked to connect. */
+export function lostSignIn(reason: UnavailableReason): boolean {
+  return reason !== 'connection-unavailable'
+}
+
 export type Availability =
   | Readonly<{ kind: 'available' }>
   | Readonly<{ kind: 'unavailable'; reason: UnavailableReason }>

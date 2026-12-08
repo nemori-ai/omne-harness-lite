@@ -31,6 +31,7 @@
 - `ModuleMember` · `manifest.d.ts`
 - `NO_FLOOR` · `floor.d.ts`
 - `Named` · `member-name.d.ts`
+- `OAuthClientDeclaration` · `manifest.d.ts`
 - `Offered` · `wanted.d.ts`
 - `Outbound` · `manifest.d.ts`
 - `OutboundCredential` · `manifest.d.ts`
@@ -127,7 +128,7 @@ export declare function standingOf(states: ReadonlyMap<string, Kept>): FloorStan
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OutboundCredential, type PluginKind, type PluginManifest, type Side, type SideName, } from './manifest.ts';
+export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OAuthClientDeclaration, type OutboundCredential, type PluginKind, type PluginManifest, type Side, type SideName, } from './manifest.ts';
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
 export { pluginProtocol, type PluginProtocol, type ReportedPoint, type PluginRefusal, type PluginSpot, type ReportedPointContract, } from './plugin-protocol.ts';
 export { UNWANTED, lacksText, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
@@ -311,10 +312,17 @@ export type Outbound = Readonly<{
     hosts: readonly string[];
     credentials?: readonly OutboundCredential[];
 }>;
+export type OAuthClientDeclaration = Readonly<{
+    issuer: string;
+    title: string;
+}>;
 export type Side = Readonly<{
     needs?: readonly string[];
     members: readonly Member[];
     outbound?: Outbound;
+    oauth?: Readonly<{
+        clients: readonly OAuthClientDeclaration[];
+    }>;
 }>;
 export type PluginManifest = Readonly<{
     schema: typeof MANIFEST_SCHEMA;
