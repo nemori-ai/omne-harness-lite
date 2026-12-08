@@ -154,6 +154,8 @@ describe('the adopted request of a session outlives the settle of its execution'
     await adopt(s, m.ports(), target, '1')
     const one = await m.latest()
     expect(await m.byCall('1')).toEqual(one)
+    // Nothing settled yet, so nothing kept: a call never adopted still reads null.
+    expect(await m.byCall('never')).toEqual({ kind: 'value', value: null })
     await adopt(s, m.ports(), target, '2')
     const two = await m.latest()
     expect(await m.byCall('2')).toEqual(two)
@@ -251,6 +253,47 @@ describe('the adopted request of a session outlives the settle of its execution'
       kind: 'unavailable',
       diagnostic: expect.stringContaining('injected'),
     })
+    s.rewriteReads.current = (request, answer) =>
+      request.handler === SESSION_FORK_CALL_HANDLER
+        ? ({ ...answer, output: { kind: 'point', epoch: 'epoch:1' } } as never)
+        : answer
+    expect(await inherited()).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the fork does not decode',
+    })
+    s.rewriteReads.current = null
+  })
+
+  it('a forked session continues the request its fork point names in the session it came from', async () => {
+    const { s, target, m } = await world('retained-forked')
+    await openHanded(s, m.ports())
+    await adopt(s, m.ports(), target, '1', { upper: '2' })
+    const one = await m.latest()
+    await adopt(s, m.ports(), target, '2', { upper: '5' })
+    const two = await m.latest()
+    const point = { source: s.access.session, epoch: 'epoch:1', reply: '4', previous: '2' }
+    const forkAt = (call: string | null) => {
+      s.rewriteReads.current = (request, answer) =>
+        request.handler === SESSION_FORK_CALL_HANDLER
+          ? ({ ...answer, output: { kind: 'point', ...point, call } } as never)
+          : answer
+    }
+    const inherited = () =>
+      (
+        m.c.ctx.get(sessionAdoptedRequestsKey) as SessionAdoptedRequests<unknown>
+      ).readAdoptedRequest({ access: s.access, session: s.access.session, inherited: true })
+    forkAt(null)
+    expect(
+      await s.journals.readAdopted({
+        tenant: s.access.tenant,
+        session: s.access.session,
+        inherited: true,
+      }),
+    ).toEqual({ kind: 'forked', ...point, call: null })
+    // No call marked at the point: the boundary picks the request; a marked call names it.
+    expect(await inherited()).toEqual(one)
+    forkAt('mcall_2')
+    expect(await inherited()).toEqual(two)
     s.rewriteReads.current = null
   })
 
