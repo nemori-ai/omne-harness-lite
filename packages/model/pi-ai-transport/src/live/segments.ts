@@ -23,20 +23,33 @@ const SENTENCE_END = /[.?!。？！…]$/u
 // Facts that keep no order with what was said: they pass without giving out an open segment.
 const UNORDERED = new Set<LiveFact['kind']>(['command', 'account', 'media'])
 
-/** Joins the transcript deltas of each side into segments, one transcript event a segment. */
+/** Joins the transcript deltas of each side into segments, given out in the order they began: a whole one waits for an open earlier one. */
 export function transcriptSegments(
   input: Readonly<{ emit: (fact: LiveFact) => void; timer: LiveTimer }>,
 ) {
   const open = new Map<Who, Open>()
+  const held: Extract<LiveFact, { kind: 'event' }>[] = []
+  const startOf = (fact: (typeof held)[number]) =>
+    fact.event.t === 'transcript' ? fact.event.startMs : 0
+  const release = () => {
+    held.sort((a, b) => startOf(a) - startOf(b))
+    for (let first = held[0]; first !== undefined; first = held[0]) {
+      const begins = startOf(first)
+      if ([...open.values()].some(segment => segment.startMs < begins)) return
+      held.shift()
+      input.emit(first)
+    }
+  }
   const giveOut = (who: Who) => {
     const segment = open.get(who)
     if (segment === undefined) return
     open.delete(who)
     segment.cancel()
     const text = segment.text.trim()
-    if (text === '') return
     const { startMs, endMs } = segment
-    input.emit({ kind: 'event', event: { t: 'transcript', who, startMs, endMs, text } })
+    if (text !== '')
+      held.push({ kind: 'event', event: { t: 'transcript', who, startMs, endMs, text } })
+    release()
   }
   const giveOutAll = () => {
     const earliest = [...open].sort(([, a], [, b]) => a.startMs - b.startMs)

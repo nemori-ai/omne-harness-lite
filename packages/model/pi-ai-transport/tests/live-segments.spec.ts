@@ -151,6 +151,43 @@ describe('the deltas of a transcript joined into segments', () => {
     ])
   })
 
+  it('holds a whole segment back while the other side has an open one that began earlier, and gives them out in the order they began', () => {
+    const s = segmenter()
+    s.take(said('caller', 0, 200, 'What is'))
+    s.take(said('caller', 200, 400, ' the word'))
+    s.take(said('model', 600, 900, ' It is butterscotch.'))
+    s.take(said('model', 900, 1100, ' Anything else?'))
+    expect(s.out).toEqual([])
+    s.advance(SEGMENT_QUIET_MS)
+    expect(s.out).toEqual([
+      said('caller', 0, 400, 'What is the word'),
+      said('model', 600, 900, 'It is butterscotch.'),
+      said('model', 900, 1100, 'Anything else?'),
+    ])
+    expect(s.pending()).toBe(0)
+  })
+
+  it('gives held segments out before a fact that keeps its order', () => {
+    const s = segmenter()
+    s.take(said('caller', 0, 200, 'Please read it'))
+    s.take(said('model', 300, 500, ' On it.'))
+    s.take(DELEGATION)
+    expect(s.out).toEqual([
+      said('caller', 0, 200, 'Please read it'),
+      said('model', 300, 500, 'On it.'),
+      DELEGATION,
+    ])
+  })
+
+  it('gives a whole segment out at once when the open one of the other side began later', () => {
+    const s = segmenter()
+    s.take(said('model', 0, 200, 'Sure'))
+    s.take(said('caller', 100, 300, 'and also'))
+    s.take(said('model', 200, 400, ' thing.'))
+    expect(s.out).toEqual([said('model', 0, 400, 'Sure thing.')])
+    expect(s.pending()).toBe(1)
+  })
+
   it('gives out what is open at the end, and leaves no timer behind', () => {
     const s = segmenter()
     s.take(said('model', 0, 200, 'Bye'))
@@ -243,8 +280,8 @@ describe('the transcript of a real call (probe 301, call 2) joined into segments
     s.end()
     expect(s.out).toEqual([
       said('model', 600, 800, 'Hi.'),
-      said('model', 3200, 3400, 'Yes.'),
       said('caller', 1000, 3600, 'Hello, can [clear throat ]please say yes'),
+      said('model', 3200, 3400, 'Yes.'),
     ])
   })
 })
