@@ -32,6 +32,8 @@ export type OfferInput = Readonly<{
   login: LoginRef
   request: RequestId
   offer: Offer
+  /** The input sources to open for this call; absent, each source's own default holds. */
+  sources?: readonly string[]
 }>
 export type RecognizeInput = Readonly<{
   tenant: TenantId
