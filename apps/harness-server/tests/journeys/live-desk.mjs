@@ -11,8 +11,8 @@ import { historyOf, sessionIds } from './scenario.mjs'
 import { speechWav } from './voice.mjs'
 
 export const LIVE = 'gpt-live-1.1'
-const SHOTS = join(TREE, 'tmp/live-line/shots/304')
-const CALLS = join(TREE, 'tmp/live-line/logs/304/calls.md')
+const SHOTS = process.env.LV_SHOTS ?? join(TREE, 'tmp/live-line/shots/304')
+const CALLS = process.env.LV_CALLS ?? join(TREE, 'tmp/live-line/logs/304/calls.md')
 const key = process.env.GPT_LIVE_API_KEY ?? ''
 delete process.env.GPT_LIVE_API_KEY
 
@@ -202,6 +202,11 @@ export async function loopAfter(d, session, seconds = 30) {
 export function keepHistory(d, name = 'main') {
   const text = history(d)
   writeFileSync(d.file(`${name}.history.txt`), text)
+  const reminders = text.match(/^#\d+ message\.system_reminder: Live call[^\n]*/gmu) ?? []
+  const said = reminders.filter(line => / said/u.test(line))
+  d.step(
+    `通话提醒 ${String(reminders.length)} 条，其中说的话 ${String(said.length)} 条；派发失败 finish-without-content ${String((text.match(/finish-without-content/gu) ?? []).length)} 处`,
+  )
   return text
 }
 

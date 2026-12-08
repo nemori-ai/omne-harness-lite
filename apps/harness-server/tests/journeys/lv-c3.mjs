@@ -20,7 +20,11 @@ await journey('lv-c3', 'J-LV03 通话中打一行字（真实上游）', async d
       label: 'call',
       seconds: 70,
       settleMs: 6000,
-      until: lines => NUMBER.test(saidBy(lines, 'assistant')),
+      // The answer that counts comes after the person asked: the number said right after the typed line does not.
+      until: lines => {
+        const asked = lines.findIndex(line => line.role === 'user' && /ticket/iu.test(line.text))
+        return asked >= 0 && NUMBER.test(saidBy(lines.slice(asked), 'assistant'))
+      },
       onConnected: async () => {
         await sleep(4000)
         await type(page, TYPED)

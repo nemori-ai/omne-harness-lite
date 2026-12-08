@@ -18,7 +18,7 @@ import {
   type,
 } from './live-desk.mjs'
 
-const CALLS = join(TREE, 'tmp/live-line/logs/304/calls.md')
+const CALLS = process.env.LV_CALLS ?? join(TREE, 'tmp/live-line/logs/304/calls.md')
 
 await journey('lv-c6', 'J-LV06 服务端够不着（真实上游）', async d => {
   const { page, snap, id, desk } = await prepare(
