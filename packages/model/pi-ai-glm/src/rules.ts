@@ -1,4 +1,4 @@
-import type { AssembledModelInput } from '@omne-harness/model-contract'
+import type { AssembledContent } from '@omne-harness/model-contract'
 import type { PiChatBinding } from '@omne-harness/pi-ai-transport'
 import type { GlmRecord } from './record.ts'
 
@@ -8,7 +8,7 @@ export function withToolChoiceRule(
 ): PiChatBinding {
   if (check === 'none/1') return binding
   // With no tools the encoder omits tool_choice, regardless of an internal none.
-  const refused = (input: AssembledModelInput) =>
+  const refused = (input: Pick<AssembledContent, 'tools' | 'toolChoice'>) =>
     input.tools.length > 0 && input.toolChoice === 'none'
   const failure = {
     failure: { kind: 'unsupported', field: 'toolChoice', adapter: binding.adoption },

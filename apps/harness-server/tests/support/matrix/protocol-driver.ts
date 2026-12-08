@@ -8,6 +8,9 @@ import {
   type ObserveSessionFrame,
   type sessionProtocol,
 } from '@omne-harness/session-protocol'
+import { createClient } from '@omne-harness/sdk/core'
+import { usageProtocol } from '@omne-harness/usage-protocol'
+import { parseInstant } from '@omne-harness/utc-instant'
 import { clientsOver, protocolTransport } from '../protocol-clients.ts'
 
 type SessionClient = ClientOf<typeof sessionProtocol>
@@ -39,6 +42,9 @@ export type HistoryRead = Readonly<{
 }>
 
 export type RecordedFrame = Readonly<{ at: number; frame: ObserveSessionFrame }>
+
+type UsageRecords = Awaited<ReturnType<ClientOf<typeof usageProtocol>['list-usage-records']>>
+export type UsageRecord = Extract<UsageRecords, { outcome: 'succeeded' }>['body']['entries'][number]
 
 export type ModelDispatch = Readonly<{ firstContent: string; outcome: unknown }>
 
@@ -78,6 +84,11 @@ export type ProtocolDriver = Readonly<{
   diagnostics(
     session: string,
   ): Promise<Readonly<{ outcome: string; runs: readonly DiagnosticsRun[] }>>
+  /** The usage records of one session, or of the tenant when none is named, in a range of time. */
+  usageRecords(
+    session: string | null,
+    range: Readonly<{ from: string; to: string }>,
+  ): Promise<Readonly<{ outcome: string; entries: readonly UsageRecord[] }>>
   selectModel(session: string, model: string): Promise<string>
   /** Turns these models on for the tenant: the release starts some of them off. */
   enableModels(routes: readonly string[]): Promise<string>
@@ -104,6 +115,7 @@ export function createProtocolDriver(origin: string, account?: Account): Protoco
   }
   const transport = protocolTransport(origin, (): Credentials => credentials)
   const { assets, identity, session, sessionDiagnostics } = clientsOver(transport)
+  const usage = createClient(usageProtocol, transport)
   let reasks = 0
   const asShipped: SessionClient = clientsOver(transport, {
     session: {
@@ -261,6 +273,30 @@ export function createProtocolDriver(origin: string, account?: Account): Protoco
         if (answer.body.exhausted || answer.body.next === null)
           return { outcome: 'succeeded', runs }
         cursor = answer.body.next
+      }
+    },
+    usageRecords: async (id, range) => {
+      const entries: UsageRecord[] = []
+      const scope =
+        id === null ? ({ kind: 'tenant' } as const) : ({ kind: 'session', session: id } as const)
+      const at = (text: string) => {
+        const parsed = parseInstant(text)
+        if (!parsed.ok) throw new Error(`not an instant: ${text}`)
+        return parsed.value
+      }
+      const instants = { from: at(range.from), to: at(range.to) }
+      for (let after: string | null = null; ;) {
+        const answer = await usage['list-usage-records']({
+          tenant: tenantValue(),
+          scope,
+          range: instants,
+          after,
+          limit: 100,
+        } as unknown as Parameters<(typeof usage)['list-usage-records']>[0])
+        if (answer.outcome !== 'succeeded') return { outcome: answer.outcome, entries }
+        entries.push(...answer.body.entries)
+        if (answer.body.next === null) return { outcome: 'succeeded', entries }
+        after = answer.body.next
       }
     },
     enableModels: async routes => {

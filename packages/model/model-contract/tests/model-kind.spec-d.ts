@@ -1,3 +1,4 @@
+import type { ContentReference } from '@omne-harness/content-block'
 import { describe, expectTypeOf, it } from 'vitest'
 import {
   KIND_TRAITS,
@@ -19,6 +20,7 @@ import {
   type GenerationProfile,
   type GenerationRequest,
   type GenerationOutput,
+  type GenerationMedia,
   type GenerationParameter,
   type GenerationParameterDeclaration,
   type GenerationParameterName,
@@ -40,6 +42,13 @@ describe('a generation call', () => {
     expectTypeOf<GenerationProfile['output']>().toEqualTypeOf<readonly [GenerationOutput]>()
     expectTypeOf<GenerationOutput>().toEqualTypeOf<'image' | 'video' | 'voice'>()
     expectTypeOf<GenerationRequestHead>().not.toHaveProperty('parameters')
+  })
+
+  it('gives a media parameter at least one content reference, never bytes', () => {
+    expectTypeOf<GenerationMedia>().toEqualTypeOf<
+      readonly [ContentReference, ...ContentReference[]]
+    >()
+    expectTypeOf<GenerationParameter['value']>().toEqualTypeOf<string | boolean | GenerationMedia>()
   })
 })
 

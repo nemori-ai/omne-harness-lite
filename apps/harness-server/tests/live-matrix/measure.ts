@@ -1,5 +1,6 @@
 import type { JsonValue } from '@omne-harness/json-text'
-import type { BaselineEntry } from './cells.ts'
+import { isCacheKind, judgeCache, type CacheMeasured } from './cache-cells.ts'
+import type { BaselineEntry, LiveCell } from './cells.ts'
 
 // What a cell measured, read from the product's own session diagnostics and history, and how it is
 // judged. The numbers come from the product, so a run also checks the product's accounts.
@@ -35,6 +36,7 @@ export type Measured = Readonly<{
   /** Turns without a completed attempt, and attempts served by another model than selected. */
   unanswered: number
   misrouted: number
+  cache?: CacheMeasured
 }>
 
 export const HIT_FLOOR = 0.5
@@ -100,13 +102,18 @@ export function fitsBudget(
 }
 
 /** Why a cell is red; empty when it is green. */
-export function judge(measured: Measured, expected: BaselineEntry | undefined): readonly string[] {
+export function judge(
+  measured: Measured,
+  expected: BaselineEntry | undefined,
+  kind: LiveCell['kind'] = 'single',
+): readonly string[] {
   const reasons: string[] = []
   if (measured.costUsd === null) reasons.push('billable cost is unknown')
   if (measured.unanswered > 0)
     reasons.push(`${measured.unanswered} turn(s) got no completed answer`)
   if (measured.misrouted > 0) reasons.push(`${measured.misrouted} attempt(s) ran on another model`)
   if (measured.dropped > 0) reasons.push(`${measured.dropped} reasoning state(s) were not carried`)
+  if (isCacheKind(kind)) return [...reasons, ...judgeCache(measured, expected)]
   const rate = measured.hitRate
   if (rate !== null && rate < HIT_FLOOR)
     reasons.push(`cache hit rate ${rate.toFixed(3)} is under the floor ${HIT_FLOOR}`)

@@ -27,7 +27,7 @@ export async function executeCells(
             ? null
             : spent + measured.costUsd
         if (measured.costUsd !== null) dearest = Math.max(dearest, measured.costUsd)
-        const reasons = judge(measured, baseline.cells[cell.id])
+        const reasons = judge(measured, baseline.cells[cell.id], cell.kind)
         rows.push({
           cell: cell.id,
           state: reasons.length === 0 ? 'green' : 'red',

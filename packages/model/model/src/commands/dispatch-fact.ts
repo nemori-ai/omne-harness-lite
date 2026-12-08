@@ -54,6 +54,7 @@ export function dispatchFactOf(call: CallDocument, dispatch: DispatchDocument): 
     outcome: dispatchOutcome(dispatch.logicalTerminal ?? record.terminal),
     connectRetries: record.connectRetries?.length ?? 0,
     account: record.account,
+    ...(record.cache === undefined ? {} : { cache: record.cache }),
     costLookup: costLookupOf(record),
     ...effortField(call.request),
   })

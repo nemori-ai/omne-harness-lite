@@ -36,6 +36,8 @@ import {
   tenantKey,
   unavailable,
 } from './value.ts'
+import { continuedField } from '../cache/continued.ts'
+import { materialized } from '../cache/record.ts'
 import {
   authFailure,
   dispatchOf,
@@ -615,6 +617,7 @@ export function dispatchCommands<P>(
             dispatch: input.dispatch,
             receipt: input.receipt,
             window: input.window,
+            ...continuedField(input),
           },
           check: call => core.execution(input, call, bound),
           apply: draft =>
@@ -623,13 +626,7 @@ export function dispatchCommands<P>(
               if ('failure' in proof) return proof
               const opened = openWindow(call, dispatch, input.window)
               if (opened) return { failure: opened }
-              dispatch.record = {
-                ...dispatch.record,
-                materialization: {
-                  receipt: structuredClone(input.receipt),
-                  source: structuredClone(proof.ok),
-                },
-              }
+              dispatch.record = materialized(dispatch.record, input, proof.ok)
               const revision = bump(call)
               return {
                 ok: {

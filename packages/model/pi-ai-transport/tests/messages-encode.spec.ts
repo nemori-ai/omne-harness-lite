@@ -242,14 +242,15 @@ describe('encode: the parts marked for the cache', () => {
     const marksIn = (value: unknown): number =>
       JSON.stringify(value).split('"cache_control"').length - 1
 
-    it('is marked on the last block of the system, so another conversation reads the tools and the system', () => {
+    it('is marked on the last block of the system and the last tool, so another conversation reads them', () => {
       const system = [textBlock('s1', 'who you are'), textBlock('s2', 'how you work')]
-      const sent = body(encode(record, { system, messages: [asked], tools: [tool('get_weather')] }))
+      const tools = [tool('get_weather'), tool('get_time')]
+      const sent = body(encode(record, { system, messages: [asked], tools }))
       expect(sent.system).toEqual([
         { type: 'text', text: 'who you are' },
         { type: 'text', text: 'how you work', cache_control: MARK },
       ])
-      expect(marksIn(sent.tools)).toBe(0)
+      expect((sent.tools as object[]).map(item => 'cache_control' in item)).toEqual([false, true])
     })
 
     it('is not marked when the request has no system', () => {
@@ -257,7 +258,8 @@ describe('encode: the parts marked for the cache', () => {
         encode(record, { system: [], messages: [asked], tools: [tool('get_weather')] }),
       )
       expect(Object.hasOwn(sent, 'system')).toBe(false)
-      expect(marksIn(sent)).toBe(1)
+      // The end of the request and the end of the tools.
+      expect(marksIn(sent)).toBe(2)
     })
 
     it('leaves a request with three marks at most: the definition, the request before, this request', () => {

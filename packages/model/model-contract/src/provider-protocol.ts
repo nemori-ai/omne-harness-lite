@@ -29,6 +29,7 @@ import type {
   LiveNotOpened,
   MediaFrame,
 } from './live-call.ts'
+import type { ContinuedCall, WirePrefix, WireRecord } from './cache-account.ts'
 import type {
   AbandonInput,
   AbandonReceipt,
@@ -187,6 +188,7 @@ export type MaterializationReceipt = Readonly<{
   replayPrefix?: string
   /** The request carried reasoning state back; present, with a replay format, only when it did. */
   replayCarried?: true
+  wire?: WireRecord
 }>
 export interface MaterializedTransport {
   readonly receipt: MaterializationReceipt
@@ -221,6 +223,10 @@ export interface PreparedTransport {
   ): Promise<Outcome<MaterializedTransport | MaterializedLiveTransport, MaterializeFailure>>
   close(): Promise<void>
 }
+export type ContinuedPrefix =
+  | Readonly<{ kind: 'none' }>
+  | Readonly<{ kind: 'unreadable' }>
+  | Readonly<{ kind: 'known'; prefix: WirePrefix; sentAt: string | null }>
 export type LiveDevice = Readonly<{
   offer: string
   answer(sdp: string): Promise<boolean>
@@ -228,6 +234,7 @@ export type LiveDevice = Readonly<{
 }>
 export type TransportDispatch = Readonly<{
   resent: readonly MessageId[]
+  continued?: ContinuedPrefix
   device?: LiveDevice
 }>
 export type JobAnswer<F = TransportFact> =
@@ -334,7 +341,12 @@ export interface ModelCommands<P> {
   prepareDispatch(input: WriteContext & DispatchPlan): Reply<Revision>
   recordMaterialization(
     input: WriteContext &
-      Readonly<{ dispatch: DispatchId; receipt: MaterializationReceipt; window: string }>,
+      Readonly<{
+        dispatch: DispatchId
+        receipt: MaterializationReceipt
+        window: string
+        continued?: ContinuedCall
+      }>,
   ): Reply<Readonly<{ revision: Revision; source: DurableEvidence }>>
   recordSend(
     input: WriteContext &

@@ -1,4 +1,5 @@
 export {
+  CACHE_LOSS_KINDS,
   TOKEN_KINDS,
   USAGE_BUCKETS,
   USAGE_DIMENSIONS,
@@ -16,6 +17,8 @@ export {
   type UsageInstant,
   type UsageMeasures,
   type UsageQuery,
+  type CacheLossKind,
+  type UsageCache,
   type UsageRatio,
   type UsageRecordPage,
   type UsageRecordsQuery,

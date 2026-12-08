@@ -119,9 +119,12 @@ const shapes = {
   generate: z.strictObject({
     model,
     parameters: z
-      .record(z.string().min(1).max(64), z.union([text, z.number(), z.boolean()]))
+      .record(
+        z.string().min(1).max(64),
+        z.union([text, z.number(), z.boolean(), reference, z.array(reference).min(1).max(16)]),
+      )
       .describe(
-        'Each parameter by its name, as inspect of the model declares them; prompt is one.',
+        'Each parameter by its name, as inspect of the model declares them; prompt is one. A media parameter takes a content reference or a list of them.',
       ),
   }),
   chat: z.strictObject({

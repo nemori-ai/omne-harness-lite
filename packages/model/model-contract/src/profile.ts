@@ -9,6 +9,7 @@ import type {
   Adoption,
   LlmModelRequest,
   LlmRequest,
+  ModelCallId,
   ModelOperationId,
   Parameter,
   ReasoningEffort,
@@ -21,6 +22,7 @@ import type { ModelKind } from './model-kind.ts'
 import type { DurableEvidence, Reply } from './result.ts'
 import type { CommitQuery, TransportFailure } from './provider-protocol.ts'
 import type { ModelCountingBasis } from './tokenizer.ts'
+import type { DeclaredChange, FollowUp } from './cache-account.ts'
 
 export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice'>
 export type ProfileScope =
@@ -120,6 +122,9 @@ export const GENERATION_PARAMETERS = [
   'voice',
   'lyrics',
   'seed',
+  'images',
+  'firstFrame',
+  'lastFrame',
 ] as const
 export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number]
 export type GenerationValueRule =
@@ -127,6 +132,7 @@ export type GenerationValueRule =
   | Readonly<{ kind: 'integer'; min: string; max: string }>
   | Readonly<{ kind: 'choice'; values: readonly [string, ...string[]] }>
   | Readonly<{ kind: 'switch' }>
+  | Readonly<{ kind: 'media'; modality: 'image'; max: string; maxBytes: string }>
 export type GenerationParameterDeclaration = Readonly<{
   name: GenerationParameterName
   required: boolean
@@ -328,7 +334,7 @@ export type RequestBudget = Readonly<{
         references: readonly [ContentReference, ...ContentReference[]]
       }>
   )
-export type AssembledModelInput = Readonly<{
+export type AssembledContent = Readonly<{
   system: readonly ContentBlock[]
   messages: readonly Message[]
   tools: readonly ToolDeclaration[]
@@ -338,6 +344,25 @@ export type AssembledModelInput = Readonly<{
   representation: Adoption
   source: Adoption
 }>
+export type AssembledModelInput = AssembledContent &
+  Readonly<{
+    followUp: FollowUp
+    change: DeclaredChange
+    continues: ModelCallId | null
+  }>
+export function assembledContent(input: AssembledContent): AssembledContent {
+  const { system, messages, tools, toolChoice, parameters, replay, representation, source } = input
+  return Object.freeze({
+    system,
+    messages,
+    tools,
+    toolChoice,
+    parameters,
+    ...(replay === undefined ? {} : { replay }),
+    representation,
+    source,
+  })
+}
 export interface ModelRequestPreparation<P> {
   prepare(
     input: Access<P> &
@@ -379,7 +404,7 @@ export interface ModelInputMeter {
       supplier: ProfileSupplier
       context: ContextLimits
       limits: readonly ModelLimit[]
-      assembled: AssembledModelInput
+      assembled: AssembledContent
       parameters: readonly ParameterAdoption[]
       representation: MeterRepresentation
     }>,

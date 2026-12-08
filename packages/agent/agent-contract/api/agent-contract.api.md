@@ -98,6 +98,7 @@
 - `ChainSource` · `passages.d.ts`
 - `CommandReceipt` · `execution.d.ts`
 - `CompactionAssessment` · `request.d.ts`
+- `CompactionContinues` · `compaction.d.ts`
 - `CompactionFailure` · `compaction.d.ts`
 - `CompactionFrame` · `compaction.d.ts`
 - `CompactionHandoff` · `compaction.d.ts`
@@ -700,11 +701,16 @@ export type CompactionFrame = Readonly<{
     system: M.AssembledModelInput['system'];
     tools: M.AssembledModelInput['tools'];
 }>;
+export type CompactionContinues = Readonly<{
+    call: M.ModelCallId;
+    change: M.AssembledModelInput['change'];
+}>;
 export type CompactionInput = Readonly<{
     outputMessageId: MessageId;
     history: CompactionHistory;
     frame: CompactionFrame;
     target: CompactionTarget;
+    continues?: CompactionContinues;
 }>;
 export type CompactionInputRef = Readonly<{
     source: DurableEvidence;

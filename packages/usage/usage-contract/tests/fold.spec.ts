@@ -222,6 +222,39 @@ describe('folding, on cases written out', () => {
     ...changes,
   })
 
+  it('gives the cache efficiency from what was read and what was not, and leaves the unmeasured out', () => {
+    const query = checked('UTC', 'none', [])
+    const lost = (declared: string, expired: string, upstream: string, unexplained: string) => ({
+      declared,
+      expired,
+      upstream,
+      unexplained,
+    })
+    const result = fold(
+      [
+        fact({
+          at: at(1),
+          cache: { kind: 'measured', read: '700', lost: lost('100', '0', '50', '0') },
+        }),
+        fact({
+          at: at(2),
+          cache: { kind: 'measured', read: '100', lost: lost('0', '30', '0', '20') },
+        }),
+        fact({ at: at(3), cache: { kind: 'unmeasured' } }),
+        fact({ at: at(4) }),
+      ],
+      query,
+      { sources: [], undated: 0 },
+    )
+    // 800 read of 800 + 200 that was not: the new and the first of a chain are not in the share.
+    expect(result.total.rates.cacheEfficiency).toEqual({ kind: 'known', value: 0.8 })
+    expect(result.total.cacheLost).toEqual(lost('100', '30', '50', '20'))
+    expect(result.coverage.excluded.cacheEfficiency).toBe(1)
+    const none = fold([fact({ at: at(1) })], query, { sources: [], undated: 0 })
+    expect(none.total.rates.cacheEfficiency).toEqual({ kind: 'unknown' })
+    expect(none.total.cacheLost).toEqual(lost('0', '0', '0', '0'))
+  })
+
   it('gives the hit rate of the total from the sums when the buckets weigh differently', () => {
     const query = checked('UTC', 'day', [])
     const tokens = (input: string, read: string) => [
@@ -399,7 +432,12 @@ describe('the measures that the random facts do not pin down', () => {
     ])
     expect(result.total.rates.reasoningShare).toEqual({ kind: 'known', value: 0.2 })
     expect(result.total.rates.outputPerSecond).toEqual({ kind: 'known', value: 50 })
-    expect(result.coverage.excluded).toEqual({ cacheHit: 1, reasoningShare: 3, outputPerSecond: 2 })
+    expect(result.coverage.excluded).toEqual({
+      cacheHit: 1,
+      cacheEfficiency: 0,
+      reasoningShare: 3,
+      outputPerSecond: 2,
+    })
   })
 
   it('keys each group by the dimensions in their order, nothing first, and sorts the groups', () => {

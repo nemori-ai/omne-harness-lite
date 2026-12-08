@@ -5,7 +5,7 @@ import {
 } from '@omne-harness/content-block'
 import type { MessagePart } from '@omne-harness/message'
 import type {
-  AssembledModelInput,
+  AssembledContent,
   ContextLimits,
   ModelInputMeter,
   ModelProfile,
@@ -16,7 +16,7 @@ export function isContentBlock(part: MessagePart): part is ContentBlock {
   return CONTENT_BLOCK_KINDS.some(kind => kind === part.kind)
 }
 
-export function blocksOf(assembled: AssembledModelInput): ContentBlock[] {
+export function blocksOf(assembled: AssembledContent): ContentBlock[] {
   return [
     ...assembled.system,
     ...assembled.messages.flatMap(message => message.blocks.filter(isContentBlock)),
@@ -38,10 +38,7 @@ export function triggerLine(context: ContextLimits): bigint {
   return (BigInt(context.window.provided) * BigInt(context.compactionTriggerPercent)) / 100n
 }
 
-export function meterInput(
-  profile: ModelProfile<'llm'>,
-  assembled: AssembledModelInput,
-): MeterInput {
+export function meterInput(profile: ModelProfile<'llm'>, assembled: AssembledContent): MeterInput {
   const blocks = blocksOf(assembled)
   const [first, ...rest] = referencesOf(blocks)
   const base = {

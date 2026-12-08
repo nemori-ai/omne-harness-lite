@@ -1,0 +1,176 @@
+import type { LlmModelRequest, MaterializationReceipt } from '@omne-harness/model-contract'
+import type { TransportDispatch } from '@omne-harness/model-contract/provider'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { PiFamilyContributions } from '../src/family.ts'
+import { bindMessages } from '../src/messages/index.ts'
+import type { PiMediaReader } from '../src/media.ts'
+import { openNetwork, type NetworkInternals } from '../src/network.ts'
+import { createPiTransport, type PiTransport } from '../src/transport.ts'
+import {
+  LIMITS as ENGINE_LIMITS,
+  engineProbe,
+  fixedRequest,
+  message,
+  pictureBlock,
+  supplierOf,
+  testMeter,
+  textBlock,
+} from './support/chat-record.ts'
+import { messagesRecord } from './support/messages-record.ts'
+import { END_MARKER, LIMITS as BASE_LIMITS } from './support/test-family.ts'
+
+const PICTURE_BYTES = 48 * 1024
+const RECORD = messagesRecord({
+  wire: {
+    cache: { kind: 'explicit', ttl: '5m' },
+    image: { mediaTypes: ['image/png'] },
+    thinking: { display: 'summarized' },
+    toolNames: { rule: 'underscore/1', maxLength: 64 },
+  },
+})
+const SUPPLIER = supplierOf(RECORD)
+
+const networks: NetworkInternals[] = []
+const transports: PiTransport[] = []
+afterEach(async () => {
+  await Promise.all(transports.splice(0).map(transport => transport.close()))
+  await Promise.all(networks.splice(0).map(network => network.close()))
+})
+
+/** Each step adds a user turn with one picture; every step but the last has its answer. */
+function conversation(upTo: number): LlmModelRequest {
+  const messages: unknown[] = []
+  for (let step = 1; step <= upTo; step++) {
+    const key = `shot-${String(step)}`
+    const ref = {
+      storage: 'tests',
+      key,
+      mediaType: 'image/png',
+      bytes: String(PICTURE_BYTES),
+      digest: key.padEnd(64, '0'),
+    }
+    messages.push(
+      message(`u${String(step)}`, 'user', [
+        textBlock(`t${String(step)}`, `step ${String(step)}`),
+        pictureBlock(`p${String(step)}`, ref),
+      ]),
+    )
+    if (step < upTo)
+      messages.push(
+        message(`a${String(step)}`, 'assistant', [textBlock(`r${String(step)}`, 'done')]),
+      )
+  }
+  return fixedRequest(RECORD, { system: [textBlock('sys', 'be careful')], messages })
+}
+
+function sender(limit?: number) {
+  const families: PiFamilyContributions = {
+    async acquire() {
+      return {
+        ok: bindMessages({
+          record: RECORD,
+          supplier: SUPPLIER,
+          meter: testMeter(RECORD, engineProbe()),
+          limits: ENGINE_LIMITS,
+          release: async () => {},
+        }),
+      }
+    },
+  }
+  const reader: PiMediaReader = async reference => {
+    const bytes = new Uint8Array(PICTURE_BYTES).fill(reference.key.length)
+    const measurement = {
+      reference,
+      bytes: String(bytes.byteLength),
+      mediaType: 'image/png',
+      kind: 'image' as const,
+      widthPixels: '640',
+      heightPixels: '480',
+    }
+    return { ok: { mediaType: 'image/png', bytes, measurement } }
+  }
+  const network = openNetwork({ maxConnections: 1, idleConnectionTimeoutMs: 1_000 })
+  networks.push(network)
+  const built = createPiTransport({
+    network: network.handle,
+    families,
+    routes: {
+      [SUPPLIER.provider]: {
+        endpoints: { messages: { url: 'https://127.0.0.1:9/v1/messages', endMarker: END_MARKER } },
+        accounting: { place: 'openrouter', costUnit: 'openrouter-credit' },
+        auth: { kind: 'bearer', item: 'apiKey' },
+      },
+    },
+    credential: { read: () => new Map([['apiKey', 'test-secret']]) },
+    limits: { ...BASE_LIMITS, ...(limit === undefined ? {} : { maxRequestBytes: limit }) },
+    media: reader,
+  })
+  transports.push(built)
+  return async (
+    request: LlmModelRequest,
+    continued?: TransportDispatch['continued'],
+  ): Promise<MaterializationReceipt> => {
+    const dispatch = { resent: [], ...(continued === undefined ? {} : { continued }) }
+    const prepared = await built.transport.prepare(request, SUPPLIER, dispatch)
+    if (!('ok' in prepared)) throw new Error(`prepare failed: ${JSON.stringify(prepared)}`)
+    const sent = await prepared.ok.materialize(new AbortController().signal)
+    if (!('ok' in sent)) throw new Error(`materialize failed: ${JSON.stringify(sent.failure)}`)
+    await sent.ok.close()
+    return sent.ok.receipt
+  }
+}
+
+function prefixOf(receipt: MaterializationReceipt) {
+  if (receipt.wire === undefined) throw new Error('the receipt has no fingerprint')
+  return { kind: 'known' as const, prefix: receipt.wire.prefix, sentAt: null }
+}
+
+describe('the fingerprint in the receipt of a dispatch', () => {
+  it('is that of a first request when the dispatch continues none', async () => {
+    const send = sender()
+    const { wire } = await send(conversation(1))
+    expect(wire?.relation).toEqual({ kind: 'first', why: 'declared' })
+    // The system block, then the text and the picture of the one turn.
+    expect(wire?.prefix.blocks).toBe(3)
+    expect(wire?.prefix.marks.map(mark => [mark.at, mark.lifetime])).toEqual([
+      [1, '300'],
+      [3, '300'],
+    ])
+    expect(wire?.own).toBeUndefined()
+  })
+
+  it('says the request extends the one it continues', async () => {
+    const send = sender()
+    const first = await send(conversation(1))
+    const second = await send(conversation(2), prefixOf(first))
+    expect(second.wire?.relation).toEqual({ kind: 'extends' })
+  })
+
+  it('says where the request leaves the one it continues, and that leaving a picture out is its own doing', async () => {
+    // The limit takes the two pictures of the second request and not all three of the third.
+    const send = sender(190 * 1024)
+    const second = await send(conversation(2))
+    const third = await send(conversation(3), prefixOf(second))
+    expect(second.omitted).toBeUndefined()
+    expect(third.omitted?.map(each => each.reference.key)).toContain('shot-1')
+    // The second request marked the system block and its end: only the first still holds.
+    expect(third.wire?.relation).toEqual({
+      kind: 'diverges',
+      layer: 'history',
+      kept: 1,
+      keptBytes: String(Buffer.byteLength('{"text":"be careful","type":"text"}')),
+    })
+    expect(third.wire?.own).toEqual(['media-omitted'])
+  })
+
+  it('sends the same bytes whatever the dispatch continues, and whether or not it could be read', async () => {
+    const send = sender()
+    const first = await send(conversation(1))
+    const alone = await send(conversation(2))
+    const continuing = await send(conversation(2), prefixOf(first))
+    const unread = await send(conversation(2), { kind: 'unreadable' })
+    expect(continuing.payloadDigest).toBe(alone.payloadDigest)
+    expect(unread.payloadDigest).toBe(alone.payloadDigest)
+    expect(unread.wire?.relation).toEqual({ kind: 'first', why: 'unreadable' })
+  })
+})

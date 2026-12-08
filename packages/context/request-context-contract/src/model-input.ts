@@ -16,7 +16,7 @@ import { canonical, digest, digestOfText } from './internal.js'
 
 export type ModelInputContent = Pick<
   M.AssembledModelInput,
-  'system' | 'messages' | 'tools' | 'toolChoice' | 'source'
+  'system' | 'messages' | 'tools' | 'toolChoice' | 'source' | 'followUp' | 'change' | 'continues'
 >
 export function buildModelInput(
   selection: Pick<SelectedModel, 'profile' | 'parameters' | 'replay'>,
@@ -31,6 +31,9 @@ export function buildModelInput(
     ...(selection.replay === 'off' ? { replay: 'off' as const } : {}),
     representation: selection.profile.definition.representation,
     source: content.source,
+    followUp: content.followUp,
+    change: content.change,
+    continues: content.continues,
   }
 }
 

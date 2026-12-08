@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-it('the root entry exports the family table, the network resources factory, the transport factory, the engine endpoint guard and the record fact names as its only runtime values', async () => {
+it('the root entry exports the family table, the network resources factory, the transport factory, the engine endpoint guard, the record fact names and the wire prefix of a body as its only runtime values', async () => {
   const root: object = await import('@omne-harness/pi-ai-transport')
   expect(Object.keys(root).toSorted()).toEqual([
     'PROTOCOLS',
@@ -15,7 +15,9 @@ it('the root entry exports the family table, the network resources factory, the 
     'isProviderEndpoint',
     'recordAdoption',
     'recordProvider',
+    'relate',
     'replayFormatsOf',
+    'wireBlocks',
   ])
 })
 

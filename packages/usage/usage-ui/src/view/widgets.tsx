@@ -125,6 +125,27 @@ const costOf = (result: QueryResult, reckoned: boolean): string | null => {
 
 type Figure = Readonly<{ label: string; value: string | null; detail?: string }>
 
+const LOST: readonly (readonly [keyof NonNullable<QueryResult['total']['cacheLost']>, string])[] = [
+  ['declared', '有原因的变化'],
+  ['expired', '过期'],
+  ['upstream', '上游'],
+  ['unexplained', '没有原因'],
+]
+
+/** Under the hit rate: the share of what should have been read that was, and what was not, by cause. */
+function efficiencyOf(total: QueryResult['total']): string | null {
+  const efficiency = total.rates.cacheEfficiency
+  if (efficiency?.kind !== 'known') return null
+  const lost = LOST.flatMap(([cause, label]) => {
+    const tokens = Number(total.cacheLost?.[cause] ?? '0')
+    return tokens > 0 ? [`${label} ${formatNumber(tokens, { compact: true })}`] : []
+  })
+  const line = `命中效率 ${formatPercent(Number(efficiency.value))}`
+  return lost.length === 0 ? line : `${line}；没读到：${lost.join('、')}`
+}
+
+const withDetail = (detail: string | null) => (detail === null ? {} : { detail })
+
 function figuresOf(result: QueryResult): readonly Figure[] {
   const model = result.groups.find(cell => cell.key[0] === 'model')?.measures
   const { tokens, rates, duration, cost } = result.total
@@ -149,6 +170,7 @@ function figuresOf(result: QueryResult): readonly Figure[] {
     {
       label: '缓存命中率',
       value: rates.cacheHit.kind === 'known' ? formatPercent(Number(rates.cacheHit.value)) : null,
+      ...withDetail(efficiencyOf(result.total)),
     },
     {
       label: '首字延迟（中位）',
