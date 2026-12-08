@@ -51,12 +51,11 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 
 | 编号 | 性质                                   | 守的规则                                                         | 代码位置与守卫                                                                                                                                                                    |
 | ---- | -------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q1   | `PushesPaced`                          | 连续第 k 次 unavailable 推送不早于前 k−1 次等待之和              | [result-delivery.ts](../src/result-delivery.ts) 的 `pace` 与 `pacedAway`；`tests/delivery/backoff-bound.spec.ts`、`tests/delivery/unavailable-receiver.spec.ts`                   |
+| Q1 | `PushesPaced` | 连续第 k 次没有保存的推送不早于前 k−1 次等待之和，不论接收方答的是什么 | [delivery-pacing.ts](../src/delivery-pacing.ts) 的 `pace` 与 `away`；`tests/delivery/backoff-bound.spec.ts`、`tests/delivery/unavailable-receiver.spec.ts`、`tests/delivery/receiver-failure.spec.ts` |
 | Q2   | `DelayCapped`                          | 等待不超过 `maxMs`                                               | `pace`：`delay = last ? min(2·last, maxMs) : initialMs`                                                                                                                           |
-| Q3   | `OwedUntilSaved`                       | unavailable 与确定失败都不结束交付责任                           | `push` 只在保存后 `unpace` 并 `state.save`                                                                                                                                        |
-| Q4   | `ResetAfterAnswer`                     | 没有 unavailable 的答复清除退避                                  | `failed` 与保存分支清除表项                                                                                                                                                       |
-| Q5   | `WarnPerPacedPush`                     | 每次进入退避写一条具名 warn                                      | `pace` 里的 `input.warn`                                                                                                                                                          |
-| Q6   | `WarnPerDefiniteFailure`               | 每次确定失败（denied、invalid、异常）写一条具名 warn，交付仍待推 | `failed`；`push` 与 `receiverOf` 的 `try`；`tests/delivery/receiver-failure.spec.ts`                                                                                              |
+| Q3 | `OwedUntilSaved` | unavailable 与确定失败都不结束交付责任 | `push` 只在保存后 `settled` 并 `state.save` |
+| Q5 | `WarnPerPacedPush` | 每次答 unavailable 的推送写一条具名 warn，带下一次的等待 | `unavailable` 里的 `input.say` |
+| Q6 | `WarnPerDefiniteFailure` | 每次确定失败（denied、invalid、异常）写一条具名 warn，带下一次的等待，交付仍待推 | `failed`；`push` 与 `receiverOf` 的 `try`；`tests/delivery/receiver-failure.spec.ts` |
 | Q7   | `TableFollowsDelivery`、`TableBounded` | 只有仍待推的交付有表项，表的大小不超过在途交付数                 | `unpaceCall`（撤权）、`retainPaced`（run 结束）、`release`（执行器放弃）、`paced.clear()`（关闭）；`tests/delivery/receiver-failure.spec.ts`、`tests/executor-retirement.spec.ts` |
 | L    | 无（只有守卫）                         | 等待结束后的驱动一定推送                                         | `tests/delivery/backoff-bound.spec.ts`                                                                                                                                            |
 
@@ -64,9 +63,9 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 | ---------------------------------------------- | ---- | --------------------------------------------------------------------- |
 | `DeliveryBackoff.cfg`                          | 正控 | 全部不变式成立（一个交付）                                            |
 | `DeliveryBackoff-table.cfg`                    | 正控 | 全部不变式成立，含 `TableFollowsDelivery`、`TableBounded`（两个交付） |
-| `DeliveryBackoff-unsafe-hot-loop.cfg`          | 负控 | 违反 `PushesPaced`                                                    |
+| `DeliveryBackoff-unsafe-hot-loop.cfg` | 负控 | 违反 `PushesPaced`（推送从不等） |
 | `DeliveryBackoff-unsafe-no-cap.cfg`            | 负控 | 违反 `DelayCapped`                                                    |
-| `DeliveryBackoff-unsafe-no-reset.cfg`          | 负控 | 违反 `ResetAfterAnswer`                                               |
+| `DeliveryBackoff-unsafe-hot-loop-on-failure.cfg` | 负控 | 违反 `PushesPaced`（确定失败之后不等，下一轮驱动立刻再推） |
 | `DeliveryBackoff-unsafe-drop.cfg`              | 负控 | 违反 `OwedUntilSaved`                                                 |
 | `DeliveryBackoff-unsafe-drop-on-failure.cfg`   | 负控 | 违反 `OwedUntilSaved`（确定失败结束了交付）                           |
 | `DeliveryBackoff-unsafe-silent.cfg`            | 负控 | 违反 `WarnPerPacedPush`                                               |
