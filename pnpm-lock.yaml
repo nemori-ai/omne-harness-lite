@@ -8878,6 +8878,9 @@ importers:
         specifier: 'catalog:'
         version: 19.3.0(react@19.3.0)
     devDependencies:
+      '@omne-harness/message':
+        specifier: workspace:*
+        version: link:../../common/message
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2

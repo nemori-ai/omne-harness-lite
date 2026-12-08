@@ -142,19 +142,19 @@ function noticeOf(block: Plain): CallOutcome | undefined {
 
 export const sentKey = (message: string): string => `sent:${message}`
 
+const hiddenBlock = (block: Plain): boolean =>
+  isRecord(block) && isRecord(block['visibility']) && block['visibility']['toHuman'] === false
+
+const hiddenMessage = ({ blocks }: MessageRead): boolean =>
+  blocks.length > 0 && blocks.every(hiddenBlock)
+
 function messageParts({ blocks, id }: MessageRead, prefix: string): Part[] {
   const parts: Part[] = []
   let result: { parts: Part[]; outcome: CallOutcome } | null = null
   blocks.forEach((block, at) => {
     const key = `${prefix}:${at}`
     if (isRecord(block) && block['kind'] === 'reasoning_state') return
-    if (
-      isRecord(block) &&
-      block['kind'] === 'file' &&
-      isRecord(block['visibility']) &&
-      block['visibility']['toHuman'] === false
-    )
-      return
+    if (hiddenBlock(block)) return
     if (isRecord(block) && block['kind'] === 'tool_result') {
       result = { parts: [], outcome: 'returned' }
       parts.push({ kind: 'tool-result', key, callId: textOf(block['callId']) ?? '', result })
@@ -422,9 +422,8 @@ function chatOf(walk: Walk, message: MessageRead, key: string, role: 'user' | 'a
 
 const assistantItem: ItemFrom = (walk, entry) => {
   const message = messageOf(entry)
-  return message === null
-    ? unknownItem(walk, entry)
-    : chatOf(walk, message, entry.entryId, 'assistant')
+  if (message === null) return unknownItem(walk, entry)
+  return hiddenMessage(message) ? null : chatOf(walk, message, entry.entryId, 'assistant')
 }
 
 /** A person's words stand where a run took them; accepted while a run was underway, they wait in line till then. */
@@ -432,7 +431,7 @@ const userItem: ItemFrom = (walk, entry) => {
   const message = messageOf(entry)
   if (message === null) return unknownItem(walk, entry)
   const id = message.id
-  if (id !== null && walk.taken.has(id)) return null
+  if ((id !== null && walk.taken.has(id)) || hiddenMessage(message)) return null
   if (walk.runOpen) {
     walk.inLine.add(entry.entryId)
     return null
@@ -448,7 +447,7 @@ const deliveredItem: ItemFrom = (walk, entry) => {
     const reminder = walk.reminders.get(id)
     return reminder === undefined ? null : outcomeItem(walk, reminder)
   }
-  if (message.role !== 'user' || walk.drawn.has(id)) return null
+  if (message.role !== 'user' || walk.drawn.has(id) || hiddenMessage(message)) return null
   walk.drawn.add(id)
   return {
     ...chatOf(walk, message, walk.accepted.get(id) ?? entry.entryId, 'user'),
