@@ -18,6 +18,7 @@ const SETS = {
     all: ['model', 'effort', 'fork', 'media', 'unfit', 'back', 'two'],
     runner: 'lv-tune-run.mjs',
     minutes: 15,
+    background: true,
   },
 }
 const args = process.argv.slice(2)
@@ -97,7 +98,7 @@ const read = ({ journey, dir }) => {
   if (!existsSync(history)) return kept
   // The classes are read again from the kept history, so that two rounds are sorted by the same rule; follow is
   // judged from its facts in every round (the first round's check words were also the person's own).
-  const calls = trajectory(readFileSync(history, 'utf8'))
+  const calls = trajectory(readFileSync(history, 'utf8'), { background: set.background === true })
   const count = kind => calls.filter(call => call.class === kind).length
   const counts = {
     all: calls.length,

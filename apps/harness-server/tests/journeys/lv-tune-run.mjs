@@ -468,7 +468,7 @@ try {
   // The calls of the person's session first, then of each session it dispatched.
   histories.sort((x, y) => (x.session === main() ? -1 : y.session === main() ? 1 : 0))
   const calls = histories.flatMap(each =>
-    trajectory(each.text).map(call => ({
+    trajectory(each.text, { background: true }).map(call => ({
       ...call,
       session: each.session === main() ? 'a' : each.session,
     })),
