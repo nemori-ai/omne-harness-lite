@@ -34,7 +34,8 @@ export type IntakeClock = Readonly<{
 }>
 
 const SYSTEM_CLOCK: IntakeClock = {
-  now: () => performance.now(),
+  now: () =>
+    /* wall-clock: operation-timing -- The least time between two entries of one source is a monotonic duration. */ performance.now(),
   after(ms, run) {
     const handle = setTimeout(run, ms)
     handle.unref()

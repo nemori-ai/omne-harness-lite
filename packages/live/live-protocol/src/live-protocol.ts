@@ -39,7 +39,6 @@ const view = {
 } as const
 const ofSession = { tenant: { rule: tenant }, session: { rule: sessionId } } as const
 const ofLeg = { ...ofSession, leg: { rule: text } } as const
-/** An input source of the session's calls: on says whether it runs, or would run, in the call now; a name with two sources is a conflict. */
 const source = {
   kind: 'one-of',
   rules: [
@@ -101,7 +100,6 @@ export const liveProtocol = defineProtocol({
         succeeded: ruleCodec(object({ sources: { rule: { kind: 'array', item: source } } })),
       },
     },
-    /** Turns one input source on or off for the call of this leg; the change holds from the next read of the source. */
     switch: {
       ...commit,
       since: 2,
