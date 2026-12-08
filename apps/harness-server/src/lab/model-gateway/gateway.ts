@@ -74,8 +74,7 @@ export type ModelGateway = Readonly<{
   close(): Promise<void>
 }>
 
-/** A key and a certificate for 127.0.0.1 alone, made in the directory given. Two servers of one
- * process that are both trusted name themselves apart: a verifier finds the issuer by its name. */
+/** A certificate for 127.0.0.1; two trusted servers of one process need two names, the issuer is found by it. */
 export function certificate(
   directory: string,
   name = '127.0.0.1',
