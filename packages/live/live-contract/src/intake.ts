@@ -19,6 +19,8 @@ export type IntakeHost = Readonly<{
   session: SessionId
   member: string
   emit(entry: IntakeEntry): void
+  /** The source cannot go on in this call: the host stops it and writes why in the session. */
+  fail(reason: string): void
 }>
 
 export type IntakeStop = () => unknown

@@ -250,7 +250,8 @@ export class IntakeRunner implements LiveIntake, LegWatch {
     }
     if (stateOf(item) !== 'starting') return
     const emit = (entry: IntakeEntry) => this.#emit(call, key, item, entry)
-    const outcome = await this.#within(() => source.start({ tenant, session, member, emit }))
+    const fail = (reason: string) => this.#fail(call, key, item, `it stopped itself: ${reason}`)
+    const outcome = await this.#within(() => source.start({ tenant, session, member, emit, fail }))
     if (outcome.kind === 'late') {
       void outcome.started.then(stop =>
         halt(typeof stop === 'function' ? (stop as IntakeStop) : undefined),

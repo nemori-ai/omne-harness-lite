@@ -30,6 +30,8 @@ import {
   liveLegsKey,
 } from '@omne-harness/live-cordis-contract/cordis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { LIVE_INTAKE_SOURCES_POINT } from '@omne-harness/live-contract'
+import { GUEST_FORMS_POINT } from '@omne-harness/plugin-host-local'
 import { modelLiveHandshakeKey } from '@omne-harness/model-cordis-contract/cordis'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import { z } from 'zod'
@@ -38,6 +40,7 @@ import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
 import { LIVE_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
+import { INTAKE_GIVES, INTAKE_GUEST_EXAMPLE, intakeGuestForm } from './guest-source.ts'
 import { accessIdentityOfCall } from '../server-entry/identity.ts'
 import { principalFacts } from '../session-access/index.ts'
 import { loopSelections, loopTargets } from '../session-access/loops.ts'
@@ -106,8 +109,28 @@ export const liveRow = defineRow({
     const ports = legSessionPorts(ctx)
     installRowGrant(ctx, LIVE_COMPONENT)
     declareIntakeSources(ctx)
+    const dynamis = ctx.get(dynamisKey) as DynamisService
+    const form = intakeGuestForm({
+      principal: ctx.get(LIVE_PRINCIPAL_KEY),
+      intervalMs: intakeIntervalMs,
+    })
+    ctx.effect(
+      () =>
+        dynamis.put([
+          {
+            point: GUEST_FORMS_POINT,
+            key: LIVE_INTAKE_SOURCES_POINT,
+            id: '',
+            scope: [],
+            rank: 0,
+            digest: `${LIVE_INTAKE_SOURCES_POINT}@live`,
+            item: { form, gives: INTAKE_GIVES, example: INTAKE_GUEST_EXAMPLE },
+          },
+        ]),
+      'live.intake-guest-form',
+    )
     const intake = new IntakeRunner({
-      read: intakeSourcesOn(ctx.get(dynamisKey) as DynamisService, text => {
+      read: intakeSourcesOn(dynamis, text => {
         const tenant = tenantCodec.parse(text)
         if (!tenant.ok) throw new TypeError('live: no tenant')
         return tenantScope(tenant.value)

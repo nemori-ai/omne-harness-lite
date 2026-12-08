@@ -197,7 +197,13 @@ describe('the point live.intake-sources (C401)', () => {
     expect(ticker.hosts).toEqual([])
     await leg.connect()
     expect(ticker.hosts).toEqual([
-      { tenant: textOf(T1), session: 'ses_1', member: 'acc_erin', emit: expect.any(Function) },
+      {
+        tenant: textOf(T1),
+        session: 'ses_1',
+        member: 'acc_erin',
+        emit: expect.any(Function),
+        fail: expect.any(Function),
+      },
     ])
   })
 
@@ -317,6 +323,33 @@ describe('the point live.intake-sources (C401)', () => {
     expect(
       listed.kind === 'sources' ? listed.sources.map(each => 'on' in each && each.on) : listed,
     ).toEqual([true, false, false, false])
+  })
+
+  it('Q8: a source that says it cannot go on is stopped in this call and the session is told why; it gives nothing after, the others go on', async () => {
+    const { put, call, given, time } = await world()
+    const quitter = recorded('test.quitter', true)
+    const good = recorded('test.good', true)
+    await put(quitter.source, good.source)
+    const leg = await call()
+    await leg.connect()
+    await flush()
+    quitter.hosts.at(-1)?.fail('the window it watched is gone')
+    await flush()
+    time.advance(2000)
+    quitter.emit({ text: 'after it stopped' })
+    good.emit({ text: 'still here' })
+    await flush()
+    expect([notes(given), quitter.stops(), entries(given).map(each => each.source)]).toEqual([
+      [
+        {
+          kind: 'stopped',
+          source: 'test.quitter',
+          detail: 'it stopped itself: the window it watched is gone',
+        },
+      ],
+      1,
+      ['test.good'],
+    ])
   })
 
   it('Q9: a source taken away is not started for a new call, and in a call that runs its entries are no longer taken', async () => {

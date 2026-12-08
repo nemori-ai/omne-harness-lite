@@ -214,6 +214,7 @@ export type IntakeHost = Readonly<{
     session: SessionId;
     member: string;
     emit(entry: IntakeEntry): void;
+    fail(reason: string): void;
 }>;
 export type IntakeStop = () => unknown;
 export type IntakeSource = Readonly<{

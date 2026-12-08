@@ -1,0 +1,121 @@
+import {
+  isIntakeSourceName,
+  type IntakeEntry,
+  type IntakeSource,
+} from '@omne-harness/live-contract'
+import type { GuestForm } from '@omne-harness/plugin-host-local'
+import { callerBound } from '@omne-harness/plugin-protocol'
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const said = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+export type GuestSourceTimers = Readonly<{ every(ms: number, run: () => void): () => void }>
+
+const SYSTEM_TIMERS: GuestSourceTimers = {
+  every(ms, run) {
+    const handle = setInterval(run, ms)
+    handle.unref()
+    return () => clearInterval(handle)
+  },
+}
+
+type Pull = (input: Readonly<Record<string, unknown>>) => Promise<unknown>
+
+/** How the code of a tenant's plugin becomes an input source: that code runs only while it is called, so it gives a
+ * pull, not a start, and while the call runs the host asks it for the next entry, as Live's principal. */
+export function intakeGuestForm({
+  principal,
+  intervalMs,
+  timers = SYSTEM_TIMERS,
+}: Readonly<{ principal: unknown; intervalMs: number; timers?: GuestSourceTimers }>): GuestForm {
+  return (made, context) => {
+    if (!isRecord(made))
+      throw new TypeError(
+        'the code gives the declaration of a source: { name, label, enabled, pull, pullEveryMs? }',
+      )
+    const { name, label, enabled, pull, pullEveryMs } = made
+    if (name !== context.key || typeof name !== 'string' || !isIntakeSourceName(name))
+      throw new TypeError(`the name of the source is not its key ${JSON.stringify(context.key)}`)
+    if (typeof label !== 'string' || label === '') throw new TypeError('label is no text')
+    if (typeof enabled !== 'boolean') throw new TypeError('enabled is no boolean')
+    if (typeof pull !== 'function')
+      throw new TypeError(
+        'pull is no function: the code of a plugin runs only while it is called, so a source of a plugin gives pull, not start',
+      )
+    const other = Object.keys(made).find(
+      field => field !== 'pull' && typeof made[field] === 'function',
+    )
+    if (other !== undefined)
+      throw new TypeError(`${other} is a function: a source takes no function but pull`)
+    if (
+      pullEveryMs !== undefined &&
+      !(Number.isSafeInteger(pullEveryMs) && Number(pullEveryMs) > 0)
+    )
+      throw new TypeError('pullEveryMs is no whole number of milliseconds')
+    const every = Math.max(intervalMs, Number(pullEveryMs ?? intervalMs))
+    const bound = callerBound({ pull }, { argument: 0, field: 'principal' }, context.bind) as {
+      pull: Pull
+    }
+    const source: IntakeSource = {
+      name,
+      label,
+      enabled,
+      start(host) {
+        let cursor: unknown = null
+        let busy = false
+        let stopped = false
+        const tick = async () => {
+          if (busy || stopped) return
+          busy = true
+          try {
+            const answer = await bound.pull({
+              principal,
+              tenant: host.tenant,
+              session: host.session,
+              member: host.member,
+              cursor,
+            })
+            if (stopped) return
+            if (!isRecord(answer)) {
+              host.fail('its pull answered no { entry?, cursor }')
+              return
+            }
+            cursor = answer['cursor'] ?? null
+            if (answer['entry'] !== undefined) host.emit(answer['entry'] as IntakeEntry)
+          } catch (error) {
+            if (!stopped) host.fail(`its pull failed: ${said(error)}`)
+          } finally {
+            busy = false
+          }
+        }
+        const cancel = timers.every(every, () => void tick())
+        void tick()
+        return () => {
+          stopped = true
+          cancel()
+        }
+      },
+    }
+    return source
+  }
+}
+
+export const INTAKE_GIVES =
+  '{ name: the key, label, enabled, pull, pullEveryMs? }. While a call runs with this source on, the host calls pull({ principal, tenant, session, member, cursor, ports }) no more often than pullEveryMs and at least 2000 ms apart; it answers { entry?: { text, content? }, cursor }, and the cursor comes back with the next pull. A pull that throws or answers something else stops the source for that call. A function other than pull is refused.'
+
+export const INTAKE_GUEST_EXAMPLE = [
+  'export function source() {',
+  '  return {',
+  "    name: 'notes.ticker',",
+  "    label: 'Ticker',",
+  '    enabled: false,',
+  '    pullEveryMs: 5000,',
+  '    async pull({ cursor }) {',
+  '      const n = (cursor ?? 0) + 1',
+  '      return { entry: { text: `tick ${n}` }, cursor: n }',
+  '    },',
+  '  }',
+  '}',
+].join('\n')
