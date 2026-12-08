@@ -5,7 +5,6 @@ import type { ContinuedPrefix } from '@omne-harness/model-contract/provider'
 
 export type WireBlocks = Readonly<{
   summary: WirePrefix
-  /** The digest of the first blocks of the request; null past its end. */
   digestAt(blocks: number): string | null
   bytesAt(blocks: number): string | null
 }>
@@ -13,14 +12,13 @@ export type WireBlocks = Readonly<{
 type Block = Readonly<{ text: string; mark?: string | null }>
 
 const sha = (text: string): string => createHash('sha256').update(text).digest('hex')
-const START = sha('wire-prefix/1')
+// The digest of no blocks: the SHA-256 of `wire-prefix/1`, the version of this way of counting blocks.
+const START = '9f6263400f8b9b2c3fc4dd00612c1d2370eb401a17fddcb5b49d52bafbc732dc'
 const MARK = 'cache_control'
 const SECONDS: Readonly<Record<string, number>> = { m: 60, h: 3600 }
 
-function member(value: JsonValue | undefined, key: string): JsonValue | undefined {
-  return value?.kind === 'object'
-    ? value.entries.find(entry => entry.key === key)?.value
-    : undefined
+function member(value: JsonValue, key: string): JsonValue | undefined {
+  return value.kind === 'object' ? value.entries.find(entry => entry.key === key)?.value : undefined
 }
 
 const itemsOf = (value: JsonValue | undefined): readonly JsonValue[] =>
@@ -52,9 +50,11 @@ function messageBlocks(message: JsonValue): readonly Block[] {
   const head = `${writeJsonText(without(message, 'content', MARK))}\n`
   const blocks = parts.map(part => blockOf(part, head))
   const mark = member(message, MARK)
-  const last = blocks.at(-1)
-  if (mark === undefined || last === undefined) return blocks
-  return [...blocks.slice(0, -1), { ...last, mark: lifetimeOf(mark) }]
+  if (mark === undefined) return blocks
+  const lifetime = lifetimeOf(mark)
+  return blocks.map((block, index) =>
+    index === blocks.length - 1 ? { ...block, mark: lifetime } : block,
+  )
 }
 
 function isInstruction(message: JsonValue): boolean {
@@ -94,8 +94,7 @@ export function wireBlocks(body: JsonValue): WireBlocks | null {
     bytes.push((bytes[index] ?? 0) + Buffer.byteLength(block.text))
     if (block.mark !== undefined) marks.push({ at: index + 1, digest, lifetime: block.mark })
   }
-  const digestAt = (count: number): string | null =>
-    Number.isInteger(count) && count >= 0 ? (digests[count] ?? null) : null
+  const digestAt = (count: number): string | null => digests[count] ?? null
   const at = (count: number) => ({ blocks: count, digest: digests[count] ?? START })
   return {
     summary: {
@@ -123,7 +122,7 @@ function divergence(previous: WirePrefix, current: WireBlocks): WireRelation {
   if (!holds(previous.system.blocks, previous.system.digest))
     return leaves('system', previous.tools.blocks)
   const kept = previous.marks
-    .filter(mark => mark.at >= previous.system.blocks && holds(mark.at, mark.digest))
+    .filter(mark => holds(mark.at, mark.digest))
     .reduce((most, mark) => Math.max(most, mark.at), previous.system.blocks)
   return leaves('history', kept)
 }

@@ -214,7 +214,8 @@ describe('the cost of a wire prefix', () => {
     return best
   }
 
-  it('grows with the bytes of the request and no faster', () => {
+  // Slow: it hashes 36 MiB and reads the wall clock, which a loaded machine or an instrumented build stretches.
+  it('grows with the bytes of the request and no faster', { tags: ['slow'] }, () => {
     const small = bodyOfSize(64)
     const large = bodyOfSize(512)
     expect(Number(wireBlocks(small)?.summary.bytes)).toBeGreaterThan(4 * 1024 * 1024)

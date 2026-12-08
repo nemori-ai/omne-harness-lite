@@ -226,6 +226,82 @@ describe('the cache account of one dispatch', () => {
         usage: { input: '5', read: '300', written: '895' },
       }),
     ).toEqual(measured({ read: '300', first: '900' }))
+    const short = { input: '5', read: '300', written: '895' }
+    for (const missing of [{ cached: null }, { total: null }, { bytes: '0' }])
+      expect(judged({ continued: continued(missing), usage: short })).toEqual(
+        measured({ read: '300', first: '900' }),
+      )
+  })
+
+  it('has nothing to compare with when the record of the dispatch keeps no continued call', () => {
+    expect(judged({ continued: null, usage: { input: '5', read: '300', written: '895' } })).toEqual(
+      measured({ read: '300', first: '900' }),
+    )
+  })
+
+  it('does not compare a request its fingerprint calls the first of a chain, whatever it was told', () => {
+    expect(
+      judged({
+        wire: wire({ kind: 'first', why: 'unreadable' }),
+        usage: { input: '5', read: '300', written: '895' },
+      }),
+    ).toEqual(measured({ read: '300', first: '900' }))
+  })
+
+  it('charges a short read to expiry only once the lifetime has passed', () => {
+    const short = { input: '5', read: '300', written: '895' }
+    const causeAt = (sentAt: string | null, at: string | null = SENT) => {
+      const account = judged({ continued: continued({ at }), usage: short, sentAt })
+      return account.kind === 'measured' ? account.lost.map(part => part.cause) : null
+    }
+    expect(causeAt('2026-12-07T10:05:00.000Z')).toEqual(['upstream'])
+    expect(causeAt('2026-12-07T10:05:00.001Z')).toEqual(['expired'])
+    expect(causeAt(null)).toEqual(['upstream'])
+    expect(causeAt(SEVEN_MINUTES_LATER, null)).toEqual(['upstream'])
+  })
+
+  it('charges no change when the request read all the continued one left, wherever it leaves it', () => {
+    expect(
+      judged({
+        wire: wire({ kind: 'diverges', layer: 'history', kept: 4, keptBytes: '4000' }),
+        usage: { input: '5', read: '1000', written: '195' },
+      }),
+    ).toEqual(measured({ read: '1000', fresh: '200' }))
+  })
+
+  it('allows each declared reason exactly the layers it may change', () => {
+    const layers = ['tools', 'system', 'history'] as const
+    const expected: Readonly<Record<string, readonly string[]>> = {
+      none: [],
+      'tool-set': ['tools', 'system', 'history'],
+      'system-prompt': ['system', 'history'],
+      compaction: ['history'],
+      extension: ['history'],
+      withdrawn: ['history'],
+    }
+    for (const declared of DECLARED_CHANGES) {
+      const allowed = layers.filter(layer => {
+        const account = judged({
+          wire: wire({ kind: 'diverges', layer, kept: 0, keptBytes: '0' }),
+          declared,
+          usage: { input: '5', read: '0', written: '1195' },
+        })
+        if (account.kind !== 'measured') throw new Error('measured')
+        return account.lost.some(part => part.cause === 'declared')
+      })
+      expect(allowed, declared).toEqual(expected[declared])
+    }
+  })
+
+  it('takes a change Model made itself for the reason of a change in the history only', () => {
+    const own = ['media-omitted'] as const
+    const usage = { input: '5', read: '0', written: '1195' }
+    expect(
+      judged({
+        wire: wire({ kind: 'diverges', layer: 'system', kept: 2, keptBytes: '0' }, own),
+        usage,
+      }),
+    ).toMatchObject({ lost: [{ cause: 'unexplained', tokens: '1000', change: null }] })
   })
 })
 

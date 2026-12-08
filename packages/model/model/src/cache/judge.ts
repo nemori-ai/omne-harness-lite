@@ -22,23 +22,13 @@ const min = (left: bigint, right: bigint): bigint => (left < right ? left : righ
 const max = (left: bigint, right: bigint): bigint => (left > right ? left : right)
 
 /** The layers a declared reason may change: the tool set changes everything, the system prompt all after the tools. */
-function permits(declared: DeclaredChange, layer: WireLayer): boolean {
-  switch (declared) {
-    case 'none':
-      return false
-    case 'tool-set':
-      return true
-    case 'system-prompt':
-      return layer !== 'tools'
-    case 'compaction':
-    case 'extension':
-    case 'withdrawn':
-      return layer === 'history'
-    default: {
-      const _exhaustive: never = declared
-      return _exhaustive
-    }
-  }
+const PERMITTED: Readonly<Record<DeclaredChange, readonly WireLayer[]>> = {
+  none: [],
+  'tool-set': ['tools', 'system', 'history'],
+  'system-prompt': ['system', 'history'],
+  compaction: ['history'],
+  extension: ['history'],
+  withdrawn: ['history'],
 }
 
 function changeLoss(
@@ -46,44 +36,39 @@ function changeLoss(
   own: readonly OwnChange[],
   layer: WireLayer,
 ): Pick<CacheLossPart, 'cause' | 'change'> {
-  if (permits(declared, layer)) return { cause: 'declared', change: declared }
+  if (PERMITTED[declared].includes(layer)) return { cause: 'declared', change: declared }
   const [made] = own
   if (layer === 'history' && made !== undefined) return { cause: 'declared', change: made }
   return { cause: 'unexplained', change: declared === 'none' ? null : declared }
 }
 
-function expired(continued: ContinuedCall, sentAt: string | null): boolean {
-  if (continued.lifetime === null || continued.at === null || sentAt === null) return false
-  const elapsed = Date.parse(sentAt) - Date.parse(continued.at)
-  return Number.isFinite(elapsed) && elapsed > Number(continued.lifetime) * 1000
-}
+type Basis = Readonly<{ cached: bigint; total: bigint; bytes: bigint; expired: boolean }>
 
-type Amounts = Readonly<{ cached: bigint; total: bigint; bytes: bigint }>
-
-function amountsOf(continued: ContinuedCall | null): Amounts | null {
+/** What the continued request left, when it reported it; an unknown moment is not past the lifetime. */
+function basisOf(continued: ContinuedCall | null, sentAt: string | null): Basis | null {
   if (continued === null || continued.cached === null || continued.total === null) return null
   const bytes = BigInt(continued.bytes)
-  return bytes > 0n
-    ? { cached: BigInt(continued.cached), total: BigInt(continued.total), bytes }
-    : null
-}
-
-/** The tokens the continued request left before the place where this one leaves it. */
-function keptOf(relation: WireRecord['relation'], amounts: Amounts): bigint {
-  if (relation.kind !== 'diverges') return amounts.cached
-  const before = (amounts.total * min(BigInt(relation.keptBytes), amounts.bytes)) / amounts.bytes
-  return min(before, amounts.cached)
+  if (bytes === 0n) return null
+  const elapsed = Date.parse(sentAt ?? '') - Date.parse(continued.at ?? '')
+  const { lifetime } = continued
+  return {
+    cached: BigInt(continued.cached),
+    total: BigInt(continued.total),
+    bytes,
+    expired: lifetime !== null && elapsed > Number(lifetime) * 1000,
+  }
 }
 
 /** Splits the input of one dispatch into what it read, what is new, and what it should have read and did not. */
 export function judgeCache(input: CacheJudgeInput): CacheAccount {
-  const { wire, continued, usage } = input
+  const { wire, usage } = input
   if (wire === null) return { kind: 'unmeasured', why: 'no-fingerprint' }
   if (usage === null) return { kind: 'unmeasured', why: 'usage-absent' }
   const read = BigInt(usage.read)
   const total = BigInt(usage.input) + read + BigInt(usage.written)
-  const amounts = amountsOf(continued)
-  if (wire.relation.kind === 'first' || continued === null || amounts === null)
+  const { relation } = wire
+  const basis = relation.kind === 'first' ? null : basisOf(input.continued, input.sentAt)
+  if (basis === null)
     return {
       kind: 'measured',
       read: String(read),
@@ -91,19 +76,23 @@ export function judgeCache(input: CacheJudgeInput): CacheAccount {
       first: String(total - read),
       lost: [],
     }
-  const readable = min(amounts.cached, total)
-  const kept = min(keptOf(wire.relation, amounts), readable)
-  const changed = max(readable - max(read, kept), 0n)
-  const short = max(kept - read, 0n)
+  const readable = min(basis.cached, total)
   const lost: CacheLossPart[] = []
-  if (wire.relation.kind === 'diverges' && changed > 0n)
-    lost.push({
-      ...changeLoss(input.declared, wire.own ?? [], wire.relation.layer),
-      tokens: String(changed),
-    })
+  let kept = readable
+  if (relation.kind === 'diverges') {
+    const before = (basis.total * min(BigInt(relation.keptBytes), basis.bytes)) / basis.bytes
+    kept = min(before, readable)
+    const changed = readable - max(read, kept)
+    if (changed > 0n)
+      lost.push({
+        ...changeLoss(input.declared, wire.own ?? [], relation.layer),
+        tokens: String(changed),
+      })
+  }
+  const short = kept - read
   if (short > 0n)
     lost.push({
-      cause: expired(continued, input.sentAt) ? 'expired' : 'upstream',
+      cause: basis.expired ? 'expired' : 'upstream',
       tokens: String(short),
       change: null,
     })
