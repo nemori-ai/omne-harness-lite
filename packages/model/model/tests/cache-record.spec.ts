@@ -15,6 +15,7 @@ import {
 } from '@omne-harness/model-contract/provider'
 import { chainBasisOf, chainedOf, dispatchFactOf } from '@omne-harness/model/commands'
 import { createMemoryModelCommands } from '@omne-harness/model/testing'
+import { withCache } from '../src/cache/record.ts'
 import { callId, fixture, instance, op, proof, request, unbox } from './memory-fixture.ts'
 
 function textBlock(text: string) {
@@ -176,6 +177,16 @@ describe('the cache account in the record of a dispatch', () => {
     })
   })
 
+  it('measures the lifetime of what it continues up to the moment the dispatch was sent', async () => {
+    const record = await sent({
+      wire: { ...WIRE, relation: { kind: 'extends' } },
+      continued: { ...CONTINUED, at: '2026-10-18T23:00:00.000Z' },
+      facts: [account({ input: '5', 'cache-read': '300', 'cache-write': '895' }), ...ended(DONE)],
+    })
+    expect(record.instants?.sent).toBeTypeOf('string')
+    expect(record.cache).toMatchObject({ lost: [{ cause: 'expired', tokens: '700' }] })
+  })
+
   it('charges what lies after the change to the reason the request states', async () => {
     const record = await sent({
       wire: {
@@ -201,6 +212,18 @@ describe('the cache account in the record of a dispatch', () => {
   it('is absent while the usage is not known, and for a dispatch that did not complete', async () => {
     expect((await sent({ wire: WIRE, facts: ended(DONE) })).cache).toBeUndefined()
     expect((await sent({ wire: WIRE, facts: [READ_ALL, ...ended(LOST)] })).cache).toBeUndefined()
+  })
+
+  it('is never given to a dispatch of a request that is not for a language model, nor without a request', () => {
+    const record = {
+      materialization: { receipt: { wire: WIRE } },
+      account: { usage: usage({ input: '5', 'cache-read': '1000' }).usage },
+      terminal: null,
+      instants: { sent: '2026-10-19T00:00:01.000Z' },
+      cache: { kind: 'unmeasured', why: 'usage-absent' },
+    } as unknown as DispatchRecord
+    expect(withCache({ kind: 'generation' } as never, record)).not.toHaveProperty('cache')
+    expect(withCache(null, record)).toBe(record)
   })
 
   it('goes into the fact of the dispatch', async () => {
@@ -304,6 +327,43 @@ describe('what a request carries of the call it continues', () => {
     } as never)
     expect(await chainBasisOf(reading({ ok: [longest] }), access, PREVIOUS)).toMatchObject({
       continued: { lifetime: '3600' },
+    })
+  })
+
+  it('is the last dispatch that was both materialized and reported, not a later one that was only reported', async () => {
+    const reportedOnly = settled({ materialization: null })
+    expect(
+      await chainBasisOf(reading({ ok: [settled(), reportedOnly] }), access, PREVIOUS),
+    ).toEqual(KNOWN)
+  })
+
+  it('reads no amount from a usage item that is not a known decimal, nor without the input', async () => {
+    const nulls = { kind: 'known', continued: { cached: null, total: null } }
+    const withUsage = (items: CallAccountReport['usage']) =>
+      settled({ account: { usage: items } } as never)
+    const item = (name: string, lexeme: string, state = 'known') => ({
+      name,
+      state,
+      lexeme,
+      unit: 'token',
+    })
+    const written = item('cache-write', '395')
+    for (const items of [
+      [item('input', 'x5'), item('cache-read', '600'), written],
+      [item('input', '5x'), item('cache-read', '600'), written],
+      [item('input', '5'), item('cache-read', '600', 'unknown'), written],
+      [item('cache-read', '600'), written],
+    ])
+      expect(
+        await chainBasisOf(reading({ ok: [withUsage(items as never)] }), access, PREVIOUS),
+      ).toMatchObject(nulls)
+  })
+
+  it('knows no instant for a call whose sending was not recorded', async () => {
+    const unsent = settled({ instants: undefined } as never)
+    expect(await chainBasisOf(reading({ ok: [unsent] }), access, PREVIOUS)).toMatchObject({
+      kind: 'known',
+      continued: { at: null },
     })
   })
 

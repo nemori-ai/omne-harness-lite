@@ -46,6 +46,8 @@ function fixture(
     admit?: 'denied' | 'invalid'
     originalTooLarge?: boolean
     firstCallsTool?: boolean
+    originalUnmeasured?: boolean
+    originalUnprepared?: boolean
   } = {},
 ) {
   const input = options.request ?? request()
@@ -118,6 +120,8 @@ function fixture(
                   message.blocks.some(block => block.id === 'compaction-summary-instruction'),
                 )
                 const original = summary && given.assembled.tools.length > 0
+                if (original && options.originalUnmeasured)
+                  return fail({ kind: 'unavailable', dependency: 'meter', diagnostic: 'meter away' })
                 return succeed({
                   ...(meter === 'deferred-media'
                     ? {
@@ -167,10 +171,13 @@ function fixture(
     const { followUp: _followUp, change: _change, continues: _continues, ...content } = assembled
     return content
   }
+  const prepared: Parameters<ModelRequestPreparation<string>['prepare']>[0][] = []
   const preparation: ModelRequestPreparation<string> = {
     prepare: async given => {
       preparations++
-      return options.invalidPreparation
+      prepared.push(given)
+      return options.invalidPreparation ||
+        (options.originalUnprepared === true && given.assembled.tools.length > 0)
         ? fail({ kind: 'invalid', field: '/source/digest', reason: 'adoption' })
         : succeed({
             ...contentOf(given.assembled),
@@ -335,6 +342,7 @@ function fixture(
     counts: () => ({ admissions, acks, cancellations }),
     admitted: () => admitted,
     preparations: () => preparations,
+    prepared: () => prepared,
     measurements: () => measurements,
     restart(configuration?: DefaultCompactionConfiguration) {
       executor = create(configuration)
@@ -709,5 +717,45 @@ describe('the shape of the summary request', () => {
     const sent = f.admitted() as readonly Sent[]
     expect(sent.map(each => each.toolChoice)).toEqual(['auto', 'none'])
     expect(sent[1]).toMatchObject({ system: [], tools: [] })
+  })
+
+  it('names a tool call on the material alone as such, and does not try again', async () => {
+    const f = fixture({ request: framed(), originalTooLarge: true, firstCallsTool: true })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect((await f.drive()).outcome).toMatchObject({
+      kind: 'failed',
+      reason: 'invalid-output',
+      diagnostic: 'the no-tools summary call returned tool suggestions',
+    })
+    expect(f.counts().admissions).toBe(1)
+  })
+
+  it('waits, with no call, while the original request cannot be measured', async () => {
+    const f = fixture({ request: framed(), originalUnmeasured: true })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    for (let i = 0; i < 3; i++)
+      expect(await f.provider.reconcile(f.input.ref)).toMatchObject({
+        failure: { kind: 'unavailable', diagnostic: expect.stringContaining('meter away') },
+      })
+    expect(f.counts().admissions).toBe(0)
+  })
+
+  it('fails with no call when the original request cannot be prepared', async () => {
+    const f = fixture({ request: framed(), originalUnprepared: true })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect((await f.drive()).outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
+    expect(f.preparations()).toBe(2)
+    expect(f.counts().admissions).toBe(0)
+  })
+
+  it('prepares both shapes for the input the target takes and the source of the history', async () => {
+    const f = fixture({ request: framed() })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
+    const required = {
+      modalities: f.input.input.target.profile.profile.definition.input,
+      source: f.input.input.history.source,
+    }
+    expect(f.prepared().map(given => given.required)).toEqual([required, required])
   })
 })

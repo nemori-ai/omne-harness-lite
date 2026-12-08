@@ -229,3 +229,71 @@ describe('the marks of a chain, against an upstream with the measured semantics'
     expect(missed.length).toBeGreaterThan(0)
   })
 })
+
+describe('the marks a request carries from the one it continues', () => {
+  const digest = (at: number) => String(at).padStart(64, '0')
+  const placed = (at: number, lifetime: string | null = '300') => ({
+    at,
+    digest: digest(at),
+    lifetime,
+  })
+  const PREFIX: WirePrefix = {
+    blocks: 12,
+    whole: digest(12),
+    tools: { blocks: 1, digest: digest(1) },
+    system: { blocks: 2, digest: digest(2) },
+    marks: [placed(2), placed(5, null), placed(7, '3600')],
+    bytes: '1200',
+  }
+  const SENT = '2026-12-08T00:00:00.000Z'
+  const at = (seconds: number) => Date.parse(SENT) + seconds * 1000
+
+  it('are the marks of a known request whose lifetime has not run out, an unread lifetime never', () => {
+    const known = { kind: 'known' as const, prefix: PREFIX, sentAt: SENT }
+    expect(continuedMarks(known, at(299))?.live).toEqual([placed(2), placed(7, '3600')])
+    expect(continuedMarks(known, at(300))?.live).toEqual([placed(7, '3600')])
+    expect(continuedMarks(known, at(3600))?.live).toEqual([])
+    expect(continuedMarks({ kind: 'unreadable' }, at(0))).toBeUndefined()
+    expect(continuedMarks(undefined, at(0))).toBeUndefined()
+  })
+
+  const blocks = (same: (at: number) => boolean): WireBlocks => ({
+    summary: PREFIX,
+    digestAt: position => (same(position) ? digest(position) : 'f'.repeat(64)),
+    bytesAt: () => '0',
+  })
+  const own: WirePrefix = { ...PREFIX, marks: [placed(9)] }
+
+  it('keep, in order of position, those the request still begins with and has no mark of its own at', () => {
+    const carried = [placed(6), placed(3), placed(9, '3600'), placed(4)]
+    const kept = withCarried(
+      own,
+      carried,
+      blocks(position => position !== 4),
+    )
+    expect(kept.marks).toEqual([placed(3), placed(6), placed(9)])
+  })
+
+  it('keep no more than the last sixteen by position', () => {
+    const carried = Array.from({ length: 20 }, (_, index) => placed(index + 10))
+    const kept = withCarried(
+      own,
+      carried,
+      blocks(() => true),
+    )
+    expect(kept.marks.map(mark => mark.at)).toEqual(
+      Array.from({ length: 16 }, (_, index) => index + 14),
+    )
+  })
+
+  it('stand only on held marks inside the history, the end of the request included', () => {
+    const turns = layout([user(4), assistant, user(5)])
+    expect(cacheMarks(turns, { extends: false, held: [1, 2, 30] }, 'expected')).toEqual([12, 2, 1])
+    expect(cacheMarks(turns, { extends: true, held: [12] }, 'none')).toEqual([12])
+  })
+
+  it('mark nothing at the start of an empty request, nor the end before when nothing was answered', () => {
+    expect(cacheMarks({ tools: 0, system: 0, turns: [] }, null, 'expected')).toEqual([])
+    expect(cacheMarks({ tools: 0, system: 0, turns: [user(20)] }, null, 'expected')).toEqual([20])
+  })
+})
