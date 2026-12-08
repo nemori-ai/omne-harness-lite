@@ -23,6 +23,6 @@ export default handler('session.fork-call', (raw, port) => {
     epoch: fork.epoch,
     reply: String(reply['seq']),
     previous: previous === undefined ? null : String(previous['seq']),
-    call: call === null || call === undefined ? null : text(call),
+    call: call === null ? null : text(call),
   }
 })
