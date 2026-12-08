@@ -3,20 +3,12 @@
 // the address of direct calls (C303). A member gives an offer; the session selects the loop live with
 // that input; the call the loop opens takes the offer, answers the device, and ends when the upstream
 // hangs up. Then: a definition that does not allow live, a leg nothing takes, a reference no leg has.
-import { identityOperationsKey } from '@omne-harness/identity/cordis'
-import { loginStateCodec } from '@omne-harness/legal-identity'
 import { LEG_INPUT_TEXT, legHandshake, NO_LIVE_MODEL } from '@omne-harness/live-adapters'
-import type { LegChange, LegRef, LegView } from '@omne-harness/live-contract'
-import { liveLegsKey, type LiveLegsService } from '@omne-harness/live-cordis-contract/cordis'
+import type { LegView } from '@omne-harness/live-contract'
 import { describe, expect, it } from 'vitest'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
-import { bodyOf, savedLoginProof, savedTenant } from '../../r9/support.ts'
-import {
-  startLiveUpstream,
-  UPSTREAM_ANSWER,
-  type LiveUpstreamDouble,
-} from '../../support/live-upstream.ts'
-import { setModelSwitches } from '../../support/model-switches.ts'
+import { savedTenant } from '../../r9/support.ts'
+import { UPSTREAM_ANSWER } from '../../support/live-upstream.ts'
 import {
   askerIn,
   extensions,
@@ -24,104 +16,20 @@ import {
   plannedFollowing,
   type PlannedCall,
 } from '../../support/planned-calls.ts'
-import { tenantOf } from '../../support/protocol-clients.ts'
+import { historyOf, onReleaseTree, textsOf, type ReleaseTree } from '../../support/release-tree.ts'
 import {
-  historyOf,
-  onReleaseTree,
-  textsOf,
-  toolCallsByRequest,
-  type ReleaseTree,
-  type ReleaseTreeOptions,
-} from '../../support/release-tree.ts'
-
-const OFFER = 'v=0 offer of the device'
-const WAIT_MS = 60_000
-
-/** Waits for a step of the walk; one that has not come by the bound fails on its assertion, not on the timeout of the test. */
-async function within<T>(
-  what: string,
-  read: () => T | Promise<T>,
-  done: (value: T) => boolean,
-  ms = WAIT_MS,
-): Promise<T> {
-  const until = performance.now() + ms
-  for (;;) {
-    const value = await read()
-    if (done(value)) return value
-    expect(
-      performance.now() < until,
-      `${what} within ${String(ms)} ms: ${JSON.stringify(value)}`,
-    ).toBe(true)
-    await new Promise(resolve => setTimeout(resolve, 200))
-  }
-}
-const TIMEOUT = 420_000
-
-async function loginText(tree: ReleaseTree): Promise<string> {
-  const operations = tree.scope.get(identityOperationsKey)
-  if (operations === undefined) throw new Error('no identity operations')
-  const known = await operations.recognizeLogin({ loginProof: savedLoginProof(tree.home) })
-  if (known.kind !== 'recognized') throw new Error(`the login: ${known.kind}`)
-  const text = loginStateCodec.encode(known.login)
-  if (!text.ok) throw new Error('no login text')
-  return text.value
-}
-
-function legsOf(tree: ReleaseTree): LiveLegsService {
-  const legs = tree.scope.get(liveLegsKey) as LiveLegsService | undefined
-  if (legs === undefined) throw new Error('the release tree has no liveLegs')
-  return legs
-}
-
-async function createSession(tree: ReleaseTree, definition: string): Promise<string> {
-  const created = await tree.cli(['create-session', '--definition', definition])
-  expect(created.status, created.stderr).toBe(0)
-  return String(bodyOf(created)['session'])
-}
-
-function follow(legs: LiveLegsService, tenant: string, login: string, leg: LegRef): LegChange[] {
-  const seen: LegChange[] = []
-  const reply = legs.subscribe({ tenant, login, leg }, change => seen.push(change))
-  expect(reply.kind).toBe('subscribed')
-  return seen
-}
-
-const lastView = (seen: readonly LegChange[]): LegView | undefined =>
-  seen.filter(change => change.kind === 'changed').at(-1)?.view
-
-async function selectionOf(tree: ReleaseTree, session: string): Promise<unknown> {
-  const tenant = tenantOf(savedTenant(tree.home))
-  const read = (await tree.clients.session['read-loop-selection']({ tenant, session })) as {
-    outcome: string
-    body?: { loop: unknown }
-  }
-  return read.outcome === 'succeeded' ? read.body?.loop : read.outcome
-}
-
-async function withUpstream(
-  options: Omit<ReleaseTreeOptions, 'modelEndpoints'>,
-  body: (tree: ReleaseTree, upstream: LiveUpstreamDouble) => Promise<void>,
-): Promise<void> {
-  const upstream = await startLiveUpstream()
-  try {
-    const exitCode = await onReleaseTree(
-      {
-        ...options,
-        modelEndpoints: { openai: upstream.url },
-        extraHistoryKinds: ['session.loop-selected', 'intake.routed'],
-      },
-      async tree => {
-        await setModelSwitches(tree, { 'gpt-live-1.1': true }, 'live', 'openai')
-        await body(tree, upstream)
-      },
-    )
-    expect(exitCode).toBe(0)
-  } finally {
-    await upstream.close()
-  }
-}
-
-const textOnly = toolCallsByRequest(() => [])
+  createSession,
+  follow,
+  lastView,
+  legsOf,
+  loginText,
+  OFFER,
+  selectionOf,
+  textOnly,
+  TIMEOUT,
+  withUpstream,
+  within,
+} from './support.ts'
 
 /** A leg the first login of the tree gives in a new session of coding, followed by that login and another. */
 async function givenLeg(tree: ReleaseTree) {
@@ -206,7 +114,7 @@ describe('a leg on the release tree (C303)', () => {
           ])
           expect(theirs.filter(change => change.kind === 'answer')).toEqual([])
           expect(lastView(theirs)).toEqual({ leg, state: 'connected' })
-          upstream.hangUp(made.id)
+          await upstream.hangUp(made.id)
           const ended = await within(
             'the leg ended',
             () => lastView(mine),

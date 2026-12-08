@@ -122,15 +122,19 @@ describe('the input a leg gives the session', () => {
     })
   })
 
-  it('does not know, and gives nothing, when the check of the loop cannot answer; the leg stays ready', async () => {
+  it('gives nothing when the check of the loop cannot answer now, and says so; the leg stays ready', async () => {
     const { made, accepted } = ports({ loop: { kind: 'unavailable' } })
-    const legs = registry(createLegSessionInput(made))
+    const port = createLegSessionInput(made)
+    const legs = registry(port)
     const leg = await open(legs)
-    expect(accepted).toEqual([])
-    expect(await stateOf(legs)).toEqual({ leg, state: 'ready' })
+    expect([
+      accepted,
+      await stateOf(legs),
+      await port({ tenant: leg.tenant, session: leg.session, login: 'login-erin', leg }),
+    ]).toEqual([[], { leg, state: 'ready' }, { kind: 'not-given' }])
   })
 
-  it('answers each other refusal of the session with its kind, and what is not known as not known', async () => {
+  it('answers each other refusal of the session with its kind; what was read before giving and is not there now as not given; a commit that is not known as not known', async () => {
     const leg = { tenant: textOf(T1), session: 'ses_1', leg: 'leg-1' }
     const input = { tenant: leg.tenant, session: leg.session, login: 'login-erin', leg }
     const answer = (given: Parameters<typeof ports>[0]) =>
@@ -138,12 +142,14 @@ describe('the input a leg gives the session', () => {
     const frozen: SessionFailure = { kind: 'frozen', verdict: null }
     const invalid: SessionFailure = { kind: 'invalid', field: 'reselect', reason: 'graph' }
     const unknown: SessionFailure = { kind: 'commit-unknown', operation: 'sop_x' as never }
+    const away: SessionFailure = { kind: 'unavailable', owner: 'agent', diagnostic: 'starting' }
     expect(
       await Promise.all([
         answer({ failure: frozen }),
         answer({ failure: { kind: 'archived' } }),
         answer({ failure: invalid }),
         answer({ failure: unknown }),
+        answer({ failure: away }),
         answer({ caller: 'denied' }),
         answer({ caller: 'unavailable' }),
         answer({ definition: { failure: { kind: 'not-found' } } }),
@@ -154,10 +160,11 @@ describe('the input a leg gives the session', () => {
       { kind: 'refused', reason: 'archived' },
       { kind: 'refused', reason: 'invalid' },
       { kind: 'unknown' },
+      { kind: 'not-given' },
       { kind: 'refused', reason: 'denied' },
-      { kind: 'unknown' },
+      { kind: 'not-given' },
       { kind: 'refused', reason: 'not-found' },
-      { kind: 'unknown' },
+      { kind: 'not-given' },
     ])
   })
 })

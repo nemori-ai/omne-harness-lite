@@ -34,7 +34,9 @@ import {
   type PiResponseDecoder,
 } from './family.ts'
 import {
+  gatherGenerationMedia,
   gatherMedia,
+  generationInputs,
   imagePlaces,
   mediaPlaces,
   readOne,
@@ -43,6 +45,7 @@ import {
   type OmittedBlocks,
   type PiMediaReader,
 } from './media.ts'
+import type { ContinuedMarks } from './wire-prefix.ts'
 
 /** A binding paired with the request it sends: where it goes, how it is written, how the answer is read. */
 export type PiRequestSend = Readonly<{
@@ -50,6 +53,7 @@ export type PiRequestSend = Readonly<{
   endpoint: ProviderEndpoint
   representation: Adoption
   replayFormat: string | null
+  conversation?: true
   requestBytes?: number
   imageCount?: number
   references: readonly ContentReference[]
@@ -67,6 +71,7 @@ export type PiRequestSend = Readonly<{
     media: readonly PiMaterializedMedia[],
     resent: TransportDispatch['resent'],
     omitted?: OmittedBlocks,
+    continued?: ContinuedMarks,
   ): Outcome<
     Readonly<{
       body: JsonValue
@@ -138,19 +143,21 @@ function chatSend(
       endpoint: binding.endpoint,
       representation: request.representation,
       replayFormat: binding.replayFormat,
+      conversation: true,
       ...(binding.requestBytes === undefined ? {} : { requestBytes: binding.requestBytes }),
       ...(binding.imageCount === undefined ? {} : { imageCount: binding.imageCount }),
       references: uniqueReferences(mediaPlaces(request)),
       images: imagePlaces(request, binding.mediaLimits),
       media: (read, signal) => gatherMedia({ request, binding, read, signal }),
       readImage: (read, image, signal) => readOne(read, image.reference, image.limits, signal),
-      encode: (media, resent, omitted) =>
+      encode: (media, resent, omitted, continued) =>
         binding.encode({
           request,
           media,
           declaration,
           resent,
           ...(omitted === undefined ? {} : { omitted }),
+          ...(continued === undefined ? {} : { continued }),
         }),
       createDecoder: accounting => binding.createDecoder({ request, accounting }),
       release: binding.release,
@@ -222,15 +229,16 @@ export function sendOf(
       if (!isBindingOf(binding, 'generation')) return unsupported('request.kind')
       const { maxProductBytes, json } = limits
       if (maxProductBytes === undefined) return unsupported('limits.generation')
+      const inputs = generationInputs(binding, request.parameters)
       return {
         ok: {
           adoption: binding.adoption,
           endpoint: binding.endpoint,
           representation: GENERATION_REPRESENTATION,
           replayFormat: null,
-          references: [],
+          references: inputs.map(input => input.reference),
           images: [],
-          media: async () => ({ ok: [] }),
+          media: (read, signal) => gatherGenerationMedia(inputs, read, signal),
           readImage: async () => ({ failure: NOT_IN_REQUEST }),
           ...generationCodec(binding, request.parameters, { maxProductBytes, json }),
           release: binding.release,

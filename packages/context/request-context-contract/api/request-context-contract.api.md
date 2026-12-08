@@ -253,7 +253,7 @@ import type * as M from '@omne-harness/model-contract';
 import type { StablePreparation } from './preparation.js';
 import type { RepresentationResult } from './representation.js';
 import type { AssemblyInput, Coverage, PrefixBreakReason } from './values.js';
-export declare function prefix(coverage: Omit<Coverage, 'prefixBreak'>, previous: Coverage | null, input: AssemblyInput<unknown>): PrefixBreakReason;
+export declare function prefixReason(input: AssemblyInput<unknown>, prepared: Pick<StablePreparation, 'prompt' | 'declarations' | 'view'>): PrefixBreakReason;
 export declare function assemblyCoverage(input: AssemblyInput<unknown>, prepared: StablePreparation, represented: Extract<RepresentationResult, {
     kind: 'chosen';
 }>, whole: M.RequestBudget): Coverage;
@@ -266,7 +266,7 @@ import type { StablePreparation } from './preparation.js';
 import type * as M from '@omne-harness/model-contract';
 import type { Message } from '@omne-harness/message';
 import type { AssemblyInput, RequestLayers } from './values.js';
-export declare function assembledInput<P>(input: AssemblyInput<P>, layers: RequestLayers, messages: readonly Message[]): M.AssembledModelInput;
+export declare function assembledInput<P>(input: AssemblyInput<P>, prepared: StablePreparation, messages: readonly Message[]): M.AssembledModelInput;
 export declare function layersOf(prepared: Pick<StablePreparation, 'prompt' | 'declarations' | 'view'>): RequestLayers;
 ```
 
@@ -338,6 +338,16 @@ export type BudgetInput = Readonly<{
 export declare function triggerOf(context: M.ContextLimits, policy: CompactionPolicy): bigint;
 export declare function overTrigger(whole: M.RequestBudget, context: M.ContextLimits, policy: CompactionPolicy): readonly M.BudgetCheck[];
 export declare function judgeBudget(input: BudgetInput): FitVerdict;
+```
+
+## 声明文件 `chain.d.ts`
+
+```ts
+import type * as M from '@omne-harness/model-contract';
+import type { AssemblyInput, PrefixBreakReason } from './values.js';
+type Chain = Pick<M.AssembledModelInput, 'followUp' | 'change' | 'continues'>;
+export declare function chainFor<P>(input: AssemblyInput<P>, reason: PrefixBreakReason): Chain;
+export {};
 ```
 
 ## 声明文件 `coverage-validation.d.ts`
@@ -602,7 +612,7 @@ import type * as M from '@omne-harness/model-contract';
 import type { Message } from '@omne-harness/message';
 import type { Access } from './refs.js';
 import type { AdoptedRequestFact, AssemblyFailure, ContinuationBasis, HistoryEvidence, ProjectedMessage, SelectedModel } from './values.js';
-export type ModelInputContent = Pick<M.AssembledModelInput, 'system' | 'messages' | 'tools' | 'toolChoice' | 'source'>;
+export type ModelInputContent = Pick<M.AssembledModelInput, 'system' | 'messages' | 'tools' | 'toolChoice' | 'source' | 'followUp' | 'change' | 'continues'>;
 export declare function buildModelInput(selection: Pick<SelectedModel, 'profile' | 'parameters' | 'replay'>, content: ModelInputContent): M.AssembledModelInput;
 export type MessageTexts = readonly string[];
 export declare function messageTexts(messages: readonly Message[]): MessageTexts;
@@ -1485,7 +1495,7 @@ export declare function createScriptedInputMeter(basis: M.ModelCountingBasis, sc
 export type PreparationCall = Readonly<{
     principal: unknown;
     lineage: M.PreparationLineage | undefined;
-    assembled: readonly M.AssembledModelInput[];
+    assembled: readonly M.AssembledContent[];
 }>;
 export type PreparationScript = Readonly<{
     meter: M.ModelInputMeter;
@@ -1865,6 +1875,7 @@ export type AdoptedRequestFact = Readonly<{
     order: CommitOrder;
     committed: DurableEvidence;
     continuation: ContinuationBasis | null;
+    inherited?: true;
 }>;
 export type TransitionEvidence = Readonly<{
     candidate: CandidateRef;
@@ -1882,6 +1893,7 @@ export declare const PREFIX_BREAK_REASONS: readonly [
     "tool-set-changed",
     "compaction",
     "extension-altered",
+    "content-withdrawn",
     "model-changed",
     "unchanged"
 ];

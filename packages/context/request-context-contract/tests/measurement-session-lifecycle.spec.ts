@@ -24,6 +24,9 @@ function fixture(
   const f = createAssemblyFixture()
   const selection = f.sources.values().model
   const assembled = buildModelInput(selection, {
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
     system: [],
     messages: [],
     tools: [],

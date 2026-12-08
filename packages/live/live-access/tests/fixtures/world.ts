@@ -1,8 +1,8 @@
 import type { AccessContribution } from '@omne-harness/access-cordis-contract'
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
-import { LegRegistry } from '@omne-harness/live'
+import { IntakeRunner, LegRegistry } from '@omne-harness/live'
 import { createLiveContribution, type LiveFaces } from '@omne-harness/live-access'
-import type { SessionInputPort } from '@omne-harness/live-contract'
+import type { IntakeListing, IntakeSource, SessionInputPort } from '@omne-harness/live-contract'
 import { liveProtocol, type LiveProtocol } from '@omne-harness/live-protocol'
 
 const limits: JsonLimits = {
@@ -68,8 +68,23 @@ export function world() {
     legs: true,
     identity: 'ok' as 'ok' | 'down' | 'throws',
     asked: [] as string[],
+    listing: { kind: 'read', items: new Map(), conflicts: [] } as IntakeListing,
   }
-  const registry = new LegRegistry({ sessionInput: input => state.session(input) })
+  const runner = new IntakeRunner({
+    read: () => state.listing,
+    session: { entry: async () => 'accepted', stopped: async () => 'accepted' },
+    member: async () => 'acc_00000000000000000000000000',
+  })
+  const registry = new LegRegistry({ sessionInput: input => state.session(input), watch: runner })
+  const faces: LiveFaces = {
+    offer: input => registry.offer(input),
+    recognize: input => registry.recognize(input),
+    leave: input => registry.leave(input),
+    lose: input => registry.lose(input),
+    subscribe: (input, listener) => registry.subscribe(input, listener),
+    sources: input => runner.sources(input),
+    switch: input => runner.switch(input),
+  }
   const away = new Set<{ due: number; run: () => void }>()
   const clock = { at: 0 }
   const timers = {
@@ -103,7 +118,7 @@ export function world() {
       },
       loginOf: principal => (principal as unknown as { of: string }).of,
     },
-    legs: () => (state.legs ? (registry as LiveFaces) : undefined),
+    legs: () => (state.legs ? faces : undefined),
   })
   async function call(name: Name, who: Login, sample: unknown) {
     const handler = contribution.operations[name] as Handlers[Name]
@@ -118,5 +133,13 @@ export function world() {
   }
   const offer = (who: Login, request = 'press-1', tenant = TENANT) =>
     call('offer', who, { tenant, session: SESSION, request, offer: OFFER })
-  return { state, registry, contribution, held, call, observe, offer, advance }
+  return { state, registry, runner, contribution, held, call, observe, offer, advance }
 }
+
+/** A source as a domain puts it: it starts nothing in these tests. */
+export const sourceNamed = (name: string, enabled: boolean): IntakeSource => ({
+  name,
+  label: `Label of ${name}`,
+  enabled,
+  start: async () => () => undefined,
+})

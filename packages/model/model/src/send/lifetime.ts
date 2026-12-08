@@ -1,3 +1,4 @@
+import type { ContinuedCall } from '@omne-harness/model-contract'
 import type {
   MaterializedLiveTransport,
   MaterializedTransport,
@@ -9,6 +10,7 @@ export class SendLifetime {
   resource: SendResource | undefined
   prepared: PreparedTransport | undefined
   materialized: MaterializedTransport | MaterializedLiveTransport | undefined
+  continued?: ContinuedCall
   private closing: Promise<void> | undefined
 
   close(): Promise<void> {

@@ -1,12 +1,10 @@
 import { tenantCodec, type Access, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionAccessCheck, SessionId } from '@omne-harness/session-contract'
 import type { SessionAdoptedRequests } from '@omne-harness/session-cordis-contract'
-import type { AdoptedRead, ChoicesRead } from './adopted-in.ts'
+import type { AdoptedRead, AdoptedScope, ChoicesRead, Forked } from './adopted-in.ts'
 
 type Journals = Readonly<{
-  readAdopted(
-    scope: Readonly<{ tenant: TenantId; session: SessionId; reference?: string | undefined }>,
-  ): Promise<AdoptedRead>
+  readAdopted(scope: AdoptedScope): Promise<AdoptedRead | Forked>
   readRequestChoices(
     scope: Readonly<{ tenant: TenantId; session: SessionId; reference: string }>,
   ): Promise<ChoicesRead>
@@ -40,10 +38,28 @@ export function adoptedRequestsOf<P>(
     return decision.kind === 'allowed' ? null : decision
   }
   return {
-    async readAdoptedRequest({ access, session, reference }) {
+    async readAdoptedRequest({ access, session, reference, inherited }) {
       const refused = await refusal(access, session)
       if (refused !== null) return refused
-      const read = await input.journals.readAdopted({ tenant: access.tenant, session, reference })
+      const asked = await input.journals.readAdopted({
+        tenant: access.tenant,
+        session,
+        reference,
+        inherited,
+      })
+      // The fork is read under the access to the forked session: what it continues is part of it.
+      const read =
+        asked.kind === 'forked'
+          ? await input.journals.readAdopted({
+              tenant: access.tenant,
+              session: asked.source as SessionId,
+              ...(asked.call === null
+                ? { point: { epoch: asked.epoch, reply: asked.reply, previous: asked.previous } }
+                : { call: asked.call }),
+            })
+          : asked
+      if (read.kind === 'forked')
+        return { kind: 'unavailable', diagnostic: 'the source read a fork' }
       if (read.kind !== 'value' || read.value === null) return read
       return { kind: 'value', value: { ...read.value } }
     },

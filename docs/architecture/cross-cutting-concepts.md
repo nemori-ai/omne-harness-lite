@@ -379,7 +379,7 @@ Web 搜索配置的定义点 `web.search-configurations` 与适配器的实现�
 
 会话的受理前处理 `session.before-intake` 放一列有次序的处理件，现在由媒体领域放一项。解析器 `session.utterance-resolver` 只放一项，由命令领域放，官方的一项带锁。两个点都开着，读者按发问的租户读；没有列进表里，规则归[会话的规格](../../packages/session/SPEC.md)与[命令的规格](../../packages/slash-command/SPEC.md#解析受理的解析一步)。
 
-服务端各领域另有这些点，都没有列进表里，规则归各自的规格：开着的有工作区的管理类型 `workspace.types`、媒体的转换引擎 `media.engines`、日程的程序 `schedule.programs`、Loop 拓展件的内建实现 `loop-extension.builtins`，读者按发问的租户读，整个部署的一项带锁；关着的有字节存储 `media.stores`（`one-per-process`），用量来源 `usage.sources`、执行环境的提供者 `execution.providers` 与设施 `execution.facilities`、系统拓展 `harness.system-extensions`、工具等待的决定路由 `tool.decision-routes`（`judges-or-records`），日程的执行方 `schedule.executors` 与成果承接者 `schedule.carriers`（`grants-itself`）。
+服务端各领域另有这些点，都没有列进表里，规则归各自的规格：开着的有工作区的管理类型 `workspace.types`、媒体的转换引擎 `media.engines`、日程的程序 `schedule.programs`、Loop 拓展件的内建实现 `loop-extension.builtins`、通话的输入来源 `live.intake-sources`，读者按发问的租户读，整个部署的一项带锁；关着的有字节存储 `media.stores`（`one-per-process`），用量来源 `usage.sources`、执行环境的提供者 `execution.providers` 与设施 `execution.facilities`、系统拓展 `harness.system-extensions`、工具等待的决定路由 `tool.decision-routes`（`judges-or-records`），日程的执行方 `schedule.executors` 与成果承接者 `schedule.carriers`（`grants-itself`）。
 
 ## 交接的共同契约
 

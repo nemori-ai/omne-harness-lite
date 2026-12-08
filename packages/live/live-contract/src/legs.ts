@@ -32,6 +32,8 @@ export type OfferInput = Readonly<{
   login: LoginRef
   request: RequestId
   offer: Offer
+  /** The input sources to open for this call; absent, each source's own default holds. */
+  sources?: readonly string[]
 }>
 export type RecognizeInput = Readonly<{
   tenant: TenantId
@@ -41,12 +43,14 @@ export type RecognizeInput = Readonly<{
 }>
 export type CallInput = Readonly<{ leg: LegRef; tenant: TenantId; call: CallRef }>
 
-/** Gives the session one input that carries the leg. The registry never calls it twice for one leg. */
+/** Gives the session one input that carries the leg. `not-given`: what it reads before giving was not there now, and
+ * nothing was given; the registry asks again while the leg is ready. After any other answer it does not ask again. */
 export type SessionInputPort = (
   input: Readonly<{ tenant: TenantId; session: SessionId; login: LoginRef; leg: LegRef }>,
 ) => Promise<
   | Readonly<{ kind: 'accepted' }>
   | Readonly<{ kind: 'refused'; reason: string }>
+  | Readonly<{ kind: 'not-given' }>
   | Readonly<{ kind: 'unknown' }>
 >
 

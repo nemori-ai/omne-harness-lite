@@ -7,7 +7,7 @@ export const BYTEDANCE_SPEECH_OWNER = '@omne-harness/pi-ai-bytedance/speech'
 export const BYTEDANCE_IMAGES_RECORDS: readonly GenerationRecord[] = [
   {
     name: 'bytedance-seed/seedream-5-5',
-    revision: '1',
+    revision: '2',
     route: { provider: 'openrouter', model: 'bytedance-seed/seedream-5-5' },
     status: 'current',
     generation: {
@@ -22,17 +22,26 @@ export const BYTEDANCE_IMAGES_RECORDS: readonly GenerationRecord[] = [
           value: { kind: 'choice', values: ['1:1', '2:3', '3:2', '3:4', '4:3', '9:16', '16:9'] },
         },
         { name: 'resolution', required: false, value: { kind: 'choice', values: ['1K', '2K'] } },
+        {
+          name: 'images',
+          required: false,
+          value: { kind: 'media', modality: 'image', max: '10', maxBytes: '10485760' },
+        },
       ],
       wire: {
         prompt: { field: 'prompt' },
         aspectRatio: { field: 'aspect_ratio' },
         resolution: { field: 'resolution' },
+        images: {
+          field: 'input_references',
+          media: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp'] },
+        },
       },
       framing: 'whole',
     },
     profile: {
       evidence:
-        'OpenRouter images interface, measured 2026-12-05 (probes S1, S2, S3): prompt, resolution 1K and aspect_ratio 1:1 answer 200 after 18 to 24 seconds with one whole application/json body, with or without stream true: data holds one base64 PNG with its media type, usage reports 4096 image tokens and cost 0.02, and the response header x-generation-id names the request. An aspect ratio outside the list answers 400 at once. The other ratios and 2K are read from the images model list (supports_streaming false), not measured.',
+        "OpenRouter images interface, measured 2026-12-05 (probes S1, S2, S3): prompt, resolution 1K and aspect_ratio 1:1 answer 200 after 18 to 24 seconds with one whole application/json body, with or without stream true: data holds one base64 PNG with its media type, usage reports 4096 image tokens and cost 0.02, and the response header x-generation-id names the request. An aspect ratio outside the list answers 400 at once. The other ratios and 2K are read from the images model list (supports_streaming false), not measured. Measured 2026-12-08 (S1–S4): input_references of one JPEG, of two images (512 square and 2560 by 1720) and of one WebP answer 200 whole in 13 to 18 seconds; each input image adds 0.008 to the cost (0.028 for one, 0.036 for two); the output used the given images; a broken data address answers 400 at once. The 10 images and the 10 MiB each are read from the images model list and kept as this record's own guard, not measured.",
     },
   },
 ]
@@ -40,7 +49,7 @@ export const BYTEDANCE_IMAGES_RECORDS: readonly GenerationRecord[] = [
 export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
   {
     name: 'bytedance/seedance-2.5',
-    revision: '1',
+    revision: '2',
     route: { provider: 'openrouter', model: 'bytedance/seedance-2.5' },
     status: 'current',
     generation: {
@@ -64,6 +73,16 @@ export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
           value: { kind: 'choice', values: ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'] },
         },
         { name: 'audio', required: false, value: { kind: 'switch' } },
+        {
+          name: 'firstFrame',
+          required: false,
+          value: { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' },
+        },
+        {
+          name: 'lastFrame',
+          required: false,
+          value: { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' },
+        },
       ],
       wire: {
         prompt: { field: 'prompt' },
@@ -71,11 +90,19 @@ export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
         resolution: { field: 'resolution' },
         aspectRatio: { field: 'aspect_ratio' },
         audio: { field: 'generate_audio' },
+        firstFrame: {
+          field: 'frame_images',
+          media: { mediaTypes: ['image/png', 'image/jpeg'], frame: 'first_frame' },
+        },
+        lastFrame: {
+          field: 'frame_images',
+          media: { mediaTypes: ['image/png', 'image/jpeg'], frame: 'last_frame' },
+        },
       },
     },
     profile: {
       evidence:
-        'OpenRouter videos interface, measured 2026-12-05 (probes V1, V2): duration 4, resolution 480p and aspect_ratio 16:9, with generate_audio false and true, answer 202 in 2 to 3 seconds with id and polling_url, the body led by blank keep-alive lines; the status goes in_progress then completed in about 100 seconds; the finished answer names one unsigned_urls entry on openrouter.ai and no urls, and usage.cost 0.415481 for each. The other durations, resolutions and ratios are read from the videos model list, not measured.',
+        'OpenRouter videos interface, measured 2026-12-05 (probes V1, V2): duration 4, resolution 480p and aspect_ratio 16:9, with generate_audio false and true, answer 202 in 2 to 3 seconds with id and polling_url, the body led by blank keep-alive lines; the status goes in_progress then completed in about 100 seconds; the finished answer names one unsigned_urls entry on openrouter.ai and no urls, and usage.cost 0.415481 for each. The other durations, resolutions and ratios are read from the videos model list, not measured. Measured 2026-12-08 (V1–V3): frame_images with a JPEG first_frame, and with a JPEG first_frame and a PNG last_frame (a 2.4 MB request), answer 202 within 2 and 12 seconds and complete in about 100 seconds at cost 0.41516 each, the video opening on the given image; a broken data address answers 400 at once with no job. WebP frames are not measured, so a WebP is asked of media as PNG or JPEG.',
     },
   },
 ]

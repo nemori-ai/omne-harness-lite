@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Live service definitions for Cordis: the legs of this process as a device reaches them",
+  "description": "Live service definitions for Cordis: the legs of this process as a device reaches them, and the point of the input sources of a call",
   "engines": {
     "node": ">=24"
   },
@@ -31,6 +31,8 @@
   },
   "dependencies": {
     "@deepseek-ai/cordis": "catalog:",
+    "@omne-harness/dynamis": "workspace:*",
+    "@omne-harness/dynamis-cordis": "workspace:*",
     "@omne-harness/live-contract": "workspace:*"
   },
   "devDependencies": {

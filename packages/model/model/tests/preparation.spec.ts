@@ -100,6 +100,9 @@ function requestWith(messages: readonly unknown[], overrides: object = {}): LlmM
 
 function assembledOf(fixed: LlmModelRequest): AssembledModelInput {
   return {
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
     system: fixed.system,
     messages: fixed.messages,
     tools: fixed.tools,

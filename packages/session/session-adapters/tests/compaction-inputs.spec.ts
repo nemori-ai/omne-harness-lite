@@ -110,3 +110,21 @@ it('preserves the model-call source needed to measure retained history after a r
   const read = ok(await createSessionCompactionInputs(f.bytes).read({ ...access, reference: ref }))
   expect(read.history.entries.map(entry => entry.sourceCall)).toEqual([sourceCall])
 })
+
+it('keeps the call the main loop continues, and how its prefix changed, across a restart', async () => {
+  const f = fixture()
+  const continues = { call: ok(decodeModelCallId('mcall_main')), change: 'tool-set' as const }
+  const ref = ok(
+    await createSessionCompactionInputs(f.bytes).freeze({
+      ...f.input,
+      value: { ...f.input.value, continues },
+    }),
+  )
+  const read = ok(await createSessionCompactionInputs(f.bytes).read({ ...access, reference: ref }))
+  expect(read.continues).toEqual(continues)
+  const none = ok(await createSessionCompactionInputs(f.bytes).freeze(f.input))
+  const plain = ok(
+    await createSessionCompactionInputs(f.bytes).read({ ...access, reference: none }),
+  )
+  expect(plain).not.toHaveProperty('continues')
+})

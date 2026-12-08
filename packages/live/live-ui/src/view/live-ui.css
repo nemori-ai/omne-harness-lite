@@ -1,37 +1,98 @@
 @import '@omne-harness/ui-kit/layers.css';
 
 @layer omne-builtin {
-  .omne-live-call {
-    display: flex;
-    flex-direction: column;
-    gap: var(--omne-space-inline);
-    min-width: 0;
-  }
-
-  .omne-live-call-row {
-    display: flex;
-    flex-wrap: wrap;
+  .omne-live-entry,
+  .omne-live-status,
+  .omne-live-waits,
+  .omne-live-sources {
+    display: inline-flex;
     align-items: center;
     gap: var(--omne-space-inline);
-    color: var(--omne-ink-muted);
+    min-width: 0;
     font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-ui);
   }
 
-  .omne-live-call-mic {
+  .omne-live-status {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .omne-live-sources {
+    flex-wrap: wrap;
+  }
+
+  .omne-live-word {
+    color: var(--omne-ink-primary);
+    font-weight: var(--omne-weight-strong);
+  }
+
+  .omne-live-mic {
     display: inline-flex;
+    align-items: center;
     color: var(--omne-ink-primary);
   }
 
-  .omne-live-call-waiting {
-    display: inline-block;
-    width: 0.5em;
-    height: 0.5em;
+  .omne-live-mic svg {
+    width: var(--omne-icon-label);
+    height: var(--omne-icon-label);
+  }
+
+  /* The open line: three dots of ink. Each stretches into a stroke with the voice heard now, the middle one furthest;
+   only a real level moves them, and silence leaves three dots. */
+  .omne-live-meter {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--spacing) * 0.75);
+    width: var(--omne-icon-label);
+    height: var(--omne-icon-label);
+  }
+
+  .omne-live-meter i {
+    width: calc(var(--spacing) * 0.75);
+    height: calc(var(--spacing) * 0.75);
     border-radius: var(--omne-radius-pill);
-    background: var(--omne-caution-ink);
+    background: currentColor;
+    transition: transform var(--omne-motion-feedback) var(--omne-motion-ease);
   }
 
-  .omne-live-call-time {
-    color: var(--omne-ink-primary);
+  @media (prefers-reduced-motion: reduce) {
+    .omne-live-meter i {
+      transform: none !important;
+      transition: none;
+    }
+  }
+
+  .omne-live-time {
+    color: var(--omne-ink-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Ending the call cannot be taken back: the one control here in the colour of a last step. On the bar it is the
+   glyph that is red; on the stage, where the call has the column, the whole control is. */
+  .omne-live-hang-up[data-at='bar'],
+  .omne-live-hang-up[data-at='bar']:hover,
+  .omne-live-hang-up[data-at='bar']:focus-visible {
+    color: var(--omne-danger-ink);
+  }
+
+  .omne-live-source {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--omne-space-inline) / 2);
+    color: var(--omne-ink-muted);
+  }
+
+  .omne-live-source[data-conflict] {
+    color: var(--omne-ink-faint);
+  }
+
+  .omne-live-chooser {
+    color: var(--omne-ink-faint);
+  }
+
+  .omne-live-chooser[data-chosen] {
+    color: var(--omne-ink-muted);
   }
 }

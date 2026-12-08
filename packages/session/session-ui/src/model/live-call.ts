@@ -7,7 +7,7 @@ type LiveOutcome = 'completed' | 'interrupted' | 'failed'
 export type CallEnd = Readonly<{ outcome: LiveOutcome | null; reason: string | null }>
 
 /** What the first block of a call says above its lines: when it began, and how it ended once it has. */
-export type CallHead = Readonly<{ startedAt: string | null; end: CallEnd | null }>
+export type CallHead = Readonly<{ startedAt: string | null; end: CallEnd | null; said: number }>
 
 export type CallLine =
   | Readonly<{
@@ -25,6 +25,7 @@ export type CallBlock = Readonly<{
   key: string
   call: string
   head: CallHead | null
+  ended: boolean
   lines: readonly CallLine[]
 }>
 
@@ -33,7 +34,6 @@ const OUTCOMES: ReadonlySet<string> = new Set<LiveOutcome>(['completed', 'interr
 
 type Frame = Readonly<{ call: string; kind: string; fields: { readonly [key: string]: Plain } }>
 
-/** The frame a routed input of a live call carries; null for any other input. */
 function frameOf(entry: HistoryEntry): Frame | null {
   if (entry.kind !== 'intake.routed' || !isRecord(entry.payload)) return null
   const { source, frame } = entry.payload
@@ -76,8 +76,9 @@ export function callHeads(entries: readonly HistoryEntry[]): ReadonlyMap<string,
   for (const entry of entries) {
     const frame = frameOf(entry)
     if (frame === null) continue
-    const head = heads.get(frame.call) ?? { startedAt: null, end: null }
-    if (frame.kind === 'started')
+    const head = heads.get(frame.call) ?? { startedAt: null, end: null, said: 0 }
+    if (frame.kind === 'transcript') heads.set(frame.call, { ...head, said: head.said + 1 })
+    else if (frame.kind === 'started')
       heads.set(frame.call, { ...head, startedAt: textOf(frame.fields['at']) ?? null })
     else if (frame.kind === 'ended') heads.set(frame.call, { ...head, end: endOf(frame.fields) })
     else heads.set(frame.call, head)
@@ -95,19 +96,48 @@ export function callPiece(
   if (frame === null) return null
   const line = lineOf(frame, entry.entryId)
   if (line === null && frame.kind !== 'started') return null
-  const head = headed.has(frame.call) ? null : (heads.get(frame.call) ?? null)
+  const known = heads.get(frame.call) ?? null
+  const head = headed.has(frame.call) ? null : known
   headed.add(frame.call)
   const { entryId: key } = entry
-  return { kind: 'call', key, call: frame.call, head, lines: line === null ? [] : [line] }
+  const ended = known?.end !== null && known?.end !== undefined
+  return { kind: 'call', key, call: frame.call, head, ended, lines: line === null ? [] : [line] }
 }
 
-/** Whether a call of the session is open as the log read so far tells: one began and has not ended. */
-export function callOpen(entries: readonly HistoryEntry[]): boolean {
+/** The call of the session that is open as the log read so far tells, the latest begun; null when none is. */
+export function openCall(entries: readonly HistoryEntry[]): string | null {
   const open = new Set<string>()
   for (const entry of entries) {
     const frame = frameOf(entry)
     if (frame?.kind === 'started') open.add(frame.call)
     else if (frame?.kind === 'ended') open.delete(frame.call)
   }
-  return open.size > 0
+  return [...open].at(-1) ?? null
+}
+
+export const callOpen = (entries: readonly HistoryEntry[]): boolean => openCall(entries) !== null
+
+export type CallSaid = Extract<CallLine, { kind: 'said' }>
+
+/** How many things this call handed to the background, as the log read so far tells. */
+export function handedBy(entries: readonly HistoryEntry[], call: string): number {
+  return entries.filter(entry => {
+    const frame = frameOf(entry)
+    return frame?.call === call && frame.kind === 'delegation'
+  }).length
+}
+
+export function lastSaid(
+  entries: readonly HistoryEntry[],
+  call: string,
+  count = 2,
+): readonly CallSaid[] {
+  const said: CallSaid[] = []
+  for (const entry of entries) {
+    const frame = frameOf(entry)
+    if (frame?.call !== call) continue
+    const line = lineOf(frame, entry.entryId)
+    if (line?.kind === 'said') said.push(line)
+  }
+  return said.slice(-count)
 }

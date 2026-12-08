@@ -114,7 +114,7 @@ const INPUT: Parameters<ModelRequestPreparation<unknown>['prepare']>[0] = {
     modalities: ['text'],
     source: { owner: 'test', record: 'r', revision: '1', digest: '0'.repeat(64) },
   },
-  assembled: REQUEST,
+  assembled: { ...REQUEST, followUp: 'expected', change: 'none', continues: null },
 }
 
 function recorder() {
@@ -244,7 +244,9 @@ it('measures the real prepare through request formation and awaited lease releas
     await releaseEntered.promise
     expect(recorded.events).toEqual([])
     finishRelease.resolve()
-    expect(await pending).toEqual({ ok: REQUEST })
+    expect(await pending).toEqual({
+      ok: { ...REQUEST, chain: { followUp: 'expected', change: 'none' } },
+    })
     expect(recorded.events).toEqual([
       expect.objectContaining({
         eventKind: 'stage-interval',
@@ -491,7 +493,7 @@ it(
     try {
       expect(
         await measureModelPreparation({ preparation: real.preparation, input: INPUT, measurement }),
-      ).toEqual({ ok: REQUEST })
+      ).toEqual({ ok: { ...REQUEST, chain: { followUp: 'expected', change: 'none' } } })
     } finally {
       await real.close()
     }
