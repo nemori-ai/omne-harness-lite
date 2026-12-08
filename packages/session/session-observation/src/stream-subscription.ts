@@ -9,7 +9,7 @@ import type { SessionObservationPorts } from './ports.ts'
 
 export type StreamEvent = Readonly<{
   subscription: StreamSubscription
-  frame: StreamFrame<ModelStreamSnapshot, ModelStreamDelta> | Readonly<{ kind: 'lost' }>
+  frame: StreamFrame<ModelStreamSnapshot, ModelStreamDelta> | Readonly<{ kind: 'broken' }>
 }>
 
 export type Target = Readonly<{ reference: ModelInvocationRef; ref: StreamRef }>
@@ -46,6 +46,6 @@ export class StreamSubscription {
         if (frame.kind === 'ended') return
       }
     } catch {}
-    if (!signal.aborted) deliver({ subscription: this, frame: { kind: 'lost' } })
+    if (!signal.aborted) deliver({ subscription: this, frame: { kind: 'broken' } })
   }
 }
