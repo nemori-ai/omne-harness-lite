@@ -268,6 +268,45 @@ describe('what a request carries of the call it continues', () => {
     })
   })
 
+  it('leaves as null what the call did not report: amounts the upstream did not give, a lifetime no mark had', async () => {
+    const silent = settled({
+      account: { usage: usage({ output: '7' }).usage },
+      materialization: {
+        receipt: {
+          supplier: supplier.adoption,
+          wire: {
+            ...WIRE,
+            prefix: { ...WIRE.prefix, marks: [{ at: 9, digest: 'b'.repeat(64), lifetime: null }] },
+          },
+        },
+      },
+    } as never)
+    expect(await chainBasisOf(reading({ ok: [silent] }), access, PREVIOUS)).toMatchObject({
+      kind: 'known',
+      continued: { cached: null, total: null, bytes: '9000', lifetime: null },
+    })
+    const longest = settled({
+      materialization: {
+        receipt: {
+          supplier: supplier.adoption,
+          wire: {
+            ...WIRE,
+            prefix: {
+              ...WIRE.prefix,
+              marks: [
+                { at: 2, digest: 'a'.repeat(64), lifetime: '3600' },
+                { at: 9, digest: 'b'.repeat(64), lifetime: '300' },
+              ],
+            },
+          },
+        },
+      },
+    } as never)
+    expect(await chainBasisOf(reading({ ok: [longest] }), access, PREVIOUS)).toMatchObject({
+      continued: { lifetime: '3600' },
+    })
+  })
+
   it('is unreadable, never a failure, when the record cannot be read, has no usage or has no fingerprint', async () => {
     const unreadable = { kind: 'unreadable' }
     const denied = { failure: { kind: 'denied', action: 'read-account' } }

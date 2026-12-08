@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { decodeExecutionRequestKeys } from '../src/execution-reads.ts'
 import readRequestKeys from '../src/worker/read-request-keys.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
 
@@ -61,4 +62,28 @@ it('without a call, lists the newest requests of the unsettled executions of the
   } finally {
     s.db.close()
   }
+})
+
+it('is read by the participant as the keys in order, and as nothing when it is not a list of keys', () => {
+  const s = scene()
+  try {
+    expect(decodeExecutionRequestKeys(s.read(null) as never)).toEqual([
+      { execution: 'e1', item: reference('mcall_a_20') },
+      { execution: 'e1', item: reference('mcall_a_2') },
+    ])
+    expect(decodeExecutionRequestKeys(s.read('mcall_b_2') as never)).toEqual([])
+  } finally {
+    s.db.close()
+  }
+  for (const broken of [
+    'keys',
+    { kind: 'none' },
+    { kind: 'other', keys: [] },
+    { kind: 'keys', keys: 'e1' },
+    { kind: 'keys', keys: ['e1'] },
+    { kind: 'keys', keys: [{ execution: 'e1' }] },
+    { kind: 'keys', keys: [{ execution: 'e1', item: 3 }] },
+    { kind: 'keys', keys: [{ execution: 1, item: 'i' }] },
+  ])
+    expect(decodeExecutionRequestKeys(broken as never)).toBeNull()
 })

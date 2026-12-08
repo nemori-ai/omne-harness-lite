@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { decodeSessionForkCall } from '../src/participants.ts'
 import readForkCall from '../src/worker/read-fork-call.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
 
@@ -98,4 +99,36 @@ it('names none for a session that was not forked, or forked before any reply', (
     unforked.db.close()
     early.db.close()
   }
+})
+
+it('is read by the participant as the point without its kind, as null for none, and as malformed for anything else', () => {
+  const forked = scene({ upper: 3n })
+  const unforked = scene()
+  try {
+    expect(decodeSessionForkCall(forked.read() as never)).toEqual({
+      source: 'r',
+      epoch: 'epoch:0',
+      reply: '4',
+      previous: '2',
+      call: 'mcall_b',
+    })
+    expect(decodeSessionForkCall(unforked.read() as never)).toBeNull()
+  } finally {
+    forked.db.close()
+    unforked.db.close()
+  }
+  const first = point('1', null, null)
+  expect(decodeSessionForkCall(first)).toEqual({ ...first, kind: undefined })
+  for (const broken of [
+    'point',
+    { kind: 'other' },
+    { ...first, kind: 'fork' },
+    { ...first, source: 7 },
+    { ...first, epoch: null },
+    { ...first, reply: 4 },
+    { ...first, previous: 2 },
+    { ...first, call: 9 },
+    { kind: 'point', source: 'r', epoch: 'epoch:0', reply: '1', previous: null },
+  ])
+    expect(decodeSessionForkCall(broken as never)).toBe('malformed')
 })

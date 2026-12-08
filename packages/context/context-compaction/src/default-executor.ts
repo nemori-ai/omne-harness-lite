@@ -182,15 +182,10 @@ async function processedTurn<P>(
     state.attempt < state.configuration.summaryAttempts
   ) {
     const { fallback, ...rest } = state
-    const next = {
-      ...rest,
-      attempt: state.attempt + 1,
-      ...(material && fallback !== undefined
-        ? { fixed: fallback }
-        : fallback === undefined
-          ? {}
-          : { fallback }),
-    }
+    const next =
+      material && fallback !== undefined
+        ? { ...rest, attempt: state.attempt + 1, fixed: fallback }
+        : { ...state, attempt: state.attempt + 1 }
     const saved = await saveDefaultState(options.store, request, checkpoint, next, true)
     return 'failure' in saved ? saved : succeed(pending())
   }
