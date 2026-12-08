@@ -98,6 +98,15 @@ function alive(pid: number): boolean {
   }
 }
 
+async function settle2(check: () => Promise<boolean>, ms: number): Promise<boolean> {
+  const until = Date.now() + ms
+  while (Date.now() < until) {
+    if (await check()) return true
+    await new Promise(done => setTimeout(done, 100))
+  }
+  return check()
+}
+
 async function settle(check: () => boolean, ms: number): Promise<boolean> {
   const until = Date.now() + ms
   while (Date.now() < until) {
@@ -795,6 +804,100 @@ describe('N workers under one daemon', () => {
     ).toEqual([session])
     expect(await ask(session)).toBe(503)
     expect(await ask(idle)).not.toBe(503)
+    served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
+  }, 300_000)
+
+  it('parts two units that were both at work when their worker fell: one waits for its slot, the other worker claims the other at the next epoch, and the storage service remembers both holders', async () => {
+    const { env, port } = await setUpPort()
+    const served = daemon(env, daemonDistribution('parted', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const front = `http://127.0.0.1:${String(port)}`
+    const home = join(root, 'cli-parted')
+    mkdirSync(home, { recursive: true })
+    const omne = async (...args: string[]) => {
+      const ran = await runOmne({
+        args,
+        home,
+        server: front,
+        cwd: root,
+        credential: 'a-test-password',
+      })
+      if (ran.status !== 0) throw new Error(`omne ${args.join(' ')}: ${ran.stdout}${ran.stderr}`)
+      return bodyOf(ran)
+    }
+    await omne('register', '--login-identifier', 'parted')
+    await omne('login', '--login-identifier', 'parted')
+    const session = String((await omne('create-session', '--definition', 'coding'))['session'])
+    await omne('send-input', '--session', session, '--text', 'first')
+    const routes = () => served.all().filter(r => r['kind'] === 'route')
+    expect(await settle(() => routes().length >= 1, 30_000), served.stderr.join(' | ')).toBe(true)
+    const tenant = String(routes().at(-1)?.['unit']).split('/')[0] ?? ''
+    const slotOf = (named: string) =>
+      Number(routes().findLast(r => String(r['unit']).endsWith(`/${named}`))?.['slot'])
+    const ask = async (named: string) =>
+      (
+        await fetch(`${front}/api/session/v1/send-input`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'omne-acting-tenant': tenant },
+          body: JSON.stringify({ session: named, text: 'x' }),
+        })
+      ).status
+    const slot = slotOf(session)
+    const other = slot === 1 ? 2 : 1
+    // More than two beats, so that nothing the door sent earlier still counts as just given.
+    await new Promise(resolve => setTimeout(resolve, 3500))
+    // The name sorts before any session's: it is the one that waits for the slot, and the session is the one that moves.
+    let beside = ''
+    for (let at = 0; at < 4 && beside === ''; at += 1) {
+      await ask(`-beside-${String(at)}`)
+      if (slotOf(`-beside-${String(at)}`) === slot) beside = `-beside-${String(at)}`
+    }
+    expect(beside).not.toBe('')
+    await ask(session)
+    const pid = Number(
+      ((started?.['children'] as Record_[]) ?? []).find(c => Number(c['slot']) === slot)?.['pid'],
+    )
+    expect(pid).toBeGreaterThan(0)
+    const from = served.all().length
+    process.kill(pid, 'SIGKILL')
+    const moved = await served.waitFor(
+      r => r['kind'] === 'route' && String(r['unit']).endsWith(`/${session}`),
+      60_000,
+      from,
+    )
+    expect(moved?.['slot'], served.stderr.join(' | ')).toBe(other)
+    const storage = await connectStorage(
+      socketOf(join(String(env['OMNE_SERVER_HOME']), 'state'), { role: 'storage' }),
+    )
+    const key = (named: string) =>
+      leaseKeyOf({ kind: 'tenant', tenant }, sessionDomainOf(tenant, named))
+    const names = (slotNumber: number) => `worker-${String(slotNumber)}`
+    expect(
+      await settle2(
+        async () => (await storage.ownerOf(key(session)))?.owner === names(other),
+        30_000,
+      ),
+      served.stderr.join(' | '),
+    ).toBe(true)
+    expect(await storage.ownerOf(key(session))).toEqual({ owner: names(other), live: true })
+    expect(await storage.holders(key(session))).toEqual([names(slot), names(other)].sort())
+    expect(await storage.open(key(session), 'a-test-probe')).toMatchObject({
+      kind: 'held',
+      epoch: 2,
+    })
+    expect(await storage.ownerOf(key(beside))).toBeNull()
+    await storage.close()
+    const again = await served.waitFor(
+      r => r['kind'] === 'child-restarted' && Number(r['slot']) === slot,
+      60_000,
+      from,
+    )
+    expect(again, served.stderr.join(' | ')).toBeDefined()
+    expect(await ask(session)).not.toBe(503)
+    expect(slotOf(session)).toBe(other)
+    expect(served.all().filter(r => r['kind'] === 'unit-poisoned')).toEqual([])
     served.child.stdin?.end()
     expect(await served.closed).toBe(0)
   }, 300_000)

@@ -102,7 +102,9 @@
 - 两个进程连起来，并在途中注入故障：`apps/harness-server/tests/rows/tool-runtime/crossing.spec.ts`（答复丢失后重发的是同一条消息且只执行一次；同一条消息到两次只执行一次；结果的回执丢失后重推只存一次；结果先于受理的答复到）。这里两端的账与接收方是替身，去重本身由各自成员的用例守。
 - 模型调用走同一段两端的逻辑（`apps/harness-server/src/port-crossing.ts` 与 `result-crossing.ts` 是两个运行时共用的，`model-crossing.ts` 只给出主题与各操作在没拿到答复时答什么）：`apps/harness-server/tests/model-crossing.spec.ts`；接进模型宿主：`packages/model/model-host-local/tests/runtime-crossing.spec.ts`；两个进程连起来并注入同样四种故障：`apps/harness-server/tests/rows/model-host/crossing.spec.ts`。模型的结果是用调用自己的主体推的，会话从消费者的执行号查执行索引得到，这一段也在最后这份用例里。
 - 真实的进程里装上了没有：`apps/harness-server/tests/local/daemon-workers.spec.ts` 起两个工作进程，在每个进程的单元口上问四个主题，各自答的是本主题对「缺了什么」的那一句，问不认识的主题答没有这个主题。它只证明四个主题挂在真实进程的单元口上，不证明一次调用走过去。
-- 还没有的：两个真实的工作进程之间真的走这条路。今天没有东西会把调用放到别的槽、会话也不换槽，这条路装着而不被走到；它的端到端与崩溃矩阵的一列随「会话的单元换槽」一起做。
+- 会话换槽之后认回：新持有者不在本槽重发旧槽受理过的调用。「调用在哪个槽」的逐格用例 `apps/harness-server/tests/call-location.spec.ts`；两个进程连起来、旧槽受理过的调用在新槽不再执行，工具与模型各一组，在上面两份行级用例里。模型的 `Intend` 记下的「交给哪个槽」在运行时里还没有：今天用「问持有过这个会话的每个槽」代替，答案相同，代价是换过槽的会话每次操作多问一次。
+- 真实的进程：`apps/harness-server/tests/local/daemon-workers.spec.ts` 杀掉同时有两个单元在干活的工作进程，其中的会话由另一个进程以新纪元认领，存储服务记下两个持有过的名字。崩溃矩阵的第四列（`tests/matrix/crash-run.ts` 的 `process:move`）在模型请求在途时做同一件事，核模型请求与工具效果各不重复、会话落终态。
+- 还没有的：把一次新的调用放到别的槽（放置）。
 
 同一个身份上「读记录再写」的一段按身份串行，受理与取消同时到达时不会各自读到「没有记录」。
 

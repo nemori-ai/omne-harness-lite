@@ -333,8 +333,9 @@ async function crash(cut: string): Promise<Row> {
   }
 }
 
-type ProcessColumn = 'worker' | 'storage' | 'daemon'
-const PROCESS_COLUMNS: readonly ProcessColumn[] = ['worker', 'storage', 'daemon']
+type ProcessColumn = 'worker' | 'storage' | 'daemon' | 'move'
+const PROCESS_COLUMNS: readonly ProcessColumn[] = ['worker', 'storage', 'daemon', 'move']
+const MOVE_REPLY_DELAY_MS = 6_000
 
 type Child = Readonly<{ pid: number; role: string; slot: number }>
 
@@ -402,6 +403,38 @@ async function startDaemon(made: Rig): Promise<readonly string[]> {
   return args
 }
 
+function slotOf(made: Rig, named: string): number | undefined {
+  const routed = made.env
+    .records()
+    .filter(record => record.kind === 'route' && String(record['unit']).endsWith(`/${named}`))
+    .at(-1)
+  return typeof routed?.['slot'] === 'number' ? routed['slot'] : undefined
+}
+
+/** Sends the door a request of a unit that does not exist until one lands on the slot of the session: the door
+ *  then has two units it gave that worker, and a fall is put on both. Its name sorts before any session's. */
+async function putBeside(made: Rig, session: string): Promise<string | undefined> {
+  const routed = made.env
+    .records()
+    .filter(record => record.kind === 'route' && String(record['unit']).endsWith(`/${session}`))
+    .at(-1)
+  const slot = slotOf(made, session)
+  if (routed === undefined || slot === undefined) return undefined
+  const tenant = String(routed['unit']).slice(0, -(session.length + 1))
+  for (let at = 0; at < 4; at += 1) {
+    const named = `-beside-${String(at)}`
+    await fetch(`http://127.0.0.1:${String(made.env.port)}/api/session/v1/send-input`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'omne-acting-tenant': tenant },
+      body: JSON.stringify({ session: named, text: 'x' }),
+    })
+      .then(answer => answer.arrayBuffer())
+      .catch(() => undefined)
+    if (slotOf(made, named) === slot) return named
+  }
+  return undefined
+}
+
 function targetOf(
   column: ProcessColumn,
   made: Rig,
@@ -466,6 +499,7 @@ async function processKill(column: ProcessColumn): Promise<Row> {
     tookMs: Date.now() - began,
   })
   const effects = join(made.env.workspace, 'effects.log')
+  const moving = column === 'move'
   let args: readonly string[] = []
   try {
     args = await startDaemon(made)
@@ -478,7 +512,7 @@ async function processKill(column: ProcessColumn): Promise<Row> {
         name: 'Shell',
         arguments: shellCommand(`echo effect >> ${effects}`),
       },
-      { kind: 'reply', text: REPLY, firstByteDelayMs: 1_500 },
+      { kind: 'reply', text: REPLY, firstByteDelayMs: moving ? MOVE_REPLY_DELAY_MS : 1_500 },
     )
     if ((await driver.send(session, INPUT)) !== 'succeeded')
       return row('error', 'the input was not accepted')
@@ -486,6 +520,9 @@ async function processKill(column: ProcessColumn): Promise<Row> {
     if (ran === undefined) return row('error', 'the tool effect never happened')
     if (!(await made.stub.waitArrivals(2, TURN_MS)))
       return row('error', 'the second model request never arrived')
+    const from = slotOf(made, session)
+    if (moving && (await putBeside(made, session)) === undefined)
+      return row('error', 'no unit could be put beside the session on its slot')
     const children = childrenOf(made.env.pid())
     const target = targetOf(column, made, session, children)
     if (target === undefined) return row('error', `no ${column} process to kill`)
@@ -503,7 +540,7 @@ async function processKill(column: ProcessColumn): Promise<Row> {
       await waitFor(() => (made.env.running() ? undefined : true), CUT_EXIT_MS)
       await made.env.start(args, made.launch())
     } else {
-      const role = column === 'worker' ? 'worker' : 'storage'
+      const role = column === 'storage' ? 'storage' : 'worker'
       const replaced = await waitFor(
         () =>
           childrenOf(made.env.pid()).some(child => child.role === role && child.pid !== target)
@@ -522,6 +559,8 @@ async function processKill(column: ProcessColumn): Promise<Row> {
       return row('diverged', 'one crash poisoned the unit')
     if (judged.result !== 'equivalent' && judged.result !== 'unknown-recorded')
       return row(judged.result, judged.detail)
+    if (moving && slotOf(made, session) === from)
+      return row('diverged', `the session stayed on slot ${String(from)}: nothing was parted`)
     made.stub.push({ kind: 'reply', text: SECOND_REPLY })
     if ((await driver.send(session, SECOND_INPUT)) !== 'succeeded')
       return row('error', 'the input after recovery was not accepted')
