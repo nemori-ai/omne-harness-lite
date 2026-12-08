@@ -42,7 +42,7 @@ const pushed = (principal: unknown = { work: 'ses_1' }) => ({
   signal: new AbortController().signal,
 })
 
-type Receiver = NonNullable<Parameters<typeof crossingReceiver>[1]>
+type Receiver = Parameters<typeof crossingReceiver>[1]
 
 function receiverAnswering(answer: unknown) {
   const got: unknown[] = []
@@ -197,17 +197,6 @@ describe('a result the receiver of this process could not save', () => {
       ).toEqual(UNREACHED)
     },
   )
-})
-
-describe('a result for a consumer that has no receiver in this process', () => {
-  it('still goes to the process that holds the session; where there is none, the receiver is unavailable', async () => {
-    const held = sender({}, [done(SAVED)])
-    expect(await crossingReceiver(held.ports, undefined).push(pushed() as never)).toEqual(SAVED)
-    const here = sender({ holderOf: () => Promise.resolve({ owner: 'worker-2', live: true }) })
-    expect(await crossingReceiver(here.ports, undefined).push(pushed() as never)).toEqual(
-      fail({ kind: 'unavailable', dependency: 'tool-result-receiver' }),
-    )
-  })
 })
 
 describe('a result another process sends to this one', () => {

@@ -96,6 +96,7 @@ export type CrossingBetween = Readonly<{
     commands: Pick<Runtime['commands'], 'control'>
   }>
   receiver?(consumer: ConsumerRef, registered: Receiver | undefined): Receiver | undefined
+  close?(): void
 }>
 
 export type RuntimeCompositionInput = LocalToolRuntimeInput &

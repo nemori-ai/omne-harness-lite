@@ -91,6 +91,14 @@ it('asks the assembly which receiver a delivery goes to, with its consumer and t
   }
 })
 
+it('tells the assembly once when the runtime is taken away, so what it put between can be taken away too', async () => {
+  let closed = 0
+  const made = await world(() => ({ close: () => void (closed += 1) }))
+  expect(closed).toBe(0)
+  await made.close()
+  expect(closed).toBe(1)
+})
+
 it('publishes its own operations and receivers as they are when the assembly puts nothing between', async () => {
   const made = await world(() => ({}))
   try {

@@ -26,7 +26,11 @@ import {
   currentTargetResidency,
   withTargetResidency,
 } from './target-policy.ts'
+import { storageKey } from '@omne-harness/sql-contract/cordis'
+import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
 import { createReleaseToolIdentity, releasePrincipalCodec } from './access.ts'
+import { toolCrossing } from './crossing.ts'
+import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
 import { createReleaseEnvironment } from './environment.ts'
 import {
@@ -174,6 +178,16 @@ function inputFor(
     observerResidenceMs: config.observerResidenceMs,
     recoveryAccess,
     ...(lostContact === undefined ? {} : { lostContact }),
+    crossing: local =>
+      toolCrossing({
+        peers: unitPeersOf(root.get(storageKey, false)),
+        sessionOf: principal => sessionWorkOf(principal)?.session,
+        issue: async (tenant, session) => {
+          const issued = await identity.subjects.resolveSessionWork({ tenant, session })
+          return 'ok' in issued ? issued.ok : undefined
+        },
+        place: asked => holder.callPlace?.(asked) ?? Promise.resolve(undefined),
+      })(local),
   }
   return input
 }

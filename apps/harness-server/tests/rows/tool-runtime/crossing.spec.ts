@@ -1,0 +1,257 @@
+// The tool runtime of two processes of one daemon, each with what its row puts between it and the other.
+import { describe, expect, it } from 'vitest'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import { fail, succeed } from '@omne-harness/operation-result'
+import { sessionDomainOf } from '@omne-harness/sql-contract'
+import type { AskAnswer, UnitPeers } from '@omne-harness/sqlite-provider'
+import type { CrossingLocal } from '@omne-harness/tool-host-local/cordis'
+import { toolCrossing } from '../../../src/rows/tool-runtime/crossing.ts'
+
+const TENANT_TEXT =
+  '{"organization":"org_1agv4vfym4e07zx6k6nt7md0nr","account":"acc_znvan1y6t8hz4rr91pmkan1cx4"}'
+const parsed = tenantCodec.parse(TENANT_TEXT)
+if (!parsed.ok) throw new Error('tenant')
+const TENANT = parsed.value
+const SESSION = 'ses_1'
+const UNIT = sessionDomainOf(TENANT_TEXT, SESSION)
+const CONSUMER = { owner: '@omne-harness/agent', work: 'exe_1', position: 'a1', purpose: 'action' }
+const REQUEST = { consumer: CONSUMER, tool: 'Files' }
+const REFERENCE = 'ref:exe_1/a1'
+const KEY = { kind: 'result', producer: 'tool', reference: REFERENCE, result: 'r1' }
+const DELIVERY = { kind: 'result', key: KEY, consumer: CONSUMER, delivery: 'd-1', value: 'listed' }
+
+type Fault = 'none' | 'reply-lost' | 'twice'
+type Answerer = (asking: unknown) => Promise<unknown>
+
+/** The unit ports of the processes of one daemon: who holds what, and what goes wrong on the way. */
+function daemon(holderOfSession: { owner: string; live: boolean } | null) {
+  const answers = new Map<string, Map<string, Answerer>>()
+  const sent: unknown[] = []
+  const units: unknown[] = []
+  const state = { fault: 'none' as Fault, holder: holderOfSession }
+  const peersOf = (self: string): UnitPeers => ({
+    self,
+    answer(topic, by) {
+      const mine = answers.get(self) ?? new Map<string, Answerer>()
+      mine.set(topic, by)
+      answers.set(self, mine)
+      return () => void (mine.get(topic) === by && mine.delete(topic))
+    },
+    async ask(owner, topic, asking): Promise<AskAnswer> {
+      const wire = JSON.stringify(asking)
+      sent.push([self, owner, topic, wire])
+      const by = answers.get(owner)?.get(topic)
+      if (by === undefined)
+        return { kind: 'failed', diagnostic: 'storage_service_serves_no_such_ask' }
+      const fault = state.fault
+      state.fault = 'none'
+      const first = await by(JSON.parse(wire))
+      const answer = fault === 'twice' ? await by(JSON.parse(wire)) : first
+      if (fault === 'reply-lost') return { kind: 'unknown', diagnostic: 'storage_service_gone' }
+      return { kind: 'answered', answer: JSON.parse(JSON.stringify(answer)) }
+    },
+    holderOf(unit) {
+      units.push(unit)
+      return Promise.resolve(unit.transactionDomain === UNIT ? state.holder : null)
+    },
+  })
+  return {
+    peersOf,
+    sent,
+    units,
+    state,
+    topicsOf: (name: string) => [...(answers.get(name)?.keys() ?? [])],
+  }
+}
+
+/** One process: a tool ledger that runs a request once by its consumer, and a receiver that saves a delivery once. */
+function processOf(name: string, world: ReturnType<typeof daemon>, holdsSession: boolean) {
+  const ran: unknown[] = []
+  const accepted = new Set<string>()
+  const saved: unknown[] = []
+  const seenPrincipals: unknown[] = []
+  const keyOf = (request: typeof REQUEST) => `${request.consumer.work}/${request.consumer.position}`
+  const tools = {
+    invoke: (input: { principal: unknown; request: typeof REQUEST }) => {
+      seenPrincipals.push(input.principal)
+      const key = keyOf(input.request)
+      const recovered = accepted.has(key)
+      if (!recovered) ran.push(input.request)
+      accepted.add(key)
+      return Promise.resolve({ kind: 'accepted', reference: `ref:${key}`, state: 's', recovered })
+    },
+    queries: {
+      contact: (input: { reference: string }) =>
+        Promise.resolve(
+          succeed({ kind: accepted.has(input.reference.slice(4)) ? 'holding' : 'not-accepted' }),
+        ),
+      queryOperation: () => Promise.resolve(succeed({ kind: 'not-committed' })),
+      lookup: () => Promise.resolve(succeed({ kind: 'found', state: 's' })),
+    },
+    commands: { control: () => Promise.resolve({ kind: 'committed', operation: 'op-1' }) },
+  }
+  const receiver = {
+    push: (input: { access: { principal: unknown }; delivery: typeof DELIVERY }) => {
+      if (!holdsSession)
+        return Promise.resolve(fail({ kind: 'unavailable', dependency: 'journal' }))
+      seenPrincipals.push(input.access.principal)
+      if (!saved.some(each => JSON.stringify(each) === JSON.stringify(input.delivery.key)))
+        saved.push(input.delivery.key)
+      return Promise.resolve(succeed({ key: input.delivery.key, evidence: { owner: name } }))
+    },
+  }
+  const local = {
+    tools,
+    receiverOf: (owner: string) => (owner === CONSUMER.owner ? receiver : undefined),
+  } as unknown as CrossingLocal
+  const place = { owner: undefined as string | undefined }
+  const between = toolCrossing({
+    peers: world.peersOf(name),
+    sessionOf: principal => (principal as { work?: string } | null)?.work,
+    issue: (_tenant, session) => Promise.resolve({ issuedBy: name, work: session }),
+    place: () => Promise.resolve(place.owner),
+  })(local)
+  return { between, local, receiver, ran, saved, seenPrincipals, place }
+}
+
+const WORK = { principal: { issuedBy: 'the Session', work: SESSION }, tenant: TENANT }
+const invoked = (reference = REFERENCE, recovered = false) => ({
+  kind: 'accepted',
+  reference,
+  state: 's',
+  recovered,
+})
+
+/** Process one holds the session; the call is placed on the slot of process two. */
+function crossed() {
+  const world = daemon({ owner: 'worker-1', live: true })
+  const one = processOf('worker-1', world, true)
+  const two = processOf('worker-2', world, false)
+  one.place.owner = 'worker-2'
+  const invoke = () => one.between.tools!.invoke({ ...WORK, request: REQUEST } as never)
+  const deliver = () =>
+    two.between.receiver!(CONSUMER, two.receiver as never)!.push({
+      access: { principal: { issuedBy: 'the ledger of two', work: SESSION }, tenant: TENANT },
+      delivery: DELIVERY,
+      signal: new AbortController().signal,
+    } as never)
+  return { world, one, two, invoke, deliver }
+}
+
+describe('what the tool-runtime row puts between its runtime and the other processes of a daemon', () => {
+  it('is nothing in a process that has no unit port: the runtime is published as it is', () => {
+    const between = toolCrossing({
+      peers: undefined,
+      sessionOf: () => undefined,
+      issue: () => Promise.resolve(undefined),
+      place: () => Promise.resolve(undefined),
+    })({} as CrossingLocal)
+    expect(between).toEqual({})
+  })
+
+  it('answers the two topics on the unit port of its process, and takes them away when the runtime goes', async () => {
+    const world = daemon(null)
+    const one = processOf('worker-1', world, true)
+    expect(world.topicsOf('worker-1')).toEqual(['tool.call', 'tool.result'])
+    one.between.close?.()
+    expect(world.topicsOf('worker-1')).toEqual([])
+  })
+
+  it('leaves a call that is placed nowhere else with the runtime of its process, and asks nobody', async () => {
+    const world = daemon({ owner: 'worker-1', live: true })
+    const one = processOf('worker-1', world, true)
+    processOf('worker-2', world, false)
+    expect(await one.between.tools!.invoke({ ...WORK, request: REQUEST } as never)).toEqual(
+      invoked(),
+    )
+    expect([one.ran, world.sent]).toEqual([[REQUEST], []])
+  })
+
+  it('runs a call placed on another process there, under a principal that process issued for the session, once it knows who holds the session', async () => {
+    const { world, one, two, invoke } = crossed()
+    expect(await invoke()).toEqual(invoked())
+    expect([one.ran, two.ran]).toEqual([[], [REQUEST]])
+    expect(two.seenPrincipals).toEqual([{ issuedBy: 'worker-2', work: SESSION }])
+    expect(world.units).toEqual([
+      { scope: { kind: 'tenant', tenant: TENANT_TEXT }, transactionDomain: UNIT },
+    ])
+    expect(
+      await one.between.tools!.queries.contact({ ...WORK, reference: REFERENCE } as never),
+    ).toEqual(succeed({ kind: 'holding' }))
+  })
+
+  it('refuses a call from a process that does not hold the session, and runs nothing', async () => {
+    const { world, two, invoke } = crossed()
+    world.state.holder = { owner: 'worker-3', live: true }
+    expect(await invoke()).toEqual({
+      kind: 'rejected',
+      failure: { kind: 'denied', action: 'tool-call-crossing' },
+    })
+    expect(two.ran).toEqual([])
+  })
+
+  it('brings the result of that call back to the process that holds the session, saved by its receiver under a principal it issued', async () => {
+    const { world, one, deliver } = crossed()
+    expect(await deliver()).toEqual(succeed({ key: KEY, evidence: { owner: 'worker-1' } }))
+    expect(one.saved).toEqual([KEY])
+    expect(one.seenPrincipals).toEqual([{ issuedBy: 'worker-1', work: SESSION }])
+    expect(world.sent.map(each => (each as unknown[]).slice(0, 3))).toEqual([
+      ['worker-2', 'worker-1', 'tool.result'],
+    ])
+  })
+
+  it('leaves the receiver of a consumer alone when none is registered in this process', () => {
+    const { two } = crossed()
+    expect(two.between.receiver!(CONSUMER, undefined)).toBeUndefined()
+  })
+})
+
+describe('a call and its result when the way between two processes fails', () => {
+  it('a hand-over whose answer was lost is not known to be associated; sent again it is the same message, and the call ran once', async () => {
+    const { world, two, invoke } = crossed()
+    world.state.fault = 'reply-lost'
+    expect(await invoke()).toEqual({ kind: 'association-unknown' })
+    expect(await invoke()).toEqual(invoked(REFERENCE, true))
+    const [first, second] = world.sent.map(each => (each as unknown[])[3])
+    expect(first).toBe(second)
+    expect(two.ran).toEqual([REQUEST])
+  })
+
+  it('a hand-over the other process received twice ran once', async () => {
+    const { world, two, invoke } = crossed()
+    world.state.fault = 'twice'
+    expect(await invoke()).toEqual(invoked(REFERENCE, true))
+    expect(two.ran).toEqual([REQUEST])
+  })
+
+  it('a result whose receipt was lost is unavailable to the host; pushed again it is saved once', async () => {
+    const { world, one, deliver } = crossed()
+    world.state.fault = 'reply-lost'
+    expect(await deliver()).toEqual(
+      fail({ kind: 'unavailable', dependency: 'tool-result-crossing' }),
+    )
+    expect(await deliver()).toEqual(succeed({ key: KEY, evidence: { owner: 'worker-1' } }))
+    expect(one.saved).toEqual([KEY])
+  })
+
+  it('a result the other process received twice is saved once', async () => {
+    const { world, one, deliver } = crossed()
+    world.state.fault = 'twice'
+    expect(await deliver()).toEqual(succeed({ key: KEY, evidence: { owner: 'worker-1' } }))
+    expect(one.saved).toEqual([KEY])
+  })
+
+  it('a result that arrives before the answer to its hand-over is saved, and the hand-over is still answered', async () => {
+    const { one, two, invoke, deliver } = crossed()
+    const accepted = two.local.tools.invoke
+    let early: unknown
+    ;(two.local.tools as { invoke: unknown }).invoke = async (input: never) => {
+      const answer = await accepted(input)
+      early = await deliver()
+      return answer
+    }
+    expect(await invoke()).toEqual(invoked())
+    expect(early).toEqual(succeed({ key: KEY, evidence: { owner: 'worker-1' } }))
+    expect(one.saved).toEqual([KEY])
+  })
+})

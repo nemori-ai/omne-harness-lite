@@ -35,7 +35,6 @@ export type ResultReply =
 type Fields = Readonly<Record<string, unknown>>
 const isRecord = (value: unknown): value is Fields => typeof value === 'object' && value !== null
 
-const NO_RECEIVER: Pushed = fail({ kind: 'unavailable', dependency: 'tool-result-receiver' })
 const NOT_REACHED: Pushed = fail({ kind: 'unavailable', dependency: 'tool-result-crossing' })
 
 function repliedBy(asked: AskAnswer): Fields {
@@ -44,10 +43,7 @@ function repliedBy(asked: AskAnswer): Fields {
 }
 
 /** In the process of the slot: a result its own receiver cannot save goes to the process that holds the session. */
-export function crossingReceiver(
-  ports: ResultSenderPorts,
-  registered: Receiver | undefined,
-): Receiver {
+export function crossingReceiver(ports: ResultSenderPorts, registered: Receiver): Receiver {
   async function sent(asking: Fields, owner: string, follow: boolean): Promise<Pushed> {
     const reply = await ports.ask(owner, TOOL_RESULT_TOPIC, asking).then(repliedBy, () => ({}))
     const { kind, answer, owner: next } = reply as Fields
@@ -58,7 +54,7 @@ export function crossingReceiver(
   }
   return {
     async push(input: Pushing): Promise<Pushed> {
-      const local = registered === undefined ? NO_RECEIVER : await registered.push(input)
+      const local = await registered.push(input)
       if ('ok' in local) return local
       const session = ports.sessionOf(input.access.principal)
       const tenant = tenantCodec.encode(input.access.tenant)

@@ -79,18 +79,28 @@
 
 ## 模型与实现
 
+这一节分两栏。「参考实现」是照模型逐条写出的协议两侧，用来把模型接到可运行的代码上，由性质测试驱动；它不在运行的系统里。「运行时」是运行的系统里承担同一个动作的地方：两侧的事实各有拥有者（会话域里是 Agent 的执行记录，执行槽的域里是 Tool 的账），跨进程的调用交付不另建第二套表，只在这两者之间加一段传输。
+
 协议两侧的实现在 `apps/harness-server/src/call-handoff.ts`：`SessionCalls` 是会话一侧，`SlotCalls` 是执行槽一侧，各收一个存储口与一个发消息的函数，消息只有 `offer`、`result`、`cancel` 三种，身份是「步、批内位置」。把调用放到哪个槽由 `src/call-placement.ts` 的 `placeCall` 决定，它是纯函数。
 
-| 模型 | 实现 |
-| --- | --- |
-| `Plan`、`Intend` | `SessionCalls.intend`：一步的一批在一次提交里记下身份、槽与请求；这一步已有记录时原样答回，不换身份、不换槽、不再提交 |
-| `SendOffer` | `SessionCalls.offer`：照记录的槽与请求发；重发即查结局 |
-| `Accept`、`Execute`、`Complete` | `SlotCalls.receive`（`offer`）：没有记录的先记受理，写答复之后才开始执行；收场记完成或未知再答结局；已有结局的把结局再答一次 |
-| `Redeliver` | `SlotCalls.redeliver` |
-| `Consume` | `SessionCalls.receive`：只对还开着的调用记消费 |
-| `EndRun`、`SendCancel`、`HandleCancel` | `SessionCalls.cancel` 先在一次提交里记取消再通知；`SlotCalls.receive`（`cancel`）停掉在跑的执行并记取消，不认识的身份记墓碑 |
-| `SlotRestart` | `SlotCalls.recover`：受理了没收场的记未知，不重跑 |
-| 喂给下一步 | `SessionCalls.fed`：一批里还有开着的调用时不给；给的时候按批内位置排 |
+| 模型 | 参考实现 | 运行时 |
+| --- | --- | --- |
+| `Plan`、`Intend` | `SessionCalls.intend`：一步的一批在一次提交里记下身份、槽与请求；这一步已有记录时原样答回，不换身份、不换槽、不再提交 | Agent 的执行记录：一步的调用意图随这一步的提交落盘（`packages/agent/agent/src/engine/call-life.ts`）。意图里还没有「交给哪个槽」这一项：今天调用恒在会话当时的槽，这一项在打开放置之前补 |
+| `SendOffer` | `SessionCalls.offer`：照记录的槽与请求发；重发即查结局 | Agent 调工具运行时的 `invoke`；认回时把保存的请求原样再发。跨进程时由会话的进程经单元口的 `tool.call` 送到执行槽的进程（`apps/harness-server/src/call-crossing.ts`），没拿到答复答「关联未知」，Agent 原样重发 |
+| `Accept`、`Execute`、`Complete` | `SlotCalls.receive`（`offer`）：没有记录的先记受理，写答复之后才开始执行；收场记完成或未知再答结局；已有结局的把结局再答一次 | 工具运行时与本机宿主：调用号由租户与消费者算出，重发的受理答「已受理（认回）」而不再开始；受理、执行与收场记在执行槽的域里（`packages/tool/tool`、`packages/tool/tool-host-local`） |
+| `Redeliver` | `SlotCalls.redeliver` | 本机宿主的交付驱动：没被存下的结果按退避重推（`tool-host-local/src/result-delivery.ts`、`delivery-pacing.ts`）。本进程的接收方存不下而会话在别的进程时，经 `tool.result` 交给此刻持有会话的进程（`apps/harness-server/src/result-crossing.ts`） |
+| `Consume` | `SessionCalls.receive`：只对还开着的调用记消费 | Agent 的结果接收方按交付键存一次，重复的推送答同一份回执（`packages/agent/agent/src/tool-receiving.ts`） |
+| `EndRun`、`SendCancel`、`HandleCancel` | `SessionCalls.cancel` 先在一次提交里记取消再通知；`SlotCalls.receive`（`cancel`）停掉在跑的执行并记取消，不认识的身份记墓碑 | Agent 调 `commands.control`；跨进程时同样经 `tool.call`。本机运行时对不认识的调用身份的控制留不留墓碑，这一页没有核过，打开放置之前核 |
+| `SlotRestart` | `SlotCalls.recover`：受理了没收场的记未知，不重跑 | 本机宿主启动时的恢复（`tool-host-local` 的 `lost-execution` 一组用例） |
+| 喂给下一步 | `SessionCalls.fed`：一批里还有开着的调用时不给；给的时候按批内位置排 | Agent 的一步等齐它的调用再往下走（Agent 自己的规格） |
+
+运行时一栏的证据不由参考实现的性质测试给出，另取：
+
+- 传输：`packages/storage/sqlite-provider/tests/unit-peers.spec.ts`、`unit-holder.spec.ts`（真实的套接字：问到、对方没有这个主题、连不上、答复之前断开）。
+- 两端的逻辑：`apps/harness-server/tests/call-crossing.spec.ts`、`result-crossing.spec.ts`（逐格：核持有者、没拿到答复时各操作答什么、结果只在本进程存不下时才转）。
+- 接进宿主：`packages/tool/tool-host-local/tests/runtime-composition/crossing.spec.ts`（真实的账、执行与交付）。
+- 两个进程连起来，并在途中注入故障：`apps/harness-server/tests/rows/tool-runtime/crossing.spec.ts`（答复丢失后重发的是同一条消息且只执行一次；同一条消息到两次只执行一次；结果的回执丢失后重推只存一次；结果先于受理的答复到）。这里两端的账与接收方是替身，去重本身由各自成员的用例守。
+- 还没有的：两个真实的工作进程之间真的走这条路。今天没有东西会把调用放到别的槽、会话也不换槽，这条路装着而不被走到；它的端到端与崩溃矩阵的一列随「会话的单元换槽」一起做。
 
 同一个身份上「读记录再写」的一段按身份串行，受理与取消同时到达时不会各自读到「没有记录」。
 

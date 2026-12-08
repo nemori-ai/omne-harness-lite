@@ -47,6 +47,7 @@ export function publishRuntimeFacade(
   service.registerResultReceiver(TOOL_PROGRAM_OWNER, input.sources.programs.receiver)
   receivers.current = consumer => service.receiver(consumer)
   ctx.effect(() => () => {
+    between.close?.()
     receivers.current = async () =>
       fail({
         kind: 'unavailable',
