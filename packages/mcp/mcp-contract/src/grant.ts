@@ -116,6 +116,8 @@ export type ConnectInput = Readonly<{
   target: string
   configured?: Readonly<{ clientId: string; secret?: string }>
   metadataDocument?: string
+  /** The scopes the endpoint's body declares; they replace the protocol's choice on a first connection. */
+  declaredScopes?: readonly string[]
   redirectUri: string
   initiator: string
   signal: AbortSignal

@@ -25,6 +25,7 @@ import {
   challengeScopesOf,
   readResourceMetadata,
   readServerMetadata,
+  scopesToAsk,
   serverMetadataCandidatesOf,
   type AuthorizationServer,
   type ServerRefusal,
@@ -36,6 +37,7 @@ export type BeginInput = Readonly<{
   challenge?: string
   configured?: ConfiguredClient
   metadataDocument?: string
+  declaredScopes?: readonly string[]
   redirectUri: string
   initiator: string
   signal: AbortSignal
@@ -191,8 +193,7 @@ export async function begin(
   if ('failure' in server) return server
   const wanted = await wantedOf(deps, input.key)
   if ('failure' in wanted) return fail('unavailable')
-  const asked = challengeScopesOf(challenge)
-  const scopes = wanted.ok ?? (asked.length > 0 ? asked : named.scopes)
+  const scopes = wanted.ok ?? scopesToAsk(input.declaredScopes, challengeScopesOf(challenge), named.scopes)
   const registration = await registrationFor(deps, input, server.ok, scopes)
   if ('failure' in registration) return registration
   const expiresAt = deps.now() + deps.pendingMs

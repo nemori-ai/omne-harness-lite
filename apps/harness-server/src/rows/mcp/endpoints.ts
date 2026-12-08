@@ -69,6 +69,16 @@ const CLIENT_ID_ITEM = 'client-id'
 const isClientId = (value: unknown): value is string =>
   typeof value === 'string' && value !== '' && value.length <= 2048
 
+/** A target no layer set falls back to the address the body's author gave, under the same revision. */
+function withDefault(
+  read: EndpointSettingRead,
+  fallback: string | undefined,
+): EndpointSettingRead {
+  return read.kind === 'unset' && fallback !== undefined
+    ? { kind: 'set', value: fallback, revision: read.revision }
+    : read
+}
+
 function valueOf<T>(
   read: Exclude<EndpointSettingRead, { kind: 'secret' }>,
   is: (value: unknown) => value is T,
@@ -152,7 +162,9 @@ async function settingsOf(
   const secured = body !== undefined && 'ok' in body && body.ok.auth !== 'none'
   const items = await facts.settings(tenant, name)
   if (items === 'unknown') return fail('unknown')
-  const target = items.get('target')
+  const fallback = body !== undefined && 'ok' in body ? body.ok.defaults?.target : undefined
+  const read = items.get('target')
+  const target = read === undefined ? undefined : withDefault(read, fallback)
   const timeout = items.get('connect-timeout')
   const credential = secured ? items.get(CREDENTIAL_ITEM) : undefined
   const oauth = body !== undefined && 'ok' in body && body.ok.auth === 'oauth'
@@ -208,7 +220,9 @@ async function placedSettings(
   const auth = 'ok' in body ? body.ok.auth : undefined
   const items = await facts.settings(tenant, holding)
   if (items === 'unknown' || auth === undefined) return fail('unknown')
-  const target = items.get('target')
+  const fallback = 'ok' in body ? body.ok.defaults?.target : undefined
+  const read = items.get('target')
+  const target = read === undefined ? undefined : withDefault(read, fallback)
   const timeout = items.get('connect-timeout')
   const clientId = auth === 'oauth' ? items.get(CLIENT_ID_ITEM) : undefined
   if (target === undefined || target.kind === 'secret') return fail('unknown')

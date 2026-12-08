@@ -35,7 +35,9 @@ export {
 } from './registration.ts'
 export { authorizationUrlOf, challengeOf } from './requests.ts'
 export {
+  canonicalIssuer,
   readResourceMetadata,
+  scopesToAsk,
   readServerMetadata,
   serverMetadataCandidatesOf,
   type AuthorizationServer,
