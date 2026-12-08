@@ -35,6 +35,20 @@ export type TenantDirectory = Readonly<{
   close(deadlineMonotonicMs: number): Promise<StopResult>
 }>
 
+/** What a lookup answers for a tenant whose directory is not held here; nothing when it is held. */
+export async function unheld(
+  directory: Pick<TenantDirectory, 'standing'>,
+  tenant: string,
+): Promise<
+  Exclude<Awaited<ReturnType<TenantDomainLookup['lookup']>>, { kind: 'ready' }> | undefined
+> {
+  const standing = await directory.standing(tenant)
+  if (standing === 'held') return undefined
+  return standing === 'absent'
+    ? { kind: 'unregistered' }
+    : { kind: 'unavailable', diagnostic: DIRECTORY_UNREAD }
+}
+
 const unavailable = (diagnostic: string): TenantDomainResolution => ({
   kind: 'unavailable',
   diagnostic,

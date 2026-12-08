@@ -32,3 +32,33 @@ export function catchUpOnNotices(
   })
   return { close: unsubscribe }
 }
+
+/** One round at a time, at each beat and at each notice; what is asked during a round gets one more after it. */
+export function keepCaughtUp(
+  storage: SqlStorage,
+  round: () => Promise<unknown>,
+  everyMs: number,
+  notices: StorageNotices | undefined = noticesOf(storage),
+): Readonly<{ close(): void }> {
+  let running = false
+  let asked = false
+  const catchUp = (): void => {
+    asked = true
+    if (running) return
+    running = true
+    asked = false
+    void round().finally(() => {
+      running = false
+      if (asked) catchUp()
+    })
+  }
+  const timer = setInterval(catchUp, everyMs)
+  timer.unref?.()
+  const noticed = catchUpOnNotices(storage, catchUp, notices)
+  return {
+    close: () => {
+      clearInterval(timer)
+      noticed.close()
+    },
+  }
+}

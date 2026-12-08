@@ -1,11 +1,11 @@
 // Taking the state directory for one serve process: who gets it, and what a refusal says.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { openState } from '../src/state-open.ts'
 
-const top = mkdtempSync(join(tmpdir(), 'state-open-'))
+const top = realpathSync(mkdtempSync(join(tmpdir(), 'state-open-')))
 afterAll(() => rmSync(top, { recursive: true, force: true }))
 const fresh = (name: string): string => join(top, name)
 

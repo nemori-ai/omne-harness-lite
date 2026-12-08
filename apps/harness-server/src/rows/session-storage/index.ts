@@ -2,8 +2,8 @@ import { UNIT_GATE_KEY, gateOf } from '../../unit-gate.ts'
 import { bindUnitEvidence, tellingUnheld } from './unit-evidence.ts'
 import { symbols, type Context } from '@deepseek-ai/cordis'
 import type { SystemActionAuthorization } from '@omne-harness/authorization'
-import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { tenantCodec, tenantEquals } from '@omne-harness/legal-identity'
+import { fail, type Outcome } from '@omne-harness/operation-result'
 import {
   mutationAccessRequest,
   type SessionAccessCheck,
@@ -11,7 +11,6 @@ import {
   type SessionCheckedAccess,
   type SessionDelegatedTransactions,
   type SessionFailure,
-  type SessionListPage,
   type SessionPrincipalBindingSource,
   type SessionTransactionPort,
 } from '@omne-harness/session-contract'
@@ -95,11 +94,12 @@ import {
 } from './composite.ts'
 import { sessionStorageRowConfigSchema, type SessionStorageRowConfig } from './config.ts'
 import { connectStorage } from '@omne-harness/sqlite-provider'
-import { catchUpOnNotices } from './noticed-catch-up.ts'
+import { keepCaughtUp } from './noticed-catch-up.ts'
+import { emptyListWhenUnregistered, unregisteredTenantIsAbsent } from './standing-ports.ts'
 import { keepTenantDirectory, keptByService } from './directory.ts'
 import {
-  DIRECTORY_UNREAD,
   openTenantDirectory,
+  unheld,
   type RegisterOutcome,
   type TenantDirectory,
 } from './tenant-directory.ts'
@@ -254,76 +254,6 @@ function boundTenantText<P>(request: SessionAccessRequest<P>): string | null {
   return text.ok ? text.value : null
 }
 
-function unregisteredTenantIsAbsent<P>(
-  view: SessionTransactionPort<P>,
-  directory: TenantDirectory,
-  tenantText: string | null,
-): SessionTransactionPort<P> {
-  if (tenantText === null) return view
-  const absent = (action: string) =>
-    Promise.resolve(fail<SessionFailure>({ kind: 'denied', action }))
-  const guard =
-    <A extends unknown[], R>(action: string, call: (...args: A) => Promise<R>) =>
-    async (...args: A): Promise<R> => {
-      const standing = await directory.standing(tenantText)
-      if (standing === 'held') return call(...args)
-      return (standing === 'absent' ? absent(action) : unavailable(DIRECTORY_UNREAD)) as Promise<R>
-    }
-  const commit = guard(
-    'commit',
-    (input: CommitInput<P>): Promise<Outcome<unknown, SessionFailure>> => view.commit(input),
-  )
-  return {
-    ...view,
-    commit: commit as SessionTransactionPort<P>['commit'],
-    readWork: guard('readWork', view.readWork),
-    readCurrentScope: guard('readCurrentScope', view.readCurrentScope),
-    readCall: guard('readWork', view.readCall),
-    readInput: guard('readInput', view.readInput),
-    queryOperation: guard('queryOperation', view.queryOperation),
-    queryControlOperation: guard('queryControlOperation', view.queryControlOperation),
-    readModelSelection: guard('readModelSelection', view.readModelSelection),
-    history: {
-      begin: guard('history.begin', view.history.begin),
-      next: guard('history.next', view.history.next),
-      since: guard('history.since', view.history.since),
-      readModelView: guard('history.readModelView', view.history.readModelView),
-      readForkPoint: guard('history.readModelView', view.history.readForkPoint),
-      readCompactionContext: guard(
-        'history.readCompactionContext',
-        view.history.readCompactionContext,
-      ),
-    },
-  }
-}
-
-function emptyListWhenUnregistered<P>(
-  port: SessionTransactionPort<P>,
-  directory: TenantDirectory,
-): SessionTransactionPort<P> {
-  const inner = port.directory
-  if (inner === undefined) return port
-  const emptyWhenUnregistered =
-    <I extends Readonly<{ tenant: TenantId }>>(
-      read: (input: I) => Promise<Outcome<SessionListPage, SessionFailure>>,
-    ) =>
-    async (input: I) => {
-      const answer = await read(input)
-      if (!('failure' in answer) || answer.failure.kind !== 'unavailable') return answer
-      const text = tenantCodec.encode(input.tenant)
-      return text.ok && (await directory.standing(text.value)) === 'absent'
-        ? succeed({ items: [], next: null, completeness: 'complete' as const })
-        : answer
-    }
-  return {
-    ...port,
-    directory: {
-      list: emptyWhenUnregistered(inner.list),
-      listArchived: emptyWhenUnregistered(inner.listArchived),
-    },
-  }
-}
-
 function delegatedView(
   base: SessionStorageOptions<unknown>,
   directory: TenantDirectory,
@@ -431,19 +361,8 @@ function keepViewCaughtUp(
   storage: SqlStorage,
   ...round: Parameters<typeof viewCatchUp>
 ): void {
-  let running = false
-  const catchUp = () => {
-    if (running) return
-    running = true
-    void viewCatchUp(...round).finally(() => {
-      running = false
-    })
-  }
-  const timer = setInterval(catchUp, VIEW_CATCH_UP_MS)
-  timer.unref?.()
-  ctx.effect(() => () => clearInterval(timer), 'session-storage.view-catch-up')
-  const noticed = catchUpOnNotices(storage, catchUp)
-  ctx.effect(() => () => noticed.close(), 'session-storage.notice-catch-up')
+  const kept = keepCaughtUp(storage, () => viewCatchUp(...round), VIEW_CATCH_UP_MS)
+  ctx.effect(() => () => kept.close(), 'session-storage.view-catch-up')
 }
 
 const ungated = new WeakSet<object>()
@@ -457,19 +376,6 @@ async function viewGate(ctx: Context, tenant: string): Promise<boolean> {
     return true
   }
   return (await gate.sync({ tenant })).kind === 'synced'
-}
-
-async function unheld(
-  directory: TenantDirectory,
-  tenant: string,
-): Promise<
-  Exclude<Awaited<ReturnType<TenantDomainLookup['lookup']>>, { kind: 'ready' }> | undefined
-> {
-  const standing = await directory.standing(tenant)
-  if (standing === 'held') return undefined
-  return standing === 'absent'
-    ? { kind: 'unregistered' }
-    : { kind: 'unavailable', diagnostic: DIRECTORY_UNREAD }
 }
 
 class SlotDomainLookupImpl extends SlotDomainLookupService {

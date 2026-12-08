@@ -1,5 +1,5 @@
 // What the daemon does with one child it starts: the arguments it gives, and how it sorts what the child writes.
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -7,7 +7,7 @@ import { startChild, stopChild, type ChildSetting } from '../src/daemon-children
 import type { S0Record } from '../src/run.ts'
 import type { ChildName } from '../src/workers.ts'
 
-const dir = mkdtempSync(join(tmpdir(), 'daemon-children-'))
+const dir = realpathSync(mkdtempSync(join(tmpdir(), 'daemon-children-')))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 /** A stand-in for `serve`: says what it was started with, then does what its state root names. */

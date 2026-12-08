@@ -2,7 +2,12 @@
 import { describe, expect, it } from 'vitest'
 import type { TenantDomain } from '@omne-harness/sql-contract'
 import { entryOf, type DirectoryListing } from '../../../src/rows/session-storage/directory.ts'
-import { openTenantDirectory } from '../../../src/rows/session-storage/tenant-directory.ts'
+import {
+  DIRECTORY_UNREAD,
+  openTenantDirectory,
+  unheld,
+  type Standing,
+} from '../../../src/rows/session-storage/tenant-directory.ts'
 import { monotonicClock } from '../../../src/shutdown.ts'
 
 const text = (digit: string): string =>
@@ -169,6 +174,32 @@ describe('the tenant directory as one process knows it', () => {
     expect(await directory.close(monotonicClock.now() + 30)).toEqual({
       kind: 'incomplete',
       detail: '2 tenant registration(s) still in flight',
+    })
+  })
+})
+
+describe('what a lookup answers before it looks, by the standing of the tenant', () => {
+  const standing = (answer: Standing, asked: string[] = []) => ({
+    standing: (tenant: string): Promise<Standing> => {
+      asked.push(tenant)
+      return Promise.resolve(answer)
+    },
+  })
+
+  it('answers nothing for a tenant held here, so the lookup goes on', async () => {
+    const asked: string[] = []
+    expect(await unheld(standing('held', asked), A)).toBeUndefined()
+    expect(asked).toEqual([A])
+  })
+
+  it('says a tenant nobody registered is unregistered', async () => {
+    expect(await unheld(standing('absent'), A)).toEqual({ kind: 'unregistered' })
+  })
+
+  it('says the directory cannot be read when it does not know', async () => {
+    expect(await unheld(standing('unknown'), A)).toEqual({
+      kind: 'unavailable',
+      diagnostic: DIRECTORY_UNREAD,
     })
   })
 })

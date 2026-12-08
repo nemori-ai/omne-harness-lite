@@ -1,5 +1,5 @@
 // The two gates a worker asks before it does a unit's work, and the rules of who keeps a unit across restarts.
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -74,7 +74,7 @@ describe('the gate of a tenant unit', () => {
 })
 
 describe('the rules of the units of one state directory', () => {
-  const root = mkdtempSync(join(tmpdir(), 'unit-leases-'))
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'unit-leases-')))
   afterAll(() => rmSync(root, { recursive: true, force: true }))
 
   it('writes the owners under the storage root, and keeps a unit only for a worker this distribution runs', () => {

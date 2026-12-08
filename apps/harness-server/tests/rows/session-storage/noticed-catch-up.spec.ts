@@ -1,8 +1,11 @@
 // S-W2-05: 共用域的提交通告到达本进程时赶上目录视图；旧 seq 不覆盖新值。
 import { Notices } from '@omne-harness/sqlite-provider'
 import type { SqlStorage } from '@omne-harness/sql-contract'
-import { describe, expect, it } from 'vitest'
-import { catchUpOnNotices } from '../../../src/rows/session-storage/noticed-catch-up.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  catchUpOnNotices,
+  keepCaughtUp,
+} from '../../../src/rows/session-storage/noticed-catch-up.ts'
 
 const storageOf = (): SqlStorage => ({ database: {} }) as unknown as SqlStorage
 
@@ -76,5 +79,63 @@ describe('the catch-up driven by the commit notices', () => {
     })
     stop.close()
     expect(true).toBe(true)
+  })
+})
+
+describe('the view kept caught up', () => {
+  afterEach(() => vi.useRealTimers())
+
+  /** A round that stays under way until it is let go. */
+  function rounds() {
+    const open: Array<() => void> = []
+    let started = 0
+    const round = (): Promise<void> => {
+      started += 1
+      return new Promise(resolve => open.push(resolve))
+    }
+    const settle = async (): Promise<void> => {
+      open.shift()?.()
+      await Promise.resolve()
+      await Promise.resolve()
+    }
+    return { round, settle, started: () => started }
+  }
+
+  it('runs a round at each beat and at each notice, and neither after it is closed', async () => {
+    vi.useFakeTimers()
+    const notices = new Notices(1)
+    const { round, settle, started } = rounds()
+    const kept = keepCaughtUp(storageOf(), round, 1_000, notices)
+    expect(started()).toBe(0)
+    vi.advanceTimersByTime(999)
+    expect(started()).toBe(0)
+    vi.advanceTimersByTime(1)
+    expect(started()).toBe(1)
+    await settle()
+    notices.publish(tenantDomain('tenant-a', 'domain-a'))
+    expect(started()).toBe(2)
+    await settle()
+    kept.close()
+    vi.advanceTimersByTime(5_000)
+    notices.publish(tenantDomain('tenant-a', 'domain-a'))
+    expect(started()).toBe(2)
+  })
+
+  it('runs one round at a time, and one more after it for what was asked meanwhile', async () => {
+    vi.useFakeTimers()
+    const notices = new Notices(1)
+    const { round, settle, started } = rounds()
+    const kept = keepCaughtUp(storageOf(), round, 1_000, notices)
+    notices.publish(tenantDomain('tenant-a', 'domain-a'))
+    notices.publish(tenantDomain('tenant-a', 'domain-a'))
+    vi.advanceTimersByTime(1_000)
+    expect(started()).toBe(1)
+    await settle()
+    expect(started()).toBe(2)
+    await settle()
+    expect(started()).toBe(2)
+    notices.publish(tenantDomain('tenant-a', 'domain-a'))
+    expect(started()).toBe(3)
+    kept.close()
   })
 })
