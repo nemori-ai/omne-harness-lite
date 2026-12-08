@@ -221,7 +221,9 @@ describe('a graph handed in with the session, adopted by its digest (Agent SPECã
     expect(opening.pinned()).toEqual([
       { digest: 'sha256:reads', attendance: 'attended', closing: 'custody' },
     ])
-    expect(opening.graphReads()).toEqual([{ ...alice, digest: 'sha256:reads' }])
+    expect(opening.graphReads()).toEqual([
+      { ...alice, digest: 'sha256:reads', execution: execution('exec-1') },
+    ])
   })
 
   it('that asks for what the definition does not give is refused as a named loop is', async () => {
