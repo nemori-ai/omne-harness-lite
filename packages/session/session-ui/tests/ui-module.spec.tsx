@@ -118,7 +118,7 @@ it('还没有租户：两样都不发调用', async () => {
   expect(fake.calls).toEqual([])
 })
 
-it('M4 declares its 30 parts when the protocol is served', async () => {
+it('M4 declares its 32 parts when the protocol is served', async () => {
   const { root, shell } = await startShell()
   await serveProtocol(root, sessionProtocol, createFakeClient().client)
   await root.plugin(sessionUiModule)
@@ -130,6 +130,8 @@ it('M4 declares its 30 parts when the protocol is served', async () => {
     ['session.archived', 'shell.sidebar'],
     ['session.archived.item', 'session.archived'],
     ['session.backdrop', null],
+    ['session.call-bar', null],
+    ['session.call-stage', null],
     ['session.companion', null],
     ['session.companion.figure', 'session.companion'],
     ['session.composer', null],

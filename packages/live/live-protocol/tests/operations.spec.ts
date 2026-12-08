@@ -25,9 +25,15 @@ const VIEWS = [
 ]
 
 describe('live/v1', () => {
-  it('is three operations and one observation, each for a login; nothing in it commands a call or carries sound (LV-5, LV-7)', () => {
+  it('is five operations and one observation, each for a login; nothing in it commands a call or carries sound (LV-5, LV-7)', () => {
     expect([liveProtocol.name, liveProtocol.major]).toEqual(['live', 1])
-    expect(Object.keys(operations).sort()).toEqual(['leave', 'offer', 'recognize'])
+    expect(Object.keys(operations).sort()).toEqual([
+      'leave',
+      'offer',
+      'recognize',
+      'sources',
+      'switch',
+    ])
     expect(Object.keys(observations)).toEqual(['leg'])
     const columns = Object.entries(operations).map(([name, each]) => [
       name,
@@ -62,7 +68,24 @@ describe('live/v1', () => {
         true,
         ['basis-unavailable', 'denied', 'not-found', 'protocol-rejected', 'succeeded', 'unknown'],
       ],
+      [
+        'sources',
+        'login',
+        'read',
+        'small',
+        true,
+        ['basis-unavailable', 'denied', 'protocol-rejected', 'succeeded'],
+      ],
+      [
+        'switch',
+        'login',
+        'commit',
+        'small',
+        true,
+        ['basis-unavailable', 'denied', 'not-found', 'protocol-rejected', 'succeeded', 'unknown'],
+      ],
     ])
+    expect([operations.sources.since, operations.switch.since]).toEqual([2, 2])
     expect([observations.leg.identity, observations.leg.ends]).toEqual(['login', ['ended']])
   })
 
@@ -90,6 +113,25 @@ describe('live/v1', () => {
     expect(
       readSample(operations.offer.outcomes.succeeded, { leg, state: 'ended', reason: free }).ok,
     ).toBe(false)
+  })
+
+  it('reads the input sources of a session, chooses them with an offer, and switches one in a call (revision 2)', () => {
+    const offer = { tenant, session, request: 'press-1', offer: 'v=0' }
+    expectRoundTrip(operations.offer.body, { ...offer, sources: ['test.ticker'] })
+    expectRoundTrip(operations.offer.body, { ...offer, sources: [] })
+    expectRoundTrip(operations.sources.body, { tenant, session })
+    const on = { source: 'test.ticker', label: 'Ticker', default: false, on: true }
+    const clash = { source: 'notes.screen', conflict: true }
+    expectRoundTrip(operations.sources.outcomes.succeeded, { sources: [on, clash] })
+    expectRoundTrip(operations.sources.outcomes.succeeded, { sources: [] })
+    expect(
+      readSample(operations.sources.outcomes.succeeded, { sources: [{ source: 'x' }] }).ok,
+    ).toBe(false)
+    const turn = { tenant, session, leg, source: 'test.ticker', on: false }
+    expectRoundTrip(operations.switch.body, turn)
+    expect(readSample(operations.switch.body, { ...turn, on: 'no' }).ok).toBe(false)
+    expectRoundTrip(operations.switch.outcomes.succeeded, on)
+    expectRoundTrip(operations.switch.outcomes['not-found'], {})
   })
 
   it('asks after the same request, and leaves a leg by its number', () => {

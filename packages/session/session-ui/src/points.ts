@@ -6,18 +6,11 @@ import {
   type RenderPoint,
 } from '@omne-harness/shell-contract'
 
-export type SessionSubject = Readonly<{ session: string; waiting?: number }>
+export type SessionSubject = Readonly<{ session: string }>
 
 const sessionSubject: PointCodec<SessionSubject> = {
-  encode: value =>
-    value.waiting === undefined ? value.session : `${value.session}#${String(value.waiting)}`,
-  decode: text => {
-    const [session = '', waiting] = text.split('#')
-    const count = waiting === undefined ? undefined : Number(waiting)
-    return count === undefined || !Number.isSafeInteger(count) || count < 0
-      ? { session }
-      : { session, waiting: count }
-  },
+  encode: value => value.session,
+  decode: text => ({ session: text }),
 }
 
 export const SESSION_DOCK = 'session.dock'

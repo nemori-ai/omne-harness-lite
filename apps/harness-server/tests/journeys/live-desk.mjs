@@ -48,10 +48,14 @@ async function keyLive(d) {
     throw new Error(`${LIVE} is not selectable: ${brief(model ?? null)}`)
 }
 
-/** Deploys, keys the live model, opens the app hearing `script` once, signs in and opens a `coding` session. */
-export async function prepare(d, journeyId, script, { loop = false } = {}) {
+/**
+ * Deploys, keys the live model, opens the app hearing `script` once, signs in and opens a `coding` session.
+ * `setup` runs on the deployment before the app opens: what an operator does to it first.
+ */
+export async function prepare(d, journeyId, script, { loop = false, setup } = {}) {
   await d.up()
   await keyLive(d)
+  await setup?.(d)
   const wav = d.file('voice.wav')
   const voice = speechWav(script, wav)
   d.step(
@@ -73,7 +77,7 @@ export async function prepare(d, journeyId, script, { loop = false } = {}) {
   await snap('signed-in')
   const before = sessionIds(d)
   await page.getByRole('button', { name: '新建会话' }).click()
-  await expect(page.getByRole('button', { name: '通话' })).toBeVisible({ timeout: 30_000 })
+  await expect(callButton(page)).toBeVisible({ timeout: 30_000 })
   let id
   for (let turn = 0; turn < 30 && id === undefined; turn += 1) {
     id = [...sessionIds(d)].find(each => !before.has(each))
@@ -96,6 +100,12 @@ export async function ended(d, count, minutes = 6) {
   return false
 }
 
+/** 通话 in the composer's row: exact, so the transcript's head and the stop that names the call do not match. */
+export const callButton = page =>
+  page
+    .locator('[data-omne-part="session.composer"]')
+    .getByRole('button', { name: '通话', exact: true })
+
 export const loopOf = async (d, session) =>
   (await d.call('session/v1', 'read-loop-selection', { session }, { revision: 9 })).json?.body?.loop
 
@@ -106,13 +116,14 @@ export async function type(page, text) {
   await box.press('Enter')
 }
 
-/** The lines of the call transcripts on the page, in order: `{ role, text }`. */
+/** The lines of the call transcripts on the page, in order: `{ role, text }`, the words without the moment or who. */
 export async function transcript(page) {
-  return page
-    .locator('section[aria-label="通话转写"] li[data-role]')
-    .evaluateAll(items =>
-      items.map(item => ({ role: item.dataset.role, text: item.textContent.trim() })),
-    )
+  return page.locator('section[aria-label="通话转写"] li[data-role]').evaluateAll(items =>
+    items.map(item => ({
+      role: item.dataset.role,
+      text: (item.querySelector('.omne-call-words')?.textContent ?? '').trim(),
+    })),
+  )
 }
 
 /**
@@ -136,7 +147,7 @@ export async function callAndHangUp(
 ) {
   const pressed = Date.now()
   const started = new Date(pressed).toISOString()
-  await page.getByRole('button', { name: '通话' }).click()
+  await callButton(page).click()
   d.step(`人按「通话」（${label}）`)
   const mic = page.getByRole('img', { name: '麦克风开着' })
   await onPressed()
@@ -171,7 +182,7 @@ export async function callAndHangUp(
   }
   const final = (await transcript(page)).slice(earlier)
   await snap(`${label}-before-hang-up`)
-  const hangUp = page.getByRole('button', { name: '挂断' })
+  const hangUp = page.getByRole('button', { name: '挂断', exact: true })
   if (await hangUp.isVisible()) await hangUp.click()
   await expect(mic).toBeHidden({ timeout: 20_000 })
   const closed = Date.now()

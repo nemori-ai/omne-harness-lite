@@ -54,8 +54,9 @@ export type LegSessionPorts<P> = Readonly<{
 
 type Answer = Awaited<ReturnType<SessionInputPort>>
 const UNKNOWN: Answer = { kind: 'unknown' }
+const NOT_GIVEN: Answer = { kind: 'not-given' }
 const refused = (reason: string): Answer => ({ kind: 'refused', reason })
-const NOT_KNOWN = new Set<SessionFailure['kind']>(['commit-unknown', 'unavailable', 'quarantined'])
+const NOT_KNOWN = new Set<SessionFailure['kind']>(['commit-unknown', 'quarantined'])
 
 const digest = (parts: readonly string[]) =>
   createHash('sha256').update(JSON.stringify(parts)).digest('hex')
@@ -76,18 +77,18 @@ export function createLegSessionInput<P>(ports: LegSessionPorts<P>): SessionInpu
   async function give(input: Parameters<SessionInputPort>[0]): Promise<Answer> {
     const caller = await ports.caller(input.tenant, input.login)
     if (caller === 'denied') return refused('denied')
-    if (caller === 'unavailable') return UNKNOWN
+    if (caller === 'unavailable') return NOT_GIVEN
     const { principal, tenant } = caller
     const session = input.session as SessionId
     const access = { principal, tenant, session }
     const definition = await ports.definition(access)
-    if (definition === 'unavailable') return UNKNOWN
+    if (definition === 'unavailable') return NOT_GIVEN
     if ('failure' in definition) return refused(definition.failure.kind)
     const check = await ports.loop({ principal, tenant, name: LIVE_LOOP, definition })
-    if (check.kind === 'unavailable') return UNKNOWN
+    if (check.kind === 'unavailable') return NOT_GIVEN
     if (check.kind === 'refused') return refused(check.reason)
     const accept = ports.accept()
-    if (accept === undefined) return UNKNOWN
+    if (accept === undefined) return NOT_GIVEN
     const source = LIVE_LEG_SOURCE.name
     const ids = sourceRequestIdentities({ tenant, source, request: input.leg.leg, session })
     const id = digest(['live-leg/1:message', ids.input])
@@ -120,7 +121,9 @@ export function createLegSessionInput<P>(ports: LegSessionPorts<P>): SessionInpu
       reselect: { loop: LIVE_LOOP, authorization },
     })
     if ('ok' in answer) return { kind: 'accepted' }
-    return NOT_KNOWN.has(answer.failure.kind) ? UNKNOWN : refused(answer.failure.kind)
+    const { kind } = answer.failure
+    if (kind === 'unavailable') return NOT_GIVEN
+    return NOT_KNOWN.has(kind) ? UNKNOWN : refused(kind)
   }
   return input => give(input).catch(() => UNKNOWN)
 }

@@ -41,6 +41,8 @@
     "@omne-harness/session-cordis-contract": "workspace:*"
   },
   "devDependencies": {
+    "@omne-harness/dynamis": "workspace:*",
+    "@omne-harness/dynamis-cordis": "workspace:*",
     "@omne-harness/live": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",

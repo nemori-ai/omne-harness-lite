@@ -55,17 +55,14 @@
     "packages/identity/identity-ui/src/view/login-card.tsx | {PENDING[form.mode]}/{TITLE[form.mode]}": {
       "commit": 1
     },
-    "packages/live/live-ui/src/view/call-control.tsx | 停下这一轮并通话": {
+    "packages/live/live-ui/src/view/call-cells.tsx | 停下这一轮并通话": {
       "choice": 1
     },
-    "packages/live/live-ui/src/view/call-control.tsx | 取消静音/静音": {
+    "packages/live/live-ui/src/view/call-cells.tsx | 取消": {
+      "choice": 1
+    },
+    "packages/live/live-ui/src/view/call-cells.tsx | 输入来源/{chosen.map(source => source.label).join('、')}": {
       "value": 1
-    },
-    "packages/live/live-ui/src/view/call-control.tsx | 挂断": {
-      "commit": 1
-    },
-    "packages/live/live-ui/src/view/call-control.tsx | 通话": {
-      "primary": 1
     },
     "packages/mcp/mcp-ui/src/create-form.tsx | 新建": {
       "commit": 1

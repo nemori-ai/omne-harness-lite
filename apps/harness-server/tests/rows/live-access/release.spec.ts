@@ -111,7 +111,7 @@ describe('live/v1 on the release tree', () => {
           () => watching.seen,
           seen => seen.some(frame => (frame as { kind?: string }).kind === 'answer'),
         )
-        upstream.hangUp(made.id)
+        await upstream.hangUp(made.id)
         const ended = { leg, state: 'ended', reason: { kind: 'call-closed', outcome: 'completed' } }
         await within(
           'the end of mine',
