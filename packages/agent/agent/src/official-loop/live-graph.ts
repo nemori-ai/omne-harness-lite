@@ -44,7 +44,6 @@ const answered = (name: string, who: string) =>
 // A goodbye past its line is kept out of what goes to the session; a sentence or a delegation after it puts it back.
 const KEPT_BACK = "(kept == '' ? fresh : (fresh == '' ? kept : fresh + '\\n' + kept))"
 const VOIDED = { bye: 'false', kept: "''", fresh: KEPT_BACK, farewellTo: 'null' }
-// The goodbye of the caller is kept back from the session either way; the call ends once the model's overlaps or follows it.
 const HELD = {
   kept: "fresh == before ? '' : fresh.substring(size(before) + (before == '' ? 0 : 1))",
   fresh: 'before',
