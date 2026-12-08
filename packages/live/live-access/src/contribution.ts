@@ -9,11 +9,17 @@ import { tenantCodec, type TenantId as LegalTenantId } from '@omne-harness/legal
 import {
   NO_LIVE_MODEL,
   type EndReason,
+  type IntakeSourceView,
   type LegChange,
   type LegRef,
   type LegView,
 } from '@omne-harness/live-contract'
-import type { LegEndBody, LegViewBody, LiveProtocol } from '@omne-harness/live-protocol'
+import type {
+  IntakeSourceBody,
+  LegEndBody,
+  LegViewBody,
+  LiveProtocol,
+} from '@omne-harness/live-protocol'
 import { DEVICE_ABSENCE_MS, HeldLegs, SYSTEM_ABSENCE_TIMERS, type AbsenceTimers } from './held.ts'
 import type { LiveFaces, LivePrincipals } from './ports.ts'
 
@@ -62,6 +68,12 @@ function endBody(reason: EndReason): LegEndBody {
     kind: 'not-opened',
     cause: { by: 'session', reason: sessionReason(reason.cause.reason) },
   }
+}
+
+function sourceBody(view: IntakeSourceView): IntakeSourceBody {
+  return 'conflict' in view
+    ? { source: view.source, conflict: true }
+    : { source: view.source, label: view.label, default: view.default, on: view.on }
 }
 
 export function viewBody(view: LegView): LegViewBody {
@@ -169,9 +181,10 @@ export function createLiveContribution(input: LiveContributionInput): Readonly<{
       const ready = await prepare(input, call.principal, body.tenant)
       if (ready.outcome !== null) return ready
       const { legs, tenant, login } = ready
-      const { session, request, offer } = body
+      const { session, request, offer, sources } = body
       try {
-        const reply = await legs.offer({ tenant, session, login, request, offer })
+        const chosen = sources === undefined ? {} : { sources }
+        const reply = await legs.offer({ tenant, session, login, request, offer, ...chosen })
         if (reply.kind === 'leg') {
           held.hold(reply.view, login)
           return { outcome: 'succeeded', body: viewBody(reply.view) }
@@ -213,6 +226,30 @@ export function createLiveContribution(input: LiveContributionInput): Readonly<{
         if (reply.kind !== 'leg') return NOT_FOUND
         if (reply.view.state === 'ended') held.ended(reply.view.leg)
         return { outcome: 'succeeded', body: viewBody(reply.view) }
+      } catch {
+        return UNKNOWN
+      }
+    },
+    async sources(call, body) {
+      const ready = await prepare(input, call.principal, body.tenant)
+      if (ready.outcome !== null) return ready
+      try {
+        const reply = await ready.legs.sources({ tenant: ready.tenant, session: body.session })
+        if (reply.kind !== 'sources') return UNAVAILABLE
+        return { outcome: 'succeeded', body: { sources: reply.sources.map(sourceBody) } }
+      } catch {
+        return UNAVAILABLE
+      }
+    },
+    async switch(call, body) {
+      const ready = await prepare(input, call.principal, body.tenant)
+      if (ready.outcome !== null) return ready
+      const { legs, tenant } = ready
+      const leg = { tenant, session: body.session, leg: body.leg }
+      try {
+        const reply = await legs.switch({ tenant, leg, source: body.source, on: body.on })
+        if (reply.kind === 'source') return { outcome: 'succeeded', body: sourceBody(reply.view) }
+        return reply.kind === 'not-found' ? NOT_FOUND : UNAVAILABLE
       } catch {
         return UNKNOWN
       }

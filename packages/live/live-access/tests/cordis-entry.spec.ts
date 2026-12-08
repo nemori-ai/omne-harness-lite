@@ -2,7 +2,7 @@ import { Context } from '@deepseek-ai/cordis'
 import type { AccessContribution } from '@omne-harness/access-cordis-contract'
 import { AccessRegistryService } from '@omne-harness/access-cordis-contract/cordis'
 import { readJsonText } from '@omne-harness/json-text'
-import { LegRegistry } from '@omne-harness/live'
+import { IntakeRunner, LegRegistry } from '@omne-harness/live'
 import { createLiveAccessPlugin } from '@omne-harness/live-access/cordis'
 import type { LegView } from '@omne-harness/live-contract'
 import { liveProtocol, type LiveProtocol } from '@omne-harness/live-protocol'
@@ -26,7 +26,19 @@ it('the entries give the plugin factory and the contribution factory and nothing
 })
 
 it('mounts live/v1 with every operation and its observation; going away, it ends the legs it opened as lost', async () => {
-  const legs = new LegRegistry({ sessionInput: async () => ({ kind: 'accepted' }) })
+  const intake = new IntakeRunner({
+    read: () => ({ kind: 'read', items: new Map(), conflicts: [] }),
+    session: { entry: async () => 'accepted', stopped: async () => 'accepted' },
+    member: async () => undefined,
+  })
+  const registry0 = new LegRegistry({
+    sessionInput: async () => ({ kind: 'accepted' }),
+    watch: intake,
+  })
+  const legs = Object.assign(registry0, {
+    sources: intake.sources.bind(intake),
+    switch: intake.switch.bind(intake),
+  })
   const root = new Context()
   await root.plugin(RecordingRegistry)
   const fork = await root.plugin(
@@ -43,7 +55,13 @@ it('mounts live/v1 with every operation and its observation; going away, it ends
   expect(registry.mounted).toHaveLength(1)
   const contribution = registry.mounted[0]!
   expect(contribution.protocol).toBe(liveProtocol)
-  expect(Object.keys(contribution.operations).sort()).toEqual(['leave', 'offer', 'recognize'])
+  expect(Object.keys(contribution.operations).sort()).toEqual([
+    'leave',
+    'offer',
+    'recognize',
+    'sources',
+    'switch',
+  ])
   expect(Object.keys(contribution.observations)).toEqual(['leg'])
   const tenant = JSON.stringify({
     organization: 'org_00000000000000000000000000',

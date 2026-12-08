@@ -70,13 +70,16 @@ function ruleProblem(rule: GenerationValueRule): boolean {
       return rule.values.length === 0 || new Set(rule.values).size !== rule.values.length
     case 'switch':
       return false
+    case 'media':
+      return !POSITIVE.test(rule.max) || !POSITIVE.test(rule.maxBytes)
   }
 }
 
 function generationProblems(definition: ModelProfileDefinition<'generation'>): readonly string[] {
   const problems: string[] = []
   const input: readonly string[] = definition.input
-  if (!input.includes('text')) problems.push('input')
+  const takesImages = definition.parameters.some(each => each.value.kind === 'media')
+  if (!input.includes('text') || input.includes('image') !== takesImages) problems.push('input')
   const output: readonly string[] = definition.output
   if (output.length !== 1 || !GENERATION_OUTPUTS.some(each => each === output[0]))
     problems.push('output')

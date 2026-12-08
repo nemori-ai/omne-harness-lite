@@ -9,6 +9,7 @@ import {
   type Peer,
   type PeerTrackEvent,
 } from '../../src/model/connection.ts'
+import type { Source, SourceClient } from '../../src/model/sources.ts'
 
 export const TENANT_TEXT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -145,8 +146,15 @@ type Pending = Readonly<{ operation: string; body: unknown; answer(value: Answer
 
 /** The browser and the client of live/v1 as doubles, with one log of what the device did, in order. */
 export function fakeCall(
-  options: { mic?: 'ok' | 'denied' | 'none' | 'held'; offerHangs?: boolean } = {},
+  options: {
+    mic?: 'ok' | 'denied' | 'none' | 'held'
+    offerHangs?: boolean
+    metered?: boolean
+    /** The input sources the server lists; left out, the server is of a revision that has none. */
+    sources?: readonly Source[]
+  } = {},
 ) {
+  const levels: { local: number; remote: number } = { local: 0, remote: 0 }
   const log: string[] = []
   const tracks: FakeTrack[] = []
   const peers: FakePeer[] = []
@@ -181,6 +189,19 @@ export function fakeCall(
       log.push('hear')
       return () => log.push('unhear')
     },
+    ...(options.metered === true
+      ? {
+          meter(stream: unknown) {
+            const side = tracks.some(track =>
+              (stream as Partial<MicStream>).getTracks?.().includes(track),
+            )
+              ? 'local'
+              : 'remote'
+            log.push(`meter ${side}`)
+            return { level: () => levels[side], close: () => log.push(`unmeter ${side}`) }
+          },
+        }
+      : {}),
   }
   const operation = (name: string) => (body: unknown) =>
     new Promise<Answer>(answer => {
@@ -191,6 +212,11 @@ export function fakeCall(
     offer: operation('offer'),
     recognize: operation('recognize'),
     leave: operation('leave'),
+    sources: async () =>
+      options.sources === undefined
+        ? { outcome: 'unavailable' }
+        : { outcome: 'succeeded', body: { sources: options.sources } },
+    switch: operation('switch'),
     observe: {
       leg(open: unknown, { signal }: { signal: AbortSignal }) {
         log.push('observe')
@@ -199,7 +225,7 @@ export function fakeCall(
         return watch.frames()
       },
     },
-  } as unknown as LiveClient
+  } as unknown as LiveClient & SourceClient
   const clock = new ManualClock()
   let requests = 0
   const tenant = readTenantText(TENANT_TEXT)
@@ -217,6 +243,7 @@ export function fakeCall(
   const last = (name: string) => calls.filter(call => call.operation === name).at(-1)
   return {
     log,
+    levels,
     tracks,
     liveTracks,
     peers,

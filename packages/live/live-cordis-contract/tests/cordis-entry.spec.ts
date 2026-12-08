@@ -5,6 +5,14 @@ it('the cordis entry exports the service of the legs and its key', async () => {
     string,
     unknown
   >
-  expect(Object.keys(cordis).sort()).toEqual(['LiveLegsService', 'liveLegsKey'])
+  expect(Object.keys(cordis).sort()).toEqual([
+    'INTAKE_SOURCE_EXAMPLE',
+    'LiveLegsService',
+    'declareIntakeSources',
+    'intakeSourcesContract',
+    'intakeSourcesOn',
+    'liveLegsKey',
+    'putIntakeSource',
+  ])
   expect(cordis['liveLegsKey']).toBe('liveLegs')
 })

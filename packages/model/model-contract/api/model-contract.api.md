@@ -52,6 +52,7 @@
 - `GENERATION_OUTPUTS` · `profile.d.ts`
 - `GENERATION_PARAMETERS` · `profile.d.ts`
 - `GENERATION_REPRESENTATION` · `generation-call.d.ts`
+- `GenerationMedia` · `generation-call.d.ts`
 - `GenerationModelRequest` · `root.d.ts`
 - `GenerationOutput` · `profile.d.ts`
 - `GenerationParameter` · `generation-call.d.ts`
@@ -250,11 +251,14 @@
 - `formNamedDecision` · `named-call.d.ts`
 - `formNamedGeneration` · `named-call.d.ts`
 - `formNamedLive` · `named-call.d.ts`
+- `generationMediaOf` · `generation-call.d.ts`
+- `generationReference` · `generation-call.d.ts`
 - `isModelKind` · `model-kind.d.ts`
 - `isNativeFileType` · `profile.d.ts`
 - `isProfileOf` · `profile.d.ts`
 - `isReasoningEffort` · `root.d.ts`
 - `judgeDecisionAsk` · `decision-call.d.ts`
+- `judgeGenerationMedia` · `generation-call.d.ts`
 - `judgeModelDelivery` · `result-delivery-judge.d.ts`
 - `judgeModelParameters` · `profile-codec.d.ts`
 - `judgeToolDeclarations` · `profile-codec.d.ts`
@@ -1569,12 +1573,26 @@ export declare function faultProblem(value: unknown): string | null;
 ## 声明文件 `generation-call.d.ts`
 
 ```ts
-import type { GenerationParameterName } from './profile.ts';
+import { type ContentReference } from '@omne-harness/content-block';
+import type { GenerationParameterName, GenerationValueRule } from './profile.ts';
 import type { Adoption } from './root.ts';
 export declare const GENERATION_REPRESENTATION: Adoption;
+export type GenerationMedia = readonly [
+    ContentReference,
+    ...ContentReference[]
+];
 export type GenerationParameter = Readonly<{
     name: GenerationParameterName;
-    value: string | boolean;
+    value: string | boolean | GenerationMedia;
+}>;
+export declare function generationReference(value: unknown): ContentReference | null;
+export declare function generationMediaOf(listed: readonly unknown[]): GenerationMedia | null;
+export declare function judgeGenerationMedia(rule: Extract<GenerationValueRule, {
+    kind: 'media';
+}>, given: unknown): Readonly<{
+    ok: GenerationMedia;
+}> | Readonly<{
+    failure: 'value' | 'too-many' | 'modality';
 }>;
 ```
 
@@ -1663,7 +1681,7 @@ export type * from './live-call.ts';
 export { LIVE_REPRESENTATION } from './live-call.ts';
 export { estimateLiveTokens } from './live-tokens.ts';
 export type * from './generation-call.ts';
-export { GENERATION_REPRESENTATION } from './generation-call.ts';
+export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judgeGenerationMedia, } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
 export type { AnchorMiss, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { GENERATION_OUTPUTS, GENERATION_PARAMETERS, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
@@ -2464,7 +2482,10 @@ export declare const GENERATION_PARAMETERS: readonly [
     'audio',
     'voice',
     'lyrics',
-    'seed'
+    'seed',
+    'images',
+    'firstFrame',
+    'lastFrame'
 ];
 export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number];
 export type GenerationValueRule = Readonly<{
@@ -2482,6 +2503,11 @@ export type GenerationValueRule = Readonly<{
     ];
 }> | Readonly<{
     kind: 'switch';
+}> | Readonly<{
+    kind: 'media';
+    modality: 'image';
+    max: string;
+    maxBytes: string;
 }>;
 export type GenerationParameterDeclaration = Readonly<{
     name: GenerationParameterName;

@@ -129,6 +129,55 @@ describe('the body of a generation', () => {
     })
   })
 
+  const SEED = { name: 'seed', required: false, value: { kind: 'integer', min: '0', max: '9' } }
+  const IMAGES = {
+    name: 'images',
+    required: false,
+    value: { kind: 'media', modality: 'image', max: '1', maxBytes: '1024' },
+  }
+  const STRAY = {
+    storage: 'media',
+    key: 'objects/aa/bike.png',
+    mediaType: 'image/png',
+    bytes: '8',
+    digest: `sha256:${'a'.repeat(64)}`,
+  }
+  it.each([
+    [
+      'a parameter it declares but gives no wire field',
+      { parameters: [...RECORD.generation.parameters, SEED], wire: RECORD.generation.wire },
+      { name: 'seed', value: '7' },
+    ],
+    [
+      'a wire field for a parameter it does not declare',
+      {
+        parameters: RECORD.generation.parameters,
+        wire: { ...RECORD.generation.wire, seed: { field: 'seed' } },
+      },
+      { name: 'seed', value: '7' },
+    ],
+    [
+      'images on a wire field that takes no media',
+      {
+        parameters: [...RECORD.generation.parameters, IMAGES],
+        wire: { ...RECORD.generation.wire, images: { field: 'input_references' } },
+      },
+      { name: 'images', value: [STRAY] },
+    ],
+  ])('is not sent for %s', (_case, generation, parameter) => {
+    const record = { ...RECORD, generation: { ...RECORD.generation, ...generation } } as const
+    const paired = sendOf(
+      bindGeneration(OWNER, record as never, SUPPLIER, 'images'),
+      requestOf([parameter as never, { name: 'prompt', value: 'x' }]),
+      0,
+      { maxDecisionBytes: undefined, maxProductBytes: 4_194_304, json: LIMITS.json },
+    )
+    if (!('ok' in paired) || isLiveSend(paired.ok)) throw new Error(JSON.stringify(paired))
+    expect(paired.ok.encode([], [])).toEqual({
+      failure: { kind: 'invalid', field: 'request/parameters', reason: 'not-on-the-wire' },
+    })
+  })
+
   it('takes frames large enough for a product, beyond the limits of a chat event', () => {
     const { frameLimits } = send()
     expect(frameLimits?.maxEventBytes).toBeGreaterThan(4_194_304)
@@ -438,5 +487,181 @@ describe('a record whose answer is one product', () => {
       failure: { diagnostic: 'media-second-product' },
     })
     expect(factsOf(reading.end()).map(fact => fact.kind)).toEqual(['account', 'ended'])
+  })
+})
+
+describe('a generation that gives images', () => {
+  const IMAGE_RULE = { kind: 'media', modality: 'image', max: '16', maxBytes: '10485760' } as const
+  const FRAME_RULE = { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' } as const
+  const EDITS = {
+    ...RECORD,
+    generation: {
+      ...RECORD.generation,
+      parameters: [
+        ...RECORD.generation.parameters,
+        { name: 'images', required: false, value: IMAGE_RULE },
+      ],
+      wire: {
+        ...RECORD.generation.wire,
+        images: {
+          field: 'input_references',
+          media: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp'], framing: 'whole' },
+        },
+      },
+    },
+  } as const
+  const VIDEO = {
+    ...RECORD,
+    generation: {
+      output: 'video',
+      maxProducts: '1',
+      parameters: [
+        { name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } },
+        { name: 'firstFrame', required: false, value: FRAME_RULE },
+        { name: 'lastFrame', required: false, value: FRAME_RULE },
+      ],
+      wire: {
+        prompt: { field: 'prompt' },
+        firstFrame: {
+          field: 'frame_images',
+          media: { mediaTypes: ['image/png', 'image/jpeg'], frame: 'first_frame' },
+        },
+        lastFrame: {
+          field: 'frame_images',
+          media: { mediaTypes: ['image/png', 'image/jpeg'], frame: 'last_frame' },
+        },
+      },
+    },
+  } as const
+  const reference = (key: string, mediaType = 'image/png') => ({
+    storage: 'media',
+    key,
+    mediaType,
+    bytes: '8',
+    digest: `sha256:${key.padEnd(64, '0')}`,
+  })
+  const BIKE = reference('bike')
+  const BOAT = reference('boat', 'image/jpeg')
+  // Big enough that its data address is past the string limit of a chat event.
+  const LARGE = Uint8Array.from({ length: 6_000 }, (_, index) => index % 251)
+  const materialized = (ref: ReturnType<typeof reference>, bytes: Uint8Array) => ({
+    reference: ref,
+    mime: ref.mediaType,
+    bytes,
+    measurement: {
+      reference: ref,
+      bytes: String(bytes.byteLength),
+      mediaType: ref.mediaType,
+      kind: 'image' as const,
+      widthPixels: '2',
+      heightPixels: '2',
+    },
+  })
+  const sendFor = (
+    record: typeof EDITS | typeof VIDEO,
+    endpoint: 'images' | 'videos',
+    parameters: GenerationModelRequest['parameters'],
+  ) => {
+    const paired = sendOf(
+      bindGeneration(OWNER, record, SUPPLIER, endpoint),
+      requestOf(parameters),
+      0,
+      {
+        maxDecisionBytes: undefined,
+        maxProductBytes: 4_194_304,
+        json: LIMITS.json,
+      },
+    )
+    if (!('ok' in paired) || isLiveSend(paired.ok)) throw new Error(JSON.stringify(paired))
+    return paired.ok
+  }
+  const bodyOf = (encoded: ReturnType<ReturnType<typeof sendFor>['encode']>) => {
+    if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded))
+    return JSON.parse(writeJsonText(encoded.ok.body)) as Record<string, unknown>
+  }
+  const dataAddress = (mime: string, bytes: Uint8Array) =>
+    `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`
+
+  it('names every image it reads, in the order given, and asks for a whole answer without a stream', () => {
+    const send = sendFor(EDITS, 'images', [
+      { name: 'images', value: [BOAT, BIKE] },
+      { name: 'prompt', value: 'put the boat in front' },
+    ])
+    expect(send.references).toEqual([BOAT, BIKE])
+    expect(send.images).toEqual([])
+    expect(send.framing).toBe('whole')
+    const small = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])
+    const body = bodyOf(send.encode([materialized(BIKE, LARGE), materialized(BOAT, small)], []))
+    expect(body).toEqual({
+      model: MODEL,
+      prompt: 'put the boat in front',
+      input_references: [
+        { type: 'image_url', image_url: { url: dataAddress('image/jpeg', small) } },
+        { type: 'image_url', image_url: { url: dataAddress('image/png', LARGE) } },
+      ],
+    })
+  })
+
+  it('streams as before when the same model is asked without images', () => {
+    const send = sendFor(EDITS, 'images', [{ name: 'prompt', value: 'a blue kettle' }])
+    expect(send.references).toEqual([])
+    expect(send.framing).toBeUndefined()
+    expect(bodyOf(send.encode([], []))).toEqual({
+      model: MODEL,
+      prompt: 'a blue kettle',
+      stream: true,
+    })
+  })
+
+  it('writes the first and the last frame into one list, each with its frame', () => {
+    const send = sendFor(VIDEO, 'videos', [
+      { name: 'firstFrame', value: [BIKE] },
+      { name: 'lastFrame', value: [BOAT] },
+      { name: 'prompt', value: 'the bike turns into a boat' },
+    ])
+    // A frame does not answer whole: the videos interface keeps following its job.
+    expect(send.framing).toBeUndefined()
+    const small = new Uint8Array([9, 9, 9])
+    const body = bodyOf(send.encode([materialized(BIKE, small), materialized(BOAT, small)], []))
+    expect(body['frame_images']).toEqual([
+      {
+        type: 'image_url',
+        image_url: { url: dataAddress('image/png', small) },
+        frame_type: 'first_frame',
+      },
+      {
+        type: 'image_url',
+        image_url: { url: dataAddress('image/jpeg', small) },
+        frame_type: 'last_frame',
+      },
+    ])
+    expect(body).not.toHaveProperty('stream')
+  })
+
+  it('reads nothing without images, and answers that the source is absent when images have no reader', async () => {
+    const signal = new AbortController().signal
+    const words = sendFor(EDITS, 'images', [{ name: 'prompt', value: 'a blue kettle' }])
+    expect(await words.media(undefined, signal)).toEqual({ ok: [] })
+    const drawn = sendFor(EDITS, 'images', [
+      { name: 'images', value: [BIKE] },
+      { name: 'prompt', value: 'x' },
+    ])
+    expect(await drawn.media(undefined, signal)).toEqual({
+      failure: {
+        kind: 'unavailable',
+        dependency: 'model-media',
+        diagnostic: 'media-source-absent',
+      },
+    })
+  })
+
+  it('refuses to encode a request whose image was not read, rather than leaving it out', () => {
+    const send = sendFor(EDITS, 'images', [
+      { name: 'images', value: [BIKE, BOAT] },
+      { name: 'prompt', value: 'x' },
+    ])
+    expect(send.encode([materialized(BIKE, new Uint8Array([1]))], [])).toEqual({
+      failure: { kind: 'invalid', field: 'request/parameters', reason: 'media-not-read' },
+    })
   })
 })

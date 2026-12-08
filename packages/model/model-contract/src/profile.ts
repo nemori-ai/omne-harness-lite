@@ -120,6 +120,9 @@ export const GENERATION_PARAMETERS = [
   'voice',
   'lyrics',
   'seed',
+  'images',
+  'firstFrame',
+  'lastFrame',
 ] as const
 export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number]
 export type GenerationValueRule =
@@ -127,6 +130,7 @@ export type GenerationValueRule =
   | Readonly<{ kind: 'integer'; min: string; max: string }>
   | Readonly<{ kind: 'choice'; values: readonly [string, ...string[]] }>
   | Readonly<{ kind: 'switch' }>
+  | Readonly<{ kind: 'media'; modality: 'image'; max: string; maxBytes: string }>
 export type GenerationParameterDeclaration = Readonly<{
   name: GenerationParameterName
   required: boolean

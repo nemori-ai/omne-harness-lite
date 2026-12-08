@@ -1,5 +1,6 @@
 @import '@omne-harness/ui-kit/layers.css';
 @import './preview-tabs.css';
+@import './call-places.css';
 
 @layer omne-builtin {
   .omne-session-sidebar {
@@ -856,19 +857,29 @@
   }
   /* A live call's transcript: the head in caption, each line in the bubble of its side (the person's on the right),
    its moment in the call before the words; a gap or a hand-over is a caption line. */
+  /* One call in the transcript: a light stretch of lines under one head, a hairline down its side to hold it
+   together. A line is when, who, and the words; nobody's words sit in a bubble here. */
   .omne-call {
     display: flex;
     flex-direction: column;
-    gap: var(--omne-space-inline);
+    gap: calc(var(--omne-space-inline) / 2);
+    max-width: var(--omne-measure-reading);
   }
   .omne-call-head {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0 var(--omne-space-block);
     margin: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
     line-height: var(--omne-leading-wrapped);
+  }
+  .omne-call-head .omne-call-fold,
+  .omne-call-head .omne-call-fold * {
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
   }
   .omne-call-end[data-tone='danger'] {
     color: var(--omne-danger-ink);
@@ -876,45 +887,45 @@
   .omne-call-lines {
     display: flex;
     flex-direction: column;
-    gap: var(--omne-space-inline);
-    margin: 0;
-    padding: 0;
+    gap: calc(var(--omne-space-inline) / 2);
+    margin: 0 0 0 calc(var(--spacing) * 1.75);
+    padding: calc(var(--omne-space-inline) / 2) 0 calc(var(--omne-space-inline) / 2)
+      var(--omne-space-block);
+    box-shadow: inset 1px 0 0 var(--omne-line-subtle);
     list-style: none;
   }
-  .omne-call-line {
-    display: flex;
+  .omne-call-lines:empty {
+    display: none;
+  }
+  .omne-call-line,
+  .omne-call-note {
+    display: grid;
+    grid-template-columns: 2.75em 3.25em minmax(0, 1fr);
     align-items: baseline;
-    gap: var(--omne-space-inline);
-    width: fit-content;
-    max-width: min(100%, var(--omne-measure-reading));
-    padding: var(--omne-bubble-padding);
-    border-radius: var(--omne-radius-card);
-    background: var(--omne-bubble-assistant);
-    font-family: var(--omne-font-reading);
-    font-size: var(--omne-text-body);
-    line-height: var(--omne-leading-reading);
-    letter-spacing: var(--omne-reading-tracking);
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-wrapped);
     overflow-wrap: anywhere;
   }
-  .omne-call-line[data-role='user'] {
-    max-width: 88%;
-    margin-left: auto;
-    background: var(--omne-bubble-user);
-    color: var(--omne-bubble-ink);
+  .omne-call-who,
+  .omne-call-at {
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-call-at {
+    font-variant-numeric: tabular-nums;
+  }
+  .omne-call-line[data-role='user'] .omne-call-who {
+    color: var(--omne-ink-primary);
+    font-weight: var(--omne-weight-strong);
   }
   .omne-call-words {
     min-width: 0;
   }
-  .omne-call-at {
-    flex: none;
-    font-family: var(--omne-font-ui);
-    font-size: var(--omne-text-caption);
-    font-variant-numeric: tabular-nums;
-  }
-  .omne-call-note {
+  .omne-call-note .omne-call-words {
+    grid-column: 3;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
-    line-height: var(--omne-leading-wrapped);
   }
   .omne-session-reply-receipt {
     margin: 0;

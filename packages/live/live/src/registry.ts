@@ -36,6 +36,7 @@ import {
 } from '@omne-harness/live-contract'
 
 export const LEG_EXPIRY_MS = 30_000
+export const LEG_REGIVE_MS = 1000
 export const ENDED_LEG_RETENTION_MS = 30_000
 export const DEFAULT_LEG_POLICY: LegPolicy = {
   expiryMs: LEG_EXPIRY_MS,
@@ -61,6 +62,13 @@ export type LegRegistryOptions = Readonly<{
   inputFate?: LegInputFatePort
   timers?: LegTimers
   policy?: LegPolicy
+  /** Told of each new leg with the sources its offer chose, and of each leg as it changes. */
+  watch?: LegWatch
+}>
+
+export type LegWatch = Readonly<{
+  offered(leg: LegRef, login: LoginRef, sources: readonly string[] | undefined): void
+  changed(leg: Leg): void
 }>
 
 type Listener = Readonly<{ login: LoginRef; listener: (change: LegChange) => void }>
@@ -73,10 +81,12 @@ export class LegRegistry implements LiveLegs {
   readonly #inputFate: LegInputFatePort
   readonly #timers: LegTimers
   readonly #policy: LegPolicy
+  readonly #watch: LegWatch | undefined
   #book: LegBook = EMPTY_BOOK
   #disposed = false
   readonly #expiries = new Map<string, () => void>()
   readonly #drops = new Map<string, () => void>()
+  readonly #regives = new Map<string, () => void>()
   readonly #listeners = new Map<string, Set<Listener>>()
 
   constructor(options: LegRegistryOptions) {
@@ -84,6 +94,7 @@ export class LegRegistry implements LiveLegs {
     this.#inputFate = options.inputFate ?? GONE
     this.#timers = options.timers ?? SYSTEM_TIMERS
     this.#policy = options.policy ?? DEFAULT_LEG_POLICY
+    this.#watch = options.watch
   }
 
   async offer(input: OfferInput): Promise<OfferReply> {
@@ -99,6 +110,7 @@ export class LegRegistry implements LiveLegs {
     if (decision.kind === 'refuse') return { kind: 'refused', reason: decision.reason }
     if (decision.kind === 'idempotent') return { kind: 'leg', view: viewOf(decision.leg) }
     if (decision.kind === 'unreachable') return { kind: 'refused', reason: 'unreachable' }
+    this.#watch?.offered(fresh, input.login, input.sources)
     await this.#apply(decision)
     return this.#viewReply(fresh)
   }
@@ -168,9 +180,9 @@ export class LegRegistry implements LiveLegs {
     for (const leg of this.#book.legs.values())
       void this.#apply(decide(leg, { op: 'runtime-lost' }))
     this.#disposed = true
-    for (const cancel of [...this.#expiries.values(), ...this.#drops.values()]) cancel()
-    this.#expiries.clear()
-    this.#drops.clear()
+    const timers = [this.#expiries, this.#drops, this.#regives]
+    for (const kept of timers) for (const cancel of kept.values()) cancel()
+    for (const kept of timers) kept.clear()
     this.#listeners.clear()
     this.#book = EMPTY_BOOK
   }
@@ -203,6 +215,7 @@ export class LegRegistry implements LiveLegs {
     if (decision.kind !== 'execute') return Promise.resolve()
     this.#book = record(this.#book, decision.legs)
     for (const leg of decision.legs) if (leg.phase.state === 'ended') this.#retain(leg.ref)
+    for (const leg of decision.legs) this.#watch?.changed(leg)
     const deliveries: Promise<void>[] = []
     for (const effect of decision.effects) {
       const delivery = this.#effect(effect)
@@ -260,10 +273,20 @@ export class LegRegistry implements LiveLegs {
     const reply = await this.#sessionInput({ tenant, session, login, leg }).catch(
       () => ({ kind: 'unknown' }) as const,
     )
-    if (reply.kind !== 'refused' || this.#disposed) return
+    if (this.#disposed) return
     const now = this.#book.legs.get(leg.leg)
-    if (now !== undefined)
+    if (reply.kind === 'not-given' && now?.phase.state === 'ready') this.#regive(leg, login)
+    if (reply.kind === 'refused' && now !== undefined)
       await this.#apply(decide(now, { op: 'session-refused', reason: reply.reason }))
+  }
+
+  /** Nothing was given: the same leg is given again after a pause, while it is still ready. */
+  #regive(leg: LegRef, login: LoginRef): void {
+    const cancel = this.#timers.after(LEG_REGIVE_MS, () => {
+      this.#regives.delete(leg.leg)
+      if (this.#book.legs.get(leg.leg)?.phase.state === 'ready') void this.#deliver(leg, login)
+    })
+    this.#regives.set(leg.leg, cancel)
   }
 
   #retain(ref: LegRef): void {

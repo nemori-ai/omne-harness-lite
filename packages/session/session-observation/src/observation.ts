@@ -1,4 +1,4 @@
-import type { ModelInvocationRef } from '@omne-harness/model-contract'
+import type { ModelInvocationRef, ModelStreamSelection } from '@omne-harness/model-contract'
 import type { SessionAccess } from '@omne-harness/session-contract'
 import type { StreamRef } from '@omne-harness/stream-arrival'
 import {
@@ -9,9 +9,11 @@ import {
   type SessionObservationFrame,
 } from './frames.ts'
 import { Locator, LOCATE_KINDS, type Located, type LocateResult } from './locate.ts'
+import { PendingWindow } from './pending-window.ts'
 import type { SessionObservationPorts } from './ports.ts'
 import { RefreshBudget } from './refresh-budget.ts'
 import { StreamSubscription, type StreamEvent, type Target } from './stream-subscription.ts'
+import { Waits, type DuePlan } from './waits.ts'
 
 export type SessionObservationOpen =
   | Readonly<{
@@ -27,7 +29,7 @@ export interface SessionObservation<P> {
   ): Promise<SessionObservationOpen>
 }
 
-type Cause = 'open' | 'interval' | 'notice'
+type Cause = 'open' | 'interval' | 'notice' | 'pending'
 
 type Stream =
   | Readonly<{ kind: 'none' }>
@@ -36,12 +38,33 @@ type Stream =
 
 type Selection =
   | Readonly<{ kind: 'stream'; ref: StreamRef; call: CallView }>
-  | Readonly<{ kind: 'none'; call: CallView }>
+  | Readonly<{ kind: 'none'; call: CallView | null; stable: boolean }>
   | Readonly<{ kind: 'end'; reason: SessionObservationEnd }>
 
 type Step = Readonly<{ frames: SessionObservationFrame[]; end?: SessionObservationEnd }>
 
 type Entry = StreamEvent | 'notice'
+
+const NO_CALL: CallView = { phase: null, attempts: null }
+
+type Answered = Awaited<ReturnType<SessionObservationPorts<unknown>['streams']['current']>>
+
+// An answer without a stream is stable only when the Model says the call settled; any other may still bring one.
+// `call` is null when the Model told nothing about the call.
+function selectionOf(answer: Answered | 'elapsed', closedRef: StreamRef | null): Selection {
+  if (answer === 'elapsed') return { kind: 'none', call: null, stable: false }
+  if ('failure' in answer) {
+    const failure = answer.failure
+    if (failure.kind === 'denied') return { kind: 'end', reason: 'denied' }
+    if (failure.kind === 'invalid' && failure.reason !== 'not-accepted')
+      return { kind: 'end', reason: 'unavailable' }
+    return { kind: 'none', call: null, stable: false }
+  }
+  const { state, current }: ModelStreamSelection = answer.ok
+  if (current === null || current.ref === closedRef)
+    return { kind: 'none', call: callViewOf(state), stable: state.phase === 'settled' }
+  return { kind: 'stream', ref: current.ref, call: callViewOf(state) }
+}
 
 class Inbox {
   readonly #events: Entry[] = []
@@ -97,7 +120,7 @@ export function createSessionObservation<P>(
     async open({ access, signal }) {
       const locator = new Locator(access, ports)
       const inbox = new Inbox()
-      const timers = new Set<AbortController>()
+      const waits = new Waits(ports.wait)
       let stream: Stream = { kind: 'none' }
       const unsubscribe = ports.notices(
         { tenant: access.tenant, session: access.session },
@@ -114,7 +137,7 @@ export function createSessionObservation<P>(
         signal.removeEventListener('abort', teardown)
         unsubscribe()
         if (stream.kind === 'observing') stream.subscription.drop()
-        for (const timer of timers) timer.abort()
+        waits.cancel()
         inbox.poke()
       }
       signal.addEventListener('abort', teardown)
@@ -124,53 +147,17 @@ export function createSessionObservation<P>(
         return first
       }
       const budget = new RefreshBudget(ports.policy, ports.diagnose)
+      const pending = new PendingWindow(ports.policy, ports.diagnose)
       const translator = new FrameTranslator()
       const viewer = { principal: access.principal, tenant: access.tenant }
       let view: Located = first.view
-      let call: CallView = { phase: null, attempts: null }
+      let call: CallView = NO_CALL
+      let callRef: ModelInvocationRef | null = null
       let closedRef: StreamRef | null = null
 
-      function startWait(
-        milliseconds: number,
-      ): Readonly<{ timer: AbortController; elapsed: Promise<'elapsed'> }> {
-        const timer = new AbortController()
-        timers.add(timer)
-        const elapsed = ports
-          .wait(milliseconds, timer.signal)
-          .then(answer =>
-            answer === 'elapsed' ? ('elapsed' as const) : new Promise<never>(() => undefined),
-          )
-        return { timer, elapsed }
-      }
-
-      function endWait(timer: AbortController): void {
-        timer.abort()
-        timers.delete(timer)
-      }
-
-      async function timed<T>(milliseconds: number, other: Promise<T>): Promise<T | 'elapsed'> {
-        const { timer, elapsed } = startWait(milliseconds)
-        const answer = await Promise.race([elapsed, other])
-        endWait(timer)
-        return answer
-      }
-
-      let due:
-        | Readonly<{ timer: AbortController; delay: number; elapsed: Promise<'elapsed'> }>
-        | undefined
-
-      function dueWait(): NonNullable<typeof due> {
-        if (due === undefined) {
-          const delay = budget.delay()
-          due = { ...startWait(delay), delay }
-        }
-        return due
-      }
-
-      function clearDue(): void {
-        if (due === undefined) return
-        endWait(due.timer)
-        due = undefined
+      const nextWait = (): DuePlan => {
+        const ask = stream.kind === 'none' && pending.live ? view.mainCall : null
+        return { delay: ask === null ? budget.delay() : pending.interval, ask }
       }
 
       function state(): SessionObservationFrame[] {
@@ -186,7 +173,7 @@ export function createSessionObservation<P>(
       // The one place a subscription begins; after teardown none does, since a read under way may still come back.
       function subscribe(target: Target): void {
         if (closed) return
-        clearDue()
+        waits.clearDue()
         stream = {
           kind: 'observing',
           subscription: new StreamSubscription(
@@ -204,50 +191,50 @@ export function createSessionObservation<P>(
       }
 
       async function select(reference: ModelInvocationRef): Promise<Selection> {
-        const answer = await timed(
+        const answer = await waits.timed(
           ports.policy.currentTimeout,
           ports.streams.current({ access: viewer, reference }),
         )
         if (answer === 'elapsed') {
           ports.diagnose({ code: 'observation.current-timeout', detail: reference })
-          return { kind: 'none', call }
+          pending.spend(ports.policy.currentTimeout)
         }
-        if ('failure' in answer) {
-          const failure = answer.failure
-          if (failure.kind === 'denied') return { kind: 'end', reason: 'denied' }
-          if (failure.kind === 'invalid' && failure.reason !== 'not-accepted')
-            return { kind: 'end', reason: 'unavailable' }
-          return { kind: 'none', call }
-        }
-        const current = answer.ok.current
-        if (current === null || current.ref === closedRef)
-          return { kind: 'none', call: callViewOf(answer.ok.state) }
-        return { kind: 'stream', ref: current.ref, call: callViewOf(answer.ok.state) }
+        return selectionOf(answer, closedRef)
       }
 
       async function located(result: LocateResult, cause: Cause): Promise<Step> {
         if (closed) return { frames: [] }
         if (result.kind !== 'located') return { frames: [], end: result.kind }
         const next = result.view
-        const callChanged = next.mainCall !== view.mainCall
+        const changed = next.mainCall !== view.mainCall
         view = next
         const target = targetOf(stream)
         if (result.transient === true && target !== null)
           ports.diagnose({ code: 'observation.locate-transient', detail: target.reference })
         if (next.mainCall === null || next.mainCall === target?.reference) return quiet(cause)
-        const selection = await select(next.mainCall)
-        if (selection.kind === 'end') return { frames: state(), end: selection.reason }
-        call = selection.call
-        if (selection.kind === 'stream') {
+        if (changed) {
+          budget.reset()
+          pending.begin()
+        }
+        return asked(next.mainCall, await select(next.mainCall), cause)
+      }
+
+      function asked(reference: ModelInvocationRef, selection: Selection, cause: Cause): Step {
+        if (reference !== callRef) {
+          // Another main call: nothing of the one before stays, whatever the Model answered.
+          call = NO_CALL
+          callRef = reference
           dropTarget()
-          subscribe({ reference: next.mainCall, ref: selection.ref })
+        }
+        if (selection.kind === 'end') return { frames: state(), end: selection.reason }
+        if (selection.call !== null) call = selection.call
+        if (selection.kind === 'stream') {
+          subscribe({ reference, ref: selection.ref })
           budget.reset()
           return { frames: state() }
         }
-        if (!callChanged) return quiet(cause)
-        dropTarget()
-        budget.tick()
-        return { frames: [...state(), { kind: 'refreshing' }] }
+        if (selection.stable) pending.end()
+        return quiet(cause)
       }
 
       function quiet(cause: Cause): Step {
@@ -275,8 +262,12 @@ export function createSessionObservation<P>(
               : lost([{ kind: 'gap', reason: frame.reason }])
           case 'ended':
             return ended(frame.reason)
-          case 'lost':
-            return lost([])
+          case 'broken':
+            ports.diagnose({
+              code: 'observation.subscription-broken',
+              detail: stream.subscription.target.reference,
+            })
+            return interrupted([])
         }
       }
 
@@ -307,6 +298,7 @@ export function createSessionObservation<P>(
         if (stream.kind === 'observing') closedRef = stream.subscription.target.ref
         dropTarget()
         budget.tick()
+        pending.begin()
         return { frames: [...gap, ...state(), { kind: 'refreshing' }] }
       }
 
@@ -325,7 +317,7 @@ export function createSessionObservation<P>(
         if (entry === 'notice') {
           if (!locator.take()) return null
           const step = await located(await locator.locate(), 'notice')
-          if (stream.kind === 'none') clearDue()
+          if (stream.kind === 'none') waits.clearDue()
           return step
         }
         if (entry !== undefined) return streamed(entry)
@@ -334,9 +326,13 @@ export function createSessionObservation<P>(
           return null
         }
         if (budget.exhausted()) return { frames: [], end: 'refresh-exhausted' }
-        const wait = dueWait()
+        const wait = waits.due(nextWait)
         if ((await Promise.race([wait.elapsed, inbox.idle()])) !== 'elapsed') return null
-        clearDue()
+        waits.clearDue()
+        if (wait.ask !== null) {
+          pending.spend(wait.delay)
+          return asked(wait.ask, await select(wait.ask), 'pending')
+        }
         budget.waited(wait.delay)
         if (stream.kind === 'reobserve') {
           subscribe(stream.target)

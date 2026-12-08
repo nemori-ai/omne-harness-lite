@@ -1,5 +1,5 @@
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
-import type { LiveLegs } from '@omne-harness/live-contract'
+import type { LiveIntake, LiveLegs } from '@omne-harness/live-contract'
 
 /** The application decides whether this login acts for the tenant; the plugin cannot read a login. */
 export interface LivePrincipals {
@@ -12,4 +12,5 @@ export interface LivePrincipals {
 }
 
 /** The legs of Live as a device reaches them, taken at each call; absent while the row of Live is not there. */
-export type LiveFaces = Pick<LiveLegs, 'offer' | 'recognize' | 'leave' | 'lose' | 'subscribe'>
+export type LiveFaces = Pick<LiveLegs, 'offer' | 'recognize' | 'leave' | 'lose' | 'subscribe'> &
+  LiveIntake

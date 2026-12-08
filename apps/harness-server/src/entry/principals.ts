@@ -24,6 +24,7 @@ import {
   DISPATCH_COMPONENT,
   DRB_COMPONENT,
   GOAL_COMPONENT,
+  LIVE_COMPONENT,
   MODEL_TOOLS_COMPONENT,
   NOTIFICATION_COMPONENT,
   SCHEDULE_COMPONENT,
@@ -55,6 +56,7 @@ export const ENTRY_COMPONENTS = Object.freeze({
   notification: NOTIFICATION_COMPONENT,
   drb: DRB_COMPONENT,
   modelTools: MODEL_TOOLS_COMPONENT,
+  live: LIVE_COMPONENT,
   mcpNotification: MCP_NOTIFICATION_COMPONENT,
   personCalls: PERSON_CALLS_COMPONENT,
 })
@@ -76,6 +78,7 @@ type EntryPrincipals = Readonly<{
   notificationActor: SystemPrincipal
   drbActor: SystemPrincipal
   modelToolsActor: SystemPrincipal
+  liveActor: SystemPrincipal
   mcpNotificationActor: SystemPrincipal
   personCallsActor: SystemPrincipal
 }>
@@ -108,6 +111,7 @@ function createEntryPrincipals(): EntryPrincipals {
     notificationActor: issueSystem(issuer, ENTRY_COMPONENTS.notification),
     drbActor: issueSystem(issuer, ENTRY_COMPONENTS.drb),
     modelToolsActor: issueSystem(issuer, ENTRY_COMPONENTS.modelTools),
+    liveActor: issueSystem(issuer, ENTRY_COMPONENTS.live),
     mcpNotificationActor: issueSystem(issuer, ENTRY_COMPONENTS.mcpNotification),
     personCallsActor: issueSystem(issuer, ENTRY_COMPONENTS.personCalls),
   })
@@ -306,4 +310,8 @@ export const sessionPrincipals: EntryObjectModule = {
 
 export function modelToolsPrincipalOf(env: EntryEnv): SystemPrincipal {
   return principalsOf(env).modelToolsActor
+}
+
+export function livePrincipalOf(env: EntryEnv): SystemPrincipal {
+  return principalsOf(env).liveActor
 }

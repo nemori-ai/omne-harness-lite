@@ -39,6 +39,18 @@ const view = {
 } as const
 const ofSession = { tenant: { rule: tenant }, session: { rule: sessionId } } as const
 const ofLeg = { ...ofSession, leg: { rule: text } } as const
+const source = {
+  kind: 'one-of',
+  rules: [
+    object({
+      source: { rule: text },
+      label: { rule: text },
+      default: { rule: { kind: 'boolean' } },
+      on: { rule: { kind: 'boolean' } },
+    }),
+    object({ source: { rule: text }, conflict: { rule: { kind: 'literal', values: [true] } } }),
+  ],
+} as const
 const legView = ruleCodec(view)
 const notFound = ruleCodec(object({}))
 
@@ -55,7 +67,14 @@ export const liveProtocol = defineProtocol({
     offer: {
       ...commit,
       limit: 'input',
-      body: ruleCodec(object({ ...ofSession, request: { rule: text }, offer: { rule: text } })),
+      body: ruleCodec(
+        object({
+          ...ofSession,
+          request: { rule: text },
+          offer: { rule: text },
+          sources: { rule: { kind: 'array', item: text }, optional: true, since: 2 },
+        }),
+      ),
       outcomes: {
         succeeded: legView,
         conflict: ruleCodec(
@@ -72,6 +91,22 @@ export const liveProtocol = defineProtocol({
       ...commit,
       body: ruleCodec(object(ofLeg)),
       outcomes: { succeeded: legView, 'not-found': notFound },
+    },
+    sources: {
+      ...read,
+      since: 2,
+      body: ruleCodec(object(ofSession)),
+      outcomes: {
+        succeeded: ruleCodec(object({ sources: { rule: { kind: 'array', item: source } } })),
+      },
+    },
+    switch: {
+      ...commit,
+      since: 2,
+      body: ruleCodec(
+        object({ ...ofLeg, source: { rule: text }, on: { rule: { kind: 'boolean' } } }),
+      ),
+      outcomes: { succeeded: ruleCodec(source), 'not-found': notFound },
     },
   },
   observations: {
@@ -95,3 +130,4 @@ export const liveProtocol = defineProtocol({
 export type LiveProtocol = typeof liveProtocol
 export type LegViewBody = RuleValue<typeof view>
 export type LegEndBody = RuleValue<typeof reason>
+export type IntakeSourceBody = RuleValue<typeof source>

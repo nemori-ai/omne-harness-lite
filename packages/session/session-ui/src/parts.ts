@@ -249,6 +249,23 @@ export const sessionQueue = definePart({
 /** The composer as a drawing gets it: whether a turn runs, and whether nothing is written yet. */
 export type ComposerDrawing = Readonly<{ running: boolean; empty: boolean }>
 
+export const sessionCallBar = definePart({
+  name: 'session.call-bar',
+  label: '通话条',
+  summary: '和输入框同一张纸的上沿：通话的状态与时长、输入来源、专注、静音与挂断',
+  depths: ['tokens', 'style'],
+  when: '这个会话在通话，或上一通没接通、断了时',
+})
+
+export const sessionCallStage = definePart({
+  name: 'session.call-stage',
+  label: '通话的舞台',
+  summary:
+    '专注时对话页头部以下整页换成的舞台：形与它在听在说、交出了几件事、当前这一句，旁边是等你决定的卡',
+  depths: ['tokens', 'style'],
+  when: '接通之后点了「专注」，或这台设备上次选了专注时',
+})
+
 export const sessionComposer = definePart<ComposerDrawing>({
   name: 'session.composer',
   label: '输入区',
@@ -350,6 +367,8 @@ export const sessionParts = [
   sessionTranscriptReasoning,
   sessionTranscriptFailure,
   sessionQueue,
+  sessionCallBar,
+  sessionCallStage,
   sessionComposer,
   sessionComposerInput,
   sessionComposerSend,
