@@ -1,6 +1,6 @@
 import type { IntakeSourceBody, LiveProtocol } from '@omne-harness/live-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
-import type { ClientOf } from '@omne-harness/sdk'
+import type { ClientOf } from '@omne-harness/sdk/core'
 
 /** One input source of a call as `live/v1` lists it; a key with two different contents does not start. */
 export type Source = IntakeSourceBody

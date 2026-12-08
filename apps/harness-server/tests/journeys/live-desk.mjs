@@ -48,10 +48,14 @@ async function keyLive(d) {
     throw new Error(`${LIVE} is not selectable: ${brief(model ?? null)}`)
 }
 
-/** Deploys, keys the live model, opens the app hearing `script` once, signs in and opens a `coding` session. */
-export async function prepare(d, journeyId, script, { loop = false } = {}) {
+/**
+ * Deploys, keys the live model, opens the app hearing `script` once, signs in and opens a `coding` session.
+ * `setup` runs on the deployment before the app opens: what an operator does to it first.
+ */
+export async function prepare(d, journeyId, script, { loop = false, setup } = {}) {
   await d.up()
   await keyLive(d)
+  await setup?.(d)
   const wav = d.file('voice.wav')
   const voice = speechWav(script, wav)
   d.step(
