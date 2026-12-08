@@ -344,7 +344,6 @@ export type AssembledModelInput = AssembledContent &
     change: DeclaredChange
     continues: ModelCallId | null
   }>
-/** What a meter is handed: the content of an assembled input and nothing it says of the chain. */
 export function assembledContent(input: AssembledContent): AssembledContent {
   const { system, messages, tools, toolChoice, parameters, replay, representation, source } = input
   return Object.freeze({
