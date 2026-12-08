@@ -33,7 +33,7 @@ export async function directedCall(
   d,
   page,
   snap,
-  { label, steps, bye, seconds = 240, inject = false },
+  { label, steps, bye, seconds = 240, inject = false, settleMs = 3500 },
 ) {
   let line
   let at = 0
@@ -46,7 +46,7 @@ export async function directedCall(
     kick: '线路已接通。安静等指示。',
     seconds,
     hardMs: seconds * 1000 + 5000,
-    settleMs: 3500,
+    settleMs,
     until: person => at >= steps.length && bye.test(person.said()),
     onTick: async (ms, person) => {
       line ??= voices(person)

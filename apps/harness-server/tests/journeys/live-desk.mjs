@@ -169,6 +169,8 @@ export async function callAndHangUp(
   let seen = earlier
   let shotMid = false
   let matched
+  // When the page was first seen without the microphone, while nobody had pressed hang up.
+  let offMs = null
   while (Date.now() - pressed < seconds * 1000) {
     const now = await transcript(page)
     for (const line of now.slice(seen)) {
@@ -184,25 +186,29 @@ export async function callAndHangUp(
     await onTick(Date.now() - pressed)
     if (matched === undefined && until(lines)) matched = Date.now()
     if (matched !== undefined && Date.now() - matched > settleMs) break
-    if (!(await mic.isVisible())) break
+    if (!(await mic.isVisible())) {
+      offMs = Date.now() - pressed
+      break
+    }
     await sleep(250)
   }
   const final = (await transcript(page)).slice(earlier)
   await snap(`${label}-before-hang-up`)
   const hangUp = page.getByRole('button', { name: '挂断', exact: true })
-  if (await hangUp.isVisible()) await hangUp.click()
+  const pressedHangUp = await hangUp.isVisible()
+  if (pressedHangUp) await hangUp.click()
   await expect(mic).toBeHidden({ timeout: 20_000 })
   const closed = Date.now()
   const talked = (closed - pressed - micMs) / 1000
   d.step(
-    `人按「挂断」：按下到麦克风熄 ${((closed - pressed) / 1000).toFixed(1)} s，接通着 ${talked.toFixed(1)} s`,
+    `${pressedHangUp ? '人按「挂断」' : '没有人按挂断，通话自己结束'}：按下到麦克风熄 ${((closed - pressed) / 1000).toFixed(1)} s，接通着 ${talked.toFixed(1)} s`,
   )
   await snap(`${label}-hung-up`)
   appendFileSync(
     CALLS,
     `| ${d.dir.split('/').at(-1)} ${label} | ${started} | ${new Date(closed).toISOString()} | ${((closed - pressed) / 1000).toFixed(1)}（接通着 ${talked.toFixed(1)}） |\n`,
   )
-  return { micMs, lines, final, seconds: (closed - pressed) / 1000, talked }
+  return { micMs, lines, final, seconds: (closed - pressed) / 1000, talked, pressedHangUp, offMs }
 }
 
 /** Polls the loop the session stands at until it is not `live` or `seconds` pass; answers the last read and when. */
