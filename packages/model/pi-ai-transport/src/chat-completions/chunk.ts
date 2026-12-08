@@ -34,7 +34,7 @@ export type Choice = Readonly<{ finish: string | null; delta: Delta }>
 export type Chunk = Readonly<{
   model: string | null
   provider: string | null
-  error: Readonly<{ code: number | null }> | null
+  error: Readonly<{ code: number | null; words: string | null }> | null
   choice: Choice | null
   usage: GatewayUsage | null
 }>
@@ -86,13 +86,16 @@ function chunkOf(value: JsonValue): Chunk {
   }
 }
 
-function errorOf(value: JsonValue): Readonly<{ code: number | null }> {
-  if (value.kind !== 'object') return { code: null }
-  const code = memberMap(value).get('code')
+function errorOf(value: JsonValue): Readonly<{ code: number | null; words: string | null }> {
+  if (value.kind !== 'object') return { code: null, words: null }
+  const members = memberMap(value)
+  const message = members.get('message')
+  const words = message?.kind === 'string' ? message.value : null
+  const code = members.get('code')
   if (code === undefined || code.kind !== 'number' || !DECIMAL.test(code.lexeme))
-    return { code: null }
+    return { code: null, words }
   const number = Number(code.lexeme)
-  return { code: Number.isSafeInteger(number) ? number : null }
+  return { code: Number.isSafeInteger(number) ? number : null, words }
 }
 
 function choiceOf(value: JsonValue | undefined): Choice | null {

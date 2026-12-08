@@ -9,7 +9,7 @@ export type MessagesEvent =
   | Readonly<{ type: 'message_delta'; stopReason: string | null; usage: Usage }>
   | Readonly<{ type: 'message_stop' }>
   | Readonly<{ type: 'ping' }>
-  | Readonly<{ type: 'error'; errorType: string | null }>
+  | Readonly<{ type: 'error'; errorType: string | null; words: string | null }>
 
 export type StartedBlock =
   | Readonly<{ type: 'text'; text: string }>
@@ -184,7 +184,10 @@ export function readEvent(value: JsonValue): EventRead {
       return { ok: { type: 'ping' } }
     case 'error': {
       const error = membersOf(members.get('error'))
-      return { ok: { type: 'error', errorType: error === null ? null : textOf(error, 'type') } }
+      if (error === null) return { ok: { type: 'error', errorType: null, words: null } }
+      return {
+        ok: { type: 'error', errorType: textOf(error, 'type'), words: textOf(error, 'message') },
+      }
     }
     default:
       return { failure: 'unsupported-event' }

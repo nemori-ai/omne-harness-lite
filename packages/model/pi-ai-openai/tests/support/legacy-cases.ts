@@ -458,7 +458,7 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
     facts: [
       open(0, 'text'),
       delta(0, 'already delivered'),
-      failed('upstream-unavailable', 'in-band-error', '503'),
+      failed('upstream-unavailable', 'in-band-error: unavailable', '503'),
     ],
   }),
   basicCase({
@@ -563,7 +563,7 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
       raw(
         `{"error":{"code":503,"message":"503"},"usage":${USAGE_TEXT},"choices":[{"delta":{"content":"must-not-leak","refusal":"must-not-leak"}}]}`,
       ) + sse({ choices: [], usage: { prompt_tokens: 999 } }),
-    facts: [failed('upstream-unavailable', 'in-band-error', '503')],
+    facts: [failed('upstream-unavailable', 'in-band-error: 503', '503')],
   }),
   basicCase({
     id: 'rf-v8-reply-text-503',

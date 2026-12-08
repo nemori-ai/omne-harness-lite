@@ -13,6 +13,7 @@ import { unreportedCost } from '../cost-lookup.ts'
 import type { PiProtocolFrame, PiResponseDecoder } from '../family.ts'
 import { plainDecimal } from '../chat-completions/decimal.ts'
 import type { ToolNames } from '../chat-completions/tool-names.ts'
+import { withWords } from '../upstream-words.ts'
 import {
   readEvent,
   type DoneItem,
@@ -112,7 +113,7 @@ function accept(input: ResponsesDecoderInput, phase: Phase, frame: PiProtocolFra
   const read = readEvent(frame.value)
   if ('failure' in read) return protocol(read.failure)
   const event = read.ok
-  if (event.type === 'failed') return inBandError(event.code, event.errorType)
+  if (event.type === 'failed') return inBandError(event.code, event.errorType, event.words)
   return stream(input, phase, event)
 }
 
@@ -506,7 +507,7 @@ function costOf(usage: Usage, accounting: RouteAccounting): CallAccountReport['c
   return [{ state: 'unknown', unit: costUnit, source: 'billable' }]
 }
 
-function inBandError(code: string | null, errorType: string | null): Refusal {
+function inBandError(code: string | null, errorType: string | null, words: string | null): Refusal {
   const cause =
     errorType === 'authentication'
       ? 'credential'
@@ -517,7 +518,11 @@ function inBandError(code: string | null, errorType: string | null): Refusal {
             code === 'image_content_policy_violation'
           ? 'input-rejected'
           : 'unclassified'
-  const fault = { cause, diagnostic: 'in-band-error', upstreamStatus: null } as const
+  const fault = {
+    cause,
+    diagnostic: withWords('in-band-error', words),
+    upstreamStatus: null,
+  } as const
   const throttled = cause === 'upstream-unavailable' && code === 'rate_limit_exceeded'
   return { fault: throttled ? { ...fault, throttled: true } : fault }
 }

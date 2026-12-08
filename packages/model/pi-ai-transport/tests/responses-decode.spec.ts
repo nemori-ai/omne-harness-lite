@@ -293,7 +293,7 @@ describe('decode: events written for the case', () => {
       })
       expect(run([stream.created, failed]).fault).toEqual({
         cause,
-        diagnostic: 'in-band-error',
+        diagnostic: 'in-band-error: x',
         upstreamStatus: null,
         ...(code === 'rate_limit_exceeded' && cause === 'upstream-unavailable'
           ? { throttled: true }
@@ -307,7 +307,7 @@ describe('decode: events written for the case', () => {
       run([frame({ type: 'error', code: 'rate_limit_exceeded', message: 'x' })]).fault,
     ).toEqual({
       cause: 'upstream-unavailable',
-      diagnostic: 'in-band-error',
+      diagnostic: 'in-band-error: x',
       upstreamStatus: null,
       throttled: true,
     })

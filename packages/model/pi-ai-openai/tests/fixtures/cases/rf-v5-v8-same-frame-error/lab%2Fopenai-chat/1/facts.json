@@ -5,7 +5,7 @@
       "kind": "failed",
       "fault": {
         "cause": "upstream-unavailable",
-        "diagnostic": "in-band-error",
+        "diagnostic": "in-band-error: 503",
         "upstreamStatus": "503"
       }
     }

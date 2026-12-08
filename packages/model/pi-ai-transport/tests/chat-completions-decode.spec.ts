@@ -1219,19 +1219,20 @@ describe('served model and provider', () => {
 })
 
 describe('in-band error', () => {
-  it('maps a numeric code like an HTTP status and never copies the error text', async () => {
+  it('maps a numeric code like an HTTP status and carries what the upstream said, keys taken out', async () => {
+    const message = 'Rate limit for key sk-or-v1-0123456789abcdef, see https://openrouter.ai/limits'
     const facts = await replay(
       bind(),
       chunk({ delta: { content: 'x' } }),
-      chunk({ finish: 'error' }, { error: { code: 429, message: 'secret upstream text' } }),
+      chunk({ finish: 'error' }, { error: { code: 429, message } }),
     )
     expect(faultOf(facts)).toEqual({
       cause: 'upstream-unavailable',
-      diagnostic: 'in-band-error',
+      diagnostic: 'in-band-error: Rate limit for key <secret>, see <url>',
       upstreamStatus: '429',
       throttled: true,
     })
-    expect(JSON.stringify(facts)).not.toContain('secret')
+    expect(JSON.stringify(facts)).not.toContain('sk-or')
   })
 
   it('marks only the code 429 as throttled', async () => {
@@ -1239,7 +1240,7 @@ describe('in-band error', () => {
       const facts = await replay(bind(), { error: { code, message: 'm' } })
       expect(faultOf(facts)).toEqual({
         cause: 'upstream-unavailable',
-        diagnostic: 'in-band-error',
+        diagnostic: 'in-band-error: m',
         upstreamStatus: String(code),
       })
     }
@@ -1253,7 +1254,7 @@ describe('in-band error', () => {
       const facts = await replay(bind(), { error: { code, message: 'm' } })
       expect(faultOf(facts)).toEqual({
         cause,
-        diagnostic: 'in-band-error',
+        diagnostic: 'in-band-error: m',
         upstreamStatus: String(code),
       })
     }
@@ -1264,7 +1265,7 @@ describe('in-band error', () => {
       const facts = await replay(bind(), { error: { code, message: 'm' } })
       expect(faultOf(facts)).toEqual({
         cause: 'upstream-protocol',
-        diagnostic: 'in-band-error',
+        diagnostic: 'in-band-error: m',
         upstreamStatus: null,
       })
     }
@@ -1274,7 +1275,7 @@ describe('in-band error', () => {
     const facts = await replay(bind(), { error: { code: 'server_error', message: 'm' } })
     expect(faultOf(facts)).toEqual({
       cause: 'unclassified',
-      diagnostic: 'in-band-error',
+      diagnostic: 'in-band-error: m',
       upstreamStatus: null,
     })
   })
