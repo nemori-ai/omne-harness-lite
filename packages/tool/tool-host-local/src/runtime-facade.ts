@@ -6,7 +6,7 @@ import { createToolRuntimeFacade, type ToolDependencies } from '@omne-harness/to
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import { ToolRuntimeService } from '@omne-harness/tool-cordis-contract/cordis'
 import type { DeliveryPosition } from './result-delivery.ts'
-import type { LocalToolRuntimeInput } from './runtime-composition.ts'
+import type { CrossingLocal, LocalToolRuntimeInput } from './runtime-composition.ts'
 import type { ToolEnvironmentValue } from './author-environment.ts'
 
 export function publishRuntimeFacade(
@@ -16,18 +16,22 @@ export function publishRuntimeFacade(
   receivers: { current: DeliveryPosition<unknown, ToolMessageContentBlock>['receiver'] },
 ): void {
   const runtime = createToolRuntimeFacade(dependencies, input.configuration)
+  let registered: CrossingLocal['receiverOf'] = () => undefined
+  const between = input.crossing?.({ tools: runtime, receiverOf: owner => registered(owner) }) ?? {}
   class Runtime extends ToolRuntimeService<unknown, ToolMessageContentBlock> {
-    invoke = runtime.invoke
+    invoke = between.tools?.invoke ?? runtime.invoke
     inspect = runtime.inspect
-    queries = runtime.queries
-    commands = runtime.commands
+    queries = { ...runtime.queries, ...between.tools?.queries }
+    commands = { ...runtime.commands, ...between.tools?.commands }
     instances = runtime.instances
     observation = runtime.observation
     content = runtime.content
     body = runtime.body
     catalog = runtime.catalog
+    registeredFor: CrossingLocal['receiverOf'] = owner => this.resultReceiver(owner)
     receiver: DeliveryPosition<unknown, ToolMessageContentBlock>['receiver'] = async consumer => {
-      const receiver = this.resultReceiver(consumer.owner)
+      const here = this.resultReceiver(consumer.owner)
+      const receiver = between.receiver === undefined ? here : between.receiver(consumer, here)
       return receiver === undefined
         ? fail({
             kind: 'unavailable',
@@ -38,6 +42,7 @@ export function publishRuntimeFacade(
     }
   }
   const service = new Runtime(ctx)
+  registered = service.registeredFor
   service.registerResultReceiver(TOOL_FORWARDING_OWNER, input.sources.receiver)
   service.registerResultReceiver(TOOL_PROGRAM_OWNER, input.sources.programs.receiver)
   receivers.current = consumer => service.receiver(consumer)

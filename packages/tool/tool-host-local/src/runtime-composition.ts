@@ -12,7 +12,14 @@ import {
   type ToolLedgerPorts,
   type ToolLedgerStore,
 } from '@omne-harness/tool'
-import type { Reply, ToolCatalog, ToolFailure } from '@omne-harness/tool-contract'
+import type {
+  ConsumerRef,
+  Reply,
+  ToolCatalog,
+  ToolFailure,
+  ToolResultReceiver,
+  ToolRuntime,
+} from '@omne-harness/tool-contract'
 import {
   defaultResultPolicy,
   type ToolBindings,
@@ -71,6 +78,24 @@ export type LocalToolRuntimeInput = Readonly<{
   recoveryRescanMs?: number
   lostContact?: LostContact
   recoveryAccess?: RecoveryAccess
+  crossing?(local: CrossingLocal): CrossingBetween
+}>
+
+type Runtime = ToolRuntime<unknown, ToolMessageContentBlock>
+type Receiver = ToolResultReceiver<unknown, ToolMessageContentBlock>
+
+export type CrossingLocal = Readonly<{
+  tools: Runtime
+  receiverOf(owner: ConsumerRef['owner']): Receiver | undefined
+}>
+
+export type CrossingBetween = Readonly<{
+  tools?: Readonly<{
+    invoke: Runtime['invoke']
+    queries: Pick<Runtime['queries'], 'contact' | 'queryOperation'>
+    commands: Pick<Runtime['commands'], 'control'>
+  }>
+  receiver?(consumer: ConsumerRef, registered: Receiver | undefined): Receiver | undefined
 }>
 
 export type RuntimeCompositionInput = LocalToolRuntimeInput &

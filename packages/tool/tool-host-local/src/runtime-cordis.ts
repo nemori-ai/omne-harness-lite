@@ -33,7 +33,11 @@ import {
 import type { DeliveryPosition } from './result-delivery.ts'
 import { createLocalToolControlSubjects } from './control-subject-adapter.ts'
 
-export type { LocalToolRuntimeInput } from './runtime-composition.ts'
+export type {
+  CrossingBetween,
+  CrossingLocal,
+  LocalToolRuntimeInput,
+} from './runtime-composition.ts'
 export type { RuntimeAuthorExecution } from './runtime-author.ts'
 
 function checkRuntimeInput(input: RuntimeCompositionInput): void {

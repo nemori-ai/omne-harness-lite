@@ -1,0 +1,104 @@
+// What an assembly may put between this runtime and the callers and consumers that live in another process.
+import { expect, it } from 'vitest'
+import type { LocalToolRuntimeInput } from '../../src/runtime-cordis.ts'
+import { accepted, fixture, unbox } from './fixture.ts'
+
+type Crossing = NonNullable<LocalToolRuntimeInput['crossing']>
+type Local = Parameters<Crossing>[0]
+
+const world = (crossing: Crossing) =>
+  fixture(
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    crossing,
+  )
+
+it('hands the assembly its own runtime once, and publishes what the assembly puts before the four operations', async () => {
+  const handed: Local[] = []
+  const went: string[] = []
+  const made = await world(local => {
+    handed.push(local)
+    const { tools } = local
+    return {
+      tools: {
+        invoke: input => (went.push('invoke'), tools.invoke(input)),
+        queries: {
+          contact: input => (went.push('contact'), tools.queries.contact(input)),
+          queryOperation: input => (
+            went.push('queryOperation'),
+            tools.queries.queryOperation(input)
+          ),
+        },
+        commands: {
+          control: input => (went.push('control'), tools.commands.control(input)),
+        },
+      },
+    }
+  })
+  try {
+    const reference = accepted(await made.api.invoke(made.invocation('crossed')))
+    await made.settled(reference)
+    expect(unbox(await made.api.queries.contact(made.query(reference))).kind).toBe('settled')
+    expect(unbox(await made.api.queries.lookup(made.query(reference))).kind).toBe('found')
+    expect(handed).toHaveLength(1)
+    expect(went).toEqual(['invoke', 'contact'])
+    expect(unbox(await handed[0]!.tools.queries.contact(made.query(reference))).kind).toBe(
+      'settled',
+    )
+    expect(went).toEqual(['invoke', 'contact'])
+  } finally {
+    await made.close()
+  }
+})
+
+it('asks the assembly which receiver a delivery goes to, with its consumer and the one registered here', async () => {
+  const asked: unknown[] = []
+  const through: string[] = []
+  let handed: Local | undefined
+  const made = await world(local => {
+    handed = local
+    return {
+      receiver: (consumer, registered) => {
+        asked.push([consumer.owner, registered !== undefined])
+        if (registered === undefined) return undefined
+        return {
+          push: input => {
+            through.push(input.delivery.kind)
+            return registered.push(input)
+          },
+        }
+      },
+    }
+  })
+  try {
+    const reference = accepted(await made.api.invoke(made.invocation('delivered')))
+    await made.settled(reference)
+    await expect.poll(() => made.deliveries.length, { timeout: 1000 }).toBe(1)
+    expect(asked[0]).toEqual(['consumer', true])
+    expect(through).toContain('result')
+    expect(handed?.receiverOf('consumer')).toBeDefined()
+    expect(handed?.receiverOf('nobody')).toBeUndefined()
+  } finally {
+    await made.close()
+  }
+})
+
+it('publishes its own operations and receivers as they are when the assembly puts nothing between', async () => {
+  const made = await world(() => ({}))
+  try {
+    const reference = accepted(await made.api.invoke(made.invocation('plain')))
+    await made.settled(reference)
+    await expect.poll(() => made.deliveries.length, { timeout: 1000 }).toBe(1)
+    expect(unbox(await made.api.queries.contact(made.query(reference))).kind).toBe('settled')
+  } finally {
+    await made.close()
+  }
+})
