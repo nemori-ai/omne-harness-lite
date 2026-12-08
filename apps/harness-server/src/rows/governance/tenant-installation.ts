@@ -74,6 +74,8 @@ function eitherSource(
   }
 }
 
+type Created = Extract<Awaited<ReturnType<TenantGovernanceAssembly['open']>>, { kind: 'created' }>
+
 const UNIT_UNASKED = {
   kind: 'unavailable',
   owner: 'harness.tenant-governance',
@@ -153,6 +155,33 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
   })
   const independentTargets = independentTargetsOf(targetsOwner, options.scope.tenantRef)
   const modeOf = claimedMode(options.unit, options.scope.tenantRef)
+  async function installRelease(runtime: Created): Promise<string | undefined> {
+    try {
+      const assets = await options.tenantAssets()
+      if (assets === undefined) throw new Error('the local assets of the tenant are unavailable')
+      await installProvidersOf(options, assets)
+      if (options.categories.lookup(WEB_SEARCH_CATEGORY, options.scope.tenantRef))
+        await installSearchConfigurations(assets, options.scope.tenantRef)
+      const installed = await installToolGovernance({
+        principal: options.installationPrincipal,
+        scope: options.scope,
+        epoch: runtime.epoch,
+        release: options.release,
+        concurrency: options.installationConcurrency,
+        service: runtime.service,
+        assets,
+        organizationTargets: options.organizationTargets,
+        releaseSettings,
+        warn: options.warn,
+        adoptCollection: tools =>
+          capabilities.open({ epoch: runtime.epoch, service: runtime.service, tools }),
+      })
+      if (installed.kind === 'installed') return undefined
+      return faultOf(installed.phase, runtime.readRefusal())
+    } catch {
+      return 'tool installation threw'
+    }
+  }
   async function open(): ReturnType<TenantGovernanceAssembly['open']> {
     const mode = await modeOf()
     if (mode === undefined) {
@@ -174,39 +203,9 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
       if (result.kind === 'closed') await targetsOwner.close()
       return result
     }
-    let fault: string | undefined
-    try {
-      // A reader installs nothing: the tenant-wide work stays with the process that holds the tenant unit.
-      if (mode === 'provider') {
-        const assets = await options.tenantAssets()
-        if (assets === undefined) throw new Error('the local assets of the tenant are unavailable')
-        await installProvidersOf(options, assets)
-        if (options.categories.lookup(WEB_SEARCH_CATEGORY, options.scope.tenantRef))
-          await installSearchConfigurations(assets, options.scope.tenantRef)
-        const installed = await installToolGovernance({
-          principal: options.installationPrincipal,
-          scope: options.scope,
-          epoch: runtime.epoch,
-          release: options.release,
-          concurrency: options.installationConcurrency,
-          service: runtime.service,
-          assets,
-          organizationTargets: options.organizationTargets,
-          releaseSettings,
-          warn: options.warn,
-          adoptCollection: tools =>
-            capabilities.open({ epoch: runtime.epoch, service: runtime.service, tools }),
-        })
-        fault =
-          installed.kind === 'installed'
-            ? undefined
-            : faultOf(installed.phase, runtime.readRefusal())
-      }
-    } catch {
-      fault = 'tool installation threw'
-    } finally {
-      if (fault !== undefined) await close()
-    }
+    // A reader installs nothing: the tenant-wide work stays with the process that holds the tenant unit.
+    const fault = mode === 'provider' ? await installRelease(runtime) : undefined
+    if (fault !== undefined) await close()
     return fault === undefined
       ? { ...runtime, close }
       : {

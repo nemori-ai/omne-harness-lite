@@ -48,6 +48,9 @@ function telling(ports: DispatcherPorts): DispatcherPorts['store'] {
 
 const IDLE: RoundReport = { kind: 'done', refreshed: 0, disposed: 0 }
 
+const elsewhere = async (ports: DispatcherPorts): Promise<boolean> =>
+  ports.owns !== undefined && !(await ports.owns())
+
 export function createDispatcher(ports: DispatcherPorts) {
   const { time, policy } = ports
   const store = telling(ports)
@@ -61,7 +64,6 @@ export function createDispatcher(ports: DispatcherPorts) {
 
   /** One round: the heartbeat first, then what management changed, then every due slot, each in its own commit. */
   async function once(): Promise<RoundReport> {
-    if (ports.owns !== undefined && !(await ports.owns())) return IDLE
     let refreshed = 0
     let disposed = 0
     let earliest: ScheduleInstant | null = null
@@ -105,7 +107,8 @@ export function createDispatcher(ports: DispatcherPorts) {
 
   function round(): Promise<RoundReport> {
     if (stopping) return Promise.resolve(IDLE)
-    inflight ??= once().finally(() => {
+    const owned = async () => ((await elsewhere(ports)) ? IDLE : once())
+    inflight ??= owned().finally(() => {
       inflight = undefined
     })
     return inflight
