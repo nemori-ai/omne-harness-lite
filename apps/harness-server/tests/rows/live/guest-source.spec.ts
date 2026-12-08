@@ -1,7 +1,7 @@
 import type { IntakeEntry, IntakeHost, IntakeSource } from '@omne-harness/live-contract'
 import type { Bound } from '@omne-harness/plugin-protocol'
 import { describe, expect, it } from 'vitest'
-import { intakeGuestForm } from '../../../src/rows/live/guest-source.ts'
+import { INTAKE_GUEST_EXAMPLE, intakeGuestForm } from '../../../src/rows/live/guest-source.ts'
 
 const KEY = 'notes.ticker'
 const PRINCIPAL = { live: 'principal' }
@@ -162,6 +162,31 @@ describe('how the code of a tenant plugin becomes an input source of a call', ()
       }),
       await run(async () => 'tick'),
     ]).toEqual([['its pull failed: the feed is down'], ['its pull answered no { entry?, cursor }']])
+  })
+
+  it('takes its member to copy as written: the member names the point and the key, and the code gives a source the form takes', async () => {
+    const [line = '', marker, ...code] = INTAKE_GUEST_EXAMPLE.split('\n')
+    const member = JSON.parse(line) as Record<string, string>
+    const loaded = (await import(
+      `data:text/javascript,${encodeURIComponent(code.join('\n'))}`
+    )) as Record<string, () => unknown>
+    const clock = timers()
+    const made = intakeGuestForm({ principal: PRINCIPAL, intervalMs: 2000, timers: clock.timers })(
+      loaded[member['export'] ?? '']?.(),
+      { ...context().context, key: member['key'] ?? '' },
+    ) as IntakeSource
+    const { host, emitted, failed } = hostOf()
+    await made.start(host)
+    await flush()
+    clock.tick()
+    await flush()
+    expect([member, marker, clock.intervals(), emitted, failed]).toEqual([
+      { point: 'live.intake-sources', key: 'notes.ticker', module: 'source.js', export: 'source' },
+      'source.js:',
+      [5000],
+      [{ text: 'tick 1' }, { text: 'tick 2' }],
+      [],
+    ])
   })
 
   it('refuses what is no source of its key, a start instead of a pull, another function, and a bad interval', () => {

@@ -106,16 +106,15 @@ export const INTAKE_GIVES =
   '{ name: the key, label, enabled, pull, pullEveryMs? }. While a call runs with this source on, the host calls pull({ principal, tenant, session, member, cursor, ports }) no more often than pullEveryMs and at least 2000 ms apart; it answers { entry?: { text, content? }, cursor }, and the cursor comes back with the next pull. A pull that throws or answers something else stops the source for that call. A function other than pull is refused.'
 
 export const INTAKE_GUEST_EXAMPLE = [
+  '{"point":"live.intake-sources","key":"notes.ticker","module":"source.js","export":"source"}',
+  'source.js:',
   'export function source() {',
   '  return {',
-  "    name: 'notes.ticker',",
-  "    label: 'Ticker',",
+  '    name: "notes.ticker",',
+  '    label: "Ticker",',
   '    enabled: false,',
   '    pullEveryMs: 5000,',
-  '    async pull({ cursor }) {',
-  '      const n = (cursor ?? 0) + 1',
-  '      return { entry: { text: `tick ${n}` }, cursor: n }',
-  '    },',
+  '    pull: async ({ cursor }) => ({ entry: { text: `tick ${(cursor ?? 0) + 1}` }, cursor: (cursor ?? 0) + 1 }),',
   '  }',
   '}',
 ].join('\n')
