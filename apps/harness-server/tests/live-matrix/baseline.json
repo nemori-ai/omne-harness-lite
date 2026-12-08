@@ -260,6 +260,49 @@
       "dropped": 0,
       "costUsd": 0.011056
     },
+    "fork:anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-08",
+      "revisions": {
+        "anthropic/claude-haiku-5.5": "5"
+      },
+      "hitRate": null,
+      "dropped": 0,
+      "costUsd": 0.002426,
+      "lost": {
+        "declared": 1567,
+        "expired": 0,
+        "upstream": 0
+      },
+      "forkChanged": 1567
+    },
+    "gap:anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-08",
+      "revisions": {
+        "anthropic/claude-haiku-5.5": "5"
+      },
+      "hitRate": null,
+      "dropped": 0,
+      "costUsd": 0.001226,
+      "lost": {
+        "declared": 0,
+        "expired": 1102,
+        "upstream": 0
+      }
+    },
+    "history:anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-08",
+      "revisions": {
+        "anthropic/claude-haiku-5.5": "5"
+      },
+      "hitRate": null,
+      "dropped": 0,
+      "costUsd": 0.009948,
+      "lost": {
+        "declared": 0,
+        "expired": 0,
+        "upstream": 0
+      }
+    },
     "single:anthropic/claude-fable-5.1": {
       "measuredOn": "2026-12-07",
       "revisions": {
@@ -664,6 +707,20 @@
       "hitRate": 0.995,
       "dropped": 0,
       "costUsd": 0.042665
+    },
+    "upstream:anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-08",
+      "revisions": {
+        "anthropic/claude-haiku-5.5": "5"
+      },
+      "hitRate": null,
+      "dropped": 0,
+      "costUsd": 0.861166,
+      "lost": {
+        "declared": 0,
+        "expired": 0,
+        "upstream": 0
+      }
     }
   }
 }
