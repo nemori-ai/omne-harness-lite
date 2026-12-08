@@ -5,6 +5,7 @@ import type {
   EndpointName,
   EndpointRef,
   KnownAction,
+  UnavailableReason,
 } from '@omne-harness/mcp-contract'
 import { endpointRefOf, jsonOf } from '@omne-harness/mcp-contract/testing'
 import { describedAdoption } from '@omne-harness/tool-contract/provider'
@@ -24,7 +25,7 @@ export function action(
     inputSchema?: unknown
     outputSchema?: unknown
     revision?: string
-    unavailable?: 'connection-unavailable' | 'authorization-required' | 'credential-unavailable'
+    unavailable?: UnavailableReason
   }> = {},
 ): KnownAction {
   const inputSchema =

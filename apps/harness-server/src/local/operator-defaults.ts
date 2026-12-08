@@ -676,7 +676,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       'tool-bindings',
       {
         tools: {
-          attemptMs: 250,
+          attemptMs: 10_000,
           resultPageBytes: 65_536,
           replyMaxBytes: 65_536,
           contentPageBytes: 16_384,

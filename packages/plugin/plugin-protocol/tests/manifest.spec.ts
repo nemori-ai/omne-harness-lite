@@ -408,3 +408,50 @@ describe('what the server side of a manifest says it reaches out to', () => {
     })
   })
 })
+
+describe('the OAuth clients the server side of a manifest brings', () => {
+  const GOOGLE = { issuer: 'https://accounts.google.com', title: 'Google OAuth 客户端' }
+  const withOAuth = (oauth: unknown, side: 'server' | 'client' = 'server'): unknown =>
+    side === 'server'
+      ? { ...GREEN, server: { ...GREEN.server, oauth } }
+      : { ...GREEN, client: { members: [], oauth } }
+  const answer = (oauth: unknown, side: 'server' | 'client' = 'server') =>
+    readManifest(text(withOAuth(oauth, side)))
+
+  it('reads one client per issuer', () => {
+    expect(answer({ clients: [GOOGLE] })).toEqual({
+      kind: 'read',
+      manifest: { ...GREEN, server: { ...GREEN.server, oauth: { clients: [GOOGLE] } } },
+      unread: [],
+    })
+  })
+
+  const table: readonly (readonly [string, unknown, string, ('server' | 'client')?])[] = [
+    ['no clients', { clients: [] }, 'server.oauth.clients is not a list of one to 8 clients'],
+    [
+      'an issuer that is not https',
+      { clients: [{ ...GOOGLE, issuer: 'http://accounts.google.com' }] },
+      'server.oauth.clients[0].issuer is not an https address of an authorization server',
+    ],
+    [
+      'the same issuer twice',
+      { clients: [GOOGLE, GOOGLE] },
+      'server.oauth.clients[1].issuer https://accounts.google.com is the issuer of another one',
+    ],
+    [
+      'an empty title',
+      { clients: [{ ...GOOGLE, title: ' ' }] },
+      'server.oauth.clients[0].title is empty',
+    ],
+    [
+      'clients on the client side',
+      { clients: [GOOGLE] },
+      'client.oauth: OAuth clients are used by the server side; write it under server',
+      'client',
+    ],
+  ]
+  for (const [name, oauth, reason, side] of table)
+    it(`refuses ${name}`, () => {
+      expect(answer(oauth, side)).toEqual({ kind: 'refused', reason })
+    })
+})

@@ -538,7 +538,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:42752b4ea1c6214e2d7bb3d7098ce0c9c1074516459f106463bfbb39cc74d348"
+              "digest": "sha256:b49c227a2144bb30caf0efef8f684316081a0fa9eb0ccb6aaa0c83744dbeadb1"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -764,6 +764,13 @@
                   "capability": {
                     "category": "skill",
                     "name": "extending-the-app"
+                  },
+                  "resident": true
+                },
+                {
+                  "capability": {
+                    "category": "skill",
+                    "name": "connect-service"
                   },
                   "resident": true
                 },

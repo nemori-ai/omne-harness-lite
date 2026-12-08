@@ -29,17 +29,22 @@ export const mcpCategoryDisplay: CategoryDisplay = Object.freeze({
 import { judgeJsonValue, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { ENDPOINT_BODY_SCHEMA } from './endpoint-schema.ts'
-import { hasOnly, isObject, member, textOf } from './json.ts'
-import { isEndpointName } from './brands.ts'
-import type { AuthKind, EndpointDefinition } from './values.ts'
+import { hasOnly, isObject, itemsOf, member, textOf } from './json.ts'
+import { isConnectionTarget, isEndpointName } from './brands.ts'
+import type { AuthKind, EndpointDefaults, EndpointDefinition } from './values.ts'
 
 export type EndpointBodyRejection =
   | 'malformed'
   | 'name-mismatch'
   | 'transport-unknown'
   | 'auth-unknown'
+  | 'scopes-invalid'
+  | 'defaults-invalid'
 
-const BODY_MEMBERS = ['name', 'transport', 'auth'] as const
+const BODY_MEMBERS = ['name', 'transport', 'auth', 'scopes', 'defaults'] as const
+const MAX_SCOPES = 64
+// RFC 6749 3.3: a scope token is visible ASCII without space, quote or backslash.
+const SCOPE_TOKEN = /^[\x21\x23-\x5b\x5d-\x7e]{1,512}$/u
 const AUTH_KINDS: readonly AuthKind[] = ['none', 'static', 'oauth']
 
 function isAuthKind(value: string): value is AuthKind {
@@ -62,7 +67,39 @@ export function parseEndpointBody(
   if (capabilityName !== undefined && name !== capabilityName) return fail('name-mismatch')
   if (transport !== 'streamable-http') return fail('transport-unknown')
   if (!isAuthKind(auth)) return fail('auth-unknown')
-  return succeed({ name, transport: { kind: 'streamable-http' }, auth })
+  const scopes = scopesOf(member(document, 'scopes'))
+  if (scopes === 'invalid') return fail('scopes-invalid')
+  const defaults = defaultsOf(member(document, 'defaults'))
+  if (defaults === 'invalid') return fail('defaults-invalid')
+  return succeed({
+    name,
+    transport: { kind: 'streamable-http' },
+    auth,
+    ...(scopes === undefined ? {} : { scopes }),
+    ...(defaults === undefined ? {} : { defaults }),
+  })
+}
+
+function scopesOf(value: JsonValue | undefined): readonly string[] | 'invalid' | undefined {
+  if (value === undefined) return undefined
+  const items = itemsOf(value)
+  if (items === undefined || items.length === 0 || items.length > MAX_SCOPES) return 'invalid'
+  const tokens = items.flatMap(each => {
+    const text = textOf(each)
+    return text !== undefined && SCOPE_TOKEN.test(text) ? [text] : []
+  })
+  return tokens.length === items.length && new Set(tokens).size === tokens.length
+    ? tokens
+    : 'invalid'
+}
+
+function defaultsOf(value: JsonValue | undefined): EndpointDefaults | 'invalid' | undefined {
+  if (value === undefined) return undefined
+  if (!isObject(value) || !hasOnly(value, ['target'])) return 'invalid'
+  const target = member(value, 'target')
+  if (target === undefined) return {}
+  const text = textOf(target)
+  return isConnectionTarget(text) ? { target: text } : 'invalid'
 }
 
 const TARGET = 'setting:placement-identity:target'
