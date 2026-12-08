@@ -10,7 +10,7 @@ import {
   type CallBrowser,
   type DeviceClock,
 } from './model/connection.ts'
-import { SourceBoard, sourceClientOf } from './model/sources.ts'
+import { SourceBoard } from './model/sources.ts'
 import { liveParts } from './parts.ts'
 import { browserCall, systemClock } from './view/browser.ts'
 import { callCells, type RunControl } from './view/call-cells.tsx'
@@ -65,12 +65,9 @@ export function createLiveUiModule(options: LiveUiOptions = {}) {
         const request = () => crypto.randomUUID()
         return new CallDevice({ client, browser, clock, tenant, session, graceMs, request })
       })
-      const sourceClient = sourceClientOf(client)
       const boards = heldPer(({ tenant: text, session }) => {
         const tenant = readTenantText(text)
-        return sourceClient === null || tenant === undefined
-          ? undefined
-          : new SourceBoard(sourceClient, tenant, session)
+        return tenant === undefined ? undefined : new SourceBoard(client, tenant, session)
       })
       const cells = callCells({
         device: devices.of,

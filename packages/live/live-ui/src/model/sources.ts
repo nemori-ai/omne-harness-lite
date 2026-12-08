@@ -1,30 +1,14 @@
+import type { IntakeSourceBody, LiveProtocol } from '@omne-harness/live-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
+import type { ClientOf } from '@omne-harness/sdk'
 
-/** One input source of a call as `live/v1` revision 2 lists it; a key with two different contents does not start. */
-export type Source =
-  | Readonly<{ source: string; label: string; default: boolean; on: boolean }>
-  | Readonly<{ source: string; conflict: true }>
+/** One input source of a call as `live/v1` lists it; a key with two different contents does not start. */
+export type Source = IntakeSourceBody
 
 export type Switchable = Extract<Source, { label: string }>
 
-type Answer<B> = Readonly<{ outcome: 'succeeded'; body: B }> | Readonly<{ outcome: string }>
-
-/** The two operations of revision 2 the call's sources use; absent while the server serves an older revision. */
-export type SourceClient = Readonly<{
-  sources(
-    body: Readonly<{ tenant: TenantId; session: string }>,
-  ): Promise<Answer<{ sources: readonly Source[] }>>
-  switch(
-    body: Readonly<{ tenant: TenantId; session: string; leg: string; source: string; on: boolean }>,
-  ): Promise<Answer<Switchable>>
-}>
-
-export function sourceClientOf(client: object): SourceClient | null {
-  const held = client as Partial<Record<'sources' | 'switch', unknown>>
-  return typeof held.sources === 'function' && typeof held.switch === 'function'
-    ? (client as SourceClient)
-    : null
-}
+/** The two operations the call's sources use; a server of an older revision answers them `unavailable`. */
+export type SourceClient = Pick<ClientOf<LiveProtocol>, 'sources' | 'switch'>
 
 export const switchable = (source: Source): source is Switchable => !('conflict' in source)
 
@@ -78,7 +62,7 @@ export class SourceBoard {
       .sources({ tenant: this.#tenant, session: this.#session })
       .catch(() => ({ outcome: 'uncertain' }) as const)
     this.#set(
-      answer.outcome === 'succeeded' && 'body' in answer
+      answer.outcome === 'succeeded'
         ? {
             kind: 'listed',
             sources: answer.body.sources,
@@ -105,9 +89,14 @@ export class SourceBoard {
       .catch(() => ({ outcome: 'unknown' }) as const)
     const now = this.#view
     if (now.kind !== 'listed') return
-    if (answer.outcome === 'succeeded' && 'body' in answer)
-      this.#set({ ...now, chosen: toggled(now.chosen, source, answer.body.on) })
-    else
+    if (answer.outcome === 'succeeded') {
+      const landed = answer.body
+      this.#set({
+        ...now,
+        sources: now.sources.map(each => (each.source === landed.source ? landed : each)),
+        chosen: toggled(now.chosen, source, switchable(landed) && landed.on),
+      })
+    } else
       this.#set({
         ...now,
         chosen: toggled(now.chosen, source, !on),

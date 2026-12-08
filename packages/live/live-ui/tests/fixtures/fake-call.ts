@@ -9,6 +9,7 @@ import {
   type Peer,
   type PeerTrackEvent,
 } from '../../src/model/connection.ts'
+import type { Source, SourceClient } from '../../src/model/sources.ts'
 
 export const TENANT_TEXT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -149,6 +150,8 @@ export function fakeCall(
     mic?: 'ok' | 'denied' | 'none' | 'held'
     offerHangs?: boolean
     metered?: boolean
+    /** The input sources the server lists; left out, the server is of a revision that has none. */
+    sources?: readonly Source[]
   } = {},
 ) {
   const levels: { local: number; remote: number } = { local: 0, remote: 0 }
@@ -209,6 +212,11 @@ export function fakeCall(
     offer: operation('offer'),
     recognize: operation('recognize'),
     leave: operation('leave'),
+    sources: async () =>
+      options.sources === undefined
+        ? { outcome: 'unavailable' }
+        : { outcome: 'succeeded', body: { sources: options.sources } },
+    switch: operation('switch'),
     observe: {
       leg(open: unknown, { signal }: { signal: AbortSignal }) {
         log.push('observe')
@@ -217,7 +225,7 @@ export function fakeCall(
         return watch.frames()
       },
     },
-  } as unknown as LiveClient
+  } as unknown as LiveClient & SourceClient
   const clock = new ManualClock()
   let requests = 0
   const tenant = readTenantText(TENANT_TEXT)

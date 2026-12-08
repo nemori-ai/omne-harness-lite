@@ -5,7 +5,6 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
   offeredSources,
   SourceBoard,
-  sourceClientOf,
   type Source,
   type SourceClient,
 } from '../src/model/sources.ts'
@@ -87,17 +86,6 @@ async function connect(call: ReturnType<typeof fakeCall>) {
     await flush()
   })
 }
-
-describe('the source operations of a client', () => {
-  it('are there only where the client has both', () => {
-    const both = { sources: () => undefined, switch: () => undefined }
-    expect([
-      (sourceClientOf(both) as unknown) === both,
-      sourceClientOf({ sources: () => undefined }),
-      sourceClientOf({}),
-    ]).toEqual([true, null, null])
-  })
-})
 
 describe('before a call', () => {
   it('shows nothing beside 通话 where the session has no sources, and the offer names none: each keeps its default', async () => {
@@ -208,6 +196,35 @@ describe('in a call', () => {
       'true',
       'true',
       '这一项现在不在这通通话里。',
+    ])
+  })
+})
+
+describe('a switch answered with what the source is now', () => {
+  it('a source that came to clash while switching is listed as clashing, off, and cannot be switched; the others stay', async () => {
+    const { call, sources } = cellsWith([CAMERA, SCREEN])
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: '通话' }))
+    await connect(call)
+    fireEvent.click(screen.getAllByRole('switch')[1]!)
+    await act(async () => {
+      sources.switches[0]!.resolve({
+        outcome: 'succeeded',
+        body: { source: 'desktop.screen', conflict: true },
+      })
+      await flush()
+    })
+    expect(
+      screen
+        .getAllByRole('switch')
+        .map(node => [
+          node.closest('label')?.textContent,
+          node.getAttribute('aria-checked'),
+          node.hasAttribute('disabled'),
+        ]),
+    ).toEqual([
+      ['摄像头', 'true', false],
+      ['有一项来源两份内容不同，没有启用', 'false', true],
     ])
   })
 })

@@ -6,6 +6,7 @@ import { providedOn, serveProtocol } from '@omne-harness/shell-contract/testing'
 import { useSyncExternalStore } from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createLiveUiModule, liveCallFaceKey, type LiveCallFace } from '../src/cordis.ts'
+import type { Source } from '../src/model/sources.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { GRACE, SESSION, TENANT_TEXT, fakeCall, flush } from './fixtures/fake-call.ts'
 import { startShell as startBare } from './fixtures/reference-shell.ts'
@@ -43,7 +44,9 @@ function Places({ face }: { readonly face: LiveCallFace }) {
 }
 
 /** The module on a shell with the session module's stop action standing in, and a fake browser and client. */
-async function mounted(options: { mic?: 'ok' | 'denied'; metered?: boolean } = {}) {
+async function mounted(
+  options: { mic?: 'ok' | 'denied'; metered?: boolean; sources?: readonly Source[] } = {},
+) {
   const call = fakeCall(options)
   const { root, shell } = await startBare()
   shell.tenant = TENANT_TEXT
@@ -137,6 +140,30 @@ describe('the module', () => {
     })
     seen.push(at.face.standing(PLACE))
     expect(seen).toEqual(['none', 'pending', 'pending', 'call', 'notice'])
+  })
+
+  it('reads the input sources of the session through the protocol: a server that has none shows nothing and the offer names none; listed, they stand beside 通话 and the offer names the chosen', async () => {
+    const older = await mounted()
+    await older.settle()
+    const chooser = screen.queryByRole('button', { name: '输入来源' })
+    await press(older)
+    const named = 'sources' in (older.call.last('offer')!.body as object)
+    cleanup()
+    const at = await mounted({
+      sources: [
+        { source: 'desktop.screen', label: '共享屏幕', default: true, on: true },
+        { source: 'desktop.camera', label: '摄像头', default: false, on: false },
+      ],
+    })
+    await at.settle()
+    const trigger = screen.getByRole('button', { name: '共享屏幕' }).textContent
+    await press(at)
+    expect([
+      chooser,
+      named,
+      trigger,
+      (at.call.last('offer')!.body as { sources?: unknown }).sources,
+    ]).toEqual([null, false, '共享屏幕', ['desktop.screen']])
   })
 })
 
