@@ -36,8 +36,8 @@ const RECEIPT = {
 }
 const SAVED = succeed(RECEIPT)
 const NOT_HERE = fail({ kind: 'unavailable', dependency: 'journal' })
-const pushed = () => ({
-  access: { principal: { issuedBy: 'the slot process' }, tenant: TENANT },
+const pushed = (principal: unknown = { work: 'ses_1' }) => ({
+  access: { principal, tenant: TENANT },
   delivery: DELIVERY,
   signal: new AbortController().signal,
 })
@@ -61,12 +61,9 @@ function sender(over: Partial<ResultSenderPorts> = {}, replies: readonly unknown
   const left = [...replies]
   const ports: ResultSenderPorts = {
     self: 'worker-2',
-    sessionOf: (tenant, execution) => {
-      looked.push(['session', tenant, execution])
-      return Promise.resolve(succeed('ses_1'))
-    },
+    sessionOf: principal => (principal as { work?: string } | null)?.work,
     holderOf: (tenant, session) => {
-      looked.push(['holder', tenant, session])
+      looked.push([tenant, session])
       return Promise.resolve({ owner: 'worker-1', live: true })
     },
     ask: (owner, topic, asking) => {
@@ -95,16 +92,17 @@ describe('a result the receiver of this process saved', () => {
 })
 
 describe('a result the receiver of this process could not save', () => {
-  it('goes to the process that holds the session now, with the tenant as text and no principal, and its receipt comes back', async () => {
+  it('goes to the process that holds the session now, with the tenant as text, the session and no principal, and its receipt comes back', async () => {
     const { ports, asked, looked } = sender({}, [done(SAVED)])
     const { receiver } = receiverAnswering(NOT_HERE)
     expect(await crossingReceiver(ports, receiver).push(pushed() as never)).toEqual(SAVED)
-    expect(looked).toEqual([
-      ['session', TENANT_TEXT, 'exe_1'],
-      ['holder', TENANT_TEXT, 'ses_1'],
-    ])
+    expect(looked).toEqual([[TENANT_TEXT, 'ses_1']])
     expect(asked).toEqual([
-      ['worker-1', 'tool.result', { from: 'worker-2', tenant: TENANT_TEXT, delivery: DELIVERY }],
+      [
+        'worker-1',
+        'tool.result',
+        { from: 'worker-2', tenant: TENANT_TEXT, session: 'ses_1', delivery: DELIVERY },
+      ],
     ])
     expect(TOOL_RESULT_TOPIC).toBe('tool.result')
   })
@@ -128,14 +126,6 @@ describe('a result the receiver of this process could not save', () => {
     ],
     ['nobody holds the session', { holderOf: () => Promise.resolve(null) }],
     ['who holds it cannot be told', { holderOf: () => Promise.resolve(undefined) }],
-    [
-      'the execution is in no index',
-      { sessionOf: () => Promise.resolve(fail({ kind: 'absent' as const })) },
-    ],
-    [
-      'the index cannot be read',
-      { sessionOf: () => Promise.resolve(fail({ kind: 'unavailable' as const })) },
-    ],
   ] as const)('keeps the answer of its own receiver when %s, and asks nobody', async (_, over) => {
     const { ports, asked } = sender(over)
     expect(
@@ -144,15 +134,16 @@ describe('a result the receiver of this process could not save', () => {
     expect(asked).toEqual([])
   })
 
-  it('keeps the answer of its own receiver when the tenant has no text, and looks nothing up', async () => {
+  it('keeps the answer of its own receiver, and looks nothing up, for a consumer that is not the work of a session or a tenant with no text', async () => {
     const { ports, asked, looked } = sender()
+    const { receiver } = receiverAnswering(NOT_HERE)
+    const person = pushed({ account: 'acc_1' })
+    expect(await crossingReceiver(ports, receiver).push(person as never)).toEqual(NOT_HERE)
     const forged = {
       ...pushed(),
-      access: { principal: {}, tenant: JSON.parse(TENANT_TEXT) as never },
+      access: { principal: { work: 'ses_1' }, tenant: JSON.parse(TENANT_TEXT) as never },
     }
-    expect(
-      await crossingReceiver(ports, receiverAnswering(NOT_HERE).receiver).push(forged as never),
-    ).toEqual(NOT_HERE)
+    expect(await crossingReceiver(ports, receiver).push(forged as never)).toEqual(NOT_HERE)
     expect([asked, looked]).toEqual([[], []])
   })
 
@@ -220,10 +211,11 @@ describe('a result for a consumer that has no receiver in this process', () => {
 })
 
 describe('a result another process sends to this one', () => {
-  const THERE = { issuedBy: 'the session process' }
+  const THERE = { issuedBy: 'the session process', work: 'ses_1' }
   const asking = (over: Record<string, unknown> = {}) => ({
     from: 'worker-2',
     tenant: TENANT_TEXT,
+    session: 'ses_1',
     delivery: DELIVERY,
     ...over,
   })
@@ -233,24 +225,23 @@ describe('a result another process sends to this one', () => {
       if (typeof text !== 'string') throw new Error('asked with what is no text')
       return text === TENANT_TEXT ? TENANT : undefined
     },
-    sessionOf: () => Promise.resolve(succeed('ses_1')),
     holderOf: () => Promise.resolve({ owner: 'worker-1', live: true }),
-    principalFor: () => THERE,
+    principalFor: () => Promise.resolve(THERE),
     ...over,
   })
 
-  it('is pushed to the receiver registered for its consumer, under a principal of this process, and the outcome is answered', async () => {
+  it('is pushed to the receiver registered for its consumer, under a principal this process issues for the session, and the outcome is answered', async () => {
     const { receiver, got } = receiverAnswering(SAVED)
     const owners: string[] = []
     const looked: unknown[] = []
     const ports = holding({
-      sessionOf: (tenant, execution) => {
-        looked.push([tenant, execution])
-        return Promise.resolve(succeed('ses_1'))
-      },
       holderOf: (tenant, session) => {
-        looked.push([tenant, session])
+        looked.push(['holder', tenant, session])
         return Promise.resolve({ owner: 'worker-1', live: true })
+      },
+      principalFor: (tenant, session) => {
+        looked.push(['principal', tenant, session])
+        return Promise.resolve(THERE)
       },
     })
     const answer = answerToolResults(ports, owner => {
@@ -260,8 +251,8 @@ describe('a result another process sends to this one', () => {
     expect(await answer(asking())).toEqual({ kind: 'done', answer: SAVED })
     expect(owners).toEqual(['@omne-harness/agent'])
     expect(looked).toEqual([
-      [TENANT_TEXT, 'exe_1'],
-      [TENANT_TEXT, 'ses_1'],
+      ['holder', TENANT_TEXT, 'ses_1'],
+      ['principal', TENANT, 'ses_1'],
     ])
     expect(got).toHaveLength(1)
     const input = got[0] as { access: unknown; delivery: unknown; signal: AbortSignal }
@@ -301,14 +292,9 @@ describe('a result another process sends to this one', () => {
       'who holds the session cannot be told',
     ],
     [
-      'the execution is in no index yet',
-      { sessionOf: () => Promise.resolve(fail({ kind: 'absent' as const })) },
-      'the session of the execution is absent',
-    ],
-    [
-      'this process has no principal for the tenant',
-      { principalFor: () => undefined },
-      'this process has no principal for the tenant',
+      'this process has no principal for the session',
+      { principalFor: () => Promise.resolve(undefined) },
+      'this process has no principal for the session',
     ],
   ] as const)('says it cannot tell, and pushes nothing, when %s', async (_, over, diagnostic) => {
     const { receiver, got } = receiverAnswering(SAVED)
@@ -319,8 +305,9 @@ describe('a result another process sends to this one', () => {
     expect(got).toEqual([])
   })
 
-  it('says it cannot tell when no receiver is registered for the consumer', async () => {
-    expect(await answerToolResults(holding(), () => undefined)(asking())).toEqual({
+  it('says it cannot tell, and issues no principal, when no receiver is registered for the consumer', async () => {
+    const ports = holding({ principalFor: () => Promise.reject(new Error('not asked')) })
+    expect(await answerToolResults(ports, () => undefined)(asking())).toEqual({
       kind: 'unavailable',
       diagnostic: 'no receiver is registered for the consumer',
     })
@@ -330,22 +317,21 @@ describe('a result another process sends to this one', () => {
     ['nothing', null],
     ['a tenant that does not parse', asking({ tenant: 'nobody' })],
     ['a tenant that is no text', asking({ tenant: 7 })],
+    ['a session that is no text', asking({ session: 7 })],
     ['nobody who sends', asking({ from: 7 })],
     ['no delivery', asking({ delivery: null })],
     ['a delivery with no consumer', asking({ delivery: { kind: 'result' } })],
     ['a consumer with no owner', asking({ delivery: { consumer: { work: 'exe_1' } } })],
-    ['a consumer with no execution', asking({ delivery: { consumer: { owner: 'a', work: 7 } } })],
   ])(
     'throws at %s, saying what a crossing result names, and asks nothing of its ports',
     async (_, bad) => {
       const never = () => Promise.reject(new Error('not asked'))
-      const answer = answerToolResults(
-        holding({ sessionOf: never, holderOf: never }),
-        () => undefined,
+      const ports = holding({ holderOf: never, principalFor: never })
+      await expect(answerToolResults(ports, () => undefined)(bad)).rejects.toThrow(
+        new TypeError(MALFORMED_RESULT),
       )
-      await expect(answer(bad)).rejects.toThrow(new TypeError(MALFORMED_RESULT))
       expect(MALFORMED_RESULT).toBe(
-        'a tool result that crosses names who sends it, a tenant, and a delivery with its consumer',
+        'a tool result that crosses names who sends it, a tenant, a session, and a delivery with its consumer',
       )
     },
   )

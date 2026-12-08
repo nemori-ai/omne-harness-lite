@@ -1,10 +1,12 @@
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail } from '@omne-harness/operation-result'
 import type { AskAnswer } from '@omne-harness/sqlite-provider'
-import type { ConsumerRef, ToolRuntime } from '@omne-harness/tool-contract'
+import type { ToolRuntime } from '@omne-harness/tool-contract'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 
 export const TOOL_CALL_TOPIC = 'tool.call'
+export const MALFORMED_CROSSING =
+  'a tool call that crosses names who asks, a tenant, a session, an operation and its input'
 
 type Tools = ToolRuntime<unknown, ToolMessageContentBlock>
 
@@ -19,102 +21,52 @@ const OPS = ['invoke', 'contact', 'control', 'queryOperation'] as const
 export type CallOp = (typeof OPS)[number]
 
 type Input = Readonly<Record<string, unknown>>
-type Unreadable = Readonly<{ kind: 'unavailable' }>
 
 export type Holder = Readonly<{ owner: string; live: boolean }>
+export type HolderOf = (tenant: string, session: string) => Promise<Holder | null | undefined>
 
 export type CalleePorts = Readonly<{
   tenantOf(text: string): TenantId | undefined
-  consumerOf(
-    tenant: TenantId,
-    reference: string,
-  ): Promise<Outcome<ConsumerRef, Unreadable | Readonly<{ kind: 'not-accepted' }>>>
-  sessionOf(
-    tenant: string,
-    execution: string,
-  ): Promise<Outcome<string, Unreadable | Readonly<{ kind: 'absent' }>>>
-  holderOf(tenant: string, session: string): Promise<Holder | null | undefined>
-  principalFor(tenant: TenantId): unknown
+  holderOf: HolderOf
+  principalFor(tenant: TenantId, session: string): Promise<unknown>
 }>
 
 export type CallerPorts = Readonly<{
   self: string
+  sessionOf(principal: unknown): string | undefined
   where(
-    asked: Readonly<{ op: CallOp; tenant: TenantId; input: Input }>,
+    asked: Readonly<{ op: CallOp; tenant: TenantId; session: string; input: Input }>,
   ): Promise<string | undefined>
   ask(owner: string, topic: string, asking: unknown): Promise<AskAnswer>
 }>
 
 export type CallReply =
   | Readonly<{ kind: 'done'; answer: unknown }>
-  | Readonly<{ kind: 'refused'; why: 'not-holder' | 'not-known' }>
+  | Readonly<{ kind: 'refused'; why: 'not-holder' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 type Asked = Readonly<{
   from: string
   tenant: string
   held: TenantId
+  session: string
   op: CallOp
   input: Input
-  about: string
 }>
 
 const isRecord = (value: unknown): value is Input => typeof value === 'object' && value !== null
-const textOf = (value: unknown): string | undefined =>
-  typeof value === 'string' ? value : undefined
-
-function executionOf(input: Input): string | undefined {
-  const request = input['request']
-  const consumer = isRecord(request) ? request['consumer'] : undefined
-  return isRecord(consumer) ? textOf(consumer['work']) : undefined
-}
-
-const aboutOf = (op: CallOp, input: Input): string | undefined => {
-  if (op === 'invoke') return executionOf(input)
-  return textOf(input[op === 'queryOperation' ? 'operation' : 'reference'])
-}
-
-export const MALFORMED_CROSSING =
-  'a tool call that crosses names who asks, a tenant, an operation and what it is about'
 
 function askedOf(ports: CalleePorts, asking: unknown): Asked {
-  const { from, tenant, op, input } = isRecord(asking) ? asking : {}
-  const said = textOf(tenant)
-  const held = said === undefined ? undefined : ports.tenantOf(said)
+  const { from, tenant, session, op, input } = isRecord(asking) ? asking : {}
+  const held = typeof tenant === 'string' ? ports.tenantOf(tenant) : undefined
   const known = OPS.find(each => each === op)
-  const about = known !== undefined && isRecord(input) ? aboutOf(known, input) : undefined
-  if (typeof from !== 'string' || held === undefined || about === undefined)
+  if (typeof from !== 'string' || typeof session !== 'string' || held === undefined)
     throw new TypeError(MALFORMED_CROSSING)
-  return { from, tenant: said as string, held, op: known as CallOp, input: input as Input, about }
+  if (known === undefined || !isRecord(input)) throw new TypeError(MALFORMED_CROSSING)
+  return { from, tenant: tenant as string, held, session, op: known, input }
 }
 
 const cannotTell = (diagnostic: string): CallReply => ({ kind: 'unavailable', diagnostic })
-
-/** The execution the call belongs to, by this slot's own record of it; a reply when there is no telling. */
-async function executionIn(ports: CalleePorts, asked: Asked): Promise<string | CallReply> {
-  if (asked.op === 'invoke') return asked.about
-  const kept = await ports.consumerOf(asked.held, asked.about)
-  if ('ok' in kept) return kept.ok.work
-  if (kept.failure.kind === 'unavailable')
-    return cannotTell('the record of the call is not readable')
-  return asked.op === 'contact'
-    ? { kind: 'done', answer: succeed({ kind: 'not-accepted' }) }
-    : { kind: 'refused', why: 'not-known' }
-}
-
-/** Whether the one that asks holds, now, the session the execution is of; null when it does. */
-async function notTheHolder(
-  ports: CalleePorts,
-  asked: Asked,
-  execution: string,
-): Promise<CallReply | null> {
-  const session = await ports.sessionOf(asked.tenant, execution)
-  if ('failure' in session)
-    return cannotTell(`the session of the execution is ${session.failure.kind}`)
-  const holder = await ports.holderOf(asked.tenant, session.ok)
-  if (holder === undefined) return cannotTell('who holds the session cannot be told')
-  return holder?.owner === asked.from && holder.live ? null : { kind: 'refused', why: 'not-holder' }
-}
 
 function done(local: CrossedTools, op: CallOp, input: Input): Promise<unknown> {
   switch (op) {
@@ -129,21 +81,18 @@ function done(local: CrossedTools, op: CallOp, input: Input): Promise<unknown> {
   }
 }
 
-/** In the process of the slot: does what a session's process asks, once it knows that process holds the session. */
+/** In the process of the slot: does what the work of a session asks, once it knows the one that asks holds that session. */
 export function answerToolCalls(
   ports: CalleePorts,
   local: CrossedTools,
 ): (asking: unknown) => Promise<CallReply> {
   return async asking => {
     const asked = askedOf(ports, asking)
-    if (asked.op !== 'queryOperation') {
-      const execution = await executionIn(ports, asked)
-      if (typeof execution !== 'string') return execution
-      const refusal = await notTheHolder(ports, asked, execution)
-      if (refusal !== null) return refusal
-    }
-    const principal = ports.principalFor(asked.held)
-    if (principal === undefined) return cannotTell('this process has no principal for the tenant')
+    const holder = await ports.holderOf(asked.tenant, asked.session)
+    if (holder === undefined) return cannotTell('who holds the session cannot be told')
+    if (holder?.owner !== asked.from || !holder.live) return { kind: 'refused', why: 'not-holder' }
+    const principal = await ports.principalFor(asked.held, asked.session)
+    if (principal === undefined) return cannotTell('this process has no principal for the session')
     const answer = await done(local, asked.op, { ...asked.input, principal, tenant: asked.held })
     return { kind: 'done', answer }
   }
@@ -178,12 +127,14 @@ const failureOf = (crossed: Lost) =>
 /** In the process of the session: sends a call to the process of its slot, and a call of this slot to this runtime. */
 export function crossingTools(ports: CallerPorts, local: CrossedTools): CrossedTools {
   async function cross(op: CallOp, given: unknown): Promise<Crossed | undefined> {
-    const { principal: _principal, tenant, ...input } = given as Input & { tenant: TenantId }
-    const owner = await ports.where({ op, tenant, input })
+    const { principal, tenant, ...input } = given as Input & { tenant: TenantId }
+    const session = ports.sessionOf(principal)
+    if (session === undefined) return undefined
+    const owner = await ports.where({ op, tenant, session, input })
     if (owner === undefined || owner === ports.self) return undefined
     const said = tenantCodec.encode(tenant)
     if (!said.ok) return lost('the tenant has no text')
-    const asking = { from: ports.self, tenant: said.value, op, input }
+    const asking = { from: ports.self, tenant: said.value, session, op, input }
     return ports
       .ask(owner, TOOL_CALL_TOPIC, asking)
       .then(crossedOf, (error: unknown) =>

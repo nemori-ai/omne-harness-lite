@@ -1,27 +1,21 @@
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import { fail, type Outcome } from '@omne-harness/operation-result'
+import { fail } from '@omne-harness/operation-result'
 import type { AskAnswer } from '@omne-harness/sqlite-provider'
 import type { ToolResultReceiver } from '@omne-harness/tool-contract'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
-import type { Holder } from './call-crossing.ts'
+import type { HolderOf } from './call-crossing.ts'
 
 export const TOOL_RESULT_TOPIC = 'tool.result'
 export const MALFORMED_RESULT =
-  'a tool result that crosses names who sends it, a tenant, and a delivery with its consumer'
+  'a tool result that crosses names who sends it, a tenant, a session, and a delivery with its consumer'
 
 type Receiver = ToolResultReceiver<unknown, ToolMessageContentBlock>
 type Pushing = Parameters<Receiver['push']>[0]
 type Pushed = Awaited<ReturnType<Receiver['push']>>
 
-type SessionOf = (
-  tenant: string,
-  execution: string,
-) => Promise<Outcome<string, Readonly<{ kind: 'unavailable' | 'absent' }>>>
-type HolderOf = (tenant: string, session: string) => Promise<Holder | null | undefined>
-
 export type ResultSenderPorts = Readonly<{
   self: string
-  sessionOf: SessionOf
+  sessionOf(principal: unknown): string | undefined
   holderOf: HolderOf
   ask(owner: string, topic: string, asking: unknown): Promise<AskAnswer>
 }>
@@ -29,9 +23,8 @@ export type ResultSenderPorts = Readonly<{
 export type ResultReceiverPorts = Readonly<{
   self: string
   tenantOf(text: string): TenantId | undefined
-  sessionOf: SessionOf
   holderOf: HolderOf
-  principalFor(tenant: TenantId): unknown
+  principalFor(tenant: TenantId, session: string): Promise<unknown>
 }>
 
 export type ResultReply =
@@ -44,18 +37,6 @@ const isRecord = (value: unknown): value is Fields => typeof value === 'object' 
 
 const NO_RECEIVER: Pushed = fail({ kind: 'unavailable', dependency: 'tool-result-receiver' })
 const NOT_REACHED: Pushed = fail({ kind: 'unavailable', dependency: 'tool-result-crossing' })
-
-/** The other process that holds, now, the session a delivery is for; none when this one does or there is no telling. */
-async function holderElsewhere(
-  ports: ResultSenderPorts,
-  tenant: string,
-  execution: string,
-): Promise<string | undefined> {
-  const session = await ports.sessionOf(tenant, execution)
-  if ('failure' in session) return undefined
-  const holder = await ports.holderOf(tenant, session.ok)
-  return holder?.live === true && holder.owner !== ports.self ? holder.owner : undefined
-}
 
 function repliedBy(asked: AskAnswer): Fields {
   const answer: unknown = (asked as Fields)['answer']
@@ -79,28 +60,35 @@ export function crossingReceiver(
     async push(input: Pushing): Promise<Pushed> {
       const local = registered === undefined ? NO_RECEIVER : await registered.push(input)
       if ('ok' in local) return local
+      const session = ports.sessionOf(input.access.principal)
       const tenant = tenantCodec.encode(input.access.tenant)
-      if (!tenant.ok) return local
-      const owner = await holderElsewhere(ports, tenant.value, input.delivery.consumer.work)
-      if (owner === undefined) return local
-      const asking = { from: ports.self, tenant: tenant.value, delivery: input.delivery }
-      return sent(asking, owner, true)
+      if (session === undefined || !tenant.ok) return local
+      const holder = await ports.holderOf(tenant.value, session)
+      if (holder?.live !== true || holder.owner === ports.self) return local
+      const asking = { from: ports.self, tenant: tenant.value, session, delivery: input.delivery }
+      return sent(asking, holder.owner, true)
     },
   }
 }
 
 const cannotTell = (diagnostic: string): ResultReply => ({ kind: 'unavailable', diagnostic })
 
-type Sent = Readonly<{ held: TenantId; tenant: string; delivery: Pushing['delivery'] }>
+type Sent = Readonly<{
+  held: TenantId
+  tenant: string
+  session: string
+  delivery: Pushing['delivery']
+}>
 
 function sentOf(ports: ResultReceiverPorts, asking: unknown): Sent {
-  const { from, tenant, delivery } = isRecord(asking) ? asking : {}
+  const { from, tenant, session, delivery } = isRecord(asking) ? asking : {}
   const held = typeof tenant === 'string' ? ports.tenantOf(tenant) : undefined
   const consumer = isRecord(delivery) ? delivery['consumer'] : undefined
-  const { owner, work } = isRecord(consumer) ? consumer : {}
-  if (typeof from !== 'string' || held === undefined) throw new TypeError(MALFORMED_RESULT)
-  if (typeof owner !== 'string' || typeof work !== 'string') throw new TypeError(MALFORMED_RESULT)
-  return { held, tenant: tenant as string, delivery: delivery as Pushing['delivery'] }
+  const owner = isRecord(consumer) ? consumer['owner'] : undefined
+  if (typeof from !== 'string' || typeof session !== 'string' || held === undefined)
+    throw new TypeError(MALFORMED_RESULT)
+  if (typeof owner !== 'string') throw new TypeError(MALFORMED_RESULT)
+  return { held, tenant: tenant as string, session, delivery: delivery as Pushing['delivery'] }
 }
 
 /** In the process that holds the session: saves a result another process sends, through the receiver of its consumer. */
@@ -109,18 +97,15 @@ export function answerToolResults(
   registeredOf: (owner: string) => Receiver | undefined,
 ): (asking: unknown) => Promise<ResultReply> {
   return async asking => {
-    const { held, tenant, delivery } = sentOf(ports, asking)
-    const session = await ports.sessionOf(tenant, delivery.consumer.work)
-    if ('failure' in session)
-      return cannotTell(`the session of the execution is ${session.failure.kind}`)
-    const holder = await ports.holderOf(tenant, session.ok)
+    const { held, tenant, session, delivery } = sentOf(ports, asking)
+    const holder = await ports.holderOf(tenant, session)
     if (holder === undefined) return cannotTell('who holds the session cannot be told')
     if (holder?.live !== true) return cannotTell('nobody holds the session')
     if (holder.owner !== ports.self) return { kind: 'elsewhere', owner: holder.owner }
     const receiver = registeredOf(delivery.consumer.owner)
     if (receiver === undefined) return cannotTell('no receiver is registered for the consumer')
-    const principal = ports.principalFor(held)
-    if (principal === undefined) return cannotTell('this process has no principal for the tenant')
+    const principal = await ports.principalFor(held, session)
+    if (principal === undefined) return cannotTell('this process has no principal for the session')
     const access = { principal, tenant: held }
     const answer = await receiver.push({ access, delivery, signal: new AbortController().signal })
     return { kind: 'done', answer }
