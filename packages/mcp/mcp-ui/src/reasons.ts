@@ -13,8 +13,10 @@ const REJECTED = '凭据被对方拒绝：在下面「凭据」一行换一个�
 
 const EXACT: Readonly<Record<string, string>> = {
   'the endpoint could not be reached': '它的地址打不开',
-  'the endpoint requires an authorization this version cannot give':
-    '对方要求的授权方式这一版给不了',
+  'the endpoint is not connected: a person connects it on the 资产 page, tab MCP, with 连接':
+    '还没连上：点下面的「连接」',
+  'the endpoint is not connected and has no credential: a person connects it on the 资产 page, tab MCP, with 连接, or sets its credential in its settings':
+    '还没连上：点下面的「连接」；用密钥的接入点在设置里填凭据',
   'the credential of the endpoint is not usable': '凭据用不了',
   'the credential of the endpoint could not be read': '凭据读不出',
   'the endpoint is not available to this caller': '这个接入点对你不可用',

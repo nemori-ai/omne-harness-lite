@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { JsonValue } from '@omne-harness/json-text'
 import {
+  lostSignIn,
   completeListing,
   digestDefinition,
   isCatalogRevision,
@@ -366,5 +367,25 @@ describe('markUnavailable', () => {
         availability: { kind: 'unavailable', reason: 'credential-unavailable' },
       })),
     )
+  })
+})
+
+describe('lostSignIn', () => {
+  it('is true for the reasons a person can mend by connecting, and false for an endpoint that cannot be reached', () => {
+    expect(
+      (
+        [
+          'authorization-required',
+          'credential-rejected',
+          'credential-unavailable',
+          'connection-unavailable',
+        ] as const
+      ).map(reason => [reason, lostSignIn(reason)]),
+    ).toEqual([
+      ['authorization-required', true],
+      ['credential-rejected', true],
+      ['credential-unavailable', true],
+      ['connection-unavailable', false],
+    ])
   })
 })

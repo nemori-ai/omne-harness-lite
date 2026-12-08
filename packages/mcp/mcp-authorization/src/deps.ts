@@ -20,7 +20,11 @@ export type McpAuthorizationDeps = Readonly<{
   refreshLeadMs: number
   /** The bound of one request a refresh sends; it is not any caller's bound. */
   requestMs: number
-  configuredSecret?(key: GrantKey): Promise<Outcome<string | 'absent', 'unavailable'>>
+  /** The secret of the client a person configured: the endpoint's own, or the one its plugin brings for that client. */
+  configuredSecret?(
+    key: GrantKey,
+    clientId: string,
+  ): Promise<Outcome<string | 'absent', 'unavailable'>>
   /** The tenants a callback is looked for in when this process did not begin it. */
   tenants?(): Promise<Outcome<readonly TenantId[], 'unavailable'>>
 }>

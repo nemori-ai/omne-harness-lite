@@ -57,8 +57,12 @@ const unavailable = (dependency: string) => ({
   dependency,
   diagnostic: 'The Tools capability or its current provider is unavailable.',
 })
+export const SUSPENDED_NOTE =
+  "The target waits at a checkpoint: for the person's answer on a card in 待你决定, or for work it started elsewhere. Tell the person it waits, and read it again later."
+
 const statusResult = (value: unknown): MessageResult => {
-  const result = createLocalTextResults().text(JSON.stringify(value))
+  const shown = isPendingSuspended(value) ? { ...value, note: SUSPENDED_NOTE } : value
+  const result = createLocalTextResults().text(JSON.stringify(shown))
   if ('failure' in result) throw new Error('Cannot render Tools capability status')
   return result.ok
 }
@@ -125,7 +129,26 @@ function boundedBy<T>(
 
 type PendingAnswer = Extract<ToolsExecuteAnswer, { kind: 'pending' }>
 
-// A foreground target still running is looked at again, backing off, until it settles or the attempt ends;
+function pendingReasonOf(
+  looked: Readonly<{ kind: string; state?: Readonly<{ phase: string; foreground?: unknown }> }>,
+  reason: PendingAnswer['reason'],
+): PendingAnswer['reason'] {
+  if (looked.kind !== 'found' || looked.state === undefined) return 'commit-unknown'
+  const { foreground } = looked.state as Readonly<{ foreground?: { kind?: unknown } | null }>
+  if (foreground?.kind === 'background') return 'background'
+  return looked.state.phase === 'suspended' ? 'suspended' : reason
+}
+
+const isLookedAgain = (answer: ToolsExecuteAnswer): answer is PendingAnswer =>
+  answer.kind === 'pending' && (answer.reason === 'waiting' || answer.reason === 'suspended')
+
+function isPendingSuspended(value: unknown): value is Readonly<Record<string, unknown>> {
+  if (typeof value !== 'object' || value === null) return false
+  const { kind, reason } = value as Readonly<Record<string, unknown>>
+  return kind === 'pending' && reason === 'suspended'
+}
+
+// A foreground target running or waiting at a checkpoint is looked at again, backing off, until it settles or the attempt ends;
 // at the bound it gets one last look, so a result settled since is not left behind.
 async function settledWithin(
   first: ToolsExecuteAnswer,
@@ -134,7 +157,7 @@ async function settledWithin(
   look: (pending: PendingAnswer) => Promise<ToolsExecuteAnswer>,
 ): Promise<ToolsExecuteAnswer> {
   let current = first
-  for (let pause = 5; current.kind === 'pending' && current.reason === 'waiting'; pause *= 2) {
+  for (let pause = 5; isLookedAgain(current); pause *= 2) {
     await pauseFor(Math.min(pause, 80), attempt)
     if (!live()) return current
     current = await look(current)
@@ -234,12 +257,7 @@ export function createLocalToolForwarding<P>(
           kind: 'pending',
           reference: target,
           parent: recoveryParent,
-          reason:
-            current.ok.kind !== 'found'
-              ? 'commit-unknown'
-              : current.ok.kind === 'found' && current.ok.state.foreground?.kind === 'background'
-                ? 'background'
-                : reason,
+          reason: pendingReasonOf(current.ok, reason),
         }
       }
       const awaitSettled = (first: ToolsExecuteAnswer, attempt: AbortSignal) =>

@@ -63,6 +63,7 @@ export {
   type ListingRead,
 } from './listing.ts'
 export {
+  lostSignIn,
   markUnavailable,
   mergeListing,
   type ActionCatalogRecord,

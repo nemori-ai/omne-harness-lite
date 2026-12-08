@@ -115,6 +115,7 @@ describe('what the release brings is on the points of the categories', () => {
         )
         expect(official('skill').sort()).toEqual(
           named('skill', [
+            'connect-service',
             'connect-source',
             'drb',
             'extending-the-app',

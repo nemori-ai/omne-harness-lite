@@ -1046,7 +1046,7 @@ it(
         expect(question).toContain('[external data begins')
         expect(peer.answers).toEqual([])
         expect(peer.asked.get('tools/call')).toBe(1)
-        expect(await lastResult(tree, session, 1)).toContain('"reason":"waiting"')
+        expect(await lastResult(tree, session, 1)).toContain('"reason":"suspended"')
 
         at(
           'the person answers after the turn ended: the call goes on once and ends with the booking',
@@ -1176,7 +1176,7 @@ it(
           async () => peer.tasks.list().length,
           n => n === 1,
         )
-        expect(await lastResult(tree, session, 1)).toContain('"reason":"waiting"')
+        expect(await lastResult(tree, session, 1)).toContain('"reason":"suspended"')
         expect(reportCall(tree)?.phase).not.toBe('settled')
 
         at('the task asks which format: a card names the endpoint, the answer goes back once')
