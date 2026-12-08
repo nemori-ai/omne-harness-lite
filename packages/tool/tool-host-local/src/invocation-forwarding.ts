@@ -247,23 +247,33 @@ export async function readIssued(
   return stored === null ? unavailable() : succeed({ read, stored })
 }
 
+type Alone = 'stands' | 'not-alone' | 'denied' | 'unknown'
+
 // Tool may delete a parent's records before its forwarded child's: the binding stored when it forwarded then stands.
-async function standsAlone<P>(
+async function aloneOf<P>(
   input: LocalInvocationSourceInput<P>,
   access: Access<P>,
   stored: StoredForward,
-): Promise<boolean> {
+): Promise<Alone> {
   const decoded = input.principalCodec.decode(stored.principal)
-  if ('failure' in decoded || typeof stored.origin.parent !== 'string') return false
+  if ('failure' in decoded || typeof stored.origin.parent !== 'string') return 'unknown'
   const subject = await input.authority.samePrincipal({
     current: access.principal,
     original: decoded.ok,
   })
+  if (subject.kind === 'denied') return 'denied'
   const id = decodeToolCallId(stored.origin.parent)
-  if (subject.kind !== 'allowed' || 'failure' in id) return false
+  if (subject.kind !== 'allowed' || 'failure' in id) return 'unknown'
   const read = await input.store.read({ kind: 'call', tenant: access.tenant, call: id.ok })
-  return read.kind === 'complete' && !read.records.some(row => row.kind === 'call')
+  if (read.kind !== 'complete') return 'unknown'
+  return read.records.some(row => row.kind === 'call') ? 'not-alone' : 'stands'
 }
+
+const standsAlone = async <P>(
+  input: LocalInvocationSourceInput<P>,
+  access: Access<P>,
+  stored: StoredForward,
+): Promise<boolean> => (await aloneOf(input, access, stored)) === 'stands'
 
 type Lookup<P> = ToolForwardSource<P>['lookup']
 
@@ -277,13 +287,14 @@ function standingLookup<P>(
     if ('ok' in found || found.failure.kind !== 'denied') return found
     const ref = resolveToolInvocationRef(access.reference, access.tenant)
     if ('failure' in ref) return found
-    const alone = await storedOf(access, forwardingConsumer(ref.ok.call))
-    const stored = 'ok' in alone ? alone.ok.stored : null
-    return stored !== null &&
-      stored.origin.admission === ref.ok.admission &&
-      (await standsAlone(input, access, stored))
-      ? succeed({ kind: 'bound' as const, binding: issuedBinding(stored) })
-      : found
+    const read = await storedOf(access, forwardingConsumer(ref.ok.call))
+    if ('failure' in read) return unavailable()
+    const { stored } = read.ok
+    if (stored === null || stored.origin.admission !== ref.ok.admission) return found
+    const alone = await aloneOf(input, access, stored)
+    if (alone === 'stands')
+      return succeed({ kind: 'bound' as const, binding: issuedBinding(stored) })
+    return alone === 'unknown' ? unavailable() : found
   }
 }
 

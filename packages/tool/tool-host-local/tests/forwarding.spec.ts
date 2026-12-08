@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { canonicalDigest } from '@omne-harness/tool'
 import { createLocalInvocationSource } from '@omne-harness/tool-host-local'
 import { forwardingConsumer, sourceDomain } from '../src/invocation-forwarding.ts'
+import { decodeToolOperationId, encodeToolInvocationRef } from '@omne-harness/tool-contract'
 import { forwardingFixture, ok } from './forwarding-values.ts'
 
 describe('trusted forwarding association', () => {
@@ -240,4 +241,57 @@ it('a slot whose parent records were deleted is still found by the binding store
   expect(
     await f.source.forwarding.lookup({ ...f.parent, principal: 'mallory', reference: f.reference }),
   ).toMatchObject({ failure: { kind: 'denied' } })
+})
+
+it('a slot whose parent records were deleted is not found under another admission of the same call (#2099)', async () => {
+  const f = await forwardingFixture()
+  const issued = await f.source.forwarding.resolve({
+    ...f.parent,
+    intent: f.intent,
+    target: f.target,
+  })
+  if (issued.kind !== 'bound') throw new Error('expected bound')
+  f.deleteParent()
+  const other = ok(
+    encodeToolInvocationRef({
+      tenant: f.parent.tenant,
+      call: f.parent.call,
+      admission: ok(decodeToolOperationId('op-another-admission')),
+    }),
+  )
+  expect(await f.source.forwarding.lookup({ ...f.parent, reference: other })).toMatchObject({
+    failure: { kind: 'denied' },
+  })
+})
+
+it('a lookup that cannot read keeps its own answer and does not fall back to the stored binding (#2099)', async () => {
+  const f = await forwardingFixture()
+  const issued = await f.source.forwarding.resolve({
+    ...f.parent,
+    intent: f.intent,
+    target: f.target,
+  })
+  if (issued.kind !== 'bound') throw new Error('expected bound')
+  f.deleteParent()
+  f.blind('read', 0)
+  expect(await f.source.forwarding.lookup({ ...f.parent, reference: f.reference })).toMatchObject({
+    failure: { kind: 'unavailable' },
+  })
+  expect(f.sighted()).toBe(false)
+})
+
+it('a slot whose parent records were deleted answers unavailable, not denied, when its stored binding cannot be read (#2099)', async () => {
+  const f = await forwardingFixture()
+  const issued = await f.source.forwarding.resolve({
+    ...f.parent,
+    intent: f.intent,
+    target: f.target,
+  })
+  if (issued.kind !== 'bound') throw new Error('expected bound')
+  f.deleteParent()
+  f.blind('record', 0)
+  expect(await f.source.forwarding.lookup({ ...f.parent, reference: f.reference })).toMatchObject({
+    failure: { kind: 'unavailable' },
+  })
+  expect(f.sighted()).toBe(false)
 })

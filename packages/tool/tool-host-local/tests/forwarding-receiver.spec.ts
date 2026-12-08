@@ -239,3 +239,13 @@ describe('a forwarded child that outlives the records of its parent', () => {
     expect(other).toMatchObject({ failure: { kind: 'denied' } })
   })
 })
+
+describe('a forwarded child whose parent is still there but cannot be read for a moment', () => {
+  it('has its result not saved, answers unavailable, and saves it once the parent can be read (#2099)', async () => {
+    const f = await receiverFixture()
+    f.blind('read', 0)
+    expect(await f.push()).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(f.sighted()).toBe(false)
+    expect(ok(await f.push()).key).toEqual(f.payload.key)
+  })
+})
