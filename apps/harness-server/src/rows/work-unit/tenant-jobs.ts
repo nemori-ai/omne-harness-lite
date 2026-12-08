@@ -49,6 +49,18 @@ export const tenantJobsContract: Contract = Object.freeze({
   example: TENANT_JOB_EXAMPLE,
 })
 
+const told = new WeakMap<TenantJob, string>()
+let jobsTold = 0
+
+function digestOfDeclaration(job: TenantJob): string {
+  const known = told.get(job)
+  if (known !== undefined) return known
+  jobsTold += 1
+  const digest = `${job.key}#${String(jobsTold)}`
+  told.set(job, digest)
+  return digest
+}
+
 /** The extension point `work-unit.tenant-jobs`. `contribute` is an effect of the caller: the job leaves with the caller's scope. */
 export class TenantJobsService extends Service {
   static readonly provide = 'tenantJobs'
@@ -69,7 +81,7 @@ export class TenantJobsService extends Service {
         id: '',
         scope: deployment,
         rank: 0,
-        digest: job.key,
+        digest: digestOfDeclaration(job),
         item: job,
       },
     ])
