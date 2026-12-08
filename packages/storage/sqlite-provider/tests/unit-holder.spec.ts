@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { DomainRef, StorageControl } from '@omne-harness/sql-contract'
 import { StorageHostService, type StorageService } from '@omne-harness/sql-contract/cordis'
-import { SqliteStorageServicePlugin } from '../src/cordis.ts'
+import { SqliteStorageServicePlugin, unitPeersOf } from '../src/cordis.ts'
 import { noticesOf } from '../src/notices.ts'
 import { domainFileOf } from '../src/domain-file.ts'
 import { connectStorage, serveStorage } from '../src/service.ts'
@@ -113,6 +113,18 @@ async function held(holder: string): Promise<StorageService> {
 }
 
 describe('the storage plugin of a worker that holds units', () => {
+  it('lets the plugins of one worker ask those of another by its holder name, on the port its units are read on', async () => {
+    const a = unitPeersOf(await worker('w1'))
+    const b = unitPeersOf(await worker('w2'))
+    b?.answer('greet', async asking => ({ heard: asking }))
+    expect([a?.self, b?.self]).toEqual(['w1', 'w2'])
+    expect(await a?.ask('w2', 'greet', 'hello')).toEqual({
+      kind: 'answered',
+      answer: { heard: 'hello' },
+    })
+    expect(unitPeersOf(shared.storage)).toBeUndefined()
+  })
+
   it('holds the unit under the lock, and says so through the storage service of the tree', async () => {
     const a = await held('w1')
     expect(probe()).toBe('locked')
