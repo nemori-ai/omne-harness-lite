@@ -8,6 +8,7 @@ import { agentParts } from './parts.ts'
 import {
   SessionLoop,
   SessionLoopRow,
+  type OnAwaiting,
   type OnDispatched,
   type OnSelect,
 } from './view/session-loop.tsx'
@@ -17,7 +18,13 @@ type Whose = Readonly<{ tenant: string; session: string }>
 /** How to draw the loop of one session, whole or as one row, and what the drawing tells the one who placed it. */
 export type SessionLoopView = Readonly<{
   draw(
-    input: Whose & Readonly<{ ended: boolean; onDispatched?: OnDispatched; onSelect?: OnSelect }>,
+    input: Whose &
+      Readonly<{
+        ended: boolean
+        onDispatched?: OnDispatched
+        onSelect?: OnSelect
+        onAwaiting?: OnAwaiting
+      }>,
   ): ReactNode
   row(input: Whose & Readonly<{ onRunning?: (running: boolean) => void }>): ReactNode
 }>
@@ -43,16 +50,9 @@ export function createAgentUiModule(): UiModule {
         return held
       }
       provide(sessionLoopViewKey, {
-        draw: ({ tenant, session, ended, onDispatched, onSelect }) => {
+        draw: ({ tenant, session, ...drawing }) => {
           const driver = driverOf(tenant, session)
-          return driver === undefined ? null : (
-            <SessionLoop
-              driver={driver}
-              ended={ended}
-              onDispatched={onDispatched}
-              onSelect={onSelect}
-            />
-          )
+          return driver === undefined ? null : <SessionLoop driver={driver} {...drawing} />
         },
         row: ({ tenant, session, onRunning }) => {
           const driver = driverOf(tenant, session)

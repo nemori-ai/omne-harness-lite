@@ -189,6 +189,38 @@ it('reads what the picked stop was given and gave back by its records, shows the
   expect(codes[0]).not.toContain('"一份读完了"')
 })
 
+it('shows what a stop was given and gave back as plain text a person reads: a key and its value a line, what is inside indented, a text of several lines as a block (C408)', async () => {
+  const ask = vi.fn(async () =>
+    kept(
+      {
+        name: 'Agents',
+        arguments: { intent: '读 README', params: { instruction: '读一遍 README。' } },
+      },
+      {
+        kind: 'heard',
+        value: { ok: true, data: { report: '## 读完了\n- 它是一个 harness', tags: ['a', 'b'] } },
+      },
+    ),
+  )
+  area(
+    'ses_w',
+    kindsOf({ ses_w: 'graph' }),
+    source(),
+    [recorded('1', 'ask', 'heard')],
+    new CallRecordsStore({ 'read-call-record': ask } as never),
+  )
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '点问一下' }))
+  await settle()
+  const texts = [...document.querySelectorAll('.omne-session-carrier-stop pre')].map(
+    code => code.textContent,
+  )
+  expect(texts).toEqual([
+    'name: Agents\narguments:\n  intent: 读 README\n  params:\n    instruction: 读一遍 README。',
+    'ok: true\ndata:\n  report:\n    ## 读完了\n    - 它是一个 harness\n  tags:\n    - a\n    - b',
+  ])
+})
+
 it('says a call could not be read and reads it again when asked (C408)', async () => {
   const ask = vi
     .fn()

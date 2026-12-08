@@ -11,13 +11,14 @@ export type PickedStop = Readonly<{
 
 /** How to draw the loop of a session, when a module offers it: the side area then has a tab 环. */
 export type SessionLoopSource = Readonly<{
-  /** The whole line map; it tells which stop sent each session the run sent out, and which stop the person picked. */
+  /** The whole line map; it tells which stop sent each session the run sent out, which stop the person picked, and at how many places the run waits for an agent it sent. */
   draw(
     input: Whose &
       Readonly<{
         ended: boolean
         onDispatched?: (sent: ReadonlyMap<string, string>) => void
         onSelect?: (picked: PickedStop | null) => void
+        onAwaiting?: (count: number) => void
       }>,
   ): ReactNode
   /** One row: the loop, where it stands or how it ended; it tells whether the session runs. */

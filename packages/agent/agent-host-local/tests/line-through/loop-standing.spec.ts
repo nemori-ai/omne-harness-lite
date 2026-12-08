@@ -7,7 +7,7 @@ import type {
 } from '@omne-harness/agent-contract'
 import { agentInstancesKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { ok } from './world.ts'
-import { replyText, type W2World } from './w2-world.ts'
+import { openW2World, replyText, toolCallBlock, type W2World } from './w2-world.ts'
 import { loopJournal, openLoop } from './loop-world.ts'
 
 const worlds: W2World[] = []
@@ -108,4 +108,51 @@ describe('where an execution stands, as the instance that drives it shows it (AG
     expect(revisions.every((revision, at) => at === 0 || revision >= revisions[at - 1]!)).toBe(true)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
   }, 90_000)
+
+  it('stands on the act stop for a call the model proposed that went to the background, with the reference of that call (C407)', async () => {
+    const hold = Promise.withResolvers<void>()
+    const w = await openW2World({
+      model: admission =>
+        admission.index === 0
+          ? { parts: [toolCallBlock('tc-0')], reason: 'tool-suggestions' }
+          : admission.index === 1
+            ? { parts: [toolCallBlock('tc-1')], reason: 'tool-suggestions' }
+            : { parts: [replyText('done', 'done')], reason: 'stop' },
+      tool: index =>
+        index === 0
+          ? { content: [replyText('built', 'built')], background: true, hold: hold.promise }
+          : { content: [replyText('read', 'read')], hold: hold.promise },
+      defaultDelayMs: 0,
+      earlier: 'session',
+    })
+    worlds.push(w)
+    await w.createSession('act-detached')
+    await w.accept('in-1', 'build in the background, then read')
+    await w.until(() => w.tools.invoke.calls.length === 2, 30_000)
+    const execution = await w.execution()
+    const read = ok(await loopJournal(w).loadLoop({ ...w.agentAccess, execution }))
+    const directory = w.ctx.get(agentInstancesKey) as AgentDirectory<unknown> | undefined
+    if (directory === undefined) throw new Error('no agent directory is assembled')
+    const connected = ok(
+      await directory.connect({ ...w.agentAccess, instance: read.lastAttachment.instance }),
+    )
+    if (connected.kind !== 'live') throw new Error('the instance has no live route')
+    const watch = new AbortController()
+    let detached: readonly Readonly<{ node: string; reference: string }>[] = []
+    const stream = connected.handle.standing?.({
+      ...w.agentAccess,
+      execution,
+      signal: watch.signal,
+    })
+    if (stream === undefined) throw new Error('the instance shows no standing')
+    for await (const shown of stream) {
+      if (shown.kind !== 'standing') continue
+      detached = shown.value.detached
+      if (detached.length > 0) break
+    }
+    watch.abort()
+    expect(detached).toMatchObject([{ node: 'act', reference: expect.any(String) }])
+    hold.resolve()
+    await w.until(() => w.endedRuns().length === 1, 60_000)
+  }, 120_000)
 })

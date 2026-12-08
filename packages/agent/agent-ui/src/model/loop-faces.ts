@@ -132,6 +132,9 @@ function tallyOf(shares: readonly string[]): Tally {
   }
 }
 
+const enclosing = (node: string): string[] =>
+  node.split('/').map((_, last, parts) => joined(parts.slice(0, last + 1)))
+
 const arrivalOf = ({ node, to }: ExitShown): string =>
   `${node.slice(0, node.lastIndexOf('/') + 1)}${to}`
 
@@ -183,7 +186,7 @@ function endedReading(ended: Extract<Standing, { kind: 'ended' }>): Reading {
     ...NOTHING,
     ...countsOf(ended.exits),
     shares,
-    stopped: new Set(ended.stopped.map(({ node }) => node)),
+    stopped: new Set(ended.stopped.flatMap(({ node }) => enclosing(node))),
   }
 }
 
@@ -245,6 +248,7 @@ function roundsSaid(reading: Reading, { within, level, stop, top }: Place): stri
 }
 
 function tailOf(reading: Reading, place: Place): string | null {
+  if (reading.stopped.has(place.at)) return '被停下'
   const shares = reading.shares.get(place.at)
   if (shares !== undefined) return sharesSaid(shares)
   const sent = reading.sent.get(place.at)
@@ -253,7 +257,7 @@ function tailOf(reading: Reading, place: Place): string | null {
   if (here > 1) return `${here} 份`
   const bound = reading.bounds.get(place.at)
   if (bound !== undefined) return `回 ${bound[0]}/${bound[1]}`
-  return reading.stopped.has(place.at) ? '被停下' : roundsSaid(reading, place)
+  return roundsSaid(reading, place)
 }
 
 function endsOf(reading: Reading, { within, stop, top }: Place): LineEnd[] {
@@ -289,6 +293,17 @@ export function sentOut(standing: Standing): ReadonlyMap<string, readonly string
 export function nowStop(chart: Chart, faces: LineFaces): LineStopFace | undefined {
   const top = chart.stops.map(stop => faces.stop([stop.id]))
   return top.find(face => face.state === 'waiting') ?? top.find(face => face.state === 'doing')
+}
+
+const SENDING: ReadonlySet<string> = new Set(['agent', 'workflow'])
+
+export function agentsAwaited(chart: Chart, standing: Standing): number {
+  if (standing.kind !== 'live') return 0
+  return locations(standing.regions).filter(({ at }) => {
+    const path = at.split('/')
+    const stop = levelAt(chart, path.slice(0, -1)).stops.find(held => held.id === path.at(-1))
+    return stop !== undefined && SENDING.has(stop.kind)
+  }).length
 }
 
 /** How a run ended, by what its top ends and its stopped calls say. */

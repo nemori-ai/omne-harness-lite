@@ -2,6 +2,7 @@ import { iconNames } from '@omne-harness/ui-kit'
 import { describe, expect, it } from 'vitest'
 import { chartOf } from '../src/model/loop-chart.ts'
 import {
+  agentsAwaited,
   endedAs,
   facesOf,
   sentOut,
@@ -245,9 +246,26 @@ describe('the faces of a map and of a run that ended', () => {
     }
     const faces = facesOf(triage, ended, false)
     expect(faces.stop(['take']).state).toBe('walked')
-    expect(faces.stop(['each']).tail).toBe('2 份 · 做完 1 · 被停下 1')
+    expect(faces.stop(['each'])).toMatchObject({ state: 'stopped', tail: '被停下' })
     expect(faces.stop(['each', 'answer'])).toMatchObject({ state: 'stopped', tail: '被停下' })
+    expect(faces.stop(['each', 'kind']).state).toBe('walked')
     expect(faces.stop(['finish']).state).toBe('ahead')
+  })
+
+  it('draws a map stopped while its shares still waited as stopped, though none of them came to an end (scene 50)', () => {
+    const ended: Standing = {
+      kind: 'ended',
+      exits: [way('take', 'taken', 'each', 1), way('each/kind', 'evaluated', 'answer', 8)],
+      shares: [{ node: 'each', returned: 0, raised: 0, withdrawn: 0 }],
+      stopped: [{ node: 'each/answer', times: 8 }],
+    }
+    const faces = facesOf(triage, ended, false)
+    expect(faces.stop(['each'])).toMatchObject({ state: 'stopped', tail: '被停下' })
+    expect(triage.stops.map(({ id }) => faces.stop([id]).state)).toEqual([
+      'walked',
+      'stopped',
+      'ahead',
+    ])
   })
 })
 
@@ -447,6 +465,21 @@ describe('the agents a run sent out (C407)', () => {
       ['s2', ['each', 'answer']],
     ])
     expect([...sentOut({ kind: 'resting' })]).toEqual([])
+  })
+
+  it('counts the places a live run waits at for an agent it sent, of which the standing names no session (scene 49)', () => {
+    const waiting = live(
+      [
+        at('each', { shares: ['open', 'open', 'returned'] }),
+        at('repro', { path: [0] }),
+        at('repro', { path: [1] }),
+      ],
+      [],
+    )
+    expect(agentsAwaited(triage, waiting)).toBe(2)
+    expect(agentsAwaited(triage, sending)).toBe(0)
+    expect(agentsAwaited(official, live([at('before_compaction')], []))).toBe(0)
+    expect(agentsAwaited(triage, { kind: 'resting' })).toBe(0)
   })
 
   it('tells how a run ended from its top ends: stopped, failed, or done', () => {

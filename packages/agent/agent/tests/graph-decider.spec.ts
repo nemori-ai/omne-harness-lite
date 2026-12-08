@@ -547,6 +547,42 @@ describe('where a drive stands on the calls its nodes do not wait for (C209)', (
     expect(only).toMatchObject({ node: 'fan/ask', reference: 'ref-2' })
     expect(only).not.toHaveProperty('session')
   })
+  it('stands on the act stop for a call the model proposed that went to the background, named by its session, until its outcome comes back as an input (C407)', () => {
+    const acted = new Map<number, LoopData>([
+      [1, { inputs: [], progression: 'continue' }],
+      [2, { ok: true, text: '', actions: [{ id: 'call-a' }, { id: 'call-b' }] }],
+      [
+        3,
+        {
+          outcomes: [
+            {
+              id: 'call-a',
+              kind: 'background',
+              ok: true,
+              text: 'started',
+              call: 'ref-9',
+              session: 'ses_c',
+            },
+            { id: 'call-b', kind: 'result', ok: true, text: 'read' },
+          ],
+        },
+      ],
+      [
+        4,
+        {
+          inputs: [{ id: 'bg', text: 'done', ...outcome('ref-9'), media: [] }],
+          progression: 'continue',
+        },
+      ],
+    ])
+    const decider = official()
+    decider.wake({ revision: AT, fed: [1, 2, 3], calls: [] }, acted)
+    expect(decider.standing()?.detached).toEqual([
+      { node: 'act', call: 3, reference: 'ref-9', session: 'ses_c' },
+    ])
+    decider.wake({ revision: AT, fed: [1, 2, 3, 4], calls: [] }, acted)
+    expect(decider.standing()?.detached).toEqual([])
+  })
 })
 
 describe('the standing an execution ends with (C311)', () => {

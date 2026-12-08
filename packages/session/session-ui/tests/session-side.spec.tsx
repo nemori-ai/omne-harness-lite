@@ -200,6 +200,7 @@ it('没有人提供环的画法时没有「环」页签；有人提供就出现�
     session: 'ses_a',
     ended: false,
     onDispatched: expect.any(Function),
+    onAwaiting: expect.any(Function),
   })
   await act(async () => {
     back()

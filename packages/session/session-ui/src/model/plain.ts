@@ -100,3 +100,27 @@ function entriesOf(entries: Plain | undefined): Plain | undefined {
   }
   return result
 }
+
+const INDENT = '  '
+const inline = (value: Plain): value is null | boolean | number | string =>
+  value === null ||
+  (typeof value !== 'object' && !(typeof value === 'string' && value.includes('\n')))
+
+function linesOf(value: Plain, at: string): string[] {
+  if (typeof value === 'string') return value.split('\n').map(line => at + line)
+  if (inline(value)) return [at + String(value)]
+  const entries: ReadonlyArray<readonly [string, Plain]> = Array.isArray(value)
+    ? value.map(item => ['-', item] as const)
+    : Object.entries(value).map(([key, item]) => [`${key}:`, item] as const)
+  if (entries.length === 0) return [at + (Array.isArray(value) ? '[]' : '{}')]
+  return entries.flatMap(([head, item]) =>
+    inline(item)
+      ? [`${at}${head}${item === '' ? '' : ` ${String(item)}`}`]
+      : [at + head, ...linesOf(item, at + INDENT)],
+  )
+}
+
+/** A value as a person reads it: a key and its value on a line, what a record or a list holds indented under it, a text of several lines as a block. */
+export function plainText(value: Plain): string {
+  return linesOf(value, '').join('\n')
+}

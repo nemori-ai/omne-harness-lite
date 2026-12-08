@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { LoopView } from '../src/model/loop-machine.ts'
-import { rowOf, type LoopRow } from '../src/model/loop-row.ts'
-import { OFFICIAL } from './fixtures/graphs.ts'
+import { chartOf } from '../src/model/loop-chart.ts'
+import { facesOf, type Standing } from '../src/model/loop-faces.ts'
+import { endedWords, rowOf, type LoopRow } from '../src/model/loop-row.ts'
+import { OFFICIAL, TRIAGE } from './fixtures/graphs.ts'
 import { treeOf } from './fixtures/tree.ts'
 
 const pin = { kind: 'named', name: 'default', version: '3' }
@@ -108,6 +110,19 @@ describe('one row of a session sent out (C407)', () => {
       name: 'triage',
       now: 'model',
     })
+  })
+
+  it('names a map whose shares were stopped among the stopped stops, not among the finished ones (scene 50)', () => {
+    const triage = chartOf(TRIAGE)!
+    const ended = {
+      kind: 'ended',
+      exits: [{ node: 'take', exit: 'taken', to: 'each', times: 1 }],
+      shares: [{ node: 'each', returned: 0, raised: 0, withdrawn: 0 }],
+      stopped: [{ node: 'each/answer', times: 8 }],
+    } satisfies Standing
+    expect(endedWords(triage, facesOf(triage, ended, false), ended)).toBe(
+      '这一次被中断了。做完的：take；被停下的：each。',
+    )
   })
 
   it('says it moves on while the run stands at a point that is no stop', () => {

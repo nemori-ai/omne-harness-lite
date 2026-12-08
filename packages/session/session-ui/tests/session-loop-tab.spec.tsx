@@ -15,6 +15,7 @@ const TENANT =
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 const settle = () =>
@@ -58,6 +59,19 @@ function source(sent: ReadonlyMap<string, string> = new Map()) {
     },
   }
   return { loop, running }
+}
+
+function Awaiting({
+  count,
+  onAwaiting,
+}: {
+  count: number
+  onAwaiting: ((count: number) => void) | undefined
+}) {
+  useEffect(() => {
+    onAwaiting?.(count)
+  }, [count, onAwaiting])
+  return null
 }
 
 function storeOf(...pages: ReturnType<typeof listPage>[]) {
@@ -230,4 +244,29 @@ it('sends no drop from a session it does not list, and a sentence with no sender
   rerender([said('1', 'ses_x'), said('2', 'ses_a'), said('3')])
   await settle()
   expect(document.querySelector('.omne-session-children-drop')).not.toBeNull()
+})
+
+it('reads the list again, soon and then sparser, while the run waits at a stop for an agent it sent, and once after it moved on (scene 49)', async () => {
+  vi.useFakeTimers()
+  let awaiting = 0
+  const loop: SessionLoopSource = {
+    draw: ({ onAwaiting }) => <Awaiting count={awaiting} onAwaiting={onAwaiting} />,
+    row: () => null,
+  }
+  const { store, list } = storeOf(listPage([]))
+  const { rerender } = tab(loop, store)
+  const after = async (ms: number) => {
+    await act(() => vi.advanceTimersByTimeAsync(ms))
+    return list.mock.calls.length
+  }
+  expect(await after(0)).toBe(1)
+  awaiting = 1
+  rerender([])
+  expect(await after(0)).toBe(2)
+  expect([await after(1000), await after(2000), await after(4000)]).toEqual([3, 4, 5])
+  expect(await after(8000 + 15000)).toBe(7)
+  awaiting = 0
+  rerender([])
+  expect(await after(0)).toBe(8)
+  expect(await after(60000)).toBe(8)
 })

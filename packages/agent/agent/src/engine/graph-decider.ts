@@ -205,20 +205,28 @@ export class GraphDecider {
   }
 
   private follow(asked: LoopEngineCall, call: number, heard: LoopData): void {
-    const went = said(heard, 'backgrounded') ?? null
-    const reference = said(went, 'call')
-    const session = said(went, 'session')
-    if (typeof reference === 'string')
-      this.detached.set(reference, {
-        node: nodePath(asked.place),
-        call,
-        reference,
-        ...(typeof session === 'string' ? { session } : {}),
-      })
+    const node = nodePath(asked.place)
+    this.detach(node, call, said(heard, 'backgrounded') ?? null)
+    const outcomes = said(heard, 'outcomes')
+    if (Array.isArray(outcomes))
+      for (const one of outcomes)
+        if (said(one, 'kind') === 'background') this.detach(node, call, one)
     const inputs = said(heard, 'inputs')
     if (!Array.isArray(inputs)) return
     for (const input of inputs)
       this.detached.delete(String(said(said(input, 'background') ?? null, 'call')))
+  }
+
+  private detach(node: string, call: number, went: LoopData): void {
+    const reference = said(went, 'call')
+    const session = said(went, 'session')
+    if (typeof reference === 'string')
+      this.detached.set(reference, {
+        node,
+        call,
+        reference,
+        ...(typeof session === 'string' ? { session } : {}),
+      })
   }
 
   // A call within the record must be the recorded one; a call beyond it is asked now.

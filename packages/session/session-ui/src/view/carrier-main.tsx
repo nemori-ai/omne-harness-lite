@@ -12,7 +12,7 @@ import { useCallback, useContext, useState, useSyncExternalStore, type ReactNode
 import { stopFace } from '../model/composer.ts'
 import type { LoopKind, LoopKindsStore } from '../model/loop-kinds.ts'
 import type { CallRecordsStore, RecordAsked } from '../model/call-records.ts'
-import { isRecord, type Plain } from '../model/plain.ts'
+import { isRecord, plainText, type Plain } from '../model/plain.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import type { PickedStop } from '../model/session-loop.ts'
 import type { Open, Run } from '../model/session-machine.ts'
@@ -80,8 +80,6 @@ function useTold(picked: PickedStop | null): readonly Told[] {
   })
 }
 
-const shown = (value: Plain): string =>
-  typeof value === 'string' ? value : JSON.stringify(value, null, 2)
 const heardOf = (answer: Plain): Plain => (isRecord(answer) ? (answer['value'] ?? null) : answer)
 
 /** One call of the picked stop, read when it is first looked at: what it was asked, and what the graph heard back. */
@@ -108,11 +106,11 @@ function ToldCall({
     )
   return (
     <>
-      <CodeSurface name="交给它的" text={shown(read.request)} />
+      <CodeSurface name="交给它的" text={plainText(read.request)} />
       {withdrawn ? (
         <p className="omne-session-carrier-hint">它交回的：被撤回</p>
       ) : (
-        <CodeSurface name="它交回的" text={shown(heardOf(read.answer))} />
+        <CodeSurface name="它交回的" text={plainText(heardOf(read.answer))} />
       )}
     </>
   )

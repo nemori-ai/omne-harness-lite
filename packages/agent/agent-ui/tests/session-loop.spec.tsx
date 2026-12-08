@@ -4,7 +4,7 @@ import { afterEach, beforeAll, expect, it } from 'vitest'
 import type { LoopView } from '../src/model/loop-machine.ts'
 import { SessionLoop, SessionLoopRow } from '../src/view/session-loop.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
-import { OFFICIAL } from './fixtures/graphs.ts'
+import { OFFICIAL, TRIAGE } from './fixtures/graphs.ts'
 import { treeOf } from './fixtures/tree.ts'
 
 const pin = { kind: 'named', name: 'default', version: '3' }
@@ -133,6 +133,30 @@ it('reports which stop sent each session the run sent out, and counts them at th
   )
   const act = screen.getAllByRole('option').find(row => row.textContent?.includes('执行动作'))
   expect(act?.textContent).toContain('派出 2')
+})
+
+it('reports how many places the run waits at for an agent it sent, and again once it moved on (scene 49)', () => {
+  const awaiting: number[] = []
+  const at = (regions: readonly unknown[]) => ({
+    ...driven,
+    loop: { ...loop, pin: { kind: 'graph', digest: 'sha256:1' }, graph: treeOf(TRIAGE) },
+    standing: { regions, detached: [], exits: [] },
+  })
+  const shown = (regions: readonly unknown[]) => (
+    <SessionLoop
+      driver={still({ shown: at(regions) as never })}
+      ended={false}
+      onAwaiting={count => awaiting.push(count)}
+    />
+  )
+  const { rerender } = render(
+    shown([
+      { path: [], node: 'each', walked: [], shares: ['open'] },
+      { path: [0], node: 'repro', walked: [] },
+    ]),
+  )
+  rerender(shown([{ path: [], node: 'finish', walked: [] }]))
+  expect(awaiting).toEqual([1, 0])
 })
 
 it('draws one row of a session: its loop, where it stands, three drops while it runs (C407)', () => {

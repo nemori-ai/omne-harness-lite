@@ -39,7 +39,7 @@
   stroke-dashoffset: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .omne-linemap-brush {
+  [data-line][data-walked='true'] > mask > .omne-linemap-brush {
     transition: stroke-dashoffset var(--omne-motion-layout) var(--omne-motion-ease-glide);
   }
 }

@@ -27,6 +27,8 @@ import { usePublication } from './transcript-arrivals.tsx'
 
 type Said = Readonly<{ entry: string; from: string }>
 const NONE: ReadonlyMap<string, never> = new Map<string, never>()
+const FIRST_REREAD = 1000
+const LAST_REREAD = 15000
 
 /** The entries that newly came to this session, and the latest of them that is a sentence from another session. */
 function useArrivals(
@@ -144,6 +146,27 @@ function useChildren(
   return view
 }
 
+/** No event here tells that an agent the run waits for got its session: read again, soon then sparser, and once when the wait moved on. */
+function useRereads(store: ChildSessionsStore, tenant: string, session: string, awaiting: number) {
+  const seen = useRef(awaiting)
+  useEffect(() => {
+    if (seen.current !== awaiting) {
+      seen.current = awaiting
+      void store.refresh(tenant, session)
+    }
+    if (awaiting === 0) return
+    let wait = FIRST_REREAD
+    let timer: ReturnType<typeof setTimeout>
+    const again = (): void => {
+      void store.refresh(tenant, session)
+      wait = Math.min(wait * 2, LAST_REREAD)
+      timer = setTimeout(again, wait)
+    }
+    timer = setTimeout(again, wait)
+    return () => clearTimeout(timer)
+  }, [awaiting, store, tenant, session])
+}
+
 /** The column under the map: one row to a session sent out, the ones a stop sent together under it, and the drop. */
 function SentOut({
   sessions,
@@ -235,8 +258,10 @@ export function SessionLoopTab({
   onSelect?: (picked: PickedStop | null) => void
 }>) {
   const [sent, setSent] = useState<ReadonlyMap<string, string>>(NONE)
+  const [awaiting, setAwaiting] = useState(0)
   const { arrivals, said } = useArrivals(session)
   const view = useChildren(store, tenant, session, sent, arrivals)
+  useRereads(store, tenant, session, awaiting)
   return (
     <div className="omne-session-loop">
       {source.draw({
@@ -244,6 +269,7 @@ export function SessionLoopTab({
         session,
         ended,
         onDispatched: setSent,
+        onAwaiting: setAwaiting,
         ...(onSelect === undefined ? {} : { onSelect }),
       })}
       {view.kind === 'unreadable' && (
