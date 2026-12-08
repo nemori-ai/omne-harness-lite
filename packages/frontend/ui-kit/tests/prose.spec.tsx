@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
+import { serializeTable } from '@ai-markdown/core/components'
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { PROSE_TRANSLATIONS, Prose } from '../src/index.ts'
-import { tableMarkdown } from '../src/prose/table.tsx'
+import { codeFileName, saveFile } from '../src/prose/save-file.ts'
+import { tableHtml, tableMarkdown } from '../src/prose/table.tsx'
 
 afterEach(cleanup)
 
@@ -324,6 +326,118 @@ it('writes a table as Markdown with its pipes and line breaks kept inside the ce
   ).toBe('| 名称 | 值 |\n| --- | --- |\n| a\\|b | 一 二 |')
 })
 
+it('writes a table as HTML with its text escaped, so it pastes as a table', () => {
+  expect(
+    tableHtml([
+      ['名称', '值'],
+      ['<a>', 'x & "y"'],
+    ]),
+  ).toBe(
+    '<table><thead><tr><th>名称</th><th>值</th></tr></thead>' +
+      '<tbody><tr><td>&lt;a&gt;</td><td>x &amp; &quot;y&quot;</td></tr></tbody></table>',
+  )
+})
+
+it('copies a table as both plain text and HTML where the clipboard takes both', async () => {
+  const written: Record<string, string>[] = []
+  class Item {
+    constructor(readonly parts: Record<string, Blob>) {}
+  }
+  vi.stubGlobal('ClipboardItem', Item)
+  const write = vi.fn(async (items: Item[]) => {
+    for (const item of items)
+      written.push(
+        Object.fromEntries(
+          await Promise.all(
+            Object.entries(item.parts).map(async ([type, blob]) => [type, await blob.text()]),
+          ),
+        ),
+      )
+  })
+  vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({ write } as unknown as Clipboard)
+  const { container } = await renderProse('| 名称 | 值 |\n| --- | --- |\n| 甲 | 1 |')
+  const actions = container.querySelector<HTMLElement>('.omne-table-actions')!
+  fireEvent.pointerDown(
+    within(actions).getByRole('button', { name: PROSE_TRANSLATIONS.copyTable }),
+    {
+      button: 0,
+      ctrlKey: false,
+    },
+  )
+  await act(async () => {
+    fireEvent.click(
+      await within(document.body).findByRole('menuitem', {
+        name: PROSE_TRANSLATIONS.copyTableAsTsv,
+      }),
+    )
+  })
+  await settle()
+  expect(written).toEqual([
+    {
+      'text/plain': serializeTable(
+        [
+          ['名称', '值'],
+          ['甲', '1'],
+        ],
+        '\t',
+      ),
+      'text/html': tableHtml([
+        ['名称', '值'],
+        ['甲', '1'],
+      ]),
+    },
+  ])
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+it('starts a saved CSV with a byte order mark, so a spreadsheet reads its Chinese', async () => {
+  let saved: Blob | undefined
+  const created = vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => {
+    saved = blob as Blob
+    return 'blob:x'
+  })
+  const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+  saveFile('名称,值', 'table.csv', 'text/csv')
+  expect(await saved?.text()).toBe('\uFEFF名称,值')
+  saveFile('# 标题', 'table.md', 'text/markdown')
+  expect(await saved?.text()).toBe('# 标题')
+  created.mockRestore()
+  clicked.mockRestore()
+})
+
+it('names a saved code file by the language Shiki knows it as', () => {
+  expect(
+    [
+      'typescript',
+      'TS',
+      'bash',
+      'c#',
+      'kotlin',
+      'yml',
+      'powershell',
+      'dockerfile',
+      'mermaid',
+      'text',
+      'foo',
+      '',
+    ].map(codeFileName),
+  ).toEqual([
+    'code.ts',
+    'code.ts',
+    'code.sh',
+    'code.cs',
+    'code.kt',
+    'code.yml',
+    'code.ps1',
+    'Dockerfile',
+    'code.mmd',
+    'code.txt',
+    'code.txt',
+    'code.txt',
+  ])
+})
+
 it('keeps an address within the page as it was written, for the owning view to read', async () => {
   const calls: string[] = []
   const { container } = render(
@@ -475,6 +589,16 @@ it('keeps the newest lines of a code block in view while it is written, and noth
   expect(container.querySelector('.omne-code-expand')).toBeNull()
   expect(within(container).queryByRole('button', { name: '看全部' })).toBeNull()
   restore()
+})
+
+it('says a code block is still being written in its header, and stops saying it once the block is closed', async () => {
+  const { container, rerender } = render(<Prose text={'```ts\nconst a = 1'} isAnimating />)
+  await settle()
+  const status = () => container.querySelector('.omne-code-header .omne-code-status')
+  expect(status()?.textContent).toBe('还在生成')
+  expect(status()?.getAnimations?.() ?? []).toEqual([])
+  rerender(<Prose text={'```ts\nconst a = 1\n```\n\n后面还有一句。'} isAnimating />)
+  await vi.waitFor(() => expect(status()).toBeNull(), { timeout: 5000 })
 })
 
 it('caps a finished code block with a fade and opens it whole in place', async () => {

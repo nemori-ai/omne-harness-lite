@@ -5,6 +5,7 @@ export interface ProseTranslations {
   readonly downloadFile: string
   readonly showAll: string
   readonly showLess: string
+  readonly codeWriting: string
   readonly copyTable: string
   readonly copyTableAsCsv: string
   readonly copyTableAsTsv: string
@@ -51,6 +52,7 @@ export const PROSE_TRANSLATIONS: ProseTranslations = {
   downloadFile: '下载文件',
   showAll: '看全部',
   showLess: '收起',
+  codeWriting: '还在生成',
   copyTable: '复制表格',
   copyTableAsCsv: '复制为 CSV',
   copyTableAsTsv: '复制为 TSV',

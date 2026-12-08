@@ -110,6 +110,13 @@
   color: var(--omne-ink-faint);
   font-size: var(--omne-text-caption);
 }
+.omne-prose .omne-code-status {
+  margin-inline-start: var(--omne-space-inline);
+  color: var(--omne-ink-muted);
+}
+.omne-prose .omne-code-header > :empty + .omne-code-status {
+  margin-inline-start: 0;
+}
 .omne-prose .omne-code-actions {
   position: absolute;
   inset: var(--spacing) calc(var(--spacing) * 2) auto auto;

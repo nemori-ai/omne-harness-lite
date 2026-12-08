@@ -27,6 +27,35 @@ export function tableMarkdown(rows: Rows): string {
   return [line(head), line(head.map(() => '---')), ...body.map(line)].join('\n')
 }
 
+const ESCAPES: Readonly<Record<string, string>> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+}
+
+const escaped = (text: string): string => text.replaceAll(/[&<>"]/g, found => ESCAPES[found]!)
+
+export function tableHtml(rows: Rows): string {
+  const [head = [], ...body] = rows
+  const line = (row: readonly string[], tag: 'th' | 'td') =>
+    `<tr>${row.map(text => `<${tag}>${escaped(text)}</${tag}>`).join('')}</tr>`
+  return `<table><thead>${line(head, 'th')}</thead><tbody>${body.map(row => line(row, 'td')).join('')}</tbody></table>`
+}
+
+async function writeTable(text: string, html: string): Promise<void> {
+  if (typeof ClipboardItem === 'undefined' || typeof navigator.clipboard.write !== 'function') {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+  await navigator.clipboard.write([
+    new ClipboardItem({
+      'text/plain': new Blob([text], { type: 'text/plain' }),
+      'text/html': new Blob([html], { type: 'text/html' }),
+    }),
+  ])
+}
+
 const CONFIRMATION_MS = 1500
 
 function TableActions({ rows }: { readonly rows: Rows }) {
@@ -38,7 +67,7 @@ function TableActions({ rows }: { readonly rows: Rows }) {
   const copy = async (text: string): Promise<void> => {
     let done = false
     try {
-      await navigator.clipboard.writeText(text)
+      await writeTable(text, tableHtml(rows))
       done = true
     } catch {
       done = false

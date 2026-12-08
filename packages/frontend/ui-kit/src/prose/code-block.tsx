@@ -117,6 +117,7 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
       <ProseDiagram
         code={code}
         streaming={streaming}
+        writing={writing}
         dark={dark}
         resetKey={`${identity}:${block.generation}`}
       />
@@ -126,6 +127,7 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
     <figure className="omne-code" data-language={named ? language : 'text'}>
       <figcaption className="omne-code-header">
         <span>{named ? language : ''}</span>
+        {writing ? <span className="omne-code-status">{words.codeWriting}</span> : null}
       </figcaption>
       <div className="omne-code-actions">
         <IconButton

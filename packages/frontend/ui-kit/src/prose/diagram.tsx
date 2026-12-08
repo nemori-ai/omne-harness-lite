@@ -22,6 +22,7 @@ import { useWords } from './words.ts'
 export interface ProseDiagramProps {
   readonly code: string
   readonly streaming: boolean
+  readonly writing: boolean
   readonly dark: boolean
   readonly resetKey: string
 }
@@ -154,7 +155,7 @@ function DiagramDownloads({
   )
 }
 
-export function ProseDiagram({ code, streaming, dark, resetKey }: ProseDiagramProps) {
+export function ProseDiagram({ code, streaming, writing, dark, resetKey }: ProseDiagramProps) {
   const words = useWords()
   const [whole, setWhole] = useState(false)
   const { state, retry } = useDiagram({
@@ -187,6 +188,7 @@ export function ProseDiagram({ code, streaming, dark, resetKey }: ProseDiagramPr
     <figure className="omne-code" data-language="mermaid">
       <figcaption className="omne-code-header">
         <span>mermaid</span>
+        {writing ? <span className="omne-code-status">{words.codeWriting}</span> : null}
       </figcaption>
       <div className="omne-code-actions">
         {drawn === null ? null : <DiagramDownloads code={code} view={drawn} natural={natural} />}
