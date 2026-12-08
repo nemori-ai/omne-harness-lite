@@ -118,6 +118,18 @@ describe('the deltas of a transcript joined into segments', () => {
     expect(s.out.at(-1)).toEqual(said('caller', 0, 400, 'Book it.'))
   })
 
+  it('keeps a segment open when a mark is inside it and not at its end', () => {
+    const s = segmenter()
+    s.take(said('caller', 0, 200, 'Version 3.'))
+    expect(s.out).toEqual([said('caller', 0, 200, 'Version 3.')])
+    const t = segmenter()
+    t.take(said('caller', 0, 200, 'Version 3.5'))
+    t.take(said('caller', 200, 400, ' is out'))
+    expect(t.out).toEqual([])
+    t.take(said('caller', 400, 600, ' now.'))
+    expect(t.out).toEqual([said('caller', 0, 600, 'Version 3.5 is out now.')])
+  })
+
   it('gives a segment out when its text reaches the length limit', () => {
     const s = segmenter()
     const half = 'ab'.repeat(SEGMENT_MAX_CHARS / 4)
