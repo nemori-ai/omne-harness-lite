@@ -428,6 +428,47 @@ describe('the units a fall is put on, when they are more than one', () => {
     expect(paused.adopted).toEqual([])
   })
 
+  it('deals them out by slot number where the other workers have as many units each', () => {
+    const made = standing(three, ['t/a', 't/b', 't/c'])
+    made.mark()
+    made.falls(1)
+    expect(made.adopted).toEqual([
+      [2, 't/b'],
+      [3, 't/c'],
+    ])
+  })
+
+  it('does not count a unit this fall paused among them: the one that is left stays where it was', () => {
+    const made = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'], {
+      poison: { max: 2, withinMs: 60_000 },
+      working: ['t/ses_a'],
+    })
+    made.falls(1)
+    made.live.add(1)
+    made.front.announced({ role: 'worker', slot: 2 }, { announce: 'unheld', units: ['t/ses_a'] })
+    for (const _beat of [1, 2]) made.front.beat(1, { working: [] })
+    made.front.beat(1, { working: ['t/ses_a', 't/ses_b'] })
+    made.mark()
+    made.falls(1)
+    expect(made.adopted).toEqual([])
+  })
+
+  it('parts them also when the door is told of the fall while the worker still counts as running', () => {
+    const made = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'])
+    made.mark()
+    made.front.fell(1)
+    made.front.reassign()
+    expect(made.adopted).toEqual([[2, 't/ses_b']])
+  })
+
+  it('takes no word about a unit the table does not know', () => {
+    const made = standing(three.slice(0, 2), ['t/ses_a'])
+    made.mark()
+    expect(() => made.front.heldBy('t/never-routed', 'nobody')).not.toThrow()
+    made.front.reassign()
+    expect(made.adopted).toEqual([])
+  })
+
   it('puts the next fall on the one that makes its worker fall alone: the one it was parted from is not counted again', () => {
     const made = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'], {
       poison: { max: 2, withinMs: 60_000 },

@@ -333,6 +333,9 @@ describe('the storage service', () => {
     expect(second.holding(key)).toBeUndefined()
     expect(await second.ownerOf(key)).toEqual({ owner: 'worker-2', live: false })
     expect(await second.holders('tenant-a/never-held')).toEqual([])
+    expect(await second.hold(key, true)).toMatchObject({ kind: 'opened', epoch: 3 })
+    expect(await second.release(key, 7 as never)).toBe(true)
+    expect(await second.ownerOf(key)).toBeNull()
     second.close()
   })
 

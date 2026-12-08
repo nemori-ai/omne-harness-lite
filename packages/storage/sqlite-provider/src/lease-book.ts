@@ -24,7 +24,9 @@ export function openLeaseBook(
     'create table if not exists lease_holder (domain text not null, owner text not null, primary key (domain, owner)) without rowid',
   )
   const put = db.prepare('insert or replace into lease (domain, epoch, owner) values (?, ?, ?)')
-  const name = db.prepare('insert or ignore into lease_holder (domain, owner) values (?, ?)')
+  const name = db.prepare(
+    'insert into lease_holder (domain, owner) values (?, ?) on conflict do nothing',
+  )
   return {
     read() {
       const kept = new Map<string, KeptLease>()
@@ -36,11 +38,10 @@ export function openLeaseBook(
       return kept
     },
     write(domain, kept) {
-      if (kept.owner === null) return void put.run(domain, kept.epoch, kept.owner)
       db.exec('begin immediate')
       try {
         put.run(domain, kept.epoch, kept.owner)
-        name.run(domain, kept.owner)
+        if (kept.owner !== null) name.run(domain, kept.owner)
         db.exec('commit')
       } catch (error) {
         db.exec('rollback')

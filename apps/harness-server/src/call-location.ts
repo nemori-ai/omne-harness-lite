@@ -43,18 +43,16 @@ function tookOf(owner: string, probe: Probe, asked: AskAnswer): boolean | string
   const reply = isRecord(asked.answer) ? asked.answer : {}
   if (reply['kind'] === 'refused') return `${owner} refused to say`
   if (reply['kind'] === 'unavailable') return String(reply['diagnostic'])
-  const took = reply['kind'] === 'done' ? probe.took(reply['answer']) : undefined
-  return took ?? `${owner} could not say whether it took the call`
+  return probe.took(reply['answer']) ?? `${owner} could not say whether it took the call`
 }
 
 /** A call a session made stays with the slot that took it: after the session moved, the slots of those that held it are asked first. */
 export function locating(ports: Locating): CallerPorts['where'] {
-  const found = new Map<string, string>()
+  const found = new Map<string | undefined, string>()
   const keep = ports.remembered ?? 4096
   const remember = (key: string | undefined, owner: string): void => {
     if (key === undefined) return
-    found.delete(key)
-    while (found.size >= keep) found.delete(found.keys().next().value as string)
+    while (found.size >= keep) found.delete(found.keys().next().value)
     found.set(key, owner)
   }
   async function among(asked: Asked, key: string | undefined): Promise<Placed> {
@@ -62,7 +60,7 @@ export function locating(ports: Locating): CallerPorts['where'] {
     if (!tenant.ok) return { unknown: 'the tenant has no text' }
     const before = await ports.heldBefore(tenant.value, asked.session)
     if (before === undefined) return { unknown: 'who held the session before cannot be told' }
-    const known = key === undefined ? undefined : found.get(key)
+    const known = found.get(key)
     if (before.length === 0 || known !== undefined) return known ?? ports.placed(asked)
     const probe = ports.probe(asked)
     if (probe === undefined) return ports.placed(asked)

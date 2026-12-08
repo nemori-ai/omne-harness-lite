@@ -26,9 +26,7 @@ export class Holds {
   }
 
   async open(domain: string, owner: string, moving?: boolean): Promise<OpenAnswer> {
-    const answer = await (moving === undefined
-      ? this.#ask(domain, owner)
-      : this.#ask(domain, owner, moving))
+    const answer = await this.#ask(domain, owner, moving)
     if (answer.kind === 'opened') this.#epochs.set(domain, answer.epoch)
     return answer
   }

@@ -87,8 +87,7 @@ export class Front {
     const others = this.#table
       .slots()
       .filter(each => each !== slot && this.#options.live(each))
-      .sort((left, right) => this.#table.unitsOf(left) - this.#table.unitsOf(right) || left - right)
-    if (blamed.length < 2 || others.length === 0) return
+      .sort((left, right) => this.#table.unitsOf(left) - this.#table.unitsOf(right))
     const ring = [slot, ...others]
     for (const [at, unit] of [...blamed].sort().entries()) {
       const to = ring[at % ring.length] as number

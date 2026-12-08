@@ -72,6 +72,18 @@ describe('the owners of the domains, written down', () => {
     third.close()
   })
 
+  it('writes the owner and its name together or not at all: a write that fails leaves nothing behind and the next one goes through', () => {
+    const path = join(root, 'together.sqlite')
+    const book = openLeaseBook(path)
+    book.write('t1/session/a', { epoch: 1, owner: 'worker-2' })
+    expect(() => book.write('t1/session/a', { epoch: 2, owner: {} as never })).toThrow()
+    expect(book.read()).toEqual(new Map([['t1/session/a', { epoch: 1, owner: 'worker-2' }]]))
+    book.write('t1/session/a', { epoch: 2, owner: 'worker-3' })
+    expect(book.read()).toEqual(new Map([['t1/session/a', { epoch: 2, owner: 'worker-3' }]]))
+    expect(book.holders()).toEqual(new Map([['t1/session/a', ['worker-2', 'worker-3']]]))
+    book.close()
+  })
+
   it('opens a file an earlier build wrote, which has the owners and no list of who held what', () => {
     const path = join(root, 'earlier.sqlite')
     const earlier = new DatabaseSync(path)

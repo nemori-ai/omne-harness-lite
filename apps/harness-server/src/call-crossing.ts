@@ -78,7 +78,6 @@ export function toolProbing(
   referenceOf: (tenant: Asked['tenant'], consumer: never) => string | undefined,
 ): Pick<Locating, 'probe' | 'callOf'> {
   const named = ({ op, tenant, input }: Asked): string | undefined => {
-    if (op === 'queryOperation') return undefined
     const { reference, request } = input
     if (op !== 'invoke') return typeof reference === 'string' ? reference : undefined
     return isRecord(request) ? referenceOf(tenant, request['consumer'] as never) : undefined

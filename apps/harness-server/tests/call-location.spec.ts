@@ -55,6 +55,18 @@ describe('the slot of a call of a session no other process held', () => {
   })
 })
 
+describe('the slot of a call of a session no other process held, whatever the call is', () => {
+  it('is where the placement says without working out how the call would be asked for', async () => {
+    const { where, placed } = world({
+      probe: () => {
+        throw new Error('not asked')
+      },
+    })
+    expect(await where(ASKED)).toBeUndefined()
+    expect(placed).toEqual([ASKED])
+  })
+})
+
 describe('the slot of a call of a session other processes held before', () => {
   it('is the one that says it took the call: each is asked the probe of the operation, as this process, with no principal', async () => {
     const { where, asked, placed } = world(
@@ -171,6 +183,19 @@ describe('an operation that names no call another slot can be asked for', () => 
     await where(ASKED)
     expect(await where(CANCEL)).toBeUndefined()
     expect(placed).toEqual([CANCEL])
+  })
+
+  it('remembers only calls that have a name: one found without a name takes no place of a named one', async () => {
+    const calls = { next: 'call-1' as string | undefined }
+    const { where } = world(
+      { probe, callOf: () => calls.next, remembered: 1 },
+      { 'worker-1': done('took') },
+    )
+    await where(ASKED)
+    calls.next = undefined
+    expect(await where(ASKED)).toBe('worker-1')
+    calls.next = 'call-1'
+    expect(await where(CANCEL)).toBe('worker-1')
   })
 
   it('forgets the oldest of the calls it found once it remembers as many as it was told to', async () => {
