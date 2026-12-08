@@ -76,8 +76,8 @@ async function firstDispatch(label: string, mode: Gateway | 'refused') {
 
 describe('first content of a sent request, through the real transport and the real receive reader', () => {
   it.each([
-    ['http-503', 'http-503', '503', {}],
-    ['http-429', 'http-429', '429', { throttled: true }],
+    ['http-503', 'http-503: busy', '503', {}],
+    ['http-429', 'http-429: slow down', '429', { throttled: true }],
   ] as const)(
     'an HTTP error answer (%s) proves that there was no content, and the saved fault keeps what the transport said',
     { tags: ['slow'], timeout: CASE_TIMEOUT_MS },
