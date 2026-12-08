@@ -36,6 +36,7 @@ import {
 } from '@omne-harness/live-contract'
 
 export const LEG_EXPIRY_MS = 30_000
+export const LEG_REGIVE_MS = 1000
 export const ENDED_LEG_RETENTION_MS = 30_000
 export const DEFAULT_LEG_POLICY: LegPolicy = {
   expiryMs: LEG_EXPIRY_MS,
@@ -85,6 +86,7 @@ export class LegRegistry implements LiveLegs {
   #disposed = false
   readonly #expiries = new Map<string, () => void>()
   readonly #drops = new Map<string, () => void>()
+  readonly #regives = new Map<string, () => void>()
   readonly #listeners = new Map<string, Set<Listener>>()
 
   constructor(options: LegRegistryOptions) {
@@ -178,9 +180,9 @@ export class LegRegistry implements LiveLegs {
     for (const leg of this.#book.legs.values())
       void this.#apply(decide(leg, { op: 'runtime-lost' }))
     this.#disposed = true
-    for (const cancel of [...this.#expiries.values(), ...this.#drops.values()]) cancel()
-    this.#expiries.clear()
-    this.#drops.clear()
+    const timers = [this.#expiries, this.#drops, this.#regives]
+    for (const kept of timers) for (const cancel of kept.values()) cancel()
+    for (const kept of timers) kept.clear()
     this.#listeners.clear()
     this.#book = EMPTY_BOOK
   }
@@ -271,10 +273,20 @@ export class LegRegistry implements LiveLegs {
     const reply = await this.#sessionInput({ tenant, session, login, leg }).catch(
       () => ({ kind: 'unknown' }) as const,
     )
-    if (reply.kind !== 'refused' || this.#disposed) return
+    if (this.#disposed) return
     const now = this.#book.legs.get(leg.leg)
-    if (now !== undefined)
+    if (reply.kind === 'not-given' && now?.phase.state === 'ready') this.#regive(leg, login)
+    if (reply.kind === 'refused' && now !== undefined)
       await this.#apply(decide(now, { op: 'session-refused', reason: reply.reason }))
+  }
+
+  /** Nothing was given: the same leg is given again after a pause, while it is still ready. */
+  #regive(leg: LegRef, login: LoginRef): void {
+    const cancel = this.#timers.after(LEG_REGIVE_MS, () => {
+      this.#regives.delete(leg.leg)
+      if (this.#book.legs.get(leg.leg)?.phase.state === 'ready') void this.#deliver(leg, login)
+    })
+    this.#regives.set(leg.leg, cancel)
   }
 
   #retain(ref: LegRef): void {

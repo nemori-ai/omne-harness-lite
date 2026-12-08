@@ -10,6 +10,7 @@ it('the public entry exports the registry, its policy and the system timers', as
     'INTAKE_START_MS',
     'IntakeRunner',
     'LEG_EXPIRY_MS',
+    'LEG_REGIVE_MS',
     'LegRegistry',
     'SYSTEM_TIMERS',
   ])

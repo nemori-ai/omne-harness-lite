@@ -343,6 +343,8 @@ export type SessionInputPort = (input: Readonly<{
     kind: 'refused';
     reason: string;
 }> | Readonly<{
+    kind: 'not-given';
+}> | Readonly<{
     kind: 'unknown';
 }>>;
 export type LegInputFatePort = (input: Readonly<{
