@@ -126,6 +126,29 @@ describe('what a tenant keeps to hand on, handed on by the one process that does
     expect(w.drained.sort()).toEqual([A, B].sort())
   })
 
+  it('a tenant unit that cannot be asked is not this process’s, and a commit of what is not a tenant waits for nothing', async () => {
+    const w = world(() => {
+      throw new Error('the storage service is away')
+    })
+    expect(await w.outbox.owns(A)).toBe(false)
+    w.commit('not a tenant', 1)
+    expect(w.waits).toEqual([])
+  })
+
+  it('where the storage tells of no commits it hands on at its own commits, and is withdrawn without a word', async () => {
+    const drained: string[] = []
+    const outbox = heldOutbox('drb-outbox', {
+      jobs: { contribute: () => () => undefined },
+      unit: async () => true,
+      notices: undefined,
+      after: () => () => undefined,
+      drain: tenant => void drained.push(tenant),
+    })
+    await outbox.committed(A)
+    outbox.withdraw()
+    expect(drained).toEqual([A])
+  })
+
   it('stops with the hold: a tenant no longer held is not handed on for, and a withdrawn outbox hears nothing and waits for nothing', async () => {
     const w = world()
     const stop = w.hold(A)

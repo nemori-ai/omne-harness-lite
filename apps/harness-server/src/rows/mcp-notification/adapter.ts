@@ -297,7 +297,6 @@ async function settleKind(
 }
 
 function letGo(state: Tenant): void {
-  state.known = false
   for (const source of state.sources.values())
     for (const kind of source.kinds.values()) kind.units.clear()
 }

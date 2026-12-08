@@ -32,7 +32,6 @@ export function noticedTenants(
   return () => {
     unsubscribe?.()
     for (const cancel of waiting.values()) cancel()
-    waiting.clear()
   }
 }
 

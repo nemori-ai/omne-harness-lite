@@ -129,6 +129,13 @@ describe('waking the dispatcher', () => {
     await settle()
     expect(w.rounds()).toBe(0)
   })
+
+  it('a round asked of a closed dispatcher writes no heartbeat and reads nothing', async () => {
+    const w = world()
+    await w.dispatcher.close()
+    expect(await w.dispatcher.round()).toEqual({ kind: 'done', refreshed: 0, disposed: 0 })
+    expect([w.rounds(), w.commits]).toEqual([0, []])
+  })
 })
 
 describe('starting a Job directly', () => {

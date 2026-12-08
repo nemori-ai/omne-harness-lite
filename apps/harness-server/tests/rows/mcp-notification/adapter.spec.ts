@@ -24,6 +24,7 @@ import type { SourceSendAnswer } from '../../../src/rows/notification/source-sen
 const T = 't-1'
 const ME = 'system/mcp-notification'
 const REF = { name: 'live', holding: 'held:1' } as EndpointRef
+const OTHER = { name: 'other', holding: 'held:2' } as EndpointRef
 const SOURCE = sourceNameOf(REF)
 const INCIDENT = 'incident.created' as EventTypeName
 const kind = (name: string, input: JsonValue = { kind: 'object', entries: [] }): EventType =>
@@ -77,7 +78,12 @@ function world() {
     answer: { kind: 'taken', ref: 'x' } as SourceSendAnswer,
     placed: [] as SourceDeclaration[],
     mine: true,
+    unitThere: true,
+    viewsThere: true,
     listed: 0,
+    reads: 0,
+    asked: [] as readonly EventTypeName[],
+    changesBy: new Map<string, string>(),
   }
   const views = (): SubscriptionView[] =>
     [...w.rows].map(([key, row]) => ({
@@ -93,12 +99,18 @@ function world() {
     return text === '{}' ? name : `${name} ${text}`
   }
   const ports: AdapterPorts = {
-    endpoints: async () => w.endpoints,
+    endpoints: async () => {
+      w.reads += 1
+      return w.endpoints
+    },
     eventTypes: async () => w.types,
-    owns: async () => w.mine,
+    owns: async () => {
+      if (!w.unitThere) throw new Error('the tenant unit cannot be asked')
+      return w.mine
+    },
     subscriptions: async () => {
       w.listed += 1
-      return views()
+      return w.viewsThere ? views() : 'unknown'
     },
     async subscribe(_tenant, _ref, name, args) {
       const key = keyOf(name, args)
@@ -121,14 +133,16 @@ function world() {
       row?.subscribers.delete(ME)
       if (row?.subscribers.size === 0) w.rows.delete(key)
     },
-    demand: async (): Promise<Demand | 'unavailable'> =>
-      w.demandThere
+    demand: async (_tenant, source, types): Promise<Demand | 'unavailable'> => {
+      w.asked = [...types]
+      return w.demandThere
         ? {
             wanted: w.wanted,
             ...(w.side === undefined ? {} : { sourceSide: w.side }),
-            changesAt: w.changesAt as never,
+            changesAt: (w.changesBy.get(source) ?? w.changesAt) as never,
           }
-        : 'unavailable',
+        : 'unavailable'
+    },
     place(_tenant, declaration) {
       w.placed.push(declaration)
       did.push(`place ${declaration.name}`)
@@ -325,6 +339,9 @@ describe('the endpoints of a tenant as sources', () => {
     w.wanted = []
     await adapter.look(T, 'quiet')
     expect(adapter.troubles(T)).toEqual([])
+    w.wanted = [INCIDENT]
+    await adapter.look(T, 'quiet')
+    expect(adapter.troubles(T)).toEqual([])
   })
 
   it('what cannot be read is not read as nothing: the tenant is looked at again, and a source stays until its endpoint is gone', async () => {
@@ -338,14 +355,26 @@ describe('the endpoints of a tenant as sources', () => {
     w.timers[0]!.run()
     await adapter.look(T, 'quiet')
     expect(adapter.troubles(T)).toBeNull()
+    expect(w.timers.map(each => each.moment)).toEqual(['2026-12-01T00:00:20.000Z'])
     w.demandThere = true
+    w.viewsThere = false
+    await adapter.look(T, 'quiet')
+    expect(adapter.troubles(T)).toBeNull()
+    expect(w.timers.map(each => each.moment)).toEqual(['2026-12-01T00:00:40.000Z'])
+    w.viewsThere = true
     w.changesAt = '2026-12-02T00:00:00.000Z'
     await adapter.look(T, 'quiet')
     expect(adapter.troubles(T)).toEqual([])
     expect(w.timers.map(each => each.moment)).toEqual(['2026-12-02T00:00:00.000Z'])
     w.types = 'unknown'
     await adapter.look(T, 'endpoint')
-    expect(w.did.filter(each => each.startsWith('withdraw'))).toEqual([])
+    expect(w.did.filter(each => /^(warn|withdraw)/u.test(each))).toEqual([])
+    w.types = [{ ...kind('incident.created'), delivery: ['webhook'] } as unknown as EventType]
+    await adapter.look(T, 'endpoint')
+    expect(w.did.at(-1)).toBe(`withdraw ${SOURCE}`)
+    w.types = TYPES
+    await adapter.look(T, 'endpoint')
+    expect(w.did.at(-1)).toBe(`place ${SOURCE}`)
     w.types = 'none'
     await adapter.look(T, 'endpoint')
     expect(w.did.at(-1)).toBe(`withdraw ${SOURCE}`)
@@ -527,6 +556,88 @@ describe('a tenant whose work another process does', () => {
     expect(adapter.troubles(T)).toBeNull()
     expect(await adapter.consumer.deliver(subscription([ME]), [event('e2')])).toBe('not-now')
     expect(w.did).toEqual([`place ${SOURCE}`, 'subscribe incident.created'])
+  })
+})
+
+describe('what a look goes by', () => {
+  const left = (w: ReturnType<typeof world>['w']) =>
+    w.rows.set('incident.created', {
+      args: { kind: 'object', entries: [] },
+      state: 'receiving',
+      reason: null,
+      subscribers: new Set([ME]),
+    })
+
+  it('a tenant unit that cannot be asked is not taken as this process’s: its sources are placed and nothing is listed or subscribed', async () => {
+    const { w, adapter } = world()
+    w.unitThere = false
+    w.wanted = [INCIDENT]
+    await adapter.look(T, 'start')
+    expect([w.did, w.listed]).toEqual([[`place ${SOURCE}`], 0])
+  })
+
+  it('a quiet look of a tenant it knows asks the demand for the kinds of the source and does not read the endpoints again', async () => {
+    const { w, adapter } = world()
+    await adapter.look(T, 'start')
+    await adapter.look(T, 'quiet')
+    expect([w.reads, w.asked]).toEqual([1, [INCIDENT]])
+  })
+
+  it('a look because of a commit elsewhere is not hidden by a quiet one asked at the same time', async () => {
+    const { w, adapter } = world()
+    await adapter.look(T, 'start')
+    w.types = [...TYPES, kind('incident.closed')]
+    const first = adapter.look(T, 'quiet')
+    void adapter.look(T, 'elsewhere')
+    await adapter.look(T, 'quiet')
+    await first
+    expect(w.did.slice(-2)).toEqual([`withdraw ${SOURCE}`, `place ${SOURCE}`])
+  })
+
+  it('a start asked while a quiet look waits is not hidden: what a run before left is given back', async () => {
+    const { w, adapter } = world()
+    await adapter.look(T, 'start')
+    left(w)
+    const first = adapter.look(T, 'quiet')
+    void adapter.look(T, 'quiet')
+    await adapter.look(T, 'start')
+    await first
+    expect(w.did).toEqual([
+      `place ${SOURCE}`,
+      'unsubscribe incident.created',
+      'unsubscribe incident.created',
+    ])
+  })
+
+  it('an endpoint that went away while the tenant committed elsewhere makes it a look of changed endpoints: a subscription the peer ended is asked for again', async () => {
+    const { w, adapter } = world()
+    w.endpoints = [REF, OTHER]
+    w.wanted = [INCIDENT]
+    await adapter.look(T, 'start')
+    Object.assign(w.rows.get('incident.created')!, { state: 'terminated', reason: 'refused' })
+    w.clock += 120_000
+    w.endpoints = [REF]
+    await adapter.look(T, 'elsewhere')
+    expect(w.did.slice(-3)).toEqual([
+      `withdraw ${sourceNameOf(OTHER)}`,
+      'unsubscribe incident.created',
+      'subscribe incident.created',
+    ])
+  })
+
+  it('looks again at the earliest moment the demand of any of the sources changes', async () => {
+    const EARLY = '2026-12-02T00:00:00.000Z'
+    const LATE = '2026-12-03T00:00:00.000Z'
+    for (const [first, second] of [
+      [EARLY, LATE],
+      [LATE, EARLY],
+    ] as const) {
+      const { w, adapter } = world()
+      w.endpoints = [REF, OTHER]
+      w.changesBy.set(SOURCE, first).set(sourceNameOf(OTHER), second)
+      await adapter.look(T, 'start')
+      expect(w.timers.map(each => each.moment)).toEqual([EARLY])
+    }
   })
 })
 
