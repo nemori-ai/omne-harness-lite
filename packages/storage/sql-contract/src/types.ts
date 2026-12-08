@@ -447,6 +447,13 @@ export type StorageQueryCount = Readonly<{ domain: string; answered: number; unk
 
 export type StorageSyncCount = Readonly<{ domain: string; synced: number; failed: number }>
 
+export type StorageWriterCount = Readonly<{
+  domain: string
+  opened: number
+  yielded: number
+  idled: number
+}>
+
 /** What a provider counted at its port since it was created. The counts only grow; a reader takes two and subtracts. */
 export type StorageReadings = Readonly<{
   reads: readonly StorageReadCount[]
@@ -455,6 +462,7 @@ export type StorageReadings = Readonly<{
   queries: readonly StorageQueryCount[]
   syncs: readonly StorageSyncCount[]
   statements?: readonly StorageStatementCount[]
+  writers?: readonly StorageWriterCount[]
 }>
 
 export type StorageSyncResult =

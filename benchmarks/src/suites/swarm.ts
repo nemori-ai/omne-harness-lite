@@ -14,7 +14,7 @@ import { readTenantText } from '@omne-harness/public-contract'
 import { createClient, createHttpProtocolTransport } from '@omne-harness/sdk'
 import { sessionProtocol, userTextMessage } from '@omne-harness/session-protocol'
 import { clientOf, runEnded, type Client } from '../driver/client.ts'
-import { startLab } from '../driver/lab.ts'
+import { startLab, type Readings, type WriterStarts } from '../driver/lab.ts'
 import { inputOf, LIST, scriptOf, type RoundShape } from '../script.ts'
 import { digestsOf } from '../trajectory.ts'
 
@@ -36,6 +36,7 @@ export type Level = Readonly<{
   calls: number
   refused: number
   processorMs: number | null
+  writers: WriterStarts | null
 }>
 
 export type SwarmRun = Readonly<{ levels: readonly Level[]; digests: readonly string[] }>
@@ -58,6 +59,41 @@ const middle = (values: readonly number[]): number =>
 
 const at = (level: Level): string =>
   `${String(level.sessions)} sessions, ${level.arrangement === 'spread' ? `spread over ${String(level.tenants)} tenants` : 'one tenant'}`
+
+function writerReadings(writers: WriterStarts | null, steps: number, where: string): Reading[] {
+  if (writers === null) return []
+  const a = (name: string, count: number): Reading => ({
+    name: `${name} a step, ${where}`,
+    kind: 'ratio',
+    unit: 'x',
+    value: count / steps,
+  })
+  return [
+    a('write Workers started', writers.opened),
+    a('write Workers that gave their slot away', writers.yielded),
+  ]
+}
+
+const startsIn = (readings: Readings): WriterStarts | null =>
+  readings.writers === undefined
+    ? null
+    : readings.writers.reduce(
+        (sum, item) => ({
+          opened: sum.opened + item.opened,
+          yielded: sum.yielded + item.yielded,
+          idled: sum.idled + item.idled,
+        }),
+        { opened: 0, yielded: 0, idled: 0 },
+      )
+
+const startsBetween = (before: WriterStarts | null, after: WriterStarts | null) =>
+  before === null || after === null
+    ? null
+    : {
+        opened: after.opened - before.opened,
+        yielded: after.yielded - before.yielded,
+        idled: after.idled - before.idled,
+      }
 
 function readingsOf(run: SwarmRun): Reading[] {
   const alone = run.levels.find(level => level.sessions === 1)
@@ -99,6 +135,7 @@ function readingsOf(run: SwarmRun): Reading[] {
               value: level.processorMs / level.wallMs,
             },
           ]),
+      ...writerReadings(level.writers, steps, where),
     ]
   })
 }
@@ -228,6 +265,7 @@ async function levelOf(
   arrangement: Arrangement,
   rounds: number,
   processorMs: () => number | null,
+  readings: () => Promise<Readings>,
 ): Promise<Level> {
   const used = arrangement === 'spread' ? tenants : tenants.slice(0, 1)
   const placed: { of: Tenant; session: string }[] = []
@@ -239,6 +277,7 @@ async function levelOf(
   await Promise.all(placed.map(({ of, session }) => roundOf(of, session, 1, warm)))
   const tally: Tally = { calls: 0, refused: 0 }
   const roundMs: number[] = []
+  const startsBefore = startsIn(await readings())
   const cpuBefore = processorMs()
   const from = performance.now()
   const sessionMs = await Promise.all(
@@ -251,6 +290,7 @@ async function levelOf(
   )
   const wallMs = performance.now() - from
   const cpuAfter = processorMs()
+  const startsAfter = startsIn(await readings())
   return {
     sessions,
     arrangement,
@@ -261,6 +301,7 @@ async function levelOf(
     calls: tally.calls,
     refused: tally.refused,
     processorMs: cpuBefore === null || cpuAfter === null ? null : cpuAfter - cpuBefore,
+    writers: startsBetween(startsBefore, startsAfter),
   }
 }
 
@@ -285,7 +326,9 @@ async function runSwarm(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
     for (const sessions of tier.levels)
       for (const arrangement of ['one tenant', 'spread'] as const) {
         if (arrangement === 'spread' && sessions === 1) continue
-        levels.push(await levelOf(tenants, sessions, arrangement, tier.rounds, lab.processorMs))
+        levels.push(
+          await levelOf(tenants, sessions, arrangement, tier.rounds, lab.processorMs, lab.readings),
+        )
       }
     const first = tenants[0]!
     const history = await first.client.history(first.first)

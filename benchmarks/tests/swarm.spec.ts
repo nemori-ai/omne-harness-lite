@@ -12,6 +12,7 @@ const level = (over: Partial<Level> = {}): Level => ({
   calls: 90,
   refused: 0,
   processorMs: 3000,
+  writers: null,
   ...over,
 })
 
@@ -24,6 +25,7 @@ const run = (over: Partial<SwarmRun> = {}): SwarmRun => ({
       roundMs: [3000, 4000, 4000, 5000, 4000, 4000, 4000, 4000],
       sessionMs: [7000, 8000, 8000, 8000],
       processorMs: 7600,
+      writers: { opened: 8, yielded: 4, idled: 1 },
     }),
     level({
       sessions: 4,
@@ -61,6 +63,17 @@ describe('what the swarm reports', () => {
     )
     expect(
       valueOf('processor time of the server over wall time, 4 sessions, spread over 4 tenants'),
+    ).toBeUndefined()
+  })
+
+  it('reports how often a step had a write Worker started or made one give its slot away, only where the storage was read', () => {
+    expect(valueOf('write Workers started a step, 4 sessions, one tenant')).toBe(0.5)
+    expect(valueOf('write Workers that gave their slot away a step, 4 sessions, one tenant')).toBe(
+      0.25,
+    )
+    expect(valueOf('write Workers started a step, 1 sessions, one tenant')).toBeUndefined()
+    expect(
+      valueOf('write Workers that gave their slot away a step, 4 sessions, spread over 4 tenants'),
     ).toBeUndefined()
   })
 

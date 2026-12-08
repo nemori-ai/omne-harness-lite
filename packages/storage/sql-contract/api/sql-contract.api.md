@@ -88,6 +88,7 @@
 - `StorageStatementCount` · `types.d.ts`
 - `StorageSyncCount` · `types.d.ts`
 - `StorageSyncResult` · `types.d.ts`
+- `StorageWriterCount` · `types.d.ts`
 - `TenantDomain` · `types.d.ts`
 - `TenantDomainAccess` · `types.d.ts`
 - `TenantDomainListing` · `types.d.ts`
@@ -889,6 +890,12 @@ export type StorageSyncCount = Readonly<{
     synced: number;
     failed: number;
 }>;
+export type StorageWriterCount = Readonly<{
+    domain: string;
+    opened: number;
+    yielded: number;
+    idled: number;
+}>;
 export type StorageReadings = Readonly<{
     reads: readonly StorageReadCount[];
     commits: readonly StorageCommitCount[];
@@ -896,6 +903,7 @@ export type StorageReadings = Readonly<{
     queries: readonly StorageQueryCount[];
     syncs: readonly StorageSyncCount[];
     statements?: readonly StorageStatementCount[];
+    writers?: readonly StorageWriterCount[];
 }>;
 export type StorageSyncResult = Readonly<{
     kind: 'synced';

@@ -50,7 +50,10 @@ export type Readings = Readonly<{
   queries: readonly Readonly<{ domain: string; answered: number; unknown: number }>[]
   syncs?: readonly Readonly<{ domain: string; synced: number; failed: number }>[]
   statements?: readonly StatementCount[]
+  writers?: readonly Readonly<{ domain: string } & WriterStarts>[]
 }>
+
+export type WriterStarts = Readonly<{ opened: number; yielded: number; idled: number }>
 
 export type StepLine = Readonly<{
   request: number

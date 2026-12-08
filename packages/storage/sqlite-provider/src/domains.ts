@@ -1,7 +1,12 @@
 import { mkdir, rm, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { isOwnerDomain } from '@omne-harness/sql-contract'
-import type { CloseLeasePort, SqlMaterialCatalog, StorageScope } from '@omne-harness/sql-contract'
+import type {
+  CloseLeasePort,
+  SqlMaterialCatalog,
+  StorageScope,
+  StorageWriterCount,
+} from '@omne-harness/sql-contract'
 import { claimWriter, releaseWriter } from './claims.ts'
 import { domainFileOf } from './domain-file.ts'
 import type { ReportLatch } from './close.ts'
@@ -41,6 +46,8 @@ export const WRITE_SET_LOST = 'write_set_lost'
 type WriteSetState = { open: boolean; flight: Promise<string | null> | null }
 
 const setAtRest = (writeSet: WriteSetState): boolean => !writeSet.open && writeSet.flight === null
+
+type Left = 'yielded' | 'idled'
 
 type LiveWorker = {
   readonly domain: string
@@ -137,6 +144,7 @@ export class Domains {
   private readonly verified = new Map<string, VerifiedDomain>()
   private readonly resting = new Map<string, NodeJS.Timeout>()
   private readonly opened = new Map<string, number>()
+  private readonly left = new Map<string, Record<Left, number>>()
 
   constructor(
     config: SqliteStorageConfig,
@@ -200,7 +208,7 @@ export class Domains {
       if (entry?.state !== 'ready' || this.holds.has(domain)) return
       if (!setAtRest(entry.writeSet) || entry.wal.state !== 'normal')
         return this.restUntilIdle(domain)
-      void this.release(domain)
+      void this.release(domain, 'idled')
     }, idleMs)
     timer.unref()
     this.resting.set(domain, timer)
@@ -222,7 +230,23 @@ export class Domains {
     return idle.sort((left, right) => heldAt(left) - heldAt(right))
   }
 
-  private leave({ domain, client }: ReadyDomain): Promise<void> {
+  writerCounts(): StorageWriterCount[] {
+    return [...this.opened]
+      .sort(([left], [right]) => (left < right ? -1 : 1))
+      .map(([domain, opened]) => ({
+        domain,
+        opened,
+        yielded: this.left.get(domain)?.yielded ?? 0,
+        idled: this.left.get(domain)?.idled ?? 0,
+      }))
+  }
+
+  private leave({ domain, client }: ReadyDomain, why?: Left): Promise<void> {
+    if (why !== undefined) {
+      const counted = this.left.get(domain) ?? { yielded: 0, idled: 0 }
+      counted[why] += 1
+      this.left.set(domain, counted)
+    }
     this.entries.delete(domain)
     this.lastHeld.delete(domain)
     const gone = client.close().then(() => {
@@ -237,19 +261,19 @@ export class Domains {
     if (leaving.done !== true) return leaving.value
     const idle = this.idleOldestFirst(except)
     const atRest = idle.find(entry => setAtRest(entry.writeSet))
-    if (atRest !== undefined) return this.leave(atRest)
+    if (atRest !== undefined) return this.leave(atRest, 'yielded')
     const [oldest] = idle
     return oldest === undefined ? null : this.settleWriteSet(oldest.domain).then(() => undefined)
   }
 
-  async release(domain: string): Promise<boolean> {
+  async release(domain: string, why?: Left): Promise<boolean> {
     await this.departing.get(domain)
     const entry = this.entries.get(domain)
     if (entry === undefined) return true
     if (entry.state !== 'ready' || this.holds.has(domain) || entry.wal.state !== 'normal')
       return false
     if (!setAtRest(entry.writeSet)) return false
-    await this.leave(entry)
+    await this.leave(entry, why)
     return true
   }
 

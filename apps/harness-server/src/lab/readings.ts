@@ -154,6 +154,9 @@ export function everyStorage(told: readonly unknown[]): StorageLine {
       queries: parts.flatMap(part => part.queries),
       syncs: parts.flatMap(part => part.syncs),
       ...(parts.some(part => part.statements !== undefined) ? { statements } : {}),
+      ...(parts.some(part => part.writers !== undefined)
+        ? { writers: parts.flatMap(part => part.writers ?? []) }
+        : {}),
     },
   }
 }

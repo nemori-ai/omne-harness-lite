@@ -215,11 +215,12 @@ describe('the readings a provider keeps of its own reads, commits and queries', 
     expect(queries.map(item => item.domain)).toEqual([''])
   })
 
-  it('starts with nothing counted but the sync of the registration', async () => {
+  it('starts with nothing counted but the sync of the registration and the Worker it started', async () => {
     const { control } = await readyProvider(workspace, built)
     expect(control.readings()).toEqual({
       ...NONE,
       syncs: [{ domain: DOMAIN, synced: 1, failed: 0 }],
+      writers: [{ domain: DOMAIN, opened: 1, yielded: 0, idled: 0 }],
     })
   })
 
