@@ -56,15 +56,30 @@ const drawn = notes.map((note, index) => {
   const file = join(dir, `note-${String(index)}.txt`)
   writeFileSync(file, note.text)
   const box = 'box=1:boxcolor=0x141414@0.78:boxborderw=10:fontcolor=white:fontsize=20'
-  return `,drawtext=fontfile='${FONT}':textfile='${file}':${box}:x=(w-tw)/2:y=h-th-120:enable='between(t,${String(note.from)},${String(note.to)})'`
+  const when = `enable='between(t,${String(note.from)},${String(note.to)})'`
+  // `over`: the note takes the place of the caption the page drew at the top, which it covers.
+  if (note.over === true)
+    return `,drawbox=x=(iw-560)/2:y=4:w=560:h=50:color=0xf6f3ec@1:t=fill:${when},drawtext=fontfile='${FONT}':textfile='${file}':${box}:x=(w-tw)/2:y=18:${when}`
+  return `,drawtext=fontfile='${FONT}':textfile='${file}':${box}:x=(w-tw)/2:y=h-th-120:${when}`
 })
+// overlays.json: pictures laid over the frames for a span of film time, `{ file, from, to, x, y, height }`.
+const overlays = existsSync(join(dir, 'overlays.json'))
+  ? JSON.parse(readFileSync(join(dir, 'overlays.json'), 'utf8'))
+  : []
+const laid = overlays.map(
+  (each, index) =>
+    `[${String(index + 2)}:v]scale=-2:${String(each.height)}[o${String(index)}];[b${String(index)}][o${String(index)}]overlay=x=${String(each.x)}:y=${String(each.y)}:enable='between(t,${String(each.from)},${String(each.to)})'[b${String(index + 1)}]`,
+)
 const graph = [
-  `[0:v]scale=trunc(iw/2)*2:trunc(ih/2)*2${drawn.join('')},format=yuv420p[v]`,
+  `[0:v]fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2[b0]`,
+  ...laid,
+  `[b${String(overlays.length)}]null${drawn.join('')},format=yuv420p[v]`,
   ...parts,
   `${spans.map((_, i) => `[a${String(i)}]`).join('')}concat=n=${String(spans.length)}:v=0:a=1[a]`,
 ].join(';')
 const argv = ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0']
 argv.push('-i', join(dir, 'frames.ffconcat'), '-i', join(dir, 'audio.webm'))
+for (const each of overlays) argv.push('-i', each.file)
 argv.push('-filter_complex', graph, '-map', '[v]', '-map', '[a]', '-r', '30')
 argv.push(
   '-c:v',
