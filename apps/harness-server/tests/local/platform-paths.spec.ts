@@ -1,9 +1,23 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
-import { controlPath } from '../../src/control-path.ts'
+import {
+  controlPath,
+  prepareSocketDirectory,
+  releaseSocketDirectory,
+  socketDirectory,
+} from '../../src/control-path.ts'
 import { PathRefused, rolePaths } from '../../src/local/platform-paths.ts'
 import { serveInputs } from '../../src/local/serve-command.ts'
 
@@ -239,6 +253,68 @@ describe('serve takes a state root whose own path is too long for a socket', () 
       expect(held.isDirectory()).toBe(true)
       expect(held.mode & 0o777).toBe(0o700)
       rmSync(dirname(socket), { recursive: true, force: true })
+    },
+  )
+
+  it.skipIf(process.platform === 'win32')(
+    'makes the short directory private, takes it away once it is empty, and leaves one that still holds a socket',
+    () => {
+      root = realpathSync(mkdtempSync(join(tmpdir(), 'bw-paths-')))
+      const deep = join(root, 'y'.repeat(120))
+      const short = socketDirectory(deep)
+      try {
+        expect(short).not.toBe(deep)
+        expect(existsSync(short)).toBe(false)
+        prepareSocketDirectory(deep)
+        expect(statSync(short).mode & 0o777).toBe(0o700)
+        prepareSocketDirectory(deep)
+        writeFileSync(join(short, 'worker-1.sock'), '')
+        releaseSocketDirectory(deep)
+        expect(existsSync(short)).toBe(true)
+        rmSync(join(short, 'worker-1.sock'))
+        releaseSocketDirectory(deep)
+        expect(existsSync(short)).toBe(false)
+        expect(() => releaseSocketDirectory(deep)).not.toThrow()
+      } finally {
+        rmSync(short, { recursive: true, force: true })
+      }
+    },
+  )
+
+  it.skipIf(process.platform === 'win32')(
+    'refuses a short directory others can enter, and a file in its place',
+    () => {
+      root = realpathSync(mkdtempSync(join(tmpdir(), 'bw-paths-')))
+      const deep = join(root, 'z'.repeat(120))
+      const short = socketDirectory(deep)
+      try {
+        mkdirSync(short, { recursive: true, mode: 0o700 })
+        for (const open of [0o750, 0o705, 0o701]) {
+          chmodSync(short, open)
+          expect(() => prepareSocketDirectory(deep), open.toString(8)).toThrow(
+            `${short} is not a private directory of this user`,
+          )
+        }
+        chmodSync(short, 0o700)
+        expect(() => prepareSocketDirectory(deep)).not.toThrow()
+      } finally {
+        rmSync(short, { recursive: true, force: true })
+      }
+    },
+  )
+
+  it.skipIf(process.platform === 'win32')(
+    'leaves a state directory that holds its own sockets as it is: not made private, not taken away',
+    () => {
+      root = realpathSync(mkdtempSync(join(tmpdir(), 'bw-paths-')))
+      const own = join(root, 's')
+      mkdirSync(own, { mode: 0o755 })
+      chmodSync(own, 0o755)
+      expect(socketDirectory(own)).toBe(own)
+      expect(() => prepareSocketDirectory(own)).not.toThrow()
+      expect(statSync(own).mode & 0o777).toBe(0o755)
+      releaseSocketDirectory(own)
+      expect(existsSync(own)).toBe(true)
     },
   )
 })
