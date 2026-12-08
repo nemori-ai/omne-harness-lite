@@ -24,7 +24,7 @@ import {
   type ParameterAdoption,
   type ReplayDeclaration,
 } from './profile.ts'
-import type { GenerationParameter } from './generation-call.ts'
+import { generationMediaOf, type GenerationParameter } from './generation-call.ts'
 import type { ModelInputRejection } from './judge-request.ts'
 import { rejected } from './input-tree.ts'
 import { isJudgedMessage } from './judged-messages.ts'
@@ -552,9 +552,11 @@ function generationParameter(value: unknown, field: string): Checked<GenerationP
   if ('failure' in record) return record
   const { name, value: given } = record.ok
   if (!isGenerationName(name)) return rejected(`${field}/name`, 'value')
-  return typeof given === 'boolean' || typeof given === 'string'
-    ? succeed({ name, value: given })
-    : rejected(`${field}/value`, 'type')
+  if (typeof given === 'boolean' || typeof given === 'string')
+    return succeed({ name, value: given })
+  if (!Array.isArray(given)) return rejected(`${field}/value`, 'type')
+  const media = generationMediaOf(given)
+  return media === null ? rejected(`${field}/value`, 'value') : succeed({ name, value: media })
 }
 
 /** A generation request: its parameters sorted by name, each once, and an instant it must end by. */

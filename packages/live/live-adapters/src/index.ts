@@ -12,3 +12,11 @@ export {
   type LegSessionPorts,
 } from './session-input.ts'
 export { NO_LIVE_MODEL } from '@omne-harness/live-contract'
+export {
+  createIntakeSessionPort,
+  LIVE_INTAKE,
+  LIVE_INTAKE_NOTE,
+  liveIntakeSources,
+  stoppedText,
+  type IntakeSessionPorts,
+} from './intake-input.ts'

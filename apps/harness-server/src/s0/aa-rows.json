@@ -637,7 +637,8 @@
     {
       "row": "live",
       "names": [
-        "principalIssuer"
+        "principalIssuer",
+        "livePrincipal"
       ]
     },
     {

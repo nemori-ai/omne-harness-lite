@@ -34,7 +34,9 @@ import {
   type PiResponseDecoder,
 } from './family.ts'
 import {
+  gatherGenerationMedia,
   gatherMedia,
+  generationInputs,
   imagePlaces,
   mediaPlaces,
   readOne,
@@ -227,15 +229,16 @@ export function sendOf(
       if (!isBindingOf(binding, 'generation')) return unsupported('request.kind')
       const { maxProductBytes, json } = limits
       if (maxProductBytes === undefined) return unsupported('limits.generation')
+      const inputs = generationInputs(binding, request.parameters)
       return {
         ok: {
           adoption: binding.adoption,
           endpoint: binding.endpoint,
           representation: GENERATION_REPRESENTATION,
           replayFormat: null,
-          references: [],
+          references: inputs.map(input => input.reference),
           images: [],
-          media: async () => ({ ok: [] }),
+          media: (read, signal) => gatherGenerationMedia(inputs, read, signal),
           readImage: async () => ({ failure: NOT_IN_REQUEST }),
           ...generationCodec(binding, request.parameters, { maxProductBytes, json }),
           release: binding.release,

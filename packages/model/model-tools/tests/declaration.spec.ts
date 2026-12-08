@@ -118,6 +118,36 @@ describe('the Models declaration', () => {
     })
   })
 
+  it('takes a content reference, or a list of them, as the value of a generate parameter', () => {
+    const codec = modelsParameterCodec('generate')
+    const parse = (parameters: unknown) => {
+      const text = JSON.stringify({ model: 'lab/edit', parameters })
+      return codec.parse({ original: text, effective: text, complete: true })
+    }
+    const image = {
+      storage: 'media',
+      key: 'objects/aa/bike.png',
+      mediaType: 'image/png',
+      bytes: '1523492',
+      digest: `sha256:${'a'.repeat(64)}`,
+    }
+    expect(parse({ prompt: 'paint it', images: [image, image] })).toMatchObject({
+      ok: { command: 'generate', params: { parameters: { images: [image, image] } } },
+    })
+    expect(parse({ prompt: 'move', firstFrame: image })).toMatchObject({
+      ok: { params: { parameters: { firstFrame: image } } },
+    })
+    expect(parse({ prompt: 'x', images: [] })).toMatchObject({ failure: { kind: 'invalid' } })
+    expect(parse({ prompt: 'x', images: Array.from({ length: 17 }, () => image) })).toMatchObject({
+      failure: { kind: 'invalid' },
+    })
+    expect(
+      parse({ prompt: 'x', images: { ...image, url: 'https://example.com/x.png' } }),
+    ).toMatchObject({
+      failure: { kind: 'invalid' },
+    })
+  })
+
   it('reads one modality written alone as a list of one, and still refuses one it does not know', () => {
     const codec = modelsParameterCodec('search')
     const parse = (params: unknown) => {
