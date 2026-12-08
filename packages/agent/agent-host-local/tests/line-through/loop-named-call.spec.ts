@@ -17,6 +17,7 @@ import {
   agentModelSelectionKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { testEvidence, testModelRequest } from '@omne-harness/agent/testing'
+import type { ModelFault } from '@omne-harness/model-contract'
 import { succeed } from '@omne-harness/operation-result'
 import { replyText, type W2Options, type W2World } from './w2-world.ts'
 import { appendedTo, openLoop } from './loop-world.ts'
@@ -88,7 +89,8 @@ function port(over: Partial<LoopNamedCalls<unknown>> = {}) {
   return { calls, seen }
 }
 
-type Given = Pick<W2Options, 'namedCalls' | 'toolRequests' | 'enabledExtensions'>
+type Given = Pick<W2Options, 'namedCalls' | 'toolRequests' | 'enabledExtensions'> &
+  Partial<Pick<W2Options, 'model'>>
 type Prepare = (w: W2World) => void
 async function ran(graph: LoopData, given: Given, name: string, prepare: Prepare = () => {}) {
   const admitted: unknown[] = []
@@ -194,6 +196,28 @@ describe('a node that calls a model by its name (C207)', () => {
     ])
     expect(admitted).toEqual([])
     expect(history).toContain('failed: no chat model is named m-1.')
+  })
+
+  it('leaves by failed with what the port read when the call it sent ended failed upstream, as a job whose output never came does', async () => {
+    const fault: ModelFault = {
+      cause: 'output-unavailable',
+      diagnostic: 'job-failed',
+      upstreamStatus: null,
+    }
+    const text = 'the call to m-1 failed: output-unavailable: job-failed'
+    const read: unknown[] = []
+    const { calls } = port({
+      read(input) {
+        read.push(input.termination)
+        return { ok: false, failed: true, text }
+      },
+    })
+    const given: Given = { namedCalls: calls, model: () => ({ parts: [], reason: 'stop', fault }) }
+    const { w, ofCall, history } = await ran(chatting, given, 'failed-upstream')
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(ofCall).toMatchObject([{ kind: 'asked' }, { kind: 'issued' }, { kind: 'fed' }])
+    expect(read).toEqual([{ kind: 'failed', fault }])
+    expect(history).toContain(`failed: ${text}`)
   })
 
   it('is blocked when a before_action member rewrote the action it is judged as: a loop sends what it wrote, so nothing is formed and nothing is issued', async () => {
