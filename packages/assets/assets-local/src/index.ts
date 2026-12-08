@@ -14,6 +14,7 @@ export type {
   PackagePublishResult,
   PackageRecovery,
   PackageStep,
+  RecoveryScope,
   PublishedPackages,
 } from './packages.ts'
 export { publishedAssetRef } from './packages.ts'

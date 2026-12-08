@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createHistoryFollower, followTenant } from '../src/index.ts'
+import { createHistoryFollower, followTenant, type HistoryIndex } from '../src/index.ts'
 import { literals, queryOf } from './support.ts'
 import { S1, S2, S3, TENANT, keysOf, said, world } from './search-support.ts'
 
@@ -189,13 +189,16 @@ describe('reading ahead while appending', () => {
 })
 
 describe('the follower of a process (SH-2, SH-4)', () => {
-  function following(over: { intervalMs?: number; settleMs?: number; maxSteps?: number } = {}) {
+  type Writer = NonNullable<HistoryIndex['writer']>
+  function following(
+    over: { intervalMs?: number; settleMs?: number; maxSteps?: number; writer?: Writer } = {},
+  ) {
     const { w } = logged()
     const reports: string[] = []
     const compacted: number[] = []
     w.index.compact = async (_tenant, pages) => void compacted.push(pages)
     const follower = createHistoryFollower({
-      index: w.index,
+      index: over.writer === undefined ? w.index : Object.assign(w.index, { writer: over.writer }),
       log: w.log.reader,
       limits: { pageBytes: 1, maxSteps: over.maxSteps ?? 2 },
       intervalMs: over.intervalMs ?? 60_000,
@@ -226,6 +229,37 @@ describe('the follower of a process (SH-2, SH-4)', () => {
     expect(w.log.reads.sessions).toBeGreaterThan(settled.lists)
     expect(w.index.coverOf(1, S1).through).toBe('4')
     expect(reports).toEqual([])
+    follower.stop()
+  })
+
+  it('where another process writes the index of the tenant a wake-up reads and writes nothing; it follows once the index is its own to write', async () => {
+    let here = false
+    const asked: unknown[] = []
+    const { w, follower, reports, compacted } = following({
+      maxSteps: 100,
+      writer: {
+        here: async tenant => {
+          asked.push(tenant)
+          return here
+        },
+        gained: () => () => {},
+      },
+    })
+    const read = () => ({
+      stamps: w.log.reads.stamps,
+      lists: w.log.reads.sessions,
+      covers: w.index.reads.listed,
+    })
+    const before = read()
+    follower.poke(TENANT)
+    await follower.idle()
+    expect([read(), compacted, asked]).toEqual([before, [], [TENANT]])
+
+    here = true
+    follower.poke(TENANT)
+    await follower.idle()
+    expect(w.index.coverOf(1, S1).through).toBe('3')
+    expect([compacted, reports]).toEqual([[7], []])
     follower.stop()
   })
 

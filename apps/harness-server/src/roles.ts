@@ -36,8 +36,8 @@ function seamed(row: PluginRow, seams: Seams): PluginRow {
     const directoryService = { socket: seams.storageSocket }
     return { ...row, config: { ...given, directoryService, ...ownSlot(given, slot) } }
   }
-  if (row.id === 'session-access' && slot !== undefined && slot > 0)
-    return { ...row, config: withSlotJournal(row.config, slot) }
+  const own = slot !== undefined && slot > 0 ? OWN_PLACES[String(row.id)] : undefined
+  if (own !== undefined) return { ...row, config: own(row.config, slot ?? 0) }
   if (row.plugin !== 'serverEntryRow') return row
   const owner = slot === undefined ? {} : { unitOwner: seams.holder }
   return { ...row, config: { ...given, listenPath: seams.workerSocket, ...owner } }
@@ -87,4 +87,24 @@ function withSlotJournal(config: TreeRow['config'], slot: number): TreeRow['conf
   const dot = file.lastIndexOf('.')
   const named = `${file.slice(0, dot)}-${String(slot + 1)}${file.slice(dot)}`
   return { ...given, requestJournalFile: named } as TreeRow['config']
+}
+
+function withSlotLedgers(config: TreeRow['config'], slot: number): TreeRow['config'] {
+  const given = config as Record<string, unknown> | null
+  const commands = given?.['commands'] as Record<string, unknown> | undefined
+  const directory = commands?.['stateDirectory']
+  if (typeof directory !== 'string') return config
+  const named = { ...commands, stateDirectory: `${directory}-${String(slot + 1)}` }
+  return { ...given, commands: named } as TreeRow['config']
+}
+
+const withStagingArea = (config: TreeRow['config'], slot: number): TreeRow['config'] =>
+  ({ ...(config as object | null), stagingArea: String(slot + 1) }) as TreeRow['config']
+
+const OWN_PLACES: Readonly<
+  Record<string, (config: TreeRow['config'], slot: number) => TreeRow['config']>
+> = {
+  'session-access': withSlotJournal,
+  'tenant-assets': withStagingArea,
+  'loop-extension': withSlotLedgers,
 }

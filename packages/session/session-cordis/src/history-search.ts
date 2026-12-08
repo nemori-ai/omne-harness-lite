@@ -60,7 +60,11 @@ export function createSessionSearchPlugin(config: SessionSearchConfig): Plugin.O
         report: diagnoser(ctx, 'session-search'),
       })
       ctx.on('session-cordis-contract/committed', (tenant: TenantId) => follower.nudge(tenant))
-      ctx.effect(() => () => follower.stop())
+      const ungained = index.writer?.gained(tenant => follower.poke(tenant))
+      ctx.effect(() => () => {
+        ungained?.()
+        follower.stop()
+      })
       const search = createHistorySearch<unknown>({
         access: ctx[sessionAccessCheckKey],
         index,

@@ -197,6 +197,34 @@ describe('the rows one process of a role assembles', () => {
     })
   })
 
+  test('a later worker keeps what one process writes alone in places of its own: a staging area of the packages and the ledgers of commands', () => {
+    const shared = (): PluginRow[] =>
+      [
+        {
+          id: 'tenant-assets',
+          plugin: 'tenantAssetsRow',
+          config: { packageRoot: '/state/assets' },
+        },
+        {
+          id: 'loop-extension',
+          plugin: 'loopExtensionRow',
+          config: { commands: { stateDirectory: '/state/calls', workspace: '/work' } },
+        },
+        { id: 'loop-extension-bare', plugin: 'otherRow', config: {} },
+      ] as unknown as PluginRow[]
+    expect(rowsOfRole('worker', shared(), '/state', 0)).toEqual(shared())
+    expect(rowsOfRole('worker', shared(), '/state', undefined)).toEqual(shared())
+    const made = byId(rowsOfRole('worker', shared(), '/state', 2))
+    expect(made.get('tenant-assets')?.config).toEqual({
+      packageRoot: '/state/assets',
+      stagingArea: '3',
+    })
+    expect(made.get('loop-extension')?.config).toEqual({
+      commands: { stateDirectory: '/state/calls-3', workspace: '/work' },
+    })
+    expect(made.get('loop-extension-bare')).toEqual(shared()[2])
+  })
+
   test('names the slot after local when the row names none, and leaves a journal it was not given alone', () => {
     const bare = tree().map(row =>
       row.id === 'session-storage' || row.id === 'session-access' ? { ...row, config: {} } : row,

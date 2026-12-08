@@ -532,6 +532,7 @@ describe('the lab assembly under the daemon profile', () => {
         'dispatch',
         'drb-outbox',
         'goal',
+        'history-index',
         'mcp-events',
         'media-sweep',
         'notification',

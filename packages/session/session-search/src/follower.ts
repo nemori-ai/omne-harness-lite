@@ -148,6 +148,7 @@ export function createHistoryFollower(options: FollowerOptions): HistoryFollower
 
   async function pass(entry: Followed): Promise<Outcome<FollowPass, string> | 'still'> {
     const { tenant, settled } = entry
+    if ((await options.index.writer?.here(tenant)) === false) return 'still'
     const heads = await options.log.stamp(tenant)
     if (settled !== null && 'ok' in heads && sameStamp(settled.heads, heads.ok))
       if ((await readyAt(tenant)) === settled.generation) return 'still'

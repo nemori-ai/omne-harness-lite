@@ -31,6 +31,7 @@ import { releaseOf } from '../../entry/tool-release.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { heldTenants } from '../work-unit/held-tenants.ts'
 import { tenantJobsKey, type TenantJobsService } from '../work-unit/tenant-jobs.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { publishActing } from './acting.ts'
 import { createAssetChangeFeed } from './changes.ts'
 import { heldOnRegistry } from './held.ts'
@@ -43,6 +44,11 @@ const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 
 export const tenantAssetsRowConfig = z.strictObject({
   packageRoot: z.string().min(1),
+  /** The name of this process among the workers that publish into the root; the first has none. */
+  stagingArea: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .optional(),
   uploads: z
     .strictObject({
       idleSeconds: positive.default(3600),
@@ -111,6 +117,9 @@ export const tenantAssetsRow = defineRow({
       storage: ctx.storage,
       materials: await productionStorageCatalog(async () => release),
       packageRoot: config.packageRoot,
+      ...(config.stagingArea === undefined ? {} : { stagingArea: config.stagingArea }),
+      owns: (tenant: string) =>
+        (ctx.get(tenantUnitsKey) as TenantUnits | undefined)?.owns(tenant) ?? Promise.resolve(true),
       categories,
       uploads: { idleMs, maxOpen: config.uploads.maxOpen, partBytes: config.uploads.partBytes },
       changed: changes.changed,

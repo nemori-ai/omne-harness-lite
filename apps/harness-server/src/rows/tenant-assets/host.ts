@@ -1,6 +1,11 @@
 import { join } from 'node:path'
 import { contractsFor, type CategoryView, type HeldPort } from '@omne-harness/assets'
-import { createAssetsLocal, type AssetsLocal, type UploadPolicy } from '@omne-harness/assets-local'
+import {
+  createAssetsLocal,
+  type AssetsLocal,
+  type RecoveryScope,
+  type UploadPolicy,
+} from '@omne-harness/assets-local'
 import type { DomainRef, SqlMaterialCatalog, TenantDomainLookup } from '@omne-harness/sql-contract'
 import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { governanceStorageCombinations } from '../governance/storage-combinations.ts'
@@ -11,6 +16,8 @@ export type TenantAssetsStore = Readonly<{
   storage: Storage
   materials: SqlMaterialCatalog
   packageRoot: string
+  stagingArea?: string
+  owns?: (tenant: string) => Promise<boolean>
   categories: Pick<CategoryView, 'lookup'>
   uploads?: UploadPolicy
   changed?: (tenant: string) => void
@@ -20,6 +27,14 @@ export type TenantAssetsStore = Readonly<{
 
 export function domainRoot(packageRoot: string, domain: DomainRef): string {
   return join(packageRoot, Buffer.from(domain.transactionDomain, 'utf8').toString('hex'))
+}
+
+export async function scanOf(
+  owns: TenantAssetsStore['owns'],
+  tenant: string | undefined,
+): Promise<RecoveryScope> {
+  if (owns === undefined || tenant === undefined) return 'whole'
+  return (await owns(tenant).catch(() => false)) ? 'whole' : 'own'
 }
 
 export async function openTenantAssets(
@@ -37,6 +52,7 @@ export async function openTenantAssets(
     storage: store.storage,
     categories: contractsFor(store.categories, tenant ?? null),
     packageRoot: domainRoot(store.packageRoot, domain),
+    ...(store.stagingArea === undefined ? {} : { stagingArea: store.stagingArea }),
     packageDurability: localDurableFiles,
     ...(store.uploads === undefined ? {} : { uploads: store.uploads }),
     ...(changed === undefined || tenant === undefined
@@ -45,7 +61,7 @@ export async function openTenantAssets(
     ...(heldOf === undefined || tenant === undefined ? {} : { held: heldOf(tenant) }),
   })
   try {
-    await assets.packages.recover()
+    await assets.packages.recover(await scanOf(store.owns, tenant))
     await assets.syncHeld()
   } catch (error) {
     await assets.close()

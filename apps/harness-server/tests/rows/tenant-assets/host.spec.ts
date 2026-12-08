@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AssetsLocal } from '@omne-harness/assets-local'
 import type { DomainRef, TenantDomainLookup } from '@omne-harness/sql-contract'
-import { TenantAssetsHost } from '../../../src/rows/tenant-assets/host.ts'
+import { TenantAssetsHost, scanOf } from '../../../src/rows/tenant-assets/host.ts'
 
 function fake(tenant: string) {
   let closed = 0
@@ -255,5 +255,24 @@ describe('the tenant assets host: a write registers the tenant, a read does not'
     })
     expect(await host.openForWriting('alpha')).toBeUndefined()
     expect(asked).toEqual([])
+  })
+})
+
+describe('which recovery scan a process runs as it opens the assets of a tenant', () => {
+  it('the whole one where the tenant’s work is this process’s, or nothing says whose it is', async () => {
+    expect(await scanOf(async () => true, 'alpha')).toBe('whole')
+    expect(await scanOf(undefined, 'alpha')).toBe('whole')
+    expect(await scanOf(async () => false, undefined)).toBe('whole')
+  })
+
+  it('only its own staging area where another process does the tenant’s work, or the tenant unit cannot be asked', async () => {
+    const asked: string[] = []
+    const elsewhere = async (tenant: string) => {
+      asked.push(tenant)
+      return false
+    }
+    expect(await scanOf(elsewhere, 'alpha')).toBe('own')
+    expect(asked).toEqual(['alpha'])
+    expect(await scanOf(() => Promise.reject(new Error('away')), 'alpha')).toBe('own')
   })
 })
