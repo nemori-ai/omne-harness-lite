@@ -192,6 +192,17 @@ describe('what the source gives, for each state of an endpoint', () => {
     expect(entry?.definition.kind === 'commands' && entry.definition.commands).toHaveLength(1)
   })
 
+  it.each(['credential-rejected', 'authorization-required', 'credential-unavailable'] as const)(
+    'acquired, last lost for its sign-in (%s): still available, so a call can ask a person to connect it or go out with a new grant',
+    async unavailable => {
+      const w = world()
+      w.adopt(home, 'docs')
+      w.offers('docs', [action('search', { unavailable })])
+      const [entry] = (await listing(w, alice)).entries
+      expect(entry?.availability).toEqual({ kind: 'available' })
+    },
+  )
+
   it('acquired and usable: one available entry, of the capability of the endpoint', async () => {
     const w = world()
     w.adopt(home, 'docs')

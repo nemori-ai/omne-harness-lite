@@ -221,3 +221,23 @@ it('a parent that is still there but cannot be read for a moment does not let th
   expect(f.sighted()).toBe(false)
   expect(await f.source.guard.verify(asked)).toEqual({ kind: 'trusted' })
 })
+
+it('a slot whose parent records were deleted is still found by the binding stored when it was forwarded, for the same subject only', async () => {
+  const f = await forwardingFixture()
+  const issued = await f.source.forwarding.resolve({
+    ...f.parent,
+    intent: f.intent,
+    target: f.target,
+  })
+  if (issued.kind !== 'bound') throw new Error('expected bound')
+  f.deleteParent()
+  expect(
+    ok(await f.source.forwarding.lookup({ ...f.parent, reference: f.reference })),
+  ).toMatchObject({
+    kind: 'bound',
+    binding: { call: issued.call, admission: issued.admission },
+  })
+  expect(
+    await f.source.forwarding.lookup({ ...f.parent, principal: 'mallory', reference: f.reference }),
+  ).toMatchObject({ failure: { kind: 'denied' } })
+})

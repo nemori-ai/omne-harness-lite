@@ -265,6 +265,28 @@ async function standsAlone<P>(
   return read.kind === 'complete' && !read.records.some(row => row.kind === 'call')
 }
 
+type Lookup<P> = ToolForwardSource<P>['lookup']
+
+function standingLookup<P>(
+  input: LocalInvocationSourceInput<P>,
+  lookup: Lookup<P>,
+  storedOf: (access: Access<P>, consumer: ConsumerRef) => ReturnType<typeof readIssued>,
+): Lookup<P> {
+  return async access => {
+    const found = await lookup(access)
+    if ('ok' in found || found.failure.kind !== 'denied') return found
+    const ref = resolveToolInvocationRef(access.reference, access.tenant)
+    if ('failure' in ref) return found
+    const alone = await storedOf(access, forwardingConsumer(ref.ok.call))
+    const stored = 'ok' in alone ? alone.ok.stored : null
+    return stored !== null &&
+      stored.origin.admission === ref.ok.admission &&
+      (await standsAlone(input, access, stored))
+      ? succeed({ kind: 'bound' as const, binding: issuedBinding(stored) })
+      : found
+  }
+}
+
 type Recover<P> = (
   access: Access<P> & Pick<ToolForwardBinding, 'call' | 'admission' | 'request'>,
 ) => Reply<{ principal: PrincipalJson }>
@@ -528,15 +550,21 @@ export function nextSourceRevision(revision: string) {
 // pending keeps it for a later read. The marks live in this process: after a restart nothing is released.
 export function createInvocationForwarding<P>(
   ...args: Parameters<typeof forwardingOf<P>>
-): ReturnType<typeof forwardingOf<P>> {
+): ReturnType<typeof forwardingOf<P>> &
+  Readonly<{ standing: (access: Access<P>, stored: StoredForward) => Promise<boolean> }> {
   const forwards = forwardingOf(...args)
   const presented = new Set<string>()
   const keyOf = (parent: Readonly<{ tenant: unknown; call: ToolCallId }>) =>
     JSON.stringify([parent.tenant, parent.call])
   return {
     ...forwards,
+    standing: (access, stored) => standsAlone(args[0], access, stored),
     recoverBinding: standingAlone(args[0], forwards.recoverBinding, forwards.storedOf),
-    source: { ...forwards.source, presented: parent => void presented.add(keyOf(parent)) },
+    source: {
+      ...forwards.source,
+      lookup: standingLookup(args[0], forwards.source.lookup, forwards.storedOf),
+      presented: parent => void presented.add(keyOf(parent)),
+    },
     async releaseReceivedCopies(given) {
       if (!presented.has(keyOf(given))) return 'released'
       const released = await forwards.releaseReceivedCopies(given)

@@ -134,7 +134,10 @@ export function presentExecution(answer: ToolsExecuteAnswer): ToolResult<ToolMes
               after: null,
             },
           },
-          note: 'This is not target completion. Ending observation does not stop the target.',
+          note:
+            answer.reason === 'suspended'
+              ? "This is not target completion. The target waits at a checkpoint, often for the person's answer on a card in 待你决定. Tell the person, and read it again when they come back."
+              : 'This is not target completion. Ending observation does not stop the target.',
         }),
       )
   }

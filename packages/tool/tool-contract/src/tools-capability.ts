@@ -23,7 +23,7 @@ export type ToolsExecuteAnswer =
       kind: 'pending'
       reference: ToolInvocationRef
       parent: ToolInvocationRef
-      reason: 'waiting' | 'background' | 'commit-unknown'
+      reason: 'waiting' | 'suspended' | 'background' | 'commit-unknown'
     }>
   | Readonly<{ kind: 'association-unknown'; parent: ToolInvocationRef }>
   | Readonly<{ kind: 'rejected'; failure: ToolDefiniteFailure }>

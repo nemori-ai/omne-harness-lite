@@ -57,8 +57,12 @@ const unavailable = (dependency: string) => ({
   dependency,
   diagnostic: 'The Tools capability or its current provider is unavailable.',
 })
+export const SUSPENDED_NOTE =
+  "The target waits at a checkpoint, often for the person's answer on a card in 待你决定. Tell the person, and read it again when they come back."
+
 const statusResult = (value: unknown): MessageResult => {
-  const result = createLocalTextResults().text(JSON.stringify(value))
+  const shown = isPendingSuspended(value) ? { ...value, note: SUSPENDED_NOTE } : value
+  const result = createLocalTextResults().text(JSON.stringify(shown))
   if ('failure' in result) throw new Error('Cannot render Tools capability status')
   return result.ok
 }
@@ -124,6 +128,22 @@ function boundedBy<T>(
 }
 
 type PendingAnswer = Extract<ToolsExecuteAnswer, { kind: 'pending' }>
+
+function pendingReasonOf(
+  looked: Readonly<{ kind: string; state?: Readonly<{ phase: string; foreground?: unknown }> }>,
+  reason: PendingAnswer['reason'],
+): PendingAnswer['reason'] {
+  if (looked.kind !== 'found' || looked.state === undefined) return 'commit-unknown'
+  const { foreground } = looked.state as Readonly<{ foreground?: { kind?: unknown } | null }>
+  if (foreground?.kind === 'background') return 'background'
+  return looked.state.phase === 'suspended' ? 'suspended' : reason
+}
+
+function isPendingSuspended(value: unknown): value is Readonly<Record<string, unknown>> {
+  if (typeof value !== 'object' || value === null) return false
+  const { kind, reason } = value as Readonly<Record<string, unknown>>
+  return kind === 'pending' && reason === 'suspended'
+}
 
 // A foreground target still running is looked at again, backing off, until it settles or the attempt ends;
 // at the bound it gets one last look, so a result settled since is not left behind.
@@ -234,12 +254,7 @@ export function createLocalToolForwarding<P>(
           kind: 'pending',
           reference: target,
           parent: recoveryParent,
-          reason:
-            current.ok.kind !== 'found'
-              ? 'commit-unknown'
-              : current.ok.kind === 'found' && current.ok.state.foreground?.kind === 'background'
-                ? 'background'
-                : reason,
+          reason: pendingReasonOf(current.ok, reason),
         }
       }
       const awaitSettled = (first: ToolsExecuteAnswer, attempt: AbortSignal) =>

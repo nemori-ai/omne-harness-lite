@@ -7,6 +7,7 @@ import {
   type EndpointRef,
   type Millis,
   type KnownAction,
+  lostSignIn,
   type OperationFailure,
 } from '@omne-harness/mcp-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -236,7 +237,10 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
       return made.failure === 'no-action'
         ? 'the endpoint offers no action that can be called here'
         : 'the actions of the endpoint do not make a lawful tool'
-    const down = actions.find(action => action.availability.kind === 'unavailable')
+    const down = actions.find(
+      action =>
+        action.availability.kind === 'unavailable' && !lostSignIn(action.availability.reason),
+    )
     return {
       capability: governed?.capability ?? { category: mcpEndpointGates.category, name: ref.name },
       definition: made.ok.definition,
