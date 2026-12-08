@@ -50,7 +50,7 @@ describe('what the model is told of a live call, one reminder for each frame and
       {
         seq: 3,
         at: 't3',
-        event: { t: 'transcript', who: 'model', startMs: 9, endMs: 20, text: 'hello' },
+        event: { t: 'transcript', who: 'model', startMs: 9, endMs: 20, text: 'Hello!' },
       },
       { seq: 4, at: 't4', event: { t: 'delegation', id: 'd-1', offsetMs: 5 } },
       { seq: 5, at: 't5', event: { t: 'asleep', on: true } },
@@ -71,7 +71,7 @@ describe('what the model is told of a live call, one reminder for each frame and
     expect(heard.map(textOf)).toEqual([
       'Live call call-7: the session opened.',
       'Live call call-7: the caller said: hi.',
-      'Live call call-7: the model said: hello.',
+      'Live call call-7: the model said: Hello!',
       'Live call call-7: the model handed over work d-1.',
       'Live call call-7: it fell asleep.',
       'Live call call-7: it woke up.',

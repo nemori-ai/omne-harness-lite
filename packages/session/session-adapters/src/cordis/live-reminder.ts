@@ -33,6 +33,9 @@ function eventText(event: LiveEvent): string {
   }
 }
 
+/** A sentence that already ends in its own mark (a transcript segment does) gets no second full stop. */
+const closed = (text: string): string => (/[.?!。？！…]$/u.test(text) ? text : `${text}.`)
+
 function endText(termination: Termination): string {
   if (termination.kind === 'completed') return 'it ended'
   if (termination.kind === 'interrupted') return 'it was interrupted'
@@ -71,7 +74,7 @@ function heard(
         kind: 'text',
         id: `blk_${id}` as BlockId,
         visibility: VISIBLE,
-        text: `Live call ${producer.call}: ${text}.`,
+        text: `Live call ${producer.call}: ${closed(text)}`,
       },
     ],
   }
