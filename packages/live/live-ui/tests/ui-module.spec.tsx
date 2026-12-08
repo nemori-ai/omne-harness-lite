@@ -199,6 +199,23 @@ describe('while another round runs', () => {
     expect(at.call.calls.map(call => call.operation)).toEqual(['offer'])
   })
 
+  it('offers no stop once the session took the leg: the round that runs then is the call itself', async () => {
+    const at = await mounted()
+    at.round.running = true
+    await press(at)
+    await answer(at, READY)
+    expect(screen.getByText('这一轮结束后接通')).toBeTruthy()
+    await act(async () => {
+      at.call.watches[0]!.frame({ kind: 'changed', view: { leg: 'L1', state: 'taken' } })
+      await flush()
+    })
+    expect([
+      screen.queryByText('这一轮结束后接通'),
+      screen.queryByRole('button', { name: '停下这一轮并通话' }),
+      screen.getByRole('button', { name: '挂断' }).tagName,
+    ]).toEqual([null, null, 'BUTTON'])
+  })
+
   it('says nothing of a round when none runs', async () => {
     const at = await mounted()
     await press(at)
