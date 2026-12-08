@@ -30,6 +30,21 @@ export function callWord(heard: Heard, now: number, muted: boolean): CallWord {
   return heard.metered ? '在听' : '通话中'
 }
 
+/** A level at or above this fills the mark; ordinary speech sits around a third of it. */
+export const FULL_LEVEL = 0.25
+
+/** How far the mark reaches for a level, 0 to 1; the square root keeps quiet speech visible. */
+export function reach(level: number | null): number {
+  if (level === null || !(level > 0)) return 0
+  return Math.min(1, Math.sqrt(level / FULL_LEVEL))
+}
+
+/** Whose voice the mark follows under a word: the agent's while it speaks, the person's while it listens. */
+export function shownLevel(word: CallWord, levels: Levels): number {
+  if (word === '在说') return reach(levels.remote)
+  return word === '在听' ? reach(levels.local) : 0
+}
+
 /** The root mean square of one frame of samples around zero. */
 export function levelOf(samples: ArrayLike<number>): number {
   if (samples.length === 0) return 0

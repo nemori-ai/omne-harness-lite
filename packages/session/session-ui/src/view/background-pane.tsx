@@ -311,34 +311,40 @@ export function HandedWork({
     if (first === undefined) return null
     return (
       <Button
-        variant="link"
+        variant="ghost"
         size="compact"
         className="omne-call-handed"
         aria-controls={frame?.sideId}
         onClick={event => open(event.detail === 0)}
       >
-        后台：{first.title}
-        {going.length > 1 ? ` 等 ${String(going.length)} 件` : ''}
+        <ProcessIcon aria-hidden="true" />
+        <span className="omne-call-handed-title">
+          {first.title}
+          {going.length > 1 ? ` 等 ${String(going.length)} 件` : ''}
+        </span>
       </Button>
     )
   }
-  if (handed.length === 0) return <p className="omne-call-rail-none">还没有交出的事</p>
+  if (handed.length === 0) return null
   return (
-    <ul className="omne-call-rail-list">
-      {handed.map(item => (
-        <li key={item.id} data-status={item.status}>
-          <Button
-            variant="ghost"
-            size="compact"
-            className="omne-call-rail-item"
-            aria-controls={frame?.sideId}
-            onClick={event => open(event.detail === 0)}
-          >
-            <span className="omne-call-rail-title">{item.title}</span>
-            <StateWord state={HANDED_WORD[item.status]} />
-          </Button>
-        </li>
-      ))}
-    </ul>
+    <>
+      <h3 className="omne-call-rail-head">交出的事</h3>
+      <ul className="omne-call-rail-list">
+        {handed.map(item => (
+          <li key={item.id} data-status={item.status}>
+            <Button
+              variant="ghost"
+              size="compact"
+              className="omne-call-rail-item"
+              aria-controls={frame?.sideId}
+              onClick={event => open(event.detail === 0)}
+            >
+              <span className="omne-call-rail-title">{item.title}</span>
+              <StateWord state={HANDED_WORD[item.status]} />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }

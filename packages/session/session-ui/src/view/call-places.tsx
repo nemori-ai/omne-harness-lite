@@ -1,5 +1,5 @@
 import { PART_ATTRIBUTE, type Reader } from '@omne-harness/shell-contract'
-import { Button, FigureSeat } from '@omne-harness/ui-kit'
+import { ConversationIcon, ExpandIcon, FigureSeat, IconButton } from '@omne-harness/ui-kit'
 import {
   useCallback,
   useEffect,
@@ -60,24 +60,17 @@ function useStaged(standing: CallStanding, store: () => Storage) {
   return { staged: standing === 'call' && chosen, choose }
 }
 
-/** Where the keyboard goes as the column changes: to the stage's way back, the bar's 专注, or the composer. */
-function useFocusFollows(staged: boolean, root: HTMLElement | null) {
-  const back = useRef<'bar' | 'composer'>('composer')
+/** Where the keyboard goes as the column changes: onto the stage's way back, and back into the composer. */
+function useFocusFollows(staged: boolean, root: HTMLElement | null): void {
   const was = useRef(staged)
   useEffect(() => {
     if (was.current === staged) return
     was.current = staged
     const target = staged
       ? root?.querySelector<HTMLElement>('[data-call-back]')
-      : back.current === 'bar'
-        ? root?.querySelector<HTMLElement>('[data-call-focus]')
-        : root?.querySelector<HTMLElement>(`[${PART_ATTRIBUTE}="${sessionComposerInput.name}"]`)
+      : root?.querySelector<HTMLElement>(`[${PART_ATTRIBUTE}="${sessionComposerInput.name}"]`)
     target?.focus()
-    back.current = 'composer'
   }, [staged, root])
-  return (to: 'bar' | 'composer') => {
-    back.current = to
-  }
 }
 
 export type NativeCallProps = Readonly<{
@@ -107,7 +100,7 @@ export function NativeCall({
   const standing = useStanding(face, place)
   const { staged, choose } = useStaged(standing, store)
   const [root, setRoot] = useState<HTMLElement | null>(null)
-  const returning = useFocusFollows(staged, root)
+  useFocusFollows(staged, root)
   const findRoot = useCallback((node: HTMLElement | null) => {
     setRoot(node?.closest<HTMLElement>('.omne-session-main') ?? null)
   }, [])
@@ -136,14 +129,7 @@ export function NativeCall({
           waiting={waiting}
           handed={handed(open, 'stage')}
           decisions={decisions}
-          onBack={() => {
-            returning('bar')
-            choose(false)
-          }}
-          onType={() => {
-            returning('composer')
-            choose(false)
-          }}
+          onBack={() => choose(false)}
         />
       ) : null}
     </>
@@ -154,7 +140,7 @@ export function NativeCall({
 function Waiting({ count }: { readonly count: number }) {
   return (
     <span className="omne-call-waiting" role="status">
-      {count > 0 ? `${String(count)} 件事在等你决定` : ''}
+      {count > 0 ? `${String(count)} 件事等你决定` : ''}
     </span>
   )
 }
@@ -189,16 +175,41 @@ function CallBar({
         <Waiting count={waiting} />
       </span>
       <face.Sources {...place} at="bar" />
-      <Button variant="ghost" size="compact" data-call-focus="" onClick={onStage}>
-        专注
-      </Button>
-      <face.Mute {...place} at="bar" />
-      <face.HangUp {...place} at="bar" />
+      <span className="omne-call-bar-actions">
+        <face.Waits {...place} at="bar" />
+        {standing === 'call' ? (
+          <IconButton label="专注" data-call-focus="" onClick={onStage}>
+            <ExpandIcon aria-hidden="true" />
+          </IconButton>
+        ) : null}
+        <face.Mute {...place} at="bar" />
+        <face.HangUp {...place} at="bar" />
+      </span>
     </section>
   )
 }
 
-const speaker = (line: CallSaid): string => (line.who === 'user' ? '你' : 'Agent')
+/** The sentence said last, large: the agent's as its own voice, the person's under a small 你. */
+function Words({ said }: { readonly said: readonly CallSaid[] }) {
+  const now = said.at(-1)
+  const before = said.length > 1 ? said.at(-2) : undefined
+  return (
+    <div className="omne-call-stage-words" aria-live="polite">
+      {now === undefined ? null : (
+        <p className="omne-call-stage-now" data-who={now.who}>
+          {now.who === 'user' ? <span className="omne-call-stage-who">你</span> : null}
+          {now.text}
+        </p>
+      )}
+      {before === undefined ? null : (
+        <p className="omne-call-stage-before">
+          <span className="omne-call-stage-who">{before.who === 'user' ? '你' : 'Agent'}</span>
+          {before.text}
+        </p>
+      )}
+    </div>
+  )
+}
 
 function CallStage({
   face,
@@ -208,7 +219,6 @@ function CallStage({
   handed,
   decisions,
   onBack,
-  onType,
 }: {
   readonly face: SessionCallFace
   readonly place: CallPlace
@@ -217,44 +227,31 @@ function CallStage({
   readonly handed: ReactNode
   readonly decisions: ReactNode
   readonly onBack: () => void
-  readonly onType: () => void
 }) {
-  const now = said.at(-1)
-  const before = said.length > 1 ? said.at(-2) : undefined
   return (
     <section className="omne-call-stage" aria-label="通话舞台" {...sessionCallStage.props}>
-      <div className="omne-call-stage-body">
-        <div className="omne-call-stage-centre">
+      <div className="omne-call-stage-centre">
+        <div className="omne-call-stage-scene">
           <FigureSeat name="call-stage" priority={3} className="omne-call-stage-seat" />
           <face.Status {...place} at="stage" />
-          <div className="omne-call-stage-words" aria-live="polite">
-            {now === undefined ? null : <p className="omne-call-stage-now">{now.text}</p>}
-            {before === undefined ? null : (
-              <p className="omne-call-stage-before">
-                {speaker(before)}：{before.text}
-              </p>
-            )}
-          </div>
+          <Words said={said} />
         </div>
-        <aside className="omne-call-stage-rail" aria-label="这通电话里的事">
-          <h3>这通电话里交出的事</h3>
-          {handed}
-          {waiting > 0 ? <h3>等你决定</h3> : null}
-          <Waiting count={waiting} />
-          <div className="omne-call-stage-cards">{decisions}</div>
-        </aside>
-      </div>
-      <div className="omne-call-stage-dock">
-        <face.Mute {...place} at="stage" />
-        <Button variant="outline" onClick={onType}>
-          打字
-        </Button>
         <face.Sources {...place} at="stage" />
-        <Button variant="outline" data-call-back="" onClick={onBack}>
-          回到对话
-        </Button>
-        <face.HangUp {...place} at="stage" />
+        <div className="omne-call-stage-dock">
+          <face.Mute {...place} at="stage" />
+          <IconButton label="回到对话" data-call-back="" onClick={onBack}>
+            <ConversationIcon aria-hidden="true" />
+          </IconButton>
+          <face.HangUp {...place} at="stage" />
+        </div>
       </div>
+      <aside className="omne-call-stage-rail" aria-label="这通电话里的事">
+        <div className="omne-call-stage-handed">{handed}</div>
+        <div className="omne-call-stage-cards">
+          <Waiting count={waiting} />
+          {decisions}
+        </div>
+      </aside>
     </section>
   )
 }

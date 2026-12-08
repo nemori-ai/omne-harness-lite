@@ -3,8 +3,8 @@ import type { ComponentType } from 'react'
 /** The session a call belongs to, as the page holds it. */
 export type CallPlace = Readonly<{ tenant: string; session: string }>
 
-/** What the call of a session holds on the page now: nothing, a word on how the last one went, or a call. */
-export type CallStanding = 'none' | 'notice' | 'call'
+/** What the call of a session holds on the page now: nothing, a word on how the last one went, a call being made, or one on. */
+export type CallStanding = 'none' | 'notice' | 'pending' | 'call'
 
 /** Where a cell is drawn: on the bar above the composer, or on the stage that takes the column. */
 export type CallCellProps = CallPlace & Readonly<{ at: 'bar' | 'stage' }>
@@ -15,6 +15,7 @@ export type SessionCallFace = Readonly<{
   standing(place: CallPlace): CallStanding
   Entry: ComponentType<CallPlace>
   Status: ComponentType<CallCellProps>
+  Waits: ComponentType<CallCellProps>
   Sources: ComponentType<CallCellProps>
   Mute: ComponentType<CallCellProps>
   HangUp: ComponentType<CallCellProps>

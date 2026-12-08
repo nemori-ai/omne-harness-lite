@@ -5,20 +5,26 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuTrigger,
+  HangUpIcon,
+  IconButton,
   InlineNotice,
   MicrophoneIcon,
+  MutedIcon,
   Switch,
 } from '@omne-harness/ui-kit'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import type { LiveCellProps, LivePlace } from '../face.ts'
 import type { CallDevice, DeviceView } from '../model/connection.ts'
-import { callWord, hear, LEVEL_EVERY_MS, NOT_HEARD } from '../model/level.ts'
 import {
-  offeredSources,
-  switchable,
-  type SourceBoard,
-  type SourcesView,
-} from '../model/sources.ts'
+  callWord,
+  hear,
+  LEVEL_EVERY_MS,
+  NOT_HEARD,
+  shownLevel,
+  type Heard,
+  type Levels,
+} from '../model/level.ts'
+import { offeredSources, switchable, type SourceBoard, type SourcesView } from '../model/sources.ts'
 import { lengthText, noticeText } from '../model/words.ts'
 import {
   liveCallBusy,
@@ -41,7 +47,10 @@ export type CellWorld = Readonly<{
 }>
 
 const NO_DEVICE = { subscribe: () => () => {}, read: () => null }
-const NO_BOARD = { subscribe: () => () => {}, read: (): SourcesView => ({ kind: 'unread' }) }
+const UNREAD: SourcesView = { kind: 'unread' }
+const NO_BOARD = { subscribe: () => () => {}, read: () => UNREAD }
+const SILENT: Levels = { remote: null, local: null }
+const UNHEARD: Readonly<{ heard: Heard; levels: Levels }> = { heard: NOT_HEARD, levels: SILENT }
 
 function useView(device: CallDevice | undefined): DeviceView | null {
   const held = device ?? NO_DEVICE
@@ -63,20 +72,21 @@ function useTick(active: boolean): void {
   }, [active])
 }
 
-/** The word for the call while it is on, from the two sides' levels read while it is on and only then. */
-function useWord(device: CallDevice | undefined, view: DeviceView | null, now: () => number) {
+/** The two sides' voices while the call is on and only then: the word they make, and how far the mark reaches. */
+function useVoices(device: CallDevice | undefined, view: DeviceView | null, now: () => number) {
   const on = view?.state.phase === 'in-call'
-  const [heard, setHeard] = useState(NOT_HEARD)
+  const [voices, setVoices] = useState(UNHEARD)
   useEffect(() => {
-    setHeard(NOT_HEARD)
+    setVoices(UNHEARD)
     if (!on || device === undefined) return undefined
-    const handle = setInterval(
-      () => setHeard(was => hear(was, device.levels(), now())),
-      LEVEL_EVERY_MS,
-    )
+    const handle = setInterval(() => {
+      const levels = device.levels()
+      setVoices(was => ({ heard: hear(was.heard, levels, now()), levels }))
+    }, LEVEL_EVERY_MS)
     return () => clearInterval(handle)
   }, [on, device, now])
-  return callWord(heard, now(), view?.muted === true)
+  const word = callWord(voices.heard, now(), view?.muted === true)
+  return { word, metered: voices.heard.metered, reach: shownLevel(word, voices.levels) }
 }
 
 /** Reads the sources again where they change meaning: before a call (what opens) and once it is on (what runs). */
@@ -90,6 +100,27 @@ function useBoardRead(board: SourceBoard | null, phase: string | undefined): voi
 const busyOf = (view: DeviceView, run: RunControl): boolean =>
   view.state.phase !== 'in-call' && view.state.phase !== 'idle' && !view.legTaken && run.running()
 
+/** The open line, drawn: three dots of ink that stretch with the voice heard now, or the microphone unmetered. */
+function Line({ metered, reach }: { readonly metered: boolean; readonly reach: number }) {
+  return (
+    <span className="omne-live-mic" role="img" aria-label="麦克风开着" {...liveCallMic.props}>
+      {metered ? (
+        <span
+          className="omne-live-meter"
+          aria-hidden="true"
+          style={{ '--omne-live-reach': reach.toFixed(2) } as CSSProperties}
+        >
+          <i />
+          <i />
+          <i />
+        </span>
+      ) : (
+        <MicrophoneIcon aria-hidden="true" />
+      )}
+    </span>
+  )
+}
+
 export function callCells(world: CellWorld) {
   function Entry(place: LivePlace) {
     const device = world.device(place)
@@ -101,14 +132,12 @@ export function callCells(world: CellWorld) {
     return (
       <span className="omne-live-entry" {...liveCallEntry.props}>
         <Chooser board={board} sources={sources} />
-        <Button
-          variant="outline"
-          size="compact"
+        <IconButton
+          label="通话"
           onClick={() => device.press(board === null ? undefined : offeredSources(sources))}
         >
           <CallIcon aria-hidden="true" />
-          通话
-        </Button>
+        </IconButton>
       </span>
     )
   }
@@ -117,7 +146,7 @@ export function callCells(world: CellWorld) {
     const device = world.device(place)
     const view = useView(device)
     useTick(view !== null && view.state.phase !== 'idle')
-    const word = useWord(device, view, world.now)
+    const voices = useVoices(device, view, world.now)
     if (device === undefined || view === null) return null
     const { state } = view
     if (state.phase === 'idle') {
@@ -125,19 +154,11 @@ export function callCells(world: CellWorld) {
       return said === null ? null : <InlineNotice tone={said.tone}>{said.text}</InlineNotice>
     }
     if (state.phase !== 'in-call')
-      return busyOf(view, world.run) ? (
-        <span className="omne-live-status" data-at={at} {...liveCallBusy.props}>
-          <span className="omne-live-word">这一轮结束后接通</span>
-          <Button variant="outline" size="compact" onClick={() => world.run.stop()}>
-            停下这一轮并通话
-          </Button>
-          <Button variant="ghost" size="compact" onClick={() => device.hangUp()}>
-            取消
-          </Button>
-        </span>
-      ) : (
+      return (
         <span className="omne-live-status" data-at={at} {...liveCallStatus.props}>
-          <span className="omne-live-word">接通中</span>
+          <span className="omne-live-word">
+            {busyOf(view, world.run) ? '这一轮结束后接通' : '接通中'}
+          </span>
         </span>
       )
     return (
@@ -145,17 +166,30 @@ export function callCells(world: CellWorld) {
         <span className="sr-only" role="status">
           已接通
         </span>
-        {view.muted ? null : (
-          <span className="omne-live-mic" role="img" aria-label="麦克风开着" {...liveCallMic.props}>
-            <MicrophoneIcon />
-          </span>
-        )}
-        <span className="omne-live-word" data-word={word}>
-          {word}
+        {view.muted ? null : <Line metered={voices.metered} reach={voices.reach} />}
+        <span className="omne-live-word" data-word={voices.word}>
+          {voices.word}
         </span>
         <span className="omne-live-time" role="timer" aria-label="通话时长" {...liveCallTime.props}>
           {lengthText(world.now() - state.since)}
         </span>
+      </span>
+    )
+  }
+
+  function Waits({ at, ...place }: LiveCellProps) {
+    const device = world.device(place)
+    const view = useView(device)
+    useTick(view !== null && view.state.phase !== 'idle')
+    if (device === undefined || view === null || !busyOf(view, world.run)) return null
+    return (
+      <span className="omne-live-waits" data-at={at} {...liveCallBusy.props}>
+        <Button variant="outline" size="compact" onClick={() => world.run.stop()}>
+          停下这一轮并通话
+        </Button>
+        <Button variant="ghost" size="compact" onClick={() => device.hangUp()}>
+          取消
+        </Button>
       </span>
     )
   }
@@ -165,14 +199,15 @@ export function callCells(world: CellWorld) {
     const view = useView(device)
     if (device === undefined || view?.state.phase !== 'in-call') return null
     return (
-      <Button
-        variant="outline"
-        size={at === 'bar' ? 'compact' : 'default'}
+      <IconButton
+        label="静音"
+        className="omne-live-control"
+        data-at={at}
         aria-pressed={view.muted}
         onClick={() => device.mute(!view.muted)}
       >
-        {view.muted ? '取消静音' : '静音'}
-      </Button>
+        {view.muted ? <MutedIcon aria-hidden="true" /> : <MicrophoneIcon aria-hidden="true" />}
+      </IconButton>
     )
   }
 
@@ -183,13 +218,15 @@ export function callCells(world: CellWorld) {
     if (device === undefined || view === null || view.state.phase === 'idle') return null
     if (busyOf(view, world.run)) return null
     return (
-      <Button
-        variant="destructive"
-        size={at === 'bar' ? 'compact' : 'default'}
+      <IconButton
+        label="挂断"
+        variant={at === 'stage' ? 'destructive' : 'ghost'}
+        className="omne-live-control omne-live-hang-up"
+        data-at={at}
         onClick={() => device.hangUp()}
       >
-        挂断
-      </Button>
+        <HangUpIcon aria-hidden="true" />
+      </IconButton>
     )
   }
 
@@ -229,7 +266,7 @@ export function callCells(world: CellWorld) {
     )
   }
 
-  return { Entry, Status, Sources, Mute, HangUp }
+  return { Entry, Status, Waits, Sources, Mute, HangUp }
 }
 
 const CONFLICT = '有一项来源两份内容不同，没有启用'
@@ -248,8 +285,13 @@ function Chooser({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="compact" className="omne-live-chooser">
-          {chosen.length === 0 ? '不带来源' : chosen.map(source => source.label).join('、')}
+        <Button
+          variant="ghost"
+          size="compact"
+          className="omne-live-chooser"
+          data-chosen={chosen.length > 0 ? '' : undefined}
+        >
+          {chosen.length === 0 ? '输入来源' : chosen.map(source => source.label).join('、')}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

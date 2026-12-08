@@ -4,8 +4,8 @@ import type { ComponentType } from 'react'
 /** The session a call belongs to, with the tenant as the page holds it. */
 export type LivePlace = Readonly<{ tenant: string; session: string }>
 
-/** What the call holds on the page now: nothing, a word on how the last one went, or a call made or on. */
-export type LiveStanding = 'none' | 'notice' | 'call'
+/** What the call holds on the page now: nothing, a word on how the last one went, a call being made, or one on. */
+export type LiveStanding = 'none' | 'notice' | 'pending' | 'call'
 
 export type LiveCellProps = LivePlace & Readonly<{ at: 'bar' | 'stage' }>
 
@@ -15,6 +15,7 @@ export type LiveCallFace = Readonly<{
   standing(place: LivePlace): LiveStanding
   Entry: ComponentType<LivePlace>
   Status: ComponentType<LiveCellProps>
+  Waits: ComponentType<LiveCellProps>
   Sources: ComponentType<LiveCellProps>
   Mute: ComponentType<LiveCellProps>
   HangUp: ComponentType<LiveCellProps>

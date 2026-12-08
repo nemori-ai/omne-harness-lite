@@ -84,7 +84,8 @@ export function createLiveUiModule(options: LiveUiOptions = {}) {
         standing: place => {
           const view = devices.of(place)?.read()
           if (view === undefined) return 'none'
-          if (view.state.phase !== 'idle') return 'call'
+          if (view.state.phase === 'in-call') return 'call'
+          if (view.state.phase !== 'idle') return 'pending'
           return view.notice === null ? 'none' : 'notice'
         },
         ...cells,

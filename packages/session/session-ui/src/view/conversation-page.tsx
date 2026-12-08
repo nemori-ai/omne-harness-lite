@@ -538,30 +538,32 @@ function OpenSession({
                 {state.waiting.fact.kind === 'waiting'
                   ? null
                   : work(state.session, state.revision, lined)}
-                {bar}
-                {shut && archived !== undefined && scope !== undefined ? (
-                  <ArchivedLine
-                    restore={async () => {
-                      setRestored(true)
-                      const said = await archived.restore(scope, state.session)
-                      driver.loadList()
-                      return said
-                    }}
-                  />
-                ) : (
-                  <Composer
-                    state={state}
-                    claim={claim || restored}
-                    driver={driver}
-                    scope={scope}
-                    status={status(state.session)}
-                    waiting={waiting}
-                    call={entry}
-                    drafts={drafts}
-                    attachments={attachments}
-                    {...(assistant === undefined ? {} : { assistant })}
-                  />
-                )}
+                <div className="omne-call-deck">
+                  {bar}
+                  {shut && archived !== undefined && scope !== undefined ? (
+                    <ArchivedLine
+                      restore={async () => {
+                        setRestored(true)
+                        const said = await archived.restore(scope, state.session)
+                        driver.loadList()
+                        return said
+                      }}
+                    />
+                  ) : (
+                    <Composer
+                      state={state}
+                      claim={claim || restored}
+                      driver={driver}
+                      scope={scope}
+                      status={status(state.session)}
+                      waiting={waiting}
+                      call={entry}
+                      drafts={drafts}
+                      attachments={attachments}
+                      {...(assistant === undefined ? {} : { assistant })}
+                    />
+                  )}
+                </div>
               </>
             )}
           </NativeCall>

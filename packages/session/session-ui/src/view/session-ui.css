@@ -843,6 +843,8 @@
   }
   /* A live call's transcript: the head in caption, each line in the bubble of its side (the person's on the right),
    its moment in the call before the words; a gap or a hand-over is a caption line. */
+  /* One call in the transcript: a light stretch of lines under one head, a hairline down its side to hold it
+   together. A line is when, who, and the words; nobody's words sit in a bubble here. */
   .omne-call {
     display: flex;
     flex-direction: column;
@@ -859,9 +861,11 @@
     font-size: var(--omne-text-caption);
     line-height: var(--omne-leading-wrapped);
   }
-  .omne-call-fold {
+  .omne-call-head .omne-call-fold,
+  .omne-call-head .omne-call-fold * {
     color: inherit;
     font-size: inherit;
+    font-weight: inherit;
   }
   .omne-call-end[data-tone='danger'] {
     color: var(--omne-danger-ink);
@@ -870,23 +874,24 @@
     display: flex;
     flex-direction: column;
     gap: calc(var(--omne-space-inline) / 2);
-    margin: 0;
-    padding: 0;
+    margin: 0 0 0 calc(var(--spacing) * 1.75);
+    padding: calc(var(--omne-space-inline) / 2) 0 calc(var(--omne-space-inline) / 2)
+      var(--omne-space-block);
+    box-shadow: inset 1px 0 0 var(--omne-line-subtle);
     list-style: none;
+  }
+  .omne-call-lines:empty {
+    display: none;
   }
   .omne-call-line,
   .omne-call-note {
     display: grid;
-    grid-template-columns: 3em 3.5em minmax(0, 1fr);
+    grid-template-columns: 2.75em 3.25em minmax(0, 1fr);
     align-items: baseline;
-    color: var(--omne-ink-muted);
+    color: var(--omne-ink-primary);
     font-size: var(--omne-text-ui);
     line-height: var(--omne-leading-wrapped);
     overflow-wrap: anywhere;
-  }
-  .omne-call-line[data-role='user'] .omne-call-words {
-    color: var(--omne-ink-primary);
-    font-weight: var(--omne-weight-strong);
   }
   .omne-call-who,
   .omne-call-at {
@@ -896,11 +901,16 @@
   .omne-call-at {
     font-variant-numeric: tabular-nums;
   }
+  .omne-call-line[data-role='user'] .omne-call-who {
+    color: var(--omne-ink-primary);
+    font-weight: var(--omne-weight-strong);
+  }
   .omne-call-words {
     min-width: 0;
   }
   .omne-call-note .omne-call-words {
     grid-column: 3;
+    color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
   .omne-session-reply-receipt {
