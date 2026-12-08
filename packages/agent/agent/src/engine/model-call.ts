@@ -136,12 +136,10 @@ export async function modelResultOf<P>(
   const material = await reads.materials.read({ principal, tenant, source })
   if ('failure' in material) return material
   const delivery = readModelDeliveryMaterial({ principal, tenant }, material.ok, expected)
-  if (delivery?.kind !== 'result')
-    return fail({
-      kind: 'invalid',
-      field: 'result',
-      reason: `the model result of call ${call} is not readable`,
-    })
+  if (delivery?.kind !== 'result') {
+    const reason = `the model result of call ${call} is not readable`
+    return fail({ kind: 'invalid', field: 'result', reason, disclosed: reason })
+  }
   const { call: model } = invocationParts(delivery.key.reference, tenant)
   return consumeModelResult([execution, stepOf(call)], {
     produced: {

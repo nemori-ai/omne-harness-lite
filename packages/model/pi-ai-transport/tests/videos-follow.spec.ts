@@ -167,6 +167,30 @@ describe('following a videos job', () => {
     expect(resources.inFlight.size).toBe(0)
   })
 
+  it('ends failed with what the upstream said of the job, cleaned to one safe line; with the bare code when it said nothing', async () => {
+    const failedWith = (diagnostic: string) => [
+      {
+        kind: 'ended',
+        termination: {
+          kind: 'failed',
+          fault: { cause: 'output-unavailable', diagnostic, upstreamStatus: null },
+        },
+      },
+    ]
+    on('GET', POLL, {
+      status: 200,
+      body: JSON.stringify({
+        status: 'failed',
+        error: 'The prompt was refused by the content policy,\nsee https://example.test/policy',
+      }),
+    })
+    expect(await facts(await follow())).toEqual(
+      failedWith('job-failed: The prompt was refused by the content policy, see <url>'),
+    )
+    on('GET', POLL, { status: 200, body: JSON.stringify({ status: 'expired' }) })
+    expect(await facts(await follow())).toEqual(failedWith('job-failed'))
+  })
+
   it('answers that it cannot cancel: the handle has no cancel address', async () => {
     expect(await cancelJob(resources, route(), handle(), new AbortController().signal)).toBe(
       'unsupported',
