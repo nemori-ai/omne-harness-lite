@@ -2,6 +2,7 @@ import { NO_RESEND_RETRY_POLICY, type SupplierPort } from '@omne-harness/model'
 import {
   GENERATION_PARAMETERS,
   GENERATION_REPRESENTATION,
+  judgeGenerationMedia,
   type GenerationParameter,
   type GenerationParameterDeclaration,
   type GenerationParameterName,
@@ -62,7 +63,10 @@ function integerValue(rule: RuleOf<'integer'>, given: unknown): string | null {
   return value >= BigInt(rule.min) && value <= BigInt(rule.max) ? text : null
 }
 
-function valueOf(rule: GenerationValueRule, given: unknown): string | boolean | null {
+function valueOf(
+  rule: Exclude<GenerationValueRule, { kind: 'media' }>,
+  given: unknown,
+): string | boolean | null {
   switch (rule.kind) {
     case 'text':
       return textValue(rule, given)
@@ -73,6 +77,22 @@ function valueOf(rule: GenerationValueRule, given: unknown): string | boolean | 
     case 'switch':
       return typeof given === 'boolean' ? given : null
   }
+}
+
+function parameterOf(
+  profile: ModelProfile<'generation'>,
+  declaration: GenerationParameterDeclaration,
+  given: unknown,
+): { ok: GenerationParameter['value'] } | { reason: string } {
+  if (declaration.value.kind === 'media') {
+    const media = judgeGenerationMedia(declaration.value, given)
+    return 'ok' in media ? media : { reason: media.failure }
+  }
+  const value = valueOf(declaration.value, given ?? null)
+  if (value === null) return { reason: 'value' }
+  const over =
+    declaration.name === 'count' && BigInt(String(value)) > BigInt(profile.definition.maxProducts)
+  return over ? { reason: 'over-max-products' } : { ok: value }
 }
 
 /** The parameters a call gives, held to the profile: each named once, of the vocabulary, declared, in its range. */
@@ -90,11 +110,9 @@ export function judgeGenerationParameters(
     const declaration = declared.get(name)
     if (declaration === undefined)
       return { failure: { kind: 'unsupported', field, adapter: profile.adoption } }
-    const value = valueOf(declaration.value, given[name] ?? null)
-    if (value === null) return invalid(field, 'value')
-    if (name === 'count' && BigInt(String(value)) > BigInt(profile.definition.maxProducts))
-      return invalid(field, 'over-max-products')
-    parameters.push({ name, value })
+    const judged = parameterOf(profile, declaration, given[name])
+    if (!('ok' in judged)) return invalid(field, judged.reason)
+    parameters.push({ name, value: judged.ok })
   }
   for (const declaration of profile.definition.parameters)
     if (declaration.required && !Object.hasOwn(given, declaration.name))
