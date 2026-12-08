@@ -43,7 +43,14 @@ const answered = (name: string, who: string) =>
   `${ofCall('event')} && ${EVENT}.t == 'answer' && ${EVENT}.name == '${name}' && ${EVENT}.who == '${who}'`
 // A goodbye past its line is kept out of what goes to the session; a sentence or a delegation after it puts it back.
 const KEPT_BACK = "(kept == '' ? fresh : (fresh == '' ? kept : fresh + '\\n' + kept))"
-const VOIDED = { bye: 'false', kept: "''", fresh: KEPT_BACK }
+const VOIDED = { bye: 'false', kept: "''", fresh: KEPT_BACK, farewellTo: 'null' }
+// The goodbye of the caller is kept back from the session either way; the call ends once the model's overlaps or follows it.
+const HELD = {
+  kept: "fresh == before ? '' : fresh.substring(size(before) + (before == '' ? 0 : 1))",
+  fresh: 'before',
+}
+const NOW = `${EVENT}.startMs == lastAt && !ending && lastAt != null`
+const FAREWELL_COUNTS = `!ending && (lastAt == null || ${EVENT}.endMs >= lastAt)`
 
 const restore = (why: string) => ({
   to: 'restore',
@@ -101,6 +108,8 @@ const OPENED = {
   bye: 'false',
   ending: 'false',
   kept: "''",
+  lastAt: 'null',
+  farewellTo: 'null',
 }
 const open = (media: boolean) => ({
   kind: 'live_open',
@@ -168,6 +177,7 @@ export const LIVE_GRAPH = {
     kept: '',
     before: '',
     lastAt: null,
+    farewellTo: null,
   },
   nodes: {
     selection: {
@@ -260,18 +270,24 @@ export const LIVE_GRAPH = {
           { when: at(is('member')), set: { typed: 'true' }, ...next },
           { when: ofCall('ended'), to: 'after_hangup' },
           {
-            when: `${answered('end_call', 'caller')} && !ending && lastAt != null && ${EVENT}.startMs == lastAt`,
-            set: {
-              bye: 'true',
-              kept: "fresh == before ? '' : fresh.substring(size(before) + (before == '' ? 0 : 1))",
-              fresh: 'before',
-            },
+            when: `${answered('end_call', 'caller')} && ${NOW} && farewellTo != null && farewellTo >= lastAt`,
+            set: { ending: 'true', ...HELD },
+            to: 'hang',
+          },
+          {
+            when: `${answered('end_call', 'caller')} && ${NOW}`,
+            set: { bye: 'true', ...HELD },
             ...next,
           },
           {
-            when: `${answered('farewell', 'model')} && bye && !ending`,
+            when: `${answered('farewell', 'model')} && ${FAREWELL_COUNTS} && bye`,
             set: { ending: 'true' },
             to: 'hang',
+          },
+          {
+            when: `${answered('farewell', 'model')} && ${FAREWELL_COUNTS}`,
+            set: { farewellTo: `${EVENT}.endMs` },
+            ...next,
           },
           {
             when: `${ofCall('event')} && batch[i].live.event.t == 'delegation' && back == null`,
@@ -307,6 +323,7 @@ export const LIVE_GRAPH = {
               kept: "''",
               bye: 'false',
               lastAt: `${EVENT}.startMs`,
+              farewellTo: `farewellTo != null && farewellTo >= ${EVENT}.startMs ? farewellTo : null`,
             },
             ...next,
           },

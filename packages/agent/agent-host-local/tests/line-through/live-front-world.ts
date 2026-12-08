@@ -287,15 +287,15 @@ export async function give(
   )
 }
 
-export const transcript = (seq: number, text: string): LiveFrame => ({
+export const transcript = (seq: number, text: string, startMs = 0, endMs = 300): LiveFrame => ({
   seq,
   at: AT,
-  event: { t: 'transcript', who: 'caller', startMs: 0, endMs: 300, text },
+  event: { t: 'transcript', who: 'caller', startMs, endMs, text },
 })
-export const modelSaid = (seq: number, text: string): LiveFrame => ({
+export const modelSaid = (seq: number, text: string, startMs = 300, endMs = 600): LiveFrame => ({
   seq,
   at: AT,
-  event: { t: 'transcript', who: 'model', startMs: 300, endMs: 600, text },
+  event: { t: 'transcript', who: 'model', startMs, endMs, text },
 })
 /** An answer of the upstream to a question of the call, about what one side just said. */
 export const answer = (
@@ -303,10 +303,11 @@ export const answer = (
   name: string,
   who: 'caller' | 'model',
   probability = 1,
+  [startMs, endMs] = who === 'caller' ? [0, 300] : [300, 600],
 ): LiveFrame => ({
   seq,
   at: AT,
-  event: { t: 'answer', name, who, probability, startMs: 0, endMs: 300 },
+  event: { t: 'answer', name, who, probability, startMs, endMs },
 })
 /** How many times the record asked a live call to end. */
 export const endsAsked = (landed: readonly LoopRecordEntry[]) =>
