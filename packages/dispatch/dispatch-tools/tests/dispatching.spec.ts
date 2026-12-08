@@ -100,7 +100,7 @@ describe('the dispatch command: the first segment', () => {
     expect(await dispatchExecutor.initial(ARGS, null, segment(w))).toEqual({
       failure: {
         kind: 'invalid',
-        reason: `model-unfit: the new session cannot start on that model: ${detail}; name another model or effort, or leave them out`,
+        reason: `model-unfit: the new session cannot start on that model: ${detail}; name another model or effort, or leave them out: Models search lists the model ids, Models inspect the efforts of one`,
       },
     })
   })
