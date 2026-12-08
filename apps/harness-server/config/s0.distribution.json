@@ -601,6 +601,11 @@
       "config": {}
     },
     {
+      "id": "live",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "server-entry",
       "plugin": "stubPlugin",
       "config": {}

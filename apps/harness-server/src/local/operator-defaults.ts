@@ -154,6 +154,7 @@ const PREPARATION = {
 } as const
 
 export const LOCAL_CONCURRENT_MODEL_CALLS = 20
+export const LIVE_OPEN_MS = 15_000
 
 const STORAGE_LOCK_WAIT_MS = 5000
 export const LOCAL_READ_WAIT_MS = 2 * STORAGE_LOCK_WAIT_MS
@@ -192,7 +193,7 @@ const MODEL_HOST = {
   },
   live: {
     capacity: 256,
-    deadlines: { openMs: 15_000, closeMs: 10_000, drainMs: 30_000, redeliverMs: 1000 },
+    deadlines: { openMs: LIVE_OPEN_MS, closeMs: 10_000, drainMs: 30_000, redeliverMs: 1000 },
   },
 } as const
 

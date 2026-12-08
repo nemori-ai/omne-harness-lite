@@ -73,7 +73,12 @@ export type ModelGateway = Readonly<{
   close(): Promise<void>
 }>
 
-function certificate(directory: string): { keyPath: string; certPath: string } {
+/** A key and a certificate for 127.0.0.1 alone, made in the directory given. Two servers of one
+ * process that are both trusted name themselves apart: a verifier finds the issuer by its name. */
+export function certificate(
+  directory: string,
+  name = '127.0.0.1',
+): { keyPath: string; certPath: string } {
   const keyPath = join(directory, 'key.pem')
   const certPath = join(directory, 'cert.pem')
   const { BASELINE: _inherited, ...env } = process.env
@@ -94,7 +99,7 @@ function certificate(directory: string): { keyPath: string; certPath: string } {
       '-days',
       '1',
       '-subj',
-      '/CN=127.0.0.1',
+      `/CN=${name}`,
       '-addext',
       'subjectAltName=IP:127.0.0.1',
     ],

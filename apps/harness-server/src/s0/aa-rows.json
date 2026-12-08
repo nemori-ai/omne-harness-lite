@@ -121,6 +121,7 @@
     "drb-session",
     "drb-resources",
     "drb-notification",
+    "live",
     "server-entry",
     "identity-access",
     "session-access",
@@ -630,6 +631,12 @@
       "row": "drb-notification",
       "names": [
         "tenantDomainScannerPrincipal"
+      ]
+    },
+    {
+      "row": "live",
+      "names": [
+        "principalIssuer"
       ]
     },
     {

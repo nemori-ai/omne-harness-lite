@@ -1353,6 +1353,11 @@
       "config": {}
     },
     {
+      "id": "live",
+      "plugin": "liveRow",
+      "config": {}
+    },
+    {
       "id": "server-entry",
       "plugin": "serverEntryRow",
       "config": {}
