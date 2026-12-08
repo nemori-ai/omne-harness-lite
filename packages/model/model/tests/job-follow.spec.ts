@@ -1,5 +1,5 @@
 import { judgeContentBlock } from '@omne-harness/content-block'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { JobHandle } from '@omne-harness/model-contract/provider'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { runtimeFixture, eventually } from './runtime-fixture.ts'
@@ -138,4 +138,77 @@ it('takes a submitted job over by its handle from a new process', async () => {
   } finally {
     await f.dispose()
   }
+})
+
+describe('a generation job followed past its deadline', () => {
+  /** The call of the fixture as a generation whose deadline falls before the job is first followed. */
+  const pastDeadline = (f: ReturnType<typeof runtimeFixture>) => ({
+    ...f.admit,
+    request: {
+      kind: 'generation' as const,
+      profile: f.admit.request.profile,
+      suppliers: f.admit.request.suppliers,
+      fallback: false,
+      retryPolicy: f.admit.request.retryPolicy,
+      parameters: [{ name: 'prompt' as const, value: 'a paper boat' }],
+      deadline: '2026-10-19T00:00:00.500Z',
+      source: f.admit.request.source,
+    },
+  })
+  const settled = async (f: ReturnType<typeof runtimeFixture>) => {
+    const found = unbox(
+      await f.provider.runtime.calls.inspect({ ...f.admit, reference: f.reference }),
+    )
+    if (found.kind !== 'found') throw new Error('missing call')
+    return found.state
+  }
+
+  it('takes the products of a job the upstream finished, and asks it to stop nothing', async () => {
+    const f = runtimeFixture()
+    try {
+      unbox(await f.provider.runtime.calls.admit(pastDeadline(f)))
+      await f.start(f.admit.call)
+      f.channel(f.admit.call).push([SUBMITTED])
+      f.channel(f.admit.call).finish()
+      await eventually(() => f.controls.clock.pending() >= 1)
+      f.jobAnswers.push({ kind: 'finished', facts: finished() })
+      f.controls.clock.advanceTo('2026-10-19T00:00:01.000Z')
+      await eventually(() => f.results.has(f.admit.call))
+      expect(f.results.get(f.admit.call)).toEqual({ ok: undefined })
+      expect(await settled(f)).toMatchObject({
+        phase: 'settled',
+        settlement: { termination: { kind: 'completed' } },
+      })
+      expect(f.cancels).toEqual([])
+    } finally {
+      await f.dispose()
+    }
+  })
+
+  it('asks the upstream to stop a job still running, and settles the call as failed at the deadline', async () => {
+    const f = runtimeFixture()
+    try {
+      unbox(await f.provider.runtime.calls.admit(pastDeadline(f)))
+      await f.start(f.admit.call)
+      f.channel(f.admit.call).push([SUBMITTED])
+      f.channel(f.admit.call).finish()
+      await eventually(() => f.controls.clock.pending() >= 1)
+      f.controls.clock.advanceTo('2026-10-19T00:00:01.000Z')
+      await eventually(() => f.results.has(f.admit.call))
+      expect(f.results.get(f.admit.call)).toEqual({ ok: undefined })
+      expect(f.jobAsks).toHaveLength(1)
+      expect(f.cancels).toEqual([JOB.id])
+      expect(await settled(f)).toMatchObject({
+        phase: 'settled',
+        settlement: {
+          termination: {
+            kind: 'failed',
+            fault: { cause: 'upstream-unavailable', diagnostic: 'job-deadline' },
+          },
+        },
+      })
+    } finally {
+      await f.dispose()
+    }
+  })
 })
