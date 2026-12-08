@@ -25,6 +25,8 @@ export type LiveUpstreamDouble = Readonly<{
   /** The certificate the double serves under, for a process of its own to trust. */
   certPath: string
   made(): readonly MadeSession[]
+  /** Says one event on the side channel of the session, as the upstream would while the call goes. */
+  say(id: string, event: LiveMessage): void
   /** Says on the side channel of the session that it closed, then closes the channel. */
   hangUp(id: string): void
   close(): Promise<void>
@@ -42,6 +44,11 @@ export async function startLiveUpstream(
   const say = (link: LiveLink, event: LiveMessage) => {
     events += 1
     link.send({ event_id: `ev_${String(events)}`, ...event })
+  }
+  const linkOf = (id: string): LiveLink => {
+    const link = sessions.get(id)?.link
+    if (link === undefined) throw new Error(`no side channel of ${id}`)
+    return link
   }
   const server = createServer({ key: readFileSync(keyPath), cert }, (request, response) => {
     const chunks: Buffer[] = []
@@ -84,9 +91,11 @@ export async function startLiveUpstream(
     certPath,
     made: () =>
       [...sessions].map(([id, { body, link }]) => ({ id, body, heard: [...(link?.heard ?? [])] })),
+    say(id, event) {
+      say(linkOf(id), event)
+    },
     hangUp(id) {
-      const link = sessions.get(id)?.link
-      if (link === undefined) throw new Error(`no side channel of ${id}`)
+      const link = linkOf(id)
       say(link, { type: 'session.closed', reason: 'remote_hangup', usage: { seconds: 3 } })
       link.close()
     },
