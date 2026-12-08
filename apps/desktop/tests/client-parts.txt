@@ -64,6 +64,11 @@ identity.account.rail | 窄条里的账号钮 | 侧栏收成窄条时的账号 |
 identity.login | 登录的卡 | 登录门里的那张卡 | shell.gate | tokens style | 没登录时 | identity-ui
 identity.login.form | 登录的表单 | 填登录名与密码 | identity.login | tokens style | 没登录时 | identity-ui
 identity.login.submit | 登录按钮 | 提交登录或注册 | identity.login.form | tokens style | 没登录时 | identity-ui
+live.call | 通话 | 这个会话的通话：按下接通，通话中显示麦克风与时长，挂断 | session.transcript | tokens style | 打开一段会话时 | live-ui
+live.call.busy | 等这一轮结束 | 别的一轮在跑时：这一轮结束后接通，或停下这一轮并通话 | live.call | tokens style | 按通话时别的一轮在跑 | live-ui
+live.call.mic | 麦克风开着 | 通话中麦克风一直开着的记号 | live.call | tokens style | 通话中 | live-ui
+live.call.press | 通话或挂断 | 按下通话，接通前与通话中是挂断 | live.call | tokens style | 一直在 | live-ui
+live.call.time | 通话时长 | 这通通话已经多久 | live.call | tokens style | 通话中 | live-ui
 mcp.create | 新建接入点 | 一次填完名字、地址与认证的表 | assets.panel | tokens style | 在 MCP 页签点了「新建」时 | mcp-ui
 mcp.endpoint | 接入点 | 一个 MCP 接入点 | mcp.page | tokens style | 有接入点时 | mcp-ui
 mcp.endpoint.actions | 动作清单 | 这个接入点的动作，或清单为什么还没取得 | mcp.endpoint | tokens style | 这个接入点的状态读到时 | mcp-ui

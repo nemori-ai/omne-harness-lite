@@ -55,6 +55,9 @@
     "packages/identity/identity-ui/src/view/login-card.tsx | {PENDING[form.mode]}/{TITLE[form.mode]}": {
       "commit": 1
     },
+    "packages/live/live-ui/src/view/call-control.tsx | 停下这一轮并通话": {
+      "choice": 1
+    },
     "packages/mcp/mcp-ui/src/create-form.tsx | 新建": {
       "commit": 1
     },

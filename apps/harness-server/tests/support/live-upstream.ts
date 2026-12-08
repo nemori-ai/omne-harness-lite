@@ -22,13 +22,18 @@ export type MadeSession = Readonly<{ id: string; body: unknown; heard: readonly 
 export type LiveUpstreamDouble = Readonly<{
   /** The address of making a session; the side channel is under it. */
   url: string
+  /** The certificate the double serves under, for a process of its own to trust. */
+  certPath: string
   made(): readonly MadeSession[]
   /** Says on the side channel of the session that it closed, then closes the channel. */
   hangUp(id: string): void
   close(): Promise<void>
 }>
 
-export async function startLiveUpstream(): Promise<LiveUpstreamDouble> {
+/** By default the answer is a fixed text; a real browser needs one made from its offer. */
+export async function startLiveUpstream(
+  answerOf: (offer: string) => string = () => UPSTREAM_ANSWER,
+): Promise<LiveUpstreamDouble> {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'harness-live-upstream-')))
   const { keyPath, certPath } = certificate(directory, 'live upstream double')
   const cert = readFileSync(certPath, 'utf8')
@@ -47,9 +52,13 @@ export async function startLiveUpstream(): Promise<LiveUpstreamDouble> {
         return
       }
       const id = `live_double_${String(sessions.size + 1)}`
-      sessions.set(id, { body: JSON.parse(Buffer.concat(chunks).toString('utf8')) })
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+        transport?: { sdp?: string }
+      }
+      sessions.set(id, { body })
       response.writeHead(201, { 'content-type': 'application/json' })
-      response.end(JSON.stringify({ session: { id }, transport: { sdp: UPSTREAM_ANSWER } }))
+      const sdp = answerOf(body.transport?.sdp ?? '')
+      response.end(JSON.stringify({ session: { id }, transport: { sdp } }))
     })
   })
   server.on('upgrade', (request, socket) =>
@@ -72,6 +81,7 @@ export async function startLiveUpstream(): Promise<LiveUpstreamDouble> {
   const { port } = server.address() as AddressInfo
   return {
     url: `https://127.0.0.1:${String(port)}${PATH}`,
+    certPath,
     made: () =>
       [...sessions].map(([id, { body, link }]) => ({ id, body, heard: [...(link?.heard ?? [])] })),
     hangUp(id) {
