@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { succeed } from '@omne-harness/operation-result'
 import type { SessionAdoptedRequests } from '@omne-harness/session-cordis-contract'
 import { sessionAdoptedRequestsKey } from '@omne-harness/session-cordis-contract/cordis'
+import {
+  EXECUTION_RECORD_HANDLERS,
+  SESSION_FORK_CALL_HANDLER,
+} from '@omne-harness/session-storage-sql/participants'
 import { createSessionJournalInterpretationPlugin } from '../src/cordis/journal-interpretation.ts'
 import { invocation } from './fixtures/adopted-request.ts'
 import { adopt, endAndSettle, openHanded } from './fixtures/adopted-settled.ts'
@@ -180,6 +184,74 @@ describe('the adopted request of a session outlives the settle of its execution'
     expect(await m.byPoint('7', '4')).toEqual(two)
     // Settled and not the one kept: not read, and not taken for an older or a later one.
     expect(await m.byPoint('4', '2')).toEqual({ kind: 'value', value: null })
+  })
+
+  it('a fork point takes its own epoch and a boundary from the reply before it up to the reply there', async () => {
+    const { s, target, m } = await world('retained-edges')
+    await openHanded(s, m.ports())
+    await adopt(s, m.ports(), target, '1', { upper: '2' })
+    const one = await m.latest()
+    await adopt(s, m.ports(), target, '2', { upper: '5' })
+    expect(await m.byPoint('4', '3')).toEqual(one)
+    expect(await m.byPoint('3', '2')).toEqual({ kind: 'value', value: null })
+    expect(
+      await s.journals.readAdopted({
+        tenant: s.access.tenant,
+        session: s.access.session,
+        point: { epoch: 'epoch:2', reply: '4', previous: '2' },
+      }),
+    ).toEqual({ kind: 'value', value: null })
+  })
+
+  it('a fork point two requests bound is the newer of them', async () => {
+    const { s, target, m } = await world('retained-newest')
+    await openHanded(s, m.ports())
+    await adopt(s, m.ports(), target, '1', { upper: '2' })
+    await adopt(s, m.ports(), target, '2', { upper: '2', bytesOf: '1' })
+    const two = await m.latest()
+    expect(await m.byPoint('4', '2')).toEqual(two)
+  })
+
+  it('a request the store cannot read is unavailable, never no request', async () => {
+    const { s, target, m } = await world('retained-unread')
+    await openHanded(s, m.ports())
+    await adopt(s, m.ports(), target, '1', { upper: '2' })
+    await adopt(s, m.ports(), target, '2', { upper: '5' })
+    const unavailable = { kind: 'unavailable', diagnostic: expect.stringContaining('injected') }
+    for (const handler of [
+      EXECUTION_RECORD_HANDLERS.requestKeys,
+      EXECUTION_RECORD_HANDLERS.items,
+      EXECUTION_RECORD_HANDLERS.sessionAdoption,
+    ]) {
+      s.rewriteReads.current = (request, answer) =>
+        request.handler === handler
+          ? ({ kind: 'unavailable', reason: 'injected' } as never)
+          : answer
+      expect(await m.byPoint('4', '2')).toEqual(unavailable)
+      if (handler !== EXECUTION_RECORD_HANDLERS.sessionAdoption)
+        expect(await m.byCall('1')).toEqual(unavailable)
+    }
+    s.rewriteReads.current = null
+  })
+
+  it('a session that was not forked continues nothing it inherited, and an unreadable fork is unavailable', async () => {
+    const { s } = await world('retained-not-forked')
+    const inherited = () =>
+      s.journals.readAdopted({
+        tenant: s.access.tenant,
+        session: s.access.session,
+        inherited: true,
+      })
+    expect(await inherited()).toEqual({ kind: 'value', value: null })
+    s.rewriteReads.current = (request, answer) =>
+      request.handler === SESSION_FORK_CALL_HANDLER
+        ? ({ kind: 'unavailable', reason: 'injected' } as never)
+        : answer
+    expect(await inherited()).toEqual({
+      kind: 'unavailable',
+      diagnostic: expect.stringContaining('injected'),
+    })
+    s.rewriteReads.current = null
   })
 
   it('two model calls of one execution that adopt byte-identical records each get their choices', async () => {

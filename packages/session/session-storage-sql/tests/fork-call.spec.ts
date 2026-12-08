@@ -50,7 +50,7 @@ function scene(fork?: Readonly<{ upper: bigint }>) {
     const out = readForkCall.read({ tenant: 't', session: 'c' }, port as never)
     return out.kind === 'read' ? out.output : out
   }
-  return { db, read }
+  return { db, port, read }
 }
 
 const point = (reply: string, previous: string | null, call: string | null) => ({
@@ -86,6 +86,24 @@ it('names no call for a reply that keeps none, not the call of an earlier reply'
     expect(latest.read()).toEqual(point('6', '4', null))
   } finally {
     latest.db.close()
+  }
+})
+
+it('names no reply before the first one the fork took over', () => {
+  const first = scene({ upper: 1n })
+  try {
+    expect(first.read()).toEqual(point('2', null, 'mcall_a'))
+  } finally {
+    first.db.close()
+  }
+})
+
+it('refuses an input that names no session', () => {
+  const s = scene()
+  try {
+    expect(() => readForkCall.read('session' as never, s.port as never)).toThrow('invalid input')
+  } finally {
+    s.db.close()
   }
 })
 
