@@ -1,8 +1,16 @@
-import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { fail } from '@omne-harness/operation-result'
-import type { AskAnswer } from '@omne-harness/sqlite-provider'
 import type { ToolRuntime } from '@omne-harness/tool-contract'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
+import {
+  answerCalls,
+  crossingCalls,
+  type CalleePorts,
+  type CallerPorts,
+  type CallReply,
+  type CrossedPort,
+} from './port-crossing.ts'
+
+export type { CalleePorts, CallerPorts, Holder, HolderOf } from './port-crossing.ts'
 
 export const TOOL_CALL_TOPIC = 'tool.call'
 export const MALFORMED_CROSSING =
@@ -17,161 +25,46 @@ export type CrossedTools = Readonly<{
   commands: Pick<Tools['commands'], 'control'>
 }>
 
-const OPS = ['invoke', 'contact', 'control', 'queryOperation'] as const
-export type CallOp = (typeof OPS)[number]
+export type CallOp = 'invoke' | 'contact' | 'control' | 'queryOperation'
 
-type Input = Readonly<Record<string, unknown>>
+const DENIED = { kind: 'denied', action: 'tool-call-crossing' } as const
+const unavailable = (diagnostic: string) =>
+  ({ kind: 'unavailable', dependency: 'tool-call-crossing', diagnostic }) as const
 
-export type Holder = Readonly<{ owner: string; live: boolean }>
-export type HolderOf = (tenant: string, session: string) => Promise<Holder | null | undefined>
-
-export type CalleePorts = Readonly<{
-  tenantOf(text: string): TenantId | undefined
-  holderOf: HolderOf
-  principalFor(tenant: TenantId, session: string): Promise<unknown>
-}>
-
-export type CallerPorts = Readonly<{
-  self: string
-  sessionOf(principal: unknown): string | undefined
-  where(
-    asked: Readonly<{ op: CallOp; tenant: TenantId; session: string; input: Input }>,
-  ): Promise<string | undefined>
-  ask(owner: string, topic: string, asking: unknown): Promise<AskAnswer>
-}>
-
-export type CallReply =
-  | Readonly<{ kind: 'done'; answer: unknown }>
-  | Readonly<{ kind: 'refused'; why: 'not-holder' }>
-  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
-
-type Asked = Readonly<{
-  from: string
-  tenant: string
-  held: TenantId
-  session: string
-  op: CallOp
-  input: Input
-}>
-
-const isRecord = (value: unknown): value is Input => typeof value === 'object' && value !== null
-
-function askedOf(ports: CalleePorts, asking: unknown): Asked {
-  const { from, tenant, session, op, input } = isRecord(asking) ? asking : {}
-  const held = typeof tenant === 'string' ? ports.tenantOf(tenant) : undefined
-  const known = OPS.find(each => each === op)
-  if (typeof from !== 'string' || typeof session !== 'string' || held === undefined)
-    throw new TypeError(MALFORMED_CROSSING)
-  if (known === undefined || !isRecord(input)) throw new TypeError(MALFORMED_CROSSING)
-  return { from, tenant: tenant as string, held, session, op: known, input }
+const TOOL: CrossedPort<CallOp> = {
+  topic: TOOL_CALL_TOPIC,
+  malformed: MALFORMED_CROSSING,
+  lost(op, diagnostic) {
+    if (op === 'invoke') return { kind: 'association-unknown' }
+    const failure = unavailable(diagnostic)
+    return op === 'control' ? { kind: 'rejected', failure } : fail(failure)
+  },
+  denied: op =>
+    op === 'invoke' || op === 'control' ? { kind: 'rejected', failure: DENIED } : fail(DENIED),
 }
 
-const cannotTell = (diagnostic: string): CallReply => ({ kind: 'unavailable', diagnostic })
+const opsOf = (local: CrossedTools) => ({
+  invoke: (input: never) => local.invoke(input),
+  contact: (input: never) => local.queries.contact(input),
+  queryOperation: (input: never) => local.queries.queryOperation(input),
+  control: (input: never) => local.commands.control(input),
+})
 
-function done(local: CrossedTools, op: CallOp, input: Input): Promise<unknown> {
-  switch (op) {
-    case 'invoke':
-      return local.invoke(input as never)
-    case 'contact':
-      return local.queries.contact(input as never)
-    case 'queryOperation':
-      return local.queries.queryOperation(input as never)
-    case 'control':
-      return local.commands.control(input as never)
-  }
-}
-
-/** In the process of the slot: does what the work of a session asks, once it knows the one that asks holds that session. */
 export function answerToolCalls(
   ports: CalleePorts,
   local: CrossedTools,
 ): (asking: unknown) => Promise<CallReply> {
-  return async asking => {
-    const asked = askedOf(ports, asking)
-    const holder = await ports.holderOf(asked.tenant, asked.session)
-    if (holder === undefined) return cannotTell('who holds the session cannot be told')
-    if (holder?.owner !== asked.from || !holder.live) return { kind: 'refused', why: 'not-holder' }
-    const principal = await ports.principalFor(asked.held, asked.session)
-    if (principal === undefined) return cannotTell('this process has no principal for the session')
-    const answer = await done(local, asked.op, { ...asked.input, principal, tenant: asked.held })
-    return { kind: 'done', answer }
-  }
+  return answerCalls(TOOL, ports, opsOf(local))
 }
 
-type Lost = Readonly<{ kind: 'denied' }> | Readonly<{ kind: 'lost'; diagnostic: string }>
-type Crossed = Readonly<{ kind: 'done'; answer: unknown }> | Lost
-
-const lost = (diagnostic: string): Crossed => ({ kind: 'lost', diagnostic })
-
-function crossedOf(asked: AskAnswer): Crossed {
-  if (asked.kind !== 'answered') return lost(asked.diagnostic)
-  const reply = isRecord(asked.answer) ? asked.answer : {}
-  if (reply['kind'] === 'done') return { kind: 'done', answer: reply['answer'] }
-  if (reply['kind'] === 'refused') return { kind: 'denied' }
-  return lost(
-    reply['kind'] === 'unavailable'
-      ? String(reply['diagnostic'])
-      : 'the answer is none this process knows',
-  )
-}
-
-const failureOf = (crossed: Lost) =>
-  crossed.kind === 'denied'
-    ? ({ kind: 'denied', action: 'tool-call-crossing' } as const)
-    : ({
-        kind: 'unavailable',
-        dependency: 'tool-call-crossing',
-        diagnostic: crossed.diagnostic,
-      } as const)
-
-/** In the process of the session: sends a call to the process of its slot, and a call of this slot to this runtime. */
 export function crossingTools(ports: CallerPorts, local: CrossedTools): CrossedTools {
-  async function cross(op: CallOp, given: unknown): Promise<Crossed | undefined> {
-    const { principal, tenant, ...input } = given as Input & { tenant: TenantId }
-    const session = ports.sessionOf(principal)
-    if (session === undefined) return undefined
-    const owner = await ports.where({ op, tenant, session, input })
-    if (owner === undefined || owner === ports.self) return undefined
-    const said = tenantCodec.encode(tenant)
-    if (!said.ok) return lost('the tenant has no text')
-    const asking = { from: ports.self, tenant: said.value, session, op, input }
-    return ports
-      .ask(owner, TOOL_CALL_TOPIC, asking)
-      .then(crossedOf, (error: unknown) =>
-        lost(error instanceof Error ? error.message : String(error)),
-      )
-  }
-  const asReply = (crossed: Crossed): unknown =>
-    crossed.kind === 'done' ? crossed.answer : fail(failureOf(crossed))
+  const cross = crossingCalls(TOOL, ports, opsOf(local))
   return {
-    invoke: async input => {
-      const crossed = await cross('invoke', input)
-      if (crossed === undefined) return local.invoke(input)
-      if (crossed.kind === 'done') return crossed.answer as never
-      return crossed.kind === 'lost'
-        ? { kind: 'association-unknown' }
-        : { kind: 'rejected', failure: failureOf(crossed) }
-    },
+    invoke: input => cross('invoke', input) as never,
     queries: {
-      contact: async input => {
-        const crossed = await cross('contact', input)
-        return crossed === undefined ? local.queries.contact(input) : (asReply(crossed) as never)
-      },
-      queryOperation: async input => {
-        const crossed = await cross('queryOperation', input)
-        return crossed === undefined
-          ? local.queries.queryOperation(input)
-          : (asReply(crossed) as never)
-      },
+      contact: input => cross('contact', input) as never,
+      queryOperation: input => cross('queryOperation', input) as never,
     },
-    commands: {
-      control: async input => {
-        const crossed = await cross('control', input)
-        if (crossed === undefined) return local.commands.control(input)
-        return crossed.kind === 'done'
-          ? (crossed.answer as never)
-          : { kind: 'rejected', failure: failureOf(crossed) }
-      },
-    },
+    commands: { control: input => cross('control', input) as never },
   }
 }
