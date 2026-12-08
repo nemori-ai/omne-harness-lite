@@ -174,7 +174,7 @@
       },
       "packages/context/agent-context/src/requests.ts": {
         "count": 1,
-        "longest": 441
+        "longest": 417
       },
       "packages/context/request-context-contract/src/testing/history-source.ts": {
         "count": 1,
@@ -646,7 +646,7 @@
       },
       "packages/tool/tool-host-local/src/tool-forwarding.ts": {
         "count": 2,
-        "longest": 300
+        "longest": 295
       },
       "packages/tool/tool/src/driver-facts.ts": {
         "count": 1,

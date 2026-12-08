@@ -284,6 +284,9 @@ export declare const sessionProtocol: {
                         readonly detail: string | null;
                         readonly reason: "disabled" | "not-allowed" | "unfit" | "unknown-name";
                     };
+                    readonly model?: {
+                        readonly reason: "effort-without-model" | "unsupported-effort";
+                    };
                 }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;
@@ -300,6 +303,7 @@ export declare const sessionProtocol: {
                 readonly loop?: string;
                 readonly model?: string;
                 readonly purpose: string;
+                readonly reasoningEffort?: "high" | "low" | "medium" | "xhigh";
                 readonly resource?: {
                     readonly instance: string;
                     readonly kind: "workspace";
@@ -1296,7 +1300,7 @@ export declare const sessionProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
             readonly countsAsAccess: true;
-            readonly since: 10;
+            readonly since: 11;
         };
     };
     readonly name: "session";

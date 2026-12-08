@@ -25,6 +25,14 @@ import {
 } from './steps.ts'
 import { arrived, firstRound, onTask, taskInput } from './tasks.ts'
 import { readTaskWaitAnswer } from './task-wait.ts'
+import {
+  askToConnect,
+  MAX_CONNECT_ROUNDS,
+  needsConnection,
+  notConnected,
+  readConnectReply,
+  stillNotConnected,
+} from './connect-ask.ts'
 
 export type { Answer, AskingDeps, McpAsking } from './steps.ts'
 
@@ -104,6 +112,7 @@ export async function resumed<P>(deps: AskingDeps<P>, call: ToolSourceResume<P>)
       throw new Error('the answer of the task wait is not one this bridge gave out')
     return arrived(deps, call, kept, arrival)
   }
+  if (kept?.on === 'connect') return connectResumed(deps, call, kept)
   const reply = deps.asking.person.reply(response)
   if (kept === undefined || reply === undefined)
     throw new Error('the checkpoint or the answer is not one this bridge gave out')
@@ -113,4 +122,34 @@ export async function resumed<P>(deps: AskingDeps<P>, call: ToolSourceResume<P>)
   return kept.task === undefined
     ? continued(deps, call, kept, responses)
     : taskInput(deps, call, kept, responses)
+}
+
+/** The person answered the request to connect: send the call again once they say it is connected. */
+async function connectResumed<P>(
+  deps: AskingDeps<P>,
+  call: ToolSourceResume<P>,
+  kept: Kept,
+): Promise<Answer> {
+  if (readConnectReply(deps, call) !== 'connected') return notConnected(call.name, kept.action)
+  const gate = await markedOnce(deps, call, kept)
+  if (gate !== undefined) return gate
+  if (!isCorrelationKey(call.invocation))
+    throw new TypeError('the invocation of the call is not a correlation key')
+  const result = await deps.invoker.invoke(accessOf(call), {
+    ref: kept.ref,
+    action: kept.action as ActionName,
+    args: kept.args,
+    expectedDefinition: kept.definition as DefinitionDigest,
+    correlationKey: call.invocation,
+    signal: call.signal,
+    connectBound: deps.connectBound,
+  })
+  if (needsConnection(result)) {
+    if (kept.round >= MAX_CONNECT_ROUNDS) return stillNotConnected(call.name, kept.action)
+    return (
+      askToConnect(deps, { ...kept, round: kept.round + 1 }) ??
+      stillNotConnected(call.name, kept.action)
+    )
+  }
+  return answered(deps, call, { ...kept, on: 'person', round: 1 }, result)
 }

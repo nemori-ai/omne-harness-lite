@@ -55,9 +55,15 @@ export function ensureOptionsOf(connectBound: Millis | undefined): EnsureOptions
 export type TableRuntime = Readonly<{
   startBound: StartBound
   afterExit?: (error: unknown) => void
+  /** Told when a connection of the tenant becomes lost, degraded or ready again, so a status page reads it anew. */
+  changed?: (tenant: TenantId) => void
 }>
 
-export type SharedRuntime = Readonly<{ scope: Spawn; startBound: StartBound }>
+export type SharedRuntime = Readonly<{
+  scope: Spawn
+  startBound: StartBound
+  changed?: ((tenant: TenantId) => void) | undefined
+}>
 
 export type ClosedEndpoint = Readonly<{ ref: EndpointRef }>
 
@@ -388,6 +394,6 @@ export function createConnectionTable<P, S>(
     close,
     closeAll,
     isShut: () => shut,
-    runtime: { scope: { spawn: task => scope.spawn(task) }, startBound },
+    runtime: { scope: { spawn: task => scope.spawn(task) }, startBound, changed: runtime.changed },
   }
 }

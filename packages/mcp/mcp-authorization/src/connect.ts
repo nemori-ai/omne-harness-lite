@@ -22,9 +22,11 @@ import {
 } from './registration.ts'
 import { authorizationUrlOf, codeRequestOf, secretOf } from './requests.ts'
 import {
+  canonicalIssuer,
   challengeScopesOf,
   readResourceMetadata,
   readServerMetadata,
+  scopesToAsk,
   serverMetadataCandidatesOf,
   type AuthorizationServer,
   type ServerRefusal,
@@ -36,10 +38,25 @@ export type BeginInput = Readonly<{
   challenge?: string
   configured?: ConfiguredClient
   metadataDocument?: string
+  declaredScopes?: readonly string[]
+  sharedClients?: readonly SharedClient[]
   redirectUri: string
   initiator: string
   signal: AbortSignal
 }>
+
+export type SharedClient = Readonly<{ issuer: string; clientId: string; secret?: string }>
+
+export function sharedClientFor(
+  shared: readonly SharedClient[] | undefined,
+  issuer: string,
+): ConfiguredClient | undefined {
+  const found = shared?.find(each => canonicalIssuer(each.issuer) === canonicalIssuer(issuer))
+  if (found === undefined) return undefined
+  return found.secret === undefined
+    ? { clientId: found.clientId }
+    : { clientId: found.clientId, secret: found.secret }
+}
 
 export type BeginRefusal =
   | ServerRefusal
@@ -155,9 +172,10 @@ async function registrationFor(
 ): Promise<Outcome<ClientRegistration, BeginRefusal>> {
   const saved = await deps.records.registration(input.key.tenant, server.issuer)
   if ('failure' in saved) return fail('unavailable')
+  const configured = input.configured ?? sharedClientFor(input.sharedClients, server.issuer)
   const choice = chooseRegistration({
     server,
-    ...(input.configured === undefined ? {} : { configured: input.configured }),
+    ...(configured === undefined ? {} : { configured }),
     ...(input.metadataDocument === undefined ? {} : { metadataDocument: input.metadataDocument }),
     ...(saved.ok === 'absent' ? {} : { saved: saved.ok }),
   })
@@ -191,8 +209,8 @@ export async function begin(
   if ('failure' in server) return server
   const wanted = await wantedOf(deps, input.key)
   if ('failure' in wanted) return fail('unavailable')
-  const asked = challengeScopesOf(challenge)
-  const scopes = wanted.ok ?? (asked.length > 0 ? asked : named.scopes)
+  const scopes =
+    wanted.ok ?? scopesToAsk(input.declaredScopes, challengeScopesOf(challenge), named.scopes)
   const registration = await registrationFor(deps, input, server.ok, scopes)
   if ('failure' in registration) return registration
   const expiresAt = deps.now() + deps.pendingMs
@@ -228,7 +246,7 @@ export async function clientSecretOf(
       ? await deps.secrets.read({ kind: 'client', tenant: key.tenant, issuer })
       : deps.configuredSecret === undefined
         ? succeed('absent' as const)
-        : await deps.configuredSecret(key)
+        : await deps.configuredSecret(key, registration.clientId)
   if ('failure' in read) return read
   return succeed(read.ok === 'absent' ? undefined : read.ok)
 }

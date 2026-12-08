@@ -12,6 +12,7 @@ import {
   type SessionRef,
   type TenantId,
   loopNameSchema,
+  effortSchema,
 } from './values.ts'
 import { reportShapeSchema } from './shape.ts'
 
@@ -40,7 +41,7 @@ const callSchema = z.string().min(1).max(400)
 const ordinaryRequest = z
   .strictObject({
     mode: modeSchema.exclude(['workflow']),
-    agent: z.string().min(1).max(200),
+    agent: z.string().min(1).max(200).optional(),
     instruction: text,
     /** The shape the dispatcher hopes the report has. Handed over and echoed, never checked. */
     expectation: z.string().max(4000).nullable().optional(),
@@ -48,8 +49,14 @@ const ordinaryRequest = z
     /** The reference of the dispatching call: the identity of this request, and where its wait is. */
     call: callSchema,
     loop: loopNameSchema.nullable().optional(),
+    model: z.string().min(1).max(200).nullable().optional(),
+    effort: effortSchema.nullable().optional(),
   })
   .readonly()
+  .refine(request => request.mode === 'spawn' || request.agent !== undefined, {
+    path: ['agent'],
+    message: 'only a spawn may leave the agent definition out',
+  })
 const workflow = { mode: z.literal('workflow'), instruction: text, call: callSchema }
 
 export const dispatchRequestSchema = z.union([
@@ -59,11 +66,25 @@ export const dispatchRequestSchema = z.union([
 ])
 export type DispatchRequest = z.infer<typeof dispatchRequestSchema>
 
+export const MESSAGE_MEDIA_CEILING = 8
+
+export const contentReferenceSchema = z
+  .strictObject({
+    storage: z.string().min(1).max(200),
+    key: z.string().min(1).max(512),
+    mediaType: z.string().min(1).max(255),
+    bytes: z.string().regex(/^(0|[1-9][0-9]*)$/u),
+    digest: z.string().min(1).max(200),
+  })
+  .readonly()
+export type ContentRef = z.infer<typeof contentReferenceSchema>
+
 export const messageRequestSchema = z
   .strictObject({
     to: sessionRefSchema,
     text,
     id: z.string().min(1).max(200),
+    media: z.array(contentReferenceSchema).max(MESSAGE_MEDIA_CEILING).readonly().optional(),
   })
   .readonly()
 export type MessageRequest = z.infer<typeof messageRequestSchema>

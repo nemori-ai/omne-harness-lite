@@ -122,6 +122,7 @@ const ROOT = [
   'credentialRejectedAnswerOf',
   'digestDefinition',
   'isActionArgs',
+  'lostSignIn',
   'markUnavailable',
   'mcpCategoryDisplay',
   'mcpEndpointBodyContract',

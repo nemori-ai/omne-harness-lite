@@ -85,7 +85,7 @@ const EXPECTED: Readonly<
   SwitchWorkspace: [['invoke', 'ask', []]],
   Loops: [
     ['read', 'auto', ['help', 'list', 'show', 'current']],
-    ['select', 'auto', ['use']],
+    ['select', 'auto', ['use', 'clear']],
   ],
   OmneExtensionPoints: [['read', 'auto', ['help', 'tree', 'find', 'show', 'changes']]],
   OmneExtensions: [

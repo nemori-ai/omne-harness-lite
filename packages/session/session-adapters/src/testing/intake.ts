@@ -40,6 +40,7 @@ const DOUBLE_SOURCES: readonly InputSourceDeclaration[] = [
   source('test.background-outcome', 'Background outcome', SYSTEM, 'as-requested'),
   source('test.background-stop', 'Background stop', SYSTEM, 'never'),
   source('test.live-call', 'Live call', SYSTEM, 'as-requested'),
+  source('test.live-trace', 'Live call trace', SYSTEM, 'never'),
 ]
 
 const registry = createInputSourceRegistry()
@@ -49,6 +50,7 @@ const DERIVED: Readonly<Record<DerivedInputKind, string>> = {
   'background-outcome': 'test.background-outcome',
   'background-stop': 'test.background-stop',
   'live-call': 'test.live-call',
+  'live-trace': 'test.live-trace',
 }
 const derived: SessionDerivedInputs = {
   admission(kind) {
@@ -85,7 +87,7 @@ export function decideCreation(
 /** The double reads its own log back: the source each input was admitted by, and whether named sources still reach. */
 export function memorySessionReads(held: () => SessionState | null): JournalSessionReads {
   const background = inputSourceName(DERIVED['background-outcome'])
-  const live = inputSourceName(DERIVED['live-call'])
+  const live = [inputSourceName(DERIVED['live-call']), inputSourceName(DERIVED['live-trace'])]
   return {
     async provenance(inputs) {
       const state = held()

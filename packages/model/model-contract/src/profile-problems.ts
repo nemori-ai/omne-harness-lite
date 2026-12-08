@@ -43,8 +43,12 @@ function decisionsProblems(definition: ModelProfileDefinition<'decisions'>): rea
 }
 
 function liveProblems(definition: ModelProfileDefinition<'live'>): readonly string[] {
-  const { maxSessionSeconds } = definition
-  return maxSessionSeconds === null || POSITIVE.test(maxSessionSeconds) ? [] : ['maxSessionSeconds']
+  const { maxSessionSeconds, limits } = definition
+  const problems =
+    maxSessionSeconds === null || POSITIVE.test(maxSessionSeconds) ? [] : ['maxSessionSeconds']
+  for (const [name, limit] of Object.entries(limits))
+    if (!POSITIVE.test(limit)) problems.push(`limits.${name}`)
+  return problems
 }
 
 const INTEGER = /^(0|-?[1-9][0-9]*)$/

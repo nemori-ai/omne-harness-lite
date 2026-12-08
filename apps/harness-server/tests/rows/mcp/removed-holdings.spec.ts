@@ -32,6 +32,7 @@ function worldOf(rows: KeptHolding[], held: EndpointRef[]) {
   const world = {
     rows,
     held: held as EndpointRef[] | 'unknown',
+    placed: new Map<string, boolean | 'unknown'>(),
     keptFails: false,
     endFails: false,
     lists: 0,
@@ -56,6 +57,10 @@ function worldOf(rows: KeptHolding[], held: EndpointRef[]) {
       if (world.endFails) return fail('unavailable')
       world.ended.push(key)
       return succeed(true)
+    },
+    async (_tenant, holding) => {
+      const placed = world.placed.get(holding) ?? false
+      return placed === 'unknown' ? fail('unknown') : succeed(placed)
     },
   )
   return { world, read }
@@ -118,4 +123,27 @@ it('a read of what is held that is not known is answered as it is and sweeps not
   await settled()
   expect(world.lists).toBe(0)
   expect(world.forgot).toEqual([])
+})
+
+it('a holding a plugin put keeps its grant while the plugin still places it, though it is not yet among the held refs after a start', async () => {
+  const placed = 'plugin:google-workspace/gmail'
+  const { world, read } = worldOf([kept(placed, ['gmail'])], [])
+  world.placed.set(placed, true)
+  await read(home)
+  await settled()
+  expect({ ended: world.ended, forgot: world.forgot }).toEqual({ ended: [], forgot: [] })
+})
+
+it('a holding a plugin put loses its grant once the plugin no longer places it; an unknown answer keeps it and is asked again', async () => {
+  const placed = 'plugin:google-workspace/gmail'
+  const { world, read } = worldOf([kept(placed, ['gmail'])], [])
+  world.placed.set(placed, 'unknown')
+  await read(home)
+  await settled()
+  expect(world.ended).toEqual([])
+  world.placed.set(placed, false)
+  await read(home)
+  await settled()
+  expect(world.ended).toEqual([{ tenant: home, holding: placed, endpoint: 'gmail' }])
+  expect(world.forgot).toEqual([placed])
 })

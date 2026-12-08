@@ -70,5 +70,5 @@ export {
 } from './tool-receiving-material.ts'
 
 export { createAgentActionQualification } from './action-qualification.ts'
-export { OFFICIAL_LOOP } from './official-loop/index.ts'
+export { LIVE_LOOP, OFFICIAL_LOOP, OFFICIAL_LOOPS, officialLoop } from './official-loop/index.ts'
 export type { AgentActionQualificationSources } from './action-qualification.ts'

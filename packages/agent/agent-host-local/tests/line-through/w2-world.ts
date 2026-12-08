@@ -342,6 +342,7 @@ export type W2Options = Readonly<{
   toolProcess?: string
   enabledExtensions?: Dependencies['enabledExtensions']
   systemExtensions?: Dependencies['systemExtensions']
+  sources?: LineWorldOptions['sources']
 }>
 
 const LONG_RUN_LIMITS = {
@@ -456,6 +457,7 @@ export async function openW2World(options: W2Options) {
     ...(options.wrapModels === undefined ? {} : { wrapModels: options.wrapModels }),
     ...(options.deployedTenants === undefined ? {} : { deployedTenants: options.deployedTenants }),
     ...(options.progression === undefined ? {} : { progression: options.progression }),
+    ...(options.sources === undefined ? {} : { sources: options.sources }),
     storageLimits: { ...LONG_RUN_LIMITS, ...options.storageLimits },
     hostPlugin,
     ...(earlier === 'session' ? { holder: 'external' as const } : {}),

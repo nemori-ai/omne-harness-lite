@@ -45,7 +45,7 @@ describe('the scope of the connection table', () => {
   })
 
   it('is created by the table: the runtime it is given has no scope', () => {
-    expectTypeOf<keyof TableRuntime>().toEqualTypeOf<'startBound' | 'afterExit'>()
+    expectTypeOf<keyof TableRuntime>().toEqualTypeOf<'startBound' | 'afterExit' | 'changed'>()
   })
 
   it('is what within takes: the spawn view, not a whole scope', () => {

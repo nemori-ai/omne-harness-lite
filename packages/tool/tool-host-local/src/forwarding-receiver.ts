@@ -83,10 +83,10 @@ export function createForwardingReceiver<P, B extends ContentBlock>(
         return fail({ kind: 'unavailable', dependency: 'invocation-source' })
       const { stored } = found.ok
       const verified = await forwarding.verifyStored(access, stored)
-      if ('failure' in verified)
-        return verified.failure.kind === 'denied'
-          ? fail({ kind: 'denied' })
-          : fail({ kind: 'unavailable', dependency: 'invocation-source' })
+      if ('failure' in verified && verified.failure.kind === 'denied')
+        return fail({ kind: 'denied' })
+      if ('failure' in verified && !(await forwarding.standing(access, stored)))
+        return fail({ kind: 'unavailable', dependency: 'invocation-source' })
       if (
         stored.call !== reference.ok.call ||
         stored.admission !== reference.ok.admission ||

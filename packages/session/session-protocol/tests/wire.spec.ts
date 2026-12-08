@@ -305,8 +305,8 @@ describe('select-loop', () => {
     expect(sessionProtocol.operations['read-loop-selection'].since).toBe(6)
   })
 
-  it('reads one record of the loop by its entry, new in revision 10', () => {
-    expect(sessionProtocol.operations['read-call-record'].since).toBe(10)
+  it('reads one record of the loop by its entry, new in revision 11', () => {
+    expect(sessionProtocol.operations['read-call-record'].since).toBe(11)
   })
 })
 

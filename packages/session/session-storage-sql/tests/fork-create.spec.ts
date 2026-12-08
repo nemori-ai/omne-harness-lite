@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { creation, operationId, sessionId } from '@omne-harness/session-contract/testing'
 import { canonicalText, sha256 } from '../src/codec.ts'
 import { app, TENANT_A, type App } from './fixtures/app.ts'
+import { FORK_SETTLED_WINDOW } from '@omne-harness/session-contract'
 import {
+  answer,
+  calling,
   childOf,
   count,
   DOMAIN,
@@ -10,6 +13,7 @@ import {
   messageText,
   remind,
   rowsOf,
+  seedMessages,
   seedRows,
   seededId,
   tailOf,
@@ -312,7 +316,6 @@ describe('a create with a source is judged against what the source shows', () =>
       'out-of-bounds',
     ],
     ['a position below the prefix', () => ({ position: '2' }), 'out-of-bounds'],
-    ['a point inside the view of an idle source', () => ({ upper: '3' }), 'not-a-boundary'],
   ] as const)('refuses %s and writes nothing', async (_name, change, reason) => {
     const a = await source(4)
     const point = await wholeOf(a, 'session-1')
@@ -328,8 +331,20 @@ describe('a create with a source is judged against what the source shows', () =>
     expect(count(a, 'sl_entry', 'session-1')).toBe(entries)
   })
 
-  it('refuses the whole view of a source whose Run is unfinished', async () => {
+  it('refuses a point of an idle source between a call and its result', async () => {
+    const a = await source(2)
+    seedMessages(a, 'session-1', calling('c1'), answer('c1'))
+    const point = { ...(await wholeOf(a, 'session-1')), upper: '3' }
+    expect(failureOf(await a.create(TENANT_A, 'child-1', childOf('session-1', point)))).toEqual({
+      kind: 'invalid',
+      field: 'creation.fork.point',
+      reason: 'not-a-boundary',
+    })
+  })
+
+  it('refuses the whole view of a source whose Run is unfinished while a call of it waits', async () => {
     const a = await source(3)
+    seedMessages(a, 'session-1', calling('c1'))
     ok(await a.accept(TENANT_A, 'session-1', 'first'), 'accept')
     const started = await a.port.commit({
       access: a.access(TENANT_A),
@@ -516,5 +531,104 @@ describe('what reading a view costs (C4)', () => {
     expect(plan).toEqual([
       'SEARCH sl_view_segment USING PRIMARY KEY (tenant=? AND session=? AND epoch=?)',
     ])
+  })
+})
+
+/** A source in a Run: what its view ends in is all that tells whether the end is a request boundary. */
+async function running(rows: number): Promise<App> {
+  const a = await source(rows)
+  ok(await a.accept(TENANT_A, 'session-1', 'first'), 'accept')
+  const started = await a.port.commit({
+    access: a.access(TENANT_A),
+    command: {
+      kind: 'startRun',
+      input: {
+        tenant: TENANT_A,
+        session: sessionId('session-1'),
+        operation: operationId('start'),
+        entry: 'interactive',
+        candidate: creation().definition.candidate,
+        instance: { owner: 'agent', id: 'instance-1' },
+      },
+    },
+    guards: [],
+  })
+  ok(started, 'start a Run of the source')
+  return a
+}
+
+const atEnd = (a: App, session = 'session-1') =>
+  a.port.history.readForkPoint({ ...a.access(TENANT_A, session), asking: null })
+const NONE = { ok: { kind: 'none' } }
+
+describe('the end of a view, asked for without a message, is a point while no call of it waits (SF-4)', () => {
+  it('answers the end after a delivered input, with the tail of the log', async () => {
+    const a = await running(2)
+    seedMessages(
+      a,
+      'session-1',
+      calling('c1'),
+      answer('c1'),
+      JSON.parse(messageText('user', 'more')),
+    )
+    const whole = await wholeOf(a, 'session-1')
+    expect(whole.upper).toBe('5')
+    expect(await atEnd(a)).toEqual({ ok: { kind: 'point', point: whole } })
+  })
+
+  it('answers none while a result of two calls is missing, and the end once both are there', async () => {
+    const a = await running(2)
+    seedMessages(a, 'session-1', calling('c1', 'c2'))
+    expect(await atEnd(a)).toEqual(NONE)
+    seedMessages(a, 'session-1', answer('c1'))
+    expect(await atEnd(a)).toEqual(NONE)
+    seedMessages(a, 'session-1', answer('c2'))
+    expect(await atEnd(a)).toEqual({ ok: { kind: 'point', point: await wholeOf(a, 'session-1') } })
+  })
+
+  it('answers the end of an idle session', async () => {
+    const a = await source(3)
+    expect(await atEnd(a)).toEqual({ ok: { kind: 'point', point: await wholeOf(a, 'session-1') } })
+  })
+
+  it('answers none where the newest rows are results and reach back to no assistant message', async () => {
+    const a = await running(1)
+    const calls = Array.from({ length: FORK_SETTLED_WINDOW }, (_, at) => `c${String(at)}`)
+    seedMessages(a, 'session-1', calling(...calls), ...calls.map(answer))
+    expect(await atEnd(a)).toEqual(NONE)
+  })
+
+  it('forks at that end: the prefix is the view of the source then, and stays so (SF-1)', async () => {
+    const a = await running(2)
+    seedMessages(a, 'session-1', calling('c1'), answer('c1'))
+    const read = await atEnd(a)
+    if (!('ok' in read) || read.ok.kind !== 'point') throw new Error(JSON.stringify(read))
+    const then = (await rowsOf(a, 'session-1')).rows
+    ok(await a.create(TENANT_A, 'child-1', childOf('session-1', read.ok.point)), 'fork')
+    expect((await rowsOf(a, 'child-1')).rows).toEqual(then)
+    seedRows(a, 'session-1', 2, 'user')
+    ok(await remind(a, 'session-1', 'later'), 'the source goes on')
+    expect((await rowsOf(a, 'child-1')).rows).toEqual(then)
+  })
+
+  it('takes the end it read though the source delivered one more input before the create', async () => {
+    const a = await running(2)
+    seedMessages(a, 'session-1', calling('c1'), answer('c1'))
+    const read = await atEnd(a)
+    if (!('ok' in read) || read.ok.kind !== 'point') throw new Error(JSON.stringify(read))
+    seedRows(a, 'session-1', 1, 'user')
+    ok(await a.create(TENANT_A, 'child-1', childOf('session-1', read.ok.point)), 'fork')
+    expect((await rowsOf(a, 'child-1')).rows).toHaveLength(4)
+  })
+
+  it('refuses a point among the results of parallel calls', async () => {
+    const a = await running(2)
+    seedMessages(a, 'session-1', calling('c1', 'c2'), answer('c1'), answer('c2'))
+    const point = { ...(await wholeOf(a, 'session-1')), upper: '4' }
+    expect(failureOf(await a.create(TENANT_A, 'child-1', childOf('session-1', point)))).toEqual({
+      kind: 'invalid',
+      field: 'creation.fork.point',
+      reason: 'not-a-boundary',
+    })
   })
 })

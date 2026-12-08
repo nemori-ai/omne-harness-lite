@@ -716,7 +716,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   'server-entry': {
     provides: ['accessCalls', 'accessRegistry', 'protocolCalls'],
-    injects: ['principalIssuer', 'telemetry', 'dynamis', 'storageSync'],
+    injects: ['principalIssuer', 'principalVerifier', 'telemetry', 'dynamis', 'storageSync'],
     phase: 'entry',
   },
   'identity-access': { injects: ['accessRegistry'] },

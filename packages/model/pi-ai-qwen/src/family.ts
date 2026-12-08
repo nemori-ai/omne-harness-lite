@@ -2,10 +2,10 @@ import type { PiChatBinding, PiFamily } from '@omne-harness/pi-ai-transport'
 import { bindChatCompletions } from '@omne-harness/pi-ai-transport/chat-completions'
 import {
   byteLimitOf,
-  optionalRequestBytes,
   chatTextHooks,
   defineGatewayFamily,
   type GatewayFamilyConfig,
+  requestLimitsOf,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createQwenMeter } from './meter.ts'
@@ -34,7 +34,7 @@ export function createQwenFamily(config: QwenFamilyConfig): PiFamily<PiChatBindi
         meter: createQwenMeter(record, tokenizer, config.margin),
         limits: config.limits,
         voiceBytes,
-        ...optionalRequestBytes(record),
+        ...requestLimitsOf(record),
         release,
       })
     },

@@ -314,7 +314,7 @@ it('treats source and result reordering as changed creation input, not same-oper
   ).toBe('conflict')
 })
 
-describe('exact interpreter and replay evidence', () => {
+describe('interpreter revision and replay evidence', () => {
   const batch = () => {
     const s = initializationScenario({
       initialization: { sources: [registrationSource('a')], results: [ready('context', 'a')] },
@@ -323,9 +323,8 @@ describe('exact interpreter and replay evidence', () => {
   }
   it.each([
     'sha256:5f2509c9e01e5e248f8ea47eca236bdeec25981cd6b62e89c4e166175743f196',
-    'sha256:ebca6f5b3f2831d77efc80b3e91bf8f66d01a76297c0d82341441dcb048909db',
-    'sha256:46c57d0bda8e58aa139fea36f567ad9fe59ae6a4b78a2549df86555556979613',
-  ])('replays the release %s and appends a current selection to its snapshot', digest => {
+    'sha256:24822b888756bec033843f8a9cecf08aff0a3b55a9d0847221f7eb3f300638f8',
+  ])('replays the build %s and appends a current selection to its snapshot', digest => {
     const initial = batch()
     const prior = { ...SESSION_INTERPRETER, digest }
     const replayed = reduce(null, {
@@ -373,9 +372,9 @@ describe('exact interpreter and replay evidence', () => {
         ]),
       },
     })
-    expect(
-      reduce({ ...existing, interpreter: { ...prior, digest: 'sha256:unknown' } }, next),
-    ).toMatchObject({ kind: 'quarantined' })
+    expect(reduce({ ...existing, interpreter: { ...prior, revision: '4' } }, next)).toMatchObject({
+      kind: 'quarantined',
+    })
   })
   it('replays an identical batch and rejects same-revision edited facts', () => {
     const original = batch()

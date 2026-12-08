@@ -17,7 +17,15 @@ export type DispatchHolder = {
   reports: DispatchReports | null
   /** The turn a dispatching session reads its workspace by; undefined when the session cannot be read. */
   turns: DispatcherTurns | null
+  defaultModels: DefaultModels | null
 }
+
+/** The route a definition starts its sessions on by default, as a dispatching session sees it: null when it names none, undefined when it cannot be read now. */
+export type DefaultModels = (
+  tenant: TenantId,
+  agent: string,
+  dispatcher: string,
+) => Promise<string | null | undefined>
 
 export type DispatcherTurns = (
   tenant: TenantId,
@@ -36,6 +44,7 @@ export function dispatchHolder(ctx: Context): DispatchHolder {
     copies: null,
     reports: null,
     turns: null,
+    defaultModels: null,
   }
   holders.set(root, created)
   return created

@@ -225,3 +225,27 @@ describe('forwarding receiver custody protocol over an explicit store double', (
     expect(read.kind === 'complete' && read.records).toHaveLength(2)
   })
 })
+
+describe('a forwarded child that outlives the records of its parent', () => {
+  it('still has its result saved by the binding stored when it was forwarded; another subject is refused', async () => {
+    const f = await receiverFixture()
+    f.deleteParent()
+    expect(ok(await f.push()).key).toEqual(f.payload.key)
+    const other = await f.source.receiver.push({
+      access: { ...f.parent, principal: 'mallory' },
+      delivery: f.payload,
+      signal: new AbortController().signal,
+    })
+    expect(other).toMatchObject({ failure: { kind: 'denied' } })
+  })
+})
+
+describe('a forwarded child whose parent is still there but cannot be read for a moment', () => {
+  it('has its result not saved, answers unavailable, and saves it once the parent can be read (#2099)', async () => {
+    const f = await receiverFixture()
+    f.blind('read', 0)
+    expect(await f.push()).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(f.sighted()).toBe(false)
+    expect(ok(await f.push()).key).toEqual(f.payload.key)
+  })
+})

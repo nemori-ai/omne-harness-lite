@@ -252,7 +252,7 @@ function modelRecords(combinationVersion: string) {
       maxQueueResidenceMs: 30_000,
       checkIntervalMs: 1000,
     },
-    initial: { maxRecords: 1024, maxBindings: 4, maxCallsPerBinding: 1024 },
+    initial: { maxBindings: 4 },
     sendStage: {
       maxRetainedAttempts: 16,
       materialization: { maxRecords: LOCAL_CONCURRENT_MODEL_CALLS },
@@ -269,7 +269,7 @@ function modelRecords(combinationVersion: string) {
         maxDecisionBytes: 524_288,
         maxProductBytes: 20_971_520,
         maxDownloadBytes: 268_435_456,
-        maxRequestBytes: 10_485_760,
+        maxRequestBytes: 33_554_432,
         maxErrorBodyBytes: 4096,
         maxEventBytes: 1_048_576,
         json: {
@@ -674,7 +674,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       'tool-bindings',
       {
         tools: {
-          attemptMs: 250,
+          attemptMs: 10_000,
           resultPageBytes: 65_536,
           replyMaxBytes: 65_536,
           contentPageBytes: 16_384,
@@ -738,7 +738,13 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       'session-diagnostics-access',
       { diagnosticsKinds: [...LOCAL_DIAGNOSTICS_KINDS], ...LOCAL_DIAGNOSTICS_LIMITS },
     ],
-    ['server-entry', { listenPort: settings.port }],
+    [
+      'server-entry',
+      {
+        listenPort: settings.port,
+        callerTokenKeyFile: path.join(locations.storageRoot, 'caller-token.key'),
+      },
+    ],
   ]
   return {
     ops: local.map(([id, config]) => ({

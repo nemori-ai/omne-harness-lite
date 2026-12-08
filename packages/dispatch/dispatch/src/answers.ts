@@ -8,6 +8,7 @@ import {
   type ContextCopies,
   type DispatchAuthority,
   type DispatchReports,
+  type ModelChoices,
   type ReconcileHints,
 } from './ports.ts'
 import type { DispatchSessions } from './session-port.ts'
@@ -26,6 +27,7 @@ export type DispatchingDependencies = Readonly<{
   waits: ReportWaits
   copies: ContextCopies
   definitions: AgentDefinitions
+  models: ModelChoices
   clock: Clock
   limits: DispatchLimits
   /** Called after a dispatch changed. Only a wake-up: the registry holds what is to be done. */

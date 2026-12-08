@@ -4,6 +4,7 @@ import {
   loopNamedCallOf,
   type LoopAct,
   type LoopData,
+  type Access,
   type ActionToolCall,
   type ActionQualification,
   type ActionQualificationRequest,
@@ -25,6 +26,7 @@ import { askedIndex, askedReply, proposedAction, type ActCall } from './engine/m
 import type { ModelResult } from './model-result.ts'
 import { originalOf } from './engine/nested-steps.ts'
 import { conclusionsOf, effectOf, rewrittenArguments } from './engine/passes.ts'
+import { askLiveRoute, routedTo } from './engine/live-route.ts'
 import {
   gatedToolCall,
   loopAction,
@@ -40,7 +42,7 @@ export type AgentActionQualificationSources<P> = Readonly<{
   materials: Pick<Dependencies<P>['materials'], 'read'>
   toolRequests?: Pick<NonNullable<Dependencies<P>['toolRequests']>, 'describe'> | undefined
   /** Names the tool action a call of a model by its name is judged as; without it no such call qualifies. */
-  namedCalls?: Pick<NonNullable<Dependencies<P>['namedCalls']>, 'gate'> | undefined
+  namedCalls?: Pick<NonNullable<Dependencies<P>['namedCalls']>, 'gate' | 'live'> | undefined
   loops: Pick<AgentLoopJournal<P>, 'loadLoop'>
 }>
 const unavailable = (): Outcome<never, Failure> =>
@@ -145,16 +147,19 @@ function proposedFrom<P>(sources: AgentActionQualificationSources<P>): Proposed<
   }
 }
 
-/** The tool action a call the loop makes for itself is judged as: its own tool call, or the gate of a call of a model by its name. */
-function ownCall<P>(
+/** The tool action a call the loop makes for itself is judged as: its own tool call, or the gate of a call of a model by its name, a live call on the model it went to, asked again as when it was issued. */
+async function ownCall<P>(
   gates: AgentActionQualificationSources<P>['namedCalls'],
+  access: Access<P>,
   asked: Extract<LoopRecordView['calls'][number], { kind: 'asked' }>,
-): LoopToolCall | null {
+): Promise<Outcome<LoopToolCall | null, Failure>> {
   const named = loopNamedCallOf(asked.target, asked.request)
-  const gate = named === null ? undefined : gates?.gate(named)
-  return gate === undefined
-    ? loopToolCall(asked.call, asked.target, asked.request)
-    : gatedToolCall(asked.call, gate)
+  if (named === null || gates === undefined)
+    return succeed(loopToolCall(asked.call, asked.target, asked.request))
+  const route = await askLiveRoute(gates.live.bind(gates), access, named)
+  if (route !== null && 'failure' in route) return route
+  const judged = route?.ok.kind === 'live' ? routedTo(named, route.ok.route) : named
+  return succeed(gatedToolCall(asked.call, gates.gate(judged)))
 }
 
 async function qualifyLoop<P>(
@@ -193,7 +198,9 @@ async function qualifyLoop<P>(
   const proposed =
     target.kind === 'act' ? await proposedOf(input, asked.request, index) : succeed(null)
   if ('failure' in proposed) return proposed
-  const call = proposed.ok ?? ownCall(sources.namedCalls, asked)
+  const own = proposed.ok === null ? await ownCall(sources.namedCalls, input, asked) : null
+  if (own !== null && 'failure' in own) return unavailable()
+  const call = proposed.ok ?? own?.ok ?? null
   if (call === null || !same(call.original, fixed.original)) return denied()
   const consumer = loopConsumer(input.execution, input.action)
   const described = await qualifyTool(sources.toolRequests, input, consumer, call.original)

@@ -449,10 +449,12 @@ describe('the loop definition body', () => {
     const refused = (value: Record<string, unknown>) => contract.judge(body({ ...whole, ...value }))
     expect(refused({ name: 'a.b' })).toEqual({ ok: false, rejected: 'invalid-name' })
     expect(refused({ name: 5 })).toEqual({ ok: false, rejected: 'invalid-name' })
-    expect(refused({ name: 'default' })).toEqual({ ok: false, rejected: 'invalid-name' })
-    expect(decodeLoopDefinition(body({ ...whole, name: 'default' }))).toMatchObject({
-      failure: { reason: "name default is the official loop's; name the loop otherwise" },
-    })
+    for (const official of ['default', 'live']) {
+      expect(refused({ name: official })).toEqual({ ok: false, rejected: 'invalid-name' })
+      expect(decodeLoopDefinition(body({ ...whole, name: official }))).toMatchObject({
+        failure: { reason: `name ${official} is an official loop's; name the loop otherwise` },
+      })
+    }
     expect(refused({ summary: '  ' })).toEqual({ ok: false, rejected: 'invalid-summary' })
     expect(refused({ summary: 5 })).toEqual({ ok: false, rejected: 'invalid-summary' })
     expect(refused({ description: 5 })).toEqual({ ok: false, rejected: 'invalid-description' })

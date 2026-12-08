@@ -4,6 +4,7 @@ import type {
   Preparation,
   RequestPreparation,
   RuntimeConditions,
+  SelectedModel as AgentSelectedModel,
 } from '@omne-harness/agent-contract'
 import type * as M from '@omne-harness/model-contract'
 import { parseRecordEntryRef, type RecordEntryRef } from '@omne-harness/message'
@@ -31,10 +32,11 @@ import {
 import type { ContextHolderParts } from '@omne-harness/request-context-cordis-contract'
 import { createContextMeasurer, type ContextMeasure } from './measure.ts'
 import type { ModelRequestPreparation } from './translate.ts'
-import type { ContextMaterials, Place } from './materials.ts'
+import { placeOf, type ContextMaterials, type Place } from './materials.ts'
 import { canonical, digest, tenantText } from './records.ts'
-import { createStaging, type StagedGroups } from './staging.ts'
+import { createStaging, type StagedGroups, type Staging } from './staging.ts'
 import { createCompactionAssessment, freezeCompaction } from './compaction.ts'
+import { createOpeningPreparation, OPENING_ENDS } from './opening.ts'
 import { readMemento, saveMemento, type RequestMemento } from './request-memento.ts'
 import {
   absentDefinitions,
@@ -45,6 +47,7 @@ import {
   failureOfModel,
   failureOfRead,
   selectedModel,
+  type Answer,
   unavailable,
   type DefinitionSource,
   type ToolsSource,
@@ -67,7 +70,6 @@ export type AgentRequests<P> = RequestPreparation<P> &
     close(): Promise<SourceSettlement>
   }>
 
-type Answer<T> = Readonly<{ ok: T }> | Readonly<{ failure: Failure }>
 type Candidate = Extract<AssemblyResult, { candidate: RequestCandidate }>['candidate']
 type Common = Pick<Preparation, 'id' | 'purpose' | 'position' | 'source' | 'state' | 'schema'>
 
@@ -108,6 +110,46 @@ async function promptGroupOf<P>(
   }
 }
 
+async function register<P>(
+  options: AgentRequestsOptions<P>,
+  staging: Staging<P>,
+  access: Access<P>,
+  target: ContextTarget,
+): Promise<Answer<ContextRegistration>> {
+  const generation = `agent-context-${++generations}`
+  let result
+  try {
+    result = await options.requestContext.register({
+      access,
+      target,
+      owner: options.materials.owner,
+      sources: {
+        groups: staging.sources(generation),
+        adopted: options.parts.adopted,
+        history: options.parts.history,
+        eligibility: options.parts.eligibility,
+        preparation: options.preparation,
+      },
+    })
+  } catch {
+    return { failure: unavailable('source-registration-failed') }
+  }
+  switch (result.kind) {
+    case 'registered':
+      return { ok: result.handle }
+    case 'denied':
+      return { failure: unavailable('source-registration-denied') }
+    case 'conflict':
+      return { failure: unavailable('source-set-conflict') }
+    case 'unknown':
+      return { failure: unavailable('source-registration-unknown') }
+    case 'invalid':
+      return { failure: invalid(result.field, result.reason) }
+    case 'unavailable':
+      return { failure: unavailable(result.diagnostic, 'request-context') }
+  }
+}
+
 export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentRequests<P> {
   const { materials, parts, requestContext, model } = options
   const definitions: DefinitionSource<P> = options.definitions ?? absentDefinitions
@@ -117,49 +159,11 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
   const registrations = new Map<string, Promise<Answer<ContextRegistration>>>()
   let closed = false
 
-  async function register(
-    access: Access<P>,
-    target: ContextTarget,
-  ): Promise<Answer<ContextRegistration>> {
-    const generation = `agent-context-${++generations}`
-    let result
-    try {
-      result = await requestContext.register({
-        access,
-        target,
-        owner,
-        sources: {
-          groups: staging.sources(generation),
-          adopted: parts.adopted,
-          history: parts.history,
-          eligibility: parts.eligibility,
-          preparation: options.preparation,
-        },
-      })
-    } catch {
-      return { failure: unavailable('source-registration-failed') }
-    }
-    switch (result.kind) {
-      case 'registered':
-        return { ok: result.handle }
-      case 'denied':
-        return { failure: unavailable('source-registration-denied') }
-      case 'conflict':
-        return { failure: unavailable('source-set-conflict') }
-      case 'unknown':
-        return { failure: unavailable('source-registration-unknown') }
-      case 'invalid':
-        return { failure: invalid(result.field, result.reason) }
-      case 'unavailable':
-        return { failure: unavailable(result.diagnostic, 'request-context') }
-    }
-  }
-
   async function registered(access: Access<P>, target: ContextTarget): Promise<Failure | null> {
     const name = `${tenantText(target.tenant)}|${target.scope.ref}`
     let pending = registrations.get(name)
     if (pending === undefined) {
-      pending = register(access, target)
+      pending = register(options, staging, access, target)
       registrations.set(name, pending)
     }
     const result = await pending
@@ -309,10 +313,10 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
       | 'beforeModelCall'
       | 'previous'
       | 'definition'
-      | 'selection'
       | 'conditions'
       | 'alterations'
-    >,
+    > &
+      Readonly<{ selection?: AgentSelectedModel }>,
     history: HistoryEvidence,
     transition: TransitionEvidence | null,
   ): Promise<Answer<StagedGroups<P>>> {
@@ -361,8 +365,12 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
           input.definition,
           input.conditions.segments ?? [],
         ),
-        model: { kind: 'value', value: selectedModel(input.selection) },
-        tools: await options.tools({ access, conditions: input.conditions }),
+        ...(input.selection === undefined
+          ? OPENING_ENDS
+          : {
+              model: { kind: 'value', value: selectedModel(input.selection) },
+              tools: await options.tools({ access, conditions: input.conditions }),
+            }),
         control: {
           kind: 'value',
           value: {
@@ -525,6 +533,15 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
     return succeed(answer.ok)
   }
 
+  const prepareOpening = createOpeningPreparation<P>({
+    closed: () => closed,
+    parts,
+    materials,
+    groups: (input, history) =>
+      groupsOf({ ...input, previous: null, alterations: [], beforeModelCall: null }, history, null),
+    staged,
+  })
+
   const failed = (answer: object): boolean => 'failure' in answer
   return {
     prepare: input =>
@@ -538,6 +555,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
       ),
     resume: input =>
       measurer.segment('resume', input.advance.execution, () => resume(input), failed),
+    prepareOpening,
     async close() {
       closed = true
       const pending = [...registrations.values()]
@@ -547,18 +565,5 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
       )
       return settledAll(await Promise.all(handles.map(handle => handle.withdraw().settled)))
     },
-  }
-}
-
-function placeOf(
-  tenant: string,
-  target: ContextTarget,
-  advance: Readonly<{ execution: string; executionAttachment: string }>,
-): Place {
-  return {
-    tenant,
-    scope: target.scope.ref,
-    execution: advance.execution,
-    attachment: advance.executionAttachment,
   }
 }

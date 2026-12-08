@@ -35,10 +35,12 @@ describe('the moment of a spawn', () => {
     expect(c.asked).toEqual([{ tenant: LEGAL_TENANT, session: PARENT, asking: ASKING }])
   })
 
-  it('is none without asking Session when no model step made the call', async () => {
+  it('is the end of the conversation now when no model step made the call', async () => {
     const c = copies(read(POINT))
-    expect(await c.copies.moment(TENANT, PARENT, null)).toEqual(read({ kind: 'none' }))
-    expect(c.asked).toEqual([])
+    expect(await c.copies.moment(TENANT, PARENT, null)).toEqual(
+      read({ kind: 'moment', moment: forkPointText(POINT) }),
+    )
+    expect(c.asked).toEqual([{ tenant: LEGAL_TENANT, session: PARENT, asking: null }])
   })
 
   it('is none when the session names no point, and for a tenant text that is no tenant without asking', async () => {

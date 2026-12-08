@@ -207,6 +207,41 @@ it("lists an endpoint a plugin put, and adopts it with the plugin's settings for
   ])
 })
 
+it("a plugin's endpoint nobody gave an address is at the address its body gives as a default; a set address wins", async () => {
+  const body = {
+    kind: 'object',
+    entries: [
+      ...(bodyOf('oauth') as { entries: unknown[] }).entries,
+      {
+        key: 'defaults',
+        value: {
+          kind: 'object',
+          entries: [{ key: 'target', value: text('https://gmailmcp.googleapis.com/mcp/v1') }],
+        },
+      },
+    ],
+  }
+  const facts = placedFacts({ body } as Partial<PlacedEndpoint>, 'oauth')
+  const unset = new Map([
+    ['target', { kind: 'unset', revision: '0' }],
+    ['connect-timeout', { kind: 'set', value: 5000, revision: '1' }],
+    ['client-id', { kind: 'unset', revision: '0' }],
+  ] as const)
+  const defaulted = { ...facts, settings: async () => unset }
+  const adopt = async (f: EndpointFacts) => {
+    const adopted = await createEndpointAdoption(f).endpoints(
+      { principal: null, tenant: home },
+      null,
+    )
+    if (!('ok' in adopted)) throw new Error(JSON.stringify(adopted))
+    return adopted.ok.map(each => each.settings.target)
+  }
+  expect(await adopt(defaulted)).toEqual([
+    { kind: 'value', value: 'https://gmailmcp.googleapis.com/mcp/v1' },
+  ])
+  expect(await adopt(facts)).toEqual([{ kind: 'value', value: 'https://notes.example/mcp' }])
+})
+
 it('a tenant that never registered assets holds no endpoint: only what its plugins put, and no held one is asked of; assets that cannot be had are not known', async () => {
   const none = { ...placedFacts(), assets: async () => 'none' as const }
   expect(await heldEndpointRefs(none, home)).toEqual(succeed([placedRef]))

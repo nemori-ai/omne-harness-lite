@@ -58,7 +58,7 @@ function scene(
   const core = coreOptions([tenant])
   const sqlite = sqliteStorage()
   const run = createModelInitialRun<Principal>({
-    limits: { maxRecords: 8, maxBindings: 2, maxCallsPerBinding: 4 },
+    limits: { maxBindings: 2 },
     checkOriginRead: () => ({ ok: undefined }),
   })
   let result: SqlModelCommands<Principal>
@@ -251,7 +251,7 @@ it('memory and SQL expose the same confirmed origin, state and private channel b
       },
     })),
     initialRun: createModelInitialRun<Principal>({
-      limits: { maxRecords: 8, maxBindings: 2, maxCallsPerBinding: 4 },
+      limits: { maxBindings: 2 },
       checkOriginRead: () => ({ ok: undefined }),
     }),
     observation: { limits, timing },

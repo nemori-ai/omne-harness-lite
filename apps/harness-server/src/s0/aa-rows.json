@@ -636,6 +636,7 @@
       "row": "server-entry",
       "names": [
         "principalIssuer",
+        "principalVerifier",
         "identityGovernance"
       ]
     },

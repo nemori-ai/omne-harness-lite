@@ -24,6 +24,7 @@ export type LoopNodeEntry = Readonly<{
   fields: Readonly<Record<string, LoopFieldRule>>
   outcomes: readonly string[]
   named?: string
+  exclusive?: readonly string[]
   uses: readonly LoopNodeUse[]
 }> &
   (
@@ -223,11 +224,14 @@ export const LOOP_DEFINITION_CATALOG = {
   live_open: {
     where: 'anywhere',
     fields: {
-      model: expression(true),
+      model: expression(false),
       instructions: expression(true),
       history: expression(false),
+      conversation: literal(z.literal(true)),
       voice: expression(false),
+      media: expression(false),
     },
+    exclusive: ['conversation', 'history'],
     outcomes: ['opened', 'failed', 'blocked'],
     uses: [{ of: 'model', kind: 'live' }],
     variants: [],
@@ -254,9 +258,12 @@ export const LOOP_DEFINITION_CATALOG = {
   agent: {
     where: 'anywhere',
     fields: {
-      agent: expression(true),
+      mode: literal(z.enum(['delegate', 'spawn'])),
+      agent: expression(false),
       instruction: expression(true),
       loop: expression(false),
+      model: expression(false),
+      effort: expression(false),
       expectation: expression(false),
       shape: literal(OUTPUT),
       detach: literal(z.literal(true)),
@@ -267,6 +274,13 @@ export const LOOP_DEFINITION_CATALOG = {
       { of: 'definition', field: 'agent' },
     ],
     variants: [DETACHED],
+  },
+  select_loop: {
+    where: 'anywhere',
+    fields: { loop: expression(true) },
+    outcomes: ['selected', 'refused', 'blocked', 'unavailable', 'unknown'],
+    uses: [{ of: 'tool', name: 'Loops' }],
+    variants: [],
   },
   workflow: {
     where: 'anywhere',

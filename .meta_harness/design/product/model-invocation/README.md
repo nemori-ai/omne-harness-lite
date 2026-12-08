@@ -2,7 +2,7 @@
 id: PD-model-invocation
 title: 模型调用
 status: accepted
-revision: 10
+revision: 11
 relations:
   supersedes: []
   depends-on: []

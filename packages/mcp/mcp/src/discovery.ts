@@ -107,6 +107,18 @@ type Pages = readonly Outcome<ListingPage, TransportFailure>[]
 
 type LostPage = Readonly<{ lost: Lost; reason: ConnectionFailure }>
 
+/** A failed page degrades a ready connection, and a status page is told so it reads the endpoint anew. */
+function settleListing<P>(
+  table: Pick<ConnectionTable<P>, 'settle'>,
+  changes: Pick<ChangeFeed, 'changed'>,
+  access: Access<P>,
+  ensured: Pick<Ensured, 'connection' | 'generation'>,
+  failed: boolean,
+): void {
+  table.settle(ensured.connection, ensured.generation, failed ? 'page-failed' : 'listed')
+  if (failed) changes.changed(access.tenant)
+}
+
 function lostPageOf(page: Outcome<ListingPage, TransportFailure>): readonly LostPage[] {
   if (!('failure' in page)) return []
   const { failure } = page
@@ -207,7 +219,7 @@ export function createDiscovery<P, S>(deps: DiscoveryDependencies<P, S>): Action
     stored: ActionCatalogRecord | 'absent',
     pages: Pages,
   ): Promise<Refreshed | Shut> {
-    const { generation, connection, peer } = ensured
+    const { generation, peer } = ensured
     const [lost] = pages.flatMap(lostPageOf)
     if (lost !== undefined) return pageLost(ensured, lost)
     const basedOn = stored === 'absent' ? 'absent' : stored.revision
@@ -219,7 +231,7 @@ export function createDiscovery<P, S>(deps: DiscoveryDependencies<P, S>): Action
       basedOn,
     })
     const pageFailed = 'failure' in listing && listing.failure === 'page-failed'
-    table.settle(connection, generation, pageFailed ? 'page-failed' : 'listed')
+    settleListing(table, deps.changes, access, ensured, pageFailed)
     if ('failure' in listing) return succeed(incomplete(listing.failure))
     const merged = mergeListing(stateOf(stored), listing.ok)
     if ('failure' in merged) return succeed(SUPERSEDED)

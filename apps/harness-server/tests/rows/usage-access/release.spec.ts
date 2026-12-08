@@ -69,8 +69,8 @@ describe('usage/v1 over the release tree, through the command line and a member 
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const exitCode = await onReleaseTree({ script: answerWithUsage }, async tree => {
-        // The release starts the pro model off; the tenant turns it on.
-        await setModelSwitches(tree, { [INPUT_UNKNOWN]: true })
+        // The release starts both pro models off; the tenant turns them on.
+        await setModelSwitches(tree, { [INPUT_KNOWN]: true, [INPUT_UNKNOWN]: true })
         const ids = tree.records.filter(r => r['kind'] === 'tree').map(r => r['id'])
         expect(ids).toContain('usage-access')
         const { session, records } = await settled(tree, INPUT_KNOWN)

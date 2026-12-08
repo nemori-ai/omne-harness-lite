@@ -1,0 +1,256 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "I'm counting the multi"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "ples:"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 33 of"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 3 below"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 100, 14 of "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "7, and 4 of "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "21. Remov"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "ing the overlap gives "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "33"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " +"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 14 − 2×4"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " = 39 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "numbers div"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "isible by ex"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "actly one of"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " them"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": ", and"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " since"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " that"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " count"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " is odd, it"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " goes to Lima."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\n\n"
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "{\"city\": \"Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "I'm counting the multiples: 33 of 3 below 100, 14 of 7, and 4 of 21. Removing the overlap gives 33 + 14 − 2×4 = 39 numbers divisible by exactly one of them, and since that count is odd, it goes to Lima.\n\n"
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "tool_call",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "toolu_014urxN3WWZUDqzyX1sL1Gpm",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b2",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "[{\"signature\":\"CAIS9AQK4wIIFBgCKkBgSfR+fKRM8SRfvzfF79y/bgjG37kAKqeh0Cu44SM6KHYGp5IHVp0evHVYfdGktjgOcSFGF8KhT7tKGVffrU9aMg1jbGF1ZGUtb3B1cy01OAFCCHRoaW5raW5nWiQwZDk4M2YzZi00OWZhLTRhNDYtODI1NC1iMWJiMjQ5MWEyYTl6HnVwcm9mXzAxMUNlU1dQR2FOOUQ2V1dIeTdvbkpOZ5oBDwoNY2xhdWRlLW9wdXMtNagB2Oja2AbCAT0IBRAAGg8Bg3ACEJcDTzcF1nQEJq0gAjIEEnHPJToEEpEzoUIE8ZJGdkoEl6SmilABWgTZBeFWYAJoAXAB2gFgChZwcmVmaXhfYmVmb3JlX2Jsb2NrX3YxEiCVbYI4VBC9kIIjfMHFHaFSEWWCBtOfQiD6YD4Fje+ZvSIAMiDCwBPIapyS4i+Wbz2GF3aPi3pEyQKtzAl7+h4JivtOH0gJEgyXaC5muPZYMREBX10aDOfYZLc1VxeD97DdWyIw69QW4UfET7aUbXkufaGTdKzv2/1oGt868oCMrzSUz2aRYEfzq3c5nqPTgDZUs4AZKr0BcedLH2ZrkTuA4VoiBU4qjMvDQAX+0C8F0wdzf/ir7j/3qGcWJ53nql2hAQYIzoNZJhQT1Cr0IwnAI0+LvStZYYyKWZ0iEQtNUt3Gqo9szE7LwRL+i9HvokhDZMNySbaI88WbBdtI/vCQGh0ZURH//6sMsv9nvQVmZs9PJdXGTxEBeCSBLq6lQCQ0jS7zH/KEC5usqGTEQEe4Jmdlh+Dxfy13b6mCdKBZwjme4V3n3XOstjhM0ltSm8LQ/gXkGAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1vcHVzLTUtMjAyNjA3MjN8YW50aHJvcGljIn0\",\"thinking\":\"I'm counting the multiples: 33 of 3 below 100, 14 of 7, and 4 of 21. Removing the overlap gives 33 + 14 − 2×4 = 39 numbers divisible by exactly one of them, and since that count is odd, it goes to Lima.\\n\\n\",\"type\":\"thinking\"}]",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "443",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "150",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "99",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.005965",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Anthropic",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

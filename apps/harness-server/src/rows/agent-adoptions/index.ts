@@ -20,6 +20,7 @@ import {
   definitionLayersOf,
   DefinitionMappingsImpl,
 } from './services.ts'
+import { servedDefinitionsKey } from './served-definitions.ts'
 import { buildTable } from './table.ts'
 
 const plugin: Plugin.Object = {
@@ -27,10 +28,17 @@ const plugin: Plugin.Object = {
   Config: agentAdoptionsConfig,
   async apply(ctx: Context, config: AgentAdoptionsConfig) {
     const table = await buildTable(config)
+    const served = ctx.get(servedDefinitionsKey)
+    if (served === undefined)
+      throw new Error(
+        'the deployment keeps no served definitions: an adopted definition would not outlive its release',
+      )
+    await served.keep(config.mappings)
     const reading = createDefinitionReading({
       table,
       custom: config.custom,
       layers: definitionLayersOf(ctx),
+      served,
     })
     ctx.plugin(
       agentDefinitionCategory(

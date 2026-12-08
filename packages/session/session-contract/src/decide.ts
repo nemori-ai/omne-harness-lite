@@ -1,4 +1,5 @@
-import { initialLoopProblem, loopSelection } from './loop-selection.ts'
+import { initialLoopProblem, loopChoiceProblem, loopSelection } from './loop-selection.ts'
+import { declaredEntries } from './declared-entries.ts'
 import { decideModelProjection } from './model-projection.ts'
 import { acceptedOrdinary } from './accepted-ordinary.ts'
 import { validSelectionEffort } from './control-values.ts'
@@ -13,7 +14,7 @@ import {
 import { decideTodos } from './decide-todos.ts'
 import { decideDelivery } from './decide-delivery.ts'
 import { requiredWorkEntries } from './work-entry-state.ts'
-import { decodeEntries, type SessionEntry } from './entries.ts'
+import { decodeEntries } from './entries.ts'
 import { validateFrontierBatch } from './frontier-state.ts'
 import { SessionValidationFailure } from './session-validation.ts'
 import { CallConflict } from './call-state.ts'
@@ -177,6 +178,8 @@ function decideCreate(
   return entries(out)
 }
 
+const MEMBER_ONLY = 'only an input of the member may carry a reselection'
+
 function decideAccept(
   snapshot: WorkSnapshot,
   command: Extract<SessionCommand, { kind: 'accept' }>,
@@ -193,6 +196,7 @@ function decideAccept(
     case 'card':
     case 'business': {
       if (value.kind === 'ordinary') return invalid('value', 'not a routed input')
+      if (command.input.reselect !== undefined) return invalid('reselect', MEMBER_ONLY)
       const source = value.kind === 'card-decision' ? value.decision : value.input
       if (!completeEvidence(source) || !completeEvidence(value.destination))
         return invalid('value', 'incomplete route evidence')
@@ -227,7 +231,28 @@ function decideAccept(
       const admitted = admitInput(value, pendingIntakeCount(snapshot), { reads, limits }, 'value')
       if ('kind' in admitted) return admitted
       const run = snapshot.run.kind === 'active' ? snapshot.run.run : null
-      return entries(acceptedOrdinary(value, route.destination, run, admitted.source))
+      const { reselect } = command.input
+      if (reselect === undefined)
+        return entries(acceptedOrdinary(value, route.destination, run, admitted.source))
+      if (admitted.source.entry !== 'login') return invalid('reselect', MEMBER_ONLY)
+      const choice = { name: reselect.loop, authorization: reselect.authorization }
+      const fields = { choice: 'reselect', name: 'reselect.loop' }
+      const wrong = loopChoiceProblem(snapshot, choice, fields)
+      if (wrong !== null) return invalid(wrong.field, wrong.reason)
+      const now = loopSelection(snapshot)
+      const operation = command.input.operation
+      const reselected =
+        now.kind === 'named' && now.name === reselect.loop
+          ? []
+          : declaredEntries(snapshot, operation, { kind: 'loop', ...choice })
+      // A run that started on another loop never takes the input: it waits for that run to end.
+      const started = snapshot.run.kind === 'active' ? snapshot.run.loop : undefined
+      const held = run !== null && !(started?.kind === 'named' && started.name === reselect.loop)
+      const taken = held ? { ...value, afterRun: true as const } : value
+      return entries([
+        ...reselected,
+        ...acceptedOrdinary(taken, route.destination, run, admitted.source),
+      ])
     }
   }
 }
@@ -519,20 +544,6 @@ function modeRevisionRefusal(
     : { kind: 'rejected', failure: { kind: 'changed', revision: snapshot.revision } }
 }
 
-const DECLARED_ENTRY = {
-  model: 'session.model-selected',
-  loop: 'session.loop-selected',
-  'permission-mode': 'session.mode-changed',
-  'collaboration-mode': 'session.mode-changed',
-  'environment-mode': 'session.mode-changed',
-  'context-registration': 'session.context-registration-changed',
-  'context-step-commit': 'session.recovery-input-adopted',
-  'recovery-input': 'session.recovery-input-adopted',
-  'permission-assignment': 'session.declaration-adopted',
-  'authorization-expression': 'session.declaration-adopted',
-  declaration: 'session.declaration-adopted',
-} as const satisfies Record<Exclude<DeclarationChange['kind'], 'workspace'>, SessionEntry['kind']>
-
 function decideChange(
   snapshot: WorkSnapshot,
   command: Extract<SessionCommand, { kind: 'change' }>,
@@ -548,10 +559,11 @@ function decideChange(
   const moved =
     declaration.kind === 'permission-mode' ? modeRevisionRefusal(snapshot, declaration) : null
   if (moved !== null) return moved
-  if (declaration.kind === 'loop' && declaration.name === '')
-    return invalid('declaration.name', 'empty loop selection')
-  if (declaration.kind === 'loop' && loopSelection(snapshot).kind === 'graph')
-    return invalid('declaration', 'the session runs the graph it was created with')
+  if (declaration.kind === 'loop') {
+    const fields = { choice: 'declaration', name: 'declaration.name' }
+    const wrong = loopChoiceProblem(snapshot, declaration, fields)
+    if (wrong !== null) return invalid(wrong.field, wrong.reason)
+  }
   if (declaration.kind === 'model') {
     if (!declaration.name) return invalid('declaration.name', 'empty model selection')
     if (!validSelectionEffort(declaration.reasoningEffort))
@@ -601,21 +613,7 @@ function decideChange(
         sessionOrigin(source),
       ),
     ])
-  const scope = snapshot.contextScopes?.at(-1)?.scope ?? null
-  return entries([
-    encodeEntry(
-      { kind: DECLARED_ENTRY[declaration.kind], declaration, scope },
-      sessionOrigin(source),
-    ),
-    ...(declaration.kind === 'environment-mode'
-      ? [
-          encodeEntry(
-            { kind: 'session.declaration-adopted', declaration, scope },
-            sessionOrigin(source),
-          ),
-        ]
-      : []),
-  ])
+  return entries(declaredEntries(snapshot, command.input.operation, declaration))
 }
 
 /** A reload that names no run records what the next run adopts; it starts nothing. */

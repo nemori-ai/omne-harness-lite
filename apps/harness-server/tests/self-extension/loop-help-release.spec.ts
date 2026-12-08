@@ -9,6 +9,7 @@ const KINDS = [
   'model',
   'tool',
   'agent',
+  'select_loop',
   'chat',
   'decide',
   'live_open',

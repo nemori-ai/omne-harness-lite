@@ -27,13 +27,13 @@
 
 | 模型 | 规格里的规则 | 实现在哪 |
 | --- | --- | --- |
-| `Start` | `place` 进到问拥有者那一步：引用没摆着、种类声明着、没摆满。别的情形答没有变化或现状不允许，不改任何东西，所以不是模型里的一步 | `packages/canvas/canvas/src/canvas.ts` 的 `place`：读 `placing`，摆着就答没有变化；`enterKind` 经 `kinds.enter` 取这一类并持住它的一批；查上限 |
+| `Start` | `place` 进到问拥有者那一步：引用没摆着、种类声明着、没摆满。别的情形答没有变化或现状不允许，不改任何东西，所以不是模型里的一步 | `place`：读 `placing`，摆着就答没有变化；`enterKind` 经 `kinds.enter` 取这一类并持住它的一批；查上限 |
 | `AdmitAccept` | 拥有者答接受，并留下它的事实。对已经留下的再问一次不变 | 同上 `refusal`：`admitted` 答 `admitted` 才往下提交；持有方由 `canvas-contract` 的 `holderOf` 定 |
 | `AdmitRefuse` | 拥有者答拒绝、依据不可用、不知道，或抛出：都没有记录 | 同上 `refusal` 把 `admitted` 的另几种答复交回 `place`，`place` 不提交 |
 | `Timeout` | 过了画布配置的时限：这一次答依据不可用。拥有者之后可能照样做完，见 `LateHold` | 同上 `admitted` 的计时，时限是策略的 `admitTimeoutMs`；时限一到 `place` 就答复并离开这一批（`entry.leave()`） |
 | `LateHold`、`LateDrop` | 过了时限之后，拥有者照样留下它的事实，或不留 | 画布不等也不接：`place` 已经答复，`putKind` 不为拥有者的那次调用持住这一批 |
 | `Check` | 把提交交给存储之前读一次种类。存储在别处运行，问不到登记表，所以这一步和落下不是同一刻 | `place` 在调存储之前同步读 `entry.declared()`，写进命令的 `declared` |
-| `Write` | 提交落下，一次带条件的写：引用仍没摆着、仍没到上限，这两样在同一次写里核；种类用交出时读到的。不成立时不写。交出之后撤下可以开始，但撤不完，见 `Drained` | 事务脚本 `placeReference`（`packages/canvas/canvas/src/scripts.ts`）；一批持到提交答复回来（`canvas-cordis-contract` 的 `putKind`、`kindsOn().enter`） |
+| `Write` | 提交落下，一次带条件的写：引用仍没摆着、仍没到上限，这两样在同一次写里核；种类用交出时读到的。不成立时不写。交出之后撤下可以开始，但撤不完，见 `Drained` | 事务脚本 `placeReference`；一批持到提交答复回来（`canvas-cordis-contract` 的 `putKind`、`kindsOn().enter`） |
 | `Lose` | 提交没交出去、失败或结果不知道：没有记录，拥有者留下的事实还在 | `place` 的 `committed` 把提交的 `rolled-back` 答成依据不可用，`unknown` 答成不知道 |
 | `Take` | 拿走。拥有者留下的事实不撤 | 事务脚本 `takeItems` |
 | `Withdraw`、`Drained` | 贡献方离开：这一批先不接新的 `place`，取了它的 `place` 各有结局（提交在途的也算在内），然后才取走 | `putKind` 的排空：离开之后 `enter` 不接，`admit` 不再交给拥有者；持着这一批的 `place` 都有了结局（含过了时限的）才报排空完。只数 `place`，不数拥有者还没回的调用。贡献方还在而用手取回这一批时同样先排空 |
@@ -67,4 +67,4 @@
 
 - 模型不含找空处、一叠、锁与租户；它们不参与这一处的交错。
 - 模型里拥有者留下的事实只有「留下了」一个状态，不含媒体自己的暂存、到期与删除；那一半由[媒体保管的模型](../media-custody/formal-mapping.md)守。
-- 实现是不是照模型的次序做，由 `place` 的用例守（`packages/canvas/canvas/tests/place.spec.ts`、`order.spec.ts`），不由本模型守。
+- 实现是不是照模型的次序做，由 `place` 的用例守（`place.spec.ts`、`order.spec.ts`），不由本模型守。

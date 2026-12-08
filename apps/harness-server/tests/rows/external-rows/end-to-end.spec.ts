@@ -1,6 +1,6 @@
 // @module-tag slow
 // Slow: a whole release tree with an external row, a tenant's plugin and two logins.
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -13,34 +13,42 @@ import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsThenText } from '../../support/release-tree.ts'
 import { person, post } from './support.ts'
 
-/** The external row lends the port `lender`; each call reads the operator's login proof and asks identity/v1 through it. */
-const LENDER = `import { readFileSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+/**
+ * The external row lends the port `lender`: each call has the entry keep its caller as a token, asks identity/v1 on
+ * the token, and once more on the token with one character changed.
+ */
+const LENDER = `import { randomUUID } from 'node:crypto'
 export function row() {
   return {
     declaration: {
       row: 'ext-lender',
       provides: [],
-      requires: { protocolCalls: 'protocolCalls/1', deploymentContributions: 'deploymentContributions/1' },
+      requires: { protocolCalls: 'protocolCalls/2', deploymentContributions: 'deploymentContributions/1' },
     },
     plugin: {
       name: 'ext-lender',
       inject: ['protocolCalls', 'deploymentContributions'],
-      apply(ctx, config) {
+      apply(ctx) {
+        const ask = (token, tenant) => ctx.protocolCalls.call({
+          protocol: { name: 'identity', major: 1 },
+          operation: 'query-current-tenant',
+          body: {},
+          token,
+          tenant,
+          id: randomUUID(),
+        })
         const make = caller => ({
           async tenant() {
-            const answer = await ctx.protocolCalls.call({
-              protocol: { name: 'identity', major: 1 },
-              operation: 'query-current-tenant',
-              body: {},
-              proof: readFileSync(config.proofFile, 'utf8').trim(),
-              tenant: caller.tenant,
-              id: randomUUID(),
-            })
+            const kept = await ctx.protocolCalls.keep({ principal: caller.principal, tenant: caller.tenant })
+            if (kept.outcome !== 'kept') return { outcome: 'unavailable', reason: JSON.stringify(kept) }
+            const answer = await ask(kept.token, caller.tenant)
             if (answer.kind !== 'answered' || answer.outcome !== 'succeeded')
               return { outcome: 'unavailable', reason: JSON.stringify(answer) }
-            const signed = caller.principal !== undefined && caller.principal !== null
-            return { outcome: 'done', value: { caller: { tenant: caller.tenant, plugin: caller.plugin, signed }, current: answer.body } }
+            const changed = kept.token.slice(0, -1) + (kept.token.endsWith('A') ? 'B' : 'A')
+            const forged = await ask(changed, caller.tenant)
+            return { outcome: 'done', value: { caller: { tenant: caller.tenant, plugin: caller.plugin }, current: answer.body,
+              forged: forged.kind === 'answered' ? forged.outcome : forged.reason,
+              ownToken: JSON.stringify(answer).includes(kept.token) } }
           },
         })
         ctx.deploymentContributions.put([{
@@ -48,7 +56,7 @@ export function row() {
           major: 1,
           key: 'lender',
           digest: 'lender@ext-lender',
-          item: { make, methods: { tenant: { takes: '{}', answers: 'done with the caller and the tenant the operator login acts for' } } },
+          item: { make, methods: { tenant: { takes: '{}', answers: 'done with the caller and the tenant its kept token acts for' } } },
         }])
       },
     },
@@ -86,23 +94,20 @@ const PROTOCOL = `export function make() {
 
 describe('an external row lends a port to the plugin of a tenant, on the release tree', () => {
   it(
-    "the plugin's protocol reaches the external row through the port, the row reads identity/v1 with the operator's login, the caller is the tenant that holds the plugin; another tenant's login finds the protocol not mounted",
+    "the plugin's protocol reaches the external row through the port, the row keeps its caller as a token and reads identity/v1 on it as that caller; a changed token is denied; another tenant's login finds the protocol not mounted",
     { timeout: 300_000 },
     async () => {
       const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'external-e2e-')))
-      const proofFile = join(scratch, 'operator-login-proof')
-      writeFileSync(proofFile, '')
       try {
         const directory = externalRowDirectory(scratch, { 'row.mjs': LENDER })
         const exitCode = await onReleaseTree(
           {
             script: toolCallsThenText(() => []),
-            externalRows: [{ id: 'ext-lender', directory, config: { proofFile } }],
+            externalRows: [{ id: 'ext-lender', directory, config: {} }],
           },
           async tree => {
             await settledSession(tree, 'hello')
             const alice = { proof: savedLoginProof(tree.home), tenant: savedTenant(tree.home) }
-            writeFileSync(proofFile, alice.proof)
             const frankHome = (await person(tree, 'frank')).home
             const frank = { proof: savedLoginProof(frankHome), tenant: savedTenant(frankHome) }
             const made = await uploadPlugin(tree.clients.assets, tenantOf(alice.tenant), 'asker', {
@@ -121,7 +126,9 @@ describe('an external row lends a port to the plugin of a tenant, on the release
             expect(JSON.parse(JSON.parse(asked.text).body)).toEqual({
               outcome: 'done',
               value: {
-                caller: { tenant: alice.tenant, plugin: 'asker', signed: true },
+                caller: { tenant: alice.tenant, plugin: 'asker' },
+                forged: 'denied',
+                ownToken: false,
                 current: {
                   tenantId: {
                     name: 'TenantId',

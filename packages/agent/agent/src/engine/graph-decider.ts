@@ -80,6 +80,19 @@ const contextRead = (heard: LoopData) =>
       ? 'unavailable'
       : 'read'
 
+const SELECTED = new Map([
+  ...['selected', 'unchanged', 'cleared'].map(said => [said, 'selected'] as const),
+  ...['refused', 'unfit', 'not-permitted'].map(said => [said, 'refused'] as const),
+  ['unavailable', 'unavailable'],
+])
+
+function selectedLoop(heard: LoopData): string {
+  if (said(heard, 'blocked') !== undefined) return 'blocked'
+  const outcome = said(said(heard, 'data') ?? null, 'outcome')
+  const known = typeof outcome === 'string' ? SELECTED.get(outcome) : undefined
+  return said(heard, 'ok') === true && known !== undefined ? known : 'unknown'
+}
+
 const saidOf = (ends: readonly string[]) => (heard: LoopData) =>
   ends.find(end => said(heard, end) !== undefined) ?? 'unavailable'
 
@@ -90,6 +103,7 @@ const ENDS = new Map<string, (heard: LoopData) => string>([
   ['decide', decided],
   ['agent', delegated('report')],
   ['workflow', delegated('result')],
+  ['select_loop', selectedLoop],
   ['extend', heard => vetoedOr(heard, 'passed')],
   ['act', () => 'done'],
   ['compact', () => 'done'],

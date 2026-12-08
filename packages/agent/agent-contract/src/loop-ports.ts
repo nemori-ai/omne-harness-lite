@@ -5,6 +5,7 @@ import type { LoopAsks, LoopFacts } from './loop-fit.ts'
 import type { LoopNamedCall } from './loop-named.ts'
 import type { LoopData } from './loop-record.ts'
 import type { ActionId } from './identity.ts'
+import type { OpeningRecipient } from './request.ts'
 import type { FixedModelRequest, ResultPart, Termination } from '@omne-harness/model-contract'
 import type { ToolCallId } from '@omne-harness/tool-contract'
 import type { ContentReference } from '@omne-harness/content-block'
@@ -47,6 +48,10 @@ export interface LoopDefinitions<P> {
   facts(input: Access<P> & Readonly<{ asks: LoopAsks }>): Reply<LoopFacts>
 }
 
+export type LoopLiveModel =
+  | (Readonly<{ kind: 'live' }> & OpeningRecipient)
+  | Readonly<{ kind: 'refused'; text: string }>
+
 export type LoopNamedFormed =
   | Readonly<{ kind: 'formed'; request: FixedModelRequest; fixed: DurableEvidence }>
   | Readonly<{ kind: 'refused'; text: string }>
@@ -65,6 +70,7 @@ export interface LoopNamedCalls<P> {
       parts: readonly ResultPart[]
     }>,
   ): LoopData
+  live(input: Access<P> & Readonly<{ model: string | null }>): Reply<LoopLiveModel>
 }
 
 export interface LoopCallDestinations<P> {

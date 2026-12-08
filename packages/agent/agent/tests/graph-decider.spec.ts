@@ -89,6 +89,32 @@ describe('what an answer the record fed amounts to for the node that asked', () 
     ['live_end', { requested: true }, 'requested'],
     ['live_end', { settled: { kind: 'none' } }, 'settled'],
     ['live_end', { unavailable: 'not-open' }, 'unavailable'],
+    ...(
+      [
+        ['selected', 'selected'],
+        ['unchanged', 'selected'],
+        ['cleared', 'selected'],
+        ['refused', 'refused'],
+        ['unfit', 'refused'],
+        ['not-permitted', 'refused'],
+        ['unavailable', 'unavailable'],
+        ['unknown', 'unknown'],
+      ] as const
+    ).map(
+      ([outcome, end]) =>
+        [
+          'select_loop',
+          { ok: true, text: 'x', data: { outcome, loop: 'a', detail: null } },
+          end,
+        ] as const,
+    ),
+    ['select_loop', { ok: false, blocked: 'tool-requests', text: 'x' }, 'blocked'],
+    ['select_loop', { ok: false, text: 'executor', data: null }, 'unknown'],
+    [
+      'select_loop',
+      { ok: true, text: 'done Loops use loop=a changed=true', data: null },
+      'unknown',
+    ],
     ['tool', { backgrounded: { call: 'tcall_1' } }, 'backgrounded'],
     ['agent', { backgrounded: { call: 'tcall_2' } }, 'backgrounded'],
     ['model', { ok: true, text: 'hi', actions: [] }, 'reply'],

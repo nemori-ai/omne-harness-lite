@@ -25,7 +25,10 @@ export type Facts<P> = Omit<ToolSourceCall<P>, 'arguments'>
 
 export type AskingDeps<P> = Readonly<{
   asking: McpAsking
-  invoker: Pick<ActionInvoker<P>, 'continueWithInput' | 'taskResult' | 'provideTaskInput'>
+  invoker: Pick<
+    ActionInvoker<P>,
+    'invoke' | 'continueWithInput' | 'taskResult' | 'provideTaskInput'
+  >
   resultMaxBytes: number
   connectBound: Millis
 }>

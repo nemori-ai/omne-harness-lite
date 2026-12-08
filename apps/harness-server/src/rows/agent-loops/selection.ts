@@ -2,14 +2,18 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { LoopSelection } from '@omne-harness/agent-contract'
 import { LoopSelectionService } from '@omne-harness/agent-cordis-contract/cordis'
 import { succeed } from '@omne-harness/operation-result'
-import { loopSelection } from '@omne-harness/session-contract'
+import { runLoopSelection, type SessionLoopSelection } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
-import { runOfExecution } from '../session-adapters/run-of-execution.ts'
+import { runOfExecution, type RunOfExecution } from '../session-adapters/run-of-execution.ts'
 
 export const SELECTION_OWNER = 'agent-loops'
 
-/** Agent's choose-a-loop port: the session of the execution, as its coordinator reads it now. */
+/** The loop the Run of the execution took when it started; the selection now while that Run kept none. */
+export const selectionOfRun = ({ snapshot, run }: RunOfExecution): SessionLoopSelection =>
+  runLoopSelection(snapshot, run)
+
+/** Agent's choose-a-loop port: the loop the Run of the execution started on, as its coordinator recorded it. */
 export class LoopSelectionImpl extends LoopSelectionService<unknown> {
   readonly read: LoopSelection<unknown>['read']
   constructor(ctx: Context) {
@@ -32,7 +36,7 @@ export class LoopSelectionImpl extends LoopSelectionService<unknown> {
         },
       )
       if ('failure' in located) return located
-      return succeed(loopSelection(located.ok.snapshot))
+      return succeed(selectionOfRun(located.ok))
     }
   }
 }

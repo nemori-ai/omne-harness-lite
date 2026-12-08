@@ -101,6 +101,39 @@ export type FinalRequest = Readonly<{
   coverage: DurableEvidence
   alterations: readonly DurableEvidence[]
 }>
+/** The live model an opening is prepared for: its name, the profile it resolved to, and the limits of that profile. */
+export type OpeningRecipient = Readonly<{ route: string; profile: Adoption; limits: M.LiveLimits }>
+export type OpeningTurn = Readonly<{ role: 'developer' | 'user' | 'assistant'; text: string }>
+/** What an opening shows of how it was made; the preparer gives its record, the caller keeps it as it is. */
+export type OpeningCoverage = Readonly<{
+  history: Readonly<{
+    epoch: string
+    read: number
+    dropped: number
+    delivered: number
+    tokens: number
+  }>
+  measurement: 'estimate'
+  instructions: Readonly<{ tokens: number; cut: number }>
+  placeholders: number
+  record: DurableEvidence
+}>
+export type Opening =
+  | Readonly<{
+      kind: 'ready'
+      /** The system prompt for the live model; the call's instructions are these, then the node's own. */
+      instructions: string
+      history: readonly OpeningTurn[]
+      coverage: OpeningCoverage
+    }>
+  | Readonly<{ kind: 'unavailable'; reason: string }>
+
+/** What a live call is told first: the prepared instructions, then the node's own after a blank line. */
+export const OPENING_INSTRUCTIONS_JOINT = '\n\n'
+export function openingInstructions(prepared: string, own: string): string {
+  return prepared === '' ? own : `${prepared}${OPENING_INSTRUCTIONS_JOINT}${own}`
+}
+
 export interface RequestPreparation<P> {
   prepare(
     input: Access<P> &
@@ -141,6 +174,21 @@ export interface RequestPreparation<P> {
         selection: SelectedModel
       }>,
   ): Reply<Exclude<Preparation, { kind: 'needs-compaction' }>>
+  /** The opening of a live call: a preparation whose recipient is the live model; it writes no history. */
+  prepareOpening(
+    input: Access<P> &
+      Readonly<{
+        advance: Authority
+        action: ActionId
+        position: ConsumerRef
+        history: DurableEvidence
+        inputs: InputBatch
+        conditions: RuntimeConditions
+        recipient: OpeningRecipient
+        instructions: string
+        definition?: Adoption
+      }>,
+  ): Reply<Opening>
 }
 export interface CurrentConditions<P> {
   read(

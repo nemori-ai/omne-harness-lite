@@ -147,6 +147,31 @@ describe('a run that waits on a dependency', () => {
     expect(record).toContain('owner=agentConditions diagnostic=conditions are down')
   })
 
+  it('names the dependency inside the Model that cannot admit the call, not the Model alone', async () => {
+    const w = await openW2World({ model: () => answered('admitted at last') })
+    worlds.push(w)
+    const calls = hostService(w, 'models').calls
+    const admit = calls.admit.bind(calls)
+    let down = 2
+    calls.admit = input => {
+      if (down === 0) return admit(input)
+      down -= 1
+      const why = {
+        kind: 'unavailable',
+        dependency: 'model-capacity',
+        diagnostic: 'the tenant share is full',
+      } as const
+      return Promise.resolve(fail(why))
+    }
+    await w.createSession('names-dependency')
+    await w.runRound(1, 'go', 15_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    const [record] = waited(w)
+    expect(record).toContain(
+      'owner=@omne-harness/model diagnostic=model-capacity: the tenant share is full',
+    )
+  })
+
   it('warns once while admission cannot answer for the actions the model proposed', async () => {
     const w = await openW2World({
       model: a =>

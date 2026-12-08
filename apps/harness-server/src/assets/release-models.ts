@@ -1,31 +1,23 @@
-// Enabled by default, all through OpenRouter: the newest chat generation of each tier, every decision model
-// and one generation model of each kind; every other model starts off, and every agent starts on one of these.
+// Enabled by default, all through OpenRouter: the newest chat generation of each non-pro, non-prime
+// tier, every decision model and one generation model of each kind; every other model starts off.
 export const RELEASE_ENABLED_MODELS: ReadonlySet<string> = new Set([
   'anthropic/claude-fable-5.2',
   'anthropic/claude-opus-5.5',
   'anthropic/claude-sonnet-5.5',
   'anthropic/claude-haiku-5.5',
   'openai/gpt-6.2-astra',
-  'openai/gpt-6-astra-pro',
   'openai/gpt-6.2-sol',
-  'openai/gpt-6-sol-pro',
   'openai/gpt-6.1-terra',
-  'openai/gpt-5.6-terra-pro',
   'openai/gpt-6-luna',
-  'openai/gpt-6-luna-pro',
   'qwen/qwen3.8-omni-flash',
-  'moonshotai/kimi-k3.1-pro',
   'moonshotai/kimi-k3',
   'moonshotai/kimi-k2.7-code',
   'deepseek/deepseek-v4.1-flash',
   'deepseek/deepseek-v4.1-flash-1017',
-  'deepseek/deepseek-v4-pro',
-  'deepseek/deepseek-v4-pro-0813',
   'z-ai/glm-5.3',
   'z-ai/glm-5.3-flash',
   'z-ai/glm-5.3-flashx',
   'z-ai/glm-5.3-flashx-legal',
-  'z-ai/glm-5.3-prime',
   'minimax/minimax-m4',
   'google/gemini-4-argon',
   'google/gemini-4-carbon',

@@ -83,7 +83,7 @@ const COMMON = {
   engine: 'messages',
   serving: { order: ['anthropic'], reports: ['Anthropic', 'anthropic'] },
   wire: {
-    cache: { kind: 'last-message', ttl: '1h' },
+    cache: { kind: 'explicit', ttl: '1h' },
     image: { mediaTypes: IMAGE_MEDIA_TYPES },
     thinking: { display: 'summarized' },
     toolNames: { rule: 'underscore/1', maxLength: 64 },
@@ -201,28 +201,28 @@ function recordOf(item: Measured) {
 export const ANTHROPIC_RECORDS = [
   recordOf({
     model: 'claude-fable-5.2',
-    revision: '2',
+    revision: '3',
     forcedToolChoice: false,
     binding: 'prefix',
   }),
   recordOf({
     model: 'claude-fable-5.1',
-    revision: '4',
+    revision: '5',
     forcedToolChoice: false,
     binding: 'prefix',
   }),
-  recordOf({ model: 'claude-opus-5.5', revision: '4', forcedToolChoice: false, binding: 'prefix' }),
-  recordOf({ model: 'claude-opus-5', revision: '4', forcedToolChoice: true, binding: 'none' }),
+  recordOf({ model: 'claude-opus-5.5', revision: '5', forcedToolChoice: false, binding: 'prefix' }),
+  recordOf({ model: 'claude-opus-5', revision: '5', forcedToolChoice: true, binding: 'none' }),
   recordOf({
     model: 'claude-sonnet-5.5',
-    revision: '3',
+    revision: '4',
     forcedToolChoice: false,
     binding: 'prefix',
   }),
-  recordOf({ model: 'claude-sonnet-5', revision: '4', forcedToolChoice: true, binding: 'none' }),
+  recordOf({ model: 'claude-sonnet-5', revision: '5', forcedToolChoice: true, binding: 'none' }),
   recordOf({
     model: 'claude-haiku-5.5',
-    revision: '4',
+    revision: '5',
     forcedToolChoice: true,
     binding: 'prefix',
     files: {

@@ -13,6 +13,7 @@ afterEach(async () => {
 })
 
 const LIVE = 'test.live-call'
+const TRACE = 'test.live-trace'
 
 type Step = readonly [string, Readonly<Record<string, LoopData>>, readonly string[]]
 const OPEN: Step = [
@@ -158,7 +159,7 @@ const waiting: LoopData = {
   },
 }
 
-/** Opens a call and keeps taking what it brings until nothing more of it can come. */
+/** Opens a call and keeps taking what it brings, of either of its sources, until nothing more of it can come. */
 const listening: LoopData = {
   start: 'take',
   vars: { call: '' },
@@ -174,7 +175,7 @@ const listening: LoopData = {
     },
     wait: {
       kind: 'take',
-      wait: [LIVE],
+      wait: [LIVE, TRACE],
       exits: { taken: { to: 'wait', back: 'budget' }, unreachable: { to: 'end' } },
     },
     end: { kind: 'finish', reply: "'done'", exits: { vetoed: { to: 'wait', back: 'budget' } } },

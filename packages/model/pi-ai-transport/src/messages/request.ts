@@ -1,5 +1,10 @@
-import type { ContentReference } from '@omne-harness/content-block'
-import { mediaPending, mediaRead, nativeParsing, type MediaView } from '../media.ts'
+import {
+  mediaPlanned,
+  mediaRead,
+  nativeParsing,
+  type MediaView,
+  type OmittedBlocks,
+} from '../media.ts'
 import type { JsonValue } from '@omne-harness/json-text'
 import type {
   Adoption,
@@ -77,36 +82,50 @@ function parameterMembers(
   return { ok: members }
 }
 
-type CacheTarget = Readonly<{ turn: number; part: number }>
+type Ttl = '5m' | '1h'
+type CacheMark = Readonly<{ turn: number; part: number; ttl: Ttl }>
 
-function cacheTarget(turns: readonly MessagesTurn[]): CacheTarget | null {
-  const turn = turns.length - 1
-  const last = turns[turn]
-  return last === undefined || last.content.length === 0
-    ? null
-    : { turn, part: last.content.length - 1 }
+// Measured through the gateway on 2026-12-07: a mark read the entry 21 parts before it, not 22.
+const MARK_REACH = 15
+
+/** In the turns: the end of this request, and the end of the one before it when a mark does not reach that far. */
+function cacheMarks(turns: readonly MessagesTurn[], ttl: Ttl): readonly CacheMark[] {
+  const answered = turns.findLastIndex(turn => turn.role === 'assistant')
+  const asked = turns.findLastIndex((turn, index) => index < answered && turn.role === 'user')
+  const added = turns.slice(asked + 1).reduce((sum, turn) => sum + turn.content.length, 0)
+  const ends = added > MARK_REACH ? [asked, turns.length - 1] : [turns.length - 1]
+  // The cache is an optimisation: a turn with nothing to mark goes out unmarked.
+  return ends.flatMap(turn => {
+    const part = (turns[turn]?.content.length ?? 0) - 1
+    return part < 0 ? [] : [{ turn, part, ttl }]
+  })
 }
 
-function marked(part: JsonValue, ttl: '5m' | '1h'): JsonValue {
+function marked(part: JsonValue, ttl: Ttl): JsonValue {
   if (part.kind !== 'object') throw new Error('a content part is an object')
   const members = Object.fromEntries(part.entries.map(entry => [entry.key, entry.value]))
   return object({ ...members, cache_control: object({ type: text('ephemeral'), ttl: text(ttl) }) })
 }
 
-function turnsJson(
-  turns: readonly MessagesTurn[],
-  cache: Readonly<{ target: CacheTarget; ttl: '5m' | '1h' }> | null,
-): JsonValue {
+/** The tools and the system are the same in every conversation of one definition: their end is the last system block. */
+function systemJson(system: readonly JsonValue[], ttl: Ttl | null): JsonValue | undefined {
+  const last = system.at(-1)
+  if (last === undefined) return undefined
+  return list(ttl === null ? system : [...system.slice(0, -1), marked(last, ttl)])
+}
+
+function turnsJson(turns: readonly MessagesTurn[], marks: readonly CacheMark[]): JsonValue {
+  const markAt = (turn: number, part: number): CacheMark | undefined =>
+    marks.find(mark => mark.turn === turn && mark.part === part)
   return list(
     turns.map((turn, index) =>
       object({
         role: text(turn.role),
         content: list(
-          turn.content.map((part, at) =>
-            cache !== null && cache.target.turn === index && cache.target.part === at
-              ? marked(part, cache.ttl)
-              : part,
-          ),
+          turn.content.map((part, at) => {
+            const mark = markAt(index, at)
+            return mark === undefined ? part : marked(part, mark.ttl)
+          }),
         ),
       }),
     ),
@@ -122,12 +141,8 @@ function bodyOf(
   const { record } = context
   const members = parameterMembers(context, params)
   if (!('ok' in members)) return members
-  // The cache is an optimisation: a request with no text to mark goes out unmarked.
-  const target = record.wire.cache.kind === 'last-message' ? cacheTarget(projection.turns) : null
-  const cache =
-    target === null || record.wire.cache.kind !== 'last-message'
-      ? null
-      : { target, ttl: record.wire.cache.ttl }
+  const { cache } = record.wire
+  const ttl = cache.kind === 'explicit' ? cache.ttl : null
   return {
     ok: object({
       model: text(record.route.model),
@@ -137,8 +152,8 @@ function bodyOf(
       }),
       stream: bool(true),
       ...members.ok,
-      system: projection.system.length > 0 ? list(projection.system) : undefined,
-      messages: turnsJson(projection.turns, cache),
+      system: systemJson(projection.system, ttl),
+      messages: turnsJson(projection.turns, ttl === null ? [] : cacheMarks(projection.turns, ttl)),
       tools: projection.tools.length > 0 ? list(projection.tools) : undefined,
       tool_choice: projection.toolChoice,
       plugins,
@@ -218,7 +233,7 @@ export function planMessages(
   const declared = declaredParameters(context, input)
   if (!('ok' in declared)) return declared
   const { declaration, parameters } = declared.ok
-  const media = mediaPending()
+  const media = mediaPlanned(assembled, context.images)
   const projection = projectMessages({
     record: context.record,
     adapter: context.adapter,
@@ -251,7 +266,7 @@ export function encodeMessages(
     media: readonly PiMaterializedMedia[]
     declaration: ReplayDeclaration
     resent: TransportDispatch['resent']
-    omitted?: readonly ContentReference[]
+    omitted?: OmittedBlocks
   }>,
 ): Outcome<
   Readonly<{

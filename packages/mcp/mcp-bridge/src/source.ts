@@ -7,6 +7,7 @@ import {
   type EndpointRef,
   type Millis,
   type KnownAction,
+  lostSignIn,
   type OperationFailure,
 } from '@omne-harness/mcp-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -29,6 +30,7 @@ import {
   type BridgeShape,
   type EndpointGate,
 } from './convert.ts'
+import { askToConnect, needsConnection } from './connect-ask.ts'
 import { answered, resumed, type Answer, type McpAsking } from './asking.ts'
 import { CONTINUATION_CHECKPOINT } from './continuation.ts'
 import { mcpTaskWait } from './task-wait.ts'
@@ -183,6 +185,19 @@ async function send<P>(
     connectBound: deps.connectBound,
   })
   const { asking } = deps
+  if (asking !== undefined && needsConnection(result)) {
+    const kept = {
+      ref,
+      action: known.ok.name,
+      definition: known.ok.definitionDigest,
+      args: call.arguments,
+      requests: [],
+      round: 1,
+      on: 'connect',
+    } as const
+    const asked = askToConnect({ ...deps, asking }, kept)
+    if (asked !== undefined) return asked
+  }
   const waits =
     result.kind === 'sent' &&
     (result.outcome.kind === 'inputRequired' ||
@@ -222,7 +237,10 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
       return made.failure === 'no-action'
         ? 'the endpoint offers no action that can be called here'
         : 'the actions of the endpoint do not make a lawful tool'
-    const down = actions.find(action => action.availability.kind === 'unavailable')
+    const down = actions.find(
+      action =>
+        action.availability.kind === 'unavailable' && !lostSignIn(action.availability.reason),
+    )
     return {
       capability: governed?.capability ?? { category: mcpEndpointGates.category, name: ref.name },
       definition: made.ok.definition,

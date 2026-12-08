@@ -12,6 +12,7 @@ export {
   type MemberPlace,
   type ModuleMember,
   type Outbound,
+  type OAuthClientDeclaration,
   type OutboundCredential,
   type PluginKind,
   type PluginManifest,

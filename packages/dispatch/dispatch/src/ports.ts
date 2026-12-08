@@ -4,7 +4,9 @@ import type {
   GraphFact,
   Instant,
   LoopGraph,
+  ModelSelection,
   NamedLoop,
+  ReasoningEffort,
   ReportShape,
   ReportsAnswer,
   SessionRef,
@@ -40,7 +42,7 @@ export type ContextMoment =
   | Readonly<{ kind: 'none' }>
 
 export interface ContextCopies {
-  /** Fixes the moment of the dispatcher's conversation its session of a spawn is forked at: before the asking message. A text only stored and handed on. */
+  /** Fixes the moment of the dispatcher's conversation its session of a spawn is forked at: before the asking message, or its end now when no model step asks. A text only stored and handed on. */
   moment(
     tenant: TenantId,
     dispatcher: SessionRef,
@@ -77,6 +79,21 @@ export interface AgentDefinitions {
     dispatcher: SessionRef,
   ): Promise<PortRead<GraphFact>>
   workflowOf(tenant: TenantId, name: string): Promise<PortRead<WorkflowHeld | null>>
+}
+
+export type ModelAsked = Readonly<{
+  route: string | null
+  effort: ReasoningEffort | null
+  agent: string
+  forked: boolean
+}>
+
+export type ModelFitAnswer =
+  | Readonly<{ kind: 'fits'; name: string; basis: ModelSelection['basis'] }>
+  | Readonly<{ kind: 'unfit'; detail: string }>
+
+export interface ModelChoices {
+  check(ctx: CallContext, asked: ModelAsked): Promise<PortRead<ModelFitAnswer>>
 }
 
 export interface DispatchReports {

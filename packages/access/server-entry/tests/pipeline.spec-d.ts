@@ -12,20 +12,29 @@ test('steps 1 to 5 return no promise: looking up and entering cannot be split by
 test('access is given whole or not at all', () => {
   const registry = createStandaloneRegistry()
   const identity = testIdentity().port
+  const callerTokens = testIdentity().tokens
   expectTypeOf({
     registry,
     identity,
+    callerTokens,
     graceMs: 5000,
     frameQueueBytes: 1 << 20,
     availabilityBacklog: 64,
   }).toExtend<ServerEntryAccess>()
   // @ts-expect-error the frame queue bound is required (#1249 spec 已定 6)
-  const noBound: ServerEntryAccess = { registry, identity, graceMs: 5000, availabilityBacklog: 64 }
+  const noBound: ServerEntryAccess = {
+    registry,
+    identity,
+    callerTokens,
+    graceMs: 5000,
+    availabilityBacklog: 64,
+  }
   void noBound
   // @ts-expect-error the availability backlog is required (#1249 spec 已定 9)
   const noBacklog: ServerEntryAccess = {
     registry,
     identity,
+    callerTokens,
     graceMs: 5000,
     frameQueueBytes: 1 << 20,
   }
@@ -34,6 +43,7 @@ test('access is given whole or not at all', () => {
     // @ts-expect-error the pipeline's side of the registry cannot mount `access/v1` (spec 已定 8)
     registry: { enter: registry.enter, subscribe: registry.subscribe },
     identity,
+    callerTokens,
     graceMs: 5000,
     frameQueueBytes: 1 << 20,
     availabilityBacklog: 64,
