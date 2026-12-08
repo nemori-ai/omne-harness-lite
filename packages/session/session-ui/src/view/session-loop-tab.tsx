@@ -146,7 +146,7 @@ function useChildren(
   return view
 }
 
-/** No event here tells that an agent the run waits for got its session: read again, soon then sparser, and once when the wait moved on. */
+/** No event here tells that a call the run waits for sent an agent: read again, soon then sparser, and once when the wait moved on. */
 function useRereads(store: ChildSessionsStore, tenant: string, session: string, awaiting: number) {
   const seen = useRef(awaiting)
   useEffect(() => {

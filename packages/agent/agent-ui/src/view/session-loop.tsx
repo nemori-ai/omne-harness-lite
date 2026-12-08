@@ -60,7 +60,7 @@ function nowOf(body: SessionLoopBody, faces: LineFaces, chart: Chart, ended: boo
   return here.state === 'waiting' ? '等你说话。' : `正在做：${here.title}。`
 }
 
-/** What the drawing tells its caller, each only when it changes: the sessions sent out, by stop; the stop picked; how many places the run waits at for an agent it sent. */
+/** What the drawing tells its caller, each only when it changes: the sessions sent out, by stop; the stop picked; how many places the run waits at for a call that may have sent an agent. */
 function useReports(
   faces: LineFaces | null,
   standing: ReturnType<typeof standingOf>,

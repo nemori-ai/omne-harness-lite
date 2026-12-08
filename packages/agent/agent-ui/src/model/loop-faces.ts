@@ -295,7 +295,7 @@ export function nowStop(chart: Chart, faces: LineFaces): LineStopFace | undefine
   return top.find(face => face.state === 'waiting') ?? top.find(face => face.state === 'doing')
 }
 
-const SENDING: ReadonlySet<string> = new Set(['agent', 'workflow'])
+const SENDING: ReadonlySet<string> = new Set(['agent', 'workflow', 'act', 'tool'])
 
 export function agentsAwaited(chart: Chart, standing: Standing): number {
   if (standing.kind !== 'live') return 0

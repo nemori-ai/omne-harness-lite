@@ -11,7 +11,7 @@ export type PickedStop = Readonly<{
 
 /** How to draw the loop of a session, when a module offers it: the side area then has a tab 环. */
 export type SessionLoopSource = Readonly<{
-  /** The whole line map; it tells which stop sent each session the run sent out, which stop the person picked, and at how many places the run waits for an agent it sent. */
+  /** The whole line map; it tells which stop sent each session the run sent out, which stop the person picked, and at how many places the run waits for a call that may have sent an agent. */
   draw(
     input: Whose &
       Readonly<{

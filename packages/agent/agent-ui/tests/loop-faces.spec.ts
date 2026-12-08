@@ -467,7 +467,7 @@ describe('the agents a run sent out (C407)', () => {
     expect([...sentOut({ kind: 'resting' })]).toEqual([])
   })
 
-  it('counts the places a live run waits at for an agent it sent, of which the standing names no session (scene 49)', () => {
+  it('counts the places a live run waits at for a call that may have sent an agent, of which the standing names no session (scene 49)', () => {
     const waiting = live(
       [
         at('each', { shares: ['open', 'open', 'returned'] }),
@@ -479,6 +479,8 @@ describe('the agents a run sent out (C407)', () => {
     expect(agentsAwaited(triage, waiting)).toBe(2)
     expect(agentsAwaited(triage, sending)).toBe(0)
     expect(agentsAwaited(official, live([at('before_compaction')], []))).toBe(0)
+    expect(agentsAwaited(official, live([at('act')], []))).toBe(1)
+    expect(agentsAwaited(official, live([at('model')], []))).toBe(0)
     expect(agentsAwaited(triage, { kind: 'resting' })).toBe(0)
   })
 
