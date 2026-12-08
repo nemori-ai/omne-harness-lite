@@ -110,7 +110,13 @@ export async function createGoalLocalApplication(
   }
 
   const { owns = () => Promise.resolve(true), ...ports } = options.ports
-  const registry = createGoals({ ...ports, store, clock: options.clock, hints: { wake } })
+  const registry = createGoals({
+    ...ports,
+    store,
+    clock: options.clock,
+    hints: { wake },
+    hands: owns,
+  })
   const { reconcile: settle, observe, compacted, reran, ...goals } = registry
   const reconcile = async (tenant: string): Promise<void> => {
     if (await owns(tenant)) await settle(tenant)

@@ -42,6 +42,7 @@ export const ADD_RULE: Proposal = {
 export function world(
   wrap: (store: GoalStore) => GoalStore = store => store,
   closures?: GoalClosures,
+  hands?: (tenant: string) => Promise<boolean>,
 ) {
   const store = createMemoryGoalStore()
   const authority = fakeAuthority()
@@ -77,6 +78,7 @@ export function world(
       },
     },
     ...(closures === undefined ? {} : { closures }),
+    ...(hands === undefined ? {} : { hands }),
   })
   const direct = (change: Partial<DirectWrite> = {}): DirectWrite => ({
     session: SESSION,
