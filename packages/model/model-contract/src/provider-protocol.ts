@@ -122,6 +122,7 @@ export type ProviderDiagnostic =
   | Readonly<{ kind: 'usage-inconsistent'; field: string }>
   /** The upstream changed the request before it ran: what it did, where, and why; never content. */
   | Readonly<{ kind: 'upstream-transformed'; type: string; path: string; reason: string }>
+  | Readonly<{ kind: 'event-skipped'; type: string }>
 export type TransportTermination =
   | Exclude<Termination, { kind: 'interrupted' }>
   | Readonly<{ kind: 'interrupted'; stop: 'confirmed' }>

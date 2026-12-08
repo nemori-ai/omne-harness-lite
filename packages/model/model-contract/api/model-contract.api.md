@@ -3053,6 +3053,9 @@ export type ProviderDiagnostic = Readonly<{
     type: string;
     path: string;
     reason: string;
+}> | Readonly<{
+    kind: 'event-skipped';
+    type: string;
 }>;
 export type TransportTermination = Exclude<Termination, {
     kind: 'interrupted';

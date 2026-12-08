@@ -597,6 +597,7 @@ const DIAGNOSTIC_FIELDS: Readonly<Record<ProviderDiagnostic['kind'], readonly st
   'reasoning-state-dropped': ['kind', 'reason', 'length'],
   'usage-inconsistent': ['kind', 'field'],
   'upstream-transformed': ['kind', 'type', 'path', 'reason'],
+  'event-skipped': ['kind', 'type'],
 }
 const REPLAY_OMISSIONS: ReadonlySet<string> = new Set([
   'scope',
@@ -646,6 +647,8 @@ export function wellFormed(diagnostic: ProviderDiagnostic): boolean {
       return [diagnostic.type, diagnostic.path, diagnostic.reason].every(word =>
         UPSTREAM_WORD.test(word),
       )
+    case 'event-skipped':
+      return UPSTREAM_WORD.test(diagnostic.type)
     default: {
       const _exhaustive: never = diagnostic
       return _exhaustive
