@@ -26,7 +26,7 @@ function questionOf(endpoint: string, action: string, again: boolean): PersonQue
   return {
     id: QUESTION_ID,
     title: `要先连上 ${endpoint}`,
-    description: `${lead}到「资产 → MCP → ${endpoint}」点「连接」，在浏览器里登录并同意；用密钥的接入点就在那里填凭据。连好之后选「已连好」，这次调用会接着发出。不连就跳过，这次调用不发出。`,
+    description: `${lead}到「资产 → MCP → ${endpoint}」点「连接」（连过又失效的是「重新连接」），在浏览器里登录并同意；用密钥的接入点就在那里填凭据。连好之后选「已连好」，这次调用会接着发出。不连就跳过，这次调用不发出。`,
     choices: [{ id: CONNECTED_CHOICE, label: '已连好' }],
   }
 }

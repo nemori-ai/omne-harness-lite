@@ -127,7 +127,7 @@ describe('a call to an endpoint that is not connected asks a person to connect i
           id: 'connect',
           title: '要先连上 gmail',
           description:
-            'agent 要用 gmail 的 send_message，这个接入点还没有连上。到「资产 → MCP → gmail」点「连接」，在浏览器里登录并同意；用密钥的接入点就在那里填凭据。连好之后选「已连好」，这次调用会接着发出。不连就跳过，这次调用不发出。',
+            'agent 要用 gmail 的 send_message，这个接入点还没有连上。到「资产 → MCP → gmail」点「连接」（连过又失效的是「重新连接」），在浏览器里登录并同意；用密钥的接入点就在那里填凭据。连好之后选「已连好」，这次调用会接着发出。不连就跳过，这次调用不发出。',
           choices: [{ id: 'connected', label: '已连好' }],
         },
       ],

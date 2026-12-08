@@ -607,3 +607,51 @@ it('E26 the status is a block of its own: the wait and the reason are not put in
   expect(part?.tagName).toBe('DIV')
   expect(part?.closest('p')).toBeNull()
 })
+
+it('E30 an endpoint a plugin placed is listed after the held ones with its state and 连接, and a hint that its settings are on the plugin page', async () => {
+  const placed = stood({
+    name: 'gmail',
+    credential: 'absent',
+    credentialState: 'absent',
+    connect: 'available',
+  })
+  const fake = fakeStatus(answered(stood(), []))
+  const status: McpStatus = {
+    ...fake.status,
+    'read-endpoint': body =>
+      body.name === 'gmail'
+        ? Promise.resolve(answered(placed, null))
+        : fake.status['read-endpoint'](body),
+    'begin-connect': () => new Promise(() => undefined),
+    'list-endpoints': () =>
+      Promise.resolve({ outcome: 'succeeded', body: { items: [stood(), placed] } }) as ReturnType<
+        NonNullable<McpStatus['list-endpoints']>
+      >,
+  }
+  shownWith(status)
+  const gmail = await screen.findByRole('region', { name: 'gmail' })
+  expect(
+    screen
+      .getAllByRole('region')
+      .map(each => each.getAttribute('aria-label'))
+      .filter(Boolean),
+  ).toEqual(['context7', 'gmail'])
+  expect(await within(gmail).findByRole('button', { name: '连接' })).toBeTruthy()
+  expect(within(gmail).getByText('它由插件带来，设置与权限在那个插件的页面上。')).toBeTruthy()
+})
+
+it('E31 with nothing held and one placed endpoint, the page lists it instead of saying none is connected', async () => {
+  const placed = stood({ name: 'gmail' })
+  const status: McpStatus = {
+    'read-endpoint': () => Promise.resolve(answered(placed, [])),
+    'refresh-endpoint': () => new Promise(() => undefined),
+    'list-endpoints': () =>
+      Promise.resolve({ outcome: 'succeeded', body: { items: [placed] } }) as ReturnType<
+        NonNullable<McpStatus['list-endpoints']>
+      >,
+  }
+  const fake = fakeGovernance(readOf())
+  render(<McpPage governance={fake.governance} tenant={TENANT} status={status} />)
+  expect(await screen.findByRole('region', { name: 'gmail' })).toBeTruthy()
+  expect(screen.queryByText('接进来的 MCP 接入点会列在这里。')).toBeNull()
+})

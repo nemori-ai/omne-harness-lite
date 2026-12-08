@@ -331,6 +331,14 @@ export function oauthClientItems(n: number): Readonly<{ id: string; secret: stri
   return { id: `oauth-${String(n)}-client-id`, secret: `oauth-${String(n)}-client-secret` }
 }
 
+export function placesServerMember(body: unknown, point: string, key: string): boolean {
+  const manifest = manifestOf(body)
+  if (typeof manifest === 'string') return false
+  return (manifest.server?.members ?? []).some(
+    member => member.point === point && member.key === key,
+  )
+}
+
 export function oauthClientsOf(body: unknown): readonly Readonly<{
   issuer: string
   title: string

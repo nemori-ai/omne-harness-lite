@@ -27,6 +27,7 @@ it('the root entry exports the two categories, each with its contract and its po
     'oauthClientItems',
     'oauthClientsOf',
     'placedData',
+    'placesServerMember',
     'pluginBodyContract',
     'pluginCategoryDisplay',
     'pluginEffect',

@@ -4,7 +4,12 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SharedClient } from '@omne-harness/mcp-authorization'
 import type { GrantKey } from '@omne-harness/mcp-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { PLUGIN_CATEGORY, oauthClientsOf } from '@omne-harness/plugin-host-local'
+import { mcpEndpointsPoint } from '@omne-harness/mcp-cordis-contract/cordis'
+import {
+  PLUGIN_CATEGORY,
+  oauthClientsOf,
+  placesServerMember,
+} from '@omne-harness/plugin-host-local'
 import type { SecretBindingKey } from '@omne-harness/settings'
 import { GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
 import { holdingKey } from '../../assets/official-holdings.ts'
@@ -91,5 +96,18 @@ export function configuredSecretOf(ctx: Context) {
     if ('failure' in shared) return shared
     const match = shared.ok.find(each => each.clientId === clientId)
     return succeed(match?.secret ?? 'absent')
+  }
+}
+
+/** Whether the plugin that put this endpoint still places it: held, enabled or not, with the member in its manifest. */
+export function placedHeldOf(ctx: Context) {
+  return async (tenant: TenantId, holding: string): Promise<Outcome<boolean, 'unknown'>> => {
+    const placed = placedOf(holding)
+    if (placed === undefined) return succeed(false)
+    const body = await pluginBody(ctx, tenant, placed.plugin)
+    if ('failure' in body) return fail('unknown')
+    return succeed(
+      body.ok !== 'absent' && placesServerMember(body.ok, mcpEndpointsPoint.name, placed.key),
+    )
   }
 }

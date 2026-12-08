@@ -8,6 +8,7 @@ export {
   PLUGIN_PACKAGE_LIMITS,
   oauthClientItems,
   oauthClientsOf,
+  placesServerMember,
   pluginBodyContract,
   pluginCategoryDisplay,
   pluginPluginsPoint,
