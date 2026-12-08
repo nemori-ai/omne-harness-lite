@@ -656,7 +656,8 @@
     width: 100%;
     min-height: 0;
   }
-  .omne-session-main > * {
+  .omne-session-main > *,
+  .omne-session-main :where(.omne-call-flow, .omne-call-deck) > * {
     width: min(100%, calc(var(--spacing) * 185));
   }
   .omne-session-main > :first-child:not(.omne-conversation) {
