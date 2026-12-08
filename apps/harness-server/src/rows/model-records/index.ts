@@ -28,13 +28,19 @@ import {
 import type { TiktokenExecutor } from '@omne-harness/tokenizer-tiktoken'
 import { modelTokenizersKey, type ModelTokenizers } from '@omne-harness/tokenizer-tiktoken/cordis'
 import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
-import { storageKey, slotDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  sessionDomainLookupKey,
+  slotDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
+import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
 import { currentForReader } from '../../entry/runtime-context-trust.ts'
 import { mountReads } from './diagnostics.ts'
 import { toolResultDisclosureOf } from '../../model/tool-result-disclosure.ts'
 import { agentCustodyOf, createModelEvidence } from '../../model/evidence.ts'
 import { compactionEvidenceOf } from '../../model/compaction-evidence.ts'
-import { modelRecordsPortOf } from '../../model/ports.ts'
+import { layModelCrossingGround, modelRecordsPortOf } from '../../model/ports.ts'
 import { observationTiming } from '../../model/observation.ts'
 import { createModelQualification } from '../../model/qualification.ts'
 import { officialSendSources } from '../../model/sources.ts'
@@ -44,6 +50,7 @@ import { defineRow } from '../../row.ts'
 import { providerRoutes } from '../../assets/model-providers.ts'
 import { credentialLayerSupplier } from '../../model/credential-layer.ts'
 import { SLOT_DOMAIN_PARTICIPANTS, compositeManifestDigest } from '../session-storage/composite.ts'
+import { indexedExecution } from '../session-adapters/run-of-execution.ts'
 import { storageCatalog } from '../storage/catalog.ts'
 import { modelRecordsConfig, type ModelRecordsConfig } from './config.ts'
 import { slot } from './slot.ts'
@@ -95,6 +102,26 @@ function recordsManifestDigest(): string {
   if (manifest.kind === 'invalid')
     throw new Error(`model records combination is not registrable: ${manifest.diagnostic}`)
   return manifest.digest
+}
+
+function layCrossingGround(ctx: Context): void {
+  const storage = ctx.get(storageKey) as SqlStorage
+  const ground: Parameters<typeof layModelCrossingGround>[1] = {
+    peers: unitPeersOf(storage),
+    sessionOfExecution: async (tenant, execution) => {
+      const read = await indexedExecution(
+        {
+          storage,
+          tenantDomainLookup: ctx.get(tenantDomainLookupKey, false) ?? undefined,
+          sessionDomains: ctx.get(sessionDomainLookupKey, false) ?? undefined,
+        },
+        tenant,
+        execution,
+      )
+      return read.kind === 'row' ? (read.row?.session ?? null) : undefined
+    },
+  }
+  ctx.effect(() => layModelCrossingGround(ctx, ground), 'model-records.crossing')
 }
 
 /** `adopt` is the assembly's evidence that no other process holds a call this run has no record of. */
@@ -256,6 +283,7 @@ const recordsPlugin = (input: ModelRecordsRowInput): Plugin.Object => ({
   inject: [...INJECT],
   Config: modelRecordsConfig,
   apply(ctx: Context, config: ModelRecordsConfig) {
+    layCrossingGround(ctx)
     mountRecords(ctx, config, input)
   },
 })

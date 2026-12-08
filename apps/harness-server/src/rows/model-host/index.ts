@@ -27,15 +27,18 @@ import {
 } from '@omne-harness/model-host-local/cordis'
 import { tenantCodec, type Access } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
+import type { SessionId } from '@omne-harness/session-contract'
 import type { TenantDomains } from '@omne-harness/sql-contract'
 import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import type { ModelHostBinding } from '../../model/composition.ts'
 import { qualifyingCommands } from '../../model/commands-qualifying.ts'
-import { modelHostPortOf } from '../../model/ports.ts'
+import { modelCrossingGroundOf, modelHostPortOf, modelSessionWorkOf } from '../../model/ports.ts'
 import { defineRow, type RowHandle } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
+import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { modelHostConfig, type ModelHostConfig } from './config.ts'
+import { modelCrossing, type ModelCrossingDeps } from './crossing.ts'
 
 export function lateBoundSendBoundary(ctx: Context): ModelSendBoundary<unknown> {
   const served = (): ModelSendBoundary<unknown> | null => {
@@ -116,6 +119,23 @@ function startScan(ctx: Context, binding: ModelHostBinding): ResultPushRecovery 
   }
 }
 
+/** What stands between this runtime and the other workers of a daemon: the ground the records row laid, and how a session is told and acted for here. */
+function crossingDeps(ctx: Context): ModelCrossingDeps {
+  const ground = modelCrossingGroundOf(ctx)
+  return {
+    peers: ground?.peers,
+    sessionOf: principal => sessionWorkOf(principal)?.session,
+    sessionOfExecution: (tenant, execution) =>
+      ground?.sessionOfExecution(tenant, execution) ?? Promise.resolve(undefined),
+    issue: async (tenant, session) => {
+      const work = { actor: 'coordinator', tenant, session: session as SessionId } as const
+      const issued = await modelSessionWorkOf(ctx)?.forSession(work)
+      return issued !== undefined && 'ok' in issued ? issued.ok : undefined
+    },
+    place: () => Promise.resolve(undefined),
+  }
+}
+
 export type ModelHostRowInput = Readonly<{
   lostContact?: (instance: string) => DurableEvidence | null
 }>
@@ -157,6 +177,7 @@ function hostPlugin(
           limits: config.results,
           recovery: startScan(ctx, binding),
           lookup: lateBoundCostLookup(ctx),
+          crossing: local => modelCrossing(crossingDeps(ctx))(local),
         },
         ...(input.lostContact === undefined ? {} : { lostContact: input.lostContact }),
         provider: ({ host, commands, clock, liveness, liveEvents }) =>

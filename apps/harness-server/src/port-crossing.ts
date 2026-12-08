@@ -1,11 +1,25 @@
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { AskAnswer } from '@omne-harness/sqlite-provider'
+import { sessionDomainOf } from '@omne-harness/sql-contract'
+import type { AskAnswer, UnitPeers } from '@omne-harness/sqlite-provider'
 
 type Fields = Readonly<Record<string, unknown>>
 type Local = (input: never) => Promise<unknown>
 
 export type Holder = Readonly<{ owner: string; live: boolean }>
 export type HolderOf = (tenant: string, session: string) => Promise<Holder | null | undefined>
+
+export const tenantOfText = (text: string): TenantId | undefined => {
+  const parsed = tenantCodec.parse(text)
+  return parsed.ok ? parsed.value : undefined
+}
+
+export const sessionHolderOf =
+  (peers: Pick<UnitPeers, 'holderOf'>): HolderOf =>
+  (tenant, session) =>
+    peers.holderOf({
+      scope: { kind: 'tenant', tenant },
+      transactionDomain: sessionDomainOf(tenant, session),
+    })
 
 export type CalleePorts = Readonly<{
   tenantOf(text: string): TenantId | undefined

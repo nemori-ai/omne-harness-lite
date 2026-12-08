@@ -5,9 +5,16 @@ import type { ToolResultReceiver } from '@omne-harness/tool-contract'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import { isRecord, type HolderOf } from './port-crossing.ts'
 
+export type Pushed = Readonly<{
+  principal: unknown
+  tenant: string
+  consumer: Readonly<{ owner: string; work?: unknown }>
+}>
+
 export type ResultSenderPorts = Readonly<{
   self: string
-  sessionOf(principal: unknown): string | undefined
+  /** The session a result is for; nothing when this process cannot tell. */
+  sessionOf(pushed: Pushed): string | undefined | Promise<string | undefined>
   holderOf: HolderOf
   ask(owner: string, topic: string, asking: unknown): Promise<AskAnswer>
 }>
@@ -69,9 +76,12 @@ export function resultCrossing<D extends Delivery, S extends Saved>(names: Names
       async push(input) {
         const local = await registered.push(input)
         if ('ok' in local) return local
-        const session = ports.sessionOf(input.access.principal)
         const tenant = tenantCodec.encode(input.access.tenant)
-        if (session === undefined || !tenant.ok) return local
+        if (!tenant.ok) return local
+        const { principal } = input.access
+        const { consumer } = input.delivery
+        const session = await ports.sessionOf({ principal, tenant: tenant.value, consumer })
+        if (session === undefined) return local
         const holder = await ports.holderOf(tenant.value, session)
         if (holder?.live !== true || holder.owner === ports.self) return local
         const asking = { from: ports.self, tenant: tenant.value, session, delivery: input.delivery }

@@ -16,9 +16,12 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { sessionDomainOf } from '@omne-harness/sql-contract'
 import { connectStorage, leaseKeyOf } from '@omne-harness/sqlite-provider'
+import { MALFORMED_CROSSING } from '../../src/call-crossing.ts'
 import { socketDirectory } from '../../src/control-path.ts'
 import { socketOf } from '../../src/daemon-supervision.ts'
+import { MALFORMED_MODEL_CROSSING, MALFORMED_MODEL_RESULT } from '../../src/model-crossing.ts'
 import { keptFall } from '../../src/process-fall.ts'
+import { MALFORMED_RESULT } from '../../src/result-crossing.ts'
 import { onUnit } from '../../src/unit-context.ts'
 import { bodyOf, cliBin, freePort, runOmne, serverBin } from '../r9/support.ts'
 
@@ -337,6 +340,35 @@ describe('N workers under one daemon', () => {
     expect(again).toMatchObject({ role: 'storage', slot: null, accepting: true })
     const after = await register('after-the-fall')
     expect(JSON.parse(after.stdout || '{}'), after.stderr).toMatchObject({ outcome: 'succeeded' })
+    served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
+  }, 240_000)
+
+  it('answers on the unit port of each worker what crosses between workers: tool and model calls, and their results', async () => {
+    const { env } = await setUpPort()
+    const served = daemon(env, daemonDistribution('crossing', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toMatchObject({ profile: 'daemon', accepting: true })
+    const sockets = socketDirectory(join(String(env['OMNE_SERVER_HOME']), 'state'))
+    const topics = ['tool.call', 'tool.result', 'model.call', 'model.result', 'no.such']
+    const answers: unknown[] = []
+    for (const worker of ['worker-1', 'worker-2']) {
+      const port = await connectStorage(join(sockets, `${worker}.unit`))
+      for (const topic of topics) answers.push([worker, topic, await port.ask(topic, null)])
+      await port.close()
+    }
+    const thrown = [
+      MALFORMED_CROSSING,
+      MALFORMED_RESULT,
+      MALFORMED_MODEL_CROSSING,
+      MALFORMED_MODEL_RESULT,
+      'storage_service_serves_no_such_ask',
+    ]
+    expect(answers).toEqual(
+      ['worker-1', 'worker-2'].flatMap(worker =>
+        topics.map((topic, at) => [worker, topic, { kind: 'failed', diagnostic: thrown[at] }]),
+      ),
+    )
     served.child.stdin?.end()
     expect(await served.closed).toBe(0)
   }, 240_000)

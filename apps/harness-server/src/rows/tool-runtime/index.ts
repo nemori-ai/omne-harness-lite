@@ -28,6 +28,7 @@ import {
   toolStartAuthorityKey,
   toolStartFenceKey,
 } from '@omne-harness/tool-cordis-contract/cordis'
+import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
 import { createSqlToolBodyStore, createSqlToolLedgerStore } from '@omne-harness/tool-storage-sql'
 import {
   closeEnvironmentSchemaProvider,
@@ -89,6 +90,7 @@ function mountSql(ctx: Context, config: ToolRuntimeConfig): void {
       permitKey,
       clock,
     },
+    peers: unitPeersOf(storage),
   })
   holder.sql = sql
   mountToolHitl(ctx, {

@@ -163,7 +163,7 @@ describe('a model result its own process cannot save', () => {
       asked,
       ports: {
         self: 'worker-2',
-        sessionOf,
+        sessionOf: (told: { principal: unknown }) => sessionOf(told.principal),
         holderOf: () => Promise.resolve(holding),
         ask: (owner: string, topic: string, asking: unknown) => {
           asked.push([owner, topic, asking])

@@ -58,10 +58,14 @@ function receiverAnswering(answer: unknown) {
 function sender(over: Partial<ResultSenderPorts> = {}, replies: readonly unknown[] = []) {
   const asked: unknown[] = []
   const looked: unknown[] = []
+  const told: unknown[] = []
   const left = [...replies]
   const ports: ResultSenderPorts = {
     self: 'worker-2',
-    sessionOf: principal => (principal as { work?: string } | null)?.work,
+    sessionOf: pushed => {
+      told.push(pushed)
+      return (pushed.principal as { work?: string } | null)?.work
+    },
     holderOf: (tenant, session) => {
       looked.push([tenant, session])
       return Promise.resolve({ owner: 'worker-1', live: true })
@@ -74,7 +78,7 @@ function sender(over: Partial<ResultSenderPorts> = {}, replies: readonly unknown
     },
     ...over,
   }
-  return { ports, asked, looked }
+  return { ports, asked, looked, told }
 }
 
 const done = (answer: unknown) => ({ kind: 'answered', answer: { kind: 'done', answer } })
@@ -107,6 +111,25 @@ describe('a result the receiver of this process could not save', () => {
     expect(TOOL_RESULT_TOPIC).toBe('tool.result')
   })
 
+  it('asks whose session it is with the principal, the tenant as text and the consumer, and waits for an answer that comes later', async () => {
+    const told: unknown[] = []
+    const { ports, looked } = sender(
+      {
+        sessionOf: async pushed => {
+          told.push(pushed)
+          await new Promise(resolve => setTimeout(resolve, 1))
+          return `ses_of_${String(pushed.consumer.work)}`
+        },
+      },
+      [done(SAVED)],
+    )
+    const { receiver } = receiverAnswering(NOT_HERE)
+    const model = { call: 'call-1' }
+    expect(await crossingReceiver(ports, receiver).push(pushed(model) as never)).toEqual(SAVED)
+    expect(told).toEqual([{ principal: model, tenant: TENANT_TEXT, consumer: CONSUMER }])
+    expect(looked).toEqual([[TENANT_TEXT, 'ses_of_exe_1']])
+  })
+
   it('comes back with whatever the other process answered, a failure as well', async () => {
     const full = fail({ kind: 'backpressured', resource: 'records' })
     const { ports } = sender({}, [done(full)])
@@ -135,15 +158,17 @@ describe('a result the receiver of this process could not save', () => {
   })
 
   it('keeps the answer of its own receiver, and looks nothing up, for a consumer that is not the work of a session or a tenant with no text', async () => {
-    const { ports, asked, looked } = sender()
+    const { ports, asked, looked, told } = sender()
     const { receiver } = receiverAnswering(NOT_HERE)
     const person = pushed({ account: 'acc_1' })
     expect(await crossingReceiver(ports, receiver).push(person as never)).toEqual(NOT_HERE)
+    expect(told).toHaveLength(1)
     const forged = {
       ...pushed(),
       access: { principal: { work: 'ses_1' }, tenant: JSON.parse(TENANT_TEXT) as never },
     }
     expect(await crossingReceiver(ports, receiver).push(forged as never)).toEqual(NOT_HERE)
+    expect(told).toHaveLength(1)
     expect([asked, looked]).toEqual([[], []])
   })
 
