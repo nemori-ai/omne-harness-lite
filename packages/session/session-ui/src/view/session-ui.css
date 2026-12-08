@@ -385,7 +385,7 @@
     position: absolute;
     z-index: 1;
     top: 0;
-    left: 0;
+    left: max(0px, (100% - var(--spacing) * 185) / 2);
     padding-block: var(--omne-space-inline);
     background: var(--omne-surface-page);
     color: var(--omne-ink-muted);
@@ -643,37 +643,50 @@
     font-weight: var(--omne-weight-regular);
   }
   /* The reading column: at most 740 at the standard size, drawn at the size step, centred in what the side content
-   leaves (conversation.css `.conversation-main`). What leads it under the heading's hairline, when it is not the
+   leaves (conversation.css `.conversation-main`). The main track spans what the side content leaves; everything in it
+   but the transcript stands in the column, a box that reaches out by a margin taking that margin back in its width. What leads it under the heading's hairline, when it is not the
    transcript, stands as far below the line as the transcript's first row does. */
   .omne-session-main {
     position: relative;
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: var(--omne-space-inline);
     width: 100%;
-    max-width: calc(var(--spacing) * 185);
     min-height: 0;
-    margin: 0 auto;
+  }
+  .omne-session-main > * {
+    width: min(100%, calc(var(--spacing) * 185));
   }
   .omne-session-main > :first-child:not(.omne-conversation) {
     margin-top: calc(var(--spacing) * 2);
   }
-  /* The page's one scrolling face. Its scroller reaches out past the column by the bar's gutter and by the room a
-   hover fill and a focus ring need, and takes that room back as its padding, so rows land on the column's edges
-   where the composer stands (conversation.css `.conversation-transcript-frame`, `.conversation-transcript`: inset
-   6, top 8, bottom 24, floor 160, drawn at the size step). In a short window its floor gives way first, so the
-   whole composer keeps its room. */
+  /* The page's one scrolling face. Its scroller spans the conversation area out to the page's edges, past the page's
+   inline padding, so its bar stands at the edge of the area and the wheel turns it anywhere in the area; beside
+   docked side content it ends at the main track. It takes what it reaches back as its padding, so rows land on the
+   column's edges where the composer stands (conversation.css `.conversation-transcript`: top 8, bottom 24, floor
+   160, drawn at the size step). In a short window its floor gives way first, so the whole composer keeps its room. */
   .omne-conversation {
     position: relative;
     display: flex;
     flex-direction: column;
     flex: 1 1 0;
+    align-self: stretch;
+    width: auto;
     min-height: min(calc(var(--spacing) * 40), 15dvh);
-    margin-inline: calc(-1 * (var(--omne-scrollbar-size) + var(--spacing) * 1.5));
+    margin-inline: calc(var(--spacing) * -10);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable both-edges;
-    padding: calc(var(--spacing) * 2) calc(var(--spacing) * 1.5) calc(var(--spacing) * 6);
+    padding-block: calc(var(--spacing) * 2) calc(var(--spacing) * 6);
+    padding-inline: calc(
+      var(--spacing) * 10 - var(--omne-scrollbar-size) + max(0px, (100% - var(--spacing) * 185) / 2)
+    );
+  }
+  .omne-session-body:has(> .omne-session-side[data-presentation='docked'][data-open='true'])
+    .omne-conversation {
+    margin-inline-end: calc(-1 * (var(--omne-scrollbar-size) + var(--spacing) * 1.5));
+    padding-inline-end: calc(var(--spacing) * 1.5 + max(0px, (100% - var(--spacing) * 185) / 2));
   }
   /* What waits at the end of the transcript (the cards, the background line): in the column, scrolling with the
    transcript, never inside itself. The transcript's own padding is the room a raised edge and its ring need (S15). */
@@ -695,6 +708,7 @@
     margin: calc(-1 * var(--omne-ring-room)) 0 calc(-1 * var(--omne-ring-room))
       calc(var(--spacing) * -1.5);
     padding: var(--omne-ring-room) 0 var(--omne-ring-room) calc(var(--spacing) * 1.5);
+    width: calc(min(100%, calc(var(--spacing) * 185)) + var(--spacing) * 1.5);
     overflow-y: auto;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
