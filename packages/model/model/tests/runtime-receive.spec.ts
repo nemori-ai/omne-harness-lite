@@ -3,6 +3,7 @@ import { runtimeFixture, eventually } from './runtime-fixture.ts'
 import { op, unbox } from './memory-fixture.ts'
 import type { ModelOperationId } from '@omne-harness/model-contract'
 import type { ModelCommands, TransportFact } from '@omne-harness/model-contract/provider'
+import { judgeContentBlock } from '@omne-harness/content-block'
 
 const open: TransportFact = { kind: 'block-open', index: '0', mode: 'append', content: 'text' }
 const delta = (text: string): TransportFact => ({ kind: 'block-delta', index: '0', delta: text })
@@ -314,6 +315,34 @@ it('keeps first content when replacement empties the final view in the same posi
     const view = await snapshot(f)
     expect(view.blocks).toMatchObject([{ value: '' }])
     expect(view.state).toMatchObject({ firstContent: 'observed' })
+  } finally {
+    await f.dispose()
+  }
+})
+it('does not take an empty replacement or an empty sealed text as first content', async () => {
+  const empty = judgeContentBlock({
+    kind: 'text',
+    id: 'text-empty',
+    visibility: { toHuman: true, toModel: true },
+    text: '',
+  })
+  if ('rejected' in empty) throw new Error('fixture block')
+  const f = runtimeFixture()
+  try {
+    unbox(await f.provider.runtime.calls.admit(f.admit))
+    await f.start(f.admit.call)
+    await f.show(f.admit.call, [
+      { kind: 'block-open', index: '0', mode: 'replace', content: 'text' },
+      { kind: 'block-replace', index: '0', value: '' },
+    ])
+    expect((await snapshot(f)).state).toMatchObject({ firstContent: 'uncertain' })
+    await f.show(f.admit.call, [{ kind: 'block-seal', index: '0', block: empty.ok }])
+    expect((await snapshot(f)).state).toMatchObject({ firstContent: 'uncertain' })
+    await f.show(f.admit.call, [
+      { kind: 'block-open', index: '1', mode: 'append', content: 'text' },
+      { kind: 'block-delta', index: '1', delta: 'a' },
+    ])
+    expect((await snapshot(f)).state).toMatchObject({ firstContent: 'observed' })
   } finally {
     await f.dispose()
   }
