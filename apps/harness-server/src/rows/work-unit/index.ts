@@ -43,6 +43,22 @@ export async function tenantsOf(directory: TenantDomains<unknown>, scanner: unkn
   })
 }
 
+type GovernanceUnits = Readonly<{ provider(tenantRef: string): Promise<boolean> }>
+
+/** The tenant unit is held by the process that opened the tenant's governance as its provider; every other
+ *  process reads only. A tenant whose governance is not open here yet is asked again. */
+export function tenantHold(units: GovernanceUnits): TenantJobPorts['hold'] {
+  return async tenant => {
+    const encoded = tenantCodec.encode(tenant)
+    if (!encoded.ok) return 'unavailable'
+    try {
+      return (await units.provider(encoded.value)) ? 'held' : 'elsewhere'
+    } catch {
+      return 'unavailable'
+    }
+  }
+}
+
 /** The entry of the jobs point: with no generation serving, a contribution joins nothing. */
 function workUnitEntries(): RowEntry[] {
   return [
@@ -74,7 +90,7 @@ export const workUnitRow = defineRow({
       const logger = ctx.logger('work-unit')
       const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>
       const scanner: unknown = ctx.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)
-      const units = ctx.get(governanceUnitsKey) as { provider(tenantRef: string): Promise<boolean> }
+      const units = ctx.get(governanceUnitsKey) as GovernanceUnits
       const tree = ctx.get(dynamisKey) as DynamisService
       const running: TenantJobPorts['running'] = new Map()
       let beating = false
@@ -84,17 +100,7 @@ export const workUnitRow = defineRow({
         const ports: TenantJobPorts = {
           jobs: () => tenantJobsOf(tree),
           tenants: () => tenantsOf(directory, scanner),
-          // The tenant unit is claimed by the process that opens the tenant's governance as its provider;
-          // every other process reads only. A tenant whose governance is not open here yet is asked again.
-          hold: async tenant => {
-            const encoded = tenantCodec.encode(tenant)
-            if (!encoded.ok) return 'unavailable'
-            try {
-              return (await units.provider(encoded.value)) ? 'held' : 'elsewhere'
-            } catch {
-              return 'unavailable'
-            }
-          },
+          hold: tenantHold(units),
           running,
           log: line => logger.info(line),
           warn: line => logger.warn(line),

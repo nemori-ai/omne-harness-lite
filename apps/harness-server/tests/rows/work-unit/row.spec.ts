@@ -1,0 +1,76 @@
+// The two things the work-unit row decides for the tenant jobs: which tenants there are, and whether this process holds one.
+import { describe, expect, it } from 'vitest'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import { tenantHold, tenantsOf } from '../../../src/rows/work-unit/index.ts'
+
+const TEXT_A = JSON.stringify({
+  organization: 'org_1agv4vfym4e07zx6k6nt7md0nr',
+  account: 'acc_znvan1y6t8hz4rr91pmkan1cx4',
+})
+const tenantA = ((): TenantId => {
+  const parsed = tenantCodec.parse(TEXT_A)
+  if (!parsed.ok) throw new Error('the fixture tenant must parse')
+  return parsed.value
+})()
+
+const directory = (answer: unknown, asked: unknown[] = []) =>
+  ({
+    enumerate: async (input: unknown) => {
+      asked.push(input)
+      if (answer instanceof Error) throw answer
+      return answer
+    },
+  }) as never
+
+const entry = (tenant: string, kind = 'tenant') => ({
+  tenant,
+  domain: { scope: kind === 'tenant' ? { kind, tenant } : { kind }, transactionDomain: 'd' },
+})
+
+describe('the tenants the work-unit row runs jobs for', () => {
+  it('are the tenants the directory lists under a tenant scope, asked as the scanner', async () => {
+    const asked: unknown[] = []
+    const listing = {
+      kind: 'ready',
+      entries: [entry(TEXT_A), entry('not a tenant'), entry(TEXT_A, 'system')],
+    }
+    expect(await tenantsOf(directory(listing, asked), 'the scanner')).toEqual([tenantA])
+    expect(asked).toEqual([{ principal: 'the scanner' }])
+  })
+
+  it('are none when the directory cannot say or fails', async () => {
+    expect(await tenantsOf(directory({ kind: 'unavailable' }), 's')).toEqual([])
+    expect(await tenantsOf(directory(undefined), 's')).toEqual([])
+    expect(await tenantsOf(directory(new Error('the directory is away')), 's')).toEqual([])
+  })
+})
+
+describe('whether this process holds the unit of a tenant', () => {
+  const asking = (answer: boolean | Error) => {
+    const asked: string[] = []
+    const hold = tenantHold({
+      provider: async ref => {
+        asked.push(ref)
+        if (answer instanceof Error) throw answer
+        return answer
+      },
+    })
+    return { asked, hold }
+  }
+
+  it('is held when this process is the provider of the governance of the tenant, asked by its text', async () => {
+    const { asked, hold } = asking(true)
+    expect(await hold(tenantA)).toBe('held')
+    expect(asked).toEqual([TEXT_A])
+  })
+
+  it('is elsewhere when another process is, and unavailable when it cannot be asked or the tenant has no text', async () => {
+    expect(await asking(false).hold(tenantA)).toBe('elsewhere')
+    expect(await asking(new Error('not open yet')).hold(tenantA)).toBe('unavailable')
+    const { asked, hold } = asking(true)
+    expect(await hold({ organization: 'o', account: 'a' } as unknown as TenantId)).toBe(
+      'unavailable',
+    )
+    expect(asked).toEqual([])
+  })
+})

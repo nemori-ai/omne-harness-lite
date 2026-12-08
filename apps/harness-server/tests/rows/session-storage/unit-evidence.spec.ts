@@ -122,4 +122,116 @@ describe('what a worker tells its entry it holds', () => {
     })
     expect(opens).toEqual([])
   })
+
+  const tenantDomain: DomainRef = {
+    scope: { kind: 'tenant', tenant: tenantText },
+    transactionDomain: 'tenant/of-the-tenant',
+  }
+  const sessionKey = `${tenantText}/${sessionDomainOf(tenantText, 'ses_a')}`
+
+  /** A worker whose index says the execution belongs to `ses_a`, and whose storage holds what `held` names. */
+  async function bound(
+    held: Set<string>,
+    index: unknown,
+    lookup: unknown = { kind: 'ready', domain: tenantDomain },
+  ) {
+    const root = new Context()
+    const evidence = new UnitEvidence(WHO)
+    holdUnitEvidence(root, evidence)
+    const reads: unknown[] = []
+    const opens: string[] = []
+    const storage = {
+      ...storageHolding(held, opens),
+      database: {},
+      read: (request: {
+        domain: DomainRef
+        handler: string
+        input: unknown
+        requestKey: string
+      }) => {
+        reads.push([request.domain, request.input])
+        return Promise.resolve(
+          index === 'unreadable'
+            ? { kind: 'unavailable', requestKey: request.requestKey, reason: 'domain_unavailable' }
+            : { kind: 'read', requestKey: request.requestKey, output: index },
+        )
+      },
+    } as unknown as SqlStorage
+    await bindUnitEvidence(root, {
+      storage,
+      slot: 'local-2',
+      tenantDomains: { lookup: () => Promise.resolve(lookup as never) },
+    })
+    return { evidence, reads, opens, held }
+  }
+
+  const row = { session: 'ses_a', run: 'run_1', position: '1' }
+  const about = { tenant, execution: 'run_1/execution' }
+
+  it('proves an agent instance under the session its execution belongs to, found in the index of the tenant', async () => {
+    const { evidence, reads } = await bound(new Set([sessionKey]), row)
+    expect(await evidence.agent('a1', about)).toEqual({
+      owner: '@omne-harness/harness-server',
+      record: 'unit-lock',
+      revision: `${sessionKey}@3 ${BY}`,
+      digest: 'instance:a1',
+    })
+    expect(reads).toEqual([[tenantDomain, { tenant: tenantText, execution: 'run_1/execution' }]])
+  })
+
+  it('proves nothing for an agent instance whose session this process does not hold or cannot find', async () => {
+    expect(await (await bound(new Set(), row)).evidence.agent('a1', about)).toBeNull()
+    expect(await (await bound(new Set([sessionKey]), null)).evidence.agent('a1', about)).toBeNull()
+    expect(
+      await (await bound(new Set([sessionKey]), 'unreadable')).evidence.agent('a1', about),
+    ).toBeNull()
+    const away = await bound(new Set([sessionKey]), row, { kind: 'unregistered' })
+    expect(await away.evidence.agent('a1', about)).toBeNull()
+    expect(away.reads).toEqual([])
+    const stranger = {
+      tenant: { organization: 'o', account: 'a' } as unknown as TenantId,
+      execution: 'e',
+    }
+    expect(
+      await (await bound(new Set([sessionKey]), row)).evidence.agent('a1', stranger),
+    ).toBeNull()
+  })
+
+  it('asks for the unit of its slot again, once, when it finds it no longer holds it', async () => {
+    const { evidence, opens, held } = await bound(new Set(), row)
+    expect(opens).toHaveLength(1)
+    held.clear()
+    expect(evidence.tool('t1')).toBeNull()
+    await new Promise(resolve => setImmediate(resolve))
+    expect(opens).toEqual([keyOf(slotUnitOf('local-2')), keyOf(slotUnitOf('local-2'))])
+    expect(evidence.call('c1')?.digest).toBe('call:c1')
+    expect(evidence.tool('t1')?.digest).toBe('instance:t1')
+    expect(opens).toHaveLength(2)
+  })
+
+  it('names the unit of a slot under the system scope', () => {
+    expect(slotUnitOf('local-2')).toEqual({
+      scope: { kind: 'system' },
+      transactionDomain: 'unit/slot/local-2',
+    })
+  })
+
+  it('stops giving evidence once its binding is disposed with the storage row', async () => {
+    const root = new Context()
+    const evidence = new UnitEvidence(WHO)
+    holdUnitEvidence(root, evidence)
+    const fiber = root.plugin({
+      name: 'holder',
+      apply: (ctx: Context) =>
+        bindUnitEvidence(ctx, {
+          storage: storageHolding(new Set()),
+          slot: 'local-2',
+          tenantDomains: { lookup: () => Promise.resolve({ kind: 'unregistered' }) },
+        }),
+    })
+    await fiber
+    expect(evidence.call('c1')?.digest).toBe('call:c1')
+    await fiber.dispose()
+    expect(evidence.call('c1')).toBeNull()
+  })
 })
