@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { PortFetch } from '../port-fetch/index.ts'
+import type { PortFetch } from '@electron-webhost/port-fetch'
 import { PAGE_BUNDLES, pageBundleFilePath } from '../shared/page-bundle-path.ts'
 import { APP_ORIGIN, toInternalUrl } from './app-url.ts'
 import type { CookieJar } from './cookie-jar.ts'

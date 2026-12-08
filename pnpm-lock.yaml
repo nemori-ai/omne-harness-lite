@@ -176,6 +176,9 @@ catalogs:
     '@earendil-works/pi-codemode':
       specifier: 1.6.0
       version: 1.6.0
+    '@electron-webhost/port-fetch':
+      specifier: 0.1.1
+      version: 0.1.1
     '@electron/fuses':
       specifier: 2.1.3
       version: 2.1.3
@@ -525,6 +528,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
+      '@electron-webhost/port-fetch':
+        specifier: 'catalog:'
+        version: 0.1.1
       '@omne-harness/assembly':
         specifier: workspace:*
         version: link:../../packages/assembly/assembly
@@ -10961,6 +10967,10 @@ packages:
     resolution: {integrity: sha512-8iajeLFbzNwM0m3AsQZSZgYREWglAImyGvvFSWU34FgMW8sHlzdwj9QKvv9dgN7jMP591EFUF/sLOC3Jl9YIjQ==}
     engines: {node: '>=22.12.0'}
 
+  '@electron-webhost/port-fetch@0.1.1':
+    resolution: {integrity: sha512-JW1y813TgN8wG3og9idOi4gsoj5PLe/G6oB2gjLeHRv0ROLE7oBP7KSARDnEZwtUWG4HNE4/EuR+UkMAoTk8Vg==}
+    engines: {node: '>=22'}
+
   '@electron/asar@3.4.1':
     resolution: {integrity: sha512-i4/rNPRS84t0vSRa2HorerGRXWyF4vThfHesw0dmcWHp+cspK743UanA0suA5Q5y8kzY2y6YKrvbIUn69BCAiA==}
     engines: {node: '>=10.12.0'}
@@ -17901,6 +17911,8 @@ snapshots:
       quickjs-wasi: 3.6.2
 
   '@electron-internal/extract-zip@1.0.8': {}
+
+  '@electron-webhost/port-fetch@0.1.1': {}
 
   '@electron/asar@3.4.1':
     dependencies:
