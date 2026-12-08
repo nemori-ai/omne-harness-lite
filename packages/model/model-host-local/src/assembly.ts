@@ -52,6 +52,9 @@ export type LocalModelConfig<P> = Readonly<{
   onConnectRetry?: (retry: ConnectRetryReport) => void
   /** Awaited before a request starts or a live session opens; a rejection keeps it from starting. */
   beforeStart?: ModelSendBoundaryOptions<P>['beforeStart']
+  /** The side holding the devices of direct live calls, read at each send. */
+  handshake?: ModelSendBoundaryOptions<P>['handshake']
+  handshakeWait?: ModelSendBoundaryOptions<P>['handshakeWait']
   media?: PiSendResourcesConfig<P>['media']
   products?: PiSendResourcesConfig<P>['products']
   preparation: Readonly<{
@@ -142,6 +145,8 @@ export function assembleOver<P, N extends ClosableNetwork>(
       resources,
       maxRetainedAttempts: config.maxRetainedAttempts,
       ...(config.beforeStart === undefined ? {} : { beforeStart: config.beforeStart }),
+      ...(config.handshake === undefined ? {} : { handshake: config.handshake }),
+      ...(config.handshakeWait === undefined ? {} : { handshakeWait: config.handshakeWait }),
     })
   } catch (error) {
     abandon(network, resources)

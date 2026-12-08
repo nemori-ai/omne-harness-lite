@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>live direct</title>
+<audio id="out" autoplay></audio>
+<script>
+  // The page holds no key: it makes the offer, takes the answer back, and later hangs up.
+  let pc, dc, mic
+  const mark = (name, extra = {}) => window.report({ kind: 'mark', name, at: Date.now(), ...extra })
+  window.dcSend = ev => {
+    if (dc?.readyState !== 'open') return { sent: false, state: dc?.readyState ?? 'none' }
+    dc.send(JSON.stringify(ev))
+    return { sent: true, state: dc.readyState }
+  }
+  window.closeCall = () => {
+    mic?.getTracks().forEach(track => track.stop())
+    try {
+      dc?.close()
+    } catch {}
+    pc?.close()
+    mark('closed')
+  }
+  async function firstAudio() {
+    while (pc && pc.connectionState !== 'closed') {
+      const stats = await pc.getStats().catch(() => null)
+      let bytes = 0
+      stats?.forEach(r => {
+        if (r.type === 'inbound-rtp' && r.kind === 'audio') bytes = r.bytesReceived
+      })
+      if (bytes > 0) return mark('first-inbound-audio', { bytes })
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+  }
+  window.startCall = async () => {
+    pc = new RTCPeerConnection()
+    pc.addEventListener('connectionstatechange', () => mark(`pc-${pc.connectionState}`))
+    pc.addEventListener('track', ev => {
+      document.getElementById('out').srcObject = new MediaStream([ev.track])
+    })
+    mic = await navigator.mediaDevices.getUserMedia({ audio: true })
+    for (const track of mic.getAudioTracks()) pc.addTrack(track, mic)
+    dc = pc.createDataChannel('oai-events')
+    dc.addEventListener('open', () => mark('dc-open'))
+    dc.addEventListener('message', ({ data }) => window.report({ kind: 'dc', data: String(data) }))
+    await pc.setLocalDescription(await pc.createOffer())
+    if (pc.iceGatheringState !== 'complete')
+      await new Promise(resolve => {
+        pc.addEventListener('icegatheringstatechange', () => {
+          if (pc.iceGatheringState === 'complete') resolve()
+        })
+        setTimeout(resolve, 5000)
+      })
+    mark('offer-sent')
+    const headers = { 'content-type': 'application/json' }
+    const body = JSON.stringify({ sdp: pc.localDescription.sdp })
+    const answer = await (await fetch('/offer', { method: 'POST', headers, body })).json()
+    if (!answer.ok) return mark('not-opened', { reason: answer.reason })
+    mark('answer-received')
+    await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp })
+    void firstAudio()
+  }
+</script>

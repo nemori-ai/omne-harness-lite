@@ -171,6 +171,19 @@ describe('a live session over one socket', () => {
     expect(await drain(w.facts)).toEqual([])
   })
 
+  it('gives out the segment still open when the socket fails, before the facts end', async () => {
+    const w = world()
+    w.open()
+    w.say({ type: 'session.input_transcript.delta', start_ms: 0, end_ms: 200, delta: ' Hello' })
+    w.failed()
+    expect(await drain(w.facts)).toEqual([
+      {
+        kind: 'event',
+        event: { t: 'transcript', who: 'caller', startMs: 0, endMs: 200, text: 'Hello' },
+      },
+    ])
+  })
+
   it('takes a call stopped before its session was made as gone at once, without starting it', async () => {
     const w = world({ stopped: true })
     expect(w.seen.closes).toBe(1)

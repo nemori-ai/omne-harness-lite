@@ -1033,6 +1033,11 @@
               "pending": false
             },
             {
+              "name": "LiveMediaVia",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "ProfileKind",
               "kind": "type",
               "pending": false
@@ -1264,6 +1269,31 @@
             },
             {
               "name": "ModelLiveCalls",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LiveHandshakeTarget",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LiveOffer",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LiveAnswerGiven",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LiveNotOpened",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ModelLiveHandshake",
               "kind": "type",
               "pending": false
             },
@@ -1568,6 +1598,11 @@
             },
             {
               "name": "LiveFact",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LiveDevice",
               "kind": "type",
               "pending": false
             },
@@ -2068,6 +2103,21 @@
               "pending": false
             },
             {
+              "name": "ConformanceDirect",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "HandshakeCall",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LiveHandshakeDouble",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "ConformanceTransport",
               "kind": "type",
               "pending": false
@@ -2378,6 +2428,11 @@
             },
             {
               "name": "createLiveDouble",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "createHandshakeDouble",
               "kind": "value",
               "pending": false
             },

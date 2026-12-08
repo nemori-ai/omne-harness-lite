@@ -327,6 +327,7 @@ describe('the serve process with the release', () => {
         'human-intervention/v1',
         'identity/v1',
         'interface/v1',
+        'live/v1',
         'mcp/v1',
         'media/v1',
         'model/v1',

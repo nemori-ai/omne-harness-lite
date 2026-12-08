@@ -149,6 +149,7 @@
 | `drb-session` | 行体：DRB 认识会话的那一侧。在 `drbPorts` 在时接上使用者端口：以 DRB 的系统主体经调用方类 `reader` 列这个租户没归档的会话，再以每个会话自己的协调者主体经调用方类 `coordinator` 读它的工作快照，答此刻选了这份 DRB 的会话与各自从什么时候起闲着（有在跑的一轮或待受理的输入时不闲，否则取最近一次活动的时刻）；代价按这个租户没归档的会话数线性。`selected` 读一个会话此刻选的 DRB；`select` 答依据不可用。会话的 DRB 目标端口由本行目录下的 `targets.ts` 给出，`session-access` 与 `session-ad03` 每次调用经它现取 `drb`：核验答这份 DRB 属于这个租户而且在用、不存在或别的租户的、已释放；步前答成员按次序给的根与合起来的文件范围，有成员没答出它带来什么时答依据不可用。`scheduleCarriers` 在时在 `schedule.carriers` 放归档承接者 `archive:drb`：经 `scheduleJobs` 读 Job 详情得到正式成果，以安排作者（人）的名义经 `drb` 的 `do` 把一期成果写进目标成员，调用走与人的直接操作同一条租户内顶层调用的路；作者是 agent 时受阻 | 无公开服务 | `drbPrincipal`（受信） | `drbPorts` 在时接上，撤下时自己撤回；`scheduleCarriers` 在时放归档承接者，撤下时随之收回；`session`、`sessionWorkPrincipals`（受信）每次读现取，取不到答依据不可用 | 无 |
 | `drb-resources` | 行体：DRB 的七种资源种类，各在它要问的服务在时往 `drb.resources` 放一项，那个服务走了就撤回。`workspace`（`@omne-harness/workspace-drb`）：核验经 `workspaceInstances`，文件范围按「工作区之外的文件」现算；成员的子目录的真实路径不在实例目录的真实路径之下（例如指到外面的符号链接）时，这样成员答读不到并写明原因，不给会话越出实例的根。`asset`（`@omne-harness/assets-drb`）：描述经 `assetManagement`。`canvas.pile`（`@omne-harness/canvas-drb`）：看一叠经 `canvas`，变化来源是 `canvas-notification` 的 `canvas.piles`。`mcp.endpoint`（`@omne-harness/mcp-drb`）：一个接入点经 `mcpMemberLook` 现问，工具条目是 `mcp__<名字>`，变化来源是 `mcp-notification` 给这个接入点的来源；事件到不到读 `mcpEventTroubles`（不在时不说观察的状态）；清单是没有连接时取的，就答此刻够不着并带清单取得的时刻；发问者不是会话的 agent 时不看「程序调用」设置；醒来时以发问者的名义把清单再取一遍。`dispatch.agent`（`@omne-harness/dispatch-drb`）：看得到哪些定义经 `agentDefinitionCatalog` 不带一轮现问。`schedule`（`@omne-harness/schedule-drb`）：一份安排经 `scheduleQueries` 以发问者的名义现读，会话的 agent 按它的工作主体认，否则按代租户行事的人认。`media.object`（`@omne-harness/media-drb`）：一份媒体对象经 `media` 的保管按发问者的租户现读。能订的三种（画布的一叠、派发、日程）把各自来源的事件类型名交给种类，名字取自各来源的声明 | 无公开服务 | 无 | `dynamis` 与 `workspaceInstances`、`assetManagement`、`canvas`、`mcpMemberLook`、`agentDefinitionCatalog`、`scheduleQueries`、`media` 各自在时登记；`workspaceOutsideFiles` 每次现取 | 无 |
 | `drb-notification` | 行体：DRB 作为通知的来源 `drb.drbs`。登记三类事件：经它做的操作、成员的生命周期变了、已释放（关闭类，缺省强）；范围是一份 DRB，准入读它此刻的生命周期（醒着、睡着答开着，已释放、已删除、找不到答关了，读不出答依据不可用）。接上 DRB 的订阅端口：会话为自己的 agent 订一份 DRB 或退订，来源撤一个会话在几份上的订阅，读一份的订阅者。DRB 每次提交之后、启动时对每个租户各取一次发件箱的待办：「来源已关」交通知关闭这个范围，成员的生命周期与经它的操作交发送，通知接下了才标已交，没接下的留到下次。通知或 DRB 不在时 DRB 照常工作，待办留着。 | 无 | `tenantDomainScannerPrincipal` | 无（`notificationSources`、`notificationSending`、`notificationSubscriptions`、`drb`、`drbPorts`、`drbChanges` 都出现时登记） | 无 |
+| `live` | 行体：一台设备对一通通话的接入。`@omne-harness/live` 的接听登记（`LegRegistry`），期限与留存取本行配置；`@omne-harness/live-adapters` 的两个提供者把它接到 Cordis：`liveLegs` 是设备这一侧（交 offer、认回、离开、订阅一份接听），`modelLiveHandshake` 是 Model 声明的握手端口，本进程找不到这份接听时答依据不可用。`sessionInputSources` 在时登记来源 `live.leg`（成员本人，总是叫醒）。交 offer 成立之后，本行以交 offer 的那次登录（`createAccessIdentity` 的 `resume`，再经 `session-access` 的 `principalFacts` 得出成员）经调用方类 `intake` 向会话交一条输入，带接听引用，并让这次受理带一次改选（改成 `live`），操作身份由来源、接听号与会话派生；交之前以 `session-access` 的同一个读选环（`loops.ts` 的 `loopSelections`）取会话的 Agent 定义，以同一个判定（`loopTargets`）核 `live`：不合时不交，接听以没开成结束并带原因的种类，判不出时不交也不结束。停止时未结束的接听各以活体丢失结束 | `liveLegs`、`modelLiveHandshake` | `principalIssuer`（受信） | `session`、`sessionInputSources`（出现时登记）每次现取；`agentAdoptions`、`modelProfiles`、资产的读经上面两个判定现取；`composition`，行体承载，换实现时重跑 | `expiryMs`：备好的接听等调用来取的期限，缺省 `LEG_EXPIRY_MS`（30000）；`endedRetentionMs`：结束的接听留多久，缺省 `ENDED_LEG_RETENTION_MS`（30000）；两项都可缺，发行层不写数值 |
 | `server-entry` | `@omne-harness/server-entry` 的插件入口拿到「租户的范围」（资产的 `scopeOfLayer`）：整个部署这一层没挂、调用者为一个租户签发了主体时，在这个租户的范围里再问一次。 | 入口：监听、管道、登记表与观察中枢，不认识任何领域；`accessRegistry`（成员 `./cordis` 的 `AccessRegistryProvider`，装在本行作用域里：领域的接入插件经它挂协议，入口用同一个登记表；各 `*-access` 行 `inject` 它）；`protocolCalls`（成员 `./cordis` 的 `ProtocolCallsProvider`）：把口的调用者封成调用者凭条，凭凭条在进程内做一次协议操作，契约名 `protocolCalls/2`，对外部行公开，规则归[接入层的凭据调用](../../../packages/access/SPEC.md#凭据调用)；封与拆是身份的 `createCallerTokens`，用受信 `principalVerifier` 核主体，钥匙是 `callerTokenKeyFile` 指的文件。一份协议是 `dynamis` 行的登记表上点 `access.protocols` 的一个条目，接入插件就绪时出现、离开时先撤下再取走。新地址的身份端口是身份的 `createAccessIdentity`，本行用按调用读的 `identityOperations`、`identityGovernance` 与受信 `principalIssuer` 构造 | `principalIssuer`（受信）、`principalVerifier`（受信，封调用者凭条前核主体）、`telemetry`（管道诊断经它发出，`system` 作用域）、`dynamis`、`storageSync` | `identityOperations`；`identityGovernance`（受信，新地址身份端口的认出、复核与成功业务访问的报告；服务缺席时答 `basis-unavailable`，不抛出）。两项与 `identity` 行同一份记录 | `listenPort`（初值 8787）；`maxBodyBytes.small`（初值 16384）；`maxBodyBytes.input`（初值 1048576）；`maxInFlightRequests`（初值 64）；`heartbeatIntervalMs`（初值 15000）；`jsonBudgets`；`observation.perLogin`、`observation.perInstance`；`callerTokenKeyFile`（绝对路径，可选；不给时调用者凭条答依据不可用） |
 | `identity-access` | `@omne-harness/identity-access` 的 `./cordis` 插件 `identityAccessPlugin` | 无服务；把 `identity/v1` 挂上 `accessRegistry`，新地址由此开放身份的六个操作（装这一行就是开放这个协议，卸下这一行协议随之撤下） | `accessRegistry` | `identityOperations`；`identityGovernance`（受信）。两项每次调用现取，缺席时调用答 `basis-unavailable`，协议不撤 | 无 |
 | `session-access` | `@omne-harness/session-access` 的 `./cordis` 插件 `createSessionAccessPlugin`：`session/v1` 的接入插件。装上这一行，新地址才开放 `session/v1` | 无。插件把 `session/v1` 的贡献（18 个操作与观察 `observe-session`）挂上 `accessRegistry`；子插件在 `sessionInputSources` 在场时登记来源 `session.member`；另一个子插件在 `commandEntrySources` 在场时登记会话的命令来源 `session-commands`（`session-adapters` 的 `createSessionCommandSource`，官方），命令经 `accessCalls` 用发话人的登录去做会话协议的原操作 | `accessRegistry`；`principalIssuer`（受信，本行用它与按调用读的 `identityOperations`、`tenantStanding`（受信）构造身份的 `createAccessIdentity` 与 `createMemberActing`，为目标租户换主体只经后者；资格读口缺席时换不出，调用答 `basis-unavailable`）、`storageSync` | `session`（`caller: 'intake'` 取管理与工作面，`'reader'` 取历史面）；`sessionObservation`；`sessionSearch`（搜历史；缺席时 `search-history` 答 `basis-unavailable`）；`definitionMappings`（受信）；读与改权限处理模式按调用读 `sessionModesInstallation`（受信），当前值与权限修订按 `session.modes` 发布物的同一算法现算。选 DRB 时按调用现取 `drb` 核验（`drb-session` 行目录下的 `targets.ts`；不在时答 `basis-unavailable`）。读工作区选择按调用以 `caller: 'coordinator'` 读工作快照（`intake` 不能读工作），目录与状态按调用读 `sessionWorkingDirectory`（受信），按步前动作的同一算法现算。换型号时按调用读 `modelProfiles` 与 `sessionWorkPrincipals`（受信）：这次调用的登录已核过可以对这个会话行事，本行再以这个会话的协调者主体读它的模型视图，算出这段历史的原生要求交给档案求值，型号盖不住时把挡路的块带回；模型视图读不到时答 `basis-unavailable`，不当成空历史放行。任一项缺席时，需要它的调用答 `basis-unavailable`，协议不撤下 | `defaultDefinition`（不给定义名的「建会话」用它；缺席时这样的调用答 `invalid`）；`maxPageBytes`（初值 1048576）；`historyKinds`（初值运维者层 `LOCAL_HISTORY_KINDS`） |
@@ -162,6 +163,7 @@
 | `schedule-access` | `@omne-harness/schedule-access` 的 `./cordis` 插件 `createScheduleAccessPlugin`：`schedule/v3` 的接入插件。装上这一行，新地址才开放 `schedule/v3` | 无。插件把 `schedule/v3` 的贡献（列、读、修订历史、视图、预览、建与认回、管理与认回 9 个操作）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | `scheduleCommands`、`scheduleQueries`。取不到时调用答 `basis-unavailable`，协议不撤下 | 无 |
 | `notification-access` | `@omne-harness/notification-access` 的 `./cordis` 插件 `createNotificationAccessPlugin`：`notification/v2` 的接入插件。装上这一行，新地址才开放 `notification/v2`。登录能为租户行事时，行事者是这个租户的 owner | 无。插件把 `notification/v2` 的贡献（以一个来源发送与查一次发送，收件、订阅与节拍、去处、目录共 21 个操作，一条观察）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | 通知的五个服务面与 `notificationChanges`。服务面取不到时调用答 `basis-unavailable`，协议不撤下；变化源取不到时观察以不可用结束 | 无 |
 | `drb-access` | `@omne-harness/drb-access` 的 `./cordis` 插件 `createDrbAccessPlugin`：`drbs/v2` 的接入插件。装上这一行，新地址才开放 `drbs/v2`。登录能为租户行事时，DRB 以这个主体发问，经手记录写这个租户的账号 | 无。插件把 `drbs/v2` 的贡献挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | `drb` 与 `drbChanges` 每次现取，不在时调用答 `basis-unavailable` | 无 |
+| `live-access` | `@omne-harness/live-access` 的 `./cordis` 插件 `createLiveAccessPlugin`：`live/v1` 的接入插件。装上这一行，新地址才开放 `live/v1`：设备交 offer、认回、离开、看一份接听。登录能为租户行事时，Live 拿 `session-access` 的 `principalFacts` 从这个主体读出的登录比较是不是同一次登录。撤下时，经它开出、还没结束的接听各以活体丢失结束 | 无。插件把 `live/v1` 的贡献挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | `liveLegs` 每次现取，不在时调用答 `basis-unavailable`，观察不建立 | 无 |
 | `media-access` | `@omne-harness/media-access` 的 `./cordis` 插件 `createMediaAccessPlugin`：`media/v1` 的接入插件。装上这一行，新地址才开放 `media/v1` | 无。插件把 `media/v1` 的贡献（开始上传、追加分片、提交上传、认回上传、分页读字节、描述一份媒体（带预处理的现状）、触发预处理共 7 个操作；观察一份媒体的预处理，帧只说变了）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | `media`。不在时每个操作答依据不可用，协议不撤下 | 无 |
 | `workspace-access` | `@omne-harness/workspace-access` 的 `./cordis` 插件 `createWorkspaceAccessPlugin`：`workspace/v1` 的接入插件。装上这一行，新地址才开放 `workspace/v1`。登录能为租户行事时，行事的主体是这个租户的成员主体 | 无。插件把 `workspace/v1` 的贡献（登记与查一次登记，列出，查看，共 4 个操作，没有观察）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | 工作区的治理面与目录面。服务面取不到时调用答 `basis-unavailable`，协议不撤下 | 无 |
 | `tool-access` | `@omne-harness/tool-access` 的 `./cordis` 插件 `createToolAccessPlugin`：`tool/v1` 的接入插件。装上这一行，新地址才开放 `tool/v1` | 无。插件把 `tool/v1` 的贡献（按调用引用读一次调用与读结果 2 个操作、观察 `observe-call`）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，本行用它与按调用读的 `identityOperations`、`tenantStanding`（受信）构造身份的 `createMemberActing`，把登录换成为目标租户行事的主体；资格读口缺席时换不出，调用答 `basis-unavailable`） | `toolRuntime` 的查询、实例与观察。取不到时调用答 `basis-unavailable`，协议不撤下 | 无 |
@@ -285,6 +287,11 @@ flowchart LR
   dynamis -->|dynamis| drb
   drb -.->|drbPorts| drb-session
   session-provider -.-> drb-session
+  identity -.->|principalIssuer| live
+  session-provider -.-> live
+  session-input-sources -.-> live
+  live -. modelLiveHandshake .-> model-host
+  live -. modelLiveHandshake .-> model-records
   tool-records -.-> dispatch-tool
   session-storage -->|tenantDomainLookup| notification
   session-storage -->|tenantDomains| notification
@@ -431,6 +438,9 @@ flowchart LR
   server-entry --> drb-access
   identity -.-> drb-access
   drb -.-> drb-access
+  server-entry --> live-access
+  identity -.-> live-access
+  live -.-> live-access
   dynamis -->|dynamis| drb-resources
   server-entry --> media-access
   identity -.-> media-access
@@ -619,6 +629,7 @@ flowchart LR
 | `drb` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration`、`tenantDomainScannerPrincipal` |
 | `drb-session` | `drbPrincipal`、`sessionWorkPrincipals` |
 | `drb-notification` | `tenantDomainScannerPrincipal` |
+| `live` | `principalIssuer` |
 | `server-entry` | `principalIssuer`、`principalVerifier`、`identityGovernance` |
 | `identity-access` | `identityGovernance` |
 | `session-access` | `principalIssuer`、`tenantStanding`、`definitionMappings`、`sessionModesInstallation`、`sessionWorkingDirectory`、`sessionWorkPrincipals` |
@@ -634,6 +645,7 @@ flowchart LR
 | `schedule-access` | `principalIssuer`、`tenantStanding` |
 | `notification-access` | `principalIssuer`、`tenantStanding` |
 | `drb-access` | `principalIssuer`、`tenantStanding` |
+| `live-access` | `principalIssuer`、`tenantStanding` |
 | `media-access` | `principalIssuer`、`tenantStanding` |
 | `workspace-access` | `principalIssuer`、`tenantStanding` |
 | `tool-access` | `principalIssuer`、`tenantStanding` |

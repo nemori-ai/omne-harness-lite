@@ -265,14 +265,10 @@ export async function formNamedLive<P>(
   const lives = ports.lives()
   if (lives === undefined)
     return refuse('unavailable', 'unreachable', 'the live models cannot be reached now.')
-  if (media !== undefined)
-    return typeof media === 'string' && media !== ''
-      ? refuse(
-          'refused',
-          'cannot-talk',
-          `${model} cannot take its voice straight from a device: no profile gives evidence for that way yet.`,
-        )
-      : refuse('refused', 'invalid-content', 'media is not a handshake reference.')
+  const handshake =
+    media === undefined || (typeof media === 'string' && media !== '') ? media : null
+  if (handshake === null)
+    return refuse('refused', 'invalid-content', 'media is not a handshake reference.')
   const turns = turnsOf(history, origin.message)
   if (typeof turns === 'number')
     return refuse(
@@ -286,10 +282,17 @@ export async function formNamedLive<P>(
     instructions,
     ...(history.length === 0 ? {} : { history: turns }),
     ...(voice === undefined ? {} : { voice }),
+    ...(handshake === undefined ? {} : { handshake }),
     source: origin.source,
   })
   if ('ok' in prepared) return succeed(prepared.ok)
   const { failure } = prepared
+  if (failure.kind === 'invalid' && failure.field === 'media')
+    return refuse(
+      'refused',
+      'cannot-talk',
+      `${model} cannot take its voice ${handshake === undefined ? 'over this link' : 'straight from a device'}: no measured evidence stands behind that way.`,
+    )
   return failure.kind === 'invalid' && failure.field === 'model'
     ? refuse(
         'refused',

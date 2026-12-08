@@ -180,6 +180,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['tenantDomainScannerPrincipal'],
     phase: 'composition',
   },
+  live: {
+    provides: ['liveLegs', 'modelLiveHandshake'],
+    injects: ['principalIssuer'],
+    phase: 'composition',
+  },
   'drb-resources': { provides: [], injects: [], phase: 'composition' },
   usage: { provides: ['usage', 'usageSources'], injects: ['dynamis'] },
   'usage-adapters': { provides: ['usageSessionScope'], injects: ['usageSources'] },
@@ -188,6 +193,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'canvas-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'agent-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'drb-access': { injects: ['accessRegistry', 'principalIssuer'] },
+  'live-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'interface-access': {
     provides: ['interfaceInspections'],
     injects: ['accessRegistry', 'principalIssuer'],

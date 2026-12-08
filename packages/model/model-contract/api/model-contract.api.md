@@ -69,14 +69,19 @@
 - `LIMIT_METRICS` · `profile.d.ts`
 - `LIVE_REPRESENTATION` · `live-call.d.ts`
 - `LimitMetric` · `profile.d.ts`
+- `LiveAnswerGiven` · `live-call.d.ts`
 - `LiveCommand` · `live-call.d.ts`
 - `LiveCommandOutcome` · `live-call.d.ts`
 - `LiveCommandReceipt` · `live-call.d.ts`
 - `LiveEvent` · `live-call.d.ts`
 - `LiveFrame` · `live-call.d.ts`
+- `LiveHandshakeTarget` · `live-call.d.ts`
 - `LiveLimits` · `profile.d.ts`
 - `LiveMedia` · `live-call.d.ts`
+- `LiveMediaVia` · `profile.d.ts`
 - `LiveModelRequest` · `root.d.ts`
+- `LiveNotOpened` · `live-call.d.ts`
+- `LiveOffer` · `live-call.d.ts`
 - `LivePhaseRefusal` · `live-call.d.ts`
 - `LiveProfile` · `profile.d.ts`
 - `LiveRequest` · `root.d.ts`
@@ -132,6 +137,7 @@
 - `ModelKind` · `model-kind.d.ts`
 - `ModelLimit` · `profile.d.ts`
 - `ModelLiveCalls` · `live-call.d.ts`
+- `ModelLiveHandshake` · `live-call.d.ts`
 - `ModelModality` · `profile.d.ts`
 - `ModelNeed` · `profile.d.ts`
 - `ModelOperationId` · `root.d.ts`
@@ -275,6 +281,7 @@
 - `CREDENTIAL_CONFORMANCE_OBLIGATIONS` · `conformance/credential-types.d.ts`
 - `ConformanceAction` · `conformance/conformance-types.d.ts`
 - `ConformanceCall` · `conformance/conformance-types.d.ts`
+- `ConformanceDirect` · `conformance/conformance-types.d.ts`
 - `ConformanceHooks` · `conformance/conformance-types.d.ts`
 - `ConformanceLive` · `conformance/conformance-types.d.ts`
 - `ConformanceObligation` · `conformance/conformance-types.d.ts`
@@ -289,6 +296,8 @@
 - `CredentialConformanceResult` · `conformance/credential-types.d.ts`
 - `CredentialConformanceSubject` · `conformance/credential-types.d.ts`
 - `CredentialTarget` · `conformance/credential-types.d.ts`
+- `HandshakeCall` · `conformance/conformance-types.d.ts`
+- `LiveHandshakeDouble` · `conformance/conformance-types.d.ts`
 - `ModelStreamConformanceControls` · `conformance/conformance-stream-types.d.ts`
 - `ModelStreamConformanceInput` · `conformance/conformance-stream-types.d.ts`
 - `ModelStreamConformanceReport` · `conformance/conformance-stream-types.d.ts`
@@ -324,6 +333,7 @@
 - `JobCancelAnswer` · `provider-protocol.d.ts`
 - `JobHandle` · `provider-protocol.d.ts`
 - `LateDispatchFact` · `provider-protocol.d.ts`
+- `LiveDevice` · `provider-protocol.d.ts`
 - `LiveFact` · `provider-protocol.d.ts`
 - `LiveInput` · `provider-protocol.d.ts`
 - `LiveSession` · `provider-protocol.d.ts`
@@ -479,6 +489,7 @@
 - `ScriptedTransportEnding` · `testing/transport.d.ts`
 - `ScriptedTransportScript` · `testing/transport.d.ts`
 - `ScriptedWriteAction` = `WriteAction` · `testing/writes.d.ts`
+- `createHandshakeDouble` · `testing/live.d.ts`
 - `createLiveDouble` · `testing/live.d.ts`
 - `createScriptedConformanceSubject` · `testing/conformance-scripted.d.ts`
 - `createScriptedCredentialPort` · `testing/credential.d.ts`
@@ -918,7 +929,7 @@ export declare function transportChecks<P>(): readonly Check<P>[];
 import type { TenantId } from '@omne-harness/legal-identity';
 import type { Message } from '@omne-harness/message';
 import type { ConsumerRef, DispatchId, DurableEvidence, FixedModelRequest, ResultPart, ModelCallId, ModelInstanceId, ModelOperationId, Supplier, Termination } from '../index.ts';
-import type { ModelLiveCalls } from '../live-call.ts';
+import type { LiveHandshakeTarget, LiveNotOpened, ModelLiveCalls, ModelLiveHandshake } from '../live-call.ts';
 import type { ModelProvider, ModelTransport, TransportFact } from '../provider/index.ts';
 export type ConformanceCall = Readonly<{
     tenant: TenantId;
@@ -975,6 +986,35 @@ export type ConformanceLive<P> = Readonly<{
         step: 'open' | 'close';
     }>): Promise<void>;
     loseBody(input: ConformanceCall): Promise<void>;
+    direct?: ConformanceDirect;
+}>;
+export type HandshakeCall = Readonly<{
+    method: 'offer';
+    input: LiveHandshakeTarget;
+}> | Readonly<{
+    method: 'answer';
+    input: LiveHandshakeTarget & Readonly<{
+        sdp: string;
+    }>;
+}> | Readonly<{
+    method: 'notOpened';
+    input: LiveHandshakeTarget & Readonly<{
+        reason: LiveNotOpened;
+    }>;
+}> | Readonly<{
+    method: 'ended';
+    input: LiveHandshakeTarget & Readonly<{
+        end: Termination['kind'];
+    }>;
+}>;
+export type LiveHandshakeDouble = ModelLiveHandshake & Readonly<{
+    know(handshake: string, offer: string): void;
+    calls(): readonly HandshakeCall[];
+}>;
+export type ConformanceDirect = Readonly<{
+    handshake: LiveHandshakeDouble;
+    admit(label: string, handshake: string): Promise<ConformanceCall>;
+    sessions(input: ConformanceCall): Promise<number>;
 }>;
 export type ConformanceSubject<P> = Readonly<{
     provider: ModelProvider<P>;
@@ -1057,7 +1097,11 @@ export declare const CONFORMANCE_OBLIGATIONS: readonly [
     'live-media-by-phase-and-modality',
     'live-call-of-another-tenant-unknown',
     'live-history-reaches-upstream',
-    'live-lost-body-unavailable'
+    'live-lost-body-unavailable',
+    'live-direct-offer-then-answer',
+    'live-direct-unknown-handshake-unsent',
+    'live-direct-media-named',
+    'live-direct-end-told-once'
 ];
 export type ConformanceObligation = (typeof CONFORMANCE_OBLIGATIONS)[number];
 export type ObligationResult = Readonly<{
@@ -1079,7 +1123,7 @@ export type Scene<P> = Readonly<{
     consumer: ConsumerRef;
     waitMs: number;
 }>;
-export type Requirement = HookName | 'transport' | 'live';
+export type Requirement = HookName | 'transport' | 'live' | 'live-direct';
 export type Check<P> = Readonly<{
     name: ConformanceObligation;
     requires: readonly Requirement[];
@@ -1185,7 +1229,7 @@ export declare function checkCredentialPortConformance<P>(options: CredentialCon
 ```ts
 export { checkModelProviderConformance } from './conformance.ts';
 export { CONFORMANCE_OBLIGATIONS } from './conformance-types.ts';
-export type { ConformanceAction, ConformanceCall, ConformanceHooks, ConformanceLive, ConformanceObligation, ConformanceOptions, ConformanceReport, ConformanceSubject, ConformanceTransport, ObligationResult, } from './conformance-types.ts';
+export type { ConformanceAction, ConformanceCall, ConformanceDirect, ConformanceHooks, ConformanceLive, ConformanceObligation, ConformanceOptions, ConformanceReport, ConformanceSubject, ConformanceTransport, HandshakeCall, LiveHandshakeDouble, ObligationResult, } from './conformance-types.ts';
 export { checkCredentialPortConformance } from './credential.ts';
 export { CREDENTIAL_CONFORMANCE_OBLIGATIONS } from './credential-types.ts';
 export type { CredentialConformanceControls, CredentialConformanceSubject, CredentialConformanceObligation, CredentialConformanceResult, CredentialConformanceReport, CredentialConformanceOptions, CredentialTarget, } from './credential-types.ts';
@@ -1621,7 +1665,7 @@ export { estimateLiveTokens } from './live-tokens.ts';
 export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export type { AnchorMiss, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { GENERATION_OUTPUTS, GENERATION_PARAMETERS, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
 export type { ModelPreparationLease, ModelPreparationResources, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
@@ -1725,9 +1769,10 @@ export declare function judgeModelMessage(value: unknown): Outcome<Message, Mode
 
 ```ts
 import type { ContentBlock } from '@omne-harness/content-block';
+import type { TenantId } from '@omne-harness/legal-identity';
 import type { ModelModality } from './profile.ts';
-import type { ControlState, Reply } from './result.ts';
-import type { Adoption, CallAccess, ModelOperationId, Mutation } from './root.ts';
+import type { ControlState, Reply, Termination } from './result.ts';
+import type { Adoption, CallAccess, ModelCallId, ModelOperationId, Mutation } from './root.ts';
 export declare const LIVE_REPRESENTATION: Adoption;
 export type LiveCommand = Readonly<{
     type: 'say';
@@ -1798,6 +1843,33 @@ export interface ModelLiveCalls<P> {
     end(input: Mutation<P>): Reply<ControlState>;
     media(input: CallAccess<P>): Reply<LiveMedia>;
 }
+export type LiveHandshakeTarget = Readonly<{
+    tenant: TenantId;
+    handshake: string;
+    call: ModelCallId;
+}>;
+export type LiveOffer = Readonly<{
+    kind: 'offer';
+    sdp: string;
+}> | Readonly<{
+    kind: 'unknown-handshake';
+}> | Readonly<{
+    kind: 'unavailable';
+}>;
+export type LiveAnswerGiven = 'given' | 'unknown-handshake' | 'unavailable';
+export type LiveNotOpened = 'rejected' | 'unreachable' | 'unknown';
+export interface ModelLiveHandshake {
+    offer(input: LiveHandshakeTarget): Promise<LiveOffer>;
+    answer(input: LiveHandshakeTarget & Readonly<{
+        sdp: string;
+    }>): Promise<LiveAnswerGiven>;
+    notOpened(input: LiveHandshakeTarget & Readonly<{
+        reason: LiveNotOpened;
+    }>): Promise<void>;
+    ended(input: LiveHandshakeTarget & Readonly<{
+        end: Termination['kind'];
+    }>): Promise<void>;
+}
 ```
 
 ## 声明文件 `live-preparation.d.ts`
@@ -1812,6 +1884,7 @@ export interface ModelLivePreparation<P> {
         instructions: string;
         history?: readonly Message[];
         voice?: string;
+        handshake?: string;
         source: Adoption;
     }>): Reply<LiveModelRequest>;
 }
@@ -2364,8 +2437,13 @@ export type LiveLimits = Readonly<{
     historyTokens: string;
     commandTokens: string;
 }>;
+export type LiveMediaVia = 'link' | 'direct';
 export type LiveProfile = Readonly<{
     kind: 'live';
+    media: readonly [
+        LiveMediaVia,
+        ...LiveMediaVia[]
+    ];
     voices: readonly string[];
     audioFormats: readonly [
         string,
@@ -2794,7 +2872,7 @@ import type { TenantId } from '@omne-harness/legal-identity';
 import type { ContentReference, MediaFacts } from '@omne-harness/content-block';
 import type { MessageId } from '@omne-harness/message';
 import type { Access, Adoption, ActorRef, Admit, CallAccess, ConsumerRef, DispatchId, FixedModelRequest, FixedRequestHead, ModelCallId, ModelInstanceId, ModelOperationId, Mutation, ReadId, ResultVersion, Revision, Supplier, ToolDeclaration } from './root.ts';
-import type { LiveCommand, LiveCommandOutcome, LiveEvent, MediaFrame } from './live-call.ts';
+import type { LiveCommand, LiveCommandOutcome, LiveEvent, LiveNotOpened, MediaFrame } from './live-call.ts';
 import type { AbandonInput, AbandonReceipt, AckInput, AckReceipt, Admission, CallState, ControlState, CustodyState, DurableEvidence, ModelFailure, ModelBlock, ModelFault, Lookup, Reply, Settlement, Termination } from './result.ts';
 import type { ConnectRetryReason, DispatchRecord, GrowingContentKind, LiveRoute, ModelHandle, ModelRuntime, ReadState, ReadStart, Snapshot } from './call-surface.ts';
 import type { CallAccount } from '@omne-harness/call-account';
@@ -3008,6 +3086,9 @@ export type LiveFact = Readonly<{
     event: string;
     value: CallAccountReport;
 }> | Readonly<{
+    kind: 'upstream';
+    session: string;
+}> | Readonly<{
     kind: 'closed';
 }>;
 export interface LiveInput {
@@ -3028,8 +3109,14 @@ export interface PreparedTransport {
     materialize(signal: AbortSignal): Promise<Outcome<MaterializedTransport | MaterializedLiveTransport, MaterializeFailure>>;
     close(): Promise<void>;
 }
+export type LiveDevice = Readonly<{
+    offer: string;
+    answer(sdp: string): Promise<boolean>;
+    notOpened(reason: LiveNotOpened): void;
+}>;
 export type TransportDispatch = Readonly<{
     resent: readonly MessageId[];
+    device?: LiveDevice;
 }>;
 export type JobAnswer<F = TransportFact> = Readonly<{
     kind: 'running';
@@ -3331,7 +3418,7 @@ export interface ModelProvider<P> {
 
 ```ts
 export type { ActorRef, FixedRequestHead } from '../root.ts';
-export type { CallAccountReport, CommitQuery, CostLookupAnswer, DispatchPlan, ExecutionRef, IndependentModelFact, LateDispatchFact, LiveFact, LiveInput, LiveSession, MaterializedLiveTransport, MaterializedTransport, ModelClock, ModelCommands, ModelInstanceDirectory, ModelInstanceHost, MaterializeFailure, JobAnswer, JobCancelAnswer, JobHandle, MediaRefusal, ModelMedia, ModelMediaFailure, ModelMediaLimits, ModelMediaSource, OmittedMedium, ModelProductStore, ProductStoreFailure, ModelProvider, ModelRetryPolicy, ModelSendBoundary, ModelToolPayloadAdapter, ModelTransport, PreparedTransport, ProviderDiagnostic, Publication, RecoveryRecord, ControlRecord, CallOrigin, SendDemand, SendResult, TransportDispatch, TransportFact, ProductFact, SentFact, TransportTermination, WriteContext, } from '../provider-protocol.ts';
+export type { CallAccountReport, CommitQuery, CostLookupAnswer, DispatchPlan, ExecutionRef, IndependentModelFact, LateDispatchFact, LiveDevice, LiveFact, LiveInput, LiveSession, MaterializedLiveTransport, MaterializedTransport, ModelClock, ModelCommands, ModelInstanceDirectory, ModelInstanceHost, MaterializeFailure, JobAnswer, JobCancelAnswer, JobHandle, MediaRefusal, ModelMedia, ModelMediaFailure, ModelMediaLimits, ModelMediaSource, OmittedMedium, ModelProductStore, ProductStoreFailure, ModelProvider, ModelRetryPolicy, ModelSendBoundary, ModelToolPayloadAdapter, ModelTransport, PreparedTransport, ProviderDiagnostic, Publication, RecoveryRecord, ControlRecord, CallOrigin, SendDemand, SendResult, TransportDispatch, TransportFact, ProductFact, SentFact, TransportTermination, WriteContext, } from '../provider-protocol.ts';
 export type { CalibratedInputMeter, MeterCalibration, ModelChoices, ModelProfileMaintenance, ModelProfiles, ModelRequestPreparation, OutputWithheld, ProfileChange, ReplayBinding, ReplayDiagnostic, ReplayOmission, ReplayProjection, ReplayProjectionInput, ReplayTreatment, } from '../profile.ts';
 export type { ModelTextTokenizer, TokenizationFailure, TokenizationSegment } from '../tokenizer.ts';
 export type { ModelDecisionPreparation } from '../decision-preparation.ts';
@@ -3936,6 +4023,9 @@ export type LiveRequest = Readonly<{
     media: Readonly<{
         via: 'link';
         audio: string;
+    }> | Readonly<{
+        via: 'direct';
+        handshake: string;
     }>;
 }>;
 export type GenerationRequest = Readonly<{
@@ -4295,7 +4385,7 @@ export type { ScriptedTransport, ScriptedTransportCounts, ScriptedTransportEndin
 export { ScriptedModelError } from './error.ts';
 export type { ScriptedModelErrorReason } from './error.ts';
 export { createScriptedConformanceSubject } from './conformance-scripted.ts';
-export { createLiveDouble } from './live.ts';
+export { createHandshakeDouble, createLiveDouble } from './live.ts';
 export type { ScriptedPrincipal } from './conformance-scripted.ts';
 export { createScriptedResultPusher } from './pusher.ts';
 export type { AckRecord, PushFailure, PushRecord, ScriptedResultPusher, ScriptedResultPusherOptions, } from './pusher.ts';
@@ -4318,8 +4408,9 @@ export { resolutionOf } from './profile-values.ts';
 
 ```ts
 import type { TenantId } from '@omne-harness/legal-identity';
-import type { ConformanceLive } from '../conformance/conformance-types.ts';
+import type { ConformanceLive, LiveHandshakeDouble } from '../conformance/conformance-types.ts';
 import type { ModelModality } from '../profile.ts';
+export declare function createHandshakeDouble(): LiveHandshakeDouble;
 export declare function createLiveDouble<P>(input: Readonly<{
     tenant: TenantId;
     input?: readonly ModelModality[];

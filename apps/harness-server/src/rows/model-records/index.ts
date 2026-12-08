@@ -45,6 +45,7 @@ import { providerRoutes } from '../../assets/model-providers.ts'
 import { credentialLayerSupplier } from '../../model/credential-layer.ts'
 import { compositeManifestDigest } from '../session-storage/composite.ts'
 import { storageCatalog } from '../storage/catalog.ts'
+import { LIVE_OPEN_MS } from '../../local/operator-defaults.ts'
 import { modelRecordsConfig, type ModelRecordsConfig } from './config.ts'
 import { slot } from './slot.ts'
 
@@ -215,6 +216,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
         },
         executionChannel: () => handle.executionChannel(),
         beforeStart: ({ tenant }) => pass(scopeOfTenant(tenant)),
+        handshakeWait: { ms: LIVE_OPEN_MS, now: () => given.modelClock.now() },
         installMaterialization: materialization.install,
         installReceive: receive.install,
       })

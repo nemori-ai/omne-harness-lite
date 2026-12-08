@@ -416,19 +416,24 @@ describe('the live model of a live call', () => {
     })
   })
 
-  it('passes media on to the named call of Model', async () => {
-    const { calls, prepared } = world()
+  it('passes media on to Model as the handshake of a direct call, which goes into the fixed request (C301)', async () => {
+    const direct = { kind: 'live', media: { via: 'direct', handshake: 'hs-1' } }
+    const lives = () => ({
+      prepare: async (input: Record<string, unknown>) =>
+        input['handshake'] === 'hs-1' ? succeed(direct) : succeed({ kind: 'live' }),
+    })
+    const { calls } = world({ lives })
     const media: LoopNamedCall = {
       command: 'live',
       fields: { model: 'v-1', instructions: 'be brief', media: 'hs-1' },
     }
     const formed = await calls.form({ ...(at as object), call: media } as never)
-    expect(prepared).toEqual([])
-    expect(formed).toEqual({
-      ok: {
-        kind: 'refused',
-        text: 'v-1 cannot take its voice straight from a device: no profile gives evidence for that way yet.',
-      },
-    })
+    expect(formed).toMatchObject(succeed({ kind: 'formed', request: direct }))
+    expect('ok' in formed && formed.ok.kind === 'formed' ? formed.ok.request : null).toEqual(direct)
+    const seen = world()
+    await seen.calls.form({ ...(at as object), call: media } as never)
+    expect(seen.prepared).toMatchObject([
+      { model: 'v-1', instructions: 'be brief', handshake: 'hs-1' },
+    ])
   })
 })

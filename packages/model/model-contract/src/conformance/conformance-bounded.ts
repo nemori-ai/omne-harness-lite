@@ -9,6 +9,7 @@ import type {
 import { within } from './conformance-kit.ts'
 import type {
   ConformanceHooks,
+  ConformanceDirect,
   ConformanceLive,
   ConformanceSubject,
   ConformanceTransport,
@@ -182,6 +183,17 @@ function boundedLive<P>(live: ConformanceLive<P>, waitMs: number): ConformanceLi
     opening: bounded(waitMs, 'live opening', input => live.opening(input)),
     upstream: bounded(waitMs, 'live upstream', input => live.upstream(input)),
     loseBody: bounded(waitMs, 'live lose body', input => live.loseBody(input)),
+    ...(live.direct && { direct: boundedDirect(live.direct, waitMs) }),
+  }
+}
+
+function boundedDirect(direct: ConformanceDirect, waitMs: number): ConformanceDirect {
+  return {
+    handshake: direct.handshake,
+    admit: bounded(waitMs, 'direct admit', (label: string, handshake: string) =>
+      direct.admit(label, handshake),
+    ),
+    sessions: bounded(waitMs, 'direct sessions', input => direct.sessions(input)),
   }
 }
 

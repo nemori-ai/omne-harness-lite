@@ -105,6 +105,8 @@ function renderBody(kind: string, payload: unknown, reads: BlockReads): string {
       ? ended
       : `${ended}\ncause: ${clip(cause)}`
   }
+  if (fields !== undefined && kind === 'intake.routed')
+    return `Input ${word(fields['input'])} from ${word(record(fields['source'])?.['name'])}`
   return clip(JSON.stringify(payload) ?? '')
 }
 

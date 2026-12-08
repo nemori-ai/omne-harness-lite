@@ -4,6 +4,7 @@ import type {
   TransportFailure,
 } from '@omne-harness/model-contract'
 import type {
+  LiveDevice,
   LiveSession,
   MaterializedLiveTransport,
   MaterializeFailure,
@@ -12,6 +13,7 @@ import type { Outcome } from '@omne-harness/operation-result'
 import type { CheckedConfig, CheckedRoute } from '../config.ts'
 import { canonicalDigest } from '../canonical-json.ts'
 import type { PiLiveSend } from '../send.ts'
+import { fetchCreate, openDirectSession } from './direct.ts'
 import { openLiveSession, type LiveSocket, type LiveSocketFactory } from './session.ts'
 
 // Node's own WebSocket takes the headers in its second argument; the DOM typing it carries does not say so.
@@ -30,45 +32,51 @@ const gone = (): LiveSession => ({
 })
 
 // One connection seat per live session, consumed by its one open in the send boundary's synchronous window where
-// the credential is readable; the seat is freed when its socket is gone, or at close if it never opened.
+// the credential is readable; the seat is freed when its session is gone, or at close if it never opened.
 export async function materializeLive(
   input: Readonly<{
     config: CheckedConfig
     route: CheckedRoute
     supplier: Supplier
     send: PiLiveSend
+    device: LiveDevice | undefined
     signal: AbortSignal
   }>,
 ): Promise<Outcome<MaterializedLiveTransport, MaterializeFailure>> {
-  const { config, route, supplier, send, signal } = input
+  const { config, route, supplier, send, device, signal } = input
+  const direct = send.via === 'direct'
+  if (direct !== (device !== undefined))
+    return { failure: { kind: 'invalid', field: 'request.media', reason: 'device' } }
+  const body =
+    device === undefined ? send.start : { session: send.start, transport: peer(device.offer) }
   const reservation = await config.network.capacity.reserve(signal)
   if (reservation === undefined) return { failure: unavailable(signal.aborted) }
   const receipt: MaterializationReceipt = Object.freeze({
     supplier: supplier.adoption,
     representation: send.representation,
-    payloadDigest: canonicalDigest(send.start),
+    payloadDigest: canonicalDigest(body),
   })
   return {
     ok: {
       receipt,
       open(openSignal) {
         const seat = reservation.consume()
-        if (!('ok' in seat)) return gone()
-        const secrets = config.credential.read()
+        const secrets = 'ok' in seat ? config.credential.read() : undefined
         const secret = route.auth === null ? null : secrets?.get(route.auth.item)
-        if (secrets === undefined || secret === undefined) {
-          seat.ok.release()
+        if (!('ok' in seat) || secrets === undefined || secret === undefined) {
+          if ('ok' in seat) seat.ok.release()
+          device?.notOpened('unreachable')
           return gone()
         }
-        return openLiveSession({
-          url: route.url,
-          headers: secret === null ? {} : { authorization: `Bearer ${secret}` },
-          start: send.start,
-          accounting: route.accounting,
-          socket: config.liveSocket ?? nodeSocket,
-          signal: openSignal,
-          ended: () => seat.ok.release(),
-        })
+        const headers = secret === null ? {} : { authorization: `Bearer ${secret}` }
+        const socket = config.liveSocket ?? nodeSocket
+        const common = { url: route.url, headers, accounting: route.accounting, socket }
+        const ended = () => seat.ok.release()
+        if (device !== undefined) {
+          const create = config.liveCreate ?? fetchCreate
+          return openDirectSession({ ...common, body, device, create, signal: openSignal, ended })
+        }
+        return openLiveSession({ ...common, start: body, signal: openSignal, ended })
       },
       async close() {
         reservation.release()
@@ -76,6 +84,8 @@ export async function materializeLive(
     },
   }
 }
+
+const peer = (sdp: string) => ({ type: 'webrtc', sdp })
 
 function unavailable(cancelled: boolean): TransportFailure {
   const diagnostic = cancelled ? 'cancelled' : 'network-closed'

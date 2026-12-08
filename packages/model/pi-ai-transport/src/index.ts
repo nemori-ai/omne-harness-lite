@@ -29,6 +29,7 @@ export type {
   DecisionsEndpoint,
   EngineEndpoint,
   GenerationEndpoint,
+  LiveDirectEndpoint,
   LiveEndpoint,
   ProviderEndpoint,
   PiRouteAuth,
@@ -37,6 +38,7 @@ export type {
   RouteAccounting,
 } from './config.ts'
 export { isEngineEndpoint, isProviderEndpoint, PROTOCOLS } from './config.ts'
+export type { LiveCreate, LiveCreateAnswer } from './live/direct.ts'
 export type { LiveSocket, LiveSocketFactory } from './live/session.ts'
 export {
   RECORD_FACTS,
