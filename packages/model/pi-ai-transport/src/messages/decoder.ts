@@ -21,6 +21,7 @@ import {
   type Transformation,
   type Usage,
 } from './events.ts'
+import { withWords } from '../upstream-words.ts'
 import { sealThinking } from './reasoning.ts'
 import type { MessagesLimits, MessagesRecord, ThinkingBlock } from './vocabulary.ts'
 
@@ -119,7 +120,7 @@ function accept(input: MessagesDecoderInput, phase: Phase, frame: PiProtocolFram
   if ('failure' in read) return protocol(read.failure)
   const event = read.ok
   if (event.type === 'ping') return { phase, facts: [] }
-  if (event.type === 'error') return inBandError(event.errorType)
+  if (event.type === 'error') return inBandError(event.errorType, event.words)
   if (phase.kind === 'finished') return afterFinish(phase, event)
   return stream(input, phase, event)
 }
@@ -483,7 +484,7 @@ function costOf(usage: Usage | null, accounting: RouteAccounting): CallAccountRe
   return [{ state: 'unknown', unit: costUnit, source: 'billable' }]
 }
 
-function inBandError(errorType: string | null): Refusal {
+function inBandError(errorType: string | null, words: string | null): Refusal {
   const cause =
     errorType === 'overloaded_error' ||
     errorType === 'api_error' ||
@@ -494,7 +495,11 @@ function inBandError(errorType: string | null): Refusal {
         : errorType === 'authentication_error' || errorType === 'permission_error'
           ? 'credential'
           : 'unclassified'
-  const fault = { cause, diagnostic: 'in-band-error', upstreamStatus: null } as const
+  const fault = {
+    cause,
+    diagnostic: withWords('in-band-error', words),
+    upstreamStatus: null,
+  } as const
   return { fault: errorType === 'rate_limit_error' ? { ...fault, throttled: true } : fault }
 }
 
