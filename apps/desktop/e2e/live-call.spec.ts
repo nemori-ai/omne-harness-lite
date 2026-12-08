@@ -139,7 +139,7 @@ async function clientsOf(app: ElectronApplication, origin: string) {
   }
 }
 
-test('通话：按下接通，通话中显示麦克风、时长、静音与挂断，对话里有通话块；停掉服务端，宽限过后麦克风熄灭并说明断了', async ({
+test('通话：按下接通，通话中显示麦克风、时长、静音与挂断，对话里有通话块而没有交接听的那句话；停掉服务端，宽限过后麦克风熄灭并说明断了', async ({
   launchApp,
   stack,
 }, testInfo) => {
@@ -232,6 +232,7 @@ test('通话：按下接通，通话中显示麦克风、时长、静音与挂�
   await expect(page.getByRole('button', { name: '挂断' })).toBeVisible()
   await expect(page.getByRole('button', { name: '停止这一轮与通话' })).toBeVisible()
   await expect(page.getByRole('region', { name: '通话转写' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Started a call')).toHaveCount(0)
   await snap('in-call')
   const first = await time.textContent()
   await expect.poll(async () => time.textContent(), { timeout: 5_000 }).not.toEqual(first)
