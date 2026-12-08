@@ -1,5 +1,9 @@
 import type { ContentBlock, ContentReference } from '@omne-harness/content-block'
-import type { LlmModelRequest, MediaMeasurementFact } from '@omne-harness/model-contract'
+import type {
+  GenerationParameter,
+  LlmModelRequest,
+  MediaMeasurementFact,
+} from '@omne-harness/model-contract'
 import type {
   MaterializeFailure,
   ModelMedia,
@@ -9,7 +13,7 @@ import type {
 import type { Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/json-text'
 import { list, object, text } from './chat-completions/json.ts'
-import type { PiChatBinding, PiMaterializedMedia } from './family.ts'
+import type { PiChatBinding, PiGenerationBinding, PiMaterializedMedia } from './family.ts'
 import {
   IMAGE_EDGE,
   MEDIA_OMITTED_TEXT,
@@ -200,6 +204,42 @@ export async function gatherMedia(
     media.set(referenceKey(reference), one.ok)
   }
   return { ok: [...media.values()] }
+}
+
+type GenerationInput = Readonly<{ reference: ContentReference; limits: ModelMediaLimits }>
+
+export function generationInputs(
+  binding: Pick<PiGenerationBinding, 'parameters' | 'wire'>,
+  parameters: readonly GenerationParameter[],
+): readonly GenerationInput[] {
+  const inputs = new Map<string, GenerationInput>()
+  for (const { name, value } of parameters) {
+    const declared = binding.parameters.find(each => each.name === name)?.value
+    const wire = binding.wire[name]?.media
+    if (typeof value !== 'object' || declared?.kind !== 'media' || wire === undefined) continue
+    const edge = { maxWidth: IMAGE_EDGE, maxHeight: IMAGE_EDGE }
+    const limits = { mediaTypes: wire.mediaTypes, maxBytes: Number(declared.maxBytes), image: edge }
+    for (const reference of value)
+      if (!inputs.has(referenceKey(reference)))
+        inputs.set(referenceKey(reference), { reference, limits })
+  }
+  return [...inputs.values()]
+}
+
+export async function gatherGenerationMedia(
+  inputs: readonly GenerationInput[],
+  read: PiMediaReader | undefined,
+  signal: AbortSignal,
+): Promise<Outcome<readonly PiMaterializedMedia[], MaterializeFailure>> {
+  if (inputs.length === 0) return { ok: [] }
+  if (read === undefined) return { failure: absent('media-source-absent') }
+  const media: PiMaterializedMedia[] = []
+  for (const { reference, limits } of inputs) {
+    const one = await readOne(read, reference, limits, signal)
+    if (!('ok' in one)) return one
+    media.push(one.ok)
+  }
+  return { ok: media }
 }
 
 export type ReferredMedium = Readonly<{ mime: string | null; data: string }>

@@ -92,7 +92,12 @@ export type * from './live-call.ts'
 export { LIVE_REPRESENTATION } from './live-call.ts'
 export { estimateLiveTokens } from './live-tokens.ts'
 export type * from './generation-call.ts'
-export { GENERATION_REPRESENTATION } from './generation-call.ts'
+export {
+  GENERATION_REPRESENTATION,
+  generationMediaOf,
+  generationReference,
+  judgeGenerationMedia,
+} from './generation-call.ts'
 export type {
   MaterializationReceipt,
   MaterializedMedium,

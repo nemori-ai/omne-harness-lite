@@ -322,7 +322,27 @@
               "pending": false
             },
             {
+              "name": "GenerationMedia",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "GENERATION_REPRESENTATION",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "generationMediaOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "generationReference",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "judgeGenerationMedia",
               "kind": "value",
               "pending": false
             }

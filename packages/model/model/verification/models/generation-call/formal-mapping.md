@@ -1,6 +1,6 @@
 # GenerationCall：一次生成调用的生命周期
 
-本目录的模型检查包组规格的五条承诺：「[不变式](../../../../SPEC.md#不变式)」的 MD-62 到 MD-66。规则在规格的「[生成调用](../../../../SPEC.md#生成调用)」。模型只证明列出的有限状态，不证明实现。
+本目录的模型检查包组规格的六条承诺：「[不变式](../../../../SPEC.md#不变式)」的 MD-62 到 MD-66 与 MD-76。规则在规格的「[生成调用](../../../../SPEC.md#生成调用)」。模型只证明列出的有限状态，不证明实现。
 
 ## 1. 建模的对象
 
@@ -15,6 +15,8 @@
 
 上游能不能取消也是初始状态二选一。
 
+请求可以带输入图（常量 `Inputs`）。输入图只以引用记在请求里，物化时才读字节；媒体此刻读不读得到是初始状态的任一子集，之后还可能变得读不到。
+
 | 变量 | 归谁 | 含义 |
 | --- | --- | --- |
 | `send` | Model，耐久 | 发送状态：未发出、可能已发出 |
@@ -26,25 +28,29 @@
 | `body`、`own`、`collecting`、`reply` | 活体 | 活体在不在；是不是它记下了发送；是不是正在收产出；提交应答在不在线上 |
 | `framing`、`cancellable`、`up`、`upDone`、`subs` | 上游 | 成帧；能不能取消；作业的状态；有没有完成过；收到过几次提交 |
 | `held` | 媒体 | 已存下并被持有的产出 |
+| `readable` | 媒体 | 此刻读得到的输入图 |
+| `read` | 活体 | 这次物化读到的输入图；活体丢了就清空 |
+| `sentWith` | 只为检查 | 上游收到的那次提交里的输入图 |
 | `crashes`、`dropped` | 只为检查 | 活体丢过几次；期限收场的那一刻上游其实已经完成 |
 
 ## 2. 规则
 
-1. 先耐久地记「可能已发出」（`RecordSend`），再由记下它的这个活体启动一次（`Start`）。围栏里读到控制就不启动，确认未发出，以被中断收场（`CancelAtFence`）。
-2. 作业型接口的提交应答带句柄到达，与这一批的其余事实同一次提交写下（`RecvSubmitted`）。
-3. 续收只读，凭句柄问上游（`Follow`）：
+1. 物化时按引用读每张输入图（`ReadInput`），只在没发出时读。有一张读不到就以 `material` 失败收场，没有发出（`InputUnavailable`）。
+2. 全部输入图读到之后，先耐久地记「可能已发出」（`RecordSend`），再由记下它的这个活体启动一次（`Start`）。围栏里读到控制就不启动，确认未发出，以被中断收场（`CancelAtFence`）。
+3. 作业型接口的提交应答带句柄到达，与这一批的其余事实同一次提交写下（`RecvSubmitted`）。
+4. 续收只读，凭句柄问上游（`Follow`）：
    - 完成了就开始收产出。
    - 失败了就以 `upstream` 失败。
    - 被取消了就以被中断收场。
    - 已过期就以 `output` 失败。
    - 期限只在续收时判。过了也照问上游这一次，已有终局的照上面处理；上游还在跑，才请它取消，以 `deadline` 失败（`Deadline`）。
-4. 同步接口在应答里交出产出（`RecvSync`）。它也有期限（`SyncDeadline`），取消让传输停流（`SyncStop`）。
-5. 每份产出先存进媒体、被持有（`Store`），之后才写成块（`Seal`）。全部写成块才以完成收场（`SettleCompleted`）。地址过期就以 `output` 失败，已存的仍被持有（`OutputLost`）。
-6. 新的活体只按耐久事实接手（`Takeover`）：
-   - 没发出的照常推进。
+5. 同步接口在应答里交出产出（`RecvSync`）。它也有期限（`SyncDeadline`），取消让传输停流（`SyncStop`）。
+6. 每份产出先存进媒体、被持有（`Store`），之后才写成块（`Seal`）。全部写成块才以完成收场（`SettleCompleted`）。地址过期就以 `output` 失败，已存的仍被持有（`OutputLost`）。
+7. 新的活体只按耐久事实接手（`Takeover`）：
+   - 没发出的照常推进，输入图重读。
    - 有句柄的接着续收。
    - 可能已发出而没有句柄的是发送未知，以 `runtime` 失败收场，不再提交。
-7. 取消随时可以到（`RequestCancel`）。上游能取消、而且有句柄时，上游可能停下（`UpCancelled`）；不能取消的照样跑完。
+8. 取消随时可以到（`RequestCancel`）。上游能取消、而且有句柄时，上游可能停下（`UpCancelled`）；不能取消的照样跑完。
 
 公平性逐个动作给，只给这几样：
 - Model 自己的步骤；
@@ -52,7 +58,7 @@
 - 媒体收下：前提是媒体终究可用；
 - 时间过去。
 
-上游完成不完成、失败、过期，取消来不来，活体丢不丢，都没有公平性。
+上游完成不完成、失败、过期，取消来不来，活体丢不丢，输入图读不读得到，都没有公平性。
 
 ## 3. 性质
 
@@ -64,15 +70,19 @@
 | `CompletedOnlyIfUpstreamDone`、`InterruptedHonest` | 上游没说完成就不以完成收场；被中断只在没发出或上游确认停下时成立 | MD-65 |
 | `Settles` | 每次调用终究收场；上游永不答复、活体丢有限次时也成立 | MD-66 |
 | `DeadlineKeepsFinished` | 上游已完成的作业不被期限丢掉 | — |
+| `MaterialFailedUnsent`、`SentWithAllInputs` | 输入图读不到的调用没有发出过；上游收到的提交带着全部输入图 | MD-76 |
 | `TypeOK`、`JobOnlyForJobs`、`OutcomeStable` | 取值合法；句柄只在作业型接口上有；结局成立后不变 | — |
 
 ## 4. 配置
 
-`check.py` 逐个跑并判结果，日志与摘要写到 `--out`，不写进本目录。正面的配置活体至多丢两次，其余至多一次；都是两份产出。
+`check.py` 逐个跑并判结果，日志与摘要写到 `--out`，不写进本目录。正面的配置活体至多丢两次，其余至多一次；都是两份产出。`positive-inputs` 带两张输入图，新加的四份带一张，其余不带。
 
 | 配置 | 改坏了什么 | 应当的结果 |
 | --- | --- | --- |
 | `positive` | 没有 | 全过 |
+| `positive-inputs` | 没有 | 全过 |
+| `send-unread` | 输入图没读完就记发出 | `SentWithAllInputs` 红 |
+| `read-after-send` | 已提交还去读输入图，读不到就当没发出 | `MaterialFailedUnsent` 红 |
 | `resubmit-on-takeover` | 接手时没有句柄就当它没发出，重新提交 | `OneSubmission` 红 |
 | `lost-with-job` | 有句柄也记 `runtime` | `RuntimeLostOnlyWithoutJob` 红 |
 | `seal-before-store` | 没存进媒体也写成块 | `SealedAreHeld` 红 |
@@ -80,13 +90,16 @@
 | `interrupt-on-request` | 作业已提交，取消一请求就以被中断收场，不等上游 | `InterruptedHonest` 红 |
 | `no-deadline` | 没有期限 | `Settles` 红 |
 | `deadline-discards` | 期限过了不看上游就以失败收场 | `DeadlineKeepsFinished` 红 |
-| 九份 `*-reachable` | 没有。各带一条「永远不会」 | 那一条红，说明对应的状态到得了 |
+| 十一份 `*-reachable` | 没有。各带一条「永远不会」 | 那一条红，说明对应的状态到得了 |
 
 `*-reachable` 盖住的状态：
 - 完成：作业型与同步接口各一次；活体丢过之后凭句柄完成；取消了而上游照样完成。
 - 作业提交之后被中断。
 - 三种失败：`output`、`deadline`、`runtime`。
 - 部分产出已存下之后失败。
+- 输入图读不到而失败；带输入图、活体丢过之后完成。
+
+不带输入图时，`positive` 的状态与加输入图之前的模型相同。
 
 
 ## 5. 模型到代码
@@ -94,7 +107,8 @@
 | 模型里的 | 代码里的 |
 | --- | --- |
 | 耐久的六个变量 | 调用聚合与它的发出记录，写入者是 `ModelCommands`；`job` 是 `DispatchRecord.job`，`sealed` 是结果块，`late` 是固定请求里的期限与时钟的比较 |
-| `RecordSend`、`CancelAtFence`、`Start` | 发送边界与围栏 |
+| `ReadInput`、`InputUnavailable` | 发送尝试的物化：传输的 `materialize` 经读媒体端口（`PiMediaReader`）读每张输入图；读不到答 `material-unavailable`，作拒收，不写物化回执 |
+| `RecordSend`、`CancelAtFence`、`Start` | 发送边界与围栏；物化回执写下之后才记发送 |
 | `RecvSubmitted` | 传输事实 `submitted` 经 `preserve` 写下 |
 | `Follow`、`Deadline` | 驱动的续收阶段与发送边界的 `follow` |
 | `Store`、`Seal` | 驱动收到 `product` 先调 `ModelProductStore.store`，再交出 `block-seal` |
@@ -103,13 +117,14 @@
 | `UpCancelled`、`SyncStop` | 发送边界的 `cancelJob`；同步接口的停流 |
 | 上游的动作 | 四份生成引擎的事实流与假上游件 |
 
-映射函数：发出记录的 `send ∈ {started, unknown}` 映成 `maybe-sent`；`job ≠ 空` 映成 `TRUE`；结果块的引用集映成 `sealed`；媒体假件里持有方是这次调用的消费者引用的对象映成 `held`。
+映射函数：发出记录的 `send ∈ {started, unknown}` 映成 `maybe-sent`，`prepared` 映成 `not-sent`；固定请求里媒体参数的引用集映成 `Inputs`；物化读到的引用映成 `read`；`job ≠ 空` 映成 `TRUE`；结果块的引用集映成 `sealed`；媒体假件里持有方是这次调用的消费者引用的对象映成 `held`。
 
 ## 6. 模型不覆盖的
 
 - 有上界：一次调用，两份产出，活体至多丢两次。
 - 存储提交结果不知道。沿用 [CallEnds](../call-ends/formal-mapping.md) 的认回。
 - 媒体拒收（超过上限、类型不收、额度满）。它和地址过期同一个去处（`output-unavailable`），由用例守。
+- 输入图的合规版本做不出（超限）、编完的请求超过上限、端口不在。它们和读不到同在发出之前收场，由用例守。
 - 计划停止：续收中的活体放下等待就退，不写终局。这与「活体丢了」在模型里是同一个动作。
 - 结果交给消费者之后的事。交给谁、交几处，归 `model-tools` 的接收方，对照见 [`model-tools` 的规格](../../../../SPEC.md#models-工具)。
 - 费用与补查。沿用现有的账目规则。

@@ -107,10 +107,16 @@ export type PiLiveBinding = Readonly<{
   endpoint: LiveEndpoint
   release(): Promise<void>
 }>
+export type GenerationMediaWire = Readonly<{
+  mediaTypes: readonly [string, ...string[]]
+  frame?: 'first_frame' | 'last_frame'
+  framing?: 'whole'
+}>
 export type GenerationWireField = Readonly<{
   field: string
   values?: Readonly<Record<string, string>>
   numeric?: true
+  media?: GenerationMediaWire
 }>
 export type GenerationUsage = Readonly<{ header: string; unit: string }>
 export type PiGenerationBinding = Readonly<{
