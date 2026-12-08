@@ -23,7 +23,7 @@ import {
   type LoopFacts,
   type LoopStanding,
 } from '@omne-harness/agent-contract'
-import { WORKFLOW_NODE_CATALOG } from '@omne-harness/dispatch-tools'
+import { WORKFLOW_NODE_CATALOG, workflowGraphDefects } from '@omne-harness/dispatch-tools'
 import type { GraphFact, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
 import type { ModelTargetCheck, ModelTargets } from '@omne-harness/session-access'
 import type { SessionId } from '@omne-harness/session-contract'
@@ -47,6 +47,8 @@ async function workflowFit(
   const parsed = parseLoopGraph(graph, WORKFLOW_NODE_CATALOG)
   if (!('ok' in parsed))
     return { kind: 'problems', problems: parsed.failure.map(loopGraphProblemText) }
+  const defects = workflowGraphDefects(parsed.ok)
+  if (defects.length > 0) return { kind: 'problems', problems: defects }
   const needs = loopGraphNeeds(graph as LoopData, WORKFLOW_NODE_CATALOG)
   const given = await facts(needs)
   if (given === undefined) return undefined

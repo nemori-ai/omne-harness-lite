@@ -39,7 +39,7 @@ export type {
 export { workflowBodyContract } from './workflow-package.ts'
 export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts'
 export type * from './loop-graph.ts'
-export { loopExitRoutes, loopGraphData, loopNodeExits } from './loop-graph.ts'
+export { loopExitRoutes, loopGraphData, loopNodeExits, loopNodeWays } from './loop-graph.ts'
 export type * from './loop-catalog.ts'
 export { LOOP_DEFINITION_CATALOG, narrowLoopCatalog } from './loop-catalog.ts'
 export { loopGraphGuide } from './loop-authoring.ts'

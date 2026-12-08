@@ -7,6 +7,7 @@ export {
   createWorkflowAuthor,
   runExecutor,
   workflowCommandNames,
+  workflowGraphDefects,
   workflowToolModule,
   type WorkflowArguments,
 } from './workflow.ts'
