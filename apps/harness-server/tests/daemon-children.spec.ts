@@ -20,7 +20,6 @@ if (act === 'leaves') process.exit(3)
 process.stdout.write('not a record\\n')
 process.stderr.write('a word on stderr\\n')
 process.send({ announce: 'routes', routes: [] })
-process.send('a bare word')
 process.on('message', said => { if (said.control === 'ping') process.send({ control: 'pong' }) })
 say({ kind: 'startup-result', accepting: act !== 'refuses' })
 process.on('SIGTERM', () => {
@@ -124,6 +123,10 @@ describe('one child of the daemon', () => {
       'worker 2: a word on stderr',
     ])
     expect(h.announced).toEqual([[worker, { announce: 'routes', routes: [] }]])
+    // What is no object says nothing: handed in here, so a listener that throws fails this line.
+    for (const said of ['a bare word', null, 7])
+      expect(() => child.process.emit('message', said, undefined)).not.toThrow()
+    expect(h.announced).toHaveLength(1)
     child.process.send({ control: 'ping' })
     await until(() => h.alive.length >= 2)
     expect(h.alive).toEqual([worker, worker])
