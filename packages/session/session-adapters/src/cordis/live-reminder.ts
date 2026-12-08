@@ -39,8 +39,10 @@ function endText(termination: Termination): string {
   return `it failed: ${JSON.stringify(termination.fault)}`
 }
 
-function frameOf(call: string, seq: number, event: LiveEvent): LiveFrameFact {
+function frameOf(call: string, seq: number, at: string, event: LiveEvent): LiveFrameFact {
   switch (event.t) {
+    case 'started':
+      return { call, kind: 'started', seq, at }
     case 'transcript': {
       const { who, text, startMs, endMs } = event
       return { call, kind: 'transcript', seq, who, text, startMs, endMs }
@@ -97,11 +99,18 @@ export function liveFramesHeard(
           producer,
           `seq-${frame.seq}`,
           { call, seq: frame.seq, at: frame.at, event: data(frame.event) },
-          frameOf(call, frame.seq, frame.event),
+          frameOf(call, frame.seq, frame.at, frame.event),
           eventText(frame.event),
           source,
         ),
   )
+}
+
+function endOf(call: string, termination: Termination): LiveFrameFact {
+  const { kind } = termination
+  return kind === 'failed'
+    ? { call, kind: 'ended', outcome: kind, reason: termination.fault.cause }
+    : { call, kind: 'ended', outcome: kind }
 }
 
 /** How a live call ended: the last input of its source. */
@@ -114,7 +123,7 @@ export const liveEndHeard = (
     producer,
     'ended',
     { call: producer.call, ended: data(termination) },
-    { call: producer.call, kind: 'ended' },
+    endOf(producer.call, termination),
     endText(termination),
     source,
   )

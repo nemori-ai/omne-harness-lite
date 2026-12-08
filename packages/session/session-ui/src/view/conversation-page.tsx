@@ -50,6 +50,7 @@ import {
   conversationItems,
   firstFrom,
   inLine,
+  joinCalls,
   joinFailures,
   sentKey,
   type BlockSource,
@@ -773,6 +774,16 @@ const saysSomething = (item: Item): boolean =>
   item.kind !== 'message' ||
   item.parts.some(part => part.kind !== 'text' || part.text.trim() !== '')
 
+function drawnItems(
+  entries: Open['content']['entries'],
+  kept: Open['content']['kept'],
+  runActive: boolean,
+  weights: ReadonlyMap<string, MarkerWeight>,
+): readonly Item[] {
+  const items = conversationItems({ ...EMPTY_CONTENT, entries, kept }, runActive)
+  return joinCalls(joinFailures(items.filter(item => weights.get(item.key) !== 'unspoken')))
+}
+
 function Conversation({
   epoch,
   content,
@@ -798,13 +809,7 @@ function Conversation({
 }) {
   const weights = useMemo(() => markerWeights(content.entries), [content.entries])
   const committed = useMemo(
-    () =>
-      joinFailures(
-        conversationItems(
-          { ...EMPTY_CONTENT, entries: content.entries, kept: content.kept },
-          runActive,
-        ).filter(item => weights.get(item.key) !== 'unspoken'),
-      ),
+    () => drawnItems(content.entries, content.kept, runActive, weights),
     [content.entries, content.kept, runActive, weights],
   )
   const live = useMemo(

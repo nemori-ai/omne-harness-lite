@@ -26,6 +26,7 @@ import {
   ToolCallSlotContext,
   type ToolCallPart,
 } from './block-slot.ts'
+import { CallTranscript } from './call-transcript.tsx'
 import { PreviewContext } from './preview.tsx'
 import { PartDrawContext } from './part-draw.ts'
 import {
@@ -561,6 +562,8 @@ export const ItemView = memo(function ItemView({
           {item.label}
         </div>
       )
+    case 'call':
+      return <CallTranscript block={item} />
     case 'unknown':
       return <div className="omne-placeholder">这一条记录在这里显示不了</div>
   }
