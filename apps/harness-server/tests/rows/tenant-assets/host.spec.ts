@@ -66,6 +66,18 @@ describe('the tenant assets host: one local assets per tenant', () => {
     expect(w.opened).toEqual(['alpha'])
   })
 
+  it('按租户取已经开着的那几份：没开过的不因此去开，正在开的等它开完', async () => {
+    const { host, opened, made, hold } = setup(['tenant-a', 'tenant-b', 'tenant-c'])
+    await host.open('tenant-a')
+    const release = hold()
+    const opening = host.open('tenant-b')
+    const asked = host.openedOf(['tenant-b', 'tenant-c', 'tenant-a'])
+    release()
+    await opening
+    expect(await asked).toEqual([made.get('tenant-b')?.assets, made.get('tenant-a')?.assets])
+    expect(opened).toEqual(['tenant-a', 'tenant-b'])
+  })
+
   it('不同的租户各一份', async () => {
     const w = setup(['alpha', 'beta'])
     const a = await w.host.open('alpha')

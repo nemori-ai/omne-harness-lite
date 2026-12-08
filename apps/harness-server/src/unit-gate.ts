@@ -57,6 +57,17 @@ export function tenantUnitOf(storage: SqlStorage): TenantUnitGate | undefined {
   }
 }
 
+export function ownsTenantOf(storage: SqlStorage | undefined) {
+  const gate = storage === undefined ? undefined : tenantUnitOf(storage)
+  return async (tenant: string): Promise<boolean> => {
+    if (gate === undefined) return true
+    return gate.hold(tenant).then(
+      answer => answer.kind === 'held',
+      () => false,
+    )
+  }
+}
+
 export const SYSTEM_UNIT_DOMAIN = 'unit/system'
 
 export type SystemUnitGate = Readonly<{ hold(): Promise<UnitHold> }>
@@ -75,5 +86,16 @@ export function systemUnitOf(storage: SqlStorage): SystemUnitGate | undefined {
       if (answer.kind === 'held') return { kind: 'elsewhere', owner: answer.owner }
       return answer
     },
+  }
+}
+
+export function ownsSystemOf(storage: SqlStorage): () => Promise<boolean> {
+  const gate = systemUnitOf(storage)
+  return async () => {
+    if (gate === undefined) return true
+    return gate.hold().then(
+      answer => answer.kind === 'held',
+      () => false,
+    )
   }
 }

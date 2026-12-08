@@ -3,7 +3,7 @@ import { textOf, type TenantJob } from './tenant-jobs.ts'
 
 type Jobs = Readonly<{ contribute(job: TenantJob): () => void }>
 
-const markOf = (tenant: TenantId | string): string | undefined => {
+export const markOf = (tenant: TenantId | string): string | undefined => {
   if (typeof tenant !== 'string') return textOf(tenant)
   const parsed = tenantCodec.parse(tenant)
   return parsed.ok ? textOf(parsed.value) : undefined
@@ -15,7 +15,11 @@ export function heldTenants(
   jobs: Jobs,
   key: string,
   gained: (tenant: TenantId) => void,
-): Readonly<{ owns(tenant: TenantId | string): Promise<boolean>; withdraw(): void }> {
+): Readonly<{
+  owns(tenant: TenantId | string): Promise<boolean>
+  tenants(): readonly string[]
+  withdraw(): void
+}> {
   const mine = new Set<string>()
   const withdraw = jobs.contribute({
     key,
@@ -35,6 +39,7 @@ export function heldTenants(
       const mark = markOf(tenant)
       return Promise.resolve(mark !== undefined && mine.has(mark))
     },
+    tenants: () => [...mine],
     withdraw,
   }
 }

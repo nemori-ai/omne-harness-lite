@@ -3,14 +3,16 @@ import { defineEntry } from '@omne-harness/assembly-cordis/cordis'
 import type { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { TenantDomains } from '@omne-harness/sql-contract'
-import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
+import type { SqlStorage, TenantDomains } from '@omne-harness/sql-contract'
+import { storageKey, tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
+import { noticesOf } from '@omne-harness/sqlite-provider'
 import { every } from '@omne-harness/time-source'
 import { z } from 'zod'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { runTimeOf } from '../../entry/time.ts'
 import { defineRow, type RowEntry } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
+import { ownsTenantOf } from '../../unit-gate.ts'
 import { governanceUnitsKey } from '../governance/index.ts'
 import {
   beatTenantJobs,
@@ -19,6 +21,12 @@ import {
   tenantJobsOf,
   type TenantJobPorts,
 } from './tenant-jobs.ts'
+import {
+  TenantUnitsService,
+  tenantUnitsKey,
+  tenantUnitsUnavailable,
+  type TenantUnits,
+} from './units.ts'
 
 export { tenantJobsKey, TenantJobsService, tenantJobsOf, textOf } from './tenant-jobs.ts'
 
@@ -31,6 +39,7 @@ const INJECTS = [
   TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
   dynamisKey,
   governanceUnitsKey,
+  storageKey,
 ]
 
 /** The tenants the directory lists now; none when it cannot say. */
@@ -59,14 +68,22 @@ export function tenantHold(units: GovernanceUnits): TenantJobPorts['hold'] {
   }
 }
 
-/** The entry of the jobs point: with no generation serving, a contribution joins nothing. */
+/** The entries of the row: with no generation serving, a contribution joins nothing and no tenant is this process's. */
 function workUnitEntries(): RowEntry[] {
+  const drain = {
+    drainTimeoutMs: 10_000,
+    clock: { delay: (ms: number) => monotonicClock.after(ms).promise },
+  }
   return [
     defineEntry<Pick<TenantJobsService, 'contribute'>>({
       key: tenantJobsKey,
       unavailable: { contribute: () => () => undefined },
-      drainTimeoutMs: 10_000,
-      clock: { delay: (ms: number) => monotonicClock.after(ms).promise },
+      ...drain,
+    }),
+    defineEntry<TenantUnits>({
+      key: tenantUnitsKey,
+      unavailable: tenantUnitsUnavailable,
+      ...drain,
     }),
   ]
 }
@@ -76,8 +93,15 @@ export const workUnitRow = defineRow({
   row: 'work-unit',
   implementation: 'real',
   swap: 'implementation',
-  manifest: { provides: [tenantJobsKey], injects: INJECTS, sameProviderGroup: null },
-  contracts: { [tenantJobsKey]: `${tenantJobsKey}/1` },
+  manifest: {
+    provides: [tenantJobsKey, tenantUnitsKey],
+    injects: INJECTS,
+    sameProviderGroup: null,
+  },
+  contracts: {
+    [tenantJobsKey]: `${tenantJobsKey}/1`,
+    [tenantUnitsKey]: `${tenantUnitsKey}/1`,
+  },
   entries: workUnitEntries(),
   lifecycle: { kind: 'none' },
   plugin: {
@@ -86,7 +110,14 @@ export const workUnitRow = defineRow({
     Config: workUnitConfig,
     apply(ctx: Context, raw: unknown) {
       const { tickMs } = workUnitConfig.parse(raw)
-      new TenantJobsService(ctx)
+      const jobs = new TenantJobsService(ctx)
+      const storage = ctx.get(storageKey) as SqlStorage
+      new TenantUnitsService(ctx, {
+        jobs,
+        unit: ownsTenantOf(storage),
+        notices: noticesOf(storage),
+        after: (ms, run) => runTimeOf(ctx).after(ms, run, { background: true }),
+      })
       const logger = ctx.logger('work-unit')
       const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>
       const scanner: unknown = ctx.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)

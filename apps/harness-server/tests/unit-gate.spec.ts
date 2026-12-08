@@ -11,6 +11,8 @@ import {
 } from '@omne-harness/sql-contract'
 import {
   gateOf,
+  ownsSystemOf,
+  ownsTenantOf,
   SYSTEM_UNIT_DOMAIN,
   systemUnitOf,
   TENANT_UNIT_DOMAIN,
@@ -80,6 +82,25 @@ describe('the gate of a tenant unit', () => {
   })
 })
 
+describe('whether a tenant’s work is this process’s, asked of the tenant unit at the moment', () => {
+  it('is yes only while the unit is held here: elsewhere, not reachable, or a throw is no', async () => {
+    expect(await ownsTenantOf(holding({ kind: 'opened', epoch: 1 }).storage)('t')).toBe(true)
+    expect(await ownsTenantOf(holding(elsewhere).storage)('t')).toBe(false)
+    expect(await ownsTenantOf(holding(away).storage)('t')).toBe(false)
+    const throwing = {
+      hold: async () => {
+        throw new Error('the storage service is away')
+      },
+    } as unknown as SqlStorage
+    expect(await ownsTenantOf(throwing)('t')).toBe(false)
+  })
+
+  it('is yes for every tenant where the storage holds no units, or there is no storage to ask', async () => {
+    expect(await ownsTenantOf({} as SqlStorage)('t')).toBe(true)
+    expect(await ownsTenantOf(undefined)('t')).toBe(true)
+  })
+})
+
 describe('the gate of the system unit', () => {
   it('holds the one domain of the system scope that stands for its work', async () => {
     const { storage, asked } = holding({ kind: 'opened', epoch: 1 })
@@ -94,6 +115,21 @@ describe('the gate of the system unit', () => {
       owner: 'worker-2',
     })
     expect(await systemUnitOf(holding(away).storage)?.hold()).toEqual(away)
+  })
+})
+
+describe('whether the work of the system scope is this process’s, asked of the system unit at the moment', () => {
+  it('is yes only while the unit is held here, and for a storage that holds no units', async () => {
+    expect(await ownsSystemOf(holding({ kind: 'opened', epoch: 1 }).storage)()).toBe(true)
+    expect(await ownsSystemOf(holding(elsewhere).storage)()).toBe(false)
+    expect(await ownsSystemOf(holding(away).storage)()).toBe(false)
+    expect(await ownsSystemOf({} as SqlStorage)()).toBe(true)
+    const throwing = {
+      hold: async () => {
+        throw new Error('the storage service is away')
+      },
+    } as unknown as SqlStorage
+    expect(await ownsSystemOf(throwing)()).toBe(false)
   })
 })
 

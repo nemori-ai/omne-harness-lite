@@ -1,6 +1,10 @@
 import { pileEventSchema, tenantIdSchema } from '@omne-harness/canvas-contract'
 import { describe, expect, it } from 'vitest'
-import { pileSourceEvent } from '../../../src/rows/canvas-notification/sink.ts'
+import type { NotificationSending } from '@omne-harness/notification-contract'
+import {
+  createCanvasPileSink,
+  pileSourceEvent,
+} from '../../../src/rows/canvas-notification/sink.ts'
 
 const TENANT = tenantIdSchema.parse('t-1')
 const kept = (fields: object) =>
@@ -42,5 +46,43 @@ describe('a pile event as an event of canvas.piles', () => {
     const event = kept({ what, name: null, by: { kind: 'agent', session: 's-9' } })
     const { title, body } = pileSourceEvent(TENANT, event)
     expect({ title, body }).toEqual({ title: '一叠 变了', body: `agent ${did}` })
+  })
+})
+
+describe('where the canvas tells that a pile changed', () => {
+  const sendingOf = () => {
+    const sent: unknown[] = []
+    const sending = {
+      send: async (_ctx: unknown, request: unknown) => {
+        sent.push(request)
+        return { kind: 'done', value: { kind: 'accepted' } }
+      },
+    } as unknown as NotificationSending
+    return { sent, sending }
+  }
+
+  it('keeps the event in a process the tenant is not held by: nothing is sent and the canvas is told it is not taken', async () => {
+    const { sent, sending } = sendingOf()
+    const asked: string[] = []
+    const sink = createCanvasPileSink(
+      () => sending,
+      async tenant => {
+        asked.push(tenant)
+        return false
+      },
+    )
+    expect(await sink.told(TENANT, kept({}))).toEqual({ kind: 'unavailable' })
+    expect(sent).toEqual([])
+    expect(asked).toEqual(['t-1'])
+  })
+
+  it('sends it from the process that holds the tenant', async () => {
+    const { sent, sending } = sendingOf()
+    const sink = createCanvasPileSink(
+      () => sending,
+      async () => true,
+    )
+    expect(await sink.told(TENANT, kept({}))).toEqual({ kind: 'taken' })
+    expect(sent).toHaveLength(1)
   })
 })

@@ -1,10 +1,28 @@
 // @module-tag slow
 import { randomBytes } from 'node:crypto'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterAll, describe, expect, it } from 'vitest'
-import { bodyOf, distributionPath, freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
+import {
+  bodyOf,
+  distributionPath,
+  freePort,
+  killTree,
+  runOmne,
+  savedLoginProof,
+  savedTenant,
+  serverBin,
+} from '../r9/support.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
 const root = realpathSync(mkdtempSync(join('/tmp', 'lab-daemon-')))
@@ -62,6 +80,27 @@ const linesOf = (out: string, kind: string): Line[] =>
 
 const committed = (line: Line | undefined): number =>
   (line?.storage?.commits ?? []).reduce((sum, item) => sum + item.committed, 0)
+
+/** The pile events the canvas still owes to the outside, in every database under a state directory. */
+function owedPileEvents(under: string): Readonly<{ tables: number; owed: number }> {
+  let count = 0
+  let tables = 0
+  for (const entry of readdirSync(under, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.sqlite')) continue
+    const db = new DatabaseSync(join(entry.parentPath, entry.name), { readOnly: true })
+    try {
+      const has = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'canvas_pile_events'").get()
+      const rows = has && db.prepare('SELECT count(*) AS n FROM canvas_pile_events').get()
+      tables += has === undefined ? 0 : 1
+      count += Number((rows as { n: number } | undefined)?.n ?? 0)
+    } catch {
+      // A domain another process holds open for writing is not the storage service's: the piles are not there.
+    } finally {
+      db.close()
+    }
+  }
+  return { tables, owed: count }
+}
 
 const WORDS = '把待办整理一下'
 const SCRIPT = {
@@ -488,7 +527,17 @@ describe('the lab assembly under the daemon profile', () => {
         })
       const tenantOf = (line: { text: string }) => /tenant=([^\s]+)/u.exec(line.text)?.[1] ?? ''
       const jobOf = (line: { text: string }) => /job=([^\s]+)/u.exec(line.text)?.[1] ?? ''
-      const JOBS = ['dispatch', 'goal', 'media-sweep', 'notification', 'schedule']
+      const JOBS = [
+        'canvas-piles',
+        'dispatch',
+        'drb-outbox',
+        'goal',
+        'mcp-events',
+        'media-sweep',
+        'notification',
+        'schedule',
+        'upload-sweep',
+      ]
       // A beat that comes after the tenant exists, on every worker at once.
       serving.child.stdin?.write('skip 10m\n')
       await until(
@@ -502,6 +551,43 @@ describe('the lab assembly under the daemon profile', () => {
       // Each job of the tenant started once, and all of them on the worker that holds the tenant unit.
       expect(seen.map(jobOf).sort()).toEqual(JOBS)
       expect(new Set(seen.map(line => line.slot)).size).toBe(1)
+
+      // A pile changed through either worker is told by the worker that holds the tenant: requests with no session
+      // go to the workers in turn, and what the other one kept is taken on the notice of its commit.
+      const omneHome = join(root, 'omne-jobs')
+      let sent = 0
+      const canvas = async (operation: string, body: Record<string, unknown>) => {
+        sent += 1
+        const response = await fetch(`${server}/api/canvas/v1/${operation}`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${savedLoginProof(omneHome)}`,
+            'omne-message-id': `m-canvas-${String(sent)}`,
+          },
+          body: JSON.stringify({ tenant: savedTenant(omneHome), canvas: 'main', ...body }),
+        })
+        const text = await response.text()
+        expect((JSON.parse(text) as { outcome?: string }).outcome, text).toBe('succeeded')
+      }
+      const sessionOnCanvas = (ref: string, x: number) =>
+        canvas('place', { reference: { kind: 'session.session', ref }, at: { x, y: 0 } })
+      await sessionOnCanvas(session, 0)
+      await sessionOnCanvas(`${session}-other`, 400)
+      const changes: (readonly [string, Record<string, unknown>])[] = [
+        ['pile', { pile: 'p1', items: ['i1'] }],
+        ['pile', { pile: 'p1', items: ['i2'] }],
+        ['arrange', { piles: [{ pile: 'p1', name: '下周' }] }],
+        ['scatter', { pile: 'p1' }],
+      ]
+      for (const [operation, body] of changes) {
+        await canvas(operation, body)
+        await until(
+          () => owedPileEvents(home).owed === 0,
+          `the pile event of ${operation} to be told`,
+        )
+      }
+      expect(owedPileEvents(home)).toEqual({ tables: 1, owed: 0 })
 
       // A program runs in the worker that dispatches the tenant; the other worker's rounds do not judge it.
       const work = join(root, 'jobs-work.json')

@@ -58,7 +58,7 @@ import {
 } from '../governance/tenant-domain-registration-service.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { monotonicClock } from '../../shutdown.ts'
-import { systemUnitOf } from '../../unit-gate.ts'
+import { ownsSystemOf } from '../../unit-gate.ts'
 import { heldTenants } from '../work-unit/held-tenants.ts'
 import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
 import { createScheduleAuthorizers } from './authorizer.ts'
@@ -305,16 +305,6 @@ async function openApplication(
 const reportOf = (ctx: Context) => (error: unknown) =>
   ctx.logger('schedule').warn('schedule dispatch round failed: %s', String(error))
 
-/** Whether this process dispatches the system scope: it holds the system unit, or nothing here holds units. */
-function systemOwned(ctx: Context): Place['owns'] {
-  return async () => {
-    const unit = systemUnitOf(ctx.get(storageKey) as SqlStorage)
-    if (unit === undefined) return true
-    const held = await unit.hold().catch(() => undefined)
-    return held?.kind === 'held'
-  }
-}
-
 /** One application per tenant in its own domain, one for the system in `system.schedule` that the release lays out. */
 function createHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers): Host {
   const opened = new Map<string, Promise<ScheduleLocalApplication | undefined>>()
@@ -348,7 +338,7 @@ function createHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers)
         .then(application => application?.round?.())
         .catch(reportOf(ctx)),
   )
-  const system = systemPlace(systemOwned(ctx))
+  const system = systemPlace(ownsSystemOf(ctx.get(storageKey) as SqlStorage))
   function openTenant(tenantRef: string) {
     return openAt(`tenant:${tenantRef}`, () =>
       tenantPlace(ctx, tenantRef, () => held.owns(tenantRef)),

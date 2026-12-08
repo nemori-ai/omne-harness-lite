@@ -128,6 +128,11 @@ export class TenantAssetsHost {
     return all.filter(assets => assets !== undefined)
   }
 
+  async openedOf(tenants: readonly string[]): Promise<AssetsLocal[]> {
+    const all = await Promise.all(tenants.map(tenant => this.opening.get(tenant)))
+    return all.filter(assets => assets !== undefined)
+  }
+
   async close(): Promise<void> {
     this.closed = true
     const opened = await Promise.all(this.opening.values())

@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest'
+import type { CommitNotice } from '@omne-harness/sql-contract'
+import type { TenantId } from '@omne-harness/legal-identity'
+import { readTenantText } from '@omne-harness/public-contract'
+import { heldOutbox, NOTICED_AFTER_MS } from '../../../src/rows/work-unit/held-outbox.ts'
+import type { TenantJob } from '../../../src/rows/work-unit/tenant-jobs.ts'
+
+const text = (account: string) =>
+  JSON.stringify({ organization: 'org_1agv4vfym4e07zx6k6nt7md0nr', account })
+const A = text('acc_znvan1y6t8hz4rr91pmkan1cx4')
+const B = text('acc_1agv4vfym4e07zx6k6nt7md0nr')
+const idOf = (tenant: string) => readTenantText(tenant) as TenantId
+
+function world(unit: (tenant: string) => boolean | Promise<boolean> = () => false) {
+  const jobs: TenantJob[] = []
+  const drained: string[] = []
+  const hears = new Set<(notice: CommitNotice) => void>()
+  const waits: { ms: number; run: () => void; cancelled: boolean }[] = []
+  let withdrawn = 0
+  const outbox = heldOutbox('drb-outbox', {
+    jobs: {
+      contribute: job => {
+        jobs.push(job)
+        return () => void (withdrawn += 1)
+      },
+    },
+    unit: async tenant => unit(tenant),
+    notices: {
+      subscribe: hear => {
+        hears.add(hear)
+        return () => void hears.delete(hear)
+      },
+    },
+    after: (ms, run) => {
+      const wait = { ms, run, cancelled: false }
+      waits.push(wait)
+      return () => void (wait.cancelled = true)
+    },
+    drain: tenant => void drained.push(tenant),
+  })
+  const commit = (tenant: string, seq: number) =>
+    hears.forEach(hear =>
+      hear({
+        domain: { scope: { kind: 'tenant', tenant }, transactionDomain: 'tenant.main' },
+        generation: 1,
+        seq,
+      } as CommitNotice),
+    )
+  const elapse = () => {
+    for (const wait of waits.splice(0)) if (!wait.cancelled) wait.run()
+  }
+  return {
+    outbox,
+    jobs,
+    drained,
+    hears,
+    waits,
+    commit,
+    elapse,
+    withdrawn: () => withdrawn,
+    hold: (tenant: string) => jobs[0]?.start(idOf(tenant)),
+  }
+}
+
+describe('what a tenant keeps to hand on, handed on by the one process that does the tenant’s work', () => {
+  it('is left where it is at a commit made in a process the tenant is not held by', async () => {
+    const w = world(() => false)
+    expect(w.jobs.map(job => job.key)).toEqual(['drb-outbox'])
+    await w.outbox.committed(A)
+    expect(w.drained).toEqual([])
+  })
+
+  it('is handed on at once at a commit made in the process the tenant unit says is the one, before any beat', async () => {
+    const asked: string[] = []
+    const w = world(tenant => {
+      asked.push(tenant)
+      return tenant === A
+    })
+    await w.outbox.committed(A)
+    await w.outbox.committed(B)
+    expect(w.drained).toEqual([A])
+    expect(asked).toEqual([A, B])
+  })
+
+  it('is handed on by the process that comes to hold the tenant, and at its own commits after that without asking the unit', async () => {
+    const w = world(() => {
+      throw new Error('the storage service is away')
+    })
+    w.hold(A)
+    expect(w.drained).toEqual([A])
+    await w.outbox.committed(A)
+    await w.outbox.committed(B)
+    expect(w.drained).toEqual([A, A])
+  })
+
+  it('is handed on by the holder after a commit of the tenant made in another process: once for a burst, and never for a tenant held elsewhere', () => {
+    const w = world()
+    w.hold(A)
+    w.drained.length = 0
+    w.commit(A, 1)
+    w.commit(A, 2)
+    w.commit(B, 1)
+    expect(w.drained).toEqual([])
+    expect(w.waits.map(wait => wait.ms)).toEqual([NOTICED_AFTER_MS, NOTICED_AFTER_MS])
+    w.elapse()
+    expect(w.drained).toEqual([A])
+    w.commit(A, 3)
+    w.elapse()
+    expect(w.drained).toEqual([A, A])
+  })
+
+  it('hears nothing of the system scope, and after the notices were lost for a while hands on for every tenant it holds', () => {
+    const w = world()
+    w.hold(A)
+    w.hold(B)
+    w.drained.length = 0
+    w.hears.forEach(hear =>
+      hear({
+        domain: { scope: { kind: 'system' }, transactionDomain: 'system.schedule' },
+        generation: 1,
+        seq: 1,
+      } as CommitNotice),
+    )
+    expect(w.waits).toEqual([])
+    w.hears.forEach(hear => hear({ kind: 'resubscribed' } as CommitNotice))
+    expect(w.drained.sort()).toEqual([A, B].sort())
+  })
+
+  it('stops with the hold: a tenant no longer held is not handed on for, and a withdrawn outbox hears nothing and waits for nothing', async () => {
+    const w = world()
+    const stop = w.hold(A)
+    await stop?.()
+    w.drained.length = 0
+    w.commit(A, 1)
+    w.elapse()
+    await w.outbox.committed(A)
+    expect(w.drained).toEqual([])
+
+    w.hold(B)
+    w.commit(B, 1)
+    w.outbox.withdraw()
+    expect(w.withdrawn()).toBe(1)
+    expect(w.hears.size).toBe(0)
+    expect(w.waits.every(wait => wait.cancelled)).toBe(true)
+  })
+})

@@ -76,6 +76,8 @@ function world() {
     verdict: 'receiving' as SubscriptionState | 'failed',
     answer: { kind: 'taken', ref: 'x' } as SourceSendAnswer,
     placed: [] as SourceDeclaration[],
+    mine: true,
+    listed: 0,
   }
   const views = (): SubscriptionView[] =>
     [...w.rows].map(([key, row]) => ({
@@ -93,7 +95,11 @@ function world() {
   const ports: AdapterPorts = {
     endpoints: async () => w.endpoints,
     eventTypes: async () => w.types,
-    subscriptions: async () => views(),
+    owns: async () => w.mine,
+    subscriptions: async () => {
+      w.listed += 1
+      return views()
+    },
     async subscribe(_tenant, _ref, name, args) {
       const key = keyOf(name, args)
       did.push(`subscribe ${key}`)
@@ -476,5 +482,88 @@ describe('a condition the peer can filter on', () => {
         since: '2026-12-01T00:00:00.000Z',
       },
     ])
+  })
+})
+
+describe('a tenant whose work another process does', () => {
+  const theirs = (w: ReturnType<typeof world>['w']) =>
+    w.rows.set('incident.created', {
+      args: { kind: 'object', entries: [] },
+      state: 'receiving',
+      reason: null,
+      subscribers: new Set([ME]),
+    })
+
+  it('has its sources placed here and nothing else: no subscription is listed, made or given back, nothing is known of what is wrong, and an event handed here is not taken', async () => {
+    const { w, adapter } = world()
+    w.mine = false
+    w.wanted = [INCIDENT]
+    theirs(w)
+    await adapter.look(T, 'start')
+    await adapter.look(T, 'quiet')
+    await adapter.look(T, 'endpoint')
+    expect(w.did).toEqual([`place ${SOURCE}`])
+    expect(w.listed).toBe(0)
+    expect(w.timers).toEqual([])
+    expect(adapter.troubles(T)).toBeNull()
+    expect(await adapter.consumer.deliver(subscription([ME]), [event('e1')])).toBe('not-now')
+    expect(w.sent).toEqual([])
+  })
+
+  it('is looked at as at a start once its work is this process’s, and is let go of when it no longer is', async () => {
+    const { w, adapter } = world()
+    w.mine = false
+    w.wanted = [INCIDENT]
+    theirs(w)
+    await adapter.look(T, 'start')
+    w.mine = true
+    await adapter.look(T, 'elsewhere')
+    expect(w.did).toEqual([`place ${SOURCE}`, 'subscribe incident.created'])
+    expect(adapter.troubles(T)).toEqual([])
+    expect(await adapter.consumer.deliver(subscription([ME]), [event('e1')])).toBe('accepted')
+
+    w.mine = false
+    await adapter.look(T, 'quiet')
+    expect(adapter.troubles(T)).toBeNull()
+    expect(await adapter.consumer.deliver(subscription([ME]), [event('e2')])).toBe('not-now')
+    expect(w.did).toEqual([`place ${SOURCE}`, 'subscribe incident.created'])
+  })
+})
+
+describe('a look because the tenant committed somewhere', () => {
+  it('reads the endpoints again and follows the demand, and argues with no verdict of the peer while the source is as it was', async () => {
+    const { w, adapter } = world()
+    w.wanted = [INCIDENT]
+    await adapter.look(T, 'start')
+    Object.assign(w.rows.get('incident.created')!, { state: 'terminated', reason: 'refused' })
+    w.clock += 120_000
+    await adapter.look(T, 'elsewhere')
+    expect(w.did.filter(each => each.startsWith('subscribe'))).toHaveLength(1)
+
+    w.types = [...TYPES, kind('incident.closed')]
+    await adapter.look(T, 'elsewhere')
+    expect(w.did.slice(-4)).toEqual([
+      `withdraw ${SOURCE}`,
+      `place ${SOURCE}`,
+      'unsubscribe incident.created',
+      'subscribe incident.created',
+    ])
+
+    w.wanted = []
+    await adapter.look(T, 'elsewhere')
+    expect(w.did.at(-1)).toBe('unsubscribe incident.created')
+  })
+
+  it('does not hide a look asked for a stronger reason at the same time', async () => {
+    const { w, adapter } = world()
+    w.wanted = [INCIDENT]
+    await adapter.look(T, 'start')
+    Object.assign(w.rows.get('incident.created')!, { state: 'terminated', reason: 'refused' })
+    w.clock += 120_000
+    const first = adapter.look(T, 'quiet')
+    void adapter.look(T, 'endpoint')
+    await adapter.look(T, 'elsewhere')
+    await first
+    expect(w.did.slice(-2)).toEqual(['unsubscribe incident.created', 'subscribe incident.created'])
   })
 })

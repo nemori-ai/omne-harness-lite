@@ -360,6 +360,7 @@ export abstract class EventConsumerService extends Service implements EventConsu
   }
   abstract readonly deliver: EventConsumer['deliver']
   abstract readonly report: EventConsumer['report']
+  receives?(tenant: Parameters<NonNullable<EventConsumer['receives']>>[0]): Promise<boolean>
 }
 
 export const mcpEventConsumerKey = EventConsumerService.provide

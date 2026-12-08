@@ -237,7 +237,8 @@
     {
       "row": "work-unit",
       "names": [
-        "tenantDomainScannerPrincipal"
+        "tenantDomainScannerPrincipal",
+        "storage"
       ]
     },
     {
@@ -624,12 +625,6 @@
       "names": [
         "drbPrincipal",
         "sessionWorkPrincipals"
-      ]
-    },
-    {
-      "row": "drb-notification",
-      "names": [
-        "tenantDomainScannerPrincipal"
       ]
     },
     {
