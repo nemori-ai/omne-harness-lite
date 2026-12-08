@@ -51,8 +51,8 @@ it('draws a diagram in the reply at its own height, smaller only to fit the widt
 })
 
 it('zooms out no further than the fitted size or a tenth, and in to three times', () => {
-  expect(diagramLimits(0.5)).toEqual({ min: 0.1, max: 3 })
-  expect(diagramLimits(0.05)).toEqual({ min: 0.05, max: 3 })
+  expect(diagramLimits(0.5)).toEqual({ min: 0.1, max: 3, free: true })
+  expect(diagramLimits(0.05)).toEqual({ min: 0.05, max: 3, free: true })
 })
 
 it('writes the drawn size into a diagram before it is turned into a picture', () => {

@@ -23,6 +23,7 @@ import {
   type PaperView,
   type PlaceBox,
   usePaperAt,
+  type ZoomLimits,
 } from '../src/index.ts'
 
 const SHEET = { width: 2000, height: 1600, step: 16 }
@@ -43,13 +44,15 @@ function Board({
   onViewChange = () => undefined,
   magnet = false,
   wheel,
+  zoomLimits = ZOOM,
   onDropAt,
   children,
 }: {
   readonly view?: PaperView
   readonly onViewChange?: (view: PaperView) => void
   readonly magnet?: boolean
-  readonly wheel?: boolean
+  readonly wheel?: boolean | 'zoom'
+  readonly zoomLimits?: ZoomLimits
   readonly onDropAt?: (event: React.DragEvent<HTMLDivElement>, at: PaperPoint) => void
   readonly children?: React.ReactNode
 }): React.JSX.Element {
@@ -60,7 +63,7 @@ function Board({
         sheet={SHEET}
         view={view}
         onViewChange={onViewChange}
-        zoomLimits={ZOOM}
+        zoomLimits={zoomLimits}
         limits={LIMITS}
         magnet={magnet}
         {...(wheel === undefined ? {} : { wheel })}
@@ -435,6 +438,23 @@ describe('the surface', () => {
     surface.focus()
     fireEvent.keyDown(surface, { key: '+' })
     expect(onViewChange).toHaveBeenCalledWith({ x: 1000, y: 800, zoom: 1.25 })
+  })
+
+  it('zooms with a plain wheel around the pointer when the wheel is for zooming', () => {
+    const onViewChange = vi.fn<(view: PaperView) => void>()
+    render(<Board onViewChange={onViewChange} wheel="zoom" />)
+    const surface = screen.getByRole('region', { name: '画布' })
+    const plain = new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true })
+    surface.dispatchEvent(plain)
+    expect(plain.defaultPrevented).toBe(true)
+    expect(onViewChange.mock.calls[0]?.[0].zoom).toBeCloseTo(Math.exp(0.2), 9)
+  })
+
+  it('lets a free view go past the edge of the paper, still inside the zoom limits', () => {
+    render(<Board view={{ x: -500, y: 99_999, zoom: 40 }} zoomLimits={{ ...ZOOM, free: true }} />)
+    expect(lens().style.getPropertyValue('--omne-paper-at-x')).toBe('-500')
+    expect(lens().style.getPropertyValue('--omne-paper-at-y')).toBe('99999')
+    expect(lens().style.getPropertyValue('--omne-paper-zoom')).toBe('2')
   })
 
   it('draws the view it is given clamped to the paper and the zoom limits', () => {

@@ -29,7 +29,7 @@ const ZOOM_LEAST = 0.1
 const PAN_STEP = 8
 
 export function diagramLimits(fit: number): ZoomLimits {
-  return { min: Math.min(fit, ZOOM_LEAST), max: ZOOM_MOST }
+  return { min: Math.min(fit, ZOOM_LEAST), max: ZOOM_MOST, free: true }
 }
 
 export function inlineHeight(natural: Size, width: number, most: number, size: number): number {
@@ -87,7 +87,9 @@ export function useDiagramPaper(natural: Size | null, fill: boolean) {
 
   return {
     ref: setBox,
-    boxStyle: (height === undefined ? {} : { height }) as CSSProperties,
+    boxStyle: (height === undefined || natural === null
+      ? {}
+      : { height, width: natural.width * (sizeFactor > 0 ? sizeFactor : 1) }) as CSSProperties,
     sheet,
     limits,
     view: shown,

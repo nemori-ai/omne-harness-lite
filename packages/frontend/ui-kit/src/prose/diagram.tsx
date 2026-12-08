@@ -87,15 +87,7 @@ function ZoomControls({ pan }: { readonly pan: DiagramPaper }) {
 
 const PAGE_LIMITS = { minWidth: 1, minHeight: 1, maxWidth: 1, maxHeight: 1 }
 
-function DiagramStage({
-  view,
-  pan,
-  wheel,
-}: {
-  readonly view: View
-  readonly pan: DiagramPaper
-  readonly wheel: boolean
-}) {
+function DiagramStage({ view, pan }: { readonly view: View; readonly pan: DiagramPaper }) {
   const words = useWords()
   return (
     <div ref={pan.ref} className="omne-diagram-stage" style={pan.boxStyle}>
@@ -109,7 +101,7 @@ function DiagramStage({
         magnet={false}
         label={words.mermaidAriaLabel}
         roleDescription={words.mermaidAriaLabel}
-        wheel={wheel}
+        wheel="zoom"
       >
         <DiagramViewport
           view={view}
@@ -208,7 +200,7 @@ export function ProseDiagram({ code, streaming, dark, resetKey }: ProseDiagramPr
       <div className="omne-code-body">
         {drawn !== null ? (
           <div className="omne-diagram">
-            <DiagramStage view={drawn} pan={inline} wheel={false} />
+            <DiagramStage view={drawn} pan={inline} />
             <div className="omne-diagram-zoom">
               <ZoomControls pan={inline} />
             </div>
@@ -249,7 +241,7 @@ export function ProseDiagram({ code, streaming, dark, resetKey }: ProseDiagramPr
           }
         >
           <div className="omne-diagram" data-fill="true">
-            <DiagramStage view={drawn} pan={large} wheel />
+            <DiagramStage view={drawn} pan={large} />
             <div className="omne-diagram-zoom">
               <ZoomControls pan={large} />
             </div>

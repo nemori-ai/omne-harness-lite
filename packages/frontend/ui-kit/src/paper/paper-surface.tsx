@@ -101,12 +101,14 @@ function isBare(target: EventTarget | null): boolean {
 
 type Pan = Readonly<{ pointer: number; x: number; y: number; view: PaperView; moved: boolean }>
 
+type Wheel = boolean | 'zoom'
+
 type Looking = Readonly<{
   shown: PaperView
   sheet: PaperSheet
   lens: Lens
   zoomLimits: ZoomLimits
-  wheel: boolean
+  wheel: Wheel
   hand: (next: PaperView) => void
 }>
 
@@ -135,7 +137,7 @@ function useSeen(root: React.RefObject<HTMLDivElement | null>): {
 
 function wheeled(event: WheelEvent, element: Element, now: Looking): PaperView {
   const [dx, dy] = wheelPixels(event, now.lens.height)
-  if (!event.ctrlKey && !event.metaKey)
+  if (now.wheel !== 'zoom' && !event.ctrlKey && !event.metaKey)
     return panBy(now.shown, { x: -dx, y: -dy }, now.sheet, now.lens, now.zoomLimits)
   const box = element.getBoundingClientRect()
   return zoomAround(
@@ -155,8 +157,8 @@ function useWheel(root: React.RefObject<HTMLDivElement | null>, looking: Looking
     const element = root.current
     if (element === null) return undefined
     const onWheel = (event: WheelEvent): void => {
-      if (!latest.current.wheel) return
-      const zooming = event.ctrlKey || event.metaKey
+      if (latest.current.wheel === false) return
+      const zooming = latest.current.wheel === 'zoom' || event.ctrlKey || event.metaKey
       if (!zooming && !isBare(event.target)) return
       const now = latest.current
       const next = wheeled(event, element, now)
@@ -247,7 +249,7 @@ export function PaperSurface({
   readonly onDropAt?: (event: React.DragEvent<HTMLDivElement>, at: PaperPoint) => void
   readonly label: string
   readonly roleDescription?: string
-  readonly wheel?: boolean
+  readonly wheel?: Wheel
   readonly className?: string
   readonly children?: React.ReactNode
 }): React.JSX.Element {

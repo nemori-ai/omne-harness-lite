@@ -321,6 +321,8 @@
   position: relative;
 }
 .omne-prose .omne-diagram-stage {
+  min-width: 100%;
+  max-width: 100%;
   min-height: calc(var(--spacing) * 28);
   max-height: min(70vh, calc(var(--spacing) * 160));
 }
@@ -330,8 +332,16 @@
   background: transparent;
   cursor: grab;
 }
-.omne-prose .omne-diagram:not([data-fill='true']) .omne-diagram-paper {
-  touch-action: pan-y;
+.omne-prose .omne-diagram-paper .omne-paper-lens {
+  transition: transform var(--omne-motion-feedback) var(--omne-motion-ease);
+}
+.omne-prose .omne-diagram-paper[data-gesture='pan'] .omne-paper-lens {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .omne-prose .omne-diagram-paper .omne-paper-lens {
+    transition: none;
+  }
 }
 .omne-prose .omne-diagram-paper .omne-paper-sheet {
   background: transparent;
@@ -360,6 +370,7 @@
 }
 .omne-prose .omne-diagram[data-fill='true'] > .omne-diagram-stage {
   flex: 1 1 0;
+  width: 100%;
   max-height: none;
 }
 .omne-prose .omne-diagram-note {
