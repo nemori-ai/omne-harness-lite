@@ -75,9 +75,13 @@ const loopsSaid = (data: Readonly<Record<string, string | null>>) => ({
 })
 
 export type Staff = ReturnType<typeof staffDouble>
+// The outcome of a spawn whose first run answered as BACK_INSTRUCTIONS asks, as Agents dispatch reads it back.
+const READY = JSON.stringify({ state: 'reported', report: 'ready' })
 
 /** The tools Agents and Loops as the test holds them: what each call asked, in order, and what each answers. */
-export function staffDouble(given: Readonly<{ spawns?: boolean; selects?: string }> = {}) {
+export function staffDouble(
+  given: Readonly<{ spawns?: boolean; selects?: string; spawned?: Promise<unknown> }> = {},
+) {
   const log: Tree[] = []
   const gates = {
     select: Promise.resolve() as Promise<unknown>,
@@ -96,7 +100,11 @@ export function staffDouble(given: Readonly<{ spawns?: boolean; selects?: string
             content: [],
             refused: { kind: 'invalid', field: 'request.mode', reason: 'no-spawn-now' } as never,
           }
-        return { content: answer('dispatched'), background: true, hold: new Promise(() => {}) }
+        return {
+          content: answer(given.spawned === undefined ? 'dispatched' : READY),
+          background: true,
+          hold: given.spawned ?? new Promise(() => {}),
+        }
       case 'use':
       case 'clear': {
         const params = args['params'] as Tree

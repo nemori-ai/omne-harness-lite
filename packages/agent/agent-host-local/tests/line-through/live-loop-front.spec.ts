@@ -27,6 +27,17 @@ afterEach(async () => {
 const back = (front: Front) => front.staff.sessions[0] ?? 'no session'
 const ended = (front: Front) => front.w.until(() => front.w.endedRuns().length === 1, 30_000)
 const outcomes = (front: Front) => front.w.endedRuns().map(run => run.outcome)
+// The outcomes of background calls the front's takes were fed, by how each call ended.
+const outcomesTaken = (front: Front) =>
+  front.landed.flatMap(entry =>
+    entry.kind === 'fed' && entry.answer.kind === 'inline'
+      ? (
+          (entry.answer.value as { inputs?: { background?: { ended: string } }[] }).inputs ?? []
+        ).flatMap(input =>
+          input.background === undefined ? [] : [{ ended: input.background.ended }],
+        )
+      : [],
+  )
 const fromBack = (front: Front, text: string) => ({
   from: back(front),
   agent: 'coding',
@@ -134,6 +145,26 @@ describe('the official loop live, the front of a call (C205)', () => {
     expect(staff.params('message')).toEqual(
       ['d1', 'd2', 'd3'].map(id => ({ to: back(front), text: id, id: `live-${id}` })),
     )
+  })
+
+  it('the spawn ending with its first run answered ready is taken by the front, said into no call and spawns no other', async () => {
+    const spawned = Promise.withResolvers<void>()
+    const front = await openFront(worlds, 'back-ready', {
+      staff: staffDouble({ spawned: spawned.promise }),
+    })
+    await pickedUp(front)
+    spawned.resolve()
+    await settle()
+    await front.double.frames(0, [delegation(1, 'd1')])
+    await front.w.until(() => outcomesTaken(front).length === 1, 30_000)
+    await front.w.until(() => front.staff.of('message').length === 1, 30_000)
+    front.double.close(0)
+    await ended(front)
+    expect(outcomesTaken(front)).toEqual([{ ended: 'completed' }])
+    expect(saysAsked(front.landed)).toEqual([])
+    expect(front.staff.of('dispatch')).toHaveLength(1)
+    expect(front.staff.params('message')).toEqual([{ to: back(front), text: 'd1', id: 'live-d1' }])
+    expect(outcomes(front)).toEqual(['completed'])
   })
 
   it('BackKept and SelectionSettles: hanging up withdraws nothing; it selects the loop before back once and ends', async () => {

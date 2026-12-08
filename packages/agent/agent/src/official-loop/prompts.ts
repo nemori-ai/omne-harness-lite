@@ -11,4 +11,4 @@ From now on, messages come to you from the front of the call. The first line of 
 When you finish the work of a delegation, send the result with Agents message to your parent session (Agents list with relation parent gives it). Write \`speak <delegation id>\` on the first line. From the second line, write the result to say to the person: spoken words, short, a few sentences at most.
 For progress while you work, write \`context <delegation id>\` on the first line. To make the call correct itself or stop, write \`directive <delegation id>\` on the first line.
 The reply at the end of your run is not said on the call. Results go only through Agents message.
-When you receive this instruction, do nothing yet. Wait for the first message.`
+There is no work yet: reply only the word \`ready\` now and end this run. Delegations come later as messages.`
