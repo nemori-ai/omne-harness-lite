@@ -3,11 +3,23 @@ import { TOOL_PROGRAM_OWNER } from './program-source.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createToolRuntimeFacade, type ToolDependencies } from '@omne-harness/tool'
+import { encodeToolInvocationRef } from '@omne-harness/tool-contract'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import { ToolRuntimeService } from '@omne-harness/tool-cordis-contract/cordis'
+import { invocationSourceIdentities } from './source-identities.ts'
 import type { DeliveryPosition } from './result-delivery.ts'
 import type { CrossingLocal, LocalToolRuntimeInput } from './runtime-composition.ts'
 import type { ToolEnvironmentValue } from './author-environment.ts'
+
+const foretoldReference: CrossingLocal['referenceOf'] = (tenant, consumer) => {
+  try {
+    const { call, admission } = invocationSourceIdentities(tenant, consumer)
+    const reference = encodeToolInvocationRef({ tenant, call, admission })
+    return 'ok' in reference ? reference.ok : undefined
+  } catch {
+    return undefined
+  }
+}
 
 export function publishRuntimeFacade(
   ctx: Context,
@@ -17,7 +29,12 @@ export function publishRuntimeFacade(
 ): void {
   const runtime = createToolRuntimeFacade(dependencies, input.configuration)
   let registered: CrossingLocal['receiverOf'] = () => undefined
-  const between = input.crossing?.({ tools: runtime, receiverOf: owner => registered(owner) }) ?? {}
+  const between =
+    input.crossing?.({
+      tools: runtime,
+      receiverOf: owner => registered(owner),
+      referenceOf: foretoldReference,
+    }) ?? {}
   class Runtime extends ToolRuntimeService<unknown, ToolMessageContentBlock> {
     invoke = between.tools?.invoke ?? runtime.invoke
     inspect = runtime.inspect

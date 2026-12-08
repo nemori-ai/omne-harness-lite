@@ -12,7 +12,10 @@ import {
   answerModelResults,
   crossingModelCalls,
   crossingModelReceiver,
+  modelProbing,
 } from '../src/model-crossing.ts'
+import { UNNAMED_CALL } from '../src/call-location.ts'
+import { encodeModelInvocationRef } from '@omne-harness/model-contract'
 
 const TENANT_TEXT =
   '{"organization":"org_1agv4vfym4e07zx6k6nt7md0nr","account":"acc_znvan1y6t8hz4rr91pmkan1cx4"}'
@@ -211,5 +214,70 @@ describe('a model result its own process cannot save', () => {
     expect(MALFORMED_MODEL_RESULT).toBe(
       'a model result that crosses names who sends it, a tenant, a session, and a delivery with its consumer',
     )
+  })
+})
+
+describe('how another slot is asked whether it admitted a model call', () => {
+  const asked = (op: string, input: Record<string, unknown>) => ({
+    op,
+    tenant: TENANT,
+    session: 'ses_1',
+    input,
+  })
+  const minted = encodeModelInvocationRef({
+    tenant: TENANT,
+    call: 'mcall_1' as never,
+    admission: 'mop_1' as never,
+  })
+  if (!('ok' in minted)) throw new Error('reference')
+  const MINTED = minted.ok
+
+  it('asks after an admission by the reference its call and operation make, and names the call', () => {
+    const admitting = asked('admit', { call: 'mcall_1', operation: 'mop_1', request: {} })
+    expect(modelProbing.probe(admitting)).toMatchObject({
+      op: 'contact',
+      input: { reference: MINTED },
+    })
+    expect(modelProbing.callOf?.(admitting)).toBe('mcall_1')
+  })
+
+  it('asks after a look or a question by the reference it carries, and names the call that reference is of', () => {
+    for (const op of ['inspect', 'contact']) {
+      const about = asked(op, { reference: MINTED })
+      expect(modelProbing.probe(about)).toMatchObject({
+        op: 'contact',
+        input: { reference: MINTED },
+      })
+      expect(modelProbing.callOf?.(about)).toBe('mcall_1')
+    }
+    expect(modelProbing.callOf?.(asked('inspect', { reference: 'no reference' }))).toBeUndefined()
+  })
+
+  it('asks nobody for a cancel or the records of dispatches, which name only the call', () => {
+    for (const op of ['cancel', 'dispatches']) {
+      const about = asked(op, { call: 'mcall_1', operation: 'mop_c' })
+      expect(modelProbing.probe(about)).toBeUndefined()
+      expect(modelProbing.callOf?.(about)).toBe('mcall_1')
+    }
+  })
+
+  it.each([
+    [
+      'an admission whose call and operation make no reference',
+      asked('admit', { call: 'x y', operation: 7 }),
+    ],
+    ['a look whose reference is no text', asked('inspect', { reference: 7 })],
+  ])('cannot ask after %s', (_, about) => {
+    expect(() => modelProbing.probe(about)).toThrow(new Error(UNNAMED_CALL))
+  })
+
+  it('reads the answer: admitted unless the slot says it never admitted the call; untold for a failure', () => {
+    const took = modelProbing.probe(asked('contact', { reference: MINTED }))?.took
+    expect(
+      ['holding', 'settled', 'lost', 'unknown', 'not-accepted'].map(kind =>
+        took?.(succeed({ kind })),
+      ),
+    ).toEqual([true, true, true, true, false])
+    expect(took?.(fail({ kind: 'unavailable' }))).toBeUndefined()
   })
 })

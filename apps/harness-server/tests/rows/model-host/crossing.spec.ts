@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { ModelCrossingLocal } from '@omne-harness/model-host-local/cordis'
+import { encodeModelInvocationRef, resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { sessionDomainOf } from '@omne-harness/sql-contract'
 import type { AskAnswer, UnitPeers } from '@omne-harness/sqlite-provider'
@@ -16,8 +17,15 @@ const SESSION = 'ses_1'
 const UNIT = sessionDomainOf(TENANT_TEXT, SESSION)
 const MAIN = { owner: '@omne-harness/agent', work: 'exe_1/step-3', position: 'I3', purpose: 'main' }
 const LOOP = { owner: '@omne-harness/agent', work: 'exe_1', position: 'a1', purpose: 'action' }
-const ADMIT = { call: 'call-1', operation: 'op-1', request: { model: 'm' }, consumer: MAIN }
-const KEY = { kind: 'result', call: 'call-1', result: 'r1' }
+const ADMIT = { call: 'mcall_1', operation: 'mop_1', request: { model: 'm' }, consumer: MAIN }
+const KEY = { kind: 'result', call: 'mcall_1', result: 'r1' }
+const minted = encodeModelInvocationRef({
+  tenant: TENANT,
+  call: ADMIT.call as never,
+  admission: ADMIT.operation as never,
+})
+if (!('ok' in minted)) throw new Error('reference')
+const REFERENCE = minted.ok
 const deliveryTo = (consumer: unknown) => ({ kind: 'result', key: KEY, consumer, parts: [] })
 
 type Fault = 'none' | 'reply-lost' | 'twice'
@@ -28,7 +36,7 @@ function daemon(holderOfSession: { owner: string; live: boolean } | null) {
   const answers = new Map<string, Map<string, Answerer>>()
   const sent: unknown[] = []
   const units: unknown[] = []
-  const state = { fault: 'none' as Fault, holder: holderOfSession }
+  const state = { fault: 'none' as Fault, holder: holderOfSession, before: [] as string[] }
   const peersOf = (self: string): UnitPeers => ({
     self,
     answer(topic, by) {
@@ -54,7 +62,10 @@ function daemon(holderOfSession: { owner: string; live: boolean } | null) {
       units.push(unit)
       return Promise.resolve(unit.transactionDomain === UNIT ? state.holder : null)
     },
-    heldBefore: () => Promise.resolve([]),
+    heldBefore: unit =>
+      Promise.resolve(
+        unit.transactionDomain === UNIT ? state.before.filter(name => name !== self) : [],
+      ),
   })
   return {
     peersOf,
@@ -80,6 +91,10 @@ function processOf(
   const saved: unknown[] = []
   const seenPrincipals: unknown[] = []
   const read: unknown[] = []
+  const takenBy = (input: { tenant: typeof TENANT; reference: string }): boolean => {
+    const named = resolveModelInvocationRef(input.reference, input.tenant)
+    return 'ok' in named && known.has(named.ok.call)
+  }
   const calls = {
     admit: (input: { principal: unknown; call: string }) => {
       seenPrincipals.push(input.principal)
@@ -88,9 +103,10 @@ function processOf(
       known.add(input.call)
       return Promise.resolve(succeed({ call: input.call, recalled }))
     },
-    inspect: (input: { call: string }) =>
-      Promise.resolve(succeed({ kind: known.has(input.call) ? 'running' : 'absent' })),
-    contact: () => Promise.resolve(succeed({ kind: 'holding' })),
+    inspect: (input: { tenant: typeof TENANT; reference: string }) =>
+      Promise.resolve(succeed({ kind: takenBy(input) ? 'running' : 'absent' })),
+    contact: (input: { tenant: typeof TENANT; reference: string }) =>
+      Promise.resolve(succeed({ kind: takenBy(input) ? 'holding' : 'not-accepted' })),
     dispatches: () => Promise.resolve(succeed({ entries: [] })),
     cancel: () => Promise.resolve(succeed({ kind: 'cancelled' })),
   }
@@ -123,7 +139,7 @@ function processOf(
 }
 
 const WORK = { principal: { issuedBy: 'the Session', work: SESSION }, tenant: TENANT }
-const CALL = { principal: { issuedBy: 'the model host of two', call: 'call-1' }, tenant: TENANT }
+const CALL = { principal: { issuedBy: 'the model host of two', call: 'mcall_1' }, tenant: TENANT }
 const RECEIPT = succeed({ key: KEY, evidence: { owner: 'worker-1' } })
 const NOT_HERE = fail({ kind: 'unavailable', dependency: 'journal' })
 
@@ -168,20 +184,20 @@ describe('what the model-host row puts between its runtime and the other process
     const one = processOf('worker-1', world, true)
     processOf('worker-2', world, false)
     expect(await one.between.calls!.admit({ ...WORK, ...ADMIT } as never)).toEqual(
-      succeed({ call: 'call-1', recalled: false }),
+      succeed({ call: 'mcall_1', recalled: false }),
     )
-    expect([one.admitted, world.sent]).toEqual([['call-1'], []])
+    expect([one.admitted, world.sent]).toEqual([['mcall_1'], []])
   })
 
   it('admits a call placed on another process there, under a principal that process issued for the session, once it knows who holds the session', async () => {
     const { world, one, two, admit } = crossed()
-    expect(await admit()).toEqual(succeed({ call: 'call-1', recalled: false }))
-    expect([one.admitted, two.admitted]).toEqual([[], ['call-1']])
+    expect(await admit()).toEqual(succeed({ call: 'mcall_1', recalled: false }))
+    expect([one.admitted, two.admitted]).toEqual([[], ['mcall_1']])
     expect(two.seenPrincipals).toEqual([{ issuedBy: 'worker-2', work: SESSION }])
     expect(world.units).toEqual([
       { scope: { kind: 'tenant', tenant: TENANT_TEXT }, transactionDomain: UNIT },
     ])
-    expect(await one.between.calls!.inspect({ ...WORK, call: 'call-1' } as never)).toEqual(
+    expect(await one.between.calls!.inspect({ ...WORK, reference: REFERENCE } as never)).toEqual(
       succeed({ kind: 'running' }),
     )
   })
@@ -267,17 +283,17 @@ describe('a model call and its result when the way between two processes fails',
         diagnostic: 'storage_service_gone',
       }),
     )
-    expect(await admit()).toEqual(succeed({ call: 'call-1', recalled: true }))
+    expect(await admit()).toEqual(succeed({ call: 'mcall_1', recalled: true }))
     const [first, second] = world.sent.map(each => (each as unknown[])[3])
     expect(first).toBe(second)
-    expect(two.admitted).toEqual(['call-1'])
+    expect(two.admitted).toEqual(['mcall_1'])
   })
 
   it('an admission the other process received twice admitted once', async () => {
     const { world, two, admit } = crossed()
     world.state.fault = 'twice'
-    expect(await admit()).toEqual(succeed({ call: 'call-1', recalled: true }))
-    expect(two.admitted).toEqual(['call-1'])
+    expect(await admit()).toEqual(succeed({ call: 'mcall_1', recalled: true }))
+    expect(two.admitted).toEqual(['mcall_1'])
   })
 
   it('a result whose receipt was lost is unavailable to the host; pushed again it is saved once', async () => {
@@ -306,8 +322,79 @@ describe('a model call and its result when the way between two processes fails',
       early = await deliver()
       return answer
     }
-    expect(await admit()).toEqual(succeed({ call: 'call-1', recalled: false }))
+    expect(await admit()).toEqual(succeed({ call: 'mcall_1', recalled: false }))
     expect(early).toEqual(RECEIPT)
     expect(one.saved).toEqual([KEY])
+  })
+})
+
+describe('a model call of a session that another process held before this one', () => {
+  /** Process two holds the session now; process one held it before, and its slot may have admitted calls then. */
+  function moved() {
+    const world = daemon({ owner: 'worker-2', live: true })
+    const one = processOf('worker-1', world, false)
+    const two = processOf('worker-2', world, true)
+    world.state.before = ['worker-1', 'worker-2']
+    const earlier = () => one.local.calls.admit({ ...WORK, ...ADMIT } as never)
+    const admit = () => two.between.calls!.admit({ ...WORK, ...ADMIT } as never)
+    const opsSent = () =>
+      world.sent.map(each => (JSON.parse((each as string[])[3]!) as { op: string }).op)
+    return { world, one, two, earlier, admit, opsSent }
+  }
+
+  it('is not admitted again here when the slot of that process admitted it: it is asked there by the reference its call and operation make', async () => {
+    const { world, one, two, earlier, admit, opsSent } = moved()
+    await earlier()
+    expect(await admit()).toEqual(succeed({ call: ADMIT.call, recalled: true }))
+    expect([one.admitted, two.admitted]).toEqual([[ADMIT.call], []])
+    expect(opsSent()).toEqual(['contact', 'admit'])
+    const probe = JSON.parse((world.sent[0] as string[])[3]!) as { input: unknown }
+    expect(probe.input).toEqual({ reference: REFERENCE })
+  })
+
+  it('is looked at and cancelled where it was admitted: the cancel names only the call, and goes where the reference was found', async () => {
+    const { two, earlier, opsSent } = moved()
+    await earlier()
+    const calls = two.between.calls!
+    expect(await calls.cancel({ ...WORK, call: ADMIT.call, operation: 'mop_c' } as never)).toEqual(
+      succeed({ kind: 'cancelled' }),
+    )
+    expect(opsSent()).toEqual([])
+    expect(await calls.inspect({ ...WORK, reference: REFERENCE } as never)).toEqual(
+      succeed({ kind: 'running' }),
+    )
+    await calls.cancel({ ...WORK, call: ADMIT.call, operation: 'mop_c' } as never)
+    expect(opsSent()).toEqual(['contact', 'inspect', 'cancel'])
+  })
+
+  it('is admitted here when the slot of that process says it never admitted it', async () => {
+    const { one, two, admit, opsSent } = moved()
+    expect(await admit()).toEqual(succeed({ call: ADMIT.call, recalled: false }))
+    expect([one.admitted, two.admitted]).toEqual([[], [ADMIT.call]])
+    expect(opsSent()).toEqual(['contact'])
+  })
+
+  it('is admitted nowhere while that process cannot be asked: unavailable, and admitted once when it can', async () => {
+    const { world, one, two, earlier, admit } = moved()
+    await earlier()
+    world.state.fault = 'reply-lost'
+    expect(await admit()).toEqual(
+      fail({
+        kind: 'unavailable',
+        dependency: 'model-call-crossing',
+        diagnostic: 'storage_service_gone',
+      }),
+    )
+    expect(await admit()).toEqual(succeed({ call: ADMIT.call, recalled: true }))
+    expect([one.admitted, two.admitted]).toEqual([[ADMIT.call], []])
+  })
+
+  it('leaves the records of dispatches with the slot of this process', async () => {
+    const { two, earlier, opsSent } = moved()
+    await earlier()
+    expect(await two.between.calls!.dispatches({ ...WORK, call: ADMIT.call } as never)).toEqual(
+      succeed({ entries: [] }),
+    )
+    expect(opsSent()).toEqual([])
   })
 })

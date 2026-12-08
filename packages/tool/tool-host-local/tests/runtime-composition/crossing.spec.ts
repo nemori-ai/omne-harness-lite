@@ -59,6 +59,29 @@ it('hands the assembly its own runtime once, and publishes what the assembly put
   }
 })
 
+it('gives the assembly the reference a hand-over will get, worked out from its tenant and consumer before anything is handed over', async () => {
+  const handed: Local[] = []
+  const made = await world(local => (handed.push(local), {}))
+  try {
+    const invocation = made.invocation('foretold')
+    const { tenant, request } = invocation as unknown as {
+      tenant: Parameters<Local['referenceOf']>[0]
+      request: { consumer: Parameters<Local['referenceOf']>[1] }
+    }
+    const foretold = handed[0]!.referenceOf(tenant, request.consumer)
+    expect(typeof foretold).toBe('string')
+    expect(unbox(await made.api.queries.contact(made.query(foretold as never))).kind).toBe(
+      'not-accepted',
+    )
+    expect(accepted(await made.api.invoke(invocation))).toBe(foretold)
+    const other = { ...request.consumer, position: `${request.consumer.position}-other` }
+    expect(handed[0]!.referenceOf(tenant, other)).not.toBe(foretold)
+    expect(handed[0]!.referenceOf(tenant, { owner: 7n } as never)).toBeUndefined()
+  } finally {
+    await made.close()
+  }
+})
+
 it('asks the assembly which receiver a delivery goes to, with its consumer and the one registered here', async () => {
   const asked: unknown[] = []
   const through: string[] = []

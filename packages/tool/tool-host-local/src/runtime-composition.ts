@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { RecoveryAccess } from '@omne-harness/execution-environment-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
-import { tenantCodec } from '@omne-harness/legal-identity'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   canonicalDigest,
   isTenantShape,
@@ -87,6 +87,7 @@ type Receiver = ToolResultReceiver<unknown, ToolMessageContentBlock>
 export type CrossingLocal = Readonly<{
   tools: Runtime
   receiverOf(owner: ConsumerRef['owner']): Receiver | undefined
+  referenceOf(tenant: TenantId, consumer: ConsumerRef): string | undefined
 }>
 
 export type CrossingBetween = Readonly<{

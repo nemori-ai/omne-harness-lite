@@ -5,9 +5,15 @@ import {
   TOOL_CALL_TOPIC,
   answerToolCalls,
   crossingTools,
+  toolProbing,
   type CallerPorts,
 } from '../../call-crossing.ts'
-import { sessionHolderOf, tenantOfText as tenantOf } from '../../port-crossing.ts'
+import { locating } from '../../call-location.ts'
+import {
+  sessionHeldBefore,
+  sessionHolderOf,
+  tenantOfText as tenantOf,
+} from '../../port-crossing.ts'
 import { TOOL_RESULT_TOPIC, answerToolResults, crossingReceiver } from '../../result-crossing.ts'
 
 export type ToolCrossingDeps = Readonly<{
@@ -35,8 +41,16 @@ export function toolCrossing(deps: ToolCrossingDeps): (local: CrossingLocal) => 
         answerToolResults({ self, tenantOf, holderOf, principalFor }, local.receiverOf),
       ),
     ]
+    const located = locating({
+      self,
+      topic: TOOL_CALL_TOPIC,
+      heldBefore: sessionHeldBefore(peers),
+      ask,
+      ...toolProbing(local.referenceOf),
+      placed: where,
+    })
     return {
-      tools: crossingTools({ self, sessionOf, where, ask }, local.tools),
+      tools: crossingTools({ self, sessionOf, where: located, ask }, local.tools),
       receiver: (_consumer, registered) =>
         registered === undefined
           ? undefined

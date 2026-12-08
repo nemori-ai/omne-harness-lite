@@ -11,8 +11,15 @@ import {
   answerModelResults,
   crossingModelCalls,
   crossingModelReceiver,
+  modelProbing,
 } from '../../model-crossing.ts'
-import { sessionHolderOf, tenantOfText, type CallerPorts } from '../../port-crossing.ts'
+import { locating } from '../../call-location.ts'
+import {
+  sessionHeldBefore,
+  sessionHolderOf,
+  tenantOfText,
+  type CallerPorts,
+} from '../../port-crossing.ts'
 import type { Pushed } from '../../result-crossing.ts'
 
 type Indexed = (tenant: string, execution: string) => Promise<string | null | undefined>
@@ -58,8 +65,16 @@ export function modelCrossing(
       ),
     ]
     const sender = { self, sessionOf: sessionOfConsumer(deps.sessionOfExecution), holderOf, ask }
+    const located = locating({
+      self,
+      topic: MODEL_CALL_TOPIC,
+      heldBefore: sessionHeldBefore(peers),
+      ask,
+      ...modelProbing,
+      placed: where,
+    })
     return {
-      calls: crossingModelCalls({ self, sessionOf, where, ask }, local.calls),
+      calls: crossingModelCalls({ self, sessionOf, where: located, ask }, local.calls),
       receiver: (_consumer, registered) =>
         registered === null ? null : crossingModelReceiver(sender, registered),
       close: () => {

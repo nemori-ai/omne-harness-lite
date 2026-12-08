@@ -13,13 +13,21 @@ export const tenantOfText = (text: string): TenantId | undefined => {
   return parsed.ok ? parsed.value : undefined
 }
 
+const unitOf = (tenant: string, session: string) =>
+  ({
+    scope: { kind: 'tenant', tenant },
+    transactionDomain: sessionDomainOf(tenant, session),
+  }) as const
+
 export const sessionHolderOf =
   (peers: Pick<UnitPeers, 'holderOf'>): HolderOf =>
   (tenant, session) =>
-    peers.holderOf({
-      scope: { kind: 'tenant', tenant },
-      transactionDomain: sessionDomainOf(tenant, session),
-    })
+    peers.holderOf(unitOf(tenant, session))
+
+export const sessionHeldBefore =
+  (peers: Pick<UnitPeers, 'heldBefore'>) =>
+  (tenant: string, session: string): Promise<readonly string[] | undefined> =>
+    peers.heldBefore(unitOf(tenant, session))
 
 export type CalleePorts = Readonly<{
   tenantOf(text: string): TenantId | undefined
@@ -30,9 +38,10 @@ export type CalleePorts = Readonly<{
 export type CallerPorts = Readonly<{
   self: string
   sessionOf(principal: unknown): string | undefined
+  /** The process of the slot of a call: nothing for this one, and `unknown` when it cannot be told. */
   where(
     asked: Readonly<{ op: string; tenant: TenantId; session: string; input: Fields }>,
-  ): Promise<string | undefined>
+  ): Promise<string | undefined | Readonly<{ unknown: string }>>
   ask(owner: string, topic: string, asking: unknown): Promise<AskAnswer>
 }>
 
@@ -106,6 +115,7 @@ export function crossingCalls<Op extends string>(
     const session = ports.sessionOf(principal)
     if (session === undefined) return undefined
     const owner = await ports.where({ op, tenant, session, input })
+    if (typeof owner === 'object') return lost(owner.unknown)
     if (owner === undefined || owner === ports.self) return undefined
     const said = tenantCodec.encode(tenant)
     if (!said.ok) return lost('the tenant has no text')

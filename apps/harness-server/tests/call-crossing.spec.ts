@@ -10,7 +10,9 @@ import {
   type CalleePorts,
   type CallerPorts,
   type CrossedTools,
+  toolProbing,
 } from '../src/call-crossing.ts'
+import { UNNAMED_CALL } from '../src/call-location.ts'
 
 const TENANT_TEXT =
   '{"organization":"org_1agv4vfym4e07zx6k6nt7md0nr","account":"acc_znvan1y6t8hz4rr91pmkan1cx4"}'
@@ -353,6 +355,34 @@ describe('what the session process makes of an answer it did not get', () => {
     },
   )
 
+  it('where the call is cannot be told: nothing is asked and nothing runs here, and each operation answers as for an answer it did not get', async () => {
+    const here = scripted()
+    let asked = 0
+    const tools = crossingTools(
+      {
+        self: 'worker-1',
+        sessionOf,
+        where: () => Promise.resolve({ unknown: 'worker-2 could not be reached' }),
+        ask: () => {
+          asked += 1
+          return Promise.resolve({ kind: 'failed', diagnostic: 'not asked' })
+        },
+      },
+      here.tools,
+    )
+    expect(await tools.invoke({ ...HERE, request: REQUEST } as never)).toEqual({
+      kind: 'association-unknown',
+    })
+    expect(await tools.queries.contact({ ...HERE, reference: REFERENCE } as never)).toEqual(
+      fail({
+        kind: 'unavailable',
+        dependency: 'tool-call-crossing',
+        diagnostic: 'worker-2 could not be reached',
+      }),
+    )
+    expect([asked, here.seen]).toEqual([0, []])
+  })
+
   it('is denied when the slot process says the one that asks does not hold the session', async () => {
     const tools = asking({ kind: 'answered', answer: { kind: 'refused', why: 'not-holder' } })
     const denied = { kind: 'denied', action: 'tool-call-crossing' }
@@ -394,5 +424,87 @@ describe('what the session process makes of an answer it did not get', () => {
       }),
     )
     expect(asked).toBe(0)
+  })
+})
+
+describe('how another slot is asked whether it took a tool call', () => {
+  const CONSUMER = { owner: '@omne-harness/agent', work: 'exe_1', position: 'a1' }
+  const foretold: unknown[] = []
+  const probing = toolProbing((tenant, consumer) => {
+    foretold.push([tenant, consumer])
+    return (consumer as { position?: string }).position === 'a1' ? 'ref-foretold' : undefined
+  })
+  const asked = (op: string, input: Record<string, unknown>) => ({
+    op,
+    tenant: TENANT,
+    session: 'ses_1',
+    input,
+  })
+
+  it('asks after a hand-over by the reference the host foretells from its tenant and consumer, and names the call by it', () => {
+    const handing = asked('invoke', { request: { consumer: CONSUMER, tool: 'Files' } })
+    expect(probing.probe(handing)).toMatchObject({
+      op: 'contact',
+      input: { reference: 'ref-foretold' },
+    })
+    expect(probing.callOf?.(handing)).toBe('ref-foretold')
+    expect(foretold.at(-1)).toEqual([TENANT, CONSUMER])
+  })
+
+  it('asks after a question or a control by the reference it carries, and names the call by it', () => {
+    for (const op of ['contact', 'control']) {
+      const about = asked(op, { reference: REFERENCE, intent: 'cancel' })
+      expect(probing.probe(about)).toMatchObject({
+        op: 'contact',
+        input: { reference: REFERENCE },
+      })
+      expect(probing.callOf?.(about)).toBe(REFERENCE)
+    }
+  })
+
+  it.each([
+    ['a hand-over with no request', asked('invoke', {})],
+    [
+      'a hand-over the host foretells no reference for',
+      asked('invoke', { request: { consumer: {} } }),
+    ],
+    ['a question whose reference is no text', asked('contact', { reference: 7 })],
+  ])('cannot ask after %s, and names no call', (_, about) => {
+    expect(() => probing.probe(about)).toThrow(new Error(UNNAMED_CALL))
+    expect(probing.callOf?.(about)).toBeUndefined()
+    expect(UNNAMED_CALL).toBe('the reference of the call cannot be worked out')
+  })
+
+  it('asks after an operation reference with the same question, as it came, and names no call', () => {
+    const about = asked('queryOperation', { operation: 'op-ref' })
+    expect(probing.probe(about)).toMatchObject({
+      op: 'queryOperation',
+      input: { operation: 'op-ref' },
+    })
+    expect(probing.callOf?.(about)).toBeUndefined()
+  })
+
+  it('reads the answers: taken unless the slot says it never took the call, or never committed the operation; untold for a failure or no outcome', () => {
+    const contact = probing.probe(asked('contact', { reference: REFERENCE }))?.took
+    const operation = probing.probe(asked('queryOperation', { operation: 'op-ref' }))?.took
+    const kinds = (took: typeof contact, ...kinds: string[]) =>
+      kinds.map(kind => took?.(succeed({ kind })))
+    expect(
+      kinds(contact, 'holding', 'settled', 'unknown', 'not-accepted', 'not-committed'),
+    ).toEqual([true, true, true, false, true])
+    expect(kinds(operation, 'committed', 'rolled-back', 'unknown', 'not-committed')).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ])
+    for (const untold of [
+      fail({ kind: 'unavailable' }),
+      'holding',
+      null,
+      { ok: 'holding' },
+      { ok: { kind: 7 } },
+    ])
+      expect([contact?.(untold), operation?.(untold)]).toEqual([undefined, undefined])
   })
 })
