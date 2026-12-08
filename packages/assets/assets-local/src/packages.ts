@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { existsSync, type Dirent } from 'node:fs'
-import { mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   capabilityId,
@@ -25,7 +26,9 @@ import type { DurableFiles } from '@omne-harness/sql-contract'
 import { digest } from './encoding.ts'
 import type { AssetsMutationResult, AssetsPublishAndHold } from './types.ts'
 
-export type PackageStep = 'staged' | 'swapped'
+export type PackageStep = 'staged' | 'swapped' | 'placed' | 'set-aside' | 'pins-read'
+
+export type RecoveryScope = 'own' | 'whole'
 
 export type PackagePublishResult =
   | Readonly<{ kind: 'published'; version: string; changed: boolean }>
@@ -57,7 +60,7 @@ export interface PublishedPackages {
   /** The judgment `publish` makes of this directory, short of staging it; it writes nothing (AS-38). */
   check(input: { capability: CapabilityId; from: PackageReader }): Promise<PackageCheckResult>
   reader(input: { assetRef: string; version: string }): PackageReader
-  recover(): Promise<PackageRecovery>
+  recover(scope?: RecoveryScope): Promise<PackageRecovery>
 }
 
 export type PackageLocation =
@@ -98,6 +101,10 @@ export function publishedAssetRef(capability: CapabilityId): string {
 const CATEGORY_FILE = '.category'
 
 const STAGING = '.staging'
+const TRASH = '.trash'
+const PIN = 'pin'
+const ORIGIN = 'origin'
+const SET_ASIDE = 'files'
 const SOURCE = 'published-package'
 
 const rejected = (rejection: PackageRejection): PackagePublishResult => ({
@@ -151,17 +158,22 @@ type Prepared = Readonly<{
   manifest: PackageManifest
   version: string
   body: JsonValue
+  place: string
   final: string
 }>
 
 type Shared = Readonly<{
   root: string | undefined
+  area: string
   holdingScope: string
   categories: CategoryContracts
   records: PackageRecords
 }>
 
+type AfterStep = ((step: PackageStep) => void | Promise<void>) | undefined
+
 type PackageDisk = Readonly<{
+  pin(staging: string, place: string): Promise<void>
   stage(
     staging: string,
     manifest: PackageManifest,
@@ -197,9 +209,8 @@ async function judgedPackage(
   return 'ok' in judged ? succeed({ ...judged.ok, root, layout }) : judged
 }
 
-function finalOf(root: string, layout: PackageLayout, name: string, version: string): string {
-  return join(root, layout.namespace, name, versionDirectoryName(version))
-}
+const placeIn = (layout: PackageLayout, name: string, version: string): string =>
+  join(layout.namespace, name, versionDirectoryName(version))
 
 function recordRejected(reason: string): PackagePublishResult {
   return reason === 'revision_conflict' || reason === 'version_conflict'
@@ -207,20 +218,87 @@ function recordRejected(reason: string): PackagePublishResult {
     : rejected({ kind: 'record-rejected', reason })
 }
 
-async function discardStagings(root: string): Promise<number> {
-  let names: string[]
+async function namesIn(dir: string): Promise<string[]> {
   try {
-    names = await readdir(join(root, STAGING))
+    return await readdir(dir)
   } catch (error) {
-    if (errorCode(error) === 'ENOENT') return 0
+    if (errorCode(error) === 'ENOENT' || errorCode(error) === 'ENOTDIR') return []
     throw error
   }
-  for (const name of names) await rm(join(root, STAGING, name), { recursive: true, force: true })
+}
+
+async function textOf(file: string): Promise<string | undefined> {
+  try {
+    return await readFile(file, 'utf8')
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT' || errorCode(error) === 'ENOTDIR') return undefined
+    throw error
+  }
+}
+
+async function discardStagings(area: string): Promise<number> {
+  const names = await namesIn(area)
+  for (const name of names) await rm(join(area, name), { recursive: true, force: true })
   return names.length
+}
+
+const isStagingArea = (name: string): boolean => name === STAGING || name.startsWith(`${STAGING}-`)
+
+async function pinnedPlaces(root: string): Promise<Set<string>> {
+  const pinned = new Set<string>()
+  for (const area of (await namesIn(root)).filter(isStagingArea))
+    for (const staging of await namesIn(join(root, area))) {
+      const place = await textOf(join(root, area, staging, PIN))
+      if (place !== undefined) pinned.add(place)
+    }
+  return pinned
+}
+
+type Origin = Readonly<{ place: string; assetRef: string; version: string }>
+
+function originOf(text: string | undefined): Origin | undefined {
+  try {
+    const value: unknown = JSON.parse(text ?? 'null')
+    if (typeof value !== 'object' || value === null) return undefined
+    const { place, assetRef, version } = value as Record<string, unknown>
+    return typeof place === 'string' && typeof assetRef === 'string' && typeof version === 'string'
+      ? { place, assetRef, version }
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+async function setAside(root: string, origin: Origin): Promise<string | undefined> {
+  const entry = join(root, TRASH, randomUUID())
+  await mkdir(entry, { recursive: true })
+  await writeFile(join(entry, ORIGIN), JSON.stringify(origin))
+  try {
+    await rename(join(root, origin.place), join(entry, SET_ASIDE))
+    return entry
+  } catch (error) {
+    await rm(entry, { recursive: true, force: true })
+    if (errorCode(error) === 'ENOENT') return undefined
+    throw error
+  }
+}
+
+async function putBack(root: string, entry: string, place: string): Promise<void> {
+  const final = join(root, place)
+  await mkdir(dirname(final), { recursive: true })
+  try {
+    await rename(join(entry, SET_ASIDE), final)
+  } catch (error) {
+    if (errorCode(error) !== 'ENOENT' && !(await isDirectory(final))) throw error
+  }
 }
 
 function packageDisk(durable: DurableFiles): PackageDisk {
   return {
+    async pin(staging, place) {
+      await mkdir(staging, { recursive: true })
+      await writeFile(join(staging, PIN), place)
+    },
     async stage(staging, manifest, from) {
       const files = join(staging, 'files')
       await mkdir(files, { recursive: true })
@@ -252,7 +330,6 @@ function packageDisk(durable: DurableFiles): PackageDisk {
       }
       for (const directory of [place, namespace, dirname(namespace)])
         await durable.directory(directory)
-      await rm(staging, { recursive: true, force: true })
     },
   }
 }
@@ -260,21 +337,24 @@ function packageDisk(durable: DurableFiles): PackageDisk {
 function packagePublisher(
   shared: Shared,
   disk: PackageDisk,
-  afterStep: ((step: PackageStep) => void | Promise<void>) | undefined,
+  afterStep: AfterStep,
 ): (request: PublishRequest) => Promise<PackagePublishResult> {
   const { holdingScope, records } = shared
+  const discard = (staging: string) => rm(staging, { recursive: true, force: true })
 
   async function validate(request: PublishRequest): Promise<Outcome<Prepared, PackageRejection>> {
     const { capability, from } = request
     const judged = await judgedPackage(shared, capability, from)
     if (!('ok' in judged)) return judged
     const { root, layout, manifest, version, body } = judged.ok
+    const place = placeIn(layout, capability.name, version)
     return succeed({
-      staging: join(root, STAGING, digest(request.operationId)),
+      staging: join(root, shared.area, digest(request.operationId)),
       manifest,
       version,
       body,
-      final: finalOf(root, layout, capability.name, version),
+      place,
+      final: join(root, place),
     })
   }
 
@@ -282,18 +362,29 @@ function packagePublisher(
     prepared: Prepared,
     request: PublishRequest,
   ): Promise<PackagePublishResult | undefined> {
-    const { staging, manifest, final } = prepared
-    if (await isDirectory(final)) return undefined
-    await rm(staging, { recursive: true, force: true })
-    const failure = await disk.stage(staging, manifest, request.from)
-    if (failure !== undefined) {
-      await rm(staging, { recursive: true, force: true })
-      return rejected({ kind: 'source-failed', failure })
+    const { staging, manifest, final, place } = prepared
+    await discard(staging)
+    await disk.pin(staging, place)
+    if (!(await isDirectory(final))) {
+      const failure = await disk.stage(staging, manifest, request.from)
+      if (failure !== undefined) {
+        await discard(staging)
+        return rejected({ kind: 'source-failed', failure })
+      }
+      await afterStep?.('staged')
+      await disk.swap(staging, final, request.capability.category)
+      await afterStep?.('swapped')
     }
-    await afterStep?.('staged')
-    await disk.swap(staging, final, request.capability.category)
-    await afterStep?.('swapped')
+    await afterStep?.('placed')
     return undefined
+  }
+
+  /** A scan that died may have left the directory out of sight after this publish was recorded: it is swapped in again. */
+  async function mend(prepared: Prepared, request: PublishRequest): Promise<void> {
+    const { staging, manifest, final } = prepared
+    if (await isDirectory(final)) return
+    if ((await disk.stage(staging, manifest, request.from)) === undefined)
+      await disk.swap(staging, final, request.capability.category)
   }
 
   return async request => {
@@ -305,11 +396,12 @@ function packagePublisher(
     if (!('ok' in revision)) return rejected({ kind: 'record-rejected', reason: revision.failure })
     // A create only of an asset that is there swaps nothing in: its receipt, if any, answers it.
     const createOnly = request.expect === 'absent'
-    if (!createOnly || revision.ok === 0) {
+    const placing = !createOnly || revision.ok === 0
+    if (placing) {
       const failed = await swapIn(prepared.ok, request)
       if (failed !== undefined) return failed
     }
-    const { version, body } = prepared.ok
+    const { version, body, staging } = prepared.ok
     const recorded = await records.publishAndHold({
       operationId,
       assetRef: ref,
@@ -319,6 +411,8 @@ function packagePublisher(
       ...(request.publisher === undefined ? {} : { publisher: request.publisher }),
     })
     if (recorded.kind === 'unknown') return { kind: 'unknown', operationId }
+    if (recorded.kind === 'committed' && placing) await mend(prepared.ok, request)
+    await discard(staging)
     if (recorded.kind === 'rejected') return recordRejected(recorded.reason)
     return { kind: 'published', version, changed: recorded.changed }
   }
@@ -339,7 +433,7 @@ async function placeOf(
   const layout = contract.layout
   const manifest = manifestOf(record.ok.body)
   if (layout === undefined || manifest === undefined) return fail('package-not-found')
-  return succeed({ manifest, final: finalOf(root, layout, record.ok.name, version) })
+  return succeed({ manifest, final: join(root, placeIn(layout, record.ok.name, version)) })
 }
 
 function packageReader(
@@ -401,21 +495,60 @@ async function locatePackage(
   }
 }
 
-function packageRecovery(shared: Shared): () => Promise<PackageRecovery> {
+function packageRecovery(
+  shared: Shared,
+  afterStep: AfterStep,
+): (scope?: RecoveryScope) => Promise<PackageRecovery> {
   const { root, categories, records } = shared
+
+  async function recorded(assetRef: string, version: string): Promise<boolean> {
+    const record = await records.readVersionRecord(assetRef, version)
+    if (!('ok' in record)) throw new Error(record.failure)
+    return record.ok !== undefined
+  }
 
   async function unrecorded(category: string, name: string, dir: string) {
     const version = versionOfDirectory(dir)
     const id = capabilityId(category, name)
     if (version === undefined || !id.ok) return undefined
-    const record = await records.readVersionRecord(publishedAssetRef(id.id), version)
-    if (!('ok' in record)) throw new Error(record.failure)
-    return record.ok === undefined ? id.id : undefined
+    return (await recorded(publishedAssetRef(id.id), version))
+      ? undefined
+      : { id: id.id, version, assetRef: publishedAssetRef(id.id) }
   }
 
-  return async () => {
+  /** Judges a directory that is out of sight: the pins are read first, the record after them. Says whether it was removed. */
+  async function judge(base: string, entry: string): Promise<boolean> {
+    const origin = originOf(await textOf(join(entry, ORIGIN)))
+    let keep = false
+    if (origin !== undefined && (await isDirectory(join(entry, SET_ASIDE)))) {
+      try {
+        const pinned = (await pinnedPlaces(base)).has(origin.place)
+        await afterStep?.('pins-read')
+        keep = pinned || (await recorded(origin.assetRef, origin.version))
+      } catch (error) {
+        await putBack(base, entry, origin.place)
+        throw error
+      }
+      if (keep) await putBack(base, entry, origin.place)
+    }
+    const removed = origin !== undefined && !keep && (await isDirectory(join(entry, SET_ASIDE)))
+    await rm(entry, { recursive: true, force: true })
+    return removed
+  }
+
+  async function removeOrphan(base: string, origin: Origin): Promise<boolean> {
+    const entry = await setAside(base, origin)
+    if (entry === undefined) return false
+    await afterStep?.('set-aside')
+    return judge(base, entry)
+  }
+
+  return async (scope = 'whole') => {
     if (root === undefined) return { discarded: 0, deferred: [], mismatched: [] }
-    let discarded = await discardStagings(root)
+    let discarded = await discardStagings(join(root, shared.area))
+    if (scope === 'own') return { discarded, deferred: [], mismatched: [] }
+    for (const left of await namesIn(join(root, TRASH)))
+      discarded += Number(await judge(root, join(root, TRASH, left)))
     const deferred = new Map<string, CapabilityId>()
     for (const namespace of await directoriesIn(root)) {
       const category = await categoryOf(root, namespace)
@@ -423,13 +556,14 @@ function packageRecovery(shared: Shared): () => Promise<PackageRecovery> {
       const present = categories.lookup(category) !== undefined
       for (const name of await directoriesIn(join(root, namespace)))
         for (const dir of await directoriesIn(join(root, namespace, name))) {
-          const id = await unrecorded(category, name, dir)
-          if (id === undefined) continue
+          const orphan = await unrecorded(category, name, dir)
+          if (orphan === undefined) continue
+          const { id, ...origin } = orphan
           if (!present) deferred.set(`${category}\0${name}`, id)
-          else {
-            await rm(join(root, namespace, name, dir), { recursive: true, force: true })
-            discarded += 1
-          }
+          else
+            discarded += Number(
+              await removeOrphan(root, { ...origin, place: join(namespace, name, dir) }),
+            )
         }
     }
     return { discarded, deferred: [...deferred.values()], mismatched: await mismatchedIn(root) }
@@ -474,16 +608,32 @@ function packageCheck(shared: Shared): PublishedPackages['check'] {
   }
 }
 
+const AREA_NAME = /^[A-Za-z0-9_-]+$/
+
+function areaOf(name: string | undefined): string {
+  if (name === undefined) return STAGING
+  if (!AREA_NAME.test(name))
+    throw new TypeError('the name of a staging area has letters, digits, - and _ only')
+  return `${STAGING}-${name}`
+}
+
 export function createPublishedPackages(input: {
   root: string | undefined
+  stagingArea?: string | undefined
   holdingScope: string
   categories: CategoryContracts
   records: PackageRecords
-  afterStep?: ((step: PackageStep) => void | Promise<void>) | undefined
+  afterStep?: AfterStep
   packageDurability: DurableFiles
 }): LocalPackages {
   const { root, holdingScope, categories, records } = input
-  const shared: Shared = { root, holdingScope, categories, records }
+  const shared: Shared = {
+    root,
+    area: areaOf(input.stagingArea),
+    holdingScope,
+    categories,
+    records,
+  }
   const disk = packageDisk(input.packageDurability)
   const publish = packagePublisher(shared, disk, input.afterStep)
   return {
@@ -496,7 +646,7 @@ export function createPublishedPackages(input: {
     },
     check: packageCheck(shared),
     reader: request => packageReader(shared, request),
-    recover: packageRecovery(shared),
+    recover: packageRecovery(shared, input.afterStep),
     locate: request => locatePackage(shared, request),
   }
 }

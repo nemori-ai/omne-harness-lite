@@ -9,21 +9,12 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import {
-  capabilityId,
-  createCategoryPoint,
-  digestBytes,
-  packageDigest,
-  pinBody,
-  readBodyText,
-  type CapabilityId,
-  type CategoryContribution,
-  type PackageReader,
-} from '@omne-harness/assets'
+import { digestBytes, pinBody, readBodyText } from '@omne-harness/assets'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import type { DurableFiles } from '@omne-harness/sql-contract'
 import type { PackageStep } from '../src/packages.ts'
+import { bundles, encoder, id, memory, versionOf } from './package-fixture.ts'
 import { ownerSources } from './sources.ts'
 import { grants, openWorld, type World } from './world.ts'
 
@@ -31,99 +22,6 @@ const worlds: World[] = []
 afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
-
-const encoder = new TextEncoder()
-
-const display = { title: 'Test', summary: 'A category that exists only in these tests.' }
-
-const bundle: CategoryContribution = {
-  display,
-  contract: {
-    category: 'bundle',
-    schema: { kind: 'null' },
-    judge: () => ({ ok: true }),
-    deriveDeclarations: () => ({ entries: [] }),
-    references: () => [],
-    layout: {
-      namespace: 'bundles',
-      limits: { files: 3, fileBytes: 16, totalBytes: 32 },
-      async inspect(pkg) {
-        const manifest = await pkg.manifest()
-        if (!('ok' in manifest))
-          return { failure: { kind: 'source-failed', failure: manifest.failure } }
-        if (manifest.ok.entries.some(entry => entry.path === 'BAD'))
-          return { failure: { kind: 'invalid-package', reason: 'bad-file' } }
-        return {
-          ok: {
-            kind: 'object',
-            entries: [
-              {
-                key: 'files',
-                value: { kind: 'number', lexeme: String(manifest.ok.entries.length) },
-              },
-            ],
-          },
-        }
-      },
-    },
-  },
-  point: 'bundle.items',
-}
-
-function bundles() {
-  const categories = createCategoryPoint()
-  const withdrawBundle = categories.contribute(bundle)
-  categories.contribute({
-    display,
-    contract: {
-      category: 'plain',
-      schema: { kind: 'null' },
-      judge: () => ({ ok: true }),
-      deriveDeclarations: () => ({ entries: [] }),
-      references: () => [],
-    },
-    point: 'plain.items',
-  })
-  return { categories, withdrawBundle, restoreBundle: () => categories.contribute(bundle) }
-}
-
-function memory(files: Readonly<Record<string, string>>): PackageReader {
-  const bytes = new Map(Object.entries(files).map(([path, text]) => [path, encoder.encode(text)]))
-  return {
-    async manifest() {
-      return {
-        ok: {
-          entries: [...bytes].map(([path, content]) => ({
-            path,
-            bytes: content.length,
-            digest: digestBytes(content),
-          })),
-        },
-      }
-    },
-    async open(path, expected) {
-      const content = bytes.get(path)
-      if (content === undefined || digestBytes(content) !== expected)
-        return { failure: 'entry-not-found' }
-      return { ok: content }
-    },
-  }
-}
-
-function versionOf(files: Readonly<Record<string, string>>): string {
-  return packageDigest(
-    Object.entries(files).map(([path, text]) => ({
-      path,
-      digest: digestBytes(encoder.encode(text)),
-    })),
-  )
-}
-
-function id(category: string, name: string): CapabilityId {
-  const made = capabilityId(category, name)
-  if (!made.ok) throw new Error('invalid identity')
-  return made.id
-}
 
 const report = id('bundle', 'report')
 const REF = 'bundle/report'
@@ -259,7 +157,7 @@ describe('publish: the cells of the totalized table', () => {
     expect(existsSync(join(placed(w.packageRoot, versionOf(FIRST)), 'stale.txt'))).toBe(false)
   })
 
-  it('发布 × 换入了、没有记录：同一内容再发，目录已在，不再暂存，直接提交', async () => {
+  it('发布 × 换入了、没有记录：同一内容再发，目录已在，不再暂存，直接提交；先前那次的暂存留到恢复', async () => {
     const w = await crashingWorld('swapped')
     expect(await publish(w, FIRST, 'publish-1')).toEqual({
       kind: 'unknown',
@@ -273,6 +171,9 @@ describe('publish: the cells of the totalized table', () => {
       version: versionOf(FIRST),
       changed: true,
     })
+    expect(stagingOf(w.packageRoot)).toHaveLength(1)
+    expect(await readHeld(w)).toEqual({ ok: FIRST })
+    expect(await w.owner.packages.recover()).toEqual({ discarded: 1, deferred: [], mismatched: [] })
     expect(stagingOf(w.packageRoot)).toEqual([])
     expect(await readHeld(w)).toEqual({ ok: FIRST })
   })
@@ -477,10 +378,10 @@ describe('the recovery scan only cleans', () => {
     expect(existsSync(placed(w.packageRoot, versionOf(FIRST)))).toBe(false)
   })
 
-  it('恢复扫描 × 换入了、没有记录：删掉这个版本目录，不补记录', async () => {
+  it('恢复扫描 × 换入了、没有记录：删掉那次的暂存与这个版本目录，不补记录', async () => {
     const w = await crashingWorld('swapped')
     await publish(w, FIRST, 'publish-1')
-    expect(await w.owner.packages.recover()).toEqual({ discarded: 1, deferred: [], mismatched: [] })
+    expect(await w.owner.packages.recover()).toEqual({ discarded: 2, deferred: [], mismatched: [] })
     expect(existsSync(placed(w.packageRoot, versionOf(FIRST)))).toBe(false)
     expect(await w.owner.readAsset({ assetRef: REF })).toEqual({ kind: 'absent' })
   })
@@ -509,7 +410,7 @@ describe('a crash after a step: the reader that follows the holding sees all old
       operationId: 'publish-2',
     })
     expect(await readHeld(w)).toEqual({ ok: FIRST })
-    expect(await w.owner.packages.recover()).toEqual({ discarded: 1, deferred: [], mismatched: [] })
+    expect(await w.owner.packages.recover()).toEqual({ discarded: 2, deferred: [], mismatched: [] })
     expect(await readHeld(w)).toEqual({ ok: FIRST })
     expect(existsSync(placed(w.packageRoot, versionOf(SECOND)))).toBe(false)
   })
@@ -536,7 +437,7 @@ describe('a crash after a step: the reader that follows the holding sees all old
       operationId: 'publish-2',
     })
     expect(await readHeld(w)).toEqual({ ok: SECOND })
-    expect(await w.owner.packages.recover()).toEqual({ discarded: 0, deferred: [], mismatched: [] })
+    expect(await w.owner.packages.recover()).toEqual({ discarded: 1, deferred: [], mismatched: [] })
     const asset = await w.owner.readAsset({ assetRef: REF })
     expect(await publish(w, SECOND, 'publish-2')).toEqual({
       kind: 'published',
@@ -566,7 +467,7 @@ describe('while the category is withdrawn', () => {
     await publish(w, FIRST, 'publish-1')
     w.withdrawBundle()
     expect(await w.owner.packages.recover()).toEqual({
-      discarded: 0,
+      discarded: 1,
       deferred: [report],
       mismatched: [],
     })

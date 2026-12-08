@@ -304,14 +304,14 @@ describe('publish while it stages and records', () => {
     })
   })
 
-  it('an unknown record answers unknown; the swapped version directory stays for the recovery scan', async () => {
+  it('an unknown record answers unknown; the staging with its pin and the swapped version directory stay for the recovery scan', async () => {
     const { root, packages } = setup({
       records: {
         publishAndHold: async input => ({ kind: 'unknown', operationId: input.operationId }),
       },
     })
     expect(await publish(packages)).toEqual({ kind: 'unknown', operationId: 'publish-1' })
-    expect(stagingOf(root)).toEqual([])
+    expect(stagingOf(root)).toHaveLength(1)
     expect(existsSync(placeOf(root))).toBe(true)
   })
 
