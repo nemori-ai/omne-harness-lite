@@ -47,7 +47,8 @@ function fixture(
     originalTooLarge?: boolean
     firstCallsTool?: boolean
     originalUnmeasured?: boolean
-    originalUnprepared?: boolean
+    originalUnprepared?: boolean | 'unavailable'
+    originalAmount?: string
   } = {},
 ) {
   const input = options.request ?? request()
@@ -121,7 +122,11 @@ function fixture(
                 )
                 const original = summary && given.assembled.tools.length > 0
                 if (original && options.originalUnmeasured)
-                  return fail({ kind: 'unavailable', dependency: 'meter', diagnostic: 'meter away' })
+                  return fail({
+                    kind: 'unavailable',
+                    dependency: 'meter',
+                    diagnostic: 'meter away',
+                  })
                 return succeed({
                   ...(meter === 'deferred-media'
                     ? {
@@ -150,10 +155,12 @@ function fixture(
                           (summary && options.summaryInputTooLarge) ||
                           (original && options.originalTooLarge)
                             ? '1001'
-                            : compacted
-                              ? (options.resultAmount?.(given.assembled) ??
-                                (options.tooLarge ? '900' : '50'))
-                              : '200',
+                            : original && options.originalAmount !== undefined
+                              ? options.originalAmount
+                              : compacted
+                                ? (options.resultAmount?.(given.assembled) ??
+                                  (options.tooLarge ? '900' : '50'))
+                                : '200',
                         method: adoption,
                       },
                       limit: '990',
@@ -176,6 +183,8 @@ function fixture(
     prepare: async given => {
       preparations++
       prepared.push(given)
+      if (options.originalUnprepared === 'unavailable' && given.assembled.tools.length > 0)
+        return fail({ kind: 'unavailable', dependency: 'catalog', diagnostic: 'catalog away' })
       return options.invalidPreparation ||
         (options.originalUnprepared === true && given.assembled.tools.length > 0)
         ? fail({ kind: 'invalid', field: '/source/digest', reason: 'adoption' })
@@ -746,6 +755,27 @@ describe('the shape of the summary request', () => {
     expect((await f.drive()).outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
     expect(f.preparations()).toBe(2)
     expect(f.counts().admissions).toBe(0)
+  })
+
+  it('waits, with no call, while the original request cannot be prepared for now', async () => {
+    const f = fixture({ request: framed(), originalUnprepared: 'unavailable' })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect(await f.provider.reconcile(f.input.ref)).toMatchObject({
+      failure: {
+        kind: 'unavailable',
+        dependency: 'compaction-model-preparation',
+        diagnostic: expect.stringContaining('catalog away'),
+      },
+    })
+    expect(f.counts().admissions).toBe(0)
+  })
+
+  it('keeps the original shape that fits the model though not the target goal', async () => {
+    const f = fixture({ request: framed(), originalAmount: '850' })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
+    expect(f.preparations()).toBe(2)
+    expect(f.prepared()[1]?.assembled.tools.length).toBeGreaterThan(0)
   })
 
   it('prepares both shapes for the input the target takes and the source of the history', async () => {
