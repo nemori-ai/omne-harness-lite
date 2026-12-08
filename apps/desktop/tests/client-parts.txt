@@ -65,6 +65,12 @@ identity.account.rail | 窄条里的账号钮 | 侧栏收成窄条时的账号 |
 identity.login | 登录的卡 | 登录门里的那张卡 | shell.gate | tokens style | 没登录时 | identity-ui
 identity.login.form | 登录的表单 | 填登录名与密码 | identity.login | tokens style | 没登录时 | identity-ui
 identity.login.submit | 登录按钮 | 提交登录或注册 | identity.login.form | tokens style | 没登录时 | identity-ui
+live.call | 通话 | 这个会话的通话：按下接通，通话中显示麦克风与时长，挂断 | session.transcript | tokens style | 打开一段会话时 | live-ui
+live.call.busy | 等这一轮结束 | 别的一轮在跑时：这一轮结束后接通，或停下这一轮并通话 | live.call | tokens style | 按通话时别的一轮在跑 | live-ui
+live.call.mic | 麦克风开着 | 通话中麦克风一直开着的记号 | live.call | tokens style | 通话中 | live-ui
+live.call.press | 通话或挂断 | 按下通话，接通前与通话中是挂断 | live.call | tokens style | 一直在 | live-ui
+live.call.time | 通话时长 | 这通通话已经多久 | live.call | tokens style | 通话中 | live-ui
+live.call.waiting | 有事在等你决定 | 这个会话有卡在等人回答时的一个点 | live.call | tokens style | 通话中有卡在等人 | live-ui
 mcp.create | 新建接入点 | 一次填完名字、地址与认证的表 | assets.panel | tokens style | 在 MCP 页签点了「新建」时 | mcp-ui
 mcp.endpoint | 接入点 | 一个 MCP 接入点 | mcp.page | tokens style | 有接入点时 | mcp-ui
 mcp.endpoint.actions | 动作清单 | 这个接入点的动作，或清单为什么还没取得 | mcp.endpoint | tokens style | 这个接入点的状态读到时 | mcp-ui
@@ -160,6 +166,7 @@ session.side.background-call | 后台调用 | 一项在后台跑的调用 | sess
 session.transcript | 转写区 | 对话往下滚的地方 | – | tokens style | 打开一段会话时 | session-ui
 session.transcript.agent-message | Agent 的回复 | Agent 说的一条话 | session.transcript | tokens style render | 有回复时 | session-ui
 session.transcript.bubble | 气泡 | 一条消息里连着的一段话 | session.transcript | tokens style render | 有消息时 | session-ui
+session.transcript.call | 通话转写 | 一通通话里两边说的话，按句一行，带它在通话里的时刻 | session.transcript | tokens style | 会话里打过通话时 | session-ui
 session.transcript.failure | 失败的通知 | 一轮失败了，可以重试 | session.transcript | tokens style | 一轮失败时 | session-ui
 session.transcript.reasoning | 推理行 | Agent 想的过程 | session.transcript | tokens style | 有推理内容时 | session-ui
 session.transcript.tool-call | 工具调用行 | 一次工具调用的过程行 | session.transcript | tokens style | 有工具调用时 | session-ui

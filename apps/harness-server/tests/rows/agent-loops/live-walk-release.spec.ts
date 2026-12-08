@@ -6,11 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { LIVE_LOOP } from '@omne-harness/agent'
 import { inputSourceName, type SessionId } from '@omne-harness/session-contract'
 import { operationId, ordinaryInput } from '@omne-harness/session-contract/testing'
-import {
-  sessionInputSourcesKey,
-  sessionKey,
-  type SessionService,
-} from '@omne-harness/session-cordis-contract/cordis'
+import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import type { LiveLink, LiveMessage } from '../../../src/lab/model-gateway/live-socket.ts'
 import { loginAccess } from '../../model/public-stream-support.ts'
 import { savedTenant } from '../../r9/support.ts'
@@ -86,18 +82,9 @@ const runs = (tree: ReleaseTree, session: string, count: number) =>
     entries => entries.filter(entry => entry.kind === 'run.terminal').length >= count,
   )
 
-/** A session of coding that has had one text run, on a tree whose tenant has the live model on and Live's leg source. */
+/** A session of coding that has had one text run, on a tree whose tenant has the live model on and Live's leg source (the row live registers it). */
 async function talked(tree: ReleaseTree, anchor: { id: string }) {
   await setModelSwitches(tree, { [LIVE_MODEL]: true }, 'live', 'openai')
-  const sources = tree.scope.get(sessionInputSourcesKey) as unknown as {
-    register(declaration: unknown): unknown
-  }
-  sources.register({
-    name: inputSourceName('live.leg'),
-    label: 'Stand-in of live.leg',
-    accepts: { subject: 'member' },
-    wake: 'always',
-  })
   const created = await tree.cli(['create-session', '--definition', 'coding'])
   expect(created.status, created.stderr).toBe(0)
   const session = String(

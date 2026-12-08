@@ -1,5 +1,4 @@
-import { once } from 'node:events'
-import { createWriteStream } from 'node:fs'
+import { pipeline } from 'node:stream/promises'
 import type { ConnectRetryReason, ModelFault } from '@omne-harness/model-contract'
 import type {
   ProviderDiagnostic,
@@ -23,6 +22,7 @@ import {
 import { closeSourceOnEarlyEnd } from './iteration.ts'
 import { readSseEvents, SseProtocolError } from './sse.ts'
 import { terminationOf, type SendEnd } from './termination.ts'
+import { wordsOfBody } from './upstream-words.ts'
 
 export type SendInput = Readonly<{
   exchange: HttpExchange
@@ -132,6 +132,10 @@ async function* decodeSend(
         kind: 'http-error',
         status: result.status,
         fault: refusalOf(decoder, result, replayCarried),
+        words:
+          result.errorBody.kind === 'complete'
+            ? wordsOfBody(UTF8.decode(result.errorBody.bytes))
+            : null,
       }
     case 'ok':
       break
@@ -194,16 +198,9 @@ export async function* decodeMediaBody(
   if (resources === null) return { kind: 'decoder-fault', fault: NO_PLACE_FOR_PRODUCT }
   const files = await openProductFiles(resources)
   if (files === null) return { kind: 'decoder-fault', fault: NO_PLACE_FOR_PRODUCT }
-  const sink = createWriteStream(files.path(0))
   try {
-    for await (const chunk of input.body) {
-      if (!sink.write(chunk)) await once(sink, 'drain')
-    }
-    await new Promise<void>((done, fail) =>
-      sink.end((error: Error | null | undefined) => (error ? fail(error) : done())),
-    )
+    await pipeline(input.body, files.write(0))
   } catch (error) {
-    sink.destroy()
     await files.discard()
     if (error instanceof ResponseBodyStoppedError) return { kind: 'stopped' }
     if (error instanceof ResponseBodyStalledError) return STALLED_AFTER_RESPONSE

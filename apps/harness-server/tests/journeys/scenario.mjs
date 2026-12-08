@@ -76,7 +76,7 @@ export async function newSessionSaying(d, page, take, text, name) {
 }
 
 /** Answers the pending cards of the open session on the page, as a person does: a choice it recommends or the first one; words when there is no choice. */
-async function answerOnPage(d, page, take) {
+export async function answerOnPage(d, page, take) {
   const area = page.getByRole('region', { name: '这个会话待答的问题' })
   await expect(area).toBeVisible({ timeout: 30_000 })
   const cards = area.locator('article[data-card]:visible')

@@ -4,6 +4,7 @@ import { summaryProblem } from './judge-definition.ts'
 import { loopGraphGuide } from './loop-authoring.ts'
 import type { LoopNodeCatalog } from './loop-catalog.ts'
 import { parseLoopGraph } from './loop-check.ts'
+import type { LoopGraph } from './loop-graph.ts'
 import { freezeDeep, isPlain, loopGraphProblemText, plainOf, unread } from './loop-definition.ts'
 import { LOOP_NAME } from './loop-name.ts'
 import type { LoopData } from './loop-record.ts'
@@ -22,9 +23,10 @@ export type WorkflowDefinition = Readonly<{
   outcome: WorkflowShape | null
 }>
 
-/** What the owner of the category gives: the kinds of node a workflow has, and which shapes it takes. */
+/** What the owner of the category gives: the kinds of node a workflow has, what else it refuses in a graph, and which shapes it takes. */
 export type WorkflowRules = Readonly<{
   catalog: LoopNodeCatalog
+  graphDefects(graph: LoopGraph): readonly string[]
   shapeDefect(shape: WorkflowShape, of: 'input' | 'outcome'): string | null
 }>
 
@@ -80,9 +82,10 @@ function shapeOf(
 
 function graphOf(rules: WorkflowRules, value: unknown): Decoded<LoopData> {
   const parsed = parseLoopGraph(value, rules.catalog)
-  if ('ok' in parsed) return succeed(value as LoopData)
-  const said = parsed.failure.map(loopGraphProblemText).join('; ')
-  return problem('invalid-graph', `${WORKFLOW_GRAPH_FILE}: ${said}`)
+  const said =
+    'ok' in parsed ? rules.graphDefects(parsed.ok) : parsed.failure.map(loopGraphProblemText)
+  if (said.length === 0) return succeed(value as LoopData)
+  return problem('invalid-graph', `${WORKFLOW_GRAPH_FILE}: ${said.join('; ')}`)
 }
 
 /** The definition a workflow definition body holds, checked by the rules of the owner of the category. */

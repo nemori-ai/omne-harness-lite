@@ -1360,6 +1360,11 @@
       "config": {}
     },
     {
+      "id": "live",
+      "plugin": "liveRow",
+      "config": {}
+    },
+    {
       "id": "server-entry",
       "plugin": "serverEntryRow",
       "config": {}
@@ -1430,6 +1435,11 @@
     {
       "id": "drb-access",
       "plugin": "drbAccessRow",
+      "config": {}
+    },
+    {
+      "id": "live-access",
+      "plugin": "liveAccessRow",
       "config": {}
     },
     {

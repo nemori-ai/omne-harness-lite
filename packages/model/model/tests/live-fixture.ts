@@ -11,6 +11,7 @@ import { createTestModelDependencies, testLiveHosting } from '@omne-harness/mode
 import type {
   LiveCommand,
   LiveModelRequest,
+  ModelLiveHandshake,
   MediaFrame,
   ModelInstanceId,
   ModelOperationId,
@@ -18,6 +19,7 @@ import type {
 } from '@omne-harness/model-contract'
 import {
   requestRepresentation,
+  type LiveDevice,
   type LiveFact,
   type LiveSession,
   type ModelCommands,
@@ -85,6 +87,8 @@ export const seconds = (lexeme: string): LiveFact => ({
   },
 })
 const START = '2026-10-19T00:00:00Z'
+export const HANDSHAKE = 'hs-fixture'
+export const UPSTREAM = 'live_u2_fixture'
 
 /** The one upstream session of the call: what the body sent it, and the facts the test plays back. */
 function upstream() {
@@ -153,10 +157,18 @@ export function liveFixture(
     wrap?: (commands: ModelCommands<Principal>) => ModelCommands<Principal>
     /** Runs just after the session opens, before the body that reads it is held. */
     onOpen?: (commands: ModelCommands<Principal>) => void
+    /** The call goes straight from a device: the side holding it, and the key its session is made with. */
+    direct?: Readonly<{ handshake: () => ModelLiveHandshake | undefined; secret: string | null }>
   }> = {},
 ) {
   const f = fixture()
-  const admit = { ...f.admit, request: liveRequest }
+  const { direct } = options
+  const request: LiveModelRequest =
+    direct === undefined
+      ? liveRequest
+      : { ...liveRequest, media: { via: 'direct', handshake: HANDSHAKE } }
+  const admit = { ...f.admit, request }
+  const devices: (LiveDevice | undefined)[] = []
   const up = upstream()
   const deliveries: Delivery[] = []
   const exits: unknown[] = []
@@ -174,6 +186,7 @@ export function liveFixture(
     },
     capacity: options.capacity ?? 64,
     deadlines: { ...testLiveHosting().deadlines, ...options.deadlines },
+    ...(direct === undefined ? {} : { handshake: direct.handshake }),
   })
   const assembly = createTestModelDependencies({
     ...f.options,
@@ -185,7 +198,10 @@ export function liveFixture(
       maxRetainedAttempts: 100,
       credentials: {
         layerOf: () => fail({ kind: 'unavailable' }),
-        resolve: () => succeed(new Map([['apiKey', 'synthetic']])),
+        resolve: () =>
+          direct?.secret === null
+            ? fail({ kind: 'unavailable' })
+            : succeed(new Map([['apiKey', direct?.secret ?? 'synthetic']])),
       },
       sources: [
         {
@@ -210,11 +226,21 @@ export function liveFixture(
       return {
         ok: {
           transport: {
-            async prepare() {
+            async prepare(_request, _supplier, dispatch) {
+              const { device } = dispatch
+              devices.push(device)
+              // A direct session is made, its number told and the answer given, as a transport does.
+              const open = () => {
+                const session = up.open()
+                if (device === undefined) return session
+                up.play({ kind: 'upstream', session: UPSTREAM })
+                void device.answer(`answer to ${device.offer}`)
+                return session
+              }
               return {
                 ok: {
                   async materialize() {
-                    return { ok: { receipt, open: () => up.open(), close: async () => {} } }
+                    return { ok: { receipt, open, close: async () => {} } }
                   },
                   close: async () => {},
                 },
@@ -236,7 +262,16 @@ export function liveFixture(
   }
   /** One process: a runtime and a sender of its own over the shared store and upstream. */
   function process(commands: ModelCommands<Principal>) {
-    const send = assembly.controls.send.createSender({ resources, commands })
+    const send = assembly.controls.send.createSender({
+      resources,
+      commands,
+      ...(direct === undefined
+        ? {}
+        : {
+            handshake: direct.handshake,
+            handshakeWait: { ms: live.deadlines.openMs, now: assembly.dependencies.clock.now },
+          }),
+    })
     return createModelRuntime({ ...assembly.dependencies, commands, send, live }, configuration)
   }
   const provider = process(options.wrap?.(base) ?? base)
@@ -263,6 +298,8 @@ export function liveFixture(
     assembly,
     provider,
     upstream: up,
+    /** The device each preparation was given; undefined over the link. */
+    devices,
     deliveries,
     answer(next: (frames: Delivery['frames']) => LiveDeliveryAnswer) {
       answer = next

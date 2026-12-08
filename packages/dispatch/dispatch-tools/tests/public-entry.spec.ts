@@ -24,6 +24,7 @@ it('exports the tool module, its executors, the port of a call and the protocol'
     'runExecutor',
     'targetOf',
     'workflowCommandNames',
+    'workflowGraphDefects',
     'workflowToolModule',
   ])
 })

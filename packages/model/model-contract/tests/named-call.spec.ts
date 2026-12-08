@@ -389,6 +389,49 @@ describe('the request of a live call with a named model (C216)', () => {
     expect(seen.prepare[0]).toMatchObject({ history: [{ id: `msg_${'b'.repeat(61)}-h0` }] })
   })
 
+  it('passes a handshake reference on as the way the voice goes; one that is no reference is refused unprepared (C301)', async () => {
+    const { seen, ports: given } = ports()
+    expect(await formNamedLive(given, access, origin, { ...asked, media: 'hs-1' })).toEqual(
+      succeed(REQUEST),
+    )
+    expect(seen.prepare).toStrictEqual([
+      { ...access, ...asked, handshake: 'hs-1', source: origin.source },
+    ])
+    for (const media of ['', 5, { handshake: 'hs-1' }]) {
+      const odd = ports()
+      expect(await formNamedLive(odd.ports, access, origin, { ...asked, media })).toEqual(
+        fail({
+          kind: 'refused',
+          code: 'invalid-content',
+          text: 'media is not a handshake reference.',
+        }),
+      )
+      expect(odd.seen.prepare).toEqual([])
+    }
+  })
+
+  it('says which way of the voice has no evidence behind it when the profile does not take it (C301)', async () => {
+    const none = fail({ kind: 'invalid', field: 'media', reason: 'no-evidence-for-direct' })
+    const given = ports(preparing('lives', none)).ports
+    expect(await formNamedLive(given, access, origin, { ...asked, media: 'hs-1' })).toEqual(
+      fail({
+        kind: 'refused',
+        code: 'cannot-talk',
+        text: 'v-1 cannot take its voice straight from a device: no measured evidence stands behind that way.',
+      }),
+    )
+    const link = fail({ kind: 'invalid', field: 'media', reason: 'no-evidence-for-link' })
+    expect(
+      await formNamedLive(ports(preparing('lives', link)).ports, access, origin, asked),
+    ).toEqual(
+      fail({
+        kind: 'refused',
+        code: 'cannot-talk',
+        text: 'v-1 cannot take its voice over this link: no measured evidence stands behind that way.',
+      }),
+    )
+  })
+
   it('is refused when the live models cannot be reached, a turn is no words of the developer, the user or the assistant, or the model cannot hold a live call', async () => {
     const none = ports({ lives: () => undefined }).ports
     expect(await formNamedLive(none, access, origin, asked)).toEqual(

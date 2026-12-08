@@ -7,6 +7,7 @@ import type {
   ModelDiagnostics,
   ModelDispatchFacts,
   ModelLiveCalls,
+  ModelLiveHandshake,
   ModelPreparationResources,
   ModelResultReceiver,
   ModelRuntime,
@@ -100,6 +101,25 @@ export abstract class ModelMediaSourceService<P = unknown>
   abstract readonly open: ModelMediaSource<P>['open']
 }
 export const modelMediaSourceKey = ModelMediaSourceService.provide
+
+/**
+ * The side holding the devices of direct live calls: read at each use, absent when no such side is installed.
+ * Model declares it; the domain that holds the device provides it.
+ * @owner packages/model/model-cordis-contract
+ */
+export abstract class ModelLiveHandshakeService extends Service implements ModelLiveHandshake {
+  static readonly provide = 'modelLiveHandshake'
+
+  constructor(ctx: CordisContext) {
+    super(ctx, ModelLiveHandshakeService.provide)
+  }
+
+  abstract readonly offer: ModelLiveHandshake['offer']
+  abstract readonly answer: ModelLiveHandshake['answer']
+  abstract readonly notOpened: ModelLiveHandshake['notOpened']
+  abstract readonly ended: ModelLiveHandshake['ended']
+}
+export const modelLiveHandshakeKey = ModelLiveHandshakeService.provide
 
 /**
  * The product seam of the send stage: read at each product, absent when no owner of media is installed.
@@ -491,6 +511,7 @@ declare module '@deepseek-ai/cordis' {
     modelStreamObservation?: ModelStreamObservationService<unknown>
     modelCredential?: ModelCredentialService
     modelMediaSource?: ModelMediaSourceService
+    modelLiveHandshake?: ModelLiveHandshakeService
     modelProductStore?: ModelProductStoreService
   }
   interface Events {

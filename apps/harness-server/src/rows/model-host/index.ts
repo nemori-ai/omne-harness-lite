@@ -15,6 +15,7 @@ import {
   modelHostAuthorityKey,
   modelInstanceHostKey,
   modelLiveCallsKey,
+  modelLiveHandshakeKey,
   modelRuntimeKey,
   modelSendBoundaryKey,
   modelStreamObservationKey,
@@ -180,7 +181,12 @@ function hostPlugin(
                 { adoption: NO_RESEND_RETRY_POLICY, policy: createNoResendRetryPolicy() },
               ]),
               liveness,
-              live: { events: liveEvents, ...config.live },
+              // Asked at each call: the side holding the devices may come and go.
+              live: {
+                events: liveEvents,
+                ...config.live,
+                handshake: () => ctx.get(modelLiveHandshakeKey),
+              },
             },
             config.runtime,
           ),

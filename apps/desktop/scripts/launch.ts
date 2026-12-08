@@ -76,6 +76,21 @@ export function windowStateSwitches(platform: NodeJS.Platform): string[] {
   return platform === 'darwin' ? ['-ApplePersistenceIgnoreState', 'YES'] : []
 }
 
+/** The variable a test names a WAV file in; a test launch then hears that file as its microphone. */
+export const FAKE_AUDIO_VARIABLE = 'OMNE_TEST_AUDIO_WAV'
+
+/** Test launches only: Chromium's fake audio device reading a WAV file, with no prompt; the audio service's
+ * sandbox would refuse to read the file. Nothing else adds these switches; a release launch never takes this path. */
+export function fakeAudioSwitches(wav: string | undefined): string[] {
+  if (wav === undefined || wav.trim() === '') return []
+  return [
+    '--use-fake-device-for-media-stream',
+    '--use-fake-ui-for-media-stream',
+    `--use-file-for-fake-audio-capture=${resolve(wav)}`,
+    '--disable-features=AudioServiceSandbox',
+  ]
+}
+
 export type UserNamespaceAttempt =
   | Readonly<{ result: 'created' }>
   | Readonly<{ result: 'failed'; reason: string }>
@@ -226,6 +241,7 @@ export function launchSpec(
       `--user-data-dir=${resolve(userDataDir)}`,
       ...credentialStoreSwitches(process.platform),
       ...windowStateSwitches(process.platform),
+      ...fakeAudioSwitches(process.env[FAKE_AUDIO_VARIABLE]),
     )
   } else if (userDataDir !== undefined) throw new Error('the dev profile keeps its own user data')
   if (target === 'packaged')

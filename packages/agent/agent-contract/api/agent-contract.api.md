@@ -501,7 +501,7 @@
 - `loopNodeExits` · `loop-graph.d.ts`
 - `loopNodeOutcomes` 仅类型 · `loop-catalog.d.ts`
 - `loopNodeVariant` 仅类型 · `loop-catalog.d.ts`
-- `loopNodeWays` 仅类型 · `loop-graph.d.ts`
+- `loopNodeWays` · `loop-graph.d.ts`
 - `loopObligations` · `loop-record.d.ts`
 - `loopPointPosition` · `loop-definition.d.ts`
 - `loopReadAction` · `identity.d.ts`
@@ -2201,7 +2201,7 @@ export type { WorkflowDefinition, WorkflowDefinitionProblem, WorkflowDefinitionR
 export { workflowBodyContract } from './workflow-package.ts';
 export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts';
 export type * from './loop-graph.ts';
-export { loopExitRoutes, loopGraphData, loopNodeExits } from './loop-graph.ts';
+export { loopExitRoutes, loopGraphData, loopNodeExits, loopNodeWays } from './loop-graph.ts';
 export type * from './loop-catalog.ts';
 export { LOOP_DEFINITION_CATALOG, narrowLoopCatalog } from './loop-catalog.ts';
 export { loopGraphGuide } from './loop-authoring.ts';
@@ -5687,6 +5687,7 @@ export { HEARD_POINT, NO_STANDING, hearThen, reactLoop, straightLoop, type LoopE
 import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { LoopNodeCatalog } from './loop-catalog.ts';
+import type { LoopGraph } from './loop-graph.ts';
 import type { LoopData } from './loop-record.ts';
 export declare const WORKFLOW_FILE = "WORKFLOW.md";
 export declare const WORKFLOW_GRAPH_FILE = "workflow.json";
@@ -5701,6 +5702,7 @@ export type WorkflowDefinition = Readonly<{
 }>;
 export type WorkflowRules = Readonly<{
     catalog: LoopNodeCatalog;
+    graphDefects(graph: LoopGraph): readonly string[];
     shapeDefect(shape: WorkflowShape, of: 'input' | 'outcome'): string | null;
 }>;
 export type WorkflowDefinitionRefusal = 'invalid-name' | 'name-mismatch' | 'invalid-summary' | 'invalid-description' | 'invalid-graph' | 'invalid-shape' | 'unknown-field';

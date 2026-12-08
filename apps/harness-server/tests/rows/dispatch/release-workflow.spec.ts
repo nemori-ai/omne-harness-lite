@@ -38,6 +38,18 @@ const GIVES_UP = {
     give_up: { kind: 'fail', reason: "'the items are not there'" },
   },
 }
+/** Computes its reply and never takes the input: the run could never finish, so run refuses it. */
+const COMPUTES = {
+  start: 'end',
+  vars: {},
+  nodes: { end: end("'computed without the input'") },
+}
+/** Fails before it takes the input: its one run is still the whole of the workflow. */
+const REFUSES = {
+  start: 'give_up',
+  vars: {},
+  nodes: { give_up: { kind: 'fail', reason: "'the sums do not match'" } },
+}
 /** A take that waits for a person and a model node: neither is a node a workflow has. */
 const WRONG = {
   start: 'take',
@@ -115,6 +127,43 @@ describe('a workflow on the release tree (C305, C306, C307)', () => {
           'run-failed: the run failed at node give_up: the items are not there',
         )
         expect((await registry.made())[1]).toMatchObject({ mode: 'workflow', state: 'failed' })
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'a graph that can finish before it takes its input is refused with that finish; one that fails before it takes the input ends the workflow with its one run and says the node it stopped at',
+    { tags: ['slow'], timeout: 420_000 },
+    async () => {
+      const exitCode = await onReleaseTree(OPTIONS, async tree => {
+        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        expect(created.status, created.stderr).toBe(0)
+        const parent = String(
+          (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
+        )
+        const send = async (call: PlannedCall) => {
+          const sent = await tree.cli(['send-input', '--session', parent, '--text', plan([call])])
+          expect(sent.status, sent.stderr).toBe(0)
+        }
+        const registry = await registryAs(tree, parent)
+
+        await send(run(COMPUTES, 'the eight items'))
+        const refusal = await outcomesOf(tree, parent, 1)
+        expect(refusal).toContain('graph-refused: the graph does not check')
+        expect(refusal).toContain(
+          'node end: the run can reach this finish before it takes its input',
+        )
+        expect(await registry.made()).toEqual([])
+
+        await send(run(REFUSES, 'the eight items'))
+        const failed = await settledWhen(tree, parent, 'the failure of the workflow', seen =>
+          seen.outcomes.includes('give_up'),
+        )
+        expect(failed.outcomes).toContain(
+          'run-failed: the run failed at node give_up: the sums do not match',
+        )
+        expect((await registry.made())[0]).toMatchObject({ mode: 'workflow', state: 'failed' })
       })
       expect(exitCode).toBe(0)
     },

@@ -63,6 +63,7 @@ export type LiveEnd = Readonly<{
   termination: Termination
   last: number
   account: LiveAccount | null
+  upstream: string | null
 }>
 
 const after = (now: string, ms: number) => new Date(Date.parse(now) + ms).toISOString()
@@ -76,6 +77,7 @@ export class LiveRunner {
   private readonly done = Promise.withResolvers<void>()
   private readonly media = new Set<(frame: MediaFrame) => void>()
   private iterator: AsyncIterator<LiveFact> | undefined
+  private upstream: string | null = null
   private readonly input: LiveRunnerInput
 
   constructor(input: LiveRunnerInput) {
@@ -90,6 +92,9 @@ export class LiveRunner {
   }
   get exited(): Promise<void> {
     return this.done.promise
+  }
+  get ending(): Promise<LiveEnd> {
+    return this.ended.promise
   }
   get phase(): LiveBody['phase'] {
     return this.body.phase
@@ -141,6 +146,9 @@ export class LiveRunner {
         return
       case 'account':
         return this.feed({ kind: 'account', account: { event: fact.event, value: fact.value } })
+      case 'upstream':
+        this.upstream = fact.session
+        return
       case 'closed':
         return this.feed({ kind: 'closed' })
     }
@@ -172,7 +180,7 @@ export class LiveRunner {
         return void this.input.refuse()
       case 'settle': {
         const { termination, last, account } = effect
-        return this.ended.resolve({ termination, last, account })
+        return this.ended.resolve({ termination, last, account, upstream: this.upstream })
       }
       case 'deadline':
         return this.armAfter(effect.which, effect.at)

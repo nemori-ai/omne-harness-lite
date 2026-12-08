@@ -286,6 +286,7 @@ describe('边界', () => {
       '@omne-harness/human-intervention-ui/cordis',
       '@omne-harness/identity-ui/cordis',
       '@omne-harness/interface-ui/cordis',
+      '@omne-harness/live-ui/cordis',
       '@omne-harness/mcp-ui/cordis',
       '@omne-harness/media-ui/cordis',
       '@omne-harness/model-ui/cordis',

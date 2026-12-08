@@ -174,6 +174,19 @@ describe('the title', () => {
     expect(rowOf(a).title).toBe('plan the trip')
   })
 
+  it('takes no text a person is not to see: an input with none waits for a later one', async () => {
+    const a = await app({ clock: clockOf([T(1), T(2), T(3)]) })
+    expect(await a.create(TENANT_A)).toHaveProperty('ok')
+    const hidden = { ...text('Started a call'), visibility: { toHuman: false, toModel: true } }
+    expect(await a.accept(TENANT_A, 'session-1', 'leg', inputOf('leg', [hidden]))).toHaveProperty(
+      'ok',
+    )
+    expect(rowOf(a).title).toBeNull()
+    const both = inputOf('both', [{ ...hidden, id: 'b-hidden' }, text('book the hotel')])
+    expect(await a.accept(TENANT_A, 'session-1', 'both', both)).toHaveProperty('ok')
+    expect(rowOf(a).title).toBe('book the hotel')
+  })
+
   it('keeps at most 80 characters, counted in code points', async () => {
     const a = await app({ clock: clockOf([T(1), T(2)]) })
     expect(await a.create(TENANT_A)).toHaveProperty('ok')

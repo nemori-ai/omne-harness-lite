@@ -183,6 +183,8 @@ system
           served:identity/v1#1  [effective]
         interface/v1
           served:interface/v1#1  [effective]
+        live/v1
+          served:live/v1#1  [effective]
         mcp/v1
           served:mcp/v1#1  [effective]
         media/v1
@@ -281,6 +283,7 @@ system
       session.dock  [list, v1.2]
         decisions-in-session  [effective, human-intervention-ui#1]
         background-calls  [effective, session-ui#1]
+        live-call  [effective, live-ui#1]
       session.file-name  [keyed-one]
         file
           media-ui#1  [effective]
@@ -495,6 +498,18 @@ system
           identity-ui#1  [effective]
         identity.login.submit
           identity-ui#1  [effective]
+        live.call
+          live-ui#1  [effective]
+        live.call.busy
+          live-ui#1  [effective]
+        live.call.mic
+          live-ui#1  [effective]
+        live.call.press
+          live-ui#1  [effective]
+        live.call.time
+          live-ui#1  [effective]
+        live.call.waiting
+          live-ui#1  [effective]
         mcp.create
           mcp-ui#1  [effective]
         mcp.endpoint
@@ -684,6 +699,8 @@ system
         session.transcript.agent-message
           session-ui#1  [effective]
         session.transcript.bubble
+          session-ui#1  [effective]
+        session.transcript.call
           session-ui#1  [effective]
         session.transcript.failure
           session-ui#1  [effective]
