@@ -1,0 +1,9 @@
+{"t": 2469, "ev": {"type": "session.output_transcript.delta", "start_ms": 600, "end_ms": 800, "delta": " Hi.", "event_id": "event_EsaiwoHpo9PqLVIqjiRMH"}}
+{"t": 2789, "ev": {"type": "session.input_transcript.delta", "start_ms": 1000, "end_ms": 1200, "delta": " Hello", "event_id": "event_EsaiwADAMUsqfxbnVAc15"}}
+{"t": 3161, "ev": {"type": "session.input_transcript.delta", "start_ms": 1400, "end_ms": 1600, "delta": ", can", "event_id": "event_EsaixzmWlVqbNb4VMrXjr"}}
+{"t": 4077, "ev": {"type": "session.input_transcript.delta", "start_ms": 2200, "end_ms": 2400, "delta": " [clear throat", "event_id": "event_EsaiyT3fzgKdmiWbOiE6R"}}
+{"t": 4185, "ev": {"type": "session.input_transcript.delta", "start_ms": 2400, "end_ms": 2600, "delta": " ", "event_id": "event_EsaiyVv0c5PFzMSY00jOP"}}
+{"t": 4613, "ev": {"type": "session.input_transcript.delta", "start_ms": 2800, "end_ms": 3000, "delta": "]please", "event_id": "event_EsaiyCNVQGa3LLOSl2jmk"}}
+{"t": 4876, "ev": {"type": "session.input_transcript.delta", "start_ms": 3000, "end_ms": 3200, "delta": " say", "event_id": "event_Esaiy6wjO0pCAgt2SEgGs"}}
+{"t": 5067, "ev": {"type": "session.output_transcript.delta", "start_ms": 3200, "end_ms": 3400, "delta": " Yes.", "event_id": "event_EsaizF4BWFpzVrxkrjNja"}}
+{"t": 5258, "ev": {"type": "session.input_transcript.delta", "start_ms": 3400, "end_ms": 3600, "delta": " yes", "event_id": "event_EsaizjeWIGfqRuO6DXCqD"}}

@@ -201,7 +201,7 @@ describe('a direct live session through the transport (C301)', () => {
     const session = w.opened(await w.materialized())
     await settle()
     w.emit('open')
-    const said = { type: 'session.input_transcript.delta', start_ms: 0, end_ms: 200, delta: 'Hi' }
+    const said = { type: 'session.input_transcript.delta', start_ms: 0, end_ms: 200, delta: 'Hi.' }
     for (const message of [
       { event_id: 'e1', type: 'session.started', session: { id: 'live_u2_test' } },
       { ...said, event_id: 'e2' },
@@ -220,7 +220,7 @@ describe('a direct live session through the transport (C301)', () => {
       { kind: 'opened', expiresAt: null },
       {
         kind: 'event',
-        event: { t: 'transcript', who: 'caller', startMs: 0, endMs: 200, text: 'Hi' },
+        event: { t: 'transcript', who: 'caller', startMs: 0, endMs: 200, text: 'Hi.' },
       },
       { kind: 'command', id, outcome: 'accepted' },
     ])
@@ -228,6 +228,32 @@ describe('a direct live session through the transport (C301)', () => {
       { type: 'session.thinking.append', event_id: id, delegation_id: null, content: '' },
     ])
     expect(session.input.media({ modality: 'voice', bytes: new Uint8Array([1]) })).toBe('dropped')
+    await w.built.close()
+  })
+
+  it('reads the side channel as segments, a delegation after the segment that asked for it', async () => {
+    const w = world(async () => MADE)
+    const session = w.opened(await w.materialized())
+    await settle()
+    w.emit('open')
+    const caller = 'session.input_transcript.delta'
+    for (const [at, message] of [
+      { type: 'session.started', session: { id: 'live_u2_test' } },
+      { type: caller, start_ms: 0, end_ms: 200, delta: ' Find' },
+      { type: caller, start_ms: 200, end_ms: 400, delta: ' a train' },
+      { type: 'session.output_transcript.delta', start_ms: 300, end_ms: 500, delta: ' Sure.' },
+      { type: caller, start_ms: 400, end_ms: 600, delta: ' to Bergen' },
+      { type: 'session.delegation.created', offset_ms: 650, delegation: { id: 'd1' } },
+    ].entries())
+      w.emit('message', { event_id: `s${String(at)}`, ...message })
+    const facts = await read(session, 6)
+    expect(facts.map(fact => (fact.kind === 'event' ? fact.event : fact.kind))).toEqual([
+      'upstream',
+      'opened',
+      { t: 'transcript', who: 'model', startMs: 300, endMs: 500, text: 'Sure.' },
+      { t: 'transcript', who: 'caller', startMs: 0, endMs: 600, text: 'Find a train to Bergen' },
+      { t: 'delegation', id: 'd1', offsetMs: 650 },
+    ])
     await w.built.close()
   })
 

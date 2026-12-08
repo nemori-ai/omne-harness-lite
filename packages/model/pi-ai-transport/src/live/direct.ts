@@ -1,6 +1,7 @@
 import type { LiveNotOpened } from '@omne-harness/model-contract'
 import type { LiveDevice, LiveSession } from '@omne-harness/model-contract/provider'
 import type { RouteAccounting } from '../config.ts'
+import { transcriptSegments, unrefTimer } from './segments.ts'
 import { factQueue, type LiveSocket, type LiveSocketFactory } from './session.ts'
 import { commandMessage, factsOf, LIVE_CLOSE } from './wire.ts'
 
@@ -87,10 +88,12 @@ export function openDirectSession(input: DirectSessionInput): LiveSession {
     making.abort()
     input.signal.removeEventListener('abort', finish)
     socket?.close()
+    segments.end()
     end()
     input.ended()
   }
   const { facts, push, end } = factQueue(() => phase === 'gone', finish)
+  const segments = transcriptSegments({ emit: push, timer: unrefTimer })
   const hear = (data: unknown) => {
     if (phase === 'gone' || typeof data !== 'string') return
     let message: unknown
@@ -104,7 +107,8 @@ export function openDirectSession(input: DirectSessionInput): LiveSession {
       if (seen.has(id)) return
       seen.add(id)
     }
-    for (const fact of factsOf(message, input.accounting)) if (fact.kind !== 'media') push(fact)
+    for (const fact of factsOf(message, input.accounting))
+      if (fact.kind !== 'media') segments.take(fact)
   }
   const attach = (made: Made) => {
     phase = 'attaching'

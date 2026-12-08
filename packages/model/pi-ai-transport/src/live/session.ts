@@ -1,5 +1,6 @@
 import type { LiveFact, LiveSession } from '@omne-harness/model-contract/provider'
 import type { RouteAccounting } from '../config.ts'
+import { transcriptSegments, unrefTimer } from './segments.ts'
 import { commandMessage, factsOf, LIVE_CLOSE, mediaMessage } from './wire.ts'
 
 /** The part of a WebSocket a session uses; Node's own `WebSocket` is one. */
@@ -66,10 +67,12 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
     phase = 'gone'
     input.signal.removeEventListener('abort', finish)
     socket?.close()
+    segments.end()
     end()
     input.ended()
   }
   const { facts, push, end } = factQueue(() => phase === 'gone', finish)
+  const segments = transcriptSegments({ emit: push, timer: unrefTimer })
   const say = (message: Readonly<Record<string, unknown>>) => socket?.send(JSON.stringify(message))
 
   try {
@@ -87,7 +90,7 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
       } catch {
         return
       }
-      for (const fact of factsOf(message, input.accounting)) push(fact)
+      for (const fact of factsOf(message, input.accounting)) segments.take(fact)
     })
     socket.addEventListener('close', finish)
     socket.addEventListener('error', finish)
