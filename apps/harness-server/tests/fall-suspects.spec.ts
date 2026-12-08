@@ -11,8 +11,11 @@ describe('which units a worker that fell was at work on', () => {
     expect(suspects.fell(1, untraced)).toEqual([])
   })
 
-  it('none, when it never answered a beat and the door gave it nothing', () => {
+  it('none, when it never answered a beat and the door gave it nothing, or only a request that names no unit', () => {
     expect(new Suspects().fell(1, untraced)).toEqual([])
+    const suspects = new Suspects()
+    suspects.given(1, undefined)
+    expect(suspects.fell(1, untraced)).toEqual([])
   })
 
   it('the one its last words trace the fall to, whatever else it worked on', () => {

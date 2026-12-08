@@ -203,7 +203,7 @@ export class Front {
 
   #send(relay: Relay, slot: number, tries: number): void {
     const { incoming, outgoing, body } = relay
-    if (relay.unit !== undefined) this.#suspects.given(slot, relay.unit)
+    this.#suspects.given(slot, relay.unit)
     const socketPath = socketOf(this.#options.stateRoot, { role: 'worker', slot })
     const { 'transfer-encoding': _chunked, ...headers } = incoming.headers
     const forwarded = request(

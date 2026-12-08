@@ -29,7 +29,8 @@ export class Suspects {
     this.#back.set(slot, back)
   }
 
-  given(slot: number, unit: string): void {
+  given(slot: number, unit: string | undefined): void {
+    if (unit === undefined) return
     const kept = this.#given.get(slot) ?? [new Set<string>(), new Set<string>()]
     kept[0].add(unit)
     this.#given.set(slot, kept)

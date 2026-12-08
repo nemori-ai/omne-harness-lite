@@ -46,7 +46,8 @@ function heard(stateRoot: string, operator?: string) {
   const forwarded: S0Record[] = []
   const stderr: string[] = []
   const announced: unknown[] = []
-  const alive: unknown[] = []
+  const alive: ChildName[] = []
+  const beats: unknown[] = []
   const setting: ChildSetting = {
     stateRoot,
     readinessTimeoutMs: 1234,
@@ -55,9 +56,10 @@ function heard(stateRoot: string, operator?: string) {
     forward: record => forwarded.push(record),
     stderr: line => stderr.push(line),
     announce: (from, message) => announced.push([from, message]),
-    onAlive: (from, said) => alive.push(said === undefined ? from : [from, said]),
+    onAlive: from => alive.push(from),
+    onBeat: (from, said) => beats.push([from, said]),
   }
-  return { setting, forwarded, stderr, announced, alive }
+  return { setting, forwarded, stderr, announced, alive, beats }
 }
 
 const until = async (done: () => boolean): Promise<void> => {
@@ -129,7 +131,8 @@ describe('one child of the daemon', () => {
     expect(h.announced).toHaveLength(1)
     child.process.send({ control: 'ping' })
     await until(() => h.alive.length >= 2)
-    expect(h.alive).toEqual([worker, [worker, { control: 'pong', working: ['t/ses_1'] }]])
+    expect(h.alive).toEqual([worker, worker])
+    expect(h.beats).toEqual([[worker, { control: 'pong', working: ['t/ses_1'] }]])
     await stopChild(child, 2000)
     expect(h.forwarded.map(each => (each['record'] as S0Record).kind)).toEqual(['argv'])
   })

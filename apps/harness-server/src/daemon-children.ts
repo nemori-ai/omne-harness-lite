@@ -24,8 +24,9 @@ export type ChildSetting = Readonly<{
   stderr: (line: string) => void
   /** What a child announces about itself, by the child it came from. */
   announce?: (from: ChildName, message: Readonly<Record<string, unknown>>) => void
-  /** A child started or answered the heartbeat, and what it said with its answer. */
-  onAlive?: (from: ChildName, said?: unknown) => void
+  /** A child started or answered the heartbeat: the ports that served it are there. */
+  onAlive?: (from: ChildName) => void
+  onBeat?: (from: ChildName, said: unknown) => void
 }>
 
 function argsOf(name: ChildName, setting: ChildSetting): string[] {
@@ -73,7 +74,9 @@ function onSaid(name: ChildName, setting: ChildSetting): (said: unknown) => void
   return said => {
     if (typeof said !== 'object' || said === null) return
     if (!('control' in said)) return setting.announce?.(name, said as Record<string, unknown>)
-    if (said.control === 'pong') setting.onAlive?.(name, said)
+    if (said.control !== 'pong') return
+    setting.onAlive?.(name)
+    setting.onBeat?.(name, said)
   }
 }
 

@@ -175,10 +175,11 @@ function castOf(options: DaemonOptions): Cast {
     forward: record => options.write(record),
     stderr,
     announce: (from, message) => front.announced(from, message),
-    onAlive: (from, said) => {
-      if (from.slot === undefined) return
-      liveness.answered(from.slot)
-      if (said !== undefined) front.beat(from.slot, said)
+    onAlive: from => {
+      if (from.slot !== undefined) liveness.answered(from.slot)
+    },
+    onBeat: (from, said) => {
+      if (from.slot !== undefined) front.beat(from.slot, said)
     },
   })
   return { workers, files, storage, slots, names: [storage, ...slots], liveness, front, children }

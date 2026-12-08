@@ -119,6 +119,26 @@ const SCRIPT = {
   ],
 }
 
+const HOLDS = {
+  steps: [
+    {
+      when: { has: [WORDS], lacks: ['call_lab_hold'] },
+      call: [
+        {
+          id: 'call_lab_hold',
+          tool: 'Shell',
+          arguments: {
+            command: 'execute',
+            intent: 'hold the run open',
+            params: { script: 'sleep 20' },
+          },
+        },
+      ],
+    },
+    { when: { has: [WORDS, 'call_lab_hold'] }, say: '好了。' },
+  ],
+}
+
 describe('the lab assembly under the daemon profile', () => {
   it(
     'answers the model by the script in every process, and gives the readings and the time through the daemon',
@@ -601,6 +621,90 @@ describe('the lab assembly under the daemon profile', () => {
       const shown = async () => bodyOf(await omne(['schedule', 'job', '--job', job]))
       await until(async () => (await shown())['state'] === 'concluded', 'the program to conclude')
       expect(await shown()).toMatchObject({ state: 'concluded', outcome: 'succeeded' })
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
+
+  it(
+    'has a fall of a worker put on the unit the worker said it was at work on, though the door sent that unit nothing for many beats',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const home = join(root, 'home-beat')
+      const workspace = join(root, 'workspace-beat')
+      mkdirSync(workspace, { recursive: true })
+      const script = join(root, 'script-beat.json')
+      writeFileSync(script, JSON.stringify(HOLDS))
+      const distribution = join(root, 'beat.distribution.json')
+      const once = { unitPause: { falls: 1, withinSeconds: 600 } }
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      writeFileSync(
+        distribution,
+        JSON.stringify({ ...bundled, profile: 'daemon', workers: 2, ...once }),
+      )
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
+      let gone: number | null | undefined
+      void serving.ended.then(code => (gone = code))
+      await until(
+        () => {
+          if (gone !== undefined)
+            throw new Error(
+              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+            )
+          return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
+        },
+        'the lab daemon to accept',
+        120_000,
+      )
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, 'omne-beat'), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'beat'])).status).toBe(0)
+      const created = await omne(['create-session', '--definition', 'coding'])
+      const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+      expect(session, created.stdout + created.stderr).not.toBe('')
+      expect((await omne(['send-input', '--session', session, '--text', WORDS])).status).toBe(0)
+      const routed = () =>
+        linesOf(serving.out(), 'route').findLast(line =>
+          String(line['unit']).endsWith(`/${session}`),
+        )
+      await until(() => routed() !== undefined, 'the session to be routed')
+      const slot = routed()?.['slot']
+      const children = linesOf(serving.out(), 'startup-result')[0]?.['children']
+      const holder = (children as readonly { slot?: number; pid?: number }[] | undefined)?.find(
+        child => child.slot === slot,
+      )
+      const pid = Number(holder?.pid)
+      if (!(pid > 0)) throw new Error('no pid of the worker that holds the session')
+      // The run is held open by its tool call; the door remembers what it sent a worker for two beats only.
+      await new Promise(done => setTimeout(done, 6_000))
+      process.kill(pid, 'SIGKILL')
+      await until(
+        () => linesOf(serving.out(), 'child-restarted').some(line => line['slot'] === slot),
+        'the worker to start again',
+      )
+      expect(
+        linesOf(serving.out(), 'unit-poisoned').map(line => [line['unit'], line['falls']]),
+      ).toEqual([[routed()?.['unit'], 1]])
       serving.child.stdin?.end()
       expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
     },
