@@ -74,6 +74,25 @@ function eitherSource(
   }
 }
 
+const UNIT_UNASKED = {
+  kind: 'unavailable',
+  owner: 'harness.tenant-governance',
+  phase: 'unit',
+  reason: 'the tenant unit could not be asked',
+} as const
+
+/** Whether this process runs the tenant-wide work, asked once before anything is opened for the tenant. A unit
+ *  that could not be asked gives no mode: nothing is opened, and the next opening asks again. */
+function claimedMode(unit: TenantUnitGate | undefined, tenantRef: string) {
+  let claiming: ReturnType<TenantUnitGate['hold']> | undefined
+  return async (): Promise<TenantGovernanceMode | undefined> => {
+    claiming ??= unit === undefined ? Promise.resolve({ kind: 'held' }) : unit.hold(tenantRef)
+    const claim = await claiming
+    if (claim.kind === 'unavailable') return undefined
+    return claim.kind === 'held' ? 'provider' : 'reader'
+  }
+}
+
 export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) {
   const options = {
     ...input,
@@ -133,17 +152,13 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     ...targetsRegistration,
   })
   const independentTargets = independentTargetsOf(targetsOwner, options.scope.tenantRef)
-  // Whether this process runs the tenant-wide work is asked once, before anything is opened for the tenant.
-  let claiming: ReturnType<TenantUnitGate['hold']> | undefined
-  const claimOnce = () =>
-    (claiming ??=
-      options.unit === undefined
-        ? Promise.resolve({ kind: 'held' as const })
-        : options.unit.hold(options.scope.tenantRef))
-  const modeOf = async (): Promise<TenantGovernanceMode> =>
-    (await claimOnce()).kind === 'held' ? 'provider' : 'reader'
+  const modeOf = claimedMode(options.unit, options.scope.tenantRef)
   async function open(): ReturnType<TenantGovernanceAssembly['open']> {
     const mode = await modeOf()
+    if (mode === undefined) {
+      await targetsOwner.close()
+      return UNIT_UNASKED
+    }
     const runtime = await assembly.open(mode)
     if (runtime.kind !== 'created') {
       await targetsOwner.close()

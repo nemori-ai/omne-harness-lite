@@ -29,7 +29,7 @@ const WRITE_DESTINATIONS = new Set([
 export function prepareTenantGovernanceWithSettings(
   options: Omit<TenantGovernanceOptions, 'settings'> &
     Pick<SettingsCatalogOptions, 'registry' | 'clock' | 'cursorLifetimeMs' | 'warn'> &
-    Readonly<{ openMode?: () => Promise<TenantGovernanceMode> }>,
+    Readonly<{ openMode?: () => Promise<TenantGovernanceMode | undefined> }>,
 ) {
   const { combinationVersion, manifestDigest } = governanceStorageCombinations(
     options.materials,
@@ -72,7 +72,12 @@ export function prepareTenantGovernanceWithSettings(
     release: () => permissionRelease?.(),
     ...(options.permissionDeclared === undefined ? {} : { declared: options.permissionDeclared }),
     async epoch() {
-      const runtime = await (opening ??= open(await (options.openMode?.() ?? 'provider')))
+      if (opening === undefined) {
+        const mode = await (options.openMode?.() ?? 'provider')
+        if (mode === undefined) return undefined
+        opening ??= open(mode)
+      }
+      const runtime = await opening
       return runtime.kind === 'created' ? runtime.epoch : undefined
     },
   })

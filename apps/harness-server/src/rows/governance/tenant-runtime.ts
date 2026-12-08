@@ -306,6 +306,12 @@ export type TenantGovernanceAssembly = Readonly<{
     | Readonly<{
         kind: 'unavailable'
         owner: 'harness.tenant-governance'
+        phase: 'unit'
+        reason: string
+      }>
+    | Readonly<{
+        kind: 'unavailable'
+        owner: 'harness.tenant-governance'
         phase: 'installation'
         reason: string
         close: Extract<Awaited<ReturnType<typeof open>>, { kind: 'created' }>['close']

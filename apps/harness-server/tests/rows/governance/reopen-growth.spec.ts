@@ -35,6 +35,7 @@ import { prepareInstalledTenantGovernance } from '../../../src/rows/governance/t
 import { createToolGovernanceDefinitionSource } from '../../../src/rows/governance/tool-definition-source.ts'
 import type { TenantGovernanceOptions } from '../../../src/rows/governance/tenant-runtime.ts'
 import { deriveTransactionDomain } from '../../../src/rows/session-storage/directory.ts'
+import type { TenantUnitGate, UnitHold } from '../../../src/unit-gate.ts'
 import {
   TENANT_DOMAIN_PARTICIPANTS,
   compositeManifestDigest,
@@ -53,7 +54,7 @@ afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close()
 })
 
-async function governedTenant() {
+async function governedTenant(unit?: TenantUnitGate) {
   const release = await loadProductionRelease()
   if (release.kind !== 'trusted') throw new Error(JSON.stringify(release))
   const materials = await productionStorageCatalog(async () => release)
@@ -182,6 +183,7 @@ async function governedTenant() {
       ),
       release,
       installationConcurrency: LOCAL_GOVERNANCE_OPENING.installationConcurrency,
+      ...(unit === undefined ? {} : { unit }),
       permissionDeclarations: () => release.manifest.entries.map(releasedDeclaration),
       organizationTargets: sources.targets,
       categories,
@@ -252,4 +254,44 @@ it('reopens the same tenant governance six times without growing the identity or
   }
   expect(tenant.warnings.filter(message => message.startsWith('settings catalog'))).toEqual([])
   expect(after[5]).toEqual(after[1])
+}, 120000)
+
+/** A tenant whose governance a provider has open, as after a restart that left its scope open; then the unit answers these. */
+async function withProviderOpen(...answers: UnitHold[]) {
+  let asked = 0
+  const tenant = await governedTenant({
+    hold: async () => {
+      asked += 1
+      return asked === 1 ? { kind: 'held' } : (answers.shift() ?? { kind: 'held' })
+    },
+  })
+  const provider = await tenant.prepare().open()
+  if (provider.kind !== 'created') throw new Error(JSON.stringify(provider))
+  return { tenant, provider, asked: () => asked - 1 }
+}
+
+it('opens nothing while the tenant unit cannot be asked, and asks it again at the next opening: held then, it opens as the provider', async () => {
+  const { tenant, provider, asked } = await withProviderOpen({
+    kind: 'unavailable',
+    diagnostic: 'the storage service is away',
+  })
+  const first = tenant.prepare()
+  expect(await first.open()).toMatchObject({ kind: 'unavailable', phase: 'unit' })
+  expect(await first.open()).toMatchObject({ kind: 'unavailable', phase: 'unit' })
+  expect(asked()).toBe(1)
+  expect(await provider.close()).toMatchObject({ kind: 'closed' })
+  const runtime = await tenant.prepare().open()
+  if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
+  expect([runtime.mode, asked()]).toEqual(['provider', 2])
+  expect(await runtime.close()).toMatchObject({ kind: 'closed' })
+}, 120000)
+
+it('opens as a reader where another process holds the tenant unit, without asking again', async () => {
+  const { tenant, provider, asked } = await withProviderOpen({ kind: 'elsewhere', owner: 'w1' })
+  const prepared = tenant.prepare()
+  const runtime = await prepared.open()
+  if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
+  expect([runtime.mode, asked(), await prepared.open()]).toEqual(['reader', 1, runtime])
+  expect(await runtime.close()).toMatchObject({ kind: 'closed' })
+  expect(await provider.close()).toMatchObject({ kind: 'closed' })
 }, 120000)
