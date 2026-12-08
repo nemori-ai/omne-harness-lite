@@ -124,10 +124,8 @@ export type LiveRequest = Readonly<{
   voice: string | null
   standby?: Readonly<{ idleSeconds: string }>
   media: Readonly<{ via: 'link'; audio: string }> | Readonly<{ via: 'direct'; handshake: string }>
-  /** Questions the upstream answers of each sentence one side says; absent is the same as none. */
   asks?: readonly LiveAsk[]
 }>
-/** One question asked of what one side just said: true when, by its instructions; given out when at least `from`. */
 export type LiveAsk = Readonly<{
   name: string
   about: 'caller' | 'model'

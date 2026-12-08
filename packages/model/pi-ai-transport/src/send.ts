@@ -96,7 +96,6 @@ export type PiLiveSend = Readonly<{
   representation: Adoption
   via: 'link' | 'direct'
   start: Readonly<Record<string, unknown>>
-  /** The questions the start asks, weighed on what the upstream answers; none when absent. */
   asks?: readonly LiveAsk[]
   release(): Promise<void>
 }>

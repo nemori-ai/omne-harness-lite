@@ -37,7 +37,6 @@ export type LiveStart = Readonly<{
 }>
 
 type Who = LiveAsk['about']
-/** The transcript of each side, by the type of its deltas upstream. */
 const TRANSCRIPT: Readonly<Record<Who, string>> = {
   caller: 'session.input_transcript.delta',
   model: 'session.output_transcript.delta',
@@ -59,14 +58,12 @@ function triggersOf(asks: readonly LiveAsk[] = []): Message {
   return triggers.length === 0 ? {} : { triggers }
 }
 
-/** A decision of the upstream on one delta of one side: which delta, and the answer to each question. */
 export type LiveDecided = Readonly<{
   kind: 'decided'
   source: string
   who: Who
   answers: readonly Readonly<{ name: string; probability: number }>[]
 }>
-/** What one upstream message makes: the facts of the call, or a decision only the segments weigh. */
 export type WireFact = LiveFact | LiveDecided
 
 /** The role a message of the history is said as, and the type of its one text part. */
@@ -192,7 +189,6 @@ function decided(message: Message): readonly WireFact[] {
   return [{ kind: 'decided', source, who, answers }]
 }
 
-/** The identity the upstream gave a message, by which a decision names the delta it answers. */
 export function deltaIdOf(message: unknown): string | null {
   return isRecord(message) && typeof message.event_id === 'string' ? message.event_id : null
 }

@@ -83,7 +83,6 @@ export type NamedLive = Readonly<{
   history?: readonly unknown[] | undefined
   voice?: string | undefined
   media?: unknown
-  /** Questions asked of what each side says, judged with the request. */
   asks?: unknown
 }>
 export type NamedGeneration = Readonly<{

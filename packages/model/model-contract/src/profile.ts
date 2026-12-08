@@ -108,7 +108,6 @@ export type LiveProfile = Readonly<{
   audioFormats: readonly [string, ...string[]]
   maxSessionSeconds: string | null
   limits: LiveLimits
-  /** It answers the questions of a request; absent, a request that asks any is not formed. */
   asks?: true
 }>
 export const GENERATION_PARAMETERS = [

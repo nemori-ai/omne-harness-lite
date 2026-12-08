@@ -26,7 +26,6 @@ type Open = {
   endMs: number
   text: string
   cancel: () => void
-  /** The deltas it holds, the last one last, and the answers already come for any of them. */
   deltas: string[]
   early: Map<string, Answers>
 }
@@ -46,7 +45,6 @@ export function transcriptSegments(
 ) {
   const lines = new Map((input.asks ?? []).map(ask => [`${ask.about}/${ask.name}`, ask.from]))
   const open = new Map<Who, Open>()
-  // The segments given out whose last delta is not answered yet, by that delta.
   const waiting = new Map<string, Span & Readonly<{ who: Who }>>()
   let ended = false
   const held: Held[] = []
@@ -102,7 +100,6 @@ export function transcriptSegments(
       giveOut(who)
     else segment.cancel = input.timer(SEGMENT_QUIET_MS, () => giveOut(who))
   }
-  // A decision counts only when it names the last delta of a segment of its own side; it is weighed once.
   const decided = ({ source, who, answers }: LiveDecided) => {
     const given = waiting.get(source)
     if (given !== undefined) {
@@ -116,7 +113,6 @@ export function transcriptSegments(
       segment.early.set(source, answers)
   }
   return {
-    /** One fact of the call, with the identity of the message it came in when it had one. */
     take(fact: WireFact, delta: string | null = null) {
       if (fact.kind === 'decided') return ended ? undefined : decided(fact)
       if (fact.kind === 'event' && fact.event.t === 'transcript') {
