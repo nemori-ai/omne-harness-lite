@@ -3,10 +3,12 @@
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { TREE, sleep } from './lib.mjs'
-import { LIVE, callAndHangUp, keepHistory, liveKey } from './live-desk.mjs'
+import { LIVE, callAndHangUp, history, keepHistory, liveKey } from './live-desk.mjs'
 
 const API = 'https://api.openai.com/v1/live/sessions'
 const CALLS = process.env.LV_CALLS ?? join(TREE, 'tmp/live-line/logs/persona/calls.md')
+const offers = new WeakMap()
+const exposed = new WeakSet()
 const AUDIO = new Set(['session.output_audio.delta', 'session.input_audio.append'])
 
 function pageSide() {
@@ -33,6 +35,7 @@ function pageSide() {
       st.omne.push(this)
       this.addEventListener('track', event => {
         mark('omne-track')
+        dispatchEvent(new CustomEvent('persona-track', { detail: event.track }))
         void route(event.track)
       })
     }
@@ -72,6 +75,7 @@ function pageSide() {
       const got = new Promise(done =>
         pc.addEventListener('track', event => {
           st.remote = event.track
+          dispatchEvent(new CustomEvent('persona-track', { detail: event.track }))
           mark('person-track')
           done()
         }),
@@ -159,7 +163,7 @@ export async function attachPersona(d, page, { instructions, via, hardMs = 120_0
     side.addEventListener('close', ({ code }) => note('side.close', { code }))
   }
 
-  await page.exposeFunction('__personaOffer', async sdp => {
+  offers.set(page, async sdp => {
     const body = { session: { model: LIVE, instructions }, transport: { type: 'webrtc', sdp } }
     note('create.request', { instructions })
     const response = await fetch(API, {
@@ -182,6 +186,10 @@ export async function attachPersona(d, page, { instructions, via, hardMs = 120_0
     attach(state.id)
     return { ok: true, sdp: made.transport.sdp }
   })
+  if (!exposed.has(page)) {
+    exposed.add(page)
+    await page.exposeFunction('__personaOffer', sdp => offers.get(page)(sdp))
+  }
   await page.evaluate(pageSide)
 
   const finish = async (all, why) => {
@@ -316,15 +324,21 @@ export function talkLog(d, persona) {
   }
 }
 
+const countEnds = text =>
+  (text.match(/^#\d+ message\.\w+: Live call[^\n]*: it ended/gmu) ?? []).length
+
 /** Opens the person, presses 通话, tells the person the line is up once it is, and hangs up when `until` holds. */
 export async function callWithPersona(d, page, snap, options) {
   const { instructions, via, kick, until, seconds, onTick = async () => undefined } = options
-  const persona = await attachPersona(d, page, { instructions, via, label: 'call' })
+  const label = options.label ?? 'call'
+  const hardMs = options.hardMs ?? 120_000
+  const persona = await attachPersona(d, page, { instructions, via, label, hardMs })
+  const endedBefore = countEnds(history(d))
   d.record(`\n「人」的人设：\n\n${instructions}\n`)
   const talk = talkLog(d, persona)
   try {
     const call = await callAndHangUp(d, page, snap, {
-      label: 'call',
+      label,
       seconds,
       settleMs: options.settleMs ?? 5000,
       onPressed: talk.pressed,
@@ -339,8 +353,7 @@ export async function callWithPersona(d, page, snap, options) {
       until: () => until(persona),
     })
     await persona.close()
-    const endsIn = () =>
-      (keepHistory(d).match(/^#\d+ message\.\w+: Live call[^\n]*: it ended/gmu) ?? []).length
+    const endsIn = () => countEnds(keepHistory(d)) - endedBefore
     let ends = endsIn()
     for (let turn = 0; turn < 10 && ends === 0; turn += 1) {
       await sleep(1000)

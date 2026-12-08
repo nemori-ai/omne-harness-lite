@@ -39,7 +39,7 @@ function header(bytes) {
  * Writes `out` from `script`: `{ silence: seconds }` or `{ say: text }`, in order. Answers when each sentence
  * starts and ends, in seconds from the start of the file, and the length of the file.
  */
-export function speechWav(script, out, { rate = 150 } = {}) {
+export function speechWav(script, out, { rate = 150, voice } = {}) {
   const work = realpathSync(mkdtempSync(join(tmpdir(), 'omne-voice-')))
   try {
     const parts = []
@@ -55,7 +55,10 @@ export function speechWav(script, out, { rate = 150 } = {}) {
       const aiff = join(work, `${String(index)}.aiff`)
       const wav = join(work, `${String(index)}.wav`)
       for (const [command, argv] of [
-        ['say', ['-r', String(rate), '-o', aiff, part.say]],
+        [
+          'say',
+          ['-r', String(rate), ...(voice === undefined ? [] : ['-v', voice]), '-o', aiff, part.say],
+        ],
         ['afconvert', ['-f', 'WAVE', '-d', `LEI16@${String(RATE)}`, '-c', '1', aiff, wav]],
       ]) {
         const done = spawnSync(command, argv, { encoding: 'utf8' })
