@@ -466,6 +466,11 @@ export function hasContent(block: ModelBlock): boolean {
   if (block.kind === 'text' || block.kind === 'thinking') return block.text.length > 0
   return 'inline' in block ? block.inline.length > 0 : true
 }
+export function carriesContent(fact: TransportFact): boolean {
+  if (fact.kind === 'block-delta') return fact.delta.length > 0
+  if (fact.kind === 'block-replace') return fact.value.length > 0
+  return fact.kind === 'block-seal' && hasContent(fact.block)
+}
 export function sealsWhole(block: ModelBlock): boolean {
   return block.kind === 'image' || block.kind === 'file' || block.kind === 'reasoning_state'
 }

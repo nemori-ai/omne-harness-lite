@@ -51,8 +51,8 @@ import {
 } from './value.ts'
 import {
   completionOf,
+  carriesContent,
   encodedBytes,
-  hasContent,
   makePage,
   MAX_TERMINATION_BYTES,
   pageEnd,
@@ -192,7 +192,7 @@ function fillBlock(
   const value = fact.kind === 'block-delta' ? prior.value + fact.delta : fact.value
   dispatch.blocks = dispatch.blocks.map(b => (b.index === prior.index ? { ...prior, value } : b))
   dispatch.nextSeq.set(fact.index, String(BigInt(dispatch.nextSeq.get(fact.index) ?? '0') + 1n))
-  if ((fact.kind === 'block-delta' ? fact.delta : fact.value).length > 0) {
+  if (carriesContent(fact)) {
     dispatch.hadContent.add(fact.index)
     dispatch.record = { ...dispatch.record, firstContent: 'observed' }
   }
@@ -223,7 +223,7 @@ function sealBlock(
   dispatch.blocks = prior
     ? dispatch.blocks.map(b => (b.index === fact.index ? next : b))
     : [...dispatch.blocks, next]
-  if (hasContent(fact.block)) dispatch.record = { ...dispatch.record, firstContent: 'observed' }
+  if (carriesContent(fact)) dispatch.record = { ...dispatch.record, firstContent: 'observed' }
   return null
 }
 function trimBlock(
