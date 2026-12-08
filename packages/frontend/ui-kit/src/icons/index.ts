@@ -54,6 +54,8 @@ export const ConversationIcon = defineIcon('conversation', GLYPHS.conversation)
 export const QuestionIcon = defineIcon('question', GLYPHS.question)
 export const FileIcon = defineIcon('file', GLYPHS.file)
 export const ImageIcon = defineIcon('image', GLYPHS.image)
+export const CallIcon = defineIcon('call', GLYPHS.call)
+export const MicrophoneIcon = defineIcon('microphone', GLYPHS.microphone)
 export const AudioIcon = defineIcon('audio', GLYPHS.audio)
 export const VideoIcon = defineIcon('video', GLYPHS.video)
 export const FolderIcon = defineIcon('folder', GLYPHS.folder)
@@ -117,6 +119,8 @@ export const ICONS: Readonly<Record<string, Icon>> = {
   question: QuestionIcon,
   file: FileIcon,
   image: ImageIcon,
+  call: CallIcon,
+  microphone: MicrophoneIcon,
   audio: AudioIcon,
   video: VideoIcon,
   folder: FolderIcon,
