@@ -493,7 +493,7 @@ it(
     try {
       expect(
         await measureModelPreparation({ preparation: real.preparation, input: INPUT, measurement }),
-      ).toEqual({ ok: REQUEST })
+      ).toEqual({ ok: { ...REQUEST, chain: { followUp: 'expected', change: 'none' } } })
     } finally {
       await real.close()
     }
