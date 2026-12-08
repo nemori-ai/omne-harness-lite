@@ -1,5 +1,6 @@
 import type { AttachedEntry, Reader } from '@omne-harness/shell-contract'
 import type { ChildSessionsStore } from '../model/child-sessions.ts'
+import type { LoopKindsStore } from '../model/loop-kinds.ts'
 import type { SessionLoopSource } from '../model/session-loop.ts'
 import {
   Button,
@@ -239,6 +240,7 @@ export type LoopTab = Readonly<{
   source: Reader<SessionLoopSource>
   children: ChildSessionsStore
   enter: (session: string) => void
+  kinds: LoopKindsStore
 }>
 
 /** The side area of a session: the entries others placed, then 环 while a drawing is offered, then 后台 while calls run there. */
@@ -270,8 +272,14 @@ export function SideWithBackground({
   }
   const offered = loop?.source ?? NO_LOOP
   const source = useSyncExternalStore(offered.subscribe, offered.get)
+  const kinds = loop?.kinds
+  const subscribe = useCallback(
+    (listener: () => void) => kinds?.subscribe(tenant, session, listener) ?? (() => undefined),
+    [kinds, tenant, session],
+  )
+  const kind = useSyncExternalStore(subscribe, () => kinds?.read(tenant, session) ?? 'other')
   const drawn: readonly SideEntry[] =
-    source === undefined || loop === undefined
+    source === undefined || loop === undefined || kind === 'graph'
       ? []
       : [
           {

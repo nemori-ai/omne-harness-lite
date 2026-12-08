@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import type { LoopView } from '../src/model/loop-machine.ts'
 import { SessionLoop, SessionLoopRow } from '../src/view/session-loop.tsx'
@@ -69,7 +69,7 @@ it('says an open execution it cannot read where it stands, and lights nothing', 
 
 it('draws the way the last run walked when asked, and the next graph at rest when not', () => {
   drawn({ shown: idle as never }, true)
-  expect(now()).toBe('官方环上一次走过的路。')
+  expect(now()).toBe('官方环这一次做完了。')
   expect(states()).toMatchObject({
     取输入: 'walked',
     模型调用: 'walked',
@@ -161,4 +161,52 @@ it('draws a row still reading as the kit loading state, and says it does not run
   render(<SessionLoopRow driver={still({})} onRunning={on => running.push(on)} />)
   expect(screen.getByRole('status', { name: '正在读' })).toBeTruthy()
   expect(running).toEqual([false])
+})
+
+it('says how the last run ended: failed, or interrupted with the stops it finished and the ones it stopped (C408)', () => {
+  const at = (last: unknown) =>
+    render(
+      <SessionLoop
+        driver={still({ shown: { ...idle, last: { standing: last } } as never })}
+        ended={true}
+      />,
+    )
+  at({
+    exits: [
+      { node: 'take', exit: 'taken', to: 'model', times: 1 },
+      { node: 'model', exit: 'reply', to: 'act', times: 1 },
+    ],
+    shares: [],
+    stopped: [{ node: 'act', times: 1 }],
+  })
+  expect(now()).toBe('官方环这一次被中断了。做完的：取输入、模型调用；被停下的：执行动作。')
+  cleanup()
+  at({
+    exits: [
+      { node: 'take', exit: 'taken', to: 'model', times: 1 },
+      { node: 'model', exit: 'blocked', to: 'wait_person', times: 1 },
+      { node: 'wait_person', exit: 'nobody', to: 'fail_blocked', times: 1 },
+    ],
+    shares: [],
+    stopped: [],
+  })
+  expect(now()).toBe('官方环这一次失败了。')
+})
+
+it('tells which stop the person picked, with its title and state, none before a pick (C408)', () => {
+  const picked: unknown[] = []
+  render(
+    <SessionLoop
+      driver={still({ shown: driven as never })}
+      ended={false}
+      onSelect={stop => picked.push(stop)}
+    />,
+  )
+  expect(picked).toEqual([null])
+  const row = (title: string) =>
+    screen.getAllByRole('option').find(option => option.textContent?.includes(title))!
+  fireEvent.click(row('模型调用'))
+  expect(picked.at(-1)).toEqual({ path: ['model'], title: '模型调用', state: 'doing' })
+  fireEvent.click(row('取输入'))
+  expect(picked.at(-1)).toEqual({ path: ['take'], title: '取输入', state: 'walked' })
 })

@@ -20,7 +20,7 @@ import {
 import { arrangeChildren, type ChildRow } from '../model/child-rows.ts'
 import type { ChildrenView, ChildSessionsStore } from '../model/child-sessions.ts'
 import { isRecord, textOf } from '../model/plain.ts'
-import type { SessionLoopSource } from '../model/session-loop.ts'
+import type { PickedStop, SessionLoopSource } from '../model/session-loop.ts'
 import type { ListedSession } from '../model/session-list.ts'
 import { OpenHistoryContext } from './open-history.ts'
 import { usePublication } from './transcript-arrivals.tsx'
@@ -216,26 +216,36 @@ function SentOut({
   )
 }
 
-/** The tab 环: the loop of this session, then the sessions it sent out one to a row, and a drop when one of them speaks. */
+/** The loop of this session, then the sessions it sent out one to a row, and a drop when one of them speaks. */
 export function SessionLoopTab({
   source,
   store,
   tenant,
   session,
   enter,
+  ended = false,
+  onSelect,
 }: Readonly<{
   source: SessionLoopSource
   store: ChildSessionsStore
   tenant: string
   session: string
   enter: (session: string) => void
+  ended?: boolean
+  onSelect?: (picked: PickedStop | null) => void
 }>) {
   const [sent, setSent] = useState<ReadonlyMap<string, string>>(NONE)
   const { arrivals, said } = useArrivals(session)
   const view = useChildren(store, tenant, session, sent, arrivals)
   return (
     <div className="omne-session-loop">
-      {source.draw({ tenant, session, ended: false, onDispatched: setSent })}
+      {source.draw({
+        tenant,
+        session,
+        ended,
+        onDispatched: setSent,
+        ...(onSelect === undefined ? {} : { onSelect }),
+      })}
       {view.kind === 'unreadable' && (
         <InlineNotice tone="unknown" title="读不出这个会话派出去的 agent。" still />
       )}

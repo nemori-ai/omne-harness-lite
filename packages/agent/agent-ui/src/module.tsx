@@ -5,13 +5,20 @@ import { needProtocol, serviceKey } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { LoopDriver, type AgentClient } from './model/loop-driver.ts'
 import { agentParts } from './parts.ts'
-import { SessionLoop, SessionLoopRow, type OnDispatched } from './view/session-loop.tsx'
+import {
+  SessionLoop,
+  SessionLoopRow,
+  type OnDispatched,
+  type OnSelect,
+} from './view/session-loop.tsx'
 
 type Whose = Readonly<{ tenant: string; session: string }>
 
 /** How to draw the loop of one session, whole or as one row, and what the drawing tells the one who placed it. */
 export type SessionLoopView = Readonly<{
-  draw(input: Whose & Readonly<{ ended: boolean; onDispatched?: OnDispatched }>): ReactNode
+  draw(
+    input: Whose & Readonly<{ ended: boolean; onDispatched?: OnDispatched; onSelect?: OnSelect }>,
+  ): ReactNode
   row(input: Whose & Readonly<{ onRunning?: (running: boolean) => void }>): ReactNode
 }>
 
@@ -36,10 +43,15 @@ export function createAgentUiModule(): UiModule {
         return held
       }
       provide(sessionLoopViewKey, {
-        draw: ({ tenant, session, ended, onDispatched }) => {
+        draw: ({ tenant, session, ended, onDispatched, onSelect }) => {
           const driver = driverOf(tenant, session)
           return driver === undefined ? null : (
-            <SessionLoop driver={driver} ended={ended} onDispatched={onDispatched} />
+            <SessionLoop
+              driver={driver}
+              ended={ended}
+              onDispatched={onDispatched}
+              onSelect={onSelect}
+            />
           )
         },
         row: ({ tenant, session, onRunning }) => {

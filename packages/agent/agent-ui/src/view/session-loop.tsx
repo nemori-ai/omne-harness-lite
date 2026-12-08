@@ -6,17 +6,21 @@ import {
   LoadingIndicator,
   LoadingState,
   type LineFaces,
+  type LineState,
 } from '@omne-harness/ui-kit'
 import { graphOf, isOfficial, nameOf, standingOf } from '../model/loop-body.ts'
 import { regionOf, type Chart } from '../model/loop-chart.ts'
 import { facesOf, nowStop, sentOut } from '../model/loop-faces.ts'
 import type { LoopDriver } from '../model/loop-driver.ts'
 import type { LoopView } from '../model/loop-machine.ts'
-import { PROBLEM_WORDS, rowOf } from '../model/loop-row.ts'
+import { endedWords, PROBLEM_WORDS, rowOf } from '../model/loop-row.ts'
 
 type Source = Pick<LoopDriver, 'subscribe' | 'view'>
 /** Which stop sent each session the run dispatched: the session, and the title of the stop. */
 export type OnDispatched = (sent: ReadonlyMap<string, string>) => void
+/** The stop the person picked on the map, by its path, with its title and how it stands; none before a pick. */
+export type Picked = Readonly<{ path: readonly string[]; title: string; state: LineState }>
+export type OnSelect = (picked: Picked | null) => void
 
 /** While the frames do not come, nothing on the map says it is happening now: what stood is drawn as walked. */
 function stale(faces: LineFaces): LineFaces {
@@ -42,7 +46,9 @@ function stale(faces: LineFaces): LineFaces {
 function nowOf(body: SessionLoopBody, faces: LineFaces, chart: Chart, ended: boolean): string {
   if (body.kind === 'undriven') return '这一次执行开着，读不出它站在哪。'
   if (body.kind === 'idle')
-    return ended && body.last !== undefined ? '上一次走过的路。' : '等你说话。'
+    return ended && body.last !== undefined
+      ? endedWords(chart, faces, { kind: 'ended', ...body.last.standing })
+      : '等你说话。'
   const here = nowStop(chart, faces)
   if (here === undefined) return '正在推进。'
   return here.state === 'waiting' ? '等你说话。' : `正在做：${here.title}。`
@@ -53,11 +59,13 @@ function Drawn({
   ended,
   live,
   onDispatched,
+  onSelect,
 }: {
   body: SessionLoopBody
   ended: boolean
   live: boolean
   onDispatched: OnDispatched | undefined
+  onSelect: OnSelect | undefined
 }) {
   const [selected, setSelected] = useState<readonly string[] | null>(null)
   const chart = useMemo(() => graphOf(body), [body])
@@ -72,6 +80,13 @@ function Drawn({
   useEffect(() => {
     onDispatched?.(new Map(JSON.parse(sent) as [string, string][]))
   }, [sent, onDispatched])
+  const face = selected === null || faces === null ? null : faces.stop(selected)
+  const picked = JSON.stringify(
+    face === null ? null : { path: selected, title: face.title, state: face.state },
+  )
+  useEffect(() => {
+    onSelect?.(JSON.parse(picked) as Picked | null)
+  }, [picked, onSelect])
   if (chart === null || region === null || faces === null)
     return <InlineNotice tone="unknown" title="这张环图读不出。" still />
   const name = nameOf(body)
@@ -97,10 +112,12 @@ export function SessionLoop({
   driver,
   ended,
   onDispatched,
+  onSelect,
 }: {
   readonly driver: Source
   readonly ended: boolean
   readonly onDispatched?: OnDispatched | undefined
+  readonly onSelect?: OnSelect | undefined
 }) {
   const view: LoopView = useSyncExternalStore(driver.subscribe, () => driver.view)
   const { shown, link, problem } = view
@@ -113,7 +130,13 @@ export function SessionLoop({
       {shown === null ? (
         problem === null && <LoadingState label="正在读这个会话的环" />
       ) : (
-        <Drawn body={shown} ended={ended} live={link !== 'lost'} onDispatched={onDispatched} />
+        <Drawn
+          body={shown}
+          ended={ended}
+          live={link !== 'lost'}
+          onDispatched={onDispatched}
+          onSelect={onSelect}
+        />
       )}
     </section>
   )

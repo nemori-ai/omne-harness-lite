@@ -1,7 +1,8 @@
 import type { SessionLoopBody } from '@omne-harness/agent-protocol'
 import { graphOf, isOfficial, nameOf, standingOf } from './loop-body.ts'
 import type { Chart } from './loop-chart.ts'
-import { endedAs, facesOf, nowStop } from './loop-faces.ts'
+import type { LineFaces } from '@omne-harness/ui-kit'
+import { endedAs, facesOf, nowStop, type Standing } from './loop-faces.ts'
 import type { LoopView } from './loop-machine.ts'
 
 type Said = Readonly<{ name: string; now: string; running: boolean }>
@@ -15,6 +16,21 @@ export const PROBLEM_WORDS = {
 } as const
 
 const ENDED = { done: '做完了', failed: '失败了', stopped: '被停下' } as const
+
+/** How the last run ended, in one sentence: done, failed, or interrupted with the stops it finished and the ones it stopped. */
+export function endedWords(
+  chart: Chart,
+  faces: LineFaces,
+  ended: Extract<Standing, { kind: 'ended' }>,
+): string {
+  const as = endedAs(chart, ended)
+  if (as !== 'stopped') return `这一次${ENDED[as]}。`
+  const titles = (state: string) =>
+    chart.stops.map(stop => faces.stop([stop.id])).filter(face => face.state === state)
+  const done = titles('walked').map(face => face.title)
+  const stopped = titles('stopped').map(face => face.title)
+  return `这一次被中断了。做完的：${done.join('、') || '没有'}；被停下的：${stopped.join('、')}。`
+}
 
 function nowOf(body: SessionLoopBody, chart: Chart): Omit<Said, 'name'> {
   const standing = standingOf(body, true)

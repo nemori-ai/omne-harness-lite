@@ -130,6 +130,7 @@ export type ConversationPageProps = Readonly<{
   waitingCalls?: WaitingCalls
   archived?: ArchivedStanding
   webPreview?: (props: WebPreviewProps) => ReactNode
+  main?: Parts['main']
 }>
 
 export function ConversationPage({
@@ -153,6 +154,7 @@ export function ConversationPage({
   waitingCalls,
   archived,
   webPreview,
+  main = (_state, _driver, conversation) => conversation,
 }: ConversationPageProps) {
   const handle = useSession(workspaces, scope)
   // Without a session there is no header and no seat: the figure stays at home (OD-42).
@@ -174,6 +176,7 @@ export function ConversationPage({
           scope={scope}
           dock={dock}
           side={side}
+          main={main}
           status={status}
           failure={failure}
           drafts={drafts}
@@ -223,6 +226,7 @@ type Parts = Readonly<{
   waitingCalls: WaitingCalls | undefined
   archived: ArchivedStanding | undefined
   webPreview: ((props: WebPreviewProps) => ReactNode) | undefined
+  main: (state: Open, driver: SessionDriver, conversation: ReactNode) => ReactNode
 }>
 
 const NO_ENTRIES: readonly HistoryEntry[] = []
@@ -543,14 +547,16 @@ function Body({
         </>
       )
     case 'open':
-      return (
+      return parts.main(
+        state,
+        driver,
         <OpenSession
           key={state.session}
           state={state}
           claim={made === state.session}
           driver={driver}
           {...parts}
-        />
+        />,
       )
   }
 }

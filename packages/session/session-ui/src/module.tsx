@@ -65,10 +65,12 @@ import {
 } from './points.ts'
 import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
 import { ChildSessionsStore } from './model/child-sessions.ts'
+import { LoopKindsStore } from './model/loop-kinds.ts'
 import type { SessionLoopSource } from './model/session-loop.ts'
 import { BackgroundHint, SideWithBackground, type LoopTab } from './view/background-pane.tsx'
+import { MainArea } from './view/carrier-main.tsx'
 import { Companion, COMPANION } from './view/companion.tsx'
-import { ConversationPage } from './view/conversation-page.tsx'
+import { ConversationPage, type ConversationPageProps } from './view/conversation-page.tsx'
 import { FigureReport } from './view/figure-report.tsx'
 import { ReadBlock, ReplyReceipt } from './view/read-block.tsx'
 import { HistorySearch } from './view/history-search.tsx'
@@ -234,6 +236,24 @@ function sideDrawer(
         />
       )
     })
+}
+
+function mainDrawer(
+  loop: LoopTab,
+  scope: string | undefined,
+): NonNullable<ConversationPageProps['main']> {
+  return (state, driver, conversation) =>
+    scope === undefined ? (
+      conversation
+    ) : (
+      <MainArea
+        loop={loop}
+        scope={scope}
+        state={state}
+        driver={driver}
+        conversation={conversation}
+      />
+    )
 }
 
 function workOf(held: SessionWorkStore, scope: string | undefined) {
@@ -497,6 +517,7 @@ const apply = (
       const target = conversationTarget(session)
       shell.navigate(target.page, target.subject)
     },
+    kinds: new LoopKindsStore(client),
   }
   const modes = new PermissionModeStore(client)
   const held = new SessionWorkStore(client)
@@ -590,6 +611,7 @@ const apply = (
                 reply={replyDrawer(reads, scope)}
                 toolCall={toolCallDrawer(shell)}
                 side={sideDrawer(shell, background, loopTab, scope)}
+                main={mainDrawer(loopTab, scope)}
               />
             </ModelChoiceAskContext.Provider>
           </PartDrawContext.Provider>

@@ -634,6 +634,51 @@
     margin: 0;
     font-family: var(--omne-font-mono);
   }
+  .omne-session-carrier {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-block);
+    min-width: 0;
+    padding-block: var(--omne-space-block);
+  }
+  .omne-session-carrier-head {
+    display: flex;
+    justify-content: flex-end;
+    min-height: var(--omne-control-height);
+  }
+  .omne-session-carrier-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--omne-space-section);
+    min-width: 0;
+  }
+  .omne-session-carrier-body > .omne-session-loop {
+    flex: 2 1 var(--omne-measure-decision);
+  }
+  .omne-session-carrier-stop {
+    display: flex;
+    flex: 1 1 var(--omne-dialog-width);
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+  }
+  .omne-session-carrier-title {
+    margin: 0;
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-body);
+    font-weight: var(--omne-weight-strong);
+  }
+  .omne-session-carrier-hint {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-session-carrier-call {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+  }
   .omne-session-loop {
     display: flex;
     flex-direction: column;
