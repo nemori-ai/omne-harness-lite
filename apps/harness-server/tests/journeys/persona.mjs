@@ -352,6 +352,16 @@ export async function callWithPersona(d, page, snap, options) {
       },
       until: () => until(persona),
     })
+    // The person's own transcript comes seconds after the sound; it keeps listening until what it heard stops growing.
+    for (
+      let last = persona.heard(), still = 0, waited = 0;
+      still < 2000 && waited < 6000;
+      waited += 250
+    ) {
+      await sleep(250)
+      still = persona.heard() === last ? still + 250 : 0
+      last = persona.heard()
+    }
     await persona.close()
     const endsIn = () => countEnds(keepHistory(d)) - endedBefore
     let ends = endsIn()
