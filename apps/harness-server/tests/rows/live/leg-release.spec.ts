@@ -29,7 +29,6 @@ import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
   onReleaseTree,
-  pollUntil,
   textsOf,
   toolCallsByRequest,
   type ReleaseTree,
@@ -37,6 +36,26 @@ import {
 } from '../../support/release-tree.ts'
 
 const OFFER = 'v=0 offer of the device'
+const WAIT_MS = 60_000
+
+/** Waits for a step of the walk; one that has not come by the bound fails on its assertion, not on the timeout of the test. */
+async function within<T>(
+  what: string,
+  read: () => T | Promise<T>,
+  done: (value: T) => boolean,
+  ms = WAIT_MS,
+): Promise<T> {
+  const until = performance.now() + ms
+  for (;;) {
+    const value = await read()
+    if (done(value)) return value
+    expect(
+      performance.now() < until,
+      `${what} within ${String(ms)} ms: ${JSON.stringify(value)}`,
+    ).toBe(true)
+    await new Promise(resolve => setTimeout(resolve, 200))
+  }
+}
 const TIMEOUT = 420_000
 
 async function loginText(tree: ReleaseTree): Promise<string> {
@@ -129,7 +148,7 @@ describe('a leg on the release tree (C303)', () => {
     async () => {
       await withUpstream({ script: textOnly, permission: 'bypass-permissions' }, async tree => {
         const { session, leg } = await givenLeg(tree)
-        const entries = await pollUntil(
+        const entries = await within(
           'the round of the leg',
           () => historyOf(tree, session),
           seen => seen.some(entry => entry.kind === 'run.started'),
@@ -159,9 +178,7 @@ describe('a leg on the release tree (C303)', () => {
     },
   )
 
-  // The official loop live does not get past the release's admission yet: its live_open answers
-  // permission-source-denied (the Agent's qualification denies the call). Open it once that is fixed.
-  it.skip(
+  it(
     'gives its offer to the call the loop live opens, the answer to its login only, ends with the call, and the loop goes back',
     { tags: ['slow'], timeout: TIMEOUT },
     async () => {
@@ -169,13 +186,13 @@ describe('a leg on the release tree (C303)', () => {
         { script: textOnly, permission: 'bypass-permissions' },
         async (tree, upstream) => {
           const { session, leg, mine, theirs } = await givenLeg(tree)
-          const [made] = await pollUntil('the made session', upstream.made, seen => seen.length > 0)
+          const [made] = await within('the made session', upstream.made, seen => seen.length > 0)
           if (made === undefined) throw new Error('no session was made')
           expect((made.body as { transport: unknown }).transport).toEqual({
             type: 'webrtc',
             sdp: OFFER,
           })
-          await pollUntil(
+          await within(
             'the leg connected',
             () => lastView(mine),
             view => view?.state === 'connected',
@@ -186,7 +203,7 @@ describe('a leg on the release tree (C303)', () => {
           expect(theirs.filter(change => change.kind === 'answer')).toEqual([])
           expect(lastView(theirs)).toEqual({ leg, state: 'connected' })
           upstream.hangUp(made.id)
-          const ended = await pollUntil(
+          const ended = await within(
             'the leg ended',
             () => lastView(mine),
             view => view?.state === 'ended',
@@ -196,7 +213,7 @@ describe('a leg on the release tree (C303)', () => {
             state: 'ended',
             reason: { kind: 'call-closed', outcome: 'completed' },
           })
-          await pollUntil(
+          await within(
             'the loop selected back',
             () => selectionOf(tree, session),
             loop => loop === null,
@@ -258,27 +275,26 @@ describe('a leg on the release tree (C303)', () => {
       await withUpstream({ script, rowConfig }, async (tree, upstream) => {
         const tenant = savedTenant(tree.home)
         const session = await tree.startSession('say something')
-        await pollUntil(
+        await within(
           'the run on the default loop',
           () => asked,
           count => count === 1,
         )
         const login = await loginText(tree)
         const legs = legsOf(tree)
-        const offered = performance.now()
         const given = await legs.offer({ tenant, session, login, request: 'r1', offer: OFFER })
         const leg = (given as { view: LegView }).view.leg
         expect(given).toEqual({ kind: 'leg', view: { leg, state: 'ready' } })
         const mine = follow(legs, tenant, login, leg)
-        const ended = await pollUntil(
+        const ended = await within(
           'the leg ended',
           () => lastView(mine),
           view => view?.state === 'ended',
+          LEG_EXPIRY_MS / 2,
         )
         expect(ended).toEqual({ leg, state: 'ended', reason: { kind: 'expired' } })
-        expect(performance.now() - offered).toBeLessThan(LEG_EXPIRY_MS / 2)
         held.resolve()
-        await pollUntil(
+        await within(
           'the round of the leg to end',
           () => historyOf(tree, session),
           seen => seen.filter(entry => entry.kind === 'run.terminal').length >= 2,
@@ -354,10 +370,11 @@ describe('a leg on the release tree (C303)', () => {
           expect(answered).toContain('done OmneExtensions publish')
           const sent = await tree.cli(['send-input', '--session', session, '--text', 'call'])
           expect(sent.status, sent.stderr).toBe(0)
-          const entries = await pollUntil(
+          const entries = await within(
             'the run of the loop to end',
             () => historyOf(tree, session),
             seen => seen.filter(entry => entry.kind === 'run.terminal').length >= 2,
+            120_000,
           )
           const reply = entries.filter(entry => entry.kind === 'message.assistant').at(-1)
           const [heard] = JSON.parse(textsOf(reply?.payload).join('')) as [
