@@ -16,6 +16,7 @@ import {
 } from '@omne-harness/model-contract/provider'
 import { executionFailure, verdictOf, type WriteVerdict } from './commands/execution-write.ts'
 import { readInstant } from './commands/instants.ts'
+import { carriesContent } from './commands/judge.ts'
 
 type Open = Parameters<ModelCommands<unknown>['openReceiveWindow']>[0]
 type Preserve = Parameters<ModelCommands<unknown>['preserve']>[0]
@@ -86,10 +87,15 @@ function ready(batch: Batch, completion: Completion): Ready {
     successor: null,
   }
 }
-/** Starts the delay of a batch at the arrival of its first fact; without that instant it is due at once. */
-function armBatchTimer(batch: Batch, clock: ModelClock, delayMs: number): void {
-  const from = batch.arrivals[0] ?? null
-  if (batch.facts.length !== 1 || delayMs <= 0) return
+const FIRST_CONTENT_GATHER_MS = 1
+/** Makes a batch due `delayMs` after `from`, in place of a wait armed before; without that instant it is due at once. */
+function armBatchTimer(
+  batch: Batch,
+  clock: ModelClock,
+  from: string | null,
+  delayMs: number,
+): void {
+  batch.timer?.abort()
   batch.flush = from === null
   if (from === null) return
   const timer = new AbortController()
@@ -102,6 +108,26 @@ function armBatchTimer(batch: Batch, clock: ModelClock, delayMs: number): void {
       .then(due, due)
   })
 }
+function holdBatch(batch: Batch, clock: ModelClock, delayMs: number, firstContent: boolean): void {
+  const arrived = batch.arrivals.at(-1) ?? null
+  if (firstContent) armBatchTimer(batch, clock, arrived, FIRST_CONTENT_GATHER_MS)
+  else if (batch.facts.length === 1) armBatchTimer(batch, clock, arrived, delayMs)
+}
+function firstContentOnce(): (fact: TransportFact) => boolean {
+  let seen = false
+  return fact => {
+    if (seen || !carriesContent(fact)) return false
+    seen = true
+    return true
+  }
+}
+const streamLost = (diagnostic: string): TransportFact => ({
+  kind: 'ended',
+  termination: {
+    kind: 'failed',
+    fault: { cause: 'stream-lost', upstreamStatus: null, diagnostic },
+  },
+})
 export function newOperation(): ModelOperationId {
   const value = decodeModelOperationId(`mop_${randomUUID()}`)
   if ('ok' in value) return value.ok
@@ -155,6 +181,7 @@ export function createReceiver<P>(input: {
   const iterator = input.facts[Symbol.asyncIterator]()
   let inFlight: Promise<Read> | null = null
   let stage: Stage = reading(input.window)
+  const firstContent = firstContentOnce()
   let released: Reply<void> | undefined
   function release(): Reply<void> {
     released ??= (async () => {
@@ -372,17 +399,7 @@ export function createReceiver<P>(input: {
     inFlight = null
     if (read === 'lost') {
       batch.arrivals.push(readInstant(input.clock))
-      batch.facts.push({
-        kind: 'ended',
-        termination: {
-          kind: 'failed',
-          fault: {
-            cause: 'stream-lost',
-            upstreamStatus: null,
-            diagnostic: 'managed-fact-stream-failed',
-          },
-        },
-      })
+      batch.facts.push(streamLost('managed-fact-stream-failed'))
       stage = ready(batch, 'stream-lost')
       return { ok: null }
     }
@@ -391,21 +408,11 @@ export function createReceiver<P>(input: {
     if (!next.done) {
       batch.facts.push(structuredClone(next.value))
       batch.bytes += Buffer.byteLength(JSON.stringify(next.value), 'utf8')
-      armBatchTimer(batch, input.clock, input.batchDelayMs)
+      if (input.batchDelayMs > 0)
+        holdBatch(batch, input.clock, input.batchDelayMs, firstContent(next.value))
     }
     const terminal = next.done || next.value.kind === 'ended' || next.value.kind === 'submitted'
-    if (next.done)
-      batch.facts.push({
-        kind: 'ended',
-        termination: {
-          kind: 'failed',
-          fault: {
-            cause: 'stream-lost',
-            upstreamStatus: null,
-            diagnostic: 'managed-fact-stream-eof',
-          },
-        },
-      })
+    if (next.done) batch.facts.push(streamLost('managed-fact-stream-eof'))
     if (!terminal && input.batchDelayMs > 0 && !batch.flush && batch.bytes < input.batchBytes)
       return { ok: null }
     stage = ready(batch, next.done ? 'stream-lost' : terminal ? 'terminal' : 'continue')

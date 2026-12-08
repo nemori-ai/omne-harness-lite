@@ -142,6 +142,45 @@ it('saves a batch once its delay elapses while the upstream stays silent, and co
   }
   expect(f.controls.clock.pending()).toBe(0)
 })
+it('saves the batch that brings the first content one tick after it came, with what came in the same read, and holds what comes later for the delay', async () => {
+  const f = runtimeFixture({ outputBatchDelayMs: 100, outputBatchBytes: 10000 })
+  try {
+    unbox(await f.provider.runtime.calls.admit(f.admit))
+    await f.start(f.admit.call)
+    f.channel(f.admit.call).push([open, delta('')])
+    await eventually(() => f.channel(f.admit.call).reads === 3)
+    f.controls.clock.advanceTo('2026-10-19T00:00:00.050Z')
+    for (let i = 0; i < 100; i++) await Promise.resolve()
+    expect(f.preserveInputs, 'facts without content wait for the delay').toHaveLength(0)
+    f.channel(f.admit.call).push([delta('first'), delta(' same read')])
+    await eventually(() => f.channel(f.admit.call).reads === 5)
+    for (let i = 0; i < 100; i++) await Promise.resolve()
+    expect(f.preserveInputs, 'the tick has not passed').toHaveLength(0)
+    f.controls.clock.advanceTo('2026-10-19T00:00:00.051Z')
+    await eventually(() => f.preserveInputs.length === 1)
+    expect(f.preserveInputs[0]?.facts).toEqual([
+      open,
+      delta(''),
+      delta('first'),
+      delta(' same read'),
+    ])
+    expect((await snapshot(f)).state).toMatchObject({ firstContent: 'observed' })
+    f.channel(f.admit.call).push([delta(' second')])
+    await eventually(() => f.channel(f.admit.call).reads === 6)
+    f.controls.clock.advanceTo('2026-10-19T00:00:00.150Z')
+    for (let i = 0; i < 100; i++) await Promise.resolve()
+    expect(f.preserveInputs, 'content after the first waits for the delay').toHaveLength(1)
+    f.controls.clock.advanceTo('2026-10-19T00:00:00.151Z')
+    await eventually(() => f.preserveInputs.length === 2)
+    expect(f.preserveInputs[1]?.facts).toEqual([delta(' second')])
+    f.channel(f.admit.call).push([end])
+    await eventually(() => f.results.has(f.admit.call))
+    expect((await snapshot(f)).blocks).toMatchObject([{ value: 'first same read second' }])
+  } finally {
+    await f.dispose()
+  }
+  expect(f.controls.clock.pending()).toBe(0)
+})
 it('keeps the batch when the window opened ahead of its save is outdated, and opens another before saving (#1428)', async () => {
   let refusedOnce = false
   const f = runtimeFixture({ outputBatchDelayMs: 10, outputBatchBytes: 10000 }, commands => ({
