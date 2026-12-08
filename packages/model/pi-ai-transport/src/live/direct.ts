@@ -105,13 +105,13 @@ export function openDirectSession(input: DirectSessionInput): LiveSession {
     } catch {
       return
     }
-    const id = isRecord(message) ? message.event_id : undefined
-    if (typeof id === 'string') {
+    const id = deltaIdOf(message)
+    if (id !== null) {
       if (seen.has(id)) return
       seen.add(id)
     }
     for (const fact of factsOf(message, input.accounting))
-      if (fact.kind !== 'media') segments.take(fact, typeof id === 'string' ? id : null)
+      if (fact.kind !== 'media') segments.take(fact, id)
   }
   const attach = (made: Made) => {
     phase = 'attaching'

@@ -109,7 +109,7 @@ await journey('lv-e1', '真实通话：人说要挂，通话自己结束（甲�
     writeFileSync(join(d.dir, 'workspace', 'note.txt'), '向日葵\n')
     d.step('工作目录里放了 note.txt，里面一个词：向日葵')
     const loopBefore = await loopOf(d, id)
-    known = new Set([...sessionIds(d)])
+    known = new Set(sessionIds(d))
 
     d.step('甲：先让它读 note.txt，听到词之后人说「好的，就这样，挂了吧，再见。」，脚本不按挂断')
     let text = history(d)
@@ -160,7 +160,7 @@ await journey('lv-e1', '真实通话：人说要挂，通话自己结束（甲�
       '乙：人说「就这样订吧，帮我把 note.txt 里的词再读一遍。」，20 秒内通话不该结束；之后脚本按挂断',
     )
     text = history(d)
-    known = new Set([...sessionIds(d)])
+    known = new Set(sessionIds(d))
     let orderAt
     let stayed = false
     const bStarted = Date.now()
@@ -212,7 +212,7 @@ await journey('lv-e1', '真实通话：人说要挂，通话自己结束（甲�
 
     d.step('丙：人只说「再见」')
     text = history(d)
-    known = new Set([...sessionIds(d)])
+    known = new Set(sessionIds(d))
     const c = await goodbye(d, page, snap, 'c', [], C_BYE)
     const cBack = await loopAfter(d, id)
     d.step(`这一轮收尾了：${String(await settled(d))}`)

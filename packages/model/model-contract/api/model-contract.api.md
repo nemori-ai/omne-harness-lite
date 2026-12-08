@@ -82,6 +82,7 @@
 - `LayerMark` · `cache-account.d.ts`
 - `LimitMetric` · `profile.d.ts`
 - `LiveAnswerGiven` · `live-call.d.ts`
+- `LiveAsk` · `root.d.ts`
 - `LiveCommand` · `live-call.d.ts`
 - `LiveCommandOutcome` · `live-call.d.ts`
 - `LiveCommandReceipt` · `live-call.d.ts`
@@ -1805,7 +1806,7 @@ export declare function compareOutputCursors(left: OutputCursor, right: OutputCu
 ## 声明文件 `index.d.ts`
 
 ```ts
-export type { Access, Admit, Adoption, CallAccess, ConsumerRef, ContextWindow, DispatchId, FixedModelRequest, Identity, ModelCallId, ModelIdentityKey, ModelIdentityRejection, ModelInstanceId, ModelOperationId, ModelReferenceAccess, Mutation, OutputCursor, Parameter, CredentialLayer, ProviderName, ReadId, ReasoningEffort, RequestCommon, LlmRequest, DecisionsRequest, LlmModelRequest, DecisionsModelRequest, LiveModelRequest, LiveRequest, GenerationModelRequest, GenerationRequest, GenerationRequestHead, ResultVersion, Revision, Supplier, ToolDeclaration, } from './root.ts';
+export type { Access, Admit, Adoption, CallAccess, ConsumerRef, ContextWindow, DispatchId, FixedModelRequest, Identity, ModelCallId, ModelIdentityKey, ModelIdentityRejection, ModelInstanceId, ModelOperationId, ModelReferenceAccess, Mutation, OutputCursor, Parameter, CredentialLayer, ProviderName, ReadId, ReasoningEffort, RequestCommon, LlmRequest, DecisionsRequest, LlmModelRequest, DecisionsModelRequest, LiveModelRequest, LiveAsk, LiveRequest, GenerationModelRequest, GenerationRequest, GenerationRequestHead, ResultVersion, Revision, Supplier, ToolDeclaration, } from './root.ts';
 export { REASONING_EFFORTS, isReasoningEffort } from './root.ts';
 export { KIND_TRAITS, MODEL_KINDS, isModelKind } from './model-kind.ts';
 export type { KindTraits, ModelKind } from './model-kind.ts';
@@ -1977,6 +1978,13 @@ export type LiveEvent = Readonly<{
     endMs: number;
     text: string;
 }> | Readonly<{
+    t: 'answer';
+    name: string;
+    who: 'caller' | 'model';
+    probability: number;
+    startMs: number;
+    endMs: number;
+}> | Readonly<{
     t: 'delegation';
     id: string;
     offsetMs: number;
@@ -2051,7 +2059,7 @@ export interface ModelLiveHandshake {
 ```ts
 import type { Message } from '@omne-harness/message';
 import type { Reply } from './result.ts';
-import type { Access, Adoption, LiveModelRequest } from './root.ts';
+import type { Access, Adoption, LiveAsk, LiveModelRequest } from './root.ts';
 export interface ModelLivePreparation<P> {
     prepare(input: Access<P> & Readonly<{
         model: string;
@@ -2059,6 +2067,7 @@ export interface ModelLivePreparation<P> {
         history?: readonly Message[];
         voice?: string;
         handshake?: string;
+        asks?: readonly LiveAsk[];
         source: Adoption;
     }>): Reply<LiveModelRequest>;
 }
@@ -2335,6 +2344,7 @@ export type NamedLive = Readonly<{
     history?: readonly unknown[] | undefined;
     voice?: string | undefined;
     media?: unknown;
+    asks?: unknown;
 }>;
 export type NamedGeneration = Readonly<{
     model: string;
@@ -2342,7 +2352,7 @@ export type NamedGeneration = Readonly<{
 }>;
 export declare function formNamedChat<P>(ports: Pick<NamedCallPorts<P>, 'profiles' | 'requests'>, access: Access<P>, origin: NamedCallOrigin, chat: NamedChat): Promise<Outcome<LlmModelRequest, NamedCallRefusal>>;
 export declare function formNamedDecision<P>(ports: Pick<NamedCallPorts<P>, 'decisions'>, access: Access<P>, origin: NamedCallOrigin, { model, ask: given }: NamedDecision): Promise<Outcome<DecisionsModelRequest, NamedCallRefusal>>;
-export declare function formNamedLive<P>(ports: Pick<NamedCallPorts<P>, 'lives'>, access: Access<P>, origin: NamedCallOrigin, { model, instructions, history, voice, media }: NamedLive): Promise<Outcome<LiveModelRequest, NamedCallRefusal>>;
+export declare function formNamedLive<P>(ports: Pick<NamedCallPorts<P>, 'lives'>, access: Access<P>, origin: NamedCallOrigin, { model, instructions, history, voice, media, asks }: NamedLive): Promise<Outcome<LiveModelRequest, NamedCallRefusal>>;
 export declare function formNamedGeneration<P>(ports: Pick<NamedCallPorts<P>, 'generations'>, access: Access<P>, origin: NamedCallOrigin, { model, parameters }: NamedGeneration): Promise<Outcome<GenerationModelRequest, NamedCallRefusal>>;
 export type NamedCallEnd = Readonly<{
     kind: 'failed';
@@ -2626,6 +2636,7 @@ export type LiveProfile = Readonly<{
     ];
     maxSessionSeconds: string | null;
     limits: LiveLimits;
+    asks?: true;
 }>;
 export declare const GENERATION_PARAMETERS: readonly [
     'prompt',
@@ -3263,7 +3274,7 @@ export type LiveFact = Readonly<{
 }> | Readonly<{
     kind: 'event';
     event: Extract<LiveEvent, {
-        t: 'transcript' | 'delegation' | 'asleep';
+        t: 'transcript' | 'answer' | 'delegation' | 'asleep';
     }>;
 }> | Readonly<{
     kind: 'command';
@@ -3718,13 +3729,14 @@ export declare function requestRepresentation(request: FixedModelRequest | Fixed
 
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
-import type { Adoption, ConsumerRef, FixedModelRequest, Parameter, ToolDeclaration } from './root.ts';
+import type { Adoption, ConsumerRef, LiveAsk, FixedModelRequest, Parameter, ToolDeclaration } from './root.ts';
 import type { ModelInputRejection } from './judge-request.ts';
 type Checked<T> = Outcome<T, ModelInputRejection>;
 export declare function closed(value: unknown, keys: readonly string[], field: string, optional?: readonly string[]): Checked<Record<string, unknown>>;
 export declare function adoption(value: unknown, field: string): Checked<Adoption>;
 export declare function parameter(value: unknown, field: string): Checked<Parameter>;
 export declare function tool(value: unknown, field: string): Checked<ToolDeclaration>;
+export declare function judgeLiveAsks(value: unknown, field: string): Checked<readonly LiveAsk[]>;
 export declare function requestShape(value: unknown, field: string): Checked<FixedModelRequest>;
 export declare function consumerShape(value: unknown): Checked<ConsumerRef>;
 export {};
@@ -4231,6 +4243,13 @@ export type LiveRequest = Readonly<{
         via: 'direct';
         handshake: string;
     }>;
+    asks?: readonly LiveAsk[];
+}>;
+export type LiveAsk = Readonly<{
+    name: string;
+    about: 'caller' | 'model';
+    instructions: string;
+    from: number;
 }>;
 export type GenerationRequest = Readonly<{
     kind: 'generation';
