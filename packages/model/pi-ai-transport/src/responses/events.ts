@@ -1,4 +1,5 @@
 import type { JsonValue } from '@omne-harness/json-text'
+import { isEventType } from '../skipped-events.ts'
 import { sorted } from '../chat-completions/json.ts'
 import { PHASE } from './vocabulary.ts'
 
@@ -12,6 +13,7 @@ export type ResponsesEvent =
   | Readonly<{ type: 'summary'; at: number; step: PartStep }>
   | Readonly<{ type: 'arguments'; at: number; delta: string | null }>
   | Readonly<{ type: 'completed'; usage: Usage }>
+  | Readonly<{ type: 'skipped'; name: string }>
   | Readonly<{ type: 'incomplete'; reason: string | null; usage: Usage }>
   | Readonly<{
       type: 'failed'
@@ -254,10 +256,13 @@ const READERS: ReadonlyMap<string, Reader> = new Map<string, Reader>([
   ],
 ])
 
-/** Reads one data frame; an event this engine cannot read is a protocol failure, never skipped. */
+/** Reads one data frame; an event of a type this engine does not read is skipped, by its name. */
 export function readEvent(value: JsonValue): EventRead {
   const members = membersOf(value)
   if (members === null) return { failure: 'event-not-object' }
-  const reader = READERS.get(textOf(members, 'type') ?? '')
-  return reader === undefined ? { failure: 'unsupported-event' } : reader(members)
+  const name = textOf(members, 'type')
+  if (name === null) return { failure: 'event-without-type' }
+  const reader = READERS.get(name)
+  if (reader !== undefined) return reader(members)
+  return isEventType(name) ? { ok: { type: 'skipped', name } } : { failure: 'unsupported-event' }
 }

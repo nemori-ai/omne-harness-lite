@@ -13,6 +13,7 @@ import { unreportedCost } from '../cost-lookup.ts'
 import type { PiProtocolFrame, PiResponseDecoder } from '../family.ts'
 import { plainDecimal } from '../chat-completions/decimal.ts'
 import type { ToolNames } from '../chat-completions/tool-names.ts'
+import { skippedEvent } from '../skipped-events.ts'
 import { withWords } from '../upstream-words.ts'
 import {
   readEvent,
@@ -91,6 +92,7 @@ const START: Streaming = Object.freeze({
 
 export function createResponsesDecoder(input: ResponsesDecoderInput): PiResponseDecoder {
   let phase: Phase = START
+  const skipped = new Set<string>()
   const settle = (result: StepResult): Outcome<readonly TransportFact[], ModelFault> => {
     if ('fault' in result) {
       phase = ENDED
@@ -100,12 +102,17 @@ export function createResponsesDecoder(input: ResponsesDecoderInput): PiResponse
     return { ok: result.facts }
   }
   return Object.freeze({
-    accept: (frame: PiProtocolFrame) => settle(accept(input, phase, frame)),
+    accept: (frame: PiProtocolFrame) => settle(accept(input, phase, frame, skipped)),
     end: () => settle(end(input, phase)),
   })
 }
 
-function accept(input: ResponsesDecoderInput, phase: Phase, frame: PiProtocolFrame): StepResult {
+function accept(
+  input: ResponsesDecoderInput,
+  phase: Phase,
+  frame: PiProtocolFrame,
+  skipped: Set<string>,
+): StepResult {
   if (phase.kind === 'ended') return protocol('frame-after-end')
   if (frame.kind === 'end-marker')
     return phase.kind === 'finished' ? { phase, facts: [] } : protocol('unexpected-end-marker')
@@ -113,6 +120,7 @@ function accept(input: ResponsesDecoderInput, phase: Phase, frame: PiProtocolFra
   const read = readEvent(frame.value)
   if ('failure' in read) return protocol(read.failure)
   const event = read.ok
+  if (event.type === 'skipped') return { phase, facts: skippedEvent(skipped, event.name) }
   if (event.type === 'failed') return inBandError(event.code, event.errorType, event.words)
   return stream(input, phase, event)
 }
@@ -120,7 +128,7 @@ function accept(input: ResponsesDecoderInput, phase: Phase, frame: PiProtocolFra
 function stream(
   input: ResponsesDecoderInput,
   phase: Streaming,
-  event: Exclude<ResponsesEvent, { type: 'failed' }>,
+  event: Exclude<ResponsesEvent, { type: 'failed' | 'skipped' }>,
 ): StepResult {
   if (event.type === 'created') return started(phase)
   if (!phase.started) return protocol('event-before-start')

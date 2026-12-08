@@ -28,7 +28,11 @@ import {
 } from '../../src/rows/tool-hitl/holder.ts'
 import { runServe, type S0Record } from '../../src/run.ts'
 import type { EntryEnv, EntryObjectModule } from '../../src/types.ts'
-import { startModelGateway, type GatewayScript } from '../fixtures/model-gateway.ts'
+import {
+  startModelGateway,
+  type GatewayRoute,
+  type GatewayScript,
+} from '../fixtures/model-gateway.ts'
 import type { LiveScript } from '../../src/lab/model-gateway/live-socket.ts'
 import {
   bodyOf,
@@ -389,6 +393,26 @@ export function storedModelRequests(
     }
   }
   return requests
+}
+
+/** The diagnostics of every model dispatch, in the order of the dispatches. */
+export function storedDispatchDiagnostics(storageRoot: string): readonly unknown[] {
+  const diagnostics: unknown[] = []
+  for (const file of sqliteFiles(storageRoot)) {
+    const db = new DatabaseSync(file, { readOnly: true })
+    try {
+      const table = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'md_dispatch'"
+      if (db.prepare(table).get() === undefined) continue
+      for (const row of db.prepare('SELECT diagnostics FROM md_dispatch ORDER BY rowid').all()) {
+        const raw = row['diagnostics']
+        const text = typeof raw === 'string' ? raw : unpackText(raw as Uint8Array)
+        diagnostics.push(...(JSON.parse(text) as unknown[]))
+      }
+    } finally {
+      db.close()
+    }
+  }
+  return diagnostics
 }
 
 export function executionFailures(storageRoot: string): readonly unknown[] {
@@ -772,6 +796,8 @@ export type ReleaseTree = Readonly<{
 
 export type ReleaseTreeOptions = Readonly<{
   script: GatewayScript
+  /** Where the gateway passes a request on as it came, answered as the target answers; the script answers the rest. */
+  route?: GatewayRoute
   /** How the gateway answers a live session a client opens on it; without it the gateway takes none. */
   live?: LiveScript
   permission?: string
@@ -878,7 +904,7 @@ export async function onReleaseTreeRuns(
   const dir = newScratch('release-tree-')
   let port = await freePort()
   const home = join(dir.base, 'home')
-  const gateway = await startModelGateway(options.script, undefined, options.live)
+  const gateway = await startModelGateway(options.script, options.route, options.live)
   gateway.trustInProcess()
   const exitCodes: (number | undefined)[] = []
   const serve = async (run: number, body: (tree: ReleaseTree) => Promise<void>) => {

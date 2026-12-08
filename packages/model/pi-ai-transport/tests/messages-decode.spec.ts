@@ -297,7 +297,8 @@ describe('decode: events written for the case', () => {
   })
 
   it.each([
-    ['an event of an unknown type', { type: 'message_paused' }, 'unsupported-event'],
+    ['an event without a type', { index: 0 }, 'event-without-type'],
+    ['an event whose type is not a type name', { type: 'Message Paused' }, 'unsupported-event'],
     ['a frame that is not an object', ['x'], 'event-not-object'],
     ['a block event without an index', { type: 'content_block_stop' }, 'event-without-index'],
     ['a start without its message', { type: 'message_start' }, 'message-start-without-message'],
@@ -312,6 +313,24 @@ describe('decode: events written for the case', () => {
       diagnostic,
       upstreamStatus: null,
     })
+  })
+
+  it('goes on past an event type it does not read, and names it once in a diagnostic', () => {
+    const paused = frame({ type: 'message_paused', reason: 'long' })
+    const { facts, fault } = run([
+      paused,
+      START,
+      paused,
+      ...TEXT,
+      paused,
+      frame({ type: 'message_delta', delta: { stop_reason: 'end_turn' } }),
+      frame({ type: 'message_stop' }),
+    ])
+    expect(fault).toBeNull()
+    expect(facts.filter(fact => fact.kind === 'diagnostic')).toEqual([
+      { kind: 'diagnostic', value: { kind: 'event-skipped', type: 'message_paused' } },
+    ])
+    expect(facts.at(-1)).toMatchObject({ kind: 'ended', termination: { kind: 'completed' } })
   })
 
   it('takes a ping anywhere and keeps the usage of the start when the finish reports none', () => {
