@@ -38,7 +38,7 @@ type Stream =
 
 type Selection =
   | Readonly<{ kind: 'stream'; ref: StreamRef; call: CallView }>
-  | Readonly<{ kind: 'none'; call: CallView; stable: boolean }>
+  | Readonly<{ kind: 'none'; call: CallView | null; stable: boolean }>
   | Readonly<{ kind: 'end'; reason: SessionObservationEnd }>
 
 type Step = Readonly<{ frames: SessionObservationFrame[]; end?: SessionObservationEnd }>
@@ -50,18 +50,15 @@ const NO_CALL: CallView = { phase: null, attempts: null }
 type Answered = Awaited<ReturnType<SessionObservationPorts<unknown>['streams']['current']>>
 
 // An answer without a stream is stable only when the Model says the call settled; any other may still bring one.
-function selectionOf(
-  answer: Answered | 'elapsed',
-  known: CallView,
-  closedRef: StreamRef | null,
-): Selection {
-  if (answer === 'elapsed') return { kind: 'none', call: known, stable: false }
+// `call` is null when the Model told nothing about the call.
+function selectionOf(answer: Answered | 'elapsed', closedRef: StreamRef | null): Selection {
+  if (answer === 'elapsed') return { kind: 'none', call: null, stable: false }
   if ('failure' in answer) {
     const failure = answer.failure
     if (failure.kind === 'denied') return { kind: 'end', reason: 'denied' }
     if (failure.kind === 'invalid' && failure.reason !== 'not-accepted')
       return { kind: 'end', reason: 'unavailable' }
-    return { kind: 'none', call: known, stable: false }
+    return { kind: 'none', call: null, stable: false }
   }
   const { state, current }: ModelStreamSelection = answer.ok
   if (current === null || current.ref === closedRef)
@@ -159,8 +156,8 @@ export function createSessionObservation<P>(
       let closedRef: StreamRef | null = null
 
       const nextWait = (): DuePlan => {
-        const waiting = stream.kind === 'none' && view.mainCall !== null && pending.live
-        return { delay: waiting ? pending.interval : budget.delay(), pending: waiting }
+        const ask = stream.kind === 'none' && pending.live ? view.mainCall : null
+        return { delay: ask === null ? budget.delay() : pending.interval, ask }
       }
 
       function state(): SessionObservationFrame[] {
@@ -194,7 +191,6 @@ export function createSessionObservation<P>(
       }
 
       async function select(reference: ModelInvocationRef): Promise<Selection> {
-        const known = reference === callRef ? call : NO_CALL
         const answer = await waits.timed(
           ports.policy.currentTimeout,
           ports.streams.current({ access: viewer, reference }),
@@ -203,7 +199,7 @@ export function createSessionObservation<P>(
           ports.diagnose({ code: 'observation.current-timeout', detail: reference })
           pending.spend(ports.policy.currentTimeout)
         }
-        return selectionOf(answer, known, closedRef)
+        return selectionOf(answer, closedRef)
       }
 
       async function located(result: LocateResult, cause: Cause): Promise<Step> {
@@ -220,26 +216,24 @@ export function createSessionObservation<P>(
           budget.reset()
           pending.begin()
         }
-        return asked(next.mainCall, await select(next.mainCall), cause, changed)
+        return asked(next.mainCall, await select(next.mainCall), cause)
       }
 
-      function asked(
-        reference: ModelInvocationRef,
-        selection: Selection,
-        cause: Cause,
-        changed: boolean,
-      ): Step {
-        if (selection.kind === 'end') return { frames: state(), end: selection.reason }
-        call = selection.call
-        callRef = reference
-        if (selection.kind === 'stream') {
+      function asked(reference: ModelInvocationRef, selection: Selection, cause: Cause): Step {
+        if (reference !== callRef) {
+          // Another main call: nothing of the one before stays, whatever the Model answered.
+          call = NO_CALL
+          callRef = reference
           dropTarget()
+        }
+        if (selection.kind === 'end') return { frames: state(), end: selection.reason }
+        if (selection.call !== null) call = selection.call
+        if (selection.kind === 'stream') {
           subscribe({ reference, ref: selection.ref })
           budget.reset()
           return { frames: state() }
         }
         if (selection.stable) pending.end()
-        if (changed) dropTarget()
         return quiet(cause)
       }
 
@@ -335,10 +329,9 @@ export function createSessionObservation<P>(
         const wait = waits.due(nextWait)
         if ((await Promise.race([wait.elapsed, inbox.idle()])) !== 'elapsed') return null
         waits.clearDue()
-        const reference = view.mainCall
-        if (wait.pending && reference !== null && stream.kind === 'none') {
+        if (wait.ask !== null) {
           pending.spend(wait.delay)
-          return asked(reference, await select(reference), 'pending', false)
+          return asked(wait.ask, await select(wait.ask), 'pending')
         }
         budget.waited(wait.delay)
         if (stream.kind === 'reobserve') {

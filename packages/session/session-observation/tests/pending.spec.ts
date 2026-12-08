@@ -54,7 +54,11 @@ async function elapse(w: World, times = 1): Promise<void> {
   }
 }
 
-const waits = (w: World): number[] => w.clock.waits.filter(ms => ms !== 5000)
+// A limit for answers that no wait between two looks equals, so `waits` leaves out the waits for answers alone.
+const ANSWER_LIMIT = 4_999
+const worldOf = (log: FakeLog, policy: Parameters<typeof world>[1] = {}): World =>
+  world(log, { currentTimeout: ANSWER_LIMIT, ...policy })
+const waits = (w: World): number[] => w.clock.waits.filter(ms => ms !== ANSWER_LIMIT)
 const kinds = (frames: readonly SessionObservationFrame[]): string[] =>
   frames.map(frame => frame.kind)
 
@@ -84,7 +88,7 @@ describe('the answers of the Model without a stream', () => {
   ] as const)(
     '%s: a stream may still come; asked again at the short interval, with no refreshing and no attempt',
     async (_name, answer) => {
-      const w = world(new FakeLog(started('run_1'), mainCall('m-1')))
+      const w = worldOf(new FakeLog(started('run_1'), mainCall('m-1')))
       w.model.answer('m-1', answer as never, answer as never, stream('s1'))
       const reads = () => w.log.reads()
       const seen = await watch(w)
@@ -101,7 +105,7 @@ describe('the answers of the Model without a stream', () => {
   )
 
   it('settled with no stream: none will come; the refresh interval, refreshing and an attempt', async () => {
-    const w = world(new FakeLog(started('run_1'), mainCall('m-1')))
+    const w = worldOf(new FakeLog(started('run_1'), mainCall('m-1')))
     w.model.answer('m-1', without('settled'))
     const seen = await watch(w)
     await elapse(w)
@@ -110,7 +114,7 @@ describe('the answers of the Model without a stream', () => {
     seen.stop()
   })
 
-  it('no answer in time: a stream may still come, and the wait for the answer is taken off the window', async () => {
+  it('no answer in time: the wait for the answer is taken off the window', async () => {
     const w = world(new FakeLog(started('run_1'), mainCall('m-1')), { pendingWindow: 5000 })
     w.model.answer('m-1', 'hang')
     const seen = await watch(w)
@@ -121,11 +125,35 @@ describe('the answers of the Model without a stream', () => {
     seen.stop()
   })
 
+  it('no answer in time with the window not spent: a stream may still come, asked again at the short interval', async () => {
+    const w = world(new FakeLog(started('run_1'), mainCall('m-1')), { pendingWindow: 5200 })
+    w.model.answer('m-1', 'hang', stream('s1'))
+    const seen = await watch(w)
+    await elapse(w, 2)
+    expect(w.clock.waits).toEqual([5000, 200, 5000])
+    expect(w.model.open).toBe(1)
+    expect(kinds(seen.seen)).not.toContain('refreshing')
+    seen.stop()
+  })
+
+  it('an answer that tells nothing about the call leaves what is known of it: the phase does not go back to empty', async () => {
+    const w = worldOf(new FakeLog(started('run_1'), mainCall('m-1')))
+    const unavailable = {
+      failure: { kind: 'unavailable', dependency: 'model', diagnostic: 'busy' },
+    }
+    w.model.answer('m-1', without('accepted'), unavailable as never, 'hang', notAccepted)
+    const seen = await watch(w)
+    await elapse(w, 4)
+    expect(w.model.asked).toHaveLength(4)
+    expect(seen.seen).toMatchObject([{ kind: 'state', phase: 'accepted' }])
+    seen.stop()
+  })
+
   it.each([
     ['denied', { failure: { kind: 'denied', action: 'observe' } }, 'denied'],
     ['an invalid reference', { failure: { kind: 'invalid', reason: 'malformed' } }, 'unavailable'],
   ] as const)('%s at the short interval ends the observation', async (_name, answer, reason) => {
-    const w = world(new FakeLog(started('run_1'), mainCall('m-1')))
+    const w = worldOf(new FakeLog(started('run_1'), mainCall('m-1')))
     w.model.answer('m-1', notAccepted, answer as never)
     const seen = await watch(w)
     await elapse(w)
@@ -136,7 +164,7 @@ describe('the answers of the Model without a stream', () => {
 
 describe('the window', () => {
   it('once the window is spent the refresh takes over: its interval, refreshing and attempts', async () => {
-    const w = world(new FakeLog(started('run_1'), mainCall('m-1')), { pendingWindow: 600 })
+    const w = worldOf(new FakeLog(started('run_1'), mainCall('m-1')), { pendingWindow: 600 })
     w.model.fallback = notAccepted as never
     const seen = await watch(w)
     await elapse(w, 4)
@@ -146,7 +174,7 @@ describe('the window', () => {
   })
 
   it('a window of zero never asks at the short interval', async () => {
-    const w = world(new FakeLog(started('run_1'), mainCall('m-1')), { pendingWindow: 0 })
+    const w = worldOf(new FakeLog(started('run_1'), mainCall('m-1')), { pendingWindow: 0 })
     w.model.fallback = notAccepted as never
     const seen = await watch(w)
     await elapse(w)
@@ -155,7 +183,7 @@ describe('the window', () => {
   })
 
   it('a short interval below the floor is clamped to 100 ms with a diagnostic', async () => {
-    const w = world(new FakeLog(started('run_1'), mainCall('m-1')), { pendingInterval: 5 })
+    const w = worldOf(new FakeLog(started('run_1'), mainCall('m-1')), { pendingInterval: 5 })
     w.model.fallback = notAccepted as never
     const seen = await watch(w)
     expect(waits(w)).toEqual([100])
@@ -168,9 +196,18 @@ describe('the window', () => {
     seen.stop()
   })
 
+  it('a short interval at the floor is taken as it is', async () => {
+    const w = worldOf(new FakeLog(started('run_1'), mainCall('m-1')), { pendingInterval: 100 })
+    w.model.fallback = notAccepted as never
+    const seen = await watch(w)
+    expect(waits(w)).toEqual([100])
+    expect(w.diagnostics).toEqual([])
+    seen.stop()
+  })
+
   it('a new main call opens a new window and starts the refresh over', async () => {
     const log = new FakeLog(started('run_1'), mainCall('m-1'))
-    const w = world(log, { pendingWindow: 400 })
+    const w = worldOf(log, { pendingWindow: 400 })
     w.model.fallback = notAccepted as never
     const seen = await watch(w)
     await elapse(w, 4)
@@ -185,7 +222,7 @@ describe('the window', () => {
   })
 
   it('a stream that ended while the call is not settled opens a new window: the next stream is subscribed at the short interval', async () => {
-    const w = world(new FakeLog(started('run_1'), mainCall('m-1')))
+    const w = worldOf(new FakeLog(started('run_1'), mainCall('m-1')))
     w.model.answer('m-1', stream('s1'))
     const seen = await watch(w)
     w.model.stream('s1').push(snapshot('s1', 1))
@@ -203,7 +240,7 @@ describe('the window', () => {
 describe('the state frame belongs to the main call', () => {
   it('a new main call the Model has not accepted: phase and progress are empty, not those of the call before', async () => {
     const log = new FakeLog(started('run_1'), mainCall('m-1'), ended('run_1'))
-    const w = world(log)
+    const w = worldOf(log)
     w.model.answer('m-1', without('settled'))
     const seen = await watch(w)
     expect(seen.seen.at(-1)).toMatchObject({ kind: 'state', phase: 'settled' })

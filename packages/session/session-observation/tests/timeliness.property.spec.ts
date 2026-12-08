@@ -7,6 +7,7 @@ const {
   pendingInterval: SHORT,
   pendingWindow: WINDOW,
   interval: REFRESH,
+  backoff: BACKOFF,
 } = DEFAULT_OBSERVATION_REFRESH_POLICY
 
 type Gaps = Readonly<{
@@ -45,6 +46,17 @@ function turnsOf(plan: readonly Gaps[]): Turn[] {
 
 const inWindow = (turn: Turn): boolean => turn.publish - turn.bound < WINDOW
 
+// The looks of the refresh that come before a span is over: each wait is the one before times the backoff.
+function refreshLooks(span: number): number {
+  let looks = 0
+  let wait = REFRESH
+  for (let at = wait; at < span; at += wait) {
+    looks += 1
+    wait *= BACKOFF
+  }
+  return looks
+}
+
 it('及时: a stream published within the window of its main call is subscribed within the short interval', async () => {
   await fc.assert(
     fc.asyncProperty(fc.array(gaps, { minLength: 1, maxLength: 3 }), async plan => {
@@ -60,7 +72,7 @@ it('及时: a stream published within the window of its main call is subscribed 
   )
 })
 
-it('有界: before its stream is there a main call is asked for at most once per short interval within the window, and once per refresh after it', async () => {
+it('有界: before its stream is there a main call is asked for at most once per short interval within the window, and once per look of the backed-off refresh after it', async () => {
   await fc.assert(
     fc.asyncProperty(fc.array(gaps, { minLength: 1, maxLength: 3 }), async plan => {
       const turns = turnsOf(plan)
@@ -69,7 +81,7 @@ it('有界: before its stream is there a main call is asked for at most once per
         const waited = turn.publish - turn.bound
         const early = told.asks.filter(ask => ask.name === turn.name && ask.at < turn.publish)
         const within = Math.floor(Math.min(waited, WINDOW) / SHORT) + 1
-        const after = Math.max(0, Math.ceil((waited - WINDOW) / REFRESH))
+        const after = refreshLooks(waited - WINDOW)
         expect(early.length, turn.name).toBeLessThanOrEqual(within + after)
       }
     }),

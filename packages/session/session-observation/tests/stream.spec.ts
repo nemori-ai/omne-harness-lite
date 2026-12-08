@@ -317,6 +317,24 @@ describe('the result table with the Model', () => {
     expect(await frames.next()).toEqual({ done: true, value: 'denied' })
   })
 
+  it('result, Model denied a later main call while the one before is observed: the last state frame is of the new call alone', async () => {
+    const log = new FakeLog(started('run_1'), mainCall('m-1'))
+    const w = world(log)
+    w.model.answer('m-1', stream('s1'))
+    const frames = await open(w)
+    expect(await frames.next()).toMatchObject({
+      value: { kind: 'state', phase: 'running', target: {} },
+    })
+    log.append(mainCall('m-2'))
+    w.model.answer('m-2', { failure: { kind: 'denied' } })
+    w.notices.commit('call.bound')
+    expect(await frames.next()).toMatchObject({
+      value: { kind: 'state', run: 'run_1', phase: null, target: null },
+    })
+    expect(await frames.next()).toEqual({ done: true, value: 'denied' })
+    expect(w.model.open).toBe(0)
+  })
+
   it('result, Model has the call registered but not accepted: no stream yet, the observation goes on', async () => {
     const w = world(new FakeLog(started('run_1'), mainCall('m-1')))
     w.model.answer('m-1', { failure: { kind: 'invalid', reason: 'not-accepted' } })
