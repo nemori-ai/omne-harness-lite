@@ -184,6 +184,8 @@ export type AdoptedRequestFact = Readonly<{
   order: CommitOrder
   committed: DurableEvidence
   continuation: ContinuationBasis | null
+  /** The request was adopted in the session this one was forked from: its history epoch is not this session's. */
+  inherited?: true
 }>
 
 export type TransitionEvidence = Readonly<{

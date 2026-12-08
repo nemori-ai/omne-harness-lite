@@ -420,18 +420,36 @@ it('a principal the binding cannot key is unavailable, never a shared identity',
   expect(f.counts().reads).toBe(0)
 })
 
+async function chainIn(
+  f: ReturnType<typeof fixture>,
+  input: Partial<ReturnType<typeof fixture>['input']>,
+  ports = f.ports,
+) {
+  const result = await assemble({ ...f.input, ...input }, ports, f.policies)
+  if (result.kind !== 'candidate-before-extension' && result.kind !== 'candidate-fixable')
+    throw new Error(result.kind)
+  const { followUp, change, continues } = result.candidate.assembled
+  return { reason: result.candidate.coverage.prefixBreak, followUp, change, continues }
+}
+
+/** A history read that answers one row whatever epoch it is asked for. */
+function anyEpochOf(f: ReturnType<typeof fixture>): ReturnType<typeof fixture>['ports'] {
+  const history = {
+    ...f.ports.history,
+    async read() {
+      return { kind: 'page' as const, page: { rows: [row(0)], next: null } }
+    },
+  }
+  return { ...f.ports, history }
+}
+
 it('tells Model why a request does not begin with the one before it, and which call it continues', async () => {
   const f = fixture()
   const initial = await assemble(f.input, f.ports, f.policies)
   if (initial.kind !== 'candidate-before-extension') throw new Error(initial.kind)
   const adopted = adoptedOf(initial.candidate)
-  const chainOf = async (input: Partial<typeof f.input>, ports = f.ports) => {
-    const result = await assemble({ ...f.input, adopted, ...input }, ports, f.policies)
-    if (result.kind !== 'candidate-before-extension' && result.kind !== 'candidate-fixable')
-      throw new Error(result.kind)
-    const { followUp, change, continues } = result.candidate.assembled
-    return { reason: result.candidate.coverage.prefixBreak, followUp, change, continues }
-  }
+  const chainOf = (input: Partial<typeof f.input>, ports = f.ports) =>
+    chainIn(f, { adopted, ...input }, ports)
   expect(initial.candidate.assembled).toMatchObject({
     followUp: 'expected',
     change: 'none',
@@ -445,14 +463,8 @@ it('tells Model why a request does not begin with the one before it, and which c
   })
   // A withdrawal gives the history a new epoch with no compaction behind it.
   const later = must(decodeEpochId('epoch:2'))
-  const anyEpoch: typeof f.ports.history = {
-    ...f.ports.history,
-    async read() {
-      return { kind: 'page' as const, page: { rows: [row(0)], next: null } }
-    },
-  }
   const withdrawn = { history: { ...f.input.history, epoch: later } }
-  expect(await chainOf(withdrawn, { ...f.ports, history: anyEpoch })).toEqual({
+  expect(await chainOf(withdrawn, anyEpochOf(f))).toEqual({
     reason: 'content-withdrawn',
     followUp: 'expected',
     change: 'withdrawn',
@@ -486,5 +498,33 @@ it('tells Model why a request does not begin with the one before it, and which c
   })
   expect(await chainOf({ identity: { ...f.input.identity, purpose: 'extension' } })).toMatchObject({
     followUp: 'none',
+  })
+})
+
+it('continues the call a fork took over: the new epoch of the fork is no withdrawal, a layer it changed is named', async () => {
+  const f = fixture()
+  const initial = await assemble(f.input, f.ports, f.policies)
+  if (initial.kind !== 'candidate-before-extension') throw new Error(initial.kind)
+  const parent = adoptedOf(initial.candidate)
+  const inherited = { ...parent, inherited: true as const }
+  const child = { history: { ...f.input.history, epoch: must(decodeEpochId('epoch:2')) } }
+  expect(await chainIn(f, { ...child, adopted: inherited }, anyEpochOf(f))).toEqual({
+    reason: 'unchanged',
+    followUp: 'expected',
+    change: 'none',
+    continues: parent.call.call,
+  })
+  const otherPrompt = {
+    ...inherited,
+    coverage: {
+      ...parent.coverage,
+      prompt: { ...parent.coverage.prompt, digest: 'parent-prompt' },
+    },
+  }
+  expect(await chainIn(f, { ...child, adopted: otherPrompt }, anyEpochOf(f))).toEqual({
+    reason: 'system-prompt-changed',
+    followUp: 'expected',
+    change: 'system-prompt',
+    continues: parent.call.call,
   })
 })

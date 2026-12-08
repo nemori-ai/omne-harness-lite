@@ -1875,6 +1875,7 @@ export type AdoptedRequestFact = Readonly<{
     order: CommitOrder;
     committed: DurableEvidence;
     continuation: ContinuationBasis | null;
+    inherited?: true;
 }>;
 export type TransitionEvidence = Readonly<{
     candidate: CandidateRef;

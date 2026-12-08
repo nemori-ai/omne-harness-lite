@@ -17,7 +17,8 @@ export function prefixReason(
   if (previous.model.recipient !== `${route}/${model}`) return 'model-changed'
   if (previous.tools.digest !== prepared.declarations.digest) return 'tool-set-changed'
   if (previous.prompt.digest !== prepared.prompt.digest) return 'system-prompt-changed'
-  if (previous.history.epoch !== input.history.epoch) return 'content-withdrawn'
+  if (input.adopted?.inherited !== true && previous.history.epoch !== input.history.epoch)
+    return 'content-withdrawn'
   return 'unchanged'
 }
 

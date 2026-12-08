@@ -51,6 +51,12 @@ async function mounted(s: SqlScene) {
       ),
     ports: () => c.ports(),
     latest: () => requests().readAdoptedRequest({ access: s.access, session: s.access.session }),
+    byCall: (tag: string) =>
+      s.journals.readAdopted({
+        tenant: s.access.tenant,
+        session: s.access.session,
+        call: `mcall_${tag}`,
+      }),
     choices: (tag: string) =>
       requests().readRequestChoices({
         access: s.access,
@@ -129,6 +135,26 @@ describe('the adopted request of a session outlives the settle of its execution'
     const restarted = await mounted(s)
     expect(await restarted.choices('1')).toEqual(live)
     expect(await restarted.choices('never')).toEqual({ kind: 'value', value: null })
+  })
+
+  it('the request adopted for a call reads by its call while held, after its execution settles and after a restart', async () => {
+    const { s, target, m } = await world('retained-by-call')
+    await openHanded(s, m.ports())
+    await adopt(s, m.ports(), target, '1')
+    const one = await m.latest()
+    expect(await m.byCall('1')).toEqual(one)
+    await adopt(s, m.ports(), target, '2')
+    const two = await m.latest()
+    expect(await m.byCall('2')).toEqual(two)
+    // The first call was answered and a later request adopted: the record no longer holds it.
+    expect(await m.byCall('1')).toEqual({ kind: 'value', value: null })
+    await endAndSettle(s, m.ports())
+    expect(await m.byCall('2')).toEqual(two)
+    expect(await m.byCall('1')).toEqual({ kind: 'value', value: null })
+    expect(await m.byCall('never')).toEqual({ kind: 'value', value: null })
+    await m.c.dispose()
+    const restarted = await mounted(s)
+    expect(await restarted.byCall('2')).toEqual(two)
   })
 
   it('two model calls of one execution that adopt byte-identical records each get their choices', async () => {

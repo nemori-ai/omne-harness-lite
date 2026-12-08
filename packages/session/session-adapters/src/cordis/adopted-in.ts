@@ -1,6 +1,11 @@
 import type { DurableEvidence } from '@omne-harness/agent-contract'
+import type { TenantId } from '@omne-harness/legal-identity'
+import { resolveModelInvocationRef } from '@omne-harness/model-contract'
+import type { SessionId } from '@omne-harness/session-contract'
 import type { SessionRequestChoice } from '@omne-harness/session-cordis-contract'
 import {
+  SESSION_FORK_CALL_HANDLER,
+  decodeSessionForkCall,
   EXECUTION_RECORD_HANDLERS,
   decodeExecutionRequestChoices,
   decodeExecutionSessionAdoption,
@@ -24,6 +29,8 @@ type AdoptedPart = Readonly<{
 export type Unread = Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 export type AdoptedRead = Readonly<{ kind: 'value'; value: AdoptedPart | null }> | Unread
+/** A forked session asked for the request it continues: the one adopted for this call in its source. */
+export type Forked = Readonly<{ kind: 'forked'; source: string; call: string }>
 
 export type ChoicesRead =
   | Readonly<{ kind: 'value'; value: readonly SessionRequestChoice[] | null }>
@@ -31,17 +38,37 @@ export type ChoicesRead =
 
 const unread = (diagnostic: string): Unread => ({ kind: 'unavailable', diagnostic })
 
+/** The latest request adopted in the session, the one for the call a reference names, or the one for a call. */
+export type AdoptedScope = Readonly<{
+  tenant: TenantId
+  session: SessionId
+  reference?: string | undefined
+  call?: string | undefined
+  inherited?: true | undefined
+}>
+
+const namesCall = (tenant: TenantId, call: string) => (reference: string) => {
+  const parts = resolveModelInvocationRef(reference, tenant)
+  return 'ok' in parts && parts.ok.call === call
+}
+
 /** The request adopted last in the session, or the one adopted for the named model call. */
 function adoptedIn(
   executions: Iterable<ExecutionView>,
   reference: string | undefined,
+  names?: (reference: string) => boolean,
 ): Readonly<{ execution: string; request: RequestView }> | null {
   let latest: Readonly<{ execution: string; request: RequestView }> | null = null
   for (const execution of executions) {
     const request =
-      reference === undefined
-        ? execution.adopted
-        : (execution.requests.findLast(each => each.reference === reference) ?? null)
+      names !== undefined
+        ? (execution.requests.findLast(
+            each => each.voided === null && names(String(each.reference)),
+          ) ??
+          null)
+        : reference === undefined
+          ? execution.adopted
+          : (execution.requests.findLast(each => each.reference === reference) ?? null)
     if (request !== null && (latest === null || request.pub > latest.request.pub))
       latest = { execution: execution.execution, request }
   }
@@ -131,22 +158,36 @@ async function live(
 }
 
 /** Without a reference, the adoption the session kept from a settled execution wins when later. */
+async function forkedFrom(read: Reader, scope: Scope): Promise<AdoptedRead | Forked> {
+  const output = await read(SESSION_FORK_CALL_HANDLER, { ...scope })
+  if (output.kind === 'unread') return unread(`the fork is not readable: ${output.reason}`)
+  const fork = decodeSessionForkCall(output.output)
+  if (fork === 'malformed') return unread('the fork does not decode')
+  return fork === null ? { kind: 'value', value: null } : { kind: 'forked', ...fork }
+}
+
 export async function readAdoptedIn(
   input: Readonly<{
     executions: Iterable<ExecutionView>
-    reference: string | undefined
+    by: AdoptedScope
     read: Reader
+    session: Reader
     scope: Scope
     blobs: Map<string, string>
   }>,
-): Promise<AdoptedRead> {
-  const latest = adoptedIn(input.executions, input.reference)
-  if (input.reference !== undefined)
+): Promise<AdoptedRead | Forked> {
+  if (input.by.inherited === true) return forkedFrom(input.session, input.scope)
+  const { reference, call, tenant } = input.by
+  const names = call === undefined ? undefined : namesCall(tenant, call)
+  const latest = adoptedIn(input.executions, reference, names)
+  if (reference !== undefined || (names !== undefined && latest !== null))
     return latest === null
       ? { kind: 'value', value: null }
       : live(input.read, input.scope, input.blobs, latest)
   const retained = await kept(input.read, input.scope)
   if (retained !== null && 'kind' in retained) return retained
+  if (names !== undefined)
+    return { kind: 'value', value: retained !== null && names(retained.reference) ? retained : null }
   if (
     latest === null ||
     (retained !== null && BigInt(retained.order) >= BigInt(latest.request.pub))

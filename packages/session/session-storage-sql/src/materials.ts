@@ -330,6 +330,13 @@ export const HANDLERS: readonly Handler[] = [
     maxRowsRead: 128,
   },
   {
+    handler: 'session.fork-call',
+    file: 'read-fork-call',
+    tables: ['sl_model_view', ...FORK_TABLES],
+    migrations: [migrationRef, FORK_MIGRATION],
+    maxRowsRead: 4,
+  },
+  {
     handler: 'session.history-inherited',
     file: 'read-inherited-history',
     tables: [

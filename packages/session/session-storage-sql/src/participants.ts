@@ -53,6 +53,7 @@ export const SESSION_READ_PROTOCOL = '1'
 export const EXECUTION_RECORD_PROTOCOL = '1'
 
 export const SESSION_HISTORY_ROOT_HANDLER = 'session.history-root'
+export const SESSION_FORK_CALL_HANDLER = 'session.fork-call'
 export const SESSION_WORK_HANDLER = 'session.work'
 export const SESSION_INPUT_HANDLER = 'session.input'
 export const SESSION_EXECUTION_HANDLER = 'session.execution'
@@ -772,6 +773,18 @@ export function decodeSessionExecution(output: JsonValue): SessionExecution | nu
   const position = value?.['position']
   return typeof session === 'string' && typeof run === 'string' && typeof position === 'string'
     ? { session, run, position }
+    : 'malformed'
+}
+
+/** The model call a forked session continues, and the session it was forked from. */
+export type SessionForkCall = Readonly<{ source: string; call: string }>
+
+export function decodeSessionForkCall(output: JsonValue): SessionForkCall | null | 'malformed' {
+  const value = recordOf(output)
+  if (value?.['kind'] === 'none') return null
+  const { source, call } = value ?? {}
+  return value?.['kind'] === 'call' && typeof source === 'string' && typeof call === 'string'
+    ? { source, call }
     : 'malformed'
 }
 
