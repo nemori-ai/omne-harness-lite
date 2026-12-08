@@ -40,6 +40,7 @@ export class LoopDriver {
   #watching: AbortController | null = null
   #cancel: (() => void) | null = null
   #attempt = 0
+  #asked = 0
   readonly #deps: LoopDriverDeps
 
   constructor(deps: LoopDriverDeps) {
@@ -72,13 +73,14 @@ export class LoopDriver {
 
   async #read(): Promise<void> {
     const { client, tenant, session } = this.#deps
+    const asked = ++this.#asked
     let answer: LoopRead
     try {
       answer = await client['read-session-loop']({ tenant, session })
     } catch {
       answer = { outcome: 'uncertain' }
     }
-    if (this.#watching !== null) this.dispatch({ kind: 'read', answer })
+    if (this.#watching !== null && asked === this.#asked) this.dispatch({ kind: 'read', answer })
   }
 
   #open(): void {

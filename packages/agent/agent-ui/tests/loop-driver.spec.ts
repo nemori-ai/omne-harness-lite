@@ -278,4 +278,27 @@ describe('the driver of one session loop', () => {
     await settle()
     expect(driver.view.link).toBe('open')
   })
+
+  it('keeps what the last read it asked answered when an earlier read answers after it', async () => {
+    const answers: ((answer: unknown) => void)[] = []
+    const { client, feeds } = fakeClient([])
+    const held = client as unknown as { 'read-session-loop': (body: unknown) => Promise<unknown> }
+    held['read-session-loop'] = () => new Promise(resolve => answers.push(resolve))
+    const driver = new LoopDriver({ client, tenant: TENANT, session: 's' })
+    const stop = driver.subscribe(() => undefined)
+    await settle()
+    feeds[0]!.push({ kind: 'changed' })
+    await settle()
+    feeds[0]!.push({ kind: 'changed' })
+    await settle()
+    expect(answers).toHaveLength(3)
+    const open = { kind: 'undriven', execution: 'e1', loop: { pin: idle.next.pin, graph: {} } }
+    answers[2]!({ outcome: 'succeeded', body: idle })
+    await settle()
+    answers[1]!({ outcome: 'succeeded', body: open })
+    answers[0]!({ outcome: 'succeeded', body: open })
+    await settle()
+    expect(driver.view.shown).toEqual(idle)
+    stop()
+  })
 })
