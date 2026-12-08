@@ -45,6 +45,7 @@ export {
   type RecordProvenance,
 } from './provenance.ts'
 export { createPiTransport, type PiTransport } from './transport.ts'
+export { relate, wireBlocks, type WireBlocks } from './wire-prefix.ts'
 export type { ConnectRetryDiagnostic, DiagnosticObserver } from './diagnostics.ts'
 export {
   createNetworkResources,

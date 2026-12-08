@@ -3,7 +3,8 @@ import type { StablePreparation } from './preparation.js'
 import type { RepresentationResult } from './representation.js'
 import type { AssemblyInput, Coverage, PrefixBreakReason } from './values.js'
 import { digest } from './internal.js'
-/** Why the beginning of this request differs from the adopted one, from what the assembly is given and prepared. */
+// Why the beginning differs from the adopted request. The tool declarations come first on the wire, so a
+// changed tool set is named before a changed prompt; a new epoch without a compaction is a withdrawal.
 export function prefixReason(
   input: AssemblyInput<unknown>,
   prepared: Pick<StablePreparation, 'prompt' | 'declarations'>,
@@ -14,8 +15,9 @@ export function prefixReason(
   if (previous === null) return 'unchanged'
   const { route, model } = input.selection.recipient
   if (previous.model.recipient !== `${route}/${model}`) return 'model-changed'
-  if (previous.prompt.digest !== prepared.prompt.digest) return 'system-prompt-changed'
   if (previous.tools.digest !== prepared.declarations.digest) return 'tool-set-changed'
+  if (previous.prompt.digest !== prepared.prompt.digest) return 'system-prompt-changed'
+  if (previous.history.epoch !== input.history.epoch) return 'content-withdrawn'
   return 'unchanged'
 }
 

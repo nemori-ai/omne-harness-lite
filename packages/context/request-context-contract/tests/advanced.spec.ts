@@ -20,7 +20,9 @@ import {
   operationsFor,
   rowWith,
   message,
+  must,
 } from './fixtures.js'
+import { decodeEpochId } from '@omne-harness/request-context-contract'
 it('resident known-unavailable declarations retain definition; nonresidents remain meta-tool data', () => {
   const definition = {
     kind: 'function' as const,
@@ -416,4 +418,73 @@ it('a principal the binding cannot key is unavailable, never a shared identity',
   })
   expect(result).toMatchObject({ kind: 'unavailable', owner: 'principal-binding' })
   expect(f.counts().reads).toBe(0)
+})
+
+it('tells Model why a request does not begin with the one before it, and which call it continues', async () => {
+  const f = fixture()
+  const initial = await assemble(f.input, f.ports, f.policies)
+  if (initial.kind !== 'candidate-before-extension') throw new Error(initial.kind)
+  const adopted = adoptedOf(initial.candidate)
+  const chainOf = async (input: Partial<typeof f.input>, ports = f.ports) => {
+    const result = await assemble({ ...f.input, adopted, ...input }, ports, f.policies)
+    if (result.kind !== 'candidate-before-extension' && result.kind !== 'candidate-fixable')
+      throw new Error(result.kind)
+    const { followUp, change, continues } = result.candidate.assembled
+    return { reason: result.candidate.coverage.prefixBreak, followUp, change, continues }
+  }
+  expect(initial.candidate.assembled).toMatchObject({
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
+  })
+  expect(await chainOf({})).toEqual({
+    reason: 'unchanged',
+    followUp: 'expected',
+    change: 'none',
+    continues: adopted.call.call,
+  })
+  // A withdrawal gives the history a new epoch with no compaction behind it.
+  const later = must(decodeEpochId('epoch:2'))
+  const anyEpoch: typeof f.ports.history = {
+    ...f.ports.history,
+    async read() {
+      return { kind: 'page' as const, page: { rows: [row(0)], next: null } }
+    },
+  }
+  const withdrawn = { history: { ...f.input.history, epoch: later } }
+  expect(await chainOf(withdrawn, { ...f.ports, history: anyEpoch })).toEqual({
+    reason: 'content-withdrawn',
+    followUp: 'expected',
+    change: 'withdrawn',
+    continues: adopted.call.call,
+  })
+  const otherModel = {
+    ...adopted,
+    coverage: {
+      ...adopted.coverage,
+      model: { ...adopted.coverage.model, recipient: 'elsewhere/other' },
+    },
+  }
+  expect(await chainOf({ adopted: otherModel })).toEqual({
+    reason: 'model-changed',
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
+  })
+  const bothChanged = {
+    ...adopted,
+    coverage: {
+      ...adopted.coverage,
+      prompt: { ...adopted.coverage.prompt, digest: 'other-prompt' },
+      tools: { ...adopted.coverage.tools, digest: 'other-tools' },
+    },
+  }
+  // The tool declarations come first on the wire: a change there is the earliest.
+  expect(await chainOf({ adopted: bothChanged })).toMatchObject({
+    reason: 'tool-set-changed',
+    change: 'tool-set',
+  })
+  expect(await chainOf({ identity: { ...f.input.identity, purpose: 'extension' } })).toMatchObject({
+    followUp: 'none',
+  })
 })

@@ -10,6 +10,7 @@ const CHANGES: Readonly<Record<Exclude<PrefixBreakReason, 'model-changed'>, M.De
   'tool-set-changed': 'tool-set',
   compaction: 'compaction',
   'extension-altered': 'extension',
+  'content-withdrawn': 'withdrawn',
 }
 
 /** The main loop is continued by its next request; a request to another recipient begins a chain of its own. */

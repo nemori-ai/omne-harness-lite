@@ -200,6 +200,7 @@ export const PREFIX_BREAK_REASONS = Object.freeze([
   'tool-set-changed',
   'compaction',
   'extension-altered',
+  'content-withdrawn',
   'model-changed',
   'unchanged',
 ] as const)
