@@ -31,11 +31,27 @@ export function serverMetadataCandidatesOf(issuer: string): readonly string[] {
   ]
 }
 
+/** An issuer whose path is only "/" is the same issuer as its origin; every later comparison uses this one form. */
+export function canonicalIssuer(issuer: string): string {
+  const url = new URL(issuer)
+  return url.pathname === '/' && url.search === '' && url.hash === '' ? url.origin : issuer
+}
+
 /** The first authorization server a protected resource names, and the scopes it lists. */
 export function readResourceMetadata(json: unknown): ResourceMetadata | undefined {
-  const issuer = textsOf(json, 'authorization_servers')[0]
-  if (issuer === undefined || !isConnectionTarget(issuer)) return undefined
-  return { issuer, scopes: textsOf(json, 'scopes_supported') }
+  const named = textsOf(json, 'authorization_servers')[0]
+  if (named === undefined || !isConnectionTarget(named)) return undefined
+  return { issuer: canonicalIssuer(named), scopes: textsOf(json, 'scopes_supported') }
+}
+
+/** What a first connection asks for: what the endpoint declares, else the challenge's scopes, else all the resource lists. */
+export function scopesToAsk(
+  declared: readonly string[] | undefined,
+  challenged: readonly string[],
+  supported: readonly string[],
+): readonly string[] {
+  if (declared !== undefined && declared.length > 0) return declared
+  return challenged.length > 0 ? challenged : supported
 }
 
 export function challengeScopesOf(challenge: ReadonlyMap<string, string>): readonly string[] {

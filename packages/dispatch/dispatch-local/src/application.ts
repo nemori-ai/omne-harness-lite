@@ -7,6 +7,7 @@ import {
   type DispatchAuthority,
   type DispatchReports,
   type DispatchSessions,
+  type ModelChoices,
   type ReportWaits,
 } from '@omne-harness/dispatch'
 import { parsePolicy } from './policy.ts'
@@ -28,6 +29,7 @@ export type DispatchLocalOptions = Readonly<{
     waits: ReportWaits
     copies: ContextCopies
     definitions: AgentDefinitions
+    models: ModelChoices
     reports?: DispatchReports
   }>
   clock: Clock
@@ -106,7 +108,7 @@ export async function createDispatchLocalApplication(
     limits: { maxOpen: policy.maxOpen },
     hints: { wake },
   })
-  const { advance, reconcile, dispatcherArchived, callWithdrawn, ...dispatching } = registry
+  const { advance, reconcile, dispatcherArchived, callClosed, ...dispatching } = registry
 
   async function scan(): Promise<void> {
     const tenants = await options.sql.tenants()
@@ -131,7 +133,7 @@ export async function createDispatchLocalApplication(
     reconciling: {
       advance: (tenant, id) =>
         lifetime.stopping ? Promise.resolve() : lifetime.track(advance(tenant, id)),
-      ...guarded({ reconcile, dispatcherArchived, callWithdrawn }, lifetime, 'unavailable'),
+      ...guarded({ reconcile, dispatcherArchived, callClosed }, lifetime, 'unavailable'),
     },
     scan,
     close() {

@@ -406,6 +406,7 @@ export function applyExtended(
       return applyInputsReleased(draft, entry)
     case 'hitl.decision':
     case 'run.attempt-exited':
+    case 'run.call-recorded':
       return null
     case 'history.annotated':
       return applyHistoryAnnotated(draft, entry)

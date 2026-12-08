@@ -31,6 +31,10 @@ function exitArb(index: number, count: number, forced: number | null): fc.Arbitr
 
 const CALLS: readonly (readonly [Raw, readonly string[]])[] = [
   [{ kind: 'tool', name: "'work'", arguments: "{'v': v}" }, ['result', 'failed', 'blocked']],
+  [
+    { kind: 'workflow', name: "'flow'", input: "'the items'" },
+    ['result', 'failed', 'withdrawn', 'blocked'],
+  ],
   [{ kind: 'extend', point: 'p', side: 'before', object: "{'w': w}" }, ['passed', 'vetoed']],
   [{ kind: 'extend', point: 'p', side: 'after', object: '{}' }, ['passed']],
   [{ kind: 'choice' }, ['evaluated']],

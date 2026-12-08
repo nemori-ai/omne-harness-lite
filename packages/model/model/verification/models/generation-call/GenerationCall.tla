@@ -15,12 +15,12 @@ VARIABLES
   body, own, collecting, reply,                            \* 活体，会丢；reply 是提交应答在线上
   framing, cancellable, up, upDone, subs,                  \* 上游
   held,                                                    \* 媒体：已存下并被持有的产出
-  crashes                                                  \* 只为检查
+  crashes, dropped                                         \* 只为检查；dropped 是期限收场时上游其实已完成
 
 durable == <<send, job, sealed, cancel, outcome, late>>
 volatile == <<body, own, collecting, reply>>
 upstream == <<framing, cancellable, up, upDone, subs>>
-vars == <<durable, volatile, upstream, held, crashes>>
+vars == <<durable, volatile, upstream, held, crashes, dropped>>
 
 Bug(b) == b \in Bugs
 Open == outcome = "none"
@@ -31,7 +31,7 @@ Init ==
   /\ body = TRUE /\ own = FALSE /\ collecting = FALSE /\ reply = "none"
   /\ framing \in Framings /\ cancellable \in CancelModes /\ up = "none" /\ upDone = FALSE /\ subs = 0
   /\ held = {}
-  /\ crashes = 0
+  /\ crashes = 0 /\ dropped = FALSE
 
 Settle(o) == /\ outcome' = o /\ collecting' = FALSE
 
@@ -40,66 +40,66 @@ Settle(o) == /\ outcome' = o /\ collecting' = FALSE
 RecordSend ==
   /\ body /\ Open /\ send = "not-sent" /\ ~cancel
   /\ send' = "maybe-sent" /\ own' = TRUE
-  /\ UNCHANGED <<job, sealed, cancel, outcome, late, body, collecting, reply, upstream, held, crashes>>
+  /\ UNCHANGED <<job, sealed, cancel, outcome, late, body, collecting, reply, upstream, held, crashes, dropped>>
 
 \* 发送点之前取消：没有发出，以被中断收场。
 CancelBeforeSend ==
   /\ body /\ Open /\ send = "not-sent" /\ cancel
   /\ Settle("interrupted")
-  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes>>
+  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes, dropped>>
 
 \* 围栏内同步启动：上游收下一次提交。只有记下发送的那个活体能启动，而且只启动一次。
 Start ==
   /\ body /\ own /\ Open /\ send = "maybe-sent" /\ reply = "none" /\ up = "none" /\ ~cancel
   /\ subs' = subs + 1 /\ up' = "queued" /\ reply' = "inflight"
-  /\ UNCHANGED <<durable, body, own, collecting, framing, cancellable, upDone, held, crashes>>
+  /\ UNCHANGED <<durable, body, own, collecting, framing, cancellable, upDone, held, crashes, dropped>>
 
 \* 围栏里读到控制：不启动，这次发出确认未发出，以被中断收场。
 CancelAtFence ==
   /\ body /\ own /\ Open /\ send = "maybe-sent" /\ reply = "none" /\ up = "none" /\ cancel
   /\ send' = "not-sent"
   /\ Settle("interrupted")
-  /\ UNCHANGED <<job, sealed, cancel, late, body, own, reply, upstream, held, crashes>>
+  /\ UNCHANGED <<job, sealed, cancel, late, body, own, reply, upstream, held, crashes, dropped>>
 
 ---------------------------------------------------------------------------
 \* 上游：排着的作业完成、失败或被取消（取消只在上游能取消、而且请求过时）。产出地址会过期。
 UpDone ==
   /\ up = "queued" /\ up' = "done" /\ upDone' = TRUE
-  /\ UNCHANGED <<durable, volatile, framing, cancellable, subs, held, crashes>>
+  /\ UNCHANGED <<durable, volatile, framing, cancellable, subs, held, crashes, dropped>>
 UpFail ==
   /\ up = "queued" /\ up' = "failed"
-  /\ UNCHANGED <<durable, volatile, framing, cancellable, upDone, subs, held, crashes>>
+  /\ UNCHANGED <<durable, volatile, framing, cancellable, upDone, subs, held, crashes, dropped>>
 UpCancelled ==
   /\ up = "queued" /\ cancellable /\ cancel /\ framing = "job" /\ job /\ body /\ up' = "cancelled"
-  /\ UNCHANGED <<durable, volatile, framing, cancellable, upDone, subs, held, crashes>>
+  /\ UNCHANGED <<durable, volatile, framing, cancellable, upDone, subs, held, crashes, dropped>>
 UpExpire ==
   /\ up = "done" /\ up' = "expired"
-  /\ UNCHANGED <<durable, volatile, framing, cancellable, upDone, subs, held, crashes>>
+  /\ UNCHANGED <<durable, volatile, framing, cancellable, upDone, subs, held, crashes, dropped>>
 
 \* 作业型接口：提交应答带句柄到达，与这一批的其余事实同一次提交写进发出记录。
 RecvSubmitted ==
   /\ body /\ own /\ Open /\ framing = "job" /\ reply = "inflight"
   /\ job' = TRUE /\ reply' = "none"
-  /\ UNCHANGED <<send, sealed, cancel, outcome, late, body, own, collecting, upstream, held, crashes>>
+  /\ UNCHANGED <<send, sealed, cancel, outcome, late, body, own, collecting, upstream, held, crashes, dropped>>
 
 \* 同步接口：应答就是产出；上游做完了，这个活体开始收。
 RecvSync ==
   /\ body /\ own /\ Open /\ framing = "sync" /\ reply = "inflight" /\ up \in {"done", "expired"}
   /\ collecting' = TRUE /\ reply' = "none"
-  /\ UNCHANGED <<durable, body, own, upstream, held, crashes>>
+  /\ UNCHANGED <<durable, body, own, upstream, held, crashes, dropped>>
 
 \* 同步接口的失败或停流：上游失败，或取消让传输停下。
 RecvSyncEnd ==
   /\ body /\ own /\ Open /\ framing = "sync" /\ reply = "inflight" /\ up \in {"failed", "cancelled"}
   /\ reply' = "none"
   /\ Settle(IF up = "cancelled" THEN "interrupted" ELSE "failed:upstream")
-  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, upstream, held, crashes>>
+  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, upstream, held, crashes, dropped>>
 
 \* 同步接口进行中取消：传输停流，上游的这次请求物理停下。
 SyncStop ==
   /\ body /\ own /\ Open /\ framing = "sync" /\ reply = "inflight" /\ cancel /\ up = "queued"
   /\ up' = "cancelled"
-  /\ UNCHANGED <<durable, volatile, framing, cancellable, upDone, subs, held, crashes>>
+  /\ UNCHANGED <<durable, volatile, framing, cancellable, upDone, subs, held, crashes, dropped>>
 
 \* 同步接口的期限：请求还没答完而期限过了，传输停下等待，以失败收场；上游可能照样跑完。
 SyncDeadline ==
@@ -107,23 +107,25 @@ SyncDeadline ==
   /\ body /\ own /\ Open /\ framing = "sync" /\ reply = "inflight" /\ late /\ up = "queued"
   /\ reply' = "none"
   /\ Settle("failed:deadline")
-  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, upstream, held, crashes>>
+  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, upstream, held, crashes, dropped>>
 
 ---------------------------------------------------------------------------
-\* 续收：只读，凭句柄问上游。期限只在这里判，产出已经在收时不判。
+\* 续收：只读，凭句柄问上游。期限过了也照问：上游已有终局的照常取回，不丢掉。
 Follow ==
-  /\ body /\ Open /\ job /\ ~collecting /\ ~(late /\ ~Bug("no-deadline"))
+  /\ body /\ Open /\ job /\ ~collecting
   /\ up \in {"done", "failed", "cancelled", "expired"}
   /\ CASE up = "done" -> collecting' = TRUE /\ UNCHANGED outcome
        [] up = "failed" -> Settle("failed:upstream")
        [] up = "cancelled" -> Settle("interrupted")
        [] up = "expired" -> Settle("failed:output")
-  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes>>
+  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes, dropped>>
 
-\* 期限过了还没收到完成：请上游取消（尽力），以失败收场。
+\* 期限过了而上游还在跑：请上游取消（尽力），以失败收场。改坏 deadline-discards 回到不看上游就收场。
 Deadline ==
   /\ ~Bug("no-deadline")
   /\ body /\ Open /\ job /\ ~collecting /\ late
+  /\ (up = "queued" \/ Bug("deadline-discards"))
+  /\ dropped' = (up = "done")
   /\ Settle("failed:deadline")
   /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes>>
 
@@ -131,43 +133,43 @@ Deadline ==
 Store(p) ==
   /\ body /\ Open /\ collecting /\ Fetchable /\ p \notin held
   /\ held' = held \cup {p}
-  /\ UNCHANGED <<durable, volatile, upstream, crashes>>
+  /\ UNCHANGED <<durable, volatile, upstream, crashes, dropped>>
 
 \* 存成之后才把它写成块；改坏 seal-before-store：没存也写块。
 Seal(p) ==
   /\ body /\ Open /\ collecting /\ p \notin sealed
   /\ (p \in held \/ (Bug("seal-before-store") /\ Fetchable))
   /\ sealed' = sealed \cup {p}
-  /\ UNCHANGED <<send, job, cancel, outcome, late, volatile, upstream, held, crashes>>
+  /\ UNCHANGED <<send, job, cancel, outcome, late, volatile, upstream, held, crashes, dropped>>
 
 \* 地址过期或媒体拒收：产出取不回，以失败收场；已存的仍被持有。
 OutputLost ==
   /\ body /\ Open /\ collecting /\ up = "expired" /\ sealed # Products
   /\ Settle("failed:output")
-  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes>>
+  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes, dropped>>
 
 \* 全部产出都已写成块才以完成收场；改坏 settle-early：有一份就收场。
 SettleCompleted ==
   /\ body /\ Open /\ collecting
   /\ IF Bug("settle-early") THEN sealed # {} ELSE sealed = Products
   /\ Settle("completed")
-  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes>>
+  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes, dropped>>
 
 \* 改坏 interrupt-on-request：作业已提交，取消一请求就以被中断收场，不等上游。
 InterruptOnRequest ==
   /\ Bug("interrupt-on-request")
   /\ body /\ Open /\ job /\ cancel /\ ~collecting
   /\ Settle("interrupted")
-  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes>>
+  /\ UNCHANGED <<send, job, sealed, cancel, late, body, own, reply, upstream, held, crashes, dropped>>
 
 ---------------------------------------------------------------------------
 \* 环境：取消（含 `Models` 的等待失效时的取消）随时可以到；时间会过去。
 RequestCancel ==
   /\ Open /\ ~cancel /\ cancel' = TRUE
-  /\ UNCHANGED <<send, job, sealed, outcome, late, volatile, upstream, held, crashes>>
+  /\ UNCHANGED <<send, job, sealed, outcome, late, volatile, upstream, held, crashes, dropped>>
 TimePasses ==
   /\ ~late /\ late' = TRUE
-  /\ UNCHANGED <<send, job, sealed, cancel, outcome, volatile, upstream, held, crashes>>
+  /\ UNCHANGED <<send, job, sealed, cancel, outcome, volatile, upstream, held, crashes, dropped>>
 
 \* 活体丢了：内存里的全丢，线上那份提交应答也丢；上游照跑，媒体与耐久事实照旧。
 Crash ==
@@ -175,7 +177,7 @@ Crash ==
   /\ body' = FALSE /\ own' = FALSE /\ collecting' = FALSE
   /\ reply' = IF reply = "inflight" THEN "lost" ELSE reply
   /\ crashes' = crashes + 1
-  /\ UNCHANGED <<durable, upstream, held>>
+  /\ UNCHANGED <<durable, upstream, held, dropped>>
 
 (* 新的活体接手，只按耐久事实：
    没发出的照常推进；有句柄的接着续收；可能已发出而没有句柄的是发送未知，以 runtime 失败收场。
@@ -190,14 +192,14 @@ Takeover ==
           THEN own' = TRUE /\ UNCHANGED outcome /\ UNCHANGED up
           ELSE outcome' = "failed:runtime" /\ own' = FALSE /\ UNCHANGED up
      ELSE own' = FALSE /\ UNCHANGED <<outcome, up>>
-  /\ UNCHANGED <<send, job, sealed, cancel, late, framing, cancellable, upDone, subs, held, crashes>>
+  /\ UNCHANGED <<send, job, sealed, cancel, late, framing, cancellable, upDone, subs, held, crashes, dropped>>
 
 \* 改坏 resubmit-on-takeover 的重交要能走到上游：把上一份作业忘掉，再收一次。
 Resubmit ==
   /\ Bug("resubmit-on-takeover")
   /\ body /\ own /\ Open /\ send = "maybe-sent" /\ ~job /\ reply = "none" /\ up # "none"
   /\ subs' = subs + 1 /\ up' = "queued" /\ reply' = "inflight"
-  /\ UNCHANGED <<durable, body, own, collecting, framing, cancellable, upDone, held, crashes>>
+  /\ UNCHANGED <<durable, body, own, collecting, framing, cancellable, upDone, held, crashes, dropped>>
 
 Next ==
   \/ RecordSend \/ CancelBeforeSend \/ CancelAtFence \/ Start \/ SyncDeadline
@@ -222,7 +224,7 @@ Spec ==
 ---------------------------------------------------------------------------
 TypeOK ==
   /\ send \in {"not-sent", "maybe-sent"}
-  /\ job \in BOOLEAN /\ cancel \in BOOLEAN /\ late \in BOOLEAN
+  /\ job \in BOOLEAN /\ cancel \in BOOLEAN /\ late \in BOOLEAN /\ dropped \in BOOLEAN
   /\ sealed \subseteq Products /\ held \subseteq Products
   /\ outcome \in {"none", "completed", "interrupted", "failed:upstream", "failed:output",
                   "failed:deadline", "failed:runtime"}
@@ -241,6 +243,8 @@ CompletedOnlyIfUpstreamDone == outcome = "completed" => upDone
 RuntimeLostOnlyWithoutJob == outcome = "failed:runtime" => ~job
 \* 被中断只在没有发出，或上游确认停下时成立。
 InterruptedHonest == outcome = "interrupted" => (send = "not-sent" \/ up = "cancelled")
+\* 期限收场时上游还没完成：上游已完成的作业不被期限丢掉。
+DeadlineKeepsFinished == ~dropped
 \* 句柄只在作业型接口上有。
 JobOnlyForJobs == job => framing = "job"
 

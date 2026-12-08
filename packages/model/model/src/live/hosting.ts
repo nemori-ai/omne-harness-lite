@@ -1,4 +1,6 @@
+import type { LiveHandshakeTarget, ModelLiveHandshake } from '@omne-harness/model-contract'
 import type { LiveSession, ModelClock, SendDemand } from '@omne-harness/model-contract/provider'
+import { handshakeOf, reportEnded, type HandshakeSource } from './handshake.ts'
 import type { LiveBodies } from './registry.ts'
 import { LiveRunner, type LiveDeadlines, type LiveEventPort } from './runner.ts'
 
@@ -7,6 +9,8 @@ export type LiveHosting = Readonly<{
   events: LiveEventPort
   capacity: number
   deadlines: LiveDeadlines
+  /** The side holding the devices of direct calls, read at each use. */
+  handshake?: () => ModelLiveHandshake | undefined
 }>
 /** Starts the body of a live call whose session opened, and holds it where its three entries find it. */
 export type DriverLive<P> = Readonly<{
@@ -22,6 +26,7 @@ export function validLive(live: unknown): boolean {
   const { deliver, exited } = live.events
   if (typeof deliver !== 'function' || typeof exited !== 'function') return false
   if (!Number.isSafeInteger(live.capacity) || Number(live.capacity) < 1) return false
+  if (live.handshake !== undefined && typeof live.handshake !== 'function') return false
   const { deadlines } = live
   return LIVE_DEADLINES.every(
     field => Number.isSafeInteger(deadlines[field]) && Number(deadlines[field]) >= 0,
@@ -50,8 +55,19 @@ export function liveStarter<P>(
         refuse: () => refuse(demand),
       })
       bodies.hold(demand, runner)
+      const direct = handshakeOf(demand)
       void runner.exited.then(() => hosting.events.exited({ tenant, call }))
+      if (direct !== null) void endedOnceGone(hosting.handshake, direct, runner)
       return runner
     },
   }
+}
+
+async function endedOnceGone(
+  source: HandshakeSource,
+  target: LiveHandshakeTarget,
+  runner: LiveRunner,
+): Promise<void> {
+  const [end] = await Promise.all([runner.ending, runner.exited])
+  await reportEnded(source, target, end.termination.kind)
 }

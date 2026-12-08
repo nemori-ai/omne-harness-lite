@@ -1,3 +1,4 @@
+import type { SessionLoopSelection } from './loop-selection.ts'
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
 import type { SessionPermissions } from './permission-values.ts'
 import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts'
@@ -29,6 +30,7 @@ import type {
 } from './identity.ts'
 
 import type { InputSourceName } from './input-sources.ts'
+import type { LiveFrameFact } from './live-fold.ts'
 export type ResidentTool = Readonly<{
   capability: string
   version: string
@@ -128,9 +130,17 @@ export type RunFailure =
         | 'extension-stop'
         | 'guard'
     }>
+export type RunStanding = Readonly<Record<string, unknown>>
+export type RunCallRecord = Readonly<{
+  call: number
+  node: string
+  request: string
+  outcome: Readonly<{ kind: string; answer: string }>
+}>
 export type RunEnd = Readonly<{
   conclusion: 'complete' | 'fail' | 'cancelled'
   failure: RunFailure | null
+  standing?: RunStanding
 }>
 export type RunTerminal = Readonly<{
   run: RunId
@@ -148,6 +158,7 @@ export type RunState =
       ordinal: string
       execution: ExecutionRef
       revision: SessionRevision
+      loop?: SessionLoopSelection
     }>
   | Readonly<{ kind: 'terminal'; terminal: RunTerminal }>
 export type Waiting =
@@ -171,7 +182,7 @@ export type Waiting =
   | Readonly<{ kind: 'dependency'; owner: string; position: string }>
 export type BackgroundDisposition =
   | Readonly<{ kind: 'input'; input: InputId }>
-  | Readonly<{ kind: 'kept'; reason: 'archived' | 'frozen' | 'awaited' }>
+  | Readonly<{ kind: 'kept'; reason: 'archived' | 'frozen' | 'awaited' | 'once' }>
 export type ControlTarget =
   | Readonly<{ kind: 'run'; run: RunId }>
   | Readonly<{ kind: 'producer'; producer: ProducerRef }>
@@ -185,6 +196,7 @@ export type RoutedInput =
       source: InputSourceName
       wake?: boolean
       afterRun?: true
+      said?: unknown
     }>
   | Readonly<{
       kind: 'card-decision'
@@ -323,6 +335,8 @@ export type SessionCreation = Readonly<{
   initialization?: InitializationSources
   relation?: Relation
   attendance?: Attendance
+  closing?: ClosingDisposition
+  once?: true
   fork?: import('./fork.ts').SessionFork
 }>
 export type InitializationSource = Readonly<{
@@ -418,6 +432,8 @@ export type Relation =
   | Readonly<{ kind: 'child'; parent: SessionId; basis: DurableEvidence }>
   | Readonly<{ kind: 'handoff'; origin: SessionId; basis: DurableEvidence }>
 export type Attendance = 'attended' | 'unattended'
+
+export type ClosingDisposition = 'custody' | 'withdraw'
 export type SessionTree = Readonly<{ root: SessionId; depth: number }>
 export type ClockSample = Readonly<{ at: string; protocol: Adoption; source: DurableEvidence }>
 export type IdleCoverage = Readonly<{
@@ -502,6 +518,7 @@ export type WorkSnapshot = Readonly<{
   deferredInputs?: readonly Readonly<{ input: InputId; run: RunId | null }>[]
   /** Inputs delivered to the model view since the last assistant message. */
   deliveredTail?: readonly InputId[]
+  liveFrames?: readonly Readonly<{ input: InputId; frame: LiveFrameFact }>[]
   releasedScopes?: readonly Readonly<{ task: SessionOperationId; scope: string }>[]
   contextScopes?: readonly ContextScopeBinding[]
   contextRecords?: readonly Readonly<{ scope: string; declaration: DeclarationChange }>[]

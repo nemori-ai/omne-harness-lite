@@ -1,11 +1,14 @@
-import { realpathSync } from 'node:fs'
+import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { packagedExecutable } from '../scripts/packaged-path.ts'
 import { emptyEntries, parseBuildArgs } from '../scripts/build-profile.ts'
 import { FUSE_NAMES, FUSES, fuseMismatches, packagedProfileOf } from '../scripts/fuses.ts'
 import {
+  FAKE_AUDIO_VARIABLE,
   credentialStoreSwitches,
+  fakeAudioSwitches,
+  launchSpec,
   linuxSandboxBlocker,
   processDirOf,
   type SandboxProbe,
@@ -105,6 +108,42 @@ describe('测试启动的隔离', () => {
     expect(credentialStoreSwitches('win32')).toEqual([])
     expect(windowStateSwitches('darwin')).toEqual(['-ApplePersistenceIgnoreState', 'YES'])
     expect(windowStateSwitches('linux')).toEqual([])
+  })
+
+  it('应用自己的源码不加假麦克风的开关：它们只在启动脚本里，正式档的包里没有这段代码', () => {
+    const files = readdirSync(join(import.meta.dirname, '..', 'src'), {
+      recursive: true,
+      encoding: 'utf8',
+    })
+    const naming = files.filter(file => {
+      const path = join(import.meta.dirname, '..', 'src', file)
+      return statSync(path).isFile() && readFileSync(path, 'utf8').includes('use-fake-')
+    })
+    expect(naming).toEqual([])
+  })
+
+  it('只有测试档、只在点名了一个 WAV 时加假麦克风的四个开关；开发档从不加', () => {
+    expect(fakeAudioSwitches(undefined)).toEqual([])
+    expect(fakeAudioSwitches(' ')).toEqual([])
+    expect(fakeAudioSwitches('/t/hello.wav')).toEqual([
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+      '--use-file-for-fake-audio-capture=/t/hello.wav',
+      '--disable-features=AudioServiceSandbox',
+    ])
+    const before = process.env[FAKE_AUDIO_VARIABLE]
+    process.env[FAKE_AUDIO_VARIABLE] = '/t/hello.wav'
+    try {
+      const fake = (args: readonly string[]) =>
+        args.filter(arg => arg.includes('fake') || arg.includes('AudioService'))
+      expect(
+        fake(launchSpec('unpackaged', 'test', { userDataDir: '/t/profile' }).args),
+      ).toHaveLength(4)
+      expect(fake(launchSpec('unpackaged', 'dev').args)).toEqual([])
+    } finally {
+      if (before === undefined) delete process.env[FAKE_AUDIO_VARIABLE]
+      else process.env[FAKE_AUDIO_VARIABLE] = before
+    }
   })
 
   const probe = (over: Partial<SandboxProbe> = {}): SandboxProbe => ({

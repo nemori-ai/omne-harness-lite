@@ -6,7 +6,7 @@ import {
 
 /** What each kind of node does and what its answer holds, said to an agent that writes a loop; one per kind of the catalog. */
 export const LOOP_NODE_SUMMARIES = {
-  take: 'Takes the inputs that wait for the run. answer.inputs lists each input with id, text and source, and with background, live or media when it came from them. Without wait, it takes what is there at once, even nothing. With wait true, it waits for a person. With wait a list of sources, it waits for an input from one of them. most limits how many it takes.',
+  take: 'Takes the inputs that wait for the run. answer.inputs lists each input with id, text and source, and with background, live or media when it came from them, and with said when its producer said it as data. Without wait, it takes what is there at once, even nothing. With wait true, it waits for a person. With wait a list of sources, it waits for an input from one of them. most limits how many it takes.',
   model:
     'Asks the model of the session with the conversation so far. On reply, answer has text and actions, each action with id, name and arguments. On the other outcomes, answer has text.',
   act: 'Does the actions of one reply, given by their ids. answer.outcomes has one item for each action, with id, kind, ok, text and data.',
@@ -24,13 +24,17 @@ export const LOOP_NODE_SUMMARIES = {
   generate:
     'Asks the generation model in model to make media from parameters. answer.products lists each product with kind and ref.',
   live_open:
-    'Opens a live call with the live model in model and gives it instructions. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call.',
+    'Opens a live call with the live model in model and gives it instructions. Without model, it takes the live model the person can choose now, the first by name when there are several. With conversation true, the call opens on the conversation of the session so far: the instructions of the Agent definition come before instructions, and the words said so far are the history of the call. Give history or conversation, not both. media is a handshake reference: with it, the voice goes straight between a device and the model. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call.',
   live_say:
     'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).',
   live_end:
     'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.',
   agent:
-    'Gives instruction to the agent in agent, with loop, expectation and shape when given. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool.',
+    'Gives instruction to an agent. mode delegate (the default) hands it to the Agent definition in agent; mode spawn starts a new agent, from agent when given. loop, model, effort, expectation and shape are passed on when given; model is the name of a chat model and effort is low, medium, high or xhigh. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool. A live loop cannot dispatch to a live loop: the node leaves by blocked.',
+  select_loop:
+    'Selects the loop in loop for the next runs of this session, or clears the selection when loop is null: a call of Loops use or clear. The run under way keeps its loop. answer.data has outcome, loop and detail. unavailable: nothing changed. unknown: the change may have been sent; the node can run again, as the same selection changes nothing twice.',
+  workflow:
+    'Runs the published workflow definition in name on input. answer has ok, text and data of its outcome, and withdrawn when it was interrupted. With detach true, it runs in the background like a detached tool.',
   finish:
     'Ends the run, and says reply when given. The node leaves by vetoed when a veto stops the end.',
   fail: 'Ends the run as failed, because of reason. cause cannot-fit says that the loop does not fit the session.',
@@ -65,4 +69,14 @@ export function loopNodeTable<C extends LoopNodeCatalog>(
     const top = entry.where === 'top' ? ', top level only' : ''
     return `- ${kind} (${fieldsOf(entry)})${top}: ${summaries[kind as keyof C & string]} ${outcomesOf(entry)}`
   })
+}
+
+/** How to write a graph whose nodes come from a catalog: its shape, its routes, the kinds of node, choice and map. */
+export function loopGraphGuide(catalog: LoopNodeCatalog): readonly string[] {
+  return [
+    'A graph is { start, vars?, nodes }. A node is { kind, its fields, exits }: exits gives every outcome of the node where to go. An exit is one route { to, when?, set?, back? } or a list of routes, each but the last with a when and the last without; the first whose when holds is taken. set writes variables of vars from expressions. The fields of a node read only the variables. The when and set of an exit also read answer, what the node was answered. Inside a map body, item and index are also read. A body has vars of its own. It reads the variables around it and sets only its own. Its return node gives one value to the map. Expressions are CEL, and json(value) gives any value as JSON text. A route that goes back to a node already passed must bound the cycle: back is "budget" (the calls an execution may make bound it) or { "max": n, "exhausted": node }.',
+    'The kinds of node, their fields and their outcomes follow. ? marks an optional field. literal marks a field that takes a JSON value as written, not an expression.',
+    ...loopNodeTable(catalog, LOOP_NODE_SUMMARIES),
+    'choice makes no call and has evaluated. Its routes are tried in order. map (fields over, join "settle" or "first", limit?, body) runs body, a graph, once for each item of over, at most limit at a time. With join settle it has done, and answer.results has one { ok, value } or { ok, reason } for each item. With join first it has won (answer.value, answer.index) and none. return (field value) and raise (field reason) end one run of a body.',
+  ]
 }

@@ -10,20 +10,26 @@ const reference = (mediaType: string) => ({
 })
 const PNG_AND_JPEG = { mediaTypes: ['image/png', 'image/jpeg'] }
 
+const WITHIN_2000 = { maxWidth: 2000, maxHeight: 2000 }
+
 describe('the limits a binding gives for a reference', () => {
-  it('an image gets the image types of the wire profile and the byte limit of one image', () => {
+  it('an image gets the image types of the wire profile, the byte limit of one image and the side it is sent within', () => {
     const limits = wireLimits({ image: PNG_AND_JPEG }, { image: 4_194_304 })
-    const expected = { mediaTypes: PNG_AND_JPEG.mediaTypes, maxBytes: 4_194_304, image: null }
+    const expected = {
+      mediaTypes: PNG_AND_JPEG.mediaTypes,
+      maxBytes: 4_194_304,
+      image: WITHIN_2000,
+    }
     expect(limits(reference('image/png'))).toEqual(expected)
     // A type the model does not take is still an image: the source is asked for a version it takes.
     expect(limits(reference('image/tiff'))).toEqual(expected)
   })
 
-  it('an image of a profile without a byte limit is bounded by nothing here', () => {
+  it('an image of a profile without a byte limit is bounded in its sides only', () => {
     expect(wireLimits({ image: PNG_AND_JPEG }, {})(reference('image/png'))).toEqual({
       mediaTypes: PNG_AND_JPEG.mediaTypes,
       maxBytes: Number.MAX_SAFE_INTEGER,
-      image: null,
+      image: WITHIN_2000,
     })
   })
 

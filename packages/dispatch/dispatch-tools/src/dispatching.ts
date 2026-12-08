@@ -1,4 +1,8 @@
-import { dispatchIdSchema, type DispatchId } from '@omne-harness/dispatch-contract'
+import {
+  dispatchIdSchema,
+  type DispatchId,
+  type dispatchRequestSchema,
+} from '@omne-harness/dispatch-contract'
 import {
   dispatchReportWait,
   reportWaitRequest,
@@ -13,7 +17,15 @@ import {
 import { z } from 'zod'
 import { agentsOf } from './port.ts'
 import type { AgentsArguments } from './protocol.ts'
-import { NOW_UNAVAILABLE, completed, reachFrom, refused, unavailable, unknown } from './results.ts'
+import {
+  NOW_UNAVAILABLE,
+  completed,
+  reachFrom,
+  refused,
+  unavailable,
+  unknown,
+  type CommandRef,
+} from './results.ts'
 
 /** What the call ends with when its wait is closed before the outcome came. */
 export const DISPATCH_CLOSED_RESULT =
@@ -41,7 +53,31 @@ const responseSchema = z.strictObject({
   failure: z.strictObject({ cause: z.string(), detail: z.string() }).nullable(),
   expectation: z.string().nullable(),
   shaped: z.boolean(),
+  interrupted: z
+    .strictObject({ by: z.string(), done: z.array(z.string()), stopped: z.array(z.string()) })
+    .nullable(),
 }) satisfies z.ZodType<ReportWaitResponse>
+
+const STOPPED_BY: Readonly<Record<string, string>> = {
+  dispatcher: 'the session that started it',
+  'call-stopped': 'a stop of the call that started it',
+  'dispatcher-archived': 'the archive of the session that started it',
+  carrier: 'a cancel in its own session',
+}
+const listed = (nodes: readonly string[]) => (nodes.length === 0 ? 'none' : nodes.join(', '))
+
+type Ended = z.output<typeof responseSchema>
+
+const interruptedText = (
+  { dispatch, session }: Ended,
+  { by, done, stopped }: NonNullable<Ended['interrupted']>,
+): string =>
+  `the workflow ${dispatch} was interrupted by ${STOPPED_BY[by] ?? by}. Nodes that finished: ${listed(done)}. Nodes stopped: ${listed(stopped)}. Its session ${session} still exists.`
+
+function unreportedText({ dispatch, session, state, failure }: Ended): string {
+  const end = failure === null ? state : `${failure.cause}: ${failure.detail}`
+  return `the dispatch ${dispatch} ended without a report: ${end}. Its session ${session} still exists; read it with the tool Sessions, or dispatch the work again.`
+}
 
 const encoder = new TextEncoder()
 const ORIGINS = {
@@ -63,12 +99,11 @@ function stateOf(checkpoint: Uint8Array): DispatchId | undefined {
 }
 
 /** The outcome of a dispatch as the result of the call that made it. A dispatch without a report fails the call. */
-function resultOf(outcome: z.output<typeof responseSchema>) {
-  const { dispatch, session, state, report, failure } = outcome
-  if (state === 'handed-off')
-    return completed('dispatch', { dispatch, session, state, note: HANDED })
+function resultOf(command: CommandRef, outcome: Ended) {
+  const { dispatch, session, state, report, interrupted } = outcome
+  if (state === 'handed-off') return completed(command, { dispatch, session, state, note: HANDED })
   if (state === 'reported' && report !== null)
-    return completed('dispatch', {
+    return completed(command, {
       dispatch,
       session,
       state,
@@ -78,74 +113,95 @@ function resultOf(outcome: z.output<typeof responseSchema>) {
       ...(outcome.shaped && !report.truncated ? { value: JSON.parse(report.text) as unknown } : {}),
       expectation: outcome.expectation,
     })
-  const end = failure === null ? state : `${failure.cause}: ${failure.detail}`
   return fail({
     kind: 'unsupported' as const,
-    reason: `the dispatch ${dispatch} ended without a report: ${end}. Its session ${session} still exists; read it with the tool Sessions, or dispatch the work again.`,
+    reason: interrupted === null ? unreportedText(outcome) : interruptedText(outcome, interrupted),
   })
 }
 
 type Args = Extract<AgentsArguments, { command: 'dispatch' }>
+type Request = z.input<typeof dispatchRequestSchema>
 
-/** The dispatch command runs in two segments: it asks for the dispatch and suspends, then turns the outcome into its result. */
-export const dispatchExecutor: CheckpointedToolExecutor<Args, string, null> = {
-  checkpoint: {
-    schema: {
-      id: '@omne-harness/dispatch-tools/dispatch-state',
-      revision: '1',
-      digest: stateAdoption.digest,
+/** A command that dispatches: what it asks for from its arguments, and what its call ends with when the wait is closed. */
+type Asking<A> = Readonly<{
+  command: CommandRef
+  closed: string
+  request(args: A, call: string): Request
+}>
+
+/** A command that dispatches runs in two segments: it asks for the dispatch and suspends, then turns the outcome into its result. */
+export function dispatchingExecutor<A>(
+  asking: Asking<A>,
+): CheckpointedToolExecutor<A, string, null> {
+  const { command } = asking
+  return {
+    checkpoint: {
+      schema: {
+        id: '@omne-harness/dispatch-tools/dispatch-state',
+        revision: '1',
+        digest: stateAdoption.digest,
+      },
+      codec: stateAdoption,
+      maxBytes: STATE_MAX_BYTES,
     },
-    codec: stateAdoption,
-    maxBytes: STATE_MAX_BYTES,
-  },
-  async initial(args, _environment, context: ToolSegmentContext) {
-    const ready = await reachFrom('dispatch', agentsOf(context))
-    if (!('reached' in ready)) return ready
-    const { reached, bound } = ready
-    const { mode, agent, instruction, expectation, loop, shape } = args.params
-    const asking = {
+    async initial(args, _environment, context: ToolSegmentContext) {
+      const ready = await reachFrom(command, agentsOf(context))
+      if (!('reached' in ready)) return ready
+      const { reached, bound } = ready
+      const asked = await reached.dispatching
+        .dispatch(reached.context, asking.request(args, bound.call))
+        .catch(() => ({ kind: 'unknown' }) as const)
+      if (asked.kind === 'refused') return refused(asked.reason, asked.detail)
+      if (asked.kind === 'unknown') return unknown(command)
+      if (asked.kind !== 'done') return unavailable(command, NOW_UNAVAILABLE)
+      const { id } = asked.value
+      return succeed({
+        kind: 'suspended',
+        state: encoder.encode(JSON.stringify({ dispatch: id })),
+        closedResult: asking.closed,
+        wait: {
+          kind: 'ask',
+          key: 'report',
+          contract: dispatchReportWait,
+          request: reportWaitRequest(id),
+        },
+      })
+    },
+    async resume({ checkpoint, response }) {
+      const waited = stateOf(checkpoint)
+      if (waited === undefined)
+        return fail({
+          kind: 'invalid',
+          reason: 'the kept state of the dispatch call is not readable',
+        })
+      const outcome =
+        response.kind === 'answer' ? responseSchema.safeParse(response.value) : undefined
+      if (outcome?.success !== true || outcome.data.dispatch !== waited)
+        return fail({
+          kind: 'invalid',
+          reason: 'the answer of the wait is not the outcome of the dispatch of this call',
+        })
+      const result = resultOf(command, outcome.data)
+      return 'failure' in result ? result : succeed({ kind: 'completed', value: result.ok })
+    },
+  }
+}
+
+export const dispatchExecutor = dispatchingExecutor<Args>({
+  command: 'dispatch',
+  closed: DISPATCH_CLOSED_RESULT,
+  request({ params }, call) {
+    const { mode, agent, instruction, expectation, loop, shape, model, effort } = params
+    return {
       mode,
-      agent,
+      ...(agent === undefined ? {} : { agent }),
       instruction,
       expectation: expectation ?? null,
       shape: shape ?? null,
-      call: bound.call,
+      call,
+      ...(loop === undefined ? {} : { loop }),
+      ...(model === undefined ? {} : { model }),
+      ...(effort === undefined ? {} : { effort }),
     }
-    const request = loop === undefined ? asking : { ...asking, loop }
-    const asked = await reached.dispatching
-      .dispatch(reached.context, request)
-      .catch(() => ({ kind: 'unknown' }) as const)
-    if (asked.kind === 'refused') return refused(asked.reason, asked.detail)
-    if (asked.kind === 'unknown') return unknown('dispatch')
-    if (asked.kind !== 'done') return unavailable('dispatch', NOW_UNAVAILABLE)
-    const { id } = asked.value
-    return succeed({
-      kind: 'suspended',
-      state: encoder.encode(JSON.stringify({ dispatch: id })),
-      closedResult: DISPATCH_CLOSED_RESULT,
-      wait: {
-        kind: 'ask',
-        key: 'report',
-        contract: dispatchReportWait,
-        request: reportWaitRequest(id),
-      },
-    })
   },
-  async resume({ checkpoint, response }) {
-    const waited = stateOf(checkpoint)
-    if (waited === undefined)
-      return fail({
-        kind: 'invalid',
-        reason: 'the kept state of the dispatch call is not readable',
-      })
-    const outcome =
-      response.kind === 'answer' ? responseSchema.safeParse(response.value) : undefined
-    if (outcome?.success !== true || outcome.data.dispatch !== waited)
-      return fail({
-        kind: 'invalid',
-        reason: 'the answer of the wait is not the outcome of the dispatch of this call',
-      })
-    const result = resultOf(outcome.data)
-    return 'failure' in result ? result : succeed({ kind: 'completed', value: result.ok })
-  },
-}
+})

@@ -500,7 +500,7 @@ describe('renderReply: an error in the stream', () => {
     const body = rendered(RESPONSES, failing)
     expect(body).toContain('"type":"error","code":"server_error","message":"upstream went away"')
     expect((await decode(RESPONSES, body)).termination).toMatchObject({
-      termination: { kind: 'failed', fault: { diagnostic: 'in-band-error' } },
+      termination: { kind: 'failed', fault: { diagnostic: 'in-band-error: upstream went away' } },
     })
   })
 
@@ -510,7 +510,7 @@ describe('renderReply: an error in the stream', () => {
       'event: error\ndata: {"type":"error","error":{"code":"server_error","message":"upstream went away"}}',
     )
     expect((await decode(MESSAGES, body)).termination).toMatchObject({
-      termination: { kind: 'failed', fault: { diagnostic: 'in-band-error' } },
+      termination: { kind: 'failed', fault: { diagnostic: 'in-band-error: upstream went away' } },
     })
   })
 })

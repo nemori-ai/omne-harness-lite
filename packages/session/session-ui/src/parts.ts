@@ -185,6 +185,15 @@ export const sessionTranscriptAgentMessage = definePart<MessageDrawing>({
   when: '有回复时',
 })
 
+export const sessionTranscriptCall = definePart({
+  name: 'session.transcript.call',
+  label: '通话转写',
+  summary: '一通通话里两边说的话，按句一行，带它在通话里的时刻',
+  within: 'session.transcript',
+  depths: ['tokens', 'style'],
+  when: '会话里打过通话时',
+})
+
 export const sessionTranscriptBubble = definePart<BubbleDrawing>({
   name: 'session.transcript.bubble',
   label: '气泡',
@@ -335,6 +344,7 @@ export const sessionParts = [
   sessionTranscriptUserMessage,
   sessionTranscriptAgentMessage,
   sessionTranscriptBubble,
+  sessionTranscriptCall,
   sessionBackdrop,
   sessionTranscriptToolCall,
   sessionTranscriptReasoning,

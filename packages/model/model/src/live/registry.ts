@@ -58,6 +58,9 @@ const phase = (reason: 'not-open' | 'closing' | 'settled'): { failure: ModelFail
 /** No body here: a settled call says so, one still running is somewhere else. */
 const absent = (state: CallState): { failure: ModelFailure } =>
   state.phase === 'settled' ? phase('settled') : { failure: ELSEWHERE }
+const DIRECT: { failure: ModelFailure } = {
+  failure: { kind: 'invalid', field: 'media', reason: 'direct' },
+}
 const MODALITY: { failure: ModelFailure } = {
   failure: { kind: 'invalid', field: 'content', reason: 'modality' },
 }
@@ -110,6 +113,8 @@ export function createLiveCalls<P>(
     async media(input): Reply<LiveMedia> {
       const known = await commands.loadControl(input)
       if ('failure' in known) return known
+      const { request } = known.ok
+      if (request?.kind === 'live' && request.media.via === 'direct') return DIRECT
       const runner = bodies.get(input)
       if (runner === undefined) return absent(known.ok.state)
       const queued: MediaFrame[] = []

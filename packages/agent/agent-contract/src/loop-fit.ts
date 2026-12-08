@@ -3,7 +3,7 @@ import type { AgentDefinition } from './definition.ts'
 import type { LoopNodeCatalog, LoopNodeUse } from './loop-catalog.ts'
 import { parseLoopGraph } from './loop-check.ts'
 import { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts'
-import { loopCalls, type LoopCallNode, type LoopGraph } from './loop-graph.ts'
+import { loopCalls, type LoopCallNode, type LoopGraph, type LoopRegion } from './loop-graph.ts'
 import type { LoopData } from './loop-record.ts'
 
 export type LoopNeeds = Readonly<{
@@ -35,6 +35,7 @@ export type LoopLack =
   | Readonly<{ what: 'scope'; loop: string }>
   | Readonly<{ what: 'tool' | 'definition' | 'workflow'; name: string }>
   | Readonly<{ what: 'model-kind'; kind: ModelKind }>
+  | Readonly<{ what: 'live-loop'; node: string; loop: string }>
 
 export type LoopFit =
   | Readonly<{ fits: true }>
@@ -43,7 +44,7 @@ export type LoopFit =
 type Named = Exclude<LoopNodeUse['of'], 'model'>
 
 // A field names something only when its expression reads no data: a name from the data is judged at the call.
-function named(node: LoopCallNode, field: string): string[] {
+export function writtenNames(node: LoopCallNode, field: string): string[] {
   const written = node.request[field]
   if (written === undefined) return []
   if (written.form === 'literal') return typeof written.value === 'string' ? [written.value] : []
@@ -51,6 +52,8 @@ function named(node: LoopCallNode, field: string): string[] {
   const value = evaluateLoopExpression(written.source, {})
   return 'ok' in value && typeof value.ok === 'string' ? [value.ok] : []
 }
+
+export const LIVE_FROM_LIVE = 'a session a live loop dispatches cannot run a live loop'
 
 const sorted = <T extends string>(found: Iterable<T>): T[] => [...new Set(found)].sort()
 
@@ -63,15 +66,24 @@ export function loopNeeds(graph: LoopGraph, catalog: LoopNodeCatalog): LoopNeeds
   const names = (of: Named) =>
     sorted(
       uses.flatMap(({ node, use }) =>
-        use.of !== of ? [] : 'name' in use ? [use.name] : named(node, use.field),
+        use.of !== of ? [] : 'name' in use ? [use.name] : writtenNames(node, use.field),
       ),
     )
+  const chosen = calls.flatMap(([, node]) => chosenModelKind(catalog, node))
   return {
     tools: names('tool'),
     definitions: names('definition'),
-    modelKinds: sorted(uses.flatMap(({ use }) => (use.of === 'model' ? [use.kind] : []))),
+    modelKinds: sorted([
+      ...uses.flatMap(({ use }) => (use.of === 'model' ? [use.kind] : [])),
+      ...chosen,
+    ]),
     workflows: names('workflow'),
   }
+}
+
+function chosenModelKind(catalog: LoopNodeCatalog, node: LoopCallNode): ModelKind[] {
+  const field = node.entry === 'agent' ? catalog[node.entry]?.fields['model'] : undefined
+  return field !== undefined && writtenNames(node, 'model').length > 0 ? ['llm'] : []
 }
 
 const within = (names: LoopNames, name: string) =>
@@ -100,15 +112,25 @@ export function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding):
 
 const NOTHING: LoopNeeds = { tools: [], definitions: [], modelKinds: [], workflows: [] }
 
+const DISPATCHING: ReadonlySet<string> = new Set(['agent', 'workflow'])
+
+export function loopGraphDispatches(graph: LoopRegion): boolean {
+  return Object.values(graph.nodes).some(
+    node =>
+      (node.kind === 'call' && DISPATCHING.has(node.entry)) ||
+      (node.kind === 'map' && loopGraphDispatches(node.body)),
+  )
+}
+
 /** What the graph of a loop definition asks for. A graph that does not pass the check asks for nothing and is still held to the scope: refusing it is the decider's. */
 export function loopGraphNeeds(graph: LoopData, catalog: LoopNodeCatalog): LoopNeeds {
   const parsed = parseLoopGraph(graph, catalog)
   return 'ok' in parsed ? loopNeeds(parsed.ok, catalog) : NOTHING
 }
 
-export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds'>
+export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds' | 'workflows'>
 
-export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds'>
+export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds' | 'workflows'>
 
 export const withLoopFacts = (standing: LoopStanding, facts: LoopFacts): LoopStanding => ({
   ...standing,
@@ -146,5 +168,7 @@ export function loopLackText(lack: LoopLack): string {
       return `no workflow definition named ${lack.name} is given`
     case 'model-kind':
       return `no ${lack.kind} model can be chosen now`
+    case 'live-loop':
+      return `the node ${lack.node} dispatches to the live loop ${lack.loop}, and ${LIVE_FROM_LIVE}`
   }
 }

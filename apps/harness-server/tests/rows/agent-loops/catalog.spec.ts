@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OFFICIAL_LOOP } from '@omne-harness/agent'
+import { LIVE_LOOP, OFFICIAL_LOOP } from '@omne-harness/agent'
 import { definitionLoopStanding, type LoopFacts } from '@omne-harness/agent-contract'
 import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { heldLoops, oneLoop } from '../../../src/rows/agent-loops/catalog.ts'
@@ -63,6 +63,7 @@ describe('every loop definition the tenant holds', () => {
 const GIVEN = async (): Promise<LoopFacts> => ({
   definitions: { kind: 'any' },
   modelKinds: { kind: 'any' },
+  workflows: { kind: 'any' },
 })
 
 describe('whether a session of an Agent definition may select a name', () => {
@@ -145,6 +146,50 @@ describe('whether a session of an Agent definition may select a name', () => {
   })
 })
 
+describe('whether a session may select the official live loop (C204)', () => {
+  const calling = (references: readonly string[], allowedLoops?: readonly string[]) =>
+    definitionLoopStanding({
+      references: references.map(name => ({ capability: { category: 'tool', name } })),
+      ...(allowedLoops === undefined ? {} : { allowedLoops: [...allowedLoops] }),
+    })
+  const facts = (kinds: readonly string[]) => async (): Promise<LoopFacts> => ({
+    definitions: { kind: 'any' },
+    modelKinds: { kind: 'listed', kinds: kinds as never },
+    workflows: { kind: 'any' },
+  })
+
+  it('is selectable, without the layers, when the definition allows it, gives Agents and Loops, and a live model can be chosen', async () => {
+    const standing = calling(['Agents', 'Loops'], ['default', 'live'])
+    expect(await loopTarget(undefined, 'live', standing, facts(['llm', 'live']))).toEqual({
+      kind: 'selectable',
+      basis: {
+        owner: 'agent-loops',
+        record: 'live',
+        revision: LIVE_LOOP.version,
+        digest: LIVE_LOOP.version,
+      },
+    })
+  })
+
+  it('is not allowed when the scope of the definition does not list it, saying so', async () => {
+    const standing = calling(['Agents', 'Loops'], ['default'])
+    expect(await loopTarget(undefined, 'live', standing, facts(['llm', 'live']))).toEqual({
+      kind: 'refused',
+      reason: 'not-allowed',
+      detail: 'the definition does not allow the loop live',
+    })
+  })
+
+  it('does not fit when no live model can be chosen now, saying so', async () => {
+    const standing = calling(['Agents', 'Loops'])
+    expect(await loopTarget(undefined, 'live', standing, facts(['llm']))).toEqual({
+      kind: 'refused',
+      reason: 'unfit',
+      detail: 'no live model can be chosen now',
+    })
+  })
+})
+
 describe('how the Agent definition of a session stands to loops, as the adoptions resolve it', () => {
   const asked = {
     principal: {},
@@ -183,6 +228,7 @@ describe('what only the moment can say of a loop (AG-53, as the session sees it)
       return {
         definitions: { kind: 'listed', names: [] },
         modelKinds: { kind: 'listed', kinds: [] },
+        workflows: { kind: 'listed', names: [] },
       }
     }
     expect(await loopTarget(layers, 'careful', open, none)).toEqual({

@@ -108,7 +108,11 @@ describe('notifications scene 14: an MCP endpoint that wants a login, as a sourc
           const refused = await mcp['refresh-endpoint']({ tenant, name: 'live' })
           expect(refused).toEqual({
             outcome: 'succeeded',
-            body: { refreshed: 'failed', reason: 'the credential of the endpoint is not set' },
+            body: {
+              refreshed: 'failed',
+              reason:
+                'the endpoint is not connected and has no credential: a person connects it on the 资产 page, tab MCP, with 连接, or sets its credential in its settings',
+            },
           })
           expect(await mcp['read-endpoint']({ tenant, name: 'live' })).toMatchObject({
             outcome: 'succeeded',

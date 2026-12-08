@@ -60,7 +60,7 @@ TLA2TOOLS_JAR=<tla2tools.jar 的路径> docs/architecture/verification/open-fact
 
 | 性质 | 测试断言 | 去掉什么会变红 |
 | --- | --- | --- |
-| `NeverAbandoned`、`EventuallySettled` | 故障注入：取消生效之后、收束之前丢活体；收尾写下之后、观察之前丢活体。两处都核执行记录终究结清（`packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts` 的「AG-55」两条）。待办理由本身：`packages/session/session-storage-sql/tests/adoption.spec.ts`「a session is pending for an execution record that is not settled」 | 待办理由里去掉「执行记录没结清」（`session-storage-sql` 的 `worker/read-pending.ts`） |
-| `NoAttemptAfterTerminal` | 同上两处，核接手的进程没有做过挂接；只做收口的接手不经 `claim`（`packages/session/session/tests/scan.spec.ts`「a session whose execution record is not settled after its Run ended」、`packages/session/session-adapters/tests/agent-drive.spec.ts`「close」、`packages/agent/agent/tests/engine-runtime-surface.spec.ts`「closing an execution out without taking it up」） | 让接手走「开始一次执行尝试」那条路 |
+| `NeverAbandoned`、`EventuallySettled` | 故障注入：取消生效之后、收束之前丢活体；收尾写下之后、观察之前丢活体。两处都核执行记录终究结清（`loop-crash-matrix.spec.ts` 的「AG-55」两条）。待办理由本身：`adoption.spec.ts`「a session is pending for an execution record that is not settled」 | 待办理由里去掉「执行记录没结清」（`session-storage-sql` 读待办的那一步） |
+| `NoAttemptAfterTerminal` | 同上两处，核接手的进程没有做过挂接；只做收口的接手不经 `claim`（`scan.spec.ts`「a session whose execution record is not settled after its Run ended」、`agent-drive.spec.ts`「close」、`engine-runtime-surface.spec.ts`「closing an execution out without taking it up」） | 让接手走「开始一次执行尝试」那条路 |
 | `NeverAbandoned` | 还没结清的 execution，每个读端口的答复都带着还开着的责任，不答「已结束」（「AG-55」第二条里，收尾之后、观察之前读记录得到的是带着结束的记录） | 一个读端口在结清之前答「已结束」 |
-| `EventuallySettled`（接收） | 维护答一次拒绝之后，同一个 execution 的接收仍在待办里，下一次维护把它收进来（`packages/agent/agent-host-local/tests/reception.spec.ts`「goes on driving an execution whose maintenance is denied」） | 维护遇到拒绝就结束这个 execution 的驱动（`agent-host-local` 的 `reception-driver.ts`） |
+| `EventuallySettled`（接收） | 维护答一次拒绝之后，同一个 execution 的接收仍在待办里，下一次维护把它收进来（`reception.spec.ts`「goes on driving an execution whose maintenance is denied」） | 维护遇到拒绝就结束这个 execution 的驱动（`agent-host-local` 的接收驱动） |

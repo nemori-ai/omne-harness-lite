@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { Dispatch, SessionRef } from '@omne-harness/dispatch-contract'
+import type { ContentRef, Dispatch, SessionRef } from '@omne-harness/dispatch-contract'
 import type { InputId, RelationToReference } from '@omne-harness/session-contract'
 import type { Ordinary } from './ports.ts'
 import { DISPATCH_SOURCES, type DispatchSource } from './sources.ts'
@@ -12,8 +12,9 @@ const hope = (expectation: string | null): string =>
 const FORKED =
   'This session is forked from the dispatching session: the conversation above is what its agent saw up to the moment it dispatched this work. From here on you are another agent. The tool calls in that conversation are finished and not yours to go on with, and what that session does after the dispatch you do not see.'
 
-/** The starting input of a dispatched session: the work, and how its one report goes back. */
+/** The starting input of a dispatched session: the work, and how its one report goes back. A workflow's graph takes its input as handed in. */
 export function instructionText(work: Work): string {
+  if (work.mode === 'workflow') return work.instruction
   if (work.mode === 'handoff')
     return [
       'Another agent handed this work over to this session. The work is yours from here: there is no report to hand back, and a person attends this session.',
@@ -30,6 +31,15 @@ export function instructionText(work: Work): string {
 }
 
 type From = Readonly<{ session: SessionRef; agent: string | null }>
+
+/** What a message or a report says as data: who sent it, what that session is to the receiver, its text. */
+export type Said = Readonly<{
+  from: SessionRef
+  agent: string
+  relation: RelationToReference | 'unknown'
+  text: string
+  dispatch?: string
+}>
 
 /** The report of a dispatch, put into the dispatching session after its call stopped waiting. */
 export function reportText(from: From, text: string): string {
@@ -52,19 +62,45 @@ export function messageText(
   ].join('\n\n')
 }
 
-/** One ordinary input a system part sends: a system reminder whose identities come from the input identity. */
-export function reminderInput(source: DispatchSource, input: InputId, text: string): Ordinary {
+const VISIBLE = { toHuman: true, toModel: true } as const
+
+/** The kind of block a medium goes in, by its media type: an image and a voice have their own, the rest is a file. */
+function kindOf({ mediaType }: ContentRef): 'image' | 'voice' | 'file' {
+  if (mediaType.startsWith('image/')) return 'image'
+  return mediaType.startsWith('audio/') ? 'voice' : 'file'
+}
+
+function mediumBlock(message: string, index: number, ref: ContentRef) {
+  const id = createHash('sha256')
+    .update(`${message}/medium/${String(index)}`)
+    .digest('hex')
+  const { storage, key, mediaType, bytes, digest } = ref
+  const named = { storage, key, mediaType, bytes, digest }
+  return {
+    kind: kindOf(ref),
+    id: `blk_${id.slice(0, 32)}`,
+    visibility: VISIBLE,
+    ref: named,
+    transcript: null,
+  }
+}
+
+/** One ordinary input a system part sends: a system reminder whose identities come from the input identity.
+ * The media it names follow its text, in their order; Session holds them before the input is written. */
+export function reminderInput(
+  source: DispatchSource,
+  input: InputId,
+  text: string,
+  media: readonly ContentRef[] = [],
+  said?: Said,
+): Ordinary {
   const id = createHash('sha256').update(`dispatch-session/1:message/${input}`).digest('hex')
   const message = {
     id: `msg_${id.slice(0, 40)}`,
     role: 'system_reminder',
     blocks: [
-      {
-        kind: 'text',
-        id: `blk_${id.slice(0, 32)}`,
-        visibility: { toHuman: true, toModel: true },
-        text,
-      },
+      { kind: 'text', id: `blk_${id.slice(0, 32)}`, visibility: VISIBLE, text },
+      ...media.map((ref, index) => mediumBlock(id, index, ref)),
     ],
   } as unknown as Ordinary['message']
   return {
@@ -78,5 +114,6 @@ export function reminderInput(source: DispatchSource, input: InputId, text: stri
       digest: `sha256:${id}`,
     },
     source: DISPATCH_SOURCES[source],
+    ...(said === undefined ? {} : { said }),
   }
 }

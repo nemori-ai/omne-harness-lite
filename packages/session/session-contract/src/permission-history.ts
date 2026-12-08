@@ -1,4 +1,4 @@
-import type { Adoption, DurableEvidence } from './identity.ts'
+import type { DurableEvidence } from './identity.ts'
 import type { CommittedBatch } from './judgments.ts'
 import type { Modes, WorkSnapshot, SessionCreation } from './values.ts'
 import type { SessionPermissions } from './permission-values.ts'
@@ -12,10 +12,6 @@ import { applyPermissionEvent } from './permission-state.ts'
 import { batchEvidence } from './batch-evidence.ts'
 import { equalValue } from './session-validation.ts'
 
-const predecessors = new Set([
-  'sha256:3abcec48c42a0f45922018403bc73b3c57490af537ae8a4257980350fa7f5875',
-  'sha256:8e67c6989d5680a5fe05c86b679528577c8e255c530ca58a4356b3e93deae192',
-])
 const preAssignments = 'sha256:3abcec48c42a0f45922018403bc73b3c57490af537ae8a4257980350fa7f5875'
 
 export type SessionPermissionHistory = Readonly<{
@@ -26,16 +22,6 @@ export type SessionPermissionHistory = Readonly<{
   }>
   source: DurableEvidence
 }>
-
-function supported(value: Adoption): boolean {
-  return (
-    readsSessionInterpreter(value) ||
-    (value?.owner === SESSION_INTERPRETER.owner &&
-      value.name === SESSION_INTERPRETER.name &&
-      value.revision === SESSION_INTERPRETER.revision &&
-      predecessors.has(value.digest))
-  )
-}
 
 function advance(
   state: SessionPermissionHistory | null,
@@ -75,7 +61,7 @@ function validateBatch(batch: CommittedBatch, previous: bigint, limit: bigint): 
   const schema = batch.entries[0]!.schema
   for (const row of batch.entries) {
     if (
-      !supported(row.schema) ||
+      !readsSessionInterpreter(row.schema) ||
       !equalValue(row.schema, schema) ||
       row.revision !== batch.revision
     )
@@ -93,7 +79,7 @@ export function rebuildSessionPermissions(
   | Readonly<{ kind: 'rebuilt'; value: SessionPermissionHistory; snapshot: WorkSnapshot }>
   | Readonly<{ kind: 'invalid'; diagnostic: string }> {
   try {
-    if (!supported(snapshot.interpreter))
+    if (!readsSessionInterpreter(snapshot.interpreter))
       throw new Error('unsupported snapshot permission interpreter')
     let state: SessionPermissionHistory | null = null
     let previous = 0n

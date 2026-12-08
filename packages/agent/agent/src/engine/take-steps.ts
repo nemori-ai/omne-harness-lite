@@ -20,10 +20,12 @@ const fromOf = ({
   source,
   background,
   live,
+  said,
 }: InputProvenance): Readonly<Record<string, LoopData>> => ({
   source,
   ...(background === undefined ? {} : { background: { ...background } }),
   ...(live === undefined ? {} : { live }),
+  ...(said === undefined ? {} : { said }),
 })
 
 /** Each input taken: its text, where it came from, and the media it refers to. */

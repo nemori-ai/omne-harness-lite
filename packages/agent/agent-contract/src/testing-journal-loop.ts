@@ -129,7 +129,7 @@ function foreignOpen<P>(opened: Opened<P>, other: Access<P>): LoopJournalOpen<P>
     operation: entryOperation,
     originals: [original],
     runtime,
-    adoption: { name: 'suite', version: 'suite-1', attendance: 'attended' },
+    adoption: { name: 'suite', version: 'suite-1', attendance: 'attended', closing: 'custody' },
   }
 }
 

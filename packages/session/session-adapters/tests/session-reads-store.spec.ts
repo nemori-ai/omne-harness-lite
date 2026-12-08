@@ -104,11 +104,11 @@ describe('the sources of a batch, read from the store (AG-61)', () => {
     })
     const all = testingDerivedInputs()
     const withdrawn = {
-      admission: (kind: 'background-outcome' | 'background-stop' | 'live-call') =>
+      admission: (kind: 'background-outcome' | 'background-stop' | 'live-call' | 'live-trace') =>
         kind === 'live-call' ? null : all.admission(kind),
     }
     expect(ok(await reads(storage, {}, withdrawn).provenance([input('input-2')]))).toEqual([
-      { source: LIVE },
+      { source: LIVE, said: { seq: 1 } },
     ])
   })
 

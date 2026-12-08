@@ -7,6 +7,7 @@ import {
   type LoopCompaction,
   type LoopData,
   type LoopIssueTarget,
+  type LoopNamedCall,
   type LoopRecordRead,
   type LoopRecordView,
   type Preparation,
@@ -14,7 +15,7 @@ import {
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import type { FixedModelRequest, ModelCallId, ModelFault } from '@omne-harness/model-contract'
-import type { Outcome } from '@omne-harness/operation-result'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { contactMainCall } from '../contact.ts'
 import { agentEvidence, invocationParts, stepOf } from '../identities.ts'
 import { noReplyReason } from '../model-result.ts'
@@ -65,7 +66,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     const { call, target } = asked
     const inputs = read.inputBatch
     if (inputs === null)
-      return this.host.halt('invariant', `call ${call}: model() before any take()`)
+      return this.host.halt('invariant', `call ${call}: model() before any take()`, 'invalid', call)
     const untimed = await this.backoff(read, call)
     if (untimed !== null) return { kind: 'lost', failure: untimed }
     if (this.host.signal.aborted) return 'idle'
@@ -122,13 +123,20 @@ export class ModelSteps<P, B extends ContentBlock> {
       return this.host.halt(
         'invariant',
         `call ${call}: the request was ready before before_model_call`,
+        'invalid',
+        call,
       )
     const unprepared = await this.unready(read, asked, assembled.ok, resumed !== null)
     if (unprepared !== null) return unprepared
     this.assembled.set(call, assembled)
     if (assembled.ok.kind === 'ready') return this.send(read, asked, open, assembled.ok)
     if (assembled.ok.kind !== 'assembled')
-      return this.host.halt('rejected', `call ${call}: the model request is ${assembled.ok.kind}`)
+      return this.host.halt(
+        'rejected',
+        `call ${call}: the model request is ${assembled.ok.kind}`,
+        'invalid',
+        call,
+      )
     const id = `${target.action}/before_model_call`
     const place = { id, action: null, position: 'before_model_call', dimension: null } as const
     const subject = { purpose: 'main' as const, preparation: assembled.ok }
@@ -163,7 +171,12 @@ export class ModelSteps<P, B extends ContentBlock> {
     const unready = await this.unready(read, asked, ready.ok, resumed !== null)
     if (unready !== null) return unready
     if (ready.ok.kind !== 'ready')
-      return this.host.halt('rejected', `call ${call}: the model request is ${ready.ok.kind}`)
+      return this.host.halt(
+        'rejected',
+        `call ${call}: the model request is ${ready.ok.kind}`,
+        'invalid',
+        call,
+      )
     return this.send(read, asked, open, ready.ok)
   }
 
@@ -267,7 +280,7 @@ export class ModelSteps<P, B extends ContentBlock> {
           throw new TypeError(`call ${owed.call} was issued without its model effect`)
         const named = namedCallAt(view, owed.call)
         if (named?.command === 'live')
-          return this.fedLive(read, owed.call, effect.pending.reference, standing.entry)
+          return this.fedLive(read, named, owed.call, effect.pending.reference, standing.entry)
         if (named !== null) return this.fedNamed(read, owed.call, standing.entry)
         return this.feed(read, owed.call, effect.pending, standing.entry, stance)
       }
@@ -279,9 +292,15 @@ export class ModelSteps<P, B extends ContentBlock> {
         return standing.step
       case 'held': {
         const effect = read.effects.find(item => item.action === owed.action)
-        if (namedCallAt(view, owed.call)?.command !== 'live' || effect?.pending.kind !== 'model')
-          return 'idle'
-        return this.opened(read, owed.call, { ok: true, call: effect.pending.reference })
+        const named = namedCallAt(view, owed.call)
+        if (named?.command !== 'live' || effect?.pending.kind !== 'model') return 'idle'
+        const limits = await this.liveLimits(named)
+        if ('failure' in limits) return this.host.unless(limits.failure)
+        return this.opened(read, owed.call, {
+          ok: true,
+          call: effect.pending.reference,
+          ...limits.ok,
+        })
       }
       case 'unknown':
         return 'idle'
@@ -314,8 +333,25 @@ export class ModelSteps<P, B extends ContentBlock> {
     return null
   }
 
+  private async liveLimits(
+    named: LoopNamedCall,
+  ): Promise<Outcome<Readonly<Record<string, LoopData>>, Failure>> {
+    const ports = this.host.deps.namedCalls
+    const model = named.fields['model']
+    if (ports === undefined) return succeed({})
+    const live = await ports.live({
+      ...this.host.access,
+      model: typeof model === 'string' ? model : null,
+    })
+    if ('failure' in live) return live
+    return succeed(
+      live.ok.kind === 'live' ? { limits: { command: Number(live.ok.limits.commandTokens) } } : {},
+    )
+  }
+
   private async fedLive(
     read: LoopRecordRead,
+    named: LoopNamedCall,
     call: number,
     reference: string,
     entry: ReceivedEntry,
@@ -323,6 +359,8 @@ export class ModelSteps<P, B extends ContentBlock> {
     const result = await modelResultOf(this.host.deps, this.host.at(), call, entry)
     if ('failure' in result) return this.host.unless(result.failure)
     const { termination } = result.ok.settlement
+    const limits = termination.kind === 'failed' ? succeed({}) : await this.liveLimits(named)
+    if ('failure' in limits) return this.host.unless(limits.failure)
     return this.opened(
       read,
       call,
@@ -332,7 +370,7 @@ export class ModelSteps<P, B extends ContentBlock> {
             failed: true,
             text: `the live call failed: ${JSON.stringify(termination.fault)}`,
           }
-        : { ok: true, call: reference },
+        : { ok: true, call: reference, ...limits.ok },
       true,
     )
   }
@@ -411,7 +449,10 @@ export class ModelSteps<P, B extends ContentBlock> {
     const { failure } = admitted
     if (failure.kind === 'unavailable' || failure.kind === 'stale-instance') {
       this.acceptance.delete(pending.action)
-      const diagnostic = failure.kind === 'unavailable' ? failure.diagnostic : 'stale instance'
+      const diagnostic =
+        failure.kind === 'unavailable'
+          ? `${failure.dependency}: ${failure.diagnostic}`
+          : 'stale instance'
       return this.host.unless({ kind: 'unavailable', owner: '@omne-harness/model', diagnostic })
     }
     if (failure.kind !== 'denied' && failure.kind !== 'invalid' && failure.kind !== 'unsupported')
@@ -517,7 +558,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       }
       const passed = await this.host.pass(read, call, null, place, subject)
       if (typeof passed !== 'object' || !('effect' in passed)) return passed
-      stopped = stance === 'closing' && passed.effect.stops.length > 0
+      stopped = stance !== 'advancing' && passed.effect.stops.length > 0
     }
     const { termination } = result.ok.settlement
     const callFailed = termination.kind === 'failed'

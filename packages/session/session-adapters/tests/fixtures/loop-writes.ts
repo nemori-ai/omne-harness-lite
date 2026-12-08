@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import {
   decodeActionId,
   decodePassageId,
@@ -147,7 +148,7 @@ export async function finishWrite(
   extra: Partial<LoopWrite> = {},
 ): Promise<Commit> {
   const record = await read(s)
-  const ends: LoopRecordEntry = { kind: 'finished', outcome }
+  const ends: LoopRecordEntry = { kind: 'finished', standing: NO_STANDING, outcome }
   return commitOf(s, name, {
     append:
       outcome.kind === 'complete'

@@ -10,7 +10,14 @@ import type { Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/json-text'
 import { list, object, text } from './chat-completions/json.ts'
 import type { PiChatBinding, PiMaterializedMedia } from './family.ts'
-import { MEDIA_OMITTED_TEXT, referenceKey } from './media-fit.ts'
+import {
+  IMAGE_EDGE,
+  MEDIA_OMITTED_TEXT,
+  estimatedWireBytes,
+  imagesOverCount,
+  referenceKey,
+  sentSides,
+} from './media-fit.ts'
 
 /** Reads one medium for the send it was made for: the access is already bound into it. */
 export type PiMediaReader = (
@@ -27,6 +34,7 @@ export type AcceptedMedia = Readonly<{
   prefix: string
   mediaTypes: readonly string[]
   maxBytes: number | undefined
+  edge?: number
 }>
 export type FileWire = Readonly<{ mediaTypes: readonly string[]; maxBytes: number }>
 type MediaWire = Readonly<{
@@ -45,7 +53,8 @@ export function acceptedLimits(accepted: readonly AcceptedMedia[]): PiChatBindin
     const kind = accepted.find(each => reference.mediaType.startsWith(each.prefix))
     if (kind === undefined) return null
     const maxBytes = kind.maxBytes ?? Number.MAX_SAFE_INTEGER
-    return { mediaTypes: kind.mediaTypes, maxBytes, image: null }
+    const image = kind.edge === undefined ? null : { maxWidth: kind.edge, maxHeight: kind.edge }
+    return { mediaTypes: kind.mediaTypes, maxBytes, image }
   }
 }
 
@@ -56,7 +65,9 @@ export function wireLimits(
 ): PiChatBinding['mediaLimits'] {
   const { image, voice, file } = wire
   return acceptedLimits([
-    ...(image === null ? [] : [{ prefix: 'image/', ...image, maxBytes: bytes.image }]),
+    ...(image === null
+      ? []
+      : [{ prefix: 'image/', ...image, maxBytes: bytes.image, edge: IMAGE_EDGE }]),
     ...(voice === undefined
       ? []
       : [{ prefix: 'audio/', mediaTypes: Object.keys(voice.formats), maxBytes: bytes.voice }]),
@@ -69,12 +80,16 @@ export function wireLimits(
   ])
 }
 
-type Seen = Readonly<{ path: string; reference: ContentReference }>
-function occurrencesOf(request: LlmModelRequest): readonly Seen[] {
-  const seen: Seen[] = []
+type Referring = Extract<ContentBlock, { ref: ContentReference }>
+export type MediaPlace = Readonly<{ path: string; block: Referring; reference: ContentReference }>
+
+export function mediaPlaces(
+  request: Pick<LlmModelRequest, 'system' | 'messages'>,
+): readonly MediaPlace[] {
+  const seen: MediaPlace[] = []
   const visit = (block: ContentBlock, path: string): void => {
     if (!block.visibility.toModel || !('ref' in block)) return
-    seen.push({ path, reference: block.ref })
+    seen.push({ path, block, reference: block.ref })
   }
   for (const [index, block] of request.system.entries()) visit(block, `/system/${index}`)
   for (const [index, message] of request.messages.entries())
@@ -82,13 +97,48 @@ function occurrencesOf(request: LlmModelRequest): readonly Seen[] {
       visit(block as ContentBlock, `/messages/${index}/blocks/${part}`)
   return seen
 }
-const keyOf = (reference: ContentReference): string =>
-  JSON.stringify([reference.storage, reference.key, reference.digest])
-function referencesOf(request: LlmModelRequest): readonly Seen[] {
-  const seen = new Map<string, Seen>()
-  for (const each of occurrencesOf(request))
-    if (!seen.has(keyOf(each.reference))) seen.set(keyOf(each.reference), each)
+
+export function uniqueReferences(places: readonly MediaPlace[]): readonly ContentReference[] {
+  const seen = new Map<string, ContentReference>()
+  for (const { reference } of places) seen.set(referenceKey(reference), reference)
   return [...seen.values()]
+}
+
+export type ImagePlace = MediaPlace & Readonly<{ limits: ModelMediaLimits; weight: number }>
+
+export type ImageIntake = Readonly<{
+  limits: PiChatBinding['mediaLimits']
+  most: number | undefined
+}>
+
+export function imagePlaces(
+  request: Pick<LlmModelRequest, 'system' | 'messages'>,
+  accepts: ImageIntake['limits'],
+): readonly ImagePlace[] {
+  return mediaPlaces(request).flatMap(place => {
+    const accepted = isImagePlace(place) ? accepts(place.reference) : null
+    return accepted === null ? [] : [imagePlace(place, accepted)]
+  })
+}
+
+export function isImagePlace(place: MediaPlace): boolean {
+  return place.block.kind === 'image'
+}
+
+export function imagePlace(place: MediaPlace, limits: ModelMediaLimits): ImagePlace {
+  const { block, reference } = place
+  const sides = block.facts?.kind === 'image' ? block.facts : null
+  return {
+    ...place,
+    limits,
+    weight: estimatedWireBytes({
+      bytes: Number(reference.bytes),
+      widthPixels: sides?.widthPixels ?? null,
+      heightPixels: sides?.heightPixels ?? null,
+      maxBytes: limits.maxBytes,
+      edge: limits.image === null ? null : Math.min(limits.image.maxWidth, limits.image.maxHeight),
+    }),
+  }
 }
 
 const absent = (diagnostic: string): MaterializeFailure => ({
@@ -127,17 +177,7 @@ export async function readOne(
   return { ok: { reference, mime: mediaType, bytes, measurement } }
 }
 
-export function imageSubjects(request: LlmModelRequest): readonly ContentReference[] {
-  const newest = new Map<string, ContentReference>()
-  for (const { reference } of occurrencesOf(request)) {
-    if (!reference.mediaType.startsWith('image/')) continue
-    newest.delete(keyOf(reference))
-    newest.set(keyOf(reference), reference)
-  }
-  return [...newest.values()]
-}
-
-/** Reads what the request refers to, at this materialization and by reference (MD-45). */
+/** Reads what the request refers to other than its images, at this materialization and by reference (MD-45). */
 export async function gatherMedia(
   input: Readonly<{
     request: LlmModelRequest
@@ -147,20 +187,21 @@ export async function gatherMedia(
   }>,
 ): Promise<Outcome<readonly PiMaterializedMedia[], MaterializeFailure>> {
   const { request, binding, read, signal } = input
-  const media: PiMaterializedMedia[] = []
-  for (const { path, reference } of referencesOf(request)) {
+  const media = new Map<string, PiMaterializedMedia>()
+  for (const place of mediaPlaces(request)) {
+    const { path, reference } = place
     const accepted = binding.mediaLimits(reference)
     if (accepted === null)
       return { failure: { kind: 'unsupported', field: path, adapter: binding.adoption } }
     if (read === undefined) return { failure: absent('media-source-absent') }
+    if (isImagePlace(place) || media.has(referenceKey(reference))) continue
     const one = await readOne(read, reference, accepted, signal)
     if (!('ok' in one)) return one
-    media.push(one.ok)
+    media.set(referenceKey(reference), one.ok)
   }
-  return { ok: media }
+  return { ok: [...media.values()] }
 }
 
-type Referring = Extract<ContentBlock, { ref: ContentReference }>
 export type ReferredMedium = Readonly<{ mime: string | null; data: string }>
 export type MediaView = Readonly<{
   read(block: Referring): ReferredMedium | null
@@ -170,18 +211,19 @@ export type MediaView = Readonly<{
   files: ContentReference[]
 }>
 
+export type OmittedBlocks = ReadonlySet<ContentBlock>
+
 export function mediaRead(
   media: readonly PiMaterializedMedia[],
-  omitted: readonly ContentReference[] = [],
+  omitted: OmittedBlocks = new Set(),
 ): MediaView {
   const facts: MediaMeasurementFact[] = []
-  const left = new Set(omitted.map(referenceKey))
   return {
     facts,
     pending: [],
     files: [],
     omitted(block) {
-      return left.has(referenceKey(block.ref)) ? MEDIA_OMITTED_TEXT : null
+      return omitted.has(block) ? MEDIA_OMITTED_TEXT : null
     },
     read(block) {
       const read = media.find(each => sameReference(each.reference, block.ref))
@@ -195,13 +237,15 @@ export function mediaRead(
 function plannedFact(block: Referring): MediaMeasurementFact | null {
   const { ref, facts: measured } = block
   const head = { reference: ref, bytes: ref.bytes, mediaType: ref.mediaType }
-  if (measured?.kind === 'image')
+  if (measured?.kind === 'image') {
+    const sent = sentSides(measured.widthPixels, measured.heightPixels, IMAGE_EDGE)
     return {
       ...head,
       kind: 'image',
-      widthPixels: String(measured.widthPixels),
-      heightPixels: String(measured.heightPixels),
+      widthPixels: String(sent.width),
+      heightPixels: String(sent.height),
     }
+  }
   if (measured?.kind === 'voice')
     return {
       ...head,
@@ -213,15 +257,24 @@ function plannedFact(block: Referring): MediaMeasurementFact | null {
   return null
 }
 
-export function mediaPending(): MediaView {
+export function mediaPlanned(
+  request: Pick<LlmModelRequest, 'system' | 'messages'>,
+  intake: ImageIntake,
+): MediaView {
+  const images = imagePlaces(request, intake.limits)
+  const over = images.slice(0, imagesOverCount(images.length, intake.most))
+  return mediaPending(new Set(over.map(image => image.block)))
+}
+
+export function mediaPending(over: OmittedBlocks = new Set()): MediaView {
   const facts: MediaMeasurementFact[] = []
   const pending: ContentReference[] = []
   return {
     facts,
     pending,
     files: [],
-    omitted() {
-      return null
+    omitted(block) {
+      return over.has(block) ? MEDIA_OMITTED_TEXT : null
     },
     read(block) {
       if (!pending.some(each => sameReference(each, block.ref))) pending.push(block.ref)

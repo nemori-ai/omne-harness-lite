@@ -102,6 +102,14 @@ describe('show', () => {
     expect(w.made('show')).toEqual([[CONTEXT, reported.id]])
   })
 
+  it('reads who stopped an interrupted workflow and which nodes finished and which were stopped (C307)', async () => {
+    const interrupted = { by: 'carrier', nodes: { done: ['take'], stopped: ['hold'] } } as const
+    const ended = { ...reported, mode: 'workflow', state: 'withdrawn', report: null, interrupted }
+    const w = world({ show: async () => done(ended as never) })
+    const shown = valueOf(await ask(w, { command: 'show', params: { dispatch: reported.id } }))
+    expect(shown.value).toMatchObject({ mode: 'workflow', state: 'withdrawn', interrupted })
+  })
+
   it('leaves out the report, the failure and the stop of a dispatch that has none', async () => {
     const started = dispatchOf({ state: 'started' })
     const w = world({ show: async () => done(started) })
@@ -269,6 +277,36 @@ describe('message', () => {
       [CONTEXT, { to: PEER, text: 'hello', id: 'note-1' }],
       [CONTEXT, { to: PEER, text: 'hello', id: 'call-1' }],
     ])
+  })
+
+  it('hands on the media the message names, as given (C105-a)', async () => {
+    const w = world({ message: async () => done({ to: PEER, input: 'message/1' } as never) })
+    const ref = {
+      storage: 'local',
+      key: 'k1',
+      mediaType: 'image/png',
+      bytes: '12',
+      digest: 'sha256:d',
+    }
+    const media = [ref, { ...ref, key: 'k2' }]
+    await ask(w, { command: 'message', params: { to: PEER as never, text: 'see', media } })
+    expect(w.made('message')).toEqual([[CONTEXT, { to: PEER, text: 'see', id: 'call-1', media }]])
+  })
+
+  it('says what is wrong with a medium the message names', async () => {
+    const detail =
+      'media.references: the content reference names no medium of this tenant that is ready'
+    const w = world({
+      message: async () => ({ kind: 'refused', reason: 'media-unreadable', detail }),
+    })
+    expect(
+      await ask(w, { command: 'message', params: { to: PEER as never, text: 'see' } }),
+    ).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason: `media-unreadable: a medium the message names cannot go with it: ${detail}; name media of this tenant that are stored and ready`,
+      },
+    })
   })
 
   it.each([

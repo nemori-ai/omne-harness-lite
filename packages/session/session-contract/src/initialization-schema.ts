@@ -207,11 +207,17 @@ export function parseInitializationFacts(guard: GuardCommand): InitializationGua
   }
 }
 
+// A graph handed in with a create is bound by the digest its creation records: its bytes are kept once, beside the log.
+export function recordedInput<I extends object>(input: I): Omit<I, 'loopGraph'> {
+  const { loopGraph: _bound, ...recorded } = input as I & { loopGraph?: JsonValue }
+  return recorded
+}
+
 export function initializationCommandInput(
   command: Extract<SessionCommand, { kind: 'create' | 'completeInitialization' }>,
 ): JsonValue {
   return toJsonValue({
-    ...command.input,
+    ...recordedInput(command.input),
     tenant: tenantText(command.input.tenant),
     ...(command.kind === 'create'
       ? { creation: fromJsonValue(creationInput(command.input.creation)) }

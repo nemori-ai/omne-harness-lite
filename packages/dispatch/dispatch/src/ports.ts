@@ -1,8 +1,13 @@
 import type {
   CallContext,
   Dispatch,
-  DispatchLoop,
+  GraphFact,
   Instant,
+  LoopGraph,
+  ModelSelection,
+  NamedLoop,
+  ReasoningEffort,
+  ReportShape,
   ReportsAnswer,
   SessionRef,
   TenantId,
@@ -37,7 +42,7 @@ export type ContextMoment =
   | Readonly<{ kind: 'none' }>
 
 export interface ContextCopies {
-  /** Fixes the moment of the dispatcher's conversation its session of a spawn is forked at: before the asking message. A text only stored and handed on. */
+  /** Fixes the moment of the dispatcher's conversation its session of a spawn is forked at: before the asking message, or its end now when no model step asks. A text only stored and handed on. */
   moment(
     tenant: TenantId,
     dispatcher: SessionRef,
@@ -46,8 +51,15 @@ export interface ContextCopies {
 }
 
 export type LoopFitAnswer =
-  | Readonly<{ kind: 'fits'; basis: DispatchLoop['basis'] }>
+  | Readonly<{ kind: 'fits'; basis: NamedLoop['basis'] }>
   | Readonly<{ kind: 'unfit'; detail: string }>
+
+export type WorkflowHeld = Readonly<{
+  version: string
+  graph: LoopGraph
+  input: ReportShape | null
+  outcome: ReportShape | null
+}>
 
 export interface AgentDefinitions {
   /** The type of the definition of this name as the dispatching session sees it now, or null when it sees none. */
@@ -61,6 +73,27 @@ export interface AgentDefinitions {
     asked: Readonly<{ loop: string; agent: string }>,
     dispatcher: SessionRef,
   ): Promise<PortRead<LoopFitAnswer>>
+  graphFit(
+    tenant: TenantId,
+    asked: Readonly<{ graph: LoopGraph; agent: string }>,
+    dispatcher: SessionRef,
+  ): Promise<PortRead<GraphFact>>
+  workflowOf(tenant: TenantId, name: string): Promise<PortRead<WorkflowHeld | null>>
+}
+
+export type ModelAsked = Readonly<{
+  route: string | null
+  effort: ReasoningEffort | null
+  agent: string
+  forked: boolean
+}>
+
+export type ModelFitAnswer =
+  | Readonly<{ kind: 'fits'; name: string; basis: ModelSelection['basis'] }>
+  | Readonly<{ kind: 'unfit'; detail: string }>
+
+export interface ModelChoices {
+  check(ctx: CallContext, asked: ModelAsked): Promise<PortRead<ModelFitAnswer>>
 }
 
 export interface DispatchReports {

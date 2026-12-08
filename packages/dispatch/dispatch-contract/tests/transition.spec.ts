@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DISPATCH_STATES,
+  stopConfirmed,
   transition,
   type Dispatch,
   type DispatchEvent,
@@ -44,6 +45,8 @@ function dispatchIn(state: DispatchState, mode: Dispatch['mode'] = 'delegate'): 
     delivery: null,
     notice: null,
     loop: null,
+    model: null,
+    interrupted: null,
     acceptedAt: T0,
     changedAt: T0,
     ...carried,
@@ -55,8 +58,9 @@ const EVENTS: Readonly<Record<DispatchEvent['kind'], DispatchEvent>> = {
   'session-failed': { kind: 'session-failed', detail: 'no such definition' },
   report: { kind: 'report', text: 'another report' },
   'run-ended': { kind: 'run-ended', reply: 'the final reply' },
-  'run-failed': { kind: 'run-failed', cause: 'run-cancelled', detail: 'cancelled by the person' },
-  withdraw: { kind: 'withdraw' },
+  'run-failed': { kind: 'run-failed', detail: 'the model refused' },
+  'run-cancelled': { kind: 'run-cancelled', detail: 'cancelled by the person' },
+  withdraw: { kind: 'withdraw', by: 'dispatcher' },
   'dispatcher-archived': { kind: 'dispatcher-archived' },
 }
 
@@ -105,6 +109,14 @@ const TABLE: Readonly<Record<DispatchEvent['kind'], Readonly<Record<DispatchStat
     withdrawn: '.',
     'handed-off': '.',
   },
+  'run-cancelled': {
+    accepted: '!unreachable',
+    started: 'failed',
+    reported: '.',
+    failed: '.',
+    withdrawn: '.',
+    'handed-off': '.',
+  },
   withdraw: {
     accepted: 'withdrawn',
     started: 'withdrawn',
@@ -133,7 +145,7 @@ const cells = Object.entries(TABLE).flatMap(([event, row]) =>
 
 describe('the table of the specification, cell by cell', () => {
   it('has a cell for every event in every state', () => {
-    expect(cells).toHaveLength(7 * 6)
+    expect(cells).toHaveLength(8 * 6)
   })
 
   it.each(cells)('$event in $state: $cell', ({ event, state, cell }) => {
@@ -187,7 +199,11 @@ describe('what a change carries', () => {
       delivery: PENDING,
     })
     expect(next('started', EVENTS['run-failed'])).toMatchObject({
+      failure: { cause: 'run-failed', detail: 'the model refused' },
+    })
+    expect(next('started', EVENTS['run-cancelled'])).toMatchObject({
       failure: { cause: 'run-cancelled', detail: 'cancelled by the person' },
+      interrupted: null,
     })
   })
 
@@ -196,6 +212,76 @@ describe('what a change carries', () => {
     expect(next('started', EVENTS.withdraw)).toMatchObject({ stop: 'requested', delivery: PENDING })
     expect(next('started', EVENTS['dispatcher-archived'])).toMatchObject({ stop: 'requested' })
     expect(next('accepted', EVENTS['dispatcher-archived'])).toMatchObject({ stop: 'not-needed' })
+  })
+})
+
+describe('a workflow stopped (C307, C308)', () => {
+  const NONE = { done: [], stopped: [] }
+  const ENDED = { done: ['take'], stopped: ['hold'] }
+  const workflowIn = (state: DispatchState) => dispatchIn(state, 'workflow')
+  const next = (state: DispatchState, event: DispatchEvent) => {
+    const result = transition(workflowIn(state), event, T1)
+    if (result.kind !== 'changed') throw new Error(`expected a change, got ${result.kind}`)
+    return result.next
+  }
+
+  it.each([
+    ['its dispatcher', { kind: 'withdraw', by: 'dispatcher' }, 'dispatcher'],
+    ['a stop of its call', { kind: 'withdraw', by: 'call-stopped' }, 'call-stopped'],
+    ['the archive of its dispatcher', { kind: 'dispatcher-archived' }, 'dispatcher-archived'],
+    ['a cancel in its own session', { kind: 'run-cancelled', detail: 'cancelled' }, 'carrier'],
+  ] as const)(
+    'is withdrawn when %s stops its run, and its outcome waits for the run to settle',
+    (_name, event, by) => {
+      expect(next('started', event)).toMatchObject({
+        state: 'withdrawn',
+        stop: 'requested',
+        failure: null,
+        interrupted: { by, nodes: null },
+        delivery: null,
+      })
+    },
+  )
+
+  it('has its outcome at once when it is stopped before its session was made', () => {
+    expect(next('accepted', EVENTS.withdraw)).toMatchObject({
+      stop: 'not-needed',
+      interrupted: { by: 'dispatcher', nodes: NONE },
+      delivery: PENDING,
+    })
+    expect(next('accepted', EVENTS['dispatcher-archived'])).toMatchObject({
+      interrupted: { by: 'dispatcher-archived', nodes: NONE },
+      delivery: PENDING,
+    })
+  })
+
+  it('has its outcome when the stop is confirmed: the nodes the run ended on, and it is due', () => {
+    const asked = next('started', EVENTS.withdraw)
+    expect(stopConfirmed(asked, ENDED, T1)).toMatchObject({
+      stop: 'confirmed',
+      interrupted: { by: 'dispatcher', nodes: ENDED },
+      delivery: PENDING,
+      changedAt: T1,
+    })
+  })
+
+  it('a confirmed or never asked stop is not confirmed again', () => {
+    const asked = next('started', EVENTS.withdraw)
+    const confirmed = stopConfirmed(asked, ENDED, T1)
+    if (confirmed === null) throw new Error('confirmed')
+    expect(stopConfirmed(confirmed, NONE, T1)).toBeNull()
+    expect(stopConfirmed(workflowIn('started'), ENDED, T1)).toBeNull()
+  })
+
+  it('leaves any other withdrawn dispatch as it was, but for its stop', () => {
+    const asked = transition(dispatchIn('started'), EVENTS.withdraw, T1)
+    if (asked.kind !== 'changed') throw new Error('changed')
+    expect(asked.next).toMatchObject({ interrupted: null, delivery: PENDING })
+    expect(stopConfirmed(asked.next, ENDED, T1)).toMatchObject({
+      stop: 'confirmed',
+      interrupted: null,
+      delivery: PENDING,
+    })
   })
 
   it('the same report again is a recall, and another one is refused: at most one report', () => {

@@ -90,6 +90,7 @@ export {
 export type * from './dispatch-facts.ts'
 export type * from './live-call.ts'
 export { LIVE_REPRESENTATION } from './live-call.ts'
+export { estimateLiveTokens } from './live-tokens.ts'
 export type * from './generation-call.ts'
 export { GENERATION_REPRESENTATION } from './generation-call.ts'
 export type {
@@ -122,6 +123,8 @@ export type {
   ModelProfileDefinition,
   LlmProfile,
   DecisionsProfile,
+  LiveLimits,
+  LiveMediaVia,
   LiveProfile,
   GenerationOutput,
   GenerationParameterDeclaration,

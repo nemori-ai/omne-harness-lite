@@ -201,7 +201,8 @@ const fragments = (entries: readonly Readonly<{ id: string; node: ReactNode }>[]
 /** The places of the open session whose items stand one after another, as the page draws them. */
 function placesOf(shell: ShellService) {
   return {
-    dock: (session: string) => sessionDock.slot(shell, { session }, fragments),
+    dock: (session: string, waiting: number) =>
+      sessionDock.slot(shell, waiting > 0 ? { session, waiting } : { session }, fragments),
     status: (session: string) => sessionStatus.slot(shell, { session }, fragments),
     failure: (subject: SessionRunFailureSubject) =>
       sessionRunFailure.slot(shell, subject, fragments),

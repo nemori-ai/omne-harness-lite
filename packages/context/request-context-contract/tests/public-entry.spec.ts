@@ -3,6 +3,7 @@ it('publishes exactly the inventoried runtime values', async () => {
   const root = await import('@omne-harness/request-context-contract')
   expect(Object.keys(root).sort()).toEqual([
     'LAYER_ORDER',
+    'OPENING_PLACEHOLDERS',
     'PREFIX_BREAK_REASONS',
     'REQUEST_CONTEXT_REF_MAX_LENGTH',
     'assembleSystemPrompt',
@@ -33,6 +34,11 @@ it('publishes exactly the inventoried runtime values', async () => {
     'measureCandidate',
     'modalityOfBlock',
     'nativeRequirement',
+    'openingInstructions',
+    'openingOf',
+    'openingTail',
+    'openingTokens',
+    'openingTurns',
     'project',
     'projectForHuman',
     'projectMessageForModel',

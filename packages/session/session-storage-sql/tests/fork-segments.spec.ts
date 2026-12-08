@@ -274,6 +274,7 @@ describe('what a source shows at a point', () => {
         running: true,
         floor: '30',
         tail: '40',
+        settled: true,
       })
       expect(forkFacts(s.port, 't', source('r', 'epoch:30'), point('r', 'epoch:30', '4'))).toEqual({
         rows: '4',
@@ -282,6 +283,7 @@ describe('what a source shows at a point', () => {
         running: true,
         floor: '40',
         tail: '40',
+        settled: true,
       })
       expect(
         forkFacts(s.port, 't', source('r', 'epoch:30', false), point('r', 'epoch:0', '1')),
@@ -309,6 +311,7 @@ describe('what a source shows at a point', () => {
         running: true,
         floor: '40',
         tail: '60',
+        settled: true,
       })
       expect(
         forkFacts(s.port, 't', source('c', 'epoch:0'), point('c', 'epoch:0', '2')),

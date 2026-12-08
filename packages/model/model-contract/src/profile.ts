@@ -92,11 +92,20 @@ export type LlmProfile = Readonly<{
   meter: Adoption
 }>
 export type DecisionsProfile = Readonly<{ kind: 'decisions'; maxQuestions: string | null }>
+export type LiveLimits = Readonly<{
+  instructionsTokens: string
+  historyMessages: string
+  historyTokens: string
+  commandTokens: string
+}>
+export type LiveMediaVia = 'link' | 'direct'
 export type LiveProfile = Readonly<{
   kind: 'live'
+  media: readonly [LiveMediaVia, ...LiveMediaVia[]]
   voices: readonly string[]
   audioFormats: readonly [string, ...string[]]
   maxSessionSeconds: string | null
+  limits: LiveLimits
 }>
 export const GENERATION_PARAMETERS = [
   'prompt',

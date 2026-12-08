@@ -133,14 +133,25 @@ const decisions = (maxQuestions: string | null): ModelProfileDefinition<'decisio
   kind: 'decisions',
   maxQuestions,
 })
-const live = (maxSessionSeconds: string | null): ModelProfileDefinition<'live'> => ({
+const LIVE_LIMITS = {
+  instructionsTokens: '16384',
+  historyMessages: '128',
+  historyTokens: '8192',
+  commandTokens: '500',
+}
+const live = (
+  maxSessionSeconds: string | null,
+  limits: Readonly<Record<string, string>> = {},
+): ModelProfileDefinition<'live'> => ({
   ...common,
   kind: 'live',
+  media: ['link', 'direct'],
   input: ['voice', 'text'],
   output: ['voice', 'text'],
   voices: ['marin'],
   audioFormats: ['pcm16'],
   maxSessionSeconds,
+  limits: { ...LIVE_LIMITS, ...limits },
 })
 
 describe('meetsNeed', () => {
@@ -199,6 +210,31 @@ describe('profileProblems of a decisions and a live profile', () => {
   ])('holds the session length of a live profile %s to a positive decimal', (seconds, fields) => {
     expect(profileProblems(live(seconds))).toEqual(fields)
   })
+
+  it.each([
+    [{}, []],
+    [{ historyMessages: '0' }, ['limits.historyMessages']],
+    [
+      { instructionsTokens: 'many', commandTokens: '-1' },
+      ['limits.instructionsTokens', 'limits.commandTokens'],
+    ],
+  ])('holds each limit of a live profile %o to a positive decimal', (limits, fields) => {
+    expect(profileProblems(live(null, limits))).toEqual(fields)
+  })
+
+  it.each([
+    [['link'], []],
+    [['direct'], []],
+    [[], ['media']],
+    [['link', 'link'], ['media']],
+    [['link', 'socket'], ['media']],
+  ])(
+    'holds the ways the voice of a live profile goes %o to each known way once',
+    (media, fields) => {
+      const definition = { ...live(null), media } as unknown as ModelProfileDefinition<'live'>
+      expect(profileProblems(definition)).toEqual(fields)
+    },
+  )
 })
 
 describe('mediaLimitMetric', () => {

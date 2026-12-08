@@ -61,7 +61,7 @@
 
 范围：三次提交、两个读者、一次重启。
 
-`ViewCurrent` 在三处实现上各由一条交错的 property test 守着，读与提交由调度器任意交错，凡是从视图答出的值都与那一刻存储里的值比：身份 `packages/identity/identity-sql/tests/writer-view.spec.ts`；会话 `packages/session/session-storage-sql/tests/work-view-race.spec.ts`（真存储上，提交含被拒、回执丢失、结局不知道，另有子会话写进父会话的日志、执行记录的发布与收进日志）；模型存储 `packages/model/model-storage-sql/tests/call-view.spec.ts`。
+`ViewCurrent` 在三处实现上各由一条交错的 property test 守着，读与提交由调度器任意交错，凡是从视图答出的值都与那一刻存储里的值比：身份 `writer-view.spec.ts`；会话 `work-view-race.spec.ts`（真存储上，提交含被拒、回执丢失、结局不知道，另有子会话写进父会话的日志、执行记录的发布与收进日志）；模型存储 `call-view.spec.ts`。
 
 ## 模型没有说的
 

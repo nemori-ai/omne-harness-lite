@@ -161,6 +161,7 @@ export const LOOP_ADOPTION = {
   name: 'careful',
   version: 'sha256:careful-v1',
   attendance: 'attended',
+  closing: 'custody',
 } as const
 
 export function openInput(

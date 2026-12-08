@@ -42,9 +42,18 @@ function decisionsProblems(definition: ModelProfileDefinition<'decisions'>): rea
   return maxQuestions === null || POSITIVE.test(maxQuestions) ? [] : ['maxQuestions']
 }
 
+const VIAS: ReadonlySet<unknown> = new Set(['link', 'direct'])
+
 function liveProblems(definition: ModelProfileDefinition<'live'>): readonly string[] {
-  const { maxSessionSeconds } = definition
-  return maxSessionSeconds === null || POSITIVE.test(maxSessionSeconds) ? [] : ['maxSessionSeconds']
+  const { maxSessionSeconds, limits, media } = definition
+  const problems =
+    maxSessionSeconds === null || POSITIVE.test(maxSessionSeconds) ? [] : ['maxSessionSeconds']
+  const ways: readonly unknown[] = Array.isArray(media) ? media : []
+  if (ways.length === 0 || new Set(ways).size !== ways.length || !ways.every(way => VIAS.has(way)))
+    problems.push('media')
+  for (const [name, limit] of Object.entries(limits))
+    if (!POSITIVE.test(limit)) problems.push(`limits.${name}`)
+  return problems
 }
 
 const INTEGER = /^(0|-?[1-9][0-9]*)$/

@@ -43,7 +43,7 @@ export async function commitEntries<P>(
     domain.ok,
     observation.session,
     { operation: observation.operation, digest: digestSessionEntries(observation) },
-    await withCommitTime(context, facts),
+    [await withCommitTime(context, facts)],
   )
   return settled as Outcome<SessionEntriesReceipt, SessionFailure>
 }

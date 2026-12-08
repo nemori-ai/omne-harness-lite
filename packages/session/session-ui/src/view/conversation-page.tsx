@@ -50,6 +50,7 @@ import {
   conversationItems,
   firstFrom,
   inLine,
+  joinCalls,
   joinFailures,
   sentKey,
   type BlockSource,
@@ -104,7 +105,7 @@ type WaitingCalls = Readonly<{
 export type ConversationPageProps = Readonly<{
   workspaces: SessionWorkspaces
   scope: string | undefined
-  dock: (session: string) => ReactNode
+  dock: (session: string, waiting: number) => ReactNode
   side: (session: string, preview?: AttachedEntry) => ReactNode
   status?: (session: string) => ReactNode
   /** What the domain that knows how to set a failed run right puts under its reason. */
@@ -197,7 +198,7 @@ export function ConversationPage({
 
 type Parts = Readonly<{
   scope: string | undefined
-  dock: (session: string) => ReactNode
+  dock: (session: string, waiting: number) => ReactNode
   status: (session: string) => ReactNode
   failure: (subject: SessionRunFailureSubject) => ReactNode
   drafts: ComposerDraftStore
@@ -624,7 +625,7 @@ function OpenSession({
             inputs={state.inputs}
             waiting={state.waiting}
             driver={driver}
-            dock={dock(state.session)}
+            dock={dock(state.session, waiting)}
             queue={queue(state.session, state.revision)}
             failure={cause =>
               failure({
@@ -773,6 +774,16 @@ const saysSomething = (item: Item): boolean =>
   item.kind !== 'message' ||
   item.parts.some(part => part.kind !== 'text' || part.text.trim() !== '')
 
+function drawnItems(
+  entries: Open['content']['entries'],
+  kept: Open['content']['kept'],
+  runActive: boolean,
+  weights: ReadonlyMap<string, MarkerWeight>,
+): readonly Item[] {
+  const items = conversationItems({ ...EMPTY_CONTENT, entries, kept }, runActive)
+  return joinCalls(joinFailures(items.filter(item => weights.get(item.key) !== 'unspoken')))
+}
+
 function Conversation({
   epoch,
   content,
@@ -798,13 +809,7 @@ function Conversation({
 }) {
   const weights = useMemo(() => markerWeights(content.entries), [content.entries])
   const committed = useMemo(
-    () =>
-      joinFailures(
-        conversationItems(
-          { ...EMPTY_CONTENT, entries: content.entries, kept: content.kept },
-          runActive,
-        ).filter(item => weights.get(item.key) !== 'unspoken'),
-      ),
+    () => drawnItems(content.entries, content.kept, runActive, weights),
     [content.entries, content.kept, runActive, weights],
   )
   const live = useMemo(

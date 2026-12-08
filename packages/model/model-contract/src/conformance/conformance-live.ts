@@ -1,4 +1,5 @@
 import { judgeContentBlock, type ContentBlock } from '@omne-harness/content-block'
+import { judgeMessage, type Message } from '@omne-harness/message'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { LiveCommand, LivePhaseRefusal } from '../live-call.ts'
 import type { ModelFailure } from '../result.ts'
@@ -16,7 +17,7 @@ import {
   succeeded,
   targetOf,
 } from './conformance-kit.ts'
-import type { Check, ConformanceLive, Scene } from './conformance-types.ts'
+import type { Check, ConformanceDirect, ConformanceLive, Scene } from './conformance-types.ts'
 
 const shown = { toHuman: true, toModel: true } as const
 function block(value: unknown): ContentBlock {
@@ -40,6 +41,18 @@ const say = (content: readonly ContentBlock[]): LiveCommand => ({
   content,
 })
 const SAY = say([words('the meeting moved to three')])
+function message(id: string, role: string, text: string): Message {
+  const judged = judgeMessage({ id, role, blocks: [words(text)] })
+  if ('rejected' in judged)
+    throw new Error(`a live check message is not a message: ${judged.rejected}`)
+  return judged.ok
+}
+/** One message of each role a live session opens with; the developer is a system reminder. */
+const HISTORY = [
+  message('msg_cf_live_opening_turn_0', 'system_reminder', 'the caller is Priya'),
+  message('msg_cf_live_opening_turn_1', 'user', 'I am calling about my order'),
+  message('msg_cf_live_opening_turn_2', 'assistant', 'I can help with your order'),
+]
 
 function liveOf<P>(scene: Scene<P>): ConformanceLive<P> {
   const { live } = scene.subject
@@ -275,6 +288,20 @@ function callChecks<P>(): readonly Check<P>[] {
       },
     },
     {
+      name: 'live-history-reaches-upstream',
+      requires: ['live'],
+      async run(scene) {
+        const live = liveOf(scene)
+        const call = await live.admit('history', HISTORY)
+        await live.upstream({ ...call, step: 'open' })
+        const told = await live.opening(call)
+        expect(
+          same(told, HISTORY),
+          `the session was started with ${show(told)}, not the history of the call`,
+        )
+      },
+    },
+    {
       name: 'live-lost-body-unavailable',
       requires: ['live'],
       async run(scene) {
@@ -296,6 +323,102 @@ function callChecks<P>(): readonly Check<P>[] {
   ]
 }
 
+function directOf<P>(scene: Scene<P>): ConformanceDirect {
+  const direct = scene.subject.live?.direct
+  if (direct === undefined)
+    throw new Error('a direct check ran without the direct part of the subject')
+  return direct
+}
+
+/** The calls the handshake port got about one call, by method. */
+function heard<P>(scene: Scene<P>, call: ModelCallId) {
+  return directOf(scene)
+    .handshake.calls()
+    .filter(each => each.input.call === call)
+    .map(each => each.method)
+}
+
+async function direct<P>(scene: Scene<P>, label: string) {
+  const { handshake, admit } = directOf(scene)
+  handshake.know(`hs-${label}`, `offer of ${label}`)
+  return admit(label, `hs-${label}`)
+}
+
+function directChecks<P>(): readonly Check<P>[] {
+  return [
+    {
+      name: 'live-direct-offer-then-answer',
+      requires: ['live', 'live-direct'],
+      async run(scene) {
+        const call = await direct(scene, 'offer-answer')
+        await liveOf(scene).upstream({ ...call, step: 'open' })
+        const told = heard(scene, call.call)
+        expect(
+          same(told, ['offer', 'answer']),
+          `the handshake port of an opened direct call got ${show(told)}, not one offer then one answer`,
+        )
+        const sessions = await directOf(scene).sessions(call)
+        expect(sessions === 1, `the direct call made ${sessions} upstream sessions, not one`)
+      },
+    },
+    {
+      name: 'live-direct-unknown-handshake-unsent',
+      requires: ['live', 'live-direct'],
+      async run(scene) {
+        const call = await directOf(scene).admit('unknown', 'hs-nobody-knows')
+        const sessions = await directOf(scene).sessions(call)
+        expect(sessions === 0, `a call on an unknown handshake made ${sessions} upstream sessions`)
+        const told = heard(scene, call.call)
+        expect(same(told, ['offer']), `the port of an unknown handshake got ${show(told)}`)
+        refusedInPhase(
+          await command(scene, call.call, operationId('unknown-handshake')),
+          'settled',
+          'a command on a call whose handshake no one knows',
+        )
+      },
+    },
+    {
+      name: 'live-direct-media-named',
+      requires: ['live', 'live-direct'],
+      async run(scene) {
+        const call = await direct(scene, 'media')
+        await liveOf(scene).upstream({ ...call, step: 'open' })
+        const failure = refusedAs(
+          await liveOf(scene).calls.media(accessOf(scene, call.call)),
+          'invalid',
+          'the media of a direct call',
+        )
+        expect(
+          failure.field === 'media' && failure.reason === 'direct',
+          `the media of a direct call gives ${show(failure)}, not the refusal named direct`,
+        )
+      },
+    },
+    {
+      name: 'live-direct-end-told-once',
+      requires: ['live', 'live-direct'],
+      async run(scene) {
+        const call = await direct(scene, 'end')
+        await liveOf(scene).upstream({ ...call, step: 'open' })
+        await liveOf(scene).upstream({ ...call, step: 'close' })
+        const ended = await settledHeard(scene, call.call)
+        expect(
+          same(ended, ['offer', 'answer', 'ended']),
+          `the port of a direct call that closed got ${show(ended)}, not one end after the answer`,
+        )
+      },
+    },
+  ]
+}
+
+/** What the port heard once the end of the call reached it, or after a few hundred turns of the event loop. */
+async function settledHeard<P>(scene: Scene<P>, call: ModelCallId) {
+  for (let turn = 0; turn < 400 && !heard(scene, call).includes('ended'); turn += 1)
+    await new Promise(resolve => setTimeout(resolve, 1))
+  await new Promise(resolve => setTimeout(resolve, 10))
+  return heard(scene, call)
+}
+
 export function liveChecks<P>(): readonly Check<P>[] {
-  return [...commandChecks<P>(), ...endChecks<P>(), ...callChecks<P>()]
+  return [...commandChecks<P>(), ...endChecks<P>(), ...callChecks<P>(), ...directChecks<P>()]
 }

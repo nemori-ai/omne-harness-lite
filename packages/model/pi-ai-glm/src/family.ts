@@ -4,8 +4,8 @@ import {
   chatTextHooks,
   defineGatewayFamily,
   optionalImageBytes,
-  optionalRequestBytes,
   type GatewayFamilyConfig,
+  requestLimitsOf,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createGlmMeter } from './meter.ts'
@@ -33,7 +33,7 @@ export function createGlmFamily(config: GlmFamilyConfig): PiFamily<PiChatBinding
         meter: createGlmMeter(record, tokenizer, config.margin),
         limits: config.limits,
         ...imageBytes,
-        ...optionalRequestBytes(record),
+        ...requestLimitsOf(record),
         release,
       })
       return withToolChoiceRule(binding, record.rules.check)

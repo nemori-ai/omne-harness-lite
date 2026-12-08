@@ -9,6 +9,7 @@ import {
   dispatchSchema,
   failureSchema,
   instantSchema,
+  interruptedSchema,
   isOpen,
   messageRequestSchema,
   reportSchema,
@@ -20,6 +21,23 @@ import {
 
 type Schema = { safeParse(value: unknown): { success: boolean } }
 const takes = (schema: Schema, value: unknown) => schema.safeParse(value).success
+
+describe('what interrupted a workflow', () => {
+  it('names who stopped it, and the nodes done and stopped once they are known', () => {
+    for (const by of ['dispatcher', 'call-stopped', 'dispatcher-archived', 'carrier'])
+      expect(takes(interruptedSchema, { by, nodes: null })).toBe(true)
+    const nodes = { done: ['take'], stopped: ['each/write'] }
+    expect(takes(interruptedSchema, { by: 'carrier', nodes })).toBe(true)
+    expect(takes(interruptedSchema, { by: 'someone', nodes: null })).toBe(false)
+    expect(takes(interruptedSchema, { nodes: null })).toBe(false)
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: null, more: 1 })).toBe(false)
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: { done: [] } })).toBe(false)
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: { ...nodes, more: [] } })).toBe(false)
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: { ...nodes, done: [''] } })).toBe(false)
+    const long = { ...nodes, stopped: ['x'.repeat(401)] }
+    expect(takes(interruptedSchema, { by: 'carrier', nodes: long })).toBe(false)
+  })
+})
 const ID = `dsp_${'0123456789abcdef'.repeat(4)}`
 const AT = '2026-11-20T01:02:03.456Z'
 const RECORD = {
@@ -156,6 +174,47 @@ describe('what is asked of the registry', () => {
       expect(takes(dispatchRequestSchema, { ...ask, [member]: 'x'.repeat(length) })).toBe(false)
     for (const member of ['agent', 'call', 'instruction'])
       expect(takes(dispatchRequestSchema, { ...ask, [member]: '' })).toBe(false)
+  })
+
+  it('takes a model and an effort of the four; only a spawn may leave its definition out (C104)', () => {
+    const named = { ...ask, model: 'gpt-x', effort: 'xhigh' }
+    expect(takes(dispatchRequestSchema, named)).toBe(true)
+    for (const effort of ['low', 'medium', 'high', 'xhigh'])
+      expect(takes(dispatchRequestSchema, { ...ask, effort })).toBe(true)
+    expect(takes(dispatchRequestSchema, { ...ask, effort: 'max' })).toBe(false)
+    expect(takes(dispatchRequestSchema, { ...ask, model: '' })).toBe(false)
+    const { agent: _agent, ...nameless } = ask
+    expect(takes(dispatchRequestSchema, nameless)).toBe(true)
+    for (const mode of ['delegate', 'handoff'])
+      expect(takes(dispatchRequestSchema, { ...nameless, mode })).toBe(false)
+  })
+
+  it('reads a record written before dispatches carried a model as one without (C104)', () => {
+    expect(dispatchSchema.parse(RECORD).model).toEqual(null)
+    const basis = { owner: 'o', record: 'r', revision: '1', digest: 'd' }
+    const model = { name: 'gpt-x', reasoningEffort: 'low', basis }
+    expect(dispatchSchema.parse({ ...RECORD, model }).model).toEqual(model)
+    expect(takes(dispatchSchema, { ...RECORD, model: { ...model, reasoningEffort: 'max' } })).toBe(
+      false,
+    )
+  })
+
+  it('takes a message with media named by their content references, up to eight (C105)', () => {
+    const message = { to: 'session-other', text: 'ab', id: 'ab' }
+    const ref = {
+      storage: 'local',
+      key: 'k1',
+      mediaType: 'image/png',
+      bytes: '12',
+      digest: 'sha256:d',
+    }
+    expect(takes(messageRequestSchema, { ...message, media: [ref, ref] })).toBe(true)
+    expect(takes(messageRequestSchema, { ...message, media: Array(8).fill(ref) })).toBe(true)
+    expect(takes(messageRequestSchema, { ...message, media: Array(9).fill(ref) })).toBe(false)
+    expect(takes(messageRequestSchema, { ...message, media: [{ ...ref, bytes: '-1' }] })).toBe(
+      false,
+    )
+    expect(takes(messageRequestSchema, { ...message, media: [{ ...ref, more: 1 }] })).toBe(false)
   })
 
   it('takes a message with its receiver, text and identity, within the ceilings', () => {

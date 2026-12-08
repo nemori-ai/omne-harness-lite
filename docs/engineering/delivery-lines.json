@@ -78,7 +78,10 @@
         "packages/slash-command/slash-command-protocol",
         "packages/drb/drb-contract",
         "packages/drb/drb-cordis-contract",
-        "packages/drb/drb-protocol"
+        "packages/drb/drb-protocol",
+        "packages/live/live-contract",
+        "packages/live/live-cordis-contract",
+        "packages/live/live-protocol"
       ]
     },
     {

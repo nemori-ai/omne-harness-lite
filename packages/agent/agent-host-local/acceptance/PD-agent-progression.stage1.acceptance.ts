@@ -305,7 +305,7 @@ describe('PD-agent-progression S1: a complete plain reply, the executor exiting 
         expect(next.endedRuns().map(run => run.outcome)).toEqual(['completed'])
         expect(await next.logOf(['run.terminal'])).toHaveLength(1)
         expect(entries.filter(entry => entry.kind === 'finished')).toEqual([
-          { kind: 'finished', outcome: { kind: 'complete' } },
+          { kind: 'finished', outcome: { kind: 'complete' }, standing: expect.any(Object) },
         ])
         expect(settled).toBe(true)
         // The input is unchanged: taken once, and what the Model was asked carries it as it was given.
@@ -492,6 +492,7 @@ async function originalInvokeOf(w: W2World): Promise<OriginalInvoke> {
       initial,
       grant: source,
       attendance: 'attended',
+      closing: 'custody',
     },
   }
 }

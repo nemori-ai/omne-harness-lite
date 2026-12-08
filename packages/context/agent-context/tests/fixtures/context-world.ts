@@ -295,6 +295,7 @@ export async function createWorld(options: WorldOptions = {}) {
       counts.resume++
       return real.resume(call)
     },
+    open: (call, request) => real.open(call, request),
   })
   let registerAnswer: RegistrationResult | null = null
   const requestContext: Pick<ContextSourceRegistry<string>, 'register' | 'assembly'> = {

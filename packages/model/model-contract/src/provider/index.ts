@@ -7,6 +7,7 @@ export type {
   ExecutionRef,
   IndependentModelFact,
   LateDispatchFact,
+  LiveDevice,
   LiveFact,
   LiveInput,
   LiveSession,

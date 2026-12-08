@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
+import { OFFICIAL_LOOPS, officialLoop } from '@omne-harness/agent'
 import {
   attachLoops,
   type BoundLoops,
@@ -10,6 +11,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   deriveSessionOperation,
   loopSelection,
+  loopSelectionText,
   type SessionId,
   type SessionManagement,
 } from '@omne-harness/session-contract'
@@ -53,7 +55,7 @@ const summaryOf = (held: Extract<HeldLoop, { kind: 'held' }>): LoopSummary => ({
   version: held.version,
 })
 
-/** The loops of the call's tenant and the selection of its session; `use` changes it as a person's selection does. */
+/** The loops of the call's tenant and the selection of its session; `use` and `clear` change it as a person's selection does. */
 export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops {
   const { tenant } = parent
 
@@ -69,7 +71,7 @@ export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops 
         ? NOT_PERMITTED
         : unavailable(`the session answered ${work.failure.kind}`)
     const { adopted: adoption } = work.ok.definition
-    return { ok: { session, loop: loopSelection(work.ok), adoption } }
+    return { ok: { session, loop: loopSelectionText(loopSelection(work.ok)), adoption } }
   }
 
   async function committed(session: SessionId, name: string | null) {
@@ -110,11 +112,23 @@ export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops 
       const layers = await ports.layers()
       const held = layers === undefined ? undefined : await heldLoops(layers)
       if (held === undefined || !('ok' in held)) return unavailable(UNREADABLE)
-      return { ok: held.ok.flatMap(item => (item.kind === 'held' ? [summaryOf(item)] : [])) }
+      const tenants = held.ok.flatMap(item => (item.kind === 'held' ? [summaryOf(item)] : []))
+      return {
+        ok: [
+          ...OFFICIAL_LOOPS.map(official => summaryOf({ kind: 'held', ...official })),
+          ...tenants,
+        ],
+      }
     },
     async show(name) {
-      const layers = await ports.layers()
-      const one = layers === undefined ? undefined : await oneLoop(layers, name)
+      const official = officialLoop(name)
+      const layers = official === undefined ? await ports.layers() : undefined
+      const one =
+        official !== undefined
+          ? { ok: { kind: 'held' as const, ...official } }
+          : layers === undefined
+            ? undefined
+            : await oneLoop(layers, name)
       if (one === undefined || !('ok' in one)) return unavailable(UNREADABLE)
       if (one.ok === null) return { failure: { kind: 'refused', reason: 'unknown-name' } }
       if (one.ok.kind === 'disabled') return { failure: { kind: 'refused', reason: 'disabled' } }
@@ -151,6 +165,13 @@ export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops 
           : { failure: { kind: 'unfit', missing: detail ?? '' } }
       }
       return committed(now.ok.session, name)
+    },
+    async clear() {
+      const now = await selection()
+      if ('failure' in now) return now
+      if (now.ok.loop === null) return { ok: 'unchanged' }
+      const done = await committed(now.ok.session, null)
+      return 'failure' in done ? done : { ok: 'cleared' }
     },
   }
 }

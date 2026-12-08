@@ -29,13 +29,16 @@ type Step<K extends SessionEntryKind> = (input: InputId, fold: Fold, entry: Entr
 const runOf = (fate: InputFate): RunId | null => ('run' in fate ? fate.run : null)
 
 // What the end of a Run does to an input it holds: the same table as the reducer's leases.
+const ENDED: { readonly [O in RunTerminal['outcome']]: (run: RunId) => InputFate } = {
+  failed: run => ({ kind: 'pending', returnedFrom: run }),
+  cancelled: run => ({ kind: 'settled', by: 'cancelled', run }),
+  completed: run => ({ kind: 'answered', run, terminal: 'completed' }),
+}
+
 function afterTerminal(fate: InputFate, terminal: RunTerminal): InputFate {
   if (runOf(fate) !== terminal.run) return fate
   if (fate.kind === 'answered') return { ...fate, terminal: terminal.outcome }
-  if (fate.kind !== 'taken') return fate
-  return terminal.outcome === 'failed'
-    ? { kind: 'pending', returnedFrom: terminal.run }
-    : { kind: 'settled', by: 'cancelled', run: terminal.run }
+  return fate.kind === 'taken' ? ENDED[terminal.outcome](terminal.run) : fate
 }
 
 const handedOver: Step<'intake.handed-over'> = (input, { fate }, entry) =>

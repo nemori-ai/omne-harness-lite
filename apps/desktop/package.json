@@ -55,6 +55,8 @@
     "@omne-harness/interface-ui": "workspace:*",
     "@omne-harness/json-text": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
+    "@omne-harness/live-protocol": "workspace:*",
+    "@omne-harness/live-ui": "workspace:*",
     "@omne-harness/mcp-protocol": "workspace:*",
     "@omne-harness/mcp-ui": "workspace:*",
     "@omne-harness/media-protocol": "workspace:*",

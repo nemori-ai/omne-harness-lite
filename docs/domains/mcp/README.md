@@ -6,7 +6,7 @@ MCP维护外部接入点的接入、连接、对端身份、合法发现及能�
 
 协议接入不等于[Tool执行](../tool-execution/README.md)，连接恢复也不证明原动作未执行。协议里除了动作还有别的能力。本项目采用两样：对端声明的事件（[MCP 事件类型](../../../.meta_harness/design/ubiquitous_language/terms/reach-and-availability.md#ul-mcp-event-type--mcp-事件类型--mcp-event-type)、[MCP 事件订阅](../../../.meta_harness/design/ubiquitous_language/terms/reach-and-availability.md#ul-mcp-event-subscription--mcp-事件订阅--mcp-event-subscription)），与对端带来的技能（[MCP 技能](../../../.meta_harness/design/ubiquitous_language/terms/reach-and-availability.md#ul-mcp-skill--mcp-技能--mcp-skill)）。别的非动作能力不自动开放。
 
-MCP 只按地址接入。系统不替用户把一个命令起成 MCP 服务（命令型，stdio）。本机上长驻的 MCP 服务也是系统之外的服务，系统只看它的地址通不通。命令型接入不在 0.0.0 至 0.1.0 这一阶段，[资产与规则产品正文](../../../.meta_harness/design/product/assets-and-rules/design.md)里 CAP-AR08「命令型接入逐件显式启用的控制」随之不在本阶段。以后要支持命令型，从 Cordis 动态装配的角度另行设计，不走执行环境。
+MCP 只按地址接入。系统不替用户把一个命令起成 MCP 服务（命令型，stdio）。本机上长驻的 MCP 服务也是系统之外的服务，系统只看它的地址通不通。命令型接入不在当前研发阶段的范围内，[资产与规则产品正文](../../../.meta_harness/design/product/assets-and-rules/design.md)里 CAP-AR08「命令型接入逐件显式启用的控制」随之不在范围内。
 
 ## 模块角色与事实归属
 

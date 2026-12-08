@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { defineFamily, RECORD_FACTS, recordAdoption } from '@omne-harness/pi-ai-transport'
 import { O200K_PROXY_TOKENIZER } from '@omne-harness/pi-ai-transport/family-kit'
 import {
+  OPENAI_LIVE_RECORDS,
+  officialOpenAiLiveProfiles,
   OPENAI_OWNER,
   OPENAI_REASONING_FORMAT,
   OPENAI_RECORDS,
@@ -9,6 +11,7 @@ import {
   type OpenAiRecord,
   type OpenAiResponsesRecord,
 } from '@omne-harness/pi-ai-openai'
+import { RETRY } from './support/openai.ts'
 
 // The models OpenAI serves through OpenRouter; the one it serves itself has its own block below.
 const RECORDS: readonly OpenAiRecord[] = OPENAI_RECORDS.filter(
@@ -416,5 +419,58 @@ describe('the model OpenAI serves itself', () => {
       expect(luna.provenance[fact]).toMatchObject({ measuredAt: '2026-11-27', evidence })
     expect(luna.provenance.engine.note).toContain('with no end marker')
     expect(luna.provenance['usage-fields'].note).toContain('no cost')
+  })
+})
+
+const LIVE = OPENAI_LIVE_RECORDS.find(each => each.name === 'gpt-live-1.1')
+
+describe('the live record of gpt-live-1.1', () => {
+  it('states the four limits of a session, each with where it was measured or read', () => {
+    expect(LIVE?.revision).toBe('3')
+    const limits = LIVE?.live.limits
+    expect(limits === undefined ? null : Object.keys(limits)).toEqual([
+      'instructionsTokens',
+      'historyMessages',
+      'historyTokens',
+      'commandTokens',
+    ])
+    expect(limits?.instructionsTokens.max).toBe('16384')
+    expect(limits?.historyMessages.max).toBe('128')
+    expect(limits?.historyTokens.max).toBe('8192')
+    expect(limits?.commandTokens.max).toBe('500')
+    expect(limits?.historyMessages.evidence).toMatch(/^measured 2026-12-07/)
+    expect(limits?.historyTokens.evidence).toMatch(/^measured 2026-12-07/)
+    for (const read of [limits?.instructionsTokens, limits?.commandTokens])
+      expect(read?.evidence).toMatch(/Read, not measured on the real model\.$/)
+  })
+
+  it('states both ways its voice goes, the direct one with the four things the probe measured (C305)', () => {
+    const ways = LIVE?.live.media ?? []
+    expect(ways.map(way => way.via)).toEqual(['link', 'direct'])
+    const direct = ways.find(way => way.via === 'direct')?.evidence ?? ''
+    expect(direct).toMatch(
+      /^measured 2026-12-07 \(probe 00, c1 to c9, records c1\.jsonl to c9\.jsonl\)/,
+    )
+    for (const fact of [
+      'connected in 9 calls of 9',
+      'to the first inbound audio packet 0.37 to 1.00 s',
+      'The side channel',
+      'error event_not_allowed',
+      'session.closed with the final usage in 0.06 to 0.66 s',
+      'A killed browser or a lost network was not measured.',
+    ])
+      expect(direct).toContain(fact)
+    const [profile] = officialOpenAiLiveProfiles({ retryPolicy: RETRY })
+    expect(profile?.media).toEqual(['link', 'direct'])
+  })
+
+  it('gives its official profile the four limits', () => {
+    const [profile] = officialOpenAiLiveProfiles({ retryPolicy: RETRY })
+    expect(profile?.limits).toEqual({
+      instructionsTokens: '16384',
+      historyMessages: '128',
+      historyTokens: '8192',
+      commandTokens: '500',
+    })
   })
 })

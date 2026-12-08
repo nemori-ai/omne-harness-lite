@@ -203,7 +203,7 @@ export function modelRowsOperatorConfig(options: {
       maxQueueResidenceMs: 10_000,
       checkIntervalMs: 100,
     },
-    initial: { maxRecords: 1024, maxBindings: 4, maxCallsPerBinding: 1024 },
+    initial: { maxBindings: 4 },
     sendStage: {
       maxRetainedAttempts: 16,
       materialization: { maxRecords: 16 },
@@ -340,6 +340,7 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
       AppView: { resultMaxBytes: 65_536, ...LOCAL_IMAGE_BUDGET },
       Sessions: { resultMaxBytes: 131_072 },
       Agents: { resultMaxBytes: 1_048_576 },
+      DynamicWorkflow: { resultMaxBytes: 1_048_576 },
       Models: { resultMaxBytes: 131_072 },
       Goal: { resultMaxBytes: 1_048_576 },
       SwitchWorkspace: { resultMaxBytes: 65_536 },
@@ -599,7 +600,10 @@ export function operatorLayer(options: {
       {
         kind: 'replace',
         id: 'server-entry',
-        config: { listenPort: options.port },
+        config: {
+          listenPort: options.port,
+          callerTokenKeyFile: join(options.storageRoot, 'caller-token.key'),
+        },
       },
       {
         kind: 'replace',

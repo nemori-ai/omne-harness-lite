@@ -1,8 +1,10 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {
+  CallerToKeep,
   CredentialedCall,
   InProcessAnswer,
   InProcessCall,
+  KeptCaller,
 } from '@omne-harness/access-cordis-contract'
 import {
   AccessCallsService,
@@ -25,14 +27,23 @@ export class AccessCallsProvider extends AccessCallsService {
 
 /** @owner packages/access/server-entry */
 export class ProtocolCallsProvider extends ProtocolCallsService {
-  private readonly calls: (input: CredentialedCall) => Promise<InProcessAnswer>
+  private readonly entry: Pick<ServerEntryCalls, 'callWithToken' | 'keepCaller'>
 
-  constructor(ctx: Context, calls: (input: CredentialedCall) => Promise<InProcessAnswer>) {
+  constructor(ctx: Context, entry: Pick<ServerEntryCalls, 'callWithToken' | 'keepCaller'>) {
     super(ctx)
-    this.calls = calls
+    this.entry = entry
   }
 
   override call(input: CredentialedCall): Promise<InProcessAnswer> {
-    return this.calls(input)
+    return this.entry.callWithToken(input)
+  }
+
+  override keep(input: CallerToKeep): Promise<KeptCaller> {
+    return this.entry.keepCaller(input)
   }
 }
+
+type ServerEntryCalls = Readonly<{
+  callWithToken(input: CredentialedCall): Promise<InProcessAnswer>
+  keepCaller(input: CallerToKeep): Promise<KeptCaller>
+}>

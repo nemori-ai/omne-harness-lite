@@ -2,9 +2,9 @@ import type { PiChatBinding, PiFamily } from '@omne-harness/pi-ai-transport'
 import { bindChatCompletions } from '@omne-harness/pi-ai-transport/chat-completions'
 import {
   byteLimitOf,
-  optionalRequestBytes,
   defineGatewayFamily,
   type GatewayFamilyConfig,
+  requestLimitsOf,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createXaiMeter } from './meter.ts'
@@ -34,7 +34,7 @@ export function createXaiFamily(config: XaiFamilyConfig): PiFamily<PiChatBinding
         meter: createXaiMeter(record, tokenizer, config.margin),
         limits: config.limits,
         imageBytes,
-        ...optionalRequestBytes(record),
+        ...requestLimitsOf(record),
         release,
       })
     },

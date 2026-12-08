@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { DispatchId } from '@omne-harness/dispatch-contract'
 import { reportInputOf } from '@omne-harness/dispatch'
 import { FAKE_LOOP_BASIS, sessionNamed, tenantOf } from '@omne-harness/dispatch/testing'
@@ -60,6 +60,10 @@ describe('a dispatch is accepted once and creates one session (DP-06, DP-12)', (
     expect(await w.registry.dispatch(w.ctx(), { ...ASK, instruction: 'something else' })).toEqual(
       refused('conflict'),
     )
+    expect(await w.registry.dispatch(w.ctx(), { ...ASK, agent: 'coding' })).toEqual(
+      refused('conflict'),
+    )
+    expect(w.definitions.graphAsked).toEqual([])
   })
 
   it('creates the same session again when the creation had no known result', async () => {
@@ -166,7 +170,7 @@ describe('a dispatch that names a loop (C204, DP-13)', () => {
   it('what is missing is said with its own refusal only: another refusal that comes first carries none', async () => {
     const w = world()
     const deep = sessionNamed('deep')
-    w.sessions.seat(TENANT, { session: deep, deepest: true })
+    w.sessions.seat(TENANT, { session: deep, room: 0 })
     w.definitions.loop({ kind: 'unfit', detail: MISSING })
     expect(await w.registry.dispatch(w.ctx(deep), NAMED)).toEqual(refused('too-deep'))
   })
@@ -194,6 +198,219 @@ describe('a dispatch that names a loop (C204, DP-13)', () => {
     )
     expect(await w.registry.dispatch(w.ctx(), ASK)).toEqual(refused('conflict'))
     expect(w.store.rows(TENANT)).toHaveLength(1)
+  })
+})
+
+describe('a workflow: a graph run in a session of its own, under the definition of the dispatcher (C305, C306)', () => {
+  const GRAPH = { start: 'take', nodes: { take: { kind: 'take' } } }
+  const RUN = {
+    mode: 'workflow',
+    graph: GRAPH,
+    instruction: 'the eight items',
+    call: 'call-run',
+  } as const
+  const PROBLEMS = [
+    'node "ask": the kind "model" is not one a workflow has',
+    'node "read": no tool named Shell',
+  ]
+
+  it('is checked by Agent against the dispatcher; the record and the session to create carry the graph and the definition the dispatcher runs', async () => {
+    const w = world()
+    const dispatch = valueOf(await w.registry.dispatch(w.ctx(), RUN))
+    expect(dispatch).toMatchObject({
+      mode: 'workflow',
+      agent: 'coding',
+      instruction: 'the eight items',
+      expectation: null,
+      shape: null,
+      loop: { graph: GRAPH },
+    })
+    expect(w.definitions.graphAsked).toEqual([[TENANT, { graph: GRAPH, agent: 'coding' }, PARENT]])
+    expect(w.definitions.fitAsked).toEqual([])
+    expect(w.sessions.created[0]?.creation.dispatch).toMatchObject({
+      mode: 'workflow',
+      agent: 'coding',
+      loop: { graph: GRAPH },
+    })
+  })
+
+  it('one that does not check or fit is refused with every place, before its depth is judged: nothing is registered and no session is created (DP-13)', async () => {
+    const w = world()
+    const deep = sessionNamed('deep')
+    w.sessions.seat(TENANT, { session: deep, room: 0 })
+    w.definitions.graph({ kind: 'problems', problems: PROBLEMS })
+    for (const at of [PARENT, deep])
+      expect(await w.registry.dispatch(w.ctx(at), RUN)).toEqual({
+        kind: 'refused',
+        reason: 'graph-refused',
+        detail: PROBLEMS.join('\n'),
+      })
+    expect(w.store.rows(TENANT)).toEqual([])
+    expect(w.sessions.created).toEqual([])
+  })
+
+  it('needs as many layers below the dispatcher as its graph does (DP-09)', async () => {
+    const w = world()
+    const second = sessionNamed('second')
+    w.sessions.seat(TENANT, { session: second, room: 1 })
+    w.definitions.graph({ kind: 'fits', layers: 2 })
+    expect(await w.registry.dispatch(w.ctx(second), RUN)).toEqual(refused('too-deep'))
+    expect(w.store.rows(TENANT)).toEqual([])
+    w.definitions.graph({ kind: 'fits', layers: 1 })
+    expect(valueOf(await w.registry.dispatch(w.ctx(second), RUN)).mode).toBe('workflow')
+  })
+
+  it('cannot be checked now: the basis is unavailable, and nothing is registered', async () => {
+    const w = world()
+    w.definitions.graph('unreadable')
+    expect(await w.registry.dispatch(w.ctx(), RUN)).toEqual({ kind: 'basis-unavailable' })
+    expect(w.store.rows(TENANT)).toEqual([])
+  })
+
+  it('is not checked when the tenant no longer sees the definition the dispatcher runs', async () => {
+    const w = world()
+    const retired = sessionNamed('retired')
+    w.sessions.seat(TENANT, { session: retired, agent: 'retired' })
+    expect(await w.registry.dispatch(w.ctx(retired), RUN)).toEqual(refused('unknown-agent'))
+    expect(w.definitions.graphAsked).toEqual([])
+  })
+
+  it('asked again under the same call it is recalled without another check; another graph or request under that call is a conflict', async () => {
+    const w = world()
+    const first = valueOf(await w.registry.dispatch(w.ctx(), RUN))
+    w.definitions.graph({ kind: 'problems', problems: PROBLEMS })
+    expect(await w.registry.dispatch(w.ctx(), RUN)).toMatchObject({
+      kind: 'done',
+      recalled: true,
+      value: { id: first.id, agent: 'coding', loop: first.loop },
+    })
+    expect(w.definitions.graphAsked).toHaveLength(1)
+    const other = { ...RUN, graph: { ...GRAPH, start: 'other' } }
+    expect(await w.registry.dispatch(w.ctx(), other)).toEqual(refused('conflict'))
+    expect(await w.registry.dispatch(w.ctx(), { ...ASK, call: RUN.call })).toEqual(
+      refused('conflict'),
+    )
+    expect(w.store.rows(TENANT)).toHaveLength(1)
+  })
+
+  it.each([
+    ['an agent', { agent: 'helper' }],
+    ['a loop', { loop: 'careful' }],
+    ['an expectation', { expectation: 'three bullets' }],
+    ['a shape', { shape: null }],
+  ])(
+    'names no definition, loop, expectation or shape: one that names %s is not a request',
+    async (_name, more) => {
+      const w = world()
+      expect(await w.registry.dispatch(w.ctx(), { ...RUN, ...more } as never)).toEqual(
+        refused('invalid-request'),
+      )
+      expect(w.authority.asked).toEqual([])
+    },
+  )
+
+  it('an ordinary request carries no graph', async () => {
+    const w = world()
+    expect(await w.registry.dispatch(w.ctx(), { ...ASK, graph: GRAPH } as never)).toEqual(
+      refused('invalid-request'),
+    )
+  })
+})
+
+describe('a workflow asked for by the name of a workflow definition (C309)', () => {
+  const GRAPH = { start: 'take', nodes: { take: { kind: 'take' } } }
+  const SHAPE = {
+    type: 'object',
+    properties: { city: { type: 'string' } },
+    required: ['city'],
+    additionalProperties: false,
+  }
+  const HELD = { version: 'v3', graph: GRAPH, input: null, outcome: null }
+  const NAMED = {
+    mode: 'workflow',
+    definition: 'triage',
+    instruction: 'the eight items',
+    call: 'call-named',
+  } as const
+
+  it('resolves the name to the exact version as the dispatcher sees it, takes its graph, and from there is a graph handed in', async () => {
+    const w = world()
+    w.definitions.workflow('triage', HELD)
+    const dispatch = valueOf(await w.registry.dispatch(w.ctx(), NAMED))
+    expect(dispatch).toMatchObject({
+      mode: 'workflow',
+      agent: 'coding',
+      shape: null,
+      loop: { graph: GRAPH, definition: { name: 'triage', version: 'v3' } },
+    })
+    expect(w.definitions.workflowAsked).toEqual([[TENANT, 'triage']])
+    expect(w.definitions.graphAsked).toEqual([[TENANT, { graph: GRAPH, agent: 'coding' }, PARENT]])
+    expect(w.sessions.created[0]?.creation.dispatch).toMatchObject({ loop: { graph: GRAPH } })
+  })
+
+  it('holds the outcome to the shape the definition declares for it', async () => {
+    const w = world()
+    w.definitions.workflow('triage', { ...HELD, outcome: SHAPE })
+    expect(valueOf(await w.registry.dispatch(w.ctx(), NAMED)).shape).toEqual(SHAPE)
+  })
+
+  it('refuses a name no definition is found by: no graph is judged, nothing is registered, no session is created', async () => {
+    const w = world()
+    expect(await w.registry.dispatch(w.ctx(), NAMED)).toEqual(refused('no-such-workflow'))
+    expect(w.definitions.graphAsked).toEqual([])
+    expect(w.store.rows(TENANT)).toEqual([])
+    expect(w.sessions.created).toEqual([])
+  })
+
+  it('holds the input to the shape the definition declares, and refuses one that does not fit saying where', async () => {
+    const w = world()
+    w.definitions.workflow('triage', { ...HELD, input: SHAPE })
+    expect(await w.registry.dispatch(w.ctx(), NAMED)).toEqual({
+      kind: 'refused',
+      reason: 'input-unfit',
+      detail: 'the input is not JSON',
+    })
+    expect(w.store.rows(TENANT)).toEqual([])
+    const fitting = { ...NAMED, instruction: '{"city": "Paris"}' }
+    expect(valueOf(await w.registry.dispatch(w.ctx(), fitting)).state).toBe('started')
+  })
+
+  it('is unavailable while the definition cannot be read, and registers nothing', async () => {
+    const w = world()
+    w.definitions.workflow('triage', 'unreadable')
+    expect(await w.registry.dispatch(w.ctx(), NAMED)).toEqual({ kind: 'basis-unavailable' })
+    expect(w.store.rows(TENANT)).toEqual([])
+  })
+
+  it('asked again under the same call it is recalled with the shape of the outcome its definition declared when it was accepted', async () => {
+    const w = world()
+    w.definitions.workflow('triage', { ...HELD, outcome: SHAPE })
+    const first = valueOf(await w.registry.dispatch(w.ctx(), NAMED))
+    expect(await w.registry.dispatch(w.ctx(), NAMED)).toMatchObject({
+      kind: 'done',
+      recalled: true,
+      value: { id: first.id, shape: SHAPE },
+    })
+  })
+
+  it('asked again under the same call it is recalled with the version it was accepted with, though the definition changed since; another name or a graph under that call is a conflict', async () => {
+    const w = world()
+    w.definitions.workflow('triage', HELD)
+    const first = valueOf(await w.registry.dispatch(w.ctx(), NAMED))
+    w.definitions.workflow('triage', { ...HELD, version: 'v4', outcome: SHAPE })
+    expect(await w.registry.dispatch(w.ctx(), NAMED)).toMatchObject({
+      kind: 'done',
+      recalled: true,
+      value: { id: first.id, shape: null, loop: { definition: { version: 'v3' } } },
+    })
+    expect(w.definitions.workflowAsked).toHaveLength(1)
+    expect(await w.registry.dispatch(w.ctx(), { ...NAMED, definition: 'other' })).toEqual(
+      refused('conflict'),
+    )
+    const handed = { mode: 'workflow', graph: GRAPH, instruction: NAMED.instruction } as const
+    expect(await w.registry.dispatch(w.ctx(), { ...handed, call: NAMED.call })).toEqual(
+      refused('conflict'),
+    )
   })
 })
 
@@ -234,7 +451,7 @@ describe('what is refused when it is asked for', () => {
   it('a spawn or a delegate from a session on the deepest layer, while a handoff still goes (DP-09)', async () => {
     const w = world()
     const deep = sessionNamed('deep')
-    w.sessions.seat(TENANT, { session: deep, deepest: true })
+    w.sessions.seat(TENANT, { session: deep, room: 0 })
     expect(await w.registry.dispatch(w.ctx(deep), ASK)).toEqual(refused('too-deep'))
     expect(await w.registry.dispatch(w.ctx(deep), { ...ASK, mode: 'spawn' })).toEqual(
       refused('too-deep'),
@@ -265,6 +482,24 @@ describe('what is refused when it is asked for', () => {
     )
     expect(valueOf(await w.registry.dispatch(w.ctx(), ASK)).state).toBe('started')
     expect(w.copies.asked).toEqual([[TENANT, PARENT, ASKING]])
+  })
+
+  it('a spawn no model step made asks for the end of the conversation now, and says why it has none', async () => {
+    const w = world()
+    const unasked = { ...w.ctx(), asking: null }
+    w.copies.answer({ kind: 'none' })
+    expect(await w.registry.dispatch(unasked, { ...ASK, mode: 'spawn' })).toEqual({
+      ...refused('context-unavailable'),
+      detail:
+        'this conversation has a tool call that is not answered yet, so it has no moment to fork at now',
+    })
+    w.copies.answer({ kind: 'moment', moment: 'epoch-1#4' })
+    const spawned = valueOf(await w.registry.dispatch(unasked, { ...ASK, mode: 'spawn' }))
+    expect([spawned.state, spawned.context]).toEqual(['started', 'epoch-1#4'])
+    expect(w.copies.asked).toEqual([
+      [TENANT, PARENT, null],
+      [TENANT, PARENT, null],
+    ])
   })
 
   it('fixes the moment of the conversation when a spawn is accepted, and keeps it when the same call asks again', async () => {
@@ -350,6 +585,7 @@ describe('the one report and its one place (DP-01, DP-02, DP-03)', () => {
         source: 'dispatch.report',
         text: 'late report',
         from: { session: dispatch.session, agent: 'helper' },
+        dispatch: dispatch.id,
       },
     ])
     expect(w.waits.answers.size).toBe(0)
@@ -852,14 +1088,21 @@ describe('a report held to the shape the dispatcher declared (C208)', () => {
   })
 })
 
-describe('the dispatching call withdrawn by its caller (C208)', () => {
-  it('withdraws the dispatch and asks its run to stop; told again, it is recalled', async () => {
+describe('the dispatching call closed by a withdrawal or a stop, found by its call (C208, C308)', () => {
+  const WORKFLOW = {
+    mode: 'workflow',
+    graph: { start: 'take', nodes: { take: { kind: 'take' } } },
+    instruction: 'the eight items',
+    call: 'call-run',
+  } as const
+
+  it('withdraws the dispatch of a withdrawn call and asks its run to stop; told again, it is recalled', async () => {
     const w = world()
     const dispatch = await started(w)
-    expect(await w.registry.callWithdrawn(TENANT, dispatch.id)).toBe('done')
+    expect(await w.registry.callClosed(TENANT, dispatch.call, 'withdrawn')).toBe('done')
     expect(await read(w, dispatch.id)).toMatchObject({ state: 'withdrawn' })
     expect(w.sessions.cancelled).toEqual([dispatch.session])
-    expect(await w.registry.callWithdrawn(TENANT, dispatch.id)).toBe('done')
+    expect(await w.registry.callClosed(TENANT, dispatch.call, 'withdrawn')).toBe('done')
     expect(w.sessions.cancelled).toEqual([dispatch.session])
   })
 
@@ -867,7 +1110,7 @@ describe('the dispatching call withdrawn by its caller (C208)', () => {
     const w = world()
     const dispatch = await started(w)
     w.store.failNext('rolled-back')
-    expect(await w.registry.callWithdrawn(TENANT, dispatch.id)).toBe('unavailable')
+    expect(await w.registry.callClosed(TENANT, dispatch.call, 'withdrawn')).toBe('unavailable')
     expect(await read(w, dispatch.id)).toMatchObject({ state: 'started' })
     expect(w.sessions.cancelled).toEqual([])
   })
@@ -876,7 +1119,173 @@ describe('the dispatching call withdrawn by its caller (C208)', () => {
     const w = world()
     const dispatch = await started(w)
     await w.registry.report(w.ctx(dispatch.session), 'done')
-    expect(await w.registry.callWithdrawn(TENANT, dispatch.id)).toBe('done')
+    expect(await w.registry.callClosed(TENANT, dispatch.call, 'withdrawn')).toBe('done')
     expect(await read(w, dispatch.id)).toMatchObject({ state: 'reported' })
+  })
+
+  it('leaves the dispatch of a stopped call going, and stops nothing', async () => {
+    const w = world()
+    const dispatch = await started(w)
+    expect(await w.registry.callClosed(TENANT, dispatch.call, 'stopped')).toBe('done')
+    expect(await read(w, dispatch.id)).toMatchObject({ state: 'started', stop: null })
+    expect(w.sessions.cancelled).toEqual([])
+  })
+
+  it('leaves a workflow going when its call ended and no control stopped it: nothing is withdrawn', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    expect(await w.registry.callClosed(TENANT, 'call-run', 'ended')).toBe('done')
+    expect(await read(w, workflow.id)).toMatchObject({ state: 'started', stop: null })
+    expect(w.sessions.cancelled).toEqual([])
+  })
+
+  it('withdraws a workflow whose call was stopped, saying a stop of its call stopped it', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    w.sessions.cancelAnswers('requested')
+    expect(await w.registry.callClosed(TENANT, 'call-run', 'stopped')).toBe('done')
+    expect(await read(w, workflow.id)).toMatchObject({
+      state: 'withdrawn',
+      stop: 'requested',
+      interrupted: { by: 'call-stopped', nodes: null },
+      delivery: null,
+    })
+    expect(w.sessions.cancelled).toEqual([workflow.session])
+  })
+
+  it('says the archive stopped a workflow whose call was withdrawn because its dispatcher was archived, whichever word comes first', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    w.sessions.cancelAnswers('requested')
+    w.sessions.archive(TENANT, PARENT)
+    expect(await w.registry.callClosed(TENANT, 'call-run', 'withdrawn')).toBe('done')
+    const taken = await w.store.dispatch(TENANT, workflow.id)
+    expect(taken).toMatchObject({
+      value: { state: 'withdrawn', interrupted: { by: 'dispatcher-archived', nodes: null } },
+    })
+    expect(await w.registry.dispatcherArchived(TENANT, PARENT)).toBe('done')
+    expect(await w.store.dispatch(TENANT, workflow.id)).toEqual(taken)
+  })
+
+  it('answers unavailable for a withdrawn call while the session of its dispatcher cannot be read: who stopped it is not guessed', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    w.sessions.readable(false, 'rows')
+    expect(await w.registry.callClosed(TENANT, 'call-run', 'withdrawn')).toBe('unavailable')
+    expect(await w.store.dispatch(TENANT, workflow.id)).toMatchObject({
+      value: { state: 'started' },
+    })
+  })
+
+  it('confirms the stop of a workflow only once every dispatch its session waits on has stopped (DP-14, NoOrphanAfterEnd)', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    w.sessions.seat(TENANT, { session: workflow.session })
+    const node = valueOf(
+      await w.registry.dispatch(w.ctx(workflow.session), {
+        mode: 'delegate',
+        agent: 'helper',
+        instruction: 'one part',
+        call: 'call-node',
+      }),
+    )
+    expect(await w.registry.callClosed(TENANT, 'call-run', 'stopped')).toBe('done')
+    expect(await read(w, workflow.id)).toMatchObject({ state: 'withdrawn', stop: 'requested' })
+
+    expect(await w.registry.callClosed(TENANT, 'call-node', 'withdrawn')).toBe('done')
+    const stopped = await w.store.dispatch(TENANT, node.id)
+    expect(stopped).toMatchObject({ value: { state: 'withdrawn', stop: 'confirmed' } })
+    await w.registry.advance(TENANT, workflow.id)
+    expect(await read(w, workflow.id)).toMatchObject({
+      stop: 'confirmed',
+      interrupted: { by: 'call-stopped', nodes: { done: [], stopped: [] } },
+    })
+  })
+
+  it('holds the stop of a workflow while one of two dispatches of its session is withdrawn and not yet confirmed stopped, or the registry cannot be read', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    w.sessions.seat(TENANT, { session: workflow.session })
+    const node = (call: string) =>
+      w.registry.dispatch(w.ctx(workflow.session), {
+        mode: 'delegate',
+        agent: 'helper',
+        instruction: `the part of ${call}`,
+        call,
+      })
+    const [first, second] = [valueOf(await node('call-a')), valueOf(await node('call-b'))]
+    expect(await w.registry.callClosed(TENANT, 'call-a', 'withdrawn')).toBe('done')
+    expect(await w.store.dispatch(TENANT, first.id)).toMatchObject({ value: { stop: 'confirmed' } })
+    w.sessions.cancelAnswers('requested')
+    expect(await w.registry.callClosed(TENANT, 'call-b', 'withdrawn')).toBe('done')
+    expect(await w.store.dispatch(TENANT, second.id)).toMatchObject({
+      value: { state: 'withdrawn', stop: 'requested' },
+    })
+    expect(await w.registry.callClosed(TENANT, 'call-run', 'stopped')).toBe('done')
+
+    w.sessions.cancelAnswers('stopped')
+    await w.registry.advance(TENANT, workflow.id)
+    expect(await read(w, workflow.id)).toMatchObject({ stop: 'requested' })
+    await w.registry.advance(TENANT, second.id)
+    const listed = vi.spyOn(w.store, 'list').mockResolvedValueOnce({ kind: 'unavailable' })
+    await w.registry.advance(TENANT, workflow.id)
+    expect(listed).toHaveBeenCalledWith(TENANT, { by: { dispatcher: workflow.session } })
+    expect(await read(w, workflow.id)).toMatchObject({ stop: 'requested' })
+    await w.registry.advance(TENANT, workflow.id)
+    expect(await read(w, workflow.id)).toMatchObject({ stop: 'confirmed' })
+  })
+
+  it('says its dispatcher stopped a workflow that session withdrew', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    w.sessions.cancelAnswers('requested')
+    valueOf(await w.registry.withdraw(w.ctx(), workflow.id))
+    expect(await read(w, workflow.id)).toMatchObject({
+      interrupted: { by: 'dispatcher', nodes: null },
+    })
+  })
+
+  it('says its dispatcher stopped a workflow whose call was withdrawn while that session is there', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    w.sessions.cancelAnswers('requested')
+    expect(await w.registry.callClosed(TENANT, 'call-run', 'withdrawn')).toBe('done')
+    expect(await read(w, workflow.id)).toMatchObject({
+      interrupted: { by: 'dispatcher', nodes: null },
+    })
+  })
+
+  it('answers unavailable while the registry cannot be read, and withdraws nothing', async () => {
+    const w = world()
+    const dispatch = await started(w)
+    w.store.readable(false)
+    expect(await w.registry.callClosed(TENANT, dispatch.call, 'withdrawn')).toBe('unavailable')
+    w.store.readable(true)
+    expect(await read(w, dispatch.id)).toMatchObject({ state: 'started' })
+    expect(w.sessions.cancelled).toEqual([])
+  })
+
+  it('confirms the stop of an ordinary dispatch though a dispatch its session made goes on: that one is not withdrawn (DP-07)', async () => {
+    const w = world()
+    const dispatch = await started(w)
+    w.sessions.seat(TENANT, { session: dispatch.session })
+    const below = valueOf(
+      await w.registry.dispatch(w.ctx(dispatch.session), {
+        mode: 'delegate',
+        agent: 'helper',
+        instruction: 'one part',
+        call: 'call-below',
+      }),
+    )
+    expect(await w.registry.callClosed(TENANT, dispatch.call, 'withdrawn')).toBe('done')
+    expect(await read(w, dispatch.id)).toMatchObject({ state: 'withdrawn', stop: 'confirmed' })
+    expect(await w.store.dispatch(TENANT, below.id)).toMatchObject({ value: { state: 'started' } })
+  })
+
+  it('answers done for a call no open dispatch is of, and changes nothing', async () => {
+    const w = world()
+    const dispatch = await started(w)
+    expect(await w.registry.callClosed(TENANT, 'call-elsewhere', 'withdrawn')).toBe('done')
+    expect(await read(w, dispatch.id)).toMatchObject({ state: 'started' })
   })
 })

@@ -1,8 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { OFFICIAL_LOOP } from '@omne-harness/agent'
+import { officialLoop } from '@omne-harness/agent'
 import {
   LOOP_DEFINITION_CATALOG,
-  OFFICIAL_LOOP_NAME,
   definitionLoopStanding,
   loopFit,
   loopGraphNeeds,
@@ -13,10 +12,11 @@ import {
   type LoopAsks,
   type LoopFacts,
   type LoopStanding,
+  type ResolvedLoop,
 } from '@omne-harness/agent-contract'
 import { agentAdoptionsKey } from '@omne-harness/agent-cordis-contract/cordis'
 import type { LoopSelections, LoopTargetCheck, LoopTargets } from '@omne-harness/session-access'
-import { loopSelection } from '@omne-harness/session-contract'
+import { loopSelection, loopSelectionText } from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { LOOP_CATEGORY, type LoopLayers, oneLoop } from '../agent-loops/catalog.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
@@ -24,12 +24,13 @@ import { loopFactsFor } from '../agent-adoptions/loop-facts.ts'
 
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' as const })
 
-type Held = Pick<typeof OFFICIAL_LOOP, 'version' | 'definition'>
+type Held = Pick<ResolvedLoop, 'version' | 'definition'>
 type Found = Held | Exclude<LoopTargetCheck, { kind: 'selectable' }>
 
-/** The official loop, or the loop definition the tenant holds, enabled, in its own layers; a workspace's are not. */
+/** An official loop, or the loop definition the tenant holds, enabled, in its own layers; a workspace's are not. */
 async function heldLoop(layers: LoopLayers | undefined, name: string): Promise<Found> {
-  if (name === OFFICIAL_LOOP_NAME) return OFFICIAL_LOOP
+  const official = officialLoop(name)
+  if (official !== undefined) return official
   if (layers === undefined) return UNAVAILABLE
   const one = await oneLoop(layers, name)
   if (!('ok' in one)) return UNAVAILABLE
@@ -102,7 +103,7 @@ export function loopSelections(ctx: Context): LoopSelections {
       const { definition, revision } = work.ok
       return {
         kind: 'read',
-        loop: loopSelection(work.ok),
+        loop: loopSelectionText(loopSelection(work.ok)),
         revision: String(revision),
         definition: definition.adopted,
       }

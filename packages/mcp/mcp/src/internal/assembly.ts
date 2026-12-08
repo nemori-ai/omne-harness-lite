@@ -13,6 +13,7 @@ import { createChangeFeed } from './changes.ts'
 import { createConnect } from '../connect.ts'
 import { createFollowing, type Pause } from './follow.ts'
 import { InFlightCalls } from './in-flight.ts'
+import { startTimeout } from './port.ts'
 import { createConnectionTable, type ConnectionTable, type TableRuntime } from './table.ts'
 
 export type Assembled<P, S> = Readonly<{
@@ -48,7 +49,11 @@ export function assemble<P, S>(
   pause: Pause = hostPause,
   timer: TaskTimer = hostTimer,
 ): Assembled<P, S> {
-  const table = createConnectionTable(ports, config, runtime)
+  const changes = createChangeFeed()
+  const table = createConnectionTable(ports, config, {
+    ...(runtime ?? { startBound: startTimeout }),
+    changed: tenant => changes.changed(tenant),
+  })
   const clock = ports.clock ?? hostClock
   const deps = {
     ports,
@@ -56,7 +61,7 @@ export function assemble<P, S>(
     table,
     clock,
     inFlight: new InFlightCalls(),
-    changes: createChangeFeed(),
+    changes,
     following: createFollowing(table.runtime.scope, pause),
   }
   const invoker = createInvoker(deps)

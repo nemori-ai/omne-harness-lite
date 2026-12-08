@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { LIVE_LOOP, OFFICIAL_LOOP } from '@omne-harness/agent'
 import {
   definitionLoopStanding,
   type LoopFacts,
@@ -15,7 +16,11 @@ const ALICE = fakeAccess(1)
 const SESSION = 'ses_1'
 const ADOPTED = { owner: 'fixture', name: 'coding@1', revision: '1', digest: 'sha256:coding' }
 const OPEN = definitionLoopStanding({ references: [] })
-const ANY: LoopFacts = { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } }
+const ANY: LoopFacts = {
+  definitions: { kind: 'any' },
+  modelKinds: { kind: 'any' },
+  workflows: { kind: 'any' },
+}
 const POINT = { name: 'before_tool', side: 'before', shape: { type: 'object' }, allows: ['veto'] }
 
 type Change = Parameters<SessionManagement<unknown>['change']>[0]
@@ -103,13 +108,36 @@ function operationOf(call: string) {
 }
 
 describe('the loop definitions the tenant holds', () => {
-  it('lists the enabled ones with their summary and version; a disabled one is not offered', async () => {
+  it('lists the official loops, then the enabled ones with their summary and version; a disabled one is not offered (C204)', async () => {
     const held = [
       { name: 'careful', version: 'sha256:v2' },
       { name: 'off', disabled: true },
     ]
     expect(await harness({ held }).bound.list()).toEqual({
-      ok: [{ name: 'careful', summary: 'The careful loop.', version: 'sha256:v2' }],
+      ok: [
+        {
+          name: 'default',
+          summary: OFFICIAL_LOOP.definition.summary,
+          version: OFFICIAL_LOOP.version,
+        },
+        { name: 'live', summary: LIVE_LOOP.definition.summary, version: LIVE_LOOP.version },
+        { name: 'careful', summary: 'The careful loop.', version: 'sha256:v2' },
+      ],
+    })
+  })
+
+  it('shows an official loop without the layers', async () => {
+    expect(await harness({ noLayers: true } as Options).bound.show('live')).toEqual({
+      ok: {
+        name: 'live',
+        summary: LIVE_LOOP.definition.summary,
+        version: LIVE_LOOP.version,
+        description: LIVE_LOOP.definition.description,
+        points: [
+          { name: 'before_open', side: 'before', allows: ['rewrite', 'veto'] },
+          { name: 'after_hangup', side: 'after', allows: ['inject', 'ask'] },
+        ],
+      },
     })
   })
 
@@ -252,6 +280,47 @@ describe('selecting a loop for the next runs', () => {
   })
 })
 
+describe('clearing the selection (C107)', () => {
+  it('sends a change that selects no loop, under an operation of the call, and says it is cleared', async () => {
+    const h = harness({ selected: 'careful', noLayers: true })
+    expect(await h.bound.clear()).toEqual({ ok: 'cleared' })
+    expect(h.changes).toEqual([
+      {
+        principal: ALICE.principal,
+        tenant: ALICE.tenant,
+        session: SESSION,
+        operation: operationOf('call_1'),
+        declaration: {
+          kind: 'loop',
+          name: null,
+          authorization: expect.objectContaining({ owner: 'loops-tool-call', record: 'call_1' }),
+        },
+      },
+    ])
+  })
+
+  it('sends nothing when the session has no selection', async () => {
+    const h = harness()
+    expect(await h.bound.clear()).toEqual({ ok: 'unchanged' })
+    expect(h.changes).toEqual([])
+  })
+
+  it.each([
+    ['denies it', async () => ({ failure: { kind: 'denied' } }), NOT_PERMITTED],
+    [
+      'throws: whether it landed is not known',
+      async () => {
+        throw new Error('lost')
+      },
+      { failure: { kind: 'unknown' } },
+    ],
+  ] as const)('answers what the session said when it %s', async (_, change, answer) => {
+    const h = harness({ selected: 'careful', change })
+    expect(await h.bound.clear()).toEqual(answer)
+    expect(h.changes).toHaveLength(1)
+  })
+})
+
 describe('a loop the Agent definition of the session cannot run (SE-45, the agent’s own entry)', () => {
   const reads = {
     ...definition('reads'),
@@ -283,6 +352,7 @@ describe('a loop the Agent definition of the session cannot run (SE-45, the agen
     const none: LoopFacts = {
       definitions: { kind: 'listed', names: [] },
       modelKinds: { kind: 'listed', kinds: [] },
+      workflows: { kind: 'listed', names: [] },
     }
     const h = harness({ held: [{ name: 'careful' }], given: none })
     expect(await h.bound.use('careful')).toEqual({

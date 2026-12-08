@@ -18,12 +18,14 @@ import type { ConnectionTable } from './table.ts'
 export type Lost = Readonly<{ reason: LostReason; mark: UnavailableMark }>
 
 export function loseOn(
-  table: Pick<ConnectionTable<unknown>, 'lose'>,
+  table: Pick<ConnectionTable<unknown>, 'lose' | 'runtime'>,
   ensured: Ensured,
   lost: Lost,
 ): Promise<CatalogMark | 'not-current'> {
   const losing = table.lose(ensured.connection, ensured.generation, lost.reason, lost.mark)
-  return losing === 'not-current' ? Promise.resolve(losing) : losing.done
+  if (losing === 'not-current') return Promise.resolve(losing)
+  table.runtime.changed?.(ensured.key.tenant)
+  return losing.done
 }
 
 export function loseInScope(
@@ -32,7 +34,9 @@ export function loseInScope(
   lost: Lost,
 ): void {
   const losing = table.lose(ensured.connection, ensured.generation, lost.reason, lost.mark)
-  if (losing !== 'not-current') table.runtime.scope.spawn(losing.done)
+  if (losing === 'not-current') return
+  table.runtime.changed?.(ensured.key.tenant)
+  table.runtime.scope.spawn(losing.done)
 }
 
 export function loseIfLost(

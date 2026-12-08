@@ -86,7 +86,7 @@ describe('the row media-model-source', () => {
 
 describe('a picture an input refers to, when its request is sent (C15)', () => {
   it.each([
-    ['chat-completions', 'moonshotai/kimi-k3.1-pro', '/chat/completions'],
+    ['chat-completions', 'moonshotai/kimi-k3', '/chat/completions'],
     ['Responses', 'openai/gpt-6.2-sol', '/responses'],
     ['Messages', 'anthropic/claude-sonnet-5.5', '/messages'],
   ] as const)(

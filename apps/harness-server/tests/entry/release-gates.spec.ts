@@ -68,6 +68,10 @@ const EXPECTED: Readonly<
     ['message', 'auto', ['message']],
     ['report', 'auto', ['report']],
   ],
+  DynamicWorkflow: [
+    ['read', 'auto', ['help']],
+    ['run', 'auto', ['run', 'stop']],
+  ],
   Models: [
     ['read', 'auto', ['help', 'providers', 'search', 'inspect']],
     ['call', 'ask', ['generate', 'chat', 'decide']],
@@ -81,7 +85,7 @@ const EXPECTED: Readonly<
   SwitchWorkspace: [['invoke', 'ask', []]],
   Loops: [
     ['read', 'auto', ['help', 'list', 'show', 'current']],
-    ['select', 'auto', ['use']],
+    ['select', 'auto', ['use', 'clear']],
   ],
   OmneExtensionPoints: [['read', 'auto', ['help', 'tree', 'find', 'show', 'changes']]],
   OmneExtensions: [

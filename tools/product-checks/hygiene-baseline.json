@@ -78,13 +78,13 @@
       "packages/session/session-adapters/src/cordis/context-holder.ts": 1146,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
       "packages/session/session-adapters/src/testing/factory.ts": 1107,
-      "packages/session/session-adapters/src/testing/journal.ts": 2013,
+      "packages/session/session-adapters/src/testing/journal.ts": 2012,
       "packages/session/session-adapters/src/testing/session.ts": 1128,
       "packages/session/session-contract/src/testing-transactions.ts": 2370,
       "packages/tool/tool-contract/src/testing-executor-binding.ts": 1022,
       "packages/tool/tool-cordis-contract/src/testing.ts": 1374,
       "packages/tool/tool-host-local/src/start-coordinator.ts": 1037,
-      "packages/tool/tool/src/ledger.ts": 2012,
+      "packages/tool/tool/src/ledger.ts": 2011,
       "tools/repo-toolchain/src/arch/extract.ts": 1098
     },
     "functions": {
@@ -174,7 +174,7 @@
       },
       "packages/context/agent-context/src/requests.ts": {
         "count": 1,
-        "longest": 441
+        "longest": 417
       },
       "packages/context/request-context-contract/src/testing/history-source.ts": {
         "count": 1,
@@ -422,7 +422,7 @@
       },
       "packages/model/model/src/driver.ts": {
         "count": 1,
-        "longest": 551
+        "longest": 546
       },
       "packages/model/model/src/observation.ts": {
         "count": 1,
@@ -434,7 +434,7 @@
       },
       "packages/model/model/src/send/attempt.ts": {
         "count": 1,
-        "longest": 440
+        "longest": 423
       },
       "packages/model/model/src/stream-observation.ts": {
         "count": 3,
@@ -490,7 +490,7 @@
       },
       "packages/session/session-contract/src/projection.ts": {
         "count": 1,
-        "longest": 161
+        "longest": 154
       },
       "packages/session/session-contract/src/testing-delegated.ts": {
         "count": 1,
@@ -646,7 +646,7 @@
       },
       "packages/tool/tool-host-local/src/tool-forwarding.ts": {
         "count": 2,
-        "longest": 300
+        "longest": 295
       },
       "packages/tool/tool/src/driver-facts.ts": {
         "count": 1,
@@ -670,7 +670,7 @@
       },
       "packages/tool/tool/src/ledger.ts": {
         "count": 1,
-        "longest": 1629
+        "longest": 1627
       },
       "packages/tool/tool/src/runtime.ts": {
         "count": 1,

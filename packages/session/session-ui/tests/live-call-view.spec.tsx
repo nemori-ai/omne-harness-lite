@@ -1,0 +1,178 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { formatInstant } from '@omne-harness/ui-kit'
+import { afterEach, expect, it } from 'vitest'
+import { EMPTY_CONTENT, mergeHistory, type WireEntry } from '../src/model/content.ts'
+import { conversationItems, type Item } from '../src/model/conversation.ts'
+import { ItemView } from '../src/view/parts.tsx'
+import { createFakeClient } from './fixtures/fake-client.ts'
+import { listed, listPage, page, plainEntry, userEntry } from './fixtures/frames.ts'
+import { liveEntries, type Frame } from './fixtures/live-call.ts'
+import { mountModule } from './fixtures/shell.tsx'
+
+afterEach(cleanup)
+
+const call = 'call-1'
+const STARTED = '2026-12-08T09:30:00.000Z'
+const said = (seq: number, who: 'caller' | 'model', text: string, startMs: number): Frame => ({
+  call,
+  kind: 'transcript',
+  seq,
+  who,
+  text,
+  startMs,
+  endMs: startMs + 500,
+})
+const talk: readonly WireEntry[] = [
+  ...liveEntries(10, { call, kind: 'started', seq: 1, at: STARTED }),
+  ...liveEntries(12, said(2, 'caller', '你好', 1200)),
+  ...liveEntries(14, said(3, 'model', '在的，你说', 3400)),
+  ...liveEntries(16, { call, kind: 'gap', from: 4, to: 5 }),
+  ...liveEntries(18, { call, kind: 'delegation', seq: 6 }),
+  ...liveEntries(20, said(7, 'caller', '好的', 754_000)),
+]
+
+function blockOf(entries: readonly WireEntry[]): Item {
+  const [item] = conversationItems(mergeHistory(EMPTY_CONTENT, entries), false)
+  if (item?.kind !== 'call') throw new Error('no call block')
+  return item
+}
+
+const lines = (block: HTMLElement) =>
+  within(block)
+    .getAllByRole('listitem')
+    .map(line => [
+      line.getAttribute('data-role'),
+      line.querySelector('time')?.textContent ?? null,
+      line.querySelector('.omne-call-words')?.textContent,
+    ])
+
+it('通话进行中：抬头写「通话转写」与开始的时刻；每句一行，人的在右、Agent 的在左，带分:秒；缺口与委托各一行', () => {
+  render(<ItemView item={blockOf(talk)} />)
+  const block = screen.getByRole('region', { name: '通话转写' })
+  expect(block.getAttribute('data-omne-part')).toBe('session.transcript.call')
+  expect(block.querySelector('.omne-call-head')?.textContent).toBe(
+    `通话转写 · ${formatInstant(STARTED, 'h23')}`,
+  )
+  expect(lines(block)).toEqual([
+    ['user', '0:01', '你好'],
+    ['assistant', '0:03', '在的，你说'],
+    [null, null, '这里有一段没有转写出来'],
+    [null, null, '交出了一件事'],
+    ['user', '12:34', '好的'],
+  ])
+  expect(
+    [...block.querySelectorAll('.omne-message-speaker')].map(node => node.textContent),
+  ).toEqual(['你', 'Agent', '你'])
+})
+
+it('通话结束：正常结束不多写字；被中断与失败各写一句原因，词用失败色，失败的成因名只在提示里', () => {
+  const ended = (frame: Frame) => {
+    cleanup()
+    render(<ItemView item={blockOf([...talk, ...liveEntries(30, frame)])} />)
+    const head = screen.getByRole('region', { name: '通话转写' }).querySelector('.omne-call-head')
+    const end = head?.querySelector('.omne-call-end')
+    return [
+      head?.textContent,
+      end?.getAttribute('data-tone') ?? null,
+      end?.getAttribute('title') ?? null,
+    ]
+  }
+  const time = formatInstant(STARTED, 'h23')
+  expect(ended({ call, kind: 'ended', outcome: 'completed' })).toEqual([
+    `通话转写 · ${time}`,
+    null,
+    null,
+  ])
+  expect(ended({ call, kind: 'ended' })).toEqual([`通话转写 · ${time}`, null, null])
+  expect(ended({ call, kind: 'ended', outcome: 'interrupted' })).toEqual([
+    `通话转写 · ${time}通话被中断了`,
+    'danger',
+    null,
+  ])
+  expect(ended({ call, kind: 'ended', outcome: 'failed', reason: 'stream-lost' })).toEqual([
+    `通话转写 · ${time}通话失败了：连接断了`,
+    'danger',
+    'stream-lost',
+  ])
+  expect(ended({ call, kind: 'ended', outcome: 'failed', reason: 'unclassified' })).toEqual([
+    `通话转写 · ${time}通话失败了`,
+    'danger',
+    'unclassified',
+  ])
+})
+
+it('读屏与键盘：一块是有名字的区域，行是列表项，不放能按的东西、不抢焦点', () => {
+  render(<ItemView item={blockOf(talk)} />)
+  const block = screen.getByRole('region', { name: '通话转写' })
+  expect(within(block).getByRole('list').tagName).toBe('OL')
+  expect(block.querySelectorAll('button, a, input, [tabindex]').length).toBe(0)
+  expect(within(block).getAllByRole('listitem').length).toBe(5)
+})
+
+async function settle(): Promise<void> {
+  await act(async () => {
+    for (let round = 0; round < 5; round += 1) await Promise.resolve()
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+}
+
+it('在对话页里：通话的块与打的字按时间排，被隔开的另起一块、没有抬头；通话的提醒与路由都不另画', async () => {
+  const fake = createFakeClient()
+  const TENANT =
+    '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
+  await mountModule(fake.client, TENANT)
+  ;(await fake.next('list-sessions')).answer(listPage([listed('ses_main', '会话')]))
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '会话' }))
+  await settle()
+  const entries = [
+    ...talk.slice(0, 6),
+    userEntry('40', '40', '顺便记一下', 'msg_t'),
+    ...liveEntries(41, said(4, 'model', '记下了', 9000)),
+  ]
+  ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page(entries, '42') })
+  await settle()
+  const blocks = screen.getAllByRole('region', { name: '通话转写' })
+  expect(
+    blocks.map(block => [block.querySelector('.omne-call-head') !== null, lines(block)]),
+  ).toEqual([
+    [
+      true,
+      [
+        ['user', '0:01', '你好'],
+        ['assistant', '0:03', '在的，你说'],
+      ],
+    ],
+    [false, [['assistant', '0:09', '记下了']]],
+  ])
+  const transcript = document.querySelector<HTMLElement>('.omne-conversation')!
+  expect(transcript.textContent).not.toContain('Live call')
+  expect(transcript.querySelectorAll('.omne-placeholder').length).toBe(0)
+  expect(within(transcript).getByText('顺便记一下')).toBeTruthy()
+})
+
+it('在对话页里：一轮的开始不画，也不把一通通话拆成两块', async () => {
+  const fake = createFakeClient()
+  const TENANT =
+    '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
+  await mountModule(fake.client, TENANT)
+  ;(await fake.next('list-sessions')).answer(listPage([listed('ses_main', '会话')]))
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '会话' }))
+  await settle()
+  const entries = [
+    ...talk.slice(0, 4),
+    plainEntry('30', '30', 'run.started', { run: 'run-1', entry: 'interactive' }),
+    ...liveEntries(31, said(4, 'model', '记下了', 9000)),
+  ]
+  ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page(entries, '32') })
+  await settle()
+  const blocks = screen.getAllByRole('region', { name: '通话转写' })
+  expect(blocks.map(lines)).toEqual([
+    [
+      ['user', '0:01', '你好'],
+      ['assistant', '0:09', '记下了'],
+    ],
+  ])
+})

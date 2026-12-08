@@ -5,6 +5,7 @@ import {
   type ForkPoint,
   type SessionFork,
 } from './fork.ts'
+import { FORK_SETTLED_WINDOW, forkPointAtEnd, forkRowOf, settledAt } from './fork-settled.ts'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type {
@@ -77,6 +78,10 @@ function memoryForkFacts(source: Held, key: string, point: ForkPoint): ForkFacts
   return {
     rows: rows === null ? null : String(rows.length),
     next: rows?.[prefix.length]?.message.role ?? null,
+    settled: settledAt(
+      prefix.slice(-FORK_SETTLED_WINDOW).map(row => forkRowOf(row.message)),
+      String(prefix.length),
+    ),
     current: point.epoch === `${key}/${source.modelView.epoch}`,
     running: source.snapshot.run.kind === 'active',
     floor: String(floor),
@@ -172,18 +177,36 @@ export const chained = <S extends Held>(store: S) => ({
 export function pointRead(
   store: Outcome<Held, SessionFailure>,
   key: Outcome<string, SessionFailure>,
-  asking: string,
+  asking: string | null,
 ): Outcome<ForkPointRead, SessionFailure> {
   if ('failure' in store) return fail(store.failure)
   if ('failure' in key) return fail(key.failure)
   const view = store.ok.modelView
-  const from = BigInt(store.ok.fork?.fork.point.position ?? '0')
-  const own = view.rows.find(row => BigInt(row.entry) > from && row.message.id === asking)
-  const found = own === undefined ? undefined : { seq: own.seq, role: own.message.role }
+  const epoch = `${key.ok}/${view.epoch}`
   const tail = String(tailOf(store.ok))
-  const point = forkPointBefore(`${key.ok}/${view.epoch}`, found, tail)
+  const point =
+    asking === null ? atEnd(epoch, view.rows, tail) : before(store.ok, epoch, asking, tail)
   return succeed(point === null ? { kind: 'none' } : { kind: 'point', point })
 }
+
+function before(store: Held, epoch: string, asking: string, tail: string): ForkPoint | null {
+  const from = BigInt(store.fork?.fork.point.position ?? '0')
+  const own = store.modelView.rows.find(
+    row => BigInt(row.entry) > from && row.message.id === asking,
+  )
+  const found = own === undefined ? undefined : { seq: own.seq, role: own.message.role }
+  return forkPointBefore(epoch, found, tail)
+}
+
+const atEnd = (epoch: string, rows: readonly ModelViewRow[], tail: string): ForkPoint | null =>
+  forkPointAtEnd(
+    epoch,
+    {
+      upper: String(rows.length),
+      rows: rows.slice(-FORK_SETTLED_WINDOW).map(row => forkRowOf(row.message)),
+    },
+    tail,
+  )
 
 type HistoryAsk = Readonly<{ inherited?: true; from: unknown; direction: string }>
 

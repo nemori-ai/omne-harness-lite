@@ -48,19 +48,4 @@ describe('the official examples of the loop definition category', () => {
     expect(dirs.length).toBeGreaterThanOrEqual(3)
     for (const dir of dirs) expect(decodeLoopDefinition(stored(dir)), dir).toMatchObject({ ok: {} })
   })
-
-  it('answers a call at the front: opens it, says into it, and listens to the call, the background and other agents (C216)', () => {
-    const { graph } = bodyOf(join(ROOT, 'live-front'))
-    const nodes = Object.values(
-      (graph as { nodes: Record<string, { kind: string; wait?: unknown }> }).nodes,
-    )
-    const kinds = new Set(nodes.map(node => node.kind))
-    for (const kind of ['live_open', 'live_say', 'agent', 'map', 'choice'])
-      expect(kinds).toContain(kind)
-    expect(nodes.map(node => node.wait).filter(Array.isArray)).toContainEqual([
-      'session.live-call',
-      'session.background-outcome',
-      'dispatch.message',
-    ])
-  })
 })

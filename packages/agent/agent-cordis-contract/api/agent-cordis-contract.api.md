@@ -40,6 +40,7 @@
 - `DecisionCardsService` · `cordis.d.ts`
 - `ExtensionImplementationsService` · `cordis.d.ts`
 - `LoopDefinitionsService` · `cordis.d.ts`
+- `LoopGraphsService` · `cordis.d.ts`
 - `LoopJournalService` · `cordis.d.ts`
 - `LoopSelectionService` · `cordis.d.ts`
 - `MessageHandoffService` · `cordis.d.ts`
@@ -68,6 +69,7 @@
 - `agentJournalEntriesKey` · `cordis.d.ts`
 - `agentJournalKey` · `cordis.d.ts`
 - `agentLoopDefinitionsKey` · `cordis.d.ts`
+- `agentLoopGraphsKey` · `cordis.d.ts`
 - `agentLoopJournalKey` · `cordis.d.ts`
 - `agentLoopSelectionKey` · `cordis.d.ts`
 - `agentLoopsPoint` · `cordis.d.ts`
@@ -100,7 +102,7 @@
 
 ```ts
 import { type Context, Service } from '@deepseek-ai/cordis';
-import { type ActionAdmission, type AgentAccessCheck, type AgentAdoptions, type AgentClock, type AgentDirectory, type AgentExecutionControl, type AgentExecutionRecovery, type AgentInstanceHost, type AgentInstanceId, type AgentJournal, type AgentJournalEntries, type AgentMaterials, type AgentReceivedCommits, type AgentReceivedRecords, type CurrentConditions, type RunCancels, type CompactionInputStore, type ContextCompaction, type DecisionCards, type ExtensionImplementations, type Failure, type MessageHandoff, type ModelReceptionTargets, type ToolReceptionTargets, type AgentLoopJournal, type LoopDefinitions, type LoopSelection, type ModelSelection, type NestedActionAdmission, type RegisteredReads, type Registration, type RequestPreparation, type Reply } from '@omne-harness/agent-contract';
+import { type ActionAdmission, type AgentAccessCheck, type AgentAdoptions, type AgentClock, type AgentDirectory, type AgentExecutionControl, type AgentExecutionRecovery, type AgentInstanceHost, type AgentInstanceId, type AgentJournal, type AgentJournalEntries, type AgentMaterials, type AgentReceivedCommits, type AgentReceivedRecords, type CurrentConditions, type RunCancels, type CompactionInputStore, type ContextCompaction, type DecisionCards, type ExtensionImplementations, type Failure, type MessageHandoff, type ModelReceptionTargets, type ToolReceptionTargets, type AgentLoopJournal, type LoopDefinitions, type LoopGraphs, type LoopSelection, type ModelSelection, type NestedActionAdmission, type RegisteredReads, type Registration, type RequestPreparation, type Reply } from '@omne-harness/agent-contract';
 import type { ContentBlock } from '@omne-harness/content-block';
 import { type TenantId } from '@omne-harness/legal-identity';
 import { type Outcome } from '@omne-harness/operation-result';
@@ -160,6 +162,12 @@ export declare abstract class LoopDefinitionsService<P> extends Service implemen
     abstract readonly facts: LoopDefinitions<P>['facts'];
 }
 export declare const agentLoopDefinitionsKey = "agentLoopDefinitions";
+export declare abstract class LoopGraphsService<P> extends Service implements LoopGraphs<P> {
+    static readonly provide = "agentLoopGraphs";
+    constructor(ctx: Context);
+    abstract readonly read: LoopGraphs<P>['read'];
+}
+export declare const agentLoopGraphsKey = "agentLoopGraphs";
 export declare abstract class ActionAdmissionService<P> extends Service implements ActionAdmission<P> {
     static readonly provide = "agentActionAdmission";
     constructor(ctx: Context);
@@ -214,6 +222,7 @@ export declare abstract class RequestPreparationService<P> extends Service imple
     abstract readonly prepare: RequestPreparation<P>['prepare'];
     abstract readonly assessCompaction: RequestPreparation<P>['assessCompaction'];
     abstract readonly resume: RequestPreparation<P>['resume'];
+    abstract readonly prepareOpening: RequestPreparation<P>['prepareOpening'];
 }
 export declare const agentRequestsKey = "agentRequests";
 export declare abstract class ContextCompactionService<P> extends Service implements ContextCompaction<P> {
@@ -371,6 +380,7 @@ declare module '@deepseek-ai/cordis' {
         agentModelSelection: ModelSelectionService<unknown>;
         agentLoopSelection: LoopSelectionService<unknown>;
         agentLoopDefinitions: LoopDefinitionsService<unknown>;
+        agentLoopGraphs: LoopGraphsService<unknown>;
         agentActionAdmission: ActionAdmissionService<unknown>;
         agentDecisionCards: DecisionCardsService<unknown>;
         agentMessageHandoff: MessageHandoffService<unknown>;

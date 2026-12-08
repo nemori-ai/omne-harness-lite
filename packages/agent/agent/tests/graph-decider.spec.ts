@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { differs } from '../src/engine/loop-request.ts'
 import {
@@ -19,7 +20,7 @@ const official = () => graphDecider(OFFICIAL_GRAPH, BUDGET, 'attended')
 
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'official', version: '1', attendance: 'attended' },
+  adoption: { name: 'official', version: '1', attendance: 'attended', closing: 'custody' },
 }
 const TOOK: LoopRecordEntry[] = [
   { kind: 'taken', call: 1, batch: 'batch-1' as InputBatchId },
@@ -86,6 +87,32 @@ describe('what an answer the record fed amounts to for the node that asked', () 
     ['live_end', { requested: true }, 'requested'],
     ['live_end', { settled: { kind: 'none' } }, 'settled'],
     ['live_end', { unavailable: 'not-open' }, 'unavailable'],
+    ...(
+      [
+        ['selected', 'selected'],
+        ['unchanged', 'selected'],
+        ['cleared', 'selected'],
+        ['refused', 'refused'],
+        ['unfit', 'refused'],
+        ['not-permitted', 'refused'],
+        ['unavailable', 'unavailable'],
+        ['unknown', 'unknown'],
+      ] as const
+    ).map(
+      ([outcome, end]) =>
+        [
+          'select_loop',
+          { ok: true, text: 'x', data: { outcome, loop: 'a', detail: null } },
+          end,
+        ] as const,
+    ),
+    ['select_loop', { ok: false, blocked: 'tool-requests', text: 'x' }, 'blocked'],
+    ['select_loop', { ok: false, text: 'executor', data: null }, 'unknown'],
+    [
+      'select_loop',
+      { ok: true, text: 'done Loops use loop=a changed=true', data: null },
+      'unknown',
+    ],
     ['tool', { backgrounded: { call: 'tcall_1' } }, 'backgrounded'],
     ['agent', { backgrounded: { call: 'tcall_2' } }, 'backgrounded'],
     ['model', { ok: true, text: 'hi', actions: [] }, 'reply'],
@@ -112,6 +139,11 @@ describe('what an answer the record fed amounts to for the node that asked', () 
     ['agent', { ok: false, text: 'x', data: null }, 'failed'],
     ['agent', { ok: false, withdrawn: true, text: 'x', data: null }, 'withdrawn'],
     ['agent', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
+    ['workflow', { ok: true, text: 'x', data: { report: 'done' } }, 'result'],
+    ['workflow', { ok: false, text: 'x', data: null }, 'failed'],
+    ['workflow', { ok: false, withdrawn: true, text: 'x', data: null }, 'withdrawn'],
+    ['workflow', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
+    ['workflow', { backgrounded: { call: 'tcall_3' } }, 'backgrounded'],
     ['code', { ok: true, text: 'x', data: { n: 42 } }, 'result'],
     ['code', { ok: false, text: 'x', data: null }, 'failed'],
     ['code', { ok: false, blocked: 'definition', text: 'x' }, 'blocked'],
@@ -178,6 +210,33 @@ describe('the request a call of the engine is to the driver', () => {
     [
       node(5, 'tool', { name: 'read' }),
       { kind: 'tool', tool: 'read', arguments: null, detach: false },
+    ],
+    // A workflow node is one call of the tool DynamicWorkflow: a run by name, with an intent as background calls need.
+    [
+      node(8, 'workflow', { name: 'triage', input: 'the eight items' }),
+      {
+        kind: 'tool',
+        tool: 'DynamicWorkflow',
+        detach: false,
+        arguments: {
+          command: 'run',
+          intent: 'run workflow triage',
+          params: { name: 'triage', input: 'the eight items' },
+        },
+      },
+    ],
+    [
+      node(8, 'workflow', { name: 'triage', input: 'the eight items', detach: true }),
+      {
+        kind: 'tool',
+        tool: 'DynamicWorkflow',
+        detach: true,
+        arguments: {
+          command: 'run',
+          intent: 'run workflow triage',
+          params: { name: 'triage', input: 'the eight items' },
+        },
+      },
     ],
     // An agent node is one call of the tool Agents: a delegated dispatch, with an intent as background calls need.
     [
@@ -332,6 +391,21 @@ describe('the request a call of the engine is to the driver', () => {
       ['code', {}, 'program is not the text of a program'],
       ['model', { model: '' }, 'model is not the name of a model'],
       [
+        'workflow',
+        { name: '', input: 'x' },
+        'name is not the name of a workflow definition, or input is not text',
+      ],
+      [
+        'workflow',
+        { name: 7, input: 'x' },
+        'name is not the name of a workflow definition, or input is not text',
+      ],
+      [
+        'workflow',
+        { name: 'triage', input: 7 },
+        'name is not the name of a workflow definition, or input is not text',
+      ],
+      [
         'agent',
         { agent: '', instruction: 'x' },
         'agent is not the name of an agent definition, or instruction is not text',
@@ -418,6 +492,54 @@ describe('where a drive stands on the calls its nodes do not wait for (C209)', (
     expect(decider.standing().graph).toMatchObject({ node: 'collect' })
     decider.wake(fed(3), answers)
     expect(decider.standing().detached).toEqual([])
+  })
+})
+
+describe('the standing an execution ends with (C311)', () => {
+  const take = new Map<number, LoopData>([[1, { inputs: [], progression: 'continue' }]])
+  const taken = (decider: GraphDecider) =>
+    decider
+      .standingAfter({ fed: [1], calls: [] }, take)
+      .exits.find(({ node, exit }) => node === 'take' && exit === 'taken')?.times
+
+  it('is that of the whole record: answers the decider was not yet woken to are counted, and none twice', () => {
+    expect(taken(official())).toBe(1)
+    const woken = official()
+    woken.wake({ fed: [1], calls: [] }, take)
+    expect(taken(woken)).toBe(1)
+  })
+
+  it('names the node of each call it asked, and no node of a call it has not asked yet', () => {
+    const decider = official()
+    expect(decider.nodeOf(1)).toBe('take')
+    expect(decider.nodeOf(2)).toBeNull()
+    decider.wake({ fed: [1], calls: [] }, take)
+    expect(decider.nodeOf(2)).toBe('model')
+  })
+
+  it('is folded from the whole record however far the decider lags behind it; the standing it lagged at is not it', () => {
+    const conversing = {
+      get: (call: number): LoopData =>
+        call % 2 === 1 ? { progression: 'continue' } : { ok: true, text: 'x', actions: [] },
+    }
+    const fedTo = (count: number) => ({
+      fed: Array.from({ length: count }, (_, at) => at + 1),
+      calls: [],
+    })
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 20 }), fc.nat(), (turns, lag) => {
+        const calls = turns * 2
+        const woken = lag % (calls + 1)
+        const lagging = official()
+        lagging.wake(fedTo(woken), conversing)
+        const stale = official().standingAfter(fedTo(woken), conversing)
+        const ended = lagging.standingAfter(fedTo(calls), conversing)
+        expect(ended.exits).toContainEqual({ node: 'take', exit: 'taken', times: turns })
+        expect(ended).toEqual(official().standingAfter(fedTo(calls), conversing))
+        if (woken < calls) expect(ended).not.toEqual(stale)
+      }),
+      { seed: 20261206, numRuns: 100 },
+    )
   })
 })
 

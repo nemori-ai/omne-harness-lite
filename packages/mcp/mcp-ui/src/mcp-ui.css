@@ -31,6 +31,12 @@
   font-weight: 500;
 }
 
+.mcp-endpoint-placed {
+  margin: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+}
+
 .mcp-endpoint-settings {
   margin: 0;
   padding: 0;

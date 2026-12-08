@@ -14,6 +14,7 @@ import {
   type ContextSourceRegistry,
   type ContextSources,
   type ContextTarget,
+  type OpeningRequest,
   type RegistrationRef,
   type SourceGeneration,
   type SourceSettlement,
@@ -60,6 +61,12 @@ function settlementOf(item: Generation<unknown>): SourceSettlement {
 function hasAccess<P>(access: Access<P> | null | undefined): access is Access<P> {
   return access !== null && access !== undefined && typeof access === 'object'
 }
+
+const ofCall = <P>(call: AssemblyCall<P>) => call?.access
+const opening =
+  <P>(request: OpeningRequest) =>
+  (operations: AssemblyOperations<P>, call: AssemblyCall<P>) =>
+    operations.open(call, request)
 
 export function createContextSourceRegistry<P>(
   options: ContextRegistryOptions<P>,
@@ -247,10 +254,10 @@ export function createContextSourceRegistry<P>(
       return { kind: 'registered', handle: handle(item) }
     },
     assembly(target: ContextTarget): AssemblyOperations<P> {
-      const ofCall = (call: AssemblyCall<P>) => call?.access
       return {
-        assemble: borrowed(target, ofCall, (o, call: AssemblyCall<P>) => o.assemble(call)),
-        resume: borrowed(target, ofCall, (o, call: AssemblyCall<P>) => o.resume(call)),
+        assemble: borrowed(target, ofCall<P>, (o, call: AssemblyCall<P>) => o.assemble(call)),
+        resume: borrowed(target, ofCall<P>, (o, call: AssemblyCall<P>) => o.resume(call)),
+        open: (call, request) => borrowed(target, ofCall<P>, opening<P>(request))(call),
       }
     },
     async close() {

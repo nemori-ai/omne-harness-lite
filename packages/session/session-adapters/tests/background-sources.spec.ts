@@ -13,6 +13,7 @@ import {
   createBackgroundDerivedInputs,
   createSessionCallControlPlugin,
   LIVE_CALL_SOURCE,
+  LIVE_TRACE_SOURCE,
 } from '@omne-harness/session-adapters/cordis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
@@ -51,6 +52,26 @@ describe('the two input sources of background calls', () => {
     })
     expect(admitSource(LIVE_CALL_SOURCE, SESSION, { wake: false })).toMatchObject({
       source: { wakes: false },
+    })
+  })
+
+  it('admit what a live call says as it goes as Session, never waking and taking no wake flag', () => {
+    expect(admitSource(LIVE_TRACE_SOURCE, SESSION, {})).toEqual({
+      kind: 'admitted',
+      source: {
+        name: 'session.live-trace',
+        label: 'Live call trace',
+        role: 'system_reminder',
+        wakes: false,
+        entry: 'trusted',
+        countsTowardCapacity: false,
+      },
+      parse: false,
+      screened: false,
+    })
+    expect(admitSource(LIVE_TRACE_SOURCE, SESSION, { wake: true })).toEqual({
+      kind: 'refused',
+      reason: 'wake-flag-not-allowed',
     })
   })
 
@@ -102,11 +123,20 @@ describe('the call control plugin registers the sources and provides their admis
     await root.plugin(sessionInputSourcesPlugin, { scopeOf: () => ['tenant', 't'] })
     const fiber = await root.plugin(control())
     const sources = root.get(sessionInputSourcesKey)!
-    const derived = [BACKGROUND_OUTCOME_SOURCE, BACKGROUND_STOP_SOURCE, LIVE_CALL_SOURCE]
+    const derived = [
+      BACKGROUND_OUTCOME_SOURCE,
+      BACKGROUND_STOP_SOURCE,
+      LIVE_CALL_SOURCE,
+      LIVE_TRACE_SOURCE,
+    ]
     for (const declared of derived)
       expect(sources.official(declared.name)).toEqual({ kind: 'registered', declaration: declared })
     expect(root.get(sessionDerivedInputsKey)?.admission('live-call')).toEqual({
       declaration: LIVE_CALL_SOURCE,
+      subject: SESSION,
+    })
+    expect(root.get(sessionDerivedInputsKey)?.admission('live-trace')).toEqual({
+      declaration: LIVE_TRACE_SOURCE,
       subject: SESSION,
     })
     expect(root.get(sessionDerivedInputsKey)?.admission('background-stop')).toEqual({
@@ -117,6 +147,7 @@ describe('the call control plugin registers the sources and provides their admis
     expect(sources.official(BACKGROUND_OUTCOME_SOURCE.name)).toEqual({ kind: 'absent' })
     expect(sources.official(BACKGROUND_STOP_SOURCE.name)).toEqual({ kind: 'absent' })
     expect(sources.official(LIVE_CALL_SOURCE.name)).toEqual({ kind: 'absent' })
+    expect(sources.official(LIVE_TRACE_SOURCE.name)).toEqual({ kind: 'absent' })
     expect(root.get(sessionDerivedInputsKey)).toBeUndefined()
   })
 

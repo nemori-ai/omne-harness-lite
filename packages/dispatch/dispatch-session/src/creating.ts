@@ -1,7 +1,9 @@
 import type { CreateAnswer, DispatchSessions, SessionToCreate } from '@omne-harness/dispatch'
 import type { DispatchId, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
+import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId as LegalTenant } from '@omne-harness/legal-identity'
 import {
+  loopGraphDigest,
   parseForkPoint,
   workspaceSelection,
   type InputId,
@@ -30,6 +32,21 @@ const BASIS = (dispatch: string) => ({
   digest: `sha256:${dispatch.replace(/^dsp_/u, '')}`,
 })
 
+/** What a dispatch hands its session of the loop: the loop it named with its judgment, or a workflow's graph by its digest, judged by the dispatch and withdrawn from when the session closes. */
+function loopOf(dispatch: SessionToCreate['dispatch']) {
+  const { loop } = dispatch
+  if (loop === null) return { standing: {}, handed: {} }
+  if ('name' in loop) return { standing: { initialLoop: loop }, handed: {} }
+  const initialLoop = {
+    digest: loopGraphDigest(loop.graph as JsonValue),
+    basis: BASIS(dispatch.id),
+  }
+  return {
+    standing: { initialLoop, closing: 'withdraw' as const, once: true as const },
+    handed: { loopGraph: loop.graph as JsonValue },
+  }
+}
+
 const detailOf = (failure: SessionFailure): string =>
   failure.kind === 'invalid' ? `invalid: ${failure.field}: ${failure.reason}` : failure.kind
 
@@ -56,14 +73,15 @@ export function createCreating(
     const initial = reminderInput('instruction', input, instructionText(dispatch))
     const basis = BASIS(dispatch.id)
     const { agent } = dispatch
-    const started = dispatch.loop === null ? {} : { initialLoop: dispatch.loop }
+    const loop = loopOf(dispatch)
+    const chosen = dispatch.model === null ? {} : { initialModelSelection: dispatch.model }
     if (dispatch.mode === 'handoff') {
       const relation = { kind: 'handoff', origin: parent, basis } as const
       return {
         agent,
         workspace,
         modes: null,
-        standing: { relation, attendance: 'attended', initial, ...started },
+        standing: { relation, attendance: 'attended', initial, ...loop.standing, ...chosen },
       }
     }
     const now = await modesOf(calls, tenant, dispatch.dispatcher)
@@ -73,7 +91,15 @@ export function createCreating(
       agent,
       workspace,
       modes: { ...now.value, permission: permission as typeof now.value.permission },
-      standing: { relation, attendance: 'unattended', initial, ...fork, ...started },
+      standing: {
+        relation,
+        attendance: 'unattended',
+        initial,
+        ...fork,
+        ...loop.standing,
+        ...chosen,
+      },
+      ...loop.handed,
     }
   }
 

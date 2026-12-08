@@ -266,6 +266,7 @@ describe('intake terms are computed where the command is committed', () => {
     expect(prepareEntriesTerms(derived)).toEqual({
       'background-outcome': outcome,
       'live-call': outcome,
+      'live-trace': outcome,
     })
     expect(prepareEntriesTerms(null)).toEqual({})
   })

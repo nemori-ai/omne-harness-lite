@@ -306,6 +306,7 @@ describe('agent-context row: the sixth group over the release Catalog', () => {
       interaction: {
         attendance: 'attended',
         child: false,
+        deepest: false,
         humanInteraction: false,
         source: evidence,
         translation: binding('translation'),

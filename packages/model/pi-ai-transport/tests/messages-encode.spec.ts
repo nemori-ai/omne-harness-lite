@@ -1,3 +1,4 @@
+import type { ContentBlock } from '@omne-harness/content-block'
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
 import type { LlmModelRequest } from '@omne-harness/model-contract'
 import { describe, expect, it } from 'vitest'
@@ -14,7 +15,6 @@ import {
   fixedRequest,
   imageBlock,
   message,
-  PICTURE,
   PICTURE_BYTES,
   pictureBlock,
   pictureRead,
@@ -159,7 +159,7 @@ describe('encode: the body', () => {
 
   it('marks the last part of the last message for the cache with the record ttl', () => {
     const record = messagesRecord({
-      wire: { ...messagesRecord().wire, cache: { kind: 'last-message', ttl: '1h' } },
+      wire: { ...messagesRecord().wire, cache: { kind: 'explicit', ttl: '1h' } },
     })
     const messages = body(encode(record)).messages as { content: unknown[] }[]
     expect(messages.at(-1)?.content.at(-1)).toEqual({
@@ -167,6 +167,114 @@ describe('encode: the body', () => {
       text: 'hello',
       cache_control: { type: 'ephemeral', ttl: '1h' },
     })
+  })
+})
+
+describe('encode: the parts marked for the cache', () => {
+  const record = messagesRecord({
+    wire: { ...messagesRecord().wire, cache: { kind: 'explicit', ttl: '1h' } },
+  })
+  /** Where the marks of a request lie: the turn and the part of each, in order. */
+  function marksOf(messages: readonly unknown[]): readonly (readonly [number, number])[] {
+    const turns = body(encode(record, { messages })).messages as { content: object[] }[]
+    return turns.flatMap((turn, at) =>
+      turn.content.flatMap((part, index) =>
+        'cache_control' in part ? [[at, index] as const] : [],
+      ),
+    )
+  }
+  const texts = (id: string, count: number) =>
+    Array.from({ length: count }, (_, index) => textBlock(`${id}-${index}`, `${id} ${index}`))
+  const asked = message('u1', 'user', texts('first', 2))
+  const answered = message('a1', 'assistant', [textBlock('r1', 'an answer')])
+
+  it('is the end alone while the turns after the request before it add few parts', () => {
+    expect(marksOf([asked])).toEqual([[0, 1]])
+    expect(marksOf([asked, answered, message('u2', 'user', texts('next', 14))])).toEqual([[2, 13]])
+  })
+
+  it('is the end of the request before it too once those turns add more parts than a mark reaches', () => {
+    // Fifteen parts are reached; the answer and fifteen parts after it are sixteen.
+    expect(marksOf([asked, answered, message('u2', 'user', texts('next', 15))])).toEqual([
+      [0, 1],
+      [2, 14],
+    ])
+  })
+
+  it('counts the parts of every turn after the request before it, however they are split', () => {
+    const more = [
+      message('u2', 'user', texts('second', 8)),
+      message('u3', 'user', texts('third', 8)),
+    ]
+    expect(marksOf([asked, answered, ...more])).toEqual([
+      [0, 1],
+      [3, 7],
+    ])
+  })
+
+  it('takes the request before the last answer, not an older one', () => {
+    const history = [
+      asked,
+      answered,
+      message('u2', 'user', texts('second', 3)),
+      message('a2', 'assistant', [textBlock('r2', 'another answer')]),
+      message('u3', 'user', texts('third', 20)),
+    ]
+    expect(marksOf(history)).toEqual([
+      [2, 2],
+      [4, 19],
+    ])
+  })
+
+  it('takes the request before an answer of several turns, not a turn of the answer', () => {
+    const history = [
+      asked,
+      answered,
+      message('a2', 'assistant', [textBlock('r2', 'more of the answer')]),
+      message('u2', 'user', texts('next', 20)),
+    ]
+    expect(marksOf(history).at(-1)).toEqual([history.length - 1, 19])
+    expect(marksOf(history)[0]).toEqual([0, 1])
+  })
+
+  describe('the end of the definition', () => {
+    const MARK = { type: 'ephemeral', ttl: '1h' }
+    const marksIn = (value: unknown): number =>
+      JSON.stringify(value).split('"cache_control"').length - 1
+
+    it('is marked on the last block of the system, so another conversation reads the tools and the system', () => {
+      const system = [textBlock('s1', 'who you are'), textBlock('s2', 'how you work')]
+      const sent = body(encode(record, { system, messages: [asked], tools: [tool('get_weather')] }))
+      expect(sent.system).toEqual([
+        { type: 'text', text: 'who you are' },
+        { type: 'text', text: 'how you work', cache_control: MARK },
+      ])
+      expect(marksIn(sent.tools)).toBe(0)
+    })
+
+    it('is not marked when the request has no system', () => {
+      const sent = body(
+        encode(record, { system: [], messages: [asked], tools: [tool('get_weather')] }),
+      )
+      expect(Object.hasOwn(sent, 'system')).toBe(false)
+      expect(marksIn(sent)).toBe(1)
+    })
+
+    it('leaves a request with three marks at most: the definition, the request before, this request', () => {
+      const system = [textBlock('s1', 'who you are')]
+      const messages = [asked, answered, message('u2', 'user', texts('next', 40))]
+      expect(marksIn(body(encode(record, { system, messages })))).toBe(3)
+    })
+
+    it('is not marked for a record whose upstream does not cache by marks', () => {
+      const plain = messagesRecord({ wire: { ...messagesRecord().wire, cache: { kind: 'none' } } })
+      const system = [textBlock('s1', 'who you are')]
+      expect(marksIn(body(encode(plain, { system, messages: [asked] })))).toBe(0)
+    })
+  })
+
+  it('is the end alone when no request came before, however many parts the first turn has', () => {
+    expect(marksOf([message('u1', 'user', texts('first', 30))])).toEqual([[0, 29]])
   })
 })
 
@@ -445,7 +553,7 @@ describe('encode: an image by reference', () => {
       media: [],
       declaration: request.declarations[0],
       resent: [],
-      omitted: [PICTURE],
+      omitted: new Set(request.messages.flatMap(each => each.blocks as readonly ContentBlock[])),
     })
     expect(messagesOf(outcome)).toEqual([
       { role: 'user', content: [{ type: 'text', text: MEDIA_OMITTED_TEXT }] },

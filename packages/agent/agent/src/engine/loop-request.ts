@@ -109,19 +109,31 @@ const ASKING = new Map<string, Asking>(
       typeof program === 'string' && program !== ''
         ? { kind: 'tool', tool: 'Code', arguments: executing(program, input), detach: false }
         : 'program is not the text of a program',
-    agent: ({ agent, instruction, detach, ...more }) =>
-      typeof agent === 'string' && agent !== '' && typeof instruction === 'string'
+    agent: ({ detach, ...fields }) => {
+      const params = dispatchParams(fields)
+      return typeof params === 'string'
+        ? params
+        : { kind: 'tool', tool: 'Agents', arguments: dispatching(params), detach: detach === true }
+    },
+    select_loop: ({ loop }) =>
+      loop === null || isName(loop)
+        ? { kind: 'tool', tool: 'Loops', arguments: selecting(loop), detach: false }
+        : 'loop is not the name of a loop, or null',
+    workflow: ({ name, input, detach }) =>
+      typeof name === 'string' && name !== '' && typeof input === 'string'
         ? {
             kind: 'tool',
-            tool: 'Agents',
-            arguments: delegating(agent, instruction, more),
+            tool: 'DynamicWorkflow',
+            arguments: running(name, input),
             detach: detach === true,
           }
-        : 'agent is not the name of an agent definition, or instruction is not text',
+        : 'name is not the name of a workflow definition, or input is not text',
     live_open: fields =>
-      typeof fields['instructions'] === 'string'
-        ? named('live', fields)
-        : 'instructions is not text',
+      typeof fields['instructions'] !== 'string'
+        ? 'instructions is not text'
+        : fields['model'] === undefined
+          ? { kind: 'named', command: 'live', fields }
+          : named('live', fields),
     live_say: ({ call, use, about = null, content }) =>
       !isCall(call)
         ? NOT_A_CALL
@@ -162,10 +174,34 @@ const named = (command: NamedCommand, fields: LoopFields): LoopRequest | string 
 export const routeRequest = (route: string | null): LoopData =>
   route === null ? null : { model: route }
 
-const delegating = (agent: string, instruction: string, more: LoopFields): LoopData => ({
-  command: 'dispatch',
-  intent: `delegate to ${agent}`,
-  params: { mode: 'delegate', agent, instruction, ...more },
+const isName = (value: LoopData | undefined): value is string =>
+  typeof value === 'string' && value !== ''
+
+function dispatchParams({ mode = 'delegate', ...fields }: LoopFields): LoopFields | string {
+  const { agent, instruction, model, effort } = fields
+  if (!(agent === undefined ? mode === 'spawn' : isName(agent)) || typeof instruction !== 'string')
+    return 'agent is not the name of an agent definition, or instruction is not text'
+  if (model !== undefined && !isName(model)) return 'model is not the name of a model'
+  if (effort !== undefined && !isName(effort)) return 'effort is not text'
+  return { mode, ...fields }
+}
+
+const dispatching = (params: LoopFields): LoopData => {
+  const { mode, agent } = params
+  const intent =
+    mode === 'spawn'
+      ? `spawn ${typeof agent === 'string' ? agent : 'an agent'}`
+      : `delegate to ${String(agent)}`
+  return { command: 'dispatch', intent, params }
+}
+
+const selecting = (loop: string | null): LoopData =>
+  loop === null ? { command: 'clear', params: {} } : { command: 'use', params: { name: loop } }
+
+const running = (name: string, input: string): LoopData => ({
+  command: 'run',
+  intent: `run workflow ${name}`,
+  params: { name, input },
 })
 
 const executing = (code: string, input: LoopData | undefined): LoopData =>
@@ -232,7 +268,15 @@ const AGAINST: { readonly [K in LoopRequest['kind']]: Against<K> } = {
     const call = held(recorded)
     if (call?.target.kind !== 'model' || call.target.named !== request.command)
       return `the record has ${describe(recorded)}, not a ${request.command} of a named model`
-    return canonical(call.request) === canonical(request.fields)
+    const written =
+      request.command === 'live' && isRecord(call.request ?? null)
+        ? Object.fromEntries(
+            Object.entries(call.request as Record<string, LoopData>).filter(
+              ([k]) => k !== 'opening',
+            ),
+          )
+        : call.request
+    return canonical(written) === canonical(request.fields)
       ? null
       : `the record asked a ${request.command} with other fields`
   },

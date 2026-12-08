@@ -1,4 +1,4 @@
-import { judgeMessage } from '@omne-harness/message'
+import { judgeMessage, type Message } from '@omne-harness/message'
 import type {
   ForkPoint,
   ModelViewRow,
@@ -43,6 +43,60 @@ export const seededId = (session: string, position: bigint): string =>
   `msg_seed_${session}_${position}`
 
 export function seedRows(a: App, session: string, count: number, role = 'user'): void {
+  const texts = Array.from(
+    { length: count },
+    (_, at) => (position: bigint) =>
+      messageText(role, `row ${at + 1} of ${session}`, seededId(session, position)),
+  )
+  seedTexts(a, session, role, texts)
+}
+
+const VISIBLE = { toHuman: true, toModel: true }
+const judged = (value: unknown): Message => {
+  const out = judgeMessage(value)
+  if (!('ok' in out)) throw new Error(`the message fixture is invalid: ${JSON.stringify(out)}`)
+  return out.ok
+}
+
+/** An assistant message that makes these calls. */
+export const calling = (...calls: readonly string[]): Message =>
+  judged({
+    id: 'msg_abcdefghijklmnopqrstuv',
+    role: 'assistant',
+    blocks: calls.map(callId => ({
+      kind: 'tool_call',
+      id: `${callId}/call`,
+      visibility: VISIBLE,
+      callId,
+      name: 'Ask',
+      arguments: { kind: 'object', entries: [] },
+    })),
+  })
+
+/** The result of one call. */
+export const answer = (callId: string): Message =>
+  judged({
+    id: 'msg_abcdefghijklmnopqrstuv',
+    role: 'tool',
+    blocks: [
+      { kind: 'tool_result', id: `${callId}/result`, visibility: VISIBLE, callId },
+      { kind: 'text', id: `${callId}/text`, visibility: VISIBLE, text: 'done' },
+    ],
+  })
+
+/** Gives a session one more row of its current view for each message, each with an entry of its own. */
+export function seedMessages(a: App, session: string, ...messages: readonly Message[]): void {
+  for (const message of messages)
+    seedTexts(a, session, message.role, [() => JSON.stringify(message)])
+}
+
+function seedTexts(
+  a: App,
+  session: string,
+  role: string,
+  texts: readonly ((position: bigint) => string)[],
+): void {
+  const count = texts.length
   const from = tailOf(a, session)
   const last = a.provider.select(
     DOMAIN,
@@ -67,7 +121,7 @@ export function seedRows(a: App, session: string, count: number, role = 'user'):
         String(position),
         40n,
         `digest-${session}-${position}`,
-        messageText(role, `row ${index} of ${session}`, seededId(session, position)),
+        texts[index - 1]!(position),
       ],
     )
   }

@@ -28,9 +28,11 @@ import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   standingOf,
+  closingOf,
   type Adoption,
   type AgentDrivePort,
   type Attendance,
+  type ClosingDisposition,
   type Control,
   type DriveFailure,
   type DriveReceipt,
@@ -75,7 +77,7 @@ type Kept = Readonly<{
 }>
 type Placed = Readonly<{ instance: AgentInstanceId; runtime: AgentRuntime<unknown> }>
 type Slot = Readonly<{ scope: DurableEvidence; definition: Adoption }>
-type Located = Readonly<{ slot: Slot; attendance: Attendance }>
+type Located = Readonly<{ slot: Slot; attendance: Attendance; closing: ClosingDisposition }>
 
 const LOGGER = 'session-adapters/agent-drive'
 
@@ -250,7 +252,7 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
       const { mutation, tenant } = prepared.ok
       const located = await this.slotOf(input, mutation.principal, tenant)
       if ('failure' in located) return located
-      const { slot, attendance } = located.ok
+      const { slot, attendance, closing } = located.ok
       const accepted: AcceptedInput[] = []
       for (const one of input.initial) {
         const initial = await this.accepted(input, mutation.principal, one, input.source)
@@ -260,7 +262,13 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
       const [first, ...rest] = accepted
       if (first === undefined) return this.defect('invoke', 'an invoke without an initial input')
       const started = await this.onSlot('invoke', mutation, slot, runtime =>
-        runtime.invoke({ ...mutation, initial: [first, ...rest], grant: input.grant, attendance }),
+        runtime.invoke({
+          ...mutation,
+          initial: [first, ...rest],
+          grant: input.grant,
+          attendance,
+          closing,
+        }),
       )
       if ('failure' in started) return started
       this.keep(tenant, input, started.ok)
@@ -563,12 +571,14 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
       return this.defect('slot', 'the slot reference names another session')
     if (!sameAdoption(decoded.ok.adoption, run.adoption))
       return this.defect('slot', 'the slot reference names another adoption than the active Run')
+    const { attendance } = standingOf(work.ok)
     return succeed({
       slot: {
         scope: sessionScopeEvidence(tenant, target.session),
         definition: decoded.ok.adoption,
       },
-      attendance: standingOf(work.ok).attendance,
+      attendance,
+      closing: closingOf(work.ok),
     })
   }
 

@@ -2277,6 +2277,27 @@
         },
         "cost": "0.001044"
       }
+    },
+    "body-19mb": {
+      "requireParameters": true,
+      "requestSha256": "b2400e4029ad7dc8655bffcffc0e7577b9bc408c35f708c5c9f17f650cbcdab8",
+      "responseSha256": "52d10c0417d34f32eb7cf5c4798998ce918b673e7a706f2d0ba50ba135a07465",
+      "status": 200,
+      "requestId": "gen-1796644016-Xmh3vqeo27EV7kBeCHMQ",
+      "provider": "Google AI Studio",
+      "requestBytes": 19669856,
+      "usage": {
+        "prompt_tokens": 4302,
+        "cost": 0.018148
+      }
+    },
+    "body-24mb": {
+      "requireParameters": true,
+      "requestSha256": "b2ca9faf76ed92c515fa93a11b1511a2f36c1738f9d58e54dd8af28792c673d4",
+      "responseSha256": "06266ef7ee64fbb81f81d589dda3c10cfffc87384792ec71904a18ef39dcc2de",
+      "status": 413,
+      "requestBytes": 24587250,
+      "error": "Request body exceeds the provider maximum size: 24588992 bytes exceeds the 20000000 byte limit for Google AI Studio"
     }
   }
 }

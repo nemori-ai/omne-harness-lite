@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto'
 import type {
   CallContext,
   DispatchId,
+  GraphFact,
   Instant,
+  ModelSelection,
   SessionRef,
   TenantId,
   WaitAnswer,
@@ -16,6 +18,10 @@ import type {
   ContextMoment,
   DispatchAuthority,
   LoopFitAnswer,
+  ModelAsked,
+  ModelChoices,
+  ModelFitAnswer,
+  WorkflowHeld,
 } from '../ports.ts'
 import type {
   CancelAnswer,
@@ -76,8 +82,9 @@ export type FakeSessions = DispatchSessions &
     counts(): Readonly<{ sends: number; looks: number }>
     /** Where the starting input of a created session is. */
     fate(session: SessionRef, fate: InputFate): void
-    cancelAnswers(answer: CancelAnswer): void
-    readable(on: boolean, only?: 'rows' | 'looks'): void
+    cancelAnswers(answer: CancelAnswer['kind']): void
+    readable(on: boolean, only?: 'rows' | 'looks' | 'models'): void
+    choose(tenant: TenantId, session: SessionRef, selection: ModelSelection | null): void
   }>
 
 const key = (tenant: TenantId, session: SessionRef) => JSON.stringify([tenant, session])
@@ -92,14 +99,15 @@ export function fakeSessions(): FakeSessions {
   let nextCreate: 'failed' | 'unknown' | 'unknown-created' | null = null
   let nextSend: 'unknown' | 'unknown-sent' | 'refused' | null = null
   const counted = { sends: 0, looks: 0 }
-  let cancelAnswer: CancelAnswer = 'stopped'
-  const off = new Set<'rows' | 'looks' | 'fates'>()
-  const read = <T>(what: 'rows' | 'looks' | 'fates', value: T) =>
+  let cancelAnswer: CancelAnswer = { kind: 'stopped', nodes: { done: [], stopped: [] } }
+  const models = new Map<string, ModelSelection | null>()
+  const off = new Set<'rows' | 'looks' | 'fates' | 'models'>()
+  const read = <T>(what: 'rows' | 'looks' | 'fates' | 'models', value: T) =>
     off.has(what) ? ({ kind: 'unavailable' } as const) : ({ kind: 'read', value } as const)
 
   function seat(tenant: TenantId, row: Partial<SessionRow> & Pick<SessionRow, 'session'>): void {
     rows.set(key(tenant, row.session), {
-      deepest: false,
+      room: 3,
       archived: false,
       agent: 'coding',
       permission: 'auto_permission',
@@ -133,7 +141,10 @@ export function fakeSessions(): FakeSessions {
     sendNext: answer => void (nextSend = answer),
     counts: () => ({ ...counted }),
     fate: (session, fate) => void fates.set(session, fate),
-    cancelAnswers: answer => void (cancelAnswer = answer),
+    cancelAnswers: kind =>
+      void (cancelAnswer =
+        kind === 'stopped' ? { kind, nodes: { done: [], stopped: [] } } : { kind }),
+    choose: (tenant, session, selection) => void models.set(key(tenant, session), selection),
     readable(on, only) {
       for (const what of only === undefined ? (['rows', 'looks', 'fates'] as const) : [only])
         if (on) off.delete(what)
@@ -144,6 +155,7 @@ export function fakeSessions(): FakeSessions {
         .update(JSON.stringify([tenant, dispatch]))
         .digest('hex') as SessionRef,
     row: async (tenant, session) => read('rows', rows.get(key(tenant, session)) ?? null),
+    modelOf: async (tenant, session) => read('models', models.get(key(tenant, session)) ?? null),
     async create(tenant, creation): Promise<CreateAnswer> {
       const answer = nextCreate
       nextCreate = null
@@ -229,14 +241,35 @@ export function fakeDefinitions(
     readable(on: boolean): void
     loop(next: LoopFitAnswer | 'unreadable'): void
     fitAsked: readonly unknown[]
+    graph(next: GraphFact | 'unreadable'): void
+    graphAsked: readonly unknown[]
+    workflow(name: string, next: WorkflowHeld | 'unreadable'): void
+    workflowAsked: readonly unknown[]
   }> {
   let canRead = true
   let fit: LoopFitAnswer | 'unreadable' = { kind: 'fits', basis: FAKE_LOOP_BASIS }
+  let graphFit: GraphFact | 'unreadable' = { kind: 'fits', layers: 1 }
   const fitAsked: unknown[] = []
+  const graphAsked: unknown[] = []
+  const workflows = new Map<string, WorkflowHeld | 'unreadable'>()
+  const workflowAsked: unknown[] = []
   return {
+    workflow: (name, next) => void workflows.set(name, next),
+    workflowAsked,
+    workflowOf: async (tenant, name) => {
+      workflowAsked.push([tenant, name])
+      const held = workflows.get(name) ?? null
+      return held === 'unreadable' ? { kind: 'unavailable' } : { kind: 'read', value: held }
+    },
     readable: on => void (canRead = on),
     loop: next => void (fit = next),
     fitAsked,
+    graph: next => void (graphFit = next),
+    graphAsked,
+    graphFit: async (tenant, asked, dispatcher) => {
+      graphAsked.push([tenant, asked, dispatcher])
+      return graphFit === 'unreadable' ? { kind: 'unavailable' } : { kind: 'read', value: graphFit }
+    },
     loopFit: async (tenant, asked, dispatcher) => {
       fitAsked.push([tenant, asked, dispatcher])
       return fit === 'unreadable' ? { kind: 'unavailable' } : { kind: 'read', value: fit }
@@ -258,6 +291,32 @@ export function fakeCopies(): ContextCopies &
     moment: async (tenant, dispatcher, asking) => {
       asked.push([tenant, dispatcher, asking])
       return next === 'unreadable' ? { kind: 'unavailable' } : { kind: 'read', value: next }
+    },
+  }
+}
+
+export const FAKE_MODEL_BASIS = Object.freeze({
+  owner: 'fake-models',
+  record: 'model',
+  revision: '1',
+  digest: 'sha256:model',
+})
+
+export function fakeModels(defaultRoute = 'default-model'): ModelChoices &
+  Readonly<{
+    asked: readonly Readonly<{ ctx: CallContext; asked: ModelAsked }>[]
+    answer(next: ModelFitAnswer | 'unreadable' | null): void
+  }> {
+  const asked: { ctx: CallContext; asked: ModelAsked }[] = []
+  let next: ModelFitAnswer | 'unreadable' | null = null
+  return {
+    asked,
+    answer: given => void (next = given),
+    async check(ctx, question) {
+      asked.push({ ctx, asked: question })
+      if (next === 'unreadable') return { kind: 'unavailable' }
+      const name = question.route ?? defaultRoute
+      return { kind: 'read', value: next ?? { kind: 'fits', name, basis: FAKE_MODEL_BASIS } }
     },
   }
 }

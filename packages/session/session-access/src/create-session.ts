@@ -44,20 +44,34 @@ export type CreateSessionPorts = Readonly<{
 
 const INVALID = Object.freeze({ outcome: 'invalid' as const, body: Object.freeze({}) })
 
-// The model a session starts with: the one asked for, judged by Model before anything is
-// committed, or the one the deployment maps the definition to.
+type ModelRefusal = 'unsupported-effort' | 'effort-without-model'
+const modelInvalid = (reason: ModelRefusal) =>
+  ({ outcome: 'invalid', body: { model: { reason } } }) as const
+
+// The model a session starts with: the one asked for, with its effort, judged by Model before
+// anything is committed as select-model judges it, or the one the deployment maps the definition to.
 async function initialSelection(
   ports: CreateSessionPorts,
-  asked: Readonly<{ principal: Principal; tenant: TenantId; route: string | undefined }>,
+  asked: Readonly<{ principal: Principal; tenant: TenantId }>,
+  body: Pick<Body<'create-session'>, 'model' | 'reasoningEffort'>,
   mapped: SavedModelSelection | undefined,
-): Promise<SavedModelSelection | typeof INVALID | typeof UNAVAILABLE> {
-  const { principal, tenant, route } = asked
-  if (route === undefined) return mapped ?? UNAVAILABLE
+): Promise<
+  SavedModelSelection | typeof INVALID | ReturnType<typeof modelInvalid> | typeof UNAVAILABLE
+> {
+  const { model: route, reasoningEffort } = body
+  if (route === undefined)
+    return reasoningEffort === undefined
+      ? (mapped ?? UNAVAILABLE)
+      : modelInvalid('effort-without-model')
   const targets = ports.targets()
   if (targets === undefined) return UNAVAILABLE
-  const target = await readCall(() => targets.check({ principal, tenant, route }))
+  const target = await readCall(() => targets.check({ ...asked, route }))
   if (target === 'basis-unavailable' || target.kind === 'unavailable') return UNAVAILABLE
-  return target.kind === 'refused' ? INVALID : { name: route, basis: target.basis }
+  if (target.kind === 'refused') return INVALID
+  if (reasoningEffort === undefined) return { name: route, basis: target.basis }
+  return target.reasoningEfforts?.includes(reasoningEffort)
+    ? { name: route, reasoningEffort, basis: target.basis }
+    : modelInvalid('unsupported-effort')
 }
 
 type Started = Pick<SessionCreation, 'initialLoop'>
@@ -108,8 +122,12 @@ async function startingWith(
   resolved: ResolvedDefinition,
   body: Body<'create-session'>,
 ) {
-  const asked = { ...caller, route: body.model }
-  const initialModelSelection = await initialSelection(ports, asked, resolved.initialModelSelection)
+  const initialModelSelection = await initialSelection(
+    ports,
+    caller,
+    body,
+    resolved.initialModelSelection,
+  )
   if ('outcome' in initialModelSelection) return initialModelSelection
   const started = await initialLoop(ports, { ...caller, definition: resolved.candidate }, body.loop)
   if ('outcome' in started) return started

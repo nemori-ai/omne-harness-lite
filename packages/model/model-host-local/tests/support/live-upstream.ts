@@ -8,7 +8,7 @@ import type {
   ModelOperationId,
   ModelRuntime,
 } from '@omne-harness/model-contract'
-import type { ConformanceLive } from '@omne-harness/model-contract/conformance'
+import type { ConformanceLive, LiveHandshakeDouble } from '@omne-harness/model-contract/conformance'
 import type {
   LiveFact,
   LiveSession,
@@ -18,7 +18,9 @@ import type {
 /** The one upstream session of a live call: the facts the test plays into it. */
 export type LiveUpstream = Readonly<{
   opens(): number
-  open(): LiveSession
+  /** The history the session was started with; null while it was not. */
+  told(): LiveModelRequest['history'] | null
+  open(history: LiveModelRequest['history']): LiveSession
   play(fact: LiveFact): void
   /** Whether the body has read every fact played so far and waits for the next. */
   drained(): boolean
@@ -28,6 +30,7 @@ function liveUpstream(): LiveUpstream {
   const queue: (LiveFact | 'end')[] = []
   let wake = Promise.withResolvers<void>()
   let opens = 0
+  let told: LiveModelRequest['history'] | null = null
   let waiting = false
   const play = (fact: LiveFact | 'end') => {
     queue.push(fact)
@@ -36,10 +39,12 @@ function liveUpstream(): LiveUpstream {
   }
   return {
     opens: () => opens,
+    told: () => told,
     play,
     drained: () => queue.length === 0 && waiting,
-    open() {
+    open(history) {
       opens += 1
+      told = history
       return {
         facts: {
           [Symbol.asyncIterator]: () => ({
@@ -87,11 +92,18 @@ export function liveResource(
 ): SendResource {
   return {
     transport: {
-      async prepare() {
+      async prepare(request, _supplier, { device }) {
+        const history = request.kind === 'live' ? request.history : []
+        // A direct session is made and the device answered, as the transport does.
+        const open = () => {
+          const session = upstream.open(history)
+          void device?.answer(`answer to ${device.offer}`)
+          return session
+        }
         return {
           ok: {
             async materialize() {
-              return { ok: { receipt, open: () => upstream.open(), close: async () => {} } }
+              return { ok: { receipt, open, close: async () => {} } }
             },
             close: async () => {},
           },
@@ -144,28 +156,51 @@ export function liveSubjectPart(
     callOf(label: string): ModelCallId
     operationOf(label: string): ModelOperationId
     until(check: () => boolean | Promise<boolean>, label: string): Promise<void>
+    handshake: LiveHandshakeDouble
   }>,
 ): ConformanceLive<unknown> {
   let current = input.process
   const { tenant } = input
+  const admitted = async (label: string, request: LiveModelRequest) => {
+    const call = input.callOf(`live-${label}`)
+    const answer = await input.runtime.calls.admit({
+      principal: input.principal,
+      tenant,
+      call,
+      operation: input.operationOf(`admit-live-${label}`),
+      request,
+      consumer: input.consumer,
+    })
+    if ('failure' in answer)
+      throw new Error(`live admission refused: ${JSON.stringify(answer.failure)}`)
+    return call
+  }
   return {
+    direct: {
+      handshake: input.handshake,
+      async admit(label, handshake) {
+        const call = await admitted(label, {
+          ...input.request,
+          media: { via: 'direct', handshake },
+        })
+        await input.until(
+          async () => current.holdsLiveBody({ tenant, call }) || (await input.settled(call)),
+          `the live body or the end of ${call}`,
+        )
+        return { tenant, call }
+      },
+      sessions: async ({ call }) => input.upstreams.of(call).opens(),
+    },
     calls: {
       command: given => current.live.command(given),
       end: given => current.live.end(given),
       media: given => current.live.media(given),
     },
-    async admit(label) {
-      const call = input.callOf(`live-${label}`)
-      const admitted = await input.runtime.calls.admit({
-        principal: input.principal,
-        tenant,
-        call,
-        operation: input.operationOf(`admit-live-${label}`),
-        request: input.request,
-        consumer: input.consumer,
-      })
-      if ('failure' in admitted)
-        throw new Error(`live admission refused: ${JSON.stringify(admitted.failure)}`)
+    async admit(label, history) {
+      const call = await admitted(
+        label,
+        history === undefined ? input.request : { ...input.request, history },
+      )
       await input.until(() => current.holdsLiveBody({ tenant, call }), `the live body of ${call}`)
       return { tenant, call }
     },
@@ -174,6 +209,9 @@ export function liveSubjectPart(
       upstream.play(step === 'open' ? { kind: 'opened', expiresAt: null } : { kind: 'closed' })
       if (step === 'open') await input.until(() => upstream.drained(), `the opening of ${call}`)
       else await input.until(() => input.settled(call), `the settlement of ${call}`)
+    },
+    async opening({ call }) {
+      return input.upstreams.of(call).told()
     },
     async loseBody() {
       current = input.successor()

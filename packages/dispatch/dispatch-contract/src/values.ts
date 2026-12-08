@@ -23,7 +23,7 @@ export const instantSchema = z
   .brand<'DispatchInstant'>()
 export type Instant = z.infer<typeof instantSchema>
 
-export const DISPATCH_MODES = ['spawn', 'delegate', 'handoff'] as const
+export const DISPATCH_MODES = ['spawn', 'delegate', 'handoff', 'workflow'] as const
 export const modeSchema = z.enum(DISPATCH_MODES)
 export type DispatchMode = z.infer<typeof modeSchema>
 
@@ -65,21 +65,79 @@ export type Delivery = z.infer<typeof deliverySchema>
 
 export const loopNameSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/u)
 const evidence = z.string().min(1).max(400)
-export const dispatchLoopSchema = z
+export const dispatchLoopSchema = z.union([
+  z
+    .strictObject({
+      name: loopNameSchema,
+      basis: z
+        .strictObject({ owner: evidence, record: evidence, revision: evidence, digest: evidence })
+        .readonly(),
+    })
+    .readonly(),
+  z
+    .strictObject({
+      graph: z.json(),
+      definition: z.strictObject({ name: loopNameSchema, version: evidence }).readonly().optional(),
+    })
+    .readonly(),
+])
+export type DispatchLoop = z.infer<typeof dispatchLoopSchema>
+export type NamedLoop = Extract<DispatchLoop, { name: string }>
+export type LoopGraph = Extract<DispatchLoop, { graph: unknown }>['graph']
+
+type Defined = Readonly<{ name: string }>
+
+export function dispatchLoopKey(
+  loop:
+    | Readonly<{ name: string }>
+    | Readonly<{ graph: LoopGraph; definition?: Defined | undefined }>
+    | Readonly<{ definition: Defined }>
+    | null,
+): string | null {
+  if (loop === null) return null
+  if ('name' in loop) return `name:${loop.name}`
+  if (loop.definition !== undefined) return `definition:${loop.definition.name}`
+  return 'graph' in loop ? `graph:${JSON.stringify(loop.graph)}` : null
+}
+
+export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const
+export const effortSchema = z.enum(REASONING_EFFORTS)
+export type ReasoningEffort = z.infer<typeof effortSchema>
+
+export const modelSelectionSchema = z
   .strictObject({
-    name: loopNameSchema,
+    name: z.string().min(1).max(200),
+    reasoningEffort: effortSchema.exactOptional(),
     basis: z
       .strictObject({ owner: evidence, record: evidence, revision: evidence, digest: evidence })
       .readonly(),
   })
   .readonly()
-export type DispatchLoop = z.infer<typeof dispatchLoopSchema>
+export type ModelSelection = z.infer<typeof modelSelectionSchema>
 
 export const noticeSchema = z.enum(['pending', 'taken', 'refused'])
 export type Notice = z.infer<typeof noticeSchema>
 
 export const stopSchema = z.enum(['not-needed', 'requested', 'confirmed'])
 export type Stop = z.infer<typeof stopSchema>
+
+export const interrupterSchema = z.enum([
+  'dispatcher',
+  'call-stopped',
+  'dispatcher-archived',
+  'carrier',
+])
+export type Interrupter = z.infer<typeof interrupterSchema>
+
+const nodeNames = z.array(z.string().min(1).max(400)).readonly()
+export const interruptedSchema = z
+  .strictObject({
+    by: interrupterSchema,
+    nodes: z.strictObject({ done: nodeNames, stopped: nodeNames }).readonly().nullable(),
+  })
+  .readonly()
+export type Interrupted = z.infer<typeof interruptedSchema>
+export type InterruptedNodes = NonNullable<Interrupted['nodes']>
 
 export const dispatchSchema = z
   .strictObject({
@@ -103,6 +161,8 @@ export const dispatchSchema = z
     delivery: deliverySchema.nullable(),
     notice: noticeSchema.nullable().default(null),
     loop: dispatchLoopSchema.nullable().default(null),
+    model: modelSelectionSchema.nullable().default(null),
+    interrupted: interruptedSchema.nullable().default(null),
     acceptedAt: instantSchema,
     changedAt: instantSchema,
   })

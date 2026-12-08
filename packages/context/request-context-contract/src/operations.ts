@@ -4,7 +4,8 @@ import type { AssemblyOperations, AssemblyPolicies } from './ports.js'
 import type { ContextSources, PrincipalBinding } from './sources.js'
 import type { AssemblyCall, AssemblyFailure, AssemblyResult, AssemblyUnknown } from './values.js'
 import type { OperationContext } from './operation-context.js'
-import { readInputs, sourceFailure } from './input-read.js'
+import { readInputs, readOpeningInputs, sourceFailure } from './input-read.js'
+import { openingStable } from './opening-stable.js'
 import { preparationKey } from './preparation.js'
 import { assembleInputs } from './assembly.js'
 import { resumeInputs } from './resume.js'
@@ -141,5 +142,15 @@ export function createAssemblyOperations<P>(
           { historyRead: read.historyRead, reuse: input.reuse },
         ),
       ),
+    open: async (call, request) => {
+      const begun = await begin(call, input)
+      if (begun.kind !== 'begun') return begun
+      const read = await readOpeningInputs(call, input.target, input.sources, {
+        principal: begun.principal,
+        generation: input.generation ?? null,
+      })
+      if (read.kind !== 'opening') return read
+      return publish(call, input, openingStable(read, request, input.policies.representation))
+    },
   }
 }

@@ -121,6 +121,7 @@
     "drb-session",
     "drb-resources",
     "drb-notification",
+    "live",
     "server-entry",
     "identity-access",
     "session-access",
@@ -134,6 +135,7 @@
     "schedule-access",
     "notification-access",
     "drb-access",
+    "live-access",
     "media-access",
     "workspace-access",
     "tool-access",
@@ -633,9 +635,16 @@
       ]
     },
     {
+      "row": "live",
+      "names": [
+        "principalIssuer"
+      ]
+    },
+    {
       "row": "server-entry",
       "names": [
         "principalIssuer",
+        "principalVerifier",
         "identityGovernance"
       ]
     },
@@ -734,6 +743,13 @@
     },
     {
       "row": "drb-access",
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
+    },
+    {
+      "row": "live-access",
       "names": [
         "principalIssuer",
         "tenantStanding"

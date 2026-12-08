@@ -125,6 +125,8 @@ import {
 } from '@omne-harness/session-adapters/cordis'
 import type {
   GuardCommand,
+  InputSourceDeclaration,
+  InputSourceRegistry,
   SessionTransactionPort,
   SessionAccess,
   SessionAccessRequest,
@@ -474,6 +476,8 @@ export type LineWorldOptions = Readonly<{
   compaction?: object
   /** How many input tokens a request measures; without it every request measures one. */
   measure?: (input: unknown) => number
+  /** Sources this world takes inputs of besides the testing ones, as a domain would declare them. */
+  sources?: readonly InputSourceDeclaration[]
 }>
 
 async function replyWithText(admission: ModelAdmission): Promise<unknown> {
@@ -520,6 +524,11 @@ const AGENT_HOST_CONFIG: AgentHostConfig = {
   },
   loopGuardPolicy: { owner: 'agents', name: 'loop-guard', revision: '1', digest: 'sha256:guard' },
   instanceIdleMs: 60_000,
+}
+
+function withSources(registry: InputSourceRegistry, more: readonly InputSourceDeclaration[]) {
+  for (const declaration of more) registry.register(declaration)
+  return registry
 }
 
 export async function openLineWorld(options: LineWorldOptions = {}) {
@@ -623,7 +632,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       },
       accessCheck: sessionChecks,
       cursorSigning: createFixedSessionCursorSigning(),
-      sources: testingInputSources(),
+      sources: withSources(testingInputSources(), options.sources ?? []),
       derived: testingDerivedInputs(),
       combination,
     })

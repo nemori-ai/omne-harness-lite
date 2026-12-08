@@ -15,6 +15,7 @@ import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { agentEvidence, invocationParts, liveOperation, stepOf } from '../identities.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { attemptOf, modelSeat } from './model-call.ts'
+import { CLOSING, through } from './closing.ts'
 import { passKey, openChain, vetoReason } from './passes.ts'
 import { loopAction } from './requests.ts'
 import type { Committed } from './writes.ts'
@@ -26,7 +27,7 @@ export type Candidate =
   | Readonly<{ kind: 'fault'; outcome: Ending }>
   | Readonly<{ kind: 'cancel'; control: AgentOperationId }>
 
-type Fate = 'handed' | 'unknown' | Step
+type Fate = 'handed' | 'waiting' | 'unknown' | Step
 
 const endAt = (call: number, position: 'before_terminal' | 'after_terminal') =>
   ({
@@ -41,6 +42,20 @@ const NOT_TAKEN = 'the session holds input not taken'
 
 type Fixed<F> = F extends unknown ? Omit<F, 'at' | 'cause'> : never
 export type FixedFailure = Fixed<LoopFailure>
+type NodeFailure = Extract<FixedFailure, { kind: 'node-failed' }>
+
+export const nodeFailure = (
+  category: NodeFailure['category'],
+  diagnostic: string,
+  node: string | null = null,
+  failureKind: NodeFailure['failureKind'] = 'invalid',
+): NodeFailure => ({
+  kind: 'node-failed',
+  category,
+  failureKind,
+  ...(node === null ? {} : { node }),
+  diagnostic,
+})
 
 const DISCLOSED = 200
 const REASON = 120
@@ -158,7 +173,8 @@ export class EndSteps<P, B extends ContentBlock> {
     if (this.host.controlsOwed) return 'idle'
     const observers = await this.observers(call)
     if ('failure' in observers) return this.host.unless(observers.failure)
-    const step = await this.written(read, call, asked ? 'finish' : 'stopped', observers.ok, ending)
+    const at = { call, phase: asked ? 'finish' : 'stopped' }
+    const step = await this.written(read, view, at, observers.ok, ending)
     if (step !== 'changed') return step
     return asked ? this.refused(read) : 'progress'
   }
@@ -194,7 +210,7 @@ export class EndSteps<P, B extends ContentBlock> {
     if (live !== null) return live
     const entries: LoopRecordEntry[] =
       view.state.kind === 'open' ? [{ kind: 'cancelled', control }] : []
-    let unknown = false
+    let open = false
     for (const owed of loopObligations(view)) {
       if (owed.kind === 'card') {
         const left = await this.host.cards.withdraw(read, view, owed.round, 'cancelled')
@@ -207,7 +223,7 @@ export class EndSteps<P, B extends ContentBlock> {
         if (left !== null) return left
       }
       const fate = await this.fateOf(read, view, owed)
-      if (fate === 'unknown') unknown = true
+      if (fate === 'unknown' || fate === 'waiting') open = true
       else if (fate !== 'handed') return fate
       else {
         const action = owed.kind === 'act' ? owed.action : null
@@ -215,9 +231,9 @@ export class EndSteps<P, B extends ContentBlock> {
       }
     }
     const phase = `cancel-${view.length}`
-    if (unknown)
+    if (open)
       return entries.length > 0 ? this.host.commit(read, 0, phase, { append: entries }) : 'idle'
-    const step = await this.written(read, 0, phase, entries, { kind: 'cancelled' })
+    const step = await this.written(read, view, { call: 0, phase }, entries, { kind: 'cancelled' })
     return step === 'changed' ? 'idle' : step
   }
 
@@ -258,12 +274,13 @@ export class EndSteps<P, B extends ContentBlock> {
   ): Promise<Fate> {
     if (!('action' in owed) || !read.effects.some(item => item.action === owed.action))
       return 'handed'
-    const standing = await this.host.life.stand(read, view, owed, 'closing')
+    const way = CLOSING[view.adoption.closing]
+    const standing = await this.host.life.stand(read, view, owed, way.stance)
     switch (standing.kind) {
       case 'arrived':
       case 'placeholder':
       case 'held':
-        return 'handed'
+        return through(way, standing) ? 'handed' : 'waiting'
       case 'unknown':
         return 'unknown'
       case 'unanswered':
@@ -273,15 +290,17 @@ export class EndSteps<P, B extends ContentBlock> {
     }
   }
 
-  private written(
+  private async written(
     read: LoopRecordRead,
-    call: number,
-    phase: string,
+    view: LoopRecordView,
+    at: Readonly<{ call: number; phase: string }>,
     before: readonly LoopRecordEntry[],
     outcome: Ending,
   ): Promise<Committed> {
-    const finished: LoopRecordEntry = { kind: 'finished', outcome }
-    return this.host.write(read, call, phase, { append: [...before, finished] })
+    const standing = await this.host.standingAtEnd(read, view)
+    if ('failure' in standing) return this.host.unless(standing.failure)
+    const finished: LoopRecordEntry = { kind: 'finished', outcome, standing: standing.ok }
+    return this.host.write(read, at.call, at.phase, { append: [...before, finished] })
   }
 
   private async observers(call: number): Promise<Outcome<LoopRecordEntry[], Failure>> {

@@ -24,6 +24,7 @@ export type LoopNodeEntry = Readonly<{
   fields: Readonly<Record<string, LoopFieldRule>>
   outcomes: readonly string[]
   named?: string
+  exclusive?: readonly string[]
   uses: readonly LoopNodeUse[]
 }> &
   (
@@ -32,6 +33,33 @@ export type LoopNodeEntry = Readonly<{
   )
 
 export type LoopNodeCatalog = Readonly<Record<string, LoopNodeEntry>>
+
+export function narrowLoopCatalog(
+  catalog: LoopNodeCatalog,
+  narrowing: Readonly<{
+    kinds: readonly string[]
+    without: readonly string[]
+    required: Readonly<Record<string, readonly string[]>>
+  }>,
+): LoopNodeCatalog {
+  const without = new Set(narrowing.without)
+  const entries = narrowing.kinds.map(kind => {
+    const entry = catalog[kind]
+    if (entry === undefined) throw new TypeError(`the catalog has no node of kind ${kind}`)
+    const required = narrowing.required[kind] ?? []
+    const missing = required.find(name => entry.fields[name] === undefined)
+    if (missing !== undefined) throw new TypeError(`a node of kind ${kind} has no field ${missing}`)
+    const fields = Object.entries(entry.fields)
+      .filter(([name]) => !without.has(name))
+      .map(([name, rule]) => [name, required.includes(name) ? { ...rule, required: true } : rule])
+    const variants = entry.variants.filter(variant => !without.has(variant.field))
+    return [
+      kind,
+      { ...entry, fields: Object.fromEntries(fields), variants } as LoopNodeEntry,
+    ] as const
+  })
+  return Object.freeze(Object.fromEntries(entries))
+}
 
 const sameData = (left: LoopData, right: LoopData) => JSON.stringify(left) === JSON.stringify(right)
 
@@ -196,11 +224,14 @@ export const LOOP_DEFINITION_CATALOG = {
   live_open: {
     where: 'anywhere',
     fields: {
-      model: expression(true),
+      model: expression(false),
       instructions: expression(true),
       history: expression(false),
+      conversation: literal(z.literal(true)),
       voice: expression(false),
+      media: expression(false),
     },
+    exclusive: ['conversation', 'history'],
     outcomes: ['opened', 'failed', 'blocked'],
     uses: [{ of: 'model', kind: 'live' }],
     variants: [],
@@ -227,9 +258,12 @@ export const LOOP_DEFINITION_CATALOG = {
   agent: {
     where: 'anywhere',
     fields: {
-      agent: expression(true),
+      mode: literal(z.enum(['delegate', 'spawn'])),
+      agent: expression(false),
       instruction: expression(true),
       loop: expression(false),
+      model: expression(false),
+      effort: expression(false),
       expectation: expression(false),
       shape: literal(OUTPUT),
       detach: literal(z.literal(true)),
@@ -238,6 +272,27 @@ export const LOOP_DEFINITION_CATALOG = {
     uses: [
       { of: 'tool', name: 'Agents' },
       { of: 'definition', field: 'agent' },
+    ],
+    variants: [DETACHED],
+  },
+  select_loop: {
+    where: 'anywhere',
+    fields: { loop: expression(true) },
+    outcomes: ['selected', 'refused', 'blocked', 'unavailable', 'unknown'],
+    uses: [{ of: 'tool', name: 'Loops' }],
+    variants: [],
+  },
+  workflow: {
+    where: 'anywhere',
+    fields: {
+      name: expression(true),
+      input: expression(true),
+      detach: literal(z.literal(true)),
+    },
+    outcomes: ['result', 'failed', 'withdrawn', 'blocked'],
+    uses: [
+      { of: 'tool', name: 'DynamicWorkflow' },
+      { of: 'workflow', field: 'name' },
     ],
     variants: [DETACHED],
   },

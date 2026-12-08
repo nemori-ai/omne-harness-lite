@@ -1,0 +1,236 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "I'm counting mult"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "iples in"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "1 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "to 99: 33 div"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "isible by 3, 14"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " by 7, and 4"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " by 21."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " Sub"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "tracting the"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " overlap gives "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "39 num"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "bers that are"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " divisible by exactly one"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " of them, and"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " since"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " that's odd, the"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " answer is Lima."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\n\n"
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "{\"city\": \"Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "I'm counting multiples in 1 to 99: 33 divisible by 3, 14 by 7, and 4 by 21. Subtracting the overlap gives 39 numbers that are divisible by exactly one of them, and since that's odd, the answer is Lima.\n\n"
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "tool_call",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "toolu_018P47KQnAEdWHkdmREm1oqb",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b2",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "[{\"signature\":\"CAQSnQYKEAgUGAI4AUIIdGhpbmtpbmcSDKWkVLuSkpYNPBIHAxoMmEfdey5sFHsLVHdJIjCctmlLNr54Gde6wnoQseScKVNtdcTYuT0f20PCCa6r5U5p2UMr/93WOaqPDInZLSQqugWPhXj+TxFoVPf0HhOgv2W4RfDqYF32Ek/yACxEXVbIjUqL3abB0F7oyFGA6PpHSY9bIVjwBgMOiYfJMvb85zhlYEPaET247wDytnjJBxE4KfnFCrXQPchFgwHPiSGJ41JEW9dK43KAB3awOotNpu5l9JauFU4XHrKsIDnU0w8SOhXAaVSlG7WWs2BBN32ToSF4CmocxuzlNsmFLhvUb+Bo01dzbCP5imnq6QsNxZmL4tZzXrC4X0Hpqt8KSWeAOQLaMhj4PnXCAIcO6v+8CEbQPts1BWN770ZnACuUndnuqHnVRN7lPk42R1wZBKwSWgW+mSEJkcuM7XtaFvi1u2fV6d86YFJ12qQmxCsmGRAmpsiVXR6S0SgtvgDKsolC22yOJaU2B+OHbLTml43PIPxr/daEeAZN/SVskjwp0T1yR2SSZvFgZo1cIvhccp7VjJ6KxjOtgQwLrUUxILAry7XoFIEtuUi05GNL21PyJl9WxZddEl/j/TJOdIeFntp6qBYPqnTXwAlKjbI/EVGt6nEqgGugCvfiOkcCGI0DY3CsEjwkqaRioJy6ntf1DsuGmNxL5i4j9VfIg422urobYwU4Bwh3Jj6NGDu+5dapYGZklTZte1+Mf+Ab455wEOp3nWAQsWaXJXxukk2SOjBiBWXSQ5OJP0R5y2UoOLHDFLsoXmzdJgoWyWtNx6oTwoCWMicLpeESztQvhtCKVKnYkG6kr/SPe/AE2c6rXP45aUZ5YWv0O87DeBOBpbll1qF6UHnGO7/i5eWJnVEjDrxl64hA5AVB4uHDttHTahItXVyl78aTcDzDWZzKGEEg1eJKXYuzxQRpEUwbRDwEKFcgG93oY101A7NywrGj6xz9KAM/4kyiy90dB3UEdIAXuKVvnjJKdMabfpRPWvTxTz0G4MeSduM6KJXuwc0MKhgB.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS41LTIwMjYwOTI4fGFudGhyb3BpYyJ9\",\"thinking\":\"I'm counting multiples in 1 to 99: 33 divisible by 3, 14 by 7, and 4 by 21. Subtracting the overlap gives 39 numbers that are divisible by exactly one of them, and since that's odd, the answer is Lima.\\n\\n\",\"type\":\"thinking\"}]",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "445",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "112",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "61",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.00201",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Anthropic",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

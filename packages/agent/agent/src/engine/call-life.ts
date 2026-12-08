@@ -16,7 +16,7 @@ import { agentEvidence, toolConsumption } from '../identities.ts'
 import { fixedRequestOf, toolRequestMaterial } from '../tool-calls.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { MODEL_NOT_TAKEN } from './graph-decider.ts'
-import { loopConsumer } from './requests.ts'
+import { keptRequestIdentity, loopConsumer } from './requests.ts'
 
 export type Unanswered = Extract<Standing, { kind: 'unanswered' }>
 export type Standing =
@@ -27,8 +27,8 @@ export type Standing =
   | Readonly<{ kind: 'unknown' }>
   | Readonly<{ kind: 'moved'; step: Step }>
 
-/** Advancing may hand a call over again; closing (a cancel, a fault) takes a callee's authoritative no as the answer. */
-export type Stance = 'advancing' | 'closing'
+/** Advancing may hand a call over again; closing takes a callee's authoritative no as the answer; withdrawing also awaits outcomes. */
+export type Stance = 'advancing' | 'closing' | 'withdrawing'
 
 export type OutsideCall = Extract<LoopObligation, { action: ActionId }>
 type ToolPending = Extract<PendingCall, { kind: 'tool' }>
@@ -92,7 +92,8 @@ export class CallLife<P, B extends ContentBlock> {
       pushed.find(item => item.delivery.key.kind === kind) ?? null
     const placeholder = delivered('placeholder')
     const result = delivered('result')
-    if (placeholder !== null) return { kind: 'placeholder', entry: placeholder, result }
+    if (placeholder !== null && (result !== null || stance !== 'withdrawing'))
+      return { kind: 'placeholder', entry: placeholder, result }
     if (result !== null) return { kind: 'arrived', entry: result }
     return this.contact(read, view, owed, effect, pending, stance)
   }
@@ -110,9 +111,9 @@ export class CallLife<P, B extends ContentBlock> {
         typeof step === 'object' &&
         step.kind === 'lost' &&
         (step.failure.kind === 'invalid' || step.failure.kind === 'reclaimed')
-      if (stance !== 'closing' || !unreadable) return step
+      if (stance === 'advancing' || !unreadable) return step
     } catch (error) {
-      if (stance !== 'closing') throw error
+      if (stance === 'advancing') throw error
     }
     const reason = `the result of call ${owed.call} cannot be read`
     return this.unanswered(read, view, owed, { kind: 'unanswered', why: 'refused', reason })
@@ -164,11 +165,12 @@ export class CallLife<P, B extends ContentBlock> {
     const { host } = this
     const consumer = loopConsumer(host.execution, action)
     const limits = { ...request.limits, scopeBudget: host.toolConcurrency }
+    const value = toolRequestMaterial({ ...request, limits })
     const fixed = await host.deps.materials.preserve({
       ...host.at(),
-      identity: `${host.execution}/${action}/request`,
+      identity: keptRequestIdentity(host.execution, action, read.revision, value, 'request'),
       consumer,
-      value: toolRequestMaterial({ ...request, limits }),
+      value,
       readers: 'until-release',
     })
     if ('failure' in fixed) return host.unless(fixed.failure)
@@ -213,7 +215,7 @@ export class CallLife<P, B extends ContentBlock> {
     return asked > 0
   }
 
-  // Advancing asks Tool once per drive and takes back the association of a call it never took; closing asks until it says.
+  // Advancing and withdrawing ask once per drive (Tool takes a lost call back only when asked); closing asks until it says.
   private async contact(
     read: LoopRecordRead,
     view: LoopRecordView,
@@ -223,21 +225,25 @@ export class CallLife<P, B extends ContentBlock> {
     stance: Stance,
   ): Promise<Standing> {
     if (stance === 'closing' && pending.acceptance === 'accepted') return { kind: 'held' }
-    if (stance === 'advancing' && this.asked.has(owed.action)) return { kind: 'held' }
+    if (stance !== 'closing' && this.asked.has(owed.action)) return { kind: 'held' }
     const asked = await askTool(this.host.deps, this.host.access, pending)
     if ('failure' in asked) return { kind: 'moved', step: await this.host.unless(asked.failure) }
-    if (stance === 'advancing') this.asked.add(owed.action)
     switch (asked.ok) {
       case 'holding':
       case 'settled':
-        return { kind: 'held' }
+        return this.held(owed, stance)
       case 'unknown':
-        return stance === 'advancing' ? { kind: 'held' } : { kind: 'unknown' }
+        return stance === 'advancing' ? this.held(owed, stance) : { kind: 'unknown' }
       case 'not-accepted':
         return stance === 'advancing'
           ? { kind: 'moved', step: await this.unbind(read, view, owed, effect) }
           : { kind: 'unanswered', why: 'not-taken', reason: 'Tool took no call' }
     }
+  }
+
+  private held(owed: OutsideCall, stance: Stance): Standing {
+    if (stance !== 'closing') this.asked.add(owed.action)
+    return { kind: 'held' }
   }
 
   private unbind(

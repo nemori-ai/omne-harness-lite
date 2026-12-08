@@ -3,6 +3,7 @@ import { judgeMessage, type Message } from '@omne-harness/message'
 import { decodeModelCallId } from '@omne-harness/model-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { Failure, ProducedResult, Reply } from './evaluation.ts'
+import { NO_STANDING } from './testing-graphs.ts'
 import type { AcceptedInput, AgentEvent, CommandReceipt } from './execution.ts'
 import {
   decodeActionId,
@@ -223,7 +224,7 @@ export function finishWrite<P>(
   return commitAt(opened, record, name, authority, {
     append: [
       { kind: 'issued', call: nextCall(record), target: { kind: 'finish', outcome } },
-      { kind: 'finished', outcome },
+      { kind: 'finished', outcome, standing: NO_STANDING },
     ],
   })
 }
@@ -248,7 +249,7 @@ export async function endCancelled<P>(
   const write = commitAt(opened, await read(opened), name, opened.authority, {
     append: [
       { kind: 'cancelled', control },
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+      { kind: 'finished', outcome: { kind: 'cancelled' }, standing: NO_STANDING },
     ],
   })
   return ok(opened.journal.appendLoop(write), 'the cancelled end')

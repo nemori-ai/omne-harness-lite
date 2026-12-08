@@ -27,7 +27,7 @@ async function judged(c: Scene, named: readonly InputSourceName[], toolEntriesTh
     modelEntriesThrough: '0',
     named,
     background: BACKGROUND,
-    live: null,
+    live: [],
   }
   return judgeSourceReach(question)
 }
@@ -63,7 +63,7 @@ describe('whether the background outcomes of a session can still bring an input 
       modelEntriesThrough: '0',
       named: [BACKGROUND],
       background: BACKGROUND,
-      live: null,
+      live: [],
     }
     expect(judgeSourceReach(question)).toBe('unreachable')
   })
@@ -83,7 +83,7 @@ describe('whether the background outcomes of a session can still bring an input 
       modelEntriesThrough: '0',
       named: [BACKGROUND],
       background: BACKGROUND,
-      live: null,
+      live: [],
     } as SourceReachQuestion
     expect(judgeSourceReach(question)).toBe('not-interpreted')
   })
@@ -98,6 +98,7 @@ describe('whether the background outcomes of a session can still bring an input 
       toolEntriesThrough: '0',
       named: [BACKGROUND],
       background: BACKGROUND,
+      live: [],
     } as unknown as SourceReachQuestion
     expect(judgeSourceReach(question)).toBe('unreachable')
   })

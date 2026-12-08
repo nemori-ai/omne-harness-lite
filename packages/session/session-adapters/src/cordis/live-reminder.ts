@@ -4,6 +4,7 @@ import type { LiveEvent, LiveFrame, Termination } from '@omne-harness/model-cont
 import type { MessageId, SystemReminderMessage } from '@omne-harness/message'
 import type {
   DurableEvidence,
+  LiveFrameFact,
   ProducerRef,
   SessionEntriesInterpretation,
 } from '@omne-harness/session-contract'
@@ -32,16 +33,36 @@ function eventText(event: LiveEvent): string {
   }
 }
 
+/** An event as a sentence. What was said keeps the mark it ends in, a comma too; the rest ends in a full stop. */
+const sentence = (event: LiveEvent): string =>
+  event.t === 'transcript' && /\p{P}$/u.test(event.text) ? eventText(event) : `${eventText(event)}.`
+
 function endText(termination: Termination): string {
   if (termination.kind === 'completed') return 'it ended'
   if (termination.kind === 'interrupted') return 'it was interrupted'
   return `it failed: ${JSON.stringify(termination.fault)}`
 }
 
+function frameOf(call: string, seq: number, at: string, event: LiveEvent): LiveFrameFact {
+  switch (event.t) {
+    case 'started':
+      return { call, kind: 'started', seq, at }
+    case 'transcript': {
+      const { who, text, startMs, endMs } = event
+      return { call, kind: 'transcript', seq, who, text, startMs, endMs }
+    }
+    case 'asleep':
+      return { call, kind: event.on ? 'asleep' : 'awake', seq }
+    default:
+      return { call, kind: event.t, seq }
+  }
+}
+
 function heard(
   producer: ProducerRef,
   at: string,
   said: unknown,
+  frame: LiveFrameFact,
   text: string,
   source: DurableEvidence,
 ): Heard {
@@ -54,11 +75,11 @@ function heard(
         kind: 'text',
         id: `blk_${id}` as BlockId,
         visibility: VISIBLE,
-        text: `Live call ${producer.call}: ${text}.`,
+        text: `Live call ${producer.call}: ${text}`,
       },
     ],
   }
-  return { kind: 'live-heard', producer, at, said, reminder, source }
+  return { kind: 'live-heard', producer, at, said, frame, reminder, source }
 }
 
 /** Each frame a live call delivered: an event by its number, or the run of numbers dropped there. */
@@ -74,17 +95,26 @@ export function liveFramesHeard(
           producer,
           `gap-${frame.gap.from}-${frame.gap.to}`,
           { call, gap: { ...frame.gap } },
-          `events ${frame.gap.from} to ${frame.gap.to} were dropped`,
+          { call, kind: 'gap', from: frame.gap.from, to: frame.gap.to },
+          `events ${frame.gap.from} to ${frame.gap.to} were dropped.`,
           source,
         )
       : heard(
           producer,
           `seq-${frame.seq}`,
           { call, seq: frame.seq, at: frame.at, event: data(frame.event) },
-          eventText(frame.event),
+          frameOf(call, frame.seq, frame.at, frame.event),
+          sentence(frame.event),
           source,
         ),
   )
+}
+
+function endOf(call: string, termination: Termination): LiveFrameFact {
+  const { kind } = termination
+  return kind === 'failed'
+    ? { call, kind: 'ended', outcome: kind, reason: termination.fault.cause }
+    : { call, kind: 'ended', outcome: kind }
 }
 
 /** How a live call ended: the last input of its source. */
@@ -97,6 +127,7 @@ export const liveEndHeard = (
     producer,
     'ended',
     { call: producer.call, ended: data(termination) },
-    endText(termination),
+    endOf(producer.call, termination),
+    `${endText(termination)}.`,
     source,
   )

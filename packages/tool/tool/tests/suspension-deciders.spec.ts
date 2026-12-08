@@ -26,6 +26,7 @@ import {
   snapshotOfCall,
   suspendedCall,
   withFacts,
+  withProcessOutput,
   withState,
   withSuspensions,
   withWait,
@@ -34,6 +35,7 @@ import {
   type Record_,
   type Suspended,
 } from './resumption-decider-values.ts'
+import { refProcess } from './settlement-values.ts'
 
 function first<T>(items: readonly T[]): T {
   const [item] = items
@@ -173,7 +175,7 @@ describe('decidePlanSuspension: the plan of a suspension', () => {
 })
 
 describe('decideSuspend: the commit of a suspension', () => {
-  it('suspends the call, opens the wait, and removes only the duty of the plan and the duties of the stream', async () => {
+  it('suspends the call, opens the wait, gives back the environment of the segment, and removes only the duty of the plan and the duties of the stream', async () => {
     const built = await suspendedCall()
     const { snapshot, command } = suspendOf(built)
     const stray = {
@@ -202,12 +204,22 @@ describe('decideSuspend: the commit of a suspension', () => {
       ].sort(),
     )
     const tasks = putsOf(decision.writes, 'task') as unknown as { task: Record_ }[]
-    expect(tasks.map(entry => entry.task.kind)).toEqual(['wait-registration', 'suspend'])
+    expect(tasks.map(entry => entry.task.kind)).toEqual(['release', 'wait-registration', 'suspend'])
+    expect(putsOf(decision.writes, 'environment-release')).toHaveLength(1)
     for (const entry of tasks)
       expect(entry.task).toMatchObject({ state: 'pending', diagnostic: null })
     expect(putsOf(decision.writes, 'wait')).toMatchObject([
       { wait: { record: { phase: 'opening', operation: command.operation } } },
     ])
+  })
+
+  it('keeps the environment of the segment while output lives only in it', async () => {
+    const { snapshot, command } = suspendOf(await suspendedCall())
+    const holding = withProcessOutput(snapshot, refProcess('held'))
+    const decision = committed(decideSuspend(holding, command, mintOf(holding)))
+    const tasks = putsOf(decision.writes, 'task') as unknown as { task: Record_ }[]
+    expect(tasks.map(entry => entry.task.kind)).toEqual(['wait-registration', 'suspend'])
+    expect(putsOf(decision.writes, 'environment-release')).toEqual([])
   })
 
   it('refuses a suspension whose segment saved no Ask wait', async () => {

@@ -7,10 +7,20 @@ import { loopNeeds } from './loop-fit.ts'
 import type { AgentLoopJournal } from './loop-journal.ts'
 import type { LoopPointDeclaration } from './loop-definition.ts'
 import type { LoopFacts } from './loop-fit.ts'
-import type { LoopDefinitions, RunCancels, LoopSelection } from './loop-ports.ts'
+import type {
+  LoopChoice,
+  LoopDefinitions,
+  LoopGraphs,
+  RunCancels,
+  LoopSelection,
+} from './loop-ports.ts'
 import type { LoopData } from './loop-record.ts'
 
-const GIVEN: LoopFacts = { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } }
+const GIVEN: LoopFacts = {
+  definitions: { kind: 'any' },
+  modelKinds: { kind: 'any' },
+  workflows: { kind: 'any' },
+}
 
 const unchosen: Failure = {
   kind: 'unavailable',
@@ -23,6 +33,7 @@ export function unchosenLoops<P>(): Readonly<{
   journal: AgentLoopJournal<P>
   selection: LoopSelection<P>
   definitions: LoopDefinitions<P>
+  graphs: LoopGraphs<P>
   runs: RunCancels<P>
 }> {
   const refused = () => Promise.resolve(fail(unchosen))
@@ -30,6 +41,7 @@ export function unchosenLoops<P>(): Readonly<{
     journal: { openLoop: refused, appendLoop: refused, loadLoop: refused },
     selection: { read: () => Promise.resolve(succeed({ kind: 'none' })) },
     definitions: { resolve: refused, facts: () => Promise.resolve(succeed(GIVEN)) },
+    graphs: { read: refused },
     runs: { request: refused },
   }
 }
@@ -40,18 +52,26 @@ const absent = (name: string): Failure => ({
   diagnostic: `no loop is named ${name}`,
 })
 
-/** The loop ports of an assembly whose loops are graphs: a session chooses one by `choose`. */
+const unstored = (digest: string): Failure => ({
+  kind: 'unavailable',
+  owner: 'testing-loops',
+  diagnostic: `no graph is stored as ${digest}`,
+})
+
+/** The loop ports of an assembly whose loops are graphs: a session chooses one by name, or one `handed` in by its digest. */
 export function graphLoops<P>(
   graphs: Readonly<Record<string, LoopData>>,
   points: Readonly<Record<string, readonly LoopPointDeclaration[]>> = {},
+  handed: Readonly<Record<string, LoopData>> = {},
 ): Readonly<{
   selection: LoopSelection<P>
   definitions: LoopDefinitions<P>
-  choose(name: string | null): void
+  graphs: LoopGraphs<P>
+  choose(choice: string | Readonly<{ digest: string }> | null): void
   /** The references a definition needs for every one of these graphs to fit it. */
   references(): readonly AssetReference[]
 }> {
-  let chosen: string | null = null
+  let chosen: LoopChoice = { kind: 'none' }
   const resolved = (name: string, graph: LoopData) => ({
     name,
     version: '1',
@@ -65,10 +85,7 @@ export function graphLoops<P>(
   })
   return {
     selection: {
-      read: () =>
-        Promise.resolve(
-          succeed(chosen === null ? { kind: 'none' } : { kind: 'named', name: chosen }),
-        ),
+      read: () => Promise.resolve(succeed(chosen)),
     },
     definitions: {
       resolve: ({ name }) => {
@@ -79,11 +96,19 @@ export function graphLoops<P>(
       },
       facts: () => Promise.resolve(succeed(GIVEN)),
     },
-    choose(name) {
-      chosen = name
+    graphs: {
+      read: ({ digest }) => {
+        const graph = handed[digest]
+        return Promise.resolve(graph === undefined ? fail(unstored(digest)) : succeed(graph))
+      },
+    },
+    choose(choice) {
+      if (choice === null) chosen = { kind: 'none' }
+      else if (typeof choice === 'string') chosen = { kind: 'named', name: choice }
+      else chosen = { kind: 'graph', digest: choice.digest }
     },
     references() {
-      const tools = Object.values(graphs).flatMap(graph => {
+      const tools = [...Object.values(graphs), ...Object.values(handed)].flatMap(graph => {
         const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
         return 'ok' in parsed ? loopNeeds(parsed.ok, LOOP_DEFINITION_CATALOG).tools : []
       })

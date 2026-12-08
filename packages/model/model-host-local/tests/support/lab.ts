@@ -172,7 +172,7 @@ export const LAB_ANTHROPIC = {
   engine: 'messages',
   serving: { order: ['anthropic'], reports: ['Anthropic', 'anthropic'] },
   wire: {
-    cache: { kind: 'last-message', ttl: '1h' },
+    cache: { kind: 'explicit', ttl: '1h' },
     image: { mediaTypes: IMAGE_MEDIA_TYPES },
     thinking: { display: 'summarized' },
     toolNames: { rule: 'underscore/1', maxLength: 64 },
@@ -332,7 +332,21 @@ export const LAB_LIVE: LiveRecord = {
   revision: '1',
   route: { provider: 'openai', model: 'lab/live' },
   status: 'current',
-  live: { voices: ['marin'], audioFormats: ['pcm16'], maxSessionSeconds: null },
+  live: {
+    media: [
+      { via: 'link', evidence: EVIDENCE },
+      { via: 'direct', evidence: EVIDENCE },
+    ],
+    voices: ['marin'],
+    audioFormats: ['pcm16'],
+    maxSessionSeconds: null,
+    limits: {
+      instructionsTokens: { max: '16384', evidence: EVIDENCE },
+      historyMessages: { max: '128', evidence: EVIDENCE },
+      historyTokens: { max: '8192', evidence: EVIDENCE },
+      commandTokens: { max: '500', evidence: EVIDENCE },
+    },
+  },
   profile: { input: ['voice', 'text'], output: ['voice', 'text'], evidence: EVIDENCE },
 }
 

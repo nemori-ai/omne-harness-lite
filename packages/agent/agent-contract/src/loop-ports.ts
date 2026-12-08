@@ -5,12 +5,16 @@ import type { LoopAsks, LoopFacts } from './loop-fit.ts'
 import type { LoopNamedCall } from './loop-named.ts'
 import type { LoopData } from './loop-record.ts'
 import type { ActionId } from './identity.ts'
+import type { OpeningRecipient } from './request.ts'
 import type { FixedModelRequest, ResultPart, Termination } from '@omne-harness/model-contract'
 import type { ToolCallId } from '@omne-harness/tool-contract'
 import type { ContentReference } from '@omne-harness/content-block'
 
 /** The loop the coordinator of an execution has selected now; none goes by the current loop. */
-export type LoopChoice = Readonly<{ kind: 'none' }> | Readonly<{ kind: 'named'; name: string }>
+export type LoopChoice =
+  | Readonly<{ kind: 'none' }>
+  | Readonly<{ kind: 'named'; name: string }>
+  | Readonly<{ kind: 'graph'; digest: string }>
 
 export interface LoopSelection<P> {
   read(input: Access<P> & Readonly<{ execution: AgentExecutionId }>): Reply<LoopChoice>
@@ -34,11 +38,19 @@ export interface RunCancels<P> {
   ): Reply<RunCancelAnswer>
 }
 
+export interface LoopGraphs<P> {
+  read(input: Access<P> & Readonly<{ digest: string }>): Reply<LoopData>
+}
+
 export interface LoopDefinitions<P> {
   /** The loop of this name in force; with `version`, that version of it as it was pinned, or the basis is unavailable. */
   resolve(input: Access<P> & Readonly<{ name: string; version?: string }>): Reply<ResolvedLoop>
   facts(input: Access<P> & Readonly<{ asks: LoopAsks }>): Reply<LoopFacts>
 }
+
+export type LoopLiveModel =
+  | (Readonly<{ kind: 'live' }> & OpeningRecipient)
+  | Readonly<{ kind: 'refused'; text: string }>
 
 export type LoopNamedFormed =
   | Readonly<{ kind: 'formed'; request: FixedModelRequest; fixed: DurableEvidence }>
@@ -58,6 +70,7 @@ export interface LoopNamedCalls<P> {
       parts: readonly ResultPart[]
     }>,
   ): LoopData
+  live(input: Access<P> & Readonly<{ model: string | null }>): Reply<LoopLiveModel>
 }
 
 export interface LoopCallDestinations<P> {

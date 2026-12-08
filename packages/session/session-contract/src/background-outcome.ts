@@ -6,6 +6,7 @@ import type { HistoryEntry, SessionFailure } from './faces.ts'
 import type { ConsumptionId, InputId } from './identity.ts'
 import type { SessionEntriesInterpretation } from './interpretation-values.ts'
 import { cancelEstablished, type Decision, type EncodedEntry } from './judgments.ts'
+import type { LiveFrameFact } from './live-fold.ts'
 import { digestOf } from './operations.ts'
 import type {
   BackgroundDisposition,
@@ -105,6 +106,8 @@ function eligibility(
 ): BackgroundOutcomeJudgment {
   if (!(snapshot.backgroundPlaceholders ?? []).includes(consumption)) return { kind: 'refused' }
   if (snapshot.lifecycle === 'archived') return { kind: 'kept', reason: 'archived' }
+  if (snapshot.creation.once === true && snapshot.run.kind !== 'active')
+    return { kind: 'kept', reason: 'once' }
   const stop = backgroundRecordOf(snapshot, consumption)?.stop ?? null
   if (snapshot.run.kind === 'active') return { kind: 'input', destination: 'current-run', stop }
   if (snapshot.frozen !== null) return { kind: 'kept', reason: 'frozen' }
@@ -190,8 +193,9 @@ export function reminderEntries(
   input: Ordinary,
   source: AdmittedSource,
   origin: HistoryEntry['origin'],
-  said?: unknown,
+  carried: Readonly<{ said?: unknown; frame?: LiveFrameFact }> = {},
 ): readonly EncodedEntry[] {
+  const { said, frame } = carried
   const run = snapshot.run.kind === 'active' ? snapshot.run.run : null
   return [
     encodeEntry(
@@ -215,6 +219,7 @@ export function reminderEntries(
         origin: input.origin,
         source,
         ...(said === undefined ? {} : { said }),
+        ...(frame === undefined ? {} : { frame }),
       },
       origin,
     ),
@@ -401,4 +406,6 @@ export function pruneInputLists(draft: Draft): void {
     draft.uncountedInputs = draft.uncountedInputs.filter(input => alive.has(input))
   if (draft.quietInputs !== undefined)
     draft.quietInputs = draft.quietInputs.filter(input => alive.has(input))
+  if (draft.liveFrames !== undefined)
+    draft.liveFrames = draft.liveFrames.filter(item => alive.has(item.input))
 }

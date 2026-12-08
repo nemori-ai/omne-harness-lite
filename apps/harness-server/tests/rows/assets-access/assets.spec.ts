@@ -77,6 +77,8 @@ describe('assets/v1 asset operations on the release tree', () => {
         if (categories.outcome !== 'succeeded') throw new Error(categories.outcome)
         expect(categories.body.items.map(item => [item.category, item.creation])).toEqual([
           ['AgentDefinition', 'directory'],
+          ['LoopDefinition', 'directory'],
+          ['WorkflowDefinition', 'directory'],
           ['converter', 'data'],
           ['loop-extension', 'directory'],
           ['mcp', 'data'],
@@ -86,6 +88,7 @@ describe('assets/v1 asset operations on the release tree', () => {
           ['skill', 'directory'],
           ['skin', 'directory'],
           ['tool', 'directory'],
+          ['web-search', 'data'],
         ])
         expect(await assets['describe-category']({ category: 'skill' })).toMatchObject({
           outcome: 'succeeded',
@@ -377,7 +380,7 @@ describe('assets/v1 asset operations on the release tree', () => {
         const listed = await omne('asset', 'list', 'skill')
         expect(listed.status).toBe(0)
         expect(listed.stdout).toMatch(
-          /^NAME +ENABLED +ORIGIN +VERSION +TITLE\nconnect-source +yes +official +\S+ +connect-source\ndrb +yes +official +\S+ +drb\nextending-the-app +yes +official +\S+ +extending-the-app\nskill-authoring +yes +official +\S+ +skill-authoring\nskin-authoring +yes +official +\S+ +skin-authoring\nwatch-and-report +yes +official +\S+ +watch-and-report\nwidget-authoring +yes +official +\S+ +widget-authoring\nreview +yes +customized /,
+          /^NAME +ENABLED +ORIGIN +VERSION +TITLE\nconnect-service +yes +official +\S+ +connect-service\nconnect-source +yes +official +\S+ +connect-source\ndrb +yes +official +\S+ +drb\nextending-the-app +yes +official +\S+ +extending-the-app\nskill-authoring +yes +official +\S+ +skill-authoring\nskin-authoring +yes +official +\S+ +skin-authoring\nwatch-and-report +yes +official +\S+ +watch-and-report\nwidget-authoring +yes +official +\S+ +widget-authoring\nreview +yes +customized /,
         )
 
         const shown = await omne('asset', 'show', 'skill:review')
@@ -396,6 +399,12 @@ describe('assets/v1 asset operations on the release tree', () => {
         expect((await omne('asset', 'list', 'skill', '--json')).result).toMatchObject({
           body: {
             items: [
+              {
+                name: 'connect-service',
+                holding: 'official/skill/connect-service',
+                origin: 'official',
+                enabled: true,
+              },
               {
                 name: 'connect-source',
                 holding: 'official/skill/connect-source',

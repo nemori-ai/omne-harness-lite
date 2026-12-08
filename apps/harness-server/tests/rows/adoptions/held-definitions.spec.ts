@@ -17,6 +17,7 @@ import {
   createDefinitionReading,
   HELD_DEFINITION_OWNER,
 } from '../../../src/rows/agent-adoptions/held-definitions.ts'
+import { servedNone } from '../../../src/rows/agent-adoptions/served-definitions.ts'
 import { buildTable } from '../../../src/rows/agent-adoptions/table.ts'
 import type { AssetLayers } from '../../../src/rows/tenant-assets/layers.ts'
 import { fixtureTenant } from '../../entry/support.ts'
@@ -139,6 +140,7 @@ async function readingOf(world: World) {
       asked.push(asker)
       return layersOf(world, asker)
     },
+    served: servedNone,
   })
   return { table, reading, asked }
 }
@@ -318,7 +320,8 @@ describe('the definition a tenant holds, read as an entry of the table', () => {
     const { reading } = await readingOf({})
     expect(await reading.adopted({ tenant: alpha }, adoptionOf('someone', 'reviewer'))).toEqual({
       kind: 'absent',
-      reason: 'the candidate is not a definition adoption of this deployment',
+      reason:
+        'the candidate is not a definition adoption of this deployment, nor of one it served before',
     })
     expect(capabilityId('AgentDefinition', 'reviewer').ok).toBe(true)
   })

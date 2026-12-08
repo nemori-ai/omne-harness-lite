@@ -2,6 +2,7 @@ import {
   decodeModelOperationId,
   type LiveCommand,
   type LiveCommandOutcome,
+  type LiveModelRequest,
   type MediaFrame,
   type ModelOperationId,
 } from '@omne-harness/model-contract'
@@ -28,15 +29,41 @@ export const LIVE_CLOSE = Object.freeze({ type: 'session.close', event_id: 'clos
 export type LiveStart = Readonly<{
   model: string
   instructions: string
+  history: LiveModelRequest['history']
   voice: string | null
   audio: string
 }>
+
+/** The role a message of the history is said as, and the type of its one text part. */
+const OPENING: Readonly<Record<string, Readonly<{ role: string; part: string }>>> = {
+  system_reminder: { role: 'developer', part: 'input_text' },
+  user: { role: 'user', part: 'input_text' },
+  assistant: { role: 'assistant', part: 'output_text' },
+}
+
+/** The input a session opens with; null when a message is not one text of a role a session takes. */
+function inputOf(history: LiveStart['history']): readonly Message[] | null {
+  const input: Message[] = []
+  for (const message of history) {
+    const said = OPENING[message.role]
+    const [only, ...more] = message.blocks
+    if (said === undefined || only?.kind !== 'text' || more.length > 0) return null
+    input.push({
+      type: 'message',
+      role: said.role,
+      content: [{ type: said.part, text: only.text }],
+    })
+  }
+  return input
+}
 
 export function startMessage(
   start: LiveStart,
 ): Readonly<{ ok: Message }> | Readonly<{ failure: string }> {
   const format = AUDIO[start.audio]
   if (format === undefined) return { failure: 'request.media.audio' }
+  const input = inputOf(start.history)
+  if (input === null) return { failure: 'request.history' }
   const output = start.voice === null ? {} : { output: { voice: start.voice } }
   return {
     ok: {
@@ -45,9 +72,31 @@ export function startMessage(
       session: {
         model: start.model,
         instructions: start.instructions,
+        ...(input.length === 0 ? {} : { input }),
         audio: { format, ...output },
         delegation: { type: 'client' },
       },
+    },
+  }
+}
+
+const DEVICE_SHUT = Object.freeze({
+  data_channel: Object.freeze({ allowed_client_events: [], allowed_server_events: [] }),
+})
+
+export function directSession(
+  start: Omit<LiveStart, 'audio'>,
+): Readonly<{ ok: Message }> | Readonly<{ failure: string }> {
+  const input = inputOf(start.history)
+  if (input === null) return { failure: 'request.history' }
+  return {
+    ok: {
+      model: start.model,
+      instructions: start.instructions,
+      ...(input.length === 0 ? {} : { input }),
+      ...(start.voice === null ? {} : { audio: { output: { voice: start.voice } } }),
+      delegation: { type: 'client' },
+      client: DEVICE_SHUT,
     },
   }
 }
