@@ -27,8 +27,8 @@ export type LiveUpstreamDouble = Readonly<{
   made(): readonly MadeSession[]
   /** Says one event on the side channel of the session, as the upstream would while the call goes. */
   say(id: string, event: LiveMessage): void
-  /** Says on the side channel of the session that it closed, then closes the channel. */
-  hangUp(id: string): void
+  /** Says on the side channel of the session that it closed, then closes the channel; waits for it to be attached. */
+  hangUp(id: string): Promise<void>
   close(): Promise<void>
 }>
 
@@ -99,7 +99,10 @@ export async function startLiveUpstream(
     say(id, event) {
       say(linkOf(id), event)
     },
-    hangUp(id) {
+    async hangUp(id) {
+      // The leg is connected once the answer is back; the transport attaches the side channel a moment after.
+      for (let waited = 0; sessions.get(id)?.link === undefined && waited < 10_000; waited += 50)
+        await new Promise(resolve => setTimeout(resolve, 50))
       const link = linkOf(id)
       say(link, { type: 'session.closed', reason: 'remote_hangup', usage: { seconds: 3 } })
       link.close()

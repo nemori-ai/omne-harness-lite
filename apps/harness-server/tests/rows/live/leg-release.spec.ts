@@ -114,7 +114,7 @@ describe('a leg on the release tree (C303)', () => {
           ])
           expect(theirs.filter(change => change.kind === 'answer')).toEqual([])
           expect(lastView(theirs)).toEqual({ leg, state: 'connected' })
-          upstream.hangUp(made.id)
+          await upstream.hangUp(made.id)
           const ended = await within(
             'the leg ended',
             () => lastView(mine),

@@ -1,11 +1,11 @@
 // J-LV07 in its shape, on the desktop, real gpt-live-1.1: the screen is not shared for real; an input source the
 // journey carries stands in for it. An operator adds it as an external row, which puts it on `live.intake-sources`
-// for the whole deployment. The person ticks it beside 通话, asks about what the source shows, hears the answer of
+// for the whole deployment; with LV_D1_BY=plugin a tenant publishes it as a Plugin instead. The person ticks it beside 通话, asks about what the source shows, hears the answer of
 // the background session, switches the source off, and nothing more is taken.
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { brief } from './common.mjs'
+import { brief, publishDir, settled } from './common.mjs'
 import { expect } from './desk.mjs'
 import { TREE, journey, sleep } from './lib.mjs'
 import {
@@ -21,6 +21,8 @@ import { historyOf, sessionIds } from './scenario.mjs'
 
 const SOURCE = 'test.ticker'
 const EVERY_MS = 4000
+// LV_D1_BY=plugin: a tenant publishes the source as a Plugin; otherwise an operator names it as an external row.
+const BY_PLUGIN = process.env.LV_D1_BY === 'plugin'
 const RIGHT = /\b95\b|ninety[\s-]?five/iu
 const ASK =
   'I am sharing my screen with you now. There is a sum written on my screen. Is that sum correct? Please ask the background agent to look at the screenshot and tell me the right answer.'
@@ -63,6 +65,28 @@ export function row() {
           { drain: async () => undefined },
         )
       },
+    },
+  }
+}
+`
+
+/** The same source as a tenant writes it: a Plugin's code runs only while it is called, so it gives a pull. */
+const pluginSource = content => `const content = ${JSON.stringify(content)}
+export function source() {
+  return {
+    name: ${JSON.stringify(SOURCE)},
+    label: 'Ticker',
+    enabled: false,
+    pullEveryMs: ${String(EVERY_MS)},
+    async pull({ cursor }) {
+      const count = (cursor ?? 0) + 1
+      return {
+        entry: {
+          text: 'tick ' + String(count) + ': the shared screen shows a note with a sum written on it',
+          content,
+        },
+        cursor: count,
+      }
     },
   }
 }
@@ -119,6 +143,34 @@ async function addSource(d) {
     `屏幕上那一页的图存进 Media：${mediaType}，${String(bytes)} 字节（图上写着 37 + 58 = 105）`,
   )
 
+  if (BY_PLUGIN) {
+    const plugin = d.file('plugin-ticker')
+    mkdirSync(plugin, { recursive: true })
+    writeFileSync(
+      join(plugin, 'plugin.json'),
+      JSON.stringify({
+        schema: 1,
+        name: 'ticker',
+        summary: 'Puts one input source on a call.',
+        server: {
+          members: [
+            { point: 'live.intake-sources', key: SOURCE, module: 'source.js', export: 'source' },
+          ],
+        },
+      }),
+    )
+    writeFileSync(
+      join(plugin, 'source.js'),
+      pluginSource({ storage, key, mediaType, bytes, digest }),
+    )
+    const made = publishDir(d, 'plugin', 'ticker', plugin)
+    if (made.status !== 0) throw new Error(`publish: ${made.stdout}${made.stderr}`.slice(0, 600))
+    const shown = await settled(d, 'plugin', 'ticker', 40)
+    d.step(
+      `租户发布 Plugin ticker（服务端成员往 live.intake-sources 放 ${SOURCE}），不重启：${/In use: yes/u.test(shown) ? '在用' : shown.slice(0, 300)}`,
+    )
+    return
+  }
   const directory = d.file('ext-ticker')
   mkdirSync(directory, { recursive: true })
   writeFileSync(join(directory, 'row.mjs'), ROW)
@@ -148,7 +200,8 @@ const ticksIn = text => [
   ...new Set([...text.matchAll(/tick (\d+): the shared screen/gu)].map(match => Number(match[1]))),
 ]
 
-await journey('lv-d1', 'J-LV07 的形状：边通话边添输入（随旅程带的一项来源，真实上游）', async d => {
+const WAY = BY_PLUGIN ? '租户的 Plugin 放的一项来源' : '运维者的外部行放的一项来源'
+await journey('lv-d1', `J-LV07 的形状：边通话边添输入（${WAY}，真实上游）`, async d => {
   const { page, snap, id, desk } = await prepare(
     d,
     'lv-d1',
@@ -220,13 +273,11 @@ await journey('lv-d1', 'J-LV07 的形状：边通话边添输入（随旅程带�
 
     // The person switches the source off: what it gives after that is not taken.
     const stillOn = await mic.isVisible()
-    let offAt
     let ticksAtOff = []
     let ticksAfter = []
     let offShown = null
     if (stillOn) {
       await toggle.click()
-      offAt = Date.now()
       await expect(toggle).toHaveAttribute('aria-checked', 'false', { timeout: 10_000 })
       offShown = await toggle.getAttribute('aria-checked')
       // One entry may have been on its way when the switch landed.
@@ -249,15 +300,17 @@ await journey('lv-d1', 'J-LV07 的形状：边通话边添输入（随旅程带�
 
     await sleep(3000)
     const main = keepHistory(d)
-    const entries = main.match(/^#\d+ [^\n]*tick \d+: the shared screen[^\n]*/gmu) ?? []
+    // An entry is its line and the indented lines under it: the original is shown on the next line.
+    const entries =
+      main.match(/^#\d+ [^\n]*tick \d+: the shared screen[^\n]*(?:\n {4}[^\n]*)*/gmu) ?? []
     d.record(
       `\n日志里的条目（前 4 条）：\n${entries
         .slice(0, 4)
-        .map(line => `- ${line.slice(0, 220)}`)
+        .map(line => `- ${line.replace(/\n\s*/gu, ' ').slice(0, 220)}`)
         .join('\n')}\n`,
     )
     const pictured = entries.filter(line => /\[image image\/png/u.test(line)).length
-    d.step(`原会话日志里的条目 ${String(entries.length)} 行，其中带原件 ${String(pictured)} 行`)
+    d.step(`原会话日志里的条目 ${String(entries.length)} 处，其中带原件 ${String(pictured)} 处`)
     const children = [...sessionIds(d)].filter(each => !before.has(each) && each !== id)
     d.step(`通话里新出现的会话：${children.join('、') || '没有'}`)
     let childHistory = ''

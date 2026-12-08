@@ -129,7 +129,7 @@ describe('extensions on the points of the official loop live, on the release tre
             view => view?.state === 'connected',
           )
           expect(await reminders(tree, session)).toEqual([])
-          upstream.hangUp(made.id)
+          await upstream.hangUp(made.id)
           await within(
             'the loop selected back',
             () => selectionOf(tree, session),

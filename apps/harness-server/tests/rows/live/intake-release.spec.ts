@@ -102,7 +102,7 @@ describe('the input sources of a call on the release tree (C401, C402)', () => {
             seen => seen.length > 0,
           )
           expect(refs[0]).toEqual(content)
-          upstream.hangUp(made.id)
+          await upstream.hangUp(made.id)
           await within(
             'the leg ended',
             () => lastView(mine),
