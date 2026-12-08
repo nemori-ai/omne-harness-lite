@@ -182,6 +182,11 @@
               "pending": false
             },
             {
+              "name": "LiveAsk",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "LiveRequest",
               "kind": "type",
               "pending": false

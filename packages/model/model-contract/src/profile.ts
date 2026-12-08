@@ -108,6 +108,7 @@ export type LiveProfile = Readonly<{
   audioFormats: readonly [string, ...string[]]
   maxSessionSeconds: string | null
   limits: LiveLimits
+  asks?: true
 }>
 export const GENERATION_PARAMETERS = [
   'prompt',

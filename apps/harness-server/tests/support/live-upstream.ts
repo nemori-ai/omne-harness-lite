@@ -27,10 +27,37 @@ export type LiveUpstreamDouble = Readonly<{
   made(): readonly MadeSession[]
   /** Says one event on the side channel of the session, as the upstream would while the call goes. */
   say(id: string, event: LiveMessage): void
+  /** Says one sentence of a side as transcript deltas; after each, the decision on every question the session's triggers
+   * ask of that side, at the probability given for that delta. */
+  speak(id: string, who: 'caller' | 'model', deltas: readonly SpokenDelta[]): Promise<void>
   /** Says on the side channel of the session that it closed, then closes the channel; waits for it to be attached. */
   hangUp(id: string): Promise<void>
   close(): Promise<void>
 }>
+
+/** One delta of a transcript, where on the upstream clock it was said, and the probability its decision answers. */
+export type SpokenDelta = Readonly<{
+  text: string
+  startMs: number
+  endMs: number
+  probability: number
+}>
+const TRANSCRIPT = {
+  caller: 'session.input_transcript.delta',
+  model: 'session.output_transcript.delta',
+} as const
+
+/** The names of the questions the triggers a session was made with ask on the transcript of one type. */
+function questionsOf(body: unknown, type: string): readonly string[] {
+  const session = (body as { session?: { triggers?: unknown } }).session
+  const triggers = Array.isArray(session?.triggers) ? session.triggers : []
+  return triggers.flatMap(
+    (trigger: { event_type?: unknown; decisions?: { questions?: unknown } }) =>
+      trigger.event_type === type && Array.isArray(trigger.decisions?.questions)
+        ? trigger.decisions.questions.map((question: { name?: unknown }) => String(question.name))
+        : [],
+  )
+}
 
 /** By default the answer is a fixed text; a real browser needs one made from its offer. */
 export async function startLiveUpstream(
@@ -49,6 +76,11 @@ export async function startLiveUpstream(
     const link = sessions.get(id)?.link
     if (link === undefined) throw new Error(`no side channel of ${id}`)
     return link
+  }
+  // The leg is connected once the answer is back; the transport attaches the side channel a moment after.
+  const attached = async (id: string) => {
+    for (let waited = 0; sessions.get(id)?.link === undefined && waited < 10_000; waited += 50)
+      await new Promise(resolve => setTimeout(resolve, 50))
   }
   const server = createServer({ key: readFileSync(keyPath), cert }, (request, response) => {
     const chunks: Buffer[] = []
@@ -79,6 +111,10 @@ export async function startLiveUpstream(
         const type = String(message['type'])
         if (type.endsWith('.append'))
           say(link, { type: `${type}ed`, client_event_id: message['event_id'] })
+        if (type === 'session.close') {
+          say(link, { type: 'session.closed', reason: 'close_requested', usage: { seconds: 3 } })
+          link.close()
+        }
       })
       // The gateway answers the upgrade after the script: the first event goes once that answer is out.
       setImmediate(() => say(link, { type: 'session.started', session: { id } }))
@@ -99,10 +135,34 @@ export async function startLiveUpstream(
     say(id, event) {
       say(linkOf(id), event)
     },
+    async speak(id, who, deltas) {
+      await attached(id)
+      const link = linkOf(id)
+      const asked = questionsOf(sessions.get(id)?.body, TRANSCRIPT[who])
+      for (const { text, startMs, endMs, probability } of deltas) {
+        events += 1
+        const source = `ev_${String(events)}`
+        link.send({
+          event_id: source,
+          type: TRANSCRIPT[who],
+          start_ms: startMs,
+          end_ms: endMs,
+          delta: text,
+        })
+        if (asked.length === 0) continue
+        const answers = asked.map(name => ({ type: 'predicate', name, probability }))
+        say(link, {
+          type: 'decision.event',
+          delegation_id: null,
+          event: { type: 'decision.completed', decision: { model: 'double', answers } },
+          source_event_id: source,
+          source_event_type: TRANSCRIPT[who],
+          trigger_id: 'trg_double',
+        })
+      }
+    },
     async hangUp(id) {
-      // The leg is connected once the answer is back; the transport attaches the side channel a moment after.
-      for (let waited = 0; sessions.get(id)?.link === undefined && waited < 10_000; waited += 50)
-        await new Promise(resolve => setTimeout(resolve, 50))
+      await attached(id)
       const link = linkOf(id)
       say(link, { type: 'session.closed', reason: 'remote_hangup', usage: { seconds: 3 } })
       link.close()

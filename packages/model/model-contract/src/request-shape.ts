@@ -10,6 +10,7 @@ import type {
   ConsumerRef,
   DecisionsModelRequest,
   GenerationModelRequest,
+  LiveAsk,
   LiveModelRequest,
   FixedModelRequest,
   LlmModelRequest,
@@ -518,8 +519,44 @@ function liveContent(
   return succeed({ instructions: input.instructions, history: history.ok, voice: voice.ok })
 }
 
+const ABOUT: ReadonlySet<unknown> = new Set(['caller', 'model'])
+
+function liveAsk(value: unknown, field: string): Checked<LiveAsk> {
+  const record = closed(value, ['name', 'about', 'instructions', 'from'], field)
+  if ('failure' in record) return record
+  const { about, from } = record.ok
+  const name = text(record.ok.name, `${field}/name`)
+  if ('failure' in name) return name
+  if (!ABOUT.has(about)) return rejected(`${field}/about`, 'value')
+  const instructions = text(record.ok.instructions, `${field}/instructions`)
+  if ('failure' in instructions) return instructions
+  if (typeof from !== 'number') return rejected(`${field}/from`, 'type')
+  if (!(from >= 0 && from <= 1)) return rejected(`${field}/from`, 'range')
+  const asked = about === 'caller' ? 'caller' : 'model'
+  return succeed({ name: name.ok, about: asked, instructions: instructions.ok, from })
+}
+
+/** The questions of a live request, each named once; the field names where a bad one is. */
+export function judgeLiveAsks(value: unknown, field: string): Checked<readonly LiveAsk[]> {
+  const asks = sequence(value, field, liveAsk)
+  if ('failure' in asks) return asks
+  const index = asks.ok.findIndex((ask, at) => asks.ok.findIndex(o => o.name === ask.name) !== at)
+  return index >= 0 ? rejected(`${field}/${index}/name`, 'duplicate') : asks
+}
+
+// No question is the same as none asked: the request then has no member asks at all.
+function liveAsks(
+  input: Record<string, unknown>,
+  field: string,
+): Checked<Pick<LiveModelRequest, 'asks'>> {
+  if (!Object.hasOwn(input, 'asks')) return succeed({})
+  const asks = judgeLiveAsks(input.asks, `${field}/asks`)
+  if ('failure' in asks) return asks
+  return succeed(asks.ok.length === 0 ? {} : { asks: asks.ok })
+}
+
 function liveRequest(value: unknown, field: string): Checked<LiveModelRequest> {
-  const record = closed(value, LIVE_KEYS, field, ['standby'])
+  const record = closed(value, LIVE_KEYS, field, ['standby', 'asks'])
   if ('failure' in record) return record
   const routing = requestRouting(record.ok, field)
   if ('failure' in routing) return routing
@@ -533,6 +570,8 @@ function liveRequest(value: unknown, field: string): Checked<LiveModelRequest> {
   if ('failure' in media) return media
   const standby = liveStandby(record.ok, field)
   if ('failure' in standby) return standby
+  const asks = liveAsks(record.ok, field)
+  if ('failure' in asks) return asks
   return succeed({
     kind: 'live',
     ...routing.ok,
@@ -540,6 +579,7 @@ function liveRequest(value: unknown, field: string): Checked<LiveModelRequest> {
     ...content.ok,
     ...standby.ok,
     media: media.ok,
+    ...asks.ok,
     source: source.ok,
   })
 }

@@ -1,7 +1,8 @@
+import type { LiveAsk } from '@omne-harness/model-contract'
 import type { LiveFact, LiveSession } from '@omne-harness/model-contract/provider'
 import type { RouteAccounting } from '../config.ts'
 import { transcriptSegments, unrefTimer } from './segments.ts'
-import { commandMessage, factsOf, LIVE_CLOSE, mediaMessage } from './wire.ts'
+import { commandMessage, deltaIdOf, factsOf, LIVE_CLOSE, mediaMessage } from './wire.ts'
 
 /** The part of a WebSocket a session uses; Node's own `WebSocket` is one. */
 export type LiveSocket = Readonly<{
@@ -19,6 +20,8 @@ export type LiveSessionInput = Readonly<{
   headers: Readonly<Record<string, string>>
   start: Readonly<Record<string, unknown>>
   accounting: Pick<RouteAccounting, 'place' | 'costUnit' | 'generation'>
+  /** The questions of the request, weighed on the decisions of the upstream. */
+  asks?: readonly LiveAsk[]
   socket: LiveSocketFactory
   signal: AbortSignal
   /** The socket is gone: its connection seat is free again. Called once. */
@@ -72,7 +75,7 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
     input.ended()
   }
   const { facts, push, end } = factQueue(() => phase === 'gone', finish)
-  const segments = transcriptSegments({ emit: push, timer: unrefTimer })
+  const segments = transcriptSegments({ emit: push, timer: unrefTimer, asks: input.asks ?? [] })
   const say = (message: Readonly<Record<string, unknown>>) => socket?.send(JSON.stringify(message))
 
   try {
@@ -90,7 +93,8 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
       } catch {
         return
       }
-      for (const fact of factsOf(message, input.accounting)) segments.take(fact)
+      const id = deltaIdOf(message)
+      for (const fact of factsOf(message, input.accounting)) segments.take(fact, id)
     })
     socket.addEventListener('close', finish)
     socket.addEventListener('error', finish)

@@ -15,6 +15,8 @@ const SHOTS = process.env.LV_SHOTS ?? join(TREE, 'tmp/live-line/shots/304')
 const CALLS = process.env.LV_CALLS ?? join(TREE, 'tmp/live-line/logs/304/calls.md')
 const key = process.env.GPT_LIVE_API_KEY ?? ''
 delete process.env.GPT_LIVE_API_KEY
+/** The key this process was given, for a helper of the same process that calls the upstream itself. */
+export const liveKey = () => key
 
 const tenantOf = d => {
   const { tenantId } = JSON.parse(d.read('omne-home/login.json'))
@@ -56,12 +58,17 @@ export async function prepare(d, journeyId, script, { loop = false, setup } = {}
   await d.up()
   await keyLive(d)
   await setup?.(d)
-  const wav = d.file('voice.wav')
-  const voice = speechWav(script, wav)
-  d.step(
-    `人的声音 ${voice.seconds.toFixed(1)} 秒：${voice.said.map(s => `${s.from.toFixed(1)}–${s.to.toFixed(1)} s「${s.text}」`).join('；')}`,
-  )
-  process.env.OMNE_TEST_AUDIO_WAV = loop ? wav : `${wav}%noloop`
+  // No script: the microphone is given in the page (persona.mjs), not by a WAV.
+  let voice
+  if (script === null) delete process.env.OMNE_TEST_AUDIO_WAV
+  else {
+    const wav = d.file('voice.wav')
+    voice = speechWav(script, wav)
+    d.step(
+      `人的声音 ${voice.seconds.toFixed(1)} 秒：${voice.said.map(s => `${s.from.toFixed(1)}–${s.to.toFixed(1)} s「${s.text}」`).join('；')}`,
+    )
+    process.env.OMNE_TEST_AUDIO_WAV = loop ? wav : `${wav}%noloop`
+  }
   const desk = await openDesk(d, 'desk')
   const page = desk.page
   const shots = join(SHOTS, journeyId)
@@ -162,6 +169,8 @@ export async function callAndHangUp(
   let seen = earlier
   let shotMid = false
   let matched
+  // When the page was first seen without the microphone, while nobody had pressed hang up.
+  let offMs = null
   while (Date.now() - pressed < seconds * 1000) {
     const now = await transcript(page)
     for (const line of now.slice(seen)) {
@@ -177,25 +186,29 @@ export async function callAndHangUp(
     await onTick(Date.now() - pressed)
     if (matched === undefined && until(lines)) matched = Date.now()
     if (matched !== undefined && Date.now() - matched > settleMs) break
-    if (!(await mic.isVisible())) break
+    if (!(await mic.isVisible())) {
+      offMs = Date.now() - pressed
+      break
+    }
     await sleep(250)
   }
   const final = (await transcript(page)).slice(earlier)
   await snap(`${label}-before-hang-up`)
   const hangUp = page.getByRole('button', { name: '挂断', exact: true })
-  if (await hangUp.isVisible()) await hangUp.click()
+  const pressedHangUp = await hangUp.isVisible()
+  if (pressedHangUp) await hangUp.click()
   await expect(mic).toBeHidden({ timeout: 20_000 })
   const closed = Date.now()
   const talked = (closed - pressed - micMs) / 1000
   d.step(
-    `人按「挂断」：按下到麦克风熄 ${((closed - pressed) / 1000).toFixed(1)} s，接通着 ${talked.toFixed(1)} s`,
+    `${pressedHangUp ? '人按「挂断」' : '没有人按挂断，通话自己结束'}：按下到麦克风熄 ${((closed - pressed) / 1000).toFixed(1)} s，接通着 ${talked.toFixed(1)} s`,
   )
   await snap(`${label}-hung-up`)
   appendFileSync(
     CALLS,
     `| ${d.dir.split('/').at(-1)} ${label} | ${started} | ${new Date(closed).toISOString()} | ${((closed - pressed) / 1000).toFixed(1)}（接通着 ${talked.toFixed(1)}） |\n`,
   )
-  return { micMs, lines, final, seconds: (closed - pressed) / 1000, talked }
+  return { micMs, lines, final, seconds: (closed - pressed) / 1000, talked, pressedHangUp, offMs }
 }
 
 /** Polls the loop the session stands at until it is not `live` or `seconds` pass; answers the last read and when. */

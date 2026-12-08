@@ -3652,7 +3652,7 @@ export type LiveFrameFact = Readonly<{
     at?: string;
 }> | Readonly<{
     call: string;
-    kind: 'delegation' | 'asleep' | 'awake' | 'command';
+    kind: 'answer' | 'delegation' | 'asleep' | 'awake' | 'command';
     seq: number;
 }> | Readonly<{
     call: string;
@@ -4615,8 +4615,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:526f798137b820853d90ee72a05c421316eda17487dec410cc63847247322656";
-export declare const SESSION_RELEASE_DIGEST = "sha256:526f798137b820853d90ee72a05c421316eda17487dec410cc63847247322656";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:1a9687bdb052312ddab9b8afd46a30a39ee2632843de10335433f85431475bd5";
+export declare const SESSION_RELEASE_DIGEST = "sha256:1a9687bdb052312ddab9b8afd46a30a39ee2632843de10335433f85431475bd5";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

@@ -105,6 +105,76 @@ describe('the answer', () => {
     ])
     expect(theirs).toEqual([...changes, { kind: 'changed', view: { leg, state: 'connected' } }])
   })
+
+  it('LV-8: a watch that starts after the answer gets it only for the login that gave the offer', async () => {
+    const { legs } = world()
+    const leg = await open(legs)
+    await legs.take(call(leg))
+    await legs.answer({ ...call(leg), answer: 'sdp-answer' })
+    const connected = { kind: 'changed', view: { leg, state: 'connected' } }
+    expect(watch(legs, leg, 'someone-else')).toEqual([connected])
+    expect(watch(legs, leg, 'me')).toEqual([
+      { kind: 'answer', leg, answer: 'sdp-answer' },
+      connected,
+    ])
+  })
+})
+
+describe('LV-2: a call that did not take the offer', () => {
+  it('is refused when it answers, fails or closes the leg, and the leg stays as it was', async () => {
+    const { legs } = world()
+    const leg = await open(legs)
+    const early = await legs.answer({ ...call(leg), answer: 'too-soon' })
+    await legs.take(call(leg))
+    const stranger = call(leg, 'c2')
+    const replies = [
+      await legs.answer({ ...stranger, answer: 'not-mine' }),
+      await legs.notOpened({ ...stranger, cause: 'unreachable' }),
+      await legs.closed({ ...stranger, outcome: 'completed' }),
+    ]
+    const notTaker = { kind: 'refused', reason: 'not-taker' }
+    expect(early).toEqual({ kind: 'refused', reason: 'unreachable' })
+    expect(replies).toEqual([notTaker, notTaker, notTaker])
+    expect(await legs.recognize(asked)).toEqual({ kind: 'leg', view: { leg, state: 'taken' } })
+  })
+})
+
+describe('recognizing', () => {
+  it('a request that was never offered is answered as unavailable', async () => {
+    const { legs } = world()
+    await open(legs)
+    expect(await legs.recognize({ ...asked, request: 'never' })).toEqual({ kind: 'unavailable' })
+  })
+})
+
+describe('a watch', () => {
+  it('on a leg there is not, or of another tenant, is answered as unavailable and hears nothing', async () => {
+    const { legs } = world()
+    const leg = await open(legs)
+    const heard: LegChange[] = []
+    const missing = legs.subscribe(
+      { tenant: 't', login: 'me', leg: { ...leg, leg: 'missing' } },
+      c => heard.push(c),
+    )
+    const stranger = legs.subscribe(
+      { tenant: 'other', login: 'me', leg: { ...leg, tenant: 'other' } },
+      c => heard.push(c),
+    )
+    expect([missing, stranger]).toEqual([{ kind: 'unavailable' }, { kind: 'unavailable' }])
+    await legs.take(call(leg))
+    expect(heard).toEqual([])
+  })
+
+  it('stopped hears no later change', async () => {
+    const { legs } = world()
+    const leg = await open(legs)
+    const heard: LegChange[] = []
+    const reply = legs.subscribe({ tenant: leg.tenant, login: 'me', leg }, c => heard.push(c))
+    if (reply.kind !== 'subscribed') throw new Error(JSON.stringify(reply))
+    reply.stop()
+    await legs.take(call(leg))
+    expect(heard).toEqual([{ kind: 'changed', view: { leg, state: 'ready' } }])
+  })
 })
 
 describe('the expiry', () => {

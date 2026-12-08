@@ -74,6 +74,7 @@ export function createLivePreparation<P>(
       history = [],
       voice,
       handshake,
+      asks = [],
       source,
     }) {
       const resolved = await options.profiles.resolve({
@@ -97,6 +98,7 @@ export function createLivePreparation<P>(
         return invalid('voice', 'not-offered')
       const via = handshake === undefined ? 'link' : 'direct'
       if (!definition.media.includes(via)) return invalid('media', `no-evidence-for-${via}`)
+      if (asks.length > 0 && definition.asks !== true) return invalid('asks', 'not-answered')
       const supplier = options.supplierOf({
         principal,
         tenant,
@@ -119,6 +121,7 @@ export function createLivePreparation<P>(
           handshake === undefined
             ? { via: 'link', audio: definition.audioFormats[0] }
             : { via: 'direct', handshake },
+        ...(asks.length === 0 ? {} : { asks }),
       })
       if (!('ok' in judged)) return invalid(judged.failure.field, judged.failure.reason)
       const past = pastLimits(definition.limits, judged.ok.instructions, judged.ok.history)

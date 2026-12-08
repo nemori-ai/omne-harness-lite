@@ -124,6 +124,13 @@ export type LiveRequest = Readonly<{
   voice: string | null
   standby?: Readonly<{ idleSeconds: string }>
   media: Readonly<{ via: 'link'; audio: string }> | Readonly<{ via: 'direct'; handshake: string }>
+  asks?: readonly LiveAsk[]
+}>
+export type LiveAsk = Readonly<{
+  name: string
+  about: 'caller' | 'model'
+  instructions: string
+  from: number
 }>
 /** One generation: the parameters given, sorted by name, each once; and the time by which it must have ended. */
 export type GenerationRequest = Readonly<{

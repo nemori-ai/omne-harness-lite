@@ -21,7 +21,11 @@ export type LiveFrameFact =
       /** When Model received it, by the wall clock. */
       at?: string
     }>
-  | Readonly<{ call: string; kind: 'delegation' | 'asleep' | 'awake' | 'command'; seq: number }>
+  | Readonly<{
+      call: string
+      kind: 'answer' | 'delegation' | 'asleep' | 'awake' | 'command'
+      seq: number
+    }>
   | Readonly<{
       call: string
       kind: 'ended'
