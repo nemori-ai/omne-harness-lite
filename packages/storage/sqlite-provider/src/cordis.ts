@@ -6,10 +6,12 @@ import {
   type HeldFile,
   type HoldDomain,
   type SqlStorage,
+  type StorageNotices,
 } from '@omne-harness/sql-contract'
 import { StorageService, storageHostKey } from '@omne-harness/sql-contract/cordis'
 import { validateConfig, type SqliteStorageConfig } from './config.ts'
 import { leaseKeyOf } from './leases.ts'
+import { CARRIED_NOTICES, noticesOf } from './notices.ts'
 import { createSqliteStorage } from './provider.ts'
 import { connectStorage, serveStorage, type ServiceStorage } from './service.ts'
 import { unitStorage } from './unit-storage.ts'
@@ -25,6 +27,7 @@ class SqliteStorageService extends StorageService {
   override readonly holding: HeldEpoch | undefined = undefined
   /** Beside `holding`: the file the lock of a unit is on, for a process that keeps its units itself. */
   readonly heldFile?: HeldFile
+  readonly [CARRIED_NOTICES]: StorageNotices | undefined
 
   constructor(
     ctx: Context,
@@ -42,6 +45,7 @@ class SqliteStorageService extends StorageService {
     this.commit = (input, options) => storage.commit(input, options)
     this.query = identity => storage.query(identity)
     this.read = (input, options) => storage.read(input, options)
+    this[CARRIED_NOTICES] = noticesOf(storage)
   }
 }
 

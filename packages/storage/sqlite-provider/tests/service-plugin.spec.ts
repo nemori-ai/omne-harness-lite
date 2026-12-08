@@ -1,10 +1,11 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DomainRef, StorageControl } from '@omne-harness/sql-contract'
 import { StorageHostService, type StorageService } from '@omne-harness/sql-contract/cordis'
 import { SqliteStorageServicePlugin } from '../src/cordis.ts'
+import { noticesOf } from '../src/notices.ts'
 import { connectStorage, serveStorage } from '../src/service.ts'
 import {
   buildMaterials,
@@ -77,6 +78,19 @@ describe('the storage a worker assembles from the storage service', () => {
     expect((await provider.storage.query(identity())).kind).toBe('committed')
     expect(storage.hold).toBeUndefined()
     expect(storage.holding).toBeUndefined()
+  })
+
+  it('hears through the storage of its tree a commit another worker sent to the service', async () => {
+    const here = await worker()
+    const other = await worker()
+    const told: unknown[] = []
+    const stop = noticesOf(here)?.subscribe(notice => told.push(notice))
+    expect(stop).toBeTypeOf('function')
+    await other.registerCombination(registration(built))
+    expect((await here.registerCombination(registration(built))).kind).toBe('registered')
+    expect((await other.commit(commitRequest(built))).kind).toBe('committed')
+    await vi.waitFor(() => expect(told.some(notice => 'seq' in (notice as object))).toBe(true))
+    stop?.()
   })
 
   it('gives the host a control that reaches the service, with no readings of its own', async () => {

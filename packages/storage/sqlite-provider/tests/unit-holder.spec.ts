@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { DomainRef, StorageControl } from '@omne-harness/sql-contract'
 import { StorageHostService, type StorageService } from '@omne-harness/sql-contract/cordis'
 import { SqliteStorageServicePlugin } from '../src/cordis.ts'
+import { noticesOf } from '../src/notices.ts'
 import { domainFileOf } from '../src/domain-file.ts'
 import { connectStorage, serveStorage } from '../src/service.ts'
 import { buildReadMaterials, readRequest } from './read-support.ts'
@@ -119,6 +120,17 @@ describe('the storage plugin of a worker that holds units', () => {
     const b = await worker('w2')
     expect(await b.hold?.(unit)).toEqual({ kind: 'held', epoch: 1, owner: 'w1' })
     expect(b.holding?.(unit)).toBeUndefined()
+  })
+
+  it('hears through the storage of its tree its own commit of a unit it holds', async () => {
+    const storage = await worker('w1')
+    const told: unknown[] = []
+    const stop = noticesOf(storage)?.subscribe(notice => told.push(notice))
+    expect(stop).toBeTypeOf('function')
+    await storage.registerCombination(registration(built, { transactionDomain: UNIT }))
+    expect((await storage.commit(note('a'))).kind).toBe('committed')
+    expect(told.some(notice => 'seq' in (notice as object))).toBe(true)
+    stop?.()
   })
 
   it('answers another worker’s read of its unit on its unit port', async () => {

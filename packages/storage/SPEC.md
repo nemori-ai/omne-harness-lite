@@ -270,7 +270,7 @@
 - 只问不认领。`connectStorage` 给出的对象带 `holding(事务域)`：这条连接此刻持有它就答纪元，否则答空；它不向服务发问，也不认领。经 Cordis 的 `storage` 服务时是 `holding`，与 `hold` 并列。
 - 纪元的栅栏。落在有租约的域上的提交，只收持有它的那条连接、在它的纪元上：别的连接来的一律答 `unknown`（`epoch_not_current`），不写；持有者那条连接上给出的纪元不是当前纪元的，也答 `unknown`。没有租约的域照常提交，除非提交给自己写了一个纪元。单元域的唯一栅栏是持有它的连接，纪元是那次的写代际（见[工作单元](../../docs/domains/work-units/README.md)）。
 - 持有者的第一笔提交即认领。给 `connectStorage` 一个持有者（名字与「哪些域归它」），客户端在提交落在这些域上时先 `open` 一次，把答复的纪元记在这条连接上，之后的提交自动带上；域被别的持有者占着时这笔提交答 `unknown`，不写。连接断开清掉记住的纪元，下一笔提交重新认领。一次提交也不泄露写入：认领与提交都经同一条连接、同一个服务的处理。
-- 提交通告：一次 `commit` 答 `committed` 之后，服务向每条连接推 `{domain, generation, seq}`。`seq` 按域递增。订阅方每次订阅先收到一条 `resubscribed`，这时按「这个域可能全变了」处理。之后订阅方只认 `seq` 比自己见过的大的通告。
+- 提交通告：一次 `commit` 答 `committed` 之后，服务向每条连接推 `{domain, generation, seq}`。`seq` 按域递增。订阅方每次订阅先收到一条 `resubscribed`，这时按「这个域可能全变了」处理。之后订阅方只认 `seq` 比自己见过的大的通告。装配树里的行拿到的是存储服务对象（`storage`，可能是它的代理），通告要从这个对象上取得到：三种装法（进程内的提供者、连到存储服务的工作进程、自己持有单元域的工作进程）都把底下那份存储的通告带在服务对象上。
 - 创建一个域失败之后的清理只删自己的文件：仍然持有创建时的锁，并且文件的设备号与 inode 和创建时相同，才删。
 - 只问主人。`serveStorage` 另答 `owner(事务域)` 与 `left(持有者名)`。`owner` 答主人名与这个域此刻是否被持有，没有主人答空。`left` 答这个名字没放手就离开、现在没人持有的域。两者都不认领。服务不在时，客户端的 `ownerOf` 答不出（`undefined`），`leftBy` 答空表。
 - 持有单元的进程的存储。`unitStorage` 把两处拼成一份 `SqlStorage`：租户作用域下只属于一个拥有者的域（`session/`、`slot/`）在本进程的提供者里，以独占锁打开；别的域在存储服务里。调用方看不出一个域在哪一处。
@@ -348,3 +348,4 @@
 | ST-31 | 存储服务不在时，没有一个操作被答成成功或失败：写与查询答 `unknown` 并带原身份，`sync` 与 `ask` 答 `unknown` | 调用方把没有结果的写当成没发生而重发，或者当成已落盘而放行 | 提供者 `tests/service.spec.ts` |
 | ST-32 | 经存储服务写的进程，对外效果出门之前的过闸到达服务 | 效果出门时它依据的事实还没有提交；服务或机器崩掉之后记录没有了，恢复之后重发 | 提供者 `tests/service.spec.ts` 里 `sync` 的两条；应用 `tests/lab/lab-daemon.spec.ts` |
 | ST-33 | 提交通告按域编号，订阅方按号只进不退 | 一条迟到的旧通告盖掉新的值 | 提供者 `tests/service.spec.ts`；会话存储 `tests/directory-seq.spec.ts` |
+| ST-34 | 从装配树里取到的存储上订得到提交通告 | 行订不到通告而不自知：靠通告跟进的缓存与作业只剩定时那一条路 | 提供者 `tests/cordis.spec.ts`、`tests/service-plugin.spec.ts`、`tests/unit-holder.spec.ts`；两个工作进程下 `apps/harness-server/tests/lab/lab-daemon.spec.ts`（画布的待交事件由持有者凭通告交掉） |

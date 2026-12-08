@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CloseLeasePort, StorageControl } from '@omne-harness/sql-contract'
 import { StorageHostService, StorageService } from '@omne-harness/sql-contract/cordis'
 import { SqliteStoragePlugin } from '../src/cordis.ts'
+import { noticesOf } from '../src/notices.ts'
 import { advance, deadlines, gate, openGates, stillPending, tick, until } from './gate.ts'
 import {
   buildMaterials,
@@ -58,6 +59,19 @@ async function hostContext(): Promise<Context> {
 describe('SqliteStoragePlugin', () => {
   it('injects only storageHost', () => {
     expect(SqliteStoragePlugin.inject).toEqual(['storageHost'])
+  })
+
+  it('gives the notices of the storage to who reads it from the tree: a commit made through the service is told', async () => {
+    const ctx = await hostContext()
+    await ctx.plugin(SqliteStoragePlugin, defaultConfig(workspace.storageRoot))
+    const storage = ctx.get('storage') as StorageService
+    const told: unknown[] = []
+    const stop = noticesOf(storage)?.subscribe(notice => told.push(notice))
+    expect(stop).toBeTypeOf('function')
+    await storage.registerCombination(registration(built))
+    expect(kindOf(await storage.commit(commitRequest(built)))).toBe('committed')
+    expect(told).toHaveLength(1)
+    stop?.()
   })
 
   it('provides storage as a StorageService, and a commit works through it', async () => {
