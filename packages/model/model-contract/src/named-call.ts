@@ -9,6 +9,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ResultPart } from './call-surface.ts'
 import { judgeDecisionAsk } from './decision-call.ts'
 import { readOutputSchema } from './output-schema.ts'
+import { judgeLiveAsks } from './request-shape.ts'
 import type { ModelDecisionPreparation } from './decision-preparation.ts'
 import type { ModelGenerationPreparation } from './generation-preparation.ts'
 import type { ModelLivePreparation } from './live-preparation.ts'
@@ -82,6 +83,8 @@ export type NamedLive = Readonly<{
   history?: readonly unknown[] | undefined
   voice?: string | undefined
   media?: unknown
+  /** Questions asked of what each side says, judged with the request. */
+  asks?: unknown
 }>
 export type NamedGeneration = Readonly<{
   model: string
@@ -263,7 +266,7 @@ export async function formNamedLive<P>(
   ports: Pick<NamedCallPorts<P>, 'lives'>,
   access: Access<P>,
   origin: NamedCallOrigin,
-  { model, instructions, history = [], voice, media }: NamedLive,
+  { model, instructions, history = [], voice, media, asks }: NamedLive,
 ): Promise<Outcome<LiveModelRequest, NamedCallRefusal>> {
   const lives = ports.lives()
   if (lives === undefined)
@@ -272,6 +275,15 @@ export async function formNamedLive<P>(
     media === undefined || (typeof media === 'string' && media !== '') ? media : null
   if (handshake === null)
     return refuse('refused', 'invalid-content', 'media is not a handshake reference.')
+  const asked = asks === undefined ? undefined : judgeLiveAsks(asks, 'asks')
+  if (asked !== undefined && 'failure' in asked) {
+    const { field, reason } = asked.failure
+    return refuse(
+      'refused',
+      'invalid-content',
+      `asks is not a list of questions: ${field} ${reason}.`,
+    )
+  }
   const turns = turnsOf(history, origin.message)
   if (typeof turns === 'number')
     return refuse(
@@ -286,10 +298,17 @@ export async function formNamedLive<P>(
     ...(history.length === 0 ? {} : { history: turns }),
     ...(voice === undefined ? {} : { voice }),
     ...(handshake === undefined ? {} : { handshake }),
+    ...(asked === undefined ? {} : { asks: asked.ok }),
     source: origin.source,
   })
   if ('ok' in prepared) return succeed(prepared.ok)
   const { failure } = prepared
+  if (failure.kind === 'invalid' && failure.field === 'asks')
+    return refuse(
+      'refused',
+      'cannot-talk',
+      `${model} answers no questions about what is said on a call: no measured evidence stands behind them.`,
+    )
   if (failure.kind === 'invalid' && failure.field === 'media')
     return refuse(
       'refused',

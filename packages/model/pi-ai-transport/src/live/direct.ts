@@ -3,7 +3,8 @@ import type { LiveDevice, LiveSession } from '@omne-harness/model-contract/provi
 import type { RouteAccounting } from '../config.ts'
 import { transcriptSegments, unrefTimer } from './segments.ts'
 import { factQueue, type LiveSocket, type LiveSocketFactory } from './session.ts'
-import { commandMessage, factsOf, LIVE_CLOSE } from './wire.ts'
+import type { LiveAsk } from '@omne-harness/model-contract'
+import { commandMessage, deltaIdOf, factsOf, LIVE_CLOSE } from './wire.ts'
 
 /** What the upstream answered to the making of a session; a throw is an answer not known. */
 export type LiveCreateAnswer = Readonly<{ status: number; body: string }>
@@ -32,6 +33,8 @@ export type DirectSessionInput = Readonly<{
   body: Readonly<Record<string, unknown>>
   device: LiveDevice
   accounting: Pick<RouteAccounting, 'place' | 'costUnit' | 'generation'>
+  /** The questions of the request, weighed on the decisions of the upstream. */
+  asks?: readonly LiveAsk[]
   create: LiveCreate
   socket: LiveSocketFactory
   signal: AbortSignal
@@ -93,7 +96,7 @@ export function openDirectSession(input: DirectSessionInput): LiveSession {
     input.ended()
   }
   const { facts, push, end } = factQueue(() => phase === 'gone', finish)
-  const segments = transcriptSegments({ emit: push, timer: unrefTimer })
+  const segments = transcriptSegments({ emit: push, timer: unrefTimer, asks: input.asks ?? [] })
   const hear = (data: unknown) => {
     if (phase === 'gone' || typeof data !== 'string') return
     let message: unknown
@@ -108,7 +111,7 @@ export function openDirectSession(input: DirectSessionInput): LiveSession {
       seen.add(id)
     }
     for (const fact of factsOf(message, input.accounting))
-      if (fact.kind !== 'media') segments.take(fact)
+      if (fact.kind !== 'media') segments.take(fact, typeof id === 'string' ? id : null)
   }
   const attach = (made: Made) => {
     phase = 'attaching'

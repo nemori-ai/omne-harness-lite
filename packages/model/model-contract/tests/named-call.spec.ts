@@ -410,6 +410,45 @@ describe('the request of a live call with a named model (C216)', () => {
     }
   })
 
+  it('passes the questions on as given, and says so when the model answers none (C503)', async () => {
+    const asks = [{ name: 'end_call', about: 'caller', instructions: 'True when: bye.', from: 0.9 }]
+    const { seen, ports: given } = ports()
+    expect(await formNamedLive(given, access, origin, { ...asked, asks })).toEqual(succeed(REQUEST))
+    expect(seen.prepare).toStrictEqual([{ ...access, ...asked, asks, source: origin.source }])
+    const none = fail({ kind: 'invalid', field: 'asks', reason: 'not-answered' })
+    expect(
+      await formNamedLive(ports(preparing('lives', none)).ports, access, origin, {
+        ...asked,
+        asks,
+      }),
+    ).toEqual(
+      fail({
+        kind: 'refused',
+        code: 'cannot-talk',
+        text: 'v-1 answers no questions about what is said on a call: no measured evidence stands behind them.',
+      }),
+    )
+    const odd = ports()
+    expect(await formNamedLive(odd.ports, access, origin, { ...asked, asks: 'end_call' })).toEqual(
+      fail({
+        kind: 'refused',
+        code: 'invalid-content',
+        text: 'asks is not a list of questions: asks type.',
+      }),
+    )
+    expect(odd.seen.prepare).toEqual([])
+    const far = ports()
+    const over = [{ ...asks[0], from: 1.5 }]
+    expect(await formNamedLive(far.ports, access, origin, { ...asked, asks: over })).toEqual(
+      fail({
+        kind: 'refused',
+        code: 'invalid-content',
+        text: 'asks is not a list of questions: asks/0/from range.',
+      }),
+    )
+    expect(far.seen.prepare).toEqual([])
+  })
+
   it('says which way of the voice has no evidence behind it when the profile does not take it (C301)', async () => {
     const none = fail({ kind: 'invalid', field: 'media', reason: 'no-evidence-for-direct' })
     const given = ports(preparing('lives', none)).ports

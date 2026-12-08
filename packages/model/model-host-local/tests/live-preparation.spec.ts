@@ -3,6 +3,7 @@ import { createModelProfiles, NO_RESEND_RETRY_POLICY, type SupplierPort } from '
 import {
   estimateLiveTokens,
   formNamedLive,
+  type LiveAsk,
   type ModelFailure,
   type NamedCallOrigin,
 } from '@omne-harness/model-contract'
@@ -59,6 +60,26 @@ const goingOnly = (media: readonly ['link'] | readonly ['direct']) =>
     updatedAt: '2026-11-27T00:00:00Z',
   })
 const SPEAKS_ONLY = liveTaking(['text'], ['voice', 'text'])
+const ANSWERING = createOfficialProfileSource<string>({
+  definitions: DEFINITIONS.map(definition =>
+    definition.kind === 'live' ? { ...definition, asks: true as const } : definition,
+  ),
+  updatedAt: '2026-11-27T00:00:00Z',
+})
+const ASKS: readonly LiveAsk[] = [
+  {
+    name: 'end_call',
+    about: 'caller',
+    instructions: 'True when: the caller ends the call.',
+    from: 0.9,
+  },
+  {
+    name: 'farewell',
+    about: 'model',
+    instructions: 'True when: the model says goodbye.',
+    from: 0.9,
+  },
+]
 
 type Scene = Readonly<{
   off?: readonly string[]
@@ -103,6 +124,7 @@ function scene({
       voice?: string
       history?: readonly never[]
       handshake?: string
+      asks?: readonly LiveAsk[]
     }> = {},
   ) =>
     preparation.prepare({
@@ -113,6 +135,7 @@ function scene({
       ...(more.voice === undefined ? {} : { voice: more.voice }),
       ...(more.history === undefined ? {} : { history: more.history }),
       ...(more.handshake === undefined ? {} : { handshake: more.handshake }),
+      ...(more.asks === undefined ? {} : { asks: more.asks }),
       source: SOURCE,
     })
   return { asked, prepare, preparation }
@@ -172,6 +195,28 @@ describe('the fixed request of a live call', () => {
       expect(asked).toEqual([])
     },
   )
+
+  it('carries the questions as given when the profile answers questions; not counted in any limit (C503)', async () => {
+    const long = ASKS.map(ask => ({ ...ask, instructions: 'x'.repeat(200_000) }))
+    for (const asks of [ASKS, long]) {
+      const prepared = await scene({ source: ANSWERING }).prepare({ asks })
+      if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared))
+      expect(prepared.ok.asks).toEqual(asks)
+      expect(judgeFixedModelRequest(prepared.ok)).toEqual({ ok: prepared.ok })
+    }
+    const none = await scene({ source: ANSWERING }).prepare({ asks: [] })
+    expect(none).toEqual(await scene({ source: ANSWERING }).prepare())
+    expect('ok' in none && 'asks' in none.ok).toBe(false)
+  })
+
+  it('forms no request that asks a question of a profile that answers none, before any credential is read (C503)', async () => {
+    const { prepare, asked } = scene()
+    expect(await prepare({ asks: ASKS })).toEqual({
+      failure: { kind: 'invalid', field: 'asks', reason: 'not-answered' },
+    })
+    expect(asked).toEqual([])
+    expect(await scene().prepare({ asks: [] })).toMatchObject({ ok: { kind: 'live' } })
+  })
 
   it('keeps a voice the profile offers, and refuses another before any credential is read', async () => {
     const offered = await scene().prepare({ voice: 'marin' })

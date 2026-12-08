@@ -12,7 +12,7 @@ export const OPENAI_LIVE_OWNER = '@omne-harness/pi-ai-openai/live'
 export const OPENAI_LIVE_RECORDS: readonly LiveRecord[] = [
   {
     name: 'gpt-live-1.1',
-    revision: '3',
+    revision: '4',
     route: { provider: 'openai', model: 'gpt-live-1.1' },
     status: 'current',
     live: {
@@ -28,6 +28,10 @@ export const OPENAI_LIVE_RECORDS: readonly LiveRecord[] = [
             'measured 2026-12-07 (probe 00, c1 to c9, records c1.jsonl to c9.jsonl): a headless Chromium page made a WebRTC offer, one POST to the live sessions interface with the offer answered 201 with the session id and the answer, and the page connected in 9 calls of 9; offer to answer 0.21 to 0.82 s, to the first inbound audio packet 0.37 to 1.00 s. The side channel, a socket attached to the session by its id with the key, replayed session.started and then carried the transcripts, the usage, session.closed and the answers to its own appends (c1), each event under the same event_id as on the device, and echoes of the audio both ways without one. With client.data_channel.allowed_client_events and allowed_server_events empty, every command the page sent, session.close too, was answered on the page only by error event_not_allowed, and the page got no other event but one info (c2). After the page closed its connection the side channel got session.closed with the final usage in 0.06 to 0.66 s (c1 to c9), reason connection_lost or remote_hangup. A killed browser or a lost network was not measured.',
         },
       ],
+      asks: {
+        evidence:
+          'measured 2026-12-08 (probe 503, calls E to I over a socket and one call direct, records r1.jsonl to r11.jsonl, *.events.json and probe 00 t503.jsonl): session.start with triggers, each of type decisions on session.input_transcript.delta or session.output_transcript.delta with predicate questions of a name and instructions, opened the session beside delegation client; any other field of a trigger answered 400. Each delta of the side asked was answered about 0.1 s later by a decision.event naming the delta by source_event_id with a probability per question, two answers now and then in reverse order, and on the side channel of a direct call too. Half a sentence went to 0.5 and the whole sentence to 0 (G); goodbye went to 1 on its last delta (E, H, the direct call); the model saying goodbye went to 1 on its last delta (H) and a model promising work stayed at 0.13 or under (I). How the decisions are charged is not measured.',
+      },
       voices: ['marin'],
       audioFormats: ['pcm16'],
       maxSessionSeconds: null,

@@ -1,7 +1,6 @@
 import { judgeContentBlock, type ContentBlock } from '@omne-harness/content-block'
 import { readFileSync } from 'node:fs'
 import { decodeModelOperationId, type ModelOperationId } from '@omne-harness/model-contract'
-import type { LiveFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import {
   commandMessage,
@@ -9,6 +8,7 @@ import {
   mediaMessage,
   startMessage,
   LIVE_CLOSE,
+  type WireFact,
 } from '../src/live/wire.ts'
 import { message, textBlock } from './support/chat-record.ts'
 import { judgedLive, OPENING, OPENING_INPUT } from './support/live-history.ts'
@@ -35,7 +35,7 @@ function recorded(direction: 'in' | 'out'): readonly Record<string, unknown>[] {
     .filter(line => line.dir === direction)
     .map(line => line.ev as Record<string, unknown>)
 }
-const kinds = (facts: readonly LiveFact[]) => facts.map(fact => fact.kind)
+const kinds = (facts: readonly WireFact[]) => facts.map(fact => fact.kind)
 
 describe('the messages of a live session read as facts', () => {
   const facts = recorded('in').flatMap(message => factsOf(message, ACCOUNTING))

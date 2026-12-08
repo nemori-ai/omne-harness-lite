@@ -30,6 +30,8 @@ export type LiveRecord = PiModelRecordHead &
       audioFormats: readonly [string, ...string[]]
       maxSessionSeconds: string | null
       limits: Readonly<Record<keyof LiveLimits, LiveRecordLimit>>
+      /** It answers the questions of a request, by this measurement; absent, it answers none. */
+      asks?: Readonly<{ evidence: string }>
     }>
     profile: Readonly<{
       input: readonly [ModelModality, ...ModelModality[]]
@@ -97,6 +99,7 @@ export function officialLiveProfilesOf(
       audioFormats: record.live.audioFormats,
       maxSessionSeconds: record.live.maxSessionSeconds,
       limits: limitsOf(record.live.limits),
+      ...(record.live.asks === undefined ? {} : { asks: true as const }),
       retryPolicy: input.retryPolicy,
     }))
 }
