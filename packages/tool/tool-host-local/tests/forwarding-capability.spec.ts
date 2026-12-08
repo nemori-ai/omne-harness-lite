@@ -496,7 +496,7 @@ it('a target that settles between the last look and the bound is still brought b
   await provider.close()
 })
 
-it('a target waiting at a checkpoint is answered as suspended at once, and a read of it says it may wait for the person (#2092)', async () => {
+it('a target waiting at a checkpoint is looked at until the bound and answered as suspended; a read of it says what it may wait for (#2092)', async () => {
   const f = await forwardingFixture()
   let looks = 0
   const provider = createLocalToolForwarding({
@@ -529,7 +529,7 @@ it('a target waiting at a checkpoint is answered as suspended at once, and a rea
     reference: f.reference,
     reason: 'suspended',
   })
-  expect(looks).toBe(1)
+  expect(looks).toBeGreaterThan(1)
   const read = await capability.readResult({
     kind: 'invocation',
     reference: f.reference,
@@ -542,6 +542,46 @@ it('a target waiting at a checkpoint is answered as suspended at once, and a rea
     reason: 'suspended',
     note: SUSPENDED_NOTE,
   })
+  await attached.finish('returned')
+  await provider.close()
+})
+
+it('a target waiting at a checkpoint that settles within the bound, such as a task of the peer, is brought back as completed (#2099)', async () => {
+  const f = await forwardingFixture()
+  let looks = 0
+  const provider = createLocalToolForwarding({
+    attemptMs: 500,
+    runtime: () => ({
+      queries: {
+        lookup: async () => {
+          looks += 1
+          return succeed({
+            kind: 'found',
+            state: looks < 3 ? { ...f.call.state, phase: 'suspended' } : f.call.state,
+          })
+        },
+      },
+    }),
+    catalog: () => undefined,
+    reader: () => ({
+      present: async () => 'presented',
+      read: async () => fail({ kind: 'unused' }),
+    }),
+    consumer: async () => fail({ kind: 'denied', action: 'unused' }),
+    prepareTarget: async () => succeed(f.target),
+    forwarding: () => ({
+      resume: async () => ({ kind: 'association-unknown' }),
+      invoke: async () => ({ kind: 'accepted', reference: f.reference, state: f.call.state }),
+    }),
+  } as never)
+  const attached = provider.bind(f.parent, scope())
+  const capability = toolsCapabilityOf(attached.context)
+  if (capability === undefined) throw new Error('missing attachment')
+  expect(await capability.execute(f.intent)).toMatchObject({
+    kind: 'completed',
+    value: 'presented',
+  })
+  expect(looks).toBe(3)
   await attached.finish('returned')
   await provider.close()
 })

@@ -58,7 +58,7 @@ const unavailable = (dependency: string) => ({
   diagnostic: 'The Tools capability or its current provider is unavailable.',
 })
 export const SUSPENDED_NOTE =
-  "The target waits at a checkpoint, often for the person's answer on a card in 待你决定. Tell the person, and read it again when they come back."
+  "The target waits at a checkpoint: for the person's answer on a card in 待你决定, or for work it started elsewhere. Tell the person it waits, and read it again later."
 
 const statusResult = (value: unknown): MessageResult => {
   const shown = isPendingSuspended(value) ? { ...value, note: SUSPENDED_NOTE } : value
@@ -139,13 +139,16 @@ function pendingReasonOf(
   return looked.state.phase === 'suspended' ? 'suspended' : reason
 }
 
+const isLookedAgain = (answer: ToolsExecuteAnswer): answer is PendingAnswer =>
+  answer.kind === 'pending' && (answer.reason === 'waiting' || answer.reason === 'suspended')
+
 function isPendingSuspended(value: unknown): value is Readonly<Record<string, unknown>> {
   if (typeof value !== 'object' || value === null) return false
   const { kind, reason } = value as Readonly<Record<string, unknown>>
   return kind === 'pending' && reason === 'suspended'
 }
 
-// A foreground target still running is looked at again, backing off, until it settles or the attempt ends;
+// A foreground target running or waiting at a checkpoint is looked at again, backing off, until it settles or the attempt ends;
 // at the bound it gets one last look, so a result settled since is not left behind.
 async function settledWithin(
   first: ToolsExecuteAnswer,
@@ -154,7 +157,7 @@ async function settledWithin(
   look: (pending: PendingAnswer) => Promise<ToolsExecuteAnswer>,
 ): Promise<ToolsExecuteAnswer> {
   let current = first
-  for (let pause = 5; current.kind === 'pending' && current.reason === 'waiting'; pause *= 2) {
+  for (let pause = 5; isLookedAgain(current); pause *= 2) {
     await pauseFor(Math.min(pause, 80), attempt)
     if (!live()) return current
     current = await look(current)
