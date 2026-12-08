@@ -60,7 +60,7 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string, string?]>> = {
   ],
   'model-unfit': [
     'invalid',
-    'the new session cannot start on that model: {detail}; name another model or effort, or leave them out: Models search lists the model ids, Models inspect the efforts of one',
+    'the new session cannot start on that model: {detail}; name another model or effort, or leave them out',
   ],
   'media-unreadable': [
     'invalid',
