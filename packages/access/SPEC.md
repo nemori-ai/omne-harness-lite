@@ -301,7 +301,7 @@ HTTP 传输把三种情形认作没发出。第一种是连接建立之前就失
 | I-15 | 有贡献不等于开放；开放哪些协议由服务端应用的装配显式选择                             | 装了一个包它就自动对外暴露           | 只有文字                                                                                                                                            |
 | I-18 | 协议契约是纯数据与纯函数，不含 Cordis、存储与服务端的类型                            | 运行时对象成了线上契约               | 依赖检查 `sdk-not-server`、`server-entry-not-sdk`；`public-contract` 的浏览器夹具用例                                                               |
 | I-20 | 一个租户自己的协议只有为这个租户行事的调用者调得到；别的租户与没登录的调用者得到的答复与这份协议不存在时逐字节相同；它不出现在可用性里 | 一个租户看得见另一个租户装了什么、调得到它的代码 | `server-entry/tests/pipeline-tenant-scope.spec.ts`；服务端应用 `tests/rows/plugin-server/protocol-release.spec.ts` |
-| AC-8 | 会话观察不丢唤醒、不停在旧的调用上、不发旧目标的帧                                   | 观察者看不到新提交或看到错位的内容   | `SessionObservation` 模型 `QuiescentIsCurrent`、`TargetIsLatest`、`NoStaleFrame`、`AxesAgree`、`EventuallyCurrent`；实现的用例只有文字              |
+| AC-8 | 会话观察不丢唤醒、不停在旧的调用上、不发旧目标的帧；主调用的流发布之后最终订阅上 | 观察者看不到新提交或看到错位的内容；回复不流式 | `SessionObservation` 模型 `QuiescentIsCurrent`、`TargetIsLatest`、`NoStaleFrame`、`AxesAgree`、`EventuallyCurrent`、`StreamReached`；实现的用例在 `session-observation`，见 Session 规格的 SE-17 与 SE-50 |
 | AC-9 | 租户范围的协议只答给为这个租户行事的调用者：`scoped` 不列别的租户的，也不列整个部署的；可用性里的 `scoped` 只是一个数 | 一个租户看得到另一个租户装了什么 | `server-entry` 的用例：两个租户各一份协议；帧的逐字节用例 |
 | AC-10 | 一份租户协议的契约只有一个出处：plugin 交的那份数据。服务端的条目、`scoped` 的答复、客户端建的协议客户端用的都是它，经同一个 `guestContract` | 两端各写一份，对不上；客户端按一份过时的契约发 | `public-contract` 的性质用例：数据经 `guestContract` 再读回规则数据，逐字相等；两端的用例共用一组夹具 |
 | AC-11 | 客户端 `connection.protocols` 上租户的协议那几项只由「这份登录」与「最近一次读到的 `scoped`」决定；换登录或退出之后，上一份登录的一项都不剩；读不出不取走已有的 | 换了租户还调得到上一个租户的协议；一次读不出让页面的数据都没了 | `client-assembly` 的全化表用例（状态三种乘事件六种）与连接在假传输上的用例 |
