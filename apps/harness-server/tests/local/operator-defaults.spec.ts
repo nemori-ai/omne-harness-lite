@@ -669,5 +669,10 @@ describe('external rows of the local settings', () => {
 
   it('a distribution without rows takes no external row', () => {
     expect(() => externalRowInserts({ rows: [] }, ext)).toThrow(LocalProfileError)
+    expect(() => externalRowInserts({ rows: [] }, ext)).toThrow(
+      'the distribution has no row to place the external rows after',
+    )
+    expect(externalRowInserts({ rows: [] }, [])).toEqual([])
+    expect(externalRowInserts({ rows: [] })).toEqual([])
   })
 })

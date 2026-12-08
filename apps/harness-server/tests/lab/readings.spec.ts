@@ -123,6 +123,16 @@ describe('the line a model request leaves in the lab', () => {
     })
     expect(everyStorage([storageLine(up), storageLine(down)])).toEqual(storageLine(down))
   })
+
+  it('reports statements only when some process counted them', () => {
+    const plain = COUNTED
+    const line = { kind: 'lab-storage', ok: true, storage: plain } as const
+    const summed = everyStorage([line, line])
+    expect(summed).toMatchObject({ kind: 'lab-storage', ok: true })
+    expect('statements' in (summed as { storage: object }).storage).toBe(false)
+    const mixed = everyStorage([line, { ...line, storage: { ...plain, statements: [] } }])
+    expect('statements' in (mixed as { storage: object }).storage).toBe(true)
+  })
 })
 
 describe('the entry kinds the lab tells', () => {
