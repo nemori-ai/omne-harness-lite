@@ -108,6 +108,12 @@ export function createMemoryLegs(sessionInput: SessionInputPort): MemoryLegs {
       void apply(decide(leg, { op: 'leave' }))
       return viewReply(leg.ref)
     },
+    async lose(input) {
+      const leg = find(input.leg, input.tenant)
+      if (leg === undefined) return UNAVAILABLE
+      void apply(decide(leg, { op: 'runtime-lost' }))
+      return viewReply(leg.ref)
+    },
     subscribe(input, tell) {
       const leg = find(input.leg, input.tenant)
       if (leg === undefined) return UNAVAILABLE

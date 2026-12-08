@@ -1431,6 +1431,11 @@
       "config": {}
     },
     {
+      "id": "live-access",
+      "plugin": "liveAccessRow",
+      "config": {}
+    },
+    {
       "id": "media-access",
       "plugin": "mediaAccessRow",
       "config": {}

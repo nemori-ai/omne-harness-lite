@@ -53,6 +53,8 @@ export interface LiveLegs {
   offer(input: OfferInput): Promise<OfferReply>
   recognize(input: RecognizeInput): Promise<LegReply | Unavailable>
   leave(input: Readonly<{ tenant: TenantId; leg: LegRef }>): Promise<LegReply | Unavailable>
+  /** Ends the leg as lost: the side that let the device reach it went away. */
+  lose(input: Readonly<{ tenant: TenantId; leg: LegRef }>): Promise<LegReply | Unavailable>
   subscribe(
     input: Readonly<{ tenant: TenantId; login: LoginRef; leg: LegRef }>,
     listener: (change: LegChange) => void,

@@ -244,6 +244,10 @@ export interface LiveLegs {
         tenant: TenantId;
         leg: LegRef;
     }>): Promise<LegReply | Unavailable>;
+    lose(input: Readonly<{
+        tenant: TenantId;
+        leg: LegRef;
+    }>): Promise<LegReply | Unavailable>;
     subscribe(input: Readonly<{
         tenant: TenantId;
         login: LoginRef;

@@ -29,6 +29,7 @@
   "@omne-harness/legal-identity",
   "@omne-harness/live-contract",
   "@omne-harness/live-cordis-contract",
+  "@omne-harness/live-protocol",
   "@omne-harness/mcp-protocol",
   "@omne-harness/media-protocol",
   "@omne-harness/message",

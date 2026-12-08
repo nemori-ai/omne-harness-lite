@@ -135,6 +135,7 @@
     "schedule-access",
     "notification-access",
     "drb-access",
+    "live-access",
     "media-access",
     "workspace-access",
     "tool-access",
@@ -742,6 +743,13 @@
     },
     {
       "row": "drb-access",
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
+    },
+    {
+      "row": "live-access",
       "names": [
         "principalIssuer",
         "tenantStanding"

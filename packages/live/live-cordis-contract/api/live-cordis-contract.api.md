@@ -19,13 +19,14 @@
 ```ts
 import { Service, type Context } from '@deepseek-ai/cordis';
 import type { LiveLegs } from '@omne-harness/live-contract';
-export type LiveDeviceLegs = Pick<LiveLegs, 'offer' | 'recognize' | 'leave' | 'subscribe'>;
+export type LiveDeviceLegs = Pick<LiveLegs, 'offer' | 'recognize' | 'leave' | 'lose' | 'subscribe'>;
 export declare abstract class LiveLegsService extends Service implements LiveDeviceLegs {
     static readonly provide = "liveLegs";
     constructor(ctx: Context);
     abstract readonly offer: LiveLegs['offer'];
     abstract readonly recognize: LiveLegs['recognize'];
     abstract readonly leave: LiveLegs['leave'];
+    abstract readonly lose: LiveLegs['lose'];
     abstract readonly subscribe: LiveLegs['subscribe'];
 }
 export declare const liveLegsKey = "liveLegs";

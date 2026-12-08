@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'vitest'
+import {
+  ANOTHER,
+  ME,
+  OTHER,
+  SESSION,
+  STRANGER,
+  TENANT,
+  world,
+  type Name,
+} from './fixtures/world.ts'
+
+const leg = 'no-such-leg'
+const SAMPLES: Readonly<Record<Name, unknown>> = {
+  offer: { tenant: TENANT, session: SESSION, request: 'r', offer: 'v=0' },
+  recognize: { tenant: TENANT, session: SESSION, request: 'r' },
+  leave: { tenant: TENANT, session: SESSION, leg },
+}
+const NAMES = Object.keys(SAMPLES) as Name[]
+const COMMITS = ['offer', 'leave']
+
+async function frames(
+  source: Awaited<ReturnType<ReturnType<typeof world>['observe']>>,
+  count: number,
+) {
+  if (source.opened.outcome !== 'succeeded') throw new Error(source.opened.outcome)
+  const seen: unknown[] = []
+  for (let i = 0; i < count; i++) {
+    const next = await source.opened.frames.next()
+    seen.push(next.done === true ? { end: next.value } : next.value)
+    if (next.done === true) break
+  }
+  return seen
+}
+
+describe('steps one to three, for every operation', () => {
+  it.each(NAMES)(
+    '%s: a login that does not act for the tenant is denied; one not known is unavailable',
+    async name => {
+      const w = world()
+      expect(await w.call(name, STRANGER, SAMPLES[name])).toEqual({ outcome: 'denied' })
+      expect(await w.call(name, ME, { ...(SAMPLES[name] as object), tenant: OTHER })).toEqual({
+        outcome: 'denied',
+      })
+      w.state.identity = 'down'
+      expect(await w.call(name, ME, SAMPLES[name])).toEqual({ outcome: 'basis-unavailable' })
+      w.state.identity = 'throws'
+      expect(await w.call(name, ME, SAMPLES[name])).toEqual({ outcome: 'basis-unavailable' })
+    },
+  )
+
+  it.each(NAMES)('%s: with the legs of Live not there, the basis is unavailable', async name => {
+    const w = world()
+    w.state.legs = false
+    expect(await w.call(name, ME, SAMPLES[name])).toEqual({ outcome: 'basis-unavailable' })
+  })
+
+  it.each(NAMES)(
+    '%s: a throw of Live is unknown for a commit and unavailable for a read',
+    async name => {
+      const w = world()
+      const boom = () => {
+        throw new Error('boom')
+      }
+      Object.assign(w.registry, { offer: boom, recognize: boom, leave: boom })
+      expect(await w.call(name, ME, SAMPLES[name])).toEqual({
+        outcome: COMMITS.includes(name) ? 'unknown' : 'basis-unavailable',
+      })
+    },
+  )
+})
+
+describe('an offer', () => {
+  it('opens a ready leg for the login and the same request again finds it', async () => {
+    const w = world()
+    const given = await w.offer(ME)
+    expect(given).toEqual({
+      outcome: 'succeeded',
+      body: { leg: expect.any(String), state: 'ready' },
+    })
+    expect(await w.offer(ME)).toEqual(given)
+    expect(
+      await w.call('recognize', ME, { tenant: TENANT, session: SESSION, request: 'press-1' }),
+    ).toEqual(given)
+    expect(
+      await w.call('recognize', ANOTHER, { tenant: TENANT, session: SESSION, request: 'press-1' }),
+    ).toEqual({ outcome: 'not-found', body: {} })
+  })
+
+  it('is refused while a call holds the session: another device, one connecting, one in a call', async () => {
+    const w = world()
+    const given = await w.offer(ME)
+    const ref = { tenant: TENANT, session: SESSION, leg: (given.body as { leg: string }).leg }
+    expect(await w.offer(ANOTHER, 'x')).toEqual({
+      outcome: 'conflict',
+      body: { reason: 'already-in-call' },
+    })
+    await w.registry.take({ leg: ref, tenant: TENANT, call: 'c1' })
+    expect(await w.offer(ME, 'again')).toEqual({
+      outcome: 'conflict',
+      body: { reason: 'connecting' },
+    })
+    await w.registry.answer({ leg: ref, tenant: TENANT, call: 'c1', answer: 'v=0 answer' })
+    expect(await w.offer(ME, 'third')).toEqual({ outcome: 'conflict', body: { reason: 'in-call' } })
+  })
+
+  it('that the session refuses answers the leg ended, with the reason of the session', async () => {
+    const w = world()
+    w.state.session = async () => ({ kind: 'refused', reason: 'not-allowed' })
+    expect(await w.offer(ME)).toEqual({
+      outcome: 'succeeded',
+      body: {
+        leg: expect.any(String),
+        state: 'ended',
+        reason: { kind: 'not-opened', cause: { by: 'session', reason: 'not-allowed' } },
+      },
+    })
+  })
+})
+
+describe('leaving', () => {
+  it('ends the leg as left; a number no leg has is not found', async () => {
+    const w = world()
+    const { leg: number } = (await w.offer(ME)).body as { leg: string }
+    expect(await w.call('leave', ME, { tenant: TENANT, session: SESSION, leg: number })).toEqual({
+      outcome: 'succeeded',
+      body: { leg: number, state: 'ended', reason: { kind: 'left' } },
+    })
+    expect(await w.call('leave', ME, SAMPLES.leave)).toEqual({ outcome: 'not-found', body: {} })
+  })
+})
+
+describe('watching a leg', () => {
+  it('gives the answer only to the login that gave the offer (LV-8), and ends after the leg ends', async () => {
+    const w = world()
+    const { leg: number } = (await w.offer(ME)).body as { leg: string }
+    const ref = { tenant: TENANT, session: SESSION, leg: number }
+    const open = { tenant: TENANT, session: SESSION, leg: number }
+    const mine = await w.observe(ME, open)
+    const theirs = await w.observe(ANOTHER, open)
+    await w.registry.take({ leg: ref, tenant: TENANT, call: 'c1' })
+    await w.registry.answer({ leg: ref, tenant: TENANT, call: 'c1', answer: 'v=0 answer' })
+    await w.registry.closed({ leg: ref, tenant: TENANT, call: 'c1', outcome: 'completed' })
+    const ended = { kind: 'call-closed', outcome: 'completed' }
+    expect(await frames(mine, 6)).toEqual([
+      { kind: 'changed', view: { leg: number, state: 'ready' } },
+      { kind: 'changed', view: { leg: number, state: 'taken' } },
+      { kind: 'answer', answer: 'v=0 answer' },
+      { kind: 'changed', view: { leg: number, state: 'connected' } },
+      { kind: 'changed', view: { leg: number, state: 'ended', reason: ended } },
+      { end: 'ended' },
+    ])
+    expect(await frames(theirs, 5)).toEqual([
+      { kind: 'changed', view: { leg: number, state: 'ready' } },
+      { kind: 'changed', view: { leg: number, state: 'taken' } },
+      { kind: 'changed', view: { leg: number, state: 'connected' } },
+      { kind: 'changed', view: { leg: number, state: 'ended', reason: ended } },
+      { end: 'ended' },
+    ])
+  })
+
+  it('refuses a leg that is not here, a stranger, and with no legs there', async () => {
+    const w = world()
+    const open = { tenant: TENANT, session: SESSION, leg }
+    expect((await w.observe(ME, open)).opened).toEqual({ outcome: 'invalid' })
+    expect((await w.observe(STRANGER, open)).opened).toEqual({ outcome: 'denied' })
+    w.state.legs = false
+    expect((await w.observe(ME, open)).opened).toEqual({ outcome: 'basis-unavailable' })
+  })
+
+  it('ends when the observer goes away', async () => {
+    const w = world()
+    const { leg: number } = (await w.offer(ME)).body as { leg: string }
+    const source = await w.observe(ME, { tenant: TENANT, session: SESSION, leg: number })
+    expect(await frames(source, 1)).toEqual([
+      { kind: 'changed', view: { leg: number, state: 'ready' } },
+    ])
+    source.abort()
+    expect(await frames(source, 1)).toEqual([{ end: 'unavailable' }])
+  })
+})
+
+describe('the protocol going away', () => {
+  it('ends every leg it opened that has not ended as lost, and no other', async () => {
+    const w = world()
+    const { leg: open } = (await w.offer(ME)).body as { leg: string }
+    const { leg: left } = (await w.offer(ME, 'second', TENANT)).body as { leg: string }
+    expect(open).not.toEqual(left)
+    await w.call('leave', ME, { tenant: TENANT, session: SESSION, leg: left })
+    const { leg: other } = (await w.offer(ME, 'third')).body as { leg: string }
+    await w.held.loseAll(w.registry)
+    const recognized = await w.call('recognize', ME, {
+      tenant: TENANT,
+      session: SESSION,
+      request: 'third',
+    })
+    expect(recognized).toEqual({
+      outcome: 'succeeded',
+      body: { leg: other, state: 'ended', reason: { kind: 'runtime-lost' } },
+    })
+    expect(
+      await w.call('recognize', ME, { tenant: TENANT, session: SESSION, request: 'second' }),
+    ).toEqual({
+      outcome: 'succeeded',
+      body: { leg: left, state: 'ended', reason: { kind: 'left' } },
+    })
+  })
+})

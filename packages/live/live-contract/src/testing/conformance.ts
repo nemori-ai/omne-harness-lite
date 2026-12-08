@@ -192,4 +192,23 @@ export const legsConformance: readonly LegsCase[] = [
       })
     },
   },
+  {
+    name: 'ends a leg as lost when the way of the device goes, tells its watchers once, and only for its tenant',
+    async run(make) {
+      const legs = await make(accept)
+      const leg = await opened(legs)
+      await legs.take(call(leg, 'c1'))
+      await legs.answer({ ...call(leg, 'c1'), answer: 'a' })
+      const seen = watch(legs, leg, 'login-1')
+      assert.deepEqual(await legs.lose({ tenant: 'tenant-b', leg }), { kind: 'unavailable' })
+      const lost = { leg, state: 'ended', reason: { kind: 'runtime-lost' } } as const
+      assert.deepEqual(await legs.lose({ tenant: T, leg }), { kind: 'leg', view: lost })
+      assert.deepEqual(await legs.lose({ tenant: T, leg }), { kind: 'leg', view: lost })
+      assert.deepEqual(seen, [
+        { kind: 'answer', leg, answer: 'a' },
+        { kind: 'changed', view: { leg, state: 'connected' } },
+        { kind: 'changed', view: lost },
+      ])
+    },
+  },
 ]

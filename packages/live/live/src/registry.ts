@@ -107,6 +107,13 @@ export class LegRegistry implements LiveLegs {
     return this.#viewReply(leg.ref)
   }
 
+  async lose(input: Readonly<{ tenant: TenantId; leg: LegRef }>): Promise<LegReply | Unavailable> {
+    const leg = this.#find(input.leg, input.tenant)
+    if (leg === undefined) return UNAVAILABLE
+    void this.#apply(decide(leg, { op: 'runtime-lost' }))
+    return this.#viewReply(leg.ref)
+  }
+
   subscribe(
     input: Readonly<{ tenant: TenantId; login: LoginRef; leg: LegRef }>,
     listener: (change: LegChange) => void,

@@ -671,6 +671,11 @@
       "config": {}
     },
     {
+      "id": "live-access",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "media-access",
       "plugin": "stubPlugin",
       "config": {}

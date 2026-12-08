@@ -163,6 +163,7 @@
 | `schedule-access` | `@omne-harness/schedule-access` 的 `./cordis` 插件 `createScheduleAccessPlugin`：`schedule/v3` 的接入插件。装上这一行，新地址才开放 `schedule/v3` | 无。插件把 `schedule/v3` 的贡献（列、读、修订历史、视图、预览、建与认回、管理与认回 9 个操作）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | `scheduleCommands`、`scheduleQueries`。取不到时调用答 `basis-unavailable`，协议不撤下 | 无 |
 | `notification-access` | `@omne-harness/notification-access` 的 `./cordis` 插件 `createNotificationAccessPlugin`：`notification/v2` 的接入插件。装上这一行，新地址才开放 `notification/v2`。登录能为租户行事时，行事者是这个租户的 owner | 无。插件把 `notification/v2` 的贡献（以一个来源发送与查一次发送，收件、订阅与节拍、去处、目录共 21 个操作，一条观察）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | 通知的五个服务面与 `notificationChanges`。服务面取不到时调用答 `basis-unavailable`，协议不撤下；变化源取不到时观察以不可用结束 | 无 |
 | `drb-access` | `@omne-harness/drb-access` 的 `./cordis` 插件 `createDrbAccessPlugin`：`drbs/v2` 的接入插件。装上这一行，新地址才开放 `drbs/v2`。登录能为租户行事时，DRB 以这个主体发问，经手记录写这个租户的账号 | 无。插件把 `drbs/v2` 的贡献挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | `drb` 与 `drbChanges` 每次现取，不在时调用答 `basis-unavailable` | 无 |
+| `live-access` | `@omne-harness/live-access` 的 `./cordis` 插件 `createLiveAccessPlugin`：`live/v1` 的接入插件。装上这一行，新地址才开放 `live/v1`：设备交 offer、认回、离开、看一份接听。登录能为租户行事时，Live 拿 `session-access` 的 `principalFacts` 从这个主体读出的登录比较是不是同一次登录。撤下时，经它开出、还没结束的接听各以活体丢失结束 | 无。插件把 `live/v1` 的贡献挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | `liveLegs` 每次现取，不在时调用答 `basis-unavailable`，观察不建立 | 无 |
 | `media-access` | `@omne-harness/media-access` 的 `./cordis` 插件 `createMediaAccessPlugin`：`media/v1` 的接入插件。装上这一行，新地址才开放 `media/v1` | 无。插件把 `media/v1` 的贡献（开始上传、追加分片、提交上传、认回上传、分页读字节、描述一份媒体（带预处理的现状）、触发预处理共 7 个操作；观察一份媒体的预处理，帧只说变了）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | `media`。不在时每个操作答依据不可用，协议不撤下 | 无 |
 | `workspace-access` | `@omne-harness/workspace-access` 的 `./cordis` 插件 `createWorkspaceAccessPlugin`：`workspace/v1` 的接入插件。装上这一行，新地址才开放 `workspace/v1`。登录能为租户行事时，行事的主体是这个租户的成员主体 | 无。插件把 `workspace/v1` 的贡献（登记与查一次登记，列出，查看，共 4 个操作，没有观察）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | 工作区的治理面与目录面。服务面取不到时调用答 `basis-unavailable`，协议不撤下 | 无 |
 | `tool-access` | `@omne-harness/tool-access` 的 `./cordis` 插件 `createToolAccessPlugin`：`tool/v1` 的接入插件。装上这一行，新地址才开放 `tool/v1` | 无。插件把 `tool/v1` 的贡献（按调用引用读一次调用与读结果 2 个操作、观察 `observe-call`）挂上 `accessRegistry` | `accessRegistry`；`principalIssuer`（受信，本行用它与按调用读的 `identityOperations`、`tenantStanding`（受信）构造身份的 `createMemberActing`，把登录换成为目标租户行事的主体；资格读口缺席时换不出，调用答 `basis-unavailable`） | `toolRuntime` 的查询、实例与观察。取不到时调用答 `basis-unavailable`，协议不撤下 | 无 |
@@ -437,6 +438,9 @@ flowchart LR
   server-entry --> drb-access
   identity -.-> drb-access
   drb -.-> drb-access
+  server-entry --> live-access
+  identity -.-> live-access
+  live -.-> live-access
   dynamis -->|dynamis| drb-resources
   server-entry --> media-access
   identity -.-> media-access
@@ -641,6 +645,7 @@ flowchart LR
 | `schedule-access` | `principalIssuer`、`tenantStanding` |
 | `notification-access` | `principalIssuer`、`tenantStanding` |
 | `drb-access` | `principalIssuer`、`tenantStanding` |
+| `live-access` | `principalIssuer`、`tenantStanding` |
 | `media-access` | `principalIssuer`、`tenantStanding` |
 | `workspace-access` | `principalIssuer`、`tenantStanding` |
 | `tool-access` | `principalIssuer`、`tenantStanding` |

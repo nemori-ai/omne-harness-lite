@@ -10,6 +10,7 @@ export class LiveLegsProvider extends LiveLegsService {
   readonly offer: LiveLegs['offer']
   readonly recognize: LiveLegs['recognize']
   readonly leave: LiveLegs['leave']
+  readonly lose: LiveLegs['lose']
   readonly subscribe: LiveLegs['subscribe']
 
   constructor(ctx: Context, legs: LiveLegs) {
@@ -17,6 +18,7 @@ export class LiveLegsProvider extends LiveLegsService {
     this.offer = input => legs.offer(input)
     this.recognize = input => legs.recognize(input)
     this.leave = input => legs.leave(input)
+    this.lose = input => legs.lose(input)
     this.subscribe = (input, listener) => legs.subscribe(input, listener)
   }
 }
