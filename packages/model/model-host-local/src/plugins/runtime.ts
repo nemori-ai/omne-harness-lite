@@ -142,11 +142,25 @@ export type ResultPushRecovery = Readonly<{
   scopes(): Reply<readonly Access<unknown>[]>
 }>
 
+type Receiver = ModelResultReceiver<unknown>
+
+export type ModelCrossingLocal = Readonly<{
+  calls: ModelRuntime<unknown>['calls']
+  receiverOf(owner: string): Receiver | null
+}>
+
+export type ModelCrossingBetween = Readonly<{
+  calls?: ModelRuntime<unknown>['calls']
+  receiver?(consumer: ModelDelivery['consumer'], registered: Receiver | null): Receiver | null
+  close?(): void
+}>
+
 export type ResultPushOptions = Readonly<{
   ledger: ResultPushLedger
   limits: ResultPushLimits
   recovery?: ResultPushRecovery
   lookup?: NonNullable<ModelSendBoundary<unknown>['lookupCost']>
+  crossing?(local: ModelCrossingLocal): ModelCrossingBetween
 }>
 
 export type RuntimeEvent =
@@ -395,6 +409,29 @@ function blankRecord(target: Target): ResultPushRecord {
   }
 }
 
+function crossingSlot(crossing: ResultPushOptions['crossing']) {
+  let registered: (owner: string) => Receiver | null = () => null
+  let between: ModelCrossingBetween = {}
+  return {
+    receiverOf: (owner: string): Receiver | null => registered(owner),
+    receiverFor(consumer: ModelDelivery['consumer']): Receiver | null {
+      const here = registered(consumer.owner)
+      return between.receiver === undefined ? here : between.receiver(consumer, here)
+    },
+    publish(
+      child: Context,
+      runtime: ModelRuntime<unknown>,
+      table: ModelResultReceiverTable<unknown>,
+    ): ModelRuntime<unknown> {
+      registered = owner => table.resolve(owner)
+      const put = crossing?.({ calls: runtime.calls, receiverOf: registered }) ?? {}
+      between = put
+      child.effect(() => () => put.close?.(), 'model-host.crossing')
+      return put.calls === undefined ? runtime : { ...runtime, calls: put.calls }
+    },
+  }
+}
+
 function createResultPush(input: StageInput, options: ResultPushOptions): RuntimeStage {
   const { commands, authority, clock, report } = input
   const { ledger, limits, recovery } = options
@@ -619,7 +656,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     const conclude = (next: DeliveryStanding) => {
       if (replaces(standing, next)) standing = next
     }
-    const receiver: ModelResultReceiver<unknown> | null = resolveReceiver(delivery.consumer.owner)
+    const receiver = receivers.receiverFor(delivery.consumer)
     if (receiver === null) {
       report({ kind: 'no-receiver' })
       conclude({ status: 'waiting', reason: 'no-receiver' })
@@ -665,7 +702,8 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     return { delivery, standing, attempts }
   }
 
-  let resolveReceiver: (owner: string) => ModelResultReceiver<unknown> | null = () => null
+  const receivers = crossingSlot(options.crossing)
+  const resolveReceiver = receivers.receiverOf
 
   async function pushResult(record: ResultPushRecord, access: Access): Promise<ResultPushRecord> {
     const held = record.result
@@ -856,9 +894,8 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
         },
         resolve: owner => inner.resolve(owner),
       }
-      resolveReceiver = owner => table.resolve(owner)
       release = ledger.claim()
-      new RuntimeContribution(child, runtime, table)
+      new RuntimeContribution(child, receivers.publish(child, runtime, table), table)
       phase = 'started'
       for (const record of ledger.records()) if (unfinished(record)) wake(record)
       pump()
