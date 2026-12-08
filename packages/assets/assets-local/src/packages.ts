@@ -524,24 +524,24 @@ function packageRecovery(
       : { id: id.id, version, assetRef: publishedAssetRef(id.id) }
   }
 
-  /** Judges a directory that is out of sight: the pins are read first, the record after them. Says whether it was removed. */
+  async function wanted(base: string, origin: Origin): Promise<boolean> {
+    const pinned = (await pinnedPlaces(base)).has(origin.place)
+    await afterStep?.('pins-read')
+    return pinned || (await recorded(origin.assetRef, origin.version))
+  }
+
+  /** Judges a directory that is out of sight, and says whether it was removed; one that cannot be judged goes back. */
   async function judge(base: string, entry: string): Promise<boolean> {
     const origin = originOf(await textOf(join(entry, ORIGIN)))
-    let keep = false
-    if (origin !== undefined && (await isDirectory(join(entry, SET_ASIDE)))) {
-      try {
-        const pinned = (await pinnedPlaces(base)).has(origin.place)
-        await afterStep?.('pins-read')
-        keep = pinned || (await recorded(origin.assetRef, origin.version))
-      } catch (error) {
-        await putBack(base, entry, origin.place)
-        throw error
-      }
-      if (keep) await putBack(base, entry, origin.place)
+    let keep = origin !== undefined && (await isDirectory(join(entry, SET_ASIDE)))
+    const judged = keep
+    try {
+      if (origin !== undefined && judged) keep = await wanted(base, origin)
+    } finally {
+      if (origin !== undefined && keep) await putBack(base, entry, origin.place)
+      await rm(entry, { recursive: true, force: true })
     }
-    const removed = origin !== undefined && !keep && (await isDirectory(join(entry, SET_ASIDE)))
-    await rm(entry, { recursive: true, force: true })
-    return removed
+    return judged && !keep
   }
 
   async function removeOrphan(base: string, origin: Origin): Promise<boolean> {

@@ -25,9 +25,9 @@ it('nothing under the root is removed but a staging and a directory that was set
 it('a directory is set aside before it is judged, and the pins are read before the record (the record-before-pins control)', () => {
   const orphan = between('async function removeOrphan(', '\n  return async (scope')
   expect(orphan.indexOf('await setAside(')).toBeLessThan(orphan.indexOf('return judge('))
-  const judge = between('async function judge(', 'async function removeOrphan(')
-  const pins = judge.indexOf('await pinnedPlaces(')
-  expect([pins > -1, pins < judge.indexOf('await recorded(origin.')]).toEqual([true, true])
+  const wanted = between('async function wanted(', 'async function judge(')
+  const pins = wanted.indexOf('await pinnedPlaces(')
+  expect([pins > -1, pins < wanted.indexOf('await recorded(origin.')]).toEqual([true, true])
 })
 
 it('a publish pins the directory before it looks whether it is there, and lets go of the pin after the record (the look-before-pin and unpin-before-commit controls)', () => {

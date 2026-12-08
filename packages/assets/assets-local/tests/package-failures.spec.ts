@@ -125,12 +125,14 @@ function setup(
     declaration?: () => JsonValue
     judged?: boolean
     afterStep?: (step: PackageStep) => void | Promise<void>
+    stagingArea?: string
   } = {},
 ) {
   const root = 'root' in options ? options.root : scratch()
   const packages = createPublishedPackages({
     packageDurability: localDurableFiles,
     root,
+    stagingArea: options.stagingArea,
     holdingScope: 'tenant-a',
     categories: categories(options.declaration, options.judged),
     records: records(options.records),
@@ -512,6 +514,68 @@ describe('the recovery scan', () => {
     await expect(packages.recover()).rejects.toThrow('unavailable')
     expect(asked).toEqual([`bundle/report ${VERSION}`])
     expect(existsSync(placeOf(root))).toBe(true)
+  })
+
+  const orphan = (root: string): void => {
+    mkdirSync(join(root, 'bundles'), { recursive: true })
+    writeFileSync(join(root, 'bundles', '.category'), 'bundle')
+    writeTree(placeOf(root), FILES)
+  }
+  const outOfSight = (root: string): string[] =>
+    existsSync(join(root, '.trash')) ? readdirSync(join(root, '.trash')) : []
+
+  it('puts a directory back and throws when its record cannot be read once it is out of sight', async () => {
+    let reads = 0
+    const { root, packages } = setup({
+      records: {
+        async readVersionRecord() {
+          reads += 1
+          return reads === 1 ? { ok: undefined } : { failure: 'unavailable' }
+        },
+      },
+    })
+    orphan(root)
+    await expect(packages.recover()).rejects.toThrow('unavailable')
+    expect([existsSync(placeOf(root)), outOfSight(root), reads]).toEqual([true, [], 2])
+  })
+
+  it('counts nothing for a directory that is gone by the time it would be set aside', async () => {
+    const { root, packages } = setup({
+      records: {
+        async readVersionRecord() {
+          rmSync(placeOf(root), { recursive: true, force: true })
+          return { ok: undefined }
+        },
+      },
+    })
+    orphan(root)
+    expect(await packages.recover()).toEqual({ discarded: 0, deferred: [], mismatched: [] })
+    expect(outOfSight(root)).toEqual([])
+  })
+
+  it('clears what was left out of sight and cannot be judged: no origin it can read, or no directory with it', async () => {
+    const { root, packages } = setup()
+    writeTree(join(root, '.trash', 'torn', 'files'), FILES)
+    writeFileSync(join(root, '.trash', 'torn', 'origin'), '{"place":7}')
+    writeTree(join(root, '.trash', 'unwritten', 'files'), FILES)
+    writeFileSync(join(root, '.trash', 'unwritten', 'origin'), 'not json')
+    mkdirSync(join(root, '.trash', 'empty'), { recursive: true })
+    const origin = { place: 'bundles/report/x', assetRef: 'bundle/report', version: VERSION }
+    writeFileSync(join(root, '.trash', 'empty', 'origin'), JSON.stringify(origin))
+    expect(await packages.recover()).toEqual({ discarded: 0, deferred: [], mismatched: [] })
+    expect([outOfSight(root), existsSync(join(root, 'bundles'))]).toEqual([[], false])
+  })
+
+  it('stages in the area of its name, and takes no name that is not a plain one', async () => {
+    const seen: string[][] = []
+    const { root, packages } = setup({
+      stagingArea: 'w2',
+      afterStep: step => void (step === 'staged' && seen.push(readdirSync(root).sort())),
+    })
+    expect(await publish(packages)).toMatchObject({ kind: 'published' })
+    expect(seen).toEqual([['.staging-w2']])
+    expect(() => setup({ stagingArea: '../up' })).toThrow(TypeError)
+    expect(() => setup({ stagingArea: '' })).toThrow(TypeError)
   })
 
   it('never takes a directory whose name is no version for an unrecorded version', async () => {
