@@ -194,8 +194,48 @@ const DISPATCHED = 'Dispatching session: '
 const DISPATCH = JSON.stringify({
   command: 'dispatch',
   intent: '读 README',
-  params: { mode: 'delegate', agent: 'coding', instruction: '读一遍 README，写一句它是做什么的。' },
+  params: {
+    mode: 'delegate',
+    agent: 'coding',
+    instruction: '读一遍 README，写一句它是做什么的。（慢慢读）',
+  },
 })
+/** An agent sent out holds its first reply halfway while its work carries this mark, until the scene lets it go. */
+const SLOWLY = '（慢慢读）'
+const WORKFLOW_ASK = '发起一次工作流去读 README'
+const WORKFLOW_QUICK_ASK = '发起一次很快做完的工作流'
+/** A workflow (B14 to B16) whose one stop sends an agent out; its carrier has the graph for its main area. */
+const flow = instruction =>
+  JSON.stringify({
+    command: 'run',
+    intent: '读 README 的工作流',
+    params: {
+      graph: {
+        start: 'take',
+        vars: {},
+        nodes: {
+          take: { kind: 'take', exits: { taken: { to: 'read' } } },
+          read: {
+            kind: 'agent',
+            agent: "'coding'",
+            instruction: JSON.stringify(instruction),
+            exits: {
+              report: { to: 'end' },
+              failed: { to: 'end' },
+              withdrawn: { to: 'end' },
+              blocked: { to: 'end' },
+            },
+          },
+          end: {
+            kind: 'finish',
+            reply: "'读完了'",
+            exits: { vetoed: { to: 'end', back: 'budget' } },
+          },
+        },
+      },
+      input: '读 README',
+    },
+  })
 /** The releases of the replies held halfway, until the scene that asked for one leaves. */
 const held = []
 const releaseHeld = () => {
@@ -239,6 +279,8 @@ function afterTool(said) {
   if (said.includes(LONG_ASK)) return '构建跑完了：48 个包都通过。'
   if (said.includes(BACKGROUND_ASK)) return '构建在后台跑着，跑完了我再告诉你。'
   if (said.includes(DISPATCH_ASK)) return '派了一个 agent 去读 README，它读完会告诉我。'
+  if (said.includes(WORKFLOW_ASK) || said.includes(WORKFLOW_QUICK_ASK))
+    return '工作流在跑了，做完会告诉我。'
   return '命令跑完了，输出是 visual-walk。'
 }
 
@@ -255,7 +297,21 @@ function answer({ body }) {
       body: JSON.stringify({ error: { message: 'the input is rejected', code: 400 } }),
     }
   if (said.includes(SLOW_ASK)) return { ...reply, ...halfway(body) }
-  if (JSON.stringify(messages).includes(DISPATCHED)) return { ...reply, ...halfway(body) }
+  const whole = JSON.stringify(messages)
+  if (whole.includes(DISPATCHED) && whole.includes(SLOWLY)) return { ...reply, ...halfway(body) }
+  const asking = [WORKFLOW_ASK, WORKFLOW_QUICK_ASK].find(ask => said.includes(ask))
+  if (asking !== undefined && !messages.some(message => message.role === 'tool'))
+    return {
+      ...reply,
+      body: calls(body, [
+        call(
+          0,
+          'call_workflow_visual',
+          'DynamicWorkflow',
+          flow(asking === WORKFLOW_ASK ? `读一遍 README。${SLOWLY}` : '读一遍 README。'),
+        ),
+      ]),
+    }
   if (said.includes(DISPATCH_ASK) && !messages.some(message => message.role === 'tool'))
     return { ...reply, body: calls(body, [call(0, 'call_dispatch_visual', 'Agents', DISPATCH)]) }
   if (last?.role === 'tool') return { ...reply, body: final(body, afterTool(said)) }
@@ -835,6 +891,18 @@ const ON_LOOP = `
       if (tab !== undefined && tab.getAttribute('aria-pressed') !== 'true') tab.click()
       await wait('the loop drawn as a line map', () => side.querySelector('.omne-linemap [role=option]') !== null)
       await settle()`
+
+/** From the conversation that started a workflow, into its carrier through the row of 环 that lists it. */
+const OPEN_CARRIER = `
+      await openSide()
+      const side = conversation().querySelector('.omne-session-side')
+      const tab = [...side.querySelectorAll('[data-segment]')].find(item => item.textContent.trim() === '环')
+      if (tab !== undefined && tab.getAttribute('aria-pressed') !== 'true') tab.click()
+      await wait('the carrier listed', () => side.querySelector('.omne-session-child') !== null)
+      side.querySelector('.omne-session-child [aria-label="进入这个会话"]').click()
+      await wait('the carrier page', () => conversation()?.querySelector('.omne-session-carrier') !== null)
+      await closeSide()`
+const CARRIER_NOW = `conversation().querySelector('.omne-session-carrier .agent-loop-now')?.textContent ?? ''`
 
 const pointerAt = (x, y) => walk =>
   walk.browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
@@ -1436,6 +1504,48 @@ const SCENES = [
       await wait('its row closed', () =>
         conversation().querySelector('.omne-session-child [data-expand]')?.getAttribute('data-open') === 'false')`,
     leave: `await closeSide()`,
+  },
+  {
+    id: 'B14-carrier-running',
+    title: '承载会话：这一页是那张图，派 agent 的那一站在做，停止在头一行的右边',
+    act: `await fresh(); await say(${JSON.stringify(WORKFLOW_ASK)}, '工作流在跑了')` + OPEN_CARRIER,
+    each: `
+      if (bubble() !== null) await closeSide()
+      await wait('a stop at work on the graph', () =>
+        conversation().querySelector('.omne-session-carrier .omne-linemap [role=option][data-state=doing]') !== null)
+      await wait('the stop', () => byText('.omne-session-carrier-head button', '停止') !== undefined)
+      await settle()`,
+  },
+  {
+    id: 'B15-carrier-stopped',
+    title: '承载会话：按停止、确认之后，头上写被中断了，做完的与被停下的',
+    act: `
+      await press('.omne-session-carrier-head button', '停止')
+      await wait('what stopping does', () => conversation().textContent.includes('在跑的节点都会停下'))
+      await press('.omne-session-carrier-head button', '停止')
+      await wait('interrupted', () => (${CARRIER_NOW}).includes('被中断了'))`,
+    each: `
+      if (bubble() !== null) await closeSide()
+      await wait('the outcome first', () => (${CARRIER_NOW}).includes('被停下的'))
+      await settle()`,
+    leave: [() => releaseHeld()],
+  },
+  {
+    id: 'B16-carrier-done',
+    title: '承载会话：工作流做完之后，图还在，点一站看交给它的与它交回的',
+    act:
+      `await fresh(); await say(${JSON.stringify(WORKFLOW_QUICK_ASK)}, '工作流在跑了')` +
+      OPEN_CARRIER +
+      `
+      await wait('the workflow done', () => (${CARRIER_NOW}).includes('做完了'))
+      const read = [...conversation().querySelectorAll('.omne-session-carrier .omne-linemap [role=option]')]
+        .find(row => row.textContent.includes('read'))
+      read.click()`,
+    each: `
+      if (bubble() !== null) await closeSide()
+      await wait('what the stop was given and gave back', () =>
+        conversation().querySelector('.omne-session-carrier-stop')?.textContent.includes('读一遍 README。'))
+      await settle()`,
   },
   {
     id: 'T1-told',

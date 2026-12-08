@@ -1,5 +1,6 @@
 import type { AttachedEntry, Reader } from '@omne-harness/shell-contract'
 import type { ChildSessionsStore } from '../model/child-sessions.ts'
+import type { CallRecordsStore } from '../model/call-records.ts'
 import type { LoopKindsStore } from '../model/loop-kinds.ts'
 import type { SessionLoopSource } from '../model/session-loop.ts'
 import {
@@ -241,6 +242,7 @@ export type LoopTab = Readonly<{
   children: ChildSessionsStore
   enter: (session: string) => void
   kinds: LoopKindsStore
+  records: CallRecordsStore
 }>
 
 /** The side area of a session: the entries others placed, then 环 while a drawing is offered, then 后台 while calls run there. */

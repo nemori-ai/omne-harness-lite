@@ -1276,6 +1276,28 @@ export declare const sessionProtocol: {
             readonly countsAsAccess: true;
             readonly since: 6;
         };
+        readonly 'read-call-record': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly answer: import("@omne-harness/json-text").JsonValue;
+                    readonly request: import("@omne-harness/json-text").JsonValue;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: "login";
+            readonly effect: "read";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly entry: string;
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly countsAsAccess: true;
+            readonly since: 10;
+        };
     };
     readonly name: "session";
     readonly major: 1;

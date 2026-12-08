@@ -56,6 +56,7 @@ const validBodies: Samples = {
     { ...target, controlId: 'control', loop: null },
   ],
   'read-loop-selection': [{ ...target }],
+  'read-call-record': [{ ...target, entry: '42' }],
   'stop-call': [
     { ...target, controlId: 'control', producer },
     { ...target, controlId: 'control', producer, reason: 'not needed' },
@@ -97,6 +98,7 @@ const invalidBodies: Samples = {
     { ...target, controlId: '', loop: 'careful' },
   ],
   'read-loop-selection': [{ tenant }],
+  'read-call-record': [{ ...target }, { ...target, entry: 42 }],
   'stop-call': [
     { ...target, controlId: 'control', producer: { kind: 'agent', call: 'c' } },
     { ...target, controlId: 'control', producer, reason: 7 },
@@ -154,6 +156,9 @@ const successBodies: Samples = {
     { loop: 'sha256:1', selected: 'graph', revision: '7' },
     { loop: null, selected: 'none', revision: '7' },
   ],
+  'read-call-record': [
+    { request: { instruction: '读', n: [1, null] }, answer: { kind: 'withdrawn' } },
+  ],
   'cancel-run': [
     { kind: 'requested', controlId: 'control', run: 'run-1' },
     {
@@ -185,6 +190,8 @@ function expectedRequest(sample: Readonly<Record<string, unknown>>): unknown {
 }
 
 function expectedSuccess(sample: Readonly<Record<string, unknown>>): unknown {
+  if (Object.hasOwn(sample, 'request') && Object.hasOwn(sample, 'answer'))
+    return { request: tree(sample.request), answer: tree(sample.answer) }
   if (!Array.isArray(sample.entries)) return sample
   const entries = sample.entries as readonly Readonly<Record<string, unknown>>[]
   return { ...sample, entries: entries.map(entry => ({ ...entry, payload: tree(entry.payload) })) }
@@ -296,6 +303,10 @@ describe('select-loop', () => {
   it('is new in revision 6, with the read of the selection', () => {
     expect(sessionProtocol.operations['select-loop'].since).toBe(6)
     expect(sessionProtocol.operations['read-loop-selection'].since).toBe(6)
+  })
+
+  it('reads one record of the loop by its entry, new in revision 10', () => {
+    expect(sessionProtocol.operations['read-call-record'].since).toBe(10)
   })
 })
 

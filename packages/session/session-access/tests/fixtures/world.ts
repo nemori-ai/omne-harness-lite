@@ -533,6 +533,7 @@ export function createWorld(
         removed.has('resourceSelections') ? undefined : resourceSelections,
       loopTargets: () => (removed.has('loopTargets') ? undefined : loopTargets),
       loopSelections: () => (removed.has('loopSelections') ? undefined : loopSelections),
+      keptValues: () => undefined,
       permissionModes: () => (removed.has('permissionModes') ? undefined : permissionModes),
       principals,
       facts,

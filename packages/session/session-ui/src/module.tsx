@@ -65,6 +65,7 @@ import {
 } from './points.ts'
 import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
 import { ChildSessionsStore } from './model/child-sessions.ts'
+import { CallRecordsStore } from './model/call-records.ts'
 import { LoopKindsStore } from './model/loop-kinds.ts'
 import type { SessionLoopSource } from './model/session-loop.ts'
 import { BackgroundHint, SideWithBackground, type LoopTab } from './view/background-pane.tsx'
@@ -518,6 +519,7 @@ const apply = (
       shell.navigate(target.page, target.subject)
     },
     kinds: new LoopKindsStore(client),
+    records: new CallRecordsStore(client),
   }
   const modes = new PermissionModeStore(client)
   const held = new SessionWorkStore(client)

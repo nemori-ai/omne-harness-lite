@@ -17,6 +17,8 @@ const PAGE = 50
 type Entry = { view: ChildrenView; listeners: Set<() => void>; issued: number }
 
 /** Reads the children of a session while anything shows them: on the first look, then when told something changed. */
+const UNREAD: ChildrenView = Object.freeze({ kind: 'unread' })
+
 export class ChildSessionsStore {
   private readonly entries = new Map<string, Entry>()
   private readonly client: Client
@@ -26,7 +28,7 @@ export class ChildSessionsStore {
   }
 
   read(tenant: string, session: string): ChildrenView {
-    return this.entries.get(`${tenant}\u0000${session}`)?.view ?? { kind: 'unread' }
+    return this.entries.get(`${tenant}\u0000${session}`)?.view ?? UNREAD
   }
 
   subscribe(tenant: string, session: string, listener: () => void): () => void {

@@ -634,6 +634,11 @@
     margin: 0;
     font-family: var(--omne-font-mono);
   }
+  .omne-session-main:has(> .omne-session-carrier) {
+    max-width: calc(
+      var(--omne-measure-decision) + var(--omne-dialog-width) + var(--omne-space-section)
+    );
+  }
   .omne-session-carrier {
     display: flex;
     flex-direction: column;
@@ -658,7 +663,7 @@
   }
   .omne-session-carrier-stop {
     display: flex;
-    flex: 1 1 var(--omne-dialog-width);
+    flex: 1 1 calc(var(--spacing) * 80);
     flex-direction: column;
     gap: var(--omne-space-inline);
     min-width: 0;

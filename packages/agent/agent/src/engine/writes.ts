@@ -16,6 +16,7 @@ import { minted } from './requests.ts'
 export type Committed = Step | 'changed'
 type JointKind = AgentConfiguration['jointCommits'][number]
 const NONE = { kind: 'none' } as const
+const WITHDRAWN = Object.freeze({ kind: 'withdrawn' as const })
 
 /** The record's commits: one whose outcome is unknown is kept as it was and submitted again before anything else. A
  * commit names only the participants the configuration declares (Agent SPEC 153); another one it names none. */
@@ -74,13 +75,16 @@ export class Writes<P, B extends ContentBlock> {
       const woken = await this.drive.answers.wake(read, view)
       if ('failure' in woken) return woken
     }
-    return succeed(
-      told.map(({ call, request, answer }) => {
-        const node = decider.nodeOf(call)
-        if (node === null) throw new TypeError(`call ${call} was not asked by the graph`)
-        return { kind: 'call-recorded', call, node, request, answer }
-      }),
-    )
+    const records: CallRecord[] = []
+    for (const { call, request, fed } of told) {
+      const node = decider.nodeOf(call)
+      if (node === null) throw new TypeError(`call ${call} was not asked by the graph`)
+      const heard = fed === null ? null : await this.drive.answers.heard(view, fed)
+      if (heard !== null && 'failure' in heard) return heard
+      const answer = heard === null ? WITHDRAWN : ({ kind: 'heard', value: heard.ok } as const)
+      records.push({ kind: 'call-recorded', call, node, request, answer })
+    }
+    return succeed(records)
   }
 
   /** Recognises the commit left unknown: committed before or now, it moves on; refused as stale, it is read again. */

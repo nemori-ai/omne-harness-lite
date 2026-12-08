@@ -3,6 +3,7 @@ import {
   IconButton,
   InlineConfirm,
   LoadingIndicator,
+  LoadingState,
   NoticeLine,
   RetryIcon,
   StopIcon,
@@ -10,7 +11,8 @@ import {
 import { useCallback, useContext, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { stopFace } from '../model/composer.ts'
 import type { LoopKind, LoopKindsStore } from '../model/loop-kinds.ts'
-import { isRecord, textOf } from '../model/plain.ts'
+import type { CallRecordsStore, RecordAsked } from '../model/call-records.ts'
+import { isRecord, type Plain } from '../model/plain.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import type { PickedStop } from '../model/session-loop.ts'
 import type { Open, Run } from '../model/session-machine.ts'
@@ -62,7 +64,7 @@ export function CarrierStop({ run, onStop }: Readonly<{ run: Run; onStop: () => 
   }
 }
 
-type Told = Readonly<{ call: number; request: string; answer: string | null }>
+type Told = Readonly<{ call: number; entry: string; withdrawn: boolean }>
 
 /** The calls a stop of the graph made, from the records the session keeps for people, by the stop's path. */
 function useTold(picked: PickedStop | null): readonly Told[] {
@@ -77,14 +79,63 @@ function useTold(picked: PickedStop | null): readonly Told[] {
     return [
       {
         call: Number(record['call']),
-        request: textOf(record['request']) ?? '',
-        answer: outcome['kind'] === 'withdrawn' ? null : (textOf(outcome['answer']) ?? ''),
+        entry: entry.entryId,
+        withdrawn: outcome['kind'] === 'withdrawn',
       },
     ]
   })
 }
 
-function PickedRecords({ picked }: Readonly<{ picked: PickedStop | null }>) {
+const shown = (value: Plain): string =>
+  typeof value === 'string' ? value : JSON.stringify(value, null, 2)
+const heardOf = (answer: Plain): Plain =>
+  isRecord(answer) && answer['kind'] === 'heard' ? (answer['value'] ?? null) : answer
+
+/** One call of the picked stop, read when it is first looked at: what it was asked, and what the graph heard back. */
+function ToldCall({
+  records,
+  asked,
+  withdrawn,
+}: Readonly<{ records: CallRecordsStore; asked: RecordAsked; withdrawn: boolean }>) {
+  const { tenant, session, entry } = asked
+  const subscribe = useCallback(
+    (listener: () => void) => records.subscribe({ tenant, session, entry }, listener),
+    [records, tenant, session, entry],
+  )
+  const read = useSyncExternalStore(subscribe, () => records.read({ tenant, session, entry }))
+  if (read === 'unread') return <LoadingState label="正在读这一次调用" />
+  if (read === 'unreadable')
+    return (
+      <p className="omne-session-carrier-hint">
+        暂时读不出这一次调用。
+        <IconButton label="再读" variant="ghost" onClick={() => records.again(asked)}>
+          <RetryIcon aria-hidden="true" />
+        </IconButton>
+      </p>
+    )
+  return (
+    <>
+      <CodeSurface name="交给它的" text={shown(read.request)} />
+      {withdrawn ? (
+        <p className="omne-session-carrier-hint">它交回的：被撤回</p>
+      ) : (
+        <CodeSurface name="它交回的" text={shown(heardOf(read.answer))} />
+      )}
+    </>
+  )
+}
+
+function PickedRecords({
+  picked,
+  records,
+  tenant,
+  session,
+}: Readonly<{
+  picked: PickedStop | null
+  records: CallRecordsStore
+  tenant: string
+  session: string
+}>) {
   const told = useTold(picked)
   if (picked === null)
     return <p className="omne-session-carrier-hint">点左边的一站，看它交给它的与它交回的。</p>
@@ -94,14 +145,9 @@ function PickedRecords({ picked }: Readonly<{ picked: PickedStop | null }>) {
       {told.length === 0 ? (
         <p className="omne-session-carrier-hint">这一站还没有交回的东西。</p>
       ) : (
-        told.map(({ call, request, answer }) => (
+        told.map(({ call, entry, withdrawn }) => (
           <section key={call} className="omne-session-carrier-call">
-            <CodeSurface name="交给它的" text={request} />
-            {answer === null ? (
-              <p className="omne-session-carrier-hint">它交回的：被撤回</p>
-            ) : (
-              <CodeSurface name="它交回的" text={answer} />
-            )}
+            <ToldCall records={records} asked={{ tenant, session, entry }} withdrawn={withdrawn} />
           </section>
         ))
       )}
@@ -141,7 +187,12 @@ function CarrierMain({
           onSelect={setPicked}
         />
         <aside className="omne-session-carrier-stop" aria-label="点中的一站">
-          <PickedRecords picked={picked} />
+          <PickedRecords
+            picked={picked}
+            records={loop.records}
+            tenant={tenant}
+            session={state.session}
+          />
         </aside>
       </div>
     </div>

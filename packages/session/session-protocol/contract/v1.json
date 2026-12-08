@@ -8,11 +8,12 @@
     "6": "sha256:616e693488003b8309c23634229dab5bb6b94efe8420fa4a54d5e8a24ed6f455",
     "7": "sha256:5b2dfec834ff36b9fff4e00b291d0021a544dfb0e92ffc2c981df2f2ae7fcad5",
     "8": "sha256:c8a7c6d366e5b9adc74766eab26133b8335a426295babae21606f03492dc1ad9",
-    "9": "sha256:77bca431af88034b968cd495151e7ab4752fdfd9c62191d01bcc374e1c8494ea"
+    "9": "sha256:77bca431af88034b968cd495151e7ab4752fdfd9c62191d01bcc374e1c8494ea",
+    "10": "sha256:67de6d21c3d98805e20a29765e464490a5a07af6dfdac4dc98f93d0efba07bde"
   },
   "major": 1,
   "name": "session",
-  "revision": 9,
+  "revision": 10,
   "rules": {
     "observations": {
       "observe-session": {
@@ -1943,6 +1944,57 @@
           },
           "unknown": true
         }
+      },
+      "read-call-record": {
+        "body": {
+          "fields": {
+            "entry": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "answer": {
+                "rule": {
+                  "kind": "json"
+                }
+              },
+              "request": {
+                "rule": {
+                  "kind": "json"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 10
       },
       "read-history": {
         "body": {

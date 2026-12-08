@@ -155,7 +155,7 @@ type SessionOutcomes = {
     | 'unsupported'
 }
 
-test('the operations are exactly the twenty-nine of session/v1', () => {
+test('the operations are exactly the thirty-one of session/v1', () => {
   expectTypeOf<Name>().toEqualTypeOf<
     | 'create-session'
     | 'query-create-session'
@@ -187,6 +187,7 @@ test('the operations are exactly the twenty-nine of session/v1', () => {
     | 'change-permission-mode'
     | 'select-loop'
     | 'read-loop-selection'
+    | 'read-call-record'
   >()
   expectTypeOf<keyof SessionProtocol['observations']>().toEqualTypeOf<'observe-session'>()
   expectTypeOf(sessionProtocol.name).toEqualTypeOf<'session'>()

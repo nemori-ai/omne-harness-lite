@@ -3,6 +3,7 @@ import type {
   LoopData,
   LoopFinalStanding,
   LoopNamedCall,
+  LoopRecordEntry,
   LoopRecordRead,
   LoopRecordView,
   PendingCall,
@@ -18,6 +19,8 @@ import type { ModelResult } from '../model-result.ts'
 import { toolAnswer } from './reading.ts'
 import { namedCallAt } from './requests.ts'
 
+type Fed = Extract<LoopRecordEntry, { kind: 'fed' }>
+
 const foldedOf = ({ revision }: LoopRecordRead, { fed, calls }: LoopRecordView): LoopFolded => {
   return { revision, fed, calls }
 }
@@ -26,6 +29,8 @@ const foldedOf = ({ revision }: LoopRecordRead, { fed, calls }: LoopRecordView):
 export class Answers<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
   private readonly known = new Map<number, LoopData>()
+  // What an answer read from elsewhere was heard as, by the answer itself: a record and the decider read it once.
+  private readonly read = new Map<string, LoopData>()
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
@@ -41,25 +46,36 @@ export class Answers<P, B extends ContentBlock> {
   ): Promise<Outcome<ReadonlyMap<number, LoopData>, Failure>> {
     for (const entry of read.entries) {
       if (entry.kind !== 'fed' || this.known.has(entry.call)) continue
-      if (entry.answer.kind === 'inline') {
-        this.known.set(entry.call, entry.answer.value)
-        continue
-      }
-      if (entry.answer.kind === 'rejected' || entry.answer.kind === 'failed') {
-        const { answer } = entry
-        const why = answer.kind === 'rejected' ? { rejected: 'reply' } : { failed: true }
-        const text = answer.kind === 'rejected' ? answer.reason : answer.cause
-        this.known.set(entry.call, { ok: false, ...why, text })
-        continue
-      }
-      const value =
-        entry.answer.kind === 'slots'
-          ? await this.host.batches.answer(view, entry.call)
-          : await this.received(view, entry.call, entry.answer.consumption)
+      const value = await this.heard(view, entry)
       if ('failure' in value) return value
       this.known.set(entry.call, value.ok)
     }
     return succeed(this.known)
+  }
+
+  /** What the decider hears of one answer the record feeds; a person reads the same value in the call's record. */
+  async heard(view: LoopRecordView, entry: Fed): Promise<Outcome<LoopData, Failure>> {
+    const { call, answer } = entry
+    switch (answer.kind) {
+      case 'inline':
+        return succeed(answer.value)
+      case 'rejected':
+        return succeed({ ok: false, rejected: 'reply', text: answer.reason })
+      case 'failed':
+        return succeed({ ok: false, failed: true, text: answer.cause })
+      case 'slots':
+      case 'received': {
+        const key = `${String(call)}\u0000${answer.kind === 'slots' ? '' : answer.consumption}`
+        const kept = this.read.get(key)
+        if (kept !== undefined) return succeed(kept)
+        const value =
+          answer.kind === 'slots'
+            ? await this.host.batches.answer(view, call)
+            : await this.received(view, call, answer.consumption)
+        if ('ok' in value) this.read.set(key, value.ok)
+        return value
+      }
+    }
   }
 
   async wake(read: LoopRecordRead, view: LoopRecordView): Promise<Outcome<Wake, Failure>> {

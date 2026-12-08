@@ -3881,7 +3881,10 @@ export type LoopRecordState = Readonly<{
     outcome: LoopOutcome;
     standing: LoopFinalStanding;
 }>;
-export type LoopCallAnswer = LoopAnswer | Readonly<{
+export type LoopCallAnswer = Readonly<{
+    kind: 'heard';
+    value: LoopData;
+}> | Readonly<{
     kind: 'withdrawn';
 }>;
 export type LoopExitCount = Readonly<{

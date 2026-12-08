@@ -3,7 +3,10 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ChildSessionsStore } from '../src/model/child-sessions.ts'
 import type { HistoryEntry } from '../src/model/content.ts'
+import { CallRecordsStore } from '../src/model/call-records.ts'
 import { LoopKindsStore } from '../src/model/loop-kinds.ts'
+import { toTree, type Plain } from '../src/model/plain.ts'
+import { readTenantText } from '@omne-harness/public-contract'
 import type { PickedStop, SessionLoopSource } from '../src/model/session-loop.ts'
 import { BackgroundCallsStore } from '../src/model/background-calls.ts'
 import { SideWithBackground } from '../src/view/background-pane.tsx'
@@ -54,11 +57,14 @@ const kindsOf = (selected: Record<string, string | undefined>) =>
     })),
   } as never)
 
+const NO_RECORDS = new CallRecordsStore({ 'read-call-record': vi.fn() } as never)
+
 function area(
   session: string,
   kinds: LoopKindsStore,
   offered: SessionLoopSource | null = source(),
   entries: readonly HistoryEntry[] = [],
+  records: CallRecordsStore = NO_RECORDS,
 ) {
   const cancel = vi.fn()
   const reader = { get: () => offered ?? undefined, subscribe: () => () => undefined }
@@ -67,6 +73,7 @@ function area(
     children: new ChildSessionsStore({ 'list-sessions': async () => listPage([]) } as never),
     enter: vi.fn(),
     kinds,
+    records,
   }
   render(
     <OpenHistoryContext.Provider value={{ entries, loaded: true }}>
@@ -82,16 +89,24 @@ function area(
   return { cancel }
 }
 
-const recorded = (
-  id: string,
-  node: string,
-  request: string,
-  outcome: Readonly<Record<string, string>>,
-): HistoryEntry => ({
+// A record keeps only the digests of what the call was asked and gave back, as the session's history does.
+const recorded = (id: string, node: string, kind: 'heard' | 'withdrawn'): HistoryEntry => ({
   entryId: id,
   revision: id,
   kind: 'run.call-recorded',
-  payload: { run: 'run-1', record: { call: Number(id), node, request, outcome } },
+  payload: {
+    run: 'run-1',
+    record: {
+      call: Number(id),
+      node,
+      request: `a${id}`.repeat(32),
+      outcome: { kind, answer: `b${id}`.repeat(32) },
+    },
+  },
+})
+const kept = (request: Plain, answer: Plain) => ({
+  outcome: 'succeeded',
+  body: { request: toTree(request), answer: toTree(answer) },
 })
 
 it('draws the graph as the main area of a session running a graph handed in, without a composer, and the conversation for the others (C408)', async () => {
@@ -111,24 +126,67 @@ it('draws the graph as the main area of a session running a graph handed in, wit
   expect(screen.getByTestId('conversation')).toBeTruthy()
 })
 
-it('shows what the picked stop was given and gave back, by its name, and says so when it has none (C408)', async () => {
+it('reads what the picked stop was given and gave back by its records, shows the content and not the digests, and says so when it has none (C408)', async () => {
   const entries = [
-    recorded('1', 'ask', '读一遍 README', { kind: 'inline', answer: '这是一个 harness。' }),
-    recorded('2', 'other', '别的', { kind: 'inline', answer: '别的答复' }),
-    recorded('3', 'ask', '再读一遍', { kind: 'withdrawn', answer: '' }),
+    recorded('1', 'ask', 'heard'),
+    recorded('2', 'other', 'heard'),
+    recorded('3', 'ask', 'withdrawn'),
   ]
-  area('ses_w', kindsOf({ ses_w: 'graph' }), source(), entries)
+  const ask = vi.fn(async ({ entry }: { entry: string }) =>
+    entry === '1'
+      ? kept(
+          { instruction: '读一遍 README' },
+          { kind: 'heard', value: { ok: true, text: '这是一个 harness。', data: null } },
+        )
+      : kept('再读一遍', { kind: 'withdrawn' }),
+  )
+  area(
+    'ses_w',
+    kindsOf({ ses_w: 'graph' }),
+    source(),
+    entries,
+    new CallRecordsStore({ 'read-call-record': ask } as never),
+  )
   await settle()
   expect(screen.getByText('点左边的一站，看它交给它的与它交回的。')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '点问一下' }))
   const panel = document.querySelector('.omne-session-carrier-stop')!
+  expect(screen.getAllByRole('status')).toHaveLength(2)
+  await settle()
+  expect(ask.mock.calls.map(([asked]) => asked)).toEqual([
+    { tenant: readTenantText(TENANT), session: 'ses_w', entry: '1' },
+    { tenant: readTenantText(TENANT), session: 'ses_w', entry: '3' },
+  ])
   expect(panel.textContent).toContain('问一下')
   expect(panel.textContent).toContain('读一遍 README')
   expect(panel.textContent).toContain('这是一个 harness。')
+  expect(panel.textContent).not.toContain('heard')
+  expect(panel.textContent).toContain('再读一遍')
   expect(panel.textContent).toContain('被撤回')
-  expect(panel.textContent).not.toContain('别的答复')
+  expect(panel.textContent).not.toContain('a1a1')
   fireEvent.click(screen.getByRole('button', { name: '点不说话' }))
   expect(panel.textContent).toContain('这一站还没有交回的东西。')
+  fireEvent.click(screen.getByRole('button', { name: '点问一下' }))
+  await settle()
+  expect(ask).toHaveBeenCalledTimes(2)
+})
+
+it('says a call could not be read and reads it again when asked (C408)', async () => {
+  const ask = vi
+    .fn()
+    .mockResolvedValueOnce({ outcome: 'not-found', body: {} })
+    .mockResolvedValueOnce(kept('读一遍 README', { kind: 'heard', value: '读完了' }))
+  const records = new CallRecordsStore({ 'read-call-record': ask } as never)
+  area('ses_w', kindsOf({ ses_w: 'graph' }), source(), [recorded('1', 'ask', 'heard')], records)
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '点问一下' }))
+  await settle()
+  const panel = document.querySelector('.omne-session-carrier-stop')!
+  expect(panel.textContent).toContain('暂时读不出这一次调用。')
+  fireEvent.click(screen.getByRole('button', { name: '再读' }))
+  await settle()
+  expect(panel.textContent).toContain('读完了')
+  expect(ask).toHaveBeenCalledTimes(2)
 })
 
 it('stops only after the person confirms, says what stopping does, and asks again on the same stop when the answer is unknown (C408)', () => {
@@ -165,6 +223,7 @@ it('keeps the tab 环 out of the side area of a session whose main area is the g
     children: new ChildSessionsStore({ 'list-sessions': async () => listPage([]) } as never),
     enter: vi.fn(),
     kinds,
+    records: NO_RECORDS,
   }
   const calls = new BackgroundCallsStore({
     'list-background-calls': async () => ({ outcome: 'succeeded', body: { calls: [] } }),

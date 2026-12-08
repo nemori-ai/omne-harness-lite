@@ -898,6 +898,19 @@ export const sessionProtocol = defineProtocol({
       countsAsAccess: true,
       since: 6,
     },
+    // What a call the loop made of its own was asked and gave back, by its record in this session's history.
+    'read-call-record': {
+      identity: 'login',
+      effect: 'read',
+      limit: 'small',
+      body: ruleCodec(object({ ...target, entry: { rule: text } })),
+      outcomes: {
+        succeeded: ruleCodec(object({ request: { rule: json }, answer: { rule: json } })),
+        'not-found': empty,
+      },
+      countsAsAccess: true,
+      since: 10,
+    },
   },
   observations: {
     'observe-session': {
