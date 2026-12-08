@@ -26,7 +26,7 @@
 | `body`、`own`、`collecting`、`reply` | 活体 | 活体在不在；是不是它记下了发送；是不是正在收产出；提交应答在不在线上 |
 | `framing`、`cancellable`、`up`、`upDone`、`subs` | 上游 | 成帧；能不能取消；作业的状态；有没有完成过；收到过几次提交 |
 | `held` | 媒体 | 已存下并被持有的产出 |
-| `crashes` | 只为检查 | 活体丢过几次 |
+| `crashes`、`dropped` | 只为检查 | 活体丢过几次；期限收场的那一刻上游其实已经完成 |
 
 ## 2. 规则
 
@@ -37,7 +37,7 @@
    - 失败了就以 `upstream` 失败。
    - 被取消了就以被中断收场。
    - 已过期就以 `output` 失败。
-   - 期限只在续收时判，过了就以 `deadline` 失败（`Deadline`）。
+   - 期限只在续收时判。过了也照问上游这一次，已有终局的照上面处理；上游还在跑，才请它取消，以 `deadline` 失败（`Deadline`）。
 4. 同步接口在应答里交出产出（`RecvSync`）。它也有期限（`SyncDeadline`），取消让传输停流（`SyncStop`）。
 5. 每份产出先存进媒体、被持有（`Store`），之后才写成块（`Seal`）。全部写成块才以完成收场（`SettleCompleted`）。地址过期就以 `output` 失败，已存的仍被持有（`OutputLost`）。
 6. 新的活体只按耐久事实接手（`Takeover`）：
@@ -63,6 +63,7 @@
 | `SealedAreHeld`、`CompletedHasStoredProducts`、`SealedStable` | 写成块的产出都已存下并被持有；完成的调用每份产出都已写成块；块与持有不会被抹掉 | MD-64 |
 | `CompletedOnlyIfUpstreamDone`、`InterruptedHonest` | 上游没说完成就不以完成收场；被中断只在没发出或上游确认停下时成立 | MD-65 |
 | `Settles` | 每次调用终究收场；上游永不答复、活体丢有限次时也成立 | MD-66 |
+| `DeadlineKeepsFinished` | 上游已完成的作业不被期限丢掉 | — |
 | `TypeOK`、`JobOnlyForJobs`、`OutcomeStable` | 取值合法；句柄只在作业型接口上有；结局成立后不变 | — |
 
 ## 4. 配置
@@ -78,6 +79,7 @@
 | `settle-early` | 有一份写成块就以完成收场 | `CompletedHasStoredProducts` 红 |
 | `interrupt-on-request` | 作业已提交，取消一请求就以被中断收场，不等上游 | `InterruptedHonest` 红 |
 | `no-deadline` | 没有期限 | `Settles` 红 |
+| `deadline-discards` | 期限过了不看上游就以失败收场 | `DeadlineKeepsFinished` 红 |
 | 九份 `*-reachable` | 没有。各带一条「永远不会」 | 那一条红，说明对应的状态到得了 |
 
 `*-reachable` 盖住的状态：

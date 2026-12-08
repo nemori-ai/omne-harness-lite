@@ -338,8 +338,11 @@ describe('decode: events written for the case', () => {
 })
 
 describe('decode: refusals', () => {
-  const SIGNATURE_REFUSAL =
-    '{"type":"error","error":{"type":"invalid_request_error","message":"messages.1.content.0: Invalid `signature` in `thinking` block"}}'
+  const SIGNATURE_WORDS = 'messages.1.content.0: Invalid `signature` in `thinking` block'
+  const SIGNATURE_REFUSAL = JSON.stringify({
+    type: 'error',
+    error: { type: 'invalid_request_error', message: SIGNATURE_WORDS },
+  })
 
   it('classifies a refused signature as replay-rejected', () => {
     expect(decoderOf().refused?.(400, SIGNATURE_REFUSAL)).toEqual({
@@ -352,8 +355,15 @@ describe('decode: refusals', () => {
 
   // T2: only a request that carried reasoning state back can be refused for it.
   it.each([
-    [true, { cause: 'replay-rejected', replayCarried: true, diagnostic: 'replay-signature' }],
-    [false, { cause: 'input-rejected', diagnostic: 'replay-not-carried' }],
+    [
+      true,
+      {
+        cause: 'replay-rejected',
+        replayCarried: true,
+        diagnostic: `replay-signature: ${SIGNATURE_WORDS}`,
+      },
+    ],
+    [false, { cause: 'input-rejected', diagnostic: `replay-not-carried: ${SIGNATURE_WORDS}` }],
   ] as const)(
     'ends the dispatch on that refusal by whether it carried state (%s)',
     async (carried, fault) => {
@@ -419,7 +429,11 @@ describe('decode: refusals', () => {
         kind: 'ended',
         termination: {
           kind: 'failed',
-          fault: { cause: 'input-rejected', diagnostic: 'http-400', upstreamStatus: '400' },
+          fault: {
+            cause: 'input-rejected',
+            diagnostic: 'http-400: max_tokens: too large',
+            upstreamStatus: '400',
+          },
         },
       },
     ])

@@ -121,6 +121,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'loopNamedCallOf',
     'loopNeeds',
     'loopNodeExits',
+    'loopNodeWays',
     'loopObligations',
     'loopPointPosition',
     'loopReadAction',

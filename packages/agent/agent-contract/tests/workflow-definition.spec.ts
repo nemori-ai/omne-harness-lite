@@ -45,6 +45,8 @@ const RULES: WorkflowRules = {
     without: ['wait', 'detach'],
     required: { finish: ['reply'] },
   }),
+  graphDefects: graph =>
+    graph.start === 'take' ? [] : [`the owner refuses a graph that starts at ${graph.start}`],
   shapeDefect: (shape, of) =>
     (shape as { type?: unknown }).type === 'object' ? null : `the ${of} shape is not of an object`,
 }
@@ -241,6 +243,11 @@ describe('a workflow definition body that is refused', () => {
       reason: 'the outcome shape is not of an object',
     })
     expect(refused({ ...WHOLE, graph: 5 }).code).toBe('invalid-graph')
+    const finishing = { start: 'end', vars: {}, nodes: { end: GRAPH.nodes.end } }
+    expect(refused({ ...WHOLE, graph: finishing })).toEqual({
+      code: 'invalid-graph',
+      reason: 'workflow.json: the owner refuses a graph that starts at end',
+    })
     expect(refused({ ...WHOLE, points: [] })).toEqual({
       code: 'unknown-field',
       reason: 'the body has the field "points"',

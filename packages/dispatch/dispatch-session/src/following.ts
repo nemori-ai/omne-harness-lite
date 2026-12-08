@@ -10,6 +10,7 @@ import type { TenantId as LegalTenant } from '@omne-harness/legal-identity'
 import type {
   InputFate as SessionInputFate,
   RunId,
+  RunState,
   SessionId,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
@@ -65,37 +66,59 @@ function standingOf(fate: SessionInputFate): Standing {
       return { at: fate.terminal === 'active' ? 'going' : 'over', run: fate.run }
   }
 }
+
+function standingOfRun(run: RunState): Standing {
+  switch (run.kind) {
+    case 'none':
+      return WAITING
+    case 'active':
+      return { at: 'going', run: run.run }
+    case 'terminal':
+      return { at: 'over', run: run.terminal.run }
+  }
+}
 const REQUESTED: CancelAnswer = Object.freeze({ kind: 'requested' })
 const UNKNOWN: CancelAnswer = Object.freeze({ kind: 'unknown' })
+
+const endedBy = ({ outcome, reason, node }: RunEnd, located: boolean): InputFate =>
+  outcome === 'failed'
+    ? { kind: 'failed', detail: failedDetail(reason, located ? node : null) }
+    : { kind: 'cancelled', detail: 'the run was cancelled' }
+
+/** The fate of the starting input: absent for no such input or tenant, unknown when it cannot be read now. */
+async function startOf(calls: SessionCalls, tenant: TenantId, dispatch: Started): Promise<Start> {
+  const legal = legalTenantOf(tenant)
+  if (legal === undefined) return 'absent'
+  const answer = await called(() =>
+    calls.fate({
+      tenant: legal,
+      session: sessionId(dispatch.session),
+      input: identitiesOf(legal, 'instruction', dispatch.id).input,
+    }),
+  )
+  if (answer === 'unknown') return 'unknown'
+  if ('ok' in answer) return { legal, fate: answer.ok }
+  return answer.failure.kind === 'denied' ? 'absent' : 'unknown'
+}
+
+async function workflowRunOf(
+  calls: SessionCalls,
+  legal: LegalTenant,
+  session: SessionId,
+): Promise<PortRead<Standing | null>> {
+  const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
+  if (work.kind !== 'read') return UNAVAILABLE
+  return read(work.value === null ? null : standingOfRun(work.value.run))
+}
 
 /** The starting input of a dispatched session: where it is, whether an input is there, and the stop of its run. */
 export function createFollowing(
   calls: SessionCalls,
 ): Pick<DispatchSessions, 'startFate' | 'has' | 'cancelStart'> {
-  /** The fate of the starting input: absent for no such input or tenant, unknown when it cannot be read now. */
-  const startOf = async (tenant: TenantId, dispatch: Started): Promise<Start> => {
-    const legal = legalTenantOf(tenant)
-    if (legal === undefined) return 'absent'
-    const answer = await called(() =>
-      calls.fate({
-        tenant: legal,
-        session: sessionId(dispatch.session),
-        input: identitiesOf(legal, 'instruction', dispatch.id).input,
-      }),
-    )
-    if (answer === 'unknown') return 'unknown'
-    if ('ok' in answer) return { legal, fate: answer.ok }
-    return answer.failure.kind === 'denied' ? 'absent' : 'unknown'
-  }
-
   const latestEnd = (legal: LegalTenant, session: SessionId): Promise<PortRead<RunEnd>> =>
     latestEndOf((cursor, pageBytes) =>
       calls.history({ tenant: legal, session, kinds: REPLY_KINDS, cursor, pageBytes }),
     )
-  const endedBy = ({ outcome, reason, node }: RunEnd, located: boolean): InputFate =>
-    outcome === 'failed'
-      ? { kind: 'failed', detail: failedDetail(reason, located ? node : null) }
-      : { kind: 'cancelled', detail: 'the run was cancelled' }
 
   const byLatestEnd = async (
     legal: LegalTenant,
@@ -112,7 +135,6 @@ export function createFollowing(
   const givenBack = async (
     legal: LegalTenant,
     session: SessionId,
-    located: boolean,
   ): Promise<PortRead<InputFate>> => {
     const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
     if (work.kind !== 'read') return UNAVAILABLE
@@ -120,7 +142,19 @@ export function createFollowing(
     if (work.value.run.kind === 'active') return read({ kind: 'running' })
     const end = await latestEnd(legal, session)
     if (end.kind !== 'read') return UNAVAILABLE
-    return read(end.value.outcome === 'failed' ? endedBy(end.value, located) : { kind: 'waiting' })
+    return read(end.value.outcome === 'failed' ? endedBy(end.value, false) : { kind: 'waiting' })
+  }
+
+  const workflowFate = async (
+    legal: LegalTenant,
+    session: SessionId,
+  ): Promise<PortRead<InputFate>> => {
+    const run = await workflowRunOf(calls, legal, session)
+    if (run.kind !== 'read') return UNAVAILABLE
+    if (run.value === null) return read({ kind: 'absent' })
+    if (run.value.at === 'waiting') return read({ kind: 'waiting' })
+    if (run.value.at === 'going') return read({ kind: 'running' })
+    return byLatestEnd(legal, session, true)
   }
 
   const answeredFate = async (
@@ -156,7 +190,7 @@ export function createFollowing(
 
   return {
     async startFate(tenant, dispatch): Promise<PortRead<InputFate>> {
-      const start = await startOf(tenant, dispatch)
+      const start = await startOf(calls, tenant, dispatch)
       if (start === 'absent') return read({ kind: 'absent' })
       if (start === 'unknown') return UNAVAILABLE
       const { legal, fate } = start
@@ -164,9 +198,8 @@ export function createFollowing(
       const workflow = dispatch.mode === 'workflow'
       switch (fate.kind) {
         case 'pending':
-          return fate.returnedFrom === null
-            ? read({ kind: 'waiting' })
-            : givenBack(legal, session, workflow)
+          if (workflow) return workflowFate(legal, session)
+          return fate.returnedFrom === null ? read({ kind: 'waiting' }) : givenBack(legal, session)
         case 'taken':
           return read({ kind: 'running' })
         case 'settled':
@@ -195,16 +228,23 @@ export function createFollowing(
     },
 
     async cancelStart(tenant, dispatch): Promise<CancelAnswer> {
-      const start = await startOf(tenant, dispatch)
+      const start = await startOf(calls, tenant, dispatch)
       if (start === 'absent') return STOPPED
       if (start === 'unknown') return UNKNOWN
       const { legal } = start
-      const stands = standingOf(start.fate)
-      if (stands.at === 'waiting') return REQUESTED
       const to = sessionId(dispatch.session)
+      const workflow = dispatch.mode === 'workflow'
+      const found: PortRead<Standing | null> =
+        workflow && start.fate.kind === 'pending'
+          ? await workflowRunOf(calls, legal, to)
+          : read(standingOf(start.fate))
+      if (found.kind !== 'read') return UNKNOWN
+      if (found.value === null) return STOPPED
+      const stands = found.value
+      if (stands.at === 'waiting') return REQUESTED
       if (stands.at === 'over') {
         const { run } = stands
-        return dispatch.mode === 'workflow' && run !== null ? settled(legal, to, run) : STOPPED
+        return workflow && run !== null ? settled(legal, to, run) : STOPPED
       }
       const cancelled = await called(() =>
         calls.cancelRun({

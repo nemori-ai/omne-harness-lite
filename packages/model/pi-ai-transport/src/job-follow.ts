@@ -1,6 +1,6 @@
 // A job is asked how it is doing, or to stop, only at the host its submission named; neither sends it again.
 // A product is taken without the credential, from a named host only, and answers unavailable while it may still come.
-import { createWriteStream, type WriteStream } from 'node:fs'
+import type { WriteStream } from 'node:fs'
 import type { IncomingHttpHeaders } from 'node:http'
 import { request, type RequestOptions } from 'node:https'
 import type { GenerationOutput, ModelFault } from '@omne-harness/model-contract'
@@ -71,7 +71,7 @@ function fetchBytes(
   resources: ExchangeResources,
   ask: Ask,
   signal: AbortSignal,
-  into: string | null = null,
+  into: (() => WriteStream) | null = null,
 ): Promise<Fetched> {
   if (resources.closed || signal.aborted)
     return Promise.resolve<Fetched>({ kind: 'failed', diagnostic: 'stopped' })
@@ -98,7 +98,7 @@ function fetchBytes(
     }
     const req = request(ask.url, options, res => {
       const status = res.statusCode ?? 0
-      const sink = into !== null && status === 200 ? createWriteStream(into) : null
+      const sink = into !== null && status === 200 ? into() : null
       file = sink
       sink?.on('error', () => fail('product-write'))
       const chunks: Buffer[] = []
@@ -236,7 +236,7 @@ async function takeProduct(
       maxBytes: route.maxProductBytes,
     },
     signal,
-    files.path(index),
+    () => files.write(index),
   )
   if (got.kind === 'failed')
     return {

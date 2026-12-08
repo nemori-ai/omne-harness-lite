@@ -15,6 +15,7 @@ import type { RouteAccounting } from '../config.ts'
 import { unreportedCost } from '../cost-lookup.ts'
 import type { PiProtocolFrame, PiResponseDecoder } from '../family.ts'
 import { statusFault } from '../termination.ts'
+import { withWords } from '../upstream-words.ts'
 import {
   readChunk,
   type Chunk,
@@ -216,7 +217,7 @@ function accounted(
 }
 
 function reduce(input: DecoderInput, phase: Streaming | Finished, chunk: Chunk): StepResult {
-  if (chunk.error !== null) return inBandError(chunk.error.code)
+  if (chunk.error !== null) return inBandError(chunk.error.code, chunk.error.words)
   const serving = servingOf(input.record, phase.serving, chunk)
   if ('fault' in serving) return serving
   return phase.kind === 'streaming'
@@ -240,10 +241,10 @@ function servingOf(
   return { ok: fixed }
 }
 
-function inBandError(code: number | null): Refusal {
-  if (code === null)
-    return { fault: { cause: 'unclassified', diagnostic: 'in-band-error', upstreamStatus: null } }
-  return { fault: statusFault(code, 'in-band-error') }
+function inBandError(code: number | null, words: string | null): Refusal {
+  const diagnostic = withWords('in-band-error', words)
+  if (code === null) return { fault: { cause: 'unclassified', diagnostic, upstreamStatus: null } }
+  return { fault: statusFault(code, diagnostic) }
 }
 
 type Serves = Streaming & Readonly<{ serving: Serving }>
