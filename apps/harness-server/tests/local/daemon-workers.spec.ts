@@ -18,6 +18,8 @@ import { sessionDomainOf } from '@omne-harness/sql-contract'
 import { connectStorage, leaseKeyOf } from '@omne-harness/sqlite-provider'
 import { socketDirectory } from '../../src/control-path.ts'
 import { socketOf } from '../../src/daemon-supervision.ts'
+import { keptFall } from '../../src/process-fall.ts'
+import { onUnit } from '../../src/unit-context.ts'
 import { bodyOf, cliBin, freePort, runOmne, serverBin } from '../r9/support.ts'
 
 const memberDir = new URL('../..', import.meta.url).pathname
@@ -160,9 +162,9 @@ async function setUpPort(): Promise<{ env: NodeJS.ProcessEnv; port: number }> {
   return { env, port }
 }
 
-function daemonDistribution(name: string, workers: number): string {
+function daemonDistribution(name: string, workers: number, more: object = {}): string {
   const path = join(root, `serve.${name}.json`)
-  writeFileSync(path, JSON.stringify({ ...bundled, profile: 'daemon', workers }))
+  writeFileSync(path, JSON.stringify({ ...bundled, profile: 'daemon', workers, ...more }))
   return path
 }
 
@@ -682,6 +684,162 @@ describe('N workers under one daemon', () => {
       true,
     )
     expect(served.all().find(r => r['kind'] === 'unit-poisoned')).toEqual(poisoned)
+    served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
+  }, 300_000)
+
+  it('pauses only the unit that was at work when its worker kept falling: an idle unit on the same worker goes on being served', async () => {
+    const { env, port } = await setUpPort()
+    const served = daemon(env, daemonDistribution('spot', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const front = `http://127.0.0.1:${String(port)}`
+    const home = join(root, 'cli-spot')
+    mkdirSync(home, { recursive: true })
+    const omne = async (...args: string[]) => {
+      const ran = await runOmne({
+        args,
+        home,
+        server: front,
+        cwd: root,
+        credential: 'a-test-password',
+      })
+      if (ran.status !== 0) throw new Error(`omne ${args.join(' ')}: ${ran.stdout}${ran.stderr}`)
+      return bodyOf(ran)
+    }
+    await omne('register', '--login-identifier', 'spot')
+    await omne('login', '--login-identifier', 'spot')
+    const session = String((await omne('create-session', '--definition', 'coding'))['session'])
+    await omne('send-input', '--session', session, '--text', 'first')
+    const routes = () => served.all().filter(r => r['kind'] === 'route')
+    expect(await settle(() => routes().length >= 1, 30_000), served.stderr.join(' | ')).toBe(true)
+    const tenant = String(routes().at(-1)?.['unit']).split('/')[0] ?? ''
+    const slotOf = (named: string) =>
+      Number(routes().findLast(r => String(r['unit']).endsWith(`/${named}`))?.['slot'])
+    // The door routes a request by the unit it names before any worker judges it: enough to place a unit.
+    const ask = async (named: string) =>
+      (
+        await fetch(`${front}/api/session/v1/send-input`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'omne-acting-tenant': tenant },
+          body: JSON.stringify({ session: named, text: 'x' }),
+        })
+      ).status
+    const slot = slotOf(session)
+    // Units go to the worker with the fewest: within a few, one lands beside the session.
+    let idle = ''
+    for (let at = 0; at < 4 && idle === ''; at += 1) {
+      await ask(`ses_idle_${String(at)}`)
+      if (slotOf(`ses_idle_${String(at)}`) === slot) idle = `ses_idle_${String(at)}`
+    }
+    expect(idle).not.toBe('')
+    const pids = new Map<number, number>(
+      ((started?.['children'] as Record_[]) ?? []).flatMap(c =>
+        typeof c['slot'] === 'number' ? [[Number(c['slot']), Number(c['pid'])]] : [],
+      ),
+    )
+    for (let round = 0; round < 3; round += 1) {
+      // More than two beats since the door sent the idle unit anything.
+      await new Promise(resolve => setTimeout(resolve, 3500))
+      await omne('send-input', '--session', session, '--text', `round ${String(round)}`)
+      const pid = pids.get(slot)
+      if (!(pid !== undefined && pid > 0)) throw new Error('no pid of the holder')
+      const from = served.all().length
+      process.kill(pid, 'SIGKILL')
+      const again = await served.waitFor(
+        r => r['kind'] === 'child-restarted' && Number(r['slot']) === slot,
+        60_000,
+        from,
+      )
+      expect(again, served.stderr.join(' | ')).toBeDefined()
+      pids.set(slot, Number(again?.['pid']))
+      if (round < 2) expect(await ask(idle)).not.toBe(503)
+    }
+    expect(
+      served
+        .all()
+        .filter(r => r['kind'] === 'unit-poisoned')
+        .map(r => String(r['unit']).split('/').at(-1)),
+    ).toEqual([session])
+    expect(await ask(session)).toBe(503)
+    expect(await ask(idle)).not.toBe(503)
+    served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
+  }, 300_000)
+
+  it('puts a fall on the unit its last words name and on no other, and pauses at the count the distribution gives', async () => {
+    const { env, port } = await setUpPort()
+    const once = { unitPause: { falls: 1, withinSeconds: 600 } }
+    const served = daemon(env, daemonDistribution('words', 2, once))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const front = `http://127.0.0.1:${String(port)}`
+    const home = join(root, 'cli-words')
+    mkdirSync(home, { recursive: true })
+    const omne = async (...args: string[]) => {
+      const ran = await runOmne({
+        args,
+        home,
+        server: front,
+        cwd: root,
+        credential: 'a-test-password',
+      })
+      if (ran.status !== 0) throw new Error(`omne ${args.join(' ')}: ${ran.stdout}${ran.stderr}`)
+      return bodyOf(ran)
+    }
+    await omne('register', '--login-identifier', 'words')
+    await omne('login', '--login-identifier', 'words')
+    const session = String((await omne('create-session', '--definition', 'coding'))['session'])
+    await omne('send-input', '--session', session, '--text', 'first')
+    const routes = () => served.all().filter(r => r['kind'] === 'route')
+    expect(await settle(() => routes().length >= 1, 30_000), served.stderr.join(' | ')).toBe(true)
+    const tenant = String(routes().at(-1)?.['unit']).split('/')[0] ?? ''
+    const routeOf = (named: string) =>
+      routes().findLast(r => String(r['unit']).endsWith(`/${named}`))
+    const ask = async (named: string) =>
+      (
+        await fetch(`${front}/api/session/v1/send-input`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'omne-acting-tenant': tenant },
+          body: JSON.stringify({ session: named, text: 'x' }),
+        })
+      ).status
+    const slot = Number(routeOf(session)?.['slot'])
+    let named = ''
+    for (let at = 0; at < 4 && named === ''; at += 1) {
+      await ask(`ses_named_${String(at)}`)
+      if (Number(routeOf(`ses_named_${String(at)}`)?.['slot']) === slot)
+        named = `ses_named_${String(at)}`
+    }
+    expect(named).not.toBe('')
+    const unit = String(routeOf(named)?.['unit'])
+    const holder = ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === slot)
+    const pid = Number(holder?.['pid'])
+    if (!(pid > 0)) throw new Error('no pid of the holder')
+    // The session is at work on the worker: without its last words the fall would be put on the session.
+    await omne('send-input', '--session', session, '--text', 'at work')
+    const words = onUnit(unit, () => keptFall({ who: null, error: 'Error: a fall' }))
+    const stateRoot = join(String(env['OMNE_SERVER_HOME']), 'state')
+    writeFileSync(
+      join(stateRoot, `process-fall-worker-${String(slot)}.json`),
+      JSON.stringify({ ...words, pid }),
+    )
+    const from = served.all().length
+    process.kill(pid, 'SIGKILL')
+    const again = await served.waitFor(
+      r => r['kind'] === 'child-restarted' && Number(r['slot']) === slot,
+      60_000,
+      from,
+    )
+    expect(again, served.stderr.join(' | ')).toBeDefined()
+    expect(
+      served
+        .all()
+        .filter(r => r['kind'] === 'unit-poisoned')
+        .map(r => [r['unit'], r['falls']]),
+    ).toEqual([[unit, 1]])
+    expect(await ask(named)).toBe(503)
+    expect(await ask(session)).not.toBe(503)
     served.child.stdin?.end()
     expect(await served.closed).toBe(0)
   }, 300_000)

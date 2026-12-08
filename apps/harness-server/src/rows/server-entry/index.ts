@@ -17,9 +17,11 @@ import { announceToParent, answerParent, UNIT_TOPIC } from '../../parent-channel
 import { defineRow, type RowHandle } from '../../row.ts'
 import { serverEntryConfig } from './config.ts'
 import { NOTHING, reportRoutes, type Declarations } from './daemon-routes.ts'
+import { noteCommits } from './unit-notes.ts'
 import { adoptWhenAsked, holdForRequest } from './unit-requests.ts'
 import { accessIdentityOfCall } from './identity.ts'
 import { entryAccess } from './access.ts'
+import { unitActivity } from '../../unit-activity.ts'
 import { unitGateOf } from '../../unit-gate.ts'
 import { callerTokenKey } from './caller-token-key.ts'
 
@@ -30,6 +32,7 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
   const pass = outboundGateOf(ctx)
   const owner = (raw as Record<string, unknown> | null)?.['unitOwner']
   let declarations: Declarations = NOTHING
+  const activity = process.send === undefined ? undefined : unitActivity
   const identity = accessIdentityOfCall(ctx)
   const callerTokens = createCallerTokens({
     verifier: { verify: value => ctx.principalVerifier.verify(value) },
@@ -49,6 +52,7 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
       unitHold: holdForRequest(
         () => unitGateOf(ctx),
         () => declarations,
+        activity,
       ),
     },
   })
@@ -63,8 +67,9 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
   if (process.send !== undefined) {
     const adopting = answerParent(
       UNIT_TOPIC,
-      adoptWhenAsked(() => unitGateOf(ctx)),
+      adoptWhenAsked(() => unitGateOf(ctx), activity),
     )
+    noteCommits(ctx, unitActivity)
     ctx.effect(() => () => void adopting.close(), 'server-entry.unit-adoption')
   }
   return {

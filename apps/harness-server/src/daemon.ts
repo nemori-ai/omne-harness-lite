@@ -10,13 +10,14 @@ import { Front } from './daemon-front.ts'
 import { Liveness } from './daemon-liveness.ts'
 import { askChild, UNIT_TOPIC } from './parent-channel.ts'
 import { loadTree } from './plugin-tree.ts'
+import { tracedUnitOf } from './process-fall.ts'
 import { serveProfile } from './profile.ts'
 import type { RunServeOptions, ServeResult } from './run.ts'
 import { openState } from './state-open.ts'
 import { prepareTreeDirectory } from './startup-directory.ts'
 import { stampState } from './state-stamp.ts'
 import { WORKER_HEARTBEAT } from './local/operator-defaults.ts'
-import { settledWorkers, type ChildName } from './workers.ts'
+import { poisonOf, settledWorkers, type ChildName } from './workers.ts'
 
 type Line = Readonly<Record<string, unknown>>
 
@@ -157,6 +158,7 @@ function castOf(options: DaemonOptions): Cast {
     live: alive,
     write: record => options.write(record),
     stderr,
+    poison: poisonOf(options.distribution),
     adopt: (slot, unit) => {
       const child = children.of({ role: 'worker', slot })
       if (child === undefined) return
@@ -173,8 +175,10 @@ function castOf(options: DaemonOptions): Cast {
     forward: record => options.write(record),
     stderr,
     announce: (from, message) => front.announced(from, message),
-    onAlive: from => {
-      if (from.slot !== undefined) liveness.answered(from.slot)
+    onAlive: (from, said) => {
+      if (from.slot === undefined) return
+      liveness.answered(from.slot)
+      if (said !== undefined) front.beat(from.slot, said)
     },
   })
   return { workers, files, storage, slots, names: [storage, ...slots], liveness, front, children }
@@ -281,9 +285,9 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     children,
     options.stop,
     options.write,
-    slot => {
+    (slot, pid) => {
       liveness.fell(slot)
-      front.fell(slot)
+      front.fell(slot, tracedUnitOf(options.stateRoot, { role: 'worker', slot: slot - 1 }, pid))
       front.reassign()
     },
     (name, accepting) => {

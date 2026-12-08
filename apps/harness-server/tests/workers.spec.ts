@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { defaultWorkers, labelOf, RestartLog, settledWorkers, workersOf } from '../src/workers.ts'
+import { distributionSchema } from '../src/config-schema.ts'
+import {
+  defaultWorkers,
+  labelOf,
+  poisonOf,
+  RestartLog,
+  settledWorkers,
+  workersOf,
+} from '../src/workers.ts'
 
 const GB = 1024 ** 3
 
@@ -114,5 +122,38 @@ describe('what counts as a worker count the distribution said', () => {
     expect(workersOf('workers')).toBe(1)
     expect(settledWorkers(undefined, machine)).toEqual({ workers: 6, distribution: { workers: 6 } })
     expect(settledWorkers('ab', machine)).toEqual({ workers: 6, distribution: { workers: 6 } })
+  })
+})
+
+describe('after how many falls a unit is paused', () => {
+  it('is three within ten minutes when the distribution says nothing, and what it says otherwise', () => {
+    expect(poisonOf({ rows: [] })).toEqual({ max: 3, withinMs: 600_000 })
+    for (const unsaid of [
+      null,
+      undefined,
+      { unitPause: { falls: 2 } },
+      { unitPause: { withinSeconds: 90 } },
+    ])
+      expect(poisonOf(unsaid)).toEqual({ max: 3, withinMs: 600_000 })
+    expect(poisonOf({ unitPause: { falls: 2, withinSeconds: 90 } })).toEqual({
+      max: 2,
+      withinMs: 90_000,
+    })
+  })
+
+  it('is a setting of the distribution: whole numbers of at least one, both of them, and nothing else beside them', () => {
+    const schema = distributionSchema([])
+    const said = (unitPause: unknown) => schema.safeParse({ rows: [], unitPause }).success
+    expect(said({ falls: 1, withinSeconds: 1 })).toBe(true)
+    expect(schema.safeParse({ rows: [] }).success).toBe(true)
+    for (const refused of [
+      { falls: 0, withinSeconds: 60 },
+      { falls: 3, withinSeconds: 0 },
+      { falls: 1.5, withinSeconds: 60 },
+      { falls: 3 },
+      { withinSeconds: 60 },
+      { falls: 3, withinSeconds: 60, other: 1 },
+    ])
+      expect(said(refused)).toBe(false)
   })
 })

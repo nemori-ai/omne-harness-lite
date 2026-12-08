@@ -20,7 +20,7 @@ if (act === 'leaves') process.exit(3)
 process.stdout.write('not a record\\n')
 process.stderr.write('a word on stderr\\n')
 process.send({ announce: 'routes', routes: [] })
-process.on('message', said => { if (said.control === 'ping') process.send({ control: 'pong' }) })
+process.on('message', said => { if (said.control === 'ping') process.send({ control: 'pong', working: ['t/ses_1'] }) })
 say({ kind: 'startup-result', accepting: act !== 'refuses' })
 process.on('SIGTERM', () => {
   if (act === 'stays') return
@@ -46,7 +46,7 @@ function heard(stateRoot: string, operator?: string) {
   const forwarded: S0Record[] = []
   const stderr: string[] = []
   const announced: unknown[] = []
-  const alive: ChildName[] = []
+  const alive: unknown[] = []
   const setting: ChildSetting = {
     stateRoot,
     readinessTimeoutMs: 1234,
@@ -55,7 +55,7 @@ function heard(stateRoot: string, operator?: string) {
     forward: record => forwarded.push(record),
     stderr: line => stderr.push(line),
     announce: (from, message) => announced.push([from, message]),
-    onAlive: from => alive.push(from),
+    onAlive: (from, said) => alive.push(said === undefined ? from : [from, said]),
   }
   return { setting, forwarded, stderr, announced, alive }
 }
@@ -129,7 +129,7 @@ describe('one child of the daemon', () => {
     expect(h.announced).toHaveLength(1)
     child.process.send({ control: 'ping' })
     await until(() => h.alive.length >= 2)
-    expect(h.alive).toEqual([worker, worker])
+    expect(h.alive).toEqual([worker, [worker, { control: 'pong', working: ['t/ses_1'] }]])
     await stopChild(child, 2000)
     expect(h.forwarded.map(each => (each['record'] as S0Record).kind)).toEqual(['argv'])
   })

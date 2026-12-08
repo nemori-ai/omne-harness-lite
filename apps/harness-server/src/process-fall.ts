@@ -1,6 +1,7 @@
 import { readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { watchFalls, type Fall } from '@omne-harness/assembly-cordis'
+import { unitNow } from './unit-context.ts'
 
 /** Where a process that went down leaves what brought it down, for the next one to read once. */
 export const PROCESS_FALL_FILE = 'process-fall.json'
@@ -31,6 +32,24 @@ export function takeLastFall(stateRoot: string, owner: FallOwner = {}): Fall | n
   }
 }
 
+export const keptFall = (fall: Fall): Fall & Readonly<{ unit: string | null; pid: number }> => ({
+  ...fall,
+  unit: unitNow() ?? null,
+  pid: process.pid,
+})
+
+export function tracedUnitOf(stateRoot: string, owner: FallOwner, pid: number): string | undefined {
+  try {
+    const kept: unknown = JSON.parse(readFileSync(join(stateRoot, fallFileOf(owner)), 'utf8'))
+    if (typeof kept !== 'object' || kept === null || Reflect.get(kept, 'pid') !== pid)
+      return undefined
+    const unit: unknown = Reflect.get(kept, 'unit')
+    return typeof unit === 'string' ? unit : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** For the serve process alone: an exception nobody caught is kept with whom it is traced to, and the process leaves with 1. */
 export function watchProcessFalls(stateRoot: string, owner: FallOwner = {}): () => void {
   return watchFalls({
@@ -38,7 +57,9 @@ export function watchProcessFalls(stateRoot: string, owner: FallOwner = {}): () 
       const traced = fall.who === null ? 'traced to nobody' : `traced to ${fall.who}`
       writeSync(2, `serve: uncaught: ${fall.error.split('\n')[0] ?? ''}; ${traced}\n`)
       try {
-        writeFileSync(join(stateRoot, fallFileOf(owner)), JSON.stringify(fall), { mode: 0o600 })
+        writeFileSync(join(stateRoot, fallFileOf(owner)), JSON.stringify(keptFall(fall)), {
+          mode: 0o600,
+        })
       } catch {
         writeSync(2, 'serve: the fall was not kept\n')
       }

@@ -24,7 +24,7 @@ function staged(back: (name: ChildName) => Promise<boolean> = async () => true) 
     of: () => ({ pid: 77 }) as Child,
   } as unknown as Children
   const fall = ({ name, code, signal }: Fall): void =>
-    fell({ ...name, process: { exitCode: code, signalCode: signal } } as unknown as Child)
+    fell({ ...name, pid: 41, process: { exitCode: code, signalCode: signal } } as unknown as Child)
   return { children, fall, started }
 }
 
@@ -48,14 +48,14 @@ describe('the supervision of the children of a daemon', () => {
   it('writes how a worker fell and that it runs again, forgets its slot, and says who came back', async () => {
     const { children, fall, started } = staged()
     const written: S0Record[] = []
-    const forgot: number[] = []
+    const forgot: unknown[] = []
     const returned: unknown[] = []
     const stop = new AbortController()
     const done = supervise(
       children,
       stop.signal,
       record => written.push(record),
-      slot => forgot.push(slot),
+      (slot, pid) => forgot.push([slot, pid, started.length]),
       (name, accepting) => returned.push([name, accepting]),
     )
     fall({ name: worker, code: null, signal: 'SIGKILL' })
@@ -67,7 +67,8 @@ describe('the supervision of the children of a daemon', () => {
       { kind: 'child-restarted', role: 'worker', slot: 1, pid: 77, accepting: true },
     ])
     expect(started).toEqual([worker])
-    expect(forgot).toEqual([1])
+    // Told with the process that ended, before the slot is started again.
+    expect(forgot).toEqual([[1, 41, 0]])
     expect(returned).toEqual([[worker, true]])
   })
 

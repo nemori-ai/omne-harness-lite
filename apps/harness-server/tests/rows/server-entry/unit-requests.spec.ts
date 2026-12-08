@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import type { RouteDeclaration } from '../../../src/route-request.ts'
 import type { Declarations } from '../../../src/rows/server-entry/daemon-routes.ts'
 import { adoptWhenAsked, holdForRequest } from '../../../src/rows/server-entry/unit-requests.ts'
+import { UnitActivity } from '../../../src/unit-activity.ts'
+import { unitNow } from '../../../src/unit-context.ts'
 import type { UnitGate, UnitHold } from '../../../src/unit-gate.ts'
 
 const TENANT =
@@ -67,6 +69,69 @@ describe('the unit a routed request must be held under', () => {
     expect(await hold(send)).toEqual({ kind: 'held' })
     declarations = declared
     expect(await hold(send)).toEqual(elsewhere)
+  })
+})
+
+describe('what a worker notes of the units it serves, for the daemon to hear at the next beat', () => {
+  const send = { path: '/api/session/v1/send-input', headers: HEADERS, body: { session: 's-1' } }
+  const KEY = `${TENANT}/s-1`
+
+  it('a request of a unit this worker holds is noted; one it does not hold, or that names no unit, is not', async () => {
+    const activity = new UnitActivity()
+    let answer: UnitHold = { kind: 'held' }
+    const gate: UnitGate = { hold: async () => answer }
+    const hold = holdForRequest(
+      () => gate,
+      () => declared,
+      activity,
+    )
+    await hold(send)
+    expect(activity.beat()).toEqual({ working: [KEY] })
+    activity.beat()
+    for (const other of [elsewhere, { kind: 'unavailable', diagnostic: 'away' }] as const) {
+      answer = other
+      await hold(send)
+    }
+    await hold({ ...send, body: { other: 's-1' } })
+    expect(activity.beat()).toEqual({ working: [] })
+  })
+
+  it('a request of a unit this worker holds is handled as work of that unit, and only for as long as it is handled', async () => {
+    const gate: UnitGate = { hold: async () => ({ kind: 'held' }) }
+    const hold = holdForRequest(
+      () => gate,
+      () => declared,
+    )
+    const answer = await hold(send)
+    if (answer.kind !== 'held' || !('within' in answer)) throw new Error('no surrounding')
+    const traced: unknown[] = [unitNow()]
+    const handled = await answer.within(async () => {
+      traced.push(unitNow())
+      await new Promise(resolve => setTimeout(resolve, 1))
+      traced.push(unitNow())
+      return 'answered'
+    })
+    traced.push(unitNow())
+    expect([handled, traced]).toEqual(['answered', [undefined, KEY, KEY, undefined]])
+  })
+
+  it('a unit the daemon names is noted, and is claimed as work of that unit', async () => {
+    const activity = new UnitActivity()
+    const traced: unknown[] = []
+    const gate: UnitGate = {
+      hold: async () => {
+        traced.push(unitNow())
+        await new Promise(resolve => setTimeout(resolve, 1))
+        traced.push(unitNow())
+        return { kind: 'held' }
+      },
+    }
+    await adoptWhenAsked(() => gate, activity)({ adopt: KEY }, () => undefined)
+    expect(traced).toEqual([KEY, KEY])
+    expect([unitNow(), activity.beat()]).toEqual([undefined, { working: [KEY] }])
+    await adoptWhenAsked(() => gate, activity)({ adopt: 'no unit' }, () => undefined)
+    activity.beat()
+    expect(activity.beat()).toEqual({ working: [] })
   })
 })
 
