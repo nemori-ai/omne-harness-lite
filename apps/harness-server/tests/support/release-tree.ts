@@ -29,6 +29,7 @@ import {
 import { runServe, type S0Record } from '../../src/run.ts'
 import type { EntryEnv, EntryObjectModule } from '../../src/types.ts'
 import { startModelGateway, type GatewayScript } from '../fixtures/model-gateway.ts'
+import type { LiveScript } from '../../src/lab/model-gateway/live-socket.ts'
 import {
   bodyOf,
   freePort,
@@ -797,6 +798,8 @@ export type ReleaseTree = Readonly<{
 
 export type ReleaseTreeOptions = Readonly<{
   script: GatewayScript
+  /** How the gateway answers a live session a client opens on it; without it the gateway takes none. */
+  live?: LiveScript
   permission?: string
   collaboration?: 'co-work' | 'auto-drive'
   model?: string
@@ -903,7 +906,7 @@ export async function onReleaseTreeRuns(
   const dir = newScratch('release-tree-')
   let port = await freePort()
   const home = join(dir.base, 'home')
-  const gateway = await startModelGateway(options.script)
+  const gateway = await startModelGateway(options.script, undefined, options.live)
   gateway.trustInProcess()
   const exitCodes: (number | undefined)[] = []
   const serve = async (run: number, body: (tree: ReleaseTree) => Promise<void>) => {

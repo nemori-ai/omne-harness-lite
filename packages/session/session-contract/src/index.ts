@@ -257,6 +257,7 @@ export {
   loopSelection,
   loopSelectionBlock,
   loopSelections,
+  runLoopSelection,
   loopSelectionText,
   type LoopSelectionBlock,
   type SessionLoopSelection,

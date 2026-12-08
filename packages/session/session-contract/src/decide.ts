@@ -247,7 +247,7 @@ function decideAccept(
           : declaredEntries(snapshot, operation, { kind: 'loop', ...choice })
       // A run that started on another loop never takes the input: it waits for that run to end.
       const started = snapshot.run.kind === 'active' ? snapshot.run.loop : undefined
-      const held = run !== null && started !== reselect.loop
+      const held = run !== null && !(started?.kind === 'named' && started.name === reselect.loop)
       const taken = held ? { ...value, afterRun: true as const } : value
       return entries([
         ...reselected,

@@ -16,6 +16,7 @@ import {
 import { estimateLiveTokens } from '@omne-harness/model-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { releaseLoopCall } from './admission-steps.ts'
+import { askLiveRoute, routedTo } from './live-route.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { modelPosition } from './model-call.ts'
 import { gatedToolCall, loopAction } from './requests.ts'
@@ -71,7 +72,7 @@ export class NamedSteps<P, B extends ContentBlock> {
     if (found?.kind === 'refused') return this.unformed(read, asked, found.text)
     const recipient: OpeningRecipient | null =
       found === null ? null : { route: found.route, profile: found.profile, limits: found.limits }
-    const named = recipient === null ? written : routed(written, recipient)
+    const named = recipient === null ? written : routedTo(written, recipient.route)
     const tool = gatedToolCall(call, ports.gate(named))
     if (tool === null)
       throw new TypeError(`call ${call}: the gate of a named call is no tool action`)
@@ -99,10 +100,7 @@ export class NamedSteps<P, B extends ContentBlock> {
   }
 
   private async liveModel(ports: LoopNamedCalls<P>, named: LoopNamedCall) {
-    if (named.command !== 'live') return null
-    const model = named.fields['model']
-    if (typeof model === 'string' && !conversing(named)) return null
-    return ports.live({ ...this.host.access, model: typeof model === 'string' ? model : null })
+    return askLiveRoute(ports.live.bind(ports), this.host.access, named)
   }
 
   private async prepared(
@@ -189,11 +187,6 @@ export class NamedSteps<P, B extends ContentBlock> {
 }
 
 const conversing = (named: LoopNamedCall): boolean => named.fields['conversation'] === true
-
-const routed = (named: LoopNamedCall, recipient: OpeningRecipient): LoopNamedCall => ({
-  ...named,
-  fields: { ...named.fields, model: recipient.route },
-})
 
 /** What the record keeps of an opening: the digest of its instructions and turns, how many turns, their tokens by the estimate. */
 export function openingDigest(ready: Pick<Ready, 'instructions' | 'history'>): LoopData {

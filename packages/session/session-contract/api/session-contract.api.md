@@ -485,6 +485,7 @@
 - `routeInput` · `judgments.d.ts`
 - `runCancelledBy` · `decision-support.d.ts`
 - `runIdOf` · `decide.d.ts`
+- `runLoopSelection` · `loop-selection.d.ts`
 - `runStartInputs` · `intake.d.ts`
 - `screenInput` · `before-intake.d.ts`
 - `selectedResource` · `workspace-selection.d.ts`
@@ -2881,7 +2882,7 @@ export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldO
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { workspaceGeneration, selectedResource, workspaceSelection, type SelectedResource, type WorkspaceSelection, } from './workspace-selection.ts';
-export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
+export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, runLoopSelection, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
 export { batchEvidence } from './batch-evidence.ts';
 export { EMPTY_AUTHORIZATIONS, incompleteAuthorization, onceAuthorizationOf, reduceAuthorizations, retireOnce, type AuthorizationConsumer, type AuthorizationContext, type AuthorizationExpression, type AuthorizationScope, type OnceAuthorization, type SessionAuthorization, } from './authorizations.ts';
@@ -3725,6 +3726,7 @@ export type SessionLoopSelection = Readonly<{
 }>;
 type LoopHistory = Pick<WorkSnapshot, 'changes' | 'creation'>;
 export declare function loopSelection(snapshot: LoopHistory): SessionLoopSelection;
+export declare function runLoopSelection(snapshot: LoopHistory & Pick<WorkSnapshot, 'run'>, run: string): SessionLoopSelection;
 export type SessionLoopSelections = Readonly<{
     current: SessionLoopSelection;
     previous: SessionLoopSelection;
@@ -4605,8 +4607,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:02decdbd00b04427658ed5b28d0ec69867a956518ed38dd1fd491dd2ddc123d6";
-export declare const SESSION_RELEASE_DIGEST = "sha256:02decdbd00b04427658ed5b28d0ec69867a956518ed38dd1fd491dd2ddc123d6";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:5f1b6ecb5ce6f85680076c98cb719a1e3320561382df82a9bbb482e97fe5f926";
+export declare const SESSION_RELEASE_DIGEST = "sha256:5f1b6ecb5ce6f85680076c98cb719a1e3320561382df82a9bbb482e97fe5f926";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5752,6 +5754,7 @@ export declare function createUtteranceResolverRegistry<P>(): UtteranceResolverR
 ## 声明文件 `values.d.ts`
 
 ```ts
+import type { SessionLoopSelection } from './loop-selection.ts';
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts';
 import type { SessionPermissions } from './permission-values.ts';
 import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts';
@@ -5904,7 +5907,7 @@ export type RunState = Readonly<{
     ordinal: string;
     execution: ExecutionRef;
     revision: SessionRevision;
-    loop?: string | null;
+    loop?: SessionLoopSelection;
 }> | Readonly<{
     kind: 'terminal';
     terminal: RunTerminal;

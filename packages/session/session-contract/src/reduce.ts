@@ -28,7 +28,7 @@ import { hasUnansweredCalls, trackCalls } from './run-closure.ts'
 import { scopeBinding } from './decide-management.ts'
 import { batchEvidence } from './batch-evidence.ts'
 import { digestOf } from './operations.ts'
-import { loopSelection, loopSelectionText } from './loop-selection.ts'
+import { loopSelection } from './loop-selection.ts'
 import { EMPTY_AUTHORIZATIONS, retireOnce } from './authorizations.ts'
 import { applyParticipation } from './result-state.ts'
 import { initializationProjection, validateInitializationBatch } from './reduce-initialization.ts'
@@ -212,7 +212,7 @@ function applyRunStarted(
     ordinal: '0',
     execution: { execution: entry.execution, revision: null, evidence: null, readThrough: '0' },
     revision,
-    loop: loopSelectionText(loopSelection(draft)),
+    loop: loopSelection(draft),
   }
   draft.executions = [
     ...(draft.executions ?? []),

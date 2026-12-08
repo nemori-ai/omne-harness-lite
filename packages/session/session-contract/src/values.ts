@@ -1,3 +1,4 @@
+import type { SessionLoopSelection } from './loop-selection.ts'
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
 import type { SessionPermissions } from './permission-values.ts'
 import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts'
@@ -157,7 +158,7 @@ export type RunState =
       ordinal: string
       execution: ExecutionRef
       revision: SessionRevision
-      loop?: string | null
+      loop?: SessionLoopSelection
     }>
   | Readonly<{ kind: 'terminal'; terminal: RunTerminal }>
 export type Waiting =
