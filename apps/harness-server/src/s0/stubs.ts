@@ -288,12 +288,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: [
       'storage',
       'tenantDomainLookup',
-      'tenantDomains',
-      'tenantDomainScannerPrincipal',
       'tenantStanding',
       'calendarQuery',
       'tenantIndependentSettings',
       'dynamis',
+      'tenantJobs',
     ],
     phase: 'composition',
   },

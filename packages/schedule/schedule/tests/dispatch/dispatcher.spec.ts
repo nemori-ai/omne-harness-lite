@@ -4,10 +4,12 @@ import { createDispatcher } from '../../src/dispatch/dispatcher.ts'
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 
 /** A dispatcher over a store with nothing pending, whose reads the test lets through one at a time. */
-function world() {
+function world(owns?: () => Promise<boolean>) {
   const gates: (() => void)[] = []
+  const commits: string[] = []
   let rounds = 0
   const dispatcher = createDispatcher({
+    ...(owns === undefined ? {} : { owns }),
     owner: { kind: 'tenant', tenantId: 't', ownerId: 'o' },
     store: {
       async pending() {
@@ -25,7 +27,10 @@ function world() {
         }
         return { kind: 'ok', value }
       },
-      commit: async () => ({ kind: 'committed' }),
+      commit: async (command: { kind: string }) => {
+        commits.push(command.kind)
+        return { kind: 'committed' }
+      },
       job: async () => ({ kind: 'ok', value: null }),
     },
     time: { now: () => 0, after: () => () => {}, at: () => () => {} },
@@ -41,8 +46,27 @@ function world() {
     gates.shift()?.()
     await settle()
   }
-  return { dispatcher, release, rounds: () => rounds }
+  return { dispatcher, release, rounds: () => rounds, commits }
 }
+
+describe('a scope another process dispatches', () => {
+  it("is left alone here: a round asked, woken or started writes no heartbeat and reads nothing, until the scope is this process's", async () => {
+    let mine = false
+    const w = world(async () => mine)
+    expect(await w.dispatcher.round()).toEqual({ kind: 'done', refreshed: 0, disposed: 0 })
+    w.dispatcher.wake()
+    w.dispatcher.start()
+    await settle()
+    expect([w.rounds(), w.commits]).toEqual([0, []])
+
+    mine = true
+    const round = w.dispatcher.round()
+    await settle()
+    expect([w.rounds(), w.commits]).toEqual([1, ['beat']])
+    await w.release()
+    expect(await round).toEqual({ kind: 'done', refreshed: 0, disposed: 0 })
+  })
+})
 
 describe('waking the dispatcher', () => {
   it('starts a round when none is in flight', async () => {

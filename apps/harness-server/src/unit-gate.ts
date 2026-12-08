@@ -56,3 +56,24 @@ export function tenantUnitOf(storage: SqlStorage): TenantUnitGate | undefined {
     },
   }
 }
+
+export const SYSTEM_UNIT_DOMAIN = 'unit/system'
+
+export type SystemUnitGate = Readonly<{ hold(): Promise<UnitHold> }>
+
+/** The system unit of a worker: whether this process is the one that runs the work of the system scope. */
+export function systemUnitOf(storage: SqlStorage): SystemUnitGate | undefined {
+  const hold = (storage as { hold?: HoldDomain }).hold
+  if (hold === undefined) return undefined
+  return {
+    async hold() {
+      const answer = await hold({
+        scope: { kind: 'system' },
+        transactionDomain: SYSTEM_UNIT_DOMAIN,
+      })
+      if (answer.kind === 'opened') return { kind: 'held' }
+      if (answer.kind === 'held') return { kind: 'elsewhere', owner: answer.owner }
+      return answer
+    },
+  }
+}

@@ -66,6 +66,7 @@ export type DispatcherPorts = Readonly<{
     busyWaitMs: number
   }>
   report?: (error: unknown) => void
+  owns?: () => Promise<boolean>
   /** Told after each committed dispatch command: what readers see of Jobs and history may have changed. */
   changed?: () => void
 }>

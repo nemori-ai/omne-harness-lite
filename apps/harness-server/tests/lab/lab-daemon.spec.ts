@@ -4,7 +4,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { distributionPath, freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
+import { bodyOf, distributionPath, freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
 const root = realpathSync(mkdtempSync(join('/tmp', 'lab-daemon-')))
@@ -420,8 +420,17 @@ describe('the lab assembly under the daemon profile', () => {
       const script = join(root, 'script-jobs.json')
       writeFileSync(script, JSON.stringify({ steps: [] }))
       const distribution = join(root, 'jobs.distribution.json')
-      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
-      writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 2 }))
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as {
+        rows: readonly { id: string; config: object }[]
+      }
+      // A round of the schedules every second: a worker that should not dispatch would be seen judging at once.
+      const rows = bundled.rows.map(row =>
+        row.id === 'schedule' ? { ...row, config: { dispatch: { intervalMs: 1_000 } } } : row,
+      )
+      writeFileSync(
+        distribution,
+        JSON.stringify({ ...bundled, rows, profile: 'daemon', workers: 2 }),
+      )
       const port = await freePort()
       const setup = lab(
         ['setup', '--port', String(port), '--workspace', workspace],
@@ -479,7 +488,7 @@ describe('the lab assembly under the daemon profile', () => {
         })
       const tenantOf = (line: { text: string }) => /tenant=([^\s]+)/u.exec(line.text)?.[1] ?? ''
       const jobOf = (line: { text: string }) => /job=([^\s]+)/u.exec(line.text)?.[1] ?? ''
-      const JOBS = ['dispatch', 'goal', 'media-sweep', 'notification']
+      const JOBS = ['dispatch', 'goal', 'media-sweep', 'notification', 'schedule']
       // A beat that comes after the tenant exists, on every worker at once.
       serving.child.stdin?.write('skip 10m\n')
       await until(
@@ -493,6 +502,18 @@ describe('the lab assembly under the daemon profile', () => {
       // Each job of the tenant started once, and all of them on the worker that holds the tenant unit.
       expect(seen.map(jobOf).sort()).toEqual(JOBS)
       expect(new Set(seen.map(line => line.slot)).size).toBe(1)
+
+      // A program runs in the worker that dispatches the tenant; the other worker's rounds do not judge it.
+      const work = join(root, 'jobs-work.json')
+      writeFileSync(
+        work,
+        JSON.stringify({ kind: 'program', programRef: 'lab.sleep', input: { seconds: 8 } }),
+      )
+      const direct = await omne(['schedule', 'start-job', '--work-file', work, '--start-id', 'd-1'])
+      const job = String(bodyOf(direct)['job'])
+      const shown = async () => bodyOf(await omne(['schedule', 'job', '--job', job]))
+      await until(async () => (await shown())['state'] === 'concluded', 'the program to conclude')
+      expect(await shown()).toMatchObject({ state: 'concluded', outcome: 'succeeded' })
       serving.child.stdin?.end()
       expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
     },

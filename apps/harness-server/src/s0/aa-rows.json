@@ -212,7 +212,6 @@
         "storage",
         "tenantDomainLookup",
         "tenantDomainRegistration",
-        "tenantDomainScannerPrincipal",
         "tenantStanding"
       ]
     },

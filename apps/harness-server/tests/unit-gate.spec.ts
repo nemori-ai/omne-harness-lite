@@ -9,7 +9,13 @@ import {
   type HoldAnswer,
   type SqlStorage,
 } from '@omne-harness/sql-contract'
-import { gateOf, TENANT_UNIT_DOMAIN, tenantUnitOf } from '../src/unit-gate.ts'
+import {
+  gateOf,
+  SYSTEM_UNIT_DOMAIN,
+  systemUnitOf,
+  TENANT_UNIT_DOMAIN,
+  tenantUnitOf,
+} from '../src/unit-gate.ts'
 import { UNIT_OWNERS_FILE, unitLeases } from '../src/unit-leases.ts'
 
 function holding(answer: HoldAnswer) {
@@ -51,6 +57,7 @@ describe('the gate of a session unit', () => {
   it('is no gate at all for a storage that holds no units', () => {
     expect(gateOf({} as SqlStorage)).toBeUndefined()
     expect(tenantUnitOf({} as SqlStorage)).toBeUndefined()
+    expect(systemUnitOf({} as SqlStorage)).toBeUndefined()
   })
 })
 
@@ -70,6 +77,23 @@ describe('the gate of a tenant unit', () => {
       owner: 'worker-2',
     })
     expect(await tenantUnitOf(holding(away).storage)?.hold('t')).toEqual(away)
+  })
+})
+
+describe('the gate of the system unit', () => {
+  it('holds the one domain of the system scope that stands for its work', async () => {
+    const { storage, asked } = holding({ kind: 'opened', epoch: 1 })
+    expect(await systemUnitOf(storage)?.hold()).toEqual({ kind: 'held' })
+    expect(asked).toEqual([{ scope: { kind: 'system' }, transactionDomain: 'unit/system' }])
+    expect(SYSTEM_UNIT_DOMAIN).toBe('unit/system')
+  })
+
+  it('names the owner when another worker runs the system scope, and passes on why it could not ask', async () => {
+    expect(await systemUnitOf(holding(elsewhere).storage)?.hold()).toEqual({
+      kind: 'elsewhere',
+      owner: 'worker-2',
+    })
+    expect(await systemUnitOf(holding(away).storage)?.hold()).toEqual(away)
   })
 })
 
