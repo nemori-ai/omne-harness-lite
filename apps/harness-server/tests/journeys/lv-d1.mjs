@@ -231,7 +231,14 @@ await journey('lv-d1', `J-LV07 的形状：边通话边添输入（${WAY}，真�
     const pressed = Date.now()
     await callButton(page).click()
     d.step('人按「通话」')
-    await expect(mic).toBeVisible({ timeout: 60_000 })
+    try {
+      await expect(mic).toBeVisible({ timeout: 60_000 })
+    } catch (error) {
+      await snap('not-connected')
+      const said = (await page.locator('body').innerText()).replace(/\s+/gu, ' ')
+      d.step(`按通话 60 s 后麦克风没开：页上最后的字「${said.slice(-400)}」`)
+      throw error
+    }
     d.step(`麦克风开着：按下之后 ${String(Date.now() - pressed)} ms`)
     const toggle = page.getByRole('switch', { name: 'Ticker' })
     await expect(toggle).toBeVisible({ timeout: 10_000 })
