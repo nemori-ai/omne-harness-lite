@@ -24,11 +24,12 @@ import {
   requiredCells,
   recordBaseline,
   currentModels,
-  liveCells,
+  matrixCells,
   type Baseline,
   type MatrixRow,
   type LiveCell,
 } from './cells.ts'
+import { cacheOf, costOf, isCacheKind, runCacheCell, upstreamChecks } from './cache-cells.ts'
 import { measure, turnsOf, type Measured, type Turn } from './measure.ts'
 import { executeCells } from './execute.ts'
 
@@ -216,13 +217,46 @@ async function runCell(
   return { measured: measure(turns), turns }
 }
 
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+
+async function runCache(
+  driver: ProtocolDriver,
+  cell: LiveCell,
+  key: string,
+): Promise<Readonly<{ measured: Measured; turns: readonly Turn[] }>> {
+  const quiet = { hitRate: null, counted: 0, dropped: 0, misrouted: 0 }
+  if (cell.kind === 'upstream') {
+    const { checks, costUsd } = await upstreamChecks(key, cell.turns[0] ?? '', sleep)
+    const lost = { declared: 0, expired: 0, upstream: 0, unexplained: 0 }
+    const cache = { read: 0, lost, unmeasured: 0, checks }
+    return { measured: { ...quiet, costUsd, unanswered: 0, cache }, turns: [] }
+  }
+  const turn = async (session: string, route: string, text: string, index: number) => {
+    if (index === 0 && (await driver.selectModel(session, route)) !== 'succeeded')
+      throw new Error(`select-model ${route} failed`)
+    const sent = await driver.send(session, text)
+    if (sent !== 'succeeded') throw new Error(`send-input answered ${sent}`)
+    await until(
+      `turn ${String(index + 1)} of ${cell.id}`,
+      () => driver.readHistory(session),
+      read => read.entries.filter(entry => entry.kind === 'run.terminal').length > index,
+    )
+  }
+  const asking = { driver, turn, questions: QUESTIONS, sleep, until }
+  const { records, forkChanged } = await runCacheCell(asking, cell)
+  const models = records.filter(record => record.subject.kind === 'model_call')
+  const cache = { ...cacheOf(records), ...(forkChanged === undefined ? {} : { forkChanged }) }
+  const unanswered = models.length === 0 ? 1 : 0
+  return { measured: { ...quiet, costUsd: costOf(records), unanswered, cache }, turns: [] }
+}
+
 async function main(): Promise<number> {
   const options = optionsOf(process.argv.slice(2))
   const key = process.env['OPENROUTER_API_KEY'] ?? ''
   if (key === '') throw new Error('OPENROUTER_API_KEY is required')
   const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as Baseline
   const models = currentModels()
-  const allCells = liveCells(models)
+  const allCells = matrixCells(models)
   const required = chosen(allCells, { ...options, only: [] }, baseline)
   const cells = chosen(allCells, options, baseline)
   if (cells.length === 0) throw new Error('no cells selected; no execution or baseline update')
@@ -269,7 +303,7 @@ async function main(): Promise<number> {
       cells,
       baseline,
       options.budgetUsd,
-      cell => runCell(driver, cell),
+      cell => (isCacheKind(cell.kind) ? runCache(driver, cell, key) : runCell(driver, cell)),
       current => {
         saveResults(current)
         const row = current.at(-1)

@@ -7,6 +7,7 @@ import {
   SESSION,
   STRANGER,
   TENANT,
+  sourceNamed,
   world,
   type Name,
 } from './fixtures/world.ts'
@@ -16,9 +17,11 @@ const SAMPLES: Readonly<Record<Name, unknown>> = {
   offer: { tenant: TENANT, session: SESSION, request: 'r', offer: 'v=0' },
   recognize: { tenant: TENANT, session: SESSION, request: 'r' },
   leave: { tenant: TENANT, session: SESSION, leg },
+  sources: { tenant: TENANT, session: SESSION },
+  switch: { tenant: TENANT, session: SESSION, leg, source: 'test.ticker', on: true },
 }
 const NAMES = Object.keys(SAMPLES) as Name[]
-const COMMITS = ['offer', 'leave']
+const COMMITS = ['offer', 'leave', 'switch']
 
 async function frames(
   source: Awaited<ReturnType<ReturnType<typeof world>['observe']>>,
@@ -64,6 +67,7 @@ describe('steps one to three, for every operation', () => {
         throw new Error('boom')
       }
       Object.assign(w.registry, { offer: boom, recognize: boom, leave: boom })
+      Object.assign(w.runner, { sources: boom, switch: boom })
       expect(await w.call(name, ME, SAMPLES[name])).toEqual({
         outcome: COMMITS.includes(name) ? 'unknown' : 'basis-unavailable',
       })
@@ -263,5 +267,67 @@ describe('the protocol going away', () => {
       outcome: 'succeeded',
       body: { leg: left, state: 'ended', reason: { kind: 'left' } },
     })
+  })
+})
+
+describe('the input sources of a session (revision 2)', () => {
+  const TICKER = sourceNamed('test.ticker', false)
+  const listed = (on: boolean) => ({
+    outcome: 'succeeded',
+    body: {
+      sources: [
+        { source: 'notes.screen', conflict: true },
+        { source: 'test.ticker', label: 'Label of test.ticker', default: false, on },
+      ],
+    },
+  })
+
+  it('lists each source with its default and whether it is on, a key with two sources as a conflict', async () => {
+    const w = world()
+    w.state.listing = {
+      kind: 'read',
+      items: new Map([['test.ticker', TICKER]]),
+      conflicts: ['notes.screen'],
+    }
+    expect(await w.call('sources', ME, SAMPLES.sources)).toEqual(listed(false))
+    w.state.listing = { kind: 'unavailable' }
+    expect(await w.call('sources', ME, SAMPLES.sources)).toEqual({ outcome: 'basis-unavailable' })
+  })
+
+  it('an offer that chooses a source turns it on for its call; without a choice the default holds', async () => {
+    const w = world()
+    w.state.listing = {
+      kind: 'read',
+      items: new Map([['test.ticker', TICKER]]),
+      conflicts: ['notes.screen'],
+    }
+    const given = await w.call('offer', ME, {
+      tenant: TENANT,
+      session: SESSION,
+      request: 'press-1',
+      offer: 'v=0',
+      sources: ['test.ticker'],
+    })
+    expect(given).toEqual({
+      outcome: 'succeeded',
+      body: { leg: expect.any(String), state: 'ready' },
+    })
+    expect(await w.call('sources', ME, SAMPLES.sources)).toEqual(listed(true))
+  })
+
+  it('switches one source for the call of a leg; a leg or a source not there is not found', async () => {
+    const w = world()
+    w.state.listing = { kind: 'read', items: new Map([['test.ticker', TICKER]]), conflicts: [] }
+    const given = await w.offer(ME)
+    const at = { tenant: TENANT, session: SESSION, leg: (given.body as { leg: string }).leg }
+    expect(await w.call('switch', ME, { ...at, source: 'test.ticker', on: true })).toEqual({
+      outcome: 'succeeded',
+      body: { source: 'test.ticker', label: 'Label of test.ticker', default: false, on: true },
+    })
+    expect(await w.call('switch', ME, { ...at, source: 'no.such', on: true })).toEqual({
+      outcome: 'not-found',
+      body: {},
+    })
+    expect(await w.call('switch', ME, SAMPLES.switch)).toEqual({ outcome: 'not-found', body: {} })
   })
 })

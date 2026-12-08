@@ -14,6 +14,7 @@ import {
 } from './support/https-server.ts'
 import { LIMITS, REQUEST } from './support/test-family.ts'
 import { collect } from './support/transport.ts'
+import type { PiMediaReader } from '../src/config.ts'
 
 const OWNER = 'test-generation'
 const RECORD: GenerationRecord = {
@@ -27,6 +28,32 @@ const RECORD: GenerationRecord = {
     parameters: [{ name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } }],
     wire: { prompt: { field: 'prompt' } },
     framing: 'whole',
+  },
+  profile: { evidence: 'a test record' },
+}
+const EDITS: GenerationRecord = {
+  name: 'openai/gpt-image-2.6-flare',
+  revision: '1',
+  route: { provider: 'openrouter', model: 'openai/gpt-image-2.6-flare' },
+  status: 'current',
+  generation: {
+    output: 'image',
+    maxProducts: '1',
+    parameters: [
+      { name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } },
+      {
+        name: 'images',
+        required: false,
+        value: { kind: 'media', modality: 'image', max: '16', maxBytes: '10485760' },
+      },
+    ],
+    wire: {
+      prompt: { field: 'prompt' },
+      images: {
+        field: 'input_references',
+        media: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp'], framing: 'whole' },
+      },
+    },
   },
   profile: { evidence: 'a test record' },
 }
@@ -66,7 +93,17 @@ beforeAll(() => {
 })
 afterAll(() => certificate.dispose())
 
-async function run(record: GenerationRecord, owner: string, handler: RequestHandler) {
+type RunOptions = Readonly<{
+  parameters?: GenerationModelRequest['parameters']
+  media?: PiMediaReader
+}>
+
+async function run(
+  record: GenerationRecord,
+  owner: string,
+  handler: RequestHandler,
+  options: RunOptions = {},
+) {
   const server = await startHttpsServer(certificate, handler)
   const resources = network(server.ca)
   const endpoint = record === VIDEO ? 'videos' : 'images'
@@ -89,6 +126,7 @@ async function run(record: GenerationRecord, owner: string, handler: RequestHand
     },
     credential: { read: () => new Map([['apiKey', 'test-secret']]) },
     limits: { ...LIMITS, maxProductBytes: 4_194_304 },
+    ...(options.media === undefined ? {} : { media: options.media }),
   })
   const supplier = supplierOf(record, owner)
   const request: GenerationModelRequest = {
@@ -97,7 +135,7 @@ async function run(record: GenerationRecord, owner: string, handler: RequestHand
     suppliers: [supplier],
     fallback: false,
     retryPolicy: REQUEST.retryPolicy,
-    parameters: [{ name: 'prompt', value: 'a red bicycle' }],
+    parameters: options.parameters ?? [{ name: 'prompt', value: 'a red bicycle' }],
     deadline: '2026-12-06T04:00:00.000Z',
     source: REQUEST.source,
   }
@@ -105,8 +143,9 @@ async function run(record: GenerationRecord, owner: string, handler: RequestHand
     const prepared = await built.transport.prepare(request, supplier, { resent: [] })
     if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared))
     const materialized = await prepared.ok.materialize(new AbortController().signal)
-    if (!('ok' in materialized) || !('start' in materialized.ok))
-      throw new Error(JSON.stringify(materialized))
+    if (!('ok' in materialized))
+      return { facts: [], requests: server.requests, refused: materialized.failure }
+    if (!('start' in materialized.ok)) throw new Error(JSON.stringify(materialized))
     const facts = await collect(materialized.ok.start(new AbortController().signal))
     return { facts, requests: server.requests }
   } finally {
@@ -150,5 +189,94 @@ describe('a generation whose model answers whole', () => {
       job: { id: 'gen-vid-1', poll, result: null, cancel: null },
     })
     expect(requests.map(request => request.path)).toEqual(['/videos'])
+  })
+
+  it('asks an images model for a whole answer when it gives an image, and writes the bytes read from media', async () => {
+    const image = {
+      storage: 'media',
+      key: 'objects/aa/bike.png',
+      mediaType: 'image/png',
+      bytes: '6000',
+      digest: `sha256:${'a'.repeat(64)}`,
+    }
+    const bytes = Uint8Array.from({ length: 6_000 }, (_, index) => index % 251)
+    const asked: unknown[] = []
+    const media: PiMediaReader = async (reference, limits) => {
+      asked.push({ key: reference.key, limits })
+      const measurement = {
+        reference,
+        bytes: '6000',
+        mediaType: 'image/png',
+        kind: 'image' as const,
+        widthPixels: '8',
+        heightPixels: '8',
+      }
+      return { ok: { mediaType: 'image/png', bytes, measurement } }
+    }
+    const { facts, requests } = await run(
+      EDITS,
+      'test-edits',
+      res => {
+        res.writeHead(200, { 'content-type': 'application/json', 'x-generation-id': 'gen-img-2' })
+        res.end(JSON.stringify(WHOLE))
+      },
+      {
+        parameters: [
+          { name: 'images', value: [image] },
+          { name: 'prompt', value: 'paint it' },
+        ],
+        media,
+      },
+    )
+    expect(asked).toEqual([
+      {
+        key: 'objects/aa/bike.png',
+        limits: {
+          mediaTypes: ['image/png', 'image/jpeg', 'image/webp'],
+          maxBytes: 10_485_760,
+          image: { maxWidth: 2000, maxHeight: 2000 },
+        },
+      },
+    ])
+    expect(requests[0]?.headers.accept).toBe('application/json')
+    expect(JSON.parse(Buffer.from(requests[0]?.body ?? []).toString())).toEqual({
+      model: 'openai/gpt-image-2.6-flare',
+      prompt: 'paint it',
+      input_references: [
+        {
+          type: 'image_url',
+          image_url: { url: `data:image/png;base64,${Buffer.from(bytes).toString('base64')}` },
+        },
+      ],
+    })
+    expect(facts.map(fact => fact.kind)).toEqual(['response', 'product', 'account', 'ended'])
+  })
+
+  it('sends nothing when an image cannot be read, and answers material-unavailable', async () => {
+    const image = {
+      storage: 'media',
+      key: 'objects/zz/gone.png',
+      mediaType: 'image/png',
+      bytes: '8',
+      digest: `sha256:${'b'.repeat(64)}`,
+    }
+    const media: PiMediaReader = async () => ({ failure: { kind: 'material-unavailable' } })
+    const { refused, requests } = await run(
+      EDITS,
+      'test-edits',
+      res => {
+        res.writeHead(500)
+        res.end()
+      },
+      {
+        parameters: [
+          { name: 'images', value: [image] },
+          { name: 'prompt', value: 'paint it' },
+        ],
+        media,
+      },
+    )
+    expect(refused).toEqual({ kind: 'media', reference: image, reason: 'material-unavailable' })
+    expect(requests).toEqual([])
   })
 })

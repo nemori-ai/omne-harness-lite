@@ -8,7 +8,13 @@ import type {
 } from '@omne-harness/live-contract'
 import { legsConformance } from '@omne-harness/live-contract/testing'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_LEG_POLICY, LEG_EXPIRY_MS, LegRegistry, type LegTimers } from '../src/index.ts'
+import {
+  DEFAULT_LEG_POLICY,
+  LEG_EXPIRY_MS,
+  LEG_REGIVE_MS,
+  LegRegistry,
+  type LegTimers,
+} from '../src/index.ts'
 
 function manualTimers(): LegTimers & Readonly<{ advance(ms: number): void; pending(): number }> {
   let now = 0
@@ -265,6 +271,77 @@ describe('the session input port', () => {
       expect(await legs.recognize(asked)).toEqual({ kind: 'leg', view: { leg, state: 'ready' } })
       expect(timers.pending()).toBe(1)
     }
+  })
+})
+
+describe('a leg whose input was not given', () => {
+  const twiceNotGiven = () => {
+    const calls: number[] = []
+    const port: SessionInputPort = async () => {
+      calls.push(calls.length + 1)
+      return calls.length < 3 ? { kind: 'not-given' } : { kind: 'accepted' }
+    }
+    return { calls, port }
+  }
+
+  it('is given again each period while it is ready, until the session takes the input; then no more', async () => {
+    const { calls, port } = twiceNotGiven()
+    const { legs, timers } = world(port)
+    const leg = await open(legs)
+    await settle()
+    const atOnce = calls.length
+    timers.advance(LEG_REGIVE_MS - 1)
+    await settle()
+    const before = calls.length
+    timers.advance(1)
+    await settle()
+    timers.advance(LEG_REGIVE_MS)
+    await settle()
+    timers.advance(LEG_REGIVE_MS * 3)
+    await settle()
+    expect([atOnce, before, calls, LEG_REGIVE_MS, await legs.recognize(asked)]).toEqual([
+      1,
+      1,
+      [1, 2, 3],
+      1000,
+      { kind: 'leg', view: { leg, state: 'ready' } },
+    ])
+  })
+
+  it('is not given again once it is no longer ready, or the registry is disposed', async () => {
+    const never: number[] = []
+    const port: SessionInputPort = async () => {
+      never.push(1)
+      return { kind: 'not-given' }
+    }
+    const left = world(port)
+    const leg = await open(left.legs)
+    await settle()
+    await left.legs.leave({ tenant: 't', leg })
+    left.timers.advance(LEG_REGIVE_MS * 3)
+    await settle()
+    const afterLeft = never.length
+    const gone = world(port)
+    await open(gone.legs)
+    await settle()
+    gone.legs.dispose()
+    gone.timers.advance(LEG_REGIVE_MS * 3)
+    await settle()
+    expect([afterLeft, never.length]).toEqual([1, 2])
+  })
+
+  it('expires at the end of its period when the input is never given', async () => {
+    const { legs, timers } = world(async () => ({ kind: 'not-given' }))
+    const leg = await open(legs)
+    for (let at = 0; at < LEG_EXPIRY_MS; at += LEG_REGIVE_MS) {
+      timers.advance(LEG_REGIVE_MS)
+      await settle()
+    }
+    await settle()
+    expect(await legs.recognize(asked)).toEqual({
+      kind: 'leg',
+      view: { leg, state: 'ended', reason: { kind: 'expired' } },
+    })
   })
 })
 

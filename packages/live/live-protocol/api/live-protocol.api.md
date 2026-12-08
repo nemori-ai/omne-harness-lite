@@ -6,6 +6,7 @@
 
 ## 入口 `.` · `index.d.ts`
 
+- `IntakeSourceBody` · `live-protocol.d.ts`
 - `LegEndBody` · `live-protocol.d.ts`
 - `LegViewBody` · `live-protocol.d.ts`
 - `LiveProtocol` · `live-protocol.d.ts`
@@ -14,7 +15,7 @@
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { liveProtocol, type LegEndBody, type LegViewBody, type LiveProtocol, } from './live-protocol.ts';
+export { liveProtocol, type IntakeSourceBody, type LegEndBody, type LegViewBody, type LiveProtocol, } from './live-protocol.ts';
 ```
 
 ## 声明文件 `live-protocol.d.ts`
@@ -312,6 +313,54 @@ declare const view: {
         }
     ];
 };
+declare const source: {
+    readonly kind: 'one-of';
+    readonly rules: readonly [
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly source: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+                readonly label: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+                readonly default: {
+                    readonly rule: {
+                        readonly kind: "boolean";
+                    };
+                };
+                readonly on: {
+                    readonly rule: {
+                        readonly kind: "boolean";
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly source: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+                readonly conflict: {
+                    readonly rule: {
+                        readonly kind: "literal";
+                        readonly values: readonly [
+                            true
+                        ];
+                    };
+                };
+            };
+        }
+    ];
+};
 export declare const liveProtocol: {
     readonly operations: {
         readonly offer: {
@@ -357,6 +406,7 @@ export declare const liveProtocol: {
                 readonly offer: string;
                 readonly request: string;
                 readonly session: string;
+                readonly sources?: readonly string[];
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
@@ -445,6 +495,63 @@ export declare const liveProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
+        readonly sources: {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly sources: readonly ({
+                        readonly default: boolean;
+                        readonly label: string;
+                        readonly on: boolean;
+                        readonly source: string;
+                    } | {
+                        readonly conflict: true;
+                        readonly source: string;
+                    })[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 2;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly switch: {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly default: boolean;
+                    readonly label: string;
+                    readonly on: boolean;
+                    readonly source: string;
+                } | {
+                    readonly conflict: true;
+                    readonly source: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 2;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly leg: string;
+                readonly on: boolean;
+                readonly session: string;
+                readonly source: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
     };
     readonly name: "live";
     readonly major: 1;
@@ -496,5 +603,6 @@ export declare const liveProtocol: {
 export type LiveProtocol = typeof liveProtocol;
 export type LegViewBody = RuleValue<typeof view>;
 export type LegEndBody = RuleValue<typeof reason>;
+export type IntakeSourceBody = RuleValue<typeof source>;
 export {};
 ```

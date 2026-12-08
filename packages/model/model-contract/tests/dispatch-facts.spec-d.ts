@@ -12,6 +12,7 @@ import type {
 
 it('a dispatch fact names the call, the consumer and the adoptions, and carries no body', () => {
   expectTypeOf<keyof ModelDispatchFact>().toEqualTypeOf<
+    | 'cache'
     | 'call'
     | 'dispatch'
     | 'consumer'

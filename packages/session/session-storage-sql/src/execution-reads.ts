@@ -14,7 +14,23 @@ export const EXECUTION_RECORD_HANDLERS = {
   retired: 'execution-record.retired',
   sessionAdoption: 'execution-record.session-adoption',
   requestChoices: 'execution-record.request-choices',
+  requestKeys: 'execution-record.request-keys',
 } as const
+
+/** The keys of the requests adopted for one model call in a session's unsettled executions. */
+export function decodeExecutionRequestKeys(
+  output: JsonValue,
+): readonly Readonly<{ execution: string; item: string }>[] | null {
+  const value = recordOf(output)
+  const keys = value?.['kind'] === 'keys' ? value['keys'] : undefined
+  if (!Array.isArray(keys)) return null
+  const decoded = keys.map(key => recordOf(key))
+  return decoded.every(
+    key => typeof key?.['execution'] === 'string' && typeof key['item'] === 'string',
+  )
+    ? decoded.map(key => ({ execution: String(key?.['execution']), item: String(key?.['item']) }))
+    : null
+}
 
 export const EXECUTION_ITEM_KEYS_A_READ = 200
 

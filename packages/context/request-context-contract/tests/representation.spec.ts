@@ -38,6 +38,15 @@ const medium = (id: string, mediaType: string, extra: Record<string, unknown> = 
   transcript: null,
   ...extra,
 })
+const NOUN = { image: 'image', voice: 'voice recording', file: 'file' } as Record<string, string>
+/** The line the model reads after a medium, written here a second time: the five fields of its reference in one order. */
+const lineOf = (block: { kind: string; ref: ReturnType<typeof refTo> }) => ({
+  kind: 'text',
+  id: expect.stringMatching(/^rq_/u),
+  visibility,
+  text: `Content reference of the ${NOUN[block.kind] ?? ''} above: {"storage":"${block.ref.storage}","key":"${block.ref.key}","mediaType":"${block.ref.mediaType}","bytes":"${block.ref.bytes}","digest":"${block.ref.digest}"}`,
+})
+
 const SOURCE = {
   definition: { name: 'to-text', revision: '3' },
   engine: { name: 'reader', revision: '7' },
@@ -92,7 +101,7 @@ describe('the decision table of one block (T5)', () => {
       const block = medium('b2', mediaType, { transcript: 'said', ...converted([other]) })
       const history = message([words('b1'), block])
       const result = chosen(choose(capability, history))
-      expect(result.messages).toEqual([history])
+      expect(result.messages).toEqual([{ ...history, blocks: [...history.blocks, lineOf(block)] }])
       expect(result.choices[1]).toEqual({
         message: history.id,
         block: 'b2',
@@ -208,10 +217,11 @@ describe('the decision table of one block (T5)', () => {
 
   it('a reference in a tool message goes through the same table', () => {
     const result = { kind: 'tool_result', id: 'marker', visibility, callId: 'c' }
-    const tool = message([result, medium('shot', 'image/png')], 3, 'tool')
+    const shot = medium('shot', 'image/png')
+    const tool = message([result, shot], 3, 'tool')
     const seen = chosen(choose(VISION, tool))
     expect(seen.choices.at(-1)).toMatchObject({ block: 'shot', choice: 'original' })
-    expect(seen.messages).toEqual([tool])
+    expect(seen.messages).toEqual([{ ...tool, blocks: [...tool.blocks, lineOf(shot)] }])
     expect(choose(TEXT, tool)).toMatchObject({ kind: 'unavailable', block: 'shot' })
   })
 
@@ -237,6 +247,42 @@ describe('the decision table of one block (T5)', () => {
       policy: wordsFirst,
     })
     expect(chosen(result).choices[0]?.choice).toBe('transcript')
+  })
+})
+
+describe('C8: each medium the model reads is followed by its content reference', () => {
+  it('names the medium itself, whether its original, another representation or words stand in', () => {
+    const pdf = medium('b2', 'application/pdf', {
+      transcript: 'said',
+      ...converted([refTo('k-picture', 'image/png')]),
+    })
+    for (const capability of [READS_PDF, VISION, TEXT]) {
+      const blocks = chosen(choose(capability, message([words('b1'), pdf]))).messages[0]?.blocks
+      expect(blocks).toHaveLength(3)
+      expect(blocks?.[2]).toEqual(lineOf(pdf))
+    }
+  })
+
+  it('writes the five fields in one order whatever order the block holds them in', () => {
+    const image = medium('b1', 'image/png')
+    const { digest, bytes, mediaType, key, storage } = image.ref
+    const shuffled = { ...image, ref: { digest, bytes, mediaType, key, storage } }
+    const blocks = chosen(choose(VISION, message([shuffled]))).messages[0]?.blocks
+    expect(blocks?.[1]).toEqual(lineOf(image))
+  })
+
+  it('names each medium of a message after it, in the order of the message', () => {
+    const [image, voice] = [medium('b1', 'image/png'), medium('b2', 'audio/wav')]
+    const both: NativeCapability = { input: ['text', 'image', 'voice'] }
+    const blocks = chosen(choose(both, message([image, words('w'), voice]))).messages[0]?.blocks
+    expect(blocks?.map(block => block.kind)).toEqual(['image', 'text', 'text', 'voice', 'text'])
+    expect([blocks?.[1], blocks?.[4]]).toEqual([lineOf(image), lineOf(voice)])
+  })
+
+  it('adds no line after words or a block of inline bytes, which have no reference', () => {
+    const inline = { kind: 'image', id: 'b2', visibility, mediaType: 'image/png', inline: 'AAAA' }
+    const history = message([words('b1'), inline])
+    expect(chosen(choose(VISION, history)).messages).toEqual([history])
   })
 })
 
@@ -437,6 +483,21 @@ function counterexample(chooser: Chooser, runs: number): string | null {
     const made = first.choices.map(choice => choice.choice)
     if (stop >= 0 || JSON.stringify(made) !== JSON.stringify(table))
       return `seed ${String(seed)}: chose ${made.join(',')}, the table says ${table.join(',')}`
+    const keys = history.flatMap(each =>
+      each.blocks.flatMap(block =>
+        'ref' in block ? [(block as { ref: { key: string } }).ref.key] : [],
+      ),
+    )
+    const lines = first.messages.flatMap(each =>
+      each.blocks.flatMap(block =>
+        block.kind === 'text' && block.text.startsWith('Content reference of') ? [block.text] : [],
+      ),
+    )
+    if (
+      lines.length !== keys.length ||
+      lines.some((line, at) => !line.includes(`"key":"${String(keys[at])}"`))
+    )
+      return `seed ${String(seed)}: named ${String(lines.length)} media, the history has ${String(keys.length)}`
   }
   return null
 }
@@ -453,6 +514,21 @@ describe('CX-48: the choice is a function of the history and the capability', ()
       return chooseRepresentations(there ? input : { ...input, capability: { input: ['text'] } })
     }
     expect(counterexample(depending, 400)).toMatch(/chose differently/u)
+  })
+
+  it('finds a counterexample when a medium goes to the model without its reference', () => {
+    const unnamed: Chooser = input => {
+      const result = chooseRepresentations(input)
+      if (result.kind !== 'chosen') return result
+      const named = (block: Message['blocks'][number]) =>
+        block.kind === 'text' && block.text.startsWith('Content reference of')
+      const messages = result.messages.map(each => {
+        const judged = judgeMessage({ ...each, blocks: each.blocks.filter(block => !named(block)) })
+        return 'ok' in judged ? judged.ok : each
+      })
+      return { ...result, messages }
+    }
+    expect(counterexample(unnamed, 400)).toMatch(/named 0 media/u)
   })
 
   it('finds a counterexample when a block that cannot be sent is skipped', () => {

@@ -24,12 +24,15 @@ import {
   type ParameterAdoption,
   type ReplayDeclaration,
 } from './profile.ts'
-import type { GenerationParameter } from './generation-call.ts'
+import { generationMediaOf, type GenerationParameter } from './generation-call.ts'
 import type { ModelInputRejection } from './judge-request.ts'
 import { rejected } from './input-tree.ts'
 import { isJudgedMessage } from './judged-messages.ts'
 import { judgeReplayDeclaration } from './replay-values.ts'
 import { judgeDecisionAsk } from './decision-call.ts'
+import { DECLARED_CHANGES } from './cache-account.ts'
+import { chainBasis } from './cache-shape.ts'
+import { decodeModelCallId } from './identity-values.ts'
 
 type Checked<T> = Outcome<T, ModelInputRejection>
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -424,10 +427,12 @@ const LLM_KEYS = [
 ]
 
 function llmRequest(value: unknown, field: string): Checked<LlmModelRequest> {
-  const record = closed(value, LLM_KEYS, field, ['replay', 'contextWindow'])
+  const record = closed(value, LLM_KEYS, field, ['replay', 'contextWindow', 'chain'])
   if ('failure' in record) return record
   const window = contextWindowOf(record.ok, field)
   if ('failure' in window) return window
+  const chain = chainOf(record.ok, field)
+  if ('failure' in chain) return chain
   const routing = requestRouting(record.ok, field)
   if ('failure' in routing) return routing
   const content = requestContent(record.ok, field)
@@ -443,6 +448,7 @@ function llmRequest(value: unknown, field: string): Checked<LlmModelRequest> {
     ...content.ok,
     ...replay.ok,
     ...provenance.ok,
+    ...chain.ok,
   })
 }
 
@@ -546,9 +552,11 @@ function generationParameter(value: unknown, field: string): Checked<GenerationP
   if ('failure' in record) return record
   const { name, value: given } = record.ok
   if (!isGenerationName(name)) return rejected(`${field}/name`, 'value')
-  return typeof given === 'boolean' || typeof given === 'string'
-    ? succeed({ name, value: given })
-    : rejected(`${field}/value`, 'type')
+  if (typeof given === 'boolean' || typeof given === 'string')
+    return succeed({ name, value: given })
+  if (!Array.isArray(given)) return rejected(`${field}/value`, 'type')
+  const media = generationMediaOf(given)
+  return media === null ? rejected(`${field}/value`, 'value') : succeed({ name, value: media })
 }
 
 /** A generation request: its parameters sorted by name, each once, and an instant it must end by. */
@@ -590,6 +598,29 @@ export function requestShape(value: unknown, field: string): Checked<FixedModelR
     default:
       return rejected(`${field}/kind`, Object.hasOwn(value, 'kind') ? 'value' : 'missing')
   }
+}
+function chainOf(
+  input: Record<string, unknown>,
+  field: string,
+): Checked<Pick<LlmModelRequest, 'chain'>> {
+  if (!Object.hasOwn(input, 'chain')) return succeed({})
+  const at = `${field}/chain`
+  const record = closed(input.chain, ['followUp', 'change'], at, ['continues', 'basis'])
+  if ('failure' in record) return record
+  const { followUp, change } = record.ok
+  if (followUp !== 'expected' && followUp !== 'none') return rejected(`${at}/followUp`, 'value')
+  const declared = DECLARED_CHANGES.find(known => known === change)
+  if (declared === undefined) return rejected(`${at}/change`, 'value')
+  const stated = Object.hasOwn(record.ok, 'continues')
+  if (stated !== Object.hasOwn(record.ok, 'basis')) return rejected(`${at}/basis`, 'missing')
+  if (!stated) return succeed({ chain: { followUp, change: declared } })
+  const continues = decodeModelCallId(record.ok.continues)
+  if (!('ok' in continues)) return rejected(`${at}/continues`, 'value')
+  const basis = chainBasis({ closed, adoption }, record.ok.basis, `${at}/basis`)
+  if ('failure' in basis) return basis
+  return succeed({
+    chain: { followUp, change: declared, continues: continues.ok, basis: basis.ok },
+  })
 }
 function contextWindowOf(
   input: Record<string, unknown>,

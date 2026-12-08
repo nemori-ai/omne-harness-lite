@@ -1,3 +1,4 @@
+import { cacheCells, type CacheKind, type Lost } from './cache-cells.ts'
 import { judge, type Measured, type Turn } from './measure.ts'
 import type { Adoption } from '@omne-harness/model-contract'
 import { officialProfileAdoption, officialProfiles } from '@omne-harness/model-host-local'
@@ -9,7 +10,7 @@ export type LiveModel = Readonly<{ route: string; revision: string; family: stri
 
 export type LiveCell = Readonly<{
   id: string
-  kind: 'single' | 'alternate'
+  kind: 'single' | 'alternate' | CacheKind
   /** The model each turn of the session runs on, in order. */
   turns: readonly string[]
 }>
@@ -20,6 +21,8 @@ export type BaselineEntry = Readonly<{
   hitRate: number | null
   dropped: number
   costUsd: number
+  lost?: Omit<Lost, 'unexplained'>
+  forkChanged?: number
 }>
 
 export type Baseline = Readonly<{ cells: Readonly<Record<string, BaselineEntry>> }>
@@ -99,6 +102,11 @@ export function liveCells(
   })
   return [...singles, ...alternates]
 }
+
+export const matrixCells = (models: readonly LiveModel[]): readonly LiveCell[] => [
+  ...liveCells(models),
+  ...cacheCells(models),
+]
 
 export function revisionsOf(
   cell: LiveCell,
@@ -208,7 +216,7 @@ export function recordBaseline(
       measured.unanswered !== 0 ||
       measured.misrouted !== 0 ||
       measured.dropped !== 0 ||
-      judge(measured, baseline.cells[row.cell]).length !== 0
+      judge(measured, baseline.cells[row.cell], cell.kind).length !== 0
     )
       throw new Error(`cannot record incomplete or non-green cell ${row.cell}`)
     recorded[row.cell] = {
@@ -217,6 +225,18 @@ export function recordBaseline(
       hitRate: measured.hitRate === null ? null : Number(measured.hitRate.toFixed(3)),
       dropped: measured.dropped,
       costUsd: Number(measured.costUsd.toFixed(6)),
+      ...(measured.cache === undefined
+        ? {}
+        : {
+            lost: {
+              declared: measured.cache.lost.declared,
+              expired: measured.cache.lost.expired,
+              upstream: measured.cache.lost.upstream,
+            },
+          }),
+      ...(measured.cache?.forkChanged === undefined
+        ? {}
+        : { forkChanged: measured.cache.forkChanged }),
     }
   }
   const next = {

@@ -202,6 +202,9 @@ export async function formNamedChat<P>(
       parameters: parameters.ok,
       representation: profile.definition.representation,
       source: origin.source,
+      followUp: 'none',
+      change: 'none',
+      continues: null,
     },
   })
   return 'failure' in prepared ? unprepared(prepared.failure, model) : succeed(prepared.ok)

@@ -78,6 +78,28 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
     ])
   })
 
+  it('writes the cache efficiency under the hit rate, and what was not read by cause when any was not', async () => {
+    const base = measures(1)
+    const lost = (declared: string, expired: string, upstream: string, unexplained: string) => ({
+      declared,
+      expired,
+      upstream,
+      unexplained,
+    })
+    const efficient = { ...base.rates, cacheEfficiency: { kind: 'known' as const, value: '1' } }
+    expect(
+      (await summaryOf({ ...base, rates: efficient, cacheLost: lost('0', '0', '0', '0') }))[3],
+    ).toBe('缓存命中率25%命中效率 100%')
+    cleanup()
+    const partly = { ...base.rates, cacheEfficiency: { kind: 'known' as const, value: '0.8' } }
+    expect(
+      (await summaryOf({ ...base, rates: partly, cacheLost: lost('12000', '0', '300', '0') }))[3],
+    ).toBe('缓存命中率25%命中效率 80%；没读到：有原因的变化 1.2万、上游 300')
+    cleanup()
+    const unknown = { ...base.rates, cacheEfficiency: { kind: 'unknown' as const } }
+    expect((await summaryOf({ ...base, rates: unknown }))[3]).toBe('缓存命中率25%')
+  })
+
   it('writes unknown for a cost with no known sum, tokens all unknown, an unknown ratio and no latency', async () => {
     const base = measures(1)
     const figures = await summaryOf({

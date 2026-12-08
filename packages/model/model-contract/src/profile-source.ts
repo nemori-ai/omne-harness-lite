@@ -4,7 +4,7 @@ import type { DurableEvidence, ModelFailure, Reply } from './result.ts'
 import type { Supplier } from './root.ts'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type {
-  AssembledModelInput,
+  AssembledContent,
   MeterRepresentation,
   ModelInputMeter,
   ModelProfile,
@@ -34,7 +34,7 @@ export interface ModelRequestRules {
     input: Readonly<{
       profile: ModelProfile<'llm'>
       supplier: Supplier
-      assembled: AssembledModelInput
+      assembled: AssembledContent
     }>,
   ): Outcome<
     Readonly<{
@@ -47,7 +47,7 @@ export interface ModelRequestRules {
     input: Readonly<{
       profile: ModelProfile<'llm'>
       supplier: Supplier
-      assembled: AssembledModelInput
+      assembled: AssembledContent
     }>,
   ): Outcome<readonly ParameterAdoption[], TransportFailure>
 }

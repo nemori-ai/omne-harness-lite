@@ -257,6 +257,9 @@ describe('the model-request-preparation row', () => {
     const { value } = await withLiveRows({ rows, plugins, probe }, async ctx => {
       const profile = await profileOf(ctx)
       const assembled: AssembledModelInput = {
+        followUp: 'expected',
+        change: 'none',
+        continues: null,
         system: [],
         messages: [
           {

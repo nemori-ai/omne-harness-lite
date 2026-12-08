@@ -8,6 +8,8 @@ export type ObservationRefreshPolicy = Readonly<{
   maxAttempts: number
   deadline: number
   currentTimeout: number
+  pendingInterval: number
+  pendingWindow: number
 }>
 
 export const DEFAULT_OBSERVATION_REFRESH_POLICY: ObservationRefreshPolicy = Object.freeze({
@@ -16,6 +18,8 @@ export const DEFAULT_OBSERVATION_REFRESH_POLICY: ObservationRefreshPolicy = Obje
   maxAttempts: 60,
   deadline: 30 * 60 * 1000,
   currentTimeout: 5000,
+  pendingInterval: 200,
+  pendingWindow: 30 * 1000,
 })
 
 export const DEFAULT_LOCATE_PAGES = 4
@@ -28,6 +32,7 @@ export type ObservationDiagnostic = Readonly<{
     | 'observation.current-timeout'
     | 'observation.late-discarded'
     | 'observation.locate-transient'
+    | 'observation.subscription-broken'
   detail: string
 }>
 

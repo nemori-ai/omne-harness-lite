@@ -1,0 +1,51 @@
+@import '@omne-harness/ui-kit/layers.css';
+
+@layer omne-builtin {
+  .specimen-call-app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    padding: 0 calc(var(--spacing) * 12);
+    background: var(--omne-surface-page);
+  }
+  .specimen-call-moments {
+    position: fixed;
+    top: 0;
+    left: 0;
+    display: flex;
+    opacity: 0.35;
+  }
+  .specimen-call-app > .omne-session-page {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .specimen-call-figure {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--omne-space-block);
+    font-size: var(--omne-text-lead);
+  }
+  .specimen-call-seat {
+    display: block;
+    width: calc(var(--spacing) * 10);
+    height: calc(var(--spacing) * 10);
+  }
+  .specimen-decision {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    max-width: var(--omne-measure-decision);
+    padding: var(--omne-space-block);
+    border-radius: var(--omne-radius-card);
+    background: var(--omne-surface-overlay);
+    box-shadow: 0 0 0 1px var(--omne-caution-line);
+    font-size: var(--omne-text-ui);
+  }
+  .specimen-decision p {
+    margin: 0;
+  }
+  .specimen-decision > div {
+    display: flex;
+    gap: var(--omne-space-inline);
+  }
+}

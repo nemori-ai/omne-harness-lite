@@ -65,7 +65,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [],
@@ -174,7 +178,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -313,7 +321,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [
@@ -514,7 +530,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -619,7 +639,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [
@@ -842,7 +870,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -922,7 +954,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "compaction",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [
@@ -1055,7 +1095,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -1134,7 +1178,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [],
@@ -1256,7 +1308,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [
@@ -1394,7 +1450,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -1512,7 +1572,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [
@@ -1683,7 +1751,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -1775,7 +1847,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [],
@@ -1910,7 +1990,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [],
@@ -2011,7 +2095,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -2116,7 +2204,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [
@@ -2274,7 +2370,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -2379,7 +2479,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [
@@ -2546,7 +2654,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -2651,7 +2763,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [],
@@ -2864,7 +2984,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -2969,7 +3093,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [],
@@ -3182,7 +3314,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [],
@@ -3428,7 +3564,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [
@@ -3575,7 +3715,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -3693,7 +3837,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [
@@ -3864,7 +4016,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -3930,7 +4086,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [],
@@ -4039,7 +4199,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -4105,7 +4269,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [],
@@ -4214,7 +4382,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -4280,7 +4452,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [],
@@ -4389,7 +4565,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [],
@@ -4488,7 +4668,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [
@@ -4643,7 +4827,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [
@@ -4799,7 +4987,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [
@@ -4955,7 +5147,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [
@@ -5110,7 +5306,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       }
     ],
     "tools": [
@@ -5256,7 +5456,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -5361,7 +5565,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       },
       {
         "kind": "llm",
@@ -5492,7 +5704,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_6",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [
@@ -5681,7 +5901,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -5786,7 +6010,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       },
       {
         "kind": "llm",
@@ -5933,7 +6165,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_6",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [
@@ -6138,7 +6378,11 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none"
+        }
       },
       {
         "kind": "llm",
@@ -6230,7 +6474,15 @@
           "revision": "1",
           "digest": "7652853bc185e7e52b2aa3a2c34b54ef362d03b902c2efe683d3417e9273ce5e"
         },
-        "parameterAdoptions": []
+        "parameterAdoptions": [],
+        "chain": {
+          "followUp": "expected",
+          "change": "none",
+          "continues": "mcall_b51acf5d94863460f8b7b9602aa4ea7abf0e2eb9_2",
+          "basis": {
+            "kind": "unreadable"
+          }
+        }
       }
     ],
     "tools": [],

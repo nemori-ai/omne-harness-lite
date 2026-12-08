@@ -182,7 +182,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   live: {
     provides: ['liveLegs', 'modelLiveHandshake'],
-    injects: ['principalIssuer'],
+    injects: ['principalIssuer', 'livePrincipal', 'dynamis'],
     phase: 'composition',
   },
   'drb-resources': { provides: [], injects: [], phase: 'composition' },

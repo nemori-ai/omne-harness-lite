@@ -330,6 +330,13 @@ export const HANDLERS: readonly Handler[] = [
     maxRowsRead: 128,
   },
   {
+    handler: 'session.fork-call',
+    file: 'read-fork-call',
+    tables: ['sl_model_view', ...FORK_TABLES],
+    migrations: [migrationRef, FORK_MIGRATION],
+    maxRowsRead: 4,
+  },
+  {
     handler: 'session.history-inherited',
     file: 'read-inherited-history',
     tables: [
@@ -466,6 +473,13 @@ export const HANDLERS: readonly Handler[] = [
     handler: 'execution-record.open-items',
     file: 'read-execution-open-items',
     tables: ['sl_journal', 'er_root', 'er_fact', 'er_execution', ...ITEM_TABLES],
+    protocol: EXECUTION_RECORD_PROTOCOL,
+    migrations: itemMigrations,
+  },
+  {
+    handler: 'execution-record.request-keys',
+    file: 'read-request-keys',
+    tables: ['er_execution', ...ITEM_TABLES],
     protocol: EXECUTION_RECORD_PROTOCOL,
     migrations: itemMigrations,
   },

@@ -72,6 +72,31 @@ export function heldToolTurn(): Readonly<{
   }
 }
 
+/** A reply the gateway streams on its own clock: the head at once, the rest after `milliseconds`, whoever watches. */
+export function timedReply(milliseconds: number, head: string, rest: string): GatewayScript {
+  return ({ body }) => {
+    const serving = {
+      model: (JSON.parse(body) as { model?: string }).model ?? 'm',
+      provider: 'OpenAI',
+    }
+    return {
+      status: 200,
+      contentType: 'text/event-stream',
+      body: sse([{ ...serving, choices: [{ delta: { content: head } }] }]).replace(
+        'data: [DONE]\n\n',
+        '',
+      ),
+      rest: {
+        after: new Promise<void>(resolve => setTimeout(resolve, milliseconds)),
+        body: sse([
+          { choices: [{ delta: { content: rest } }] },
+          { choices: [{ delta: {}, finish_reason: 'stop' }] },
+        ]),
+      },
+    }
+  }
+}
+
 export function observationService(tree: ReleaseTree): SessionObservationService<unknown> {
   const service = tree.scope.get(sessionObservationKey) as
     | SessionObservationService<unknown>

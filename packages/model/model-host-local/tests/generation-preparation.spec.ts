@@ -104,24 +104,43 @@ describe('the fixed request of a generation call', () => {
     expect(judgeFixedModelRequest(request)).toEqual({ ok: request })
   })
 
+  const invalid = (field: string, reason: string) => ({ kind: 'invalid', field, reason })
   it.each([
-    ['a name off the vocabulary', { prompt: 'x', style: 'oil' }, 'invalid', 'parameters/style'],
-    ['a name the model does not take', { prompt: 'x', seed: 7 }, 'unsupported', 'parameters/seed'],
-    ['a text too long', { prompt: 'x'.repeat(21) }, 'invalid', 'parameters/prompt'],
-    ['an empty text', { prompt: '' }, 'invalid', 'parameters/prompt'],
-    ['a number out of its range', { prompt: 'x', count: 9 }, 'invalid', 'parameters/count'],
+    [
+      'a name off the vocabulary',
+      { prompt: 'x', style: 'oil' },
+      invalid('parameters/style', 'unknown-parameter'),
+    ],
+    [
+      'a name the model does not take',
+      { prompt: 'x', seed: 7 },
+      { kind: 'unsupported', field: 'parameters/seed', adapter: PROFILE.adoption },
+    ],
+    ['a text too long', { prompt: 'x'.repeat(21) }, invalid('parameters/prompt', 'value')],
+    ['an empty text', { prompt: '' }, invalid('parameters/prompt', 'value')],
+    ['a number out of its range', { prompt: 'x', count: 9 }, invalid('parameters/count', 'value')],
     [
       'more products than the model makes',
       { prompt: 'x', count: 3 },
-      'invalid',
-      'parameters/count',
+      invalid('parameters/count', 'over-max-products'),
     ],
-    ['a choice not offered', { prompt: 'x', quality: 'max' }, 'invalid', 'parameters/quality'],
-    ['a switch that is no boolean', { prompt: 'x', audio: 'yes' }, 'invalid', 'parameters/audio'],
-    ['a required one left out', { count: 1 }, 'invalid', 'parameters/prompt'],
-  ])('answers %s with %s, naming the field', async (_case, parameters, kind, field) => {
-    expect(await scene()(parameters)).toMatchObject({ failure: { kind, field } })
-  })
+    [
+      'a choice not offered',
+      { prompt: 'x', quality: 'max' },
+      invalid('parameters/quality', 'value'),
+    ],
+    [
+      'a switch that is no boolean',
+      { prompt: 'x', audio: 'yes' },
+      invalid('parameters/audio', 'value'),
+    ],
+    ['a required one left out', { count: 1 }, invalid('parameters/prompt', 'missing')],
+  ])(
+    'answers %s with the failure that names the field and why',
+    async (_case, parameters, failure) => {
+      expect(await scene()(parameters)).toEqual({ failure })
+    },
+  )
 
   it('answers that its basis is unavailable when the clock cannot be read, and sends nothing', async () => {
     expect(await scene({ now: null })({ prompt: 'x' })).toEqual({
@@ -150,5 +169,97 @@ describe('the fixed request of a generation call', () => {
     })
     const away = { kind: 'unavailable', dependency: 'model-profiles', diagnostic: 'x' } as const
     expect(await scene({ profilesFailure: away })({ prompt: 'x' })).toEqual({ failure: away })
+  })
+})
+
+const IMAGE = Object.freeze({
+  storage: 'media',
+  key: 'objects/aa/bike.png',
+  mediaType: 'image/png',
+  bytes: '1523492',
+  digest: `sha256:${'a'.repeat(64)}`,
+})
+const SECOND = Object.freeze({ ...IMAGE, key: 'objects/bb/boat.jpg', mediaType: 'image/jpeg' })
+const VOICE = Object.freeze({ ...IMAGE, key: 'objects/cc/voice.wav', mediaType: 'audio/wav' })
+const MEDIA_PROFILE: ModelProfile<'generation'> = {
+  ...PROFILE,
+  definition: {
+    ...PROFILE.definition,
+    input: ['text', 'image'],
+    parameters: [
+      { name: 'prompt', required: true, value: { kind: 'text', maxLength: '20' } },
+      {
+        name: 'images',
+        required: false,
+        value: { kind: 'media', modality: 'image', max: '2', maxBytes: '10485760' },
+      },
+      {
+        name: 'firstFrame',
+        required: false,
+        value: { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' },
+      },
+    ],
+  },
+}
+const mediaScene = () =>
+  scene({
+    resolution: {
+      kind: 'resolved',
+      profile: MEDIA_PROFILE,
+      source: adoption('profiles', '6') as never,
+      selectable: true,
+      reasons: [],
+      credential: 'available',
+      shadowed: [],
+    },
+  })
+
+describe('the media parameters of a generation call', () => {
+  it('holds one reference as a list of one, and a list in the order given, references only', async () => {
+    const prepared = await mediaScene()({
+      prompt: 'make it blue',
+      firstFrame: IMAGE,
+      images: [SECOND, IMAGE],
+    })
+    if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared))
+    expect(prepared.ok.parameters).toEqual([
+      { name: 'firstFrame', value: [IMAGE] },
+      { name: 'images', value: [SECOND, IMAGE] },
+      { name: 'prompt', value: 'make it blue' },
+    ])
+    expect(judgeFixedModelRequest(prepared.ok)).toEqual({ ok: prepared.ok })
+  })
+
+  it('takes the same image twice: each is one image to the upstream', async () => {
+    const prepared = await mediaScene()({ prompt: 'x', images: [IMAGE, IMAGE] })
+    expect(prepared).toMatchObject({
+      ok: { parameters: [{ name: 'images', value: [IMAGE, IMAGE] }, { name: 'prompt' }] },
+    })
+  })
+
+  it.each([
+    ['no reference at all', [], 'value'],
+    ['a text instead of a reference', 'objects/aa/bike.png', 'value'],
+    ['a reference without its digest', { ...IMAGE, digest: undefined }, 'value'],
+    [
+      'a reference with a field of its own',
+      { ...IMAGE, url: 'https://example.com/x.png' },
+      'value',
+    ],
+    ['more images than the model takes', [IMAGE, SECOND, IMAGE], 'too-many'],
+    ['a medium of another modality', [IMAGE, VOICE], 'modality'],
+  ])('answers %s with invalid, naming the parameter and why', async (_case, images, reason) => {
+    expect(await mediaScene()({ prompt: 'x', images })).toEqual({
+      failure: { kind: 'invalid', field: 'parameters/images', reason },
+    })
+  })
+
+  it('answers a media parameter the model does not take with unsupported, and reads nothing', async () => {
+    expect(await scene()({ prompt: 'x', images: IMAGE })).toMatchObject({
+      failure: { kind: 'unsupported', field: 'parameters/images' },
+    })
+    expect(await mediaScene()({ prompt: 'x', lastFrame: IMAGE })).toMatchObject({
+      failure: { kind: 'unsupported', field: 'parameters/lastFrame' },
+    })
   })
 })

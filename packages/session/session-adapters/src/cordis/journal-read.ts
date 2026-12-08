@@ -59,9 +59,9 @@ export async function readOutput(
 export type Reader = (handler: string, input: JsonValue) => Promise<ReadOutput>
 
 export const readerOf =
-  (storage: SqlStorage, domain: DomainRef): Reader =>
+  (storage: SqlStorage, domain: DomainRef, protocol = EXECUTION_RECORD_PROTOCOL): Reader =>
   (handler, input) =>
-    readOutput(storage, { domain, handler, protocol: EXECUTION_RECORD_PROTOCOL, input })
+    readOutput(storage, { domain, handler, protocol, input })
 
 type ReadBatch = Readonly<{
   pub: number

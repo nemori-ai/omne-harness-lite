@@ -1,0 +1,225 @@
+@import '@omne-harness/ui-kit/layers.css';
+
+/* The call's places on the page of a session: the bar on the composer's own sheet, and the stage the column becomes. */
+@layer omne-builtin {
+  .omne-call-flow,
+  .omne-call-deck {
+    display: contents;
+  }
+  .omne-call-flow[hidden] {
+    display: none;
+  }
+  .omne-session-main > .omne-call-flow:first-child > :first-child:not(.omne-conversation) {
+    margin-top: calc(var(--spacing) * 2);
+  }
+  .omne-call-said {
+    flex: none;
+  }
+  /* In a call the page's one raised sheet holds both ways of talking: the call along its top edge, the words under it.
+   The composer gives its sheet up to the deck, so the page still has one sheet and one hairline. */
+  .omne-call-deck:has(> .omne-call-bar) {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    margin-top: calc(var(--spacing) * 3 - var(--omne-space-inline));
+    border-radius: var(--omne-radius-window);
+    background: var(--omne-surface-field);
+    box-shadow: 0 0 0 1px var(--omne-line-subtle);
+    transition: box-shadow var(--omne-motion-feedback) var(--omne-motion-ease);
+  }
+  .omne-call-deck:has(> .omne-call-bar):has(.omne-composer [data-slot='textarea']:focus-visible) {
+    box-shadow: 0 0 0 1px var(--omne-line-focus);
+  }
+  .omne-call-deck:has(> .omne-call-bar) > .omne-composer {
+    margin-top: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .omne-call-bar {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--omne-space-inline) var(--omne-space-block);
+    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 4) calc(var(--spacing) * 1.5)
+      calc(var(--spacing) * 4.5);
+    box-shadow: 0 1px 0 var(--omne-line-subtle);
+    font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-ui);
+  }
+  .omne-call-bar-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: calc(var(--omne-space-inline) / 2);
+    margin: 0 calc(var(--spacing) * -1.5) 0 auto;
+  }
+  /* The stage: the call has the whole page under the heading, not the reading column. The agent stands in the
+   middle with what is said now under it in the reading hand, the call's few controls at its feet; the things of
+   this call wait in a rail beside it. */
+  .omne-session-main:has(> .omne-call-stage) {
+    max-width: none;
+  }
+  .omne-call-stage {
+    display: flex;
+    flex: 1 1 0;
+    gap: var(--omne-space-section);
+    min-height: 0;
+  }
+  .omne-call-stage-centre {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--omne-space-block);
+    min-width: 0;
+    min-height: 0;
+  }
+  .omne-call-stage-scene {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--omne-space-block);
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--omne-ring-room);
+    text-align: center;
+  }
+  .omne-call-stage-seat {
+    display: block;
+    width: calc(var(--spacing) * 14);
+    height: calc(var(--spacing) * 14);
+    margin-bottom: var(--omne-space-inline);
+  }
+  .omne-call-stage-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--omne-space-inline) / 2) var(--omne-space-block);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-call-stage-handed {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--omne-space-inline) / 2);
+    color: var(--omne-ink-faint);
+  }
+  .omne-call-stage-handed:empty {
+    display: none;
+  }
+  .omne-call-stage-handed svg {
+    width: var(--omne-icon-label);
+    height: var(--omne-icon-label);
+  }
+  .omne-call-stage-centre .omne-live-status {
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-call-stage-centre .omne-live-word {
+    color: inherit;
+    font-weight: inherit;
+  }
+  .omne-call-stage-words {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-block);
+    max-width: var(--omne-measure-reading);
+    min-height: calc(var(--spacing) * 24);
+    margin-top: var(--omne-space-block);
+  }
+  .omne-call-stage-now {
+    margin: 0;
+    color: var(--omne-ink-primary);
+    font-family: var(--omne-font-reading);
+    font-size: var(--omne-text-title);
+    line-height: var(--omne-leading-title);
+    letter-spacing: var(--omne-reading-tracking);
+    text-wrap: balance;
+  }
+  .omne-call-stage-before {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-family: var(--omne-font-reading);
+    font-size: var(--omne-text-body);
+    line-height: var(--omne-leading-wrapped);
+    text-wrap: balance;
+  }
+  .omne-call-stage-who {
+    margin-right: var(--omne-space-inline);
+    color: var(--omne-ink-faint);
+    font-family: var(--omne-font-ui);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-call-stage-now > .omne-call-stage-who {
+    display: block;
+    margin: 0 0 calc(var(--omne-space-inline) / 2);
+  }
+  .omne-call-stage-rail {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--omne-space-section);
+    width: calc(var(--spacing) * 80);
+    min-width: 0;
+    overflow-y: auto;
+    padding: var(--omne-space-section) var(--omne-ring-room) var(--omne-space-block)
+      var(--omne-space-section);
+    box-shadow: inset 1px 0 0 var(--omne-line-subtle);
+  }
+  .omne-call-stage-rail:not(:has(.omne-call-stage-cards > :not(:empty))) {
+    display: none;
+  }
+  .omne-call-stage-cards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+  }
+  .omne-call-stage-dock {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--omne-space-section);
+    padding: var(--omne-space-block) var(--omne-ring-room) calc(var(--spacing) * 6);
+  }
+  /* On the stage the call's controls are the page's controls: each a round one a hand finds without looking,
+   drawn with the hairline of a raised control, the glyph at the size of a face. */
+  .omne-call-stage-dock > [data-control='button'] {
+    width: var(--omne-control-height-touch);
+    height: var(--omne-control-height-touch);
+    border-radius: var(--omne-radius-pill);
+  }
+  .omne-call-stage-dock > [data-control='button']:not([data-variant='destructive']) {
+    background: var(--omne-surface-overlay);
+    box-shadow: var(--omne-elevation-control);
+  }
+  .omne-call-stage-dock > [data-control='button'][aria-pressed='true'] {
+    background: var(--omne-selected);
+  }
+  .omne-call-stage-dock > [data-control='button'] svg {
+    width: var(--omne-icon-face);
+    height: var(--omne-icon-face);
+  }
+  @media (max-width: 1099px) {
+    .omne-call-stage {
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .omne-call-stage-centre {
+      flex: none;
+      min-height: calc(var(--spacing) * 90);
+    }
+    .omne-call-stage-rail {
+      width: auto;
+      overflow-y: visible;
+      padding: var(--omne-space-section) var(--omne-ring-room);
+      box-shadow: inset 0 1px 0 var(--omne-line-subtle);
+    }
+  }
+}

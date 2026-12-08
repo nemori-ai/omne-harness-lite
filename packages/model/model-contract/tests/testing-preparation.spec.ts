@@ -175,6 +175,9 @@ const plan = (): ScriptedModelPreparationPlan => ({
 
 function assembled(over: Partial<AssembledModelInput> = {}): AssembledModelInput {
   return {
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
     system: [block('system', 'Be brief.')],
     messages: [message('one', 'one'), message('two', 'two')],
     tools: [],

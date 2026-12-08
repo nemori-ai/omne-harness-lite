@@ -253,10 +253,16 @@ export function createScriptedRequestPreparation<P>(): ScriptedRequestPreparatio
     const { request, ...common } = readyPreparation(input)
     if (input.previous !== null) return succeed({ ...common, kind: 'ready', request })
     const { system, messages, tools, toolChoice, parameters, representation, source } = request
+    const content = { system, messages, tools, toolChoice, parameters, representation, source }
     return succeed({
       ...common,
       kind: 'assembled',
-      input: { system, messages, tools, toolChoice, parameters, representation, source },
+      input: {
+        ...content,
+        followUp: 'expected',
+        change: 'none',
+        continues: null,
+      },
     })
   })
   const assessCompaction = scriptedMethod<
