@@ -56,7 +56,8 @@ export function adoptedRequestsOf<P>(
               call: asked.call,
             })
           : asked
-      if (read.kind === 'forked') return { kind: 'unavailable', diagnostic: 'the source read a fork' }
+      if (read.kind === 'forked')
+        return { kind: 'unavailable', diagnostic: 'the source read a fork' }
       if (read.kind !== 'value' || read.value === null) return read
       return { kind: 'value', value: { ...read.value } }
     },

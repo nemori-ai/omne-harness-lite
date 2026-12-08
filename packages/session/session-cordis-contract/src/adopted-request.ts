@@ -33,7 +33,12 @@ export interface SessionAdoptedRequests<P> {
   /** The request adopted for the model call `reference` names while the record holds it; else the latest. With
    * `inherited`, the request a forked session continues: adopted in the session it was forked from, still held. */
   readAdoptedRequest(
-    input: Readonly<{ access: Access<P>; session: SessionId; reference?: string; inherited?: true }>,
+    input: Readonly<{
+      access: Access<P>
+      session: SessionId
+      reference?: string
+      inherited?: true
+    }>,
   ): Promise<SessionAdoptedRequestRead>
   /** The representation choices of the request adopted for the model call; null when none was recorded. */
   readRequestChoices(
