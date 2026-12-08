@@ -1,5 +1,12 @@
-import type { SqlStorage } from '@omne-harness/sql-contract'
-import { connectStorage, type AskAnswer, type ServiceStorage, type StorageAsks } from './service.ts'
+import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
+import { leaseKeyOf } from './leases.ts'
+import {
+  connectStorage,
+  type AskAnswer,
+  type ServiceStorage,
+  type StorageAsks,
+  type UnitOwner,
+} from './service.ts'
 
 export type UnitPort = Readonly<{ prefix: string; suffix: string }>
 
@@ -10,7 +17,10 @@ export type UnitPeers = Readonly<{
   self: string
   answer(topic: string, by: PeerAnswerer): () => void
   ask(owner: string, topic: string, asking: unknown): Promise<AskAnswer>
+  holderOf(unit: DomainRef): Promise<UnitOwner | null | undefined>
 }>
+
+type OwnerOf = ServiceStorage['ownerOf']
 
 export const UNIT_HOLDER_UNREACHABLE = 'unit_holder_unreachable'
 const NO_SUCH_ASK = 'storage_service_serves_no_such_ask'
@@ -23,7 +33,7 @@ const failed = (error: unknown): AskAnswer => ({
 const plain = (value: unknown): unknown =>
   value === undefined ? undefined : (JSON.parse(JSON.stringify(value)) as unknown)
 
-export function unitPeers(port: UnitPort, self: string) {
+export function unitPeers(port: UnitPort, self: string, ownerOf: OwnerOf) {
   const links = new Map<string, Promise<ServiceStorage>>()
   const answers: Record<string, PeerAnswerer> = {}
   const linked = (owner: string): Promise<ServiceStorage> => {
@@ -59,6 +69,7 @@ export function unitPeers(port: UnitPort, self: string) {
             holder => holder.ask(topic, asking),
             (): AskAnswer => ({ kind: 'unknown', diagnostic: UNIT_HOLDER_UNREACHABLE }),
           ),
+    holderOf: unit => ownerOf(leaseKeyOf(unit.scope, unit.transactionDomain)),
   }
   const asks: StorageAsks = answers
   return {

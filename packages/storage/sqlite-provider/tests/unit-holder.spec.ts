@@ -125,6 +125,16 @@ describe('the storage plugin of a worker that holds units', () => {
     expect(unitPeersOf(shared.storage)).toBeUndefined()
   })
 
+  it('tells any worker who holds a unit now, as the storage service has it, and that nobody does when none holds it', async () => {
+    const a = await held('w1')
+    const b = await worker('w2')
+    const other: DomainRef = { scope: TENANT_A, transactionDomain: 'session/tenant-a/two' }
+    for (const peers of [unitPeersOf(a), unitPeersOf(b)]) {
+      expect(await peers?.holderOf(unit)).toEqual({ owner: 'w1', live: true })
+      expect(await peers?.holderOf(other)).toBeNull()
+    }
+  })
+
   it('holds the unit under the lock, and says so through the storage service of the tree', async () => {
     const a = await held('w1')
     expect(probe()).toBe('locked')

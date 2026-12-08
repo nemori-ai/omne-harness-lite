@@ -3,16 +3,19 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { SqlStorage } from '@omne-harness/sql-contract'
+import { leaseKeyOf } from '../src/leases.ts'
 import { unitPeers } from '../src/peers.ts'
 import { serveStorage } from '../src/service.ts'
 import { makeWorkspace, type Workspace } from './support.ts'
 
 let workspace: Workspace
 let closing: (() => Promise<void> | void)[]
+let asked: string[]
 
 beforeEach(async () => {
   workspace = await makeWorkspace()
   closing = []
+  asked = []
 })
 
 afterEach(async () => {
@@ -25,7 +28,10 @@ const port = () => ({ prefix: join(workspace.root, 'u-'), suffix: '.sock' })
 
 /** One holder: what it asks others with, and (when it is up) the port others reach it on. */
 async function holder(name: string, up = true) {
-  const made = unitPeers(port(), name)
+  const made = unitPeers(port(), name, key => {
+    asked.push(key)
+    return Promise.resolve(key.endsWith('one') ? { owner: 'w9', live: true } : null)
+  })
   closing.push(() => made.close())
   if (!up) return { ...made, down: async () => undefined }
   const served = await serveStorage({
@@ -120,6 +126,22 @@ describe('a question to the process that holds units under a name', () => {
       kind: 'failed',
       diagnostic: 'storage_service_serves_no_such_ask',
     })
+  })
+
+  it('asks who holds a unit by the key the storage service keeps its lease under', async () => {
+    const one = await holder('w1', false)
+    const scope = { kind: 'tenant', tenant: 'tenant-a' } as const
+    expect(await one.peers.holderOf({ scope, transactionDomain: 'session/tenant-a/one' })).toEqual({
+      owner: 'w9',
+      live: true,
+    })
+    expect(
+      await one.peers.holderOf({ scope, transactionDomain: 'session/tenant-a/two' }),
+    ).toBeNull()
+    expect(asked).toEqual([
+      leaseKeyOf(scope, 'session/tenant-a/one'),
+      leaseKeyOf(scope, 'session/tenant-a/two'),
+    ])
   })
 
   it('has one answerer a topic: a second is refused, and the topic is free again once the first was taken away', async () => {
