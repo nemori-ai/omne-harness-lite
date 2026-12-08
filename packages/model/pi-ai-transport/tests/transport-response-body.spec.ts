@@ -72,7 +72,7 @@ describe('the transport tells its observer when it starts to read the response b
     expect(order).not.toContain('body')
     expect(facts.at(-1)).toMatchObject({
       kind: 'ended',
-      termination: { kind: 'failed', fault: { diagnostic: `http-${status}` } },
+      termination: { kind: 'failed', fault: { diagnostic: `http-${status}: nope` } },
     })
   })
 

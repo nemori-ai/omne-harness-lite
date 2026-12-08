@@ -13,7 +13,12 @@ export type ResponsesEvent =
   | Readonly<{ type: 'arguments'; at: number; delta: string | null }>
   | Readonly<{ type: 'completed'; usage: Usage }>
   | Readonly<{ type: 'incomplete'; reason: string | null; usage: Usage }>
-  | Readonly<{ type: 'failed'; code: string | null; errorType: string | null }>
+  | Readonly<{
+      type: 'failed'
+      code: string | null
+      errorType: string | null
+      words: string | null
+    }>
 
 /** A step of a text part or a summary part, with the text the step carries, if any. */
 export type PartStep = Readonly<{
@@ -211,8 +216,11 @@ const finished: Reader = members => {
 
 const failedResponse: Reader = members => {
   const response = membersOf(members.get('response'))
-  const code = textOf(membersOf(response?.get('error')), 'code')
-  return { ok: { type: 'failed', code, errorType: textOf(response, 'error_type') } }
+  const error = membersOf(response?.get('error'))
+  const errorType = textOf(response, 'error_type')
+  return {
+    ok: { type: 'failed', code: textOf(error, 'code'), errorType, words: textOf(error, 'message') },
+  }
 }
 
 const READERS: ReadonlyMap<string, Reader> = new Map<string, Reader>([
@@ -235,7 +243,14 @@ const READERS: ReadonlyMap<string, Reader> = new Map<string, Reader>([
   ['response.failed', failedResponse],
   [
     'error',
-    members => ({ ok: { type: 'failed', code: textOf(members, 'code'), errorType: null } }),
+    members => ({
+      ok: {
+        type: 'failed',
+        code: textOf(members, 'code'),
+        errorType: null,
+        words: textOf(members, 'message'),
+      },
+    }),
   ],
 ])
 
