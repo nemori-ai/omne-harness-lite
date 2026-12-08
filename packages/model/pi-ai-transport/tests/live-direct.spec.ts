@@ -250,8 +250,8 @@ describe('a direct live session through the transport (C301)', () => {
     expect(facts.map(fact => (fact.kind === 'event' ? fact.event : fact.kind))).toEqual([
       'upstream',
       'opened',
-      { t: 'transcript', who: 'model', startMs: 300, endMs: 500, text: 'Sure.' },
       { t: 'transcript', who: 'caller', startMs: 0, endMs: 600, text: 'Find a train to Bergen' },
+      { t: 'transcript', who: 'model', startMs: 300, endMs: 500, text: 'Sure.' },
       { t: 'delegation', id: 'd1', offsetMs: 650 },
     ])
     await w.built.close()

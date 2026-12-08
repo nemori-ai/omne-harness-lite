@@ -100,6 +100,24 @@ describe('what the model is told of a live call, one reminder for each frame and
     expect(new Set(heard.map(each => each.reminder.id)).size).toBe(heard.length)
   })
 
+  it('keeps the mark what was said ends in, a comma too, and adds a full stop only where there is none', () => {
+    const say = (seq: number, text: string): LiveFrame => ({
+      seq,
+      at: `t${String(seq)}`,
+      event: { t: 'transcript', who: 'model', startMs: 0, endMs: 9, text },
+    })
+    const heard = liveFramesHeard(
+      producer,
+      [say(1, '嗯,'), say(2, '好的。'), say(3, 'wait')],
+      source,
+    )
+    expect(heard.map(textOf)).toEqual([
+      'Live call call-7: the model said: 嗯,',
+      'Live call call-7: the model said: 好的。',
+      'Live call call-7: the model said: wait.',
+    ])
+  })
+
   it('types each frame field by field from the event Model delivered, for Session to route and fold', () => {
     const frames: LiveFrame[] = [
       { seq: 1, at: 't1', event: { t: 'started', expiresAt: null } },

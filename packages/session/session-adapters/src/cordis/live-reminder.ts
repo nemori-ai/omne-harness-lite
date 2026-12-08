@@ -33,8 +33,9 @@ function eventText(event: LiveEvent): string {
   }
 }
 
-/** A sentence that already ends in its own mark (a transcript segment does) gets no second full stop. */
-const closed = (text: string): string => (/[.?!。？！…]$/u.test(text) ? text : `${text}.`)
+/** An event as a sentence. What was said keeps the mark it ends in, a comma too; the rest ends in a full stop. */
+const sentence = (event: LiveEvent): string =>
+  event.t === 'transcript' && /\p{P}$/u.test(event.text) ? eventText(event) : `${eventText(event)}.`
 
 function endText(termination: Termination): string {
   if (termination.kind === 'completed') return 'it ended'
@@ -74,7 +75,7 @@ function heard(
         kind: 'text',
         id: `blk_${id}` as BlockId,
         visibility: VISIBLE,
-        text: `Live call ${producer.call}: ${closed(text)}`,
+        text: `Live call ${producer.call}: ${text}`,
       },
     ],
   }
@@ -95,7 +96,7 @@ export function liveFramesHeard(
           `gap-${frame.gap.from}-${frame.gap.to}`,
           { call, gap: { ...frame.gap } },
           { call, kind: 'gap', from: frame.gap.from, to: frame.gap.to },
-          `events ${frame.gap.from} to ${frame.gap.to} were dropped`,
+          `events ${frame.gap.from} to ${frame.gap.to} were dropped.`,
           source,
         )
       : heard(
@@ -103,7 +104,7 @@ export function liveFramesHeard(
           `seq-${frame.seq}`,
           { call, seq: frame.seq, at: frame.at, event: data(frame.event) },
           frameOf(call, frame.seq, frame.at, frame.event),
-          eventText(frame.event),
+          sentence(frame.event),
           source,
         ),
   )
@@ -127,6 +128,6 @@ export const liveEndHeard = (
     'ended',
     { call: producer.call, ended: data(termination) },
     endOf(producer.call, termination),
-    endText(termination),
+    `${endText(termination)}.`,
     source,
   )
