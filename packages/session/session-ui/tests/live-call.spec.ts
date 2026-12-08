@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_CONTENT, mergeHistory, type WireEntry } from '../src/model/content.ts'
 import { conversationItems, joinCalls, type Item } from '../src/model/conversation.ts'
-import { callOpen, lastSaid, openCall } from '../src/model/live-call.ts'
+import { callOpen, handedBy, lastSaid, openCall } from '../src/model/live-call.ts'
 import {
   assistantEntry,
   messageEntry,
@@ -262,5 +262,16 @@ describe('the call open now and its last words, for the stage', () => {
       ...liveEntries(20, { call: 'a', kind: 'ended' }),
     ]).entries
     expect(openCall(ended)).toEqual(null)
+  })
+
+  it("counts what a call handed over: its own hand-overs, not another call's and not its other frames", () => {
+    const read = mergeHistory(EMPTY_CONTENT, [
+      ...liveEntries(10, { call: 'a', kind: 'started', seq: 1 }),
+      ...liveEntries(12, { call: 'a', kind: 'delegation', seq: 2 }),
+      ...liveEntries(14, { call: 'a', kind: 'command', seq: 3 }),
+      ...liveEntries(16, { call: 'b', kind: 'delegation', seq: 1 }),
+      ...liveEntries(18, { call: 'a', kind: 'delegation', seq: 4 }),
+    ]).entries
+    expect([handedBy(read, 'a'), handedBy(read, 'b'), handedBy(read, 'c')]).toEqual([2, 1, 0])
   })
 })

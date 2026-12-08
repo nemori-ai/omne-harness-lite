@@ -48,39 +48,12 @@
     font-size: var(--omne-text-ui);
     line-height: var(--omne-leading-ui);
   }
-  .omne-call-bar-middle {
-    display: flex;
-    flex: 1 1 8em;
-    align-items: center;
-    gap: var(--omne-space-block);
-    min-width: 0;
-    overflow: clip;
-    overflow-clip-margin: var(--omne-ring-room);
-    color: var(--omne-ink-muted);
-  }
   .omne-call-bar-actions {
     display: flex;
     flex: none;
     align-items: center;
     gap: calc(var(--omne-space-inline) / 2);
     margin: 0 calc(var(--spacing) * -1.5) 0 auto;
-  }
-  .omne-call-handed {
-    min-width: 0;
-    color: var(--omne-ink-muted);
-  }
-  .omne-call-handed-title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .omne-call-waiting {
-    flex: none;
-    color: var(--omne-caution-ink);
-    font-weight: var(--omne-weight-strong);
-  }
-  .omne-call-waiting:empty {
-    display: none;
   }
   /* The stage: the call has the whole page under the heading, not the reading column. The agent stands in the
    middle with what is said now under it in the reading hand, the call's few controls at its feet; the things of
@@ -120,6 +93,28 @@
     width: calc(var(--spacing) * 14);
     height: calc(var(--spacing) * 14);
     margin-bottom: var(--omne-space-inline);
+  }
+  .omne-call-stage-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--omne-space-inline) / 2) var(--omne-space-block);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-call-stage-handed {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--omne-space-inline) / 2);
+    color: var(--omne-ink-faint);
+  }
+  .omne-call-stage-handed:empty {
+    display: none;
+  }
+  .omne-call-stage-handed svg {
+    width: var(--omne-icon-label);
+    height: var(--omne-icon-label);
   }
   .omne-call-stage-centre .omne-live-status {
     color: var(--omne-ink-muted);
@@ -176,35 +171,8 @@
       var(--omne-space-section);
     box-shadow: inset 1px 0 0 var(--omne-line-subtle);
   }
-  .omne-call-stage-rail:not(:has(.omne-call-rail-list, .omne-call-stage-cards > :not(:empty))) {
+  .omne-call-stage-rail:not(:has(.omne-call-stage-cards > :not(:empty))) {
     display: none;
-  }
-  .omne-call-stage-handed:empty {
-    display: none;
-  }
-  .omne-call-rail-head {
-    margin: 0 0 var(--omne-space-inline);
-    color: var(--omne-ink-faint);
-    font-size: var(--omne-text-caption);
-    font-weight: var(--omne-weight-strong);
-  }
-  .omne-call-rail-list {
-    display: flex;
-    flex-direction: column;
-    gap: calc(var(--omne-space-inline) / 2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .omne-call-rail-item {
-    justify-content: space-between;
-    width: 100%;
-    min-width: 0;
-  }
-  .omne-call-rail-title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .omne-call-stage-cards {
     display: flex;

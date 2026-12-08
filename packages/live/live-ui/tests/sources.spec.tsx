@@ -63,6 +63,12 @@ function cellsWith(listed: readonly Source[]) {
   return { call, sources, board }
 }
 
+/** The names the buttons in a place are reached by, in order. */
+const buttonNames = (place: Element | null) =>
+  [...(place?.querySelectorAll('button') ?? [])].map(
+    button => button.getAttribute('aria-label') ?? button.textContent,
+  )
+
 const settle = () =>
   act(async () => {
     await flush()
@@ -97,7 +103,8 @@ describe('before a call', () => {
   it('shows nothing beside 通话 where the session has no sources, and the offer names none: each keeps its default', async () => {
     const { call } = cellsWith([])
     await settle()
-    expect(screen.getByRole('button', { name: '通话' }).parentElement?.textContent).toEqual('通话')
+    const entry = screen.getByRole('button', { name: '通话' }).parentElement
+    expect([buttonNames(entry), entry?.textContent]).toEqual([['通话'], ''])
     fireEvent.click(screen.getByRole('button', { name: '通话' }))
     await settle()
     call.peers.at(-1)?.gathered()
@@ -115,10 +122,31 @@ describe('before a call', () => {
     await settle()
     call.peers.at(-1)?.gathered()
     await settle()
-    expect([shown, sources.asked[0], (call.last('offer')!.body as { sources: unknown }).sources]).toEqual([
+    expect([
+      shown,
+      sources.asked[0],
+      (call.last('offer')!.body as { sources: unknown }).sources,
+    ]).toEqual([
       '摄像头',
       { operation: 'sources', body: { tenant: TENANT, session: SESSION } },
       ['desktop.screen'],
+    ])
+  })
+
+  it('the trigger beside 通话 names what is chosen, and says 输入来源 while nothing is', async () => {
+    const { board } = cellsWith([CAMERA, SCREEN])
+    await settle()
+    const trigger = () => buttonNames(screen.getByRole('button', { name: '通话' }).parentElement)
+    const seen = [trigger()]
+    act(() => board.choose('desktop.screen', true))
+    seen.push(trigger())
+    act(() => board.choose('desktop.camera', false))
+    act(() => board.choose('desktop.screen', false))
+    seen.push(trigger())
+    expect(seen).toEqual([
+      ['摄像头', '通话'],
+      ['摄像头、共享屏幕', '通话'],
+      ['输入来源', '通话'],
     ])
   })
 
@@ -180,6 +208,37 @@ describe('in a call', () => {
       'true',
       'true',
       '这一项现在不在这通通话里。',
+    ])
+  })
+})
+
+describe('without a board of sources', () => {
+  it('draws the entry and every cell once, idle and in a call, without reading the board over and over', async () => {
+    const call = fakeCall()
+    const cells = callCells({
+      device: () => call.device,
+      board: () => null,
+      run: { running: () => false, stop: () => undefined },
+      graceMs: GRACE,
+      now: call.clock.now,
+    })
+    const view = render(
+      <>
+        <cells.Entry {...PLACE} />
+        <cells.Status {...PLACE} at="bar" />
+        <cells.Sources {...PLACE} at="bar" />
+        <cells.Waits {...PLACE} at="bar" />
+        <cells.Mute {...PLACE} at="bar" />
+        <cells.HangUp {...PLACE} at="bar" />
+      </>,
+    )
+    const idle = buttonNames(view.container)
+    fireEvent.click(screen.getByRole('button', { name: '通话' }))
+    await connect(call)
+    expect([idle, buttonNames(view.container), screen.queryAllByRole('switch')]).toEqual([
+      ['通话'],
+      ['静音', '挂断'],
+      [],
     ])
   })
 })

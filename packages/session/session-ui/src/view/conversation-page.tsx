@@ -70,7 +70,7 @@ import { SessionMore } from './session-more.tsx'
 import { NativeCall, useCallFace } from './call-places.tsx'
 import { CallFolds, CallFoldsContext } from './call-transcript.tsx'
 import type { SessionCallFace } from '../model/call-face.ts'
-import { lastSaid, openCall } from '../model/live-call.ts'
+import { handedBy, lastSaid, openCall } from '../model/live-call.ts'
 import { PartDrawContext } from './part-draw.ts'
 import { ItemView, speakerOf } from './parts.tsx'
 import { useReadsPoint } from './read-block.tsx'
@@ -94,7 +94,6 @@ export type ConversationPageProps = Readonly<{
   side: (session: string, preview?: AttachedEntry) => ReactNode
   status?: (session: string) => ReactNode
   call?: Reader<SessionCallFace>
-  handed?: (session: string, own: string | null, at: 'bar' | 'stage') => ReactNode
   decisions?: (session: string) => ReactNode
   /** What the domain that knows how to set a failed run right puts under its reason. */
   failure?: (subject: SessionRunFailureSubject) => ReactNode
@@ -129,7 +128,6 @@ export function ConversationPage({
   status = () => null,
   failure = () => null,
   call,
-  handed = () => null,
   decisions = () => null,
   drafts,
   attachments = () => null,
@@ -169,7 +167,6 @@ export function ConversationPage({
           status={status}
           failure={failure}
           call={call}
-          handed={handed}
           decisions={decisions}
           drafts={drafts}
           attachments={attachments}
@@ -195,7 +192,6 @@ type Parts = Readonly<{
   dock: (session: string) => ReactNode
   status: (session: string) => ReactNode
   call: Reader<SessionCallFace> | undefined
-  handed: (session: string, own: string | null, at: 'bar' | 'stage') => ReactNode
   decisions: (session: string) => ReactNode
   failure: (subject: SessionRunFailureSubject) => ReactNode
   drafts: ComposerDraftStore
@@ -447,7 +443,6 @@ function OpenSession({
   status,
   failure,
   call,
-  handed,
   decisions,
   drafts,
   attachments,
@@ -461,7 +456,7 @@ function OpenSession({
   archived,
 }: Parts & { readonly state: Open; readonly claim: boolean; readonly driver: SessionDriver }) {
   const face = useCallFace(call)
-  const { open: openNow, said } = useOpenCall(state.content.entries)
+  const { said, handed } = useOpenCall(state.content.entries)
   const waiting = useWaitingCalls(waitingCalls, scope, state.session)
   const shut = useArchived(archived, scope, state.session, driver)
   const [restored, setRestored] = useState(false)
@@ -503,10 +498,8 @@ function OpenSession({
           <NativeCall
             face={face}
             place={scope === undefined || shut ? null : { tenant: scope, session }}
-            open={openNow}
             said={said}
-            waiting={waiting}
-            handed={(own, at) => handed(session, own, at)}
+            handed={handed}
             decisions={decisions(session)}
           >
             {({ bar, entry }) => (
@@ -578,7 +571,9 @@ const NOTHING_TO_STOP = () => {}
 function useOpenCall(entries: Open['content']['entries']) {
   return useMemo(() => {
     const open = openCall(entries)
-    return { open, said: open === null ? [] : lastSaid(entries, open) }
+    return open === null
+      ? { said: [], handed: 0 }
+      : { said: lastSaid(entries, open), handed: handedBy(entries, open) }
   }, [entries])
 }
 

@@ -1,4 +1,4 @@
-import { DisclosureContent, DisclosureTrigger, formatInstant } from '@omne-harness/ui-kit'
+import { Ago, DisclosureContent, DisclosureTrigger } from '@omne-harness/ui-kit'
 import { createContext, useContext, useId, useState, useSyncExternalStore } from 'react'
 import type { CallBlock, CallEnd, CallHead, CallLine } from '../model/live-call.ts'
 import { sessionTranscriptCall } from '../parts.ts'
@@ -79,25 +79,18 @@ function Line({ line }: { readonly line: CallLine }) {
   )
 }
 
-const CLOCK = new Intl.DateTimeFormat('zh-CN', {
-  hour: 'numeric',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-const DAY = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric' })
-
-/** When a call began, as short as the reader needs: the clock for one of today, the day before it otherwise. */
-export function callStart(iso: string, now: number): string {
-  const at = Date.parse(iso)
-  if (Number.isNaN(at)) return ''
-  const today = new Date(at).toDateString() === new Date(now).toDateString()
-  return today ? CLOCK.format(at) : `${DAY.format(at)} ${CLOCK.format(at)}`
-}
-
-function headWords(head: CallHead, open: boolean, now: number): string {
-  const began = head.startedAt === null ? '' : callStart(head.startedAt, now)
-  const at = began === '' ? '' : ` · ${began}`
-  return open || head.said === 0 ? `通话转写${at}` : `通话转写${at} · ${String(head.said)} 句`
+/** The head's words: when the call began, as every moment on the page is written, and how much was said once folded. */
+function HeadWords({ head, open }: { readonly head: CallHead; readonly open: boolean }) {
+  const began =
+    head.startedAt === null || Number.isNaN(Date.parse(head.startedAt)) ? null : head.startedAt
+  return (
+    <>
+      通话转写
+      {began === null ? null : ' · '}
+      {began === null ? null : <Ago at={began} />}
+      {open || head.said === 0 ? null : ` · ${String(head.said)} 句`}
+    </>
+  )
 }
 
 /** A stretch of a call's transcript; the first block's head folds the whole call, and an ended call starts folded. */
@@ -108,10 +101,7 @@ export function CallTranscript({ block }: { readonly block: CallBlock }) {
   return (
     <section className="omne-call" aria-label="通话转写" {...sessionTranscriptCall.props}>
       {head === null ? null : (
-        <p
-          className="omne-call-head"
-          title={head.startedAt === null ? undefined : formatInstant(head.startedAt, 'h23')}
-        >
+        <p className="omne-call-head">
           <DisclosureTrigger
             open={open}
             controls={region}
@@ -119,7 +109,7 @@ export function CallTranscript({ block }: { readonly block: CallBlock }) {
             className="omne-call-fold"
             onToggle={() => choose(!open)}
           >
-            {headWords(head, open, Date.now())}
+            <HeadWords head={head} open={open} />
           </DisclosureTrigger>
           {head.end === null ? null : <EndWords end={head.end} />}
         </p>

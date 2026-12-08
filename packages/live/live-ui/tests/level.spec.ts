@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   callWord,
+  FULL_LEVEL,
   hear,
   levelOf,
   NOT_HEARD,
+  reach,
+  shownLevel,
   SPEAKING_HOLD_MS,
   SPEAKING_LEVEL,
 } from '../src/model/level.ts'
@@ -35,5 +38,29 @@ describe('the word from the levels of the two sides', () => {
 
   it('reads a frame as its root mean square', () => {
     expect([levelOf([]), levelOf([0.5, -0.5, 0.5, -0.5]), levelOf([0, 0])]).toEqual([0, 0.5, 0])
+  })
+})
+
+describe('how far the mark reaches', () => {
+  it.each([
+    ['nothing read', null, 0],
+    ['silence', 0, 0],
+    ['a level below zero', -0.1, 0],
+    ['not a number', Number.NaN, 0],
+    ['a sixteenth of full', FULL_LEVEL / 16, 0.25],
+    ['a quarter of full', FULL_LEVEL / 4, 0.5],
+    ['full', FULL_LEVEL, 1],
+    ['past full', FULL_LEVEL * 4, 1],
+  ] as const)('%s', (_name, level, reached) => {
+    expect(reach(level)).toEqual(reached)
+  })
+
+  it.each([
+    ['在说 follows the other side', '在说', 1],
+    ['在听 follows the person', '在听', 0.5],
+    ['已静音 shows nothing', '已静音', 0],
+    ['通话中 shows nothing', '通话中', 0],
+  ] as const)('%s', (_name, word, reached) => {
+    expect(shownLevel(word, { remote: FULL_LEVEL, local: FULL_LEVEL / 4 })).toEqual(reached)
   })
 })

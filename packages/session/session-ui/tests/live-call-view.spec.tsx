@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { formatInstant } from '@omne-harness/ui-kit'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EMPTY_CONTENT, mergeHistory, type WireEntry } from '../src/model/content.ts'
 import { conversationItems, type Item } from '../src/model/conversation.ts'
 import { ItemView } from '../src/view/parts.tsx'
@@ -10,10 +10,22 @@ import { listed, listPage, page, plainEntry, userEntry } from './fixtures/frames
 import { liveEntries, type Frame } from './fixtures/live-call.ts'
 import { mountModule } from './fixtures/shell.tsx'
 
-afterEach(cleanup)
-
 const call = 'call-1'
 const STARTED = '2026-12-08T09:30:00.000Z'
+/** An hour after the call began. */
+const AN_HOUR_ON = Date.parse(STARTED) + 3_600_000
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(AN_HOUR_ON)
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+/** How the head writes the start an hour on: as every moment on the page is written. */
+const TIME = '1 小时前'
 const said = (seq: number, who: 'caller' | 'model', text: string, startMs: number): Frame => ({
   call,
   kind: 'transcript',
@@ -51,9 +63,14 @@ it('通话进行中：抬头写「通话转写」与开始的时刻；每句一�
   render(<ItemView item={blockOf(talk)} />)
   const block = screen.getByRole('region', { name: '通话转写' })
   expect(block.getAttribute('data-omne-part')).toBe('session.transcript.call')
-  expect(block.querySelector('.omne-call-head')?.textContent).toBe(
-    `通话转写 · ${formatInstant(STARTED, 'h23')}`,
-  )
+  const head = block.querySelector('.omne-call-head')
+  const began = head?.querySelector('time')
+  expect([
+    head?.textContent,
+    began?.textContent,
+    began?.getAttribute('datetime'),
+    began?.getAttribute('title'),
+  ]).toEqual([`通话转写 · ${TIME}`, TIME, STARTED, formatInstant(STARTED)])
   expect(lines(block)).toEqual([
     ['user', '0:01', '你好'],
     ['assistant', '0:03', '在的，你说'],
@@ -61,9 +78,11 @@ it('通话进行中：抬头写「通话转写」与开始的时刻；每句一�
     [null, null, '交出了一件事'],
     ['user', '12:34', '好的'],
   ])
-  expect(
-    [...block.querySelectorAll('.omne-call-who')].map(node => node.textContent),
-  ).toEqual(['你', 'Agent', '你'])
+  expect([...block.querySelectorAll('.omne-call-who')].map(node => node.textContent)).toEqual([
+    '你',
+    'Agent',
+    '你',
+  ])
 })
 
 it('通话结束：缺省收起成一行摘要（开始的时刻、句数）；正常结束不多写字，被中断与失败各写一句原因，词用失败色，成因名只在提示里', () => {
@@ -78,7 +97,7 @@ it('通话结束：缺省收起成一行摘要（开始的时刻、句数）；�
       end?.getAttribute('title') ?? null,
     ]
   }
-  const time = formatInstant(STARTED, 'h23')
+  const time = TIME
   expect(ended({ call, kind: 'ended', outcome: 'completed' })).toEqual([
     `通话转写 · ${time} · 3 句`,
     null,
@@ -109,7 +128,7 @@ it('读屏与键盘：一块是有名字的区域，行是列表项；能按的�
   const controls = [...block.querySelectorAll('button, a, input, [tabindex]')]
   expect(
     controls.map(node => [node.tagName, node.getAttribute('aria-expanded'), node.textContent]),
-  ).toEqual([['BUTTON', 'true', `通话转写 · ${formatInstant(STARTED, 'h23')}`]])
+  ).toEqual([['BUTTON', 'true', `通话转写 · ${TIME}`]])
   expect(within(block).getAllByRole('listitem').length).toBe(5)
 })
 
@@ -120,7 +139,7 @@ it('收起与展开：进行中的一通缺省展开，点块头收起、再点�
   render(<ItemView item={blockOf(talk)} />)
   const block = screen.getByRole('region', { name: '通话转写' })
   const head = within(block).getByRole('button')
-  const time = formatInstant(STARTED, 'h23')
+  const time = TIME
   const seen = () => [shownLines(block), head.getAttribute('aria-expanded'), head.textContent]
   const open = seen()
   fireEvent.click(head)
@@ -130,6 +149,55 @@ it('收起与展开：进行中的一通缺省展开，点块头收起、再点�
     [true, 'true', `通话转写 · ${time}`],
     [false, 'false', `通话转写 · ${time} · 3 句`],
     [true, 'true', `通话转写 · ${time}`],
+  ])
+})
+
+describe('块头开始的时刻', () => {
+  const headOf = (at: string, now: number) => {
+    cleanup()
+    vi.setSystemTime(now)
+    render(
+      <ItemView
+        item={blockOf([
+          ...liveEntries(10, { call, kind: 'started', seq: 1, at }),
+          ...liveEntries(12, { call, kind: 'ended', outcome: 'completed' }),
+        ])}
+      />,
+    )
+    const head = screen.getByRole('region', { name: '通话转写' }).querySelector('.omne-call-head')
+    return [
+      head?.textContent,
+      head?.querySelector('time')?.getAttribute('title') ?? null,
+      head?.querySelector('button')?.getAttribute('aria-expanded'),
+    ]
+  }
+
+  it('和页上别处的时刻一个写法：多久之前，完整的时刻在提示里；一句都没有的一通收起时不写句数', () => {
+    expect([
+      headOf(STARTED, Date.parse(STARTED) + 20_000),
+      headOf(STARTED, Date.parse(STARTED) + 3 * 86_400_000),
+    ]).toEqual([
+      ['通话转写 · 刚刚', formatInstant(STARTED), 'false'],
+      ['通话转写 · 3 天前', formatInstant(STARTED), 'false'],
+    ])
+  })
+
+  it('读不出的时刻什么都不写', () => {
+    expect(headOf('not a time', AN_HOUR_ON)).toEqual(['通话转写', null, 'false'])
+  })
+})
+
+it('每行是时刻、谁、话；「你」与「Agent」是同一个位置的标记，话的墨色两边一样，人的那一行靠「你」加粗区分', () => {
+  render(<ItemView item={blockOf(talk)} />)
+  const block = screen.getByRole('region', { name: '通话转写' })
+  expect(
+    [...block.querySelectorAll('.omne-call-line')].map(line =>
+      [...line.children].map(node => node.className),
+    ),
+  ).toEqual([
+    ['omne-call-at', 'omne-call-who', 'omne-call-words'],
+    ['omne-call-at', 'omne-call-who', 'omne-call-words'],
+    ['omne-call-at', 'omne-call-who', 'omne-call-words'],
   ])
 })
 

@@ -145,7 +145,11 @@ type Pending = Readonly<{ operation: string; body: unknown; answer(value: Answer
 
 /** The browser and the client of live/v1 as doubles, with one log of what the device did, in order. */
 export function fakeCall(
-  options: { mic?: 'ok' | 'denied' | 'none' | 'held'; offerHangs?: boolean; metered?: boolean } = {},
+  options: {
+    mic?: 'ok' | 'denied' | 'none' | 'held'
+    offerHangs?: boolean
+    metered?: boolean
+  } = {},
 ) {
   const levels: { local: number; remote: number } = { local: 0, remote: 0 }
   const log: string[] = []

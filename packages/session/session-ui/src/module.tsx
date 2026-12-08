@@ -63,7 +63,7 @@ import {
   type SessionBlockSubject,
 } from './points.ts'
 import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
-import { BackgroundHint, HandedWork, SideWithBackground } from './view/background-pane.tsx'
+import { BackgroundHint, SideWithBackground } from './view/background-pane.tsx'
 import { Companion, COMPANION } from './view/companion.tsx'
 import { ConversationPage } from './view/conversation-page.tsx'
 import { FigureReport } from './view/figure-report.tsx'
@@ -442,13 +442,6 @@ function SessionHeading({ stores, at, onOpenDrb }: HeadingProps) {
   )
 }
 
-const handedOf =
-  (store: BackgroundCallsStore, scope: string | undefined) =>
-  (session: string, own: string | null, at: 'bar' | 'stage') =>
-    scope === undefined ? null : (
-      <HandedWork store={store} tenant={scope} session={session} own={own} at={at} />
-    )
-
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -560,7 +553,6 @@ const apply = (
                 }
                 waitingCalls={waitingCalls}
                 call={call}
-                handed={handedOf(background, scope)}
                 archived={standing}
                 {...placesOf(shell)}
                 drafts={drafts}

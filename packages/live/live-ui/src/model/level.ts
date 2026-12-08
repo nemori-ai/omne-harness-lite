@@ -6,7 +6,6 @@ export const LEVEL_EVERY_MS = 150
 
 export type Levels = Readonly<{ remote: number | null; local: number | null }>
 
-/** The word for where the call stands while it is on: the other side's voice first, then the person's line. */
 export type CallWord = '在说' | '在听' | '已静音' | '通话中'
 
 /** When each side was last heard loud, and whether a meter reads it at all. */
@@ -39,13 +38,11 @@ export function reach(level: number | null): number {
   return Math.min(1, Math.sqrt(level / FULL_LEVEL))
 }
 
-/** Whose voice the mark follows under a word: the agent's while it speaks, the person's while it listens. */
 export function shownLevel(word: CallWord, levels: Levels): number {
   if (word === '在说') return reach(levels.remote)
   return word === '在听' ? reach(levels.local) : 0
 }
 
-/** The root mean square of one frame of samples around zero. */
 export function levelOf(samples: ArrayLike<number>): number {
   if (samples.length === 0) return 0
   let sum = 0

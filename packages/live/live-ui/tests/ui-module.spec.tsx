@@ -33,6 +33,7 @@ function Places({ face }: { readonly face: LiveCallFace }) {
         <div data-testid="bar" data-standing={standing}>
           <face.Status {...PLACE} at="bar" />
           <face.Sources {...PLACE} at="bar" />
+          <face.Waits {...PLACE} at="bar" />
           <face.Mute {...PLACE} at="bar" />
           <face.HangUp {...PLACE} at="bar" />
         </div>
@@ -83,6 +84,12 @@ async function answer(at: Awaited<ReturnType<typeof mounted>>, value: unknown) {
   })
 }
 
+/** The names the buttons in a place are reached by, in order. */
+const buttonNames = (place: HTMLElement) =>
+  [...place.querySelectorAll('button')].map(
+    button => button.getAttribute('aria-label') ?? button.textContent,
+  )
+
 const READY = { outcome: 'succeeded', body: { leg: 'L1', state: 'ready' } }
 
 async function talking(at: Awaited<ReturnType<typeof mounted>>) {
@@ -109,12 +116,17 @@ describe('the module', () => {
     ])
   })
 
-  it('stands as none at idle, call from the press to the hang-up, notice after an end that says why', async () => {
+  it('stands as none at idle, pending from the press until the line is up, call while it is, notice after an end that says why', async () => {
     const at = await mounted()
     const seen = [at.face.standing(PLACE)]
     await press(at)
     seen.push(at.face.standing(PLACE))
     await answer(at, READY)
+    seen.push(at.face.standing(PLACE))
+    await act(async () => {
+      at.call.watches[0]!.frame({ kind: 'answer', answer: 'v=0 answer' })
+      await flush()
+    })
     seen.push(at.face.standing(PLACE))
     await act(async () => {
       at.call.watches[0]!.frame({
@@ -124,15 +136,20 @@ describe('the module', () => {
       await flush()
     })
     seen.push(at.face.standing(PLACE))
-    expect(seen).toEqual(['none', 'call', 'call', 'notice'])
+    expect(seen).toEqual(['none', 'pending', 'pending', 'call', 'notice'])
   })
 })
 
 describe('idle', () => {
-  it('is one button that says 通话 in the entry, no bar, and no other words', async () => {
+  it('is one icon button named 通话 in the entry, no bar, and no words on the page', async () => {
     const { view } = await mounted()
-    expect(screen.getByTestId('entry').textContent).toEqual('通话')
-    expect([screen.queryByTestId('bar'), view.container.textContent]).toEqual([null, '通话'])
+    const entry = screen.getByTestId('entry')
+    expect([
+      buttonNames(entry),
+      entry.querySelector('button svg')?.getAttribute('data-icon'),
+      screen.queryByTestId('bar'),
+      view.container.textContent,
+    ]).toEqual([['通话'], 'call', null, ''])
   })
 
   it('the call button is a native button in the tab order: the keyboard reaches it and the hang-up after it', async () => {
@@ -219,8 +236,12 @@ describe('while another round runs', () => {
     at.round.running = true
     await press(at)
     await answer(at, READY)
-    expect(screen.getByText('这一轮结束后接通')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: '挂断' })).toBeNull()
+    const bar = screen.getByTestId('bar')
+    expect([
+      bar.querySelector('[data-omne-part="live.call.status"]')?.textContent,
+      buttonNames(bar.querySelector('[data-omne-part="live.call.busy"]')!),
+      buttonNames(bar),
+    ]).toEqual(['这一轮结束后接通', ['停下这一轮并通话', '取消'], ['停下这一轮并通话', '取消']])
     fireEvent.click(screen.getByRole('button', { name: '停下这一轮并通话' }))
     expect(at.round.stopped).toEqual(1)
     expect(at.call.calls.map(call => call.operation)).toEqual(['offer'])
@@ -256,7 +277,8 @@ describe('while another round runs', () => {
       screen.queryByRole('button', { name: '停下这一轮并通话' }),
       screen.getByRole('button', { name: '挂断' }).tagName,
       screen.getByTestId('bar').textContent,
-    ]).toEqual([null, null, 'BUTTON', '接通中挂断'])
+      buttonNames(screen.getByTestId('bar')),
+    ]).toEqual([null, null, 'BUTTON', '接通中', ['挂断']])
   })
 
   it('says nothing of a round when none runs', async () => {
@@ -279,15 +301,32 @@ describe('in a call', () => {
       vi.advanceTimersByTime(1000)
     })
     expect(screen.getByRole('timer', { name: '通话时长' }).textContent).toEqual('1:05')
-    const mute = screen.getByRole('button', { name: '静音' })
-    expect(mute.getAttribute('aria-pressed')).toEqual('false')
-    fireEvent.click(mute)
-    expect(at.call.tracks[0]!.enabled).toEqual(false)
-    const unmute = screen.getByRole('button', { name: '取消静音' })
-    expect(unmute.getAttribute('aria-pressed')).toEqual('true')
-    fireEvent.click(unmute)
-    expect(at.call.tracks[0]!.enabled).toEqual(true)
-    expect(screen.getByRole('img', { name: '麦克风开着' })).toBeTruthy()
+    const mute = () => screen.getByRole('button', { name: '静音' })
+    const shown = () => [
+      mute().getAttribute('aria-pressed'),
+      mute().querySelector('svg')?.getAttribute('data-icon'),
+      screen.queryByRole('img', { name: '麦克风开着' }) !== null,
+    ]
+    const seen = [shown()]
+    fireEvent.click(mute())
+    seen.push(shown())
+    const enabled = [at.call.tracks[0]!.enabled]
+    fireEvent.click(mute())
+    seen.push(shown())
+    enabled.push(at.call.tracks[0]!.enabled)
+    expect([seen, enabled]).toEqual([
+      [
+        ['false', 'microphone', true],
+        ['true', 'muted', false],
+        ['false', 'microphone', true],
+      ],
+      [false, true],
+    ])
+    const hang = screen.getByRole('button', { name: '挂断' })
+    expect([
+      hang.getAttribute('data-at'),
+      hang.querySelector('svg')?.getAttribute('data-icon'),
+    ]).toEqual(['bar', 'hang-up'])
     fireEvent.click(screen.getByRole('button', { name: '挂断' }))
     await at.settle()
     expect(at.call.last('leave')!.body).toMatchObject({ leg: 'L1' })
@@ -297,17 +336,31 @@ describe('in a call', () => {
 })
 
 describe('the word for where the call stands', () => {
-  it('is 通话中 where no meter reads either side', async () => {
+  it('is 通话中 where no meter reads either side, and the mark is the microphone, not the dots', async () => {
     const at = await mounted()
     await talking(at)
-    expect(screen.getByTestId('bar').querySelector('[data-word]')?.textContent).toEqual('通话中')
+    const mark = screen.getByRole('img', { name: '麦克风开着' })
+    expect([
+      screen.getByTestId('bar').querySelector('[data-word]')?.textContent,
+      mark.querySelector('svg')?.getAttribute('data-icon'),
+      mark.querySelector('.omne-live-meter'),
+    ]).toEqual(['通话中', 'microphone', null])
   })
 
   it('follows the levels: 在听 with the microphone metered, 在说 while the other side is loud, 已静音 muted', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     const at = await mounted({ metered: true })
     await talking(at)
-    const word = () => screen.getByTestId('bar').querySelector('[data-word]')?.textContent
+    const word = () => {
+      const bar = screen.getByTestId('bar')
+      const meter = bar.querySelector('.omne-live-meter')
+      return [
+        bar.querySelector('[data-word]')?.textContent,
+        meter === null
+          ? null
+          : [...meter.querySelectorAll('i')].map(dot => dot.style.transform).join(' '),
+      ]
+    }
     const tick = async (ms: number) => {
       await at.call.clock.advance(ms)
       await act(async () => {
@@ -315,10 +368,12 @@ describe('the word for where the call stands', () => {
       })
     }
     const seen = [word()]
+    at.call.levels.local = 0.0625
     await tick(150)
     seen.push(word())
+    at.call.levels.local = 0
     at.call.peers[0]!.fire('track', { track: {}, streams: [{}] })
-    at.call.levels.remote = 0.2
+    at.call.levels.remote = 0.25
     await tick(150)
     seen.push(word())
     at.call.levels.remote = 0
@@ -328,8 +383,18 @@ describe('the word for where the call stands', () => {
     seen.push(word())
     fireEvent.click(screen.getByRole('button', { name: '静音' }))
     seen.push(word())
-    expect(seen).toEqual(['通话中', '在听', '在说', '在说', '在听', '已静音'])
-    expect(at.call.log.filter(line => line.startsWith('meter'))).toEqual(['meter local', 'meter remote'])
+    expect(seen).toEqual([
+      ['通话中', null],
+      ['在听', 'scaleY(2.10) scaleY(3.00) scaleY(2.50)'],
+      ['在说', 'scaleY(3.20) scaleY(5.00) scaleY(4.00)'],
+      ['在说', 'scaleY(1.00) scaleY(1.00) scaleY(1.00)'],
+      ['在听', 'scaleY(1.00) scaleY(1.00) scaleY(1.00)'],
+      ['已静音', null],
+    ])
+    expect(at.call.log.filter(line => line.startsWith('meter'))).toEqual([
+      'meter local',
+      'meter remote',
+    ])
   })
 })
 
@@ -376,7 +441,11 @@ describe('ends that are not normal say why, back at idle', () => {
       })
       await flush()
     })
-    expect([at.view.container.textContent, at.face.standing(PLACE)]).toEqual(['通话', 'none'])
+    expect([
+      at.view.container.textContent,
+      buttonNames(at.view.container),
+      at.face.standing(PLACE),
+    ]).toEqual(['', ['通话'], 'none'])
   })
 })
 

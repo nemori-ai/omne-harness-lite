@@ -12,7 +12,7 @@ import {
   MutedIcon,
   Switch,
 } from '@omne-harness/ui-kit'
-import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { LiveCellProps, LivePlace } from '../face.ts'
 import type { CallDevice, DeviceView } from '../model/connection.ts'
 import {
@@ -100,19 +100,17 @@ function useBoardRead(board: SourceBoard | null, phase: string | undefined): voi
 const busyOf = (view: DeviceView, run: RunControl): boolean =>
   view.state.phase !== 'in-call' && view.state.phase !== 'idle' && !view.legTaken && run.running()
 
-/** The open line, drawn: three dots of ink that stretch with the voice heard now, or the microphone unmetered. */
+const STRETCH = [2.2, 4, 3] as const
+
+/** The open line, drawn: three dots of ink stretching with the voice heard now, the middle one furthest (`STRETCH`, at a full level); or the microphone unmetered. */
 function Line({ metered, reach }: { readonly metered: boolean; readonly reach: number }) {
   return (
     <span className="omne-live-mic" role="img" aria-label="麦克风开着" {...liveCallMic.props}>
       {metered ? (
-        <span
-          className="omne-live-meter"
-          aria-hidden="true"
-          style={{ '--omne-live-reach': reach.toFixed(2) } as CSSProperties}
-        >
-          <i />
-          <i />
-          <i />
+        <span className="omne-live-meter" aria-hidden="true">
+          {STRETCH.map(stretch => (
+            <i key={stretch} style={{ transform: `scaleY(${(1 + reach * stretch).toFixed(2)})` }} />
+          ))}
         </span>
       ) : (
         <MicrophoneIcon aria-hidden="true" />
@@ -201,7 +199,6 @@ export function callCells(world: CellWorld) {
     return (
       <IconButton
         label="静音"
-        className="omne-live-control"
         data-at={at}
         aria-pressed={view.muted}
         onClick={() => device.mute(!view.muted)}
@@ -221,7 +218,7 @@ export function callCells(world: CellWorld) {
       <IconButton
         label="挂断"
         variant={at === 'stage' ? 'destructive' : 'ghost'}
-        className="omne-live-control omne-live-hang-up"
+        className="omne-live-hang-up"
         data-at={at}
         onClick={() => device.hangUp()}
       >

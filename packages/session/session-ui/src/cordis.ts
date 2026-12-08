@@ -21,12 +21,7 @@ export type { ComposerDrafts, DraftOffer } from './model/composer-drafts.ts'
 export type { PictureIntake, PicturesTaken } from './model/pictures.ts'
 export type { SessionComposer } from './model/composer-handles.ts'
 export type { SessionRunsEnded } from './model/runs-ended.ts'
-export type {
-  CallCellProps,
-  CallPlace,
-  CallStanding,
-  SessionCallFace,
-} from './model/call-face.ts'
+export type { CallCellProps, CallPlace, CallStanding, SessionCallFace } from './model/call-face.ts'
 export type {
   Assist,
   AssistAnswer,

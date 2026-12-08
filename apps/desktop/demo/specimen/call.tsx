@@ -26,10 +26,6 @@ import type {
 } from '../../../../packages/live/live-ui/src/model/sources.ts'
 import { callCells } from '../../../../packages/live/live-ui/src/view/call-cells.tsx'
 import type {
-  BackgroundCallsStore,
-  BackgroundCallsView,
-} from '../../../../packages/session/session-ui/src/model/background-calls.ts'
-import type {
   CallStanding,
   SessionCallFace,
 } from '../../../../packages/session/session-ui/src/model/call-face.ts'
@@ -37,7 +33,6 @@ import type {
   CallBlock,
   CallSaid,
 } from '../../../../packages/session/session-ui/src/model/live-call.ts'
-import { HandedWork } from '../../../../packages/session/session-ui/src/view/background-pane.tsx'
 import { NativeCall } from '../../../../packages/session/session-ui/src/view/call-places.tsx'
 import { CallTranscript } from '../../../../packages/session/session-ui/src/view/call-transcript.tsx'
 import './styles.css'
@@ -68,7 +63,6 @@ const SOURCES = query.has('sources')
 const VOICE = pick('voice', ['agent', 'person', 'none'] as const, 'agent')
 const PLACE = { tenant: 'tenant', session: 'session' }
 document.documentElement.dataset['theme'] = pick('theme', ['light', 'dark'] as const, 'light')
-const CALL = 'call-1'
 const SINCE = Date.now() - 41_000
 
 const LINES: readonly CallSaid[] = [
@@ -99,7 +93,7 @@ const ASKING: CallSaid = {
   kind: 'said',
   key: 'l5',
   who: 'agent',
-  text: '后台想运行一条删除命令，要你点一下。',
+  text: '把这件事交给后台之前，要你先点一下。',
   atMs: 38_000,
 }
 
@@ -185,29 +179,11 @@ function fakeBoard(): SourceBoard {
   } as unknown as SourceBoard
 }
 
-function backgroundOf(moment: Moment): BackgroundCallsStore {
-  const working = moment === 'work' || moment === 'ask'
-  const view: BackgroundCallsView = {
-    kind: 'listed',
-    calls: working
-      ? ([
-          {
-            id: 'b1',
-            status: 'running',
-            label: { tool: 'Shell', command: 'execute', intent: '读 note.txt' },
-            producer: { call: 'tool-1' },
-          },
-        ] as unknown as Extract<BackgroundCallsView, { kind: 'listed' }>['calls'])
-      : [],
-  }
-  return { read: () => view, subscribe: () => () => {} } as unknown as BackgroundCallsStore
-}
-
 function Decision() {
   return (
     <article className="specimen-decision">
       <p>
-        运行 <code>rm -rf build</code>？
+        允许 <code>Agents message</code>？
       </p>
       <div>
         <Button variant="outline" size="compact">
@@ -238,7 +214,7 @@ function blockOf(moment: Moment): CallBlock | null {
   return {
     kind: 'call',
     key: 'block',
-    call: CALL,
+    call: 'call-1',
     ended,
     head: {
       startedAt: new Date(SINCE).toISOString(),
@@ -331,7 +307,6 @@ function Page() {
     } as unknown as Storage
     return () => storage
   }, [])
-  const background = useMemo(() => backgroundOf(moment), [moment])
   const block = blockOf(moment)
   const waiting = moment === 'ask' ? 1 : 0
   return (
@@ -363,18 +338,8 @@ function Page() {
               <NativeCall
                 face={world.face}
                 place={PLACE}
-                open={block !== null && !block.ended ? CALL : null}
                 said={saidAt(moment)}
-                waiting={waiting}
-                handed={(own, at) => (
-                  <HandedWork
-                    store={background}
-                    tenant={PLACE.tenant}
-                    session={PLACE.session}
-                    own={own}
-                    at={at}
-                  />
-                )}
+                handed={moment === 'work' || moment === 'ask' ? 1 : 0}
                 decisions={moment === 'ask' ? <Decision /> : null}
                 store={store}
               >

@@ -54,25 +54,12 @@
     height: calc(var(--spacing) * 0.75);
     border-radius: var(--omne-radius-pill);
     background: currentColor;
-    transform: scaleY(calc(1 + var(--omne-live-reach, 0) * var(--omne-live-stretch, 2)));
-    transition: transform var(--omne-motion-feedback) linear;
-  }
-
-  .omne-live-meter i:nth-child(1) {
-    --omne-live-stretch: 2.2;
-  }
-
-  .omne-live-meter i:nth-child(2) {
-    --omne-live-stretch: 4;
-  }
-
-  .omne-live-meter i:nth-child(3) {
-    --omne-live-stretch: 3;
+    transition: transform var(--omne-motion-feedback) var(--omne-motion-ease);
   }
 
   @media (prefers-reduced-motion: reduce) {
     .omne-live-meter i {
-      transform: none;
+      transform: none !important;
       transition: none;
     }
   }

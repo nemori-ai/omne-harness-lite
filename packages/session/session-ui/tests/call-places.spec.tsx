@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SESSION_DOCK } from '../src/cordis.ts'
 import {
@@ -14,6 +16,11 @@ import { NativeCall } from '../src/view/call-places.tsx'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
 import { mountModule, providerOf, TAKEN, type TestShell } from './fixtures/shell.tsx'
+
+const callPlacesCss = readFileSync(join(import.meta.dirname, '../src/view/call-places.css'), 'utf8')
+/** The rule that hides the stage's rail: no card in it that is not empty. */
+const RAIL_HIDDEN_RULE =
+  /\.omne-call-stage-rail:not\(:has\(\.omne-call-stage-cards > :not\(:empty\)\)\) \{\s*display: none;/u
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -39,16 +46,30 @@ function fakeFace() {
       return () => void listeners.delete(listener)
     },
     standing: () => standing,
-    Entry: () => (standing === 'call' ? null : <button type="button">通话</button>),
+    Entry: () =>
+      standing === 'call' || standing === 'pending' ? null : <button type="button">通话</button>,
     Status: ({ at }: CallCellProps) =>
-      standing === 'notice' ? <p>没接通：连不上模型供应商。</p> : <span data-at={at}>在听</span>,
-    Sources: () => null,
-    Mute: () => <button type="button">静音</button>,
-    HangUp: () => (
-      <button type="button" onClick={() => set('none')}>
-        挂断
-      </button>
-    ),
+      standing === 'notice' ? (
+        <p>没接通：连不上模型供应商。</p>
+      ) : (
+        <span data-cell="status" data-at={at}>
+          {standing === 'pending' ? '这一轮结束后接通' : '在听'}
+        </span>
+      ),
+    Waits: () => (standing === 'pending' ? <button type="button">取消</button> : null),
+    Sources: ({ at }: CallCellProps) =>
+      standing === 'call' ? (
+        <span data-cell="sources" data-at={at}>
+          共享屏幕
+        </span>
+      ) : null,
+    Mute: () => (standing === 'call' ? <button type="button">静音</button> : null),
+    HangUp: () =>
+      standing === 'call' ? (
+        <button type="button" onClick={() => set('none')}>
+          挂断
+        </button>
+      ) : null,
   }
   return { face, set, places }
 }
@@ -61,34 +82,47 @@ function memoryStore(held: Record<string, string> = {}) {
   return { store: () => store, held }
 }
 
-const SAID: readonly CallSaid[] = [
-  { kind: 'said', key: '13', who: 'user', text: '刚才说的代号是什么？', atMs: 8000 },
-  { kind: 'said', key: '15', who: 'agent', text: '代号是海獭。', atMs: 11_000 },
-]
+const USER_ASKS: CallSaid = {
+  kind: 'said',
+  key: '13',
+  who: 'user',
+  text: '刚才说的代号是什么？',
+  atMs: 8000,
+}
+const AGENT_ANSWERS: CallSaid = {
+  kind: 'said',
+  key: '15',
+  who: 'agent',
+  text: '代号是海獭。',
+  atMs: 11_000,
+}
+const SAID: readonly CallSaid[] = [USER_ASKS, AGENT_ANSWERS]
+
+/** The names the buttons in a place are reached by, in order. */
+const buttonNames = (place: Element | null | undefined) =>
+  [...(place?.querySelectorAll('button') ?? [])].map(
+    button => button.getAttribute('aria-label') ?? button.textContent,
+  )
 
 /** The places on their own, inside the page's column with a timeline and a composer standing in. */
 function placed(
   options: {
     standing?: CallStanding
     store?: () => Storage
-    waiting?: number
+    said?: readonly CallSaid[]
+    handed?: number
     decisions?: React.ReactNode
   } = {},
 ) {
   const { face, set } = fakeFace()
   if (options.standing !== undefined) set(options.standing)
-  const handed = vi.fn((own: string | null, at: 'bar' | 'stage') => (
-    <span data-handed={at}>{own}</span>
-  ))
   render(
     <div className="omne-session-main">
       <NativeCall
         face={face}
         place={{ tenant: TENANT, session: 'ses_a' }}
-        open="call-1"
-        said={SAID}
-        waiting={options.waiting ?? 0}
-        handed={handed}
+        said={options.said ?? SAID}
+        handed={options.handed ?? 0}
         decisions={options.decisions ?? null}
         store={options.store ?? memoryStore().store}
       >
@@ -105,11 +139,12 @@ function placed(
       </NativeCall>
     </div>,
   )
-  return { set, handed }
+  return { set }
 }
 
 const stage = () => screen.queryByRole('region', { name: '通话舞台' })
 const flow = () => document.querySelector<HTMLElement>('.omne-call-flow')!
+const STAGED = () => memoryStore({ [CALL_FOCUS_KEY]: 'stage' }).store
 
 describe('the call bar', () => {
   it('is not there while there is no call; a word on the last call stands where the bar would', () => {
@@ -124,81 +159,155 @@ describe('the call bar', () => {
     ])
   })
 
-  it('in a call: state, what the background does, how many wait, 专注, mute, hang up, in this order', () => {
-    placed({ standing: 'call', waiting: 2 })
+  it('in a call: state, sources, then 专注, mute, hang up on the right; nothing of the background or of cards, which stand above it', () => {
+    placed({ standing: 'call', handed: 3, decisions: <button type="button">允许这一次</button> })
     const bar = screen.getByRole('region', { name: '通话' })
-    expect([...bar.querySelectorAll('span[data-at], [data-handed], [role="status"], button')].map(
-      node => node.textContent,
-    )).toEqual(['在听', 'call-1', '2 件事在等你决定', '专注', '静音', '挂断'])
-    expect(bar.getAttribute('data-omne-part')).toEqual('session.call-bar')
+    expect([
+      [...bar.children].map(node => node.getAttribute('data-cell') ?? node.className),
+      bar.textContent,
+      buttonNames(bar),
+      bar.querySelector('[data-call-focus] svg')?.getAttribute('data-icon'),
+      bar.getAttribute('data-omne-part'),
+    ]).toEqual([
+      ['status', 'sources', 'omne-call-bar-actions'],
+      '在听共享屏幕静音挂断',
+      ['专注', '静音', '挂断'],
+      'expand',
+      'session.call-bar',
+    ])
   })
 
-  it('says nothing of waiting while nothing waits, and keeps the place to read it out once it does', () => {
-    placed({ standing: 'call' })
-    const live = screen.getByRole('region', { name: '通话' }).querySelector('[role="status"]')
-    expect([live?.textContent, live?.className]).toEqual(['', 'omne-call-waiting'])
+  it('pending: the bar stands with what the call waits on, without 专注, and a stage chosen before does not open', () => {
+    const { set } = placed({ standing: 'pending', store: STAGED() })
+    const bar = screen.getByRole('region', { name: '通话' })
+    const pending = [
+      buttonNames(bar.querySelector('.omne-call-bar-actions')),
+      stage(),
+      flow().hidden,
+    ]
+    act(() => set('call'))
+    expect([pending, stage()?.getAttribute('data-omne-part')]).toEqual([
+      [['取消'], null, false],
+      'session.call-stage',
+    ])
   })
 })
 
-describe('专注: the column becomes the call stage', () => {
-  it('turns the column into the stage and back; the keyboard lands on the way back, then on 专注', () => {
+describe('专注: the page becomes the call stage', () => {
+  it('turns the column into the stage and back; the keyboard lands on 回到对话, then in the composer', () => {
     const { store, held } = memoryStore()
     placed({ standing: 'call', store })
     fireEvent.click(screen.getByRole('button', { name: '专注' }))
     const staged = [
       flow().hidden,
       stage()?.getAttribute('data-omne-part'),
-      document.activeElement?.textContent,
+      document.activeElement?.getAttribute('aria-label'),
       held[CALL_FOCUS_KEY],
     ]
     fireEvent.click(screen.getByRole('button', { name: '回到对话' }))
     expect([
       staged,
-      [flow().hidden, document.querySelector('[data-omne-part="session.call-stage"]'), document.activeElement?.textContent, held[CALL_FOCUS_KEY]],
+      [
+        flow().hidden,
+        document.querySelector('[data-omne-part="session.call-stage"]'),
+        document.activeElement?.getAttribute('aria-label'),
+        held[CALL_FOCUS_KEY],
+      ],
     ]).toEqual([
       [true, 'session.call-stage', '回到对话', 'stage'],
-      [false, null, '专注', 'conversation'],
+      [false, null, '输入消息', 'conversation'],
     ])
   })
 
-  it('shows what is said now large and the line before it smaller, with who said it', () => {
-    placed({ standing: 'call', store: memoryStore({ [CALL_FOCUS_KEY]: 'stage' }).store })
+  it.each([
+    [
+      'the agent last: its words large and bare; the line before under 你',
+      SAID,
+      [
+        ['omne-call-stage-now', null, '代号是海獭。'],
+        ['omne-call-stage-before', '你', '刚才说的代号是什么？'],
+      ],
+    ],
+    [
+      'the person last: their words large under a small 你; the line before under Agent',
+      [AGENT_ANSWERS, USER_ASKS],
+      [
+        ['omne-call-stage-now', '你', '刚才说的代号是什么？'],
+        ['omne-call-stage-before', 'Agent', '代号是海獭。'],
+      ],
+    ],
+    ['one line: no line before', [AGENT_ANSWERS], [['omne-call-stage-now', null, '代号是海獭。']]],
+    ['nothing said yet: no words', [], []],
+  ] as const)('%s', (_name, said, shown) => {
+    placed({ standing: 'call', said, store: STAGED() })
     const words = document.querySelector('.omne-call-stage-words')!
-    expect([...words.children].map(node => [node.className, node.textContent])).toEqual([
-      ['omne-call-stage-now', '代号是海獭。'],
-      ['omne-call-stage-before', '你：刚才说的代号是什么？'],
-    ])
+    expect(
+      [...words.children].map(node => {
+        const who = node.querySelector('.omne-call-stage-who')
+        return [
+          node.className,
+          who?.textContent ?? null,
+          node.textContent?.slice(who?.textContent?.length ?? 0),
+        ]
+      }),
+    ).toEqual(shown)
   })
 
-  it('has the rail of what the call handed over and the cards waiting, and the row of controls in order', () => {
+  it('says how many things the call handed beside its state, has the rail of cards waiting, and the dock: mute, 回到对话, hang up', () => {
     placed({
       standing: 'call',
-      waiting: 1,
-      store: memoryStore({ [CALL_FOCUS_KEY]: 'stage' }).store,
+      handed: 2,
+      store: STAGED(),
       decisions: <button type="button">允许这一次</button>,
     })
-    const rail = screen.getByRole('complementary', { name: '这通电话里的事' })
+    const rail = screen.getByRole('complementary', { name: '等你决定' })
+    const centre = document.querySelector('.omne-call-stage-centre')!
+    const facts = centre.querySelector('.omne-call-stage-facts')!
     const dock = document.querySelector('.omne-call-stage-dock')!
     expect([
-      [...rail.querySelectorAll('h3')].map(node => node.textContent),
-      rail.querySelector('[data-handed]')?.getAttribute('data-handed'),
-      within(rail).getByRole('button').textContent,
-      [...dock.querySelectorAll('button')].map(node => node.textContent),
+      [...centre.children].map(node => node.getAttribute('data-cell') ?? node.className),
+      [...centre.querySelector('.omne-call-stage-scene')!.children].map(node => node.className),
+      [...facts.children].map(node => [
+        node.getAttribute('data-cell') ?? node.className,
+        node.textContent,
+      ]),
+      facts.querySelector('.omne-call-stage-handed svg')?.getAttribute('data-icon'),
+      [...rail.children].map(node => node.className),
+      rail.textContent,
+      buttonNames(rail.querySelector('.omne-call-stage-cards')),
+      buttonNames(dock),
+      dock.querySelector('[data-call-back] svg')?.getAttribute('data-icon'),
+      screen.queryByRole('button', { name: '打字' }),
+      [...centre.querySelectorAll('[data-at]')].map(node => node.getAttribute('data-at')),
     ]).toEqual([
-      ['这通电话里交出的事', '等你决定'],
-      'stage',
+      ['omne-call-stage-scene', 'sources', 'omne-call-stage-dock'],
+      ['omne-figure-seat omne-call-stage-seat', 'omne-call-stage-facts', 'omne-call-stage-words'],
+      [
+        ['status', '在听'],
+        ['omne-call-stage-handed', '交出了 2 件事'],
+      ],
+      'process',
+      ['omne-call-stage-cards'],
       '允许这一次',
-      ['静音', '打字', '回到对话', '挂断'],
+      ['允许这一次'],
+      ['静音', '回到对话', '挂断'],
+      'conversation',
+      null,
+      ['stage', 'stage'],
     ])
   })
 
-  it('打字 goes back to the conversation with the caret in the composer', () => {
-    placed({ standing: 'call', store: memoryStore({ [CALL_FOCUS_KEY]: 'stage' }).store })
-    fireEvent.click(screen.getByRole('button', { name: '打字' }))
-    expect([flow().hidden, document.activeElement?.getAttribute('aria-label')]).toEqual([
-      false,
-      '输入消息',
-    ])
+  it('with nothing handed over the stage says nothing of it; with nothing waiting the rail holds nothing, which is what hides it', () => {
+    placed({ standing: 'call', store: STAGED() })
+    const rail = screen.getByRole('complementary', { name: '等你决定' })
+    const cards = rail.querySelector('.omne-call-stage-cards')!
+    const handed = document.querySelector('.omne-call-stage-handed')!
+    expect([
+      [handed.childNodes.length, handed.getAttribute('role')],
+      /\.omne-call-stage-handed:empty \{\s*display: none;/u.test(callPlacesCss),
+      cards.childNodes.length,
+      RAIL_HIDDEN_RULE.test(callPlacesCss),
+    ]).toEqual([[0, 'status'], true, 0, true])
   })
 
   it('a hang-up on the stage goes back to the conversation; the next call opens on the stage, as chosen', () => {
@@ -270,7 +379,7 @@ function attachCard(shell: TestShell, pressed: (session: string) => void): void 
 
 describe('on the page of a session', () => {
   it.each([1, 60])(
-    'with %i entries: 通话 stands in the composer row, the bar between the timeline and the composer, neither in the timeline',
+    'with %i entries: 通话 stands in the composer row; the bar and the composer are one deck after the timeline; neither in the timeline',
     async entries => {
       const { set } = await openPage(entries)
       const composer = screen.getByRole('textbox', { name: '输入消息' }).closest('form')!
@@ -281,14 +390,29 @@ describe('on the page of a session', () => {
       ]
       act(() => set('call'))
       const bar = screen.getByRole('region', { name: '通话' })
+      const deck = bar.parentElement!
+      const timeline = document.querySelector('.omne-conversation')!
       expect([
         idle,
         bar.closest('.omne-conversation'),
-        bar.nextElementSibling === composer,
-        bar.previousElementSibling?.classList.contains('omne-conversation'),
-      ]).toEqual([[true, null], null, true, true])
+        deck.className,
+        [...deck.children].map(node => node === bar || node === composer),
+        Boolean(timeline.compareDocumentPosition(deck) & Node.DOCUMENT_POSITION_FOLLOWING),
+      ]).toEqual([[true, null], null, 'omne-call-deck', [true, true], true])
     },
   )
+
+  it('专注 and back on the real page: the keyboard lands on 回到对话, then in the real composer', async () => {
+    const { set } = await openPage()
+    act(() => set('call'))
+    fireEvent.click(screen.getByRole('button', { name: '专注' }))
+    const staged = document.activeElement?.getAttribute('aria-label')
+    fireEvent.click(screen.getByRole('button', { name: '回到对话' }))
+    expect([
+      staged,
+      document.activeElement === screen.getByRole('textbox', { name: '输入消息' }),
+    ]).toEqual(['回到对话', true])
+  })
 
   it('the dock at the end of the timeline holds nothing of the call', async () => {
     const { set } = await openPage()

@@ -20,14 +20,14 @@ export const liveCallEntry = at(
 export const liveCallStatus = at(
   'live.call.status',
   '通话的状态',
-  '接通中、在听、在说、已静音或通话中，带麦克风与时长',
+  '接通中、这一轮结束后接通、在听、在说、已静音或通话中，带音量记号与时长',
   'session.call-bar',
   '通话从按下到挂断',
 )
 export const liveCallMic = at(
   'live.call.mic',
   '麦克风开着',
-  '通话中麦克风一直开着的记号',
+  '通话中麦克风开着的记号：量得到声音时是三个墨点，量不到时是麦克风；静音时不出现',
   'live.call.status',
   '通话中',
 )
@@ -41,7 +41,7 @@ export const liveCallTime = at(
 export const liveCallBusy = at(
   'live.call.busy',
   '等这一轮结束',
-  '别的一轮在跑时：这一轮结束后接通，或停下这一轮并通话，或取消',
+  '别的一轮在跑时：停下这一轮并通话，或取消',
   'session.call-bar',
   '按通话时别的一轮在跑',
 )

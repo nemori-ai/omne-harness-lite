@@ -34,7 +34,6 @@ const OUTCOMES: ReadonlySet<string> = new Set<LiveOutcome>(['completed', 'interr
 
 type Frame = Readonly<{ call: string; kind: string; fields: { readonly [key: string]: Plain } }>
 
-/** The frame a routed input of a live call carries; null for any other input. */
 function frameOf(entry: HistoryEntry): Frame | null {
   if (entry.kind !== 'intake.routed' || !isRecord(entry.payload)) return null
   const { source, frame } = entry.payload
@@ -119,6 +118,14 @@ export function openCall(entries: readonly HistoryEntry[]): string | null {
 export const callOpen = (entries: readonly HistoryEntry[]): boolean => openCall(entries) !== null
 
 export type CallSaid = Extract<CallLine, { kind: 'said' }>
+
+/** How many things this call handed to the background, as the log read so far tells. */
+export function handedBy(entries: readonly HistoryEntry[], call: string): number {
+  return entries.filter(entry => {
+    const frame = frameOf(entry)
+    return frame?.call === call && frame.kind === 'delegation'
+  }).length
+}
 
 export function lastSaid(
   entries: readonly HistoryEntry[],

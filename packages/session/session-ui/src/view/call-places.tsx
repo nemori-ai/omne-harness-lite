@@ -1,5 +1,11 @@
 import { PART_ATTRIBUTE, type Reader } from '@omne-harness/shell-contract'
-import { ConversationIcon, ExpandIcon, FigureSeat, IconButton } from '@omne-harness/ui-kit'
+import {
+  ConversationIcon,
+  ExpandIcon,
+  FigureSeat,
+  IconButton,
+  ProcessIcon,
+} from '@omne-harness/ui-kit'
 import {
   useCallback,
   useEffect,
@@ -76,10 +82,8 @@ function useFocusFollows(staged: boolean, root: HTMLElement | null): void {
 export type NativeCallProps = Readonly<{
   face: SessionCallFace | undefined
   place: CallPlace | null
-  open: string | null
   said: readonly CallSaid[]
-  waiting: number
-  handed: (own: string | null, at: 'bar' | 'stage') => ReactNode
+  handed: number
   decisions: ReactNode
   store?: () => Storage
   children: (parts: Readonly<{ bar: ReactNode; entry: ReactNode }>) => ReactNode
@@ -89,9 +93,7 @@ export type NativeCallProps = Readonly<{
 export function NativeCall({
   face,
   place,
-  open,
   said,
-  waiting,
   handed,
   decisions,
   store = deviceStore,
@@ -106,16 +108,7 @@ export function NativeCall({
   }, [])
   if (face === undefined || place === null)
     return <div className="omne-call-flow">{children({ bar: null, entry: null })}</div>
-  const bar = (
-    <CallBar
-      face={face}
-      place={place}
-      standing={standing}
-      waiting={waiting}
-      handed={handed(open, 'bar')}
-      onStage={() => choose(true)}
-    />
-  )
+  const bar = <CallBar face={face} place={place} standing={standing} onStage={() => choose(true)} />
   return (
     <>
       <div className="omne-call-flow" hidden={staged} ref={findRoot}>
@@ -126,8 +119,7 @@ export function NativeCall({
           face={face}
           place={place}
           said={said}
-          waiting={waiting}
-          handed={handed(open, 'stage')}
+          handed={handed}
           decisions={decisions}
           onBack={() => choose(false)}
         />
@@ -136,28 +128,15 @@ export function NativeCall({
   )
 }
 
-/** How many cards wait for the person: amber, the one colour of waiting; read out as it changes. */
-function Waiting({ count }: { readonly count: number }) {
-  return (
-    <span className="omne-call-waiting" role="status">
-      {count > 0 ? `${String(count)} 件事等你决定` : ''}
-    </span>
-  )
-}
-
 function CallBar({
   face,
   place,
   standing,
-  waiting,
-  handed,
   onStage,
 }: {
   readonly face: SessionCallFace
   readonly place: CallPlace
   readonly standing: CallStanding
-  readonly waiting: number
-  readonly handed: ReactNode
   readonly onStage: () => void
 }) {
   if (standing === 'none') return null
@@ -170,10 +149,6 @@ function CallBar({
   return (
     <section className="omne-call-bar" aria-label="通话" {...sessionCallBar.props}>
       <face.Status {...place} at="bar" />
-      <span className="omne-call-bar-middle">
-        {handed}
-        <Waiting count={waiting} />
-      </span>
       <face.Sources {...place} at="bar" />
       <span className="omne-call-bar-actions">
         <face.Waits {...place} at="bar" />
@@ -211,11 +186,24 @@ function Words({ said }: { readonly said: readonly CallSaid[] }) {
   )
 }
 
+/** What this call handed to the background, as a count: the stage shows no transcript to read it from. */
+function Handed({ count }: { readonly count: number }) {
+  return (
+    <span className="omne-call-stage-handed" role="status">
+      {count > 0 ? (
+        <>
+          <ProcessIcon aria-hidden="true" />
+          交出了 {count} 件事
+        </>
+      ) : null}
+    </span>
+  )
+}
+
 function CallStage({
   face,
   place,
   said,
-  waiting,
   handed,
   decisions,
   onBack,
@@ -223,8 +211,7 @@ function CallStage({
   readonly face: SessionCallFace
   readonly place: CallPlace
   readonly said: readonly CallSaid[]
-  readonly waiting: number
-  readonly handed: ReactNode
+  readonly handed: number
   readonly decisions: ReactNode
   readonly onBack: () => void
 }) {
@@ -233,7 +220,10 @@ function CallStage({
       <div className="omne-call-stage-centre">
         <div className="omne-call-stage-scene">
           <FigureSeat name="call-stage" priority={3} className="omne-call-stage-seat" />
-          <face.Status {...place} at="stage" />
+          <div className="omne-call-stage-facts">
+            <face.Status {...place} at="stage" />
+            <Handed count={handed} />
+          </div>
           <Words said={said} />
         </div>
         <face.Sources {...place} at="stage" />
@@ -245,12 +235,8 @@ function CallStage({
           <face.HangUp {...place} at="stage" />
         </div>
       </div>
-      <aside className="omne-call-stage-rail" aria-label="这通电话里的事">
-        <div className="omne-call-stage-handed">{handed}</div>
-        <div className="omne-call-stage-cards">
-          <Waiting count={waiting} />
-          {decisions}
-        </div>
+      <aside className="omne-call-stage-rail" aria-label="等你决定">
+        <div className="omne-call-stage-cards">{decisions}</div>
       </aside>
     </section>
   )
