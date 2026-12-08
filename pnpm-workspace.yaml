@@ -102,11 +102,11 @@ catalog:
   # 桌面应用的页面构建用它把 ui-kit 汇总样式里的 Tailwind 编出来；版本与 tailwindcss 相同。
   '@tailwindcss/vite': 4.3.3
   katex: 0.16.27
-  # ui-kit：流式 Markdown。core 给代码块、表格的无头部件；高亮与图表由 ui-kit 接 shiki 与 mermaid；katex 是 react 的可选 peer，ui-kit 引它的样式。
   # 桌面应用主进程与 utility 进程之间的进程间传输：在 MessagePort 上跑 Fetch 的请求与应答，按流控窗口送正文。
   '@electron-webhost/port-fetch': 0.1.1
-  '@ai-markdown/core': 3.7.0
-  '@ai-markdown/react': 3.7.0
+  # ui-kit：流式 Markdown。core 给代码块、表格的无头部件；高亮与图表由 ui-kit 接 shiki 与 mermaid；katex 是 react 的可选 peer，ui-kit 引它的样式。
+  '@ai-markdown/core': 3.8.0
+  '@ai-markdown/react': 3.8.0
   shiki: 3.23.0
   mermaid: 11.17.2
   '@testing-library/react': 16.3.3

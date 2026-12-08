@@ -78,6 +78,17 @@ it('shows a picture from the web as a gallery thumbnail named in Chinese, with a
   expect(within(container).getByRole('button', { name: '下载图片' })).toBeTruthy()
 })
 
+it('holds the place of a picture whose address is still being written with a box that says so', async () => {
+  const { container } = render(
+    <Prose text="前面一句。\n\n![流程](https://example.com/a/fl" isAnimating />,
+  )
+  await settle()
+  const chip = container.querySelector('.omne-image .aimd-image-generating')
+  expect(chip?.getAttribute('role')).toBe('status')
+  expect(chip?.textContent).toContain('图片在生成')
+  expect(container.querySelector('.omne-image img')).toBeNull()
+})
+
 it('says in Chinese that a picture could not be loaded', async () => {
   const { container } = render(<Prose text="![流程](https://example.com/missing.png)" />)
   await settle()

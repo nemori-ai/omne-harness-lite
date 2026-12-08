@@ -458,8 +458,8 @@ body > .mermaidTooltip {
   max-width: 100%;
   height: auto;
 }
-.omne-prose
-  .aimd-image:is([data-status='generating'], [data-status='loading'], [data-status='error']) {
+.omne-prose .aimd-image:is([data-status='loading'], [data-status='error']),
+.omne-prose .aimd-image-generating {
   min-width: calc(var(--spacing) * 48);
   min-height: calc(var(--spacing) * 32);
   background: var(--omne-surface-field);
@@ -484,9 +484,15 @@ body > .mermaidTooltip {
 .omne-prose .aimd-image-cover {
   display: none;
 }
-:is(.omne-prose, .aimd-image-preview) :is(.aimd-image-feedback, .aimd-image-generating) {
+.omne-prose .aimd-image-generating {
+  border-radius: var(--omne-radius-control);
+  box-shadow: var(--omne-elevation-hairline);
+}
+:is(.omne-prose, .aimd-image-preview) .aimd-image-feedback {
   position: absolute;
   inset: 0;
+}
+:is(.omne-prose, .aimd-image-preview) :is(.aimd-image-feedback, .aimd-image-generating) {
   display: flex;
   flex-direction: column;
   align-items: center;
