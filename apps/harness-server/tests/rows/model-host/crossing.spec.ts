@@ -54,6 +54,7 @@ function daemon(holderOfSession: { owner: string; live: boolean } | null) {
       units.push(unit)
       return Promise.resolve(unit.transactionDomain === UNIT ? state.holder : null)
     },
+    heldBefore: () => Promise.resolve([]),
   })
   return {
     peersOf,

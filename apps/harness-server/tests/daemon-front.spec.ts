@@ -317,6 +317,147 @@ describe('a unit a worker saw pending work of and does not hold', () => {
   })
 })
 
+describe('the units a fall is put on, when they are more than one', () => {
+  const three = [1, 2, 3].map(slot => ({ role: 'worker', slot }) as const)
+  const routeOf = (written: readonly unknown[], unit: string) =>
+    written.flatMap(each => {
+      const record = each as { kind: string; unit: string; slot: number }
+      return record.kind === 'route' && record.unit === unit ? [record.slot] : []
+    })
+
+  /** Every unit named starts on slot 1, where the worker says it is at work on the ones in `working`. */
+  function standing(
+    slots: readonly Readonly<{ role: 'worker'; slot: number }>[],
+    units: readonly string[],
+    options: Readonly<{
+      poison?: { max: number; withinMs: number }
+      working?: readonly string[]
+    }> = {},
+  ) {
+    const written: unknown[] = []
+    const adopted: [number, string][] = []
+    const live = new Set(slots.map(each => each.slot))
+    const front = new Front({
+      stateRoot: sharedRoot(),
+      slots,
+      live: slot => live.has(slot),
+      write: record => written.push(record),
+      stderr: () => undefined,
+      adopt: (slot, unit) => adopted.push([slot, unit]),
+      ...(options.poison === undefined ? {} : { poison: options.poison }),
+    })
+    for (const { slot } of slots)
+      front.announced(
+        { role: 'worker', slot },
+        { announce: 'routes', routes, owner: `worker-${String(slot)}`, maxBytes: 1 << 20 },
+      )
+    for (const unit of units) {
+      front.announced({ role: 'worker', slot: 2 }, { announce: 'unheld', units: [unit] })
+      front.heldBy(unit, 'worker-1')
+    }
+    for (const { slot } of slots) for (const _beat of [1, 2]) front.beat(slot, { working: [] })
+    front.beat(1, { working: options.working ?? units })
+    const falls = (slot: number, traced?: string): void => {
+      live.delete(slot)
+      front.fell(slot, traced)
+      front.reassign()
+    }
+    const mark = (): number => {
+      adopted.length = 0
+      return written.length
+    }
+    return { front, written, adopted, live, falls, mark }
+  }
+
+  it('parts two: the first by name waits for its own slot, the other goes to the other worker, which is told to claim it', () => {
+    const made = standing(three.slice(0, 2), ['t/ses_b', 't/ses_a'])
+    const from = made.mark()
+    made.falls(1)
+    expect(made.adopted).toEqual([[2, 't/ses_b']])
+    expect(made.written.slice(from)).toEqual([
+      { kind: 'route', unit: 't/ses_b', slot: 2, epoch: expect.any(Number) },
+    ])
+    made.live.add(1)
+    made.front.reassign()
+    expect(made.adopted).toEqual([[2, 't/ses_b']])
+    made.front.announced({ role: 'worker', slot: 2 }, { announce: 'unheld', units: ['t/ses_a'] })
+    expect(made.adopted).toEqual([
+      [2, 't/ses_b'],
+      [1, 't/ses_a'],
+    ])
+  })
+
+  it('deals more of them out in turn, the own slot first, then the others by how few units each has', () => {
+    const made = standing(three, ['t/a', 't/b', 't/c', 't/d', 't/e'])
+    made.front.announced({ role: 'worker', slot: 1 }, { announce: 'unheld', units: ['t/on2'] })
+    made.front.heldBy('t/on2', 'worker-2')
+    made.mark()
+    made.falls(1)
+    expect(made.adopted).toEqual([
+      [3, 't/b'],
+      [2, 't/c'],
+      [3, 't/e'],
+    ])
+    expect([routeOf(made.written, 't/a').at(-1), routeOf(made.written, 't/d').at(-1)]).toEqual([
+      1, 1,
+    ])
+  })
+
+  it.each([
+    ['only one of them was at work', { working: ['t/ses_a'] }, undefined],
+    ['the fall is traced to one of them', {}, 't/ses_b'],
+    ['none of them was at work', { working: [] }, undefined],
+  ] as const)('moves nothing when %s', (_, options, traced) => {
+    const made = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'], options)
+    made.mark()
+    made.falls(1, traced)
+    expect(made.adopted).toEqual([])
+  })
+
+  it('moves nothing when no other worker runs, and nothing that this fall paused', () => {
+    const alone = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'])
+    alone.live.delete(2)
+    alone.mark()
+    alone.falls(1)
+    expect(alone.adopted).toEqual([])
+    const paused = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'], {
+      poison: { max: 1, withinMs: 1000 },
+    })
+    paused.mark()
+    paused.falls(1)
+    expect(paused.adopted).toEqual([])
+  })
+
+  it('puts the next fall on the one that makes its worker fall alone: the one it was parted from is not counted again', () => {
+    const made = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'], {
+      poison: { max: 2, withinMs: 60_000 },
+    })
+    made.falls(1)
+    made.falls(2)
+    expect(
+      made.written.flatMap(each => {
+        const record = each as { kind: string; unit: string }
+        return record.kind === 'unit-poisoned' ? [record.unit] : []
+      }),
+    ).toEqual(['t/ses_b'])
+  })
+
+  it("tries again, at the same worker, a unit that worker could not claim because it is still the fallen one's", () => {
+    const made = standing(three.slice(0, 2), ['t/ses_a', 't/ses_b'])
+    made.mark()
+    made.falls(1)
+    made.front.heldBy('t/ses_b', 'worker-1')
+    expect(made.adopted).toEqual([[2, 't/ses_b']])
+    made.front.reassign()
+    expect(made.adopted).toEqual([
+      [2, 't/ses_b'],
+      [2, 't/ses_b'],
+    ])
+    made.front.reassign()
+    expect(made.adopted).toHaveLength(2)
+  })
+})
+
 describe('the front door, case by case', () => {
   const both = [
     { role: 'worker', slot: 1 },
@@ -478,12 +619,9 @@ describe('the front door, case by case', () => {
   })
 
   it('blames every unit of the slot when the worker said only that it was at work on more than it can tell', async () => {
-    const made = await settled()
-    for (let fall = 0; fall < 3; fall += 1) {
-      made.front.beat(1, { control: 'pong', working: [], more: true })
-      made.front.fell(1)
-      if (fall < 2) await returned(made)
-    }
+    const made = await settled({ max: 1, withinMs: 60_000 })
+    made.front.beat(1, { control: 'pong', working: [], more: true })
+    made.front.fell(1)
     expect(poisoned(made.written).sort()).toEqual(['/ses_idle', '/ses_p'])
   })
 
@@ -492,6 +630,7 @@ describe('the front door, case by case', () => {
     const { front, url, live, written } = made
     const more = { control: 'pong', working: [], more: true }
     front.beat(1, more)
+    live.delete(2)
     live.delete(1)
     const held = send(url, 'ses_p')
     await new Promise(resolve => setTimeout(resolve, 20))

@@ -72,10 +72,30 @@ export class Front {
   fell(slot: number, traced?: string): void {
     const slotUnits = [...this.#table.unitsOn(slot), ...(this.#gone.get(slot) ?? [])]
     this.#gone.delete(slot)
-    for (const unit of this.#suspects.fell(slot, { traced, slotUnits })) this.#noteFall(unit)
+    const blamed = this.#suspects.fell(slot, { traced, slotUnits })
+    for (const unit of blamed) this.#noteFall(unit)
     this.#table.fell(slot)
+    this.#part(
+      slot,
+      blamed.filter(unit => !this.#poisoned.has(unit)),
+    )
     this.#declared.delete(slot)
     for (const [owner, each] of this.#owners) if (each === slot) this.#owners.delete(owner)
+  }
+
+  #part(slot: number, blamed: readonly string[]): void {
+    const others = this.#table
+      .slots()
+      .filter(each => each !== slot && this.#options.live(each))
+      .sort((left, right) => this.#table.unitsOf(left) - this.#table.unitsOf(right) || left - right)
+    if (blamed.length < 2 || others.length === 0) return
+    const ring = [slot, ...others]
+    for (const [at, unit] of [...blamed].sort().entries()) {
+      const to = ring[at % ring.length] as number
+      if (to === slot) continue
+      this.#table.belongs(unit, to)
+      this.#orphans.add(unit)
+    }
   }
 
   /** A worker saw pending work of units it does not hold: one the table does not know gets a holder. */
@@ -88,10 +108,18 @@ export class Front {
 
   heldBy(unit: string, owner: string): void {
     const slot = this.#owners.get(owner)
-    const moved = slot === undefined ? undefined : this.#table.redirect(unit, slot)
+    if (slot === undefined) return this.#askAgain(unit)
+    const moved = this.#table.redirect(unit, slot)
     if (moved === undefined) return
     this.#options.write({ kind: 'route', unit, ...moved })
     this.#adopt(moved.slot, unit)
+  }
+
+  #askAgain(unit: string): void {
+    const asked = this.#table.of(unit)
+    if (asked === undefined) return
+    this.#table.belongs(unit, asked.slot)
+    this.#orphans.add(unit)
   }
 
   #adopt(slot: number, unit: string): void {
