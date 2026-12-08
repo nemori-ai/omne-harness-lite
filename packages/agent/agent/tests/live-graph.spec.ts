@@ -149,7 +149,7 @@ describe('the official live loop: the person says goodbye (C503)', () => {
     ]
     for (const node of ['open', 'open_media'])
       expect(evaluateLoopExpression(String(NODES[node]?.['asks']), {})).toEqual({ ok: asked })
-    expect([END_CALL_FROM, FAREWELL_FROM]).toEqual([0.9, 0.9])
+    expect([END_CALL_FROM, FAREWELL_FROM]).toEqual([0.5, 0.95])
     expect(END_CALL.split('\n')).toEqual([
       'True when: with these words the caller ends the call: says goodbye, or asks to hang up, stop or end the call.',
       'False when: the caller asks for anything to be done, or the words only close a topic and the call goes on.',
