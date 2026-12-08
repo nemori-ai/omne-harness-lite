@@ -39,7 +39,7 @@ export class CallRecordsStore {
     return this.kept.subscribe(asked, listener)
   }
 
-  again(asked: RecordAsked): void {
-    this.kept.again(asked)
+  again(asked: RecordAsked): Promise<void> {
+    return this.kept.again(asked)
   }
 }

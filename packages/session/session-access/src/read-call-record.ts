@@ -34,6 +34,14 @@ function member(value: JsonValue | undefined, key: string): JsonValue | undefine
 const textOf = (value: JsonValue | undefined): string | null =>
   value?.kind === 'string' ? value.value : null
 
+/** The digests a call record refers to: what the call was asked, and what it gave back. */
+function digestsOf(payload: JsonValue): Readonly<{ request: string; answer: string }> | null {
+  const record = member(payload, 'record')
+  const request = textOf(member(record, 'request'))
+  const answer = textOf(member(member(record, 'outcome'), 'answer'))
+  return request === null || answer === null ? null : { request, answer }
+}
+
 /** The record of this session's history with this id, read back page by page from the newest. */
 async function recordOf(admitted: Admitted, entry: string, pageBytes: number): Promise<Found> {
   const { access, faces } = admitted
@@ -67,11 +75,10 @@ export async function readCallRecord(
   if (found === 'basis-unavailable') return UNAVAILABLE
   if (found === null) return { outcome: 'not-found', body: {} }
   if ('failure' in found) return refused('read-call-record', found.failure)
-  const record = member(found.payload, 'record')
-  const request = textOf(member(record, 'request'))
-  const answer = textOf(member(member(record, 'outcome'), 'answer'))
+  const refers = digestsOf(found.payload)
   const kept = ports.kept()
-  if (request === null || answer === null || kept === undefined) return UNAVAILABLE
+  if (refers === null || kept === undefined) return UNAVAILABLE
+  const { request, answer } = refers
   const { tenant } = admitted.access
   const both = await readCall(() =>
     Promise.all([kept.read({ tenant, digest: request }), kept.read({ tenant, digest: answer })]),

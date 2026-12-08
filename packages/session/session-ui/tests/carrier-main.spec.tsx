@@ -27,6 +27,7 @@ const settle = () =>
 
 const ASK: PickedStop = { path: ['ask'], title: '问一下', state: 'walked' }
 const QUIET: PickedStop = { path: ['quiet'], title: '不说话', state: 'ahead' }
+const NESTED: PickedStop = { path: ['fan', 'read'], title: '读一份', state: 'walked' }
 
 function source(): SessionLoopSource {
   return {
@@ -38,6 +39,9 @@ function source(): SessionLoopSource {
         </button>
         <button type="button" onClick={() => onSelect?.(QUIET)}>
           点不说话
+        </button>
+        <button type="button" onClick={() => onSelect?.(NESTED)}>
+          点读一份
         </button>
       </div>
     ),
@@ -65,6 +69,7 @@ function area(
   offered: SessionLoopSource | null = source(),
   entries: readonly HistoryEntry[] = [],
   records: CallRecordsStore = NO_RECORDS,
+  state: object = { session, run: { kind: 'idle' }, notice: null },
 ) {
   const cancel = vi.fn()
   const reader = { get: () => offered ?? undefined, subscribe: () => () => undefined }
@@ -80,7 +85,7 @@ function area(
       <MainArea
         loop={loop}
         scope={TENANT}
-        state={{ session, run: { kind: 'idle' }, notice: null } as never}
+        state={state as never}
         driver={{ cancel } as never}
         conversation={<p data-testid="conversation">对话</p>}
       />
@@ -131,6 +136,8 @@ it('reads what the picked stop was given and gave back by its records, shows the
     recorded('1', 'ask', 'heard'),
     recorded('2', 'other', 'heard'),
     recorded('3', 'ask', 'withdrawn'),
+    { ...recorded('4', 'ask', 'heard'), kind: 'message.user' },
+    recorded('5', 'fan/read', 'heard'),
   ]
   const ask = vi.fn(async ({ entry }: { entry: string }) =>
     entry === '1'
@@ -138,7 +145,9 @@ it('reads what the picked stop was given and gave back by its records, shows the
           { instruction: '读一遍 README' },
           { kind: 'heard', value: { ok: true, text: '这是一个 harness。', data: null } },
         )
-      : kept('再读一遍', { kind: 'withdrawn' }),
+      : entry === '3'
+        ? kept('再读一遍', { kind: 'withdrawn' })
+        : kept('读一份', { kind: 'heard', value: '一份读完了' }),
   )
   area(
     'ses_w',
@@ -169,6 +178,15 @@ it('reads what the picked stop was given and gave back by its records, shows the
   fireEvent.click(screen.getByRole('button', { name: '点问一下' }))
   await settle()
   expect(ask).toHaveBeenCalledTimes(2)
+  fireEvent.click(screen.getByRole('button', { name: '点读一份' }))
+  await settle()
+  expect(ask.mock.calls.at(-1)?.[0]).toMatchObject({ entry: '5' })
+  const codes = [...panel.querySelectorAll('.omne-session-carrier-call')].map(
+    call => call.textContent,
+  )
+  expect(codes).toHaveLength(1)
+  expect(codes[0]).toContain('一份读完了')
+  expect(codes[0]).not.toContain('"一份读完了"')
 })
 
 it('says a call could not be read and reads it again when asked (C408)', async () => {
@@ -246,4 +264,44 @@ it('keeps the tab 环 out of the side area of a session whose main area is the g
   side('ses_c')
   await settle()
   expect(screen.getByRole('button', { name: '环' })).toBeTruthy()
+})
+
+it('follows the session it is shown for, says the notice of the run, and stops the run when the person confirms (C408)', async () => {
+  const kinds = kindsOf({ ses_w: 'graph', ses_c: 'named' })
+  const notice = { kind: 'unavailable', text: '连不上服务，停止没有发出去。' }
+  const running = { session: 'ses_w', run: { kind: 'running', run: 'run-1' }, notice }
+  const { cancel } = area('ses_w', kinds, source(), [], NO_RECORDS, running)
+  await settle()
+  expect(screen.getByText('连不上服务，停止没有发出去。')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '停止' }))
+  fireEvent.click(screen.getByRole('button', { name: '停止' }))
+  expect(cancel).toHaveBeenCalledTimes(1)
+})
+
+it('changes its main area when the session it shows changes', async () => {
+  const kinds = kindsOf({ ses_w: 'graph', ses_c: 'named' })
+  const offered = source()
+  const page = (session: string) => (
+    <OpenHistoryContext.Provider value={{ entries: [], loaded: true }}>
+      <MainArea
+        loop={{
+          source: { get: () => offered, subscribe: () => () => undefined },
+          children: new ChildSessionsStore({ 'list-sessions': async () => listPage([]) } as never),
+          enter: vi.fn(),
+          kinds,
+          records: NO_RECORDS,
+        }}
+        scope={TENANT}
+        state={{ session, run: { kind: 'idle' }, notice: null } as never}
+        driver={{ cancel: vi.fn() } as never}
+        conversation={<p data-testid="conversation">对话</p>}
+      />
+    </OpenHistoryContext.Provider>
+  )
+  const { rerender } = render(page('ses_c'))
+  await settle()
+  expect(screen.getByTestId('conversation')).toBeTruthy()
+  rerender(page('ses_w'))
+  await settle()
+  expect(screen.queryByTestId('conversation')).toBeNull()
 })

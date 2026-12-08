@@ -5,10 +5,11 @@ import type {
   LoopJournalCommit,
   LoopRecordEntry,
   LoopRecordRead,
+  LoopRecordView,
 } from '@omne-harness/agent-contract'
 import { decodeAgentOperationId } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import { recordedForPeople, type CallRecord } from './call-records.ts'
+import { recordedForPeople, type CallRecord, type Told } from './call-records.ts'
 import type { AgentConfiguration } from '../construction.ts'
 import type { Commit, LoopDrive, Step } from './drive.ts'
 import { minted } from './requests.ts'
@@ -76,15 +77,26 @@ export class Writes<P, B extends ContentBlock> {
       if ('failure' in woken) return woken
     }
     const records: CallRecord[] = []
-    for (const { call, request, fed } of told) {
-      const node = decider.nodeOf(call)
-      if (node === null) throw new TypeError(`call ${call} was not asked by the graph`)
-      const heard = fed === null ? null : await this.drive.answers.heard(view, fed)
-      if (heard !== null && 'failure' in heard) return heard
-      const answer = heard === null ? WITHDRAWN : ({ kind: 'heard', value: heard.ok } as const)
-      records.push({ kind: 'call-recorded', call, node, request, answer })
+    for (const each of told) {
+      const record = await this.record(view, each)
+      if ('failure' in record) return record
+      records.push(record.ok)
     }
     return succeed(records)
+  }
+
+  private async record(
+    view: LoopRecordView,
+    { call, request, fed }: Told,
+  ): Promise<Outcome<CallRecord, Failure>> {
+    const node = this.drive.decider.nodeOf(call)
+    if (node === null) throw new TypeError(`call ${call} was not asked by the graph`)
+    if (fed === null)
+      return succeed({ kind: 'call-recorded', call, node, request, answer: WITHDRAWN })
+    const heard = await this.drive.answers.heard(view, fed)
+    if ('failure' in heard) return heard
+    const answer = { kind: 'heard', value: heard.ok } as const
+    return succeed({ kind: 'call-recorded', call, node, request, answer })
   }
 
   /** Recognises the commit left unknown: committed before or now, it moves on; refused as stale, it is read again. */

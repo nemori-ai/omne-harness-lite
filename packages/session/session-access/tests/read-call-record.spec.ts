@@ -25,13 +25,14 @@ const record = (id: string, request: string, answer: string) => ({
     }),
   }),
 })
-const page = (entries: readonly unknown[], next: string | null) =>
-  ({ ok: { entries, next, exhausted: next === null } }) as unknown as { ok: HistoryPage }
+const recordAt = (id: string) => record(id, `r${id}`, `a${id}`)
+const page = (entries: readonly unknown[], next: string | null, exhausted = next === null) =>
+  ({ ok: { entries, next, exhausted } }) as unknown as { ok: HistoryPage }
 
 type Scripted = Readonly<{
   pages?: readonly ReturnType<typeof page>[]
   begin?: 'throw' | Readonly<{ failure: Readonly<{ kind: 'denied'; action: string }> }>
-  kept?: KeptValue | 'throw' | 'absent'
+  kept?: KeptValue | 'throw' | 'absent' | Readonly<Record<string, KeptValue>>
   refusal?: 'denied'
 }>
 
@@ -44,7 +45,9 @@ function ports(scripted: Scripted = {}) {
   const next = vi.fn(async () => pages.shift()!)
   const read = vi.fn(async ({ digest }: { digest: string }) => {
     if (scripted.kept === 'throw') throw new Error('kept fault')
-    if (scripted.kept !== undefined && scripted.kept !== 'absent') return scripted.kept
+    const kept = scripted.kept
+    if (kept !== undefined && kept !== 'absent' && 'kind' in kept) return kept as KeptValue
+    if (kept !== undefined && kept !== 'absent' && digest in kept) return kept[digest]!
     return { kind: 'read', value: text(`content of ${digest}`) } as const
   })
   const access = { principal: 'alice', tenant: ALICE.tenant, session: 'ses_w' }
@@ -106,5 +109,41 @@ describe('read-call-record (C408)', () => {
     expect(await ask(ports({ pages: found, kept: away }).built, '4')).toEqual(unavailable)
     const bare = { ...record('4', 'r4', 'a4'), payload: text('no record') }
     expect(await ask(ports({ pages: [page([bare], null)] }).built, '4')).toEqual(unavailable)
+  })
+
+  it('reads nothing of a record that does not name both its digests', async () => {
+    const unavailable = { outcome: 'basis-unavailable' }
+    const record = (members: Readonly<Record<string, JsonValue>>) => ({
+      ...recordAt('4'),
+      payload: object({ run: text('run-1'), ...members }),
+    })
+    const outcome = object({ kind: text('heard'), answer: text('a4') })
+    for (const each of [
+      record({}),
+      record({ record: object({ outcome }) }),
+      record({ record: object({ request: text('r4'), outcome: object({ kind: text('heard') }) }) }),
+    ]) {
+      const { built, read } = ports({ pages: [page([each], null)] })
+      expect(await ask(built, '4')).toEqual(unavailable)
+      expect(read).not.toHaveBeenCalled()
+    }
+  })
+
+  it('stops at the last page, whether it says so or has no cursor, and answers not found', async () => {
+    for (const last of [page([], 'cursor:9', true), page([], null, false)]) {
+      const { built, next } = ports({ pages: [last] })
+      expect(await ask(built, '4')).toEqual({ outcome: 'not-found', body: {} })
+      expect(next).not.toHaveBeenCalled()
+    }
+  })
+
+  it('answers the basis unavailable when only one of the two values reads', async () => {
+    for (const kept of [
+      { r4: { kind: 'read', value: text('r') }, a4: { kind: 'unavailable' } },
+      { r4: { kind: 'unavailable' }, a4: { kind: 'read', value: text('a') } },
+    ] as const) {
+      const { built } = ports({ pages: [page([record('4', 'r4', 'a4')], null)], kept })
+      expect(await ask(built, '4')).toEqual({ outcome: 'basis-unavailable' })
+    }
   })
 })

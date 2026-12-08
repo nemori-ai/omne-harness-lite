@@ -54,6 +54,31 @@ function nowOf(body: SessionLoopBody, faces: LineFaces, chart: Chart, ended: boo
   return here.state === 'waiting' ? '等你说话。' : `正在做：${here.title}。`
 }
 
+/** What the drawing tells its caller: the sessions sent out, by stop, and the stop picked; each only when it changes. */
+function useReports(
+  faces: LineFaces | null,
+  standing: ReturnType<typeof standingOf>,
+  selected: readonly string[] | null,
+  onDispatched: OnDispatched | undefined,
+  onSelect: OnSelect | undefined,
+): void {
+  const sent = JSON.stringify(
+    faces === null
+      ? []
+      : [...sentOut(standing)].map(([session, path]) => [session, faces.stop(path).title]),
+  )
+  useEffect(() => {
+    onDispatched?.(new Map(JSON.parse(sent) as [string, string][]))
+  }, [sent, onDispatched])
+  const face = selected === null || faces === null ? null : faces.stop(selected)
+  const picked = JSON.stringify(
+    face === null ? null : { path: selected, title: face.title, state: face.state },
+  )
+  useEffect(() => {
+    onSelect?.(JSON.parse(picked) as Picked | null)
+  }, [picked, onSelect])
+}
+
 function Drawn({
   body,
   ended,
@@ -72,21 +97,7 @@ function Drawn({
   const region = useMemo(() => (chart === null ? null : regionOf(chart)), [chart])
   const standing = standingOf(body, ended)
   const faces = chart === null ? null : facesOf(chart, standing, isOfficial(body))
-  const sent = JSON.stringify(
-    faces === null
-      ? []
-      : [...sentOut(standing)].map(([session, path]) => [session, faces.stop(path).title]),
-  )
-  useEffect(() => {
-    onDispatched?.(new Map(JSON.parse(sent) as [string, string][]))
-  }, [sent, onDispatched])
-  const face = selected === null || faces === null ? null : faces.stop(selected)
-  const picked = JSON.stringify(
-    face === null ? null : { path: selected, title: face.title, state: face.state },
-  )
-  useEffect(() => {
-    onSelect?.(JSON.parse(picked) as Picked | null)
-  }, [picked, onSelect])
+  useReports(faces, standing, selected, onDispatched, onSelect)
   if (chart === null || region === null || faces === null)
     return <InlineNotice tone="unknown" title="这张环图读不出。" still />
   const name = nameOf(body)

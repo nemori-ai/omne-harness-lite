@@ -23,15 +23,16 @@ export class KeptReads<A, T> {
     const listening = this.listeners.get(key) ?? new Set()
     this.listeners.set(key, listening)
     listening.add(listener)
-    this.again(asked)
+    void this.again(asked)
     return () => listening.delete(listener)
   }
 
-  again(asked: A): void {
+  /** Reads it again unless it is kept or being read: the promise settles when this read is done. */
+  async again(asked: A): Promise<void> {
     const key = this.keyOf(asked)
     const now = this.held.get(key)
     if ((now === undefined || now === 'unreadable') && !this.reading.has(key))
-      void this.fetch(asked, key)
+      await this.fetch(asked, key)
   }
 
   private async fetch(asked: A, key: string): Promise<void> {

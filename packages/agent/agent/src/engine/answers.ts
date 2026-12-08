@@ -64,18 +64,23 @@ export class Answers<P, B extends ContentBlock> {
       case 'failed':
         return succeed({ ok: false, failed: true, text: answer.cause })
       case 'slots':
-      case 'received': {
-        const key = `${String(call)}\u0000${answer.kind === 'slots' ? '' : answer.consumption}`
-        const kept = this.read.get(key)
-        if (kept !== undefined) return succeed(kept)
-        const value =
-          answer.kind === 'slots'
-            ? await this.host.batches.answer(view, call)
-            : await this.received(view, call, answer.consumption)
-        if ('ok' in value) this.read.set(key, value.ok)
-        return value
-      }
+        return this.once(`${String(call)}\u0000`, () => this.host.batches.answer(view, call))
+      case 'received':
+        return this.once(`${String(call)}\u0000${answer.consumption}`, () =>
+          this.received(view, call, answer.consumption),
+        )
     }
+  }
+
+  private async once(
+    key: string,
+    read: () => Promise<Outcome<LoopData, Failure>>,
+  ): Promise<Outcome<LoopData, Failure>> {
+    const kept = this.read.get(key)
+    if (kept !== undefined) return succeed(kept)
+    const value = await read()
+    if ('ok' in value) this.read.set(key, value.ok)
+    return value
   }
 
   async wake(read: LoopRecordRead, view: LoopRecordView): Promise<Outcome<Wake, Failure>> {

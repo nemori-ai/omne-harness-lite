@@ -210,3 +210,72 @@ it('tells which stop the person picked, with its title and state, none before a 
   fireEvent.click(row('取输入'))
   expect(picked.at(-1)).toEqual({ path: ['take'], title: '取输入', state: 'walked' })
 })
+
+it('lists every stop it stopped, and says none was done when none was (C408)', () => {
+  render(
+    <SessionLoop
+      driver={still({
+        shown: {
+          ...idle,
+          last: {
+            standing: {
+              exits: [],
+              shares: [],
+              stopped: [
+                { node: 'take', times: 1 },
+                { node: 'model', times: 1 },
+              ],
+            },
+          },
+        } as never,
+      })}
+      ended={true}
+    />,
+  )
+  expect(now()).toBe('官方环这一次被中断了。做完的：没有；被停下的：取输入、模型调用。')
+  cleanup()
+  render(<SessionLoop driver={still({ shown: { ...idle, last: undefined } as never })} ended />)
+  expect(now()).toBe('官方环等你说话。')
+})
+
+it('reports again when what it sent out changes, and reports nothing of a graph it cannot read (C407, C408)', () => {
+  const sent: ReadonlyMap<string, string>[] = []
+  const picked: unknown[] = []
+  const sending = (sessions: readonly string[], graph = loop.graph) => ({
+    ...driven,
+    loop: { ...loop, graph },
+    standing: {
+      ...standing,
+      regions: [{ path: [], node: 'act', walked: [] }],
+      detached: sessions.map((session, call) => ({
+        node: 'act',
+        call,
+        reference: `r${call}`,
+        session,
+      })),
+    },
+  })
+  const at = (shown: unknown) => (
+    <SessionLoop
+      driver={still({ shown: shown as never })}
+      ended={false}
+      onDispatched={map => sent.push(map)}
+      onSelect={stop => picked.push(stop)}
+    />
+  )
+  const { rerender } = render(at(sending(['ses-1'])))
+  expect(sent.at(-1)).toEqual(new Map([['ses-1', '执行动作']]))
+  rerender(at(sending(['ses-1', 'ses-2'])))
+  expect(sent.at(-1)).toEqual(
+    new Map([
+      ['ses-1', '执行动作'],
+      ['ses-2', '执行动作'],
+    ]),
+  )
+  fireEvent.click(screen.getAllByRole('option').find(row => row.textContent?.includes('执行动作'))!)
+  expect(picked.at(-1)).toMatchObject({ path: ['act'] })
+  rerender(at(sending(['ses-1'], treeOf({ start: 'nowhere', nodes: {} }))))
+  expect(screen.getByText('这张环图读不出。')).toBeTruthy()
+  expect(sent.at(-1)).toEqual(new Map())
+  expect(picked.at(-1)).toBeNull()
+})

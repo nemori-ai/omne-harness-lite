@@ -64,7 +64,7 @@ export function CarrierStop({ run, onStop }: Readonly<{ run: Run; onStop: () => 
   }
 }
 
-type Told = Readonly<{ call: number; entry: string; withdrawn: boolean }>
+type Told = Readonly<{ entry: string; withdrawn: boolean }>
 
 /** The calls a stop of the graph made, from the records the session keeps for people, by the stop's path. */
 function useTold(picked: PickedStop | null): readonly Told[] {
@@ -76,20 +76,13 @@ function useTold(picked: PickedStop | null): readonly Told[] {
     if (entry.kind !== 'run.call-recorded' || !isRecord(record) || record['node'] !== node)
       return []
     const outcome = isRecord(record['outcome']) ? record['outcome'] : {}
-    return [
-      {
-        call: Number(record['call']),
-        entry: entry.entryId,
-        withdrawn: outcome['kind'] === 'withdrawn',
-      },
-    ]
+    return [{ entry: entry.entryId, withdrawn: outcome['kind'] === 'withdrawn' }]
   })
 }
 
 const shown = (value: Plain): string =>
   typeof value === 'string' ? value : JSON.stringify(value, null, 2)
-const heardOf = (answer: Plain): Plain =>
-  isRecord(answer) && answer['kind'] === 'heard' ? (answer['value'] ?? null) : answer
+const heardOf = (answer: Plain): Plain => (isRecord(answer) ? (answer['value'] ?? null) : answer)
 
 /** One call of the picked stop, read when it is first looked at: what it was asked, and what the graph heard back. */
 function ToldCall({
@@ -108,7 +101,7 @@ function ToldCall({
     return (
       <p className="omne-session-carrier-hint">
         暂时读不出这一次调用。
-        <IconButton label="再读" variant="ghost" onClick={() => records.again(asked)}>
+        <IconButton label="再读" variant="ghost" onClick={() => void records.again(asked)}>
           <RetryIcon aria-hidden="true" />
         </IconButton>
       </p>
@@ -145,8 +138,8 @@ function PickedRecords({
       {told.length === 0 ? (
         <p className="omne-session-carrier-hint">这一站还没有交回的东西。</p>
       ) : (
-        told.map(({ call, entry, withdrawn }) => (
-          <section key={call} className="omne-session-carrier-call">
+        told.map(({ entry, withdrawn }) => (
+          <section key={entry} className="omne-session-carrier-call">
             <ToldCall records={records} asked={{ tenant, session, entry }} withdrawn={withdrawn} />
           </section>
         ))

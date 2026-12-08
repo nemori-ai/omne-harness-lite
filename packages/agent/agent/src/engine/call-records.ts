@@ -8,7 +8,7 @@ import type {
 export type CallRecord = Extract<AgentEventBody, { kind: 'call-recorded' }>
 type Fed = Extract<LoopRecordEntry, { kind: 'fed' }>
 /** A call a person reads, told by this write: what it was asked, and the answer fed to it (null: a cancel withdraws it). */
-type Told = Readonly<{ call: number; request: LoopData; fed: Fed | null }>
+export type Told = Readonly<{ call: number; request: LoopData; fed: Fed | null }>
 
 const NAMED_FOR_PEOPLE: ReadonlySet<string> = new Set(['chat', 'decide', 'generate'])
 
