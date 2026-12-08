@@ -27,24 +27,26 @@ async function directory(path: string) {
 
 export const localDurableFiles: DurableFiles = Object.freeze({ write, directory })
 
+/** What one sync costs: the middle of five, so one slow or one cached sync does not set the price. */
+export async function medianSyncMs(
+  sync: () => Promise<void>,
+  now: () => number = () =>
+    /* wall-clock: operation-timing -- Price one sync so the startup report can quote it. */ performance.now(),
+): Promise<number> {
+  const samples: number[] = []
+  for (let index = 0; index < 5; index += 1) {
+    const started = now()
+    await sync()
+    samples.push(now() - started)
+  }
+  return samples.sort((a, b) => a - b)[2] ?? 0
+}
+
 const timeSyncs = async (path: string): Promise<readonly [number, number]> => {
   const file = await open(path, 'w+')
   try {
     await file.writeFile('probe')
-    const median = async (sync: () => Promise<void>): Promise<number> => {
-      const samples: number[] = []
-      for (let index = 0; index < 5; index += 1) {
-        const started =
-          /* wall-clock: operation-timing -- Price one sync so the startup report can quote it. */ performance.now()
-        await sync()
-        samples.push(
-          /* wall-clock: operation-timing -- Price one sync so the startup report can quote it. */ performance.now() -
-            started,
-        )
-      }
-      return samples.sort((a, b) => a - b)[2] ?? 0
-    }
-    return [await median(() => file.datasync()), await median(() => file.sync())]
+    return [await medianSyncMs(() => file.datasync()), await medianSyncMs(() => file.sync())]
   } finally {
     await file.close()
   }

@@ -3,6 +3,7 @@ import { mkdirSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { notOpened } from '../src/domains.ts'
 import { openDomain, type WorkerState } from '../src/worker/domain.ts'
 import { ModuleCache } from '../src/worker/modules.ts'
 import type { RegistrationSpec, WorkerEnv } from '../src/worker/protocol.ts'
@@ -172,5 +173,33 @@ describe('the open of a domain by its writer', () => {
     shared.state.db = null
     await open(envOf(built, { exclusive: true }), null)
     expect(readableByAnother()).toBe(false)
+  })
+})
+
+describe('what the control side answers for an open that left nothing open', () => {
+  type Reply = Parameters<typeof notOpened>[0]
+  const reply = (kind: string, diagnostic?: string) => ({ kind, diagnostic }) as unknown as Reply
+
+  it('passes absent and unknown on as they are, the reason with the unknown', () => {
+    expect(notOpened(reply('absent'))).toEqual({ kind: 'absent' })
+    expect(notOpened(reply('unknown', 'the disk went away'))).toEqual({
+      kind: 'unknown',
+      diagnostic: 'the disk went away',
+    })
+  })
+
+  it('calls a worker that said ready and then was gone unavailable', () => {
+    expect(notOpened(reply('ready'))).toEqual({ kind: 'failed', diagnostic: 'worker_unavailable' })
+  })
+
+  it('calls every other reply failed, by the reason the worker gave', () => {
+    expect(notOpened(reply('create_failed', 'no space'))).toEqual({
+      kind: 'failed',
+      diagnostic: 'no space',
+    })
+    expect(notOpened(reply('failed', 'not a database'))).toEqual({
+      kind: 'failed',
+      diagnostic: 'not a database',
+    })
   })
 })

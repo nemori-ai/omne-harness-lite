@@ -110,7 +110,7 @@ type Opened = Readonly<{
   writeSet: WriteSetState
 }>
 
-function notOpened(reply: Exclude<OpenReply, { kind: 'quarantined' }>): OpenOutcome {
+export function notOpened(reply: Exclude<OpenReply, { kind: 'quarantined' }>): OpenOutcome {
   if (reply.kind === 'absent') return { kind: 'absent' }
   if (reply.kind === 'unknown') return { kind: 'unknown', diagnostic: reply.diagnostic }
   if (reply.kind === 'ready') return { kind: 'failed', diagnostic: 'worker_unavailable' }
