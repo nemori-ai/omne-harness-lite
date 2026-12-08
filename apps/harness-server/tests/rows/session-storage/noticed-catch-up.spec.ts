@@ -27,6 +27,27 @@ describe('the catch-up driven by the commit notices', () => {
     stop.close()
   })
 
+  it('keeps the seq of each domain of each tenant apart: an old seq of one is news of another', () => {
+    const notices = new Notices(1)
+    let rounds = 0
+    const stop = catchUpOnNotices(storageOf(), () => void (rounds += 1), notices)
+    const told = (tenant: string, domain: string, seq: number): void =>
+      notices.deliver({ domain: tenantDomain(tenant, domain), generation: 1, seq })
+    told('tenant-a', 'domain-a', 5)
+    told('tenant-a', 'domain-b', 2)
+    told('tenant-b', 'domain-a', 3)
+    expect(rounds).toBe(3)
+    told('tenant-a', 'domain-a', 4)
+    told('tenant-a', 'domain-b', 2)
+    told('tenant-b', 'domain-a', 3)
+    expect(rounds).toBe(3)
+    told('tenant-b', 'domain-a', 4)
+    expect(rounds).toBe(4)
+    stop.close()
+    told('tenant-b', 'domain-a', 9)
+    expect(rounds).toBe(4)
+  })
+
   it('leaves the round alone for a domain that is not the tenant', () => {
     const notices = new Notices(1)
     let rounds = 0

@@ -77,4 +77,69 @@ describe('where the facts of one owner live', () => {
     })
     expect(asked).toHaveLength(2)
   })
+
+  function standingAs(standing: 'held' | 'absent' | 'unknown', isOpen = true) {
+    const asked: string[] = []
+    const storage = {
+      registerCombination: (input: CombinationRegistrationV2) => {
+        asked.push(input.transactionDomain)
+        return Promise.resolve(registered(input))
+      },
+    } as unknown as SqlStorage
+    const owners = createOwnerDomains({
+      storage,
+      combinationVersion: 'v1',
+      isOpen: () => isOpen,
+      standing: () => Promise.resolve(standing),
+    })
+    return { owners, asked }
+  }
+
+  it('answers a session of a tenant the directory does not list as unregistered, and registers nothing', async () => {
+    const { owners, asked } = standingAs('absent')
+    expect(await owners.session({ tenant: TENANT, session: 's-1' })).toEqual({
+      kind: 'unregistered',
+    })
+    expect(asked).toEqual([])
+  })
+
+  it('answers unavailable while the directory cannot be read, and registers nothing', async () => {
+    const { owners, asked } = standingAs('unknown')
+    expect(await owners.session({ tenant: TENANT, session: 's-1' })).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the tenant directory cannot be read',
+    })
+    expect(asked).toEqual([])
+  })
+
+  it('registers the domain of a session of a tenant the directory lists, and of none without a name', async () => {
+    const { owners, asked } = standingAs('held')
+    expect((await owners.session({ tenant: TENANT, session: 's-1' })).kind).toBe('ready')
+    expect(asked).toHaveLength(1)
+    expect(await owners.session({ tenant: TENANT, session: '' })).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'a session domain needs an owner',
+    })
+    expect(asked).toHaveLength(1)
+  })
+
+  it('registers nothing once it is stopping, and asks again for what could not be registered', async () => {
+    const stopping = standingAs('held', false)
+    expect(await stopping.owners.session({ tenant: TENANT, session: 's-1' })).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'owner domains are stopping',
+    })
+    expect(stopping.asked).toEqual([])
+    const { owners, asked } = domains([
+      () => ({ kind: 'rejected_before_accept', reason: 'manifest_mismatch' }) as RegisterResultV2,
+      registered,
+    ])
+    expect(await owners.session({ tenant: TENANT, session: 's-1' })).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'registration rejected: manifest_mismatch',
+    })
+    await new Promise(resolve => setImmediate(resolve))
+    expect((await owners.session({ tenant: TENANT, session: 's-1' })).kind).toBe('ready')
+    expect(asked).toHaveLength(2)
+  })
 })
