@@ -127,6 +127,8 @@ describe('an entry of an input source as an input of the session', () => {
     const given = { leg: LEG, source: 'test.ticker', sequence: 1, entry: { text: 't' } }
     expect(await port(refusal).made.entry(given)).toBe('refused')
     expect(await port(unknown).made.entry(given)).toBe('unknown')
+    const unavailable = { kind: 'unavailable' } as SessionFailure
+    expect(await port(unavailable).made.entry(given)).toBe('unknown')
     const none = createIntakeSessionPort({ system: SYSTEM, accept: () => undefined })
     expect(await none.entry(given)).toBe('unknown')
   })
