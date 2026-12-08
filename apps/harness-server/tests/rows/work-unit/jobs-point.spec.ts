@@ -86,6 +86,16 @@ describe('the jobs every process sees', () => {
     expect(keysOf(tree)).toEqual([])
   })
 
+  it('count one job two rows both contributed as one declaration, not as a conflict', async () => {
+    const { root, tree } = await point()
+    const shared = job('shared')
+    const contribute = (ctx: Context): void =>
+      void (ctx.get(tenantJobsKey) as TenantJobsService).contribute(shared)
+    await row(root, contribute)
+    await row(root, contribute)
+    expect(tenantJobsOf(tree)).toEqual([shared])
+  })
+
   it('leave out what is no job: not an object, no key, no start, or a key that is not the one it is under', async () => {
     const { tree, jobs } = await point()
     const real = job('real')
@@ -132,8 +142,17 @@ describe('the point itself', () => {
       module: 'job.js',
       export: 'job',
     })
-    expect(module[0]).toBe('job.js:')
-    expect(module.join('\n')).toContain('key: "media-sweep"')
-    expect(module.join('\n')).toContain('return () => clearInterval(timer)')
+    expect(module).toEqual([
+      'job.js:',
+      'export function job() {',
+      '  return {',
+      '    key: "media-sweep",',
+      '    start: tenant => {',
+      '      const timer = setInterval(() => void sweepMediaOf(tenant), 60000)',
+      '      return () => clearInterval(timer)',
+      '    },',
+      '  }',
+      '}',
+    ])
   })
 })
