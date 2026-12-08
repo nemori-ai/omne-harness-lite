@@ -33,6 +33,7 @@ it('S2 the member imports only the frontend group, React, its own protocol and t
     '@omne-harness/shell-contract/cordis',
     '@omne-harness/ui-kit',
     '@omne-harness/ui-kit/layers.css',
+    '@omne-harness/utc-instant',
   ])
   const imports = code.flatMap(({ text }) =>
     [...text.matchAll(/(?:from|import)\s+'([^']+)'/g)]
@@ -49,6 +50,7 @@ it('S2 the member imports only the frontend group, React, its own protocol and t
     '@omne-harness/sdk',
     '@omne-harness/shell-contract',
     '@omne-harness/ui-kit',
+    '@omne-harness/utc-instant',
     'react',
     'react-dom',
   ])

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { parseInstant } from '@omne-harness/utc-instant'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { McpPage, type McpStatus } from '../src/index.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
@@ -378,25 +379,91 @@ it('E18 an OAuth endpoint not connected offers 连接: it opens the address in t
   const opened: string[] = []
   vi.spyOn(window, 'open').mockImplementation(url => (opened.push(String(url)), null))
   const begun: string[] = []
+  const until = parseInstant(new Date(Date.now() + 10 * 60_000).toISOString())
+  if (!until.ok) throw new Error('instant')
   const status: McpStatus = {
     ...fake.status,
     'begin-connect': body => {
       begun.push(body.name)
       return Promise.resolve({
         outcome: 'succeeded',
-        body: { url: 'https://auth.example/a', expiresAt: undefined as never },
+        body: { url: 'https://auth.example/a', expiresAt: until.value },
       })
     },
   }
   shownWith(status)
   expect(await screen.findByText('这个接入点要先经 OAuth 连上。')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '连接' }))
-  expect(await screen.findByText('在浏览器里同意之后回到这里。')).toBeTruthy()
+  expect(await screen.findByText('在浏览器里同意之后回到这里，10 分钟内有效。')).toBeTruthy()
   expect(begun).toEqual(['context7'])
   expect(opened).toEqual(['https://auth.example/a'])
   expect(screen.queryByRole('button', { name: '连接' })).toBeNull()
   vi.restoreAllMocks()
 })
+
+const signInFor = (minutes: number, reads: Parameters<typeof fakeStatus>) => {
+  const fake = fakeStatus(...reads)
+  const status: McpStatus = {
+    ...fake.status,
+    'begin-connect': () => {
+      const until = parseInstant(new Date(Date.now() + minutes * 60_000).toISOString())
+      if (!until.ok) throw new Error('instant')
+      return Promise.resolve({
+        outcome: 'succeeded',
+        body: { url: 'https://auth.example/a', expiresAt: until.value },
+      })
+    },
+  }
+  return status
+}
+
+const absent = (connect: 'available' | 'connecting') =>
+  answered(stood({ credential: 'absent', credentialState: 'absent', connect }), null)
+
+it('E32 a sign-in begun here says how long it stays open, and once it lapses unfinished says so with 连接 (C201)', async () =>
+  withFakeTimers(async () => {
+    vi.spyOn(window, 'open').mockImplementation(() => null)
+    shownWith(signInFor(10, [absent('available'), absent('connecting'), absent('available')]))
+    fireEvent.click(await screen.findByRole('button', { name: '连接' }))
+    expect(await screen.findByText('在浏览器里同意之后回到这里，10 分钟内有效。')).toBeTruthy()
+    vi.setSystemTime(Date.now() + 11 * 60_000)
+    await act(async () => vi.advanceTimersByTimeAsync(2_000))
+    expect(await screen.findByText('上次的登录过期了，没有连上：再点一次「连接」。')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '连接' })).toBeTruthy()
+    vi.restoreAllMocks()
+  }))
+
+it('E33 a sign-in that ended unfinished before its time is not said to have lapsed (C201)', async () =>
+  withFakeTimers(async () => {
+    vi.spyOn(window, 'open').mockImplementation(() => null)
+    shownWith(signInFor(10, [absent('available'), absent('connecting'), absent('available')]))
+    fireEvent.click(await screen.findByRole('button', { name: '连接' }))
+    await screen.findByText('在浏览器里同意之后回到这里，10 分钟内有效。')
+    await act(async () => vi.advanceTimersByTimeAsync(2_000))
+    expect(await screen.findByText('这个接入点要先经 OAuth 连上。')).toBeTruthy()
+    expect(screen.queryByText('上次的登录过期了，没有连上：再点一次「连接」。')).toBeNull()
+    vi.restoreAllMocks()
+  }))
+
+it('E34 a sign-in that connected and was ended after its time is not said to have lapsed (C201)', async () =>
+  withFakeTimers(async () => {
+    vi.spyOn(window, 'open').mockImplementation(() => null)
+    const connected = answered(
+      stood({ credential: 'present', credentialState: 'present', connect: 'available' }),
+      null,
+    )
+    shownWith(
+      signInFor(10, [absent('available'), absent('connecting'), connected, absent('available')]),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '连接' }))
+    await screen.findByText('在浏览器里同意之后回到这里，10 分钟内有效。')
+    await act(async () => vi.advanceTimersByTimeAsync(2_000))
+    vi.setSystemTime(Date.now() + 11 * 60_000)
+    fireEvent.click(within(section()).getByRole('button', { name: '刷新' }))
+    expect(await screen.findByText('这个接入点要先经 OAuth 连上。')).toBeTruthy()
+    expect(screen.queryByText('上次的登录过期了，没有连上：再点一次「连接」。')).toBeNull()
+    vi.restoreAllMocks()
+  }))
 
 it('E20 an OAuth endpoint not connected shows the address its consent comes back to; a server that wants an application registered first is said in Chinese, with where the identifier goes (C8)', async () => {
   const callback = 'http://127.0.0.1:7861/callback'
