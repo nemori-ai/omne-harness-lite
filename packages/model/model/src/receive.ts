@@ -109,6 +109,7 @@ function armBatchTimer(
   })
 }
 function holdBatch(batch: Batch, clock: ModelClock, delayMs: number, firstContent: boolean): void {
+  if (delayMs <= 0) return
   const arrived = batch.arrivals.at(-1) ?? null
   if (firstContent) armBatchTimer(batch, clock, arrived, FIRST_CONTENT_GATHER_MS)
   else if (batch.facts.length === 1) armBatchTimer(batch, clock, arrived, delayMs)
@@ -408,8 +409,7 @@ export function createReceiver<P>(input: {
     if (!next.done) {
       batch.facts.push(structuredClone(next.value))
       batch.bytes += Buffer.byteLength(JSON.stringify(next.value), 'utf8')
-      if (input.batchDelayMs > 0)
-        holdBatch(batch, input.clock, input.batchDelayMs, firstContent(next.value))
+      holdBatch(batch, input.clock, input.batchDelayMs, firstContent(next.value))
     }
     const terminal = next.done || next.value.kind === 'ended' || next.value.kind === 'submitted'
     if (next.done) batch.facts.push(streamLost('managed-fact-stream-eof'))
