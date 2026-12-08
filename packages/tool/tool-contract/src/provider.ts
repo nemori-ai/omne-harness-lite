@@ -128,6 +128,7 @@ export type {
   ToolEmitReceipt,
   ToolExecutionContext,
   ToolExecutionScope,
+  ToolMediaOriginal,
   ToolMediaProduct,
   ToolMediaSink,
   ToolPrimitiveFailure,

@@ -34,6 +34,7 @@ export type ToolPrimitiveFailure = Readonly<{ reason: string }> &
     | Readonly<{ kind: 'unavailable' | 'unknown'; operation: string }>
   )
 export type ToolMediaProduct = Readonly<{ ref: ContentReference; facts: MediaFacts }>
+export type ToolMediaOriginal = Readonly<{ mediaType: string; bytes: Uint8Array }>
 /** Where an author hands over a product for the model to perceive; the host names the holder. */
 export interface ToolMediaSink {
   put(
@@ -43,6 +44,10 @@ export interface ToolMediaSink {
   hold(
     input: Readonly<{ ref: ContentReference }>,
   ): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>
+  /** The original bytes of a medium this tenant keeps, for the author to write where it was asked. */
+  read(
+    input: Readonly<{ ref: ContentReference }>,
+  ): Promise<Outcome<ToolMediaOriginal, ToolPrimitiveFailure>>
 }
 declare const toolWaitContract: unique symbol
 export type ToolWaitProtocolDefinition<A, K extends 'ask' | 'resource'> = Readonly<{

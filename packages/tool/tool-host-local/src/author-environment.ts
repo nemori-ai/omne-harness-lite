@@ -155,6 +155,24 @@ function productSink<P>(input: AuthorEnvironmentInput<P>): ToolMediaSink {
       through('media.put', store => store.put({ principal, tenant, holder, mediaType, bytes })),
     hold: ({ ref }) =>
       through('media.hold', store => store.hold({ principal, tenant, holder, ref })),
+    read: async ({ ref }) => {
+      const store = input.media()
+      if (store === undefined)
+        return fail({
+          kind: 'unavailable',
+          operation: 'media.read',
+          reason: 'no provider keeps media on this host',
+        })
+      try {
+        return await store.read({ principal, tenant, ref })
+      } catch {
+        return fail({
+          kind: 'unavailable',
+          operation: 'media.read',
+          reason: 'media did not answer',
+        })
+      }
+    },
   } satisfies ToolMediaSink)
 }
 

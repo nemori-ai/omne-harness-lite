@@ -3,7 +3,12 @@ import type { ContentBlock, ContentReference } from '@omne-harness/content-block
 import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
-import type { ToolDecision, ToolMediaProduct, ToolPrimitiveFailure } from './author-context.ts'
+import type {
+  ToolDecision,
+  ToolMediaOriginal,
+  ToolMediaProduct,
+  ToolPrimitiveFailure,
+} from './author-context.ts'
 import type { ToolInspection } from './authoring.ts'
 import type { ToolPlannedFinal } from './materials.ts'
 import type { FixedToolRequest, ToolAvailability } from './definitions.ts'
@@ -61,6 +66,10 @@ export interface ToolMediaStore<P> {
   hold(
     input: Access<P> & Readonly<{ holder: ConsumerRef; ref: ContentReference }>,
   ): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>
+  /** Another tenant's reference, one being deleted and none are refused alike. */
+  read(
+    input: Access<P> & Readonly<{ ref: ContentReference }>,
+  ): Promise<Outcome<ToolMediaOriginal, ToolPrimitiveFailure>>
 }
 export interface ToolDecisionBridge<P> {
   inspectOperation(input: Mutation<P>): Reply<ExternalOperationResolution>
