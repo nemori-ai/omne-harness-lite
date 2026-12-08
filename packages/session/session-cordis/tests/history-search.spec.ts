@@ -82,7 +82,11 @@ class Cursors extends SessionSearchCursorsService {
   }
 }
 
-async function mounted(without: 'index' | null = null, writer?: IndexWriter) {
+async function mounted(
+  without: 'index' | null = null,
+  writer?: IndexWriter,
+  config: SessionSearchConfig = CONFIG,
+) {
   const ctx = new Context()
   const scopes = {
     access: await ctx.plugin({ name: 'access', apply: child => void new Access(child) }),
@@ -93,7 +97,7 @@ async function mounted(without: 'index' | null = null, writer?: IndexWriter) {
         ? null
         : await ctx.plugin({ name: 'index', apply: child => void new Index(child, writer) }),
   }
-  const search = await ctx.plugin(createSessionSearchPlugin(CONFIG))
+  const search = await ctx.plugin(createSessionSearchPlugin(config))
   const log = (ctx.sessionHistoryLog as Log).memory
   const ask = () =>
     ctx.sessionSearch.search({
@@ -157,6 +161,21 @@ describe('the history search of a process', () => {
     await expect.poll(() => index.state(TENANT_A)).toEqual({ kind: 'ready', generation: 1 })
     await search.dispose()
     expect([told.length, ended]).toEqual([1, ['ended']])
+  })
+
+  it('stops following when it goes: what is committed afterwards is not taken into the index by a timer left behind', async () => {
+    const brisk = { ...CONFIG, follow: { ...CONFIG.follow, intervalMs: 5 } }
+    const { ctx, search, log } = await mounted(null, undefined, brisk)
+    log.commit(S1, [said('a needle')], 1000)
+    const { index } = ctx.sessionHistoryIndex as Index
+    await committed(ctx)
+    await expect.poll(() => index.state(TENANT_A)).toEqual({ kind: 'ready', generation: 1 })
+    log.commit(S1, [said('followed by the timer')], 2000)
+    await expect.poll(() => index.coverOf(1, S1)).toEqual({ through: '2', at: 2000 })
+    await search.dispose()
+    log.commit(S1, [said('after it went')], 3000)
+    await new Promise(resolve => setTimeout(resolve, 60))
+    expect(index.coverOf(1, S1)).toEqual({ through: '2', at: 2000 })
   })
 
   it('is not there without the index, and goes when the index goes', async () => {

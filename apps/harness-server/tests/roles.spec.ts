@@ -223,6 +223,10 @@ describe('the rows one process of a role assembles', () => {
       commands: { stateDirectory: '/state/calls-3', workspace: '/work' },
     })
     expect(made.get('loop-extension-bare')).toEqual(shared()[2])
+    for (const config of [{}, null, { commands: {} }, { commands: { stateDirectory: 7 } }]) {
+      const bare = [{ id: 'loop-extension', plugin: 'loopExtensionRow', config }] as PluginRow[]
+      expect(rowsOfRole('worker', bare, '/state', 2)).toEqual(bare)
+    }
   })
 
   test('names the slot after local when the row names none, and leaves a journal it was not given alone', () => {

@@ -258,9 +258,10 @@ type Origin = Readonly<{ place: string; assetRef: string; version: string }>
 
 function originOf(text: string | undefined): Origin | undefined {
   try {
-    const value: unknown = JSON.parse(text ?? 'null')
-    if (typeof value !== 'object' || value === null) return undefined
-    const { place, assetRef, version } = value as Record<string, unknown>
+    const { place, assetRef, version } = Object(JSON.parse(text ?? 'null')) as Record<
+      string,
+      unknown
+    >
     return typeof place === 'string' && typeof assetRef === 'string' && typeof version === 'string'
       ? { place, assetRef, version }
       : undefined
@@ -289,7 +290,7 @@ async function putBack(root: string, entry: string, place: string): Promise<void
   try {
     await rename(join(entry, SET_ASIDE), final)
   } catch (error) {
-    if (errorCode(error) !== 'ENOENT' && !(await isDirectory(final))) throw error
+    if (!(await isDirectory(final))) throw error
   }
 }
 
@@ -533,15 +534,18 @@ function packageRecovery(
   /** Judges a directory that is out of sight, and says whether it was removed; one that cannot be judged goes back. */
   async function judge(base: string, entry: string): Promise<boolean> {
     const origin = originOf(await textOf(join(entry, ORIGIN)))
-    let keep = origin !== undefined && (await isDirectory(join(entry, SET_ASIDE)))
-    const judged = keep
+    if (origin === undefined || !(await isDirectory(join(entry, SET_ASIDE)))) {
+      await rm(entry, { recursive: true, force: true })
+      return false
+    }
+    let keep = true
     try {
-      if (origin !== undefined && judged) keep = await wanted(base, origin)
+      keep = await wanted(base, origin)
     } finally {
-      if (origin !== undefined && keep) await putBack(base, entry, origin.place)
+      if (keep) await putBack(base, entry, origin.place)
       await rm(entry, { recursive: true, force: true })
     }
-    return judged && !keep
+    return !keep
   }
 
   async function removeOrphan(base: string, origin: Origin): Promise<boolean> {

@@ -158,6 +158,21 @@ describe('what a process that died left in the root', () => {
     expect(await readAll(w.owner.packages)).toEqual({ ok: FIRST })
   })
 
+  it('keeps what a publish recorded after the scan read the pins: the record is read after them, and the directory that publish swapped in stays', async () => {
+    const w = await world()
+    const died = w.peer(dies('swapped')).packages
+    await publish(died, 'publish-died')
+    expect(await died.recover('own')).toEqual({ ...NOTHING, discarded: 1 })
+    const done: unknown[] = []
+    const scanner = w.peer(async step => {
+      if (step === 'pins-read') done.push(await publish(w.owner.packages, 'publish-2'))
+    }).packages
+    expect(await scanner.recover()).toEqual(NOTHING)
+    expect(done).toEqual([PUBLISHED])
+    expect(outOfSight(w.packageRoot)).toEqual([])
+    expect(await readAll(w.owner.packages)).toEqual({ ok: FIRST })
+  })
+
   it('a directory left out of sight that nobody recorded or pins is removed by the next scan', async () => {
     const w = await world(dies('swapped'))
     await publish(w.owner.packages, 'publish-died')

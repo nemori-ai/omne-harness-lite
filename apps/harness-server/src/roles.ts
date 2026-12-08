@@ -36,8 +36,9 @@ function seamed(row: PluginRow, seams: Seams): PluginRow {
     const directoryService = { socket: seams.storageSocket }
     return { ...row, config: { ...given, directoryService, ...ownSlot(given, slot) } }
   }
-  const own = slot !== undefined && slot > 0 ? OWN_PLACES[String(row.id)] : undefined
-  if (own !== undefined) return { ...row, config: own(row.config, slot ?? 0) }
+  const later = slot ?? 0
+  const own = later > 0 ? OWN_PLACES[String(row.id)] : undefined
+  if (own !== undefined) return { ...row, config: own(row.config, later) }
   if (row.plugin !== 'serverEntryRow') return row
   const owner = slot === undefined ? {} : { unitOwner: seams.holder }
   return { ...row, config: { ...given, listenPath: seams.workerSocket, ...owner } }

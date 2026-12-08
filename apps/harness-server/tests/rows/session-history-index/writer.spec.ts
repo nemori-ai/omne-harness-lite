@@ -2,7 +2,7 @@ import { Context } from '@deepseek-ai/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { readTenantText } from '@omne-harness/public-contract'
 import { describe, expect, it } from 'vitest'
-import { tenantWriter } from '../../../src/rows/session-history-index/index.ts'
+import { indexingOnDisk, tenantWriter } from '../../../src/rows/session-history-index/index.ts'
 import type { TenantJob } from '../../../src/rows/work-unit/tenant-jobs.ts'
 import { TenantUnitsService } from '../../../src/rows/work-unit/units.ts'
 
@@ -33,6 +33,15 @@ async function withUnits(ctx: Context) {
   return { jobs, scope, withdrawn: () => withdrawn }
 }
 
+describe('the index the row gives', () => {
+  it('carries who writes it when it is told, and says nothing of a writer when it is not', () => {
+    const index = {} as Parameters<typeof indexingOnDisk>[0]
+    const writer = tenantWriter(new Context())
+    expect(indexingOnDisk(index, async () => undefined, writer).writer).toBe(writer)
+    expect('writer' in indexingOnDisk(index, async () => undefined)).toBe(false)
+  })
+})
+
 describe('who follows the logs of a tenant into the history index', () => {
   it('this process, where nothing tells whose the work of a tenant is', async () => {
     const writer = tenantWriter(new Context())
@@ -57,6 +66,6 @@ describe('who follows the logs of a tenant into the history index', () => {
     units.jobs[0]?.start(B)
     expect(gained).toEqual([A])
     await units.scope.dispose()
-    expect([units.withdrawn(), await writer.here(B)]).toEqual([1, true])
+    expect([units.withdrawn(), await writer.here(A), await writer.here(B)]).toEqual([1, true, true])
   })
 })
