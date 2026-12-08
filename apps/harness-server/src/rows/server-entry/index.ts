@@ -10,20 +10,14 @@ import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity
 import { createCallerTokens } from '@omne-harness/identity-access'
 import { createServerEntry } from '@omne-harness/server-entry'
 import type { RegistryForPipeline } from '@omne-harness/server-entry'
-import type { ProtocolContract } from '@omne-harness/public-contract'
 import { AccessCallsProvider, ProtocolCallsProvider } from '@omne-harness/server-entry/cordis'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
 import { OUTBOUND_GATE_KEY, outboundGateOf } from '../../outbound-gate.ts'
 import { announceToParent, answerParent, UNIT_TOPIC } from '../../parent-channel.ts'
-import {
-  addressOf,
-  routesOf,
-  unitNamed,
-  unitOf,
-  type RouteDeclaration,
-} from '../../route-request.ts'
 import { defineRow, type RowHandle } from '../../row.ts'
 import { serverEntryConfig } from './config.ts'
+import { NOTHING, reportRoutes, type Declarations } from './daemon-routes.ts'
+import { adoptWhenAsked, holdForRequest } from './unit-requests.ts'
 import { accessIdentityOfCall } from './identity.ts'
 import { entryAccess } from './access.ts'
 import { unitGateOf } from '../../unit-gate.ts'
@@ -51,17 +45,11 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
     access: {
       ...entryAccess(ctx, ctx.telemetry, identity, callerTokens),
       beforeOutbound: () => pass(),
-      unitHold: async input => {
-        // The storage this process holds units through is the worker's, assembled after this row: ask it now.
-        const gate = unitGateOf(ctx)
-        if (gate === undefined) return { kind: 'held' }
-        const address = addressOf(input.path)
-        const declaration = address === undefined ? undefined : declarations.at(address)
-        if (declaration === undefined) return { kind: 'held' }
-        const unit = unitOf(declaration, input.headers, input.body)
-        const answer = unit === undefined ? { kind: 'held' as const } : await gate.hold(unit)
-        return answer
-      },
+      // The storage this process holds units through is the worker's, assembled after this row: ask it then.
+      unitHold: holdForRequest(
+        () => unitGateOf(ctx),
+        () => declarations,
+      ),
     },
   })
   new AccessCallsProvider(ctx, input => entry.call(input))
@@ -73,11 +61,10 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
   )
   ctx.effect(() => () => entry.stop(), 'server-entry.listener')
   if (process.send !== undefined) {
-    const adopting = answerParent(UNIT_TOPIC, async (asking, tell) => {
-      const unit = unitNamed(Reflect.get(Object(asking), 'adopt'))
-      const answer = unit === undefined ? undefined : await unitGateOf(ctx)?.hold(unit)
-      if (answer?.kind === 'elsewhere') tell({ kind: 'unit', owner: answer.owner })
-    })
+    const adopting = answerParent(
+      UNIT_TOPIC,
+      adoptWhenAsked(() => unitGateOf(ctx)),
+    )
     ctx.effect(() => () => void adopting.close(), 'server-entry.unit-adoption')
   }
   return {
@@ -91,10 +78,6 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
   }
 }
 
-type Declarations = Readonly<{ at(address: string): RouteDeclaration | undefined }>
-
-const NOTHING: Declarations = { at: () => undefined }
-
 /** In a worker of a daemon: says which mounted operations are routed by a session, for the front door. */
 function tellDaemonRoutes(
   ctx: Context,
@@ -105,34 +88,11 @@ function tellDaemonRoutes(
   const registry = ctx.get(accessRegistryKey, false) as
     | (AccessRegistryService & { subscribe?: RegistryForPipeline['subscribe'] })
     | undefined
-  if (registry?.subscribe === undefined) return NOTHING
-  const mounted = new Map<string, ProtocolContract>()
-  const tell = (): void => {
-    announceToParent({
-      announce: 'routes',
-      routes: [...mounted.values()].flatMap(contract => routesOf(contract)),
-      maxBytes: Math.max(...caps),
-      ...(owner === undefined ? {} : { owner }),
-    })
-  }
-  const subscription = registry.subscribe(change => {
-    if (change.change !== 'mounted' && change.change !== 'unmounted') return
-    const key = `${change.protocol.name}/v${String(change.protocol.major)}`
-    if (change.change === 'mounted') mounted.set(key, change.protocol.contract)
-    else mounted.delete(key)
-    tell()
-  })
-  for (const protocol of subscription.protocols)
-    mounted.set(`${protocol.name}/v${String(protocol.major)}`, protocol.contract)
-  tell()
-  ctx.effect(() => () => subscription.unsubscribe(), 'server-entry.route-report')
-  return {
-    at(address) {
-      for (const contract of mounted.values())
-        for (const route of routesOf(contract)) if (route.address === address) return route
-      return undefined
-    },
-  }
+  const subscribe = registry?.subscribe?.bind(registry)
+  if (subscribe === undefined) return NOTHING
+  const told = reportRoutes(subscribe, announceToParent, { caps, owner })
+  ctx.effect(() => () => told.close(), 'server-entry.route-report')
+  return told
 }
 
 const INJECT = [
