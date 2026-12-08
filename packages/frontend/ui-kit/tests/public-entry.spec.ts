@@ -77,6 +77,7 @@ const REST = [
   'formatNumber',
   'formatPercent',
   'LineChart',
+  'LineMap',
   'ShareBar',
   'ShareRing',
   'Sparkline',

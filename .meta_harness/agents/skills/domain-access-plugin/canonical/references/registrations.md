@@ -8,7 +8,7 @@
 
 | 文件 | 加什么 | 不加会怎样 |
 | --- | --- | --- |
-| `docs/architecture/constraints.json` | 两个成员各一个条目：`id`、`paths`、`layer`、`domains`、`status`、`source`（指到包组的 `SPEC.md`）。照同类的现有条目写 | `lint:rules` 报成员没登记 |
+| `docs/architecture/constraints.json` | 两个成员在 `roles` 里各一个条目：`id`、`paths`、`layer`、`domains`、`status`、`source`（指到包组的 `SPEC.md`）。照同类的现有条目写。`directions` 里的方向规则把成员一个个列在 `from`、`to` 里：同组的现有成员出现在哪几条（`grep -n <同组成员的 id> docs/architecture/constraints.json`），新成员也列进那几条 | 没有条目，`lint:rules` 报成员没登记；方向规则漏列，不会变红，那几条只是管不到它 |
 | `docs/engineering/delivery-lines.json` | 协议契约进一条线的 `contracts` | 协议契约不算契约成员，没有 API 快照，破坏性改动不被拦 |
 | `<协议成员>/api/<名>.api.md` | `pnpm exec omne-contract-api --write` 生成，只该多出这一份 | `contract-check` 变红 |
 | `pnpm-lock.yaml` | 从分支现有的锁文件出发 `pnpm install --lockfile-only`，改完核相对起点没有删除 | 安装与准入失败 |
@@ -34,6 +34,18 @@
 最后两行的用例多在慢层，成员的快层与 `check:aa-rows` 都查不出它们。改完点名跑一遍，不等准入来报。
 
 两个人同时各加一行时，上面这些文件都会在同一处冲突。合并时两边都留，行数按加起来的写。
+
+## 桌面应用的登记
+
+新建了 `<名>-ui` 界面模块，要让桌面应用装上它时改这几处：
+
+| 文件 | 加什么 | 不加会怎样 |
+| --- | --- | --- |
+| `docs/architecture/constraints.json` | 界面模块在 `roles` 里一个条目，照上面成员的登记 | `lint:rules` 报成员没登记 |
+| `apps/desktop/package.json` | 依赖里加界面模块，界面模块新用到的协议契约也加 | 设计门按依赖里以 `-ui` 结尾的名字决定扫哪些成员（`tests/design-gates/scope.ts`），没加就不扫它 |
+| `apps/desktop/src/shared/protocols.ts` | `domainProtocols` 加它用到的协议契约 | 客户端拿不到这份契约，协议客户端长不出来，界面模块不加载 |
+| `apps/desktop/src/page/assembly.tsx` | 导入界面模块与它的样式，在模块名单里造它；要用别的模块提供的服务时，把那一方的键交给它的选项 | 界面模块不在应用里 |
+| `apps/desktop/tests/boundaries.spec.ts` | 「装配文件列出的界面模块」那份名单加它 | 边界用例变红 |
 
 ## 协议要新的授权行时
 

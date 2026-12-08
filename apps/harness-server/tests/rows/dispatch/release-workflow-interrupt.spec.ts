@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Dispatch } from '@omne-harness/dispatch-contract'
+import { writeJsonText } from '@omne-harness/json-text'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-calls.ts'
 import {
@@ -14,6 +15,7 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { savedTenant } from '../../r9/support.ts'
+import { tenantOf } from '../../support/protocol-clients.ts'
 import { registryAs, settledWhen } from './release-support.ts'
 
 const inWorkspace = (tree: ReleaseTree, file: string) =>
@@ -221,6 +223,20 @@ describe('a workflow stopped on the release tree (C307, C308, C306)', () => {
           },
           open => open.length === 0,
         )
+        const asked = (await historyOf(tree, d.session)).find(
+          entry =>
+            entry.kind === 'run.call-recorded' &&
+            (entry.payload['record'] as { node: string }).node === 'ask',
+        )
+        if (asked === undefined) throw new Error('the agent node left no record')
+        const read = await tree.clients.session['read-call-record']({
+          tenant: tenantOf(savedTenant(tree.home)),
+          session: d.session,
+          entry: asked.entryId,
+        })
+        if (read.outcome !== 'succeeded') throw new Error(`read-call-record ${read.outcome}`)
+        expect(writeJsonText(read.body.request)).toContain(CHILD_WORK)
+        expect(JSON.parse(writeJsonText(read.body.answer))).toEqual({ kind: 'withdrawn' })
         const runs = (await historyOf(tree, d.session)).filter(
           entry => entry.kind === 'run.started',
         )

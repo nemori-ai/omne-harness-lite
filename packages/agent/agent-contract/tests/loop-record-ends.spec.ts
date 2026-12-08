@@ -78,8 +78,8 @@ describe('the end a loop asks for, as the record holds it', () => {
   it('reads back the standing an execution ended with, and refuses one that is not counts by node', () => {
     const standing = {
       exits: [
-        { node: 'take', exit: 'taken', times: 3 },
-        { node: 'fan/work', exit: 'failed', times: 0 },
+        { node: 'take', exit: 'taken', to: 'model', times: 3 },
+        { node: 'fan/work', exit: 'failed', to: 'bad', times: 0 },
       ],
       shares: [{ node: 'fan', returned: 2, raised: 1, withdrawn: 0 }],
       stopped: [{ node: 'fan/work', times: 2 }],
@@ -90,11 +90,16 @@ describe('the end a loop asks for, as the record holds it', () => {
     expect(refused({ ...standing, more: [] })).toEqual({
       failure: 'the standing has the field "more"',
     })
-    expect(refused({ ...standing, exits: [{ node: 'take', exit: 'taken', times: -1 }] })).toEqual({
+    expect(
+      refused({ ...standing, exits: [{ node: 'take', exit: 'taken', to: 'model', times: -1 }] }),
+    ).toEqual({
       failure: 'the times of an exit count is not a whole number from 0',
     })
     expect(
-      refused({ ...standing, exits: [{ node: 'take', exit: 'taken', times: 1, call: 2 }] }),
+      refused({
+        ...standing,
+        exits: [{ node: 'take', exit: 'taken', to: 'model', times: 1, call: 2 }],
+      }),
     ).toEqual({
       failure: 'an exit count has the field "call"',
     })
@@ -124,10 +129,22 @@ describe('the end a loop asks for, as the record holds it', () => {
     expect(refused({ ...standing, shares: {} })).toEqual({
       failure: 'the share counts is not a list',
     })
-    expect(refused({ ...standing, exits: [{ node: '', exit: 'taken', times: 1 }] })).toEqual({
+    expect(
+      refused({ ...standing, exits: [{ node: '', exit: 'taken', to: 'model', times: 1 }] }),
+    ).toEqual({
       failure: 'the node of an exit count is not text',
     })
-    expect(refused({ ...standing, exits: [{ node: 'take', exit: 7, times: 1 }] })).toEqual({
+    expect(refused({ ...standing, exits: [{ node: 'take', exit: 'taken', times: 1 }] })).toEqual({
+      failure: 'the node an exit count led to is not text',
+    })
+    expect(
+      refused({ ...standing, exits: [{ node: 'take', exit: 'taken', to: '', times: 1 }] }),
+    ).toEqual({
+      failure: 'the node an exit count led to is not text',
+    })
+    expect(
+      refused({ ...standing, exits: [{ node: 'take', exit: 7, to: 'model', times: 1 }] }),
+    ).toEqual({
       failure: 'the exit of an exit count is not text',
     })
     const share = { node: 'fan', returned: 0, raised: 0, withdrawn: 0 }

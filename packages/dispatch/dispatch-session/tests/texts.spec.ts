@@ -10,6 +10,7 @@ import {
   sessionOfDispatch,
 } from '../src/index.ts'
 import { reminderInput } from '../src/inputs.ts'
+import { sessionId } from '../src/support.ts'
 import { cancelOperationOf } from '../src/sources.ts'
 import { LEGAL_TENANT, OTHER_TENANT, PARENT, PEER, TENANT, dispatchOf } from './world.ts'
 
@@ -98,6 +99,14 @@ describe('the report and the message put into a session', () => {
       source: DISPATCH_SOURCES.report,
     })
     expect(reminderInput('instruction', input, 'x').source).toBe('dispatch.instruction')
+  })
+
+  it('names the session it comes from, when one sent it, and no session otherwise', () => {
+    const input = 'inp_2' as InputId
+    expect(reminderInput('report', input, 'done', { sender: sessionId(PEER) })).toMatchObject({
+      sender: sessionId(PEER),
+    })
+    expect('sender' in reminderInput('report', input, 'done')).toBe(false)
   })
 })
 

@@ -31,6 +31,7 @@ import type {
   DrbTargets,
   ResourceSelections,
   WorkspaceTargets,
+  KeptValues,
   LoopSelections,
   LoopTargets,
   RunFailureCauses,
@@ -63,6 +64,7 @@ export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
   loopTargets?: (ctx: Context) => LoopTargets | undefined
   /** The loop a session has selected; the release reads it from the work. */
   loopSelections?: (ctx: Context) => LoopSelections | undefined
+  keptValues?: (ctx: Context) => KeptValues | undefined
   permissionModes?: (ctx: Context) => SessionPermissionModes | undefined
   prepareCreation?: (input: SessionCreateInput) => SessionCreateInput
 }>
@@ -152,6 +154,7 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
               resourceSelections: () => input.resourceSelections?.(ctx),
               loopTargets: () => input.loopTargets?.(ctx),
               loopSelections: () => input.loopSelections?.(ctx),
+              keptValues: () => input.keptValues?.(ctx),
               permissionModes: () => input.permissionModes?.(ctx),
               principals,
               facts: input.facts,

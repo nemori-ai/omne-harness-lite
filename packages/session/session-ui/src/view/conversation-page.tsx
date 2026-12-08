@@ -23,6 +23,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { SessionBlockSubject } from '../points.ts'
+import { useArchived } from './archived.ts'
 import { OpenPreview } from './open-preview.tsx'
 import { PreviewBoundary, PreviewContext, type WebPreviewProps } from './preview.tsx'
 import type { ArchivedStanding } from '../model/archive.ts'
@@ -60,12 +61,7 @@ import {
   type ToolCallPart,
 } from './block-slot.ts'
 import { Composer } from './composer.tsx'
-import {
-  HeadingFoldContext,
-  HeadingEntriesContext,
-  HeadingRevisionContext,
-  useHeadingFold,
-} from './heading-fold.tsx'
+import { HeadingFoldContext, HeadingRevisionContext, useHeadingFold } from './heading-fold.tsx'
 import { SessionMore } from './session-more.tsx'
 import { NativeCall, useCallFace } from './call-places.tsx'
 import { CallFolds, CallFoldsContext } from './call-transcript.tsx'
@@ -77,6 +73,7 @@ import { useReadsPoint } from './read-block.tsx'
 import { useFollowBottom, useOlderAbove } from './scroll.ts'
 import { FigureControl, SideFrameContext, useSideFrame } from './side-frame.tsx'
 import { TranscriptRow, usePublication } from './transcript-arrivals.tsx'
+import { OpenHistoryContext, useOpenHistory } from './open-history.ts'
 import { useSession } from './use-session.ts'
 import { WaitingNotice, waitingAnchor } from './waiting-notice.tsx'
 import { useShownEntry } from './shown-entry.ts'
@@ -114,10 +111,10 @@ export type ConversationPageProps = Readonly<{
     inLine: (position: string) => boolean,
   ) => ReactNode
   queue?: (session: string, revision: string | null) => ReactNode
-  /** While calls wait for a person, the composer says that what is sent now waits in line. */
   waitingCalls?: WaitingCalls
   archived?: ArchivedStanding
   webPreview?: (props: WebPreviewProps) => ReactNode
+  main?: Parts['main']
 }>
 
 export function ConversationPage({
@@ -143,6 +140,7 @@ export function ConversationPage({
   waitingCalls,
   archived,
   webPreview,
+  main = (_state, _driver, conversation) => conversation,
 }: ConversationPageProps) {
   const handle = useSession(workspaces, scope)
   // Without a session there is no header and no seat: the figure stays at home (OD-42).
@@ -164,6 +162,7 @@ export function ConversationPage({
           scope={scope}
           dock={dock}
           side={side}
+          main={main}
           status={status}
           failure={failure}
           call={call}
@@ -217,6 +216,7 @@ type Parts = Readonly<{
   waitingCalls: WaitingCalls | undefined
   archived: ArchivedStanding | undefined
   webPreview: ((props: WebPreviewProps) => ReactNode) | undefined
+  main: (state: Open, driver: SessionDriver, conversation: ReactNode) => ReactNode
 }>
 
 const NO_ENTRIES: readonly HistoryEntry[] = []
@@ -244,6 +244,7 @@ function Page({
   const drawer = useContext(PartDrawContext)
   const outOfTouch = useBackInTouch(driver)
   const point = useReadsPoint(state)
+  const history = useOpenHistory(state)
   if (state.kind === 'none')
     return (
       <div className="omne-session-page" data-empty="" ref={setPage}>
@@ -261,11 +262,7 @@ function Page({
         {known === null ? null : <OpenPreview />}
         <HeadingFoldContext.Provider value={fold.bar}>
           <HeadingRevisionContext.Provider value={state.kind === 'open' ? state.revision : null}>
-            <HeadingEntriesContext.Provider
-              value={state.kind === 'open' ? state.content.entries : NO_ENTRIES}
-            >
-              {open === null ? null : heading(open)}
-            </HeadingEntriesContext.Provider>
+            {open === null ? null : heading(open)}
           </HeadingRevisionContext.Provider>
         </HeadingFoldContext.Provider>
         {known === null ? null : (
@@ -305,17 +302,19 @@ function Page({
         {...(parts.webPreview === undefined ? {} : { webPreview: parts.webPreview })}
       >
         {preview => (
-          <div className="omne-session-page" ref={setPage}>
-            <Backdrop empty={false} />
-            {drawer === null ? header() : sessionHeader.draw(drawer, header, { title })}
-            <div className="omne-session-body">
-              <div className="omne-session-main">
-                <Body state={state} made={made} driver={driver} {...parts} />
-                {outOfTouch ? null : <ConnectionLine state={state} />}
+          <OpenHistoryContext.Provider value={history}>
+            <div className="omne-session-page" ref={setPage}>
+              <Backdrop empty={false} />
+              {drawer === null ? header() : sessionHeader.draw(drawer, header, { title })}
+              <div className="omne-session-body">
+                <div className="omne-session-main">
+                  <Body state={state} made={made} driver={driver} {...parts} />
+                  {outOfTouch ? null : <ConnectionLine state={state} />}
+                </div>
+                {state.kind === 'open' ? side(state.session, preview) : null}
               </div>
-              {state.kind === 'open' ? side(state.session, preview) : null}
             </div>
-          </div>
+          </OpenHistoryContext.Provider>
         )}
       </PreviewBoundary>
     </SideFrameContext.Provider>
@@ -422,14 +421,16 @@ function Body({
         </>
       )
     case 'open':
-      return (
+      return parts.main(
+        state,
+        driver,
         <OpenSession
           key={state.session}
           state={state}
           claim={made === state.session}
           driver={driver}
           {...parts}
-        />
+        />,
       )
   }
 }
@@ -575,30 +576,6 @@ function useOpenCall(entries: Open['content']['entries']) {
       ? { said: [], handed: 0 }
       : { said: lastSaid(entries, open), handed: handedBy(entries, open) }
   }, [entries])
-}
-
-function useArchived(
-  standing: ArchivedStanding | undefined,
-  tenant: string | undefined,
-  session: string,
-  driver: SessionDriver,
-): boolean {
-  const list = useSyncExternalStore(driver.subscribe, () => driver.getState().list)
-  useEffect(() => {
-    if (standing === undefined || tenant === undefined || list.kind !== 'read') return
-    const listed = list.page.sessions.some(item => item.session === session)
-    if (listed === standing.read(tenant, session)) standing.recheck(tenant, list.page)
-  }, [standing, tenant, session, list])
-  const subscribe = useCallback(
-    (listener: () => void) =>
-      standing === undefined || tenant === undefined
-        ? NOTHING_TO_STOP
-        : standing.subscribe(tenant, listener),
-    [standing, tenant],
-  )
-  return useSyncExternalStore(subscribe, () =>
-    standing === undefined || tenant === undefined ? false : standing.read(tenant, session),
-  )
 }
 
 function ArchivedLine({ restore }: { readonly restore: () => Promise<string | null> }) {

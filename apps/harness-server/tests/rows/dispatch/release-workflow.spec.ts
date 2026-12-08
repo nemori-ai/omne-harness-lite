@@ -115,7 +115,7 @@ describe('a workflow on the release tree (C305, C306, C307)', () => {
         const target = { tenant: tenantOf(savedTenant(tree.home)), session: first.session }
         expect(await tree.clients.session['read-loop-selection'](target)).toMatchObject({
           outcome: 'succeeded',
-          body: { loop: expect.stringMatching(/^sha256:/u) },
+          body: { loop: expect.stringMatching(/^sha256:/u), selected: 'graph' },
         })
         expect(await sessions()).toHaveLength(before + 1)
 

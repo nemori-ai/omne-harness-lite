@@ -1025,6 +1025,25 @@ describe('agentAccessCheck', () => {
     expect(w.reached()).toBe(before)
   })
 
+  it('lets a login connect to an instance of its tenant and observe it, which is how a client reads where an execution stands; nobody else, and no login of another tenant', async () => {
+    const w = world()
+    const target = { kind: 'instance' as const, instance }
+    for (const operation of ['connect', 'observe'] as const) {
+      const answer = await w.agent.check(agentRequest(w.login(), operation, target))
+      expect([operation, answer.kind]).toEqual([operation, 'allowed'])
+      expect(w.seen.admissions.at(-1)).toMatchObject({
+        operation: { owner: 'agent', name: operation },
+        target: { owner: 'agent', kind: 'instance' },
+        requires: [],
+        permit: null,
+      })
+      for (const other of [w.login(B), w.work(), w.system(AGENT_HOST_COMPONENT)])
+        expect(await w.agent.check(agentRequest(other, operation, target))).toEqual({
+          kind: 'denied',
+        })
+    }
+  })
+
   it('denies the operations with an unwritten caller, for the work principal', async () => {
     const w = world()
     const target = { kind: 'execution' as const, execution }

@@ -37,6 +37,37 @@ const print = line => process.stdout.write(`${line}\n`)
 const ACCOUNT = { loginIdentifier: 'walker', credential: 'walk-pw-MARKER-5d2e' }
 const SECRET_SENTINEL = 'walk-secret-SENTINEL-8c41'
 const REPLY = ['hello from the page walk', 'a second answer that is held', 'the third answer']
+/** A workflow whose one stop sends an agent out; the carrier of it has the graph for its main area (C408). */
+const WORKFLOW = JSON.stringify({
+  command: 'run',
+  intent: '读 README 的工作流',
+  params: {
+    graph: {
+      start: 'take',
+      vars: {},
+      nodes: {
+        take: { kind: 'take', exits: { taken: { to: 'read' } } },
+        read: {
+          kind: 'agent',
+          agent: "'coding'",
+          instruction: '"读一遍 README。"',
+          exits: {
+            report: { to: 'end' },
+            failed: { to: 'end' },
+            withdrawn: { to: 'end' },
+            blocked: { to: 'end' },
+          },
+        },
+        end: {
+          kind: 'finish',
+          reply: "'读完了'",
+          exits: { vetoed: { to: 'end', back: 'budget' } },
+        },
+      },
+    },
+    input: '读 README',
+  },
+})
 
 const sse = events => events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')
 const piece = (body, content) => ({
@@ -151,6 +182,22 @@ function answer({ index, body }) {
   if (calls.length > 0) {
     const events = [
       { ...piece(body, undefined), choices: [{ delta: { tool_calls: calls } }] },
+      { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
+    ]
+    return { ...reply, body: `${sse(events)}data: [DONE]\n\n` }
+  }
+  if (phase === 'workflow') {
+    if (body.includes('Dispatching session: '))
+      return { ...reply, body: final(body, 'README 读完了。') }
+    if (body.includes('"role":"tool"')) return { ...reply, body: final(body, 'workflow started') }
+    const call = {
+      index: 0,
+      id: 'call_workflow_walk',
+      type: 'function',
+      function: { name: 'DynamicWorkflow', arguments: WORKFLOW },
+    }
+    const events = [
+      { ...piece(body, undefined), choices: [{ delta: { tool_calls: [call] } }] },
       { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
     ]
     return { ...reply, body: `${sse(events)}data: [DONE]\n\n` }
@@ -323,7 +370,7 @@ const HELPERS = `
   const openDetails = async page => {
     const toggle = [...page.querySelectorAll('button')].find(button => button.textContent.trim() === '这一份的详情')
     if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click()
-    await wait('the details', () => page.innerText.includes('现在能不能用'))
+    await wait('the details', () => page.innerText.includes('版本'))
   }
   const fromMenu = async (page, label) => {
     // A menu that is still closing takes no clicks: open the next one only once the last is gone.
@@ -415,8 +462,8 @@ async function walk(browser, origin, proofs, elsewhere) {
   await step(
     '侧栏：页面导航、会话列表与账号块',
     `
-    const short = await wait('the account block', () => document.querySelector('.identity-account-short')?.textContent.trim())
-    return { nav: nav(), sidebar: sidebar(), tenant: short }`,
+    const account = await wait('the account block', () => document.querySelector('.identity-account-name')?.textContent.trim())
+    return { nav: nav(), sidebar: sidebar(), account }`,
   )
   await step(
     '浏览器里拿起形拖向视口之外再松手：形出不了页面，写回座位，没有开租约的请求',
@@ -524,6 +571,35 @@ async function walk(browser, origin, proofs, elsewhere) {
     await wait('the third reply', () => transcript().includes(${JSON.stringify(REPLY[2])}))
     return transcript().slice(-120)`,
   )
+  phase = 'workflow'
+  await step(
+    '承载工作流的会话：点进去这一页是那张图，没有输入框；做完之后点一站，看交给它的与它交回的',
+    `
+    fill(document.querySelector('textarea[aria-label="输入消息"]'), 'run a workflow')
+    await pressNamed('button[type=submit]', '发送')
+    await wait('the workflow started', () => transcript().includes('workflow started'))
+    const open = 'section[data-page=conversation]:not([hidden])'
+    const control = await wait('the side control', () =>
+      [...document.querySelectorAll(open + ' header button[aria-controls]')].find(button => button.textContent.trim() === 'Agent'))
+    if (control.getAttribute('aria-expanded') !== 'true') control.click()
+    const side = await wait('the side area', () => document.querySelector(open + ' .omne-session-side'))
+    const tab = [...side.querySelectorAll('[data-segment]')].find(item => item.textContent.trim() === '环')
+    if (tab !== undefined && tab.getAttribute('aria-pressed') !== 'true') tab.click()
+    const enter = await wait('the carrier listed under the loop', () =>
+      side.querySelector('.omne-session-child [aria-label="进入这个会话"]'))
+    enter.click()
+    const carrier = await wait('the graph as the main area', () => document.querySelector(open + ' .omne-session-carrier'))
+    if (document.querySelector(open + ' textarea[aria-label="输入消息"]')) throw new Error('the carrier draws a composer')
+    await wait('the workflow done', () => carrier.querySelector('.agent-loop-now')?.textContent.includes('做完了'))
+    const read = [...carrier.querySelectorAll('.omne-linemap [role=option]')].find(row => row.textContent.includes('read'))
+    read.click()
+    const panel = await wait('what the stop was given and gave back', () => {
+      const found = carrier.querySelector('.omne-session-carrier-stop')
+      return found?.textContent.includes('读一遍 README。') ? found : undefined
+    })
+    return panel.textContent.slice(0, 160)`,
+  )
+  phase = 'walk'
   await step(
     '切到资产',
     `
@@ -551,8 +627,9 @@ async function walk(browser, origin, proofs, elsewhere) {
     const page = await inAssetPages('a listed asset', page => page)
     const where = page.querySelector('.list-reading-toolbar-name').textContent
     await openDetails(page)
+    // A usable one says nothing of it: only a standing that is not the normal one has its row.
     const standing = [...page.querySelectorAll('.fact-list-row')]
-      .find(row => row.querySelector('dt').textContent === '现在能不能用').querySelector('dd').textContent
+      .find(row => row.querySelector('dt').textContent === '现在能不能用')?.querySelector('dd').textContent ?? '能用'
     await backToList()
     return { asset: where, standing }`,
   )

@@ -25,7 +25,7 @@ function askedWith(target: unknown) {
   return folded.ok
 }
 
-describe('the answers a person reads, in a write of the record (C311)', () => {
+describe('the calls a person reads, in a write of the record, with the answer fed to each (C311)', () => {
   const fed: LoopRecordEntry = { kind: 'fed', call: 2, answer: { kind: 'inline', value: 'x' } }
 
   it.each([
@@ -38,7 +38,7 @@ describe('the answers a person reads, in a write of the record (C311)', () => {
     ['a live call', { kind: 'model', action, named: 'live' }, false],
   ])('%s: recorded %s', (_name, target, recorded) => {
     expect(recordedForPeople(askedWith(target), [fed])).toEqual(
-      recorded ? [{ call: 2, request: REQUEST, answer: fed.answer }] : [],
+      recorded ? [{ call: 2, request: REQUEST, fed }] : [],
     )
   })
 
@@ -53,8 +53,6 @@ describe('the answers a person reads, in a write of the record (C311)', () => {
   it('records a call a cancel withdraws when the write writes why: withdrawn, with what it was asked (C307)', () => {
     const view = askedWith({ kind: 'tool', tool: 'Files', action })
     const cause = { kind: 'stopping', call: 2, action } as LoopRecordEntry
-    expect(recordedForPeople(view, [cause])).toEqual([
-      { call: 2, request: REQUEST, answer: { kind: 'withdrawn' } },
-    ])
+    expect(recordedForPeople(view, [cause])).toEqual([{ call: 2, request: REQUEST, fed: null }])
   })
 })

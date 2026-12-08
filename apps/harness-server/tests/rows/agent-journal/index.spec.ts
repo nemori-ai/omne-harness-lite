@@ -69,6 +69,7 @@ describe('the agent-journal row: declaration', () => {
           'sessionAdoptedRequests',
           'sessionExecutionLog',
           'sessionExecutionStatus',
+          'sessionKeptValues',
           'sessionModelHistoryReadiness',
         ],
         injects: [

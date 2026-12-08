@@ -68,6 +68,8 @@ import { adoptedRequestsOf } from './adopted-requests.ts'
 import { EXEC_FAMILY } from '../journal/items.ts'
 import { readOpenItems } from './item-read.ts'
 import { readerOf, readOpenExecutions } from './journal-read.ts'
+import { readKeptValue } from './kept-blobs.ts'
+import { SessionKeptValues } from './kept-values.ts'
 import { sessionLoopGraphs } from './loop-graphs.ts'
 import { resolveDomain } from './journal-state.ts'
 import { announcePublished } from './published-queue.ts'
@@ -785,10 +787,9 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
         ),
     )
     new SessionLogLoopJournal(ctx, routed.loopJournal)
-    new SessionLoopGraphs(
-      ctx,
-      sessionLoopGraphs({ storage: ctx.storage, tenantDomainLookup: ctx.tenantDomainLookup }),
-    )
+    const kept = { storage: ctx.storage, tenantDomainLookup: ctx.tenantDomainLookup }
+    new SessionLoopGraphs(ctx, sessionLoopGraphs(kept))
+    new SessionKeptValues(ctx, input => readKeptValue(kept, input))
     new SessionExecutionStatus(ctx, routed.status)
     new SessionLogJournalEntries(ctx, routed.entries)
     new SessionLogMaterials(ctx, routed.materials)

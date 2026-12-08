@@ -91,8 +91,11 @@ export function reminderInput(
   source: DispatchSource,
   input: InputId,
   text: string,
-  media: readonly ContentRef[] = [],
-  said?: Said,
+  extra: Readonly<{
+    media?: readonly ContentRef[] | undefined
+    said?: Said
+    sender?: Ordinary['sender']
+  }> = {},
 ): Ordinary {
   const id = createHash('sha256').update(`dispatch-session/1:message/${input}`).digest('hex')
   const message = {
@@ -100,7 +103,7 @@ export function reminderInput(
     role: 'system_reminder',
     blocks: [
       { kind: 'text', id: `blk_${id.slice(0, 32)}`, visibility: VISIBLE, text },
-      ...media.map((ref, index) => mediumBlock(id, index, ref)),
+      ...(extra.media ?? []).map((ref, index) => mediumBlock(id, index, ref)),
     ],
   } as unknown as Ordinary['message']
   return {
@@ -114,6 +117,7 @@ export function reminderInput(
       digest: `sha256:${id}`,
     },
     source: DISPATCH_SOURCES[source],
-    ...(said === undefined ? {} : { said }),
+    ...(extra.said === undefined ? {} : { said: extra.said }),
+    ...(extra.sender === undefined ? {} : { sender: extra.sender }),
   }
 }

@@ -297,7 +297,7 @@ export class EndSteps<P, B extends ContentBlock> {
     before: readonly LoopRecordEntry[],
     outcome: Ending,
   ): Promise<Committed> {
-    const standing = await this.host.standingAtEnd(read, view)
+    const standing = await this.host.answers.standingAtEnd(read, view)
     if ('failure' in standing) return this.host.unless(standing.failure)
     const finished: LoopRecordEntry = { kind: 'finished', outcome, standing: standing.ok }
     return this.host.write(read, at.call, at.phase, { append: [...before, finished] })

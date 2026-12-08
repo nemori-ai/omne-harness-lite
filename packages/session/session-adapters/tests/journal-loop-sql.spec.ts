@@ -1,9 +1,28 @@
+import { createHash } from 'node:crypto'
 import { NO_STANDING } from '@omne-harness/agent-contract/testing'
+import type { JsonValue } from '@omne-harness/json-text'
 import { afterEach, describe, expect, it } from 'vitest'
 import { LOOP_ADOPTION, ok, operation } from './fixtures/common-journal.ts'
 import { handed, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
 import { evidence } from '@omne-harness/session-contract/testing'
 import { createSessionLogJournal } from '../src/cordis/agent-journal.ts'
+import { readKeptValue } from '../src/cordis/kept-blobs.ts'
+import { canonical } from '../src/testing/canonical.ts'
+
+const plainOf = (tree: JsonValue): unknown => {
+  switch (tree.kind) {
+    case 'null':
+      return null
+    case 'number':
+      return Number(tree.lexeme)
+    case 'array':
+      return tree.items.map(plainOf)
+    case 'object':
+      return Object.fromEntries(tree.entries.map(({ key, value }) => [key, plainOf(value)]))
+    default:
+      return tree.value
+  }
+}
 import { toolCall } from './fixtures/tool-call.ts'
 import type { LoopJournalCommit } from '@omne-harness/agent-contract'
 
@@ -117,36 +136,76 @@ describe('a loop execution on SQL storage', () => {
     expect(status.output.emittedThrough).not.toBeNull()
   })
 
-  it('reads back what a call of the loop left for a person through a later generation, what it was asked and how it ended (C311)', async () => {
+  it('reads back what a call of the loop left for a person through a later generation, what it was asked and what the graph heard, each by its digest (C311, C408)', async () => {
     const { s, authority } = await opened('loop-sql-recorded')
     const at = { ...s.access, execution: s.execution }
     const before = ok(await s.view.loopJournal.loadLoop(at))
     const { batch } = ok(await s.view.journal.inputs({ ...at, watermark: before.inputWatermark }))
+    const request = { name: 'read_file', arguments: { path: 'NOTES.md' } }
+    const target = {
+      kind: 'tool' as const,
+      tool: 'read_file',
+      action: toolCall(s.access.tenant).pending.action,
+    }
     const event = {
       kind: 'call-recorded',
-      call: 1,
+      call: 2,
       node: 'fan/read',
-      request: { name: 'read_file', arguments: { path: 'NOTES.md' } },
-      answer: { kind: 'inline', value: { text: 'z'.repeat(4500) } },
+      request,
+      answer: { kind: 'heard', value: { text: 'z'.repeat(4500) } },
     } as const
-    ok(
-      await s.view.loopJournal.appendLoop({
-        ...at,
-        operation: operation('take'),
-        authority,
-        expected: before.revision,
-        append: [
-          { kind: 'taken', call: 1, batch: batch.id },
-          { kind: 'fed', call: 1, answer: { kind: 'inline', value: null } },
-        ],
-        events: [{ kind: 'input-taken', batch }, event],
-        effects: [],
-        caller: { kind: 'none' },
-      }),
-    )
+    const write = async (
+      name: string,
+      change: Pick<LoopJournalCommit<string>, 'append' | 'events'>,
+    ) =>
+      ok(
+        await s.view.loopJournal.appendLoop({
+          ...at,
+          operation: operation(name),
+          authority,
+          expected: ok(await s.view.loopJournal.loadLoop(at)).revision,
+          effects: [],
+          caller: { kind: 'none' },
+          ...change,
+        }),
+      )
+    // The call is asked first, as a loop asks it: what it was asked is kept with the execution before any record names it.
+    await write('take', {
+      append: [
+        { kind: 'taken', call: 1, batch: batch.id },
+        { kind: 'fed', call: 1, answer: { kind: 'inline', value: null } },
+        { kind: 'asked', call: 2, target, request },
+      ],
+      events: [{ kind: 'input-taken', batch }],
+    })
+    const pass = { call: 2, point: 'before_action', action: null } as const
+    await write('record', {
+      append: [
+        { kind: 'agent-pass', ...pass, chain: [JSON.stringify({ source: 'tenant' })] },
+        { kind: 'agent-member', ...pass, index: 0, conclusion: { output: { kind: 'observed' } } },
+        { kind: 'agent-passed', ...pass, outcome: 'go', effect: null },
+      ],
+      events: [event],
+    })
     const page = ok(await s.fresh().journal.output.read({ ...at, after: null, limit: 10 }))
     if (page.kind !== 'page') throw new Error('the events are unavailable')
     expect(page.events.map(each => each.body)).toContainEqual(event)
+    const lookup = { lookup: async () => ({ kind: 'ready' as const, domain: s.domain }) }
+    const kept = (digest: string) =>
+      readKeptValue({ storage: s.storage, tenantDomainLookup: lookup }, { ...s.access, digest })
+    const digestOf = (value: unknown) => createHash('sha256').update(canonical(value)).digest('hex')
+    for (const value of [event.request, event.answer]) {
+      const read = ok(await kept(digestOf(value)))
+      expect(plainOf(read)).toEqual(value)
+    }
+    const none = digestOf({ never: 'kept' })
+    expect(await kept(none)).toEqual({
+      failure: {
+        kind: 'unavailable',
+        owner: '@omne-harness/session-adapters/kept-values',
+        diagnostic: `no value is kept as sha256:${none}`,
+      },
+    })
   })
 
   it('opens only with an adoption the record can keep, and a refused open leaves no execution', async () => {

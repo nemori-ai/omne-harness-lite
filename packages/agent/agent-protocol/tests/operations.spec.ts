@@ -39,10 +39,20 @@ const held = {
 }
 
 describe('agent/v1', () => {
-  it('is agent major 1 with one read by login, small, and no observation', () => {
+  it('is agent major 1 with two reads by login, small, and one observation', () => {
     expect([agentProtocol.name, agentProtocol.major]).toEqual(['agent', 1])
-    expect(Object.keys(operations)).toEqual(['read-agent-definition'])
-    expect(Object.keys(observations)).toEqual([])
+    expect(Object.keys(operations)).toEqual(['read-agent-definition', 'read-session-loop'])
+    expect(Object.keys(observations)).toEqual(['observe-session-loop'])
+    const loop = operations['read-session-loop']
+    expect([loop.identity, loop.effect, loop.limit, loop.since, 'countsAsAccess' in loop]).toEqual([
+      'login',
+      'read',
+      'small',
+      2,
+      false,
+    ])
+    const watched = observations['observe-session-loop']
+    expect([watched.identity, watched.since, watched.ends]).toEqual(['login', 2, []])
     expect([read.identity, read.effect, read.limit, 'countsAsAccess' in read]).toEqual([
       'login',
       'read',
@@ -84,5 +94,121 @@ describe('read-agent-definition (AG-63)', () => {
       { ...official, adoption: { ...official.adoption, digest: undefined } },
     ])
       expect(readSample(read.outcomes.succeeded, bad).ok).toBe(false)
+  })
+})
+
+describe('the loop of a session (C401, AG-56)', () => {
+  const loop = operations['read-session-loop']
+  const watched = observations['observe-session-loop']
+  const session = 'a'.repeat(64)
+  const named = { kind: 'named', name: 'default', version: '3' }
+  const handed = { kind: 'graph', digest: `sha256:${'c'.repeat(64)}` }
+  const graph = {
+    start: 'take',
+    nodes: { take: { kind: 'take', exits: { taken: { to: 'take' } } } },
+  }
+  const pinned = { pin: named, attendance: 'attended', graph }
+  const standing = {
+    regions: [
+      {
+        path: [],
+        node: 'fan',
+        walked: [{ node: 'model', exit: 'reply', route: 0, times: 2, max: 8 }],
+        shares: ['unopened', 'open', 'withdrawing', 'returned', 'raised', 'withdrawn'],
+      },
+      { path: [1], node: 'work', call: 4, walked: [{ node: 'a', exit: 'b', route: 1, times: 0 }] },
+    ],
+    detached: [
+      { node: 'build', call: 2, reference: 'ref-1' },
+      { node: 'fan/ask', call: 3, reference: 'ref-2', session: `${'a'.repeat(63)}1` },
+    ],
+    exits: [
+      { node: 'fan', exit: 'done', to: 'tell', times: 0 },
+      { node: 'fan/work', exit: 'result', to: 'good', times: 2 },
+    ],
+  }
+  const final = {
+    exits: [{ node: 'fan/work', exit: 'result', to: 'good', times: 2 }],
+    shares: [{ node: 'fan', returned: 1, raised: 0, withdrawn: 1 }],
+    stopped: [{ node: 'fan/work', times: 1 }],
+  }
+  const driven = { kind: 'driven', execution: 'exec-1', loop: pinned, revision: '12', standing }
+
+  it('names the tenant and the session, to read and to observe, and nothing else', () => {
+    for (const codec of [loop.body, watched.open]) {
+      expectRoundTrip(codec, { tenant, session })
+      for (const bad of [{ tenant }, { tenant, session: 'short' }, { tenant, session, run: 'r' }])
+        expect([bad, readSample(codec, bad).ok]).toEqual([bad, false])
+    }
+  })
+
+  it('answers one of three: an execution driven, with its graph, where it stands and the revision; one nobody drives, with its graph alone; none open, with the graph the next one would adopt', () => {
+    const { succeeded } = loop.outcomes
+    expectRoundTrip(succeeded, driven)
+    expectRoundTrip(succeeded, {
+      kind: 'undriven',
+      execution: 'exec-1',
+      loop: { ...pinned, pin: handed, attendance: 'unattended' },
+    })
+    expectRoundTrip(succeeded, { kind: 'idle', next: { pin: named, graph } })
+    const last = { execution: 'exec-0', standing: final }
+    expectRoundTrip(succeeded, { kind: 'idle', next: { pin: handed, graph }, last })
+    expectRoundTrip(loop.outcomes['not-found'], {})
+  })
+
+  it('reads no standing without a revision, none under an execution nobody drives, and no revision that is not a whole number', () => {
+    const { succeeded } = loop.outcomes
+    const { revision: _revision, ...unrevised } = driven
+    const top = standing.regions[0]
+    for (const bad of [
+      unrevised,
+      { ...driven, revision: 'r12' },
+      { ...driven, revision: 12 },
+      { ...driven, kind: 'undriven' },
+      { ...driven, standing: { ...standing, regions: [] } },
+      { ...driven, standing: { ...standing, regions: [{ ...top, shares: ['running'] }] } },
+      { ...driven, standing: { ...standing, regions: [{ ...top, call: 0 }] } },
+      { ...driven, standing: { regions: standing.regions, detached: standing.detached } },
+      {
+        ...driven,
+        standing: { ...standing, exits: [{ node: 'fan', exit: 'done', times: 0 }] },
+      },
+      {
+        kind: 'idle',
+        next: { pin: named, graph },
+        last: {
+          execution: 'e',
+          standing: { ...final, exits: [{ node: 'fan/work', exit: 'result', times: 2 }] },
+        },
+      },
+      { ...driven, loop: { ...pinned, attendance: 'absent' } },
+      { ...driven, loop: { ...pinned, pin: { kind: 'named', name: 'default' } } },
+      { kind: 'idle', next: { pin: named, graph }, standing },
+      { kind: 'idle', next: { pin: named, graph }, last: { execution: 'exec-0' } },
+      {
+        kind: 'idle',
+        next: { pin: named, graph },
+        last: { execution: 'e', pin: named, standing: final },
+      },
+    ])
+      expect([bad, readSample(succeeded, bad).ok]).toEqual([bad, false])
+  })
+
+  it('shows two frames: where an execution stands, whole, with the execution and the revision; or that the basis changed', () => {
+    expectRoundTrip(watched.frame, {
+      kind: 'standing',
+      execution: 'exec-1',
+      revision: '0',
+      standing,
+    })
+    expectRoundTrip(watched.frame, { kind: 'changed' })
+    for (const bad of [
+      { kind: 'standing', execution: 'exec-1', standing },
+      { kind: 'standing', revision: '3', standing },
+      { kind: 'standing', execution: 'exec-1', revision: '3' },
+      { kind: 'changed', revision: '3' },
+      { kind: 'ended' },
+    ])
+      expect([bad, readSample(watched.frame, bad).ok]).toEqual([bad, false])
   })
 })

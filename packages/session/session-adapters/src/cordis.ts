@@ -150,3 +150,8 @@ export {
 
 export { sessionModelHistoryReadinessKey } from './cordis/model-history-readiness.ts'
 export { sessionExecutionStatusKey } from './cordis/execution-status.ts'
+export {
+  SessionKeptValues,
+  sessionKeptValuesKey,
+  type ReadKeptValue,
+} from './cordis/kept-values.ts'

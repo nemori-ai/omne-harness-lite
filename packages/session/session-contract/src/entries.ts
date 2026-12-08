@@ -151,6 +151,7 @@ export type SessionEntry =
       provenance?: readonly ModelProvenance[]
       message: Message
       source: DurableEvidence
+      sender?: SessionId
       admission: DurableEvidence | null
       consumption: ConsumptionId | null
       participation: Participation | null

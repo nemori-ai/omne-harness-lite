@@ -2,6 +2,8 @@ import type { JsonValue } from '@omne-harness/json-text'
 import { DesktopWebPreview } from './web-preview.tsx'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
+import '@omne-harness/agent-ui/agent-ui.css'
+import { createAgentUiModule, sessionLoopViewKey } from '@omne-harness/agent-ui/cordis'
 import '@omne-harness/assets-ui/assets-ui.css'
 import {
   assetGovernanceKey,
@@ -225,8 +227,10 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         canvasPicker,
         composerAssistant: slashCommandComposerKey,
         pictureIntake: mediaPictureIntakeKey,
+        sessionLoop: sessionLoopViewKey,
         callFace: liveCallFaceKey,
       }),
+      createAgentUiModule(),
       createSlashCommandUiModule({
         composer: createComposer,
         writer: sessionComposerKey,

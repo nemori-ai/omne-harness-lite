@@ -7,6 +7,8 @@ import type {
   Authority,
   DurableEvidence,
   Failure,
+  LoopStandingObservation,
+  LoopStood,
   QuiesceResult,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -17,6 +19,7 @@ import type { HandoverAnswer, HandoverAsked, HandoverBy } from './handover.ts'
 export type SlotDrive = Readonly<{
   authority: Authority
   ending: boolean
+  decider: Readonly<{ standing(): LoopStood | null }>
   run(signal: AbortSignal): Promise<Failure | null>
   handExecutionOver(asked: HandoverAsked, by: HandoverBy): Promise<HandoverAnswer>
 }>
@@ -106,6 +109,23 @@ export class RuntimeSlot<D extends SlotDrive, O> {
       else {
         shown = now
         yield { kind: 'state', value: state }
+      }
+    }
+    yield { kind: 'ended', reason: this.retired() ? 'retired' : 'closed' }
+  }
+
+  async *standings(
+    execution: AgentExecutionId,
+    signal: AbortSignal,
+  ): AsyncGenerator<LoopStandingObservation, void, undefined> {
+    let shown: string | null = null
+    while (!signal.aborted && !this.retired()) {
+      const stood = this.driveOf(execution)?.decider.standing() ?? null
+      const now = stood === null ? 'absent' : canonical([stood.root, stood.detached, stood.exits])
+      if (now === shown) await this.changed(signal)
+      else {
+        shown = now
+        yield stood === null ? { kind: 'absent' } : { kind: 'standing', value: stood }
       }
     }
     yield { kind: 'ended', reason: this.retired() ? 'retired' : 'closed' }
@@ -225,7 +245,7 @@ export class RuntimeSlot<D extends SlotDrive, O> {
     this.wake()
   }
 
-  private wake(): void {
+  wake(): void {
     for (const watcher of this.watchers) watcher()
   }
 
