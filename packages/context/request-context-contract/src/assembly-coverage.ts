@@ -7,7 +7,7 @@ import { digest } from './internal.js'
 // changed tool set is named before a changed prompt; a new epoch without a compaction is a withdrawal.
 export function prefixReason(
   input: AssemblyInput<unknown>,
-  prepared: Pick<StablePreparation, 'prompt' | 'declarations'>,
+  prepared: Pick<StablePreparation, 'prompt' | 'declarations' | 'view'>,
 ): PrefixBreakReason {
   if (input.transition !== null) return 'compaction'
   if (input.alterations.some(a => a.touches === 'existing-layers')) return 'extension-altered'
@@ -17,8 +17,12 @@ export function prefixReason(
   if (previous.model.recipient !== `${route}/${model}`) return 'model-changed'
   if (previous.tools.digest !== prepared.declarations.digest) return 'tool-set-changed'
   if (previous.prompt.digest !== prepared.prompt.digest) return 'system-prompt-changed'
-  if (input.adopted?.inherited !== true && previous.history.epoch !== input.history.epoch)
-    return 'content-withdrawn'
+  if (input.adopted?.inherited !== true && previous.history.epoch !== input.history.epoch) {
+    const summary = prepared.view.compaction?.entry ?? null
+    return summary !== null && summary !== previous.compactions.record
+      ? 'compaction'
+      : 'content-withdrawn'
+  }
   return 'unchanged'
 }
 

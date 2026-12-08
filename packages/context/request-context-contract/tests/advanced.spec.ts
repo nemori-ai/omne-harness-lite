@@ -470,6 +470,29 @@ it('tells Model why a request does not begin with the one before it, and which c
     change: 'withdrawn',
     continues: adopted.call.call,
   })
+  // A new epoch that begins with a summary the adopted request did not have is a compaction.
+  const summary = rowWith(0, {
+    role: 'compaction',
+    id: row(0).message.id,
+    blocks: [text('summary', 'summary')],
+    covers: { from: row(0).entry, to: row(0).entry },
+    retained: [],
+    derivation: evidence,
+  } as never)
+  const compacted = {
+    ...f.ports,
+    history: {
+      ...f.ports.history,
+      async read() {
+        return { kind: 'page' as const, page: { rows: [summary], next: null } }
+      },
+    },
+  }
+  expect(await chainOf(withdrawn, compacted)).toMatchObject({
+    reason: 'compaction',
+    change: 'compaction',
+    continues: adopted.call.call,
+  })
   const otherModel = {
     ...adopted,
     coverage: {
