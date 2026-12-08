@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import type { Server } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { Front } from '../src/daemon-front.ts'
 import { socketOf } from '../src/daemon-supervision.ts'
 
@@ -297,6 +297,24 @@ describe('a unit a worker saw pending work of and does not hold', () => {
     expect(written).toHaveLength(2)
     expect(adopted).toHaveLength(2)
   })
+
+  it('counts as given to the worker told to claim it: a fall right after is put on the unit, also where nobody listens to the telling', () => {
+    const written: unknown[] = []
+    const front = new Front({
+      stateRoot: sharedRoot(),
+      slots: twoSlots,
+      live: () => true,
+      write: record => written.push(record),
+      stderr: () => undefined,
+      poison: { max: 1, withinMs: 1000 },
+    })
+    front.announced({ role: 'worker', slot: 2 }, { announce: 'unheld', units: ['t/ses_p'] })
+    front.fell(1)
+    expect(written).toEqual([
+      { kind: 'route', unit: 't/ses_p', slot: 1, epoch: 1 },
+      { kind: 'unit-poisoned', unit: 't/ses_p', falls: 1, withinMs: 1000 },
+    ])
+  })
 })
 
 describe('the front door, case by case', () => {
@@ -467,6 +485,53 @@ describe('the front door, case by case', () => {
       if (fall < 2) await returned(made)
     }
     expect(poisoned(made.written).sort()).toEqual(['/ses_idle', '/ses_p'])
+  })
+
+  it('blames the units a worker had when the door saw it gone before its end was told, where the worker had said only that there was more; and not again once they are no longer its own', async () => {
+    const made = await settled({ max: 2, withinMs: 60_000 })
+    const { front, url, live, written } = made
+    const more = { control: 'pong', working: [], more: true }
+    front.beat(1, more)
+    live.delete(1)
+    const held = send(url, 'ses_p')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    front.fell(1)
+    live.add(1)
+    back(front)
+    expect((await held).status).toBe(200)
+    for (const _beat of [1, 2]) front.beat(1, pong())
+    front.beat(1, more)
+    front.fell(1)
+    expect(poisoned(written)).toEqual(['/ses_p'])
+  })
+
+  it('blames exactly the units the worker had when the door saw it gone, where the worker had said only that there was more', async () => {
+    const made = await settled({ max: 1, withinMs: 60_000 })
+    made.front.beat(1, { control: 'pong', working: [], more: true })
+    made.live.delete(1)
+    const held = send(made.url, 'ses_p')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    made.front.fell(1)
+    expect(poisoned(made.written).sort()).toEqual(['/ses_idle', '/ses_p'])
+    made.live.add(1)
+    back(made.front)
+    expect((await held).status).toBe(503)
+  })
+
+  afterEach(() => void vi.useRealTimers())
+
+  it('forgets a fall once it is as old as the window, and still counts one a millisecond younger', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const start = 1_800_000_000_000
+    vi.setSystemTime(start)
+    const made = await settled({ max: 2, withinMs: 1000 })
+    for (const at of [start, start + 1000, start + 1999]) {
+      vi.setSystemTime(at)
+      made.front.beat(1, pong('/ses_p'))
+      made.front.fell(1)
+      expect(poisoned(made.written)).toEqual(at === start + 1999 ? ['/ses_p'] : [])
+      if (at !== start + 1999) await returned(made)
+    }
   })
 
   it('pauses after as many falls, within as long, as it was told', async () => {

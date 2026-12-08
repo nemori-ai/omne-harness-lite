@@ -44,9 +44,9 @@ export function adoptWhenAsked(
   activity?: UnitActivity,
 ): ChannelHandler {
   return async (asking, tell) => {
-    const key: unknown = Reflect.get(Object(asking), 'adopt')
-    const unit = unitNamed(key)
-    if (unit === undefined || typeof key !== 'string') return
+    const unit = unitNamed(Reflect.get(Object(asking), 'adopt'))
+    if (unit === undefined) return
+    const key = unitKeyOf(unit.tenant, unit.session)
     const answer = await onUnit(key, async () => gate()?.hold(unit))
     if (answer?.kind === 'held') activity?.touched(key)
     if (answer?.kind === 'elsewhere') tell({ kind: 'unit', owner: answer.owner })

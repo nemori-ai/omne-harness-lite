@@ -38,13 +38,17 @@ export const keptFall = (fall: Fall): Fall & Readonly<{ unit: string | null; pid
   pid: process.pid,
 })
 
+export function keepFall(stateRoot: string, owner: FallOwner, fall: Fall): void {
+  const kept = JSON.stringify(keptFall(fall))
+  writeFileSync(join(stateRoot, fallFileOf(owner)), kept, { mode: 0o600 })
+}
+
+type Kept = Readonly<{ pid?: unknown; unit?: unknown }> | null
+
 export function tracedUnitOf(stateRoot: string, owner: FallOwner, pid: number): string | undefined {
   try {
-    const kept: unknown = JSON.parse(readFileSync(join(stateRoot, fallFileOf(owner)), 'utf8'))
-    if (typeof kept !== 'object' || kept === null || Reflect.get(kept, 'pid') !== pid)
-      return undefined
-    const unit: unknown = Reflect.get(kept, 'unit')
-    return typeof unit === 'string' ? unit : undefined
+    const kept = JSON.parse(readFileSync(join(stateRoot, fallFileOf(owner)), 'utf8')) as Kept
+    return kept?.pid === pid && typeof kept.unit === 'string' ? kept.unit : undefined
   } catch {
     return undefined
   }
@@ -57,9 +61,7 @@ export function watchProcessFalls(stateRoot: string, owner: FallOwner = {}): () 
       const traced = fall.who === null ? 'traced to nobody' : `traced to ${fall.who}`
       writeSync(2, `serve: uncaught: ${fall.error.split('\n')[0] ?? ''}; ${traced}\n`)
       try {
-        writeFileSync(join(stateRoot, fallFileOf(owner)), JSON.stringify(keptFall(fall)), {
-          mode: 0o600,
-        })
+        keepFall(stateRoot, owner, fall)
       } catch {
         writeSync(2, 'serve: the fall was not kept\n')
       }

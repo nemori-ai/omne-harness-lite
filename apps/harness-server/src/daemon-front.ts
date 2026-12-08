@@ -161,7 +161,7 @@ export class Front {
     this.#forward({ incoming, outgoing, body, unit, stop }, 0)
   }
 
-  /** Forwards once; a worker that is gone, or that says the unit is another worker's, costs one more try. */
+  /** Forwards once; a worker that says the unit is another worker's costs one more try, a unit whose worker is gone waits for it. */
   #forward(relay: Relay, tries: number, waited = 0): void {
     const { incoming, unit, stop } = relay
     const slot = this.#choose(unit, incoming.url ?? '/')
@@ -171,10 +171,7 @@ export class Front {
       this.#options.stderr('daemon: no worker takes this request')
       return stop(503)
     }
-    if (this.#options.live(slot)) return this.#send(relay, slot, tries)
-    this.#seenGone(slot)
-    if (tries >= 2) return stop(503)
-    this.#forward(relay, tries + 1)
+    this.#send(relay, slot, tries)
   }
 
   #paused(outgoing: ServerResponse): void {

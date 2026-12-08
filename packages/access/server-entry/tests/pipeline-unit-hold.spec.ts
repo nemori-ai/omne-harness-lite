@@ -66,6 +66,7 @@ describe('a request whose unit the assembly is asked about', () => {
     expect(started.notes.calls).toEqual([])
     expect(started.log.entries).toEqual([{ name: 'read-note', left: true }])
     expect(started.log.leaveCounts).toEqual([1])
+    expect(started.diagnostics).toEqual([])
   })
 
   it('whose holder cannot be told is answered 503 with the reason and never reaches the handler', async () => {
@@ -77,6 +78,7 @@ describe('a request whose unit the assembly is asked about', () => {
     expect(started.notes.calls).toEqual([])
     expect(started.log.entries).toEqual([{ name: 'read-note', left: true }])
     expect(started.log.leaveCounts).toEqual([1])
+    expect(started.diagnostics).toEqual([])
   })
 
   it('is not asked before the body reads: a body the contract refuses is answered without asking', async () => {

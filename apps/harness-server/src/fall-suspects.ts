@@ -1,4 +1,4 @@
-export type Working = readonly string[] | 'truncated'
+type Said = Readonly<{ units: readonly string[]; whole: boolean }>
 
 export type FallEvidence = Readonly<{
   /** The unit the fall of the process was traced to by the process itself. */
@@ -6,18 +6,19 @@ export type FallEvidence = Readonly<{
   slotUnits: readonly string[]
 }>
 
-function workingOf(pong: unknown): Working | undefined {
+function saidOf(pong: unknown): Said | undefined {
   if (typeof pong !== 'object' || pong === null) return undefined
-  if (Reflect.get(pong, 'more') === true) return 'truncated'
+  if (Reflect.get(pong, 'more') === true) return { units: [], whole: false }
   const working: unknown = Reflect.get(pong, 'working')
   if (!Array.isArray(working)) return undefined
-  return working.filter((unit): unit is string => typeof unit === 'string')
+  const units = working.filter((unit): unit is string => typeof unit === 'string')
+  return { units, whole: true }
 }
 
 /** Which units a worker was at work on when it fell: what it said at its last beat, what the door gave it since two beats,
  *  and what was blamed at its last fall and came back since. A worker that just started cannot tell what an earlier one left under way. */
 export class Suspects {
-  readonly #said = new Map<number, Working>()
+  readonly #said = new Map<number, Said>()
   readonly #given = new Map<number, readonly [Set<string>, Set<string>]>()
   readonly #watched = new Map<number, ReadonlySet<string>>()
   readonly #back = new Map<number, Set<string>>()
@@ -40,10 +41,10 @@ export class Suspects {
   beat(slot: number, pong: unknown): void {
     const latest = this.#given.get(slot)?.[0] ?? new Set<string>()
     this.#given.set(slot, [new Set(), latest])
-    const working = workingOf(pong)
-    if (working === undefined) return
-    this.#said.set(slot, working)
-    for (const unit of working === 'truncated' ? [] : working) this.#seen(slot, unit)
+    const said = saidOf(pong)
+    if (said === undefined) return
+    this.#said.set(slot, said)
+    for (const unit of said.units) this.#seen(slot, unit)
   }
 
   fell(slot: number, evidence: FallEvidence): readonly string[] {
@@ -51,7 +52,7 @@ export class Suspects {
     const given = (this.#given.get(slot) ?? []).flatMap(each => [...each])
     const back = this.#back.get(slot) ?? []
     for (const kept of [this.#said, this.#given, this.#back]) kept.delete(slot)
-    const told = said === 'truncated' ? evidence.slotUnits : (said ?? [])
+    const told = said?.whole === false ? evidence.slotUnits : (said?.units ?? [])
     const blamed =
       evidence.traced === undefined ? [...new Set([...told, ...given, ...back])] : [evidence.traced]
     this.#watched.set(slot, new Set(blamed))

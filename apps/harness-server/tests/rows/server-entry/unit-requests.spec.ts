@@ -133,6 +133,16 @@ describe('what a worker notes of the units it serves, for the daemon to hear at 
     activity.beat()
     expect(activity.beat()).toEqual({ working: [] })
   })
+
+  it('a unit the daemon names that another process holds, or that cannot be told, is not noted', async () => {
+    const activity = new UnitActivity()
+    for (const answer of [elsewhere, { kind: 'unavailable', diagnostic: 'away' }] as const)
+      await adoptWhenAsked(() => gateAnswering(answer).gate, activity)(
+        { adopt: KEY },
+        () => undefined,
+      )
+    expect(activity.beat()).toEqual({ working: [] })
+  })
 })
 
 describe('a unit the daemon names for this worker to claim', () => {
