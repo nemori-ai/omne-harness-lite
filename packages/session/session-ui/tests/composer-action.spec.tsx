@@ -78,3 +78,16 @@ describe('the composer action is one icon button whose face changes (A1, design 
     expect(document.activeElement).toBe(first)
   })
 })
+
+describe('with a call of the session open', () => {
+  it('停止 names the call in its accessible name, its description and its tooltip', async () => {
+    render(
+      <form>
+        <ComposerActionSlot face="stop" canSend onStop={vi.fn()} keyOf={keyOf} inCall />
+      </form>,
+    )
+    const button = iconButton(document.body, '停止这一轮与通话', 'stop')
+    expect(describedBy(button)).toBe(`开着的通话会一起停。${CONSEQUENCE}`)
+    expect(await tooltipOf(button)).toBe(`停止这一轮（⌘.）。开着的通话会一起停。${CONSEQUENCE}`)
+  })
+})

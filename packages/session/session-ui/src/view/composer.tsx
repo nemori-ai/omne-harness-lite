@@ -7,6 +7,7 @@ import {
   useEffect,
   useLayoutEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -30,6 +31,7 @@ import { underWay, type Open } from '../model/session-machine.ts'
 import { sessionComposer, sessionComposerInput } from '../parts.ts'
 import type { ComposerHandles, SendWay } from '../model/composer-handles.ts'
 import { ComposerActionSlot } from './composer-action-slot.tsx'
+import { callOpen } from '../model/live-call.ts'
 import { PartDrawContext } from './part-draw.ts'
 import { SendWays } from './send-ways.tsx'
 import { AGENT_NAME } from './side-frame.tsx'
@@ -269,6 +271,10 @@ function focusFromCard(
   field?.focus()
 }
 
+function useCallOpen(entries: Open['content']['entries']): boolean {
+  return useMemo(() => callOpen(entries), [entries])
+}
+
 export function Composer({
   state,
   claim = false,
@@ -408,6 +414,7 @@ export function Composer({
           face={stopFace(state.run)}
           canSend={canSend}
           onStop={() => driver.cancel()}
+          inCall={useCallOpen(state.content.entries)}
         />
       </div>
     </form>

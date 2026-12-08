@@ -1,13 +1,17 @@
 import type { NoticeTone } from '@omne-harness/ui-kit'
 import type { Notice } from './device.ts'
 
-const SESSION_REFUSALS: Readonly<Record<string, string>> = {
-  'not-allowed': '这个会话的 agent 不支持通话。',
-  'unknown-name': '这个会话的 agent 不支持通话。',
-  disabled: '这个会话的 agent 不支持通话。',
-  unfit: '这个会话现在接不了通话：没有可用的通话型号，或这个会话的 agent 缺通话要的东西。',
-  archived: '这个会话已归档，不能通话。',
-  frozen: '这个会话已冻结，不能通话。',
+type Ended = Extract<Notice, { kind: 'ended' }>['reason']
+type SessionReason = Extract<
+  Extract<Ended, { kind: 'not-opened' }>['cause'],
+  { by: 'session' }
+>['reason']
+
+const SESSION_REFUSALS: Readonly<Record<SessionReason, string>> = {
+  'agent-unsupported': '这个会话的 agent 不支持通话。',
+  'no-model': '没有可用的通话型号。',
+  'session-unusable': '这个会话现在不能用，接不了通话。',
+  denied: '这个登录不能在这个会话里通话。',
 }
 const UPSTREAM: Readonly<Record<string, string>> = {
   refused: '没接通：模型供应商拒绝了这通通话。',
@@ -62,7 +66,7 @@ function endText(reason: Extract<Notice, { kind: 'ended' }>['reason']) {
     case 'not-opened':
       return reason.cause.by === 'upstream'
         ? ({ tone: 'danger', text: UPSTREAM[reason.cause.cause] ?? UPSTREAM['unknown']! } as const)
-        : ({ tone: 'caution', text: SESSION_REFUSALS[reason.cause.reason] ?? NOT_NOW } as const)
+        : ({ tone: 'caution', text: SESSION_REFUSALS[reason.cause.reason] } as const)
     case 'runtime-lost':
       return { tone: 'danger', text: '通话断了：服务端的这一头没了。' } as const
     default:

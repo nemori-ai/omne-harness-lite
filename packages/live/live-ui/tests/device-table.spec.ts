@@ -114,7 +114,10 @@ describe('the answers of an offer while awaiting', () => {
     })
   })
   it('an ended leg or a refusal: back to idle, saying why', () => {
-    const reason = { kind: 'not-opened', cause: { by: 'session', reason: 'not-allowed' } } as const
+    const reason = {
+      kind: 'not-opened',
+      cause: { by: 'session', reason: 'agent-unsupported' },
+    } as const
     expect(step(waiting, { kind: 'offer-reply', reply: { kind: 'ended', reason } })).toEqual(
       idle(...SHUT, { kind: 'say', notice: { kind: 'ended', reason } }),
     )

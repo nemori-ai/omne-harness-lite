@@ -45,4 +45,19 @@ export const liveCallBusy = at(
   '按通话时别的一轮在跑',
 )
 
-export const liveParts = [liveCall, liveCallPress, liveCallMic, liveCallTime, liveCallBusy] as const
+export const liveCallWaiting = at(
+  'live.call.waiting',
+  '有事在等你决定',
+  '这个会话有卡在等人回答时的一个点',
+  'live.call',
+  '通话中有卡在等人',
+)
+
+export const liveParts = [
+  liveCall,
+  liveCallPress,
+  liveCallMic,
+  liveCallTime,
+  liveCallBusy,
+  liveCallWaiting,
+] as const

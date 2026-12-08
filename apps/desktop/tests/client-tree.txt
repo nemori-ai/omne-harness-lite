@@ -499,6 +499,8 @@ system
           live-ui#1  [effective]
         live.call.time
           live-ui#1  [effective]
+        live.call.waiting
+          live-ui#1  [effective]
         mcp.create
           mcp-ui#1  [effective]
         mcp.endpoint

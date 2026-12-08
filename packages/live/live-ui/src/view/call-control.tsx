@@ -1,15 +1,15 @@
-import {
-  Button,
-  CallIcon,
-  IconButton,
-  InlineNotice,
-  MicrophoneIcon,
-  Switch,
-} from '@omne-harness/ui-kit'
+import { Button, CallIcon, InlineNotice, MicrophoneIcon } from '@omne-harness/ui-kit'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { CallDevice } from '../model/connection.ts'
 import { lengthText, noticeText } from '../model/words.ts'
-import { liveCall, liveCallBusy, liveCallMic, liveCallPress, liveCallTime } from '../parts.ts'
+import {
+  liveCall,
+  liveCallBusy,
+  liveCallMic,
+  liveCallPress,
+  liveCallTime,
+  liveCallWaiting,
+} from '../parts.ts'
 
 export type RunControl = Readonly<{ running(): boolean; stop(): void }>
 
@@ -18,6 +18,8 @@ export type CallControlProps = Readonly<{
   graceMs: number
   now: () => number
   run: RunControl
+  /** How many cards of this session wait for the person now, as the session page reads it. */
+  waiting: number
 }>
 
 /** Re-reads once a second while there is a line: the length of the call, and whether a round still runs. */
@@ -30,8 +32,15 @@ function useTick(active: boolean): void {
   }, [active])
 }
 
-/** The call of one session: one button when idle, the microphone, the length and hanging up while in a call. */
-export function CallControl({ device, graceMs, now, run }: CallControlProps): React.JSX.Element {
+/** The call of one session: a worded call button when idle; the microphone, the length, mute and hang up in a call;
+ * a mark when the session has cards waiting for the person. */
+export function CallControl({
+  device,
+  graceMs,
+  now,
+  run,
+  waiting,
+}: CallControlProps): React.JSX.Element {
   const { state, notice, muted } = useSyncExternalStore(device.subscribe, device.read)
   useTick(state.phase !== 'idle')
   if (state.phase === 'idle') {
@@ -39,25 +48,38 @@ export function CallControl({ device, graceMs, now, run }: CallControlProps): Re
     return (
       <div className="omne-live-call" {...liveCall.props}>
         <div className="omne-live-call-row">
-          <IconButton label="通话" onClick={() => device.press()} {...liveCallPress.props}>
-            <CallIcon />
-          </IconButton>
+          <Button variant="outline" onClick={() => device.press()} {...liveCallPress.props}>
+            <CallIcon aria-hidden="true" />
+            通话
+          </Button>
         </div>
         {said === null ? null : <InlineNotice tone={said.tone}>{said.text}</InlineNotice>}
       </div>
     )
   }
   const hangUp = (
-    <IconButton label="挂断" onClick={() => device.hangUp()} {...liveCallPress.props}>
-      <CallIcon className="rotate-180" />
-    </IconButton>
+    <Button variant="destructive" onClick={() => device.hangUp()} {...liveCallPress.props}>
+      挂断
+    </Button>
   )
+  const asking =
+    waiting > 0 ? (
+      <span
+        className="omne-live-call-waiting"
+        role="img"
+        aria-label="有事在等你决定"
+        {...liveCallWaiting.props}
+      />
+    ) : null
   if (state.phase !== 'in-call') {
-    const waiting = run.running()
+    const busy = run.running()
     return (
       <div className="omne-live-call" {...liveCall.props}>
-        <div className="omne-live-call-row">{hangUp}</div>
-        {waiting ? (
+        <div className="omne-live-call-row">
+          {hangUp}
+          {asking}
+        </div>
+        {busy ? (
           <div className="omne-live-call-row" {...liveCallBusy.props}>
             <span>这一轮结束后接通</span>
             <Button variant="outline" onClick={() => run.stop()}>
@@ -87,11 +109,10 @@ export function CallControl({ device, graceMs, now, run }: CallControlProps): Re
         >
           {lengthText(now() - state.since)}
         </span>
-        <Switch
-          aria-label="静音"
-          checked={muted}
-          onCheckedChange={checked => device.mute(checked)}
-        />
+        {asking}
+        <Button variant="outline" aria-pressed={muted} onClick={() => device.mute(!muted)}>
+          {muted ? '取消静音' : '静音'}
+        </Button>
         {hangUp}
       </div>
     </div>

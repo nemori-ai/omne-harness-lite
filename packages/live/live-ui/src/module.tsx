@@ -18,7 +18,7 @@ const STOP_ROUND = 'session.stop'
 
 /** What the assembly hands in: where the call stands in a conversation, how long the grace is, and the browser. */
 export type LiveUiOptions = Readonly<{
-  sessionDock?: PointSink<{ readonly session: string }>
+  sessionDock?: PointSink<{ readonly session: string; readonly waiting?: number }>
   graceMs?: number
   browser?: CallBrowser
   clock?: DeviceClock
@@ -69,7 +69,13 @@ export function createLiveUiModule(options: LiveUiOptions = {}) {
         render: ({ scope, subject }) => {
           const device = scope === undefined ? undefined : deviceOf(scope, subject.session)
           return device === undefined ? null : (
-            <CallControl device={device} graceMs={graceMs} now={clock.now} run={run} />
+            <CallControl
+              device={device}
+              graceMs={graceMs}
+              now={clock.now}
+              run={run}
+              waiting={subject.waiting ?? 0}
+            />
           )
         },
       })

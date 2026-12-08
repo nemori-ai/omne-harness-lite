@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_CONTENT, mergeHistory, type WireEntry } from '../src/model/content.ts'
 import { conversationItems, joinCalls, type Item } from '../src/model/conversation.ts'
+import { callOpen } from '../src/model/live-call.ts'
 import {
   assistantEntry,
   messageEntry,
@@ -212,5 +213,26 @@ describe('a long call read a page at a time, newest first (Session SPEC: the con
     for (let end = scene.length; end > 0; end -= 5)
       content = mergeHistory(content, scene.slice(Math.max(0, end - 5), end))
     expect(conversationItems(content, false)).toEqual(whole)
+  })
+})
+
+describe('whether a call of the session is open', () => {
+  const read = (entries: readonly WireEntry[]) =>
+    callOpen(mergeHistory(EMPTY_CONTENT, entries).entries)
+  it('is open once a call began and until it ended', () => {
+    const began = liveEntries(10, { call, kind: 'started', seq: 1, at: STARTED })
+    expect(read([])).toBe(false)
+    expect(read(began)).toBe(true)
+    expect(
+      read([...began, ...liveEntries(20, { call, kind: 'ended', outcome: 'completed' })]),
+    ).toBe(false)
+  })
+  it('a later call that began keeps it open after an earlier one ended', () => {
+    const entries = [
+      ...liveEntries(10, { call, kind: 'started', seq: 1, at: STARTED }),
+      ...liveEntries(20, { call, kind: 'ended', outcome: 'completed' }),
+      ...liveEntries(30, { call: 'call-2', kind: 'started', seq: 1, at: STARTED }),
+    ]
+    expect(read(entries)).toBe(true)
   })
 })

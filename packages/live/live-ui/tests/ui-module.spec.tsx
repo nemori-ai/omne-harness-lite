@@ -10,10 +10,13 @@ import { GRACE, SESSION, TENANT_TEXT, fakeCall, flush } from './fixtures/fake-ca
 import { startShell as startBare } from './fixtures/reference-shell.ts'
 
 const DOCK = 'session.dock'
-const dock = definePoint<{ readonly session: string }>({
+const dock = definePoint<{ readonly session: string; readonly waiting?: number }>({
   title: 'test',
   name: DOCK,
-  subject: { encode: value => value.session, decode: text => ({ session: text }) },
+  subject: {
+    encode: value => JSON.stringify(value),
+    decode: text => JSON.parse(text) as { session: string; waiting?: number },
+  },
 })
 
 beforeAll(stubAnimation)
@@ -23,7 +26,7 @@ afterEach(() => {
 })
 
 /** The module on a shell with the dock and the session module's stop action standing in, and a fake browser and client. */
-async function mounted(options: { mic?: 'ok' | 'denied' } = {}) {
+async function mounted(options: { mic?: 'ok' | 'denied'; waiting?: number } = {}) {
   const call = fakeCall(options)
   const { root, shell } = await startBare()
   dock.declare(shell)
@@ -42,7 +45,12 @@ async function mounted(options: { mic?: 'ok' | 'denied' } = {}) {
   await root.plugin(
     createLiveUiModule({ sessionDock: dock, browser: call.browser, clock: call.clock }),
   )
-  const view = render(<>{shell.attached(DOCK, SESSION)}</>)
+  const subject = JSON.stringify(
+    options.waiting === undefined
+      ? { session: SESSION }
+      : { session: SESSION, waiting: options.waiting },
+  )
+  const view = render(<>{shell.attached(DOCK, subject)}</>)
   const settle = async () => {
     await act(async () => {
       await flush()
@@ -77,7 +85,7 @@ async function talking(at: Awaited<ReturnType<typeof mounted>>) {
 }
 
 describe('the module', () => {
-  it('puts one item in the dock and declares its five parts', async () => {
+  it('puts one item in the dock and declares its six parts', async () => {
     const { shell } = await mounted()
     expect(shell.items('attached').map(item => [item.id, item.anchor])).toEqual([
       ['live-call', DOCK],
@@ -89,15 +97,16 @@ describe('the module', () => {
       ['live.call.mic', 'live.call'],
       ['live.call.press', 'live.call'],
       ['live.call.time', 'live.call'],
+      ['live.call.waiting', 'live.call'],
     ])
   })
 })
 
 describe('idle', () => {
-  it('is one button, and no words', async () => {
+  it('is one button that says 通话, and no other words', async () => {
     const { view } = await mounted()
     expect(screen.getByRole('button', { name: '通话' })).toBeTruthy()
-    expect(view.container.textContent).toEqual('')
+    expect(view.container.textContent).toEqual('通话')
   })
 
   it('the call button is a native button in the tab order: the keyboard reaches it and the hang-up after it', async () => {
@@ -128,7 +137,7 @@ describe('when the session cannot take a call, it says where it is stuck', () =>
         body: {
           leg: 'L1',
           state: 'ended',
-          reason: { kind: 'not-opened', cause: { by: 'session', reason: 'not-allowed' } },
+          reason: { kind: 'not-opened', cause: { by: 'session', reason: 'agent-unsupported' } },
         },
       },
       '这个会话的 agent 不支持通话。',
@@ -139,10 +148,21 @@ describe('when the session cannot take a call, it says where it is stuck', () =>
         body: {
           leg: 'L1',
           state: 'ended',
-          reason: { kind: 'not-opened', cause: { by: 'session', reason: 'unfit' } },
+          reason: { kind: 'not-opened', cause: { by: 'session', reason: 'session-unusable' } },
         },
       },
-      '这个会话现在接不了通话：没有可用的通话型号，或这个会话的 agent 缺通话要的东西。',
+      '这个会话现在不能用，接不了通话。',
+    ],
+    [
+      {
+        outcome: 'succeeded',
+        body: {
+          leg: 'L1',
+          state: 'ended',
+          reason: { kind: 'not-opened', cause: { by: 'session', reason: 'no-model' } },
+        },
+      },
+      '没有可用的通话型号。',
     ],
     [
       { outcome: 'conflict', body: { reason: 'already-in-call' } },
@@ -199,14 +219,31 @@ describe('in a call', () => {
       vi.advanceTimersByTime(1000)
     })
     expect(screen.getByRole('timer', { name: '通话时长' }).textContent).toEqual('1:05')
-    fireEvent.click(screen.getByRole('switch', { name: '静音' }))
+    const mute = screen.getByRole('button', { name: '静音' })
+    expect(mute.getAttribute('aria-pressed')).toEqual('false')
+    fireEvent.click(mute)
     expect(at.call.tracks[0]!.enabled).toEqual(false)
+    const unmute = screen.getByRole('button', { name: '取消静音' })
+    expect(unmute.getAttribute('aria-pressed')).toEqual('true')
+    fireEvent.click(unmute)
+    expect(at.call.tracks[0]!.enabled).toEqual(true)
     expect(screen.getByRole('img', { name: '麦克风开着' })).toBeTruthy()
+    expect(screen.queryByRole('img', { name: '有事在等你决定' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '挂断' }))
     await at.settle()
     expect(at.call.last('leave')!.body).toMatchObject({ leg: 'L1' })
     expect(screen.queryByRole('img', { name: '麦克风开着' })).toBeNull()
     expect(at.round.stopped).toEqual(0)
+  })
+})
+
+describe('a card waiting for the person', () => {
+  it('is marked in the call with a dot named 有事在等你决定, and nothing more', async () => {
+    const at = await mounted({ waiting: 2 })
+    expect(screen.queryByRole('img', { name: '有事在等你决定' })).toBeNull()
+    await talking(at)
+    const dot = screen.getByRole('img', { name: '有事在等你决定' })
+    expect(dot.textContent).toEqual('')
   })
 })
 
@@ -253,7 +290,7 @@ describe('ends that are not normal say why, back at idle', () => {
       })
       await flush()
     })
-    expect(at.view.container.textContent).toEqual('')
+    expect(at.view.container.textContent).toEqual('通话')
   })
 })
 

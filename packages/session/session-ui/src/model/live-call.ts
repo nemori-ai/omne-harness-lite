@@ -100,3 +100,14 @@ export function callPiece(
   const { entryId: key } = entry
   return { kind: 'call', key, call: frame.call, head, lines: line === null ? [] : [line] }
 }
+
+/** Whether a call of the session is open as the log read so far tells: one began and has not ended. */
+export function callOpen(entries: readonly HistoryEntry[]): boolean {
+  const open = new Set<string>()
+  for (const entry of entries) {
+    const frame = frameOf(entry)
+    if (frame?.kind === 'started') open.add(frame.call)
+    else if (frame?.kind === 'ended') open.delete(frame.call)
+  }
+  return open.size > 0
+}
