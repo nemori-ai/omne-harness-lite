@@ -165,6 +165,14 @@ describe('the adopted request of a session outlives the settle of its execution'
     expect(await m.byCall('2')).toEqual(two)
     expect(await m.byCall('1')).toEqual({ kind: 'value', value: null })
     expect(await m.byCall('never')).toEqual({ kind: 'value', value: null })
+    // Asked by its reference, a settled request that is not the one kept is not taken for the kept one.
+    expect(
+      await s.journals.readAdopted({
+        tenant: s.access.tenant,
+        session: s.access.session,
+        reference: invocation(s.access.tenant, '1') as never,
+      }),
+    ).toEqual({ kind: 'value', value: null })
     await m.c.dispose()
     const restarted = await mounted(s)
     expect(await restarted.byCall('2')).toEqual(two)
