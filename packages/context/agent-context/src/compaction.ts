@@ -121,6 +121,7 @@ export async function freezeCompaction<P>(
         protected: window.open.filter(ref => visible.has(ref)),
       },
       frame: representation.frame,
+      ...continuesOf(need.candidate.assembled),
       target: {
         profile: input.selection.resolution,
         parameters: input.selection.parameters,
@@ -130,6 +131,12 @@ export async function freezeCompaction<P>(
       },
     },
   })
+}
+
+function continuesOf(assembled: M.AssembledModelInput) {
+  return assembled.continues === null
+    ? {}
+    : { continues: { call: assembled.continues, change: assembled.change } }
 }
 
 function windowFor(

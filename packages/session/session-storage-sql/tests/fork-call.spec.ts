@@ -52,23 +52,38 @@ function scene(fork?: Readonly<{ upper: bigint }>) {
   return { db, read }
 }
 
-it('names the call of the reply right after the fork point: the message that asked for the fork', () => {
+const point = (reply: string, previous: string | null, call: string | null) => ({
+  kind: 'point',
+  source: 'r',
+  epoch: 'epoch:0',
+  reply,
+  previous,
+  call,
+})
+
+it('gives the reply right after the fork point, the message that asked for the fork, with the call it names', () => {
   const s = scene({ upper: 3n })
   try {
-    expect(s.read()).toEqual({ kind: 'call', source: 'r', call: 'mcall_b' })
+    expect(s.read()).toEqual(point('4', '2', 'mcall_b'))
   } finally {
     s.db.close()
   }
 })
 
-it('else names the call of the last reply the fork took over, skipping replies that kept no call', () => {
+it('else gives the last reply the fork took over and the reply before it', () => {
   const after = scene({ upper: 4n })
-  const latest = scene({ upper: 6n })
   try {
-    expect(after.read()).toEqual({ kind: 'call', source: 'r', call: 'mcall_b' })
-    expect(latest.read()).toEqual({ kind: 'call', source: 'r', call: 'mcall_b' })
+    expect(after.read()).toEqual(point('4', '2', 'mcall_b'))
   } finally {
     after.db.close()
+  }
+})
+
+it('names no call for a reply that keeps none, not the call of an earlier reply', () => {
+  const latest = scene({ upper: 6n })
+  try {
+    expect(latest.read()).toEqual(point('6', '4', null))
+  } finally {
     latest.db.close()
   }
 })

@@ -51,6 +51,13 @@ async function mounted(s: SqlScene) {
       ),
     ports: () => c.ports(),
     latest: () => requests().readAdoptedRequest({ access: s.access, session: s.access.session }),
+    // The rows are counted as the session counts them: one more than Request Context does.
+    byPoint: (reply: string, previous: string | null) =>
+      s.journals.readAdopted({
+        tenant: s.access.tenant,
+        session: s.access.session,
+        point: { epoch: 'epoch:1', reply, previous },
+      }),
     byCall: (tag: string) =>
       s.journals.readAdopted({
         tenant: s.access.tenant,
@@ -155,6 +162,24 @@ describe('the adopted request of a session outlives the settle of its execution'
     await m.c.dispose()
     const restarted = await mounted(s)
     expect(await restarted.byCall('2')).toEqual(two)
+  })
+
+  it('the request a fork point continues is the one whose boundary lies between the reply there and the reply before it', async () => {
+    const { s, target, m } = await world('retained-by-point')
+    await openHanded(s, m.ports())
+    await adopt(s, m.ports(), target, '1', { upper: '2' })
+    const one = await m.latest()
+    await adopt(s, m.ports(), target, '2', { upper: '5' })
+    const two = await m.latest()
+    expect(await m.byPoint('7', '4')).toEqual(two)
+    // The first left the open view; the store still holds it, and the later one lies past its point.
+    expect(await m.byPoint('4', '2')).toEqual(one)
+    expect(await m.byPoint('4', null)).toEqual(one)
+    expect(await m.byPoint('9', '8')).toEqual({ kind: 'value', value: null })
+    await endAndSettle(s, m.ports())
+    expect(await m.byPoint('7', '4')).toEqual(two)
+    // Settled and not the one kept: not read, and not taken for an older or a later one.
+    expect(await m.byPoint('4', '2')).toEqual({ kind: 'value', value: null })
   })
 
   it('two model calls of one execution that adopt byte-identical records each get their choices', async () => {

@@ -565,7 +565,10 @@ it.each(['system', 'tools'] as const)(
 
 describe('the shape of the summary request', () => {
   const MAIN = ok(decodeModelCallId('mcall_main'))
-  function framed(): CompactionRequest {
+  const EARLIER = ok(decodeModelCallId('mcall_earlier'))
+  function framed(
+    continues: CompactionRequest['input']['continues'] | null = { call: MAIN, change: 'none' },
+  ): CompactionRequest {
     const base = request()
     const message = (id: string, role: 'user' | 'assistant', text: string) => {
       const judged = judgeMessage({
@@ -596,7 +599,8 @@ describe('the shape of the summary request', () => {
         ...(call === undefined ? {} : { sourceCall: call }),
       }
     }
-    const answer = entry('visible-8', '8', message('a1', 'assistant', 'Done half.'), MAIN)
+    // The reply names an earlier call in its replay mark; the request continues the main loop's last call.
+    const answer = entry('visible-8', '8', message('a1', 'assistant', 'Done half.'), EARLIER)
     const again = entry('visible-9', '9', message('u2', 'user', 'Go on.'))
     const system = judgePart({
       kind: 'text',
@@ -625,6 +629,7 @@ describe('the shape of the summary request', () => {
           entries: [first, answer, again],
           logOrder: [first.ref, answer.ref, again.ref],
         },
+        ...(continues === null || continues === undefined ? {} : { continues }),
       },
     }
     return {
@@ -661,6 +666,25 @@ describe('the shape of the summary request', () => {
       basis: { kind: 'unreadable' },
     })
     expect(instructionLast(sent)).toMatchObject({ role: 'user' })
+  })
+
+  it('carries the change the main loop declared, and continues no call when the main loop had none', async () => {
+    const changed = fixture({ request: framed({ call: MAIN, change: 'tool-set' }) })
+    ok(await changed.provider.service.admit({ ...access, request: changed.input }))
+    expect((await changed.drive()).outcome).toMatchObject({ kind: 'completed' })
+    expect((changed.admitted() as readonly Sent[])[0]?.chain).toEqual({
+      followUp: 'none',
+      change: 'tool-set',
+      continues: MAIN,
+      basis: { kind: 'unreadable' },
+    })
+    const none = fixture({ request: framed(null) })
+    ok(await none.provider.service.admit({ ...access, request: none.input }))
+    expect((await none.drive()).outcome).toMatchObject({ kind: 'completed' })
+    expect((none.admitted() as readonly Sent[])[0]?.chain).toEqual({
+      followUp: 'none',
+      change: 'none',
+    })
   })
 
   it('is the material alone, with no tools, when the original request does not fit', async () => {

@@ -12,7 +12,6 @@ import {
   type Message,
 } from '@omne-harness/message'
 import type * as M from '@omne-harness/model-contract'
-import { replaySourceCall } from '@omne-harness/model-contract'
 import type { ModelRequestPreparation } from '@omne-harness/model-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { planDefaultCompaction } from './default-plan.ts'
@@ -141,7 +140,7 @@ async function prepareSummary<P>(
   })
 }
 
-/** The request of the main loop as it last went out, with the instruction after it: it reads what that request cached. */
+/** The request of the main loop as it last went out, with the instruction after it: it continues the main loop's last call. */
 function originalRequest(
   input: CompactionRequest['input'],
   instruction: Message,
@@ -149,16 +148,12 @@ function originalRequest(
 ): M.AssembledModelInput {
   const byRef = new Map(input.history.entries.map(entry => [entry.ref, entry]))
   const entries = input.history.logOrder.flatMap(ref => byRef.get(ref) ?? [])
-  const last = entries.findLast(
-    entry => (entry.sourceCall ?? replaySourceCall(entry.message)) !== null,
-  )
-  const continues = last === undefined ? null : (last.sourceCall ?? replaySourceCall(last.message))
   return {
     ...assembledFor(input, [...entries.flatMap(entry => entry.represented), instruction], true),
     source: provider,
     followUp: 'none',
-    change: 'none',
-    continues,
+    change: input.continues?.change ?? 'none',
+    continues: input.continues?.call ?? null,
   }
 }
 

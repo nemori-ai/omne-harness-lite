@@ -184,6 +184,21 @@ describe('prepare', () => {
     expect(JSON.stringify(result.state)).not.toContain('read it')
   })
 
+  it('freezes the call the main loop continues and how its prefix changed, for the summary request to continue it', async () => {
+    const w = await createWorld({ meter: meterBy(500) })
+    okOf(await prepared(w))
+    expect(w.frozen[0]).not.toHaveProperty('continues')
+    const first = w.candidates.at(-1)
+    if (first === undefined) throw new Error('no candidate')
+    const call = w.adopt(first, true)
+    const result = okOf(await prepared(w))
+    if (result.kind !== 'needs-compaction')
+      throw new Error(`expected needs-compaction, got ${result.kind}`)
+    const candidate = w.candidates.at(-1)
+    expect(candidate?.assembled.continues).toBe(call)
+    expect(w.frozen.at(-1)?.continues).toEqual({ call, change: candidate?.assembled.change })
+  })
+
   it('rejects compaction context from a different history evidence before freezing', async () => {
     const w = await createWorld({ meter: meterBy(500) })
     const read = w.f.history.compactionContext.bind(w.f.history)

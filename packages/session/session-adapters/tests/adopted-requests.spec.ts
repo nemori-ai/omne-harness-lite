@@ -40,12 +40,21 @@ function requestsOver(
 }
 
 describe('the request a forked session continues', () => {
+  const at = (call: string | null): Forked => ({
+    kind: 'forked',
+    source: parent,
+    epoch: 'epoch:0',
+    reply: '4',
+    previous: '2',
+    call,
+  })
+  const over =
+    (fork: Forked) =>
+    (scope: AdoptedScope): AdoptedRead | Forked =>
+      scope.inherited === true ? fork : { kind: 'value', value: PART }
+
   it('is read under the access to the forked session, in the session it was forked from', async () => {
-    const forked = (scope: AdoptedScope): AdoptedRead | Forked =>
-      scope.inherited === true
-        ? { kind: 'forked', source: parent, call: 'mcall_1' }
-        : { kind: 'value', value: PART }
-    const { read, asked, checked } = requestsOver(forked)
+    const { read, asked, checked } = requestsOver(over(at('mcall_1')))
     expect(await read()).toEqual({ kind: 'value', value: PART })
     expect(asked).toEqual([
       { tenant: child.tenant, session: child.session, reference: undefined, inherited: true },
@@ -54,6 +63,16 @@ describe('the request a forked session continues', () => {
     expect(checked().map(request => request.target)).toEqual([
       { kind: 'session', session: child.session },
     ])
+  })
+
+  it('is asked for by the point of the fork when the reply there names no call', async () => {
+    const { read, asked } = requestsOver(over(at(null)))
+    expect(await read()).toEqual({ kind: 'value', value: PART })
+    expect(asked.at(-1)).toEqual({
+      tenant: child.tenant,
+      session: parent,
+      point: { epoch: 'epoch:0', reply: '4', previous: '2' },
+    })
   })
 
   it('is null for a session that was not forked, and nothing is read when its access is denied', async () => {

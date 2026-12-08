@@ -24,7 +24,7 @@ function scene() {
   item('e1', 'step', reference('mcall_a_2'), 4n, 1n)
   item('e0', 'request', reference('mcall_a_2'), 1n, 0n)
   item('x1', 'request', reference('mcall_a_2'), 2n, 1n)
-  const read = (call: string) => {
+  const read = (call: string | null) => {
     const out = readRequestKeys.read({ tenant: 't', session: 's', call }, port as never)
     return out.kind === 'read' ? out.output : out
   }
@@ -43,6 +43,21 @@ it('finds the request adopted for a call in the unsettled executions of the sess
       keys: [{ execution: 'e1', item: reference('mcall_a_20') }],
     })
     expect(s.read('mcall_b_2')).toEqual({ kind: 'keys', keys: [] })
+  } finally {
+    s.db.close()
+  }
+})
+
+it('without a call, lists the newest requests of the unsettled executions of the session', () => {
+  const s = scene()
+  try {
+    expect(s.read(null)).toEqual({
+      kind: 'keys',
+      keys: [
+        { execution: 'e1', item: reference('mcall_a_20') },
+        { execution: 'e1', item: reference('mcall_a_2') },
+      ],
+    })
   } finally {
     s.db.close()
   }

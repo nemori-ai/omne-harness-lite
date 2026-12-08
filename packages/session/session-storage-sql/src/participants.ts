@@ -778,14 +778,26 @@ export function decodeSessionExecution(output: JsonValue): SessionExecution | nu
 }
 
 /** The model call a forked session continues, and the session it was forked from. */
-export type SessionForkCall = Readonly<{ source: string; call: string }>
+export type SessionForkCall = Readonly<{
+  source: string
+  epoch: string
+  reply: string
+  previous: string | null
+  call: string | null
+}>
 
 export function decodeSessionForkCall(output: JsonValue): SessionForkCall | null | 'malformed' {
   const value = recordOf(output)
   if (value?.['kind'] === 'none') return null
-  const { source, call } = value ?? {}
-  return value?.['kind'] === 'call' && typeof source === 'string' && typeof call === 'string'
-    ? { source, call }
+  const { source, epoch, reply, previous, call } = value ?? {}
+  const optional = (item: unknown) => item === null || typeof item === 'string'
+  return value?.['kind'] === 'point' &&
+    typeof source === 'string' &&
+    typeof epoch === 'string' &&
+    typeof reply === 'string' &&
+    optional(previous) &&
+    optional(call)
+    ? { source, epoch, reply, previous: previous as string | null, call: call as string | null }
     : 'malformed'
 }
 

@@ -1,6 +1,7 @@
 import type { AgentExecutionId, DurableEvidence } from '@omne-harness/agent-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
+import { decodeFixedRequestRecord } from '@omne-harness/request-context-contract'
 import type { SessionId } from '@omne-harness/session-contract'
 import type { SessionRequestChoice } from '@omne-harness/session-cordis-contract'
 import {
@@ -11,11 +12,13 @@ import {
   decodeExecutionRequestChoices,
   decodeExecutionRequestKeys,
   decodeExecutionSessionAdoption,
+  type SessionForkCall,
 } from '@omne-harness/session-storage-sql/participants'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import { viewOfItems, type ExecutionView, type RequestView } from '../journal/index.ts'
 import { blobRowDigest } from './journal-batch.ts'
 import { readBlob, type Reader, type Scope } from './journal-read.ts'
+import { contextEpochOf } from './history-epoch.ts'
 import { keep } from '../testing/canonical.ts'
 
 type AdoptedPart = Readonly<{
@@ -31,8 +34,9 @@ type AdoptedPart = Readonly<{
 export type Unread = Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 export type AdoptedRead = Readonly<{ kind: 'value'; value: AdoptedPart | null }> | Unread
-/** A forked session asked for the request it continues: the one adopted for this call in its source. */
-export type Forked = Readonly<{ kind: 'forked'; source: string; call: string }>
+/** A forked session asked for the request it continues: the one adopted for the call that wrote the reply at its point. */
+export type Forked = Readonly<{ kind: 'forked' }> & SessionForkCall
+export type ForkPoint = Pick<SessionForkCall, 'epoch' | 'reply' | 'previous'>
 
 export type ChoicesRead =
   | Readonly<{ kind: 'value'; value: readonly SessionRequestChoice[] | null }>
@@ -46,6 +50,7 @@ export type AdoptedScope = Readonly<{
   session: SessionId
   reference?: string | undefined
   call?: string | undefined
+  point?: ForkPoint | undefined
   inherited?: true | undefined
 }>
 
@@ -187,6 +192,72 @@ async function storedFor(
     : { execution: key.execution, request }
 }
 
+async function storedRequests(read: Reader, scope: Scope): Promise<readonly Found[] | Unread> {
+  const output = await read(EXECUTION_RECORD_HANDLERS.requestKeys, { ...scope, call: null })
+  if (output.kind === 'unread') return unread(`the request keys are not readable: ${output.reason}`)
+  const found: Found[] = []
+  for (const key of decodeExecutionRequestKeys(output.output) ?? []) {
+    const keys = [{ family: 'request', item: key.item }]
+    const items = await read(EXECUTION_RECORD_HANDLERS.items, {
+      ...scope,
+      execution: key.execution,
+      keys,
+    })
+    if (items.kind === 'unread') return unread(`the request is not readable: ${items.reason}`)
+    const decoded = decodeExecutionRecordItems(items.output)
+    const request =
+      decoded?.kind === 'items'
+        ? viewOfItems(key.execution as AgentExecutionId, decoded.items).requests.at(-1)
+        : undefined
+    if (request !== undefined && request.voided === null)
+      found.push({ execution: key.execution, request })
+  }
+  return found
+}
+
+function boundedBy(point: ForkPoint, part: AdoptedPart): boolean {
+  const decoded = decodeFixedRequestRecord(part.record)
+  if ('failure' in decoded) return false
+  const { epoch, upper } = decoded.ok.coverage.history
+  const boundary = upper.kind === 'empty' ? 0n : BigInt(upper.seq) + 1n
+  const previous = point.previous === null ? 0n : BigInt(point.previous)
+  return (
+    epoch === contextEpochOf(point.epoch) && previous <= boundary && boundary < BigInt(point.reply)
+  )
+}
+
+/** The request of the call that wrote the reply at a fork point: the newest one whose boundary comes right before it. */
+async function adoptedAt(
+  input: Readonly<{ executions: Iterable<ExecutionView>; read: Reader; scope: Scope }> &
+    Readonly<{ blobs: Map<string, string> }>,
+  point: ForkPoint,
+): Promise<AdoptedRead> {
+  const stored = await storedRequests(input.read, input.scope)
+  if ('kind' in stored) return stored
+  const open = [...input.executions].flatMap(execution =>
+    execution.requests
+      .filter(request => request.voided === null)
+      .map(request => ({ execution: execution.execution, request })),
+  )
+  const parts: AdoptedPart[] = []
+  for (const found of [...open, ...stored]) {
+    const read = await live(input.read, input.scope, input.blobs, found)
+    if (read.kind !== 'value') return read
+    if (read.value !== null) parts.push(read.value)
+  }
+  const retained = await kept(input.read, input.scope)
+  if (retained !== null && 'kind' in retained) return retained
+  if (retained !== null) parts.push(retained)
+  const value = parts
+    .filter(part => boundedBy(point, part))
+    .reduce<AdoptedPart | null>(
+      (newest, part) =>
+        newest === null || BigInt(part.order) > BigInt(newest.order) ? part : newest,
+      null,
+    )
+  return { kind: 'value', value }
+}
+
 async function forkedFrom(read: Reader, scope: Scope): Promise<AdoptedRead | Forked> {
   const output = await read(SESSION_FORK_CALL_HANDLER, { ...scope })
   if (output.kind === 'unread') return unread(`the fork is not readable: ${output.reason}`)
@@ -206,6 +277,8 @@ export async function readAdoptedIn(
   }>,
 ): Promise<AdoptedRead | Forked> {
   if (input.by.inherited === true) return forkedFrom(input.session, input.scope)
+  if (input.by.point !== undefined && input.by.call === undefined)
+    return adoptedAt(input, input.by.point)
   const { reference, call, tenant } = input.by
   const names = call === undefined ? undefined : namesCall(tenant, call)
   const inView = adoptedIn(input.executions, reference, names)
