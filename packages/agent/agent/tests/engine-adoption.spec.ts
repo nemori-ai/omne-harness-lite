@@ -354,3 +354,122 @@ describe('what only the moment can say: the definitions a loop dispatches to, th
     expect(opening.adopted()).toEqual([])
   })
 })
+
+describe('a live loop does not dispatch to a live loop by a name it writes (C108, AG-66)', () => {
+  const NOWHERE: Failure = { kind: 'invalid', field: 'loop', reason: 'no loop is named nowhere' }
+  const calling = (loop: string, live: boolean): LoopData =>
+    ({
+      start: live ? 'open' : 'ask',
+      vars: { chosen: 'talking' },
+      nodes: {
+        ...(live
+          ? {
+              open: {
+                kind: 'live_open',
+                model: '"voice"',
+                instructions: '"talk"',
+                exits: { opened: { to: 'ask' }, failed: { to: 'end' }, blocked: { to: 'end' } },
+              },
+            }
+          : {}),
+        ask: {
+          kind: 'agent',
+          agent: '"helper"',
+          instruction: '"go"',
+          loop,
+          exits: Object.fromEntries(AGENT_ENDS.map(end => [end, { to: 'end' }])),
+        },
+        end: { kind: 'finish', exits: { vetoed: { to: 'end', back: 'budget' } } },
+      },
+    }) as unknown as LoopData
+  const talking = calling('"reads"', true)
+  const held = graphLoops<Principal>({
+    toLive: calling('"live"', true),
+    toTalking: calling('"talking"', true),
+    toReads: talking,
+    toAway: calling('"away"', true),
+    toUnknown: calling('"nowhere"', true),
+    toData: calling('chosen', true),
+    plainToLive: calling('"live"', false),
+    plainToTalking: calling('"talking"', false),
+    talking,
+    reads,
+  })
+  const resolved: string[] = []
+
+  function opening(name: string) {
+    const assembly = createTestAgentDependencies<Principal>()
+    const definition: AgentDefinition = {
+      category: 'AgentDefinition',
+      name: 'caller',
+      type: 'non-master',
+      summary: 'Talks.',
+      references: [AGENTS],
+      attributes: [],
+    }
+    assembly.controls.adoptions.resolve.always(async () => succeed({ definition, extensions: [] }))
+    const admits = createScriptedMessageHandoff<Principal>().port
+    assembly.controls.handoff.prepare.always(input => admits.prepare(input))
+    const opened: string[] = []
+    const journal = {
+      openLoop: async (request: LoopJournalOpen<Principal>) => {
+        opened.push('name' in request.adoption ? request.adoption.name : request.adoption.digest)
+        return fail(BUSY)
+      },
+    }
+    const definitions: LoopDefinitions<Principal> = {
+      facts: held.definitions.facts,
+      resolve: input => {
+        resolved.push(input.name)
+        if (input.name === 'away') return Promise.resolve(fail(AWAY))
+        if (input.name === 'nowhere') return Promise.resolve(fail(NOWHERE))
+        return held.definitions.resolve(input)
+      },
+    }
+    const loops = { journal, definitions, graphs: held.graphs, runs: {} } as never
+    const runtime = ok(createLoopRuntime({ ...assembly.dependencies, loops }, options(), reports))
+    return runtime
+      .invoke({
+        ...alice,
+        execution: execution('exec-1'),
+        operation: operation('invoke-exec-1'),
+        initial: [acceptedInput('input-a', 'first')],
+        grant: null,
+        attendance: 'attended',
+        loop: name,
+      })
+      .then(answer => ({ answer: failure(answer), opened }))
+  }
+  const refused = (loop: string, named: string) => ({
+    answer: {
+      kind: 'unavailable',
+      owner: 'agent-definition',
+      diagnostic: `the loop ${loop} does not fit this Agent definition: the node ask dispatches to the live loop ${named}, and a session a live loop dispatches cannot run a live loop`,
+    },
+    opened: [],
+  })
+
+  it('refuses before anything opens a live loop whose agent node writes the official live loop', async () => {
+    expect(await opening('toLive')).toEqual(refused('toLive', 'live'))
+  })
+
+  it('refuses one whose agent node writes a loop the definitions hold as live, asking them as the caller', async () => {
+    resolved.length = 0
+    expect(await opening('toTalking')).toEqual(refused('toTalking', 'talking'))
+    expect(resolved).toEqual(['toTalking', 'talking'])
+  })
+
+  it('answers that the basis is unavailable when the named loop cannot be read, and opens nothing', async () => {
+    expect(await opening('toAway')).toEqual({ answer: AWAY, opened: [] })
+  })
+
+  it.each([
+    ['a loop that is not live', 'toReads'],
+    ['a name no loop has: the call answers it by the rules there are', 'toUnknown'],
+    ['a name from the data: judged when the call is issued', 'toData'],
+    ['a loop that is not live itself, writing the live loop', 'plainToLive'],
+    ['a loop that is not live itself, writing a live loop', 'plainToTalking'],
+  ])('opens %s', async (_case, name) => {
+    expect(await opening(name)).toEqual({ answer: BUSY, opened: [name] })
+  })
+})

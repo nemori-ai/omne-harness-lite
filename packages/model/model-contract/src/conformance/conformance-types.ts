@@ -1,4 +1,5 @@
 import type { TenantId } from '@omne-harness/legal-identity'
+import type { Message } from '@omne-harness/message'
 import type {
   ConsumerRef,
   DispatchId,
@@ -69,8 +70,10 @@ export type ConformanceTransport = Readonly<{
 /** The live calls of the subject, and the steps a live call's upstream takes. */
 export type ConformanceLive<P> = Readonly<{
   calls: ModelLiveCalls<P>
-  /** Admits a live call on a profile that takes text and voice in. */
-  admit(label: string): Promise<ConformanceCall>
+  /** Admits a live call on a profile that takes text and voice in, opening with the history when given. */
+  admit(label: string, history?: readonly Message[]): Promise<ConformanceCall>
+  /** The history the upstream session of the call was started with; null while none was started. */
+  opening(input: ConformanceCall): Promise<readonly Message[] | null>
   /** The session of the call opens, or its upstream closes it. */
   upstream(input: ConformanceCall & Readonly<{ step: 'open' | 'close' }>): Promise<void>
   /** This process loses the live body of the call before it settles. */
@@ -158,6 +161,7 @@ export const CONFORMANCE_OBLIGATIONS = [
   'live-end-after-settle-idempotent',
   'live-media-by-phase-and-modality',
   'live-call-of-another-tenant-unknown',
+  'live-history-reaches-upstream',
   'live-lost-body-unavailable',
 ] as const
 

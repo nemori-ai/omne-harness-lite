@@ -23,14 +23,14 @@ describe('the sources of a batch, from what Session admitted (AG-61)', () => {
       ['input-1', { source: 'test.person' }],
       ['input-2', { source: 'session.background-outcome' }],
     ])
-    expect(ok(provenanceOf([input('input-1'), input('input-2')], sources, calls, null))).toEqual([
+    expect(ok(provenanceOf([input('input-1'), input('input-2')], sources, calls, []))).toEqual([
       { source: 'test.person' },
       { source: 'session.background-outcome', background: { call: 'call-1', ended: 'failed' } },
     ])
   })
 
   it('an input no admission names is not given a source: the batch is unavailable', () => {
-    const answer = provenanceOf([input('input-1')], new Map(), undefined, null)
+    const answer = provenanceOf([input('input-1')], new Map(), undefined, [])
     expect(answer).toEqual({
       failure: {
         kind: 'unavailable',
@@ -50,23 +50,43 @@ describe('what a live call said, given with each of its inputs (C216)', () => {
     event: { t: 'asleep', on: true },
   }
 
-  it('gives an input of the live source what its call said, and reads no said of another source', () => {
+  it('gives an input of either live source what its call said as live, and another input its said as said', () => {
+    const TRACE = 'session.live-trace'
     const admitted = new Map([
       ['input-1', { source: LIVE, said }],
       ['input-2', { source: 'test.person', said }],
       ['input-3', { source: LIVE }],
+      ['input-4', { source: TRACE, said }],
     ])
-    const inputs = [input('input-1'), input('input-2'), input('input-3')]
-    expect(ok(provenanceOf(inputs, admitted, undefined, LIVE))).toEqual([
+    const inputs = [input('input-1'), input('input-2'), input('input-3'), input('input-4')]
+    expect(ok(provenanceOf(inputs, admitted, undefined, [LIVE, TRACE]))).toEqual([
       { source: LIVE, live: said },
-      { source: 'test.person' },
+      { source: 'test.person', said },
       { source: LIVE },
+      { source: TRACE, live: said },
     ])
+  })
+
+  it('gives what a dispatch said of its message field by field, and nothing to an input that said nothing', () => {
+    const message = { from: 'sess-a', agent: 'researcher', relation: 'child', text: 'found it' }
+    const admitted = new Map([
+      ['input-1', { source: 'dispatch.message', said: message }],
+      ['input-2', { source: 'dispatch.message' }],
+    ])
+    const inputs = [input('input-1'), input('input-2')]
+    expect(ok(provenanceOf(inputs, admitted, undefined, [LIVE]))).toEqual([
+      { source: 'dispatch.message', said: message },
+      { source: 'dispatch.message' },
+    ])
+    const bad = new Map([['input-1', { source: 'dispatch.message', said: { n: Number.NaN } }]])
+    expect(provenanceOf([input('input-1')], bad, undefined, [LIVE])).toMatchObject({
+      failure: { kind: 'unavailable', diagnostic: 'what the producer said of input-1 is not data' },
+    })
   })
 
   it('does not hand on what is not data: the batch is unavailable', () => {
     const admitted = new Map([['input-1', { source: LIVE, said: { seq: Number.NaN } }]])
-    expect(provenanceOf([input('input-1')], admitted, undefined, LIVE)).toMatchObject({
+    expect(provenanceOf([input('input-1')], admitted, undefined, [LIVE])).toMatchObject({
       failure: { kind: 'unavailable', diagnostic: 'what the call said of input-1 is not data' },
     })
   })
@@ -88,7 +108,7 @@ describe('whether named sources still reach, from the journal entries and the sn
     reachOf(
       held,
       { execution: at, sources: [BACKGROUND], entries },
-      { background: BACKGROUND, live: null },
+      { background: BACKGROUND, live: [] },
     )
 
   it('cannot tell while an entry Tool delivered lies past what Session consumed; entries of Model do not count', () => {
@@ -115,7 +135,11 @@ describe('whether named sources still reach, from the journal entries and the sn
       callRegistrations: [],
     } as unknown as WorkSnapshot
     const judged = (entries: readonly AgentJournalEntry[]) =>
-      reachOf(held, { execution: at, sources: [live], entries }, { background: BACKGROUND, live })
+      reachOf(
+        held,
+        { execution: at, sources: [live], entries },
+        { background: BACKGROUND, live: [live] },
+      )
     expect(ok(judged([]))).toBe('unreachable')
     expect(judged([model])).toMatchObject({ failure: { kind: 'unavailable' } })
   })

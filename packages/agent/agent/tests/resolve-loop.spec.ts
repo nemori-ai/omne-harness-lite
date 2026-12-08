@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LoopDefinitions, ResolvedLoop } from '@omne-harness/agent-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
-import { OFFICIAL_LOOP, resolveLoop } from '../src/official-loop/index.ts'
+import { LIVE_LOOP, OFFICIAL_LOOP, resolveLoop } from '../src/official-loop/index.ts'
 
 const access = { principal: 'p', tenant: 't' as never }
 const held = (version: string): ResolvedLoop => ({
@@ -35,6 +35,12 @@ describe('resolving a loop by name (Agent SPEC「选与采用」)', () => {
     expect(await resolveLoop(definitions, { ...access, name: 'default' })).toEqual({
       ok: OFFICIAL_LOOP,
     })
+    expect(asked).toEqual([])
+  })
+
+  it('answers the official live loop for `live` without asking the port (C204)', async () => {
+    const { asked, definitions } = holding('1')
+    expect(await resolveLoop(definitions, { ...access, name: 'live' })).toEqual({ ok: LIVE_LOOP })
     expect(asked).toEqual([])
   })
 

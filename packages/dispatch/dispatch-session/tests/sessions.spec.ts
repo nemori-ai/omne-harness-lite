@@ -681,6 +681,26 @@ describe('sending an input of a dispatch', () => {
       expect(text).toContain(part)
   })
 
+  it('carries what it said as data beside the words for people: who sent it, what it is to the receiver, the text', async () => {
+    const { sessions, script, made } = world()
+    script.works.set(PEER, {
+      kind: 'read',
+      value: work(PEER, {
+        relation: { kind: 'child', parent: PARENT as never, basis: {} as never },
+        tree: { root: PARENT as never, depth: 1 },
+      }),
+    })
+    const message = { ...report('hello'), source: 'dispatch.message', input: 'message/1' } as const
+    await sessions.send(TENANT, message)
+    const dispatch = dispatchOf().id
+    await sessions.send(TENANT, { ...report('done'), dispatch })
+    const said = (made('accept') as { value: { said?: unknown } }[]).map(call => call.value.said)
+    expect(said).toEqual([
+      { from: PEER, agent: 'helper', relation: 'child', text: 'hello' },
+      { from: PEER, agent: 'helper', relation: 'child', text: 'done', dispatch },
+    ])
+  })
+
   it.each([
     ['an archived session', failure('archived'), { kind: 'refused', reason: 'archived' }],
     ['a frozen session', failure('frozen'), { kind: 'refused', reason: 'archived' }],

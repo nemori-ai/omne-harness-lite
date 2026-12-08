@@ -74,13 +74,14 @@ export function createCreating(
     const basis = BASIS(dispatch.id)
     const { agent } = dispatch
     const loop = loopOf(dispatch)
+    const chosen = dispatch.model === null ? {} : { initialModelSelection: dispatch.model }
     if (dispatch.mode === 'handoff') {
       const relation = { kind: 'handoff', origin: parent, basis } as const
       return {
         agent,
         workspace,
         modes: null,
-        standing: { relation, attendance: 'attended', initial, ...loop.standing },
+        standing: { relation, attendance: 'attended', initial, ...loop.standing, ...chosen },
       }
     }
     const now = await modesOf(calls, tenant, dispatch.dispatcher)
@@ -90,7 +91,14 @@ export function createCreating(
       agent,
       workspace,
       modes: { ...now.value, permission: permission as typeof now.value.permission },
-      standing: { relation, attendance: 'unattended', initial, ...fork, ...loop.standing },
+      standing: {
+        relation,
+        attendance: 'unattended',
+        initial,
+        ...fork,
+        ...loop.standing,
+        ...chosen,
+      },
       ...loop.handed,
     }
   }

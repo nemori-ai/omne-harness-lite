@@ -102,12 +102,13 @@ describe('the report and the message put into a session', () => {
 })
 
 describe('what dispatch registers with Session and derives for it', () => {
-  it('declares three sources that accept the system component it is given and always wake the session', () => {
+  it('declares three sources that accept the system component it is given and always wake the session; a message goes through the processors before intake, since it may name media (C105)', () => {
     const accepts = { subject: 'system', component: 'dispatch', screened: false }
+    const screened = { ...accepts, screened: true }
     expect(dispatchInputSources('dispatch')).toEqual([
       { name: 'dispatch.instruction', label: 'Dispatched work', accepts, wake: 'always' },
       { name: 'dispatch.report', label: 'Dispatch report', accepts, wake: 'always' },
-      { name: 'dispatch.message', label: 'Agent message', accepts, wake: 'always' },
+      { name: 'dispatch.message', label: 'Agent message', accepts: screened, wake: 'always' },
     ])
   })
 

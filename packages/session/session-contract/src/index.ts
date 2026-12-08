@@ -252,10 +252,16 @@ export {
 } from './workspace-selection.ts'
 export {
   handedGraphProblem,
+  LOOP_SELECTION_BLOCK,
   loopGraphDigest,
   loopSelection,
+  loopSelectionBlock,
+  loopSelections,
+  runLoopSelection,
   loopSelectionText,
+  type LoopSelectionBlock,
   type SessionLoopSelection,
+  type SessionLoopSelections,
 } from './loop-selection.ts'
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts'
 export { batchEvidence } from './batch-evidence.ts'
@@ -275,6 +281,7 @@ export {
 export { batchCallKeys, reduce } from './reduce.ts'
 export { consumptionIdOf } from './decide-results.ts'
 export { judgeSourceReach, type SourceReach, type SourceReachQuestion } from './source-reach.ts'
+export { foldLive, type LiveFold, type LiveFrameFact } from './live-fold.ts'
 export {
   decideCompactionCommit,
   projectCompactionCommit,
@@ -399,6 +406,7 @@ export {
   heldBack,
 } from './intake.ts'
 export { deliveryReads } from './decide-delivery.ts'
+export { MAX_INPUT_SAID_BYTES } from './decide-intake.ts'
 export {
   archiveCollapse,
   backgroundCalls,
@@ -491,6 +499,13 @@ export {
   type ForkPointJudgment,
   type SessionFork,
 } from './fork.ts'
+export {
+  FORK_SETTLED_WINDOW,
+  forkPointAtEnd,
+  forkRowOf,
+  settledAt,
+  type ForkRow,
+} from './fork-settled.ts'
 export {
   sourceRequestIdentities,
   type SourceRequest,

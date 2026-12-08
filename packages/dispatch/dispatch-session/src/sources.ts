@@ -24,12 +24,13 @@ const LABELS: Readonly<Record<DispatchSource, string>> = {
   message: 'Agent message',
 }
 
-/** The declarations to register with Session: each accepts the system component of dispatch and wakes the session. */
+/** The declarations to register with Session: each accepts the system component of dispatch and wakes the session.
+ * A message may name media, so it goes through the processors before intake that hold them. */
 export function dispatchInputSources(component: string): readonly InputSourceDeclaration[] {
   return (Object.keys(DISPATCH_SOURCES) as DispatchSource[]).map(key => ({
     name: DISPATCH_SOURCES[key],
     label: LABELS[key],
-    accepts: { subject: 'system', component, screened: false },
+    accepts: { subject: 'system', component, screened: key === 'message' },
     wake: 'always',
   }))
 }

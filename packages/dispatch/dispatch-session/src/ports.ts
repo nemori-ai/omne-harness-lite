@@ -9,6 +9,7 @@ import type {
   Modes,
   RoutedInput,
   RunId,
+  SavedModelSelection,
   SessionCreation,
   SessionFailure,
   SessionId,
@@ -27,7 +28,7 @@ type Write = At & Readonly<{ operation: SessionOperationId }>
 export type CreationOfDispatch = Readonly<{
   agent: string
   standing: Required<Pick<SessionCreation, 'relation' | 'attendance' | 'initial'>> &
-    Pick<SessionCreation, 'fork' | 'initialLoop' | 'closing' | 'once'>
+    Pick<SessionCreation, 'fork' | 'initialLoop' | 'closing' | 'once' | 'initialModelSelection'>
   loopGraph?: JsonValue
   workspace: WorkspaceSelection | null
   /** The whole modes of a child session. Null: the session takes the defaults of its tenant. */
@@ -42,10 +43,11 @@ export type SessionCalls = Readonly<{
   fate(input: At & Readonly<{ input: InputId }>): Promise<Called<InputFate>>
   work(input: At): Promise<PortRead<WorkSnapshot | null>>
   modes(input: At): Promise<PortRead<Modes>>
+  modelSelection(input: At): Promise<PortRead<SavedModelSelection | null>>
   cancelRun(input: Write & Readonly<{ run: RunId }>): Promise<Called<unknown>>
   history(
     input: At & Readonly<{ kinds: readonly string[]; cursor: string | null; pageBytes: number }>,
   ): Promise<Called<HistoryPage>>
-  /** The point before the asking message, read as the session itself; null when the session has no such message. */
-  forkPoint(input: At & Readonly<{ asking: string }>): Promise<PortRead<ForkPoint | null>>
+  /** The point before the asking message, or the end of the view when none asks, read as the session; null: none. */
+  forkPoint(input: At & Readonly<{ asking: string | null }>): Promise<PortRead<ForkPoint | null>>
 }>

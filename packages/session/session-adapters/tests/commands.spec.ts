@@ -213,7 +213,7 @@ describe('the commands the session brings', () => {
     const offered = (name: string, param: number, more: Partial<Ports> = {}) =>
       source(succeed('7'), more).commands.candidates!(asker, name, param, signal)
 
-    it('of /loop are the loops the asker can select and the official loop, marking the one selected', async () => {
+    it('of /loop are the loops the asker can select and the official loops, marking the one selected', async () => {
       const loops = async () =>
         succeed([
           { name: 'careful', summary: 'Reviews before it replies.' },
@@ -225,6 +225,7 @@ describe('the commands the session brings', () => {
           { value: 'careful', title: 'Reviews before it replies.', current: true },
           { value: 'broken', unavailable: '两份同名' },
           { value: 'default', title: '官方环' },
+          { value: 'live', title: '通话' },
         ],
       })
       expect(await offer({ selectedLoop: async () => succeed('default') })).toStrictEqual({
@@ -232,6 +233,15 @@ describe('the commands the session brings', () => {
           { value: 'careful', title: 'Reviews before it replies.' },
           { value: 'broken', unavailable: '两份同名' },
           { value: 'default', title: '官方环', current: true },
+          { value: 'live', title: '通话' },
+        ],
+      })
+      expect(await offer({ selectedLoop: async () => succeed('live') })).toStrictEqual({
+        ok: [
+          { value: 'careful', title: 'Reviews before it replies.' },
+          { value: 'broken', unavailable: '两份同名' },
+          { value: 'default', title: '官方环' },
+          { value: 'live', title: '通话', current: true },
         ],
       })
       const none = await offer({ selectedLoop: async () => succeed(null) })

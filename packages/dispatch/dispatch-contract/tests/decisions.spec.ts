@@ -21,6 +21,7 @@ const sound: AcceptFacts = {
   maxOpen: 4,
   contextCopy: 'given',
   loop: 'none',
+  model: 'none',
   graph: { kind: 'none' },
   definition: { kind: 'none' },
 }
@@ -33,7 +34,7 @@ describe('a request that does not hold when it is asked for is refused with its 
     expect(accept({ mode: 'spawn' })).toEqual({ kind: 'accept' })
     expect(accept({ mode: 'handoff', agentType: 'master' })).toEqual({ kind: 'accept' })
     for (const mode of ['delegate', 'spawn'] as const)
-      expect(accept({ mode, loop: 'fits' })).toEqual({ kind: 'accept' })
+      expect(accept({ mode, loop: 'fits', model: 'fits' })).toEqual({ kind: 'accept' })
   })
 
   it('a loop is judged against a definition the tenant sees: an unknown definition is said first', () => {
@@ -54,6 +55,11 @@ describe('a request that does not hold when it is asked for is refused with its 
       'the loop it names does not fit the target definition (DP-13)',
       { loop: 'unfit' },
       'loop-unfit',
+    ],
+    [
+      'the model or the effort it names is not one the new session may start on (C104)',
+      { model: 'unfit' },
+      'model-unfit',
     ],
     [
       'a spawn whose session has no moment to fork at',

@@ -192,6 +192,8 @@
 - `JournalEntryRecord` · `receiving.d.ts`
 - `JournalSubmitLineage` · `journal.d.ts`
 - `Judgment` · `judgment.d.ts`
+- `LIVE_FROM_LIVE` · `loop-fit.d.ts`
+- `LIVE_LOOP_NAME` · `loop-name.d.ts`
 - `LOOP_CARD_CLOSINGS` · `loop-record-shape.d.ts`
 - `LOOP_DEFINITION_CATALOG` · `loop-catalog.d.ts`
 - `LOOP_FILE` · `loop-definition.d.ts`
@@ -199,6 +201,7 @@
 - `LOOP_GRAPH_LIMITS` · `loop-check.d.ts`
 - `LOOP_POINT_ALLOWS` · `loop-definition.d.ts`
 - `LOOP_RECORD_SCHEMA` · `loop-journal.d.ts`
+- `LiveLoopDispatch` · `loop-live.d.ts`
 - `LoopAct` · `loop-act.d.ts`
 - `LoopActTarget` · `loop-record-shape.d.ts`
 - `LoopAdmissionAnswer` · `loop-act.d.ts`
@@ -250,6 +253,7 @@
 - `LoopJournalOpen` · `loop-journal.d.ts`
 - `LoopKinds` · `loop-fit.d.ts`
 - `LoopLack` · `loop-fit.d.ts`
+- `LoopLiveModel` · `loop-ports.d.ts`
 - `LoopLiveTarget` · `loop-record-shape.d.ts`
 - `LoopMapNode` · `loop-graph.d.ts`
 - `LoopMedia` · `loop-ports.d.ts`
@@ -314,6 +318,12 @@
 - `NestedActionTarget` · `passages.d.ts`
 - `NestedActionVerdict` · `passages.d.ts`
 - `OFFICIAL_LOOP_NAME` · `loop-name.d.ts`
+- `OFFICIAL_LOOP_NAMES` · `loop-name.d.ts`
+- `OPENING_INSTRUCTIONS_JOINT` · `request.d.ts`
+- `Opening` · `request.d.ts`
+- `OpeningCoverage` · `request.d.ts`
+- `OpeningRecipient` · `request.d.ts`
+- `OpeningTurn` · `request.d.ts`
 - `OriginalInputAcceptance` · `journal.d.ts`
 - `OutputRefusalReason` · `judgment.d.ts`
 - `POINT_OUTPUTS` · `judge-output.d.ts`
@@ -444,9 +454,12 @@
 - `evaluateLoopExpression` · `loop-expression.d.ts`
 - `extendLoopRecord` · `loop-record.d.ts`
 - `foldLoopRecord` · `loop-record.d.ts`
+- `isLiveLoop` · `loop-live.d.ts`
+- `isLiveLoopGraph` · `loop-live.d.ts`
 - `isLoopData` · `loop-record-codec.d.ts`
 - `isLoopDetachAction` · `identity.d.ts`
 - `isLoopPointPosition` · `loop-definition.d.ts`
+- `isOfficialLoopName` · `loop-name.d.ts`
 - `judgeAccess` · `identity.d.ts`
 - `judgeAdoption` · `identity.d.ts`
 - `judgeAgentDefinition` · `judge-definition.d.ts`
@@ -459,6 +472,7 @@
 - `judgeInjectedReminder` · `judge-output.d.ts`
 - `judgeInputOrigin` · `judge-handoff.d.ts`
 - `judgeLoopExtensions` · `judge-extensions.d.ts`
+- `liveLoopDispatches` · `loop-live.d.ts`
 - `loopBodyContract` · `loop-package.d.ts`
 - `loopCallAction` · `identity.d.ts`
 - `loopCalls` 仅类型 · `loop-graph.d.ts`
@@ -490,6 +504,7 @@
 - `narrowLoopCatalog` · `loop-catalog.d.ts`
 - `nestedActionOf` · `identity.d.ts`
 - `nestedPositionOf` · `identity.d.ts`
+- `openingInstructions` · `request.d.ts`
 - `parseLoopGraph` · `loop-check.d.ts`
 - `pointObjectProblem` · `loop-definition.d.ts`
 - `stepOfToolAction` · `identity.d.ts`
@@ -498,6 +513,7 @@
 - `withLoopFacts` · `loop-fit.d.ts`
 - `workflowBodyContract` · `workflow-package.d.ts`
 - `workflowDefinitionCategoryDisplay` · `workflow-definition.d.ts`
+- `writtenNames` 仅类型 · `loop-fit.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
 
@@ -2165,7 +2181,7 @@ export declare function judgeAuthority(value: unknown): Outcome<Authority, Struc
 
 ```ts
 export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contract.ts';
-export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, checkLoopGraph, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopGraphProblemText, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
+export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES, checkLoopGraph, isOfficialLoopName, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopGraphProblemText, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
 export type { LoopDefinition, LoopDefinitionProblem, LoopDefinitionRefusal, LoopPointAllow, LoopPointDeclaration, } from './loop-definition.ts';
 export { GRAPH_BODY_LIMITS } from './graph-package.ts';
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts';
@@ -2181,7 +2197,8 @@ export { loopGraphGuide } from './loop-authoring.ts';
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts';
 export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts';
 export type * from './loop-fit.ts';
-export { definitionLoopStanding, loopFit, loopGraphDispatches, loopGraphNeeds, loopLackText, loopNeeds, withLoopFacts, } from './loop-fit.ts';
+export { definitionLoopStanding, LIVE_FROM_LIVE, loopFit, loopGraphDispatches, loopGraphNeeds, loopLackText, loopNeeds, withLoopFacts, } from './loop-fit.ts';
+export { LIVE_LOOP_NAME, isLiveLoop, isLiveLoopGraph, liveLoopDispatches, type LiveLoopDispatch, } from './loop-live.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
@@ -2204,6 +2221,7 @@ export type * from './journal.ts';
 export type * from './passages.ts';
 export type * from './receiving.ts';
 export type * from './request.ts';
+export { OPENING_INSTRUCTIONS_JOINT, openingInstructions } from './request.ts';
 export type * from './loop-named.ts';
 export { loopNamedCallOf } from './loop-named.ts';
 export type * from './loop-ports.ts';
@@ -2349,6 +2367,7 @@ export type InputProvenance = Readonly<{
         ended: string;
     }>;
     live?: LoopData;
+    said?: LoopData;
 }>;
 export type SourceReachAnswer = 'unreachable' | 'waiting';
 export interface AgentJournalReading<P> {
@@ -2540,7 +2559,7 @@ export type LoopAct = Readonly<{
 ```ts
 import { type LoopNodeCatalog } from './loop-catalog.ts';
 export declare const LOOP_NODE_SUMMARIES: {
-    readonly take: 'Takes the inputs that wait for the run. answer.inputs lists each input with id, text and source, and with background, live or media when it came from them. Without wait, it takes what is there at once, even nothing. With wait true, it waits for a person. With wait a list of sources, it waits for an input from one of them. most limits how many it takes.';
+    readonly take: 'Takes the inputs that wait for the run. answer.inputs lists each input with id, text and source, and with background, live or media when it came from them, and with said when its producer said it as data. Without wait, it takes what is there at once, even nothing. With wait true, it waits for a person. With wait a list of sources, it waits for an input from one of them. most limits how many it takes.';
     readonly model: 'Asks the model of the session with the conversation so far. On reply, answer has text and actions, each action with id, name and arguments. On the other outcomes, answer has text.';
     readonly act: 'Does the actions of one reply, given by their ids. answer.outcomes has one item for each action, with id, kind, ok, text and data.';
     readonly compact: 'Compacts the conversation of the session.';
@@ -2552,10 +2571,11 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly chat: 'Asks the model in model one question: prompt, with system and media when given. answer has text, and limit is true when the reply stopped at its output limit. With output, a JSON Schema, answer.value is the reply read by that schema. The schema is of a subset: the top is an object, and every object gives properties, lists each of them once in required and sets additionalProperties to false. An array gives items. Any other value gives one type (string, number, integer, boolean or null) and may give enum. Any schema may give description.';
     readonly decide: 'Asks the decisions model in model one question about state: instructions say what to judge, and the model chooses one of options. The node leaves by the name of the chosen option, and answer.choice is that name.';
     readonly generate: 'Asks the generation model in model to make media from parameters. answer.products lists each product with kind and ref.';
-    readonly live_open: 'Opens a live call with the live model in model and gives it instructions. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call.';
+    readonly live_open: 'Opens a live call with the live model in model and gives it instructions. Without model, it takes the live model the person can choose now, the first by name when there are several. With conversation true, the call opens on the conversation of the session so far: the instructions of the Agent definition come before instructions, and the words said so far are the history of the call. Give history or conversation, not both. media is a handshake reference: with it, the voice goes straight between a device and the model. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call.';
     readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
     readonly live_end: 'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.';
-    readonly agent: 'Gives instruction to the agent in agent, with loop, expectation and shape when given. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool.';
+    readonly agent: 'Gives instruction to an agent. mode delegate (the default) hands it to the Agent definition in agent; mode spawn starts a new agent, from agent when given. loop, model, effort, expectation and shape are passed on when given; model is the name of a chat model and effort is low, medium, high or xhigh. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool. A live loop cannot dispatch to a live loop: the node leaves by blocked.';
+    readonly select_loop: 'Selects the loop in loop for the next runs of this session, or clears the selection when loop is null: a call of Loops use or clear. The run under way keeps its loop. answer.data has outcome, loop and detail. unavailable: nothing changed. unknown: the change may have been sent; the node can run again, as the same selection changes nothing twice.';
     readonly workflow: 'Runs the published workflow definition in name on input. answer has ok, text and data of its outcome, and withdrawn when it was interrupted. With detach true, it runs in the background like a detached tool.';
     readonly finish: 'Ends the run, and says reply when given. The node leaves by vetoed when a veto stops the end.';
     readonly fail: 'Ends the run as failed, because of reason. cause cannot-fit says that the loop does not fit the session.';
@@ -2603,6 +2623,7 @@ export type LoopNodeEntry = Readonly<{
     fields: Readonly<Record<string, LoopFieldRule>>;
     outcomes: readonly string[];
     named?: string;
+    exclusive?: readonly string[];
     uses: readonly LoopNodeUse[];
 }> & (Readonly<{
     where: 'top';
@@ -2868,8 +2889,14 @@ export declare const LOOP_DEFINITION_CATALOG: {
             readonly model: LoopFieldRule;
             readonly instructions: LoopFieldRule;
             readonly history: LoopFieldRule;
+            readonly conversation: LoopFieldRule;
             readonly voice: LoopFieldRule;
+            readonly media: LoopFieldRule;
         };
+        readonly exclusive: readonly [
+            "conversation",
+            "history"
+        ];
         readonly outcomes: readonly [
             "opened",
             "failed",
@@ -2921,9 +2948,12 @@ export declare const LOOP_DEFINITION_CATALOG: {
     readonly agent: {
         readonly where: 'anywhere';
         readonly fields: {
+            readonly mode: LoopFieldRule;
             readonly agent: LoopFieldRule;
             readonly instruction: LoopFieldRule;
             readonly loop: LoopFieldRule;
+            readonly model: LoopFieldRule;
+            readonly effort: LoopFieldRule;
             readonly expectation: LoopFieldRule;
             readonly shape: LoopFieldRule;
             readonly detach: LoopFieldRule;
@@ -2950,6 +2980,27 @@ export declare const LOOP_DEFINITION_CATALOG: {
                 equals: boolean;
                 outcomes: string[];
             }
+        ];
+    };
+    readonly select_loop: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly loop: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "selected",
+            "refused",
+            "blocked",
+            "unavailable",
+            "unknown"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'tool';
+                readonly name: 'Loops';
+            }
+        ];
+        readonly variants: readonly [
         ];
     };
     readonly workflow: {
@@ -3031,6 +3082,12 @@ export declare const LOOP_GRAPH_LIMITS: JsonLimits;
 export declare function parseLoopGraph(raw: unknown, catalog: LoopNodeCatalog): Outcome<LoopGraph, readonly LoopGraphProblem[]>;
 ```
 
+## 声明文件 `loop-chunks.d.ts`
+
+```ts
+export declare function chunks(text: string, limit: number): string[];
+```
+
 ## 声明文件 `loop-definition.d.ts`
 
 ```ts
@@ -3038,7 +3095,7 @@ import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { LoopPointPosition } from './extensions.ts';
 import { type LoopGraphProblem } from './loop-graph.ts';
-import { OFFICIAL_LOOP_NAME } from './loop-name.ts';
+import { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES, isOfficialLoopName } from './loop-name.ts';
 import type { LoopData } from './loop-record.ts';
 export declare const LOOP_FILE = "LOOP.md";
 export declare const LOOP_GRAPH_FILE = "loop.json";
@@ -3069,7 +3126,7 @@ export type LoopDefinitionProblem = Readonly<{
     reason: string;
 }>;
 export declare const LOOP_POINT_POSITION: RegExp;
-export { OFFICIAL_LOOP_NAME };
+export { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES, isOfficialLoopName };
 type Plain = Readonly<Record<string, unknown>>;
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>;
 export declare const isPlain: (value: unknown) => value is Plain;
@@ -3100,7 +3157,7 @@ export declare function evaluateLoopExpression(source: string, data: Readonly<Re
 import type { ModelKind } from '@omne-harness/model-contract';
 import type { AgentDefinition } from './definition.ts';
 import type { LoopNodeCatalog } from './loop-catalog.ts';
-import { type LoopGraph, type LoopRegion } from './loop-graph.ts';
+import { type LoopCallNode, type LoopGraph, type LoopRegion } from './loop-graph.ts';
 import type { LoopData } from './loop-record.ts';
 export type LoopNeeds = Readonly<{
     tools: readonly string[];
@@ -3137,6 +3194,10 @@ export type LoopLack = Readonly<{
 }> | Readonly<{
     what: 'model-kind';
     kind: ModelKind;
+}> | Readonly<{
+    what: 'live-loop';
+    node: string;
+    loop: string;
 }>;
 export type LoopFit = Readonly<{
     fits: true;
@@ -3147,6 +3208,8 @@ export type LoopFit = Readonly<{
         ...LoopLack[]
     ];
 }>;
+export declare function writtenNames(node: LoopCallNode, field: string): string[];
+export declare const LIVE_FROM_LIVE = "a session a live loop dispatches cannot run a live loop";
 export declare function loopNeeds(graph: LoopGraph, catalog: LoopNodeCatalog): LoopNeeds;
 export declare function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding): LoopFit;
 export declare function loopGraphDispatches(graph: LoopRegion): boolean;
@@ -3319,12 +3382,30 @@ export interface AgentLoopJournal<P> {
 }
 ```
 
+## 声明文件 `loop-live.d.ts`
+
+```ts
+import { type LoopRegion } from './loop-graph.ts';
+import type { LoopData } from './loop-record.ts';
+export { LIVE_LOOP_NAME } from './loop-name.ts';
+export declare function isLiveLoop(graph: LoopRegion): boolean;
+export declare function isLiveLoopGraph(raw: LoopData): boolean;
+export type LiveLoopDispatch = Readonly<{
+    node: string;
+    loop: string;
+}>;
+export declare function liveLoopDispatches(graph: LoopRegion): readonly LiveLoopDispatch[];
+```
+
 ## 声明文件 `loop-name.d.ts`
 
 ```ts
 export declare const LOOP_NAME_TEXT = "[A-Za-z][A-Za-z0-9_-]{0,63}";
 export declare const LOOP_NAME: RegExp;
 export declare const OFFICIAL_LOOP_NAME = "default";
+export declare const LIVE_LOOP_NAME = "live";
+export declare const OFFICIAL_LOOP_NAMES: readonly string[];
+export declare const isOfficialLoopName: (name: string) => boolean;
 export declare function definitionLoopsProblem(defaultLoop: unknown, allowedLoops: unknown): string | undefined;
 ```
 
@@ -3414,6 +3495,7 @@ import type { LoopAsks, LoopFacts } from './loop-fit.ts';
 import type { LoopNamedCall } from './loop-named.ts';
 import type { LoopData } from './loop-record.ts';
 import type { ActionId } from './identity.ts';
+import type { OpeningRecipient } from './request.ts';
 import type { FixedModelRequest, ResultPart, Termination } from '@omne-harness/model-contract';
 import type { ToolCallId } from '@omne-harness/tool-contract';
 import type { ContentReference } from '@omne-harness/content-block';
@@ -3459,6 +3541,12 @@ export interface LoopDefinitions<P> {
         asks: LoopAsks;
     }>): Reply<LoopFacts>;
 }
+export type LoopLiveModel = (Readonly<{
+    kind: 'live';
+}> & OpeningRecipient) | Readonly<{
+    kind: 'refused';
+    text: string;
+}>;
 export type LoopNamedFormed = Readonly<{
     kind: 'formed';
     request: FixedModelRequest;
@@ -3482,6 +3570,9 @@ export interface LoopNamedCalls<P> {
         termination: Termination;
         parts: readonly ResultPart[];
     }>): LoopData;
+    live(input: Access<P> & Readonly<{
+        model: string | null;
+    }>): Reply<LoopLiveModel>;
 }
 export interface LoopCallDestinations<P> {
     of(input: Access<P> & Readonly<{
@@ -4874,6 +4965,42 @@ export type FinalRequest = Readonly<{
     coverage: DurableEvidence;
     alterations: readonly DurableEvidence[];
 }>;
+export type OpeningRecipient = Readonly<{
+    route: string;
+    profile: Adoption;
+    limits: M.LiveLimits;
+}>;
+export type OpeningTurn = Readonly<{
+    role: 'developer' | 'user' | 'assistant';
+    text: string;
+}>;
+export type OpeningCoverage = Readonly<{
+    history: Readonly<{
+        epoch: string;
+        read: number;
+        dropped: number;
+        delivered: number;
+        tokens: number;
+    }>;
+    measurement: 'estimate';
+    instructions: Readonly<{
+        tokens: number;
+        cut: number;
+    }>;
+    placeholders: number;
+    record: DurableEvidence;
+}>;
+export type Opening = Readonly<{
+    kind: 'ready';
+    instructions: string;
+    history: readonly OpeningTurn[];
+    coverage: OpeningCoverage;
+}> | Readonly<{
+    kind: 'unavailable';
+    reason: string;
+}>;
+export declare const OPENING_INSTRUCTIONS_JOINT = "\n\n";
+export declare function openingInstructions(prepared: string, own: string): string;
 export interface RequestPreparation<P> {
     prepare(input: Access<P> & Readonly<{
         advance: Authority;
@@ -4911,6 +5038,17 @@ export interface RequestPreparation<P> {
     }>): Reply<Exclude<Preparation, {
         kind: 'needs-compaction';
     }>>;
+    prepareOpening(input: Access<P> & Readonly<{
+        advance: Authority;
+        action: ActionId;
+        position: ConsumerRef;
+        history: DurableEvidence;
+        inputs: InputBatch;
+        conditions: RuntimeConditions;
+        recipient: OpeningRecipient;
+        instructions: string;
+        definition?: Adoption;
+    }>): Reply<Opening>;
 }
 export interface CurrentConditions<P> {
     read(input: Access<P> & Readonly<{

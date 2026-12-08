@@ -242,6 +242,30 @@ describe('what the check refuses in the shape of a graph', () => {
       ])
     })
 
+    it('live_open opens on the conversation or on a history, never both, and may leave the model and media to the data', () => {
+      const opening = exits('opened', 'failed', 'blocked')
+      const node = { kind: 'live_open', instructions: "'be brief'", exits: opening }
+      expect(placed({ ...node, conversation: true })).toEqual([])
+      expect(placed({ ...node, conversation: true, media: 'item' })).toEqual([])
+      expect(placed(node)).toEqual([])
+      expect(placed({ ...node, conversation: true, history: '[]' })).toEqual([
+        wrong('invalid-field'),
+      ])
+      expect(placed({ ...node, conversation: false })).toEqual([wrong('invalid-field')])
+      expect(placed({ ...node, conversation: 'yes' })).toEqual([wrong('invalid-field')])
+      expect(placed({ ...node, media: 7 })).toEqual([wrong('invalid-field')])
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = {
+        ...node,
+        conversation: true,
+        history: '[]',
+      }
+      const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
+      expect('failure' in parsed ? parsed.failure.map(each => each.reason) : []).toEqual([
+        'live_open: write one of conversation and history, not both',
+      ])
+    })
+
     it('live_say says words to a call in one of three uses, and leaves by taken, seen, refused or unavailable', () => {
       const saying = exits('taken', 'seen', 'refused', 'unavailable')
       const node = { kind: 'live_say', call: "'c-1'", use: 'speak', content: "'hi'", exits: saying }
@@ -361,6 +385,30 @@ describe('what the check refuses in the shape of a graph', () => {
     })
   })
 
+  describe('the select_loop node (C107)', () => {
+    const placed = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = node
+      return problemsOf(graph)
+    }
+    const ends = ['selected', 'refused', 'blocked', 'unavailable', 'unknown']
+    const exits = Object.fromEntries(
+      ends.map(end => [end, { to: end === 'selected' ? 'ok' : 'bad' }]),
+    )
+
+    it('names a loop or null, and leaves by selected, refused, blocked, unavailable or unknown', () => {
+      expect(placed({ kind: 'select_loop', loop: "'planner'", exits })).toEqual([])
+      expect(placed({ kind: 'select_loop', loop: 'null', exits })).toEqual([])
+      expect(placed({ kind: 'select_loop', exits })).toEqual([
+        at('missing-field', 'read', null, ['each']),
+      ])
+      const { unknown: _unknown, ...fewer } = exits
+      expect(placed({ kind: 'select_loop', loop: "'planner'", exits: fewer })).toEqual([
+        at('missing-exit', 'read', 'unknown', ['each']),
+      ])
+    })
+  })
+
   describe('the agent node (C208)', () => {
     const placed = (node: Record<string, unknown>) => {
       const graph = fanning()
@@ -392,6 +440,30 @@ describe('what the check refuses in the shape of a graph', () => {
       expect(placed({ kind: 'agent', agent: "'coder'", exits })).toEqual([wrong('missing-field')])
       const { withdrawn: _withdrawn, ...fewer } = exits
       expect(placed({ ...agent, exits: fewer })).toEqual([wrong('missing-exit', 'withdrawn')])
+    })
+
+    it('spawns without a definition, may name a model and an effort, and needs the definition when it delegates (C106)', () => {
+      const instruction = "'fix it'"
+      const chosen = { model: "'fast'", effort: "'high'" }
+      expect(placed({ kind: 'agent', mode: 'spawn', instruction, ...chosen, exits })).toEqual([])
+      expect(
+        placed({ kind: 'agent', mode: 'spawn', agent: "'coder'", instruction, exits }),
+      ).toEqual([])
+      expect(
+        placed({ kind: 'agent', mode: 'delegate', agent: "'coder'", instruction, exits }),
+      ).toEqual([])
+      const missing = at('missing-field', 'read', null, ['each'])
+      expect(placed({ kind: 'agent', mode: 'delegate', instruction, exits })).toEqual([missing])
+      expect(placed({ kind: 'agent', instruction, exits })).toEqual([missing])
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = { kind: 'agent', instruction, exits }
+      const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
+      expect('failure' in parsed && parsed.failure.map(problem => problem.reason)).toEqual([
+        'agent: agent is required unless mode is spawn',
+      ])
+      expect(placed({ kind: 'agent', mode: 'fork', instruction, exits })).toEqual([
+        wrong('invalid-field'),
+      ])
     })
   })
 

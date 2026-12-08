@@ -484,6 +484,24 @@ describe('what is refused when it is asked for', () => {
     expect(w.copies.asked).toEqual([[TENANT, PARENT, ASKING]])
   })
 
+  it('a spawn no model step made asks for the end of the conversation now, and says why it has none', async () => {
+    const w = world()
+    const unasked = { ...w.ctx(), asking: null }
+    w.copies.answer({ kind: 'none' })
+    expect(await w.registry.dispatch(unasked, { ...ASK, mode: 'spawn' })).toEqual({
+      ...refused('context-unavailable'),
+      detail:
+        'this conversation has a tool call that is not answered yet, so it has no moment to fork at now',
+    })
+    w.copies.answer({ kind: 'moment', moment: 'epoch-1#4' })
+    const spawned = valueOf(await w.registry.dispatch(unasked, { ...ASK, mode: 'spawn' }))
+    expect([spawned.state, spawned.context]).toEqual(['started', 'epoch-1#4'])
+    expect(w.copies.asked).toEqual([
+      [TENANT, PARENT, null],
+      [TENANT, PARENT, null],
+    ])
+  })
+
   it('fixes the moment of the conversation when a spawn is accepted, and keeps it when the same call asks again', async () => {
     const w = world()
     w.copies.answer({ kind: 'moment', moment: 'epoch-1#4' })
@@ -567,6 +585,7 @@ describe('the one report and its one place (DP-01, DP-02, DP-03)', () => {
         source: 'dispatch.report',
         text: 'late report',
         from: { session: dispatch.session, agent: 'helper' },
+        dispatch: dispatch.id,
       },
     ])
     expect(w.waits.answers.size).toBe(0)

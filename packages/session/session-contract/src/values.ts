@@ -1,3 +1,4 @@
+import type { SessionLoopSelection } from './loop-selection.ts'
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
 import type { SessionPermissions } from './permission-values.ts'
 import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts'
@@ -29,6 +30,7 @@ import type {
 } from './identity.ts'
 
 import type { InputSourceName } from './input-sources.ts'
+import type { LiveFrameFact } from './live-fold.ts'
 export type ResidentTool = Readonly<{
   capability: string
   version: string
@@ -156,6 +158,7 @@ export type RunState =
       ordinal: string
       execution: ExecutionRef
       revision: SessionRevision
+      loop?: SessionLoopSelection
     }>
   | Readonly<{ kind: 'terminal'; terminal: RunTerminal }>
 export type Waiting =
@@ -193,6 +196,7 @@ export type RoutedInput =
       source: InputSourceName
       wake?: boolean
       afterRun?: true
+      said?: unknown
     }>
   | Readonly<{
       kind: 'card-decision'
@@ -514,6 +518,7 @@ export type WorkSnapshot = Readonly<{
   deferredInputs?: readonly Readonly<{ input: InputId; run: RunId | null }>[]
   /** Inputs delivered to the model view since the last assistant message. */
   deliveredTail?: readonly InputId[]
+  liveFrames?: readonly Readonly<{ input: InputId; frame: LiveFrameFact }>[]
   releasedScopes?: readonly Readonly<{ task: SessionOperationId; scope: string }>[]
   contextScopes?: readonly ContextScopeBinding[]
   contextRecords?: readonly Readonly<{ scope: string; declaration: DeclarationChange }>[]

@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { getCACertificates, setDefaultCACertificates } from 'node:tls'
+import { upgradeLive, type LiveScript } from './live-socket.ts'
 import { chatRequestOf, interfacePath, renderReply } from './wire.ts'
 
 export const GATEWAY_PATH = '/api/v1/chat/completions'
@@ -106,6 +107,7 @@ function certificate(directory: string): { keyPath: string; certPath: string } {
 export async function startModelGateway(
   answer: GatewayScript = refusal,
   route: GatewayRoute = () => null,
+  live?: LiveScript,
 ): Promise<ModelGateway> {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'harness-model-gateway-')))
   const { keyPath, certPath } = certificate(directory)
@@ -165,6 +167,11 @@ export async function startModelGateway(
           response.end(JSON.stringify({ error: { message: 'test gateway script failed' } }))
         })
     })
+  })
+  // A live session is a WebSocket upgrade; without a live script the gateway takes none.
+  server.on('upgrade', (request, socket) => {
+    if (live === undefined) socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n')
+    else upgradeLive(request, socket, live)
   })
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)

@@ -20,6 +20,7 @@ import {
   type AgentState,
   type Authority,
   type LoopAttendance,
+  type LoopLack,
   type LoopNeeds,
   type LoopStanding,
   type NestedActionAdmission,
@@ -42,6 +43,7 @@ import { creationRefusal } from '../creation.ts'
 import { submitAccepting, type Ended } from '../submit.ts'
 import { OFFICIAL_LOOP, resolveLoop } from '../official-loop/index.ts'
 import { releaseWaits } from './control-steps.ts'
+import { liveLoopLacks } from './live-loops.ts'
 import {
   LoopDrive,
   drivenLoop,
@@ -180,15 +182,21 @@ async function loopOf<P>(
   return succeed({ pin: { name, version }, loop: drivenLoop(definition) })
 }
 
-// AG-53: judged once, here, before the adoption is written. The scope lists names: a graph handed in is not one.
-function unfitOf(pin: LoopPin, needs: LoopNeeds, standing: LoopStanding): Failure | null {
+// AG-53, AG-66: judged once, here, before the adoption is written. The scope lists names: a graph handed in is not one.
+function unfitOf(
+  pin: LoopPin,
+  needs: LoopNeeds,
+  standing: LoopStanding,
+  live: readonly LoopLack[],
+): Failure | null {
   const handed = 'digest' in pin
   const fit = handed
     ? loopFit(pin.digest, needs, { ...standing, scope: { kind: 'any' } })
     : loopFit(pin.name, needs, standing)
-  if (fit.fits) return null
+  const lacks = [...(fit.fits ? [] : fit.lacks), ...live]
+  if (lacks.length === 0) return null
   const loop = handed ? `the loop graph ${pin.digest}` : `the loop ${pin.name}`
-  const diagnostic = `${loop} does not fit this Agent definition: ${fit.lacks.map(loopLackText).join('; ')}`
+  const diagnostic = `${loop} does not fit this Agent definition: ${lacks.map(loopLackText).join('; ')}`
   return { kind: 'unavailable', owner: 'agent-definition', diagnostic }
 }
 
@@ -217,7 +225,9 @@ async function openingOf<P, B extends ContentBlock>(
   const asks = { definitions, modelKinds, workflows }
   const given = await deps.loops.definitions.facts({ principal, tenant, asks })
   if ('failure' in given) return given
-  const unfit = unfitOf(pin, needs, withLoopFacts(standing, given.ok))
+  const live = await liveLoopLacks(deps.loops.definitions, { principal, tenant }, loop.graph)
+  if ('failure' in live) return live
+  const unfit = unfitOf(pin, needs, withLoopFacts(standing, given.ok), live.ok)
   if (unfit !== null) return fail(unfit)
   const originals = await originalsOf(deps, input, runtime)
   if ('failure' in originals) return originals

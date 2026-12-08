@@ -19,6 +19,7 @@ import type {
   ModelViewRow,
   SessionHistory,
   SessionId,
+  SessionWorkPrincipals,
 } from '@omne-harness/session-contract'
 import { sessionKey, sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -145,12 +146,16 @@ export async function readModelView(read: ReadPage): Promise<readonly Message[] 
   return null
 }
 
-/** Reads as the session's coordinator: a login may not, and was admitted by the caller. */
-export function sessionModelView(ctx: Context): SessionModelView {
+type WorkPrincipals = () => SessionWorkPrincipals<unknown> | undefined
+
+/** Reads as the session's coordinator: a login may not, and was admitted by the caller. A row that does not inject
+ * the work principals names where it finds them. */
+export function sessionModelView(
+  ctx: Context,
+  principals: WorkPrincipals = () => ctx.get(sessionWorkPrincipalsKey),
+): SessionModelView {
   return async ({ tenant, session }) => {
-    const coordinator = await ctx
-      .get(sessionWorkPrincipalsKey)
-      ?.forSession({ actor: 'coordinator', tenant, session })
+    const coordinator = await principals()?.forSession({ actor: 'coordinator', tenant, session })
     const history = ctx.intercept(sessionKey, { caller: 'reader' }).get(sessionKey, false)?.history
     if (coordinator === undefined || 'failure' in coordinator || history === undefined) return null
     const access = { principal: coordinator.ok, tenant, session }
@@ -158,7 +163,7 @@ export function sessionModelView(ctx: Context): SessionModelView {
   }
 }
 
-export function modelTargets(ctx: Context): ModelTargets | undefined {
+export function modelTargets(ctx: Context, principals?: WorkPrincipals): ModelTargets | undefined {
   const profiles = ctx.get(modelProfilesKey, false) as ModelProfiles<unknown> | undefined
-  return modelTargetsOf(profiles, sessionModelView(ctx))
+  return modelTargetsOf(profiles, sessionModelView(ctx, principals))
 }

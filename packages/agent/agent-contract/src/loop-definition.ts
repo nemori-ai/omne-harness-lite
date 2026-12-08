@@ -8,7 +8,13 @@ import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
 import { loopGraphGuide } from './loop-authoring.ts'
 import { parseLoopGraph } from './loop-check.ts'
 import { loopCalls, type LoopGraph, type LoopGraphProblem, type LoopRegion } from './loop-graph.ts'
-import { LOOP_NAME, LOOP_NAME_TEXT, OFFICIAL_LOOP_NAME } from './loop-name.ts'
+import {
+  LOOP_NAME,
+  LOOP_NAME_TEXT,
+  OFFICIAL_LOOP_NAME,
+  OFFICIAL_LOOP_NAMES,
+  isOfficialLoopName,
+} from './loop-name.ts'
 import type { LoopData } from './loop-record.ts'
 
 export const LOOP_FILE = 'LOOP.md'
@@ -51,7 +57,7 @@ const POINT_NAME = new RegExp(`^${POINT_NAME_TEXT}$`, 'u')
 /** <loop>.<point>, by the rules of both names. */
 export const LOOP_POINT_POSITION = new RegExp(`^${LOOP_NAME_TEXT}\\.${POINT_NAME_TEXT}$`, 'u')
 const MAX_POINTS = 32
-export { OFFICIAL_LOOP_NAME }
+export { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES, isOfficialLoopName }
 
 type Plain = Readonly<Record<string, unknown>>
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>
@@ -181,11 +187,8 @@ function nameOf(value: unknown, context?: JudgeContext): Decoded<string> {
       'invalid-name',
       `name ${JSON.stringify(value)} is not letters, digits, - and _ starting with a letter; the points of the loop are written <name>.<point>`,
     )
-  if (value === OFFICIAL_LOOP_NAME)
-    return problem(
-      'invalid-name',
-      `name ${OFFICIAL_LOOP_NAME} is the official loop's; name the loop otherwise`,
-    )
+  if (isOfficialLoopName(value))
+    return problem('invalid-name', `name ${value} is an official loop's; name the loop otherwise`)
   return context?.capabilityName === undefined || value === context.capabilityName
     ? succeed(value)
     : problem('name-mismatch', `name is ${value}, not the name it is published under`)

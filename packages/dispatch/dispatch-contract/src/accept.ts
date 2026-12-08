@@ -10,6 +10,7 @@ export type AcceptRefusal =
   | 'input-unfit'
   | 'graph-refused'
   | 'loop-unfit'
+  | 'model-unfit'
   | 'shape-outside-subset'
   | 'too-many-open'
   | 'context-unavailable'
@@ -29,6 +30,7 @@ export type AcceptFacts = Readonly<{
   contextCopy: 'given' | 'none'
   /** The loop the request names, as Agent judges it against the target definition now; `none`: it names none. */
   loop: 'none' | 'fits' | 'unfit'
+  model: 'none' | 'fits' | 'unfit'
   graph: Readonly<{ kind: 'none' }> | GraphFact
   definition:
     | Readonly<{ kind: 'none' | 'absent' }>
@@ -61,6 +63,7 @@ const CHECKS: readonly (readonly [(facts: AcceptFacts) => boolean, AcceptRefusal
   [facts => problemsOf(facts).length > 0, 'graph-refused'],
   [facts => facts.mode !== 'handoff' && facts.dispatcher.room < layersOf(facts), 'too-deep'],
   [facts => facts.loop === 'unfit', 'loop-unfit'],
+  [facts => facts.model === 'unfit', 'model-unfit'],
   [facts => facts.open >= facts.maxOpen, 'too-many-open'],
   [facts => facts.mode === 'spawn' && facts.contextCopy === 'none', 'context-unavailable'],
 ]

@@ -6135,8 +6135,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai/live",
           "name": "gpt-live-1.1",
-          "revision": "1",
-          "digest": "e709d11d17ba389b81291833c328116e687475b78d9ac0f1efc6a6caad51b1b7"
+          "revision": "2",
+          "digest": "cba0d459419550a6405bff01fb6e9d3a1634ceb0be543597d848f3cbb8bacf03"
         },
         "provider": "openai",
         "model": "gpt-live-1.1"
@@ -6158,6 +6158,12 @@
       "pcm16"
     ],
     "maxSessionSeconds": null,
+    "limits": {
+      "instructionsTokens": "16384",
+      "historyMessages": "128",
+      "historyTokens": "8192",
+      "commandTokens": "500"
+    },
     "retryPolicy": {
       "owner": "@omne-harness/model",
       "name": "retry-policy/no-resend",

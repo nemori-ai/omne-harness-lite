@@ -9,6 +9,7 @@ import {
   type ProfileCommon,
   type ProfileIdentity,
   type DecisionsModelRequest,
+  type LiveLimits,
   type LiveModelRequest,
   type LiveProfile,
   type LiveRequest,
@@ -56,6 +57,10 @@ describe('the kinds of model', () => {
       ProfileCommon & DecisionsProfile
     >()
     expectTypeOf<ModelProfileDefinition<'live'>>().toEqualTypeOf<ProfileCommon & LiveProfile>()
+    expectTypeOf<LiveProfile['limits']>().toEqualTypeOf<LiveLimits>()
+    expectTypeOf<keyof LiveLimits>().toEqualTypeOf<
+      'instructionsTokens' | 'historyMessages' | 'historyTokens' | 'commandTokens'
+    >()
     expectTypeOf<ModelProfileDefinition<'generation'>>().toEqualTypeOf<
       Omit<ProfileCommon, 'output'> & GenerationProfile
     >()

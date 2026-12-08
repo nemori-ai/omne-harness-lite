@@ -4,6 +4,7 @@ import type {
   DispatchAuthority,
   DispatchReports,
   DispatchSessions,
+  ModelChoices,
   ReportWaits,
   WorkflowHeld,
 } from '@omne-harness/dispatch'
@@ -24,6 +25,8 @@ import {
 } from '@omne-harness/agent-contract'
 import { WORKFLOW_NODE_CATALOG } from '@omne-harness/dispatch-tools'
 import type { GraphFact, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
+import type { ModelTargetCheck, ModelTargets } from '@omne-harness/session-access'
+import type { SessionId } from '@omne-harness/session-contract'
 import { tenantCodec, type TenantId as LegalTenant } from '@omne-harness/legal-identity'
 import type { AgentDefinitionCatalog } from '../agent-adoptions/definition-catalog.ts'
 import type { LoopLayers } from '../agent-loops/catalog.ts'
@@ -56,6 +59,7 @@ export function lateSessions(holder: DispatchHolder): DispatchSessions {
   return {
     sessionOf: sessionOfDispatch,
     row: (...input) => holder.sessions?.row(...input) ?? Promise.resolve(UNAVAILABLE),
+    modelOf: (...input) => holder.sessions?.modelOf(...input) ?? Promise.resolve(UNAVAILABLE),
     create: (...input) => holder.sessions?.create(...input) ?? Promise.resolve(UNKNOWN),
     startFate: (...input) => holder.sessions?.startFate(...input) ?? Promise.resolve(UNAVAILABLE),
     send: (...input) => holder.sessions?.send(...input) ?? Promise.resolve(UNKNOWN),
@@ -63,6 +67,10 @@ export function lateSessions(holder: DispatchHolder): DispatchSessions {
     cancelStart: (...input) =>
       holder.sessions?.cancelStart(...input) ?? Promise.resolve({ kind: 'unknown' } as const),
   }
+}
+
+export function lateDefaultModels(holder: DispatchHolder): ModelChoicePorts['defaultOf'] {
+  return (...input) => holder.defaultModels?.(...input) ?? Promise.resolve(undefined)
 }
 
 /** The teller as it is mounted now. While it is not, the event stays owed. */
@@ -177,5 +185,51 @@ export function definitionsOf(
 export function lateCopies(holder: DispatchHolder): ContextCopies {
   return {
     moment: (...input) => holder.copies?.moment(...input) ?? Promise.resolve(UNAVAILABLE),
+  }
+}
+
+export type ModelChoicePorts = Readonly<{
+  targets(): ModelTargets | undefined
+  defaultOf(
+    tenant: LegalTenant,
+    agent: string,
+    dispatcher: SessionRef,
+  ): Promise<string | null | undefined>
+}>
+
+const unfit = (detail: string) => ({ kind: 'read', value: { kind: 'unfit', detail } }) as const
+
+async function checked(
+  targets: ModelTargets,
+  input: Parameters<ModelTargets['check']>[0],
+): Promise<ModelTargetCheck> {
+  try {
+    return await targets.check(input)
+  } catch {
+    return { kind: 'unavailable' }
+  }
+}
+
+export function modelChoicesOf(ports: ModelChoicePorts): ModelChoices {
+  return {
+    async check(ctx, { route, effort, agent, forked }) {
+      const legal = tenantCodec.parse(ctx.tenant)
+      const targets = ports.targets()
+      if (!legal.ok || targets === undefined) return UNAVAILABLE
+      const tenant = legal.value
+      const name = route ?? (await ports.defaultOf(tenant, agent, ctx.session))
+      if (name === undefined) return UNAVAILABLE
+      if (name === null)
+        return unfit(`the agent definition ${agent} names no model to set the reasoning effort on`)
+      const session = forked ? { session: ctx.session as unknown as SessionId } : {}
+      const principal = ctx.subject as Parameters<ModelTargets['check']>[0]['principal']
+      const target = await checked(targets, { principal, tenant, route: name, ...session })
+      if (target.kind === 'unavailable') return UNAVAILABLE
+      if (target.kind === 'refused')
+        return unfit(`model ${name} is not selectable: ${target.reason}`)
+      if (effort !== null && target.reasoningEfforts?.includes(effort) !== true)
+        return unfit(`model ${name} does not support the reasoning effort ${effort}`)
+      return { kind: 'read', value: { kind: 'fits', name, basis: target.basis } }
+    },
   }
 }

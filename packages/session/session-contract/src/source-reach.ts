@@ -22,9 +22,9 @@ export type SourceReachQuestion = Readonly<{
   /** How many entries Model delivered to the execution; past what Session consumed, one may hold a live call's input. */
   modelEntriesThrough: string
   named: readonly string[]
-  /** The sources Session makes inputs of and can tell will bring no more; null: none is registered. */
+  /** The sources Session makes inputs of and can tell will bring no more; live: those registered now. */
   background: InputSourceName
-  live: InputSourceName | null
+  live: readonly InputSourceName[]
 }>
 
 function consumedThrough(
@@ -65,10 +65,11 @@ function liveReach(question: SourceReachQuestion): SourceReach {
 
 export function judgeSourceReach(question: SourceReachQuestion): SourceReach {
   const { named, background, live } = question
-  if (named.some(name => name !== background && name !== live)) return 'waiting'
+  if (named.some(name => name !== background && !live.includes(name as InputSourceName)))
+    return 'waiting'
   const parts = [
     ...(named.includes(background) ? [backgroundReach(question)] : []),
-    ...(live !== null && named.includes(live) ? [liveReach(question)] : []),
+    ...(live.some(name => named.includes(name)) ? [liveReach(question)] : []),
   ]
   if (parts.includes('waiting')) return 'waiting'
   return parts.includes('not-interpreted') ? 'not-interpreted' : 'unreachable'

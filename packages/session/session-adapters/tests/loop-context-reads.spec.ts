@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { SessionId, WorkSnapshot } from '@omne-harness/session-contract'
+import type { DeclarationChange, SessionId, WorkSnapshot } from '@omne-harness/session-contract'
+import { creation, evidence } from '@omne-harness/session-contract/testing'
 import { createLoopContextReads, type LoopContextReadPorts } from '../src/cordis.ts'
 
 const TENANT = { account: 'a', org: null } as unknown as TenantId
@@ -158,5 +159,82 @@ describe('a loop reads the runtime context as the model of its session (C215)', 
     const lost = fail({ kind: 'unavailable', owner: 'session', diagnostic: 'down' })
     const down = world(() => snapshot([]), { work: async () => lost as never })
     expect(await down.run(['time'])).toEqual(lost)
+  })
+})
+
+describe('a loop reads the loop selection of its session from Session itself (C103)', () => {
+  const BLOCK = 'session.loop-selection'
+  const reselected = (name: string | null): DeclarationChange => ({
+    kind: 'loop',
+    name,
+    authorization: evidence('loop'),
+  })
+  const selecting = {
+    ...WORK,
+    snapshot: {
+      ...WORK.snapshot,
+      creation: creation({ initialLoop: { name: 'careful', basis: evidence('loop') } }),
+      changes: [reselected('planner'), reselected('live')],
+    } as unknown as WorkSnapshot,
+  }
+  const SELECTION = { current: 'live', previous: 'planner' }
+  const worked = async () => succeed(selecting)
+  const modes = entry('session.modes', { permission: 'ask' })
+
+  it('answers the block from the work alone: no open scope, no runtime context', async () => {
+    const bare = world(() => snapshot([]), {
+      work: async () =>
+        succeed({ ...selecting, snapshot: { ...selecting.snapshot, contextScopes: [] } }),
+      eligibility: () => undefined,
+      context: () => undefined,
+    })
+    expect(await bare.run([BLOCK])).toEqual(
+      succeed({ kind: 'read', values: { [BLOCK]: SELECTION }, missing: [] }),
+    )
+    const asking = world(() => snapshot([entry(BLOCK, 'registered')]), { work: worked })
+    expect(await asking.run([BLOCK])).toEqual(
+      succeed({ kind: 'read', values: { [BLOCK]: SELECTION }, missing: [] }),
+    )
+    expect(asking.asked).toEqual([])
+  })
+
+  it('joins the blocks the runtime context reads, all or none', async () => {
+    const both = world(() => snapshot([modes]), { work: worked })
+    expect(await both.run(['session.modes', BLOCK])).toEqual(
+      succeed({
+        kind: 'read',
+        values: { 'session.modes': { permission: 'ask' }, [BLOCK]: SELECTION },
+        missing: [],
+      }),
+    )
+    const short = world(() => snapshot([]), { work: worked })
+    expect(await short.run([BLOCK, 'session.modes'])).toEqual(
+      succeed({
+        kind: 'read',
+        values: {},
+        missing: [{ block: 'session.modes', cause: 'not-readable' }],
+      }),
+    )
+    const refused = world(() => ({ kind: 'refused', reason: 'unauthorized' }), { work: worked })
+    expect(await refused.run(['session.modes', BLOCK])).toEqual(
+      succeed({ kind: 'refused', reason: 'unauthorized' }),
+    )
+    const closed = world(() => snapshot([modes]), {
+      work: async () =>
+        succeed({ ...selecting, snapshot: { ...selecting.snapshot, contextScopes: [] } }),
+    })
+    expect(await closed.run(['session.modes', BLOCK])).toEqual(
+      succeed({ kind: 'unavailable', reason: 'the session has no open context scope' }),
+    )
+  })
+
+  it('answers no block when the work of the session is refused or down', async () => {
+    const nobody = world(() => snapshot([]), {
+      work: async () => fail({ kind: 'denied', action: 'loop-context-read' }),
+    })
+    expect(await nobody.run([BLOCK])).toEqual(succeed({ kind: 'refused', reason: 'denied' }))
+    const lost = fail({ kind: 'unavailable', owner: 'session', diagnostic: 'down' })
+    const down = world(() => snapshot([]), { work: async () => lost as never })
+    expect(await down.run([BLOCK])).toEqual(lost)
   })
 })

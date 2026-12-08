@@ -3,8 +3,6 @@ import {
   answersAtOnce,
   decodePassageId,
   isLoopDetachAction,
-  definitionLoopStanding,
-  loopLackText,
   toolActionOf,
   foldLoopRecord,
   loopHumanWaits,
@@ -93,6 +91,7 @@ import { PointSteps } from './point-steps.ts'
 import { asideOf, isAskedEnd, owedReminder, type Aside, type OwedReminder } from './reading.ts'
 import { loopAction, loopDetached, loopToolCall, minted } from './requests.ts'
 import { LiveSteps } from './live-steps.ts'
+import { loopToolBlock } from './tool-scope.ts'
 import { ReadSteps } from './read-steps.ts'
 import { TakeSteps } from './take-steps.ts'
 import type { PassEffect } from '../extension-chain.ts'
@@ -519,7 +518,9 @@ export class LoopDrive<P, B extends ContentBlock> {
       }
       case 'named': {
         const target = { kind: 'model', action: loopAction(call), named: request.command } as const
-        return this.ask(read, call, target, request.fields)
+        return request.command === 'live' && request.fields['conversation'] === true
+          ? this.named.ask(read, call, target, request.fields)
+          : this.ask(read, call, target, request.fields)
       }
       case 'compact':
         return this.ask(read, call, { kind: 'compact', action: loopAction(call) }, null)
@@ -696,14 +697,13 @@ export class LoopDrive<P, B extends ContentBlock> {
     })
   }
 
-  // AG-57: a loop reaches the tools its Agent definition gives and no other, also when its data names the tool.
   private async scoped(read: LoopRecordRead, asked: AskedTool): Promise<Step> {
-    const adopted = await this.deps.adoptions.resolve({ ...this.access, adoption: this.definition })
-    if ('failure' in adopted) return this.unless(adopted.failure)
-    const name = asked.target.tool
-    return definitionLoopStanding(adopted.ok.definition).tools.includes(name)
-      ? this.admit(read, asked)
-      : this.block(read, asked, 'definition', loopLackText({ what: 'tool', name }))
+    const { definition, loop } = this
+    const at = { ...this.access, definition, graph: loop.graph }
+    const blocked = await loopToolBlock(this.deps, at, asked.target.tool, asked.request)
+    if ('failure' in blocked) return this.unless(blocked.failure)
+    const { ok } = blocked
+    return ok === null ? this.admit(read, asked) : this.block(read, asked, ok.by, ok.reason)
   }
 
   // A tool the decider calls for itself: its chain, admission, then out; no message goes into history.
