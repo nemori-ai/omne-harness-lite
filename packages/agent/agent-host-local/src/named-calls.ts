@@ -63,7 +63,7 @@ function paramsOf({ command, fields }: LoopNamedCall): Params {
   if (command === 'generate') return given(fields, { model: 'model', parameters: 'parameters' })
   if (command === 'live') {
     const names = { model: 'model', instructions: 'instructions', history: 'history' }
-    return given(fields, { ...names, voice: 'voice', media: 'media' })
+    return given(fields, { ...names, voice: 'voice', media: 'media', asks: 'asks' })
   }
   if (command === 'chat') {
     const names = { model: 'model', prompt: 'prompt', system: 'system', media: 'media' }
@@ -222,6 +222,7 @@ export function createLoopNamedCalls({
                   ...(Array.isArray(params['history']) ? { history: params['history'] } : {}),
                   ...(typeof params['voice'] === 'string' ? { voice: params['voice'] } : {}),
                   ...(params['media'] === undefined ? {} : { media: params['media'] }),
+                  ...(params['asks'] === undefined ? {} : { asks: params['asks'] }),
                 })
               : await formNamedGeneration(ports, access, origin, {
                   model,

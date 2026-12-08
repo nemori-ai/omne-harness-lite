@@ -3,8 +3,11 @@
 // passes things on. Each case drives one property of the model live-switch (docs/architecture/verification).
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  answer,
   BACK_INSTRUCTIONS,
   delegation,
+  endsAsked,
+  modelSaid,
   give,
   MEMBER,
   settle,
@@ -370,5 +373,104 @@ describe('the official loop live: what the session spawned says, and the rounds 
     expect(front.double.calls()).toEqual([])
     expect(front.staff.log).toEqual([{ command: 'clear', params: {} }])
     expect(JSON.stringify(await front.w.modelView())).toContain('cannot be read')
+  })
+})
+
+// The person says goodbye: the call ends itself when both the caller's sentence and the model's next one pass the
+// line, the person saying nothing else between; a delegation or another sentence of the person voids the first (C503).
+const BYE = [transcript(1, 'okay, bye.'), answer(2, 'end_call', 'caller')]
+const FAREWELL = [modelSaid(3, 'Bye, take care.'), answer(4, 'farewell', 'model')]
+const errand = async (front: Front, seq: number, id: string, count: number) => {
+  await front.double.frames(0, [delegation(seq, id)])
+  await front.w.until(() => front.staff.of('message').length === count, 30_000)
+}
+const phase = (front: Front) => front.double.calls()[0]?.phase
+
+describe('the official loop live: the person says goodbye (C503)', () => {
+  it('asks the call to end once the model says goodbye after the person did, and selects back when it has ended; the session spawned is told nothing', async () => {
+    const front = await openFront(worlds, 'goodbye')
+    await pickedUp(front)
+    await front.double.frames(0, [transcript(1, 'read note.txt'), delegation(2, 'd1')])
+    await front.w.until(() => front.staff.of('message').length === 1, 30_000)
+    const told = [...front.staff.log]
+    await front.double.frames(0, [
+      transcript(3, 'okay, bye.'),
+      answer(4, 'end_call', 'caller', 0.97),
+      modelSaid(5, 'Bye, take care.'),
+      answer(6, 'farewell', 'model', 0.93),
+    ])
+    await front.w.until(() => endsAsked(front.landed) === 1, 30_000)
+    expect(phase(front)).toBe('closing')
+    await front.double.frames(0, [modelSaid(7, 'Bye!'), answer(8, 'farewell', 'model')])
+    await settle()
+    expect(endsAsked(front.landed)).toBe(1)
+    front.double.close(0)
+    await ended(front)
+    expect(endsAsked(front.landed)).toBe(1)
+    expect(front.staff.of('use')).toEqual([{ command: 'use', params: { name: PREV } }])
+    expect(front.staff.log).toEqual([...told, { command: 'use', params: { name: PREV } }])
+    expect(outcomes(front)).toEqual(['completed'])
+  })
+
+  it.each([
+    ['only the person said goodbye', BYE],
+    ['only the model said goodbye', FAREWELL.map((f, at) => ({ ...f, seq: at + 1 }))],
+    [
+      'the person said something else between',
+      [
+        ...BYE,
+        transcript(3, 'wait, one more thing'),
+        modelSaid(4, 'Sure.'),
+        answer(5, 'farewell', 'model'),
+      ],
+    ],
+    [
+      'the model said goodbye first',
+      [
+        modelSaid(1, 'Bye.'),
+        answer(2, 'farewell', 'model'),
+        transcript(3, 'bye.'),
+        answer(4, 'end_call', 'caller'),
+      ],
+    ],
+  ])('does not end the call when %s', async (_case, frames) => {
+    const front = await openFront(worlds, `not-${frames.length}-${String(_case.length)}`)
+    await pickedUp(front)
+    await front.double.frames(0, frames)
+    await settle()
+    await errand(front, frames.length + 1, 'd1', 1)
+    expect(endsAsked(front.landed)).toBe(0)
+    expect(phase(front)).toBe('open')
+  })
+
+  it('does not end the call when a delegation came between; the delegation is handed as before', async () => {
+    const front = await openFront(worlds, 'delegated-between')
+    await pickedUp(front)
+    await front.double.frames(0, [
+      ...BYE,
+      delegation(3, 'd1'),
+      ...FAREWELL.map((f, at) => ({ ...f, seq: at + 4 })),
+    ])
+    await front.w.until(() => front.staff.of('message').length === 1, 30_000)
+    await settle()
+    expect(endsAsked(front.landed)).toBe(0)
+    expect(phase(front)).toBe('open')
+    expect(front.staff.params('message')).toEqual([
+      { to: back(front), text: 'd1\nokay, bye.', id: 'live-d1' },
+    ])
+  })
+
+  it('weighs no question it did not ask, nor an answer of the other side', async () => {
+    const front = await openFront(worlds, 'other-questions')
+    await pickedUp(front)
+    await front.double.frames(0, [
+      transcript(1, 'bye.'),
+      answer(2, 'end_call', 'model'),
+      answer(3, 'weather', 'caller'),
+      ...FAREWELL.map((f, at) => ({ ...f, seq: at + 4 })),
+    ])
+    await settle()
+    await errand(front, 6, 'd1', 1)
+    expect(endsAsked(front.landed)).toBe(0)
   })
 })

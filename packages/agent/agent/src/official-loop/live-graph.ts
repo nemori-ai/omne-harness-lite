@@ -1,5 +1,12 @@
 import type { LoopData } from '@omne-harness/agent-contract'
-import { BACK_INSTRUCTIONS, FRONT_INSTRUCTIONS } from './prompts.ts'
+import {
+  BACK_INSTRUCTIONS,
+  END_CALL,
+  END_CALL_FROM,
+  FAREWELL,
+  FAREWELL_FROM,
+  FRONT_INSTRUCTIONS,
+} from './prompts.ts'
 
 // The sources the front knows an input by: by name and by structured data, never by the words shown to people.
 export const LIVE_SOURCES = {
@@ -29,6 +36,14 @@ const BODY = `(${MARKED} ? ${REST} : ${TEXT})`
 const fromBack = at(
   `(${is('message')} || ${is('report')}) && back != null && 'said' in x && 'from' in x.said && x.said.from == back && 'text' in x.said`,
 )
+
+const ASKS = `[{'name': 'end_call', 'about': 'caller', 'instructions': ${quoted(END_CALL)}, 'from': ${String(END_CALL_FROM)}}, {'name': 'farewell', 'about': 'model', 'instructions': ${quoted(FAREWELL)}, 'from': ${String(FAREWELL_FROM)}}]`
+const EVENT = 'batch[i].live.event'
+const answered = (name: string, who: string) =>
+  `${ofCall('event')} && ${EVENT}.t == 'answer' && ${EVENT}.name == '${name}' && ${EVENT}.who == '${who}'`
+// A goodbye past its line is kept out of what goes to the session; a sentence or a delegation after it puts it back.
+const KEPT_BACK = "(kept == '' ? fresh : (fresh == '' ? kept : fresh + '\\n' + kept))"
+const VOIDED = { bye: 'false', kept: "''", fresh: KEPT_BACK }
 
 const restore = (why: string) => ({
   to: 'restore',
@@ -83,12 +98,16 @@ const OPENED = {
   back: 'null',
   deleg: 'null',
   fresh: "''",
+  bye: 'false',
+  ending: 'false',
+  kept: "''",
 }
 const open = (media: boolean) => ({
   kind: 'live_open',
   conversation: true,
   instructions: 'instr',
   ...(media ? { media: 'media' } : {}),
+  asks: ASKS,
   exits: {
     opened: [
       { when: 'prev != null', set: OPENED, to: 'spawn_loop' },
@@ -144,6 +163,11 @@ export const LIVE_GRAPH = {
     j: 0,
     use: 'context',
     about: null,
+    bye: false,
+    ending: false,
+    kept: '',
+    before: '',
+    lastAt: null,
   },
   nodes: {
     selection: {
@@ -236,13 +260,32 @@ export const LIVE_GRAPH = {
           { when: at(is('member')), set: { typed: 'true' }, ...next },
           { when: ofCall('ended'), to: 'after_hangup' },
           {
+            when: `${answered('end_call', 'caller')} && !ending && lastAt != null && ${EVENT}.startMs == lastAt`,
+            set: {
+              bye: 'true',
+              kept: "fresh == before ? '' : fresh.substring(size(before) + (before == '' ? 0 : 1))",
+              fresh: 'before',
+            },
+            ...next,
+          },
+          {
+            when: `${answered('farewell', 'model')} && bye && !ending`,
+            set: { ending: 'true' },
+            to: 'hang',
+          },
+          {
             when: `${ofCall('event')} && batch[i].live.event.t == 'delegation' && back == null`,
-            set: { deleg: 'batch[i].live.event.id', step: '1', count: 'count + 1' },
+            set: { deleg: 'batch[i].live.event.id', step: '1', count: 'count + 1', ...VOIDED },
             to: 'refuse',
           },
           {
             when: `${ofCall('event')} && batch[i].live.event.t == 'delegation'`,
-            set: { deleg: 'batch[i].live.event.id', handed: 'true', count: 'count + 1' },
+            set: {
+              deleg: 'batch[i].live.event.id',
+              handed: 'true',
+              count: 'count + 1',
+              ...VOIDED,
+            },
             ...next,
           },
           { when: at(`${is('intake')} && call != null && x.text != ''`), to: 'tell' },
@@ -258,7 +301,13 @@ export const LIVE_GRAPH = {
           },
           {
             when: `${ofCall('event', 'trace')} && batch[i].live.event.t == 'transcript' && batch[i].live.event.who == 'caller'`,
-            set: { fresh: "fresh + (fresh == '' ? '' : '\\n') + batch[i].live.event.text" },
+            set: {
+              before: KEPT_BACK,
+              fresh: `${KEPT_BACK} + (${KEPT_BACK} == '' ? '' : '\\n') + batch[i].live.event.text`,
+              kept: "''",
+              bye: 'false',
+              lastAt: `${EVENT}.startMs`,
+            },
             ...next,
           },
           next,
@@ -315,6 +364,11 @@ export const LIVE_GRAPH = {
     say_speak: say('speak'),
     say_context: say('context'),
     say_directive: say('directive'),
+    hang: {
+      kind: 'live_end',
+      call: 'call',
+      exits: toAll(['requested', 'settled', 'unavailable'], next),
+    },
     after_hangup: {
       kind: 'extend',
       point: 'after_hangup',
@@ -348,7 +402,7 @@ export const LIVE_GRAPH = {
       arguments: `{'command': 'message', 'params': handed ? ${HAND_ID} : ${HAND}}`,
       exits: toAll(
         ['result', 'failed', 'blocked'],
-        waiting.map(exit => ({ ...exit, set: { fresh: "''", handed: 'false' } })),
+        waiting.map(exit => ({ ...exit, set: { fresh: "''", before: "''", handed: 'false' } })),
       ),
     },
     listen: {

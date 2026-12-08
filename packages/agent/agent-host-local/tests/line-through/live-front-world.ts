@@ -292,6 +292,27 @@ export const transcript = (seq: number, text: string): LiveFrame => ({
   at: AT,
   event: { t: 'transcript', who: 'caller', startMs: 0, endMs: 300, text },
 })
+export const modelSaid = (seq: number, text: string): LiveFrame => ({
+  seq,
+  at: AT,
+  event: { t: 'transcript', who: 'model', startMs: 300, endMs: 600, text },
+})
+/** An answer of the upstream to a question of the call, about what one side just said. */
+export const answer = (
+  seq: number,
+  name: string,
+  who: 'caller' | 'model',
+  probability = 1,
+): LiveFrame => ({
+  seq,
+  at: AT,
+  event: { t: 'answer', name, who, probability, startMs: 0, endMs: 300 },
+})
+/** How many times the record asked a live call to end. */
+export const endsAsked = (landed: readonly LoopRecordEntry[]) =>
+  landed.filter(
+    entry => entry.kind === 'asked' && entry.target.kind === 'live' && entry.target.act === 'end',
+  ).length
 export const delegation = (seq: number, id: string): LiveFrame => ({
   seq,
   at: AT,
