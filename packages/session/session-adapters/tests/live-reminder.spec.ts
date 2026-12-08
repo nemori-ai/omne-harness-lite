@@ -121,7 +121,7 @@ describe('what the model is told of a live call, one reminder for each frame and
     ]
     const call = 'call-7'
     expect(liveFramesHeard(producer, frames, source).map(each => each.frame)).toEqual([
-      { call, kind: 'started', seq: 1 },
+      { call, kind: 'started', seq: 1, at: 't1' },
       {
         call,
         kind: 'transcript',
@@ -138,10 +138,25 @@ describe('what the model is told of a live call, one reminder for each frame and
       { call, kind: 'command', seq: 7 },
       { call, kind: 'gap', from: 8, to: 10 },
     ])
-    expect(liveEndHeard(producer, { kind: 'completed', reason: 'stop' }, source).frame).toEqual({
-      call,
-      kind: 'ended',
-    })
+    const ends: [Termination, unknown][] = [
+      [
+        { kind: 'completed', reason: 'stop' },
+        { call, kind: 'ended', outcome: 'completed' },
+      ],
+      [
+        { kind: 'interrupted', control: command },
+        { call, kind: 'ended', outcome: 'interrupted' },
+      ],
+      [
+        {
+          kind: 'failed',
+          fault: { cause: 'stream-lost', diagnostic: 'a long upstream text', upstreamStatus: null },
+        },
+        { call, kind: 'ended', outcome: 'failed', reason: 'stream-lost' },
+      ],
+    ]
+    for (const [termination, frame] of ends)
+      expect(liveEndHeard(producer, termination, source).frame).toEqual(frame)
   })
 
   it('says how the call ended: completed, interrupted, or failed with its fault', () => {

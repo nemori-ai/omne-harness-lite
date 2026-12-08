@@ -16,10 +16,19 @@ export type LiveFrameFact =
   | Readonly<{ call: string; kind: 'gap'; from: number; to: number }>
   | Readonly<{
       call: string
-      kind: 'started' | 'delegation' | 'asleep' | 'awake' | 'command'
+      kind: 'started'
       seq: number
+      /** When Model received it, by the wall clock. */
+      at?: string
     }>
-  | Readonly<{ call: string; kind: 'ended' }>
+  | Readonly<{ call: string; kind: 'delegation' | 'asleep' | 'awake' | 'command'; seq: number }>
+  | Readonly<{
+      call: string
+      kind: 'ended'
+      outcome?: 'completed' | 'interrupted' | 'failed'
+      /** Why it failed: the cause Model names, never the upstream's words. */
+      reason?: string
+    }>
 
 type Folded = Extract<LiveFrameFact, { kind: 'transcript' | 'gap' }>
 

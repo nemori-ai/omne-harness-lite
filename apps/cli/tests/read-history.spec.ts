@@ -332,6 +332,29 @@ describe('read-history', () => {
       )
     })
 
+    it('shows how an input was routed in one line: the input and its source', async () => {
+      const routed = entry('6', 'intake.routed', {
+        input: 'lv_abc',
+        destination: 'next-run',
+        run: null,
+        origin: {
+          owner: 'model-live-call',
+          record: 'call-1',
+          revision: 'seq-2',
+          digest: 'sha256:d',
+        },
+        source: { name: 'session.live-trace', label: 'live', role: 'system_reminder' },
+        frame: { call: 'call-1', kind: 'transcript', seq: 2, who: 'caller', text: 'hi' },
+      })
+      const service = await serve(historyService([page([routed], null)]))
+      await loginOwningSession(service)
+      const result = await cli(['read-history', '--session', sessionId])
+      expect(result.code).toBe(0)
+      expect(result.stdout).toBe(
+        ['#6 intake.routed: Input lv_abc from session.live-trace', ''].join('\n'),
+      )
+    })
+
     it('shows a block that is not words by its kind, its media type and its size', async () => {
       const ref = (mediaType: string, bytes: string) => ({
         storage: 'local',

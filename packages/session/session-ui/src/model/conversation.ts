@@ -6,6 +6,7 @@ import {
   type LiveBlock,
 } from './content.ts'
 import { deliveredFiles } from './file-preview.ts'
+import { callHeads, callPiece, type CallBlock, type CallHead } from './live-call.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
 
 export type CallOutcome = 'returned' | 'failed' | 'denied' | 'background' | 'ended' | 'cancelled'
@@ -57,6 +58,7 @@ export type Item =
       run?: string
       failures?: number
     }>
+  | CallBlock
   | Readonly<{ kind: 'unknown'; key: string; entryKind: string }>
 
 type Block = { readonly [key: string]: Plain }
@@ -258,6 +260,8 @@ type Walk = {
   readonly inLine: Set<string>
   readonly reminders: Map<string, HistoryEntry>
   readonly takenReminders: Set<string>
+  readonly heads: ReadonlyMap<string, CallHead>
+  readonly headed: Set<string>
   runOpen: boolean
 }
 
@@ -288,6 +292,8 @@ function walkOf(entries: readonly HistoryEntry[]): Walk {
     inLine: new Set(),
     reminders: new Map(),
     takenReminders: new Set(),
+    heads: callHeads(entries),
+    headed: new Set(),
     runOpen: false,
   }
   const closed: Closed[] = []
@@ -560,6 +566,7 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['session.command-recorded', commandItem],
   ['session.frozen', frozenItem],
   ['session.adoption-noted', adoptionNoteItem],
+  ['intake.routed', (walk, entry) => callPiece(entry, walk.heads, walk.headed)],
 ])
 
 function keptItem(walk: Walk, kept: Kept): Item {
@@ -588,7 +595,7 @@ function walked(
     const item = (ENTRY_ITEM.get(entry.kind) ?? unknownItem)(walk, entry)
     if (item !== null) items.push(item)
   }
-  return { walk, items }
+  return { walk, items: [...joinCalls(items)] }
 }
 
 export function inLine(entries: readonly HistoryEntry[]): (position: string) => boolean {
@@ -669,6 +676,18 @@ export function firstFrom(items: readonly Item[], entry: string): Item | undefin
     const at = item.kind === 'message' ? (item.at ?? item.key) : item.key
     return /^\d+$/u.test(at) && compareDecimal(at, entry) >= 0
   })
+}
+
+/** Neighbouring blocks of one call are one block: the first one's key and head, its lines then theirs. */
+export function joinCalls(items: readonly Item[]): readonly Item[] {
+  const joined: Item[] = []
+  for (const item of items) {
+    const before = joined.at(-1)
+    if (item.kind === 'call' && before?.kind === 'call' && before.call === item.call)
+      joined[joined.length - 1] = { ...before, lines: [...before.lines, ...item.lines] }
+    else joined.push(item)
+  }
+  return joined
 }
 
 export function joinFailures(items: readonly Item[]): readonly Item[] {
