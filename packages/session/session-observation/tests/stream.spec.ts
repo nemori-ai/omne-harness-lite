@@ -134,7 +134,7 @@ describe('the result table with the Model', () => {
     stop()
   })
 
-  it('result, new main call, no stream, has target (不停在旧的调用上): the old target goes; state and refreshing', async () => {
+  it('result, new main call, no stream, has target (不停在旧的调用上): the old target goes; state, and no refreshing for a notice', async () => {
     const w = world(new FakeLog())
     const frames = await observing(w)
     w.log.append(mainCall('m-2'))
@@ -142,8 +142,7 @@ describe('the result table with the Model', () => {
     const steps = await drain(frames, 3)
     expect(w.model.stream('s1').signal.aborted).toBe(true)
     expect(steps.map(step => step.value)).toEqual([
-      expect.objectContaining({ kind: 'state', target: null, phase: 'accepted' }),
-      { kind: 'refreshing' },
+      expect.objectContaining({ kind: 'state', target: null, phase: 'settled' }),
     ])
     w.model.stream('s1').stop()
     await settle()
@@ -151,16 +150,22 @@ describe('the result table with the Model', () => {
     stop()
   })
 
-  it('result, new main call, no stream, no target: state and refreshing even for a notice; one attempt', async () => {
+  it('result, new main call, no stream, no target: only state for a notice; no attempt, and the refresh starts over', async () => {
     const log = new FakeLog(started('run_1'), mainCall('m-1'))
     const w = world(log)
     const frames = await open(w)
     await take(frames)
+    for (let i = 0; i < 2; i++) {
+      const refreshed = take(frames)
+      await settle()
+      w.clock.elapse()
+      expect(await refreshed).toEqual({ done: false, value: { kind: 'refreshing' } })
+    }
     log.append(mainCall('m-2'))
     w.notices.commit('call.bound')
     const steps = await drain(frames, 3)
-    expect(kinds(steps)).toEqual(['state', 'refreshing'])
-    expect(w.clock.waits.filter(ms => ms !== 5000)).toEqual([1500])
+    expect(kinds(steps)).toEqual(['state'])
+    expect(w.clock.waits.filter(ms => ms !== 5000)).toEqual([1000, 1500, 1000])
     stop()
   })
 
@@ -190,17 +195,19 @@ describe('the result table with the Model', () => {
     stop()
   })
 
-  it('result, same main call, the same closed stream: counts as no stream', async () => {
+  it('result, same main call, the same closed stream: counts as no stream; the call is not settled, so the Model is asked again at the short interval', async () => {
     const w = world(new FakeLog())
     const frames = await observing(w)
     w.model.stream('s1').push({ kind: 'ended', reason: 'source-closed' })
     expect(kinds(await drain(frames, 3))).toEqual(['state', 'refreshing'])
-    w.model.answer('m-1', stream('s1'))
-    const step = take(frames)
-    await settle()
-    w.clock.elapse()
-    expect(await step).toEqual({ done: false, value: { kind: 'refreshing' } })
+    w.model.answer('m-1', stream('s1'), stream('s1'))
+    for (let i = 0; i < 2; i++) {
+      w.clock.elapse()
+      await settle()
+    }
+    expect(w.model.asked).toEqual(['m-1', 'm-1', 'm-1'])
     expect(w.model.streams).toHaveLength(1)
+    expect(w.clock.waits.filter(ms => ms !== 5000)).toEqual([200, 200, 200])
     stop()
   })
 
@@ -256,7 +263,9 @@ describe('the result table with the Model', () => {
     expect(await subscribed).toMatchObject({ value: { kind: 'state' } })
     w.model.stream('s1').push({ kind: 'ended', reason: 'producer-ended', value: null })
     await drain(frames, 3)
-    expect(w.clock.waits.filter(ms => ms !== 5000)).toEqual([1000, 2000, 4000, 2000])
+    w.clock.elapse()
+    await drain(frames, 2)
+    expect(w.clock.waits.filter(ms => ms !== 5000)).toEqual([1000, 2000, 4000, 200, 2000])
     stop()
   })
 
@@ -448,7 +457,7 @@ describe('the stream axis', () => {
     stop()
   })
 
-  it('stream, observing, the stream ended: back to no target; state, refreshing, and the interval', async () => {
+  it('stream, observing, the stream ended: back to no target; state, refreshing, and the short interval', async () => {
     const w = world(new FakeLog())
     const frames = await observing(w)
     w.model.stream('s1').push({ kind: 'ended', reason: 'producer-ended', value: null })
@@ -457,7 +466,7 @@ describe('the stream axis', () => {
       expect.objectContaining({ kind: 'state', target: null }),
       { kind: 'refreshing' },
     ])
-    expect(w.clock.pending).toBe(1)
+    expect([w.clock.pending, w.clock.waits.at(-1)]).toEqual([1, 200])
     stop()
   })
 
@@ -469,11 +478,18 @@ describe('the stream axis', () => {
     stop()
   })
 
-  it('stream, observing, the iterator stops without ended: as a stream that ended', async () => {
+  it('stream, observing, the iterator stops without ended: the subscription broke, not the stream; refreshing, then the same target again', async () => {
     const w = world(new FakeLog())
     const frames = await observing(w)
     w.model.stream('s1').stop()
-    expect(kinds(await drain(frames, 3))).toEqual(['state', 'refreshing'])
+    expect(kinds(await drain(frames, 2))).toEqual(['refreshing'])
+    expect(w.diagnostics).toEqual([{ code: 'observation.subscription-broken', detail: 'm-1' }])
+    const again = take(frames)
+    w.clock.elapse()
+    await settle()
+    expect(w.model.streams).toHaveLength(2)
+    w.model.stream('s1').push(snapshot('s1', 2))
+    expect(await again).toMatchObject({ value: { kind: 'snapshot' } })
     stop()
   })
 
@@ -538,7 +554,7 @@ describe('the stream axis', () => {
     stop()
   })
 
-  it('stream, no target, a notice brings a stream while the wait runs: once it ends, the next look waits a full new interval', async () => {
+  it('stream, no target, a notice brings a stream while the wait runs: once it ends the Model is asked at the short interval, and once the call settled the next look waits a full new interval', async () => {
     const log = new FakeLog(started('run_1'))
     const w = world(log, { interval: 1000, backoff: 2 })
     const frames = await open(w)
@@ -554,14 +570,19 @@ describe('the stream axis', () => {
     await settle()
     w.model.stream('s1').push({ kind: 'ended', reason: 'producer-ended', value: null })
     expect(kinds(await drain(frames, 3))).toEqual(['state', 'refreshing'])
-    expect(w.clock.waits.filter(ms => ms !== 5000)).toEqual([1000, 2000])
+    expect(w.clock.waits.filter(ms => ms !== 5000)).toEqual([1000, 200])
     expect(w.clock.pending).toBe(1)
     const reads = log.reads()
+    const settled = take(frames)
+    await settle()
+    w.clock.elapse()
+    expect(await settled).toMatchObject({ value: { kind: 'state', phase: 'settled' } })
+    expect(log.reads()).toBe(reads)
     const look = take(frames)
     await settle()
-    expect(log.reads()).toBe(reads)
+    expect(w.clock.waits.filter(ms => ms !== 5000)).toEqual([1000, 200, 2000])
     w.clock.elapse()
-    expect(kinds([await look, ...(await drain(frames, 2))])).toEqual(['state', 'refreshing'])
+    expect(await look).toEqual({ done: false, value: { kind: 'refreshing' } })
     expect(log.reads()).toBe(reads + 1)
     stop()
   })
@@ -723,20 +744,28 @@ describe('the frames of the Model stream', () => {
 })
 
 describe('a stream that breaks', () => {
-  it('an observer that throws while the frames are read ends the stream: state, refreshing', async () => {
+  it('an observer that throws while the frames are read broke the subscription, not the stream: refreshing, and the stream the Model still gives is observed again', async () => {
     const w = world(new FakeLog())
     const frames = await observing(w)
     w.model.stream('s1').fail(new Error('observer broke'))
-    expect(kinds(await drain(frames, 3))).toEqual(['state', 'refreshing'])
+    expect(kinds(await drain(frames, 2))).toEqual(['refreshing'])
+    expect(w.diagnostics).toEqual([{ code: 'observation.subscription-broken', detail: 'm-1' }])
+    const again = take(frames)
+    w.clock.elapse()
+    await settle()
+    w.model.stream('s1').push(snapshot('s1', 2))
+    expect(await again).toMatchObject({ value: { kind: 'snapshot' } })
+    expect(w.model.asked).toEqual(['m-1'])
     stop()
   })
 
-  it('an observer that throws when asked to observe ends the stream the same way', async () => {
+  it('an observer that throws when asked to observe broke the subscription the same way', async () => {
     const w = world(new FakeLog(started('run_1'), mainCall('m-1')))
     w.model.answer('m-1', stream('s1'))
     w.model.observeFault = new Error('observer refused')
     const frames = await open(w)
-    expect(kinds(await drain(frames, 3))).toEqual(['state', 'state', 'refreshing'])
+    expect(kinds(await drain(frames, 3))).toEqual(['state', 'refreshing'])
+    expect(w.diagnostics).toEqual([{ code: 'observation.subscription-broken', detail: 'm-1' }])
     stop()
   })
 

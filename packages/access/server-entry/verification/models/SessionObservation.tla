@@ -9,6 +9,8 @@
 (*                 带来一次新的主调用登记。                                    *)
 (*   Notice        一条通知送达。定位空闲就开始定位；定位在进行就立起标记。    *)
 (*   Timer         刷新的间隔到期。只在定位空闲、没有目标时发生。              *)
+(*   PendingAsk    待流的间隔到期。只问模型，不读日志：用的是上一次定位读到的   *)
+(*                 主调用。只在定位空闲、没有目标时发生。                      *)
 (*   LocateDone    一次定位结束。它用的是定位开始时读到的日志。现在没有目标，   *)
 (*                 或主调用换了，才向模型取流。标记立着就立刻再定位一次。      *)
 (*   Publish、Withdraw  模型发布或撤回一次调用的流。这是模型自己的事。         *)
@@ -17,7 +19,8 @@
 (*   Interrupt、Resubscribe  订阅中断但目标还在；间隔到期后重新订阅同一目标。  *)
 (*                                                                            *)
 (* 没有建模：通知丢失（丢了由 Timer 补，见说明）、次数与累计时长的上界、时钟、  *)
-(* 取消与撤权（它们对会话观察只是中止）。                                      *)
+(* 取消与撤权（它们对会话观察只是中止）。模型没有时间，所以只说流最终订阅上，   *)
+(* 不说多快；多快由成员的时间线性质测试核对。                                  *)
 (*                                                                            *)
 (* Variant 不是 "correct" 时，模型故意改坏一处，用来证明检查能失败。           *)
 EXTENDS Naturals, FiniteSets
@@ -74,6 +77,12 @@ Timer ==
   /\ StartLocate
   /\ UNCHANGED <<logRev, logMain, notices, flag, knownRev, str, target, sub, published, inFlight, stale>>
 
+PendingAsk ==
+  /\ loc = "idle" /\ str = "none"
+  /\ readMain # 0 /\ readMain \in published /\ sub < MaxSubs
+  /\ target' = readMain /\ str' = "observing" /\ sub' = sub + 1
+  /\ UNCHANGED <<logRev, logMain, notices, loc, flag, readRev, readMain, knownRev, published, inFlight, stale>>
+
 LocateDone ==
   /\ loc = "busy"
   /\ knownRev' = readRev
@@ -127,12 +136,15 @@ Resubscribe ==
 
 Next ==
   \/ \E b \in BOOLEAN : Commit(b)
-  \/ Notice \/ Timer \/ LocateDone
+  \/ Notice \/ Timer \/ PendingAsk \/ LocateDone
   \/ \E c \in 1..MaxCommits : Publish(c) \/ Withdraw(c)
   \/ Produce \/ \E s \in 1..MaxSubs : Deliver(s)
   \/ StreamEnd \/ Interrupt \/ Resubscribe
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(Notice) /\ WF_vars(LocateDone)
+
+\* 流那条轴没有通知：模型发布流不叫醒观察者。它的进展只来自定时，所以另给定时与重新订阅公平性。
+SpecTimed == Spec /\ WF_vars(Timer) /\ WF_vars(Resubscribe)
 
 TypeOK ==
   /\ logRev \in 0..MaxCommits /\ logMain \in 0..MaxCommits /\ notices \in 0..MaxCommits
@@ -158,4 +170,12 @@ AxesAgree == (target = 0) <=> (str = "none")
 
 \* 提交停下之后，观察者最终看到最新的修订号，并一直保持。
 EventuallyCurrent == <>[](knownRev = logRev)
+
+\* 日志里最近的主调用的流发布着，观察者却没在看它。
+StreamWanted(c) == logMain = c /\ c \in published /\ target # c
+\* 这笔欠账了结：看上了，或前提没了（流撤了、主调用换了），或订阅次数的上界用完（上界是模型的，不算）。
+StreamSettled(c) == target = c \/ c \notin published \/ logMain # c \/ sub >= MaxSubs
+
+\* 流最终订阅上：主调用的流只要一直发布着，观察者最终会看上它。只在 SpecTimed 之下成立。
+StreamReached == \A c \in 1..MaxCommits : StreamWanted(c) ~> StreamSettled(c)
 =============================================================================

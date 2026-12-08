@@ -18,6 +18,7 @@
 | SessionObservation | `TargetIsLatest`                                     | 不停在旧的调用上：安静下来时目标要么没有，要么是日志里最近的主调用 | AC-8       |
 | SessionObservation | `NoStaleFrame`                                       | 旧目标或旧订阅的帧不发出去                                         | AC-8       |
 | SessionObservation | `AxesAgree`、`EventuallyCurrent`                     | 没有目标当且仅当流那条轴空着；提交停下之后最终看到最新修订号并保持 | AC-8       |
+| SessionObservation | `StreamReached` | 日志里最近的主调用的流只要一直发布着，观察者最终订阅上它；只在定时公平之下成立 | AC-8 |
 
 模型给实现的两条硬要求：「查登记表并登记成在途」与「读登记表快照并登记订阅者」各是一段没有 `await` 的同步代码。分成两步，对应的负控就命中。
 
@@ -47,6 +48,8 @@
 | `obs-dropWhileBusy`                 | SessionObservation | 定位进行中来的通知不记下                   | 违反 `QuiescentIsCurrent`   |
 | `obs-noDiscard`                     | SessionObservation | 迟到的旧帧不丢掉                           | 违反 `NoStaleFrame`         |
 | `obs-keepOldTarget`                 | SessionObservation | 主调用换了、模型没给新的流时留着旧目标     | 违反 `TargetIsLatest`       |
+| `obs-streamReached` | SessionObservation | 无；规约另给定时与重新订阅公平性（`SpecTimed`），多查 `StreamReached` | 无错误 |
+| `obs-noTimerFairness` | SessionObservation | 不给定时公平性：流那条轴没有叫醒，定时不跑就没有人再问模型 | 违反进展性质 |
 
 ## 模型到实现
 
@@ -58,7 +61,8 @@
 | 重新挂上                     | `registry.ts` 的 `mount`：同名同主版本已有表项时抛装配错误                                                                  |
 | 订阅、写一帧、丢积压         | 登记表的 `subscribe` 同步返回快照并登记订阅者；`src/availability/` 的帧来源排变化帧，积压超限并成快照                       |
 | 应用一帧、重连               | client-assembly 的连接核对基础修订号之后应用，对不上就重新订阅                                                              |
-| 会话观察的通知、定位、帧送达 | 刷新循环的设计步骤；实现没有接上定位与刷新                                                                                  |
+| 会话观察的通知、定位、帧送达 | session 组 `session-observation` 的 `src/observation.ts`：通知进收件箱，`located` 定位并问模型，`streamed` 核对订阅之后发帧 |
+| 会话观察的定时：刷新与待流 | 同一个文件的 `advance`：没有目标时起一个等待；待流窗口活着就等待流间隔并只问模型（模型里的 `PendingAsk`），否则等刷新间隔并定位（`Timer`） |
 
 ## 性质到契约测试
 
@@ -80,4 +84,5 @@
 - 处理函数要么正常完成，要么在收到中止之后失败；不理会中止的由管道在宽限之后当作失败。
 - 连接断开时，服务端丢掉这个订阅者与它的积压。进展性质以公平调度为前提。
 - 会话观察的通知可能丢失，由按间隔的刷新补上；一次定位用的是它开始时的日志。
+- 模型发布流不叫醒会话观察。`StreamReached` 以定时公平为前提；多快订阅上不在模型里，由 `session-observation` 的 `timeliness.property.spec.ts` 在虚拟时钟下核对。
 - 没有建模：时钟、心跳、请求预算、同一调用被重发、帧的字节上限、刷新的次数与时长上界、取消与撤权。
