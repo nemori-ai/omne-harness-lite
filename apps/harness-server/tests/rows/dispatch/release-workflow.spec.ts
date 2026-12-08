@@ -38,6 +38,12 @@ const GIVES_UP = {
     give_up: { kind: 'fail', reason: "'the items are not there'" },
   },
 }
+/** Computes its reply and never takes the input: the run could never finish, so run refuses it. */
+const COMPUTES = {
+  start: 'end',
+  vars: {},
+  nodes: { end: end("'computed without the input'") },
+}
 /** Fails before it takes the input: its one run is still the whole of the workflow. */
 const REFUSES = {
   start: 'give_up',
@@ -127,7 +133,7 @@ describe('a workflow on the release tree (C305, C306, C307)', () => {
   )
 
   it(
-    'a graph that fails before it takes its input ends the workflow with its one run and says the node it stopped at',
+    'a graph that can finish before it takes its input is refused with that finish; one that fails before it takes the input ends the workflow with its one run and says the node it stopped at',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
       const exitCode = await onReleaseTree(OPTIONS, async tree => {
@@ -141,6 +147,14 @@ describe('a workflow on the release tree (C305, C306, C307)', () => {
           expect(sent.status, sent.stderr).toBe(0)
         }
         const registry = await registryAs(tree, parent)
+
+        await send(run(COMPUTES, 'the eight items'))
+        const refusal = await outcomesOf(tree, parent, 1)
+        expect(refusal).toContain('graph-refused: the graph does not check')
+        expect(refusal).toContain(
+          'node end: the run can reach this finish before it takes its input',
+        )
+        expect(await registry.made()).toEqual([])
 
         await send(run(REFUSES, 'the eight items'))
         const failed = await settledWhen(tree, parent, 'the failure of the workflow', seen =>

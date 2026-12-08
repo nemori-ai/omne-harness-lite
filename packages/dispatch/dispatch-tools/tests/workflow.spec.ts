@@ -513,4 +513,61 @@ describe('the rules Dispatch gives the workflow definition category (C309)', () 
       'the report shape is not of type object',
     )
   })
+
+  describe('and that a graph takes its one input before it can finish', () => {
+    const finish = (reply: string, vetoed = 'end') => ({
+      kind: 'finish',
+      reply,
+      exits: { vetoed: { to: vetoed, back: 'budget' } },
+    })
+    const take = (to: string) => ({ kind: 'take', exits: { taken: { to } } })
+    const defectsOf = (graph: object) => {
+      const parsed = parseLoopGraph(graph, WORKFLOW_NODE_CATALOG)
+      if (!('ok' in parsed)) throw new Error(JSON.stringify(parsed.failure))
+      return WORKFLOW_DEFINITION_RULES.graphDefects(parsed.ok)
+    }
+    const UNTAKEN = (node: string) =>
+      `node ${node}: the run can reach this finish before it takes its input, and a run that holds an input it did not take cannot finish; take the input with a take node first`
+
+    it('refuses no graph that takes the input on its way to every finish, nor one that only fails', () => {
+      expect(
+        defectsOf({ start: 'take', vars: {}, nodes: { take: take('end'), end: finish("'ok'") } }),
+      ).toEqual([])
+      const fails = { kind: 'fail', reason: "'nothing to do'" }
+      expect(defectsOf({ start: 'give_up', vars: {}, nodes: { give_up: fails } })).toEqual([])
+    })
+
+    it('names a finish the run can reach before any take, also through a map and a choice', () => {
+      const computes = {
+        start: 'sum',
+        vars: { out: '' },
+        nodes: {
+          sum: {
+            kind: 'map',
+            over: '[1, 2]',
+            join: 'settle',
+            body: { start: 'one', nodes: { one: { kind: 'return', value: 'item' } } },
+            exits: { done: { to: 'finish' } },
+          },
+          finish: finish('out', 'fail'),
+          fail: { kind: 'fail', reason: "'vetoed'" },
+        },
+      }
+      expect(defectsOf(computes)).toEqual([UNTAKEN('finish')])
+      const either = {
+        start: 'pick',
+        vars: { read: true },
+        nodes: {
+          pick: {
+            kind: 'choice',
+            exits: { evaluated: [{ when: 'read', to: 'take' }, { to: 'end' }] },
+          },
+          take: take('read_end'),
+          read_end: finish("'read'"),
+          end: finish("'skipped'"),
+        },
+      }
+      expect(defectsOf(either)).toEqual([UNTAKEN('end')])
+    })
+  })
 })
