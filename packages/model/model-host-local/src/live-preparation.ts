@@ -1,6 +1,9 @@
 import { NO_RESEND_RETRY_POLICY, type SupplierPort } from '@omne-harness/model'
 import {
+  estimateLiveTokens,
   LIVE_REPRESENTATION,
+  type LiveLimits,
+  type LiveModelRequest,
   type ModelFailure,
   type ModelNeed,
 } from '@omne-harness/model-contract'
@@ -33,6 +36,30 @@ const SPOKEN: ModelNeed<'live'> = Object.freeze({
     digest: LIVE_REPRESENTATION.digest,
   }),
 })
+
+type Message = LiveModelRequest['history'][number]
+
+const textOf = (message: Message) =>
+  message.blocks.map(block => (block.kind === 'text' ? block.text : '')).join('')
+
+/** The first limit of the profile the request goes past, or null; nothing is cut to fit. */
+function pastLimits(
+  limits: LiveLimits,
+  instructions: string,
+  history: readonly Message[],
+): ModelFailure | null {
+  const said = history.reduce((sum, message) => sum + estimateLiveTokens(textOf(message)), 0)
+  const told = estimateLiveTokens(instructions)
+  const checks = [
+    ['history', history.length, limits.historyMessages, 'messages'],
+    ['history', said, limits.historyTokens, 'tokens by the estimate'],
+    ['instructions', told, limits.instructionsTokens, 'tokens by the estimate'],
+  ] as const
+  for (const [field, given, most, unit] of checks)
+    if (given > Number(most))
+      return { kind: 'invalid', field, reason: `${given} ${unit}, at most ${most}` }
+  return null
+}
 
 /** Forms a live request on the `live` profile its model resolves to: it takes in what the profile takes in. */
 export function createLivePreparation<P>(
@@ -79,7 +106,9 @@ export function createLivePreparation<P>(
         voice: voice ?? null,
         media: { via: 'link', audio: definition.audioFormats[0] },
       })
-      return 'ok' in judged ? judged : invalid(judged.failure.field, judged.failure.reason)
+      if (!('ok' in judged)) return invalid(judged.failure.field, judged.failure.reason)
+      const past = pastLimits(definition.limits, judged.ok.instructions, judged.ok.history)
+      return past === null ? judged : { failure: past }
     },
   }
 }

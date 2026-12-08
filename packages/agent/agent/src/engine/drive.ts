@@ -518,7 +518,9 @@ export class LoopDrive<P, B extends ContentBlock> {
       }
       case 'named': {
         const target = { kind: 'model', action: loopAction(call), named: request.command } as const
-        return this.ask(read, call, target, request.fields)
+        return request.command === 'live' && request.fields['conversation'] === true
+          ? this.named.ask(read, call, target, request.fields)
+          : this.ask(read, call, target, request.fields)
       }
       case 'compact':
         return this.ask(read, call, { kind: 'compact', action: loopAction(call) }, null)

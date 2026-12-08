@@ -2,9 +2,12 @@ import type * as M from '@omne-harness/model-contract'
 import type { CompactionContext, RecordEntryRef } from '@omne-harness/message'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { Access, Adoption } from './refs.js'
+import type { OpeningRequest, OpeningView } from './opening.js'
 import type {
   AssemblyCall,
+  AssemblyFailure,
   AssemblyResult,
+  AssemblyUnknown,
   HistoryCursor,
   HistoryEvidence,
   InvalidReason,
@@ -80,4 +83,9 @@ export type AssemblyPolicies = Readonly<{
 export interface AssemblyOperations<P> {
   assemble(call: AssemblyCall<P>): Promise<AssemblyResult>
   resume(call: AssemblyCall<P>): Promise<AssemblyResult>
+  /** The opening of a live call: a preparation whose recipient is the live model the request names. */
+  open(
+    call: AssemblyCall<P>,
+    request: OpeningRequest,
+  ): Promise<OpeningView | AssemblyFailure | AssemblyUnknown>
 }

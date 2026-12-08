@@ -24,6 +24,10 @@ import {
   workspaceGeneration,
   workspaceSelection,
   handedGraphProblem,
+  createInputSourceRegistry,
+  prepareIntakeTerms,
+  withIntakeTerms,
+  type InputSourceName,
   LOOP_SELECTION_BLOCK,
   loopGraphDigest,
   loopSelection,
@@ -42,6 +46,8 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import {
+  TESTING_DECLARATIONS,
+  testingDerivedInputs,
   adoption,
   creation,
   evidence,
@@ -1513,6 +1519,98 @@ describe('an input accepted with a reselection of the loop (SE-49)', () => {
       { input: ordinaryInput('leg').input, run: active.run.run },
     ])
     expect(loopSelection(reduced)).toEqual(named('live'))
+  })
+
+  it('LegNeverInTextRun: while a run that started on another loop is unfinished, the leg waits for it to end', () => {
+    const active = running()
+    if (active.run.kind !== 'active') throw new Error('no active run')
+    expect(active.run.loop).toEqual(NONE)
+    const decision = decided(accepting('leg', LIVE), active)
+    expect(routedOf(decision)).toHaveProperty('after', true)
+    const reduced = commit(active, accepting('leg', LIVE))
+    expect(reduced.deferredInputs).toEqual([
+      { input: ordinaryInput('leg').input, run: active.run.run },
+    ])
+  })
+
+  it("LegNeverInTextRun: while a run that started on the live loop is unfinished, the leg is that run's", () => {
+    const live = commit(commit(null, createCommand()), changeLoop('live'))
+    const accepted = commit(live, {
+      kind: 'accept',
+      input: { ...base, operation: operationId('accept-first'), value: ordinaryInput('first') },
+    })
+    const active = commit(accepted, {
+      kind: 'startRun',
+      input: {
+        ...base,
+        operation: operationId('start'),
+        entry: 'interactive',
+        candidate: creation().definition.candidate,
+        instance: { owner: 'agent', id: 'i' },
+      },
+    })
+    if (active.run.kind !== 'active') throw new Error('no active run')
+    expect(active.run.loop).toEqual(named('live'))
+    // The call ended and the front selected its loop back; the round is not over when the member calls again.
+    const restored = commit(active, changeLoop('planner'))
+    const decision = decided(accepting('leg', LIVE), restored)
+    expect(kinds(decision)).toEqual(['session.loop-selected', 'message.user', 'intake.routed'])
+    expect(routedOf(decision)).not.toHaveProperty('after')
+    const reduced = commit(restored, accepting('leg', LIVE))
+    expect(reduced.deferredInputs ?? []).toEqual([])
+    expect(reduced.pending).toEqual([...restored.pending, ordinaryInput('leg').input])
+    expect(loopSelection(reduced)).toEqual(named('live'))
+  })
+
+  it('LegImpliesLive: a leg of the source live.leg is pending exactly when the selection is live, and neither when refused', () => {
+    const registry = createInputSourceRegistry()
+    for (const declaration of TESTING_DECLARATIONS) registry.register(declaration)
+    const LEG_SOURCE = 'live.leg' as InputSourceName
+    registry.register({
+      name: LEG_SOURCE,
+      label: 'Live leg',
+      accepts: { subject: 'member' },
+      wake: 'always',
+    })
+    const guarded = (command: SessionCommand) =>
+      withIntakeTerms(
+        [],
+        prepareIntakeTerms(command, {
+          subject: { kind: 'member' },
+          sources: registry,
+          derived: testingDerivedInputs(registry),
+        }),
+      )
+    const leg = { ...ordinaryInput('leg'), source: LEG_SOURCE }
+    const created = commit(null, createCommand())
+    const reduced = (command: SessionCommand) => {
+      const decision = decide(created, command, guarded(command), null, {
+        compaction: null,
+        ingress: HOLDS_NOTHING,
+      })
+      if (decision.kind !== 'entries') return { decision, snapshot: created }
+      const revision = String(Number(created.revision) + 1) as WorkSnapshot['revision']
+      const rows = decision.entries.map((entry, index) => ({
+        ...entry,
+        id: String(1000 + index) as HistoryEntry['id'],
+        revision,
+      }))
+      const after = reduce(created, { revision, entries: rows })
+      if (after.kind !== 'reduced') throw new Error(after.diagnostic)
+      return { decision, snapshot: after.snapshot }
+    }
+    const pressed = reduced(accepting('leg', LIVE, leg))
+    expect(kinds(pressed.decision)).toEqual([
+      'session.loop-selected',
+      'message.user',
+      'intake.routed',
+    ])
+    expect(loopSelection(pressed.snapshot)).toEqual(named('live'))
+    expect(pressed.snapshot.pending).toEqual([leg.input])
+    const refused = reduced(accepting('leg', { ...LIVE, loop: '' }, leg))
+    expect(refused.decision).toEqual(refusal('reselect.loop', 'empty loop selection'))
+    expect(loopSelection(refused.snapshot)).toEqual(NONE)
+    expect(refused.snapshot.pending).toEqual([])
   })
 
   it('is refused whole, writing nothing, for an input not of the member, an empty name, incomplete evidence, a handed graph or an input that does not hold', () => {

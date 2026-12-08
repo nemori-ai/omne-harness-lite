@@ -1,3 +1,4 @@
+import type { Message } from '@omne-harness/message'
 import { noTerms, reminderEntries } from './background-outcome.ts'
 import type { SessionCallRecord } from './call-values.ts'
 import type { HistoryEntry, SessionFailure } from './faces.ts'
@@ -5,6 +6,7 @@ import type { InputId } from './identity.ts'
 import { admitDerivedOf, type IntakeTerms } from './input-sources.ts'
 import type { SessionEntriesInterpretation } from './interpretation-values.ts'
 import type { EncodedEntry } from './judgments.ts'
+import type { LiveFrameFact } from './live-fold.ts'
 import { digestOf } from './operations.ts'
 import type { ProducerRef, RoutedInput, WorkSnapshot } from './values.ts'
 
@@ -33,7 +35,25 @@ export const isLiveCallOf = (record: SessionCallRecord, execution: string): bool
   record.voided === undefined &&
   (liveBinding(record)?.consumer.work.startsWith(`${execution}/`) ?? false)
 
-/** One event, gap or end of a live call: one input of the live source, its words carried with the routing. */
+// What a live call says as it goes reaches the model only folded, at a take; it wakes nobody.
+const TRACE: ReadonlySet<LiveFrameFact['kind']> = new Set([
+  'started',
+  'transcript',
+  'command',
+  'asleep',
+  'awake',
+])
+
+const forPeople = (message: Message): Message =>
+  ({
+    ...message,
+    blocks: message.blocks.map(block => ({
+      ...block,
+      visibility: { ...block.visibility, toModel: false },
+    })),
+  }) as unknown as Message
+
+/** One event, gap or end of a live call: one input of its source, its frame and words carried with the routing. */
 export function decideLive(
   snapshot: WorkSnapshot,
   fact: Heard,
@@ -54,13 +74,16 @@ export function decideLive(
         reason: 'not a live call of the session',
       },
     }
-  const source = admitDerivedOf(derived, 'live-call', { wake: snapshot.run.kind === 'active' })
+  const trace = TRACE.has(fact.frame.kind)
+  const source = trace
+    ? admitDerivedOf(derived, 'live-trace', {})
+    : admitDerivedOf(derived, 'live-call', { wake: snapshot.run.kind === 'active' })
   if (source === null) return { kind: 'rejected', failure: noTerms('a live call') }
-  const { producer, at } = fact
+  const { producer, at, frame } = fact
   const input: Ordinary = {
     kind: 'ordinary',
     input: liveInputId(producer, at),
-    message: fact.reminder,
+    message: trace || frame.kind === 'gap' ? forPeople(fact.reminder) : fact.reminder,
     source: source.name,
     origin: {
       owner: LIVE_CALL_EVIDENCE_OWNER,
@@ -71,7 +94,7 @@ export function decideLive(
   }
   return {
     kind: 'entries',
-    entries: reminderEntries(snapshot, input, source, origin, fact.said),
+    entries: reminderEntries(snapshot, input, source, origin, { said: fact.said, frame }),
     admitted: [input],
   }
 }

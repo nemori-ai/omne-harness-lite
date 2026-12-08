@@ -332,3 +332,103 @@ describe('what a node hears of a named call', () => {
     expect(read(generate, done, [])).toEqual(failed('g-1 finished and made nothing.'))
   })
 })
+
+describe('the live model of a live call', () => {
+  const LIMITS = {
+    instructionsTokens: '16384',
+    historyMessages: '128',
+    historyTokens: '8192',
+    commandTokens: '500',
+  }
+  const liveProfile = (route: string) => ({
+    identity: { scope: { kind: 'official' }, kind: 'live', route },
+    adoption: { owner: 'models', name: route, revision: '1', digest: `d-${route}` },
+    revision: '1',
+    updatedAt: '2026-12-07T00:00:00.000Z',
+    availability: 'active',
+    definition: { kind: 'live', limits: LIMITS },
+  })
+  const choice = (route: string, selectable = true) => ({
+    kind: 'resolved',
+    profile: liveProfile(route),
+    selectable,
+    reasons: selectable ? [] : ['not-enabled'],
+  })
+  const listing = (...choices: unknown[]) => {
+    const asked: unknown[] = []
+    const profiles = () => ({
+      list: async (input: unknown) => {
+        asked.push(input)
+        return succeed({ choices, selected: null, source: {} })
+      },
+      resolve: async (input: { route: string }) => {
+        asked.push(input)
+        const found = choices.find(
+          each => (each as ReturnType<typeof choice>).profile.identity.route === input.route,
+        )
+        return succeed(found ?? { kind: 'absent', reason: 'unknown-name' })
+      },
+    })
+    return { ...world({ profiles }), asked }
+  }
+  const live = (route: string) => ({
+    ok: {
+      kind: 'live',
+      route,
+      profile: liveProfile(route).adoption,
+      limits: LIMITS,
+    },
+  })
+
+  it('takes the one live model the principal can choose now when the call names none', async () => {
+    const { calls, asked } = listing(choice('lab/live'), choice('lab/other', false))
+    expect(await calls.live({ principal: 'p', tenant: 't' as never, model: null })).toEqual(
+      live('lab/live'),
+    )
+    expect(asked).toEqual([
+      {
+        principal: 'p',
+        tenant: 't',
+        selected: null,
+        required: expect.objectContaining({ kind: 'live' }),
+      },
+    ])
+  })
+
+  it('takes the first by name of several, and refuses when there is none', async () => {
+    const several = listing(choice('lab/zeta'), choice('lab/alpha'), choice('lab/mid'))
+    expect(await several.calls.live({ principal: 'p', tenant: 't' as never, model: null })).toEqual(
+      live('lab/alpha'),
+    )
+    const none = listing(choice('lab/off', false))
+    expect(await none.calls.live({ principal: 'p', tenant: 't' as never, model: null })).toEqual({
+      ok: { kind: 'refused', text: 'no live model can be chosen now: the call names none.' },
+    })
+  })
+
+  it('takes the model the call names when the principal can choose it', async () => {
+    const { calls } = listing(choice('lab/live'), choice('lab/off', false))
+    expect(await calls.live({ principal: 'p', tenant: 't' as never, model: 'lab/live' })).toEqual(
+      live('lab/live'),
+    )
+    expect(await calls.live({ principal: 'p', tenant: 't' as never, model: 'lab/off' })).toEqual({
+      ok: { kind: 'refused', text: 'lab/off is no live model you can choose now.' },
+    })
+  })
+
+  it('passes media on to the named call of Model', async () => {
+    const { calls, prepared } = world()
+    const media: LoopNamedCall = {
+      command: 'live',
+      fields: { model: 'v-1', instructions: 'be brief', media: 'hs-1' },
+    }
+    const formed = await calls.form({ ...(at as object), call: media } as never)
+    expect(prepared).toEqual([])
+    expect(formed).toEqual({
+      ok: {
+        kind: 'refused',
+        text: 'v-1 cannot take its voice straight from a device: no profile gives evidence for that way yet.',
+      },
+    })
+  })
+})

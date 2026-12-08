@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest'
+import { OPENING_INSTRUCTIONS_JOINT, type RequestPreparation } from '@omne-harness/agent-contract'
+import { estimateLiveTokens, type LiveLimits } from '@omne-harness/model-contract'
+import {
+  createWorld,
+  evidence,
+  historyRow,
+  owner,
+  tenantOf,
+  type World,
+  type WorldOptions,
+} from './fixtures/context-world.ts'
+
+const LIMITS: LiveLimits = {
+  instructionsTokens: '16384',
+  historyMessages: '128',
+  historyTokens: '8192',
+  commandTokens: '500',
+}
+const definition = { owner: 'release', name: 'coding', revision: '1', digest: 'sha256:coding' }
+const sections = [
+  { id: 'role', text: '# Role' },
+  { id: 'trust', text: '# Trust' },
+]
+const ROWS = [historyRow(0, 'read it'), historyRow(1, 'thanks')]
+
+type OpeningInput = Parameters<RequestPreparation<string>['prepareOpening']>[0]
+function openingInput(w: World, limits: Partial<LiveLimits> = {}, own = 'be brief'): OpeningInput {
+  const { selection: _selection, purpose: _purpose, previous: _p, ...rest } = w.prepareInput()
+  const { alterations: _a, beforeModelCall: _b, ...input } = rest
+  return {
+    ...input,
+    recipient: { route: 'lab/live', profile: owner, limits: { ...LIMITS, ...limits } },
+    instructions: own,
+    definition,
+  }
+}
+async function world(options: WorldOptions = {}) {
+  return createWorld({
+    rows: ROWS,
+    definitions: async () => ({ kind: 'value', value: sections }),
+    ...options,
+  })
+}
+const readyOf = (answer: Awaited<ReturnType<RequestPreparation<string>['prepareOpening']>>) => {
+  if (!('ok' in answer) || answer.ok.kind !== 'ready') throw new Error(JSON.stringify(answer))
+  return answer.ok
+}
+
+describe('the opening of a live call (CX-50, AG-65)', () => {
+  it('gives the instructions of the definition and the words of the history', async () => {
+    const w = await world()
+    const ready = readyOf(await w.requests.prepareOpening(openingInput(w)))
+    expect(ready).toEqual({
+      kind: 'ready',
+      instructions: '# Role\n# Trust',
+      history: [
+        { role: 'user', text: 'read it' },
+        { role: 'user', text: 'thanks' },
+      ],
+      coverage: {
+        history: { epoch: expect.any(String), read: 2, dropped: 0, delivered: 2, tokens: 5 },
+        measurement: 'estimate',
+        instructions: {
+          tokens: estimateLiveTokens(`# Role\n# Trust${OPENING_INSTRUCTIONS_JOINT}be brief`),
+          cut: 0,
+        },
+        placeholders: 0,
+        record: ready.coverage.record,
+      },
+    })
+    expect(w.materials.key(ready.coverage.record)?.kind).toBe('coverage')
+  })
+
+  it('keeps the most recent turn that fits, asks no compaction and leaves the model view of the session as it was', async () => {
+    const w = await world()
+    let compactions = 0
+    const context = w.parts.history.compactionContext.bind(w.parts.history)
+    Reflect.set(w.parts.history, 'compactionContext', async (input: never) => {
+      compactions += 1
+      return context(input)
+    })
+    const seen = async () => ({
+      rows: await w.f.history.read({
+        access: w.access,
+        evidence: w.f.history.evidence(),
+        cursor: null,
+        budgetBytes: 1 << 20,
+      }),
+      frozen: w.frozen.length,
+      adopted: await w.adopted.readSource({ access: w.access, target: w.f.target }),
+    })
+    const before = await seen()
+    const ready = readyOf(
+      await w.requests.prepareOpening(openingInput(w, { historyMessages: '1' })),
+    )
+    expect(ready.history).toEqual([{ role: 'user', text: 'thanks' }])
+    expect(ready.instructions).toBe('# Role\n# Trust')
+    expect(ready.coverage.history).toEqual({
+      epoch: expect.any(String),
+      read: 2,
+      dropped: 1,
+      delivered: 1,
+      tokens: 2,
+    })
+    expect(await seen()).toEqual(before)
+    expect(compactions).toBe(0)
+  })
+
+  it('keeps the words of the node whole and cuts the system prompt from its end', async () => {
+    const long = [{ id: 'role', text: `# Role\n${'You help a person. '.repeat(40)}` }]
+    const w = await world({ definitions: async () => ({ kind: 'value', value: long }) })
+    const own = 'Speak for the person.'
+    const ready = readyOf(
+      await w.requests.prepareOpening(openingInput(w, { instructionsTokens: '60' }, own)),
+    )
+    const system = `# Role\n${'You help a person. '.repeat(40)}`
+    expect(system.startsWith(ready.instructions)).toBe(true)
+    expect(ready.coverage.instructions.cut).toBe(system.length - ready.instructions.length)
+    expect(ready.coverage.instructions.cut).toBeGreaterThan(0)
+    expect(
+      estimateLiveTokens(`${ready.instructions}${OPENING_INSTRUCTIONS_JOINT}${own}`),
+    ).toBeLessThanOrEqual(60)
+  })
+
+  it('answers unavailable when the history or the definition cannot be read, not an empty opening', async () => {
+    const w = await world()
+    const unread = await w.requests.prepareOpening({
+      ...openingInput(w),
+      history: evidence('gone'),
+    })
+    expect(unread).toEqual({
+      ok: { kind: 'unavailable', reason: 'evidence: unknown-epoch' },
+    })
+    const v = await world({
+      definitions: async () => ({ kind: 'unavailable', diagnostic: 'gone' }),
+    })
+    const undefined_ = await v.requests.prepareOpening(openingInput(v))
+    expect(undefined_).toEqual({
+      ok: { kind: 'unavailable', reason: 'input-source: gone' },
+    })
+  })
+
+  it('refuses another tenant as the other preparations do', async () => {
+    const w = await world()
+    const other = await w.requests.prepareOpening({ ...openingInput(w), tenant: tenantOf('2') })
+    expect(other).toEqual({ failure: { kind: 'denied', action: 'prepare-opening' } })
+  })
+})

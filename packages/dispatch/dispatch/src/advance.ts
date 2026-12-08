@@ -95,6 +95,7 @@ export function createAdvance(deps: AdvanceDependencies) {
       source: 'dispatch.report',
       text: dispatch.report?.text ?? '',
       from: { session: dispatch.session, agent: dispatch.agent },
+      dispatch: dispatch.id,
     })
     return answer.kind === 'sent' ? record(dispatch, { kind: 'delivered', to: 'input' }) : undefined
   }

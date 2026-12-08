@@ -4,6 +4,7 @@ import type { ProducerFact } from './faces.ts'
 import type { ProducerRef } from './values.ts'
 import type { BackgroundCallLabel, BackgroundCallSource } from './background-calls.ts'
 import type { SessionLogObservation } from './projection.ts'
+import type { LiveFrameFact } from './live-fold.ts'
 
 export type SessionEntriesChannel = 'model-received' | 'tool-received'
 
@@ -42,6 +43,8 @@ export type SessionEntriesInterpretation =
       at: string
       /** What the producer said of it, as data; Session carries it, it does not read it. */
       said: unknown
+      /** The same frame typed: what Session reads to route and fold it. */
+      frame: LiveFrameFact
       reminder: Message
       source: DurableEvidence
     }>

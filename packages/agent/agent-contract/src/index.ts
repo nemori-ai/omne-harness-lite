@@ -4,7 +4,9 @@ export {
   LOOP_POINT_ALLOWS,
   LOOP_GRAPH_FILE,
   OFFICIAL_LOOP_NAME,
+  OFFICIAL_LOOP_NAMES,
   checkLoopGraph,
+  isOfficialLoopName,
   decodeLoopDefinition,
   isLoopPointPosition,
   loopDefinitionCategoryDisplay,
@@ -162,6 +164,7 @@ export type * from './journal.ts'
 export type * from './passages.ts'
 export type * from './receiving.ts'
 export type * from './request.ts'
+export { OPENING_INSTRUCTIONS_JOINT, openingInstructions } from './request.ts'
 export type * from './loop-named.ts'
 export { loopNamedCallOf } from './loop-named.ts'
 export type * from './loop-ports.ts'

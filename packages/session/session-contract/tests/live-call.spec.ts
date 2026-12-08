@@ -17,6 +17,7 @@ import { decodeEntry } from '../src/entries.ts'
 import type { HistoryEntry } from '../src/faces.ts'
 import { prepareEntriesTerms } from '../src/input-sources.ts'
 import { decideLive, isLiveInput, liveInputId } from '../src/live-heard.ts'
+import type { LiveFrameFact } from '../src/live-fold.ts'
 import { digestOf } from '../src/operations.ts'
 import { judgeSourceReach, type SourceReachQuestion } from '../src/source-reach.ts'
 import { commitEntries, entryCount, newEntries, observation, reminder } from './background-scene.ts'
@@ -27,11 +28,18 @@ const LIVE = TESTING_SOURCES.live
 const BACKGROUND = TESTING_SOURCES.outcome
 const OTHER = 'test.other' as InputSourceName
 const call = { kind: 'model', call: 'call-live' } as const
+const frameAt = (at: string): LiveFrameFact => {
+  const [kind, from, to] = at.split('-')
+  if (kind === 'gap') return { call: call.call, kind: 'gap', from: Number(from), to: Number(to) }
+  if (kind === 'ended') return { call: call.call, kind: 'ended' }
+  return { call: call.call, kind: 'delegation', seq: Number(from) }
+}
 const heard = (at: string, said: unknown): SessionEntriesInterpretation => ({
   kind: 'live-heard',
   producer: call,
   at,
   said,
+  frame: frameAt(at),
   reminder: reminder(`heard ${at}`),
   source: evidence(`live/${at}`),
 })
@@ -85,7 +93,7 @@ const reach = async (c: Opened, named: readonly InputSourceName[], modelEntriesT
     modelEntriesThrough,
     named,
     background: BACKGROUND,
-    live: LIVE,
+    live: [LIVE],
   })
 
 describe('the events of a live call become inputs of the live source (C216)', () => {
@@ -231,7 +239,7 @@ describe('whether a live call can still bring an input (C216)', () => {
         modelEntriesThrough: '0',
         named: [LIVE],
         background: BACKGROUND,
-        live: LIVE,
+        live: [LIVE],
       })
     const main = with_({}, 'main')
     expect(judge([main, own])).toBe('waiting')
@@ -264,7 +272,7 @@ describe('whether a live call can still bring an input (C216)', () => {
     }
     const asked = { execution: c.execution, toolEntriesThrough: '0', modelEntriesThrough: '1' }
     const judge = (snapshot: SourceReachQuestion['snapshot'], named: readonly InputSourceName[]) =>
-      judgeSourceReach({ ...asked, snapshot, named, background: BACKGROUND, live: LIVE })
+      judgeSourceReach({ ...asked, snapshot, named, background: BACKGROUND, live: [LIVE] })
     expect(judge(delivered, [LIVE])).toBe('waiting')
     const taken = { ...delivered, pending: [] }
     expect(judge(taken, [LIVE])).toBe('unreachable')

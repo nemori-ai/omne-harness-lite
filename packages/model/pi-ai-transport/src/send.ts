@@ -196,11 +196,11 @@ export function sendOf(
     }
     case 'live': {
       if (!isBindingOf(binding, 'live')) return unsupported('request.kind')
-      if (request.history.length > 0) return unsupported('request.history')
       if (request.standby !== undefined) return unsupported('request.standby')
-      const { instructions, voice } = request
+      const { instructions, history, voice } = request
       const audio = request.media.audio
-      const start = startMessage({ model: binding.supplier.model, instructions, voice, audio })
+      const model = binding.supplier.model
+      const start = startMessage({ model, instructions, history, voice, audio })
       if ('failure' in start) return unsupported(start.failure)
       const { adoption, endpoint, release } = binding
       return {

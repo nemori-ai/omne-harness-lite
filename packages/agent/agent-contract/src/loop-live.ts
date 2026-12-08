@@ -4,8 +4,7 @@ import { writtenNames } from './loop-fit.ts'
 import { loopCalls, type LoopRegion } from './loop-graph.ts'
 import type { LoopData } from './loop-record.ts'
 
-/** The name of the official live loop: a loop written by this name is live wherever it is named. */
-export const LIVE_LOOP_NAME = 'live'
+export { LIVE_LOOP_NAME } from './loop-name.ts'
 
 /** Whether a loop is live: its graph opens a live call somewhere (AG-66). */
 export function isLiveLoop(graph: LoopRegion): boolean {

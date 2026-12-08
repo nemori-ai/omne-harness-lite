@@ -18,7 +18,9 @@ import type {
 /** The one upstream session of a live call: the facts the test plays into it. */
 export type LiveUpstream = Readonly<{
   opens(): number
-  open(): LiveSession
+  /** The history the session was started with; null while it was not. */
+  told(): LiveModelRequest['history'] | null
+  open(history: LiveModelRequest['history']): LiveSession
   play(fact: LiveFact): void
   /** Whether the body has read every fact played so far and waits for the next. */
   drained(): boolean
@@ -28,6 +30,7 @@ function liveUpstream(): LiveUpstream {
   const queue: (LiveFact | 'end')[] = []
   let wake = Promise.withResolvers<void>()
   let opens = 0
+  let told: LiveModelRequest['history'] | null = null
   let waiting = false
   const play = (fact: LiveFact | 'end') => {
     queue.push(fact)
@@ -36,10 +39,12 @@ function liveUpstream(): LiveUpstream {
   }
   return {
     opens: () => opens,
+    told: () => told,
     play,
     drained: () => queue.length === 0 && waiting,
-    open() {
+    open(history) {
       opens += 1
+      told = history
       return {
         facts: {
           [Symbol.asyncIterator]: () => ({
@@ -87,11 +92,12 @@ export function liveResource(
 ): SendResource {
   return {
     transport: {
-      async prepare() {
+      async prepare(request) {
+        const history = request.kind === 'live' ? request.history : []
         return {
           ok: {
             async materialize() {
-              return { ok: { receipt, open: () => upstream.open(), close: async () => {} } }
+              return { ok: { receipt, open: () => upstream.open(history), close: async () => {} } }
             },
             close: async () => {},
           },
@@ -154,14 +160,14 @@ export function liveSubjectPart(
       end: given => current.live.end(given),
       media: given => current.live.media(given),
     },
-    async admit(label) {
+    async admit(label, history) {
       const call = input.callOf(`live-${label}`)
       const admitted = await input.runtime.calls.admit({
         principal: input.principal,
         tenant,
         call,
         operation: input.operationOf(`admit-live-${label}`),
-        request: input.request,
+        request: history === undefined ? input.request : { ...input.request, history },
         consumer: input.consumer,
       })
       if ('failure' in admitted)
@@ -174,6 +180,9 @@ export function liveSubjectPart(
       upstream.play(step === 'open' ? { kind: 'opened', expiresAt: null } : { kind: 'closed' })
       if (step === 'open') await input.until(() => upstream.drained(), `the opening of ${call}`)
       else await input.until(() => input.settled(call), `the settlement of ${call}`)
+    },
+    async opening({ call }) {
+      return input.upstreams.of(call).told()
     },
     async loseBody() {
       current = input.successor()

@@ -11,6 +11,7 @@ import type { PiRoute } from '../src/index.ts'
 import type { LiveSocket } from '../src/live/session.ts'
 import { createPiTransport } from '../src/transport.ts'
 import { network } from './support/exchange.ts'
+import { judgedLive, OPENING, OPENING_INPUT } from './support/live-history.ts'
 import { LIMITS, REQUEST } from './support/test-family.ts'
 
 const MODEL = 'gpt-live-1.1'
@@ -20,7 +21,17 @@ const RECORD = {
   revision: '1',
   route: { provider: 'openai', model: MODEL },
   status: 'current',
-  live: { voices: ['marin'], audioFormats: ['pcm16'], maxSessionSeconds: null },
+  live: {
+    voices: ['marin'],
+    audioFormats: ['pcm16'],
+    maxSessionSeconds: null,
+    limits: {
+      instructionsTokens: { max: '16384', evidence: 'a test record' },
+      historyMessages: { max: '128', evidence: 'a test record' },
+      historyTokens: { max: '8192', evidence: 'a test record' },
+      commandTokens: { max: '500', evidence: 'a test record' },
+    },
+  },
   profile: { input: ['voice', 'text'], output: ['voice', 'text'], evidence: 'a test record' },
 } as const
 const SUPPLIER: Supplier = {
@@ -208,8 +219,28 @@ describe('a live session through the transport', () => {
     await w.built.close()
   })
 
+  it('opens a session told the history of the request as its input', async () => {
+    const w = world()
+    const live = await w.materialized(judgedLive({ history: OPENING, suppliers: [SUPPLIER] }))
+    w.opened(live)
+    w.emitters[0]?.('open')
+    expect(w.sockets[0]?.sent).toEqual([
+      {
+        type: 'session.start',
+        event_id: 'start',
+        session: {
+          model: MODEL,
+          instructions: 'Be concise.',
+          input: OPENING_INPUT,
+          audio: { format: { type: 'audio/pcm', rate: 24000 }, output: { voice: 'marin' } },
+          delegation: { type: 'client' },
+        },
+      },
+    ])
+    await w.built.close()
+  })
+
   it.each([
-    ['a history', { history: [{} as never] }, 'request.history'],
     ['a standby', { standby: { idleSeconds: '30' } }, 'request.standby'],
     [
       'an audio format it does not know',
