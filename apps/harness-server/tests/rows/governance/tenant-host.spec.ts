@@ -141,6 +141,25 @@ function lookupOf(...answers: readonly object[]) {
 }
 const READY = { kind: 'ready', domain: DOMAIN }
 
+it('says it halted as soon as it is told to close, while an opening is still in flight', async () => {
+  let release = (): void => {}
+  const held = new Promise<void>(done => (release = done))
+  const { host } = hostOver([], {
+    prepare: () =>
+      ({
+        destination: { seal: async () => ({ kind: 'unavailable' }) },
+        open: async () => (await held, created()),
+      }) as unknown as Assembly,
+  })
+  const opening = host.runtime(TENANT)
+  expect(host.halted).toBe(false)
+  const closing = host.close(monotonicClock.now() + 1000)
+  expect(host.halted).toBe(true)
+  release()
+  expect(await opening).toBeUndefined()
+  expect(await closing).toEqual({ kind: 'settled' })
+})
+
 it('answers undefined without a report or a pause for a tenant that was never registered', async () => {
   const lookup = lookupOf({ kind: 'unregistered' }, READY)
   const report = vi.fn()

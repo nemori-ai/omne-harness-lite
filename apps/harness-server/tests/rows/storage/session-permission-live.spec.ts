@@ -22,6 +22,7 @@ import {
   type SessionDelegatedTransactionsService,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { principalIssuer, principalVerifier } from '../../../src/entry/principals.ts'
+import { tenantDomainScannerPrincipal } from '../../../src/entry/tenant-domain-scanner.ts'
 import { governanceDirectoryPrincipals } from '../../../src/entry/governance-directory-principals.ts'
 import { governanceInstallationPrincipals } from '../../../src/entry/governance-installation-principals.ts'
 import { identityClock } from '../../../src/entry/identity-clock.ts'
@@ -61,6 +62,7 @@ it('sets and clears a Session permission through the original login and delegate
       principalIssuer,
       governanceDirectoryPrincipals,
       governanceInstallationPrincipals,
+      tenantDomainScannerPrincipal,
       toolReleaseRegistrant,
       toolContributionAuthority,
       identityClock,
