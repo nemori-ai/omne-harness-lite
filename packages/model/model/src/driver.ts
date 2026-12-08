@@ -97,6 +97,18 @@ type Activity<P> = {
   spent: Receiver<P>[]
 }
 
+type Ending = Extract<TransportFact, { kind: 'ended' }>['termination']
+const JOB_DEADLINE: Ending = Object.freeze({
+  kind: 'failed',
+  fault: Object.freeze({
+    cause: 'upstream-unavailable',
+    upstreamStatus: null,
+    diagnostic: 'job-deadline',
+  }),
+})
+async function* endedAt(termination: Ending): AsyncGenerator<TransportFact, void, undefined> {
+  yield { kind: 'ended', termination }
+}
 const RUNTIME_LOST: Termination = {
   kind: 'failed',
   fault: {
@@ -732,54 +744,49 @@ export function createModelDriver<P>(
     if (waited === 'cancelled') return { ok: undefined }
     const current = await commands.loadRecovery(entry.demand)
     if ('failure' in current) return current
-    const now = clock.now()
     const sdue = current.ok.request.kind === 'generation' ? current.ok.request.deadline : null
-    const overdue = sdue !== null && deadlinePassed(now, sdue)
-    const asked = await askStop(entry, current.ok.state, input, signal, overdue)
+    const overdue = sdue !== null && deadlinePassed(clock.now(), sdue)
+    const asked = await askStop(entry, current.ok.state, input, signal, false)
     if ('failure' in asked) return asked
-    if (overdue) {
-      active.stage = finishing(
-        entry.execution,
-        {
-          kind: 'failed',
-          fault: {
-            cause: 'upstream-unavailable',
-            upstreamStatus: null,
-            diagnostic: 'job-deadline',
-          },
-        },
-        null,
-        { resolved: true },
-      )
-      return { ok: undefined }
-    }
     const follow = send.follow
     if (follow === undefined)
       return { failure: { kind: 'invalid', field: 'follow', reason: 'not-provided' } }
+    // Past the deadline the upstream is still asked once: products it finished are taken, not thrown away.
     const answer = await follow(entry.demand, signal)
-    if (answer.kind === 'finished') {
-      const current = await commands.loadRecovery(entry.demand)
-      if ('failure' in current) return current
-      const window = randomUUID()
-      const opened = await commands.openReceiveWindow({
-        ...entry.execution,
-        operation: newOperation(),
-        expected: current.ok.state.revision,
-        dispatch: entry.demand.dispatch,
-        window,
-      })
-      if ('failure' in opened) return { failure: opened.failure }
-      active.stage = {
-        kind: 'receive',
-        execution: entry.execution,
-        demand: entry.demand,
-        receiver: receiverOf(active, entry.demand, window, answer.facts, input),
-      }
+    if (answer.kind === 'finished') return receiveJobEnd(active, entry, input, answer.facts)
+    if (!overdue) {
+      entry.nextAt = new Date(
+        Date.parse(clock.now()) + configuration.jobFollowIntervalMs,
+      ).toISOString()
       return { ok: undefined }
     }
-    entry.nextAt = new Date(
-      Date.parse(clock.now()) + configuration.jobFollowIntervalMs,
-    ).toISOString()
+    const stopped = await askStop(entry, current.ok.state, input, signal, true)
+    if ('failure' in stopped) return stopped
+    return receiveJobEnd(active, entry, input, endedAt(JOB_DEADLINE))
+  }
+  async function receiveJobEnd(
+    active: Activity<P>,
+    entry: Extract<Stage<P>, { kind: 'job' }>,
+    input: ModelDriveInput<P>,
+    facts: AsyncIterable<TransportFact>,
+  ): Reply<void> {
+    const current = await commands.loadRecovery(entry.demand)
+    if ('failure' in current) return current
+    const window = randomUUID()
+    const opened = await commands.openReceiveWindow({
+      ...entry.execution,
+      operation: newOperation(),
+      expected: current.ok.state.revision,
+      dispatch: entry.demand.dispatch,
+      window,
+    })
+    if ('failure' in opened) return { failure: opened.failure }
+    active.stage = {
+      kind: 'receive',
+      execution: entry.execution,
+      demand: entry.demand,
+      receiver: receiverOf(active, entry.demand, window, facts, input),
+    }
     return { ok: undefined }
   }
   async function receiveDispatch(
