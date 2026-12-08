@@ -53,7 +53,10 @@ export function chainedOf(request: FixedModelRequest, supplier: Supplier): Chain
   const basis = chain.basis ?? UNREADABLE
   if (basis.kind === 'unreadable') return { prefix: { kind: 'unreadable' } }
   if (!sameAdoption(basis.supplier, supplier.adoption)) return { prefix: { kind: 'none' } }
-  return { prefix: { kind: 'known', prefix: basis.prefix }, call: basis.continued }
+  return {
+    prefix: { kind: 'known', prefix: basis.prefix, sentAt: basis.continued.at },
+    call: basis.continued,
+  }
 }
 
 type Carrier = { continued?: ContinuedCall }

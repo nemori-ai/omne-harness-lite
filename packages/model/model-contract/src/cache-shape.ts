@@ -26,7 +26,7 @@ export type ShapeKit = Readonly<{
 
 const DIGEST = /^[0-9a-f]{64}$/u
 const DECIMAL = /^(0|[1-9][0-9]*)$/u
-const MAX_MARKS = 4
+const MAX_MARKS = 16
 
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0
 const digest = (value: unknown): value is string => typeof value === 'string' && DIGEST.test(value)

@@ -22,6 +22,7 @@ import {
   saveDefaultState,
   type ProcessedSummary,
   type SummaryOutcome,
+  retriesWithMaterial,
 } from './default-state.ts'
 import {
   DEFAULT_COMPACTION_CONSUMER,
@@ -174,12 +175,22 @@ async function processedTurn<P>(
     )
     return 'failure' in saved ? saved : succeed(pending())
   }
+  const material = state.fallback !== undefined && retriesWithMaterial(completed.outcome)
   if (
     !cancelling &&
-    completed.outcome.kind === 'cannot-fit' &&
+    (completed.outcome.kind === 'cannot-fit' || material) &&
     state.attempt < state.configuration.summaryAttempts
   ) {
-    const next = { ...state, attempt: state.attempt + 1 }
+    const { fallback, ...rest } = state
+    const next = {
+      ...rest,
+      attempt: state.attempt + 1,
+      ...(material && fallback !== undefined
+        ? { fixed: fallback }
+        : fallback === undefined
+          ? {}
+          : { fallback }),
+    }
     const saved = await saveDefaultState(options.store, request, checkpoint, next, true)
     return 'failure' in saved ? saved : succeed(pending())
   }

@@ -24,7 +24,13 @@ import { bodyDigest, serializeBody } from './payload.ts'
 import type { PiRequestSend } from './send.ts'
 import type { PiMaterializedMedia } from './family.ts'
 import type { ImagePlace } from './media.ts'
-import { relate, wireBlocks } from './wire-prefix.ts'
+import {
+  continuedMarks,
+  relate,
+  wireBlocks,
+  withCarried,
+  type ContinuedMarks,
+} from './wire-prefix.ts'
 import {
   IMAGE_PART_OVERHEAD_BYTES,
   MEDIA_OMITTED_TEXT,
@@ -52,7 +58,11 @@ export type MaterializeInput = Readonly<{
 }>
 
 /** The fingerprint is derived: when it cannot be computed the request goes out as it is, without one. */
-function wireOf(input: MaterializeInput, fitted: Fitted): WireRecord | undefined {
+function wireOf(
+  input: MaterializeInput,
+  fitted: Fitted,
+  continued: ContinuedMarks | undefined,
+): WireRecord | undefined {
   if (input.send.conversation !== true) return undefined
   try {
     const blocks = wireBlocks(fitted.encoded.body)
@@ -65,7 +75,7 @@ function wireOf(input: MaterializeInput, fitted: Fitted): WireRecord | undefined
       ...(dropped ? (['replay-dropped'] as const) : []),
     ]
     return {
-      prefix: blocks.summary,
+      prefix: withCarried(blocks.summary, continued?.live ?? [], blocks),
       relation: relate(input.continued, blocks),
       ...(own.length === 0 ? {} : { own }),
     }
@@ -92,11 +102,15 @@ export async function materialize(
     const others = await send.media(config.media, signal)
     if (!('ok' in others)) return others
     const limit = send.requestBytes ?? config.limits.maxRequestBytes
+    const now =
+      /* wall-clock: operation-timing -- Age the marks of the request continued. */ Date.now()
+    const continued = continuedMarks(input.continued, now)
     const fitted = await fitImages({
       send,
       read: config.media,
       others: others.ok,
       resent,
+      continued,
       signal,
       limit,
     })
@@ -114,7 +128,7 @@ export async function materialize(
       }
     const diagnostics = Object.freeze([...encoded.diagnostics])
     const { replayFormat } = send
-    const wire = wireOf(input, fitted.ok)
+    const wire = wireOf(input, fitted.ok, continued)
     const receipt: MaterializationReceipt = Object.freeze({
       supplier: supplier.adoption,
       representation: send.representation,
@@ -246,11 +260,12 @@ async function fitImages(
     read: CheckedConfig['media']
     others: readonly PiMaterializedMedia[]
     resent: TransportDispatch['resent']
+    continued: ContinuedMarks | undefined
     signal: AbortSignal
     limit: number | undefined
   }>,
 ): Promise<Outcome<Fitted, MaterializeFailure>> {
-  const { send, others, resent, limit } = input
+  const { send, others, resent, limit, continued } = input
   const { images } = send
   const readImage = imageReader(send, input.read, input.signal)
   const cut =
@@ -268,6 +283,7 @@ async function fitImages(
     media,
     resent,
     left.length === 0 ? undefined : new Set(left.map(image => image.block)),
+    continued,
   )
   if ('failure' in encoded) return { failure: encoded.failure }
   return {

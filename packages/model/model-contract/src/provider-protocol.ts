@@ -218,7 +218,7 @@ export interface PreparedTransport {
 export type ContinuedPrefix =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'unreadable' }>
-  | Readonly<{ kind: 'known'; prefix: WirePrefix }>
+  | Readonly<{ kind: 'known'; prefix: WirePrefix; sentAt: string | null }>
 export type TransportDispatch = Readonly<{
   resent: readonly MessageId[]
   continued?: ContinuedPrefix

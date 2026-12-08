@@ -42,6 +42,7 @@ import {
   type OmittedBlocks,
   type PiMediaReader,
 } from './media.ts'
+import type { ContinuedMarks } from './wire-prefix.ts'
 
 /** A binding paired with the request it sends: where it goes, how it is written, how the answer is read. */
 export type PiRequestSend = Readonly<{
@@ -67,6 +68,7 @@ export type PiRequestSend = Readonly<{
     media: readonly PiMaterializedMedia[],
     resent: TransportDispatch['resent'],
     omitted?: OmittedBlocks,
+    continued?: ContinuedMarks,
   ): Outcome<
     Readonly<{
       body: JsonValue
@@ -144,13 +146,14 @@ function chatSend(
       images: imagePlaces(request, binding.mediaLimits),
       media: (read, signal) => gatherMedia({ request, binding, read, signal }),
       readImage: (read, image, signal) => readOne(read, image.reference, image.limits, signal),
-      encode: (media, resent, omitted) =>
+      encode: (media, resent, omitted, continued) =>
         binding.encode({
           request,
           media,
           declaration,
           resent,
           ...(omitted === undefined ? {} : { omitted }),
+          ...(continued === undefined ? {} : { continued }),
         }),
       createDecoder: accounting => binding.createDecoder({ request, accounting }),
       release: binding.release,

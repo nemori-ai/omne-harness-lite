@@ -3,12 +3,42 @@ import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { PlacedMark, WireLayer, WirePrefix, WireRelation } from '@omne-harness/model-contract'
 import type { ContinuedPrefix } from '@omne-harness/model-contract/provider'
 
+export type ContinuedMarks = Readonly<{ prefix: WirePrefix; live: readonly PlacedMark[] }>
+
+export function continuedMarks(
+  continued: ContinuedPrefix | undefined,
+  now: number,
+): ContinuedMarks | undefined {
+  if (continued?.kind !== 'known') return undefined
+  const sent = Date.parse(continued.sentAt ?? '')
+  const live = continued.prefix.marks.filter(
+    mark => mark.lifetime !== null && sent + Number(mark.lifetime) * 1000 > now,
+  )
+  return { prefix: continued.prefix, live }
+}
+
+// A request keeps in its fingerprint the marks of the requests before it that it still begins with and believes
+// live, so that a later rewrite inside the history can stand on the last of them. The count is bounded.
+export const KEPT_MARKS = 16
+
+export function withCarried(
+  summary: WirePrefix,
+  carried: readonly PlacedMark[],
+  current: WireBlocks,
+): WirePrefix {
+  const own = new Set(summary.marks.map(mark => mark.at))
+  const held = carried.filter(
+    mark => !own.has(mark.at) && current.digestAt(mark.at) === mark.digest,
+  )
+  const marks = [...summary.marks, ...held].toSorted((left, right) => left.at - right.at)
+  return { ...summary, marks: marks.slice(-KEPT_MARKS) }
+}
+
 export type WireBlocks = Readonly<{
   summary: WirePrefix
   digestAt(blocks: number): string | null
   bytesAt(blocks: number): string | null
 }>
-/** One block as the upstream renders it, without its cache mark; the lifetime of the mark is in seconds. */
 type Block = Readonly<{ text: string; mark?: string | null }>
 
 const sha = (text: string): string => createHash('sha256').update(text).digest('hex')
@@ -80,7 +110,6 @@ function layersOf(body: JsonValue): Readonly<Record<WireLayer, readonly Block[]>
   }
 }
 
-/** The blocks of a request body in the order the upstream renders them: tools, system, history. */
 export function wireBlocks(body: JsonValue): WireBlocks | null {
   const layers = layersOf(body)
   if (layers === null) return null

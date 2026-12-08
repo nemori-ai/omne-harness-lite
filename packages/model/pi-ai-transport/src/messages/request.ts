@@ -34,8 +34,10 @@ import {
   type Materialized,
 } from '../engine-request.ts'
 import type { GatewayParam, ProjectedRequest } from '../chat-completions/vocabulary.ts'
-import { projectMessages, type MessagesProjection, type MessagesTurn } from './projection.ts'
+import { projectMessages, type MessagesProjection } from './projection.ts'
 import type { MessagesRecord } from './vocabulary.ts'
+import { cacheMarks, type MarkBelief, type MarkLayout } from './marks.ts'
+import { wireBlocks, type ContinuedMarks } from '../wire-prefix.ts'
 
 export type MessagesContext = EngineBinding & Readonly<{ record: MessagesRecord }>
 
@@ -83,23 +85,6 @@ function parameterMembers(
 }
 
 type Ttl = '5m' | '1h'
-type CacheMark = Readonly<{ turn: number; part: number; ttl: Ttl }>
-
-// Measured through the gateway on 2026-12-07: a mark read the entry 21 parts before it, not 22.
-const MARK_REACH = 15
-
-/** In the turns: the end of this request, and the end of the one before it when a mark does not reach that far. */
-function cacheMarks(turns: readonly MessagesTurn[], ttl: Ttl): readonly CacheMark[] {
-  const answered = turns.findLastIndex(turn => turn.role === 'assistant')
-  const asked = turns.findLastIndex((turn, index) => index < answered && turn.role === 'user')
-  const added = turns.slice(asked + 1).reduce((sum, turn) => sum + turn.content.length, 0)
-  const ends = added > MARK_REACH ? [asked, turns.length - 1] : [turns.length - 1]
-  // The cache is an optimisation: a turn with nothing to mark goes out unmarked.
-  return ends.flatMap(turn => {
-    const part = (turns[turn]?.content.length ?? 0) - 1
-    return part < 0 ? [] : [{ turn, part, ttl }]
-  })
-}
 
 function marked(part: JsonValue, ttl: Ttl): JsonValue {
   if (part.kind !== 'object') throw new Error('a content part is an object')
@@ -107,29 +92,31 @@ function marked(part: JsonValue, ttl: Ttl): JsonValue {
   return object({ ...members, cache_control: object({ type: text('ephemeral'), ttl: text(ttl) }) })
 }
 
-/** The tools and the system are the same in every conversation of one definition: their end is the last system block. */
-function systemJson(system: readonly JsonValue[], ttl: Ttl | null): JsonValue | undefined {
-  const last = system.at(-1)
-  if (last === undefined) return undefined
-  return list(ttl === null ? system : [...system.slice(0, -1), marked(last, ttl)])
+export function markLayout(projection: MessagesProjection): MarkLayout {
+  return {
+    tools: projection.tools.length,
+    system: projection.system.length,
+    turns: projection.turns.map(turn => ({ role: turn.role, parts: turn.content.length })),
+  }
 }
 
-function turnsJson(turns: readonly MessagesTurn[], marks: readonly CacheMark[]): JsonValue {
-  const markAt = (turn: number, part: number): CacheMark | undefined =>
-    marks.find(mark => mark.turn === turn && mark.part === part)
-  return list(
-    turns.map((turn, index) =>
-      object({
-        role: text(turn.role),
-        content: list(
-          turn.content.map((part, at) => {
-            const mark = markAt(index, at)
-            return mark === undefined ? part : marked(part, mark.ttl)
-          }),
-        ),
-      }),
-    ),
+/** The body parts in wire order, each marked when its position, counted from the first tool, is one to mark. */
+function markedParts(
+  projection: MessagesProjection,
+  positions: ReadonlySet<number>,
+  ttl: Ttl | null,
+) {
+  let at = 0
+  const mark = (part: JsonValue): JsonValue => {
+    at += 1
+    return ttl !== null && positions.has(at) ? marked(part, ttl) : part
+  }
+  const tools = projection.tools.map(mark)
+  const system = projection.system.map(mark)
+  const turns = projection.turns.map(turn =>
+    object({ role: text(turn.role), content: list(turn.content.map(mark)) }),
   )
+  return { tools, system, turns }
 }
 
 function bodyOf(
@@ -137,12 +124,13 @@ function bodyOf(
   projection: MessagesProjection,
   params: readonly GatewayParam[],
   plugins: JsonValue | undefined,
+  positions: ReadonlySet<number>,
 ): Outcome<JsonValue, TransportFailure> {
   const { record } = context
   const members = parameterMembers(context, params)
   if (!('ok' in members)) return members
   const { cache } = record.wire
-  const ttl = cache.kind === 'explicit' ? cache.ttl : null
+  const parts = markedParts(projection, positions, cache.kind === 'explicit' ? cache.ttl : null)
   return {
     ok: object({
       model: text(record.route.model),
@@ -152,9 +140,9 @@ function bodyOf(
       }),
       stream: bool(true),
       ...members.ok,
-      system: systemJson(projection.system, ttl),
-      messages: turnsJson(projection.turns, ttl === null ? [] : cacheMarks(projection.turns, ttl)),
-      tools: projection.tools.length > 0 ? list(projection.tools) : undefined,
+      system: parts.system.length > 0 ? list(parts.system) : undefined,
+      messages: list(parts.turns),
+      tools: parts.tools.length > 0 ? list(parts.tools) : undefined,
       tool_choice: projection.toolChoice,
       plugins,
     }),
@@ -178,11 +166,13 @@ function shown(
     applied: readonly Parameter[]
     representation: Adoption
     media: MediaView
+    marks: readonly number[]
   }>,
 ) {
   const params = wiredParams(context, input.applied)
   if (!('ok' in params)) return params
-  const body = bodyOf(context, input.projection, params.ok, nativeParsing(input.media))
+  const plugins = nativeParsing(input.media)
+  const body = bodyOf(context, input.projection, params.ok, plugins, new Set(input.marks))
   if (!('ok' in body)) return body
   const { representation, media } = input
   const view = viewOf(input.projection, input.applied)
@@ -252,11 +242,24 @@ export function planMessages(
     applied: parameters.map(adoption => adoption.applied),
     representation: assembled.representation,
     media,
+    marks: cacheMarks(markLayout(projection.ok), null, 'expected'),
   })
   if (!('ok' in request)) return request
   const encoded = represented(context, request.ok)
   if (!('ok' in encoded)) return encoded
   return { ok: { parameters, representation: encoded.ok.representation } }
+}
+
+/** The marks of the request continued that are live and that this request still begins with. */
+function beliefOf(body: JsonValue, continued: ContinuedMarks | undefined): MarkBelief | null {
+  if (continued === undefined) return null
+  const wire = wireBlocks(body)
+  if (wire === null) return null
+  const { prefix, live } = continued
+  return {
+    extends: wire.digestAt(prefix.blocks) === prefix.whole,
+    held: live.filter(mark => wire.digestAt(mark.at) === mark.digest).map(mark => mark.at),
+  }
 }
 
 export function encodeMessages(
@@ -267,6 +270,7 @@ export function encodeMessages(
     declaration: ReplayDeclaration
     resent: TransportDispatch['resent']
     omitted?: OmittedBlocks
+    continued?: ContinuedMarks
   }>,
 ): Outcome<
   Readonly<{
@@ -293,12 +297,18 @@ export function encodeMessages(
     media,
   })
   if (!('ok' in projection)) return projection
-  const sent = shown(context, {
+  const common = {
     projection: projection.ok,
     applied: appliedFor(context, request),
     representation: request.representation,
     media,
-  })
+  }
+  const bare = shown(context, { ...common, marks: [] })
+  if (!('ok' in bare)) return bare
+  const belief = beliefOf(bare.ok.body, input.continued)
+  const followUp = request.chain?.followUp ?? 'expected'
+  const marks = cacheMarks(markLayout(projection.ok), belief, followUp)
+  const sent = marks.length === 0 ? bare : shown(context, { ...common, marks })
   if (!('ok' in sent)) return sent
   const encoded = materialize(context, sent.ok)
   if (!('ok' in encoded)) return encoded

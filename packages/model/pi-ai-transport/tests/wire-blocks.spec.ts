@@ -22,7 +22,7 @@ function blocksOf(body: Plain): WireBlocks {
   return wire
 }
 
-const known = (wire: WireBlocks) => ({ kind: 'known' as const, prefix: wire.summary })
+const known = (wire: WireBlocks) => ({ kind: 'known' as const, prefix: wire.summary, sentAt: null })
 const part = (text: string, mark?: Plain) => ({
   type: 'text',
   text,

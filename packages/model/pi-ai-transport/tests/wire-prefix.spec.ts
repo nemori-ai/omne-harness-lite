@@ -81,7 +81,7 @@ function wireOf(engine: (typeof ENGINES)[number], parts: RequestParts): WireBloc
   return wire
 }
 
-const known = (wire: WireBlocks) => ({ kind: 'known' as const, prefix: wire.summary })
+const known = (wire: WireBlocks) => ({ kind: 'known' as const, prefix: wire.summary, sentAt: null })
 const user = (id: string, ...texts: readonly string[]) =>
   message(
     id,
@@ -148,6 +148,7 @@ describe('the wire prefix', () => {
     if (messages === undefined) throw new Error('no engine')
     const { summary } = wireOf(messages, FIRST)
     expect(summary.marks).toEqual([
+      { at: 2, digest: summary.tools.digest, lifetime: '3600' },
       { at: 3, digest: summary.system.digest, lifetime: '3600' },
       { at: 5, digest: summary.whole, lifetime: '3600' },
     ])

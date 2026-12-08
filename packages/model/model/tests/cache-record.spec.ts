@@ -291,7 +291,7 @@ describe('what a request carries of the call it continues', () => {
 
   it('tells a dispatch to the same supplier the fingerprint and the call it continues', () => {
     expect(chainedOf(fixedWith({ ...CHAIN, basis: KNOWN }), supplier)).toEqual({
-      prefix: { kind: 'known', prefix: WIRE.prefix },
+      prefix: { kind: 'known', prefix: WIRE.prefix, sentAt: KNOWN.continued.at },
       call: KNOWN.continued,
     })
   })
@@ -348,7 +348,7 @@ describe('the chain a fixed request states', () => {
     const withBasis = (value: unknown) =>
       judged({ followUp: 'expected', change: 'none', continues: PREVIOUS, basis: value })
     expect(withBasis(known)).toMatchObject({ ok: { chain: { basis: known } } })
-    const marks = Array.from({ length: 5 }, () => WIRE.prefix.marks[0])
+    const marks = Array.from({ length: 17 }, () => WIRE.prefix.marks[0])
     expect(withBasis({ ...known, prefix: { ...WIRE.prefix, marks } })).toMatchObject({
       failure: { field: '/chain/basis/prefix/marks' },
     })

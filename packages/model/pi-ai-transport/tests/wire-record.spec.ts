@@ -122,7 +122,7 @@ function sender(limit?: number) {
 
 function prefixOf(receipt: MaterializationReceipt) {
   if (receipt.wire === undefined) throw new Error('the receipt has no fingerprint')
-  return { kind: 'known' as const, prefix: receipt.wire.prefix }
+  return { kind: 'known' as const, prefix: receipt.wire.prefix, sentAt: null }
 }
 
 describe('the fingerprint in the receipt of a dispatch', () => {

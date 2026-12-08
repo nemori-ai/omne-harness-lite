@@ -213,8 +213,10 @@ describe('the 1h cache marker', () => {
           ],
         },
       ],
+      tools: [{ name: 'lookup', cache_control: CACHE }],
     })
-    expect(JSON.stringify(body).split('cache_control')).toHaveLength(2)
+    // The end of the request and the end of the tools.
+    expect(JSON.stringify(body).split('cache_control')).toHaveLength(3)
   })
 })
 

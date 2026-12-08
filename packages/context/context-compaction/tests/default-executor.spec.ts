@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { compactionGeneration, type CompactionRequest } from '@omne-harness/agent-contract'
-import { judgeMessage, judgePart } from '@omne-harness/message'
+import { judgeMessage, judgePart, parseRecordEntryRef } from '@omne-harness/message'
 import {
   chainOf,
+  decodeModelCallId,
   decodeOutputCursor,
   decodeResultVersion,
   decodeRevision,
@@ -43,6 +44,8 @@ function fixture(
     invalidPreparation?: boolean
     meter?: 'deferred-media' | Readonly<{ fail: 'invalid' | 'unsupported' | 'unavailable' }>
     admit?: 'denied' | 'invalid'
+    originalTooLarge?: boolean
+    firstCallsTool?: boolean
   } = {},
 ) {
   const input = options.request ?? request()
@@ -114,6 +117,7 @@ function fixture(
                 const summary = given.assembled.messages.some(message =>
                   message.blocks.some(block => block.id === 'compaction-summary-instruction'),
                 )
+                const original = summary && given.assembled.tools.length > 0
                 return succeed({
                   ...(meter === 'deferred-media'
                     ? {
@@ -139,7 +143,8 @@ function fixture(
                       measurement: {
                         kind: 'exact',
                         amount:
-                          summary && options.summaryInputTooLarge
+                          (summary && options.summaryInputTooLarge) ||
+                          (original && options.originalTooLarge)
                             ? '1001'
                             : compacted
                               ? (options.resultAmount?.(given.assembled) ??
@@ -204,7 +209,9 @@ function fixture(
         if (options.admit === 'invalid')
           return fail({ kind: 'invalid', field: '/request/toolChoice', reason: 'unsupported' })
         admitted.push(given.request)
-        expect(given.request).toMatchObject({ kind: 'llm', tools: [], toolChoice: 'none' })
+        // Either shape of the summary request says that no request will begin with it.
+        expect(given.request).toMatchObject({ kind: 'llm', chain: { followUp: 'none' } })
+        const tool = options.firstCallsTool === true && admissions === 1
         calls.set(given.call, {
           call: given.call,
           revision: ok(decodeRevision('1')),
@@ -212,7 +219,9 @@ function fixture(
           control: { kind: 'none' },
           custody: { kind: 'producer' },
           phase: 'settled',
-          settlement,
+          settlement: tool
+            ? { ...settlement, termination: { kind: 'completed', reason: 'tool-suggestions' } }
+            : settlement,
         })
         if (loseAdmission) {
           loseAdmission = false
@@ -248,15 +257,19 @@ function fixture(
       },
     },
     consumption: {
-      beginRead: async () =>
-        succeed({
+      beginRead: async given => {
+        const ref = ok(resolveModelInvocationRef(given.reference, given.tenant))
+        const state = calls.get(ref.call)
+        const own = state?.phase === 'settled' ? state.settlement : settlement
+        return succeed({
           kind: 'started',
           read: ok(decodeReadId('mread_summary')),
           value: {
             kind: 'reading',
-            page: { parts: [{ kind: 'sealed', block, trims: [] }], next: null, settlement },
+            page: { parts: [{ kind: 'sealed', block, trims: [] }], next: null, settlement: own },
           },
-        }),
+        })
+      },
       readNext: async () => {
         throw new Error('no further pages')
       },
@@ -549,3 +562,128 @@ it.each(['system', 'tools'] as const)(
     expect(f.counts().admissions).toBe(3)
   },
 )
+
+describe('the shape of the summary request', () => {
+  const MAIN = ok(decodeModelCallId('mcall_main'))
+  function framed(): CompactionRequest {
+    const base = request()
+    const message = (id: string, role: 'user' | 'assistant', text: string) => {
+      const judged = judgeMessage({
+        id: `msg_${id.padEnd(22, 'x')}`,
+        role,
+        blocks: [
+          { kind: 'text', id: `b-${id}`, visibility: { toHuman: true, toModel: true }, text },
+        ],
+      })
+      if (!('ok' in judged)) throw new Error('fixture message')
+      return judged.ok
+    }
+    const [first] = base.input.history.entries
+    if (first === undefined) throw new Error('fixture history')
+    const entry = (
+      ref: string,
+      sequence: string,
+      value: ReturnType<typeof message>,
+      call?: typeof MAIN,
+    ) => {
+      const parsed = parseRecordEntryRef(ref)
+      if (parsed === null) throw new Error('fixture ref')
+      return {
+        ref: parsed,
+        sequence,
+        message: value,
+        represented: [value],
+        ...(call === undefined ? {} : { sourceCall: call }),
+      }
+    }
+    const answer = entry('visible-8', '8', message('a1', 'assistant', 'Done half.'), MAIN)
+    const again = entry('visible-9', '9', message('u2', 'user', 'Go on.'))
+    const system = judgePart({
+      kind: 'text',
+      id: 'sys',
+      text: 'Be brief.',
+      visibility: { toHuman: false, toModel: true },
+    })
+    if ('rejected' in system || system.ok.kind !== 'text') throw new Error('fixture system')
+    const candidate: CompactionRequest = {
+      ...base,
+      input: {
+        ...base.input,
+        frame: {
+          system: [system.ok] as never,
+          tools: [
+            {
+              name: 'lookup',
+              description: 'Looks up.',
+              argumentsSchema: { kind: 'object', entries: [] },
+            },
+          ],
+        },
+        history: {
+          ...base.input.history,
+          upper: again.ref,
+          entries: [first, answer, again],
+          logOrder: [first.ref, answer.ref, again.ref],
+        },
+      },
+    }
+    return {
+      ...candidate,
+      ref: { ...candidate.ref, requestDigest: compactionRequestDigest(candidate) },
+    }
+  }
+  type Sent = Readonly<{
+    system: readonly unknown[]
+    tools: readonly unknown[]
+    toolChoice: unknown
+    messages: readonly Readonly<{ id: string }>[]
+    chain?: unknown
+  }>
+  const instructionLast = (sent: Sent | undefined) => sent?.messages.at(-1)
+
+  it('is the original request with the instruction after it, continuing the last call of the main loop', async () => {
+    const f = fixture({ request: framed() })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    const result = await f.drive()
+    expect(result.outcome).toMatchObject({ kind: 'completed' })
+    const [sent] = f.admitted() as readonly Sent[]
+    expect(sent?.system).toEqual(f.input.input.frame.system)
+    expect(sent?.tools).toEqual(f.input.input.frame.tools)
+    expect(sent?.toolChoice).toBe('auto')
+    expect(sent?.messages.map(message => message.id)).toEqual([
+      ...f.input.input.history.entries.map(entry => entry.message.id),
+      f.input.input.outputMessageId,
+    ])
+    expect(sent?.chain).toEqual({
+      followUp: 'none',
+      change: 'none',
+      continues: MAIN,
+      basis: { kind: 'unreadable' },
+    })
+    expect(instructionLast(sent)).toMatchObject({ role: 'user' })
+  })
+
+  it('is the material alone, with no tools, when the original request does not fit', async () => {
+    const f = fixture({ request: framed(), originalTooLarge: true })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
+    const sent = f.admitted() as readonly Sent[]
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({
+      system: [],
+      tools: [],
+      toolChoice: 'none',
+      chain: { followUp: 'none', change: 'none' },
+    })
+    expect(sent[0]?.chain).not.toHaveProperty('continues')
+  })
+
+  it('is the material alone in the next attempt when the model called a tool on the original request', async () => {
+    const f = fixture({ request: framed(), firstCallsTool: true })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
+    const sent = f.admitted() as readonly Sent[]
+    expect(sent.map(each => each.toolChoice)).toEqual(['auto', 'none'])
+    expect(sent[1]).toMatchObject({ system: [], tools: [] })
+  })
+})
