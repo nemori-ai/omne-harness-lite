@@ -267,13 +267,13 @@
       },
       "hitRate": null,
       "dropped": 0,
-      "costUsd": 0.002426,
+      "costUsd": 0.006989,
       "lost": {
-        "declared": 1567,
+        "declared": 26047,
         "expired": 0,
         "upstream": 0
       },
-      "forkChanged": 1567
+      "forkChanged": 26047
     },
     "gap:anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-08",
@@ -282,10 +282,10 @@
       },
       "hitRate": null,
       "dropped": 0,
-      "costUsd": 0.001226,
+      "costUsd": 0.005965,
       "lost": {
         "declared": 0,
-        "expired": 1102,
+        "expired": 26042,
         "upstream": 0
       }
     },
