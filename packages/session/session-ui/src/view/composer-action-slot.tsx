@@ -18,6 +18,8 @@ const NAME: Readonly<Record<StopFace, string>> = {
 }
 
 const STOP_CONSEQUENCE = '有还没答的问题时会一起关掉。'
+const CALL_NAME = '停止这一轮与通话'
+const CALL_CONSEQUENCE = '开着的通话会一起停。'
 const ACTION: Readonly<Record<StopFace, string>> = {
   none: 'session.send',
   stop: 'session.stop',
@@ -27,10 +29,15 @@ const ACTION: Readonly<Record<StopFace, string>> = {
 
 const TIP: Readonly<Record<StopFace, string>> = { ...NAME, stop: '停止这一轮' }
 
-function tipOf(face: StopFace, key: string | null): string {
+function tipOf(face: StopFace, key: string | null, inCall: boolean): string {
   const named = key === null || face === 'stopping' ? TIP[face] : `${TIP[face]}（${key}）`
-  return face === 'none' ? named : `${named}。${STOP_CONSEQUENCE}`
+  return face === 'none' ? named : `${named}。${consequenceOf(inCall)}`
 }
+
+const consequenceOf = (inCall: boolean): string =>
+  inCall ? `${CALL_CONSEQUENCE}${STOP_CONSEQUENCE}` : STOP_CONSEQUENCE
+const nameOf = (face: StopFace, inCall: boolean): string =>
+  inCall && face === 'stop' ? CALL_NAME : NAME[face]
 
 function Glyph({ face }: { readonly face: StopFace }) {
   switch (face) {
@@ -52,11 +59,14 @@ export function ComposerActionSlot({
   canSend,
   onStop,
   keyOf,
+  inCall = false,
 }: {
   readonly face: StopFace
   readonly canSend: boolean
   readonly onStop: () => void
   readonly keyOf: (action: string) => string | null
+  /** A call of the session is open: stopping the round stops it too, and the button says so. */
+  readonly inCall?: boolean
 }) {
   const sending = face === 'none'
   const disabled = sending ? !canSend : face === 'stopping'
@@ -73,7 +83,7 @@ export function ComposerActionSlot({
   }, [sending, disabled])
   return (
     <>
-      <ActionTooltip label={tipOf(face, keyOf(ACTION[face]))}>
+      <ActionTooltip label={tipOf(face, keyOf(ACTION[face]), inCall)}>
         <Button
           ref={button}
           onFocus={() => {
@@ -85,7 +95,7 @@ export function ComposerActionSlot({
           type={sending ? 'submit' : 'button'}
           variant={sending ? 'default' : 'outline'}
           size="icon"
-          aria-label={NAME[face]}
+          aria-label={nameOf(face, inCall)}
           data-action={face}
           {...sessionComposerSend.props}
           disabled={disabled}
@@ -96,7 +106,7 @@ export function ComposerActionSlot({
       </ActionTooltip>
       {sending ? null : (
         <span id={consequence} hidden>
-          {STOP_CONSEQUENCE}
+          {consequenceOf(inCall)}
         </span>
       )}
     </>

@@ -840,6 +840,68 @@
     height: 1px;
     background: var(--omne-line-subtle);
   }
+  /* A live call's transcript: the head in caption, each line in the bubble of its side (the person's on the right),
+   its moment in the call before the words; a gap or a hand-over is a caption line. */
+  .omne-call {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+  }
+  .omne-call-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--omne-space-block);
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-wrapped);
+  }
+  .omne-call-end[data-tone='danger'] {
+    color: var(--omne-danger-ink);
+  }
+  .omne-call-lines {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .omne-call-line {
+    display: flex;
+    align-items: baseline;
+    gap: var(--omne-space-inline);
+    width: fit-content;
+    max-width: min(100%, var(--omne-measure-reading));
+    padding: var(--omne-bubble-padding);
+    border-radius: var(--omne-radius-card);
+    background: var(--omne-bubble-assistant);
+    font-family: var(--omne-font-reading);
+    font-size: var(--omne-text-body);
+    line-height: var(--omne-leading-reading);
+    letter-spacing: var(--omne-reading-tracking);
+    overflow-wrap: anywhere;
+  }
+  .omne-call-line[data-role='user'] {
+    max-width: 88%;
+    margin-left: auto;
+    background: var(--omne-bubble-user);
+    color: var(--omne-bubble-ink);
+  }
+  .omne-call-words {
+    min-width: 0;
+  }
+  .omne-call-at {
+    flex: none;
+    font-family: var(--omne-font-ui);
+    font-size: var(--omne-text-caption);
+    font-variant-numeric: tabular-nums;
+  }
+  .omne-call-note {
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-wrapped);
+  }
   .omne-session-reply-receipt {
     margin: 0;
     color: var(--omne-ink-muted);

@@ -63,8 +63,18 @@ describe('the model kind of a fixed request', () => {
     expect(judgeFixedModelRequest(live)).toEqual({ ok: live })
     const standing = { ...live, voice: 'marin', standby: { idleSeconds: '30' } }
     expect(judgeFixedModelRequest(standing)).toEqual({ ok: standing })
+    const direct = { ...live, media: { via: 'direct', handshake: 'hs-1' } }
+    expect(judgeFixedModelRequest(direct)).toEqual({ ok: direct })
     for (const [broken, field, reason] of [
       [{ ...live, media: { via: 'direct', audio: 'pcm16' } }, '/media/via', 'value'],
+      [{ ...live, media: { via: 'link', handshake: 'hs-1' } }, '/media/via', 'value'],
+      [{ ...live, media: { via: 'direct', handshake: '' } }, '/media/handshake', 'value'],
+      [{ ...live, media: { via: 'direct', handshake: 5 } }, '/media/handshake', 'value'],
+      [
+        { ...live, media: { via: 'direct', handshake: 'hs-1', audio: 'pcm16' } },
+        '/media',
+        'unknown-field',
+      ],
       [{ ...live, media: { via: 'link', audio: '' } }, '/media/audio', 'value'],
       [{ ...live, media: 5 }, '/media', 'type'],
       [{ ...live, media: { via: 'link', audio: 'pcm16', more: 1 } }, '/media', 'unknown-field'],

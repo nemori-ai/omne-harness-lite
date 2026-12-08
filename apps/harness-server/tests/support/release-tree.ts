@@ -263,6 +263,32 @@ function withObservation(
   return { ops: [...ops, { kind: 'replace', id: 'session-observation', config }] }
 }
 
+/** Other addresses for some providers of the release than the gateway, by provider name. */
+function withModelEndpoints(
+  layer: unknown,
+  endpoints: Readonly<Record<string, string>> | undefined,
+): unknown {
+  if (endpoints === undefined) return layer
+  const { ops } = layer as {
+    ops: Readonly<{ kind: string; id: string; config?: Record<string, unknown> }>[]
+  }
+  return {
+    ...(layer as object),
+    ops: ops.map(op => {
+      if (op.id !== 'model-records') return op
+      const sendStage = op.config?.['sendStage'] as Record<string, unknown>
+      const given = sendStage['endpoints'] as Readonly<Record<string, string>>
+      return {
+        ...op,
+        config: {
+          ...op.config,
+          sendStage: { ...sendStage, endpoints: { ...given, ...endpoints } },
+        },
+      }
+    }),
+  }
+}
+
 function withAgentWaitInterval(layer: unknown, delays: readonly number[] = [50]): unknown {
   const { ops } = layer as { ops: Readonly<{ kind: string; id: string; config?: object }>[] }
   return {
@@ -836,6 +862,8 @@ export type ReleaseTreeOptions = Readonly<{
   publisherKeys?: readonly string[]
   /** How many Model results a tenant may hold unacknowledged at once; absent: 1. */
   unacknowledgedResults?: number
+  /** Addresses of providers the gateway does not stand in for, by provider name. */
+  modelEndpoints?: Readonly<Record<string, string>>
   /** External rows the operator inserts after the last release row, in the order given. */
   externalRows?: readonly Readonly<{ id: string; directory: string; config: unknown }>[]
 }>
@@ -1022,14 +1050,17 @@ async function serveOnce(
                 withQueueCapacity(
                   withHistoryKinds(
                     withCompaction(
-                      operatorLayer({
-                        storageRoot: dir.storageRoot,
-                        port,
-                        modelRoute: state.modelRoute,
-                        ...(options.unacknowledgedResults === undefined
-                          ? {}
-                          : { unacknowledgedResults: options.unacknowledgedResults }),
-                      }),
+                      withModelEndpoints(
+                        operatorLayer({
+                          storageRoot: dir.storageRoot,
+                          port,
+                          modelRoute: state.modelRoute,
+                          ...(options.unacknowledgedResults === undefined
+                            ? {}
+                            : { unacknowledgedResults: options.unacknowledgedResults }),
+                        }),
+                        options.modelEndpoints,
+                      ),
                       options,
                     ),
                     options.extraHistoryKinds,

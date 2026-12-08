@@ -3,6 +3,7 @@ import type { ModelKind } from '@omne-harness/model-contract'
 import type { ConnectRetryDiagnostic } from './diagnostics.ts'
 import type { PiFamilyContributions } from './family.ts'
 import { isPlainHttpsUrl, isPlainWssUrl } from './http.ts'
+import type { LiveCreate } from './live/direct.ts'
 import type { LiveSocketFactory } from './live/session.ts'
 import { isPositiveInteger, isTimerDuration, MAX_TIMER_MS } from './limits.ts'
 import type { PiMediaReader } from './media.ts'
@@ -23,15 +24,18 @@ export type DecisionsEndpoint = 'decisions' | 'decisions-v1'
 
 export type LiveEndpoint = 'live-sessions'
 
+export type LiveDirectEndpoint = 'live-sessions-direct'
+
 export type GenerationEndpoint = 'images' | 'queue' | 'videos' | 'speech'
 
 export type ProviderEndpoint =
   | EngineEndpoint
   | DecisionsEndpoint
   | LiveEndpoint
+  | LiveDirectEndpoint
   | GenerationEndpoint
 
-export type Framing = 'events' | 'whole' | 'socket' | 'job' | 'media'
+export type Framing = 'events' | 'whole' | 'socket' | 'peer' | 'job' | 'media'
 
 /** Every interface a provider can offer, with the kind of model it serves and its framing. */
 export const PROTOCOLS = {
@@ -41,6 +45,7 @@ export const PROTOCOLS = {
   decisions: { kind: 'decisions', framing: 'whole' },
   'decisions-v1': { kind: 'decisions', framing: 'whole' },
   'live-sessions': { kind: 'live', framing: 'socket' },
+  'live-sessions-direct': { kind: 'live', framing: 'peer' },
   images: { kind: 'generation', framing: 'events' },
   queue: { kind: 'generation', framing: 'job' },
   videos: { kind: 'generation', framing: 'job' },
@@ -94,6 +99,7 @@ export type PiTransportConfig = Readonly<{
   /** Reads the media of this transport's requests; absent, a request that refers to media is unavailable. */
   media?: PiMediaReader
   liveSocket?: LiveSocketFactory
+  liveCreate?: LiveCreate
 }>
 
 /** The route of one dispatch: the endpoint its engine speaks, with the accounting and auth. */
@@ -142,6 +148,7 @@ export type CheckedConfig = Readonly<{
   onResponseBody?: (() => void) | undefined
   media?: PiMediaReader | undefined
   liveSocket?: LiveSocketFactory | undefined
+  liveCreate?: LiveCreate | undefined
 }>
 
 const JSON_LIMIT_NAMES = [
@@ -158,7 +165,13 @@ export function checkConfig(config: PiTransportConfig): CheckedConfig {
     throw new RangeError('families must have an acquire function')
   if (!isObject(config.credential) || typeof config.credential.read !== 'function')
     throw new RangeError('credential must have a read function')
-  for (const name of ['onConnectRetry', 'onResponseBody', 'media', 'liveSocket'] as const)
+  for (const name of [
+    'onConnectRetry',
+    'onResponseBody',
+    'media',
+    'liveSocket',
+    'liveCreate',
+  ] as const)
     if (config[name] !== undefined && typeof config[name] !== 'function')
       throw new RangeError(`${name} must be absent or a function`)
   const network = networkInternalsOf(config.network)
@@ -172,6 +185,7 @@ export function checkConfig(config: PiTransportConfig): CheckedConfig {
     onResponseBody: config.onResponseBody,
     media: config.media,
     liveSocket: config.liveSocket,
+    liveCreate: config.liveCreate,
   }
 }
 

@@ -12,7 +12,12 @@ import type {
   Supplier,
   Termination,
 } from '../index.ts'
-import type { ModelLiveCalls } from '../live-call.ts'
+import type {
+  LiveHandshakeTarget,
+  LiveNotOpened,
+  ModelLiveCalls,
+  ModelLiveHandshake,
+} from '../live-call.ts'
 import type { ModelProvider, ModelTransport, TransportFact } from '../provider/index.ts'
 
 export type ConformanceCall = Readonly<{ tenant: TenantId; call: ModelCallId }>
@@ -78,6 +83,31 @@ export type ConformanceLive<P> = Readonly<{
   upstream(input: ConformanceCall & Readonly<{ step: 'open' | 'close' }>): Promise<void>
   /** This process loses the live body of the call before it settles. */
   loseBody(input: ConformanceCall): Promise<void>
+  direct?: ConformanceDirect
+}>
+
+export type HandshakeCall =
+  | Readonly<{ method: 'offer'; input: LiveHandshakeTarget }>
+  | Readonly<{ method: 'answer'; input: LiveHandshakeTarget & Readonly<{ sdp: string }> }>
+  | Readonly<{
+      method: 'notOpened'
+      input: LiveHandshakeTarget & Readonly<{ reason: LiveNotOpened }>
+    }>
+  | Readonly<{
+      method: 'ended'
+      input: LiveHandshakeTarget & Readonly<{ end: Termination['kind'] }>
+    }>
+
+export type LiveHandshakeDouble = ModelLiveHandshake &
+  Readonly<{
+    know(handshake: string, offer: string): void
+    calls(): readonly HandshakeCall[]
+  }>
+
+export type ConformanceDirect = Readonly<{
+  handshake: LiveHandshakeDouble
+  admit(label: string, handshake: string): Promise<ConformanceCall>
+  sessions(input: ConformanceCall): Promise<number>
 }>
 
 export type ConformanceSubject<P> = Readonly<{
@@ -163,6 +193,10 @@ export const CONFORMANCE_OBLIGATIONS = [
   'live-call-of-another-tenant-unknown',
   'live-history-reaches-upstream',
   'live-lost-body-unavailable',
+  'live-direct-offer-then-answer',
+  'live-direct-unknown-handshake-unsent',
+  'live-direct-media-named',
+  'live-direct-end-told-once',
 ] as const
 
 export type ConformanceObligation = (typeof CONFORMANCE_OBLIGATIONS)[number]
@@ -190,7 +224,7 @@ export type Scene<P> = Readonly<{
   waitMs: number
 }>
 
-export type Requirement = HookName | 'transport' | 'live'
+export type Requirement = HookName | 'transport' | 'live' | 'live-direct'
 
 export type Check<P> = Readonly<{
   name: ConformanceObligation

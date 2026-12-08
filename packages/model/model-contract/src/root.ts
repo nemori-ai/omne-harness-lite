@@ -123,7 +123,7 @@ export type LiveRequest = Readonly<{
   history: readonly Message[]
   voice: string | null
   standby?: Readonly<{ idleSeconds: string }>
-  media: Readonly<{ via: 'link'; audio: string }>
+  media: Readonly<{ via: 'link'; audio: string }> | Readonly<{ via: 'direct'; handshake: string }>
 }>
 /** One generation: the parameters given, sorted by name, each once; and the time by which it must have ended. */
 export type GenerationRequest = Readonly<{

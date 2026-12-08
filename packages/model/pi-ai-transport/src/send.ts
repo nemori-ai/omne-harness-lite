@@ -17,12 +17,13 @@ import type {
 import type { JsonLimits, JsonValue } from '@omne-harness/json-text'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
+  LiveDirectEndpoint,
   LiveEndpoint,
   PiTransportLimits,
   ProviderEndpoint,
   RouteAccounting,
 } from './config.ts'
-import { startMessage } from './live/wire.ts'
+import { directSession, startMessage } from './live/wire.ts'
 import { decisionsCodec } from './decisions/binding.ts'
 import { generationCodec } from './images/binding.ts'
 import {
@@ -85,11 +86,12 @@ export type PiRequestSend = Readonly<{
   framing?: 'whole'
   release(): Promise<void>
 }>
-/** A live session to open: the message that starts it, said once its socket is open. */
+/** A live session to open: the message said once its socket is open, or the session a direct one is made with. */
 export type PiLiveSend = Readonly<{
   adoption: Adoption
-  endpoint: LiveEndpoint
+  endpoint: LiveEndpoint | LiveDirectEndpoint
   representation: Adoption
+  via: 'link' | 'direct'
   start: Readonly<Record<string, unknown>>
   release(): Promise<void>
 }>
@@ -202,17 +204,20 @@ export function sendOf(
     case 'live': {
       if (!isBindingOf(binding, 'live')) return unsupported('request.kind')
       if (request.standby !== undefined) return unsupported('request.standby')
-      const { instructions, history, voice } = request
-      const audio = request.media.audio
+      const { instructions, history, voice, media } = request
       const model = binding.supplier.model
-      const start = startMessage({ model, instructions, history, voice, audio })
+      const start =
+        media.via === 'link'
+          ? startMessage({ model, instructions, history, voice, audio: media.audio })
+          : directSession({ model, instructions, history, voice })
       if ('failure' in start) return unsupported(start.failure)
-      const { adoption, endpoint, release } = binding
+      const { adoption, release } = binding
       return {
         ok: {
           adoption,
-          endpoint,
+          endpoint: media.via === 'link' ? binding.endpoint : 'live-sessions-direct',
           representation: LIVE_REPRESENTATION,
+          via: media.via,
           start: start.ok,
           release,
         },

@@ -2,7 +2,12 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Message } from '@omne-harness/message'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { ConformanceCall, ConformanceLive } from '../conformance/conformance-types.ts'
+import type {
+  ConformanceCall,
+  ConformanceLive,
+  HandshakeCall,
+  LiveHandshakeDouble,
+} from '../conformance/conformance-types.ts'
 import { decodeModelCallId } from '../identity-values.ts'
 import type { LiveCommandOutcome, LivePhaseRefusal, MediaWrite } from '../live-call.ts'
 import type { ModelModality } from '../profile.ts'
@@ -19,8 +24,37 @@ type LiveState = {
   readonly history: readonly Message[]
   /** The history the session was started with; null until it was. */
   opening: readonly Message[] | null
+  /** The handshake of a call whose voice goes straight from a device; null over the link. */
+  handshake: string | null
+  sessions: number
 }
 
+/** A handshake port that knows only the references it is told of, and keeps every call it got as given. */
+export function createHandshakeDouble(): LiveHandshakeDouble {
+  const offers = new Map<string, string>()
+  const heard: HandshakeCall[] = []
+  return {
+    know: (handshake, offer) => void offers.set(handshake, offer),
+    calls: () => heard,
+    async offer(input) {
+      heard.push({ method: 'offer', input: structuredClone(input) })
+      const sdp = offers.get(input.handshake)
+      return sdp === undefined ? { kind: 'unknown-handshake' } : { kind: 'offer', sdp }
+    },
+    async answer(input) {
+      heard.push({ method: 'answer', input: structuredClone(input) })
+      return offers.has(input.handshake) ? 'given' : 'unknown-handshake'
+    },
+    async notOpened(input) {
+      heard.push({ method: 'notOpened', input: structuredClone(input) })
+    },
+    async ended(input) {
+      heard.push({ method: 'ended', input: structuredClone(input) })
+    },
+  }
+}
+
+const DIRECT: ModelFailure = { kind: 'invalid', field: 'media', reason: 'direct' }
 const NOT_FOUND: ModelFailure = { kind: 'invalid', field: 'call', reason: 'not-found' }
 const MODALITY: ModelFailure = { kind: 'invalid', field: 'content', reason: 'modality' }
 const ELSEWHERE: ModelFailure = {
@@ -59,6 +93,26 @@ export function createLiveDouble<P>(
     return modality !== null && takes.includes(modality)
   }
   const calls = new Map<ModelCallId, LiveState>()
+  const handshake = createHandshakeDouble()
+  const admitted = async (
+    label: string,
+    history: readonly Message[],
+    reference: string | null,
+  ): Promise<ConformanceCall> => {
+    const decoded = decodeModelCallId(`mcall_cf-live-${label}`)
+    if (!('ok' in decoded)) throw new Error(`no call identity for ${label}`)
+    calls.set(decoded.ok, {
+      phase: 'admitted',
+      body: false,
+      control: { kind: 'none' },
+      commands: new Map(),
+      history,
+      opening: null,
+      handshake: reference,
+      sessions: 0,
+    })
+    return { tenant: input.tenant, call: decoded.ok }
+  }
   const stateOf = (tenant: TenantId, call: ModelCallId) =>
     tenant === input.tenant ? calls.get(call) : undefined
   const must = (target: ConformanceCall) => {
@@ -99,6 +153,7 @@ export function createLiveDouble<P>(
       async media({ tenant, call }) {
         const state = stateOf(tenant, call)
         if (state === undefined) return fail(NOT_FOUND)
+        if (state.handshake !== null) return fail(DIRECT)
         if (elsewhere(state)) return fail(ELSEWHERE)
         return succeed({
           write(frame): MediaWrite {
@@ -111,29 +166,35 @@ export function createLiveDouble<P>(
       },
     },
     async admit(label, history = []) {
-      const decoded = decodeModelCallId(`mcall_cf-live-${label}`)
-      if (!('ok' in decoded)) throw new Error(`no call identity for ${label}`)
-      calls.set(decoded.ok, {
-        phase: 'admitted',
-        body: false,
-        control: { kind: 'none' },
-        commands: new Map(),
-        history,
-        opening: null,
-      })
-      return { tenant: input.tenant, call: decoded.ok }
+      return admitted(label, history, null)
     },
     async upstream(target) {
       const state = must(target)
+      const hand = state.handshake === null ? null : { ...target, handshake: state.handshake }
       if (target.step === 'open' && state.phase === 'admitted') {
+        if (hand !== null) await handshake.answer({ ...hand, sdp: `answer to ${hand.handshake}` })
         state.phase = 'open'
         state.body = true
         state.opening = state.history
+        state.sessions += 1
       }
-      if (target.step === 'close') {
+      if (target.step === 'close' && state.phase !== 'settled') {
         state.phase = 'settled'
         state.body = false
+        if (hand !== null) await handshake.ended({ ...hand, end: 'completed' })
       }
+    },
+    direct: {
+      handshake,
+      async admit(label, reference) {
+        const target = await admitted(label, [], reference)
+        const offer = await handshake.offer({ ...target, handshake: reference })
+        if (offer.kind !== 'offer') must(target).phase = 'settled'
+        return target
+      },
+      async sessions(target) {
+        return must(target).sessions
+      },
     },
     async opening(target) {
       return must(target).opening

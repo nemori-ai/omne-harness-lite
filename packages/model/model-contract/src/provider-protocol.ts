@@ -22,7 +22,13 @@ import type {
   Supplier,
   ToolDeclaration,
 } from './root.ts'
-import type { LiveCommand, LiveCommandOutcome, LiveEvent, MediaFrame } from './live-call.ts'
+import type {
+  LiveCommand,
+  LiveCommandOutcome,
+  LiveEvent,
+  LiveNotOpened,
+  MediaFrame,
+} from './live-call.ts'
 import type { ContinuedCall, WirePrefix, WireRecord } from './cache-account.ts'
 import type {
   AbandonInput,
@@ -198,6 +204,7 @@ export type LiveFact =
   | Readonly<{ kind: 'command'; id: ModelOperationId; outcome: LiveCommandOutcome }>
   | Readonly<{ kind: 'media'; frame: MediaFrame }>
   | Readonly<{ kind: 'account'; event: string; value: CallAccountReport }>
+  | Readonly<{ kind: 'upstream'; session: string }>
   | Readonly<{ kind: 'closed' }>
 export interface LiveInput {
   send(command: LiveCommand, id: ModelOperationId): 'sent' | 'closed'
@@ -220,9 +227,15 @@ export type ContinuedPrefix =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'unreadable' }>
   | Readonly<{ kind: 'known'; prefix: WirePrefix; sentAt: string | null }>
+export type LiveDevice = Readonly<{
+  offer: string
+  answer(sdp: string): Promise<boolean>
+  notOpened(reason: LiveNotOpened): void
+}>
 export type TransportDispatch = Readonly<{
   resent: readonly MessageId[]
   continued?: ContinuedPrefix
+  device?: LiveDevice
 }>
 export type JobAnswer<F = TransportFact> =
   | Readonly<{ kind: 'running' }>

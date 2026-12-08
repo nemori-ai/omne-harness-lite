@@ -69,12 +69,12 @@ export function prepareContinuing(
   resource: Readonly<{ transport: Pick<ModelTransport, 'prepare'> }>,
   carrier: Carrier,
   demand: Readonly<{ request: FixedModelRequest; supplier: Supplier }>,
-  resent: TransportDispatch['resent'],
+  sent: Readonly<Omit<TransportDispatch, 'continued'>>,
 ): ReturnType<ModelTransport['prepare']> {
   const chained = chainedOf(demand.request, demand.supplier)
   if (chained.call !== undefined) carrier.continued = chained.call
   return resource.transport.prepare(demand.request, demand.supplier, {
-    resent,
+    ...sent,
     continued: chained.prefix,
   })
 }

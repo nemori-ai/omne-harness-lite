@@ -5,6 +5,7 @@ import {
   modelClockKey,
   modelCommandsKey,
   modelHostAuthorityKey,
+  modelLiveHandshakeKey,
 } from '@omne-harness/model-cordis-contract/cordis'
 import {
   configuredModelHostConfigSchema,
@@ -60,7 +61,11 @@ export function createConfiguredModelRuntimeLocalPlugin(
               instances: host,
               send: options.send,
               retry: createDefaultRetryPolicy({ ...settings.retry, clock, random: Math.random }),
-              live: { events: liveEvents, ...settings.live },
+              live: {
+                events: liveEvents,
+                ...settings.live,
+                handshake: () => ctx.get(modelLiveHandshakeKey),
+              },
             },
             settings.runtime,
           ),

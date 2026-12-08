@@ -125,6 +125,7 @@ export type {
   LlmProfile,
   DecisionsProfile,
   LiveLimits,
+  LiveMediaVia,
   LiveProfile,
   GenerationOutput,
   GenerationParameterDeclaration,

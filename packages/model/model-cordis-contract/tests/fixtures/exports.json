@@ -100,6 +100,8 @@
           "names": [
             { "name": "ModelMediaSourceService", "kind": "class", "pending": false },
             { "name": "modelMediaSourceKey", "kind": "value", "pending": false },
+            { "name": "ModelLiveHandshakeService", "kind": "class", "pending": false },
+            { "name": "modelLiveHandshakeKey", "kind": "value", "pending": false },
             { "name": "ModelProductStoreService", "kind": "class", "pending": false },
             { "name": "modelProductStoreKey", "kind": "value", "pending": false }
           ]
@@ -176,6 +178,7 @@
         "modelInstances",
         "modelCredential",
         "modelMediaSource",
+        "modelLiveHandshake",
         "modelProductStore",
         "modelStreamReferences",
         "modelStreamObservation",

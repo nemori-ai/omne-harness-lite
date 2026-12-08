@@ -93,6 +93,7 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
       supplier,
       resent: Object.freeze([...dispatch.resent]),
       ...(dispatch.continued === undefined ? {} : { continued: dispatch.continued }),
+      device: dispatch.device,
       send,
       onClosed: () => open.delete(prepared),
     })
@@ -196,11 +197,12 @@ function createPrepared(
     supplier: Supplier
     resent: TransportDispatch['resent']
     continued?: TransportDispatch['continued']
+    device: TransportDispatch['device']
     send: PiSend
     onClosed: () => void
   }>,
 ): PreparedTransport {
-  const { config, route, supplier, resent, continued, onClosed } = input
+  const { config, route, supplier, resent, continued, device, onClosed } = input
   const closing = new AbortController()
   let phase: PreparedPhase = { kind: 'open', send: input.send }
 
@@ -209,9 +211,10 @@ function createPrepared(
     signal: AbortSignal,
   ): Promise<Outcome<Child, MaterializeFailure>> {
     const either = AbortSignal.any([signal, closing.signal])
-    if (isLiveSend(send)) return materializeLive({ config, route, supplier, send, signal: either })
+    if (isLiveSend(send))
+      return materializeLive({ config, route, supplier, send, device, signal: either })
     const { framing } = route
-    if (framing === 'socket')
+    if (framing === 'socket' || framing === 'peer')
       return { failure: { kind: 'unsupported', field: 'route.endpoint', adapter: send.adoption } }
     return materialize({
       config,
