@@ -119,7 +119,11 @@ function namedBy(
     )
 }
 
-/** The settings source of one held capability, installed before its declaration is registered. */
+type Asked = Readonly<{
+  command: Parameters<GovernanceService['contribute']>[1]
+  capabilities: readonly GovernedCategoryCapability[]
+}>
+
 async function sourced(
   options: CategoryCapabilitiesOptions,
   capability: GovernedCategoryCapability,
@@ -135,11 +139,81 @@ async function sourced(
   return source.kind === 'ready'
 }
 
-/** One registration: the command as it was asked, and the capabilities its declarations are, in order. */
-type Asked = Readonly<{
-  command: Parameters<GovernanceService['contribute']>[1]
-  capabilities: readonly GovernedCategoryCapability[]
-}>
+function registrations(
+  options: CategoryCapabilitiesOptions,
+  released: ReadonlyMap<string, number>,
+  lease: (capability: GovernedCategoryCapability, contribution: GovernanceContributionRef) => void,
+) {
+  // An outcome not known is asked again as it was, first, and never inside a new group.
+  const pending = new Map<string, Asked>()
+  function asking(epoch: string, capabilities: readonly GovernedCategoryCapability[]): Asked {
+    const command = {
+      scope: options.scope,
+      contributorId: capabilities[0]!.template.ownerId,
+      generation: epoch,
+      declarations: capabilities.map(capability => capability.declaration),
+    }
+    // A registration after a withdrawal of one of them is a new operation: `after` counts the withdrawals.
+    const after = capabilities.map(capability => released.get(keyOf(capability)) ?? 0)
+    return {
+      command: { ...command, operationId: canonicalDigest({ command, after }) },
+      capabilities,
+    }
+  }
+  async function ask(service: GovernanceService, first: Asked) {
+    const declined: GovernedCategoryCapability[] = []
+    let asked = first
+    for (;;) {
+      const result = await service.contribute(whoOf(options), asked.command)
+      if (result.kind === 'unknown') {
+        pending.set(asked.command.operationId, asked)
+        return [...declined, ...asked.capabilities]
+      }
+      pending.delete(asked.command.operationId)
+      if (result.kind === 'registered') {
+        const leases = result.contributions
+        if (leases.length !== asked.capabilities.length) return [...declined, ...asked.capabilities]
+        for (const [at, capability] of asked.capabilities.entries()) {
+          const { state, contribution } = leases[at]!
+          if (state === 'active') lease(capability, contribution)
+          else declined.push(capability)
+        }
+        return declined
+      }
+      const member = 'member' in result ? result.member : undefined
+      const named = member === undefined ? undefined : asked.capabilities[member]
+      if (named === undefined) return [...declined, ...asked.capabilities]
+      declined.push(named)
+      const rest = asked.capabilities.filter(capability => capability !== named)
+      if (rest.length === 0) return declined
+      asked = asking(asked.command.generation, rest)
+    }
+  }
+  return {
+    async again({ service }: Opened) {
+      const asked = [...pending.values()]
+      const declined: GovernedCategoryCapability[] = []
+      for (const each of asked) declined.push(...(await ask(service, each)))
+      return { asked: new Set(asked.flatMap(each => each.capabilities.map(keyOf))), declined }
+    },
+    async register(
+      { service, epoch }: Opened,
+      wanted: readonly GovernedCategoryCapability[],
+      skip: (key: string) => boolean,
+    ) {
+      const declined: GovernedCategoryCapability[] = []
+      const ready: GovernedCategoryCapability[] = []
+      for (const capability of wanted) {
+        if (skip(keyOf(capability))) continue
+        if (await sourced(options, capability)) ready.push(capability)
+        else declined.push(capability)
+      }
+      for (const group of Map.groupBy(ready, capability => capability.template.ownerId).values())
+        declined.push(...(await ask(service, asking(epoch, group))))
+      return declined
+    },
+  }
+}
 
 const refusal = (
   capability: GovernedCategoryCapability,
@@ -207,57 +281,10 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   let again = false
   let closed = false
 
-  /** Registrations whose outcome is not known, asked again as they were before anything else. */
-  const pending = new Map<string, Asked>()
-
-  function asking({ epoch }: Opened, capabilities: readonly GovernedCategoryCapability[]): Asked {
-    const command = {
-      scope: options.scope,
-      contributorId: capabilities[0]!.template.ownerId,
-      generation: epoch,
-      declarations: capabilities.map(capability => capability.declaration),
-    }
-    // A registration after a withdrawal of one of them is a new operation: `after` counts the withdrawals.
-    const after = capabilities.map(capability => released.get(keyOf(capability)) ?? 0)
-    return {
-      command: { ...command, operationId: canonicalDigest({ command, after }) },
-      capabilities,
-    }
-  }
-
-  /** Asks one registration, and again without the one a refusal names; answers those refused. */
-  async function register(current: Opened, first: Asked) {
-    const refused: GovernedCategoryCapability[] = []
-    let asked = first
-    for (;;) {
-      const result = await current.service.contribute(whoOf(options), asked.command)
-      if (result.kind === 'unknown') {
-        pending.set(asked.command.operationId, asked)
-        return [...refused, ...asked.capabilities]
-      }
-      pending.delete(asked.command.operationId)
-      if (result.kind === 'registered') {
-        const leases = result.contributions
-        if (leases.length !== asked.capabilities.length) return [...refused, ...asked.capabilities]
-        for (const [at, capability] of asked.capabilities.entries()) {
-          const lease = leases[at]!
-          if (lease.state !== 'active') refused.push(capability)
-          else {
-            leased.set(keyOf(capability), { capability, contribution: lease.contribution })
-            unsettled.add(keyOf(capability))
-          }
-        }
-        return refused
-      }
-      const member = 'member' in result ? result.member : undefined
-      const named = member === undefined ? undefined : asked.capabilities[member]
-      if (named === undefined) return [...refused, ...asked.capabilities]
-      refused.push(named)
-      const rest = asked.capabilities.filter(capability => capability !== named)
-      if (rest.length === 0) return refused
-      asked = asking(current, rest)
-    }
-  }
+  const registering = registrations(options, released, (capability, contribution) => {
+    leased.set(keyOf(capability), { capability, contribution })
+    unsettled.add(keyOf(capability))
+  })
 
   async function release({ service }: Opened, lease: Leased): Promise<boolean> {
     const command = { contribution: lease.contribution }
@@ -321,27 +348,16 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     const over = wanted.slice(budget).map(capability => refusal(capability, 'lease-budget'))
     desired = within
     const keys = new Set(within.map(keyOf))
-    const asked = [...pending.values()]
-    const answered = new Set(asked.flatMap(each => each.capabilities.map(keyOf)))
-    const declined = new Set<string>()
-    for (const each of asked)
-      for (const capability of await register(current, each)) declined.add(keyOf(capability))
+    const retried = await registering.again(current)
     for (const [key, lease] of leased) {
       if (keys.has(key)) continue
       adopted.delete(key)
       if (await release(current, lease)) leased.delete(key)
     }
     publish()
-    const ready: GovernedCategoryCapability[] = []
-    for (const capability of within) {
-      const key = keyOf(capability)
-      if (leased.has(key) || answered.has(key)) continue
-      if (await sourced(options, capability)) ready.push(capability)
-      else declined.add(key)
-    }
-    for (const group of Map.groupBy(ready, capability => capability.template.ownerId).values())
-      for (const capability of await register(current, asking(current, group)))
-        declined.add(keyOf(capability))
+    const skip = (key: string) => leased.has(key) || retried.asked.has(key)
+    const fresh = await registering.register(current, within, skip)
+    const declined = new Set([...retried.declined, ...fresh].map(keyOf))
     for (const capability of within)
       if (declined.has(keyOf(capability))) over.push(refusal(capability, 'registration'))
     refused = over

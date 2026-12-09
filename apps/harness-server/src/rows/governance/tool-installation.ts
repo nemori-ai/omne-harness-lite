@@ -304,6 +304,7 @@ export async function installToolGovernance(input: Options): Promise<ToolInstall
     prepared.push(result)
   }
   const members = await registerPrepared(input, prepared)
+  if (halted()) return STOPPED
   if (members === undefined) return { kind: 'unavailable', phase: 'contribute' }
   const governed = prepared.flatMap(({ settings }) => (settings === undefined ? [] : [settings]))
   const reconciliation = { ...input, tenantRef: input.scope.tenantRef }

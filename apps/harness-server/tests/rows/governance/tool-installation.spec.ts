@@ -316,3 +316,17 @@ it('told to stop as the last tool becomes ready, it registers nothing', async ()
   expect(read).toBe(entries.length)
   expect(contributions.contribute).not.toHaveBeenCalled()
 })
+
+it('told to stop while the registration is in flight, it lets it finish and takes no step after it', async () => {
+  let halted = false
+  const contributions = service(async command => {
+    halted = true
+    await turn()
+    return registered(command)
+  })
+  const given = { ...input(contributions, 4), halted: () => halted }
+  expect(await installToolGovernance(given)).toEqual({ kind: 'unavailable', phase: 'stopped' })
+  expect(contributions.contribute).toHaveBeenCalledTimes(1)
+  expect(given.releaseSettings.rebase).not.toHaveBeenCalled()
+  expect(contributions.adopt).not.toHaveBeenCalled()
+})
