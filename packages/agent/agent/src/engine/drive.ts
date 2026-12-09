@@ -3,7 +3,6 @@ import {
   answersAtOnce,
   decodePassageId,
   isLoopDetachAction,
-  toolActionOf,
   foldLoopRecord,
   loopHumanWaits,
   loopObligations,
@@ -43,10 +42,10 @@ import {
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentConfiguration, AgentDependencies } from '../construction.ts'
-import { agentEvidence, stepOf } from '../identities.ts'
+import { agentEvidence } from '../identities.ts'
 import { loserWithdrawal } from '../call-interrupts.ts'
 import { controlOperation } from '../control.ts'
-import { attemptOf } from './model-call.ts'
+import { actsOf } from './model-call.ts'
 import { toolResultCandidate } from '../tool-messages.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { allowedRequest, releaseLoopCall } from './admission-steps.ts'
@@ -61,7 +60,13 @@ import { PassRun } from './pass-run.ts'
 import { CompactSteps } from './compact-steps.ts'
 import { isSaid, MessageSteps } from './message-steps.ts'
 import { graphDecider, type GraphDecider } from './graph-decider.ts'
-import { routeRequest, type AskedCall } from './loop-request.ts'
+import {
+  isAsking,
+  routeRequest,
+  type AskedCall,
+  type AskingRequest,
+  type LoopRequest,
+} from './loop-request.ts'
 import {
   chainOf,
   concludeMember,
@@ -487,44 +492,57 @@ export class LoopDrive<P, B extends ContentBlock> {
       const diagnostic = `call ${call}: the execution reached its limit of ${this.callLimit} calls`
       return this.stop({ kind: 'guard', limit: 'calls', diagnostic })
     }
+    return isAsking(request)
+      ? this.asks(read, view, call, request)
+      : this.does(read, view, call, request)
+  }
+
+  private async asks(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    call: number,
+    request: AskingRequest,
+  ): Promise<Step> {
+    const action = loopAction(call)
     switch (request.kind) {
-      case 'take':
-        return this.takes.take(read, call, request)
       case 'model':
-        return this.ask(
-          read,
-          call,
-          { kind: 'model', action: loopAction(call) },
-          routeRequest(request.route),
-        )
+        return this.ask(read, call, { kind: 'model', action }, routeRequest(request.route))
       case 'act': {
-        const named = `act(${request.ids.join(', ')})`
-        const proposals = request.ids.map(id => this.proposalOf(view, id))
-        const model = proposals[0]?.model
-        const broken = (why: string) =>
-          this.halt('invariant', `call ${call}: ${named} ${why}`, 'invalid', call)
-        if (proposals.some(item => item === null || item.model !== model) || model === undefined)
-          return broken('is not the actions of one reply')
-        const actions = proposals.flatMap(item => (item === null ? [] : [item.action]))
-        if (new Set(actions).size !== actions.length) return broken('names an action twice')
-        if (view.acts.some(act => actions.includes(act.action)))
-          return broken('acts an action again')
-        const attempt = attemptOf(view, model)
+        const acts = actsOf(view, request.ids, model => this.answers.get(model))
+        const named = `call ${call}: act(${request.ids.join(', ')})`
+        if (typeof acts === 'string')
+          return this.halt('invariant', `${named} ${acts}`, 'invalid', call)
+        const { model, attempt, actions } = acts
         return this.ask(read, call, { kind: 'act', actions }, { model, attempt, ids: request.ids })
       }
       case 'tool': {
-        const action = request.detach ? loopDetached(call) : loopAction(call)
-        const target = { kind: 'tool' as const, tool: request.tool, action }
+        const target = {
+          kind: 'tool' as const,
+          tool: request.tool,
+          action: request.detach ? loopDetached(call) : action,
+        }
         return this.ask(read, call, target, { name: request.tool, arguments: request.arguments })
       }
       case 'named': {
-        const target = { kind: 'model', action: loopAction(call), named: request.command } as const
+        const target = { kind: 'model', action, named: request.command } as const
         return request.command === 'live' && request.fields['conversation'] === true
           ? this.named.ask(read, call, target, request.fields)
           : this.ask(read, call, target, request.fields)
       }
       case 'compact':
-        return this.ask(read, call, { kind: 'compact', action: loopAction(call) }, null)
+        return this.ask(read, call, { kind: 'compact', action }, null)
+    }
+  }
+
+  private async does(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    call: number,
+    request: Exclude<LoopRequest, AskingRequest>,
+  ): Promise<Step> {
+    switch (request.kind) {
+      case 'take':
+        return this.takes.take(read, call, request)
       case 'read':
         return this.reads.read(read, call, request.read)
       case 'live':
@@ -758,18 +776,6 @@ export class LoopDrive<P, B extends ContentBlock> {
       append: [{ kind: 'reminded', call, point, action, index }],
       ...said.parts,
     })
-  }
-
-  private proposalOf(view: LoopRecordView, id: string) {
-    for (const item of [...view.calls].reverse()) {
-      if (item.kind !== 'issued' || item.target.kind !== 'model' || !item.fed) continue
-      const answer = this.answers.get(item.call) as { actions?: readonly { id: string }[] } | null
-      const ordinal = answer?.actions?.findIndex(action => action.id === id) ?? -1
-      if (ordinal >= 0)
-        return { model: item.call, action: minted(toolActionOf(stepOf(item.call), ordinal), id) }
-      return null
-    }
-    return null
   }
 
   private async settle(
