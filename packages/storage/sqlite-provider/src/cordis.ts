@@ -251,7 +251,7 @@ async function applyUnitHolder(ctx: Context, config: UnitHolderConfig): Promise<
   })
   if (created.kind === 'rejected')
     throw new Error(`sqlite storage rejected (${created.reason}): ${created.problems.join('; ')}`)
-  if (config.workerLimit !== undefined) created.workers.limit(config.workerLimit)
+  if (config.workerLimit !== undefined) await created.workers.limit(config.workerLimit)
   const service = await connectStorage(config.socket, {
     holder: { owner: config.holder, claims: () => false },
   })

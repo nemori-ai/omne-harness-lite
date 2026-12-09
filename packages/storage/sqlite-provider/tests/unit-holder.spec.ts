@@ -131,9 +131,10 @@ describe('the storage plugin of a worker that holds units', () => {
     expect(workerSlotsOf(await worker('w1'))?.state()).toEqual({ limit: most, used: 0, waiting: 0 })
     const limited = workerSlotsOf(await worker('w2', 7))
     expect(limited?.state()).toEqual({ limit: 7, used: 0, waiting: 0 })
-    limited?.limit(9)
+    await limited?.limit(9)
     expect(limited?.state().limit).toBe(9)
     expect(workerSlotsOf(shared.storage)).toBeUndefined()
+    expect([workerSlotsOf(undefined), workerSlotsOf(null)]).toEqual([undefined, undefined])
   })
 
   it('tells any worker who holds a unit now, as the storage service has it, and that nobody does when none holds it', async () => {

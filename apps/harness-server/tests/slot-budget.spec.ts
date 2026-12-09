@@ -181,10 +181,48 @@ describe('what the daemon grants at a beat', () => {
       [2, 5],
     ])
     expect(budget.beat().grants).toEqual(even)
-    budget.said(1, pong(1, 5, 0))
     budget.said(2, pong(1, 5, 0))
     budget.fell(1)
     expect(budget.beat().grants).toEqual(even)
+  })
+
+  it('serves the workers in the order of their slots, whatever order they were named in', () => {
+    const budget = new SlotBudget({ ...RULE, total: 7 }, [2, 1])
+    budget.beat()
+    budget.said(1, pong(1, 3, 3, 1))
+    budget.said(2, pong(1, 3, 3, 1))
+    expect(budget.beat().grants).toEqual(
+      new Map([
+        [1, 4],
+        [2, 3],
+      ]),
+    )
+  })
+
+  it('grants to a worker that waits in the same beat in which another has not answered its changed grant yet', () => {
+    const budget = new SlotBudget(RULE, [1, 2])
+    budget.beat()
+    budget.said(1, pong(1, 3, 3, 2))
+    budget.beat()
+    budget.said(2, pong(2, 3, 3, 1))
+    expect(budget.beat().grants).toEqual(
+      new Map([
+        [1, 5],
+        [2, 4],
+      ]),
+    )
+  })
+
+  it('takes nothing back for a worker that waits but already has the most one worker may have', () => {
+    const budget = new SlotBudget({ total: 20, floor: 3, most: 10, share: 3 }, [1, 2, 3])
+    budget.beat()
+    budget.said(1, pong(1, 3, 3, 9))
+    budget.said(2, pong(1, 3, 3, 4))
+    const given = budget.beat()
+    expect([given.grants.get(1), given.grants.get(2)]).toEqual([10, 7])
+    budget.said(1, pong(given.seq, 10, 10, 5))
+    rested(budget, 2, pong(given.seq, 7, 3))
+    expect(budget.beat().grants.get(2)).toBe(7)
   })
 
   it('lends the unused share of a worker at rest to one that waits, and gives it back the same way', () => {
@@ -271,6 +309,16 @@ describe('what the daemon grants at a beat', () => {
     ['no budget', { control: 'pong' }],
     ['a limit that is no count', pong(1, -1, 0)],
     ['a use above its limit', pong(1, 3, 4)],
+    ['no number of the beat', { control: 'pong', budget: { limit: 9, used: 3, wants: 9 } }],
+    [
+      'a limit that is no number',
+      { control: 'pong', budget: { seq: 1, limit: '9', used: 3, wants: 9 } },
+    ],
+    [
+      'a use that is no number',
+      { control: 'pong', budget: { seq: 1, limit: 9, used: '3', wants: 9 } },
+    ],
+    ['a wait below none', pong(1, 9, 3, -1)],
     ['what is no record', 'pong'],
     ['nothing', null],
   ])('keeps what it knew of a worker that answers with %s', (_name, said) => {
@@ -413,7 +461,7 @@ describe('a worker that keeps its storage to what the daemon grants', () => {
     const now = { used, waiting }
     const slots = {
       state: () => ({ limit: limits.at(-1) ?? 3, ...now }),
-      limit: (most: number) => void limits.push(most),
+      limit: (most: number) => Promise.resolve(void limits.push(most)),
     }
     return { slots, limits, now }
   }

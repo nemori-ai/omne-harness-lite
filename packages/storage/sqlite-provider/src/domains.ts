@@ -189,7 +189,6 @@ export class Domains {
     this.holds.set(domain, (this.holds.get(domain) ?? 0) + 1)
     this.holdClock += 1
     this.lastHeld.set(domain, this.holdClock)
-    this.heldAt.set(domain, this.heldNow())
     let held = true
     return () => {
       if (!held) return
@@ -227,8 +226,8 @@ export class Domains {
   }
 
   private pinned(domain: string): boolean {
-    const pinMs = this.config.writerPinMs ?? 0
-    return pinMs > 0 && this.heldNow() - (this.heldAt.get(domain) ?? -Infinity) < pinMs
+    const letGo = this.heldAt.get(domain) ?? -Infinity
+    return this.heldNow() - letGo < (this.config.writerPinMs ?? 0)
   }
 
   private heldNow(): number {
@@ -239,11 +238,11 @@ export class Domains {
     return this.limit
   }
 
-  limitWorkers(most: number): void {
+  limitWorkers(most: number): Promise<void> {
     const least = this.config.reservedWriterSlots + 1
     this.limit = Math.min(Math.max(most, least), this.config.maxWorkers)
-    void this.trim()
     this.hooks.readers.slotFreed()
+    return this.trim()
   }
 
   readerFoundNoSlot(): void {
@@ -257,13 +256,10 @@ export class Domains {
     return { limit: this.limit, used: this.writerSlots() + this.hooks.readers.count(), waiting }
   }
 
-  private async trim(): Promise<void> {
-    while (!this.lifecycle.closing) {
-      if (this.writerSlots() + this.hooks.readers.count() <= this.limit) return
-      const room = this.roomMade(null, true)
-      if (room === null) return
-      await room
-    }
+  private trim(): Promise<void> {
+    const fits = this.writerSlots() + this.hooks.readers.count() <= this.limit
+    if (this.lifecycle.closing || fits) return Promise.resolve()
+    return this.roomMade(null, true)?.then(() => this.trim()) ?? Promise.resolve()
   }
 
   private idleOldestFirst(except: string | null): ReadyDomain[] {

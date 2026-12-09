@@ -45,6 +45,7 @@ describe('the configuration of a storage that asks the storage service', () => {
     expect(refused({ ...kept, workerLimit: '5' })).toEqual(limit)
     expect(refused({ socket: SOCKET, holder: 'worker-1', workerLimit: 5 })).toEqual(limit)
     expect(judge({ ...kept, workerLimit: 5 })).toEqual({ value: { ...kept, workerLimit: 5 } })
+    expect(judge(kept)).toStrictEqual({ value: kept })
   })
 
   it('gives back exactly what was given, and nothing for what was left out', () => {

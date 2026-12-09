@@ -188,7 +188,7 @@ export class OwnSlots {
     const { used, waiting } = slots.state()
     this.#limit ??= new WorkerLimit(asked)
     this.#limit.granted(asked.grant, used)
-    slots.limit(asked.grant)
+    void slots.limit(asked.grant).catch(() => undefined)
     this.#told = { seq: asked.seq, limit: this.#limit.now(), used, wants: waiting }
     return { budget: this.#told }
   }

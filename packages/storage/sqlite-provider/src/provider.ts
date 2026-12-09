@@ -32,10 +32,10 @@ export type OwnerDomains = Readonly<{
   fileOf(domain: string): Readonly<{ dev: number; ino: number }> | undefined
 }>
 
-/** The Worker slots of one provider: what it may use, changed while it runs, and what it uses. */
+/** The Worker slots of one provider: what it uses, and what it may use. A new limit is answered once every Worker that could leave for it has left. */
 export type WorkerSlots = Readonly<{
   state(): Readonly<{ limit: number; used: number; waiting: number }>
-  limit(most: number): void
+  limit(most: number): Promise<void>
 }>
 
 export type CreateSqliteStorageResult =
