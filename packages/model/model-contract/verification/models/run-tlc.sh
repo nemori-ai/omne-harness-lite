@@ -20,7 +20,7 @@ sha256sum "$JAR" ./*.tla ./*.cfg > out/sha256.txt
 if [ $# -gt 0 ]; then names=("$@"); else
   names=(admission bad-recall-ignores-unknown-once bad-recall-ignores-unknown-authority \
          bad-admit-upserts bad-share-ignored \
-         bad-tenant-leak \
+         bad-tenant-leak bad-released-admission-forgotten \
          push push-wide push-live \
          bad-ack-without-saved bad-ack-without-adapter bad-release-before-ack \
          bad-foreign-receipt-saved bad-refusal-overwrites-unknown bad-refusal-loses-receiver \
@@ -34,7 +34,7 @@ if [ $# -gt 0 ]; then names=("$@"); else
 fi
 module_of() {
   case "$1" in
-    admission|bad-recall-*|bad-admit-*|bad-share-*|bad-tenant-*) echo Admission ;;
+    admission|bad-recall-*|bad-admit-*|bad-share-*|bad-tenant-*|bad-released-admission-*) echo Admission ;;
     send|send-*|bad-send-*|known-send-*) echo SendBoundary ;;
     *) echo ResultPush ;;
   esac
