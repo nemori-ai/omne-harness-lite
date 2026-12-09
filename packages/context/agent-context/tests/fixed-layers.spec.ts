@@ -94,6 +94,25 @@ describe('the two layers of a request that continues another', () => {
     expect(second.named).toBe(first.named)
   })
 
+  it('are computed anew after a compaction, and then declare the tools adopted since the epoch before began', async () => {
+    const { w, live } = await liveWorld()
+    const first = await sent(w, ['Files'])
+    w.adoptState(first.state)
+    live.set('Shell', tool('Shell', 'Runs a command.'))
+    const second = await sent(w, ['Files', 'Shell'])
+    expect(second.tools).toEqual(first.tools)
+    w.adoptState(second.state, 'an-epoch-before')
+    const third = await sent(w, ['Files', 'Shell'])
+    expect(third.tools.map(each => each.name)).toEqual(['Files', 'Shell'])
+    expect(third.named).not.toBe(first.named)
+    // A session that begins now with both tools declares the same.
+    const fresh = await liveWorld()
+    fresh.live.set('Shell', tool('Shell', 'Runs a command.'))
+    expect(JSON.stringify(third.tools)).toBe(
+      JSON.stringify((await sent(fresh.w, ['Files', 'Shell'])).tools),
+    )
+  })
+
   it('are computed anew once a section of the definition reads otherwise', async () => {
     const rewritten = { ...RULES, text: '# Rules, said otherwise' }
     const { w } = await liveWorld({ '1': [ROLE, RULES], '2': [ROLE, rewritten] })

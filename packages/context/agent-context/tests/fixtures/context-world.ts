@@ -50,6 +50,7 @@ import {
 } from '@omne-harness/request-context'
 import {
   decodeCommitOrder,
+  decodeEpochId,
   decodeFixedRequestRecord,
   decodeHistorySequence,
   readFixedLayers,
@@ -465,8 +466,8 @@ export async function createWorld(options: WorldOptions = {}) {
     return call
   }
 
-  /** Adopts the request a fixed state records, as the holder hands it back: with the layers its record names. */
-  function adoptState(state: unknown) {
+  /** Adopts the request a fixed state records, as the holder hands it back: with the layers its record names. `before`: it was fixed in an epoch before the one the history stands in now, as after a compaction. */
+  function adoptState(state: unknown, before?: 'an-epoch-before') {
     const decoded = decodeFixedRequestRecord(state)
     if (!('ok' in decoded)) throw new Error(`the state is no record: ${JSON.stringify(decoded)}`)
     const record = decoded.ok
@@ -474,8 +475,13 @@ export async function createWorld(options: WorldOptions = {}) {
     const caller = { tenant, call }
     const text = record.layers === undefined ? undefined : keptTexts.get(record.layers)
     const layers = text === undefined ? null : readFixedLayers(text)
+    const earlier = must(decodeEpochId('epoch:0'))
+    const coverage =
+      before === undefined
+        ? record.coverage
+        : { ...record.coverage, history: { ...record.coverage.history, epoch: earlier } }
     const fact: AdoptedRequestFact = {
-      coverage: record.coverage,
+      coverage,
       target: f.target,
       call: caller,
       candidate: record.candidate,
