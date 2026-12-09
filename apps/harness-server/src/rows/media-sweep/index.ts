@@ -1,6 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { mediaKey } from '@omne-harness/media-cordis-contract/cordis'
+import { every } from '@omne-harness/time-source'
 import { z } from 'zod'
+import { runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import { tenantJobsKey, type TenantJobsService } from '../work-unit/index.ts'
 import { sweepTenant } from './sweep.ts'
@@ -34,9 +36,7 @@ export const mediaSweepRow = defineRow({
               ctx.logger('media-sweep').warn('media sweep failed: %s', String(error)),
             )
           void sweep()
-          const timer = setInterval(() => void sweep(), intervalMs)
-          timer.unref?.()
-          return () => clearInterval(timer)
+          return every(runTimeOf(ctx), intervalMs, () => void sweep(), { background: true })
         },
       })
     },
