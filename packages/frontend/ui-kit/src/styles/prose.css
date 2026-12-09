@@ -375,6 +375,17 @@
   border-radius: var(--omne-radius-control);
   background: var(--omne-surface-overlay);
   box-shadow: var(--omne-elevation-hairline);
+  opacity: 0;
+  transition: opacity var(--omne-motion-feedback) var(--omne-motion-ease);
+}
+.omne-prose .omne-diagram:hover > .omne-diagram-zoom,
+.omne-prose .omne-diagram:focus-within > .omne-diagram-zoom {
+  opacity: 1;
+}
+@media (hover: none) {
+  .omne-prose .omne-diagram-zoom {
+    opacity: 1;
+  }
 }
 .omne-prose .omne-diagram[data-fill='true'] {
   display: flex;
