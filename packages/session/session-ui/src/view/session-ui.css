@@ -804,6 +804,21 @@
     margin-inline-end: calc(-1 * (var(--omne-scrollbar-size) + var(--spacing) * 1.5));
     padding-inline-end: calc(var(--spacing) * 1.5 + max(0px, (100% - var(--spacing) * 185) / 2));
   }
+  /* Straight above the composer's sheet the transcript reaches down to the sheet, with no gap between them, and its
+   rows fade out over its end padding, fast at first: no edge cuts a row above the sheet, and the fade asks nothing
+   of the sheet's corners. The bar keeps its ink. */
+  .omne-conversation:has(+ .omne-call-deck > :is(.omne-composer, .omne-call-bar):first-child) {
+    margin-bottom: calc(var(--spacing) * -3);
+    mask:
+      linear-gradient(black, black) right / var(--omne-scrollbar-size) 100% no-repeat,
+      linear-gradient(
+        to bottom,
+        black calc(100% - var(--spacing) * 6),
+        color-mix(in srgb, black 40%, transparent) calc(100% - var(--spacing) * 4),
+        color-mix(in srgb, black 10%, transparent) calc(100% - var(--spacing) * 2),
+        transparent
+      );
+  }
   /* What waits at the end of the transcript (the cards, the background line): in the column, scrolling with the
    transcript, never inside itself. The transcript's own padding is the room a raised edge and its ring need (S15). */
   .omne-session-dock {
