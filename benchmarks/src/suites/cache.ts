@@ -501,8 +501,8 @@ const GOAL_RULES: readonly Readonly<{ rule: object; chain: string }>[] = [
       call: [
         {
           id: LOOK,
-          tool: 'Shell',
-          arguments: { command: 'execute', intent: 'look', params: { script: 'ls' } },
+          tool: 'Files',
+          arguments: { command: 'list', params: { path: '.' } },
         },
       ],
     },
@@ -864,13 +864,11 @@ const REPLY_REASONING = { seed: 3, bytes: 200 }
 
 export type Scripted = Script & Readonly<{ chains: readonly string[] }>
 
-/** The script of a run of scenarios, where each of its steps answers, and the chain each step that answers no round is for. */
-export function scriptedOf(scenarios: readonly Scenario[]): Scripted {
-  const rounds = scenarios.flatMap(scenario =>
-    scenario.acts.flatMap(act => (act.kind === 'round' ? [act] : [])),
-  )
-  // A refusal comes before every other step: the request it fits is the one the round would answer.
-  const refusals = rounds.flatMap((act, at) =>
+type Ruled = Readonly<{ rule: object; chain: string }>
+
+/** A refusal comes before every other step: the request it fits is the one the round would answer. */
+const refusalsOf = (rounds: readonly Round[]): readonly Ruled[] =>
+  rounds.flatMap((act, at) =>
     act.refused === true
       ? [
           {
@@ -883,8 +881,10 @@ export function scriptedOf(scenarios: readonly Scenario[]): Scripted {
         ]
       : [],
   )
-  // The session that dispatched holds the word of each session too, in the call it made: its round mark tells it apart.
-  const marked = rounds.flatMap(act =>
+
+/** The session that dispatched holds the word of each session too, in the call it made: its round mark tells it apart. */
+const markedOf = (rounds: readonly Round[]): readonly Ruled[] =>
+  rounds.flatMap(act =>
     (act.children ?? []).flatMap(child =>
       child.marker === undefined
         ? []
@@ -900,20 +900,27 @@ export function scriptedOf(scenarios: readonly Scenario[]): Scripted {
           ],
     ),
   )
+
+/** Whether the reply a step of a round gives carries reasoning: the one that dispatches, and the one that ends a round that thinks. */
+const reasons = (round: Round | undefined, step: number | 'end'): boolean =>
+  (round?.children !== undefined && step === 1) || (round?.thinks === true && step === 'end')
+
+/** The script of a run of scenarios, where each of its steps answers, and the chain each step that answers no round is for. */
+export function scriptedOf(scenarios: readonly Scenario[]): Scripted {
+  const rounds = scenarios.flatMap(scenario =>
+    scenario.acts.flatMap(act => (act.kind === 'round' ? [act] : [])),
+  )
   const goals = scenarios.some(scenario => scenario.acts.some(act => act.kind === 'goal'))
-  const first = [...refusals, ...RULES, ...marked, ...(goals ? GOAL_RULES : [])]
+  const first = [...refusalsOf(rounds), ...RULES, ...markedOf(rounds), ...(goals ? GOAL_RULES : [])]
   const { script, places } = scriptOf(
     rounds.map(act => act.shape),
     first.map(each => each.rule),
   )
   const steps = script.steps.map((step, at) => {
     const place = places[at]
-    const round = place == null ? undefined : rounds[place.round - 1]
-    const reasons =
-      place != null &&
-      ((round?.children !== undefined && place.step === 1) ||
-        (round?.thinks === true && place.step === 'end'))
-    return reasons ? { ...step, reasoning: REPLY_REASONING } : step
+    return place != null && reasons(rounds[place.round - 1], place.step)
+      ? { ...step, reasoning: REPLY_REASONING }
+      : step
   })
   return {
     script: { ...script, steps, ...(goals ? { judgings: JUDGINGS } : {}) },
@@ -1191,10 +1198,9 @@ type Acted = Readonly<{
 /** The request lines of the gateway since a session was opened, by the chain each belongs to. */
 function seenSince(walk: Walk, opened: number) {
   const { lab, script } = walk
+  // Only the steps that answer no round name a chain: a step of a round answers for the session of the scenario.
   const chainAt = (line: StepLine): string =>
-    line.step === null || script.places[line.step] != null
-      ? MAIN
-      : (script.chains[line.step] ?? MAIN)
+    line.step === null ? MAIN : (script.chains[line.step] ?? MAIN)
   const lines = (): readonly StepLine[] => lab.steps().slice(opened)
   const by = (chain: string): readonly StepLine[] => lines().filter(line => chainAt(line) === chain)
   return {
@@ -1286,11 +1292,10 @@ async function chainsOf(
   )
   const others = await Promise.all(
     done.dispatched.map(({ child, round: number }, index) => {
-      // The request that dispatched: the one the first step of that round answered.
-      const from = seen.answered(MAIN).findIndex(line => {
-        const place = line.step === null ? null : script.places[line.step]
-        return place?.round === number && place.step === 1
-      })
+      // The request that dispatched: the first of that round, which its first step answered.
+      const from = seen
+        .answered(MAIN)
+        .findIndex(line => line.step !== null && script.places[line.step]?.round === number)
       return chainOf(walk, {
         name: child.chain,
         session: sessions[index],

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import {
   childrenOf,
   everyPage,
+  goalOf,
   loggedIn,
   usagePageOf,
   type UsageRecord,
@@ -345,6 +346,19 @@ describe('the gates of the cache suite', () => {
     const none = run({ compaction: EXTENSION })
     expect(failing(none)).toEqual([`${REACHED}: blocked`])
     expect(gateOf(none, REACHED)?.detail).toBe('0 of its 3 requests')
+  })
+
+  it('count a request the scenario changed nothing before as reached though it lost nothing', () => {
+    const plain = (reaches: string): CacheRun => ({
+      ...run(),
+      scenarios: [{ name: 'plain', chains: [main(EXTENSION)], reaches: [reaches] }],
+    })
+    const stood = (reaches: string) => {
+      const gate = gateOf(plain(reaches), `the scenario plain reached ${reaches}`)
+      return [gate?.state, gate?.detail]
+    }
+    expect(stood('extends')).toEqual(['pass', '2 of its 3 requests'])
+    expect(stood('the first of a chain')).toEqual(['pass', '1 of its 3 requests'])
   })
 
   it('do not count a request as reached when the scenario made a change before it and, by the book of the gateway, it lost nothing', () => {
@@ -697,8 +711,8 @@ describe('the script of the cache suite', () => {
         call: [
           {
             id: 'call_goal_look',
-            tool: 'Shell',
-            arguments: { command: 'execute', intent: 'look', params: { script: 'ls' } },
+            tool: 'Files',
+            arguments: { command: 'list', params: { path: '.' } },
           },
         ],
       },
@@ -745,6 +759,22 @@ describe('the script of the cache suite', () => {
     expect(script).toMatchObject({ judgings: [{ when: {}, criterion: 'holds' }] })
     // A run without a goal carries none of this.
     expect('judgings' in scriptedOf(scenarios).script).toBe(false)
+    // One scenario that sets a goal is enough, among others that set none.
+    const mixed = scriptedOf([...scenarios, ...flipping])
+    expect(mixed.script).toMatchObject({ judgings: [{ when: {}, criterion: 'holds' }] })
+    expect(mixed.chains).toEqual(chains)
+  })
+
+  it('gives the reasoning of a round that thinks to the reply that ends it, not to the steps before', () => {
+    const working: readonly Scenario[] = [
+      { name: 'works', acts: [{ ...plain, thinks: true }], reaches: [], reasons: [] },
+    ]
+    const { script, places } = scriptedOf(working)
+    expect(places.slice(2)).toEqual([
+      { round: 1, step: 'end' },
+      { round: 1, step: 1 },
+    ])
+    expect(script.steps.map(step => 'reasoning' in step)).toEqual([false, false, true, false])
   })
 
   it('answers the rounds of every scenario in turn, after the steps that answer a summary and a dispatched session', () => {
@@ -1266,6 +1296,32 @@ describe('the usage records the command line prints', () => {
     })
     expect(usagePageOf('{"body":{"entries":[],"next":null}}')).toEqual({ records: [], next: null })
     expect(() => usagePageOf('{"body":{}}')).toThrow('no usage records were read')
+    expect(() => usagePageOf('{}')).toThrow('no usage records were read')
+  })
+
+  it('take a count that is not known, or not there, as nothing, and a write that is known as what it says', () => {
+    const one = {
+      ...entry('2026-12-09T01:00:00.000Z', 'main', measured),
+      usage: [
+        { name: 'input', state: 'unknown', lexeme: '7' },
+        { name: 'cache-write', state: 'known', lexeme: '12' },
+      ],
+    }
+    expect(usagePageOf(JSON.stringify({ body: { entries: [one] } })).records).toEqual([
+      { ...record('2026-12-09T01:00:00.000Z'), input: 0, read: 0, written: 12 },
+    ])
+  })
+
+  it('hold no account of the cache unless one was measured and says what was lost', () => {
+    const { lost, ...unsaid } = measured
+    const entries = [
+      entry('2026-12-09T01:00:00.000Z', 'main', undefined),
+      entry('2026-12-09T02:00:00.000Z', 'main', unsaid),
+      entry('2026-12-09T03:00:00.000Z', 'main', { kind: 'unmeasured', lost }),
+    ]
+    expect(
+      usagePageOf(JSON.stringify({ body: { entries } })).records.map(each => each.cache),
+    ).toEqual([null, null, null])
   })
 
   it('are read page after page until a page names no next, an empty page in between included, and put in the order they were sent', async () => {
@@ -1286,10 +1342,34 @@ describe('the usage records the command line prints', () => {
     ])
   })
 
-  it('give up on a listing that never ends', async () => {
-    await expect(everyPage(async () => ({ records: [], next: 'again' }))).rejects.toThrow(
-      'the usage records did not end within 50 pages',
-    )
+  it('are ordered by the moment they were sent, and two of one moment stay as they were read', async () => {
+    const [early, noon, late] = [
+      '2026-12-09T01:00:00.000Z',
+      '2026-12-09T02:00:00.000Z',
+      '2026-12-09T03:00:00.000Z',
+    ]
+    const of = (at: string, purpose: string): UsageRecord => ({ ...record(at), purpose })
+    const records = [
+      of(noon, 'a'),
+      of(late, 'b'),
+      of(noon, 'c'),
+      of(early, 'd'),
+      of(late, 'e'),
+      of(noon, 'f'),
+    ]
+    const read = await everyPage(async () => ({ records, next: null }))
+    expect(read.map(each => each.purpose)).toEqual(['d', 'a', 'c', 'f', 'b', 'e'])
+  })
+
+  it('give up on a listing that never ends, after fifty pages', async () => {
+    let pages = 0
+    await expect(
+      everyPage(async () => {
+        pages += 1
+        return { records: [], next: 'again' }
+      }),
+    ).rejects.toThrow('the usage records did not end within 50 pages')
+    expect(pages).toBe(50)
   })
 })
 
@@ -1384,6 +1464,37 @@ describe('the sessions a printed list holds', () => {
     })
     expect(childrenOf(printed)).toEqual(['undated', 'earlier', 'later'])
     expect(() => childrenOf('{"body":{}}')).toThrow('no sessions were listed')
+    expect(() => childrenOf('{}')).toThrow('no sessions were listed')
+  })
+
+  it('stay as they were listed where two were made at one moment', () => {
+    const [early, late] = ['2026-12-09T01:00:00.000Z', '2026-12-09T02:00:00.000Z']
+    const sessions = [
+      { session: 'a', createdAt: late },
+      { session: 'b', createdAt: early },
+      { session: 'c', createdAt: late },
+      { session: 'd', createdAt: early },
+      { session: 'e', createdAt: late },
+    ]
+    expect(childrenOf(JSON.stringify({ body: { sessions } }))).toEqual(['b', 'd', 'a', 'c', 'e'])
+  })
+})
+
+describe('a goal as the goal protocol answers it', () => {
+  it('is settled only where its state says so, and names the session that examines for it', () => {
+    expect(goalOf({ goal: { state: { status: 'settled' }, examiner: 'ses_x' } })).toEqual({
+      settled: true,
+      examiner: 'ses_x',
+    })
+    expect(goalOf({ goal: { state: { status: 'active' }, examiner: 7 } })).toEqual({
+      settled: false,
+      examiner: undefined,
+    })
+  })
+
+  it('is not settled, and names no session, where there is no goal, no state of one, or no answer', () => {
+    const none = { settled: false, examiner: undefined }
+    expect([goalOf(null), goalOf({ goal: null }), goalOf({ goal: {} })]).toEqual([none, none, none])
   })
 })
 
@@ -1588,14 +1699,14 @@ describe('walking one scenario of the cache suite', () => {
   }
 
   it('gives a dispatched session a chain of its own, which continues the request that dispatched it', async () => {
-    // Round 15 is one request; in round 16 the first step dispatches, the child answers twice between the
+    // Round 15 is two requests; in round 16 the first step dispatches, the child answers twice between the
     // requests of the session that dispatched it.
     const answers = [
-      [line(2, 900)],
+      [line(1, 800), line(2, 900)],
       [line(3, 1000), line(0, 1150), line(4, 1100), line(0, 1250), line(4, 1200)],
     ]
     const accounts: Readonly<Record<string, readonly UsageRecord[]>> = {
-      s1: [900, 1000, 1100, 1200].map(account),
+      s1: [800, 900, 1000, 1100, 1200].map(account),
       c1: [1150, 1250].map(account),
     }
     const stage = staged(answers, session => accounts[session] ?? [], {
@@ -1606,7 +1717,7 @@ describe('walking one scenario of the cache suite', () => {
     expect(run.chains).toEqual([
       {
         name: 'main',
-        requests: [900, 1000, 1100, 1200].map(tokens => ({
+        requests: [800, 900, 1000, 1100, 1200].map(tokens => ({
           sent: sentOf(tokens),
           account: account(tokens),
         })),
@@ -1616,8 +1727,8 @@ describe('walking one scenario of the cache suite', () => {
       {
         name: 'child',
         requests: [1150, 1250].map(tokens => ({ sent: sentOf(tokens), account: account(tokens) })),
-        // The second request of the main chain is the one the first step of round 16 answered.
-        continues: 1,
+        // The third request of the main chain is the one the first step of round 16 answered.
+        continues: 2,
         events: { 0: 'tools-changed' },
       },
     ])
@@ -1886,20 +1997,25 @@ describe('walking one scenario of the cache suite', () => {
   })
 
   it('takes a request line that carries no shape of the wire as a request the upstream refused: its account is unmeasured, and it is no request of the scenario', async () => {
-    const two: Scenario = { ...scenario, acts: [round, { ...round, makes: 'spliced' }] }
+    const two: Scenario = {
+      ...scenario,
+      acts: [round, { ...round, makes: 'spliced' }, { ...round, makes: 'expired' }],
+    }
     const refused = { ...account(0), cache: null }
-    const stage = staged([[line(1, 1000)], [line(3), line(2, 1100)]], () => [
+    const stage = staged([[line(1, 1000)], [line(3), line(2, 1100)], [line(4, 1200)]], () => [
       account(1000),
       refused,
       account(1100),
+      account(1200),
     ])
     const { run } = await runScenario({ ...stage, scenario: two })
     expect(run.chains[0]?.requests).toEqual([
       { sent: sentOf(1000), account: account(1000) },
       { sent: sentOf(1100), account: account(1100) },
+      { sent: sentOf(1200), account: account(1200) },
     ])
-    // What the round makes names the first of its requests that was answered.
-    expect(run.chains[0]?.events).toEqual({ 1: 'spliced' })
+    // What a round makes names the first of its requests that was answered: the refused one is not counted.
+    expect(run.chains[0]?.events).toEqual({ 1: 'spliced', 2: 'expired' })
     expect('mismatch' in (run.chains[0] ?? {})).toBe(false)
     // The accounts are read once: the unmeasured one of the refused request is not waited for.
     expect(stage.log.filter(each => each === 'usage s1')).toEqual(['usage s1'])

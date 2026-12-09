@@ -236,6 +236,65 @@ describe('the page that lays two results of the cache suite side by side', () =>
   it('carries what the readings do not cover', () => {
     expect(cachePage(BASE, CANDIDATE)).toContain('<li>The upstream is a simulation.</li>')
   })
+
+  it('has a row for each scenario either side walked, the ones of the candidate first, then the sum', () => {
+    const rows = [...cachePage(BASE, CANDIDATE).matchAll(/<tr><th scope="row">(.*?)<\/th>/gu)]
+    expect(rows.map(row => row[1])).toEqual(['extension', 'fork', 'expiry', 'both walked'])
+  })
+
+  it('signs a change for the worse, and leaves the side of the candidate empty where only the base walked', () => {
+    const page = cachePage(CANDIDATE, BASE)
+    expect(cells(page, 'fork').slice(0, 3)).toEqual(['100.0%', '0.0%', '-100.0'])
+    expect(cells(page, 'expiry').slice(0, 5)).toEqual(['0.0%', '', '', '0', ''])
+  })
+
+  it('names the first five of the gates that did not pass and counts the rest', () => {
+    const failing = (count: number): Gate[] =>
+      Array.from({ length: count }, (_, at) => ({
+        ...PASS,
+        name: `g${String(at + 1)}`,
+        state: 'fail',
+        detail: 'a & b',
+      }))
+    const five = 'g1 (a &amp; b); g2 (a &amp; b); g3 (a &amp; b); g4 (a &amp; b); g5 (a &amp; b)'
+    expect(cachePage(BASE, result('bbbb222', [], failing(5)))).toContain(
+      `<li>Candidate <code>bbbb222</code>: fail, 0 of 5 gates passed, 5 failed: ${five}</li>`,
+    )
+    expect(cachePage(BASE, result('bbbb222', [], failing(6)))).toContain(
+      `<li>Candidate <code>bbbb222</code>: fail, 0 of 6 gates passed, 6 failed: ${five}, and 1 more</li>`,
+    )
+  })
+
+  it('is one table under a head of two rows, a pair of columns for each quantity, between a title and what is not covered', () => {
+    const none = result('aaaa111', [], [PASS])
+    const lines = cachePage(none, result('bbbb222', [], [PASS])).split('\n')
+    const style = /<style>(body\{.+\})<\/style>/u.exec(lines[1] ?? '')?.[1] ?? ''
+    const pair = '<th>base</th><th>candidate</th>'
+    expect(lines).toEqual([
+      '<!doctype html>',
+      `<html lang="en"><head><meta charset="utf-8"><title>cache (short): aaaa111 against bbbb222</title><style>${style}</style></head><body>`,
+      '<h1>cache (short): aaaa111 against bbbb222</h1>',
+      '<ul><li>Base <code>aaaa111</code>: pass, 1 of 1 gates passed</li><li>Candidate <code>bbbb222</code>: pass, 1 of 1 gates passed</li></ul>',
+      '<p>In each pair the base is on the left and the candidate on the right. Hit efficiency is what was read over what was read and lost; the losses and what was written are tokens; the relative cost is every token priced over an input token that is not cached.</p>',
+      '<table><thead>',
+      '<tr><th rowspan="2">scenario</th><th colspan="3">hit efficiency</th><th colspan="2">lost for a reason given</th><th colspan="2">lost as expired</th><th colspan="2">lost to the upstream</th><th colspan="2">lost for no reason given</th><th colspan="2">written</th><th colspan="3">relative cost</th></tr>',
+      `<tr>${pair}<th>points</th>${pair.repeat(5)}${pair}<th>change</th></tr>`,
+      '</thead><tbody>',
+      '</tbody></table>',
+      '<h2>What these readings do not cover</h2>',
+      '<ul><li>The upstream is a simulation.</li></ul>',
+      '</body></html>',
+      '',
+    ])
+    expect(style.length).toBeGreaterThan(100)
+  })
+
+  it('writes a row as its name and its cells, one after another', () => {
+    const page = cachePage(BASE, CANDIDATE)
+    expect(page).toContain(
+      '<tr><th scope="row">extension</th><td>100.0%</td><td>100.0%</td><td>0.0</td><td>0</td>',
+    )
+  })
 })
 
 describe('the command that writes the page', () => {
@@ -273,7 +332,14 @@ describe('the command that writes the page', () => {
       writeResult(join(scratch, 'other'), { ...CANDIDATE, suite: 'multi-step' })
       const usage =
         '! usage: perf cache-page <base result directory> <candidate result directory> --out <file>'
-      for (const args of [[], [join(scratch, 'base')], [join(scratch, 'base'), 'x', '--out']]) {
+      const [base, page] = [join(scratch, 'base'), join(scratch, 'page.html')]
+      for (const args of [
+        [],
+        [base],
+        [base, 'x', '--out'],
+        [base, base, '--to', page],
+        [base, base, '--out', page, 'more'],
+      ]) {
         const told = io()
         expect([cachePageCommand(args, told), told.lines]).toEqual([2, [usage]])
       }

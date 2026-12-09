@@ -229,6 +229,7 @@ describe('what an account loses to a change once the upstream reads as the simul
     // What the change kept is told by what fell short: a read within it moves nothing lost to the change.
     [100, 200, 150, 250, 200],
     [100, 200, 150, 300, 150],
+    [100, 200, 150, 200, 200],
     // Reads less under the simulation: what fell short tells that the change kept more than both read.
     [100, 200, 150, 0, 200],
   ])(
@@ -258,6 +259,19 @@ describe('the accounts of the product given to the requests they answer', () => 
       NONE,
       { changed: 0, short: 7 },
       undefined,
+      undefined,
+    ])
+  })
+
+  it('go one to a request where two requests report the same read and write, in the order the accounts come', () => {
+    const cold = (id: string): Sent => sent(id, 0, ['one'], { read: 0, write: 300 })
+    const accounts = [
+      { read: 0, write: 300, lost: { changed: 5, short: 0 } },
+      { read: 0, write: 300, lost: { changed: 0, short: 9 } },
+    ]
+    expect(answered([cold('a'), cold('b'), cold('c')], accounts).map(each => each.lost)).toEqual([
+      { changed: 5, short: 0 },
+      { changed: 0, short: 9 },
       undefined,
     ])
   })

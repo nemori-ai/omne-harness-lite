@@ -59,6 +59,8 @@ function recordOf(entry: Entry): UsageRecord {
 
 const PAGE = 100
 const PAGES = 50
+/** Orders two moments as text, and leaves two that are the same in the order they came. */
+const earlier = (one: string, other: string): number => (one < other ? -1 : one > other ? 1 : 0)
 
 export type UsagePage = Readonly<{ records: readonly UsageRecord[]; next: string | null }>
 
@@ -83,8 +85,7 @@ export async function everyPage(
   for (let page = 0; page < PAGES; page += 1) {
     const read_ = await read(after)
     records.push(...read_.records)
-    if (read_.next === null)
-      return records.toSorted((one, other) => (one.at < other.at ? -1 : one.at > other.at ? 1 : 0))
+    if (read_.next === null) return records.toSorted((one, other) => earlier(one.at, other.at))
     after = read_.next
   }
   throw new Error(`the usage records did not end within ${String(PAGES)} pages`)
@@ -97,7 +98,7 @@ export function childrenOf(printed: string): readonly string[] {
   const body = (JSON.parse(printed) as { body?: { sessions?: readonly Listed[] } }).body
   if (body?.sessions === undefined) throw new Error(`no sessions were listed: ${printed}`)
   return body.sessions
-    .toSorted((one, other) => ((one.createdAt ?? '') < (other.createdAt ?? '') ? -1 : 1))
+    .toSorted((one, other) => earlier(one.createdAt ?? '', other.createdAt ?? ''))
     .map(each => each.session)
 }
 

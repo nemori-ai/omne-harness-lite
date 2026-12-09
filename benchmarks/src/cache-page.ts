@@ -58,11 +58,7 @@ function rowsOf(readings: readonly Reading[]): ReadonlyMap<string, Row> {
 const percent = (value: number): string =>
   Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : 'n/a'
 const signed = (value: number): string =>
-  !Number.isFinite(value)
-    ? 'n/a'
-    : value === 0
-      ? '0.0'
-      : `${value > 0 ? '+' : ''}${value.toFixed(1)}`
+  Number.isFinite(value) ? `${value > 0 ? '+' : ''}${value.toFixed(1)}` : 'n/a'
 const whole = (value: number): string => String(Math.round(value))
 
 /** The cells of one scenario: each quantity of the base beside that of the candidate; a side that did not walk it is empty. */
@@ -163,11 +159,8 @@ const USAGE =
 /** Writes the page of two result directories of the cache suite, as `perf compare` keeps them. */
 export function cachePageCommand(args: readonly string[], io: Io): number {
   const [base, candidate, flag, out, ...rest] = args
-  if (base === undefined || candidate === undefined || flag !== '--out' || out === undefined) {
-    io.err(USAGE)
-    return 2
-  }
-  if (rest.length > 0) {
+  const misused = flag !== '--out' || out === undefined || rest.length > 0
+  if (base === undefined || candidate === undefined || misused) {
     io.err(USAGE)
     return 2
   }

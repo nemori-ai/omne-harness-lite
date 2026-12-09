@@ -276,7 +276,9 @@ export function providerUrlOf(
   return `${origin}${path}`
 }
 
-type Fitting = Readonly<{ index: number; answer: Answer }>
+/** What a step of the script says beyond an answer: only a step of `steps` refuses or answers late. */
+type Said = Answer & Readonly<{ refuse?: 'reasoning' | undefined; delayMs?: number | undefined }>
+type Fitting = Readonly<{ index: number; answer: Said }>
 const tables = new WeakMap<Follow, ReadonlyMap<string, Fitting>>()
 
 function tableOf(given: Follow): ReadonlyMap<string, Fitting> {
@@ -344,11 +346,10 @@ export function answeredBy(
     return { step: null, answer: decisionAnswer(judged, decision), delayMs: 0 }
   }
   const found = fitting(given, request.body)
+  if (found?.answer.refuse !== undefined)
+    return { step: found.index, answer: REASONING_REFUSED, delayMs: 0 }
   const said = found?.answer
-  if (said !== undefined && 'refuse' in said && said.refuse !== undefined)
-    return { step: found?.index ?? null, answer: REASONING_REFUSED, delayMs: 0 }
-  const delayMs =
-    said !== undefined && 'delayMs' in said && typeof said.delayMs === 'number' ? said.delayMs : 0
+  const delayMs = said?.delayMs ?? 0
   const model = (JSON.parse(request.body) as { model?: string }).model ?? 'm'
   const counted = given.usage ? { asked: request.body, cached: cached?.(delayMs) } : null
   return { step: found?.index ?? null, answer: chatAnswer(said, model, counted), delayMs }

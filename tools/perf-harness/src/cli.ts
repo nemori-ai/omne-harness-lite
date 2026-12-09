@@ -332,6 +332,38 @@ function unmeasuredOf(base: Result, candidate: Result): Blocked | null {
     : { state: 'blocked', reason: `the candidate could not be measured: ${to}` }
 }
 
+type Counted = Readonly<{ to: Result; exit: number; timeable: boolean }>
+
+/** Compares the counts of one suite on two checkouts, keeps both results and reports; a side that could not be measured leaves nothing to time. */
+async function counted(
+  setting: Setting,
+  roots: Readonly<{ base: string; candidate: string }>,
+  one: Chosen,
+  out: string,
+  io: Io,
+): Promise<Counted> {
+  const from = await measured(setting, roots.base, one)
+  const again = stoppedOf(from) === null ? await measured(setting, roots.base, one) : from
+  const to = await measured(setting, roots.candidate, one)
+  const kept = [from, to].map((result, index) => {
+    const directory = join(out, index === 0 ? 'base' : 'candidate', `${one.suite.id}.${one.tier}`)
+    writeResult(directory, result)
+    return directory
+  })
+  const unmeasured = unmeasuredOf(from, to)
+  const found = unmeasured ?? compareSteady(from, again, to)
+  const self =
+    found.state === 'different'
+      ? steadyOf('candidate', to, await measured(setting, roots.candidate, one))
+      : null
+  const compared = self === null || self.state === 'equal' ? found : self
+  io.out(reportOf(to, compared))
+  io.out(`Results: ${kept.join(' ')}`)
+  const exit =
+    compared.state === 'equal' ? EXIT[outcomeOf(to)] : compared.state === 'different' ? 1 : 2
+  return { to, exit, timeable: unmeasured === null }
+}
+
 async function compareCommits(setting: Setting, parsed: Parsed, io: Io): Promise<number> {
   const [base = '', candidate = '', ...names] = parsed.names
   const chosen = choose(setting, names, parsed.options)
@@ -352,28 +384,9 @@ async function compareCommits(setting: Setting, parsed: Parsed, io: Io): Promise
   const out = text(parsed.options, '--out') ?? join(setting.results, stamp(setting.now()))
   let worst = 0
   for (const one of chosen) {
-    const from = await measured(setting, roots.base, one)
-    const again = stoppedOf(from) === null ? await measured(setting, roots.base, one) : from
-    const to = await measured(setting, roots.candidate, one)
-    const kept = [from, to].map((result, index) => {
-      const directory = join(out, index === 0 ? 'base' : 'candidate', `${one.suite.id}.${one.tier}`)
-      writeResult(directory, result)
-      return directory
-    })
-    const unmeasured = unmeasuredOf(from, to)
-    const found = unmeasured ?? compareSteady(from, again, to)
-    const self =
-      found.state === 'different'
-        ? steadyOf('candidate', to, await measured(setting, roots.candidate, one))
-        : null
-    const compared = self === null || self.state === 'equal' ? found : self
-    io.out(reportOf(to, compared))
-    io.out(`Results: ${kept.join(' ')}`)
-    worst = Math.max(
-      worst,
-      compared.state === 'equal' ? EXIT[outcomeOf(to)] : compared.state === 'different' ? 1 : 2,
-    )
-    if (parsed.options.has('--counts-only') || unmeasured !== null) continue
+    const { to, exit, timeable } = await counted(setting, rootOf, one, out, io)
+    worst = Math.max(worst, exit)
+    if (parsed.options.has('--counts-only') || !timeable) continue
     if (to.fitness.times === 'blocked') {
       io.out(`${one.suite.id}: times are blocked on this machine: ${to.fitness.reasons.join('; ')}`)
       worst = Math.max(worst, 2)
