@@ -1,0 +1,15 @@
+@import '@omne-harness/ui-kit/styles.css';
+
+@layer omne-builtin {
+  /* The mark and the keys sit on transparent windows over the target; the picker is a window of its own. */
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    background: transparent;
+  }
+}

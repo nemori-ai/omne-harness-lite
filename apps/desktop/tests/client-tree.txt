@@ -263,6 +263,8 @@ system
         shell.tokens
           DesktopShell#1  [effective]
       plugin.ports  [keyed-one, build, closed: grants-itself]
+        observe
+          desktop-observe-port#1  [effective]
     plugin-ui
       plugin-ui.wear  [one, closed: grants-itself]
         plugin-ui#1  [effective]

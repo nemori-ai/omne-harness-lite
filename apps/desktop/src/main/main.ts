@@ -3,7 +3,6 @@ import { writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { macosRequestScreenAccess, screenBackendFor } from '@omne-harness/screen'
 import {
   app,
   ipcMain,
@@ -12,7 +11,6 @@ import {
   powerMonitor,
   safeStorage,
   session,
-  shell,
   type BrowserWindow,
   type WebContents,
 } from 'electron'
@@ -42,12 +40,13 @@ import {
   cookieKeyWriterCrashHandler,
   storeCookieKeyFirst,
 } from './cookie-key.ts'
-import { deviceFigureDeps, watchMainWindow } from './desk-window.ts'
+import { deviceFigureDeps, deviceScreenDeps, watchMainWindow } from './desk-window.ts'
 import { captureOf, deviceShotRoute } from './device-shot.ts'
 import { deviceViewRoute } from './device-view.ts'
 import { openLookWindow } from './look-window.ts'
 import { developmentHost } from './dev-host.ts'
 import { deviceFigure } from './device-figure.ts'
+import { observeParts } from './observe-host.ts'
 import { keptFile, openWidgetHost, type WidgetHostWindow } from './widget-window.ts'
 import { deviceScreenRoute } from './device-screen.ts'
 import { createLogger, type Logger } from './log.ts'
@@ -60,19 +59,11 @@ import { installRequest, pageUpdates, type PageUpdates } from './page-update.ts'
 import { pageVersions } from './page-versions.ts'
 import type { UtilityState } from './recovery.ts'
 import { refuseRemoteDebugging } from './remote-debugging.ts'
-import { loadScreenLibrary, SCREEN_SETTINGS_URL } from './screen-host.ts'
-import { screenOverlays } from './screen-overlay.ts'
 import { startServerProcess } from './utility-process.ts'
 import { installVisualIpc } from './visual-ipc.ts'
 import { followVisualTheme, isTrustedSender, pageBackground } from './visual-look.ts'
 import { createVisualMirror } from './visual-mirror.ts'
-import {
-  APP_PARTITION,
-  openAppWindow,
-  registerAppScheme,
-  windowShade,
-  type UtilityWatch,
-} from './window.ts'
+import { APP_PARTITION, openAppWindow, registerAppScheme, type UtilityWatch } from './window.ts'
 import { windowStateFile } from './window-state.ts'
 
 if (OMNE_BUILD_PROFILE === 'release') refuseRemoteDebugging()
@@ -228,6 +219,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     started,
   )
   const figure = deviceFigure(deviceFigureDeps(() => window))
+  const watching = observeParts(app.isPackaged, process.pid)
   let widgets: WidgetHostWindow | undefined
   serveAppProtocol(appSession, {
     upstream: forwarding.fetch,
@@ -236,22 +228,15 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     local: firstRoute([
       updates.route,
       figure.route,
+      watching.route,
+      watching.observe.route,
       request => widgets?.desk.route(request),
       deviceViewRoute({ open: openLookWindow, deadlineMs: settings.mountMs }),
       deviceShotRoute(() => {
         const shown = window
         return shown === undefined || shown.isDestroyed() ? undefined : captureOf(shown.webContents)
       }),
-      deviceScreenRoute({
-        backend: () =>
-          screenBackendFor(process.platform, { load: () => loadScreenLibrary(app.isPackaged) }),
-        window: windowShade(() => window),
-        overlays: screenOverlays(),
-        requestAccess: process.platform === 'darwin' ? () => macosRequestScreenAccess() : null,
-        openSettings:
-          process.platform === 'darwin' ? () => shell.openExternal(SCREEN_SETTINGS_URL) : null,
-        now: Date.now,
-      }),
+      deviceScreenRoute(deviceScreenDeps(() => window)),
     ]),
   })
   void forwarding
@@ -277,6 +262,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     const stopPreview = installPreviewHost(ipcMain, () => window)
     opened.once('closed', stopPreview)
     watchMainWindow(opened, figure)
+    watchMainWindow(opened, { ...figure, pageGone: () => watching.observe.pageGone() })
     opened.on('closed', () => {
       if (window === opened) window = undefined
     })

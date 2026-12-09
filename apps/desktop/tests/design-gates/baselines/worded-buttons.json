@@ -1,6 +1,24 @@
 {
   "gate": "worded-buttons",
   "entries": {
+    "apps/desktop/src/page/observe/observe.tsx | {each.app} （没有标题）/{each.title}": {
+      "choice": 1
+    },
+    "apps/desktop/src/page/observe/observe.tsx | 不看了": {
+      "commit": 1
+    },
+    "apps/desktop/src/page/observe/observe.tsx | 不给它看": {
+      "choice": 1
+    },
+    "apps/desktop/src/page/observe/observe.tsx | 先别看": {
+      "commit": 1
+    },
+    "apps/desktop/src/page/observe/observe.tsx | 接着看": {
+      "commit": 1
+    },
+    "apps/desktop/src/page/observe/observe.tsx | 最前面的窗口 你切到哪个窗口，它就看哪个": {
+      "choice": 1
+    },
     "apps/desktop/src/page/shell/page-ask.tsx | 现在换": {
       "choice": 1
     },
