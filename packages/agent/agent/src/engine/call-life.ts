@@ -12,7 +12,7 @@ import {
   type PendingCall,
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
-import type { ToolInvokeRequest } from '@omne-harness/tool-contract'
+import type { ToolInvokeRequest, ToolRuntime } from '@omne-harness/tool-contract'
 import { askTool } from '../contact.ts'
 import { agentEvidence, toolConsumption } from '../identities.ts'
 import { fixedRequestOf, toolRequestMaterial } from '../tool-calls.ts'
@@ -48,6 +48,15 @@ export const openActions = (view: LoopRecordView): ReadonlySet<ActionId> =>
 
 export const slotIndex = (view: LoopRecordView, owed: OutsideCall): number =>
   view.acts.filter(act => act.call === owed.call).findIndex(act => act.action === owed.action)
+
+type Placing<P> = Pick<ToolRuntime<P, ContentBlock>, 'placing'>
+async function slotOf<P>(
+  tools: Placing<P>,
+  input: Parameters<NonNullable<Placing<P>['placing']>>[0],
+): Promise<string | undefined> {
+  const said: unknown = await tools.placing?.(input)?.catch(() => undefined)
+  return typeof said === 'string' && said !== '' ? said : undefined
+}
 
 const unbound = (effect: EffectIntent): EffectIntent => {
   const { pending } = effect
@@ -196,6 +205,7 @@ export class CallLife<P, B extends ContentBlock> {
       readers: 'until-release',
     })
     if ('failure' in fixed) return fixed
+    const slot = await slotOf(host.deps.tools, { ...host.access, request: { ...request, limits } })
     const pending: PendingCall = {
       kind: 'tool',
       purpose: 'action',
@@ -204,6 +214,7 @@ export class CallLife<P, B extends ContentBlock> {
       consumption: toolConsumption(host.execution, action),
       position: consumer,
       fixed: fixed.ok,
+      ...(slot === undefined ? {} : { slot }),
     }
     this.made.add(action)
     return succeed({ action, pending, authority: host.authority })
@@ -325,7 +336,8 @@ export class CallLife<P, B extends ContentBlock> {
     // A hand-over whose answer is lost, or that Tool cannot answer now, is sent again as it was (Agent SPEC 245, 256).
     const { tools } = this.host.deps
     const lost = { kind: 'association-unknown' } as const
-    const invoked = await tools.invoke({ ...this.host.access, request }).catch(() => lost)
+    const at = pending.slot === undefined ? {} : { slot: pending.slot }
+    const invoked = await tools.invoke({ ...this.host.access, request, ...at }).catch(() => lost)
     if (invoked.kind === 'association-unknown') {
       this.made.delete(effect.action)
       return 'idle'

@@ -1123,6 +1123,7 @@ export type PendingCall = PendingCommon & (Readonly<{
     purpose: 'action';
     call?: never;
     admission?: never;
+    slot?: string;
 }> & (Readonly<{
     association: 'intent';
     reference?: never;

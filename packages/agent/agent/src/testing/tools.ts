@@ -10,6 +10,7 @@ type FrameOf<P> = ReturnType<Observe<P>> extends AsyncIterable<infer F> ? F : ne
 export type ScriptedToolRuntime<P> = Readonly<{
   port: Runtime<P>
   invoke: ScriptOf<Runtime<P>['invoke']>
+  placing: ScriptOf<NonNullable<Runtime<P>['placing']>>
   inspect: ScriptOf<Runtime<P>['inspect']>
   queries: Readonly<{ [K in keyof Runtime<P>['queries']]: ScriptOf<Runtime<P>['queries'][K]> }>
   commands: Readonly<{ [K in keyof Runtime<P>['commands']]: ScriptOf<Runtime<P>['commands'][K]> }>
@@ -45,6 +46,8 @@ function rejecting(): () => Readonly<{ kind: 'rejected'; failure: ToolDefiniteFa
 export function createScriptedToolRuntime<P>(): ScriptedToolRuntime<P> {
   type R = Runtime<P>
   const invoke = scriptedMethod<In<R['invoke']>, Out<R['invoke']>>(rejecting())
+  type Placing = NonNullable<R['placing']>
+  const placing = scriptedMethod<In<Placing>, Out<Placing>>(() => undefined)
   const inspect = scriptedMethod<In<R['inspect']>, Out<R['inspect']>>(failing())
   const lookup = scriptedMethod<In<R['queries']['lookup']>, Out<R['queries']['lookup']>>(failing())
   const contact = scriptedMethod<In<R['queries']['contact']>, Out<R['queries']['contact']>>(
@@ -106,6 +109,7 @@ export function createScriptedToolRuntime<P>(): ScriptedToolRuntime<P> {
   return {
     port: {
       invoke: invoke.call,
+      placing: placing.call,
       inspect: inspect.call,
       queries: {
         lookup: lookup.call,
@@ -131,6 +135,7 @@ export function createScriptedToolRuntime<P>(): ScriptedToolRuntime<P> {
       },
     },
     invoke: invoke.script,
+    placing: placing.script,
     inspect: inspect.script,
     queries: {
       lookup: lookup.script,

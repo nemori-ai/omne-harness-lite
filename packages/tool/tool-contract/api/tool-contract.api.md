@@ -3094,7 +3094,11 @@ export interface ToolRuntime<P, B extends ContentBlock> {
     readonly body: import('./body-reads.ts').ToolInvocationBodyReader<P>;
     invoke(input: Access<P> & Readonly<{
         request: ToolInvokeRequest;
+        slot?: string;
     }>): Promise<ToolInvokeOutcome>;
+    placing?(input: Access<P> & Readonly<{
+        request: ToolInvokeRequest;
+    }>): Promise<string | undefined>;
     inspect(input: ToolInspection<P>): Reply<ToolAvailability>;
     readonly queries: ToolInvocationQueries<P, B>;
     readonly commands: ToolInvocationCommands<P>;
