@@ -4,6 +4,7 @@ import { accountUndelivered, decodeResultVersion } from '@omne-harness/model-con
 import type {
   AbandonBasis,
   AbandonInput,
+  AccountClosure,
   AbandonReceipt,
   CustodyState,
   Revision,
@@ -16,6 +17,9 @@ import { digest, invalid } from './value.ts'
 
 const REFUSALS: readonly string[] = ['denied', 'invalid', 'conflict']
 type AbandonedCustody = Extract<CustodyState, { kind: 'abandoned' }>
+
+const closes = (closure: AccountClosure): boolean =>
+  closure?.kind === 'saved' || (closure?.kind === 'refused' && REFUSALS.includes(closure.refusal))
 
 function basisFailure(basis: AbandonBasis) {
   const valid =
@@ -50,7 +54,7 @@ export function custodyCommands<P>(
         core.write<Revision>({
           input,
           method: 'confirmAccount',
-          fields: { dispatch: input.dispatch, revision: input.revision, receipt: input.receipt },
+          fields: { dispatch: input.dispatch, revision: input.revision, closure: input.closure },
           check: call => authFailure(core.authorize(input, 'handoff', call, input.call)),
           apply: draft => {
             const call = draft.call
@@ -59,6 +63,8 @@ export function custodyCommands<P>(
             if (!dispatch) return { failure: invalid('dispatch', 'not-found') }
             const account = dispatch.record.account
             if (account?.receipt !== 'late') return { failure: invalid('account', 'not-late') }
+            if (!closes(input.closure))
+              return { failure: invalid('closure', 'not-saved-or-refused') }
             if (
               !/^[1-9][0-9]*$/.test(input.revision) ||
               BigInt(input.revision) > BigInt(account.revision)

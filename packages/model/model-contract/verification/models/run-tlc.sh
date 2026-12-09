@@ -24,7 +24,8 @@ if [ $# -gt 0 ]; then names=("$@"); else
          push push-wide push-live \
          bad-ack-without-saved bad-ack-without-adapter bad-release-before-ack \
          bad-foreign-receipt-saved bad-refusal-overwrites-unknown bad-refusal-loses-receiver \
-         bad-repush-saved bad-retry-on-unavailable bad-accept-without-reservation \
+         bad-repush-saved bad-refused-account-forgotten bad-retry-on-unavailable \
+         bad-accept-without-reservation \
          bad-reservation-never-released bad-keep-body bad-accounts-before-saved \
          bad-live-waiting-not-due bad-live-reservation-never-released \
          send send-wide send-retry-new-op-window \

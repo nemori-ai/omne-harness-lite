@@ -7,6 +7,7 @@ import type {
   AbandonBasis,
   AbandonInput,
   AbandonReceipt,
+  AccountClosure,
   AckInput,
   AckReceipt,
   Admission,
@@ -238,6 +239,18 @@ it('AbandonInput carries a refusal or an unreadable result as its basis, never a
   expectTypeOf<
     Extract<CustodyState, { kind: 'acknowledged' }>['cleanup']
   >().toEqualTypeOf<CleanupStage>()
+})
+
+it('AccountClosure is a saved receipt or a definite refusal, never an unknown outcome or an unreadable result', () => {
+  expectTypeOf<AccountClosure>().toEqualTypeOf<
+    | Readonly<{ kind: 'saved'; receipt: DurableEvidence }>
+    | Extract<AbandonBasis, { kind: 'refused' }>
+  >()
+  // @ts-expect-error an unknown outcome closes nothing
+  const unknown: AccountClosure = { kind: 'refused', refusal: 'outcome-unknown' }
+  // @ts-expect-error an unreadable result is no closure of an account
+  const unreadable: AccountClosure = { kind: 'unreadable', reason: 'gone' }
+  void [unknown, unreadable]
 })
 
 it('ToolSuggestion is the shared whole tool call and nothing of its own', () => {

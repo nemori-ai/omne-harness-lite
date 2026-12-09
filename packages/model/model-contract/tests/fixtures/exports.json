@@ -597,6 +597,11 @@
               "pending": false
             },
             {
+              "name": "AccountClosure",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "CustodyState",
               "kind": "type",
               "pending": false

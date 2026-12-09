@@ -119,6 +119,9 @@ export type CleanupStage = 'pending' | 'running' | 'blocked' | 'released'
 export type AbandonBasis =
   | Readonly<{ kind: 'refused'; refusal: 'denied' | 'invalid' | 'conflict' }>
   | Readonly<{ kind: 'unreadable'; reason: string }>
+export type AccountClosure =
+  | Readonly<{ kind: 'saved'; receipt: DurableEvidence }>
+  | Extract<AbandonBasis, { kind: 'refused' }>
 export type CustodyState =
   | Readonly<{ kind: 'producer' }>
   | Readonly<{
