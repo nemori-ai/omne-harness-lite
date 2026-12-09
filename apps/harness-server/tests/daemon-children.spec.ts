@@ -21,12 +21,12 @@ process.stdout.write('not a record\\n')
 process.stderr.write('a word on stderr\\n')
 process.send({ announce: 'routes', routes: [] })
 process.on('message', said => { if (said.control === 'ping') process.send({ control: 'pong', working: ['t/ses_1'] }) })
-say({ kind: 'startup-result', accepting: act !== 'refuses' })
 process.on('SIGTERM', () => {
   if (act === 'stays') return
   say({ kind: 'shutdown-result', overall: 'settled' })
   process.exit(0)
 })
+say({ kind: 'startup-result', accepting: act !== 'refuses' })
 setInterval(() => undefined, 1000)
 `
 const script = join(dir, 'stand-in.mjs')
