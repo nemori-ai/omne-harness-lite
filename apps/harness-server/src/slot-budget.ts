@@ -145,6 +145,17 @@ export class SlotBudget {
   }
 }
 
+export type Budget = Pick<SlotBudget, 'said' | 'fell' | 'turn'>
+
+const NO_BUDGET: Budget = {
+  said: () => undefined,
+  fell: () => undefined,
+  turn: () => new Map(),
+}
+
+export const budgetFor = (rule: BudgetRule | undefined, slots: readonly number[]): Budget =>
+  rule === undefined ? NO_BUDGET : new SlotBudget(rule, slots)
+
 /** In a worker: the limit it keeps. It rises only when the daemon grants more, and it falls before the daemon hears that it fell. */
 export class WorkerLimit {
   readonly #rule: Pick<BudgetRule, 'floor' | 'most'>

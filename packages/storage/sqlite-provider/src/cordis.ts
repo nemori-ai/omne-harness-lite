@@ -116,17 +116,26 @@ export type StorageServiceConfig = Readonly<{
   workerLimit?: number
 }>
 
+function workerLimitFits(workerLimit: unknown, local: unknown): boolean {
+  if (workerLimit === undefined) return true
+  return Number.isSafeInteger(workerLimit) && (workerLimit as number) > 0 && local !== undefined
+}
+
 function serviceConfigIssues(
   given: Partial<Record<keyof StorageServiceConfig, unknown>>,
 ): string[] {
   const { socket, holder, local, workerLimit } = given
-  if (typeof socket !== 'string' || socket === '')
-    return ['socket must name the storage service socket']
-  if (holder !== undefined && (typeof holder !== 'string' || holder === ''))
-    return ['holder must name what this process holds domains as']
-  const whole = Number.isSafeInteger(workerLimit) && (workerLimit as number) > 0
-  if (workerLimit !== undefined && (!whole || local === undefined))
-    return ['workerLimit must be a whole number of Workers, with the storage this process keeps']
+  const named = (value: unknown): boolean => typeof value === 'string' && value !== ''
+  const rules: readonly (readonly [boolean, string])[] = [
+    [named(socket), 'socket must name the storage service socket'],
+    [holder === undefined || named(holder), 'holder must name what this process holds domains as'],
+    [
+      workerLimitFits(workerLimit, local),
+      'workerLimit must be a whole number of Workers, with the storage this process keeps',
+    ],
+  ]
+  const broken = rules.find(([holds]) => !holds)
+  if (broken !== undefined) return [broken[1]]
   if (local === undefined) return []
   const judged = validateConfig(local)
   if (judged.kind === 'invalid')

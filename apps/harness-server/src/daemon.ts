@@ -17,7 +17,7 @@ import { openState } from './state-open.ts'
 import { prepareTreeDirectory } from './startup-directory.ts'
 import { stampState } from './state-stamp.ts'
 import { WORKER_HEARTBEAT } from './local/operator-defaults.ts'
-import { SlotBudget, budgetOf, unfitOf } from './slot-budget.ts'
+import { budgetFor, budgetOf, unfitOf, type Budget, type BudgetRule } from './slot-budget.ts'
 import { SlotsHeard, placementOf } from './slot-standing.ts'
 import { poisonOf, settledWorkers, type ChildName } from './workers.ts'
 
@@ -140,17 +140,14 @@ type Cast = Readonly<{
   front: Front
   children: Children
   heard: SlotsHeard
-  budget: SlotBudget | undefined
+  budget: Budget
 }>
 
-function castOf(options: DaemonOptions, rows: readonly PluginRow[]): Cast | string {
+const machineOf = () => ({ cores: availableParallelism(), memoryBytes: totalmem() })
+
+function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
   const { stderr, stateRoot } = options
-  const machine = { cores: availableParallelism(), memoryBytes: totalmem() }
-  const { workers, distribution } = settledWorkers(options.distribution, machine)
-  const kept = rows.find(row => row.plugin === 'storageRow')?.config
-  const rule = budgetOf(distribution, kept, workers)
-  const unfit = unfitOf(rule, workers)
-  if (unfit !== undefined) return unfit
+  const { workers, distribution } = settledWorkers(options.distribution, machineOf())
   const files = assemblyFiles({ ...options, distribution })
   const storage: ChildName = { role: 'storage' }
   const slots: ChildName[] = Array.from({ length: workers }, (_, at) => ({
@@ -158,13 +155,10 @@ function castOf(options: DaemonOptions, rows: readonly PluginRow[]): Cast | stri
     slot: at + 1,
   }))
   const heard = new SlotsHeard()
-  const budget =
-    rule === undefined
-      ? undefined
-      : new SlotBudget(
-          rule,
-          slots.map(each => each.slot as number),
-        )
+  const budget = budgetFor(
+    rule,
+    slots.map(each => each.slot as number),
+  )
   const liveness = new Liveness(WORKER_HEARTBEAT.unresponsiveMs, () =>
     /* wall-clock: observation-time -- when a worker last answered */ Date.now(),
   )
@@ -200,7 +194,7 @@ function castOf(options: DaemonOptions, rows: readonly PluginRow[]): Cast | stri
       if (from.slot === undefined) return
       front.beat(from.slot, said)
       heard.said(from.slot, said)
-      budget?.said(from.slot, said)
+      budget.said(from.slot, said)
     },
   })
   const names = [storage, ...slots]
@@ -226,8 +220,8 @@ async function serving(options: DaemonOptions, cast: Cast, port: number): Promis
   const { children, storage, slots, names, workers } = cast
   const placement = placementOf(options.distribution)
   const heartbeat = beatWorkers(children, slots, cast.liveness, stderr, () => {
-    const turn = cast.budget?.turn()
-    return slot => ({ slots: cast.heard.all(), placement, budget: turn?.get(slot) })
+    const turn = cast.budget.turn()
+    return slot => ({ slots: cast.heard.all(), placement, budget: turn.get(slot) })
   })
   const door = await listenDoor(cast.front, port)
   const ask: AskChild = async (role, topic, asking, slot) => {
@@ -293,16 +287,27 @@ async function wound(
   return loop === undefined && settled
 }
 
+/** What a daemon starts from; nothing when it may not start, which it has then said. */
+async function readied(
+  options: DaemonOptions,
+): Promise<Readonly<{ ready: Prepared; cast: Cast }> | undefined> {
+  const ready = await prepared(options)
+  if (ready === undefined) return undefined
+  const { workers, distribution } = settledWorkers(options.distribution, machineOf())
+  const kept = pluginRows(ready.tree.rows).find(row => row.plugin === 'storageRow')?.config
+  const rule = budgetOf(distribution, kept, workers)
+  const unfit = unfitOf(rule, workers)
+  if (unfit === undefined) return { ready, cast: castOf(options, rule) }
+  options.stderr(`daemon: ${unfit}`)
+  ready.lock.release()
+  return undefined
+}
+
 /** Starts the storage service and the workers, and answers clients through this process. */
 export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
-  const ready = await prepared(options)
-  if (ready === undefined) return result(2, false)
-  const cast = castOf(options, pluginRows(ready.tree.rows))
-  if (typeof cast === 'string') {
-    options.stderr(`daemon: ${cast}`)
-    ready.lock.release()
-    return result(2, false)
-  }
+  const made = await readied(options)
+  if (made === undefined) return result(2, false)
+  const { ready, cast } = made
   const { children, liveness, front } = cast
   const down = await notUp(cast)
   if (down !== undefined) {
@@ -320,7 +325,7 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     (slot, pid) => {
       liveness.fell(slot)
       cast.heard.gone(slot)
-      cast.budget?.fell(slot)
+      cast.budget.fell(slot)
       front.fell(slot, tracedUnitOf(options.stateRoot, { role: 'worker', slot: slot - 1 }, pid))
       front.reassign()
     },

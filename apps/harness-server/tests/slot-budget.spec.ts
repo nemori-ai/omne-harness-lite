@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   OwnSlots,
   SlotBudget,
+  budgetFor,
   WorkerLimit,
   budgetOf,
   unfitOf,
@@ -508,5 +509,18 @@ describe('a worker that keeps its storage to what the daemon grants', () => {
     now.used = 4
     expect(own.beat(asked(3, 4))).toEqual({ budget: { seq: 3, limit: 4, used: 4, wants: 0 } })
     expect(limits).toEqual([7, 4, 4])
+  })
+})
+
+describe('the budget of a daemon', () => {
+  it('grants nothing and tells the workers nothing where the release states no rule, whatever they answer', () => {
+    const none = budgetFor(undefined, [1, 2])
+    none.said(1, pong(1, 3, 3, 9))
+    none.fell(2)
+    expect(none.turn()).toEqual(new Map())
+  })
+
+  it('is the one that grants where the release states a rule', () => {
+    expect(budgetFor(RULE, [1, 2]).turn().get(2)).toEqual({ seq: 1, grant: 3, floor: 3, most: 10 })
   })
 })

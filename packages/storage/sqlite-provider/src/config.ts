@@ -211,6 +211,18 @@ function optionalProblems(input: Readonly<Record<string, unknown>>): ConfigProbl
   ]
 }
 
+function readerSlotsProblems(
+  input: Record<string, unknown>,
+  bad: ReadonlySet<string>,
+): ConfigProblem[] {
+  const readers = input['reservedReaderSlots']
+  if (typeof readers !== 'number' || bad.has('maxWorkers') || bad.has('reservedWriterSlots'))
+    return []
+  const fits = readers + (input['reservedWriterSlots'] as number) < (input['maxWorkers'] as number)
+  const rule = 'reservedReaderSlots + reservedWriterSlots < maxWorkers'
+  return fits ? [] : [{ field: 'reservedReaderSlots', rule }]
+}
+
 export function validateConfig(input: unknown): ConfigJudgement {
   if (!isRecord(input))
     return { kind: 'invalid', problems: [{ field: 'config', rule: 'must be an object' }] }
@@ -250,17 +262,7 @@ export function validateConfig(input: unknown): ConfigJudgement {
         rule: 'maxReadWorkersPerDomain <= maxWorkers - reservedWriterSlots',
       })
   }
-  const readers = input['reservedReaderSlots']
-  if (
-    typeof readers === 'number' &&
-    !bad.has('maxWorkers') &&
-    !bad.has('reservedWriterSlots') &&
-    readers + (reserved as number) >= (workers as number)
-  )
-    problems.push({
-      field: 'reservedReaderSlots',
-      rule: 'reservedReaderSlots + reservedWriterSlots < maxWorkers',
-    })
+  problems.push(...readerSlotsProblems(input, bad))
   if (problems.length > 0) return { kind: 'invalid', problems }
   return { kind: 'valid', config: input as unknown as SqliteStorageConfig }
 }
