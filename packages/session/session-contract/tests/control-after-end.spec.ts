@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest'
+import {
+  deriveSessionOperation,
+  type ConsumptionId,
+  type ProducerFact,
+  type ProducerRef,
+  type RunId,
+} from '@omne-harness/session-contract'
+import { evidence, operationId, refused, succeeded } from '@omne-harness/session-contract/testing'
+import { open } from './scene.ts'
+
+const MODEL: ProducerRef = { kind: 'model', call: 'model-call-1' }
+
+/** An active Run whose execution registered one model call and waits on it. */
+async function withCall() {
+  const s = await open()
+  const { run, advance } = await s.active()
+  const execution = run.execution.execution
+  const binding = {
+    producer: MODEL,
+    action: 'act',
+    consumer: { owner: 'session', work: 'w', position: 'p', purpose: 'main' as const },
+    request: evidence('request'),
+    initiatingAttempt: advance.attempt,
+  }
+  succeeded(
+    await s.project(
+      {
+        ...s.base,
+        run: run.run,
+        execution,
+        revision: '1',
+        sequence: '1',
+        source: evidence('call'),
+        consequences: [
+          {
+            kind: 'call-registration',
+            consumption: 'c-model-call-1' as ConsumptionId,
+            registration: { kind: 'associated', binding, purpose: 'main' } as never,
+          },
+          { kind: 'waiting', waiting: [{ kind: 'producer', binding, position: 'p' }] },
+        ],
+      },
+      operationId('call'),
+    ),
+    'call',
+  )
+  const end = (outcome: 'failed' | 'cancelled') =>
+    s.project(
+      {
+        ...s.base,
+        run: run.run,
+        execution,
+        revision: '2',
+        sequence: '2',
+        source: evidence('ended'),
+        consequences: [
+          {
+            kind: 'ended',
+            outcome,
+            cause: evidence('cause'),
+            disposition: evidence('disposition'),
+            end: null,
+          },
+        ],
+      },
+      operationId('ended'),
+    )
+  const refusedFact = async (control: string): Promise<ProducerFact> => {
+    const held = (await s.read()).executions?.find(item => item.run === run.run)
+    if (held?.terminal == null) throw new Error('the Run has no terminal')
+    return {
+      kind: 'control-refused',
+      control: operationId(control),
+      execution,
+      source: held.terminal.evidence,
+    }
+  }
+  const receive = async (control: string) => {
+    const fact = await refusedFact(control)
+    const operation = deriveSessionOperation({ kind: 'fact', fact })
+    return s.commit({ kind: 'receive', input: { ...s.base, operation, fact } })
+  }
+  const cancel = () =>
+    s.commit({
+      kind: 'cancelRun',
+      input: {
+        ...s.base,
+        operation: operationId('cancel'),
+        run: run.run as RunId,
+        urgency: 'graceful',
+      },
+    })
+  const stop = (name = 'stop') =>
+    s.commit({
+      kind: 'stopCall',
+      input: { ...s.base, operation: operationId(name), producer: MODEL },
+    })
+  const controls = async () =>
+    (await s.read()).controls.map(({ state, pending }) => ({ state, pending }))
+  return { s, end, receive, cancel, stop, controls }
+}
+
+describe('a control after the execution that would answer it has ended (SE-10)', () => {
+  it.each(['failed', 'cancelled'] as const)(
+    'the end of the execution, read as %s after the cancel took the Run, reconciles the cancel that still awaited its call',
+    async outcome => {
+      const w = await withCall()
+      succeeded(await w.cancel(), 'cancel')
+      expect(await w.controls()).toEqual([{ state: 'propagating', pending: [MODEL] }])
+      succeeded(await w.end(outcome), 'ended')
+      expect(await w.controls()).toEqual([{ state: 'reconciled', pending: [] }])
+    },
+  )
+
+  it('before its end is read the fact changes nothing: a stop of its call may still be recorded', async () => {
+    const w = await withCall()
+    succeeded(await w.cancel(), 'cancel')
+    expect(['invalid', 'unavailable']).toContain(refused(await w.receive('cancel'), 'receive').kind)
+    expect(await w.controls()).toEqual([{ state: 'propagating', pending: [MODEL] }])
+  })
+
+  it('a stop asked of a call of an execution already read out is reconciled by the fact, once', async () => {
+    const w = await withCall()
+    succeeded(await w.cancel(), 'cancel')
+    succeeded(await w.end('failed'), 'ended')
+    const asked = succeeded(await w.stop(), 'stop')
+    if (asked.answer.kind !== 'requested') return expect(asked.answer.kind).toBe('requested')
+    expect((await w.controls()).at(-1)).toEqual({ state: 'propagating', pending: [MODEL] })
+    succeeded(await w.receive('stop'), 'receive')
+    expect((await w.controls()).at(-1)).toEqual({ state: 'reconciled', pending: [] })
+    const revision = (await w.s.read()).revision
+    succeeded(await w.receive('stop'), 'receive again')
+    expect((await w.s.read()).revision).toBe(revision)
+  })
+})

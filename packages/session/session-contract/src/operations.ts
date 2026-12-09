@@ -129,6 +129,8 @@ function factElements(fact: ProducerFact): unknown {
       }
     case 'release':
       return { kind: fact.kind, consumption: fact.consumption, version: fact.result.version }
+    case 'control-refused':
+      return { kind: fact.kind, control: fact.control, execution: fact.execution }
     case 'cascade':
       return {
         kind: fact.kind,
