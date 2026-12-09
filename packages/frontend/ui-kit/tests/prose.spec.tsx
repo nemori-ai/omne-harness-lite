@@ -391,6 +391,38 @@ it('copies a table as both plain text and HTML where the clipboard takes both', 
   vi.restoreAllMocks()
 })
 
+it('leaves the table button unfocused after a menu closed by the pointer, and focused after one closed by a key', async () => {
+  vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({
+    writeText: async () => undefined,
+  } as unknown as Clipboard)
+  const { container } = await renderProse('| 名称 | 值 |\n| --- | --- |\n| 甲 | 1 |')
+  const actions = container.querySelector<HTMLElement>('.omne-table-actions')!
+  const button = () => within(actions).getAllByRole('button')[0]!
+  const open = () => fireEvent.pointerDown(button(), { button: 0, ctrlKey: false })
+  const item = () =>
+    within(document.body).findByRole('menuitem', { name: PROSE_TRANSLATIONS.copyTableAsTsv })
+
+  open()
+  const picked = await item()
+  await act(async () => {
+    fireEvent.pointerDown(picked, { button: 0 })
+    fireEvent.click(picked)
+  })
+  await settle()
+  expect(within(document.body).queryByRole('menu')).toBeNull()
+  expect(document.activeElement).not.toBe(button())
+
+  open()
+  const shown = await item()
+  await act(async () => {
+    fireEvent.keyDown(shown, { key: 'Escape' })
+  })
+  await settle()
+  expect(within(document.body).queryByRole('menu')).toBeNull()
+  expect(document.activeElement).toBe(button())
+  vi.restoreAllMocks()
+})
+
 it('starts a saved CSV with a byte order mark, so a spreadsheet reads its Chinese', async () => {
   let saved: Blob | undefined
   const created = vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => {

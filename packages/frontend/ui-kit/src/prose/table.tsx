@@ -58,6 +58,19 @@ async function writeTable(text: string, html: string): Promise<void> {
 
 const CONFIRMATION_MS = 1500
 
+function useFocusBackForKeys() {
+  const pointed = useRef(false)
+  return {
+    onPointerDownCapture: () => void (pointed.current = true),
+    onKeyDownCapture: () => void (pointed.current = false),
+    onPointerDownOutside: () => void (pointed.current = true),
+    onCloseAutoFocus: (event: Event) => {
+      if (pointed.current) event.preventDefault()
+      pointed.current = false
+    },
+  }
+}
+
 function TableActions({ rows }: { readonly rows: Rows }) {
   const words = useWords()
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle')
@@ -76,6 +89,8 @@ function TableActions({ rows }: { readonly rows: Rows }) {
     clearTimeout(revert.current)
     revert.current = setTimeout(() => setCopied('idle'), CONFIRMATION_MS)
   }
+  const copyMenu = useFocusBackForKeys()
+  const downloadMenu = useFocusBackForKeys()
   const copyLabel =
     copied === 'copied' ? words.copied : copied === 'failed' ? words.copyFailed : words.copyTable
 
@@ -91,7 +106,7 @@ function TableActions({ rows }: { readonly rows: Rows }) {
             )}
           </IconButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" {...copyMenu}>
           <DropdownMenuItem onSelect={() => void copy(serializeTable(rows, ','))}>
             {words.copyTableAsCsv}
           </DropdownMenuItem>
@@ -109,7 +124,7 @@ function TableActions({ rows }: { readonly rows: Rows }) {
             <DownloadIcon aria-hidden="true" />
           </IconButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" {...downloadMenu}>
           <DropdownMenuItem
             onSelect={() => saveFile(serializeTable(rows, ','), 'table.csv', 'text/csv')}
           >

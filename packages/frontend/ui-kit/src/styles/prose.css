@@ -261,7 +261,7 @@
   transition: opacity var(--omne-motion-feedback) var(--omne-motion-ease);
 }
 .omne-prose .omne-table:hover > .omne-table-actions,
-.omne-prose .omne-table:focus-within > .omne-table-actions,
+.omne-prose .omne-table:has(:focus-visible) > .omne-table-actions,
 .omne-prose .omne-table-actions:has([data-state='open']) {
   opacity: 1;
 }
@@ -380,7 +380,7 @@
   transition: opacity var(--omne-motion-feedback) var(--omne-motion-ease);
 }
 .omne-prose .omne-diagram:hover > .omne-diagram-zoom,
-.omne-prose .omne-diagram:focus-within > .omne-diagram-zoom {
+.omne-prose .omne-diagram:has(:focus-visible) > .omne-diagram-zoom {
   opacity: 1;
 }
 @media (hover: none) {
