@@ -147,7 +147,7 @@ function everyMethod(f: ReturnType<typeof fixture>) {
         operation: op('confirmAccount'),
         dispatch,
         revision: '1',
-        receipt: evidence,
+        closure: { kind: 'saved', receipt: evidence },
       }),
     advanceCleanup: c => c.advanceCleanup({ ...execution, operation: op('advanceCleanup') }),
     query: c => c.query({ ...access, call, operation: op('admit') }),

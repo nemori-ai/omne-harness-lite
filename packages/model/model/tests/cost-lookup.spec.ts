@@ -155,7 +155,7 @@ describe('the after-the-fact cost lookup of a dispatch (T5)', () => {
         operation: op(operation),
         dispatch: unbox(decodeDispatchId('mdisp_one')),
         revision,
-        receipt: proof('saved', 'consumer'),
+        closure: { kind: 'saved', receipt: proof('saved', 'consumer') },
       })
     expect(await confirm('ahead', '2')).toMatchObject({
       failure: { kind: 'invalid', field: 'revision', reason: 'not-recorded' },
@@ -163,6 +163,35 @@ describe('the after-the-fact cost lookup of a dispatch (T5)', () => {
     unbox(await confirm('confirm', '1'))
     expect((await s.record()).lateDelivered).toBe('1')
     expect(accountUndelivered(await s.record())).toBe(false)
+  })
+
+  it('closes a late account its consumer refused for good: the call owes that revision no more, and a later revision is owed again', async () => {
+    const s = await ended(withRequest)
+    unbox(
+      await s.late('found', { kind: 'account', event: 'cost-lookup', value: found('0.0000916') }),
+    )
+    const refuse = (operation: string, refusal: string) =>
+      s.commands.confirmAccount({
+        ...s.f.admit,
+        operation: op(operation),
+        dispatch: unbox(decodeDispatchId('mdisp_one')),
+        revision: '1',
+        closure: { kind: 'refused', refusal } as never,
+      })
+    expect(await refuse('vague', 'unavailable')).toMatchObject({
+      failure: { kind: 'invalid', field: 'closure', reason: 'not-saved-or-refused' },
+    })
+    expect(accountUndelivered(await s.record())).toBe(true)
+    unbox(await refuse('refused', 'denied'))
+    expect(accountUndelivered(await s.record())).toBe(false)
+    unbox(
+      await s.late('again', {
+        kind: 'account',
+        event: 'cost-lookup-2',
+        value: found('0.0000917', '2'),
+      }),
+    )
+    expect(accountUndelivered(await s.record())).toBe(true)
   })
 
   it('holds the cleanup of an acknowledged call while a late account waits for its consumer (C15)', async () => {
@@ -194,7 +223,7 @@ describe('the after-the-fact cost lookup of a dispatch (T5)', () => {
         operation: op('confirm'),
         dispatch: unbox(decodeDispatchId('mdisp_one')),
         revision: '1',
-        receipt: proof('saved', 'consumer'),
+        closure: { kind: 'saved', receipt: proof('saved', 'consumer') },
       }),
     )
     expect(await cleanup('released')).toMatchObject({ cleanup: 'released' })
@@ -229,7 +258,7 @@ describe('the after-the-fact cost lookup of a dispatch (T5)', () => {
         operation: op('confirm'),
         dispatch: unbox(decodeDispatchId('mdisp_one')),
         revision: '1',
-        receipt: proof('saved', 'consumer'),
+        closure: { kind: 'saved', receipt: proof('saved', 'consumer') },
       }),
     ).toMatchObject({ failure: { kind: 'invalid', field: 'account', reason: 'not-late' } })
   })
@@ -296,7 +325,7 @@ describe('the late account of an ended call: who may confirm it, and what work i
         operation: op(operation),
         dispatch: unbox(decodeDispatchId('mdisp_one')),
         revision: '12',
-        receipt: proof('saved', 'consumer'),
+        closure: { kind: 'saved', receipt: proof('saved', 'consumer') },
         ...over,
       })
     s.f.denied.add('handoff')
@@ -330,7 +359,7 @@ describe('the late account of an ended call: who may confirm it, and what work i
         operation: op('confirm'),
         dispatch: unbox(decodeDispatchId('mdisp_one')),
         revision: '1',
-        receipt: proof('saved', 'consumer'),
+        closure: { kind: 'saved', receipt: proof('saved', 'consumer') },
       }),
     ).toMatchObject({ failure: { kind: 'invalid', field: 'account', reason: 'not-late' } })
   })
@@ -349,7 +378,7 @@ describe('the late account of an ended call: who may confirm it, and what work i
         operation: op(`confirm-${revision}`),
         dispatch: unbox(decodeDispatchId('mdisp_one')),
         revision,
-        receipt: proof('saved', 'consumer'),
+        closure: { kind: 'saved', receipt: proof('saved', 'consumer') },
       })
     unbox(await confirm('1'))
     expect((await s.record()).lateDelivered).toBe('1')
