@@ -153,6 +153,10 @@ patchedDependencies:
 minimumReleaseAgeExclude:
   - '@omne-harness/repo-toolchain'
   - '@omne-harness/repo-config'
+  # 暂时的：ai-markdown 3.8.0 发布于 2026-12-08T14:21Z，进轨道时还不满一天。2026-12-09T14:22Z 之后删掉这三行（#2186）。
+  - '@ai-markdown/core'
+  - '@ai-markdown/engine'
+  - '@ai-markdown/react'
 
 # 根与成员脚本经 pnpm 内置的 shell 模拟器运行，Windows 上不需要机器级 script-shell。
 shellEmulator: true
