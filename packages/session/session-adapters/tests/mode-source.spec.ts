@@ -92,3 +92,44 @@ it('keeps a failed default source unavailable', async () => {
   })
   expect(await source.read(scene.sessionAccess)).toEqual({ kind: 'unavailable' })
 })
+
+const CLOSED = [
+  { tool: 'Agents', command: 'report', reason: 'this session was not dispatched by another agent' },
+]
+
+it('publishes the commands the session cannot use now, as the port answers them for its residents and its standing', async () => {
+  const { scene, ports } = await fixture()
+  const asked: unknown[] = []
+  const source = createSessionModesSource({
+    ...ports,
+    closed: async input => {
+      asked.push({ residents: input.residents, interaction: input.interaction })
+      return CLOSED
+    },
+  })
+  const result = await source.read(scene.sessionAccess)
+  if (result.kind !== 'ready') throw new Error(result.kind)
+  expect(result.value.closed).toEqual(CLOSED)
+  const work = await scene.port.readWork(scene.sessionAccess)
+  if (!('ok' in work)) throw new Error('no work')
+  expect(asked).toEqual([{ residents: work.ok.residents, interaction: result.value.interaction }])
+})
+
+it('publishes none where no port says which commands are closed', async () => {
+  const { scene, ports } = await fixture()
+  const result = await createSessionModesSource(ports).read(scene.sessionAccess)
+  expect(result.kind === 'ready' && result.value.closed).toEqual([])
+})
+
+it('is unavailable, not empty, where the closed commands cannot be read', async () => {
+  const { scene, ports } = await fixture()
+  const unread = createSessionModesSource({ ...ports, closed: async () => undefined })
+  expect(await unread.read(scene.sessionAccess)).toEqual({ kind: 'unavailable' })
+  const thrown = createSessionModesSource({
+    ...ports,
+    closed: async () => {
+      throw new Error('down')
+    },
+  })
+  expect(await thrown.read(scene.sessionAccess)).toEqual({ kind: 'unavailable' })
+})

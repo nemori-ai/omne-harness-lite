@@ -18,6 +18,7 @@ import {
 import {
   SESSION_WORKSPACE_GUIDANCE,
   SESSION_MODES_PUBLICATION,
+  SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
   SESSION_WORKING_DIRECTORY,
   SESSION_WORKING_DIRECTORY_BEFORE_DRB,
 } from '@omne-harness/session-adapters'
@@ -83,6 +84,11 @@ export function createContextDefinitions(
 const ADOPTED: readonly DeclaredContextBlocks[] = [
   {
     definition: SESSION_MODES_PUBLICATION,
+    bindings: sessionModesBindings,
+    declarations: [],
+  },
+  {
+    definition: SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
     bindings: sessionModesBindings,
     declarations: [],
   },

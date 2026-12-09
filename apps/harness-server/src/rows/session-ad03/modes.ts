@@ -23,7 +23,7 @@ import type { SessionModesPrincipalsService } from '../../entry/session-modes-pr
 
 export const sessionModesInstallationKey = 'sessionModesInstallation'
 type Producer = ReturnType<typeof createSessionModesPlugin>
-type Sources = Pick<SessionModesPluginInput, 'coordinator' | 'defaultModes'> &
+type Sources = Pick<SessionModesPluginInput, 'coordinator' | 'defaultModes' | 'closed'> &
   Readonly<{
     principals: Pick<SessionModesPrincipalsService, 'forTenant'>
     verifier: PrincipalVerifier
@@ -67,6 +67,7 @@ export class SessionModesInstallation extends Service {
         principal,
         coordinator: sources.coordinator,
         defaultModes: sources.defaultModes,
+        ...(sources.closed === undefined ? {} : { closed: sources.closed }),
       })
       const fiber = ctx.plugin(plugin)
       try {

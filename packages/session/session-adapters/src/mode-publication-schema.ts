@@ -32,6 +32,8 @@ const interaction = z
     translation: adoption,
   })
   .readonly()
+const closed = z.strictObject({ tool: text, command: text.nullable(), reason: text }).readonly()
+export type ClosedCommand = z.infer<typeof closed>
 const basis = z
   .strictObject({
     tenant: text,
@@ -59,6 +61,8 @@ export const sessionModesPublicationSchema = z
       .readonly(),
     inquiry,
     interaction,
+    /** The commands of the tools the session keeps that a call would be refused now, each with why. */
+    closed: z.array(closed).readonly(),
     basis,
   })
   .readonly()
@@ -67,8 +71,16 @@ export type SessionModesPublication = z.infer<typeof sessionModesPublicationSche
 export const SESSION_MODES_PUBLICATION: Adoption = Object.freeze({
   owner: '@omne-harness/session-adapters',
   name: 'session.modes-publication',
-  revision: '3',
+  revision: '4',
   digest: `sha256:${createHash('sha256')
     .update(JSON.stringify(z.toJSONSchema(sessionModesPublicationSchema)))
     .digest('hex')}`,
+})
+
+/** The block as sessions created before it listed the closed commands registered it. */
+export const SESSION_MODES_PUBLICATION_BEFORE_CLOSED: Adoption = Object.freeze({
+  owner: SESSION_MODES_PUBLICATION.owner,
+  name: SESSION_MODES_PUBLICATION.name,
+  revision: '3',
+  digest: 'sha256:055b9d5c0c9a94dc65477960f3bd03410396a3d499158b88bf3eaa463f95cdfe',
 })

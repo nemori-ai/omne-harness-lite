@@ -12,6 +12,7 @@ import { projectSessionCollaborationMode } from './collaboration-mode.ts'
 import { projectSessionPermissionMode } from './permission-mode.ts'
 import {
   sessionModesPublicationSchema,
+  type ClosedCommand,
   type SessionModesPublication,
 } from './mode-publication-schema.ts'
 
@@ -33,6 +34,7 @@ export type SessionModesPublicationInput = Readonly<{
   >
   permission: SessionPermissionMode
   defaults: SessionModeDefaults
+  closed?: readonly ClosedCommand[]
 }>
 
 export type SessionModesPublicationResult =
@@ -123,6 +125,7 @@ export function createSessionModesPublication(
       },
       current.collaboration.source,
     ),
+    closed: input.closed ?? [],
     basis: {
       tenant: tenant.value,
       session: work.session,

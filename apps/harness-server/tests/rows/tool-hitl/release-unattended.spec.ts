@@ -46,6 +46,14 @@ function declared(body: string): readonly Declared[] {
   })
 }
 
+/** The commands the session modes block of a model request lists as closed, from the reminder the request carries. */
+function closedIn(body: string | undefined): unknown {
+  const text = JSON.stringify(JSON.parse(body ?? '{}'))
+  const block = /<block key=\\"session\.modes\\"[^>]*>\\n(.*?)\\n<\/block>/u.exec(text)?.[1]
+  if (block === undefined) throw new Error('the request carries no session.modes block')
+  return (JSON.parse(JSON.parse(`"${block}"`) as string) as { closed?: unknown }).closed
+}
+
 const menuOf = (tools: readonly Declared[], name: string) =>
   tools.find(tool => tool.name === name)?.description
 
@@ -141,6 +149,46 @@ describe('the commands a session is given do not follow the conditions they decl
         const unattended = bodies[before]
         expect(declared(unattended ?? '{}').length).toBeGreaterThan(5)
         expect(toolsOf(unattended)).toBe(toolsOf(attended))
+      })
+    },
+  )
+
+  it(
+    'the first reminder of a session tells the model the commands it cannot use there, and why: each session its own',
+    { timeout: 240_000 },
+    async () => {
+      const bodies: string[] = []
+      const script = toolCallsThenText(body => (bodies.push(body), []))
+      await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
+        await tree.startSession('start')
+        const [attended] = await pollUntil(
+          'the first model request',
+          async () => bodies,
+          seen => seen.length > 0,
+        )
+        const before = bodies.length
+        await ended(tree, await startUnattended(tree, 'told'))
+        expect(closedIn(attended)).toEqual([
+          {
+            tool: 'Agents',
+            command: 'report',
+            reason: 'this session was not dispatched by another agent',
+          },
+        ])
+        expect(closedIn(bodies[before])).toEqual([
+          {
+            tool: 'Ask',
+            command: 'ask',
+            reason: 'no person can be asked for an answer in this session now',
+          },
+          { tool: 'Notifications', command: 'send', reason: 'no person attends this session' },
+          {
+            tool: 'Agents',
+            command: 'report',
+            reason: 'this session was not dispatched by another agent',
+          },
+          { tool: 'Goal', command: 'propose', reason: 'no person attends this session' },
+        ])
       })
     },
   )

@@ -5,7 +5,10 @@ export type {
   SessionModesPublicationInput,
   SessionModesPublicationResult,
 } from './mode-publication.ts'
-export { SESSION_MODES_PUBLICATION } from './mode-publication-schema.ts'
+export {
+  SESSION_MODES_PUBLICATION,
+  SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
+} from './mode-publication-schema.ts'
 export { SESSION_WORKSPACE_GUIDANCE, type WorkspaceGuidance } from './workspace-guidance.ts'
 export {
   SESSION_WORKING_DIRECTORY,
@@ -14,6 +17,7 @@ export {
 } from './working-directory-schema.ts'
 export type { DrbRoot, FilesReach, WorkingDirectory } from './working-directory-schema.ts'
 export type {
+  ClosedCommand,
   SessionModesPublication,
   SessionInquiryView,
   SessionInteractionView,

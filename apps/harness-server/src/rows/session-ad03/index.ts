@@ -33,6 +33,7 @@ import { drbDirectoryTargets } from '../drb-session/targets.ts'
 import { adoptedContextDefinitions } from '../../assembly/context-definitions.ts'
 import { defineRow } from '../../row.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
+import { sessionClosedCommands } from './closed-commands.ts'
 
 const positive = z.number().int().positive()
 export const sessionAd03Config = z.strictObject({
@@ -67,6 +68,7 @@ const plugin: Plugin.Object = {
       defaultModes: defaultModesOf(ctx[definitionMappingsKey], name =>
         ctx[definitionMappingsKey].modesFor(name),
       ),
+      closed: sessionClosedCommands(ctx),
       // The modes producer is mounted before the scope is restored; the working directory is
       // declared by the scope's own registration and comes back with it.
       recoverSession: input => bundle.recoverSession(input),

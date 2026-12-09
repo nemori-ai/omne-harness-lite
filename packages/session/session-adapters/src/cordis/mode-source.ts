@@ -7,7 +7,7 @@ import {
 } from '@omne-harness/session-storage-sql/participants'
 import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
 import { createSessionModesPublication, type SessionModeDefaults } from '../mode-publication.ts'
-import type { SessionModesPublication } from '../mode-publication-schema.ts'
+import type { ClosedCommand, SessionModesPublication } from '../mode-publication-schema.ts'
 import type { SessionConditionsInput } from './conditions.ts'
 
 export type SessionModesSourcePorts<P> = Readonly<{
@@ -15,6 +15,14 @@ export type SessionModesSourcePorts<P> = Readonly<{
   storage: Pick<SqlStorage, 'read'>
   domains: TenantDomainLookup
   defaultModes: SessionConditionsInput['defaultModes']
+  /** The commands of the tools the session keeps that its standing closes now; undefined: they cannot be read. Absent: none is listed. */
+  closed?(
+    input: Readonly<{
+      access: SessionAccess<P>
+      residents: WorkSnapshot['residents']
+      interaction: SessionModesPublication['interaction']
+    }>,
+  ): Promise<readonly ClosedCommand[] | undefined>
 }>
 
 export type SessionModesObservation =
@@ -64,14 +72,18 @@ export function createSessionModesSource<P>(ports: SessionModesSourcePorts<P>) {
     if (result.kind !== 'read') return { kind: 'unavailable' }
     const permission = decodeSessionPermissionMode(result.output)
     if (permission === 'malformed' || permission.kind !== 'current') return { kind: 'unavailable' }
-    const publication = createSessionModesPublication({
-      work,
-      permission,
-      defaults: await defaults(work),
-    })
-    return publication.kind === 'ready'
-      ? { ...publication, scopes: work.contextScopes ?? [] }
-      : { kind: 'unavailable' }
+    const material = { work, permission, defaults: await defaults(work) }
+    const standing = createSessionModesPublication(material)
+    if (standing.kind !== 'ready') return { kind: 'unavailable' }
+    const scopes = work.contextScopes ?? []
+    if (ports.closed === undefined) return { ...standing, scopes }
+    const { interaction } = standing.value
+    const closed = await ports
+      .closed({ access, residents: work.residents, interaction })
+      .catch(() => undefined)
+    if (closed === undefined) return { kind: 'unavailable' }
+    const publication = createSessionModesPublication({ ...material, closed })
+    return publication.kind === 'ready' ? { ...publication, scopes } : { kind: 'unavailable' }
   }
   return Object.freeze({ read })
 }
