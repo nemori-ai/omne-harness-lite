@@ -164,7 +164,6 @@ async function ownCall<P>(
 
 type LoopCallView = LoopRecordView['calls'][number]
 type AskedLoopCall = Extract<LoopCallView, { kind: 'asked' }>
-type Asked = Readonly<{ act: LoopAct | undefined; asked: LoopCallView | undefined }>
 
 const judgedNow = <P>(
   read: LoopRecordRead,
@@ -183,15 +182,18 @@ const judgedNow = <P>(
 function askedOf(
   view: LoopRecordView,
   action: ActionQualificationRequest<unknown>['action'],
-): Asked {
+): Readonly<{ act: LoopAct | undefined; asked: AskedLoopCall }> | undefined {
   const act = view.acts.find(item => item.action === action)
-  if (act !== undefined) return { act, asked: view.calls[act.call - 1] }
-  const asked = view.calls.find(
-    call =>
-      call.kind === 'asked' &&
-      (call.target.kind === 'tool' || call.target.kind === 'model') &&
-      [loopAction(call.call), loopDetached(call.call)].includes(action),
-  )
+  const asked =
+    act === undefined
+      ? view.calls.find(
+          call =>
+            call.kind === 'asked' &&
+            (call.target.kind === 'tool' || call.target.kind === 'model') &&
+            [loopAction(call.call), loopDetached(call.call)].includes(action),
+        )
+      : view.calls[act.call - 1]
+  if (asked?.kind !== 'asked' || (act !== undefined && act.verdict !== null)) return undefined
   return { act, asked }
 }
 
@@ -225,10 +227,10 @@ async function qualifyLoop<P>(
   const nested = view.nested.find(item => item.action === input.action)
   if (live && nested !== undefined)
     return qualifyNested(sources, input, fixed, { read: read.ok, view }, nested)
-  const { act, asked } = askedOf(view, input.action)
-  if (!live || asked?.kind !== 'asked' || (act !== undefined && act.verdict !== null))
-    return denied()
-  const call = await judgedCall(sources, input, view, { act, asked }, proposedOf)
+  const found = askedOf(view, input.action)
+  if (!live || found === undefined) return denied()
+  const { act, asked } = found
+  const call = await judgedCall(sources, input, view, found, proposedOf)
   if ('failure' in call) return call
   if (call.ok === null || !same(call.ok.original, fixed.original)) return denied()
   return qualifyCall(sources, input, fixed, { read: read.ok, view, act, asked, call: call.ok })
