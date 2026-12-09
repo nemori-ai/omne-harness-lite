@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -167,10 +167,28 @@ function childrenOnLinux(pid: number): number[] {
   }
 }
 
+/** What `ps` and `pgrep` print for a process; nothing when it is gone or the command is not there. */
+function printed(command: string, args: readonly string[]): string {
+  try {
+    return execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  } catch {
+    return ''
+  }
+}
+
+const childrenByPgrep = (pid: number): number[] =>
+  printed('pgrep', ['-P', String(pid)])
+    .split('\n')
+    .filter(Boolean)
+    .map(Number)
+
+const ON_LINUX = process.platform === 'linux'
+
 /** The sum over the server and its children; null when the server itself gives no reading. */
 function summed(pid: number | undefined, one: (pid: number) => number | null): number | null {
   if (pid === undefined || one(pid) === null) return null
-  return processTree(pid, childrenOnLinux).reduce((sum, each) => sum + (one(each) ?? 0), 0)
+  const children = ON_LINUX ? childrenOnLinux : childrenByPgrep
+  return processTree(pid, children).reduce((sum, each) => sum + (one(each) ?? 0), 0)
 }
 
 function residentBytesOf(pid: number | undefined): number | null {
@@ -194,7 +212,16 @@ function bytesUnder(directory: string): number {
   return total
 }
 
+/** The time `ps -o cputime=` prints, `[days-][hours:]minutes:seconds`, in milliseconds. */
+export function processorTimeMs(text: string): number | null {
+  const found = /^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$/u.exec(text.trim())
+  if (found === null) return null
+  const [days, hours, minutes, seconds] = found.slice(1).map(part => Number(part ?? 0))
+  return Math.round((((days! * 24 + hours!) * 60 + minutes!) * 60 + seconds!) * 1000)
+}
+
 function processorMsOf(pid: number | undefined): number | null {
+  if (!ON_LINUX) return processorTimeMs(printed('ps', ['-o', 'cputime=', '-p', String(pid)]))
   try {
     const stat = readFileSync(`/proc/${String(pid)}/stat`, 'utf8')
     const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
