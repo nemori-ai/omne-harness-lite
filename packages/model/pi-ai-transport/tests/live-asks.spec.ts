@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs'
 import type { LiveAsk, LiveEvent } from '@omne-harness/model-contract'
 import type { LiveFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
-import { SEGMENT_QUIET_MS, transcriptSegments, type LiveTimer } from '../src/live/segments.ts'
+import {
+  CALLER_SILENCE_MS,
+  SEGMENT_QUIET_MS,
+  transcriptSegments,
+  type LiveTimer,
+} from '../src/live/segments.ts'
 import { deltaIdOf, directSession, factsOf, startMessage } from '../src/live/wire.ts'
 
 const ACCOUNTING = { place: 'live.test.invalid', costUnit: 'USD' } as const
@@ -172,23 +177,24 @@ function clock() {
     }
     now = Math.max(now, to)
   }
-  return { timer, advance }
+  return { timer, advance, pending: () => due.size }
 }
 
 /** The segments of a call that asks `asks`, heard as a session hears its messages: each with the identity of its delta. */
-function hearing(asks: readonly LiveAsk[] = ASKS) {
+function hearing(asks: readonly LiveAsk[] = ASKS, callerSilenceMs: number | 'default' = 0) {
   const time = clock()
   const out: LiveFact[] = []
   const segments = transcriptSegments({
     emit: fact => void out.push(fact),
     timer: time.timer,
     asks,
+    ...(callerSilenceMs === 'default' ? {} : { callerSilenceMs }),
   })
   const hear = (message: unknown) => {
     for (const fact of factsOf(message, ACCOUNTING)) segments.take(fact, deltaIdOf(message))
   }
   const events = () => out.flatMap(fact => (fact.kind === 'event' ? [fact.event] : []))
-  return { hear, events, advance: time.advance, end: segments.end }
+  return { hear, events, advance: time.advance, end: segments.end, pending: time.pending }
 }
 
 describe('the answer of the last delta of a segment, given out after that segment (C503)', () => {
@@ -314,6 +320,145 @@ describe('the answer of the last delta of a segment, given out after that segmen
     s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
     s.hear(caller('d1', 1))
     expect(s.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+  })
+
+  it('gives the answers of one decision out in the order of the questions, not the order they came in', () => {
+    const stop = { ...ASKS[0]!, name: 'stop' }
+    const s = hearing([stop, ASKS[0]!])
+    s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    s.hear(
+      decision('d1', TYPE.caller, [
+        ['end_call', 0.95],
+        ['stop', 0.91],
+      ]),
+    )
+    expect(s.events()).toEqual([
+      said('caller', 0, 200, 'Bye.'),
+      answer('stop', 'caller', 0.91, 0, 200),
+      answer('end_call', 'caller', 0.95, 0, 200),
+    ])
+  })
+})
+
+describe('an answer about the caller, given out once the caller has said nothing for a while (C503)', () => {
+  it('waits CALLER_SILENCE_MS from the last delta of the caller by default, and comes after its segment', () => {
+    expect(CALLER_SILENCE_MS).toBe(2000)
+    const s = hearing(ASKS, 'default')
+    s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    s.hear(caller('d1', 0.95))
+    expect(s.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+    s.advance(CALLER_SILENCE_MS - 1)
+    expect(s.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+    s.advance(CALLER_SILENCE_MS)
+    expect(s.events()).toEqual([
+      said('caller', 0, 200, 'Bye.'),
+      answer('end_call', 'caller', 0.95, 0, 200),
+    ])
+  })
+
+  it('counts the silence from the last delta, not from when the segment was given out or the answer came', () => {
+    const unmarked = hearing(ASKS, 2000)
+    unmarked.hear(delta('caller', 'd1', 0, 200, 'Bye'))
+    unmarked.hear(caller('d1', 0.95))
+    unmarked.advance(SEGMENT_QUIET_MS)
+    expect(unmarked.events()).toEqual([said('caller', 0, 200, 'Bye')])
+    unmarked.advance(1999)
+    expect(unmarked.events()).toEqual([said('caller', 0, 200, 'Bye')])
+    unmarked.advance(2000)
+    expect(unmarked.events().at(-1)).toEqual(answer('end_call', 'caller', 0.95, 0, 200))
+    const answeredLate = hearing(ASKS, 2000)
+    answeredLate.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    answeredLate.advance(1200)
+    answeredLate.hear(caller('d1', 0.95))
+    answeredLate.advance(1999)
+    expect(answeredLate.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+    answeredLate.advance(2000)
+    expect(answeredLate.events().at(-1)).toEqual(answer('end_call', 'caller', 0.95, 0, 200))
+  })
+
+  it('comes at once when its answer comes after the silence is over', () => {
+    const s = hearing(ASKS, 2000)
+    s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    s.advance(2500)
+    expect(s.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+    s.hear(caller('d1', 0.95))
+    expect(s.events().at(-1)).toEqual(answer('end_call', 'caller', 0.95, 0, 200))
+  })
+
+  it('starts the silence again at each delta of the caller', () => {
+    const s = hearing(ASKS, 2000)
+    s.hear(delta('caller', 'd1', 0, 200, 'Okay'))
+    s.advance(1000)
+    s.hear(delta('caller', 'd2', 1000, 1200, ' bye'))
+    s.hear(caller('d2', 0.95))
+    s.advance(2999)
+    expect(s.events()).toEqual([said('caller', 0, 1200, 'Okay bye')])
+    s.advance(3000)
+    expect(s.events().at(-1)).toEqual(answer('end_call', 'caller', 0.95, 0, 1200))
+  })
+
+  it('drops it when the caller says anything before the silence is over, and when the call ends', () => {
+    const again = hearing(ASKS, 2000)
+    again.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    again.hear(caller('d1', 0.95))
+    again.advance(1500)
+    again.hear(delta('caller', 'd2', 2000, 2200, ' Oh wait'))
+    again.advance(10_000)
+    expect(again.events()).toEqual([
+      said('caller', 0, 200, 'Bye.'),
+      said('caller', 2000, 2200, 'Oh wait'),
+    ])
+    const ended = hearing(ASKS, 2000)
+    ended.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    ended.hear(caller('d1', 0.95))
+    ended.end()
+    ended.advance(10_000)
+    expect(ended.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+  })
+
+  it('waits the same in a call that asks only about the caller', () => {
+    const s = hearing(
+      ASKS.filter(ask => ask.about === 'caller'),
+      'default',
+    )
+    s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    s.hear(caller('d1', 0.95))
+    expect(s.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+    s.advance(CALLER_SILENCE_MS)
+    expect(s.events().at(-1)).toEqual(answer('end_call', 'caller', 0.95, 0, 200))
+  })
+
+  it('starts no clock in a call that asks nothing about the caller', () => {
+    const s = hearing(
+      ASKS.filter(ask => ask.about === 'model'),
+      'default',
+    )
+    s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    expect(s.pending()).toBe(0)
+  })
+
+  it('leaves no clock running once the call has ended', () => {
+    const s = hearing(ASKS, 2000)
+    s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    expect(s.pending()).toBe(1)
+    s.end()
+    expect(s.pending()).toBe(0)
+  })
+
+  it('makes no answer about the model wait, and the model speaking neither drops one nor starts the silence again', () => {
+    const s = hearing(ASKS, 2000)
+    s.hear(delta('caller', 'c1', 0, 200, 'Bye.'))
+    s.hear(caller('c1', 0.95))
+    s.advance(1000)
+    s.hear(delta('model', 'm1', 300, 500, 'Bye then.'))
+    s.hear(model('m1', 0.97))
+    expect(s.events()).toEqual([
+      said('caller', 0, 200, 'Bye.'),
+      said('model', 300, 500, 'Bye then.'),
+      answer('farewell', 'model', 0.97, 300, 500),
+    ])
+    s.advance(2000)
+    expect(s.events().at(-1)).toEqual(answer('end_call', 'caller', 0.95, 0, 200))
   })
 })
 
