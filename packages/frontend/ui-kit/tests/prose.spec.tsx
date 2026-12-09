@@ -692,6 +692,26 @@ it('keeps what a reader set on a block while its message was written when the fi
   restore()
 })
 
+it('brings a code block back into view when it is folded, and moves nothing when it is opened', async () => {
+  const restore = tallCode()
+  const brought: unknown[] = []
+  const into = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (
+    this: Element,
+    how?: unknown,
+  ) {
+    brought.push([this.tagName, how])
+  })
+  const { container } = await renderProse('```ts\n' + LONG_CODE + '\n```')
+  fireEvent.click(container.querySelector<HTMLElement>('.omne-code-expand')!)
+  await settle()
+  expect(brought).toEqual([])
+  fireEvent.click(within(container).getByRole('button', { name: '收起' }))
+  await settle()
+  expect(brought).toEqual([['FIGURE', { block: 'nearest' }]])
+  into.mockRestore()
+  restore()
+})
+
 it('wraps the lines of a code block on asking and unwraps them again, from a button before the download', async () => {
   const { container } = await renderProse('```ts\nconst a = 1\n```')
   const pre = container.querySelector<HTMLPreElement>('.omne-code pre')!

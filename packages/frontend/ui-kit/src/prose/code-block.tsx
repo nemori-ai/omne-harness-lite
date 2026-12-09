@@ -93,6 +93,14 @@ function tokensDrawn(
   })
 }
 
+function useBackInViewOnFold(node: React.RefObject<HTMLPreElement | null>, whole: boolean): void {
+  const was = useRef(whole)
+  useLayoutEffect(() => {
+    if (was.current && !whole) node.current?.closest('figure')?.scrollIntoView({ block: 'nearest' })
+    was.current = whole
+  }, [node, whole])
+}
+
 const UNMARKED: BlockMarks = { whole: false, wrapped: false }
 
 function useMarks(language: string, code: string, streaming: boolean, drawn: boolean) {
@@ -156,6 +164,7 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
   const folds = capped || whole
   const following = capped && writing && !whole
   useNewestInView(pre, following, shape)
+  useBackInViewOnFold(pre, whole)
 
   if (parsed === null) return <pre {...props}>{children}</pre>
   if (diagram)

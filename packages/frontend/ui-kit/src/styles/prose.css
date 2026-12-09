@@ -130,6 +130,32 @@
   gap: calc(var(--spacing) * 0.5);
   height: var(--omne-control-height);
 }
+.omne-prose .omne-code:has(> .omne-code-body > pre[data-whole='true']) > .omne-code-actions {
+  position: sticky;
+  inset: var(--spacing) auto auto auto;
+  z-index: 1;
+  width: fit-content;
+  margin: calc(var(--spacing) - var(--omne-code-header-height)) calc(var(--spacing) * 2)
+    calc(var(--omne-code-header-height) - var(--spacing) - var(--omne-control-height)) auto;
+  border-radius: var(--omne-radius-control);
+  container-type: scroll-state;
+}
+.omne-prose .omne-code:has(> .omne-code-body > pre[data-whole='true']) > .omne-code-actions::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--omne-surface-overlay);
+  box-shadow: var(--omne-elevation-hairline);
+  content: '';
+  opacity: 0;
+  transition: opacity var(--omne-motion-feedback) var(--omne-motion-ease);
+}
+@container scroll-state(stuck: top) {
+  .omne-prose .omne-code:has(> .omne-code-body > pre[data-whole='true']) > .omne-code-actions::before {
+    opacity: 1;
+  }
+}
 .omne-prose .omne-code-body {
   position: relative;
   padding: calc(var(--spacing) * 0.5) var(--omne-space-block) var(--omne-space-block);
