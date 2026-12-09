@@ -3075,7 +3075,7 @@ export declare function validateResult(value: InitializationGuardResult, plan: I
 ```ts
 import type { SessionEntry, SessionEntryKind } from './entries.ts';
 import type { InputId, RunId } from './identity.ts';
-import type { RunTerminal } from './values.ts';
+import type { Attendance, RunTerminal } from './values.ts';
 export type InputFate = Readonly<{
     kind: 'pending';
     returnedFrom: RunId | null;
@@ -3095,7 +3095,7 @@ export type InputFate = Readonly<{
     reason: string;
 }>;
 export declare const INPUT_FATE_KINDS: readonly SessionEntryKind[];
-export declare function foldInputFate(input: InputId, entries: Iterable<SessionEntry>): InputFate | null;
+export declare function foldInputFate(input: InputId, entries: Iterable<SessionEntry>, attendance: Attendance): InputFate | null;
 ```
 
 ## 声明文件 `input-leases.d.ts`
@@ -3244,7 +3244,7 @@ import type { HistoryEntry } from './faces.ts';
 import type { DurableEvidence, EntryId, InputId, RunId } from './identity.ts';
 import { type InputFate } from './input-fate.ts';
 import type { AdmittedSource } from './input-sources.ts';
-import type { RoutedInput, WorkSnapshot } from './values.ts';
+import type { Attendance, RoutedInput, WorkSnapshot } from './values.ts';
 type Ordinary = Extract<RoutedInput, {
     kind: 'ordinary';
 }>;
@@ -3282,7 +3282,7 @@ export declare function pendingInputOf(stored: Ordinary, accepted: Readonly<{
     source: AdmittedSource;
 }>): PendingInput;
 export declare function pendingPageOf(inputs: readonly PendingInput[], after: EntryId | null, limit: number): PendingPage;
-export declare function inputFateOfRows(input: InputId, rows: Iterable<HistoryEntry>): Readonly<{
+export declare function inputFateOfRows(input: InputId, rows: Iterable<HistoryEntry>, attendance: Attendance): Readonly<{
     fate: InputFate | null;
 }> | 'unreadable';
 export {};
@@ -4635,8 +4635,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:0bc1f124cae40b0c7827953ad27f32978d54593861b36a80651f0afab2ea20c0";
-export declare const SESSION_RELEASE_DIGEST = "sha256:0bc1f124cae40b0c7827953ad27f32978d54593861b36a80651f0afab2ea20c0";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:17057527434978be1004e833cd8b31d2808a2ca0ba36d206244a9fdbf1e44b04";
+export declare const SESSION_RELEASE_DIGEST = "sha256:17057527434978be1004e833cd8b31d2808a2ca0ba36d206244a9fdbf1e44b04";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

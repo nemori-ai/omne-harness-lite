@@ -284,12 +284,12 @@ export async function harness(options: HarnessOptions) {
   const other = (session = 'session-1'): SessionAccess<string> =>
     memoryOtherAccess('b:stranger', session)
 
-  const create = async (session = 'session-1'): Promise<CommitReceipt> => {
+  const create = async (session = 'session-1', value = creation()): Promise<CommitReceipt> => {
     const created = succeeded(
       await faces('intake').management.create({
         ...access(session),
         operation: operationId(`create-${session}`),
-        creation: creation(),
+        creation: value,
       }),
       `create ${session}`,
     )

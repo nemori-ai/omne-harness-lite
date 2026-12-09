@@ -78,7 +78,7 @@ describe('the pending inputs of a session, as the log accepted them', () => {
       payload: { kind: 'string', value: 'x' },
     } as HistoryEntry
     expect(pendingAcceptances([broken])).toBeNull()
-    expect(inputFateOfRows('a' as InputId, [broken])).toBe('unreadable')
+    expect(inputFateOfRows('a' as InputId, [broken], 'attended')).toBe('unreadable')
   })
 
   it('gives the source, the role, the wake and a preview of the message', () => {
@@ -174,10 +174,12 @@ describe('the pending inputs of a session, as the log accepted them', () => {
   })
 
   it('folds the fate of an input from stored rows', () => {
-    expect(inputFateOfRows('a' as InputId, [routedRow('1', 'a')])).toEqual({
+    expect(inputFateOfRows('a' as InputId, [routedRow('1', 'a')], 'attended')).toEqual({
       fate: { kind: 'pending', returnedFrom: null },
     })
-    expect(inputFateOfRows('z' as InputId, [routedRow('1', 'a')])).toEqual({ fate: null })
+    expect(inputFateOfRows('z' as InputId, [routedRow('1', 'a')], 'attended')).toEqual({
+      fate: null,
+    })
   })
 })
 
