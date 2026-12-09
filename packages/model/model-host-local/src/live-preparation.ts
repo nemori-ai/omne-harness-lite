@@ -6,6 +6,7 @@ import {
   type LiveModelRequest,
   type ModelFailure,
   type ModelNeed,
+  type ModelProfile,
 } from '@omne-harness/model-contract'
 import {
   judgeModelRequest,
@@ -61,44 +62,49 @@ function pastLimits(
   return null
 }
 
+type Asked<P> = Parameters<ModelLivePreparation<P>['prepare']>[0]
+type LiveProfile = ModelProfile<'live'>
+
+async function liveProfile<P>(
+  profiles: LivePreparationOptions<P>['profiles'],
+  { principal, tenant, model }: Asked<P>,
+): Promise<Readonly<{ ok: LiveProfile }> | Readonly<{ failure: ModelFailure }>> {
+  const resolved = await profiles.resolve({ principal, tenant, route: model, required: SPOKEN })
+  if (!('ok' in resolved)) return resolved
+  const resolution = resolved.ok
+  if (resolution.kind === 'absent')
+    return invalid(
+      'model',
+      resolution.reason === 'unknown-name' ? 'not-a-live-model' : resolution.reason,
+    )
+  const [reason] = resolution.reasons
+  return reason === undefined ? { ok: resolution.profile } : invalid('model', reason)
+}
+
+/** The first thing asked that the profile does not offer, or null. */
+function unoffered<P>(
+  { voices, media, asks: answers }: LiveProfile['definition'],
+  { voice, handshake, asks = [] }: Asked<P>,
+): { failure: ModelFailure } | null {
+  if (voice !== undefined && !voices.includes(voice)) return invalid('voice', 'not-offered')
+  const via = handshake === undefined ? 'link' : 'direct'
+  if (!media.includes(via)) return invalid('media', `no-evidence-for-${via}`)
+  return asks.length > 0 && answers !== true ? invalid('asks', 'not-answered') : null
+}
+
 /** Forms a live request on the `live` profile its model resolves to: it takes in what the profile takes in. */
 export function createLivePreparation<P>(
   options: LivePreparationOptions<P>,
 ): ModelLivePreparation<P> {
   return {
-    async prepare({
-      principal,
-      tenant,
-      model,
-      instructions,
-      history = [],
-      voice,
-      handshake,
-      asks = [],
-      source,
-    }) {
-      const resolved = await options.profiles.resolve({
-        principal,
-        tenant,
-        route: model,
-        required: SPOKEN,
-      })
-      if (!('ok' in resolved)) return resolved
-      const resolution = resolved.ok
-      if (resolution.kind === 'absent')
-        return invalid(
-          'model',
-          resolution.reason === 'unknown-name' ? 'not-a-live-model' : resolution.reason,
-        )
-      const [reason] = resolution.reasons
-      if (reason !== undefined) return invalid('model', reason)
-      const { profile } = resolution
+    async prepare(asked) {
+      const { principal, tenant, instructions, history = [], voice, handshake, asks = [] } = asked
+      const found = await liveProfile(options.profiles, asked)
+      if ('failure' in found) return found
+      const profile = found.ok
       const { definition } = profile
-      if (voice !== undefined && !definition.voices.includes(voice))
-        return invalid('voice', 'not-offered')
-      const via = handshake === undefined ? 'link' : 'direct'
-      if (!definition.media.includes(via)) return invalid('media', `no-evidence-for-${via}`)
-      if (asks.length > 0 && definition.asks !== true) return invalid('asks', 'not-answered')
+      const refused = unoffered(definition, asked)
+      if (refused !== null) return refused
       const supplier = options.supplierOf({
         principal,
         tenant,
@@ -112,7 +118,7 @@ export function createLivePreparation<P>(
         suppliers: [supplier.ok],
         fallback: false,
         retryPolicy: NO_RESEND_RETRY_POLICY,
-        source,
+        source: asked.source,
         input: definition.input,
         instructions,
         history,

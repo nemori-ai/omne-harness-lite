@@ -261,21 +261,23 @@ function turnsOf(history: readonly unknown[], message: string): readonly Message
   return turns
 }
 
-export async function formNamedLive<P>(
-  ports: Pick<NamedCallPorts<P>, 'lives'>,
-  access: Access<P>,
-  origin: NamedCallOrigin,
-  { model, instructions, history = [], voice, media, asks }: NamedLive,
-): Promise<Outcome<LiveModelRequest, NamedCallRefusal>> {
-  const lives = ports.lives()
-  if (lives === undefined)
-    return refuse('unavailable', 'unreachable', 'the live models cannot be reached now.')
-  const handshake =
-    media === undefined || (typeof media === 'string' && media !== '') ? media : null
+type LiveParts = Pick<
+  Parameters<ModelLivePreparation<unknown>['prepare']>[0],
+  'history' | 'voice' | 'handshake' | 'asks'
+>
+
+const handshakeOf = (media: unknown): string | undefined | null =>
+  media === undefined || (typeof media === 'string' && media !== '') ? media : null
+
+function liveParts(
+  message: string,
+  { history = [], voice, media, asks }: NamedLive,
+): Outcome<LiveParts, NamedCallRefusal> {
+  const handshake = handshakeOf(media)
   if (handshake === null)
     return refuse('refused', 'invalid-content', 'media is not a handshake reference.')
-  const asked = asks === undefined ? undefined : judgeLiveAsks(asks, 'asks')
-  if (asked !== undefined && 'failure' in asked) {
+  const asked = asks === undefined ? succeed(undefined) : judgeLiveAsks(asks, 'asks')
+  if ('failure' in asked) {
     const { field, reason } = asked.failure
     return refuse(
       'refused',
@@ -283,44 +285,56 @@ export async function formNamedLive<P>(
       `asks is not a list of questions: ${field} ${reason}.`,
     )
   }
-  const turns = turnsOf(history, origin.message)
+  const turns = turnsOf(history, message)
   if (typeof turns === 'number')
     return refuse(
       'refused',
       'invalid-content',
       `turn ${turns} of the history is not the words of the developer, the user or the assistant.`,
     )
+  return succeed({
+    ...(history.length === 0 ? {} : { history: turns }),
+    ...(voice === undefined ? {} : { voice }),
+    ...(handshake === undefined ? {} : { handshake }),
+    ...(asked.ok === undefined ? {} : { asks: asked.ok }),
+  })
+}
+
+function cannotTalk(model: string, failure: ModelFailure, handshake: string | undefined) {
+  if (failure.kind !== 'invalid') return undefined
+  if (failure.field === 'asks')
+    return `${model} answers no questions about what is said on a call: no measured evidence stands behind them.`
+  if (failure.field === 'media')
+    return `${model} cannot take its voice ${handshake === undefined ? 'over this link' : 'straight from a device'}: no measured evidence stands behind that way.`
+  return failure.field === 'model'
+    ? `${model} cannot hold a live call for you: ${failure.reason}.`
+    : undefined
+}
+
+export async function formNamedLive<P>(
+  ports: Pick<NamedCallPorts<P>, 'lives'>,
+  access: Access<P>,
+  origin: NamedCallOrigin,
+  named: NamedLive,
+): Promise<Outcome<LiveModelRequest, NamedCallRefusal>> {
+  const lives = ports.lives()
+  if (lives === undefined)
+    return refuse('unavailable', 'unreachable', 'the live models cannot be reached now.')
+  const parts = liveParts(origin.message, named)
+  if ('failure' in parts) return parts
+  const { model, instructions } = named
   const prepared = await lives.prepare({
     ...access,
     model,
     instructions,
-    ...(history.length === 0 ? {} : { history: turns }),
-    ...(voice === undefined ? {} : { voice }),
-    ...(handshake === undefined ? {} : { handshake }),
-    ...(asked === undefined ? {} : { asks: asked.ok }),
+    ...parts.ok,
     source: origin.source,
   })
   if ('ok' in prepared) return succeed(prepared.ok)
-  const { failure } = prepared
-  if (failure.kind === 'invalid' && failure.field === 'asks')
-    return refuse(
-      'refused',
-      'cannot-talk',
-      `${model} answers no questions about what is said on a call: no measured evidence stands behind them.`,
-    )
-  if (failure.kind === 'invalid' && failure.field === 'media')
-    return refuse(
-      'refused',
-      'cannot-talk',
-      `${model} cannot take its voice ${handshake === undefined ? 'over this link' : 'straight from a device'}: no measured evidence stands behind that way.`,
-    )
-  return failure.kind === 'invalid' && failure.field === 'model'
-    ? refuse(
-        'refused',
-        'cannot-talk',
-        `${model} cannot hold a live call for you: ${failure.reason}.`,
-      )
-    : unprepared(failure, model)
+  const said = cannotTalk(model, prepared.failure, parts.ok.handshake)
+  return said === undefined
+    ? unprepared(prepared.failure, model)
+    : refuse('refused', 'cannot-talk', said)
 }
 
 export async function formNamedGeneration<P>(
