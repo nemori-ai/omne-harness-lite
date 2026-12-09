@@ -36,7 +36,12 @@ import {
 } from '@omne-harness/human-intervention-ui/cordis'
 import { accountPreferencesKey, identityUiModule } from '@omne-harness/identity-ui/cordis'
 import '@omne-harness/identity-ui/identity-ui.css'
-import { CALL_GRACE_MS, createLiveUiModule, liveCallFaceKey } from '@omne-harness/live-ui/cordis'
+import {
+  CALL_GRACE_MS,
+  createLiveUiModule,
+  liveCallFaceKey,
+  SPEECH_EVERY_MS,
+} from '@omne-harness/live-ui/cordis'
 import '@omne-harness/live-ui/live-ui.css'
 import { createMcpUiModule, MCP_CATEGORY } from '@omne-harness/mcp-ui/cordis'
 import '@omne-harness/mcp-ui/mcp-ui.css'
@@ -257,7 +262,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         inboxSections,
       }),
       createGoalUiModule({ sessionSide, conversation: conversationTarget }),
-      createLiveUiModule({ graceMs: CALL_GRACE_MS }),
+      createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),
       createNotificationUiModule({
         sessions: sessionPickerKey,
         sessionTitles: sessionTitlesKey,

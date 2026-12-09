@@ -5,7 +5,13 @@ import { partsOn } from '@omne-harness/shell-contract'
 import { providedOn, serveProtocol } from '@omne-harness/shell-contract/testing'
 import { useSyncExternalStore } from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createLiveUiModule, liveCallFaceKey, type LiveCallFace } from '../src/cordis.ts'
+import {
+  createLiveUiModule,
+  liveCallFaceKey,
+  SPEECH_EVERY_MS,
+  type LiveCallFace,
+} from '../src/cordis.ts'
+import type { CallPort } from '../src/model/call-port.ts'
 import type { Source } from '../src/model/sources.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { GRACE, SESSION, TENANT_TEXT, fakeCall, flush } from './fixtures/fake-call.ts'
@@ -421,6 +427,57 @@ describe('the word for where the call stands', () => {
     expect(at.call.log.filter(line => line.startsWith('meter'))).toEqual([
       'meter local',
       'meter remote',
+    ])
+  })
+})
+
+describe('the port the module lends to plugins', () => {
+  it('stands on plugin.ports as call: idle, then the session, when it came up and who speaks, idle again on hanging up; with the protocol gone it still stands and says idle', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const at = await mounted({ metered: true })
+    expect(at.shell.lentPortNames()).toEqual(['call'])
+    const lent = at.shell.lentPort('call')!
+    expect(Object.keys(lent.tells).toSorted()).toEqual(['now', 'read', 'subscribe'])
+    const port = lent.make() as CallPort
+    port.subscribe(() => {})
+    const beat = async () => {
+      await at.call.clock.advance(SPEECH_EVERY_MS)
+      await act(async () => {
+        vi.advanceTimersByTime(SPEECH_EVERY_MS)
+      })
+    }
+    await beat()
+    const seen: unknown[] = [port.read()]
+    await talking(at)
+    const since = at.call.clock.now()
+    at.call.levels.local = 0.0625
+    await beat()
+    seen.push(port.read())
+    fireEvent.click(screen.getByRole('button', { name: '挂断' }))
+    await at.settle()
+    await beat()
+    seen.push(port.read())
+    expect(seen).toEqual([
+      { kind: 'idle' },
+      {
+        kind: 'in-call',
+        session: SESSION,
+        since,
+        spans: [{ side: 'person', from: since + SPEECH_EVERY_MS, to: null }],
+      },
+      { kind: 'idle' },
+    ])
+    expect(port.now()).toBe(at.call.clock.now())
+    await act(async () => {
+      await at.served.dispose()
+      await flush()
+    })
+    const after = at.shell.lentPort('call')!.make() as CallPort
+    await beat()
+    expect([at.shell.lentPortNames(), port.read(), after.read()]).toEqual([
+      ['call'],
+      { kind: 'idle' },
+      { kind: 'idle' },
     ])
   })
 })
