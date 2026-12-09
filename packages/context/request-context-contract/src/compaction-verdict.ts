@@ -4,7 +4,6 @@ export type CompactionSource = 'budget' | 'requested' | 'before-prefix-change'
 export type PrefixChange = Readonly<{
   /** Whether the entry that call left is still within its lifetime; null: it cannot be told. */
   alive: boolean | null
-  /** The input of that call as a percent of its window; null: it cannot be computed. */
   sharePercent: number | null
 }>
 
