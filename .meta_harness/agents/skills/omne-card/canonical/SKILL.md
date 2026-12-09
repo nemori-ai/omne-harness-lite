@@ -165,6 +165,7 @@ description: 在本项目发卡、开工、进轨道、提升与接受时的步�
 - mainline 提升 main 的 PR 开出后，跑一次整仓健康读数：在 PR head 的干净检出上先 `pnpm run acceptance`（严格模式要同一提交的验收账本），再 `pnpm run loop:status --strict --base origin/main --out <目录>`，把 `<目录>/status.md` 的硬线、带位与超预算成员几段贴成提升 PR 的一条评论。它只报告不挡：退出 1 也照贴，写明哪条硬线或哪个传感器没数据，由负责人决定处置。
 - stable 派发另加 `-f checkpoint=<名称>`。
 - 开 stable 的 PR 之前，在 PR head 的干净检出上跑 `pnpm --filter @omne-harness/harness-server run check:calendar-release`。它退出非零就不开：发行带的日历种子有严重或未知的覆盖风险，或有没声明接受的警告。规则见发行应用规格「日历与日程」。
+- 开 stable 的 PR 之前，另跑一次缓存评测的比较：`pnpm run perf compare <上一个 stable 的检查点> <PR head> cache --counts-only`。退出 1 就不开：有一类缓存损失比上一个 stable 多了，或有一道门没过。有意的变差要先在套件里记一条带卡号与原因的接受记录。退出 2 是阻塞：基准还没有缓存模拟时属于这一种，写明原因后照开。改动碰过请求体、缓存标记或发送路径时，再照质量论证（`docs/architecture/assurance.md`「真实模型矩阵」）发起缓存那四类格子，花费上限按几美分给。
 - 提升不自动接受或关闭卡。
 
 ### npm 发行

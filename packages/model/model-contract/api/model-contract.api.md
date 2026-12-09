@@ -10,6 +10,7 @@
 - `AbandonInput` · `result.d.ts`
 - `AbandonReceipt` · `result.d.ts`
 - `Access` · 包 `@omne-harness/legal-identity`
+- `AccountClosure` · `result.d.ts`
 - `AckInput` · `result.d.ts`
 - `AckReceipt` · `result.d.ts`
 - `Admission` · `result.d.ts`
@@ -3074,7 +3075,7 @@ import type { MessageId } from '@omne-harness/message';
 import type { Access, Adoption, ActorRef, Admit, CallAccess, ConsumerRef, DispatchId, FixedModelRequest, FixedRequestHead, ModelCallId, ModelInstanceId, ModelOperationId, Mutation, ReadId, ResultVersion, Revision, Supplier, ToolDeclaration } from './root.ts';
 import type { LiveCommand, LiveCommandOutcome, LiveEvent, LiveNotOpened, MediaFrame } from './live-call.ts';
 import type { ContinuedCall, WirePrefix, WireRecord } from './cache-account.ts';
-import type { AbandonInput, AbandonReceipt, AckInput, AckReceipt, Admission, CallState, ControlState, CustodyState, DurableEvidence, ModelFailure, ModelBlock, ModelFault, Lookup, Reply, Settlement, Termination } from './result.ts';
+import type { AbandonInput, AbandonReceipt, AccountClosure, AckInput, AckReceipt, Admission, CallState, ControlState, CustodyState, DurableEvidence, ModelFailure, ModelBlock, ModelFault, Lookup, Reply, Settlement, Termination } from './result.ts';
 import type { ConnectRetryReason, DispatchRecord, GrowingContentKind, LiveRoute, ModelHandle, ModelRuntime, ReadState, ReadStart, Snapshot } from './call-surface.ts';
 import type { CallAccount } from '@omne-harness/call-account';
 import type { GenerationOutput, MediaMeasurementFact, ReplayOmission } from './profile.ts';
@@ -3535,7 +3536,7 @@ export interface ModelCommands<P> {
         operation: ModelOperationId;
         dispatch: DispatchId;
         revision: string;
-        receipt: DurableEvidence;
+        closure: AccountClosure;
     }>): Reply<Revision>;
     advanceCleanup(input: ExecutionRef & Readonly<{
         operation: ModelOperationId;
@@ -3968,6 +3969,12 @@ export type AbandonBasis = Readonly<{
 }> | Readonly<{
     kind: 'unreadable';
     reason: string;
+}>;
+export type AccountClosure = Readonly<{
+    kind: 'saved';
+    receipt: DurableEvidence;
+}> | Extract<AbandonBasis, {
+    kind: 'refused';
 }>;
 export type CustodyState = Readonly<{
     kind: 'producer';

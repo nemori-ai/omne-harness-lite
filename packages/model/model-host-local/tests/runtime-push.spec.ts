@@ -224,6 +224,8 @@ function scriptedReceiver() {
 type Hooks = {
   handoff?(): 'lost' | 'pass'
   advanceCleanup?(): 'fail' | 'pass'
+  /** Set once the host is another instance than the one that drove the calls: its name. */
+  successor?: string
   dispatches?(): Promise<void> | void
   scanPending?(): 'unavailable' | 'denied' | 'pass' | Promise<void>
   loadRecovery?(): 'unavailable' | 'pass'
@@ -354,10 +356,14 @@ function world(
       hooks.settle?.() === 'unavailable'
         ? { failure: { kind: 'unavailable', dependency: 'storage', diagnostic: 'settle-down' } }
         : raw.settle(input),
-    advanceCleanup: async step =>
-      hooks.advanceCleanup?.() === 'fail'
-        ? { failure: { kind: 'unavailable', dependency: 'cleanup', diagnostic: 'synthetic' } }
-        : raw.advanceCleanup(step),
+    advanceCleanup: async step => {
+      if (hooks.advanceCleanup?.() === 'fail')
+        return { failure: { kind: 'unavailable', dependency: 'cleanup', diagnostic: 'synthetic' } }
+      // As the assembly judges an execution: only the instance this host is bound as may write under it.
+      if (hooks.successor !== undefined && !step.instance.endsWith(hooks.successor))
+        return { failure: { kind: 'denied', action: 'execution-channel' } }
+      return raw.advanceCleanup(step)
+    },
     dispatches: async input => {
       await hooks.dispatches?.()
       return raw.dispatches(input)
@@ -411,8 +417,12 @@ function world(
         principal: PRINCIPAL,
         tenant: target.tenant,
         call: target.call,
-        instance: unbox(decodeModelInstanceId(`minst_${target.call.slice('mcall_'.length)}`)),
-        operation: op(`claim-${target.call.slice('mcall_'.length)}`),
+        instance: unbox(
+          decodeModelInstanceId(
+            `minst_${target.call.slice('mcall_'.length)}${hooks.successor ?? ''}`,
+          ),
+        ),
+        operation: op(`claim-${target.call.slice('mcall_'.length)}${hooks.successor ?? ''}`),
         continuity: { owner: 'host', record: target.call, revision: '1', digest: '1'.repeat(64) },
       } satisfies ModelDriveInput<unknown>,
     })
@@ -970,6 +980,29 @@ it('keeps a result without a receiver waiting and pushes it when the consumer ow
   expect(scripted.pushes).toHaveLength(1)
 })
 
+it('finishes the cleanup of a settled call another instance left: it takes the call over first and cleans up under its own execution', async () => {
+  const w = world()
+  await w.services()
+  w.hooks.advanceCleanup = () => 'fail'
+  const first = w.load()
+  await first
+  const scripted = scriptedReceiver()
+  await w.register(scripted.receiver)
+  await w.admit('one')
+  await until(
+    () => w.messages.some(text => text.includes('cleanup stays pending')),
+    'the failed cleanup',
+  )
+  await first.dispose()
+
+  w.hooks.advanceCleanup = () => 'pass'
+  w.hooks.successor = 'b'
+  await w.load()
+  await until(() => w.record('one')?.cleanup === 'released', 'the cleanup under the successor')
+  expect(await w.custody('one')).toMatchObject({ kind: 'acknowledged', cleanup: 'released' })
+  expect(scripted.pushes.filter(push => push.kind === 'result')).toHaveLength(1)
+})
+
 it('pushes each late account to the same consumer after the body is released, one delivery per revision', async () => {
   const w = world()
   await w.services()
@@ -1434,6 +1467,36 @@ it('delivers after a restart a late account recorded after the cleanup and not y
   await until(
     async () => (await w.dispatches('one'))[0]?.lateDelivered === '3',
     'the latest revision delivered again and confirmed',
+  )
+  const again = scripted.pushes.slice(before).filter(push => push.kind === 'account')
+  expect(again.map(push => push.kind === 'account' && push.key.revision)).toEqual(['3'])
+})
+
+it('closes a late account its consumer refuses for good: confirmed as refused, and after a restart only a later revision is pushed', async () => {
+  const w = world({ recovery: SCAN_TENANT })
+  await w.services()
+  const first = w.load()
+  await first
+  const scripted = scriptedReceiver()
+  await w.register(scripted.receiver)
+  await w.admit('one')
+  await until(() => w.record('one')?.cleanup === 'released', 'the released body')
+  scripted.state.next.push('denied')
+  expect(await w.late('one', '2')).toMatchObject({ ok: { recovered: false } })
+  await until(
+    async () => (await w.dispatches('one'))[0]?.lateDelivered === '2',
+    'the refused revision closed in the records of the call',
+  )
+  expect(w.record('one')?.accounts.map(held => held.standing.status)).toEqual(['failed'])
+  await first.dispose()
+
+  w.restart()
+  const before = scripted.pushes.length
+  await w.load()
+  expect(await w.late('one', '3')).toMatchObject({ ok: { recovered: false } })
+  await until(
+    async () => (await w.dispatches('one'))[0]?.lateDelivered === '3',
+    'the next revision delivered and confirmed',
   )
   const again = scripted.pushes.slice(before).filter(push => push.kind === 'account')
   expect(again.map(push => push.kind === 'account' && push.key.revision)).toEqual(['3'])
