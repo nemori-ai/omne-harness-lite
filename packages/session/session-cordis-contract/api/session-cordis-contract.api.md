@@ -502,6 +502,7 @@
 - `runCancelledBy` · 包 `@omne-harness/session-contract`
 - `runIdOf` · 包 `@omne-harness/session-contract`
 - `runLoopSelection` · 包 `@omne-harness/session-contract`
+- `runStartBar` · 包 `@omne-harness/session-contract`
 - `runStartInputs` · 包 `@omne-harness/session-contract`
 - `screenInput` · 包 `@omne-harness/session-contract`
 - `selectedResource` · 包 `@omne-harness/session-contract`

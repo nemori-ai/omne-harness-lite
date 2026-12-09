@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   CALL_HANDLER,
+  BINDING_RELEASE_MIGRATION,
   CHUNK_MIGRATION,
   DIAGNOSTICS_HANDLER,
   DISPATCH_FACT,
@@ -51,6 +52,7 @@ describe('the materials of the Model records', () => {
       [FACT_MIGRATION.owner, FACT_MIGRATION.id, [{ owner: MIGRATION.owner, id: MIGRATION.id }]],
       [FACT_EFFORT_MIGRATION.owner, FACT_EFFORT_MIGRATION.id, [{ ...FACT_MIGRATION }]],
       [CHUNK_MIGRATION.owner, CHUNK_MIGRATION.id, [{ ...FACT_EFFORT_MIGRATION }]],
+      [BINDING_RELEASE_MIGRATION.owner, BINDING_RELEASE_MIGRATION.id, [{ ...CHUNK_MIGRATION }]],
     ])
   })
 
@@ -88,7 +90,7 @@ describe('the materials of the Model records', () => {
       ...materials.migrations.map(item => [item.moduleUrl, item.checksum] as const),
       ...materials.readHandlers.map(item => [item.moduleUrl, item.codeDigest] as const),
     ]
-    expect(new Set(modules.map(([url]) => url)).size).toBe(10)
+    expect(new Set(modules.map(([url]) => url)).size).toBe(11)
     for (const [url, digest] of modules) {
       expect(url.startsWith('file:')).toBe(true)
       expect(sha256(url)).toBe(digest)

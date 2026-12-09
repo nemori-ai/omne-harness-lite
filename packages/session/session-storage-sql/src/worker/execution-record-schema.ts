@@ -220,3 +220,8 @@ export const UNSETTLED_MIGRATION = Object.freeze({
   owner: 'execution-record',
   id: '010-unsettled',
 })
+
+export const CHOICE_MIGRATION = Object.freeze({
+  owner: 'execution-record',
+  id: '011-request-choices-with-a-medium',
+})

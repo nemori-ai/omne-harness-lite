@@ -10,6 +10,7 @@ import readCompactionContext from '../../src/worker/read-compaction-context.ts'
 import readCurrentScope from '../../src/worker/read-current-scope.ts'
 import checkCompactionInput from '../../src/worker/check-compaction-input.ts'
 import permissionMigration from '../../src/worker/permission-current-migration.ts'
+import pendingInputsMigration from '../../src/worker/pending-inputs-migration.ts'
 import authorizationContextMigration from '../../src/worker/authorization-context-migration.ts'
 import readPermissionCurrent from '../../src/worker/read-permission-current.ts'
 import ordinaryBasis from '../../src/worker/ordinary-basis.ts'
@@ -49,6 +50,7 @@ import factBlobMigration from '../../src/worker/fact-blob-migration.ts'
 import itemMigration from '../../src/worker/item-migration.ts'
 import blockMigration from '../../src/worker/block-migration.ts'
 import adoptionMigration from '../../src/worker/adoption-migration.ts'
+import choiceMigration from '../../src/worker/request-choice-migration.ts'
 import unsettledMigration from '../../src/worker/unsettled-migration.ts'
 import readSessionAdoption from '../../src/worker/read-session-adoption.ts'
 import readRequestChoices from '../../src/worker/read-request-choices.ts'
@@ -159,6 +161,7 @@ const MIGRATIONS: readonly MigrationModule[] = [
   attemptGrantMigration,
   permissionMigration,
   authorizationContextMigration,
+  pendingInputsMigration,
   scopeIndexMigration,
   sessionListMigration,
   sessionArchiveMigration,
@@ -172,6 +175,7 @@ const MIGRATIONS: readonly MigrationModule[] = [
   blockMigration,
   adoptionMigration,
   unsettledMigration,
+  choiceMigration,
   compactionIndexMigration,
   callLeftMigration,
   callLeftPositionMigration,

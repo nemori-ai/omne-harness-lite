@@ -23,6 +23,7 @@
 | 模型                                          | 源码（`packages/model/model/src/commands/`）                                                         |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `AdmitCommit`、`AdmitConflict`、`AdmitReplay` | `commands.ts` 的 `admit`：记录已存在答 conflict；同身份同输入答 recovered                            |
+| `AdmitRecognised`、`ReleaseBindings`、`RetrySame` | 绑定已释放时 `admitted.ts` 的 `admittedAgain` 凭调用行认回；`model-storage-sql` 的 `commit.ts` 与内存实现在调用没有待办的那次提交里删掉它名下别的绑定；`RetrySame` 是消费者丢了自己的记录后原样再受理 |
 | `AdmitUnknown`、`Resolve`                     | 存储提交答 `unknown`；未决写的绑定状态 `unknown`；`Resolve` 是排除旧写者后的权威读                   |
 | `Recall`                                      | `commands.ts` 的 `recall`：先查同身份的未决写，答 `commit-unknown`；再查记录                         |
 | `Fits`、`AdmitFull`                           | `admit` 的份额检查：存储报告的持有个数小于 `limits.unacknowledgedResults` 才受理，否则答 unavailable |
@@ -51,6 +52,7 @@
 | 文件                                                 | 守的性质   | 驱动与判读                                                                                                                                                                                                            | 负控（源码变异）                                                                      |
 | ---------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `model/tests/admission-guards.spec.ts`               | P1、P5、P6 | 枚举未知受理的全部合法效果与揭示：揭示前 recall 与重入都答 commit-unknown；揭示后两者一致；换 operation 答 conflict 且记录不变；份额为 2 时第三个调用被拒且不落任何记录，重入已受理的调用不重复占名额；另一租户读不到 | N1 recall 不看未决写：三个枚举用例变红。N2 份额不检查：份额用例变红                   |
+| `model/tests/binding-lifetime.spec.ts` | P1 | 把一个调用推到没有待办：只有最后一次提交的绑定还在；原受理再来答 recovered，换输入或换 operation 答 conflict；途中每个操作原样再发，调用的事实不变 | 不凭调用行认回：原受理被答成 conflict，用例变红（先红的输出在卡评论） |
 | `model-host-local/tests/runtime-push-bounds.spec.ts` | P3         | 真实插件与脚本接收方：接收方一直答 unavailable 或 backpressured 时一次唤醒只推一次；一直答 outcome-unknown 时一次唤醒推 `1 + maxRedeliveries` 次                                                                      | N3 unavailable 与 backpressured 时继续重推：两个用例变红                              |
 | `model-host-local/tests/runtime-push.spec.ts`        | P2、P4     | 场景用例：saved 四事实缺一不确认、外来回执按 unknown 重投且最终归还份额、unknown 重投、证据不可用时保留份额、晚账超界被拒                                                                                                                | N5 去掉晚账名额检查：两个晚账用例变红。N4 去掉 `clean` 的确认判断：没有用例变红，见下 |
 | `model-host-local/tests/runtime-push.spec.ts`「closes a late account its consumer refuses for good」；`model/tests/cost-lookup.spec.ts`「closes a late account its consumer refused for good」 | `RefusedAccountIsFinal`（`bad-refused-account-forgotten` 的对面） | 接收方确定拒绝的晚账照拒收确认，记录里这一修订了结；重启之后只推之后的修订 | 推账目处只认 saved：宿主的用例变红（试过） |
@@ -105,12 +107,13 @@ N4 是不可观察的变异。`clean` 只在确认之后被调用，而且 Comma
 
 | 模型         | 配置                                            | 预期                                                                                                                                                                        |
 | ------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Admission    | `admission`                                     | 无反例：五条不变量与 `RecordImmutable`                                                                                                                                      |
+| Admission    | `admission`                                     | 无反例：六条不变量与 `RecordImmutable`                                                                                                                                      |
 | Admission    | `bad-recall-ignores-unknown-once`               | `OneAcceptedPerWork` 违反：未决写期间 recall 答 not-accepted，调用方换 c2 受理，随后 c1 落地，两条记录                                                                      |
 | Admission    | `bad-recall-ignores-unknown-authority`          | `NotAcceptedIsAuthoritative` 违反                                                                                                                                           |
 | Admission    | `bad-admit-upserts`                             | 动作性质 `RecordImmutable` 违反                                                                                                                                             |
 | Admission    | `bad-share-ignored`                             | `ShareHonest` 违反：份额已满仍受理                                                                                                                                          |
 | Admission    | `bad-tenant-leak`                               | `TenantIsolation` 违反                                                                                                                                                      |
+| Admission    | `bad-released-admission-forgotten`              | `OriginalRecognised` 违反：绑定释放之后原受理再来，被答成冲突 |
 | ResultPush   | `push`、`push-wide`                             | 无反例：十一条不变量与三条动作性质；`push-wide` 放大范围                                                                                                                    |
 | ResultPush   | `push-live`                                     | 无反例：`EventuallyReleased`、`AccountsEventuallySaved`、`AccountsEventuallyAccepted`，崩溃至多一次 |
 | ResultPush   | `push-live-abandon`                             | 无反例：`EventuallyReleased`，接收方可以确定拒绝，崩溃至多一次 |
