@@ -278,6 +278,27 @@ describe(
       }
     })
 
+    it('with no active schedule the dispatcher of the application holds no timer; a schedule brings its rounds back, and pausing the only one sends it to rest again', async () => {
+      const w = await dispatchWorld({ gapMs: 2 * HOUR, watching: true })
+      try {
+        const timers = async (wanted: (count: number) => boolean) => {
+          for (let tries = 0; tries < 300 && !wanted(w.time.pending()); tries += 1)
+            await new Promise(resolve => setTimeout(resolve, 10))
+          return w.time.pending()
+        }
+        await w.app.round?.()
+        expect(await timers(count => count === 0)).toBe(0)
+        const id = await w.create(hourly({ kind: 'none' }), 'rests')
+        expect(await timers(count => count > 0)).toBeGreaterThan(0)
+        await control(w, id, 'pause', 1)
+        expect(await timers(count => count === 0)).toBe(0)
+        await control(w, id, 'resume', 2)
+        expect(await timers(count => count > 0)).toBeGreaterThan(0)
+      } finally {
+        await w.close()
+      }
+    })
+
     it('resumed before any slot passed: the next time is shown again without waiting for that slot', async () => {
       const w = await dispatchWorld({ gapMs: 2 * HOUR })
       try {
