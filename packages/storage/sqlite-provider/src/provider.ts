@@ -32,8 +32,20 @@ export type OwnerDomains = Readonly<{
   fileOf(domain: string): Readonly<{ dev: number; ino: number }> | undefined
 }>
 
+/** The Worker slots of one provider: what it may use, changed while it runs, and what it uses. */
+export type WorkerSlots = Readonly<{
+  state(): Readonly<{ limit: number; used: number; waiting: number }>
+  limit(most: number): void
+}>
+
 export type CreateSqliteStorageResult =
-  | Readonly<{ kind: 'created'; storage: SqlStorage; control: StorageControl; owned: OwnerDomains }>
+  | Readonly<{
+      kind: 'created'
+      storage: SqlStorage
+      control: StorageControl
+      owned: OwnerDomains
+      workers: WorkerSlots
+    }>
   | Readonly<{
       kind: 'rejected'
       reason: 'config_invalid' | 'material_invalid' | 'declared_combination_invalid'
@@ -119,6 +131,10 @@ export async function createSqliteStorage(
     kind: 'created',
     storage,
     owned,
+    workers: {
+      state: () => core.domains.workerState(),
+      limit: most => core.domains.limitWorkers(most),
+    },
     control: createControl({
       config: core.config,
       lifecycle: core.lifecycle,

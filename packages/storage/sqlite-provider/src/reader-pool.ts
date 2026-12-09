@@ -410,6 +410,7 @@ export class ReaderPool {
     }
     if (d.readers.length >= this.config.maxReadWorkersPerDomain) return null
     if (!this.hasSlot()) {
+      this.domains.readerFoundNoSlot()
       this.freeSlot(entry.domain)
       return null
     }
@@ -417,10 +418,10 @@ export class ReaderPool {
   }
 
   private hasSlot(): boolean {
-    const { maxWorkers, reservedWriterSlots } = this.config
+    const limit = this.domains.workerLimit()
     return (
-      this.readerCount < maxWorkers - reservedWriterSlots &&
-      this.domains.writerSlots() + this.readerCount < maxWorkers
+      this.readerCount < limit - this.config.reservedWriterSlots &&
+      this.domains.writerSlots() + this.readerCount < limit
     )
   }
 

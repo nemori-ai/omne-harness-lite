@@ -3,7 +3,12 @@ export { createSqliteStorage } from './provider.ts'
 export { domainFileOf } from './domain-file.ts'
 export { localDurableFiles, probeDurableFiles } from './durable-files.ts'
 export { durabilityLevels } from './worker/open.ts'
-export type { SqliteStorageInput, CreateSqliteStorageResult, OwnerDomains } from './provider.ts'
+export type {
+  SqliteStorageInput,
+  CreateSqliteStorageResult,
+  OwnerDomains,
+  WorkerSlots,
+} from './provider.ts'
 export { UNIT_HELD_ELSEWHERE, unitStorage } from './unit-storage.ts'
 export type { LocalUnits, UnitStorage, UnitStorageInput } from './unit-storage.ts'
 export { StorageServiceGone, connectStorage, dispatchStorage, serveStorage } from './service.ts'

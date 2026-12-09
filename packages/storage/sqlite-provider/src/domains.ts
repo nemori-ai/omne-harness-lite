@@ -137,6 +137,11 @@ export class Domains {
   private readonly workers = new Map<string, LiveWorker>()
   private workerGeneration = 0
   private reserved = 0
+  private limit: number
+  private blocked = 0
+  private denied = 0
+  private readerStarved = false
+  private readonly heldAt = new Map<string, number>()
   private readonly holds = new Map<string, number>()
   private readonly lastHeld = new Map<string, number>()
   private holdClock = 0
@@ -155,6 +160,7 @@ export class Domains {
   ) {
     this.hooks = hooks
     this.config = config
+    this.limit = config.maxWorkers
     this.catalog = catalog
     this.leases = leases
     this.lifecycle = lifecycle
@@ -183,10 +189,12 @@ export class Domains {
     this.holds.set(domain, (this.holds.get(domain) ?? 0) + 1)
     this.holdClock += 1
     this.lastHeld.set(domain, this.holdClock)
+    this.heldAt.set(domain, this.heldNow())
     let held = true
     return () => {
       if (!held) return
       held = false
+      this.heldAt.set(domain, this.heldNow())
       const left = (this.holds.get(domain) ?? 1) - 1
       if (left > 0) return void this.holds.set(domain, left)
       this.holds.delete(domain)
@@ -218,13 +226,57 @@ export class Domains {
     return this.workers.size + this.reserved
   }
 
+  private pinned(domain: string): boolean {
+    const pinMs = this.config.writerPinMs ?? 0
+    return pinMs > 0 && this.heldNow() - (this.heldAt.get(domain) ?? -Infinity) < pinMs
+  }
+
+  private heldNow(): number {
+    return /* wall-clock: operation-timing -- How long ago a writer was held is a monotonic duration. */ performance.now()
+  }
+
+  workerLimit(): number {
+    return this.limit
+  }
+
+  limitWorkers(most: number): void {
+    const least = this.config.reservedWriterSlots + 1
+    this.limit = Math.min(Math.max(most, least), this.config.maxWorkers)
+    void this.trim()
+    this.hooks.readers.slotFreed()
+  }
+
+  readerFoundNoSlot(): void {
+    this.readerStarved = true
+  }
+
+  workerState(): Readonly<{ limit: number; used: number; waiting: number }> {
+    const waiting = this.blocked + this.denied + (this.readerStarved ? 1 : 0)
+    this.denied = 0
+    this.readerStarved = false
+    return { limit: this.limit, used: this.writerSlots() + this.hooks.readers.count(), waiting }
+  }
+
+  private async trim(): Promise<void> {
+    while (!this.lifecycle.closing) {
+      if (this.writerSlots() + this.hooks.readers.count() <= this.limit) return
+      const room =
+        this.departing.values().next().value ??
+        this.hooks.readers.retireIdle() ??
+        this.yieldIdle(null)
+      if (room === null) return
+      await room
+    }
+  }
+
   private idleOldestFirst(except: string | null): ReadyDomain[] {
     const idle = [...this.entries.values()].filter(
       (entry): entry is ReadyDomain =>
         entry.state === 'ready' &&
         entry.domain !== except &&
         !this.holds.has(entry.domain) &&
-        entry.wal.state === 'normal',
+        entry.wal.state === 'normal' &&
+        !this.pinned(entry.domain),
     )
     const heldAt = (entry: ReadyDomain): number => this.lastHeld.get(entry.domain) ?? 0
     return idle.sort((left, right) => heldAt(left) - heldAt(right))
@@ -277,19 +329,32 @@ export class Domains {
     return true
   }
 
+  private roomFor(domain: string): Promise<void> | null | 'free' {
+    const writers = this.writerSlots()
+    const full = writers + this.hooks.readers.count() >= this.limit
+    if (!full && writers < this.limit - (this.config.reservedReaderSlots ?? 0)) return 'free'
+    const leaving = this.departing.values().next().value
+    return leaving ?? (full ? this.hooks.readers.retireIdle() : null) ?? this.yieldIdle(domain)
+  }
+
   private async takeSlot(domain: string): Promise<boolean> {
-    for (;;) {
-      if (this.lifecycle.closing) return false
-      if (this.writerSlots() + this.hooks.readers.count() < this.config.maxWorkers) {
-        this.reserved += 1
-        return true
+    this.blocked += 1
+    try {
+      for (;;) {
+        if (this.lifecycle.closing) return false
+        const room = this.roomFor(domain)
+        if (room === 'free') {
+          this.reserved += 1
+          return true
+        }
+        if (room === null) {
+          this.denied += 1
+          return false
+        }
+        await room
       }
-      const room =
-        this.departing.values().next().value ??
-        this.hooks.readers.retireIdle() ??
-        this.yieldIdle(domain)
-      if (room === null) return false
-      await room
+    } finally {
+      this.blocked -= 1
     }
   }
 

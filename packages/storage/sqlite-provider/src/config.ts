@@ -52,6 +52,10 @@ export type SqliteStorageConfig = Readonly<{
   exclusiveOwnerDomains?: boolean
   /** How long a writer nobody used stays. Absent or 0: until another domain needs its slot. */
   writerIdleMs?: number
+  /** Slots writers leave to readers. Absent or 0: writers may take every slot. */
+  reservedReaderSlots?: number
+  /** How long after it was last held a writer is not given away for a slot. Absent or 0: the longest unheld goes first. */
+  writerPinMs?: number
 }>
 
 export type ConfigProblem = Readonly<{ field: string; rule: string }>
@@ -67,6 +71,8 @@ type NumericField = Exclude<
   | 'writeSetLingerMs'
   | 'exclusiveOwnerDomains'
   | 'writerIdleMs'
+  | 'reservedReaderSlots'
+  | 'writerPinMs'
 >
 
 const NUMERIC_FIELDS: readonly NumericField[] = [
@@ -199,7 +205,7 @@ function optionalProblems(input: Readonly<Record<string, unknown>>): ConfigProbl
     ...['statementReadings', 'exclusiveOwnerDomains']
       .filter(field => given(field) && typeof input[field] !== 'boolean')
       .map(field => ({ field, rule: 'must be a boolean when given' })),
-    ...['writeSetLingerMs', 'writerIdleMs']
+    ...['writeSetLingerMs', 'writerIdleMs', 'reservedReaderSlots', 'writerPinMs']
       .filter(field => given(field) && !whole(input[field]))
       .map(field => ({ field, rule: 'must be a finite integer, 0 or more, when given' })),
   ]
@@ -244,6 +250,17 @@ export function validateConfig(input: unknown): ConfigJudgement {
         rule: 'maxReadWorkersPerDomain <= maxWorkers - reservedWriterSlots',
       })
   }
+  const readers = input['reservedReaderSlots']
+  if (
+    typeof readers === 'number' &&
+    !bad.has('maxWorkers') &&
+    !bad.has('reservedWriterSlots') &&
+    readers + (reserved as number) >= (workers as number)
+  )
+    problems.push({
+      field: 'reservedReaderSlots',
+      rule: 'reservedReaderSlots + reservedWriterSlots < maxWorkers',
+    })
   if (problems.length > 0) return { kind: 'invalid', problems }
   return { kind: 'valid', config: input as unknown as SqliteStorageConfig }
 }
