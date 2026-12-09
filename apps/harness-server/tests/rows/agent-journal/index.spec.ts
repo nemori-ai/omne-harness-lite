@@ -68,6 +68,7 @@ describe('the agent-journal row: declaration', () => {
           'agentToolReceptionTargets',
           'sessionAdoptedRequests',
           'sessionExecutionLog',
+          'sessionRequestContents',
           'sessionExecutionStatus',
           'sessionKeptValues',
           'sessionModelHistoryReadiness',
