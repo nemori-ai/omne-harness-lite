@@ -1,4 +1,4 @@
-import { runStartInputs, sessionIntakeLimits, type SessionIntakeLimits } from './intake.ts'
+import { sessionIntakeLimits, type SessionIntakeLimits } from './intake.ts'
 import {
   createMemorySessionHistorySource,
   entryEvidence,
@@ -66,7 +66,7 @@ import type {
 import { decide, commandDigest } from './decide.ts'
 import { deliveryReads } from './decide-delivery.ts'
 import { ingressReads } from './decide-withdrawal.ts'
-import { judgeCompletion, type OperationRecord } from './judgments.ts'
+import { judgeCompletion, judgeRunStart, type OperationRecord } from './judgments.ts'
 import { resultOf, type Recall } from './testing-results.ts'
 import {
   frozenOperation,
@@ -221,7 +221,7 @@ export function pendingReasonsOf(snapshot: WorkSnapshot): readonly PendingReason
   if (snapshot.unresolved.length > 0) reasons.push('unresolved')
   if (snapshot.controls.some(control => control.state === 'propagating')) reasons.push('controls')
   if (snapshot.tasks.length > 0) reasons.push('tasks')
-  if (runStartInputs(snapshot).length > 0) reasons.push('inputs')
+  if (judgeRunStart(snapshot, 'interactive').kind === 'eligible') reasons.push('inputs')
   if (snapshot.run.kind === 'active') reasons.push('run')
   else if (
     snapshot.lifecycle !== 'archived' &&

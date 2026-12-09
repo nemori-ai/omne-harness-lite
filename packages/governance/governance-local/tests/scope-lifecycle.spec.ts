@@ -115,7 +115,7 @@ it('stops ingress synchronously and closes only after durable isolation and acce
   const registered = await lifetime.invoke(() =>
     registrar.contribute(w.context, w.command('registered')),
   )
-  expect(registered).toMatchObject({ kind: 'registered', state: 'active' })
+  expect(registered).toMatchObject({ kind: 'registered', contributions: [{ state: 'active' }] })
   const { promise, resolve } = Promise.withResolvers<void>()
   const call = lifetime.invoke(() => promise)
   const closing = lifetime.close(0)

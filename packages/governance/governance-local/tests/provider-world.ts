@@ -4,7 +4,7 @@ import { json } from '../src/encoding.ts'
 
 export async function openProviderWorld(existing?: Awaited<ReturnType<typeof openRegistrarWorld>>) {
   const w = existing ?? (await openRegistrarWorld())
-  const definition = w.command('definition').declaration
+  const definition = w.command('definition').declarations[0]!
   function combination(mode: Parameters<typeof w.activation.combination>[0]) {
     const { combinationVersion, manifestDigest } = w.activation.combination(mode)
     return { combinationVersion, manifestDigest }

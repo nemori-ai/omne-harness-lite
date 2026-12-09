@@ -1,4 +1,5 @@
 import {
+  BackIcon,
   Button,
   ConversationIcon,
   EmptyState,
@@ -8,6 +9,7 @@ import {
   RetryIcon,
   NoticeLine,
   InlineNotice,
+  useReducedMotion,
 } from '@omne-harness/ui-kit'
 import type { AttachedEntry, Reader } from '@omne-harness/shell-contract'
 import {
@@ -683,6 +685,28 @@ function drawnItems(
   return joinCalls(joinFailures(items.filter(item => weights.get(item.key) !== 'unspoken')))
 }
 
+function WayToEnd({
+  away,
+  toEnd,
+}: {
+  readonly away: boolean
+  readonly toEnd: (smooth: boolean) => void
+}) {
+  const still = useReducedMotion()
+  return (
+    <div className="omne-conversation-end" data-shown={away ? 'true' : undefined}>
+      <IconButton
+        label="回到末尾"
+        tabIndex={away ? 0 : -1}
+        aria-hidden={away ? undefined : true}
+        onClick={() => toEnd(!still)}
+      >
+        <BackIcon aria-hidden="true" className="-rotate-90" />
+      </IconButton>
+    </div>
+  )
+}
+
 function Conversation({
   epoch,
   content,
@@ -807,7 +831,7 @@ function Conversation({
         <ItemView item={item} />
       </TranscriptRow>,
     )
-  return (
+  const transcript = (
     <div
       className="omne-conversation"
       ref={scroller}
@@ -825,6 +849,12 @@ function Conversation({
       )}
       {dock === undefined ? null : <div className="omne-session-dock">{dock}</div>}
     </div>
+  )
+  return (
+    <>
+      {transcript}
+      <WayToEnd away={follow.away} toEnd={follow.toEnd} />
+    </>
   )
 }
 

@@ -10,7 +10,7 @@ import type {
 } from '@omne-harness/model-contract'
 import type { ExecutionRef } from '@omne-harness/model-contract/provider'
 import { createModelCommandsCore } from '../commands/index.ts'
-import { encodedBytes } from '../commands/judge.ts'
+import { encodedBytes, hasRecoveryWork, unresolved } from '../commands/judge.ts'
 import { copyCall, type CallAccessInput, type ModelCommandCore } from '../commands/state.ts'
 import type { CommandWrite, ModelCommandStorage, RunScope } from '../commands/storage.ts'
 import type { Binding, CallDocument, TenantDocuments } from '../commands/types.ts'
@@ -27,6 +27,19 @@ import { positiveLimit } from './value.ts'
 export type TenantState = {
   calls: Map<ModelCallId, CallDocument>
   operations: Map<ModelOperationId, Binding>
+}
+
+function releaseBindings(tenant: TenantState, call: CallDocument, kept: ModelOperationId): void {
+  const id = call.state.call
+  if (
+    hasRecoveryWork(
+      call,
+      unresolved(tenant, id).filter(operation => operation !== kept),
+    )
+  )
+    return
+  for (const [operation, binding] of tenant.operations)
+    if (binding.call === id && operation !== kept) tenant.operations.delete(operation)
 }
 
 export class MemoryState<P> implements ModelCommandStorage {
@@ -160,6 +173,7 @@ export class MemoryState<P> implements ModelCommandStorage {
     if (written && written === write.call) {
       if (write.body !== undefined) this.bodies.put(key, id, written.requestDigest, write.body)
       if (written.request === null) this.bodies.release(key, id, written.requestDigest)
+      releaseBindings(tenant, written, write.operation)
     }
     if (matched === undefined) return 'committed'
     this.plans.delete(planKey)

@@ -1,13 +1,12 @@
 import { afterEach, expect, it } from 'vitest'
 import type { ParticipantPort } from '@omne-harness/sql-contract/worker'
-import { GovernanceContributionRefSchema } from '@omne-harness/governance-contract'
-import { z } from 'zod'
 import { openDatabase, databasePort } from './database.ts'
 import { scope, command, binding, execution } from './operation-world.ts'
 import { acceptOperation, submitOperation } from '../src/operation.ts'
 import { applyOperation } from '../src/apply-operation.ts'
 import { bootstrapScope, readScope } from '../src/scope.ts'
 import type { AcceptOperation } from '../src/operation-schema.ts'
+import { registeredLease } from './lease.ts'
 
 const databases: ReturnType<typeof openDatabase>[] = []
 afterEach(() => {
@@ -69,14 +68,7 @@ it('reserves exit increments when a new registration or adoption reaches the adm
 
 it('retires all 128 active leases through the maximum and repeats an exit without consuming another revision', () => {
   const { db, port, run } = setup()
-  const registration = z.object({
-    kind: z.literal('registered'),
-    contribution: GovernanceContributionRefSchema,
-  })
-  const refs = Array.from(
-    { length: 128 },
-    (_, i) => registration.parse(run(command('lease-' + i))).contribution,
-  )
+  const refs = Array.from({ length: 128 }, (_, i) => registeredLease(run(command('lease-' + i))))
   db.prepare('UPDATE gc_scope SET declaration_revision=?,adoption_revision=?').run(
     threshold,
     threshold,

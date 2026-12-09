@@ -5,6 +5,7 @@ import {
   type GovernanceTargetBinding,
 } from '@omne-harness/governance-local'
 import { governanceAdoptionWorld } from './governance-adoption-world.ts'
+import { leaseOf } from './lease.ts'
 
 const worlds: Awaited<ReturnType<typeof governanceAdoptionWorld>>[] = []
 afterEach(async () => {
@@ -19,7 +20,7 @@ async function open() {
     contributorId: 'tools',
     generation: '1',
     operationId: 'register-shell',
-    declaration: w.declaration,
+    declarations: [w.declaration],
   })
   if (registered.kind !== 'registered') throw new Error(JSON.stringify(registered))
   const page = await w.service.readCatalog(w.access, {
@@ -30,7 +31,7 @@ async function open() {
     limit: 10,
   })
   if (page.kind !== 'page') throw new Error(JSON.stringify(page))
-  const selected = { contribution: registered.contribution, selectedTargets: [w.target] }
+  const selected = { contribution: leaseOf(registered), selectedTargets: [w.target] }
   return {
     ...w,
     registered,
@@ -76,7 +77,7 @@ it('separates management declaration availability from current runtime adoption 
   expect(
     await w.service.withdraw(w.access, {
       operationId: 'withdraw',
-      contribution: w.registered.contribution,
+      contribution: leaseOf(w.registered),
     }),
   ).toMatchObject({ kind: 'released' })
   const after = await w.captureTarget(w.epoch)
@@ -159,7 +160,7 @@ it('combines adopted Governance, native publication, actual Settings values and 
   expect(
     await w.service.withdraw(w.access, {
       operationId: 'withdraw-snapshot',
-      contribution: w.registered.contribution,
+      contribution: leaseOf(w.registered),
     }),
   ).toMatchObject({ kind: 'released' })
   expect(await w.captureSnapshot(w.epoch, 'management')).toMatchObject({ kind: 'rolled_back' })

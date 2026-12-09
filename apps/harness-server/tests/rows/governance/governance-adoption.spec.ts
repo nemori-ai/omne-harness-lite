@@ -2,6 +2,7 @@
 import { afterEach, expect, it } from 'vitest'
 import { createGovernanceCollection } from '@omne-harness/governance-local'
 import { governanceAdoptionWorld } from './governance-adoption-world.ts'
+import { leaseOf } from './lease.ts'
 
 const worlds: Awaited<ReturnType<typeof governanceAdoptionWorld>>[] = []
 afterEach(async () => {
@@ -17,7 +18,7 @@ it('adopts the real held Tool release through public Governance and real Identit
     contributorId: 'tools',
     generation: '1',
     operationId: 'register-shell',
-    declaration: w.declaration,
+    declarations: [w.declaration],
   })
   expect(registered).toMatchObject({ kind: 'registered' })
   if (registered.kind !== 'registered') throw new Error(JSON.stringify(registered))
@@ -30,7 +31,7 @@ it('adopts the real held Tool release through public Governance and real Identit
   })
   expect(page).toMatchObject({ kind: 'page', items: [{ declaration: w.declaration }] })
   if (page.kind !== 'page') throw new Error(JSON.stringify(page))
-  const selection = { contribution: registered.contribution, selectedTargets: [w.target] }
+  const selection = { contribution: leaseOf(registered), selectedTargets: [w.target] }
   const collection = createGovernanceCollection({
     scope: w.scope,
     declarationRevision: registered.declarationRevision,
@@ -102,7 +103,7 @@ it('adopts the real held Tool release through public Governance and real Identit
   expect(
     await w.service.withdraw(w.access, {
       operationId: 'withdraw',
-      contribution: registered.contribution,
+      contribution: leaseOf(registered),
     }),
   ).toMatchObject({ kind: 'released' })
 })

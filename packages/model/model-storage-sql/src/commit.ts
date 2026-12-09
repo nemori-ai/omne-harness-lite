@@ -414,6 +414,7 @@ function factsOf(
   read: CallRead,
   share: number,
   body: BodyManifest | null,
+  unknown: readonly ModelOperationId[],
 ): Readonly<Record<string, JsonValue>> {
   const call = stagedCall(staged)
   const callId = stagedCallId(staged)
@@ -442,6 +443,7 @@ function factsOf(
         : null,
     share: expected === null && call !== undefined ? share : null,
     body,
+    rest: staged.kind === 'commit' && call !== undefined && !hasRecoveryWork(call, unknown),
   }
 }
 
@@ -451,9 +453,10 @@ function encodedFacts(
   read: CallRead,
   share: number,
   body: BodyManifest | null,
+  unresolved: Unresolved,
 ): Outcome<Readonly<Record<string, JsonValue>>, ModelFailure> {
   try {
-    return succeed(factsOf(tenant, staged, read, share, body))
+    return succeed(factsOf(tenant, staged, read, share, body, unresolved.others(tenant, staged)))
   } catch (error) {
     if (!(error instanceof EncodeError)) throw error
     return fail({ kind: 'invalid', field: error.failure.field, reason: error.failure.reason })
@@ -534,6 +537,14 @@ class Unresolved {
 
   of(tenant: string): ReadonlyMap<ModelOperationId, Binding> {
     return new Map(this.tenants.get(tenant) ?? [])
+  }
+
+  others(tenant: string, staged: Staged): ModelOperationId[] {
+    const call = stagedCallId(staged)
+    const kept = staged.kind === 'commit' ? staged.write.operation : null
+    return [...(this.tenants.get(tenant) ?? [])].flatMap(([operation, binding]) =>
+      binding.call === call && operation !== kept ? [operation] : [],
+    )
   }
 
   callsAfter(tenant: string, after: ModelCallId | null): ModelCallId[] {
@@ -736,7 +747,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     read: CallRead,
     body: BodyManifest | null,
   ): Promise<Step> {
-    const facts = encodedFacts(tenant, staged, read, limits.tenantResults, body)
+    const facts = encodedFacts(tenant, staged, read, limits.tenantResults, body, unresolved)
     if ('failure' in facts) return { kind: 'done', failure: facts.failure }
     const first = identityFor(domain, tenant, staged)
     if ('kind' in first) return first
@@ -927,6 +938,12 @@ function write(port: ParticipantPort, facts: WriteFacts): ParticipantReply {
   const body = writeBody(port, facts)
   if (body !== null) return stop(body)
   if (facts.share !== null && overShare(port, facts.tenant, facts.share)) return stop('share-full')
+  if (facts.rest && facts.binding !== null)
+    port.execute('DELETE FROM md_operation WHERE tenant = ? AND call = ? AND operation <> ?', [
+      facts.tenant,
+      facts.call,
+      facts.binding['operation'] ?? null,
+    ])
   return { kind: 'participated', response: { version: nextVersion(facts.expected) } }
 }
 

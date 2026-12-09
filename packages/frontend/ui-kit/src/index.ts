@@ -119,7 +119,7 @@ export {
 } from './patterns/time.ts'
 
 export { Prose, type ProseProps } from './prose/prose.tsx'
-export { PROSE_TRANSLATIONS } from './prose/translations.ts'
+export { PROSE_TRANSLATIONS, type ProseTranslations } from './prose/translations.ts'
 
 export * from './icons/index.ts'
 export { iconNames } from './icons/glyph.ts'

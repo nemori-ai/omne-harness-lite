@@ -26,6 +26,7 @@ import {
   DISPATCH_FACTS_READ_MAX_OUTPUT_BYTES,
   DISPATCH_FACTS_READ_MAX_ROWS,
 } from './dispatch-facts.ts'
+import { BINDING_RELEASE_MIGRATION } from './binding-release-schema.ts'
 import { CHUNK_MIGRATION, REQUEST_CHUNK } from './chunk-schema.ts'
 import { FACT_EFFORT_MIGRATION } from './fact-effort-schema.ts'
 import { DISPATCH_FACT, FACT_MIGRATION } from './fact-schema.ts'
@@ -50,6 +51,7 @@ const effortMigrationRef = Object.freeze({
   id: FACT_EFFORT_MIGRATION.id,
 })
 const chunkMigrationRef = Object.freeze({ owner: CHUNK_MIGRATION.owner, id: CHUNK_MIGRATION.id })
+const bindingReleaseRef = Object.freeze({ ...BINDING_RELEASE_MIGRATION })
 
 type Handler = Readonly<{
   handler: string
@@ -112,6 +114,7 @@ export function modelStorageMaterials(): ModelStorageMaterials {
   const factMigration = module('fact-schema')
   const effortMigration = module('fact-effort-schema')
   const chunkMigration = module('chunk-schema')
+  const bindingRelease = module('binding-release-schema')
   return {
     participants: [
       {
@@ -146,6 +149,12 @@ export function modelStorageMaterials(): ModelStorageMaterials {
         moduleUrl: chunkMigration.moduleUrl,
         checksum: chunkMigration.digest,
         requires: [effortMigrationRef],
+      },
+      {
+        ...bindingReleaseRef,
+        moduleUrl: bindingRelease.moduleUrl,
+        checksum: bindingRelease.digest,
+        requires: [chunkMigrationRef],
       },
     ],
     readHandlers: HANDLERS.map(item => {

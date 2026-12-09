@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
+import { MessageChannel } from 'node:worker_threads'
 
-import type { PortFetch } from '../src/port-fetch/index.ts'
+import { fromNodePort, servePort, type PortFetch } from '@electron-webhost/port-fetch'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Logger } from '../src/main/log.ts'
@@ -11,6 +12,7 @@ import {
   type ServerProcessDeps,
   type ServerProcessOptions,
   FALL_LIMIT,
+  portFetchOf,
   RESTART_MAX_MS,
   SHUTDOWN_GRACE_MS,
   STABLE_MS,
@@ -468,5 +470,37 @@ describe('startServerProcess', () => {
     await vi.advanceTimersByTimeAsync(STARTUP_TIMEOUT_MS)
 
     await expect(request).rejects.toThrow('did not become ready')
+  })
+})
+
+describe('the transport to the utility process', () => {
+  it('sets no time bound on a call: an answer that comes late still arrives (DT-27)', async () => {
+    vi.useFakeTimers()
+    const { port1, port2 } = new MessageChannel()
+    const late = 10 * 60 * 1000
+    const server = servePort(
+      fromNodePort(port1),
+      () => new Promise<Response>(done => setTimeout(() => done(new Response('答了')), late)),
+    )
+    const electronLike: PortMainLike = {
+      postMessage: message => port2.postMessage(message),
+      on: (event: 'message' | 'close', listener: (event: never) => void) =>
+        event === 'message'
+          ? port2.on('message', data => (listener as (event: { data: unknown }) => void)({ data }))
+          : port2.on('close', listener as () => void),
+      off: () => port2,
+      start: () => port2.start(),
+      close: () => port2.close(),
+    }
+    try {
+      const answer = portFetchOf(electronLike)(new Request('https://forwarding.internal/slow'))
+      await vi.advanceTimersByTimeAsync(late)
+      expect(await (await answer).text()).toBe('答了')
+    } finally {
+      server.close()
+      port1.close()
+      port2.close()
+      vi.useRealTimers()
+    }
   })
 })

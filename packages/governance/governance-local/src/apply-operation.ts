@@ -10,7 +10,7 @@ import { adoptContributions } from './adoption.ts'
 import type { AdoptionEvidence } from './adoption-schema.ts'
 import { equal } from './encoding.ts'
 import { readScope } from './scope.ts'
-import { registerContribution, releaseContribution } from './contribution.ts'
+import { registerContributions, releaseContribution } from './contribution.ts'
 import { PUBLICATION_REVISION_LIMIT } from './revision-budget.ts'
 
 export function submittedOperation(
@@ -71,7 +71,7 @@ function evaluateOperation(
         evidence,
       )
     case 'contribute':
-      return registerContribution(port, binding, record.epoch, record.request.command)
+      return registerContributions(port, binding, record.epoch, record.request.command)
     case 'withdraw':
       return releaseContribution(port, binding, record.epoch, record.request.command)
   }

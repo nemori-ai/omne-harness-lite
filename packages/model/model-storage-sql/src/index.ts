@@ -98,6 +98,7 @@ export {
   FACT_EFFORT_MIGRATION,
   dispatchFactEffortMigration,
 } from './fact-effort-schema.ts'
+export { BINDING_RELEASE_MIGRATION, bindingReleaseMigration } from './binding-release-schema.ts'
 export {
   CHUNK_MIGRATION,
   REQUEST_CHUNK,

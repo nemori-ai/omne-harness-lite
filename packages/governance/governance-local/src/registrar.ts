@@ -125,7 +125,7 @@ export class GovernanceRegistrar implements GovernanceCommands<
     const context = { principal: access.principal, tenant: access.tenant }
     const admissionRequest =
       request.owner === 'contribute'
-        ? { action: request.owner, scope, declaration: request.command.declaration }
+        ? { action: request.owner, scope, declarations: request.command.declarations }
         : { action: request.owner, scope }
     const admitted = await this.options.admission.check(context, admissionRequest)
     if (admitted.kind !== 'admitted') return admitted

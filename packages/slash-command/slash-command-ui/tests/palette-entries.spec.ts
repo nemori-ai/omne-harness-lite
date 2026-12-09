@@ -112,6 +112,18 @@ describe('the list of the session on show, in the action table (C15)', () => {
   })
 })
 
+describe('the list changes the action table once (C15)', () => {
+  it('takes every entry out in one change when the composer closes', async () => {
+    const { shell, helper } = await opened()
+    expect(shell.items('actions').filter(a => a.kind === 'command').length).toBeGreaterThan(1)
+    let changes = 0
+    shell.subscribe('actions', () => (changes += 1))
+    helper.close()
+    expect(shell.items('actions').filter(a => a.kind === 'command')).toEqual([])
+    expect(changes).toBe(1)
+  })
+})
+
 describe('a control or an action typed whole (C15)', () => {
   it('/stop runs where it is typed and empties the composer; nothing is sent', async () => {
     const ran: string[] = []

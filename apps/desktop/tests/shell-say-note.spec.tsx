@@ -556,7 +556,9 @@ describe('窗口里的笺：回的话与现成的话', () => {
     act(() => t.heard.calls[0]!.give({ text: '我看', state: 'coming' }))
     expect(document.querySelector('.omne-say-reply-text')?.textContent).toBe('我看')
     act(() => t.heard.calls[0]!.give({ text: '我看过了。', state: 'ended' }))
-    expect(document.querySelector('.omne-say-reply-text')?.textContent).toBe('我看过了。')
+    await vi.waitFor(() =>
+      expect(document.querySelector('.omne-say-reply-text')?.textContent).toBe('我看过了。'),
+    )
   })
 
   it('笺旁有现成的话；按一句交给状态，调一次 say，带图', () => {

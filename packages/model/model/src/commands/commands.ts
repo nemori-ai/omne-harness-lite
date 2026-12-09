@@ -71,6 +71,7 @@ import {
   reduceFacts,
   type ModelCommandCore,
 } from './state.ts'
+import { admittedAgain } from './admitted.ts'
 import { beginDispatch, initialAttempts, positionRetry, recordRetryDecision } from './attempts.ts'
 import { readInstant } from './instants.ts'
 import type { ModelCommandStorage } from './storage.ts'
@@ -139,10 +140,7 @@ export function callCommands<P>(
             )
           },
           apply: draft => {
-            if (draft.call)
-              return {
-                failure: { kind: 'conflict', operation, revision: draft.call.state.revision },
-              }
+            if (draft.call) return admittedAgain(draft.call, input)
             const owner = core.owner(consumer.owner)
             if (!owner) return { failure: invalid('consumer.owner', 'undeclared') }
             const refused = shareRefusal(core.options.limits.unacknowledgedResults, core.storage)

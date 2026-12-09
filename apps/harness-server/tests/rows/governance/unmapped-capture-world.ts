@@ -76,7 +76,7 @@ export async function unmappedCaptureWorld(
         contributorId: 'tools',
         generation: '1',
         operationId: 'unmapped-register',
-        declaration: w.declaration,
+        declarations: [w.declaration],
       })
       if (registered.kind !== 'registered') {
         await w.close()

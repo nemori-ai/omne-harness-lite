@@ -4,7 +4,7 @@ import { APP_ORIGIN, INTERNAL_ORIGIN } from '../src/main/app-url.ts'
 import { COOKIE_JAR_ORIGIN, createCookieJar } from '../src/main/cookie-jar.ts'
 import type { Logger } from '../src/main/log.ts'
 import { REQUEST_STAMP } from '../src/main/mapping.ts'
-import { PortClosedError } from '../src/port-fetch/index.ts'
+import { PortClosedError } from '@electron-webhost/port-fetch'
 import { fakeCookieStore } from './support/cookie-store.ts'
 import { gate } from './support/fake-server.ts'
 

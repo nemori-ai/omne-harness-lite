@@ -1,5 +1,8 @@
 import type { SqlStorage, JsonValue } from '@omne-harness/sql-contract'
-import type { GovernanceDefinitionSource } from '@omne-harness/governance-contract'
+import type {
+  GovernanceDefinitionBundle,
+  GovernanceDefinitionSource,
+} from '@omne-harness/governance-contract'
 import type { StandingReservations } from '@omne-harness/identity'
 import { access } from '@omne-harness/legal-identity'
 import { GovernanceAdmission } from '../src/admission.ts'
@@ -64,28 +67,39 @@ export async function openRegistrarWorld(
   let current = activation
   let identity = base.identity
   const published = declaration()
+  const identityOf = ({
+    ownerId,
+    definitionId,
+    version,
+  }: GovernanceDefinitionBundle['reference']) => JSON.stringify([ownerId, definitionId, version])
+  /** What the original source publishes now, by complete identity; `publish` adds or replaces one. */
+  const publications = new Map([[identityOf(published.reference), published]])
   let available = true
   let reads = 0
   const source: GovernanceDefinitionSource = {
-    async resolve() {
+    async resolve(identity) {
       reads++
-      return available
-        ? { kind: 'definition', declaration: structuredClone(published) }
+      const found = publications.get(identityOf({ ...identity, digest: '' }))
+      return available && found !== undefined
+        ? { kind: 'definition', declaration: structuredClone(found) }
         : { kind: 'unavailable' }
     },
   }
   const context = access(base.principal, base.principal.tenant)
-  function command(operationId: string) {
+  function command(
+    operationId: string,
+    declarations: readonly GovernanceDefinitionBundle[] = [published],
+  ) {
     return {
       scope: base.scope,
       contributorId: 'feature',
       generation: 'generation-1',
       operationId,
-      declaration: structuredClone(published),
+      declarations: structuredClone([...declarations]),
     }
   }
-  function binding(operationId: string) {
-    const request = { owner: 'contribute' as const, command: command(operationId) }
+  function binding(operationId: string, declarations?: readonly GovernanceDefinitionBundle[]) {
+    const request = { owner: 'contribute' as const, command: command(operationId, declarations) }
     return { ref: requestRef(base.principalRef, request), requestDigest: digest(request) }
   }
   function services(
@@ -185,6 +199,9 @@ export async function openRegistrarWorld(
     },
     setSourceAvailable(value: boolean) {
       available = value
+    },
+    publish(...declarations: GovernanceDefinitionBundle[]) {
+      for (const each of declarations) publications.set(identityOf(each.reference), each)
     },
     async reopen() {
       identity.stop()

@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from 'vitest'
 import { openRegistrarWorld } from './registrar-world.ts'
+import { leaseOf } from './lease.ts'
 
 const worlds: Awaited<ReturnType<typeof openRegistrarWorld>>[] = []
 afterEach(async () => {
@@ -22,20 +23,20 @@ it('retires the exact original lease after revocation, preserving its sibling an
   expect(
     await registrar.withdraw(w.context, {
       operationId: 'unauthorized',
-      contribution: first.contribution,
+      contribution: leaseOf(first),
     }),
   ).toEqual({ kind: 'denied' })
   expect(await sql.retireContribution(w.binding('first'))).toMatchObject({
     kind: 'applied',
     response: { kind: 'retired', binding: w.binding('first'), epoch: 'first' },
   })
-  expect(await sql.contribution(first.contribution, w.principalRef)).toMatchObject({
+  expect(await sql.contributions([leaseOf(first)], w.principalRef)).toMatchObject({
     kind: 'found',
-    state: 'released',
+    contributions: [{ state: 'released' }],
   })
-  expect(await sql.contribution(sibling.contribution, w.principalRef)).toMatchObject({
+  expect(await sql.contributions([leaseOf(sibling)], w.principalRef)).toMatchObject({
     kind: 'found',
-    state: 'active',
+    contributions: [{ state: 'active' }],
   })
   expect(await sql.observe(w.binding('first'))).toMatchObject({
     record: { state: 'committed', result: first },
@@ -44,8 +45,8 @@ it('retires the exact original lease after revocation, preserving its sibling an
     kind: 'applied',
     response: { kind: 'retired' },
   })
-  expect(await sql.contribution(sibling.contribution, w.principalRef)).toMatchObject({
-    state: 'active',
+  expect(await sql.contributions([leaseOf(sibling)], w.principalRef)).toMatchObject({
+    contributions: [{ state: 'active' }],
   })
 })
 
@@ -89,15 +90,15 @@ it('does not poison an absent original or allow a different digest to retire a r
   expect(
     await sql.retireContribution({ ...w.binding('later'), requestDigest: 'b'.repeat(64) }),
   ).toEqual({ kind: 'conflict', reason: 'operation' })
-  expect(await sql.contribution(registered.contribution, w.principalRef)).toMatchObject({
-    state: 'active',
+  expect(await sql.contributions([leaseOf(registered)], w.principalRef)).toMatchObject({
+    contributions: [{ state: 'active' }],
   })
   expect(await sql.retireContribution(w.binding('later'))).toMatchObject({
     kind: 'applied',
     response: { kind: 'retired' },
   })
-  expect(await sql.contribution(registered.contribution, w.principalRef)).toMatchObject({
-    state: 'released',
+  expect(await sql.contributions([leaseOf(registered)], w.principalRef)).toMatchObject({
+    contributions: [{ state: 'released' }],
   })
 })
 
@@ -117,7 +118,7 @@ it('cannot use an old cleanup to change a successor epoch', async () => {
     kind: 'applied',
     response: { kind: 'retired' },
   })
-  expect(await successor.sql.contribution(current.contribution, w.principalRef)).toMatchObject({
-    state: 'active',
+  expect(await successor.sql.contributions([leaseOf(current)], w.principalRef)).toMatchObject({
+    contributions: [{ state: 'active' }],
   })
 })

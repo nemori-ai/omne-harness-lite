@@ -9,24 +9,14 @@ import { GovernanceScopeLifecycle } from '../src/scope-lifecycle.ts'
 import { GOVERNANCE_TABLES } from '../src/migration.ts'
 import { openProviderWorld } from './provider-world.ts'
 import { openRegistrarWorld } from './registrar-world.ts'
+import { leaseOf } from './lease.ts'
+import { query } from './stored-rows.ts'
 
 type World = Awaited<ReturnType<typeof openRegistrarWorld>>
 const worlds: World[] = []
 afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
-
-function query(w: World, sql: string): Record<string, unknown>[] {
-  const name = Buffer.from(w.activation.domain.transactionDomain).toString('hex')
-  const db = new DatabaseSync(join(w.activation.root, 'domains', `${name}.sqlite`), {
-    readOnly: true,
-  })
-  try {
-    return db.prepare(sql).all() as Record<string, unknown>[]
-  } finally {
-    db.close()
-  }
-}
 
 function storedBytes(w: World) {
   let bytes = 0
@@ -55,7 +45,7 @@ async function cycle(world: Awaited<ReturnType<typeof openProviderWorld>>) {
   const members = [
     {
       candidate: {
-        contribution: registered.contribution,
+        contribution: leaseOf(registered),
         declaration: definition,
         definitionKey: definitionKey(definition.reference),
       },
@@ -75,7 +65,7 @@ async function cycle(world: Awaited<ReturnType<typeof openProviderWorld>>) {
         declarationRevision: registered.declarationRevision,
         digest: selectionDigest(expected, members),
       },
-      complete: [{ contribution: registered.contribution, selectedTargets: [] }],
+      complete: [{ contribution: leaseOf(registered), selectedTargets: [] }],
     }),
   ).toMatchObject({ kind: 'adopted' })
   expect(
@@ -95,7 +85,7 @@ it('drops the stages of an operation when it ends and recalls the original resul
   worlds.push(w)
   const { registrar, sql } = w.services()
   const first = await registrar.contribute(w.context, w.command('ended'))
-  expect(first).toMatchObject({ kind: 'registered', state: 'active' })
+  expect(first).toMatchObject({ kind: 'registered', contributions: [{ state: 'active' }] })
   expect(query(w, 'SELECT stage FROM gc_sql_stage ORDER BY stage')).toEqual([
     { stage: 'standing-seal' },
     { stage: 'standing-settled' },
@@ -173,10 +163,10 @@ it('stops reading the contributions of a closed epoch and reads the current ones
   if (second.kind !== 'created') throw new Error(JSON.stringify(second))
   const current = await second.service.contribute(w.context, w.command(`c-${second.epoch}`))
   if (current.kind !== 'registered') throw new Error(JSON.stringify(current))
-  expect(await sql.contribution(old.contribution, w.principalRef)).toEqual({ kind: 'denied' })
-  expect(await sql.contribution(current.contribution, w.principalRef)).toMatchObject({
+  expect(await sql.contributions([leaseOf(old)], w.principalRef)).toEqual({ kind: 'denied' })
+  expect(await sql.contributions([leaseOf(current)], w.principalRef)).toMatchObject({
     kind: 'found',
-    state: 'active',
+    contributions: [{ state: 'active' }],
   })
   expect(query(w, 'SELECT DISTINCT epoch FROM gc_contribution')).toEqual([{ epoch: second.epoch }])
   expect(await second.close()).toEqual({ kind: 'closed' })
@@ -186,7 +176,7 @@ it('drops the leases and members a crashed epoch left once the next epoch closes
   const w = await openRegistrarWorld()
   worlds.push(w)
   const { scope } = w
-  const declaration = w.command('settled').declaration
+  const declaration = w.command('settled').declarations[0]!
   const current: NonNullable<Parameters<typeof w.services>[0]>['current'] = input =>
     json({
       binding: input.binding,
@@ -215,7 +205,7 @@ it('drops the leases and members a crashed epoch left once the next epoch closes
     standing: { kind: 'held' },
   })
   const revision = held.declarationRevision
-  const leases = [settled.contribution, held.contribution]
+  const leases = [leaseOf(settled), leaseOf(held)]
   const members = leases.map(contribution => ({
     candidate: { contribution, declaration, definitionKey: definitionKey(declaration.reference) },
     targets: [],
@@ -239,6 +229,11 @@ it('drops the leases and members a crashed epoch left once the next epoch closes
     kind: 'bootstrap',
     input: { scope, epoch: 'second', previousEpoch: 'first' },
   })
+  expect(await w.services().sql.contributions(leases, w.principalRef)).toEqual({
+    kind: 'found',
+    principalRef: w.principalRef,
+    contributions: leases.map(contribution => ({ contribution, state: 'released' })),
+  })
   const lifecycle = new GovernanceScopeLifecycle({
     ...w.services(),
     scope,
@@ -251,7 +246,7 @@ it('drops the leases and members a crashed epoch left once the next epoch closes
     },
   })
   expect(await lifecycle.isolate()).toEqual({ kind: 'isolated' })
-  const kept = held.contribution.registrationId
+  const kept = leaseOf(held).registrationId
   expect(query(w, 'SELECT registration_id id, epoch, state FROM gc_contribution')).toEqual([
     { id: kept, epoch: 'first', state: 'active' },
   ])

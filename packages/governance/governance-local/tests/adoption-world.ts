@@ -1,9 +1,6 @@
 import { expect } from 'vitest'
 import { z } from 'zod'
-import {
-  GovernanceContributionRefSchema,
-  type GovernanceDefinitionBundle,
-} from '@omne-harness/governance-contract'
+import type { GovernanceDefinitionBundle } from '@omne-harness/governance-contract'
 import type { SettingsTarget } from '@omne-harness/settings'
 import { recordSchema, type AcceptOperation } from '../src/operation-schema.ts'
 import type { Candidate } from '../src/candidates.ts'
@@ -12,6 +9,7 @@ import type { AdoptionEvidence } from '../src/adoption-schema.ts'
 import { definitionKey, digest, canonical } from '../src/encoding.ts'
 import { command, binding, scope, execution, openOperations } from './operation-world.ts'
 import { declaration } from './definition-fixture.ts'
+import { registeredLease } from './lease.ts'
 
 export const target = (id: string): SettingsTarget => ({
   kind: 'independent',
@@ -20,10 +18,6 @@ export const target = (id: string): SettingsTarget => ({
   scopeRef: scope.tenantRef,
 })
 export const found = z.object({ kind: z.literal('found'), record: recordSchema })
-const registration = z.object({
-  kind: z.literal('registered'),
-  contribution: GovernanceContributionRefSchema,
-})
 export async function openAdoptionWorld(existing?: string) {
   const world = await openOperations(existing)
   await world.call({ kind: 'bootstrap', input: { scope, epoch: 'first', previousEpoch: null } })
@@ -44,11 +38,11 @@ export async function openAdoptionWorld(existing?: string) {
   ): Promise<Candidate> {
     const input = command(id)
     if (input.request.owner !== 'contribute') throw new Error('Expected registration fixture')
-    input.request.command.declaration = value
+    input.request.command.declarations = [value]
     const record = await run(input)
     expect(record.state).toBe('committed')
     return {
-      contribution: registration.parse(record.result).contribution,
+      contribution: registeredLease(record.result),
       declaration: value,
       definitionKey: definitionKey(value.reference),
     }

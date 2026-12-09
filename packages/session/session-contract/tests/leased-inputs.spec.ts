@@ -10,7 +10,12 @@ import {
   type SessionLogConsequence,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { evidence, operationId, succeeded } from '@omne-harness/session-contract/testing'
+import {
+  evidence,
+  operationId,
+  pendingReasonsOf,
+  succeeded,
+} from '@omne-harness/session-contract/testing'
 import { decodeEntry } from '../src/entries.ts'
 import { open, scene } from './scene.ts'
 
@@ -137,6 +142,7 @@ describe('a failed Run returns the inputs it took and did not answer', () => {
     expect(failed.unanswered).toBeUndefined()
     expect(failed.awaitingPerson).toBe(true)
     expect(judgeRunStart(failed, 'interactive')).toEqual({ kind: 'awaiting-person' })
+    expect(pendingReasonsOf(failed)).not.toContain('inputs')
   })
 
   it('2. a new ordinary input ends the wait and the returned input comes first', async () => {
@@ -149,6 +155,7 @@ describe('a failed Run returns the inputs it took and did not answer', () => {
       kind: 'eligible',
       initial: ['first', 'second'],
     })
+    expect(pendingReasonsOf(after)).toContain('inputs')
   })
 
   it('3. an answer closes the lease of the inputs taken before it; later ones return ahead of the pending', async () => {
