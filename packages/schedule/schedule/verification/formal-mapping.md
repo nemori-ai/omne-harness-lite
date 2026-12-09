@@ -129,3 +129,24 @@
 | `job-negative-confirmed` | 负控：停止送达就记已确认 | `StopIsReal` |
 | `job-negative-stop` | 负控：停止送达或未知就当前序安静 | `PredecessorEnded` |
 | `job-negative-overwrite` | 负控：收场之后取消改写结局 | `OutcomeFixed` |
+
+## 开不了的 Job 与抢修订的取消
+
+[ScheduleJobWaiting.tla](models/ScheduleJobWaiting.tla) 是一份开不了的 Job、反复来问的调度者、与它抢修订的取消。它只检查安全性。`rev` 是 Job 的修订，每次提交加一；`looked` 是这一轮看执行方的结果；`wasted` 是回到原处的开始次数；`lost` 是取消的提交结局不知道。
+
+| 性质 | 说的是什么 | 违背的后果 |
+| --- | --- | --- |
+| `WastedNeedsAChange` | 一次开始回到原处，只因为看与开之间对方变了 | 对方没准备好时每一轮都落意向、再记没开成 |
+| `CommitsBounded` | 开不了的 Job 的提交数不随轮数涨 | 等着的 Job 的修订几十秒涨到上千，别的写入者连撞过期 |
+| `UnknownOnlyWhenLost` | 取消只在提交结局不知道时答未知 | 确定没写进的取消被说成不知道 |
+
+| 配置 | 改坏了什么 | 预期 |
+| --- | --- | --- |
+| `waiting-positive` | 无 | 完整通过 |
+| `waiting-negative-blocked` | 受阻的 Job 不看就试着开（改之前的做法） | 违反 `WastedNeedsAChange` |
+| `waiting-negative-again` | 一轮里没有重新看就再试一次 | 违反 `CommitsBounded` |
+| `waiting-negative-stale` | 取消试满仍过期时答未知（改之前的做法） | 违反 `UnknownOnlyWhenLost` |
+| `waiting-witness-wasted`、`waiting-witness-unavailable` | 无 | 各打破一条「永远不会」：有一次开始回到原处；取消答了「没写进」 |
+
+到用例的对应：`WastedNeedsAChange` 与 `CommitsBounded` 对 `schedule/tests/dispatch/coordinate.spec.ts`「a blocked Job only looks」「a start that ends where it began is no progress」；`UnknownOnlyWhenLost` 对 `schedule/tests/dispatch/dispatcher.spec.ts`「a cancel whose commit keeps answering stale was not written」。模型里对方至多变一次，至多四轮，取消至多试三次。
+

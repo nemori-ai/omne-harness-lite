@@ -82,7 +82,6 @@ export const LOCAL_HISTORY_SEARCH = {
   follow: {
     pageBytes: 512 * 1024,
     maxSteps: 32,
-    intervalMs: 5000,
     settleMs: 1000,
     compactPages: 16,
     restRatio: 1,

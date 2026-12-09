@@ -430,6 +430,20 @@ describe('a scope with nothing to watch and nothing owed', () => {
     },
   )
 
+  it('a cancel whose commit keeps answering stale was not written: it says so, and says unknown of no commit', async () => {
+    const facts = {
+      state: 'accepted',
+      stopState: 'none',
+      executionRef: null,
+      outcome: null,
+      reason: null,
+    }
+    const w = world({ facts, revision: 1 })
+    w.state.commit = 'stale'
+    expect(await w.dispatcher.cancel('job-1' as never)).toEqual({ kind: 'contended' })
+    expect(w.commits.map(command => command.kind)).toEqual(['step', 'step', 'step'])
+  })
+
   it.each(['committed', 'unknown'])(
     'a cancel whose commit answers %s is followed by a round',
     async answer => {

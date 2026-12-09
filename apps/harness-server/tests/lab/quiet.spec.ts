@@ -102,9 +102,6 @@ const STILL_MOVING: Readonly<Record<string, readonly string[]>> = {
     'commit tenant media.index',
     'read tenant media.index.read',
   ],
-  'the follower of the history search, a check on the host clock every five seconds (#2179)': [
-    'read tenant session.search-stamp',
-  ],
 }
 
 const WORDS = '把待办整理一下'

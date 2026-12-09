@@ -50,7 +50,6 @@ const CONFIG: SessionSearchConfig = {
   follow: {
     pageBytes: 1 << 20,
     maxSteps: 16,
-    intervalMs: 60_000,
     settleMs: 0,
     compactPages: 8,
     restRatio: 0,
@@ -163,17 +162,18 @@ describe('the history search of a process', () => {
     expect([told.length, ended]).toEqual([1, ['ended']])
   })
 
-  it('stops following when it goes: what is committed afterwards is not taken into the index by a timer left behind', async () => {
-    const brisk = { ...CONFIG, follow: { ...CONFIG.follow, intervalMs: 5 } }
-    const { ctx, search, log } = await mounted(null, undefined, brisk)
+  it('stops following when it goes: a commit told afterwards is not taken into the index', async () => {
+    const { ctx, search, log } = await mounted()
     log.commit(S1, [said('a needle')], 1000)
     const { index } = ctx.sessionHistoryIndex as Index
     await committed(ctx)
     await expect.poll(() => index.state(TENANT_A)).toEqual({ kind: 'ready', generation: 1 })
-    log.commit(S1, [said('followed by the timer')], 2000)
+    log.commit(S1, [said('followed at the next commit')], 2000)
+    await committed(ctx)
     await expect.poll(() => index.coverOf(1, S1)).toEqual({ through: '2', at: 2000 })
     await search.dispose()
     log.commit(S1, [said('after it went')], 3000)
+    await committed(ctx)
     await new Promise(resolve => setTimeout(resolve, 60))
     expect(index.coverOf(1, S1)).toEqual({ through: '2', at: 2000 })
   })
