@@ -1,7 +1,12 @@
 // The two things the work-unit row decides for the tenant jobs: which tenants there are, and whether this process holds one.
 import { describe, expect, it } from 'vitest'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import { tenantHold, tenantsOf } from '../../../src/rows/work-unit/index.ts'
+import {
+  noticesToHolder,
+  tenantHold,
+  tenantsOf,
+  workUnitConfig,
+} from '../../../src/rows/work-unit/index.ts'
 
 const TEXT_A = JSON.stringify({
   organization: 'org_1agv4vfym4e07zx6k6nt7md0nr',
@@ -72,5 +77,20 @@ describe('whether this process holds the unit of a tenant', () => {
       'unavailable',
     )
     expect(asked).toEqual([])
+  })
+})
+
+describe('the commits a holder is told of', () => {
+  const notices = { subscribe: () => () => undefined }
+  const storage = { [Symbol.for('omne-harness.sqlite-provider.notices')]: notices } as never
+
+  it('are those of the storage when other processes commit in the tenants it holds', () => {
+    expect(noticesToHolder(storage, true)).toBe(notices)
+  })
+
+  it('are none in a process that is alone: every commit is its own, and it hands on at each', () => {
+    expect(noticesToHolder(storage, false)).toBeUndefined()
+    expect(workUnitConfig.parse({})).toEqual({ tickMs: 15_000, othersCommit: false })
+    expect(workUnitConfig.parse({ othersCommit: true }).othersCommit).toBe(true)
   })
 })

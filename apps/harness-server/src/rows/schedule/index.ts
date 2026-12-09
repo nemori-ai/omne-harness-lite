@@ -61,6 +61,7 @@ import { monotonicClock } from '../../shutdown.ts'
 import { ownsSystemOf } from '../../unit-gate.ts'
 import { heldTenants } from '../work-unit/held-tenants.ts'
 import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { createScheduleAuthorizers } from './authorizer.ts'
 import {
   createCarriers,
@@ -335,9 +336,20 @@ function createHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers)
     'schedule',
     tenant =>
       void openTenant(textOf(tenant))
-        .then(application => application?.round?.())
+        .then(application => application?.wake?.())
         .catch(reportOf(ctx)),
   )
+  const look = (tenantRef: string): void =>
+    void openTenant(tenantRef)
+      .then(application => application?.look?.())
+      .catch(reportOf(ctx))
+  ctx.inject([tenantUnitsKey], child => {
+    const unnoticed = (child.get(tenantUnitsKey) as TenantUnits).noticed(
+      tenant => held.tenants().includes(tenant) && look(tenant),
+      () => held.tenants().forEach(look),
+    )
+    child.effect(() => unnoticed, 'schedule.noticed')
+  })
   const system = systemPlace(ownsSystemOf(ctx.get(storageKey) as SqlStorage))
   function openTenant(tenantRef: string) {
     return openAt(`tenant:${tenantRef}`, () =>

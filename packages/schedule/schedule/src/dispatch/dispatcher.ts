@@ -141,6 +141,14 @@ export function createDispatcher(ports: DispatcherPorts) {
       .finally(arm)
   }
 
+  /** After a commit to the scope made elsewhere: at rest a read decides, so the heartbeat of a round starts no round. */
+  async function look(): Promise<void> {
+    await inflight?.catch(() => undefined)
+    if (stopping || !resting || (await elsewhere(ports))) return
+    const pending = await store.pending(iso(time.now()), policy.roundLimit)
+    if (resting && (pending.kind === 'unavailable' || !atRest(pending.value))) wake()
+  }
+
   const { cancel, startDirect } = createJobCommands({ ...ports, store, wake })
 
   return {
@@ -148,6 +156,7 @@ export function createDispatcher(ports: DispatcherPorts) {
     cancel,
     startDirect,
     wake,
+    look,
     start: cycle,
     async close(): Promise<void> {
       stopping = true

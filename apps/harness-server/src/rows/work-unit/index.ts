@@ -32,7 +32,12 @@ export { tenantJobsKey, TenantJobsService, tenantJobsOf, textOf } from './tenant
 
 export const workUnitConfig = z.strictObject({
   tickMs: z.number().int().min(1000).max(2_147_483_647).default(15_000),
+  othersCommit: z.boolean().default(false),
 })
+
+/** The commits a holder is told of: the storage's when other processes commit in its tenants; alone, none, for every commit is its own. */
+export const noticesToHolder = (storage: SqlStorage, othersCommit: boolean) =>
+  othersCommit ? noticesOf(storage) : undefined
 
 const INJECTS = [
   tenantDomainsKey,
@@ -109,13 +114,13 @@ export const workUnitRow = defineRow({
     inject: INJECTS,
     Config: workUnitConfig,
     apply(ctx: Context, raw: unknown) {
-      const { tickMs } = workUnitConfig.parse(raw)
+      const { tickMs, othersCommit } = workUnitConfig.parse(raw)
       const jobs = new TenantJobsService(ctx)
       const storage = ctx.get(storageKey) as SqlStorage
       new TenantUnitsService(ctx, {
         jobs,
         unit: ownsTenantOf(storage),
-        notices: noticesOf(storage),
+        notices: noticesToHolder(storage, othersCommit),
         after: (ms, run) => runTimeOf(ctx).after(ms, run, { background: true }),
       })
       const logger = ctx.logger('work-unit')

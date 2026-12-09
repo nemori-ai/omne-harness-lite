@@ -1,6 +1,7 @@
 import { rolePaths } from './local/platform-paths.ts'
 import { budgetOf } from './slot-budget.ts'
 import type { PluginRow, Role, TreeRow } from './types.ts'
+import { workersOf } from './workers.ts'
 
 export function rowsOf(row: Pick<TreeRow, 'roles'>): readonly Role[] {
   return row.roles ?? ['worker']
@@ -36,6 +37,8 @@ function serviceStorage(row: PluginRow, seams: Seams): PluginRow {
 function seamed(row: PluginRow, seams: Seams): PluginRow {
   const { slot } = seams
   const given = row.config as Record<string, unknown> | null
+  if (row.plugin === 'workUnitRow' && workersOf(seams.distribution) > 1)
+    return { ...row, config: { ...given, othersCommit: true } }
   if (row.id === 'session-storage' && row.plugin !== 'stubPlugin') {
     const directoryService = { socket: seams.storageSocket }
     return { ...row, config: { ...given, directoryService, ...ownSlot(given, slot) } }

@@ -218,6 +218,23 @@ describe('the rows one process of a role assembles', () => {
     })
   })
 
+  test('a worker beside other workers is told that others commit in the tenants it holds; alone it is not, and looks at no commit it made itself', () => {
+    const rows = (): PluginRow[] =>
+      [
+        { id: 'work-unit', plugin: 'workUnitRow', config: { tickMs: 5000 } },
+        { id: 'schedule', plugin: 'scheduleRow', config: { dispatch: { intervalMs: 5000 } } },
+      ] as unknown as PluginRow[]
+    const configs = (workers?: number) =>
+      rowsOfRole('worker', rows(), '/state', 0, workers === undefined ? {} : { workers }).map(
+        row => row.config,
+      )
+    const untouched = rows().map(row => row.config)
+    expect(configs(2)).toEqual([{ tickMs: 5000, othersCommit: true }, untouched[1]])
+    expect(configs(4)).toEqual([{ tickMs: 5000, othersCommit: true }, untouched[1]])
+    expect(configs(1)).toEqual(untouched)
+    expect(configs()).toEqual(untouched)
+  })
+
   test('a later worker keeps what one process writes alone in places of its own: a staging area of the packages and the ledgers of commands', () => {
     const shared = (): PluginRow[] =>
       [

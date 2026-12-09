@@ -512,20 +512,25 @@ describe('N workers under one daemon', () => {
     }
     const listed = (body: Record_) =>
       (body['sessions'] as { session: string }[]).map(each => each.session)
+    // The session view of a tenant follows a commit of another worker on its notice, not in the same instant.
+    const lists = async (list: () => Promise<Record_>, wanted: string) => {
+      await settle2(async () => listed(await list()).includes(wanted), 15_000)
+      return listed(await list())
+    }
     try {
       const ada = person('ada')
       await ada(first, 'register', '--login-identifier', 'ada')
       await ada(first, 'login', '--login-identifier', 'ada')
       const hers = String((await ada(first, 'create-session', '--definition', 'coding'))['session'])
-      expect(listed(await ada(second.origin, 'list-sessions'))).toEqual([hers])
+      expect(await lists(() => ada(second.origin, 'list-sessions'), hers)).toEqual([hers])
       const bob = person('bob')
       await bob(second.origin, 'register', '--login-identifier', 'bob')
       await bob(second.origin, 'login', '--login-identifier', 'bob')
       const his = String(
         (await bob(second.origin, 'create-session', '--definition', 'coding'))['session'],
       )
-      expect(listed(await bob(first, 'list-sessions'))).toEqual([his])
-      expect(listed(await ada(first, 'list-sessions'))).toEqual([hers])
+      expect(await lists(() => bob(first, 'list-sessions'), his)).toEqual([his])
+      expect(await lists(() => ada(first, 'list-sessions'), hers)).toEqual([hers])
       const directory = JSON.parse(
         readFileSync(join(stateRoot, 'storage', 'tenant-domains.json'), 'utf8'),
       ) as { tenants: string[] }
