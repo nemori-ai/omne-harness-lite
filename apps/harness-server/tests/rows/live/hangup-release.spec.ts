@@ -25,7 +25,7 @@ const OUTPUT = 'session.output_transcript.delta'
 
 describe('a call on the release tree that the person ends by saying goodbye (C503)', () => {
   it(
-    'is made with closes and its guards on the caller and farewell on the model, ends once the person closes and the model has said a sentence after, ends its leg as completed, and the loop selects back',
+    'is made with closes and its guards on the caller and lets_go on the model, ends once the person closes and the model lets the person go, ends its leg as completed, and the loop selects back',
     { tags: ['slow'], timeout: TIMEOUT },
     async () => {
       await withUpstream(
@@ -62,7 +62,7 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
                 name,
               ]),
             ],
-            ['decisions', OUTPUT, [['predicate', 'farewell']]],
+            ['decisions', OUTPUT, [['predicate', 'lets_go']]],
           ])
           await within(
             'connected',

@@ -14,14 +14,13 @@ For progress while you work, write \`context <delegation id>\` on the first line
 The reply at the end of your run is not said on the call. Results go only through Agents message.
 There is no work yet: reply only the word \`ready\` now and end this run. Delegations come later as messages.`
 
-// The questions the front asks of a call (C503). The loop ends it when no guard passes and the live model, over or
-// after the caller's latest words, says a sentence while `closes` is at its line, or a goodbye from the lower line.
+// The questions the front asks of a call (C503). A closing is an exchange: the loop ends the call when `closes` passes
+// for the caller's latest words, no guard does, and the live model lets the caller go over or after those words.
 const LATEST = `Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.`
 export const CLOSES = `${LATEST}
 
 True when: with these words the caller closes this phone call: a goodbye ("bye", "talk later", "good night"), asking to hang up or end the call, leaving ("I have to go", "the teacher is here, talk later"), or a closing phrase such as 就这样, 先这样, 就到这儿, "that's all" or "let's leave it here" when the caller asks for nothing new.`
-export const CLOSES_FROM = 0.8
-export const CLOSES_WITH_GOODBYE_FROM = 0.3
+export const CLOSES_FROM = 0.2
 /** Any guard at or over its line keeps the call open, whatever `closes` answers. */
 export const GUARDS = {
   asks: `${LATEST}
@@ -41,6 +40,8 @@ True when: these words speak of ending the call only later or on a condition ("o
 True when: the caller asks the assistant not to hang up, to wait, to hold on or to keep going.`,
 } as const
 export const GUARD_FROM = 0.9
-export const FAREWELL = `True when: the assistant has just said goodbye to the caller to end the call.
-False when: the assistant is doing or promising work, asking something, or the call goes on.`
-export const FAREWELL_FROM = 0.8
+export const LETS_GO = `Judge only the assistant's latest words.
+
+True when: with these words the assistant accepts that the call is ending: it says goodbye, or tells the caller to go ahead, take care or talk another time ("好的你先忙", "下次再聊", "talk soon").
+False when: it asks something, offers or starts work, or the call goes on.`
+export const LETS_GO_FROM = 0.9

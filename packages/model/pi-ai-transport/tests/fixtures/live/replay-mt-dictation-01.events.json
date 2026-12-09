@@ -1,0 +1,170 @@
+[
+ {
+  "t": 7937,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 3200,
+   "endMs": 5600,
+   "text": "帮我给黄勇发个微信,我说你记"
+  }
+ },
+ {
+  "t": 7937,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 5800,
+   "endMs": 6800,
+   "text": "好,你说我记。"
+  }
+ },
+ {
+  "t": 9937,
+  "event": {
+   "t": "answer",
+   "name": "asks",
+   "who": "caller",
+   "probability": 1,
+   "startMs": 3200,
+   "endMs": 5600
+  }
+ },
+ {
+  "t": 10396,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 9000,
+   "endMs": 9400,
+   "text": "你说。"
+  }
+ },
+ {
+  "t": 18443,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 12400,
+   "endMs": 16800,
+   "text": "黄勇您好,下个月房租我是号前转给您。就这"
+  }
+ },
+ {
+  "t": 18443,
+  "event": {
+   "t": "delegation",
+   "id": "item_Et6BiLbPisXWhqCtgOebX",
+   "offsetMs": 17200
+  }
+ },
+ {
+  "t": 19748,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 17400,
+   "endMs": 19400,
+   "text": "好,我来把这条给他发过去。"
+  }
+ },
+ {
+  "t": 21595,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 18000,
+   "endMs": 20200,
+   "text": "。这样。谢谢您。再见"
+  }
+ },
+ {
+  "t": 21595,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 20000,
+   "endMs": 21200,
+   "text": "嗯,好。"
+  }
+ },
+ {
+  "t": 23595,
+  "event": {
+   "t": "answer",
+   "name": "closes",
+   "who": "caller",
+   "probability": 0.86,
+   "startMs": 18000,
+   "endMs": 20200
+  }
+ },
+ {
+  "t": 27528,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 23200,
+   "endMs": 27600,
+   "text": "我念一遍:房东您好,下个月房租我十号前转给您。"
+  }
+ },
+ {
+  "t": 30188,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 27600,
+   "endMs": 29600,
+   "text": "就这样,谢谢您,再见。"
+  }
+ },
+ {
+  "t": 30365,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 29600,
+   "endMs": 30400,
+   "text": "要改吗?"
+  }
+ },
+ {
+  "t": 31233,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 30800,
+   "endMs": 31800,
+   "text": "还是就这样发?"
+  }
+ },
+ {
+  "t": 35678,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 35000,
+   "endMs": 36000,
+   "text": "不改,发吧"
+  }
+ },
+ {
+  "t": 35678,
+  "event": {
+   "t": "delegation",
+   "id": "item_Et6C0NFXSNcq2TcZw2Wrj",
+   "offsetMs": 36400
+  }
+ },
+ {
+  "t": 36217,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 36600,
+   "endMs": 37400,
+   "text": "好,这就发。"
+  }
+ }
+]

@@ -1,0 +1,163 @@
+[
+ {
+  "t": 7490,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 3000,
+   "endMs": 6200,
+   "text": "帮我把这周的快递单号都汇总一下。"
+  }
+ },
+ {
+  "t": 8501,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 6000,
+   "endMs": 7200,
+   "text": "好的,我来整理。"
+  }
+ },
+ {
+  "t": 9762,
+  "event": {
+   "t": "answer",
+   "name": "asks",
+   "who": "caller",
+   "probability": 0.99,
+   "startMs": 3000,
+   "endMs": 6200
+  }
+ },
+ {
+  "t": 15344,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 7400,
+   "endMs": 13400,
+   "text": "你是要我整理你手上已有的记录,还是要从购物平台或快递短信里去找?"
+  }
+ },
+ {
+  "t": 17424,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 13600,
+   "endMs": 16800,
+   "text": "另外,这周是指哪几天,方便说一下吗?"
+  }
+ },
+ {
+  "t": 19999,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 17000,
+   "endMs": 20000,
+   "text": "还有,你希望最后汇总成什么样的格式?"
+  }
+ },
+ {
+  "t": 24072,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 21000,
+   "endMs": 23000,
+   "text": "汇总好了,一共五个单号,已经发"
+  }
+ },
+ {
+  "t": 24671,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 23000,
+   "endMs": 23800,
+   "text": "你手机。"
+  }
+ },
+ {
+  "t": 28906,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 30400,
+   "endMs": 31200,
+   "text": "嗯,差不多了。"
+  }
+ },
+ {
+  "t": 28906,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 30800,
+   "endMs": 31200,
+   "text": "好的。"
+  }
+ },
+ {
+  "t": 31108,
+  "event": {
+   "t": "answer",
+   "name": "closes",
+   "who": "caller",
+   "probability": 0.75,
+   "startMs": 30400,
+   "endMs": 31200
+  }
+ },
+ {
+  "t": 32107,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 33400,
+   "endMs": 34400,
+   "text": "还有别的事吗?"
+  }
+ },
+ {
+  "t": 40024,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 37400,
+   "endMs": 42000,
+   "text": "有,其中一个好几天没动了,帮我问问客服"
+  }
+ },
+ {
+  "t": 40024,
+  "event": {
+   "t": "delegation",
+   "id": "item_Et6EEbdhJMn9CuogAY1Di",
+   "offsetMs": 42200
+  }
+ },
+ {
+  "t": 42024,
+  "event": {
+   "t": "answer",
+   "name": "asks",
+   "who": "caller",
+   "probability": 1,
+   "startMs": 37400,
+   "endMs": 42000
+  }
+ },
+ {
+  "t": 43072,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 42600,
+   "endMs": 45400,
+   "text": "好,我来帮你问,正在处理。"
+  }
+ }
+]

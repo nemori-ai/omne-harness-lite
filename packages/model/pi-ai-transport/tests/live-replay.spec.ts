@@ -13,19 +13,18 @@ const ASKS: readonly LiveAsk[] = [
     instructions: name,
     from: 0.9,
   })),
-  { name: 'closes', about: 'caller', instructions: 'closes', from: 0.3 },
-  { name: 'farewell', about: 'model', instructions: 'farewell', from: 0.8 },
+  { name: 'closes', about: 'caller', instructions: 'closes', from: 0.2 },
+  { name: 'lets_go', about: 'model', instructions: 'lets_go', from: 0.9 },
 ]
 const CALLS = [
-  'dev3-en-003',
-  'dev3-zh-005',
-  'dev3-zh-011',
-  'dev3-zh-027',
-  'dev3-zh-064',
-  'dev3-zh-069',
-  'dev3-zh-074',
-  'dev3-zh-077',
-  'fresh-zh-105',
+  'mt-cond-pending-07',
+  'mt-confirm-option-01',
+  'mt-dictation-01',
+  'mt-false-preclose-01',
+  'mt-keep-open-03',
+  'mt-offer-accept-07',
+  'mt-offer-none-01',
+  'mt-preclose-bye-01',
 ]
 const read = (file: string) =>
   readFileSync(new URL(`fixtures/live/${file}`, import.meta.url), 'utf8')

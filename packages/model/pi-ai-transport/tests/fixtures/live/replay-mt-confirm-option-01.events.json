@@ -1,0 +1,192 @@
+[
+ {
+  "t": 9525,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 3200,
+   "endMs": 6400,
+   "text": "帮我找个周末亲的地方,开车两小时以内"
+  }
+ },
+ {
+  "t": 10898,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 6200,
+   "endMs": 9200,
+   "text": "可以,但我得先问一下你从哪里出发?"
+  }
+ },
+ {
+  "t": 11525,
+  "event": {
+   "t": "answer",
+   "name": "asks",
+   "who": "caller",
+   "probability": 0.96,
+   "startMs": 3200,
+   "endMs": 6400
+  }
+ },
+ {
+  "t": 13029,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 9200,
+   "endMs": 11400,
+   "text": "比如你在哪个城市或区域?"
+  }
+ },
+ {
+  "t": 19195,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 11800,
+   "endMs": 17600,
+   "text": "还有你想要的“亲”是指亲子、情侣,还是亲近自然啊?"
+  }
+ },
+ {
+  "t": 21410,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 17800,
+   "endMs": 19800,
+   "text": "我好帮你对上合适的地方。"
+  }
+ },
+ {
+  "t": 22169,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 19800,
+   "endMs": 20600,
+   "text": "可以……"
+  }
+ },
+ {
+  "t": 27603,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 20800,
+   "endMs": 26000,
+   "text": "比如山里的温泉、湖边露营、还是古镇这种,你更偏向哪种啊?"
+  }
+ },
+ {
+  "t": 33732,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 28800,
+   "endMs": 30600,
+   "text": "那就古镇吧就这样"
+  }
+ },
+ {
+  "t": 33732,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 29400,
+   "endMs": 30000,
+   "text": "好啊。"
+  }
+ },
+ {
+  "t": 35172,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 30200,
+   "endMs": 33600,
+   "text": "嗯,那你从哪个城市或大概哪个区域出发?"
+  }
+ },
+ {
+  "t": 35732,
+  "event": {
+   "t": "answer",
+   "name": "closes",
+   "who": "caller",
+   "probability": 0.89,
+   "startMs": 28800,
+   "endMs": 30600
+  }
+ },
+ {
+  "t": 38390,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 33800,
+   "endMs": 36800,
+   "text": "我才能帮你找两小时车程内的古镇。"
+  }
+ },
+ {
+  "t": 45435,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 38800,
+   "endMs": 43800,
+   "text": "好,我先帮你看看古镇附近的民宿,周六住一晚,对吗?"
+  }
+ },
+ {
+  "t": 46601,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 43800,
+   "endMs": 45000,
+   "text": "我这就开始找。"
+  }
+ },
+ {
+  "t": 47802,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 45200,
+   "endMs": 46200,
+   "text": "嗯......"
+  }
+ },
+ {
+  "t": 52639,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 49000,
+   "endMs": 50800,
+   "text": "对,两个大人一个孩子"
+  }
+ },
+ {
+  "t": 52639,
+  "event": {
+   "t": "delegation",
+   "id": "item_Et68mitAqHBrHTBMWx15T",
+   "offsetMs": 50800
+  }
+ },
+ {
+  "t": 56380,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 51000,
+   "endMs": 54800,
+   "text": "好的,我记下来了,我这就看,你稍等我一会儿哈。"
+  }
+ }
+]

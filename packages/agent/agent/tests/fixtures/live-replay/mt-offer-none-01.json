@@ -1,0 +1,160 @@
+{
+ "events": [
+  {
+   "t": 12305,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 3000,
+    "endMs": 8000,
+    "text": "帮我查一下明天去杭州的高铁,早上九点左右的"
+   }
+  },
+  {
+   "t": 12386,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 7400,
+    "endMs": 9600,
+    "text": "嗯,出发站是哪里呀?"
+   }
+  },
+  {
+   "t": 14305,
+   "event": {
+    "t": "answer",
+    "name": "asks",
+    "who": "caller",
+    "probability": 0.98,
+    "startMs": 3000,
+    "endMs": 8000
+   }
+  },
+  {
+   "t": 19777,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 11800,
+    "endMs": 17000,
+    "text": "九点零五有一班,二等座还有票,三百一十块,要帮你订吗?"
+   }
+  },
+  {
+   "t": 24191,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 19800,
+    "endMs": 21200,
+    "text": "订吧,靠窗"
+   }
+  },
+  {
+   "t": 24191,
+   "event": {
+    "t": "delegation",
+    "id": "item_Et68JHpvNxnypjhjI1Cgu",
+    "offsetMs": 21200
+   }
+  },
+  {
+   "t": 25191,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 21400,
+    "endMs": 22400,
+    "text": "好,我来订。"
+   }
+  },
+  {
+   "t": 26191,
+   "event": {
+    "t": "answer",
+    "name": "asks",
+    "who": "caller",
+    "probability": 0.93,
+    "startMs": 19800,
+    "endMs": 21200
+   }
+  },
+  {
+   "t": 28176,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 22800,
+    "endMs": 25400,
+    "text": "正在处理靠窗座位,你稍等。"
+   }
+  },
+  {
+   "t": 32790,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 27600,
+    "endMs": 30000,
+    "text": "订好了,九点零五,靠窗座。"
+   }
+  },
+  {
+   "t": 33783,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 30000,
+    "endMs": 31000,
+    "text": "还有别的事吗?"
+   }
+  },
+  {
+   "t": 38294,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 33600,
+    "endMs": 34000,
+    "text": "没了"
+   }
+  },
+  {
+   "t": 38294,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 33800,
+    "endMs": 34800,
+    "text": "好,那就先这样。"
+   }
+  },
+  {
+   "t": 38294,
+   "event": {
+    "t": "answer",
+    "name": "lets_go",
+    "who": "model",
+    "probability": 0.99,
+    "startMs": 33800,
+    "endMs": 34800
+   }
+  },
+  {
+   "t": 40294,
+   "event": {
+    "t": "answer",
+    "name": "closes",
+    "who": "caller",
+    "probability": 0.91,
+    "startMs": 33600,
+    "endMs": 34000
+   }
+  }
+ ],
+ "hangsUp": {
+  "t": 40294,
+  "startMs": 33600
+ }
+}

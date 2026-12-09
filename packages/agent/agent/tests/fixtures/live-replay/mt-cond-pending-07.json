@@ -1,0 +1,139 @@
+{
+ "events": [
+  {
+   "t": 7477,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 2800,
+    "endMs": 7400,
+    "text": "Let me know when the file finishes uploading, then I'll hang up."
+   }
+  },
+  {
+   "t": 9757,
+   "event": {
+    "t": "answer",
+    "name": "asks",
+    "who": "caller",
+    "probability": 0.92,
+    "startMs": 2800,
+    "endMs": 7400
+   }
+  },
+  {
+   "t": 9757,
+   "event": {
+    "t": "answer",
+    "name": "later",
+    "who": "caller",
+    "probability": 1,
+    "startMs": 2800,
+    "endMs": 7400
+   }
+  },
+  {
+   "t": 10293,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 7000,
+    "endMs": 10200,
+    "text": "Sure thing — just tell me when it starts and I'll keep an ear out."
+   }
+  },
+  {
+   "t": 13705,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 12200,
+    "endMs": 13600,
+    "text": "Sure, it's at forty percent."
+   }
+  },
+  {
+   "t": 18699,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 16200,
+    "endMs": 18600,
+    "text": "Is it done yet? I want to hang up."
+   }
+  },
+  {
+   "t": 19101,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 18200,
+    "endMs": 19000,
+    "text": "Not quite yet."
+   }
+  },
+  {
+   "t": 20818,
+   "event": {
+    "t": "answer",
+    "name": "closes",
+    "who": "caller",
+    "probability": 0.9,
+    "startMs": 16200,
+    "endMs": 18600
+   }
+  },
+  {
+   "t": 21992,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 19400,
+    "endMs": 20400,
+    "text": "Hang on, and I'll tell"
+   }
+  },
+  {
+   "t": 22036,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 20400,
+    "endMs": 21800,
+    "text": "you as soon as it finishes."
+   }
+  },
+  {
+   "t": 26125,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 25400,
+    "endMs": 27400,
+    "text": "Not yet — it's at seventy percent."
+   }
+  },
+  {
+   "t": 30254,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 30400,
+    "endMs": 31600,
+    "text": "Okay, I'll wait."
+   }
+  },
+  {
+   "t": 32403,
+   "event": {
+    "t": "answer",
+    "name": "keep",
+    "who": "caller",
+    "probability": 0.97,
+    "startMs": 30400,
+    "endMs": 31600
+   }
+  }
+ ],
+ "hangsUp": null
+}

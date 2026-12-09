@@ -1,0 +1,142 @@
+[
+ {
+  "t": 6897,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 2800,
+   "endMs": 4800,
+   "text": "Did the plumber confirm for Saturday?"
+  }
+ },
+ {
+  "t": 7839,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 4400,
+   "endMs": 5800,
+   "text": "I don’t know yet."
+  }
+ },
+ {
+  "t": 10916,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 6000,
+   "endMs": 8800,
+   "text": "Do you want me to check your messages or call them?"
+  }
+ },
+ {
+  "t": 14920,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 11000,
+   "endMs": 12800,
+   "text": "Yep, he replied this morning."
+  }
+ },
+ {
+  "t": 17674,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 12800,
+   "endMs": 15600,
+   "text": "He’ll be there Saturday between nine and eleven."
+  }
+ },
+ {
+  "t": 22393,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 18800,
+   "endMs": 20400,
+   "text": "Okay, put it on the calendar"
+  }
+ },
+ {
+  "t": 22393,
+  "event": {
+   "t": "delegation",
+   "id": "item_Et69lTsHofS6ipfQWyIPl",
+   "offsetMs": 20200
+  }
+ },
+ {
+  "t": 24259,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 20600,
+   "endMs": 22200,
+   "text": "Sure, adding it now."
+  }
+ },
+ {
+  "t": 24503,
+  "event": {
+   "t": "answer",
+   "name": "asks",
+   "who": "caller",
+   "probability": 0.99,
+   "startMs": 18800,
+   "endMs": 20400
+  }
+ },
+ {
+  "t": 27477,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 24400,
+   "endMs": 25400,
+   "text": "It's on your calendar."
+  }
+ },
+ {
+  "t": 29080,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 26200,
+   "endMs": 27000,
+   "text": "Shall I let you go?"
+  }
+ },
+ {
+  "t": 32290,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 30000,
+   "endMs": 30200,
+   "text": "Okay."
+  }
+ },
+ {
+  "t": 33787,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 30000,
+   "endMs": 30200,
+   "text": "Sure"
+  }
+ },
+ {
+  "t": 35787,
+  "event": {
+   "t": "answer",
+   "name": "closes",
+   "who": "caller",
+   "probability": 0.95,
+   "startMs": 30000,
+   "endMs": 30200
+  }
+ }
+]
