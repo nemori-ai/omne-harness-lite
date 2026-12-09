@@ -58,28 +58,31 @@ function principal() {
   return issued.ok
 }
 
+const OTHER: CategoryGateTemplate = { ...TEMPLATE, category: 'other', ownerId: 'test.other-gates' }
 function held(
   name: string,
   over: Partial<Pick<GovernedCategoryCapability, 'enabled' | 'template'>> & {
     version?: string
+    registrar?: CategoryGateTemplate
   } = {},
 ): GovernedCategoryCapability {
+  const registrar = over.registrar ?? TEMPLATE
   const reference = {
     assetRef: `asset-${name}`,
-    category: 'probe',
+    category: registrar.category,
     name,
     version: over.version ?? '1',
     source: 'tenant',
     bodyDigest: 'a'.repeat(64),
   }
   const release = categoryGateRelease({
-    template: TEMPLATE,
+    template: registrar,
     publication: reference,
-    settings: gatedSettings(TEMPLATE, name, null),
+    settings: gatedSettings(registrar, name, null),
   })
   if (release === undefined) throw new Error('fixture: release')
   return {
-    template: over.template ?? TEMPLATE,
+    template: over.template ?? registrar,
     target: { kind: 'asset', holdingRef: `held-${name}`, scopeRef: TENANT },
     enabled: over.enabled ?? true,
     publication: { kind: 'asset', reference },
@@ -90,17 +93,23 @@ function held(
 type Contribution = GovernanceCollectionMember['contribution']
 type Lease = { contribution: Contribution; reference: unknown; state: 'active' | 'released' }
 
-function world(tools: readonly GovernanceCollectionMember[] = []) {
+function world(tools: readonly GovernanceCollectionMember[] = [], templates = [TEMPLATE]) {
   let holdings: readonly GovernedCategoryCapability[] | 'unreadable' = []
   const calls: string[] = []
-  const operations = new Map<string, Lease>()
+  const operations = new Map<string, Lease[]>()
+  const failures = new Map<string, unknown>()
+  let registered = 0
   const leases: Lease[] = tools.map(tool => ({
     contribution: tool.contribution,
     reference: tool.definition,
     state: 'active',
   }))
   let selected: readonly GovernanceCollectionMember[] = []
-  const answers = { contribute: [] as string[], withdraw: [] as string[], adopt: [] as string[] }
+  const answers = {
+    contribute: [] as (string | Readonly<Record<string, unknown>>)[],
+    withdraw: [] as string[],
+    adopt: [] as string[],
+  }
   let running = 0
   let overlapped = false
   const declared = new Set<PermissionDeclaration>()
@@ -111,29 +120,46 @@ function world(tools: readonly GovernanceCollectionMember[] = []) {
   const service = {
     async contribute(
       _access: unknown,
-      command: { operationId: string; generation: string; declarations: [{ reference: unknown }] },
+      command: {
+        operationId: string
+        contributorId: string
+        generation: string
+        declarations: readonly { reference: unknown }[]
+      },
     ) {
       calls.push(`contribute:${command.operationId}`)
+      // An operation that ended in a failure answers that failure whenever it is asked again.
+      const failed = failures.get(command.operationId)
+      if (failed !== undefined) return failed
       const forced = answers.contribute.shift()
-      const known = operations.get(command.operationId)
-      const lease: Lease = known ?? {
-        contribution: {
-          scope,
-          contributorId: TEMPLATE.ownerId,
-          generation: command.generation,
-          registrationId: `registration-${String(operations.size + 1)}`,
-        },
-        reference: command.declarations[0].reference,
-        state: 'active',
+      if (typeof forced === 'object') {
+        failures.set(command.operationId, forced)
+        return forced
       }
+      const known = operations.get(command.operationId)
+      const made =
+        known ??
+        command.declarations.map(({ reference }): Lease => ({
+          contribution: {
+            scope,
+            contributorId: command.contributorId,
+            generation: command.generation,
+            registrationId: `registration-${String((registered += 1))}`,
+          },
+          reference,
+          state: 'active',
+        }))
       if (known === undefined) {
-        operations.set(command.operationId, lease)
-        leases.push(lease)
+        operations.set(command.operationId, made)
+        leases.push(...made)
       }
       if (forced !== undefined) return { kind: forced }
       return {
         kind: 'registered',
-        contributions: [{ state: lease.state, contribution: lease.contribution }],
+        contributions: made.map(lease => ({
+          state: lease.state,
+          contribution: lease.contribution,
+        })),
       }
     },
     async withdraw(_access: unknown, command: { operationId: string; contribution: Contribution }) {
@@ -186,7 +212,7 @@ function world(tools: readonly GovernanceCollectionMember[] = []) {
   }
 
   const options: CategoryCapabilitiesOptions = {
-    templates: [TEMPLATE],
+    templates,
     scope,
     domain,
     storage: {
@@ -281,7 +307,7 @@ describe('from no declaration', () => {
     const w = world()
     w.hold([held('alpha'), held('beta')])
     expect(await w.opened()).toEqual({ kind: 'installed' })
-    expect(w.take()).toEqual(['contribute', 'contribute', 'adopt:2'])
+    expect(w.take()).toEqual(['contribute', 'adopt:2'])
     expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
   })
 
@@ -487,6 +513,68 @@ describe('the stored values of a held capability are brought onto its current de
       'warn:the stored settings of probe:alpha could not be brought onto its current definition',
       'warn:the stored settings of probe:beta could not be brought onto its current definition',
     ])
+    expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
+  })
+})
+
+describe('one contribution for each registrar', () => {
+  it('the holdings of two registrars are registered in two contributions, one for each', async () => {
+    const w = world([], [TEMPLATE, OTHER])
+    w.hold([held('alpha'), held('beta'), held('gamma', { registrar: OTHER })])
+    expect(await w.opened()).toEqual({ kind: 'installed' })
+    expect(w.take()).toEqual(['contribute', 'contribute', 'adopt:3'])
+    expect(w.declaredNames()).toEqual(['other.gamma', 'probe.alpha', 'probe.beta'])
+  })
+
+  it('a refusal naming one declaration refuses that holding alone, and the others are registered together', async () => {
+    const w = world()
+    w.hold([held('alpha'), held('beta'), held('gamma')])
+    w.answers.contribute.push({ kind: 'conflict', reason: 'definition', member: 1 })
+    expect(await w.opened()).toEqual({ kind: 'installed' })
+    expect(w.take()).toEqual(['contribute', 'contribute', 'adopt:2'])
+    expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.gamma'])
+    expect(w.capabilities.refused()).toEqual([
+      { category: 'probe', name: 'beta', reason: 'registration' },
+    ])
+  })
+
+  it('a refusal naming no declaration refuses every holding of the registrar: the same holdings ask that operation again, other holdings a new one', async () => {
+    const w = world()
+    w.hold([held('alpha'), held('beta')])
+    w.answers.contribute.push({ kind: 'limited', resource: 'contributions' })
+    expect(await w.opened()).toEqual({ kind: 'installed' })
+    const asked = w.calls.filter(call => call.startsWith('contribute:'))
+    expect(w.take()).toEqual(['contribute'])
+    const both = [
+      { category: 'probe', name: 'alpha', reason: 'registration' },
+      { category: 'probe', name: 'beta', reason: 'registration' },
+    ]
+    expect(w.capabilities.refused()).toEqual(both)
+    await w.changed()
+    expect(w.calls.filter(call => call.startsWith('contribute:'))).toEqual(asked)
+    w.take()
+    expect(w.capabilities.refused()).toEqual(both)
+    w.hold([held('alpha'), held('beta'), held('gamma')])
+    await w.changed()
+    expect(w.take()).toEqual(['contribute', 'adopt:3'])
+    expect(w.capabilities.refused()).toEqual([])
+  })
+
+  it('a registration not known is asked again as it was, even when the holdings changed meanwhile', async () => {
+    const w = world()
+    await w.opened()
+    w.take()
+    w.hold([held('alpha')])
+    w.answers.contribute.push('unknown')
+    await w.changed()
+    const [asked] = w.calls.filter(call => call.startsWith('contribute:'))
+    w.calls.splice(0)
+    w.hold([held('alpha'), held('beta')])
+    await w.changed()
+    const again = w.calls.filter(call => call.startsWith('contribute:'))
+    expect(again).toHaveLength(2)
+    expect(again[0]).toBe(asked)
+    expect(w.activeLeases()).toBe(2)
     expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
   })
 })
