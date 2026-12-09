@@ -1,0 +1,6 @@
+positive.cfg pass
+positive-hang-with-limit.cfg pass
+bad-hang-no-limit.cfg temporal
+bad-no-gate.cfg ColdBounded
+bad-no-promote.cfg temporal
+bad-release-on-send.cfg ColdBounded
