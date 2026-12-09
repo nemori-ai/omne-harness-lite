@@ -139,6 +139,34 @@ export async function cancelRun(w: W2World, name: string) {
   )
 }
 
+/** The coordinator closes the Run as it does when the Agent refuses to resume it: the execution record stays as it is. */
+export async function boundRun(w: W2World, name: string) {
+  const { run } = ok(await w.transactions.readWork(intakeAccess))
+  if (run.kind !== 'active') throw new Error(`the Run is ${run.kind}`)
+  ok(
+    await w.transactions.commit({
+      access: intakeAccess,
+      command: {
+        kind: 'finishRun',
+        input: {
+          ...intakeAccess,
+          operation: operationId(name),
+          run: run.run,
+          expected: run.revision,
+          bounded: {
+            kind: 'drive-refused',
+            failure: 'invalid',
+            field: 'execution',
+            reason: 'halted 3 times at call-1 on invalid',
+            inputs: [],
+          },
+        },
+      },
+      guards: [],
+    }),
+  )
+}
+
 export function loopJournal(w: W2World) {
   const journal = w.ctx.get(agentLoopJournalKey)
   if (journal === undefined) throw new Error('no loop journal is assembled')

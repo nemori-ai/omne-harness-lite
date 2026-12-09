@@ -10,8 +10,11 @@
 
 - 取消生效时，这一轮立刻成为终态；执行记录还要做完取消收束才结清。
 - 收尾写下时，这一轮成为终态；执行记录还欠一次「收尾之后」的观察才结清。
+- 接续被 Agent 确定拒绝时，这一轮被有界收束为失败；执行记录原样开着，既没有取消也没有收尾。
 
-所以有一段时间，这一轮已经结束，而执行记录还开着。这段时间里活体丢了，接着收场的一方不能靠「这一轮还在跑」认出它。规则在三处：[Agent 的规格](../../../../packages/agent/SPEC.md#可替换的环)的「终态之后的接手」，[Session 的规格](../../../../packages/session/SPEC.md#接手与恢复)，[控制、取消与故障恢复](../../runtime/control-and-recovery.md#恢复扫描)。
+所以有一段时间，这一轮已经结束，而执行记录还开着。这段时间里活体丢了，接着收场的一方不能靠「这一轮还在跑」认出它。
+
+前两种由引擎收口。引擎收不动的记录，和第三种，由 Agent 放弃：不经引擎，在执行这一层把记录结束。放弃只在这一轮已有终态之后。规则在三处：[Agent 的规格](../../../../packages/agent/SPEC.md#可替换的环)的「终态之后的接手」，[Session 的规格](../../../../packages/session/SPEC.md#接手与恢复)，[控制、取消与故障恢复](../../runtime/control-and-recovery.md#恢复扫描)。
 
 同形的另一处在结果接收：交给保管的调用结果，接收的提交结果不知道时由宿主的维护驱动接着做。维护答了拒绝，这份接收仍然欠着（[Agent 的规格](../../../../packages/agent/SPEC.md#宿主)）。
 
@@ -23,6 +26,8 @@
 | `EventuallySettled` | 执行记录终究结清（进展性质，在接手与接收公平发生的前提下） | 会话悬着，或被当成空闲 |
 | `NoAttemptAfterTerminal` | 这一轮成为终态之后，执行尝试数不再增加 | 接手破坏了「终态之后不新增执行尝试」 |
 | `SettledMeansReceived` | 结清时没有欠着的接收 | 结果还没收进来，记录已经被回收 |
+| `SettledMeansTerminal` | 记录结清时，这一轮已有终态 | 还在跑的一轮被放弃，工作丢了 |
+| `StuckOnlyUnclosable` | 在收口的记录只有引擎收不动才被放弃 | 引擎收得动的记录没有收口就被结束，卡与在途调用没人收 |
 
 ## 模型与设计
 
@@ -31,9 +36,14 @@
 | `run` | 会话的一轮：在跑，或已有终态 |
 | `exec` | 执行记录：在跑；`cancelling` 是有取消、没收尾；`observing` 是已收尾、欠「收尾之后」的观察；`settled` 是结清 |
 | `live` | 有没有挂着的驱动 |
+| `able` | 引擎推不推得动这条记录，分往前推与收口两面；一条记录一生不变 |
+| `halts`、`chalts` | 宿主记的停下次数：往前推时的，收口时的。只记在进程里，活体丢了从零数起 |
+| `Halt` | 驱动在同一步停下，宿主记一次 |
+| `Bound` | 往前推停到上限，接续被拒，会话把这一轮有界收束为失败；执行记录原样开着 |
+| `Abandon`、`abandoned` | 放弃。`open`：这一轮已有终态而记录原样开着，只做收口的接手问到它时放弃。`stuck`：记录在收口而收口停到上限时放弃 |
 | `Lose` | 活体丢了：进程退出、换代，或驱动把一句不该有的「已结束」当成结束而退出 |
 | `Due` | 恢复扫描的待办理由：这一轮在跑，或执行记录没结清 |
-| `Takeover` | 接手。这一轮在跑时是一次新的执行尝试；这一轮已有终态时只做收口，不新增执行尝试 |
+| `Takeover`、`CloseOnly` | 接手。这一轮在跑时是一次新的执行尝试；这一轮已有终态时只做收口，不新增执行尝试 |
 | `CancelClose`、`Observe` | 接手之后做完取消收束、「收尾之后」的观察 |
 | `recv`、`Receive`、`Denied` | 一份提交结果不知道的接收；维护把它收进来，或这一次被拒绝 |
 
@@ -46,9 +56,12 @@
 | `bad-scan-only-active-liveness.cfg` | 同上，只查进展 | 违反 `EventuallySettled` |
 | `bad-drop-on-denied.cfg` | 接收维护遇到拒绝就丢下这个执行 | 违反 `EventuallySettled` |
 | `bad-takeover-attempts.cfg` | 终态之后的接手也新增执行尝试 | 违反 `NoAttemptAfterTerminal` |
-| `witness-*.cfg` | 无 | 各打破一条「永远不会」：取消之后丢活体、欠观察时丢活体、结清。它们证明上面的性质不是空成立 |
+| `bad-open-ignored.cfg` | 这一轮已有终态而记录原样开着时，接手什么都不做 | 违反 `EventuallySettled` |
+| `bad-no-abandon.cfg` | 收口收不动的记录没有人放弃 | 违反 `EventuallySettled` |
+| `bad-abandon-active.cfg` | 这一轮还在跑就放弃 | 违反 `SettledMeansTerminal` |
+| `witness-*.cfg` | 无 | 各打破一条「永远不会」：取消之后丢活体、欠观察时丢活体、结清、有界收束之后记录开着、两种放弃。它们证明上面的性质不是空成立 |
 
-模型只有一次 execution、一份欠着的接收。它不含多个会话，不含扫描的周期与退避，不含「停下的次数」的上限。
+模型只有一次 execution、一份欠着的接收。它不含多个会话，不含扫描的周期与退避。停下次数的上限在模型里取 2。
 
 运行：
 
@@ -63,4 +76,7 @@ TLA2TOOLS_JAR=<tla2tools.jar 的路径> docs/architecture/verification/open-fact
 | `NeverAbandoned`、`EventuallySettled` | 故障注入：取消生效之后、收束之前丢活体；收尾写下之后、观察之前丢活体。两处都核执行记录终究结清（`loop-crash-matrix.spec.ts` 的「AG-55」两条）。待办理由本身：`adoption.spec.ts`「a session is pending for an execution record that is not settled」 | 待办理由里去掉「执行记录没结清」（`session-storage-sql` 读待办的那一步） |
 | `NoAttemptAfterTerminal` | 同上两处，核接手的进程没有做过挂接；只做收口的接手不经 `claim`（`scan.spec.ts`「a session whose execution record is not settled after its Run ended」、`agent-drive.spec.ts`「close」、`engine-runtime-surface.spec.ts`「closing an execution out without taking it up」） | 让接手走「开始一次执行尝试」那条路 |
 | `NeverAbandoned` | 还没结清的 execution，每个读端口的答复都带着还开着的责任，不答「已结束」（「AG-55」第二条里，收尾之后、观察之前读记录得到的是带着结束的记录） | 一个读端口在结清之前答「已结束」 |
+| `EventuallySettled`（放弃） | 这一轮已有终态而记录原样开着：放弃把记录结束为失败，会话收讫后结清，终态不变（`execution-abandon.spec.ts` 第二条）。记录已收尾、欠着观察：放弃结掉观察，记录结清（同一文件第三条）。收口的处境判定：开着且没有取消就放弃，不取环；折叠不出来的放弃（`engine-runtime-surface.spec.ts`「closing an execution out without taking it up」一组） | 收口对「开着、没有取消」答拒绝（`agent` 引擎的 `closeOut`） |
+| `SettledMeansTerminal` | 这一轮还在跑时放弃被拒，记录的修订不变（`execution-abandon.spec.ts` 第一条） | 存储线程对「放弃」的会话检查（`session-storage-sql` 的 `check.ts`） |
+| `StuckOnlyUnclosable` | 宿主的账本把收口时的停下与往前推时的停下分开计；只有收口停到上限，宿主才在收口时交给引擎（`halt-ledger.spec.ts`、`loop-routing.spec.ts`「hands the engine, with a close」）；引擎没被告知停到上限时照常起收口的驱动（`engine-runtime-surface.spec.ts`「drives an end whose observation is open」） | 账本不分处境；或引擎不看宿主交来的这句话 |
 | `EventuallySettled`（接收） | 维护答一次拒绝之后，同一个 execution 的接收仍在待办里，下一次维护把它收进来（`reception.spec.ts`「goes on driving an execution whose maintenance is denied」） | 维护遇到拒绝就结束这个 execution 的驱动（`agent-host-local` 的接收驱动） |

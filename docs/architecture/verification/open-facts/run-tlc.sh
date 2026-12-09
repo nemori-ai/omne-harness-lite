@@ -2,7 +2,7 @@
 # Runs every configuration of this directory with TLC. Logs go to the directory given as the
 # first argument (default: the repository tmp/formal-open-facts/). Expected TLC exit codes:
 # 0 for positive-*, 12 (safety violation) for witness-* and bad-*, 13 (liveness violation)
-# for the two configurations that break a progress property.
+# for the four configurations that break a progress property.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 out="${1:-$here/../../../../tmp/formal-open-facts}"
@@ -14,7 +14,7 @@ cd "$here" || exit 2
 
 expected() {
   case "$1" in
-    bad-scan-only-active-liveness | bad-drop-on-denied) echo 13 ;;
+    bad-scan-only-active-liveness | bad-drop-on-denied | bad-open-ignored | bad-no-abandon) echo 13 ;;
     bad-* | witness-*) echo 12 ;;
     *) echo 0 ;;
   esac
@@ -24,7 +24,7 @@ if [ $# -gt 1 ]; then
   shift
   cfgs=("$@")
 else
-  cfgs=(positive positive-many-losses witness-cancelled-then-lost witness-observing-then-lost witness-settled bad-scan-only-active bad-scan-only-active-liveness bad-drop-on-denied bad-takeover-attempts)
+  cfgs=(positive positive-many-losses witness-cancelled-then-lost witness-observing-then-lost witness-settled witness-bounded-then-open witness-abandoned-open witness-abandoned-stuck bad-scan-only-active bad-scan-only-active-liveness bad-drop-on-denied bad-takeover-attempts bad-open-ignored bad-no-abandon bad-abandon-active)
 fi
 
 : > "$out/summary.txt"

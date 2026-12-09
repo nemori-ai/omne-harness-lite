@@ -99,10 +99,10 @@ export function engineReports(
     `tenant=${named.ok ? named.value : 'unknown'} instance=${binding.instance} execution=${execution}`
   return {
     ...(measure === undefined ? {} : { measure }),
-    stopped(execution, failure, calls) {
+    stopped(execution, failure, calls, closing) {
       if (failure !== null) {
         const step = `call-${calls}`
-        halts.record(execution, { step, failure: failure.kind })
+        halts.record(execution, { step, failure: failure.kind, closing })
         host.failed(execution, `failure=${failure.kind}`)
         host.warn(
           `agent run stopped on a failure: ${where(execution)} step=${step} ` +
@@ -179,7 +179,10 @@ export async function withLoops(
     control: { quiesce: input => engine.quiesce(input), handOver: input => engine.handOver(input) },
     runtime: {
       instance: binding.instance,
-      close: input => held(() => engine.close(input)),
+      close: input =>
+        held(() =>
+          engine.close({ ...input, stuck: engineHost.halts.stuckClosing(input.execution) }),
+        ),
       async resume(input) {
         const { execution } = input
         const refused = engineHost.halts.refusal(execution)

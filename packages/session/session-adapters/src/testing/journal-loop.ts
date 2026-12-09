@@ -608,13 +608,13 @@ function batched<P>(
       execution.revision = revision
       const allocated = [...voids.map(voidedEvent), ...judge.unbound.map(unassociatedEvent)]
       hooks.appendEvents(execution, [...input.events, ...allocated], evidence)
-      if (conclusion !== null) ended(hooks, execution, conclusion, disposition)
+      if (conclusion !== null) endExecution(hooks.appendEvents, execution, conclusion, disposition)
     },
   }
 }
 
-function ended<P>(
-  hooks: LoopHooks<P>,
+export function endExecution<P>(
+  appendEvents: LoopHooks<P>['appendEvents'],
   execution: MemoryExecution,
   conclusion: AgentConclusion,
   disposition: DurableEvidence,
@@ -622,7 +622,7 @@ function ended<P>(
   execution.state = { kind: 'ended', conclusion: copy(conclusion), disposition }
   for (const record of execution.handoffs)
     if (record.history.kind === 'pending') record.history = { kind: 'retained', disposition }
-  hooks.appendEvents(
+  appendEvents(
     execution,
     [{ kind: 'ended', conclusion: copy(conclusion), disposition }],
     disposition,
