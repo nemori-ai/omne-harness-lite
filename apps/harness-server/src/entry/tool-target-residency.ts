@@ -39,10 +39,16 @@ export async function targetResidency(
   const resident = entry?.resident === true
   if (required === 'listed' || resident === (required === 'resident')) return succeed(undefined)
   if (!resident) return fail({ kind: 'denied', action: 'nonresident-tools-require-forwarding' })
-  // A tool adopted after the declarations of the epoch were fixed is not declared yet: it is called through Tools.
-  if (source?.declared !== undefined) {
-    const declared = await source.declared(access)
-    if (declared?.has(target.definition.name) !== true) return succeed(undefined)
-  }
+  if (await undeclared(source, access, target.definition.name)) return succeed(undefined)
   return fail({ kind: 'denied', action: 'resident-tools-require-direct-call' })
+}
+
+/** Whether a resident tool is not among the declarations of the epoch: adopted after they were fixed, it is called through Tools. A view that tells no declarations has every resident declared. */
+async function undeclared(
+  source: TargetView | undefined,
+  access: Access<unknown>,
+  name: string,
+): Promise<boolean> {
+  if (source?.declared === undefined) return false
+  return (await source.declared(access))?.has(name) !== true
 }

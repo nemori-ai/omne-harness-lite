@@ -146,15 +146,25 @@ export function adoptionEntries(
   const notice = material?.notice
   if (notice !== undefined && notice.role !== 'system_reminder')
     return invalid('residentAdoption.notice', 'not a system reminder')
-  const admits = residents.entries.some(entry => entry.kind === 'session.tool-resident-admitted')
   const keys = material === undefined ? {} : { residentKeys: material.keys }
   return entries([
     ...residents.entries,
-    ...(notice !== undefined && admits && continuesLayers(snapshot)
-      ? [noticeEntry(notice, source)]
-      : []),
+    ...noticed(snapshot, residents.entries, notice, source),
     encodeEntry({ kind: 'session.adoption', adopted: candidate, ...keys }, originOf(source)),
   ])
+}
+
+/** The notice of an adoption, written where it admits a resident into a session that continues the layers of a request. */
+function noticed(
+  snapshot: WorkSnapshot,
+  admitted: readonly EncodedEntry[],
+  notice: Message | undefined,
+  source: DurableEvidence,
+): readonly EncodedEntry[] {
+  const admits = admitted.some(entry => entry.kind === 'session.tool-resident-admitted')
+  return notice !== undefined && admits && continuesLayers(snapshot)
+    ? [noticeEntry(notice, source)]
+    : []
 }
 
 // A session that ran continues the layers of its last request; a forked one, before its first run, those of its source.

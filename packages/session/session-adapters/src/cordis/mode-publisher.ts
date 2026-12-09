@@ -187,17 +187,20 @@ export function createSessionBlockPublisher<K extends ContextBlockKey, V, P>(
     return starting
   }
 
+  async function withdraw(session: SessionId, why: Refresh): Promise<Refresh> {
+    given.forget(session)
+    await invalidate(known.get(session) ?? [])
+    return why
+  }
+
   async function publish(
     session: SessionId,
     observed: SessionBlockObservation<V>,
   ): Promise<Refresh> {
     if (closed) return { kind: 'closed' }
     const scopes = observed.kind === 'ready' ? openScopes(observed) : undefined
-    if (observed.kind !== 'ready' || scopes === undefined || handle === undefined) {
-      given.forget(session)
-      await invalidate(known.get(session) ?? [])
-      return observed.kind === 'ready' ? { kind: 'unavailable' } : observed
-    }
+    if (observed.kind !== 'ready' || scopes === undefined || handle === undefined)
+      return withdraw(session, observed.kind === 'ready' ? { kind: 'unavailable' } : observed)
     if (given.same(session, observed.value, scopes)) return { kind: 'refreshed' }
     await invalidate(
       (known.get(session) ?? []).filter(old => !scopes.some(scope => scope.ref === old.ref)),

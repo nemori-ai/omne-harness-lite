@@ -498,6 +498,27 @@ async function runAdoption<P>(
   })
 }
 
+async function createdResidents<P>(
+  ctx: Context,
+  runSources: AdoptionPorts,
+  made: Readonly<{
+    creation: SessionCreation
+    source: ReadSession | null
+    entry: DefinitionMappingEntry
+    turn: Turn | null
+  }>,
+  access: SessionAccess<P> | undefined,
+) {
+  const { creation, source, entry, turn } = made
+  if (
+    creation.fork !== undefined &&
+    source !== null &&
+    continues(source.work, creation.definition.name)
+  )
+    return succeed(inheritedResidents(source.work))
+  return plannedResidents(ctx, entry.residentReferences ?? [], access, runSources.leftOut, turn)
+}
+
 async function prepareFrom<P>(
   ctx: Context,
   runSources: AdoptionPorts,
@@ -528,17 +549,12 @@ async function prepareFrom<P>(
         return invalid(mismatch, 'the creation does not match the mapping entry of its definition')
       const undeclared = undeclaredByMapping(entry, command)
       if (undeclared !== undefined) return undeclared
-      const forked = creation.fork !== undefined && source !== null
-      const residents =
-        forked && continues(source.work, creation.definition.name)
-          ? succeed(inheritedResidents(source.work))
-          : await plannedResidents(
-              ctx,
-              entry.residentReferences ?? [],
-              access,
-              runSources.leftOut,
-              turn,
-            )
+      const residents = await createdResidents(
+        ctx,
+        runSources,
+        { creation, source, entry, turn },
+        access,
+      )
       if ('failure' in residents) return residents
       const preparation = await prepareInitialContext(ctx, command, access)
       if ('failure' in preparation) return preparation

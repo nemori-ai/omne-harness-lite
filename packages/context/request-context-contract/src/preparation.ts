@@ -159,10 +159,7 @@ export function prepareStable<P>(
   const declarations =
     reusable?.layers.toolDeclarations ??
     continued?.declarations ??
-    (layers !== null && layers.tools.token === key.tokens.tools
-      ? layers.tools.declarations
-      : declareTools(input.tools))
-  const kept = input.adopted?.layers?.kind === 'read' ? input.adopted.layers.digest : null
+    declarationsOf(input, key, layers)
   return {
     kind: 'prepared',
     key,
@@ -172,6 +169,21 @@ export function prepareStable<P>(
     declarations,
     layers,
     viewFrom,
-    fixed: { basis: from, kept: continued === null ? null : kept },
+    fixed: { basis: from, kept: continued === null ? null : keptBy(input) },
   }
 }
+
+/** The declarations of a request that continues none: those cached under the same token, or computed. */
+function declarationsOf<P>(
+  input: AssemblyInput<P>,
+  key: PreparedInputKey,
+  layers: CachedAssemblyMaterial | null,
+): StablePreparation['declarations'] {
+  return layers !== null && layers.tools.token === key.tokens.tools
+    ? layers.tools.declarations
+    : declareTools(input.tools)
+}
+
+/** The digest the layers of the continued call were read by; null where they were not read. */
+const keptBy = <P>(input: AssemblyInput<P>): string | null =>
+  input.adopted?.layers?.kind === 'read' ? input.adopted.layers.digest : null
