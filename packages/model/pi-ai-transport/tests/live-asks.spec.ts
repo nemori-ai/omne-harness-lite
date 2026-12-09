@@ -177,7 +177,7 @@ function clock() {
     }
     now = Math.max(now, to)
   }
-  return { timer, advance }
+  return { timer, advance, pending: () => due.size }
 }
 
 /** The segments of a call that asks `asks`, heard as a session hears its messages: each with the identity of its delta. */
@@ -194,7 +194,7 @@ function hearing(asks: readonly LiveAsk[] = ASKS, callerSilenceMs: number | 'def
     for (const fact of factsOf(message, ACCOUNTING)) segments.take(fact, deltaIdOf(message))
   }
   const events = () => out.flatMap(fact => (fact.kind === 'event' ? [fact.event] : []))
-  return { hear, events, advance: time.advance, end: segments.end }
+  return { hear, events, advance: time.advance, end: segments.end, pending: time.pending }
 }
 
 describe('the answer of the last delta of a segment, given out after that segment (C503)', () => {
@@ -414,6 +414,35 @@ describe('an answer about the caller, given out once the caller has said nothing
     ended.end()
     ended.advance(10_000)
     expect(ended.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+  })
+
+  it('waits the same in a call that asks only about the caller', () => {
+    const s = hearing(
+      ASKS.filter(ask => ask.about === 'caller'),
+      'default',
+    )
+    s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    s.hear(caller('d1', 0.95))
+    expect(s.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+    s.advance(CALLER_SILENCE_MS)
+    expect(s.events().at(-1)).toEqual(answer('end_call', 'caller', 0.95, 0, 200))
+  })
+
+  it('starts no clock in a call that asks nothing about the caller', () => {
+    const s = hearing(
+      ASKS.filter(ask => ask.about === 'model'),
+      'default',
+    )
+    s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    expect(s.pending()).toBe(0)
+  })
+
+  it('leaves no clock running once the call has ended', () => {
+    const s = hearing(ASKS, 2000)
+    s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    expect(s.pending()).toBe(1)
+    s.end()
+    expect(s.pending()).toBe(0)
   })
 
   it('makes no answer about the model wait, and the model speaking neither drops one nor starts the silence again', () => {

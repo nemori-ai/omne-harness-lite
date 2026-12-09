@@ -75,7 +75,6 @@ export function transcriptSegments(
         ? []
         : [{ kind: 'event', event: { t: 'answer', name, who, probability, ...span } }]
     })
-    if (facts.length === 0) return
     if (who === 'caller' && !callerSilent) unheard.push(...facts)
     else held.push(...facts)
   }
