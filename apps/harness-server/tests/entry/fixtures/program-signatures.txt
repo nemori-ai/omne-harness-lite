@@ -8,6 +8,8 @@ declare const Files: {
   read(params: { path: string; offset_bytes?: number; limit_bytes?: number }): Promise<{ text: string; offset_bytes: number; next_offset_bytes: number; eof: boolean; version: string }>
   /** Create or replace complete UTF-8 file bytes. */
   write(params: { path: string; text: string; mode: "create" | "replace"; parents?: boolean; expected_version?: string }): Promise<{ version: string; effect: string }>
+  /** Create or replace a file with the original bytes of a content reference. */
+  save(params: { path: string; ref: { storage: string; key: string; mediaType: string; bytes: string; digest: string }; mode: "create" | "replace"; parents?: boolean }): Promise<{ version: string; effect: string; media_type: string; bytes: number }>
   /** Replace exactly one original match and return a diff. */
   edit(params: { path: string; old_text: string; new_text: string }): Promise<{ version: string; effect: string }>
   /** Preflight all exact edits before one batch submission. */
