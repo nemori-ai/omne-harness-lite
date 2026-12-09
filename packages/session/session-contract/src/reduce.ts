@@ -73,10 +73,18 @@ function without(list: readonly InputId[], removed: readonly InputId[]): readonl
   return list.filter(input => !gone.has(input))
 }
 
-function settleLeases(draft: Draft, outcome: RunTerminal['outcome']): string | null {
+function settleLeases(
+  draft: Draft,
+  outcome: RunTerminal['outcome'],
+  carried: readonly InputId[],
+): string | null {
   const returned = draft.unanswered ?? []
   delete draft.unanswered
   if (outcome !== 'failed') return null
+  if (draft.attendance === 'unattended') {
+    draft.pending = without(draft.pending, carried)
+    return null
+  }
   if (returned.some(input => draft.pending.includes(input)))
     return 'a returned input is already pending'
   draft.pending = pendingAfterTerminal({ pending: draft.pending, unanswered: returned }, outcome)
@@ -284,13 +292,15 @@ function applyRunTerminal(
   draft.executions = (draft.executions ?? []).map(item =>
     item.run === entry.terminal.run ? { ...item, ...closed } : item,
   )
+  const carried = [...draft.run.initial, ...draft.handed]
   draft.run = { kind: 'terminal', terminal: entry.terminal }
   if (draft.deferredInputs !== undefined) {
     const { run, outcome } = entry.terminal
+    const waits = outcome === 'failed' && draft.attendance !== 'unattended'
     draft.deferredInputs = draft.deferredInputs.flatMap(held => {
       if (!draft.pending.includes(held.input)) return []
       if (held.run !== run) return [held]
-      return outcome === 'failed' ? [{ ...held, run: null }] : []
+      return waits ? [{ ...held, run: null }] : []
     })
   }
   // No action of an ended Run starts any more: none holds a once authorization.
@@ -299,7 +309,7 @@ function applyRunTerminal(
   draft.taken = []
   draft.waiting = []
   draft.callWaits = []
-  return settleLeases(draft, entry.terminal.outcome)
+  return settleLeases(draft, entry.terminal.outcome, carried)
 }
 
 function apply(

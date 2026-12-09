@@ -68,9 +68,21 @@ const run = (graph: object, input: string): PlannedCall => ({
   params: { graph, input },
 })
 
+type Tree = Parameters<Parameters<typeof onReleaseTree>[1]>[0]
+
+async function waitsForNobody(tree: Tree, session: string) {
+  const target = { tenant: tenantOf(savedTenant(tree.home)), session }
+  expect(await tree.clients.session['read-waiting'](target)).toMatchObject({
+    outcome: 'succeeded',
+    body: { waiting: null },
+  })
+  const pending = await tree.clients.session['read-pending']({ ...target, after: null, limit: 10 })
+  expect(pending).toMatchObject({ outcome: 'succeeded', body: { inputs: [] } })
+}
+
 describe('a workflow on the release tree (C305, C306, C307)', () => {
   it(
-    'a graph that does not check is refused with every place and leaves no dispatch and no session; one that checks runs once in a session of its own and its final reply is the outcome; one that fails says the node it stopped at',
+    'a graph that does not check is refused with every place and leaves no dispatch and no session; one that checks runs once in a session of its own and its final reply is the outcome; one that fails says the node it stopped at, and its session waits for nobody',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
       const exitCode = await onReleaseTree(OPTIONS, async tree => {
@@ -126,7 +138,10 @@ describe('a workflow on the release tree (C305, C306, C307)', () => {
         expect(failed.outcomes).toContain(
           'run-failed: the run failed at node give_up: the items are not there',
         )
-        expect((await registry.made())[1]).toMatchObject({ mode: 'workflow', state: 'failed' })
+        const second = (await registry.made())[1]
+        expect(second).toMatchObject({ mode: 'workflow', state: 'failed' })
+        if (second === undefined) throw new Error('no failed workflow')
+        await waitsForNobody(tree, second.session)
       })
       expect(exitCode).toBe(0)
     },
@@ -163,7 +178,10 @@ describe('a workflow on the release tree (C305, C306, C307)', () => {
         expect(failed.outcomes).toContain(
           'run-failed: the run failed at node give_up: the sums do not match',
         )
-        expect((await registry.made())[0]).toMatchObject({ mode: 'workflow', state: 'failed' })
+        const only = (await registry.made())[0]
+        expect(only).toMatchObject({ mode: 'workflow', state: 'failed' })
+        if (only === undefined) throw new Error('no failed workflow')
+        await waitsForNobody(tree, only.session)
       })
       expect(exitCode).toBe(0)
     },
