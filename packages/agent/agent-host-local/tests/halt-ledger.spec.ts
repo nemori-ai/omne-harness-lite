@@ -5,7 +5,11 @@ import { ok } from './host-support.ts'
 
 const execution = (name: string) => ok(decodeAgentExecutionId(name))
 const step = (ordinal: number) => ok(decodeStepId(`step-${String(ordinal)}`))
-const halt = (at: number) => ({ step: step(at), failure: 'invalid' as const })
+const halt = (at: number, closing = false) => ({
+  step: step(at),
+  failure: 'invalid' as const,
+  closing,
+})
 
 describe('the halts of an execution at one step', () => {
   it('refuses the resume once the execution halted the limit of times at one step', () => {
@@ -32,11 +36,29 @@ describe('the halts of an execution at one step', () => {
 
   it('counts a halt before the first step as its own step', () => {
     const ledger = createHaltLedger({ limit: 2, capacity: 8 })
-    ledger.record(execution('a'), { step: null, failure: 'unavailable' })
-    ledger.record(execution('a'), { step: null, failure: 'unavailable' })
+    ledger.record(execution('a'), { step: null, failure: 'unavailable', closing: false })
+    ledger.record(execution('a'), { step: null, failure: 'unavailable', closing: false })
     expect(ledger.refusal(execution('a'))).toMatchObject({
       reason: 'halted 2 times before the first step on unavailable',
     })
+  })
+
+  it('counts the halts of closing apart from the halts of advancing at the same step', () => {
+    const ledger = createHaltLedger({ limit: 2, capacity: 8 })
+    ledger.record(execution('a'), halt(2))
+    ledger.record(execution('a'), halt(2, true))
+    expect(ledger.refusal(execution('a'))).toBeNull()
+    expect(ledger.stuckClosing(execution('a'))).toBeNull()
+    ledger.record(execution('a'), halt(2, true))
+    expect(ledger.stuckClosing(execution('a'))).toBe('halted 2 times at step-2 on invalid')
+    expect(ledger.refusal(execution('a'))?.kind).toBe('invalid')
+  })
+
+  it('names no closing as stuck for halts of advancing, however many', () => {
+    const ledger = createHaltLedger({ limit: 2, capacity: 8 })
+    for (let stop = 0; stop < 4; stop += 1) ledger.record(execution('a'), halt(2))
+    expect(ledger.refusal(execution('a'))?.kind).toBe('invalid')
+    expect(ledger.stuckClosing(execution('a'))).toBeNull()
   })
 
   it('keeps each execution apart and forgets one that is named', () => {

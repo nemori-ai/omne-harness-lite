@@ -30,7 +30,10 @@ import { generationCodec } from './images/binding.ts'
 import {
   isBindingOf,
   type PiChatBinding,
+  type PiDecisionsBinding,
   type PiFamilyBinding,
+  type PiGenerationBinding,
+  type PiLiveBinding,
   type PiMaterializedMedia,
   type PiResponseDecoder,
 } from './family.ts'
@@ -167,6 +170,83 @@ function chatSend(
   }
 }
 
+type Unsupported = (field: string) => { failure: TransportFailure }
+
+function decisionsSend(
+  binding: PiDecisionsBinding,
+  request: Extract<FixedModelRequest, { kind: 'decisions' }>,
+  { maxDecisionBytes, json }: SendLimits,
+  unsupported: Unsupported,
+): Outcome<PiSend, TransportFailure> {
+  if (maxDecisionBytes === undefined) return unsupported('limits.decisions')
+  const codec = decisionsCodec(binding, request.ask, { maxRequestBytes: maxDecisionBytes, json })
+  return {
+    ok: {
+      adoption: binding.adoption,
+      endpoint: binding.endpoint,
+      representation: DECISION_REPRESENTATION,
+      replayFormat: null,
+      references: [],
+      images: [],
+      media: async () => ({ ok: [] }),
+      readImage: async () => ({ failure: NOT_IN_REQUEST }),
+      ...codec,
+      release: binding.release,
+    },
+  }
+}
+
+function liveSend(
+  binding: PiLiveBinding,
+  request: Extract<FixedModelRequest, { kind: 'live' }>,
+  unsupported: Unsupported,
+): Outcome<PiSend, TransportFailure> {
+  if (request.standby !== undefined) return unsupported('request.standby')
+  const { instructions, history, voice, media, asks = [] } = request
+  const model = binding.supplier.model
+  const start =
+    media.via === 'link'
+      ? startMessage({ model, instructions, history, voice, audio: media.audio, asks })
+      : directSession({ model, instructions, history, voice, asks })
+  if ('failure' in start) return unsupported(start.failure)
+  const { adoption, release } = binding
+  return {
+    ok: {
+      adoption,
+      endpoint: media.via === 'link' ? binding.endpoint : 'live-sessions-direct',
+      representation: LIVE_REPRESENTATION,
+      via: media.via,
+      start: start.ok,
+      ...(asks.length === 0 ? {} : { asks }),
+      release,
+    },
+  }
+}
+
+function generationSend(
+  binding: PiGenerationBinding,
+  request: Extract<FixedModelRequest, { kind: 'generation' }>,
+  { maxProductBytes, json }: SendLimits,
+  unsupported: Unsupported,
+): Outcome<PiSend, TransportFailure> {
+  if (maxProductBytes === undefined) return unsupported('limits.generation')
+  const inputs = generationInputs(binding, request.parameters)
+  return {
+    ok: {
+      adoption: binding.adoption,
+      endpoint: binding.endpoint,
+      representation: GENERATION_REPRESENTATION,
+      replayFormat: null,
+      references: inputs.map(input => input.reference),
+      images: [],
+      media: (read, signal) => gatherGenerationMedia(inputs, read, signal),
+      readImage: async () => ({ failure: NOT_IN_REQUEST }),
+      ...generationCodec(binding, request.parameters, { maxProductBytes, json }),
+      release: binding.release,
+    },
+  }
+}
+
 /** Pairs a binding with a request of its own kind of model (MD-51); another kind answers unsupported. */
 export function sendOf(
   binding: PiFamilyBinding,
@@ -174,7 +254,7 @@ export function sendOf(
   index: number,
   limits: SendLimits,
 ): Outcome<PiSend, TransportFailure> {
-  const unsupported = (field: string): { failure: TransportFailure } => ({
+  const unsupported: Unsupported = field => ({
     failure: { kind: 'unsupported', field, adapter: binding.adoption },
   })
   switch (request.kind) {
@@ -182,72 +262,18 @@ export function sendOf(
       return isBindingOf(binding, 'llm')
         ? chatSend(binding, request, index)
         : unsupported('request.kind')
-    case 'decisions': {
-      if (!isBindingOf(binding, 'decisions')) return unsupported('request.kind')
-      const { maxDecisionBytes, json } = limits
-      if (maxDecisionBytes === undefined) return unsupported('limits.decisions')
-      const codec = decisionsCodec(binding, request.ask, {
-        maxRequestBytes: maxDecisionBytes,
-        json,
-      })
-      return {
-        ok: {
-          adoption: binding.adoption,
-          endpoint: binding.endpoint,
-          representation: DECISION_REPRESENTATION,
-          replayFormat: null,
-          references: [],
-          images: [],
-          media: async () => ({ ok: [] }),
-          readImage: async () => ({ failure: NOT_IN_REQUEST }),
-          ...codec,
-          release: binding.release,
-        },
-      }
-    }
-    case 'live': {
-      if (!isBindingOf(binding, 'live')) return unsupported('request.kind')
-      if (request.standby !== undefined) return unsupported('request.standby')
-      const { instructions, history, voice, media, asks = [] } = request
-      const model = binding.supplier.model
-      const start =
-        media.via === 'link'
-          ? startMessage({ model, instructions, history, voice, audio: media.audio, asks })
-          : directSession({ model, instructions, history, voice, asks })
-      if ('failure' in start) return unsupported(start.failure)
-      const { adoption, release } = binding
-      return {
-        ok: {
-          adoption,
-          endpoint: media.via === 'link' ? binding.endpoint : 'live-sessions-direct',
-          representation: LIVE_REPRESENTATION,
-          via: media.via,
-          start: start.ok,
-          ...(asks.length === 0 ? {} : { asks }),
-          release,
-        },
-      }
-    }
-    case 'generation': {
-      if (!isBindingOf(binding, 'generation')) return unsupported('request.kind')
-      const { maxProductBytes, json } = limits
-      if (maxProductBytes === undefined) return unsupported('limits.generation')
-      const inputs = generationInputs(binding, request.parameters)
-      return {
-        ok: {
-          adoption: binding.adoption,
-          endpoint: binding.endpoint,
-          representation: GENERATION_REPRESENTATION,
-          replayFormat: null,
-          references: inputs.map(input => input.reference),
-          images: [],
-          media: (read, signal) => gatherGenerationMedia(inputs, read, signal),
-          readImage: async () => ({ failure: NOT_IN_REQUEST }),
-          ...generationCodec(binding, request.parameters, { maxProductBytes, json }),
-          release: binding.release,
-        },
-      }
-    }
+    case 'decisions':
+      return isBindingOf(binding, 'decisions')
+        ? decisionsSend(binding, request, limits, unsupported)
+        : unsupported('request.kind')
+    case 'live':
+      return isBindingOf(binding, 'live')
+        ? liveSend(binding, request, unsupported)
+        : unsupported('request.kind')
+    case 'generation':
+      return isBindingOf(binding, 'generation')
+        ? generationSend(binding, request, limits, unsupported)
+        : unsupported('request.kind')
     default: {
       const _exhaustive: never = request
       return _exhaustive

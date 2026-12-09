@@ -105,6 +105,8 @@ export interface AgentJournalRecording<P> {
   ): Reply<CommandReceipt>
   control(input: Parameters<AgentExecutionControl<P>['control']>[0]): Reply<CommandReceipt>
   acknowledge(input: Parameters<AgentExecutionEvents<P>['acknowledge']>[0]): Reply<CommandReceipt>
+  /** Ends the record as failed without its loop entries; refused while the Run of the execution has no terminal (Agent SPEC「放弃」). */
+  abandon(input: ExecutionMutation<P> & Readonly<{ cause: DurableEvidence }>): Reply<CommandReceipt>
   recordResult(
     input: ExecutionMutation<P> &
       Readonly<{

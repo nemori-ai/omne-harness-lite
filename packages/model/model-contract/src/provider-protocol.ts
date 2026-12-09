@@ -33,6 +33,7 @@ import type { ContinuedCall, WirePrefix, WireRecord } from './cache-account.ts'
 import type {
   AbandonInput,
   AbandonReceipt,
+  AccountClosure,
   AckInput,
   AckReceipt,
   Admission,
@@ -401,7 +402,7 @@ export interface ModelCommands<P> {
         operation: ModelOperationId
         dispatch: DispatchId
         revision: string
-        receipt: DurableEvidence
+        closure: AccountClosure
       }>,
   ): Reply<Revision>
   advanceCleanup(

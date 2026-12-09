@@ -26,6 +26,7 @@ import { big, definite, oneRow, packed, rowsOf, text, type Row } from './support
 
 const OWNER = '@omne-harness/session-storage-sql'
 const MAX_ROWS = 10_000
+const NO_TERMINAL = 'the Run of the execution has no terminal'
 
 type Planted = Readonly<{
   position: string
@@ -294,6 +295,12 @@ function runCheck(port: ParticipantPort, check: SessionCheck): ParticipantReply 
         ? checked(null, null)
         : stopped({ kind: 'stale-advance', current: run.advance })
     }
+    case 'abandon': {
+      const judged = judgeCompletion(snapshot, execution)
+      return judged.kind === 'terminal' || judged.kind === 'cancelled'
+        ? checked(null, null)
+        : stopped({ kind: 'invalid', field: 'execution', reason: NO_TERMINAL })
+    }
     case 'finish': {
       const judged = judgeCompletion(snapshot, execution, check.conclusion)
       const changed = stopped({ kind: 'changed', revision: snapshot.revision })
@@ -323,7 +330,7 @@ function runCheck(port: ParticipantPort, check: SessionCheck): ParticipantReply 
   }
 }
 
-const KINDS = new Set(['open', 'submit', 'attach', 'finish'])
+const KINDS = new Set(['open', 'submit', 'attach', 'finish', 'abandon'])
 
 export function runChecks(
   facts: Readonly<Record<string, JsonValue>>,

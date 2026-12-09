@@ -247,17 +247,34 @@ export class CallDevice {
   }
 
   async #prepare(attempt: Attempt): Promise<void> {
-    const { browser, clock } = this.#options
+    const mic = await this.#microphone(attempt)
+    if (mic === null) return
+    const offer = await offerWithin(this.#peerFor(attempt, mic), this.#options.clock)
+    if (!this.#current(attempt)) return
+    this.#dispatch(
+      offer === null
+        ? { kind: 'not-prepared', failure: { kind: 'offer-timeout' } }
+        : { kind: 'prepared', offer },
+    )
+  }
+
+  async #microphone(attempt: Attempt): Promise<MicStream | null> {
     let mic: MicStream
     try {
-      mic = await browser.microphone()
+      mic = await this.#options.browser.microphone()
     } catch (error) {
       if (this.#current(attempt))
         this.#dispatch({ kind: 'not-prepared', failure: micFailure(error) })
-      return
+      return null
     }
     attempt.mic = mic
-    if (!this.#current(attempt)) return stopTracks(mic)
+    if (this.#current(attempt)) return mic
+    stopTracks(mic)
+    return null
+  }
+
+  #peerFor(attempt: Attempt, mic: MicStream): Peer {
+    const { browser } = this.#options
     attempt.local = browser.meter?.(mic) ?? null
     const peer = browser.peer()
     attempt.peer = peer
@@ -273,19 +290,7 @@ export class CallDevice {
     })
     for (const track of mic.getTracks()) peer.addTrack(track, mic)
     peer.createDataChannel('oai-events')
-    const offer = await new Promise<string | null>(resolve => {
-      const cancel = clock.after(OFFER_TIMEOUT_MS, () => resolve(null))
-      void madeOffer(peer, clock).then(
-        made => (cancel(), resolve(made)),
-        () => (cancel(), resolve(null)),
-      )
-    })
-    if (!this.#current(attempt)) return
-    this.#dispatch(
-      offer === null
-        ? { kind: 'not-prepared', failure: { kind: 'offer-timeout' } }
-        : { kind: 'prepared', offer },
-    )
+    return peer
   }
 
   async #give(attempt: Attempt, offer: string): Promise<void> {
@@ -317,41 +322,48 @@ export class CallDevice {
   }
 
   async #observe(attempt: Attempt, leg: string): Promise<void> {
-    const { client, tenant, session, clock } = this.#options
+    const { clock } = this.#options
     while (this.#current(attempt)) {
-      const watch = new AbortController()
-      attempt.watch = watch
-      const frames = client.observe.leg({ tenant, session, leg }, { signal: watch.signal })
-      try {
-        for (;;) {
-          const next = await frames.next()
-          if (!this.#current(attempt)) return
-          if (next.done === true) {
-            const end = next.value
-            if (end.kind === 'ended' && end.reason === 'ended') return
-            if (end.kind === 'refused' && end.outcome === 'invalid') {
-              this.#dispatch({ kind: 'ended', reason: LOST })
-              return
-            }
-            break
-          }
-          this.#seen(attempt)
-          const frame = next.value
-          if (frame.kind === 'answer')
-            this.#dispatch({ kind: 'connected', answer: frame.answer, at: clock.now() })
-          else if (frame.view.state === 'ended')
-            this.#dispatch({ kind: 'ended', reason: frame.view.reason })
-          else if (frame.view.state !== 'ready') this.#set({ legTaken: true })
-        }
-      } catch {
-        if (!this.#current(attempt)) return
-      }
+      if ((await this.#follow(attempt, leg)) === 'done') return
       this.#unseen(attempt)
       await new Promise<void>(resolve => {
         attempt.retry = clock.after(RETRY_MS, resolve)
       })
       attempt.retry = null
     }
+  }
+
+  async #follow(attempt: Attempt, leg: string): Promise<'done' | 'again'> {
+    const { client, tenant, session } = this.#options
+    const watch = new AbortController()
+    attempt.watch = watch
+    const frames = client.observe.leg({ tenant, session, leg }, { signal: watch.signal })
+    try {
+      for (;;) {
+        const next = await frames.next()
+        if (!this.#current(attempt)) return 'done'
+        if (next.done === true) return this.#watchEnded(next.value)
+        this.#seen(attempt)
+        this.#saw(next.value)
+      }
+    } catch {
+      return this.#current(attempt) ? 'again' : 'done'
+    }
+  }
+
+  #watchEnded(end: Extract<WatchStep, { done: true }>['value']): 'done' | 'again' {
+    if (end.kind === 'ended' && end.reason === 'ended') return 'done'
+    if (end.kind !== 'refused' || end.outcome !== 'invalid') return 'again'
+    this.#dispatch({ kind: 'ended', reason: LOST })
+    return 'done'
+  }
+
+  #saw(frame: Exclude<WatchStep, { done: true }>['value']): void {
+    if (frame.kind === 'answer')
+      this.#dispatch({ kind: 'connected', answer: frame.answer, at: this.#options.clock.now() })
+    else if (frame.view.state === 'ended')
+      this.#dispatch({ kind: 'ended', reason: frame.view.reason })
+    else if (frame.view.state !== 'ready') this.#set({ legTaken: true })
   }
 
   async #apply(attempt: Attempt, answer: string): Promise<void> {
@@ -395,6 +407,17 @@ const fresh = (request: string, sources: readonly string[] | undefined): Attempt
 })
 
 /** Makes the offer and waits until its candidates are gathered, or until ICE_GATHER_MS, as the probe did. */
+type WatchStep = Awaited<ReturnType<ReturnType<LiveClient['observe']['leg']>['next']>>
+
+const offerWithin = (peer: Peer, clock: DeviceClock) =>
+  new Promise<string | null>(resolve => {
+    const cancel = clock.after(OFFER_TIMEOUT_MS, () => resolve(null))
+    void madeOffer(peer, clock).then(
+      made => (cancel(), resolve(made)),
+      () => (cancel(), resolve(null)),
+    )
+  })
+
 async function madeOffer(peer: Peer, clock: DeviceClock): Promise<string | null> {
   const offer = await peer.createOffer()
   await peer.setLocalDescription(offer)

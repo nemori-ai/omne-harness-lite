@@ -1362,6 +1362,20 @@ export type SessionRunLookup = Readonly<{
 export {};
 ```
 
+## 声明文件 `decide-accept.d.ts`
+
+```ts
+import { type SessionIntakeLimits } from './intake.ts';
+import { type DecideReads, type Decision } from './judgments.ts';
+import type { SessionCommand } from './ports.ts';
+import type { WorkSnapshot } from './values.ts';
+type AcceptCommand = Extract<SessionCommand, {
+    kind: 'accept';
+}>;
+export declare function decideAccept(snapshot: WorkSnapshot, command: AcceptCommand, limits: SessionIntakeLimits, reads: DecideReads): Decision;
+export {};
+```
+
 ## 声明文件 `decide-control.d.ts`
 
 ```ts
@@ -1561,6 +1575,8 @@ import type { Adoption, DurableEvidence, RunId, SessionOperationId } from './ide
 import type { AdoptionNote, WorkSnapshot, ResidentAdoption, RunEnd, RunTerminal } from './values.ts';
 import type { HistoryEntry, SessionFailure, StartAdoption } from './faces.ts';
 import type { Decision, EncodedEntry } from './judgments.ts';
+type Origin = HistoryEntry['origin'];
+export declare function sessionOrigin(source: DurableEvidence, via?: Origin['via']): Origin;
 export declare const rejected: (failure: SessionFailure) => Decision;
 export declare const invalid: (field: string, reason: string) => Decision;
 export declare const entries: (values: readonly EncodedEntry[]) => Decision;
@@ -1579,6 +1595,7 @@ export declare function terminalEntries(snapshot: WorkSnapshot, terminal: RunTer
     disposition: DurableEvidence;
     end: RunEnd | null;
 }>): EncodedEntry[];
+export {};
 ```
 
 ## 声明文件 `declared-entries.d.ts`
@@ -4615,8 +4632,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:1a9687bdb052312ddab9b8afd46a30a39ee2632843de10335433f85431475bd5";
-export declare const SESSION_RELEASE_DIGEST = "sha256:1a9687bdb052312ddab9b8afd46a30a39ee2632843de10335433f85431475bd5";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:c7dfc81ab88f93926335fb90fc8c47c921e042cbeddef1e26de312894534f1d0";
+export declare const SESSION_RELEASE_DIGEST = "sha256:c7dfc81ab88f93926335fb90fc8c47c921e042cbeddef1e26de312894534f1d0";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

@@ -163,6 +163,11 @@ export class TenantGovernanceHost {
     return renewal
   }
 
+  /** True once the host was told to close: an opening in hand should take up nothing more. */
+  get halted(): boolean {
+    return this.closing
+  }
+
   async runtime(tenantRef: string): Promise<Runtime | undefined> {
     if (this.closing) return undefined
     let entry = await this.entry(tenantRef)

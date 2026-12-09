@@ -255,6 +255,8 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: [
       'storage',
       'tenantDomainLookup',
+      'tenantDomains',
+      'tenantDomainScannerPrincipal',
       'principalVerifier',
       'tenantStanding',
       'standingReservations',
@@ -336,6 +338,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantDomains',
       'tenantDomainLookup',
       'tenantDomainRegistration',
+      'tenantRegistrations',
       'sessionPrincipalBindings',
       'sessionScopeOwners',
       'sessionHistoryLog',

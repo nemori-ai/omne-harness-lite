@@ -1,0 +1,6 @@
+positive.cfg pass
+bad-cut-by-conditions.cfg FixedStaysPut
+bad-adopt-into-fixed.cfg FixedStaysPut
+bad-skip-notice.cfg ToldTheTruth
+bad-split-prepare.cfg ToldTheTruth
+bad-trust-declaration.cfg NoIllegalRun

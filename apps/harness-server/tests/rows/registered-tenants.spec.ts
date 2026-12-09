@@ -1,6 +1,6 @@
 import type { TenantDomainListing } from '@omne-harness/sql-contract'
 import { describe, expect, it } from 'vitest'
-import { openRegisteredTenants } from '../../src/rows/registered-tenants.ts'
+import { openRegisteredTenants, tenantOpeningQueue } from '../../src/rows/registered-tenants.ts'
 
 const domain = (scope: 'tenant' | 'system', tenant: string) => ({
   tenant,
@@ -107,5 +107,107 @@ describe('opening the registered tenants', () => {
     expect(seen.warnings).toEqual([
       'execution log opening: the tenant t-2 did not open: the domain is not ready; it opens on first use',
     ])
+  })
+})
+
+describe('the queue that opens tenants one at a time', () => {
+  const turn = () => new Promise(resolve => setImmediate(resolve))
+
+  function queued(fails: readonly string[] = []) {
+    const opening: string[] = []
+    const warnings: string[] = []
+    const gates = new Map<string, () => void>()
+    const queue = tenantOpeningQueue('governance opening', {
+      open: async tenant => {
+        opening.push(tenant)
+        await new Promise<void>(open => gates.set(tenant, open))
+        if (fails.includes(tenant)) throw new Error('the domain is not ready')
+      },
+      warn: message => warnings.push(message),
+    })
+    const settle = async (tenant: string) => {
+      gates.get(tenant)?.()
+      await turn()
+    }
+    return { queue, opening, warnings, settle }
+  }
+
+  it('opens the first tenant at once and each later one when the one before settled, in the order they came', async () => {
+    const { queue, opening, settle } = queued()
+    queue.add('a')
+    queue.add('b')
+    queue.add('c')
+    await turn()
+    expect(opening).toEqual(['a'])
+    await settle('a')
+    expect(opening).toEqual(['a', 'b'])
+    queue.add('d')
+    await settle('b')
+    expect(opening).toEqual(['a', 'b', 'c'])
+    await settle('c')
+    expect(opening).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('opens again a tenant that comes after the queue ran empty, and one that comes twice', async () => {
+    const { queue, opening, settle } = queued()
+    queue.add('a')
+    await turn()
+    await settle('a')
+    queue.add('a')
+    queue.add('b')
+    await turn()
+    expect(opening).toEqual(['a', 'a'])
+    await settle('a')
+    expect(opening).toEqual(['a', 'a', 'b'])
+  })
+
+  it.each(Array.from({ length: 12 }, (_, ticks) => ticks))(
+    'opens a tenant that comes %i microtasks after the last one settled, with nothing else to wake it',
+    async ticks => {
+      const opening: string[] = []
+      const settled = Promise.withResolvers<void>()
+      const queue = tenantOpeningQueue('governance opening', {
+        open: async tenant => {
+          opening.push(tenant)
+          if (tenant === 'a') await settled.promise
+        },
+        warn: () => {},
+      })
+      queue.add('a')
+      await turn()
+      settled.resolve()
+      for (let tick = 0; tick < ticks; tick += 1) await Promise.resolve()
+      queue.add('b')
+      await turn()
+      expect(opening).toEqual(['a', 'b'])
+    },
+  )
+
+  it('says which tenant did not open, does not open it again, and goes on to the next', async () => {
+    const { queue, opening, warnings, settle } = queued(['a'])
+    queue.add('a')
+    queue.add('b')
+    await turn()
+    await settle('a')
+    expect(opening).toEqual(['a', 'b'])
+    await settle('b')
+    expect(opening).toEqual(['a', 'b'])
+    expect(warnings).toEqual([
+      'governance opening: the tenant a did not open: the domain is not ready; it opens on first use',
+    ])
+  })
+
+  it('takes no further tenant once stopped: not the ones waiting, not the ones that come after', async () => {
+    const { queue, opening, warnings, settle } = queued()
+    queue.add('a')
+    queue.add('b')
+    await turn()
+    queue.stop()
+    queue.add('c')
+    await settle('a')
+    queue.stop()
+    await turn()
+    expect(opening).toEqual(['a'])
+    expect(warnings).toEqual([])
   })
 })
