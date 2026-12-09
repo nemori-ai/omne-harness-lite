@@ -8,7 +8,7 @@ export const SEGMENT_GAP_MS = 1500
 export const SEGMENT_QUIET_MS = 1500
 /** A segment this long is given out at once. */
 export const SEGMENT_MAX_CHARS = 600
-export const CALLER_HOLD_MS = 2000
+export const CALLER_SILENCE_MS = 2000
 
 /** Calls `fire` once after `ms` of wall time unless the returned cancel is called first. */
 export type LiveTimer = (ms: number, fire: () => void) => () => void
@@ -42,16 +42,16 @@ export function transcriptSegments(
     emit: (fact: LiveFact) => void
     timer: LiveTimer
     asks?: readonly LiveAsk[]
-    callerHoldMs?: number
+    callerSilenceMs?: number
   }>,
 ) {
   const asked = input.asks ?? []
-  const hold = input.callerHoldMs ?? CALLER_HOLD_MS
-  const holding = new Set<() => void>()
-  const drop = () => {
-    for (const cancel of holding) cancel()
-    holding.clear()
-  }
+  const silence = asked.some(ask => ask.about === 'caller')
+    ? (input.callerSilenceMs ?? CALLER_SILENCE_MS)
+    : 0
+  const unheard: Held[] = []
+  let callerSilent = true
+  let cancelSilence = () => {}
   const open = new Map<Who, Open>()
   const waiting = new Map<string, Span & Readonly<{ who: Who }>>()
   let ended = false
@@ -76,16 +76,19 @@ export function transcriptSegments(
         : [{ kind: 'event', event: { t: 'answer', name, who, probability, ...span } }]
     })
     if (facts.length === 0) return
-    if (who !== 'caller' || hold === 0) {
-      held.push(...facts)
-      return
-    }
-    const cancel = input.timer(hold, () => {
-      holding.delete(cancel)
-      held.push(...facts)
+    if (who === 'caller' && !callerSilent) unheard.push(...facts)
+    else held.push(...facts)
+  }
+  const callerSpoke = () => {
+    unheard.length = 0
+    cancelSilence()
+    if (silence === 0) return
+    callerSilent = false
+    cancelSilence = input.timer(silence, () => {
+      callerSilent = true
+      held.push(...unheard.splice(0))
       release()
     })
-    holding.add(cancel)
   }
   const giveOut = (who: Who) => {
     const segment = open.get(who)
@@ -108,7 +111,7 @@ export function transcriptSegments(
     for (const [who] of earliest) giveOut(who)
   }
   const said = (who: Who, startMs: number, endMs: number, text: string, id: string | null) => {
-    if (who === 'caller') drop()
+    if (who === 'caller') callerSpoke()
     const before = open.get(who)
     if (before !== undefined && startMs - before.endMs > SEGMENT_GAP_MS) giveOut(who)
     const fresh: Open = { startMs, endMs, text: '', cancel: () => {}, deltas: [], early: new Map() }
@@ -148,7 +151,8 @@ export function transcriptSegments(
       giveOutAll()
       ended = true
       waiting.clear()
-      drop()
+      unheard.length = 0
+      cancelSilence()
     },
   }
 }

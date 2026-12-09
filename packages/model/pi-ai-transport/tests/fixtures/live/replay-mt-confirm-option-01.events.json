@@ -10,17 +10,7 @@
   }
  },
  {
-  "t": 10898,
-  "event": {
-   "t": "transcript",
-   "who": "model",
-   "startMs": 6200,
-   "endMs": 9200,
-   "text": "可以,但我得先问一下你从哪里出发?"
-  }
- },
- {
-  "t": 11525,
+  "t": 10025,
   "event": {
    "t": "answer",
    "name": "asks",
@@ -28,6 +18,16 @@
    "probability": 0.96,
    "startMs": 3200,
    "endMs": 6400
+  }
+ },
+ {
+  "t": 10898,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 6200,
+   "endMs": 9200,
+   "text": "可以,但我得先问一下你从哪里出发?"
   }
  },
  {
@@ -101,17 +101,7 @@
   }
  },
  {
-  "t": 35172,
-  "event": {
-   "t": "transcript",
-   "who": "model",
-   "startMs": 30200,
-   "endMs": 33600,
-   "text": "嗯,那你从哪个城市或大概哪个区域出发?"
-  }
- },
- {
-  "t": 35732,
+  "t": 34232,
   "event": {
    "t": "answer",
    "name": "closes",
@@ -119,6 +109,16 @@
    "probability": 0.89,
    "startMs": 28800,
    "endMs": 30600
+  }
+ },
+ {
+  "t": 35172,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 30200,
+   "endMs": 33600,
+   "text": "嗯,那你从哪个城市或大概哪个区域出发?"
   }
  },
  {

@@ -20,15 +20,7 @@
   }
  },
  {
-  "t": 8558,
-  "event": {
-   "t": "delegation",
-   "id": "item_Et6CUYuC8EfPAgElDzo0l",
-   "offsetMs": 7200
-  }
- },
- {
-  "t": 9444,
+  "t": 7944,
   "event": {
    "t": "answer",
    "name": "asks",
@@ -36,6 +28,14 @@
    "probability": 1,
    "startMs": 3200,
    "endMs": 4800
+  }
+ },
+ {
+  "t": 8558,
+  "event": {
+   "t": "delegation",
+   "id": "item_Et6CUYuC8EfPAgElDzo0l",
+   "offsetMs": 7200
   }
  },
  {
@@ -110,7 +110,7 @@
   }
  },
  {
-  "t": 27742,
+  "t": 26242,
   "event": {
    "t": "answer",
    "name": "closes",
@@ -149,7 +149,7 @@
   }
  },
  {
-  "t": 43009,
+  "t": 41751,
   "event": {
    "t": "answer",
    "name": "asks",
@@ -160,7 +160,7 @@
   }
  },
  {
-  "t": 43009,
+  "t": 41751,
   "event": {
    "t": "answer",
    "name": "later",
@@ -171,7 +171,7 @@
   }
  },
  {
-  "t": 43009,
+  "t": 41751,
   "event": {
    "t": "answer",
    "name": "keep",

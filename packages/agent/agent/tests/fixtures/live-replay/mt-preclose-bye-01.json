@@ -11,7 +11,7 @@
    }
   },
   {
-   "t": 9883,
+   "t": 8383,
    "event": {
     "t": "answer",
     "name": "asks",
@@ -52,6 +52,17 @@
    }
   },
   {
+   "t": 20684,
+   "event": {
+    "t": "answer",
+    "name": "closes",
+    "who": "caller",
+    "probability": 0.98,
+    "startMs": 18800,
+    "endMs": 20000
+   }
+  },
+  {
    "t": 21423,
    "event": {
     "t": "transcript",
@@ -70,17 +81,6 @@
     "probability": 1,
     "startMs": 19800,
     "endMs": 23000
-   }
-  },
-  {
-   "t": 22184,
-   "event": {
-    "t": "answer",
-    "name": "closes",
-    "who": "caller",
-    "probability": 0.98,
-    "startMs": 18800,
-    "endMs": 20000
    }
   },
   {
@@ -136,7 +136,7 @@
    }
   },
   {
-   "t": 32354,
+   "t": 30854,
    "event": {
     "t": "answer",
     "name": "closes",
@@ -148,7 +148,7 @@
   }
  ],
  "hangsUp": {
-  "t": 22184,
+  "t": 21548,
   "startMs": 18800
  }
 }

@@ -20,7 +20,7 @@
   }
  },
  {
-  "t": 9937,
+  "t": 8437,
   "event": {
    "t": "answer",
    "name": "asks",
@@ -89,7 +89,7 @@
   }
  },
  {
-  "t": 23595,
+  "t": 22095,
   "event": {
    "t": "answer",
    "name": "closes",
