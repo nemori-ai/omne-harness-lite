@@ -135,6 +135,20 @@ describe('what the model is told when a session adopts a resident tool', () => {
     ])
   })
 
+  it('is written before the first run of a forked session: its first request carries the declarations of its source', async () => {
+    const s = scene()
+    await s.create()
+    const made = await s.read()
+    const fork = { source: made.session, point: { epoch: 'epoch:1', upper: '2', position: '3' } }
+    const snapshot = { ...made, creation: { ...made.creation, fork } }
+    const first = { residents: [tool('Shell')], keys: keyed('Shell'), notice: NOTICE }
+    expect(written(decide(snapshot, reload(s, snapshot, first), [], null, reads))).toEqual([
+      'session.tool-resident-admitted',
+      'message.system_reminder',
+      'session.adoption',
+    ])
+  })
+
   it('is refused when it is no system reminder', async () => {
     const s = await ranOnce()
     const snapshot = await s.read()

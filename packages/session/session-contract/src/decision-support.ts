@@ -150,14 +150,18 @@ export function adoptionEntries(
   const keys = material === undefined ? {} : { residentKeys: material.keys }
   return entries([
     ...residents.entries,
-    ...(notice !== undefined && admits && snapshot.run.kind !== 'none'
+    ...(notice !== undefined && admits && continuesLayers(snapshot)
       ? [noticeEntry(notice, source)]
       : []),
     encodeEntry({ kind: 'session.adoption', adopted: candidate, ...keys }, originOf(source)),
   ])
 }
 
-// Before its first run a session has fixed no request: the first one declares every tool it keeps.
+// A session that ran continues the layers of its last request; a forked one, before its first run, those of its source.
+// Any other has fixed no request before its first run: that one declares every tool it keeps.
+const continuesLayers = (snapshot: WorkSnapshot): boolean =>
+  snapshot.run.kind !== 'none' || snapshot.creation.fork !== undefined
+
 function noticeEntry(message: Message, source: DurableEvidence): EncodedEntry {
   return encodeEntry(
     {

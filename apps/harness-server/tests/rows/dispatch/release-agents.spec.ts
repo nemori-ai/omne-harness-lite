@@ -496,8 +496,15 @@ describe('the Agents tool on the release tree', () => {
 
         expect(declared.parent).toContain('"name":"Agents"')
         expect(declared.parent).toContain('dispatch {mode=')
-        expect(declared.parent).not.toContain('report {text}')
+        // Both are given the whole tool; the one that was not dispatched is told that it cannot report.
+        expect(declared.parent).toContain('report {text}')
         expect(declared.child).toContain('report {text}')
+        const closedOf = (body: string) =>
+          (blockIn(body, 'session.modes')['closed'] as { tool: string; command: string }[]).map(
+            each => `${each.tool} ${each.command}`,
+          )
+        expect(closedOf(declared.parent)).toContain('Agents report')
+        expect(closedOf(declared.child)).not.toContain('Agents report')
 
         const sent = await tree.cli(['send-input', '--session', parent, '--text', 'agents: look'])
         expect(sent.status, sent.stderr).toBe(0)

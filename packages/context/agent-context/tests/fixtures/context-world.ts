@@ -466,18 +466,23 @@ export async function createWorld(options: WorldOptions = {}) {
     return call
   }
 
-  /** Adopts the request a fixed state records, as the holder hands it back: with the layers its record names. `before`: it was fixed in an epoch before the one the history stands in now, as after a compaction. */
-  function adoptState(state: unknown, before?: 'an-epoch-before') {
+  /** Adopts the request a fixed state records, as the holder hands it back: with the layers its record names. `as`: it was fixed in an epoch before the one the history stands in now, as after a compaction; or it is the request of the session this one was forked from, which this one continues. `texts`: where that session kept its layers. */
+  function adoptState(
+    state: unknown,
+    as?: 'an-epoch-before' | 'inherited',
+    texts: ReadonlyMap<string, string> = keptTexts,
+  ) {
     const decoded = decodeFixedRequestRecord(state)
     if (!('ok' in decoded)) throw new Error(`the state is no record: ${JSON.stringify(decoded)}`)
     const record = decoded.ok
     const call = must(decodeModelCallId('mcall_fixed'))
     const caller = { tenant, call }
-    const text = record.layers === undefined ? undefined : keptTexts.get(record.layers)
+    const text = record.layers === undefined ? undefined : texts.get(record.layers)
     const layers = text === undefined ? null : readFixedLayers(text)
     const earlier = must(decodeEpochId('epoch:0'))
+    // The epoch of the source of a fork is not one of the fork's own either.
     const coverage =
-      before === undefined
+      as === undefined
         ? record.coverage
         : { ...record.coverage, history: { ...record.coverage.history, epoch: earlier } }
     const fact: AdoptedRequestFact = {
@@ -487,8 +492,9 @@ export async function createWorld(options: WorldOptions = {}) {
       candidate: record.candidate,
       order: must(decodeCommitOrder('1')),
       committed: evidence('committed'),
+      ...(as === 'inherited' ? { inherited: true as const } : {}),
       continuation:
-        record.continuation === null
+        record.continuation === null || as === 'inherited'
           ? null
           : { ...record.continuation, call: caller, fixed: evidence('committed') },
       ...(record.layers === undefined
