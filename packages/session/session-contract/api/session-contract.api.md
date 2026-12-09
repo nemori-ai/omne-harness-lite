@@ -4635,8 +4635,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:17057527434978be1004e833cd8b31d2808a2ca0ba36d206244a9fdbf1e44b04";
-export declare const SESSION_RELEASE_DIGEST = "sha256:17057527434978be1004e833cd8b31d2808a2ca0ba36d206244a9fdbf1e44b04";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:38652bf1214d2e8f73c29563c9e11231e36ab2af0cd6aebb44035bb88ae17290";
+export declare const SESSION_RELEASE_DIGEST = "sha256:38652bf1214d2e8f73c29563c9e11231e36ab2af0cd6aebb44035bb88ae17290";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6426,6 +6426,7 @@ export type ResidentAdoption = Readonly<{
         key: ResidentKey;
     }>[];
     segments?: readonly ResidentSegment[];
+    notice?: Message;
 }>;
 export type RunExecution = Readonly<{
     run: RunId;

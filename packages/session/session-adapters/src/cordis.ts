@@ -97,6 +97,7 @@ export type {
 } from './cordis/context-input.ts'
 export { SessionEvidenceBridgeProvider } from './cordis/evidence-bridge.ts'
 export { createSessionHistorySource } from './cordis/history-source.ts'
+export { declaredToolsOf } from './cordis/declared-tools.ts'
 export type {
   SessionHistoryHead,
   SessionHistoryHeads,

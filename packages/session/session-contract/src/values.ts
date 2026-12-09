@@ -548,6 +548,7 @@ export type ResidentAdoption = Readonly<{
   residents: readonly ResidentTool[]
   keys: readonly Readonly<{ capability: string; key: ResidentKey }>[]
   segments?: readonly ResidentSegment[]
+  notice?: Message
 }>
 export type RunExecution = Readonly<{
   run: RunId

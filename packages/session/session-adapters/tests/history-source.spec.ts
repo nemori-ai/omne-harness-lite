@@ -41,12 +41,14 @@ import {
   SessionAdoptedRequestsService,
   SessionService,
   sessionAdoptedRequestsKey,
+  sessionRequestContentsKey,
   SessionRequestContentsService,
 } from '@omne-harness/session-cordis-contract/cordis'
 import {
   createSessionHistorySource,
   type SessionHistorySourceInput,
 } from '../src/cordis/history-source.ts'
+import { declaredToolsOf } from '../src/cordis/declared-tools.ts'
 import { canonical, keep } from '../src/testing/canonical.ts'
 import {
   invocation,
@@ -938,6 +940,60 @@ describe('the two layers the record of an adopted request names', () => {
     const read = await source()
     expect(read.kind === 'value' && read.value !== null && 'layers' in read.value).toBe(false)
     expect(store.state.reads).toBe(0)
+  })
+})
+
+describe('the tools the request a session adopted last declares', () => {
+  async function declaredWorld() {
+    const w = await world()
+    const store = scriptedContents()
+    await w.ctx.plugin(store.Plugin)
+    const { parts } = await w.borrow()
+    const { target } = await resolved(w, parts)
+    const text = fixedLayersText(LAYERS)
+    const digest = store.digestOf(text)
+    store.state.texts.set(digest, text)
+    const naming = (at: ContextTarget, named: string | null) => {
+      const { saved } = savedOf(at, '1', '1')
+      return named === null
+        ? saved
+        : { ...saved, record: { ...(saved.record as object), layers: named } }
+    }
+    const services = {
+      requests: () => w.ctx.get(sessionAdoptedRequestsKey) as SessionAdoptedRequests<unknown>,
+      contents: () => w.ctx.get(sessionRequestContentsKey) as SessionRequestContents<unknown>,
+    }
+    const asked = { access: w.access, session: w.s.access.session }
+    return { w, target, digest, naming, services, asked }
+  }
+
+  it('are the tools its two layers were computed from', async () => {
+    const { w, target, digest, naming, services, asked } = await declaredWorld()
+    w.provider.state.saved = naming(target, digest)
+    expect(await declaredToolsOf(services, asked)).toEqual(['Files'])
+  })
+
+  it('are those of the request a forked session continues, while it adopted none itself', async () => {
+    const { w, target, digest, naming, services, asked } = await declaredWorld()
+    const inParent = { ...target, scope: { ...target.scope, ref: 'scope:parent' } as never }
+    w.provider.state.inherited = { kind: 'value', value: naming(inParent, digest) }
+    expect(await declaredToolsOf(services, asked)).toEqual(['Files'])
+    expect(w.provider.state.calls.at(-1)).toMatchObject({ inherited: true })
+  })
+
+  it('are not known where no request was adopted, its record names no layers, none are kept, the read fails or a service is absent', async () => {
+    const { w, target, naming, services, asked } = await declaredWorld()
+    expect(await declaredToolsOf(services, asked)).toBeUndefined()
+    w.provider.state.saved = naming(target, null)
+    expect(await declaredToolsOf(services, asked)).toBeUndefined()
+    w.provider.state.saved = naming(target, `sha256:${'a'.repeat(64)}`)
+    expect(await declaredToolsOf(services, asked)).toBeUndefined()
+    w.provider.state.answer = { kind: 'unavailable', diagnostic: 'down' }
+    expect(await declaredToolsOf(services, asked)).toBeUndefined()
+    w.provider.state.answer = 'throw'
+    expect(await declaredToolsOf(services, asked)).toBeUndefined()
+    const absent = { ...services, contents: () => undefined }
+    expect(await declaredToolsOf(absent, asked)).toBeUndefined()
   })
 })
 

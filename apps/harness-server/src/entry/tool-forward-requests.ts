@@ -22,15 +22,12 @@ import {
   type ToolCapabilityIdentity,
   type ToolForwardParent,
 } from '@omne-harness/tool-contract/provider'
-import {
-  SOURCE_ENTRY_SETTINGS,
-  type LocalToolCatalogViewSource,
-} from '@omne-harness/tool-host-local'
+import { SOURCE_ENTRY_SETTINGS } from '@omne-harness/tool-host-local'
 import type { CurrentHeldTool } from '../rows/tool-host/held-current.ts'
 import { HELD_TOOL_SETTINGS } from '../rows/tool-host/held-tools.ts'
 import { toolCapability } from './permission-declarations.ts'
 import { sourcedEntryFor, type SourcedEntries } from './tool-entry-sources.ts'
-import { targetResidency } from './tool-target-residency.ts'
+import { targetResidency, type TargetView } from './tool-target-residency.ts'
 
 const EMPTY_PARAMS = { kind: 'object', entries: [] } as const
 import type { ToolRelease } from './tool-release.ts'
@@ -39,7 +36,7 @@ type Trusted = Extract<ToolRelease, { kind: 'trusted' }>
 export type ForwardRequestPorts = Readonly<{
   release(): ToolRelease
   catalog(): ToolCatalog<unknown> | undefined
-  view(): LocalToolCatalogViewSource<unknown> | undefined
+  view(): TargetView | undefined
   /** The entries of the tool entry sources; absent, only release tools are targets. */
   sourced?(): SourcedEntries
   held?(access: Access<unknown>, name: string): Promise<CurrentHeldTool>

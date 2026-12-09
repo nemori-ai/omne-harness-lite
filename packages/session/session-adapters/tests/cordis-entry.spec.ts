@@ -38,6 +38,7 @@ it('cordis entry exports the production plugins that have landed', async () => {
     'createSessionToolLogConsumptionPlugin',
     'createStepDirectory',
     'createToolCallControl',
+    'declaredToolsOf',
     'directoryInForce',
     'encodeContextRegistrationChange',
     'encodeContextStepCommit',

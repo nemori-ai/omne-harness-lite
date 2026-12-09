@@ -43,6 +43,7 @@ import {
 } from '../../assembly/session-context-initialization.ts'
 import { prepareInitialContext, type PreparedBlock } from './initial-context.ts'
 import { jsonOf } from './json.ts'
+import { noticed } from './notice.ts'
 import { recallInitialContext } from './recall-context.ts'
 import { lastTurnOf, madeFrom, type Turn } from '../tenant-assets/turn.ts'
 import { plannedResidents, type PlannedResidents, type ResidentReport } from './residents.ts'
@@ -448,7 +449,9 @@ async function runAdoption<P>(
   return succeed({
     kind: 'adopt',
     candidate: unchanged ? pinned : entry.candidate,
-    ...(residents.ok === undefined ? {} : { residentAdoption: residents.ok }),
+    ...(residents.ok === undefined
+      ? {}
+      : { residentAdoption: noticed([work.session, point ?? run], residents.ok) }),
   })
 }
 
