@@ -42,16 +42,19 @@ export function createUpstreamCache(
 
   function send(request: SimulatedRequest): SimulatedReading {
     const { wire, now } = request
+    const digestOf = (at: number): string => {
+      const digest = wire.digestAt(at)
+      if (digest === null) throw new RangeError(`the request has no block ${String(at)}`)
+      return digest
+    }
     const entryAt = (at: number): Entry | undefined => {
-      const entry = entries.get(wire.digestAt(at) ?? '')
+      const entry = entries.get(digestOf(at))
       return entry !== undefined && entry.until > now ? entry : undefined
     }
-    const cacheable = (at: number): boolean => Number(wire.bytesAt(at) ?? 0) >= minimumBytes
+    const cacheable = (at: number): boolean => Number(wire.bytesAt(at)) >= minimumBytes
     const keep = (at: number, lifetime: number): void => {
-      const digest = wire.digestAt(at)
-      if (digest === null || !cacheable(at)) return
       const held = entryAt(at)
-      entries.set(digest, {
+      entries.set(digestOf(at), {
         until: Math.max(held?.until ?? 0, now + lifetime * SECOND),
         lifetime: Math.max(held?.lifetime ?? 0, lifetime),
       })
@@ -65,15 +68,16 @@ export function createUpstreamCache(
       }
     }
     if (request.automatic !== undefined) {
-      renew(best)
-      for (const at of positions) keep(at, request.automatic)
+      for (const at of positions.filter(cacheable)) keep(at, request.automatic)
       return { read: best, written: [], best }
     }
     const marks = marksOf(request).filter(mark => cacheable(mark.at))
     // A mark of a longer lifetime does not read an entry of a shorter one.
     const found = (mark: SimulatedMark): number => {
-      for (let at = mark.at; at > Math.max(0, mark.at - reach); at -= 1)
-        if ((entryAt(at)?.lifetime ?? -1) >= mark.lifetime) return at
+      for (let at = mark.at; at > Math.max(0, mark.at - reach); at -= 1) {
+        const entry = entryAt(at)
+        if (entry !== undefined && entry.lifetime >= mark.lifetime) return at
+      }
       return 0
     }
     const read = marks.reduce((most, mark) => Math.max(most, found(mark)), 0)

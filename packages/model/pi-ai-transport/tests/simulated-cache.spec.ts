@@ -38,14 +38,28 @@ describe('an upstream that caches by explicit marks, as measured on 2026-12-07',
     upstream.send({ wire: wireOf(8), marks: [mark(8)], now: 0 })
     const next = upstream.send({ wire: wireOf(27), marks: [mark(27)], now: 10 * SECOND })
     expect(next).toEqual({ read: 8, written: [mark(27)], best: 8 })
-    // Twenty positions back from 29 end at 10: the entry at 8 is out of reach, the one at 27 is not there.
+    // A mark sees its own position and the nineteen before it: from 28 that ends at 9, one past the entry at 8.
     const far = createUpstreamCache()
     far.send({ wire: wireOf(8), marks: [mark(8)], now: 0 })
-    expect(far.send({ wire: wireOf(29), marks: [mark(29)], now: 10 * SECOND })).toEqual({
+    expect(far.send({ wire: wireOf(28), marks: [mark(28)], now: 10 * SECOND })).toEqual({
       read: 0,
-      written: [mark(29)],
+      written: [mark(28)],
       best: 8,
     })
+  })
+
+  it('does not renew an entry its marks did not reach', () => {
+    const upstream = createUpstreamCache()
+    upstream.send({ wire: wireOf(8), marks: [mark(8)], now: 0 })
+    upstream.send({ wire: wireOf(28), marks: [mark(28)], now: 200 * SECOND })
+    expect(upstream.send({ wire: wireOf(9), marks: [mark(9)], now: 400 * SECOND }).read).toBe(0)
+  })
+
+  it('refuses a mark past the end of the request', () => {
+    const upstream = createUpstreamCache()
+    expect(() => upstream.send({ wire: wireOf(8), marks: [mark(9)], now: 0 })).toThrow(
+      'the request has no block 9',
+    )
   })
 
   it('makes an entry at a mark inside the part read, and counts no write for it', () => {
@@ -110,11 +124,11 @@ describe('an upstream that caches by explicit marks, as measured on 2026-12-07',
     ).toBe(8)
   })
 
-  it('caches no prefix shorter than the least it is told to cache', () => {
+  it('caches no prefix shorter than the least it is told to cache, and one of exactly that length', () => {
     const upstream = createUpstreamCache({ minimumBytes: 50 })
-    expect(upstream.send({ wire: wireOf(8), marks: [mark(8), mark(4)], now: 0 }).written).toEqual([
-      mark(8),
-    ])
+    expect(
+      upstream.send({ wire: wireOf(8), marks: [mark(8), mark(5), mark(4)], now: 0 }).written,
+    ).toEqual([mark(5), mark(8)])
     const forked = wireOf(6, at => (at <= 4 ? `b${String(at)}` : `c${String(at)}`))
     expect(upstream.send({ wire: forked, marks: [mark(6)], now: SECOND }).read).toBe(0)
   })
@@ -156,5 +170,14 @@ describe('an upstream that caches every prefix by itself', () => {
     expect(
       upstream.send({ wire: wireOf(9), automatic: FIVE_MINUTES, now: 2 * HOUR * SECOND }).read,
     ).toBe(0)
+  })
+
+  it('caches no prefix shorter than the least it is told to cache', () => {
+    const upstream = createUpstreamCache({ minimumBytes: 50 })
+    upstream.send({ wire: wireOf(8), automatic: FIVE_MINUTES, now: 0 })
+    const short = wireOf(6, at => (at <= 4 ? `b${String(at)}` : `c${String(at)}`))
+    expect(upstream.send({ wire: short, automatic: FIVE_MINUTES, now: SECOND }).read).toBe(0)
+    const longer = wireOf(7, at => (at <= 5 ? `b${String(at)}` : `c${String(at)}`))
+    expect(upstream.send({ wire: longer, automatic: FIVE_MINUTES, now: SECOND }).read).toBe(5)
   })
 })
