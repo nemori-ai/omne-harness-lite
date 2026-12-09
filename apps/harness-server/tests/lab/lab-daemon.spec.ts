@@ -12,7 +12,9 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { connectStorage } from '@omne-harness/sqlite-provider'
 import { afterAll, describe, expect, it } from 'vitest'
+import { socketDirectory } from '../../src/control-path.ts'
 import {
   bodyOf,
   distributionPath,
@@ -208,6 +210,15 @@ describe('the lab assembly under the daemon profile', () => {
         return /run\.terminal: .* ended: completed/u.test(history)
       }, 'the run to end')
       expect(history).toContain('整理好了。')
+
+      // The one tool call of the run was handed over under the slot its intent named: this worker's own.
+      const unit = await connectStorage(join(socketDirectory(join(home, 'state')), 'worker-1.unit'))
+      const standing = await unit.ask('tool.standing', null)
+      await unit.close()
+      expect(standing).toMatchObject({
+        kind: 'answered',
+        answer: { own: { slot: 'worker-1' }, handed: { here: 1, elsewhere: 0, unnamed: 0 } },
+      })
 
       const steps = linesOf(serving.out(), 'lab-step')
       expect(steps.map(step => step['step'])).toEqual([0, 1])

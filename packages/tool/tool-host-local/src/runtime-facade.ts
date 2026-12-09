@@ -61,6 +61,8 @@ export function publishRuntimeFacade(
     }
   }
   const service = new Runtime(ctx)
+  const placing = between.tools?.placing
+  if (placing !== undefined) service.placing = placing
   registered = service.registeredFor
   service.registerResultReceiver(TOOL_FORWARDING_OWNER, input.sources.receiver)
   service.registerResultReceiver(TOOL_PROGRAM_OWNER, input.sources.programs.receiver)

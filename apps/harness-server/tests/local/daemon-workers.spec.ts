@@ -428,11 +428,21 @@ describe('N workers under one daemon', () => {
       expect(heard).toEqual({
         one: {
           kind: 'answered',
-          answer: { own: told('worker-1'), others: [told('worker-2')], placing },
+          answer: {
+            own: told('worker-1'),
+            others: [told('worker-2')],
+            placing,
+            handed: { here: 0, elsewhere: 0, unnamed: 0 },
+          },
         },
         two: {
           kind: 'answered',
-          answer: { own: told('worker-2'), others: [told('worker-1')], placing },
+          answer: {
+            own: told('worker-2'),
+            others: [told('worker-1')],
+            placing,
+            handed: { here: 0, elsewhere: 0, unnamed: 0 },
+          },
         },
       })
       served.child.stdin?.end()

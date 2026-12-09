@@ -204,6 +204,7 @@ describe('what the tool-runtime row puts between its runtime and the other proce
         own: expect.objectContaining({ slot: 'worker-1', queued: 2 }),
         others: [other],
         placing: false,
+        handed: { here: 0, elsewhere: 0, unnamed: 0 },
       },
     })
     one.standings.heard([other], { enabled: true, queueBound: 1 })
@@ -211,7 +212,15 @@ describe('what the tool-runtime row puts between its runtime and the other proce
     expect(on).toMatchObject({ answer: { placing: true } })
     two.queue.standing = undefined
     const none = await world.peersOf('worker-1').ask('worker-2', 'tool.standing', {})
-    expect(none).toEqual({ kind: 'answered', answer: { own: null, others: [], placing: false } })
+    expect(none).toEqual({
+      kind: 'answered',
+      answer: {
+        own: null,
+        others: [],
+        placing: false,
+        handed: { here: 0, elsewhere: 0, unnamed: 0 },
+      },
+    })
   })
 
   it('leaves a call that is placed nowhere else with the runtime of its process, and asks nobody', async () => {
@@ -395,5 +404,67 @@ describe('a call of a session that another process held before this one', () => 
       succeed({ kind: 'committed', revision: 3 }),
     )
     expect(opsSent()).toEqual(['queryOperation', 'queryOperation', 'queryOperation'])
+  })
+})
+
+describe('the slot a call is handed to, as its intent names it', () => {
+  const handOver = (from: ReturnType<typeof processOf>, slot?: string) =>
+    from.between.tools!.invoke({
+      ...WORK,
+      request: REQUEST,
+      ...(slot === undefined ? {} : { slot }),
+    } as never)
+
+  it('is the slot of this process, said for any request while placing is off', async () => {
+    const world = daemon({ owner: 'worker-1', live: true })
+    const one = processOf('worker-1', world, true)
+    expect(await one.between.tools!.placing!({ ...WORK, request: REQUEST } as never)).toBe(
+      'worker-1',
+    )
+    expect(world.sent).toEqual([])
+  })
+
+  it('stays with this runtime when the intent names this slot, whatever would be said of placing it now, and nobody is asked', async () => {
+    const { world, one, two } = crossed()
+    expect(await handOver(one, 'worker-1')).toEqual(invoked())
+    expect([one.ran, two.ran, world.sent]).toEqual([[REQUEST], [], []])
+  })
+
+  it('goes to the slot the intent names when placing it now would keep it here', async () => {
+    const world = daemon({ owner: 'worker-1', live: true })
+    const one = processOf('worker-1', world, true)
+    const two = processOf('worker-2', world, false)
+    expect(await handOver(one, 'worker-2')).toEqual(invoked())
+    expect([one.ran, two.ran]).toEqual([[], [REQUEST]])
+  })
+
+  it('goes back to the slot its intent names after the session moved here, without asking the earlier holders which of them took it', async () => {
+    const world = daemon({ owner: 'worker-2', live: true })
+    const one = processOf('worker-1', world, false)
+    const two = processOf('worker-2', world, true)
+    world.state.before = ['worker-1']
+    expect(await handOver(two, 'worker-1')).toEqual(invoked())
+    expect([one.ran, two.ran]).toEqual([[REQUEST], []])
+    expect(world.sent.map(each => JSON.parse((each as string[])[3]!).op)).toEqual(['invoke'])
+  })
+
+  it('counts the hand-overs by where their intent sent them, and tells the count with its standing', async () => {
+    const world = daemon({ owner: 'worker-1', live: true })
+    const one = processOf('worker-1', world, true)
+    processOf('worker-2', world, false)
+    await handOver(one, 'worker-1')
+    await handOver(one, 'worker-2')
+    await handOver(one, 'worker-2')
+    await handOver(one)
+    const asked = await world.peersOf('worker-2').ask('worker-1', 'tool.standing', {})
+    expect(asked).toMatchObject({ answer: { handed: { here: 1, elsewhere: 2, unnamed: 1 } } })
+  })
+
+  it('is not known to be associated while the slot the intent names cannot be reached, and runs nowhere else', async () => {
+    const world = daemon({ owner: 'worker-1', live: true })
+    const one = processOf('worker-1', world, true)
+    const two = processOf('worker-2', world, false)
+    expect(await handOver(one, 'worker-9')).toEqual({ kind: 'association-unknown' })
+    expect([one.ran, two.ran]).toEqual([[], []])
   })
 })

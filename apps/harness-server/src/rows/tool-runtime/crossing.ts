@@ -39,6 +39,7 @@ export function toolCrossing(deps: ToolCrossingDeps): (local: CrossingLocal) => 
     if (peers === undefined) return {}
     const { self, ask } = peers
     const holderOf = sessionHolderOf(peers)
+    const handed = { here: 0, elsewhere: 0, unnamed: 0 }
     const answered = [
       standings.tells(self, () => {
         const queue = local.standing()
@@ -49,6 +50,7 @@ export function toolCrossing(deps: ToolCrossingDeps): (local: CrossingLocal) => 
           own: standings.own() ?? null,
           others: standings.others(),
           placing: standings.placing(),
+          handed: { ...handed },
         }),
       ),
       peers.answer(
@@ -73,8 +75,19 @@ export function toolCrossing(deps: ToolCrossingDeps): (local: CrossingLocal) => 
       ...toolProbing(local.referenceOf),
       placed: where,
     })
+    const intended: CallerPorts['where'] = asked => {
+      if (asked.op !== 'invoke') return located(asked)
+      const slot = asked.input['slot']
+      const named = typeof slot === 'string' && slot !== ''
+      handed[!named ? 'unnamed' : slot === self ? 'here' : 'elsewhere'] += 1
+      if (!named) return located(asked)
+      return Promise.resolve(slot === self ? undefined : slot)
+    }
     return {
-      tools: crossingTools({ self, sessionOf, where: located, ask }, local.tools),
+      tools: {
+        ...crossingTools({ self, sessionOf, where: intended, ask }, local.tools),
+        placing: () => Promise.resolve(self),
+      },
       receiver: (_consumer, registered) =>
         registered === undefined
           ? undefined

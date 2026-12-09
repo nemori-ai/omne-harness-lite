@@ -94,6 +94,7 @@ export type CrossingLocal = Readonly<{
 export type CrossingBetween = Readonly<{
   tools?: Readonly<{
     invoke: Runtime['invoke']
+    placing?: NonNullable<Runtime['placing']>
     queries: Pick<Runtime['queries'], 'contact' | 'queryOperation'>
     commands: Pick<Runtime['commands'], 'control'>
   }>

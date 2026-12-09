@@ -145,3 +145,15 @@ it('tells the assembly how full this runtime is, once its host of instances is t
     await made.close()
   }
 })
+
+it('publishes what the assembly says of the slot a request goes to, and says nothing of slots where the assembly says nothing', async () => {
+  const placed = await world(() => ({ tools: { placing: async () => 'worker-2' } as never }))
+  const plain = await world(() => ({}))
+  try {
+    expect(await placed.api.placing?.(placed.invocation('placed'))).toBe('worker-2')
+    expect(plain.api.placing).toBeUndefined()
+  } finally {
+    await placed.close()
+    await plain.close()
+  }
+})
