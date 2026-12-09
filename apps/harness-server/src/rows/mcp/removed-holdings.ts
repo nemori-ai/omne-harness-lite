@@ -6,13 +6,16 @@ import type { Ack, Outcome } from '@omne-harness/operation-result'
 export type Held = (tenant: TenantId) => Promise<Outcome<readonly EndpointRef[], 'unknown'>>
 
 type Disconnect = (key: GrantKey) => Promise<Ack<'unavailable'>>
+type PlacedHeld = (tenant: TenantId, holding: string) => Promise<Outcome<boolean, 'unknown'>>
 
 // The rows are read before what is held: a holding is never held again once removed, so one with rows that is not held now is gone.
+// A plugin places its endpoints only once it is loaded: one it put is gone only when the plugin no longer places it.
 async function sweep(
   tenant: TenantId,
   held: Held,
   rows: HoldingRows,
   disconnect: Disconnect,
+  placedHeld: PlacedHeld,
 ): Promise<boolean> {
   const kept = await rows.kept(tenant)
   if ('failure' in kept) return false
@@ -23,6 +26,9 @@ async function sweep(
   const names = new Set<string>(now.ok.map(ref => ref.name))
   let whole = true
   for (const gone of kept.ok.filter(item => !holdings.has(item.holding))) {
+    const placed = await placedHeld(tenant, gone.holding)
+    if ('failure' in placed) whole = false
+    if ('failure' in placed || placed.ok) continue
     const ended = await Promise.all(
       gone.grants
         .filter(name => !names.has(name))
@@ -42,6 +48,7 @@ export function sweepingRemoved(
   held: Held,
   rows: () => HoldingRows | undefined,
   disconnect: Disconnect,
+  placedHeld: PlacedHeld,
 ): Held {
   const swept = new Map<string, string>()
   const running = new Set<string>()
@@ -56,7 +63,7 @@ export function sweepingRemoved(
     const store = rows()
     if (store === undefined || running.has(text) || swept.get(text) === holdings) return refs
     running.add(text)
-    void sweep(tenant, held, store, disconnect)
+    void sweep(tenant, held, store, disconnect, placedHeld)
       .then(
         whole => {
           if (whole) swept.set(text, holdings)

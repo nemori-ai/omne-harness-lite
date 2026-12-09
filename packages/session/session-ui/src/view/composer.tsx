@@ -7,6 +7,7 @@ import {
   useEffect,
   useLayoutEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -30,6 +31,7 @@ import { underWay, type Open } from '../model/session-machine.ts'
 import { sessionComposer, sessionComposerInput } from '../parts.ts'
 import type { ComposerHandles, SendWay } from '../model/composer-handles.ts'
 import { ComposerActionSlot } from './composer-action-slot.tsx'
+import { callOpen } from '../model/live-call.ts'
 import { PartDrawContext } from './part-draw.ts'
 import { SendWays } from './send-ways.tsx'
 import { AGENT_NAME } from './side-frame.tsx'
@@ -183,6 +185,7 @@ export type ComposerProps = Readonly<{
   scope: string | undefined
   status: ReactNode
   waiting: number
+  call?: ReactNode
   drafts: ComposerDraftStore
   attachments: (session: string, draft: string) => ReactNode
   assistant?: Reader<ComposerAssistant>
@@ -269,6 +272,18 @@ function focusFromCard(
   field?.focus()
 }
 
+function useCallOpen(entries: Open['content']['entries']): boolean {
+  return useMemo(() => callOpen(entries), [entries])
+}
+
+function useHelped(assistant: Reader<ComposerAssistant>, scope: string | undefined, state: Open) {
+  const helper = useHelper(assistant, scope, state.session)
+  const held = helper ?? IDLE
+  const assist = useSyncExternalStore(held.subscribe, held.read)
+  useRefusals(state, helper)
+  return { helper, assist }
+}
+
 export function Composer({
   state,
   claim = false,
@@ -276,6 +291,7 @@ export function Composer({
   scope,
   status,
   waiting,
+  call = null,
   drafts,
   attachments,
   assistant = NOBODY,
@@ -290,10 +306,7 @@ export function Composer({
   const menuId = useId()
   const draft = useSyncExternalStore(drafts.subscribe, () => drafts.read(session))
   useEffect(() => () => drafts.drop(session), [drafts, session])
-  const helper = useHelper(assistant, scope, session)
-  const held = helper ?? IDLE
-  const assist = useSyncExternalStore(held.subscribe, held.read)
-  useRefusals(state, helper)
+  const { helper, assist } = useHelped(assistant, scope, state)
   const canSend =
     draft.ready &&
     assist.blocked === null &&
@@ -403,11 +416,13 @@ export function Composer({
             onForceStop={() => driver.cancel('force')}
           />
         ) : null}
+        {call}
         <ComposerActionSlot
           keyOf={keyOf}
           face={stopFace(state.run)}
           canSend={canSend}
           onStop={() => driver.cancel()}
+          inCall={useCallOpen(state.content.entries)}
         />
       </div>
     </form>

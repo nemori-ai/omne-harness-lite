@@ -301,14 +301,18 @@ function scriptedAdoptedRequests() {
   const state: {
     saved: SessionAdoptedRequest | null
     answer: SessionAdoptedRequestRead | 'throw' | null
-    calls: Readonly<{ access: unknown; session: unknown }>[]
+    /** What the read of the request a fork continues answers. */
+    inherited: SessionAdoptedRequestRead | null
+    calls: Readonly<{ access: unknown; session: unknown; inherited?: true }>[]
     meanwhile: (() => void) | null
-  } = { saved: null, answer: null, calls: [], meanwhile: null }
+  } = { saved: null, answer: null, inherited: null, calls: [], meanwhile: null }
   class Plugin extends SessionAdoptedRequestsService<unknown> {
     readonly readAdoptedRequest = async (
       input: Parameters<SessionAdoptedRequests<unknown>['readAdoptedRequest']>[0],
     ): Promise<SessionAdoptedRequestRead> => {
-      state.calls.push({ access: input.access, session: input.session })
+      const { access, session, inherited } = input
+      state.calls.push({ access, session, ...(inherited === undefined ? {} : { inherited }) })
+      if (inherited === true) return state.inherited ?? { kind: 'value', value: null }
       state.meanwhile?.()
       if (state.answer === 'throw') throw new Error('the provider read threw')
       return state.answer ?? { kind: 'value', value: state.saved }
@@ -776,11 +780,13 @@ describe('the read eligibility bridge and the narrow adoption source', () => {
       kind: 'value',
       value: null,
     })
-    expect(w.provider.state.calls).toEqual([{ access: w.access, session: w.s.access.session }])
+    // No request of its own: then the one a fork would continue, under the same access.
+    const asked = { access: w.access, session: w.s.access.session }
+    expect(w.provider.state.calls).toEqual([asked, { ...asked, inherited: true }])
     w.qualification.session = false
     expect(await parts.adopted.readSource({ access: w.access, target })).toEqual({ kind: 'denied' })
     expect(await parts.adopted.readCount({ access: w.access, target })).toEqual({ kind: 'denied' })
-    expect(w.provider.state.calls).toHaveLength(1)
+    expect(w.provider.state.calls).toHaveLength(2)
   })
 })
 
@@ -827,6 +833,51 @@ describe('the narrow adoption source reads the a part of the session', () => {
     expect(Object.keys(answer.value).sort()).toEqual(Object.keys(expected).sort())
     for (const [field, value] of Object.entries(expected))
       expect(answer.value[field as keyof typeof answer.value], field).toEqual(value)
+  })
+
+  it('a forked session with no M0 of its own continues the request its fork took over, read as the forked session', async () => {
+    const { w, target, source } = await adoptedWorld()
+    const inParent = { ...target, scope: { ...target.scope, ref: 'scope:parent' } as never }
+    const { saved, record } = savedOf(inParent, '1', '7')
+    w.provider.state.inherited = { kind: 'value', value: saved }
+    expect(await source()).toEqual({
+      kind: 'value',
+      value: {
+        coverage: record.coverage,
+        target,
+        call: { tenant: target.tenant, call: 'mcall_1' },
+        candidate: record.candidate,
+        order: '7',
+        committed: saved.fixed,
+        continuation: null,
+        inherited: true,
+      },
+    })
+    expect(w.provider.state.calls.at(-1)).toEqual({
+      access: w.access,
+      session: w.s.access.session,
+      inherited: true,
+    })
+    // A record of another tenant is still denied.
+    const foreign = savedOf({ ...inParent, tenant: intruder.tenant }, '1', '7').saved
+    w.provider.state.inherited = { kind: 'value', value: foreign }
+    expect(await source()).toEqual({ kind: 'denied' })
+    // Its own M0 is read first, once it has one.
+    w.provider.state.saved = savedOf(target, '2', '8').saved
+    const own = await source()
+    expect(own.kind === 'value' && own.value?.inherited).toBe(undefined)
+  })
+
+  it('a fork whose request cannot be read, or is no longer held, begins a chain of its own', async () => {
+    const { w, source } = await adoptedWorld()
+    for (const inherited of [
+      { kind: 'value', value: null },
+      { kind: 'denied' },
+      { kind: 'unavailable', diagnostic: 'the parent is not readable' },
+    ] as const) {
+      w.provider.state.inherited = inherited
+      expect(await source()).toEqual({ kind: 'value', value: null })
+    }
   })
 
   it('decodes a kept record and hashes its coverage once, however often it is read', async () => {

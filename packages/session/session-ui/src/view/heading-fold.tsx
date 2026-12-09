@@ -20,7 +20,6 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import type { HistoryEntry } from '../model/content.ts'
 
 /** In the bar a choice reports its element, so its width is known while folded; in the `⋯` it tells `say`. */
 export type HeadingFold =
@@ -47,7 +46,6 @@ export function useHeadingPlace(): HeadingFold['place'] {
 }
 
 export const HeadingRevisionContext = createContext<string | null>(null)
-export const HeadingEntriesContext = createContext<readonly HistoryEntry[]>([])
 
 type HeadingReader = Readonly<{ load(tenant: string, session: string): Promise<void> }>
 

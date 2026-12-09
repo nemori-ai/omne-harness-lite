@@ -98,6 +98,7 @@
 - `ChainSource` · `passages.d.ts`
 - `CommandReceipt` · `execution.d.ts`
 - `CompactionAssessment` · `request.d.ts`
+- `CompactionContinues` · `compaction.d.ts`
 - `CompactionFailure` · `compaction.d.ts`
 - `CompactionFrame` · `compaction.d.ts`
 - `CompactionHandoff` · `compaction.d.ts`
@@ -230,6 +231,7 @@
 - `LoopDefinitionProblem` · `loop-definition.d.ts`
 - `LoopDefinitionRefusal` · `loop-definition.d.ts`
 - `LoopDefinitions` · `loop-ports.d.ts`
+- `LoopDetachedStanding` · `loop-standing.d.ts`
 - `LoopEffectTarget` · `loop-record-shape.d.ts`
 - `LoopExit` · `loop-graph.d.ts`
 - `LoopExitCount` · `loop-record-shape.d.ts`
@@ -290,14 +292,19 @@
 - `LoopRecordState` · `loop-record-shape.d.ts`
 - `LoopRecordView` · `loop-record-shape.d.ts`
 - `LoopRegion` · `loop-graph.d.ts`
+- `LoopRegionStanding` · `loop-standing.d.ts`
 - `LoopReturnNode` · `loop-graph.d.ts`
 - `LoopRoute` · `loop-graph.d.ts`
 - `LoopSelection` · `loop-ports.d.ts`
 - `LoopShareCount` · `loop-record-shape.d.ts`
+- `LoopShareStanding` · `loop-standing.d.ts`
 - `LoopSlot` · `loop-act.d.ts`
 - `LoopStanding` · `loop-fit.d.ts`
+- `LoopStandingObservation` · `loop-standing.d.ts`
+- `LoopStood` · `loop-standing.d.ts`
 - `LoopStopCount` · `loop-record-shape.d.ts`
 - `LoopVerdict` · `loop-act.d.ts`
+- `LoopWalked` · `loop-standing.d.ts`
 - `LoopWay` · `loop-graph.d.ts`
 - `Material` · `passages.d.ts`
 - `MaterialDescription` · `passages.d.ts`
@@ -495,7 +502,7 @@
 - `loopNodeExits` · `loop-graph.d.ts`
 - `loopNodeOutcomes` 仅类型 · `loop-catalog.d.ts`
 - `loopNodeVariant` 仅类型 · `loop-catalog.d.ts`
-- `loopNodeWays` 仅类型 · `loop-graph.d.ts`
+- `loopNodeWays` · `loop-graph.d.ts`
 - `loopObligations` · `loop-record.d.ts`
 - `loopPointPosition` · `loop-definition.d.ts`
 - `loopReadAction` · `identity.d.ts`
@@ -700,11 +707,16 @@ export type CompactionFrame = Readonly<{
     system: M.AssembledModelInput['system'];
     tools: M.AssembledModelInput['tools'];
 }>;
+export type CompactionContinues = Readonly<{
+    call: M.ModelCallId;
+    change: M.AssembledModelInput['change'];
+}>;
 export type CompactionInput = Readonly<{
     outputMessageId: MessageId;
     history: CompactionHistory;
     frame: CompactionFrame;
     target: CompactionTarget;
+    continues?: CompactionContinues;
 }>;
 export type CompactionInputRef = Readonly<{
     source: DurableEvidence;
@@ -1363,6 +1375,7 @@ import type { LoopAttendance } from './loop-unattended.ts';
 import type { LoopCallAnswer, LoopClosing, LoopData } from './loop-record-shape.ts';
 import type { Access, Adoption, AgentExecutionId, AgentInstanceId, AgentInstant, AgentOperationId, AgentRegistrationId, Authority, ConsumptionId, DurableEvidence, ExecutionAttachmentId, ExecutionRevision, InputId, PassageId } from './identity.ts';
 import type { AgentJournalEntry } from './receiving.ts';
+import type { LoopStandingObservation } from './loop-standing.ts';
 export type ExecutionState = Readonly<{
     kind: 'reconciling' | 'advancing';
 }> | Readonly<{
@@ -1617,6 +1630,10 @@ export interface AgentHandle<P> {
     observe(input: Access<P> & Readonly<{
         signal: AbortSignal;
     }>): AsyncIterable<AgentObservation>;
+    standing?(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        signal: AbortSignal;
+    }>): AsyncIterable<LoopStandingObservation>;
 }
 export interface AgentDirectory<P> {
     resolve(input: Access<P> & Readonly<{
@@ -2190,7 +2207,7 @@ export type { WorkflowDefinition, WorkflowDefinitionProblem, WorkflowDefinitionR
 export { workflowBodyContract } from './workflow-package.ts';
 export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts';
 export type * from './loop-graph.ts';
-export { loopExitRoutes, loopGraphData, loopNodeExits } from './loop-graph.ts';
+export { loopExitRoutes, loopGraphData, loopNodeExits, loopNodeWays } from './loop-graph.ts';
 export type * from './loop-catalog.ts';
 export { LOOP_DEFINITION_CATALOG, narrowLoopCatalog } from './loop-catalog.ts';
 export { loopGraphGuide } from './loop-authoring.ts';
@@ -2229,6 +2246,7 @@ export type * from './loop-act.ts';
 export type * from './loop-record-rules.ts';
 export type * from './loop-record.ts';
 export type * from './loop-outcome.ts';
+export type * from './loop-standing.ts';
 export { loopConclusion } from './loop-outcome.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
@@ -2571,7 +2589,7 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly chat: 'Asks the model in model one question: prompt, with system and media when given. answer has text, and limit is true when the reply stopped at its output limit. With output, a JSON Schema, answer.value is the reply read by that schema. The schema is of a subset: the top is an object, and every object gives properties, lists each of them once in required and sets additionalProperties to false. An array gives items. Any other value gives one type (string, number, integer, boolean or null) and may give enum. Any schema may give description.';
     readonly decide: 'Asks the decisions model in model one question about state: instructions say what to judge, and the model chooses one of options. The node leaves by the name of the chosen option, and answer.choice is that name.';
     readonly generate: 'Asks the generation model in model to make media from parameters. answer.products lists each product with kind and ref.';
-    readonly live_open: 'Opens a live call with the live model in model and gives it instructions. Without model, it takes the live model the person can choose now, the first by name when there are several. With conversation true, the call opens on the conversation of the session so far: the instructions of the Agent definition come before instructions, and the words said so far are the history of the call. Give history or conversation, not both. media is a handshake reference: with it, the voice goes straight between a device and the model. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call.';
+    readonly live_open: 'Opens a live call with the live model in model and gives it instructions. Without model, it takes the live model the person can choose now, the first by name when there are several. With conversation true, the call opens on the conversation of the session so far: the instructions of the Agent definition come before instructions, and the words said so far are the history of the call. Give history or conversation, not both. media is a handshake reference: with it, the voice goes straight between a device and the model. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call. asks lists questions about what one side just said, each with name, about (caller or model), instructions and from, the line between 0 and 1: when the answer to the last part of a sentence of that side is at least from, an event of kind answer comes with the name and the probability.';
     readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
     readonly live_end: 'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.';
     readonly agent: 'Gives instruction to an agent. mode delegate (the default) hands it to the Agent definition in agent; mode spawn starts a new agent, from agent when given. loop, model, effort, expectation and shape are passed on when given; model is the name of a chat model and effort is low, medium, high or xhigh. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool. A live loop cannot dispatch to a live loop: the node leaves by blocked.';
@@ -2892,6 +2910,7 @@ export declare const LOOP_DEFINITION_CATALOG: {
             readonly conversation: LoopFieldRule;
             readonly voice: LoopFieldRule;
             readonly media: LoopFieldRule;
+            readonly asks: LoopFieldRule;
         };
         readonly exclusive: readonly [
             "conversation",
@@ -3961,12 +3980,16 @@ export type LoopRecordState = Readonly<{
     outcome: LoopOutcome;
     standing: LoopFinalStanding;
 }>;
-export type LoopCallAnswer = LoopAnswer | Readonly<{
+export type LoopCallAnswer = Readonly<{
+    kind: 'heard';
+    value: LoopData;
+}> | Readonly<{
     kind: 'withdrawn';
 }>;
 export type LoopExitCount = Readonly<{
     node: string;
     exit: string;
+    to: string;
     times: number;
 }>;
 export type LoopShareCount = Readonly<{
@@ -4056,6 +4079,50 @@ export declare function loopObligations(view: LoopRecordView): readonly LoopObli
 export declare function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[];
 export declare function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[];
 export declare function answersAtOnce(target: LoopEffectTarget): target is LoopAtOnceTarget;
+```
+
+## 声明文件 `loop-standing.d.ts`
+
+```ts
+import type { ExecutionRevision } from './identity.ts';
+import type { LoopExitCount } from './loop-record-shape.ts';
+export type LoopWalked = Readonly<{
+    node: string;
+    exit: string;
+    route: number;
+    times: number;
+    max: number | null;
+}>;
+export type LoopRegionStanding = Readonly<{
+    node: string;
+    call: number | null;
+    walked: readonly LoopWalked[];
+    shares: readonly LoopShareStanding[] | null;
+}>;
+export type LoopShareStanding = 'unopened' | 'returned' | 'raised' | 'withdrawn' | (LoopRegionStanding & Readonly<{
+    withdrawn: boolean;
+}>);
+export type LoopDetachedStanding = Readonly<{
+    node: string;
+    call: number;
+    reference: string;
+    session?: string;
+}>;
+export type LoopStood = Readonly<{
+    revision: ExecutionRevision;
+    root: LoopRegionStanding;
+    detached: readonly LoopDetachedStanding[];
+    exits: readonly LoopExitCount[];
+}>;
+export type LoopStandingObservation = Readonly<{
+    kind: 'standing';
+    value: LoopStood;
+}> | Readonly<{
+    kind: 'absent';
+}> | Readonly<{
+    kind: 'ended';
+    reason: 'closed' | 'denied' | 'retired' | 'unavailable';
+}>;
 ```
 
 ## 声明文件 `loop-unattended.d.ts`
@@ -5628,6 +5695,7 @@ export { HEARD_POINT, NO_STANDING, hearThen, reactLoop, straightLoop, type LoopE
 import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { LoopNodeCatalog } from './loop-catalog.ts';
+import type { LoopGraph } from './loop-graph.ts';
 import type { LoopData } from './loop-record.ts';
 export declare const WORKFLOW_FILE = "WORKFLOW.md";
 export declare const WORKFLOW_GRAPH_FILE = "workflow.json";
@@ -5642,6 +5710,7 @@ export type WorkflowDefinition = Readonly<{
 }>;
 export type WorkflowRules = Readonly<{
     catalog: LoopNodeCatalog;
+    graphDefects(graph: LoopGraph): readonly string[];
     shapeDefect(shape: WorkflowShape, of: 'input' | 'outcome'): string | null;
 }>;
 export type WorkflowDefinitionRefusal = 'invalid-name' | 'name-mismatch' | 'invalid-summary' | 'invalid-description' | 'invalid-graph' | 'invalid-shape' | 'unknown-field';

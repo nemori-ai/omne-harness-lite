@@ -31,8 +31,12 @@ export function titleOf(entries: Iterable<HistoryEntry>): string | null {
     const message = (plainOf(entry.payload) as { message?: { blocks?: unknown } } | null)?.message
     const blocks = Array.isArray(message?.blocks) ? (message.blocks as unknown[]) : []
     for (const block of blocks) {
-      const { kind, text } = (block ?? {}) as { kind?: unknown; text?: unknown }
-      if (kind !== 'text' || typeof text !== 'string') continue
+      const { kind, text, visibility } = (block ?? {}) as {
+        kind?: unknown
+        text?: unknown
+        visibility?: { toHuman?: unknown }
+      }
+      if (kind !== 'text' || typeof text !== 'string' || visibility?.toHuman === false) continue
       const title = titleText(text)
       if (title !== null) return title
     }

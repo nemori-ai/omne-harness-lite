@@ -360,7 +360,7 @@ export class FakeModel {
   readonly asked: string[] = []
   readonly accesses: unknown[] = []
   readonly streams: FakeStream[] = []
-  fallback: ModelAnswer = { ok: { state: { phase: 'accepted' }, current: null } }
+  fallback: ModelAnswer = { ok: { state: { phase: 'settled' }, current: null } }
   observeFault: unknown
 
   readonly #held = new Map<string, Readonly<{ gate: Promise<void>; answer: ModelAnswer }>>()

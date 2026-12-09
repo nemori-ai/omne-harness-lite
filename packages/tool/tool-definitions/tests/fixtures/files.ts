@@ -4,8 +4,9 @@ import type {
   FacilityResult,
 } from '@omne-harness/execution-environment-contract'
 import type { JsonValue } from '@omne-harness/json-text'
-import { succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
+  ToolMediaOriginal,
   ToolMediaProduct,
   ToolMediaSink,
   ToolPrimitiveFailure,
@@ -37,13 +38,15 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
   const stored = {
     answer: (put: Put): Outcome<ToolMediaProduct, ToolPrimitiveFailure> => succeed(productOf(put)),
   }
+  const originals = new Map<string, Outcome<ToolMediaOriginal, ToolPrimitiveFailure>>()
   const writes: { path: string; expectedVersion?: string }[] = []
   const mkdirs: { path: string; parents: boolean }[] = []
   const batches: unknown[] = []
   let batchUnknown = false
   const done = <T>(value: T): FacilityResult<T> => ({ kind: 'done', requestId: 'fixture', value })
-  const rejected = (reason: 'notFound' | 'conflict' | 'unsupported' = 'unsupported') =>
-    ({ kind: 'rejected', requestId: 'fixture', reason }) as const
+  const rejected = (
+    reason: 'notFound' | 'conflict' | 'unsupported' | 'unavailable' = 'unsupported',
+  ) => ({ kind: 'rejected', requestId: 'fixture', reason }) as const
   const identity = (path: string, version = '1'): FileIdentity => ({
     object: { token: `opaque:${path}` },
     handle: { object: { token: `opaque:${path}` }, generation: 'g' },
@@ -64,6 +67,9 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
       hold: async () => {
         throw new Error('not asked')
       },
+      read: async ({ ref }) =>
+        originals.get(ref.digest) ??
+        fail({ kind: 'invalid' as const, reason: 'the reference is not a medium of this tenant' }),
     },
     files: {
       read: async ({ path, offsetBytes = 0, limitBytes }) => {
@@ -84,6 +90,8 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
       write: async ({ path, bytes, expectedVersion, mode }) => {
         writes.push({ path, ...(expectedVersion === undefined ? {} : { expectedVersion }) })
         const previous = files.get(path)
+        if (mode !== 'create' && mode !== 'replace') return rejected('unsupported')
+        if (mode !== 'create' && !previous) return rejected('unavailable')
         if (
           (mode === 'create' && previous) ||
           (expectedVersion !== undefined && previous?.version !== expectedVersion)
@@ -149,6 +157,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
     batches,
     puts,
     stored,
+    originals,
     config: filesConstruction(),
     text: (path: string) =>
       new TextDecoder('utf-8', { ignoreBOM: true }).decode(files.get(path)?.bytes),

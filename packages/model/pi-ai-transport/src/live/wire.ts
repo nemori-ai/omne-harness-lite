@@ -1,6 +1,7 @@
 import {
   decodeModelOperationId,
   type LiveCommand,
+  type LiveAsk,
   type LiveCommandOutcome,
   type LiveModelRequest,
   type MediaFrame,
@@ -32,7 +33,38 @@ export type LiveStart = Readonly<{
   history: LiveModelRequest['history']
   voice: string | null
   audio: string
+  asks?: readonly LiveAsk[]
 }>
+
+type Who = LiveAsk['about']
+const TRANSCRIPT: Readonly<Record<Who, string>> = {
+  caller: 'session.input_transcript.delta',
+  model: 'session.output_transcript.delta',
+}
+const WHO_OF: ReadonlyMap<unknown, Who> = new Map([
+  [TRANSCRIPT.caller, 'caller'],
+  [TRANSCRIPT.model, 'model'],
+])
+
+/** One trigger a side that is asked anything, on the deltas of its transcript; nothing when nothing is asked. */
+function triggersOf(asks: readonly LiveAsk[] = []): Message {
+  const triggers = (['caller', 'model'] as const).flatMap(who => {
+    const questions = asks
+      .filter(ask => ask.about === who)
+      .map(({ name, instructions }) => ({ type: 'predicate', name, instructions }))
+    if (questions.length === 0) return []
+    return [{ type: 'decisions', event_type: TRANSCRIPT[who], decisions: { questions } }]
+  })
+  return triggers.length === 0 ? {} : { triggers }
+}
+
+export type LiveDecided = Readonly<{
+  kind: 'decided'
+  source: string
+  who: Who
+  answers: readonly Readonly<{ name: string; probability: number }>[]
+}>
+export type WireFact = LiveFact | LiveDecided
 
 /** The role a message of the history is said as, and the type of its one text part. */
 const OPENING: Readonly<Record<string, Readonly<{ role: string; part: string }>>> = {
@@ -75,7 +107,30 @@ export function startMessage(
         ...(input.length === 0 ? {} : { input }),
         audio: { format, ...output },
         delegation: { type: 'client' },
+        ...triggersOf(start.asks),
       },
+    },
+  }
+}
+
+const DEVICE_SHUT = Object.freeze({
+  data_channel: Object.freeze({ allowed_client_events: [], allowed_server_events: [] }),
+})
+
+export function directSession(
+  start: Omit<LiveStart, 'audio'>,
+): Readonly<{ ok: Message }> | Readonly<{ failure: string }> {
+  const input = inputOf(start.history)
+  if (input === null) return { failure: 'request.history' }
+  return {
+    ok: {
+      model: start.model,
+      instructions: start.instructions,
+      ...(input.length === 0 ? {} : { input }),
+      ...(start.voice === null ? {} : { audio: { output: { voice: start.voice } } }),
+      delegation: { type: 'client' },
+      ...triggersOf(start.asks),
+      client: DEVICE_SHUT,
     },
   }
 }
@@ -115,6 +170,27 @@ function transcript(who: 'caller' | 'model', message: Message): readonly LiveFac
   const { start_ms: startMs, end_ms: endMs, delta: text } = message
   if (!isCount(startMs) || !isCount(endMs) || typeof text !== 'string') return []
   return [{ kind: 'event', event: { t: 'transcript', who, startMs, endMs, text } }]
+}
+
+const isProbability = (value: unknown): value is number =>
+  typeof value === 'number' && value >= 0 && value <= 1
+
+function decided(message: Message): readonly WireFact[] {
+  const { source_event_id: source, source_event_type: type, event } = message
+  const who = WHO_OF.get(type)
+  if (typeof source !== 'string' || who === undefined || !isRecord(event)) return []
+  if (event.type !== 'decision.completed' || !isRecord(event.decision)) return []
+  const given = event.decision.answers
+  const answers = (Array.isArray(given) ? given : []).flatMap((item: unknown) =>
+    isRecord(item) && typeof item.name === 'string' && isProbability(item.probability)
+      ? [{ name: item.name, probability: item.probability }]
+      : [],
+  )
+  return [{ kind: 'decided', source, who, answers }]
+}
+
+export function deltaIdOf(message: unknown): string | null {
+  return isRecord(message) && typeof message.event_id === 'string' ? message.event_id : null
 }
 
 function opened(message: Message): readonly LiveFact[] {
@@ -160,21 +236,22 @@ function audio(message: Message): readonly LiveFact[] {
 }
 
 const READ: Readonly<
-  Record<string, (message: Message, accounting: Accounting) => readonly LiveFact[]>
+  Record<string, (message: Message, accounting: Accounting) => readonly WireFact[]>
 > = {
   'session.started': opened,
-  'session.input_transcript.delta': message => transcript('caller', message),
-  'session.output_transcript.delta': message => transcript('model', message),
+  [TRANSCRIPT.caller]: message => transcript('caller', message),
+  [TRANSCRIPT.model]: message => transcript('model', message),
   'session.delegation.created': delegation,
   'session.paused': () => [{ kind: 'event', event: { t: 'asleep', on: true } }],
   'session.resumed': () => [{ kind: 'event', event: { t: 'asleep', on: false } }],
   'session.output_audio.delta': audio,
   error: refused,
+  'decision.event': decided,
   'session.closed': closed,
 }
 
 /** The facts one upstream message makes; a message the table does not know makes none. */
-export function factsOf(message: unknown, accounting: Accounting): readonly LiveFact[] {
+export function factsOf(message: unknown, accounting: Accounting): readonly WireFact[] {
   if (!isRecord(message) || typeof message.type !== 'string') return []
   if (ACCEPTED.has(message.type)) {
     const id = operationOf(message.client_event_id)

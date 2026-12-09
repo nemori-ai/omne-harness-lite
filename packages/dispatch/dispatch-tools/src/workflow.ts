@@ -1,7 +1,9 @@
 import {
   LOOP_DEFINITION_CATALOG,
   loopGraphGuide,
+  loopNodeWays,
   narrowLoopCatalog,
+  type LoopGraph,
   type WorkflowRules,
 } from '@omne-harness/agent-contract'
 import {
@@ -57,8 +59,27 @@ export const WORKFLOW_NODE_CATALOG = narrowLoopCatalog(LOOP_DEFINITION_CATALOG, 
   required: { finish: ['reply'] },
 })
 
+/** A run that holds an input it did not take cannot finish, and the one input of a workflow is held from its start:
+ * every finish the run can reach before a take is refused. */
+export function workflowGraphDefects(graph: LoopGraph): readonly string[] {
+  const reached = new Set([graph.start])
+  const untaken: string[] = []
+  for (const name of reached) {
+    const node = graph.nodes[name]
+    if (node === undefined) continue
+    if (node.kind === 'call' && node.entry === 'take') continue
+    if (node.kind === 'call' && node.entry === 'finish') untaken.push(name)
+    for (const way of loopNodeWays(node)) reached.add(way.to)
+  }
+  return untaken.map(
+    name =>
+      `node ${name}: the run can reach this finish before it takes its input, and a run that holds an input it did not take cannot finish; take the input with a take node first`,
+  )
+}
+
 export const WORKFLOW_DEFINITION_RULES: WorkflowRules = Object.freeze({
   catalog: WORKFLOW_NODE_CATALOG,
+  graphDefects: workflowGraphDefects,
   shapeDefect: (shape, of) => (of === 'input' ? inputShapeDefect(shape) : reportShapeDefect(shape)),
 })
 
@@ -123,7 +144,7 @@ const guide = [
   ...loopGraphGuide(WORKFLOW_NODE_CATALOG),
   '',
   'run checks the whole graph before anything runs: against the nodes above, and whether every tool, agent definition and workflow it names is one this session can use now. If one place is wrong nothing runs, and the failure lists every place.',
-  'The graph runs once, in a session of its own that nobody attends, under the agent definition of this session and with the permission mode it has now. The input of run is its one input: the take node takes it. The reply of the finish node is the outcome of the call; a run that fails says the node it stopped at.',
+  'The graph runs once, in a session of its own that nobody attends, under the agent definition of this session and with the permission mode it has now. The input of run is its one input: the take node takes it, and the run cannot finish until it has, so run refuses a graph that can reach a finish before a take. The reply of the finish node is the outcome of the call; a run that fails says the node it stopped at.',
   'run takes a graph, or the name of a published workflow definition: then its graph is the one that runs, and the input is held to the shape the definition declares.',
   'A graph with an agent node or a workflow node needs two layers of sessions below this one, any other graph one.',
   'run is in the background from the start: give it an intent that says what the workflow does, and do not poll. The outcome wakes you as a reminder.',

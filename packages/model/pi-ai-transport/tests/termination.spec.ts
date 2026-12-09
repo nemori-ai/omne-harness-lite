@@ -46,10 +46,10 @@ describe('the termination of a send', () => {
     [308, 'upstream-protocol'],
     [101, 'upstream-protocol'],
   ] satisfies readonly (readonly [number, PlainCause])[])(
-    'HTTP %i fails as %s with the status and nothing else of the response',
+    'HTTP %i fails as %s with the status, and the code alone when the upstream said nothing',
     (status, cause) => {
       const plain = failed(cause, `http-${status}`, String(status))
-      expect(terminationOf({ kind: 'http-error', status, fault: null })).toEqual(
+      expect(terminationOf({ kind: 'http-error', status, fault: null, words: null })).toEqual(
         status === 429 && plain.kind === 'failed'
           ? { ...plain, fault: { ...plain.fault, throttled: true } }
           : plain,
@@ -59,7 +59,7 @@ describe('the termination of a send', () => {
 
   it('marks a 429 as throttled, and no other status that fails as upstream-unavailable', () => {
     const throttled = (status: number) => {
-      const end = terminationOf({ kind: 'http-error', status, fault: null })
+      const end = terminationOf({ kind: 'http-error', status, fault: null, words: null })
       return end.kind === 'failed' ? end.fault.throttled : undefined
     }
     expect([429, 500, 502, 503, 529].map(throttled)).toEqual([
@@ -78,9 +78,26 @@ describe('the termination of a send', () => {
       diagnostic: 'replay-signature',
       upstreamStatus: '400',
     } as const
-    expect(terminationOf({ kind: 'http-error', status: 400, fault })).toEqual({
+    expect(terminationOf({ kind: 'http-error', status: 400, fault, words: null })).toEqual({
       kind: 'failed',
       fault,
+    })
+  })
+
+  it('an HTTP error carries what the upstream said after the code, recognized or not', () => {
+    const words = 'messages.0: image exceeds 2000 pixels'
+    const fault = {
+      cause: 'replay-rejected',
+      replayCarried: true,
+      diagnostic: 'replay-signature',
+      upstreamStatus: '400',
+    } as const
+    expect(terminationOf({ kind: 'http-error', status: 400, fault: null, words })).toEqual(
+      failed('input-rejected', `http-400: ${words}`, '400'),
+    )
+    expect(terminationOf({ kind: 'http-error', status: 400, fault, words })).toEqual({
+      kind: 'failed',
+      fault: { ...fault, diagnostic: `replay-signature: ${words}` },
     })
   })
 

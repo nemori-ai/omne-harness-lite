@@ -324,11 +324,8 @@ describe('what the decoder refuses', () => {
 
 describe('the events the reader refuses', () => {
   it.each([
-    [
-      'an event of an unknown type',
-      { type: 'response.output_text.annotation.added' },
-      'unsupported-event',
-    ],
+    ['an event without a type', { output_index: 0 }, 'event-without-type'],
+    ['an event whose type is not a type name', { type: 'Response Paused' }, 'unsupported-event'],
     ['a frame that is not an object', ['x'], 'event-not-object'],
     [
       'an item event without its index',

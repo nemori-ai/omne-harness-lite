@@ -128,7 +128,7 @@ it('reads in the domain of the session of the execution when sessions keep domai
     tenantDomainLookup: {
       lookup: async () => ({ kind: 'unavailable', diagnostic: 'the tenant domain is not asked' }),
     },
-    executionDomain: async (tenant, execution) => {
+    keptDomain: async (tenant, { execution }) => {
       asked.push([tenant, execution])
       return execution === EXECUTION
         ? { kind: 'ready', domain: scene.domain }

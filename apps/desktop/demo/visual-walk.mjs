@@ -19,6 +19,7 @@ import {
 } from './walk-support.mjs'
 import { SERIES } from './visual-series.mjs'
 import { raisedEdges } from '../tests/support/raised-edges.ts'
+import { LINEMAP_FIT, MOTION_READ, MOTION_START, judgeMotion } from './loop-checks.mjs'
 
 const USAGE = `usage: node apps/desktop/demo/visual-walk.mjs [options]
 
@@ -34,7 +35,9 @@ raised-edges.json in the shots folder lists, per shot, the cuts and every raised
 of the log counts the cuts, and any cut fails the walk. The scenes that end the login (A2-expired) or stop the walk's
 own server (A7-disconnected) run after the other signed-in scenes, the server one last. Two scenes start their own
 conversation: B2-working, where the scripted model holds its reply halfway until the scene ends, and B9-background,
-whose call runs in the background until the walk's server stops.
+whose call runs in the background until the walk's server stops. The line map's scenes (B10 to B17) measure every
+line map on each shot and print FIT <shot> <problems>; B17 reads its two motions frame by frame and prints MOTION
+lines (loop-checks.mjs). Any problem fails the walk.
 
   --shots <dir>        where the pictures go (a fresh temporary folder by default)
   --scenes <a,b>       only these scenes (by id); --list prints them, ※ marks the ones the acceptance asks
@@ -188,6 +191,67 @@ const REST_ASK = '把开发服务器换到一个空闲的端口'
 const LONG_ASK = '跑一遍构建，把每个包的结果列出来'
 const SLOW_ASK = '慢慢写一份迁移说明'
 const BACKGROUND_ASK = '把页面的构建放到后台盯着'
+const DISPATCH_ASK = '派一个 agent 去读一遍 README'
+/** The agent sent out (B12-loop-children) knows it is one by the line its starting input carries. */
+const DISPATCHED = 'Dispatching session: '
+const DISPATCH = JSON.stringify({
+  command: 'dispatch',
+  intent: '读 README',
+  params: {
+    mode: 'delegate',
+    agent: 'coding',
+    instruction: '读一遍 README，写一句它是做什么的。（慢慢读）',
+  },
+})
+/** An agent sent out holds its first reply halfway while its work carries this mark, until the scene lets it go. */
+const SLOWLY = '（慢慢读）'
+/** An agent sent out (B17-loop-motion) first says a word to the session that sent it, by this mark. */
+const SAY_ASK = '派一个会先打招呼的 agent 去读 README'
+const SAYS = '（先打个招呼）'
+const DISPATCH_SAY = JSON.stringify({
+  command: 'dispatch',
+  intent: '读 README，先打个招呼',
+  params: {
+    mode: 'delegate',
+    agent: 'coding',
+    instruction: `读一遍 README，写一句它是做什么的。${SAYS}`,
+  },
+})
+const HELLO = '我开始读 README 了，读完交回。'
+const WORKFLOW_ASK = '发起一次工作流去读 README'
+const WORKFLOW_QUICK_ASK = '发起一次很快做完的工作流'
+/** A workflow (B14 to B16) whose one stop sends an agent out; its carrier has the graph for its main area. */
+const flow = instruction =>
+  JSON.stringify({
+    command: 'run',
+    intent: '读 README 的工作流',
+    params: {
+      graph: {
+        start: 'take',
+        vars: {},
+        nodes: {
+          take: { kind: 'take', exits: { taken: { to: 'read' } } },
+          read: {
+            kind: 'agent',
+            agent: "'coding'",
+            instruction: JSON.stringify(instruction),
+            exits: {
+              report: { to: 'end' },
+              failed: { to: 'end' },
+              withdrawn: { to: 'end' },
+              blocked: { to: 'end' },
+            },
+          },
+          end: {
+            kind: 'finish',
+            reply: "'读完了'",
+            exits: { vetoed: { to: 'end', back: 'budget' } },
+          },
+        },
+      },
+      input: '读 README',
+    },
+  })
 /** The releases of the replies held halfway, until the scene that asked for one leaves. */
 const held = []
 const releaseHeld = () => {
@@ -230,6 +294,10 @@ function halfway(body) {
 function afterTool(said) {
   if (said.includes(LONG_ASK)) return '构建跑完了：48 个包都通过。'
   if (said.includes(BACKGROUND_ASK)) return '构建在后台跑着，跑完了我再告诉你。'
+  if (said.includes(SAY_ASK)) return '派了一个 agent 去读 README，它会先打个招呼。'
+  if (said.includes(DISPATCH_ASK)) return '派了一个 agent 去读 README，它读完会告诉我。'
+  if (said.includes(WORKFLOW_ASK) || said.includes(WORKFLOW_QUICK_ASK))
+    return '工作流在跑了，做完会告诉我。'
   return '命令跑完了，输出是 visual-walk。'
 }
 
@@ -246,6 +314,34 @@ function answer({ body }) {
       body: JSON.stringify({ error: { message: 'the input is rejected', code: 400 } }),
     }
   if (said.includes(SLOW_ASK)) return { ...reply, ...halfway(body) }
+  const whole = JSON.stringify(messages)
+  if (whole.includes(DISPATCHED) && whole.includes(SLOWLY)) return { ...reply, ...halfway(body) }
+  const asking = [WORKFLOW_ASK, WORKFLOW_QUICK_ASK].find(ask => said.includes(ask))
+  if (asking !== undefined && !messages.some(message => message.role === 'tool'))
+    return {
+      ...reply,
+      body: calls(body, [
+        call(
+          0,
+          'call_workflow_visual',
+          'DynamicWorkflow',
+          flow(asking === WORKFLOW_ASK ? `读一遍 README。${SLOWLY}` : '读一遍 README。'),
+        ),
+      ]),
+    }
+  if (
+    whole.includes(DISPATCHED) &&
+    whole.includes(SAYS) &&
+    !messages.some(message => message.role === 'tool')
+  ) {
+    const to = /Dispatching session: ([^\s\\"]+)/.exec(whole)?.[1]
+    const hello = JSON.stringify({ command: 'message', params: { to, text: HELLO } })
+    return { ...reply, body: calls(body, [call(0, 'call_hello_visual', 'Agents', hello)]) }
+  }
+  if (said.includes(SAY_ASK) && !messages.some(message => message.role === 'tool'))
+    return { ...reply, body: calls(body, [call(0, 'call_dispatch_hello', 'Agents', DISPATCH_SAY)]) }
+  if (said.includes(DISPATCH_ASK) && !messages.some(message => message.role === 'tool'))
+    return { ...reply, body: calls(body, [call(0, 'call_dispatch_visual', 'Agents', DISPATCH)]) }
   if (last?.role === 'tool') return { ...reply, body: final(body, afterTool(said)) }
   if (said.includes(LONG_ASK))
     return { ...reply, body: calls(body, [call(0, 'call_shell_long', 'Shell', LONG_SHELL)]) }
@@ -793,7 +889,8 @@ const WIDE_ONLY = ['1440', '1100']
  * A scene: `act` brings the app there once, at the way-in window; `each` brings what does not outlast a change of
  * window, theme or size again before every shot (by default: still, with the figure seated); `leave` puts the app
  * back for the next scene. A step is a script run in the page with the helpers above, or a function of the walk
- * run outside the page. `widths` and `sizes` name the windows and text sizes the scene means something in; `breaks`
+ * run outside the page. `widths` and `sizes` name the windows and text sizes the scene means something in; `fit`
+ * measures every line map on each shot (loop-checks.mjs, printed as FIT); `breaks`
  * says it ends the login or stops the server, so it runs after the others.
  */
 /** The side open on 「后台」, its call unfolded with output: B9 and the tooltip of the call's stop. */
@@ -812,6 +909,29 @@ const ON_BACKGROUND = `
       if (line !== undefined && line.getAttribute('aria-expanded') !== 'true') line.click()
       await wait('the call’s output', () => side.innerText.includes('waiting for the next change'))
       await settle()`
+
+/** The side open on 「环」: the loop of this session drawn as a line map (a tab when the side has more than one). */
+const ON_LOOP = `
+      if (bubble() !== null) await closeSide()
+      await rest()
+      await openSide()
+      const side = conversation().querySelector('.omne-session-side')
+      const tab = [...side.querySelectorAll('[data-segment]')].find(item => item.textContent.trim() === '环')
+      if (tab !== undefined && tab.getAttribute('aria-pressed') !== 'true') tab.click()
+      await wait('the loop drawn as a line map', () => side.querySelector('.omne-linemap [role=option]') !== null)
+      await settle()`
+
+/** From the conversation that started a workflow, into its carrier through the row of 环 that lists it. */
+const OPEN_CARRIER = `
+      await openSide()
+      const side = conversation().querySelector('.omne-session-side')
+      const tab = [...side.querySelectorAll('[data-segment]')].find(item => item.textContent.trim() === '环')
+      if (tab !== undefined && tab.getAttribute('aria-pressed') !== 'true') tab.click()
+      await wait('the carrier listed', () => side.querySelector('.omne-session-child') !== null)
+      side.querySelector('.omne-session-child [aria-label="进入这个会话"]').click()
+      await wait('the carrier page', () => conversation()?.querySelector('.omne-session-carrier') !== null)
+      await closeSide()`
+const CARRIER_NOW = `conversation().querySelector('.omne-session-carrier .agent-loop-now')?.textContent ?? ''`
 
 const pointerAt = (x, y) => walk =>
   walk.browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
@@ -1365,6 +1485,141 @@ const SCENES = [
     leave: `await closeSide()`,
   },
   {
+    id: 'B10-loop-rest',
+    fit: true,
+    title: '环：没有工作在进行，画下一次会用的官方环，起点写着等你说话',
+    act: `await openSession('请总结')`,
+    each:
+      ON_LOOP +
+      `
+      await wait('the start waiting for you', () =>
+        conversation().querySelector('.omne-linemap [role=option][data-state=waiting]')?.textContent.includes('等你说话'))`,
+    leave: `await closeSide()`,
+  },
+  {
+    id: 'B11-loop-working',
+    fit: true,
+    title: '环：一轮在做，模型调用那一站亮着，取输入走过了',
+    act: `await fresh(); await say(${JSON.stringify(SLOW_ASK)}, '先读出旧文件里的每一项')`,
+    each:
+      ON_LOOP +
+      `
+      await wait('a stop standing', () => conversation().querySelector('.omne-linemap [role=option][data-state=doing]') !== null)`,
+    leave: [
+      () => releaseHeld(),
+      `await wait('the held reply to finish', () => transcript().includes('删掉旧文件'))`,
+    ],
+  },
+  {
+    id: 'B12-loop-children',
+    fit: true,
+    title: '环：派出去的 agent 在图下一个一行，在跑的缺省展开成它自己的线路',
+    act: `await fresh(); await say(${JSON.stringify(DISPATCH_ASK)}, '它读完会告诉我')`,
+    each:
+      ON_LOOP +
+      `
+      await wait('a session sent out, running', () =>
+        conversation().querySelector('.omne-session-child [data-loading-indicator]') !== null)
+      await wait('its own line map, open', () =>
+        conversation().querySelector('.omne-session-child [data-open=true] .omne-linemap [role=option][data-state=doing]') !== null)`,
+    leave: [() => releaseHeld()],
+  },
+  {
+    id: 'B13-loop-child-done',
+    fit: true,
+    title: '环：派出去的 agent 交回了报告，它那一行收着，写着做完了',
+    act: `await rest()`,
+    each:
+      ON_LOOP +
+      `
+      await wait('the session sent out done', () =>
+        conversation().querySelector('.omne-session-child .agent-loop-row')?.textContent.includes('做完了'))
+      await wait('its row closed', () =>
+        conversation().querySelector('.omne-session-child [data-expand]')?.getAttribute('data-open') === 'false')`,
+    leave: `await closeSide()`,
+  },
+  {
+    id: 'B14-carrier-running',
+    fit: true,
+    title: '承载会话：这一页是那张图，派 agent 的那一站在做，停止在头一行的右边',
+    act: `await fresh(); await say(${JSON.stringify(WORKFLOW_ASK)}, '工作流在跑了')` + OPEN_CARRIER,
+    each: `
+      if (bubble() !== null) await closeSide()
+      await wait('a stop at work on the graph', () =>
+        conversation().querySelector('.omne-session-carrier .omne-linemap [role=option][data-state=doing]') !== null)
+      await wait('the stop', () => byText('.omne-session-carrier-head button', '停止') !== undefined)
+      await settle()`,
+  },
+  {
+    id: 'B15-carrier-stopped',
+    fit: true,
+    title: '承载会话：按停止、确认之后，头上写被中断了，做完的与被停下的',
+    act: `
+      await press('.omne-session-carrier-head button', '停止')
+      await wait('what stopping does', () => conversation().textContent.includes('在跑的节点都会停下'))
+      await press('.omne-session-carrier-head button', '停止')
+      await wait('interrupted', () => (${CARRIER_NOW}).includes('被中断了'))`,
+    each: `
+      if (bubble() !== null) await closeSide()
+      await wait('the outcome first', () => (${CARRIER_NOW}).includes('被停下的'))
+      await settle()`,
+    leave: [() => releaseHeld()],
+  },
+  {
+    id: 'B16-carrier-done',
+    fit: true,
+    title: '承载会话：工作流做完之后，图还在，点一站看交给它的与它交回的',
+    act:
+      `await fresh(); await say(${JSON.stringify(WORKFLOW_QUICK_ASK)}, '工作流在跑了')` +
+      OPEN_CARRIER +
+      `
+      await wait('the workflow done', () => (${CARRIER_NOW}).includes('做完了'))
+      const read = [...conversation().querySelectorAll('.omne-session-carrier .omne-linemap [role=option]')]
+        .find(row => row.textContent.includes('read'))
+      read.click()`,
+    each: `
+      if (bubble() !== null) await closeSide()
+      await wait('what the stop was given and gave back', () =>
+        conversation().querySelector('.omne-session-carrier-stop')?.textContent.includes('读一遍 README。'))
+      await settle()`,
+  },
+  {
+    id: 'B17-loop-motion',
+    fit: true,
+    title:
+      '环：开着「环」说话，走过的线写一遍；派出去的 agent 说一句话，墨点沿干走下来（逐帧量这两样）',
+    widths: ['1440'],
+    sizes: ['medium'],
+    act: [
+      `await fresh()
+      await say('在吗', '没有动别的设置')` +
+        ON_LOOP +
+        MOTION_START +
+        `
+      await say(${JSON.stringify(SLOW_ASK)}, '先读出旧文件里的每一项')
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+      await wait('the model call at work', () => conversation().querySelector('.omne-linemap [role=option][data-state=doing]') !== null)
+      if (!still)
+        await wait('a line written once', () => window.__motion.events.some(event => event.what === 'line' && event.type === 'transitionend'))`,
+      () => releaseHeld(),
+      `await wait('the held reply to finish', () => transcript().includes('删掉旧文件'))
+      await say(${JSON.stringify(SAY_ASK)}, '它会先打个招呼')
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+      await wait('the word come down the trunk', () => still
+        ? conversation().querySelector('.omne-session-children-drop') !== null
+        : window.__motion.events.some(event => event.what === 'drop' && event.type === 'transitionend'))`,
+      async walk => {
+        const read = await run(walk.browser, MOTION_READ)
+        writeFileSync(join(shots, 'B17-loop-motion.json'), `${JSON.stringify(read, null, 2)}\n`)
+        const { lines, failed } = judgeMotion(read)
+        for (const line of lines) print(line)
+        if (failed) throw new Error('the line map moved off its clock')
+      },
+    ],
+    each: ON_LOOP,
+    leave: `await closeSide()`,
+  },
+  {
     id: 'T1-told',
     title: '一条强的通知：家旁的告知笺',
     widths: WIDE_ONLY,
@@ -1563,6 +1818,22 @@ const SCENES = [
     title: '共用件的样张',
     tiers: true,
     specimen: true,
+  },
+  {
+    id: 'K2-specimen-linemap',
+    title: '样张的线路表：官方环的五种状态与回程道；各跑一份的体、份数与结局、回路写「回 n/上限」',
+    onSpecimen: true,
+    act: [
+      walk => navigate(walk.browser, `${walk.stack.origin}specimen/index.html`),
+      `await wait('the specimen with its line maps', () =>
+        document.querySelectorAll('[data-specimen=ready] .omne-linemap').length === 2)`,
+    ],
+    each: `
+      const family = [...document.querySelectorAll('.specimen-family')].find(item =>
+        item.querySelector('h2')?.textContent.trim() === '线路表')
+      family.scrollIntoView({ block: 'start' })
+      await settle()`,
+    leave: LEAVE_SPECIMEN,
   },
 ]
 
@@ -1824,6 +2095,12 @@ async function shootScene(walk, scene, done) {
     )
     print(`SHOT ${file} sideways ${sideways}px`)
     await checkEdges(browser, file, scene, combination)
+    if (scene.fit === true) {
+      const problems = await run(browser, LINEMAP_FIT)
+      print(`FIT ${file} ${problems.length}`)
+      for (const problem of problems) print(`  ${problem}`)
+      if (problems.length > 0) process.exitCode = 1
+    }
     done.push(file)
   }
   await perform(walk, scene.leave)

@@ -181,6 +181,25 @@ describe('forming the request of a named call of a loop', () => {
     expect(prepared[1]).not.toHaveProperty('history')
   })
 
+  it('passes the questions a live call asks on to Model as the node wrote them (C503)', async () => {
+    const { calls, prepared, gated } = world()
+    const asks = [{ name: 'end_call', about: 'caller', instructions: 'True when: bye.', from: 0.9 }]
+    const asking: LoopNamedCall = {
+      command: 'live',
+      fields: { model: 'v-1', instructions: 'be brief', asks },
+    }
+    calls.gate(asking)
+    expect(gated).toStrictEqual([
+      { command: 'live', params: { model: 'v-1', instructions: 'be brief', asks } },
+    ])
+    expect(await calls.form({ ...(at as object), call: asking } as never)).toMatchObject(
+      succeed({ kind: 'formed', request: { kind: 'live' } }),
+    )
+    expect(prepared).toMatchObject([{ model: 'v-1', instructions: 'be brief', asks }])
+    await calls.form({ ...(at as object), call: live } as never)
+    expect(prepared[1]).not.toHaveProperty('asks')
+  })
+
   it('answers a refusal with the sentence of Model, and waits when Model cannot be reached', async () => {
     const none = world({ profiles: () => ({ resolve: async () => succeed({ kind: 'unknown' }) }) })
     expect(await none.calls.form({ ...(at as object), call: chat } as never)).toEqual(
@@ -416,19 +435,24 @@ describe('the live model of a live call', () => {
     })
   })
 
-  it('passes media on to the named call of Model', async () => {
-    const { calls, prepared } = world()
+  it('passes media on to Model as the handshake of a direct call, which goes into the fixed request (C301)', async () => {
+    const direct = { kind: 'live', media: { via: 'direct', handshake: 'hs-1' } }
+    const lives = () => ({
+      prepare: async (input: Record<string, unknown>) =>
+        input['handshake'] === 'hs-1' ? succeed(direct) : succeed({ kind: 'live' }),
+    })
+    const { calls } = world({ lives })
     const media: LoopNamedCall = {
       command: 'live',
       fields: { model: 'v-1', instructions: 'be brief', media: 'hs-1' },
     }
     const formed = await calls.form({ ...(at as object), call: media } as never)
-    expect(prepared).toEqual([])
-    expect(formed).toEqual({
-      ok: {
-        kind: 'refused',
-        text: 'v-1 cannot take its voice straight from a device: no profile gives evidence for that way yet.',
-      },
-    })
+    expect(formed).toMatchObject(succeed({ kind: 'formed', request: direct }))
+    expect('ok' in formed && formed.ok.kind === 'formed' ? formed.ok.request : null).toEqual(direct)
+    const seen = world()
+    await seen.calls.form({ ...(at as object), call: media } as never)
+    expect(seen.prepared).toMatchObject([
+      { model: 'v-1', instructions: 'be brief', handshake: 'hs-1' },
+    ])
   })
 })

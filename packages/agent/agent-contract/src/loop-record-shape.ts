@@ -261,9 +261,11 @@ export type LoopRecordState =
   | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
   | Readonly<{ kind: 'finished'; outcome: LoopOutcome; standing: LoopFinalStanding }>
 
-export type LoopCallAnswer = LoopAnswer | Readonly<{ kind: 'withdrawn' }>
+export type LoopCallAnswer =
+  | Readonly<{ kind: 'heard'; value: LoopData }>
+  | Readonly<{ kind: 'withdrawn' }>
 
-export type LoopExitCount = Readonly<{ node: string; exit: string; times: number }>
+export type LoopExitCount = Readonly<{ node: string; exit: string; to: string; times: number }>
 export type LoopShareCount = Readonly<{
   node: string
   returned: number

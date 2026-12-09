@@ -35,10 +35,12 @@ export type Outbound = Readonly<{
   hosts: readonly string[]
   credentials?: readonly OutboundCredential[]
 }>
+export type OAuthClientDeclaration = Readonly<{ issuer: string; title: string }>
 export type Side = Readonly<{
   needs?: readonly string[]
   members: readonly Member[]
   outbound?: Outbound
+  oauth?: Readonly<{ clients: readonly OAuthClientDeclaration[] }>
 }>
 
 /** What a plugin puts where, as data: nothing of it has to run to know what it puts. */
@@ -191,18 +193,49 @@ function outboundOf(value: unknown, at: string): Outbound {
   return { hosts: hosts as string[], credentials: read }
 }
 
+const MAX_OAUTH_CLIENTS = 8
+
+function oauthOf(
+  value: unknown,
+  at: string,
+): Readonly<{ clients: readonly OAuthClientDeclaration[] }> {
+  if (!isFields(value)) throw new Refused(`${at} is not an object`)
+  const { clients } = value
+  if (!Array.isArray(clients) || clients.length === 0 || clients.length > MAX_OAUTH_CLIENTS)
+    throw new Refused(`${at}.clients is not a list of one to ${String(MAX_OAUTH_CLIENTS)} clients`)
+  const read: OAuthClientDeclaration[] = []
+  clients.forEach((each, index) => {
+    const here = `${at}.clients[${index}]`
+    if (!isFields(each)) throw new Refused(`${here} is not an object`)
+    const { issuer, title } = each
+    if (typeof issuer !== 'string' || !/^https:\/\/[^\s/?#]+(?:\/[^\s?#]*)?$/u.test(issuer))
+      throw new Refused(`${here}.issuer is not an https address of an authorization server`)
+    if (read.some(one => one.issuer === issuer))
+      throw new Refused(`${here}.issuer ${issuer} is the issuer of another one`)
+    if (typeof title !== 'string' || title.trim() === '')
+      throw new Refused(`${here}.title is empty`)
+    read.push({ issuer, title })
+  })
+  return { clients: read }
+}
+
 function sideOf(value: unknown, side: SideName): Side {
   if (!isFields(value)) throw new Refused(`${side} is not an object`)
-  const { needs, members, outbound } = value
+  const { needs, members, outbound, oauth } = value
   if (!Array.isArray(members)) throw new Refused(`${side}.members is not a list`)
   const named = needs === undefined || (Array.isArray(needs) && needs.every(isName))
   if (!named) throw new Refused(`${side}.needs is not a list of names`)
   if (outbound !== undefined && side === 'client')
     throw new Refused('client.outbound: only the server side reaches out; write it under server')
+  if (oauth !== undefined && side === 'client')
+    throw new Refused(
+      'client.oauth: OAuth clients are used by the server side; write it under server',
+    )
   return {
     ...(needs !== undefined && { needs: needs as readonly string[] }),
     members: members.map((member, index) => memberOf(member, `${side}.members[${index}]`)),
     ...(outbound !== undefined && { outbound: outboundOf(outbound, `${side}.outbound`) }),
+    ...(oauth !== undefined && { oauth: oauthOf(oauth, `${side}.oauth`) }),
   }
 }
 

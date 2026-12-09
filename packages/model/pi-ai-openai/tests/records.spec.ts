@@ -426,7 +426,7 @@ const LIVE = OPENAI_LIVE_RECORDS.find(each => each.name === 'gpt-live-1.1')
 
 describe('the live record of gpt-live-1.1', () => {
   it('states the four limits of a session, each with where it was measured or read', () => {
-    expect(LIVE?.revision).toBe('2')
+    expect(LIVE?.revision).toBe('4')
     const limits = LIVE?.live.limits
     expect(limits === undefined ? null : Object.keys(limits)).toEqual([
       'instructionsTokens',
@@ -442,6 +442,39 @@ describe('the live record of gpt-live-1.1', () => {
     expect(limits?.historyTokens.evidence).toMatch(/^measured 2026-12-07/)
     for (const read of [limits?.instructionsTokens, limits?.commandTokens])
       expect(read?.evidence).toMatch(/Read, not measured on the real model\.$/)
+  })
+
+  it('states both ways its voice goes, the direct one with the four things the probe measured (C305)', () => {
+    const ways = LIVE?.live.media ?? []
+    expect(ways.map(way => way.via)).toEqual(['link', 'direct'])
+    const direct = ways.find(way => way.via === 'direct')?.evidence ?? ''
+    expect(direct).toMatch(
+      /^measured 2026-12-07 \(probe 00, c1 to c9, records c1\.jsonl to c9\.jsonl\)/,
+    )
+    for (const fact of [
+      'connected in 9 calls of 9',
+      'to the first inbound audio packet 0.37 to 1.00 s',
+      'The side channel',
+      'error event_not_allowed',
+      'session.closed with the final usage in 0.06 to 0.66 s',
+      'A killed browser or a lost network was not measured.',
+    ])
+      expect(direct).toContain(fact)
+    const [profile] = officialOpenAiLiveProfiles({ retryPolicy: RETRY })
+    expect(profile?.media).toEqual(['link', 'direct'])
+  })
+
+  it('states that it answers the questions of a request, by the calls of probe 503, and its profile says so (C503)', () => {
+    const asks = LIVE?.live.asks?.evidence ?? ''
+    expect(asks).toMatch(/^measured 2026-12-08 \(probe 503,/)
+    for (const fact of [
+      'source_event_id',
+      'on the side channel of a direct call too',
+      'not measured',
+    ])
+      expect(asks).toContain(fact)
+    const [profile] = officialOpenAiLiveProfiles({ retryPolicy: RETRY })
+    expect(profile?.asks).toBe(true)
   })
 
   it('gives its official profile the four limits', () => {

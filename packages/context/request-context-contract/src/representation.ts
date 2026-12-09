@@ -122,6 +122,17 @@ function standIn(
   const part = referenceBlock(ref, { ...at, representation: option })
   return { option, parts: [part], deferred: [ref], needs: [need] }
 }
+const NOUN: Readonly<Record<Referring['kind'], string>> = {
+  image: 'image',
+  voice: 'voice recording',
+  file: 'file',
+}
+function referenceLine(block: Referring): ContentBlock {
+  const { storage, key, mediaType, bytes, digest } = block.ref
+  const written = JSON.stringify({ storage, key, mediaType, bytes, digest })
+  const at = { block: block.id, representation: 'reference' }
+  return textBlock(`Content reference of the ${NOUN[block.kind]} above: ${written}`, at)
+}
 function words(block: Referring, at: Position, capability: NativeCapability): Candidate | null {
   const { inline, kept } = fallbacksOf(block)
   if (inline === null) return standIn('transcript', kept, at, capability)
@@ -171,7 +182,7 @@ function choosePart(
   const converted = taken.option !== 'original' && snapshot !== undefined
   return {
     kind: 'selected',
-    parts: taken.parts,
+    parts: 'ref' in block ? [...taken.parts, referenceLine(block)] : taken.parts,
     needs: taken.needs,
     deferred: taken.deferred,
     choice: {

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The protocol agent/v1: the Agent definition a tenant sees under a name, with its runtime",
+  "description": "The protocol agent/v1: the Agent definition a tenant sees under a name, with its runtime; the loop of a session, its graph and where its execution stands",
   "engines": {
     "node": ">=24"
   },

@@ -145,6 +145,7 @@ const live = (
 ): ModelProfileDefinition<'live'> => ({
   ...common,
   kind: 'live',
+  media: ['link', 'direct'],
   input: ['voice', 'text'],
   output: ['voice', 'text'],
   voices: ['marin'],
@@ -220,6 +221,20 @@ describe('profileProblems of a decisions and a live profile', () => {
   ])('holds each limit of a live profile %o to a positive decimal', (limits, fields) => {
     expect(profileProblems(live(null, limits))).toEqual(fields)
   })
+
+  it.each([
+    [['link'], []],
+    [['direct'], []],
+    [[], ['media']],
+    [['link', 'link'], ['media']],
+    [['link', 'socket'], ['media']],
+  ])(
+    'holds the ways the voice of a live profile goes %o to each known way once',
+    (media, fields) => {
+      const definition = { ...live(null), media } as unknown as ModelProfileDefinition<'live'>
+      expect(profileProblems(definition)).toEqual(fields)
+    },
+  )
 })
 
 describe('mediaLimitMetric', () => {

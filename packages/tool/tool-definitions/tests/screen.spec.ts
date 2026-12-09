@@ -146,6 +146,9 @@ function world(limits?: Readonly<Record<string, number>>) {
       hold: async () => {
         throw new Error('not asked')
       },
+      read: async () => {
+        throw new Error('not asked')
+      },
     },
   }
   const author = value(createScreenAuthor(construction(limits)))

@@ -12,6 +12,7 @@ import type { CallAccount } from '@omne-harness/call-account'
 import type { ModelFault, Reply } from './result.ts'
 import type { DispatchInstants, DispatchRecord } from './call-surface.ts'
 import type { CostLookupState } from './cost-lookup.ts'
+import type { CacheAccount } from './cache-account.ts'
 
 export type DispatchEffort = Readonly<{
   value: Extract<Parameter, { kind: 'reasoning-effort' }>['value'] | null
@@ -37,6 +38,7 @@ export type ModelDispatchFact = Readonly<{
   account: CallAccount | null
   costLookup: CostLookupState
   effort?: DispatchEffort
+  cache?: CacheAccount
 }>
 /** A materialized request may already be out: until its start is recorded, its send is unknown, never not-sent. */
 export function dispatchSend(

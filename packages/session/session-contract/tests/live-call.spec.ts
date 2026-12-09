@@ -204,6 +204,31 @@ describe('one event of a live call, as Session decides it (C216)', () => {
     expect(wakes({ kind: 'none' })).toBe(false)
   })
 
+  it('takes an answer like a delegation, on the call source, waking the active Run; a transcript stays on the trace and wakes nobody (C503)', async () => {
+    const { snapshot } = await registrations(await opened())
+    const routedOf = (frame: LiveFrameFact) => {
+      const step = decideLive(snapshot, { ...fact, frame }, ORIGIN, TERMS)
+      if (step.kind !== 'entries') throw new Error('refused')
+      const routed = decodeEntry({ ...step.entries[1], id: '9', revision: '1' } as HistoryEntry)
+      if (!('ok' in routed) || routed.ok.kind !== 'intake.routed' || !('source' in routed.ok))
+        throw new Error('no routed entry')
+      return [routed.ok.source.name, routed.ok.source.wakes, step.admitted[0]?.message] as const
+    }
+    expect(routedOf({ call: call.call, kind: 'answer', seq: 4 })).toStrictEqual([
+      LIVE,
+      true,
+      fact.reminder,
+    ])
+    const [source, wakes] = routedOf({
+      call: call.call,
+      kind: 'transcript',
+      seq: 3,
+      who: 'caller',
+      text: 'bye.',
+    })
+    expect([source, wakes]).toStrictEqual([TESTING_SOURCES.trace, false])
+  })
+
   it('is refused when the producer is no live call of the session, whatever other calls the session holds', async () => {
     const { snapshot, own, with_ } = await registrations(await opened())
     const other = with_({ producer: { kind: 'model', call: 'call-other' } })

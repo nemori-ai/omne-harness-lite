@@ -298,7 +298,12 @@ function httpStatusOf(
   if (status === 401) return answer('http:401')
   if (status === 403) {
     const challenge = event.headers['www-authenticate'] ?? ''
-    return answer(/error="insufficient_scope"/iu.test(challenge) ? 'http:403+scope' : 'http:403')
+    if (/error="insufficient_scope"/iu.test(challenge)) return answer('http:403+scope')
+    // Without a challenge, a body that answers this request decides: a service turned off in the person's project says so there.
+    const message = challenge === '' ? parse(event.body) : undefined
+    return answers(message, context)
+      ? answer(messageClassOf(message, context), message)
+      : answer('http:403')
   }
   if (status === 404 && context.session) return answer('http:404+session')
   const read = bodyClassOf(event.body, context.versions)

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
+import type { MessageId } from '@omne-harness/message'
 import {
   decodeModelOperationId,
   mediaLimitMetric,
@@ -14,6 +15,7 @@ import {
 import {
   MODEL_SEND,
   requestRepresentation,
+  type LiveDevice,
   type MaterializeFailure,
   type MaterializedLiveTransport,
   type MaterializedTransport,
@@ -23,6 +25,8 @@ import {
   type SendResult,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
+import { continuedField, prepareContinuing } from '../cache/continued.ts'
+import { offerOf } from '../live/handshake.ts'
 import { SendLifetime, ownedFacts } from './lifetime.ts'
 import type {
   CredentialSelection,
@@ -81,6 +85,7 @@ export type SendAttempt<P> = {
   receipt: MaterializationReceipt | undefined
   stage: Stage
   busy: boolean
+  device?: LiveDevice | undefined
 }
 export const unavailable = (dependency: string, diagnostic: string): ModelFailure => ({
   kind: 'unavailable',
@@ -114,6 +119,8 @@ function handed(
     session: { facts: ownedFacts(facts, lifetime, finished), input },
   }
 }
+const dispatchOf = (resent: readonly MessageId[], device: LiveDevice | undefined) =>
+  device === undefined ? { resent } : { resent, device }
 function credentialFault(diagnostic: string): ModelFault {
   return { cause: 'credential', diagnostic, upstreamStatus: null }
 }
@@ -189,11 +196,47 @@ async function confirmedForStart<P>(
   return result
 }
 
+async function acquireResources<P>(
+  options: ModelSendBoundaryOptions<P>,
+  attempt: SendAttempt<P>,
+  dispatches: readonly DispatchRecord[],
+  dispatch: DispatchRecord,
+): Promise<{ ok: MaterializedTransport | MaterializedLiveTransport } | RefusalReason> {
+  const input = attempt.input
+  const device = await offerOf(input, options.handshake, { for: options.handshakeWait, dispatches })
+  if ('failure' in device) return device
+  attempt.device = device.ok
+  const acquired = await options.resources.acquire(input)
+  if ('failure' in acquired) return acquired
+  attempt.lifetime.resource = acquired.ok
+  const sent = dispatchOf(resentOf(input.request, dispatch), device.ok)
+  const prepared = await prepareContinuing(acquired.ok, attempt.lifetime, input, sent)
+  if ('failure' in prepared) return transportRefusal(prepared.failure)
+  attempt.lifetime.prepared = prepared.ok
+  const materialized = await prepared.ok.materialize(attempt.signal)
+  if ('failure' in materialized) return transportRefusal(materialized.failure)
+  attempt.lifetime.materialized = materialized.ok
+  return materialized
+}
+
+function receiptMatches<P>(
+  receipt: MaterializationReceipt,
+  original: MaterializationReceipt,
+  input: SendDemand<P>,
+): boolean {
+  return (
+    isDeepStrictEqual(receipt, original) &&
+    isDeepStrictEqual(receipt.supplier, input.supplier.adoption) &&
+    isDeepStrictEqual(receipt.representation, requestRepresentation(input.request)) &&
+    /^[0-9a-f]{64}$/u.test(receipt.payloadDigest)
+  )
+}
+
 export function createAttemptRunner<P>(
   options: ModelSendBoundaryOptions<P>,
   attempts: Map<string, SendAttempt<P>>,
 ) {
-  const { commands, coordinator, credentials, resources } = options
+  const { commands, coordinator, credentials } = options
   const unknown = (attempt: SendAttempt<P>, diagnostic: string): SendResult => ({
     kind: 'unknown',
     dispatch: attempt.input.dispatch,
@@ -300,35 +343,6 @@ export function createAttemptRunner<P>(
       return { kind: 'refused', failure: unavailable('model-credential', 'credential-unavailable') }
     }
   }
-  async function acquireResources(
-    attempt: SendAttempt<P>,
-    dispatch: DispatchRecord,
-  ): Promise<{ ok: MaterializedTransport | MaterializedLiveTransport } | RefusalReason> {
-    const input = attempt.input
-    const acquired = await resources.acquire(input)
-    if ('failure' in acquired) return acquired
-    attempt.lifetime.resource = acquired.ok
-    const resent = resentOf(input.request, dispatch)
-    const prepared = await acquired.ok.transport.prepare(input.request, input.supplier, { resent })
-    if ('failure' in prepared) return transportRefusal(prepared.failure)
-    attempt.lifetime.prepared = prepared.ok
-    const materialized = await prepared.ok.materialize(attempt.signal)
-    if ('failure' in materialized) return transportRefusal(materialized.failure)
-    attempt.lifetime.materialized = materialized.ok
-    return materialized
-  }
-  function receiptMatches(
-    receipt: MaterializationReceipt,
-    original: MaterializationReceipt,
-    input: SendDemand<P>,
-  ): boolean {
-    return (
-      isDeepStrictEqual(receipt, original) &&
-      isDeepStrictEqual(receipt.supplier, input.supplier.adoption) &&
-      isDeepStrictEqual(receipt.representation, requestRepresentation(input.request)) &&
-      /^[0-9a-f]{64}$/u.test(receipt.payloadDigest)
-    )
-  }
   async function acquire(id: string, attempt: SendAttempt<P>): Promise<Progress> {
     const input = attempt.input
     const records = await commands.dispatches(input)
@@ -347,7 +361,7 @@ export function createAttemptRunner<P>(
         kind: 'complete',
         result: stop(id, attempt, unavailable('model-send', 'cancelled-before-prepare')),
       }
-    const materialized = await acquireResources(attempt, dispatch)
+    const materialized = await acquireResources(options, attempt, records.ok, dispatch)
     if ('failure' in materialized) {
       if (materialized.fault !== undefined) {
         attempt.stage = { kind: 'refusal', result: { kind: 'refused', ...materialized } }
@@ -375,6 +389,7 @@ export function createAttemptRunner<P>(
           dispatch: input.dispatch,
           receipt,
           window: attempt.window,
+          ...continuedField(attempt.lifetime),
         },
         confirmation: 'new',
         run: entry => confirmedForStart(options, entry, commands.recordMaterialization(entry)),

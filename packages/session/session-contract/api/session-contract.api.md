@@ -1726,6 +1726,7 @@ export type SessionEntry = Readonly<{
     provenance?: readonly ModelProvenance[];
     message: Message;
     source: DurableEvidence;
+    sender?: SessionId;
     admission: DurableEvidence | null;
     consumption: ConsumptionId | null;
     participation: Participation | null;
@@ -3646,11 +3647,18 @@ export type LiveFrameFact = Readonly<{
     to: number;
 }> | Readonly<{
     call: string;
-    kind: 'started' | 'delegation' | 'asleep' | 'awake' | 'command';
+    kind: 'started';
+    seq: number;
+    at?: string;
+}> | Readonly<{
+    call: string;
+    kind: 'answer' | 'delegation' | 'asleep' | 'awake' | 'command';
     seq: number;
 }> | Readonly<{
     call: string;
     kind: 'ended';
+    outcome?: 'completed' | 'interrupted' | 'failed';
+    reason?: string;
 }>;
 type Folded = Extract<LiveFrameFact, {
     kind: 'transcript' | 'gap';
@@ -4607,8 +4615,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:5f1b6ecb5ce6f85680076c98cb719a1e3320561382df82a9bbb482e97fe5f926";
-export declare const SESSION_RELEASE_DIGEST = "sha256:5f1b6ecb5ce6f85680076c98cb719a1e3320561382df82a9bbb482e97fe5f926";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:1a9687bdb052312ddab9b8afd46a30a39ee2632843de10335433f85431475bd5";
+export declare const SESSION_RELEASE_DIGEST = "sha256:1a9687bdb052312ddab9b8afd46a30a39ee2632843de10335433f85431475bd5";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5963,6 +5971,7 @@ export type RoutedInput = Readonly<{
     wake?: boolean;
     afterRun?: true;
     said?: unknown;
+    sender?: SessionId;
 }> | Readonly<{
     kind: 'card-decision';
     card: DurableEvidence;

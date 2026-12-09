@@ -10,6 +10,9 @@ import { decoded } from './local-host.ts'
 
 export function assembledOf(request: LlmModelRequest): AssembledModelInput {
   return {
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
     system: request.system,
     messages: request.messages,
     tools: request.tools,

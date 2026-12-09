@@ -72,7 +72,7 @@ import {
 import {
   readAdoptedIn,
   readChoices,
-  type AdoptedRead,
+  type AdoptedScope,
   type ChoicesRead,
   type Unread,
 } from './adopted-in.ts'
@@ -892,9 +892,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     return succeed(book.copy)
   }
 
-  async function readAdopted(
-    scope: Readonly<{ tenant: TenantId; session: SessionId; reference?: string | undefined }>,
-  ): Promise<AdoptedRead> {
+  async function readAdopted(scope: AdoptedScope): ReturnType<typeof readAdoptedIn> {
     const book = bookOf(scope.tenant, scope.session)
     if (book === null) return { kind: 'unavailable', diagnostic: 'the tenant is not minted' }
     return serial(book, async () => {
@@ -904,8 +902,9 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       if ('failure' in synced) return unreadOf(synced.failure)
       return readAdoptedIn({
         executions: book.view.executions.values(),
-        reference: scope.reference,
+        by: scope,
         read: readerOf(options.storage, domain.ok),
+        session: readerOf(options.storage, domain.ok, SESSION_READ_PROTOCOL),
         scope: scopeOf(book),
         blobs: book.blobs,
       })

@@ -12,17 +12,20 @@ import { measureCandidate } from '../src/measurement.js'
 import { buildModelInput } from '../src/model-input.js'
 import { adoption } from './fixtures.js'
 
-it('hands the meter the assembled input itself, frozen, not a copy of it', async () => {
+it('hands the meter the content of the assembled input, frozen, its own arrays and nothing of the chain', async () => {
   const f = createAssemblyFixture()
   const selection = f.sources.values().model
   const assembled = buildModelInput(selection, {
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
     system: [],
     messages: [],
     tools: [],
     toolChoice: 'auto',
     source: adoption,
   })
-  const seen: M.AssembledModelInput[] = []
+  const seen: M.AssembledContent[] = []
   const preparation = createScriptedPreparationResources<string>({
     meter: createScriptedInputMeter(countingBasis, measured => {
       seen.push(measured.assembled)
@@ -37,7 +40,13 @@ it('hands the meter the assembled input itself, frozen, not a copy of it', async
   )
   expect(measured).toMatchObject({ kind: 'complete' })
   expect(seen).toHaveLength(1)
-  expect(seen[0]).toBe(assembled)
+  const content = seen[0] as M.AssembledContent
+  expect(Object.keys(content).sort()).toEqual(
+    ['messages', 'parameters', 'representation', 'source', 'system', 'toolChoice', 'tools'].sort(),
+  )
+  for (const key of ['system', 'messages', 'tools', 'parameters'] as const)
+    expect(content[key]).toBe(assembled[key])
+  expect(Object.isFrozen(content)).toBe(true)
   expect(Object.isFrozen(assembled)).toBe(true)
   expect(Object.isFrozen(assembled.parameters)).toBe(true)
 })
@@ -56,6 +65,9 @@ it('freezes what is not frozen yet and stops at a judged message, whatever the h
   }
   const history = Array.from({ length: 50 }, (_, at) => said(`m${at}`))
   const assembled = buildModelInput(selection, {
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
     system: [],
     messages: history,
     tools: [],
@@ -79,6 +91,9 @@ it('freezes an input that holds a null somewhere inside it', async () => {
   const selection = f.sources.values().model
   const assembled = {
     ...buildModelInput(selection, {
+      followUp: 'expected',
+      change: 'none',
+      continues: null,
       system: [],
       messages: [],
       tools: [],

@@ -173,6 +173,49 @@ describe('decode: recorded streams', () => {
   })
 })
 
+describe('decode: event types the engine does not read', () => {
+  it('goes on past them, before the start and between items, and names each once', () => {
+    const annotation = frame({
+      type: 'response.output_text.annotation.added',
+      output_index: 0,
+      annotation: { type: 'url_citation' },
+    })
+    const { facts, fault } = run([
+      frame({ type: 'response.queued' }),
+      stream.created,
+      ...messageItem(0, 'm1', 'hi'),
+      annotation,
+      annotation,
+      stream.completed(),
+    ])
+    expect(fault).toBeNull()
+    expect(sealed(facts).map(block => block.kind)).toEqual(['text'])
+    expect(facts.filter(fact => fact.kind === 'diagnostic')).toEqual([
+      { kind: 'diagnostic', value: { kind: 'event-skipped', type: 'response.queued' } },
+      {
+        kind: 'diagnostic',
+        value: { kind: 'event-skipped', type: 'response.output_text.annotation.added' },
+      },
+    ])
+    expect(facts.at(-1)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'stop' },
+    })
+  })
+
+  it('still refuses an output item it does not read: a reasoning state must come back whole', () => {
+    const { fault } = run([
+      stream.created,
+      frame({
+        type: 'response.output_item.added',
+        output_index: 0,
+        item: { type: 'compaction', id: 'c1' },
+      }),
+    ])
+    expect(fault).toMatchObject({ cause: 'upstream-protocol', diagnostic: 'unsupported-item' })
+  })
+})
+
 describe('decode: events written for the case', () => {
   it('seals no reasoning state for a reply with neither a reasoning item nor a phase', () => {
     const { facts, fault } = run([
@@ -293,7 +336,7 @@ describe('decode: events written for the case', () => {
       })
       expect(run([stream.created, failed]).fault).toEqual({
         cause,
-        diagnostic: 'in-band-error',
+        diagnostic: 'in-band-error: x',
         upstreamStatus: null,
         ...(code === 'rate_limit_exceeded' && cause === 'upstream-unavailable'
           ? { throttled: true }
@@ -307,7 +350,7 @@ describe('decode: events written for the case', () => {
       run([frame({ type: 'error', code: 'rate_limit_exceeded', message: 'x' })]).fault,
     ).toEqual({
       cause: 'upstream-unavailable',
-      diagnostic: 'in-band-error',
+      diagnostic: 'in-band-error: x',
       upstreamStatus: null,
       throttled: true,
     })

@@ -21,6 +21,8 @@ import {
   type Transformation,
   type Usage,
 } from './events.ts'
+import { skippedEvent } from '../skipped-events.ts'
+import { withWords } from '../upstream-words.ts'
 import { sealThinking } from './reasoning.ts'
 import type { MessagesLimits, MessagesRecord, ThinkingBlock } from './vocabulary.ts'
 
@@ -89,6 +91,7 @@ const START: Streaming = Object.freeze({
 
 export function createMessagesDecoder(input: MessagesDecoderInput): PiResponseDecoder {
   let phase: Phase = START
+  const skipped = new Set<string>()
   const settle = (result: StepResult): Outcome<readonly TransportFact[], ModelFault> => {
     if ('fault' in result) {
       phase = ENDED
@@ -98,7 +101,7 @@ export function createMessagesDecoder(input: MessagesDecoderInput): PiResponseDe
     return { ok: result.facts }
   }
   return Object.freeze({
-    accept: (frame: PiProtocolFrame) => settle(accept(input, phase, frame)),
+    accept: (frame: PiProtocolFrame) => settle(accept(input, phase, frame, skipped)),
     end: () => settle(end(input, phase)),
     refused: (status: number, body: string): ModelFault | null =>
       status === 400 && REPLAY_REFUSAL.test(body)
@@ -112,14 +115,20 @@ export function createMessagesDecoder(input: MessagesDecoderInput): PiResponseDe
   })
 }
 
-function accept(input: MessagesDecoderInput, phase: Phase, frame: PiProtocolFrame): StepResult {
+function accept(
+  input: MessagesDecoderInput,
+  phase: Phase,
+  frame: PiProtocolFrame,
+  skipped: Set<string>,
+): StepResult {
   if (phase.kind === 'ended') return protocol('frame-after-end')
   if (frame.kind === 'end-marker') return protocol('unexpected-end-marker')
   const read = readEvent(frame.value)
   if ('failure' in read) return protocol(read.failure)
   const event = read.ok
   if (event.type === 'ping') return { phase, facts: [] }
-  if (event.type === 'error') return inBandError(event.errorType)
+  if (event.type === 'skipped') return { phase, facts: skippedEvent(skipped, event.name) }
+  if (event.type === 'error') return inBandError(event.errorType, event.words)
   if (phase.kind === 'finished') return afterFinish(phase, event)
   return stream(input, phase, event)
 }
@@ -483,7 +492,7 @@ function costOf(usage: Usage | null, accounting: RouteAccounting): CallAccountRe
   return [{ state: 'unknown', unit: costUnit, source: 'billable' }]
 }
 
-function inBandError(errorType: string | null): Refusal {
+function inBandError(errorType: string | null, words: string | null): Refusal {
   const cause =
     errorType === 'overloaded_error' ||
     errorType === 'api_error' ||
@@ -494,7 +503,11 @@ function inBandError(errorType: string | null): Refusal {
         : errorType === 'authentication_error' || errorType === 'permission_error'
           ? 'credential'
           : 'unclassified'
-  const fault = { cause, diagnostic: 'in-band-error', upstreamStatus: null } as const
+  const fault = {
+    cause,
+    diagnostic: withWords('in-band-error', words),
+    upstreamStatus: null,
+  } as const
   return { fault: errorType === 'rate_limit_error' ? { ...fault, throttled: true } : fault }
 }
 

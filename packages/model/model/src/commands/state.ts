@@ -1,4 +1,5 @@
 import { admitRevision, judgeCallAccount } from '@omne-harness/call-account'
+import { withCache } from '../cache/record.ts'
 import { initialRunPort, type BoundCommandAccess, type ModelInitialRun } from './initial.ts'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
@@ -50,8 +51,8 @@ import {
 } from './value.ts'
 import {
   completionOf,
+  carriesContent,
   encodedBytes,
-  hasContent,
   makePage,
   MAX_TERMINATION_BYTES,
   pageEnd,
@@ -128,7 +129,10 @@ export function accountFact(
     if ('rejected' in next) return invalid('account', next.rejected)
   }
   dispatch.events.set(`account:${event}`, fingerprint)
-  dispatch.record = { ...dispatch.record, account: structuredClone(judged.ok) }
+  dispatch.record = withCache(call.request, {
+    ...dispatch.record,
+    account: structuredClone(judged.ok),
+  })
   return null
 }
 function endDispatch(
@@ -156,7 +160,10 @@ function endDispatch(
           }
       : received
   dispatch.logicalTerminal = structuredClone(actual)
-  dispatch.record = { ...dispatch.record, terminal: structuredClone(actual) }
+  dispatch.record = withCache(call.request, {
+    ...dispatch.record,
+    terminal: structuredClone(actual),
+  })
   return null
 }
 function openBlock(
@@ -185,7 +192,7 @@ function fillBlock(
   const value = fact.kind === 'block-delta' ? prior.value + fact.delta : fact.value
   dispatch.blocks = dispatch.blocks.map(b => (b.index === prior.index ? { ...prior, value } : b))
   dispatch.nextSeq.set(fact.index, String(BigInt(dispatch.nextSeq.get(fact.index) ?? '0') + 1n))
-  if ((fact.kind === 'block-delta' ? fact.delta : fact.value).length > 0) {
+  if (carriesContent(fact)) {
     dispatch.hadContent.add(fact.index)
     dispatch.record = { ...dispatch.record, firstContent: 'observed' }
   }
@@ -216,7 +223,7 @@ function sealBlock(
   dispatch.blocks = prior
     ? dispatch.blocks.map(b => (b.index === fact.index ? next : b))
     : [...dispatch.blocks, next]
-  if (hasContent(fact.block)) dispatch.record = { ...dispatch.record, firstContent: 'observed' }
+  if (carriesContent(fact)) dispatch.record = { ...dispatch.record, firstContent: 'observed' }
   return null
 }
 function trimBlock(
@@ -406,7 +413,10 @@ export function lateTerminal(
   actual: Termination,
 ): ModelFailure | null {
   if (malformedFault(actual)) return invalid('termination', 'fault-shape')
-  dispatch.record = { ...dispatch.record, terminal: structuredClone(actual) }
+  dispatch.record = withCache(call.request, {
+    ...dispatch.record,
+    terminal: structuredClone(actual),
+  })
   if (dispatch.logicalTerminal !== null) return null
   const completion = completionOf(call, dispatch, actual)
   if (completion.kind === 'replay-unknown') return completion.failure

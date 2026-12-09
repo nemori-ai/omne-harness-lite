@@ -21,7 +21,7 @@ const record = (call: number) =>
     call,
     node: 'read',
     request: { name: 'read_file' },
-    answer: { kind: 'inline', value: { ok: false } },
+    answer: { kind: 'heard', value: { ok: false } },
   }) as const
 
 describe('what a commit that settles a cancel may tell (Agent SPEC「取消与责任」)', () => {

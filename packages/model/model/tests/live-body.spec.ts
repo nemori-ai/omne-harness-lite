@@ -350,6 +350,34 @@ describe('delivering the events', () => {
     ])
   })
 
+  it('numbers an answer after the segment it weighs, and delivers it as it delivers any event (C503)', () => {
+    const answer = {
+      t: 'answer',
+      name: 'end_call',
+      who: 'caller',
+      probability: 0.97,
+      startMs: 0,
+      endMs: 1,
+    } as const
+    const body = run(connecting(8), OPENED).body
+    const { body: waiting } = run(body, said('bye.'), { kind: 'event', at: AT, event: answer })
+    expect(run(waiting, SAVED).effects).toEqual([
+      {
+        kind: 'deliver',
+        from: 2,
+        to: 3,
+        frames: [
+          {
+            seq: 2,
+            at: AT,
+            event: { t: 'transcript', who: 'caller', startMs: 0, endMs: 1, text: 'bye.' },
+          },
+          { seq: 3, at: AT, event: answer },
+        ],
+      },
+    ])
+  })
+
   it.each(['unknown', 'waiting'] as const)(
     'delivers the same key and content again after %s, with what came since held back',
     answer => {

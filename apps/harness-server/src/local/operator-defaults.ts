@@ -52,6 +52,7 @@ export const LOCAL_CLIENT_HISTORY_KINDS = [
   ...LOCAL_HISTORY_KINDS,
   'call.bound',
   'run.call-recorded',
+  'intake.routed',
 ] as const
 
 export const LOCAL_HISTORY_SEARCH = {
@@ -173,6 +174,7 @@ const PREPARATION = {
 export const LOCAL_WRITE_SET_LINGER_MS = 1000
 
 export const LOCAL_CONCURRENT_MODEL_CALLS = 20
+export const LIVE_OPEN_MS = 15_000
 
 const STORAGE_LOCK_WAIT_MS = 5000
 export const LOCAL_READ_WAIT_MS = 2 * STORAGE_LOCK_WAIT_MS
@@ -211,7 +213,7 @@ const MODEL_HOST = {
   },
   live: {
     capacity: 256,
-    deadlines: { openMs: 15_000, closeMs: 10_000, drainMs: 30_000, redeliverMs: 1000 },
+    deadlines: { openMs: LIVE_OPEN_MS, closeMs: 10_000, drainMs: 30_000, redeliverMs: 1000 },
   },
 } as const
 
@@ -695,7 +697,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       'tool-bindings',
       {
         tools: {
-          attemptMs: 250,
+          attemptMs: 10_000,
           resultPageBytes: 65_536,
           replyMaxBytes: 65_536,
           contentPageBytes: 16_384,

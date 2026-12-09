@@ -41,6 +41,7 @@ import {
   type ModelFailure,
   type ModelHandle,
   type ModelInstanceId,
+  type ModelLiveHandshake,
   type ModelOperationId,
   type ModelRuntime,
   type ResultPart,
@@ -58,12 +59,16 @@ import {
   type Publication,
   type TransportFact,
 } from '@omne-harness/model-contract/provider'
-import { createScriptedTransport } from '@omne-harness/model-contract/testing'
+import {
+  createHandshakeDouble,
+  createScriptedTransport,
+} from '@omne-harness/model-contract/testing'
 import {
   ModelClockService,
   ModelCommandsService,
   ModelCredentialService,
   ModelHostAuthorityService,
+  ModelLiveHandshakeService,
 } from '@omne-harness/model-cordis-contract/cordis'
 import {
   callHandler,
@@ -705,6 +710,16 @@ class Credential extends ModelCredentialService {
   })
 }
 
+/** The side holding the devices of direct calls, as a service: the subject's handshake double. */
+function handshakeServiceOver(port: ModelLiveHandshake) {
+  return class Handshake extends ModelLiveHandshakeService {
+    readonly offer = port.offer
+    readonly answer = port.answer
+    readonly notOpened = port.notOpened
+    readonly ended = port.ended
+  }
+}
+
 function commandsServiceOver(commands: ModelCommands<unknown>) {
   return class Commands extends ModelCommandsService<unknown> {
     declare readonly admit: ModelCommands<unknown>['admit']
@@ -1065,6 +1080,7 @@ export async function durableSubject(
   let constructions = 0
   const upstream = channels()
   const lives = liveUpstreams()
+  const handshake = createHandshakeDouble()
   const drives = driveLog()
   const preserved = new Map<ModelCallId, number>()
 
@@ -1131,7 +1147,7 @@ export async function durableSubject(
         retry: RETRY,
         instances: hostControl.instances,
         clock: given.clock,
-        live: { events: given.liveEvents, ...LIVE_SETTINGS },
+        live: { events: given.liveEvents, ...LIVE_SETTINGS, handshake: () => handshake },
       }
       constructions += 1
       provider = createModelRuntime(dependencies, CONFIGURATION)
@@ -1146,7 +1162,12 @@ export async function durableSubject(
   })
 
   const fibers: Fiber[] = []
-  fibers.push(root.plugin(Authority), root.plugin(Clock), root.plugin(Credential))
+  fibers.push(
+    root.plugin(Authority),
+    root.plugin(Clock),
+    root.plugin(Credential),
+    root.plugin(handshakeServiceOver(handshake)),
+  )
   for (const fiber of fibers) await fiber
   let stage: Fiber | undefined
   const stageReady = deferred<Fiber>()
@@ -1484,6 +1505,7 @@ export async function durableSubject(
       process: built,
       successor: () => createModelRuntime(deps, CONFIGURATION),
       settled: async call => (await recovery(call)).state.phase === 'settled',
+      handshake,
       callOf,
       operationOf: op,
       async until(check, label) {

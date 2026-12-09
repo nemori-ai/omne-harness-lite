@@ -1067,15 +1067,16 @@
 ### UL-figure-seat · 形座位 · Figure Seat
 
 > **中**：**界面里给 [Agent 形](#ul-agent-figure--agent-形--agent-figure)留出的一处固定位置。**
-> 座位自己不画任何东西，只给出一个中点。桌面应用的登录门与[正面](#ul-application-face--应用的面--application-face)上有三个：登录门的上方（门）、正面侧栏的左上角（家）、正面对话页的头部（对话头）。
+> 座位自己不画任何东西，只给出一个中点。桌面应用的登录门与[正面](#ul-application-face--应用的面--application-face)上有四个：登录门的上方（门）、正面侧栏的左上角（家）、正面对话页的头部（对话头）、对话页通话舞台的正中（通话舞台，通话中人打开专注时才有）。
 > 人在反面时，形坐在反面上的座位上，那个座位由[画布](#ul-canvas--画布--canvas)放在纸的中间。收起的那一面不给形座位。
 > 几个座位同时看得见时，形坐优先级最高的那一个；形离开的座位上什么都不留。
 >
 > **EN**: **A fixed place in the interface for the agent figure.** A seat draws nothing
 > itself and only gives a centre point. The sign-in gate and the front face of the desktop
-> application have three seats. The gate is above the sign-in gate. Home is the top-left corner of
+> application have four seats. The gate is above the sign-in gate. Home is the top-left corner of
 > the sidebar on the front face. The conversation header is in the header of the conversation page
-> on the front face. When the person is on the back face, the figure sits on the seat of the back
+> on the front face. The call stage is the centre of the call stage of the conversation page, and
+> is there only while the person has focus open in a call. When the person is on the back face, the figure sits on the seat of the back
 > face, which the canvas puts in the middle of its sheet. The hidden face gives the figure no seat.
 > When several seats are visible, the figure sits on the one with the highest priority. A seat that
 > the figure left shows nothing.

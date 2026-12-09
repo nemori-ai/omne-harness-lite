@@ -183,6 +183,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   'drb-session': { provides: [], injects: ['drbPrincipal'], phase: 'composition' },
   'drb-notification': { provides: [], injects: [], phase: 'composition' },
+  live: {
+    provides: ['liveLegs', 'modelLiveHandshake'],
+    injects: ['principalIssuer', 'livePrincipal', 'dynamis'],
+    phase: 'composition',
+  },
   'drb-resources': { provides: [], injects: [], phase: 'composition' },
   usage: { provides: ['usage', 'usageSources'], injects: ['dynamis'] },
   'usage-adapters': { provides: ['usageSessionScope'], injects: ['usageSources'] },
@@ -191,6 +196,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'canvas-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'agent-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'drb-access': { injects: ['accessRegistry', 'principalIssuer'] },
+  'live-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'interface-access': {
     provides: ['interfaceInspections'],
     injects: ['accessRegistry', 'principalIssuer'],
@@ -475,6 +481,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'sessionAdoptedRequests',
       'sessionExecutionLog',
       'sessionExecutionStatus',
+      'sessionKeptValues',
       'sessionModelHistoryReadiness',
     ],
     injects: [

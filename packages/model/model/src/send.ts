@@ -113,7 +113,9 @@ export function createModelSendBoundary<P>(
         attempts.set(id, attempt)
       }
       attempt.busy = true
-      return perform(id, attempt)
+      const result = await perform(id, attempt)
+      if (result.kind === 'not-started') attempt.device?.notOpened('unreachable')
+      return result
     },
   }
 }

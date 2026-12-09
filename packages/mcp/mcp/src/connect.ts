@@ -59,6 +59,9 @@ function inputOf<P>(
     initiator: deps.config.principalKey(access.principal),
     ...(clientId?.kind === 'value' ? { configured: { clientId: clientId.value } } : {}),
     ...(document === undefined ? {} : { metadataDocument: document }),
+    ...(endpoint.definition.scopes === undefined
+      ? {}
+      : { declaredScopes: endpoint.definition.scopes }),
   })
 }
 

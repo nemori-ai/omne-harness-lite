@@ -30,6 +30,8 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
   'model/pi-ai-transport/src/http.ts':
     'gated: a request starts after beforeStart of the send boundary (row model-records)',
   'model/pi-ai-transport/src/pool-agent.ts': 'no effect: the connection pool of the requests',
+  'model/pi-ai-transport/src/live/direct.ts':
+    'gated: a direct live session is made when it opens, after beforeStart of the send boundary (row model-records)',
   'model/pi-ai-transport/src/cost-lookup.ts':
     'not gated: it carries only the request identifier the provider itself gave',
   'model/pi-ai-transport/src/job-follow.ts':

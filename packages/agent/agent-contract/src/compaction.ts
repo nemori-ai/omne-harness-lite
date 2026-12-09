@@ -74,11 +74,18 @@ export type CompactionFrame = Readonly<{
   tools: M.AssembledModelInput['tools']
 }>
 
+/** The main loop's last call, which the request that needed this compaction continues, and how its prefix changed. */
+export type CompactionContinues = Readonly<{
+  call: M.ModelCallId
+  change: M.AssembledModelInput['change']
+}>
+
 export type CompactionInput = Readonly<{
   outputMessageId: MessageId
   history: CompactionHistory
   frame: CompactionFrame
   target: CompactionTarget
+  continues?: CompactionContinues
 }>
 
 export type CompactionInputRef = Readonly<{

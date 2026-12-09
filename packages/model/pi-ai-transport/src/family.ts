@@ -36,6 +36,7 @@ import type {
   ProviderDiagnostic,
 } from '@omne-harness/model-contract/provider'
 import type { ProductFiles } from './product-files.ts'
+import type { ContinuedMarks } from './wire-prefix.ts'
 
 export type PiProtocolFrame =
   | Readonly<{ kind: 'data'; value: JsonValue }>
@@ -76,6 +77,7 @@ export type PiChatBinding = Readonly<{
       declaration: ReplayDeclaration
       resent: TransportDispatch['resent']
       omitted?: ReadonlySet<ContentBlock>
+      continued?: ContinuedMarks
     }>,
   ): Outcome<
     Readonly<{
@@ -107,10 +109,16 @@ export type PiLiveBinding = Readonly<{
   endpoint: LiveEndpoint
   release(): Promise<void>
 }>
+export type GenerationMediaWire = Readonly<{
+  mediaTypes: readonly [string, ...string[]]
+  frame?: 'first_frame' | 'last_frame'
+  framing?: 'whole'
+}>
 export type GenerationWireField = Readonly<{
   field: string
   values?: Readonly<Record<string, string>>
   numeric?: true
+  media?: GenerationMediaWire
 }>
 export type GenerationUsage = Readonly<{ header: string; unit: string }>
 export type PiGenerationBinding = Readonly<{

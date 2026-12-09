@@ -41,7 +41,7 @@ type Shares = {
   won: number | null
 }
 type Tally = {
-  exits: Record<string, Record<string, number>>
+  exits: Record<string, Record<string, Record<string, number>>>
   shares: Record<string, Record<LoopShareEnd['how'], number>>
 }
 type State = {
@@ -143,14 +143,15 @@ function left(spot: Spot, outcome: string, answer: LoopData): string {
   const values = Object.entries(set).map(
     ([name, source]) => [name, valueOf(spot, outcome, source, answer)] as const,
   )
-  const taken = (spot.run.state.tally.exits[pathOf(spot)] ??= {})
-  taken[outcome] = (taken[outcome] ?? 0) + 1
   const key = walkedKey(region.node, outcome, at)
   const times = region.walked[key] ?? 0
   const spent = back?.by === 'count' && times >= back.max ? back.exhausted : null
   if (back !== null && spent === null) region.walked[key] = times + 1
   for (const [name, value] of values) region.vars[name] = value
-  return spent ?? to
+  const next = spent ?? to
+  const taken = ((spot.run.state.tally.exits[pathOf(spot)] ??= {})[outcome] ??= {})
+  taken[next] = (taken[next] ?? 0) + 1
+  return next
 }
 
 function leave(spot: Spot, outcome: string, answer: LoopData): void {

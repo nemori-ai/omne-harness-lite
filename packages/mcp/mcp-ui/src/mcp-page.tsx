@@ -12,6 +12,7 @@ import {
   StatusPill,
   ConnectionIcon,
 } from '@omne-harness/ui-kit'
+import { readTenantText } from '@omne-harness/public-contract'
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 import { EndpointConnect, useEnding } from './endpoint-connect.tsx'
 import {
@@ -36,6 +37,7 @@ export const MCP_CATEGORY = 'mcp'
 
 const NO_ENDPOINT = '接进来的 MCP 接入点会列在这里。'
 const NO_ENDPOINT_HINT = '用「新建」填它的地址，或者在会话里让 agent 帮你接。'
+const PLACED_HINT = '它由插件带来，设置与权限在那个插件的页面上。'
 
 export type McpPageProps = Readonly<{
   governance: McpGovernance
@@ -82,7 +84,10 @@ function McpBody({
   const page = useRef<HTMLDivElement>(null)
   const removing = useRef<Readonly<{ name: string; at: number }> | null>(null)
   const holdings = snapshot.kind === 'read' ? snapshot.holdings : null
-  const listed = holdings?.some(endpoint => endpoint.name === asset) === true
+  const placed = usePlaced(reach, holdings)
+  const listed =
+    holdings?.some(endpoint => endpoint.name === asset) === true ||
+    (asset !== undefined && placed.includes(asset))
   useEffect(() => {
     if (!listed) return
     const named = [...(page.current?.querySelectorAll<HTMLElement>(ENDPOINTS) ?? [])].find(
@@ -118,7 +123,7 @@ function McpBody({
                 text: '有的来源暂时读不到，接入点可能没列全。',
               }}
             />
-          ) : snapshot.holdings.length === 0 ? (
+          ) : snapshot.holdings.length === 0 && placed.length === 0 ? (
             <EmptyState icon={ConnectionIcon} title={NO_ENDPOINT} hint={NO_ENDPOINT_HINT} />
           ) : null}
           {snapshot.holdings.map(endpoint => (
@@ -130,12 +135,86 @@ function McpBody({
               remove={remove}
             />
           ))}
+          {placed.map(name => (
+            <PlacedEndpoint key={name} name={name} reach={reach} />
+          ))}
         </div>
       )
   }
 }
 
 const isPermission = (row: McpRow): boolean => row.view.kind === 'permission'
+
+/** The endpoints the server answers for that the tenant does not hold itself: a plugin placed them. */
+function usePlaced(reach: Reach, holdings: readonly McpEndpoint[] | null): readonly string[] {
+  const { status, tenant, changes } = reach
+  const [names, setNames] = useState<readonly string[]>([])
+  const held = holdings === null ? null : holdings.map(endpoint => endpoint.name).join('\n')
+  useEffect(() => {
+    const owner = readTenantText(tenant)
+    const list = status?.['list-endpoints']
+    if (held === null || list === undefined || owner === undefined) return
+    let live = true
+    const own = new Set(held.split('\n'))
+    list({ tenant: owner }).then(
+      answer => {
+        if (!live || answer.outcome !== 'succeeded') return
+        setNames(answer.body.items.map(item => item.name).filter(name => !own.has(name)))
+      },
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [status, tenant, changes, held])
+  return names
+}
+
+/** A placed endpoint: its state and connecting here, its settings on the page of the plugin that placed it. */
+function PlacedEndpoint({
+  name,
+  reach,
+}: {
+  readonly name: string
+  readonly reach: Reach
+}): JSX.Element {
+  const { state, refresh, reread } = useEndpointState(
+    reach.status,
+    reach.tenant,
+    name,
+    reach.changes,
+  )
+  const ending = useEnding(reach.status, reach.tenant, name, state, reread)
+  return (
+    <section className="mcp-endpoint" aria-label={name} {...mcpEndpoint.props}>
+      <div className="mcp-endpoint-head">
+        <h3 className="mcp-endpoint-title" tabIndex={-1}>
+          {name}
+        </h3>
+        {ending.disconnect === undefined ? null : (
+          <AssetMenu
+            name={name}
+            asset={undefined}
+            view={reach.view}
+            remove={() => undefined}
+            disconnect={ending.disconnect}
+          />
+        )}
+      </div>
+      <p className="mcp-endpoint-placed">{PLACED_HINT}</p>
+      <EndpointStatus state={state} />
+      <EndpointConnect
+        status={reach.status}
+        tenant={reach.tenant}
+        name={name}
+        state={state}
+        reread={reread}
+        ending={ending}
+      />
+      <EndpointActions state={state} refresh={refresh} />
+    </section>
+  )
+}
 
 function Endpoint({
   endpoint,

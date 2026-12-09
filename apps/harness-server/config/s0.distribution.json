@@ -606,6 +606,11 @@
       "config": {}
     },
     {
+      "id": "live",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "server-entry",
       "plugin": "stubPlugin",
       "config": {}
@@ -667,6 +672,11 @@
     },
     {
       "id": "drb-access",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "live-access",
       "plugin": "stubPlugin",
       "config": {}
     },

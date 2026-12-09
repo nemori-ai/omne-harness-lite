@@ -5,6 +5,7 @@ import {
   needPoint,
   needProtocol,
   serviceKey,
+  type AttachedEntry,
   type ItemOf,
   type RenderPointSink,
   type ServiceKey,
@@ -63,9 +64,14 @@ import {
   type SessionBlockSubject,
 } from './points.ts'
 import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
-import { BackgroundHint, SideWithBackground } from './view/background-pane.tsx'
+import { ChildSessionsStore } from './model/child-sessions.ts'
+import { CallRecordsStore } from './model/call-records.ts'
+import { LoopKindsStore } from './model/loop-kinds.ts'
+import type { SessionLoopSource } from './model/session-loop.ts'
+import { BackgroundHint, SideWithBackground, type LoopTab } from './view/background-pane.tsx'
+import { MainArea } from './view/carrier-main.tsx'
 import { Companion, COMPANION } from './view/companion.tsx'
-import { ConversationPage } from './view/conversation-page.tsx'
+import { ConversationPage, type ConversationPageProps } from './view/conversation-page.tsx'
 import { FigureReport } from './view/figure-report.tsx'
 import { ReadBlock, ReplyReceipt } from './view/read-block.tsx'
 import { HistorySearch } from './view/history-search.tsx'
@@ -85,6 +91,10 @@ import { SubjectOpener } from './view/subject-opener.tsx'
 import { WorkspaceAction } from './view/workspace-selection.tsx'
 import { runsEndedOf, type SessionRunsEnded } from './model/runs-ended.ts'
 
+import type { SessionCallFace } from './model/call-face.ts'
+
+const BACKGROUND_HINT = 'background-calls'
+
 export const CONVERSATION_PAGE = 'conversation'
 export const SESSION_LIST = 'session-list'
 export const ARCHIVED_SESSIONS = 'archived-sessions'
@@ -102,6 +112,8 @@ export type SessionUiOptions = Readonly<{
   canvasPicker?: RenderPointSink<PaperPickerSubject>
   composerAssistant?: ServiceKey<ComposerAssistant>
   pictureIntake?: ServiceKey<PictureIntake>
+  sessionLoop?: ServiceKey<SessionLoopSource>
+  callFace?: ServiceKey<SessionCallFace>
   webPreview?: (props: WebPreviewProps) => ReactNode
 }>
 
@@ -202,10 +214,58 @@ const fragments = (entries: readonly Readonly<{ id: string; node: ReactNode }>[]
 function placesOf(shell: ShellService) {
   return {
     dock: (session: string) => sessionDock.slot(shell, { session }, fragments),
+    decisions: (session: string) =>
+      sessionDock.slot(shell, { session }, entries =>
+        fragments(entries.filter(entry => entry.id !== BACKGROUND_HINT)),
+      ),
     status: (session: string) => sessionStatus.slot(shell, { session }, fragments),
     failure: (subject: SessionRunFailureSubject) =>
       sessionRunFailure.slot(shell, subject, fragments),
+    attachments: (session: string, draft: string) =>
+      sessionComposerAttachments.slot(shell, { session, draft }, fragments),
   }
+}
+
+function sideDrawer(
+  shell: ShellService,
+  background: BackgroundCallsStore,
+  loop: LoopTab,
+  scope: string | undefined,
+) {
+  return (session: string, preview?: AttachedEntry): ReactNode =>
+    sessionSide.slot(shell, { session }, entries => {
+      const shown = preview === undefined ? entries : [...entries, preview]
+      return scope === undefined ? (
+        <SidePanel entries={shown} />
+      ) : (
+        <SideWithBackground
+          entries={shown}
+          store={background}
+          loop={loop}
+          tenant={scope}
+          session={session}
+          detail={call => sessionCallDetail.slot(shell, { session, call }, fragments)}
+        />
+      )
+    })
+}
+
+function mainDrawer(
+  loop: LoopTab,
+  scope: string | undefined,
+): NonNullable<ConversationPageProps['main']> {
+  return (state, driver, conversation) =>
+    scope === undefined ? (
+      conversation
+    ) : (
+      <MainArea
+        loop={loop}
+        scope={scope}
+        state={state}
+        driver={driver}
+        conversation={conversation}
+      />
+    )
 }
 
 function workOf(held: SessionWorkStore, scope: string | undefined) {
@@ -358,6 +418,8 @@ const needsOf = (options: SessionUiOptions) => ({
   blockReads: needPoint(options.blockReads, { optional: true }),
   assistant: needPoint(options.composerAssistant, { optional: true }),
   pictureIntake: needPoint(options.pictureIntake, { optional: true }),
+  loop: needPoint(options.sessionLoop, { optional: true }),
+  call: needPoint(options.callFace, { optional: true }),
 })
 
 type Apply = UiModuleDefinition<ReturnType<typeof needsOf>>['apply']
@@ -441,6 +503,8 @@ const apply = (
     blockReads,
     assistant,
     pictureIntake,
+    loop,
+    call,
   }: Given[1],
   provide: Given[2],
 ): ReturnType<Apply> => {
@@ -460,6 +524,16 @@ const apply = (
   ]
   const workspaces = providedWorkspaces(client, provide, taken)
   const background = new BackgroundCallsStore(client)
+  const loopTab: LoopTab = {
+    source: loop,
+    children: new ChildSessionsStore(client),
+    enter: session => {
+      const target = conversationTarget(session)
+      shell.navigate(target.page, target.subject)
+    },
+    kinds: new LoopKindsStore(client),
+    records: new CallRecordsStore(client),
+  }
   const modes = new PermissionModeStore(client)
   const held = new SessionWorkStore(client)
   const waitingCalls = waitingCallsOf(held)
@@ -472,7 +546,7 @@ const apply = (
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
   sessionDock.contribute(shell, {
-    id: 'background-calls',
+    id: BACKGROUND_HINT,
     order: 10,
     render: ({ scope, subject }) =>
       scope === undefined ? null : (
@@ -539,35 +613,18 @@ const apply = (
                   )
                 }
                 waitingCalls={waitingCalls}
+                call={call}
                 archived={standing}
                 {...placesOf(shell)}
                 drafts={drafts}
                 assistant={assistant}
-                attachments={(session, draft) =>
-                  sessionComposerAttachments.slot(shell, { session, draft }, fragments)
-                }
                 block={blockDrawer(shell, reads, scope)}
                 fileName={fileNameDrawer(shell)}
                 {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                 reply={replyDrawer(reads, scope)}
                 toolCall={toolCallDrawer(shell)}
-                side={(session, preview) =>
-                  sessionSide.slot(shell, { session }, entries =>
-                    scope === undefined ? (
-                      <SidePanel
-                        entries={preview === undefined ? entries : [...entries, preview]}
-                      />
-                    ) : (
-                      <SideWithBackground
-                        entries={preview === undefined ? entries : [...entries, preview]}
-                        store={background}
-                        tenant={scope}
-                        session={session}
-                        detail={call => sessionCallDetail.slot(shell, { session, call }, fragments)}
-                      />
-                    ),
-                  )
-                }
+                side={sideDrawer(shell, background, loopTab, scope)}
+                main={mainDrawer(loopTab, scope)}
               />
             </ModelChoiceAskContext.Provider>
           </PartDrawContext.Provider>

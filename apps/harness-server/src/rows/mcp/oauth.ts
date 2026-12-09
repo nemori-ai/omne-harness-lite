@@ -6,7 +6,6 @@ import type {
   AuthorizationRecords,
   CallbackReceiver,
   GrantConnector,
-  GrantKey,
 } from '@omne-harness/mcp-contract/provider'
 import {
   CallbackReceiverService,
@@ -21,7 +20,7 @@ import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-s
 import { mayLeave, outboundGateOf } from '../../outbound-gate.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { createCallbackReceiver } from './callback-receiver.ts'
-import { endpointItemKey } from './credential.ts'
+import { configuredSecretOf, sharedClientsOf } from './plugin-clients.ts'
 import { createGrantSecrets } from './grant-secrets.ts'
 
 export type McpOAuthConfig = Readonly<{
@@ -63,21 +62,6 @@ async function tenantsOf(ctx: Context): Promise<Outcome<readonly TenantId[], 'un
   )
 }
 
-/** The client secret the person set on the endpoint; absent when there is none. */
-function configuredSecretOf(ctx: Context) {
-  return async (key: GrantKey): Promise<Outcome<string | 'absent', 'unavailable'>> => {
-    const custody = ctx.get(settingsSecretCustodyKey, false)
-    if (custody === undefined) return fail('unavailable')
-    try {
-      const used = custody.use(endpointItemKey(key.tenant, key.endpoint, 'client-secret'))
-      if (used === 'missing') return succeed('absent')
-      return typeof used === 'object' ? succeed(used.value) : fail('unavailable')
-    } catch {
-      return fail('unavailable')
-    }
-  }
-}
-
 class Connector extends GrantConnectorService {
   readonly begin: GrantConnector['begin']
   readonly disconnect: GrantConnector['disconnect']
@@ -89,8 +73,12 @@ class Connector extends GrantConnectorService {
   ) {
     super(ctx)
     this.begin = async input => {
-      if (input.configured === undefined) return grants.begin(input)
-      const secret = await secretOf(input.key)
+      if (input.configured === undefined) {
+        const shared = await sharedClientsOf(ctx, input.key)
+        if ('failure' in shared) return fail('unavailable')
+        return grants.begin(shared.ok.length === 0 ? input : { ...input, sharedClients: shared.ok })
+      }
+      const secret = await secretOf(input.key, input.configured.clientId)
       if ('failure' in secret) return fail('unavailable')
       const configured =
         secret.ok === 'absent' ? input.configured : { ...input.configured, secret: secret.ok }

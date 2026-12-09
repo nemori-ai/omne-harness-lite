@@ -120,6 +120,9 @@ const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').diges
 
 function assembledOf(fixed: LlmModelRequest): AssembledModelInput {
   return {
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
     system: fixed.system,
     messages: fixed.messages,
     tools: fixed.tools,

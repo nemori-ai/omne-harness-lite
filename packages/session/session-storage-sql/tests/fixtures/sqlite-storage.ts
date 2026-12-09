@@ -74,6 +74,7 @@ import readInheritedHistory from '../../src/worker/read-inherited-history.ts'
 import readInput from '../../src/worker/read-input.ts'
 import readModelSelection from '../../src/worker/read-model-selection.ts'
 import readForkPoint from '../../src/worker/read-fork-point.ts'
+import readForkCall from '../../src/worker/read-fork-call.ts'
 import readModelView from '../../src/worker/read-model-view.ts'
 import readPending from '../../src/worker/read-pending.ts'
 import readSearchEntries from '../../src/worker/read-search-entries.ts'
@@ -120,6 +121,7 @@ const HANDLERS: readonly ReadHandlerModule[] = [
   readHistory,
   readInheritedHistory,
   readForkPoint,
+  readForkCall,
   readModelView,
   readPending,
   readSearchSessions,

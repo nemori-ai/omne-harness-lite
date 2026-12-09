@@ -42,6 +42,7 @@ function unmet<P>(subject: ConformanceSubject<P>, requires: readonly Requirement
 
 function partOf<P>(subject: ConformanceSubject<P>, name: Requirement): unknown {
   if (name === 'transport') return subject.transport
+  if (name === 'live-direct') return subject.live?.direct
   return name === 'live' ? subject.live : subject.hooks?.[name]
 }
 

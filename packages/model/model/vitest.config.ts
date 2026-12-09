@@ -28,6 +28,10 @@ export default defineConfig(({ mode }) => {
             new URL('../../../packages/model/model-contract/src/testing/index.ts', import.meta.url),
           ),
         },
+        {
+          find: /^@omne-harness\/model(\/commands|\/testing)?$/,
+          replacement: fileURLToPath(new URL('./src$1/index.ts', import.meta.url)),
+        },
       ],
     },
     test: {

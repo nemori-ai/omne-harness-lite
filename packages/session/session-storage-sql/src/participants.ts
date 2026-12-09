@@ -53,6 +53,7 @@ export const SESSION_READ_PROTOCOL = '1'
 export const EXECUTION_RECORD_PROTOCOL = '1'
 
 export const SESSION_HISTORY_ROOT_HANDLER = 'session.history-root'
+export const SESSION_FORK_CALL_HANDLER = 'session.fork-call'
 export const SESSION_WORK_HANDLER = 'session.work'
 export const SESSION_INPUT_HANDLER = 'session.input'
 export const SESSION_EXECUTION_HANDLER = 'session.execution'
@@ -64,6 +65,7 @@ export {
   EXECUTION_ITEM_KEYS_A_READ,
   EXECUTION_RECORD_HANDLERS,
   decodeExecutionRequestChoices,
+  decodeExecutionRequestKeys,
   decodeExecutionSessionAdoption,
   type ExecutionSessionAdoption,
 } from './execution-reads.ts'
@@ -769,6 +771,30 @@ export {
   type SessionExecutionAnswer,
   type SessionExecutionRead,
 } from './execution-read.ts'
+
+/** The model call a forked session continues, and the session it was forked from. */
+export type SessionForkCall = Readonly<{
+  source: string
+  epoch: string
+  reply: string
+  previous: string | null
+  call: string | null
+}>
+
+export function decodeSessionForkCall(output: JsonValue): SessionForkCall | null | 'malformed' {
+  const value = recordOf(output)
+  if (value?.['kind'] === 'none') return null
+  const { source, epoch, reply, previous, call } = value ?? {}
+  const optional = (item: unknown) => item === null || typeof item === 'string'
+  return value?.['kind'] === 'point' &&
+    typeof source === 'string' &&
+    typeof epoch === 'string' &&
+    typeof reply === 'string' &&
+    optional(previous) &&
+    optional(call)
+    ? { source, epoch, reply, previous: previous as string | null, call: call as string | null }
+    : 'malformed'
+}
 
 export type SessionHistoryRoot = Readonly<{
   position: string

@@ -4,6 +4,7 @@ import {
   LIVE_REPRESENTATION,
   type Adoption,
   type FixedModelRequest,
+  type LiveAsk,
   type LlmModelRequest,
   type Supplier,
   type TransportFailure,
@@ -17,12 +18,13 @@ import type {
 import type { JsonLimits, JsonValue } from '@omne-harness/json-text'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
+  LiveDirectEndpoint,
   LiveEndpoint,
   PiTransportLimits,
   ProviderEndpoint,
   RouteAccounting,
 } from './config.ts'
-import { startMessage } from './live/wire.ts'
+import { directSession, startMessage } from './live/wire.ts'
 import { decisionsCodec } from './decisions/binding.ts'
 import { generationCodec } from './images/binding.ts'
 import {
@@ -33,7 +35,9 @@ import {
   type PiResponseDecoder,
 } from './family.ts'
 import {
+  gatherGenerationMedia,
   gatherMedia,
+  generationInputs,
   imagePlaces,
   mediaPlaces,
   readOne,
@@ -42,6 +46,7 @@ import {
   type OmittedBlocks,
   type PiMediaReader,
 } from './media.ts'
+import type { ContinuedMarks } from './wire-prefix.ts'
 
 /** A binding paired with the request it sends: where it goes, how it is written, how the answer is read. */
 export type PiRequestSend = Readonly<{
@@ -49,6 +54,7 @@ export type PiRequestSend = Readonly<{
   endpoint: ProviderEndpoint
   representation: Adoption
   replayFormat: string | null
+  conversation?: true
   requestBytes?: number
   imageCount?: number
   references: readonly ContentReference[]
@@ -66,6 +72,7 @@ export type PiRequestSend = Readonly<{
     media: readonly PiMaterializedMedia[],
     resent: TransportDispatch['resent'],
     omitted?: OmittedBlocks,
+    continued?: ContinuedMarks,
   ): Outcome<
     Readonly<{
       body: JsonValue
@@ -82,12 +89,14 @@ export type PiRequestSend = Readonly<{
   framing?: 'whole'
   release(): Promise<void>
 }>
-/** A live session to open: the message that starts it, said once its socket is open. */
+/** A live session to open: the message said once its socket is open, or the session a direct one is made with. */
 export type PiLiveSend = Readonly<{
   adoption: Adoption
-  endpoint: LiveEndpoint
+  endpoint: LiveEndpoint | LiveDirectEndpoint
   representation: Adoption
+  via: 'link' | 'direct'
   start: Readonly<Record<string, unknown>>
+  asks?: readonly LiveAsk[]
   release(): Promise<void>
 }>
 export type PiSend = PiRequestSend | PiLiveSend
@@ -136,19 +145,21 @@ function chatSend(
       endpoint: binding.endpoint,
       representation: request.representation,
       replayFormat: binding.replayFormat,
+      conversation: true,
       ...(binding.requestBytes === undefined ? {} : { requestBytes: binding.requestBytes }),
       ...(binding.imageCount === undefined ? {} : { imageCount: binding.imageCount }),
       references: uniqueReferences(mediaPlaces(request)),
       images: imagePlaces(request, binding.mediaLimits),
       media: (read, signal) => gatherMedia({ request, binding, read, signal }),
       readImage: (read, image, signal) => readOne(read, image.reference, image.limits, signal),
-      encode: (media, resent, omitted) =>
+      encode: (media, resent, omitted, continued) =>
         binding.encode({
           request,
           media,
           declaration,
           resent,
           ...(omitted === undefined ? {} : { omitted }),
+          ...(continued === undefined ? {} : { continued }),
         }),
       createDecoder: accounting => binding.createDecoder({ request, accounting }),
       release: binding.release,
@@ -197,18 +208,22 @@ export function sendOf(
     case 'live': {
       if (!isBindingOf(binding, 'live')) return unsupported('request.kind')
       if (request.standby !== undefined) return unsupported('request.standby')
-      const { instructions, history, voice } = request
-      const audio = request.media.audio
+      const { instructions, history, voice, media, asks = [] } = request
       const model = binding.supplier.model
-      const start = startMessage({ model, instructions, history, voice, audio })
+      const start =
+        media.via === 'link'
+          ? startMessage({ model, instructions, history, voice, audio: media.audio, asks })
+          : directSession({ model, instructions, history, voice, asks })
       if ('failure' in start) return unsupported(start.failure)
-      const { adoption, endpoint, release } = binding
+      const { adoption, release } = binding
       return {
         ok: {
           adoption,
-          endpoint,
+          endpoint: media.via === 'link' ? binding.endpoint : 'live-sessions-direct',
           representation: LIVE_REPRESENTATION,
+          via: media.via,
           start: start.ok,
+          ...(asks.length === 0 ? {} : { asks }),
           release,
         },
       }
@@ -217,15 +232,16 @@ export function sendOf(
       if (!isBindingOf(binding, 'generation')) return unsupported('request.kind')
       const { maxProductBytes, json } = limits
       if (maxProductBytes === undefined) return unsupported('limits.generation')
+      const inputs = generationInputs(binding, request.parameters)
       return {
         ok: {
           adoption: binding.adoption,
           endpoint: binding.endpoint,
           representation: GENERATION_REPRESENTATION,
           replayFormat: null,
-          references: [],
+          references: inputs.map(input => input.reference),
           images: [],
-          media: async () => ({ ok: [] }),
+          media: (read, signal) => gatherGenerationMedia(inputs, read, signal),
           readImage: async () => ({ failure: NOT_IN_REQUEST }),
           ...generationCodec(binding, request.parameters, { maxProductBytes, json }),
           release: binding.release,

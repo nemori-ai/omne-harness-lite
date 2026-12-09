@@ -23,6 +23,7 @@ it('publishes declared commands and the same complete help table', async () => {
     'publish',
     'preview',
     'write',
+    'save',
     'edit',
     'patch',
     'list',

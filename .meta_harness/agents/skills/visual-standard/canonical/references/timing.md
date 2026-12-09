@@ -13,7 +13,7 @@
 | `--omne-motion-state` | 180ms | 选中的移动、开关、箭头、悬停离开、落定 |
 | `--omne-motion-enter` | 240ms | 浮层进入、内容到达 |
 | `--omne-motion-exit` | 140ms | 浮层离开 |
-| `--omne-motion-layout` | 300ms | 面板、视图变化、展开、侧栏折叠、图标滑进姿态 |
+| `--omne-motion-layout` | 300ms | 面板、视图变化、展开、侧栏折叠、图标滑进姿态；线路表上走过的线写一遍，来话的墨点沿干走一程 |
 | `--omne-motion-ease` | cubic-bezier(0.2, 0.8, 0.2, 1) | 状态变化 |
 | `--omne-motion-ease-enter` | cubic-bezier(0.16, 1, 0.3, 1) | 进入与移动 |
 | `--omne-motion-ease-exit` | cubic-bezier(0.4, 0, 1, 1) | 离开 |

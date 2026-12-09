@@ -104,6 +104,7 @@ it('a route names its endpoints by interface, its accounting, auth and product h
             | 'decisions'
             | 'decisions-v1'
             | 'live-sessions'
+            | 'live-sessions-direct'
             | 'images'
             | 'queue'
             | 'videos'

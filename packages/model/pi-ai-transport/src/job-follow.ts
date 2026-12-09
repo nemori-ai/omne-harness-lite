@@ -1,6 +1,6 @@
 // A job is asked how it is doing, or to stop, only at the host its submission named; neither sends it again.
 // A product is taken without the credential, from a named host only, and answers unavailable while it may still come.
-import { createWriteStream, type WriteStream } from 'node:fs'
+import type { WriteStream } from 'node:fs'
 import type { IncomingHttpHeaders } from 'node:http'
 import { request, type RequestOptions } from 'node:https'
 import type { GenerationOutput, ModelFault } from '@omne-harness/model-contract'
@@ -13,6 +13,7 @@ import type {
 } from '@omne-harness/model-contract/provider'
 import type { ExchangeResources } from './http.ts'
 import { openProductFiles, type ProductFiles } from './product-files.ts'
+import { withWords, wordsOfBody } from './upstream-words.ts'
 
 export type JobRoute = Readonly<{
   submission: URL
@@ -71,7 +72,7 @@ function fetchBytes(
   resources: ExchangeResources,
   ask: Ask,
   signal: AbortSignal,
-  into: string | null = null,
+  into: (() => WriteStream) | null = null,
 ): Promise<Fetched> {
   if (resources.closed || signal.aborted)
     return Promise.resolve<Fetched>({ kind: 'failed', diagnostic: 'stopped' })
@@ -98,7 +99,7 @@ function fetchBytes(
     }
     const req = request(ask.url, options, res => {
       const status = res.statusCode ?? 0
-      const sink = into !== null && status === 200 ? createWriteStream(into) : null
+      const sink = into !== null && status === 200 ? into() : null
       file = sink
       sink?.on('error', () => fail('product-write'))
       const chunks: Buffer[] = []
@@ -236,7 +237,7 @@ async function takeProduct(
       maxBytes: route.maxProductBytes,
     },
     signal,
-    files.path(index),
+    () => files.write(index),
   )
   if (got.kind === 'failed')
     return {
@@ -351,7 +352,12 @@ export async function followJob(
   if (RUNNING.has(state)) return { kind: 'running' }
   if (CANCELLED.has(state))
     return finished([{ kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } }])
-  if (FAILED.has(state)) return failed('output-unavailable', 'job-failed', null)
+  if (FAILED.has(state))
+    return failed(
+      'output-unavailable',
+      withWords('job-failed', wordsOfBody(got.bytes.toString('utf8'))),
+      null,
+    )
   if (!COMPLETED.has(state)) return failed('upstream-protocol', 'job-status-unknown', null)
   if (job.result === null) {
     const listed = listProducts(body ?? {})

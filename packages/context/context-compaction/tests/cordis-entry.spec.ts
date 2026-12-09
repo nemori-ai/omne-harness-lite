@@ -5,7 +5,11 @@ import { expect, it } from 'vitest'
 import { agentCompactionKey } from '@omne-harness/agent-cordis-contract/cordis'
 import type { CompactionTaskRef } from '@omne-harness/agent-contract'
 import { createContextCompactionPlugin } from '@omne-harness/context-compaction/cordis'
-import type { CompactionRecord, CompactionStore } from '@omne-harness/context-compaction'
+import type {
+  CompactionProviderOptions,
+  CompactionRecord,
+  CompactionStore,
+} from '@omne-harness/context-compaction'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { access, adoption, ok, request } from './request-fixture.ts'
 
@@ -38,6 +42,37 @@ function memory(): CompactionStore {
   }
 }
 
+/** An executor that completes every task with a rule summary in one advance. */
+function completing(advanced: () => void): CompactionProviderOptions<unknown>['executor'] {
+  return {
+    async advance(request, generation) {
+      advanced()
+      const message = judgeMessage({
+        role: 'compaction',
+        id: request.input.outputMessageId,
+        blocks: [
+          {
+            kind: 'text',
+            id: 'summary',
+            text: 'rule summary',
+            visibility: { toModel: true, toHuman: true },
+          },
+        ],
+        covers: { from: request.input.history.origin, to: request.input.history.upper },
+        retained: [],
+        derivation: generation,
+      })
+      if (!('ok' in message) || message.ok.role !== 'compaction') throw new Error('fixture message')
+      return succeed({
+        phase: 'terminal',
+        physical: 'settled',
+        outcome: { kind: 'completed', message: message.ok },
+      })
+    },
+    cancel: async () => succeed('settled'),
+  }
+}
+
 it('injects the independent provider and returns its complete rule result through the Agent service', async () => {
   const ctx = new Context()
   const input = request()
@@ -52,34 +87,7 @@ it('injects the independent provider and returns its complete rule result throug
       store,
       authorize: async () => succeed(undefined),
       custody: async () => succeed(undefined),
-      executor: {
-        async advance(request, generation) {
-          calls++
-          const message = judgeMessage({
-            role: 'compaction',
-            id: request.input.outputMessageId,
-            blocks: [
-              {
-                kind: 'text',
-                id: 'summary',
-                text: 'rule summary',
-                visibility: { toModel: true, toHuman: true },
-              },
-            ],
-            covers: { from: request.input.history.origin, to: request.input.history.upper },
-            retained: [],
-            derivation: generation,
-          })
-          if (!('ok' in message) || message.ok.role !== 'compaction')
-            throw new Error('fixture message')
-          return succeed({
-            phase: 'terminal',
-            physical: 'settled',
-            outcome: { kind: 'completed', message: message.ok },
-          })
-        },
-        cancel: async () => succeed('settled'),
-      },
+      executor: completing(() => calls++),
     }),
   })
   const fiber = await ctx.plugin(plugin)
@@ -110,6 +118,94 @@ it('injects the independent provider and returns its complete rule result throug
   await backend.dispose()
   expect(ctx.get(agentCompactionKey)).toBeUndefined()
   expect(ok(await store.read(input.ref))?.state.phase).toBe('terminal')
+  await fiber.dispose()
+})
+
+it('reads the pending tasks once while there are none, and again from an admission until the task settles', async () => {
+  const ctx = new Context()
+  const input = request()
+  const store = memory()
+  let reads = 0
+  const counted: CompactionStore = {
+    ...store,
+    pending: query => {
+      reads += 1
+      return store.pending(query)
+    },
+  }
+  const plugin = createContextCompactionPlugin({
+    inject: [],
+    pollMs: 5,
+    create: async () => ({
+      authority: input.ref.authority,
+      adoption,
+      store: counted,
+      authorize: async () => succeed(undefined),
+      custody: async () => succeed(undefined),
+      executor: completing(() => undefined),
+    }),
+  })
+  const fiber = await ctx.plugin(plugin)
+  await expect.poll(() => ctx.get(agentCompactionKey)).toBeDefined()
+  const service = ctx.get(agentCompactionKey)
+  if (service === undefined) throw new Error('service absent')
+  await expect.poll(() => reads).toBe(1)
+  await new Promise(resolve => setTimeout(resolve, 80))
+  expect(reads).toBe(1)
+
+  ok(await service.admit({ ...access, request: input }))
+  await expect
+    .poll(async () => ok(await service.inspect({ ...access, ref: input.ref })))
+    .toMatchObject({ kind: 'found', state: { phase: 'terminal' } })
+  await expect.poll(() => reads).toBeGreaterThan(1)
+  await new Promise(resolve => setTimeout(resolve, 40))
+  const settled = reads
+  await new Promise(resolve => setTimeout(resolve, 80))
+  expect(reads).toBe(settled)
+  await fiber.dispose()
+})
+
+it('takes up a task admitted while a pass over no tasks is still reading', async () => {
+  const ctx = new Context()
+  const input = request()
+  const store = memory()
+  const first = Promise.withResolvers<void>()
+  const entered = Promise.withResolvers<void>()
+  let reads = 0
+  const slowFirst: CompactionStore = {
+    ...store,
+    async pending(query) {
+      reads += 1
+      const page = await store.pending(query)
+      if (reads === 1) {
+        entered.resolve()
+        await first.promise
+      }
+      return page
+    },
+  }
+  const plugin = createContextCompactionPlugin({
+    inject: [],
+    pollMs: 60_000,
+    create: async () => ({
+      authority: input.ref.authority,
+      adoption,
+      store: slowFirst,
+      authorize: async () => succeed(undefined),
+      custody: async () => succeed(undefined),
+      executor: completing(() => undefined),
+    }),
+  })
+  const fiber = await ctx.plugin(plugin)
+  await expect.poll(() => ctx.get(agentCompactionKey)).toBeDefined()
+  const service = ctx.get(agentCompactionKey)
+  if (service === undefined) throw new Error('service absent')
+  await entered.promise
+  ok(await service.admit({ ...access, request: input }))
+  first.resolve()
+  await expect
+    .poll(async () => ok(await service.inspect({ ...access, ref: input.ref })))
+    .toMatchObject({ kind: 'found', state: { phase: 'terminal' } })
   await fiber.dispose()
 })
 

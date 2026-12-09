@@ -8,11 +8,13 @@
     "6": "sha256:616e693488003b8309c23634229dab5bb6b94efe8420fa4a54d5e8a24ed6f455",
     "7": "sha256:5b2dfec834ff36b9fff4e00b291d0021a544dfb0e92ffc2c981df2f2ae7fcad5",
     "8": "sha256:c8a7c6d366e5b9adc74766eab26133b8335a426295babae21606f03492dc1ad9",
-    "9": "sha256:22df3b6ef3847daf74aa806ca4bfcc1b2195d91bad9683d51cc26900fadf237b"
+    "9": "sha256:22df3b6ef3847daf74aa806ca4bfcc1b2195d91bad9683d51cc26900fadf237b",
+    "10": "sha256:6d84725d573af2b915896b960b1d50c4113229b0caa4c39673568a5c2c4a08c2",
+    "11": "sha256:fdac8588165c682209675849430b06c952516bfb0d0e4510b32270fba82476b9"
   },
   "major": 1,
   "name": "session",
-  "revision": 9,
+  "revision": 11,
   "rules": {
     "observations": {
       "observe-session": {
@@ -1975,6 +1977,57 @@
           "unknown": true
         }
       },
+      "read-call-record": {
+        "body": {
+          "fields": {
+            "entry": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "answer": {
+                "rule": {
+                  "kind": "json"
+                }
+              },
+              "request": {
+                "rule": {
+                  "kind": "json"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 11
+      },
       "read-history": {
         "body": {
           "kind": "one-of",
@@ -2345,6 +2398,18 @@
                 "rule": {
                   "kind": "string"
                 }
+              },
+              "selected": {
+                "optional": true,
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "none",
+                    "named",
+                    "graph"
+                  ]
+                },
+                "since": 10
               }
             },
             "kind": "object"

@@ -6135,14 +6135,18 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai/live",
           "name": "gpt-live-1.1",
-          "revision": "2",
-          "digest": "cba0d459419550a6405bff01fb6e9d3a1634ceb0be543597d848f3cbb8bacf03"
+          "revision": "4",
+          "digest": "01ee700d7c4e00470e99e27f21530b33034b6f5e5c3fba1e886208cc41b97a2a"
         },
         "provider": "openai",
         "model": "gpt-live-1.1"
       }
     ],
     "fallback": false,
+    "media": [
+      "link",
+      "direct"
+    ],
     "input": [
       "voice",
       "text"
@@ -6164,6 +6168,7 @@
       "historyTokens": "8192",
       "commandTokens": "500"
     },
+    "asks": true,
     "retryPolicy": {
       "owner": "@omne-harness/model",
       "name": "retry-policy/no-resend",
@@ -6178,8 +6183,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai/images",
           "name": "openai/gpt-image-2.6-flare",
-          "revision": "1",
-          "digest": "a858a66718429ccebeec299c58da2a26b3dd09223e2c09ffc2dae59f7dd74a1e"
+          "revision": "2",
+          "digest": "5224f028db5389969eb4d7fe521e4a1e7c9e1d7981827d1aef9116836d26221e"
         },
         "provider": "openrouter",
         "model": "openai/gpt-image-2.6-flare"
@@ -6187,7 +6192,8 @@
     ],
     "fallback": false,
     "input": [
-      "text"
+      "text",
+      "image"
     ],
     "output": [
       "image"
@@ -6230,6 +6236,16 @@
             "2:3",
             "3:2"
           ]
+        }
+      },
+      {
+        "name": "images",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "16",
+          "maxBytes": "10485760"
         }
       }
     ]
@@ -6531,8 +6547,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-bytedance/images",
           "name": "bytedance-seed/seedream-5-5",
-          "revision": "1",
-          "digest": "e40ddbc03e8552d2953f0a5b85328521a51d63fcc012505d056f2feb34a8dcd3"
+          "revision": "2",
+          "digest": "c914a332c4ee54c2e1ed317520b2819d9ceb3786ec6eb17a891b95e476945da1"
         },
         "provider": "openrouter",
         "model": "bytedance-seed/seedream-5-5"
@@ -6540,7 +6556,8 @@
     ],
     "fallback": false,
     "input": [
-      "text"
+      "text",
+      "image"
     ],
     "output": [
       "image"
@@ -6587,6 +6604,16 @@
             "2K"
           ]
         }
+      },
+      {
+        "name": "images",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "10",
+          "maxBytes": "10485760"
+        }
       }
     ]
   },
@@ -6597,8 +6624,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-bytedance/videos",
           "name": "bytedance/seedance-2.5",
-          "revision": "1",
-          "digest": "d0d34c6c8d1a87789b0b2d01c2cf28ef0ae54843cc9abee6e9a82886a5263264"
+          "revision": "2",
+          "digest": "2407be11f830c43850046d0bed4cce7de215c868eedcaf88a06da49f704dcbd2"
         },
         "provider": "openrouter",
         "model": "bytedance/seedance-2.5"
@@ -6606,7 +6633,8 @@
     ],
     "fallback": false,
     "input": [
-      "text"
+      "text",
+      "image"
     ],
     "output": [
       "video"
@@ -6673,6 +6701,26 @@
         "required": false,
         "value": {
           "kind": "switch"
+        }
+      },
+      {
+        "name": "firstFrame",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
+        }
+      },
+      {
+        "name": "lastFrame",
+        "required": false,
+        "value": {
+          "kind": "media",
+          "modality": "image",
+          "max": "1",
+          "maxBytes": "10485760"
         }
       }
     ]

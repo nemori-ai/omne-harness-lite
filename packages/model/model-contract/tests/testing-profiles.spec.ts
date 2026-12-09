@@ -314,6 +314,9 @@ describe('tenant partitions (M03)', () => {
       profile: profileOf({ scope: { kind: 'tenant', tenant: first.tenant } }),
       required: { modalities: ['text'], source: evidence('modality') },
       assembled: {
+        followUp: 'expected',
+        change: 'none',
+        continues: null,
         system: [],
         messages: [],
         tools: [],

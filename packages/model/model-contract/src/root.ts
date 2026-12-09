@@ -7,6 +7,7 @@ import type { ModelInvocationRef } from './reference.ts'
 import type { DecisionAsk } from './decision-call.ts'
 import type { GenerationParameter } from './generation-call.ts'
 import type { MessagesWitness } from './messages-witness.ts'
+import type { RequestChain } from './cache-account.ts'
 import type { ModelModality, ParameterAdoption, ReplayDeclaration } from './profile.ts'
 
 declare const identity: unique symbol
@@ -110,6 +111,7 @@ export type LlmRequest = Readonly<{
   declarations: readonly [ReplayDeclaration, ...ReplayDeclaration[]]
   representation: Adoption
   parameterAdoptions: readonly ParameterAdoption[]
+  chain?: RequestChain
 }>
 export type DecisionsRequest = Readonly<{ kind: 'decisions'; ask: DecisionAsk }>
 /** A live session: what it is told first, the conversation it continues, its voice, and how its media go. */
@@ -121,7 +123,14 @@ export type LiveRequest = Readonly<{
   history: readonly Message[]
   voice: string | null
   standby?: Readonly<{ idleSeconds: string }>
-  media: Readonly<{ via: 'link'; audio: string }>
+  media: Readonly<{ via: 'link'; audio: string }> | Readonly<{ via: 'direct'; handshake: string }>
+  asks?: readonly LiveAsk[]
+}>
+export type LiveAsk = Readonly<{
+  name: string
+  about: 'caller' | 'model'
+  instructions: string
+  from: number
 }>
 /** One generation: the parameters given, sorted by name, each once; and the time by which it must have ended. */
 export type GenerationRequest = Readonly<{

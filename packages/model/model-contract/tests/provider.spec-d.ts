@@ -7,6 +7,7 @@ import type {
   CallAccess,
   CallState,
   DispatchProgress,
+  ContinuedCall,
   MaterializationReceipt,
   MaterializedMedium,
   ModelFault,
@@ -178,6 +179,7 @@ it('a materialization receipt names the supplier, the representation and the pay
     | 'omitted'
     | 'replayFormat'
     | 'replayPrefix'
+    | 'wire'
     | 'replayCarried'
   >()
   expectTypeOf<MaterializationReceipt['media']>().toEqualTypeOf<
@@ -336,7 +338,7 @@ it('a provider reports an account without the call and without the receipt', () 
   void [withSubject, withReceipt]
 })
 
-it('ProviderDiagnostic is the closed set of four diagnostics without a payload', () => {
+it('ProviderDiagnostic is the closed set of diagnostics without a payload', () => {
   const diagnostics: ProviderDiagnostic[] = [
     {
       kind: 'replay-omitted',
@@ -355,6 +357,7 @@ it('ProviderDiagnostic is the closed set of four diagnostics without a payload',
       path: 'messages.1.content.0',
       reason: 'prefix_binding_mismatch',
     },
+    { kind: 'event-skipped', type: 'response.output_text.annotation.added' },
   ]
   expectTypeOf<ProviderDiagnostic['kind']>().toEqualTypeOf<
     | 'replay-omitted'
@@ -362,7 +365,14 @@ it('ProviderDiagnostic is the closed set of four diagnostics without a payload',
     | 'reasoning-state-dropped'
     | 'usage-inconsistent'
     | 'upstream-transformed'
+    | 'event-skipped'
   >()
+  const skipped: ProviderDiagnostic = {
+    kind: 'event-skipped',
+    type: 'response.queued',
+    // @ts-expect-error a skipped event is named by its type, never its content
+    content: 'x',
+  }
   const transformed: ProviderDiagnostic = {
     kind: 'upstream-transformed',
     type: 'thinking_dropped',
@@ -379,7 +389,7 @@ it('ProviderDiagnostic is the closed set of four diagnostics without a payload',
     // @ts-expect-error a dropped state carries its length, never its payload
     payload: 'x',
   }
-  void [diagnostics, payload]
+  void [diagnostics, payload, skipped]
 })
 
 it('TransportFact is the closed set of eight facts that a transport hands over', () => {
@@ -537,12 +547,15 @@ it('ModelCommands writes with the generation and the expected revision, and read
   })
   expectTypeOf<ModelCommands<string>['preserve']>().returns.toEqualTypeOf<Reply<Snapshot>>()
   expectTypeOf<ModelCommands<string>['settle']>().returns.toEqualTypeOf<Reply<Settlement>>()
-  expectTypeOf<ModelCommands<string>['recordMaterialization']>()
-    .parameter(0)
-    .toEqualTypeOf<
-      WriteContext &
-        Readonly<{ dispatch: typeof dispatch; receipt: MaterializationReceipt; window: string }>
-    >()
+  expectTypeOf<ModelCommands<string>['recordMaterialization']>().parameter(0).toEqualTypeOf<
+    WriteContext &
+      Readonly<{
+        dispatch: typeof dispatch
+        receipt: MaterializationReceipt
+        window: string
+        continued?: ContinuedCall
+      }>
+  >()
   expectTypeOf<ModelCommands<string>['acquireRead']>()
     .parameter(0)
     .toEqualTypeOf<Mutation<string> & Readonly<{ result: ResultVersion }>>()

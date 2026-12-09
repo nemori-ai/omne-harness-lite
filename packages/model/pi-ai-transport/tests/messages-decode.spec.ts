@@ -297,7 +297,8 @@ describe('decode: events written for the case', () => {
   })
 
   it.each([
-    ['an event of an unknown type', { type: 'message_paused' }, 'unsupported-event'],
+    ['an event without a type', { index: 0 }, 'event-without-type'],
+    ['an event whose type is not a type name', { type: 'Message Paused' }, 'unsupported-event'],
     ['a frame that is not an object', ['x'], 'event-not-object'],
     ['a block event without an index', { type: 'content_block_stop' }, 'event-without-index'],
     ['a start without its message', { type: 'message_start' }, 'message-start-without-message'],
@@ -312,6 +313,24 @@ describe('decode: events written for the case', () => {
       diagnostic,
       upstreamStatus: null,
     })
+  })
+
+  it('goes on past an event type it does not read, and names it once in a diagnostic', () => {
+    const paused = frame({ type: 'message_paused', reason: 'long' })
+    const { facts, fault } = run([
+      paused,
+      START,
+      paused,
+      ...TEXT,
+      paused,
+      frame({ type: 'message_delta', delta: { stop_reason: 'end_turn' } }),
+      frame({ type: 'message_stop' }),
+    ])
+    expect(fault).toBeNull()
+    expect(facts.filter(fact => fact.kind === 'diagnostic')).toEqual([
+      { kind: 'diagnostic', value: { kind: 'event-skipped', type: 'message_paused' } },
+    ])
+    expect(facts.at(-1)).toMatchObject({ kind: 'ended', termination: { kind: 'completed' } })
   })
 
   it('takes a ping anywhere and keeps the usage of the start when the finish reports none', () => {
@@ -338,8 +357,11 @@ describe('decode: events written for the case', () => {
 })
 
 describe('decode: refusals', () => {
-  const SIGNATURE_REFUSAL =
-    '{"type":"error","error":{"type":"invalid_request_error","message":"messages.1.content.0: Invalid `signature` in `thinking` block"}}'
+  const SIGNATURE_WORDS = 'messages.1.content.0: Invalid `signature` in `thinking` block'
+  const SIGNATURE_REFUSAL = JSON.stringify({
+    type: 'error',
+    error: { type: 'invalid_request_error', message: SIGNATURE_WORDS },
+  })
 
   it('classifies a refused signature as replay-rejected', () => {
     expect(decoderOf().refused?.(400, SIGNATURE_REFUSAL)).toEqual({
@@ -352,8 +374,15 @@ describe('decode: refusals', () => {
 
   // T2: only a request that carried reasoning state back can be refused for it.
   it.each([
-    [true, { cause: 'replay-rejected', replayCarried: true, diagnostic: 'replay-signature' }],
-    [false, { cause: 'input-rejected', diagnostic: 'replay-not-carried' }],
+    [
+      true,
+      {
+        cause: 'replay-rejected',
+        replayCarried: true,
+        diagnostic: `replay-signature: ${SIGNATURE_WORDS}`,
+      },
+    ],
+    [false, { cause: 'input-rejected', diagnostic: `replay-not-carried: ${SIGNATURE_WORDS}` }],
   ] as const)(
     'ends the dispatch on that refusal by whether it carried state (%s)',
     async (carried, fault) => {
@@ -419,7 +448,11 @@ describe('decode: refusals', () => {
         kind: 'ended',
         termination: {
           kind: 'failed',
-          fault: { cause: 'input-rejected', diagnostic: 'http-400', upstreamStatus: '400' },
+          fault: {
+            cause: 'input-rejected',
+            diagnostic: 'http-400: max_tokens: too large',
+            upstreamStatus: '400',
+          },
         },
       },
     ])

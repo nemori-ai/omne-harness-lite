@@ -23,7 +23,8 @@
   "files": [
     "dist",
     "src/view/session-ui.css",
-    "src/view/preview-tabs.css"
+    "src/view/preview-tabs.css",
+    "src/view/call-places.css"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
@@ -46,6 +47,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@omne-harness/message": "workspace:*",
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",

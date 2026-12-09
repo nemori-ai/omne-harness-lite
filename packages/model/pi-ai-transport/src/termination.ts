@@ -2,13 +2,15 @@ import type { ModelFault } from '@omne-harness/model-contract'
 import type { TransportTermination } from '@omne-harness/model-contract/provider'
 import type { FrameFailure } from './frames.ts'
 import type { SseFailureReason } from './sse.ts'
+import { withWords } from './upstream-words.ts'
 
 export type SendEnd =
   | Readonly<{ kind: 'decoded'; termination: TransportTermination | null }>
   /** The submission segment ended with a job handle: nothing follows it, and it is its own ending fact. */
   | Readonly<{ kind: 'submitted' }>
   | Readonly<{ kind: 'decoder-fault'; fault: ModelFault }>
-  | Readonly<{ kind: 'http-error'; status: number; fault: ModelFault | null }>
+  /** `words` is what the upstream said in the error body, when it said anything. */
+  | Readonly<{ kind: 'http-error'; status: number; fault: ModelFault | null; words: string | null }>
   | Readonly<{ kind: 'connect-failed'; timeout: boolean }>
   | Readonly<{ kind: 'body-lost' }>
   | Readonly<{ kind: 'sse-failed'; reason: SseFailureReason }>
@@ -25,10 +27,13 @@ export function terminationOf(end: SendEnd): TransportTermination {
       return failed('upstream-protocol', 'submitted-without-job', null)
     case 'decoder-fault':
       return { kind: 'failed', fault: end.fault }
-    case 'http-error':
-      return end.fault === null
-        ? { kind: 'failed', fault: statusFault(end.status, `http-${end.status}`) }
-        : { kind: 'failed', fault: end.fault }
+    case 'http-error': {
+      const fault = end.fault ?? statusFault(end.status, `http-${end.status}`)
+      return {
+        kind: 'failed',
+        fault: { ...fault, diagnostic: withWords(fault.diagnostic, end.words) },
+      }
+    }
     case 'connect-failed':
       return failed(
         'upstream-unavailable',

@@ -52,6 +52,7 @@ import { credentialLayerSupplier } from '../../model/credential-layer.ts'
 import { SLOT_DOMAIN_PARTICIPANTS, compositeManifestDigest } from '../session-storage/composite.ts'
 import { sessionOfExecution } from '../session-adapters/run-of-execution.ts'
 import { storageCatalog } from '../storage/catalog.ts'
+import { LIVE_OPEN_MS } from '../../local/operator-defaults.ts'
 import { modelRecordsConfig, type ModelRecordsConfig } from './config.ts'
 import { slot } from './slot.ts'
 
@@ -125,16 +126,21 @@ function layCrossingGround(ctx: Context): void {
 /** `adopt` is the assembly's evidence that no other process holds a call this run has no record of. */
 export type ModelRecordsRowInput = Readonly<{ adopt?: ModelInitialRunAdopt }>
 
-function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelRecordsRowInput): void {
-  const toolResults = toolResultDisclosureOf(ctx)
-  // Only a chat request carries tool results; a request of another kind discloses none.
-  const requestDisclosure: RequestDisclosure = request =>
-    request.kind === 'llm' ? toolResults(request) : null
+function installedPortOf(ctx: Context): NonNullable<ReturnType<typeof modelRecordsPortOf>> {
   const port = modelRecordsPortOf(ctx)
   if (port === undefined)
     throw new Error(
       'model-records: the modelHostAuthority entry object of this release is not installed',
     )
+  return port
+}
+
+function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelRecordsRowInput): void {
+  const toolResults = toolResultDisclosureOf(ctx)
+  // Only a chat request carries tool results; a request of another kind discloses none.
+  const requestDisclosure: RequestDisclosure = request =>
+    request.kind === 'llm' ? toolResults(request) : null
+  const port = installedPortOf(ctx)
   const manifestDigest = recordsManifestDigest()
   const given = injected(ctx)
   const pass = outboundGateOf(ctx)
@@ -241,6 +247,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
         },
         executionChannel: () => handle.executionChannel(),
         beforeStart: ({ tenant }) => pass(scopeOfTenant(tenant)),
+        handshakeWait: { ms: LIVE_OPEN_MS, now: () => given.modelClock.now() },
         installMaterialization: materialization.install,
         installReceive: receive.install,
       })

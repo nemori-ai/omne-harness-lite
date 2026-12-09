@@ -227,12 +227,28 @@ describe('C2 after allowed', () => {
   })
 })
 
-describe('C2 observe', () => {
+type Watching = Access<Principal> & Readonly<{ signal: AbortSignal }>
+const STREAMS = [
+  {
+    name: 'observe',
+    open: (runtime: LoopRuntime<Principal>, input: Watching): AsyncIterable<unknown> =>
+      runtime.observation.observe(input),
+    first: { kind: 'state', value: { kind: 'idle', instance: instance() } },
+  },
+  {
+    name: 'the standing of an execution',
+    open: (runtime: LoopRuntime<Principal>, input: Watching): AsyncIterable<unknown> =>
+      runtime.observation.standing({ ...input, execution: execution() }),
+    first: { kind: 'absent' },
+  },
+]
+
+describe.each(STREAMS)('C2 $name', ({ open, first }) => {
   const observe = (
     runtime: LoopRuntime<Principal>,
     access: Access<Principal>,
     signal = new AbortController().signal,
-  ) => runtime.observation.observe({ ...access, signal })
+  ) => open(runtime, { ...access, signal })
 
   const ended = (reason: Extract<AgentObservation, { kind: 'ended' }>['reason']) => ({
     kind: 'ended',
@@ -281,14 +297,11 @@ describe('C2 observe', () => {
     },
   )
 
-  it('allowed shows idle, and the signal closes the observation', async () => {
+  it('allowed shows what there is at once, and the signal closes the observation', async () => {
     const { runtime, calls, check } = await setup()
     const controller = new AbortController()
     const sequence = observe(runtime, alice, controller.signal)[Symbol.asyncIterator]()
-    expect((await sequence.next()).value).toEqual({
-      kind: 'state',
-      value: { kind: 'idle', instance: instance() },
-    })
+    expect((await sequence.next()).value).toEqual(first)
     const next = sequence.next()
     controller.abort()
     expect((await next).value).toEqual(ended('closed'))
@@ -316,7 +329,7 @@ describe('C2 observe', () => {
     const { runtime, calls } = await setup()
     const seen = await take(observe(runtime, withoutTenant), 5)
     expect(seen).toHaveLength(1)
-    expect(seen[0]?.kind).toBe('ended')
+    expect(seen[0]).toMatchObject({ kind: 'ended' })
     expect(calls).toEqual([])
   })
 })

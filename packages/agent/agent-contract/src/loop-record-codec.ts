@@ -110,14 +110,18 @@ function each<T>(value: unknown, read: (item: unknown) => Read<T>, what: string)
 }
 
 function exitCount(value: unknown): Read<LoopExitCount> {
-  const read = fields(value, ['node', 'exit', 'times'], 'an exit count')
+  const read = fields(value, ['node', 'exit', 'to', 'times'], 'an exit count')
   if (!('ok' in read)) return read
   const node = text(read.ok['node'], 'the node of an exit count')
   if (!('ok' in node)) return node
   const exit = text(read.ok['exit'], 'the exit of an exit count')
   if (!('ok' in exit)) return exit
+  const to = text(read.ok['to'], 'the node an exit count led to')
+  if (!('ok' in to)) return to
   const times = whole(read.ok['times'], 0, 'the times of an exit count')
-  return 'ok' in times ? succeed({ node: node.ok, exit: exit.ok, times: times.ok }) : times
+  return 'ok' in times
+    ? succeed({ node: node.ok, exit: exit.ok, to: to.ok, times: times.ok })
+    : times
 }
 
 function shareCount(value: unknown): Read<LoopShareCount> {

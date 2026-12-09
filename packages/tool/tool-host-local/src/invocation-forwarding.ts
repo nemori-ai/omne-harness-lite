@@ -247,22 +247,55 @@ export async function readIssued(
   return stored === null ? unavailable() : succeed({ read, stored })
 }
 
+type Alone = 'stands' | 'not-alone' | 'denied' | 'unknown'
+
 // Tool may delete a parent's records before its forwarded child's: the binding stored when it forwarded then stands.
-async function standsAlone<P>(
+async function aloneOf<P>(
   input: LocalInvocationSourceInput<P>,
   access: Access<P>,
   stored: StoredForward,
-): Promise<boolean> {
+): Promise<Alone> {
   const decoded = input.principalCodec.decode(stored.principal)
-  if ('failure' in decoded || typeof stored.origin.parent !== 'string') return false
+  if ('failure' in decoded || typeof stored.origin.parent !== 'string') return 'unknown'
   const subject = await input.authority.samePrincipal({
     current: access.principal,
     original: decoded.ok,
   })
+  if (subject.kind === 'denied') return 'denied'
   const id = decodeToolCallId(stored.origin.parent)
-  if (subject.kind !== 'allowed' || 'failure' in id) return false
+  if (subject.kind !== 'allowed' || 'failure' in id) return 'unknown'
   const read = await input.store.read({ kind: 'call', tenant: access.tenant, call: id.ok })
-  return read.kind === 'complete' && !read.records.some(row => row.kind === 'call')
+  if (read.kind !== 'complete') return 'unknown'
+  return read.records.some(row => row.kind === 'call') ? 'not-alone' : 'stands'
+}
+
+const standsAlone = async <P>(
+  input: LocalInvocationSourceInput<P>,
+  access: Access<P>,
+  stored: StoredForward,
+): Promise<boolean> => (await aloneOf(input, access, stored)) === 'stands'
+
+type Lookup<P> = ToolForwardSource<P>['lookup']
+
+function standingLookup<P>(
+  input: LocalInvocationSourceInput<P>,
+  lookup: Lookup<P>,
+  storedOf: (access: Access<P>, consumer: ConsumerRef) => ReturnType<typeof readIssued>,
+): Lookup<P> {
+  return async access => {
+    const found = await lookup(access)
+    if ('ok' in found || found.failure.kind !== 'denied') return found
+    const ref = resolveToolInvocationRef(access.reference, access.tenant)
+    if ('failure' in ref) return found
+    const read = await storedOf(access, forwardingConsumer(ref.ok.call))
+    if ('failure' in read) return unavailable()
+    const { stored } = read.ok
+    if (stored === null || stored.origin.admission !== ref.ok.admission) return found
+    const alone = await aloneOf(input, access, stored)
+    if (alone === 'stands')
+      return succeed({ kind: 'bound' as const, binding: issuedBinding(stored) })
+    return alone === 'unknown' ? unavailable() : found
+  }
 }
 
 type Recover<P> = (
@@ -528,15 +561,21 @@ export function nextSourceRevision(revision: string) {
 // pending keeps it for a later read. The marks live in this process: after a restart nothing is released.
 export function createInvocationForwarding<P>(
   ...args: Parameters<typeof forwardingOf<P>>
-): ReturnType<typeof forwardingOf<P>> {
+): ReturnType<typeof forwardingOf<P>> &
+  Readonly<{ standing: (access: Access<P>, stored: StoredForward) => Promise<boolean> }> {
   const forwards = forwardingOf(...args)
   const presented = new Set<string>()
   const keyOf = (parent: Readonly<{ tenant: unknown; call: ToolCallId }>) =>
     JSON.stringify([parent.tenant, parent.call])
   return {
     ...forwards,
+    standing: (access, stored) => standsAlone(args[0], access, stored),
     recoverBinding: standingAlone(args[0], forwards.recoverBinding, forwards.storedOf),
-    source: { ...forwards.source, presented: parent => void presented.add(keyOf(parent)) },
+    source: {
+      ...forwards.source,
+      lookup: standingLookup(args[0], forwards.source.lookup, forwards.storedOf),
+      presented: parent => void presented.add(keyOf(parent)),
+    },
     async releaseReceivedCopies(given) {
       if (!presented.has(keyOf(given))) return 'released'
       const released = await forwards.releaseReceivedCopies(given)

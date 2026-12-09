@@ -75,9 +75,13 @@ const loopsSaid = (data: Readonly<Record<string, string | null>>) => ({
 })
 
 export type Staff = ReturnType<typeof staffDouble>
+// The outcome of a spawn whose first run answered as BACK_INSTRUCTIONS asks, as Agents dispatch reads it back.
+const READY = JSON.stringify({ state: 'reported', report: 'ready' })
 
 /** The tools Agents and Loops as the test holds them: what each call asked, in order, and what each answers. */
-export function staffDouble(given: Readonly<{ spawns?: boolean; selects?: string }> = {}) {
+export function staffDouble(
+  given: Readonly<{ spawns?: boolean; selects?: string; spawned?: Promise<unknown> }> = {},
+) {
   const log: Tree[] = []
   const gates = {
     select: Promise.resolve() as Promise<unknown>,
@@ -96,7 +100,11 @@ export function staffDouble(given: Readonly<{ spawns?: boolean; selects?: string
             content: [],
             refused: { kind: 'invalid', field: 'request.mode', reason: 'no-spawn-now' } as never,
           }
-        return { content: answer('dispatched'), background: true, hold: new Promise(() => {}) }
+        return {
+          content: answer(given.spawned === undefined ? 'dispatched' : READY),
+          background: true,
+          hold: given.spawned ?? new Promise(() => {}),
+        }
       case 'use':
       case 'clear': {
         const params = args['params'] as Tree
@@ -279,11 +287,33 @@ export async function give(
   )
 }
 
-export const transcript = (seq: number, text: string): LiveFrame => ({
+export const transcript = (seq: number, text: string, startMs = 0, endMs = 300): LiveFrame => ({
   seq,
   at: AT,
-  event: { t: 'transcript', who: 'caller', startMs: 0, endMs: 300, text },
+  event: { t: 'transcript', who: 'caller', startMs, endMs, text },
 })
+export const modelSaid = (seq: number, text: string, startMs = 300, endMs = 600): LiveFrame => ({
+  seq,
+  at: AT,
+  event: { t: 'transcript', who: 'model', startMs, endMs, text },
+})
+/** An answer of the upstream to a question of the call, about what one side just said. */
+export const answer = (
+  seq: number,
+  name: string,
+  who: 'caller' | 'model',
+  probability = 1,
+  [startMs, endMs] = who === 'caller' ? [0, 300] : [300, 600],
+): LiveFrame => ({
+  seq,
+  at: AT,
+  event: { t: 'answer', name, who, probability, startMs, endMs },
+})
+/** How many times the record asked a live call to end. */
+export const endsAsked = (landed: readonly LoopRecordEntry[]) =>
+  landed.filter(
+    entry => entry.kind === 'asked' && entry.target.kind === 'live' && entry.target.act === 'end',
+  ).length
 export const delegation = (seq: number, id: string): LiveFrame => ({
   seq,
   at: AT,

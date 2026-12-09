@@ -52,7 +52,9 @@ export function officialGenerationProfilesOf(
         },
       ],
       fallback: false,
-      input: ['text'],
+      input: record.generation.parameters.some(each => each.value.kind === 'media')
+        ? ['text', 'image']
+        : ['text'],
       output: [record.generation.output],
       retryPolicy: input.retryPolicy,
       maxProducts: record.generation.maxProducts,

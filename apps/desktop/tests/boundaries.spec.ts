@@ -272,11 +272,12 @@ describe('边界', () => {
     expect(naming).toEqual(['page/assembly.tsx', 'page/widgets/assembly.tsx'])
   })
 
-  it('装配文件列出十九个界面模块', () => {
+  it('装配文件列出二十个界面模块', () => {
     const modules = imports(join(SRC, 'page', 'assembly.tsx'))
       .filter(specifier => specifier.endsWith('-ui/cordis'))
       .sort()
     expect(modules).toEqual([
+      '@omne-harness/agent-ui/cordis',
       '@omne-harness/assets-ui/cordis',
       '@omne-harness/calendar-ui/cordis',
       '@omne-harness/canvas-ui/cordis',
@@ -285,6 +286,7 @@ describe('边界', () => {
       '@omne-harness/human-intervention-ui/cordis',
       '@omne-harness/identity-ui/cordis',
       '@omne-harness/interface-ui/cordis',
+      '@omne-harness/live-ui/cordis',
       '@omne-harness/mcp-ui/cordis',
       '@omne-harness/media-ui/cordis',
       '@omne-harness/model-ui/cordis',

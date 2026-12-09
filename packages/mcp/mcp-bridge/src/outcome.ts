@@ -37,8 +37,11 @@ const CONFIG_ITEM = {
   'connect-timeout': 'connection timeout',
 } as const
 
+/** No credential yet: for an OAuth endpoint that is a connection nobody made, for another one a key nobody set. */
+export const NO_CREDENTIAL =
+  'the endpoint is not connected and has no credential: a person connects it on the 资产 page, tab MCP, with 连接, or sets its credential in its settings'
+
 const CREDENTIAL_CAUSE = {
-  missing: 'is not set',
   rejected:
     'was rejected by the endpoint; the person needs to set the right one, or connect again if the endpoint signs in with OAuth',
   unknown: 'could not be read',
@@ -46,7 +49,8 @@ const CREDENTIAL_CAUSE = {
 
 const UNAVAILABLE: Readonly<Record<UnavailableReason, string>> = {
   'connection-unavailable': 'the endpoint could not be reached',
-  'authorization-required': 'the endpoint requires an authorization this version cannot give',
+  'authorization-required':
+    'the endpoint is not connected: a person connects it on the 资产 page, tab MCP, with 连接',
   'credential-rejected':
     'the credential of the endpoint was rejected by the endpoint; the person needs to set the right one, or connect again if the endpoint signs in with OAuth',
   'credential-unavailable': 'the credential of the endpoint is not usable',
@@ -74,11 +78,15 @@ export function failureText(failure: OperationFailure | NotSentReason): string {
     case 'unknown':
       return 'whether the endpoint may be used could not be read'
     case 'config-missing':
-      return `the ${CONFIG_ITEM[failure.item]} of the endpoint is not set`
+      return failure.item === 'credential'
+        ? NO_CREDENTIAL
+        : `the ${CONFIG_ITEM[failure.item]} of the endpoint is not set`
     case 'config-invalid':
       return `the ${CONFIG_ITEM[failure.item]} of the endpoint is not valid`
     case 'credential-unavailable':
-      return `the credential of the endpoint ${CREDENTIAL_CAUSE[failure.cause]}`
+      return failure.cause === 'missing'
+        ? NO_CREDENTIAL
+        : `the credential of the endpoint ${CREDENTIAL_CAUSE[failure.cause]}`
     case 'authorization-required':
       return UNAVAILABLE['authorization-required']
     case 'connection-unavailable':

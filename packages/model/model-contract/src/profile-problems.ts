@@ -42,10 +42,15 @@ function decisionsProblems(definition: ModelProfileDefinition<'decisions'>): rea
   return maxQuestions === null || POSITIVE.test(maxQuestions) ? [] : ['maxQuestions']
 }
 
+const VIAS: ReadonlySet<unknown> = new Set(['link', 'direct'])
+
 function liveProblems(definition: ModelProfileDefinition<'live'>): readonly string[] {
-  const { maxSessionSeconds, limits } = definition
+  const { maxSessionSeconds, limits, media } = definition
   const problems =
     maxSessionSeconds === null || POSITIVE.test(maxSessionSeconds) ? [] : ['maxSessionSeconds']
+  const ways: readonly unknown[] = Array.isArray(media) ? media : []
+  if (ways.length === 0 || new Set(ways).size !== ways.length || !ways.every(way => VIAS.has(way)))
+    problems.push('media')
   for (const [name, limit] of Object.entries(limits))
     if (!POSITIVE.test(limit)) problems.push(`limits.${name}`)
   return problems
@@ -65,13 +70,16 @@ function ruleProblem(rule: GenerationValueRule): boolean {
       return rule.values.length === 0 || new Set(rule.values).size !== rule.values.length
     case 'switch':
       return false
+    case 'media':
+      return !POSITIVE.test(rule.max) || !POSITIVE.test(rule.maxBytes)
   }
 }
 
 function generationProblems(definition: ModelProfileDefinition<'generation'>): readonly string[] {
   const problems: string[] = []
   const input: readonly string[] = definition.input
-  if (!input.includes('text')) problems.push('input')
+  const takesImages = definition.parameters.some(each => each.value.kind === 'media')
+  if (!input.includes('text') || input.includes('image') !== takesImages) problems.push('input')
   const output: readonly string[] = definition.output
   if (output.length !== 1 || !GENERATION_OUTPUTS.some(each => each === output[0]))
     problems.push('output')

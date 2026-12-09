@@ -83,3 +83,9 @@ it('imports the chart library only in the charts block', () => {
   ).map(file => file.name)
   expect(importers).toEqual(['src/charts/series.tsx'])
 })
+
+it('lays a line map out from the stops and lines alone: the layout imports nothing', () => {
+  const layout = FILES.find(file => file.name === 'src/linemap/layout.ts')
+  expect(layout).toBeDefined()
+  expect(layout!.text).not.toMatch(/^import\b|^export\b[^\n]*\bfrom\s*['"]|\bimport\(/m)
+})

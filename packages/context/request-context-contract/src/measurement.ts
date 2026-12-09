@@ -1,6 +1,7 @@
 import type * as M from '@omne-harness/model-contract'
 import type { Access } from './refs.js'
 import type { AssemblyFailure, AssemblyUnknown, SelectedModel } from './values.js'
+import { assembledContent } from '@omne-harness/model-contract'
 import { isJudgedModelMessage } from '@omne-harness/model-contract/provider'
 import { canonical } from './internal.js'
 
@@ -118,7 +119,7 @@ export async function measureWithLease(
       supplier,
       context: definition.context,
       limits: definition.limits,
-      assembled,
+      assembled: assembledContent(assembled),
       parameters: plan.ok.parameters,
       representation: plan.ok.representation,
     })

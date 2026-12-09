@@ -1,10 +1,12 @@
 import { readJsonText } from '@omne-harness/json-text'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { CACHE_REPRESENTATIVE, LOST_SLACK, LOST_TOLERANCE, cacheCells } from './cache-cells.ts'
 import {
   baselineProblems,
   currentModels,
   liveCells,
+  matrixCells,
   requiredCells,
   type Baseline,
   type LiveModel,
@@ -173,7 +175,7 @@ describe('the expectations follow the records', () => {
 
   it('hold for the checked-in expectations and the current official records', () => {
     const models = currentModels()
-    expect(baselineProblems(liveCells(models), models, BASELINE)).toEqual([])
+    expect(baselineProblems(matrixCells(models), models, BASELINE)).toEqual([])
   })
 })
 
@@ -392,5 +394,66 @@ describe('reading the turns from the answers', () => {
       },
       { route: 'a/one', dispatchCosts: [], replied: false, attempt: null },
     ])
+  })
+})
+
+describe('the cells of the cache accounts', () => {
+  it('are four, not spread over the models, each on the inexpensive model of the Messages engine', () => {
+    const cells = cacheCells(currentModels())
+    expect(cells.map(cell => [cell.id, cell.turns.length])).toEqual([
+      [`history:${CACHE_REPRESENTATIVE}`, 3],
+      [`gap:${CACHE_REPRESENTATIVE}`, 3],
+      [`fork:${CACHE_REPRESENTATIVE}`, 1],
+      [`upstream:${CACHE_REPRESENTATIVE}`, 1],
+    ])
+    expect(() => cacheCells(MODELS)).toThrow(/haiku/)
+  })
+
+  const lost = { declared: 0, expired: 0, upstream: 0, unexplained: 0 }
+  const measured = {
+    hitRate: null,
+    counted: 0,
+    dropped: 0,
+    costUsd: 0.01,
+    unanswered: 0,
+    misrouted: 0,
+    cache: { read: 9000, lost, unmeasured: 0 },
+  }
+  const expected = {
+    measuredOn: '2026-12-08',
+    revisions: {},
+    hitRate: null,
+    dropped: 0,
+    costUsd: 0.01,
+    lost: { declared: 0, expired: 10_000, upstream: 0 },
+  }
+
+  it('are red for any loss with no reason, whatever the hit rate, and for a loss over its expectation', () => {
+    expect(judge({ ...measured, hitRate: 0.1 }, expected, 'gap')).toEqual([])
+    const unexplained = {
+      ...measured,
+      cache: { ...measured.cache, lost: { ...lost, unexplained: 1 } },
+    }
+    expect(judge(unexplained, expected, 'gap')).toEqual([
+      '1 input token(s) lost for no reason given',
+    ])
+    const allowed = 10_000 * (1 + LOST_TOLERANCE) + LOST_SLACK
+    const at = (expired: number) => ({
+      ...measured,
+      cache: { ...measured.cache, lost: { ...lost, expired } },
+    })
+    expect(judge(at(allowed), expected, 'gap')).toEqual([])
+    expect(judge(at(allowed + 1), expected, 'gap')).toEqual([
+      `${String(allowed + 1)} token(s) lost as expired, over ${String(allowed)}`,
+    ])
+    const { cache: _unread, ...unread } = measured
+    expect(judge(unread, expected, 'history')).toEqual(['the cache accounts were not read'])
+  })
+
+  it('are red for an upstream semantics that does not hold', () => {
+    const checks = [{ name: 'a read renews the entries it passes', holds: false, detail: 'read 0' }]
+    expect(
+      judge({ ...measured, cache: { ...measured.cache, checks } }, undefined, 'upstream'),
+    ).toEqual(['a read renews the entries it passes: read 0'])
   })
 })

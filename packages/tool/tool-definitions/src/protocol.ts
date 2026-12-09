@@ -33,6 +33,7 @@ export type Field = Readonly<{
     | 'boolean'
     | 'env'
     | 'terminal'
+    | 'reference'
     | 'edits'
     | 'strings'
     | 'json'
@@ -94,6 +95,17 @@ function validTerminal(value: JsonValue): boolean {
     )
   )
 }
+const REFERENCE_FIELDS = ['storage', 'key', 'mediaType', 'bytes', 'digest'] as const
+function validReference(value: JsonValue): boolean {
+  const fields = entries(value)
+  return (
+    fields !== null &&
+    fields.size === REFERENCE_FIELDS.length &&
+    REFERENCE_FIELDS.every(
+      key => fields.get(key)?.kind === 'string' && textValue(fields.get(key)).length > 0,
+    )
+  )
+}
 const REGION_SIDES = ['x', 'y', 'width', 'height'] as const
 function validRegion(value: JsonValue): boolean {
   const fields = entries(value)
@@ -131,6 +143,7 @@ const validators: Record<Field['kind'], (value: JsonValue, field: Field) => bool
   strings: validStrings,
   env: validEnv,
   terminal: validTerminal,
+  reference: validReference,
   edits: validEdits,
   json: () => true,
   region: validRegion,
@@ -181,6 +194,18 @@ export class Arguments {
       return each?.kind === 'number' ? Number(each.lexeme) : 0
     }
     return { x: side('x'), y: side('y'), width: side('width'), height: side('height') }
+  }
+  reference(name: string): Readonly<Record<(typeof REFERENCE_FIELDS)[number], string>> {
+    const value = this.fields.get(name)
+    const fields = value === undefined ? null : entries(value)
+    const field = (key: (typeof REFERENCE_FIELDS)[number]) => textValue(fields?.get(key))
+    return {
+      storage: field('storage'),
+      key: field('key'),
+      mediaType: field('mediaType'),
+      bytes: field('bytes'),
+      digest: field('digest'),
+    }
   }
   terminal() {
     const value = this.fields.get('terminal')
@@ -254,6 +279,15 @@ function fieldSchema(field: Field): unknown {
       return { type: 'array', items: { type: 'string' } }
     case 'env':
       return { type: 'object', additionalProperties: { type: 'string' } }
+    case 'reference':
+      return {
+        type: 'object',
+        additionalProperties: false,
+        required: [...REFERENCE_FIELDS],
+        properties: Object.fromEntries(
+          REFERENCE_FIELDS.map(key => [key, { type: 'string', minLength: 1 }]),
+        ),
+      }
     case 'terminal':
       return {
         type: 'object',

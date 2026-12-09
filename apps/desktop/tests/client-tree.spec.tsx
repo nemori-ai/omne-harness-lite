@@ -65,6 +65,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
   }
   walk(client.root)
   expect(points.toSorted()).toEqual([
+    'agent.session-loop',
     'assets.category',
     'assets.category-page',
     'assets.control',
@@ -82,6 +83,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
     'dynamis.points',
     'human-intervention.release-detail',
     'identity.account-preferences',
+    'live.call-face',
     'media.picture-intake',
     'model.choices',
     'notification.entry',

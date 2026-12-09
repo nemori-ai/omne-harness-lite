@@ -130,13 +130,13 @@ export const agentsSummaries: Readonly<Record<AgentsCommandName, string>> = {
   targets:
     'List the agent definitions you can dispatch to now, with the type and a description of each.',
   dispatch:
-    'Hand one piece of work to another agent in a new session. It runs in the background at once: delegate and spawn report back later as a reminder; handoff ends when the new session exists. `loop` names the loop definition the new session runs on; leave it out for the default of that agent definition. `model` and `effort` name the model the new session starts on and its reasoning effort; leave them out for the default of that agent definition, or with spawn for those of this session. spawn may leave `agent` out to run the agent definition of this session.',
+    'Hand one piece of work to another agent in a new session. It runs in the background at once: delegate and spawn report back later as a reminder that wakes you, so do not poll; handoff ends when the new session exists. `agent` is a definition from targets; only spawn may leave it out, to run the agent definition of this session. `loop` names the loop definition the new session runs on; leave it out for the default of that agent definition. `model` (an id as Models search gives it) and `effort` set the model the new session starts on and its reasoning effort; leave them out for the default of that agent definition, or with spawn for those of this session.',
   show: 'Read one dispatch: its state, its report, where the report went, and how far a stop got.',
   withdraw:
     'Take back a dispatch you made, before its report. Asks its run to stop; it does not archive the session.',
   report: 'Hand back the one report of the work that was dispatched to this session.',
   message:
-    'Send one message to the agent of another session of this tenant. It ends no dispatch and is no report. `media` passes on stored media by their content references, and the receiver reads the same media.',
+    'Send one message to the agent of another session of this tenant. It ends no dispatch and is no report. `media` passes on stored media by their content references, and the receiver reads the same media. The reference of a medium a person attached is in their message, as Sessions read of this session shows it.',
   list: 'List sessions with what each is to yours, who attends it, its definition and the state of its dispatch.',
 }
 

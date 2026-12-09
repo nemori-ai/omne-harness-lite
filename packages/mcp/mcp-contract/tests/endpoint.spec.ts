@@ -18,6 +18,26 @@ function definitionOf(body: unknown, capabilityName?: string): EndpointDefinitio
 }
 
 describe('parseEndpointBody', () => {
+  it('reads the scopes a body declares and the address it gives as a default', () => {
+    const gmail = {
+      name: 'gmail',
+      transport: 'streamable-http',
+      auth: 'oauth',
+      scopes: [
+        'https://www.googleapis.com/auth/gmail.readonly',
+        'https://www.googleapis.com/auth/gmail.compose',
+      ],
+      defaults: { target: 'https://gmailmcp.googleapis.com/mcp/v1' },
+    }
+    expect(definitionOf(gmail, 'gmail')).toEqual({
+      name: 'gmail',
+      transport: { kind: 'streamable-http' },
+      auth: 'oauth',
+      scopes: gmail.scopes,
+      defaults: { target: 'https://gmailmcp.googleapis.com/mcp/v1' },
+    })
+  })
+
   it('reads a Streamable HTTP body without an address', () => {
     expect(definitionOf(http, 'search')).toEqual({
       name: 'search',
@@ -42,6 +62,20 @@ describe('parseEndpointBody', () => {
     ['name-mismatch', { ...http, name: 'other' }, 'name-mismatch'],
     ['transport-unknown', { ...http, transport: 'sse' }, 'transport-unknown'],
     ['auth-unknown', { ...http, auth: 'bearer' }, 'auth-unknown'],
+    ['scopes-invalid: scopes that are not a list', { ...http, scopes: 'read' }, 'scopes-invalid'],
+    ['scopes-invalid: an empty list of scopes', { ...http, scopes: [] }, 'scopes-invalid'],
+    ['scopes-invalid: a scope with a space', { ...http, scopes: ['read write'] }, 'scopes-invalid'],
+    ['scopes-invalid: a scope twice', { ...http, scopes: ['read', 'read'] }, 'scopes-invalid'],
+    [
+      'defaults-invalid: an unknown default',
+      { ...http, defaults: { timeout: 5 } },
+      'defaults-invalid',
+    ],
+    [
+      'defaults-invalid: a default target that is not https',
+      { ...http, defaults: { target: 'http://notes.example/mcp' } },
+      'defaults-invalid',
+    ],
   ]
 
   for (const [name, body, rejection] of rejections)

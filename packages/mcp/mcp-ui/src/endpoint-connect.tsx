@@ -1,5 +1,11 @@
 import { readTenantText } from '@omne-harness/public-contract'
 import { InlineNotice, LoadingIndicator } from '@omne-harness/ui-kit'
+import {
+  compareInstants,
+  encodeInstant,
+  parseInstant,
+  type Instant,
+} from '@omne-harness/utc-instant'
 import { useEffect, useState, type JSX } from 'react'
 import type { EndpointState } from './endpoint-state.tsx'
 import { mcpEndpointConnect } from './parts.ts'
@@ -31,6 +37,19 @@ type Said = Readonly<{ text: string; raw?: string }>
 const LATER: Said = { text: '现在连不了，稍后再试。' }
 const NOT_ENDED: Said = { text: '没有断开，稍后再试。' }
 const END_UNKNOWN: Said = { text: '不知道断开没有：上面是重新读到的状态。' }
+
+/** A sign-in begun from this page: when it ends, and how many minutes it was open when begun. */
+type SignIn = Readonly<{ until: Instant; minutes: number }>
+
+const signInOf = (until: Instant): SignIn => ({
+  until,
+  minutes: Math.max(1, Math.round((Date.parse(encodeInstant(until)) - Date.now()) / 60_000)),
+})
+
+function lapsedAt(signIn: SignIn): boolean {
+  const now = parseInstant(new Date().toISOString())
+  return now.ok && compareInstants(now.value, signIn.until) >= 0
+}
 
 function notBegun(reason: string, text: string): Said {
   const known = NOT_BEGUN[reason]
@@ -90,9 +109,14 @@ export function EndpointConnect({
   ending,
 }: Props): JSX.Element | null {
   const [said, setSaid] = useState<Said | null>(null)
+  const [signIn, setSignIn] = useState<SignIn | null>(null)
   const { ended, disconnect } = ending
   const endpoint = state.kind === 'read' ? state.body.endpoint : undefined
   const connecting = endpoint?.connect === 'connecting'
+  const present = endpoint?.credentialState === 'present'
+  useEffect(() => {
+    if (present) setSignIn(null)
+  }, [present])
   useEffect(() => {
     if (!connecting) return
     const timer = setInterval(reread, POLL_MS)
@@ -103,10 +127,13 @@ export function EndpointConnect({
   const begin = status['begin-connect']
   const connect = () => {
     setSaid(null)
+    setSignIn(null)
     void begin?.({ tenant: owner, name })
       .then(answer => {
-        if (answer.outcome === 'succeeded') window.open(answer.body.url, '_blank', 'noopener')
-        else
+        if (answer.outcome === 'succeeded') {
+          window.open(answer.body.url, '_blank', 'noopener')
+          setSignIn(signInOf(answer.body.expiresAt))
+        } else
           setSaid(
             answer.outcome === 'not-committed'
               ? notBegun(answer.body.reason, answer.body.text)
@@ -116,7 +143,8 @@ export function EndpointConnect({
       .catch(() => setSaid(LATER))
       .finally(reread)
   }
-  const present = endpoint.credentialState === 'present'
+  const label = endpoint.credentialState === 'reconnect-required' ? '重新连接' : '连接'
+  const lapsed = signIn !== null && !connecting && lapsedAt(signIn)
   const action = connecting
     ? {}
     : present
@@ -126,16 +154,21 @@ export function EndpointConnect({
       : begin === undefined
         ? {}
         : {
-            action: {
-              label: endpoint.credentialState === 'reconnect-required' ? '重新连接' : '连接',
-              onClick: connect,
-            },
+            action: { label, onClick: connect },
           }
   const shown: Said | null = connecting
-    ? { text: '在浏览器里同意之后回到这里。' }
+    ? {
+        text:
+          signIn === null
+            ? '在浏览器里同意之后回到这里。'
+            : `在浏览器里同意之后回到这里，${String(signIn.minutes)} 分钟内有效。`,
+      }
     : present
       ? ended
-      : (said ?? { text: '这个接入点要先经 OAuth 连上。' })
+      : (said ??
+        (lapsed
+          ? { text: `上次的登录过期了，没有连上：再点一次「${label}」。` }
+          : { text: '这个接入点要先经 OAuth 连上。' }))
   if (shown === null) return null
   return (
     <div className="mcp-endpoint-connect" aria-busy={connecting} {...mcpEndpointConnect.props}>

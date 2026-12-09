@@ -783,6 +783,7 @@ it('keeps provider diagnostics on the dispatch without changing blocks, first co
       path: 'messages.1.content.0',
       reason: 'prefix_binding_mismatch',
     },
+    { kind: 'event-skipped', type: 'response.output_text.annotation.added' },
   ]
   const facts: readonly TransportFact[] = [
     ...diagnostics.map(value => ({ kind: 'diagnostic', value }) as const),
@@ -854,6 +855,9 @@ it('refuses a diagnostic that carries more than its kind allows, and keeps nothi
     { kind: 'upstream-transformed', type: 'Xword', path: 'messages.1', reason: 'r' } as const,
     { kind: 'upstream-transformed', type: 'word-X', path: 'messages.1', reason: 'r' } as const,
     { kind: 'upstream-transformed', type: '', path: 'messages.1', reason: 'r' } as const,
+    { kind: 'event-skipped', type: 'Response Paused' } as const,
+    { kind: 'event-skipped', type: '' } as const,
+    Object.assign({ kind: 'event-skipped', type: 'response.queued' } as const, { data: 'x' }),
     ...[{ message: 'not-a-message-id' }, { scope: '' }, { format: '' }].map(
       broken =>
         ({

@@ -4,6 +4,7 @@ import type { TransportFailure } from '@omne-harness/mcp-contract/provider'
 import { endpointRefOf, jsonOf, peerIdentityOf } from '@omne-harness/mcp-contract/testing'
 import { admit } from '../src/internal/gate.ts'
 import { connectionFailureOf, loseIfLost, lostOf } from '../src/internal/lost.ts'
+import { startTimeout } from '../src/internal/port.ts'
 import { createConnectionTable } from '../src/internal/table.ts'
 import { alice } from './doubles/identities.ts'
 import { adoptHttp, world } from './doubles/world.ts'
@@ -115,5 +116,29 @@ describe('loseIfLost: the one place a request hands what lostOf found to the tab
     const { table, ensured, holding } = await readyTable()
     loseIfLost(table, ensured, answer)
     expect(table.stateOf(alice.tenant, holding)).toMatchObject({ kind: 'ready' })
+  })
+})
+
+describe('a status page hears when a connection is lost', () => {
+  it('losing a ready connection tells the change for its tenant once; an answer that leaves it ready tells nothing', async () => {
+    const told: string[] = []
+    const w = world({ script: [{ discover: peerIdentityOf() }] })
+    adoptHttp(w, files, { auth: 'none' })
+    const table = createConnectionTable(w.ports, w.config, {
+      startBound: startTimeout,
+      changed: tenant => told.push(JSON.stringify(tenant)),
+    })
+    const decision = await admit(w.ports, alice, files)
+    if (decision.kind !== 'admitted') throw new Error(`not admitted: ${decision.kind}`)
+    const ensured = await table.ensure(decision.endpoint, alice)
+    if (!('ok' in ensured)) throw new Error('ensure failed')
+    loseIfLost(table, ensured.ok, { kind: 'not-sent', cause: 'connection-unavailable' })
+    expect(told).toEqual([])
+    loseIfLost(table, ensured.ok, {
+      kind: 'not-sent',
+      cause: 'connection-unavailable',
+      unusable: 'credential-rejected',
+    })
+    expect(told).toEqual([JSON.stringify(alice.tenant)])
   })
 })

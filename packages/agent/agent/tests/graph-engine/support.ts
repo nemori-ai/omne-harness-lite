@@ -3,6 +3,7 @@ import {
   type LoopData,
   type LoopGraph,
   type LoopRegion,
+  type LoopRegionStanding,
 } from '@omne-harness/agent-contract'
 import {
   standing,
@@ -12,7 +13,6 @@ import {
   type LoopEngineCall,
   type LoopEngineState,
   type LoopFed,
-  type LoopStanding,
 } from '../../src/graph-engine/index.ts'
 
 export const BUDGET = { transitions: 400 }
@@ -88,7 +88,7 @@ export function run(graph: LoopGraph, picks: readonly number[]): Trace[] {
 }
 
 /** Every region a standing shows, the top one first. */
-export function standings(top: LoopStanding): LoopStanding[] {
+export function standings(top: LoopRegionStanding): LoopRegionStanding[] {
   return [
     top,
     ...(top.shares ?? []).flatMap(share => (typeof share === 'string' ? [] : standings(share))),

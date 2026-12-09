@@ -86,6 +86,32 @@ describe('a model dispatch as a usage fact', () => {
     })
   })
 
+  it('sums what a dispatch did not read by cause, and keeps an unmeasured dispatch unmeasured', () => {
+    const measured = modelUsageFact(
+      dispatch({
+        cache: {
+          kind: 'measured',
+          read: '700',
+          fresh: '20',
+          first: '0',
+          lost: [
+            { cause: 'declared', tokens: '100', change: 'compaction' },
+            { cause: 'upstream', tokens: '30', change: null },
+            { cause: 'declared', tokens: '5', change: 'media-omitted' },
+          ],
+        },
+      }),
+    )
+    expect(measured.cache).toEqual({
+      kind: 'measured',
+      read: '700',
+      lost: { declared: '105', expired: '0', upstream: '30', unexplained: '0' },
+    })
+    expect(
+      modelUsageFact(dispatch({ cache: { kind: 'unmeasured', why: 'usage-absent' } })).cache,
+    ).toEqual({ kind: 'unmeasured' })
+  })
+
   it('marks usage and cost unknown for a sent dispatch with no account, and absent for one never sent', () => {
     const sent = modelUsageFact(dispatch({ account: null, outcome: { kind: 'pending' } }))
     expect(sent.usage).toEqual([

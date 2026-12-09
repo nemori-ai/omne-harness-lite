@@ -87,6 +87,9 @@ const profile: ModelProfile<'llm'> = {
 }
 const required: ModalityRequirement = { modalities: ['text'], source: evidence }
 const assembled: AssembledModelInput = {
+  followUp: 'expected',
+  change: 'none',
+  continues: null,
   system: [block],
   messages: [message],
   tools: [tool],

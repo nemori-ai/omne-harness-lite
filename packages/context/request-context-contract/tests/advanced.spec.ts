@@ -20,7 +20,9 @@ import {
   operationsFor,
   rowWith,
   message,
+  must,
 } from './fixtures.js'
+import { decodeEpochId } from '@omne-harness/request-context-contract'
 it('resident known-unavailable declarations retain definition; nonresidents remain meta-tool data', () => {
   const definition = {
     kind: 'function' as const,
@@ -416,4 +418,136 @@ it('a principal the binding cannot key is unavailable, never a shared identity',
   })
   expect(result).toMatchObject({ kind: 'unavailable', owner: 'principal-binding' })
   expect(f.counts().reads).toBe(0)
+})
+
+async function chainIn(
+  f: ReturnType<typeof fixture>,
+  input: Partial<ReturnType<typeof fixture>['input']>,
+  ports = f.ports,
+) {
+  const result = await assemble({ ...f.input, ...input }, ports, f.policies)
+  if (result.kind !== 'candidate-before-extension' && result.kind !== 'candidate-fixable')
+    throw new Error(result.kind)
+  const { followUp, change, continues } = result.candidate.assembled
+  return { reason: result.candidate.coverage.prefixBreak, followUp, change, continues }
+}
+
+/** A history read that answers one row whatever epoch it is asked for. */
+function anyEpochOf(f: ReturnType<typeof fixture>): ReturnType<typeof fixture>['ports'] {
+  const history = {
+    ...f.ports.history,
+    async read() {
+      return { kind: 'page' as const, page: { rows: [row(0)], next: null } }
+    },
+  }
+  return { ...f.ports, history }
+}
+
+it('tells Model why a request does not begin with the one before it, and which call it continues', async () => {
+  const f = fixture()
+  const initial = await assemble(f.input, f.ports, f.policies)
+  if (initial.kind !== 'candidate-before-extension') throw new Error(initial.kind)
+  const adopted = adoptedOf(initial.candidate)
+  const chainOf = (input: Partial<typeof f.input>, ports = f.ports) =>
+    chainIn(f, { adopted, ...input }, ports)
+  expect(initial.candidate.assembled).toMatchObject({
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
+  })
+  expect(await chainOf({})).toEqual({
+    reason: 'unchanged',
+    followUp: 'expected',
+    change: 'none',
+    continues: adopted.call.call,
+  })
+  // A withdrawal gives the history a new epoch with no compaction behind it.
+  const later = must(decodeEpochId('epoch:2'))
+  const withdrawn = { history: { ...f.input.history, epoch: later } }
+  expect(await chainOf(withdrawn, anyEpochOf(f))).toEqual({
+    reason: 'content-withdrawn',
+    followUp: 'expected',
+    change: 'withdrawn',
+    continues: adopted.call.call,
+  })
+  // A new epoch that begins with a summary the adopted request did not have is a compaction.
+  const summary = rowWith(0, {
+    role: 'compaction',
+    id: row(0).message.id,
+    blocks: [text('summary', 'summary')],
+    covers: { from: row(0).entry, to: row(0).entry },
+    retained: [],
+    derivation: evidence,
+  } as never)
+  const compacted = {
+    ...f.ports,
+    history: {
+      ...f.ports.history,
+      async read() {
+        return { kind: 'page' as const, page: { rows: [summary], next: null } }
+      },
+    },
+  }
+  expect(await chainOf(withdrawn, compacted)).toMatchObject({
+    reason: 'compaction',
+    change: 'compaction',
+    continues: adopted.call.call,
+  })
+  const otherModel = {
+    ...adopted,
+    coverage: {
+      ...adopted.coverage,
+      model: { ...adopted.coverage.model, recipient: 'elsewhere/other' },
+    },
+  }
+  expect(await chainOf({ adopted: otherModel })).toEqual({
+    reason: 'model-changed',
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
+  })
+  const bothChanged = {
+    ...adopted,
+    coverage: {
+      ...adopted.coverage,
+      prompt: { ...adopted.coverage.prompt, digest: 'other-prompt' },
+      tools: { ...adopted.coverage.tools, digest: 'other-tools' },
+    },
+  }
+  // The tool declarations come first on the wire: a change there is the earliest.
+  expect(await chainOf({ adopted: bothChanged })).toMatchObject({
+    reason: 'tool-set-changed',
+    change: 'tool-set',
+  })
+  expect(await chainOf({ identity: { ...f.input.identity, purpose: 'extension' } })).toMatchObject({
+    followUp: 'none',
+  })
+})
+
+it('continues the call a fork took over: the new epoch of the fork is no withdrawal, a layer it changed is named', async () => {
+  const f = fixture()
+  const initial = await assemble(f.input, f.ports, f.policies)
+  if (initial.kind !== 'candidate-before-extension') throw new Error(initial.kind)
+  const parent = adoptedOf(initial.candidate)
+  const inherited = { ...parent, inherited: true as const }
+  const child = { history: { ...f.input.history, epoch: must(decodeEpochId('epoch:2')) } }
+  expect(await chainIn(f, { ...child, adopted: inherited }, anyEpochOf(f))).toEqual({
+    reason: 'unchanged',
+    followUp: 'expected',
+    change: 'none',
+    continues: parent.call.call,
+  })
+  const otherPrompt = {
+    ...inherited,
+    coverage: {
+      ...parent.coverage,
+      prompt: { ...parent.coverage.prompt, digest: 'parent-prompt' },
+    },
+  }
+  expect(await chainIn(f, { ...child, adopted: otherPrompt }, anyEpochOf(f))).toEqual({
+    reason: 'system-prompt-changed',
+    followUp: 'expected',
+    change: 'system-prompt',
+    continues: parent.call.call,
+  })
 })
