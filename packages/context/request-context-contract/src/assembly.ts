@@ -68,7 +68,6 @@ export async function assembleInputs<P>(
       continuation: facts,
       fixed: {
         layers: {
-          definition: input.assembleContext.definition,
           bindings:
             stable.fixed.basis.kind === 'continued'
               ? stable.fixed.basis.layers.bindings

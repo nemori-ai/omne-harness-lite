@@ -830,7 +830,6 @@ function scriptedContents() {
 }
 
 const LAYERS: FixedLayers = {
-  definition: 'coding@1',
   bindings: [{ owner: 'session', name: 'Files', revision: '1', digest: 'sha256:files' }],
   prompt: { kind: 'rendered', blocks: [], sections: [], digest: 'prompt-1' },
   declarations: { direct: [], programmatic: [], routes: [], digest: 'tools-1' },

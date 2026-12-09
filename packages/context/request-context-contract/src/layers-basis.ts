@@ -1,12 +1,11 @@
 import { adoption, record } from './schema-primitives.js'
 import { canonical } from './internal.js'
-import type { SystemPromptResult } from './prompt.js'
+import { assembleSystemPrompt, type SystemPromptResult } from './prompt.js'
 import type { Adoption, EpochId } from './refs.js'
 import type { AssemblyInput, ToolDeclarationSet } from './values.js'
 
-/** The system prompt and the tool declarations of one request, with what they were computed from. */
+/** The system prompt and the tool declarations of one request, with the tools they were computed from. */
 export type FixedLayers = Readonly<{
-  definition: string | null
   bindings: readonly Adoption[]
   prompt: Extract<SystemPromptResult, { kind: 'rendered' }>
   declarations: ToolDeclarationSet
@@ -36,19 +35,34 @@ export type LayersQuestion = Readonly<{
   rewritten: boolean
   epoch: EpochId
   recipient: string
-  definition: string | null
+  /** The sections the system prompt would hold now, in their order; null when it cannot be rendered. */
+  sections: readonly Section[] | null
   bindings: readonly Adoption[]
 }>
+type Section = Readonly<{ name: string; revision: string }>
 
 const computed = (why: LayersWhy): LayersBasis => ({ kind: 'computed', why })
 
-// What was adopted since only adds: every tool the layers hold must still be bound as it was.
-function holds(layers: FixedLayers, bindings: readonly Adoption[]): boolean {
-  const now = new Map(bindings.map(bound => [bound.name, bound]))
+function bound(layers: FixedLayers, bindings: readonly Adoption[]): boolean {
+  const now = new Map(bindings.map(each => [each.name, each]))
   return layers.bindings.every(kept => {
-    const bound = now.get(kept.name)
-    return bound?.revision === kept.revision && bound.digest === kept.digest
+    const still = now.get(kept.name)
+    return still?.revision === kept.revision && still.digest === kept.digest
   })
+}
+
+// The sections the layers hold must stand with their texts and in their order; more may come between them.
+function written(layers: FixedLayers, sections: readonly Section[] | null): boolean {
+  if (sections === null) return false
+  let from = 0
+  for (const kept of layers.prompt.sections) {
+    const at = sections.findIndex(
+      (now, index) => index >= from && now.name === kept.name && now.revision === kept.revision,
+    )
+    if (at < 0) return false
+    from = at + 1
+  }
+  return true
 }
 
 export function layersBasisOf(question: LayersQuestion): LayersBasis {
@@ -59,16 +73,18 @@ export function layersBasisOf(question: LayersQuestion): LayersBasis {
     return computed('compaction')
   if (continued.layers.kind === 'unreadable') return computed('unreadable')
   const { layers } = continued.layers
-  const altered =
-    question.rewritten ||
-    layers.definition !== question.definition ||
-    !holds(layers, question.bindings)
-  return altered ? computed('altered') : { kind: 'continued', layers }
+  const stands =
+    !question.rewritten && written(layers, question.sections) && bound(layers, question.bindings)
+  return stands ? { kind: 'continued', layers } : computed('altered')
 }
 
 export function layersQuestionOf(input: AssemblyInput<unknown>): LayersQuestion {
   const { adopted } = input
   const { route, model } = input.selection.recipient
+  const prompt =
+    input.promptContributions === null
+      ? null
+      : assembleSystemPrompt(input.promptContributions, input.assembleContext)
   return {
     continued:
       adopted === null
@@ -83,7 +99,7 @@ export function layersQuestionOf(input: AssemblyInput<unknown>): LayersQuestion 
     rewritten: input.alterations.some(alteration => alteration.touches === 'existing-layers'),
     epoch: input.history.epoch,
     recipient: `${route}/${model}`,
-    definition: input.assembleContext.definition,
+    sections: prompt === null ? [] : prompt.kind === 'rendered' ? prompt.sections : null,
     bindings: input.tools.map(tool => tool.binding),
   }
 }
@@ -95,7 +111,6 @@ const texts = (value: unknown, ...keys: readonly string[]): boolean =>
 const lists = (value: unknown, ...keys: readonly string[]): boolean =>
   record(value) && keys.every(key => Array.isArray(value[key]))
 
-/** The layers a kept text holds; null for a text that holds none. */
 export function readFixedLayers(text: string): FixedLayers | null {
   let read: unknown
   try {
@@ -104,8 +119,7 @@ export function readFixedLayers(text: string): FixedLayers | null {
     return null
   }
   if (!record(read) || !lists(read, 'bindings')) return null
-  const { definition, prompt, declarations, bindings } = read
-  if (definition !== null && typeof definition !== 'string') return null
+  const { prompt, declarations, bindings } = read
   if (!(bindings as readonly unknown[]).every(adoption)) return null
   if (!record(prompt) || prompt.kind !== 'rendered') return null
   if (!texts(prompt, 'digest') || !lists(prompt, 'blocks', 'sections')) return null

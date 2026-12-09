@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Adoption, InstructionSection } from '@omne-harness/agent-contract'
 import { toolsSourceOf } from '@omne-harness/agent-context'
 import { decodeFixedRequestRecord } from '@omne-harness/request-context-contract'
 import { createWorld, meterBy, type World } from './fixtures/context-world.ts'
@@ -7,11 +8,24 @@ import { available, binding, commandTool, type Definition } from './fixtures/too
 const tool = (name: string, summary: string): Definition =>
   commandTool(name, `The tool ${name}.`, [{ name: 'run', summary, field: 'value' }])
 
-/** A world whose catalogue can be rewritten between requests, as a live catalogue is. */
-async function liveWorld() {
+const coding = (revision: string): Adoption => ({
+  owner: 'tenant',
+  name: 'coding',
+  revision,
+  digest: `sha256:coding-${revision}`,
+})
+const ROLE: InstructionSection = { id: 'role', text: '# Role' }
+const RULES: InstructionSection = { id: 'rules', text: '# Rules' }
+
+/** A world whose catalogue can be rewritten between requests, as a live catalogue is; `published`: the sections of each revision of its definition. */
+async function liveWorld(published: Readonly<Record<string, readonly InstructionSection[]>> = {}) {
   const live = new Map<string, Definition>([['Files', tool('Files', 'Reads a file.')]])
   const w = await createWorld({
     meter: meterBy(1),
+    definitions: async ({ definition }) => ({
+      kind: 'value',
+      value: published[definition.revision] ?? null,
+    }),
     tools: toolsSourceOf(async ({ bindings }) => ({
       kind: 'value',
       value: bindings.map(({ name }) => {
@@ -24,9 +38,24 @@ async function liveWorld() {
   return { w, live }
 }
 
-async function sent(w: World, names: readonly string[]) {
-  const conditions = { ...w.conditions, bindings: names.map(binding) }
-  const result = await w.requests.prepare(w.prepareInput({ conditions, beforeModelCall: w.passed }))
+type Adopted = Readonly<{
+  definition?: Adoption
+  segments?: readonly { key: string; text: string }[]
+}>
+
+async function sent(w: World, names: readonly string[], { definition, segments }: Adopted = {}) {
+  const conditions = {
+    ...w.conditions,
+    bindings: names.map(binding),
+    ...(segments === undefined ? {} : { segments }),
+  }
+  const result = await w.requests.prepare(
+    w.prepareInput({
+      conditions,
+      beforeModelCall: w.passed,
+      ...(definition === undefined ? {} : { definition }),
+    }),
+  )
   if (!('ok' in result) || result.ok.kind !== 'ready')
     throw new Error(`not fixed: ${JSON.stringify(result).slice(0, 300)}`)
   const record = decodeFixedRequestRecord(result.ok.state)
@@ -51,6 +80,30 @@ describe('the two layers of a request that continues another', () => {
     expect(second.system).toEqual(first.system)
     expect(second.named).toBe(first.named)
     expect(w.keptTexts.size).toBe(1)
+  })
+
+  it('are those of the request it continues when the definition is adopted anew and only adds: the same sections, a tool more, a resident segment more', async () => {
+    const { w, live } = await liveWorld({ '1': [ROLE, RULES], '2': [ROLE, RULES] })
+    const first = await sent(w, ['Files'], { definition: coding('1') })
+    w.adoptState(first.state)
+    live.set('Shell', tool('Shell', 'Runs a command.'))
+    const segments = [{ key: 'kept', text: '## Kept at hand' }]
+    const second = await sent(w, ['Files', 'Shell'], { definition: coding('2'), segments })
+    expect(second.system).toEqual(first.system)
+    expect(second.tools).toEqual(first.tools)
+    expect(second.named).toBe(first.named)
+  })
+
+  it('are computed anew once a section of the definition reads otherwise', async () => {
+    const rewritten = { ...RULES, text: '# Rules, said otherwise' }
+    const { w } = await liveWorld({ '1': [ROLE, RULES], '2': [ROLE, rewritten] })
+    const first = await sent(w, ['Files'], { definition: coding('1') })
+    w.adoptState(first.state)
+    const second = await sent(w, ['Files'], { definition: coding('2') })
+    expect(JSON.stringify(second.system)).toContain('said otherwise')
+    expect(second.tools).toEqual(first.tools)
+    expect(second.named).not.toBe(first.named)
+    expect(w.keptTexts.size).toBe(2)
   })
 
   it('are computed anew once a tool they hold is bound otherwise, and kept under another digest', async () => {

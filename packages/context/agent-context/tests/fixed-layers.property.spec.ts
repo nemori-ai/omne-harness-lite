@@ -54,16 +54,31 @@ function seeded(seed: number): () => number {
 }
 
 type Step = Readonly<
-  { kind: 'adopt'; tool: string } | { kind: 'flip'; condition: string } | { kind: 'send' }
+  | { kind: 'adopt'; tool: string }
+  | { kind: 'flip'; condition: string }
+  | { kind: 'republish' }
+  | { kind: 'send' }
 >
+/** The definition of the session: published again, each revision holds the sections of the one before. */
+const SECTIONS = [
+  { id: 'role', text: '# Role' },
+  { id: 'rules', text: '# Rules' },
+]
+const coding = (revision: number): Adoption => ({
+  owner: 'tenant',
+  name: 'coding',
+  revision: String(revision),
+  digest: `sha256:coding-${revision}`,
+})
 
 function walkOf(seed: number, length: number): readonly Step[] {
   const next = seeded(seed)
   const pick = <T>(from: readonly T[]): T => from[Math.floor(next() * from.length)] as T
   return Array.from({ length }, (): Step => {
     const dice = next()
-    if (dice < 0.3) return { kind: 'adopt', tool: pick(NAMES) }
-    if (dice < 0.55) return { kind: 'flip', condition: pick(CONDITIONS) }
+    if (dice < 0.25) return { kind: 'adopt', tool: pick(NAMES) }
+    if (dice < 0.45) return { kind: 'flip', condition: pick(CONDITIONS) }
+    if (dice < 0.6) return { kind: 'republish' }
     return { kind: 'send' }
   })
 }
@@ -85,15 +100,18 @@ async function fixedOf(
   const w = await createWorld({
     meter: meterBy(1),
     tools: toolsSourceOf(async input => catalogue(held, begins.cuts)(input)),
+    definitions: async () => ({ kind: 'value', value: SECTIONS }),
   })
   const sent: Sent[] = []
+  let revision = 1
   for (const step of [{ kind: 'send' } as const, ...steps]) {
     if (step.kind === 'adopt') adopted.set(step.tool, binding(step.tool))
     if (step.kind === 'flip' && !held.delete(step.condition)) held.add(step.condition)
+    if (step.kind === 'republish') revision += 1
     if (step.kind !== 'send') continue
     const conditions = { ...w.conditions, bindings: [...adopted.values()] }
     const result = await w.requests.prepare(
-      w.prepareInput({ conditions, beforeModelCall: w.passed }),
+      w.prepareInput({ conditions, beforeModelCall: w.passed, definition: coding(revision) }),
     )
     if (!('ok' in result) || result.ok.kind !== 'ready')
       throw new Error(`not fixed: ${JSON.stringify(result).slice(0, 300)}`)
@@ -117,11 +135,17 @@ const stays = (sent: readonly Sent[], reference: Sent): boolean =>
   sent.every(each => each.tools === reference.tools && each.prompt === reference.prompt)
 
 describe('the fixed layers of the requests of one epoch', () => {
-  it('walks sessions that differ: tools adopted and conditions flipped between requests, from every set of conditions', () => {
+  it('walks sessions that differ: tools adopted, conditions flipped and the definition published again between requests, from every set of conditions', () => {
     const walks = new Set(SEEDS.map(seed => JSON.stringify(walkOf(seed, 12))))
     expect(walks.size).toBe(SEEDS.length)
     const kinds = SEEDS.flatMap(seed => walkOf(seed, 12).map(step => step.kind))
-    expect(new Set(kinds)).toEqual(new Set(['adopt', 'flip', 'send']))
+    expect(new Set(kinds)).toEqual(new Set(['adopt', 'flip', 'republish', 'send']))
+    const republished = SEEDS.filter(seed => {
+      const walk = walkOf(seed, 12)
+      const at = walk.findIndex(step => step.kind === 'republish')
+      return at >= 0 && walk.slice(at).some(step => step.kind === 'send')
+    })
+    expect(republished.length).toBeGreaterThan(SEEDS.length / 2)
     expect(new Set(SEEDS.map(seed => heldAt(seed).join('+'))).size).toBe(4)
   })
 

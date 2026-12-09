@@ -590,11 +590,10 @@ export declare function measuredAmount(check: import('@omne-harness/model-contra
 ## 声明文件 `layers-basis.d.ts`
 
 ```ts
-import type { SystemPromptResult } from './prompt.js';
+import { type SystemPromptResult } from './prompt.js';
 import type { Adoption, EpochId } from './refs.js';
 import type { AssemblyInput, ToolDeclarationSet } from './values.js';
 export type FixedLayers = Readonly<{
-    definition: string | null;
     bindings: readonly Adoption[];
     prompt: Extract<SystemPromptResult, {
         kind: 'rendered';
@@ -628,13 +627,18 @@ export type LayersQuestion = Readonly<{
     rewritten: boolean;
     epoch: EpochId;
     recipient: string;
-    definition: string | null;
+    sections: readonly Section[] | null;
     bindings: readonly Adoption[];
+}>;
+type Section = Readonly<{
+    name: string;
+    revision: string;
 }>;
 export declare function layersBasisOf(question: LayersQuestion): LayersBasis;
 export declare function layersQuestionOf(input: AssemblyInput<unknown>): LayersQuestion;
 export declare const fixedLayersText: (layers: FixedLayers) => string;
 export declare function readFixedLayers(text: string): FixedLayers | null;
+export {};
 ```
 
 ## 声明文件 `measurement-session.d.ts`

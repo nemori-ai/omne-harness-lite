@@ -20,10 +20,16 @@ const bound = (name: string, revision = '1'): Adoption => ({
   revision,
   digest: `sha256:${name}-${revision}`,
 })
+const section = (name: string, revision = 'text-1') => ({
+  name,
+  revision,
+  scope: null,
+  source: bound('coding'),
+})
+const SECTIONS = [section('definition/role'), section('definition/rules')]
 const LAYERS: FixedLayers = {
-  definition: 'coding@1',
   bindings: [bound('Files'), bound('Shell')],
-  prompt: { kind: 'rendered', blocks: [], sections: [], digest: 'prompt-1' },
+  prompt: { kind: 'rendered', blocks: [], sections: SECTIONS, digest: 'prompt-1' },
   declarations: { direct: [], programmatic: [], routes: [], digest: 'tools-1' },
 }
 const READ = { kind: 'read', layers: LAYERS, digest: 'sha256:kept' } as const
@@ -35,7 +41,7 @@ const asked = (over: Partial<LayersQuestion> = {}): LayersQuestion => ({
   rewritten: false,
   epoch: FIRST,
   recipient: 'route/model',
-  definition: 'coding@1',
+  sections: SECTIONS,
   bindings: LAYERS.bindings,
   ...over,
 })
@@ -53,7 +59,8 @@ describe('the basis of the system prompt and the tool declarations of a request'
   })
 
   it('row 3: a forked session that names another definition or another model computes its own', () => {
-    expect(layersBasisOf(asked({ continued: forked, definition: 'review@1' }))).toEqual(
+    const other = [section('definition/role', 'text-of-a-reviewer')]
+    expect(layersBasisOf(asked({ continued: forked, sections: other }))).toEqual(
       computed('altered'),
     )
     expect(layersBasisOf(asked({ continued: forked, recipient: 'route/other' }))).toEqual(
@@ -70,9 +77,23 @@ describe('the basis of the system prompt and the tool declarations of a request'
     )
   })
 
-  it('row 5: an adoption that changes what they hold computes them anew: another definition, another revision of a tool they hold, a tool taken away, a rewrite by an extension', () => {
+  it('row 4: a definition adopted anew whose sections stand as they were only adds: a section more, wherever it comes, and another source of the same texts', () => {
+    const [role, rules] = SECTIONS as [(typeof SECTIONS)[0], (typeof SECTIONS)[0]]
+    const more = [role, section('resident/skill'), rules, section('resident/other')]
+    expect(layersBasisOf(asked({ sections: more }))).toEqual(CONTINUED)
+    const republished = SECTIONS.map(each => ({ ...each, source: bound('coding', '2') }))
+    expect(layersBasisOf(asked({ sections: republished }))).toEqual(CONTINUED)
+  })
+
+  it('row 5: an adoption that changes what they hold computes them anew: a section rewritten, taken away or moved, a prompt that cannot be rendered, another revision of a tool they hold, a tool taken away, a rewrite by an extension', () => {
     const altered = computed('altered')
-    expect(layersBasisOf(asked({ definition: 'coding@2' }))).toEqual(altered)
+    const [role, rules] = SECTIONS as [(typeof SECTIONS)[0], (typeof SECTIONS)[0]]
+    expect(
+      layersBasisOf(asked({ sections: [role, section('definition/rules', 'text-2')] })),
+    ).toEqual(altered)
+    expect(layersBasisOf(asked({ sections: [role] }))).toEqual(altered)
+    expect(layersBasisOf(asked({ sections: [rules, role] }))).toEqual(altered)
+    expect(layersBasisOf(asked({ sections: null }))).toEqual(altered)
     expect(layersBasisOf(asked({ bindings: [bound('Files', '2'), bound('Shell')] }))).toEqual(
       altered,
     )
@@ -114,15 +135,14 @@ describe('the text the two layers of a request are kept as', () => {
   it('reads back as the layers it was written from, and is one text for one content', () => {
     const text = fixedLayersText(LAYERS)
     expect(readFixedLayers(text)).toEqual(LAYERS)
-    const { definition, bindings, prompt, declarations } = LAYERS
-    const shuffled = { declarations, prompt, bindings, definition }
+    const { bindings, prompt, declarations } = LAYERS
+    const shuffled = { declarations, prompt, bindings }
     expect(fixedLayersText(shuffled)).toBe(text)
   })
 
   it.each([
     ['no JSON', 'not json'],
     ['no record', '[]'],
-    ['a definition that is no text', JSON.stringify({ ...LAYERS, definition: 7 })],
     ['a binding that is no adoption', JSON.stringify({ ...LAYERS, bindings: [{ name: 'Files' }] })],
     ['a prompt that was not rendered', JSON.stringify({ ...LAYERS, prompt: { kind: 'invalid' } })],
     [
