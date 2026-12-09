@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   checkLoopGraph,
@@ -13,11 +14,13 @@ import { canonical } from '../src/canonical.ts'
 import { LIVE_LOOP, OFFICIAL_LOOP, OFFICIAL_LOOPS } from '../src/official-loop/index.ts'
 import {
   BACK_INSTRUCTIONS,
-  END_CALL,
-  END_CALL_FROM,
-  FAREWELL,
-  FAREWELL_FROM,
+  CLOSES,
+  CLOSES_FROM,
   FRONT_INSTRUCTIONS,
+  GUARD_FROM,
+  GUARDS,
+  LETS_GO,
+  LETS_GO_FROM,
 } from '../src/official-loop/prompts.ts'
 
 const kindsOf = (graph: LoopData) => {
@@ -71,6 +74,14 @@ describe('the official live loop (C204)', () => {
       },
       { name: 'after_hangup', side: 'after', allows: ['inject', 'ask'], rewritable: [] },
     ])
+  })
+
+  it('tells the model of the call how a call closes, in the words the recorded calls were told', () => {
+    expect(FRONT_INSTRUCTIONS.split('\n').at(-1)).toBe(
+      'When the person is done with the call (they say goodbye, or they need nothing more from you), say one short goodbye and nothing after it: the call is then hung up. Until the person is done, do not say goodbye or other parting words.',
+    )
+    const digest = createHash('sha256').update(FRONT_INSTRUCTIONS).digest('hex')
+    expect(digest.slice(0, 16)).toBe('229980b1d02e6cec')
   })
 
   it('keeps each of its two instructions within 1200 characters', () => {
@@ -142,22 +153,33 @@ describe('the official live loop, by the shape of its graph (C205)', () => {
 })
 
 describe('the official live loop: the person says goodbye (C503)', () => {
-  it('asks two questions when it opens a call, end_call of the caller and farewell of the model, each with its own line', () => {
+  it('asks the person five guards and closes, and asks the model whether it lets the person go', () => {
+    const guards = ['asks', 'other_end', 'quote', 'later', 'keep']
     const asked = [
-      { name: 'end_call', about: 'caller', instructions: END_CALL, from: END_CALL_FROM },
-      { name: 'farewell', about: 'model', instructions: FAREWELL, from: FAREWELL_FROM },
+      ...guards.map(name => ({
+        name,
+        about: 'caller',
+        instructions: GUARDS[name as keyof typeof GUARDS],
+        from: GUARD_FROM,
+      })),
+      { name: 'closes', about: 'caller', instructions: CLOSES, from: CLOSES_FROM },
+      { name: 'lets_go', about: 'model', instructions: LETS_GO, from: LETS_GO_FROM },
     ]
     for (const node of ['open', 'open_media'])
       expect(evaluateLoopExpression(String(NODES[node]?.['asks']), {})).toEqual({ ok: asked })
-    expect([END_CALL_FROM, FAREWELL_FROM]).toEqual([0.5, 0.95])
-    expect(END_CALL.split('\n')).toEqual([
-      'True when: with these words the caller ends the call: says goodbye, or asks to hang up, stop or end the call.',
-      'False when: the caller asks for anything to be done, or the words only close a topic and the call goes on.',
-    ])
-    expect(FAREWELL.split('\n')).toEqual([
-      'True when: the assistant has just said goodbye to the caller to end the call.',
-      'False when: the assistant is doing or promising work, asking something, or the call goes on.',
-    ])
+    expect([CLOSES_FROM, GUARD_FROM, LETS_GO_FROM]).toEqual([0.2, 0.9, 0.9])
+    expect(LETS_GO).toBe(
+      `Judge only the assistant's latest words.\n\nTrue when: with these words the assistant accepts that the call is ending: it says goodbye, or tells the caller to go ahead, take care or talk another time ("好的你先忙", "下次再聊", "talk soon").\nFalse when: it asks something, offers or starts work, or the call goes on.`,
+    )
+    const latest = `Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.`
+    for (const text of [CLOSES, ...Object.values(GUARDS)])
+      expect(text.split('\n\n')[0]).toBe(latest)
+    expect(CLOSES.split('\n\n')[1]).toBe(
+      `True when: with these words the caller closes this phone call: a goodbye ("bye", "talk later", "good night"), asking to hang up or end the call, leaving ("I have to go", "the teacher is here, talk later"), or a closing phrase such as 就这样, 先这样, 就到这儿, "that's all" or "let's leave it here" when the caller asks for nothing new.`,
+    )
+    expect(GUARDS.asks.split('\n\n')[1]).toBe(
+      `True when: these words contain a request or a question for the assistant anywhere in them, even after a goodbye or a closing phrase, as in "OK bye. Oh, and what about the hotel?" or "that's it for this, now check the flights". Asking the assistant to hang up or end this call is not such a request.`,
+    )
   })
 
   it('asks the call to end only from the route, and goes on as before whatever the end answers', () => {
@@ -168,7 +190,7 @@ describe('the official live loop: the person says goodbye (C503)', () => {
     for (const exit of Object.values(exits)) expect(exit).toEqual({ to: 'next' })
   })
 
-  it('opens each call with no mark and no end asked', () => {
+  it('opens each call with no mark, no guard and no end asked', () => {
     for (const node of ['open', 'open_media']) {
       const opened = (NODES[node]?.exits?.['opened'] ?? []) as readonly Exit[]
       for (const exit of opened)
@@ -176,7 +198,8 @@ describe('the official live loop: the person says goodbye (C503)', () => {
           bye: 'false',
           ending: 'false',
           lastAt: 'null',
-          farewellTo: 'null',
+          letGoTo: 'null',
+          vetoAt: 'null',
         })
     }
   })
@@ -222,107 +245,141 @@ const model = (text: string, startMs: number, endMs: number) =>
   live('session.live-trace', { t: 'transcript', who: 'model', text, startMs, endMs })
 const answer = (name: string, who: string, startMs: number, endMs: number, probability = 1) =>
   live('session.live-call', { t: 'answer', name, who, probability, startMs, endMs })
-const endCall = (startMs: number, endMs: number) => answer('end_call', 'caller', startMs, endMs)
-const farewell = (startMs: number, endMs: number) => answer('farewell', 'model', startMs, endMs)
+const closes = (startMs: number, endMs: number, probability = 1) =>
+  answer('closes', 'caller', startMs, endMs, probability)
+const letsGo = (startMs: number, endMs: number, probability = 1) =>
+  answer('lets_go', 'model', startMs, endMs, probability)
 const errand = (id: string) => live('session.live-call', { t: 'delegation', id, offsetMs: 0 })
 
-describe('the official live loop: a goodbye of both sides, matched by when the two were said (C503)', () => {
-  it.each([
+describe('the official live loop: the person closes and the model lets the person go (C503)', () => {
+  it.each<readonly [string, readonly Vars[]]>([
     [
-      'the model said goodbye over the end of the person, its answer first (call A of 503)',
+      'the model let go over the end of the person, its answer first (call A of 503)',
       [
         person('好的,就这样,挂了吧,再见。', 20600, 23000),
         model('好,再见。', 21600, 22800),
-        farewell(21600, 22800),
-        endCall(20600, 23000),
+        letsGo(21600, 22800),
+        closes(20600, 23000),
       ],
-      [undefined, 'next', 'next', 'hang'],
     ],
     [
       'the model began its goodbye before the person (call C of 503)',
       [
         model('嗯,再见。', 3600, 4600),
-        farewell(3600, 4600),
+        letsGo(3600, 4600),
         person('再见', 3800, 4000),
-        endCall(3800, 4000),
+        closes(3800, 4000),
       ],
-      ['next', 'next', 'next', 'hang'],
     ],
     [
-      'the person said goodbye, then the model after it',
-      [person('bye.', 0, 300), endCall(0, 300), model('Bye.', 300, 600), farewell(300, 600)],
-      ['next', 'next', 'next', 'hang'],
+      'the person closed, then the model let go after it',
+      [person('bye.', 0, 300), closes(0, 300), model('Bye.', 300, 600), letsGo(300, 600)],
     ],
     [
       'the two overlap, the answer of the person first',
       [
         person('bye.', 1000, 2000),
-        endCall(1000, 2000),
+        closes(1000, 2000),
         model('Bye.', 1500, 2500),
-        farewell(1500, 2500),
+        letsGo(1500, 2500),
       ],
-      ['next', 'next', 'next', 'hang'],
     ],
-  ])('asks the call to end once when %s', (_case, inputs, went) => {
+    [
+      'the person answered an offer to end with one word, at the line of closes',
+      [
+        model('没别的事的话我先挂了?', 0, 900),
+        person('好', 1000, 1200),
+        closes(1000, 1200, 0.2),
+        model('好的,再见。', 1300, 1800),
+        letsGo(1300, 1800, 0.9),
+      ],
+    ],
+    [
+      'a guard passed for an earlier sentence, not for this one',
+      [
+        person('wait, one more thing', 0, 300),
+        answer('keep', 'caller', 0, 300),
+        person('ok, bye.', 1000, 1300),
+        closes(1000, 1300),
+        model('Talk soon.', 1300, 1600),
+        letsGo(1300, 1600),
+      ],
+    ],
+  ])('asks the call to end once when %s', (_case, inputs) => {
     const walked = walk(inputs)
-    expect(walked.went.map(to => to ?? 'next')).toEqual(went.map(to => to ?? 'next'))
-    expect(walked.ends).toBe(1)
-    expect(walk([...inputs, model('Bye!', 5000, 5300), farewell(5000, 5300)], START).ends).toBe(1)
+    expect(walked.went.map(to => to ?? 'next')).toEqual([
+      ...inputs.slice(1).map(() => 'next'),
+      'hang',
+    ])
+    expect(walk([...inputs, model('Bye!', 5000, 5300), letsGo(5000, 5300)]).ends).toBe(1)
   })
 
-  it.each([
-    ['only the person said goodbye', [person('bye.', 0, 300), endCall(0, 300)]],
-    ['only the model said goodbye', [model('Bye.', 0, 300), farewell(0, 300)]],
+  it.each<readonly [string, readonly Vars[]]>([
+    ['only the person closed', [person('bye.', 0, 300), closes(0, 300)]],
+    ['only the model let go', [model('Bye.', 0, 300), letsGo(0, 300)]],
     [
-      'the model had finished its goodbye before the person began',
-      [model('Bye.', 0, 300), farewell(0, 300), person('bye.', 1000, 1300), endCall(1000, 1300)],
+      'the model said a sentence that does not let the person go (the person picked an option)',
+      [
+        person('那就古镇吧就这样', 0, 300),
+        closes(0, 300, 0.89),
+        model('好啊。', 300, 500),
+        model('那你从哪个城市出发?', 600, 1200),
+      ],
     ],
     [
-      'a goodbye of the model came after the person had begun a later sentence, said before it',
-      [person('wait', 2000, 2300), farewell(1000, 1500), endCall(2000, 2300)],
+      'the model answered a question the loop did not ask',
+      [person('bye.', 0, 300), closes(0, 300), answer('farewell', 'model', 300, 600)],
     ],
     [
-      'the answer to a goodbye the model had finished before the person began came after the person was marked',
-      [person('bye.', 2000, 2300), endCall(2000, 2300), farewell(1000, 1500)],
+      'the model had let go before the person began',
+      [model('Bye.', 0, 300), letsGo(0, 300), person('bye.', 1000, 1300), closes(1000, 1300)],
     ],
     [
-      'the model said goodbye, then the person said a sentence that does not overlap it',
+      'a let-go said before the latest sentence came after it had begun',
+      [person('wait', 2000, 2300), letsGo(1000, 1500), closes(2000, 2300)],
+    ],
+    [
+      'a let-go the model had finished before the person began came after the person was marked',
+      [person('bye.', 2000, 2300), closes(2000, 2300), letsGo(1000, 1500)],
+    ],
+    [
+      'the model let go, then the person said a sentence that does not overlap it',
       [
         person('read it', 0, 500),
         model('Bye.', 400, 800),
-        farewell(400, 800),
+        letsGo(400, 800),
         person('bye.', 2000, 2300),
-        endCall(2000, 2300),
+        closes(2000, 2300),
       ],
     ],
     [
-      'the person said something else after the goodbye',
+      'the person said something else after closing',
       [
         person('bye.', 0, 300),
-        endCall(0, 300),
+        closes(0, 300),
         person('wait, one more thing', 1000, 1500),
-        model('Sure.', 1200, 1600),
-        farewell(1200, 1600),
+        model('Sure, bye.', 1200, 1600),
+        letsGo(1200, 1600),
       ],
     ],
     [
-      'a delegation came between the goodbye of the person and that of the model',
+      'a delegation came between the closing of the person and the let-go of the model',
       [
         person('bye.', 0, 300),
-        endCall(0, 300),
+        closes(0, 300),
         errand('d1'),
         model('Bye.', 300, 600),
-        farewell(300, 600),
+        letsGo(300, 600),
       ],
     ],
     [
-      'a delegation came between the goodbye of the model and the answer of the person',
+      'a delegation came between the let-go of the model and the answer of the person',
       [
         person('bye.', 0, 300),
         model('Bye.', 300, 600),
-        farewell(300, 600),
+        letsGo(300, 600),
         errand('d1'),
-        endCall(0, 300),
+        closes(0, 300),
       ],
     ],
     [
@@ -330,18 +387,43 @@ describe('the official live loop: a goodbye of both sides, matched by when the t
       [
         person('bye.', 0, 300),
         person('and one more', 1000, 1300),
-        endCall(0, 300),
+        closes(0, 300),
         model('Bye.', 1100, 1500),
-        farewell(1100, 1500),
+        letsGo(1100, 1500),
       ],
     ],
     [
       'the questions were not asked of these sides, or not asked at all',
       [
         person('bye.', 0, 300),
-        answer('end_call', 'model', 0, 300),
-        answer('farewell', 'caller', 0, 300),
+        answer('closes', 'model', 0, 300),
+        answer('lets_go', 'caller', 0, 300),
         answer('weather', 'caller', 0, 300),
+        answer('end_call', 'caller', 0, 300),
+        model('Bye.', 300, 600),
+        letsGo(300, 600),
+      ],
+    ],
+    ...['asks', 'other_end', 'quote', 'later', 'keep'].map(
+      (guard): readonly [string, readonly Vars[]] => [
+        `the guard ${guard} passed for the same sentence`,
+        [
+          person('bye, oh wait.', 0, 300),
+          answer(guard, 'caller', 0, 300),
+          closes(0, 300),
+          model('Bye.', 300, 600),
+          letsGo(300, 600),
+        ],
+      ],
+    ),
+    [
+      'a guard passed for the sentence after closes had passed for it',
+      [
+        person('bye.', 0, 300),
+        closes(0, 300),
+        answer('keep', 'caller', 0, 300),
+        model('Bye.', 300, 600),
+        letsGo(300, 600),
       ],
     ],
   ])('does not end the call when %s', (_case, inputs) => {
@@ -350,13 +432,13 @@ describe('the official live loop: a goodbye of both sides, matched by when the t
 
   it('does nothing with an answer when no call is open', () => {
     const closed = { ...START, call: null }
-    expect(walk([person('bye.', 0, 300), endCall(0, 300), farewell(0, 600)], closed).ends).toBe(0)
+    expect(walk([person('bye.', 0, 300), closes(0, 300), letsGo(0, 600)], closed).ends).toBe(0)
   })
 
-  it('keeps the goodbye out of the words that go to the session, and puts it back before a later sentence', () => {
+  it('keeps the closing sentence out of the words that go to the session, and puts it back before a later sentence', () => {
     const read = walk([person('read it', 0, 500)]).vars
     expect([read['fresh'], read['before'], read['lastAt']]).toEqual(['read it', '', 0])
-    const marked = walk([person('bye.', 900, 1200), endCall(900, 1200)], read).vars
+    const marked = walk([person('bye.', 900, 1200), closes(900, 1200)], read).vars
     expect([marked['bye'], marked['kept'], marked['fresh']]).toEqual([true, 'bye.', 'read it'])
     const again = walk([person('wait.', 2000, 2300)], marked).vars
     expect([again['bye'], again['kept'], again['fresh'], again['before']]).toEqual([
@@ -365,22 +447,66 @@ describe('the official live loop: a goodbye of both sides, matched by when the t
       'read it\nbye.\nwait.',
       'read it\nbye.',
     ])
-    const ended = walk([model('Bye.', 1000, 1300), farewell(1000, 1300)], marked).vars
+    const ended = walk([letsGo(1000, 1300)], marked).vars
     expect([ended['ending'], ended['kept'], ended['fresh']]).toEqual([true, 'bye.', 'read it'])
     const voided = walk([errand('d1')], marked).vars
-    expect([voided['bye'], voided['kept'], voided['fresh'], voided['farewellTo']]).toEqual([
+    expect([voided['bye'], voided['kept'], voided['fresh'], voided['letGoTo']]).toEqual([
       false,
       '',
       'read it\nbye.',
       null,
     ])
+    expect(voided['vetoAt']).toBe(900)
+    expect(walk([closes(900, 1200), letsGo(1200, 1500)], voided).ends).toBe(0)
   })
 
-  it('keeps the goodbye of the model only while it overlaps or follows the sentence of the person', () => {
-    const said = walk([model('Bye.', 400, 800), farewell(400, 800)]).vars
-    expect(said['farewellTo']).toBe(800)
-    expect(walk([person('bye', 600, 900)], said).vars['farewellTo']).toBe(800)
-    expect(walk([person('bye', 800, 900)], said).vars['farewellTo']).toBe(800)
-    expect(walk([person('bye', 801, 900)], said).vars['farewellTo']).toBe(null)
+  it('is woken by the answers of the call, never by the transcript', () => {
+    expect(NODES['listen']?.['wait']).not.toContain('session.live-trace')
+    expect(NODES['listen']?.['wait']).toContain('session.live-call')
+    expect(NODES['listen_reply']).toBeUndefined()
+  })
+
+  it('keeps a let-go of the model only while it overlaps or follows the sentence of the person', () => {
+    const said = walk([letsGo(400, 800)]).vars
+    expect(said['letGoTo']).toBe(800)
+    expect(walk([person('bye', 600, 900)], said).vars['letGoTo']).toBe(800)
+    expect(walk([person('bye', 800, 900)], said).vars['letGoTo']).toBe(800)
+    expect(walk([person('bye', 801, 900)], said).vars['letGoTo']).toBe(null)
+  })
+})
+
+type Replayed = Readonly<{
+  events: readonly Readonly<{ t: number; event: Vars }>[]
+  hangsUp: Readonly<{ t: number; startMs: number }> | null
+}>
+const TRACED = new Set(['started', 'transcript', 'command', 'asleep'])
+// Real multi-turn calls: closings that only the dialogue explains, and sentences that only read like one.
+const REPLAYED = [
+  'mt-cond-pending-07',
+  'mt-confirm-option-01',
+  'mt-dictation-01',
+  'mt-false-preclose-01',
+  'mt-keep-open-03',
+  'mt-offer-accept-07',
+  'mt-offer-none-01',
+  'mt-preclose-bye-01',
+]
+
+describe('recorded calls through the route of the shipped graph (C503)', () => {
+  it.each(REPLAYED)('ends %s where the offline simulation ends it, or not at all', name => {
+    const url = new URL(`fixtures/live-replay/${name}.json`, import.meta.url)
+    const { events, hangsUp } = JSON.parse(readFileSync(url, 'utf8')) as Replayed
+    let vars = START
+    let hung: Readonly<{ t: number; startMs: unknown }> | null = null
+    for (const { t, event } of events) {
+      const source = TRACED.has(String(event['t'])) ? 'session.live-trace' : 'session.live-call'
+      const next = decide(vars, live(source, event))
+      if (next.to === 'hang') {
+        hung = { t, startMs: vars['lastAt'] }
+        break
+      }
+      vars = next.vars
+    }
+    expect(hung).toEqual(hangsUp)
   })
 })

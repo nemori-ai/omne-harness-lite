@@ -1,0 +1,154 @@
+{
+ "events": [
+  {
+   "t": 7883,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 2800,
+    "endMs": 5400,
+    "text": "帮我把明天的会提醒设上"
+   }
+  },
+  {
+   "t": 8383,
+   "event": {
+    "t": "answer",
+    "name": "asks",
+    "who": "caller",
+    "probability": 0.98,
+    "startMs": 2800,
+    "endMs": 5400
+   }
+  },
+  {
+   "t": 10701,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 4800,
+    "endMs": 9800,
+    "text": "好呀,你说一下会议明天几点开始、要提前多久提醒你?"
+   }
+  },
+  {
+   "t": 14771,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 11800,
+    "endMs": 15000,
+    "text": "好了,设好了,明早九点提醒你。"
+   }
+  },
+  {
+   "t": 20184,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 18800,
+    "endMs": 20000,
+    "text": "那今天就这样"
+   }
+  },
+  {
+   "t": 20684,
+   "event": {
+    "t": "answer",
+    "name": "closes",
+    "who": "caller",
+    "probability": 0.98,
+    "startMs": 18800,
+    "endMs": 20000
+   }
+  },
+  {
+   "t": 21423,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 19800,
+    "endMs": 23000,
+    "text": "好嘞,那就先这样,有需要再叫我!"
+   }
+  },
+  {
+   "t": 21548,
+   "event": {
+    "t": "answer",
+    "name": "lets_go",
+    "who": "model",
+    "probability": 1,
+    "startMs": 19800,
+    "endMs": 23000
+   }
+  },
+  {
+   "t": 25014,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 25000,
+    "endMs": 26600,
+    "text": "好啊,有事随时找我。"
+   }
+  },
+  {
+   "t": 25092,
+   "event": {
+    "t": "answer",
+    "name": "lets_go",
+    "who": "model",
+    "probability": 0.94,
+    "startMs": 25000,
+    "endMs": 26600
+   }
+  },
+  {
+   "t": 30354,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 29800,
+    "endMs": 30400,
+    "text": "嗯,拜拜"
+   }
+  },
+  {
+   "t": 30354,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 30000,
+    "endMs": 30600,
+    "text": "拜拜。"
+   }
+  },
+  {
+   "t": 30354,
+   "event": {
+    "t": "answer",
+    "name": "lets_go",
+    "who": "model",
+    "probability": 1,
+    "startMs": 30000,
+    "endMs": 30600
+   }
+  },
+  {
+   "t": 30854,
+   "event": {
+    "t": "answer",
+    "name": "closes",
+    "who": "caller",
+    "probability": 1,
+    "startMs": 29800,
+    "endMs": 30400
+   }
+  }
+ ],
+ "hangsUp": {
+  "t": 21548,
+  "startMs": 18800
+ }
+}

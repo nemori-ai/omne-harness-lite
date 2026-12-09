@@ -185,7 +185,7 @@ describe('a live session through the transport', () => {
   it('asks the questions of the request on the start, and gives an answer out after the segment it weighs (C503)', async () => {
     const w = world()
     const asks = [
-      { name: 'end_call', about: 'caller', instructions: 'True when: bye.', from: 0.9 },
+      { name: 'farewell', about: 'model', instructions: 'True when: bye.', from: 0.9 },
     ] as const
     const session = w.opened(await w.materialized(requestOf({ asks })))
     const emit = w.emitters[0]!
@@ -202,10 +202,10 @@ describe('a live session through the transport', () => {
           triggers: [
             {
               type: 'decisions',
-              event_type: 'session.input_transcript.delta',
+              event_type: 'session.output_transcript.delta',
               decisions: {
                 questions: [
-                  { type: 'predicate', name: 'end_call', instructions: 'True when: bye.' },
+                  { type: 'predicate', name: 'farewell', instructions: 'True when: bye.' },
                 ],
               },
             },
@@ -213,20 +213,20 @@ describe('a live session through the transport', () => {
         },
       },
     ])
-    const caller = 'session.input_transcript.delta'
+    const model = 'session.output_transcript.delta'
     const decided = (source: string, probability: number) => ({
       type: 'decision.event',
       source_event_id: source,
-      source_event_type: caller,
+      source_event_type: model,
       event: {
         type: 'decision.completed',
-        decision: { answers: [{ type: 'predicate', name: 'end_call', probability }] },
+        decision: { answers: [{ type: 'predicate', name: 'farewell', probability }] },
       },
     })
     for (const message of [
-      { type: caller, start_ms: 0, end_ms: 200, delta: 'Okay,', event_id: 'e1' },
+      { type: model, start_ms: 0, end_ms: 200, delta: 'Okay,', event_id: 'e1' },
       decided('e1', 0.95),
-      { type: caller, start_ms: 200, end_ms: 400, delta: ' bye.', event_id: 'e2' },
+      { type: model, start_ms: 200, end_ms: 400, delta: ' bye.', event_id: 'e2' },
       decided('e2', 0.92),
       { type: 'session.closed' },
     ])
@@ -236,8 +236,8 @@ describe('a live session through the transport', () => {
     for await (const fact of session.facts)
       facts.push(fact.kind === 'event' ? fact.event : fact.kind)
     expect(facts).toEqual([
-      { t: 'transcript', who: 'caller', startMs: 0, endMs: 400, text: 'Okay, bye.' },
-      { t: 'answer', name: 'end_call', who: 'caller', probability: 0.92, startMs: 0, endMs: 400 },
+      { t: 'transcript', who: 'model', startMs: 0, endMs: 400, text: 'Okay, bye.' },
+      { t: 'answer', name: 'farewell', who: 'model', probability: 0.92, startMs: 0, endMs: 400 },
       'closed',
     ])
     await w.built.close()
