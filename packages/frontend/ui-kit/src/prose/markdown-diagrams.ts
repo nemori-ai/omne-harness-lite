@@ -36,16 +36,7 @@ type Mermaid = DiagramEngine &
 export function measuringPlace(): HTMLElement {
   const place = document.createElement('div')
   place.setAttribute('aria-hidden', 'true')
-  Object.assign(place.style, {
-    position: 'fixed',
-    top: '0',
-    left: '0',
-    width: '100vw',
-    height: '0',
-    overflow: 'hidden',
-    visibility: 'hidden',
-    pointerEvents: 'none',
-  })
+  place.className = 'omne-diagram-spare'
   document.body.append(place)
   return place
 }

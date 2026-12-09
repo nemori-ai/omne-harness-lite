@@ -313,7 +313,8 @@
   top: 0;
   left: 0;
   height: 0;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: var(--omne-ring-room);
   visibility: hidden;
   pointer-events: none;
 }
@@ -404,6 +405,18 @@
 }
 .omne-prose .omne-prose-image-words {
   color: var(--omne-ink-muted);
+}
+
+body > .omne-diagram-spare {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--omne-ring-room);
+  visibility: hidden;
+  pointer-events: none;
 }
 
 body > .mermaidTooltip {
