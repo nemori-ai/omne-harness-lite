@@ -32,12 +32,13 @@ function marksOf(request: SimulatedRequest): readonly SimulatedMark[] {
 }
 
 // One upstream key. `now` is the start of the request in milliseconds; `automatic` is the seconds an upstream that
-// caches every prefix by itself keeps one: the longest common prefix, which no measurement stands behind.
+// caches every prefix by itself keeps one. `renewOnRead: false` is the upstream the measurement ruled out.
 export function createUpstreamCache(
-  options: Readonly<{ reach?: number; minimumBytes?: number }> = {},
+  options: Readonly<{ reach?: number; minimumBytes?: number; renewOnRead?: boolean }> = {},
 ): UpstreamCache {
   const reach = options.reach ?? REACH
   const minimumBytes = options.minimumBytes ?? 0
+  const renewOnRead = options.renewOnRead ?? true
   const entries = new Map<string, Entry>()
 
   function send(request: SimulatedRequest): SimulatedReading {
@@ -81,7 +82,7 @@ export function createUpstreamCache(
       return 0
     }
     const read = marks.reduce((most, mark) => Math.max(most, found(mark)), 0)
-    renew(read)
+    if (renewOnRead) renew(read)
     for (const mark of marks) keep(mark.at, mark.lifetime)
     const written = marks.filter(mark => mark.at > read).toSorted((one, other) => one.at - other.at)
     return { read, written, best }

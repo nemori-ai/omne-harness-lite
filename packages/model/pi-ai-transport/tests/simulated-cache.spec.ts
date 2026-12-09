@@ -95,6 +95,14 @@ describe('an upstream that caches by explicit marks, as measured on 2026-12-07',
     expect(upstream.send({ wire: forked, marks: [mark(6)], now: 400 * SECOND }).read).toBe(4)
   })
 
+  it('lets an entry a read passed end on time once it is told that a read renews nothing', () => {
+    const upstream = createUpstreamCache({ renewOnRead: false })
+    upstream.send({ wire: wireOf(4), marks: [mark(4)], now: 0 })
+    expect(upstream.send({ wire: wireOf(8), marks: [mark(8)], now: 200 * SECOND }).read).toBe(4)
+    const forked = wireOf(6, at => (at <= 4 ? `b${String(at)}` : `c${String(at)}`))
+    expect(upstream.send({ wire: forked, marks: [mark(6)], now: 400 * SECOND }).read).toBe(0)
+  })
+
   it('leaves an entry no read passed to end on time', () => {
     const upstream = createUpstreamCache()
     upstream.send({ wire: wireOf(4), marks: [mark(4)], now: 0 })

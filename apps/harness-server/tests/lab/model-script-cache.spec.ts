@@ -1,0 +1,231 @@
+import { readJsonText } from '@omne-harness/json-text'
+import { wireBlocks } from '@omne-harness/pi-ai-transport'
+import { describe, expect, it } from 'vitest'
+import { createGatewayCache, usageOf } from '../../src/lab/model-gateway/cache.ts'
+import { answeredBy, parseModelScript } from '../../src/lab/model-gateway/script.ts'
+import { renderReply } from '../../src/lab/model-gateway/wire.ts'
+
+const MESSAGES = '/api/v1/messages'
+const RESPONSES = '/api/v1/responses'
+const HOUR = 3_600_000
+const mark = { cache_control: { type: 'ephemeral', ttl: '1h' } }
+const text = (value: string, marked = false) => ({
+  type: 'text',
+  text: value,
+  ...(marked ? mark : {}),
+})
+
+// A Messages request as the engine sends it: one tool, one system block, and one block for each turn.
+// It carries the marks the engine places: the end of the request, the system, the tools.
+function messages(turns: readonly string[], model = 'anthropic/m'): string {
+  return JSON.stringify({
+    model,
+    thinking: { type: 'disabled' },
+    tools: [{ name: 'lookup', input_schema: { type: 'object' }, ...mark }],
+    system: [text('you are careful '.repeat(40), true)],
+    messages: turns.map((said, index) => ({
+      role: index % 2 === 0 ? 'user' : 'assistant',
+      content: [text(said, index === turns.length - 1)],
+    })),
+  })
+}
+
+const responses = (turns: readonly string[], model = 'openai/m'): string =>
+  JSON.stringify({
+    model,
+    instructions: 'you are careful '.repeat(40),
+    tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object' } }],
+    input: turns.map((said, index) => ({
+      role: index % 2 === 0 ? 'user' : 'assistant',
+      content: [{ type: 'input_text', text: said }],
+    })),
+  })
+
+/** The tokens up to a block position, by the cut of Model itself and four bytes to a token. */
+function tokensAt(body: string, position: number): number {
+  const read = readJsonText(body, {
+    maxBytes: 1 << 24,
+    maxDepth: 64,
+    maxItems: 1 << 20,
+    maxMembers: 1 << 20,
+    maxStringLength: 1 << 24,
+    maxNumberLength: 64,
+  })
+  if (read.kind !== 'ok') throw new Error('the body is not JSON')
+  return Math.floor(Number(wireBlocks(read.value)?.bytesAt(position)) / 4)
+}
+
+const LONG = 'a long turn of the conversation '.repeat(30)
+
+describe('the prefix cache the scripted gateway simulates', () => {
+  it('reads nothing of a first request, and writes it up to its last mark', () => {
+    const cache = createGatewayCache()
+    const first = messages([LONG])
+    const taken = cache.take({ path: MESSAGES, rawBody: first }, 0)
+    // Tool, system, one turn: three blocks, the last of them marked.
+    expect(taken === null ? null : usageOf(taken)).toEqual({
+      prompt: tokensAt(first, 3),
+      read: 0,
+      written: tokensAt(first, 3),
+    })
+  })
+
+  it('reads of the next request what the one before wrote, and writes what was added', () => {
+    const cache = createGatewayCache()
+    const first = messages([LONG])
+    const next = messages([LONG, 'an answer', `${LONG} again`])
+    cache.take({ path: MESSAGES, rawBody: first }, 0)
+    const taken = cache.take({ path: MESSAGES, rawBody: next }, 1_000)
+    expect(taken === null ? null : usageOf(taken)).toEqual({
+      prompt: tokensAt(next, 5),
+      read: tokensAt(first, 3),
+      written: tokensAt(next, 5) - tokensAt(first, 3),
+    })
+  })
+
+  it('reads only the tools and the system of a request whose history is another', () => {
+    const cache = createGatewayCache()
+    cache.take({ path: MESSAGES, rawBody: messages([LONG]) }, 0)
+    const other = messages([`another ${LONG}`])
+    const taken = cache.take({ path: MESSAGES, rawBody: other }, 1_000)
+    expect(taken === null ? null : usageOf(taken)).toEqual({
+      prompt: tokensAt(other, 3),
+      read: tokensAt(other, 2),
+      written: tokensAt(other, 3) - tokensAt(other, 2),
+    })
+  })
+
+  it('reads nothing once the lifetime of the marks has run out on the clock it is given', () => {
+    const still = createGatewayCache()
+    still.take({ path: MESSAGES, rawBody: messages([LONG]) }, 0)
+    const within = still.take({ path: MESSAGES, rawBody: messages([LONG]) }, HOUR - 1)
+    expect(within === null ? null : usageOf(within).read).toBe(tokensAt(messages([LONG]), 3))
+    const gone = createGatewayCache()
+    gone.take({ path: MESSAGES, rawBody: messages([LONG]) }, 0)
+    const past = gone.take({ path: MESSAGES, rawBody: messages([LONG]) }, HOUR)
+    expect(past === null ? null : usageOf(past).read).toBe(0)
+  })
+
+  it('keeps the cache of one model apart from that of another', () => {
+    const cache = createGatewayCache()
+    cache.take({ path: MESSAGES, rawBody: messages([LONG], 'anthropic/one') }, 0)
+    const other = cache.take({ path: MESSAGES, rawBody: messages([LONG], 'anthropic/other') }, 1)
+    expect(other === null ? null : usageOf(other).read).toBe(0)
+  })
+
+  it('reads nothing of a Messages request that carries no mark: that upstream caches by marks only', () => {
+    const cache = createGatewayCache()
+    cache.take({ path: MESSAGES, rawBody: messages([LONG]) }, 0)
+    const bare = JSON.stringify({
+      model: 'anthropic/m',
+      thinking: { type: 'disabled' },
+      system: [text('you are careful '.repeat(40))],
+      messages: [{ role: 'user', content: [text(LONG)] }],
+    })
+    const taken = cache.take({ path: MESSAGES, rawBody: bare }, 1_000)
+    expect(taken === null ? null : usageOf(taken)).toEqual({
+      prompt: tokensAt(bare, 2),
+      read: 0,
+      written: 0,
+    })
+  })
+
+  it('reads the longest prefix an earlier request began with on an interface without marks, and reports no write', () => {
+    const cache = createGatewayCache()
+    const first = responses([LONG])
+    const next = responses([LONG, 'an answer', 'more'])
+    const begun = cache.take({ path: RESPONSES, rawBody: first }, 0)
+    expect(begun === null ? null : usageOf(begun)).toEqual({
+      prompt: tokensAt(first, 3),
+      read: 0,
+      written: undefined,
+    })
+    const taken = cache.take({ path: RESPONSES, rawBody: next }, 1_000)
+    expect(taken === null ? null : usageOf(taken)).toEqual({
+      prompt: tokensAt(next, 5),
+      read: tokensAt(first, 3),
+      written: undefined,
+    })
+  })
+
+  it('takes nothing of a body that is no conversation', () => {
+    const cache = createGatewayCache()
+    expect(cache.take({ path: MESSAGES, rawBody: 'not json' }, 0)).toBeNull()
+    expect(cache.take({ path: MESSAGES, rawBody: '{"questions":{}}' }, 0)).toBeNull()
+  })
+})
+
+describe('a script that turns the cache simulation on', () => {
+  const steps = [{ when: {}, say: 'done' }]
+  const asked = (path: string, rawBody: string) => ({
+    index: 0,
+    method: 'POST',
+    origin: 'https://openrouter.ai',
+    body: JSON.stringify({ model: 'm', messages: [] }),
+    rawBody,
+    path,
+  })
+  const usageOfReply = (body: string): unknown[] =>
+    body
+      .split('\n')
+      .filter(line => line.startsWith('data: {'))
+      .map(line => JSON.parse(line.slice(6)) as { usage?: unknown; response?: { usage?: unknown } })
+      .flatMap(frame => [frame.usage ?? frame.response?.usage].filter(each => each !== undefined))
+
+  it('is off unless the script says so, and stands only where the script reports usage', () => {
+    expect(parseModelScript(JSON.stringify({ steps })).cache).toBe(false)
+    expect(parseModelScript(JSON.stringify({ steps, usage: true, cache: true })).cache).toBe(true)
+    expect(() => parseModelScript(JSON.stringify({ steps, cache: true }))).toThrow(
+      'a script that simulates the cache reports usage',
+    )
+  })
+
+  it('reports what the simulation read and wrote in place of zeros', () => {
+    const script = parseModelScript(JSON.stringify({ steps, usage: true, cache: true }))
+    const usage = { prompt: 900, read: 600, written: 250 }
+    const { answer } = answeredBy(script, asked(MESSAGES, messages([LONG])), usage)
+    expect(usageOfReply(answer.body)).toEqual([
+      {
+        prompt_tokens: 900,
+        prompt_tokens_details: { cached_tokens: 600, cache_write_tokens: 250 },
+        completion_tokens: 1,
+        completion_tokens_details: { reasoning_tokens: 0 },
+        cost: 0,
+      },
+    ])
+    // On the Messages interface the input is what was neither read nor written.
+    const said = renderReply(MESSAGES, answer).body
+    expect(said).toContain('"input_tokens":50,"cache_read_input_tokens":600')
+    expect(said).toContain('"cache_creation_input_tokens":250')
+  })
+
+  it('reports no write at all where the upstream caches by itself', () => {
+    const script = parseModelScript(JSON.stringify({ steps, usage: true, cache: true }))
+    const usage = { prompt: 900, read: 600, written: undefined }
+    const { answer } = answeredBy(script, asked(RESPONSES, responses([LONG])), usage)
+    expect(usageOfReply(renderReply(RESPONSES, answer).body)).toEqual([
+      {
+        input_tokens: 900,
+        input_tokens_details: { cached_tokens: 600 },
+        output_tokens: 1,
+        output_tokens_details: { reasoning_tokens: 0 },
+        cost: 0,
+      },
+    ])
+  })
+
+  it('reports zeros as before when it is given nothing the simulation took', () => {
+    const script = parseModelScript(JSON.stringify({ steps, usage: true }))
+    const request = asked(MESSAGES, messages([LONG]))
+    const { answer } = answeredBy(script, request)
+    expect(usageOfReply(answer.body)).toEqual([
+      {
+        prompt_tokens: Math.ceil(Buffer.byteLength(request.body) / 4),
+        prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
+        completion_tokens: 1,
+        completion_tokens_details: { reasoning_tokens: 0 },
+        cost: 0,
+      },
+    ])
+  })
+})

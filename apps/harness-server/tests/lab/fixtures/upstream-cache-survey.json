@@ -1,0 +1,116 @@
+{
+  "run": "b54ae03a-84db-4e35-b0c6-fe1b70144950",
+  "route": "anthropic/claude-haiku-5.5",
+  "exchanges": [
+    {
+      "id": "a1",
+      "at": "2026-12-09T05:54:39.248Z",
+      "digest": "2853beb1414b178e52c7c296cfc55c36e0b0b7601878ee11c7a3b945c5c393a5",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7706,
+      "cost": 0.00096765
+    },
+    {
+      "id": "b1",
+      "at": "2026-12-09T05:54:39.261Z",
+      "digest": "93cf404787e969cae7d4de68cae30cd66c0d53ba83a7b2371cef7c3215c097ed",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7515,
+      "cost": 0.000943775
+    },
+    {
+      "id": "c1",
+      "at": "2026-12-09T05:54:39.261Z",
+      "digest": "00cb1a07fca4cd62955ef2ba59d18f8f49524cf9086d9b432b2c176dcdc4155f",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7508,
+      "cost": 0.0009429
+    },
+    {
+      "id": "d1",
+      "at": "2026-12-09T05:54:39.261Z",
+      "digest": "c70ec3c6191646bf5907fcb43cb481d18af5fcc0a220e07b97838170dcd61c61",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7713,
+      "cost": 0.000968525
+    },
+    {
+      "id": "a2",
+      "at": "2026-12-09T05:54:44.845Z",
+      "digest": "bdea3c97cb51b367ffd3918c2bc4c2821363d35c2df6bdf52fa99d0d88fa6a67",
+      "status": 200,
+      "input": 4,
+      "read": 7706,
+      "write": 695,
+      "cost": 0.000168335
+    },
+    {
+      "id": "b2",
+      "at": "2026-12-09T05:54:45.812Z",
+      "digest": "5762e64ab7508c8f1dacd2f92ca602468c1154b099d348f869b4edfb6f6db463",
+      "status": 200,
+      "input": 4,
+      "read": 7515,
+      "write": 695,
+      "cost": 0.000166425
+    },
+    {
+      "id": "a3",
+      "at": "2026-12-09T05:54:48.336Z",
+      "digest": "9e8b0779ef54f8fea431e9deb2b1bb8f900f2d91d0b98debd0bc22c885977778",
+      "status": 200,
+      "input": 4,
+      "read": 6998,
+      "write": 688,
+      "cost": 0.00016038
+    },
+    {
+      "id": "b3",
+      "at": "2026-12-09T05:54:50.343Z",
+      "digest": "6851d67c52bc1843da900d2b0a2cee764a31604a06ff461d197f7d3a0a5ad8f0",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7495,
+      "cost": 0.000941275
+    },
+    {
+      "id": "c2",
+      "at": "2026-12-09T05:58:10.563Z",
+      "digest": "9482b5cabe84c67942fc2cd5a4983192adce6bd1ac19f96af2384095f5751897",
+      "status": 200,
+      "input": 4,
+      "read": 7508,
+      "write": 695,
+      "cost": 0.000166355
+    },
+    {
+      "id": "d3",
+      "at": "2026-12-09T06:01:10.555Z",
+      "digest": "19d129c00c0140c7855ef3b0f0b8f72bdcb4a0a0a1f03a18198865489227052f",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7693,
+      "cost": 0.000966025
+    },
+    {
+      "id": "c3",
+      "at": "2026-12-09T06:01:12.147Z",
+      "digest": "9777d6ff3b03fa805bc33c2ce1a507d53aa3cb6926d50e9b96667b2e1e0ae1e0",
+      "status": 200,
+      "input": 4,
+      "read": 6800,
+      "write": 688,
+      "cost": 0.0001584
+    }
+  ]
+}

@@ -37,6 +37,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const member = join(here, '..', '..')
 const serverBin = join(member, 'dist', 'bin.js')
 const baselinePath = join(here, 'baseline.json')
+const SURVEY_FILE = 'upstream-survey.json'
 const QUESTIONS = [
   'Answer in one short sentence and use no tools: what is 17 times 3?',
   'Answer in one short sentence and use no tools: what is 19 times 4?',
@@ -223,10 +224,12 @@ async function runCache(
   driver: ProtocolDriver,
   cell: LiveCell,
   key: string,
+  out: string,
 ): Promise<Readonly<{ measured: Measured; turns: readonly Turn[] }>> {
   const quiet = { hitRate: null, counted: 0, dropped: 0, misrouted: 0 }
   if (cell.kind === 'upstream') {
-    const { checks, costUsd } = await upstreamChecks(key, cell.turns[0] ?? '', sleep)
+    const { checks, costUsd, survey } = await upstreamChecks(key, cell.turns[0] ?? '', sleep)
+    writeFileSync(join(out, SURVEY_FILE), `${JSON.stringify(survey, null, 2)}\n`)
     const lost = { declared: 0, expired: 0, upstream: 0, unexplained: 0 }
     const cache = { read: 0, lost, unmeasured: 0, checks }
     return { measured: { ...quiet, costUsd, unanswered: 0, cache }, turns: [] }
@@ -303,7 +306,8 @@ async function main(): Promise<number> {
       cells,
       baseline,
       options.budgetUsd,
-      cell => (isCacheKind(cell.kind) ? runCache(driver, cell, key) : runCell(driver, cell)),
+      cell =>
+        isCacheKind(cell.kind) ? runCache(driver, cell, key, options.out) : runCell(driver, cell),
       current => {
         saveResults(current)
         const row = current.at(-1)

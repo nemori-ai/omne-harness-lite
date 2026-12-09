@@ -69,6 +69,8 @@ export type Lab = Readonly<{
   readings: () => Promise<Readings>
   entryKinds: () => Promise<readonly string[]>
   script: (script: object) => void
+  /** Moves the clock of the lab on: `90s`, `15m`, `3h`. */
+  skip: (duration: string) => Promise<void>
   processorMs: () => number | null
   residentBytes: () => number | null
   stateBytes: () => number
@@ -263,6 +265,12 @@ export async function startLab(
       return line['kinds'] as readonly string[]
     },
     script: script => writeFileSync(scriptFile, JSON.stringify(script)),
+    skip: async duration => {
+      const before = of('lab-time').length
+      child.stdin.write(`skip ${duration}\n`)
+      const line = await until(() => alive(of('lab-time')[before]), 'the lab to skip', STOP_MS)
+      if (line['ok'] !== true) throw new Error(`the lab did not skip: ${String(line['error'])}`)
+    },
     processorMs: () => processorMsOf(child.pid),
     residentBytes: () => residentBytesOf(child.pid),
     stateBytes: () => bytesUnder(home),

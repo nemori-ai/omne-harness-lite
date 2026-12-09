@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { CacheUsage } from './cache.ts'
 import type { ChatFrame } from './chat-frames.ts'
 import type { GatewayAnswer, GatewayScript } from './gateway.ts'
 import { interfacePath } from './wire.ts'
@@ -53,13 +54,16 @@ const judging = z.strictObject({
   rule: z.string().min(1).default('kept'),
   exit: z.number().min(0).max(1).default(0.01),
 })
-const script = z.strictObject({
-  steps: z.array(step),
-  follow: follow.optional(),
-  judgings: z.array(judging).default([]),
-  provider: z.array(when).default([]),
-  usage: z.boolean().default(false),
-})
+const script = z
+  .strictObject({
+    steps: z.array(step),
+    follow: follow.optional(),
+    judgings: z.array(judging).default([]),
+    provider: z.array(when).default([]),
+    usage: z.boolean().default(false),
+    cache: z.boolean().default(false),
+  })
+  .refine(given => given.usage || !given.cache, 'a script that simulates the cache reports usage')
 
 /** What the agent answers at each step, and what the judge says of a goal: the first entry that fits a request answers it. */
 export type ModelScript = z.infer<typeof script>
@@ -148,17 +152,24 @@ const reasoningOf = (found: Answer | undefined): object[] =>
 
 const tokens = (text: string): number => Math.ceil(Buffer.byteLength(text) / 4)
 
+const NOTHING_CACHED = { cached_tokens: 0, cache_write_tokens: 0 }
+const cachedDetails = (cached: CacheUsage) =>
+  cached.written === undefined
+    ? { cached_tokens: cached.read }
+    : { cached_tokens: cached.read, cache_write_tokens: cached.written }
+
 // What an upstream sends last: how much it read and wrote. The script counts four bytes to a token.
-function usageFrame(asked: string, said: string, found: Answer | undefined): ChatFrame {
+function usageFrame(counted: Counted, said: string, found: Answer | undefined): ChatFrame {
   const reasoning =
     found?.reasoning === undefined
       ? 0
       : tokens(generatedText(found.reasoning.seed, found.reasoning.bytes))
+  const { cached } = counted
   return {
     choices: [],
     usage: {
-      prompt_tokens: tokens(asked),
-      prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
+      prompt_tokens: cached?.prompt ?? tokens(counted.asked),
+      prompt_tokens_details: cached === undefined ? NOTHING_CACHED : cachedDetails(cached),
       completion_tokens: tokens(said) + reasoning,
       completion_tokens_details: { reasoning_tokens: reasoning },
       cost: 0,
@@ -171,10 +182,12 @@ function spokenBy(found: Answer | undefined): string | undefined {
   return found.text === undefined ? found.say : generatedText(found.text.seed, found.text.bytes)
 }
 
+type Counted = Readonly<{ asked: string; cached?: CacheUsage | undefined }>
+
 function chatAnswer(
   found: Answer | undefined,
   model: string,
-  counted: string | null,
+  counted: Counted | null,
 ): GatewayAnswer {
   const serving = { model, provider: model.startsWith('anthropic/') ? 'Anthropic' : 'OpenAI' }
   const framed = (delta: object) => ({ ...serving, choices: [{ delta }] })
@@ -295,6 +308,7 @@ function fitting(given: ModelScript, body: string): Fitting | undefined {
 export function answeredBy(
   given: ModelScript,
   request: Parameters<GatewayScript>[0],
+  cached?: CacheUsage,
 ): Readonly<{ step: number | null; answer: GatewayAnswer }> {
   const decision = decisionOf(request.rawBody)
   if (decision !== null) {
@@ -305,7 +319,7 @@ export function answeredBy(
   const model = (JSON.parse(request.body) as { model?: string }).model ?? 'm'
   return {
     step: found?.index ?? null,
-    answer: chatAnswer(found?.answer, model, given.usage ? request.body : null),
+    answer: chatAnswer(found?.answer, model, given.usage ? { asked: request.body, cached } : null),
   }
 }
 

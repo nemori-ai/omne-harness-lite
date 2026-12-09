@@ -20,6 +20,7 @@ import { endProcess } from '../process-end.ts'
 import { claimLabRoot } from '../state-instance.ts'
 import { createLabClock, readSavedTime, saveTime } from './clock.ts'
 import { answer, parseDuration, readingOf } from './control.ts'
+import { createGatewayCache, usageOf } from './model-gateway/cache.ts'
 import { startModelGateway, type ModelGateway } from './model-gateway/gateway.ts'
 import {
   answeredBy,
@@ -95,8 +96,13 @@ function scriptReader(file: string): () => ModelScript {
 }
 
 /** A gateway that answers every model request by the script in `file`; what the script leaves to the provider is passed on. */
-async function scriptedModel(file: string, counted: ReadingsSource): Promise<ModelGateway> {
+async function scriptedModel(
+  file: string,
+  counted: ReadingsSource,
+  now: () => number,
+): Promise<ModelGateway> {
   const read = scriptReader(file)
+  const cache = createGatewayCache()
   try {
     read()
   } catch (error) {
@@ -104,7 +110,10 @@ async function scriptedModel(file: string, counted: ReadingsSource): Promise<Mod
   }
   const gateway = await startModelGateway(
     request => {
-      const { step, answer } = answeredBy(read(), request)
+      const script = read()
+      const taken = script.cache ? cache.take(request, now()) : null
+      const cached = taken === null ? undefined : usageOf(taken)
+      const { step, answer } = answeredBy(script, request, cached)
       recordWriter(stepLine(request, counted, step))
       return answer
     },
@@ -118,9 +127,13 @@ type LabModel = Readonly<{ route(inputs: ServeInputs): ServeInputs; close(): Pro
 const PROVIDERS: LabModel = { route: inputs => inputs, close: async () => {} }
 
 /** Where the model requests of this run go: to the providers, or to the script the option names. */
-async function labModel(script: string | undefined, counted: ReadingsSource): Promise<LabModel> {
+async function labModel(
+  script: string | undefined,
+  counted: ReadingsSource,
+  now: () => number,
+): Promise<LabModel> {
   if (script === undefined) return PROVIDERS
-  const gateway = await scriptedModel(script, counted)
+  const gateway = await scriptedModel(script, counted, now)
   return {
     route(inputs) {
       const layer = inputs.operator as Parameters<typeof withModelRoute>[0] | undefined
@@ -184,7 +197,7 @@ async function serve(argv: readonly string[]): Promise<number> {
     'compaction-trigger': trigger,
     ...given
   } = values
-  const model = await labModel(script, counted)
+  const model = await labModel(script, counted, () => clock.source.now())
   try {
     const inputs = withTrigger(
       model.route(await serveInputs({ ...given, 'state-root': dir })),
