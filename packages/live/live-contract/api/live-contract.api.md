@@ -12,6 +12,8 @@
 - `EMPTY_BOOK` · `book.d.ts`
 - `EndReason` · `values.d.ts`
 - `HandshakeReply` · `legs.d.ts`
+- `INTAKE_CARRY` · `intake.d.ts`
+- `INTAKE_CONTENTS_MOST` · `intake.d.ts`
 - `IntakeContent` · `intake.d.ts`
 - `IntakeDelivery` · `intake.d.ts`
 - `IntakeEntry` · `intake.d.ts`
@@ -205,9 +207,12 @@ export type IntakeContent = Readonly<{
     bytes: string;
     digest: string;
 }>;
+export declare const INTAKE_CONTENTS_MOST = 8;
+export declare const INTAKE_CARRY = 1;
 export type IntakeEntry = Readonly<{
     text: string;
-    content?: IntakeContent;
+    contents?: readonly IntakeContent[];
+    wake?: boolean;
 }>;
 export type IntakeHost = Readonly<{
     tenant: TenantId;
@@ -222,6 +227,7 @@ export type IntakeSource = Readonly<{
     name: string;
     label: string;
     enabled: boolean;
+    carry?: number;
     start(host: IntakeHost): IntakeStop | Promise<IntakeStop>;
 }>;
 export type IntakeListing = Readonly<{
@@ -266,6 +272,7 @@ export type IntakeSessionPort = Readonly<{
         leg: LegRef;
         source: string;
         sequence: number;
+        carry: number;
         entry: IntakeEntry;
     }>): Promise<IntakeDelivery>;
     stopped(input: Readonly<{

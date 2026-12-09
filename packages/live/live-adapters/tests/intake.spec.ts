@@ -89,8 +89,8 @@ async function world(caller = ERIN_CALLER) {
   const dynamis = root.get(dynamisKey) as DynamisService
   const given: Given[] = []
   const session: IntakeSessionPort = {
-    entry: async ({ source, sequence, entry, leg }) => {
-      given.push({ kind: 'entry', source, detail: { leg: leg.leg, sequence, entry } })
+    entry: async ({ source, sequence, carry, entry, leg }) => {
+      given.push({ kind: 'entry', source, detail: { leg: leg.leg, sequence, carry, entry } })
       return 'accepted'
     },
     stopped: async ({ source, reason }) => {
@@ -220,13 +220,17 @@ describe('the point live.intake-sources (C401)', () => {
     ])
   })
 
-  it('Q6: an entry is its text and an optional original; each reaches the session with its source and its number', async () => {
+  it('Q6: an entry is its text, its originals and an optional wake; each reaches the session with its source, its number and the carry its source declared', async () => {
     const { put, call, given, time } = await world()
     const ticker = recorded('test.ticker', true)
     await put(ticker.source)
     const leg = await call()
     await leg.connect()
-    ticker.emit({ text: 'tick 1', content: { ...CONTENT, extra: 'dropped' } as typeof CONTENT })
+    ticker.emit({
+      text: 'tick 1',
+      contents: [{ ...CONTENT, extra: 'dropped' } as typeof CONTENT],
+      wake: true,
+    })
     time.advance(2000)
     ticker.emit({ text: 'tick 2' })
     await flush()
@@ -234,12 +238,17 @@ describe('the point live.intake-sources (C401)', () => {
       {
         kind: 'entry',
         source: 'test.ticker',
-        detail: { leg: leg.leg.leg, sequence: 1, entry: { text: 'tick 1', content: CONTENT } },
+        detail: {
+          leg: leg.leg.leg,
+          sequence: 1,
+          carry: 1,
+          entry: { text: 'tick 1', contents: [CONTENT], wake: true },
+        },
       },
       {
         kind: 'entry',
         source: 'test.ticker',
-        detail: { leg: leg.leg.leg, sequence: 2, entry: { text: 'tick 2' } },
+        detail: { leg: leg.leg.leg, sequence: 2, carry: 1, entry: { text: 'tick 2' } },
       },
     ])
   })
@@ -326,7 +335,7 @@ describe('the point live.intake-sources (C401)', () => {
       {
         kind: 'stopped',
         source: 'test.wrong',
-        detail: 'it gave no entry: the text of the entry is no text',
+        detail: 'it gave no entry: the entry has neither text nor contents',
       },
     ])
     expect(wrong.stops()).toBe(1)

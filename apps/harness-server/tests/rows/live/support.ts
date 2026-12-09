@@ -143,7 +143,7 @@ export function ticker(content: IntakeContent, everyMs = 2500) {
       counts.started += 1
       const timer = setInterval(() => {
         counts.emitted += 1
-        host.emit({ text: `tick ${String(counts.emitted)}`, content })
+        host.emit({ text: `tick ${String(counts.emitted)}`, contents: [content] })
       }, everyMs)
       return () => {
         counts.stopped += 1
