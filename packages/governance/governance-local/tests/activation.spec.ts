@@ -1,7 +1,6 @@
 import { afterEach, expect, it } from 'vitest'
 import { z } from 'zod'
 import { combinationManifest } from '@omne-harness/sql-contract'
-import { GovernanceContributionRefSchema } from '@omne-harness/governance-contract'
 import { standingCustodySchema } from '../src/standing-schema.ts'
 import { recordSchema, type AcceptOperation } from '../src/operation-schema.ts'
 import { METADATA_PLANNER, MUTATION_PLANNER, ADOPTION_PLANNER } from '../src/activation-schema.ts'
@@ -11,6 +10,7 @@ import { command, binding, scope } from './operation-world.ts'
 import { adoption, target } from './adoption-world.ts'
 import { declaration } from './definition-fixture.ts'
 import { activationCatalog, openActivation, plannerMembers } from './activation-world.ts'
+import { registeredLease } from './lease.ts'
 
 const worlds: Awaited<ReturnType<typeof openActivation>>[] = []
 afterEach(async () => {
@@ -67,9 +67,7 @@ it('executes contribution and withdrawal through the production writer and recog
     state: 'committed',
     result: { kind: 'registered', declarationRevision: 1 },
   })
-  const contribution = z
-    .object({ contribution: GovernanceContributionRefSchema })
-    .parse(committed.result).contribution
+  const contribution = registeredLease(committed.result)
   const withdraw: AcceptOperation = {
     ...input,
     request: { owner: 'withdraw', command: { operationId: 'release', contribution } },
@@ -191,12 +189,10 @@ it('rejects a current producer body that schema normalization would silently cha
     input = command('register-target'),
     value = declaration()
   if (input.request.owner !== 'contribute') throw new Error('fixture request')
-  input.request.command.declaration = value
+  input.request.command.declarations = [value]
   const registration = await prepare(w, input)
   const record = found.parse(await w.apply('mutation', registration.request)).record
-  const contribution = z
-    .object({ contribution: GovernanceContributionRefSchema })
-    .parse(record.result).contribution
+  const contribution = registeredLease(record.result)
   const candidate = {
     contribution,
     declaration: value,

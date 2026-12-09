@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   GovernanceContributionCommandSchema,
+  GovernanceDefinitionBundleSchema,
   GovernanceWithdrawalCommandSchema,
   GovernanceAdoptionCommandSchema,
   GovernanceOperationRefSchema,
@@ -9,12 +10,34 @@ import {
   GovernanceScopeSchema,
 } from '@omne-harness/governance-contract'
 
+const withdrawal = z.strictObject({
+  owner: z.literal('withdraw'),
+  command: GovernanceWithdrawalCommandSchema,
+})
+const adoption = z.strictObject({
+  owner: z.literal('adopt'),
+  command: GovernanceAdoptionCommandSchema,
+})
 export const requestSchema = z.discriminatedUnion('owner', [
   z.strictObject({ owner: z.literal('contribute'), command: GovernanceContributionCommandSchema }),
-  z.strictObject({ owner: z.literal('withdraw'), command: GovernanceWithdrawalCommandSchema }),
-  z.strictObject({ owner: z.literal('adopt'), command: GovernanceAdoptionCommandSchema }),
+  withdrawal,
+  adoption,
 ])
 export type GovernanceRequest = z.infer<typeof requestSchema>
+/** What builds before `governance-relations-2` stored: one declaration. Read as it is, never written. */
+const singleContributionSchema = GovernanceContributionCommandSchema.omit({
+  declarations: true,
+}).extend({ declaration: GovernanceDefinitionBundleSchema })
+export const storedRequestSchema = z.discriminatedUnion('owner', [
+  z.strictObject({
+    owner: z.literal('contribute'),
+    command: z.union([GovernanceContributionCommandSchema, singleContributionSchema]),
+  }),
+  withdrawal,
+  adoption,
+])
+export type StoredRequest = z.infer<typeof storedRequestSchema>
+export type StoredContribution = Extract<StoredRequest, { owner: 'contribute' }>['command']
 export const publicBindingSchema = z.strictObject({
   ref: GovernanceOperationRefSchema,
   requestDigest: GovernanceDigestSchema,
@@ -50,7 +73,7 @@ export const businessRequestSchema = z.strictObject({
 })
 export type BusinessRequest = z.infer<typeof businessRequestSchema>
 export const recordSchema = z.strictObject({
-  request: requestSchema,
+  request: storedRequestSchema,
   requestDigest: GovernanceDigestSchema,
   epoch: GovernanceIdSchema,
   sqlIdentity: z.strictObject({
@@ -74,7 +97,7 @@ export const acceptanceReceiptSchema = z.strictObject({
   ]),
 })
 export type OperationRecord = z.infer<typeof recordSchema>
-export function requestRef<T extends GovernanceRequest>(
+export function requestRef<T extends StoredRequest>(
   principalRef: string,
   request: T,
 ): {

@@ -3,14 +3,28 @@ import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { CopyButton } from './ai/copy-button.tsx'
 import { DisclosureTrigger } from './disclosure.tsx'
 
-function useCapped(node: React.RefObject<HTMLPreElement | null>, text: string): boolean {
+const ROUNDING = 0.5
+
+function textHeight(pre: HTMLElement): number {
+  const range = document.createRange()
+  range.selectNodeContents(pre)
+  return range.getBoundingClientRect().height
+}
+
+function roomOf(pre: HTMLElement): number {
+  const style = getComputedStyle(pre)
+  const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom)
+  return pre.clientHeight - (Number.isFinite(padding) ? padding : 0) + ROUNDING
+}
+
+export function useCapped(node: React.RefObject<HTMLPreElement | null>, text: string): boolean {
   const [capped, setCapped] = useState(false)
   useLayoutEffect(() => {
     const pre = node.current
     if (pre === null) return
     const measure = (): void => {
       if (pre.dataset['whole'] === 'true') return
-      setCapped(pre.scrollHeight > pre.clientHeight)
+      setCapped(pre.scrollHeight > pre.clientHeight || textHeight(pre) > roomOf(pre))
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return

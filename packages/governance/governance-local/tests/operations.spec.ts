@@ -1,7 +1,10 @@
 import { afterEach, expect, it } from 'vitest'
 import { z } from 'zod'
+import type { GovernanceDefinitionBundle } from '@omne-harness/governance-contract'
 import { recordSchema, type AcceptOperation } from '../src/operation-schema.ts'
 import { command, binding, scope, bundle, execution, openOperations } from './operation-world.ts'
+import { registeredLease } from './lease.ts'
+import { query } from './stored-rows.ts'
 const worlds: Awaited<ReturnType<typeof openOperations>>[] = []
 afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
@@ -20,15 +23,6 @@ async function run(world: Awaited<ReturnType<typeof openOperations>>, input: Acc
   await world.call({ kind: 'submit', binding: binding(input), execution })
   return found.parse(await world.call({ kind: 'apply', binding: binding(input), execution })).record
 }
-const registration = z.object({
-  kind: z.literal('registered'),
-  contribution: z.object({
-    scope: z.unknown(),
-    contributorId: z.string(),
-    generation: z.string(),
-    registrationId: z.string(),
-  }),
-})
 it('recognizes the same operation and original receipt without replacing its command or envelope', async () => {
   const w = await open(),
     input = command()
@@ -135,8 +129,8 @@ it('withdraws exact target support while preserving sibling support and original
     right = command('right')
   const a = await run(w, left),
     b = await run(w, right)
-  const l = registration.parse(a.result).contribution,
-    r = registration.parse(b.result).contribution
+  const l = registeredLease(a.result),
+    r = registeredLease(b.result)
   await w.call({
     kind: 'support',
     scope,
@@ -183,7 +177,7 @@ it('rejects a different principal or generation and a changed immutable declarat
   const w = await open(),
     input = command()
   const first = await run(w, input),
-    ref = registration.parse(first.result).contribution
+    ref = registeredLease(first.result)
   for (const [principalRef, generation] of [
     ['mallory', ref.generation],
     ['alice', 'other'],
@@ -203,7 +197,7 @@ it('rejects a different principal or generation and a changed immutable declarat
   }
   const change = command('changed')
   if (change.request.owner !== 'contribute') throw new Error('test request')
-  change.request.command.declaration.reference.digest = 'b'.repeat(64)
+  change.request.command.declarations[0]!.reference.digest = 'b'.repeat(64)
   expect(await run(w, change)).toMatchObject({
     state: 'aborted',
     result: { kind: 'conflict', reason: 'definition' },
@@ -268,6 +262,54 @@ it('limits serialized command and execution bytes before saving oversized custod
   )
 })
 
+function fullBundle(index: number, operationId = 'items-' + index) {
+  const input = command(operationId)
+  if (input.request.owner !== 'contribute') throw new Error('test request')
+  const full = {
+    ...bundle,
+    reference: { ...bundle.reference, version: String(index) },
+    settings: [
+      {
+        providerId: 'example',
+        definitionId: 'features',
+        version: String(index),
+        groups: [
+          {
+            id: 'general',
+            parentId: null,
+            title: 'General',
+            description: 'Feature switches',
+            order: 0,
+          },
+        ],
+        items: Array.from({ length: 128 }, (_, n) => ({
+          id: 'feature-' + n,
+          groupId: 'general',
+          category: 'preference' as const,
+          presentation: {
+            title: 'Feature ' + n,
+            description: 'Enable this feature',
+            impact: 'Used on next read',
+            clear: 'Inherit outer value',
+            adoption: 'next-read' as const,
+          },
+          valueSchema: { type: 'boolean' },
+          default: { kind: 'value' as const, value: false },
+          merge: 'override' as const,
+          sensitivity: 'ordinary' as const,
+        })),
+      },
+    ],
+  }
+  input.request.command.declarations = [full]
+  return input
+}
+const bundles = (count: number, from: number) =>
+  Array.from({ length: count }, (_, at) => {
+    const { request } = fullBundle(from + at)
+    if (request.owner !== 'contribute') throw new Error('test request')
+    return request.command.declarations
+  }).flat()
 it(
   'counts online items once per definition and returns capacity after the final supporting lease exits',
   {
@@ -275,47 +317,6 @@ it(
   },
   async () => {
     const w = await open()
-    function fullBundle(index: number, operationId = 'items-' + index) {
-      const input = command(operationId)
-      if (input.request.owner !== 'contribute') throw new Error('test request')
-      input.request.command.declaration = {
-        ...bundle,
-        reference: { ...bundle.reference, version: String(index) },
-        settings: [
-          {
-            providerId: 'example',
-            definitionId: 'features',
-            version: String(index),
-            groups: [
-              {
-                id: 'general',
-                parentId: null,
-                title: 'General',
-                description: 'Feature switches',
-                order: 0,
-              },
-            ],
-            items: Array.from({ length: 128 }, (_, n) => ({
-              id: 'feature-' + n,
-              groupId: 'general',
-              category: 'preference' as const,
-              presentation: {
-                title: 'Feature ' + n,
-                description: 'Enable this feature',
-                impact: 'Used on next read',
-                clear: 'Inherit outer value',
-                adoption: 'next-read' as const,
-              },
-              valueSchema: { type: 'boolean' },
-              default: { kind: 'value' as const, value: false },
-              merge: 'override' as const,
-              sensitivity: 'ordinary' as const,
-            })),
-          },
-        ],
-      }
-      return input
-    }
     let first = await run(w, fullBundle(1))
     for (let i = 2; i <= 8; i++) expect((await run(w, fullBundle(i))).state).toBe('committed')
     expect(await run(w, fullBundle(9))).toMatchObject({
@@ -323,7 +324,7 @@ it(
       result: { kind: 'limited', resource: 'active-items' },
     })
     expect((await run(w, fullBundle(8, 'sibling'))).state).toBe('committed')
-    const ref = registration.parse(first.result).contribution
+    const ref = registeredLease(first.result)
     await run(w, {
       ...command(),
       request: {
@@ -335,3 +336,55 @@ it(
     expect(first.state).toBe('committed')
   },
 )
+
+const stored = (w: Awaited<ReturnType<typeof openOperations>>) => ({
+  leases: query(w, 'SELECT count(*) n FROM gc_contribution')[0]?.n,
+  copies: query(w, 'SELECT count(*) n FROM gc_definition')[0]?.n,
+  revision: query(w, 'SELECT declaration_revision n FROM gc_scope')[0]?.n,
+})
+function contributing(operationId: string, declarations: GovernanceDefinitionBundle[]) {
+  const input = command(operationId)
+  if (input.request.owner !== 'contribute') throw new Error('test request')
+  input.request.command.declarations = declarations
+  return input
+}
+
+it('aborts the whole contribution at the one declaration that is not lawful, naming it, with no lease and no copy of the lawful ones before it', async () => {
+  const w = await open()
+  const bound = {
+    capabilityId: 'schedule',
+    enforcementKey: 'create',
+    implementationRef: 'schedule/1',
+    action: 'create',
+    interpretationRef: 'schedule-policy/1',
+  }
+  const lawful = (version: string) => ({ ...bundle, reference: { ...bundle.reference, version } })
+  const unlawful = { ...lawful('2'), enforcementBindings: [bound, bound] }
+  expect(await run(w, contributing('mixed', [lawful('1'), unlawful, lawful('3')]))).toMatchObject({
+    state: 'aborted',
+    result: { kind: 'conflict', reason: 'definition', member: 1 },
+  })
+  expect(stored(w)).toEqual({ leases: 0, copies: 0, revision: 0 })
+  expect(await run(w, contributing('lawful', [lawful('1'), lawful('3')]))).toMatchObject({
+    state: 'committed',
+    result: { kind: 'registered', declarationRevision: 1 },
+  })
+  expect(stored(w)).toEqual({ leases: 2, copies: 2, revision: 1 })
+})
+
+it('holds one contribution to the item budget of the scope as a whole: declarations that fill it are all registered, one more and none is', async () => {
+  const w = await open()
+  expect(await run(w, contributing('nine', bundles(9, 1)))).toMatchObject({
+    state: 'aborted',
+    result: { kind: 'limited', resource: 'active-items' },
+  })
+  expect(stored(w)).toEqual({ leases: 0, copies: 0, revision: 0 })
+  expect(await run(w, contributing('eight', bundles(8, 1)))).toMatchObject({ state: 'committed' })
+  expect(stored(w)).toEqual({ leases: 8, copies: 8, revision: 1 })
+  expect(await run(w, contributing('held', bundles(2, 7)))).toMatchObject({ state: 'committed' })
+  expect(await run(w, contributing('over', bundles(2, 8)))).toMatchObject({
+    state: 'aborted',
+    result: { kind: 'limited', resource: 'active-items' },
+  })
+  expect(stored(w)).toEqual({ leases: 10, copies: 8, revision: 2 })
+})

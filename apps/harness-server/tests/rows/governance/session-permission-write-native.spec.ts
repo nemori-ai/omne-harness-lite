@@ -45,6 +45,7 @@ import { createSessionAccessCheck } from '../../../src/rows/authorization/adapte
 import { SESSION_PERMISSION_OWN_LOGIN_POLICY } from '../../../src/rows/authorization/session-permission-write.ts'
 import { sessionPermissionBasisParticipant } from '../../../dist/rows/governance/session-permission-basis.js'
 import { createSessionPermissionBasisSource } from '../../../src/rows/governance/session-permission-basis-source.ts'
+import { leaseOf } from './lease.ts'
 
 type Principal = ActingForTenantPrincipal
 type Change = Extract<SessionCommand, { kind: 'change' }>
@@ -268,7 +269,7 @@ it.each([
     opened.push(made)
     const registered = await made.service.contribute(access(principal, principal.tenant), {
       ...w.command('native-register'),
-      declaration,
+      declarations: [declaration],
     })
     if (registered.kind !== 'registered') throw new Error(JSON.stringify(registered))
     const service = made.service
@@ -289,7 +290,7 @@ it.each([
         cursor: null,
       }),
     ).toMatchObject({ kind: 'denied' })
-    const contribution = registered.contribution
+    const contribution = leaseOf(registered)
     async function withdraw() {
       expect(
         await service.withdraw(access(principal, principal.tenant), {
@@ -427,7 +428,7 @@ it.each([
     if (scenario === 'withdrawn') {
       const again = await service.contribute(access(principal, principal.tenant), {
         ...w.command('native-register-again'),
-        declaration,
+        declarations: [declaration],
       })
       if (again.kind !== 'registered') throw new Error(JSON.stringify(again))
       expect(await commit(command)).toMatchObject({ ok: { recovered: false } })

@@ -57,6 +57,13 @@ export default defineConfig({
         }
       },
     },
+    {
+      // d3 says it has no side effects, so `import { select } from 'd3'` skips its entry and never loads
+      // d3-transition, which puts `transition` on selections; Mermaid's tooltips then throw on every hover.
+      name: 'omne-d3-entry-side-effects',
+      transform: (code, id) =>
+        id.split('?')[0]!.endsWith('/d3/dist/d3.mjs') ? { code, moduleSideEffects: true } : null,
+    },
     react(),
     tailwindcss(),
   ],

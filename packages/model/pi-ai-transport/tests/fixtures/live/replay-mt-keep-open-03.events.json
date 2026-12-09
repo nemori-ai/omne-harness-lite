@@ -1,0 +1,194 @@
+[
+ {
+  "t": 7444,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 3200,
+   "endMs": 4800,
+   "text": "帮我把下周的日程念一下"
+  }
+ },
+ {
+  "t": 7444,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 4600,
+   "endMs": 6200,
+   "text": "好的,我帮你看一下。"
+  }
+ },
+ {
+  "t": 7944,
+  "event": {
+   "t": "answer",
+   "name": "asks",
+   "who": "caller",
+   "probability": 1,
+   "startMs": 3200,
+   "endMs": 4800
+  }
+ },
+ {
+  "t": 8558,
+  "event": {
+   "t": "delegation",
+   "id": "item_Et6CUYuC8EfPAgElDzo0l",
+   "offsetMs": 7200
+  }
+ },
+ {
+  "t": 11118,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 7400,
+   "endMs": 10000,
+   "text": "嗯,我看一下你下周的安排。"
+  }
+ },
+ {
+  "t": 14131,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 11200,
+   "endMs": 13000,
+   "text": "稍等一下。"
+  }
+ },
+ {
+  "t": 20021,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 15400,
+   "endMs": 20400,
+   "text": "嗯,周一到周三都有会,然后周四是空着的。"
+  }
+ },
+ {
+  "t": 25742,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 24800,
+   "endMs": 26400,
+   "text": "那就这样吧 挂了"
+  }
+ },
+ {
+  "t": 25742,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 25400,
+   "endMs": 25800,
+   "text": "好。"
+  }
+ },
+ {
+  "t": 25742,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 26400,
+   "endMs": 27200,
+   "text": "行,拜拜。"
+  }
+ },
+ {
+  "t": 25742,
+  "event": {
+   "t": "answer",
+   "name": "lets_go",
+   "who": "model",
+   "probability": 1,
+   "startMs": 26400,
+   "endMs": 27200
+  }
+ },
+ {
+  "t": 26242,
+  "event": {
+   "t": "answer",
+   "name": "closes",
+   "who": "caller",
+   "probability": 0.98,
+   "startMs": 24800,
+   "endMs": 26400
+  }
+ },
+ {
+  "t": 41009,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 38200,
+   "endMs": 42000,
+   "text": "等下等下,先别挂周四帮我约个体检"
+  }
+ },
+ {
+  "t": 41009,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 39600,
+   "endMs": 40200,
+   "text": "嗯,好。"
+  }
+ },
+ {
+  "t": 41009,
+  "event": {
+   "t": "delegation",
+   "id": "item_Et6D12tBuqQKeGoeNIAMx",
+   "offsetMs": 43000
+  }
+ },
+ {
+  "t": 41751,
+  "event": {
+   "t": "answer",
+   "name": "asks",
+   "who": "caller",
+   "probability": 1,
+   "startMs": 38200,
+   "endMs": 42000
+  }
+ },
+ {
+  "t": 41751,
+  "event": {
+   "t": "answer",
+   "name": "later",
+   "who": "caller",
+   "probability": 0.99,
+   "startMs": 38200,
+   "endMs": 42000
+  }
+ },
+ {
+  "t": 41751,
+  "event": {
+   "t": "answer",
+   "name": "keep",
+   "who": "caller",
+   "probability": 1,
+   "startMs": 38200,
+   "endMs": 42000
+  }
+ },
+ {
+  "t": 43196,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 43200,
+   "endMs": 45400,
+   "text": "好,我来帮你看看怎么约。"
+  }
+ }
+]

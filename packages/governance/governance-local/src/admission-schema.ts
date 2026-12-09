@@ -16,7 +16,10 @@ const otherAction = z.enum([
 ])
 const scope = z.strictObject({ scope: GovernanceScopeSchema })
 export const admissionRequestSchema = z.discriminatedUnion('action', [
-  scope.extend({ action: z.literal('contribute'), declaration: GovernanceDefinitionBundleSchema }),
+  scope.extend({
+    action: z.literal('contribute'),
+    declarations: z.array(GovernanceDefinitionBundleSchema).min(1).max(128),
+  }),
   scope.extend({ action: otherAction }),
 ])
 export type AdmissionRequest = z.infer<typeof admissionRequestSchema>

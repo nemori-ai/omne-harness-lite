@@ -35,12 +35,14 @@ export type LiveUpstreamDouble = Readonly<{
   close(): Promise<void>
 }>
 
-/** One delta of a transcript, where on the upstream clock it was said, and the probability its decision answers. */
+/** One delta of a transcript, where on the upstream clock it was said, and the probability its decision answers: `by`
+ * names a question it answers otherwise. */
 export type SpokenDelta = Readonly<{
   text: string
   startMs: number
   endMs: number
   probability: number
+  by?: Readonly<Record<string, number>>
 }>
 const TRANSCRIPT = {
   caller: 'session.input_transcript.delta',
@@ -139,7 +141,7 @@ export async function startLiveUpstream(
       await attached(id)
       const link = linkOf(id)
       const asked = questionsOf(sessions.get(id)?.body, TRANSCRIPT[who])
-      for (const { text, startMs, endMs, probability } of deltas) {
+      for (const { text, startMs, endMs, probability, by } of deltas) {
         events += 1
         const source = `ev_${String(events)}`
         link.send({
@@ -150,7 +152,11 @@ export async function startLiveUpstream(
           delta: text,
         })
         if (asked.length === 0) continue
-        const answers = asked.map(name => ({ type: 'predicate', name, probability }))
+        const answers = asked.map(name => ({
+          type: 'predicate',
+          name,
+          probability: by?.[name] ?? probability,
+        }))
         say(link, {
           type: 'decision.event',
           delegation_id: null,

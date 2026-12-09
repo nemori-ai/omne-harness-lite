@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   clampView,
   clampZoom,
+  fitView,
+  zoomFromCentre,
   type Lens,
   type Magnet,
   moveBox,
@@ -482,5 +484,31 @@ describe('the spread of an open pile', () => {
       left: 360,
       top: 700 - 4 - 300,
     })
+  })
+})
+
+describe('fitting the whole sheet in the lens', () => {
+  const sheet = { width: 400, height: 1200, step: 8 }
+  const limits = { min: 0.1, max: 3 }
+
+  it('shows the whole sheet at its centre, never larger than it is', () => {
+    expect(fitView(sheet, { width: 800, height: 600, sizeFactor: 1 }, limits)).toEqual({
+      x: 200,
+      y: 600,
+      zoom: 0.5,
+    })
+    expect(fitView(sheet, { width: 2000, height: 2000, sizeFactor: 1 }, limits).zoom).toBe(1)
+  })
+
+  it('counts the size step, and falls back to its own size when the lens is not measured yet', () => {
+    expect(fitView(sheet, { width: 800, height: 600, sizeFactor: 1.25 }, limits).zoom).toBe(0.4)
+    expect(fitView(sheet, { width: 0, height: 0, sizeFactor: 1 }, limits).zoom).toBe(1)
+  })
+
+  it('zooms about the middle of the lens, inside the limits', () => {
+    const lens = { width: 400, height: 400, sizeFactor: 1 }
+    const view = { x: 200, y: 600, zoom: 1 }
+    expect(zoomFromCentre(view, 1.25, sheet, lens, limits)).toEqual({ x: 200, y: 600, zoom: 1.25 })
+    expect(zoomFromCentre({ ...view, zoom: 2.9 }, 1.25, sheet, lens, limits).zoom).toBe(3)
   })
 })

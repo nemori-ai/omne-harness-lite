@@ -270,3 +270,85 @@ it('keeps following when the reader opens a menu in the transcript', () => {
   observed[0]!.callback()
   expect(element.scrollTop).toBe(1400)
 })
+
+function WithWayBack() {
+  const { scroller, onScroll, away, toEnd } = useFollowBottom(null)
+  return (
+    <div data-testid="transcript" ref={scroller} onScroll={onScroll}>
+      <div data-testid="row" />
+      <button data-testid="end" data-shown={away} onClick={() => toEnd(true)} />
+    </div>
+  )
+}
+
+it('shows the way back from exactly where the end stops being followed, and heads there on asking without losing the end to what grows meanwhile', () => {
+  const { getByTestId } = render(<WithWayBack />)
+  const transcript = getByTestId('transcript')
+  const shown = () => getByTestId('end').getAttribute('data-shown')
+  const went: unknown[] = []
+  transcript.scrollTo = ((to: ScrollToOptions) => void went.push(to)) as typeof transcript.scrollTo
+  sized(transcript, 1000, 400)
+  transcript.scrollTop = 600
+  fireEvent.scroll(transcript)
+  expect(shown()).toBe('false')
+  transcript.scrollTop = 568
+  fireEvent.scroll(transcript)
+  expect(shown()).toBe('false')
+  transcript.scrollTop = 567
+  fireEvent.scroll(transcript)
+  expect(shown()).toBe('true')
+  sized(transcript, 1100, 400)
+  observed[0]?.callback()
+  expect(transcript.scrollTop).toBe(567)
+  sized(transcript, 1000, 400)
+  transcript.scrollTop = 200
+  fireEvent.scroll(transcript)
+  expect(shown()).toBe('true')
+
+  fireEvent.click(getByTestId('end'))
+  expect(transcript.scrollTop).toBe(1000 - 400 - 160)
+  expect(went).toEqual([{ top: 1000, behavior: 'smooth' }])
+  transcript.scrollTop = 400
+  fireEvent.scroll(transcript)
+  sized(transcript, 1300, 400)
+  observed[0]?.callback()
+  expect(transcript.scrollTop).toBe(400)
+  transcript.scrollTop = 900
+  fireEvent.scroll(transcript)
+  expect(shown()).toBe('false')
+  sized(transcript, 1500, 400)
+  observed[0]?.callback()
+  expect(transcript.scrollTop).toBe(1500)
+})
+
+it('gives the transcript back to the reader who takes the wheel on the way to the end', () => {
+  const { getByTestId } = render(<WithWayBack />)
+  const transcript = getByTestId('transcript')
+  transcript.scrollTo = (() => undefined) as typeof transcript.scrollTo
+  sized(transcript, 1000, 400)
+  transcript.scrollTop = 100
+  fireEvent.scroll(transcript)
+  fireEvent.click(getByTestId('end'))
+  transcript.scrollTop = 300
+  fireEvent.scroll(transcript)
+  fireEvent.wheel(transcript)
+  sized(transcript, 1400, 400)
+  observed[0]?.callback()
+  expect(transcript.scrollTop).toBe(300)
+})
+
+it('follows again from where a way to the end stopped short, once the scrolling has ended', () => {
+  const { getByTestId } = render(<WithWayBack />)
+  const transcript = getByTestId('transcript')
+  transcript.scrollTo = (() => undefined) as typeof transcript.scrollTo
+  sized(transcript, 1000, 400)
+  transcript.scrollTop = 100
+  fireEvent.scroll(transcript)
+  fireEvent.click(getByTestId('end'))
+  transcript.scrollTop = 590
+  fireEvent.scroll(transcript)
+  transcript.dispatchEvent(new Event('scrollend'))
+  sized(transcript, 1400, 400)
+  observed[0]?.callback()
+  expect(transcript.scrollTop).toBe(1400)
+})

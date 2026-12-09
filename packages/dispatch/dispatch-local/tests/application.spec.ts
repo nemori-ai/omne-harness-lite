@@ -110,6 +110,76 @@ describe('the registry is in the storage of the tenant, and reconciliation goes 
     await application.close()
   })
 
+  it('reads the registry of a tenant with nothing unfinished once, and again only after something was done there', async () => {
+    const sql = await world()
+    const ports = fakePorts()
+    let reads = 0
+    const storage = new Proxy(sql.storage, {
+      get(target, key, receiver) {
+        if (key !== 'read') return Reflect.get(target, key, receiver) as unknown
+        return (...args: Parameters<typeof target.read>) => {
+          reads += 1
+          return target.read(...args)
+        }
+      },
+    })
+    const { application, manual } = await openApplication(sql, ports, {
+      sql: { storage, bind: tenant => sql.bind(tenant), tenants: async () => [T1] },
+    })
+    const round = async () => {
+      const before = reads
+      expect(manual.fire(60_000)).toBe(1)
+      await settled()
+      return reads - before
+    }
+    expect(reads).toBe(1)
+    expect([await round(), await round(), await round()]).toEqual([0, 0, 0])
+    ports.sessions.createNext('unknown')
+    done(await application.dispatching.dispatch(ctx(), ASK))
+    expect(await round()).toBeGreaterThan(0)
+    expect(await round()).toBeGreaterThan(0)
+    await application.close()
+  })
+
+  it('reads the tenant again when a dispatch was made while the pass that found nothing was still reading', async () => {
+    const sql = await world()
+    const ports = fakePorts()
+    let held: Promise<void> | null = null
+    let reads = 0
+    const storage = new Proxy(sql.storage, {
+      get(target, key, receiver) {
+        if (key !== 'read') return Reflect.get(target, key, receiver) as unknown
+        return async (...args: Parameters<typeof target.read>) => {
+          reads += 1
+          const answer = await target.read(...args)
+          const gate = held
+          held = null
+          await gate
+          return answer
+        }
+      },
+    })
+    const { application, manual } = await openApplication(sql, ports, {
+      sql: { storage, bind: tenant => sql.bind(tenant), tenants: async () => [T1] },
+    })
+    const gate = Promise.withResolvers<void>()
+    held = gate.promise
+    expect(manual.fire(60_000)).toBe(1)
+    await settled()
+    ports.sessions.createNext('unknown')
+    const making = application.dispatching.dispatch(ctx(), ASK)
+    await settled()
+    gate.resolve()
+    const made = done(await making)
+    await settled()
+    const before = reads
+    expect(manual.fire(60_000)).toBe(1)
+    await settled()
+    expect(reads).toBeGreaterThan(before)
+    expect((await stored(sql, made.id)).state).toBe('started')
+    await application.close()
+  })
+
   it('answers a change with one pass for its tenant, however many wake-ups came', async () => {
     const sql = await world()
     const ports = fakePorts()

@@ -200,6 +200,64 @@ export const ACTION_GLYPHS = {
     motion: 'tilt',
     origin: [4.4, 6.4],
   },
+  fullscreen: {
+    still: [
+      brush([
+        [13.4, 4.6],
+        [19.4, 4.7],
+        [19.4, 10.6],
+      ]),
+      brush([
+        [4.6, 13.4],
+        [4.7, 19.4],
+        [10.6, 19.4],
+      ]),
+    ],
+    moving: [],
+    motion: 'none',
+  },
+  fit: {
+    still: [
+      brush([
+        [19.4, 10.4],
+        [13.6, 10.4],
+        [13.6, 4.6],
+      ]),
+      brush([
+        [4.6, 13.6],
+        [10.4, 13.6],
+        [10.4, 19.4],
+      ]),
+    ],
+    moving: [],
+    motion: 'none',
+  },
+  enlarge: {
+    still: [
+      brush(arc([12, 12], 8.1, 75, 375, 0.2)),
+      brush([
+        [12, 8.4],
+        [12.1, 15.6],
+      ]),
+      brush([
+        [8.4, 12.1],
+        [15.6, 11.9],
+      ]),
+    ],
+    moving: [],
+    motion: 'none',
+  },
+  reduce: {
+    still: [
+      brush(arc([12, 12], 8.1, 75, 375, 0.2)),
+      brush([
+        [8.4, 12.1],
+        [15.6, 11.9],
+      ]),
+    ],
+    moving: [],
+    motion: 'none',
+  },
   download: {
     still: [
       brush([

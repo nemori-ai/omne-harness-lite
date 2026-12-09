@@ -58,8 +58,8 @@
   /* The stage: the call has the whole page under the heading, not the reading column. The agent stands in the
    middle with what is said now under it in the reading hand, the call's few controls at its feet; the things of
    this call wait in a rail beside it. */
-  .omne-session-main:has(> .omne-call-stage) {
-    max-width: none;
+  .omne-session-main > .omne-call-stage {
+    width: 100%;
   }
   .omne-call-stage {
     display: flex;

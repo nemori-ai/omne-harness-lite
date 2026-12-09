@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from 'vitest'
 import { openRegistrarWorld } from './registrar-world.ts'
+import { leaseOf } from './lease.ts'
 const worlds: Awaited<ReturnType<typeof openRegistrarWorld>>[] = []
 afterEach(async () => {
   for (const w of worlds.splice(0)) await w.close()
@@ -17,7 +18,7 @@ it('discloses the original registration after withdrawal without rewriting its s
   expect(
     await registrar.withdraw(w.context, {
       operationId: 'withdraw',
-      contribution: registered.contribution,
+      contribution: leaseOf(registered),
     }),
   ).toMatchObject({ kind: 'released' })
   expect(
@@ -32,7 +33,7 @@ it('discloses the original registration after withdrawal without rewriting its s
   })
   expect(await registrar.contribute(w.context, w.command('register'))).toEqual({
     ...registered,
-    state: 'released',
+    contributions: [{ contribution: leaseOf(registered), state: 'released' }],
   })
   await w.reopen()
   w.setSourceAvailable(false)

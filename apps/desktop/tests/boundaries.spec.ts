@@ -80,13 +80,15 @@ function entryTree(html: string): { files: string[]; bare: string[] } {
   return { files: [...seen].map(file => relative(page, file)).sort(), bare: [...bare].sort() }
 }
 
-const OUTSIDE_PAGE = ['forwarding', 'standalone', 'main', 'utility', 'port-fetch']
+const OUTSIDE_PAGE = ['forwarding', 'standalone', 'main', 'utility']
+const TRANSPORT = '@electron-webhost/port-fetch'
 
 describe('边界', () => {
   it('页面与共享类型不导入页面之外的那一半，也不导入 Node 内置与 electron', () => {
     const bad = (specifier: string) =>
       NODE.has(specifier) ||
       specifier === 'electron' ||
+      specifier === TRANSPORT ||
       new RegExp(`(^|/)(${OUTSIDE_PAGE.join('|')})(/|$)`).test(specifier)
     expect([...offending('page', bad), ...offending('shared', bad)]).toEqual([])
   })
@@ -100,13 +102,9 @@ describe('边界', () => {
     const bad = (specifier: string) =>
       specifier === 'electron' ||
       /^(node:)?https?$/.test(specifier) ||
-      /(^|\/)(standalone|main|utility|port-fetch)(\/|$)/.test(specifier)
+      specifier === TRANSPORT ||
+      /(^|\/)(standalone|main|utility)(\/|$)/.test(specifier)
     expect(offending('forwarding', bad)).toEqual([])
-  })
-
-  it('进程间传输不导入 electron 与本应用别的部分', () => {
-    const bad = (specifier: string) => specifier === 'electron' || specifier.startsWith('../')
-    expect(offending('port-fetch', bad)).toEqual([])
   })
 
   it('主进程不做业务：不导入协议契约、转发层与 SDK', () => {
