@@ -1,16 +1,17 @@
-import type {
-  Access,
-  Action,
-  ActionId,
-  ActionToolCall,
-  AgentExecutionId,
-  DurableEvidence,
-  Failure,
-  LoopData,
-  LoopRecordView,
-  PendingCall,
-  Preparation,
-  ReceivedEntry,
+import {
+  toolActionOf,
+  type Access,
+  type Action,
+  type ActionId,
+  type ActionToolCall,
+  type AgentExecutionId,
+  type DurableEvidence,
+  type Failure,
+  type LoopData,
+  type LoopRecordView,
+  type PendingCall,
+  type Preparation,
+  type ReceivedEntry,
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -27,7 +28,7 @@ import {
 import { consumeModelResult, type ModelResult } from '../model-result.ts'
 import { actionOf } from '../tool-calls.ts'
 import { readModelDeliveryMaterial } from '../receiving-material.ts'
-import type { LoopToolCall } from './requests.ts'
+import { minted, type LoopToolCall } from './requests.ts'
 
 // A model call of a loop execution, named by its call number: the number stands for the step of the current loop.
 
@@ -52,6 +53,40 @@ export function modelPending(
 /** Which attempt a model call is at: one more for each time the Model authoritatively took no call of it. */
 export const attemptOf = (view: Pick<LoopRecordView, 'voided'>, call: number): number =>
   view.voided.filter(item => item.call === call && item.cause === 'not-accepted').length
+
+type Proposal = Readonly<{ model: number; action: ActionId }>
+type Reply = Readonly<{ actions?: readonly Readonly<{ id: string }>[] }> | null
+
+/** What the latest fed reply of a model proposes under an id: null when that reply has no action of that id. */
+function proposalOf(
+  view: Pick<LoopRecordView, 'calls'>,
+  reply: (call: number) => unknown,
+  id: string,
+): Proposal | null {
+  const fed = [...view.calls]
+    .reverse()
+    .find(item => item.kind === 'issued' && item.target.kind === 'model' && item.fed)
+  if (fed === undefined) return null
+  const ordinal = (reply(fed.call) as Reply)?.actions?.findIndex(action => action.id === id) ?? -1
+  return ordinal < 0
+    ? null
+    : { model: fed.call, action: minted(toolActionOf(stepOf(fed.call), ordinal), id) }
+}
+
+export function actsOf(
+  view: Pick<LoopRecordView, 'calls' | 'acts' | 'voided'>,
+  ids: readonly string[],
+  reply: (call: number) => unknown,
+): Readonly<{ model: number; attempt: number; actions: readonly ActionId[] }> | string {
+  const proposals = ids.map(id => proposalOf(view, reply, id))
+  const model = proposals[0]?.model
+  if (proposals.some(item => item === null || item.model !== model) || model === undefined)
+    return 'is not the actions of one reply'
+  const actions = proposals.flatMap(item => (item === null ? [] : [item.action]))
+  if (new Set(actions).size !== actions.length) return 'names an action twice'
+  if (view.acts.some(act => actions.includes(act.action))) return 'acts an action again'
+  return { model, attempt: attemptOf(view, model), actions }
+}
 
 type Seat = Pick<ModelPending, 'consumption' | 'position' | 'reference'>
 

@@ -29,7 +29,7 @@ it('mounts live/v1 with every operation and its observation; going away, it ends
   const intake = new IntakeRunner({
     read: () => ({ kind: 'read', items: new Map(), conflicts: [] }),
     session: { entry: async () => 'accepted', stopped: async () => 'accepted' },
-    member: async () => undefined,
+    caller: async () => undefined,
   })
   const registry0 = new LegRegistry({
     sessionInput: async () => ({ kind: 'accepted' }),

@@ -1,7 +1,12 @@
 import { Context, type Fiber } from '@deepseek-ai/cordis'
 import { CATALOG, deployment, list } from '@omne-harness/dynamis'
 import { DynamisService, dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
-import { IntakeRunner, LegRegistry, type IntakeClock } from '@omne-harness/live'
+import {
+  IntakeRunner,
+  LegRegistry,
+  type IntakeClock,
+  type IntakeRunnerOptions,
+} from '@omne-harness/live'
 import type {
   IntakeEntry,
   IntakeHost,
@@ -70,7 +75,14 @@ function recorded(name: string, enabled: boolean, start?: IntakeSource['start'])
   }
 }
 
-async function world() {
+/** The principal of Erin in the tenant of the call, as the caller port gives it. */
+const ERIN = { acting: 'acc_erin', tenant: 'tenant-1' }
+const ERIN_CALLER: IntakeRunnerOptions['caller'] = async () => ({
+  account: 'acc_erin',
+  principal: ERIN,
+})
+
+async function world(caller = ERIN_CALLER) {
   const root = new Context()
   await root.plugin(DynamisService)
   await root.plugin({ name: 'point', inject: [dynamisKey], apply: declareIntakeSources })
@@ -90,7 +102,7 @@ async function world() {
   const runner = new IntakeRunner({
     read: intakeSourcesOn(dynamis, () => deployment),
     session,
-    member: async () => 'acc_erin',
+    caller,
     clock: time,
   })
   const legs = new LegRegistry({ sessionInput: ACCEPTED, timers: manualTimers(), watch: runner })
@@ -188,7 +200,7 @@ describe('the point live.intake-sources (C401)', () => {
     ])
   })
 
-  it('Q5: gives a source it starts the tenant and session of the call, the member who pressed call and emit, when the call connects', async () => {
+  it('Q5: gives a source it starts the tenant and session of the call, the member who pressed call with their principal in the tenant, and emit, when the call connects', async () => {
     const { put, call } = await world()
     const ticker = recorded('test.ticker', true)
     await put(ticker.source)
@@ -201,6 +213,7 @@ describe('the point live.intake-sources (C401)', () => {
         tenant: textOf(T1),
         session: 'ses_1',
         member: 'acc_erin',
+        principal: ERIN,
         emit: expect.any(Function),
         fail: expect.any(Function),
       },
@@ -323,6 +336,37 @@ describe('the point live.intake-sources (C401)', () => {
     expect(
       listed.kind === 'sources' ? listed.sources.map(each => 'on' in each && each.on) : listed,
     ).toEqual([true, false, false, false])
+  })
+
+  it('Q8: while who pressed call cannot be told, no source starts and the session is told why for each; the call goes on', async () => {
+    const { put, call, given } = await world(async () => undefined)
+    const ticker = recorded('test.ticker', true)
+    const screen = recorded('notes.screen', true)
+    await put(ticker.source, screen.source)
+    const leg = await call()
+    await leg.connect()
+    expect([
+      ticker.hosts,
+      screen.hosts,
+      notes(given).toSorted((a, b) => (a.source < b.source ? -1 : 1)),
+      await leg.view(),
+    ]).toEqual([
+      [],
+      [],
+      [
+        {
+          kind: 'stopped',
+          source: 'notes.screen',
+          detail: 'the member who pressed call cannot be told now',
+        },
+        {
+          kind: 'stopped',
+          source: 'test.ticker',
+          detail: 'the member who pressed call cannot be told now',
+        },
+      ],
+      { kind: 'leg', view: { leg: leg.leg, state: 'connected' } },
+    ])
   })
 
   it('Q8: a source that says it cannot go on is stopped in this call and the session is told why; it gives nothing after, the others go on', async () => {

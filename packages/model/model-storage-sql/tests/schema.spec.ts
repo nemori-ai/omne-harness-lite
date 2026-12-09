@@ -7,10 +7,12 @@ import {
   type SqlValue,
 } from '@omne-harness/sql-contract/worker'
 import {
+  BINDING_RELEASE_MIGRATION,
   FACT_EFFORT_MIGRATION,
   FACT_MIGRATION,
   MIGRATION,
   TABLES,
+  bindingReleaseMigration,
   dispatchFactEffortMigration,
   dispatchFactsMigration,
   modelMigration,
@@ -187,5 +189,48 @@ describe('migration 003-dispatch-fact-effort', () => {
       kind: 'failed',
       diagnostic: 'missing column: md_dispatch_fact.effort',
     })
+  })
+})
+
+describe('migration 005-bindings-of-calls-at-rest', () => {
+  function seeded(): DatabaseSync {
+    const db = migrated()
+    const json = packText('{}')
+    const call = db.prepare(
+      `INSERT INTO md_call (tenant, call, row_version, admission, owner, initiator, request_digest, state, cursor, paging, reads, pending)
+       VALUES ('t', ?, 1, 'mop_admit', ?, ?, 'd', ?, 'c', ?, ?, ?)`,
+    )
+    call.run('mcall_rest', json, json, json, json, json, 0)
+    call.run('mcall_busy', json, json, json, json, json, 1)
+    const binding = db.prepare(
+      `INSERT INTO md_operation (tenant, operation, call, method, fingerprint, revision, receipt)
+       VALUES ('t', ?, ?, 'preserve', 'f', '1', ?)`,
+    )
+    for (const [operation, of] of [
+      ['mop_rest-1', 'mcall_rest'],
+      ['mop_rest-2', 'mcall_rest'],
+      ['mop_busy-1', 'mcall_busy'],
+      ['mop_unlanded', 'mcall_unlanded'],
+    ] as const)
+      binding.run(operation, of, json)
+    return db
+  }
+
+  it('is owned by the model participant and removes the bindings of the calls with no work left, and of no other', () => {
+    expect(BINDING_RELEASE_MIGRATION).toEqual({
+      owner: 'model',
+      id: '005-bindings-of-calls-at-rest',
+    })
+    const db = seeded()
+    expect(bindingReleaseMigration.verify(portOf(db))).toEqual({
+      kind: 'failed',
+      diagnostic: 'calls with no work left still hold bindings',
+    })
+    bindingReleaseMigration.up(portOf(db))
+    expect(db.prepare('SELECT operation FROM md_operation ORDER BY operation').all()).toEqual([
+      { operation: 'mop_busy-1' },
+      { operation: 'mop_unlanded' },
+    ])
+    expect(bindingReleaseMigration.verify(portOf(db))).toEqual({ kind: 'verified' })
   })
 })

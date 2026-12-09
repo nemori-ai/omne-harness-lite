@@ -7,7 +7,7 @@ import {
   record,
   type LegBook,
 } from '../book.ts'
-import { decide, openLeg, type LegDecision, type LegOperation } from '../decide.ts'
+import { decide, openLeg, type LegDecision, type LegEffect, type LegOperation } from '../decide.ts'
 import type {
   CallInput,
   HandshakeReply,
@@ -46,31 +46,29 @@ export function createMemoryLegs(sessionInput: SessionInputPort): MemoryLegs {
   >()
   const find = (ref: LegRef, tenant: TenantId) => (lost ? undefined : findLeg(book, ref, tenant))
 
+  const listenersOf = (leg: LegRef) => listeners.get(leg.leg) ?? []
+  const tell = (effect: LegEffect): void => {
+    if (effect.effect === 'announce')
+      for (const each of listenersOf(effect.view.leg))
+        each.tell({ kind: 'changed', view: effect.view })
+    if (effect.effect === 'push-answer')
+      for (const each of listenersOf(effect.leg))
+        if (each.login === effect.login)
+          each.tell({ kind: 'answer', leg: effect.leg, answer: effect.answer })
+  }
+  const deliver = async ({ leg, login }: Extract<LegEffect, { effect: 'deliver-input' }>) => {
+    const reply = await sessionInput({ tenant: leg.tenant, session: leg.session, login, leg })
+    const now = book.legs.get(leg.leg)
+    if (reply.kind === 'refused' && now !== undefined && !lost)
+      await apply(decide(now, { op: 'session-refused', reason: reply.reason }))
+  }
   const apply = async (decision: LegDecision): Promise<void> => {
     if (decision.kind !== 'execute') return
     book = record(book, decision.legs)
     const deliveries: Promise<void>[] = []
-    for (const effect of decision.effects) {
-      if (effect.effect === 'announce')
-        for (const each of listeners.get(effect.view.leg.leg) ?? [])
-          each.tell({ kind: 'changed', view: effect.view })
-      if (effect.effect === 'push-answer')
-        for (const each of listeners.get(effect.leg.leg) ?? [])
-          if (each.login === effect.login)
-            each.tell({ kind: 'answer', leg: effect.leg, answer: effect.answer })
-      if (effect.effect === 'deliver-input') {
-        const { leg, login } = effect
-        deliveries.push(
-          sessionInput({ tenant: leg.tenant, session: leg.session, login, leg }).then(
-            async reply => {
-              const now = book.legs.get(leg.leg)
-              if (reply.kind === 'refused' && now !== undefined && !lost)
-                await apply(decide(now, { op: 'session-refused', reason: reply.reason }))
-            },
-          ),
-        )
-      }
-    }
+    for (const effect of decision.effects)
+      if (effect.effect === 'deliver-input') deliveries.push(deliver(effect))
+      else tell(effect)
     await Promise.all(deliveries)
   }
 

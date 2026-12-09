@@ -1,7 +1,7 @@
 import { admittedGuards, derivedTerms } from './intake.ts'
 import { resultOf, type Recall } from './results.ts'
 import { commandScope } from './frontier.ts'
-import { boundCall, compactionContextForView } from '@omne-harness/session-contract'
+import { boundCall, compactionContextForView, judgeRunStart } from '@omne-harness/session-contract'
 import type { ToolRelease } from './result-release.ts'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
@@ -183,7 +183,7 @@ function pendingReasonsOf(snapshot: WorkSnapshot): readonly PendingReason[] {
   if (snapshot.unresolved.length > 0) reasons.push('unresolved')
   if (snapshot.controls.some(control => control.state === 'propagating')) reasons.push('controls')
   if (snapshot.tasks.length > 0) reasons.push('tasks')
-  if (snapshot.pending.length > 0) reasons.push('inputs')
+  if (judgeRunStart(snapshot, 'interactive').kind === 'eligible') reasons.push('inputs')
   if (snapshot.run.kind === 'active') reasons.push('run')
   else if (
     snapshot.lifecycle !== 'archived' &&

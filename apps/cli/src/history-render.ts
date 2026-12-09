@@ -92,22 +92,29 @@ function renderMessage(payload: Readonly<Record<string, unknown>>, reads: BlockR
   return blocks.map(block => renderBlock(block, id, reads)).join('\n')
 }
 
+function runEnded(fields: Fields): string {
+  const terminal = record(fields['terminal'])
+  const ended = `Run ${word(terminal?.['run'])} ended: ${word(terminal?.['outcome'])}`
+  const cause = word(record(fields['cause'])?.['record'])
+  return cause === '' || word(terminal?.['outcome']) === 'completed'
+    ? ended
+    : `${ended}\ncause: ${clip(cause)}`
+}
+
+const ENTRIES: Readonly<Record<string, (fields: Fields) => string>> = {
+  'run.started': fields => `Run ${word(fields['run'])} started (entry ${word(fields['entry'])})`,
+  'run.terminal': runEnded,
+  'intake.routed': fields =>
+    `Input ${word(fields['input'])} from ${word(record(fields['source'])?.['name'])}`,
+}
+
 function renderBody(kind: string, payload: unknown, reads: BlockReads): string {
   const fields = record(payload)
   if (fields !== undefined && kind.startsWith('message.')) return renderMessage(fields, reads)
-  if (fields !== undefined && kind === 'run.started')
-    return `Run ${word(fields['run'])} started (entry ${word(fields['entry'])})`
-  if (fields !== undefined && kind === 'run.terminal') {
-    const terminal = record(fields['terminal'])
-    const ended = `Run ${word(terminal?.['run'])} ended: ${word(terminal?.['outcome'])}`
-    const cause = word(record(fields['cause'])?.['record'])
-    return cause === '' || word(terminal?.['outcome']) === 'completed'
-      ? ended
-      : `${ended}\ncause: ${clip(cause)}`
-  }
-  if (fields !== undefined && kind === 'intake.routed')
-    return `Input ${word(fields['input'])} from ${word(record(fields['source'])?.['name'])}`
-  return clip(JSON.stringify(payload) ?? '')
+  const render = Object.hasOwn(ENTRIES, kind) ? ENTRIES[kind] : undefined
+  return fields === undefined || render === undefined
+    ? clip(JSON.stringify(payload) ?? '')
+    : render(fields)
 }
 
 export function renderEntry(entry: RawEntry, reads: BlockReads = NO_READS): string {
