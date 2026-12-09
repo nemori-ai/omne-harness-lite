@@ -1,3 +1,4 @@
+import { textsOf } from '../support/texts.ts'
 import type { Lost } from './cache-cells.ts'
 import { fitsBudget } from './measure.ts'
 
@@ -58,11 +59,21 @@ export type JourneyRequest = Readonly<{
   costUsd: number | null
 }>
 
+/** One call a session answered by refusing it: the command is closed to the session where it called it. */
+export type Refused = Readonly<{
+  session: string
+  chain: JourneyRequest['chain']
+  tool: string
+  command: string | null
+}>
+
 export type Walker = Readonly<{
   /** One turn of the person, waited to the end of the Run it starts. */
   say(text: string): Promise<void>
   /** Every model request so far: of the session, and of the sessions it dispatched. */
   requests(): Promise<readonly JourneyRequest[]>
+  /** Every call so far that was refused, of the same sessions. */
+  refused(): Promise<readonly Refused[]>
 }>
 
 export type Reach = 'compaction' | 'fork'
@@ -74,6 +85,7 @@ export type Walked = Readonly<{
   /** What the upstream reported the requests cost; null once a request reported none. */
   spentUsd: number | null
   requests: readonly JourneyRequest[]
+  refused: readonly Refused[]
 }>
 
 const PER_TURN = 2
@@ -146,12 +158,16 @@ export async function walk(
     spent = now
     return true
   }
-  const ended = (outcome: Walked['outcome'], missing: readonly Reach[] = []): Walked => ({
+  const ended = async (
+    outcome: Walked['outcome'],
+    missing: readonly Reach[] = [],
+  ): Promise<Walked> => ({
     outcome,
     missing,
     turns,
     spentUsd: spent,
     requests,
+    refused: await walker.refused(),
   })
   for (let from = 1; from <= options.files && !reachedOf(requests).compaction; from += PER_TURN)
     if (!(await turn(readingTurn(from)))) return ended('stopped')
@@ -159,6 +175,41 @@ export async function walk(
   const reached = reachedOf(requests)
   const missing = (['compaction', 'fork'] as const).filter(each => !reached[each])
   return ended(missing.length === 0 ? 'walked' : 'not-reached', missing)
+}
+
+const REFUSAL = /^([^:\n]+): (?:this tool|the command "([^"\n]+)") is not available here: /u
+
+/** The tool and command of a tool result that refuses a call for what the session is; null for any other result. */
+export function refusedCommandOf(text: string): Pick<Refused, 'tool' | 'command'> | null {
+  const [, tool, command] = REFUSAL.exec(text) ?? []
+  return tool === undefined ? null : { tool, command: command ?? null }
+}
+
+/** The refused calls among the history entries of one session, in their order. */
+export function refusedIn(
+  entries: readonly Readonly<{ kind: string; payload: unknown }>[],
+  session: string,
+  chain: Refused['chain'],
+): readonly Refused[] {
+  return entries.flatMap(entry => {
+    if (entry.kind !== 'message.tool') return []
+    const refused = refusedCommandOf(textsOf(entry.payload).join('\n'))
+    return refused === null ? [] : [{ session, chain, ...refused }]
+  })
+}
+
+/** Each command one session was refused more than once, with how many times, in the order first refused. */
+export function repeatedOf(
+  refused: readonly Refused[],
+): readonly (Refused & Readonly<{ times: number }>)[] {
+  const times = new Map<string, Refused & { times: number }>()
+  for (const each of refused) {
+    const key = JSON.stringify([each.session, each.tool, each.command])
+    const seen = times.get(key)
+    if (seen === undefined) times.set(key, { ...each, times: 1 })
+    else seen.times += 1
+  }
+  return [...times.values()].filter(each => each.times > 1)
 }
 
 export type Reading = Readonly<{ name: string; value: number | null }>
@@ -220,6 +271,11 @@ export function readingsOf(walked: Walked): readonly Reading[] {
     { name: 'requests with no measured account', value: walked.requests.length - measured.length },
     { name: 'read by the first request of the forked session', value: fork?.read ?? null },
     { name: 'left to it by the call it continues', value: fork?.left ?? null },
+    { name: 'calls of a refused command', value: walked.refused.length },
+    {
+      name: 'commands refused more than once in one session',
+      value: repeatedOf(walked.refused).length,
+    },
     { name: 'cost reported by the upstream, USD', value: walked.spentUsd },
   ]
 }
@@ -237,7 +293,30 @@ function outcomeLine(walked: Walked, budgetUsd: number): string {
     : `stopped at the budget after ${String(walked.turns)} turns: spent ${spent}, and the dearest turn so far would pass it. No readings are given.`
 }
 
-/** The report of a journey: its outcome, and when it walked all of it, every request and the readings. */
+function refusedLines(refused: readonly Refused[]): readonly string[] {
+  const repeated = repeatedOf(refused)
+  const head = [
+    '## Refused commands',
+    '',
+    `- The agent called a command that was refused where it called it ${String(refused.length)} times.`,
+  ]
+  if (repeated.length === 0)
+    return [...head, '- No command was refused more than once in one session.', '']
+  return [
+    ...head,
+    '- Refused more than once in one session:',
+    '',
+    '| session | chain | tool | command | times refused |',
+    '| --- | --- | --- | --- | --- |',
+    ...repeated.map(
+      each =>
+        `| ${each.session} | ${each.chain} | ${each.tool} | ${each.command ?? '(the tool)'} | ${String(each.times)} |`,
+    ),
+    '',
+  ]
+}
+
+/** The report of a journey: its outcome, and when it walked all of it, every request, the refused calls and the readings. */
 export function journeyReport(
   walked: Walked,
   facts: Readonly<{ commit: string; model: string; budgetUsd: number }>,
@@ -272,6 +351,7 @@ export function journeyReport(
     `| ${Array.from({ length: 11 }, () => '---').join(' | ')} |`,
     ...rows.map(row => `| ${row} |`),
     '',
+    ...refusedLines(walked.refused),
     '## Readings',
     '',
     '| reading | value |',
