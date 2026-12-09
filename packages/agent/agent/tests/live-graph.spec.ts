@@ -163,6 +163,9 @@ describe('the official live loop: the person says goodbye (C503)', () => {
     expect(CLOSES.split('\n\n')[1]).toBe(
       `True when: with these words the caller closes this phone call: a goodbye ("bye", "talk later", "good night"), asking to hang up or end the call, leaving ("I have to go", "the teacher is here, talk later"), or a closing phrase such as 就这样, 先这样, 就到这儿, "that's all" or "let's leave it here" when the caller asks for nothing new.`,
     )
+    expect(GUARDS.asks.split('\n\n')[1]).toBe(
+      `True when: these words contain a request or a question for the assistant anywhere in them, even after a goodbye or a closing phrase, as in "OK bye. Oh, and what about the hotel?" or "that's it for this, now check the flights". Asking the assistant to hang up or end this call is not such a request.`,
+    )
   })
 
   it('asks the call to end only from the route, and goes on as before whatever the end answers', () => {
