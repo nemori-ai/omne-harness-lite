@@ -94,6 +94,72 @@ describe('the texts the request records of a tenant name by digest', () => {
     })
   })
 
+  it('ask whether this principal may read the adopted request of this session, and look the domain up for its tenant', async () => {
+    const s = await sqlScene('request-contents-asked')
+    const checks: unknown[] = []
+    const lookups: unknown[] = []
+    const contents = createRequestContents(
+      options(s, {
+        sessionAccessCheck: {
+          check: async input => {
+            checks.push(input)
+            return { kind: 'allowed', evidence: s.grant }
+          },
+        },
+        tenantDomainLookup: {
+          lookup: async input => {
+            lookups.push(input)
+            return { kind: 'ready', domain: s.domain }
+          },
+        },
+      }),
+    )
+    const asked = { access: s.access, session: s.access.session }
+    await contents.keep({ ...asked, text: TEXT })
+    await contents.read({ ...asked, digest: digestOf('never kept') })
+    const check = {
+      access: s.access,
+      operation: 'history.readAdoptedRequest',
+      target: { kind: 'session', session: s.access.session },
+    }
+    expect(checks).toEqual([check, check])
+    const tenant = s.domain.scope.tenant
+    expect(lookups).toEqual([{ tenant }, { tenant }])
+  })
+
+  it('are neither kept nor read for a tenant its codec did not mint, or where the check or the lookup throws', async () => {
+    const s = await sqlScene('request-contents-thrown')
+    const asked = { access: s.access, session: s.access.session }
+    const forged = { ...asked, access: { ...s.access, tenant: { organization: 'x' } as never } }
+    expect(await createRequestContents(options(s)).keep({ ...forged, text: TEXT })).toEqual({
+      kind: 'denied',
+    })
+    const thrown = createRequestContents(
+      options(s, {
+        sessionAccessCheck: {
+          check: async () => {
+            throw new Error('boom')
+          },
+        },
+      }),
+    )
+    expect(await thrown.read({ ...asked, digest: digestOf(TEXT) })).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the access or domain check threw: Error: boom',
+    })
+    const failing = createRequestContents(
+      options(s, {
+        tenantDomainLookup: {
+          lookup: async () => ({ kind: 'unavailable', diagnostic: 'the directory is down' }),
+        },
+      }),
+    )
+    expect(await failing.keep({ ...asked, text: TEXT })).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the directory is down',
+    })
+  })
+
   it('say so where the tenant has no transaction domain', async () => {
     const s = await sqlScene('request-contents-domain')
     const contents = createRequestContents(

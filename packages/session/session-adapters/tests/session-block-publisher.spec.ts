@@ -40,11 +40,17 @@ function fixture(distinct: boolean) {
     value: { holds },
     scopes,
   })
+  let supply: ((input: object) => Promise<unknown>) | undefined
   const publisher = createSessionBlockPublisher<typeof KEY, Fact, string>({
     block: { key: KEY, producer: { producer: 'other' }, declaration: {} as never },
     tenant: access.tenant,
     principal: access.principal,
-    runtime: { registerProducer: async () => ({ kind: 'registered', handle }) },
+    runtime: {
+      registerProducer: async (_principal, registration) => {
+        supply = registration.supply as typeof supply
+        return { kind: 'registered', handle }
+      },
+    },
     source: { read: async () => ready(true) },
     scopes: {
       lookup: async () => ({
@@ -57,7 +63,9 @@ function fixture(distinct: boolean) {
     coordinator: async () => succeed(access.principal),
     ...(distinct ? { distinct: true as const } : {}),
   })
-  return { publisher, session: access.session, published, invalidated, ready }
+  const supplied = () =>
+    supply?.({ principal: access.principal, tenant: access.tenant, scope: scope.ok })
+  return { publisher, session: access.session, published, invalidated, ready, supplied }
 }
 
 it('gives a value that was observed just now, and not again while it is the one given last', async () => {
@@ -86,6 +94,16 @@ it('counts what a read was supplied with as given: the same value observed after
   await f.publisher.refresh(f.session)
   await f.publisher.put(f.session, f.ready(true))
   expect(f.published).toEqual([{ holds: true }])
+})
+
+it('counts what a scope was supplied with on demand as given too', async () => {
+  const f = fixture(true)
+  await f.publisher.start()
+  expect(await f.supplied()).toEqual({ kind: 'value', value: { holds: true } })
+  expect(await f.publisher.put(f.session, f.ready(true))).toEqual({ kind: 'refreshed' })
+  expect(f.published).toEqual([])
+  await f.publisher.put(f.session, f.ready(false))
+  expect(f.published).toEqual([{ holds: false }])
 })
 
 it('gives every observation where the block does not ask for distinct values', async () => {
