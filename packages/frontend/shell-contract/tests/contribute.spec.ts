@@ -32,6 +32,31 @@ function failure(root: Context, put: (ctx: Context) => void): Promise<unknown> {
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5))
 
 describe('contribute', () => {
+  describe('several items at once', () => {
+    it('places them in one change, and takes them out in one change with the module', async () => {
+      const { root, shell } = await startShell()
+      let changes = 0
+      shell.subscribe('sidebar', () => (changes += 1))
+      const module = await place(root, 'a', ctx =>
+        ctx.shell.contributeAll('sidebar', [side('one', 1), side('two', 2), side('three', 3)]),
+      )
+      expect(shell.items('sidebar').map(item => item.id)).toEqual(['one', 'two', 'three'])
+      expect(changes).toBe(1)
+      await module.dispose()
+      await settle()
+      expect(shell.items('sidebar')).toEqual([])
+      expect(changes).toBe(2)
+    })
+
+    it('places nothing and changes nothing when there are no items', async () => {
+      const { root, shell } = await startShell()
+      let changes = 0
+      shell.subscribe('sidebar', () => (changes += 1))
+      await place(root, 'a', ctx => ctx.shell.contributeAll('sidebar', []))
+      expect(changes).toBe(0)
+    })
+  })
+
   describe('the gate, which holds one', () => {
     it('places into an empty slot', async () => {
       const { root, shell } = await startShell()

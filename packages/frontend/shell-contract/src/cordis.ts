@@ -233,6 +233,19 @@ export abstract class ShellService extends Service implements ShellSlots {
     ])
   }
 
+  /** Several items of one slot in one change of the tree: they show together and are taken out together. */
+  contributeAll<K extends Exclude<SlotName, 'pages'>>(
+    slot: K,
+    items: readonly ItemOf<K>[],
+  ): () => unknown {
+    if (items.length === 0) return () => undefined
+    const scope = hostedScopes.get(this.ctx.fiber) ?? []
+    const ids = items.map(item => item.id).join(', ')
+    return this.put(slot, ids, instance =>
+      items.map(item => entryOf(slot, item, instance, scope, false)),
+    )
+  }
+
   declare(contract: Contract): void {
     this.put('attached', contract.name, [declare(contract)])
   }
@@ -812,6 +825,9 @@ function lacking(shell: ShellService): ShellService {
         return (slot: SlotName, item: never) => {
           if (slot === 'pages' || slot === 'gate') target.contribute(slot, item)
         }
+      if (key === 'contributeAll')
+        return (slot: Exclude<SlotName, 'pages'>, items: readonly never[]) =>
+          slot === 'gate' ? target.contributeAll(slot, items) : () => undefined
       const value: unknown = Reflect.get(target, key)
       return typeof value === 'function' ? value.bind(target) : value
     },
