@@ -3,6 +3,7 @@ import type { PermissionDeclaration } from '../../entry/permission-declarations.
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { createPermissionBasisRead, type PermissionOrigins } from './permission-basis-read.ts'
 import { GOVERNANCE_PROJECTION_READ } from './storage-materials.ts'
+import { leftBehind, notingRefusals } from './refused-reads.ts'
 import { readProjection } from './projection-read.ts'
 import type { SessionPermissionLogin } from '../authorization/session-permission-write.ts'
 import type { ActingForTenantPrincipal, StandingDestinationResolver } from '@omne-harness/identity'
@@ -113,6 +114,8 @@ async function openReader(
   })
   if (seen.kind !== 'open') return unavailable('startup', `the governance scope is ${seen.kind}`)
   let closed = false
+  let refused = false
+  const storage = notingRefusals(options.storage, handler, () => (refused = true))
   const admission = new GovernanceAdmission({
     tenantRef: options.scope.tenantRef,
     ...options.identity,
@@ -127,20 +130,24 @@ async function openReader(
     projection: {
       read: async commands => {
         if (handler === undefined) return { kind: 'unavailable' }
-        const read = await readProjection(options.storage, options.domain, handler, commands)
+        const read = await readProjection(storage, options.domain, handler, commands)
         return read.kind === 'completed' ? read : { kind: 'unavailable' }
       },
     },
     accepting: () => !closed,
   })
+  const readCatalog: typeof catalog = async (caller, request) => {
+    const answer = await catalog(caller, request)
+    if (answer.kind === 'unavailable') refused = true
+    return answer
+  }
   const notAProvider = () =>
     Promise.resolve({ kind: 'unavailable' as const, owner: 'governance-reader' })
   const service = Object.freeze({
     contribute: notAProvider,
     withdraw: notAProvider,
     adopt: notAProvider,
-    readCatalog: (caller: Parameters<typeof catalog>[0], request: Parameters<typeof catalog>[1]) =>
-      catalog(caller, request),
+    readCatalog,
     queryOperation: notAProvider,
   })
   const permissionBasis =
@@ -149,7 +156,7 @@ async function openReader(
       : createPermissionBasisRead({
           scope: options.scope,
           declarations: options.permissionDeclarations,
-          storage: options.storage,
+          storage,
           domain: options.domain,
           epoch: seen.epoch,
           identity: options.identity,
@@ -161,12 +168,12 @@ async function openReader(
     scope: options.scope,
     domain: options.domain,
     epoch: seen.epoch,
-    storage: options.storage,
+    storage,
     ...(handler === undefined ? {} : { read: handler }),
     ...(options.login === undefined ? {} : { login: options.login }),
     ...(options.settings === undefined ? {} : { settings: options.settings }),
     readCatalog: request =>
-      catalog(access(options.catalogPrincipal, options.catalogPrincipal.tenant), request),
+      readCatalog(access(options.catalogPrincipal, options.catalogPrincipal.tenant), request),
     combinations: {
       clear: reference(governanceStorageCombinations(options.materials).sessionClear),
       unmapped: reference(governanceStorageCombinations(options.materials).sessionUnmapped),
@@ -181,6 +188,15 @@ async function openReader(
     permissionBasis,
     sessionPermissionBasis,
     readRefusal: () => null,
+    /** Whether the provider opened the scope on another epoch since: looked up only after a read of this reader was refused. */
+    async superseded(): Promise<boolean> {
+      if (!refused) return false
+      const { domain, scope } = options
+      const now = await observeGovernanceScope({ storage: options.storage, domain, scope })
+      const left = leftBehind(seen.epoch, now)
+      refused = left === undefined
+      return left === true
+    },
     async close(): Promise<GovernanceProviderClose> {
       closed = true
       return { kind: 'closed' }

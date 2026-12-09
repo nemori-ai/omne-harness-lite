@@ -175,6 +175,11 @@ export class TenantGovernanceHost {
     entry.opening ??= this.open(tenantRef, entry)
     const result = await entry.opening
     if (result?.kind !== 'created') return undefined
+    // A reader the provider left behind is opened anew at once: it is no failure of this process.
+    if ('superseded' in result && (await result.superseded())) {
+      entry.spent = { retryAt: this.now() }
+      return this.runtime(tenantRef)
+    }
     if (!this.closing) return result
     await result.close()
     return undefined

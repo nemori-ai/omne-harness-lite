@@ -204,6 +204,8 @@ async function governedTenant(unit?: TenantUnitGate) {
     warnings,
     deploymentRef: scope.deploymentId,
     files: { identity: file('system.identity'), tenant: file(domain.transactionDomain) },
+    scope,
+    caller: { principal, tenant: registered.tenant },
   }
 }
 
@@ -294,4 +296,37 @@ it('opens as a reader where another process holds the tenant unit, without askin
   expect([runtime.mode, asked(), await prepared.open()]).toEqual(['reader', 1, runtime])
   expect(await runtime.close()).toMatchObject({ kind: 'closed' })
   expect(await provider.close()).toMatchObject({ kind: 'closed' })
+}, 120000)
+
+it('a reader learns that the provider opened the tenant anew only after a read of its own was refused, and a reader opened then reads again', async () => {
+  const elsewhere: UnitHold = { kind: 'elsewhere', owner: 'w1' }
+  const { tenant, provider } = await withProviderOpen(elsewhere, { kind: 'held' }, elsewhere)
+  const page = (runtime: { service: typeof provider.service }) =>
+    runtime.service.readCatalog(tenant.caller, {
+      scope: tenant.scope,
+      mode: 'management',
+      targets: [],
+      cursor: null,
+      limit: 10,
+    })
+  const reader = await tenant.prepare().open()
+  if (reader.kind !== 'created' || reader.mode !== 'reader') throw new Error(JSON.stringify(reader))
+  expect(await page(reader)).toMatchObject({ kind: 'page' })
+  expect(await provider.close()).toMatchObject({ kind: 'closed' })
+  const anew = await tenant.prepare().open()
+  if (anew.kind !== 'created') throw new Error(JSON.stringify(anew))
+  expect([anew.mode, anew.epoch === reader.epoch]).toEqual(['provider', false])
+  // The reader asks the storage nothing more until one of its own reads is refused.
+  expect(await reader.superseded()).toBe(false)
+  expect(await page(reader)).toMatchObject({ kind: 'unavailable' })
+  expect(await reader.superseded()).toBe(true)
+  expect(await reader.close()).toMatchObject({ kind: 'closed' })
+  const follower = await tenant.prepare().open()
+  if (follower.kind !== 'created' || follower.mode !== 'reader')
+    throw new Error(JSON.stringify(follower))
+  expect([follower.mode, follower.epoch]).toEqual(['reader', anew.epoch])
+  expect(await page(follower)).toMatchObject({ kind: 'page' })
+  expect(await follower.superseded()).toBe(false)
+  expect(await follower.close()).toMatchObject({ kind: 'closed' })
+  expect(await anew.close()).toMatchObject({ kind: 'closed' })
 }, 120000)

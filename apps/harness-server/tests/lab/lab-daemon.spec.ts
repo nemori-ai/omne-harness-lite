@@ -858,6 +858,95 @@ describe('the lab assembly under the daemon profile', () => {
   )
 })
 
+describe('one tenant on two workers, with every session started at once', () => {
+  it(
+    'ends the first round of each of sixteen sessions, also when the worker that provides the tenant governance had to open it twice',
+    { tags: ['slow'], timeout: 400_000 },
+    async () => {
+      const LISTS = {
+        steps: [
+          {
+            when: { has: ['列一下目录'], lacks: ['call_burst_list'] },
+            call: [
+              {
+                id: 'call_burst_list',
+                tool: 'Files',
+                arguments: { command: 'list', params: { path: '.' } },
+              },
+            ],
+          },
+          { when: { has: ['列一下目录', 'call_burst_list'] }, say: '列好了。' },
+        ],
+      }
+      const home = join(root, 'home-burst')
+      const workspace = join(root, 'workspace-burst')
+      mkdirSync(workspace, { recursive: true })
+      writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
+      const script = join(root, 'script-burst.json')
+      writeFileSync(script, JSON.stringify(LISTS))
+      const distribution = join(root, 'burst.distribution.json')
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 2 }))
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
+      await until(
+        () => linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true),
+        'the lab daemon to accept',
+        120_000,
+      )
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, 'omne-burst'), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'burst'])).status).toBe(0)
+      const sessions: string[] = []
+      for (let made = 0; made < 16; made += 1) {
+        const created = await omne(['create-session', '--definition', 'coding'])
+        const session =
+          (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+        expect(session, created.stdout + created.stderr).not.toBe('')
+        sessions.push(session)
+      }
+      const sent = await Promise.all(
+        sessions.map(session => omne(['send-input', '--session', session, '--text', '列一下目录'])),
+      )
+      expect(sent.map(each => each.status)).toEqual(sessions.map(() => 0))
+      let ended = 0
+      await until(
+        async () => {
+          const read = sessions.map(session => omne(['read-history', '--session', session]))
+          const histories = (await Promise.all(read)).map(each => each.stdout)
+          ended = histories.filter(each => /run\.terminal: .* ended: completed/u.test(each)).length
+          return ended === sessions.length
+        },
+        'the first round of every session to end',
+        150_000,
+      ).catch((error: unknown) => {
+        throw new Error(`${String(error)}: ${String(ended)} of ${String(sessions.length)} ended`)
+      })
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
+})
+
 describe('the Worker slots of the machine, under the daemon profile', () => {
   const LISTS = {
     steps: [

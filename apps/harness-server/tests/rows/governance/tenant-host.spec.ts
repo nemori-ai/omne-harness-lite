@@ -279,3 +279,40 @@ it('opens a registered tenant as before when no registration is mounted', async 
   const { host } = hostOver([], { registration: () => undefined, prepare })
   expect(await host.settings(TENANT)).toBe(settings)
 })
+
+it('opens a reader anew, in the same call, once that reader says the provider opened the tenant on another epoch', async () => {
+  const stale = vi.fn(async () => ({ kind: 'closed' as const }))
+  let moved = false
+  const reader = {
+    kind: 'created',
+    close: stale,
+    permissionBasis: undefined,
+    superseded: async () => moved,
+  } as unknown as Opened
+  const current = created()
+  const { host, prepared } = hostOver([reader, current])
+  expect(await host.runtime(TENANT)).toBe(reader)
+  expect(await host.runtime(TENANT)).toBe(reader)
+  expect(prepared()).toBe(1)
+  moved = true
+  expect(await host.runtime(TENANT)).toBe(current)
+  expect([prepared(), stale.mock.calls.length]).toEqual([2, 1])
+  expect(await host.runtime(TENANT)).toBe(current)
+  expect(prepared()).toBe(2)
+})
+
+it('answers unavailable, and counts no failure of its own, while a superseded reader finds no open scope to follow', async () => {
+  const reports: unknown[] = []
+  const reader = {
+    kind: 'created',
+    close: async () => ({ kind: 'closed' as const }),
+    permissionBasis: undefined,
+    superseded: async () => true,
+  } as unknown as Opened
+  const { host } = hostOver([reader, failedStartup(), created()], {
+    report: failure => reports.push(failure.failures),
+  })
+  expect(await host.runtime(TENANT)).toBeUndefined()
+  expect(reports).toEqual([1])
+  expect(await host.runtime(TENANT)).toMatchObject({ kind: 'created' })
+})
