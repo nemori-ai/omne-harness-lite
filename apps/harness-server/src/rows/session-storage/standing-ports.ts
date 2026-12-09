@@ -59,6 +59,27 @@ export function unregisteredTenantIsAbsent<P>(
   }
 }
 
+/** A list is read after what this process's sessions of the tenant left for it is written: who archived,
+ *  unarchived or renamed a session here sees it in the next list. Sessions held elsewhere follow by notice. */
+export function listsAfterOwnProjections<P>(
+  port: SessionTransactionPort<P>,
+  shown: (tenant: string) => Promise<void>,
+): SessionTransactionPort<P> {
+  const inner = port.directory
+  if (inner === undefined) return port
+  const after =
+    <I extends Readonly<{ tenant: TenantId }>, R>(read: (input: I) => Promise<R>) =>
+    async (input: I): Promise<R> => {
+      const text = tenantCodec.encode(input.tenant)
+      if (text.ok) await shown(text.value).catch(() => undefined)
+      return read(input)
+    }
+  return {
+    ...port,
+    directory: { list: after(inner.list), listArchived: after(inner.listArchived) },
+  }
+}
+
 /** A tenant nobody registered has no sessions: its lists are empty, not unavailable. */
 export function emptyListWhenUnregistered<P>(
   port: SessionTransactionPort<P>,
@@ -85,4 +106,13 @@ export function emptyListWhenUnregistered<P>(
       listArchived: emptyWhenUnregistered(inner.listArchived),
     },
   }
+}
+
+/** The lists of a tenant as this process answers them: after its own projections, empty for a tenant nobody registered. */
+export function tenantLists<P>(
+  port: SessionTransactionPort<P>,
+  directory: Standing,
+  shown: (tenant: string) => Promise<void>,
+): SessionTransactionPort<P> {
+  return emptyListWhenUnregistered(listsAfterOwnProjections(port, shown), directory)
 }

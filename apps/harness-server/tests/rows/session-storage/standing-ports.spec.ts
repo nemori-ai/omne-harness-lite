@@ -6,6 +6,8 @@ import type { SessionFailure, SessionTransactionPort } from '@omne-harness/sessi
 import { describe, expect, it } from 'vitest'
 import {
   emptyListWhenUnregistered,
+  listsAfterOwnProjections,
+  tenantLists,
   unregisteredTenantIsAbsent,
 } from '../../../src/rows/session-storage/standing-ports.ts'
 import {
@@ -160,5 +162,69 @@ describe('the session lists of a tenant nobody registered', () => {
       expect(await lists(port, { tenant })).toEqual([answer, answer])
     }
     expect(asked).toEqual([])
+  })
+})
+
+describe('the session lists of a tenant whose sessions this process holds', () => {
+  const some = succeed({ items: ['s'], next: null, completeness: 'complete' as const })
+  const world = (shown: (tenant: string) => Promise<void>) => {
+    const order: string[] = []
+    const read = (name: string) => () => {
+      order.push(name)
+      return Promise.resolve(some)
+    }
+    const inner = {
+      marker: 'kept',
+      directory: { list: read('list'), listArchived: read('listArchived') },
+    } as unknown as Port
+    const port = listsAfterOwnProjections(inner, async text => {
+      order.push(`shown:${text}`)
+      await shown(text)
+      order.push('written')
+    })
+    const directory = port.directory as unknown as Record<'list' | 'listArchived', Call>
+    return { port, directory, order }
+  }
+
+  it('are read after what the sessions of that tenant left for the view is written', async () => {
+    const w = world(() => new Promise(resolve => setTimeout(resolve, 5)))
+    expect(await w.directory.list({ tenant })).toEqual(some)
+    expect(await w.directory.listArchived({ tenant })).toEqual(some)
+    const waited = [`shown:${TEXT}`, 'written']
+    expect(w.order).toEqual([...waited, 'list', ...waited, 'listArchived'])
+    expect((w.port as unknown as { marker: string }).marker).toBe('kept')
+  })
+
+  it('are read all the same when the write cannot be waited for, and at once for what is no tenant', async () => {
+    const failing = world(() => Promise.reject(new Error('the storage is away')))
+    expect(await failing.directory.list({ tenant })).toEqual(some)
+    expect(failing.order).toEqual([`shown:${TEXT}`, 'list'])
+    const none = world(() => Promise.resolve())
+    expect(await none.directory.list({ tenant: { organization: 'x' } })).toEqual(some)
+    expect(none.order).toEqual(['list'])
+  })
+
+  it('is the port itself when the port lists nothing', () => {
+    const port = { marker: 'kept' } as unknown as Port
+    expect(listsAfterOwnProjections(port, () => Promise.resolve())).toBe(port)
+  })
+})
+
+describe('the lists of a tenant as a process answers them', () => {
+  it('waits for its own projections first, and is empty for a tenant nobody registered whose list cannot be read', async () => {
+    const order: string[] = []
+    const down = fail<SessionFailure>({ kind: 'unavailable', owner: 'storage', diagnostic: 'down' })
+    const inner = {
+      directory: {
+        list: () => (order.push('list'), Promise.resolve(down)),
+        listArchived: () => (order.push('listArchived'), Promise.resolve(down)),
+      },
+    } as unknown as Port
+    const port = tenantLists(inner, standingOf('absent'), async () => void order.push('shown'))
+    const directory = port.directory as unknown as Record<'list' | 'listArchived', Call>
+    const empty = succeed({ items: [], next: null, completeness: 'complete' as const })
+    expect(await directory.list({ tenant })).toEqual(empty)
+    expect(await directory.listArchived({ tenant })).toEqual(empty)
+    expect(order).toEqual(['shown', 'list', 'shown', 'listArchived'])
   })
 })

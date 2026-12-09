@@ -98,7 +98,7 @@ import {
 import { sessionStorageRowConfigSchema, type SessionStorageRowConfig } from './config.ts'
 import { connectStorage } from '@omne-harness/sqlite-provider'
 import { keepCaughtUp } from './noticed-catch-up.ts'
-import { emptyListWhenUnregistered, unregisteredTenantIsAbsent } from './standing-ports.ts'
+import { tenantLists, unregisteredTenantIsAbsent } from './standing-ports.ts'
 import { keepTenantDirectory, keptByService } from './directory.ts'
 import {
   openTenantDirectory,
@@ -261,6 +261,7 @@ function delegatedView(
   base: SessionStorageOptions<unknown>,
   directory: TenantDirectory,
   checked: SessionCheckedAccess<unknown>,
+  shown: (tenant: string) => Promise<void>,
 ): SessionTransactionPort<unknown> {
   const creating = boundCreateTenant(checked.request)
   const view = createSessionStorage({
@@ -278,11 +279,20 @@ function delegatedView(
     references: denied('references'),
     releasedScopes: denied('releasedScopes'),
   }
-  const listed = emptyListWhenUnregistered(bound, directory)
+  const listed = tenantLists(bound, directory, shown)
   return creating === null
     ? unregisteredTenantIsAbsent(listed, directory, boundTenantText(checked.request))
     : listed
 }
+
+const viewsOf =
+  (
+    base: SessionStorageOptions<unknown>,
+    directory: TenantDirectory,
+    shown: (tenant: string) => Promise<void>,
+  ) =>
+  (checked: SessionCheckedAccess<unknown>) =>
+    delegatedView(base, directory, checked, shown)
 
 class SessionTransactionsImpl extends SessionTransactionPortService<unknown> {
   readonly commit: SessionTransactionPort<unknown>['commit']
@@ -636,7 +646,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     combination,
   })
   const reconciling: { current: DirectoryReconciler | undefined } = { current: undefined }
-  const port = emptyListWhenUnregistered(
+  const port = tenantLists(
     registeringOnCreate(
       createSessionStorage(base),
       directory,
@@ -651,13 +661,14 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
       },
     ),
     directory,
+    projector.shown,
   )
   const swept = Promise.withResolvers<void>()
   new SessionTransactionsImpl(ctx, {
     ...port,
     pending: afterFirstSweep(swept.promise, tellingUnheld(storage, port.pending)),
   })
-  new DelegatedTransactionsImpl(ctx, checked => delegatedView(base, directory, checked))
+  new DelegatedTransactionsImpl(ctx, viewsOf(base, directory, projector.shown))
   new TenantDomainsImpl(ctx, directory.access)
   new TenantDomainLookupImpl(ctx, directory.lookup)
   new SlotDomainLookupImpl(ctx, directory, owners, config.slot)
