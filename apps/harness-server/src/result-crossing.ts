@@ -3,7 +3,7 @@ import { fail, type Outcome } from '@omne-harness/operation-result'
 import type { AskAnswer } from '@omne-harness/sqlite-provider'
 import type { ToolResultReceiver } from '@omne-harness/tool-contract'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
-import { isRecord, type HolderOf } from './port-crossing.ts'
+import { isRecord, sentBy, type HolderOf } from './port-crossing.ts'
 
 export type Pushed = Readonly<{
   principal: unknown
@@ -55,6 +55,22 @@ function repliedBy(asked: AskAnswer): Fields {
 
 const cannotTell = (diagnostic: string): ResultReply => ({ kind: 'unavailable', diagnostic })
 
+function consumerOwnerOf(delivery: unknown): string | undefined {
+  const consumer = isRecord(delivery) ? delivery['consumer'] : undefined
+  const owner = isRecord(consumer) ? consumer['owner'] : undefined
+  return typeof owner === 'string' ? owner : undefined
+}
+
+function savedBy(reply: Fields): Saved | undefined {
+  const answer = reply['kind'] === 'done' ? reply['answer'] : undefined
+  return isRecord(answer) && ('ok' in answer || 'failure' in answer) ? (answer as Saved) : undefined
+}
+
+function anotherOf(reply: Fields, asked: readonly string[]): string | undefined {
+  const next = reply['kind'] === 'elsewhere' ? reply['owner'] : undefined
+  return typeof next === 'string' && next !== '' && !asked.includes(next) ? next : undefined
+}
+
 /** The two ends of results that cross, for one runtime: its topic and the name its failures carry. */
 export function resultCrossing<D extends Delivery, S extends Saved>(names: Names) {
   type Receiver = Pushes<D, S>
@@ -65,12 +81,10 @@ export function resultCrossing<D extends Delivery, S extends Saved>(names: Names
   function receiver(ports: ResultSenderPorts, registered: Receiver): Receiver {
     async function sent(asking: Fields, owner: string, follow: boolean): Promise<S> {
       const reply = await ports.ask(owner, names.topic, asking).then(repliedBy, () => ({}))
-      const { kind, answer, owner: next } = reply as Fields
-      if (kind === 'done' && isRecord(answer) && ('ok' in answer || 'failure' in answer))
-        return answer as S
-      const another =
-        typeof next === 'string' && next !== '' && next !== owner && next !== ports.self
-      return kind === 'elsewhere' && follow && another ? sent(asking, next, false) : notReached
+      const saved = savedBy(reply)
+      if (saved !== undefined) return saved as S
+      const next = follow ? anotherOf(reply, [owner, ports.self]) : undefined
+      return next === undefined ? notReached : sent(asking, next, false)
     }
     return {
       async push(input) {
@@ -96,23 +110,20 @@ export function resultCrossing<D extends Delivery, S extends Saved>(names: Names
     registeredOf: (owner: string) => Receiver | undefined,
   ): (asking: unknown) => Promise<ResultReply> {
     return async asking => {
-      const { from, tenant, session, delivery } = isRecord(asking) ? asking : {}
-      const held = typeof tenant === 'string' ? ports.tenantOf(tenant) : undefined
-      const consumer = isRecord(delivery) ? delivery['consumer'] : undefined
-      const owner = isRecord(consumer) ? consumer['owner'] : undefined
-      if (typeof from !== 'string' || typeof session !== 'string' || held === undefined)
-        throw new TypeError(names.malformed)
-      if (typeof owner !== 'string') throw new TypeError(names.malformed)
-      const holder = await ports.holderOf(tenant as string, session)
+      const sent = sentBy(asking, ports.tenantOf)
+      const delivery = isRecord(asking) ? asking['delivery'] : undefined
+      const owner = consumerOwnerOf(delivery)
+      if (sent === undefined || owner === undefined) throw new TypeError(names.malformed)
+      const holder = await ports.holderOf(sent.tenant, sent.session)
       if (holder === undefined) return cannotTell('who holds the session cannot be told')
       if (holder?.live !== true) return cannotTell('nobody holds the session')
       if (holder.owner !== ports.self) return { kind: 'elsewhere', owner: holder.owner }
       const registered = registeredOf(owner)
       if (registered === undefined) return cannotTell('no receiver is registered for the consumer')
-      const principal = await ports.principalFor(held, session)
+      const principal = await ports.principalFor(sent.held, sent.session)
       if (principal === undefined)
         return cannotTell('this process has no principal for the session')
-      const access = { principal, tenant: held }
+      const access = { principal, tenant: sent.held }
       const signal = new AbortController().signal
       return {
         kind: 'done',

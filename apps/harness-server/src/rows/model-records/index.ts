@@ -50,7 +50,7 @@ import { defineRow } from '../../row.ts'
 import { providerRoutes } from '../../assets/model-providers.ts'
 import { credentialLayerSupplier } from '../../model/credential-layer.ts'
 import { SLOT_DOMAIN_PARTICIPANTS, compositeManifestDigest } from '../session-storage/composite.ts'
-import { indexedExecution } from '../session-adapters/run-of-execution.ts'
+import { sessionOfExecution } from '../session-adapters/run-of-execution.ts'
 import { storageCatalog } from '../storage/catalog.ts'
 import { modelRecordsConfig, type ModelRecordsConfig } from './config.ts'
 import { slot } from './slot.ts'
@@ -108,8 +108,8 @@ function layCrossingGround(ctx: Context): void {
   const storage = ctx.get(storageKey) as SqlStorage
   const ground: Parameters<typeof layModelCrossingGround>[1] = {
     peers: unitPeersOf(storage),
-    sessionOfExecution: async (tenant, execution) => {
-      const read = await indexedExecution(
+    sessionOfExecution: (tenant, execution) =>
+      sessionOfExecution(
         {
           storage,
           tenantDomainLookup: ctx.get(tenantDomainLookupKey, false) ?? undefined,
@@ -117,9 +117,7 @@ function layCrossingGround(ctx: Context): void {
         },
         tenant,
         execution,
-      )
-      return read.kind === 'row' ? (read.row?.session ?? null) : undefined
-    },
+      ),
   }
   ctx.effect(() => layModelCrossingGround(ctx, ground), 'model-records.crossing')
 }

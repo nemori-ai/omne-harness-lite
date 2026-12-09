@@ -45,7 +45,7 @@ type IndexedExecution =
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 /** The row of an execution in the execution index of a tenant, the tenant given as text. */
-export async function indexedExecution(
+async function indexedExecution(
   ports: ExecutionIndexPorts,
   tenant: string,
   execution: string,
@@ -78,6 +78,16 @@ export async function indexedExecution(
     return unavailable(`the execution index is not readable (${read.reason})`)
   if (read.kind === 'malformed') return unavailable('the execution index row is malformed')
   return read
+}
+
+export async function sessionOfExecution(
+  ports: ExecutionIndexPorts,
+  tenant: string,
+  execution: string,
+): Promise<string | null | undefined> {
+  const read = await indexedExecution(ports, tenant, execution)
+  if (read.kind !== 'row') return undefined
+  return read.row === null ? null : read.row.session
 }
 
 export async function runOfExecution(

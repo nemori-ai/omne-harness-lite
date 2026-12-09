@@ -55,6 +55,29 @@ export class StorageServiceGone extends Error {}
 
 const LEASE_OPS: ReadonlySet<string> = new Set(['open', 'close', 'owner', 'left', 'holders'])
 
+type LeaseCall = Extract<StorageCall, { op: 'open' | 'close' | 'owner' | 'left' | 'holders' }>
+
+const isLeaseCall = (call: StorageCall): call is LeaseCall => LEASE_OPS.has(call.op)
+
+function leaseAnswer(leases: Leases, call: LeaseCall, holder: object): unknown {
+  switch (call.op) {
+    case 'open': {
+      const [domain, owner, moving] = call.args
+      return leases.open(domain, owner, holder, moving === true) satisfies OpenAnswer
+    }
+    case 'close': {
+      const [domain, to] = call.args
+      return leases.close(domain, holder, typeof to === 'string' ? to : null)
+    }
+    case 'owner':
+      return leases.ownerOf(call.args[0]) ?? null
+    case 'holders':
+      return leases.holders(call.args[0])
+    case 'left':
+      return leases.leftBy(call.args[0])
+  }
+}
+
 function asked(asks: StorageAsks, [topic, asking]: Extract<StorageCall, { op: 'ask' }>['args']) {
   const answer = Object.hasOwn(asks, topic) ? asks[topic] : undefined
   if (answer === undefined) throw new Error('storage_service_serves_no_such_ask')
@@ -138,32 +161,14 @@ export function serveStorage(
     socket.on('close', gone)
     socket.on('error', gone)
   })
-  const domainKey = (call: StorageCall): string => call.args[0] as string
   const serveCall = async (call: StorageCall, socket: Socket): Promise<unknown> => {
-    switch (call.op) {
-      case 'open': {
-        const [domain, owner, moving] = call.args
-        return leases.open(domain, owner, holderOf(socket), moving === true) satisfies OpenAnswer
-      }
-      case 'close': {
-        const [domain, to] = call.args
-        return leases.close(domain, holderOf(socket), typeof to === 'string' ? to : null)
-      }
-      case 'owner':
-        return leases.ownerOf(domainKey(call)) ?? null
-      case 'holders':
-        return leases.holders(domainKey(call))
-      case 'left':
-        return leases.leftBy(domainKey(call))
-      case 'commit': {
-        const [request, options] = call.args
-        if (!leases.admits(commitDomain(request), holderOf(socket), options?.epoch))
-          return { kind: 'unknown', identity: request.identity, diagnostic: 'epoch_not_current' }
-        return dispatchStorage(input.storage, call, input.sync, input.asks)
-      }
-      default:
-        return dispatchStorage(input.storage, call, input.sync, input.asks)
+    if (isLeaseCall(call)) return leaseAnswer(leases, call, holderOf(socket))
+    if (call.op === 'commit') {
+      const [request, options] = call.args
+      if (!leases.admits(commitDomain(request), holderOf(socket), options?.epoch))
+        return { kind: 'unknown', identity: request.identity, diagnostic: 'epoch_not_current' }
     }
+    return dispatchStorage(input.storage, call, input.sync, input.asks)
   }
   const answer = async (socket: Socket, line: string): Promise<void> => {
     let parsed: Readonly<{ id: number; call: StorageCall }>

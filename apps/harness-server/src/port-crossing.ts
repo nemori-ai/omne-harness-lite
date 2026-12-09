@@ -63,6 +63,20 @@ export const isRecord = (value: unknown): value is Fields =>
 
 const cannotTell = (diagnostic: string): CallReply => ({ kind: 'unavailable', diagnostic })
 
+export type Sent = Readonly<{ from: string; tenant: string; held: TenantId; session: string }>
+
+/** Who a message between processes says it is from, and the tenant and session it is about; nothing when it does not say. */
+export function sentBy(
+  asking: unknown,
+  tenantOf: (text: string) => TenantId | undefined,
+): Sent | undefined {
+  const { from, tenant, session } = isRecord(asking) ? asking : {}
+  if (typeof from !== 'string' || typeof tenant !== 'string' || typeof session !== 'string')
+    return undefined
+  const held = tenantOf(tenant)
+  return held === undefined ? undefined : { from, tenant, held, session }
+}
+
 /** In the process of the slot: does what the work of a session asks, once it knows the one that asks holds that session. */
 export function answerCalls<Op extends string>(
   port: CrossedPort<Op>,
@@ -70,18 +84,17 @@ export function answerCalls<Op extends string>(
   local: Readonly<Record<Op, Local>>,
 ): (asking: unknown) => Promise<CallReply> {
   return async asking => {
-    const { from, tenant, session, op, input } = isRecord(asking) ? asking : {}
-    const held = typeof tenant === 'string' ? ports.tenantOf(tenant) : undefined
+    const sent = sentBy(asking, ports.tenantOf)
+    const { op, input } = isRecord(asking) ? asking : {}
     const run = typeof op === 'string' && Object.hasOwn(local, op) ? local[op as Op] : undefined
-    if (typeof from !== 'string' || typeof session !== 'string' || held === undefined)
+    if (sent === undefined || run === undefined || !isRecord(input))
       throw new TypeError(port.malformed)
-    if (run === undefined || !isRecord(input)) throw new TypeError(port.malformed)
-    const holder = await ports.holderOf(tenant as string, session)
+    const holder = await ports.holderOf(sent.tenant, sent.session)
     if (holder === undefined) return cannotTell('who holds the session cannot be told')
-    if (holder?.owner !== from || !holder.live) return { kind: 'refused', why: 'not-holder' }
-    const principal = await ports.principalFor(held, session)
+    if (holder?.owner !== sent.from || !holder.live) return { kind: 'refused', why: 'not-holder' }
+    const principal = await ports.principalFor(sent.held, sent.session)
     if (principal === undefined) return cannotTell('this process has no principal for the session')
-    return { kind: 'done', answer: await run({ ...input, principal, tenant: held } as never) }
+    return { kind: 'done', answer: await run({ ...input, principal, tenant: sent.held } as never) }
   }
 }
 

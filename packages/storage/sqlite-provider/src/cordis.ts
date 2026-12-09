@@ -12,9 +12,9 @@ import { StorageService, storageHostKey } from '@omne-harness/sql-contract/cordi
 import { validateConfig, type SqliteStorageConfig } from './config.ts'
 import { leaseKeyOf } from './leases.ts'
 import { CARRIED_NOTICES, noticesOf } from './notices.ts'
-import { createSqliteStorage } from './provider.ts'
+import { createSqliteStorage, type CreateSqliteStorageResult } from './provider.ts'
 import { unitPeers, type UnitPeers } from './peers.ts'
-import { connectStorage, serveStorage } from './service.ts'
+import { connectStorage, serveStorage, type ServiceStorage } from './service.ts'
 import { unitStorage } from './unit-storage.ts'
 import { rmSync } from 'node:fs'
 
@@ -202,6 +202,28 @@ function heldReads(local: SqlStorage, locked: (domain: string) => boolean): SqlS
   }
 }
 
+type Created = Extract<CreateSqliteStorageResult, { kind: 'created' }>
+
+async function openUnitPort(
+  port: NonNullable<UnitHolderConfig['unitPort']>,
+  holder: string,
+  service: ServiceStorage,
+  created: Created,
+) {
+  const made = unitPeers(port, holder, domain => service.ownerOf(domain), service)
+  const served = await serveStorage({
+    socket: `${port.prefix}${holder}${port.suffix}`,
+    storage: heldReads(created.storage, created.owned.locked),
+    asks: made.asks,
+    unlink: path => rmSync(path, { force: true }),
+  })
+  const close = (): void => {
+    made.close()
+    void served.close()
+  }
+  return { peers: made.peers, readerOf: made.readerOf, close }
+}
+
 async function applyUnitHolder(ctx: Context, config: UnitHolderConfig): Promise<void> {
   const host = ctx.storageHost
   const created = await createSqliteStorage({
@@ -214,35 +236,25 @@ async function applyUnitHolder(ctx: Context, config: UnitHolderConfig): Promise<
   const service = await connectStorage(config.socket, {
     holder: { owner: config.holder, claims: () => false },
   })
-  const peers =
+  const unit =
     config.unitPort === undefined
       ? undefined
-      : unitPeers(config.unitPort, config.holder, domain => service.ownerOf(domain), service)
+      : await openUnitPort(config.unitPort, config.holder, service, created)
   const storage = unitStorage({
     local: { storage: created.storage, sync: created.control.sync, ...created.owned },
     service,
-    ...(peers === undefined ? {} : { peer: peers.readerOf }),
+    ...(unit === undefined ? {} : { peer: unit.readerOf }),
   })
-  const port =
-    config.unitPort === undefined
-      ? undefined
-      : await serveStorage({
-          socket: `${config.unitPort.prefix}${config.holder}${config.unitPort.suffix}`,
-          storage: heldReads(created.storage, created.owned.locked),
-          ...(peers === undefined ? {} : { asks: peers.asks }),
-          unlink: path => rmSync(path, { force: true }),
-        })
   new SqliteStorageService(
     ctx,
     storage,
     storage.holdDomain,
     storage.heldDomain,
     storage.heldFile,
-    peers?.peers,
+    unit?.peers,
   )
   const closeLinks = (): void => {
-    peers?.close()
-    void port?.close()
+    unit?.close()
     storage.close()
   }
   host.attachControl({

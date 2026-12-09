@@ -52,7 +52,7 @@ export function locating(ports: Locating): CallerPorts['where'] {
   const keep = ports.remembered ?? 4096
   const remember = (key: string | undefined, owner: string): void => {
     if (key === undefined) return
-    while (found.size >= keep) found.delete(found.keys().next().value)
+    if (found.size >= keep) found.delete(found.keys().next().value)
     found.set(key, owner)
   }
   async function among(asked: Asked, key: string | undefined): Promise<Placed> {
