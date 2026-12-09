@@ -1,4 +1,4 @@
-import { readJsonText, type JsonLimits } from '@omne-harness/json-text'
+import { readJsonText, type JsonEntry, type JsonLimits } from '@omne-harness/json-text'
 import { wireBlocks, type WireBlocks } from '@omne-harness/pi-ai-transport'
 import {
   createUpstreamCache,
@@ -29,9 +29,9 @@ export type GatewayCache = Readonly<{
   take(request: Readonly<{ path: string; rawBody: string }>, now: number): Taken | null
 }>
 
-function modelOf(body: Parameters<typeof wireBlocks>[0]): string {
-  const model =
-    body.kind === 'object' ? body.entries.find(entry => entry.key === 'model')?.value : undefined
+/** The cache key of a request: its model, and one key for every request that names none. */
+function modelOf(entries: readonly JsonEntry[]): string {
+  const model = entries.find(entry => entry.key === 'model')?.value
   return model?.kind === 'string' ? model.value : ''
 }
 
@@ -41,9 +41,10 @@ export function createGatewayCache(make: () => UpstreamCache = createUpstreamCac
   return {
     take(request, now) {
       const read = readJsonText(request.rawBody, LIMITS)
-      const wire = read.kind === 'ok' ? wireBlocks(read.value) : null
-      if (read.kind !== 'ok' || wire === null) return null
-      const model = modelOf(read.value)
+      if (read.kind !== 'ok' || read.value.kind !== 'object') return null
+      const wire = wireBlocks(read.value)
+      if (wire === null) return null
+      const model = modelOf(read.value.entries)
       const upstream = upstreams.get(model) ?? make()
       upstreams.set(model, upstream)
       const explicit = wireOf(interfacePath(request.path, request.rawBody)) === 'messages'

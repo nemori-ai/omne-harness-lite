@@ -153,10 +153,6 @@ const reasoningOf = (found: Answer | undefined): object[] =>
 const tokens = (text: string): number => Math.ceil(Buffer.byteLength(text) / 4)
 
 const NOTHING_CACHED = { cached_tokens: 0, cache_write_tokens: 0 }
-const cachedDetails = (cached: CacheUsage) =>
-  cached.written === undefined
-    ? { cached_tokens: cached.read }
-    : { cached_tokens: cached.read, cache_write_tokens: cached.written }
 
 // What an upstream sends last: how much it read and wrote. The script counts four bytes to a token.
 function usageFrame(counted: Counted, said: string, found: Answer | undefined): ChatFrame {
@@ -169,7 +165,11 @@ function usageFrame(counted: Counted, said: string, found: Answer | undefined): 
     choices: [],
     usage: {
       prompt_tokens: cached?.prompt ?? tokens(counted.asked),
-      prompt_tokens_details: cached === undefined ? NOTHING_CACHED : cachedDetails(cached),
+      // An upstream that caches by itself reports no write: the member is then left out of the frame.
+      prompt_tokens_details:
+        cached === undefined
+          ? NOTHING_CACHED
+          : { cached_tokens: cached.read, cache_write_tokens: cached.written },
       completion_tokens: tokens(said) + reasoning,
       completion_tokens_details: { reasoning_tokens: reasoning },
       cost: 0,

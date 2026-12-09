@@ -113,6 +113,27 @@ describe('the prefix cache the scripted gateway simulates', () => {
     expect(other === null ? null : usageOf(other).read).toBe(0)
   })
 
+  it('finds the model wherever the body names it, and keeps one cache for the requests that name none', () => {
+    const reordered = (model: string | null): string => {
+      const { model: _model, ...rest } = JSON.parse(messages([LONG])) as Record<string, unknown>
+      return JSON.stringify(model === null ? rest : { ...rest, model })
+    }
+    const readOf = (cache: ReturnType<typeof createGatewayCache>, rawBody: string, now: number) => {
+      const taken = cache.take({ path: MESSAGES, rawBody }, now)
+      return taken === null ? null : usageOf(taken).read
+    }
+    const cache = createGatewayCache()
+    expect(readOf(cache, reordered('anthropic/one'), 0)).toBe(0)
+    expect(readOf(cache, reordered('anthropic/other'), 1)).toBe(0)
+    expect(readOf(cache, reordered('anthropic/one'), 2)).toBe(tokensAt(messages([LONG]), 3))
+    const unnamed = createGatewayCache()
+    expect(readOf(unnamed, reordered(null), 0)).toBe(0)
+    expect(readOf(unnamed, reordered(null), 1)).toBe(tokensAt(messages([LONG]), 3))
+    // A model that is no text is no name either.
+    const numbered = JSON.stringify({ ...(JSON.parse(reordered(null)) as object), model: 7 })
+    expect(readOf(unnamed, numbered, 2)).toBe(tokensAt(messages([LONG]), 3))
+  })
+
   it('reads nothing of a Messages request that carries no mark: that upstream caches by marks only', () => {
     const cache = createGatewayCache()
     cache.take({ path: MESSAGES, rawBody: messages([LONG]) }, 0)
@@ -152,6 +173,7 @@ describe('the prefix cache the scripted gateway simulates', () => {
     const cache = createGatewayCache()
     expect(cache.take({ path: MESSAGES, rawBody: 'not json' }, 0)).toBeNull()
     expect(cache.take({ path: MESSAGES, rawBody: '{"questions":{}}' }, 0)).toBeNull()
+    expect(cache.take({ path: MESSAGES, rawBody: '[]' }, 0)).toBeNull()
   })
 })
 
