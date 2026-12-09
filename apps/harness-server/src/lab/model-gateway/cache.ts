@@ -56,15 +56,31 @@ export function createGatewayCache(make: () => UpstreamCache = createUpstreamCac
   }
 }
 
+const tokensAt = (wire: WireBlocks, at: number): number =>
+  Math.floor(Number(wire.bytesAt(at)) / BYTES_TO_A_TOKEN)
+
 export function usageOf(taken: Taken): CacheUsage {
-  const tokensAt = (at: number): number =>
-    Math.floor(Number(taken.wire.bytesAt(at)) / BYTES_TO_A_TOKEN)
-  const read = tokensAt(taken.reading.read)
-  const last = taken.reading.written.at(-1)
-  const written = last === undefined ? 0 : tokensAt(last.at) - read
+  const { wire, reading } = taken
+  const read = tokensAt(wire, reading.read)
+  const last = reading.written.at(-1)
+  const written = last === undefined ? 0 : tokensAt(wire, last.at) - read
   return {
-    prompt: tokensAt(taken.wire.summary.blocks),
+    prompt: tokensAt(wire, wire.summary.blocks),
     read,
     written: taken.explicit ? written : undefined,
+  }
+}
+
+/** A request on the wire, in tokens: all of it, its tools and system, and what its last mark leaves upstream. */
+export type WireShape = Readonly<{ tokens: number; fixed: number; marked: number }>
+
+export function shapeOf(taken: Taken): WireShape {
+  const { wire, explicit } = taken
+  const { blocks, system, marks } = wire.summary
+  const last = explicit ? marks.reduce((most, mark) => Math.max(most, mark.at), 0) : blocks
+  return {
+    tokens: tokensAt(wire, blocks),
+    fixed: tokensAt(wire, system.blocks),
+    marked: tokensAt(wire, last),
   }
 }

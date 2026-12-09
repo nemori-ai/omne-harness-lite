@@ -20,7 +20,7 @@ import { endProcess } from '../process-end.ts'
 import { claimLabRoot } from '../state-instance.ts'
 import { createLabClock, readSavedTime, saveTime } from './clock.ts'
 import { answer, parseDuration, readingOf } from './control.ts'
-import { createGatewayCache, usageOf } from './model-gateway/cache.ts'
+import { createGatewayCache, shapeOf, usageOf } from './model-gateway/cache.ts'
 import { startModelGateway, type ModelGateway } from './model-gateway/gateway.ts'
 import {
   answeredBy,
@@ -114,7 +114,8 @@ async function scriptedModel(
       const taken = script.cache ? cache.take(request, now()) : null
       const cached = taken === null ? undefined : usageOf(taken)
       const { step, answer } = answeredBy(script, request, cached)
-      recordWriter(stepLine(request, counted, step))
+      const told = taken === null ? request : { ...request, wire: shapeOf(taken) }
+      recordWriter(stepLine(told, counted, step))
       return answer
     },
     request => providerUrlOf(read(), request),

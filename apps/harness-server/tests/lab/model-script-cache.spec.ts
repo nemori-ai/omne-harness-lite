@@ -1,7 +1,7 @@
 import { readJsonText } from '@omne-harness/json-text'
 import { wireBlocks } from '@omne-harness/pi-ai-transport'
 import { describe, expect, it } from 'vitest'
-import { createGatewayCache, usageOf } from '../../src/lab/model-gateway/cache.ts'
+import { createGatewayCache, shapeOf, usageOf } from '../../src/lab/model-gateway/cache.ts'
 import { answeredBy, parseModelScript } from '../../src/lab/model-gateway/script.ts'
 import { renderReply } from '../../src/lab/model-gateway/wire.ts'
 
@@ -166,6 +166,38 @@ describe('the prefix cache the scripted gateway simulates', () => {
       prompt: tokensAt(next, 5),
       read: tokensAt(first, 3),
       written: undefined,
+    })
+  })
+
+  it('tells the shape of a request on the wire: its whole, its tools and system, and what its last mark leaves', () => {
+    const cache = createGatewayCache()
+    const first = messages([LONG])
+    const marked = cache.take({ path: MESSAGES, rawBody: first }, 0)
+    expect(marked === null ? null : shapeOf(marked)).toEqual({
+      tokens: tokensAt(first, 3),
+      fixed: tokensAt(first, 2),
+      marked: tokensAt(first, 3),
+    })
+    // A request with no follow-up marks no end of its own: it leaves what its last mark stands on.
+    const body = JSON.parse(messages([LONG, 'an answer', 'summarize'])) as {
+      messages: { content: { cache_control?: unknown }[] }[]
+    }
+    delete body.messages[2]!.content[0]!.cache_control
+    body.messages[0]!.content[0]!.cache_control = mark.cache_control
+    const closing = JSON.stringify(body)
+    const taken = cache.take({ path: MESSAGES, rawBody: closing }, 1_000)
+    expect(taken === null ? null : shapeOf(taken)).toEqual({
+      tokens: tokensAt(closing, 5),
+      fixed: tokensAt(closing, 2),
+      marked: tokensAt(closing, 3),
+    })
+    // An upstream that caches by itself keeps the whole of every request.
+    const whole = responses([LONG])
+    const kept = cache.take({ path: RESPONSES, rawBody: whole }, 0)
+    expect(kept === null ? null : shapeOf(kept)).toEqual({
+      tokens: tokensAt(whole, 3),
+      fixed: tokensAt(whole, 2),
+      marked: tokensAt(whole, 3),
     })
   })
 

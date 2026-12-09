@@ -41,6 +41,12 @@ describe('the line a model request leaves in the lab', () => {
     expect(stepLine({ index: 1, rawBody, path: '/p', answeredMs: 12.5 }, up).gatewayMs).toBe(12.5)
   })
 
+  it('carries the shape of the request on the wire when it is given one, and no such member otherwise', () => {
+    const wire = { tokens: 900, fixed: 300, marked: 850 }
+    expect(stepLine({ index: 0, rawBody: '{}', path: '/p', wire }, up).wire).toEqual(wire)
+    expect('wire' in stepLine({ index: 0, rawBody: '{}', path: '/p' }, up)).toBe(false)
+  })
+
   it('says how many of the bytes spell the place the lab runs in, so a count can leave them out', () => {
     const at = (home: string): string =>
       JSON.stringify({ input: [`cwd ${home}/workspace`, `读 ${home}/workspace/a.txt`, 'no path'] })

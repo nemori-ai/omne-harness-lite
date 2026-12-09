@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import { expectedOf, relativeCost, PRICES, type Sent } from '../src/suites/cache-model.ts'
+
+// A request of 1000 tokens whose tools and system are 200 of them, marked at its end.
+const sent = (tokens: number, marked = tokens): Sent => ({ tokens, fixed: 200, marked })
+
+describe('what the cost model expects of the cache account of one request', () => {
+  it('is nothing read and nothing lost for the first request of a chain on a cold upstream', () => {
+    expect(expectedOf({ event: 'first', sent: sent(1000), continued: null })).toMatchObject({
+      read: 0,
+      declared: 0,
+      expired: 0,
+      unexplained: 0,
+    })
+  })
+
+  it('is all the continued request left, and nothing lost, for a request that begins with it', () => {
+    const expected = expectedOf({ event: 'extends', sent: sent(1400), continued: sent(1000) })
+    expect(expected).toMatchObject({ read: 1000, declared: 0, expired: 0, unexplained: 0 })
+    // What the continued request left is what its last mark covers, not all of it.
+    expect(
+      expectedOf({ event: 'extends', sent: sent(1400), continued: sent(1000, 900) }).read,
+    ).toBe(900)
+  })
+
+  it('is the tools and the system read, and the rest of what could be read lost for the reason given, after a rewrite of the history', () => {
+    const shorter = expectedOf({ event: 'rewritten', sent: sent(600), continued: sent(1000) })
+    expect(shorter).toMatchObject({ read: 200, declared: 400, expired: 0, unexplained: 0 })
+    // No more can be lost than the continued request left.
+    const longer = expectedOf({ event: 'rewritten', sent: sent(1400), continued: sent(1000) })
+    expect(longer).toMatchObject({ read: 200, declared: 800, expired: 0, unexplained: 0 })
+  })
+
+  it('is nothing read, and all that could have been read lost as expired, once the entries ran out', () => {
+    const expected = expectedOf({ event: 'expired', sent: sent(1400), continued: sent(1000) })
+    expect(expected).toMatchObject({ read: 0, declared: 0, expired: 1000, unexplained: 0 })
+    expect(expectedOf({ event: 'expired', sent: sent(700), continued: sent(1000) }).expired).toBe(
+      700,
+    )
+  })
+
+  it('says where each expectation comes from', () => {
+    for (const event of ['extends', 'rewritten', 'expired'] as const)
+      expect(expectedOf({ event, sent: sent(1400), continued: sent(1000) }).from).toMatch(
+        /^the cost model of the cache: /u,
+      )
+  })
+
+  it('refuses a request that continues one when it is given none, and the reverse', () => {
+    expect(() => expectedOf({ event: 'extends', sent: sent(1400), continued: null })).toThrow(
+      'a request that extends continues one',
+    )
+    expect(() => expectedOf({ event: 'first', sent: sent(1400), continued: sent(1000) })).toThrow(
+      'a first request continues none',
+    )
+  })
+})
+
+describe('the relative cost of a request', () => {
+  it('prices what was read, what was written for an hour and what was neither, in input tokens', () => {
+    expect(PRICES).toMatchObject({ read: 0.1, written: 2, uncached: 1 })
+    expect(relativeCost({ input: 10, read: 1000, written: 100 })).toBeCloseTo(10 + 100 + 200, 9)
+  })
+})

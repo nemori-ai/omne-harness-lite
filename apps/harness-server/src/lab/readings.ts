@@ -8,6 +8,7 @@ import type { StorageHostAdapter } from '../entry/storage-host.ts'
 import { serveVisibility } from '../profile.ts'
 import { defineRow } from '../row.ts'
 import type { RowId, ServiceName, Visibility } from '../types.ts'
+import type { WireShape } from './model-gateway/cache.ts'
 
 export const LAB_READINGS_ROW = { id: 'lab-readings', plugin: 'labReadings', config: {} } as const
 
@@ -88,11 +89,18 @@ export type StepLine = Readonly<{
   step: number | null
   gatewayMs: number
   storage: StorageReadings | null
+  wire?: WireShape
 }>
 
 /** The line a model request leaves as it arrives: which request, what it carried, what the gateway had spent on the ones before, what the storage had counted. */
 export function stepLine(
-  request: Readonly<{ index: number; rawBody: string; path: string; answeredMs?: number }>,
+  request: Readonly<{
+    index: number
+    rawBody: string
+    path: string
+    answeredMs?: number
+    wire?: WireShape
+  }>,
   source: ReadingsSource,
   step: number | null = null,
   home: string = homedir(),
@@ -107,6 +115,7 @@ export function stepLine(
     step,
     gatewayMs: request.answeredMs ?? 0,
     storage: source.read?.() ?? null,
+    ...(request.wire === undefined ? {} : { wire: request.wire }),
   }
 }
 

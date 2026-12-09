@@ -61,6 +61,8 @@ export type StepLine = Readonly<{
   gatewayMs?: number
   storage: Readings
   receivedMs: number
+  /** With the cache simulation on: the request on the wire, in tokens. */
+  wire?: Readonly<{ tokens: number; fixed: number; marked: number }>
 }>
 
 export type Lab = Readonly<{

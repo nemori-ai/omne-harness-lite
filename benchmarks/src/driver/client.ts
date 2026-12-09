@@ -2,9 +2,97 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { ran, until, type Ran } from './process.ts'
 
+export type Lost = Readonly<{
+  declared: number
+  expired: number
+  upstream: number
+  unexplained: number
+}>
+
+/** One model call as the product accounts for it: what the upstream reported, and the cache account when it was measured. */
+export type UsageRecord = Readonly<{
+  at: string
+  purpose: string
+  input: number
+  read: number
+  written: number
+  cache: Readonly<{ read: number; lost: Lost }> | null
+}>
+
+type Item = Readonly<{ name: string; state: string; lexeme: string }>
+type Entry = Readonly<{
+  at: string | null
+  subject: Readonly<{ kind: string }>
+  consumer: Readonly<{ purpose: string }>
+  usage: readonly Item[]
+  cache?: Readonly<{ kind: string; read?: string; lost?: Readonly<Record<keyof Lost, string>> }>
+}>
+
+function recordOf(entry: Entry): UsageRecord {
+  const known = (name: string): number => {
+    const item = entry.usage.find(each => each.name === name)
+    return item?.state === 'known' ? Number(item.lexeme) : 0
+  }
+  const { cache } = entry
+  const lost = cache?.lost
+  return {
+    at: entry.at ?? '',
+    purpose: entry.consumer.purpose,
+    input: known('input'),
+    read: known('cache-read'),
+    written: known('cache-write'),
+    cache:
+      cache?.kind !== 'measured' || lost === undefined
+        ? null
+        : {
+            read: Number(cache.read),
+            lost: {
+              declared: Number(lost.declared),
+              expired: Number(lost.expired),
+              upstream: Number(lost.upstream),
+              unexplained: Number(lost.unexplained),
+            },
+          },
+  }
+}
+
+const PAGE = 100
+const PAGES = 50
+
+export type UsagePage = Readonly<{ records: readonly UsageRecord[]; next: string | null }>
+
+/** The model calls of one printed page of usage records, and the cursor of the page after it: null on the last. */
+export function usagePageOf(printed: string): UsagePage {
+  const body = (
+    JSON.parse(printed) as { body?: { entries?: readonly Entry[]; next?: string | null } }
+  ).body
+  if (body?.entries === undefined) throw new Error(`no usage records were read: ${printed}`)
+  return {
+    records: body.entries.filter(entry => entry.subject.kind === 'model_call').map(recordOf),
+    next: body.next ?? null,
+  }
+}
+
+/** Every page of a listing, its records in the order they were sent. A page can be empty and not the last. */
+export async function everyPage(
+  read: (after: string | null) => Promise<UsagePage>,
+): Promise<readonly UsageRecord[]> {
+  const records: UsageRecord[] = []
+  let after: string | null = null
+  for (let page = 0; page < PAGES; page += 1) {
+    const read_ = await read(after)
+    records.push(...read_.records)
+    if (read_.next === null)
+      return records.toSorted((one, other) => (one.at < other.at ? -1 : one.at > other.at ? 1 : 0))
+    after = read_.next
+  }
+  throw new Error(`the usage records did not end within ${String(PAGES)} pages`)
+}
+
 export type Client = Readonly<{
   omne: (args: readonly string[], credential?: string) => Promise<Ran>
-  session: (definition?: string) => Promise<string>
+  session: (definition?: string, model?: string) => Promise<string>
+  usage: (session: string) => Promise<readonly UsageRecord[]>
   send: (session: string, text: string, attach?: readonly string[]) => Promise<string>
   history: (session: string) => Promise<string>
   answered: (session: string, input: string, limitMs: number) => Promise<void>
@@ -56,12 +144,36 @@ export function clientOf(
     (await done(['read-history', '--session', session])).stdout
   return {
     omne,
-    session: async (definition = 'coding') => {
+    usage: session =>
+      everyPage(async after =>
+        usagePageOf(
+          (
+            await done([
+              'list-usage-records',
+              '--session',
+              session,
+              '--limit',
+              String(PAGE),
+              '--since',
+              '2000-01-01T00:00:00Z',
+              '--before',
+              '2100-01-01T00:00:00Z',
+              ...(after === null ? [] : ['--after', after]),
+            ])
+          ).stdout,
+        ),
+      ),
+    session: async (definition = 'coding', model) => {
       const credential = `pw-${randomBytes(8).toString('hex')}`
       const identifier = `bench-${randomBytes(4).toString('hex')}`
       await done(['register', '--login-identifier', identifier], credential)
       await done(['login', '--login-identifier', identifier], credential)
-      const created = await done(['create-session', '--definition', definition])
+      const created = await done([
+        'create-session',
+        '--definition',
+        definition,
+        ...(model === undefined ? [] : ['--model', model]),
+      ])
       const body = (JSON.parse(created.stdout) as { body?: { session?: string } }).body
       if (body?.session === undefined) throw new Error(`no session was created: ${created.stdout}`)
       return body.session

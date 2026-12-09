@@ -451,8 +451,12 @@ describe('what a trajectory comes to', () => {
       'reads of a step': READ_ALLOWANCE,
       'commit bytes of a step': BYTE_ALLOWANCE,
     })
-    for (const suite of SUITES.filter(suite => suite.id !== 'two-tenants'))
+    // The suites that measure a step; the others time nothing a smallest change is named for.
+    const others = ['two-tenants', 'swarm', 'cache']
+    for (const suite of SUITES.filter(suite => !others.includes(suite.id)))
       expect(suite.changes).toBe(CHANGES)
+    for (const suite of SUITES.filter(suite => others.includes(suite.id)))
+      expect(suite.changes).toBeUndefined()
   })
 
   it('reads the wall time of a step as the middle step of each rung, and of the whole run in a timed round', () => {
@@ -743,7 +747,9 @@ describe('the suites', () => {
       'background-calls',
       'attachments',
       'two-tenants',
+      'swarm',
       'long-session',
+      'cache',
     ])
     for (const suite of SUITES) {
       expect(suite.tiers).toEqual(['short', 'full'])
