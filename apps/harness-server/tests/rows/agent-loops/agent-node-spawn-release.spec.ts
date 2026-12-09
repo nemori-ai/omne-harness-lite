@@ -196,13 +196,22 @@ function dispatchesOf(tree: ReleaseTree): Dispatched[] {
   return rows.sort((left, right) => left.prepared.localeCompare(right.prepared))
 }
 
-/** A reply with no tool call that carries a reasoning state of its own, so it names the call that produced it. */
+/**
+ * A reply with no tool call that carries a reasoning state of its own, so it names the call that produced it. It
+ * reports its usage as an upstream does: the forked session replays that state, and a request that replays a
+ * state is metered by the output count of the call that produced it.
+ */
 function reasoned(answer: Awaited<ReturnType<GatewayScript>>, model: string, id: number) {
   if (answer.body.includes('tool_calls')) return answer
   const item = { type: 'reasoning.encrypted', id: `rs_${String(id)}`, index: 0, data: 'S' }
   const details = [{ ...item, format: 'openai-responses-v1' }]
-  const state = { model, provider: 'OpenAI', choices: [{ delta: { reasoning_details: details } }] }
-  return { ...answer, body: `data: ${JSON.stringify(state)}\n\n${answer.body}` }
+  const from = { model, provider: 'OpenAI' }
+  const state = { ...from, choices: [{ delta: { reasoning_details: details } }] }
+  const usage = { prompt_tokens: 100, completion_tokens: 5, total_tokens: 105 }
+  const counted = `data: ${JSON.stringify({ ...from, choices: [], usage })}\n\ndata: [DONE]`
+  if (!answer.body.includes('data: [DONE]')) throw new Error('the scripted reply has no end mark')
+  const body = answer.body.replace('data: [DONE]', counted)
+  return { ...answer, body: `data: ${JSON.stringify(state)}\n\n${body}` }
 }
 
 describe('an agent node that spawns, on the release tree', () => {
