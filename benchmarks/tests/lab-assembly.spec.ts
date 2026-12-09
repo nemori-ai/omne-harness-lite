@@ -16,6 +16,24 @@ describe('the assembly a run asks the lab for', () => {
     )
   })
 
+  it('states the Worker slots of the machine when the environment gives their total, under the daemon only', () => {
+    const daemon = { OMNE_LAB_PROFILE: 'daemon', OMNE_LAB_WORKERS: '2' }
+    expect(labAssembly({ ...daemon, OMNE_LAB_WORKER_SLOTS: '12' })).toEqual({
+      profile: 'daemon',
+      workers: 2,
+      workerSlots: { total: 12 },
+    })
+    expect(labAssembly({ OMNE_LAB_PROFILE: 'daemon', OMNE_LAB_WORKER_SLOTS: '12' })).toEqual({
+      profile: 'daemon',
+      workerSlots: { total: 12 },
+    })
+    expect(labAssembly({ OMNE_LAB_WORKER_SLOTS: '12' })).toBeUndefined()
+    for (const total of ['0', '1.5', 'many'])
+      expect(() => labAssembly({ ...daemon, OMNE_LAB_WORKER_SLOTS: total })).toThrow(
+        'OMNE_LAB_WORKER_SLOTS is a count',
+      )
+  })
+
   it('refuses a profile it does not know instead of measuring another one', () => {
     expect(() => labAssembly({ OMNE_LAB_PROFILE: 'cluster' })).toThrow(
       'OMNE_LAB_PROFILE is single or daemon',
