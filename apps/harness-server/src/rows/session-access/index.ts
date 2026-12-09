@@ -53,6 +53,7 @@ import { modelTargets } from './model-targets.ts'
 import { workspaceTargets } from './workspace-targets.ts'
 import { drbTargets } from '../drb-session/targets.ts'
 import { resourceSelections } from './resource-selections.ts'
+import { keptValues } from './kept-values.ts'
 import { loopSelections, loopTargets } from './loops.ts'
 import { sessionPermissionModes } from './permission-modes.ts'
 
@@ -222,9 +223,12 @@ const plugin = createSessionAccessPlugin({
   resourceSelections,
   loopTargets,
   loopSelections,
+  keptValues,
   permissionModes: sessionPermissionModes,
   prepareCreation,
 })
+
+const INJECTS = [accessRegistryKey, principalIssuerKey, OUTBOUND_GATE_KEY]
 
 export const sessionAccessRow = defineRow({
   row: 'session-access',
@@ -232,13 +236,13 @@ export const sessionAccessRow = defineRow({
   swap: 'implementation',
   manifest: {
     provides: [],
-    injects: [accessRegistryKey, principalIssuerKey, OUTBOUND_GATE_KEY],
+    injects: INJECTS,
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
   plugin: {
     ...plugin,
-    inject: [accessRegistryKey, principalIssuerKey, OUTBOUND_GATE_KEY],
+    inject: INJECTS,
     Config: sessionAccessConfig,
     async apply(ctx: Context, config: z.infer<typeof sessionAccessConfig>) {
       ctx.plugin(sessionCommandsPlugin(principalFacts))

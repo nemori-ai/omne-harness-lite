@@ -19,6 +19,7 @@ export function acceptedOrdinary(
         kind: `message.${input.message.role}`,
         message: input.message,
         source: input.origin,
+        ...(input.sender === undefined ? {} : { sender: input.sender }),
         admission: null,
         consumption: null,
         participation: null,

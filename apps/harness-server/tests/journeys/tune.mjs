@@ -1,15 +1,30 @@
 // One round of the tuning journeys (C505): every journey walked `runs` times, each walk its own deployment, a few
 // at a time. It writes <base>/<round>/table.json and table.md: per journey the walks that reached the goal, the
 // calls by class, the tokens, and every `<tool> <command>` that was a disclosure or an error with how often.
-// usage: L_TREE=<tree> node tune.mjs <base dir> <round> [--runs 3] [--at-once 6] [--reread] [journey...]
-// --reread walks nothing: it writes the table again from the kept walks.
+// usage: L_TREE=<tree> node tune.mjs <base dir> <round> [--set lv] [--runs 3] [--at-once 6] [--reread] [journey...]
+// --reread walks nothing: it writes the table again from the kept walks. --set lv walks the live line's set (C501).
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { trajectory } from './tune-trajectory.mjs'
 
-const ALL = ['gather', 'keep', 'follow', 'connect', 'daily', 'delegate', 'board']
+const SETS = {
+  default: {
+    all: ['gather', 'keep', 'follow', 'connect', 'daily', 'delegate', 'board'],
+    runner: 'tune-run.mjs',
+    minutes: 25,
+  },
+  lv: {
+    all: ['model', 'effort', 'fork', 'media', 'unfit', 'back', 'two'],
+    runner: 'lv-tune-run.mjs',
+    minutes: 15,
+    background: true,
+  },
+}
 const args = process.argv.slice(2)
+const setAt = args.indexOf('--set')
+const set = SETS[setAt < 0 ? 'default' : args.splice(setAt, 2)[1]]
+const ALL = set.all
 const flag = (name, fallback) => {
   const at = args.indexOf(name)
   return at < 0 ? fallback : Number(args.splice(at, 2)[1])
@@ -36,17 +51,24 @@ const walk = ({ journey, dir }) =>
   new Promise(done => {
     rmSync(dir, { recursive: true, force: true })
     mkdirSync(dir, { recursive: true })
-    const child = spawn(
-      process.execPath,
-      [join(import.meta.dirname, 'tune-run.mjs'), dir, journey],
-      {
-        env,
-        stdio: ['ignore', 'ignore', 'ignore'],
-      },
-    )
-    const timer = setTimeout(() => child.kill('SIGTERM'), 25 * 60_000)
+    const child = spawn(process.execPath, [join(import.meta.dirname, set.runner), dir, journey], {
+      env,
+      stdio: ['ignore', 'ignore', 'ignore'],
+    })
+    let late = false
+    const timer = setTimeout(() => {
+      late = true
+      child.kill('SIGTERM')
+    }, set.minutes * 60_000)
     child.on('exit', () => {
       clearTimeout(timer)
+      // A walk stopped before its end leaves its server up: stop it by its own pid.
+      const kept = join(dir, 'serve.pid')
+      const pid = late && existsSync(kept) ? Number(readFileSync(kept, 'utf8')) : 0
+      if (pid > 1)
+        try {
+          process.kill(pid, 'SIGTERM')
+        } catch {}
       done()
     })
   })
@@ -76,7 +98,7 @@ const read = ({ journey, dir }) => {
   if (!existsSync(history)) return kept
   // The classes are read again from the kept history, so that two rounds are sorted by the same rule; follow is
   // judged from its facts in every round (the first round's check words were also the person's own).
-  const calls = trajectory(readFileSync(history, 'utf8'))
+  const calls = trajectory(readFileSync(history, 'utf8'), { background: set.background === true })
   const count = kind => calls.filter(call => call.class === kind).length
   const counts = {
     all: calls.length,

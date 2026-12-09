@@ -181,6 +181,67 @@ describe('a live session through the transport', () => {
     await w.built.close()
   })
 
+  it('asks the questions of the request on the start, and gives an answer out after the segment it weighs (C503)', async () => {
+    const w = world()
+    const asks = [
+      { name: 'end_call', about: 'caller', instructions: 'True when: bye.', from: 0.9 },
+    ] as const
+    const session = w.opened(await w.materialized(requestOf({ asks })))
+    const emit = w.emitters[0]!
+    emit('open')
+    expect(w.sockets[0]?.sent).toEqual([
+      {
+        type: 'session.start',
+        event_id: 'start',
+        session: {
+          model: MODEL,
+          instructions: 'Be concise.',
+          audio: { format: { type: 'audio/pcm', rate: 24000 }, output: { voice: 'marin' } },
+          delegation: { type: 'client' },
+          triggers: [
+            {
+              type: 'decisions',
+              event_type: 'session.input_transcript.delta',
+              decisions: {
+                questions: [
+                  { type: 'predicate', name: 'end_call', instructions: 'True when: bye.' },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    ])
+    const caller = 'session.input_transcript.delta'
+    const decided = (source: string, probability: number) => ({
+      type: 'decision.event',
+      source_event_id: source,
+      source_event_type: caller,
+      event: {
+        type: 'decision.completed',
+        decision: { answers: [{ type: 'predicate', name: 'end_call', probability }] },
+      },
+    })
+    for (const message of [
+      { type: caller, start_ms: 0, end_ms: 200, delta: 'Okay,', event_id: 'e1' },
+      decided('e1', 0.95),
+      { type: caller, start_ms: 200, end_ms: 400, delta: ' bye.', event_id: 'e2' },
+      decided('e2', 0.92),
+      { type: 'session.closed' },
+    ])
+      emit('message', JSON.stringify(message))
+    emit('close')
+    const facts: unknown[] = []
+    for await (const fact of session.facts)
+      facts.push(fact.kind === 'event' ? fact.event : fact.kind)
+    expect(facts).toEqual([
+      { t: 'transcript', who: 'caller', startMs: 0, endMs: 400, text: 'Okay, bye.' },
+      { t: 'answer', name: 'end_call', who: 'caller', probability: 0.92, startMs: 0, endMs: 400 },
+      'closed',
+    ])
+    await w.built.close()
+  })
+
   it('holds its connection seat until the socket is gone', async () => {
     const w = world()
     const first = await w.materialized()

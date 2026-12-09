@@ -249,7 +249,8 @@ it('binds the store of products the host was given to the call being prepared, a
   const put = vi.fn(async () => fail({ kind: 'too-large' as const, reason: 'fixture' }))
   const f = fixture()
   const hold = vi.fn(async () => fail({ kind: 'invalid' as const, reason: 'fixture' }))
-  const given = await f.build(() => ({ put, hold })).prepare(f.prepare)
+  const read = vi.fn(async () => fail({ kind: 'invalid' as const, reason: 'fixture' }))
+  const given = await f.build(() => ({ put, hold, read })).prepare(f.prepare)
   if ('failure' in given || given.ok.kind !== 'prepared') throw new Error('not prepared')
   expect(await given.ok.environment.value.media.put(png)).toEqual({
     failure: { kind: 'too-large', reason: 'fixture' },

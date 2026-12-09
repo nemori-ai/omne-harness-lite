@@ -1,4 +1,8 @@
-import type { AttachedEntry } from '@omne-harness/shell-contract'
+import type { AttachedEntry, Reader } from '@omne-harness/shell-contract'
+import type { ChildSessionsStore } from '../model/child-sessions.ts'
+import type { CallRecordsStore } from '../model/call-records.ts'
+import type { LoopKindsStore } from '../model/loop-kinds.ts'
+import type { SessionLoopSource } from '../model/session-loop.ts'
 import {
   Button,
   CodeSurface,
@@ -23,6 +27,7 @@ import {
 } from 'react'
 import type { BackgroundCallItem, BackgroundCallsStore } from '../model/background-calls.ts'
 import { SideFrameContext } from './side-frame.tsx'
+import { SessionLoopTab } from './session-loop-tab.tsx'
 import { SidePanel, type SideEntry } from './side-panel.tsx'
 import { sessionSideBackgroundCall } from '../parts.ts'
 
@@ -225,16 +230,60 @@ export function BackgroundHint({
   )
 }
 
-/** The side area of a session: the entries others placed, then 后台 while calls run there. */
+const SESSION_LOOP = 'session-loop'
+const NO_LOOP: Reader<SessionLoopSource> = {
+  get: () => undefined,
+  subscribe: () => () => undefined,
+}
+
+/** What the tab 环 is drawn from: the drawing another module offers, the sessions sent out, and the way into one. */
+export type LoopTab = Readonly<{
+  source: Reader<SessionLoopSource>
+  children: ChildSessionsStore
+  enter: (session: string) => void
+  kinds: LoopKindsStore
+  records: CallRecordsStore
+}>
+
+/** The side area of a session: the entries others placed, then 环 while a drawing is offered, then 后台 while calls run there. */
+function useLoopTab(
+  loop: LoopTab | undefined,
+  tenant: string,
+  session: string,
+): readonly SideEntry[] {
+  const offered = loop?.source ?? NO_LOOP
+  const source = useSyncExternalStore(offered.subscribe, offered.get)
+  const kinds = loop?.kinds
+  const subscribe = useCallback(
+    (listener: () => void) => kinds?.subscribe(tenant, session, listener) ?? (() => undefined),
+    [kinds, tenant, session],
+  )
+  const kind = useSyncExternalStore(subscribe, () => kinds?.read(tenant, session) ?? 'other')
+  if (source === undefined || loop === undefined || kind === 'graph') return []
+  const node = (
+    <SessionLoopTab
+      key={`${tenant}\u0000${session}`}
+      source={source}
+      store={loop.children}
+      tenant={tenant}
+      session={session}
+      enter={loop.enter}
+    />
+  )
+  return [{ id: SESSION_LOOP, label: '环', node }]
+}
+
 export function SideWithBackground({
   entries,
   store,
+  loop,
   tenant,
   session,
   detail,
 }: {
   readonly entries: readonly AttachedEntry[]
   readonly store: BackgroundCallsStore
+  readonly loop?: LoopTab
   readonly tenant: string
   readonly session: string
   readonly detail: (call: string) => ReactNode
@@ -250,6 +299,7 @@ export function SideWithBackground({
     ...(count > 0 ? { count } : {}),
     node: pane,
   }
-  const all = count > 0 || shownFor === session ? [...entries, entry] : entries
+  const own = [...entries, ...useLoopTab(loop, tenant, session)]
+  const all = count > 0 || shownFor === session ? [...own, entry] : own
   return <SidePanel entries={all} />
 }

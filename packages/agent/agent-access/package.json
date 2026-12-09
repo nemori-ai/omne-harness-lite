@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The access plugin of agent/v1: the handler of read-agent-definition over the definitions port the application gives",
+  "description": "The access plugin of agent/v1: the handlers of read-agent-definition, read-session-loop and observe-session-loop over the ports the application gives",
   "engines": {
     "node": ">=24"
   },

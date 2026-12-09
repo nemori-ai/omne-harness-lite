@@ -10,6 +10,7 @@ import type {
   ConsumerRef,
   DecisionsModelRequest,
   GenerationModelRequest,
+  LiveAsk,
   LiveModelRequest,
   FixedModelRequest,
   LlmModelRequest,
@@ -30,6 +31,9 @@ import { rejected } from './input-tree.ts'
 import { isJudgedMessage } from './judged-messages.ts'
 import { judgeReplayDeclaration } from './replay-values.ts'
 import { judgeDecisionAsk } from './decision-call.ts'
+import { DECLARED_CHANGES } from './cache-account.ts'
+import { chainBasis } from './cache-shape.ts'
+import { decodeModelCallId } from './identity-values.ts'
 
 type Checked<T> = Outcome<T, ModelInputRejection>
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -424,10 +428,12 @@ const LLM_KEYS = [
 ]
 
 function llmRequest(value: unknown, field: string): Checked<LlmModelRequest> {
-  const record = closed(value, LLM_KEYS, field, ['replay', 'contextWindow'])
+  const record = closed(value, LLM_KEYS, field, ['replay', 'contextWindow', 'chain'])
   if ('failure' in record) return record
   const window = contextWindowOf(record.ok, field)
   if ('failure' in window) return window
+  const chain = chainOf(record.ok, field)
+  if ('failure' in chain) return chain
   const routing = requestRouting(record.ok, field)
   if ('failure' in routing) return routing
   const content = requestContent(record.ok, field)
@@ -443,6 +449,7 @@ function llmRequest(value: unknown, field: string): Checked<LlmModelRequest> {
     ...content.ok,
     ...replay.ok,
     ...provenance.ok,
+    ...chain.ok,
   })
 }
 
@@ -512,8 +519,44 @@ function liveContent(
   return succeed({ instructions: input.instructions, history: history.ok, voice: voice.ok })
 }
 
+const ABOUT: ReadonlySet<unknown> = new Set(['caller', 'model'])
+
+function liveAsk(value: unknown, field: string): Checked<LiveAsk> {
+  const record = closed(value, ['name', 'about', 'instructions', 'from'], field)
+  if ('failure' in record) return record
+  const { about, from } = record.ok
+  const name = text(record.ok.name, `${field}/name`)
+  if ('failure' in name) return name
+  if (!ABOUT.has(about)) return rejected(`${field}/about`, 'value')
+  const instructions = text(record.ok.instructions, `${field}/instructions`)
+  if ('failure' in instructions) return instructions
+  if (typeof from !== 'number') return rejected(`${field}/from`, 'type')
+  if (!(from >= 0 && from <= 1)) return rejected(`${field}/from`, 'range')
+  const asked = about === 'caller' ? 'caller' : 'model'
+  return succeed({ name: name.ok, about: asked, instructions: instructions.ok, from })
+}
+
+/** The questions of a live request, each named once; the field names where a bad one is. */
+export function judgeLiveAsks(value: unknown, field: string): Checked<readonly LiveAsk[]> {
+  const asks = sequence(value, field, liveAsk)
+  if ('failure' in asks) return asks
+  const index = asks.ok.findIndex((ask, at) => asks.ok.findIndex(o => o.name === ask.name) !== at)
+  return index >= 0 ? rejected(`${field}/${index}/name`, 'duplicate') : asks
+}
+
+// No question is the same as none asked: the request then has no member asks at all.
+function liveAsks(
+  input: Record<string, unknown>,
+  field: string,
+): Checked<Pick<LiveModelRequest, 'asks'>> {
+  if (!Object.hasOwn(input, 'asks')) return succeed({})
+  const asks = judgeLiveAsks(input.asks, `${field}/asks`)
+  if ('failure' in asks) return asks
+  return succeed(asks.ok.length === 0 ? {} : { asks: asks.ok })
+}
+
 function liveRequest(value: unknown, field: string): Checked<LiveModelRequest> {
-  const record = closed(value, LIVE_KEYS, field, ['standby'])
+  const record = closed(value, LIVE_KEYS, field, ['standby', 'asks'])
   if ('failure' in record) return record
   const routing = requestRouting(record.ok, field)
   if ('failure' in routing) return routing
@@ -527,6 +570,8 @@ function liveRequest(value: unknown, field: string): Checked<LiveModelRequest> {
   if ('failure' in media) return media
   const standby = liveStandby(record.ok, field)
   if ('failure' in standby) return standby
+  const asks = liveAsks(record.ok, field)
+  if ('failure' in asks) return asks
   return succeed({
     kind: 'live',
     ...routing.ok,
@@ -534,6 +579,7 @@ function liveRequest(value: unknown, field: string): Checked<LiveModelRequest> {
     ...content.ok,
     ...standby.ok,
     media: media.ok,
+    ...asks.ok,
     source: source.ok,
   })
 }
@@ -592,6 +638,29 @@ export function requestShape(value: unknown, field: string): Checked<FixedModelR
     default:
       return rejected(`${field}/kind`, Object.hasOwn(value, 'kind') ? 'value' : 'missing')
   }
+}
+function chainOf(
+  input: Record<string, unknown>,
+  field: string,
+): Checked<Pick<LlmModelRequest, 'chain'>> {
+  if (!Object.hasOwn(input, 'chain')) return succeed({})
+  const at = `${field}/chain`
+  const record = closed(input.chain, ['followUp', 'change'], at, ['continues', 'basis'])
+  if ('failure' in record) return record
+  const { followUp, change } = record.ok
+  if (followUp !== 'expected' && followUp !== 'none') return rejected(`${at}/followUp`, 'value')
+  const declared = DECLARED_CHANGES.find(known => known === change)
+  if (declared === undefined) return rejected(`${at}/change`, 'value')
+  const stated = Object.hasOwn(record.ok, 'continues')
+  if (stated !== Object.hasOwn(record.ok, 'basis')) return rejected(`${at}/basis`, 'missing')
+  if (!stated) return succeed({ chain: { followUp, change: declared } })
+  const continues = decodeModelCallId(record.ok.continues)
+  if (!('ok' in continues)) return rejected(`${at}/continues`, 'value')
+  const basis = chainBasis({ closed, adoption }, record.ok.basis, `${at}/basis`)
+  if ('failure' in basis) return basis
+  return succeed({
+    chain: { followUp, change: declared, continues: continues.ok, basis: basis.ok },
+  })
 }
 function contextWindowOf(
   input: Record<string, unknown>,

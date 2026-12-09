@@ -10,8 +10,9 @@
 (* to Cap. The wait lives in a table entry of the delivery (`delay > 0`).  *)
 (* A saved push settles the delivery. A definite failure (the receiver     *)
 (* answers denied or invalid, or throws) keeps it owed, writes a named     *)
-(* warning, and clears the pacing: the next trouble starts at the first    *)
-(* wait again. A delivery also leaves the owed state from outside: its     *)
+(* warning, and paces the next push by the same rule: every push that is   *)
+(* not saved waits, whatever the receiver said. A delivery also leaves the *)
+(* owed state from outside: its                                            *)
 (* call is revoked, the delivery is excluded, or the executor abandons the *)
 (* call. The table entry follows the delivery and goes with it. The        *)
 (* receiver changes freely between pushes, so the model covers every       *)
@@ -30,7 +31,7 @@ CONSTANTS
   MaxPushes,         \* the bound on pushes per delivery that keeps the model finite
   NoPacing,          \* a push never waits
   NoCap,             \* the wait keeps doubling past Cap
-  NoReset,           \* a definite failure keeps the current wait
+  HotOnFailure,      \* a definite failure does not pace: the next drive pushes again
   DropOnUnavailable, \* an unavailable answer ends the duty
   SilentPace,        \* a paced push writes no warning
   SilentFailure,     \* a definite failure writes no warning
@@ -50,7 +51,7 @@ VARIABLES
   delay,       \* per delivery: the wait of its table entry; 0 when it has no entry
   until,       \* per delivery: the clock from which the next push may happen
   pushes,      \* per delivery: how many pushes happened
-  streak,      \* per delivery: consecutive unavailable pushes since the last other answer
+  streak,      \* per delivery: consecutive pushes that were not saved
   streakStart, \* per delivery: the clock of the first push of the streak
   paced,       \* per delivery: how many pushes were answered unavailable
   warns,       \* per delivery: the named pacing warnings written
@@ -62,13 +63,17 @@ vars == <<now, state, receiver, delay, until, pushes, streak, streakStart, paced
 
 Min(a, b) == IF a <= b THEN a ELSE b
 
-(* The wait after `k` consecutive unavailable pushes: D0, 2 D0, ... capped. *)
+(* The wait after `k` consecutive pushes that were not saved: D0, 2 D0, ... capped. *)
 RECURSIVE WaitAfter(_)
 WaitAfter(k) == IF k <= 1 THEN D0 ELSE Min(2 * WaitAfter(k - 1), Cap)
 
 (* The least time between the first push of a streak and its k-th push. *)
 RECURSIVE MinSpan(_)
 MinSpan(k) == IF k <= 1 THEN 0 ELSE MinSpan(k - 1) + WaitAfter(k - 1)
+
+(* The wait a push that was not saved sets: the first wait, then double the last one. *)
+NextWait(d) == IF delay[d] = 0 THEN D0
+               ELSE IF NoCap THEN 2 * delay[d] ELSE Min(2 * delay[d], Cap)
 
 Table == {d \in Deliveries : delay[d] > 0}
 InFlight == {d \in Deliveries : state[d] = "owed"}
@@ -108,10 +113,8 @@ Push(d) ==
   /\ (NoPacing \/ now >= until[d])
   /\ pushes' = [pushes EXCEPT ![d] = @ + 1]
   /\ \/ /\ receiver[d] = "unavailable"
-        /\ LET next == IF delay[d] = 0 THEN D0
-                       ELSE IF NoCap THEN 2 * delay[d] ELSE Min(2 * delay[d], Cap)
-           IN /\ delay' = [delay EXCEPT ![d] = next]
-              /\ until' = [until EXCEPT ![d] = now + next]
+        /\ delay' = [delay EXCEPT ![d] = NextWait(d)]
+        /\ until' = [until EXCEPT ![d] = now + NextWait(d)]
         /\ streak' = [streak EXCEPT ![d] = @ + 1]
         /\ streakStart' = [streakStart EXCEPT ![d] = IF streak[d] = 0 THEN now ELSE @]
         /\ paced' = [paced EXCEPT ![d] = @ + 1]
@@ -126,12 +129,13 @@ Push(d) ==
         /\ UNCHANGED <<streakStart, paced, warns, failures, failWarns>>
      \/ /\ receiver[d] \in Failures
         /\ state' = [state EXCEPT ![d] = IF DropOnFailure THEN "dropped" ELSE "owed"]
-        /\ delay' = [delay EXCEPT ![d] = IF NoReset THEN @ ELSE 0]
-        /\ until' = [until EXCEPT ![d] = now]
-        /\ streak' = [streak EXCEPT ![d] = 0]
+        /\ delay' = [delay EXCEPT ![d] = IF HotOnFailure THEN 0 ELSE NextWait(d)]
+        /\ until' = [until EXCEPT ![d] = IF HotOnFailure THEN now ELSE now + NextWait(d)]
+        /\ streak' = [streak EXCEPT ![d] = @ + 1]
+        /\ streakStart' = [streakStart EXCEPT ![d] = IF streak[d] = 0 THEN now ELSE @]
         /\ failures' = [failures EXCEPT ![d] = @ + 1]
         /\ failWarns' = [failWarns EXCEPT ![d] = IF SilentFailure THEN @ ELSE @ + 1]
-        /\ UNCHANGED <<streakStart, paced, warns>>
+        /\ UNCHANGED <<paced, warns>>
   /\ UNCHANGED <<now, receiver>>
 
 (* A delivery that is still owed leaves from outside: its call is revoked, the delivery is
@@ -165,8 +169,8 @@ TypeOK ==
   /\ \A d \in Deliveries : failures[d] \in 0..pushes[d]
   /\ warns \in [Deliveries -> Nat] /\ failWarns \in [Deliveries -> Nat]
 
-(* Q1. No hot loop: the k-th consecutive unavailable push happens no earlier than the sum of
-   the first k-1 waits after the streak began. Pushes within one horizon are therefore
+(* Q1. No hot loop: the k-th consecutive push that was not saved happens no earlier than the
+   sum of the first k-1 waits after the streak began, whatever the receiver answered. Pushes within one horizon are therefore
    bounded by a function of the horizon, D0 and Cap, not by how often the executor drives. *)
 PushesPaced ==
   \A d \in Deliveries :
@@ -179,11 +183,7 @@ DelayCapped == \A d \in Deliveries : delay[d] <= Cap
    until a saved push or until it leaves from outside. *)
 OwedUntilSaved == \A d \in Deliveries : state[d] # "dropped"
 
-(* Q4. An answer without `unavailable` clears the pacing: outside a streak nothing is owed
-   to the backoff, so the next trouble starts at the first wait. *)
-ResetAfterAnswer == \A d \in Deliveries : streak[d] = 0 => delay[d] = 0
-
-(* Q5. Every paced push wrote its named warning: the wait is never silent. *)
+(* Q5. Every push answered `unavailable` wrote its named warning: the wait is never silent. *)
 WarnPerPacedPush == \A d \in Deliveries : warns[d] = paced[d]
 
 (* Q6 (O1). Every definite failure wrote its named warning: a failed push never leaves

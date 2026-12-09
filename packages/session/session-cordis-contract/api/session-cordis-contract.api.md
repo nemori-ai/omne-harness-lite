@@ -667,6 +667,7 @@ export interface SessionAdoptedRequests<P> {
         access: Access<P>;
         session: SessionId;
         reference?: string;
+        inherited?: true;
     }>): Promise<SessionAdoptedRequestRead>;
     readRequestChoices(input: Readonly<{
         access: Access<P>;

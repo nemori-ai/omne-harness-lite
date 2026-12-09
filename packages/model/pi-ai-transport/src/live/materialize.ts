@@ -70,7 +70,8 @@ export async function materializeLive(
         }
         const headers = secret === null ? {} : { authorization: `Bearer ${secret}` }
         const socket = config.liveSocket ?? nodeSocket
-        const common = { url: route.url, headers, accounting: route.accounting, socket }
+        const asks = send.asks ?? []
+        const common = { url: route.url, headers, accounting: route.accounting, asks, socket }
         const ended = () => seat.ok.release()
         if (device !== undefined) {
           const create = config.liveCreate ?? fetchCreate

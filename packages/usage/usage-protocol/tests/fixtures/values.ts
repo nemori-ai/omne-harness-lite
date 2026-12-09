@@ -15,8 +15,10 @@ export const measures = {
     toFirstContent: { count: 2, p50: 310, p90: 900 },
     whole: { count: 0, p50: null, p90: null },
   },
+  cacheLost: { declared: '100', expired: '0', upstream: '30', unexplained: '0' },
   rates: {
     cacheHit: { kind: 'known', value: '0.75' },
+    cacheEfficiency: { kind: 'known', value: '0.84' },
     reasoningShare: { kind: 'unknown' },
     retry: { kind: 'known', value: '0.25' },
     failure: { kind: 'known', value: '0' },
@@ -38,7 +40,7 @@ export const result = {
     sources: ['model', 'tool'],
     undated: 2,
     costUnknown: 1,
-    excluded: { cacheHit: 0, reasoningShare: 1, outputPerSecond: 0 },
+    excluded: { cacheHit: 0, cacheEfficiency: 1, reasoningShare: 1, outputPerSecond: 0 },
     earliest: null,
   },
 }

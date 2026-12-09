@@ -4,6 +4,7 @@ import {
   LIVE_REPRESENTATION,
   type Adoption,
   type FixedModelRequest,
+  type LiveAsk,
   type LlmModelRequest,
   type Supplier,
   type TransportFailure,
@@ -45,6 +46,7 @@ import {
   type OmittedBlocks,
   type PiMediaReader,
 } from './media.ts'
+import type { ContinuedMarks } from './wire-prefix.ts'
 
 /** A binding paired with the request it sends: where it goes, how it is written, how the answer is read. */
 export type PiRequestSend = Readonly<{
@@ -52,6 +54,7 @@ export type PiRequestSend = Readonly<{
   endpoint: ProviderEndpoint
   representation: Adoption
   replayFormat: string | null
+  conversation?: true
   requestBytes?: number
   imageCount?: number
   references: readonly ContentReference[]
@@ -69,6 +72,7 @@ export type PiRequestSend = Readonly<{
     media: readonly PiMaterializedMedia[],
     resent: TransportDispatch['resent'],
     omitted?: OmittedBlocks,
+    continued?: ContinuedMarks,
   ): Outcome<
     Readonly<{
       body: JsonValue
@@ -92,6 +96,7 @@ export type PiLiveSend = Readonly<{
   representation: Adoption
   via: 'link' | 'direct'
   start: Readonly<Record<string, unknown>>
+  asks?: readonly LiveAsk[]
   release(): Promise<void>
 }>
 export type PiSend = PiRequestSend | PiLiveSend
@@ -140,19 +145,21 @@ function chatSend(
       endpoint: binding.endpoint,
       representation: request.representation,
       replayFormat: binding.replayFormat,
+      conversation: true,
       ...(binding.requestBytes === undefined ? {} : { requestBytes: binding.requestBytes }),
       ...(binding.imageCount === undefined ? {} : { imageCount: binding.imageCount }),
       references: uniqueReferences(mediaPlaces(request)),
       images: imagePlaces(request, binding.mediaLimits),
       media: (read, signal) => gatherMedia({ request, binding, read, signal }),
       readImage: (read, image, signal) => readOne(read, image.reference, image.limits, signal),
-      encode: (media, resent, omitted) =>
+      encode: (media, resent, omitted, continued) =>
         binding.encode({
           request,
           media,
           declaration,
           resent,
           ...(omitted === undefined ? {} : { omitted }),
+          ...(continued === undefined ? {} : { continued }),
         }),
       createDecoder: accounting => binding.createDecoder({ request, accounting }),
       release: binding.release,
@@ -201,12 +208,12 @@ export function sendOf(
     case 'live': {
       if (!isBindingOf(binding, 'live')) return unsupported('request.kind')
       if (request.standby !== undefined) return unsupported('request.standby')
-      const { instructions, history, voice, media } = request
+      const { instructions, history, voice, media, asks = [] } = request
       const model = binding.supplier.model
       const start =
         media.via === 'link'
-          ? startMessage({ model, instructions, history, voice, audio: media.audio })
-          : directSession({ model, instructions, history, voice })
+          ? startMessage({ model, instructions, history, voice, audio: media.audio, asks })
+          : directSession({ model, instructions, history, voice, asks })
       if ('failure' in start) return unsupported(start.failure)
       const { adoption, release } = binding
       return {
@@ -216,6 +223,7 @@ export function sendOf(
           representation: LIVE_REPRESENTATION,
           via: media.via,
           start: start.ok,
+          ...(asks.length === 0 ? {} : { asks }),
           release,
         },
       }

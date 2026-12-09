@@ -39,6 +39,12 @@ export declare const usageProtocol: {
                         readonly groups: readonly {
                             readonly key: readonly (string | null)[];
                             readonly measures: {
+                                readonly cacheLost?: {
+                                    readonly declared: string;
+                                    readonly expired: string;
+                                    readonly unexplained: string;
+                                    readonly upstream: string;
+                                };
                                 readonly calls: number;
                                 readonly cost: {
                                     readonly sums: readonly {
@@ -70,6 +76,12 @@ export declare const usageProtocol: {
                                 }[];
                                 readonly interrupted: number;
                                 readonly rates: {
+                                    readonly cacheEfficiency?: {
+                                        readonly kind: "known";
+                                        readonly value: string;
+                                    } | {
+                                        readonly kind: "unknown";
+                                    };
                                     readonly cacheHit: {
                                         readonly kind: "known";
                                         readonly value: string;
@@ -134,6 +146,12 @@ export declare const usageProtocol: {
                         }[];
                         readonly start: import("@omne-harness/utc-instant").Instant;
                         readonly total: {
+                            readonly cacheLost?: {
+                                readonly declared: string;
+                                readonly expired: string;
+                                readonly unexplained: string;
+                                readonly upstream: string;
+                            };
                             readonly calls: number;
                             readonly cost: {
                                 readonly sums: readonly {
@@ -165,6 +183,12 @@ export declare const usageProtocol: {
                             }[];
                             readonly interrupted: number;
                             readonly rates: {
+                                readonly cacheEfficiency?: {
+                                    readonly kind: "known";
+                                    readonly value: string;
+                                } | {
+                                    readonly kind: "unknown";
+                                };
                                 readonly cacheHit: {
                                     readonly kind: "known";
                                     readonly value: string;
@@ -231,6 +255,7 @@ export declare const usageProtocol: {
                         readonly costUnknown: number;
                         readonly earliest: import("@omne-harness/utc-instant").Instant | null;
                         readonly excluded: {
+                            readonly cacheEfficiency?: number;
                             readonly cacheHit: number;
                             readonly outputPerSecond: number;
                             readonly reasoningShare: number;
@@ -241,6 +266,12 @@ export declare const usageProtocol: {
                     readonly groups: readonly {
                         readonly key: readonly (string | null)[];
                         readonly measures: {
+                            readonly cacheLost?: {
+                                readonly declared: string;
+                                readonly expired: string;
+                                readonly unexplained: string;
+                                readonly upstream: string;
+                            };
                             readonly calls: number;
                             readonly cost: {
                                 readonly sums: readonly {
@@ -272,6 +303,12 @@ export declare const usageProtocol: {
                             }[];
                             readonly interrupted: number;
                             readonly rates: {
+                                readonly cacheEfficiency?: {
+                                    readonly kind: "known";
+                                    readonly value: string;
+                                } | {
+                                    readonly kind: "unknown";
+                                };
                                 readonly cacheHit: {
                                     readonly kind: "known";
                                     readonly value: string;
@@ -335,6 +372,12 @@ export declare const usageProtocol: {
                         };
                     }[];
                     readonly total: {
+                        readonly cacheLost?: {
+                            readonly declared: string;
+                            readonly expired: string;
+                            readonly unexplained: string;
+                            readonly upstream: string;
+                        };
                         readonly calls: number;
                         readonly cost: {
                             readonly sums: readonly {
@@ -366,6 +409,12 @@ export declare const usageProtocol: {
                         }[];
                         readonly interrupted: number;
                         readonly rates: {
+                            readonly cacheEfficiency?: {
+                                readonly kind: "known";
+                                readonly value: string;
+                            } | {
+                                readonly kind: "unknown";
+                            };
                             readonly cacheHit: {
                                 readonly kind: "known";
                                 readonly value: string;
@@ -472,6 +521,18 @@ export declare const usageProtocol: {
                     readonly entries: readonly {
                         readonly accounted: boolean;
                         readonly at: import("@omne-harness/utc-instant").Instant | null;
+                        readonly cache?: {
+                            readonly kind: "measured";
+                            readonly lost: {
+                                readonly declared: string;
+                                readonly expired: string;
+                                readonly unexplained: string;
+                                readonly upstream: string;
+                            };
+                            readonly read: string;
+                        } | {
+                            readonly kind: "unmeasured";
+                        };
                         readonly cause: string | null;
                         readonly connectRetries: number;
                         readonly consumer: {

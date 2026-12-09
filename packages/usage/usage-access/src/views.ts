@@ -32,6 +32,9 @@ const measuresOf = (measures: UsageMeasures) => ({
   ...measures,
   rates: {
     cacheHit: ratioOf(measures.rates.cacheHit),
+    ...(measures.rates.cacheEfficiency === undefined
+      ? {}
+      : { cacheEfficiency: ratioOf(measures.rates.cacheEfficiency) }),
     reasoningShare: ratioOf(measures.rates.reasoningShare),
     retry: ratioOf(measures.rates.retry),
     failure: ratioOf(measures.rates.failure),

@@ -7,6 +7,7 @@ import type {
   CallAccess,
   CallState,
   DispatchProgress,
+  ContinuedCall,
   MaterializationReceipt,
   MaterializedMedium,
   ModelFault,
@@ -178,6 +179,7 @@ it('a materialization receipt names the supplier, the representation and the pay
     | 'omitted'
     | 'replayFormat'
     | 'replayPrefix'
+    | 'wire'
     | 'replayCarried'
   >()
   expectTypeOf<MaterializationReceipt['media']>().toEqualTypeOf<
@@ -545,12 +547,15 @@ it('ModelCommands writes with the generation and the expected revision, and read
   })
   expectTypeOf<ModelCommands<string>['preserve']>().returns.toEqualTypeOf<Reply<Snapshot>>()
   expectTypeOf<ModelCommands<string>['settle']>().returns.toEqualTypeOf<Reply<Settlement>>()
-  expectTypeOf<ModelCommands<string>['recordMaterialization']>()
-    .parameter(0)
-    .toEqualTypeOf<
-      WriteContext &
-        Readonly<{ dispatch: typeof dispatch; receipt: MaterializationReceipt; window: string }>
-    >()
+  expectTypeOf<ModelCommands<string>['recordMaterialization']>().parameter(0).toEqualTypeOf<
+    WriteContext &
+      Readonly<{
+        dispatch: typeof dispatch
+        receipt: MaterializationReceipt
+        window: string
+        continued?: ContinuedCall
+      }>
+  >()
   expectTypeOf<ModelCommands<string>['acquireRead']>()
     .parameter(0)
     .toEqualTypeOf<Mutation<string> & Readonly<{ result: ResultVersion }>>()

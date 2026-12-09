@@ -100,6 +100,28 @@ describe('what the model is told of a live call, one reminder for each frame and
     expect(new Set(heard.map(each => each.reminder.id)).size).toBe(heard.length)
   })
 
+  it('says an answer with its question, whose words it weighs and its probability, and frames it by its number alone (C503)', () => {
+    const answer = (seq: number, who: 'caller' | 'model', name: string, probability: number) =>
+      ({
+        seq,
+        at: `t${String(seq)}`,
+        event: { t: 'answer', name, who, probability, startMs: 0, endMs: 9 },
+      }) as const
+    const heard = liveFramesHeard(
+      producer,
+      [answer(1, 'caller', 'end_call', 0.97), answer(2, 'model', 'farewell', 1)],
+      source,
+    )
+    expect(heard.map(textOf)).toEqual([
+      "Live call call-7: question end_call on the caller's last words: probability 0.97.",
+      "Live call call-7: question farewell on the model's last words: probability 1.",
+    ])
+    expect(heard.map(each => each.frame)).toEqual([
+      { call: 'call-7', kind: 'answer', seq: 1 },
+      { call: 'call-7', kind: 'answer', seq: 2 },
+    ])
+  })
+
   it('keeps the mark what was said ends in, a comma too, and adds a full stop only where there is none', () => {
     const say = (seq: number, text: string): LiveFrame => ({
       seq,

@@ -40,6 +40,14 @@ export type LiveEvent =
       endMs: number
       text: string
     }>
+  | Readonly<{
+      t: 'answer'
+      name: string
+      who: 'caller' | 'model'
+      probability: number
+      startMs: number
+      endMs: number
+    }>
   | Readonly<{ t: 'delegation'; id: string; offsetMs: number }>
   | Readonly<{ t: 'asleep'; on: boolean }>
   | Readonly<{ t: 'command'; id: ModelOperationId; outcome: LiveCommandOutcome }>

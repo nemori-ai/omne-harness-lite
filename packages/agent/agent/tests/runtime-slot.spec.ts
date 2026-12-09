@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { AgentExecutionId, Failure } from '@omne-harness/agent-contract'
+import type {
+  AgentExecutionId,
+  ExecutionRevision,
+  Failure,
+  LoopStood,
+} from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { HandoverAnswer, HandoverAsked } from '../src/engine/handover.ts'
 import { RuntimeSlot, drainingRefusal, type Attempt, type SlotDrive } from '../src/engine/slot.ts'
@@ -14,6 +19,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 function fakeDrive(of: AgentExecutionId, at = HERE) {
   const done = Promise.withResolvers<Failure | null>()
   const asked: HandoverAsked[] = []
+  const stands: { at: LoopStood | null } = { at: null }
   let answer = (): HandoverAnswer => {
     done.resolve(null)
     return succeed(evidence('handed'))
@@ -28,6 +34,7 @@ function fakeDrive(of: AgentExecutionId, at = HERE) {
       source: evidence('attached'),
     },
     run: () => done.promise,
+    decider: { standing: () => stands.at },
     handExecutionOver: request => {
       asked.push(request)
       return Promise.resolve(answer())
@@ -36,8 +43,14 @@ function fakeDrive(of: AgentExecutionId, at = HERE) {
   const refuses = (failure: Failure) => {
     answer = () => fail(failure)
   }
-  return { drive, asked, end: () => done.resolve(null), refuses }
+  return { drive, asked, stands, end: () => done.resolve(null), refuses }
 }
+const stood = (revision: number, node: string): LoopStood => ({
+  revision: `revision-${revision}` as ExecutionRevision,
+  root: { node, call: revision, walked: [], shares: null },
+  detached: [],
+  exits: [],
+})
 
 const slotOf = (stopped: AgentExecutionId[] = []) =>
   new RuntimeSlot<SlotDrive, string>(HERE, executionStopped => stopped.push(executionStopped))
@@ -234,6 +247,64 @@ describe('the slot of a runtime', () => {
   it('ends the observation as retired once a quiesce drained the slot', async () => {
     const slot = slotOf()
     const seen = slot.observe(new AbortController().signal)
+    await seen.next()
+    await slot.quiesce(passes, QUIESCE, evidence('reason'), withdrawn)
+    expect((await seen.next()).value).toEqual({ kind: 'ended', reason: 'retired' })
+  })
+
+  it('shows where an execution stands at once, then each change: absent until its drive folded a read, absent again once the drive left', async () => {
+    const slot = slotOf()
+    const watch = new AbortController()
+    const seen = slot.standings(A, watch.signal)
+    const next = async () => (await seen.next()).value
+    expect(await next()).toEqual({ kind: 'absent' })
+    const a = fakeDrive(A)
+    await slot.admit(admitted(), driven(a.drive))
+    a.stands.at = stood(1, 'take')
+    slot.wake()
+    expect(await next()).toEqual({ kind: 'standing', value: stood(1, 'take') })
+    a.stands.at = stood(2, 'model')
+    slot.wake()
+    expect(await next()).toEqual({ kind: 'standing', value: stood(2, 'model') })
+    a.end()
+    expect(await next()).toEqual({ kind: 'absent' })
+    watch.abort()
+    expect(await next()).toEqual({ kind: 'ended', reason: 'closed' })
+  })
+
+  it('shows a standing once however many reads were folded to it: a later revision of the same standing is no change', async () => {
+    const slot = slotOf()
+    const a = fakeDrive(A)
+    await slot.admit(admitted(), driven(a.drive))
+    a.stands.at = stood(1, 'take')
+    const seen = slot.standings(A, new AbortController().signal)
+    expect((await seen.next()).value).toEqual({ kind: 'standing', value: stood(1, 'take') })
+    const later = seen.next()
+    a.stands.at = { ...stood(1, 'take'), revision: stood(5, 'take').revision }
+    slot.wake()
+    await settle()
+    a.stands.at = { ...stood(3, 'model'), revision: stood(6, 'model').revision }
+    slot.wake()
+    expect((await later).value).toMatchObject({ value: { root: { node: 'model' } } })
+  })
+
+  it('misses no change made between two looks, and shows the standing of no other execution', async () => {
+    const slot = slotOf()
+    const a = fakeDrive(A)
+    await slot.admit(admitted(), driven(a.drive))
+    a.stands.at = stood(1, 'take')
+    const seen = slot.standings(A, new AbortController().signal)
+    const other = slot.standings(B, new AbortController().signal)
+    await seen.next()
+    a.stands.at = stood(2, 'model')
+    slot.wake()
+    expect((await seen.next()).value).toEqual({ kind: 'standing', value: stood(2, 'model') })
+    expect((await other.next()).value).toEqual({ kind: 'absent' })
+  })
+
+  it('ends the standing shown as retired once a quiesce drained the slot', async () => {
+    const slot = slotOf()
+    const seen = slot.standings(A, new AbortController().signal)
     await seen.next()
     await slot.quiesce(passes, QUIESCE, evidence('reason'), withdrawn)
     expect((await seen.next()).value).toEqual({ kind: 'ended', reason: 'retired' })

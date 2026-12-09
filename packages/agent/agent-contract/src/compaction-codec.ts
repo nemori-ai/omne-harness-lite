@@ -4,6 +4,7 @@ import { judgeContentBlock } from '@omne-harness/content-block'
 import { judgeJsonValue } from '@omne-harness/json-text'
 import { judgeMessage, parseMessageId, parseRecordEntryRef } from '@omne-harness/message'
 import {
+  DECLARED_CHANGES,
   OVER_LIMIT_METRICS,
   decodeModelCallId,
   judgeModelParameters,
@@ -114,24 +115,29 @@ const selectedProfile = checked(value => {
     ? succeed({ ...parsed.ok, selectable: true as const })
     : fail('profile')
 })
-const input = z.strictObject({
-  outputMessageId: messageId,
-  history,
-  frame,
-  target: z.strictObject({
-    profile: selectedProfile,
-    parameters: checked(judgeModelParameters),
-    representation: adopted,
-    measurement: adopted,
-    goals: z.array(
-      z.strictObject({
-        metric: z.enum(OVER_LIMIT_METRICS),
-        relation: z.enum(['less-than', 'at-most']),
-        limit: integer,
-      }),
-    ),
-  }),
-})
+const input = z
+  .strictObject({
+    outputMessageId: messageId,
+    history,
+    frame,
+    target: z.strictObject({
+      profile: selectedProfile,
+      parameters: checked(judgeModelParameters),
+      representation: adopted,
+      measurement: adopted,
+      goals: z.array(
+        z.strictObject({
+          metric: z.enum(OVER_LIMIT_METRICS),
+          relation: z.enum(['less-than', 'at-most']),
+          limit: integer,
+        }),
+      ),
+    }),
+    continues: z
+      .strictObject({ call: checked(decodeModelCallId), change: z.enum(DECLARED_CHANGES) })
+      .optional(),
+  })
+  .transform(({ continues, ...rest }) => (continues === undefined ? rest : { ...rest, continues }))
 const request = z.strictObject({
   ref: taskRef,
   provider: adopted,

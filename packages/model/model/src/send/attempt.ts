@@ -25,6 +25,7 @@ import {
   type SendResult,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
+import { continuedField, prepareContinuing } from '../cache/continued.ts'
 import { offerOf } from '../live/handshake.ts'
 import { SendLifetime, ownedFacts } from './lifetime.ts'
 import type {
@@ -209,13 +210,26 @@ async function acquireResources<P>(
   if ('failure' in acquired) return acquired
   attempt.lifetime.resource = acquired.ok
   const sent = dispatchOf(resentOf(input.request, dispatch), device.ok)
-  const prepared = await acquired.ok.transport.prepare(input.request, input.supplier, sent)
+  const prepared = await prepareContinuing(acquired.ok, attempt.lifetime, input, sent)
   if ('failure' in prepared) return transportRefusal(prepared.failure)
   attempt.lifetime.prepared = prepared.ok
   const materialized = await prepared.ok.materialize(attempt.signal)
   if ('failure' in materialized) return transportRefusal(materialized.failure)
   attempt.lifetime.materialized = materialized.ok
   return materialized
+}
+
+function receiptMatches<P>(
+  receipt: MaterializationReceipt,
+  original: MaterializationReceipt,
+  input: SendDemand<P>,
+): boolean {
+  return (
+    isDeepStrictEqual(receipt, original) &&
+    isDeepStrictEqual(receipt.supplier, input.supplier.adoption) &&
+    isDeepStrictEqual(receipt.representation, requestRepresentation(input.request)) &&
+    /^[0-9a-f]{64}$/u.test(receipt.payloadDigest)
+  )
 }
 
 export function createAttemptRunner<P>(
@@ -329,18 +343,6 @@ export function createAttemptRunner<P>(
       return { kind: 'refused', failure: unavailable('model-credential', 'credential-unavailable') }
     }
   }
-  function receiptMatches(
-    receipt: MaterializationReceipt,
-    original: MaterializationReceipt,
-    input: SendDemand<P>,
-  ): boolean {
-    return (
-      isDeepStrictEqual(receipt, original) &&
-      isDeepStrictEqual(receipt.supplier, input.supplier.adoption) &&
-      isDeepStrictEqual(receipt.representation, requestRepresentation(input.request)) &&
-      /^[0-9a-f]{64}$/u.test(receipt.payloadDigest)
-    )
-  }
   async function acquire(id: string, attempt: SendAttempt<P>): Promise<Progress> {
     const input = attempt.input
     const records = await commands.dispatches(input)
@@ -387,6 +389,7 @@ export function createAttemptRunner<P>(
           dispatch: input.dispatch,
           receipt,
           window: attempt.window,
+          ...continuedField(attempt.lifetime),
         },
         confirmation: 'new',
         run: entry => confirmedForStart(options, entry, commands.recordMaterialization(entry)),

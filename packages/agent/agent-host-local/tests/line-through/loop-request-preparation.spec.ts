@@ -199,9 +199,15 @@ describe('a model result whose saved material is broken', () => {
     },
   )
 
-  it('with a broken schema ends the execution failed as a node failure (Agent SPEC 182)', async () => {
+  it('with a broken schema ends the execution failed as a node failure that says which call could not be read (Agent SPEC 182, 197)', async () => {
     const { w, landed } = await brokenRun('schema')
     expect(await ended(w)).toBe('failed')
     expect(endOf(landed)).toMatchObject([{ kind: 'node-failed' }])
+    const said = landed.flatMap(entry =>
+      entry.kind === 'finished' && entry.outcome.kind === 'fail'
+        ? [entry.outcome.failure.diagnostic]
+        : [],
+    )
+    expect(said).toEqual([expect.stringMatching(/^the model result of call \d+ is not readable$/u)])
   })
 })

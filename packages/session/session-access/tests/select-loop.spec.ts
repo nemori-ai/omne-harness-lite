@@ -89,7 +89,7 @@ describe('select-loop', () => {
   it('default clears the selection without asking about any name', async () => {
     const world = createWorld()
     const session = await created(world)
-    world.loopReads.answer({ ...HELD, loop: 'careful', revision: '4' })
+    world.loopReads.answer({ ...HELD, loop: 'careful', selected: 'named', revision: '4' })
     expect(await select(world, session, null)).toEqual({
       outcome: 'succeeded',
       body: { controlId: 'control-1', loop: null },
@@ -101,20 +101,32 @@ describe('select-loop', () => {
   it('the selection it already has commits nothing; the same control identity recalls its commit', async () => {
     const world = createWorld()
     const session = await created(world)
-    world.loopReads.answer({ ...HELD, loop: 'careful', revision: '4' })
+    world.loopReads.answer({ ...HELD, loop: 'careful', selected: 'named', revision: '4' })
     expect(await select(world, session, 'careful', 'control-2')).toEqual({
       outcome: 'no-change',
       body: { loop: 'careful' },
     })
     expect(changes(world)).toEqual([])
-    world.loopReads.answer({ ...HELD, loop: null, revision: '4' })
+    world.loopReads.answer({ ...HELD, loop: null, selected: 'none', revision: '4' })
     await select(world, session, 'careful', 'control-3')
-    world.loopReads.answer({ ...HELD, loop: 'careful', revision: '5' })
+    world.loopReads.answer({ ...HELD, loop: 'careful', selected: 'named', revision: '5' })
     expect(await select(world, session, 'careful', 'control-3')).toEqual({
       outcome: 'succeeded',
       body: { controlId: 'control-3', loop: 'careful' },
     })
     expect(changes(world)).toHaveLength(1)
+  })
+
+  it('reads a call record through the contribution: an entry of the session that is no record is not found (C408)', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    expect(
+      await ops(world)['read-call-record'](as(loginIdentity(ALICE)), {
+        tenant: ALICE.tenant,
+        session,
+        entry: '1',
+      }),
+    ).toEqual({ outcome: 'not-found', body: {} })
   })
 
   it('cannot read the selection: answers the basis unavailable before anything else', async () => {
@@ -163,7 +175,7 @@ describe('select-loop', () => {
   it('the selection it already has: a recall that cannot be read or is refused is passed on', async () => {
     const world = createWorld()
     const session = await created(world)
-    world.loopReads.answer({ ...HELD, loop: 'careful', revision: '4' })
+    world.loopReads.answer({ ...HELD, loop: 'careful', selected: 'named', revision: '4' })
     world.session.controls.failQueryWith({ kind: 'archived' })
     expect(await select(world, session, 'careful')).toEqual({ outcome: 'archived', body: {} })
     world.session.controls.failQueryWith(undefined)
@@ -186,17 +198,27 @@ describe('read-loop-selection', () => {
   const read = (world: World, session: string) =>
     ops(world)['read-loop-selection'](as(loginIdentity(ALICE)), { tenant: ALICE.tenant, session })
 
-  it('answers the selected name, or none, with the revision it was read at', async () => {
+  it('answers the selected name, or none, and which kind it is, with the revision it was read at', async () => {
     const world = createWorld()
     const session = await created(world)
     expect(await read(world, session)).toEqual({
       outcome: 'succeeded',
-      body: { loop: null, revision: '1' },
+      body: { loop: null, selected: 'none', revision: '1' },
     })
-    world.loopReads.answer({ ...HELD, loop: 'careful', revision: '9' })
+    world.loopReads.answer({ ...HELD, loop: 'careful', selected: 'named', revision: '9' })
     expect(await read(world, session)).toEqual({
       outcome: 'succeeded',
-      body: { loop: 'careful', revision: '9' },
+      body: { loop: 'careful', selected: 'named', revision: '9' },
+    })
+  })
+
+  it('says a graph handed in when the session was created is one, not a name (C408)', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    world.loopReads.answer({ ...HELD, loop: 'sha256:1', selected: 'graph', revision: '2' })
+    expect(await read(world, session)).toEqual({
+      outcome: 'succeeded',
+      body: { loop: 'sha256:1', selected: 'graph', revision: '2' },
     })
   })
 

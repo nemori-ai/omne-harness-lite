@@ -426,7 +426,7 @@ const LIVE = OPENAI_LIVE_RECORDS.find(each => each.name === 'gpt-live-1.1')
 
 describe('the live record of gpt-live-1.1', () => {
   it('states the four limits of a session, each with where it was measured or read', () => {
-    expect(LIVE?.revision).toBe('3')
+    expect(LIVE?.revision).toBe('4')
     const limits = LIVE?.live.limits
     expect(limits === undefined ? null : Object.keys(limits)).toEqual([
       'instructionsTokens',
@@ -462,6 +462,19 @@ describe('the live record of gpt-live-1.1', () => {
       expect(direct).toContain(fact)
     const [profile] = officialOpenAiLiveProfiles({ retryPolicy: RETRY })
     expect(profile?.media).toEqual(['link', 'direct'])
+  })
+
+  it('states that it answers the questions of a request, by the calls of probe 503, and its profile says so (C503)', () => {
+    const asks = LIVE?.live.asks?.evidence ?? ''
+    expect(asks).toMatch(/^measured 2026-12-08 \(probe 503,/)
+    for (const fact of [
+      'source_event_id',
+      'on the side channel of a direct call too',
+      'not measured',
+    ])
+      expect(asks).toContain(fact)
+    const [profile] = officialOpenAiLiveProfiles({ retryPolicy: RETRY })
+    expect(profile?.asks).toBe(true)
   })
 
   it('gives its official profile the four limits', () => {

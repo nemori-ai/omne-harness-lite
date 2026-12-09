@@ -117,7 +117,13 @@ it('uses a fresh measurement and exact access/profile/lineage for every candidat
       lineage: { sources: [{ message: first.message.id, call }] },
     })),
   )
-  expect(f.measurements.every(given => given.assembled === assembled)).toBe(true)
+  for (const given of f.measurements) {
+    expect(given.assembled.messages).toBe(assembled.messages)
+    expect(
+      Object.keys(given.assembled).filter(key => key in { followUp: 0, change: 0, continues: 0 }),
+    ).toEqual([])
+  }
+  expect(f.measurements).toHaveLength(2)
   expect(f.releases()).toBe(2)
 })
 

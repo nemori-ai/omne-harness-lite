@@ -152,6 +152,7 @@ async function toolsStayNeutralDeclarations(): Promise<void> {
 }
 
 const SENT_FIELDS = [
+  'chain',
   'declarations',
   'fallback',
   'kind',

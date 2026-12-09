@@ -66,7 +66,7 @@ function caseOf(
   const f = fixture()
   const rows = m.texts.map((t, i) => rowWith(i, message(t, String(i).padStart(22, 'a'))))
   const last = rows.length - 1
-  const seen: M.AssembledModelInput[] = []
+  const seen: M.AssembledContent[] = []
   const input: Snapshot = {
     ...f.input,
     history: { target, epoch, upper: upper(last) },

@@ -40,7 +40,6 @@ import {
   type Waiting,
   type CompactionProviderBinding,
   loopPointPosition,
-  type LoopFinalStanding,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentConfiguration, AgentDependencies } from '../construction.ts'
@@ -182,6 +181,7 @@ export type DriveFor<P> = Readonly<{
   nested: () => readonly NestedRequest[]
   endedFailed: (failure: LoopFailure) => void
   waiting: (failure: Unavailable, calls: number) => void
+  stood: () => void
   measurer: AgentMeasurer
 }>
 
@@ -250,7 +250,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.closes = of.closes
     this.backoffMs = of.backoffMs
     this.callLimit = of.callLimit
-    this.decider = graphDecider(of.loop.graph, { transitions: of.transitionLimit }, of.attendance)
+    const budget = { transitions: of.transitionLimit }
+    this.decider = graphDecider(of.loop.graph, budget, of.attendance, of.stood)
     this.compactionProvider = of.compactionProvider
     this.toolConcurrency = of.toolConcurrency
     this.endedFailed = of.endedFailed
@@ -461,9 +462,9 @@ export class LoopDrive<P, B extends ContentBlock> {
     const asked = view.calls.find(isAskedEnd)
     if (asked !== undefined)
       return this.ends.close(read.ok, view, { ...asked.target, kind: 'asked', call: asked.call })
-    const answers = await this.answers.of(read.ok, view)
-    if ('failure' in answers) return this.unless(answers.failure)
-    const woke = this.decider.wake(view, answers.ok)
+    const woken = await this.answers.wake(read.ok, view)
+    if ('failure' in woken) return this.unless(woken.failure)
+    const woke = woken.ok
     switch (woke.kind) {
       case 'waiting':
         return 'idle'
@@ -913,15 +914,6 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (wait === this.reportedWait) return
     this.reportedWait = wait
     this.waiting(failure, this.reached)
-  }
-
-  async standingAtEnd(
-    read: LoopRecordRead,
-    view: LoopRecordView,
-  ): Promise<Outcome<LoopFinalStanding, Failure>> {
-    const answers = await this.answers.of(read, view)
-    if ('failure' in answers) return answers
-    return succeed(this.decider.standingAfter(view, answers.ok))
   }
 
   // Each kind of failure a port answers has one handling, whichever port it came from.

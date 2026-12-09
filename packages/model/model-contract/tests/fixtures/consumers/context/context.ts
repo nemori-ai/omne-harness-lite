@@ -47,6 +47,9 @@ function assemble(
     parameters: [],
     representation: chosen.definition.representation,
     source: adoption('context-source'),
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
   }
 }
 

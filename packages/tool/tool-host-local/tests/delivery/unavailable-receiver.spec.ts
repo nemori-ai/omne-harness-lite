@@ -82,7 +82,7 @@ describe('a delivery whose receiver answers unavailable to the push', () => {
     expect(t.warnings).toHaveLength(4)
   })
 
-  it('starts again at the first wait after the receiver answered without unavailable', async () => {
+  it('goes on doubling when the receiver answers with a definite failure in between', async () => {
     const t = await scripted()
     await t.drive()
     t.at(1000)
@@ -94,10 +94,13 @@ describe('a delivery whose receiver answers unavailable to the push', () => {
     expect(ok(await t.drive())).toEqual({ pending: 1 })
     expect(t.warnings).toHaveLength(3)
     expect(t.warnings[2]).toContain('failed definitively')
-    expect(t.warnings[2]).not.toContain('the next push is in')
+    expect(t.warnings[2]).toContain('the next push is in 3000 ms')
     t.answer('unavailable')
     expect(ok(await t.drive())).toEqual({ pending: 1 })
+    expect(t.push).toHaveBeenCalledTimes(3)
+    t.at(6000)
+    expect(ok(await t.drive())).toEqual({ pending: 1 })
     expect(t.push).toHaveBeenCalledTimes(4)
-    expect(t.warnings[3]).toContain('in 1000 ms')
+    expect(t.warnings[3]).toContain('in 3000 ms')
   })
 })

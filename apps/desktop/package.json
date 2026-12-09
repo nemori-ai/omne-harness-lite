@@ -33,6 +33,8 @@
   "dependencies": {
     "@deepseek-ai/cordis": "catalog:",
     "@electron-webhost/port-fetch": "catalog:",
+    "@omne-harness/agent-protocol": "workspace:*",
+    "@omne-harness/agent-ui": "workspace:*",
     "@omne-harness/assembly": "workspace:*",
     "@omne-harness/assembly-cordis": "workspace:*",
     "@omne-harness/assets-protocol": "workspace:*",

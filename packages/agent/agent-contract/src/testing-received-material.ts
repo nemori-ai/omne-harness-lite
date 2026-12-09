@@ -2,11 +2,12 @@ import { judgeContentBlock } from '@omne-harness/content-block'
 import { judgeJsonValue } from '@omne-harness/json-text'
 import { judgePart } from '@omne-harness/message'
 import {
-  OVER_LIMIT_METRICS,
   decodeModelCallId,
   decodeModelOperationId,
   decodeOutputCursor,
   decodeResultVersion,
+  faultProblem,
+  type Termination,
 } from '@omne-harness/model-contract'
 import { decodeToolCallId, decodeToolOperationId } from '@omne-harness/tool-contract'
 import {
@@ -50,38 +51,13 @@ const reference = z
     digest: text.min(1),
   })
   .strict()
-const modelFault = z.intersection(
-  z.object({ diagnostic: text, upstreamStatus: text.nullable() }),
-  z.discriminatedUnion('cause', [
-    z.object({
-      cause: z.enum([
-        'profile-withdrawn',
-        'excluded',
-        'modality',
-        'credential',
-        'input-rejected',
-        'upstream-unavailable',
-        'stream-lost',
-        'runtime-lost',
-        'persistence',
-        'policy-unavailable',
-        'upstream-protocol',
-        'unclassified',
-      ]),
-      replayCarried: z.literal(true).optional(),
-    }),
-    z.object({ cause: z.literal('replay-rejected'), replayCarried: z.literal(true) }),
-    z.object({
-      cause: z.literal('input-over-limit'),
-      reported: z.object({
-        metric: z.enum(OVER_LIMIT_METRICS).nullable(),
-        limit: text.nullable(),
-        actual: text.nullable(),
-      }),
-      replayCarried: z.literal(true).optional(),
-    }),
-  ]),
-)
+type Completed = Extract<Termination, { kind: 'completed' }>['reason']
+const COMPLETED = Object.keys({
+  stop: true,
+  limit: true,
+  'tool-suggestions': true,
+} satisfies Record<Completed, true>) as [Completed, ...Completed[]]
+const modelFault = z.unknown().refine(value => faultProblem(value) === null, 'invalid ModelFault')
 const modelPage = z.object({
   parts: z.array(
     z.intersection(
@@ -104,7 +80,7 @@ const modelPage = z.object({
     termination: z.discriminatedUnion('kind', [
       z.object({
         kind: z.literal('completed'),
-        reason: z.enum(['stop', 'limit', 'tool-suggestions']),
+        reason: z.enum(COMPLETED),
       }),
       z.object({ kind: z.literal('failed'), fault: modelFault }),
       z.object({ kind: z.literal('interrupted'), control: identity(decodeModelOperationId) }),

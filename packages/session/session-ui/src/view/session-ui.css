@@ -635,6 +635,120 @@
     margin: 0;
     font-family: var(--omne-font-mono);
   }
+  .omne-session-main:has(> .omne-session-carrier) {
+    max-width: calc(
+      var(--omne-measure-decision) + var(--omne-dialog-width) + var(--omne-space-section)
+    );
+  }
+  .omne-session-carrier {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-block);
+    min-width: 0;
+    padding-block: var(--omne-space-block);
+  }
+  .omne-session-carrier-head {
+    display: flex;
+    justify-content: flex-end;
+    min-height: var(--omne-control-height);
+  }
+  .omne-session-carrier-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--omne-space-section);
+    min-width: 0;
+  }
+  .omne-session-carrier-body > .omne-session-loop {
+    flex: 2 1 var(--omne-measure-decision);
+  }
+  .omne-session-carrier-stop {
+    display: flex;
+    flex: 1 1 calc(var(--spacing) * 80);
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+  }
+  .omne-session-carrier-title {
+    margin: 0;
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-body);
+    font-weight: var(--omne-weight-strong);
+  }
+  .omne-session-carrier-hint {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-session-carrier-call {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+  }
+  .omne-session-loop {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-block);
+    min-width: 0;
+  }
+  .omne-session-children {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    padding-inline-start: var(--omne-space-inline);
+    border-inline-start: var(--omne-rule-width) solid var(--omne-line);
+  }
+  .omne-session-children-title,
+  .omne-session-children-station {
+    margin: 0;
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-session-children-rows {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .omne-session-child,
+  .omne-session-children-group {
+    min-width: 0;
+  }
+  .omne-session-child-row {
+    display: flex;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+  }
+  .omne-session-child-trigger {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: 0;
+  }
+  .omne-session-child-title {
+    flex: 0 1 auto;
+    overflow: hidden;
+    color: var(--omne-ink-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .omne-session-child-body {
+    padding-inline-start: var(--omne-space-block);
+  }
+  .omne-session-children-drop {
+    position: absolute;
+    top: calc(var(--omne-space-inline) * -0.375);
+    inset-inline-start: calc(var(--omne-rule-width) / -2 - var(--omne-space-inline) * 0.375);
+    width: calc(var(--omne-space-inline) * 0.75);
+    aspect-ratio: 1;
+    border-radius: var(--omne-radius-pill);
+    background: var(--omne-ink-primary);
+    pointer-events: none;
+    transition: translate var(--omne-motion-layout) var(--omne-motion-ease-enter);
+  }
   /* The hint at the end of the transcript is a receipt-weight line: caption size, muted, no frame; pressing it opens 后台. */
   .omne-background-hint {
     align-self: flex-start;

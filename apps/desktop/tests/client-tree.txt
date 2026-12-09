@@ -2,6 +2,8 @@ system
   server
     dynamis
       dynamis.points  [keyed-one]
+        agent.session-loop
+          agent-ui#1  [effective]
         assets.category
           assets-ui#1  [effective]
         assets.category-page
@@ -125,6 +127,9 @@ system
         workspace.choices
           workspace-ui#1  [effective]
   client
+    agent
+      agent.session-loop  [one, closed: grants-itself]
+        agent-ui#1  [effective]
     assets
       assets.category-page  [list, v1.2]
         mcp  [effective, mcp-ui#1]
@@ -162,6 +167,8 @@ system
       canvas.app-render  [keyed-one]
     connection
       connection.protocols  [keyed-one, closed: grants-itself]
+        agent/v1
+          served:agent/v1#1  [effective]
         assets/v1
           served:assets/v1#1  [effective]
         calendar/v1
@@ -361,6 +368,8 @@ system
         commands-and-keys  [effective, slash-command-ui#1]
         usage  [effective, usage-ui#1]
       shell.parts  [keyed-one, v1.3]
+        agent.session-loop
+          agent-ui#1  [effective]
         assets.asset
           assets-ui#1  [effective]
         assets.asset.actions

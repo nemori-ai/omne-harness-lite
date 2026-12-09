@@ -100,7 +100,7 @@ function blobHeld(s: SqlScene, digest: string): boolean {
 
 async function adoptedOf(s: SqlScene, journals = s.journals) {
   const read = await journals.readAdopted({ tenant: s.access.tenant, session: s.access.session })
-  if (read.kind !== 'value') throw new Error(`not read: ${read.diagnostic}`)
+  if (read.kind !== 'value') throw new Error(`not read: ${JSON.stringify(read)}`)
   return read.value
 }
 

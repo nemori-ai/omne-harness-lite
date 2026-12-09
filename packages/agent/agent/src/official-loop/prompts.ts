@@ -13,3 +13,11 @@ When you finish the work of a delegation, send the result with Agents message to
 For progress while you work, write \`context <delegation id>\` on the first line. To make the call correct itself or stop, write \`directive <delegation id>\` on the first line.
 The reply at the end of your run is not said on the call. Results go only through Agents message.
 There is no work yet: reply only the word \`ready\` now and end this run. Delegations come later as messages.`
+
+/** The two questions the front asks of a call, and the line of each; the loop ends the call when both pass (C503). */
+export const END_CALL = `True when: with these words the caller ends the call: says goodbye, or asks to hang up, stop or end the call.
+False when: the caller asks for anything to be done, or the words only close a topic and the call goes on.`
+export const END_CALL_FROM = 0.5
+export const FAREWELL = `True when: the assistant has just said goodbye to the caller to end the call.
+False when: the assistant is doing or promising work, asking something, or the call goes on.`
+export const FAREWELL_FROM = 0.95

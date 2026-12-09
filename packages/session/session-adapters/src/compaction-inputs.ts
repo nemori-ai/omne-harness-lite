@@ -56,6 +56,7 @@ const manifestSchema = z
     outputMessageId: z.string(),
     frame: digest,
     target: z.unknown(),
+    continues: z.unknown().optional(),
     history: z
       .object({
         source: z.unknown(),

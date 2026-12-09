@@ -12,7 +12,7 @@ const jsonBudgets = z.strictObject({
 })
 
 const observation = z.strictObject({
-  perLogin: positive.default(16),
+  perLogin: positive.default(64),
   perInstance: positive.default(1000),
 })
 

@@ -32,7 +32,7 @@ import {
 } from './boundary.ts'
 import { fixCleanupFields } from './cleanup-boundary.ts'
 import type { ToolLedgerConfiguration, ToolLedgerPorts } from './construction.ts'
-import { sameFactValue } from './evidence.ts'
+import { canonicalJson, sameFactValue } from './evidence.ts'
 import { fixJsonTree } from './json-tree.ts'
 import {
   beginBodyEntry,
@@ -275,6 +275,10 @@ function writerStatus(entry: BodyEntryRecord, open: OpenBody | undefined): ToolB
   }
 }
 
+/** A body id is unique within one call only: the body the ledger writes for a result has the same id in every call. */
+const openKey = <P>(input: CallInput<P>, entry: BodyEntryRecord): string =>
+  canonicalJson([input.tenant, input.call, entry.bodyId])
+
 export function createBodyWriting<P>(ports: BodyWritingPorts<P>): BodyWriting<P> {
   const open = new Map<string, OpenBody>()
   const domainOf = (input: CallInput<P>): LedgerDomain => ({
@@ -378,7 +382,7 @@ export function createBodyWriting<P>(ports: BodyWritingPorts<P>): BodyWriting<P>
     if ('failure' in committed) return committed
     if ('failure' in committed.ok) return committed.ok
     const entry = committed.ok.ok
-    const known = open.get(entry.bodyId)
+    const known = open.get(openKey(input, entry))
     if (known !== undefined) return succeed({ entry, body: known })
     return entry.state.kind === 'opened' ? openBody(input, entry) : succeed({ entry, body: null })
   }
@@ -399,7 +403,7 @@ export function createBodyWriting<P>(ports: BodyWritingPorts<P>): BodyWriting<P>
       blocks: new Map(),
       text: entry.representation.kind === 'json-document' ? '' : null,
     }
-    open.set(entry.bodyId, body)
+    open.set(openKey(input, entry), body)
     return succeed({ entry, body })
   }
 
@@ -448,7 +452,7 @@ export function createBodyWriting<P>(ports: BodyWritingPorts<P>): BodyWriting<P>
       fail({ kind: 'commit-unknown', operation: input.operation }),
     )
     if ('failure' in sealed) return sealed
-    if ('ok' in sealed.ok) open.delete(entry.bodyId)
+    if ('ok' in sealed.ok) open.delete(openKey(input, entry))
     return sealed.ok
   }
 
@@ -531,7 +535,7 @@ export function createBodyWriting<P>(ports: BodyWritingPorts<P>): BodyWriting<P>
     const entry = bound.snapshot.bodies.get(bodyIdentity(bound.input.start, bound.input.key))
     if (entry === undefined) return fail(invalid('writer does not exist'))
     if (entry.state.kind !== 'opened') return fail(closed(`body is ${entry.state.kind}`))
-    const body = open.get(entry.bodyId)
+    const body = open.get(openKey(bound.input, entry))
     return body === undefined
       ? fail(closed('body writer is not open in this process'))
       : succeed({ entry, body })
@@ -677,7 +681,7 @@ export function createBodyWriting<P>(ports: BodyWritingPorts<P>): BodyWriting<P>
       const { input, snapshot } = bound.ok
       const entry = snapshot.bodies.get(bodyIdentity(input.start, input.key))
       if (entry === undefined) return fail(invalid('writer does not exist'))
-      return succeed(writerStatus(entry, open.get(entry.bodyId)))
+      return succeed(writerStatus(entry, open.get(openKey(input, entry))))
     },
   }
 

@@ -37,7 +37,7 @@ export function createScriptedInputMeter(
 export type PreparationCall = Readonly<{
   principal: unknown
   lineage: M.PreparationLineage | undefined
-  assembled: readonly M.AssembledModelInput[]
+  assembled: readonly M.AssembledContent[]
 }>
 export type PreparationScript = Readonly<{
   meter: M.ModelInputMeter
@@ -64,7 +64,7 @@ export function createScriptedPreparationResources<P>(
     async acquire(input) {
       const refused = script.acquire?.() ?? null
       if (refused !== null) return { failure: refused }
-      const seen: M.AssembledModelInput[] = []
+      const seen: M.AssembledContent[] = []
       calls.push({ principal: input.principal, lineage: input.lineage, assembled: seen })
       open++
       const plan =

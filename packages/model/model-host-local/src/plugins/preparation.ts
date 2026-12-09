@@ -10,8 +10,11 @@ import {
   type PreparationBindingSource,
   type SupplierPort,
 } from '@omne-harness/model'
+import { chainBasisOf } from '@omne-harness/model/commands'
 import {
+  chainOf,
   chatNeedOf,
+  type ChainBasis,
   meetsNeed,
   type LlmModelRequest,
   type ModelFailure,
@@ -97,9 +100,17 @@ function parametersOf(
   return 'ok' in planned ? { ok: planned.ok.parameters } : planned
 }
 
+/** The call the request continues, read with the access of its caller; away or unread, it is unreadable. */
+async function basisOf(reads: Reads | null, input: PrepareInput): Promise<ChainBasis | undefined> {
+  const { continues } = input.assembled
+  if (continues === null) return undefined
+  return reads === null ? { kind: 'unreadable' } : chainBasisOf(reads, input, continues)
+}
+
 function requestOf(
   input: PrepareInput,
   lease: ModelPreparationLease,
+  basis: ChainBasis | undefined,
 ): { ok: LlmModelRequest } | Failed {
   const { profile, assembled } = input
   const adoptions: ParameterAdoption[] = []
@@ -130,6 +141,7 @@ function requestOf(
     representation: assembled.representation,
     parameterAdoptions: adoptions,
     source: assembled.source,
+    chain: chainOf(assembled, basis),
   })
   if ('ok' in judged) return judged
   return {
@@ -150,7 +162,8 @@ export type ModelRequestPreparationPluginClass = {
   readonly Config: typeof modelPreparationConfigSchema
 }
 
-type Live = { current: ModelPreparationResources<unknown> | null }
+type Reads = Pick<ModelCommands<unknown>, 'dispatches'>
+type Live = { current: ModelPreparationResources<unknown> | null; reads?: Reads | null }
 type Acquire = ModelPreparationResources<unknown>['acquire']
 
 class ModelPreparationResourcesLocal extends ModelPreparationResourcesService<unknown> {
@@ -188,7 +201,7 @@ function createPluginClass(
     if (!('ok' in leased)) return leased
     let formed: { ok: LlmModelRequest } | Failed
     try {
-      formed = requestOf(input, leased.ok)
+      formed = requestOf(input, leased.ok, await basisOf(live.reads ?? null, input))
     } catch (error) {
       await leased.ok.release()
       throw error
@@ -206,19 +219,21 @@ function createPluginClass(
 
     constructor(ctx: Context, settings: ModelPreparationSettings) {
       super(ctx)
+      const reads = options.readFacts?.(ctx.modelCommands) ?? ctx.modelCommands
       const resources = createModelPreparationResources<unknown>({
-        commands: options.readFacts?.(ctx.modelCommands) ?? ctx.modelCommands,
+        commands: reads,
         bindings: options.bindings,
         supplierOf: options.supplierOf,
         maxCitedCalls: settings.maxCitedCalls,
       })
       this.prepare = prepareOver
       live.current = resources
+      live.reads = reads
       const own: Live = { current: resources }
       new ModelPreparationResourcesLocal(ctx, gate(own))
       ctx.fiber.effect(() => () => {
         own.current = null
-        if (live.current === resources) live.current = null
+        if (live.current === resources) Object.assign(live, { current: null, reads: null })
       })
     }
   }

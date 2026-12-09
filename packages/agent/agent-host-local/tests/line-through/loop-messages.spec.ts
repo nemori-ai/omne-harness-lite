@@ -111,6 +111,11 @@ describe('a reply message admission rejects', () => {
       { ok: true, text: 'fine' },
     ])
     expect(heardBy(w)[0]).not.toHaveProperty('actions')
+    // The node hears the very reason the record fed with the rejection.
+    const fed = landed.find(entry => entry.kind === 'fed' && entry.answer.kind === 'rejected')
+    if (fed?.kind !== 'fed' || fed.answer.kind !== 'rejected') throw new Error('no rejection fed')
+    expect(fed.answer.reason).not.toBe('')
+    expect(heardBy(w)[0]).toMatchObject({ text: fed.answer.reason })
     expect(judged).toEqual([
       { source: 'model-reply', decision: 'rejected' },
       { source: 'model-reply', decision: 'prepared' },

@@ -4,6 +4,7 @@ import { AccessRegistryService } from '@omne-harness/access-cordis-contract/cord
 import { createAgentAccessPlugin } from '@omne-harness/agent-access/cordis'
 import { agentProtocol, type AgentProtocol } from '@omne-harness/agent-protocol'
 import { expect, it } from 'vitest'
+import { loopWorld, openOf } from './fixtures/loops.ts'
 import { TENANT, bodyOf, world } from './fixtures/world.ts'
 
 class RecordingRegistry extends AccessRegistryService {
@@ -23,8 +24,9 @@ it('the cordis entry gives the plugin factory and nothing else at run time', asy
   expect(Object.keys(cordis)).toEqual(['createAgentAccessPlugin'])
 })
 
-it('mounts agent/v1 and takes the definitions at each call, so the protocol stays while they are away', async () => {
+it('mounts agent/v1 and takes the definitions and the loops at each call, so the protocol stays while they are away', async () => {
   const w = world()
+  const l = loopWorld()
   const root = new Context()
   await root.plugin(RecordingRegistry)
   const asked: Context[] = []
@@ -35,13 +37,21 @@ it('mounts agent/v1 and takes the definitions at each call, so the protocol stay
         asked.push(ctx)
         return w.definitions()
       },
+      loops: ctx => {
+        asked.push(ctx)
+        return l.loops()
+      },
     }),
   )
   const registry = root.get('accessRegistry') as unknown as RecordingRegistry
   expect(registry.mounted).toHaveLength(1)
   const contribution = registry.mounted[0]!
   expect(contribution.protocol).toBe(agentProtocol)
-  expect(Object.keys(contribution.operations)).toEqual(['read-agent-definition'])
+  expect(Object.keys(contribution.operations)).toEqual([
+    'read-agent-definition',
+    'read-session-loop',
+  ])
+  expect(Object.keys(contribution.observations)).toEqual(['observe-session-loop'])
   expect(asked).toHaveLength(0)
   const body = bodyOf({ tenant: TENANT, name: 'coding' })
   w.state.present = false
@@ -53,6 +63,19 @@ it('mounts agent/v1 and takes the definitions at each call, so the protocol stay
     outcome: 'succeeded',
   })
   expect(asked).toHaveLength(2)
+  l.state.present = false
+  expect(await contribution.operations['read-session-loop'](call, openOf())).toEqual({
+    outcome: 'basis-unavailable',
+  })
+  l.state.present = true
+  expect(await contribution.operations['read-session-loop'](call, openOf())).toMatchObject({
+    outcome: 'succeeded',
+  })
+  const watching = { ...(call as object), revision: 2 } as never
+  expect(await contribution.observations['observe-session-loop'](watching, openOf())).toMatchObject(
+    { outcome: 'succeeded' },
+  )
+  expect(asked).toHaveLength(5)
 })
 
 it('is named agent-access and waits for the access registry before it mounts anything', async () => {
@@ -61,6 +84,7 @@ it('is named agent-access and waits for the access registry before it mounts any
   const plugin = createAgentAccessPlugin({
     principals: () => w.principals,
     definitions: () => w.definitions(),
+    loops: () => undefined,
   })
   expect(plugin.name).toBe('agent-access')
   expect(plugin.inject).toEqual(['accessRegistry'])

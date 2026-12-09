@@ -8,6 +8,7 @@ import {
   FitIcon,
   FullscreenIcon,
   ReduceIcon,
+  STEP_ICONS,
   UnknownIcon,
 } from './kit-only.ts'
 
@@ -153,6 +154,7 @@ export const ICONS: Readonly<Record<string, Icon>> = {
   turn: TurnIcon,
   lock: LockIcon,
   magnet: MagnetIcon,
+  ...STEP_ICONS,
 }
 
 type Named = Parameters<Icon>[0] & Readonly<{ name: string }>
