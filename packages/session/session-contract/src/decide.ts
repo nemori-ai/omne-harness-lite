@@ -1,4 +1,4 @@
-import { initialLoopProblem, loopChoiceProblem, loopSelection } from './loop-selection.ts'
+import { initialLoopProblem, loopChoiceProblem } from './loop-selection.ts'
 import { declaredEntries } from './declared-entries.ts'
 import { decideModelProjection } from './model-projection.ts'
 import { acceptedOrdinary } from './accepted-ordinary.ts'
@@ -12,6 +12,7 @@ import {
   type SessionIntakeLimits,
 } from './intake.ts'
 import { decideTodos } from './decide-todos.ts'
+import { decideAccept } from './decide-accept.ts'
 import { decideDelivery } from './decide-delivery.ts'
 import { requiredWorkEntries } from './work-entry-state.ts'
 import { decodeEntries } from './entries.ts'
@@ -51,7 +52,6 @@ import {
   judgeRunStart,
   reloadRefusal,
   resolveOperation,
-  routeInput,
   type DecideReads,
   type Decision,
   type EncodedEntry,
@@ -71,6 +71,7 @@ import {
   adoptionEntries,
   adoptionNoted,
   completeEvidence,
+  sessionOrigin,
 } from './decision-support.ts'
 import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
 import { judgeSelected } from './judge-selected.ts'
@@ -108,10 +109,6 @@ export function attemptIdOf(run: RunId, ordinal: string): AttemptId {
 
 export function executionIdOf(run: RunId): string {
   return `${run}/execution`
-}
-
-function sessionOrigin(source: DurableEvidence, via: Origin['via'] = 'direct'): Origin {
-  return { owner: 'session', via, source }
 }
 
 function commandEvidence(operation: SessionOperationId, what: string): DurableEvidence {
@@ -176,85 +173,6 @@ function decideCreate(
     out.push(...acceptedOrdinary(creation.initial, 'next-run', null, admitted.source))
   }
   return entries(out)
-}
-
-const MEMBER_ONLY = 'only an input of the member may carry a reselection'
-
-function decideAccept(
-  snapshot: WorkSnapshot,
-  command: Extract<SessionCommand, { kind: 'accept' }>,
-  limits: SessionIntakeLimits,
-  reads: DecideReads,
-): Decision {
-  const { value } = command.input
-  const route = routeInput(snapshot, value)
-  switch (route.kind) {
-    case 'rejected':
-      if (route.reason === 'archived') return rejected({ kind: 'archived' })
-      if (route.reason === 'frozen') return rejected({ kind: 'frozen', verdict: null })
-      return invalid('value', 'the input has no identity or no content')
-    case 'card':
-    case 'business': {
-      if (value.kind === 'ordinary') return invalid('value', 'not a routed input')
-      if (command.input.reselect !== undefined) return invalid('reselect', MEMBER_ONLY)
-      const source = value.kind === 'card-decision' ? value.decision : value.input
-      if (!completeEvidence(source) || !completeEvidence(value.destination))
-        return invalid('value', 'incomplete route evidence')
-      const routed = encodeEntry(
-        {
-          kind: 'intake.routed',
-          task: {
-            kind: 'routed-input',
-            originalOperation: command.input.operation,
-            value,
-            state: 'pending',
-          },
-        },
-        sessionOrigin(source),
-      )
-      return entries(
-        value.kind === 'card-decision'
-          ? [
-              routed,
-              encodeEntry(
-                { kind: 'hitl.decision', value },
-                { owner: 'hitl', via: 'intake', source },
-              ),
-            ]
-          : [routed],
-      )
-    }
-    case 'queue': {
-      if (value.kind !== 'ordinary') return invalid('value', 'not an ordinary input')
-      if (snapshot.pending.includes(value.input))
-        return invalid('value.input', 'an input of that identity was already accepted')
-      const admitted = admitInput(value, pendingIntakeCount(snapshot), { reads, limits }, 'value')
-      if ('kind' in admitted) return admitted
-      const run = snapshot.run.kind === 'active' ? snapshot.run.run : null
-      const { reselect } = command.input
-      if (reselect === undefined)
-        return entries(acceptedOrdinary(value, route.destination, run, admitted.source))
-      if (admitted.source.entry !== 'login') return invalid('reselect', MEMBER_ONLY)
-      const choice = { name: reselect.loop, authorization: reselect.authorization }
-      const fields = { choice: 'reselect', name: 'reselect.loop' }
-      const wrong = loopChoiceProblem(snapshot, choice, fields)
-      if (wrong !== null) return invalid(wrong.field, wrong.reason)
-      const now = loopSelection(snapshot)
-      const operation = command.input.operation
-      const reselected =
-        now.kind === 'named' && now.name === reselect.loop
-          ? []
-          : declaredEntries(snapshot, operation, { kind: 'loop', ...choice })
-      // A run that started on another loop never takes the input: it waits for that run to end.
-      const started = snapshot.run.kind === 'active' ? snapshot.run.loop : undefined
-      const held = run !== null && !(started?.kind === 'named' && started.name === reselect.loop)
-      const taken = held ? { ...value, afterRun: true as const } : value
-      return entries([
-        ...reselected,
-        ...acceptedOrdinary(taken, route.destination, run, admitted.source),
-      ])
-    }
-  }
 }
 
 function decideStartRun(

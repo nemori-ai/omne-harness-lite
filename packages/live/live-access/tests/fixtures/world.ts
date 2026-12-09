@@ -73,7 +73,7 @@ export function world() {
   const runner = new IntakeRunner({
     read: () => state.listing,
     session: { entry: async () => 'accepted', stopped: async () => 'accepted' },
-    member: async () => 'acc_00000000000000000000000000',
+    caller: async () => ({ account: 'acc_00000000000000000000000000', principal: {} }),
   })
   const registry = new LegRegistry({ sessionInput: input => state.session(input), watch: runner })
   const faces: LiveFaces = {

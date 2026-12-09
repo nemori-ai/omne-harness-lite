@@ -25,7 +25,12 @@ import {
 import type { SessionBlockSubject } from '../points.ts'
 import { useArchived } from './archived.ts'
 import { OpenPreview } from './open-preview.tsx'
-import { PreviewBoundary, PreviewContext, type WebPreviewProps } from './preview.tsx'
+import {
+  PreviewBoundary,
+  PreviewContext,
+  type PreviewActions,
+  type WebPreviewProps,
+} from './preview.tsx'
 import type { ArchivedStanding } from '../model/archive.ts'
 import type { ReadsPoint } from '../model/block-reads.ts'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
@@ -435,6 +440,26 @@ function Body({
   }
 }
 
+const previewOf = (preview: PreviewActions | null, source: BlockSource) =>
+  preview === null
+    ? undefined
+    : {
+        openPreview: () => preview.openFile(source),
+        openWeb: (url: string) => {
+          preview.openLink(url)
+        },
+      }
+
+function OpenNotices({ state }: { readonly state: Open }) {
+  return (
+    <>
+      {state.notice === null ? null : <NoticeLine notice={state.notice} />}
+      {state.history.failure === null ? null : <NoticeLine notice={state.history.failure} />}
+      {state.older.failure === null ? null : <NoticeLine notice={state.older.failure} />}
+    </>
+  )
+}
+
 function OpenSession({
   state,
   claim,
@@ -473,14 +498,7 @@ function OpenSession({
         source,
         fallback,
         point,
-        kind === 'file' && preview !== null
-          ? {
-              openPreview: () => preview.openFile(source),
-              openWeb: url => {
-                preview.openLink(url)
-              },
-            }
-          : undefined,
+        kind === 'file' ? previewOf(preview, source) : undefined,
       ),
     [block, session, point, preview],
   )
@@ -505,11 +523,7 @@ function OpenSession({
           >
             {({ bar, entry }) => (
               <>
-                {state.notice === null ? null : <NoticeLine notice={state.notice} />}
-                {state.history.failure === null ? null : (
-                  <NoticeLine notice={state.history.failure} />
-                )}
-                {state.older.failure === null ? null : <NoticeLine notice={state.older.failure} />}
+                <OpenNotices state={state} />
                 <Conversation
                   epoch={state.session}
                   content={state.content}

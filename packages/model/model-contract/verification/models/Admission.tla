@@ -21,7 +21,8 @@ CONSTANTS
   MaxUnknown,   \* admits whose commit answer is lost
   Bugs          \* the deliberate faults of a negative control; {} in every positive control
 
-BugNames == {"recall-ignores-unknown", "admit-upserts", "share-ignored", "tenant-leak"}
+BugNames == {"recall-ignores-unknown", "admit-upserts", "share-ignored", "tenant-leak",
+             "released-admission-forgotten"}
 ASSUME Bugs \subseteq BugNames
 ASSUME Share \in 1..3 /\ MaxUnknown \in 0..2
 
@@ -86,13 +87,31 @@ AdmitBlocked ==
      /\ caller' = [id EXCEPT !.phase = "unknown"]
      /\ UNCHANGED <<calls, bindings, unknowns, others, foreignFound>>
 
-\* A record of the call exists under another operation: conflict, the record stays.
+\* The binding of the admission was released with the call at rest: the record itself still
+\* names its admission and input, and the same identity with the same input is recognised by it.
+Original(id) ==
+  /\ calls[id.call].exists
+  /\ calls[id.call].admission = id.op
+  /\ calls[id.call].input = id.input
+AdmitRecognised ==
+  LET id == caller
+  IN /\ id.phase = "idle"
+     /\ ~Unresolved(id.call)
+     /\ ~bindings[id.op].used
+     /\ Original(id)
+     /\ ~Bug("released-admission-forgotten")
+     /\ Answer("recovered", id.call)
+     /\ caller' = [id EXCEPT !.phase = "done"]
+     /\ UNCHANGED <<calls, bindings, unknowns, others, foreignFound>>
+
+\* A record of the call exists under another operation or input: conflict, the record stays.
 AdmitConflict ==
   LET id == caller
   IN /\ id.phase = "idle"
      /\ ~Unresolved(id.call)
      /\ ~bindings[id.op].used
      /\ calls[id.call].exists
+     /\ ~Original(id) \/ Bug("released-admission-forgotten")
      /\ IF Bug("admit-upserts")
           THEN /\ calls' = [calls EXCEPT ![id.call].admission = id.op,
                                          ![id.call].input = id.input]
@@ -225,6 +244,24 @@ RetryNewOp ==
   /\ caller' = [caller EXCEPT !.phase = "idle", !.op = "o2", !.input = "r2"]
   /\ UNCHANGED <<calls, bindings, reply, unknowns, others, foreignFound>>
 
+\* The consumer lost its own note of the acceptance and sends the same admission again.
+RetrySame ==
+  /\ caller.phase = "done"
+  /\ reply.kind \in {"accepted", "recovered", "found"}
+  /\ caller' = [caller EXCEPT !.phase = "idle"]
+  /\ UNCHANGED <<calls, bindings, reply, unknowns, others, foreignFound>>
+
+\* A call with no write of an unknown outcome lets go of the bindings of its committed
+\* operations: nothing but a resend of the same operation reads them, and the record answers that.
+ReleaseBindings ==
+  \E c \in CallIds :
+    /\ calls[c].exists
+    /\ ~Unresolved(c)
+    /\ \E o \in Ops : bindings[o].used /\ bindings[o].call = c
+    /\ bindings' = [o \in Ops |-> IF bindings[o].used /\ bindings[o].call = c
+                                     THEN NoBinding ELSE bindings[o]]
+    /\ UNCHANGED <<calls, caller, reply, unknowns, others, foreignFound>>
+
 (* --- a foreign tenant reads the call --------------------------------------- *)
 
 ForeignRecall ==
@@ -233,9 +270,9 @@ ForeignRecall ==
   /\ UNCHANGED <<calls, bindings, caller, reply, unknowns, others>>
 
 Next ==
-  \/ AdmitReplay \/ AdmitBlocked \/ AdmitConflict \/ AdmitFull \/ AdmitCommit
-  \/ AdmitUnknown \/ Resolve \/ Recall \/ ResendSame \/ MintNew \/ RetryNewOp
-  \/ ReleaseOther \/ ForeignRecall
+  \/ AdmitReplay \/ AdmitRecognised \/ AdmitBlocked \/ AdmitConflict \/ AdmitFull
+  \/ AdmitCommit \/ AdmitUnknown \/ Resolve \/ Recall \/ ResendSame \/ MintNew \/ RetryNewOp
+  \/ RetrySame \/ ReleaseBindings \/ ReleaseOther \/ ForeignRecall
 
 Spec == Init /\ [][Next]_vars
 
@@ -264,6 +301,10 @@ RecordImmutableStep ==
       /\ calls'[c].admission = calls[c].admission
       /\ calls'[c].input = calls[c].input
 RecordImmutable == [][RecordImmutableStep]_vars
+
+\* P1. The same identity with the same input is never answered conflict, with or without the
+\* binding of its admission.
+OriginalRecognised == reply.kind = "conflict" => ~Original(caller)
 
 \* P5. The tenant never holds more unacknowledged results than its share.
 ShareHonest == Reserved <= Share

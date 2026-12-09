@@ -418,6 +418,26 @@ const edit =
     return current
   }
 
+const atRest = edit(doc => {
+  doc.state = {
+    ...doc.state,
+    custody: {
+      kind: 'acknowledged',
+      operation: opId('ack'),
+      receipt: { owner: 'o', record: 'r', revision: '1', digest: 'd' },
+      cleanup: 'released',
+      diagnostic: null,
+    },
+    phase: 'settled',
+    settlement: {
+      version: 'mrver_1' as never,
+      termination: { kind: 'completed', reason: 'stop' },
+      cursor: doc.cursor,
+      source: { owner: 'o', record: 'r', revision: '1', digest: 'd' },
+    },
+  }
+})
+
 async function stored(store: SqlModelStorage, call: ModelCallId, tenant: string = A) {
   const read = await store.readCall({ tenant, call, operation: null })
   if ('failure' in read) throw new Error(`read failed: ${JSON.stringify(read.failure)}`)
@@ -1358,29 +1378,54 @@ describe('pending flag', () => {
     expect(await store.readPending({ tenant: A, after: null, limit: 2 })).toEqual({
       ok: { calls: [callId('m1'), callId('m2')], next: callId('m2') },
     })
-    const settled = edit(doc => {
-      doc.state = {
-        ...doc.state,
-        custody: {
-          kind: 'acknowledged',
-          operation: opId('ack'),
-          receipt: { owner: 'o', record: 'r', revision: '1', digest: 'd' },
-          cleanup: 'released',
-          diagnostic: null,
-        },
-        phase: 'settled',
-        settlement: {
-          version: 'mrver_1' as never,
-          termination: { kind: 'completed', reason: 'stop' },
-          cursor: doc.cursor,
-          source: { owner: 'o', record: 'r', revision: '1', digest: 'd' },
-        },
-      }
-    })
-    await write(store, callId('m1'), opId('settle'), settled)
+    await write(store, callId('m1'), opId('settle'), atRest)
     expect(await store.readPending({ tenant: A, after: null, limit: 10 })).toEqual({
       ok: { calls: [callId('m2'), callId('m3')], next: null },
     })
+  })
+
+  it('lets go of the earlier bindings of a call in the commit that leaves it without work, and of no other call', async () => {
+    const sqlite = sqliteStorage()
+    const store = createSqlModelStorage(
+      options(sqlite.storage, { limits: { tenantResults: 3, requestChunkBytes: 65536 } }),
+    )
+    const bound = () =>
+      sqlite.rows('domain-a', 'SELECT call, operation FROM md_operation ORDER BY call, operation')
+    for (const name of ['busy', 'rest'])
+      await write(store, callId(name), opId(name), () => admitted(callId(name), opId(name)))
+    for (const name of ['busy', 'rest'])
+      await write(
+        store,
+        callId(name),
+        opId(`${name}-step`),
+        edit(doc => (doc.cleanupFailure = 'x')),
+      )
+    expect(bound()).toEqual([
+      ['mcall_busy', 'mop_busy'],
+      ['mcall_busy', 'mop_busy-step'],
+      ['mcall_rest', 'mop_rest'],
+      ['mcall_rest', 'mop_rest-step'],
+    ])
+    await write(store, callId('rest'), opId('rest-end'), atRest)
+    expect(bound()).toEqual([
+      ['mcall_busy', 'mop_busy'],
+      ['mcall_busy', 'mop_busy-step'],
+      ['mcall_rest', 'mop_rest-end'],
+    ])
+    await write(
+      store,
+      callId('rest'),
+      opId('rest-late'),
+      edit(doc => (doc.cleanupFailure = null)),
+    )
+    expect(bound().filter(([call]) => call === 'mcall_rest')).toEqual([
+      ['mcall_rest', 'mop_rest-late'],
+    ])
+    const recognised = await store.run(
+      () => ({ ok: store.documents(A).operations.get(opId('rest-late'))?.status }),
+      { tenant: A, call: callId('rest'), operation: opId('rest-late') },
+    )
+    expect(recognised).toEqual({ ok: 'committed' })
   })
 })
 

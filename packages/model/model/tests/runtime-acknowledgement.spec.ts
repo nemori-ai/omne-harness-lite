@@ -332,7 +332,7 @@ it('protects live reads during cleanup, releases after close and preserves the c
       ),
     ).toMatchObject({ cleanup: 'released' })
     expect(await f.provider.runtime.consumption.beginRead(readInput)).toMatchObject({
-      ok: { kind: 'started', value: { kind: 'ended', reason: 'closed' } },
+      ok: { kind: 'acknowledged', custody: { cleanup: 'released' } },
     })
     expect(unbox(await f.provider.runtime.consumption.acknowledge(input)).custody).toMatchObject({
       operation: receipt.custody.operation,

@@ -213,6 +213,7 @@ export type IntakeHost = Readonly<{
     tenant: TenantId;
     session: SessionId;
     member: string;
+    principal: unknown;
     emit(entry: IntakeEntry): void;
     fail(reason: string): void;
 }>;

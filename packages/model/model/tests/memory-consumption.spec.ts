@@ -266,10 +266,9 @@ it('does not extend the idle deadline when replaying an already returned page', 
   expect(await f.commands.nextRead(next)).toEqual({
     ok: { kind: 'ended', reason: 'stalled' },
   })
-  expect(unbox(await f.commands.acquireRead(f.readInput))).toEqual({
-    kind: 'started',
-    read: started.read,
-    value: { kind: 'ended', reason: 'stalled' },
+  expect(unbox(await f.commands.acquireRead(f.readInput))).toMatchObject({
+    kind: 'acknowledged',
+    custody: { cleanup: 'released' },
   })
 })
 for (const kind of ['processed', 'retained'] as const)
