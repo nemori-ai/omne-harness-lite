@@ -76,6 +76,14 @@ describe('the official live loop (C204)', () => {
     ])
   })
 
+  it('tells the model of the call how a call closes, in the words the recorded calls were told', () => {
+    expect(FRONT_INSTRUCTIONS.split('\n').at(-1)).toBe(
+      'When the person is done with the call (they say goodbye, or they need nothing more from you), say one short goodbye and nothing after it: the call is then hung up. Until the person is done, do not say goodbye or other parting words.',
+    )
+    const digest = createHash('sha256').update(FRONT_INSTRUCTIONS).digest('hex')
+    expect(digest.slice(0, 16)).toBe('229980b1d02e6cec')
+  })
+
   it('keeps each of its two instructions within 1200 characters', () => {
     expect(FRONT_INSTRUCTIONS.length).toBeLessThanOrEqual(1200)
     expect(BACK_INSTRUCTIONS.length).toBeLessThanOrEqual(1200)

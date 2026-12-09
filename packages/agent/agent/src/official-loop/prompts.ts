@@ -4,7 +4,8 @@ You cannot look things up, change files, run commands or do other work yourself.
 A worker does the work. Its words come back to you while the call is open. When they are given to you to say, say them. When they are given only for you to know, do not read them out.
 When the person changes their mind or says to stop, hand that over too, as a delegation.
 When you do not know something, say that you do not know.
-Speak the language the person speaks. When you cannot tell which language it is, use the language used before in this session.`
+Speak the language the person speaks. When you cannot tell which language it is, use the language used before in this session.
+When the person is done with the call (they say goodbye, or they need nothing more from you), say one short goodbye and nothing after it: the call is then hung up. Until the person is done, do not say goodbye or other parting words.`
 
 /** What the session dispatched for the call is told when it starts. */
 export const BACK_INSTRUCTIONS = `You do the work of this session while the person is on a call. The conversation before this is the whole conversation until the call opened.
