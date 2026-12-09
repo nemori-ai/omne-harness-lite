@@ -2,6 +2,7 @@ import {
   MODEL_PROVENANCE_MIGRATION,
   MODEL_PROVENANCE_TABLE,
 } from './worker/model-provenance-migration.ts'
+import { PENDING_INPUTS_MIGRATION } from './worker/pending-inputs-migration.ts'
 import {
   AUTHORIZATION_CONTEXT_MIGRATION,
   AUTHORIZATION_CONTEXT_TABLES,
@@ -670,6 +671,7 @@ export function sessionStorageMaterials(
       migrationOf(sessionStandingMigrationRef, 'session-standing-migration', [
         sessionArchiveMigrationRef,
       ]),
+      migrationOf(PENDING_INPUTS_MIGRATION, 'pending-inputs-migration', [stateItemMigrationRef]),
       migrationOf(preadmissionMigrationRef, 'preadmission-migration', [recordMigrationRef]),
       migrationOf(admissionAttemptMigrationRef, 'admission-attempt-migration', [
         recordMigrationRef,

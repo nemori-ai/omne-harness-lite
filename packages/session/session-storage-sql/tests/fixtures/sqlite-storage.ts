@@ -10,6 +10,7 @@ import readCompactionContext from '../../src/worker/read-compaction-context.ts'
 import readCurrentScope from '../../src/worker/read-current-scope.ts'
 import checkCompactionInput from '../../src/worker/check-compaction-input.ts'
 import permissionMigration from '../../src/worker/permission-current-migration.ts'
+import pendingInputsMigration from '../../src/worker/pending-inputs-migration.ts'
 import authorizationContextMigration from '../../src/worker/authorization-context-migration.ts'
 import readPermissionCurrent from '../../src/worker/read-permission-current.ts'
 import ordinaryBasis from '../../src/worker/ordinary-basis.ts'
@@ -160,6 +161,7 @@ const MIGRATIONS: readonly MigrationModule[] = [
   attemptGrantMigration,
   permissionMigration,
   authorizationContextMigration,
+  pendingInputsMigration,
   scopeIndexMigration,
   sessionListMigration,
   sessionArchiveMigration,
