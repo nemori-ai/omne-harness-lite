@@ -1173,7 +1173,7 @@ describe('the discriminants of the Journal chapter', () => {
       Parameters<AgentJournalRecording<string>['submit']>[0]['lineage']
     >().toEqualTypeOf<JournalSubmitLineage>()
     expectTypeOf<keyof AgentJournalRecording<string>>().toEqualTypeOf<
-      'submit' | 'control' | 'acknowledge' | 'recordResult' | 'recordControl'
+      'submit' | 'control' | 'acknowledge' | 'abandon' | 'recordResult' | 'recordControl'
     >()
     expectTypeOf<keyof PreparedCompactionCommit>().toEqualTypeOf<
       | 'preparation'

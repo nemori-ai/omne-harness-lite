@@ -107,6 +107,7 @@ describe('the migration of the evidence table', () => {
       'session/016-call-left-producer-position',
       'session/014-session-fork',
       'session/013-session-standing',
+      'session/017-pending-inputs-can-start',
       'execution-record/002-preadmission',
       'execution-record/003-admission-attempt',
       'execution-record/004-state-parts',
@@ -116,6 +117,7 @@ describe('the migration of the evidence table', () => {
       'execution-record/008-block',
       'execution-record/009-adoption',
       'execution-record/010-unsettled',
+      'execution-record/011-request-choices-with-a-medium',
     ])
     const found = migrations.find(item => item.id === '003-operation-evidence')
     expect(found?.requires).toEqual([{ owner: 'session', id: '002-execution-index' }])

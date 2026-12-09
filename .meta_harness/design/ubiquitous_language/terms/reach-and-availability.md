@@ -504,4 +504,33 @@
 - **别混**：不是[工具条目来源](#ul-tool-entry-source--工具条目来源--tool-entry-source)，那是对工具入口的同一种角色；两者同构，各归各的入口。来源不把任何东西存进命令，命令也不认识来源是谁
 - **注意**：一个来源此刻答不出，清单里只有它那一部分写明无法判断，不当成空
 
+### UL-device-port · 设备口 · Device Port
+
+> **中**：**桌面应用借给一份 [Plugin](capabilities-and-composition.md#ul-plugin--插件--plugin) 的界面代码的一样设备能力**，例如连续看一个窗口。它由应用提供，
+> Plugin 在清单里点名要它，自己造不出来；应用不认识拿它的是哪一份 Plugin。
+>
+> **EN**: **A capability of the device that the desktop application lends to the interface code of a plugin**,
+> for example watching one window continuously. The application supplies it; a plugin names it in its
+> manifest and cannot make one itself. The application does not know which plugin holds it.
+
+- **形态**：对象
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 21）
+- **别混**：不是服务端借给 Plugin 的口，那些口进的是一个领域的入口，以调用的那个人的名义行事；设备口进的是这台设备，由人当面指定对象。不是协议：协议是 Plugin 的界面向服务端发的调用
+
+### UL-observation-lend · 观测出借 · Observation Lend
+
+> **中**：**一份「此刻让一份 Plugin 的界面连续看这台设备上的一个目标」的许可**。目标是一个窗口、一块屏或屏上的一块，只由人在应用的选择框里指定。
+> 它活着时，目标外沿一直有应用画的标记；人可以让它先别看或不看了。目标没了、系统不许读屏幕了、拿着它的界面没了，它就结束。
+>
+> **EN**: **A grant that lets the interface of one plugin watch one target on this device continuously, for now.**
+> The target is a window, a screen or a region of a screen, and only the person chooses it, in the application's
+> own picker. While the grant lives, the application draws a mark around the target; the person can pause it
+> or end it. It ends when the target is gone, when the system no longer permits screen reading, or when the
+> interface that holds it is gone.
+
+- **形态**：对象
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 21）
+- **别混**：不是[观测框](interaction-and-dispatch.md#ul-observation-frame--观测框--observation-frame)，那是人拿着形按住 ⌘ 时围住一个窗口的框，读的是一次。不是屏幕截图的工具调用，那是 agent 自己发起的一次
+- **注意**：它的寿命不跟着通话。通话结束时由拿着它的 Plugin 自己放掉
+
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

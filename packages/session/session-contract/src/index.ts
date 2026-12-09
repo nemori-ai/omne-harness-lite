@@ -195,6 +195,7 @@ export {
   judgeRunStart,
   judgeWaiting,
   openWork,
+  runStartBar,
   resolveCascade,
   resolveControlScope,
   resolveOperation,

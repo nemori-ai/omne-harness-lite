@@ -28,12 +28,16 @@ import {
   type Failure,
   type LoopFailure,
   type LoopJournalOpen,
+  type LoopRecordRead,
+  type LoopRecordView,
   type OriginalInputAcceptance,
   type Reply,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { accessGuard, type AccessGuard } from '../access.ts'
 import { maxLoopCallsOf, maxWakeTransitionsOf } from '../configuration.ts'
+import { controlOperation } from '../control.ts'
+import { agentEvidence } from '../identities.ts'
 import { canonical } from '../canonical.ts'
 import type { AgentDependencies, AgentRuntimeOptions } from '../construction.ts'
 import { acceptanceOf, nextInitialHandoff, nonEmpty, rejectedInput } from '../initial-admission.ts'
@@ -64,7 +68,9 @@ export type LoopRuntime<P> = AgentRuntimeControl<P> &
     observation: Required<AgentHandle<P>>
     invoke(input: LoopInvoke<P>): Reply<AgentExecutionHandle<P>>
     resume(input: Parameters<AgentRuntime<P>['resume']>[0]): Reply<AgentExecutionHandle<P>>
-    close: AgentRuntime<P>['close']
+    close(
+      input: Parameters<AgentRuntime<P>['close']>[0] & Readonly<{ stuck: string | null }>,
+    ): ReturnType<AgentRuntime<P>['close']>
     /** Idle; reserved while an opening it submitted has an unknown commit; occupied by the execution it drives. */
     state(): AgentState
   }>
@@ -73,7 +79,12 @@ export type LoopRuntimeDependencies<P, B extends ContentBlock> = LoopEngineDepen
   Pick<AgentDependencies<P, B>, 'access' | 'registration'>
 
 export type LoopRuntimeReports = Readonly<{
-  stopped(execution: AgentExecutionId, failure: Failure | null, calls: number): void
+  stopped(
+    execution: AgentExecutionId,
+    failure: Failure | null,
+    calls: number,
+    closing: boolean,
+  ): void
   endedFailed(execution: AgentExecutionId, failure: LoopFailure): void
   waiting(execution: AgentExecutionId, failure: Unavailable, calls: number): void
   measure?: AgentMeasure
@@ -202,7 +213,7 @@ function unfitOf(
   return { kind: 'unavailable', owner: 'agent-definition', diagnostic }
 }
 
-const NOT_CLOSING = 'the execution is not closing: it has no cancel and no end'
+const CLOSED_OPEN = 'the coordinator closed the Run of an execution with no cancel and no end'
 
 export type LoopChoosing<P> = Readonly<{ adoptions: AgentAdoptions<P>; loops: LoopSources<P> }>
 
@@ -388,7 +399,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     instance,
     (execution, drive, failure) => {
       inbox.stopped(execution)
-      reports.stopped(execution, failure, drive.reached)
+      reports.stopped(execution, failure, drive.reached, drive.closingOut)
     },
   )
   const inbox = nestedInbox(
@@ -461,7 +472,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     async close(input) {
       const target = { kind: 'execution', execution: input.execution } as const
       const passed = await guard(input, 'resume', target)
-      return 'failure' in passed ? passed : closeOut(deps.loops, driveOf, slot, input)
+      return 'failure' in passed ? passed : closeOut(deps, driveOf, slot, input)
     },
     quiesce: input => {
       const { principal, tenant, operation, reason } = input
@@ -522,45 +533,77 @@ export function createLoopRuntime<P, B extends ContentBlock>(
   }
 }
 
-export async function recorded<P>(
-  loops: LoopSources<P> & Pick<LoopEnginePorts<P>, 'journal'>,
+async function folded<P>(
+  loops: Pick<LoopEnginePorts<P>, 'journal'>,
   at: Access<P>,
   execution: AgentExecutionId,
 ) {
   const read = await loops.journal.loadLoop({ ...at, execution })
   if ('failure' in read) return read
-  const folded = foldLoopRecord(read.ok.entries)
-  if (!('ok' in folded)) {
-    const reason = `the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`
-    return fail<Failure>({ kind: 'invalid', field: 'execution', reason })
-  }
-  const { adoption } = folded.ok
-  const { attendance: _attendance, closing: _closing, ...pin } = adoption
+  const view = foldLoopRecord(read.ok.entries)
+  if ('ok' in view) return succeed({ read: read.ok, view: view.ok })
+  const reason = `the loop record breaks ${view.failure.rule} at ${view.failure.at}`
+  return fail<Failure>({ kind: 'invalid', field: 'execution', reason })
+}
+
+export async function recorded<P>(
+  loops: LoopSources<P> & Pick<LoopEnginePorts<P>, 'journal'>,
+  at: Access<P>,
+  execution: AgentExecutionId,
+) {
+  const found = await folded(loops, at, execution)
+  return 'failure' in found ? found : driven(loops, at, found.ok, execution)
+}
+
+async function driven<P>(
+  loops: LoopSources<P>,
+  at: Access<P>,
+  { read, view }: Readonly<{ read: LoopRecordRead; view: LoopRecordView }>,
+  execution: AgentExecutionId,
+) {
+  const { attendance: _attendance, closing: _closing, ...pin } = view.adoption
   const found = await loopOf(loops, at, pin, execution)
   if ('failure' in found) return found
-  return succeed({ read: read.ok, view: folded.ok, loop: found.ok.loop })
+  return succeed({ read, view, loop: found.ok.loop })
 }
 
 async function closeOut<P, B extends ContentBlock>(
-  loops: LoopRuntimeDependencies<P, B>['loops'],
+  { loops, journal }: Pick<LoopRuntimeDependencies<P, B>, 'loops' | 'journal'>,
   driveOf: ReturnType<typeof drivesOf<P, B>>,
   slot: RuntimeSlot<LoopDrive<P, B>, Opening<P>>,
-  { principal, tenant, execution }: Parameters<LoopRuntime<P>['close']>[0],
+  { principal, tenant, execution, stuck }: Parameters<LoopRuntime<P>['close']>[0],
 ): ReturnType<LoopRuntime<P>['close']> {
   const at = { principal, tenant }
-  const found = await recorded(loops, at, execution)
-  if ('failure' in found)
-    return found.failure.kind === 'terminal' ? succeed({ kind: 'settled' }) : found
-  const { read, view, loop } = found.ok
+  const closing = succeed({ kind: 'closing' } as const)
+  const abandon = async (reason: string): ReturnType<LoopRuntime<P>['close']> => {
+    const answered = await journal.abandon({
+      ...at,
+      execution,
+      operation: controlOperation(execution, 'loop', 'abandon'),
+      cause: agentEvidence(`${execution}/abandoned`, reason),
+    })
+    return 'ok' in answered || answered.failure.kind === 'terminal' ? closing : answered
+  }
+  const record = await folded(loops, at, execution)
+  if ('failure' in record) {
+    if (record.failure.kind === 'terminal') return succeed({ kind: 'settled' })
+    return record.failure.kind === 'invalid' ? abandon(record.failure.reason) : record
+  }
+  const { read, view } = record.ok
+  const abandoned = read.state.kind === 'ended' && view.state.kind !== 'finished'
+  if (abandoned) return closing
   const cancelling = read.controls.some(control => control.command.kind === 'cancel')
-  if (view.state.kind === 'open' && !cancelling)
-    return fail({ kind: 'invalid', field: 'execution', reason: NOT_CLOSING })
+  if (view.state.kind === 'open' && !cancelling) return abandon(CLOSED_OPEN)
   const unobserved = view.passes.some(
     pass => pass.point === 'after_terminal' && pass.outcome === null,
   )
-  if (view.state.kind === 'finished' && !unobserved) return succeed({ kind: 'closing' })
+  const waits = view.state.kind === 'finished' && !unobserved
+  if (stuck !== null && !waits) return abandon(stuck)
+  const found = await driven(loops, at, record.ok, execution)
+  if ('failure' in found) return found
+  if (waits) return closing
   const { attendance } = view.adoption
-  const drive = driveOf(at, execution, read.lastAttachment, loop, attendance, true)
+  const drive = driveOf(at, execution, read.lastAttachment, found.ok.loop, attendance, true)
   const taken = slot.close(execution, drive)
-  return 'failure' in taken ? taken : succeed({ kind: 'closing' })
+  return 'failure' in taken ? taken : closing
 }

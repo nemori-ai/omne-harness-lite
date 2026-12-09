@@ -43,11 +43,13 @@ const SYSTEM_CLOCK: IntakeClock = {
   },
 }
 
+export type IntakeCaller = Readonly<{ account: string; principal: unknown }>
+
 export type IntakeRunnerOptions = Readonly<{
   read(tenant: TenantId): IntakeListing
   session: IntakeSessionPort
-  /** The account of the login that gave the offer; undefined when it cannot be told now. */
-  member(tenant: TenantId, login: LoginRef): Promise<string | undefined>
+  /** Who gave the offer: the account of the login and its principal in the tenant; undefined when it cannot be told now. */
+  caller(tenant: TenantId, login: LoginRef): Promise<IntakeCaller | undefined>
   policy?: IntakePolicy
   clock?: IntakeClock
 }>
@@ -158,22 +160,29 @@ export class IntakeRunner implements LiveIntake, LegWatch {
   async switch(
     input: Readonly<{ tenant: TenantId; leg: LegRef; source: string; on: boolean }>,
   ): Promise<IntakeSwitchReply> {
-    const call = this.#calls.get(input.leg.leg)
-    const { ref } = call ?? {}
-    const same = ref?.tenant === input.tenant && ref.session === input.leg.session
-    if (call === undefined || !same || call.phase === 'ended') return NOT_FOUND
+    const call = this.#callOf(input.tenant, input.leg)
+    if (call === undefined) return NOT_FOUND
     const listing = this.#read(input.tenant)
     if (listing.kind !== 'read') return UNAVAILABLE
     const source = listing.items.get(input.source)
     if (source === undefined) return NOT_FOUND
     call.switched.set(input.source, input.on)
-    if (call.phase === 'open') {
-      const item = call.items.get(input.source)
-      const running = item !== undefined && item.state !== 'stopped'
-      if (input.on && !running) void this.#start(call, input.source, source)
-      if (!input.on && item !== undefined) this.#halt(item)
-    }
+    if (call.phase === 'open') this.#turn(call, input.source, source, input.on)
     return { kind: 'source', view: this.#view(call, input.source, source) }
+  }
+
+  #callOf(tenant: TenantId, leg: LegRef): Call | undefined {
+    const call = this.#calls.get(leg.leg)
+    const ref = call?.ref
+    const same = ref?.tenant === tenant && ref.session === leg.session
+    return same && call?.phase !== 'ended' ? call : undefined
+  }
+
+  #turn(call: Call, key: string, source: IntakeSource, on: boolean): void {
+    const item = call.items.get(key)
+    const running = item !== undefined && item.state !== 'stopped'
+    if (on && !running) void this.#start(call, key, source)
+    if (!on && item !== undefined) this.#halt(item)
   }
 
   /** Stops every source of every call: the process lets its legs go. */
@@ -243,15 +252,17 @@ export class IntakeRunner implements LiveIntake, LegWatch {
     const item: Item = { source, state: 'starting', last: -Infinity, sequence: 0 }
     call.items.set(key, item)
     const { tenant, session } = call.ref
-    const member = await this.#options.member(tenant, call.login).catch(() => undefined)
-    if (member === undefined) {
+    const caller = await this.#options.caller(tenant, call.login).catch(() => undefined)
+    if (caller === undefined) {
       this.#fail(call, key, item, 'the member who pressed call cannot be told now')
       return
     }
     if (stateOf(item) !== 'starting') return
     const emit = (entry: IntakeEntry) => this.#emit(call, key, item, entry)
     const fail = (reason: string) => this.#fail(call, key, item, `it stopped itself: ${reason}`)
-    const outcome = await this.#within(() => source.start({ tenant, session, member, emit, fail }))
+    const { account: member, principal } = caller
+    const host = { tenant, session, member, principal, emit, fail }
+    const outcome = await this.#within(() => source.start(host))
     if (outcome.kind === 'late') {
       void outcome.started.then(stop =>
         halt(typeof stop === 'function' ? (stop as IntakeStop) : undefined),

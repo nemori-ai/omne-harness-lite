@@ -8,7 +8,7 @@ export type PaperSheet = Readonly<{ width: number; height: number; step: number 
 
 export type PaperView = Readonly<{ x: number; y: number; zoom: number }>
 
-export type ZoomLimits = Readonly<{ min: number; max: number }>
+export type ZoomLimits = Readonly<{ min: number; max: number; free?: boolean }>
 
 export type SizeLimits = Readonly<{
   minWidth: number
@@ -174,6 +174,7 @@ export function clampView(
   const [top, bottom] = centreRange(sheet.height, lens.height / scale)
   const x = Number.isFinite(view.x) ? view.x : sheet.width / 2
   const y = Number.isFinite(view.y) ? view.y : sheet.height / 2
+  if (limits.free === true) return { x, y, zoom }
   return {
     x: Math.min(Math.max(x, left), right),
     y: Math.min(Math.max(y, top), bottom),
@@ -239,4 +240,27 @@ export function zoomAround(
     lens,
     limits,
   )
+}
+
+export const ZOOM_STEP = 1.25
+
+export function fitView(sheet: PaperSheet, lens: Lens, limits: ZoomLimits): PaperView {
+  const scale = scaleOf(1, lens)
+  const fit = Math.min(1, lens.width / (sheet.width * scale), lens.height / (sheet.height * scale))
+  return {
+    x: sheet.width / 2,
+    y: sheet.height / 2,
+    zoom: clampZoom(Number.isFinite(fit) && fit > 0 ? fit : 1, limits),
+  }
+}
+
+export function zoomFromCentre(
+  view: PaperView,
+  factor: number,
+  sheet: PaperSheet,
+  lens: Lens,
+  limits: ZoomLimits,
+): PaperView {
+  const centre = { x: lens.width / 2, y: lens.height / 2 }
+  return zoomAround(view, centre, view.zoom * factor, sheet, lens, limits)
 }

@@ -187,7 +187,9 @@
         "standingDestinationResolver",
         "currentToolPermission",
         "sessionModesInstallation",
-        "tenantDomainRegistration"
+        "tenantDomainRegistration",
+        "tenantRegistrations",
+        "tenantDomainScannerPrincipal"
       ]
     },
     {
@@ -279,6 +281,7 @@
         "systemActionAuthorization",
         "sessionPermissionBackend",
         "tenantDomainRegistration",
+        "tenantRegistrations",
         "tenantScopePrincipals"
       ]
     },

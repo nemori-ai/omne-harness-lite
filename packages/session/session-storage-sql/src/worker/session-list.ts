@@ -25,19 +25,26 @@ function titleText(value: string): string | null {
   return collapsed === '' ? null : Array.from(collapsed).slice(0, TITLE_CHARACTERS).join('')
 }
 
+function blocksOf(payload: unknown): readonly unknown[] {
+  const message = (plainOf(payload) as { message?: { blocks?: unknown } } | null)?.message
+  return Array.isArray(message?.blocks) ? (message.blocks as unknown[]) : []
+}
+
+function blockTitle(block: unknown): string | null {
+  const { kind, text, visibility } = (block ?? {}) as {
+    kind?: unknown
+    text?: unknown
+    visibility?: { toHuman?: unknown }
+  }
+  if (kind !== 'text' || typeof text !== 'string' || visibility?.toHuman === false) return null
+  return titleText(text)
+}
+
 export function titleOf(entries: Iterable<HistoryEntry>): string | null {
   for (const entry of entries) {
     if (entry.kind !== 'message.user') continue
-    const message = (plainOf(entry.payload) as { message?: { blocks?: unknown } } | null)?.message
-    const blocks = Array.isArray(message?.blocks) ? (message.blocks as unknown[]) : []
-    for (const block of blocks) {
-      const { kind, text, visibility } = (block ?? {}) as {
-        kind?: unknown
-        text?: unknown
-        visibility?: { toHuman?: unknown }
-      }
-      if (kind !== 'text' || typeof text !== 'string' || visibility?.toHuman === false) continue
-      const title = titleText(text)
+    for (const block of blocksOf(entry.payload)) {
+      const title = blockTitle(block)
       if (title !== null) return title
     }
   }

@@ -7,6 +7,7 @@ import {
 } from '../src/contribution-lifetime.ts'
 import { openRegistrarWorld } from './registrar-world.ts'
 import { equal } from '../src/encoding.ts'
+import { leaseOf } from './lease.ts'
 
 type World = Awaited<ReturnType<typeof openRegistrarWorld>>
 const cleanups: (() => Promise<unknown>)[] = []
@@ -59,11 +60,11 @@ it('releases the caller contribution after revocation without affecting another 
     throw new Error('Expected registrations')
   await w.remove()
   expect(await a.dispose()).toEqual({ kind: 'closed' })
-  expect(await sql.contribution(first.contribution, w.principalRef)).toMatchObject({
-    state: 'released',
+  expect(await sql.contributions([leaseOf(first)], w.principalRef)).toMatchObject({
+    contributions: [{ state: 'released' }],
   })
-  expect(await sql.contribution(sibling.contribution, w.principalRef)).toMatchObject({
-    state: 'active',
+  expect(await sql.contributions([leaseOf(sibling)], w.principalRef)).toMatchObject({
+    contributions: [{ state: 'active' }],
   })
   expect(await sql.observe(w.binding('first'))).toMatchObject({ record: { result: first } })
   expect(await b.dispose()).toEqual({ kind: 'closed' })
@@ -80,8 +81,8 @@ it('shares exact original cleanup across callers without reference counting', as
   expect(await b.dispose()).toEqual({ kind: 'closed' })
   expect(lifetime.pending).toBe(0)
   if (first.kind !== 'registered') throw new Error('Expected registration')
-  expect(await sql.contribution(first.contribution, w.principalRef)).toMatchObject({
-    state: 'released',
+  expect(await sql.contributions([leaseOf(first)], w.principalRef)).toMatchObject({
+    contributions: [{ state: 'released' }],
   })
   expect(await a.dispose()).toEqual({ kind: 'closed' })
 })
@@ -99,8 +100,8 @@ it('cannot attach a different digest to the original caller lifetime', async () 
   })
   expect(await b.dispose()).toEqual({ kind: 'closed' })
   if (first.kind !== 'registered') throw new Error('Expected registration')
-  expect(await sql.contribution(first.contribution, w.principalRef)).toMatchObject({
-    state: 'active',
+  expect(await sql.contributions([leaseOf(first)], w.principalRef)).toMatchObject({
+    contributions: [{ state: 'active' }],
   })
   expect(lifetime.pending).toBe(1)
 })
@@ -120,7 +121,7 @@ it('stops a disposed invocation before acceptance while a suspended source does 
             entered.resolve()
             await proceed.promise
           }
-          return { kind: 'definition', declaration: w.command('source').declaration }
+          return { kind: 'definition', declaration: w.command('source').declarations[0]! }
         },
       },
     },
@@ -180,8 +181,8 @@ it('retains cleanup after an unavailable attempt and retries without a new calle
   expect(lifetime.pending).toBe(1)
   offline = false
   await vi.waitFor(() => expect(lifetime.pending).toBe(0))
-  expect(await sql.contribution(first.contribution, w.principalRef)).toMatchObject({
-    state: 'released',
+  expect(await sql.contributions([leaseOf(first)], w.principalRef)).toMatchObject({
+    contributions: [{ state: 'released' }],
   })
 })
 
@@ -233,8 +234,8 @@ it('does not let an unadmitted caller close an existing original operation', asy
     kind: 'denied',
   })
   expect(await denied.dispose()).toEqual({ kind: 'closed' })
-  expect(await sql.contribution(first.contribution, w.principalRef)).toMatchObject({
-    state: 'active',
+  expect(await sql.contributions([leaseOf(first)], w.principalRef)).toMatchObject({
+    contributions: [{ state: 'active' }],
   })
   expect(lifetime.pending).toBe(1)
 })
@@ -278,8 +279,8 @@ it('drains multiple retry batches while one original observation remains unresol
     await vi.waitFor(() => expect(lifetime.pending).toBe(1))
     expect(hungReads).toBe(1)
     for (const sibling of siblings) {
-      expect(await sql.contribution(sibling.result.contribution, w.principalRef)).toMatchObject({
-        state: 'released',
+      expect(await sql.contributions([leaseOf(sibling.result)], w.principalRef)).toMatchObject({
+        contributions: [{ state: 'released' }],
       })
     }
   } finally {
@@ -326,8 +327,8 @@ it('retains a retired contribution until its original held Standing custody can 
   expect(await sql.observe(w.binding('held'))).toMatchObject({ standing: { kind: 'held' } })
   expect(await a.dispose()).toEqual({ kind: 'pending' })
   await vi.waitFor(async () =>
-    expect(await sql.contribution(registered.contribution, w.principalRef)).toMatchObject({
-      state: 'released',
+    expect(await sql.contributions([leaseOf(registered)], w.principalRef)).toMatchObject({
+      contributions: [{ state: 'released' }],
     }),
   )
   expect(lifetime.pending).toBe(1)
@@ -376,9 +377,9 @@ it('rechecks membership when a duplicate attaches during original cleanup', asyn
     await reading.promise
     retire.resolve()
     await vi.waitFor(async () =>
-      expect(await w.services().sql.contribution(first.contribution, w.principalRef)).toMatchObject(
-        { state: 'released' },
-      ),
+      expect(await w.services().sql.contributions([leaseOf(first)], w.principalRef)).toMatchObject({
+        contributions: [{ state: 'released' }],
+      }),
     )
     expect(lifetime.pending).toBe(2)
     expect(await a.dispose()).toEqual({ kind: 'pending' })
@@ -387,6 +388,9 @@ it('rechecks membership when a duplicate attaches during original cleanup', asyn
     retire.resolve()
     read.resolve()
   }
-  expect(await duplicate).toMatchObject({ kind: 'registered', state: 'released' })
+  expect(await duplicate).toMatchObject({
+    kind: 'registered',
+    contributions: [{ state: 'released' }],
+  })
   await vi.waitFor(() => expect(lifetime.pending).toBe(0))
 })

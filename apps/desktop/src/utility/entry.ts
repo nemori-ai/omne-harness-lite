@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { accessProtocol } from '@omne-harness/public-contract'
 import { createForwarding } from '../forwarding/app.ts'
 import { createForwardingRules, httpServer } from '../forwarding/rules.ts'
-import { fromElectronPort, servePort, type PortServer } from '../port-fetch/index.ts'
+import { fromElectronPort, servePort, type PortServer } from '@electron-webhost/port-fetch'
 import { BUNDLE_PROTOCOLS_FILE, bundleContracts } from '../shared/bundle-protocols.ts'
 import { domainProtocols } from '../shared/protocols.ts'
 

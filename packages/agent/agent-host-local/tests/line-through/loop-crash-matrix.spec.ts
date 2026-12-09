@@ -39,13 +39,14 @@ import {
 import {
   answered,
   askingAdmission,
+  boundRun,
   cancelRun,
+  instanceOf,
   loopJournal,
+  nextAfter,
   recordUntilSettled,
   seatPerson,
   type Person,
-  instanceOf,
-  nextAfter,
 } from './loop-world.ts'
 
 const worlds: W2World[] = []
@@ -448,6 +449,32 @@ describe('AG-55: a Run already has its terminal, its execution record is still o
     expect(settled).toBe(true)
     expect(attached.count).toBe(0)
     expect(await next.lastOutcome()).toBe('cancelled')
+  }, 90_000)
+
+  it('a Run bounded because its resume was refused leaves its record open, and the next process abandons the record: it settles, no attachment is made and the Run stays failed', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-terminal-')))
+    roots.push(root)
+    const asked = { count: 0 }
+    const first = await openProcess({ root, asked })
+    const before = landedOn(first, 3)
+    await first.createSession('loop-terminal')
+    await first.accept('in-1', 'what does the readme say')
+    await first.until(() => before.length === 3, 15_000)
+    await boundRun(first, 'bound-lost')
+    expect(await first.lastOutcome()).toBe('failed')
+    const open = await loopJournal(first).loadLoop({
+      ...first.agentAccess,
+      execution: await first.execution(),
+    })
+    expect('ok' in open && open.ok.controls).toEqual([])
+
+    const { next, execution, attached } = await nextAfter(worlds, first, gone =>
+      openProcess({ root, asked, lostContact: instance => instance === gone }),
+    )
+    const { settled } = await recordUntilSettled(next, execution, 15_000)
+    expect(settled).toBe(true)
+    expect(attached.count).toBe(0)
+    expect(await next.lastOutcome()).toBe('failed')
   }, 90_000)
 
   const WITNESS: LoopExtensionDeclaration = {

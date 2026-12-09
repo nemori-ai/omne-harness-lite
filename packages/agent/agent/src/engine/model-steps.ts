@@ -274,37 +274,45 @@ export class ModelSteps<P, B extends ContentBlock> {
   ): Promise<Step> {
     const standing = await this.host.life.stand(read, view, owed, stance)
     switch (standing.kind) {
-      case 'arrived': {
-        const effect = read.effects.find(item => item.action === owed.action)
-        if (effect?.pending.kind !== 'model')
-          throw new TypeError(`call ${owed.call} was issued without its model effect`)
-        const named = namedCallAt(view, owed.call)
-        if (named?.command === 'live')
-          return this.fedLive(read, named, owed.call, effect.pending.reference, standing.entry)
-        if (named !== null) return this.fedNamed(read, owed.call, standing.entry)
-        return this.feed(read, owed.call, effect.pending, standing.entry, stance)
-      }
+      case 'arrived':
+        return this.arrived(read, view, owed, stance, standing.entry)
       case 'placeholder':
         throw new TypeError(`call ${owed.call}: a model call does not move to the background`)
       case 'unanswered':
         return this.host.life.unanswered(read, view, owed, standing)
       case 'moved':
         return standing.step
-      case 'held': {
-        const effect = read.effects.find(item => item.action === owed.action)
-        const named = namedCallAt(view, owed.call)
-        if (named?.command !== 'live' || effect?.pending.kind !== 'model') return 'idle'
-        const limits = await this.liveLimits(named)
-        if ('failure' in limits) return this.host.unless(limits.failure)
-        return this.opened(read, owed.call, {
-          ok: true,
-          call: effect.pending.reference,
-          ...limits.ok,
-        })
-      }
+      case 'held':
+        return this.held(read, view, owed)
       case 'unknown':
         return 'idle'
     }
+  }
+
+  private arrived(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    owed: OutsideCall,
+    stance: Stance,
+    entry: ReceivedEntry,
+  ): Promise<Step> {
+    const effect = read.effects.find(item => item.action === owed.action)
+    if (effect?.pending.kind !== 'model')
+      throw new TypeError(`call ${owed.call} was issued without its model effect`)
+    const named = namedCallAt(view, owed.call)
+    if (named?.command === 'live')
+      return this.fedLive(read, named, owed.call, effect.pending.reference, entry)
+    if (named !== null) return this.fedNamed(read, owed.call, entry)
+    return this.feed(read, owed.call, effect.pending, entry, stance)
+  }
+
+  private async held(read: LoopRecordRead, view: LoopRecordView, owed: OutsideCall): Promise<Step> {
+    const effect = read.effects.find(item => item.action === owed.action)
+    const named = namedCallAt(view, owed.call)
+    if (named?.command !== 'live' || effect?.pending.kind !== 'model') return 'idle'
+    const limits = await this.liveLimits(named)
+    if ('failure' in limits) return this.host.unless(limits.failure)
+    return this.opened(read, owed.call, { ok: true, call: effect.pending.reference, ...limits.ok })
   }
 
   private opened(

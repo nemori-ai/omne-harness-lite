@@ -81,6 +81,7 @@ import {
   TenantDomainRegistrationService,
   tenantDomainRegistrationKey,
 } from '../governance/tenant-domain-registration-service.ts'
+import { TenantRegistrationsService, tenantRegistrationsKey } from '../tenant-registrations.ts'
 import { boundAccessCheck } from './bound.ts'
 import { createDirectoryProjector } from './directory-projector.ts'
 import {
@@ -410,6 +411,17 @@ class TenantDomainRegistrationImpl extends TenantDomainRegistrationService {
   }
 }
 
+class TenantRegistrationsImpl extends TenantRegistrationsService {
+  readonly subscribe: TenantRegistrationsService['subscribe']
+  constructor(ctx: Context, listeners: Set<(tenant: string) => void>) {
+    super(ctx)
+    this.subscribe = listener => {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    }
+  }
+}
+
 class HistoryLogImpl extends SessionHistoryLogService {
   readonly log: SessionHistoryLogService['log']
   constructor(ctx: Context, log: SessionHistoryLogService['log']) {
@@ -567,9 +579,11 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     ctx.fiber.uid !== null &&
     origin(ctx.get(storageKey)) === storageOrigin &&
     origin(ctx.get(sessionAccessCheckKey)) === accessOrigin
+  const listeners = new Set<(tenant: string) => void>()
   const directory = openTenantDirectory({
     store: await directoryStoreOf(ctx, config),
     register: registerWith(storage, tenantCombination, isOpen),
+    registered: tenant => [...listeners].forEach(listener => listener(tenant)),
   })
   const owners = createOwnerDomains({
     storage,
@@ -661,6 +675,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   keepViewCaughtUp(ctx, storage, projector, reconciler, behind)
   void reconciler.sweep().finally(swept.resolve)
   new TenantDomainRegistrationImpl(ctx, directory)
+  new TenantRegistrationsImpl(ctx, listeners)
   const bindings = createSessionPrincipalBindings({
     storage,
     domains: directory.access,
@@ -700,6 +715,7 @@ export const sessionStorageRow = defineRow({
       slotDomainLookupKey,
       sessionDomainLookupKey,
       tenantDomainRegistrationKey,
+      tenantRegistrationsKey,
       sessionPrincipalBindingsKey,
       sessionScopeOwnersKey,
       sessionHistoryLogKey,

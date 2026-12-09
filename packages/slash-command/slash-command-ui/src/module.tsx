@@ -83,13 +83,12 @@ export type SlashCommandUiOptions = Readonly<{
 
 /** The list of the composer last opened, put in the action table; the one before is taken out first. */
 function listedActions(shell: ShellService, writer: () => ComposerWriter | undefined) {
-  let withdraw: readonly (() => unknown)[] = []
+  let withdraw: (() => unknown) | null = null
   return (catalog: Parameters<ComposerMachine['listed']>[0]): void => {
-    for (const taken of withdraw) taken()
-    withdraw =
-      catalog === null
-        ? []
-        : entryActions(catalog, writer).map(action => shell.contribute('actions', action))
+    const taken = withdraw
+    withdraw = null
+    taken?.()
+    if (catalog !== null) withdraw = shell.contributeAll('actions', entryActions(catalog, writer))
   }
 }
 

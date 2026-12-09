@@ -151,6 +151,7 @@ it('exports exactly the declared root runtime surface', () => {
     'runCancelledBy',
     'runIdOf',
     'runLoopSelection',
+    'runStartBar',
     'runStartInputs',
     'screenInput',
     'selectedResource',

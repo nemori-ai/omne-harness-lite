@@ -1,4 +1,5 @@
 import {
+  BackIcon,
   Button,
   ConversationIcon,
   EmptyState,
@@ -8,6 +9,7 @@ import {
   RetryIcon,
   NoticeLine,
   InlineNotice,
+  useReducedMotion,
 } from '@omne-harness/ui-kit'
 import type { AttachedEntry, Reader } from '@omne-harness/shell-contract'
 import {
@@ -25,7 +27,12 @@ import {
 import type { SessionBlockSubject } from '../points.ts'
 import { useArchived } from './archived.ts'
 import { OpenPreview } from './open-preview.tsx'
-import { PreviewBoundary, PreviewContext, type WebPreviewProps } from './preview.tsx'
+import {
+  PreviewBoundary,
+  PreviewContext,
+  type PreviewActions,
+  type WebPreviewProps,
+} from './preview.tsx'
 import type { ArchivedStanding } from '../model/archive.ts'
 import type { ReadsPoint } from '../model/block-reads.ts'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
@@ -435,6 +442,26 @@ function Body({
   }
 }
 
+const previewOf = (preview: PreviewActions | null, source: BlockSource) =>
+  preview === null
+    ? undefined
+    : {
+        openPreview: () => preview.openFile(source),
+        openWeb: (url: string) => {
+          preview.openLink(url)
+        },
+      }
+
+function OpenNotices({ state }: { readonly state: Open }) {
+  return (
+    <>
+      {state.notice === null ? null : <NoticeLine notice={state.notice} />}
+      {state.history.failure === null ? null : <NoticeLine notice={state.history.failure} />}
+      {state.older.failure === null ? null : <NoticeLine notice={state.older.failure} />}
+    </>
+  )
+}
+
 function OpenSession({
   state,
   claim,
@@ -473,14 +500,7 @@ function OpenSession({
         source,
         fallback,
         point,
-        kind === 'file' && preview !== null
-          ? {
-              openPreview: () => preview.openFile(source),
-              openWeb: url => {
-                preview.openLink(url)
-              },
-            }
-          : undefined,
+        kind === 'file' ? previewOf(preview, source) : undefined,
       ),
     [block, session, point, preview],
   )
@@ -505,11 +525,7 @@ function OpenSession({
           >
             {({ bar, entry }) => (
               <>
-                {state.notice === null ? null : <NoticeLine notice={state.notice} />}
-                {state.history.failure === null ? null : (
-                  <NoticeLine notice={state.history.failure} />
-                )}
-                {state.older.failure === null ? null : <NoticeLine notice={state.older.failure} />}
+                <OpenNotices state={state} />
                 <Conversation
                   epoch={state.session}
                   content={state.content}
@@ -669,6 +685,28 @@ function drawnItems(
   return joinCalls(joinFailures(items.filter(item => weights.get(item.key) !== 'unspoken')))
 }
 
+function WayToEnd({
+  away,
+  toEnd,
+}: {
+  readonly away: boolean
+  readonly toEnd: (smooth: boolean) => void
+}) {
+  const still = useReducedMotion()
+  return (
+    <div className="omne-conversation-end" data-shown={away ? 'true' : undefined}>
+      <IconButton
+        label="回到末尾"
+        tabIndex={away ? 0 : -1}
+        aria-hidden={away ? undefined : true}
+        onClick={() => toEnd(!still)}
+      >
+        <BackIcon aria-hidden="true" className="-rotate-90" />
+      </IconButton>
+    </div>
+  )
+}
+
 function Conversation({
   epoch,
   content,
@@ -793,7 +831,7 @@ function Conversation({
         <ItemView item={item} />
       </TranscriptRow>,
     )
-  return (
+  const transcript = (
     <div
       className="omne-conversation"
       ref={scroller}
@@ -811,6 +849,12 @@ function Conversation({
       )}
       {dock === undefined ? null : <div className="omne-session-dock">{dock}</div>}
     </div>
+  )
+  return (
+    <>
+      {transcript}
+      <WayToEnd away={follow.away} toEnd={follow.toEnd} />
+    </>
   )
 }
 

@@ -59,15 +59,26 @@ const STOPPED = { kind: 'basis-unavailable' } as const
 function createLifetime() {
   const pending = new Set<Promise<unknown>>()
   let stopping = false
+  let changes = 0
+  const keep = <T>(work: Promise<T>): Promise<T> => {
+    pending.add(work)
+    const done = () => void pending.delete(work)
+    work.then(done, done)
+    return work
+  }
   return {
     get stopping() {
       return stopping
     },
+    get changes() {
+      return changes
+    },
+    keep,
     track<T>(work: Promise<T>): Promise<T> {
-      pending.add(work)
-      const done = () => void pending.delete(work)
+      changes += 1
+      const done = () => void (changes += 1)
       work.then(done, done)
-      return work
+      return keep(work)
     },
     async drain(): Promise<void> {
       stopping = true
@@ -122,17 +133,29 @@ export async function createGoalLocalApplication(
     if (await owns(tenant)) await settle(tenant)
   }
 
+  const quiet = new Set<string>()
+  let still = lifetime.changes
+
+  async function pass(tenant: string): Promise<void> {
+    if (still !== lifetime.changes) quiet.clear()
+    still = lifetime.changes
+    if (quiet.has(tenant)) return
+    const owing = await store.owing(tenant)
+    if (owing.kind === 'unavailable' || owing.value.length > 0) return reconcile(tenant)
+    quiet.add(tenant)
+  }
+
   async function scan(): Promise<void> {
     const tenants = await options.sql.tenants()
     if (tenants === null) return
-    await Promise.all(tenants.map(tenant => lifetime.track(reconcile(tenant))))
+    await Promise.all(tenants.map(tenant => lifetime.keep(pass(tenant))))
   }
 
   let cancelPeriodic = (): void => {}
   const schedule = () => {
     cancelPeriodic = timers.after(policy.reconcileIntervalMs, () => {
       if (lifetime.stopping) return
-      lifetime.track(scan()).catch(report)
+      lifetime.keep(scan()).catch(report)
       schedule()
     })
   }

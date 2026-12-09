@@ -40,6 +40,8 @@ export type InstalledTenantOptions = Omit<
   installationPrincipal: ActingForTenantPrincipal
   release: Extract<ToolRelease, { kind: 'trusted' }>
   installationConcurrency: number
+  /** True once the row stops: an opening in hand takes up no other tool. */
+  halted?: (() => boolean) | undefined
   organizationTargets: ReturnType<typeof createStandaloneSettingsOwner>
   categories: Pick<CategoryView, 'list' | 'lookup'>
   tenantAssets(): Promise<AssetsLocal | undefined>
@@ -83,8 +85,7 @@ const UNIT_UNASKED = {
   reason: 'the tenant unit could not be asked',
 } as const
 
-/** Whether this process runs the tenant-wide work, asked once before anything is opened for the tenant. A unit
- *  that could not be asked gives no mode: nothing is opened, and the next opening asks again. */
+/** Whether this process runs the tenant-wide work, asked once per opening; a unit that could not be asked gives no mode and is asked again at the next. */
 function claimedMode(unit: TenantUnitGate | undefined, tenantRef: string) {
   let claiming: ReturnType<TenantUnitGate['hold']> | undefined
   return async (): Promise<TenantGovernanceMode | undefined> => {
@@ -168,6 +169,7 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
         epoch: runtime.epoch,
         release: options.release,
         concurrency: options.installationConcurrency,
+        halted: options.halted,
         service: runtime.service,
         assets,
         organizationTargets: options.organizationTargets,

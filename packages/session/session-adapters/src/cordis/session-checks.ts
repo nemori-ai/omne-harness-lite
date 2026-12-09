@@ -13,7 +13,12 @@ import { admittedInput, openedInputs } from './admitted-inputs.ts'
 type CheckScope = Omit<Extract<SessionCheck, { kind: 'attach' }>, 'kind' | 'grant'>
 
 /** The writes whose whole part in a Session commit is the check they ask. */
-export const CHECK_ONLY: ReadonlySet<JournalWrite> = new Set(['openLoop', 'attach', 'submit'])
+export const CHECK_ONLY: ReadonlySet<JournalWrite> = new Set([
+  'openLoop',
+  'attach',
+  'submit',
+  'abandon',
+])
 
 /** What Session checks in the commit of an Agent write; null when the write asks no check. */
 export function sessionCheckOf<P>(
@@ -40,6 +45,8 @@ export function sessionCheckOf<P>(
       if (value === null) return fail({ kind: 'denied', action: 'submit' })
       return succeed({ ...scope, kind: 'submit', value })
     }
+    case 'abandon':
+      return succeed({ ...scope, kind: 'abandon' })
     case 'appendLoop': {
       const ended = askedEnd(method, input, executions)
       return succeed(ended === null ? null : { ...scope, kind: 'finish', ...ended })

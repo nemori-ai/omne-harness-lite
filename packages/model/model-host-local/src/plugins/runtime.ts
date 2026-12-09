@@ -22,6 +22,7 @@ import {
 } from '@omne-harness/model-contract'
 import type {
   ExecutionRef,
+  ModelDriveInput,
   ModelClock,
   ModelCommands,
   ModelHostAuthority,
@@ -35,7 +36,7 @@ import {
 } from '@omne-harness/model-cordis-contract/cordis'
 import { wakingCommands } from './delegated-commands.ts'
 import { createPushAgain } from './push-again.ts'
-import { createCustodyEnd, savedResultOf } from './push-custody.ts'
+import { closureOf, createCustodyEnd, savedResultOf } from './push-custody.ts'
 import { createCostLookups } from './cost-lookups.ts'
 import { createLateAccounts } from './late-accounts.ts'
 import {
@@ -356,11 +357,14 @@ export function createRuntimeStage(
   return createResultPush(input, { ...options, limits: checkedLimits(options.limits) })
 }
 
+type Drive = ModelDriveInput<unknown>
+
 async function cleanupExecution(
   { commands, report }: Pick<StageInput, 'commands' | 'report'>,
   record: ResultPushRecord,
-  access: Readonly<{ principal: unknown; tenant: TenantId }>,
+  drive: Drive,
 ): Promise<ExecutionRef | 'released' | null> {
+  const access = { principal: drive.principal, tenant: record.tenant }
   const recovery = await commands.loadRecovery({ ...access, call: record.call })
   if (materialReleased(recovery)) return 'released'
   if ('failure' in recovery) {
@@ -370,7 +374,11 @@ async function cleanupExecution(
   const { execution, state } = recovery.ok
   if (state.custody.kind !== 'producer' && state.custody.cleanup === 'released') return 'released'
   if (execution === null) report({ kind: 'cleanup-pending', reason: 'no-execution' })
-  return execution
+  if (execution === null || execution.instance === drive.instance) return execution
+  const claimed = await commands.claim(drive)
+  if ('ok' in claimed) return claimed.ok
+  report({ kind: 'cleanup-pending', reason: claimed.failure.kind })
+  return null
 }
 
 async function advanceCleanup(
@@ -503,7 +511,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
       if (record.origin === null || !custodyEnded(record.acknowledgement))
         record = await freeze(record, access)
       record = await pushResult(record, access)
-      record = await clean(save(await custody.end(record, access)), access)
+      record = await clean(save(await custody.end(record, access)), resolved.ok)
       await pushAccounts(record, access)
       if (await costs.step(target.call, access, recordLateFact, stopping.signal)) owing.mark(target)
     } catch {
@@ -712,9 +720,9 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     return save({ ...record, result: await push(held, access) })
   }
 
-  async function clean(record: ResultPushRecord, access: Access): Promise<ResultPushRecord> {
+  async function clean(record: ResultPushRecord, drive: Drive): Promise<ResultPushRecord> {
     if (!custodyEnded(record.acknowledgement) || record.cleanup === 'released') return record
-    const execution = await cleanupExecution(input, record, access)
+    const execution = await cleanupExecution(input, record, drive)
     if (execution === null) return record
     if (execution === 'released' || (await advanceCleanup(input, limits, execution))) {
       const released = save(dropBody({ ...record, cleanup: 'released' }))
@@ -736,15 +744,11 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
       const pushed = await push(held, access)
       const accounts = current.accounts.with(index, { ...pushed, reservation: held.reservation })
       current = save({ ...current, accounts })
-      if (pushed.standing.status !== 'saved') return
+      const closure = closureOf(pushed.standing)
+      if (closure === null) return
       reservations.delete(held.reservation)
       const { dispatch, revision } = held.delivery.key
-      await late.confirm(
-        access,
-        current.call,
-        { dispatch, revision },
-        pushed.standing.receipt.evidence,
-      )
+      await late.confirm(access, current.call, { dispatch, revision }, closure)
     }
   }
 

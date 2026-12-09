@@ -19,6 +19,8 @@ export type RegisterOutcome =
 
 export type DirectoryOptions = Readonly<{
   register(entry: TenantDomain): Promise<RegisterOutcome>
+  /** Told after a registration succeeded; what it throws does not undo the registration. */
+  registered?(tenantText: string): void
 }> &
   (Readonly<{ file: string }> | Readonly<{ store: DirectoryStore }>)
 
@@ -104,6 +106,11 @@ export function openTenantDirectory(options: DirectoryOptions): TenantDirectory 
     if (listed === undefined) return unavailable('the tenant directory did not list the tenant')
     if (closing) return unavailable('the session storage composite is stopping')
     confirmed.add(tenantText)
+    try {
+      options.registered?.(tenantText)
+    } catch {
+      // The tenant is registered whatever the listener did with the news.
+    }
     return { kind: 'ready', entry: listed }
   }
 

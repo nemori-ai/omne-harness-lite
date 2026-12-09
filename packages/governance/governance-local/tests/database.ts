@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import type { MigrationPort } from '@omne-harness/sql-contract/worker'
 import migration from '../src/migration.ts'
+import leaseMigration from '../src/lease-migration.ts'
 
 export function databasePort(db: DatabaseSync): MigrationPort {
   return {
@@ -30,8 +31,8 @@ export function openDatabase(path = ':memory:', initialize = true) {
   const db = new DatabaseSync(path)
   db.exec('PRAGMA foreign_keys = ON')
   const port = databasePort(db)
-  if (initialize) migration.up(port)
-  migration.verify(port)
+  if (initialize) for (const each of [migration, leaseMigration]) each.up(port)
+  for (const each of [migration, leaseMigration]) each.verify(port)
   return db
 }
 export function scope(db: DatabaseSync, key = 'scope') {

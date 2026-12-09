@@ -157,6 +157,8 @@ export function writeFacts(facts: Readonly<Record<string, JsonValue>>) {
   const binding =
     facts['binding'] === null ? null : checkedRow(TABLES.operation, facts['binding'], tenant, call)
   if (row === null && (binding === null || expected !== null)) throw new FactError('shape')
+  const rest = facts['rest']
+  if (typeof rest !== 'boolean') throw new FactError('rest')
   return {
     tenant,
     call,
@@ -171,6 +173,7 @@ export function writeFacts(facts: Readonly<Record<string, JsonValue>>) {
     slot: slotOf(facts['slot']),
     share: shareOf(facts['share']),
     body: manifestOf(facts['body']),
+    rest,
   }
 }
 

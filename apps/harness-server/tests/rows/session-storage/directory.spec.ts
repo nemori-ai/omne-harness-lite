@@ -253,3 +253,53 @@ test('the keeper refuses an asking that is neither a listing nor an addition', a
   })
   expect(JSON.parse(readFileSync(file, 'utf8')).tenants).toEqual([])
 })
+
+test('a registration that succeeds is told once, with the tenant; one that does not is not told', async () => {
+  const { file } = workspace()
+  writeEmpty(file)
+  const told: string[] = []
+  const directory = openTenantDirectory({
+    file,
+    register: async entry =>
+      entry.tenant === textOf(TENANT_A)
+        ? { kind: 'registered' }
+        : { kind: 'unavailable', diagnostic: 'registration rejected' },
+    registered: tenant => told.push(tenant),
+  })
+  expect(await directory.ensureRegistered(textOf(TENANT_A))).toMatchObject({ kind: 'ready' })
+  expect(await directory.ensureRegistered(textOf(TENANT_B))).toMatchObject({ kind: 'unavailable' })
+  expect(await directory.ensureRegistered(textOf(TENANT_A))).toMatchObject({ kind: 'ready' })
+  expect(told).toEqual([textOf(TENANT_A)])
+})
+
+test('a registration whose telling throws is registered all the same', async () => {
+  const { file } = workspace()
+  writeEmpty(file)
+  const directory = openTenantDirectory({
+    file,
+    register: async () => ({ kind: 'registered' }),
+    registered: () => {
+      throw new Error('the listener failed')
+    },
+  })
+  expect(await directory.ensureRegistered(textOf(TENANT_A))).toMatchObject({
+    kind: 'ready',
+    entry: { tenant: textOf(TENANT_A) },
+  })
+  expect(await directory.standing(textOf(TENANT_A))).toBe('held')
+  expect(JSON.parse(readFileSync(file, 'utf8')).tenants).toEqual([textOf(TENANT_A)])
+})
+
+test('a registration that failed to be written is not told', async () => {
+  const { file } = workspace()
+  writeEmpty(file)
+  const told: string[] = []
+  const directory = openTenantDirectory({
+    file,
+    register: async () => ({ kind: 'registered' }),
+    registered: tenant => told.push(tenant),
+  })
+  mkdirSync(`${file}.${String(process.pid)}.tmp`)
+  expect(await directory.ensureRegistered(textOf(TENANT_A))).toMatchObject({ kind: 'unavailable' })
+  expect(told).toEqual([])
+})

@@ -71,6 +71,7 @@ import {
   JOURNAL_OWNER,
 } from './journal-values.ts'
 import { canonical } from '../canonical.ts'
+import { endingWrites } from './journal-ending.ts'
 
 export type JointCommitKind = Exclude<CallerCommit['kind'], 'none'>
 
@@ -80,6 +81,7 @@ export type JournalWrite =
   | 'submit'
   | 'control'
   | 'acknowledge'
+  | 'abandon'
   | 'recordResult'
   | 'recordControl'
   | 'received'
@@ -1164,42 +1166,15 @@ export function createMemoryAgentJournal<P>(
       })
     },
 
-    acknowledge(input) {
-      const key = semanticKey('acknowledge', input)
-      return write('acknowledge', input, key, () => {
-        const found = owned(input, 'acknowledge')
-        if ('failure' in found) return answer(found)
-        const execution = found.ok
-        const original = recognized<CommandReceipt>(input, key)
-        if (original !== undefined) return answer(original)
-        const through = sequenceOf(input.through)
-        if (through === undefined || through < 1 || through > execution.events.length) {
-          return answer(fail(invalid('through', 'beyond the emitted events')))
-        }
-        if (through <= execution.acknowledged) {
-          const receipt = recognition(
-            execution,
-            input.operation,
-            execution.acknowledgedAt,
-            'applied',
-          )
-          return recognize(receipt, receipt)
-        }
-        const revision = execution.revision + 1
-        const evidence = nextEvidence(execution, 'acknowledge', revision)
-        const receipt = receiptOf(execution, input.operation, revision, evidence, 'applied')
-        return {
-          kind: 'write',
-          value: receipt,
-          receipt,
-          apply: () => {
-            execution.acknowledged = through
-            execution.acknowledgedAt = revision
-            execution.revision = revision
-          },
-        }
-      })
-    },
+    ...endingWrites<P>({
+      write,
+      owned,
+      recognized,
+      recognition,
+      nextEvidence,
+      receiptOf,
+      appendEvents,
+    }),
 
     recordResult(input) {
       const key = semanticKey('recordResult', input)

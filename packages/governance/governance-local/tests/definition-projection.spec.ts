@@ -9,6 +9,7 @@ import {
 } from '@omne-harness/governance-local'
 import { combinationManifest, manifestDigest } from '@omne-harness/sql-contract'
 import { openProviderWorld } from './provider-world.ts'
+import { leaseOf } from './lease.ts'
 
 const worlds: Array<{ close(): Promise<unknown> }> = []
 afterEach(async () => {
@@ -37,7 +38,7 @@ async function open() {
   })
   const registered = await made.service.contribute(w.context, {
     ...w.command('without-settings'),
-    declaration,
+    declarations: [declaration],
   })
   if (registered.kind !== 'registered') throw new Error(JSON.stringify(registered))
   const participants = [
@@ -99,7 +100,7 @@ it('captures a registered permission without a Settings target and observes with
   expect(
     await made.service.withdraw(w.context, {
       operationId: 'withdraw-no-settings',
-      contribution: registered.contribution,
+      contribution: leaseOf(registered),
     }),
   ).toMatchObject({ kind: 'released' })
   expect(await capture()).toMatchObject({

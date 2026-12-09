@@ -585,7 +585,7 @@
 > separately.
 
 - **形态**：视图
-- **出处**：[桌面应用：环的图](../../product/desktop-application/design.md#环的图)（rev 20）；负责人 2026-12-02
+- **出处**：[桌面应用：环的图](../../product/desktop-application/design.md#环的图)（rev 21）；负责人 2026-12-02
 - **别混**：**不是[运行等待态](interaction-and-dispatch.md#ul-run-wait-state--运行等待态--run-wait-state)**——等待态说这次运行在等哪一类东西；
   站位说它在环图的哪里
 - **注意**：拓扑不变，站位一直在变。拓扑只在会话改选了环之后、从下一次执行起变

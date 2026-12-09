@@ -2356,6 +2356,9 @@ export interface AgentJournalRecording<P> {
     }>): Reply<CommandReceipt>;
     control(input: Parameters<AgentExecutionControl<P>['control']>[0]): Reply<CommandReceipt>;
     acknowledge(input: Parameters<AgentExecutionEvents<P>['acknowledge']>[0]): Reply<CommandReceipt>;
+    abandon(input: ExecutionMutation<P> & Readonly<{
+        cause: DurableEvidence;
+    }>): Reply<CommandReceipt>;
     recordResult(input: ExecutionMutation<P> & Readonly<{
         result: ProducedResult;
         consumption: ConsumptionId;

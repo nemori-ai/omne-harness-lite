@@ -7,6 +7,12 @@ import type { Decision, EncodedEntry } from './judgments.ts'
 import { closingEntries } from './run-closure.ts'
 import { pendingAfterTerminal } from './input-leases.ts'
 
+type Origin = HistoryEntry['origin']
+
+export function sessionOrigin(source: DurableEvidence, via: Origin['via'] = 'direct'): Origin {
+  return { owner: 'session', via, source }
+}
+
 export const rejected = (failure: SessionFailure): Decision => ({ kind: 'rejected', failure })
 export const invalid = (field: string, reason: string): Decision =>
   rejected({ kind: 'invalid', field, reason })

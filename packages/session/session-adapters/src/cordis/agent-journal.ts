@@ -77,6 +77,7 @@ import {
   type Unread,
 } from './adopted-in.ts'
 import { CHECK_ONLY, sessionCheckOf } from './session-checks.ts'
+import { forwardedWrites } from './journal-writes.ts'
 import { adoptionRows } from './adoption-rows.ts'
 import {
   participationAccessFailure,
@@ -858,7 +859,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     }
     if (book.published === null || book.published < published) book.kept.clear()
     const read = readerOf(options.storage, domain)
-    // Cold: the session's open items. Another writer published: those of its batches' executions.
+    // Cold: the open items of the session. Another writer published: the open items of the executions its batches touched, read again.
     if (book.published === null) {
       const open = await readOpenExecutions(read, scopeOf(book))
       if (open.kind === 'unavailable') return fail(unavailable(open.diagnostic))
@@ -1386,13 +1387,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     }
     const journal: AgentJournal<P> = {
       capabilities: { coordination: 'coordinated', participants: new Set(PARTICIPANTS) },
-      attach: input => run(input, 'attach', core => core.port.attach(input)),
-      detach: input => run(input, 'detach', core => core.port.detach(input)),
-      submit: input => run(input, 'submit', core => core.port.submit(input)),
-      control: input => run(input, 'control', core => core.port.control(input)),
-      acknowledge: input => run(input, 'acknowledge', core => core.port.acknowledge(input)),
-      recordResult: input => run(input, 'recordResult', core => core.port.recordResult(input)),
-      recordControl: input => run(input, 'recordControl', core => core.port.recordControl(input)),
+      ...forwardedWrites<P>((method, input, call) => run(input, method, core => call(core.port))),
       inputs: input => run(input, 'inputs', core => core.port.inputs(input)),
       reach: input => run(input, 'reach', core => core.port.reach(input)),
       inputAcceptance: input =>

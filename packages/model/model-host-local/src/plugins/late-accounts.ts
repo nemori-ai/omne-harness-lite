@@ -1,10 +1,10 @@
-// The late accounts of a call the consumer has not confirmed it saved: which they are, by the
-// durable record of each dispatch, and the confirmation once the consumer gave its receipt.
+// The late accounts of a call whose delivery to the consumer is not closed: which they are, by the
+// durable record of each dispatch, and the confirmation once the consumer saved or refused one.
 import type { TenantId } from '@omne-harness/legal-identity'
 import {
   accountUndelivered,
+  type AccountClosure,
   type DispatchId,
-  type DurableEvidence,
   type ModelCallId,
   type ModelOperationId,
 } from '@omne-harness/model-contract'
@@ -56,14 +56,14 @@ export function createLateAccounts(input: LateAccountsInput) {
       access: Access,
       call: ModelCallId,
       account: UndeliveredAccount,
-      receipt: DurableEvidence,
+      closure: AccountClosure,
     ): Promise<void> {
       const reply = await input.commands.confirmAccount({
         ...access,
         call,
         operation: input.operation(),
         ...account,
-        receipt,
+        closure,
       })
       if ('failure' in reply)
         input.report({ kind: 'late-account-unconfirmed', failure: reply.failure.kind })
@@ -75,7 +75,7 @@ export function createLateAccounts(input: LateAccountsInput) {
       const saved = record?.acknowledgement === 'acknowledged' ? savedResultOf(record) : null
       for (const item of await late.undelivered(target.call, access))
         if (saved !== null && carries(record, item))
-          await late.confirm(access, target.call, item, saved.evidence)
+          await late.confirm(access, target.call, item, { kind: 'saved', receipt: saved.evidence })
         else await holdAgain(target, tenant.value, item)
     },
   }

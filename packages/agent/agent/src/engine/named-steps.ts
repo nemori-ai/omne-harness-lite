@@ -11,7 +11,6 @@ import {
   type LoopRecordEntry,
   type LoopRecordRead,
   type Opening,
-  type OpeningRecipient,
 } from '@omne-harness/agent-contract'
 import { estimateLiveTokens } from '@omne-harness/model-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
@@ -59,40 +58,64 @@ export class NamedSteps<P, B extends ContentBlock> {
   }
 
   async issue(read: LoopRecordRead, asked: AskedNamed, open: ReadonlySet<ActionId>): Promise<Step> {
-    const { call, target } = asked
-    const written = loopNamedCallOf(target, asked.request)
+    const written = loopNamedCallOf(asked.target, asked.request)
     if (written === null)
-      throw new TypeError(`call ${call} records a request the engine cannot ask`)
-    const blocked = (by: string, reason: string) => this.host.block(read, asked, by, reason)
+      throw new TypeError(`call ${asked.call} records a request the engine cannot ask`)
     const ports = this.host.deps.namedCalls
-    if (ports === undefined) return blocked('assembly', 'no named model calls are assembled')
+    if (ports === undefined)
+      return this.host.block(read, asked, 'assembly', 'no named model calls are assembled')
+    const routed = await this.routed(read, asked, ports, written)
+    if ('step' in routed) return routed.step
+    const held = await this.held(read, asked, ports, routed.named)
+    if (held !== null) return held
+    const opened = conversing(routed.named)
+      ? await this.opened(read, asked, ports, routed.named)
+      : routed.named
+    if (!('command' in opened)) return opened.step
+    return this.sent(read, asked, open, ports, opened)
+  }
+
+  private async routed(
+    read: LoopRecordRead,
+    asked: AskedNamed,
+    ports: LoopNamedCalls<P>,
+    written: LoopNamedCall,
+  ): Promise<Readonly<{ named: LoopNamedCall }> | Readonly<{ step: Step }>> {
     const live = await this.liveModel(ports, written)
-    if (live !== null && 'failure' in live) return this.host.unless(live.failure)
-    const found = live?.ok ?? null
-    if (found?.kind === 'refused') return this.unformed(read, asked, found.text)
-    const recipient: OpeningRecipient | null =
-      found === null ? null : { route: found.route, profile: found.profile, limits: found.limits }
-    const named = recipient === null ? written : routedTo(written, recipient.route)
+    if (live === null) return { named: written }
+    if ('failure' in live) return { step: await this.host.unless(live.failure) }
+    if (live.ok.kind === 'refused') return { step: await this.unformed(read, asked, live.ok.text) }
+    return { named: routedTo(written, live.ok.route) }
+  }
+
+  private async held(
+    read: LoopRecordRead,
+    asked: AskedNamed,
+    ports: LoopNamedCalls<P>,
+    named: LoopNamedCall,
+  ): Promise<Step | null> {
+    const { call } = asked
+    const blocked = (by: string, reason: string) => this.host.block(read, asked, by, reason)
     const tool = gatedToolCall(call, ports.gate(named))
     if (tool === null)
       throw new TypeError(`call ${call}: the gate of a named call is no tool action`)
-    const released = await releaseLoopCall(
-      this.host,
-      read,
-      { call, action: loopAction(call) },
-      tool,
-      blocked,
-    )
+    const action = { call, action: loopAction(call) }
+    const released = await releaseLoopCall(this.host, read, action, tool, blocked)
     if ('step' in released) return released.step
     // What was judged is what is sent: a call the graph fixed is not rewritten on its way out.
-    if (released.allowed.effectiveArguments !== tool.effectiveArguments)
-      return blocked(
-        'extension',
-        'the call was rewritten on its way out; a loop sends what it wrote',
-      )
-    const opened = conversing(named) ? await this.opened(read, asked, ports, named) : named
-    if (!('command' in opened)) return opened.step
-    const formed = await ports.form({ ...this.host.at(), action: target.action, call: opened })
+    return released.allowed.effectiveArguments === tool.effectiveArguments
+      ? null
+      : blocked('extension', 'the call was rewritten on its way out; a loop sends what it wrote')
+  }
+
+  private async sent(
+    read: LoopRecordRead,
+    asked: AskedNamed,
+    open: ReadonlySet<ActionId>,
+    ports: LoopNamedCalls<P>,
+    call: LoopNamedCall,
+  ): Promise<Step> {
+    const formed = await ports.form({ ...this.host.at(), action: asked.target.action, call })
     if ('failure' in formed) return this.host.unless(formed.failure)
     if (formed.ok.kind === 'refused') return this.unformed(read, asked, formed.ok.text)
     const { request, fixed } = formed.ok

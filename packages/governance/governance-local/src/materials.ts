@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { SqlMaterialCatalog } from '@omne-harness/sql-contract'
 import { GOVERNANCE_MIGRATION, GOVERNANCE_OWNER, GOVERNANCE_TABLES } from './migration.ts'
+import { GOVERNANCE_LEASE_MIGRATION } from './lease-migration.ts'
 import {
   ACTIVATION_PLAN,
   ADOPTION_CURRENT,
@@ -25,7 +26,7 @@ import {
   GOVERNANCE_TARGET_PROJECTION,
   governanceTargetProjectionFact,
 } from './target-projection.ts'
-import { CONTRIBUTION_HANDLER } from './contribution-read.ts'
+import { CONTRIBUTION_HANDLER, CONTRIBUTION_READ_LIMIT } from './contribution-read.ts'
 import {
   GOVERNANCE_DEFINITION_PROJECTION,
   governanceDefinitionProjectionFact,
@@ -33,13 +34,17 @@ import {
 
 function migrations(): SqlMaterialCatalog['migrations'] {
   const extension = import.meta.url.endsWith('.ts') ? 'ts' : 'js'
-  const url = new URL(`./migration.${extension}`, import.meta.url)
+  const described = (file: string) => {
+    const url = new URL(`./${file}.${extension}`, import.meta.url)
+    const checksum = createHash('sha256').update(readFileSync(url)).digest('hex')
+    return { moduleUrl: url.href, checksum }
+  }
   return [
+    { ...GOVERNANCE_MIGRATION, ...described('migration'), requires: [] },
     {
-      ...GOVERNANCE_MIGRATION,
-      moduleUrl: url.href,
-      checksum: createHash('sha256').update(readFileSync(url)).digest('hex'),
-      requires: [],
+      ...GOVERNANCE_LEASE_MIGRATION,
+      ...described('lease-migration'),
+      requires: [GOVERNANCE_MIGRATION],
     },
   ]
 }
@@ -116,8 +121,8 @@ export function governanceSqlMaterials(): Pick<
         ordering: 'domain-serial',
         readTables: ['gc_contribution', 'gc_scope'],
         requiresMigrations: [GOVERNANCE_MIGRATION],
-        maxOutputBytes: 8 * 1024,
-        maxRowsRead: 2,
+        maxOutputBytes: 512 * 1024,
+        maxRowsRead: CONTRIBUTION_READ_LIMIT + 1,
       },
       {
         ...OPERATION_HANDLER,

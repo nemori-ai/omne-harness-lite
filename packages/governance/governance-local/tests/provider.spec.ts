@@ -9,6 +9,7 @@ import { openRegistrarWorld } from './registrar-world.ts'
 import { definitionKey } from '../src/encoding.ts'
 import { selectionDigest } from '../src/adoption-plan.ts'
 import type { SqlStorage } from '@omne-harness/sql-contract'
+import { leaseOf } from './lease.ts'
 
 const worlds: Awaited<ReturnType<typeof openRegistrarWorld>>[] = []
 afterEach(async () => {
@@ -30,7 +31,7 @@ it('assembles all commands and queries through the public factory and closes bor
   const members = [
     {
       candidate: {
-        contribution: registered.contribution,
+        contribution: leaseOf(registered),
         declaration: definition,
         definitionKey: definitionKey(definition.reference),
       },
@@ -51,7 +52,7 @@ it('assembles all commands and queries through the public factory and closes bor
           members,
         ),
       },
-      complete: [{ contribution: registered.contribution, selectedTargets: [] }],
+      complete: [{ contribution: leaseOf(registered), selectedTargets: [] }],
     }),
   ).toMatchObject({ kind: 'adopted' })
   expect(
@@ -66,7 +67,7 @@ it('assembles all commands and queries through the public factory and closes bor
   expect(
     await made.service.withdraw(w.context, {
       operationId: 'withdraw',
-      contribution: registered.contribution,
+      contribution: leaseOf(registered),
     }),
   ).toMatchObject({ kind: 'released' })
   expect(
@@ -121,7 +122,7 @@ it('recovers an earlier epoch before publishing services, and an old close canno
   expect(await first.close()).toEqual({ kind: 'closed' })
   expect(await second.service.contribute(w.context, w.command('successor'))).toMatchObject({
     kind: 'registered',
-    state: 'active',
+    contributions: [{ state: 'active' }],
   })
   expect(await second.close()).toEqual({ kind: 'closed' })
 })

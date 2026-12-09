@@ -290,7 +290,8 @@ class InitialRun<P> implements ModelInitialRun<P> {
     call: CallDocument,
     adopted: ExecutionRef | null,
   ): Outcome<ModelDriveInput<P>, ModelFailure> {
-    if (digest(call.execution) !== digest(adopted) || call.request === null)
+    const unexecutable = call.request === null && call.state.phase !== 'settled'
+    if (digest(call.execution) !== digest(adopted) || unexecutable)
       return { failure: failure('successor-unavailable') }
     const minted = this.#mintIdentity(record, host.instance, call.owner.evidence)
     if ('failure' in minted) return minted

@@ -31,17 +31,16 @@
     "test:slow": "vitest run --mode slow --typecheck.enabled=false"
   },
   "dependencies": {
-    "@streamdown/cjk": "catalog:",
-    "@streamdown/code": "catalog:",
-    "@streamdown/math": "catalog:",
-    "@streamdown/mermaid": "catalog:",
+    "@ai-markdown/core": "catalog:",
+    "@ai-markdown/react": "catalog:",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
     "katex": "catalog:",
+    "mermaid": "catalog:",
     "radix-ui": "catalog:",
     "react-is": "catalog:",
     "recharts": "catalog:",
-    "streamdown": "catalog:",
+    "shiki": "catalog:",
     "tailwind-merge": "catalog:"
   },
   "peerDependencies": {

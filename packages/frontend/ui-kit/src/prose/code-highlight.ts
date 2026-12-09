@@ -1,15 +1,11 @@
-import { createCodePlugin, type ThemeInput } from '@streamdown/code'
-import { cjk } from '@streamdown/cjk'
-import { createMermaidPlugin } from '@streamdown/mermaid'
-import { math } from '@streamdown/math'
-import { type PluginConfig } from 'streamdown'
+import type { ThemeRegistration } from 'shiki'
 
 const INK = 'var(--omne-code-ink)'
 const RESERVED = 'var(--omne-code-keyword)'
 const LITERAL = 'var(--omne-code-literal)'
 const COMMENT = 'var(--omne-code-comment)'
 
-const RESTRAINED_THEME: ThemeInput = {
+export const RESTRAINED_THEME: ThemeRegistration = {
   name: 'omne-restrained',
 
   type: 'light',
@@ -68,13 +64,4 @@ const RESTRAINED_THEME: ThemeInput = {
       settings: { foreground: RESERVED },
     },
   ],
-}
-
-export const MARKDOWN_PLUGINS: PluginConfig = {
-  cjk,
-  math,
-  mermaid: createMermaidPlugin({
-    config: { securityLevel: 'strict', fontFamily: 'var(--omne-font-ui)' },
-  }),
-  code: createCodePlugin({ themes: [RESTRAINED_THEME, RESTRAINED_THEME] }),
 }

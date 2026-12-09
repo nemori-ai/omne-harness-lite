@@ -35,7 +35,8 @@ BugNames == {"ack-without-saved", "ack-without-adapter", "release-before-ack",
              "foreign-receipt-saved", "refusal-overwrites-unknown", "repush-saved",
              "retry-on-unavailable", "accept-without-reservation",
              "reservation-never-released", "keep-body", "accounts-before-saved",
-             "waiting-not-due", "unknown-abandons", "scan-forgets", "release-before-abandon"}
+             "waiting-not-due", "unknown-abandons", "scan-forgets", "release-before-abandon",
+             "refused-account-forgotten"}
 ASSUME Bugs \subseteq BugNames
 ASSUME MaxRedeliveries \in 0..2 /\ MaxAccounts \in 0..3 /\ MaxPending \in 1..3
 ASSUME RefusalsInPlay \in BOOLEAN /\ MaxCrashes \in 0..2
@@ -43,7 +44,8 @@ ASSUME RefusalsInPlay \in BOOLEAN /\ MaxCrashes \in 0..2
 Accounts == 1..MaxAccounts
 Standings == {"pending", "waiting", "unknown", "saved", "refused"}
 Due == {"pending", "waiting", "unknown"}
-Open == {"pending", "waiting", "unknown"} \* accepted and not yet saved: holds a reservation
+Open == {"pending", "waiting", "unknown"} \* accepted and not yet closed: holds a reservation
+Closed == {"saved", "refused"} \* the delivery ended for good: saved, or refused by the receiver
 
 VARIABLES
   phase,         \* "idle" | "working": one wakeup of the call at a time
@@ -231,7 +233,7 @@ PushAccountAs(i, next, savedNow) ==
   /\ acct' = [acct EXCEPT ![i].standing = Conclude(acct[i], next),
                           ![i].attempts = @ + 1,
                           ![i].saved = @ \/ savedNow]
-  /\ reservations' = IF Conclude(acct[i], next) = "saved" /\ acct[i].standing /= "saved"
+  /\ reservations' = IF Conclude(acct[i], next) \in Closed /\ acct[i].standing \notin Closed
                           /\ ~Bug("reservation-never-released")
                        THEN reservations - 1 ELSE reservations
   /\ UNCHANGED <<phase, registered, result, receiverSaved, ack, ackTried, adapterOk, confirmed,
@@ -242,6 +244,8 @@ PushAccountUnknown(i) == \E savedNow \in BOOLEAN :
   /\ acct[i].saved => savedNow
   /\ PushAccountAs(i, "unknown", savedNow)
 PushAccountWaiting(i) == ~acct[i].saved /\ PushAccountAs(i, "waiting", FALSE)
+\* The receiver refuses the account for good: its delivery is closed, as a saved one is.
+PushAccountRefused(i) == RefusalsInPlay /\ ~acct[i].saved /\ PushAccountAs(i, "refused", FALSE)
 
 (* --- the wakeup ends when its work is done ------------------------------- *)
 
@@ -283,6 +287,7 @@ Crash ==
   /\ result' = [standing |-> "pending", attempts |-> 0, receipt |-> "none"]
   /\ acct' = [i \in Accounts |->
                 IF acct[i].standing \in Open
+                     \/ (acct[i].standing = "refused" /\ Bug("refused-account-forgotten"))
                   THEN [acct[i] EXCEPT !.standing = "pending", !.attempts = 0]
                   ELSE [acct[i] EXCEPT !.attempts = 0]]
   /\ ackTried' = FALSE /\ cleanTried' = FALSE
@@ -305,6 +310,7 @@ Steps ==
   \/ CleanOk \/ CleanFail
   \/ AcceptAccount
   \/ \E i \in Accounts : PushAccountSaved(i) \/ PushAccountUnknown(i) \/ PushAccountWaiting(i)
+                          \/ PushAccountRefused(i)
   \/ Register \/ Unregister \/ AdapterComesBack \/ AdapterGoesAway
 
 Next == InProcess(Steps) \/ Abandon \/ Crash \/ Restart
@@ -377,6 +383,9 @@ SavedIsFinalStep ==
   (result.standing = "saved" /\ crashes' = crashes)
     => result'.standing = "saved" /\ result'.receipt = result.receipt
 SavedIsFinal == [][SavedIsFinalStep]_vars
+\* A late account its receiver refused for good stays refused: no restart holds it again.
+RefusedAccountIsFinal ==
+  [][\A i \in Accounts : acct[i].standing = "refused" => acct'[i].standing = "refused"]_vars
 
 \* P3. One wakeup pushes a delivery at most 1 + MaxRedeliveries times: no hot loop.
 PushesPerWakeBounded ==
@@ -393,14 +402,14 @@ BodyDroppedAfterRelease == cleanup = "released" => body = "dropped"
 
 \* P2. Accounts go out only after the result is saved.
 AccountsAfterResultSaved ==
-  \A i \in Accounts : acct[i].standing \in {"waiting", "unknown", "saved"}
+  \A i \in Accounts : acct[i].standing \in {"waiting", "unknown", "saved", "refused"}
                       => receiverSaved
 
 \* P2 (progress). Under the premises of LiveSpec every call reaches the release of its share,
 \* and every accepted late account is saved.
 EventuallyReleased == <>(share = "released")
 AccountsEventuallySaved ==
-  \A i \in Accounts : [](acct[i].standing = "pending" => <>(acct[i].standing = "saved"))
+  \A i \in Accounts : [](acct[i].standing = "pending" => <>(acct[i].standing \in Closed))
 \* P4 (progress). Reservations come back: every offered late account is eventually accepted.
 AccountsEventuallyAccepted == \A i \in Accounts : <>(acct[i].standing /= "none")
 

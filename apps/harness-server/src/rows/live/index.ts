@@ -110,10 +110,7 @@ export const liveRow = defineRow({
     installRowGrant(ctx, LIVE_COMPONENT)
     declareIntakeSources(ctx)
     const dynamis = ctx.get(dynamisKey) as DynamisService
-    const form = intakeGuestForm({
-      principal: ctx.get(LIVE_PRINCIPAL_KEY),
-      intervalMs: intakeIntervalMs,
-    })
+    const form = intakeGuestForm({ intervalMs: intakeIntervalMs })
     ctx.effect(
       () =>
         dynamis.put([
@@ -139,9 +136,11 @@ export const liveRow = defineRow({
         system: ctx.get(LIVE_PRINCIPAL_KEY) as unknown,
         accept: ports.accept,
       }),
-      async member(tenant, login) {
+      async caller(tenant, login) {
         const caller = await ports.caller(tenant, login)
-        return typeof caller === 'string' ? undefined : caller.account
+        return typeof caller === 'string'
+          ? undefined
+          : { account: caller.account, principal: caller.principal }
       },
       policy: { startMs: intakeStartMs, intervalMs: intakeIntervalMs },
     })
