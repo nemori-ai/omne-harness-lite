@@ -1178,11 +1178,147 @@ async function sessionsOf(
   )
 }
 
+type Dispatched = Readonly<{ child: Child; round: number }>
+type Examined = Readonly<{ child: Child; session: string | undefined }>
+/** What the acts of a scenario left: its rounds, what each request of its own chain is, and the sessions it brought about. */
+type Acted = Readonly<{
+  rounds: number
+  events: Readonly<Record<number, Event>>
+  dispatched: readonly Dispatched[]
+  examined: readonly Examined[]
+}>
+
+/** The request lines of the gateway since a session was opened, by the chain each belongs to. */
+function seenSince(walk: Walk, opened: number) {
+  const { lab, script } = walk
+  const chainAt = (line: StepLine): string =>
+    line.step === null || script.places[line.step] != null
+      ? MAIN
+      : (script.chains[line.step] ?? MAIN)
+  const lines = (): readonly StepLine[] => lab.steps().slice(opened)
+  const by = (chain: string): readonly StepLine[] => lines().filter(line => chainAt(line) === chain)
+  return {
+    lines,
+    /** Those the upstream answered: a refused one has no shape on the wire. */
+    answered: (chain: string): readonly StepLine[] =>
+      by(chain).filter(line => line.wire !== undefined),
+    sent: (chain: string): readonly (Sent | null)[] => by(chain).map(line => line.wire ?? null),
+  }
+}
+type Seen = ReturnType<typeof seenSince>
+
+/** Sets the goal of a session and waits for it to settle: the goal starts a run of the session as an input does. */
+async function goalSet(walk: Walk, session: string, act: GoalAct, runs: number): Promise<Examined> {
+  const operation = `cache-${walk.scenario.name}`
+  const proposal = { kind: 'set', draft: GOAL }
+  await walk.client.call('goal/v1/write-goal', { session, operation, proposal, words: null })
+  return { child: act.examiner, session: await goalSettled(walk, session, runs) }
+}
+
+/** Sends the input of one round and waits for its answer; gives the sessions the round dispatches. */
+async function rounded(
+  walk: Walk,
+  session: string,
+  act: Round,
+  number: number,
+  doing: Doing,
+): Promise<readonly Dispatched[]> {
+  const attached = pictured(walk, act.images ?? 0, doing)
+  const input = await walk.client.send(session, inputOf(number, act.shape), attached)
+  await walk.client.answered(session, input, ROUND_MS)
+  return (act.children ?? []).map(child => ({ child, round: number }))
+}
+
+/** Does the acts of a scenario in its session, in their order. */
+async function acted(walk: Walk, session: string, doing: Doing, seen: Seen): Promise<Acted> {
+  const events: Record<number, Event> = {}
+  const dispatched: Dispatched[] = []
+  const examined: Examined[] = []
+  let rounds = 0
+  for (const act of walk.scenario.acts) {
+    if (act.kind === 'wait') await walk.lab.skip(act.duration)
+    if (act.kind === 'files') written(walk, act)
+    if (act.kind === 'command') await commanded(walk, act, doing)
+    if (act.kind === 'goal')
+      examined.push(await goalSet(walk, session, act, rounds + examined.length + 1))
+    if ('makes' in act && act.makes != null) events[seen.answered(MAIN).length] = act.makes
+    if (act.kind !== 'round') continue
+    rounds += 1
+    dispatched.push(...(await rounded(walk, session, act, walk.roundsBefore + rounds, doing)))
+  }
+  return { rounds, events, dispatched, examined }
+}
+
+/** Refuses a walk in which what the scenario is there for did not happen, or a request found no step of the script. */
+function walkedThrough(walk: Walk, seen: Seen): void {
+  const { scenario } = walk
+  if (scenario.leaves !== undefined && !walk.files.exists(join(walk.directory, scenario.leaves)))
+    throw new Error(
+      `${scenario.name} left no ${scenario.leaves}: what it is there to walk through did not happen`,
+    )
+  const unanswered = seen.lines().filter(line => line.step === null).length
+  if (unanswered > 0)
+    throw new Error(
+      `${String(unanswered)} model requests of ${scenario.name} found no step of the script`,
+    )
+}
+
+/** The chains of a walked scenario: its own, one of each session it dispatched, one of each that examined its goal. */
+async function chainsOf(
+  walk: Walk,
+  session: string,
+  done: Acted,
+  children: readonly string[],
+  seen: Seen,
+): Promise<readonly ChainRun[]> {
+  const { script } = walk
+  const main = await chainOf(walk, {
+    name: MAIN,
+    session,
+    sent: seen.sent(MAIN),
+    continues: null,
+    events: done.events,
+  })
+  const sessions = await sessionsOf(
+    walk,
+    children,
+    done.dispatched.map(each => each.child),
+  )
+  const others = await Promise.all(
+    done.dispatched.map(({ child, round: number }, index) => {
+      // The request that dispatched: the one the first step of that round answered.
+      const from = seen.answered(MAIN).findIndex(line => {
+        const place = line.step === null ? null : script.places[line.step]
+        return place?.round === number && place.step === 1
+      })
+      return chainOf(walk, {
+        name: child.chain,
+        session: sessions[index],
+        sent: seen.sent(child.chain),
+        continues: child.event === 'first' ? null : from,
+        events: { 0: child.event },
+      })
+    }),
+  )
+  const examiners = await Promise.all(
+    done.examined.map(({ child, session: examiner }) =>
+      chainOf(walk, {
+        name: child.chain,
+        session: examiner,
+        sent: seen.sent(child.chain),
+        continues: null,
+        events: { 0: child.event, ...child.later },
+      }),
+    ),
+  )
+  return [main, ...others, ...examiners]
+}
+
 /** Walks one scenario in a session of its own, and lays the accounts of the product beside the requests the gateway saw. */
 export async function runScenario(
   walk: Walk,
 ): Promise<Readonly<{ run: ScenarioRun; history: string }>> {
-  const { lab, client, scenario, script } = walk
+  const { lab, client, scenario } = walk
   await lab.skip(APART)
   await client.enter()
   const doing: Doing = { session: undefined, kept: {}, images: 0 }
@@ -1191,99 +1327,14 @@ export async function runScenario(
     else await commanded(walk, act, doing)
   const session = await client.open(scenario.definition ?? 'coding', walk.model)
   doing.session = session
-  const opened = lab.steps().length
-  const lines = (): readonly StepLine[] => lab.steps().slice(opened)
-  const chainAt = (line: StepLine): string =>
-    line.step === null || script.places[line.step] != null
-      ? MAIN
-      : (script.chains[line.step] ?? MAIN)
-  const seenBy = (chain: string): readonly StepLine[] =>
-    lines().filter(line => chainAt(line) === chain)
-  const answeredBy = (chain: string): readonly StepLine[] =>
-    seenBy(chain).filter(line => line.wire !== undefined)
-  const events: Record<number, Event> = {}
-  const dispatched: Readonly<{ child: Child; round: number }>[] = []
-  const examined: Readonly<{ child: Child; session: string | undefined }>[] = []
-  let rounds = 0
-  for (const act of scenario.acts) {
-    if (act.kind === 'wait') await lab.skip(act.duration)
-    if (act.kind === 'files') written(walk, act)
-    if (act.kind === 'command') await commanded(walk, act, doing)
-    if (act.kind === 'goal') {
-      const operation = `cache-${scenario.name}`
-      const proposal = { kind: 'set', draft: GOAL }
-      await client.call('goal/v1/write-goal', { session, operation, proposal, words: null })
-      // The goal starts a run of the session as an input does.
-      const runs = rounds + examined.length + 1
-      examined.push({ child: act.examiner, session: await goalSettled(walk, session, runs) })
-    }
-    if ('makes' in act && act.makes != null) events[answeredBy(MAIN).length] = act.makes
-    if (act.kind !== 'round') continue
-    rounds += 1
-    const number = walk.roundsBefore + rounds
-    const attached = pictured(walk, act.images ?? 0, doing)
-    const input = await client.send(session, inputOf(number, act.shape), attached)
-    await client.answered(session, input, ROUND_MS)
-    for (const child of act.children ?? []) dispatched.push({ child, round: number })
-  }
-  const children =
-    dispatched.length === 0 ? [] : await settled(walk, session, rounds + dispatched.length)
-  if (scenario.leaves !== undefined && !walk.files.exists(join(walk.directory, scenario.leaves)))
-    throw new Error(
-      `${scenario.name} left no ${scenario.leaves}: what it is there to walk through did not happen`,
-    )
-  const unanswered = lines().filter(line => line.step === null).length
-  if (unanswered > 0)
-    throw new Error(
-      `${String(unanswered)} model requests of ${scenario.name} found no step of the script`,
-    )
-  const sentBy = (chain: string): readonly (Sent | null)[] =>
-    seenBy(chain).map(line => line.wire ?? null)
-  const main = await chainOf(walk, {
-    name: MAIN,
-    session,
-    sent: sentBy(MAIN),
-    continues: null,
-    events,
-  })
-  const sessions = await sessionsOf(
-    walk,
-    children,
-    dispatched.map(each => each.child),
-  )
-  const others = await Promise.all(
-    dispatched.map(({ child, round: number }, index) => {
-      // The request that dispatched: the one the first step of that round answered.
-      const from = answeredBy(MAIN).findIndex(line => {
-        const place = line.step === null ? null : script.places[line.step]
-        return place?.round === number && place.step === 1
-      })
-      return chainOf(walk, {
-        name: child.chain,
-        session: sessions[index],
-        sent: sentBy(child.chain),
-        continues: child.event === 'first' ? null : from,
-        events: { 0: child.event },
-      })
-    }),
-  )
-  const examiners = await Promise.all(
-    examined.map(({ child, session: examiner }) =>
-      chainOf(walk, {
-        name: child.chain,
-        session: examiner,
-        sent: sentBy(child.chain),
-        continues: null,
-        events: { 0: child.event, ...child.later },
-      }),
-    ),
-  )
+  const seen = seenSince(walk, lab.steps().length)
+  const done = await acted(walk, session, doing, seen)
+  const runs = done.rounds + done.dispatched.length
+  const children = done.dispatched.length === 0 ? [] : await settled(walk, session, runs)
+  walkedThrough(walk, seen)
+  const chains = await chainsOf(walk, session, done, children, seen)
   return {
-    run: {
-      name: scenario.name,
-      chains: [main, ...others, ...examiners],
-      reaches: scenario.reaches,
-    },
+    run: { name: scenario.name, chains, reaches: scenario.reaches },
     history: await client.history(session),
   }
 }

@@ -319,7 +319,7 @@ function timed(suite: string, paired: PairedRun, io: Io): number {
 
 /** What stopped a suite before its end, when something did: such a result holds no counts to compare. */
 function stoppedOf(result: Result): string | null {
-  const gate = result.gates.find(each => each.name === UNRUN && each.state === 'blocked')
+  const gate = result.gates.find(each => each.name === UNRUN)
   return gate === undefined ? null : gate.detail
 }
 
