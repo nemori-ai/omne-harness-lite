@@ -590,11 +590,11 @@
 | HS-62 | 发行里的每一行都声明换法，写换进程的带理由；监督者照声明处置依赖回来的那一格 | 一行没有声明，换它只能换进程而没人说为什么；声明了重跑的行在依赖回来时让进程退出 | 发行树上逐行核声明的用例；监督者三种声明的用例 |
 | HS-63 | 打开租户时，当前发行不带的官方工具撤持有与组织层的设置来源，租户为它存的值不动；发行再带回来时它回来 | 发行去掉的工具在租户那边还挂着；或撤的时候丢了租户的设置 | 甲版有、乙版没有、丙版又有的发行树用例 |
 | HS-64 | 脚本网关的缓存模拟在真实上游录下的同一串请求上，每次请求的写入量与上游报的相等；模拟只读实验装配的时钟 | 评测一直绿在一个过时的上游模型上；有效期的场景随机器快慢变 | `tests/lab/` 的回放用例，录制件取自真实模型矩阵的缓存格子；负对照：拿掉「读过即续期」 |
-| HS-65 | 两种装配形态对客户端答同样的东西：前门对同一个请求写出同样的字节，一条观察里的状态帧次序相同；`daemon` 形态下客户端离开，它在工作进程里的观察随之结束 | 换一种装配形态就改了对客户端的协议；离开的客户端一直占着名额，同一个登录再也开不了观察 | `tests/lab/profile-wire.spec.ts`。这条用例不比 `refreshing` 帧的个数与位置 |
-| HS-66 | 同一个状态目录在两种装配形态之间来回起，会话接着走 | 切换装配形态之后会话丢了，或者服务起不来 | `tests/lab/profile-round-trip.spec.ts` |
-| HS-67 | `daemon` 形态下状态目录的控制口只由 daemon 持有；经它来的停机请求让整个装配正常关闭，退出 0 | 监督者经控制口停机，却被当成子进程意外退出 | `tests/local/daemon-profile.spec.ts` |
-| HS-68 | `daemon` 形态下一步写下的事实先在存储服务里提交，这一步的对外效果才离开工作进程 | 效果已经出门，存储服务或机器崩掉，记录没有了，恢复之后重发 | `tests/lab/lab-daemon.spec.ts`（两次模型请求之间存储服务的提交数递增）；存储 ST-32 |
-| HS-69 | `daemon` 形态下 daemon 不在了，它的子进程随之退出 | daemon 被杀之后，存储服务还开着共用的域，下一次启动撞上一个没人管的写者 | `tests/local/daemon-profile.spec.ts` |
-| HS-70 | `daemon` 形态下一个子进程倒下不带走别的：它在原来的槽上再起来；倒得太频繁时 daemon 说明是哪一个并停下 | 一个工作进程崩溃让整个服务停掉；或者一个起不来的进程被无休止地拉起 | `tests/local/daemon-workers.spec.ts`、`tests/workers.spec.ts` |
+| HS-65 | 没有请求、没有欠着的活的实例不读也不写存储：一轮结束再安静一段之后，存储的读与提交按来源为空，还在动的来源逐个列在用例的名单里 | 周期来源在没有活时照样读写，每一处都要量出来才发现；修掉一处，旁边同类的原样留着 | `tests/lab/quiet.spec.ts`（量到的来源集合与名单恰好相等）；规则在[歇下的共同契约](../../docs/architecture/cross-cutting-concepts.md#歇下的共同契约) |
+| HS-66 | 两种装配形态对客户端答同样的东西：前门对同一个请求写出同样的字节，一条观察里的状态帧次序相同；`daemon` 形态下客户端离开，它在工作进程里的观察随之结束 | 换一种装配形态就改了对客户端的协议；离开的客户端一直占着名额，同一个登录再也开不了观察 | `tests/lab/profile-wire.spec.ts`。这条用例不比 `refreshing` 帧的个数与位置 |
+| HS-67 | 同一个状态目录在两种装配形态之间来回起，会话接着走 | 切换装配形态之后会话丢了，或者服务起不来 | `tests/lab/profile-round-trip.spec.ts` |
+| HS-68 | `daemon` 形态下状态目录的控制口只由 daemon 持有；经它来的停机请求让整个装配正常关闭，退出 0 | 监督者经控制口停机，却被当成子进程意外退出 | `tests/local/daemon-profile.spec.ts` |
+| HS-69 | `daemon` 形态下一步写下的事实先在存储服务里提交，这一步的对外效果才离开工作进程 | 效果已经出门，存储服务或机器崩掉，记录没有了，恢复之后重发 | `tests/lab/lab-daemon.spec.ts`（两次模型请求之间存储服务的提交数递增）；存储 ST-32 |
+| HS-70 | `daemon` 形态下 daemon 不在了，它的子进程随之退出；一个子进程倒下不带走别的：它在原来的槽上再起来；倒得太频繁时 daemon 说明是哪一个并停下 | daemon 被杀之后，存储服务还开着共用的域，下一次启动撞上一个没人管的写者；一个工作进程崩溃让整个服务停掉；或者一个起不来的进程被无休止地拉起 | `tests/local/daemon-profile.spec.ts`；`tests/local/daemon-workers.spec.ts`、`tests/workers.spec.ts` |
 | HS-71 | 状态目录的路径再长，服务也起得来，控制口也开得了 | 路径长的部署起不来，或者起来了却停不了、换不了行 | `tests/local/platform-paths.spec.ts`、`tests/local/daemon-workers.spec.ts` |
 | HS-72 | `daemon` 形态下前门按单元路由、工作进程按单元认领：同一会话的请求（含它的观察）落同一个槽，没有路由键的轮转，全部槽不在答 503，正文超上限答 413；工作进程经存储服务的 `open` 持有会话的单元，`held` 时答 409 带 `x-omne-unit-owner`，前门据持有者改派重投，持有者倒下后单元等原槽回来，由原槽上重新起来的进程以新纪元再次认领，期间它的请求在前门等；一次倒下被记的单元多于一个时分到不同的槽，被分走的会话由新槽以新纪元认领，它在途的调用先问旧槽、不在新槽重发；工作进程只凭自己持有的单元给失联证据；一个工作进程倒下只记到当时在干活的单元，空闲的不记；同一单元在十分钟内被记三次后暂停自动指派（`unit-poisoned`；次数与窗口是发行配置的 `unitPause`），这个单元的请求答 503 并写明由人发 `retry-run` 恢复，同槽空闲的单元照常服务 | 同一会话被两个工作进程推进；观察由别的工作进程服务；前门的指派与单元锁各说各话 | `tests/local/daemon-workers.spec.ts`、`tests/daemon-front.spec.ts`、`tests/route-table.spec.ts`、`tests/route-request.spec.ts`、`tests/contact-evidence.spec.ts`、崩溃矩阵的四列进程（`tests/matrix/crash-run.ts`，第四列是杀掉工作进程后在途的会话换槽）、`tests/call-location.spec.ts`、`tests/rows/{tool-runtime,model-host}/crossing.spec.ts`、`packages/storage/sqlite-provider/tests/{leases,lease-book,service}.spec.ts` |

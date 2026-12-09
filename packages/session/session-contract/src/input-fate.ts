@@ -1,6 +1,6 @@
 import type { SessionEntry, SessionEntryKind } from './entries.ts'
 import type { InputId, RunId } from './identity.ts'
-import type { RunTerminal } from './values.ts'
+import type { Attendance, RunTerminal } from './values.ts'
 
 export type InputFate =
   | Readonly<{ kind: 'pending'; returnedFrom: RunId | null }>
@@ -22,7 +22,8 @@ export const INPUT_FATE_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.frozen',
 ])
 
-type Fold = Readonly<{ fate: InputFate; frozen: boolean }>
+/** `lapses`: the Run that fails for good with this input, in a session nobody attends. */
+type Fold = Readonly<{ fate: InputFate; frozen: boolean; lapses: RunId | null }>
 type Entry<K extends SessionEntryKind> = Extract<SessionEntry, { kind: K }>
 type Step<K extends SessionEntryKind> = (input: InputId, fold: Fold, entry: Entry<K>) => InputFate
 
@@ -35,10 +36,13 @@ const ENDED: { readonly [O in RunTerminal['outcome']]: (run: RunId) => InputFate
   completed: run => ({ kind: 'answered', run, terminal: 'completed' }),
 }
 
-function afterTerminal(fate: InputFate, terminal: RunTerminal): InputFate {
-  if (runOf(fate) !== terminal.run) return fate
-  if (fate.kind === 'answered') return { ...fate, terminal: terminal.outcome }
-  return fate.kind === 'taken' ? ENDED[terminal.outcome](terminal.run) : fate
+function afterTerminal({ fate, lapses }: Fold, { run, outcome }: RunTerminal): InputFate {
+  const open = fate.kind === 'pending' || fate.kind === 'taken'
+  if (open && outcome === 'failed' && lapses === run)
+    return { kind: 'answered', run, terminal: outcome }
+  if (runOf(fate) !== run) return fate
+  if (fate.kind === 'answered') return { ...fate, terminal: outcome }
+  return fate.kind === 'taken' ? ENDED[outcome](run) : fate
 }
 
 const handedOver: Step<'intake.handed-over'> = (input, { fate }, entry) =>
@@ -66,7 +70,7 @@ const STEPS: { readonly [K in SessionEntryKind]?: Step<K> } = {
   'intake.handed-over': handedOver,
   'run.batch-taken': batchTaken,
   'message.assistant': replied,
-  'run.terminal': (_input, { fate }, entry) => afterTerminal(fate, entry.terminal),
+  'run.terminal': (_input, fold, entry) => afterTerminal(fold, entry.terminal),
   'intake.released': released,
   'session.archived': archived,
 }
@@ -74,15 +78,32 @@ const STEPS: { readonly [K in SessionEntryKind]?: Step<K> } = {
 const accepts = (input: InputId, entry: SessionEntry): boolean =>
   entry.kind === 'intake.routed' && 'input' in entry && entry.input === input
 
+/** The Run that carries the input after this entry: the one that started with it or accepted it. */
+function carrierAfter(input: InputId, entry: SessionEntry, active: RunId | null): RunId | null {
+  if (entry.kind === 'run.started') return entry.initial.includes(input) ? entry.run : null
+  const accepted =
+    entry.kind === 'intake.handed-over' && entry.input === input && entry.result.kind === 'accepted'
+  return accepted ? active : null
+}
+
 /** Where one input is now, from the entries of its session in log order. Null: never accepted. */
-export function foldInputFate(input: InputId, entries: Iterable<SessionEntry>): InputFate | null {
+export function foldInputFate(
+  input: InputId,
+  entries: Iterable<SessionEntry>,
+  attendance: Attendance,
+): InputFate | null {
   let fate: InputFate | null = null
   let frozen = false
+  let active: RunId | null = null
+  let carrier: RunId | null = null
   for (const entry of entries) {
     if (accepts(input, entry)) fate = { kind: 'pending', returnedFrom: null }
     if (entry.kind === 'session.frozen') frozen = true
+    if (entry.kind === 'run.started') active = entry.run
+    carrier = carrierAfter(input, entry, active) ?? carrier
+    const lapses = attendance === 'unattended' ? carrier : null
     const step = STEPS[entry.kind] as Step<SessionEntryKind> | undefined
-    if (fate !== null && step !== undefined) fate = step(input, { fate, frozen }, entry)
+    if (fate !== null && step !== undefined) fate = step(input, { fate, frozen, lapses }, entry)
   }
   return fate
 }

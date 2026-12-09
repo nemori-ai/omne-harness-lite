@@ -4,6 +4,8 @@ import { compareInstants } from '@omne-harness/utc-instant'
 import type { BaselineEntry, LiveCell, LiveModel } from './cells.ts'
 import type { Measured } from './measure.ts'
 import type { ProtocolDriver, UsageRecord } from '../support/matrix/protocol-driver.ts'
+import type { Account } from './reconcile.ts'
+import { filler, sendSurvey, surveyChains, type Survey } from './upstream-survey.ts'
 
 export const CACHE_KINDS = ['history', 'gap', 'fork', 'upstream'] as const
 export type CacheKind = (typeof CACHE_KINDS)[number]
@@ -62,6 +64,25 @@ export function cacheOf(records: readonly UsageRecord[]): CacheMeasured {
   return { read, lost, unmeasured }
 }
 
+/** The measured accounts of the model calls as the reconcile takes them: what the upstream reported, and what was lost. */
+export function accountsOf(records: readonly UsageRecord[]): readonly Account[] {
+  return records
+    .filter(each => each.subject.kind === 'model_call')
+    .flatMap((record): Account[] => {
+      const cache = record.cache
+      if (cache === undefined || cache.kind === 'unmeasured') return []
+      const known = (name: string): number => {
+        const item = record.usage.find(each => each.name === name)
+        return item?.state === 'known' ? number(item.lexeme) : 0
+      }
+      const lost = {
+        changed: number(cache.lost.declared) + number(cache.lost.unexplained),
+        short: number(cache.lost.expired) + number(cache.lost.upstream),
+      }
+      return [{ read: known('cache-read'), write: known('cache-write'), lost }]
+    })
+}
+
 export function costOf(records: readonly UsageRecord[]): number | null {
   let sum = 0
   for (const record of records) {
@@ -94,17 +115,6 @@ export function judgeCache(measured: Measured, expected: BaselineEntry | undefin
   for (const check of cache.checks ?? [])
     if (!check.holds) reasons.push(`${check.name}: ${check.detail}`)
   return reasons
-}
-
-const WORDS = ['copper', 'harbor', 'ledger', 'granite', 'orchard', 'signal', 'meadow', 'turbine']
-
-function filler(seed: string, sentences: number): string {
-  let x = [...seed].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0
-  const next = (n: number) => ((x = (Math.imul(x, 1664525) + 1013904223) >>> 0), x % n)
-  return Array.from({ length: sentences }, () => {
-    const [a, b, c] = [next(8), next(8), next(9000) + 100]
-    return `On day ${String(next(900))} the ${WORDS[a] ?? ''} ${WORDS[b] ?? ''} counted ${String(c)}.`
-  }).join(' ')
 }
 
 export type Asking = Readonly<{
@@ -182,92 +192,40 @@ const FORK_ASK =
   'Use the Agents tool now to dispatch one piece of work: mode spawn, agent coding, instruction ' +
   '"Reply with the single word done." Do nothing else. When its report comes back, reply with it.'
 
-type Sent = Readonly<{ read: number; write: number; status: number; cost: number | null }>
-
 /** The upstream semantics the Messages engine relies on, measured with requests it does not shape. */
 export async function upstreamChecks(
   key: string,
   route: string,
   sleep: (ms: number) => Promise<void>,
-): Promise<Readonly<{ checks: readonly Check[]; costUsd: number | null }>> {
+): Promise<Readonly<{ checks: readonly Check[]; costUsd: number | null; survey: Survey }>> {
   const run = randomUUID()
-  const costs: (number | null)[] = []
-  const mark = { cache_control: { type: 'ephemeral', ttl: '5m' } }
-  const system = (tag: string, marked: boolean) => [
-    {
-      type: 'text',
-      text: `Survey ${run}-${tag}. Answer ok.\n${filler(`${run}${tag}`, 400)}`,
-      ...(marked ? mark : {}),
-    },
-  ]
-  const user = (tag: string, marked: boolean) => ({
-    role: 'user',
-    content: [
-      { type: 'text', text: `Entry ${tag}. ${filler(tag, 40)} Complete?`, ...(marked ? mark : {}) },
-    ],
-  })
-  const reply = { role: 'assistant', content: [{ type: 'text', text: 'ok' }] }
-  const send = async (system: unknown, messages: unknown[]): Promise<Sent> => {
-    const body = {
-      model: route,
-      provider: { order: ['anthropic'], allow_fallbacks: false },
-      max_tokens: 8,
-      system,
-      messages,
-    }
-    const response = await fetch('https://openrouter.ai/api/v1/messages', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(180_000),
-    })
-    const usage = ((await response.json()) as { usage?: Record<string, number> }).usage ?? {}
-    const read = usage['cache_read_input_tokens'] ?? 0
-    const cost = typeof usage['cost'] === 'number' ? usage['cost'] : null
-    costs.push(cost)
-    return { read, write: usage['cache_creation_input_tokens'] ?? 0, status: response.status, cost }
-  }
-  const inner = async (tag: string, innerMark: boolean) => {
-    const first = await send(system(tag, false), [user('m1', true)])
-    await sleep(5_000)
-    await send(system(tag, innerMark), [user('m1', false), reply, user('m2', true)])
-    await sleep(3_000)
-    return { first, other: await send(system(tag, true), [user('x1', true)]) }
-  }
-  const renewal = async (tag: string, read: boolean) => {
-    await send(system(tag, true), [user('m1', true)])
-    await sleep(210_000)
-    if (read) await send(system(tag, false), [user('m1', false), reply, user('m2', true)])
-    await sleep(180_000)
-    return send(system(tag, true), [user('x1', true)])
-  }
-  const [marked, unmarked, renewed, untouched] = await Promise.all([
-    inner('a', true),
-    inner('b', false),
-    renewal('c', true),
-    renewal('d', false),
-  ])
-  const statuses = [marked.first, marked.other, unmarked.other, renewed, untouched].map(
-    s => s.status,
-  )
+  const exchanges = await sendSurvey(key, surveyChains(run, route), sleep)
+  const read = (id: string): number => exchanges.find(each => each.id === id)?.read ?? 0
+  const wrote = (id: string): number => exchanges.find(each => each.id === id)?.write ?? 0
+  const costs = exchanges.map(each => each.cost)
   const known = costs.every((cost): cost is number => cost !== null)
   const costUsd = known ? costs.reduce((sum, cost) => sum + cost, 0) : null
   const checks = [
     {
       name: 'a mark inside the part a request read makes an entry there',
-      holds: marked.other.read > 0 && unmarked.other.read === 0,
-      detail: `read ${String(marked.other.read)} after the inner mark, ${String(unmarked.other.read)} without it`,
+      holds: read('a3') > 0 && read('b3') === 0,
+      detail: `read ${String(read('a3'))} after the inner mark, ${String(read('b3'))} without it`,
     },
     {
       name: 'a read renews the entries it passes',
-      holds: renewed.read > 0 && untouched.read === 0,
-      detail: `read ${String(renewed.read)} at 390 s after a read at 210 s, ${String(untouched.read)} untouched`,
+      holds: read('c3') > 0 && read('d3') === 0,
+      detail: `read ${String(read('c3'))} at 390 s after a read at 210 s, ${String(read('d3'))} untouched`,
+    },
+    {
+      name: 'a request reads nothing of what another still in flight writes',
+      holds: read('f1') === 0 && wrote('f1') >= wrote('e1') / 2 && read('e3') > 0,
+      detail: `started 150 ms into a cold request with the same system: read ${String(read('f1'))}, wrote ${String(wrote('f1'))} beside ${String(wrote('e1'))}; the request after both read ${String(read('e3'))}`,
     },
     {
       name: 'every request was answered',
-      holds: statuses.every(status => status === 200),
-      detail: `statuses ${statuses.join(', ')}`,
+      holds: exchanges.length === 14 && exchanges.every(each => each.status === 200),
+      detail: `statuses ${exchanges.map(each => each.status).join(', ')}`,
     },
   ]
-  return { checks, costUsd }
+  return { checks, costUsd, survey: { run, route, exchanges } }
 }

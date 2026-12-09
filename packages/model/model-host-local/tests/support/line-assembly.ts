@@ -662,6 +662,7 @@ export async function assembleLine(input: LineInput) {
   await load(preparation.plugin, { maxCitedCalls: 8 })
 
   const Stage = createModelSendStagePlugin({
+    clock: { now: () => new Date().toISOString() },
     ...(input.requestDisclosure === undefined
       ? {}
       : { requestDisclosure: input.requestDisclosure }),

@@ -1,21 +1,13 @@
 import type { ScheduleInstant } from '@omne-harness/schedule-contract'
 import { coordinateJob } from './coordinate.ts'
 import { admitCommand, iso, refreshCommand, type DispatcherPorts } from './prepare.ts'
-import type { ScheduleJobId, ScheduleWork } from '@omne-harness/schedule-contract'
-import { advanceJob, type JobFacts } from './job.ts'
-import { workAcceptance } from './carriers.ts'
-import { directJobId } from './refs.ts'
 import { handNotice } from './notices.ts'
 import { handDelivery } from './deliveries.ts'
+import { createJobCommands } from './job-commands.ts'
+import { atRest } from './rest.ts'
 import type { DispatchCommand } from './types.ts'
 
-export type CancelAnswer =
-  | Readonly<{ kind: 'changed' | 'unchanged'; facts: JobFacts }>
-  | Readonly<{ kind: 'absent' | 'unknown' }>
-export type DirectAnswer =
-  | Readonly<{ kind: 'started'; jobId: ScheduleJobId; replayed: boolean }>
-  | Readonly<{ kind: 'unknown' | 'conflict'; jobId: ScheduleJobId }>
-  | Readonly<{ kind: 'refused'; jobId: ScheduleJobId; reason: string }>
+export type { CancelAnswer, DirectAnswer } from './job-commands.ts'
 
 export {
   reminderDeadline,
@@ -56,6 +48,7 @@ export function createDispatcher(ports: DispatcherPorts) {
   const store = telling(ports)
   let stopping = false
   let inflight: Promise<RoundReport> | undefined
+  let resting = false
   let cancelWait = (): void => {}
   let cancelHint = (): void => {}
 
@@ -64,6 +57,7 @@ export function createDispatcher(ports: DispatcherPorts) {
 
   /** One round: the heartbeat first, then what management changed, then every due slot, each in its own commit. */
   async function once(): Promise<RoundReport> {
+    resting = false
     let refreshed = 0
     let disposed = 0
     let earliest: ScheduleInstant | null = null
@@ -99,9 +93,13 @@ export function createDispatcher(ports: DispatcherPorts) {
       for (const item of pending.value.notices) moved += await handNotice(telling, item, at)
       const delivering = { owner: ports.owner, carrier: ports.carrier, commit: committed }
       for (const item of pending.value.deliveries) moved += await handDelivery(delivering, item, at)
-      if (moved === 0) break
+      if (moved === 0) {
+        resting = atRest(pending.value)
+        break
+      }
     }
     if (earliest !== null) hint(earliest)
+    else if (resting) cancelHint()
     return { kind: 'done', refreshed, disposed }
   }
 
@@ -118,80 +116,39 @@ export function createDispatcher(ports: DispatcherPorts) {
   function hint(at: ScheduleInstant): void {
     cancelHint()
     if (stopping) return
-    cancelHint = time.at(Date.parse(at), () => void round().catch(error => ports.report?.(error)))
+    cancelHint = time.at(Date.parse(at), cycle)
   }
 
   function arm(): void {
+    cancelWait()
+    if (stopping || resting) return
+    cancelWait = time.after(policy.intervalMs, cycle)
+  }
+
+  function cycle(): void {
+    void round()
+      .catch(error => ports.report?.(error))
+      .finally(arm)
+  }
+
+  /** A round soon, after the one in flight: a commit may have changed what is pending. At rest it is the only start. */
+  function wake(): void {
     if (stopping) return
-    cancelWait = time.after(policy.intervalMs, () => {
-      void round()
-        .catch(error => ports.report?.(error))
-        .finally(arm)
-    })
+    const settled = inflight?.catch(() => undefined) ?? Promise.resolve()
+    void settled
+      .then(round)
+      .catch(error => ports.report?.(error))
+      .finally(arm)
   }
 
-  /** Cancels one Job: before its start it never starts; once started a stop is asked; a concluded Job keeps its outcome. */
-  async function cancel(jobId: ScheduleJobId, operation?: string): Promise<CancelAnswer> {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const read = await store.job(jobId)
-      if (read.kind === 'unavailable') return { kind: 'unknown' }
-      if (read.value === null) return { kind: 'absent' }
-      const job = read.value
-      const step = advanceJob(job.facts, { kind: 'cancel' })
-      if (step.kind !== 'move') return { kind: 'unchanged', facts: job.facts }
-      const result = await store.commit({
-        kind: 'step',
-        owner: ports.owner,
-        jobId,
-        revision: job.revision,
-        event: { kind: 'cancel' },
-        next: step.next,
-        at: iso(time.now()),
-        ...(operation === undefined ? {} : { operation }),
-      })
-      if (result.kind === 'committed') return { kind: 'changed', facts: step.next }
-      if (result.kind === 'unknown') return { kind: 'unknown' }
-    }
-    return { kind: 'unknown' }
-  }
-
-  /** Starts a Job outside any schedule: no slot, no count; the same key answers the same Job. */
-  async function startDirect(
-    work: ScheduleWork,
-    key: string,
-    by: 'human' | 'agent' | 'system' = 'system',
-  ): Promise<DirectAnswer> {
-    const jobId = directJobId(ports.owner, key)
-    const taken = await workAcceptance(ports.executor(work), work, ports.owner)
-    if (taken.kind === 'refused') return { kind: 'refused', jobId, reason: taken.reason }
-    if (taken.kind === 'unknown') return { kind: 'unknown', jobId }
-    const result = await store.commit({
-      kind: 'direct',
-      owner: ports.owner,
-      jobId,
-      work,
-      at: iso(time.now()),
-      by,
-    })
-    if (result.kind === 'committed') return { kind: 'started', jobId, replayed: result.replayed }
-    return { kind: result.kind === 'stale' ? 'conflict' : 'unknown', jobId }
-  }
+  const { cancel, startDirect } = createJobCommands({ ...ports, store, wake })
 
   return {
     round,
     cancel,
     startDirect,
-    /** A round soon, after the one in flight: management changed what is pending. A hint, like the timers. */
-    wake(): void {
-      if (stopping) return
-      const settled = inflight?.catch(() => undefined) ?? Promise.resolve()
-      void settled.then(round).catch(error => ports.report?.(error))
-    },
-    start(): void {
-      void round()
-        .catch(error => ports.report?.(error))
-        .finally(arm)
-    },
+    wake,
+    start: cycle,
     async close(): Promise<void> {
       stopping = true
       cancelWait()

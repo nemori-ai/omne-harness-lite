@@ -1,6 +1,6 @@
 # 形式模型与规格、代码的对照
 
-本页对照 `session/verification` 下四个有限模型：Agent 推进协调器的等待与重试（`advance-wait`）、控制传播与会话串行队列（`control-propagation`）、一个会话里受理、承接与推进的安全与活性（`advance-liveness`）、一轮在跑时的重装（`reload-handover`）。条款在包组规格 [`packages/session/SPEC.md`](../../SPEC.md)。模型检查只说明有限范围内的设计性质。`advance-wait` 与 `advance-liveness` 的 `expect.txt` 是配置预期的机器形式。
+本页对照 `session/verification` 下五个有限模型：Agent 推进协调器的等待与重试（`advance-wait`）、控制传播与会话串行队列（`control-propagation`）、一个会话里受理、承接与推进的安全与活性（`advance-liveness`）、一轮在跑时的重装（`reload-handover`）。条款在包组规格 [`packages/session/SPEC.md`](../../SPEC.md)。模型检查只说明有限范围内的设计性质。`advance-wait` 与 `advance-liveness` 的 `expect.txt` 是配置预期的机器形式。
 
 ## advance-wait
 
@@ -83,13 +83,13 @@
 
 | 状态变量 | 含义 | 拥有者 |
 | --- | --- | --- |
-| `pending`、`answered`、`rejected`、`run`、`awaiting`、`runAns`、`stepped`、`steps` | 会话日志与工作快照：待处理、已回答、被拒收的输入，当前 Run，失败后等人，这一轮答过的输入与步数 | Session |
+| `pending`、`answered`、`rejected`、`closed`、`run`、`awaiting`、`runAns`、`stepped`、`steps` | 会话日志与工作快照：待处理、已回答、被拒收、随失败了结的输入，当前 Run，失败后等人，这一轮答过的输入与步数 | Session |
 | `batch` | 开始 Run 的那次提交记下的一批输入 | Session |
 | `execOpen`、`agentAcc` | Agent 执行记录：执行已创建未终结；已受理的输入 | Agent |
 | `known` | 进程内记下的已交给 Agent 的输入 | Session 进程 |
 | `drive`、`slot` | 在推的驱动；实例的执行槽 | Agent 进程 |
 | `streak` | 当前执行在同一步连续确定地停下的次数，进程重启清零 | Agent 宿主进程 |
-| `poison`、`depUp` | 环境：这一轮的收尾提交确定地失败；存储与驱动口此刻可用 | 环境 |
+| `poison`、`depUp` | 环境：这一轮的提交确定地失败，取输入的一步与收尾都过不去；存储与驱动口此刻可用 | 环境 |
 | `wake` | 有一次叫醒在等推进协调器 | Session 进程 |
 | `waiting0`、`split` | 观察量：开轮那一刻全部待处理的输入；第一步有没有落下其中仍待处理的 | 不进代码 |
 
@@ -98,13 +98,13 @@
 | `Send` | 受理一条输入并叫醒推进；人的新输入解除等人 |
 | `OpenRun` | 开始 Run 的提交把当时全部待处理的输入记成这一轮的批，不扣任何输入的资格 |
 | `InvokeOk` | Agent 对批里每条输入做准入，全部通过，创建执行并受理整批，驱动拿到执行槽 |
-| `InvokeRejected` | 准入拒收批里的一条：不创建执行，这一轮有界收束为失败，被拒的那条失去资格，其余保留，会话等人 |
+| `InvokeRejected` | 准入拒收批里的一条：不创建执行，这一轮有界收束为失败，被拒的那条失去资格；有人值守时其余保留、会话等人，无人值守时批里其余的随失败了结 |
 | `ReplayOk` | 重启后批既没记成交过也没被取走：按原操作身份重放发起，Agent 认回原受理 |
 | `SubmitOk`、`SubmitRejected` | 开轮之后才到的输入逐条补交；补交被拒的那条失去资格，这一轮继续 |
 | `RecoverResume` | 恢复问挂接，宿主答失联，新的驱动接手；同一步停下的次数到了上限就不可做 |
-| `CloseHalted` | 同一步停下的次数到了上限：宿主对接续答确定的拒绝，Session 把这一轮有界收束为失败，会话等人；执行在执行记录里不终结 |
+| `CloseHalted` | 同一步停下的次数到了上限：宿主对接续答确定的拒绝，Session 把这一轮有界收束为失败，有人值守时会话等人，无人值守时这一轮带过的输入随失败了结；执行在执行记录里不终结 |
 | `AgentStep`、`ToolStep` | 一步取走已受理且仍待处理的全部输入并回答；模型多要一次工具的一步不取输入 |
-| `FinishComplete`、`FinishFailedAtLimit` | 以完成收尾要求没有待处理输入；到步数上限以失败收尾，不因待处理输入被挡回 |
+| `FinishComplete`、`FinishFailedAtLimit` | 以完成收尾要求没有待处理输入；到步数上限以失败收尾，不因待处理输入被挡回；失败之后照值守分两支，同上 |
 | `Cancel`、`Restart`、`Halt`、`Poison` | 人取消这一轮；进程重启丢掉进程内状态；驱动在一个节点停下并让出执行槽；环境让收尾确定地失败 |
 | `Scan`、`WakeLost`、`WakeDone`、`DepDown`、`DepRecover` | 周期扫描；依赖不可用时叫醒被用掉；没有可做的事时叫醒结束；依赖中断与恢复 |
 
@@ -116,11 +116,13 @@
 | 只有准入拒收的输入失去资格，它们不会被回答 | `RejectedAreBad` | 正控 `ought-reject` 里成立 |
 | 驱动在推时一定占着执行槽 | `DriveHoldsSlot` | 各配置都查 |
 | 活性：开着的一轮终究收场 | `ActiveRunSettles` | `bad-halt-pins-slot`：驱动停下后不让出执行槽，恢复看到在跑。`bad-failed-finish-blocked`：到步数上限时还有待处理输入，既走不了下一步也收不了尾。`bad-no-scan`：依赖坏着的时候叫醒被用掉，之后没有人再叫醒。`bad-no-halt-bound`：收尾确定地失败时接续没有上限，这一轮永不收场 |
-| 活性：每条待处理的输入终究被回答、被拒收，或者会话停下等人 | `EveryInputSettles` | 两份正控里成立 |
+| 活性：每条待处理的输入终究被回答、被拒收、随失败了结，或者有人值守的会话停下等人 | `EveryInputSettles` | `bad-unattended-awaits`：无人值守的会话失败后也置等人，输入永远停在待处理。`bad-unattended-keeps-batch`：失败后不等人、带过的输入却留在待处理，每一轮都在取输入之前确定地失败，同一批永远重开 |
+| 无人值守的会话从不等人 | `NeverAwaits` | 三份无人值守的配置都查 |
+| 随失败了结的输入只在这一格，只有无人值守的会话有 | `ClosedApart` | 各配置都查 |
 
-配置：`ought` 与 `ought-reject`（有一条会被拒收的输入）是正控，预期无反例；`bad-*` 各打开一处缺陷，命中上表对应的性质。`ought-deterministic` 也是正控：环境允许一轮的收尾提交确定地失败，驱动停下、恢复接手、再停下，到 `HaltLimit` 次之后这一轮被有界收束，`ActiveRunSettles` 成立。`bad-no-halt-bound` 去掉这个上限，循环不止，`ActiveRunSettles` 不成立。
+配置：`ought` 与 `ought-reject`（有一条会被拒收的输入）是正控，预期无反例；`bad-*` 各打开一处缺陷，命中上表对应的性质。`ought-unattended`（收尾可以确定地失败）与 `ought-unattended-reject`（有一条会被拒收的输入）是无人值守的正控，预期无反例。`ought-deterministic` 也是正控：环境允许一轮的收尾提交确定地失败，驱动停下、恢复接手、再停下，到 `HaltLimit` 次之后这一轮被有界收束，`ActiveRunSettles` 成立。`bad-no-halt-bound` 去掉这个上限，循环不止，`ActiveRunSettles` 不成立。
 
-前提：依赖中断的次数有界，之后一直可用；系统动作强公平，扫描与依赖恢复弱公平；人的发送与取消、重启、因会过去的原因停下、模型多要一次工具，都不加公平但次数有界。上界：2 条输入，步数上限 2，取消、重启、依赖中断、会过去的停下各 1 次，同一步停下的上限 2 次。
+前提：值守是常量 `Attended`，随会话固定；一轮带过的输入在模型里是开轮记下的批与执行受理过的输入里仍待处理的那些，取走与回答是同一步，所以没有「取走而括号开着」这一格；依赖中断的次数有界，之后一直可用；系统动作强公平，扫描与依赖恢复弱公平；人的发送与取消、重启、因会过去的原因停下、模型多要一次工具，都不加公平但次数有界。上界：2 条输入，步数上限 2，取消、重启、依赖中断、会过去的停下各 1 次，同一步停下的上限 2 次。
 
 没有覆盖的：归档与撤销归档、卡片与后台调用、插队与推迟到轮结束的输入；多个会话之间的公平；Agent 运行时一步内部的节点（见 `packages/agent/agent/verification/run-lifecycle/`）；模型把取消与让出执行槽写成一步，没有覆盖两者之间那段短暂的忙。
 
@@ -136,6 +138,32 @@
 | `Halt` | Agent 提供者里驱动停下的那一处：报告一次并交回执行槽；宿主按执行记同一步停下的次数 |
 | `CloseHalted` | 宿主对外交出的运行时的接续入口先问这个次数；恢复协调器读到接续被拒，走推进协调器的有界收束 |
 | `Scan`、`WakeLost` | 周期扫描；推进协调器的有界重试用完 |
+
+## control-after-end
+
+[ControlAfterEnd.tla](control-after-end/ControlAfterEnd.tla) 是一次执行、它名下的一个前台调用与至多两条等着这个调用的控制。它只管一件事：执行结束之后，控制不为一条再也不会来的证据永远等下去，也不在证据还可能来的时候被放掉。传播任务的并发、串行队列与关闭归 `control-propagation`；这里的传播任务只有「还在送」与「停手」两态。执行终会结束是前提，由 [open-facts](../../../../docs/architecture/verification/open-facts/formal-mapping.md) 的 `EventuallySettled` 守。转了后台的调用、未关联的等待与多个调用没有建模，由 `control-release.spec.ts` 逐类守。
+
+| 模型 | 实现 |
+| --- | --- |
+| `exec`、`End` | Agent 的执行记录；`End` 含引擎收尾与放弃 |
+| `stopped`、`Deliver` | Agent 受理控制并在事件里记下停止（`control` 事件，延后由会话决定） |
+| `read`、`ReadStop`、`ReadEnd` | 会话解释事件的进度：`session-contract/src/projection.ts`；`ReadEnd` 里放掉控制是 `releasedControls` |
+| `Refused` | `session/src/control.ts` 的 `handedToSession`：Agent 确定拒绝后把事实 `control-refused` 交给会话，随后停手；会话的判断在 `session-contract/src/decide-receive.ts` 的 `releaseEnded`，凭 `executionStanding` |
+| `ReadOut` | `session-contract/src/control-release.ts` 的 `executionStanding` 答 `read-out` |
+
+| 性质 | 说什么 | 规格 |
+| --- | --- | --- |
+| `EveryControlSettles` | 提出的每条控制终会对账完成 | SE-10 |
+| `ReconciledOnWhatWasRead` | 对账完成只凭会话读到的：停止本身，或者结束 | SE-10、SW-I12 |
+
+| 配置 | 角色 | 预期 |
+| --- | --- | --- |
+| `ought.cfg` | 正控 | 完整通过 |
+| `bad-no-edge.cfg` | 负控：读到结束的那次提交不放控制 | `EveryControlSettles`（结束之前提出、拒绝早于读到结束的那条控制永远停着） |
+| `bad-refusal-only-stops.cfg` | 负控：Agent 确定拒绝后只停手（改之前的做法） | `EveryControlSettles`（读完之后才提出的控制永远停着） |
+| `bad-trust-refusal.cfg` | 负控：把 Agent 的拒绝当依据，不核事件读没读完 | `ReconciledOnWhatWasRead` |
+
+运行：`TLA2TOOLS_JAR=<钉住的 jar> ./run-tlc.sh [日志目录]`，逐份对照 `expect.txt`。
 
 ## reload-handover
 

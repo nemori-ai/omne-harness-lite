@@ -88,6 +88,7 @@ async function run(
     defineDecisionsFamily({ owner: OWNER, endpoint: 'decisions', records: [RECORD] }),
   ])
   const built = createPiTransport({
+    now: () => Date.now(),
     network: resources.handle,
     families,
     routes: {

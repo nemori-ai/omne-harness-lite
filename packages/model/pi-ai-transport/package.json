@@ -38,6 +38,11 @@
       "types": "./dist/family-kit/index.d.ts",
       "import": "./dist/family-kit/index.js"
     },
+    "./simulated": {
+      "source": "./src/simulated.ts",
+      "types": "./dist/simulated.d.ts",
+      "import": "./dist/simulated.js"
+    },
     "./testing": {
       "source": "./src/testing/index.ts",
       "types": "./dist/testing/index.d.ts",

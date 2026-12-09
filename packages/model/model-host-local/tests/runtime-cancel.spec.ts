@@ -254,6 +254,7 @@ function assembleHost(label: string) {
     providers: ['openrouter'],
   })
   const host = assembleLocalModel({
+    clock: { now: () => new Date().toISOString() },
     credentials: credentials.port,
     materialization: {
       maxRecords: 4,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { LlmModelRequest, WirePrefix } from '@omne-harness/model-contract'
 import { bindMessages } from '../src/messages/index.ts'
 import { cacheMarks, type MarkLayout } from '../src/messages/marks.ts'
+import { createUpstreamCache, type UpstreamCache } from '../src/simulated.ts'
 import { continuedMarks, wireBlocks, withCarried, type WireBlocks } from '../src/wire-prefix.ts'
 import {
   LIMITS,
@@ -60,27 +61,15 @@ describe('the marks of a Messages request', () => {
   })
 })
 
-// The upstream as measured on 2026-12-07: a mark finds the longest live entry ending within the 20 positions up
-// to it; a mark inside the part read makes an entry there; a read renews every entry it passes.
-const REACH = 20
 const LIFETIME = 300
 
-type Upstream = Map<string, number>
-
-function send(upstream: Upstream, wire: WireBlocks, marks: readonly number[], now: number) {
-  const live = (at: number) => (upstream.get(wire.digestAt(at) ?? '') ?? -1) > now
-  const best = Array.from({ length: wire.summary.blocks }, (_, index) => index + 1)
-    .filter(live)
-    .reduce((most, at) => Math.max(most, at), 0)
-  const found = (mark: number) => {
-    for (let at = mark; at > Math.max(0, mark - REACH); at -= 1) if (live(at)) return at
-    return 0
-  }
-  const read = marks.reduce((most, mark) => Math.max(most, found(mark)), 0)
-  for (let at = 1; at <= read; at += 1)
-    if (live(at)) upstream.set(wire.digestAt(at) ?? '', now + LIFETIME)
-  for (const mark of marks) upstream.set(wire.digestAt(mark) ?? '', now + LIFETIME)
-  return { read, best }
+/** The shared simulation of the upstream, with every mark of the lifetime this record sets. */
+function send(upstream: UpstreamCache, wire: WireBlocks, marks: readonly number[], now: number) {
+  return upstream.send({
+    wire,
+    marks: marks.map(at => ({ at, lifetime: LIFETIME })),
+    now: now * 1000,
+  })
 }
 
 const RECORD = messagesRecord({
@@ -133,7 +122,7 @@ function run(seed: number, broken: (marks: readonly number[], shape: Shape) => r
   }
   const fresh = (chain: Chain) => `b${String((chain.next += 1))}`
   const chain: Chain = { system: 'sys 0', turns: [{ role: 'user', parts: ['b0'] }], next: 0 }
-  const upstream: Upstream = new Map()
+  const upstream = createUpstreamCache()
   const steps: Step[] = []
   let previous: Readonly<{ prefix: WirePrefix; sentAt: string }> | null = null
   let now = 0

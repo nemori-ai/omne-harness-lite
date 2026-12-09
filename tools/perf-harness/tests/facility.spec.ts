@@ -573,6 +573,47 @@ describe('the command line', () => {
     expect(compareSteady(withSubject({ dirty: true }), result, result)).toEqual(unclean)
   })
 
+  it('does not call a side that could not be measured a difference: the comparison is blocked with what stopped it, and the candidate keeps its own report', async () => {
+    const places: string[] = []
+    const stoppedAt = (side: string): Suite => ({
+      ...suiteOf('a', () => counts(10)),
+      measure: (_tier, place) => {
+        places.push(place.root)
+        return place.root === side
+          ? Promise.reject(
+              new Error('the lab did not start: its script names a member it does not know'),
+            )
+          : Promise.resolve(counts(10))
+      },
+      sample: () => Promise.reject(new Error('nothing is timed when a side could not be measured')),
+    })
+    const prepare = (commit: string) => Promise.resolve(`/at/${commit}`)
+    const base = setting([stoppedAt('/at/base')], { prepare })
+    expect(await perf(['compare', 'base', 'cand', 'a', '--counts-only'], base, io)).toBe(2)
+    // The base is not measured again, and the candidate once: its gates are in the report.
+    expect(places).toEqual(['/at/base', '/at/cand'])
+    const printed = lines.join('\n')
+    expect(printed).toContain(
+      'Blocked: the base could not be measured: the lab did not start: its script names a member it does not know.',
+    )
+    expect(printed).toContain('# a (short): pass')
+    // No table of differences: a side without counts differs from nothing.
+    expect(printed).not.toContain('| reads of one step | 10 | ')
+    expect(printed).not.toContain('| absent | ')
+    lines.length = 0
+    places.length = 0
+    // With the times asked for as well, nothing is timed.
+    expect(await perf(['compare', 'base', 'cand', 'a'], base, io)).toBe(2)
+    lines.length = 0
+    places.length = 0
+    const candidate = setting([stoppedAt('/at/cand')], { prepare })
+    expect(await perf(['compare', 'base', 'cand', 'a', '--counts-only'], candidate, io)).toBe(2)
+    expect(places).toEqual(['/at/base', '/at/base', '/at/cand'])
+    expect(lines.join('\n')).toContain(
+      'Blocked: the candidate could not be measured: the lab did not start: its script names a member it does not know.',
+    )
+  })
+
   it('compares two commits: the counts of each side, then timed rounds over the three sides', async () => {
     const sides: string[] = []
     const suite: Suite = {

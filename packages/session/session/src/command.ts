@@ -137,6 +137,10 @@ export function receiptOf(value: unknown): CommitReceipt | null {
 // The probe finds what the snapshot alone refuses; the writer reads a withdrawal at the commit.
 const PROBE_READS = { compaction: null, ingress: { withdrawn: false, admitted: null } } as const
 
+// The refusal of a control cites no producer evidence: Session judges it from its own index.
+const judgedBySession = (command: SessionCommand): boolean =>
+  command.kind === 'receive' && command.input.fact.kind === 'control-refused'
+
 export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandHandler<P> {
   const { dependencies, policy, lifecycle, measurer } = input
 
@@ -172,7 +176,7 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
   ): readonly (() => Promise<Outcome<readonly GuardCommand[], SessionFailure>>)[] => {
     const steps: (() => Promise<Outcome<readonly GuardCommand[], SessionFailure>>)[] = []
     const routedNotOrdinary = command.kind === 'accept' && command.input.value.kind !== 'ordinary'
-    if (EVIDENCE.has(command.kind) || routedNotOrdinary)
+    if ((EVIDENCE.has(command.kind) && !judgedBySession(command)) || routedNotOrdinary)
       steps.push(() =>
         guarded(OWNERS.evidence, 'evidence.prepare', () =>
           dependencies.evidence.prepare(command, access),

@@ -4,7 +4,7 @@ import type { HistoryEntry } from './faces.ts'
 import type { DurableEvidence, EntryId, InputId, RunId } from './identity.ts'
 import { foldInputFate, type InputFate } from './input-fate.ts'
 import type { AdmittedSource } from './input-sources.ts'
-import type { RoutedInput, WorkSnapshot } from './values.ts'
+import type { Attendance, RoutedInput, WorkSnapshot } from './values.ts'
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 
@@ -128,7 +128,8 @@ export function pendingPageOf(
 export function inputFateOfRows(
   input: InputId,
   rows: Iterable<HistoryEntry>,
+  attendance: Attendance,
 ): Readonly<{ fate: InputFate | null }> | 'unreadable' {
   const entries = decoded(rows)
-  return entries === null ? 'unreadable' : { fate: foldInputFate(input, entries) }
+  return entries === null ? 'unreadable' : { fate: foldInputFate(input, entries, attendance) }
 }

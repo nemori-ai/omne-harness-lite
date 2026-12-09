@@ -10,6 +10,7 @@ import {
   TOOL_RESULT,
 } from './suites/sessions.ts'
 import { labAssembly, type LabAssembly } from './driver/lab.ts'
+import { CACHE } from './suites/cache.ts'
 import { LONG_SESSION } from './suites/long.ts'
 import { SWARM } from './suites/swarm.ts'
 import { TWO_TENANTS } from './suites/tenants.ts'
@@ -26,6 +27,7 @@ const ALL: readonly Suite[] = [
   TWO_TENANTS,
   SWARM,
   LONG_SESSION,
+  CACHE,
 ]
 
 /** The suites as they run under one assembly of the lab: what was asked enters the plan, so the

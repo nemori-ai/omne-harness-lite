@@ -377,10 +377,10 @@ describe('the official loop live: what the session spawned says, and the rounds 
   })
 })
 
-// The person says goodbye: the call ends itself when the person's sentence and a goodbye of the model that overlaps or
-// follows it both pass their lines, whichever answer comes first; another sentence or a delegation voids it (C503).
-const BYE = [transcript(1, 'okay, bye.'), answer(2, 'end_call', 'caller')]
-const FAREWELL = [modelSaid(3, 'Bye, take care.'), answer(4, 'farewell', 'model')]
+// The person closes: the call ends itself when closes passes for the person's latest sentence, no guard passes for it,
+// and the model lets the person go over or after it, in either order; another sentence or a delegation voids it (C503).
+const BYE = [transcript(1, 'okay, bye.'), answer(2, 'closes', 'caller')]
+const LET_GO = [modelSaid(3, 'Bye, take care.'), answer(4, 'lets_go', 'model')]
 const errand = async (front: Front, seq: number, id: string, count: number) => {
   await front.double.frames(0, [delegation(seq, id)])
   await front.w.until(() => front.staff.of('message').length === count, 30_000)
@@ -390,7 +390,7 @@ const renumbered = (frames: readonly LiveFrame[]) =>
   frames.map((frame, at) => ({ ...frame, seq: at + 1 }) as LiveFrame)
 
 describe('the official loop live: the person says goodbye (C503)', () => {
-  it('asks the call to end once the model says goodbye after the person did, and selects back when it has ended; the session spawned is told nothing', async () => {
+  it('asks the call to end once the model lets the person go after the person closed, not on a sentence that goes on, and selects back when it has ended; the session spawned is told nothing', async () => {
     const front = await openFront(worlds, 'goodbye')
     await pickedUp(front)
     await front.double.frames(0, [transcript(1, 'read note.txt'), delegation(2, 'd1')])
@@ -398,15 +398,20 @@ describe('the official loop live: the person says goodbye (C503)', () => {
     const told = [...front.staff.log]
     await front.double.frames(0, [
       transcript(3, 'okay, bye.', 1000, 1300),
-      answer(4, 'end_call', 'caller', 0.97, [1000, 1300]),
-      modelSaid(5, 'Bye, take care.', 1300, 1600),
-      answer(6, 'farewell', 'model', 0.96, [1300, 1600]),
+      answer(4, 'closes', 'caller', 0.97, [1000, 1300]),
+      modelSaid(5, 'Sure.', 1300, 1500),
+    ])
+    await settle()
+    expect(endsAsked(front.landed)).toBe(0)
+    await front.double.frames(0, [
+      modelSaid(6, 'Bye, take care.', 1600, 1900),
+      answer(7, 'lets_go', 'model', 0.96, [1600, 1900]),
     ])
     await front.w.until(() => endsAsked(front.landed) === 1, 30_000)
     expect(phase(front)).toBe('closing')
     await front.double.frames(0, [
-      modelSaid(7, 'Bye!', 2000, 2300),
-      answer(8, 'farewell', 'model', 1, [2000, 2300]),
+      modelSaid(8, 'Bye!', 2000, 2300),
+      answer(9, 'lets_go', 'model', 1, [2000, 2300]),
     ])
     await settle()
     expect(endsAsked(front.landed)).toBe(1)
@@ -420,30 +425,40 @@ describe('the official loop live: the person says goodbye (C503)', () => {
 
   it.each([
     [
-      'the model said goodbye over the end of the person and its answer came first (call A of 503)',
+      'the model let go over the end of the person and its answer came first (call A of 503)',
       [
         transcript(1, '好的,就这样,挂了吧,再见。', 20600, 23000),
         modelSaid(2, '好,再见。', 21600, 22800),
-        answer(3, 'farewell', 'model', 1, [21600, 22800]),
-        answer(4, 'end_call', 'caller', 1, [20600, 23000]),
+        answer(3, 'lets_go', 'model', 1, [21600, 22800]),
+        answer(4, 'closes', 'caller', 1, [20600, 23000]),
       ],
     ],
     [
       'the model began its goodbye before the person (call C of 503)',
       [
         modelSaid(1, '嗯,再见。', 3600, 4600),
-        answer(2, 'farewell', 'model', 1, [3600, 4600]),
+        answer(2, 'lets_go', 'model', 1, [3600, 4600]),
         transcript(3, '再见', 3800, 4000),
-        answer(4, 'end_call', 'caller', 0.96, [3800, 4000]),
+        answer(4, 'closes', 'caller', 0.96, [3800, 4000]),
       ],
     ],
     [
       'the two overlap and the answer of the person came first',
       [
         transcript(1, 'bye.', 1000, 2000),
-        answer(2, 'end_call', 'caller', 1, [1000, 2000]),
+        answer(2, 'closes', 'caller', 1, [1000, 2000]),
         modelSaid(3, 'Bye.', 1500, 2500),
-        answer(4, 'farewell', 'model', 1, [1500, 2500]),
+        answer(4, 'lets_go', 'model', 1, [1500, 2500]),
+      ],
+    ],
+    [
+      'the person took an offer to end with one word and the model let go',
+      [
+        modelSaid(1, '没别的事的话我先挂了?', 0, 900),
+        transcript(2, '好', 1000, 1200),
+        answer(3, 'closes', 'caller', 0.2, [1000, 1200]),
+        modelSaid(4, '好的,再见。', 1300, 1800),
+        answer(5, 'lets_go', 'model', 0.9, [1300, 1800]),
       ],
     ],
   ])('asks the call to end once when %s', async (name, frames) => {
@@ -456,34 +471,53 @@ describe('the official loop live: the person says goodbye (C503)', () => {
   })
 
   it.each([
-    ['only the person said goodbye', BYE],
-    ['only the model said goodbye', renumbered(FAREWELL)],
+    ['only the person closed', BYE],
+    ['only the model let go', renumbered(LET_GO)],
     [
-      'the person said something else after the goodbye',
+      'the person picked an option with closing words and the model went on',
+      [
+        transcript(1, '那就古镇吧就这样', 0, 300),
+        answer(2, 'closes', 'caller', 0.89, [0, 300]),
+        modelSaid(3, '好啊。', 300, 500),
+        modelSaid(4, '那你从哪个城市出发?', 600, 1200),
+      ],
+    ],
+    [
+      'the person said something else after closing',
       [
         ...BYE,
         transcript(3, 'wait, one more thing', 1000, 1500),
-        modelSaid(4, 'Sure.', 1200, 1600),
-        answer(5, 'farewell', 'model', 1, [1200, 1600]),
+        modelSaid(4, 'Sure, bye.', 1200, 1600),
+        answer(5, 'lets_go', 'model', 1, [1200, 1600]),
       ],
     ],
     [
-      'the model had finished its goodbye before the person began',
+      'the model had let go before the person began',
       [
         modelSaid(1, 'Bye.', 0, 300),
-        answer(2, 'farewell', 'model', 1, [0, 300]),
+        answer(2, 'lets_go', 'model', 1, [0, 300]),
         transcript(3, 'bye.', 1000, 1300),
-        answer(4, 'end_call', 'caller', 1, [1000, 1300]),
+        answer(4, 'closes', 'caller', 1, [1000, 1300]),
       ],
     ],
     [
-      'the model said goodbye, then the person said a sentence that does not overlap it',
+      'a guard passed for the sentence of the person',
+      [
+        transcript(1, 'bye, oh wait.', 0, 300),
+        answer(2, 'later', 'caller', 0.95, [0, 300]),
+        answer(3, 'closes', 'caller', 0.97, [0, 300]),
+        modelSaid(4, 'Bye.', 300, 600),
+        answer(5, 'lets_go', 'model', 1, [300, 600]),
+      ],
+    ],
+    [
+      'the model let go, then the person said a sentence that does not overlap it',
       [
         transcript(1, 'read it', 0, 500),
         modelSaid(2, 'Bye.', 400, 800),
-        answer(3, 'farewell', 'model', 1, [400, 800]),
+        answer(3, 'lets_go', 'model', 1, [400, 800]),
         transcript(4, 'bye.', 2000, 2300),
-        answer(5, 'end_call', 'caller', 1, [2000, 2300]),
+        answer(5, 'closes', 'caller', 1, [2000, 2300]),
       ],
     ],
   ])('does not end the call when %s', async (_case, frames) => {
@@ -502,7 +536,7 @@ describe('the official loop live: the person says goodbye (C503)', () => {
     await front.double.frames(0, [
       ...BYE,
       delegation(3, 'd1'),
-      ...FAREWELL.map((f, at) => ({ ...f, seq: at + 4 })),
+      ...LET_GO.map((f, at) => ({ ...f, seq: at + 4 })),
     ])
     await front.w.until(() => front.staff.of('message').length === 1, 30_000)
     await settle()
@@ -513,15 +547,15 @@ describe('the official loop live: the person says goodbye (C503)', () => {
     ])
   })
 
-  it('does not end the call when a delegation came after the goodbye of the model and before the answer of the person', async () => {
+  it('does not end the call when a delegation came after the let-go of the model and before the answer of the person', async () => {
     const front = await openFront(worlds, 'delegated-before-answer')
     await pickedUp(front)
     await front.double.frames(0, [
       transcript(1, 'okay, bye.', 0, 300),
       modelSaid(2, 'Bye.', 300, 600),
-      answer(3, 'farewell', 'model', 1, [300, 600]),
+      answer(3, 'lets_go', 'model', 1, [300, 600]),
       delegation(4, 'd1'),
-      answer(5, 'end_call', 'caller', 1, [0, 300]),
+      answer(5, 'closes', 'caller', 1, [0, 300]),
     ])
     await front.w.until(() => front.staff.of('message').length === 1, 30_000)
     await settle()
@@ -536,10 +570,12 @@ describe('the official loop live: the person says goodbye (C503)', () => {
       transcript(1, 'bye.'),
       answer(2, 'end_call', 'model'),
       answer(3, 'weather', 'caller'),
-      answer(4, 'farewell', 'caller'),
+      answer(4, 'lets_go', 'caller'),
+      answer(5, 'closes', 'model'),
+      answer(6, 'farewell', 'model'),
     ])
     await settle()
-    await errand(front, 5, 'd1', 1)
+    await errand(front, 7, 'd1', 1)
     expect(endsAsked(front.landed)).toBe(0)
   })
 })

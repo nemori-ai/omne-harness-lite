@@ -18,7 +18,7 @@ export const COVERED: Readonly<Record<string, Covered>> = {
   'message.tool': seen(ALL),
   'message.system_reminder': seen(ALL),
   'message.delivered': seen(ALL),
-  'intake.routed': declared(ALL),
+  'intake.routed': seen(ALL),
   'intake.handed-over': declared(ALL),
   'intake.released': declared(ALL),
   'run.started': seen(ALL),
@@ -63,6 +63,12 @@ export const NOT_COVERED: Readonly<Record<string, string>> = {
   'session.frozen': LIFECYCLE,
   'session.archived': LIFECYCLE,
   'session.unarchived': LIFECYCLE,
+  'intake.withdrawn':
+    'an input a client takes back before a run took it; no workload withdraws one',
+  'intake.acceptance-confirmed':
+    'an input a client tried to take back after a run took it; no workload withdraws one',
+  'run.call-recorded':
+    'a call a node of a graph loop makes itself, kept for a person to read; every workload runs the official loop, whose calls are those of the model',
   'control.requested': LIFECYCLE,
   'control.progress': LIFECYCLE,
   'session.child-recorded': 'a child session; no workload hands work over or delegates',
