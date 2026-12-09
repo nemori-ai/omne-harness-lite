@@ -593,7 +593,7 @@ function tallCode(): () => void {
   const scroll = vi
     .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
     .mockImplementation(function (this: HTMLElement) {
-      return this.tagName === 'PRE' ? 900 : 0
+      return this.tagName === 'PRE' || this.tagName === 'CODE' ? 900 : 0
     })
   const client = vi
     .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
@@ -618,10 +618,94 @@ it('caps a long code block from the top while it is written, the same as once it
   const pre = () => container.querySelector<HTMLPreElement>('.omne-code pre')!
   expect(container.querySelector('.omne-code-status')).not.toBeNull()
   expect(pre().dataset['capped']).toBe('true')
-  expect(pre().dataset['tail']).toBeUndefined()
   fireEvent.click(container.querySelector<HTMLElement>('.omne-code-expand')!)
   expect(pre().dataset['whole']).toBe('true')
+  fireEvent.click(within(container).getByRole('button', { name: '收起' }))
+  await settle()
+  expect(pre().dataset['capped']).toBe('true')
   restore()
+})
+
+it('keeps the newest lines of a capped block in view while it is written, opened whole it stays put, and closed it shows its start again', async () => {
+  const restore = tallCode()
+  const { container, rerender } = render(
+    <Prose text={'```ts\n' + LONG_CODE.slice(0, 200)} isAnimating />,
+  )
+  rerender(<Prose text={'```ts\n' + LONG_CODE} isAnimating />)
+  await settle()
+  const pre = () => container.querySelector<HTMLPreElement>('.omne-code pre')!
+  const moved = () => pre().querySelector('code')!.style.translate
+  const toEnd = `0 ${288 - 900}px`
+  expect(pre().dataset['following']).toBe('true')
+  expect(moved()).toBe(toEnd)
+
+  fireEvent.click(container.querySelector<HTMLElement>('.omne-code-expand')!)
+  await settle()
+  expect(pre().dataset['following']).toBeUndefined()
+  expect(moved()).toBe('')
+  fireEvent.click(within(container).getByRole('button', { name: '收起' }))
+  await settle()
+  expect(pre().dataset['following']).toBe('true')
+  expect(moved()).toBe(toEnd)
+
+  rerender(<Prose text={'```ts\n' + LONG_CODE + '\n```\n\n后面还有一句。'} isAnimating />)
+  await vi.waitFor(() => expect(pre().dataset['following']).toBeUndefined(), { timeout: 5000 })
+  expect(pre().dataset['capped']).toBe('true')
+  expect(moved()).toBe('')
+  restore()
+})
+
+it('keeps what a reader set on a block while its message was written when the finished message is drawn anew, and sets it on no other', async () => {
+  const restore = tallCode()
+  const first = Array.from({ length: 30 }, (_, at) => `let kept${at} = ${at}`).join('\n')
+  const second = Array.from({ length: 30 }, (_, at) => `let other${at} = ${at}`).join('\n')
+  const text = '```ts\n' + first + '\n```\n\n一句。\n\n```ts\n' + second
+  const whole = (from: HTMLElement) =>
+    [...from.querySelectorAll<HTMLPreElement>('.omne-code pre')].map(pre => pre.dataset['whole'])
+  const live = render(<Prose text={text.slice(0, 200)} isAnimating />)
+  live.rerender(<Prose text={text} isAnimating />)
+  await vi.waitFor(
+    () => expect(live.container.querySelectorAll('.omne-code-expand')).toHaveLength(2),
+    { timeout: 5000 },
+  )
+  const wrapped = (from: HTMLElement) =>
+    [...from.querySelectorAll<HTMLPreElement>('.omne-code pre')].map(pre => pre.dataset['wrap'])
+  fireEvent.click(live.container.querySelectorAll<HTMLElement>('.omne-code-expand')[0]!)
+  fireEvent.click(
+    within(live.container).getAllByRole('button', { name: PROSE_TRANSLATIONS.wrapLines })[1]!,
+  )
+  await settle()
+  expect(whole(live.container)).toEqual(['true', undefined])
+  expect(wrapped(live.container)).toEqual([undefined, 'true'])
+  live.unmount()
+
+  const settled = render(<Prose text={text + '\n```'} />)
+  await settle()
+  expect(whole(settled.container)).toEqual(['true', undefined])
+  expect(wrapped(settled.container)).toEqual([undefined, 'true'])
+  settled.unmount()
+
+  const again = render(<Prose text={text + '\n```'} />)
+  await settle()
+  expect(whole(again.container)).toEqual([undefined, undefined])
+  expect(wrapped(again.container)).toEqual([undefined, undefined])
+  restore()
+})
+
+it('wraps the lines of a code block on asking and unwraps them again, from a button before the download', async () => {
+  const { container } = await renderProse('```ts\nconst a = 1\n```')
+  const pre = container.querySelector<HTMLPreElement>('.omne-code pre')!
+  const actions = container.querySelector<HTMLElement>('.omne-code-actions')!
+  const wrap = within(actions).getByRole('button', { name: PROSE_TRANSLATIONS.wrapLines })
+  expect(actions.querySelector('button')).toBe(wrap)
+  expect(wrap.getAttribute('aria-pressed')).toBe('false')
+  expect(pre.dataset['wrap']).toBeUndefined()
+  fireEvent.click(wrap)
+  expect(pre.dataset['wrap']).toBe('true')
+  const unwrap = within(actions).getByRole('button', { name: PROSE_TRANSLATIONS.unwrapLines })
+  expect(unwrap.getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(unwrap)
+  expect(pre.dataset['wrap']).toBeUndefined()
 })
 
 it('marks a code block still being written with the activity mark before its language, gone once it is closed', async () => {

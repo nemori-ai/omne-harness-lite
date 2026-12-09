@@ -169,6 +169,15 @@
     transparent
   );
 }
+.omne-prose .omne-code-body pre[data-capped='true'] > code {
+  display: block;
+  transition: translate var(--omne-motion-state) var(--omne-motion-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .omne-prose .omne-code-body pre[data-capped='true'] > code {
+    transition: none;
+  }
+}
 .omne-prose .omne-code-body pre[data-whole='true'] {
   max-height: none;
 }
@@ -213,6 +222,10 @@
   background: transparent;
   padding: 0;
   font: inherit;
+}
+.omne-prose .omne-code-body pre[data-wrap='true'] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .omne-prose .omne-code[data-language='text'] pre {
   white-space: pre-wrap;

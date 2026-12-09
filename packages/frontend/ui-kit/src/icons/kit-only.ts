@@ -8,6 +8,7 @@ export const FullscreenIcon = defineIcon('fullscreen', GLYPHS.fullscreen)
 export const FitIcon = defineIcon('fit', GLYPHS.fit)
 export const EnlargeIcon = defineIcon('enlarge', GLYPHS.enlarge)
 export const ReduceIcon = defineIcon('reduce', GLYPHS.reduce)
+export const WrapIcon = defineIcon('wrap', GLYPHS.wrap)
 export const STEP_ICONS: Readonly<Record<string, Icon>> = Object.fromEntries(
   Object.entries(STEP_GLYPHS).map(([name, glyph]) => [name, defineIcon(name, glyph)]),
 )

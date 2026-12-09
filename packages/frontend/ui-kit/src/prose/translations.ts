@@ -4,6 +4,8 @@ export interface ProseTranslations {
   readonly copyFailed: string
   readonly downloadFile: string
   readonly showAll: string
+  readonly wrapLines: string
+  readonly unwrapLines: string
   readonly showLess: string
   readonly codeWriting: string
   readonly copyTable: string
@@ -51,6 +53,8 @@ export const PROSE_TRANSLATIONS: ProseTranslations = {
   copyFailed: '没有复制成',
   downloadFile: '下载文件',
   showAll: '看全部',
+  wrapLines: '自动换行',
+  unwrapLines: '不换行',
   showLess: '收起',
   codeWriting: '还在生成',
   copyTable: '复制表格',

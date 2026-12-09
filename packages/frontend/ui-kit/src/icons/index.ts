@@ -10,6 +10,7 @@ import {
   ReduceIcon,
   STEP_ICONS,
   UnknownIcon,
+  WrapIcon,
 } from './kit-only.ts'
 
 export { type Icon } from './glyph.ts'
@@ -117,6 +118,7 @@ export const ICONS: Readonly<Record<string, Icon>> = {
   fit: FitIcon,
   enlarge: EnlargeIcon,
   reduce: ReduceIcon,
+  wrap: WrapIcon,
   upload: UploadIcon,
   copy: CopyIcon,
   quote: QuoteIcon,

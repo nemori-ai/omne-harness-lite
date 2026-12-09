@@ -6,6 +6,7 @@ import {
   useCodeHighlight,
 } from '@ai-markdown/react/components/code/plain'
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -16,7 +17,7 @@ import {
 } from 'react'
 
 import { DownloadIcon } from '../icons/index.ts'
-import { DisclosureIcon } from '../icons/kit-only.ts'
+import { DisclosureIcon, WrapIcon } from '../icons/kit-only.ts'
 import { CopyButton } from '../patterns/ai/copy-button.tsx'
 import { Button } from '../controls/button.tsx'
 import { useCapped } from '../patterns/code-surface.tsx'
@@ -24,6 +25,7 @@ import { IconButton } from '../patterns/icon-button.tsx'
 import { ProseDiagram } from './diagram.tsx'
 import { SHIKI_ADAPTER } from './highlight.ts'
 import { useDarkTheme } from './markdown-diagrams.ts'
+import { dropMarks, keepMarks, takeMarks, type BlockMarks } from './opened.ts'
 import { codeFileName, saveFile } from './save-file.ts'
 import { stillWriting, useStream } from './stream.ts'
 import { useWords } from './words.ts'
@@ -54,6 +56,61 @@ function useWide(node: React.RefObject<HTMLElement | null>, text: string): boole
   return wide
 }
 
+function useNewestInView(
+  node: React.RefObject<HTMLPreElement | null>,
+  following: boolean,
+  text: string,
+): void {
+  useLayoutEffect(() => {
+    const code = node.current?.querySelector('code')
+    if (node.current === null || code == null) return
+    const past = following ? code.scrollHeight - node.current.clientHeight : 0
+    code.style.translate = past > 0 ? `0 ${-past}px` : ''
+  }, [node, following, text])
+}
+
+function tokensDrawn(
+  result: ReturnType<typeof useCodeHighlight>['result'],
+  text: string,
+): ReactNode {
+  if (result === undefined || 'html' in result) return text
+  return result.tokens.map((token, at) => {
+    const style = token.fontStyle ?? 0
+    return (
+      <span
+        key={at}
+        style={{
+          color: token.color,
+          backgroundColor: token.backgroundColor,
+          fontStyle: style & ITALIC ? 'italic' : undefined,
+          fontWeight: style & BOLD ? 'bold' : undefined,
+          textDecoration: style & UNDERLINE ? 'underline' : undefined,
+        }}
+      >
+        {token.text}
+      </span>
+    )
+  })
+}
+
+const UNMARKED: BlockMarks = { whole: false, wrapped: false }
+
+function useMarks(language: string, code: string, streaming: boolean, drawn: boolean) {
+  const state = useState(() => (drawn ? takeMarks(language, code) : null) ?? UNMARKED)
+  const [marks] = state
+  const kept = useRef<string | null>(null)
+  useEffect(() => {
+    if ((marks.whole || marks.wrapped) && streaming) {
+      keepMarks(language, kept.current, code, marks)
+      kept.current = code
+      return
+    }
+    dropMarks(language, kept.current)
+    kept.current = null
+  }, [marks, streaming, language, code])
+  return state
+}
+
 export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps) {
   const words = useWords()
   const dark = useDarkTheme()
@@ -62,10 +119,12 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
   const writing = stillWriting(useStream(), node?.position?.end.offset)
   const region = useId()
   const pre = useRef<HTMLPreElement>(null)
-  const [whole, setWhole] = useState(false)
   const parsed = extractCode(node)
   const code = parsed?.code ?? ''
   const language = parsed?.language ?? ''
+  const [{ whole, wrapped }, mark] = useMarks(language, code, streaming, parsed !== null)
+  const setWhole = (next: boolean): void => mark(marks => ({ ...marks, whole: next }))
+  const setWrapped = (next: boolean): void => mark(marks => ({ ...marks, wrapped: next }))
   const diagram = language === 'mermaid'
   const identity = `${documentId}:${node?.position?.start.offset ?? ''}:${language}`
   const block = useCodeBlock({
@@ -87,30 +146,16 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
     generation: block.generation,
     active: parsed !== null && !diagram,
   })
-  const drawn = useMemo((): ReactNode => {
-    const result = highlight.result
-    if (result === undefined || 'html' in result) return block.text
-    return result.tokens.map((token, at) => {
-      const style = token.fontStyle ?? 0
-      return (
-        <span
-          key={at}
-          style={{
-            color: token.color,
-            backgroundColor: token.backgroundColor,
-            fontStyle: style & ITALIC ? 'italic' : undefined,
-            fontWeight: style & BOLD ? 'bold' : undefined,
-            textDecoration: style & UNDERLINE ? 'underline' : undefined,
-          }}
-        >
-          {token.text}
-        </span>
-      )
-    })
-  }, [highlight.result, block.text])
-  const capped = useCapped(pre, block.text)
-  const wide = useWide(pre, block.text)
+  const drawn = useMemo(
+    () => tokensDrawn(highlight.result, block.text),
+    [highlight.result, block.text],
+  )
+  const shape = wrapped ? `\n${block.text}` : block.text
+  const capped = useCapped(pre, shape)
+  const wide = useWide(pre, shape)
   const folds = capped || whole
+  const following = capped && writing && !whole
+  useNewestInView(pre, following, shape)
 
   if (parsed === null) return <pre {...props}>{children}</pre>
   if (diagram)
@@ -131,6 +176,13 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
         <span>{named ? language : ''}</span>
       </figcaption>
       <div className="omne-code-actions">
+        <IconButton
+          label={wrapped ? words.unwrapLines : words.wrapLines}
+          aria-pressed={wrapped}
+          onClick={() => setWrapped(!wrapped)}
+        >
+          <WrapIcon aria-hidden="true" />
+        </IconButton>
         <IconButton
           label={words.downloadFile}
           onClick={() => saveFile(code, codeFileName(language), 'text/plain')}
@@ -160,8 +212,10 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
           ref={pre}
           id={region}
           data-capped={capped && !whole ? 'true' : undefined}
+          data-following={following ? 'true' : undefined}
           data-whole={whole ? 'true' : undefined}
           data-wide={wide ? 'true' : undefined}
+          data-wrap={wrapped ? 'true' : undefined}
         >
           <code
             className={named ? `language-${language}` : undefined}
