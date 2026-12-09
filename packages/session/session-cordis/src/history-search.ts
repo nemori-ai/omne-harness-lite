@@ -20,7 +20,7 @@ export type SessionSearchConfig = Readonly<{
   policy: SearchPolicy
   /** `restRatio`: after a read of the log, how many times as long the follower stays off it. */
   follow: Pick<FollowLimits, 'pageBytes' | 'maxSteps'> &
-    Readonly<{ intervalMs: number; settleMs: number; compactPages: number; restRatio: number }>
+    Readonly<{ settleMs: number; compactPages: number; restRatio: number }>
 }>
 
 class SessionSearchImpl extends SessionSearchService<unknown> {
@@ -45,7 +45,7 @@ export function createSessionSearchPlugin(config: SessionSearchConfig): Plugin.O
     apply(ctx: Context) {
       const { index } = ctx[sessionHistoryIndexKey]
       const { log } = ctx[sessionHistoryLogKey]
-      const { intervalMs, settleMs, compactPages, restRatio: ratio, ...pages } = config.follow
+      const { settleMs, compactPages, restRatio: ratio, ...pages } = config.follow
       const sleep = (ms: number) => new Promise<void>(resume => setTimeout(resume, ms))
       const now = () =>
         /* wall-clock: operation-timing -- How long one read of the log took; compared with itself only. */ performance.now()
@@ -54,7 +54,6 @@ export function createSessionSearchPlugin(config: SessionSearchConfig): Plugin.O
         index,
         log,
         limits: ratio > 0 ? { ...pages, rest } : pages,
-        intervalMs,
         settleMs,
         compactPages,
         report: diagnoser(ctx, 'session-search'),
