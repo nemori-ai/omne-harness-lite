@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { fiberOf, type Member } from '@omne-harness/plugin-protocol'
 import { installOn, type Code, type Listed } from '@omne-harness/plugin-ui'
 import {
+  PORTS_POINT,
   RENDER_POINT,
   TOKENS_POINT,
   createToastStore,
@@ -121,12 +122,14 @@ async function world(files: Readonly<Record<string, unknown>> = {}, more: Partia
     renderToStaticMarkup(
       card.draw(shell, kind, { title }, () => React.createElement('i', null, 'generic')),
     )
+  const lend = (name: string, make: () => unknown, tells: Readonly<Record<string, string>> = {}) =>
+    shell.putItem({ point: PORTS_POINT, key: name }, { make, tells })
   const placed = (): string[] =>
     started.shell
       .registry()
       .placed.filter(each => each.instance.fiber.startsWith('plugin:'))
       .map(each => `${each.point} ${each.key}`)
-  return { ...started, shell, loaded, install, refused, sendDrawn, cardDrawn, placed }
+  return { ...started, shell, loaded, install, refused, sendDrawn, cardDrawn, placed, lend }
 }
 
 const sendCode: Member = {
@@ -574,12 +577,96 @@ describe('the ports the code of a plugin is handed on the client', () => {
     ])
   })
 
-  it('a plugin that names in needs anything but a protocol fails, and nothing of it is loaded', async () => {
+  it('a plugin that names in needs a port this tree lends gets what the port makes', async () => {
+    const handed: Readonly<{ ports: Readonly<Record<string, Port>> }>[] = []
+    const t = await world({
+      'send.js': {
+        send: (given: Given & { ports: Readonly<Record<string, Port>> }) => {
+          handed.push(given)
+          return counting(given)
+        },
+      },
+    })
+    const made: string[] = []
+    const watch = { watch: (what: string) => `watching ${what}` }
+    t.lend('observe', () => {
+      made.push('observe')
+      return watch
+    })
+    t.lend('call', () => ({ now: () => 'idle' }))
+    const outcome = await t.install({ ...brand(sendCode), needs: ['observe'] })
+    expect(outcome).toMatchObject({ kind: 'installed' })
+    expect(handed[0]!.ports['observe']).toBe(watch)
+    expect((handed[0]!.ports['observe'] as unknown as typeof watch).watch('a window')).toBe(
+      'watching a window',
+    )
+    // The port is made once, for the one plugin that named it, and the one it did not name is not made.
+    expect(made).toEqual(['observe'])
+    expect(handed[0]!.ports['call']).toBeUndefined()
+  })
+
+  it('the item of a port tells what each of its methods takes and answers, and the tree names the port', async () => {
+    const t = await world({ 'send.js': { send: counting } })
+    t.lend('observe', () => ({}), {
+      watch: 'watch({ why }) asks the person for a target and answers a lend, or why not',
+      release: 'release({ lend }) ends one lend of this page',
+    })
+    expect(t.shell.lentPortNames()).toEqual(['observe'])
+    expect(t.shell.lentPort('observe')?.tells).toEqual({
+      watch: 'watch({ why }) asks the person for a target and answers a lend, or why not',
+      release: 'release({ lend }) ends one lend of this page',
+    })
+    expect(t.shell.lentPort('nowhere')).toBeUndefined()
+    expect(t.shell.described().points.map(point => point.name)).toContain(PORTS_POINT)
+  })
+
+  it('a plugin may name a port and a protocol at once', async () => {
+    const handed: Readonly<{ ports: Readonly<Record<string, Port>> }>[] = []
+    const t = await world({
+      'send.js': {
+        send: (given: Given & { ports: Readonly<Record<string, Port>> }) => {
+          handed.push(given)
+          return counting(given)
+        },
+      },
+    })
+    t.lend('observe', () => ({ watch: () => 'watching' }))
+    const outcome = await t.install({ ...brand(sendCode), needs: ['observe', 'weather/v1'] })
+    expect(outcome).toMatchObject({ kind: 'installed' })
+    expect(Object.keys(handed[0]!.ports).sort()).toEqual(['observe', 'weather/v1'])
+  })
+
+  it('a plugin that names what this side neither lends nor serves fails, and the reason lists what it lends', async () => {
+    const t = await world({ 'send.js': { send: counting } })
+    t.lend('observe', () => ({}))
+    t.lend('call', () => ({}))
+    const outcome = await t.install({ ...brand(sendCode), needs: ['net.fetch'] })
+    expect(outcome).toEqual({
+      kind: 'failed',
+      reason: 'needs net.fetch: this side lends no port of that name; it lends call, observe',
+    })
+    expect(t.loaded).toEqual([])
+  })
+
+  it('names what it lends as none when the point holds nothing', async () => {
     const t = await world({ 'send.js': { send: counting } })
     const outcome = await t.install({ ...brand(sendCode), needs: ['net.fetch'] })
     expect(outcome).toEqual({
       kind: 'failed',
-      reason: 'needs net.fetch: this side lends only protocols, each <name>/v<major>',
+      reason: 'needs net.fetch: this side lends no port of that name; it lends none',
+    })
+    expect(t.loaded).toEqual([])
+  })
+
+  it('a port whose make throws fails the plugin, and the reason names the port', async () => {
+    const t = await world({ 'send.js': { send: counting } })
+    t.lend('observe', () => {
+      throw new Error('the screen is not ours to lend')
+    })
+    const outcome = await t.install({ ...brand(sendCode), needs: ['observe'] })
+    expect(outcome).toEqual({
+      kind: 'failed',
+      reason: 'needs observe: make threw: the screen is not ours to lend',
     })
     expect(t.loaded).toEqual([])
   })

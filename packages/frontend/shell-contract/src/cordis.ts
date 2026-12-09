@@ -19,6 +19,7 @@ import { DynamisRefused, type Made } from '@omne-harness/dynamis-cordis/cordis'
 import type { ReactNode } from 'react'
 import {
   GUEST_FORMS_POINT,
+  PORTS_POINT,
   itemEntry,
   laidOut,
   layoutContract,
@@ -44,6 +45,7 @@ import {
   shellGuestForms,
   type Changes,
   type ClientGuestForm,
+  type ClientPort,
   type ChangesRead,
   type Known,
   type Names,
@@ -348,6 +350,17 @@ export abstract class ShellService extends Service implements ShellSlots {
   guestForm(point: string): ClientGuestForm | undefined {
     const answer = ask<ClientGuestForm>(this.registry(), GUEST_FORMS_POINT, point, [])
     return answer.kind === 'one' ? answer.entry.item : undefined
+  }
+
+  lentPort(name: string): ClientPort | undefined {
+    const answer = ask<ClientPort>(this.registry(), PORTS_POINT, name, [])
+    return answer.kind === 'one' ? answer.entry.item : undefined
+  }
+
+  lentPortNames(): readonly string[] {
+    const answer = list<ClientPort>(this.registry(), PORTS_POINT, null, [])
+    const names = answer.kind === 'read' ? answer.items.map(({ entry }) => entry.key) : []
+    return [...new Set(names)].sort()
   }
 
   putItem(

@@ -17,6 +17,7 @@ import {
   protocolClientOf,
   type Changes,
   type ClientGuestForm,
+  type ClientPort,
   type Described,
   type Hosted,
   type ScopeSource,
@@ -38,6 +39,8 @@ export type InstallShell = Readonly<{
   described(): Described
   carries?(point: string): boolean | undefined
   guestForm(point: string): ClientGuestForm | undefined
+  lentPort(name: string): ClientPort | undefined
+  lentPortNames(): readonly string[]
   changesFor(asker: Scope): Changes
   host(
     name: string,
@@ -219,13 +222,25 @@ function portsOf(
   const ports: Record<string, unknown> = {}
   for (const need of needs) {
     const key = PROTOCOL.exec(need)
-    if (key === null) return `needs ${need}: this side lends only protocols, each <name>/v<major>`
-    const protocol = needProtocol({ name: key[1]!, major: Number(key[2]) })
-    ports[need] = recording(
-      protocolClientOf(() => shell.registry(), protocol),
-      need,
-      note,
-    )
+    if (key !== null) {
+      const protocol = needProtocol({ name: key[1]!, major: Number(key[2]) })
+      ports[need] = recording(
+        protocolClientOf(() => shell.registry(), protocol),
+        need,
+        note,
+      )
+      continue
+    }
+    const port = shell.lentPort(need)
+    if (port === undefined) {
+      const lends = shell.lentPortNames()
+      return `needs ${need}: this side lends no port of that name; it lends ${lends.length === 0 ? 'none' : lends.join(', ')}`
+    }
+    try {
+      ports[need] = port.make()
+    } catch (error) {
+      return `needs ${need}: make threw: ${reasonOf(error)}`
+    }
   }
   return Object.freeze(ports)
 }

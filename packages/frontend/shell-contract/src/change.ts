@@ -714,11 +714,18 @@ export function laidOut<T extends Readonly<{ id: string }>>(
 }
 
 export const GUEST_FORMS_POINT = 'plugin.guest-forms'
+export const PORTS_POINT = 'plugin.ports'
+
+/** One port this tree lends: `make` answers what a plugin that names it is handed, `tells` what each method takes and answers. */
+export type ClientPort = Readonly<{
+  make: () => unknown
+  tells: Readonly<Record<string, string>>
+}>
 
 const lent = (
   name: string,
   key: string,
-  field: string,
+  fields: Readonly<Record<string, 'function' | 'object'>>,
   summary: string,
   title: string,
 ): Contract => ({
@@ -729,7 +736,7 @@ const lent = (
   keyFrom: null,
   key,
   gives: 'nothing',
-  item: { kind: 'pure', fields: { [field]: 'function' } },
+  item: { kind: 'pure', fields },
   resolve: 'conflict',
   binding: 'build',
   onError: 'what is not there is not lent',
@@ -743,16 +750,16 @@ const lent = (
 
 export const pluginContracts: readonly Contract[] = [
   lent(
-    'plugin.ports',
+    PORTS_POINT,
     'the name of a port, as a plugin writes it in needs',
-    'make',
+    { make: 'function', tells: 'object' },
     'The ports this tree lends to the code of plugins. A plugin names the ones it uses in needs.',
     '借给 Plugin 的口',
   ),
   lent(
     GUEST_FORMS_POINT,
     'the name of the point whose items its host makes from what a member gives',
-    'form',
+    { form: 'function' },
     'How the host of a point makes one item of it from what a member of a plugin gives: data or what the code gave.',
     'Plugin 的专门写法',
   ),
