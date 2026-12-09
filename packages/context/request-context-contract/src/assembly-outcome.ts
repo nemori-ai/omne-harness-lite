@@ -1,4 +1,4 @@
-import { compactionVerdictOf } from './compaction-verdict.js'
+import { compactionVerdictOf, prefixChangeOf } from './compaction-verdict.js'
 import type { AssemblyInput, AssemblyResult, RequestCandidate, FitVerdict } from './values.js'
 export function assemblyOutcome(
   input: AssemblyInput<unknown>,
@@ -24,7 +24,7 @@ export function assemblyOutcome(
       input.transition !== null,
     overBudget: verdict.kind === 'needs-compaction',
     requested: input.compactionRequested === true,
-    prefixChange: null,
+    prefixChange: prefixChangeOf(coverage.prefixBreak, input.continuedEntry),
     reloadPercent,
   })
   if (judged.kind === 'cannot-fit' && verdict.kind === 'needs-compaction')

@@ -128,6 +128,7 @@ export type AssemblyInput<P> = Readonly<{
   adopted: AdoptedRequestFact | null
   transition: TransitionEvidence | null
   compactionRequested?: true
+  continuedEntry?: import('./compaction-verdict.js').ContinuedEntry
   promptContributions: PromptContributionSet | null
   assembleContext: AssemblyContext
   selection: SelectedModel
@@ -147,6 +148,7 @@ export type InputGroups<P> = Readonly<{
     adopted: AdoptedRequestFact | null
     transition: TransitionEvidence | null
     compactionRequested?: true
+    continuedEntry?: import('./compaction-verdict.js').ContinuedEntry
   }>
   prompt: Readonly<{
     promptContributions: PromptContributionSet | null

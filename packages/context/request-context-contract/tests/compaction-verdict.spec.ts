@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   compactionVerdictOf,
+  prefixChangeOf,
   type CompactionQuestion,
   type PrefixChange,
 } from '../src/compaction-verdict.ts'
-import { assemble, fixture } from './fixtures.ts'
+import { adoptedOf, adoption, assemble, fixture, type Snapshot } from './fixtures.ts'
 
 const DUE: PrefixChange = { alive: true, sharePercent: 40 }
 const asked = (over: Partial<CompactionQuestion> = {}): CompactionQuestion => ({
@@ -119,5 +120,96 @@ describe('an assembly that is to compact says what for', () => {
     expect((await assemble(f.input, fixture().ports, f.policies)).kind).toBe(
       'candidate-before-extension',
     )
+  })
+})
+
+describe('what the verdict is asked of a prefix that must change', () => {
+  const LIVE = { alive: true, inputTokens: '500', window: '1000' }
+
+  it('is asked only where the beginning changes whole: the tools, the system prompt or the model', () => {
+    for (const reason of ['tool-set-changed', 'system-prompt-changed', 'model-changed'])
+      expect(prefixChangeOf(reason, LIVE)).toEqual({ alive: true, sharePercent: 50 })
+    for (const reason of ['unchanged', 'compaction', 'extension-altered', 'content-withdrawn'])
+      expect(prefixChangeOf(reason, LIVE)).toBeNull()
+  })
+
+  it('takes the share as the input of the continued call over its window, and tells none where either is not a count', () => {
+    const share = (inputTokens: string | null, window: string | null) =>
+      prefixChangeOf('model-changed', { alive: true, inputTokens, window })?.sharePercent
+    expect(share('399', '1000')).toBe(39.9)
+    expect(share('0', '1000')).toBe(0)
+    expect(share('1000', '1000')).toBe(100)
+    for (const [used, window] of [
+      [null, '1000'],
+      ['500', null],
+      ['500', '0'],
+      ['five', '1000'],
+      ['500', '1e3'],
+      ['', '1000'],
+    ] as const)
+      expect(share(used, window), `${String(used)} of ${String(window)}`).toBeNull()
+  })
+
+  it('cannot tell whether the entry lives where nothing is known of it', () => {
+    expect(prefixChangeOf('model-changed', undefined)).toEqual({ alive: null, sharePercent: null })
+    expect(
+      prefixChangeOf('model-changed', { alive: null, inputTokens: '500', window: '1000' }),
+    ).toEqual({ alive: null, sharePercent: 50 })
+  })
+})
+
+describe('an assembly whose system prompt changed since the call it continues', () => {
+  const section = (revision: string, template: string) => ({
+    kind: 'section' as const,
+    name: 'role',
+    scope: null,
+    source: adoption,
+    revision,
+    order: '1',
+    uses: [],
+    template,
+  })
+  const contributed = (revision: string, template: string) => ({
+    contributions: [section(revision, template)],
+    digest: `role@${revision}`,
+    generation: null,
+  })
+  const withLine = (percent: string | null) => {
+    const f = fixture()
+    const config = { ...f.policies.compaction.config, reloadPercent: percent }
+    return { ...f, policies: { ...f.policies, compaction: { ...f.policies.compaction, config } } }
+  }
+  // The call before was prepared under the first wording; this request is prepared under the second.
+  async function changed(entry: Snapshot['continuedEntry'], percent: string | null = '40') {
+    const f = withLine(percent)
+    const before = { ...f.input, promptContributions: contributed('1', 'You review code.') }
+    const first = await assemble(before, f.ports, f.policies)
+    if (first.kind !== 'candidate-before-extension') throw new Error(first.kind)
+    const after = {
+      ...before,
+      adopted: adoptedOf(first.candidate),
+      promptContributions: contributed('2', 'You review code with care.'),
+      ...(entry === undefined ? {} : { continuedEntry: entry }),
+    }
+    return assemble(after, withLine(percent).ports, f.policies)
+  }
+
+  it('compacts first while the entry lives and the share is at the line', async () => {
+    const result = await changed({ alive: true, inputTokens: '400', window: '1000' })
+    expect(result).toMatchObject({ kind: 'needs-compaction', calledFor: 'before-prefix-change' })
+    if (result.kind !== 'needs-compaction') throw new Error(result.kind)
+    expect(result.candidate.coverage.prefixBreak).toBe('system-prompt-changed')
+  })
+
+  it('does not, under the line, once the entry expired, where a fact cannot be told, or with no line configured', async () => {
+    const not = [
+      await changed({ alive: true, inputTokens: '399', window: '1000' }),
+      await changed({ alive: false, inputTokens: '900', window: '1000' }),
+      await changed({ alive: null, inputTokens: '900', window: '1000' }),
+      await changed({ alive: true, inputTokens: null, window: '1000' }),
+      await changed(undefined),
+      await changed({ alive: true, inputTokens: '900', window: '1000' }, null),
+    ]
+    expect(not.map(result => result.kind)).toEqual(not.map(() => 'candidate-before-extension'))
   })
 })

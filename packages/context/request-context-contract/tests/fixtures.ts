@@ -93,6 +93,7 @@ export type Snapshot = Readonly<{
   adopted: AdoptedRequestFact | null
   transition: InputGroups<string>['history']['transition']
   compactionRequested?: true
+  continuedEntry?: InputGroups<string>['history']['continuedEntry']
   promptContributions: InputGroups<string>['prompt']['promptContributions']
   assembleContext: InputGroups<string>['prompt']['assembleContext']
   selection: InputGroups<string>['model']
@@ -232,6 +233,7 @@ function groupsOf(input: Snapshot) {
       inputs: input.inputs,
       transition: input.transition,
       ...(input.compactionRequested === true ? { compactionRequested: true as const } : {}),
+      ...(input.continuedEntry === undefined ? {} : { continuedEntry: input.continuedEntry }),
     },
     prompt: {
       promptContributions: input.promptContributions,

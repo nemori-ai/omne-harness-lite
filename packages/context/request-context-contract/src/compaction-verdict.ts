@@ -8,6 +8,28 @@ export type PrefixChange = Readonly<{
   sharePercent: number | null
 }>
 
+/** What is known of the entry the continued call left with its upstream; a member that cannot be told is null. */
+export type ContinuedEntry = Readonly<{
+  alive: boolean | null
+  inputTokens: string | null
+  window: string | null
+}>
+
+const WHOLE = /^[1-9][0-9]*$/u
+const CHANGES_WHOLE = ['tool-set-changed', 'system-prompt-changed', 'model-changed']
+
+export function prefixChangeOf(
+  reason: string,
+  entry: ContinuedEntry | undefined,
+): PrefixChange | null {
+  if (!CHANGES_WHOLE.includes(reason)) return null
+  const { inputTokens = null, window = null } = entry ?? {}
+  const told = inputTokens !== null && window !== null && /^[0-9]+$/u.test(inputTokens)
+  const sharePercent =
+    told && WHOLE.test(window) ? (Number(inputTokens) * 100) / Number(window) : null
+  return { alive: entry?.alive ?? null, sharePercent }
+}
+
 export type CompactionQuestion = Readonly<{
   /** This preparation went through a compaction already, whether it was adopted or came to nothing. */
   entered: boolean
