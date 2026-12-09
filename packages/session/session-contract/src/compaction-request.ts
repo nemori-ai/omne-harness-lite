@@ -17,18 +17,28 @@ export type CompactionRequestAnswer =
     }>
   | Readonly<{ kind: 'already' }>
   | Readonly<{ kind: 'recalled' }>
-  | Readonly<{ kind: 'refused'; as: 'absent' | 'reload-in-this-standing' | 'no-such-command' }>
+  | Readonly<{ kind: 'refused'; as: 'absent' | 'reload-in-this-standing' }>
 
-/** Judges a compaction request where it is taken in. */
+/** Judges a compaction request where it is taken in. The first that holds decides: who asks, a replay, the standing, a request held, the run. */
 export function judgeCompactionRequest(
-  _question: CompactionRequestQuestion,
+  question: CompactionRequestQuestion,
 ): CompactionRequestAnswer {
-  return { kind: 'refused', as: 'no-such-command' }
+  if (!question.eligible) return { kind: 'refused', as: 'absent' }
+  if (question.replayed) return { kind: 'recalled' }
+  if (question.standing !== 'open') return { kind: 'refused', as: 'reload-in-this-standing' }
+  if (question.pending) return { kind: 'already' }
+  return { kind: 'accepted', starts: STARTS[question.run] }
 }
+
+const STARTS = {
+  none: 'compact-only-run',
+  running: 'before-next-request',
+  ending: 'after-this-run',
+} as const
 
 /** What a run that reached its terminal owes a request it left unconsumed. */
 export function compactionAfterTerminal(
-  _held: Readonly<{ pending: boolean; standing: CompactionRequestQuestion['standing'] }>,
+  held: Readonly<{ pending: boolean; standing: CompactionRequestQuestion['standing'] }>,
 ): 'compact-only-run' | 'nothing' {
-  return 'nothing'
+  return held.pending && held.standing === 'open' ? 'compact-only-run' : 'nothing'
 }

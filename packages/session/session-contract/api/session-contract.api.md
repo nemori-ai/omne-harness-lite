@@ -1204,10 +1204,10 @@ export type CompactionRequestAnswer = Readonly<{
     kind: 'recalled';
 }> | Readonly<{
     kind: 'refused';
-    as: 'absent' | 'reload-in-this-standing' | 'no-such-command';
+    as: 'absent' | 'reload-in-this-standing';
 }>;
-export declare function judgeCompactionRequest(_question: CompactionRequestQuestion): CompactionRequestAnswer;
-export declare function compactionAfterTerminal(_held: Readonly<{
+export declare function judgeCompactionRequest(question: CompactionRequestQuestion): CompactionRequestAnswer;
+export declare function compactionAfterTerminal(held: Readonly<{
     pending: boolean;
     standing: CompactionRequestQuestion['standing'];
 }>): 'compact-only-run' | 'nothing';
@@ -4681,8 +4681,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:10739eeb60fd3071c57040d0053c31b5831ef40502bcaa521c39a6ffc8bd3728";
-export declare const SESSION_RELEASE_DIGEST = "sha256:10739eeb60fd3071c57040d0053c31b5831ef40502bcaa521c39a6ffc8bd3728";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:a64cab2b18aa2b2cd60b92f54dcb9125c25721d8fa7cc3cd90329f0b349a71c7";
+export declare const SESSION_RELEASE_DIGEST = "sha256:a64cab2b18aa2b2cd60b92f54dcb9125c25721d8fa7cc3cd90329f0b349a71c7";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
