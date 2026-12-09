@@ -720,4 +720,140 @@ describe('the lab assembly under the daemon profile', () => {
       expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
     },
   )
+
+  it.each([
+    ['on and the tool declared: once', 'on', true, 1],
+    ['off: never', 'off', true, 0],
+    ['on and the tool not declared: never', 'undeclared', false, 0],
+  ] as const)(
+    'runs a tool call on the other worker when the worker that holds the session tells of a backlog and brings its result back to the session, with placing %s',
+    { tags: ['slow'], timeout: 300_000 },
+    async (_name, tag, declared, elsewhere) => {
+      const home = join(root, `home-placed-${tag}`)
+      const workspace = join(root, `workspace-placed-${tag}`)
+      mkdirSync(workspace, { recursive: true })
+      writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
+      const PLACED = {
+        steps: [
+          {
+            when: { has: ['列一下目录'], lacks: ['call_placed_list'] },
+            call: [
+              {
+                id: 'call_placed_list',
+                tool: 'Files',
+                arguments: { command: 'list', params: { path: '.' } },
+              },
+            ],
+          },
+          { when: { has: ['列一下目录', 'call_placed_list'] }, say: '列好了。' },
+        ],
+      }
+      const script = join(root, `script-placed-${tag}.json`)
+      writeFileSync(script, JSON.stringify(PLACED))
+      const distribution = join(root, `placed-${tag}.distribution.json`)
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      const placing = tag === 'off' ? {} : { callPlacement: { enabled: true, queueBound: 0 } }
+      writeFileSync(
+        distribution,
+        JSON.stringify({ ...bundled, profile: 'daemon', workers: 2, ...placing }),
+      )
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+          ...(declared ? ['--declare-placement', 'Files=host-files'] : []),
+          '--simulate-queued',
+          'worker-1=5',
+        ],
+        home,
+      )
+      let gone: number | null | undefined
+      void serving.ended.then(code => (gone = code))
+      await until(
+        () => {
+          if (gone !== undefined)
+            throw new Error(
+              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+            )
+          return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
+        },
+        'the lab daemon to accept',
+        120_000,
+      )
+      const sockets = socketDirectory(join(home, 'state'))
+      type Standing = Readonly<{
+        own: { slot: string; queued: number } | null
+        others: readonly Readonly<{ queued: number }>[]
+        placing: boolean
+        handed: { here: number; elsewhere: number; unnamed: number }
+      }>
+      const standingOf = async (worker: string): Promise<Standing> => {
+        const unit = await connectStorage(join(sockets, `${worker}.unit`))
+        try {
+          const asked = await unit.ask('tool.standing', null)
+          if (asked.kind !== 'answered') throw new Error(JSON.stringify(asked))
+          return asked.answer as Standing
+        } finally {
+          await unit.close()
+        }
+      }
+      await until(
+        async () => {
+          const [one, two] = [await standingOf('worker-1'), await standingOf('worker-2')]
+          const heard = one.others.length === 1 && two.others[0]?.queued === 5
+          return one.placing === (tag !== 'off') && two.placing === one.placing && heard
+        },
+        'both workers to hear of the rule and of the backlog worker-1 tells of',
+        30_000,
+      )
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, `omne-placed-${tag}`), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', `placed-${tag}`])).status).toBe(0)
+      const histories: string[] = []
+      const handed = async () => {
+        const [one, two] = [await standingOf('worker-1'), await standingOf('worker-2')]
+        return { one: one.handed, two: two.handed }
+      }
+      const most = elsewhere === 0 ? 3 : 6
+      for (let tries = 0; tries < most && (await handed()).one.elsewhere === 0; tries += 1) {
+        const made = await omne(['create-session', '--definition', 'coding'])
+        const session = (made.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+        expect(session, made.stdout + made.stderr).not.toBe('')
+        const sent = await omne(['send-input', '--session', session, '--text', '列一下目录'])
+        expect(sent.status).toBe(0)
+        let history = ''
+        await until(async () => {
+          history = (await omne(['read-history', '--session', session])).stdout
+          return /run\.terminal: .* ended: completed/u.test(history)
+        }, 'the run that lists to end')
+        histories.push(history)
+      }
+      const told = await handed()
+      expect(told.one.elsewhere, JSON.stringify(told)).toBe(elsewhere)
+      expect(told.two.elsewhere + told.one.unnamed + told.two.unnamed).toBe(0)
+      expect(told.one.here + told.two.here).toBe(histories.length - elsewhere)
+      if (elsewhere === 0) expect(told.one.here, JSON.stringify(told)).toBeGreaterThan(0)
+      for (const history of histories) {
+        expect(history).toContain('列好了。')
+        expect(history).toContain('todo.md')
+      }
+
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
 })

@@ -157,3 +157,13 @@ it('publishes what the assembly says of the slot a request goes to, and says not
     await plain.close()
   }
 })
+
+it('answers the assembly what the tool of a request declares of where it may run: nothing for a tool that declares none', async () => {
+  const handed: Local[] = []
+  const made = await world(local => (handed.push(local), {}))
+  try {
+    expect(await handed[0]!.placementOf(made.invocation('declared'))).toBeUndefined()
+  } finally {
+    await made.close()
+  }
+})

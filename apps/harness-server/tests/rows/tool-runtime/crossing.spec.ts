@@ -78,6 +78,8 @@ function processOf(name: string, world: ReturnType<typeof daemon>, holdsSession:
   const keyOf = (request: typeof REQUEST) => `${request.consumer.work}/${request.consumer.position}`
   const queue = {
     standing: { queued: 2, capacity: 64 } as { queued: number; capacity: number } | undefined,
+    needs: undefined as { resources: readonly never[]; execution: string } | undefined,
+    asked: 0,
   }
   const tools = {
     invoke: (input: { principal: unknown; request: typeof REQUEST }) => {
@@ -114,6 +116,10 @@ function processOf(name: string, world: ReturnType<typeof daemon>, holdsSession:
     referenceOf: (_tenant: unknown, consumer: typeof CONSUMER) =>
       `ref:${consumer.work}/${consumer.position}`,
     standing: () => queue.standing,
+    placementOf: () => {
+      queue.asked += 1
+      return Promise.resolve(queue.needs)
+    },
   } as unknown as CrossingLocal
   const place = { owner: undefined as string | undefined }
   const standings = new SlotStandings()
@@ -446,6 +452,60 @@ describe('the slot a call is handed to, as its intent names it', () => {
     expect(await handOver(two, 'worker-1')).toEqual(invoked())
     expect([one.ran, two.ran]).toEqual([[REQUEST], []])
     expect(world.sent.map(each => JSON.parse((each as string[])[3]!).op)).toEqual(['invoke'])
+  })
+
+  it('is another slot once placing is on, this slot holds more calls than the bound, the tool declared what it needs, and the other offers it with room', async () => {
+    const world = daemon({ owner: 'worker-1', live: true })
+    const one = processOf('worker-1', world, true)
+    const place = () => one.between.tools!.placing!({ ...WORK, request: REQUEST } as never)
+    const roomy = { slot: 'worker-2', queued: 0, capacity: 64, resources: [], executions: ['pure'] }
+    one.queue.needs = { resources: [], execution: 'pure' }
+    one.standings.heard([roomy], { enabled: true, queueBound: 1 })
+    expect(await place()).toBe('worker-2')
+    one.queue.needs = { resources: [], execution: 'pty' }
+    expect(await place()).toBe('worker-1')
+    one.queue.needs = undefined
+    expect(await place()).toBe('worker-1')
+    expect(one.queue.asked).toBe(3)
+  })
+
+  it('takes what the assembly declares for the tool the request names before the definition of the tool is read', async () => {
+    const world = daemon({ owner: 'worker-1', live: true })
+    const one = processOf('worker-1', world, true)
+    const roomy = { slot: 'worker-2', queued: 0, capacity: 64, resources: [], executions: ['pure'] }
+    one.standings.heard([roomy], { enabled: true, queueBound: 1 })
+    one.standings.declares('Files', { resources: [], execution: 'pure' })
+    const named = { ...REQUEST, availability: { name: 'Files' } }
+    expect(await one.between.tools!.placing!({ ...WORK, request: named } as never)).toBe('worker-2')
+    expect(one.queue.asked).toBe(0)
+    const other = { ...REQUEST, availability: { name: 'Shell' } }
+    expect(await one.between.tools!.placing!({ ...WORK, request: other } as never)).toBe('worker-1')
+    expect(one.queue.asked).toBe(1)
+  })
+
+  it('does not read what the tool declares while the call would stay here whatever it declares', async () => {
+    const world = daemon({ owner: 'worker-1', live: true })
+    const one = processOf('worker-1', world, true)
+    const place = () => one.between.tools!.placing!({ ...WORK, request: REQUEST } as never)
+    const roomy = { slot: 'worker-2', queued: 0, capacity: 64, resources: [], executions: ['pure'] }
+    one.queue.needs = { resources: [], execution: 'pure' }
+    expect(await place()).toBe('worker-1')
+    one.standings.heard([roomy], { enabled: true, queueBound: 2 })
+    expect(await place()).toBe('worker-1')
+    one.standings.heard([], { enabled: true, queueBound: 1 })
+    expect(await place()).toBe('worker-1')
+    expect(one.queue.asked).toBe(0)
+  })
+
+  it('stays here when what the tool declares cannot be read', async () => {
+    const world = daemon({ owner: 'worker-1', live: true })
+    const one = processOf('worker-1', world, true)
+    const roomy = { slot: 'worker-2', queued: 0, capacity: 64, resources: [], executions: ['pure'] }
+    one.standings.heard([roomy], { enabled: true, queueBound: 1 })
+    ;(one.local as { placementOf: unknown }).placementOf = () => Promise.reject(new Error('down'))
+    expect(await one.between.tools!.placing!({ ...WORK, request: REQUEST } as never)).toBe(
+      'worker-1',
+    )
   })
 
   it('counts the hand-overs by where their intent sent them, and tells the count with its standing', async () => {

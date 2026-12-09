@@ -49,6 +49,7 @@ import {
   entryKindsLine,
   withStatementReadings,
 } from './readings.ts'
+import { slotStandings } from '../slot-standing.ts'
 
 const USAGE =
   'usage: harness-server-lab setup [setup options]\n' +
@@ -58,6 +59,10 @@ const USAGE =
   '    the requests its `provider` rules fit go to the provider as they came.\n' +
   '--examiner-model: every examination of a goal runs under this model, whatever the tenant set.\n' +
   '--compaction-trigger: a compaction is due at this share of the window of the model, 1 to 100.\n' +
+  '--declare-placement <tool>=<pure|pty|host-files>: under the daemon profile, a worker takes the tool to\n' +
+  '    declare this of where it may run, though its definition declares nothing; may be given more than once.\n' +
+  '--simulate-queued <worker-n>=<count>: under the daemon profile, that worker tells of this many more\n' +
+  '    calls than it holds, so that placing sees a backlog there; may be given more than once.\n' +
   '--no-step-readings: a step line carries no storage readings and the model is answered at once;\n' +
   '    `readings` still answers them.\n' +
   'Control lines on standard input: read | skip <duration> | set <UTC instant> | speed <factor> | readings | entry-kinds'
@@ -70,6 +75,8 @@ const LAB_OPTIONS = {
   'examiner-model': { type: 'string' },
   'compaction-trigger': { type: 'string' },
   'no-step-readings': { type: 'boolean' },
+  'declare-placement': { type: 'string', multiple: true },
+  'simulate-queued': { type: 'string', multiple: true },
 } as const
 
 const PROTOCOL = 'simulated-clock'
@@ -170,7 +177,39 @@ function withLabRows(inputs: ServeInputs, examiner: string | undefined): ServeIn
 const LAB_TOPIC = 'lab'
 const CHILD_SETTING = 'OMNE_LAB_CHILD'
 
-type ChildSetting = Readonly<{ wall: number; at: number; speed: number; examiner?: string }>
+type ChildSetting = Readonly<{
+  wall: number
+  at: number
+  speed: number
+  examiner?: string
+  placeable?: Readonly<Record<string, string>>
+  queued?: Readonly<Record<string, number>>
+}>
+
+function queuedOf(given: readonly string[] | undefined): Readonly<Record<string, number>> {
+  const out: Record<string, number> = {}
+  for (const each of given ?? []) {
+    const [worker = '', count = ''] = each.split('=')
+    const more = Number(count)
+    if (worker === '' || !Number.isSafeInteger(more) || more < 0)
+      throw new UsageError('--simulate-queued takes <worker-n>=<count>')
+    out[worker] = more
+  }
+  return out
+}
+
+const EXECUTIONS = ['pure', 'pty', 'host-files'] as const
+
+function placeableOf(given: readonly string[] | undefined): Readonly<Record<string, string>> {
+  const out: Record<string, string> = {}
+  for (const each of given ?? []) {
+    const [tool = '', execution = ''] = each.split('=')
+    if (tool === '' || !(EXECUTIONS as readonly string[]).includes(execution))
+      throw new UsageError('--declare-placement takes <tool>=<pure|pty|host-files>')
+    out[tool] = execution
+  }
+  return out
+}
 
 const pluginsOf = (counted: ReadingsSource, examiner: string | undefined) => ({
   [LAB_PROGRAMS_ROW.plugin]: labProgramsRow,
@@ -183,6 +222,10 @@ async function serveChild(values: ServeValues, dir: string): Promise<number> {
   const text = process.env[CHILD_SETTING]
   if (text === undefined) throw new UsageError('--role is for the processes a lab daemon starts')
   const setting = JSON.parse(text) as ChildSetting
+  for (const [tool, execution] of Object.entries(setting.placeable ?? {}))
+    slotStandings.declares(tool, { resources: [], execution: execution as 'pure' })
+  for (const [worker, more] of Object.entries(setting.queued ?? {}))
+    slotStandings.simulates(worker, more)
   const since = hostTime().source.now() - setting.at
   const clock = createLabClock({ wall: setting.wall + since * setting.speed, speed: setting.speed })
   const counted: ReadingsSource = { read: null }
@@ -212,6 +255,8 @@ async function serve(argv: readonly string[]): Promise<number> {
     'examiner-model': examiner,
     'compaction-trigger': trigger,
     'no-step-readings': unread,
+    'declare-placement': declared,
+    'simulate-queued': simulated,
     skip: skipText,
     speed: speedText,
     ...given
@@ -221,6 +266,8 @@ async function serve(argv: readonly string[]): Promise<number> {
   if (skip === undefined) throw new UsageError('--skip takes a duration such as 90s, 15m, 3h or 2d')
   const speed = speedText === undefined ? undefined : Number(speedText)
   if (speed !== undefined && !(speed > 0)) throw new UsageError('--speed takes a positive factor')
+  const placeable = placeableOf(declared)
+  const queued = queuedOf(simulated)
   const saved = readSavedTime(dir) ?? { wall: hostTime().source.now(), speed: 1 }
   const clock = createLabClock({ wall: saved.wall + skip, speed: speed ?? saved.speed })
   const persist = () => {
@@ -230,6 +277,8 @@ async function serve(argv: readonly string[]): Promise<number> {
       at: hostTime().source.now(),
       speed: clock.speed(),
       ...(examiner === undefined ? {} : { examiner }),
+      placeable,
+      queued,
     }
     process.env[CHILD_SETTING] = JSON.stringify(setting)
   }

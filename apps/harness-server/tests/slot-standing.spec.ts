@@ -122,6 +122,38 @@ describe('where a worker would place a call, by what the daemon told it last', (
     ).toBeUndefined()
   })
 
+  it('says a call may leave only with placing on, its own queue over the bound, and another slot heard of', () => {
+    expect(told({ enabled: true, queueBound: 4 }).mayLeave()).toBe(true)
+    expect(told({ enabled: true, queueBound: 8 }).mayLeave()).toBe(false)
+    expect(told({ enabled: false, queueBound: 0 }).mayLeave()).toBe(false)
+    const alone = new SlotStandings()
+    alone.tells('worker-1', () => full)
+    alone.heard([], { enabled: true, queueBound: 0 })
+    expect(alone.mayLeave()).toBe(false)
+    const untold = new SlotStandings()
+    untold.heard([roomy], { enabled: true, queueBound: 0 })
+    expect(untold.mayLeave()).toBe(false)
+  })
+
+  it('tells its slot as holding more calls than it does by what the assembly simulates for that slot, and no other', () => {
+    const standings = new SlotStandings()
+    standings.simulates('worker-1', 5)
+    standings.tells('worker-1', () => own)
+    expect(standings.own()?.queued).toBe(own.queued + 5)
+    const other = new SlotStandings()
+    other.simulates('worker-1', 5)
+    other.tells('worker-2', () => own)
+    expect(other.own()?.queued).toBe(own.queued)
+  })
+
+  it('keeps what the assembly itself declares a tool needs, by the name of the tool', () => {
+    const standings = new SlotStandings()
+    expect(standings.declared('Files')).toBeUndefined()
+    standings.declares('Files', { resources: [], execution: 'host-files' })
+    expect(standings.declared('Files')).toEqual({ resources: [], execution: 'host-files' })
+    expect(standings.declared('Shell')).toBeUndefined()
+  })
+
   it('places on its own slot while its runtime has not told how full it is', () => {
     const standings = new SlotStandings()
     standings.heard([roomy], { enabled: true, queueBound: 0 })

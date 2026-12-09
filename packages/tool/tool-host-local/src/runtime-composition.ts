@@ -17,6 +17,7 @@ import type {
   Reply,
   ToolCatalog,
   ToolFailure,
+  ToolPlacement,
   ToolResultReceiver,
   ToolRuntime,
 } from '@omne-harness/tool-contract'
@@ -89,6 +90,7 @@ export type CrossingLocal = Readonly<{
   receiverOf(owner: ConsumerRef['owner']): Receiver | undefined
   referenceOf(tenant: TenantId, consumer: ConsumerRef): string | undefined
   standing(): InstanceHostStanding | undefined
+  placementOf(input: Parameters<Runtime['invoke']>[0]): Promise<ToolPlacement | undefined>
 }>
 
 export type CrossingBetween = Readonly<{

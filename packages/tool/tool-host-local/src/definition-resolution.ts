@@ -78,3 +78,10 @@ export function createDefinitionResolution<P>(
       : fail(UNKNOWN_TOOL)
   }
 }
+
+export const declaredPlacement =
+  <P>(resolve: ResolveDefinition<P>) =>
+  async (access: Access<P>, reference: ToolAvailabilityReference) => {
+    const found = await resolve(access, reference)
+    return 'ok' in found ? found.ok.definition.declarations.placement : undefined
+  }

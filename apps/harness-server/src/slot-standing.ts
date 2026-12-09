@@ -40,6 +40,22 @@ export class SlotStandings {
   #telling: Telling | undefined
   #heard: readonly SlotStanding[] = []
   #rule: PlacementRule = OFF
+  readonly #declared = new Map<string, ToolPlacement>()
+  readonly #simulated = new Map<string, number>()
+
+  /** The lab's way to a backlog on one slot: it tells of this many more calls than it holds. */
+  simulates(slot: string, more: number): void {
+    this.#simulated.set(slot, more)
+  }
+
+  /** What the assembly itself says a tool needs, taken before the declaration of its definition is read. */
+  declares(tool: string, needs: ToolPlacement): void {
+    this.#declared.set(tool, needs)
+  }
+
+  declared(tool: string): ToolPlacement | undefined {
+    return this.#declared.get(tool)
+  }
 
   tells(slot: string, read: Telling['read']): () => void {
     const telling = { slot, read }
@@ -50,8 +66,11 @@ export class SlotStandings {
   }
 
   own(): SlotStanding | undefined {
-    const told = this.#telling?.read()
-    return told === undefined ? undefined : { slot: (this.#telling as Telling).slot, ...told }
+    const telling = this.#telling
+    const told = telling?.read()
+    if (telling === undefined || told === undefined) return undefined
+    const queued = told.queued + (this.#simulated.get(telling.slot) ?? 0)
+    return { slot: telling.slot, ...told, queued }
   }
 
   beat(): Readonly<{ standing?: SlotStanding }> {
@@ -66,6 +85,12 @@ export class SlotStandings {
 
   placing(): boolean {
     return this.#rule.enabled
+  }
+
+  mayLeave(): boolean {
+    const own = this.own()
+    if (!this.#rule.enabled || own === undefined) return false
+    return own.queued > this.#rule.queueBound && this.others().length > 0
   }
 
   /** The slot a call of a tool with these needs goes to; nothing when it stays on the slot of this process. */

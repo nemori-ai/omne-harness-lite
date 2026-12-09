@@ -36,6 +36,8 @@ export function publishRuntimeFacade(
       receiverOf: owner => registered(owner),
       referenceOf: foretoldReference,
       standing,
+      placementOf: ({ principal, tenant, request }) =>
+        input.sources.placementOf({ principal, tenant }, request.availability),
     }) ?? {}
   class Runtime extends ToolRuntimeService<unknown, ToolMessageContentBlock> {
     invoke = between.tools?.invoke ?? runtime.invoke

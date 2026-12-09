@@ -86,7 +86,12 @@ export function toolCrossing(deps: ToolCrossingDeps): (local: CrossingLocal) => 
     return {
       tools: {
         ...crossingTools({ self, sessionOf, where: intended, ask }, local.tools),
-        placing: () => Promise.resolve(self),
+        placing: async input => {
+          if (!standings.mayLeave()) return self
+          const said = standings.declared(input.request.availability?.name)
+          const needs = said ?? (await local.placementOf(input).catch(() => undefined))
+          return standings.place(needs) ?? self
+        },
       },
       receiver: (_consumer, registered) =>
         registered === undefined
