@@ -50,6 +50,7 @@ import {
   withStatementReadings,
 } from './readings.ts'
 import { slotStandings } from '../slot-standing.ts'
+import { applyLabPlacing, labPlacingOf, type LabPlacing } from './placing.ts'
 
 const USAGE =
   'usage: harness-server-lab setup [setup options]\n' +
@@ -182,34 +183,8 @@ type ChildSetting = Readonly<{
   at: number
   speed: number
   examiner?: string
-  placeable?: Readonly<Record<string, string>>
-  queued?: Readonly<Record<string, number>>
+  placing?: LabPlacing
 }>
-
-function queuedOf(given: readonly string[] | undefined): Readonly<Record<string, number>> {
-  const out: Record<string, number> = {}
-  for (const each of given ?? []) {
-    const [worker = '', count = ''] = each.split('=')
-    const more = Number(count)
-    if (worker === '' || !Number.isSafeInteger(more) || more < 0)
-      throw new UsageError('--simulate-queued takes <worker-n>=<count>')
-    out[worker] = more
-  }
-  return out
-}
-
-const EXECUTIONS = ['pure', 'pty', 'host-files'] as const
-
-function placeableOf(given: readonly string[] | undefined): Readonly<Record<string, string>> {
-  const out: Record<string, string> = {}
-  for (const each of given ?? []) {
-    const [tool = '', execution = ''] = each.split('=')
-    if (tool === '' || !(EXECUTIONS as readonly string[]).includes(execution))
-      throw new UsageError('--declare-placement takes <tool>=<pure|pty|host-files>')
-    out[tool] = execution
-  }
-  return out
-}
 
 const pluginsOf = (counted: ReadingsSource, examiner: string | undefined) => ({
   [LAB_PROGRAMS_ROW.plugin]: labProgramsRow,
@@ -222,10 +197,7 @@ async function serveChild(values: ServeValues, dir: string): Promise<number> {
   const text = process.env[CHILD_SETTING]
   if (text === undefined) throw new UsageError('--role is for the processes a lab daemon starts')
   const setting = JSON.parse(text) as ChildSetting
-  for (const [tool, execution] of Object.entries(setting.placeable ?? {}))
-    slotStandings.declares(tool, { resources: [], execution: execution as 'pure' })
-  for (const [worker, more] of Object.entries(setting.queued ?? {}))
-    slotStandings.simulates(worker, more)
+  applyLabPlacing(slotStandings, setting.placing)
   const since = hostTime().source.now() - setting.at
   const clock = createLabClock({ wall: setting.wall + since * setting.speed, speed: setting.speed })
   const counted: ReadingsSource = { read: null }
@@ -266,8 +238,7 @@ async function serve(argv: readonly string[]): Promise<number> {
   if (skip === undefined) throw new UsageError('--skip takes a duration such as 90s, 15m, 3h or 2d')
   const speed = speedText === undefined ? undefined : Number(speedText)
   if (speed !== undefined && !(speed > 0)) throw new UsageError('--speed takes a positive factor')
-  const placeable = placeableOf(declared)
-  const queued = queuedOf(simulated)
+  const placing = labPlacingOf(declared, simulated)
   const saved = readSavedTime(dir) ?? { wall: hostTime().source.now(), speed: 1 }
   const clock = createLabClock({ wall: saved.wall + skip, speed: speed ?? saved.speed })
   const persist = () => {
@@ -277,8 +248,7 @@ async function serve(argv: readonly string[]): Promise<number> {
       at: hostTime().source.now(),
       speed: clock.speed(),
       ...(examiner === undefined ? {} : { examiner }),
-      placeable,
-      queued,
+      placing,
     }
     process.env[CHILD_SETTING] = JSON.stringify(setting)
   }

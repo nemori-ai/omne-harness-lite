@@ -50,7 +50,10 @@ export const slotIndex = (view: LoopRecordView, owed: OutsideCall): number =>
   view.acts.filter(act => act.call === owed.call).findIndex(act => act.action === owed.action)
 
 type Placing<P> = Pick<ToolRuntime<P, ContentBlock>, 'placing'>
-async function slotOf<P>(
+export const slotNamed = (slot: string | undefined): Readonly<{ slot?: string }> =>
+  slot === undefined ? {} : { slot }
+
+export async function slotOf<P>(
   tools: Placing<P>,
   input: Parameters<NonNullable<Placing<P>['placing']>>[0],
 ): Promise<string | undefined> {
@@ -214,7 +217,7 @@ export class CallLife<P, B extends ContentBlock> {
       consumption: toolConsumption(host.execution, action),
       position: consumer,
       fixed: fixed.ok,
-      ...(slot === undefined ? {} : { slot }),
+      ...slotNamed(slot),
     }
     this.made.add(action)
     return succeed({ action, pending, authority: host.authority })
@@ -336,8 +339,8 @@ export class CallLife<P, B extends ContentBlock> {
     // A hand-over whose answer is lost, or that Tool cannot answer now, is sent again as it was (Agent SPEC 245, 256).
     const { tools } = this.host.deps
     const lost = { kind: 'association-unknown' } as const
-    const at = pending.slot === undefined ? {} : { slot: pending.slot }
-    const invoked = await tools.invoke({ ...this.host.access, request, ...at }).catch(() => lost)
+    const handed = { ...this.host.access, request, ...slotNamed(pending.slot) }
+    const invoked = await tools.invoke(handed).catch(() => lost)
     if (invoked.kind === 'association-unknown') {
       this.made.delete(effect.action)
       return 'idle'
