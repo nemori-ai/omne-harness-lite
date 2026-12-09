@@ -807,7 +807,9 @@
   /* Straight above the composer's sheet the transcript reaches down to the sheet, with no gap between them, and its
    rows fade out over its end padding, fast at first: no edge cuts a row above the sheet, and the fade asks nothing
    of the sheet's corners. The bar keeps its ink. */
-  .omne-conversation:has(+ .omne-call-deck > :is(.omne-composer, .omne-call-bar):first-child) {
+  .omne-conversation:has(
+      + .omne-conversation-end + .omne-call-deck > :is(.omne-composer, .omne-call-bar):first-child
+    ) {
     margin-bottom: calc(var(--spacing) * -3);
     mask:
       linear-gradient(black, black) right / var(--omne-scrollbar-size) 100% no-repeat,
@@ -818,6 +820,33 @@
         color-mix(in srgb, black 10%, transparent) calc(100% - var(--spacing) * 2),
         transparent
       );
+  }
+  /* The way back to the end: a round button over the foot of the transcript, its lower half in the fade above the
+   sheet. It stands outside the transcript, so the fade does not take it, takes no room of its own, and shows only
+   once the reader is away from the end. */
+  .omne-conversation-end {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex: none;
+    justify-content: center;
+    height: 0;
+    margin-top: calc(-1 * var(--omne-space-inline));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--omne-motion-feedback) var(--omne-motion-ease);
+  }
+  .omne-conversation-end[data-shown='true'] {
+    opacity: 1;
+  }
+  .omne-conversation-end > button {
+    translate: 0 calc(-100% + var(--spacing));
+    border-radius: var(--omne-radius-pill);
+    background: var(--omne-surface-overlay);
+    box-shadow: var(--omne-elevation-hairline);
+  }
+  .omne-conversation-end[data-shown='true'] > button {
+    pointer-events: auto;
   }
   /* What waits at the end of the transcript (the cards, the background line): in the column, scrolling with the
    transcript, never inside itself. The transcript's own padding is the room a raised edge and its ring need (S15). */
