@@ -23,6 +23,11 @@ import {
   SESSION_WORKING_DIRECTORY_BEFORE_DRB,
 } from '@omne-harness/session-adapters'
 import type { Adoption } from '@omne-harness/session-contract'
+import {
+  GOAL_EXAMINING_BLOCK,
+  goalExaminingBindings,
+  goalExaminingDescriptor,
+} from '../rows/goal/examining-block.ts'
 
 export type DeclaredContextBlocks = Readonly<{
   definition: Adoption
@@ -107,6 +112,7 @@ const ADOPTED: readonly DeclaredContextBlocks[] = [
     bindings: workspaceGuidanceBindings,
     declarations: [workspaceGuidanceDescriptor],
   },
+  { definition: GOAL_EXAMINING_BLOCK, bindings: goalExaminingBindings, declarations: [] },
 ]
 
 export const adoptedContextDefinitions: SessionContextDefinitions =
@@ -117,6 +123,7 @@ const SESSION_BLOCKS = new Map<string, ReturnType<DescriptorCatalog['get']>>([
   [workspaceGuidanceDescriptor.key, workspaceGuidanceDescriptor],
   [sessionModesDescriptor.key, sessionModesDescriptor],
   [workingDirectoryDescriptor.key, workingDirectoryDescriptor],
+  [goalExaminingDescriptor.key, goalExaminingDescriptor],
 ])
 export const sessionContextBlocks: DescriptorCatalog = Object.freeze({
   get: (key: ContextBlockKey) => SESSION_BLOCKS.get(key),

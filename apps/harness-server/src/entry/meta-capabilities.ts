@@ -85,6 +85,21 @@ export function closedCommands(
   )
 }
 
+const NO_STANDING = {
+  attendance: 'unattended',
+  humanInteraction: false,
+  child: false,
+  deepest: true,
+} as const
+
+/** The commands the goal domain closes for a session that examines for a goal, does not, or cannot do either here (undefined). */
+export function goalClosedCommands(
+  definitions: readonly ToolDefinition[],
+  examining: boolean | undefined,
+): readonly ClosedCommand[] {
+  return closedCommands(definitions, { ...NO_STANDING, examining }, 'goal')
+}
+
 export type MetaCommandVerdict =
   | Readonly<{ kind: 'open' }>
   | Readonly<{ kind: 'closed'; answer: string }>

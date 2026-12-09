@@ -26,6 +26,10 @@ export {
   type WorkingDirectoryTargets,
 } from './cordis/working-directory-step.ts'
 export {
+  createSessionBlockPlugin,
+  type SessionBlockPluginInput,
+} from './cordis/session-block-plugin.ts'
+export {
   createSessionModesPlugin,
   type SessionModesPluginInput,
   type SessionModesReading,

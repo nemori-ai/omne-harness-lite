@@ -25,6 +25,12 @@ import {
   type DurableEvidence,
 } from '@omne-harness/session-contract'
 import { adoptedContextDefinitions } from './context-definitions.ts'
+import {
+  GOAL_EXAMINING_BLOCK,
+  goalExaminingBindings,
+  goalExaminingDescriptor,
+} from '../rows/goal/examining-block.ts'
+import { goalExaminingProducer } from '../rows/goal/examining-producer.ts'
 
 export type ContextCreation = Parameters<SessionManagement<unknown>['create']>[0]
 const OWNER = '@omne-harness/harness-server'
@@ -46,6 +52,12 @@ const DECLARED = [
     definition: SESSION_WORKSPACE_GUIDANCE,
     bindings: workspaceGuidanceBindings,
     descriptor: workspaceGuidanceDescriptor,
+  },
+  {
+    definition: GOAL_EXAMINING_BLOCK,
+    bindings: goalExaminingBindings,
+    descriptor: goalExaminingDescriptor,
+    producer: goalExaminingProducer,
   },
 ] as const
 

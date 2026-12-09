@@ -34,6 +34,7 @@ import { adoptedContextDefinitions } from '../../assembly/context-definitions.ts
 import { defineRow } from '../../row.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionClosedCommands } from './closed-commands.ts'
+import { goalExaminingScopeBlock } from '../goal/examining-block.ts'
 
 const positive = z.number().int().positive()
 export const sessionAd03Config = z.strictObject({
@@ -69,6 +70,7 @@ const plugin: Plugin.Object = {
         ctx[definitionMappingsKey].modesFor(name),
       ),
       closed: sessionClosedCommands(ctx),
+      blocks: [goalExaminingScopeBlock(ctx, coordinator)],
       // The modes producer is mounted before the scope is restored; the working directory is
       // declared by the scope's own registration and comes back with it.
       recoverSession: input => bundle.recoverSession(input),
@@ -96,6 +98,11 @@ const plugin: Plugin.Object = {
         reachingTargets(workspaceTargets(ctx), () => ctx.get(workspaceOutsideFilesKey)),
       drbTargets: () => drbDirectoryTargets(ctx),
       recover: input => bundle.recoverSession(input),
+      before: async ({ tenant, session, snapshot: { residents, contextScopes } }) => {
+        if (residents === undefined) return
+        const scopes = contextScopes === undefined ? {} : { contextScopes }
+        await modes.settle(tenant, session, { residents, ...scopes })
+      },
     })
     await ctx.plugin(bundle.holder)
     await ctx.plugin(bundle.replay)

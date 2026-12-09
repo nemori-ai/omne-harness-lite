@@ -1,6 +1,7 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
 import { partInput, sessionNamed, systemPart } from '../../support/system-part.ts'
+import { blockIn } from '../../support/reminder-blocks.ts'
 import { setGate } from '../authorization/release-flow-support.ts'
 import {
   historyOf,
@@ -46,13 +47,7 @@ function declared(body: string): readonly Declared[] {
   })
 }
 
-/** The commands the session modes block of a model request lists as closed, from the reminder the request carries. */
-function closedIn(body: string | undefined): unknown {
-  const text = JSON.stringify(JSON.parse(body ?? '{}'))
-  const block = /<block key=\\"session\.modes\\"[^>]*>\\n(.*?)\\n<\/block>/u.exec(text)?.[1]
-  if (block === undefined) throw new Error('the request carries no session.modes block')
-  return (JSON.parse(JSON.parse(`"${block}"`) as string) as { closed?: unknown }).closed
-}
+const closedIn = (body: string | undefined): unknown => blockIn(body, 'session.modes')['closed']
 
 const menuOf = (tools: readonly Declared[], name: string) =>
   tools.find(tool => tool.name === name)?.description
@@ -189,6 +184,16 @@ describe('the commands a session is given do not follow the conditions they decl
           },
           { tool: 'Goal', command: 'propose', reason: 'no person attends this session' },
         ])
+        // What the goal domain answers comes in the block of its own: neither session examines for a goal.
+        const notExamining = 'this session does not examine for a goal'
+        for (const body of [attended, bodies[before]])
+          expect(blockIn(body, 'goal.examining')).toEqual({
+            examining: false,
+            closed: [
+              { tool: 'Goal', command: 'brief', reason: notExamining },
+              { tool: 'Goal', command: 'submit', reason: notExamining },
+            ],
+          })
       })
     },
   )

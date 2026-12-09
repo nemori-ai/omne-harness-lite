@@ -23,6 +23,7 @@ it('cordis entry exports the production plugins that have landed', async () => {
     'createModelReminders',
     'createSessionAgentDrivePlugin',
     'createSessionAgentJournalPlugin',
+    'createSessionBlockPlugin',
     'createSessionCallControlPlugin',
     'createSessionConditionsPlugin',
     'createSessionContextHolder',
