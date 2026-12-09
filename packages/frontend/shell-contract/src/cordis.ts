@@ -233,7 +233,6 @@ export abstract class ShellService extends Service implements ShellSlots {
     ])
   }
 
-  /** Several items of one slot in one change of the tree: they show together and are taken out together. */
   contributeAll<K extends Exclude<SlotName, 'pages'>>(
     slot: K,
     items: readonly ItemOf<K>[],
