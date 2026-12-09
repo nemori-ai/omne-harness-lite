@@ -26,13 +26,8 @@ import {
 import { cancelOperationOf, identitiesOf, legalTenantOf } from './sources.ts'
 import { UNAVAILABLE, called, read, sessionId } from './support.ts'
 
-function ended(fate: Extract<SessionInputFate, { kind: 'answered' }>): InputFate | null {
-  if (fate.terminal === 'active') return { kind: 'running' }
-  if (fate.terminal === 'completed') return null
-  return fate.terminal === 'failed'
-    ? { kind: 'failed', detail: 'the run failed' }
-    : { kind: 'cancelled', detail: 'the run was cancelled' }
-}
+const FAILED: InputFate = Object.freeze({ kind: 'failed', detail: 'the run failed' })
+const CANCELLED: InputFate = Object.freeze({ kind: 'cancelled', detail: 'the run was cancelled' })
 
 /** No run going, no input waiting and no call in the background: nothing will move the session by itself. */
 const quiet = (work: WorkSnapshot): boolean =>
@@ -83,7 +78,12 @@ const UNKNOWN: CancelAnswer = Object.freeze({ kind: 'unknown' })
 const endedBy = ({ outcome, reason, node }: RunEnd, located: boolean): InputFate =>
   outcome === 'failed'
     ? { kind: 'failed', detail: failedDetail(reason, located ? node : null) }
-    : { kind: 'cancelled', detail: 'the run was cancelled' }
+    : CANCELLED
+
+const failedOr = (end: PortRead<RunEnd>, otherwise: InputFate): PortRead<InputFate> => {
+  if (end.kind !== 'read') return UNAVAILABLE
+  return read(end.value.outcome === 'failed' ? endedBy(end.value, false) : otherwise)
+}
 
 /** The fate of the starting input: absent for no such input or tenant, unknown when it cannot be read now. */
 async function startOf(calls: SessionCalls, tenant: TenantId, dispatch: Started): Promise<Start> {
@@ -140,9 +140,7 @@ export function createFollowing(
     if (work.kind !== 'read') return UNAVAILABLE
     if (work.value === null) return read({ kind: 'absent' })
     if (work.value.run.kind === 'active') return read({ kind: 'running' })
-    const end = await latestEnd(legal, session)
-    if (end.kind !== 'read') return UNAVAILABLE
-    return read(end.value.outcome === 'failed' ? endedBy(end.value, false) : { kind: 'waiting' })
+    return failedOr(await latestEnd(legal, session), { kind: 'waiting' })
   }
 
   const workflowFate = async (
@@ -168,8 +166,9 @@ export function createFollowing(
       return fate.terminal === 'active'
         ? read({ kind: 'running' })
         : byLatestEnd(legal, session, true)
-    const early = ended(fate)
-    if (early !== null) return read(early)
+    if (fate.terminal === 'active') return read({ kind: 'running' })
+    if (fate.terminal === 'cancelled') return read(CANCELLED)
+    if (fate.terminal === 'failed') return failedOr(await latestEnd(legal, session), FAILED)
     // The work can go on past its first run: it is over when the session is quiet.
     const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
     if (work.kind !== 'read') return UNAVAILABLE
