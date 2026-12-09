@@ -39,6 +39,39 @@ const refusesMedium = (
 ): failure is Extract<SessionFailure, { kind: 'invalid' }> =>
   failure.kind === 'invalid' && /\.blocks\[\d+\]$/u.test(failure.field)
 
+function wordsOf(
+  input: InputToSend,
+  source: 'report' | 'message',
+  relation: RelationToReference | null,
+): Readonly<{ text: string; said: Said }> {
+  const text =
+    source === 'report'
+      ? reportText(input.from, input.text)
+      : messageText(input.from, relation, input.text)
+  const said: Said = {
+    from: input.from.session,
+    agent: input.from.agent ?? 'unknown',
+    relation: relation ?? 'unknown',
+    text: input.text,
+    ...(source === 'report' && input.dispatch !== undefined ? { dispatch: input.dispatch } : {}),
+  }
+  return { text, said }
+}
+
+function sendAnswer(
+  answer: 'unknown' | Readonly<{ ok: unknown }> | Readonly<{ failure: SessionFailure }>,
+): SendAnswer {
+  if (answer === 'unknown') return { kind: 'unknown' }
+  if ('ok' in answer) return { kind: 'sent' }
+  if (refusesMedium(answer.failure))
+    return { kind: 'refused', reason: 'media-unreadable', detail: answer.failure.reason }
+  const { kind } = answer.failure
+  if (kind === 'archived' || kind === 'frozen') return { kind: 'refused', reason: 'archived' }
+  return kind === 'denied' || kind === 'not-found'
+    ? { kind: 'refused', reason: 'no-such-session' }
+    : { kind: 'unknown' }
+}
+
 export function createSending(
   calls: SessionCalls,
 ): Pick<DispatchSessions, 'row' | 'modelOf' | 'send'> {
@@ -91,19 +124,7 @@ export function createSending(
       // A report comes from the session its dispatch made under the receiver: no read says what it is.
       const relation =
         source === 'report' ? 'child' : await relationOf(legal, input.from.session, input.to)
-      const text =
-        source === 'report'
-          ? reportText(input.from, input.text)
-          : messageText(input.from, relation, input.text)
-      const said: Said = {
-        from: input.from.session,
-        agent: input.from.agent ?? 'unknown',
-        relation: relation ?? 'unknown',
-        text: input.text,
-        ...(source === 'report' && input.dispatch !== undefined
-          ? { dispatch: input.dispatch }
-          : {}),
-      }
+      const { text, said } = wordsOf(input, source, relation)
       const answer = await called(() =>
         calls.accept({
           tenant: legal,
@@ -116,15 +137,7 @@ export function createSending(
           }),
         }),
       )
-      if (answer === 'unknown') return { kind: 'unknown' }
-      if ('ok' in answer) return { kind: 'sent' }
-      if (refusesMedium(answer.failure))
-        return { kind: 'refused', reason: 'media-unreadable', detail: answer.failure.reason }
-      const { kind } = answer.failure
-      if (kind === 'archived' || kind === 'frozen') return { kind: 'refused', reason: 'archived' }
-      return kind === 'denied' || kind === 'not-found'
-        ? { kind: 'refused', reason: 'no-such-session' }
-        : { kind: 'unknown' }
+      return sendAnswer(answer)
     },
   }
 }

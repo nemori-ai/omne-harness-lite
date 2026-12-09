@@ -119,21 +119,33 @@ async function modelJudged(
 ): Promise<ModelJudged | null> {
   if (request.mode === 'workflow' || !seen) return NO_MODEL
   const { model = null, effort = null } = request
-  const forked = request.mode === 'spawn'
-  let kept: ModelSelection | null = null
-  if (forked && model === null) {
-    const read = await env.sessions.modelOf(ctx.tenant, ctx.session)
-    if (read.kind !== 'read') return null
-    kept = read.value
-    if (effort === null) return { fact: 'none', selection: kept }
-  }
+  if (request.mode === 'spawn' && model === null) return forkKeeping(env, ctx, effort, agent)
   if (model === null && effort === null) return NO_MODEL
-  const route = model ?? kept?.name ?? null
-  const fit = await env.models.check(ctx, { route, effort, agent, forked })
+  return fittedModel(env, ctx, { route: model, effort, agent, forked: request.mode === 'spawn' })
+}
+
+async function forkKeeping(
+  env: Environment,
+  ctx: CallContext,
+  effort: Parameters<Environment['models']['check']>[1]['effort'],
+  agent: string,
+): Promise<ModelJudged | null> {
+  const read = await env.sessions.modelOf(ctx.tenant, ctx.session)
+  if (read.kind !== 'read') return null
+  if (effort === null) return { fact: 'none', selection: read.value }
+  return fittedModel(env, ctx, { route: read.value?.name ?? null, effort, agent, forked: true })
+}
+
+async function fittedModel(
+  env: Environment,
+  ctx: CallContext,
+  asked: Parameters<Environment['models']['check']>[1],
+): Promise<ModelJudged | null> {
+  const fit = await env.models.check(ctx, asked)
   if (fit.kind !== 'read') return null
   if (fit.value.kind === 'unfit') return { fact: 'unfit', detail: fit.value.detail }
   const { name, basis } = fit.value
-  const chosen = effort === null ? {} : { reasoningEffort: effort }
+  const chosen = asked.effort === null ? {} : { reasoningEffort: asked.effort }
   return { fact: 'fits', selection: { name, ...chosen, basis } }
 }
 
