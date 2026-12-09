@@ -1,5 +1,8 @@
 import type { CommitRequestV2, FactCommandV2 } from '@omne-harness/sql-contract'
-import type { GovernanceDefinitionSource } from '@omne-harness/governance-contract'
+import type {
+  GovernanceDefinitionBundle,
+  GovernanceDefinitionSource,
+} from '@omne-harness/governance-contract'
 import {
   MUTATION_PLANNER,
   ADOPTION_PLANNER,
@@ -41,20 +44,49 @@ export function captureCommand(input: CommandRequest) {
     if (Buffer.byteLength(canonical(input)) > 1024 * 1024)
       return { kind: 'limited' as const, resource: 'command-bytes' }
     const parsed = requestSchema.safeParse(input)
-    if (parsed.success && equal(input, parsed.data))
-      return { kind: 'captured' as const, request: parsed.data }
+    if (parsed.success) {
+      if (equal(input, parsed.data)) return { kind: 'captured' as const, request: parsed.data }
+    } else {
+      const issues = parsed.error.issues.filter(each =>
+        equal(each.path, ['command', 'declarations']),
+      )
+      // The count is told before the identities: a repeat among too many declarations is still too many.
+      if (issues.length > 0)
+        return {
+          kind: 'invalid-input' as const,
+          field: 'declarations',
+          reason: issues.every(each => each.code === 'custom') ? 'identity-repeated' : 'count',
+        }
+    }
   } catch {}
   return { kind: 'invalid-input' as const, field: 'command', reason: 'shape' }
 }
 function authority(request: CommandRequest, admitted: Admitted) {
   return {
-    protocol: 'governance-admission/1',
+    protocol: 'governance-admission/2',
     principalRef: admitted.principalRef,
     scope: admitted.request.scope,
     required: qualificationsSchema.parse(admitted.required),
-    declaration: request.owner === 'contribute' ? request.command.declaration.reference : null,
-    declarationDigest: request.owner === 'contribute' ? digest(request.command.declaration) : null,
+    declarations:
+      request.owner !== 'contribute'
+        ? null
+        : request.command.declarations.map(declaration => ({
+            reference: declaration.reference,
+            digest: digest(declaration),
+          })),
   }
+}
+/** Each declaration against its original publication; the first that fails answers for the command. */
+async function verifyDeclarations(
+  source: GovernanceDefinitionSource,
+  declarations: readonly GovernanceDefinitionBundle[],
+) {
+  const resolved = await Promise.all(
+    declarations.map(declaration => resolveDefinition(source, declaration)),
+  )
+  for (const [member, definition] of resolved.entries())
+    if (definition.kind !== 'verified') return { ...definition, member }
+  return { kind: 'verified' as const }
 }
 async function savedExecution(
   sql: SqlOperationCoordinator,
@@ -90,8 +122,8 @@ export async function registrarExecution(
       ? saved
       : { kind: 'conflict' as const, reason: 'basis' as const }
   if (request.owner === 'contribute') {
-    const definition = await resolveDefinition(source, request.command.declaration)
-    if (definition.kind !== 'verified') return definition
+    const verified = await verifyDeclarations(source, request.command.declarations)
+    if (verified.kind !== 'verified') return verified
   }
   return { kind: 'prepared' as const, execution: { ...combination, authority: expected } }
 }

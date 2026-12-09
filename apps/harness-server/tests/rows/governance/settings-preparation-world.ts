@@ -15,6 +15,7 @@ import {
   settingsSeedParticipants,
 } from './settings-value-seed.ts'
 import { governanceAdoptionWorld } from './governance-adoption-world.ts'
+import { leaseOf } from './lease.ts'
 
 export async function settingsPreparationWorld(
   options: Parameters<typeof governanceAdoptionWorld>[0] = {},
@@ -34,7 +35,7 @@ export async function settingsPreparationWorld(
     contributorId: 'tools',
     generation: '1',
     operationId: 'settings-register-shell',
-    declaration: w.declaration,
+    declarations: [w.declaration],
   })
   if (registered.kind !== 'registered') throw new Error(JSON.stringify(registered))
   const catalog = await w.service.readCatalog(w.access, {
@@ -128,7 +129,7 @@ export async function settingsPreparationWorld(
     async withdraw() {
       return w.service.withdraw(w.access, {
         operationId: 'withdraw-settings',
-        contribution: registered.contribution,
+        contribution: leaseOf(registered),
       })
     },
     async close() {

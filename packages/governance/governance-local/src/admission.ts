@@ -85,10 +85,12 @@ function visible(scope: GovernanceScope, principal: ActingForTenantPrincipal) {
 function permits(grant: AdmissionGrant, request: AdmissionRequest) {
   if (request.action !== 'contribute') return grant.action === request.action
   if (grant.action !== 'contribute') return false
-  const owner = grant.owners.find(item => item.ownerId === request.declaration.reference.ownerId)
-  if (!owner) return false
-  const allowed = new Set(owner.enforcementBindings.map(canonical))
-  return request.declaration.enforcementBindings.every(binding => allowed.has(canonical(binding)))
+  return request.declarations.every(declaration => {
+    const owner = grant.owners.find(item => item.ownerId === declaration.reference.ownerId)
+    if (!owner) return false
+    const allowed = new Set(owner.enforcementBindings.map(canonical))
+    return declaration.enforcementBindings.every(binding => allowed.has(canonical(binding)))
+  })
 }
 
 export class GovernanceAdmission {

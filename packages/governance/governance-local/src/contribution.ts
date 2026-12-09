@@ -1,13 +1,16 @@
 import type {
-  GovernanceContributionCommand,
   GovernanceWithdrawalCommand,
-  GovernanceContributionRef,
   GovernanceScope,
 } from '@omne-harness/governance-contract'
 import type { ParticipantPort } from '@omne-harness/sql-contract/worker'
 import { definitionKey, digest, scopeKey } from './encoding.ts'
-import { saveDefinition, validateBundle } from './definition.ts'
-import { requestSchema, type OperationBinding } from './operation-schema.ts'
+import { insertDefinition, storedDefinition, validateBundle } from './definition.ts'
+import { leasesOf, type Lease } from './leases.ts'
+import {
+  requestSchema,
+  type OperationBinding,
+  type StoredContribution,
+} from './operation-schema.ts'
 import { readScope } from './scope.ts'
 import { CONTRIBUTION_LIMIT, REVISION_LIMIT } from './revision-budget.ts'
 export function collectionDigest(port: ParticipantPort, scope: string, epoch: string) {
@@ -18,58 +21,85 @@ export function collectionDigest(port: ParticipantPort, scope: string, epoch: st
   if (rows.length > 128) throw new Error('Governance scope lease budget violated')
   return digest(rows)
 }
-export function registerContribution(
+type Checked = Readonly<{ lease: Lease; key: string; itemCount: number; stored: boolean }>
+
+/** Checks every declaration and the budgets of the scope, and writes nothing. */
+function checkContributions(
+  port: ParticipantPort,
+  scope: string,
+  epoch: string,
+  leases: readonly Lease[],
+) {
+  const counted: Omit<Checked, 'stored'>[] = []
+  for (const [member, lease] of leases.entries()) {
+    const valid = validateBundle(lease.declaration)
+    if (valid.kind !== 'valid') return { ...valid, member }
+    const key = definitionKey(lease.declaration.reference)
+    counted.push({ lease, key, itemCount: valid.itemCount })
+  }
+  const active = port.execute(
+    "SELECT registration_id FROM gc_contribution WHERE scope_key=? AND epoch=? AND state='active' LIMIT 129",
+    [scope, epoch],
+  ).rows.length
+  if (active + leases.length > CONTRIBUTION_LIMIT)
+    return { kind: 'limited' as const, resource: 'contributions' }
+  const held = new Map(
+    port
+      .execute(
+        "SELECT DISTINCT c.definition_key,d.item_count FROM gc_contribution c JOIN gc_definition d ON d.definition_key=c.definition_key WHERE c.scope_key=? AND c.epoch=? AND c.state='active' LIMIT 129",
+        [scope, epoch],
+      )
+      .rows.map(row => [String(row[0]), Number(row[1])]),
+  )
+  const added = counted.filter(each => !held.has(each.key))
+  const items = [...held.values(), ...added.map(each => each.itemCount)]
+  if (items.reduce((sum, count) => sum + count, 0) > 1024)
+    return { kind: 'limited' as const, resource: 'active-items' }
+  const checked: Checked[] = []
+  for (const [member, each] of counted.entries()) {
+    const stored = storedDefinition(port, each.lease.declaration)
+    if (stored === 'different')
+      return { kind: 'conflict' as const, reason: 'definition' as const, member }
+    checked.push({ ...each, stored: stored === 'same' })
+  }
+  return { kind: 'checked' as const, checked }
+}
+
+/** One contribution registers a lease for each of its declarations, or none: every check comes
+ * before the first write, so an aborted one leaves no lease and no copy of a declaration. */
+export function registerContributions(
   port: ParticipantPort,
   binding: OperationBinding,
   epoch: string,
-  command: GovernanceContributionCommand,
+  command: StoredContribution,
 ) {
-  const checked = validateBundle(command.declaration)
-  if (checked.kind !== 'valid') return checked
+  const leases = leasesOf(binding.ref, command)
   const key = scopeKey(command.scope)
-  const count = port.execute(
-    "SELECT registration_id FROM gc_contribution WHERE scope_key=? AND epoch=? AND state='active' LIMIT 129",
-    [key, epoch],
-  ).rows.length
-  if (count >= CONTRIBUTION_LIMIT) return { kind: 'limited' as const, resource: 'contributions' }
-  const active = port.execute(
-    "SELECT DISTINCT c.definition_key,d.item_count FROM gc_contribution c JOIN gc_definition d ON d.definition_key=c.definition_key WHERE c.scope_key=? AND c.epoch=? AND c.state='active' LIMIT 129",
-    [key, epoch],
-  ).rows
-  const alreadyActive = active.some(row => row[0] === definitionKey(command.declaration.reference))
-  const items =
-    active.reduce((sum, row) => sum + Number(row[1]), 0) + (alreadyActive ? 0 : checked.itemCount)
-  if (items > 1024) return { kind: 'limited' as const, resource: 'active-items' }
-  const saved = saveDefinition(port, command.declaration, checked.itemCount)
-  if (saved.kind !== 'stored') return saved
-  const registrationId = 'lease/' + digest(binding.ref)
-  port.execute("INSERT INTO gc_contribution VALUES (?,?,?,?,?,?,?,'active',?)", [
-    key,
-    registrationId,
-    command.contributorId,
-    command.generation,
-    epoch,
-    binding.ref.principalRef,
-    saved.key,
-    command.operationId,
-  ])
+  const outcome = checkContributions(port, key, epoch, leases)
+  if (outcome.kind !== 'checked') return outcome
+  for (const { lease, key: definition, itemCount, stored } of outcome.checked) {
+    if (!stored) insertDefinition(port, lease.declaration, itemCount)
+    port.execute("INSERT INTO gc_contribution VALUES (?,?,?,?,?,?,?,'active',?)", [
+      key,
+      lease.contribution.registrationId,
+      command.contributorId,
+      command.generation,
+      epoch,
+      binding.ref.principalRef,
+      definition,
+      command.operationId,
+    ])
+  }
   port.execute(
     'UPDATE gc_scope SET declaration_revision=declaration_revision+1,collection_digest=? WHERE scope_key=?',
     [collectionDigest(port, key, epoch), key],
   )
   const current = readScope(port, command.scope)
   if (!current) throw new Error('Missing governance scope after contribution')
-  const contribution: GovernanceContributionRef = {
-    scope: command.scope,
-    contributorId: command.contributorId,
-    generation: command.generation,
-    registrationId,
-  }
   return {
     kind: 'registered' as const,
-    contribution,
     declarationRevision: current.declarationRevision,
-    state: 'active' as const,
+    contributions: leases.map(({ contribution }) => ({ contribution, state: 'active' as const })),
   }
 }
 function removeSupport(

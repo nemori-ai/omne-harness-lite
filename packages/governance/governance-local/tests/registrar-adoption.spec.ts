@@ -2,6 +2,7 @@ import { afterEach, expect, it } from 'vitest'
 import { openRegistrarWorld } from './registrar-world.ts'
 import { selectionDigest } from '../src/adoption-plan.ts'
 import { definitionKey, json } from '../src/encoding.ts'
+import { leaseOf } from './lease.ts'
 
 const worlds: Awaited<ReturnType<typeof openRegistrarWorld>>[] = []
 afterEach(async () => {
@@ -12,18 +13,18 @@ async function setup() {
   worlds.push(w)
   const registered = await w.services().registrar.contribute(w.context, w.command('register'))
   if (registered.kind !== 'registered') throw new Error(JSON.stringify(registered))
-  const declaration = w.command('register').declaration
+  const declaration = w.command('register').declarations[0]!
   const members = [
     {
       candidate: {
-        contribution: registered.contribution,
+        contribution: leaseOf(registered),
         declaration,
         definitionKey: definitionKey(declaration.reference),
       },
       targets: [],
     },
   ]
-  const scope = registered.contribution.scope
+  const scope = leaseOf(registered).scope
   const command = {
     scope,
     operationId: 'adopt',
@@ -37,7 +38,7 @@ async function setup() {
         members,
       ),
     },
-    complete: [{ contribution: registered.contribution, selectedTargets: [] }],
+    complete: [{ contribution: leaseOf(registered), selectedTargets: [] }],
   }
   const current: NonNullable<Parameters<typeof w.services>[0]>['current'] = input =>
     json({

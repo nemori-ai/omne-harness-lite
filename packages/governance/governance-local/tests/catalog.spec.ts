@@ -5,6 +5,7 @@ import { catalogPageSchema, type CatalogCurrent } from '../src/catalog-schema.ts
 import { json, definitionKey, digest } from '../src/encoding.ts'
 import { selectionDigest } from '../src/adoption-plan.ts'
 import type { SqlStorage } from '@omne-harness/sql-contract'
+import { leaseOf } from './lease.ts'
 const worlds: Awaited<ReturnType<typeof openRegistrarWorld>>[] = []
 afterEach(async () => {
   for (const w of worlds.splice(0)) await w.close()
@@ -14,7 +15,7 @@ async function setup() {
   worlds.push(w)
   const registered = await w.services().registrar.contribute(w.context, w.command('one'))
   if (registered.kind !== 'registered') throw new Error(JSON.stringify(registered))
-  const declaration = w.command('one').declaration
+  const declaration = w.command('one').declarations[0]!
   function reader(
     change: (current: CatalogCurrent) => CatalogCurrent = current => current,
     storage: SqlStorage = w.activation.storage,
@@ -69,7 +70,7 @@ it('separates management candidates from runtime adoption through actual SQLite'
   const members = [
     {
       candidate: {
-        contribution: registered.contribution,
+        contribution: leaseOf(registered),
         declaration,
         definitionKey: definitionKey(declaration.reference),
       },
@@ -97,7 +98,7 @@ it('separates management candidates from runtime adoption through actual SQLite'
         declarationRevision: 1,
         digest: selectionDigest({ scope: w.scope, expectedDeclarationRevision: 1 }, members),
       },
-      complete: [{ contribution: registered.contribution, selectedTargets: [] }],
+      complete: [{ contribution: leaseOf(registered), selectedTargets: [] }],
     }),
   ).toMatchObject({ kind: 'adopted' })
   expect(await read(w.context, { ...request, mode: 'runtime' })).toMatchObject({
@@ -128,7 +129,7 @@ it('pages without duplicates and rejects stale revision, current witnesses and a
           },
         },
       })
-      .registrar.contribute(w.context, { ...w.command('two'), declaration: next }),
+      .registrar.contribute(w.context, { ...w.command('two'), declarations: [next] }),
   ).toMatchObject({ kind: 'registered' })
   const read = reader(),
     first = await read(w.context, request)
@@ -152,7 +153,7 @@ it('pages without duplicates and rejects stale revision, current witnesses and a
   ).toEqual({ kind: 'conflict', reason: 'basis' })
   await w.services().registrar.withdraw(w.context, {
     operationId: 'withdraw',
-    contribution: registered.contribution,
+    contribution: leaseOf(registered),
   })
   expect(await read(w.context, { ...request, cursor: first.nextCursor })).toEqual({
     kind: 'conflict',

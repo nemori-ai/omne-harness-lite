@@ -58,28 +58,31 @@ function principal() {
   return issued.ok
 }
 
+const OTHER: CategoryGateTemplate = { ...TEMPLATE, category: 'other', ownerId: 'test.other-gates' }
 function held(
   name: string,
   over: Partial<Pick<GovernedCategoryCapability, 'enabled' | 'template'>> & {
     version?: string
+    registrar?: CategoryGateTemplate
   } = {},
 ): GovernedCategoryCapability {
+  const registrar = over.registrar ?? TEMPLATE
   const reference = {
     assetRef: `asset-${name}`,
-    category: 'probe',
+    category: registrar.category,
     name,
     version: over.version ?? '1',
     source: 'tenant',
     bodyDigest: 'a'.repeat(64),
   }
   const release = categoryGateRelease({
-    template: TEMPLATE,
+    template: registrar,
     publication: reference,
-    settings: gatedSettings(TEMPLATE, name, null),
+    settings: gatedSettings(registrar, name, null),
   })
   if (release === undefined) throw new Error('fixture: release')
   return {
-    template: over.template ?? TEMPLATE,
+    template: over.template ?? registrar,
     target: { kind: 'asset', holdingRef: `held-${name}`, scopeRef: TENANT },
     enabled: over.enabled ?? true,
     publication: { kind: 'asset', reference },
@@ -90,48 +93,75 @@ function held(
 type Contribution = GovernanceCollectionMember['contribution']
 type Lease = { contribution: Contribution; reference: unknown; state: 'active' | 'released' }
 
-function world(tools: readonly GovernanceCollectionMember[] = []) {
+function world(tools: readonly GovernanceCollectionMember[] = [], templates = [TEMPLATE]) {
   let holdings: readonly GovernedCategoryCapability[] | 'unreadable' = []
   const calls: string[] = []
-  const operations = new Map<string, Lease>()
+  const operations = new Map<string, Lease[]>()
+  const failures = new Map<string, unknown>()
+  let registered = 0
   const leases: Lease[] = tools.map(tool => ({
     contribution: tool.contribution,
     reference: tool.definition,
     state: 'active',
   }))
   let selected: readonly GovernanceCollectionMember[] = []
-  const answers = { contribute: [] as string[], withdraw: [] as string[], adopt: [] as string[] }
+  const answers = {
+    contribute: [] as (string | Readonly<Record<string, unknown>>)[],
+    withdraw: [] as string[],
+    adopt: [] as string[],
+  }
   let running = 0
   let overlapped = false
   const declared = new Set<PermissionDeclaration>()
   const sources = new Map<string, unknown>()
   const settled: string[] = []
   let settling: 'done' | 'throws' = 'done'
+  let sourcesReadable = true
 
   const service = {
     async contribute(
       _access: unknown,
-      command: { operationId: string; generation: string; declaration: { reference: unknown } },
+      command: {
+        operationId: string
+        contributorId: string
+        generation: string
+        declarations: readonly { reference: unknown }[]
+      },
     ) {
       calls.push(`contribute:${command.operationId}`)
+      // An operation that ended in a failure answers that failure whenever it is asked again.
+      const failed = failures.get(command.operationId)
+      if (failed !== undefined) return failed
       const forced = answers.contribute.shift()
-      const known = operations.get(command.operationId)
-      const lease: Lease = known ?? {
-        contribution: {
-          scope,
-          contributorId: TEMPLATE.ownerId,
-          generation: command.generation,
-          registrationId: `registration-${String(operations.size + 1)}`,
-        },
-        reference: command.declaration.reference,
-        state: 'active',
+      if (typeof forced === 'object') {
+        failures.set(command.operationId, forced)
+        return forced
       }
+      const known = operations.get(command.operationId)
+      const made =
+        known ??
+        command.declarations.map(({ reference }): Lease => ({
+          contribution: {
+            scope,
+            contributorId: command.contributorId,
+            generation: command.generation,
+            registrationId: `registration-${String((registered += 1))}`,
+          },
+          reference,
+          state: 'active',
+        }))
       if (known === undefined) {
-        operations.set(command.operationId, lease)
-        leases.push(lease)
+        operations.set(command.operationId, made)
+        leases.push(...made)
       }
       if (forced !== undefined) return { kind: forced }
-      return { kind: 'registered', state: lease.state, contribution: lease.contribution }
+      return {
+        kind: 'registered',
+        contributions: made.map(lease => ({
+          state: lease.state,
+          contribution: lease.contribution,
+        })),
+      }
     },
     async withdraw(_access: unknown, command: { operationId: string; contribution: Contribution }) {
       calls.push(`withdraw:${command.contribution.registrationId}`)
@@ -183,7 +213,7 @@ function world(tools: readonly GovernanceCollectionMember[] = []) {
   }
 
   const options: CategoryCapabilitiesOptions = {
-    templates: [TEMPLATE],
+    templates,
     scope,
     domain,
     storage: {
@@ -203,6 +233,7 @@ function world(tools: readonly GovernanceCollectionMember[] = []) {
     organizationId: 'org-1',
     organizationTargets: {
       async readTarget(target: unknown) {
+        if (!sourcesReadable) return { kind: 'rejected', reason: 'unavailable' }
         const record = sources.get(canonicalDigest(target))
         return record === undefined
           ? { kind: 'not_found' }
@@ -254,6 +285,9 @@ function world(tools: readonly GovernanceCollectionMember[] = []) {
     settlingThrows() {
       settling = 'throws'
     },
+    sourcesUnreadable() {
+      sourcesReadable = false
+    },
     take() {
       return calls.splice(0).map(call => call.replace(/:sha256:.*/, ''))
     },
@@ -278,7 +312,7 @@ describe('from no declaration', () => {
     const w = world()
     w.hold([held('alpha'), held('beta')])
     expect(await w.opened()).toEqual({ kind: 'installed' })
-    expect(w.take()).toEqual(['contribute', 'contribute', 'adopt:2'])
+    expect(w.take()).toEqual(['contribute', 'adopt:2'])
     expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
   })
 
@@ -485,6 +519,169 @@ describe('the stored values of a held capability are brought onto its current de
       'warn:the stored settings of probe:beta could not be brought onto its current definition',
     ])
     expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
+  })
+})
+
+describe('one contribution for each registrar', () => {
+  it('the holdings of two registrars are registered in two contributions, one for each', async () => {
+    const w = world([], [TEMPLATE, OTHER])
+    w.hold([held('alpha'), held('beta'), held('gamma', { registrar: OTHER })])
+    expect(await w.opened()).toEqual({ kind: 'installed' })
+    expect(w.take()).toEqual(['contribute', 'contribute', 'adopt:3'])
+    expect(w.declaredNames()).toEqual(['other.gamma', 'probe.alpha', 'probe.beta'])
+  })
+
+  it('a refusal naming one declaration refuses that holding alone, and the others are registered together', async () => {
+    const w = world()
+    w.hold([held('alpha'), held('beta'), held('gamma')])
+    w.answers.contribute.push({ kind: 'conflict', reason: 'definition', member: 1 })
+    expect(await w.opened()).toEqual({ kind: 'installed' })
+    expect(w.take()).toEqual(['contribute', 'contribute', 'adopt:2'])
+    expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.gamma'])
+    expect(w.capabilities.refused()).toEqual([
+      { category: 'probe', name: 'beta', reason: 'registration' },
+    ])
+  })
+
+  it('a refusal naming no declaration refuses every holding of the registrar: the same holdings ask that operation again, other holdings a new one', async () => {
+    const w = world()
+    w.hold([held('alpha'), held('beta')])
+    w.answers.contribute.push({ kind: 'limited', resource: 'contributions' })
+    expect(await w.opened()).toEqual({ kind: 'installed' })
+    const asked = w.calls.filter(call => call.startsWith('contribute:'))
+    expect(w.take()).toEqual(['contribute'])
+    const both = [
+      { category: 'probe', name: 'alpha', reason: 'registration' },
+      { category: 'probe', name: 'beta', reason: 'registration' },
+    ]
+    expect(w.capabilities.refused()).toEqual(both)
+    await w.changed()
+    expect(w.calls.filter(call => call.startsWith('contribute:'))).toEqual(asked)
+    w.take()
+    expect(w.capabilities.refused()).toEqual(both)
+    w.hold([held('alpha'), held('beta'), held('gamma')])
+    await w.changed()
+    expect(w.take()).toEqual(['contribute', 'adopt:3'])
+    expect(w.capabilities.refused()).toEqual([])
+  })
+
+  it('a registration not known is asked again as it was, even when the holdings changed meanwhile', async () => {
+    const w = world()
+    await w.opened()
+    w.take()
+    w.hold([held('alpha')])
+    w.answers.contribute.push('unknown')
+    await w.changed()
+    const [asked] = w.calls.filter(call => call.startsWith('contribute:'))
+    w.calls.splice(0)
+    w.hold([held('alpha'), held('beta')])
+    await w.changed()
+    const again = w.calls.filter(call => call.startsWith('contribute:'))
+    expect(again).toHaveLength(2)
+    expect(again[0]).toBe(asked)
+    expect(w.activeLeases()).toBe(2)
+    expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
+  })
+})
+
+describe('answers that register less than was asked', () => {
+  const refusedAs = (...names: string[]) =>
+    names.map(name => ({ category: 'probe', name, reason: 'registration' }))
+  const contribution = {
+    scope,
+    contributorId: TEMPLATE.ownerId,
+    generation: 'epoch-1',
+    registrationId: 'elsewhere',
+  }
+
+  it('a refusal naming the only holding asked refuses it and asks nothing more', async () => {
+    const w = world()
+    w.hold([held('alpha')])
+    w.answers.contribute.push({ kind: 'conflict', reason: 'definition', member: 0 })
+    expect(await w.opened()).toEqual({ kind: 'installed' })
+    expect(w.take()).toEqual(['contribute'])
+    expect(w.capabilities.refused()).toEqual(refusedAs('alpha'))
+  })
+
+  it.each([
+    ['with a lease missing', { kind: 'registered', declarationRevision: 1, contributions: [] }],
+    [
+      'with its lease no longer active',
+      {
+        kind: 'registered',
+        declarationRevision: 1,
+        contributions: [{ state: 'released', contribution }],
+      },
+    ],
+  ])('a registration answered %s leases nothing and refuses the holding', async (_, answer) => {
+    const w = world()
+    w.hold([held('alpha')])
+    w.answers.contribute.push(answer)
+    expect(await w.opened()).toEqual({ kind: 'installed' })
+    expect(w.take()).toEqual(['contribute'])
+    expect(w.capabilities.refused()).toEqual(refusedAs('alpha'))
+    expect(w.declaredNames()).toEqual([])
+  })
+
+  it('a holding whose settings source cannot be read is refused without asking to register it', async () => {
+    const w = world()
+    w.sourcesUnreadable()
+    w.hold([held('alpha')])
+    expect(await w.opened()).toEqual({ kind: 'installed' })
+    expect(w.take()).toEqual([])
+    expect(w.capabilities.refused()).toEqual(refusedAs('alpha'))
+  })
+
+  it('a holding disabled and enabled again is registered by a new operation, with a new lease', async () => {
+    const w = world()
+    w.hold([held('alpha')])
+    await w.opened()
+    const [first] = w.calls.filter(call => call.startsWith('contribute:'))
+    w.take()
+    w.hold([])
+    await w.changed()
+    expect(w.take()).toEqual(['withdraw:registration-1', 'adopt:0'])
+    w.hold([held('alpha')])
+    await w.changed()
+    const again = w.calls.filter(call => call.startsWith('contribute:'))
+    expect(again).toHaveLength(1)
+    expect(again[0]).not.toBe(first)
+    expect(w.activeLeases()).toBe(1)
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
+    w.take()
+    w.hold([])
+    await w.changed()
+    w.hold([held('alpha')])
+    await w.changed()
+    const third = w.calls.filter(call => call.startsWith('contribute:'))
+    expect(third).toHaveLength(1)
+    expect([first, ...again]).not.toContain(third[0])
+    expect(w.activeLeases()).toBe(1)
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
+  })
+
+  it('a registration still not known is asked again alone and refused meanwhile; once known it is asked no more', async () => {
+    const w = world()
+    await w.opened()
+    w.take()
+    w.hold([held('alpha')])
+    w.answers.contribute.push('unknown')
+    await w.changed()
+    expect(w.capabilities.refused()).toEqual(refusedAs('alpha'))
+    const [asked] = w.calls.filter(call => call.startsWith('contribute:'))
+    w.calls.splice(0)
+    w.answers.contribute.push('unknown')
+    await w.changed()
+    expect(w.calls.filter(call => call.startsWith('contribute:'))).toEqual([asked])
+    expect(w.capabilities.refused()).toEqual(refusedAs('alpha'))
+    w.calls.splice(0)
+    await w.changed()
+    expect(w.calls.filter(call => call.startsWith('contribute:'))).toEqual([asked])
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
+    w.calls.splice(0)
+    await w.changed()
+    expect(w.calls.filter(call => call.startsWith('contribute:'))).toEqual([])
+    expect(w.activeLeases()).toBe(1)
   })
 })
 

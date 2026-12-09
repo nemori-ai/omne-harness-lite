@@ -61,20 +61,23 @@ export function validateBundle(bundle: GovernanceDefinitionBundle) {
     return { kind: 'conflict' as const, reason: 'definition' as const }
   return { kind: 'valid' as const, itemCount }
 }
-export function saveDefinition(
+/** Whether the copy kept under this complete identity is this declaration, another one, or none. */
+export function storedDefinition(port: ParticipantPort, bundle: GovernanceDefinitionBundle) {
+  const existing = port.execute(
+    'SELECT digest,body_json FROM gc_definition WHERE definition_key=? LIMIT 1',
+    [definitionKey(bundle.reference)],
+  ).rows[0]
+  if (!existing) return 'absent' as const
+  return existing[0] === bundle.reference.digest && equal(JSON.parse(String(existing[1])), bundle)
+    ? ('same' as const)
+    : ('different' as const)
+}
+export function insertDefinition(
   port: ParticipantPort,
   bundle: GovernanceDefinitionBundle,
   itemCount: number,
 ) {
   const key = definitionKey(bundle.reference)
-  const existing = port.execute(
-    'SELECT digest,body_json FROM gc_definition WHERE definition_key=? LIMIT 1',
-    [key],
-  ).rows[0]
-  if (existing)
-    return existing[0] === bundle.reference.digest && equal(JSON.parse(String(existing[1])), bundle)
-      ? { kind: 'stored' as const, key }
-      : { kind: 'conflict' as const, reason: 'definition' as const }
   const { ownerId, definitionId, version, digest: referenceDigest } = bundle.reference
   port.execute('INSERT INTO gc_definition VALUES (?,?,?,?,?,?,?,?)', [
     key,
@@ -104,5 +107,4 @@ export function saveDefinition(
       canonical(permission),
     ])
   }
-  return { kind: 'stored' as const, key }
 }

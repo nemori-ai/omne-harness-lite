@@ -7,10 +7,12 @@ import {
   executionSchema,
   recordSchema,
   requestRef,
+  storedRequestSchema,
   type AcceptOperation,
   type OperationBinding,
   type Execution,
   type OperationRecord,
+  type StoredRequest,
 } from './operation-schema.ts'
 import { readScope } from './scope.ts'
 import { standingCustodySchema } from './standing-schema.ts'
@@ -28,8 +30,7 @@ export function readOperation(port: ReadPort, ref: GovernanceOperationRef) {
     operationParams(ref),
   ).rows[0]
   if (!row) return { kind: 'absent' as const }
-  const record = recordSchema.parse({
-    request: JSON.parse(String(row[0])),
+  const kept = keptRecordSchema.parse({
     requestDigest: row[1],
     epoch: row[2],
     sqlIdentity: JSON.parse(String(row[3])),
@@ -37,13 +38,34 @@ export function readOperation(port: ReadPort, ref: GovernanceOperationRef) {
     execution: row[5] === null ? null : JSON.parse(String(row[5])),
     result: row[6] === null ? null : JSON.parse(String(row[6])),
   })
+  const record: OperationRecord = {
+    request: storedRequest(String(row[0]), kept.requestDigest),
+    ...kept,
+  }
   if (
     !equal(requestRef(ref.principalRef, record.request), ref) ||
-    digest(record.request) !== record.requestDigest ||
     !equal(operationIdentity(record.sqlIdentity.transactionDomain, ref), record.sqlIdentity)
   )
     throw new Error('Corrupt governance operation binding')
   return { kind: 'found' as const, record }
+}
+const keptRecordSchema = recordSchema.omit({ request: true })
+// Stored request bytes never change, so a read of the same bytes again reuses the parse they passed.
+const KEPT_REQUESTS = 8
+const keptRequests = new Map<string, Readonly<{ text: string; request: StoredRequest }>>()
+function storedRequest(text: string, requestDigest: string): StoredRequest {
+  const kept = keptRequests.get(requestDigest)
+  if (kept?.text === text) return kept.request
+  const request = frozen(storedRequestSchema.parse(JSON.parse(text)))
+  if (digest(request) !== requestDigest) throw new Error('Corrupt governance operation binding')
+  if (keptRequests.size >= KEPT_REQUESTS) keptRequests.delete(keptRequests.keys().next().value!)
+  keptRequests.set(requestDigest, { text, request })
+  return request
+}
+function frozen<T>(value: T): T {
+  if (Object.isFrozen(value)) return value
+  for (const each of Object.values(value as object)) frozen(each)
+  return Object.freeze(value)
 }
 export function boundOperation(port: ReadPort, raw: OperationBinding) {
   const binding = bindingSchema.parse(raw)

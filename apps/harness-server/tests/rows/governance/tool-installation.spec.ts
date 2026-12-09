@@ -7,7 +7,7 @@ import { installToolGovernance } from '../../../src/rows/governance/tool-install
 import { fixtureTenant } from '../../entry/support.ts'
 
 type Input = Parameters<typeof installToolGovernance>[0]
-type Command = { declaration: { reference: { definitionId: string } } }
+type Command = { operationId: string; declarations: { reference: { definitionId: string } }[] }
 
 const tenant = fixtureTenant('a')
 const encoded = tenantCodec.encode(tenant)
@@ -40,7 +40,11 @@ const entries = release.manifest.entries
 const publications = new Map(entries.map(entry => [entry.asset.name, toolAssetPublication(entry)]))
 const byAsset = new Map([...publications.values()].map(value => [value.assetRef, value]))
 
-function assets(events: string[], listed: () => Promise<unknown> = async () => heldNow()) {
+function assets(
+  events: string[],
+  listed: () => Promise<unknown> = async () => heldNow(),
+  read: (assetRef: string) => Promise<unknown> = async () => undefined,
+) {
   const version = (assetRef: string) => {
     const { pinned, publicationRef } = byAsset.get(assetRef)!
     return {
@@ -58,7 +62,7 @@ function assets(events: string[], listed: () => Promise<unknown> = async () => h
   return {
     readAsset: async ({ assetRef }: { assetRef: string }) => {
       events.push(`asset:${assetRef}`)
-      return { kind: 'asset', asset: { revision: 1 } }
+      return (await read(assetRef)) ?? { kind: 'asset', asset: { revision: 1 } }
     },
     readVersion: async ({ assetRef }: { assetRef: string }) => version(assetRef),
     listHeld: listed,
@@ -88,15 +92,11 @@ function service(contribute: (command: Command) => Promise<unknown>) {
   return {
     contribute: vi.fn(async (_access: unknown, command: Command) => {
       const result = await contribute(command)
-      if (
-        typeof result === 'object' &&
-        result !== null &&
-        'contribution' in result &&
-        'state' in result
-      )
+      const leases = (result as { contributions?: { contribution: unknown }[] }).contributions ?? []
+      for (const [at, lease] of leases.entries())
         members.push({
-          contribution: result.contribution,
-          definition: command.declaration.reference,
+          contribution: lease.contribution,
+          definition: command.declarations[at]?.reference,
         })
       return result
     }),
@@ -116,7 +116,9 @@ function service(contribute: (command: Command) => Promise<unknown>) {
         availability: 'available',
       })),
     }),
-    adopt: vi.fn(async () => ({ kind: 'adopted' })),
+    adopt: vi.fn(async (_access: unknown, _command: { complete: readonly unknown[] }) => ({
+      kind: 'adopted',
+    })),
   }
 }
 
@@ -125,6 +127,7 @@ function input(
   concurrency: number,
   events: string[] = [],
   listed?: () => Promise<unknown>,
+  read?: (assetRef: string) => Promise<unknown>,
 ): Input {
   return {
     principal: principal(),
@@ -133,71 +136,180 @@ function input(
     release,
     concurrency,
     service: contributions as unknown as Input['service'],
-    assets: assets(events, listed),
+    assets: assets(events, listed, read),
     organizationTargets: {
       readTarget: async () => ({ kind: 'found', retired: true, projection: { enabled: false } }),
     } as unknown as Input['organizationTargets'],
-    releaseSettings: { observe: async () => ({ kind: 'current' }), rebase: vi.fn() },
+    releaseSettings: {
+      observe: vi.fn(async () => ({ kind: 'current' as const })),
+      rebase: vi.fn(),
+    },
     warn: vi.fn(),
   }
 }
 
 const registered = (command: Command) => ({
   kind: 'registered',
-  state: 'active',
-  contribution: { registrationId: command.declaration.reference.definitionId },
+  declarationRevision: 1,
+  contributions: command.declarations.map(({ reference }) => ({
+    state: 'active',
+    contribution: { registrationId: reference.definitionId },
+  })),
 })
 const turn = () => new Promise(resolve => setImmediate(resolve))
+const definitionIds = entries.map(entry => entry.governance.declaration.reference.definitionId)
+const assetRefs = entries.map(entry => toolAssetPublication(entry).assetRef)
 
 it.each([3, 8])(
-  'installs the tools of a release side by side, at most %i at a time, each in its own order',
+  'prepares the tools of a release side by side, at most %i at a time, and registers all their declarations in one contribution once every one is ready',
   async limit => {
     let inFlight = 0
     let peak = 0
     const events: string[] = []
-    const contributions = service(async command => {
-      events.push(`contribute:${command.declaration.reference.definitionId}`)
+    const read = async () => {
       inFlight += 1
       peak = Math.max(peak, inFlight)
       await turn()
       inFlight -= 1
+      return undefined
+    }
+    const contributions = service(async command => {
+      events.push('contribute')
       return registered(command)
     })
     expect(entries.length).toBeGreaterThan(limit)
-    expect(await installToolGovernance(input(contributions, limit, events))).toEqual({
-      kind: 'installed',
-    })
+    expect(
+      await installToolGovernance(input(contributions, limit, events, undefined, read)),
+    ).toEqual({ kind: 'installed' })
     expect(peak).toBe(limit)
-    expect(contributions.contribute).toHaveBeenCalledTimes(entries.length)
-    for (const entry of entries) {
-      const asset = events.indexOf(`asset:${toolAssetPublication(entry).assetRef}`)
-      const contribute = events.indexOf(
-        `contribute:${entry.governance.declaration.reference.definitionId}`,
-      )
-      expect(asset).toBeGreaterThanOrEqual(0)
-      expect(asset).toBeLessThan(contribute)
-    }
+    expect(contributions.contribute).toHaveBeenCalledTimes(1)
+    const command = contributions.contribute.mock.calls[0]?.[1]
+    expect(command?.declarations.map(each => each.reference.definitionId)).toEqual(definitionIds)
+    expect(new Set(events.slice(0, -1))).toEqual(new Set(assetRefs.map(ref => `asset:${ref}`)))
+    expect(events.at(-1)).toBe('contribute')
   },
 )
 
-it('answers a failed registration only after every other tool has finished', async () => {
-  const failing = entries[0]!.governance.declaration.reference.definitionId
-  const finished = new Set<string>()
-  const contributions = service(async command => {
-    const id = command.declaration.reference.definitionId
-    if (id === failing) return { kind: 'unavailable', owner: 'test' }
+it('asks the same operation again when the same epoch installs the same release a second time', async () => {
+  const contributions = service(async command => registered(command))
+  await installToolGovernance(input(contributions, 4))
+  await installToolGovernance(input(contributions, 4))
+  const [first, second] = contributions.contribute.mock.calls.map(([, command]) => command)
+  expect(second?.operationId).toBe(first?.operationId)
+  await installToolGovernance({ ...input(contributions, 4), epoch: 'epoch-2' })
+  expect(contributions.contribute.mock.calls[2]?.[1].operationId).not.toBe(first?.operationId)
+})
+
+it('registers nothing when the asset of one tool cannot be published, and answers once the others are ready', async () => {
+  const [failing] = assetRefs
+  const ready = new Set<string>()
+  const read = async (assetRef: string) => {
+    if (assetRef === failing) return { kind: 'rejected' }
     await turn()
     await turn()
-    finished.add(id)
-    return registered(command)
+    ready.add(assetRef)
+    return undefined
+  }
+  const contributions = service(async command => registered(command))
+  expect(await installToolGovernance(input(contributions, 4, [], undefined, read))).toEqual({
+    kind: 'unavailable',
+    phase: 'assets',
   })
+  expect(ready.size).toBe(entries.length - 1)
+  expect(contributions.contribute).not.toHaveBeenCalled()
+  expect(contributions.adopt).not.toHaveBeenCalled()
+})
+
+it('registers nothing when the settings source of the organization cannot be read', async () => {
+  const contributions = service(async command => registered(command))
+  const organizationTargets = {
+    readTarget: async () => ({ kind: 'rejected', reason: 'unavailable' }),
+  } as unknown as Input['organizationTargets']
+  expect(await installToolGovernance({ ...input(contributions, 4), organizationTargets })).toEqual({
+    kind: 'unavailable',
+    phase: 'source',
+  })
+  expect(contributions.contribute).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['not known', () => ({ kind: 'unknown', operation: {} })],
+  ['refused for one declaration', () => ({ kind: 'conflict', reason: 'definition', member: 3 })],
+  [
+    'registered with one lease not active',
+    (command: Command) => {
+      const answer = registered(command)
+      answer.contributions[5]!.state = 'released'
+      return answer
+    },
+  ],
+  [
+    'registered with a lease missing',
+    (command: Command) => {
+      const answer = registered(command)
+      return { ...answer, contributions: answer.contributions.slice(1) }
+    },
+  ],
+])('a contribution %s installs no tool and adopts nothing', async (_, answer) => {
+  const contributions = service(async command => answer(command))
   expect(await installToolGovernance(input(contributions, 4))).toEqual({
     kind: 'unavailable',
     phase: 'contribute',
   })
-  expect(contributions.contribute).toHaveBeenCalledTimes(entries.length)
-  expect(finished.size).toBe(entries.length - 1)
+  expect(contributions.contribute).toHaveBeenCalledTimes(1)
   expect(contributions.adopt).not.toHaveBeenCalled()
+})
+
+it('names the tool whose declaration the refusal points at', async () => {
+  const contributions = service(async () => ({ kind: 'conflict', reason: 'definition', member: 3 }))
+  const given = input(contributions, 4)
+  await installToolGovernance(given)
+  expect(given.warn).toHaveBeenCalledWith(
+    `the governance declaration of the tool ${entries[3]!.asset.name} was refused: conflict`,
+  )
+})
+
+it('writes no line when the refusal names no declaration', async () => {
+  const given = input(
+    service(async () => ({ kind: 'limited', resource: 'contributions' })),
+    4,
+  )
+  expect(await installToolGovernance(given)).toEqual({ kind: 'unavailable', phase: 'contribute' })
+  expect(given.warn).not.toHaveBeenCalled()
+})
+
+it('reconciles the settings of every tool that has a settings definition, once each, after the registration', async () => {
+  const events: string[] = []
+  const contributions = service(async command => {
+    events.push('contribute')
+    return registered(command)
+  })
+  const given = input(contributions, 4)
+  const observe = vi.fn(async () => {
+    events.push('observe')
+    return { kind: 'current' as const }
+  })
+  const configured = entries.filter(entry => entry.governance.declaration.settings.length === 1)
+  expect(configured.length).toBeGreaterThan(0)
+  expect(configured.length).toBeLessThan(entries.length)
+  expect(
+    await installToolGovernance({
+      ...given,
+      releaseSettings: { ...given.releaseSettings, observe },
+    }),
+  ).toEqual({ kind: 'installed' })
+  expect(observe).toHaveBeenCalledTimes(configured.length)
+  expect(events.indexOf('contribute')).toBeLessThan(events.indexOf('observe'))
+})
+
+it('a release with no tools registers nothing and adopts an empty collection of its tools', async () => {
+  const contributions = service(async command => registered(command))
+  const empty = { ...release, manifest: { ...release.manifest, entries: [] } }
+  const nothingHeld = async () => ({ kind: 'page', items: [], next: null })
+  expect(
+    await installToolGovernance({ ...input(contributions, 4, [], nothingHeld), release: empty }),
+  ).toEqual({ kind: 'installed' })
+  expect(contributions.contribute).not.toHaveBeenCalled()
 })
 
 it('a tenant whose tools the release dropped cannot be read is not opened: nothing is installed', async () => {
@@ -210,38 +322,57 @@ it('a tenant whose tools the release dropped cannot be read is not opened: nothi
   expect(contributions.contribute).not.toHaveBeenCalled()
 })
 
-it('takes up no other tool once it is told to stop, and answers stopped after those in hand finished', async () => {
+it('takes up no other tool once it is told to stop, lets those in hand finish, and registers nothing', async () => {
   let halted = false
-  const finished = new Set<string>()
-  const contributions = service(async command => {
+  const events: string[] = []
+  const read = async () => {
+    await turn()
     halted = true
     await turn()
-    finished.add(command.declaration.reference.definitionId)
-    return registered(command)
-  })
+    return undefined
+  }
+  const contributions = service(async command => registered(command))
   const limit = 3
   expect(entries.length).toBeGreaterThan(limit)
   expect(
-    await installToolGovernance({ ...input(contributions, limit), halted: () => halted }),
+    await installToolGovernance({
+      ...input(contributions, limit, events, undefined, read),
+      halted: () => halted,
+    }),
   ).toEqual({ kind: 'unavailable', phase: 'stopped' })
-  expect(contributions.contribute).toHaveBeenCalledTimes(limit)
-  expect(finished.size).toBe(limit)
+  expect(events).toHaveLength(limit)
+  expect(contributions.contribute).not.toHaveBeenCalled()
   expect(contributions.adopt).not.toHaveBeenCalled()
 })
 
-it('told to stop with every tool in hand, it lets them finish and adopts nothing', async () => {
+it('told to stop as the last tool becomes ready, it registers nothing', async () => {
+  let halted = false
+  let read = 0
+  const contributions = service(async command => registered(command))
+  expect(
+    await installToolGovernance({
+      ...input(contributions, entries.length, [], undefined, async () => {
+        read += 1
+        halted = read === entries.length
+        return undefined
+      }),
+      halted: () => halted,
+    }),
+  ).toEqual({ kind: 'unavailable', phase: 'stopped' })
+  expect(read).toBe(entries.length)
+  expect(contributions.contribute).not.toHaveBeenCalled()
+})
+
+it('told to stop while the registration is in flight, it lets it finish and takes no step after it', async () => {
   let halted = false
   const contributions = service(async command => {
     halted = true
     await turn()
     return registered(command)
   })
-  expect(
-    await installToolGovernance({
-      ...input(contributions, entries.length),
-      halted: () => halted,
-    }),
-  ).toEqual({ kind: 'unavailable', phase: 'stopped' })
-  expect(contributions.contribute).toHaveBeenCalledTimes(entries.length)
+  const given = { ...input(contributions, 4), halted: () => halted }
+  expect(await installToolGovernance(given)).toEqual({ kind: 'unavailable', phase: 'stopped' })
+  expect(contributions.contribute).toHaveBeenCalledTimes(1)
+  expect(given.releaseSettings.rebase).not.toHaveBeenCalled()
   expect(contributions.adopt).not.toHaveBeenCalled()
 })
