@@ -160,22 +160,29 @@ export class IntakeRunner implements LiveIntake, LegWatch {
   async switch(
     input: Readonly<{ tenant: TenantId; leg: LegRef; source: string; on: boolean }>,
   ): Promise<IntakeSwitchReply> {
-    const call = this.#calls.get(input.leg.leg)
-    const { ref } = call ?? {}
-    const same = ref?.tenant === input.tenant && ref.session === input.leg.session
-    if (call === undefined || !same || call.phase === 'ended') return NOT_FOUND
+    const call = this.#callOf(input.tenant, input.leg)
+    if (call === undefined) return NOT_FOUND
     const listing = this.#read(input.tenant)
     if (listing.kind !== 'read') return UNAVAILABLE
     const source = listing.items.get(input.source)
     if (source === undefined) return NOT_FOUND
     call.switched.set(input.source, input.on)
-    if (call.phase === 'open') {
-      const item = call.items.get(input.source)
-      const running = item !== undefined && item.state !== 'stopped'
-      if (input.on && !running) void this.#start(call, input.source, source)
-      if (!input.on && item !== undefined) this.#halt(item)
-    }
+    if (call.phase === 'open') this.#turn(call, input.source, source, input.on)
     return { kind: 'source', view: this.#view(call, input.source, source) }
+  }
+
+  #callOf(tenant: TenantId, leg: LegRef): Call | undefined {
+    const call = this.#calls.get(leg.leg)
+    const ref = call?.ref
+    const same = ref?.tenant === tenant && ref.session === leg.session
+    return same && call?.phase !== 'ended' ? call : undefined
+  }
+
+  #turn(call: Call, key: string, source: IntakeSource, on: boolean): void {
+    const item = call.items.get(key)
+    const running = item !== undefined && item.state !== 'stopped'
+    if (on && !running) void this.#start(call, key, source)
+    if (!on && item !== undefined) this.#halt(item)
   }
 
   /** Stops every source of every call: the process lets its legs go. */
