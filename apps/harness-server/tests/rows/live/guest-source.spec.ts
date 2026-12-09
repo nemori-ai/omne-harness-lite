@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { INTAKE_GUEST_EXAMPLE, intakeGuestForm } from '../../../src/rows/live/guest-source.ts'
 
 const KEY = 'notes.ticker'
-const PRINCIPAL = { live: 'principal' }
+/** The principal of the member who pressed call, in the tenant of the call. */
+const ERIN = { acting: 'acc_erin', tenant: 'tenant-1' }
 
 /** A clock of the test: `every` keeps its run, `tick()` runs each one once. */
 function timers() {
@@ -43,6 +44,7 @@ function hostOf() {
     tenant: 'tenant-1' as IntakeHost['tenant'],
     session: 'ses_1' as IntakeHost['session'],
     member: 'acc_erin',
+    principal: ERIN,
     emit: entry => void emitted.push(entry),
     fail: reason => void failed.push(reason),
   }
@@ -51,7 +53,7 @@ function hostOf() {
 
 const refusal = (made: unknown): string => {
   try {
-    intakeGuestForm({ principal: PRINCIPAL, intervalMs: 2000 })(made, context().context)
+    intakeGuestForm({ intervalMs: 2000 })(made, context().context)
     return 'taken'
   } catch (error) {
     return String(error)
@@ -59,7 +61,7 @@ const refusal = (made: unknown): string => {
 }
 
 describe('how the code of a tenant plugin becomes an input source of a call', () => {
-  it('pulls at once and on each interval while it runs, as Live with the ports of that principal; the cursor goes round; it stops when told', async () => {
+  it('pulls at once and on each interval while it runs, as the member who pressed call, with the ports of their principal in the tenant; the cursor goes round; it stops when told', async () => {
     const seen: unknown[] = []
     const pull = async (input: Record<string, unknown>) => {
       seen.push(input)
@@ -68,7 +70,7 @@ describe('how the code of a tenant plugin becomes an input source of a call', ()
     }
     const clock = timers()
     const { context: given, opened, outbound, closed } = context()
-    const made = intakeGuestForm({ principal: PRINCIPAL, intervalMs: 2000, timers: clock.timers })(
+    const made = intakeGuestForm({ intervalMs: 2000, timers: clock.timers })(
       { name: KEY, label: 'Ticker', enabled: false, pull, pullEveryMs: 5000 },
       given,
     ) as IntakeSource
@@ -99,7 +101,7 @@ describe('how the code of a tenant plugin becomes an input source of a call', ()
       [],
       [
         {
-          principal: PRINCIPAL,
+          principal: ERIN,
           tenant: 'tenant-1',
           session: 'ses_1',
           member: 'acc_erin',
@@ -107,7 +109,7 @@ describe('how the code of a tenant plugin becomes an input source of a call', ()
           ports: { outbound },
         },
         {
-          principal: PRINCIPAL,
+          principal: ERIN,
           tenant: 'tenant-1',
           session: 'ses_1',
           member: 'acc_erin',
@@ -115,7 +117,7 @@ describe('how the code of a tenant plugin becomes an input source of a call', ()
           ports: { outbound },
         },
       ],
-      [PRINCIPAL, PRINCIPAL],
+      [ERIN, ERIN],
       2,
     ])
   })
@@ -129,7 +131,7 @@ describe('how the code of a tenant plugin becomes an input source of a call', ()
         answer = resolve
       })
     const clock = timers()
-    const made = intakeGuestForm({ principal: PRINCIPAL, intervalMs: 2000, timers: clock.timers })(
+    const made = intakeGuestForm({ intervalMs: 2000, timers: clock.timers })(
       { name: KEY, label: 'Ticker', enabled: true, pull, pullEveryMs: 100 },
       context().context,
     ) as IntakeSource
@@ -147,7 +149,6 @@ describe('how the code of a tenant plugin becomes an input source of a call', ()
   it('a pull that throws or answers no object stops the source for the call, saying why', async () => {
     const run = async (pull: () => Promise<unknown>) => {
       const made = intakeGuestForm({
-        principal: PRINCIPAL,
         intervalMs: 2000,
         timers: timers().timers,
       })({ name: KEY, label: 'Ticker', enabled: true, pull }, context().context) as IntakeSource
@@ -171,7 +172,7 @@ describe('how the code of a tenant plugin becomes an input source of a call', ()
       `data:text/javascript,${encodeURIComponent(code.join('\n'))}`
     )) as Record<string, () => unknown>
     const clock = timers()
-    const made = intakeGuestForm({ principal: PRINCIPAL, intervalMs: 2000, timers: clock.timers })(
+    const made = intakeGuestForm({ intervalMs: 2000, timers: clock.timers })(
       loaded[member['export'] ?? '']?.(),
       { ...context().context, key: member['key'] ?? '' },
     ) as IntakeSource

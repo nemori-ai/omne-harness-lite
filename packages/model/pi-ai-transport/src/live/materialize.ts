@@ -31,6 +31,15 @@ const gone = (): LiveSession => ({
   input: { send: () => 'closed', media: () => 'dropped', close: () => {} },
 })
 
+/** The headers a live session connects with: the bearer of the route's credential; undefined while it cannot be read. */
+function headersOf(config: CheckedConfig, route: CheckedRoute) {
+  const secrets = config.credential.read()
+  if (secrets === undefined) return undefined
+  if (route.auth === null) return {}
+  const secret = secrets.get(route.auth.item)
+  return secret === undefined ? undefined : { authorization: `Bearer ${secret}` }
+}
+
 // One connection seat per live session, consumed by its one open in the send boundary's synchronous window where
 // the credential is readable; the seat is freed when its session is gone, or at close if it never opened.
 export async function materializeLive(
@@ -61,23 +70,20 @@ export async function materializeLive(
       receipt,
       open(openSignal) {
         const seat = reservation.consume()
-        const secrets = 'ok' in seat ? config.credential.read() : undefined
-        const secret = route.auth === null ? null : secrets?.get(route.auth.item)
-        if (!('ok' in seat) || secrets === undefined || secret === undefined) {
+        const headers = 'ok' in seat ? headersOf(config, route) : undefined
+        if (!('ok' in seat) || headers === undefined) {
           if ('ok' in seat) seat.ok.release()
           device?.notOpened('unreachable')
           return gone()
         }
-        const headers = secret === null ? {} : { authorization: `Bearer ${secret}` }
         const socket = config.liveSocket ?? nodeSocket
         const asks = send.asks ?? []
         const common = { url: route.url, headers, accounting: route.accounting, asks, socket }
         const ended = () => seat.ok.release()
-        if (device !== undefined) {
-          const create = config.liveCreate ?? fetchCreate
-          return openDirectSession({ ...common, body, device, create, signal: openSignal, ended })
-        }
-        return openLiveSession({ ...common, start: body, signal: openSignal, ended })
+        if (device === undefined)
+          return openLiveSession({ ...common, start: body, signal: openSignal, ended })
+        const create = config.liveCreate ?? fetchCreate
+        return openDirectSession({ ...common, body, device, create, signal: openSignal, ended })
       },
       async close() {
         reservation.release()

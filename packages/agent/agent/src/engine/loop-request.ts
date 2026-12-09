@@ -51,6 +51,14 @@ const isCall = (call: LoopData | undefined): call is string =>
 export const readRequest = (read: LoopRead): LoopData =>
   read.from === 'media' ? { ref: { ...read.ref }, as: read.as } : { blocks: [...read.blocks] }
 
+export type AskingRequest = Extract<
+  LoopRequest,
+  { kind: 'model' | 'act' | 'tool' | 'named' | 'compact' }
+>
+const ACTION_KINDS = new Set<LoopRequest['kind']>(['model', 'act', 'tool', 'named', 'compact'])
+export const isAsking = (request: LoopRequest): request is AskingRequest =>
+  ACTION_KINDS.has(request.kind)
+
 export type AskedCall = Readonly<{ call: number; request: LoopRequest }>
 
 export type Wake =
