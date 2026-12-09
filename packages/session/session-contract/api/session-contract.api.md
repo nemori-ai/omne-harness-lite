@@ -486,6 +486,7 @@
 - `runCancelledBy` · `decision-support.d.ts`
 - `runIdOf` · `decide.d.ts`
 - `runLoopSelection` · `loop-selection.d.ts`
+- `runStartBar` · `judgments.d.ts`
 - `runStartInputs` · `intake.d.ts`
 - `screenInput` · `before-intake.d.ts`
 - `selectedResource` · `workspace-selection.d.ts`
@@ -2894,7 +2895,7 @@ export type { ControlOperationResolution, SavedModelSelection, SessionCallLookup
 export type { SessionEntriesBoundary, SessionEntriesChannel, SessionEntriesInterpretation, SessionEntriesItem, SessionEntriesObservation, SessionEntriesProgress, SessionEntriesReceipt, SessionEntriesStart, SessionLogCommitObservation, SessionLogReceipt, } from './interpretation-values.ts';
 export type { AdoptionEvidenceCommand, AgentDrivePort, CustodyEvidenceCommand, ProductionEvidenceCommand, RunAdoption, RunAdoptionInput, SessionAdoptionPlanAnswer, SessionAdoptionPlanInput, SessionAdoptionRecorded, SessionAdoptionSource, SessionCustodySource, SessionProductionSource, DriveFailure, DriveReceipt, DriveReply, DriveTarget, ExecutionStatus, GuardCommand, MutationName, ScopeReleasePort, ScopeReleaseReadback, SessionCallControl, SessionCallStates, SessionBlockDeclaration, SessionClock, SessionCommand, SessionContextInput, SessionEvidenceBridge, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionTransactionPort, SessionWorkPrincipals, } from './ports.ts';
 export { sessionModesBlock } from './block.ts';
-export { cancelEstablished, expectedHolds, expectedRevision, judgeAdvance, judgeCompletion, judgeIdle, judgeRunStart, judgeWaiting, openWork, resolveCascade, resolveControlScope, resolveOperation, routeInput, type AdvanceClaim, type AdvanceJudgment, type CommittedBatch, type CompletionJudgment, type ControlScope, type DecideReads, type IngressFacts, type Decision, type EncodedEntry, type IdleJudgment, type OpenWork, type OperationJudgment, type OperationRecord, type ReduceResult, type RouteJudgment, type RunStartJudgment, } from './judgments.ts';
+export { cancelEstablished, expectedHolds, expectedRevision, judgeAdvance, judgeCompletion, judgeIdle, judgeRunStart, judgeWaiting, openWork, runStartBar, resolveCascade, resolveControlScope, resolveOperation, routeInput, type AdvanceClaim, type AdvanceJudgment, type CommittedBatch, type CompletionJudgment, type ControlScope, type DecideReads, type IngressFacts, type Decision, type EncodedEntry, type IdleJudgment, type OpenWork, type OperationJudgment, type OperationRecord, type ReduceResult, type RouteJudgment, type RunStartJudgment, } from './judgments.ts';
 export { decide, commandDigest, runIdOf } from './decide.ts';
 export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldOperation, type IngressLookup, } from './decide-withdrawal.ts';
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
@@ -3627,6 +3628,8 @@ export declare function expectedRevision(snapshot: Pick<WorkSnapshot, 'run' | 'r
 export declare function expectedHolds(snapshot: Pick<WorkSnapshot, 'run' | 'revision'>, kind: MutationName, expected: SessionRevision): boolean;
 export declare function judgeAdvance(snapshot: Pick<WorkSnapshot, 'lifecycle' | 'run' | 'revision'>, claim: AdvanceClaim): AdvanceJudgment;
 export declare function routeInput(snapshot: WorkSnapshot, input: RoutedInput): RouteJudgment;
+type RunStartBar = 'archived' | 'frozen' | 'not-ready' | 'run-active' | 'awaiting-person';
+export declare function runStartBar(snapshot: Pick<WorkSnapshot, 'lifecycle' | 'frozen' | 'run' | 'awaitingPerson'>): RunStartBar | null;
 export declare function judgeRunStart(snapshot: WorkSnapshot, _entry: EntryClass): RunStartJudgment;
 export declare function judgeWaiting(snapshot: WorkSnapshot): SessionWaiting | null;
 export declare function judgeRetryRun(snapshot: WorkSnapshot, run: RunId): 'archived' | 'frozen' | 'not-found' | 'nothing-pending' | null;
@@ -4632,8 +4635,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:c7dfc81ab88f93926335fb90fc8c47c921e042cbeddef1e26de312894534f1d0";
-export declare const SESSION_RELEASE_DIGEST = "sha256:c7dfc81ab88f93926335fb90fc8c47c921e042cbeddef1e26de312894534f1d0";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:0bc1f124cae40b0c7827953ad27f32978d54593861b36a80651f0afab2ea20c0";
+export declare const SESSION_RELEASE_DIGEST = "sha256:0bc1f124cae40b0c7827953ad27f32978d54593861b36a80651f0afab2ea20c0";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

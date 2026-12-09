@@ -50,6 +50,7 @@ describe('only the work cache reads the Session current state from the store', (
       `${PACKAGE}/worker/entries.ts`,
       `${PACKAGE}/worker/log.ts`,
       `${PACKAGE}/worker/participant.ts`,
+      `${PACKAGE}/worker/pending-inputs-migration.ts`,
       `${PACKAGE}/worker/read-current-scope.ts`,
       `${PACKAGE}/worker/read-model-selection.ts`,
       `${PACKAGE}/worker/run-live-guard.ts`,
