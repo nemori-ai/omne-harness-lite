@@ -11,12 +11,12 @@ import { createWorld, evidence, owner, tenantOf, type World } from './fixtures/c
 import { FILES, SHELL, available, binding } from './fixtures/tools.ts'
 
 function lookupOf(
-  table: Readonly<Record<string, SourceRead<ToolAvailabilityRead | null>>>,
+  table: Readonly<Record<string, SourceRead<ToolAvailabilityRead>>>,
 ): ToolLookup<string> & { calls: (readonly Adoption[])[] } {
   const calls: (readonly Adoption[])[] = []
   const lookup: ToolLookup<string> = async ({ bindings }) => {
     calls.push(bindings)
-    const values: (ToolAvailabilityRead | null)[] = []
+    const values: ToolAvailabilityRead[] = []
     for (const asked of bindings) {
       const read = table[asked.name] ?? {
         kind: 'unavailable' as const,
@@ -62,19 +62,19 @@ describe('toolsSourceOf: the sixth group from the bindings of the conditions', (
   })
 
   it('makes one lookup for the whole table, whatever the number of bindings', async () => {
-    const lookup = lookupOf({ ...KNOWN, Ask: { kind: 'value', value: null } })
-    const bindings = [binding('Files'), binding('Ask'), binding('Shell')]
+    const lookup = lookupOf(KNOWN)
+    const bindings = [binding('Shell'), binding('Files')]
     const read = await toolsSourceOf(lookup)({ access, conditions: conditionsWith(bindings) })
-    expect(read.kind === 'value' && read.value.map(tool => tool.binding)).toEqual([
-      bindings[0],
-      bindings[2],
-    ])
+    expect(read.kind === 'value' && read.value.map(tool => tool.binding)).toEqual(bindings)
     expect(lookup.calls).toEqual([bindings])
   })
 
   it('closes when the lookup answers another number of positions than there are bindings', async () => {
     const bindings = [binding('Files'), binding('Shell')]
-    for (const value of [[available(FILES)], [available(FILES), available(SHELL), null]]) {
+    for (const value of [
+      [available(FILES)],
+      [available(FILES), available(SHELL), available(FILES)],
+    ]) {
       const lookup: ToolLookup<string> = async () => ({ kind: 'value', value })
       expect(await toolsSourceOf(lookup)({ access, conditions: conditionsWith(bindings) })).toEqual(
         { kind: 'unavailable', diagnostic: 'tool-lookup-mismatch' },
@@ -89,15 +89,6 @@ describe('toolsSourceOf: the sixth group from the bindings of the conditions', (
       value: [],
     })
     expect(lookup.calls).toEqual([])
-  })
-
-  it('leaves out a bound tool that the lookup answers is not offered, and keeps the rest', async () => {
-    const lookup = lookupOf({ ...KNOWN, Shell: { kind: 'value', value: null } })
-    const bindings = [binding('Files'), binding('Shell')]
-    expect(await toolsSourceOf(lookup)({ access, conditions: conditionsWith(bindings) })).toEqual({
-      kind: 'value',
-      value: [{ resident: true, availability: available(FILES), binding: bindings[0] }],
-    })
   })
 
   it('closes the whole group for a binding that the lookup does not know', async () => {

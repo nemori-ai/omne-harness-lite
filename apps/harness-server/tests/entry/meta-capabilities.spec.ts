@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
 import {
-  declaresConditions,
   heldConditions,
   judgeCallConditions,
   type SessionCommandReads,
@@ -62,15 +61,6 @@ describe('the facts a session publishes, under the names a command may declare',
     [DEEPEST, ['dispatched']],
   ])('holds for %o exactly %j', (facts, names) => {
     expect([...heldConditions(facts)].sort()).toEqual([...names].sort())
-  })
-
-  it('tells a tool that declares a condition from one that declares none', () => {
-    expect(declaresConditions(tool)).toBe(true)
-    const plain = { kind: 'commands', name: 'Plain', commands: [{ name: 'look' }] }
-    expect(declaresConditions(plain as unknown as ToolDefinition)).toBe(false)
-    const fn = { kind: 'function', name: 'Fn' } as unknown as ToolDefinition
-    expect(declaresConditions(fn)).toBe(false)
-    expect(declaresConditions({ ...fn, conditions: ['dispatched'] } as ToolDefinition)).toBe(true)
   })
 })
 

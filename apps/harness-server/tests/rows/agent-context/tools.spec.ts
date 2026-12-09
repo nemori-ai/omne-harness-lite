@@ -17,12 +17,7 @@ import {
   sessionModesDescriptor,
 } from '@omne-harness/session-adapters/cordis'
 import { adoptedContextDefinitions } from '../../../src/assembly/context-definitions.ts'
-import {
-  commandCallSchema,
-  commandMenu,
-  offeredDefinition,
-  type ToolDefinition,
-} from '@omne-harness/tool-contract'
+import { commandCallSchema, commandMenu, type ToolDefinition } from '@omne-harness/tool-contract'
 import { deriveDefinition, judgeToolDefinition } from '@omne-harness/tool-contract/provider'
 import {
   ToolCatalogService,
@@ -265,6 +260,11 @@ describe('agent-context row: the sixth group over the release Catalog', () => {
     ])
   })
 
+  const conditionsOf = (definition: ToolDefinition): readonly string[] =>
+    definition.kind === 'commands'
+      ? definition.commands.flatMap(command => command.conditions ?? [])
+      : (definition.conditions ?? [])
+
   /** A table of two tools that declare conditions, read in a session whose log holds `records`. */
   async function conditionedTable(records: readonly unknown[]) {
     const fixture = await releaseFixture()
@@ -384,23 +384,21 @@ describe('agent-context row: the sixth group over the release Catalog', () => {
     }
   }
 
-  it('reads the facts of the session once for a table with two tools that declare conditions', async () => {
+  it('gives each tool whole, the commands whose conditions do not hold too, and reads no fact of the session', async () => {
     const table = await conditionedTable([modesRegistered('forward-test-scope')])
     const { read } = table
     if (read.kind !== 'value') throw new Error(`expected tools, got ${JSON.stringify(read)}`)
-    expect(read.value.map(tool => tool.availability.definition)).toEqual(
-      table.definitions.flatMap(definition => {
-        const offered = offeredDefinition(definition, new Set(['person-present']))
-        return offered === null ? [] : [offered]
-      }),
-    )
-    expect(table.reads()).toBe(1)
+    expect(read.value.map(tool => tool.availability.definition)).toEqual(table.definitions)
+    expect(table.definitions.flatMap(conditionsOf).length).toBeGreaterThan(0)
+    expect(table.reads()).toBe(0)
   })
 
-  it('answers a refusal, not a wait, when the open scope never registered the facts of the session', async () => {
+  it('gives the same tools when the open scope never registered the facts of the session', async () => {
     const table = await conditionedTable([])
-    expect(table.read).toEqual({ kind: 'denied' })
-    expect(table.reads()).toBe(1)
+    const { read } = table
+    if (read.kind !== 'value') throw new Error(`expected tools, got ${JSON.stringify(read)}`)
+    expect(read.value.map(tool => tool.availability.definition)).toEqual(table.definitions)
+    expect(table.reads()).toBe(0)
   })
 
   it('closes the group for a principal that is not a session work principal of the tenant', async () => {

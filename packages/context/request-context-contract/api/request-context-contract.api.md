@@ -575,6 +575,52 @@ export declare function decimalParts(text: string): Readonly<{
 export declare function measuredAmount(check: import('@omne-harness/model-contract').BudgetCheck): bigint;
 ```
 
+## 声明文件 `layers-basis.d.ts`
+
+```ts
+import type { SystemPromptResult } from './prompt.js';
+import type { Adoption, EpochId } from './refs.js';
+import type { ToolDeclarationSet } from './values.js';
+export type FixedLayers = Readonly<{
+    definition: string;
+    bindings: readonly Adoption[];
+    prompt: Extract<SystemPromptResult, {
+        kind: 'rendered';
+    }>;
+    declarations: ToolDeclarationSet;
+}>;
+export type LayersRead = Readonly<{
+    kind: 'read';
+    layers: FixedLayers;
+}> | Readonly<{
+    kind: 'unreadable';
+    diagnostic: string;
+}>;
+export type LayersWhy = 'first' | 'other-recipient' | 'compaction' | 'altered' | 'unreadable';
+export type LayersBasis = Readonly<{
+    kind: 'carried';
+    layers: FixedLayers;
+}> | Readonly<{
+    kind: 'computed';
+    why: LayersWhy;
+}>;
+export type LayersQuestion = Readonly<{
+    continued: Readonly<{
+        recipient: string;
+        epoch: EpochId;
+        inherited: boolean;
+        layers: LayersRead;
+    }> | null;
+    compacted: boolean;
+    rewritten: boolean;
+    epoch: EpochId;
+    recipient: string;
+    definition: string;
+    bindings: readonly Adoption[];
+}>;
+export declare function layersBasisOf(question: LayersQuestion): LayersBasis;
+```
+
 ## 声明文件 `measurement-session.d.ts`
 
 ```ts

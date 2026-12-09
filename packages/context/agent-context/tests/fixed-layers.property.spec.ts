@@ -8,7 +8,7 @@ import { available, binding, commandTool, type Definition } from './fixtures/too
 
 const NAMES = ['Ask', 'Files', 'Goal', 'Search', 'Shell'] as const
 const CONDITIONS = ['attended', 'examining'] as const
-/** What a call of each command needs to hold; a tool none of whose commands may be called is of no use now. */
+/** What a call of each command needs to hold. */
 const NEEDS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   Ask: { ask: ['attended'] },
   Goal: { submit: ['examining'], read: [] },
@@ -39,7 +39,7 @@ function catalogue(held: ReadonlySet<string>, cuts: boolean): ToolLookup<string>
       const commands = definition.commands.filter(command =>
         (NEEDS[name]?.[command.name] ?? []).every(condition => held.has(condition)),
       )
-      return commands.length === 0 ? null : available({ ...definition, commands })
+      return available({ ...definition, commands })
     }),
   })
 }

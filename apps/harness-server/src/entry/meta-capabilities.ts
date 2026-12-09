@@ -53,13 +53,6 @@ export function heldConditions(facts: SessionFacts): ReadonlySet<string> {
   return new Set(held.map(([name]) => name))
 }
 
-/** True when some call of this tool needs a condition, so the facts of the session must be read. */
-export function declaresConditions(definition: ToolDefinition): boolean {
-  return definition.kind === 'function'
-    ? definition.conditions !== undefined
-    : definition.commands.some(command => command.conditions !== undefined)
-}
-
 function closedAnswer(tool: string, command: string | null, unmet: readonly string[]): string {
   const reasons = unmet.map(name => CONDITIONS[name]?.lacking ?? `"${name}" does not hold here`)
   const what = command === null ? 'this tool' : `the command "${command}"`

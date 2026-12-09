@@ -237,4 +237,4 @@ export type {
   ToolsReadArguments,
 } from './tools-protocol.ts'
 export { declaredReturn } from './return-description.ts'
-export { offeredDefinition, unmetConditions } from './conditions.ts'
+export { unmetConditions } from './conditions.ts'
