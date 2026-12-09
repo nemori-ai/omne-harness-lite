@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { DomainRef, StorageControl } from '@omne-harness/sql-contract'
 import { StorageHostService, type StorageService } from '@omne-harness/sql-contract/cordis'
-import { SqliteStorageServicePlugin, unitPeersOf } from '../src/cordis.ts'
+import { SqliteStorageServicePlugin, unitPeersOf, workerSlotsOf } from '../src/cordis.ts'
 import { noticesOf } from '../src/notices.ts'
 import { domainFileOf } from '../src/domain-file.ts'
 import { connectStorage, serveStorage } from '../src/service.ts'
@@ -60,7 +60,7 @@ afterEach(async () => {
 
 const portOf = (holder: string): string => join(workspace.root, `u-${holder}.sock`)
 
-async function worker(holder: string): Promise<StorageService> {
+async function worker(holder: string, workerLimit?: number): Promise<StorageService> {
   class Host extends StorageHostService {
     readonly materials = built.catalog
     readonly closeLeases = leases
@@ -76,6 +76,7 @@ async function worker(holder: string): Promise<StorageService> {
     holder,
     local: { ...defaultConfig(workspace.storageRoot), writeSetLingerMs: 60_000 },
     unitPort: { prefix: join(workspace.root, 'u-'), suffix: '.sock' },
+    ...(workerLimit === undefined ? {} : { workerLimit }),
   })
   return ctx.get('storage') as StorageService
 }
@@ -123,6 +124,16 @@ describe('the storage plugin of a worker that holds units', () => {
       answer: { heard: 'hello' },
     })
     expect(unitPeersOf(shared.storage)).toBeUndefined()
+  })
+
+  it('hands the Worker slots of the storage it keeps to the plugins of its tree, starting at the limit it was given', async () => {
+    const most = defaultConfig(workspace.storageRoot).maxWorkers
+    expect(workerSlotsOf(await worker('w1'))?.state()).toEqual({ limit: most, used: 0, waiting: 0 })
+    const limited = workerSlotsOf(await worker('w2', 7))
+    expect(limited?.state()).toEqual({ limit: 7, used: 0, waiting: 0 })
+    limited?.limit(9)
+    expect(limited?.state().limit).toBe(9)
+    expect(workerSlotsOf(shared.storage)).toBeUndefined()
   })
 
   it('tells any worker who holds a unit now, as the storage service has it, and that nobody does when none holds it', async () => {

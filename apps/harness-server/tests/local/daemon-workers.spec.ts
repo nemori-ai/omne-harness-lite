@@ -404,6 +404,9 @@ describe('N workers under one daemon', () => {
           await port.close()
         }
       }
+      const slots = await connectStorage(join(sockets, 'worker-1.unit'))
+      expect(await slots.ask('worker.slots', null)).toEqual({ kind: 'answered', answer: null })
+      await slots.close()
       const told = (slot: string) => ({
         slot,
         queued: 0,

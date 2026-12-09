@@ -1,4 +1,5 @@
 import { rolePaths } from './local/platform-paths.ts'
+import { budgetOf } from './slot-budget.ts'
 import type { PluginRow, Role, TreeRow } from './types.ts'
 
 export function rowsOf(row: Pick<TreeRow, 'roles'>): readonly Role[] {
@@ -20,11 +21,14 @@ type Seams = Readonly<{
   holder: string
   workerSocket: string
   storageSocket: string
+  distribution: unknown
 }>
 
 function serviceStorage(row: PluginRow, seams: Seams): PluginRow {
-  const local =
-    seams.slot === undefined ? {} : { local: row.config, unitPort: unitPortOf(seams.workerSocket) }
+  const floor = budgetOf(seams.distribution, row.config)?.floor
+  const kept = { local: row.config, unitPort: unitPortOf(seams.workerSocket) }
+  const limited = floor === undefined ? kept : { ...kept, workerLimit: floor }
+  const local = seams.slot === undefined ? {} : limited
   const config = { socket: seams.storageSocket, holder: seams.holder, ...local }
   return { ...row, plugin: 'serviceStorageRow', config }
 }
@@ -51,6 +55,7 @@ export function rowsOfRole(
   rows: readonly PluginRow[],
   stateRoot: string,
   slot: number | undefined,
+  distribution?: unknown,
 ): PluginRow[] {
   if (role === 'storage') return rowsFor('storage', rows)
   const seams: Seams = {
@@ -58,6 +63,7 @@ export function rowsOfRole(
     holder: unitOwnerOf(slot ?? 0),
     workerSocket: rolePaths({ stateRoot, role: 'worker', slot: slot ?? 1 }).socket,
     storageSocket: rolePaths({ stateRoot, role: 'storage' }).socket,
+    distribution,
   }
   return rows.flatMap(row => {
     if (role === 'worker' && row.plugin === 'storageRow') return [serviceStorage(row, seams)]

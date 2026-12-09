@@ -1,8 +1,16 @@
 // The worker slots of one machine as the daemon hands them out: a floor each worker always has, and the rest granted and taken back.
 import { describe, expect, it } from 'vitest'
-import { SlotBudget, WorkerLimit, budgetOf, type BudgetRule } from '../src/slot-budget.ts'
+import {
+  OwnSlots,
+  SlotBudget,
+  WorkerLimit,
+  budgetOf,
+  unfitOf,
+  type BudgetRule,
+} from '../src/slot-budget.ts'
 
-const RULE: BudgetRule = { total: 12, floor: 3, most: 10 }
+const RULE: BudgetRule = { total: 12, floor: 3, most: 10, share: 3 }
+const SHARED: BudgetRule = { ...RULE, share: 5 }
 const pong = (seq: number, limit: number, used: number, wants = 0) => ({
   control: 'pong',
   budget: { seq, limit, used, wants },
@@ -13,7 +21,16 @@ describe('the rule of a release for the worker slots of the machine', () => {
     expect(budgetOf({}, { reservedWriterSlots: 4, maxWorkers: 32 })).toBeUndefined()
     expect(
       budgetOf({ workerSlots: { total: 40 } }, { reservedWriterSlots: 4, maxWorkers: 32 }),
-    ).toEqual({ total: 40, floor: 5, most: 32 })
+    ).toEqual({ total: 40, floor: 5, most: 32, share: 32 })
+  })
+
+  it('gives each of its workers an even share of the total, and no more than the most of one worker', () => {
+    const row = { reservedWriterSlots: 4, maxWorkers: 32 }
+    const shareOf = (total: number, workers: number) =>
+      budgetOf({ workerSlots: { total } }, row, workers)?.share
+    expect([shareOf(40, 2), shareOf(41, 2), shareOf(11, 2), shareOf(100, 2)]).toEqual([
+      20, 20, 5, 32,
+    ])
   })
 
   it.each([
@@ -25,11 +42,31 @@ describe('the rule of a release for the worker slots of the machine', () => {
     expect(budgetOf(distribution, { reservedWriterSlots: 4, maxWorkers: 32 })).toBeUndefined()
   })
 
+  it('is none when the storage row does not state its slots for writers and its most as whole numbers', () => {
+    const stated = { workerSlots: { total: 40 } }
+    expect(budgetOf(stated, { reservedWriterSlots: 4 })).toBeUndefined()
+    expect(budgetOf(stated, { reservedWriterSlots: '4', maxWorkers: 32 })).toBeUndefined()
+    expect(budgetOf(stated, null)).toBeUndefined()
+  })
+
+  it('says why a number of workers does not fit, naming the total, the workers and the floor', () => {
+    expect(unfitOf(RULE, 4)).toBeUndefined()
+    expect(unfitOf(RULE, 5)).toBe(
+      'workerSlots.total is 12, and 5 workers need at least 15: each always has 3',
+    )
+    expect(unfitOf(undefined, 99)).toBeUndefined()
+  })
+
   it('fits a number of workers only when each can have its floor', () => {
     expect(SlotBudget.fits(RULE, 4)).toBe(true)
     expect(SlotBudget.fits(RULE, 5)).toBe(false)
   })
 })
+
+/** A worker is at rest once its last three answers all said that it waits for nothing. */
+const rested = (budget: SlotBudget, slot: number, said: unknown): void => {
+  for (let answers = 0; answers < 3; answers += 1) budget.said(slot, said)
+}
 
 describe('what the daemon grants at a beat', () => {
   it('is the floor for each worker until one says it waits for slots', () => {
@@ -70,7 +107,7 @@ describe('what the daemon grants at a beat', () => {
         [2, 3],
       ]),
     )
-    const tight = new SlotBudget({ total: 30, floor: 3, most: 10 }, [1, 2])
+    const tight = new SlotBudget({ total: 30, floor: 3, most: 10, share: 3 }, [1, 2])
     tight.beat()
     tight.said(1, pong(1, 3, 3, 20))
     expect(tight.beat().grants.get(1)).toBe(10)
@@ -87,40 +124,113 @@ describe('what the daemon grants at a beat', () => {
     expect(budget.beat().grants.get(1)).toBe(6)
   })
 
-  it('when nothing is free, lowers a worker that waits for nothing to what it uses or its floor, and grants the freed slots only once that worker said its lower limit', () => {
+  it('when nothing is free, lowers a worker that waits for nothing by what the others still wait for, and grants the freed slots only once that worker said its lower limit', () => {
     const budget = new SlotBudget(RULE, [1, 2])
     budget.beat()
     budget.said(1, pong(1, 3, 3, 6))
     budget.said(2, pong(1, 3, 0))
     budget.beat()
-    budget.said(1, pong(2, 9, 4, 0))
+    rested(budget, 1, pong(2, 9, 4, 0))
     budget.said(2, pong(2, 3, 3, 2))
     const asked = budget.beat()
     expect(asked.grants).toEqual(
       new Map([
-        [1, 4],
+        [1, 7],
         [2, 3],
       ]),
     )
     budget.said(2, pong(asked.seq, 3, 3, 2))
     expect(budget.beat().grants).toEqual(
       new Map([
-        [1, 4],
+        [1, 7],
         [2, 3],
       ]),
     )
-    budget.said(1, pong(asked.seq + 1, 6, 4, 0))
+    budget.said(1, pong(asked.seq + 1, 7, 4, 0))
     budget.said(2, pong(asked.seq + 1, 3, 3, 2))
     expect(budget.beat().grants).toEqual(
       new Map([
-        [1, 4],
+        [1, 7],
         [2, 5],
       ]),
     )
   })
 
+  it('lowers no further than what the worker uses or its floor, and takes from the worker with the most at rest', () => {
+    const budget = new SlotBudget({ total: 18, floor: 3, most: 10, share: 3 }, [1, 2, 3])
+    budget.beat()
+    budget.said(1, pong(1, 3, 3, 4))
+    budget.said(2, pong(1, 3, 3, 5))
+    budget.beat()
+    rested(budget, 1, pong(2, 7, 6, 0))
+    rested(budget, 2, pong(2, 8, 4, 0))
+    budget.said(3, pong(2, 3, 3, 9))
+    expect(budget.beat().grants).toEqual(
+      new Map([
+        [1, 7],
+        [2, 4],
+        [3, 3],
+      ]),
+    )
+  })
+
+  it('tops a worker up to its share without being asked, out of what is free, also after it fell', () => {
+    const budget = new SlotBudget(SHARED, [1, 2])
+    const even = new Map([
+      [1, 5],
+      [2, 5],
+    ])
+    expect(budget.beat().grants).toEqual(even)
+    budget.said(1, pong(1, 5, 0))
+    budget.said(2, pong(1, 5, 0))
+    budget.fell(1)
+    expect(budget.beat().grants).toEqual(even)
+  })
+
+  it('lends the unused share of a worker at rest to one that waits, and gives it back the same way', () => {
+    const budget = new SlotBudget({ ...SHARED, total: 10 }, [1, 2])
+    budget.beat()
+    rested(budget, 1, pong(1, 5, 1))
+    budget.said(2, pong(1, 5, 5, 2))
+    const lent = budget.beat()
+    expect(lent.grants.get(1)).toBe(3)
+    budget.said(1, pong(lent.seq, 3, 1))
+    budget.said(2, pong(lent.seq, 5, 5, 2))
+    const taken = budget.beat()
+    expect(taken.grants).toEqual(
+      new Map([
+        [1, 3],
+        [2, 7],
+      ]),
+    )
+    budget.said(1, pong(taken.seq, 3, 3, 1))
+    rested(budget, 2, pong(taken.seq, 7, 2))
+    const back = budget.beat()
+    expect(back.grants.get(2)).toBe(6)
+  })
+
+  it('takes nothing back from a worker that waited for slots in one of its last three answers, though it has slots it does not use now', () => {
+    const budget = new SlotBudget({ ...RULE, total: 7 }, [1, 2])
+    budget.beat()
+    budget.said(1, pong(1, 3, 3, 1))
+    const given = budget.beat()
+    expect(given.grants.get(1)).toBe(4)
+    const kept = new Map([
+      [1, 4],
+      [2, 3],
+    ])
+    for (let answers = 0; answers < 2; answers += 1) {
+      budget.said(1, pong(given.seq, 4, 3, 0))
+      budget.said(2, pong(given.seq, 3, 3, 1))
+      expect(budget.beat().grants).toEqual(kept)
+    }
+    budget.said(1, pong(given.seq, 4, 3, 0))
+    budget.said(2, pong(given.seq, 3, 3, 1))
+    expect(budget.beat().grants.get(1)).toBe(3)
+  })
+
   it('never lowers a worker below its floor, nor one that waits for slots itself', () => {
-    const budget = new SlotBudget({ total: 6, floor: 3, most: 10 }, [1, 2])
+    const budget = new SlotBudget({ total: 6, floor: 3, most: 10, share: 3 }, [1, 2])
     budget.beat()
     budget.said(1, pong(1, 3, 3, 2))
     budget.said(2, pong(1, 3, 0))
@@ -257,7 +367,8 @@ describe('the slots all workers may use at once', () => {
       const next = random(seed)
       const slots = [1, 2, 3].slice(0, 2 + Math.floor(next() * 2))
       const total = slots.length * 2 + 1 + Math.floor(next() * 4)
-      const rule = { total, floor: 2, most: total }
+      const even = Math.max(2, Math.floor(total / slots.length))
+      const rule = { total, floor: 2, most: total, share: next() < 0.5 ? even : 2 }
       const w = world(rule, slots, next)
       const names = ['beat', 'ping', 'pong', 'use']
       const trace: string[] = []
@@ -278,5 +389,76 @@ describe('the slots all workers may use at once', () => {
     }
     expect(shapes.size).toBeGreaterThan(550)
     expect(saturated).toBeGreaterThan(300)
+  })
+})
+
+describe('what the daemon tells each worker at a beat', () => {
+  it('is its grant with the number of the beat, the floor and the most', () => {
+    const budget = new SlotBudget(RULE, [1, 2])
+    budget.turn()
+    budget.said(1, pong(1, 3, 3, 2))
+    expect(budget.turn()).toEqual(
+      new Map([
+        [1, { seq: 2, grant: 5, floor: 3, most: 10 }],
+        [2, { seq: 2, grant: 3, floor: 3, most: 10 }],
+      ]),
+    )
+  })
+})
+
+describe('a worker that keeps its storage to what the daemon grants', () => {
+  const asked = (seq: number, grant: number) => ({ seq, grant, floor: 3, most: 10 })
+  function storage(used: number, waiting: number) {
+    const limits: number[] = []
+    const now = { used, waiting }
+    const slots = {
+      state: () => ({ limit: limits.at(-1) ?? 3, ...now }),
+      limit: (most: number) => void limits.push(most),
+    }
+    return { slots, limits, now }
+  }
+
+  it('says nothing of slots, and changes no limit, where the daemon asks nothing or its storage has none to keep', () => {
+    const { slots, limits } = storage(2, 0)
+    const none = new OwnSlots()
+    expect(none.beat(asked(1, 5))).toEqual({})
+    none.holds(slots)
+    expect(none.beat(undefined)).toEqual({})
+    expect(none.told()).toBeNull()
+    expect(limits).toEqual([])
+  })
+
+  it.each([
+    ['no number of the beat', { grant: 5, floor: 3, most: 10 }],
+    ['a grant below none', { seq: 1, grant: -1, floor: 3, most: 10 }],
+    ['a floor that is no whole number', { seq: 1, grant: 5, floor: 2.5, most: 10 }],
+    ['no most', { seq: 1, grant: 5, floor: 3 }],
+  ])('says nothing when it is asked with %s', (_name, said) => {
+    const { slots, limits } = storage(2, 0)
+    const own = new OwnSlots()
+    own.holds(slots)
+    expect(own.beat(said)).toEqual({})
+    expect(limits).toEqual([])
+  })
+
+  it('takes a greater grant at once, and tells its limit, what it uses and how many waited under the number of the beat', () => {
+    const { slots, limits } = storage(3, 2)
+    const own = new OwnSlots()
+    own.holds(slots)
+    expect(own.beat(asked(1, 3))).toEqual({ budget: { seq: 1, limit: 3, used: 3, wants: 2 } })
+    expect(own.beat(asked(2, 5))).toEqual({ budget: { seq: 2, limit: 5, used: 3, wants: 2 } })
+    expect(limits).toEqual([3, 5])
+    expect(own.told()).toEqual({ seq: 2, limit: 5, used: 3, wants: 2 })
+  })
+
+  it('gives a smaller grant to its storage at once, and tells a limit no lower than what it still uses', () => {
+    const { slots, limits, now } = storage(6, 0)
+    const own = new OwnSlots()
+    own.holds(slots)
+    own.beat(asked(1, 7))
+    expect(own.beat(asked(2, 4))).toEqual({ budget: { seq: 2, limit: 6, used: 6, wants: 0 } })
+    now.used = 4
+    expect(own.beat(asked(3, 4))).toEqual({ budget: { seq: 3, limit: 4, used: 4, wants: 0 } })
+    expect(limits).toEqual([7, 4, 4])
   })
 })

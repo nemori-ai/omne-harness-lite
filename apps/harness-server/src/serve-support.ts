@@ -212,7 +212,7 @@ export function assembledTree(
     const selected =
       options.role === undefined
         ? official
-        : rowsOfRole(options.role, official, options.stateRoot, options.slot)
+        : rowsOfRole(options.role, official, options.stateRoot, options.slot, options.distribution)
     return {
       tree,
       rows: selected.map(row => rowSpecOf(row, profile, manifests, probes)),

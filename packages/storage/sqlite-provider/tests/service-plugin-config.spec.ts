@@ -35,6 +35,18 @@ describe('the configuration of a storage that asks the storage service', () => {
     expect(refused({ socket: SOCKET, local })).toEqual(['local needs the holder name'])
   })
 
+  it('takes the limit its Workers start at only as a whole number above none, and only beside the storage it keeps', () => {
+    const limit = [
+      'workerLimit must be a whole number of Workers, with the storage this process keeps',
+    ]
+    const kept = { socket: SOCKET, holder: 'worker-1', local }
+    expect(refused({ ...kept, workerLimit: 0 })).toEqual(limit)
+    expect(refused({ ...kept, workerLimit: 2.5 })).toEqual(limit)
+    expect(refused({ ...kept, workerLimit: '5' })).toEqual(limit)
+    expect(refused({ socket: SOCKET, holder: 'worker-1', workerLimit: 5 })).toEqual(limit)
+    expect(judge({ ...kept, workerLimit: 5 })).toEqual({ value: { ...kept, workerLimit: 5 } })
+  })
+
   it('gives back exactly what was given, and nothing for what was left out', () => {
     expect(judge({ socket: SOCKET })).toEqual({ value: { socket: SOCKET } })
     expect(judge({ socket: SOCKET, holder: 'worker-1' })).toEqual({

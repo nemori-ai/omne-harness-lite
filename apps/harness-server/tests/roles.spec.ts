@@ -142,6 +142,27 @@ describe('the rows one process of a role assembles', () => {
     expect(rowsOfRole('storage', tree(), '/state', undefined)).toEqual([tree()[0]])
   })
 
+  test('a worker starts its storage at its floor when the release states the worker slots of the machine, and not otherwise', () => {
+    const limited = (): PluginRow[] =>
+      tree().map(row =>
+        row.plugin === 'storageRow'
+          ? {
+              ...row,
+              config: { storageRoot: '/state/storage', reservedWriterSlots: 4, maxWorkers: 32 },
+            }
+          : row,
+      )
+    const storageOf = (distribution: unknown) =>
+      byId(rowsOfRole('worker', limited(), '/state', 1, distribution)).get('storage')?.config
+    expect(storageOf({ workerSlots: { total: 40 } })).toMatchObject({ workerLimit: 5 })
+    expect(storageOf({})).not.toHaveProperty('workerLimit')
+    expect(storageOf(undefined)).not.toHaveProperty('workerLimit')
+    expect(
+      byId(rowsOfRole('worker', tree(), '/state', 1, { workerSlots: { total: 40 } })).get('storage')
+        ?.config,
+    ).not.toHaveProperty('workerLimit')
+  })
+
   test('the first worker asks the storage service, keeps its units itself, and listens on its own socket', () => {
     const rows = rowsOfRole('worker', tree(), '/state', 0)
     expect(rows.map(row => row.id)).toEqual([

@@ -114,6 +114,15 @@ describe('the Worker slots of a provider, changed while it runs', () => {
     expect(liveWorkers()).toBeLessThanOrEqual(3)
   })
 
+  it('tells once of a writer that found no free slot, though room was made for it', async () => {
+    const provider = await limited({ ...roomy, maxWorkers: 2 })
+    await register(provider, 0)
+    expect(provider.workers.state().waiting).toBe(0)
+    await register(provider, 1)
+    expect(provider.workers.state()).toEqual({ limit: 2, used: 2, waiting: 1 })
+    expect(provider.workers.state().waiting).toBe(0)
+  })
+
   it('takes no limit below the slots kept for writers and one more, and none above its own most', async () => {
     const provider = await limited(roomy)
     provider.workers.limit(0)
@@ -162,6 +171,7 @@ describe('a writer held a moment ago', () => {
     const second = await register(provider, 1)
     expect(kindOf(await provider.storage.commit(commit(first, 'pins')))).toBe('committed')
     expect(kindOf(await provider.storage.commit(commit(second, 'pins')))).toBe('committed')
+    expect(provider.workers.state().waiting).toBe(1)
     const refused = await provider.storage.registerCombination(
       registration(built, { transactionDomain: domainOf(2) }),
     )

@@ -857,3 +857,185 @@ describe('the lab assembly under the daemon profile', () => {
     },
   )
 })
+
+describe('the Worker slots of the machine, under the daemon profile', () => {
+  const LISTS = {
+    steps: [
+      {
+        when: { has: ['列一下目录'], lacks: ['call_slots_list'] },
+        call: [
+          {
+            id: 'call_slots_list',
+            tool: 'Files',
+            arguments: { command: 'list', params: { path: '.' } },
+          },
+        ],
+      },
+      { when: { has: ['列一下目录', 'call_slots_list'] }, say: '列好了。' },
+    ],
+  }
+  const budgeted = (tag: string, total: number): string => {
+    const distribution = join(root, `slots-${tag}.distribution.json`)
+    const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+    const stated = { ...bundled, profile: 'daemon', workers: 2, workerSlots: { total } }
+    writeFileSync(distribution, JSON.stringify(stated))
+    return distribution
+  }
+  const set = async (tag: string): Promise<Readonly<{ home: string; port: number }>> => {
+    const home = join(root, `home-slots-${tag}`)
+    const workspace = join(root, `workspace-slots-${tag}`)
+    mkdirSync(workspace, { recursive: true })
+    writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
+    const port = await freePort()
+    const setup = lab(
+      ['setup', '--port', String(port), '--workspace', workspace],
+      home,
+      `${key()}\n`,
+    )
+    expect(await setup.ended, setup.err()).toBe(0)
+    return { home, port }
+  }
+
+  it(
+    'does not start when the total cannot give each worker its floor, and says so',
+    { tags: ['slow'], timeout: 120_000 },
+    async () => {
+      const { home } = await set('unfit')
+      const serving = lab(['serve', '--distribution', budgeted('unfit', 9)], home)
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(2)
+      expect(serving.err()).toContain(
+        'daemon: workerSlots.total is 9, and 2 workers need at least 10: each always has 5',
+      )
+    },
+  )
+
+  it(
+    'grants the one slot beyond the even shares to a worker that waits for slots, and takes slots back from it for the other once it is at rest',
+    { tags: ['slow'], timeout: 600_000 },
+    async () => {
+      const TOTAL = 21
+      const SHARE = 10
+      const { home, port } = await set('moved')
+      const script = join(root, 'script-slots.json')
+      writeFileSync(script, JSON.stringify(LISTS))
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          budgeted('moved', TOTAL),
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
+      let gone: number | null | undefined
+      void serving.ended.then(code => (gone = code))
+      await until(
+        () => {
+          if (gone !== undefined)
+            throw new Error(
+              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+            )
+          return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
+        },
+        'the lab daemon to accept',
+        120_000,
+      )
+      const sockets = socketDirectory(join(home, 'state'))
+      type Told = Readonly<{ seq: number; limit: number; used: number; wants: number }>
+      const toldBy = async (worker: string): Promise<Told | null> => {
+        const unit = await connectStorage(join(sockets, `${worker}.unit`))
+        try {
+          const asked = await unit.ask('worker.slots', null)
+          if (asked.kind !== 'answered') throw new Error(JSON.stringify(asked))
+          return asked.answer as Told | null
+        } finally {
+          await unit.close()
+        }
+      }
+      const samples: (readonly [Told | null, Told | null])[] = []
+      const both = async (): Promise<readonly [Told | null, Told | null]> => {
+        const told = [await toldBy('worker-1'), await toldBy('worker-2')] as const
+        samples.push(told)
+        return told
+      }
+      const shown = (waiting: Promise<void>): Promise<void> =>
+        waiting.catch((error: unknown) => {
+          throw new Error(`${String(error)}; last told: ${JSON.stringify(samples.slice(-3))}`)
+        })
+      await until(async () => {
+        const [one, two] = await both()
+        return one?.limit === SHARE && two?.limit === SHARE
+      }, 'both workers to tell of the even share they are granted')
+
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, 'omne-slots'), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'slots'])).status).toBe(0)
+      const read = (session: string) => omne(['read-history', '--session', session])
+      const sessions: string[] = []
+      for (let made = 0; made < 24; made += 1) {
+        const created = await omne(['create-session', '--definition', 'coding'])
+        const session =
+          (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+        expect(session, created.stdout + created.stderr).not.toBe('')
+        expect((await read(session)).status).toBe(0)
+        sessions.push(session)
+      }
+      const slotOf = (session: string): number | undefined =>
+        linesOf(serving.out(), 'route').findLast(line => String(line['unit']).endsWith(session))?.[
+          'slot'
+        ] as number | undefined
+      const held = (slot: number): string[] => sessions.filter(each => slotOf(each) === slot)
+      expect([held(1).length, held(2).length], serving.err().slice(-800)).toEqual([12, 12])
+      /** Reads each session in turn until what the workers tell holds: a session read is a session held, and its writer stays for a while. */
+      const readUntil = async (those: readonly string[], holds: () => boolean, what: string) => {
+        const deadline = Date.now() + 150_000
+        for (let at = 0; !holds(); at += 1) {
+          if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`)
+          await read(those[at % those.length] as string)
+          await both()
+        }
+      }
+      const limitOf = (slot: number): number => samples.at(-1)?.[slot - 1]?.limit ?? 0
+
+      let raised = 0
+      await shown(
+        readUntil(
+          sessions,
+          () => (raised = limitOf(1) > SHARE ? 1 : limitOf(2) > SHARE ? 2 : 0) !== 0,
+          'one worker to be granted the slot beyond the even shares',
+        ),
+      )
+      const other = raised === 1 ? 2 : 1
+      expect([limitOf(raised), limitOf(other)]).toEqual([SHARE + 1, SHARE])
+
+      await shown(
+        readUntil(
+          held(other),
+          () => limitOf(raised) <= SHARE && limitOf(other) > SHARE,
+          'slots to be taken back from the worker at rest and granted to the other',
+        ),
+      )
+      const sums = samples.map(([one, two]) => (one?.limit ?? SHARE) + (two?.limit ?? SHARE))
+      expect(Math.max(...sums), JSON.stringify(samples.slice(-6))).toBeLessThanOrEqual(TOTAL)
+      expect(Math.min(...samples.flat().map(each => each?.limit ?? 5))).toBeGreaterThanOrEqual(5)
+
+      const [working] = held(other)
+      const sent = await omne(['send-input', '--session', working ?? '', '--text', '列一下目录'])
+      expect(sent.status, sent.stdout + sent.stderr).toBe(0)
+      let history = ''
+      await until(async () => {
+        history = (await read(working ?? '')).stdout
+        return /run\.terminal: .* ended: completed/u.test(history)
+      }, 'a run on the worker that is at its limit to end')
+      expect(history).toContain('todo.md')
+
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
+})

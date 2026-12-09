@@ -17,6 +17,7 @@ import { prepareSocketDirectory, releaseSocketDirectory } from '../control-path.
 import { localServeInputs } from './serve-local.ts'
 import { runSetup } from './setup.ts'
 import { watchProcessFalls } from '../process-fall.ts'
+import { ownSlots } from '../slot-budget.ts'
 import { slotStandings } from '../slot-standing.ts'
 import { unitActivity } from '../unit-activity.ts'
 import { runDaemon, type DaemonOptions } from '../daemon.ts'
@@ -259,7 +260,8 @@ export async function serveUntilStopped(
     if (typeof said !== 'object' || said === null) return
     if (Reflect.get(said, 'control') !== 'ping') return
     slotStandings.heard(Reflect.get(said, 'slots'), Reflect.get(said, 'placement'))
-    process.send?.({ control: 'pong', ...unitActivity.beat(), ...slotStandings.beat() })
+    const budget = ownSlots.beat(Reflect.get(said, 'budget'))
+    process.send?.({ control: 'pong', ...unitActivity.beat(), ...slotStandings.beat(), ...budget })
   }
   process.once('SIGINT', onSigint)
   process.once('SIGTERM', onSigterm)

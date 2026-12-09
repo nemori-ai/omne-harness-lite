@@ -94,6 +94,8 @@ export function distributionSchema(allowlist: readonly string[]) {
           queueBound: z.number().int().min(0).max(100_000),
         })
         .optional(),
+      /** The Worker slots of the storage of all workers together, which the daemon grants and takes back; absent, each worker keeps its own limit. */
+      workerSlots: z.strictObject({ total: z.number().int().min(1).max(100_000) }).optional(),
       rows: z.array(rowSchema(allowlist)),
     })
     .superRefine((value, ctx) => {

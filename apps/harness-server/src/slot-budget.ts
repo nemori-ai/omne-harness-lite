@@ -1,7 +1,17 @@
-/** The worker slots of one machine: the total, what each worker always has, and the most one worker may have. */
-export type BudgetRule = Readonly<{ total: number; floor: number; most: number }>
+/** The worker slots of one machine: the total, what each worker always has, the most one worker may have, and what each is granted unasked. */
+export type BudgetRule = Readonly<{ total: number; floor: number; most: number; share: number }>
 
 type Told = Readonly<{ limit: number; used: number; wants: number }>
+type Report = Told & Readonly<{ seq: number }>
+type Asked = Readonly<{ seq: number; grant: number; floor: number; most: number }>
+type Slots = Readonly<{
+  state(): Readonly<{ limit: number; used: number; waiting: number }>
+  limit(most: number): void
+}>
+
+export const WORKER_SLOTS_TOPIC = 'worker.slots'
+/** A worker is at rest once this many of its answers in a row said that it waits for nothing. */
+const CALM_ANSWERS = 3
 
 const count = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0
@@ -9,17 +19,34 @@ const count = (value: unknown): value is number =>
 /** The rule a release states as `workerSlots`; a release that states none hands no slots out, and each worker keeps its own limit. */
 export function budgetOf(
   distribution: unknown,
-  worker: Readonly<{ reservedWriterSlots: number; maxWorkers: number }>,
+  storageRow: unknown,
+  workers = 1,
 ): BudgetRule | undefined {
   const total: unknown = Reflect.get(
     Object(Reflect.get(Object(distribution), 'workerSlots')),
     'total',
   )
-  if (!count(total) || total === 0) return undefined
-  return { total, floor: worker.reservedWriterSlots + 1, most: worker.maxWorkers }
+  const { reservedWriterSlots: kept, maxWorkers: most } = Object(storageRow) as Record<
+    string,
+    unknown
+  >
+  if (!count(total) || total === 0 || !count(kept) || !count(most)) return undefined
+  return { total, floor: kept + 1, most, share: Math.min(most, Math.floor(total / workers)) }
 }
 
-function toldOf(pong: unknown): (Told & Readonly<{ seq: number }>) | undefined {
+export function unfitOf(rule: BudgetRule | undefined, workers: number): string | undefined {
+  if (rule === undefined || SlotBudget.fits(rule, workers)) return undefined
+  const least = String(workers * rule.floor)
+  return `workerSlots.total is ${String(rule.total)}, and ${String(workers)} workers need at least ${least}: each always has ${String(rule.floor)}`
+}
+
+function askedOf(said: unknown): Asked | undefined {
+  const { seq, grant, floor, most } = Object(said) as Record<string, unknown>
+  if (!count(seq) || !count(grant) || !count(floor) || !count(most)) return undefined
+  return { seq, grant, floor, most }
+}
+
+function toldOf(pong: unknown): Report | undefined {
   const said = (pong as { budget?: unknown } | null)?.budget
   const { seq, limit, used, wants } = Object(said) as Record<string, unknown>
   if (!count(seq) || !count(limit) || !count(used) || !count(wants)) return undefined
@@ -34,6 +61,7 @@ export class SlotBudget {
   readonly #told = new Map<number, Told>()
   readonly #changed = new Map<number, number>()
   readonly #born = new Map<number, number>()
+  readonly #calm = new Map<number, number>()
   #seq = 0
 
   static fits(rule: BudgetRule, workers: number): boolean {
@@ -57,6 +85,7 @@ export class SlotBudget {
     const told = toldOf(pong)
     if (told === undefined || told.seq < (this.#born.get(slot) ?? 0)) return
     this.#told.set(slot, told)
+    this.#calm.set(slot, told.wants > 0 ? 0 : (this.#calm.get(slot) ?? 0) + 1)
     if (told.seq >= (this.#changed.get(slot) ?? 0)) this.#changed.delete(slot)
   }
 
@@ -82,32 +111,48 @@ export class SlotBudget {
 
   beat(): Readonly<{ seq: number; grants: ReadonlyMap<number, number> }> {
     this.#seq += 1
-    let free = this.#free()
-    let waiting = false
-    for (const [slot, granted, told] of this.#settled()) {
-      const give = Math.min(told.wants, Math.max(free, 0), this.#rule.most - granted)
+    const { most, share } = this.#rule
+    let free = Math.max(this.#free(), 0)
+    let short = 0
+    const raise = (slot: number, granted: number, by: number): number => {
+      const give = Math.max(Math.min(by, free, most - granted), 0)
       if (give > 0) this.#grant(slot, granted + give)
-      free -= Math.max(give, 0)
-      waiting ||= told.wants > give
+      free -= give
+      return give
     }
-    if (waiting && free <= 0) this.#takeBack()
+    for (const [slot, granted, told] of this.#settled())
+      short += Math.min(told.wants, most - granted) - raise(slot, granted, told.wants)
+    for (const [slot, granted] of this.#settled()) raise(slot, granted, share - granted)
+    if (short > 0) this.#takeBack(short)
     return { seq: this.#seq, grants: new Map(this.#granted) }
   }
 
-  #takeBack(): void {
+  turn(): ReadonlyMap<number, Asked> {
+    const { seq, grants } = this.beat()
+    const { floor, most } = this.#rule
+    return new Map([...grants].map(([slot, grant]) => [slot, { seq, grant, floor, most }]))
+  }
+
+  #takeBack(short: number): void {
+    let rests = 0
+    let from: readonly [number, number] | undefined
     for (const [slot, granted, told] of this.#settled()) {
-      const kept = Math.max(this.#rule.floor, told.used)
-      if (told.wants === 0 && granted > kept) return this.#grant(slot, kept)
+      const calm = (this.#calm.get(slot) ?? 0) >= CALM_ANSWERS
+      const atRest = calm ? granted - Math.max(this.#rule.floor, told.used) : 0
+      if (atRest <= rests) continue
+      rests = atRest
+      from = [slot, granted]
     }
+    if (from !== undefined) this.#grant(from[0], from[1] - Math.min(rests, short))
   }
 }
 
 /** In a worker: the limit it keeps. It rises only when the daemon grants more, and it falls before the daemon hears that it fell. */
 export class WorkerLimit {
-  readonly #rule: BudgetRule
+  readonly #rule: Pick<BudgetRule, 'floor' | 'most'>
   #limit: number
 
-  constructor(rule: BudgetRule) {
+  constructor(rule: Pick<BudgetRule, 'floor' | 'most'>) {
     this.#rule = rule
     this.#limit = rule.floor
   }
@@ -123,3 +168,32 @@ export class WorkerLimit {
         : Math.max(grant, used, this.#rule.floor)
   }
 }
+
+/** In a worker: the Worker slots of its storage, kept to what the daemon grants at each beat. */
+export class OwnSlots {
+  #slots: Slots | undefined
+  #limit: WorkerLimit | undefined
+  #told: Report | null = null
+
+  holds(slots: Slots | undefined): void {
+    this.#slots = slots
+  }
+
+  told(): Report | null {
+    return this.#told
+  }
+
+  beat(said: unknown): Readonly<{ budget?: Report }> {
+    const asked = askedOf(said)
+    const slots = this.#slots
+    if (asked === undefined || slots === undefined) return {}
+    const { used, waiting } = slots.state()
+    this.#limit ??= new WorkerLimit(asked)
+    this.#limit.granted(asked.grant, used)
+    slots.limit(asked.grant)
+    this.#told = { seq: asked.seq, limit: this.#limit.now(), used, wants: waiting }
+    return { budget: this.#told }
+  }
+}
+
+export const ownSlots = new OwnSlots()

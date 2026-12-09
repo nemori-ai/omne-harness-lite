@@ -153,6 +153,14 @@ describe('after how many falls a unit is paused', () => {
       placing({ enabled: true, queueBound: -1 }),
       placing({ enabled: true, queueBound: 16, slots: 2 }),
     ]).toEqual([true, true, false, false, false])
+    const slots = (workerSlots: unknown) => schema.safeParse({ rows: [], workerSlots }).success
+    expect([
+      slots({ total: 40 }),
+      slots({ total: 0 }),
+      slots({ total: 2.5 }),
+      slots({}),
+      slots({ total: 40, floor: 5 }),
+    ]).toEqual([true, false, false, false, false])
     expect(said({ falls: 1, withinSeconds: 1 })).toBe(true)
     expect(schema.safeParse({ rows: [] }).success).toBe(true)
     for (const refused of [

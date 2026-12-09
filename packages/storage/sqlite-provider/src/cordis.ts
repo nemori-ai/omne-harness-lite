@@ -12,13 +12,18 @@ import { StorageService, storageHostKey } from '@omne-harness/sql-contract/cordi
 import { validateConfig, type SqliteStorageConfig } from './config.ts'
 import { leaseKeyOf } from './leases.ts'
 import { CARRIED_NOTICES, noticesOf } from './notices.ts'
-import { createSqliteStorage, type CreateSqliteStorageResult } from './provider.ts'
+import {
+  createSqliteStorage,
+  type CreateSqliteStorageResult,
+  type WorkerSlots,
+} from './provider.ts'
 import { unitPeers, type UnitPeers } from './peers.ts'
 import { connectStorage, serveStorage, type ServiceStorage } from './service.ts'
 import { unitStorage } from './unit-storage.ts'
 import { rmSync } from 'node:fs'
 
 const UNIT_PEERS = Symbol.for('@omne-harness/sqlite-provider/unit-peers')
+const WORKER_SLOTS = Symbol.for('@omne-harness/sqlite-provider/worker-slots')
 
 class SqliteStorageService extends StorageService {
   readonly database: SqlStorage['database']
@@ -32,6 +37,7 @@ class SqliteStorageService extends StorageService {
   readonly heldFile?: HeldFile
   readonly [CARRIED_NOTICES]: StorageNotices | undefined
   readonly [UNIT_PEERS]: UnitPeers | undefined
+  readonly [WORKER_SLOTS]: WorkerSlots | undefined
 
   constructor(
     ctx: Context,
@@ -40,6 +46,7 @@ class SqliteStorageService extends StorageService {
     holding?: HeldEpoch,
     heldFile?: HeldFile,
     peers?: UnitPeers,
+    workers?: WorkerSlots,
   ) {
     super(ctx)
     if (hold !== undefined) this.hold = hold
@@ -52,12 +59,18 @@ class SqliteStorageService extends StorageService {
     this.read = (input, options) => storage.read(input, options)
     this[CARRIED_NOTICES] = noticesOf(storage)
     this[UNIT_PEERS] = peers
+    this[WORKER_SLOTS] = workers
   }
 }
 
 export function unitPeersOf(storage: unknown): UnitPeers | undefined {
   if (typeof storage !== 'object' || storage === null) return undefined
   return (storage as { [UNIT_PEERS]?: UnitPeers })[UNIT_PEERS]
+}
+
+export function workerSlotsOf(storage: unknown): WorkerSlots | undefined {
+  if (typeof storage !== 'object' || storage === null) return undefined
+  return (storage as { [WORKER_SLOTS]?: WorkerSlots })[WORKER_SLOTS]
 }
 
 const configSchema: StandardSchema<SqliteStorageConfig> = {
@@ -100,16 +113,20 @@ export type StorageServiceConfig = Readonly<{
   holder?: string
   local?: SqliteStorageConfig
   unitPort?: Readonly<{ prefix: string; suffix: string }>
+  workerLimit?: number
 }>
 
 function serviceConfigIssues(
   given: Partial<Record<keyof StorageServiceConfig, unknown>>,
 ): string[] {
-  const { socket, holder, local } = given
+  const { socket, holder, local, workerLimit } = given
   if (typeof socket !== 'string' || socket === '')
     return ['socket must name the storage service socket']
   if (holder !== undefined && (typeof holder !== 'string' || holder === ''))
     return ['holder must name what this process holds domains as']
+  const whole = Number.isSafeInteger(workerLimit) && (workerLimit as number) > 0
+  if (workerLimit !== undefined && (!whole || local === undefined))
+    return ['workerLimit must be a whole number of Workers, with the storage this process keeps']
   if (local === undefined) return []
   const judged = validateConfig(local)
   if (judged.kind === 'invalid')
@@ -128,13 +145,14 @@ export const SqliteStorageServicePlugin = definePlugin({
         const given = (value ?? {}) as Partial<Record<keyof StorageServiceConfig, unknown>>
         const issues = serviceConfigIssues(given)
         if (issues.length > 0) return { issues: issues.map(message => ({ message })) }
-        const { socket, holder, local, unitPort } = given as StorageServiceConfig
+        const { socket, holder, local, unitPort, workerLimit } = given as StorageServiceConfig
         return {
           value: {
             socket,
             ...(holder === undefined ? {} : { holder }),
             ...(local === undefined ? {} : { local }),
             ...(unitPort === undefined ? {} : { unitPort }),
+            ...(workerLimit === undefined ? {} : { workerLimit }),
           },
         }
       },
@@ -233,6 +251,7 @@ async function applyUnitHolder(ctx: Context, config: UnitHolderConfig): Promise<
   })
   if (created.kind === 'rejected')
     throw new Error(`sqlite storage rejected (${created.reason}): ${created.problems.join('; ')}`)
+  if (config.workerLimit !== undefined) created.workers.limit(config.workerLimit)
   const service = await connectStorage(config.socket, {
     holder: { owner: config.holder, claims: () => false },
   })
@@ -252,6 +271,7 @@ async function applyUnitHolder(ctx: Context, config: UnitHolderConfig): Promise<
     storage.heldDomain,
     storage.heldFile,
     unit?.peers,
+    created.workers,
   )
   const closeLinks = (): void => {
     unit?.close()

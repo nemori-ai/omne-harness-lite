@@ -138,8 +138,8 @@ export class Domains {
   private workerGeneration = 0
   private reserved = 0
   private limit: number
-  private blocked = 0
-  private denied = 0
+  private pressed = 0
+  private pressedNow = 0
   private readerStarved = false
   private readonly heldAt = new Map<string, number>()
   private readonly holds = new Map<string, number>()
@@ -251,8 +251,8 @@ export class Domains {
   }
 
   workerState(): Readonly<{ limit: number; used: number; waiting: number }> {
-    const waiting = this.blocked + this.denied + (this.readerStarved ? 1 : 0)
-    this.denied = 0
+    const waiting = this.pressed + (this.readerStarved ? 1 : 0)
+    this.pressed = this.pressedNow
     this.readerStarved = false
     return { limit: this.limit, used: this.writerSlots() + this.hooks.readers.count(), waiting }
   }
@@ -338,7 +338,7 @@ export class Domains {
   }
 
   private async takeSlot(domain: string): Promise<boolean> {
-    this.blocked += 1
+    let pressed = false
     try {
       for (;;) {
         if (this.lifecycle.closing) return false
@@ -347,14 +347,16 @@ export class Domains {
           this.reserved += 1
           return true
         }
-        if (room === null) {
-          this.denied += 1
-          return false
+        if (!pressed) {
+          pressed = true
+          this.pressed += 1
+          this.pressedNow += 1
         }
+        if (room === null) return false
         await room
       }
     } finally {
-      this.blocked -= 1
+      if (pressed) this.pressedNow -= 1
     }
   }
 
