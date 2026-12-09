@@ -7,12 +7,13 @@ import { closedCommands } from '../../entry/meta-capabilities.ts'
 import { releaseDefinitionOf, releaseOf } from '../../entry/tool-release.ts'
 import { recordedHeldTool } from '../tool-host/held-recorded.ts'
 
-/** The definitions of the tools a session keeps: of the release, carried by the resident, or the version of a tenant's tool it took. Undefined while the release cannot be trusted; a tool whose definition cannot be read now is left out. */
+/** The definitions of the tools a session keeps: of the release, carried by the resident, or the version of a tenant's tool it took. Undefined while it keeps a tool and the release cannot be trusted; a tool whose definition cannot be read now is left out. */
 export async function residentDefinitions(
   ctx: Context,
   access: Access<unknown>,
   residents: readonly ResidentTool[],
 ): Promise<readonly ToolDefinition[] | undefined> {
+  if (residents.length === 0) return []
   if (releaseOf(ctx).kind !== 'trusted') return undefined
   const found: ToolDefinition[] = []
   for (const resident of residents) {
