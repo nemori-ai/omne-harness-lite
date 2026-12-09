@@ -110,16 +110,20 @@ describe('the late accounts a consumer has not confirmed', () => {
     expect(await lateOver('unavailable').late.undelivered(CALL, ACCESS)).toEqual([])
   })
 
-  it('confirms with the consumer receipt, and reports a confirmation that did not go through', async () => {
+  it('confirms how the delivery ended, saved with the consumer receipt or refused for good, and reports a confirmation that did not go through', async () => {
     const account = { dispatch: 'mdisp_new', revision: '2' } as const
+    const saved = { kind: 'saved', receipt: RECEIPT } as const
+    const gone = { kind: 'refused', refusal: 'denied' } as const
     const ok = lateOver([])
-    await ok.late.confirm(ACCESS, CALL, account as never, RECEIPT)
+    await ok.late.confirm(ACCESS, CALL, account as never, saved)
+    await ok.late.confirm(ACCESS, CALL, account as never, gone)
     expect(ok.seen.confirmed).toEqual([
-      { ...ACCESS, call: CALL, operation: operation(), ...account, receipt: RECEIPT },
+      { ...ACCESS, call: CALL, operation: operation(), ...account, closure: saved },
+      { ...ACCESS, call: CALL, operation: operation(), ...account, closure: gone },
     ])
     expect(ok.seen.reports).toEqual([])
     const refused = lateOver([], { refuse: true })
-    await refused.late.confirm(ACCESS, CALL, account as never, RECEIPT)
+    await refused.late.confirm(ACCESS, CALL, account as never, saved)
     expect(refused.seen.reports).toEqual([
       { kind: 'late-account-unconfirmed', failure: 'unavailable' },
     ])
@@ -143,7 +147,7 @@ describe('redelivering the late accounts of a call after a restart', () => {
       ]),
     )
     expect(s.seen.confirmed).toMatchObject([
-      { dispatch: 'mdisp_carried', revision: '2', receipt: RECEIPT },
+      { dispatch: 'mdisp_carried', revision: '2', closure: { kind: 'saved', receipt: RECEIPT } },
     ])
     expect(s.seen.held).toEqual([
       {

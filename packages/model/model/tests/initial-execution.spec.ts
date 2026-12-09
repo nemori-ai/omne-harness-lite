@@ -111,6 +111,29 @@ it('takes over a call an earlier process claimed only with the evidence that nob
   })
 })
 
+it('takes over a call an earlier process left settled with its body released: what is left of it needs no execution', async () => {
+  const { f, memory, core, initial, commands } = assembly()
+  unbox(await commands.admit(f.admit))
+  const access = { tenant: f.tenant, principal: f.principal, call: f.admit.call }
+  const first = unbox(initial.openHost({ instance: instance('earlier') }))
+  unbox(await first.commands.claim(unbox(await first.prepare(access))))
+  const key = core.identity(access)
+  if (typeof key !== 'string') throw new Error('fixture tenant')
+  const call = memory.documents(key).calls.get(access.call)
+  if (!call) throw new Error('fixture call')
+  const held = { owner: 'test', record: 'state-lock', revision: '1', digest: 'held' }
+  const released = { ...call, request: null }
+
+  memory.publish(key, released)
+  expect(await laterProcess(f, memory, () => held).prepare(access)).toMatchObject({
+    failure: { diagnostic: 'successor-unavailable' },
+  })
+
+  memory.publish(key, { ...released, state: { ...call.state, phase: 'settled' } as never })
+  const prepared = unbox(await laterProcess(f, memory, () => held).prepare(access))
+  expect(prepared.instance).toBe(instance('later'))
+})
+
 it('takes over every call an earlier process left, however many', async () => {
   const { f, memory, commands } = assembly(100)
   const admits = Array.from({ length: 40 }, (_, index) => ({

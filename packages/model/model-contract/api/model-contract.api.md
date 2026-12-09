@@ -10,6 +10,7 @@
 - `AbandonInput` · `result.d.ts`
 - `AbandonReceipt` · `result.d.ts`
 - `Access` · 包 `@omne-harness/legal-identity`
+- `AccountClosure` · `result.d.ts`
 - `AckInput` · `result.d.ts`
 - `AckReceipt` · `result.d.ts`
 - `Admission` · `result.d.ts`
@@ -2352,7 +2353,7 @@ export type NamedGeneration = Readonly<{
 }>;
 export declare function formNamedChat<P>(ports: Pick<NamedCallPorts<P>, 'profiles' | 'requests'>, access: Access<P>, origin: NamedCallOrigin, chat: NamedChat): Promise<Outcome<LlmModelRequest, NamedCallRefusal>>;
 export declare function formNamedDecision<P>(ports: Pick<NamedCallPorts<P>, 'decisions'>, access: Access<P>, origin: NamedCallOrigin, { model, ask: given }: NamedDecision): Promise<Outcome<DecisionsModelRequest, NamedCallRefusal>>;
-export declare function formNamedLive<P>(ports: Pick<NamedCallPorts<P>, 'lives'>, access: Access<P>, origin: NamedCallOrigin, { model, instructions, history, voice, media, asks }: NamedLive): Promise<Outcome<LiveModelRequest, NamedCallRefusal>>;
+export declare function formNamedLive<P>(ports: Pick<NamedCallPorts<P>, 'lives'>, access: Access<P>, origin: NamedCallOrigin, named: NamedLive): Promise<Outcome<LiveModelRequest, NamedCallRefusal>>;
 export declare function formNamedGeneration<P>(ports: Pick<NamedCallPorts<P>, 'generations'>, access: Access<P>, origin: NamedCallOrigin, { model, parameters }: NamedGeneration): Promise<Outcome<GenerationModelRequest, NamedCallRefusal>>;
 export type NamedCallEnd = Readonly<{
     kind: 'failed';
@@ -3074,7 +3075,7 @@ import type { MessageId } from '@omne-harness/message';
 import type { Access, Adoption, ActorRef, Admit, CallAccess, ConsumerRef, DispatchId, FixedModelRequest, FixedRequestHead, ModelCallId, ModelInstanceId, ModelOperationId, Mutation, ReadId, ResultVersion, Revision, Supplier, ToolDeclaration } from './root.ts';
 import type { LiveCommand, LiveCommandOutcome, LiveEvent, LiveNotOpened, MediaFrame } from './live-call.ts';
 import type { ContinuedCall, WirePrefix, WireRecord } from './cache-account.ts';
-import type { AbandonInput, AbandonReceipt, AckInput, AckReceipt, Admission, CallState, ControlState, CustodyState, DurableEvidence, ModelFailure, ModelBlock, ModelFault, Lookup, Reply, Settlement, Termination } from './result.ts';
+import type { AbandonInput, AbandonReceipt, AccountClosure, AckInput, AckReceipt, Admission, CallState, ControlState, CustodyState, DurableEvidence, ModelFailure, ModelBlock, ModelFault, Lookup, Reply, Settlement, Termination } from './result.ts';
 import type { ConnectRetryReason, DispatchRecord, GrowingContentKind, LiveRoute, ModelHandle, ModelRuntime, ReadState, ReadStart, Snapshot } from './call-surface.ts';
 import type { CallAccount } from '@omne-harness/call-account';
 import type { GenerationOutput, MediaMeasurementFact, ReplayOmission } from './profile.ts';
@@ -3535,7 +3536,7 @@ export interface ModelCommands<P> {
         operation: ModelOperationId;
         dispatch: DispatchId;
         revision: string;
-        receipt: DurableEvidence;
+        closure: AccountClosure;
     }>): Reply<Revision>;
     advanceCleanup(input: ExecutionRef & Readonly<{
         operation: ModelOperationId;
@@ -3968,6 +3969,12 @@ export type AbandonBasis = Readonly<{
 }> | Readonly<{
     kind: 'unreadable';
     reason: string;
+}>;
+export type AccountClosure = Readonly<{
+    kind: 'saved';
+    receipt: DurableEvidence;
+}> | Extract<AbandonBasis, {
+    kind: 'refused';
 }>;
 export type CustodyState = Readonly<{
     kind: 'producer';

@@ -119,64 +119,84 @@ function expire(
   return end(leg, { kind: 'expired' }, false)
 }
 
+type Open = Exclude<Leg['phase'], { state: 'ended' }>
+type Taken = Exclude<Open, { state: 'ready' }>
+type Op<K extends LegOperation['op']> = Extract<LegOperation, { op: K }>
+type OnOpen = {
+  [K in Exclude<LegOperation['op'], 'offer'>]: (
+    leg: Leg,
+    phase: Open,
+    operation: Op<K>,
+  ) => LegDecision
+}
+
+/** Only the call that took the offer answers it, reports it not opened, or closes it (LV-2). */
+const byTaker =
+  <O extends Readonly<{ call: CallRef }>>(
+    then: (leg: Leg, phase: Taken, operation: O) => LegDecision,
+  ) =>
+  (leg: Leg, phase: Open, operation: O): LegDecision => {
+    if (phase.state === 'ready') return unreachable(LV2)
+    return phase.call === operation.call ? then(leg, phase, operation) : refuse('not-taker')
+  }
+
+const ON_OPEN: OnOpen = {
+  leave: (leg, phase) => end(leg, { kind: 'left' }, phase.state === 'ready'),
+  'runtime-lost': (leg, phase) => end(leg, { kind: 'runtime-lost' }, phase.state === 'ready'),
+  expire: (leg, phase, { fate }) =>
+    phase.state === 'ready' ? expire(leg, phase, fate) : unreachable(NO_TIMER),
+  'session-refused': (leg, phase, { reason }) =>
+    phase.state === 'ready'
+      ? end(leg, { kind: 'not-opened', cause: { by: 'session', reason } }, true)
+      : unreachable(NO_TURN),
+  take: (leg, phase, { call }) => {
+    if (phase.state !== 'ready') return phase.call === call ? same(leg) : refuse('already-taken')
+    return {
+      kind: 'execute',
+      legs: [{ ...leg, phase: { state: 'taken', call } }],
+      effects: [
+        { effect: 'cancel-expiry', leg: leg.ref },
+        { effect: 'announce', view: { leg: leg.ref, state: 'taken' } },
+      ],
+    }
+  },
+  answer: byTaker((leg, phase, { answer }) => {
+    if (phase.state === 'connected') return same(leg)
+    return {
+      kind: 'execute',
+      legs: [{ ...leg, phase: { state: 'connected', call: phase.call, answer } }],
+      effects: [
+        { effect: 'push-answer', leg: leg.ref, login: leg.login, answer },
+        { effect: 'announce', view: { leg: leg.ref, state: 'connected' } },
+      ],
+    }
+  }),
+  'not-opened': byTaker((leg, phase, { cause }) =>
+    phase.state === 'connected'
+      ? unreachable('an answer was handed over: the call opened')
+      : end(leg, { kind: 'not-opened', cause: { by: 'upstream', cause } }, false),
+  ),
+  'call-closed': byTaker((leg, _phase, { outcome }) =>
+    end(leg, { kind: 'call-closed', outcome }, false),
+  ),
+}
+
+function onEnded(leg: Leg, op: LegOperation['op']): LegDecision {
+  if (op === 'take') return refuse('not-ready')
+  return op === 'answer' ? refuse('peer-gone') : same(leg)
+}
+
 /** What one operation does to one leg: every state by every operation has an answer. */
 export function decide(leg: Leg, operation: LegOperation): LegDecision {
-  const { phase } = leg
   if (operation.op === 'offer') return offerTo(leg, operation)
-  if (phase.state === 'ended') {
-    if (operation.op === 'take') return refuse('not-ready')
-    if (operation.op === 'answer') return refuse('peer-gone')
-    return same(leg)
-  }
-  switch (operation.op) {
-    case 'leave':
-      return end(leg, { kind: 'left' }, phase.state === 'ready')
-    case 'runtime-lost':
-      return end(leg, { kind: 'runtime-lost' }, phase.state === 'ready')
-    case 'expire':
-      return phase.state === 'ready' ? expire(leg, phase, operation.fate) : unreachable(NO_TIMER)
-    case 'session-refused':
-      return phase.state === 'ready'
-        ? end(leg, { kind: 'not-opened', cause: { by: 'session', reason: operation.reason } }, true)
-        : unreachable(NO_TURN)
-    case 'take':
-      if (phase.state !== 'ready')
-        return phase.call === operation.call ? same(leg) : refuse('already-taken')
-      return {
-        kind: 'execute',
-        legs: [{ ...leg, phase: { state: 'taken', call: operation.call } }],
-        effects: [
-          { effect: 'cancel-expiry', leg: leg.ref },
-          { effect: 'announce', view: { leg: leg.ref, state: 'taken' } },
-        ],
-      }
-  }
-  if (phase.state === 'ready') return unreachable(LV2)
-  if (phase.call !== operation.call) return refuse('not-taker')
-  switch (operation.op) {
-    case 'answer':
-      if (phase.state === 'connected') return same(leg)
-      return {
-        kind: 'execute',
-        legs: [
-          { ...leg, phase: { state: 'connected', call: phase.call, answer: operation.answer } },
-        ],
-        effects: [
-          { effect: 'push-answer', leg: leg.ref, login: leg.login, answer: operation.answer },
-          { effect: 'announce', view: { leg: leg.ref, state: 'connected' } },
-        ],
-      }
-    case 'not-opened':
-      if (phase.state === 'connected')
-        return unreachable('an answer was handed over: the call opened')
-      return end(
-        leg,
-        { kind: 'not-opened', cause: { by: 'upstream', cause: operation.cause } },
-        false,
-      )
-    case 'call-closed':
-      return end(leg, { kind: 'call-closed', outcome: operation.outcome }, false)
-  }
+  const { phase } = leg
+  if (phase.state === 'ended') return onEnded(leg, operation.op)
+  const on = ON_OPEN[operation.op] as (
+    leg: Leg,
+    phase: Open,
+    operation: LegOperation,
+  ) => LegDecision
+  return on(leg, phase, operation)
 }
 
 /** Follows a leg that was superseded to the one that took its place, while that one is still known. */

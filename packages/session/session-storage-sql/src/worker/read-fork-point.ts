@@ -47,11 +47,16 @@ function atEnd({ scope, epoch, tail }: Asked, port: Executor): ForkPoint | null 
   return forkPointAtEnd(epoch, { upper: String(upper), rows: newest }, tail)
 }
 
-export default handler('session.fork-point', (raw, port) => {
+function askedOf(raw: unknown) {
   const scope = scopeOf(raw)
   const asking = (raw as Readonly<Record<string, unknown>> | null)?.['asking']
   if (scope === null || asking === '' || (typeof asking !== 'string' && asking !== null))
     throw new Error('invalid input')
+  return { scope, asking }
+}
+
+function forkPoint(raw: unknown, port: Executor) {
+  const { scope, asking } = askedOf(raw)
   const bind = [scope.tenant, scope.session]
   const journal = oneRow(
     port,
@@ -69,4 +74,6 @@ export default handler('session.fork-point', (raw, port) => {
   const asked = { scope, epoch: text(journal['epoch']), forked, tail }
   const point = asking === null ? atEnd(asked, port) : before(asked, port, asking)
   return point === null ? { kind: 'none' } : { kind: 'point', point }
-})
+}
+
+export default handler('session.fork-point', forkPoint)

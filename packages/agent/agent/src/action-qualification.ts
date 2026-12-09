@@ -162,6 +162,56 @@ async function ownCall<P>(
   return succeed(gatedToolCall(asked.call, gates.gate(judged)))
 }
 
+type LoopCallView = LoopRecordView['calls'][number]
+type AskedLoopCall = Extract<LoopCallView, { kind: 'asked' }>
+
+const judgedNow = <P>(
+  read: LoopRecordRead,
+  view: LoopRecordView,
+  input: ActionQualificationRequest<P>,
+) => {
+  const passage = admissionPassageOf(input.action)
+  return (
+    view.state.kind === 'open' &&
+    same(read.executionAttachment, input.advance) &&
+    'ok' in passage &&
+    passage.ok === input.passage
+  )
+}
+
+function askedOf(
+  view: LoopRecordView,
+  action: ActionQualificationRequest<unknown>['action'],
+): Readonly<{ act: LoopAct | undefined; asked: AskedLoopCall }> | undefined {
+  const act = view.acts.find(item => item.action === action)
+  const asked =
+    act === undefined
+      ? view.calls.find(
+          call =>
+            call.kind === 'asked' &&
+            (call.target.kind === 'tool' || call.target.kind === 'model') &&
+            [loopAction(call.call), loopDetached(call.call)].includes(action),
+        )
+      : view.calls[act.call - 1]
+  if (asked?.kind !== 'asked' || (act !== undefined && act.verdict !== null)) return undefined
+  return { act, asked }
+}
+
+async function judgedCall<P>(
+  sources: AgentActionQualificationSources<P>,
+  input: ActionQualificationRequest<P>,
+  view: LoopRecordView,
+  { act, asked }: Readonly<{ act: LoopAct | undefined; asked: AskedLoopCall }>,
+  proposedOf: Proposed<P>,
+): Promise<Outcome<LoopToolCall | null, Failure>> {
+  const index = view.acts.filter(item => item.call === asked.call).indexOf(act as LoopAct)
+  const proposed =
+    asked.target.kind === 'act' ? await proposedOf(input, asked.request, index) : succeed(null)
+  if ('failure' in proposed || proposed.ok !== null) return proposed
+  const own = await ownCall(sources.namedCalls, input, asked)
+  return 'failure' in own ? unavailable() : own
+}
+
 async function qualifyLoop<P>(
   sources: AgentActionQualificationSources<P>,
   input: ActionQualificationRequest<P>,
@@ -172,42 +222,39 @@ async function qualifyLoop<P>(
   if ('failure' in read) return read
   const folded = foldLoopRecord(read.ok.entries)
   if (!('ok' in folded)) return unavailable()
-  const passage = admissionPassageOf(input.action)
-  const live =
-    folded.ok.state.kind === 'open' &&
-    same(read.ok.executionAttachment, input.advance) &&
-    'ok' in passage &&
-    passage.ok === input.passage
-  const nested = folded.ok.nested.find(item => item.action === input.action)
+  const view = folded.ok
+  const live = judgedNow(read.ok, view, input)
+  const nested = view.nested.find(item => item.action === input.action)
   if (live && nested !== undefined)
-    return qualifyNested(sources, input, fixed, { read: read.ok, view: folded.ok }, nested)
-  const act = folded.ok.acts.find(item => item.action === input.action)
-  const asked =
-    act === undefined
-      ? folded.ok.calls.find(
-          call =>
-            call.kind === 'asked' &&
-            (call.target.kind === 'tool' || call.target.kind === 'model') &&
-            [loopAction(call.call), loopDetached(call.call)].includes(input.action),
-        )
-      : folded.ok.calls[act.call - 1]
-  if (!live || asked?.kind !== 'asked' || (act !== undefined && act.verdict !== null))
-    return denied()
-  const { target } = asked
-  const index = folded.ok.acts.filter(item => item.call === asked.call).indexOf(act as LoopAct)
-  const proposed =
-    target.kind === 'act' ? await proposedOf(input, asked.request, index) : succeed(null)
-  if ('failure' in proposed) return proposed
-  const own = proposed.ok === null ? await ownCall(sources.namedCalls, input, asked) : null
-  if (own !== null && 'failure' in own) return unavailable()
-  const call = proposed.ok ?? own?.ok ?? null
-  if (call === null || !same(call.original, fixed.original)) return denied()
+    return qualifyNested(sources, input, fixed, { read: read.ok, view }, nested)
+  const found = askedOf(view, input.action)
+  if (!live || found === undefined) return denied()
+  const { act, asked } = found
+  const call = await judgedCall(sources, input, view, found, proposedOf)
+  if ('failure' in call) return call
+  if (call.ok === null || !same(call.ok.original, fixed.original)) return denied()
+  return qualifyCall(sources, input, fixed, { read: read.ok, view, act, asked, call: call.ok })
+}
+
+async function qualifyCall<P>(
+  sources: AgentActionQualificationSources<P>,
+  input: ActionQualificationRequest<P>,
+  fixed: Fixed<P>,
+  judged: Readonly<{
+    read: LoopRecordRead
+    view: LoopRecordView
+    act: LoopAct | undefined
+    asked: AskedLoopCall
+    call: LoopToolCall
+  }>,
+): Promise<Outcome<ActionQualification, Failure>> {
+  const { read, view, act, asked, call } = judged
   const consumer = loopConsumer(input.execution, input.action)
   const described = await qualifyTool(sources.toolRequests, input, consumer, call.original)
   if ('failure' in described) return described
   // The arguments admission judges are the ones the before-call pass left: recomputed from its recorded conclusions.
   const serves = act?.action ?? null
-  const before = folded.ok.passes.find(
+  const before = view.passes.find(
     pass => pass.call === asked.call && pass.point === 'before_action' && pass.action === serves,
   )
   if (before?.outcome !== 'go') return denied()
@@ -216,12 +263,12 @@ async function qualifyLoop<P>(
     original: call.original,
     effectiveArguments: call.effectiveArguments,
     definition: described.ok,
-    batch: target.kind === 'act' ? target.actions : [input.action],
+    batch: asked.target.kind === 'act' ? asked.target.actions : [input.action],
   }
-  const effect = effectOf(subject, conclusionsOf(read.ok.entries, before))
+  const effect = effectOf(subject, conclusionsOf(read.entries, before))
   if ((rewrittenArguments(effect) ?? call.effectiveArguments) !== fixed.effectiveArguments)
     return denied()
-  return observed(input, fixed, read.ok)
+  return observed(input, fixed, read)
 }
 
 export function createAgentActionQualification<P>(
