@@ -111,6 +111,7 @@ export function createScriptedPreparationResources<P>(
 export const FIXTURE_COMPACTION_POLICY: CompactionPolicy = Object.freeze({
   triggerPercent: null,
   headroomTokens: null,
+  reloadPercent: null,
 } as const)
 export const FIXTURE_REPRESENTATION_CONFIG: RepresentationPolicyConfig = Object.freeze({
   preferences: {

@@ -27,5 +27,13 @@ export type CompactionVerdict =
 export function compactionVerdictOf(question: CompactionQuestion): CompactionVerdict {
   if (question.entered) return question.overBudget ? { kind: 'cannot-fit' } : { kind: 'none' }
   if (question.overBudget) return { kind: 'compact', source: 'budget' }
+  if (question.requested) return { kind: 'compact', source: 'requested' }
+  if (dueBeforeChange(question.prefixChange, question.reloadPercent))
+    return { kind: 'compact', source: 'before-prefix-change' }
   return { kind: 'none' }
+}
+
+function dueBeforeChange(change: PrefixChange | null, line: number | null): boolean {
+  if (change === null || line === null) return false
+  return change.alive === true && change.sharePercent !== null && change.sharePercent >= line
 }

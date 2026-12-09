@@ -7,6 +7,7 @@ import type {
 import type { CompactionMessage } from '@omne-harness/message'
 import type { JsonValue } from '@omne-harness/json-text'
 import type * as M from '@omne-harness/model-contract'
+import type { CompactionSource } from './compaction-ending.ts'
 import type { ModelPurpose, InputBatch, RuntimeConditions, Reply } from './evaluation.ts'
 import type {
   Access,
@@ -69,6 +70,7 @@ export type Preparation = Readonly<{
       }>
     | Readonly<{
         kind: 'needs-compaction'
+        calledFor: CompactionSource
         original: Readonly<{
           input: DurableEvidence
           alterations: readonly DurableEvidence[]

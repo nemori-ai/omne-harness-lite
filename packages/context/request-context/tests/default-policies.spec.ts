@@ -14,7 +14,11 @@ import {
 import { blockId } from './fixtures/messages.ts'
 
 it('uses the selected model trigger without an operator override', () => {
-  expect(DEFAULT_COMPACTION_POLICY).toEqual({ triggerPercent: null, headroomTokens: null })
+  expect(DEFAULT_COMPACTION_POLICY).toEqual({
+    triggerPercent: null,
+    headroomTokens: null,
+    reloadPercent: '40',
+  })
   expect(
     judgeBudget({
       whole: fixtureBudget('500'),
@@ -35,7 +39,22 @@ it('keeps configured trigger parameters in its adopted digest', () => {
   const changed = createDefaultCompactionPolicy({
     config: { triggerPercent: '70', headroomTokens: '99' },
   })
-  expect(changed.config).toEqual({ triggerPercent: '70', headroomTokens: '99' })
+  expect(changed.config).toEqual({
+    triggerPercent: '70',
+    headroomTokens: '99',
+    reloadPercent: '40',
+  })
+  const other = createDefaultCompactionPolicy({ config: { reloadPercent: '55' } })
+  expect(other.config.reloadPercent).toBe('55')
+  expect(other.configDigest()).not.toBe(base.configDigest())
+  expect(createDefaultCompactionPolicy({ config: { reloadPercent: null } }).config).toEqual({
+    triggerPercent: null,
+    headroomTokens: null,
+    reloadPercent: null,
+  })
+  expect(() => createDefaultCompactionPolicy({ config: { reloadPercent: '101' } })).toThrow(
+    TypeError,
+  )
   expect(changed.configDigest()).not.toBe(base.configDigest())
   expect(changed.configDigest()).toBe(changed.configDigest())
   expect(() => createDefaultCompactionPolicy({ config: { triggerPercent: '101' } })).toThrow(

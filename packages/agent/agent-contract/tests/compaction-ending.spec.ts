@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { judgeNeededCompaction } from '../src/compaction-codec.ts'
 import {
   compactionDisposition,
   type CompactionDisposition,
@@ -57,5 +58,38 @@ describe('a compaction not called for the budget', () => {
         expect(compactionDisposition(source, ending).next, `${source} ${ending}`).not.toMatch(
           /^end-/u,
         )
+  })
+})
+
+describe('a saved preparation that needs compaction', () => {
+  const evidence = { owner: 'test', record: 'r', revision: '1', digest: 'sha256:e' }
+  const adoption = { owner: 'test', name: 'preparation', revision: '1', digest: 'd' }
+  const before = {
+    kind: 'needs-compaction',
+    id: 'model-1',
+    purpose: 'main',
+    position: { owner: 'agent', work: 'exec-1', position: 'model-1', purpose: 'main' },
+    source: evidence,
+    state: { kind: 'string', value: 'nine tokens' },
+    schema: adoption,
+    original: { input: evidence, alterations: [], beforeModelCall: null },
+    input: { source: evidence, schema: adoption, digest: 'sha256:input' },
+  }
+
+  it('keeps what it was called for, each of the three', () => {
+    for (const calledFor of ['budget', 'requested', 'before-prefix-change'])
+      expect(judgeNeededCompaction({ ...before, calledFor })).toEqual({
+        ok: { ...before, calledFor },
+      })
+  })
+
+  it('reads as called for by the budget when it was saved before compactions had a source', () => {
+    expect(judgeNeededCompaction(before)).toEqual({ ok: { ...before, calledFor: 'budget' } })
+  })
+
+  it('is refused with a source outside the closed set', () => {
+    expect(judgeNeededCompaction({ ...before, calledFor: 'whim' })).toEqual({
+      failure: { field: 'calledFor', reason: 'type' },
+    })
   })
 })

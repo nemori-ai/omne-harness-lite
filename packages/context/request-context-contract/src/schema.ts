@@ -11,10 +11,13 @@ import {
 import { isCoverage } from './coverage-validation.js'
 export type { Path, Decoded, Decoder } from './schema-primitives.js'
 export { standardSchema, record, decimal } from './schema-primitives.js'
+const POLICY_KEYS = ['triggerPercent', 'headroomTokens', 'reloadPercent']
+const percent = (v: unknown): boolean => v === null || (decimal(v) && Number(v) <= 100)
 const decodeCompactionPolicy: Decoder<CompactionPolicy> = (v, path) => {
   if (
     !record(v) ||
-    Object.keys(v).some(key => key !== 'triggerPercent' && key !== 'headroomTokens') ||
+    Object.keys(v).some(key => !POLICY_KEYS.includes(key)) ||
+    !percent(v.reloadPercent ?? null) ||
     !(
       v.triggerPercent === null ||
       (decimal(v.triggerPercent) && Number(v.triggerPercent) <= 100)
@@ -22,7 +25,15 @@ const decodeCompactionPolicy: Decoder<CompactionPolicy> = (v, path) => {
     !(v.headroomTokens === null || integer(v.headroomTokens))
   )
     return reject(path)
-  return { ok: true, value: { triggerPercent: v.triggerPercent, headroomTokens: v.headroomTokens } }
+  return {
+    ok: true,
+    value: {
+      triggerPercent: v.triggerPercent,
+      headroomTokens: v.headroomTokens,
+      // A policy written before this share existed has none configured.
+      reloadPercent: (v.reloadPercent as string | undefined) ?? null,
+    },
+  }
 }
 export const compactionPolicySchema = standardSchema(decodeCompactionPolicy)
 function choices(v: unknown): v is readonly ('original' | 'derived' | 'transcript')[] {

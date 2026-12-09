@@ -99,6 +99,8 @@
 - `CommandReceipt` · `execution.d.ts`
 - `CompactionAssessment` · `request.d.ts`
 - `CompactionContinues` · `compaction.d.ts`
+- `CompactionDisposition` · `compaction-ending.d.ts`
+- `CompactionEnding` · `compaction-ending.d.ts`
 - `CompactionFailure` · `compaction.d.ts`
 - `CompactionFrame` · `compaction.d.ts`
 - `CompactionHandoff` · `compaction.d.ts`
@@ -114,6 +116,7 @@
 - `CompactionReply` · `compaction.d.ts`
 - `CompactionRequest` · `compaction.d.ts`
 - `CompactionResultIdentity` · `compaction.d.ts`
+- `CompactionSource` · `compaction-ending.d.ts`
 - `CompactionState` · `request.d.ts`
 - `CompactionTarget` · `compaction.d.ts`
 - `CompactionTaskId` · `identity.d.ts`
@@ -420,6 +423,7 @@
 - `cardRequestOf` · `judge-output.d.ts`
 - `checkLoopExpression` · `loop-expression.d.ts`
 - `checkLoopGraph` · `loop-definition.d.ts`
+- `compactionDisposition` · `compaction-ending.d.ts`
 - `compactionGeneration` · `compaction.d.ts`
 - `compactionInputText` · `compaction.d.ts`
 - `compactionRequestText` · `compaction.d.ts`
@@ -2239,6 +2243,8 @@ export type { AgentDefinition, AgentDefinitionListing, AgentType, AssetReference
 export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, awaitsOutcome, isLoopDetachAction, loopCallAction, loopDetachAction, loopLiveAction, loopReadAction, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
 export type * from './evaluation.ts';
 export type * from './compaction.ts';
+export type * from './compaction-ending.ts';
+export { compactionDisposition } from './compaction-ending.ts';
 export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, } from './compaction.ts';
 export { acceptanceIn } from './snapshot.ts';
 export { encodeCompactionRequest, decodeCompactionRequest, encodeCompactionInput, decodeCompactionInput, encodeCompactionTaskState, decodeCompactionTaskState, encodeCompactionTaskRef, decodeCompactionTaskRef, decodeCompactionHandoff, decodeCompactionOutcome, } from './compaction-codec.ts';
@@ -4956,6 +4962,7 @@ import type { CompactionInputRef, CompactionResultIdentity, CompactionTaskIdenti
 import type { CompactionMessage } from '@omne-harness/message';
 import type { JsonValue } from '@omne-harness/json-text';
 import type * as M from '@omne-harness/model-contract';
+import type { CompactionSource } from './compaction-ending.ts';
 import type { ModelPurpose, InputBatch, RuntimeConditions, Reply } from './evaluation.ts';
 import type { Access, Adoption, ActionId, Authority, ConsumerRef, DurableEvidence, PassageId, ConsumptionId } from './identity.ts';
 export type ModelRecipient = Readonly<{
@@ -5006,6 +5013,7 @@ export type Preparation = Readonly<{
     coverage: DurableEvidence;
 }> | Readonly<{
     kind: 'needs-compaction';
+    calledFor: CompactionSource;
     original: Readonly<{
         input: DurableEvidence;
         alterations: readonly DurableEvidence[];

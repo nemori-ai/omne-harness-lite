@@ -127,6 +127,7 @@ export type AssemblyInput<P> = Readonly<{
   inputs: NewInputBatch
   adopted: AdoptedRequestFact | null
   transition: TransitionEvidence | null
+  compactionRequested?: true
   promptContributions: PromptContributionSet | null
   assembleContext: AssemblyContext
   selection: SelectedModel
@@ -144,6 +145,7 @@ export type InputGroups<P> = Readonly<{
     inputs: NewInputBatch
     adopted: AdoptedRequestFact | null
     transition: TransitionEvidence | null
+    compactionRequested?: true
   }>
   prompt: Readonly<{
     promptContributions: PromptContributionSet | null
@@ -350,6 +352,7 @@ export type AssemblyOutcome =
   | Readonly<{ kind: 'candidate-fixable'; candidate: RequestCandidate }>
   | Readonly<{
       kind: 'needs-compaction'
+      calledFor: import('./compaction-verdict.js').CompactionSource
       candidate: RequestCandidate
       goals: readonly Readonly<{
         metric: M.BudgetCheck['metric']

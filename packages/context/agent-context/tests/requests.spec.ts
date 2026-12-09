@@ -156,6 +156,8 @@ describe('prepare', () => {
       const needs = okOf(await prepared(compact))
       expect(needs.kind).toBe('needs-compaction')
       expect(needs.state.kind).toBe('string')
+      // Over the trigger line: the preparation says it compacts for the budget.
+      expect(needs).toMatchObject({ calledFor: 'budget' })
     })
   })
 

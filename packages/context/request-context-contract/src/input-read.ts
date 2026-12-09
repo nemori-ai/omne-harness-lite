@@ -278,6 +278,7 @@ export async function readInputs<P>(
       inputs: history.inputs,
       adopted: history.adopted,
       transition: history.transition,
+      ...(history.compactionRequested === true ? { compactionRequested: true as const } : {}),
       promptContributions: prompt.promptContributions,
       assembleContext: prompt.assembleContext,
       selection: model.value,

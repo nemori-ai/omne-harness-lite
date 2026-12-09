@@ -285,7 +285,7 @@ export declare function layersOf(prepared: Pick<StablePreparation, 'prompt' | 'd
 import type { AssemblyInput, AssemblyResult, RequestCandidate, FitVerdict } from './values.js';
 export declare function assemblyOutcome(input: AssemblyInput<unknown>, candidate: Omit<RequestCandidate, 'verdict'>, verdict: FitVerdict, goals: Extract<AssemblyResult, {
     kind: 'needs-compaction';
-}>['goals']): AssemblyResult;
+}>['goals'], reloadPercent: number | null): AssemblyResult;
 ```
 
 ## 声明文件 `assembly-representation.d.ts`
@@ -916,6 +916,7 @@ export interface HistorySource<P> {
 export type CompactionPolicy = Readonly<{
     triggerPercent: string | null;
     headroomTokens: string | null;
+    reloadPercent: string | null;
 }>;
 export interface CompactionPolicyPort {
     readonly identity: Adoption;
@@ -1294,6 +1295,7 @@ export { standardSchema, record, decimal } from './schema-primitives.js';
 export declare const compactionPolicySchema: import("@standard-schema/spec").StandardSchemaV1<unknown, Readonly<{
     triggerPercent: string | null;
     headroomTokens: string | null;
+    reloadPercent: string | null;
 }>>;
 export declare const representationPolicyConfigSchema: import("@standard-schema/spec").StandardSchemaV1<unknown, Readonly<{
     preferences: Readonly<Record<import("@omne-harness/model-contract").ModelModality, readonly ('original' | 'derived' | 'transcript')[]>>;
@@ -1928,6 +1930,7 @@ export type AssemblyInput<P> = Readonly<{
     inputs: NewInputBatch;
     adopted: AdoptedRequestFact | null;
     transition: TransitionEvidence | null;
+    compactionRequested?: true;
     promptContributions: PromptContributionSet | null;
     assembleContext: AssemblyContext;
     selection: SelectedModel;
@@ -1944,6 +1947,7 @@ export type InputGroups<P> = Readonly<{
         inputs: NewInputBatch;
         adopted: AdoptedRequestFact | null;
         transition: TransitionEvidence | null;
+        compactionRequested?: true;
     }>;
     prompt: Readonly<{
         promptContributions: PromptContributionSet | null;
@@ -2147,6 +2151,7 @@ export type AssemblyOutcome = Readonly<{
     candidate: RequestCandidate;
 }> | Readonly<{
     kind: 'needs-compaction';
+    calledFor: import('./compaction-verdict.js').CompactionSource;
     candidate: RequestCandidate;
     goals: readonly Readonly<{
         metric: M.BudgetCheck['metric'];

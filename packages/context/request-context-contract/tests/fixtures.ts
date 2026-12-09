@@ -92,6 +92,7 @@ export type Snapshot = Readonly<{
   inputs: InputGroups<string>['history']['inputs']
   adopted: AdoptedRequestFact | null
   transition: InputGroups<string>['history']['transition']
+  compactionRequested?: true
   promptContributions: InputGroups<string>['prompt']['promptContributions']
   assembleContext: InputGroups<string>['prompt']['assembleContext']
   selection: InputGroups<string>['model']
@@ -151,6 +152,7 @@ export function policiesFixture(): AssemblyPolicies {
       config: {
         triggerPercent: null,
         headroomTokens: null,
+        reloadPercent: null,
       },
       configDigest: () => 'config:1',
     },
@@ -225,7 +227,12 @@ type Bound = {
 const bound = new WeakMap<Ports, Bound>()
 function groupsOf(input: Snapshot) {
   return {
-    history: { evidence: input.history, inputs: input.inputs, transition: input.transition },
+    history: {
+      evidence: input.history,
+      inputs: input.inputs,
+      transition: input.transition,
+      ...(input.compactionRequested === true ? { compactionRequested: true as const } : {}),
+    },
     prompt: {
       promptContributions: input.promptContributions,
       assembleContext: input.assembleContext,

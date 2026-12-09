@@ -88,5 +88,9 @@ export async function assembleInputs<P>(
         ),
       },
     ],
+    reloadLine(context.policies.compaction.config.reloadPercent),
   )
 }
+
+const reloadLine = (percent: string | null): number | null =>
+  percent === null ? null : Number(percent)

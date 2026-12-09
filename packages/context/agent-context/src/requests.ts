@@ -112,6 +112,9 @@ async function promptGroupOf<P>(
 }
 
 type Keeper<P> = ContextHolderParts<P>['layers']
+type Need = Extract<AssemblyResult, { kind: 'needs-compaction' }>
+const needed = <I>(need: Need, input: I) =>
+  ({ kind: 'needs-compaction', calledFor: need.calledFor, input }) as const
 type At<P> = Readonly<{ access: Access<P>; target: ContextTarget }>
 
 /** The record of a fixed request. It names the digest its two layers are kept under, when they could be kept. */
@@ -458,8 +461,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
         return {
           ok: {
             ...common(input, input.purpose, outcome.place, frozen.ok),
-            kind: 'needs-compaction',
-            input: frozen.ok,
+            ...needed(need, frozen.ok),
             state: saveMemento(memento),
             original: {
               input: materials.mint('original', outcome.place, memento),
