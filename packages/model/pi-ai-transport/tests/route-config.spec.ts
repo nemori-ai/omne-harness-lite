@@ -16,6 +16,7 @@ const ROUTE: PiRoute = {
 
 function checked(route: Partial<PiRoute>) {
   return checkConfig({
+    now: () => Date.now(),
     network: net.handle,
     families: composeFamilies([]),
     routes: { openai: { ...ROUTE, ...route } },
@@ -25,6 +26,20 @@ function checked(route: Partial<PiRoute>) {
 }
 
 const GENERATION_REFUSED = 'a route accounting that states generation must name its header and path'
+
+describe('the clock of a configuration', () => {
+  it('is required: a configuration without one is refused, so that no send reads the system clock', () => {
+    const config = {
+      network: net.handle,
+      families: composeFamilies([]),
+      routes: { openai: ROUTE },
+      credential: { read: () => undefined },
+      limits: LIMITS,
+    }
+    expect(() => checkConfig(config as never)).toThrow('now must be a function')
+    expect(checkConfig({ ...config, now: () => 7 }).now()).toBe(7)
+  })
+})
 
 describe('the accounting of a route', () => {
   it('keeps the place and cost unit, and the header and path of the generation it states, and nothing else', () => {
@@ -80,6 +95,7 @@ describe('the endpoint of a route', () => {
 describe('the whole request limit a deployment gives', () => {
   const config = (maxRequestBytes: number) =>
     checkConfig({
+      now: () => Date.now(),
       network: net.handle,
       families: composeFamilies([]),
       routes: { openai: ROUTE },
@@ -99,6 +115,7 @@ describe('the whole request limit a deployment gives', () => {
 describe('the download limit of a job product', () => {
   const config = (maxDownloadBytes: number) =>
     checkConfig({
+      now: () => Date.now(),
       network: net.handle,
       families: composeFamilies([]),
       routes: { openai: ROUTE },

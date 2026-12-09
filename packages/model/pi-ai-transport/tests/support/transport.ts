@@ -61,6 +61,7 @@ export function transportOver(
   const family = createTestFamily()
   const sends = countSends(network)
   const built = createPiTransport({
+    now: () => Date.now(),
     network: network.handle,
     families: family.families,
     routes: {

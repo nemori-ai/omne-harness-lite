@@ -184,6 +184,8 @@ export function openTransport(families: readonly PiFamily[]): OpenTransport {
     proxy: proxyFromEnvironment(),
   })
   const transport = createPiTransport({
+    now: () =>
+      /* wall-clock: clock-source -- an example run has no clock of Model: the system one ages its marks */ Date.now(),
     network,
     families: composeFamilies(families),
     routes: {

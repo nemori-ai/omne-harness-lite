@@ -102,9 +102,7 @@ export async function materialize(
     const others = await send.media(config.media, signal)
     if (!('ok' in others)) return others
     const limit = send.requestBytes ?? config.limits.maxRequestBytes
-    const now =
-      /* wall-clock: operation-timing -- Age the marks of the request continued. */ Date.now()
-    const continued = continuedMarks(input.continued, now)
+    const continued = continuedMarks(input.continued, config.now())
     const fitted = await fitImages({
       send,
       read: config.media,
