@@ -4,11 +4,13 @@ import { resolveLocations } from '../../src/local/locations.ts'
 import { localOperatorLayer } from '../../src/local/operator-defaults.ts'
 import { captureShellEnvironment } from '../../src/local/settings.ts'
 import {
+  answeredBy,
   fittingStep,
   generatedText,
   parseModelScript,
   scriptedAnswer,
   withCompactionTrigger,
+  withRequestBytes,
   withModelRoute,
   type ModelScript,
 } from '../../src/lab/model-gateway/script.ts'
@@ -156,6 +158,62 @@ describe('the text a script generates', () => {
     const none = parseModelScript('{"steps":[{"when":{"has":["x"]},"say":"a"}]}')
     expect(fittingStep(none, asked(chat('别的')))).toBeNull()
     expect(fittingStep(SCRIPT, asked(JSON.stringify({ questions: {} })))).toBeNull()
+  })
+
+  it('refuses the reasoning state a request carries, as the upstream does, where a step says so; a request that carries none is answered by the next step that fits', () => {
+    const refusing = parseModelScript(
+      JSON.stringify({
+        steps: [
+          { when: { has: ['别的'] }, refuse: 'reasoning' },
+          { when: {}, say: '好' },
+        ],
+        usage: true,
+      }),
+    )
+    const carried = JSON.stringify({
+      model: 'm',
+      messages: [
+        { role: 'user', content: '别的' },
+        {
+          role: 'assistant',
+          content: '好',
+          reasoning_details: [{ type: 'reasoning.encrypted', id: 'rs_1', index: 0, data: 'x' }],
+        },
+        { role: 'user', content: '再来' },
+      ],
+    })
+    let counted = 0
+    const refused = answeredBy(refusing, asked(carried), () => {
+      counted += 1
+      return undefined
+    })
+    expect(refused.step).toBe(0)
+    expect(refused.answer).toEqual({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        type: 'error',
+        error: {
+          type: 'invalid_request_error',
+          message: 'messages.1.content.0: Invalid `signature` in `thinking` block',
+        },
+      }),
+    })
+    // A refused request leaves nothing upstream: the simulation is not asked what it read or wrote.
+    expect(counted).toBe(0)
+    const bare = answeredBy(refusing, asked(chat('别的')), () => {
+      counted += 1
+      return undefined
+    })
+    expect(bare.step).toBe(1)
+    expect(bare.answer.status).toBe(200)
+    expect(counted).toBe(1)
+    expect(fittingStep(refusing, asked(chat('没有这个词')))).toBe(1)
+    const step = (given: object) => JSON.stringify({ steps: [{ when: {}, ...given }] })
+    expect(() => parseModelScript(step({ refuse: 'reasoning', say: 'a' }))).toThrow(
+      /a step that refuses answers nothing else/u,
+    )
+    expect(() => parseModelScript(step({ refuse: 'everything' }))).toThrow(/model script/u)
   })
 
   it('refuses a step that both says and generates, that only reasons, or names text of no size', () => {
@@ -520,6 +578,31 @@ describe('the operator layer with the model route of the lab gateway', () => {
     )
     const lone = { ops: local.ops.filter(op => op.id !== 'model-profiles') }
     expect(() => withCompactionTrigger(lone, '3')).toThrow(/model-profiles/u)
+  })
+
+  it('replaces the most bytes a model request may be in the row that sends, and nothing else of the layer', () => {
+    const limitsOf = (layer: typeof local) =>
+      (sendingOf(layer).sendStage as unknown as { transportLimits: Record<string, unknown> })
+        .transportLimits
+    const lowered = withRequestBytes(local, '262144')
+    expect(limitsOf(local)['maxRequestBytes']).toBe(33_554_432)
+    expect(limitsOf(lowered)).toEqual({ ...limitsOf(local), maxRequestBytes: 262_144 })
+    const others = (layer: typeof local) => layer.ops.filter(op => op.id !== 'model-records')
+    expect(others(lowered)).toEqual(others(local))
+    const { transportLimits: _was, ...rest } = sendingOf(local).sendStage as Record<string, unknown>
+    const { transportLimits: _now, ...kept } = sendingOf(lowered).sendStage as Record<
+      string,
+      unknown
+    >
+    expect(kept).toEqual(rest)
+    for (const bytes of ['0', '-1', '2.5', 'many', '', '05', ' 5', '5 ', '5x', '1e3'])
+      expect(() => withRequestBytes(local, bytes)).toThrow(
+        `request bytes: ${bytes} is not a whole number of bytes above 0`,
+      )
+    expect(limitsOf(withRequestBytes(local, '1'))['maxRequestBytes']).toBe(1)
+    expect(() => withRequestBytes({ ops: [] }, '3')).toThrow(
+      'request bytes: the operator layer has no send stage in model-records',
+    )
   })
 
   it('refuses a layer without the row that sends, or without its send stage: the script would never be asked', () => {

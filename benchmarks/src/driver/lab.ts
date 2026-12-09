@@ -176,6 +176,8 @@ export async function startLab(
     script: object
     files?: Readonly<Record<string, number>>
     compactionTrigger?: string
+    /** The most bytes a model request may be, in place of the limit of the release. */
+    requestBytes?: string
     profileTo?: string
   }>,
 ): Promise<Lab> {
@@ -223,6 +225,7 @@ export async function startLab(
       ...(input.compactionTrigger === undefined
         ? []
         : ['--compaction-trigger', input.compactionTrigger]),
+      ...(input.requestBytes === undefined ? [] : ['--request-bytes', input.requestBytes]),
     ],
     { cwd: input.directory, env, stdio: ['pipe', 'pipe', 'pipe'] },
   )

@@ -752,7 +752,10 @@ describe('the suites', () => {
       'cache',
     ])
     for (const suite of SUITES) {
-      expect(suite.tiers).toEqual(['short', 'full'])
+      // The cache suite has one tier more: its other assembly, on the default model of the release.
+      expect(suite.tiers).toEqual(
+        suite.id === 'cache' ? ['short', 'full', 'automatic'] : ['short', 'full'],
+      )
       expect(suite.paths).toContain('packages/storage')
       expect(suite.limits.length).toBeGreaterThan(0)
       const short = suite.plan('short')

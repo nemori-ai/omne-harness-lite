@@ -36,7 +36,16 @@ const ANSWERS =
 const answers = (given: Answer): boolean =>
   (given.say === undefined || given.text === undefined) &&
   (given.say !== undefined || given.text !== undefined || given.call !== undefined)
-const step = z.strictObject({ when, ...answer }).refine(answers, ANSWERS)
+const REFUSES = 'a step that refuses answers nothing else'
+const step = z
+  .strictObject({ when, ...answer, refuse: z.literal('reasoning').optional() })
+  .refine(given => given.refuse !== undefined || answers(given), ANSWERS)
+  .refine(
+    given =>
+      given.refuse === undefined ||
+      [given.say, given.text, given.call, given.reasoning].every(each => each === undefined),
+    REFUSES,
+  )
 const MARK = /^[A-Za-z0-9_]+$/u
 const follow = z
   .strictObject({
@@ -165,7 +174,6 @@ function usageFrame(counted: Counted, said: string, found: Answer | undefined): 
     choices: [],
     usage: {
       prompt_tokens: cached?.prompt ?? tokens(counted.asked),
-      // An upstream that caches by itself reports no write: the member is then left out of the frame.
       prompt_tokens_details:
         cached === undefined
           ? NOTHING_CACHED
@@ -295,8 +303,23 @@ function followed(given: Follow, body: string): Fitting | undefined {
   return undefined
 }
 
+const CARRIED = '"reasoning.encrypted"'
+const REASONING_REFUSED: GatewayAnswer = {
+  status: 400,
+  contentType: 'application/json',
+  body: JSON.stringify({
+    type: 'error',
+    error: {
+      type: 'invalid_request_error',
+      message: 'messages.1.content.0: Invalid `signature` in `thinking` block',
+    },
+  }),
+}
+
 function fitting(given: ModelScript, body: string): Fitting | undefined {
-  const at = given.steps.findIndex(rule => fits(rule.when, body))
+  const at = given.steps.findIndex(
+    rule => fits(rule.when, body) && (rule.refuse === undefined || body.includes(CARRIED)),
+  )
   const rule = given.steps[at]
   if (rule !== undefined) return { index: at, answer: rule }
   const found = given.follow === undefined ? undefined : followed(given.follow, body)
@@ -308,7 +331,7 @@ function fitting(given: ModelScript, body: string): Fitting | undefined {
 export function answeredBy(
   given: ModelScript,
   request: Parameters<GatewayScript>[0],
-  cached?: CacheUsage,
+  cached?: () => CacheUsage | undefined,
 ): Readonly<{ step: number | null; answer: GatewayAnswer }> {
   const decision = decisionOf(request.rawBody)
   if (decision !== null) {
@@ -316,11 +339,11 @@ export function answeredBy(
     return { step: null, answer: decisionAnswer(judged, decision) }
   }
   const found = fitting(given, request.body)
+  if (found !== undefined && 'refuse' in found.answer && found.answer.refuse !== undefined)
+    return { step: found.index, answer: REASONING_REFUSED }
   const model = (JSON.parse(request.body) as { model?: string }).model ?? 'm'
-  return {
-    step: found?.index ?? null,
-    answer: chatAnswer(found?.answer, model, given.usage ? { asked: request.body, cached } : null),
-  }
+  const counted = given.usage ? { asked: request.body, cached: cached?.() } : null
+  return { step: found?.index ?? null, answer: chatAnswer(found?.answer, model, counted) }
 }
 
 export const fittingStep = (
@@ -359,6 +382,17 @@ const withSendStage = <L extends Layer>(layer: L, row: Operation, sendStage: obj
 export function withModelRoute<L extends Layer>(layer: L, url: string): L {
   const { row, sendStage } = sendingRow(layer, 'model script')
   return withSendStage(layer, row, { ...sendStage, endpoints: { openrouter: url } })
+}
+
+export function withRequestBytes<L extends Layer>(layer: L, bytes: string): L {
+  if (!/^[1-9][0-9]*$/u.test(bytes))
+    throw new Error(`request bytes: ${bytes} is not a whole number of bytes above 0`)
+  const { row, sendStage } = sendingRow(layer, 'request bytes')
+  const limits = sendStage['transportLimits'] as Readonly<Record<string, unknown>> | undefined
+  return withSendStage(layer, row, {
+    ...sendStage,
+    transportLimits: { ...limits, maxRequestBytes: Number(bytes) },
+  })
 }
 
 const PROFILES_ROW = 'model-profiles'

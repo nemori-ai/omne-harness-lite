@@ -151,7 +151,7 @@ describe('the prefix cache the scripted gateway simulates', () => {
     })
   })
 
-  it('reads the longest prefix an earlier request began with on an interface without marks, and reports no write', () => {
+  it('reads the longest prefix an earlier request began with on an interface without marks, and reports a write of nothing, as the recorded upstreams of that kind do', () => {
     const cache = createGatewayCache()
     const first = responses([LONG])
     const next = responses([LONG, 'an answer', 'more'])
@@ -159,13 +159,13 @@ describe('the prefix cache the scripted gateway simulates', () => {
     expect(begun === null ? null : usageOf(begun)).toEqual({
       prompt: tokensAt(first, 3),
       read: 0,
-      written: undefined,
+      written: 0,
     })
     const taken = cache.take({ path: RESPONSES, rawBody: next }, 1_000)
     expect(taken === null ? null : usageOf(taken)).toEqual({
       prompt: tokensAt(next, 5),
       read: tokensAt(first, 3),
-      written: undefined,
+      written: 0,
     })
   })
 
@@ -243,7 +243,7 @@ describe('a script that turns the cache simulation on', () => {
   it('reports what the simulation read and wrote in place of zeros', () => {
     const script = parseModelScript(JSON.stringify({ steps, usage: true, cache: true }))
     const usage = { prompt: 900, read: 600, written: 250 }
-    const { answer } = answeredBy(script, asked(MESSAGES, messages([LONG])), usage)
+    const { answer } = answeredBy(script, asked(MESSAGES, messages([LONG])), () => usage)
     expect(usageOfReply(answer.body)).toEqual([
       {
         prompt_tokens: 900,
@@ -259,14 +259,14 @@ describe('a script that turns the cache simulation on', () => {
     expect(said).toContain('"cache_creation_input_tokens":250')
   })
 
-  it('reports no write at all where the upstream caches by itself', () => {
+  it('reports a write of nothing where the upstream caches by itself: the product then knows the input of the request', () => {
     const script = parseModelScript(JSON.stringify({ steps, usage: true, cache: true }))
-    const usage = { prompt: 900, read: 600, written: undefined }
-    const { answer } = answeredBy(script, asked(RESPONSES, responses([LONG])), usage)
+    const usage = { prompt: 900, read: 600, written: 0 }
+    const { answer } = answeredBy(script, asked(RESPONSES, responses([LONG])), () => usage)
     expect(usageOfReply(renderReply(RESPONSES, answer).body)).toEqual([
       {
         input_tokens: 900,
-        input_tokens_details: { cached_tokens: 600 },
+        input_tokens_details: { cached_tokens: 600, cache_write_tokens: 0 },
         output_tokens: 1,
         output_tokens_details: { reasoning_tokens: 0 },
         cost: 0,

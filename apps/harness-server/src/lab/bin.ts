@@ -27,6 +27,7 @@ import {
   parseModelScript,
   providerUrlOf,
   withCompactionTrigger,
+  withRequestBytes,
   withModelRoute,
   type ModelScript,
 } from './model-gateway/script.ts'
@@ -47,11 +48,12 @@ import {
 const USAGE =
   'usage: harness-server-lab setup [setup options]\n' +
   '       harness-server-lab serve [serve options] [--skip <duration>] [--speed <factor>] [--model-script <file>]\n' +
-  '           [--examiner-model <model>] [--compaction-trigger <percent>]\n' +
+  '           [--examiner-model <model>] [--compaction-trigger <percent>] [--request-bytes <bytes>]\n' +
   '--model-script: the model is a script read from the file at each request, not a provider;\n' +
   '    the requests its `provider` rules fit go to the provider as they came.\n' +
   '--examiner-model: every examination of a goal runs under this model, whatever the tenant set.\n' +
   '--compaction-trigger: a compaction is due at this share of the window of the model, 1 to 100.\n' +
+  '--request-bytes: a model request may be this many bytes at most.\n' +
   'Control lines on standard input: read | skip <duration> | set <UTC instant> | speed <factor> | readings | entry-kinds | cache-reasons'
 
 const LAB_OPTIONS = {
@@ -61,6 +63,7 @@ const LAB_OPTIONS = {
   'model-script': { type: 'string' },
   'examiner-model': { type: 'string' },
   'compaction-trigger': { type: 'string' },
+  'request-bytes': { type: 'string' },
 } as const
 
 const PROTOCOL = 'simulated-clock'
@@ -112,10 +115,13 @@ async function scriptedModel(
   const gateway = await startModelGateway(
     request => {
       const script = read()
-      const taken = script.cache ? cache.take(request, now()) : null
-      const cached = taken === null ? undefined : usageOf(taken)
-      const { step, answer } = answeredBy(script, request, cached)
-      const told = taken === null ? request : { ...request, wire: shapeOf(taken) }
+      // A request the script refuses leaves nothing upstream: the simulation takes only what is answered.
+      const held: { taken: ReturnType<typeof cache.take> } = { taken: null }
+      const { step, answer } = answeredBy(script, request, () => {
+        held.taken = script.cache ? cache.take(request, now()) : null
+        return held.taken === null ? undefined : usageOf(held.taken)
+      })
+      const told = held.taken === null ? request : { ...request, wire: shapeOf(held.taken) }
       recordWriter(stepLine(told, counted, step))
       return answer
     },
@@ -154,6 +160,17 @@ function withTrigger(inputs: ServeInputs, percent: string | undefined): ServeInp
     return { ...inputs, operator: withCompactionTrigger(layer, percent) }
   } catch (error) {
     throw new UsageError(`--compaction-trigger: ${(error as Error).message}`)
+  }
+}
+
+function withBytes(inputs: ServeInputs, bytes: string | undefined): ServeInputs {
+  if (bytes === undefined) return inputs
+  const layer = inputs.operator as Parameters<typeof withRequestBytes>[0] | undefined
+  if (layer === undefined) throw new UsageError('--request-bytes needs an operator layer')
+  try {
+    return { ...inputs, operator: withRequestBytes(layer, bytes) }
+  } catch (error) {
+    throw new UsageError(`--request-bytes: ${(error as Error).message}`)
   }
 }
 
@@ -198,13 +215,14 @@ async function serve(argv: readonly string[]): Promise<number> {
     'model-script': script,
     'examiner-model': examiner,
     'compaction-trigger': trigger,
+    'request-bytes': bytes,
     ...given
   } = values
   const model = await labModel(script, counted, () => clock.source.now())
   try {
-    const inputs = withTrigger(
-      model.route(await serveInputs({ ...given, 'state-root': dir })),
-      trigger,
+    const inputs = withBytes(
+      withTrigger(model.route(await serveInputs({ ...given, 'state-root': dir })), trigger),
+      bytes,
     )
     const stop = values['stop-on-stdin-close'] === true
     const plugins = {

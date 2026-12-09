@@ -1,5 +1,5 @@
-import { mkdirSync, realpathSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import {
   judgeCount,
   type Control,
@@ -11,9 +11,11 @@ import {
 import { coverageGate } from '../coverage.ts'
 import { clientOf, type Client, type UsageRecord } from '../driver/client.ts'
 import { startLab, type Lab, type StepLine } from '../driver/lab.ts'
+import { noisePng } from '../driver/png.ts'
 import {
   inputOf,
   LIST,
+  roundMark,
   scriptOf,
   SUMMARY_WORDS,
   type Call,
@@ -40,13 +42,13 @@ export const PLACE_LENGTH = 160
  * A directory under `base` whose path is of one length wherever `base` is. The product tells the model where it
  * runs, so a request is as long as that path: with one length the counts do not move with where the checkout lies.
  */
-export function placeIn(base: string): string {
-  const room = PLACE_LENGTH - base.length - 1
+export function placeIn(base: string, name = ''): string {
+  const room = PLACE_LENGTH - base.length - 1 - name.length
   if (room < 1)
     throw new Error(
       `${base} is too long for a lab directory of ${String(PLACE_LENGTH)} bytes: the counts of the cache suite would move with it`,
     )
-  return join(base, 'l'.repeat(room))
+  return join(base, `${'l'.repeat(room)}${name}`)
 }
 
 /** One model request: what the gateway saw of it on the wire, and the account the product gave of it. */
@@ -76,6 +78,8 @@ export type ScenarioRun = Readonly<{
 
 export type CacheRun = Readonly<{
   scenarios: readonly ScenarioRun[]
+  /** The upstream of the assembly caches by the marks of a request; false: it caches by itself. */
+  marks: boolean
   /** Every reason the product can give for a request to read less, as the lab tells them. */
   reasons: readonly string[]
   digests: readonly string[]
@@ -181,11 +185,18 @@ const QUANTITIES = [
 
 type Judgment = Readonly<{ gates: readonly Gate[]; controls: readonly Control[] }>
 
-function countGates(scenario: string, placed: Placed): Judgment {
+type Quantity = (typeof QUANTITIES)[number]
+const UNEXPLAINED: readonly Quantity[] = QUANTITIES.filter(([, key]) => key === 'unexplained')
+
+function countGates(
+  scenario: string,
+  placed: Placed,
+  quantities: readonly Quantity[] = QUANTITIES,
+): Judgment {
   const { sent, cache } = placed.request
   const expected = expectedOf({ event: placed.event, sent, continued: placed.continued })
   const measured = { read: cache.read, ...cache.lost }
-  const judged = QUANTITIES.map(([quantity, key]) => {
+  const judged = quantities.map(([quantity, key]) => {
     const name = `${quantity}, ${scenario}, ${placed.at} (${placed.label})`
     const expectation = { value: expected[key], from: expected.from, budget: expected[key] }
     const verdict = judgeCount(measured[key], expectation)
@@ -217,10 +228,74 @@ function countGates(scenario: string, placed: Placed): Judgment {
   }
 }
 
+const WIRE =
+  'the request lines of the gateway: the longest beginning this request shares with an earlier one, against all of the request it continues'
+
+/** Whether a request began with all of the one it continues, where it should, and with less, where it should not. */
+function wireGate(scenario: string, placed: Placed): Judgment {
+  const left = placed.continued?.tokens
+  if (left === undefined) return { gates: [], controls: [] }
+  const name = `the beginning on the wire, ${scenario}, ${placed.at} (${placed.label})`
+  const whole = placed.event === 'extends'
+  const state = (best: number): Gate['state'] => (best >= left === whole ? 'pass' : 'fail')
+  const { best } = placed.request.sent
+  const samples = [
+    ['pass', whole ? left : 0],
+    ['fail', whole ? left - 1 : left],
+  ] as const
+  return {
+    gates: [
+      {
+        name,
+        from: WIRE,
+        state: state(best),
+        detail: `began with ${String(best)} of the ${String(left)} tokens of the request it continues; expected ${whole ? 'all of them' : 'less'}`,
+      },
+    ],
+    controls: samples.map(([expected, sample]) => ({
+      gate: name,
+      expected,
+      state: state(sample),
+      detail: `a beginning of ${String(sample)} of ${String(left)}`,
+    })),
+  }
+}
+
+const HEAD_REMINDER = {
+  card: '#2183',
+  reason:
+    'a reminder at the head of the history is counted into the system layer of the wire, so a compaction that replaces it leaves the system layer changed with no reason for it',
+}
+
+/** The gates of one request: four counts where the upstream caches by marks, two where it caches by itself. */
+function requestGates(scenario: string, placed: Placed, marks: boolean): Judgment {
+  if (marks) return countGates(scenario, placed)
+  const [counted, wire] = [countGates(scenario, placed, UNEXPLAINED), wireGate(scenario, placed)]
+  const moved =
+    placed.event === 'rewritten' && placed.continued?.fixed !== placed.request.sent.fixed
+  return {
+    gates: [
+      ...counted.gates.map(gate => (moved ? { ...gate, known: HEAD_REMINDER } : gate)),
+      ...wire.gates,
+    ],
+    controls: [...counted.controls, ...wire.controls],
+  }
+}
+
 const BOOKS =
   'the two books of the suite: the request lines of the gateway and the usage records of the product, one for one'
 
-function scenarioGates(scenario: ScenarioRun): Judgment {
+const KEEPS: readonly Event[] = ['first', 'extends']
+
+/** Whether, by the book of the gateway, the change the scenario made before a request cost it anything: a change that cost nothing did not happen. */
+function lostBy(placed: Placed): boolean {
+  if (isSummary(placed.request) || KEEPS.includes(placed.event)) return true
+  const { sent } = placed.request
+  const expected = expectedOf({ event: placed.event, sent, continued: placed.continued })
+  return expected.declared + expected.expired > 0
+}
+
+function scenarioGates(scenario: ScenarioRun, marks: boolean): Judgment {
   const placed = placedIn(scenario)
   const name = `the accounts of ${scenario.name} are those of the requests the gateway saw`
   if (typeof placed === 'string')
@@ -234,14 +309,20 @@ function scenarioGates(scenario: ScenarioRun): Judgment {
     state: 'pass',
     detail: `${String(placed.length)} requests, each the size of its account`,
   }
-  const judged = placed.map(each => countGates(scenario.name, each))
+  const judged = placed.map(each => requestGates(scenario.name, each, marks))
   const reached = scenario.reaches.map((label): Gate => {
-    const found = placed.filter(each => each.label === label).length
+    const named = placed.filter(each => each.label === label)
+    const idle = named.filter(each => !lostBy(each))
+    const found = named.length - idle.length
     return {
       name: `the scenario ${scenario.name} reached ${label}`,
       from: 'the scenario itself: what it is there to walk through',
       state: found > 0 ? 'pass' : 'blocked',
-      detail: `${String(found)} of its ${String(placed.length)} requests`,
+      detail: `${String(found)} of its ${String(placed.length)} requests${
+        idle.length === 0
+          ? ''
+          : `; ${String(idle.length)} named so lost nothing: ${idle.map(each => each.at).join(', ')}`
+      }`,
     }
   })
   return {
@@ -305,14 +386,48 @@ function readingsOf(scenario: ScenarioRun): readonly Reading[] {
 /** A session the model of a round dispatches: the chain its requests are, and how its first request stands to the dispatching one. */
 export type Child = Readonly<{ chain: string; event: Event }>
 
-/** One thing a scenario does: a round of the session, a move of the clock, or a command of the client on the session. */
+export type Round = Readonly<{
+  kind: 'round'
+  shape: RoundShape
+  child?: Child
+  /** Images of noise attached to the input, each a file of its own. */
+  images?: number
+  /** The reply that ends the round carries reasoning. */
+  thinks?: true
+  /** The upstream refuses the reasoning state the request of the round carries, and is sent it again without. */
+  refused?: true
+  /** What the scenario made of the first request of the round that was answered. */
+  makes?: Event
+}>
+/** A command of the client: on the session unless it is of the tenant. `{dir}` in an argument is the directory of the scenario, `{name}` what a command before it kept under that name. */
+export type Command = Readonly<{
+  kind: 'command'
+  args: readonly string[]
+  of?: 'tenant'
+  /** The members of what the command prints that later commands name. */
+  keeps?: readonly string[]
+  makes: Event | null
+}>
+/** Files under the directory of the scenario, by their path in it; `{dir}` in their text is that directory. */
+export type Files = Readonly<{ kind: 'files'; files: Readonly<Record<string, string>> }>
+
+/** One thing a scenario does. What an act `makes` names the next request of the session that is answered. */
 export type Act =
-  | Readonly<{ kind: 'round'; shape: RoundShape; child?: Child }>
+  | Round
   | Readonly<{ kind: 'wait'; duration: string; makes: Event | null }>
-  | Readonly<{ kind: 'command'; args: readonly string[]; makes: Event }>
+  | Command
+  | Files
 
 export type Scenario = Readonly<{
   name: string
+  /** The definition its session is opened under: `coding` unless it names one. */
+  definition?: string
+  /** The most bytes a model request may be in the lab it runs in, where that is not the limit of the release. */
+  requestBytes?: string
+  /** What is done as the tenant before the session is opened. */
+  setup?: readonly (Command | Files)[]
+  /** A file under its directory that is there once it was walked, where no count would tell that it was not. */
+  leaves?: string
   acts: readonly Act[]
   /** The kinds of request it must reach, by their label. */
   reaches: readonly string[]
@@ -349,6 +464,55 @@ const RULES: readonly Readonly<{ rule: object; chain: string }>[] = [
   { rule: { when: { has: [FORKED] }, say: 'done' }, chain: CHILD },
 ]
 const OTHER_MODEL = 'anthropic/claude-sonnet-5.5'
+const PLAIN: Round = { kind: 'round', shape: { steps: [] } }
+const plain = (count: number): Round[] => Array.from({ length: count }, () => PLAIN)
+const SMALL_REQUESTS = '262144'
+const IMAGE_BYTES = 30_000
+
+const REVIEWER = 'reviewer'
+const TOOLS: readonly string[] = ['Files', 'Tools']
+const agentMd = (mark: string, tools: readonly string[]): string => `---
+name: ${REVIEWER}
+summary: Reviews one file and reports what it found.
+references:
+${tools.map(tool => `  - { category: tool, name: ${tool}, resident: true }`).join('\n')}
+---
+You review code, ${mark}. ${'Read the file before you judge it. '.repeat(120)}
+`
+/** The definition of the tenant as it is from here on; `makes` names the request of the run that adopts it. */
+const defined = (mark: string, tools: readonly string[], makes: Event | null): [Files, Command] => [
+  { kind: 'files', files: { [`${REVIEWER}/AGENT.md`]: agentMd(mark, tools) } },
+  {
+    kind: 'command',
+    of: 'tenant',
+    args: ['asset', 'create', `AgentDefinition:${REVIEWER}`, '--dir', `{dir}/${REVIEWER}`],
+    makes,
+  },
+]
+/** A command extension that marks the first reply of the history in every request it passes. */
+const REWRITER: Readonly<Record<string, string>> = {
+  'rewriter/extension.json': JSON.stringify({
+    name: 'rewriter',
+    position: 'before_model_call',
+    power: 'rewrite',
+    implementation: {
+      kind: 'command',
+      interpreter: 'node',
+      entry: 'rewrite.mjs',
+      timeout: 'PT30S',
+    },
+  }),
+  'rewriter/rewrite.mjs': `import { writeFileSync } from 'node:fs'
+let text = ''
+for await (const chunk of process.stdin) text += chunk
+const { subject } = JSON.parse(text).input
+const reply = subject.preparation.input.messages.find(message => message.role === 'assistant')
+const block = reply?.blocks.find(each => each.kind === 'text')
+if (block !== undefined) block.text += ' [noted]'
+writeFileSync('{dir}/rewriter.ran', '')
+process.stdout.write(JSON.stringify(block === undefined ? { kind: 'observed' } : { kind: 'rewrite', subject }))
+`,
+}
 
 const scenariosOf = (extension: number, compaction: number): readonly Scenario[] => [
   { name: 'extension', acts: listing(extension), reaches: [], reasons: ['none'] },
@@ -400,36 +564,185 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
     reaches: [],
     reasons: [],
   },
+  {
+    name: 'instructions rewritten',
+    // A new run adopts the definition as it then is. Today the request after is whatever the history holds
+    // written again; once a change of the beginning compacts first (C18 of #2160) and the history is past the
+    // share that calls for it, a summary request comes in between: that scenario comes with that share.
+    definition: REVIEWER,
+    setup: defined('first', TOOLS, null),
+    acts: [...plain(2), ...defined('second', TOOLS, 'system-changed'), ...plain(2)],
+    reaches: [LABELS['system-changed']],
+    reasons: ['system-prompt'],
+  },
+  {
+    name: 'resident admitted',
+    // Today a tool the definition newly keeps resident enters the tool declarations of the next run, and they
+    // come first. Once the two layers stand still within an epoch (C10 and C13 of #2160) this becomes `extends`.
+    definition: REVIEWER,
+    setup: defined('first', TOOLS, null),
+    acts: [...plain(2), ...defined('first', [...TOOLS, 'Shell'], 'tools-changed'), ...plain(2)],
+    reaches: [LABELS['tools-changed']],
+    reasons: ['tool-set'],
+  },
+  {
+    name: 'guidance withdrawn',
+    // The guidance of a workspace stays in the history after the session leaves it, and is taken out of every
+    // later request once the workspace can no longer be read.
+    setup: [
+      {
+        kind: 'files',
+        files: { 'held/AGENTS.md': `# Guidance\n${'Keep every change small. '.repeat(200)}\n` },
+      },
+      {
+        kind: 'command',
+        of: 'tenant',
+        args: ['workspace', 'register', '{dir}/held'],
+        keeps: ['workspace', 'instance'],
+        makes: null,
+      },
+    ],
+    acts: [
+      {
+        kind: 'command',
+        args: ['select-resource', '--workspace', '{workspace}', '--instance', '{instance}'],
+        makes: null,
+      },
+      ...plain(2),
+      { kind: 'command', args: ['select-resource', '--none'], makes: null },
+      ...plain(1),
+      {
+        kind: 'command',
+        of: 'tenant',
+        args: ['workspace', 'destroy', '{workspace}', '--yes'],
+        makes: 'spliced',
+      },
+      ...plain(2),
+    ],
+    reaches: [LABELS.spliced],
+    reasons: ['withdrawn'],
+  },
+  {
+    name: 'extension rewrites',
+    // Today what an extension rewrites before a model call does not reach the request: the rewrite is recorded,
+    // the request states the reason `extension`, and it still begins with all the one before it left. So the
+    // requests after the extension is turned on extend, and lose nothing; that the extension ran is told by the
+    // file it leaves. Once a rewrite reaches the request, the first of them is `spliced` at the reply it marks.
+    // The definition is a small one: a command extension hands the whole request back, and no more than
+    // 64 KiB of it is taken.
+    definition: REVIEWER,
+    setup: [
+      ...defined('first', TOOLS, null),
+      { kind: 'files', files: REWRITER },
+      {
+        kind: 'command',
+        of: 'tenant',
+        args: ['asset', 'create', 'loop-extension:rewriter', '--dir', '{dir}/rewriter'],
+        makes: null,
+      },
+    ],
+    acts: [
+      ...plain(2),
+      {
+        kind: 'command',
+        of: 'tenant',
+        args: ['setting', 'set', 'loop-extension:rewriter', 'run', '--value', 'true'],
+        makes: null,
+      },
+      ...plain(2),
+    ],
+    leaves: 'rewriter.ran',
+    reaches: [],
+    reasons: ['extension'],
+  },
+  {
+    name: 'reasoning refused',
+    // The upstream refuses the reasoning state of the first reply from the third round on, as it does once a
+    // signature no longer holds: each request is sent again without it. The first of them reads up to that
+    // reply; the ones after extend it.
+    acts: [
+      { ...PLAIN, thinks: true },
+      PLAIN,
+      { ...PLAIN, refused: true, makes: 'spliced' },
+      { ...PLAIN, refused: true },
+    ],
+    reaches: [LABELS.spliced],
+    reasons: ['replay-dropped'],
+  },
+  {
+    name: 'image left out',
+    // The lab of this scenario takes requests of a quarter of a mebibyte: the fifth image no longer fits
+    // beside the four before it, and the oldest are left out of that request and of every one after.
+    requestBytes: SMALL_REQUESTS,
+    acts: [
+      PLAIN,
+      { ...PLAIN, images: 2 },
+      { ...PLAIN, images: 2 },
+      { ...PLAIN, images: 1, makes: 'spliced' },
+      PLAIN,
+    ],
+    reaches: [LABELS.spliced],
+    reasons: ['media-omitted'],
+  },
 ]
 
-/** The reply that dispatches carries reasoning, as that of a model that thinks does: a reply then names its call, and by that name a forked session finds the call it continues. */
-const DISPATCH_REASONING = { seed: 3, bytes: 200 }
+/** The reasoning of a reply that carries some. The reply that dispatches does, as that of a model that thinks: a reply then names its call, and by that name a forked session finds the call it continues. */
+const REPLY_REASONING = { seed: 3, bytes: 200 }
 
-/** The script of a run of scenarios, and where each of its steps answers. */
-export function scriptedOf(scenarios: readonly Scenario[]): Script {
+export type Scripted = Script & Readonly<{ chains: readonly string[] }>
+
+/** The script of a run of scenarios, where each of its steps answers, and the chain each step that answers no round is for. */
+export function scriptedOf(scenarios: readonly Scenario[]): Scripted {
   const rounds = scenarios.flatMap(scenario =>
     scenario.acts.flatMap(act => (act.kind === 'round' ? [act] : [])),
   )
+  // A refusal comes before every other step: the request it fits is the one the round would answer.
+  const refusals = rounds.flatMap((act, at) =>
+    act.refused === true
+      ? [
+          {
+            rule: {
+              when: { has: [roundMark(at + 1)], lacks: [roundMark(at + 2)] },
+              refuse: 'reasoning',
+            },
+            chain: MAIN,
+          },
+        ]
+      : [],
+  )
+  const first = [...refusals, ...RULES]
   const { script, places } = scriptOf(
     rounds.map(act => act.shape),
-    RULES.map(each => each.rule),
+    first.map(each => each.rule),
   )
   const steps = script.steps.map((step, at) => {
     const place = places[at]
-    const dispatches = place != null && place.step === 1 && rounds[place.round - 1]?.child
-    return dispatches === undefined || dispatches === false
-      ? step
-      : { ...step, reasoning: DISPATCH_REASONING }
+    const round = place == null ? undefined : rounds[place.round - 1]
+    const reasons =
+      place != null &&
+      ((round?.child !== undefined && place.step === 1) ||
+        (round?.thinks === true && place.step === 'end'))
+    return reasons ? { ...step, reasoning: REPLY_REASONING } : step
   })
-  return { script: { ...script, steps }, places }
+  return { script: { ...script, steps }, places, chains: first.map(each => each.chain) }
 }
 
-const TIERS: Readonly<Record<string, readonly Scenario[]>> = {
-  short: scenariosOf(2, 12),
-  full: scenariosOf(8, 24),
+/** The scenarios of a tier and the model its sessions run on; no model is the default one of the release. */
+type Tier = Readonly<{ scenarios: readonly Scenario[]; model?: string }>
+
+// The default model of the release is on an engine that places no marks: its upstream caches by itself, and
+// the simulation of that was measured against no upstream. Its tier walks the two scenarios that need no more
+// of the simulation than the longest beginning two requests share.
+const AUTOMATIC = ['extension', 'compaction']
+const TIERS: Readonly<Record<string, Tier>> = {
+  short: { scenarios: scenariosOf(2, 12), model: MODEL },
+  full: { scenarios: scenariosOf(8, 24), model: MODEL },
+  automatic: {
+    scenarios: scenariosOf(2, 12).filter(scenario => AUTOMATIC.includes(scenario.name)),
+  },
 }
 
-function tierOf(name: string): readonly Scenario[] {
+function tierOf(name: string): Tier {
   const tier = TIERS[name]
   if (tier === undefined) throw new Error(`cache has no tier ${name}`)
   return tier
@@ -466,13 +779,13 @@ export function reasonsGate(known: readonly string[], scenarios: readonly Scenar
 const everyScenario = (): readonly Scenario[] => [
   ...new Map(
     Object.values(TIERS)
-      .flat()
+      .flatMap(tier => tier.scenarios)
       .map(scenario => [scenario.name, scenario] as const),
   ).values(),
 ]
 
 export function measuredOf(run: CacheRun): Measured {
-  const judged = run.scenarios.map(scenarioGates)
+  const judged = run.scenarios.map(scenario => scenarioGates(scenario, run.marks))
   return {
     readings: run.scenarios.flatMap(readingsOf),
     gates: [
@@ -485,17 +798,19 @@ export function measuredOf(run: CacheRun): Measured {
   }
 }
 
-/** The accounts of a session once there is one for every request the gateway saw, or what there is when the wait runs out. */
+/** The accounts of a session once there is one for every request the gateway saw, or what there is when the wait runs out. A request the upstream refused (null) has an account that is never measured. */
 async function accountsOf(
   client: Pick<Client, 'usage'>,
   session: string,
-  requests: number,
+  sent: readonly (Sent | null)[],
   waitMs: number,
 ): Promise<readonly UsageRecord[]> {
   const deadline = performance.now() + waitMs
   for (;;) {
     const accounts = await client.usage(session)
-    const settled = accounts.length >= requests && accounts.every(account => account.cache !== null)
+    const settled =
+      accounts.length >= sent.length &&
+      accounts.every((account, at) => sent[at] === null || account.cache !== null)
     if (settled || performance.now() > deadline) return accounts
     await new Promise(done => setTimeout(done, ACCOUNTS_POLL_MS))
   }
@@ -506,12 +821,23 @@ const terminals = (history: string): number => digestsOf(history).kinds['run.ter
 
 type Walk = Readonly<{
   lab: Pick<Lab, 'skip' | 'steps'>
-  client: Pick<Client, 'omne' | 'session' | 'send' | 'answered' | 'usage' | 'history' | 'children'>
+  client: Pick<
+    Client,
+    'omne' | 'enter' | 'open' | 'send' | 'answered' | 'usage' | 'history' | 'children'
+  >
   scenario: Scenario
   /** The rounds the script holds before those of this scenario. */
   roundsBefore: number
   /** Where a step of the script answers: its round and step, or the chain a step that answers no round is for. */
   script: Readonly<{ places: readonly (Place | null)[]; chains: readonly string[] }>
+  /** The model the session is opened on; none: the default one of the release. */
+  model: string | undefined
+  /** The directory the files of the scenario are written under. */
+  directory: string
+  files: Readonly<{
+    write(file: string, data: string | Uint8Array): void
+    exists(file: string): boolean
+  }>
   accountsMs: number
   settleMs: number
 }>
@@ -536,7 +862,8 @@ async function chainOf(
   given: Readonly<{
     name: string
     session: string | undefined
-    sent: readonly Sent[]
+    /** What the gateway saw of each request, in order; null for one the upstream refused. */
+    sent: readonly (Sent | null)[]
     continues: number | null
     events: Readonly<Record<number, Event>>
   }>,
@@ -545,23 +872,61 @@ async function chainOf(
   const accounts =
     given.session === undefined
       ? []
-      : await accountsOf(walk.client, given.session, sent.length, walk.accountsMs)
-  const requests = sent.flatMap((each, index) => {
-    const account = accounts[index]
-    return account === undefined ? [] : [{ sent: each, account }]
-  })
+      : await accountsOf(walk.client, given.session, sent, walk.accountsMs)
   const at = name === MAIN ? '' : `${name}: `
-  return {
-    name,
-    requests,
-    continues,
-    events,
-    ...(sent.length === accounts.length
-      ? {}
-      : {
-          mismatch: `${at}${String(sent.length)} requests, ${String(accounts.length)} accounts`,
-        }),
+  const requests: Request[] = []
+  let fault =
+    sent.length === accounts.length
+      ? undefined
+      : `${at}${String(sent.length)} requests, ${String(accounts.length)} accounts`
+  sent.forEach((each, index) => {
+    const account = accounts[index]
+    if (account === undefined) return
+    if (each !== null) requests.push({ sent: each, account })
+    else if (account.cache !== null)
+      fault ??= `${at}request ${String(index + 1)} was refused by the upstream and has a measured account`
+  })
+  return { name, requests, continues, events, ...(fault === undefined ? {} : { mismatch: fault }) }
+}
+
+/** What a scenario holds while it is walked: its session once it is opened, and what its commands kept. */
+type Doing = { session: string | undefined; kept: Record<string, string>; images: number }
+
+function written(walk: Walk, act: Files): void {
+  for (const [name, text] of Object.entries(act.files))
+    walk.files.write(join(walk.directory, name), text.replaceAll('{dir}', walk.directory))
+}
+
+async function commanded(walk: Walk, act: Command, doing: Doing): Promise<void> {
+  const { scenario } = walk
+  const filled = (argument: string): string =>
+    argument.replaceAll(/\{([a-z]+)\}/gu, (_, key: string) => {
+      const value = key === 'dir' ? walk.directory : doing.kept[key]
+      if (value === undefined)
+        throw new Error(`${scenario.name} names {${key}}, which no command before it printed`)
+      return value
+    })
+  const on = act.of === 'tenant' || doing.session === undefined ? [] : ['--session', doing.session]
+  const ran = await walk.client.omne([...act.args.map(filled), ...on])
+  const what = `omne ${act.args[0] ?? ''} of ${scenario.name}`
+  if (ran.status !== 0) throw new Error(`${what}: ${ran.stderr.trim()}`)
+  if (act.keeps === undefined) return
+  const body = (JSON.parse(ran.stdout) as { body?: Readonly<Record<string, unknown>> }).body
+  for (const key of act.keeps) {
+    const value = body?.[key]
+    if (typeof value !== 'string') throw new Error(`${what} printed no ${key}`)
+    doing.kept[key] = value
   }
+}
+
+/** The images of a round, each written as a file of its own: no two of a scenario hold the same bytes. */
+function pictured(walk: Walk, count: number, doing: Doing): readonly string[] {
+  return Array.from({ length: count }, () => {
+    doing.images += 1
+    const file = join(walk.directory, `image-${String(doing.images)}.png`)
+    walk.files.write(file, noisePng(IMAGE_BYTES, doing.images))
+    return file
+  })
 }
 
 /** Walks one scenario in a session of its own, and lays the accounts of the product beside the requests the gateway saw. */
@@ -570,62 +935,70 @@ export async function runScenario(
 ): Promise<Readonly<{ run: ScenarioRun; history: string }>> {
   const { lab, client, scenario, script } = walk
   await lab.skip(APART)
-  const session = await client.session('coding', MODEL)
+  await client.enter()
+  const doing: Doing = { session: undefined, kept: {}, images: 0 }
+  for (const act of scenario.setup ?? [])
+    if (act.kind === 'files') written(walk, act)
+    else await commanded(walk, act, doing)
+  const session = await client.open(scenario.definition ?? 'coding', walk.model)
+  doing.session = session
   const opened = lab.steps().length
   const lines = (): readonly StepLine[] => lab.steps().slice(opened)
   const chainAt = (line: StepLine): string =>
     line.step === null || script.places[line.step] != null
       ? MAIN
       : (script.chains[line.step] ?? MAIN)
-  const sentBy = (chain: string): readonly StepLine[] =>
-    lines().filter(line => line.wire !== undefined && chainAt(line) === chain)
+  const seenBy = (chain: string): readonly StepLine[] =>
+    lines().filter(line => chainAt(line) === chain)
+  const answeredBy = (chain: string): readonly StepLine[] =>
+    seenBy(chain).filter(line => line.wire !== undefined)
   const events: Record<number, Event> = {}
   const dispatched: Readonly<{ child: Child; round: number }>[] = []
   let rounds = 0
   for (const act of scenario.acts) {
     if (act.kind === 'wait') await lab.skip(act.duration)
-    if (act.kind === 'command') {
-      const ran = await client.omne([...act.args, '--session', session])
-      if (ran.status !== 0)
-        throw new Error(`omne ${act.args[0] ?? ''} of ${scenario.name}: ${ran.stderr.trim()}`)
-    }
-    if (act.kind !== 'round') {
-      if (act.makes !== null) events[sentBy(MAIN).length] = act.makes
-      continue
-    }
+    if (act.kind === 'files') written(walk, act)
+    if (act.kind === 'command') await commanded(walk, act, doing)
+    if ('makes' in act && act.makes != null) events[answeredBy(MAIN).length] = act.makes
+    if (act.kind !== 'round') continue
     rounds += 1
     const number = walk.roundsBefore + rounds
-    const input = await client.send(session, inputOf(number, act.shape))
+    const attached = pictured(walk, act.images ?? 0, doing)
+    const input = await client.send(session, inputOf(number, act.shape), attached)
     await client.answered(session, input, ROUND_MS)
     if (act.child !== undefined) dispatched.push({ child: act.child, round: number })
   }
   const children =
     dispatched.length === 0 ? [] : await settled(walk, session, rounds + dispatched.length)
+  if (scenario.leaves !== undefined && !walk.files.exists(join(walk.directory, scenario.leaves)))
+    throw new Error(
+      `${scenario.name} left no ${scenario.leaves}: what it is there to walk through did not happen`,
+    )
   const unanswered = lines().filter(line => line.step === null).length
   if (unanswered > 0)
     throw new Error(
       `${String(unanswered)} model requests of ${scenario.name} found no step of the script`,
     )
-  const wires = (chain: string): readonly Sent[] =>
-    sentBy(chain).flatMap(line => (line.wire === undefined ? [] : [line.wire]))
+  const sentBy = (chain: string): readonly (Sent | null)[] =>
+    seenBy(chain).map(line => line.wire ?? null)
   const main = await chainOf(walk, {
     name: MAIN,
     session,
-    sent: wires(MAIN),
+    sent: sentBy(MAIN),
     continues: null,
     events,
   })
   const others = await Promise.all(
     dispatched.map(({ child, round: number }, index) => {
       // The request that dispatched: the one the first step of that round answered.
-      const from = sentBy(MAIN).findIndex(line => {
+      const from = answeredBy(MAIN).findIndex(line => {
         const place = line.step === null ? null : script.places[line.step]
         return place?.round === number && place.step === 1
       })
       return chainOf(walk, {
         name: child.chain,
         session: children[index],
-        sent: wires(child.chain),
+        sent: sentBy(child.chain),
         continues: from,
         events: { 0: child.event },
       })
@@ -640,54 +1013,96 @@ export async function runScenario(
 const roundsOf = (scenario: Scenario): readonly RoundShape[] =>
   scenario.acts.flatMap(act => (act.kind === 'round' ? [act.shape] : []))
 
-async function runCache(
-  place: Parameters<Suite['measure']>[1],
+const FILES: Walk['files'] = {
+  write: (file, data) => {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, data)
+  },
+  exists: existsSync,
+}
+
+/** The scenarios that run in one lab: those that ask the same of it, in the order of the tier. */
+export function labsOf(
   scenarios: readonly Scenario[],
-): Promise<CacheRun> {
-  const { script, places } = scriptedOf(scenarios)
-  const directory = placeIn(realpathSync(place.dataDirectory))
-  mkdirSync(directory)
-  const lab = await startLab({
-    root: place.root,
-    directory,
-    script: { ...script, cache: true },
-    compactionTrigger: TRIGGER,
-  })
-  try {
-    const client = clientOf({ root: place.root, directory, server: lab.server })
-    const from = performance.now()
-    const runs: ScenarioRun[] = []
-    const digests: string[] = []
-    const kinds: Record<string, number> = {}
-    let roundsBefore = 0
-    for (const scenario of scenarios) {
-      const { run, history } = await runScenario({
-        lab,
-        client,
-        scenario,
-        roundsBefore,
-        script: { places, chains: RULES.map(each => each.chain) },
-        accountsMs: ACCOUNTS_MS,
-        settleMs: SETTLE_MS,
-      })
-      roundsBefore += roundsOf(scenario).length
-      runs.push(run)
-      const read = digestsOf(history)
-      digests.push(...read.digests)
-      for (const [kind, seen] of Object.entries(read.kinds)) kinds[kind] = (kinds[kind] ?? 0) + seen
+): readonly Readonly<{ requestBytes: string | undefined; scenarios: readonly Scenario[] }>[] {
+  const labs = new Map<string | undefined, Scenario[]>()
+  for (const scenario of scenarios)
+    labs.set(scenario.requestBytes, [...(labs.get(scenario.requestBytes) ?? []), scenario])
+  return [...labs].map(([requestBytes, held]) => ({ requestBytes, scenarios: held }))
+}
+
+async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Promise<CacheRun> {
+  const { scenarios, model } = tier
+  const { script, places, chains } = scriptedOf(scenarios)
+  const base = realpathSync(place.dataDirectory)
+  const runs: ScenarioRun[] = []
+  const digests: string[] = []
+  const kinds: Record<string, number> = {}
+  let reasons: readonly string[] = []
+  let entryKinds: readonly string[] = []
+  const from = performance.now()
+  for (const [index, held] of labsOf(scenarios).entries()) {
+    const directory = placeIn(base, String(index))
+    mkdirSync(directory)
+    const lab = await startLab({
+      root: place.root,
+      directory,
+      script: { ...script, cache: true },
+      compactionTrigger: TRIGGER,
+      ...(held.requestBytes === undefined ? {} : { requestBytes: held.requestBytes }),
+    })
+    try {
+      const client = clientOf({ root: place.root, directory, server: lab.server })
+      for (const scenario of held.scenarios) {
+        const at = scenarios.indexOf(scenario)
+        const { run, history } = await runScenario({
+          lab,
+          client,
+          scenario,
+          roundsBefore: scenarios.slice(0, at).flatMap(roundsOf).length,
+          script: { places, chains },
+          model,
+          directory: join(directory, `scene-${String(at).padStart(2, '0')}`),
+          files: FILES,
+          accountsMs: ACCOUNTS_MS,
+          settleMs: SETTLE_MS,
+        })
+        runs.push(run)
+        const read = digestsOf(history)
+        digests.push(...read.digests)
+        for (const [kind, seen] of Object.entries(read.kinds))
+          kinds[kind] = (kinds[kind] ?? 0) + seen
+      }
+      reasons = await lab.cacheReasons()
+      entryKinds = await lab.entryKinds()
+    } finally {
+      await lab.stop()
     }
-    const wallMs = performance.now() - from
-    return {
-      scenarios: runs,
-      reasons: await lab.cacheReasons(),
-      digests,
-      kinds,
-      entryKinds: await lab.entryKinds(),
-      wallMs,
-    }
-  } finally {
-    await lab.stop()
   }
+  return {
+    scenarios: runs,
+    marks: model !== undefined,
+    reasons,
+    digests,
+    kinds,
+    entryKinds,
+    wallMs: performance.now() - from,
+  }
+}
+
+type Workload = ReturnType<Suite['plan']>['workload']
+const told = (value: unknown): Workload => JSON.parse(JSON.stringify(value)) as Workload
+
+/** An act as the plan of a run tells it: the calls of a round as text, and only what the act says of itself. */
+function described(act: Act): Workload {
+  if (act.kind !== 'round') return told(act)
+  const { shape, ...said } = act
+  return told({
+    ...said,
+    steps: shape.steps.map(calls => calls.map(call => JSON.stringify(call))),
+    inputBytes: shape.inputBytes ?? null,
+    child: act.child ?? null,
+  })
 }
 
 export const CACHE: Suite = {
@@ -708,37 +1123,35 @@ export const CACHE: Suite = {
   ],
   limits: [
     'The upstream is the simulation of the scripted gateway. It holds what was measured of one upstream on 2026-12-07 and is replayed against a recording of that upstream; what a real upstream reads under the traffic of others on the same key is not here.',
-    `The model is ${MODEL} on the Messages engine, whose requests carry cache marks. A model whose upstream caches by itself is not in this assembly.`,
+    `The model of the tiers short and full is ${MODEL} on the Messages engine, whose requests carry cache marks. The tier automatic runs on the default model of the release, whose upstream caches by itself: what such an upstream reads was measured against none, so that tier gates only what was lost for no reason given and whether each request began with the one it continues.`,
     `A token is four bytes of a block of the request. The product tells the model where it runs, so the lab of this suite runs in a directory whose path is ${String(PLACE_LENGTH)} bytes wherever the checkout lies, and the counts do not move with it. They were not compared between kinds of machine.`,
     `The relative cost is the tokens of every request priced over an input token that is not cached (read ${String(PRICES.read)}, written ${String(PRICES.written)}; ${PRICES.from}). It gates nothing.`,
     'A compaction is due at a fifth of the window of the model, and each scenario begins two hours after the one before, past the lifetime of every entry.',
+    `The scenario that leaves an image out runs in a lab of its own, where a model request may be ${SMALL_REQUESTS} bytes at most: under the limit of the release no short run reaches it.`,
   ],
   plan: name => ({
     workload: {
       suite: 'cache',
       generator: GENERATOR,
       tier: name,
-      scenarios: tierOf(name).map(scenario => ({
-        name: scenario.name,
-        acts: scenario.acts.map(act =>
-          act.kind === 'round'
-            ? {
-                kind: act.kind,
-                steps: act.shape.steps.map(calls => calls.map(call => JSON.stringify(call))),
-                inputBytes: act.shape.inputBytes ?? null,
-                child: act.child ?? null,
-              }
-            : { ...act },
-        ),
-        reaches: [...scenario.reaches],
-        reasons: [...scenario.reasons],
-      })),
+      scenarios: told(
+        tierOf(name).scenarios.map(scenario => ({
+          name: scenario.name,
+          ...(scenario.definition === undefined ? {} : { definition: scenario.definition }),
+          ...(scenario.requestBytes === undefined ? {} : { requestBytes: scenario.requestBytes }),
+          ...(scenario.setup === undefined ? {} : { setup: scenario.setup.map(described) }),
+          ...(scenario.leaves === undefined ? {} : { leaves: scenario.leaves }),
+          acts: scenario.acts.map(described),
+          reaches: [...scenario.reaches],
+          reasons: [...scenario.reasons],
+        })),
+      ),
       apart: APART,
     },
     assembly: {
       server: 'harness-server-lab',
       definition: 'coding',
-      model: `${MODEL} through the scripted gateway, its prefix cache simulated`,
+      model: `${tierOf(name).model ?? 'the default model of the release'} through the scripted gateway, its prefix cache simulated`,
       storage: { backend: 'sqlite', journalMode: 'wal', synchronous: 'before-effects' },
       compactionTrigger: TRIGGER,
     },

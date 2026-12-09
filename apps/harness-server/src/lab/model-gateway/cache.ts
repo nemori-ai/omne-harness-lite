@@ -23,8 +23,8 @@ const BYTES_TO_A_TOKEN = 4
 
 /** What the upstream read and wrote of one request, in block positions of the cut Model itself makes. */
 export type Taken = Readonly<{ wire: WireBlocks; reading: SimulatedReading; explicit: boolean }>
-/** The same in tokens; `written` is undefined where the upstream caches by itself and reports no write. */
-export type CacheUsage = Readonly<{ prompt: number; read: number; written: number | undefined }>
+/** The same in tokens; an upstream that caches by itself reports a write of nothing, as the recorded ones do. */
+export type CacheUsage = Readonly<{ prompt: number; read: number; written: number }>
 export type GatewayCache = Readonly<{
   take(request: Readonly<{ path: string; rawBody: string }>, now: number): Taken | null
 }>
@@ -66,7 +66,7 @@ export function usageOf(taken: Taken): CacheUsage {
   return {
     prompt: tokensAt(wire, wire.summary.blocks),
     read,
-    written: taken.explicit ? written : undefined,
+    written: taken.explicit ? written : 0,
   }
 }
 

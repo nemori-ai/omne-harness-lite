@@ -110,6 +110,11 @@ export function loggedIn(home: string): string {
 
 export type Client = Readonly<{
   omne: (args: readonly string[], credential?: string) => Promise<Ran>
+  /** Registers a tenant of its own and logs in as it. */
+  enter: () => Promise<void>
+  /** A session of the tenant logged in. */
+  open: (definition: string, model?: string) => Promise<string>
+  /** `enter`, then `open`. */
   session: (definition?: string, model?: string) => Promise<string>
   usage: (session: string) => Promise<readonly UsageRecord[]>
   /** The sessions a session dispatched, the earliest first. */
@@ -172,6 +177,23 @@ export function clientOf(
         ...(dispatched ? ['--tenant', loggedIn(join(input.directory, 'omne'))] : []),
       ])
     ).stdout
+  const enter: Client['enter'] = async () => {
+    const credential = `pw-${randomBytes(8).toString('hex')}`
+    const identifier = `bench-${randomBytes(4).toString('hex')}`
+    await done(['register', '--login-identifier', identifier], credential)
+    await done(['login', '--login-identifier', identifier], credential)
+  }
+  const open: Client['open'] = async (definition, model) => {
+    const created = await done([
+      'create-session',
+      '--definition',
+      definition,
+      ...(model === undefined ? [] : ['--model', model]),
+    ])
+    const body = (JSON.parse(created.stdout) as { body?: { session?: string } }).body
+    if (body?.session === undefined) throw new Error(`no session was created: ${created.stdout}`)
+    return body.session
+  }
   return {
     omne,
     usage: session =>
@@ -195,20 +217,11 @@ export function clientOf(
       ),
     children: async session =>
       childrenOf((await done(['list-sessions', '--parent', session])).stdout),
+    enter,
+    open,
     session: async (definition = 'coding', model) => {
-      const credential = `pw-${randomBytes(8).toString('hex')}`
-      const identifier = `bench-${randomBytes(4).toString('hex')}`
-      await done(['register', '--login-identifier', identifier], credential)
-      await done(['login', '--login-identifier', identifier], credential)
-      const created = await done([
-        'create-session',
-        '--definition',
-        definition,
-        ...(model === undefined ? [] : ['--model', model]),
-      ])
-      const body = (JSON.parse(created.stdout) as { body?: { session?: string } }).body
-      if (body?.session === undefined) throw new Error(`no session was created: ${created.stdout}`)
-      return body.session
+      await enter()
+      return open(definition, model)
     },
     send: async (session, text, attach = []) => {
       const input = randomUUID()

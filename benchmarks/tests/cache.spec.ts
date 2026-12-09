@@ -14,6 +14,7 @@ import type { StepLine } from '../src/driver/lab.ts'
 import type { Event } from '../src/suites/cache-model.ts'
 import {
   CACHE,
+  labsOf,
   measuredOf,
   PLACE_LENGTH,
   placeIn,
@@ -28,7 +29,18 @@ import {
 } from '../src/suites/cache.ts'
 
 const NO_LOSS = { declared: 0, expired: 0, upstream: 0, unexplained: 0 }
-const REASONS = ['none', 'compaction', 'expired', 'tool-set']
+// Every reason the product gives: the six a request states, the two Model makes itself, and the lifetime.
+const REASONS = [
+  'none',
+  'system-prompt',
+  'tool-set',
+  'compaction',
+  'extension',
+  'withdrawn',
+  'media-omitted',
+  'replay-dropped',
+  'expired',
+]
 
 // A request of `tokens` on the wire whose tools are 120 of them and whose tools and system are 200, with the
 // account the product gave. It is marked at its end unless `marked` says where.
@@ -109,6 +121,7 @@ const run = (over: Over = {}): CacheRun => ({
       reaches: ['the tools changed'],
     },
   ],
+  marks: true,
   reasons: REASONS,
   digests: ['a', 'b'],
   kinds: { 'message.user': 3 },
@@ -334,6 +347,33 @@ describe('the gates of the cache suite', () => {
     expect(gateOf(none, REACHED)?.detail).toBe('0 of its 3 requests')
   })
 
+  it('do not count a request as reached when the scenario made a change before it and, by the book of the gateway, it lost nothing', () => {
+    const LABEL = 'the history was rewritten midway'
+    const spliced = (third: Request): CacheRun => ({
+      ...run(),
+      scenarios: [
+        {
+          name: 'rewrite',
+          chains: [main([request(1000, 0), request(1300, 1000), third], { 2: 'spliced' })],
+          reaches: [LABEL],
+        },
+      ],
+    })
+    const name = `the scenario rewrite reached ${LABEL}`
+    // The request began with 1100 of the 1300 the one before it left: 200 are lost to the rewrite.
+    const lost = spliced(request(1500, 1100, { lost: { declared: 200 } }))
+    expect([gateOf(lost, name)?.state, gateOf(lost, name)?.detail]).toEqual([
+      'pass',
+      '1 of its 3 requests',
+    ])
+    // The rewrite did not happen: the request began with all the one before it left, and every count agrees.
+    const whole = spliced(request(1500, 1300))
+    expect(failing(whole)).toEqual([`${name}: blocked`])
+    expect(gateOf(whole, name)?.detail).toBe(
+      '0 of its 3 requests; 1 named so lost nothing: request 3',
+    )
+  })
+
   it('carry a sample that must pass and one that must fail for every gate of a count', () => {
     const measured = measuredOf(run())
     const counted = measured.gates.filter(gate => gate.name.startsWith('cache '))
@@ -361,6 +401,156 @@ describe('the gates of the cache suite', () => {
         state: 'fail',
         detail: '1301 against 1000',
       },
+    ])
+  })
+})
+
+describe('the gates of the assembly whose upstream caches by itself', () => {
+  // Such an upstream keeps the whole of every request, the summary included.
+  const kept = (tokens: number, best: number, over: Partial<UsageRecord> = {}): Request => {
+    const made = request(tokens, best, { ...over, marked: tokens })
+    return { ...made, account: { ...made.account, input: tokens - best, written: 0 } }
+  }
+  const SHORT = [kept(1000, 0), kept(1300, 1000), kept(1500, 1300)]
+  const COMPACTED = [
+    kept(1000, 0),
+    kept(5000, 1000),
+    kept(5200, 5000, { purpose: 'summary' }),
+    kept(900, 200),
+    kept(1100, 900),
+  ]
+  const automatic = (
+    over: Partial<Record<'extension' | 'compaction', readonly Request[]>> = {},
+  ): CacheRun => ({
+    ...run(),
+    marks: false,
+    scenarios: [
+      { name: 'extension', chains: [main(over.extension ?? SHORT)], reaches: [] },
+      {
+        name: 'compaction',
+        chains: [main(over.compaction ?? COMPACTED)],
+        reaches: ['the summary of a compaction'],
+      },
+    ],
+  })
+  const names = (given: CacheRun, start: string): string[] =>
+    gatesOf(given)
+      .map(item => item.gate.name)
+      .filter(name => name.startsWith(start))
+
+  it('are two for a request that continues another and one for the first of a chain: nothing lost for no reason given, and the beginning on the wire', () => {
+    expect(failing(automatic())).toEqual([])
+    expect(names(automatic(), 'cache lost for no reason given')).toHaveLength(8)
+    expect(names(automatic(), 'the beginning on the wire')).toEqual([
+      'the beginning on the wire, extension, request 2 (extends)',
+      'the beginning on the wire, extension, request 3 (extends)',
+      'the beginning on the wire, compaction, request 2 (extends)',
+      'the beginning on the wire, compaction, request 3 (the summary of a compaction)',
+      'the beginning on the wire, compaction, request 4 (the first after a compaction)',
+      'the beginning on the wire, compaction, request 5 (extends)',
+    ])
+    // What it read is reported and gates nothing: the simulation of such an upstream was measured against none.
+    for (const start of ['cache read', 'cache lost for a reason given', 'cache lost as expired'])
+      expect(names(automatic(), start)).toEqual([])
+    expect(measuredOf(automatic()).readings.map(reading => reading.name)).toContain(
+      'cache read, extension, request 2',
+    )
+  })
+
+  it('fail the request that lost input for no reason given', () => {
+    const lost = [
+      SHORT[0]!,
+      kept(1300, 400, { cache: { read: 400, lost: { ...NO_LOSS, unexplained: 600 } } }),
+      SHORT[2]!,
+    ]
+    expect(failing(automatic({ extension: lost }))).toEqual([
+      'cache lost for no reason given, extension, request 2 (extends): fail',
+      'the beginning on the wire, extension, request 2 (extends): fail',
+    ])
+  })
+
+  it('fail a request that should begin with all of the one it continues and began with less, and say with how much', () => {
+    const short = [SHORT[0]!, SHORT[1]!, kept(1500, 900)]
+    const given = automatic({ extension: short })
+    expect(failing(given)).toEqual([
+      'the beginning on the wire, extension, request 3 (extends): fail',
+    ])
+    const gate = gateOf(given, 'the beginning on the wire, extension, request 3 (extends)')
+    expect(gate?.from).toBe(
+      'the request lines of the gateway: the longest beginning this request shares with an earlier one, against all of the request it continues',
+    )
+    expect(gate?.detail).toBe(
+      'began with 900 of the 1300 tokens of the request it continues; expected all of them',
+    )
+  })
+
+  it('fail the first request after a compaction that began with all the summary request was', () => {
+    const whole = [...COMPACTED.slice(0, 3), kept(5400, 5200), kept(5600, 5400)]
+    const given = automatic({ compaction: whole })
+    const name = 'the beginning on the wire, compaction, request 4 (the first after a compaction)'
+    expect(failing(given)).toEqual([`${name}: fail`])
+    expect(gateOf(given, name)?.detail).toBe(
+      'began with 5200 of the 5200 tokens of the request it continues; expected less',
+    )
+    expect(gateOf(automatic(), name)?.detail).toBe(
+      'began with 200 of the 5200 tokens of the request it continues; expected less',
+    )
+  })
+
+  it('accept as a known failure the loss for no reason given after a compaction that changed the system layer on the wire, and fail once it no longer fails', () => {
+    // Where reminders go out in the role of the system prompt, the one at the head of the history is counted
+    // into the system layer: a compaction that replaces it changes that layer, and the loss has no reason.
+    const moved = (unexplained: number): Request => {
+      const made = kept(900, 190, {
+        cache: { read: 190, lost: { ...NO_LOSS, unexplained } },
+      })
+      return { ...made, sent: { ...made.sent, fixed: 190 } }
+    }
+    const name =
+      'cache lost for no reason given, compaction, request 4 (the first after a compaction)'
+    const failing_ = automatic({
+      compaction: [...COMPACTED.slice(0, 3), moved(4810), kept(1100, 900)],
+    })
+    expect(gateOf(failing_, name)?.known).toEqual({
+      card: '#2183',
+      reason:
+        'a reminder at the head of the history is counted into the system layer of the wire, so a compaction that replaces it leaves the system layer changed with no reason for it',
+    })
+    expect(failing(failing_)).toEqual([])
+    const mended = automatic({ compaction: [...COMPACTED.slice(0, 3), moved(0), kept(1100, 900)] })
+    expect(failing(mended)).toEqual([`${name}: fail`])
+    // A compaction that leaves the system layer as it was carries no acceptance, and neither does the other assembly.
+    expect(gateOf(automatic(), name)?.known).toBeUndefined()
+    const marked = run({
+      compaction: [
+        ...COMPACTION.slice(0, 3),
+        { ...COMPACTION[3]!, sent: { ...COMPACTION[3]!.sent, fixed: 190 } },
+        COMPACTION[4]!,
+      ],
+    })
+    expect(gateOf(marked, name)?.known).toBeUndefined()
+  })
+
+  it('carry a sample that must pass and one that must fail for every gate of the beginning on the wire', () => {
+    const controls = measuredOf(automatic()).controls.filter(control =>
+      control.gate.startsWith('the beginning on the wire'),
+    )
+    expect(controls).toHaveLength(12)
+    expect(controls.every(control => control.state === control.expected)).toBe(true)
+    expect(
+      controls
+        .filter(control => control.gate.endsWith('request 2 (extends)'))
+        .map(control => [control.expected, control.detail]),
+    ).toEqual([
+      ['pass', 'a beginning of 1000 of 1000'],
+      ['fail', 'a beginning of 999 of 1000'],
+      ['pass', 'a beginning of 1000 of 1000'],
+      ['fail', 'a beginning of 999 of 1000'],
+    ])
+    const after = controls.filter(control => control.gate.includes('request 4'))
+    expect(after.map(control => [control.expected, control.detail])).toEqual([
+      ['pass', 'a beginning of 0 of 5200'],
+      ['fail', 'a beginning of 5200 of 5200'],
     ])
   })
 })
@@ -404,8 +594,12 @@ describe('the gate of the reasons a request reads less for', () => {
   })
 
   it('stands in every result of the suite, against the scenarios of every tier', () => {
-    const known = ['none', 'compaction', 'expired', 'tool-set']
+    const known = REASONS
     expect(gateOf({ ...run(), reasons: known }, REASONS_GATE)?.state).toBe('pass')
+    // Each reason is walked by a scenario of its own or by the first that reaches it.
+    expect(gateOf({ ...run(), reasons: known }, REASONS_GATE)?.detail).toBe(
+      'none: extension; system-prompt: instructions rewritten; tool-set: fork; compaction: compaction; extension: extension rewrites; withdrawn: guidance withdrawn; media-omitted: image left out; replay-dropped: reasoning refused; expired: expiry',
+    )
     const more = gateOf({ ...run(), reasons: [...known, 'brand-new'] }, REASONS_GATE)
     expect([more?.state, more?.detail]).toEqual(['blocked', 'no scenario walks to: brand-new'])
     expect(outcomeOf(measuredOf({ ...run(), reasons: [...known, 'brand-new'] }))).toBe('blocked')
@@ -427,8 +621,41 @@ describe('the script of the cache suite', () => {
     },
   ]
 
+  it('refuses the reasoning state of the round a scenario says the upstream refuses, before any other step, and gives reasoning to the reply that ends a round that thinks', () => {
+    const thinking: readonly Scenario[] = [
+      {
+        name: 'refused',
+        acts: [
+          { kind: 'round', shape: { steps: [] }, thinks: true },
+          { kind: 'round', shape: { steps: [] }, refused: true },
+        ],
+        reaches: [],
+        reasons: [],
+      },
+    ]
+    const { script, places, chains } = scriptedOf(thinking)
+    expect(script.steps).toEqual([
+      { when: { has: ['mk-round-0002'], lacks: ['mk-round-0003'] }, refuse: 'reasoning' },
+      {
+        when: { has: ['Summarize the conversation so far for a later request'] },
+        text: { seed: 9, bytes: 2000 },
+      },
+      { when: { has: ['This session is forked from the dispatching session'] }, say: 'done' },
+      { when: { has: ['mk-round-0002'], lacks: ['mk-round-0003'] }, say: 'finished mk-round-0002' },
+      {
+        when: { has: ['mk-round-0001'], lacks: ['mk-round-0002'] },
+        say: 'finished mk-round-0001',
+        reasoning: { seed: 3, bytes: 200 },
+      },
+    ])
+    expect(places).toEqual([null, null, null, { round: 2, step: 'end' }, { round: 1, step: 'end' }])
+    // A refused request is one of the session of the scenario; the other two answer for the chain each names.
+    expect(chains).toEqual(['main', 'main', 'child'])
+  })
+
   it('answers the rounds of every scenario in turn, after the steps that answer a summary and a dispatched session', () => {
-    const { script, places } = scriptedOf(scenarios)
+    const { script, places, chains } = scriptedOf(scenarios)
+    expect(chains).toEqual(['main', 'child'])
     expect(places).toEqual([
       null,
       null,
@@ -543,6 +770,30 @@ describe('the cache suite', () => {
       child: null,
     })
     const LIST = '{"tool":"Files","arguments":{"command":"list","params":{"path":"."}}}'
+    // The definition a tenant holds, as a file and the command that makes it the one in force.
+    const defined = (mark: string, tools: readonly string[], makes: string | null) => [
+      {
+        kind: 'files',
+        files: {
+          'reviewer/AGENT.md': [
+            '---',
+            'name: reviewer',
+            'summary: Reviews one file and reports what it found.',
+            'references:',
+            ...tools.map(tool => `  - { category: tool, name: ${tool}, resident: true }`),
+            '---',
+            `You review code, ${mark}. ${'Read the file before you judge it. '.repeat(120)}`,
+            '',
+          ].join('\n'),
+        },
+      },
+      {
+        kind: 'command',
+        of: 'tenant',
+        args: ['asset', 'create', 'AgentDefinition:reviewer', '--dir', '{dir}/reviewer'],
+        makes,
+      },
+    ]
     const SPAWN =
       '{"tool":"Agents","arguments":{"command":"dispatch","intent":"hand one piece of work to a forked agent","params":{"mode":"spawn","instruction":"Reply with the single word done."}}}'
     expect(plan.workload).toEqual({
@@ -605,6 +856,144 @@ describe('the cache suite', () => {
           reaches: [],
           reasons: [],
         },
+        {
+          name: 'instructions rewritten',
+          definition: 'reviewer',
+          setup: defined('first', ['Files', 'Tools'], null),
+          acts: [
+            round([]),
+            round([]),
+            ...defined('second', ['Files', 'Tools'], 'system-changed'),
+            round([]),
+            round([]),
+          ],
+          reaches: ['the system prompt changed'],
+          reasons: ['system-prompt'],
+        },
+        {
+          name: 'resident admitted',
+          definition: 'reviewer',
+          setup: defined('first', ['Files', 'Tools'], null),
+          acts: [
+            round([]),
+            round([]),
+            ...defined('first', ['Files', 'Tools', 'Shell'], 'tools-changed'),
+            round([]),
+            round([]),
+          ],
+          reaches: ['the tools changed'],
+          reasons: ['tool-set'],
+        },
+        {
+          name: 'guidance withdrawn',
+          setup: [
+            {
+              kind: 'files',
+              files: {
+                'held/AGENTS.md': `# Guidance\n${'Keep every change small. '.repeat(200)}\n`,
+              },
+            },
+            {
+              kind: 'command',
+              of: 'tenant',
+              args: ['workspace', 'register', '{dir}/held'],
+              keeps: ['workspace', 'instance'],
+              makes: null,
+            },
+          ],
+          acts: [
+            {
+              kind: 'command',
+              args: ['select-resource', '--workspace', '{workspace}', '--instance', '{instance}'],
+              makes: null,
+            },
+            round([]),
+            round([]),
+            { kind: 'command', args: ['select-resource', '--none'], makes: null },
+            round([]),
+            {
+              kind: 'command',
+              of: 'tenant',
+              args: ['workspace', 'destroy', '{workspace}', '--yes'],
+              makes: 'spliced',
+            },
+            round([]),
+            round([]),
+          ],
+          reaches: ['the history was rewritten midway'],
+          reasons: ['withdrawn'],
+        },
+        {
+          name: 'extension rewrites',
+          definition: 'reviewer',
+          setup: [
+            ...defined('first', ['Files', 'Tools'], null),
+            {
+              kind: 'files',
+              files: {
+                'rewriter/extension.json':
+                  '{"name":"rewriter","position":"before_model_call","power":"rewrite","implementation":{"kind":"command","interpreter":"node","entry":"rewrite.mjs","timeout":"PT30S"}}',
+                'rewriter/rewrite.mjs': [
+                  "import { writeFileSync } from 'node:fs'",
+                  "let text = ''",
+                  'for await (const chunk of process.stdin) text += chunk',
+                  'const { subject } = JSON.parse(text).input',
+                  "const reply = subject.preparation.input.messages.find(message => message.role === 'assistant')",
+                  "const block = reply?.blocks.find(each => each.kind === 'text')",
+                  "if (block !== undefined) block.text += ' [noted]'",
+                  "writeFileSync('{dir}/rewriter.ran', '')",
+                  "process.stdout.write(JSON.stringify(block === undefined ? { kind: 'observed' } : { kind: 'rewrite', subject }))",
+                  '',
+                ].join('\n'),
+              },
+            },
+            {
+              kind: 'command',
+              of: 'tenant',
+              args: ['asset', 'create', 'loop-extension:rewriter', '--dir', '{dir}/rewriter'],
+              makes: null,
+            },
+          ],
+          acts: [
+            round([]),
+            round([]),
+            {
+              kind: 'command',
+              of: 'tenant',
+              args: ['setting', 'set', 'loop-extension:rewriter', 'run', '--value', 'true'],
+              makes: null,
+            },
+            round([]),
+            round([]),
+          ],
+          leaves: 'rewriter.ran',
+          reaches: [],
+          reasons: ['extension'],
+        },
+        {
+          name: 'reasoning refused',
+          acts: [
+            { ...round([]), thinks: true },
+            round([]),
+            { ...round([]), refused: true, makes: 'spliced' },
+            { ...round([]), refused: true },
+          ],
+          reaches: ['the history was rewritten midway'],
+          reasons: ['replay-dropped'],
+        },
+        {
+          name: 'image left out',
+          requestBytes: '262144',
+          acts: [
+            round([]),
+            { ...round([]), images: 2 },
+            { ...round([]), images: 2 },
+            { ...round([]), images: 1, makes: 'spliced' },
+            round([]),
+          ],
+          reaches: ['the history was rewritten midway'],
+          reasons: ['media-omitted'],
+        },
       ],
       apart: '2h',
     })
@@ -618,6 +1007,17 @@ describe('the cache suite', () => {
     expect(plan.settings).toEqual({ journalMode: 'wal', synchronous: 'full' })
     expect(plan.release).toBe(true)
     expect(() => CACHE.plan('huge')).toThrow('cache has no tier huge')
+    // The other assembly: the default model of the release, whose upstream caches by itself.
+    expect(CACHE.tiers).toEqual(['short', 'full', 'automatic'])
+    const other = CACHE.plan('automatic')
+    expect(other.assembly).toEqual({
+      ...(plan.assembly as object),
+      model:
+        'the default model of the release through the scripted gateway, its prefix cache simulated',
+    })
+    const told = other.workload as { scenarios: { name: string }[] }
+    expect(told.scenarios.map(scenario => scenario.name)).toEqual(['extension', 'compaction'])
+    expect(told.scenarios).toEqual((plan.workload as typeof told).scenarios.slice(0, 2))
     // The paths decide which changes `perf affected` names this suite for.
     expect(CACHE.paths).toEqual([
       'packages/context',
@@ -724,10 +1124,54 @@ describe('the place the lab of the cache suite runs in', () => {
     expect(placeIn(`/${'d'.repeat(PLACE_LENGTH - 3)}`)).toBe(`/${'d'.repeat(PLACE_LENGTH - 3)}/l`)
   })
 
+  it('ends in the name it is given, so two labs of one run stand side by side at one length', () => {
+    const [one, other] = [placeIn('/tmp/perf-a1b2c3', '0'), placeIn('/tmp/perf-a1b2c3', '1')]
+    expect([one.length, other.length]).toEqual([PLACE_LENGTH, PLACE_LENGTH])
+    expect([one.slice(-2), other.slice(-2)]).toEqual(['l0', 'l1'])
+    expect(one.slice(0, -1)).toBe(other.slice(0, -1))
+    expect(() => placeIn(`/${'d'.repeat(PLACE_LENGTH - 3)}`, '1')).toThrow(
+      'is too long for a lab directory of 160 bytes',
+    )
+  })
+
   it('is refused under a directory too deep to leave room for a name', () => {
     expect(() => placeIn(`/${'d'.repeat(PLACE_LENGTH - 2)}`)).toThrow(
       'is too long for a lab directory of 160 bytes',
     )
+  })
+})
+
+describe('the labs a run of the cache suite starts', () => {
+  const scenario = (name: string, requestBytes?: string): Scenario => ({
+    name,
+    ...(requestBytes === undefined ? {} : { requestBytes }),
+    acts: [],
+    reaches: [],
+    reasons: [],
+  })
+
+  it('are one for the scenarios that ask nothing of it and one for each limit of a request a scenario names, each holding its scenarios in their order', () => {
+    const [a, b, c, d, e] = [
+      scenario('a'),
+      scenario('b', '1000'),
+      scenario('c'),
+      scenario('d', '2000'),
+      scenario('e', '1000'),
+    ]
+    expect(labsOf([a!, b!, c!, d!, e!])).toEqual([
+      { requestBytes: undefined, scenarios: [a, c] },
+      { requestBytes: '1000', scenarios: [b, e] },
+      { requestBytes: '2000', scenarios: [d] },
+    ])
+    expect(labsOf([])).toEqual([])
+  })
+
+  it('are two for the short tier: the scenario that leaves an image out runs alone', () => {
+    const short = (CACHE.plan('short').workload as { scenarios: Scenario[] }).scenarios
+    expect(labsOf(short).map(lab => lab.scenarios.map(each => each.name))).toEqual([
+      short.map(each => each.name).filter(name => name !== 'image left out'),
+      ['image left out'],
+    ])
   })
 })
 
@@ -800,6 +1244,10 @@ describe('walking one scenario of the cache suite', () => {
     over: Readonly<{
       children?: readonly string[]
       histories?: Readonly<Record<string, string>>
+      /** What a command prints as its body, by its first word. */
+      prints?: Readonly<Record<string, object>>
+      /** The files that are there once the scenario was walked. */
+      left?: readonly string[]
     }> = {},
   ) {
     // What the lab saw before the scenario began: a request, and one that found no step.
@@ -815,14 +1263,16 @@ describe('walking one scenario of the cache suite', () => {
       client: {
         omne: async (args: readonly string[]) => {
           log.push(`omne ${args.join(' ')}`)
-          return { status: args[0] === 'refuse' ? 1 : 0, stdout: '', stderr: 'it was refused\n' }
+          const stdout = JSON.stringify({ body: over.prints?.[args[0] ?? ''] ?? {} })
+          return { status: args[0] === 'refuse' ? 1 : 0, stdout, stderr: 'it was refused\n' }
         },
-        session: async (definition?: string, model?: string) => {
-          log.push(`session ${String(definition)} ${String(model)}`)
+        enter: async () => void log.push('enter'),
+        open: async (definition: string, model?: string) => {
+          log.push(`open ${definition} ${String(model)}`)
           return 's1'
         },
-        send: async (session: string, text: string) => {
-          log.push(`send ${session} ${text}`)
+        send: async (session: string, text: string, attach: readonly string[] = []) => {
+          log.push([`send ${session} ${text}`, ...attach].join(' + '))
           steps.push(...(answers[sent] ?? []))
           sent += 1
           return `input-${String(sent)}`
@@ -841,6 +1291,13 @@ describe('walking one scenario of the cache suite', () => {
       },
       roundsBefore: 14,
       script: SCRIPT,
+      model: 'anthropic/claude-haiku-5.5' as string | undefined,
+      directory: '/lab/scene',
+      files: {
+        write: (file: string, data: string | Uint8Array) =>
+          void log.push(`write ${file} ${String(data.length)}`),
+        exists: (file: string) => over.left?.includes(file) ?? false,
+      },
       accountsMs: 1_000,
       settleMs: 1_000,
     }
@@ -856,7 +1313,8 @@ describe('walking one scenario of the cache suite', () => {
     const { run, history } = await runScenario({ ...stage, scenario })
     expect(stage.log).toEqual([
       'skip 2h',
-      'session coding anthropic/claude-haiku-5.5',
+      'enter',
+      'open coding anthropic/claude-haiku-5.5',
       'send s1 please work mk-round-0015',
       'answered input-1',
       'skip 30m',
@@ -987,6 +1445,12 @@ describe('walking one scenario of the cache suite', () => {
     })
   })
 
+  it('opens its session on the default model of the release when the assembly names none', async () => {
+    const stage = staged([[line(1, 1000)]], () => [account(1000)])
+    await runScenario({ ...stage, model: undefined, scenario: { ...scenario, acts: [round] } })
+    expect(stage.log).toContain('open coding undefined')
+  })
+
   it('reads the accounts again until there is a measured one for every request', async () => {
     const pending = { ...account(1100), cache: null }
     const reads = [[account(1000)], [account(1000), pending], [account(1000), account(1100)]]
@@ -1025,11 +1489,174 @@ describe('walking one scenario of the cache suite', () => {
     expect(stage.log).not.toContain('usage s1')
   })
 
-  it('takes a request line that carries no shape of the wire as no request of the scenario', async () => {
-    const two: Scenario = { ...scenario, acts: [round, round] }
-    const stage = staged([[line(1)], [line(2, 1100)]], () => [account(1100)])
+  it('takes a request line that carries no shape of the wire as a request the upstream refused: its account is unmeasured, and it is no request of the scenario', async () => {
+    const two: Scenario = { ...scenario, acts: [round, { ...round, makes: 'spliced' }] }
+    const refused = { ...account(0), cache: null }
+    const stage = staged([[line(1, 1000)], [line(3), line(2, 1100)]], () => [
+      account(1000),
+      refused,
+      account(1100),
+    ])
     const { run } = await runScenario({ ...stage, scenario: two })
-    expect(run.chains[0]?.requests).toEqual([{ sent: sentOf(1100), account: account(1100) }])
+    expect(run.chains[0]?.requests).toEqual([
+      { sent: sentOf(1000), account: account(1000) },
+      { sent: sentOf(1100), account: account(1100) },
+    ])
+    // What the round makes names the first of its requests that was answered.
+    expect(run.chains[0]?.events).toEqual({ 1: 'spliced' })
     expect('mismatch' in (run.chains[0] ?? {})).toBe(false)
+    // The accounts are read once: the unmeasured one of the refused request is not waited for.
+    expect(stage.log.filter(each => each === 'usage s1')).toEqual(['usage s1'])
+  })
+
+  it('says so when the request the upstream refused has a measured account, or has none', async () => {
+    const two: Scenario = { ...scenario, acts: [round, round] }
+    const lines = [[line(1, 1000)], [line(3), line(2, 1100)]]
+    const measured = staged(lines, () => [account(1000), account(1050), account(1100)])
+    const { run } = await runScenario({ ...measured, scenario: two, accountsMs: 0 })
+    expect(run.chains[0]?.mismatch).toBe(
+      'request 2 was refused by the upstream and has a measured account',
+    )
+    const short = staged(lines, () => [account(1000), account(1100)])
+    const less = await runScenario({ ...short, scenario: two, accountsMs: 0 })
+    expect(less.run.chains[0]?.mismatch).toBe('3 requests, 2 accounts')
+  })
+
+  it('prepares what the scenario needs before its session is opened under the definition it names: files under its directory, commands of the tenant', async () => {
+    const prepared: Scenario = {
+      ...scenario,
+      definition: 'reviewer',
+      setup: [
+        { kind: 'files', files: { 'reviewer/AGENT.md': 'You review.' } },
+        {
+          kind: 'command',
+          of: 'tenant',
+          args: ['asset', 'create', 'AgentDefinition:reviewer', '--dir', '{dir}/reviewer'],
+          makes: null,
+        },
+      ],
+      acts: [round],
+    }
+    const stage = staged([[line(1, 1000)]], () => [account(1000)])
+    await runScenario({ ...stage, scenario: prepared })
+    expect(stage.log.slice(0, 6)).toEqual([
+      'skip 2h',
+      'enter',
+      'write /lab/scene/reviewer/AGENT.md 11',
+      'omne asset create AgentDefinition:reviewer --dir /lab/scene/reviewer',
+      'open reviewer anthropic/claude-haiku-5.5',
+      'send s1 please work mk-round-0015',
+    ])
+  })
+
+  it('keeps what a command printed and puts it where a later command names it, and writes files between rounds', async () => {
+    const kept: Scenario = {
+      ...scenario,
+      setup: [
+        {
+          kind: 'command',
+          of: 'tenant',
+          args: ['workspace', 'register', '{dir}/held'],
+          keeps: ['workspace', 'instance'],
+          makes: null,
+        },
+      ],
+      acts: [
+        {
+          kind: 'command',
+          args: ['select-resource', '--workspace', '{workspace}', '--instance', '{instance}'],
+          makes: null,
+        },
+        round,
+        { kind: 'files', files: { 'note.md': 'later' } },
+        {
+          kind: 'command',
+          of: 'tenant',
+          args: ['destroy', '{workspace}', '--yes'],
+          makes: 'spliced',
+        },
+        round,
+      ],
+    }
+    const stage = staged([[line(1, 1000)], [line(2, 1100)]], () => [account(1000), account(1100)], {
+      prints: { workspace: { workspace: 'wsp_1', instance: 'wsi_1' } },
+    })
+    const { run } = await runScenario({ ...stage, scenario: kept })
+    expect(stage.log.filter(each => /^(omne|write) /u.test(each))).toEqual([
+      'omne workspace register /lab/scene/held',
+      'omne select-resource --workspace wsp_1 --instance wsi_1 --session s1',
+      'write /lab/scene/note.md 5',
+      'omne destroy wsp_1 --yes',
+    ])
+    expect(run.chains[0]?.events).toEqual({ 1: 'spliced' })
+    const unknown: Scenario = {
+      ...scenario,
+      acts: [{ kind: 'command', args: ['select-resource', '{nothing}'], makes: null }],
+    }
+    await expect(runScenario({ ...staged([], () => []), scenario: unknown })).rejects.toThrow(
+      'expiry names {nothing}, which no command before it printed',
+    )
+    const silent: Scenario = {
+      ...scenario,
+      acts: [{ kind: 'command', args: ['list'], keeps: ['workspace'], makes: null }],
+    }
+    await expect(runScenario({ ...staged([], () => []), scenario: silent })).rejects.toThrow(
+      'omne list of expiry printed no workspace',
+    )
+  })
+
+  it('names its directory in the text of a file it writes, and refuses a run that did not leave the file it says it leaves', async () => {
+    const leaving: Scenario = {
+      ...scenario,
+      setup: [{ kind: 'files', files: { 'probe.mjs': 'write("{dir}/probe.ran")' } }],
+      acts: [round],
+      leaves: 'probe.ran',
+    }
+    const texts: string[] = []
+    const stage = staged([[line(1, 1000)]], () => [account(1000)], {
+      left: ['/lab/scene/probe.ran'],
+    })
+    const files = {
+      ...stage.files,
+      write: (_: string, data: string | Uint8Array) => void texts.push(String(data)),
+    }
+    await runScenario({ ...stage, files, scenario: leaving })
+    expect(texts).toEqual(['write("/lab/scene/probe.ran")'])
+    const idle = staged([[line(1, 1000)]], () => [account(1000)])
+    await expect(runScenario({ ...idle, scenario: leaving })).rejects.toThrow(
+      'expiry left no probe.ran: what it is there to walk through did not happen',
+    )
+  })
+
+  it('attaches to a round the images it names: each a file of its own under the directory of the scenario, no two the same', async () => {
+    const pictured: Scenario = {
+      ...scenario,
+      acts: [
+        { ...round, images: 2 },
+        { ...round, images: 1 },
+      ],
+    }
+    const written: Record<string, Uint8Array> = {}
+    const stage = staged([[line(1, 1000)], [line(2, 1100)]], () => [account(1000), account(1100)])
+    const files = {
+      ...stage.files,
+      write: (file: string, data: string | Uint8Array) => {
+        if (typeof data === 'string') throw new Error('an image is bytes')
+        written[file] = data
+      },
+    }
+    await runScenario({ ...stage, files, scenario: pictured })
+    expect(stage.log.filter(each => each.startsWith('send'))).toEqual([
+      'send s1 please work mk-round-0015 + /lab/scene/image-1.png + /lab/scene/image-2.png',
+      'send s1 please work mk-round-0016 + /lab/scene/image-3.png',
+    ])
+    const images = Object.values(written).map(image => Buffer.from(image))
+    expect(images.map(image => image.subarray(1, 4).toString('latin1'))).toEqual([
+      'PNG',
+      'PNG',
+      'PNG',
+    ])
+    expect(new Set(images.map(image => image.toString('base64'))).size).toBe(3)
+    for (const image of images) expect(Math.abs(image.length - 30_000)).toBeLessThan(900)
   })
 })
