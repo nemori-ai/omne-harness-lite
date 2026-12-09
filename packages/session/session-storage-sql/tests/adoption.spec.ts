@@ -16,6 +16,7 @@ import {
   type ExecutionRecordWrite,
 } from '../src/participants.ts'
 import adoptionMigration from '../src/worker/adoption-migration.ts'
+import choiceMigration from '../src/worker/request-choice-migration.ts'
 import { app, TENANT_A, textOf, type App } from './fixtures/app.ts'
 import { FIXTURE_READ_OUTPUT_LIMIT_BYTES } from './fixtures/read-limit.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
@@ -299,6 +300,78 @@ describe('the choices of a model call are written once', () => {
     expect(JSON.stringify(refused.reply)).toContain('mcall_1')
     expect(count(a, 'SELECT MAX(published) FROM er_root')).toBe(2)
     expect(await choicesFor(a, 'mcall_1')).toEqual({ kind: 'choices', value: choicesOf('1') })
+  })
+})
+
+describe('the choices kept of a model call are those of the blocks that had one', () => {
+  const text = (n: number): JsonValue => ({
+    message: `msg-${n}`,
+    block: 'b-1',
+    choice: 'original',
+    mediaType: null,
+  })
+  const image: JsonValue = {
+    message: 'msg-i',
+    block: 'b-1',
+    choice: 'original',
+    mediaType: 'image/png',
+  }
+  const words: JsonValue = {
+    message: 'msg-v',
+    block: 'b-1',
+    choice: 'transcript',
+    mediaType: 'audio/wav',
+  }
+
+  it('keeps a block with a medium and a block not taken as it is, and no block that is text alone', async () => {
+    const a = await session()
+    const all = [text(1), image, text(2), words, text(3)]
+    await published(
+      a,
+      write(
+        { n: 1, execution: 'exe_1', revision: 1 },
+        { choices: [{ reference: 'mcall_1', payload: all }] },
+      ),
+    )
+    expect(await choicesFor(a, 'mcall_1')).toEqual({ kind: 'choices', value: [image, words] })
+    await published(
+      a,
+      write(
+        { n: 2, execution: 'exe_1', revision: 2 },
+        { choices: [{ reference: 'mcall_1', payload: [image, words] }] },
+      ),
+    )
+    await published(
+      a,
+      write(
+        { n: 3, execution: 'exe_1', revision: 3 },
+        { choices: [{ reference: 'mcall_2', payload: [text(1), text(2)] }] },
+      ),
+    )
+    expect(await choicesFor(a, 'mcall_2')).toEqual({ kind: 'choices', value: [] })
+  })
+
+  it('the migration rewrites the rows written before it to the same text a write of today leaves, and no other', () => {
+    const { port } = migratedPort()
+    const row = (reference: string, payload: readonly JsonValue[]) =>
+      port.execute(
+        'INSERT INTO er_request_choice (tenant, session, reference, payload) VALUES (?, ?, ?, ?)',
+        ['t', 's', reference, canonicalText(payload)],
+      )
+    for (let n = 0; n < 450; n += 1) row(`mcall_${String(n).padStart(4, '0')}`, [text(n), image])
+    row('mcall_text', [text(1), text(2)])
+    row('mcall_kept', [words])
+    expect(choiceMigration.verify(port as never).kind).toBe('failed')
+    choiceMigration.up(port as never)
+    expect(choiceMigration.verify(port as never)).toEqual({ kind: 'verified' })
+    const rows = port.execute(
+      'SELECT payload, count(*) FROM er_request_choice GROUP BY payload ORDER BY count(*)',
+    ).rows
+    expect(rows).toEqual([
+      [canonicalText([]), 1n],
+      [canonicalText([words]), 1n],
+      [canonicalText([image]), 450n],
+    ])
   })
 })
 
