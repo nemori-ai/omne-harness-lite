@@ -14,10 +14,29 @@ For progress while you work, write \`context <delegation id>\` on the first line
 The reply at the end of your run is not said on the call. Results go only through Agents message.
 There is no work yet: reply only the word \`ready\` now and end this run. Delegations come later as messages.`
 
-/** The two questions the front asks of a call, and the line of each; the loop ends the call when both pass (C503). */
-export const END_CALL = `True when: with these words the caller ends the call: says goodbye, or asks to hang up, stop or end the call.
-False when: the caller asks for anything to be done, or the words only close a topic and the call goes on.`
-export const END_CALL_FROM = 0.5
-export const FAREWELL = `True when: the assistant has just said goodbye to the caller to end the call.
-False when: the assistant is doing or promising work, asking something, or the call goes on.`
-export const FAREWELL_FROM = 0.95
+// The questions the front asks of a call (C503), all of the caller. Each judges the caller's latest words; the loop
+// ends the call when `closes` passes, no guard passes and the live model has said a sentence over or after them.
+const LATEST = `Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.`
+export const CLOSES = `${LATEST}
+
+True when: with these words the caller closes this phone call: a goodbye ("bye", "talk later", "good night"), asking to hang up or end the call, leaving ("I have to go", "the teacher is here, talk later"), or a closing phrase such as 就这样, 先这样, 就到这儿, "that's all" or "let's leave it here" when the caller asks for nothing new.`
+export const CLOSES_FROM = 0.8
+/** Any guard at or over its line keeps the call open, whatever `closes` answers. */
+export const GUARDS = {
+  asks: `${LATEST}
+
+True when: these words contain a request or a question for the assistant anywhere in them, even after a goodbye or a closing phrase, as in "OK bye. Oh, and what about the hotel?" or "that's it for this, now check the flights".`,
+  other_end: `${LATEST}
+
+True when: these words tell the assistant to stop, cancel, finish or end something other than the phone call itself, such as a task, a search, a timer, a recording, a reading or a mode.`,
+  quote: `${LATEST}
+
+True when: the goodbye or closing words in them belong to someone else or are talked about: quoted or reported ("he said bye and left", "the email ends with see you"), or asked about ("what do I answer to see you later").`,
+  later: `${LATEST}
+
+True when: these words speak of ending the call only later or on a condition ("once you are done I will hang up"), or take back a goodbye just said ("bye, oh wait").`,
+  keep: `${LATEST}
+
+True when: the caller asks the assistant not to hang up, to wait, to hold on or to keep going.`,
+} as const
+export const GUARD_FROM = 0.9

@@ -1,0 +1,155 @@
+[
+ {
+  "t": 7406,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 3200,
+   "endMs": 4400,
+   "text": "就这样的话预算够吗"
+  }
+ },
+ {
+  "t": 9406,
+  "event": {
+   "t": "answer",
+   "name": "asks",
+   "who": "caller",
+   "probability": 1,
+   "startMs": 3200,
+   "endMs": 4400
+  }
+ },
+ {
+  "t": 10753,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 4000,
+   "endMs": 9200,
+   "text": "嗯,这得看你说的“这样”具体是哪些东西、哪些条件?"
+  }
+ },
+ {
+  "t": 13305,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 9200,
+   "endMs": 11800,
+   "text": "比如说是买房、旅行还是婚礼?"
+  }
+ },
+ {
+  "t": 17272,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 12200,
+   "endMs": 15800,
+   "text": "以及你说的预算数字和包括哪些费用呢?"
+  }
+ },
+ {
+  "t": 18124,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 16000,
+   "endMs": 16600,
+   "text": "你可以......"
+  }
+ },
+ {
+  "t": 21502,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 17000,
+   "endMs": 18600,
+   "text": "我不是要走。继续"
+  }
+ },
+ {
+  "t": 22723,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 19000,
+   "endMs": 21200,
+   "text": "噢,好的,那我就继续往下说哈。"
+  }
+ },
+ {
+  "t": 23502,
+  "event": {
+   "t": "answer",
+   "name": "keep",
+   "who": "caller",
+   "probability": 0.94,
+   "startMs": 17000,
+   "endMs": 18600
+  }
+ },
+ {
+  "t": 30782,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 21400,
+   "endMs": 27800,
+   "text": "一般判断预算够不够,要先把必须花的、可能会花的、还有预留的应急部分分开算"
+  }
+ },
+ {
+  "t": 31325,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 28000,
+   "endMs": 28200,
+   "text": "。"
+  }
+ },
+ {
+  "t": 39170,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 28400,
+   "endMs": 37800,
+   "text": "只看一个总数,很容易低——嗯,那就这样的话,我会建议你留一点缓冲,不要把预算卡得太死,因为通常"
+  }
+ },
+ {
+  "t": 39170,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 30800,
+   "endMs": 31400,
+   "text": "那就这样"
+  }
+ },
+ {
+  "t": 39170,
+  "event": {
+   "t": "answer",
+   "name": "closes",
+   "who": "caller",
+   "probability": 0.81,
+   "startMs": 30800,
+   "endMs": 31400
+  }
+ },
+ {
+  "t": 41697,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 38200,
+   "endMs": 40400,
+   "text": "最后都会有一些没想到的支出"
+  }
+ }
+]

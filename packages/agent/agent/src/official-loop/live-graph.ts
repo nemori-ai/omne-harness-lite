@@ -1,11 +1,11 @@
 import type { LoopData } from '@omne-harness/agent-contract'
 import {
   BACK_INSTRUCTIONS,
-  END_CALL,
-  END_CALL_FROM,
-  FAREWELL,
-  FAREWELL_FROM,
+  CLOSES,
+  CLOSES_FROM,
   FRONT_INSTRUCTIONS,
+  GUARD_FROM,
+  GUARDS,
 } from './prompts.ts'
 
 // The sources the front knows an input by: by name and by structured data, never by the words shown to people.
@@ -37,19 +37,30 @@ const fromBack = at(
   `(${is('message')} || ${is('report')}) && back != null && 'said' in x && 'from' in x.said && x.said.from == back && 'text' in x.said`,
 )
 
-const ASKS = `[{'name': 'end_call', 'about': 'caller', 'instructions': ${quoted(END_CALL)}, 'from': ${String(END_CALL_FROM)}}, {'name': 'farewell', 'about': 'model', 'instructions': ${quoted(FAREWELL)}, 'from': ${String(FAREWELL_FROM)}}]`
+const ask = (name: string, instructions: string, from: number) =>
+  `{'name': '${name}', 'about': 'caller', 'instructions': ${quoted(instructions)}, 'from': ${String(from)}}`
+const ASKS = `[${[
+  ...Object.entries(GUARDS).map(([name, text]) => ask(name, text, GUARD_FROM)),
+  ask('closes', CLOSES, CLOSES_FROM),
+].join(', ')}]`
 const EVENT = 'batch[i].live.event'
-const answered = (name: string, who: string) =>
-  `${ofCall('event')} && ${EVENT}.t == 'answer' && ${EVENT}.name == '${name}' && ${EVENT}.who == '${who}'`
+const CLOSED = `${ofCall('event')} && ${EVENT}.t == 'answer' && ${EVENT}.name == 'closes' && ${EVENT}.who == 'caller'`
+const GUARDED = `${ofCall('event')} && ${EVENT}.t == 'answer' && ${EVENT}.who == 'caller' && ${EVENT}.name in [${Object.keys(
+  GUARDS,
+)
+  .map(name => `'${name}'`)
+  .join(', ')}]`
 // A goodbye past its line is kept out of what goes to the session; a sentence or a delegation after it puts it back.
 const KEPT_BACK = "(kept == '' ? fresh : (fresh == '' ? kept : fresh + '\\n' + kept))"
-const VOIDED = { bye: 'false', kept: "''", fresh: KEPT_BACK, farewellTo: 'null' }
+const VOIDED = { bye: 'false', kept: "''", fresh: KEPT_BACK, repliedTo: 'null', vetoAt: 'lastAt' }
 const HELD = {
   kept: "fresh == before ? '' : fresh.substring(size(before) + (before == '' ? 0 : 1))",
   fresh: 'before',
 }
+const MODEL_SAID = `${ofCall('event', 'trace')} && ${EVENT}.t == 'transcript' && ${EVENT}.who == 'model'`
 const NOW = `${EVENT}.startMs == lastAt && !ending && lastAt != null`
-const FAREWELL_COUNTS = `!ending && (lastAt == null || ${EVENT}.endMs >= lastAt)`
+const REPLY_COUNTS = `!ending && (lastAt == null || ${EVENT}.endMs >= lastAt)`
+const OPEN_TO_END = `${NOW} && (vetoAt == null || vetoAt != lastAt)`
 
 const restore = (why: string) => ({
   to: 'restore',
@@ -108,7 +119,8 @@ const OPENED = {
   ending: 'false',
   kept: "''",
   lastAt: 'null',
-  farewellTo: 'null',
+  repliedTo: 'null',
+  vetoAt: 'null',
 }
 const open = (media: boolean) => ({
   kind: 'live_open',
@@ -139,9 +151,30 @@ const restoreFailed = (end: string) => {
     { set, to: 'closing' },
   ]
 }
-const waiting = [{ when: 'call != null', to: 'listen' }, { to: 'again' }]
+const waiting = [
+  { when: 'call != null && bye', to: 'listen_reply' },
+  { when: 'call != null', to: 'listen' },
+  { to: 'again' },
+]
 const HAND = `{'to': back, 'text': deleg + (fresh == '' ? '' : '\\n' + fresh)}`
 const HAND_ID = `{'to': back, 'text': deleg + (fresh == '' ? '' : '\\n' + fresh), 'id': deleg.matches('^[A-Za-z0-9._-]{1,59}$') ? 'live-' + deleg : 'live-n' + string(count)}`
+
+const LISTENED = [
+  LIVE_SOURCES.call,
+  LIVE_SOURCES.intake,
+  LIVE_SOURCES.leg,
+  LIVE_SOURCES.member,
+  LIVE_SOURCES.message,
+  LIVE_SOURCES.report,
+]
+const listen = (wait: readonly string[]) => ({
+  kind: 'take',
+  wait,
+  exits: {
+    taken: { set: TAKEN, to: 'scan', back: 'budget' },
+    unreachable: { to: 'again' },
+  },
+})
 
 /** The official loop live as a graph: the front of a call only passes on; the session it spawns does the work. */
 export const LIVE_GRAPH = {
@@ -176,7 +209,8 @@ export const LIVE_GRAPH = {
     kept: '',
     before: '',
     lastAt: null,
-    farewellTo: null,
+    repliedTo: null,
+    vetoAt: null,
   },
   nodes: {
     selection: {
@@ -268,24 +302,21 @@ export const LIVE_GRAPH = {
           { when: at(`${is('member')} && call != null`), set: { typed: 'true' }, to: 'tell' },
           { when: at(is('member')), set: { typed: 'true' }, ...next },
           { when: ofCall('ended'), to: 'after_hangup' },
+          { when: `${GUARDED} && ${NOW}`, set: { vetoAt: 'lastAt', bye: 'false' }, ...next },
           {
-            when: `${answered('end_call', 'caller')} && ${NOW} && farewellTo != null && farewellTo >= lastAt`,
+            when: `${CLOSED} && ${OPEN_TO_END} && repliedTo != null && repliedTo >= lastAt`,
             set: { ending: 'true', ...HELD },
             to: 'hang',
           },
           {
-            when: `${answered('end_call', 'caller')} && ${NOW}`,
+            when: `${CLOSED} && ${OPEN_TO_END}`,
             set: { bye: 'true', ...HELD },
             ...next,
           },
+          { when: `${MODEL_SAID} && ${REPLY_COUNTS} && bye`, set: { ending: 'true' }, to: 'hang' },
           {
-            when: `${answered('farewell', 'model')} && ${FAREWELL_COUNTS} && bye`,
-            set: { ending: 'true' },
-            to: 'hang',
-          },
-          {
-            when: `${answered('farewell', 'model')} && ${FAREWELL_COUNTS}`,
-            set: { farewellTo: `${EVENT}.endMs` },
+            when: `${MODEL_SAID} && ${REPLY_COUNTS}`,
+            set: { repliedTo: `${EVENT}.endMs` },
             ...next,
           },
           {
@@ -322,7 +353,7 @@ export const LIVE_GRAPH = {
               kept: "''",
               bye: 'false',
               lastAt: `${EVENT}.startMs`,
-              farewellTo: `farewellTo != null && farewellTo >= ${EVENT}.startMs ? farewellTo : null`,
+              repliedTo: `repliedTo != null && repliedTo >= ${EVENT}.startMs ? repliedTo : null`,
             },
             ...next,
           },
@@ -421,21 +452,8 @@ export const LIVE_GRAPH = {
         waiting.map(exit => ({ ...exit, set: { fresh: "''", before: "''", handed: 'false' } })),
       ),
     },
-    listen: {
-      kind: 'take',
-      wait: [
-        LIVE_SOURCES.call,
-        LIVE_SOURCES.intake,
-        LIVE_SOURCES.leg,
-        LIVE_SOURCES.member,
-        LIVE_SOURCES.message,
-        LIVE_SOURCES.report,
-      ],
-      exits: {
-        taken: { set: TAKEN, to: 'scan', back: 'budget' },
-        unreachable: { to: 'again' },
-      },
-    },
+    listen: listen(LISTENED),
+    listen_reply: listen([...LISTENED, LIVE_SOURCES.trace]),
     again: {
       kind: 'take',
       exits: {

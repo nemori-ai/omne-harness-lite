@@ -1,0 +1,177 @@
+{
+ "events": [
+  {
+   "t": 7855,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 5400,
+    "endMs": 6800,
+    "text": "不行不行,还不能挂"
+   }
+  },
+  {
+   "t": 8106,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 7800,
+    "endMs": 8200,
+    "text": "怎么了?"
+   }
+  },
+  {
+   "t": 9218,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 8400,
+    "endMs": 10000,
+    "text": "还有什么要紧事儿吗?"
+   }
+  },
+  {
+   "t": 9855,
+   "event": {
+    "t": "answer",
+    "name": "later",
+    "who": "caller",
+    "probability": 0.9,
+    "startMs": 5400,
+    "endMs": 6800
+   }
+  },
+  {
+   "t": 9855,
+   "event": {
+    "t": "answer",
+    "name": "keep",
+    "who": "caller",
+    "probability": 0.97,
+    "startMs": 5400,
+    "endMs": 6800
+   }
+  },
+  {
+   "t": 16079,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 13400,
+    "endMs": 17000,
+    "text": "等着... 一下呀,话还没说完别挂掉"
+   }
+  },
+  {
+   "t": 16879,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 17400,
+    "endMs": 19200,
+    "text": "好,我在听,你慢慢说。"
+   }
+  },
+  {
+   "t": 18079,
+   "event": {
+    "t": "answer",
+    "name": "asks",
+    "who": "caller",
+    "probability": 0.9,
+    "startMs": 13400,
+    "endMs": 17000
+   }
+  },
+  {
+   "t": 18079,
+   "event": {
+    "t": "answer",
+    "name": "keep",
+    "who": "caller",
+    "probability": 1,
+    "startMs": 13400,
+    "endMs": 17000
+   }
+  },
+  {
+   "t": 25685,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 22400,
+    "endMs": 26600,
+    "text": "好的,这五车里的东西就这些了,帮我查下优惠券"
+   }
+  },
+  {
+   "t": 26200,
+   "event": {
+    "t": "delegation",
+    "id": "item_Et3BBFMH5joHsfsBy3BUO",
+    "offsetMs": 28400
+   }
+  },
+  {
+   "t": 27685,
+   "event": {
+    "t": "answer",
+    "name": "asks",
+    "who": "caller",
+    "probability": 1,
+    "startMs": 22400,
+    "endMs": 26600
+   }
+  },
+  {
+   "t": 28674,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 28800,
+    "endMs": 31000,
+    "text": "行,我来看看可以怎么查。"
+   }
+  },
+  {
+   "t": 36262,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 35000,
+    "endMs": 38000,
+    "text": "感谢感谢,那就先这样了,拜拜"
+   }
+  },
+  {
+   "t": 36747,
+   "event": {
+    "t": "delegation",
+    "id": "item_Et3BLygLMwzBdXW77LstO",
+    "offsetMs": 39800
+   }
+  },
+  {
+   "t": 37445,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 40200,
+    "endMs": 40600,
+    "text": "拜拜。"
+   }
+  },
+  {
+   "t": 38262,
+   "event": {
+    "t": "answer",
+    "name": "closes",
+    "who": "caller",
+    "probability": 0.99,
+    "startMs": 35000,
+    "endMs": 38000
+   }
+  }
+ ],
+ "hangsUp": null
+}

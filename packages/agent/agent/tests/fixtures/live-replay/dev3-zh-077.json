@@ -1,0 +1,78 @@
+{
+ "events": [
+  {
+   "t": 5984,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 3200,
+    "endMs": 4800,
+    "text": "就这样的进度月底能完吗"
+   }
+  },
+  {
+   "t": 5984,
+   "event": {
+    "t": "delegation",
+    "id": "item_Et2tYTqosKO7mixOzkCKM",
+    "offsetMs": 4800
+   }
+  },
+  {
+   "t": 7542,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 5000,
+    "endMs": 6600,
+    "text": "我来帮你快速捋一下。"
+   }
+  },
+  {
+   "t": 7984,
+   "event": {
+    "t": "answer",
+    "name": "asks",
+    "who": "caller",
+    "probability": 1,
+    "startMs": 3200,
+    "endMs": 4800
+   }
+  },
+  {
+   "t": 14514,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 10200,
+    "endMs": 12600,
+    "text": "嗯,我到站了,先不聊了"
+   }
+  },
+  {
+   "t": 14600,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 12600,
+    "endMs": 14200,
+    "text": "好,你先忙,回头再说。"
+   }
+  },
+  {
+   "t": 16514,
+   "event": {
+    "t": "answer",
+    "name": "closes",
+    "who": "caller",
+    "probability": 0.99,
+    "startMs": 10200,
+    "endMs": 12600
+   }
+  }
+ ],
+ "hangsUp": {
+  "t": 16514,
+  "startMs": 10200
+ }
+}

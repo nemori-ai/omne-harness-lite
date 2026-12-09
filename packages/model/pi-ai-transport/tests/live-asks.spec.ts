@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs'
 import type { LiveAsk, LiveEvent } from '@omne-harness/model-contract'
 import type { LiveFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
-import { SEGMENT_QUIET_MS, transcriptSegments, type LiveTimer } from '../src/live/segments.ts'
+import {
+  CALLER_HOLD_MS,
+  SEGMENT_QUIET_MS,
+  transcriptSegments,
+  type LiveTimer,
+} from '../src/live/segments.ts'
 import { deltaIdOf, directSession, factsOf, startMessage } from '../src/live/wire.ts'
 
 const ACCOUNTING = { place: 'live.test.invalid', costUnit: 'USD' } as const
@@ -176,13 +181,14 @@ function clock() {
 }
 
 /** The segments of a call that asks `asks`, heard as a session hears its messages: each with the identity of its delta. */
-function hearing(asks: readonly LiveAsk[] = ASKS) {
+function hearing(asks: readonly LiveAsk[] = ASKS, callerHoldMs: number | 'default' = 0) {
   const time = clock()
   const out: LiveFact[] = []
   const segments = transcriptSegments({
     emit: fact => void out.push(fact),
     timer: time.timer,
     asks,
+    ...(callerHoldMs === 'default' ? {} : { callerHoldMs }),
   })
   const hear = (message: unknown) => {
     for (const fact of factsOf(message, ACCOUNTING)) segments.take(fact, deltaIdOf(message))
@@ -314,6 +320,74 @@ describe('the answer of the last delta of a segment, given out after that segmen
     s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
     s.hear(caller('d1', 1))
     expect(s.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+  })
+
+  it('gives the answers of one decision out in the order of the questions, not the order they came in', () => {
+    const stop = { ...ASKS[0]!, name: 'stop' }
+    const s = hearing([stop, ASKS[0]!])
+    s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    s.hear(
+      decision('d1', TYPE.caller, [
+        ['end_call', 0.95],
+        ['stop', 0.91],
+      ]),
+    )
+    expect(s.events()).toEqual([
+      said('caller', 0, 200, 'Bye.'),
+      answer('stop', 'caller', 0.91, 0, 200),
+      answer('end_call', 'caller', 0.95, 0, 200),
+    ])
+  })
+})
+
+describe('an answer about the caller, held until the caller has stayed quiet (C503)', () => {
+  it('holds it CALLER_HOLD_MS by default, and gives it out after its segment', () => {
+    expect(CALLER_HOLD_MS).toBe(2000)
+    const s = hearing(ASKS, 'default')
+    s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    s.hear(caller('d1', 0.95))
+    expect(s.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+    s.advance(CALLER_HOLD_MS - 1)
+    expect(s.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+    s.advance(CALLER_HOLD_MS)
+    expect(s.events()).toEqual([
+      said('caller', 0, 200, 'Bye.'),
+      answer('end_call', 'caller', 0.95, 0, 200),
+    ])
+  })
+
+  it('drops it when the caller says anything before the hold is over, and when the call ends', () => {
+    const again = hearing(ASKS, 2000)
+    again.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    again.hear(caller('d1', 0.95))
+    again.advance(1500)
+    again.hear(delta('caller', 'd2', 2000, 2200, ' Oh wait'))
+    again.advance(10_000)
+    expect(again.events()).toEqual([
+      said('caller', 0, 200, 'Bye.'),
+      said('caller', 2000, 2200, 'Oh wait'),
+    ])
+    const ended = hearing(ASKS, 2000)
+    ended.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    ended.hear(caller('d1', 0.95))
+    ended.end()
+    ended.advance(10_000)
+    expect(ended.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+  })
+
+  it('holds no answer about the model, and the model speaking does not drop a held one', () => {
+    const s = hearing(ASKS, 2000)
+    s.hear(delta('caller', 'c1', 0, 200, 'Bye.'))
+    s.hear(caller('c1', 0.95))
+    s.hear(delta('model', 'm1', 300, 500, 'Bye then.'))
+    s.hear(model('m1', 0.97))
+    expect(s.events()).toEqual([
+      said('caller', 0, 200, 'Bye.'),
+      said('model', 300, 500, 'Bye then.'),
+      answer('farewell', 'model', 0.97, 300, 500),
+    ])
+    s.advance(2000)
+    expect(s.events().at(-1)).toEqual(answer('end_call', 'caller', 0.95, 0, 200))
   })
 })
 

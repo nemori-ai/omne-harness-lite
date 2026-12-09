@@ -1,0 +1,63 @@
+[
+ {
+  "t": 6696,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 4200,
+   "endMs": 4800,
+   "text": "先星期"
+  }
+ },
+ {
+  "t": 8309,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 7600,
+   "endMs": 7800,
+   "text": "嗯。"
+  }
+ },
+ {
+  "t": 12443,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 10600,
+   "endMs": 10800,
+   "text": "好"
+  }
+ },
+ {
+  "t": 13943,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 12400,
+   "endMs": 12600,
+   "text": "挂了"
+  }
+ },
+ {
+  "t": 13943,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 12600,
+   "endMs": 13800,
+   "text": "好,拜拜。"
+  }
+ },
+ {
+  "t": 15943,
+  "event": {
+   "t": "answer",
+   "name": "closes",
+   "who": "caller",
+   "probability": 0.85,
+   "startMs": 12400,
+   "endMs": 12600
+  }
+ }
+]

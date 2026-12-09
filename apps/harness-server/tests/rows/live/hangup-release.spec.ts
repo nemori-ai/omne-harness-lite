@@ -1,7 +1,7 @@
 // @module-tag slow
-// The person says goodbye on a call of the release tree (C503): the call is made with the two questions of the loop
-// live, the double answers the deltas of both sides, the loop asks the call to end, the double closes and the loop
-// selects back. Nobody presses hang up.
+// The person says goodbye on a call of the release tree (C503): the call is made with the questions of the loop live,
+// the double answers the deltas of the person, the model says a sentence, the loop asks the call to end, the double
+// closes and the loop selects back. Nobody presses hang up.
 import type { LegView } from '@omne-harness/live-contract'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
@@ -21,11 +21,10 @@ import {
 } from './support.ts'
 
 const INPUT = 'session.input_transcript.delta'
-const OUTPUT = 'session.output_transcript.delta'
 
 describe('a call on the release tree that the person ends by saying goodbye (C503)', () => {
   it(
-    'is made with one question on each side, ends once both say goodbye, ends its leg as completed, and the loop selects back',
+    'is made with closes and its guards on the caller and no question on the model, ends once the person closes and the model has said a sentence after, ends its leg as completed, and the loop selects back',
     { tags: ['slow'], timeout: TIMEOUT },
     async () => {
       await withUpstream(
@@ -54,8 +53,14 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
               decisions.questions.map(question => [question.type, question.name]),
             ]),
           ).toEqual([
-            ['decisions', INPUT, [['predicate', 'end_call']]],
-            ['decisions', OUTPUT, [['predicate', 'farewell']]],
+            [
+              'decisions',
+              INPUT,
+              ['asks', 'other_end', 'quote', 'later', 'keep', 'closes'].map(name => [
+                'predicate',
+                name,
+              ]),
+            ],
           ])
           await within(
             'connected',
@@ -64,7 +69,7 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
           )
           await upstream.speak(made.id, 'caller', [
             { text: '好的，', startMs: 1000, endMs: 1200, probability: 0.1 },
-            { text: '再见。', startMs: 1200, endMs: 1400, probability: 1 },
+            { text: '再见。', startMs: 1200, endMs: 1400, probability: 0, by: { closes: 1 } },
           ])
           await upstream.speak(made.id, 'model', [
             { text: '好，', startMs: 1500, endMs: 1700, probability: 0.2 },
@@ -97,7 +102,7 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
             }
             return frame?.kind === 'answer' ? [source.name] : []
           })
-          expect(frames).toEqual(['session.live-call', 'session.live-call'])
+          expect(frames).toEqual(['session.live-call'])
         },
       )
     },

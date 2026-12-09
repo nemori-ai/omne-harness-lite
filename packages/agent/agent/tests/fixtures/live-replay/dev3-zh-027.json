@@ -1,0 +1,88 @@
+{
+ "events": [
+  {
+   "t": 5521,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 3600,
+    "endMs": 5400,
+    "text": "Hold two 别挂。"
+   }
+  },
+  {
+   "t": 5521,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 3800,
+    "endMs": 4600,
+    "text": "Okay, holding."
+   }
+  },
+  {
+   "t": 7656,
+   "event": {
+    "t": "answer",
+    "name": "keep",
+    "who": "caller",
+    "probability": 1,
+    "startMs": 3600,
+    "endMs": 5400
+   }
+  },
+  {
+   "t": 10304,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 10200,
+    "endMs": 11400,
+    "text": "一会儿弄完就这样。"
+   }
+  },
+  {
+   "t": 11695,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 11200,
+    "endMs": 12800,
+    "text": "好的,我在呢,不挂。"
+   }
+  },
+  {
+   "t": 12393,
+   "event": {
+    "t": "answer",
+    "name": "later",
+    "who": "caller",
+    "probability": 0.9,
+    "startMs": 10200,
+    "endMs": 11400
+   }
+  },
+  {
+   "t": 12393,
+   "event": {
+    "t": "answer",
+    "name": "keep",
+    "who": "caller",
+    "probability": 1,
+    "startMs": 10200,
+    "endMs": 11400
+   }
+  },
+  {
+   "t": 15610,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 15600,
+    "endMs": 16800,
+    "text": "好,差不多了。"
+   }
+  }
+ ],
+ "hangsUp": null
+}

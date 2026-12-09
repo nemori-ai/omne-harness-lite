@@ -1,0 +1,52 @@
+[
+ {
+  "t": 8885,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 4600,
+   "endMs": 8000,
+   "text": "定好之后就可以结束了谢谢再见"
+  }
+ },
+ {
+  "t": 8885,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 5400,
+   "endMs": 6400,
+   "text": "对,没错。"
+  }
+ },
+ {
+  "t": 8885,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 6600,
+   "endMs": 8800,
+   "text": "嗯,再见!"
+  }
+ },
+ {
+  "t": 12833,
+  "event": {
+   "t": "transcript",
+   "who": "caller",
+   "startMs": 11600,
+   "endMs": 12200,
+   "text": "我睡了呀"
+  }
+ },
+ {
+  "t": 12833,
+  "event": {
+   "t": "transcript",
+   "who": "model",
+   "startMs": 12000,
+   "endMs": 12800,
+   "text": "好,晚安。"
+  }
+ }
+]
