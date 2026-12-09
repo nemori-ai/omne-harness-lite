@@ -187,6 +187,7 @@
         "currentToolPermission",
         "sessionModesInstallation",
         "tenantDomainRegistration",
+        "tenantRegistrations",
         "tenantDomainScannerPrincipal"
       ]
     },
@@ -279,6 +280,7 @@
         "systemActionAuthorization",
         "sessionPermissionBackend",
         "tenantDomainRegistration",
+        "tenantRegistrations",
         "tenantScopePrincipals"
       ]
     },

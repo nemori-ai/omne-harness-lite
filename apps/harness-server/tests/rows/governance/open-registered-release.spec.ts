@@ -55,31 +55,52 @@ function governanceScopes(storageRoot: string): readonly Scope[] {
   return scopes
 }
 
+/** One deployment on a scratch state directory: the server, the person's CLI, and the open scopes on disk. */
+async function deployed() {
+  const made = (scratch = newScratch('governance-open-'))
+  const port = await freePort()
+  const operatorPath = join(made.base, 'operator.json')
+  writeOperator(operatorPath, operatorLayer({ storageRoot: made.storageRoot, port }))
+  const home = join(made.base, 'omne-home')
+  mkdirSync(home)
+  const omne = async (...args: string[]) => {
+    const run = await runOmne({
+      args,
+      home,
+      server: `http://127.0.0.1:${String(port)}`,
+      cwd: made.base,
+      credential: 'governance-pw-1',
+    })
+    if (run.status !== 0) throw new Error(`omne ${args.join(' ')}: ${run.stdout}${run.stderr}`)
+    return run
+  }
+  const start = async () =>
+    (server = await startServer({ stateRoot: made.stateRoot, operatorPath, port }))
+  const open = () => governanceScopes(made.storageRoot).filter(scope => scope.state === 'open')
+  return { made, omne, start, open }
+}
+
+it(
+  'opens the governance of a tenant registered while the server runs, before anything asks for it',
+  { timeout: 120_000 },
+  async () => {
+    const { omne, start, open } = await deployed()
+    await start()
+    await omne('register', '--login-identifier', 'governed')
+    await omne('login', '--login-identifier', 'governed')
+    // Creating the session registers the tenant; no input follows, so no run asks for the governance.
+    await omne('create-session', '--definition', 'coding')
+    await expect
+      .poll(() => open().filter(scope => scope.leases > 0), { timeout: 30_000 })
+      .toHaveLength(1)
+  },
+)
+
 it(
   'opens the governance of a tenant registered before the start in a new epoch, with every lease it had, before anyone asks',
   { timeout: 240_000 },
   async () => {
-    const made = (scratch = newScratch('governance-open-'))
-    const port = await freePort()
-    const operatorPath = join(made.base, 'operator.json')
-    writeOperator(operatorPath, operatorLayer({ storageRoot: made.storageRoot, port }))
-    const home = join(made.base, 'omne-home')
-    mkdirSync(home)
-    const omne = async (...args: string[]) => {
-      const run = await runOmne({
-        args,
-        home,
-        server: `http://127.0.0.1:${String(port)}`,
-        cwd: made.base,
-        credential: 'governance-pw-1',
-      })
-      if (run.status !== 0) throw new Error(`omne ${args.join(' ')}: ${run.stdout}${run.stderr}`)
-      return run
-    }
-    const start = async () =>
-      (server = await startServer({ stateRoot: made.stateRoot, operatorPath, port }))
-    const open = () => governanceScopes(made.storageRoot).filter(scope => scope.state === 'open')
-
+    const { made, omne, start, open } = await deployed()
     await start()
     await omne('register', '--login-identifier', 'governed')
     await omne('login', '--login-identifier', 'governed')

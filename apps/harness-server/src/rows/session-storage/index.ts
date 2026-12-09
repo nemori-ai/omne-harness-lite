@@ -69,6 +69,7 @@ import {
   TenantDomainRegistrationService,
   tenantDomainRegistrationKey,
 } from '../governance/tenant-domain-registration-service.ts'
+import { TenantRegistrationsService, tenantRegistrationsKey } from '../tenant-registrations.ts'
 import { boundAccessCheck } from './bound.ts'
 import { SESSION_COMPOSITE_PARTICIPANTS, compositeManifestDigest } from './composite.ts'
 import { sessionStorageRowConfigSchema, type SessionStorageRowConfig } from './config.ts'
@@ -370,6 +371,17 @@ class TenantDomainRegistrationImpl extends TenantDomainRegistrationService {
   }
 }
 
+class TenantRegistrationsImpl extends TenantRegistrationsService {
+  readonly subscribe: TenantRegistrationsService['subscribe']
+  constructor(ctx: Context, listeners: Set<(tenant: string) => void>) {
+    super(ctx)
+    this.subscribe = listener => {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    }
+  }
+}
+
 class HistoryLogImpl extends SessionHistoryLogService {
   readonly log: SessionHistoryLogService['log']
   constructor(ctx: Context, log: SessionHistoryLogService['log']) {
@@ -423,9 +435,11 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     ctx.fiber.uid !== null &&
     origin(ctx.get(storageKey)) === storageOrigin &&
     origin(ctx.get(sessionAccessCheckKey)) === accessOrigin
+  const listeners = new Set<(tenant: string) => void>()
   const directory = openTenantDirectory({
     file: config.directoryFile,
     register: registerWith(storage, combination, isOpen),
+    registered: tenant => [...listeners].forEach(listener => listener(tenant)),
   })
   ctx.effect(
     () => () => {
@@ -498,6 +512,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   new TenantDomainsImpl(ctx, directory.access)
   new TenantDomainLookupImpl(ctx, directory.lookup)
   new TenantDomainRegistrationImpl(ctx, directory)
+  new TenantRegistrationsImpl(ctx, listeners)
   const bindings = createSessionPrincipalBindings({ storage, domains: directory.access })
   new PrincipalBindingsImpl(ctx, bindings)
   const scopeOwners = createSessionScopeOwners({ storage, domains: directory.access })
@@ -527,6 +542,7 @@ export const sessionStorageRow = defineRow({
       tenantDomainsKey,
       tenantDomainLookupKey,
       tenantDomainRegistrationKey,
+      tenantRegistrationsKey,
       sessionPrincipalBindingsKey,
       sessionScopeOwnersKey,
       sessionHistoryLogKey,
