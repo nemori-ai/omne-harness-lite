@@ -1,0 +1,7 @@
+positive.cfg pass
+positive-late.cfg pass
+bad-late-armed.cfg ArmedMeansAlive
+bad-no-budget.cfg WithinBudget
+bad-no-late-guard.cfg NeverWrites
+bad-ping-after-close.cfg NeverStray
+bad-stale-target.cfg NeverStray
