@@ -1185,6 +1185,34 @@ export declare function projectCompactionCommit(state: CompactionCommitState, ex
 }> | string;
 ```
 
+## 声明文件 `compaction-request.d.ts`
+
+```ts
+export type CompactionRequestQuestion = Readonly<{
+    eligible: boolean;
+    replayed: boolean;
+    standing: 'open' | 'archived' | 'frozen';
+    pending: boolean;
+    run: 'none' | 'running' | 'ending';
+}>;
+export type CompactionRequestAnswer = Readonly<{
+    kind: 'accepted';
+    starts: 'compact-only-run' | 'before-next-request' | 'after-this-run';
+}> | Readonly<{
+    kind: 'already';
+}> | Readonly<{
+    kind: 'recalled';
+}> | Readonly<{
+    kind: 'refused';
+    as: 'absent' | 'reload-in-this-standing' | 'no-such-command';
+}>;
+export declare function judgeCompactionRequest(_question: CompactionRequestQuestion): CompactionRequestAnswer;
+export declare function compactionAfterTerminal(_held: Readonly<{
+    pending: boolean;
+    standing: CompactionRequestQuestion['standing'];
+}>): 'compact-only-run' | 'nothing';
+```
+
 ## 声明文件 `context-scopes.d.ts`
 
 ```ts
@@ -4653,8 +4681,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:ff915286fa8f54283afe1fd205f4559c14b81a73d2d5c65d6dec71da946da1d6";
-export declare const SESSION_RELEASE_DIGEST = "sha256:ff915286fa8f54283afe1fd205f4559c14b81a73d2d5c65d6dec71da946da1d6";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:10739eeb60fd3071c57040d0053c31b5831ef40502bcaa521c39a6ffc8bd3728";
+export declare const SESSION_RELEASE_DIGEST = "sha256:10739eeb60fd3071c57040d0053c31b5831ef40502bcaa521c39a6ffc8bd3728";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

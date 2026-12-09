@@ -649,6 +649,18 @@ export declare function decodeCompactionOutcome(text: string): Outcome<Compactio
 export declare function judgeNeededCompaction(value: unknown): Outcome<NeededCompaction, StructureFailure>;
 ```
 
+## 声明文件 `compaction-ending.d.ts`
+
+```ts
+export type CompactionSource = 'budget' | 'requested' | 'before-prefix-change';
+export type CompactionEnding = 'adopted' | 'nothing-to-compact' | 'failed' | 'cancelled' | 'unavailable' | 'unknown' | 'adoption-refused';
+export type CompactionDisposition = Readonly<{
+    next: 'prepare-again' | 'go-on' | 'end-cannot-fit' | 'end-compaction-failed' | 'as-controlled' | 'retry' | 'cancel-then-go-on' | 'recall' | 'record-refusal' | 'record-refusal-then-go-on';
+    note: 'compacted' | 'nothing-to-compact' | 'failed' | null;
+}>;
+export declare function compactionDisposition(_source: CompactionSource, ending: CompactionEnding): CompactionDisposition;
+```
+
 ## 声明文件 `compaction.d.ts`
 
 ```ts

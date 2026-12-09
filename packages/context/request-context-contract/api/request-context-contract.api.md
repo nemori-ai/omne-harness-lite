@@ -359,6 +359,32 @@ export declare function chainFor<P>(input: AssemblyInput<P>, reason: PrefixBreak
 export {};
 ```
 
+## 声明文件 `compaction-verdict.d.ts`
+
+```ts
+export type CompactionSource = 'budget' | 'requested' | 'before-prefix-change';
+export type PrefixChange = Readonly<{
+    alive: boolean | null;
+    sharePercent: number | null;
+}>;
+export type CompactionQuestion = Readonly<{
+    entered: boolean;
+    overBudget: boolean;
+    requested: boolean;
+    prefixChange: PrefixChange | null;
+    reloadPercent: number | null;
+}>;
+export type CompactionVerdict = Readonly<{
+    kind: 'compact';
+    source: CompactionSource;
+}> | Readonly<{
+    kind: 'cannot-fit';
+}> | Readonly<{
+    kind: 'none';
+}>;
+export declare function compactionVerdictOf(question: CompactionQuestion): CompactionVerdict;
+```
+
 ## 声明文件 `coverage-validation.d.ts`
 
 ```ts
