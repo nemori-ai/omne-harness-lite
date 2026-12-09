@@ -344,6 +344,18 @@
       "expected": "NoStaleReply"
     },
     {
+      "name": "governanceregistrar-partial",
+      "model": "models/GovernanceRegistrar.tla",
+      "config": "models/governanceregistrar-partial.cfg",
+      "expected": "BundleAtomic"
+    },
+    {
+      "name": "governanceregistrar-sibling",
+      "model": "models/GovernanceRegistrar.tla",
+      "config": "models/governanceregistrar-sibling.cfg",
+      "expected": "OnlyAskedReleased"
+    },
+    {
       "name": "governancetargetpublication-positive",
       "model": "models/GovernanceTargetPublication.tla",
       "config": "models/governancetargetpublication-positive.cfg",
@@ -392,6 +404,12 @@
       "expected": "ExitCapacity"
     },
     {
+      "name": "governanceexitcapacity-capacity",
+      "model": "models/GovernanceExitCapacity.tla",
+      "config": "models/governanceexitcapacity-capacity.cfg",
+      "expected": "Bounded"
+    },
+    {
       "name": "governancecontributionlifetime-positive",
       "model": "models/GovernanceContributionLifetime.tla",
       "config": "models/governancecontributionlifetime-positive.cfg",
@@ -420,6 +438,12 @@
       "model": "models/GovernanceContributionLifetime.tla",
       "config": "models/governancecontributionlifetime-sibling.cfg",
       "expected": "SiblingPreserved"
+    },
+    {
+      "name": "governancecontributionlifetime-partial",
+      "model": "models/GovernanceContributionLifetime.tla",
+      "config": "models/governancecontributionlifetime-partial.cfg",
+      "expected": "ClosedIsQuiescent"
     },
     {
       "name": "governanceenforcementexecution-positive",
