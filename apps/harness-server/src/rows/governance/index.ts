@@ -28,7 +28,11 @@ import {
 import { IndependentSettingsService } from '@omne-harness/assets-cordis-contract/cordis'
 import { toolCategoryDisplay } from '@omne-harness/tool-contract'
 import { createSettingsRegistry } from '@omne-harness/settings'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  storageKey,
+  tenantDomainLookupKey,
+  tenantDomainsKey,
+} from '@omne-harness/sql-contract/cordis'
 import { toolToolsPoint } from '@omne-harness/tool-cordis-contract/cordis'
 import { toolEffectOf } from '../tool-host/tool-effect.ts'
 import { toolPortraitOf } from '../tool-host/tool-portrait.ts'
@@ -39,6 +43,8 @@ import { monotonicClock } from '../../shutdown.ts'
 import { governanceInstallationPrincipalsKey } from '../../entry/governance-installation-principals.ts'
 import { governanceDirectoryPrincipalsKey } from '../../entry/governance-directory-principals.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
+import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
+import { startAndStop } from './start-and-stop.ts'
 import { epochMillisOf } from '../../entry/session-clock.ts'
 import { instantTextOf } from '../../entry/time.ts'
 import { categoryGateTemplatesSchema } from '../../entry/category-gates.ts'
@@ -187,6 +193,8 @@ export const governanceRow = defineRow({
     injects: [
       storageKey,
       tenantDomainLookupKey,
+      tenantDomainsKey,
+      TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
       principalVerifierKey,
       identityGovernanceKey,
       tenantStandingKey,
@@ -272,6 +280,7 @@ export const governanceRow = defineRow({
           login: () => ctx.identityGovernance,
           release,
           installationConcurrency: config.installationConcurrency,
+          halted: () => host.halted,
           categories,
           tenantAssets: () => ctx.tenantAssets.open(tenantRef),
           independentSettings: () => independent.view.list(tenantRef),
@@ -344,12 +353,6 @@ export const governanceRow = defineRow({
       () => () => host.close(monotonicClock.now() + config.closeTimeoutMs),
       'governance.close',
     )
-    return {
-      async stop(deadline) {
-        const result = await host.close(deadline)
-        if (result.kind === 'settled') await sources.close()
-        return result
-      },
-    }
+    return startAndStop(ctx, host, sources)
   },
 })

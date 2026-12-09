@@ -209,3 +209,39 @@ it('a tenant whose tools the release dropped cannot be read is not opened: nothi
   })
   expect(contributions.contribute).not.toHaveBeenCalled()
 })
+
+it('takes up no other tool once it is told to stop, and answers stopped after those in hand finished', async () => {
+  let halted = false
+  const finished = new Set<string>()
+  const contributions = service(async command => {
+    halted = true
+    await turn()
+    finished.add(command.declaration.reference.definitionId)
+    return registered(command)
+  })
+  const limit = 3
+  expect(entries.length).toBeGreaterThan(limit)
+  expect(
+    await installToolGovernance({ ...input(contributions, limit), halted: () => halted }),
+  ).toEqual({ kind: 'unavailable', phase: 'stopped' })
+  expect(contributions.contribute).toHaveBeenCalledTimes(limit)
+  expect(finished.size).toBe(limit)
+  expect(contributions.adopt).not.toHaveBeenCalled()
+})
+
+it('told to stop with every tool in hand, it lets them finish and adopts nothing', async () => {
+  let halted = false
+  const contributions = service(async command => {
+    halted = true
+    await turn()
+    return registered(command)
+  })
+  expect(
+    await installToolGovernance({
+      ...input(contributions, entries.length),
+      halted: () => halted,
+    }),
+  ).toEqual({ kind: 'unavailable', phase: 'stopped' })
+  expect(contributions.contribute).toHaveBeenCalledTimes(entries.length)
+  expect(contributions.adopt).not.toHaveBeenCalled()
+})

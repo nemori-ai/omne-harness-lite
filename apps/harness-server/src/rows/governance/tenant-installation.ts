@@ -38,6 +38,8 @@ export type InstalledTenantOptions = Omit<
   installationPrincipal: ActingForTenantPrincipal
   release: Extract<ToolRelease, { kind: 'trusted' }>
   installationConcurrency: number
+  /** True once the row stops: an opening in hand takes up no other tool. */
+  halted?: (() => boolean) | undefined
   organizationTargets: ReturnType<typeof createStandaloneSettingsOwner>
   categories: Pick<CategoryView, 'list' | 'lookup'>
   tenantAssets(): Promise<AssetsLocal | undefined>
@@ -157,6 +159,7 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
         epoch: runtime.epoch,
         release: options.release,
         concurrency: options.installationConcurrency,
+        halted: options.halted,
         service: runtime.service,
         assets,
         organizationTargets: options.organizationTargets,

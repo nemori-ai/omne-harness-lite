@@ -42,6 +42,8 @@ type Options = Readonly<{
   organizationTargets: ReturnType<typeof createStandaloneSettingsOwner>
   releaseSettings: ReleaseSettingsMaintenance
   warn(message: string): void
+  /** True once the installation is to stop: the tools in hand finish, no other is taken up. */
+  halted?: (() => boolean) | undefined
   /** Adopts the whole collection of the scope; absent, the release tools are the whole collection. */
   adoptCollection?(tools: readonly GovernanceCollectionMember[]): Promise<ToolInstallationResult>
 }>
@@ -49,7 +51,15 @@ export type ToolInstallationResult =
   | Readonly<{ kind: 'installed' }>
   | Readonly<{
       kind: 'unavailable'
-      phase: 'identity' | 'withdraw' | 'catalog' | 'assets' | 'source' | 'contribute' | 'adopt'
+      phase:
+        | 'identity'
+        | 'withdraw'
+        | 'catalog'
+        | 'assets'
+        | 'source'
+        | 'contribute'
+        | 'adopt'
+        | 'stopped'
     }>
 
 export function toolInstallationGrants(
@@ -230,6 +240,8 @@ async function installEntry(
   }
 }
 
+const STOPPED = { kind: 'unavailable', phase: 'stopped' } as const
+
 async function settleAll<T, R>(
   items: readonly T[],
   limit: number,
@@ -260,9 +272,13 @@ export async function installToolGovernance(input: Options): Promise<ToolInstall
     current: new Set(input.release.manifest.entries.map(entry => entry.asset.name)),
   })
   if (!withdrawn) return { kind: 'unavailable', phase: 'withdraw' }
-  const installed = await settleAll(input.release.manifest.entries, input.concurrency, entry =>
-    installEntry(input, entry, organization.value),
+  const halted = () => input.halted?.() === true
+  const installed = await settleAll(
+    input.release.manifest.entries,
+    input.concurrency,
+    async entry => (halted() ? STOPPED : installEntry(input, entry, organization.value)),
   )
+  if (halted()) return STOPPED
   const members: GovernanceCollectionMember[] = []
   const governed: GovernedToolSettings[] = []
   for (const result of installed) {
