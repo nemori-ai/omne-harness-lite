@@ -79,7 +79,7 @@ export async function goalExaminingOf(
 ): Promise<GoalExamining | undefined> {
   const examining = await examiningOf(ctx, access, access.session)
   if ('failure' in examining) return undefined
-  const definitions = await residentDefinitions(ctx, access.tenant, work.residents)
+  const definitions = await residentDefinitions(ctx, access, work.residents)
   if (definitions === undefined) return undefined
   return {
     examining: examining.ok ?? null,

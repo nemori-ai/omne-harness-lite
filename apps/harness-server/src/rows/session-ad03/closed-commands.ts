@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { TenantId } from '@omne-harness/legal-identity'
+import type { Access } from '@omne-harness/legal-identity'
 import type { SessionModesPluginInput } from '@omne-harness/session-adapters/cordis'
 import type { ResidentTool } from '@omne-harness/session-contract'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
@@ -10,7 +10,7 @@ import { recordedHeldTool } from '../tool-host/held-recorded.ts'
 /** The definitions of the tools a session keeps: of the release, carried by the resident, or the version of a tenant's tool it took. Undefined while the release cannot be trusted; a tool whose definition cannot be read now is left out. */
 export async function residentDefinitions(
   ctx: Context,
-  tenant: TenantId,
+  access: Access<unknown>,
   residents: readonly ResidentTool[],
 ): Promise<readonly ToolDefinition[] | undefined> {
   if (releaseOf(ctx).kind !== 'trusted') return undefined
@@ -21,8 +21,7 @@ export async function residentDefinitions(
       carried?.kind === 'string'
         ? (JSON.parse(carried.value) as ToolDefinition)
         : (releaseDefinitionOf(ctx, resident.capability) ??
-          (await recordedHeldTool(ctx, { principal: undefined, tenant }, resident))
-            ?.knownDefinition)
+          (await recordedHeldTool(ctx, access, resident))?.knownDefinition)
     if (known !== undefined) found.push(known)
   }
   return found
@@ -33,7 +32,7 @@ export function sessionClosedCommands(
   ctx: Context,
 ): NonNullable<SessionModesPluginInput['closed']> {
   return async ({ access, residents, interaction }) => {
-    const definitions = await residentDefinitions(ctx, access.tenant, residents)
+    const definitions = await residentDefinitions(ctx, access, residents)
     return definitions === undefined
       ? undefined
       : closedCommands(definitions, interaction, 'session')
