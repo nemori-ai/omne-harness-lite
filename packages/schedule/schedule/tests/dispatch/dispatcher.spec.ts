@@ -243,7 +243,7 @@ describe('a scope with nothing to watch and nothing owed', () => {
       commit: 'committed',
       rounds: 0,
       unavailable: false,
-      read: undefined as (() => void) | undefined,
+      read: undefined as (() => unknown) | undefined,
       owned: true,
     }
     const dispatcher = createDispatcher({
@@ -254,7 +254,7 @@ describe('a scope with nothing to watch and nothing owed', () => {
           state.rounds += 1
           if (state.unavailable) return { kind: 'unavailable' }
           const value = state.pending
-          state.read?.()
+          await state.read?.()
           return { kind: 'ok', value }
         },
         commit: async (command: { kind: string }) => {
@@ -350,6 +350,22 @@ describe('a scope with nothing to watch and nothing owed', () => {
     w.state.owned = false
     await w.dispatcher.look()
     expect(w.state.rounds).toBe(1)
+  })
+
+  it('a look whose read is overtaken by a wake starts no round of its own: the round of the wake sees what was committed', async () => {
+    const w = world()
+    w.dispatcher.start()
+    await w.quiesce()
+    w.state.pending = { ...EMPTY, active: true }
+    w.state.read = async () => {
+      w.state.read = undefined
+      w.dispatcher.wake()
+      await w.quiesce()
+    }
+    await w.dispatcher.look()
+    await w.quiesce()
+    expect(w.commits.filter(command => command.kind === 'beat').length).toBe(2)
+    expect(w.timers.size).toBe(1)
   })
 
   it('a look that falls in a round waits for it, then reads: the round may have read before the commit', async () => {
