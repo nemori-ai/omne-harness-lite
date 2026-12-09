@@ -178,6 +178,24 @@
       "expected": "temporal"
     },
     {
+      "name": "slot-positive-rest",
+      "model": "models/ScheduleSlotDisposition.tla",
+      "config": "models/slot-positive-rest.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "slot-negative-rest-window",
+      "model": "models/ScheduleSlotDisposition.tla",
+      "config": "models/slot-negative-rest-window.cfg",
+      "expected": "temporal"
+    },
+    {
+      "name": "slot-negative-rest-wake",
+      "model": "models/ScheduleSlotDisposition.tla",
+      "config": "models/slot-negative-rest-wake.cfg",
+      "expected": "temporal"
+    },
+    {
       "name": "job-positive-wait",
       "model": "models/ScheduleJobExecution.tla",
       "config": "models/job-positive-wait.cfg",
