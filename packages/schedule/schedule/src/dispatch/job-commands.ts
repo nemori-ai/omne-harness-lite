@@ -6,7 +6,7 @@ import { directJobId } from './refs.ts'
 
 export type CancelAnswer =
   | Readonly<{ kind: 'changed' | 'unchanged'; facts: JobFacts }>
-  | Readonly<{ kind: 'absent' | 'unknown' }>
+  | Readonly<{ kind: 'absent' | 'unknown' | 'contended' }>
 export type DirectAnswer =
   | Readonly<{ kind: 'started'; jobId: ScheduleJobId; replayed: boolean }>
   | Readonly<{ kind: 'unknown' | 'conflict'; jobId: ScheduleJobId }>
@@ -40,7 +40,8 @@ export function createJobCommands({ owner, executor, store, time, wake }: JobCom
       if (result.kind === 'committed') return { kind: 'changed', facts: step.next }
       if (result.kind === 'unknown') return { kind: 'unknown' }
     }
-    return { kind: 'unknown' }
+    // Every try answered stale: nothing was written, and the caller may ask again.
+    return { kind: 'contended' }
   }
 
   /** Starts a Job outside any schedule: no slot, no count; the same key answers the same Job. */
