@@ -6,9 +6,12 @@ import {
   measuredOf,
   PLACE_LENGTH,
   placeIn,
+  runScenario,
   type CacheRun,
   type Request,
+  type Scenario,
 } from '../src/suites/cache.ts'
+import type { StepLine } from '../src/driver/lab.ts'
 
 const NO_LOSS = { declared: 0, expired: 0, upstream: 0, unexplained: 0 }
 
@@ -460,5 +463,142 @@ describe('the place the lab of the cache suite runs in', () => {
     expect(() => placeIn(`/${'d'.repeat(PLACE_LENGTH - 2)}`)).toThrow(
       'is too long for a lab directory of 160 bytes',
     )
+  })
+})
+
+describe('walking one scenario of the cache suite', () => {
+  const LIST = { tool: 'Files', arguments: { command: 'list', params: { path: '.' } } }
+  const scenario: Scenario = {
+    name: 'expiry',
+    rounds: [{ steps: [] }, { steps: [[LIST]] }],
+    waitBeforeRound: 1,
+    reaches: ['past the lifetime'],
+  }
+  const line = (step: number | null, tokens?: number): StepLine =>
+    ({
+      step,
+      ...(tokens === undefined ? {} : { wire: { tokens, fixed: 200, marked: tokens } }),
+    }) as StepLine
+  const account = (tokens: number): UsageRecord => request(tokens, 0).account
+
+  // A lab and a client that keep what was asked of them: each input makes the requests `answers` names for it.
+  function staged(answers: readonly (readonly StepLine[])[], usage: () => readonly UsageRecord[]) {
+    // What the lab saw before the scenario began: a request, and one that found no step.
+    const steps: StepLine[] = [line(0, 50), line(null, 60)]
+    const log: string[] = []
+    let sent = 0
+    return {
+      log,
+      lab: {
+        steps: () => steps,
+        skip: async (duration: string) => void log.push(`skip ${duration}`),
+      },
+      client: {
+        session: async (definition?: string, model?: string) => {
+          log.push(`session ${String(definition)} ${String(model)}`)
+          return 's1'
+        },
+        send: async (session: string, text: string) => {
+          log.push(`send ${session} ${text}`)
+          steps.push(...(answers[sent] ?? []))
+          sent += 1
+          return `input-${String(sent)}`
+        },
+        answered: async (session: string, input: string) => void log.push(`answered ${input}`),
+        usage: async () => {
+          log.push('usage')
+          return usage()
+        },
+        history: async () => 'the history',
+      },
+      accountsMs: 1_000,
+    }
+  }
+
+  it('begins past the lifetime of what came before, in a session of its own on the model of the suite, and counts its rounds on from those before', async () => {
+    const stage = staged([[line(1, 1000)], [line(2, 1200), line(3, 1400)]], () => [
+      account(1000),
+      account(1200),
+      account(1400),
+    ])
+    const { run, history } = await runScenario({ ...stage, scenario, roundsBefore: 14 })
+    expect(stage.log).toEqual([
+      'skip 2h',
+      'session coding anthropic/claude-haiku-5.5',
+      'send s1 please work mk-round-0015',
+      'answered input-1',
+      'skip 2h',
+      'send s1 please work mk-round-0016',
+      'answered input-2',
+      'usage',
+    ])
+    // The request the lab saw before the scenario began is not one of its requests.
+    expect(run).toEqual({
+      name: 'expiry',
+      requests: [
+        { sent: { tokens: 1000, fixed: 200, marked: 1000 }, account: account(1000) },
+        { sent: { tokens: 1200, fixed: 200, marked: 1200 }, account: account(1200) },
+        { sent: { tokens: 1400, fixed: 200, marked: 1400 }, account: account(1400) },
+      ],
+      waitedBefore: 1,
+      reaches: ['past the lifetime'],
+    })
+    expect(history).toBe('the history')
+  })
+
+  it('never waited when the scenario names no round to wait before', async () => {
+    const stage = staged([[line(1, 1000)], [line(2, 1200)]], () => [account(1000), account(1200)])
+    const { run } = await runScenario({
+      ...stage,
+      scenario: { ...scenario, waitBeforeRound: null },
+      roundsBefore: 0,
+    })
+    expect(run.waitedBefore).toBeNull()
+    expect(stage.log.filter(each => each.startsWith('skip'))).toEqual(['skip 2h'])
+  })
+
+  it('reads the accounts again until there is a measured one for every request', async () => {
+    const pending = { ...account(1200), cache: null }
+    const reads = [[account(1000)], [account(1000), pending], [account(1000), account(1200)]]
+    let read = 0
+    const stage = staged([[line(1, 1000)], [line(2, 1200)]], () => reads[read++] ?? reads[2]!)
+    const { run } = await runScenario({ ...stage, scenario, roundsBefore: 0 })
+    expect(read).toBe(3)
+    expect(run.requests.map(each => each.account.cache === null)).toEqual([false, false])
+    expect('mismatch' in run).toBe(false)
+  })
+
+  it('says how many requests and how many accounts there are when the accounts never come', async () => {
+    const stage = staged([[line(1, 1000)], [line(2, 1200)]], () => [account(1000)])
+    const { run } = await runScenario({ ...stage, scenario, roundsBefore: 0, accountsMs: 0 })
+    expect(run.mismatch).toBe('2 requests, 1 accounts')
+    // With no time to wait the accounts are read once.
+    expect(stage.log.filter(each => each === 'usage')).toEqual(['usage'])
+    expect(run.requests).toHaveLength(1)
+    // More accounts than requests is no agreement either.
+    const more = staged([[line(1, 1000)], []], () => [account(1000), account(1200)])
+    const over = await runScenario({ ...more, scenario, roundsBefore: 0, accountsMs: 0 })
+    expect(over.run.mismatch).toBe('1 requests, 2 accounts')
+  })
+
+  it('refuses a run in which a model request found no step of the script', async () => {
+    const stage = staged([[line(1, 1000)], [line(null, 1200)]], () => [
+      account(1000),
+      account(1200),
+    ])
+    await expect(runScenario({ ...stage, scenario, roundsBefore: 0 })).rejects.toThrow(
+      '1 model requests of expiry found no step of the script',
+    )
+    expect(stage.log).not.toContain('usage')
+  })
+
+  it('takes a request line that carries no shape of the wire as no request of the scenario', async () => {
+    const stage = staged([[line(1)], [line(2, 1200)]], () => [account(1200)])
+    const { run } = await runScenario({ ...stage, scenario, roundsBefore: 0 })
+    expect(run.requests).toEqual([
+      { sent: { tokens: 1200, fixed: 200, marked: 1200 }, account: account(1200) },
+    ])
+    expect(run.waitedBefore).toBe(0)
+    expect('mismatch' in run).toBe(false)
   })
 })

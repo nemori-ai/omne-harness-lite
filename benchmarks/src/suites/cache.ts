@@ -243,7 +243,7 @@ function readingsOf(scenario: ScenarioRun): readonly Reading[] {
   ]
 }
 
-type Scenario = Readonly<{
+export type Scenario = Readonly<{
   name: string
   rounds: readonly RoundShape[]
   waitBeforeRound: number | null
@@ -292,22 +292,29 @@ export function measuredOf(run: CacheRun): Measured {
 
 /** The accounts of a session once there is one for every request the gateway saw, or what there is when the wait runs out. */
 async function accountsOf(
-  client: Client,
+  client: Pick<Client, 'usage'>,
   session: string,
   requests: number,
+  waitMs: number,
 ): Promise<readonly UsageRecord[]> {
-  let last: readonly UsageRecord[] = []
-  const deadline = performance.now() + ACCOUNTS_MS
+  const deadline = performance.now() + waitMs
   for (;;) {
-    last = await client.usage(session)
-    const settled = last.length >= requests && last.every(account => account.cache !== null)
-    if (settled || performance.now() > deadline) return last
+    const accounts = await client.usage(session)
+    const settled = accounts.length >= requests && accounts.every(account => account.cache !== null)
+    if (settled || performance.now() > deadline) return accounts
     await new Promise(done => setTimeout(done, ACCOUNTS_POLL_MS))
   }
 }
 
-async function runScenario(
-  given: Readonly<{ lab: Lab; client: Client; scenario: Scenario; roundsBefore: number }>,
+/** Walks one scenario in a session of its own, and lays the accounts of the product beside the requests the gateway saw. */
+export async function runScenario(
+  given: Readonly<{
+    lab: Pick<Lab, 'skip' | 'steps'>
+    client: Pick<Client, 'session' | 'send' | 'answered' | 'usage' | 'history'>
+    scenario: Scenario
+    roundsBefore: number
+    accountsMs: number
+  }>,
 ): Promise<Readonly<{ run: ScenarioRun; history: string }>> {
   const { lab, client, scenario } = given
   await lab.skip(APART)
@@ -336,7 +343,7 @@ async function runScenario(
       `${String(unanswered)} model requests of ${scenario.name} found no step of the script`,
     )
   const sent = sentSoFar()
-  const accounts = await accountsOf(client, session, sent.length)
+  const accounts = await accountsOf(client, session, sent.length, given.accountsMs)
   const requests = sent.flatMap((each, index) => {
     const account = accounts[index]
     return account === undefined ? [] : [{ sent: each, account }]
@@ -381,7 +388,13 @@ async function runCache(
     const kinds: Record<string, number> = {}
     let roundsBefore = 0
     for (const scenario of scenarios) {
-      const { run, history } = await runScenario({ lab, client, scenario, roundsBefore })
+      const { run, history } = await runScenario({
+        lab,
+        client,
+        scenario,
+        roundsBefore,
+        accountsMs: ACCOUNTS_MS,
+      })
       roundsBefore += scenario.rounds.length
       runs.push(run)
       const read = digestsOf(history)
