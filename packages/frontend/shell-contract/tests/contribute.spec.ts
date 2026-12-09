@@ -48,6 +48,17 @@ describe('contribute', () => {
       expect(changes).toBe(2)
     })
 
+    it('throws when two of them stand at the same place, and none of them shows', async () => {
+      const { root, shell } = await startShell()
+      const error = await failure(root, ctx =>
+        ctx.shell.contributeAll('sidebar', [side('one', 1), side('two', 2), side('one', 3)]),
+      )
+      expect(error).toBeInstanceOf(ShellAssemblyError)
+      expect(error).toMatchObject({ slot: 'sidebar', reason: 'invalid' })
+      await settle()
+      expect(shell.items('sidebar')).toEqual([])
+    })
+
     it('places nothing and changes nothing when there are no items', async () => {
       const { root, shell } = await startShell()
       let changes = 0

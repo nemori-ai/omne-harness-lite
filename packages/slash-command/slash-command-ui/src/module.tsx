@@ -85,9 +85,10 @@ export type SlashCommandUiOptions = Readonly<{
 function listedActions(shell: ShellService, writer: () => ComposerWriter | undefined) {
   let withdraw: (() => unknown) | null = null
   return (catalog: Parameters<ComposerMachine['listed']>[0]): void => {
-    withdraw?.()
-    withdraw =
-      catalog === null ? null : shell.contributeAll('actions', entryActions(catalog, writer))
+    const taken = withdraw
+    withdraw = null
+    taken?.()
+    if (catalog !== null) withdraw = shell.contributeAll('actions', entryActions(catalog, writer))
   }
 }
 
