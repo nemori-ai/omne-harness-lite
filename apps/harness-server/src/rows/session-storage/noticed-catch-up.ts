@@ -1,4 +1,9 @@
-import { noticeIsNewer, type SqlStorage, type StorageNotices } from '@omne-harness/sql-contract'
+import {
+  isOwnerDomain,
+  noticeIsNewer,
+  type SqlStorage,
+  type StorageNotices,
+} from '@omne-harness/sql-contract'
 import { noticesOf } from '@omne-harness/sqlite-provider'
 
 /** The keys of the domains whose last seq this process merged; a resubscription empties it. */
@@ -9,7 +14,7 @@ const domainMark = (
 ) =>
   `${notice.domain.scope.kind}:${notice.domain.scope.kind === 'tenant' ? (notice.domain.scope.tenant ?? '') : '-'}\u0000${notice.domain.transactionDomain}`
 
-/** Runs the round when a tenant-domain commit lands here, however far away it was written; a resubscription forgets every mark. */
+/** Runs the round when a commit of a domain the tenant shares lands here, however far away it was written: not one of a session's or a slot's own domain, which only its holder writes. A resubscription forgets every mark. */
 export function catchUpOnNotices(
   storage: SqlStorage,
   round: () => void,
@@ -24,6 +29,7 @@ export function catchUpOnNotices(
       return
     }
     if (notice.domain.scope.kind !== 'tenant') return
+    if (isOwnerDomain(notice.domain.transactionDomain)) return
     const key = domainMark(notice)
     const last = merged.get(key) ?? 0
     if (!noticeIsNewer(last, notice)) return

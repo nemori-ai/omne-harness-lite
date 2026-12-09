@@ -1,6 +1,6 @@
 // S-W2-05: 共用域的提交通告到达本进程时赶上目录视图；旧 seq 不覆盖新值。
 import { Notices } from '@omne-harness/sqlite-provider'
-import type { SqlStorage } from '@omne-harness/sql-contract'
+import { sessionDomainOf, slotDomainOf, type SqlStorage } from '@omne-harness/sql-contract'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   catchUpOnNotices,
@@ -49,6 +49,19 @@ describe('the catch-up driven by the commit notices', () => {
     stop.close()
     told('tenant-b', 'domain-a', 9)
     expect(rounds).toBe(4)
+  })
+
+  it('leaves the round alone for a commit in the domain of one owner of the tenant: a session of it, a slot of it', () => {
+    const notices = new Notices(1)
+    let rounds = 0
+    const stop = catchUpOnNotices(storageOf(), () => void (rounds += 1), notices)
+    notices.publish(tenantDomain('tenant-a', sessionDomainOf('tenant-a', 'ses_1')))
+    notices.publish(tenantDomain('tenant-a', slotDomainOf('tenant-a', 'local')))
+    notices.publish(tenantDomain('tenant-a', slotDomainOf('tenant-a', 'local-2')))
+    expect(rounds).toBe(0)
+    notices.publish(tenantDomain('tenant-a', 'domain-a'))
+    expect(rounds).toBe(1)
+    stop.close()
   })
 
   it('leaves the round alone for a domain that is not the tenant', () => {

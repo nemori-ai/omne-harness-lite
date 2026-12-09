@@ -1,4 +1,4 @@
-import type { StorageNotices } from '@omne-harness/sql-contract'
+import { isOwnerDomain, type StorageNotices } from '@omne-harness/sql-contract'
 import { heldTenants, markOf } from './held-tenants.ts'
 import { textOf, type TenantJob } from './tenant-jobs.ts'
 
@@ -10,8 +10,8 @@ export type NoticedPorts = Readonly<{
   after(ms: number, run: () => void): () => void
 }>
 
-/** Tells of each tenant whose domain committed, in this process or another, once for a burst; `lost` when notices
- *  were missed for a while and nothing says which tenants committed. */
+/** Tells of each tenant a domain it shares committed in, in this process or another, once for a burst: not the own
+ *  domain of a session or a slot, which holds nothing a tenant hands on. `lost` when notices were missed for a while. */
 export function noticedTenants(
   ports: NoticedPorts,
   run: (tenant: string) => void,
@@ -21,6 +21,7 @@ export function noticedTenants(
   const unsubscribe = ports.notices?.subscribe(notice => {
     if ('kind' in notice) return lost()
     if (notice.domain.scope.kind !== 'tenant') return
+    if (isOwnerDomain(notice.domain.transactionDomain)) return
     const tenant = markOf(notice.domain.scope.tenant)
     if (tenant === undefined || waiting.has(tenant)) return
     const fire = (): void => {
