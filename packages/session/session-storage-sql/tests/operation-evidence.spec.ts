@@ -104,6 +104,7 @@ describe('the migration of the evidence table', () => {
       'session/016-call-left-producer-position',
       'session/014-session-fork',
       'session/013-session-standing',
+      'session/017-pending-inputs-can-start',
       'execution-record/002-preadmission',
       'execution-record/003-admission-attempt',
       'execution-record/004-state-parts',

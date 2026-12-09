@@ -372,6 +372,8 @@
 | [UL-skill-entry-source](terms/reach-and-availability.md#ul-skill-entry-source--技能条目来源--skill-entry-source) | 技能条目来源 | Skill Entry Source | 另一个领域向 `Skills` 入口登记、按需交出不在资产里的技能的那个角色；MCP 是一个 |
 | [UL-command-entry](terms/reach-and-availability.md#ul-command-entry--入口项--command-entry) | 入口项 | Command Entry | 一个会话此刻能用名字点名的一项：引用型、提示词命令、系统命令；位置由种类定；**是视图**，现算不存 |
 | [UL-command-entry-source](terms/reach-and-availability.md#ul-command-entry-source--入口来源--command-entry-source) | 入口来源 | Command Entry Source | 向命令登记、按需交出入口项的角色；被点名时连参数收到，答内容、操作请求或参数不对；Skill、资产、各流程各是一个；一个来源一个名字空间 |
+| [UL-device-port](terms/reach-and-availability.md#ul-device-port--设备口--device-port) | 设备口 | Device Port | 桌面应用借给一份 Plugin 的界面代码的一样设备能力，例如连续看一个窗口 |
+| [UL-observation-lend](terms/reach-and-availability.md#ul-observation-lend--观测出借--observation-lend) | 观测出借 | Observation Lend | 让一份 Plugin 的界面连续看一个目标的一份许可；目标只由人指定，外沿一直有标记，人能收回 |
 
 ## [执行与收场](terms/execution-and-outcome.md)
 
@@ -537,7 +539,8 @@
 | [UL-call-leg](terms/interaction-and-dispatch.md#ul-call-leg--接听--call-leg) | 接听 | Call Leg | 一台设备对一通通话的一次接入；只在运行期存在；它没了设备就收线，**通话的结局不由它定** |
 | [UL-live-delegation](terms/interaction-and-dispatch.md#ul-live-delegation--通话委托--live-delegation) | 通话委托 | Live Delegation | 通话中 `live` 类型的模型把一件它凭手里的上下文答不了或办不了的事交出来的一次交出，带编号，由前台交给通话后台会话；**不是派发的 `delegate` 模式** |
 | [UL-live-back-session](terms/interaction-and-dispatch.md#ul-live-back-session--通话后台会话--live-back-session) | 通话后台会话 | Live Back Session | 一通通话里办事的那个子会话：换成通话时分叉派出，沿用之前的定义、环、模型与推理强度，整通只有一个，挂断后留着 |
-| [UL-live-intake-source](terms/interaction-and-dispatch.md#ul-live-intake-source--通话输入来源--live-intake-source) | 通话输入来源 | Live Intake Source | 往一通开着的通话里添内容的一项登记，每条有给前台的文字与可缺的原件；例：共享屏幕 |
+| [UL-live-intake-source](terms/interaction-and-dispatch.md#ul-live-intake-source--通话输入来源--live-intake-source) | 通话输入来源 | Live Intake Source | 往一通开着的通话里添内容的一项登记，每条有给前台的文字与零到几份给后台的原件，原件跟着人的下一次交出走；例：共享屏幕 |
+| [UL-speech-span](terms/interaction-and-dispatch.md#ul-speech-span--说话段--speech-span) | 说话段 | Speech Span | 一通通话里设备听到一方在说的一段，起止取设备自己的钟；没有字 |
 
 ## [记录与上下文](terms/record-and-context.md)
 
