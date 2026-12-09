@@ -299,6 +299,28 @@ it('keeps sibling leases independent and rejects a stale exact reference', async
   })
 })
 
+it('answers a read naming a lease of another tenant as unavailable, alone or among its own', async () => {
+  const w = await setup()
+  const { registrar, sql } = w.services()
+  const registered = await registrar.contribute(w.context, w.command('one'))
+  if (registered.kind !== 'registered') throw new Error('fixture registration')
+  const own = leaseOf(registered)
+  const tenantRef = JSON.stringify({
+    ...JSON.parse(own.scope.tenantRef),
+    account: 'acc_00000000000000000000000003',
+  })
+  expect(tenantRef).not.toBe(own.scope.tenantRef)
+  const visibility = { kind: 'tenant' as const, tenantRef }
+  const foreign = { ...own, scope: { ...own.scope, tenantRef, visibility } }
+  const unavailable = { kind: 'unavailable', owner: 'sql-coordination' }
+  expect(await sql.contributions([foreign], w.principalRef)).toEqual(unavailable)
+  expect(await sql.contributions([own, foreign], w.principalRef)).toEqual(unavailable)
+  expect(await sql.contributions([own], w.principalRef)).toMatchObject({
+    kind: 'found',
+    contributions: [{ contribution: own, state: 'active' }],
+  })
+})
+
 it('reauthorizes original-result disclosure after real membership revocation', async () => {
   const w = await setup()
   const { registrar, sql } = w.services()

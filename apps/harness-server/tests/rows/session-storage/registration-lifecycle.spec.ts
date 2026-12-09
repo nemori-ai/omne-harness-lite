@@ -126,7 +126,7 @@ it('tells whoever listens of a tenant registered after the services are publishe
     kind: 'registered',
     registration: input,
   }))
-  const app = await assembly(register, [textOf(TENANT_A)])
+  const app = await assembly(register, [])
   try {
     await app.row
     const told: string[] = []
