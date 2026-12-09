@@ -14,10 +14,10 @@ const MAJOR = /^v([1-9][0-9]*)$/
 export function addressOf(path: string): string | undefined {
   const segments = (path.split('?')[0] ?? '').split('/')
   if (segments[0] !== '' || segments[1] !== 'api') return undefined
-  const [protocol = '', version = '', ...rest] = segments.slice(2)
-  const named = NAME.test(protocol) && MAJOR.test(version) && rest.every(part => NAME.test(part))
-  if (!named || rest.length < 1 || rest.length > 2) return undefined
-  return `${protocol}/${version}/${rest.join('/')}`
+  const [protocol = '', version = '', name = '', ...more] = segments.slice(2)
+  if (more.length > 0 || !NAME.test(protocol) || !MAJOR.test(version) || !NAME.test(name))
+    return undefined
+  return `${protocol}/${version}/${name}`
 }
 
 /** The unit a call belongs to: the route field of its body, under the tenant the body names, else the acting tenant. */
@@ -124,17 +124,18 @@ function routeOf(rule: unknown): Readonly<{ field: string; tenantField?: string 
     : { field: 'session' }
 }
 
-/** The declarations one mounted protocol gives: a body or open that names a session is routed by it. */
+/** The declarations one mounted protocol gives: a body or open that names a session is routed by it, an observation under its own name as an operation is. */
 export function routesOf(contract: ProtocolContract): readonly RouteDeclaration[] {
   const base = `${contract.name}/v${String(contract.major)}`
-  const routes: RouteDeclaration[] = []
-  for (const [name, operation] of Object.entries(contract.operations)) {
-    const route = routeOf((operation as { body?: { rule: unknown } }).body?.rule)
-    if (route !== undefined) routes.push({ address: `${base}/${name}`, ...route })
-  }
-  for (const [name, observation] of Object.entries(contract.observations ?? {})) {
-    const route = routeOf((observation as { open?: { rule: unknown } }).open?.rule)
-    if (route !== undefined) routes.push({ address: `${base}/observe/${name}`, ...route })
-  }
-  return routes
+  const operations = Object.entries(contract.operations).map(
+    ([name, operation]) => [name, (operation as { body?: { rule: unknown } }).body?.rule] as const,
+  )
+  const observations = Object.entries(contract.observations ?? {}).map(
+    ([name, observation]) =>
+      [name, (observation as { open?: { rule: unknown } }).open?.rule] as const,
+  )
+  return [...operations, ...observations].flatMap(([name, rule]) => {
+    const route = routeOf(rule)
+    return route === undefined ? [] : [{ address: `${base}/${name}`, ...route }]
+  })
 }

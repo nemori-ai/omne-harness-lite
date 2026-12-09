@@ -18,7 +18,8 @@ const declaration: RouteDeclaration = {
 describe('the address a request names and the unit it belongs to', () => {
   it('reads the protocol, its major version and the operation from the path', () => {
     expect(addressOf('/api/sessions/v1/send-input')).toBe('sessions/v1/send-input')
-    expect(addressOf('/api/sessions/v12/observe/stream?x=1')).toBe('sessions/v12/observe/stream')
+    expect(addressOf('/api/sessions/v12/observe-stream?x=1')).toBe('sessions/v12/observe-stream')
+    expect(addressOf('/api/sessions/v12/observe/stream')).toBeUndefined()
     expect(addressOf('/api/sessions/send-input')).toBeUndefined()
     expect(addressOf('/api/sessions/v0/send-input')).toBeUndefined()
     expect(addressOf('/other/sessions/v1/send-input')).toBeUndefined()
@@ -128,9 +129,22 @@ describe('the declarations a mounted protocol gives', () => {
     })
     expect(at('read-history')).toMatchObject({ field: 'session' })
     expect(at('cancel-run')).toMatchObject({ field: 'session' })
-    expect(
-      routes().find(route => route.address === 'session/v1/observe/observe-session')?.field,
-    ).toBe('session')
+  })
+
+  it('routes an observation by the session its open names, at the address the entry serves it under', () => {
+    expect(at('observe-session')).toEqual({
+      address: 'session/v1/observe-session',
+      field: 'session',
+      tenantField: 'tenant',
+    })
+    expect(addressOf('/api/session/v1/observe-session')).toBe('session/v1/observe-session')
+  })
+
+  it('declares only addresses of the one shape the entry serves: protocol, major, one name', () => {
+    const declared = routes().map(route => route.address)
+    expect(declared.length).toBeGreaterThan(10)
+    expect(declared.filter(address => addressOf(`/api/${address}`) !== address)).toEqual([])
+    expect(declared.filter(address => address.split('/').length !== 3)).toEqual([])
   })
 
   it('leaves a creation and the listings unrouteable: their body names no session', () => {
@@ -147,7 +161,7 @@ describe('what names nothing to route by', () => {
   const tenantB =
     '{"organization":"org_1agv4vfym4e07zx6k6nt7md0nr","account":"acc_00000000000000000000000002"}'
 
-  it('takes a path only under the api, with a named protocol, a major version and one or two names', () => {
+  it('takes a path only under the api, with a named protocol, a major version and one name', () => {
     const none = [
       'api/sessions/v1/send-input',
       '/x/api/sessions/v1/send-input',
@@ -163,9 +177,10 @@ describe('what names nothing to route by', () => {
       '/api/sessions/v01/send',
       '/api/sessions/v1/send/in_put',
       '/api/sessions/v1/9a/b',
+      '/api/s/v9/a/b',
     ]
     for (const path of none) expect(addressOf(path), path).toBeUndefined()
-    expect(addressOf('/api/s/v9/a/b')).toBe('s/v9/a/b')
+    expect(addressOf('/api/s/v9/a')).toBe('s/v9/a')
   })
 
   it('reads no route key from a body that is JSON and not an object', () => {
@@ -246,7 +261,7 @@ describe('what names nothing to route by', () => {
       { address: 'thing/v2/with-tenant', field: 'session', tenantField: 'tenant' },
       { address: 'thing/v2/tenant-not-text', field: 'session' },
       { address: 'thing/v2/either', field: 'session' },
-      { address: 'thing/v2/observe/watch', field: 'session' },
+      { address: 'thing/v2/watch', field: 'session' },
     ])
   })
 
