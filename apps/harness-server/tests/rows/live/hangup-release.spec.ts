@@ -1,7 +1,7 @@
 // @module-tag slow
 // The person says goodbye on a call of the release tree (C503): the call is made with the questions of the loop live,
-// the double answers the deltas of the person, the model says a sentence, the loop asks the call to end, the double
-// closes and the loop selects back. Nobody presses hang up.
+// the double answers the deltas of both sides, the loop asks the call to end, the double closes and the loop selects
+// back. Nobody presses hang up.
 import type { LegView } from '@omne-harness/live-contract'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
@@ -21,10 +21,11 @@ import {
 } from './support.ts'
 
 const INPUT = 'session.input_transcript.delta'
+const OUTPUT = 'session.output_transcript.delta'
 
 describe('a call on the release tree that the person ends by saying goodbye (C503)', () => {
   it(
-    'is made with closes and its guards on the caller and no question on the model, ends once the person closes and the model has said a sentence after, ends its leg as completed, and the loop selects back',
+    'is made with closes and its guards on the caller and farewell on the model, ends once the person closes and the model has said a sentence after, ends its leg as completed, and the loop selects back',
     { tags: ['slow'], timeout: TIMEOUT },
     async () => {
       await withUpstream(
@@ -61,6 +62,7 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
                 name,
               ]),
             ],
+            ['decisions', OUTPUT, [['predicate', 'farewell']]],
           ])
           await within(
             'connected',
@@ -102,7 +104,7 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
             }
             return frame?.kind === 'answer' ? [source.name] : []
           })
-          expect(frames).toEqual(['session.live-call'])
+          expect(frames).toEqual(['session.live-call', 'session.live-call'])
         },
       )
     },

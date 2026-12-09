@@ -30,6 +30,17 @@
   }
  },
  {
+  "t": 8885,
+  "event": {
+   "t": "answer",
+   "name": "farewell",
+   "who": "model",
+   "probability": 1,
+   "startMs": 6600,
+   "endMs": 8800
+  }
+ },
+ {
   "t": 12833,
   "event": {
    "t": "transcript",
@@ -47,6 +58,17 @@
    "startMs": 12000,
    "endMs": 12800,
    "text": "好,晚安。"
+  }
+ },
+ {
+  "t": 12833,
+  "event": {
+   "t": "answer",
+   "name": "farewell",
+   "who": "model",
+   "probability": 0.91,
+   "startMs": 12000,
+   "endMs": 12800
   }
  }
 ]

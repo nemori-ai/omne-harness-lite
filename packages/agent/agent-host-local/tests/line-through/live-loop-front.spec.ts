@@ -441,6 +441,15 @@ describe('the official loop live: the person says goodbye (C503)', () => {
         modelSaid(3, 'Bye.', 1500, 2500),
       ],
     ],
+    [
+      'the person half closed and the model said goodbye after it',
+      [
+        transcript(1, '不聊了', 1000, 1300),
+        answer(2, 'closes', 'caller', 0.5, [1000, 1300]),
+        modelSaid(3, '好,拜拜。', 1300, 1600),
+        answer(4, 'farewell', 'model', 0.9, [1300, 1600]),
+      ],
+    ],
   ])('asks the call to end once when %s', async (name, frames) => {
     const front = await openFront(worlds, `ends-${String(name.length)}`)
     await pickedUp(front)
@@ -453,6 +462,14 @@ describe('the official loop live: the person says goodbye (C503)', () => {
   it.each([
     ['only the person said goodbye', BYE],
     ['only the model said goodbye', renumbered(FAREWELL)],
+    [
+      'the person half closed and the model said no goodbye',
+      [
+        transcript(1, '不聊了', 0, 300),
+        answer(2, 'closes', 'caller', 0.5, [0, 300]),
+        modelSaid(3, '还有别的吗?', 300, 600),
+      ],
+    ],
     [
       'the person said something else after the goodbye',
       [

@@ -82,6 +82,17 @@
     "endMs": 16800,
     "text": "好,差不多了。"
    }
+  },
+  {
+   "t": 17877,
+   "event": {
+    "t": "answer",
+    "name": "closes",
+    "who": "caller",
+    "probability": 0.56,
+    "startMs": 15600,
+    "endMs": 16800
+   }
   }
  ],
  "hangsUp": null

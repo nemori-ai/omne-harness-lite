@@ -71,6 +71,17 @@
    }
   },
   {
+   "t": 16641,
+   "event": {
+    "t": "answer",
+    "name": "farewell",
+    "who": "model",
+    "probability": 0.97,
+    "startMs": 14800,
+    "endMs": 15600
+   }
+  },
+  {
    "t": 18249,
    "event": {
     "t": "answer",

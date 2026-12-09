@@ -3,6 +3,9 @@ import {
   BACK_INSTRUCTIONS,
   CLOSES,
   CLOSES_FROM,
+  CLOSES_WITH_GOODBYE_FROM,
+  FAREWELL,
+  FAREWELL_FROM,
   FRONT_INSTRUCTIONS,
   GUARD_FROM,
   GUARDS,
@@ -37,14 +40,19 @@ const fromBack = at(
   `(${is('message')} || ${is('report')}) && back != null && 'said' in x && 'from' in x.said && x.said.from == back && 'text' in x.said`,
 )
 
-const ask = (name: string, instructions: string, from: number) =>
-  `{'name': '${name}', 'about': 'caller', 'instructions': ${quoted(instructions)}, 'from': ${String(from)}}`
+const ask = (name: string, about: 'caller' | 'model', instructions: string, from: number) =>
+  `{'name': '${name}', 'about': '${about}', 'instructions': ${quoted(instructions)}, 'from': ${String(from)}}`
 const ASKS = `[${[
-  ...Object.entries(GUARDS).map(([name, text]) => ask(name, text, GUARD_FROM)),
-  ask('closes', CLOSES, CLOSES_FROM),
+  ...Object.entries(GUARDS).map(([name, text]) => ask(name, 'caller', text, GUARD_FROM)),
+  ask('closes', 'caller', CLOSES, CLOSES_WITH_GOODBYE_FROM),
+  ask('farewell', 'model', FAREWELL, FAREWELL_FROM),
 ].join(', ')}]`
 const EVENT = 'batch[i].live.event'
-const CLOSED = `${ofCall('event')} && ${EVENT}.t == 'answer' && ${EVENT}.name == 'closes' && ${EVENT}.who == 'caller'`
+const answered = (name: string, who: string, from: number) =>
+  `${ofCall('event')} && ${EVENT}.t == 'answer' && ${EVENT}.name == '${name}' && ${EVENT}.who == '${who}' && ${EVENT}.probability >= ${String(from)}`
+const CLOSED = answered('closes', 'caller', CLOSES_FROM)
+const HALF_CLOSED = answered('closes', 'caller', CLOSES_WITH_GOODBYE_FROM)
+const GOODBYE = answered('farewell', 'model', FAREWELL_FROM)
 const GUARDED = `${ofCall('event')} && ${EVENT}.t == 'answer' && ${EVENT}.who == 'caller' && ${EVENT}.name in [${Object.keys(
   GUARDS,
 )
@@ -52,7 +60,15 @@ const GUARDED = `${ofCall('event')} && ${EVENT}.t == 'answer' && ${EVENT}.who ==
   .join(', ')}]`
 // A goodbye past its line is kept out of what goes to the session; a sentence or a delegation after it puts it back.
 const KEPT_BACK = "(kept == '' ? fresh : (fresh == '' ? kept : fresh + '\\n' + kept))"
-const VOIDED = { bye: 'false', kept: "''", fresh: KEPT_BACK, repliedTo: 'null', vetoAt: 'lastAt' }
+const VOIDED = {
+  bye: 'false',
+  soft: 'false',
+  kept: "''",
+  fresh: KEPT_BACK,
+  repliedTo: 'null',
+  goodbyeTo: 'null',
+  vetoAt: 'lastAt',
+}
 const HELD = {
   kept: "fresh == before ? '' : fresh.substring(size(before) + (before == '' ? 0 : 1))",
   fresh: 'before',
@@ -120,6 +136,8 @@ const OPENED = {
   kept: "''",
   lastAt: 'null',
   repliedTo: 'null',
+  goodbyeTo: 'null',
+  soft: 'false',
   vetoAt: 'null',
 }
 const open = (media: boolean) => ({
@@ -210,6 +228,8 @@ export const LIVE_GRAPH = {
     before: '',
     lastAt: null,
     repliedTo: null,
+    goodbyeTo: null,
+    soft: false,
     vetoAt: null,
   },
   nodes: {
@@ -302,7 +322,11 @@ export const LIVE_GRAPH = {
           { when: at(`${is('member')} && call != null`), set: { typed: 'true' }, to: 'tell' },
           { when: at(is('member')), set: { typed: 'true' }, ...next },
           { when: ofCall('ended'), to: 'after_hangup' },
-          { when: `${GUARDED} && ${NOW}`, set: { vetoAt: 'lastAt', bye: 'false' }, ...next },
+          {
+            when: `${GUARDED} && ${NOW}`,
+            set: { vetoAt: 'lastAt', bye: 'false', soft: 'false' },
+            ...next,
+          },
           {
             when: `${CLOSED} && ${OPEN_TO_END} && repliedTo != null && repliedTo >= lastAt`,
             set: { ending: 'true', ...HELD },
@@ -313,10 +337,22 @@ export const LIVE_GRAPH = {
             set: { bye: 'true', ...HELD },
             ...next,
           },
+          {
+            when: `${HALF_CLOSED} && ${OPEN_TO_END} && goodbyeTo != null && goodbyeTo >= lastAt`,
+            set: { ending: 'true', ...HELD },
+            to: 'hang',
+          },
+          { when: `${HALF_CLOSED} && ${OPEN_TO_END}`, set: { soft: 'true', ...HELD }, ...next },
           { when: `${MODEL_SAID} && ${REPLY_COUNTS} && bye`, set: { ending: 'true' }, to: 'hang' },
           {
             when: `${MODEL_SAID} && ${REPLY_COUNTS}`,
             set: { repliedTo: `${EVENT}.endMs` },
+            ...next,
+          },
+          { when: `${GOODBYE} && ${REPLY_COUNTS} && soft`, set: { ending: 'true' }, to: 'hang' },
+          {
+            when: `${GOODBYE} && ${REPLY_COUNTS}`,
+            set: { goodbyeTo: `${EVENT}.endMs` },
             ...next,
           },
           {
@@ -352,8 +388,10 @@ export const LIVE_GRAPH = {
               fresh: `${KEPT_BACK} + (${KEPT_BACK} == '' ? '' : '\\n') + batch[i].live.event.text`,
               kept: "''",
               bye: 'false',
+              soft: 'false',
               lastAt: `${EVENT}.startMs`,
               repliedTo: `repliedTo != null && repliedTo >= ${EVENT}.startMs ? repliedTo : null`,
+              goodbyeTo: `goodbyeTo != null && goodbyeTo >= ${EVENT}.startMs ? goodbyeTo : null`,
             },
             ...next,
           },

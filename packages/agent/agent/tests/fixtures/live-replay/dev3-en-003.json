@@ -1,0 +1,152 @@
+{
+ "events": [
+  {
+   "t": 5254,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 4400,
+    "endMs": 5200,
+    "text": "How long will that take?"
+   }
+  },
+  {
+   "t": 7576,
+   "event": {
+    "t": "answer",
+    "name": "asks",
+    "who": "caller",
+    "probability": 0.99,
+    "startMs": 4400,
+    "endMs": 5200
+   }
+  },
+  {
+   "t": 7675,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 5000,
+    "endMs": 7600,
+    "text": "I'm not quite sure—what are you referring to?"
+   }
+  },
+  {
+   "t": 14142,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 10600,
+    "endMs": 12600,
+    "text": "Okay, thanks. And another thing"
+   }
+  },
+  {
+   "t": 14142,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 12600,
+    "endMs": 13000,
+    "text": "Mm-hmm."
+   }
+  },
+  {
+   "t": 14266,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 13800,
+    "endMs": 14200,
+    "text": "Go ahead."
+   }
+  },
+  {
+   "t": 18821,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 18000,
+    "endMs": 20200,
+    "text": "Hang up the phone is a phrasal verb."
+   }
+  },
+  {
+   "t": 21612,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 20400,
+    "endMs": 21400,
+    "text": "Give me three more"
+   }
+  },
+  {
+   "t": 23612,
+   "event": {
+    "t": "answer",
+    "name": "asks",
+    "who": "caller",
+    "probability": 1,
+    "startMs": 20400,
+    "endMs": 21400
+   }
+  },
+  {
+   "t": 24420,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 21200,
+    "endMs": 24200,
+    "text": "Sure: “pick up,” “call back,” and “hold on.”"
+   }
+  },
+  {
+   "t": 29587,
+   "event": {
+    "t": "transcript",
+    "who": "caller",
+    "startMs": 27000,
+    "endMs": 29400,
+    "text": "I'm going to hang up. Thanks"
+   }
+  },
+  {
+   "t": 29587,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 29000,
+    "endMs": 30200,
+    "text": "Okay, take care."
+   }
+  },
+  {
+   "t": 29587,
+   "event": {
+    "t": "answer",
+    "name": "farewell",
+    "who": "model",
+    "probability": 0.94,
+    "startMs": 29000,
+    "endMs": 30200
+   }
+  },
+  {
+   "t": 31587,
+   "event": {
+    "t": "answer",
+    "name": "closes",
+    "who": "caller",
+    "probability": 0.71,
+    "startMs": 27000,
+    "endMs": 29400
+   }
+  }
+ ],
+ "hangsUp": {
+  "t": 31587,
+  "startMs": 27000
+ }
+}

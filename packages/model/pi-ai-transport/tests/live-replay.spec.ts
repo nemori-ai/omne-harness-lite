@@ -13,9 +13,11 @@ const ASKS: readonly LiveAsk[] = [
     instructions: name,
     from: 0.9,
   })),
-  { name: 'closes', about: 'caller', instructions: 'closes', from: 0.8 },
+  { name: 'closes', about: 'caller', instructions: 'closes', from: 0.3 },
+  { name: 'farewell', about: 'model', instructions: 'farewell', from: 0.8 },
 ]
 const CALLS = [
+  'dev3-en-003',
   'dev3-zh-005',
   'dev3-zh-011',
   'dev3-zh-027',
