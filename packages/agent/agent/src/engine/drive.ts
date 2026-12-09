@@ -495,12 +495,20 @@ export class LoopDrive<P, B extends ContentBlock> {
       const diagnostic = `call ${call}: the execution reached its limit of ${this.callLimit} calls`
       return this.stop({ kind: 'guard', limit: 'calls', diagnostic })
     }
-    return isAsking(request)
-      ? this.asks(read, view, call, request)
-      : this.does(read, view, call, request)
+    if (isAsking(request)) return this.asks(read, view, call, request)
+    if (request.kind !== 'fail') return this.does(read, view, call, request)
+    const diagnostic = `call ${call}: ${request.reason}`
+    const failure = await this.stamped(
+      request.cannotFit
+        ? { kind: 'cannot-fit', reason: 'after-compaction', diagnostic, from: call }
+        : nodeFailure('exception', request.reason, this.decider.nodeOf(call)),
+    )
+    if ('failure' in failure) return { kind: 'lost', failure: failure.failure }
+    const ending = { kind: 'fail', failure: failure.ok } as const
+    return this.ends.ask(read, view, ending, call, null, request.vetoable)
   }
 
-  private async asks(
+  private asks(
     read: LoopRecordRead,
     view: LoopRecordView,
     call: number,
@@ -537,11 +545,11 @@ export class LoopDrive<P, B extends ContentBlock> {
     }
   }
 
-  private async does(
+  private does(
     read: LoopRecordRead,
     view: LoopRecordView,
     call: number,
-    request: Exclude<LoopRequest, AskingRequest>,
+    request: Exclude<LoopRequest, AskingRequest | Readonly<{ kind: 'fail' }>>,
   ): Promise<Step> {
     switch (request.kind) {
       case 'take':
@@ -558,17 +566,6 @@ export class LoopDrive<P, B extends ContentBlock> {
         return this.points.open(read, call, request.point, request.object)
       case 'finish':
         return this.ends.ask(read, view, { kind: 'complete' }, call, request.reply)
-      case 'fail': {
-        const diagnostic = `call ${call}: ${request.reason}`
-        const failure = await this.stamped(
-          request.cannotFit
-            ? { kind: 'cannot-fit', reason: 'after-compaction', diagnostic, from: call }
-            : nodeFailure('exception', request.reason, this.decider.nodeOf(call)),
-        )
-        if ('failure' in failure) return { kind: 'lost', failure: failure.failure }
-        const ending = { kind: 'fail', failure: failure.ok } as const
-        return this.ends.ask(read, view, ending, call, null, request.vetoable)
-      }
     }
   }
 
