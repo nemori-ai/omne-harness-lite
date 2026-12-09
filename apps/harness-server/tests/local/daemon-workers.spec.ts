@@ -382,6 +382,49 @@ describe('N workers under one daemon', () => {
     expect(await served.closed).toBe(0)
   }, 240_000)
 
+  it('has each worker tell how full its slot is, and hear of the other through the daemon within a few beats', async () => {
+    const { env } = await setUpPort()
+    const served = daemon(env, daemonDistribution('standing', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toMatchObject({ profile: 'daemon', accepting: true })
+    const sockets = socketDirectory(join(String(env['OMNE_SERVER_HOME']), 'state'))
+    const standingOf = async (worker: string) => {
+      const port = await connectStorage(join(sockets, `${worker}.unit`))
+      try {
+        return await port.ask('tool.standing', null)
+      } finally {
+        await port.close()
+      }
+    }
+    const told = (slot: string) => ({
+      slot,
+      queued: 0,
+      capacity: expect.any(Number),
+      resources: [],
+      executions: ['pure', 'pty', 'host-files'],
+    })
+    const heard = { one: undefined as unknown, two: undefined as unknown }
+    const until = Date.now() + 30_000
+    for (;;) {
+      heard.one = await standingOf('worker-1')
+      heard.two = await standingOf('worker-2')
+      const both = JSON.stringify([heard.one, heard.two])
+      if (
+        both.includes('"others":[{"slot":"worker-2"') &&
+        both.includes('"others":[{"slot":"worker-1"')
+      )
+        break
+      if (Date.now() > until) break
+      await new Promise(resolve => setTimeout(resolve, 500))
+    }
+    expect(heard).toEqual({
+      one: { kind: 'answered', answer: { own: told('worker-1'), others: [told('worker-2')] } },
+      two: { kind: 'answered', answer: { own: told('worker-2'), others: [told('worker-1')] } },
+    })
+    served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
+  }, 240_000)
+
   it('serves on a state directory whose path is too long for a socket, and leaves no directory behind', async () => {
     const deep = join(root, 'd'.repeat(110))
     const env = envFor(deep)

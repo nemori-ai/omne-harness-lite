@@ -15,8 +15,16 @@ import {
   tenantOfText as tenantOf,
 } from '../../port-crossing.ts'
 import { TOOL_RESULT_TOPIC, answerToolResults, crossingReceiver } from '../../result-crossing.ts'
+import type { OwnStanding, SlotStandings } from '../../slot-standing.ts'
+
+export const TOOL_STANDING_TOPIC = 'tool.standing'
+const ON_THIS_MACHINE: Pick<OwnStanding, 'resources' | 'executions'> = {
+  resources: [],
+  executions: ['pure', 'pty', 'host-files'],
+}
 
 export type ToolCrossingDeps = Readonly<{
+  standings: SlotStandings
   /** The unit port of this process; a process that has none puts nothing between. */
   peers: UnitPeers | undefined
   sessionOf(principal: unknown): string | undefined
@@ -27,11 +35,18 @@ export type ToolCrossingDeps = Readonly<{
 /** In a worker of a daemon: calls reach the slot they are placed on, and results the process that holds their session. */
 export function toolCrossing(deps: ToolCrossingDeps): (local: CrossingLocal) => CrossingBetween {
   return local => {
-    const { peers, sessionOf, issue: principalFor, place: where } = deps
+    const { peers, sessionOf, issue: principalFor, place: where, standings } = deps
     if (peers === undefined) return {}
     const { self, ask } = peers
     const holderOf = sessionHolderOf(peers)
     const answered = [
+      standings.tells(self, () => {
+        const queue = local.standing()
+        return queue === undefined ? undefined : { ...queue, ...ON_THIS_MACHINE }
+      }),
+      peers.answer(TOOL_STANDING_TOPIC, () =>
+        Promise.resolve({ own: standings.own() ?? null, others: standings.others() }),
+      ),
       peers.answer(
         TOOL_CALL_TOPIC,
         answerToolCalls({ tenantOf, holderOf, principalFor }, local.tools),

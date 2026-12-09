@@ -28,6 +28,7 @@ import {
 } from './target-policy.ts'
 import { createReleaseToolIdentity, releasePrincipalCodec } from './access.ts'
 import { toolCrossing } from './crossing.ts'
+import { slotStandings } from '../../slot-standing.ts'
 import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
 import { createReleaseEnvironment } from './environment.ts'
@@ -178,6 +179,7 @@ function inputFor(
     ...(lostContact === undefined ? {} : { lostContact }),
     crossing: local =>
       toolCrossing({
+        standings: slotStandings,
         peers: holder.sql?.peers,
         sessionOf: principal => sessionWorkOf(principal)?.session,
         issue: async (tenant, session) => {

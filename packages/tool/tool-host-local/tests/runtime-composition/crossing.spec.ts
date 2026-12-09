@@ -133,3 +133,15 @@ it('publishes its own operations and receivers as they are when the assembly put
     await made.close()
   }
 })
+
+it('tells the assembly how full this runtime is, once its host of instances is there', async () => {
+  const handed: Local[] = []
+  const made = await world(local => (handed.push(local), {}))
+  try {
+    const standing = handed[0]!.standing()
+    expect(standing).toEqual({ queued: 0, capacity: expect.any(Number) })
+    expect(standing!.capacity).toBeGreaterThan(0)
+  } finally {
+    await made.close()
+  }
+})

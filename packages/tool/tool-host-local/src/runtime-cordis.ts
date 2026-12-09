@@ -236,7 +236,7 @@ export function createLocalToolRuntimePlugins(given: LocalToolRuntimeInput) {
         const current = dependencies(ctx)
         forwarding = createToolForwardRuntime(current, current.forwardSource)
         programs = createToolProgramRuntime(current, current.programSource)
-        publishRuntimeFacade(ctx, input, current, receivers)
+        publishRuntimeFacade(ctx, input, current, receivers, () => host?.standing())
         ctx.effect(() => () => {
           forwarding = undefined
           programs = undefined

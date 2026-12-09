@@ -17,6 +17,7 @@ import { prepareSocketDirectory, releaseSocketDirectory } from '../control-path.
 import { localServeInputs } from './serve-local.ts'
 import { runSetup } from './setup.ts'
 import { watchProcessFalls } from '../process-fall.ts'
+import { slotStandings } from '../slot-standing.ts'
 import { unitActivity } from '../unit-activity.ts'
 import { runDaemon, type DaemonOptions } from '../daemon.ts'
 import { declaredProfile } from '../plugin-tree.ts'
@@ -256,8 +257,9 @@ export async function serveUntilStopped(
   // The daemon's heartbeat: a stopped process does not answer it, so its holder can be replaced.
   const onMessage = (said: unknown) => {
     if (typeof said !== 'object' || said === null) return
-    if (Reflect.get(said, 'control') === 'ping')
-      process.send?.({ control: 'pong', ...unitActivity.beat() })
+    if (Reflect.get(said, 'control') !== 'ping') return
+    slotStandings.heard(Reflect.get(said, 'slots'))
+    process.send?.({ control: 'pong', ...unitActivity.beat(), ...slotStandings.beat() })
   }
   process.once('SIGINT', onSigint)
   process.once('SIGTERM', onSigterm)

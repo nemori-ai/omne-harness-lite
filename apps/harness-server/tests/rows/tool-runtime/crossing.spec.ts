@@ -6,6 +6,7 @@ import { sessionDomainOf } from '@omne-harness/sql-contract'
 import type { AskAnswer, UnitPeers } from '@omne-harness/sqlite-provider'
 import type { CrossingLocal } from '@omne-harness/tool-host-local/cordis'
 import { toolCrossing } from '../../../src/rows/tool-runtime/crossing.ts'
+import { SlotStandings } from '../../../src/slot-standing.ts'
 
 const TENANT_TEXT =
   '{"organization":"org_1agv4vfym4e07zx6k6nt7md0nr","account":"acc_znvan1y6t8hz4rr91pmkan1cx4"}'
@@ -64,7 +65,7 @@ function daemon(holderOfSession: { owner: string; live: boolean } | null) {
     sent,
     units,
     state,
-    topicsOf: (name: string) => [...(answers.get(name)?.keys() ?? [])],
+    topicsOf: (name: string) => [...(answers.get(name)?.keys() ?? [])].sort(),
   }
 }
 
@@ -75,6 +76,9 @@ function processOf(name: string, world: ReturnType<typeof daemon>, holdsSession:
   const saved: unknown[] = []
   const seenPrincipals: unknown[] = []
   const keyOf = (request: typeof REQUEST) => `${request.consumer.work}/${request.consumer.position}`
+  const queue = {
+    standing: { queued: 2, capacity: 64 } as { queued: number; capacity: number } | undefined,
+  }
   const tools = {
     invoke: (input: { principal: unknown; request: typeof REQUEST }) => {
       seenPrincipals.push(input.principal)
@@ -109,15 +113,18 @@ function processOf(name: string, world: ReturnType<typeof daemon>, holdsSession:
     receiverOf: (owner: string) => (owner === CONSUMER.owner ? receiver : undefined),
     referenceOf: (_tenant: unknown, consumer: typeof CONSUMER) =>
       `ref:${consumer.work}/${consumer.position}`,
+    standing: () => queue.standing,
   } as unknown as CrossingLocal
   const place = { owner: undefined as string | undefined }
+  const standings = new SlotStandings()
   const between = toolCrossing({
+    standings,
     peers: world.peersOf(name),
     sessionOf: principal => (principal as { work?: string } | null)?.work,
     issue: (_tenant, session) => Promise.resolve({ issuedBy: name, work: session }),
     place: () => Promise.resolve(place.owner),
   })(local)
-  return { between, local, receiver, ran, saved, seenPrincipals, place }
+  return { between, local, receiver, ran, saved, seenPrincipals, place, standings, queue }
 }
 
 const WORK = { principal: { issuedBy: 'the Session', work: SESSION }, tenant: TENANT }
@@ -146,21 +153,58 @@ function crossed() {
 
 describe('what the tool-runtime row puts between its runtime and the other processes of a daemon', () => {
   it('is nothing in a process that has no unit port: the runtime is published as it is', () => {
+    const standings = new SlotStandings()
     const between = toolCrossing({
+      standings,
       peers: undefined,
       sessionOf: () => undefined,
       issue: () => Promise.resolve(undefined),
       place: () => Promise.resolve(undefined),
-    })({} as CrossingLocal)
+    })({ standing: () => ({ queued: 0, capacity: 1 }) } as unknown as CrossingLocal)
     expect(between).toEqual({})
+    expect(standings.beat()).toEqual({})
   })
 
   it('answers the two topics on the unit port of its process, and takes them away when the runtime goes', async () => {
     const world = daemon(null)
     const one = processOf('worker-1', world, true)
-    expect(world.topicsOf('worker-1')).toEqual(['tool.call', 'tool.result'])
+    expect(world.topicsOf('worker-1')).toEqual(['tool.call', 'tool.result', 'tool.standing'])
     one.between.close?.()
     expect(world.topicsOf('worker-1')).toEqual([])
+  })
+
+  it('tells how full its slot is under the name of its process, with what a call placed on this machine finds there, until the runtime goes', () => {
+    const world = daemon(null)
+    const one = processOf('worker-1', world, true)
+    const standing = {
+      slot: 'worker-1',
+      queued: 2,
+      capacity: 64,
+      resources: [],
+      executions: ['pure', 'pty', 'host-files'],
+    }
+    expect(one.standings.beat()).toEqual({ standing })
+    one.queue.standing = undefined
+    expect(one.standings.beat()).toEqual({})
+    one.queue.standing = { queued: 0, capacity: 64 }
+    one.between.close?.()
+    expect(one.standings.beat()).toEqual({})
+  })
+
+  it('answers on the standing topic how full its slot is and what it heard of the others', async () => {
+    const world = daemon(null)
+    const one = processOf('worker-1', world, true)
+    const two = processOf('worker-2', world, false)
+    const other = { slot: 'worker-2', queued: 0, capacity: 64, resources: [], executions: ['pure'] }
+    one.standings.heard([other])
+    const asked = await world.peersOf('worker-2').ask('worker-1', 'tool.standing', {})
+    expect(asked).toEqual({
+      kind: 'answered',
+      answer: { own: expect.objectContaining({ slot: 'worker-1', queued: 2 }), others: [other] },
+    })
+    two.queue.standing = undefined
+    const none = await world.peersOf('worker-1').ask('worker-2', 'tool.standing', {})
+    expect(none).toEqual({ kind: 'answered', answer: { own: null, others: [] } })
   })
 
   it('leaves a call that is placed nowhere else with the runtime of its process, and asks nobody', async () => {

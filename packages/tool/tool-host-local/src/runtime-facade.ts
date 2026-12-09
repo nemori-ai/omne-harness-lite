@@ -26,6 +26,7 @@ export function publishRuntimeFacade(
   input: LocalToolRuntimeInput,
   dependencies: ToolDependencies<unknown, ToolMessageContentBlock, ToolEnvironmentValue>,
   receivers: { current: DeliveryPosition<unknown, ToolMessageContentBlock>['receiver'] },
+  standing: CrossingLocal['standing'],
 ): void {
   const runtime = createToolRuntimeFacade(dependencies, input.configuration)
   let registered: CrossingLocal['receiverOf'] = () => undefined
@@ -34,6 +35,7 @@ export function publishRuntimeFacade(
       tools: runtime,
       receiverOf: owner => registered(owner),
       referenceOf: foretoldReference,
+      standing,
     }) ?? {}
   class Runtime extends ToolRuntimeService<unknown, ToolMessageContentBlock> {
     invoke = between.tools?.invoke ?? runtime.invoke

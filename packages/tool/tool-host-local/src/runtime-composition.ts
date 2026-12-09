@@ -39,7 +39,7 @@ import type {
   LocalExecutionEnvironmentInput,
   LocalEnvironmentPlanInput,
 } from './execution-environment.ts'
-import type { LocalInstanceInput } from './instance-host.ts'
+import type { InstanceHostStanding, LocalInstanceInput } from './instance-host.ts'
 import { createLocalOperationIdentities, type LocalInvocationSource } from './invocation-source.ts'
 import type { ToolHostAccess } from './ledger-guards.ts'
 import type { LocalStartCoordinatorInput } from './start-coordinator.ts'
@@ -88,6 +88,7 @@ export type CrossingLocal = Readonly<{
   tools: Runtime
   receiverOf(owner: ConsumerRef['owner']): Receiver | undefined
   referenceOf(tenant: TenantId, consumer: ConsumerRef): string | undefined
+  standing(): InstanceHostStanding | undefined
 }>
 
 export type CrossingBetween = Readonly<{

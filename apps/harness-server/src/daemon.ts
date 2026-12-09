@@ -17,6 +17,7 @@ import { openState } from './state-open.ts'
 import { prepareTreeDirectory } from './startup-directory.ts'
 import { stampState } from './state-stamp.ts'
 import { WORKER_HEARTBEAT } from './local/operator-defaults.ts'
+import { SlotsHeard } from './slot-standing.ts'
 import { poisonOf, settledWorkers, type ChildName } from './workers.ts'
 
 type Line = Readonly<Record<string, unknown>>
@@ -56,6 +57,7 @@ function beatWorkers(
   slots: readonly ChildName[],
   liveness: Liveness,
   stderr: (line: string) => void,
+  heard: SlotsHeard,
 ): ReturnType<typeof setInterval> {
   const heartbeat = setInterval(() => {
     for (const slot of slots) {
@@ -66,7 +68,7 @@ function beatWorkers(
         child.process.kill('SIGKILL')
         continue
       }
-      child.process.send?.({ control: 'ping' })
+      child.process.send?.({ control: 'ping', slots: heard.all() })
     }
   }, WORKER_HEARTBEAT.everyMs)
   heartbeat.unref?.()
@@ -135,6 +137,7 @@ type Cast = Readonly<{
   liveness: Liveness
   front: Front
   children: Children
+  heard: SlotsHeard
 }>
 
 function castOf(options: DaemonOptions): Cast {
@@ -147,6 +150,7 @@ function castOf(options: DaemonOptions): Cast {
     role: 'worker',
     slot: at + 1,
   }))
+  const heard = new SlotsHeard()
   const liveness = new Liveness(WORKER_HEARTBEAT.unresponsiveMs, () =>
     /* wall-clock: observation-time -- when a worker last answered */ Date.now(),
   )
@@ -179,10 +183,13 @@ function castOf(options: DaemonOptions): Cast {
       if (from.slot !== undefined) liveness.answered(from.slot)
     },
     onBeat: (from, said) => {
-      if (from.slot !== undefined) front.beat(from.slot, said)
+      if (from.slot === undefined) return
+      front.beat(from.slot, said)
+      heard.said(from.slot, said)
     },
   })
-  return { workers, files, storage, slots, names: [storage, ...slots], liveness, front, children }
+  const names = [storage, ...slots]
+  return { workers, files, storage, slots, names, liveness, front, children, heard }
 }
 
 async function notUp({ children, storage, slots, liveness }: Cast): Promise<string | undefined> {
@@ -202,7 +209,7 @@ type Served = Readonly<{
 async function serving(options: DaemonOptions, cast: Cast, port: number): Promise<Served> {
   const { stderr, stateRoot } = options
   const { children, storage, slots, names, workers } = cast
-  const heartbeat = beatWorkers(children, slots, cast.liveness, stderr)
+  const heartbeat = beatWorkers(children, slots, cast.liveness, stderr, cast.heard)
   const door = await listenDoor(cast.front, port)
   const ask: AskChild = async (role, topic, asking, slot) => {
     const child = children.of(role === 'storage' ? storage : { role, slot: slot ?? 1 })
@@ -288,6 +295,7 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     options.write,
     (slot, pid) => {
       liveness.fell(slot)
+      cast.heard.gone(slot)
       front.fell(slot, tracedUnitOf(options.stateRoot, { role: 'worker', slot: slot - 1 }, pid))
       front.reassign()
     },
