@@ -240,6 +240,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly writes: Writes<P, B>
   private readonly news: ChangeWait<P>
   reached = 0
+  closingOut: boolean
   ending = false
   private readonly handover = new Handover()
 
@@ -253,6 +254,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.writes = new Writes(this, of.jointCommits)
     this.loop = of.loop
     this.closes = of.closes
+    this.closingOut = of.closes
     this.backoffMs = of.backoffMs
     this.callLimit = of.callLimit
     const budget = { transitions: of.transitionLimit }
@@ -359,6 +361,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.reached = view.calls.length
     this.news.awaitsPerson = view.cards.some(card => card.state === 'presented')
     const cancelling = read.ok.controls.some(control => control.command.kind === 'cancel')
+    this.closingOut = this.closes || cancelling || view.state.kind !== 'open'
     if (this.closes && view.state.kind === 'open' && !cancelling) return 'yielded'
     if (this.revoked) {
       const attached = read.ok.executionAttachment?.executionAttachment

@@ -14,6 +14,7 @@ const textOf = (error: unknown): string =>
 export async function openRegisteredTenants(
   label: string,
   ports: RegisteredTenantsPorts,
+  concurrency = CONCURRENCY,
 ): Promise<number> {
   let listing: TenantDomainListing
   try {
@@ -43,6 +44,6 @@ export async function openRegisteredTenants(
       }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, tenants.length) }, work))
+  await Promise.all(Array.from({ length: Math.min(concurrency, tenants.length) }, work))
   return tenants.length
 }

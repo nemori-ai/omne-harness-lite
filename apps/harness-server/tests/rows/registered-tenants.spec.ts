@@ -22,20 +22,25 @@ function run(
   listing: () => Promise<TenantDomainListing>,
   open: (tenant: string) => void | Promise<void> = () => {},
   label = 'execution log opening',
+  concurrency?: number,
 ) {
   const opened: string[] = []
   const warnings: string[] = []
   return {
     opened,
     warnings,
-    done: openRegisteredTenants(label, {
-      listing,
-      open: tenant => {
-        opened.push(tenant)
-        return open(tenant)
+    done: openRegisteredTenants(
+      label,
+      {
+        listing,
+        open: tenant => {
+          opened.push(tenant)
+          return open(tenant)
+        },
+        warn: message => warnings.push(message),
       },
-      warn: message => warnings.push(message),
-    }),
+      concurrency,
+    ),
   }
 }
 
@@ -91,6 +96,29 @@ describe('opening the registered tenants', () => {
     expect(most).toBe(4)
     expect([...seen.opened].sort()).toEqual(tenants.map(item => item.tenant).sort())
     expect(finished).toHaveLength(9)
+    expect(seen.warnings).toEqual([])
+  })
+
+  it('opens one tenant at a time, in the order of the listing, when the caller asks for one', async () => {
+    const tenants = Array.from({ length: 5 }, (_, at) => domain('tenant', `t-${String(at)}`))
+    let running = 0
+    let most = 0
+    const finished: string[] = []
+    const seen = run(
+      ready(...tenants),
+      async tenant => {
+        running += 1
+        most = Math.max(most, running)
+        await new Promise(resolve => setTimeout(resolve, 5))
+        running -= 1
+        finished.push(tenant)
+      },
+      'governance opening',
+      1,
+    )
+    expect(await seen.done).toBe(5)
+    expect(most).toBe(1)
+    expect(finished).toEqual(tenants.map(item => item.tenant))
     expect(seen.warnings).toEqual([])
   })
 
