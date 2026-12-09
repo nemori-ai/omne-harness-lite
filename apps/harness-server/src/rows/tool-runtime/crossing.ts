@@ -45,7 +45,11 @@ export function toolCrossing(deps: ToolCrossingDeps): (local: CrossingLocal) => 
         return queue === undefined ? undefined : { ...queue, ...ON_THIS_MACHINE }
       }),
       peers.answer(TOOL_STANDING_TOPIC, () =>
-        Promise.resolve({ own: standings.own() ?? null, others: standings.others() }),
+        Promise.resolve({
+          own: standings.own() ?? null,
+          others: standings.others(),
+          placing: standings.placing(),
+        }),
       ),
       peers.answer(
         TOOL_CALL_TOPIC,

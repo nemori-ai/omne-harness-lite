@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SlotStandings, SlotsHeard } from '../src/slot-standing.ts'
+import { SlotStandings, SlotsHeard, placementOf } from '../src/slot-standing.ts'
 
 const own = { queued: 3, capacity: 64, resources: [], executions: ['pure', 'pty'] } as const
 const other = {
@@ -92,5 +92,69 @@ describe('what the daemon heard of each slot', () => {
     heard.said(2, { control: 'pong', standing: other })
     heard.gone(1)
     expect(heard.all()).toEqual([other])
+  })
+})
+
+describe('where a worker would place a call, by what the daemon told it last', () => {
+  const needs = { resources: [], execution: 'pure' } as const
+  const full = { ...own, queued: 8 }
+  const roomy = { slot: 'worker-2', queued: 0, capacity: 64, resources: [], executions: ['pure'] }
+  const told = (rule: unknown) => {
+    const standings = new SlotStandings()
+    standings.tells('worker-1', () => full)
+    standings.heard([roomy], rule)
+    return standings
+  }
+
+  it('places on its own slot, saying no slot, until the daemon says placing is on', () => {
+    expect(told(undefined).place(needs)).toBeUndefined()
+    expect(told({ enabled: false, queueBound: 0 }).place(needs)).toBeUndefined()
+    expect(told({ enabled: true, queueBound: 4 }).placing()).toBe(true)
+    expect(told(undefined).placing()).toBe(false)
+  })
+
+  it('names the roomier slot once placing is on, the tool said what it needs, and its own queue is over the bound', () => {
+    expect(told({ enabled: true, queueBound: 4 }).place(needs)).toBe('worker-2')
+    expect(told({ enabled: true, queueBound: 8 }).place(needs)).toBeUndefined()
+    expect(told({ enabled: true, queueBound: 4 }).place(undefined)).toBeUndefined()
+    expect(
+      told({ enabled: true, queueBound: 4 }).place({ ...needs, execution: 'pty' }),
+    ).toBeUndefined()
+  })
+
+  it('places on its own slot while its runtime has not told how full it is', () => {
+    const standings = new SlotStandings()
+    standings.heard([roomy], { enabled: true, queueBound: 0 })
+    expect(standings.place(needs)).toBeUndefined()
+  })
+
+  it.each([
+    ['a rule that is no record', 'on'],
+    ['a bound that is no count', { enabled: true, queueBound: -1 }],
+    ['a switch that is no yes or no', { enabled: 1, queueBound: 4 }],
+  ])('takes %s as placing off', (_name, rule) => {
+    expect(told(rule).placing()).toBe(false)
+    expect(told(rule).place(needs)).toBeUndefined()
+  })
+
+  it('goes back to off when a later beat says no rule', () => {
+    const standings = told({ enabled: true, queueBound: 4 })
+    standings.heard([roomy], undefined)
+    expect(standings.place(needs)).toBeUndefined()
+  })
+})
+
+describe('the placing rule of a release', () => {
+  it('is off when the release says nothing, and what the release says when it does', () => {
+    expect(placementOf({})).toEqual({ enabled: false, queueBound: 0 })
+    expect(placementOf(undefined)).toEqual({ enabled: false, queueBound: 0 })
+    expect(placementOf({ callPlacement: { enabled: true, queueBound: 16 } })).toEqual({
+      enabled: true,
+      queueBound: 16,
+    })
+    expect(placementOf({ callPlacement: { enabled: 'yes', queueBound: 16 } })).toEqual({
+      enabled: false,
+      queueBound: 0,
+    })
   })
 })

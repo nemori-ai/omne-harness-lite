@@ -200,11 +200,18 @@ describe('what the tool-runtime row puts between its runtime and the other proce
     const asked = await world.peersOf('worker-2').ask('worker-1', 'tool.standing', {})
     expect(asked).toEqual({
       kind: 'answered',
-      answer: { own: expect.objectContaining({ slot: 'worker-1', queued: 2 }), others: [other] },
+      answer: {
+        own: expect.objectContaining({ slot: 'worker-1', queued: 2 }),
+        others: [other],
+        placing: false,
+      },
     })
+    one.standings.heard([other], { enabled: true, queueBound: 1 })
+    const on = await world.peersOf('worker-2').ask('worker-1', 'tool.standing', {})
+    expect(on).toMatchObject({ answer: { placing: true } })
     two.queue.standing = undefined
     const none = await world.peersOf('worker-1').ask('worker-2', 'tool.standing', {})
-    expect(none).toEqual({ kind: 'answered', answer: { own: null, others: [] } })
+    expect(none).toEqual({ kind: 'answered', answer: { own: null, others: [], placing: false } })
   })
 
   it('leaves a call that is placed nowhere else with the runtime of its process, and asks nobody', async () => {

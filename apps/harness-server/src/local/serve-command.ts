@@ -258,7 +258,7 @@ export async function serveUntilStopped(
   const onMessage = (said: unknown) => {
     if (typeof said !== 'object' || said === null) return
     if (Reflect.get(said, 'control') !== 'ping') return
-    slotStandings.heard(Reflect.get(said, 'slots'))
+    slotStandings.heard(Reflect.get(said, 'slots'), Reflect.get(said, 'placement'))
     process.send?.({ control: 'pong', ...unitActivity.beat(), ...slotStandings.beat() })
   }
   process.once('SIGINT', onSigint)

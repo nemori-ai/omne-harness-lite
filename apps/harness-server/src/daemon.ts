@@ -17,7 +17,7 @@ import { openState } from './state-open.ts'
 import { prepareTreeDirectory } from './startup-directory.ts'
 import { stampState } from './state-stamp.ts'
 import { WORKER_HEARTBEAT } from './local/operator-defaults.ts'
-import { SlotsHeard } from './slot-standing.ts'
+import { SlotsHeard, placementOf } from './slot-standing.ts'
 import { poisonOf, settledWorkers, type ChildName } from './workers.ts'
 
 type Line = Readonly<Record<string, unknown>>
@@ -58,6 +58,7 @@ function beatWorkers(
   liveness: Liveness,
   stderr: (line: string) => void,
   heard: SlotsHeard,
+  placement: ReturnType<typeof placementOf>,
 ): ReturnType<typeof setInterval> {
   const heartbeat = setInterval(() => {
     for (const slot of slots) {
@@ -68,7 +69,7 @@ function beatWorkers(
         child.process.kill('SIGKILL')
         continue
       }
-      child.process.send?.({ control: 'ping', slots: heard.all() })
+      child.process.send?.({ control: 'ping', slots: heard.all(), placement })
     }
   }, WORKER_HEARTBEAT.everyMs)
   heartbeat.unref?.()
@@ -209,7 +210,8 @@ type Served = Readonly<{
 async function serving(options: DaemonOptions, cast: Cast, port: number): Promise<Served> {
   const { stderr, stateRoot } = options
   const { children, storage, slots, names, workers } = cast
-  const heartbeat = beatWorkers(children, slots, cast.liveness, stderr, cast.heard)
+  const placement = placementOf(options.distribution)
+  const heartbeat = beatWorkers(children, slots, cast.liveness, stderr, cast.heard, placement)
   const door = await listenDoor(cast.front, port)
   const ask: AskChild = async (role, topic, asking, slot) => {
     const child = children.of(role === 'storage' ? storage : { role, slot: slot ?? 1 })

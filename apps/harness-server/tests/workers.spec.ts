@@ -144,6 +144,15 @@ describe('after how many falls a unit is paused', () => {
   it('is a setting of the distribution: whole numbers of at least one, both of them, and nothing else beside them', () => {
     const schema = distributionSchema([])
     const said = (unitPause: unknown) => schema.safeParse({ rows: [], unitPause }).success
+    const placing = (callPlacement: unknown) =>
+      schema.safeParse({ rows: [], callPlacement }).success
+    expect([
+      placing({ enabled: true, queueBound: 16 }),
+      placing({ enabled: false, queueBound: 0 }),
+      placing({ enabled: true }),
+      placing({ enabled: true, queueBound: -1 }),
+      placing({ enabled: true, queueBound: 16, slots: 2 }),
+    ]).toEqual([true, true, false, false, false])
     expect(said({ falls: 1, withinSeconds: 1 })).toBe(true)
     expect(schema.safeParse({ rows: [] }).success).toBe(true)
     for (const refused of [
