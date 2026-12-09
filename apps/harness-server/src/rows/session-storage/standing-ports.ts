@@ -59,11 +59,24 @@ export function unregisteredTenantIsAbsent<P>(
   }
 }
 
-/** A list is read after what this process's sessions of the tenant left for it is written: who archived,
- *  unarchived or renamed a session here sees it in the next list. Sessions held elsewhere follow by notice. */
+export const LIST_WAIT_MS = 2000
+
+const within = (ms: number, wait: Promise<unknown>): Promise<void> =>
+  new Promise(resolve => {
+    const timer = setTimeout(resolve, ms)
+    const done = (): void => {
+      clearTimeout(timer)
+      resolve()
+    }
+    wait.then(done, done)
+  })
+
+/** A list is read after what this process's sessions of the tenant left for it is written, or after the wait
+ *  limit: who archived, unarchived or renamed a session here sees it in the next list. Others follow by notice. */
 export function listsAfterOwnProjections<P>(
   port: SessionTransactionPort<P>,
   shown: (tenant: string) => Promise<void>,
+  waitMs: number = LIST_WAIT_MS,
 ): SessionTransactionPort<P> {
   const inner = port.directory
   if (inner === undefined) return port
@@ -71,7 +84,7 @@ export function listsAfterOwnProjections<P>(
     <I extends Readonly<{ tenant: TenantId }>, R>(read: (input: I) => Promise<R>) =>
     async (input: I): Promise<R> => {
       const text = tenantCodec.encode(input.tenant)
-      if (text.ok) await shown(text.value).catch(() => undefined)
+      if (text.ok) await within(waitMs, shown(text.value))
       return read(input)
     }
   return {

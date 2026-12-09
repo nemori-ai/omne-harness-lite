@@ -6,6 +6,7 @@ import type { SessionFailure, SessionTransactionPort } from '@omne-harness/sessi
 import { describe, expect, it } from 'vitest'
 import {
   emptyListWhenUnregistered,
+  LIST_WAIT_MS,
   listsAfterOwnProjections,
   tenantLists,
   unregisteredTenantIsAbsent,
@@ -202,6 +203,26 @@ describe('the session lists of a tenant whose sessions this process holds', () =
     const none = world(() => Promise.resolve())
     expect(await none.directory.list({ tenant: { organization: 'x' } })).toEqual(some)
     expect(none.order).toEqual(['list'])
+  })
+
+  it('are read after the wait limit when the write does not end: a list is not held by a view that cannot be written', async () => {
+    const order: string[] = []
+    const inner = {
+      directory: {
+        list: () => (order.push('list'), Promise.resolve(some)),
+        listArchived: () => Promise.resolve(some),
+      },
+    } as unknown as Port
+    const never = new Promise<void>(() => undefined)
+    const port = listsAfterOwnProjections(inner, () => never, 30)
+    const directory = port.directory as unknown as Record<'list', Call>
+    const began = Date.now()
+    const reading = directory.list({ tenant })
+    await new Promise(resolve => setTimeout(resolve, 5))
+    expect(order).toEqual([])
+    expect(await reading).toEqual(some)
+    expect(Date.now() - began).toBeGreaterThanOrEqual(25)
+    expect(LIST_WAIT_MS).toBe(2000)
   })
 
   it('is the port itself when the port lists nothing', () => {
