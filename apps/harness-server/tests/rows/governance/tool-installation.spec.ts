@@ -140,7 +140,10 @@ function input(
     organizationTargets: {
       readTarget: async () => ({ kind: 'found', retired: true, projection: { enabled: false } }),
     } as unknown as Input['organizationTargets'],
-    releaseSettings: { observe: async () => ({ kind: 'current' }), rebase: vi.fn() },
+    releaseSettings: {
+      observe: vi.fn(async () => ({ kind: 'current' as const })),
+      rebase: vi.fn(),
+    },
     warn: vi.fn(),
   }
 }
@@ -264,6 +267,49 @@ it('names the tool whose declaration the refusal points at', async () => {
   expect(given.warn).toHaveBeenCalledWith(
     `the governance declaration of the tool ${entries[3]!.asset.name} was refused: conflict`,
   )
+})
+
+it('writes no line when the refusal names no declaration', async () => {
+  const given = input(
+    service(async () => ({ kind: 'limited', resource: 'contributions' })),
+    4,
+  )
+  expect(await installToolGovernance(given)).toEqual({ kind: 'unavailable', phase: 'contribute' })
+  expect(given.warn).not.toHaveBeenCalled()
+})
+
+it('reconciles the settings of every tool that has a settings definition, once each, after the registration', async () => {
+  const events: string[] = []
+  const contributions = service(async command => {
+    events.push('contribute')
+    return registered(command)
+  })
+  const given = input(contributions, 4)
+  const observe = vi.fn(async () => {
+    events.push('observe')
+    return { kind: 'current' as const }
+  })
+  const configured = entries.filter(entry => entry.governance.declaration.settings.length === 1)
+  expect(configured.length).toBeGreaterThan(0)
+  expect(configured.length).toBeLessThan(entries.length)
+  expect(
+    await installToolGovernance({
+      ...given,
+      releaseSettings: { ...given.releaseSettings, observe },
+    }),
+  ).toEqual({ kind: 'installed' })
+  expect(observe).toHaveBeenCalledTimes(configured.length)
+  expect(events.indexOf('contribute')).toBeLessThan(events.indexOf('observe'))
+})
+
+it('a release with no tools registers nothing and adopts an empty collection of its tools', async () => {
+  const contributions = service(async command => registered(command))
+  const empty = { ...release, manifest: { ...release.manifest, entries: [] } }
+  const nothingHeld = async () => ({ kind: 'page', items: [], next: null })
+  expect(
+    await installToolGovernance({ ...input(contributions, 4, [], nothingHeld), release: empty }),
+  ).toEqual({ kind: 'installed' })
+  expect(contributions.contribute).not.toHaveBeenCalled()
 })
 
 it('a tenant whose tools the release dropped cannot be read is not opened: nothing is installed', async () => {

@@ -63,8 +63,8 @@ function storedRequest(text: string, requestDigest: string): StoredRequest {
   return request
 }
 function frozen<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const each of Object.values(value)) frozen(each)
+  if (Object.isFrozen(value)) return value
+  for (const each of Object.values(value as object)) frozen(each)
   return Object.freeze(value)
 }
 export function boundOperation(port: ReadPort, raw: OperationBinding) {
