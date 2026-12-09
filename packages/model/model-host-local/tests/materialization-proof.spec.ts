@@ -66,6 +66,7 @@ function harness(maxRecords = 2) {
   let materializationFailure: TransportFailure | null = null
   const resources = sendResourcesOver<unknown>({
     config: {
+      now: () => Date.now(),
       network,
       families: composeFamilies([]),
       routes: {},

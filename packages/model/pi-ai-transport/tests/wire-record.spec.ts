@@ -63,7 +63,7 @@ function conversation(upTo: number): LlmModelRequest {
   return fixedRequest(RECORD, { system: [textBlock('sys', 'be careful')], messages })
 }
 
-function sender(limit?: number) {
+function sender(limit?: number, now: () => number = () => Date.now()) {
   const families: PiFamilyContributions = {
     async acquire() {
       return {
@@ -104,6 +104,7 @@ function sender(limit?: number) {
     credential: { read: () => new Map([['apiKey', 'test-secret']]) },
     limits: { ...BASE_LIMITS, ...(limit === undefined ? {} : { maxRequestBytes: limit }) },
     media: reader,
+    now,
   })
   transports.push(built)
   return async (
@@ -126,6 +127,20 @@ function prefixOf(receipt: MaterializationReceipt) {
 }
 
 describe('the fingerprint in the receipt of a dispatch', () => {
+  it('ages the marks of the request it continues by the clock it is given, not by the system clock', async () => {
+    const SENT = '2020-01-01T00:00:00.000Z'
+    let now = Date.parse(SENT)
+    const send = sender(undefined, () => now)
+    const continued = { ...prefixOf(await send(conversation(1))), sentAt: SENT }
+    const marksOf = async () =>
+      (await send(conversation(2), continued)).wire?.prefix.marks.map(mark => mark.at)
+    // The end of the first request, block 3, stays in the fingerprint while its five minutes last.
+    now += 299_000
+    expect(await marksOf()).toEqual([1, 3, 6])
+    now += 1_000
+    expect(await marksOf()).toEqual([1, 6])
+  })
+
   it('is that of a first request when the dispatch continues none', async () => {
     const send = sender()
     const { wire } = await send(conversation(1))

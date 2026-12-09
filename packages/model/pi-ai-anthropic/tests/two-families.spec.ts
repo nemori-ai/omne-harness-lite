@@ -161,6 +161,7 @@ function buildTransport(): Built {
     auth: { kind: 'bearer', item: 'apiKey' },
   } as const
   const transport = createPiTransport({
+    now: () => Date.now(),
     network,
     families: FAMILIES,
     routes: { openrouter: route, openai: route },

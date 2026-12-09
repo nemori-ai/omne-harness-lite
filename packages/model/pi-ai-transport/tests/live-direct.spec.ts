@@ -72,6 +72,7 @@ function world(answer: () => Promise<LiveCreateAnswer>) {
     return answer()
   }
   const built = createPiTransport({
+    now: () => Date.now(),
     network: network(Buffer.from('')).handle,
     families: composeFamilies([
       defineLiveFamily({ owner: OWNER, endpoint: 'live-sessions', records: [RECORD] }),
@@ -349,6 +350,7 @@ describe('the start of a session over the link', () => {
   it('says the same bytes as before a request could go direct', async () => {
     const sent: string[] = []
     const built = createPiTransport({
+      now: () => Date.now(),
       network: network(Buffer.from('')).handle,
       families: composeFamilies([
         defineLiveFamily({ owner: OWNER, endpoint: 'live-sessions', records: [RECORD] }),

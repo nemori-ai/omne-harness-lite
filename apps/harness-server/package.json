@@ -39,6 +39,7 @@
     "check:calendar-release": "node scripts/calendar-release.mjs check",
     "matrix": "node tests/matrix/run.ts",
     "crash-matrix": "node tests/matrix/crash-run.ts",
+    "live-journey": "node tests/live-matrix/journey-run.ts",
     "live-matrix": "node tests/live-matrix/run.ts"
   },
   "dependencies": {

@@ -48,6 +48,7 @@ function setup(
   networks.push(network)
   const family = createTestFamily()
   const built = createPiTransport({
+    now: () => Date.now(),
     network: network.handle,
     families: family.families,
     routes: {

@@ -101,6 +101,17 @@ function recordsManifestDigest(): string {
 /** `adopt` is the assembly's evidence that no other process holds a call this run has no record of. */
 export type ModelRecordsRowInput = Readonly<{ adopt?: ModelInitialRunAdopt }>
 
+type Tokenizers = { port: ModelTokenizers | undefined }
+
+function tokenizersIn(held: Tokenizers): Pick<TiktokenExecutor, 'acquire'> {
+  return {
+    acquire: (definition, signal) =>
+      held.port?.acquire(definition, signal) ?? {
+        failure: { kind: 'unavailable', diagnostic: 'tokenizer-provider-unavailable' },
+      },
+  }
+}
+
 function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelRecordsRowInput): void {
   const toolResults = toolResultDisclosureOf(ctx)
   // Only a chat request carries tool results; a request of another kind discloses none.
@@ -128,7 +139,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
   })
   const { sendStage } = config.app
   const sendCredential: { port: CredentialPort | undefined } = { port: undefined }
-  const sendTokenizers: { port: ModelTokenizers | undefined } = { port: undefined }
+  const sendTokenizers: Tokenizers = { port: undefined }
   const Records = createSqlModelRecordsPlugin<unknown, ModelSendStageSettings>({
     inject: [...INJECT],
     resolve: () => ({
@@ -172,16 +183,11 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
         live.initial = undefined
         handle.detach()
       })
-      const executor: Pick<TiktokenExecutor, 'acquire'> = {
-        acquire: (definition, signal) =>
-          sendTokenizers.port?.acquire(definition, signal) ?? {
-            failure: { kind: 'unavailable', diagnostic: 'tokenizer-provider-unavailable' },
-          },
-      }
       const Stage = createModelSendStagePlugin<unknown>({
         requestDisclosure,
-        families: releaseFamilies(sendStage.preparation, executor),
+        families: releaseFamilies(sendStage.preparation, tokenizersIn(sendTokenizers)),
         coordinator,
+        clock: given.modelClock,
         materialization: {
           maxRecords: sendStage.materialization.maxRecords,
           execution: qualification.authority.execution,

@@ -20,12 +20,14 @@ import { endProcess } from '../process-end.ts'
 import { claimLabRoot } from '../state-instance.ts'
 import { createLabClock, readSavedTime, saveTime } from './clock.ts'
 import { answer, parseDuration, readingOf } from './control.ts'
+import { createGatewayCache, shapeOf, usageOf } from './model-gateway/cache.ts'
 import { startModelGateway, type ModelGateway } from './model-gateway/gateway.ts'
 import {
   answeredBy,
   parseModelScript,
   providerUrlOf,
   withCompactionTrigger,
+  withRequestBytes,
   withModelRoute,
   type ModelScript,
 } from './model-gateway/script.ts'
@@ -38,6 +40,7 @@ import {
   stepLine,
   storageLine,
   type ReadingsSource,
+  cacheReasonsLine,
   entryKindsLine,
   withStatementReadings,
 } from './readings.ts'
@@ -45,12 +48,13 @@ import {
 const USAGE =
   'usage: harness-server-lab setup [setup options]\n' +
   '       harness-server-lab serve [serve options] [--skip <duration>] [--speed <factor>] [--model-script <file>]\n' +
-  '           [--examiner-model <model>] [--compaction-trigger <percent>]\n' +
+  '           [--examiner-model <model>] [--compaction-trigger <percent>] [--request-bytes <bytes>]\n' +
   '--model-script: the model is a script read from the file at each request, not a provider;\n' +
   '    the requests its `provider` rules fit go to the provider as they came.\n' +
   '--examiner-model: every examination of a goal runs under this model, whatever the tenant set.\n' +
   '--compaction-trigger: a compaction is due at this share of the window of the model, 1 to 100.\n' +
-  'Control lines on standard input: read | skip <duration> | set <UTC instant> | speed <factor> | readings | entry-kinds'
+  '--request-bytes: a model request may be this many bytes at most.\n' +
+  'Control lines on standard input: read | skip <duration> | set <UTC instant> | speed <factor> | readings | entry-kinds | cache-reasons'
 
 const LAB_OPTIONS = {
   ...SERVE_OPTIONS,
@@ -59,6 +63,7 @@ const LAB_OPTIONS = {
   'model-script': { type: 'string' },
   'examiner-model': { type: 'string' },
   'compaction-trigger': { type: 'string' },
+  'request-bytes': { type: 'string' },
 } as const
 
 const PROTOCOL = 'simulated-clock'
@@ -95,17 +100,31 @@ function scriptReader(file: string): () => ModelScript {
 }
 
 /** A gateway that answers every model request by the script in `file`; what the script leaves to the provider is passed on. */
-async function scriptedModel(file: string, counted: ReadingsSource): Promise<ModelGateway> {
+async function scriptedModel(
+  file: string,
+  counted: ReadingsSource,
+  now: () => number,
+): Promise<ModelGateway> {
   const read = scriptReader(file)
+  const cache = createGatewayCache()
   try {
     read()
   } catch (error) {
     throw new UsageError(`--model-script ${file}: ${(error as Error).message}`)
   }
   const gateway = await startModelGateway(
-    request => {
-      const { step, answer } = answeredBy(read(), request)
-      recordWriter(stepLine(request, counted, step))
+    async request => {
+      const script = read()
+      // A request the script refuses leaves nothing upstream: the simulation takes only what is answered.
+      const held: { taken: ReturnType<typeof cache.take> } = { taken: null }
+      const { step, answer, delayMs } = answeredBy(script, request, delay => {
+        const came = now()
+        held.taken = script.cache ? cache.take(request, came, came + delay) : null
+        return held.taken === null ? undefined : usageOf(held.taken)
+      })
+      const told = held.taken === null ? request : { ...request, wire: shapeOf(held.taken) }
+      recordWriter(stepLine(told, counted, step))
+      if (delayMs > 0) await new Promise(done => setTimeout(done, delayMs))
       return answer
     },
     request => providerUrlOf(read(), request),
@@ -118,9 +137,13 @@ type LabModel = Readonly<{ route(inputs: ServeInputs): ServeInputs; close(): Pro
 const PROVIDERS: LabModel = { route: inputs => inputs, close: async () => {} }
 
 /** Where the model requests of this run go: to the providers, or to the script the option names. */
-async function labModel(script: string | undefined, counted: ReadingsSource): Promise<LabModel> {
+async function labModel(
+  script: string | undefined,
+  counted: ReadingsSource,
+  now: () => number,
+): Promise<LabModel> {
   if (script === undefined) return PROVIDERS
-  const gateway = await scriptedModel(script, counted)
+  const gateway = await scriptedModel(script, counted, now)
   return {
     route(inputs) {
       const layer = inputs.operator as Parameters<typeof withModelRoute>[0] | undefined
@@ -139,6 +162,17 @@ function withTrigger(inputs: ServeInputs, percent: string | undefined): ServeInp
     return { ...inputs, operator: withCompactionTrigger(layer, percent) }
   } catch (error) {
     throw new UsageError(`--compaction-trigger: ${(error as Error).message}`)
+  }
+}
+
+function withBytes(inputs: ServeInputs, bytes: string | undefined): ServeInputs {
+  if (bytes === undefined) return inputs
+  const layer = inputs.operator as Parameters<typeof withRequestBytes>[0] | undefined
+  if (layer === undefined) throw new UsageError('--request-bytes needs an operator layer')
+  try {
+    return { ...inputs, operator: withRequestBytes(layer, bytes) }
+  } catch (error) {
+    throw new UsageError(`--request-bytes: ${(error as Error).message}`)
   }
 }
 
@@ -173,6 +207,7 @@ async function serve(argv: readonly string[]): Promise<number> {
     if (line.trim() === '') return
     if (line.trim() === 'readings') return void recordWriter(storageLine(counted))
     if (line.trim() === 'entry-kinds') return void recordWriter(entryKindsLine())
+    if (line.trim() === 'cache-reasons') return void recordWriter(cacheReasonsLine())
     const reply = answer(clock, line)
     persist()
     recordWriter({ kind: 'lab-time', ...reply })
@@ -182,13 +217,14 @@ async function serve(argv: readonly string[]): Promise<number> {
     'model-script': script,
     'examiner-model': examiner,
     'compaction-trigger': trigger,
+    'request-bytes': bytes,
     ...given
   } = values
-  const model = await labModel(script, counted)
+  const model = await labModel(script, counted, () => clock.source.now())
   try {
-    const inputs = withTrigger(
-      model.route(await serveInputs({ ...given, 'state-root': dir })),
-      trigger,
+    const inputs = withBytes(
+      withTrigger(model.route(await serveInputs({ ...given, 'state-root': dir })), trigger),
+      bytes,
     )
     const stop = values['stop-on-stdin-close'] === true
     const plugins = {

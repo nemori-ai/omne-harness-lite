@@ -66,6 +66,7 @@ function world(route: Partial<PiRoute> = {}) {
   let secrets: ReadonlyMap<string, string> | undefined
   const net = network(Buffer.from(''))
   const built = createPiTransport({
+    now: () => Date.now(),
     network: net.handle,
     families: composeFamilies([
       defineLiveFamily({ owner: OWNER, endpoint: 'live-sessions', records: [RECORD] }),
