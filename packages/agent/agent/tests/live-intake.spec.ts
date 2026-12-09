@@ -42,6 +42,7 @@ type Item =
   | Readonly<{ kind: 'typed'; text: string }>
   | Readonly<{ kind: 'delegation' }>
   | Readonly<{ kind: 'words'; text: string }>
+  | Readonly<{ kind: 'ended' }>
 type Batch = readonly Item[]
 export type Message = Readonly<{ to: string; text: string; media: readonly Ref[]; id?: string }>
 
@@ -59,6 +60,14 @@ function inputsOf(batch: Batch, at: { n: number; ms: number }): LoopData[] {
     at.n += 1
     const id = `in-${String(at.n)}`
     if (item.kind === 'typed') return { id, source: 'session.member', text: item.text, media: [] }
+    if (item.kind === 'ended')
+      return {
+        id,
+        source: 'session.live-call',
+        text: '',
+        media: [],
+        live: { call: CALL, ended: { how: 'completed' } },
+      }
     if (item.kind === 'delegation')
       return {
         id,
@@ -112,9 +121,16 @@ const NODE_ANSWERS: Readonly<Record<string, readonly [string, LoopData]>> = {
   select_loop: ['selected', {}],
 }
 
-/** Runs the graph over the batches, each taken whole after the call opened; answers the messages to the session spawned. */
-export function messagesOf(graph: LoopGraph, batches: readonly Batch[]): Message[] {
+type Staging = Readonly<{
+  message?: 'result' | 'failed' | 'blocked'
+  spawn?: 'backgrounded' | 'failed'
+}>
+type Run = Readonly<{ messages: Message[]; told: string[]; held: LoopData }>
+
+/** Runs the graph over the batches, each taken whole after the call opened: what the session spawned and the call got. */
+export function runOf(graph: LoopGraph, batches: readonly Batch[], staging: Staging = {}): Run {
   const messages: Message[] = []
+  const told: string[] = []
   const at = { n: 0, ms: 0 }
   const queue: LoopEngineCall[] = []
   let begun = start(graph, BUDGET)
@@ -142,9 +158,12 @@ export function messagesOf(graph: LoopGraph, batches: readonly Batch[]): Message
         const params = args.params as { to: string; text: string; media?: Ref[]; id?: string }
         messages.push({ ...params, media: params.media ?? [] })
       }
-      answer = ['result', {}]
-    } else if (kind === 'extend')
-      answer = ['passed', { object: call.ask.request['object'] ?? null }]
+      answer = [staging.message ?? 'result', {}]
+    } else if (kind === 'live_say') {
+      told.push(String(call.ask.request['content']))
+      answer = ['taken', {}]
+    } else if (kind === 'agent' && staging.spawn === 'failed') answer = ['failed', {}]
+    else if (kind === 'extend') answer = ['passed', { object: call.ask.request['object'] ?? null }]
     else if (kind === 'finish' || kind === 'fail') break
     else {
       const known = NODE_ANSWERS[kind]
@@ -157,8 +176,11 @@ export function messagesOf(graph: LoopGraph, batches: readonly Batch[]): Message
     state = fed.ok.state
     queue.push(...fed.ok.calls)
   }
-  return messages
+  return { messages, told, held: state.root.vars['held'] ?? null }
 }
+
+export const messagesOf = (graph: LoopGraph, batches: readonly Batch[]): Message[] =>
+  runOf(graph, batches).messages
 
 const entry = fc.record({
   kind: fc.constant('entry' as const),
@@ -212,7 +234,190 @@ describe('AG-67 on the real graph of the official loop live, with generated inpu
     ).toEqual([{ to: BACK, text: 'd2\nby train', media: [], id: 'live-d2' }])
   })
 
-  it.fails('the session spawned gets one message per handing, none for an ordinary entry; each carries at most 8 media, each reference once', () => {
+  const plain = (
+    text: string,
+    refs = 0,
+    source = 'screen',
+    carry = 1,
+  ): Extract<Item, { kind: 'entry' }> => ({
+    kind: 'entry',
+    source,
+    text,
+    refs,
+    wake: false,
+    carry,
+  })
+  const keys = (message: Message | undefined) => message?.media.map(ref => ref.key)
+
+  it('an ordinary entry: its words go to the call at once, nothing to the session; it is kept', () => {
+    const run = runOf(graph, [[plain('a map', 1)]])
+    expect(run.told).toEqual(['a map'])
+    expect(run.messages).toEqual([])
+    expect(run.held).toEqual([
+      { source: 'screen', seq: 0, text: 'a map', ref: null },
+      { source: 'screen', seq: 0, text: '', ref: refOf('in-1-0') },
+    ])
+  })
+
+  it('an entry of originals only is kept too, and the call is told nothing', () => {
+    const run = runOf(graph, [[plain('', 2)], [{ kind: 'delegation' }]])
+    expect(run.told).toEqual([])
+    expect(run.messages).toEqual([
+      { to: BACK, text: 'd2', media: [refOf('in-1-0'), refOf('in-1-1')], id: 'live-d2' },
+    ])
+  })
+
+  it('a source keeps as many entries as it declares; a new one puts out its oldest, and no other source', () => {
+    const run = runOf(graph, [
+      [
+        plain('one', 1),
+        plain('mail', 0, 'calendar'),
+        plain('two', 1),
+        plain('three', 1, 'screen', 2),
+      ],
+      [plain('four', 1, 'screen', 2)],
+      [{ kind: 'delegation' }],
+    ])
+    expect(run.messages).toEqual([
+      {
+        to: BACK,
+        text: 'd6\nmail\nthree\nfour',
+        media: [refOf('in-4-0'), refOf('in-5-0')],
+        id: 'live-d6',
+      },
+    ])
+  })
+
+  it('a delegation hands what was kept, after the words said, and then nothing is kept', () => {
+    const run = runOf(graph, [
+      [plain('a map', 1)],
+      [{ kind: 'words', text: 'by train' }, { kind: 'delegation' }, plain('a mail', 1, 'calendar')],
+      [{ kind: 'delegation' }],
+    ])
+    expect(run.messages).toEqual([
+      {
+        to: BACK,
+        text: 'd3\nby train\na map\na mail',
+        media: [refOf('in-1-0'), refOf('in-4-0')],
+        id: 'live-d3',
+      },
+      { to: BACK, text: 'd5', media: [], id: 'live-d5' },
+    ])
+    expect(run.held).toEqual([])
+  })
+
+  it('what the member types takes what was kept with it, at once', () => {
+    const run = runOf(graph, [
+      [plain('a map', 1), { kind: 'typed', text: 'book it' }, plain('later', 1)],
+    ])
+    expect(run.messages).toEqual([{ to: BACK, text: 'book it\na map', media: [refOf('in-1-0')] }])
+    expect(run.told).toEqual(['a map', 'book it', 'later'])
+    expect(run.held).toEqual([
+      { source: 'screen', seq: 1, text: 'later', ref: null },
+      { source: 'screen', seq: 1, text: '', ref: refOf('in-3-0') },
+    ])
+  })
+
+  it('an entry that wakes is not kept: it goes at once with what was kept, its own words first', () => {
+    const woke: Item = { ...plain('the build is done', 1, 'watch'), wake: true }
+    const run = runOf(graph, [[plain('a map', 1), woke]])
+    expect(run.told).toEqual(['a map', 'the build is done'])
+    expect(run.messages).toEqual([
+      { to: BACK, text: 'the build is done\na map', media: [refOf('in-1-0'), refOf('in-2-0')] },
+    ])
+    expect(run.held).toEqual([])
+  })
+
+  it('an entry that wakes with no words at all still says something', () => {
+    const woke: Item = { ...plain('', 1, 'watch'), wake: true }
+    expect(runOf(graph, [[woke]]).messages).toEqual([
+      {
+        to: BACK,
+        text: 'An input source of the call handed originals with no words.',
+        media: [refOf('in-1-0')],
+      },
+    ])
+  })
+
+  it('more originals than a message carries: the latest 8 go, the words say how many did not, none stays', () => {
+    const run = runOf(graph, [
+      [plain('old', 5, 'screen', 2), plain('new', 6, 'screen', 2)],
+      [{ kind: 'delegation' }],
+      [{ kind: 'delegation' }],
+    ])
+    expect(run.messages[0]?.text).toBe('d3\nold\nnew\n3 earlier originals are not attached.')
+    expect(keys(run.messages[0])).toEqual([
+      'in-1-3',
+      'in-1-4',
+      'in-2-0',
+      'in-2-1',
+      'in-2-2',
+      'in-2-3',
+      'in-2-4',
+      'in-2-5',
+    ])
+    expect(run.messages[1]).toEqual({ to: BACK, text: 'd4', media: [], id: 'live-d4' })
+  })
+
+  it('a source that keeps three keeps three entries, however many originals each carries', () => {
+    const run = runOf(graph, [
+      [plain('one', 2, 'screen', 3), plain('two', 2, 'screen', 3), plain('three', 2, 'screen', 3)],
+      [{ kind: 'delegation' }],
+    ])
+    expect(run.messages[0]?.text).toBe('d4\none\ntwo\nthree')
+    expect(keys(run.messages[0])).toEqual([
+      'in-1-0',
+      'in-1-1',
+      'in-2-0',
+      'in-2-1',
+      'in-3-0',
+      'in-3-1',
+    ])
+  })
+
+  it('exactly as many originals as a message carries all go, and the words say nothing of any left out', () => {
+    const run = runOf(graph, [[plain('full', 8)], [{ kind: 'delegation' }]])
+    expect(run.messages[0]?.text).toBe('d2\nfull')
+    expect(run.messages[0]?.media).toHaveLength(8)
+  })
+
+  it.each(['failed', 'blocked'] as const)(
+    'a handing that %s clears what was kept all the same',
+    how => {
+      const run = runOf(
+        graph,
+        [[plain('a map', 1)], [{ kind: 'delegation' }], [{ kind: 'delegation' }]],
+        {
+          message: how,
+        },
+      )
+      expect(run.messages.map(message => message.media.length)).toEqual([1, 0])
+    },
+  )
+
+  it('the end of the call clears what was kept: words typed after it go alone', () => {
+    const run = runOf(graph, [
+      [plain('a map', 1), { kind: 'ended' }, { kind: 'typed', text: 'thanks' }],
+    ])
+    expect(run.messages).toEqual([{ to: BACK, text: 'thanks', media: [] }])
+    expect(run.held).toEqual([])
+  })
+
+  it('after the call ended an entry is told to no one and not kept', () => {
+    const run = runOf(graph, [[{ kind: 'ended' }, plain('a map', 1)]])
+    expect(run.told).toEqual([])
+    expect(run.held).toEqual([])
+  })
+
+  it('with no session spawned nothing is kept, not even an entry that wakes; the call is still told', () => {
+    const woke: Item = { ...plain('done', 1, 'watch'), wake: true }
+    const run = runOf(graph, [[plain('a map', 1), woke]], { spawn: 'failed' })
+    expect(run.messages).toEqual([])
+    expect(run.held).toEqual([])
+    expect(run.told.filter(text => text === 'a map' || text === 'done')).toEqual(['a map', 'done'])
+  })
+
+  it('the session spawned gets one message per handing, none for an ordinary entry; each carries at most 8 media, each reference once', () => {
     const seen = new Set<string>()
     fc.assert(
       fc.property(sequences, batches => {
