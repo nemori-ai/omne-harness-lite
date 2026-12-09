@@ -1,16 +1,18 @@
 {
   "recorded": {
-    "storage~domains~73797374656d2e6964656e74697479.sqlite": 55,
+    "storage~domains~73797374656d2e6964656e74697479.sqlite": 3,
     "storage~domains~slot.sqlite": 4
   },
   "batched": [
-    "history-index~tenant~g1.db",
-    "storage~domains~73797374656d2e73657474696e6773.sqlite",
     "storage~domains~tenant.sqlite"
+  ],
+  "occasional": [
+    "history-index~tenant~g1.db",
+    "storage~domains~73797374656d2e73657474696e6773.sqlite"
   ],
   "varying": {
     "storage~domains~session.sqlite": [
-      10,
+      8,
       14
     ],
     "storage~domains~73797374656d2e7363686564756c65.sqlite": [

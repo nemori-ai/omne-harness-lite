@@ -44,6 +44,8 @@ type Listed = Readonly<{ cut: string; result: Red; detail: string }>
 type Expected = Readonly<{
   recorded: Recorded
   batched?: readonly string[]
+  /** Batched classes that work beside the turn writes, so a turn may pass without one: judged when there. */
+  occasional?: readonly string[]
   /** Classes whose commits group by timing within one turn: every recorded cut runs, the count may lie in the range. */
   varying?: Readonly<Record<string, readonly [number, number]>>
   red: readonly Listed[]
@@ -628,7 +630,7 @@ if (values.record === true) {
 }
 
 const expected = readExpected()
-const batched = new Set(expected.batched ?? [])
+const batched = new Set([...(expected.batched ?? []), ...(expected.occasional ?? [])])
 const counted = (cuts: readonly string[]) => cuts.filter(cut => !batched.has(splitCut(cut)[0]))
 const varying = expected.varying ?? {}
 const fixed = (cuts: readonly string[]) =>
@@ -641,7 +643,7 @@ const basis = cutsOf(expected.recorded)
 const extra = [...fixed(counted(all)).filter(cut => !basis.includes(cut)), ...outOfRange]
 const missing = [
   ...fixed(basis).filter(cut => !all.includes(cut)),
-  ...[...batched].filter(kind => recorded[kind] === undefined).map(kind => `${kind}:1`),
+  ...(expected.batched ?? []).filter(kind => recorded[kind] === undefined).map(kind => `${kind}:1`),
 ]
 const only = values.only ?? []
 const onlyCuts = only.filter(cut => !cut.startsWith('process:'))
