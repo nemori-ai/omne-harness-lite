@@ -27,7 +27,7 @@ export function startAndStop(
   return {
     async start() {
       // Listening first: a tenant registered while the listing is read is in one of the two.
-      unsubscribe = ctx.get(tenantRegistrationsKey, false)?.subscribe(queue.add)
+      unsubscribe = ctx.get(tenantRegistrationsKey)?.subscribe(queue.add)
       const listing = () => directory.enumerate({ principal: scanner })
       void registeredTenants(LABEL, { listing, warn }).then(tenants => tenants.forEach(queue.add))
     },
