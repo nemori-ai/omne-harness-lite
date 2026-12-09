@@ -1,0 +1,4 @@
+ought.cfg pass
+bad-no-edge.cfg EveryControlSettles
+bad-refusal-only-stops.cfg EveryControlSettles
+bad-trust-refusal.cfg ReconciledOnWhatWasRead

@@ -45,6 +45,7 @@ import {
   SessionValidationFailure,
   unavailableAt,
 } from './session-validation.ts'
+import { releasedControls } from './control-release.ts'
 import { encodeEntry, type SessionEntry } from './entries.ts'
 import { entries, invalid, originOf, rejected, terminalEntries } from './decision-support.ts'
 
@@ -262,7 +263,7 @@ function projectObservation(
         append({ kind: 'control.progress', progress: consequence.progress, fact: null })
         break
       case 'ended':
-        out.push(...endedEntries(draft, observation, consequence, origin))
+        out.push(...endedEntries(draft, observation, consequence, origin, checked))
         break
       default: {
         const exhaustive: never = consequence
@@ -308,7 +309,12 @@ function endedEntries(
   observation: SessionLogObservation,
   consequence: Extract<SessionLogConsequence, { kind: 'ended' }>,
   origin: HistoryEntry['origin'],
+  checked: ReturnType<typeof validateObservation>,
 ): EncodedEntry[] {
+  // The end is the last event: no stop of a call of this Run can be recorded after it.
+  const released = releasedControls(draft, observation.run, checked.context.index.attempts).map(
+    progress => encodeEntry({ kind: 'control.progress', progress, fact: null }, origin),
+  )
   evidenceFields(consequence.disposition, 'ended.disposition')
   if (consequence.cause !== null) evidenceFields(consequence.cause, 'ended.cause')
   const terminal: RunTerminal = {
@@ -319,11 +325,15 @@ function endedEntries(
   if (draft.run.kind !== 'active' || draft.run.run !== observation.run) {
     const standing = consequence.end?.standing
     const annotation = { kind: 'history.annotated', run: observation.run, terminal } as const
-    return [encodeEntry(standing === undefined ? annotation : { ...annotation, standing }, origin)]
+    const noted = encodeEntry(
+      standing === undefined ? annotation : { ...annotation, standing },
+      origin,
+    )
+    return [noted, ...released]
   }
   const sequence = observation.sequence
   const entries = terminalEntries(draft, terminal, observation.source, { ...consequence, sequence })
-  return entries.map(entry => ({ ...entry, origin }))
+  return [...entries.map(entry => ({ ...entry, origin })), ...released]
 }
 
 function deferredConsequences(

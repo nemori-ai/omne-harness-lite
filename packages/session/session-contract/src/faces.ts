@@ -370,6 +370,12 @@ export type ProducerFact =
       dispositions: readonly ScopeReleaseDisposition[]
       source: DurableEvidence
     }>
+  | Readonly<{
+      kind: 'control-refused'
+      control: SessionOperationId
+      execution: string
+      source: DurableEvidence
+    }>
 
 export type PendingReason =
   | 'initialization'
