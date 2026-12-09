@@ -18,6 +18,8 @@ export type IntakeHost = Readonly<{
   tenant: TenantId
   session: SessionId
   member: string
+  /** The member who pressed call, acting for the tenant: what the source does, it does in their name. */
+  principal: unknown
   emit(entry: IntakeEntry): void
   /** The source cannot go on in this call: the host stops it and writes why in the session. */
   fail(reason: string): void
@@ -79,7 +81,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
 
-/** Why a value is no item of the point; null when it is one. */
 export function intakeSourceProblem(item: unknown): string | null {
   if (!isRecord(item)) return 'not an input source: no object'
   if (typeof item['name'] !== 'string' || !isIntakeSourceName(item['name']))

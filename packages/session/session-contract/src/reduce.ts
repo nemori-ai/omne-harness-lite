@@ -148,6 +148,18 @@ function trackDeliveredTail(draft: Draft, entry: SessionEntry): void {
   }
 }
 
+type RoutedInput = Exclude<Extract<SessionEntry, { kind: 'intake.routed' }>, { task: unknown }>
+
+// Beside the pending inputs: one that does not count toward capacity, one held for after a run, a frame of a live call.
+function noteInput(draft: Draft, entry: RoutedInput): void {
+  if (!entry.source.countsTowardCapacity)
+    draft.uncountedInputs = [...(draft.uncountedInputs ?? []), entry.input]
+  if (entry.after === true && entry.run !== null)
+    draft.deferredInputs = [...(draft.deferredInputs ?? []), { input: entry.input, run: entry.run }]
+  if (entry.frame !== undefined && foldsInto(entry.frame))
+    draft.liveFrames = [...(draft.liveFrames ?? []), { input: entry.input, frame: entry.frame }]
+}
+
 function applyIntakeRouted(
   draft: Draft,
   entry: Extract<SessionEntry, { kind: 'intake.routed' }>,
@@ -158,12 +170,7 @@ function applyIntakeRouted(
   }
   if (draft.pending.includes(entry.input)) return `input ${entry.input} accepted twice`
   draft.pending = [...draft.pending, entry.input]
-  if (!entry.source.countsTowardCapacity)
-    draft.uncountedInputs = [...(draft.uncountedInputs ?? []), entry.input]
-  if (entry.after === true && entry.run !== null)
-    draft.deferredInputs = [...(draft.deferredInputs ?? []), { input: entry.input, run: entry.run }]
-  if (entry.frame !== undefined && foldsInto(entry.frame))
-    draft.liveFrames = [...(draft.liveFrames ?? []), { input: entry.input, frame: entry.frame }]
+  noteInput(draft, entry)
   if (!entry.source.wakes) {
     draft.quietInputs = [...(draft.quietInputs ?? []), entry.input]
     return null
