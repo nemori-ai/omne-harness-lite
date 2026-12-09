@@ -1,6 +1,6 @@
 # 形式模型与规格、代码的对照
 
-本页对照 `session/verification` 下四个有限模型：Agent 推进协调器的等待与重试（`advance-wait`）、控制传播与会话串行队列（`control-propagation`）、一个会话里受理、承接与推进的安全与活性（`advance-liveness`）、一轮在跑时的重装（`reload-handover`）。条款在包组规格 [`packages/session/SPEC.md`](../../SPEC.md)。模型检查只说明有限范围内的设计性质。`advance-wait` 与 `advance-liveness` 的 `expect.txt` 是配置预期的机器形式。
+本页对照 `session/verification` 下五个有限模型：Agent 推进协调器的等待与重试（`advance-wait`）、控制传播与会话串行队列（`control-propagation`）、一个会话里受理、承接与推进的安全与活性（`advance-liveness`）、一轮在跑时的重装（`reload-handover`）。条款在包组规格 [`packages/session/SPEC.md`](../../SPEC.md)。模型检查只说明有限范围内的设计性质。`advance-wait` 与 `advance-liveness` 的 `expect.txt` 是配置预期的机器形式。
 
 ## advance-wait
 
@@ -138,6 +138,32 @@
 | `Halt` | Agent 提供者里驱动停下的那一处：报告一次并交回执行槽；宿主按执行记同一步停下的次数 |
 | `CloseHalted` | 宿主对外交出的运行时的接续入口先问这个次数；恢复协调器读到接续被拒，走推进协调器的有界收束 |
 | `Scan`、`WakeLost` | 周期扫描；推进协调器的有界重试用完 |
+
+## control-after-end
+
+[ControlAfterEnd.tla](control-after-end/ControlAfterEnd.tla) 是一次执行、它名下的一个前台调用与至多两条等着这个调用的控制。它只管一件事：执行结束之后，控制不为一条再也不会来的证据永远等下去，也不在证据还可能来的时候被放掉。传播任务的并发、串行队列与关闭归 `control-propagation`；这里的传播任务只有「还在送」与「停手」两态。执行终会结束是前提，由 [open-facts](../../../../docs/architecture/verification/open-facts/formal-mapping.md) 的 `EventuallySettled` 守。转了后台的调用、未关联的等待与多个调用没有建模，由 `control-release.spec.ts` 逐类守。
+
+| 模型 | 实现 |
+| --- | --- |
+| `exec`、`End` | Agent 的执行记录；`End` 含引擎收尾与放弃 |
+| `stopped`、`Deliver` | Agent 受理控制并在事件里记下停止（`control` 事件，延后由会话决定） |
+| `read`、`ReadStop`、`ReadEnd` | 会话解释事件的进度：`session-contract/src/projection.ts`；`ReadEnd` 里放掉控制是 `releasedControls` |
+| `Refused` | `session/src/control.ts` 的 `handedToSession`：Agent 确定拒绝后把事实 `control-refused` 交给会话，随后停手；会话的判断在 `session-contract/src/decide-receive.ts` 的 `releaseEnded`，凭 `executionStanding` |
+| `ReadOut` | `session-contract/src/control-release.ts` 的 `executionStanding` 答 `read-out` |
+
+| 性质 | 说什么 | 规格 |
+| --- | --- | --- |
+| `EveryControlSettles` | 提出的每条控制终会对账完成 | SE-10 |
+| `ReconciledOnWhatWasRead` | 对账完成只凭会话读到的：停止本身，或者结束 | SE-10、SW-I12 |
+
+| 配置 | 角色 | 预期 |
+| --- | --- | --- |
+| `ought.cfg` | 正控 | 完整通过 |
+| `bad-no-edge.cfg` | 负控：读到结束的那次提交不放控制 | `EveryControlSettles`（结束之前提出、拒绝早于读到结束的那条控制永远停着） |
+| `bad-refusal-only-stops.cfg` | 负控：Agent 确定拒绝后只停手（改之前的做法） | `EveryControlSettles`（读完之后才提出的控制永远停着） |
+| `bad-trust-refusal.cfg` | 负控：把 Agent 的拒绝当依据，不核事件读没读完 | `ReconciledOnWhatWasRead` |
+
+运行：`TLA2TOOLS_JAR=<钉住的 jar> ./run-tlc.sh [日志目录]`，逐份对照 `expect.txt`。
 
 ## reload-handover
 

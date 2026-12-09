@@ -1263,6 +1263,19 @@ export type SessionControlDecisionInput = Readonly<{
 export declare function decideControlConsequences(input: SessionControlDecisionInput): Outcome<readonly SessionLogConsequence[], SessionFailure>;
 ```
 
+## 声明文件 `control-release.d.ts`
+
+```ts
+import type { SessionCallRegistration } from './call-values.ts';
+import type { SessionAttemptRecord, SessionHistoryIndex } from './history-values.ts';
+import type { AttemptId, RunId } from './identity.ts';
+import type { ControlProgress, WorkSnapshot } from './values.ts';
+export type ExecutionStanding = 'read-out' | 'open' | 'unknown';
+export declare function executionStanding(index: SessionHistoryIndex | undefined, execution: string): ExecutionStanding;
+export declare const attemptOf: (registration: SessionCallRegistration) => AttemptId | null;
+export declare function releasedControls(snapshot: WorkSnapshot, run: RunId, attempts: readonly SessionAttemptRecord[]): readonly ControlProgress[];
+```
+
 ## 声明文件 `control-state.d.ts`
 
 ```ts
@@ -2416,6 +2429,11 @@ export type ProducerFact = Readonly<{
     archive: SessionOperationId;
     scope: string;
     dispositions: readonly ScopeReleaseDisposition[];
+    source: DurableEvidence;
+}> | Readonly<{
+    kind: 'control-refused';
+    control: SessionOperationId;
+    execution: string;
     source: DurableEvidence;
 }>;
 export type PendingReason = 'initialization' | 'unresolved' | 'controls' | 'tasks' | 'inputs' | 'run' | 'execution' | 'idle-armed' | 'release';
@@ -4635,8 +4653,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:17057527434978be1004e833cd8b31d2808a2ca0ba36d206244a9fdbf1e44b04";
-export declare const SESSION_RELEASE_DIGEST = "sha256:17057527434978be1004e833cd8b31d2808a2ca0ba36d206244a9fdbf1e44b04";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:315a82c76d8cc90e8ebb1b0c50eac875f9d3cca8475c4341fba7a3f7ee45e2f4";
+export declare const SESSION_RELEASE_DIGEST = "sha256:315a82c76d8cc90e8ebb1b0c50eac875f9d3cca8475c4341fba7a3f7ee45e2f4";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

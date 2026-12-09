@@ -2,13 +2,14 @@ import type { SessionCommand } from './ports.ts'
 import type { WorkSnapshot } from './values.ts'
 import type { AdvanceRef } from './identity.ts'
 import type { Decision } from './judgments.ts'
-import type { HistoryEntry } from './faces.ts'
+import type { HistoryEntry, ProducerFact } from './faces.ts'
 import { encodeEntry } from './entries.ts'
 import { completeEvidence, entries, invalid, originOf, rejected } from './decision-support.ts'
 import { digestOf } from './operations.ts'
 import { NOT_INTERPRETED, resultRefusal, uninterpretedBinding } from './decide-results.ts'
 import type { SessionHistoryReads } from './history-values.ts'
 import { equalValue } from './session-validation.ts'
+import { executionStanding, releasedControls } from './control-release.ts'
 
 export function decideProducerFact(
   snapshot: WorkSnapshot,
@@ -97,6 +98,8 @@ export function decideProducerFact(
       )
         return invalid('fact.originalOperation', 'no matching routed input')
       break
+    case 'control-refused':
+      return releaseEnded(snapshot, fact, origin)
     case 'scope-release':
       if (
         !snapshot.tasks.some(
@@ -110,6 +113,35 @@ export function decideProducerFact(
       break
   }
   return entries([encodeEntry({ kind: 'control.progress', progress: null, fact }, origin)])
+}
+
+/** The controls of an execution that is read out are released; one whose events may still come is left as it is. */
+function releaseEnded(
+  snapshot: WorkSnapshot,
+  fact: Extract<ProducerFact, { kind: 'control-refused' }>,
+  origin: HistoryEntry['origin'],
+): Decision {
+  if (!snapshot.controls.some(item => item.operation === fact.control))
+    return invalid('fact.control', 'no such control')
+  const held = snapshot.executions?.find(item => item.execution.execution === fact.execution)
+  if (held === undefined || held.terminal === null)
+    return invalid('fact.execution', 'no Run of this execution has a terminal')
+  if (!equalValue(held.terminal.evidence, fact.source))
+    return invalid('fact.source', 'not the terminal of its Run')
+  const standing = executionStanding(snapshot.historyIndex, fact.execution)
+  if (standing === 'unknown')
+    return rejected({
+      kind: 'unavailable',
+      owner: 'session-history',
+      diagnostic: 'the history index does not cover this execution',
+    })
+  if (standing === 'open') return invalid('fact.execution', 'its events are not all read')
+  const attempts = snapshot.historyIndex?.attempts ?? []
+  return entries(
+    releasedControls(snapshot, held.run, attempts).map(progress =>
+      encodeEntry({ kind: 'control.progress', progress, fact: null }, origin),
+    ),
+  )
 }
 
 function startedAttempt(
