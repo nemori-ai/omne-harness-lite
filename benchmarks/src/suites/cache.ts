@@ -589,8 +589,9 @@ const defined = (mark: string, tools: readonly string[], makes: Event | null): [
     makes,
   },
 ]
-// The sessions one step dispatches together, by the word each is told to say. The first is answered four seconds
+// The sessions one step dispatches together, by the word each is told to say. The first is answered twelve seconds
 // after it came and the others two seconds apart: all came by then, and each report wakes the dispatching session alone.
+// Their first requests come one after another: 0.5 to 4.2 seconds from the first to the last on a loaded machine.
 const TOGETHER = ['alpha', 'bravo', 'delta'] as const
 const wordOf = (word: string): string => `the single word ${word}`
 const delegateOf = (word: string): Call => ({
@@ -610,7 +611,7 @@ const togetherOf = (word: string, at: number): Child => ({
   chain: word,
   event: 'first',
   marker: wordOf(word),
-  delayMs: 4000 + 2000 * at,
+  delayMs: 12_000 + 2000 * at,
 })
 
 /** A command extension that marks the first reply of the history in every request it passes. */

@@ -1162,7 +1162,7 @@ describe('the cache suite', () => {
               chain: word,
               event: 'first',
               marker: `the single word ${word}`,
-              delayMs: 4000 + 2000 * at,
+              delayMs: 12_000 + 2000 * at,
             })),
           },
         ],
