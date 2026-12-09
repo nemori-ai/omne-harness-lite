@@ -77,6 +77,15 @@ export function sentBy(
   return held === undefined ? undefined : { from, tenant, held, session }
 }
 
+function askedOf<Op extends string>(
+  asking: unknown,
+  local: Readonly<Record<Op, Local>>,
+): Readonly<{ run: Local; input: Fields }> | undefined {
+  const { op, input } = isRecord(asking) ? asking : {}
+  const run = typeof op === 'string' && Object.hasOwn(local, op) ? local[op as Op] : undefined
+  return run === undefined || !isRecord(input) ? undefined : { run, input }
+}
+
 /** In the process of the slot: does what the work of a session asks, once it knows the one that asks holds that session. */
 export function answerCalls<Op extends string>(
   port: CrossedPort<Op>,
@@ -85,16 +94,15 @@ export function answerCalls<Op extends string>(
 ): (asking: unknown) => Promise<CallReply> {
   return async asking => {
     const sent = sentBy(asking, ports.tenantOf)
-    const { op, input } = isRecord(asking) ? asking : {}
-    const run = typeof op === 'string' && Object.hasOwn(local, op) ? local[op as Op] : undefined
-    if (sent === undefined || run === undefined || !isRecord(input))
-      throw new TypeError(port.malformed)
+    const asked = askedOf(asking, local)
+    if (sent === undefined || asked === undefined) throw new TypeError(port.malformed)
     const holder = await ports.holderOf(sent.tenant, sent.session)
     if (holder === undefined) return cannotTell('who holds the session cannot be told')
     if (holder?.owner !== sent.from || !holder.live) return { kind: 'refused', why: 'not-holder' }
     const principal = await ports.principalFor(sent.held, sent.session)
     if (principal === undefined) return cannotTell('this process has no principal for the session')
-    return { kind: 'done', answer: await run({ ...input, principal, tenant: sent.held } as never) }
+    const given = { ...asked.input, principal, tenant: sent.held }
+    return { kind: 'done', answer: await asked.run(given as never) }
   }
 }
 
