@@ -194,11 +194,13 @@ export class SqlOperationCoordinator {
       return unavailable()
     return { kind: 'not-committed' as const, operation: ref, sealRef: 'sql-proof/' + digest(proof) }
   }
-  async contribution(contribution: GovernanceContributionRef, principalRef: string) {
-    const input = contributionReadSchema.parse({ contribution, principalRef })
+  /** The current state of each of these leases, in their order; `denied` when one is not the registrar's. */
+  async contributions(contributions: readonly GovernanceContributionRef[], principalRef: string) {
+    const input = contributionReadSchema.parse({ contributions, principalRef })
+    const { scope } = this.domain
     if (
-      this.domain.scope.kind !== 'tenant' ||
-      input.contribution.scope.tenantRef !== this.domain.scope.tenant
+      scope.kind !== 'tenant' ||
+      input.contributions.some(ref => ref.scope.tenantRef !== scope.tenant)
     )
       return unavailable()
     try {
@@ -213,7 +215,13 @@ export class SqlOperationCoordinator {
       if (!equal(reading, result.output)) return unavailable()
       if (
         reading.kind === 'found' &&
-        !equal({ contribution: reading.contribution, principalRef: reading.principalRef }, input)
+        !equal(
+          {
+            contributions: reading.contributions.map(each => each.contribution),
+            principalRef: reading.principalRef,
+          },
+          input,
+        )
       )
         return unavailable()
       return reading

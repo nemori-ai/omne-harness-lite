@@ -12,21 +12,31 @@ import type {
   GovernanceWithdrawalCommand,
 } from './schema.ts'
 
+/** `member`: the place, in the command, of the one declaration the failure is about; absent when
+ * it is about none in particular. */
 export type GovernanceFailure =
-  | Readonly<{ kind: 'invalid-input'; field: string; reason: string }>
-  | Readonly<{ kind: 'limited'; resource: string }>
+  | Readonly<{ kind: 'invalid-input'; field: string; reason: string; member?: number }>
+  | Readonly<{ kind: 'limited'; resource: string; member?: number }>
   | Readonly<{ kind: 'denied' }>
-  | Readonly<{ kind: 'unavailable'; owner: string }>
-  | Readonly<{ kind: 'conflict'; reason: 'operation' | 'definition' | 'basis' | 'selection' }>
+  | Readonly<{ kind: 'unavailable'; owner: string; member?: number }>
+  | Readonly<{
+      kind: 'conflict'
+      reason: 'operation' | 'definition' | 'basis' | 'selection'
+      member?: number
+    }>
 export type GovernanceUnknown = Readonly<{
   kind: 'unknown'
   operation: GovernanceOperationRef
 }>
+export type GovernanceContributionState = Readonly<{
+  contribution: GovernanceContributionRef
+  state: 'active' | 'closing' | 'released'
+}>
+/** `contributions` follows the declarations of the command, one lease each. */
 export type GovernanceRegistration = Readonly<{
   kind: 'registered'
-  contribution: GovernanceContributionRef
   declarationRevision: number
-  state: 'active' | 'closing' | 'released'
+  contributions: readonly GovernanceContributionState[]
 }>
 export type GovernanceRelease = Readonly<{
   kind: 'released' | 'already-released'
@@ -52,10 +62,7 @@ export type GovernanceOperationOutcome =
   | GovernanceFailure
 export type GovernanceCatalogItem = Readonly<{
   declaration: GovernanceDefinitionBundle
-  contributions: readonly Readonly<{
-    contribution: GovernanceContributionRef
-    state: 'active' | 'closing' | 'released'
-  }>[]
+  contributions: readonly GovernanceContributionState[]
   selectedTargets: readonly SettingsTarget[]
   availability: 'available' | 'unavailable'
 }>

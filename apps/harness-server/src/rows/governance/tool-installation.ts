@@ -214,18 +214,18 @@ async function installEntry(
     scope: input.scope,
     contributorId: TOOL_GOVERNANCE_OWNER,
     generation: input.epoch,
-    declaration,
+    declarations: [declaration],
   }
   const result = await input.service.contribute(access(input.principal, input.principal.tenant), {
     ...command,
     operationId: canonicalDigest(command),
   })
-  if (result.kind !== 'registered' || result.state !== 'active')
-    return { kind: 'unavailable', phase: 'contribute' }
+  const [lease] = result.kind === 'registered' ? result.contributions : []
+  if (lease?.state !== 'active') return { kind: 'unavailable', phase: 'contribute' }
   return {
     kind: 'member',
     member: {
-      contribution: result.contribution,
+      contribution: lease.contribution,
       definition: declaration.reference,
       selectedTargets: asset.kind === 'ready' && sourceReady ? [asset.target] : [],
     },

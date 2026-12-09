@@ -6,6 +6,7 @@ import type { SqlStorage } from '@omne-harness/sql-contract'
 import { createGovernanceLocalPlugin } from '@omne-harness/governance-local/cordis'
 import type { GovernanceProviderClose } from '../src/provider-lifetime.ts'
 import { openProviderWorld } from './provider-world.ts'
+import { leaseOf } from './lease.ts'
 
 const cleanups: (() => Promise<unknown>)[] = []
 afterEach(async () => {
@@ -66,11 +67,11 @@ it('binds contributions to actual caller fibers and preserves sibling and borrow
   if (a.kind !== 'registered' || b.kind !== 'registered') throw new Error('Expected registrations')
   await first.fiber.dispose()
   expect(
-    await world.w.services().sql.contribution(a.contribution, world.w.principalRef),
-  ).toMatchObject({ state: 'released' })
+    await world.w.services().sql.contributions([leaseOf(a)], world.w.principalRef),
+  ).toMatchObject({ contributions: [{ state: 'released' }] })
   expect(
-    await world.w.services().sql.contribution(b.contribution, world.w.principalRef),
-  ).toMatchObject({ state: 'active' })
+    await world.w.services().sql.contributions([leaseOf(b)], world.w.principalRef),
+  ).toMatchObject({ contributions: [{ state: 'active' }] })
   expect(world.ctx.get(governanceContributionsKey)).toBeDefined()
   await second.fiber.dispose()
   await provider.dispose()
@@ -109,7 +110,10 @@ it('stops old service references after a required dependency disappears and reas
   })
   const next = await world.ctx.plugin(createGovernanceLocalPlugin(), world.config)
   const current = await caller(world.ctx, world, 'new')
-  expect(await current.result).toMatchObject({ kind: 'registered', state: 'active' })
+  expect(await current.result).toMatchObject({
+    kind: 'registered',
+    contributions: [{ state: 'active' }],
+  })
   await next.dispose()
   await replacement.dispose()
 })
@@ -175,7 +179,7 @@ it('retains provider shutdown after dependency loss and retries without another 
   offline = false
   await vi.waitFor(() => expect(world.observed).toContainEqual({ kind: 'closed' }))
   expect(
-    await world.w.services().sql.contribution(registered.contribution, world.w.principalRef),
+    await world.w.services().sql.contributions([leaseOf(registered)], world.w.principalRef),
   ).toEqual({ kind: 'denied' })
 })
 

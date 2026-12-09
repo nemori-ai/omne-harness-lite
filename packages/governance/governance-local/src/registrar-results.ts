@@ -8,6 +8,7 @@ import {
   type GovernanceContributionOutcome,
   type GovernanceWithdrawalOutcome,
   type GovernanceFailure,
+  type GovernanceRegistration,
 } from '@omne-harness/governance-contract'
 import type {
   PublicOperationBinding as OperationBinding,
@@ -15,23 +16,50 @@ import type {
 } from './operation-schema.ts'
 import type { SqlOperationCoordinator } from './sql-coordinator.ts'
 import { digest, equal } from './encoding.ts'
+import { leasesOf } from './leases.ts'
 
+const member = z.number().int().nonnegative().exactOptional()
 export const governanceFailureSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('invalid-input'), field: z.string(), reason: z.string() }),
-  z.strictObject({ kind: z.literal('limited'), resource: z.string() }),
+  z.strictObject({
+    kind: z.literal('invalid-input'),
+    field: z.string(),
+    reason: z.string(),
+    member,
+  }),
+  z.strictObject({ kind: z.literal('limited'), resource: z.string(), member }),
   z.strictObject({ kind: z.literal('denied') }),
-  z.strictObject({ kind: z.literal('unavailable'), owner: z.string() }),
+  z.strictObject({ kind: z.literal('unavailable'), owner: z.string(), member }),
   z.strictObject({
     kind: z.literal('conflict'),
     reason: z.enum(['operation', 'definition', 'basis', 'selection']),
+    member,
   }),
 ])
+const leaseState = z.enum(['active', 'closing', 'released'])
 const registrationSchema = z.strictObject({
+  kind: z.literal('registered'),
+  declarationRevision: GovernanceRevisionSchema,
+  contributions: z
+    .array(z.strictObject({ contribution: GovernanceContributionRefSchema, state: leaseState }))
+    .min(1)
+    .max(128),
+})
+/** The result builds before `governance-relations-2` kept: its one lease at the top. Read, never written. */
+const singleRegistrationSchema = z.strictObject({
   kind: z.literal('registered'),
   contribution: GovernanceContributionRefSchema,
   declarationRevision: GovernanceRevisionSchema,
-  state: z.enum(['active', 'closing', 'released']),
+  state: leaseState,
 })
+/** The registration a record kept, in the shape answered today, whichever build kept it. */
+function keptRegistration(result: unknown): GovernanceRegistration | undefined {
+  const current = registrationSchema.safeParse(result)
+  if (current.success && equal(current.data, result)) return current.data
+  const single = singleRegistrationSchema.safeParse(result)
+  if (!single.success || !equal(single.data, result)) return undefined
+  const { contribution, state, declarationRevision } = single.data
+  return { kind: 'registered', declarationRevision, contributions: [{ contribution, state }] }
+}
 const releaseSchema = z.strictObject({
   kind: z.enum(['released', 'already-released']),
   contribution: GovernanceContributionRefSchema,
@@ -59,16 +87,11 @@ function originalRegistration(
   if (record.state === 'aborted') return aborted(binding, record)
   if (record.state !== 'committed' || record.request.owner !== 'contribute')
     return unknownOperation(binding)
-  const parsed = registrationSchema.safeParse(record.result)
-  if (!parsed.success || !equal(parsed.data, record.result)) return unknownOperation(binding)
-  const command = record.request.command
-  const expected = {
-    scope: command.scope,
-    contributorId: command.contributorId,
-    generation: command.generation,
-    registrationId: 'lease/' + digest(binding.ref),
-  }
-  return equal(parsed.data.contribution, expected) ? parsed.data : unknownOperation(binding)
+  const kept = keptRegistration(record.result)
+  if (kept === undefined) return unknownOperation(binding)
+  const registered = kept.contributions.map(each => each.contribution)
+  const expected = leasesOf(binding.ref, record.request.command).map(lease => lease.contribution)
+  return equal(registered, expected) ? kept : unknownOperation(binding)
 }
 export async function registrationResult(
   sql: SqlOperationCoordinator,
@@ -77,9 +100,10 @@ export async function registrationResult(
 ): Promise<GovernanceContributionOutcome> {
   const original = originalRegistration(binding, record)
   if (original.kind !== 'registered') return original
-  const current = await sql.contribution(original.contribution, binding.ref.principalRef)
+  const leases = original.contributions.map(each => each.contribution)
+  const current = await sql.contributions(leases, binding.ref.principalRef)
   return current.kind === 'found'
-    ? { ...original, state: current.state }
+    ? { ...original, contributions: current.contributions }
     : unknownOperation(binding)
 }
 export function releaseResult(

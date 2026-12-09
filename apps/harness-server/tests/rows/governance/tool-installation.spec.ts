@@ -7,7 +7,7 @@ import { installToolGovernance } from '../../../src/rows/governance/tool-install
 import { fixtureTenant } from '../../entry/support.ts'
 
 type Input = Parameters<typeof installToolGovernance>[0]
-type Command = { declaration: { reference: { definitionId: string } } }
+type Command = { declarations: [{ reference: { definitionId: string } }] }
 
 const tenant = fixtureTenant('a')
 const encoded = tenantCodec.encode(tenant)
@@ -88,15 +88,12 @@ function service(contribute: (command: Command) => Promise<unknown>) {
   return {
     contribute: vi.fn(async (_access: unknown, command: Command) => {
       const result = await contribute(command)
-      if (
-        typeof result === 'object' &&
-        result !== null &&
-        'contribution' in result &&
-        'state' in result
-      )
+      const [lease] =
+        (result as { contributions?: { contribution: unknown }[] }).contributions ?? []
+      if (lease !== undefined)
         members.push({
-          contribution: result.contribution,
-          definition: command.declaration.reference,
+          contribution: lease.contribution,
+          definition: command.declarations[0].reference,
         })
       return result
     }),
@@ -144,8 +141,12 @@ function input(
 
 const registered = (command: Command) => ({
   kind: 'registered',
-  state: 'active',
-  contribution: { registrationId: command.declaration.reference.definitionId },
+  contributions: [
+    {
+      state: 'active',
+      contribution: { registrationId: command.declarations[0].reference.definitionId },
+    },
+  ],
 })
 const turn = () => new Promise(resolve => setImmediate(resolve))
 
@@ -156,7 +157,7 @@ it.each([3, 8])(
     let peak = 0
     const events: string[] = []
     const contributions = service(async command => {
-      events.push(`contribute:${command.declaration.reference.definitionId}`)
+      events.push(`contribute:${command.declarations[0].reference.definitionId}`)
       inFlight += 1
       peak = Math.max(peak, inFlight)
       await turn()
@@ -184,7 +185,7 @@ it('answers a failed registration only after every other tool has finished', asy
   const failing = entries[0]!.governance.declaration.reference.definitionId
   const finished = new Set<string>()
   const contributions = service(async command => {
-    const id = command.declaration.reference.definitionId
+    const id = command.declarations[0].reference.definitionId
     if (id === failing) return { kind: 'unavailable', owner: 'test' }
     await turn()
     await turn()
@@ -216,7 +217,7 @@ it('takes up no other tool once it is told to stop, and answers stopped after th
   const contributions = service(async command => {
     halted = true
     await turn()
-    finished.add(command.declaration.reference.definitionId)
+    finished.add(command.declarations[0].reference.definitionId)
     return registered(command)
   })
   const limit = 3

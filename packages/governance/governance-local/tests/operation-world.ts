@@ -47,7 +47,7 @@ export function command(operationId = 'one'): AcceptOperation {
         contributorId: 'example',
         generation: 'generation-1',
         operationId,
-        declaration: structuredClone(bundle),
+        declarations: [structuredClone(bundle)],
       },
     },
   }

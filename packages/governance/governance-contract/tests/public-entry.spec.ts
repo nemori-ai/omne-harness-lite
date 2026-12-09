@@ -67,25 +67,27 @@ it('requires complete collection and both revisions for adoption', () => {
   ).toBe(false)
 })
 
+const declarationOf = (definitionId: string, version = '1') => ({
+  reference: { ownerId: 'calendar', definitionId, version, digest: 'a'.repeat(64) },
+  origin: {
+    kind: 'independent',
+    providerId: 'calendar',
+    definitionRef: `${definitionId}/${version}`,
+  },
+  settings: [],
+  permissions: [],
+  enforcementBindings: [],
+})
+const contribution = (declarations: readonly unknown[]) => ({
+  scope,
+  contributorId: 'calendar',
+  generation: 'generation-1',
+  operationId: 'register-1',
+  declarations,
+})
+
 it('rejects runtime material in serializable declarations', () => {
-  const command = {
-    scope,
-    contributorId: 'calendar',
-    generation: 'generation-1',
-    operationId: 'register-1',
-    declaration: {
-      reference: {
-        ownerId: 'calendar',
-        definitionId: 'calendar',
-        version: '1',
-        digest: 'a'.repeat(64),
-      },
-      origin: { kind: 'independent', providerId: 'calendar', definitionRef: 'calendar/1' },
-      settings: [],
-      permissions: [],
-      enforcementBindings: [],
-    },
-  }
+  const command = contribution([declarationOf('calendar')])
   expect(GovernanceContributionCommandSchema.safeParse(command).success).toBe(true)
   expect(
     GovernanceContributionCommandSchema.safeParse({ ...command, participant: () => true }).success,
@@ -93,6 +95,52 @@ it('rejects runtime material in serializable declarations', () => {
   expect(
     GovernanceContributionCommandSchema.safeParse({ ...command, generation: '' }).success,
   ).toBe(false)
+})
+
+it('takes one to 128 declarations in one contribution, and no single declaration beside them', () => {
+  const many = (count: number) =>
+    contribution(
+      Array.from({ length: count }, (_, at) => declarationOf(`definition-${String(at)}`)),
+    )
+  expect(GovernanceContributionCommandSchema.safeParse(many(1)).success).toBe(true)
+  expect(GovernanceContributionCommandSchema.safeParse(many(128)).success).toBe(true)
+  expect(GovernanceContributionCommandSchema.safeParse(many(0)).success).toBe(false)
+  expect(GovernanceContributionCommandSchema.safeParse(many(129)).success).toBe(false)
+  const { declarations, ...rest } = many(1)
+  expect(
+    GovernanceContributionCommandSchema.safeParse({ ...rest, declaration: declarations[0] })
+      .success,
+  ).toBe(false)
+})
+
+it('refuses two declarations of one complete identity in one contribution, whatever their digests', () => {
+  const twice = contribution([
+    declarationOf('calendar'),
+    {
+      ...declarationOf('calendar'),
+      reference: { ...declarationOf('calendar').reference, digest: 'b'.repeat(64) },
+    },
+  ])
+  const refused = GovernanceContributionCommandSchema.safeParse(twice)
+  expect(refused.success).toBe(false)
+  expect(refused.error?.issues.map(issue => issue.path)).toEqual([['declarations']])
+  for (const other of [declarationOf('calendar', '2'), declarationOf('tasks')])
+    expect(
+      GovernanceContributionCommandSchema.safeParse(
+        contribution([declarationOf('calendar'), other]),
+      ).success,
+    ).toBe(true)
+  expect(
+    GovernanceContributionCommandSchema.safeParse(
+      contribution([
+        declarationOf('calendar'),
+        {
+          ...declarationOf('calendar'),
+          reference: { ...declarationOf('calendar').reference, ownerId: 'tasks' },
+        },
+      ]),
+    ).success,
+  ).toBe(true)
 })
 
 it('exports only the declared service key from the Cordis contract', () => {

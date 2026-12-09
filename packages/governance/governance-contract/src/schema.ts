@@ -57,12 +57,22 @@ export const GovernanceContributionRefSchema = z.strictObject({
   generation: GovernanceIdSchema,
   registrationId: GovernanceIdSchema,
 })
+const completeIdentity = ({ reference }: z.infer<typeof GovernanceDefinitionBundleSchema>) =>
+  JSON.stringify([reference.ownerId, reference.definitionId, reference.version])
+/** One original operation registers every declaration or none; each registered one has its own lease. */
 export const GovernanceContributionCommandSchema = z.strictObject({
   scope: GovernanceScopeSchema,
   contributorId: GovernanceIdSchema,
   generation: GovernanceIdSchema,
   operationId: GovernanceIdSchema,
-  declaration: GovernanceDefinitionBundleSchema,
+  declarations: z
+    .array(GovernanceDefinitionBundleSchema)
+    .min(1)
+    .max(128)
+    .refine(
+      declarations => new Set(declarations.map(completeIdentity)).size === declarations.length,
+      'one complete identity appears twice',
+    ),
 })
 export const GovernanceWithdrawalCommandSchema = z.strictObject({
   operationId: GovernanceIdSchema,

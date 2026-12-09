@@ -139,15 +139,14 @@ async function registered(
     scope: options.scope,
     contributorId: capability.template.ownerId,
     generation: epoch,
-    declaration: capability.declaration,
+    declarations: [capability.declaration],
   }
   const result = await service.contribute(whoOf(options), {
     ...command,
     operationId: canonicalDigest({ command, after }),
   })
-  return result.kind === 'registered' && result.state === 'active'
-    ? { capability, contribution: result.contribution }
-    : undefined
+  const [lease] = result.kind === 'registered' ? result.contributions : []
+  return lease?.state === 'active' ? { capability, contribution: lease.contribution } : undefined
 }
 
 const refusal = (

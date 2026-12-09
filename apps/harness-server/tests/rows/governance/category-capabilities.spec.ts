@@ -111,7 +111,7 @@ function world(tools: readonly GovernanceCollectionMember[] = []) {
   const service = {
     async contribute(
       _access: unknown,
-      command: { operationId: string; generation: string; declaration: { reference: unknown } },
+      command: { operationId: string; generation: string; declarations: [{ reference: unknown }] },
     ) {
       calls.push(`contribute:${command.operationId}`)
       const forced = answers.contribute.shift()
@@ -123,7 +123,7 @@ function world(tools: readonly GovernanceCollectionMember[] = []) {
           generation: command.generation,
           registrationId: `registration-${String(operations.size + 1)}`,
         },
-        reference: command.declaration.reference,
+        reference: command.declarations[0].reference,
         state: 'active',
       }
       if (known === undefined) {
@@ -131,7 +131,10 @@ function world(tools: readonly GovernanceCollectionMember[] = []) {
         leases.push(lease)
       }
       if (forced !== undefined) return { kind: forced }
-      return { kind: 'registered', state: lease.state, contribution: lease.contribution }
+      return {
+        kind: 'registered',
+        contributions: [{ state: lease.state, contribution: lease.contribution }],
+      }
     },
     async withdraw(_access: unknown, command: { operationId: string; contribution: Contribution }) {
       calls.push(`withdraw:${command.contribution.registrationId}`)
