@@ -216,6 +216,30 @@ describe('the text a script generates', () => {
     expect(() => parseModelScript(step({ refuse: 'everything' }))).toThrow(/model script/u)
   })
 
+  it('says how long the upstream takes to answer a step that names it, and tells the simulation before it answers', () => {
+    const slow = parseModelScript(
+      JSON.stringify({
+        steps: [
+          { when: { has: ['慢'] }, say: '好', delayMs: 1500 },
+          { when: {}, say: '好' },
+        ],
+        usage: true,
+      }),
+    )
+    const told: number[] = []
+    const tell = (delayMs: number) => {
+      told.push(delayMs)
+      return undefined
+    }
+    expect(answeredBy(slow, asked(chat('慢')), tell).delayMs).toBe(1500)
+    expect(answeredBy(slow, asked(chat('快')), tell).delayMs).toBe(0)
+    expect(told).toEqual([1500, 0])
+    const step = (given: object) => JSON.stringify({ steps: [{ when: {}, say: 'a', ...given }] })
+    for (const delayMs of [-1, 1.5, 60_001])
+      expect(() => parseModelScript(step({ delayMs }))).toThrow(/model script/u)
+    expect(parseModelScript(step({ delayMs: 60_000 })).steps).toHaveLength(1)
+  })
+
   it('refuses a step that both says and generates, that only reasons, or names text of no size', () => {
     const step = (given: object) => JSON.stringify({ steps: [{ when: {}, ...given }] })
     expect(() => parseModelScript(step({ say: 'a', text: { seed: 1, bytes: 10 } }))).toThrow(

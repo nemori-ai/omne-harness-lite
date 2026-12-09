@@ -19,11 +19,15 @@ const read = (id: string): number => RECORDING.exchanges.find(each => each.id ==
 describe('the cache simulation of the scripted gateway, on the requests a real upstream answered', () => {
   it('holds a recording of every request of the survey, each answered', () => {
     expect(RECORDING.exchanges.map(each => each.id).toSorted()).toEqual(
-      'a1 a2 a3 b1 b2 b3 c1 c2 c3 d1 d3'.split(' '),
+      'a1 a2 a3 b1 b2 b3 c1 c2 c3 d1 d3 e1 e3 f1'.split(' '),
     )
-    expect(RECORDING.exchanges.map(each => each.status)).toEqual(Array(11).fill(200))
-    // The two semantics the survey is there for showed in this recording.
+    expect(RECORDING.exchanges.map(each => each.status)).toEqual(Array(14).fill(200))
+    // The semantics the survey is there for showed in this recording.
     expect([read('a3') > 0, read('b3'), read('c3') > 0, read('d3')]).toEqual([true, 0, true, 0])
+    // f1 was started while e1 was in flight, and read nothing of the system the two share.
+    const of = (id: string) => RECORDING.exchanges.find(each => each.id === id)
+    expect(Date.parse(of('f1')?.at ?? '')).toBeLessThan(Date.parse(of('e1')?.answered ?? ''))
+    expect([read('f1'), read('e3') > 0]).toEqual([0, true])
   })
 
   it('reads and writes every request as the upstream reported', () => {
@@ -34,6 +38,13 @@ describe('the cache simulation of the scripted gateway, on the requests a real u
     const forgetful = () => createUpstreamCache({ renewOnRead: false })
     expect(reconcileSurvey(RECORDING, forgetful)).toEqual([
       `c3: the upstream read ${String(read('c3'))}, the simulation 0 at block 0`,
+    ])
+  })
+
+  it('differs from the upstream once a request reads at once what another still in flight writes', () => {
+    const eager = () => createUpstreamCache({ readableAtOnce: true })
+    expect(reconcileSurvey(RECORDING, eager)).toEqual([
+      'f1: the upstream read 0, the simulation an entry at block 1',
     ])
   })
 

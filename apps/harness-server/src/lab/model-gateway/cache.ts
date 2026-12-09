@@ -26,7 +26,11 @@ export type Taken = Readonly<{ wire: WireBlocks; reading: SimulatedReading; expl
 /** The same in tokens; an upstream that caches by itself reports a write of nothing, as the recorded ones do. */
 export type CacheUsage = Readonly<{ prompt: number; read: number; written: number }>
 export type GatewayCache = Readonly<{
-  take(request: Readonly<{ path: string; rawBody: string }>, now: number): Taken | null
+  take(
+    request: Readonly<{ path: string; rawBody: string }>,
+    now: number,
+    answeredAt?: number,
+  ): Taken | null
 }>
 
 function modelOf(entries: readonly JsonEntry[]): string {
@@ -38,7 +42,7 @@ function modelOf(entries: readonly JsonEntry[]): string {
 export function createGatewayCache(make: () => UpstreamCache = createUpstreamCache): GatewayCache {
   const upstreams = new Map<string, UpstreamCache>()
   return {
-    take(request, now) {
+    take(request, now, answeredAt = now) {
       const read = readJsonText(request.rawBody, LIMITS)
       if (read.kind !== 'ok' || read.value.kind !== 'object') return null
       const wire = wireBlocks(read.value)
@@ -48,7 +52,9 @@ export function createGatewayCache(make: () => UpstreamCache = createUpstreamCac
       upstreams.set(model, upstream)
       const explicit = wireOf(interfacePath(request.path, request.rawBody)) === 'messages'
       const reading = upstream.send(
-        explicit ? { wire, now } : { wire, now, automatic: AUTOMATIC_LIFETIME },
+        explicit
+          ? { wire, now, answeredAt }
+          : { wire, now, answeredAt, automatic: AUTOMATIC_LIFETIME },
       )
       return { wire, reading, explicit }
     },

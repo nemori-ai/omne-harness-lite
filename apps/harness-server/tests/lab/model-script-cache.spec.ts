@@ -106,6 +106,19 @@ describe('the prefix cache the scripted gateway simulates', () => {
     expect(past === null ? null : usageOf(past).read).toBe(0)
   })
 
+  it('lets a request that came while another was not yet answered read nothing of what that one writes', () => {
+    const cache = createGatewayCache()
+    const cold = messages([LONG])
+    const readAt = (now: number, answeredAt?: number) => {
+      const taken = cache.take({ path: MESSAGES, rawBody: cold }, now, answeredAt)
+      return taken === null ? null : usageOf(taken).read
+    }
+    expect(readAt(0, 2_000)).toBe(0)
+    expect(readAt(500, 2_500)).toBe(0)
+    expect(readAt(1_999)).toBe(0)
+    expect(readAt(2_000)).toBe(tokensAt(cold, 3))
+  })
+
   it('keeps the cache of one model apart from that of another', () => {
     const cache = createGatewayCache()
     cache.take({ path: MESSAGES, rawBody: messages([LONG], 'anthropic/one') }, 0)

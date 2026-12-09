@@ -178,6 +178,8 @@ export async function startLab(
     compactionTrigger?: string
     /** The most bytes a model request may be, in place of the limit of the release. */
     requestBytes?: string
+    /** The model every examination of a goal runs under, in place of the one the tenant set. */
+    examinerModel?: string
     profileTo?: string
   }>,
 ): Promise<Lab> {
@@ -226,6 +228,7 @@ export async function startLab(
         ? []
         : ['--compaction-trigger', input.compactionTrigger]),
       ...(input.requestBytes === undefined ? [] : ['--request-bytes', input.requestBytes]),
+      ...(input.examinerModel === undefined ? [] : ['--examiner-model', input.examinerModel]),
     ],
     { cwd: input.directory, env, stdio: ['pipe', 'pipe', 'pipe'] },
   )

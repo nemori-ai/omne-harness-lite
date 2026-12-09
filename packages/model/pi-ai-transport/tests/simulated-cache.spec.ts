@@ -158,6 +158,62 @@ describe('an upstream that caches by explicit marks, as measured on 2026-12-07',
   })
 })
 
+describe('requests in flight together, as measured on 2026-12-09', () => {
+  it('lets no request read an entry before the request that wrote it is answered: each of them writes it', () => {
+    const upstream = createUpstreamCache()
+    const cold = (now: number) =>
+      upstream.send({ wire: wireOf(8), marks: [mark(8)], now, answeredAt: 2 * SECOND })
+    expect(cold(0)).toEqual({ read: 0, written: [mark(8)], best: 0 })
+    // Begun 150 ms into the flight of the first, and at the last moment before its answer.
+    expect(cold(150)).toEqual({ read: 0, written: [mark(8)], best: 0 })
+    expect(cold(2 * SECOND - 1)).toEqual({ read: 0, written: [mark(8)], best: 0 })
+    const after = upstream.send({ wire: wireOf(9), marks: [mark(9)], now: 2 * SECOND })
+    expect(after).toEqual({ read: 8, written: [mark(9)], best: 8 })
+  })
+
+  it('makes an entry readable from the earliest answer of the requests that wrote it, and counts its lifetime from the start of the latest', () => {
+    const upstream = createUpstreamCache()
+    upstream.send({ wire: wireOf(8), marks: [mark(8)], now: 0, answeredAt: 5 * SECOND })
+    upstream.send({ wire: wireOf(8), marks: [mark(8)], now: SECOND, answeredAt: 3 * SECOND })
+    const read = (now: number) => upstream.send({ wire: wireOf(8), marks: [], now }).best
+    expect([read(3 * SECOND - 1), read(3 * SECOND)]).toEqual([0, 8])
+    expect([read(301 * SECOND - 1), read(301 * SECOND)]).toEqual([8, 0])
+  })
+
+  it('leaves an entry that was readable so, whenever a later request that writes it again is answered', () => {
+    const upstream = createUpstreamCache()
+    upstream.send({ wire: wireOf(8), marks: [mark(8)], now: 0 })
+    upstream.send({ wire: wireOf(8), marks: [mark(8)], now: SECOND, answeredAt: 9 * SECOND })
+    expect(upstream.send({ wire: wireOf(8), marks: [mark(8)], now: 2 * SECOND }).read).toBe(8)
+  })
+
+  it('holds for an upstream that caches by itself as well', () => {
+    const upstream = createUpstreamCache()
+    const sent = (now: number, answeredAt?: number) =>
+      upstream.send({
+        wire: wireOf(8),
+        now,
+        automatic: FIVE_MINUTES,
+        ...(answeredAt === undefined ? {} : { answeredAt }),
+      }).read
+    expect([sent(0, 2 * SECOND), sent(SECOND, 3 * SECOND), sent(2 * SECOND)]).toEqual([0, 0, 8])
+  })
+
+  it('lets a request read what one still in flight writes once it is told that an entry is readable at once', () => {
+    const upstream = createUpstreamCache({ readableAtOnce: true })
+    const cold = (now: number) =>
+      upstream.send({ wire: wireOf(8), marks: [mark(8)], now, answeredAt: now + 2 * SECOND })
+    expect([cold(0).read, cold(150).read]).toEqual([0, 8])
+  })
+
+  it('refuses an answer before the start of its request', () => {
+    const upstream = createUpstreamCache()
+    expect(() =>
+      upstream.send({ wire: wireOf(8), marks: [mark(8)], now: 10, answeredAt: 9 }),
+    ).toThrow('a request is not answered before it starts')
+  })
+})
+
 describe('an upstream that caches every prefix by itself', () => {
   it('reads the longest prefix a live request of the same cache began with, and reports no write', () => {
     const upstream = createUpstreamCache()

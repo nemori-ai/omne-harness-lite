@@ -614,7 +614,7 @@ describe('the script of the cache suite', () => {
       name: 'two',
       acts: [
         { kind: 'wait', duration: '1h', makes: null },
-        { ...plain, child: { chain: 'child', event: 'tools-changed' } },
+        { ...plain, children: [{ chain: 'child', event: 'tools-changed' }] },
       ],
       reaches: [],
       reasons: [],
@@ -651,6 +651,100 @@ describe('the script of the cache suite', () => {
     expect(places).toEqual([null, null, null, { round: 2, step: 'end' }, { round: 1, step: 'end' }])
     // A refused request is one of the session of the scenario; the other two answer for the chain each names.
     expect(chains).toEqual(['main', 'main', 'child'])
+  })
+
+  it('answers each dispatched session that has a word of its own by a step of its own, as slowly as the scenario says, before the steps of the rounds', () => {
+    const delegating: readonly Scenario[] = [
+      {
+        name: 'three',
+        acts: [
+          {
+            kind: 'round',
+            shape: { steps: [[{ tool: 'Agents', arguments: {} }]] },
+            children: [
+              { chain: 'one', event: 'first', marker: 'word alpha', delayMs: 4000 },
+              { chain: 'two', event: 'first', marker: 'word bravo' },
+            ],
+          },
+        ],
+        reaches: [],
+        reasons: [],
+      },
+    ]
+    const { script, chains } = scriptedOf(delegating)
+    // The session that dispatched holds the words too, in the call it made: its round mark tells it apart.
+    expect(script.steps.slice(2, 4)).toEqual([
+      { when: { has: ['word alpha'], lacks: ['mk-round-'] }, say: 'done', delayMs: 4000 },
+      { when: { has: ['word bravo'], lacks: ['mk-round-'] }, say: 'done' },
+    ])
+    expect(chains).toEqual(['main', 'child', 'one', 'two'])
+  })
+
+  it('answers the session that examines for a goal and the one that works on it by steps of their own, and every judging, where a scenario sets a goal', () => {
+    const flipping: readonly Scenario[] = [
+      {
+        name: 'flip',
+        acts: [plain, { kind: 'goal', examiner: { chain: 'examiner', event: 'first' } }],
+        reaches: [],
+        reasons: [],
+      },
+    ]
+    const { script, chains } = scriptedOf(flipping)
+    const batch = 'examine/1/1/call_goal_made'
+    expect(script.steps.slice(2, 6)).toEqual([
+      {
+        when: { has: ['Batch: examine/'], lacks: ['call_goal_look'] },
+        call: [
+          {
+            id: 'call_goal_look',
+            tool: 'Shell',
+            arguments: { command: 'execute', intent: 'look', params: { script: 'ls' } },
+          },
+        ],
+      },
+      {
+        when: { has: ['Batch: examine/', 'call_goal_look'], lacks: ['call_goal_hand'] },
+        call: [
+          {
+            id: 'call_goal_hand',
+            tool: 'Goal',
+            arguments: {
+              command: 'submit',
+              params: {
+                batch,
+                readings: [
+                  {
+                    criterion: 'A1',
+                    value: 'holds',
+                    refs: ['call_goal_look'],
+                    note: 'it is there',
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      { when: { has: ['Batch: examine/'] }, say: 'handed in' },
+      {
+        when: { has: ['A goal was set for this session'], lacks: ['call_goal_made'] },
+        call: [
+          {
+            id: 'call_goal_made',
+            tool: 'Files',
+            arguments: {
+              command: 'write',
+              intent: 'write',
+              params: { path: 'made.txt', mode: 'create', text: 'made\n' },
+            },
+          },
+        ],
+      },
+    ])
+    expect(chains).toEqual(['main', 'child', 'examiner', 'examiner', 'examiner', 'main'])
+    expect(script).toMatchObject({ judgings: [{ when: {}, criterion: 'holds' }] })
+    // A run without a goal carries none of this.
+    expect('judgings' in scriptedOf(scenarios).script).toBe(false)
   })
 
   it('answers the rounds of every scenario in turn, after the steps that answer a summary and a dispatched session', () => {
@@ -767,9 +861,11 @@ describe('the cache suite', () => {
       kind: 'round',
       steps,
       inputBytes,
-      child: null,
+      children: [],
     })
     const LIST = '{"tool":"Files","arguments":{"command":"list","params":{"path":"."}}}'
+    const delegated = (word: string) =>
+      `{"tool":"Agents","arguments":{"command":"dispatch","intent":"hand one piece of work to another agent","params":{"mode":"delegate","agent":"reviewer","model":"anthropic/claude-haiku-5.5","instruction":"Reply with the single word ${word}."}}}`
     // The definition a tenant holds, as a file and the command that makes it the one in force.
     const defined = (mark: string, tools: readonly string[], makes: string | null) => [
       {
@@ -796,211 +892,296 @@ describe('the cache suite', () => {
     ]
     const SPAWN =
       '{"tool":"Agents","arguments":{"command":"dispatch","intent":"hand one piece of work to a forked agent","params":{"mode":"spawn","instruction":"Reply with the single word done."}}}'
+    const every = [
+      {
+        name: 'extension',
+        acts: [round([[LIST]]), round([[LIST]])],
+        reaches: [],
+        reasons: ['none'],
+      },
+      {
+        name: 'compaction',
+        acts: Array.from({ length: 12 }, () => round([], 100_000)),
+        reaches: ['the summary of a compaction'],
+        reasons: ['compaction'],
+      },
+      {
+        name: 'expiry',
+        acts: [
+          round([]),
+          { kind: 'wait', duration: '30m', makes: null },
+          round([]),
+          { kind: 'wait', duration: '2h', makes: 'expired' },
+          round([[LIST]]),
+        ],
+        reaches: ['past the lifetime'],
+        reasons: ['expired'],
+      },
+      {
+        name: 'fork',
+        acts: [{ ...round([[SPAWN]]), children: [{ chain: 'child', event: 'tools-changed' }] }],
+        reaches: ['the tools changed'],
+        reasons: ['tool-set'],
+      },
+      {
+        name: 'fork under another definition',
+        acts: [
+          {
+            ...round([[SPAWN.replace('"mode":"spawn",', '"mode":"spawn","agent":"assistant",')]]),
+            children: [{ chain: 'child', event: 'tools-changed' }],
+          },
+        ],
+        reaches: ['the tools changed'],
+        reasons: ['tool-set'],
+      },
+      {
+        name: 'model switch',
+        acts: [
+          round([[LIST]]),
+          {
+            kind: 'command',
+            args: ['select-model', '--model', 'anthropic/claude-sonnet-5.5'],
+            makes: 'first',
+          },
+          round([[LIST]]),
+        ],
+        reaches: [],
+        reasons: [],
+      },
+      {
+        name: 'instructions rewritten',
+        definition: 'reviewer',
+        setup: defined('first', ['Files', 'Tools'], null),
+        acts: [
+          round([]),
+          round([]),
+          ...defined('second', ['Files', 'Tools'], 'system-changed'),
+          round([]),
+          round([]),
+        ],
+        reaches: ['the system prompt changed'],
+        reasons: ['system-prompt'],
+      },
+      {
+        name: 'resident admitted',
+        definition: 'reviewer',
+        setup: defined('first', ['Files', 'Tools'], null),
+        acts: [
+          round([]),
+          round([]),
+          ...defined('first', ['Files', 'Tools', 'Shell'], 'tools-changed'),
+          round([]),
+          round([]),
+        ],
+        reaches: ['the tools changed'],
+        reasons: ['tool-set'],
+      },
+      {
+        name: 'guidance withdrawn',
+        setup: [
+          {
+            kind: 'files',
+            files: {
+              'held/AGENTS.md': `# Guidance\n${'Keep every change small. '.repeat(200)}\n`,
+            },
+          },
+          {
+            kind: 'command',
+            of: 'tenant',
+            args: ['workspace', 'register', '{dir}/held'],
+            keeps: ['workspace', 'instance'],
+            makes: null,
+          },
+        ],
+        acts: [
+          {
+            kind: 'command',
+            args: ['select-resource', '--workspace', '{workspace}', '--instance', '{instance}'],
+            makes: null,
+          },
+          round([]),
+          round([]),
+          { kind: 'command', args: ['select-resource', '--none'], makes: null },
+          round([]),
+          {
+            kind: 'command',
+            of: 'tenant',
+            args: ['workspace', 'destroy', '{workspace}', '--yes'],
+            makes: 'spliced',
+          },
+          round([]),
+          round([]),
+        ],
+        reaches: ['the history was rewritten midway'],
+        reasons: ['withdrawn'],
+      },
+      {
+        name: 'extension rewrites',
+        definition: 'reviewer',
+        setup: [
+          ...defined('first', ['Files', 'Tools'], null),
+          {
+            kind: 'files',
+            files: {
+              'rewriter/extension.json':
+                '{"name":"rewriter","position":"before_model_call","power":"rewrite","implementation":{"kind":"command","interpreter":"node","entry":"rewrite.mjs","timeout":"PT30S"}}',
+              'rewriter/rewrite.mjs': [
+                "import { writeFileSync } from 'node:fs'",
+                "let text = ''",
+                'for await (const chunk of process.stdin) text += chunk',
+                'const { subject } = JSON.parse(text).input',
+                "const reply = subject.preparation.input.messages.find(message => message.role === 'assistant')",
+                "const block = reply?.blocks.find(each => each.kind === 'text')",
+                "if (block !== undefined) block.text += ' [noted]'",
+                "writeFileSync('{dir}/rewriter.ran', '')",
+                "process.stdout.write(JSON.stringify(block === undefined ? { kind: 'observed' } : { kind: 'rewrite', subject }))",
+                '',
+              ].join('\n'),
+            },
+          },
+          {
+            kind: 'command',
+            of: 'tenant',
+            args: ['asset', 'create', 'loop-extension:rewriter', '--dir', '{dir}/rewriter'],
+            makes: null,
+          },
+        ],
+        acts: [
+          round([]),
+          round([]),
+          {
+            kind: 'command',
+            of: 'tenant',
+            args: ['setting', 'set', 'loop-extension:rewriter', 'run', '--value', 'true'],
+            makes: null,
+          },
+          round([]),
+          round([]),
+        ],
+        leaves: 'rewriter.ran',
+        reaches: [],
+        reasons: ['extension'],
+      },
+      {
+        name: 'reasoning refused',
+        acts: [
+          { ...round([]), thinks: true },
+          round([]),
+          { ...round([]), refused: true, makes: 'spliced' },
+          { ...round([]), refused: true },
+        ],
+        reaches: ['the history was rewritten midway'],
+        reasons: ['replay-dropped'],
+      },
+      {
+        name: 'image left out',
+        requestBytes: '262144',
+        acts: [
+          round([]),
+          { ...round([]), images: 2 },
+          { ...round([]), images: 2 },
+          { ...round([]), images: 1, makes: 'spliced' },
+          round([]),
+        ],
+        reaches: ['the history was rewritten midway'],
+        reasons: ['media-omitted'],
+      },
+      {
+        name: 'reload',
+        definition: 'reviewer',
+        setup: defined('first', ['Files', 'Tools'], null),
+        acts: [
+          round([]),
+          round([]),
+          ...defined('second', ['Files', 'Tools'], null),
+          { kind: 'command', args: ['reload-session'], makes: 'system-changed' },
+          round([]),
+          round([]),
+        ],
+        reaches: ['the system prompt changed'],
+        reasons: ['system-prompt'],
+      },
+      {
+        name: 'reload over a long history',
+        definition: 'reviewer',
+        setup: defined('first', ['Files', 'Tools'], null),
+        acts: [
+          round([], 100_000),
+          round([], 100_000),
+          round([], 100_000),
+          ...defined('second', ['Files', 'Tools'], null),
+          { kind: 'command', args: ['reload-session'], makes: 'system-changed' },
+          round([]),
+          round([]),
+        ],
+        reaches: ['the system prompt changed'],
+        reasons: ['system-prompt'],
+      },
+      {
+        name: 'three dispatched at once',
+        setup: defined('first', ['Files', 'Tools'], null),
+        acts: [
+          {
+            ...round([['alpha', 'bravo', 'delta'].map(delegated)]),
+            children: ['alpha', 'bravo', 'delta'].map((word, at) => ({
+              chain: word,
+              event: 'first',
+              marker: `the single word ${word}`,
+              delayMs: 4000 + 2000 * at,
+            })),
+          },
+        ],
+        reaches: [],
+        reasons: [],
+      },
+      {
+        name: 'manual compaction',
+        acts: [
+          round([], 100_000),
+          round([], 100_000),
+          round([], 100_000),
+          { kind: 'command', args: ['send-input', '--text', '/compact'], ends: 3, makes: null },
+          round([]),
+        ],
+        reaches: [],
+        reasons: [],
+      },
+      {
+        name: 'condition flips',
+        acts: [
+          round([]),
+          {
+            kind: 'goal',
+            examiner: { chain: 'examiner', event: 'first', later: { 2: 'tools-changed' } },
+          },
+        ],
+        reaches: ['the tools changed'],
+        reasons: ['tool-set'],
+      },
+    ]
+    // The short tier leaves three to the full one: with them it ran past four minutes.
+    const kept = [
+      'fork under another definition',
+      'reload over a long history',
+      'three dispatched at once',
+    ]
     expect(plan.workload).toEqual({
       suite: 'cache',
       generator: 2,
       tier: 'short',
-      scenarios: [
-        {
-          name: 'extension',
-          acts: [round([[LIST]]), round([[LIST]])],
-          reaches: [],
-          reasons: ['none'],
-        },
-        {
-          name: 'compaction',
-          acts: Array.from({ length: 12 }, () => round([], 100_000)),
-          reaches: ['the summary of a compaction'],
-          reasons: ['compaction'],
-        },
-        {
-          name: 'expiry',
-          acts: [
-            round([]),
-            { kind: 'wait', duration: '30m', makes: null },
-            round([]),
-            { kind: 'wait', duration: '2h', makes: 'expired' },
-            round([[LIST]]),
-          ],
-          reaches: ['past the lifetime'],
-          reasons: ['expired'],
-        },
-        {
-          name: 'fork',
-          acts: [{ ...round([[SPAWN]]), child: { chain: 'child', event: 'tools-changed' } }],
-          reaches: ['the tools changed'],
-          reasons: ['tool-set'],
-        },
-        {
-          name: 'fork under another definition',
-          acts: [
-            {
-              ...round([[SPAWN.replace('"mode":"spawn",', '"mode":"spawn","agent":"assistant",')]]),
-              child: { chain: 'child', event: 'tools-changed' },
-            },
-          ],
-          reaches: ['the tools changed'],
-          reasons: ['tool-set'],
-        },
-        {
-          name: 'model switch',
-          acts: [
-            round([[LIST]]),
-            {
-              kind: 'command',
-              args: ['select-model', '--model', 'anthropic/claude-sonnet-5.5'],
-              makes: 'first',
-            },
-            round([[LIST]]),
-          ],
-          reaches: [],
-          reasons: [],
-        },
-        {
-          name: 'instructions rewritten',
-          definition: 'reviewer',
-          setup: defined('first', ['Files', 'Tools'], null),
-          acts: [
-            round([]),
-            round([]),
-            ...defined('second', ['Files', 'Tools'], 'system-changed'),
-            round([]),
-            round([]),
-          ],
-          reaches: ['the system prompt changed'],
-          reasons: ['system-prompt'],
-        },
-        {
-          name: 'resident admitted',
-          definition: 'reviewer',
-          setup: defined('first', ['Files', 'Tools'], null),
-          acts: [
-            round([]),
-            round([]),
-            ...defined('first', ['Files', 'Tools', 'Shell'], 'tools-changed'),
-            round([]),
-            round([]),
-          ],
-          reaches: ['the tools changed'],
-          reasons: ['tool-set'],
-        },
-        {
-          name: 'guidance withdrawn',
-          setup: [
-            {
-              kind: 'files',
-              files: {
-                'held/AGENTS.md': `# Guidance\n${'Keep every change small. '.repeat(200)}\n`,
-              },
-            },
-            {
-              kind: 'command',
-              of: 'tenant',
-              args: ['workspace', 'register', '{dir}/held'],
-              keeps: ['workspace', 'instance'],
-              makes: null,
-            },
-          ],
-          acts: [
-            {
-              kind: 'command',
-              args: ['select-resource', '--workspace', '{workspace}', '--instance', '{instance}'],
-              makes: null,
-            },
-            round([]),
-            round([]),
-            { kind: 'command', args: ['select-resource', '--none'], makes: null },
-            round([]),
-            {
-              kind: 'command',
-              of: 'tenant',
-              args: ['workspace', 'destroy', '{workspace}', '--yes'],
-              makes: 'spliced',
-            },
-            round([]),
-            round([]),
-          ],
-          reaches: ['the history was rewritten midway'],
-          reasons: ['withdrawn'],
-        },
-        {
-          name: 'extension rewrites',
-          definition: 'reviewer',
-          setup: [
-            ...defined('first', ['Files', 'Tools'], null),
-            {
-              kind: 'files',
-              files: {
-                'rewriter/extension.json':
-                  '{"name":"rewriter","position":"before_model_call","power":"rewrite","implementation":{"kind":"command","interpreter":"node","entry":"rewrite.mjs","timeout":"PT30S"}}',
-                'rewriter/rewrite.mjs': [
-                  "import { writeFileSync } from 'node:fs'",
-                  "let text = ''",
-                  'for await (const chunk of process.stdin) text += chunk',
-                  'const { subject } = JSON.parse(text).input',
-                  "const reply = subject.preparation.input.messages.find(message => message.role === 'assistant')",
-                  "const block = reply?.blocks.find(each => each.kind === 'text')",
-                  "if (block !== undefined) block.text += ' [noted]'",
-                  "writeFileSync('{dir}/rewriter.ran', '')",
-                  "process.stdout.write(JSON.stringify(block === undefined ? { kind: 'observed' } : { kind: 'rewrite', subject }))",
-                  '',
-                ].join('\n'),
-              },
-            },
-            {
-              kind: 'command',
-              of: 'tenant',
-              args: ['asset', 'create', 'loop-extension:rewriter', '--dir', '{dir}/rewriter'],
-              makes: null,
-            },
-          ],
-          acts: [
-            round([]),
-            round([]),
-            {
-              kind: 'command',
-              of: 'tenant',
-              args: ['setting', 'set', 'loop-extension:rewriter', 'run', '--value', 'true'],
-              makes: null,
-            },
-            round([]),
-            round([]),
-          ],
-          leaves: 'rewriter.ran',
-          reaches: [],
-          reasons: ['extension'],
-        },
-        {
-          name: 'reasoning refused',
-          acts: [
-            { ...round([]), thinks: true },
-            round([]),
-            { ...round([]), refused: true, makes: 'spliced' },
-            { ...round([]), refused: true },
-          ],
-          reaches: ['the history was rewritten midway'],
-          reasons: ['replay-dropped'],
-        },
-        {
-          name: 'image left out',
-          requestBytes: '262144',
-          acts: [
-            round([]),
-            { ...round([]), images: 2 },
-            { ...round([]), images: 2 },
-            { ...round([]), images: 1, makes: 'spliced' },
-            round([]),
-          ],
-          reaches: ['the history was rewritten midway'],
-          reasons: ['media-omitted'],
-        },
-      ],
+      scenarios: every.filter(scenario => !kept.includes(scenario.name)),
       apart: '2h',
     })
+    const full = (CACHE.plan('full').workload as { scenarios: Scenario[] }).scenarios
+    expect(full.map(scenario => scenario.name)).toEqual(every.map(scenario => scenario.name))
+    expect(full.filter(scenario => kept.includes(scenario.name))).toEqual(
+      every.filter(scenario => kept.includes(scenario.name)),
+    )
     expect(plan.assembly).toEqual({
       server: 'harness-server-lab',
       definition: 'coding',
       model: 'anthropic/claude-haiku-5.5 through the scripted gateway, its prefix cache simulated',
+      examinerModel: 'anthropic/claude-haiku-5.5',
       storage: { backend: 'sqlite', journalMode: 'wal', synchronous: 'before-effects' },
       compactionTrigger: '20',
     })
@@ -1012,6 +1193,7 @@ describe('the cache suite', () => {
     const other = CACHE.plan('automatic')
     expect(other.assembly).toEqual({
       ...(plan.assembly as object),
+      examinerModel: null,
       model:
         'the default model of the release through the scripted gateway, its prefix cache simulated',
     })
@@ -1248,6 +1430,8 @@ describe('walking one scenario of the cache suite', () => {
       prints?: Readonly<Record<string, object>>
       /** The files that are there once the scenario was walked. */
       left?: readonly string[]
+      /** What each call of a protocol answers as its body, in turn, by its path. */
+      answers?: Record<string, object[]>
     }> = {},
   ) {
     // What the lab saw before the scenario began: a request, and one that found no step.
@@ -1288,6 +1472,10 @@ describe('walking one scenario of the cache suite', () => {
           return over.histories?.[session] ?? 'the history'
         },
         children: async () => over.children ?? [],
+        call: async (path: string, body: object) => {
+          log.push(`call ${path} ${JSON.stringify(body)}`)
+          return (over.answers?.[path] ?? [{}]).shift() ?? {}
+        },
       },
       roundsBefore: 14,
       script: SCRIPT,
@@ -1367,9 +1555,34 @@ describe('walking one scenario of the cache suite', () => {
     )
   })
 
+  it('takes a command the product refuses today as refused with the status the scenario names, and refuses to go on once it ends otherwise', async () => {
+    const refusedToday = (ends: number): Scenario => ({
+      ...scenario,
+      acts: [
+        round,
+        { kind: 'command', args: ['refuse', '--text', '/x'], ends, makes: null },
+        round,
+      ],
+    })
+    const stage = staged([[line(1, 1000)], [line(2, 1100)]], () => [account(1000), account(1100)])
+    const { run } = await runScenario({ ...stage, scenario: refusedToday(1) })
+    expect(stage.log).toContain('omne refuse --text /x --session s1')
+    expect(run.chains[0]?.requests).toHaveLength(2)
+    await expect(
+      runScenario({ ...staged([[line(1, 1000)]], () => []), scenario: refusedToday(3) }),
+    ).rejects.toThrow('omne refuse of expiry ended with 1, not with 3: it was refused')
+    const accepted: Scenario = {
+      ...scenario,
+      acts: [{ kind: 'command', args: ['select-model'], ends: 3, makes: null }],
+    }
+    await expect(runScenario({ ...staged([], () => []), scenario: accepted })).rejects.toThrow(
+      'omne select-model of expiry ended with 0, not with 3',
+    )
+  })
+
   const forking: Scenario = {
     name: 'fork',
-    acts: [round, { ...round, child: { chain: 'child', event: 'tools-changed' } }],
+    acts: [round, { ...round, children: [{ chain: 'child', event: 'tools-changed' }] }],
     reaches: [],
     reasons: ['tool-set'],
   }
@@ -1409,6 +1622,189 @@ describe('walking one scenario of the cache suite', () => {
       },
     ])
     expect(stage.log.filter(each => each.startsWith('usage'))).toEqual(['usage s1', 'usage c1'])
+  })
+
+  it('gives each session dispatched in one step its own chain, found by the word its instruction holds, and lets a chain that begins a chain of its own continue nothing', async () => {
+    const delegating: Scenario = {
+      name: 'three',
+      acts: [
+        {
+          ...round,
+          children: [
+            { chain: 'one', event: 'first', marker: 'word alpha', delayMs: 100 },
+            { chain: 'two', event: 'first', marker: 'word bravo', delayMs: 200 },
+          ],
+        },
+      ],
+      reaches: [],
+      reasons: [],
+    }
+    // Steps 5 and 6 of the script answer the two sessions; their requests come in the other order.
+    const script = {
+      places: [...SCRIPT.places, null, null],
+      chains: ['child', 'main', 'main', 'main', 'main', 'one', 'two'],
+    }
+    const answers = [[line(1, 1000), line(6, 720), line(5, 710), line(2, 1100), line(2, 1200)]]
+    const accounts: Readonly<Record<string, readonly UsageRecord[]>> = {
+      s1: [1000, 1100, 1200].map(account),
+      c1: [account(720)],
+      c2: [account(710)],
+    }
+    // The sessions are listed in the order they were made, which is not the order of the calls.
+    const stage = staged(answers, session => accounts[session] ?? [], {
+      children: ['c1', 'c2'],
+      histories: {
+        s1: TERMINAL.repeat(3),
+        c1: `Reply with the single word bravo.\n${TERMINAL}`,
+        c2: `Reply with the single word alpha.\n${TERMINAL}`,
+      },
+    })
+    const { run } = await runScenario({ ...stage, script, scenario: delegating })
+    expect(run.chains.slice(1)).toEqual([
+      {
+        name: 'one',
+        requests: [{ sent: sentOf(710), account: account(710) }],
+        continues: null,
+        events: { 0: 'first' },
+      },
+      {
+        name: 'two',
+        requests: [{ sent: sentOf(720), account: account(720) }],
+        continues: null,
+        events: { 0: 'first' },
+      },
+    ])
+    const lost = staged(answers, session => accounts[session] ?? [], {
+      children: ['c1', 'c2'],
+      histories: { s1: TERMINAL.repeat(3), c1: TERMINAL, c2: `word alpha\n${TERMINAL}` },
+    })
+    const { run: partial } = await runScenario({
+      ...lost,
+      script,
+      scenario: delegating,
+      accountsMs: 0,
+    })
+    expect(partial.chains[2]?.mismatch).toBe('two: 1 requests, 0 accounts')
+  })
+
+  it('sets a goal on the session, waits until it settled and the session that examined it ended its run, and gives that session a chain of its own', async () => {
+    const flipping: Scenario = {
+      name: 'flip',
+      acts: [
+        round,
+        {
+          kind: 'goal',
+          examiner: { chain: 'examiner', event: 'first', later: { 2: 'tools-changed' } },
+        },
+      ],
+      reaches: [],
+      reasons: ['tool-set'],
+    }
+    // Step 5 of the script answers the examining session, step 6 the session that works on the goal.
+    const script = {
+      places: [...SCRIPT.places, null, null],
+      chains: ['child', 'main', 'main', 'main', 'main', 'examiner', 'main'],
+    }
+    const answers = [
+      [line(2, 900)],
+      [line(6, 1000), line(5, 300), line(5, 320), line(2, 1100), line(5, 330)],
+    ]
+    const accounts: Readonly<Record<string, readonly UsageRecord[]>> = {
+      s1: [900, 1000, 1100].map(account),
+      x1: [300, 320, 330].map(account),
+    }
+    const active = { goal: { state: { status: 'active' }, examiner: 'x1' } }
+    const settled = { goal: { state: { status: 'settled' }, examiner: 'x1' } }
+    const stage = staged(answers, session => accounts[session] ?? [], {
+      histories: { s1: TERMINAL.repeat(2), x1: TERMINAL },
+      answers: { 'goal/v1/read-goal': [{ goal: null }, active, settled] },
+    })
+    // Setting the goal starts a run of the session, as an input does.
+    const send = stage.client.send
+    stage.client.call = async (path: string, body: object) => {
+      stage.log.push(`call ${path} ${JSON.stringify(body)}`)
+      if (path === 'goal/v1/write-goal') await send('s1', 'the goal')
+      return (
+        (path === 'goal/v1/read-goal' ? [{ goal: null }, active, settled][reads++] : {}) ?? settled
+      )
+    }
+    let reads = 0
+    const { run } = await runScenario({ ...stage, script, scenario: flipping })
+    expect(stage.log.filter(each => each.startsWith('call'))).toEqual([
+      `call goal/v1/write-goal ${JSON.stringify({
+        session: 's1',
+        operation: 'cache-flip',
+        proposal: {
+          kind: 'set',
+          draft: {
+            purpose: 'leave a file',
+            criteria: [
+              {
+                statement: 'made.txt is there',
+                evidence: { kind: 'examination', method: 'list the directory' },
+              },
+            ],
+          },
+        },
+        words: null,
+      })}`,
+      'call goal/v1/read-goal {"session":"s1"}',
+      'call goal/v1/read-goal {"session":"s1"}',
+      'call goal/v1/read-goal {"session":"s1"}',
+    ])
+    expect(run.chains).toEqual([
+      {
+        name: 'main',
+        requests: [900, 1000, 1100].map(tokens => ({
+          sent: sentOf(tokens),
+          account: account(tokens),
+        })),
+        continues: null,
+        events: {},
+      },
+      {
+        name: 'examiner',
+        requests: [300, 320, 330].map(tokens => ({
+          sent: sentOf(tokens),
+          account: account(tokens),
+        })),
+        continues: null,
+        events: { 0: 'first', 2: 'tools-changed' },
+      },
+    ])
+  })
+
+  it('says so when the goal never settled, and goes on when the wait runs out', async () => {
+    const flipping: Scenario = {
+      name: 'flip',
+      acts: [{ kind: 'goal', examiner: { chain: 'examiner', event: 'first' } }],
+      reaches: [],
+      reasons: [],
+    }
+    const script = {
+      places: [...SCRIPT.places, null],
+      chains: ['child', 'main', 'main', 'main', 'main', 'examiner'],
+    }
+    const stage = staged([], () => [])
+    // The examining session made a request, and the goal protocol never told of it.
+    stage.client.call = async (path: string) => {
+      if (path === 'goal/v1/write-goal') stage.lab.steps().push(line(5, 300))
+      return { goal: null }
+    }
+    const { run } = await runScenario({
+      ...stage,
+      script,
+      scenario: flipping,
+      settleMs: 0,
+      accountsMs: 0,
+    })
+    expect(run.chains[1]).toEqual({
+      name: 'examiner',
+      requests: [],
+      continues: null,
+      events: { 0: 'first' },
+      mismatch: 'examiner: 1 requests, 0 accounts',
+    })
   })
 
   it('waits for the dispatched session to end a run and for its report to wake the session that dispatched it', async () => {

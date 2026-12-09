@@ -108,6 +108,22 @@ export function loggedIn(home: string): string {
   return login.tenantId
 }
 
+// The revision of the wire contract a request names: the one the entry of the release takes.
+const CONTRACT_REVISION = '3'
+
+/** A goal as the goal protocol answers it: whether it settled, and the session that examines for it. */
+export type GoalRead = Readonly<{ settled: boolean; examiner: string | undefined }>
+
+export function goalOf(body: unknown): GoalRead {
+  const goal = (
+    body as { goal?: { state?: { status?: unknown }; examiner?: unknown } | null } | null
+  )?.goal
+  return {
+    settled: goal?.state?.status === 'settled',
+    examiner: typeof goal?.examiner === 'string' ? goal.examiner : undefined,
+  }
+}
+
 export type Client = Readonly<{
   omne: (args: readonly string[], credential?: string) => Promise<Ran>
   /** Registers a tenant of its own and logs in as it. */
@@ -119,6 +135,8 @@ export type Client = Readonly<{
   usage: (session: string) => Promise<readonly UsageRecord[]>
   /** The sessions a session dispatched, the earliest first. */
   children: (session: string) => Promise<readonly string[]>
+  /** One operation of a protocol, as the tenant logged in: `path` is `<protocol>/v<major>/<operation>`. Gives the body of the answer. */
+  call: (path: string, body: object) => Promise<unknown>
   send: (session: string, text: string, attach?: readonly string[]) => Promise<string>
   /** `dispatched`: the session was opened by another session, not by this client. */
   history: (session: string, dispatched?: boolean) => Promise<string>
@@ -163,7 +181,7 @@ export function clientOf(
     const result = await omne(args, credential)
     if (result.status !== 0)
       throw new Error(
-        `omne ${args[0] ?? ''} ended with ${String(result.status)}: ${result.stderr.trim()}`,
+        `omne ${args[0] ?? ''} ended with ${String(result.status)}: ${result.stderr.trim() || result.stdout.trim().slice(-600)}`,
       )
     return result
   }
@@ -194,8 +212,34 @@ export function clientOf(
     if (body?.session === undefined) throw new Error(`no session was created: ${created.stdout}`)
     return body.session
   }
+  const call: Client['call'] = async (path, body) => {
+    const home = join(input.directory, 'omne')
+    const login = JSON.parse(readFileSync(join(home, 'login.json'), 'utf8')) as {
+      loginProof?: unknown
+    }
+    const answered = await fetch(`${input.server}/api/${path}`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${String(login.loginProof)}`,
+        'content-type': 'application/json',
+        'omne-message-id': randomUUID(),
+        'omne-contract-revision': CONTRACT_REVISION,
+      },
+      body: JSON.stringify({ tenant: loggedIn(home), ...body }),
+    })
+    const read = (await answered.json().catch(() => null)) as {
+      outcome?: unknown
+      body?: unknown
+    } | null
+    if (answered.status !== 200 || read?.outcome !== 'succeeded')
+      throw new Error(
+        `${path} answered ${String(answered.status)} ${String(read?.outcome ?? 'nothing that reads')}`,
+      )
+    return read.body
+  }
   return {
     omne,
+    call,
     usage: session =>
       everyPage(async after =>
         usagePageOf(

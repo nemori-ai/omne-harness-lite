@@ -38,7 +38,12 @@ const answers = (given: Answer): boolean =>
   (given.say !== undefined || given.text !== undefined || given.call !== undefined)
 const REFUSES = 'a step that refuses answers nothing else'
 const step = z
-  .strictObject({ when, ...answer, refuse: z.literal('reasoning').optional() })
+  .strictObject({
+    when,
+    ...answer,
+    refuse: z.literal('reasoning').optional(),
+    delayMs: z.number().int().min(0).max(60_000).optional(),
+  })
   .refine(given => given.refuse !== undefined || answers(given), ANSWERS)
   .refine(
     given =>
@@ -331,19 +336,22 @@ function fitting(given: ModelScript, body: string): Fitting | undefined {
 export function answeredBy(
   given: ModelScript,
   request: Parameters<GatewayScript>[0],
-  cached?: () => CacheUsage | undefined,
-): Readonly<{ step: number | null; answer: GatewayAnswer }> {
+  cached?: (delayMs: number) => CacheUsage | undefined,
+): Readonly<{ step: number | null; answer: GatewayAnswer; delayMs: number }> {
   const decision = decisionOf(request.rawBody)
   if (decision !== null) {
     const judged = given.judgings.find(rule => fits(rule.when, request.rawBody))
-    return { step: null, answer: decisionAnswer(judged, decision) }
+    return { step: null, answer: decisionAnswer(judged, decision), delayMs: 0 }
   }
   const found = fitting(given, request.body)
-  if (found !== undefined && 'refuse' in found.answer && found.answer.refuse !== undefined)
-    return { step: found.index, answer: REASONING_REFUSED }
+  const said = found?.answer
+  if (said !== undefined && 'refuse' in said && said.refuse !== undefined)
+    return { step: found?.index ?? null, answer: REASONING_REFUSED, delayMs: 0 }
+  const delayMs =
+    said !== undefined && 'delayMs' in said && typeof said.delayMs === 'number' ? said.delayMs : 0
   const model = (JSON.parse(request.body) as { model?: string }).model ?? 'm'
-  const counted = given.usage ? { asked: request.body, cached: cached?.() } : null
-  return { step: found?.index ?? null, answer: chatAnswer(found?.answer, model, counted) }
+  const counted = given.usage ? { asked: request.body, cached: cached?.(delayMs) } : null
+  return { step: found?.index ?? null, answer: chatAnswer(said, model, counted), delayMs }
 }
 
 export const fittingStep = (

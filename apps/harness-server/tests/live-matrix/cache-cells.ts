@@ -4,6 +4,7 @@ import { compareInstants } from '@omne-harness/utc-instant'
 import type { BaselineEntry, LiveCell, LiveModel } from './cells.ts'
 import type { Measured } from './measure.ts'
 import type { ProtocolDriver, UsageRecord } from '../support/matrix/protocol-driver.ts'
+import type { Account } from './reconcile.ts'
 import { filler, sendSurvey, surveyChains, type Survey } from './upstream-survey.ts'
 
 export const CACHE_KINDS = ['history', 'gap', 'fork', 'upstream'] as const
@@ -61,6 +62,25 @@ export function cacheOf(records: readonly UsageRecord[]): CacheMeasured {
       lost[cause] += number(cache.lost[cause])
   }
   return { read, lost, unmeasured }
+}
+
+/** The measured accounts of the model calls as the reconcile takes them: what the upstream reported, and what was lost. */
+export function accountsOf(records: readonly UsageRecord[]): readonly Account[] {
+  return records
+    .filter(each => each.subject.kind === 'model_call')
+    .flatMap((record): Account[] => {
+      const cache = record.cache
+      if (cache === undefined || cache.kind === 'unmeasured') return []
+      const known = (name: string): number => {
+        const item = record.usage.find(each => each.name === name)
+        return item?.state === 'known' ? number(item.lexeme) : 0
+      }
+      const lost = {
+        changed: number(cache.lost.declared) + number(cache.lost.unexplained),
+        short: number(cache.lost.expired) + number(cache.lost.upstream),
+      }
+      return [{ read: known('cache-read'), write: known('cache-write'), lost }]
+    })
 }
 
 export function costOf(records: readonly UsageRecord[]): number | null {
@@ -181,6 +201,7 @@ export async function upstreamChecks(
   const run = randomUUID()
   const exchanges = await sendSurvey(key, surveyChains(run, route), sleep)
   const read = (id: string): number => exchanges.find(each => each.id === id)?.read ?? 0
+  const wrote = (id: string): number => exchanges.find(each => each.id === id)?.write ?? 0
   const costs = exchanges.map(each => each.cost)
   const known = costs.every((cost): cost is number => cost !== null)
   const costUsd = known ? costs.reduce((sum, cost) => sum + cost, 0) : null
@@ -196,8 +217,13 @@ export async function upstreamChecks(
       detail: `read ${String(read('c3'))} at 390 s after a read at 210 s, ${String(read('d3'))} untouched`,
     },
     {
+      name: 'a request reads nothing of what another still in flight writes',
+      holds: read('f1') === 0 && wrote('f1') >= wrote('e1') / 2 && read('e3') > 0,
+      detail: `started 150 ms into a cold request with the same system: read ${String(read('f1'))}, wrote ${String(wrote('f1'))} beside ${String(wrote('e1'))}; the request after both read ${String(read('e3'))}`,
+    },
+    {
       name: 'every request was answered',
-      holds: exchanges.length === 11 && exchanges.every(each => each.status === 200),
+      holds: exchanges.length === 14 && exchanges.every(each => each.status === 200),
       detail: `statuses ${exchanges.map(each => each.status).join(', ')}`,
     },
   ]

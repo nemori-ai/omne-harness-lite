@@ -113,16 +113,18 @@ async function scriptedModel(
     throw new UsageError(`--model-script ${file}: ${(error as Error).message}`)
   }
   const gateway = await startModelGateway(
-    request => {
+    async request => {
       const script = read()
       // A request the script refuses leaves nothing upstream: the simulation takes only what is answered.
       const held: { taken: ReturnType<typeof cache.take> } = { taken: null }
-      const { step, answer } = answeredBy(script, request, () => {
-        held.taken = script.cache ? cache.take(request, now()) : null
+      const { step, answer, delayMs } = answeredBy(script, request, delay => {
+        const came = now()
+        held.taken = script.cache ? cache.take(request, came, came + delay) : null
         return held.taken === null ? undefined : usageOf(held.taken)
       })
       const told = held.taken === null ? request : { ...request, wire: shapeOf(held.taken) }
       recordWriter(stepLine(told, counted, step))
+      if (delayMs > 0) await new Promise(done => setTimeout(done, delayMs))
       return answer
     },
     request => providerUrlOf(read(), request),

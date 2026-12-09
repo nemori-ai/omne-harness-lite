@@ -4,18 +4,15 @@
 //     [--changed <commit>] [--record] [--out <directory>]
 // The key goes only into the setup's standard input and the authorization header of the usage
 // read. Each cell starts only while what was spent plus the dearest cell so far stays in budget.
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import {
   appendFileSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   renameSync,
-  realpathSync,
   writeFileSync,
 } from 'node:fs'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -29,13 +26,21 @@ import {
   type MatrixRow,
   type LiveCell,
 } from './cells.ts'
-import { cacheOf, costOf, isCacheKind, runCacheCell, upstreamChecks } from './cache-cells.ts'
+import {
+  accountsOf,
+  cacheOf,
+  costOf,
+  isCacheKind,
+  runCacheCell,
+  upstreamChecks,
+} from './cache-cells.ts'
 import { measure, turnsOf, type Measured, type Turn } from './measure.ts'
 import { executeCells } from './execute.ts'
+import { answered, capturedOf, reconcileCaptured, reconcileChecks } from './reconcile.ts'
+import { EXCHANGES_FILE, keyUsage, startServer, until } from './server.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const member = join(here, '..', '..')
-const serverBin = join(member, 'dist', 'bin.js')
 const baselinePath = join(here, 'baseline.json')
 const SURVEY_FILE = 'upstream-survey.json'
 const QUESTIONS = [
@@ -43,7 +48,6 @@ const QUESTIONS = [
   'Answer in one short sentence and use no tools: what is 19 times 4?',
   'Answer in one short sentence and use no tools: what is 23 times 5?',
 ]
-const TURN_BOUND_MS = 240_000
 const STALE_DAYS = 30
 
 type Options = Readonly<{
@@ -94,92 +98,6 @@ function chosen(cells: readonly LiveCell[], options: Options, baseline: Baseline
   if (engines.status !== 0) throw new Error(`git diff failed: ${engines.stderr}`)
   if (engines.stdout.trim() !== '') return cells
   return requiredCells(cells, currentModels(), baseline)
-}
-
-async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer()
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address()
-      server.close(() =>
-        typeof address === 'object' && address !== null
-          ? resolve(address.port)
-          : reject(new Error('no port')),
-      )
-    })
-  })
-}
-
-async function keyUsage(key: string): Promise<number | null> {
-  try {
-    const response = await fetch('https://openrouter.ai/api/v1/key', {
-      headers: { authorization: `Bearer ${key}` },
-    })
-    if (!response.ok) return null
-    const body = (await response.json()) as { data?: { usage?: unknown } }
-    return typeof body.data?.usage === 'number' ? body.data.usage : null
-  } catch {
-    return null
-  }
-}
-
-async function until<T>(label: string, read: () => Promise<T>, done: (value: T) => boolean) {
-  const deadline = Date.now() + TURN_BOUND_MS
-  for (;;) {
-    const value = await read()
-    if (done(value)) return value
-    if (Date.now() > deadline) throw new Error(`timed out waiting for ${label}`)
-    await new Promise(resolve => setTimeout(resolve, 1_500))
-  }
-}
-
-type Server = Readonly<{ origin: string; stop(): Promise<void> }>
-
-async function startServer(key: string, out: string): Promise<Server> {
-  if (!existsSync(serverBin)) throw new Error(`build the member first: ${serverBin} is missing`)
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'live-matrix-home-')))
-  const home = join(base, 'home')
-  const workspace = join(base, 'workspace')
-  mkdirSync(home)
-  mkdirSync(workspace)
-  const port = await freePort()
-  const env = {
-    PATH: process.env['PATH'] ?? '/usr/bin:/bin',
-    HOME: base,
-    OMNE_SERVER_HOME: home,
-    NO_COLOR: '1',
-  }
-  const setup = spawnSync(
-    process.execPath,
-    [serverBin, 'setup', '--port', String(port), '--workspace', workspace],
-    {
-      cwd: base,
-      env,
-      input: `${key}\n`,
-      encoding: 'utf8',
-    },
-  )
-  if (setup.status !== 0) throw new Error(`setup failed with ${String(setup.status)}`)
-  const log = join(out, 'serve.log')
-  const child: ChildProcess = spawn(
-    process.execPath,
-    ['--import', join(here, 'capture.mjs'), serverBin, 'serve'],
-    {
-      cwd: base,
-      env: { ...env, LIVE_MATRIX_EXCHANGES: join(out, 'exchanges.jsonl') },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    },
-  )
-  child.stdout?.on('data', (chunk: Buffer) => appendFileSync(log, chunk))
-  child.stderr?.on('data', (chunk: Buffer) => appendFileSync(log, chunk))
-  const exited = new Promise<void>(resolve => child.once('exit', () => resolve()))
-  return {
-    origin: `http://127.0.0.1:${String(port)}`,
-    stop: async () => {
-      child.kill('SIGTERM')
-      await exited
-    },
-  }
 }
 
 async function runCell(
@@ -246,9 +164,22 @@ async function runCache(
     )
   }
   const asking = { driver, turn, questions: QUESTIONS, sleep, until }
+  // The server writes every exchange to one file: what this cell sent is what was appended while it ran.
+  const exchanges = join(out, EXCHANGES_FILE)
+  const before = existsSync(exchanges) ? readFileSync(exchanges, 'utf8').length : 0
   const { records, forkChanged } = await runCacheCell(asking, cell)
   const models = records.filter(record => record.subject.kind === 'model_call')
-  const cache = { ...cacheOf(records), ...(forkChanged === undefined ? {} : { forkChanged }) }
+  const own = existsSync(exchanges) ? readFileSync(exchanges, 'utf8').slice(before) : ''
+  const reconciled = reconcileCaptured(answered(capturedOf(own), accountsOf(records)))
+  writeFileSync(
+    join(out, `reconcile.${cell.kind}.json`),
+    `${JSON.stringify(reconciled, null, 2)}\n`,
+  )
+  const cache = {
+    ...cacheOf(records),
+    ...(forkChanged === undefined ? {} : { forkChanged }),
+    checks: reconcileChecks(reconciled),
+  }
   const unanswered = models.length === 0 ? 1 : 0
   return { measured: { ...quiet, costUsd: costOf(records), unanswered, cache }, turns: [] }
 }
