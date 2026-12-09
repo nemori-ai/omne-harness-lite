@@ -565,6 +565,20 @@ ${tools.map(tool => `  - { category: tool, name: ${tool}, resident: true }`).joi
 ---
 You review code, ${mark}. ${'Read the file before you judge it. '.repeat(120)}
 `
+const ADOPTED_RAN = 'adopted.ran'
+/** A call of Files through Tools: how a tool is called that the session adopted after its declarations were fixed. */
+const THROUGH_TOOLS: Call = {
+  tool: 'Tools',
+  arguments: {
+    command: 'execute',
+    intent: 'write a file with the tool adopted just now',
+    params: {
+      name: 'Files',
+      command: 'write',
+      arguments: { path: ADOPTED_RAN, mode: 'create', text: 'ran\n' },
+    },
+  },
+}
 /** The definition of the tenant as it is from here on; `makes` names the request of the run that adopts it. */
 const defined = (mark: string, tools: readonly string[], makes: Event | null): [Files, Command] => [
   { kind: 'files', files: { [`${REVIEWER}/AGENT.md`]: agentMd(mark, tools) } },
@@ -647,16 +661,16 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   },
   {
     name: 'fork',
-    // Today a forked session is offered other tools than the session it is forked from, and the tools come
-    // first: its first request reads nothing. Once the two layers of a request are those of the call it
-    // continues (C12 and C13 of #2160) this becomes `extends`, and the reason `tool-set` needs another scenario.
-    acts: [round({ steps: [[spawnOf()]] }, { chain: CHILD, event: 'tools-changed' })],
-    reaches: [LABELS['tools-changed']],
-    reasons: ['tool-set'],
+    // A session forked under the definition and model of its source carries the two layers of the call it was
+    // forked at: its first request reads all that call left.
+    acts: [round({ steps: [[spawnOf()]] }, { chain: CHILD, event: 'extends' })],
+    reaches: [],
+    reasons: [],
   },
   {
     name: 'fork under another definition',
-    // Another definition has other tools: this loss is what naming it costs, and it stays.
+    // Another definition has other tools: this loss is what naming it costs, and it stays. It is the one
+    // scenario that walks to the reason `tool-set`.
     acts: [round({ steps: [[spawnOf('assistant')]] }, { chain: CHILD, event: 'tools-changed' })],
     reaches: [LABELS['tools-changed']],
     reasons: ['tool-set'],
@@ -687,13 +701,20 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   },
   {
     name: 'resident admitted',
-    // Today a tool the definition newly keeps resident enters the tool declarations of the next run, and they
-    // come first. Once the two layers stand still within an epoch (C10 and C13 of #2160) this becomes `extends`.
+    // A tool the definition newly keeps resident does not enter the tool declarations of the epoch: the run that
+    // adopts it extends the one before, the session is told of the tool, and calls it through Tools. The file
+    // that call writes says that it ran.
     definition: REVIEWER,
-    setup: defined('first', TOOLS, null),
-    acts: [...plain(2), ...defined('first', [...TOOLS, 'Shell'], 'tools-changed'), ...plain(2)],
-    reaches: [LABELS['tools-changed']],
-    reasons: ['tool-set'],
+    setup: defined('first', ['Tools'], null),
+    acts: [
+      ...plain(2),
+      ...defined('first', ['Tools', 'Files'], null),
+      round({ steps: [[THROUGH_TOOLS]] }),
+      PLAIN,
+    ],
+    leaves: ADOPTED_RAN,
+    reaches: [],
+    reasons: [],
   },
   {
     name: 'guidance withdrawn',
@@ -843,19 +864,12 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   },
   {
     name: 'condition flips',
-    // The session that examines for a goal is offered the commands of an examiner while the goal stands. The
-    // goal settles on what it hands in, and its last request is offered the commands of a working session:
-    // today the tool declarations change under it, and they come first. Once the declarations do not follow
-    // the conditions of a session (C8 and C13 of #2160) that request becomes `extends`.
-    acts: [
-      PLAIN,
-      {
-        kind: 'goal',
-        examiner: { chain: EXAMINER, event: 'first', later: { 2: 'tools-changed' } },
-      },
-    ],
-    reaches: [LABELS['tools-changed']],
-    reasons: ['tool-set'],
+    // The session that examines for a goal may use the commands of an examiner while the goal stands. The goal
+    // settles on what it hands in, and from then on it may use those of a working session. Its tool declarations
+    // do not follow that: it is told in a reminder, and its last request extends the one before.
+    acts: [PLAIN, { kind: 'goal', examiner: { chain: EXAMINER, event: 'first' } }],
+    reaches: [],
+    reasons: [],
   },
 ]
 
@@ -936,13 +950,9 @@ type Tier = Readonly<{ scenarios: readonly Scenario[]; model?: string }>
 // the simulation of that was measured against no upstream. Its tier walks the two scenarios that need no more
 // of the simulation than the longest beginning two requests share.
 const AUTOMATIC = ['extension', 'compaction']
-// With every scenario the short tier ran past four minutes. These three walk to no reason another scenario of
+// With every scenario the short tier ran past four minutes. These two walk to no reason another scenario of
 // the short tier does not walk to, and are the slowest of those that do not: the full tier keeps them.
-const FULL_ONLY = [
-  'fork under another definition',
-  'reload over a long history',
-  'three dispatched at once',
-]
+const FULL_ONLY = ['reload over a long history', 'three dispatched at once']
 const TIERS: Readonly<Record<string, Tier>> = {
   short: {
     scenarios: scenariosOf(2, 12).filter(scenario => !FULL_ONLY.includes(scenario.name)),

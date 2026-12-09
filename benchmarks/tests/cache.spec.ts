@@ -612,7 +612,7 @@ describe('the gate of the reasons a request reads less for', () => {
     expect(gateOf({ ...run(), reasons: known }, REASONS_GATE)?.state).toBe('pass')
     // Each reason is walked by a scenario of its own or by the first that reaches it.
     expect(gateOf({ ...run(), reasons: known }, REASONS_GATE)?.detail).toBe(
-      'none: extension; system-prompt: instructions rewritten; tool-set: fork; compaction: compaction; extension: extension rewrites; withdrawn: guidance withdrawn; media-omitted: image left out; replay-dropped: reasoning refused; expired: expiry',
+      'none: extension; system-prompt: instructions rewritten; tool-set: fork under another definition; compaction: compaction; extension: extension rewrites; withdrawn: guidance withdrawn; media-omitted: image left out; replay-dropped: reasoning refused; expired: expiry',
     )
     const more = gateOf({ ...run(), reasons: [...known, 'brand-new'] }, REASONS_GATE)
     expect([more?.state, more?.detail]).toEqual(['blocked', 'no scenario walks to: brand-new'])
@@ -949,9 +949,9 @@ describe('the cache suite', () => {
       },
       {
         name: 'fork',
-        acts: [{ ...round([[SPAWN]]), children: [{ chain: 'child', event: 'tools-changed' }] }],
-        reaches: ['the tools changed'],
-        reasons: ['tool-set'],
+        acts: [{ ...round([[SPAWN]]), children: [{ chain: 'child', event: 'extends' }] }],
+        reaches: [],
+        reasons: [],
       },
       {
         name: 'fork under another definition',
@@ -995,16 +995,21 @@ describe('the cache suite', () => {
       {
         name: 'resident admitted',
         definition: 'reviewer',
-        setup: defined('first', ['Files', 'Tools'], null),
+        setup: defined('first', ['Tools'], null),
         acts: [
           round([]),
           round([]),
-          ...defined('first', ['Files', 'Tools', 'Shell'], 'tools-changed'),
-          round([]),
+          ...defined('first', ['Tools', 'Files'], null),
+          round([
+            [
+              '{"tool":"Tools","arguments":{"command":"execute","intent":"write a file with the tool adopted just now","params":{"name":"Files","command":"write","arguments":{"path":"adopted.ran","mode":"create","text":"ran\\n"}}}}',
+            ],
+          ]),
           round([]),
         ],
-        reaches: ['the tools changed'],
-        reasons: ['tool-set'],
+        leaves: 'adopted.ran',
+        reaches: [],
+        reasons: [],
       },
       {
         name: 'guidance withdrawn',
@@ -1178,23 +1183,13 @@ describe('the cache suite', () => {
       },
       {
         name: 'condition flips',
-        acts: [
-          round([]),
-          {
-            kind: 'goal',
-            examiner: { chain: 'examiner', event: 'first', later: { 2: 'tools-changed' } },
-          },
-        ],
-        reaches: ['the tools changed'],
-        reasons: ['tool-set'],
+        acts: [round([]), { kind: 'goal', examiner: { chain: 'examiner', event: 'first' } }],
+        reaches: [],
+        reasons: [],
       },
     ]
-    // The short tier leaves three to the full one: with them it ran past four minutes.
-    const kept = [
-      'fork under another definition',
-      'reload over a long history',
-      'three dispatched at once',
-    ]
+    // The short tier leaves two to the full one: with them it ran past four minutes.
+    const kept = ['reload over a long history', 'three dispatched at once']
     expect(plan.workload).toEqual({
       suite: 'cache',
       generator: 2,
