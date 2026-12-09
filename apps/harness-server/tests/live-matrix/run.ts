@@ -36,7 +36,13 @@ import {
 } from './cache-cells.ts'
 import { measure, turnsOf, type Measured, type Turn } from './measure.ts'
 import { executeCells } from './execute.ts'
-import { answered, capturedOf, reconcileCaptured, reconcileChecks } from './reconcile.ts'
+import {
+  answered,
+  capturedOf,
+  reconcileCaptured,
+  reconcileChecks,
+  surveyCheck,
+} from './reconcile.ts'
 import { EXCHANGES_FILE, keyUsage, startServer, until } from './server.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -149,7 +155,7 @@ async function runCache(
     const { checks, costUsd, survey } = await upstreamChecks(key, cell.turns[0] ?? '', sleep)
     writeFileSync(join(out, SURVEY_FILE), `${JSON.stringify(survey, null, 2)}\n`)
     const lost = { declared: 0, expired: 0, upstream: 0, unexplained: 0 }
-    const cache = { read: 0, lost, unmeasured: 0, checks }
+    const cache = { read: 0, lost, unmeasured: 0, checks: [...checks, surveyCheck(survey)] }
     return { measured: { ...quiet, costUsd, unanswered: 0, cache }, turns: [] }
   }
   const turn = async (session: string, route: string, text: string, index: number) => {

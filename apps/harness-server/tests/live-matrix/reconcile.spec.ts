@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   answered,
@@ -5,8 +6,10 @@ import {
   changedAt,
   reconcileCaptured,
   reconcileChecks,
+  surveyCheck,
   type Sent,
 } from './reconcile.ts'
+import type { Survey } from './upstream-survey.ts'
 
 const PATH = '/api/v1/messages'
 const mark = { cache_control: { type: 'ephemeral', ttl: '5m' } }
@@ -368,5 +371,36 @@ describe('the lines a run captured', () => {
     expect(capturedOf(lines)).toMatchObject([
       { path: '/api/v1/chat/completions', read: 600, write: 0 },
     ])
+  })
+})
+
+describe('the check the upstream cell carries of its own survey', () => {
+  const recorded = JSON.parse(
+    readFileSync(new URL('../lab/fixtures/upstream-cache-survey.json', import.meta.url), 'utf8'),
+  ) as Survey
+
+  it('holds where the simulation reads and writes what the upstream did, request for request', () => {
+    expect(surveyCheck(recorded)).toEqual({
+      name: 'the cache simulation reads and writes what the upstream did, request for request',
+      holds: true,
+      detail: '14 requests',
+    })
+  })
+
+  it('is broken by one request the upstream read otherwise, and names it', () => {
+    const moved = {
+      ...recorded,
+      exchanges: recorded.exchanges.map(each => (each.id === 'f1' ? { ...each, read: 7 } : each)),
+    }
+    const check = surveyCheck(moved)
+    expect(check.holds).toBe(false)
+    expect(check.detail).toMatch(/^f1: the upstream read 7, the simulation 0 at block /u)
+  })
+
+  it('is broken by a survey of no request', () => {
+    expect(surveyCheck({ ...recorded, exchanges: [] })).toMatchObject({
+      holds: false,
+      detail: 'no request was sent',
+    })
   })
 })

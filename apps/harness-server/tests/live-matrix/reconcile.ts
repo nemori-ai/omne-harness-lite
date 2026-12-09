@@ -110,6 +110,21 @@ export function reconcileSurvey(survey: Survey, make = createUpstreamCache): rea
   return survey.exchanges.flatMap(sent => differing.get(sent.id) ?? [])
 }
 
+/** The check the upstream cell carries: its survey is sent by no session, so nothing of it is shared, and what was read counts too. */
+export function surveyCheck(survey: Survey): Check {
+  const differing = reconcileSurvey(survey)
+  const none = survey.exchanges.length === 0
+  return {
+    name: 'the cache simulation reads and writes what the upstream did, request for request',
+    holds: !none && differing.length === 0,
+    detail: none
+      ? 'no request was sent'
+      : differing.length === 0
+        ? `${String(survey.exchanges.length)} requests`
+        : differing.join('; '),
+  }
+}
+
 /** How what the upstream read of a request stands to what the simulation reads; `unsized`: of a prefix no request told the size of before. */
 export type ReadVerdict = 'equal' | 'more' | 'less' | 'unsized' | 'skipped'
 /** How what the account lost to a change stands to what it loses once the upstream reads as the simulation; `untold`: the account does not tell, `unanswered`: no account. */
