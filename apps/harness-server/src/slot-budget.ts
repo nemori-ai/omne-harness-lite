@@ -1,13 +1,11 @@
+import type { WorkerSlots } from '@omne-harness/sqlite-provider'
+
 /** The worker slots of one machine: the total, what each worker always has, the most one worker may have, and what each is granted unasked. */
 export type BudgetRule = Readonly<{ total: number; floor: number; most: number; share: number }>
 
 type Told = Readonly<{ limit: number; used: number; wants: number }>
 type Report = Told & Readonly<{ seq: number }>
 type Asked = Readonly<{ seq: number; grant: number; floor: number; most: number }>
-type Slots = Readonly<{
-  state(): Readonly<{ limit: number; used: number; waiting: number }>
-  limit(most: number): void
-}>
 
 export const WORKER_SLOTS_TOPIC = 'worker.slots'
 /** A worker is at rest once this many of its answers in a row said that it waits for nothing. */
@@ -171,11 +169,11 @@ export class WorkerLimit {
 
 /** In a worker: the Worker slots of its storage, kept to what the daemon grants at each beat. */
 export class OwnSlots {
-  #slots: Slots | undefined
+  #slots: WorkerSlots | undefined
   #limit: WorkerLimit | undefined
   #told: Report | null = null
 
-  holds(slots: Slots | undefined): void {
+  holds(slots: WorkerSlots | undefined): void {
     this.#slots = slots
   }
 

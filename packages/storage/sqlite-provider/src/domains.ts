@@ -260,10 +260,7 @@ export class Domains {
   private async trim(): Promise<void> {
     while (!this.lifecycle.closing) {
       if (this.writerSlots() + this.hooks.readers.count() <= this.limit) return
-      const room =
-        this.departing.values().next().value ??
-        this.hooks.readers.retireIdle() ??
-        this.yieldIdle(null)
+      const room = this.roomMade(null, true)
       if (room === null) return
       await room
     }
@@ -301,6 +298,7 @@ export class Domains {
     }
     this.entries.delete(domain)
     this.lastHeld.delete(domain)
+    this.heldAt.delete(domain)
     const gone = client.close().then(() => {
       if (this.departing.get(domain) === gone) this.departing.delete(domain)
     })
@@ -333,8 +331,14 @@ export class Domains {
     const writers = this.writerSlots()
     const full = writers + this.hooks.readers.count() >= this.limit
     if (!full && writers < this.limit - (this.config.reservedReaderSlots ?? 0)) return 'free'
+    return this.roomMade(domain, full)
+  }
+
+  private roomMade(except: string | null, readersToo: boolean): Promise<void> | null {
     const leaving = this.departing.values().next().value
-    return leaving ?? (full ? this.hooks.readers.retireIdle() : null) ?? this.yieldIdle(domain)
+    return (
+      leaving ?? (readersToo ? this.hooks.readers.retireIdle() : null) ?? this.yieldIdle(except)
+    )
   }
 
   private async takeSlot(domain: string): Promise<boolean> {
