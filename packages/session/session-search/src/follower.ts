@@ -113,7 +113,6 @@ export type FollowerOptions = Readonly<{
   index: HistoryIndex
   log: HistoryLogReader
   limits: FollowLimits
-  intervalMs: number
   settleMs: number
   compactPages: number
   report(diagnostic: string): void
@@ -214,11 +213,6 @@ export function createHistoryFollower(options: FollowerOptions): HistoryFollower
       })
   }
 
-  const timer = setInterval(() => {
-    for (const { tenant } of tenants.values()) poke(tenant)
-  }, options.intervalMs)
-  timer.unref()
-
   return {
     poke,
     nudge,
@@ -232,7 +226,6 @@ export function createHistoryFollower(options: FollowerOptions): HistoryFollower
     },
     stop() {
       stopped = true
-      clearInterval(timer)
       for (const entry of tenants.values()) unsettle(entry)
     },
   }
