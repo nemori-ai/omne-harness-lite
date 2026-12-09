@@ -3,8 +3,12 @@
   max-width: var(--omne-measure-reading);
   min-width: 0;
   white-space: normal;
+  word-break: normal;
   overflow-wrap: anywhere;
   text-autospace: normal;
+}
+.omne-prose :where(table) {
+  overflow-wrap: break-word;
 }
 
 .omne-prose > :first-child {
