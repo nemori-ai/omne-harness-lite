@@ -25,7 +25,30 @@ export function useDarkTheme(): boolean {
   return useSyncExternalStore(subscribe, darkTheme, serverScheme)
 }
 
-type Mermaid = DiagramEngine & Readonly<{ initialize(config: Record<string, unknown>): void }>
+type Drawn = Awaited<ReturnType<DiagramEngine['render']>>
+
+type Mermaid = DiagramEngine &
+  Readonly<{
+    initialize(config: Record<string, unknown>): void
+    render(id: string, code: string, within?: Element): Promise<Drawn>
+  }>
+
+export function measuringPlace(): HTMLElement {
+  const place = document.createElement('div')
+  place.setAttribute('aria-hidden', 'true')
+  Object.assign(place.style, {
+    position: 'fixed',
+    top: '0',
+    left: '0',
+    width: '100vw',
+    height: '0',
+    overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+  })
+  document.body.append(place)
+  return place
+}
 
 export function interfaceFont(): string {
   const font = getComputedStyle(document.documentElement).getPropertyValue('--omne-font-ui').trim()
@@ -53,6 +76,7 @@ export function themedMermaid(
   dark: () => boolean = darkTheme,
   font: () => string = interfaceFont,
   ready: () => Promise<void> = fontsReady,
+  place: () => Element = measuringPlace,
 ): DiagramEngineLoader {
   let engine: Promise<DiagramEngine> | undefined
   return () => {
@@ -75,13 +99,35 @@ export function themedMermaid(
           await apply()
           return mermaid.parse(code)
         },
-        render: async (id, code) => {
+        render: async (id: string, code: string, own?: Element) => {
           await apply()
-          return mermaid.render(id, code)
+          const within = own ?? place()
+          try {
+            return await mermaid.render(id, code, within)
+          } finally {
+            if (own === undefined) within.remove()
+          }
         },
       }
     })
     return engine
+  }
+}
+
+type Placed = Readonly<{ render(id: string, code: string, own?: Element): Promise<Drawn> }>
+
+export function drawnWithin(
+  load: DiagramEngineLoader,
+  own: () => Element | null,
+): DiagramEngineLoader {
+  return async () => {
+    const engine = await load()
+    if (engine.kind === 'svg') return engine
+    const placed: Placed = engine
+    return {
+      ...engine,
+      render: (id: string, code: string) => placed.render(id, code, own() ?? undefined),
+    }
   }
 }
 

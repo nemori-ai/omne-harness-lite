@@ -308,7 +308,21 @@
   font-weight: var(--omne-weight-strong);
 }
 
-.omne-prose .omne-diagram-view {
+.omne-prose .omne-diagram-measure {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.omne-prose .omne-diagram-measure[data-probe] {
+  position: static;
+  width: 100vw;
+  max-width: 100%;
+}
+.omne-prose :is(.omne-diagram-view, .omne-diagram-measure) {
   letter-spacing: normal;
   overflow-wrap: normal;
   text-autospace: no-autospace;

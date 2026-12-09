@@ -1,5 +1,5 @@
 import { DiagramViewport, useDiagram } from '@ai-markdown/react/components/diagram'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import {
@@ -13,7 +13,7 @@ import { EnlargeIcon, FitIcon, FullscreenIcon, ReduceIcon } from '../icons/kit-o
 import { CopyButton } from '../patterns/ai/copy-button.tsx'
 import { IconButton } from '../patterns/icon-button.tsx'
 import { ProseFullscreen } from './fullscreen.tsx'
-import { MERMAID_LOADER } from './markdown-diagrams.ts'
+import { drawnWithin, MERMAID_LOADER } from './markdown-diagrams.ts'
 import { PaperSurface } from '../paper/paper-surface.tsx'
 import { naturalSize, useDiagramPaper, type DiagramPaper, type Size } from './diagram-paper.ts'
 import { saveBlob, saveFile } from './save-file.ts'
@@ -156,16 +156,28 @@ function DiagramDownloads({
   )
 }
 
+function roomToDraw(place: HTMLElement | null): HTMLElement | null {
+  if (place === null) return null
+  place.style.removeProperty('width')
+  place.dataset['probe'] = 'true'
+  const room = place.offsetWidth
+  delete place.dataset['probe']
+  if (room > 0) place.style.width = `${room}px`
+  return place
+}
+
 export function ProseDiagram({ code, streaming, writing, dark, resetKey }: ProseDiagramProps) {
   const words = useWords()
   const [whole, setWhole] = useState(false)
+  const measure = useRef<HTMLDivElement | null>(null)
+  const load = useMemo(() => drawnWithin(MERMAID_LOADER, () => roomToDraw(measure.current)), [])
   const { state, retry } = useDiagram({
     code,
     colorScheme: dark ? 'dark' : 'light',
     streaming,
     active: true,
     resetKey,
-    load: MERMAID_LOADER,
+    load,
   })
   const { view } = state
   const drawn = view.kind === 'diagram' ? view : null
@@ -201,6 +213,7 @@ export function ProseDiagram({ code, streaming, writing, dark, resetKey }: Prose
         )}
       </div>
       <div className="omne-code-body">
+        <div ref={measure} className="omne-diagram-measure" aria-hidden="true" />
         {drawn !== null ? (
           <div className="omne-diagram">
             <DiagramStage view={drawn} pan={inline} />
