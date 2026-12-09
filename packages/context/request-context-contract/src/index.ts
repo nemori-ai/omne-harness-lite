@@ -74,6 +74,7 @@ export type {
   ContextGroupSources,
   AdoptedRead,
   AdoptedRequestSource,
+  FixedLayersKeeper,
   SourceDecision,
   ContextReadEligibility,
   PrincipalBinding,
@@ -152,6 +153,14 @@ export type {
 export { LAYER_ORDER, PREFIX_BREAK_REASONS, callIdentity } from './values.js'
 export type { FixedRequestRecord, FixedRequestRecordRejection } from './fixed-request.js'
 export { encodeFixedRequestRecord, decodeFixedRequestRecord } from './fixed-request.js'
+export type {
+  FixedLayers,
+  LayersBasis,
+  LayersQuestion,
+  LayersRead,
+  LayersWhy,
+} from './layers-basis.js'
+export { fixedLayersText, layersBasisOf, readFixedLayers } from './layers-basis.js'
 
 export { measureCandidate } from './measurement.js'
 export type {

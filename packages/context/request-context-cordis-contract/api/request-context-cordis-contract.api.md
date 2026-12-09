@@ -199,12 +199,13 @@ declare module '@deepseek-ai/cordis' {
 ## 声明文件 `holder-sources.d.ts`
 
 ```ts
-import type { AdoptedRequestSource, ContextReadEligibility, HistoryEvidenceResolver, HistorySource, SourceSettlement } from '@omne-harness/request-context-contract';
+import type { AdoptedRequestSource, ContextReadEligibility, FixedLayersKeeper, HistoryEvidenceResolver, HistorySource, SourceSettlement } from '@omne-harness/request-context-contract';
 export type ContextHolderParts<P> = Readonly<{
     history: HistorySource<P>;
     adopted: AdoptedRequestSource<P>;
     eligibility: ContextReadEligibility<P>;
     resolveHistory: HistoryEvidenceResolver<P>;
+    layers?: FixedLayersKeeper<P>;
 }>;
 export type LeaseSettlement = () => Promise<SourceSettlement>;
 export type ContextHolderLease<P> = Readonly<{

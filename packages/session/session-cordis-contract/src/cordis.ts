@@ -33,7 +33,7 @@ import type {
   SessionRevision,
   SessionTransactionPort,
 } from '@omne-harness/session-contract'
-import type { SessionAdoptedRequests } from './adopted-request.ts'
+import type { SessionAdoptedRequests, SessionRequestContents } from './adopted-request.ts'
 import type { SessionExecutionLog } from './execution-log.ts'
 import type { SessionCursorSigning } from './cursor-signing.ts'
 import type { SessionReplayFacts, SessionScopeLookup } from './context-facts.ts'
@@ -434,6 +434,25 @@ export abstract class SessionAdoptedRequestsService<P = unknown>
 }
 export const sessionAdoptedRequestsKey = SessionAdoptedRequestsService.provide
 
+/**
+ * The texts the fixed request records of a tenant name by digest. The `agent-journal` row provides it
+ * beside the adopted requests; the consumer takes it per call and treats absence as `unavailable`.
+ *
+ * @owner packages/session/session-cordis-contract
+ */
+export abstract class SessionRequestContentsService<P = unknown>
+  extends Service
+  implements SessionRequestContents<P>
+{
+  static readonly provide = 'sessionRequestContents'
+  constructor(ctx: Context) {
+    super(ctx, SessionRequestContentsService.provide)
+  }
+  abstract readonly keep: SessionRequestContents<P>['keep']
+  abstract readonly read: SessionRequestContents<P>['read']
+}
+export const sessionRequestContentsKey = SessionRequestContentsService.provide
+
 /** @owner packages/session/session-cordis-contract */
 export abstract class SessionExecutionLogService extends Service implements SessionExecutionLog {
   static readonly provide = 'sessionExecutionLog'
@@ -495,6 +514,7 @@ declare module '@deepseek-ai/cordis' {
     sessionReplayFacts: SessionReplayFactsService
     sessionScopeLookup: SessionScopeLookupService
     sessionAdoptedRequests: SessionAdoptedRequestsService<unknown>
+    sessionRequestContents: SessionRequestContentsService<unknown>
     sessionExecutionLog: SessionExecutionLogService
   }
   interface Events {

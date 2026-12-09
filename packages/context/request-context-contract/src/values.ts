@@ -186,6 +186,8 @@ export type AdoptedRequestFact = Readonly<{
   continuation: ContinuationBasis | null
   /** The request was adopted in the session this one was forked from: its history epoch is not this session's. */
   inherited?: true
+  /** The two layers the request went out with, as its record names them; absent when it names none. */
+  layers?: import('./layers-basis.js').LayersRead
 }>
 
 export type TransitionEvidence = Readonly<{
@@ -291,6 +293,8 @@ export type RequestCandidate = Readonly<{
   assembled: M.AssembledModelInput
   modality: M.ModalityRequirement | null
   continuation: ContinuationPrefix
+  /** Its two layers; `kept`: the digest they are kept under already, when they continue those of a call. */
+  fixed?: Readonly<{ layers: import('./layers-basis.js').FixedLayers; kept: string | null }>
 }>
 
 export type AssemblyFailure =

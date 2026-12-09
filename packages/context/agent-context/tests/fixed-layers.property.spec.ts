@@ -92,13 +92,16 @@ async function fixedOf(
     if (step.kind === 'flip' && !held.delete(step.condition)) held.add(step.condition)
     if (step.kind !== 'send') continue
     const conditions = { ...w.conditions, bindings: [...adopted.values()] }
-    const result = await w.requests.prepare(w.prepareInput({ conditions }))
-    if (!('ok' in result)) throw new Error(`not prepared: ${JSON.stringify(result)}`)
+    const result = await w.requests.prepare(
+      w.prepareInput({ conditions, beforeModelCall: w.passed }),
+    )
+    if (!('ok' in result) || result.ok.kind !== 'ready')
+      throw new Error(`not fixed: ${JSON.stringify(result).slice(0, 300)}`)
     const candidate = w.candidates.at(-1)
     if (candidate === undefined) throw new Error('no candidate')
     const { tools, prompt } = candidate.coverage
     sent.push({ tools: tools.digest, prompt: prompt.digest, declared: tools.direct })
-    w.adopt(candidate, true)
+    w.adoptState(result.ok.state)
   }
   return sent
 }

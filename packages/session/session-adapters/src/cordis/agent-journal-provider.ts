@@ -39,11 +39,13 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { SessionId } from '@omne-harness/session-contract'
 import type {
   SessionAdoptedRequests,
+  SessionRequestContents,
   SessionExecutionLog,
   SessionExecutionLogOpened,
 } from '@omne-harness/session-cordis-contract'
 import {
   SessionAdoptedRequestsService,
+  SessionRequestContentsService,
   SessionExecutionLogService,
   sessionAccessCheckKey,
   sessionDerivedInputsKey,
@@ -74,6 +76,7 @@ import { sessionLoopGraphs } from './loop-graphs.ts'
 import { resolveDomain } from './journal-state.ts'
 import { announcePublished } from './published-queue.ts'
 import { createSqlCompactionInputs } from './compaction-inputs-sql.ts'
+import { createRequestContents } from './request-contents.ts'
 import { readGuidanceHistory } from './guidance-history.ts'
 import { createModelReminders } from './model-reminders.ts'
 import { forwardedWrites } from './journal-writes.ts'
@@ -633,6 +636,17 @@ class SessionLogExecutionLog extends SessionExecutionLogService {
   }
 }
 
+class SessionLogRequestContents extends SessionRequestContentsService<unknown> {
+  readonly keep: SessionRequestContents<unknown>['keep']
+  readonly read: SessionRequestContents<unknown>['read']
+
+  constructor(ctx: Context, contents: SessionRequestContents<unknown>) {
+    super(ctx)
+    this.keep = contents.keep
+    this.read = contents.read
+  }
+}
+
 class SessionLogAdoptedRequests extends SessionAdoptedRequestsService<unknown> {
   readonly readAdoptedRequest: SessionAdoptedRequests<unknown>['readAdoptedRequest']
   readonly readRequestChoices: SessionAdoptedRequests<unknown>['readRequestChoices']
@@ -796,6 +810,19 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
     new SessionLogReceptionTargets(ctx, routed.targets)
     new SessionLogToolReceptionTargets(ctx, routed.toolTargets)
     new SessionLogAdoptedRequests(ctx, routed.adoptedRequests)
+    let stopped = false
+    ctx.effect(() => () => void (stopped = true))
+    const { combinationVersion, manifestDigest } = config
+    new SessionLogRequestContents(
+      ctx,
+      createRequestContents<unknown>({
+        storage: ctx.storage,
+        tenantDomainLookup: ctx.tenantDomainLookup,
+        sessionAccessCheck: ctx.sessionAccessCheck,
+        combination: { combinationVersion, manifestDigest },
+        stopped: () => stopped,
+      }),
+    )
     new SessionLogExecutionLog(ctx, routed.openTenant)
     ctx.effect(() => () => routed.close())
   }

@@ -34,6 +34,7 @@ export async function assembleInputs<P>(
     },
     prompt: { token: key.tokens.prompt, context: input.assembleContext, rendered: stable.prompt },
     tools: { token: key.tokens.tools, declarations: stable.declarations },
+    ...(stable.fixed.kept === null ? {} : { layersContinued: true as const }),
     contentControl: contentControlOf(input),
   })
   const represented = await representLayers(input, context, layers.history)
@@ -65,6 +66,18 @@ export async function assembleInputs<P>(
       representations: represented.choices,
       modality: represented.modality,
       continuation: facts,
+      fixed: {
+        layers: {
+          definition: input.assembleContext.definition,
+          bindings:
+            stable.fixed.basis.kind === 'continued'
+              ? stable.fixed.basis.layers.bindings
+              : input.tools.map(tool => tool.binding),
+          prompt: stable.prompt,
+          declarations: stable.declarations,
+        },
+        kept: stable.fixed.kept,
+      },
     },
     measured.verdict,
     [

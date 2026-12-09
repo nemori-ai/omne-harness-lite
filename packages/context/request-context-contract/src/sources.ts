@@ -24,6 +24,13 @@ export type SourceRead<T> =
   | Readonly<{ kind: 'unknown' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
+/** Keeps the two layers of a request once, by their content, and gives the digest they are kept under. */
+export interface FixedLayersKeeper<P> {
+  keep(
+    input: Readonly<{ access: Access<P>; target: ContextTarget; text: string }>,
+  ): Promise<SourceRead<string>>
+}
+
 export type SourceGroupValue<P, K extends GroupName> = K extends 'history'
   ? Omit<InputGroups<P>['history'], 'adopted'>
   : InputGroups<P>[K]

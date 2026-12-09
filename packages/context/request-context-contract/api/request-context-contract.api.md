@@ -55,6 +55,8 @@
 - `DurableEvidence` · 包 `@omne-harness/exchange-refs`
 - `EpochId` · `refs.d.ts`
 - `FitVerdict` · `values.d.ts`
+- `FixedLayers` · `layers-basis.d.ts`
+- `FixedLayersKeeper` · `sources.d.ts`
 - `FixedRequestRecord` · `fixed-request.d.ts`
 - `FixedRequestRecordRejection` · `fixed-request.d.ts`
 - `GroupName` · `values.d.ts`
@@ -75,6 +77,10 @@
 - `InvalidReason` · `values.d.ts`
 - `LAYER_ORDER` · `values.d.ts`
 - `Layer` · `values.d.ts`
+- `LayersBasis` · `layers-basis.d.ts`
+- `LayersQuestion` · `layers-basis.d.ts`
+- `LayersRead` · `layers-basis.d.ts`
+- `LayersWhy` · `layers-basis.d.ts`
 - `NativeCapability` · `representation.d.ts`
 - `NativeRequirement` · `representation.d.ts`
 - `NewInputBatch` · `values.d.ts`
@@ -157,8 +163,10 @@
 - `decodeRegistrationRef` · `refs.d.ts`
 - `decodeSourceGeneration` · `refs.d.ts`
 - `encodeFixedRequestRecord` · `fixed-request.d.ts`
+- `fixedLayersText` · `layers-basis.d.ts`
 - `guidanceDirectories` · `guidance-directories.d.ts`
 - `judgeBudget` · `budget.d.ts`
+- `layersBasisOf` · `layers-basis.d.ts`
 - `measureCandidate` · `measurement.d.ts`
 - `modalityOfBlock` · `representation.d.ts`
 - `nativeRequirement` · `representation.d.ts`
@@ -170,6 +178,7 @@
 - `project` · `projection.d.ts`
 - `projectForHuman` · `projection.d.ts`
 - `projectMessageForModel` · `projection.d.ts`
+- `readFixedLayers` · `layers-basis.d.ts`
 - `representationPolicyConfigSchema` · `schema.d.ts`
 - `standardSchema` · `schema-primitives.d.ts`
 - `unmetBy` · `representation.d.ts`
@@ -380,6 +389,7 @@ export type FixedRequestRecord = Readonly<{
     candidate: CandidateRef;
     coverage: Coverage;
     continuation: ContinuationPrefix | null;
+    layers?: string;
 }>;
 export type FixedRequestRecordRejection = Readonly<{
     field: string;
@@ -466,7 +476,7 @@ export type { PreparedInputKey } from './values.js';
 export type { AssemblyOperationsInput } from './operations.js';
 export { createAssemblyOperations } from './operations.js';
 export type { AssemblyReuse, CachedAssemblyMaterial, ContentControl } from './reuse.js';
-export type { SourceRead, SourceGroupValue, GroupSource, ContextGroupSources, AdoptedRead, AdoptedRequestSource, SourceDecision, ContextReadEligibility, PrincipalBinding, ContextSources, SourceRegistrationAuthority, SourceSettlement, ContextRegistration, RegistrationResult, ContextSourceRegistry, ContextRegistryOptions, } from './sources.js';
+export type { SourceRead, SourceGroupValue, GroupSource, ContextGroupSources, AdoptedRead, AdoptedRequestSource, FixedLayersKeeper, SourceDecision, ContextReadEligibility, PrincipalBinding, ContextSources, SourceRegistrationAuthority, SourceSettlement, ContextRegistration, RegistrationResult, ContextSourceRegistry, ContextRegistryOptions, } from './sources.js';
 export type { HistoryResolution, HistoryEvidenceResolver } from './history-resolution.js';
 export type { HistoryRow, HistoryPage, HistoryReadResult, CompactionContextResult, HistorySource, CompactionPolicy, CompactionPolicyPort, RepresentationPolicyConfig, RepresentationPolicyPort, } from './ports.js';
 export type { BudgetInput } from './budget.js';
@@ -476,6 +486,8 @@ export type { RequestPurpose, AssemblyCall, CallIdentity, InputGroups, GroupName
 export { LAYER_ORDER, PREFIX_BREAK_REASONS, callIdentity } from './values.js';
 export type { FixedRequestRecord, FixedRequestRecordRejection } from './fixed-request.js';
 export { encodeFixedRequestRecord, decodeFixedRequestRecord } from './fixed-request.js';
+export type { FixedLayers, LayersBasis, LayersQuestion, LayersRead, LayersWhy, } from './layers-basis.js';
+export { fixedLayersText, layersBasisOf, readFixedLayers } from './layers-basis.js';
 export { measureCandidate } from './measurement.js';
 export type { OpeningCoverage, OpeningMaterial, OpeningRequest, OpeningRole, OpeningTurn, OpeningView, } from './opening.js';
 export { OPENING_PLACEHOLDERS, openingInstructions, openingOf, openingTail, openingTokens, openingTurns, } from './opening.js';
@@ -580,9 +592,9 @@ export declare function measuredAmount(check: import('@omne-harness/model-contra
 ```ts
 import type { SystemPromptResult } from './prompt.js';
 import type { Adoption, EpochId } from './refs.js';
-import type { ToolDeclarationSet } from './values.js';
+import type { AssemblyInput, ToolDeclarationSet } from './values.js';
 export type FixedLayers = Readonly<{
-    definition: string;
+    definition: string | null;
     bindings: readonly Adoption[];
     prompt: Extract<SystemPromptResult, {
         kind: 'rendered';
@@ -592,13 +604,14 @@ export type FixedLayers = Readonly<{
 export type LayersRead = Readonly<{
     kind: 'read';
     layers: FixedLayers;
+    digest: string;
 }> | Readonly<{
     kind: 'unreadable';
     diagnostic: string;
 }>;
 export type LayersWhy = 'first' | 'other-recipient' | 'compaction' | 'altered' | 'unreadable';
 export type LayersBasis = Readonly<{
-    kind: 'carried';
+    kind: 'continued';
     layers: FixedLayers;
 }> | Readonly<{
     kind: 'computed';
@@ -615,10 +628,13 @@ export type LayersQuestion = Readonly<{
     rewritten: boolean;
     epoch: EpochId;
     recipient: string;
-    definition: string;
+    definition: string | null;
     bindings: readonly Adoption[];
 }>;
 export declare function layersBasisOf(question: LayersQuestion): LayersBasis;
+export declare function layersQuestionOf(input: AssemblyInput<unknown>): LayersQuestion;
+export declare const fixedLayersText: (layers: FixedLayers) => string;
+export declare function readFixedLayers(text: string): FixedLayers | null;
 ```
 
 ## 声明文件 `measurement-session.d.ts`
@@ -907,6 +923,7 @@ import { type ToolDeclarationSet } from './declare-tools.js';
 import type { PrincipalKey } from './refs.js';
 import type { StableInputs } from './input-read.js';
 import { type CachedAssemblyMaterial } from './reuse.js';
+import { type LayersBasis } from './layers-basis.js';
 import type { AssemblyPolicies, HistoryRow } from './ports.js';
 import type { AssemblyInput, PreparedInputKey, AssemblyFailure, RequestCandidate } from './values.js';
 export declare function preparationKey<P>(input: AssemblyInput<P>, principal: PrincipalKey, tokens: PreparedInputKey['tokens'], policies: AssemblyPolicies, generation?: PreparedInputKey['generation']): PreparedInputKey;
@@ -924,6 +941,10 @@ export type StablePreparation = Readonly<{
     declarations: ToolDeclarationSet;
     layers: CachedAssemblyMaterial | null;
     viewFrom: 'same' | 'appended' | null;
+    fixed: Readonly<{
+        basis: LayersBasis;
+        kept: string | null;
+    }>;
 }>;
 export declare function reusableCandidate<P>(input: AssemblyInput<P>, key: PreparedInputKey): RequestCandidate | null;
 export declare function contradictoryPreparation<P>(input: AssemblyInput<P>, reusable: RequestCandidate | null): boolean;
@@ -1175,6 +1196,7 @@ export type CachedAssemblyMaterial = Readonly<{
         token: GroupToken;
         declarations: ToolDeclarationSet;
     }>;
+    layersContinued?: true;
     contentControl: ContentControl;
 }>;
 export type ContentControl = Readonly<{
@@ -1317,6 +1339,13 @@ export type SourceRead<T> = Readonly<{
     kind: 'unavailable';
     diagnostic: string;
 }>;
+export interface FixedLayersKeeper<P> {
+    keep(input: Readonly<{
+        access: Access<P>;
+        target: ContextTarget;
+        text: string;
+    }>): Promise<SourceRead<string>>;
+}
 export type SourceGroupValue<P, K extends GroupName> = K extends 'history' ? Omit<InputGroups<P>['history'], 'adopted'> : InputGroups<P>[K];
 export interface GroupSource<P, K extends GroupName> {
     readCount(call: AssemblyCall<P>): Promise<SourceRead<GroupToken>>;
@@ -1922,6 +1951,7 @@ export type AdoptedRequestFact = Readonly<{
     committed: DurableEvidence;
     continuation: ContinuationBasis | null;
     inherited?: true;
+    layers?: import('./layers-basis.js').LayersRead;
 }>;
 export type TransitionEvidence = Readonly<{
     candidate: CandidateRef;
@@ -2050,6 +2080,10 @@ export type RequestCandidate = Readonly<{
     assembled: M.AssembledModelInput;
     modality: M.ModalityRequirement | null;
     continuation: ContinuationPrefix;
+    fixed?: Readonly<{
+        layers: import('./layers-basis.js').FixedLayers;
+        kept: string | null;
+    }>;
 }>;
 export type AssemblyFailure = Readonly<{
     kind: 'denied';
