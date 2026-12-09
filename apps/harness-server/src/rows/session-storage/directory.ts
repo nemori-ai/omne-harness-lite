@@ -111,6 +111,8 @@ export type RegisterOutcome =
 export type DirectoryOptions = Readonly<{
   file: string
   register(entry: TenantDomain): Promise<RegisterOutcome>
+  /** Told after a registration succeeded; what it throws does not undo the registration. */
+  registered?(tenantText: string): void
 }>
 
 export type TenantDirectory = Readonly<{
@@ -155,6 +157,11 @@ export function openTenantDirectory(options: DirectoryOptions): TenantDirectory 
     }
     entries.set(tenantText, entry)
     confirmed.add(tenantText)
+    try {
+      options.registered?.(tenantText)
+    } catch {
+      // The tenant is registered whatever the listener did with the news.
+    }
     return { kind: 'ready', entry }
   }
 
