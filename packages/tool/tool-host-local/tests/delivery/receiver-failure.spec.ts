@@ -59,7 +59,7 @@ describe('a receiver that fails definitively', () => {
     ['invalid', 'invalid (field delivery, reason too-large)'],
     ['throws', 'Error: receiver exploded: code 7'],
   ])(
-    '%s: warns once per push with tenant, call, delivery and reason, and stays owed',
+    '%s: warns with tenant, call, delivery and reason, stays owed, and the next push waits',
     async (mode, reason) => {
       const t = await scripted(mode)
 
@@ -71,16 +71,25 @@ describe('a receiver that fails definitively', () => {
       expect(warning).toContain('tenant')
       expect(warning).toContain('stays owed')
       expect(warning).toContain(reason)
+      expect(warning).toContain('the next push is in 1000 ms')
 
+      expect(ok(await t.drive())).toEqual({ pending: 1 })
+      expect(t.push).toHaveBeenCalledTimes(1)
+      expect(t.warnings).toHaveLength(1)
+      expect(t.worker.pacedEntries()).toBe(1)
+
+      t.at(1000)
       expect(ok(await t.drive())).toEqual({ pending: 1 })
       expect(t.push).toHaveBeenCalledTimes(2)
       expect(t.warnings).toHaveLength(2)
-      expect(t.worker.pacedEntries()).toBe(0)
+      expect(t.warnings[1]).toContain('the next push is in 2000 ms')
 
       t.answer('saved')
+      t.at(3000)
       expect(ok(await t.drive())).toEqual({ pending: 0 })
       expect(t.f.pushes).toHaveLength(1)
       expect(t.warnings).toHaveLength(2)
+      expect(t.worker.pacedEntries()).toBe(0)
     },
   )
 
@@ -100,9 +109,10 @@ describe('a receiver that fails definitively', () => {
     expect(ok(await f.drive(worker))).toEqual({ pending: 1 })
     expect(warnings).toHaveLength(1)
     expect(warnings[0]).toContain('the lookup threw Error: registry broke')
+    expect(worker.pacedEntries()).toBe(1)
   })
 
-  it('a failure that clears the backoff leaves the first wait for the next unavailable answer', async () => {
+  it('a failure after unavailable answers goes on doubling the same wait', async () => {
     const t = await scripted('unavailable')
     await t.drive()
     t.at(1000)
@@ -111,10 +121,15 @@ describe('a receiver that fails definitively', () => {
     t.answer('throws')
     t.at(3000)
     await t.drive()
-    expect(t.worker.pacedEntries()).toBe(0)
+    expect(t.warnings.at(-1)).toContain('in 4000 ms')
+    expect(t.worker.pacedEntries()).toBe(1)
     t.answer('unavailable')
     await t.drive()
-    expect(t.warnings.at(-1)).toContain('in 1000 ms')
+    expect(t.push).toHaveBeenCalledTimes(3)
+    t.at(7000)
+    await t.drive()
+    expect(t.push).toHaveBeenCalledTimes(4)
+    expect(t.warnings.at(-1)).toContain('in 8000 ms')
   })
 
   it('a warning that cannot be written does not change the delivery', async () => {

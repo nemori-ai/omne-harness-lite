@@ -181,6 +181,25 @@ describe('forming the request of a named call of a loop', () => {
     expect(prepared[1]).not.toHaveProperty('history')
   })
 
+  it('passes the questions a live call asks on to Model as the node wrote them (C503)', async () => {
+    const { calls, prepared, gated } = world()
+    const asks = [{ name: 'end_call', about: 'caller', instructions: 'True when: bye.', from: 0.9 }]
+    const asking: LoopNamedCall = {
+      command: 'live',
+      fields: { model: 'v-1', instructions: 'be brief', asks },
+    }
+    calls.gate(asking)
+    expect(gated).toStrictEqual([
+      { command: 'live', params: { model: 'v-1', instructions: 'be brief', asks } },
+    ])
+    expect(await calls.form({ ...(at as object), call: asking } as never)).toMatchObject(
+      succeed({ kind: 'formed', request: { kind: 'live' } }),
+    )
+    expect(prepared).toMatchObject([{ model: 'v-1', instructions: 'be brief', asks }])
+    await calls.form({ ...(at as object), call: live } as never)
+    expect(prepared[1]).not.toHaveProperty('asks')
+  })
+
   it('answers a refusal with the sentence of Model, and waits when Model cannot be reached', async () => {
     const none = world({ profiles: () => ({ resolve: async () => succeed({ kind: 'unknown' }) }) })
     expect(await none.calls.form({ ...(at as object), call: chat } as never)).toEqual(

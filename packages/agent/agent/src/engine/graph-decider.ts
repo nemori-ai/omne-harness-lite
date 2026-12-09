@@ -3,13 +3,17 @@ import {
   NEEDS_COMPACTION,
   parseLoopGraph,
   unattendedLoopGraph,
+  type ExecutionRevision,
   type LoopAttendance,
   type LoopData,
+  type LoopDetachedStanding,
   type LoopFinalStanding,
   type LoopGraph,
   type LoopRecordView,
+  type LoopStood,
 } from '@omne-harness/agent-contract'
 import {
+  exitCounts,
   finalStanding,
   nodePath,
   standing,
@@ -18,7 +22,6 @@ import {
   type LoopBudget,
   type LoopEngineCall,
   type LoopEngineState,
-  type LoopStanding,
 } from '../graph-engine/index.ts'
 import {
   differs,
@@ -128,9 +131,8 @@ export function requestFor({ place, ask }: LoopEngineCall): LoopRequest {
   return typeof request === 'string' ? failing(place.node, request) : request
 }
 
-type Recorded = Pick<LoopRecordView, 'fed' | 'calls'>
-
-export type DetachedStanding = Readonly<{ node: string; call: number; reference: string }>
+export type LoopFolded = Pick<LoopRecordView, 'fed' | 'calls'> &
+  Readonly<{ revision: ExecutionRevision }>
 
 /** The graph engine as the decider of one drive: it folds what the record fed on from where the last wake left it. */
 export class GraphDecider {
@@ -140,17 +142,29 @@ export class GraphDecider {
   private readonly calls: LoopEngineCall[]
   private fed = 0
   private matched = 0
-  private readonly detached = new Map<string, DetachedStanding>()
+  private readonly detached = new Map<string, LoopDetachedStanding>()
+  private foldedAt: ExecutionRevision | null = null
+  private readonly woken: () => void
 
-  constructor(graph: LoopGraph, budget: LoopBudget) {
+  constructor(graph: LoopGraph, budget: LoopBudget, woken: () => void = () => {}) {
     const begun = start(graph, budget)
     this.graph = graph
     this.budget = budget
+    this.woken = woken
     this.state = begun.state
     this.calls = [...begun.calls]
   }
 
-  wake(view: Recorded, answers: Pick<ReadonlyMap<number, LoopData>, 'get'>): Wake {
+  wake(view: LoopFolded, answers: Pick<ReadonlyMap<number, LoopData>, 'get'>): Wake {
+    try {
+      return this.fold(view, answers)
+    } finally {
+      this.woken()
+    }
+  }
+
+  private fold(view: LoopFolded, answers: Pick<ReadonlyMap<number, LoopData>, 'get'>): Wake {
+    this.foldedAt = null
     for (; this.state.fault === null && this.fed < view.fed.length; this.fed += 1) {
       const call = view.fed[this.fed]!
       const asked = this.calls[call - 1]
@@ -165,11 +179,12 @@ export class GraphDecider {
       this.calls.push(...next.ok.calls)
       this.follow(asked, call, heard)
     }
+    this.foldedAt = view.revision
     return this.asked(view)
   }
 
   standingAfter(
-    view: Recorded,
+    view: LoopFolded,
     answers: Pick<ReadonlyMap<number, LoopData>, 'get'>,
   ): LoopFinalStanding {
     this.wake(view, answers)
@@ -181,22 +196,41 @@ export class GraphDecider {
     return asked === undefined ? null : nodePath(asked.place)
   }
 
-  standing(): Readonly<{ graph: LoopStanding; detached: readonly DetachedStanding[] }> {
-    return { graph: standing(this.graph, this.state), detached: [...this.detached.values()] }
+  standing(): LoopStood | null {
+    const revision = this.foldedAt
+    if (revision === null) return null
+    const root = standing(this.graph, this.state)
+    const exits = exitCounts(this.graph, this.state)
+    return { revision, root, detached: [...this.detached.values()], exits }
   }
 
   private follow(asked: LoopEngineCall, call: number, heard: LoopData): void {
-    const reference = said(said(heard, 'backgrounded') ?? null, 'call')
-    if (typeof reference === 'string')
-      this.detached.set(reference, { node: asked.place.node, call, reference })
+    const node = nodePath(asked.place)
+    this.detach(node, call, said(heard, 'backgrounded') ?? null)
+    const outcomes = said(heard, 'outcomes')
+    if (Array.isArray(outcomes))
+      for (const one of outcomes)
+        if (said(one, 'kind') === 'background') this.detach(node, call, one)
     const inputs = said(heard, 'inputs')
     if (!Array.isArray(inputs)) return
     for (const input of inputs)
       this.detached.delete(String(said(said(input, 'background') ?? null, 'call')))
   }
 
+  private detach(node: string, call: number, went: LoopData): void {
+    const reference = said(went, 'call')
+    const session = said(went, 'session')
+    if (typeof reference === 'string')
+      this.detached.set(reference, {
+        node,
+        call,
+        reference,
+        ...(typeof session === 'string' ? { session } : {}),
+      })
+  }
+
   // A call within the record must be the recorded one; a call beyond it is asked now.
-  private asked(view: Recorded): Wake {
+  private asked(view: LoopFolded): Wake {
     const { fault } = this.state
     const requests = this.calls.slice(this.matched).map(requestFor)
     if (fault?.kind === 'evaluation')
@@ -215,17 +249,20 @@ export class GraphDecider {
   }
 }
 
-/** The decider of a drive on this graph; where nobody attends, on the graph derived from it that waits for no person. */
+/** The graph an execution runs on this written one; where nobody attends, the graph derived from it that waits for no person. */
+export function runGraph(raw: LoopData, attendance: LoopAttendance): LoopGraph {
+  const parsed = parseLoopGraph(raw, LOOP_DEFINITION_CATALOG)
+  if ('ok' in parsed)
+    return attendance === 'unattended' ? unattendedLoopGraph(parsed.ok) : parsed.ok
+  const found = parsed.failure.map(({ node, exit, reason }) => located(node, exit, reason))
+  throw new TypeError(`the loop's graph does not pass its check: ${found.join('; ')}`)
+}
+
 export function graphDecider(
   raw: LoopData,
   budget: LoopBudget,
   attendance: LoopAttendance,
+  woken?: () => void,
 ): GraphDecider {
-  const parsed = parseLoopGraph(raw, LOOP_DEFINITION_CATALOG)
-  if ('ok' in parsed) {
-    const graph = attendance === 'unattended' ? unattendedLoopGraph(parsed.ok) : parsed.ok
-    return new GraphDecider(graph, budget)
-  }
-  const found = parsed.failure.map(({ node, exit, reason }) => located(node, exit, reason))
-  throw new TypeError(`the loop's graph does not pass its check: ${found.join('; ')}`)
+  return new GraphDecider(runGraph(raw, attendance), budget, woken)
 }

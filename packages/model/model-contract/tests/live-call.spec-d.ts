@@ -1,6 +1,7 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type {
   ControlState,
+  LiveAsk,
   LiveCommand,
   LiveCommandOutcome,
   LiveCommandReceipt,
@@ -47,7 +48,7 @@ it('an end answers the control state, as a cancel does', () => {
 
 it('events are numbered frames, and a run of dropped numbers is a gap', () => {
   expectTypeOf<LiveEvent['t']>().toEqualTypeOf<
-    'started' | 'transcript' | 'delegation' | 'asleep' | 'command'
+    'started' | 'transcript' | 'answer' | 'delegation' | 'asleep' | 'command'
   >()
   expectTypeOf<Extract<LiveEvent, { t: 'command' }>['id']>().toEqualTypeOf<ModelOperationId>()
   expectTypeOf<Extract<LiveFrame, { seq: number }>['event']>().toEqualTypeOf<LiveEvent>()
@@ -65,4 +66,21 @@ it('the preparation forms a live request from a model and the instructions', () 
   type Prepare = ModelLivePreparation<string>['prepare']
   expectTypeOf<Parameters<Prepare>[0]['instructions']>().toEqualTypeOf<string>()
   expectTypeOf<Answer<Prepare>>().toExtend<{ ok: LiveModelRequest } | { failure: unknown }>()
+})
+
+it('a live request may ask questions, each of one side, with a line; the answer names the question and the side (C503)', () => {
+  expectTypeOf<LiveAsk>().toEqualTypeOf<
+    Readonly<{ name: string; about: 'caller' | 'model'; instructions: string; from: number }>
+  >()
+  expectTypeOf<LiveModelRequest['asks']>().toEqualTypeOf<readonly LiveAsk[] | undefined>()
+  expectTypeOf<Extract<LiveEvent, { t: 'answer' }>>().toEqualTypeOf<
+    Readonly<{
+      t: 'answer'
+      name: string
+      who: 'caller' | 'model'
+      probability: number
+      startMs: number
+      endMs: number
+    }>
+  >()
 })

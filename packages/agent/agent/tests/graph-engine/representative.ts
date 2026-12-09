@@ -2,8 +2,9 @@ import {
   LOOP_DEFINITION_CATALOG,
   parseLoopGraph,
   type LoopGraph,
+  type LoopRegionStanding,
 } from '@omne-harness/agent-contract'
-import type { LoopEngineCall, LoopStanding } from '../../src/graph-engine/index.ts'
+import type { LoopEngineCall } from '../../src/graph-engine/index.ts'
 import type { Asked, Bounds, ModelState } from './reference-model.ts'
 
 export function graphOf(raw: unknown): LoopGraph {
@@ -63,7 +64,7 @@ export function askedOf(calls: readonly LoopEngineCall[]): Asked[] {
 /** What the model would have for the standing of the engine, while the map is where the top stands. */
 export function modelOf(
   { n, join }: Bounds,
-  standing: LoopStanding,
+  standing: LoopRegionStanding,
 ): Pick<ModelState, 'top'> & Partial<ModelState> {
   if (standing.shares === null) return { top: standing.node }
   const inst: Record<number, string> = {}

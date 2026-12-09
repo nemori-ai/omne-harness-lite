@@ -70,7 +70,9 @@ export function createCreating(
     const from = await workOf(calls, tenant, dispatch.dispatcher)
     if (from.kind !== 'read') return undefined
     const workspace = from.value === null ? null : workspaceSelection(from.value)
-    const initial = reminderInput('instruction', input, instructionText(dispatch))
+    const initial = reminderInput('instruction', input, instructionText(dispatch), {
+      sender: parent,
+    })
     const basis = BASIS(dispatch.id)
     const { agent } = dispatch
     const loop = loopOf(dispatch)

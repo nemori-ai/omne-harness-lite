@@ -599,7 +599,12 @@ describe('how the official loop ends', () => {
     expect(await w.lastOutcome()).toBe('completed')
     const finished = landed.find(entry => entry.kind === 'finished')
     if (finished?.kind !== 'finished') throw new Error('the execution did not finish')
-    expect(finished.standing.exits).toContainEqual({ node: 'take', exit: 'taken', times: 1 })
+    expect(finished.standing.exits).toContainEqual({
+      node: 'take',
+      exit: 'taken',
+      to: 'model',
+      times: 1,
+    })
     const [ended] = w.endedRuns()
     expect((await w.runEnd(ended!.run))?.standing).toEqual(finished.standing)
   })

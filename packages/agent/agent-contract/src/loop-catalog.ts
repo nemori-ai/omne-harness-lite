@@ -230,6 +230,7 @@ export const LOOP_DEFINITION_CATALOG = {
       conversation: literal(z.literal(true)),
       voice: expression(false),
       media: expression(false),
+      asks: expression(false),
     },
     exclusive: ['conversation', 'history'],
     outcomes: ['opened', 'failed', 'blocked'],

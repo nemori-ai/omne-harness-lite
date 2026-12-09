@@ -305,10 +305,10 @@ describe('a loop execution in the Session log', () => {
     expect((await read(s)).entries.at(-1)).toEqual(sent(first))
   })
 
-  it('keeps what a call of the loop left for a person: its node and the digests of what it was asked and how it ended (C311)', async () => {
+  it('keeps what a call of the loop left for a person: its node and the digests of what it was asked and what the graph heard (C311)', async () => {
     const s = await loopScene('loop-recorded')
     const request = { name: 'read_file', arguments: { path: 'NOTES.md' } }
-    const answer = { kind: 'inline' as const, value: { ok: false, blocked: true, text: 'no' } }
+    const answer = { kind: 'heard' as const, value: { ok: false, blocked: true, text: 'no' } }
     const event = { kind: 'call-recorded' as const, call: 1, node: 'fan/read', request, answer }
     const next = { ...event, call: 2, node: 'fan/write' }
     const { write } = await taking(s, 1)
@@ -329,7 +329,7 @@ describe('a loop execution in the Session log', () => {
       .entriesOf(s.access.tenant, s.access.session)
       .filter(row => row.kind === 'run.call-recorded')
       .map(row => rowData(row)['record'])
-    const kept = { request: digest(request), outcome: { kind: 'inline', answer: digest(answer) } }
+    const kept = { request: digest(request), outcome: { kind: 'heard', answer: digest(answer) } }
     expect(records).toEqual([
       { call: 1, node: 'fan/read', ...kept },
       { call: 2, node: 'fan/write', ...kept },
@@ -348,7 +348,7 @@ describe('a loop execution in the Session log', () => {
       cause: { owner: 'agent', record: 'run/loop/stopped', revision: '1', digest: 'sha256:x' },
     }
     const standing = {
-      exits: [{ node: 'take', exit: 'taken', times: 1 }],
+      exits: [{ node: 'take', exit: 'taken', to: 'model', times: 1 }],
       shares: [{ node: 'fan', returned: 2, raised: 0, withdrawn: 1 }],
       stopped: [],
     }

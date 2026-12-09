@@ -13,6 +13,7 @@ import type {
 } from '@omne-harness/model-contract/provider'
 import type { ExchangeResources } from './http.ts'
 import { openProductFiles, type ProductFiles } from './product-files.ts'
+import { withWords, wordsOfBody } from './upstream-words.ts'
 
 export type JobRoute = Readonly<{
   submission: URL
@@ -351,7 +352,12 @@ export async function followJob(
   if (RUNNING.has(state)) return { kind: 'running' }
   if (CANCELLED.has(state))
     return finished([{ kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } }])
-  if (FAILED.has(state)) return failed('output-unavailable', 'job-failed', null)
+  if (FAILED.has(state))
+    return failed(
+      'output-unavailable',
+      withWords('job-failed', wordsOfBody(got.bytes.toString('utf8'))),
+      null,
+    )
   if (!COMPLETED.has(state)) return failed('upstream-protocol', 'job-status-unknown', null)
   if (job.result === null) {
     const listed = listProducts(body ?? {})

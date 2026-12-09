@@ -50,7 +50,7 @@ export function createFilesAuthor(
       filesCommands,
       ['files'],
       maximum,
-      'Paths are absolute or relative to the working directory of the session, the same directory where Shell starts. A call with no working directory takes absolute paths only. Resolution grants no access: a path outside the authorized files is still refused. open reads one static PNG, JPEG or WebP picture within the configured limits and returns it for the model to see; an animated, damaged or oversized picture is refused. publish stores the current complete file as an immutable downloadable version. Use publish for deliverables, then copy the returned link into the final response. preview also requests that the current session open the published version; it does not confirm a client displayed it. A path in prose does not publish a file. Text is UTF-8 with original line endings. Patch preflight changes nothing. Unknown batches must be recovered by their original identity, never resubmitted. A version is an observation, not authorization. Every final text has resultMaxBytes as its byte bound. Truncation preserves head and tail when the bound can hold its marker.',
+      'Paths are absolute or relative to the working directory of the session, the same directory where Shell starts. A call with no working directory takes absolute paths only. Resolution grants no access: a path outside the authorized files is still refused. open reads one static PNG, JPEG or WebP picture within the configured limits and returns it for the model to see; an animated, damaged or oversized picture is refused. publish stores the current complete file as an immutable downloadable version. Use publish for deliverables, then copy the returned link into the final response. preview also requests that the current session open the published version; it does not confirm a client displayed it. save writes the original bytes of a content reference this tenant keeps, such as a generated image, video or audio, to a file so programs can work on it; publish the result to hand it back. A path in prose does not publish a file. Text is UTF-8 with original line endings. Patch preflight changes nothing. Unknown batches must be recovered by their original identity, never resubmitted. A version is an observation, not authorization. Every final text has resultMaxBytes as its byte bound. Truncation preserves head and tail when the bound can hold its marker.',
       (command, args, environment) => executeFiles(command, args, environment, maximum),
       {
         gates: FILES_GATES,
@@ -88,6 +88,7 @@ const FILES_GATES: CommandGates = {
     find: 'read',
     info: 'read',
     write: 'write',
+    save: 'write',
     edit: 'write',
     patch: 'write',
     move: 'write',
@@ -148,7 +149,7 @@ async function executeFiles(
   maximum: number,
 ): Promise<Answer> {
   const { value, note } = await placed(environment, async (files, directory) => {
-    const answer = await executeCommand(command, args, files, maximum, directory)
+    const answer = await executeCommand(command, args, files, environment.media, maximum, directory)
     const said = { command, args, scope: environment.scope, directory }
     return { ...answer, text: explainedRefusal(answer.text, said) }
   })
@@ -202,6 +203,7 @@ function answered<T>(
   return result.kind === 'done' ? { text, data: data(result.value) } : { text }
 }
 type Files = FilesAuthorEnvironment['files']
+const writeModeOf = (args: Arguments) => (args.text('mode') === 'create' ? 'create' : 'replace')
 async function readPage(files: Files, args: Arguments, header: string, maximum: number) {
   const offset = args.number('offset_bytes', 0)
   const result = await files.read({
@@ -256,26 +258,50 @@ async function executeCommand(
   command: string,
   args: Arguments,
   files: Files,
+  media: FilesAuthorEnvironment['media'],
   maximum: number,
   directory: WorkingDirectory | undefined,
 ): Promise<Answer> {
   const path = args.text('path')
   const header = headerOf(path, directory)
   const identified = (value: FileIdentity) => ({ version: value.version })
+  const parents = async (): Promise<Answer | undefined> => {
+    const parent = args.flag('parents') ? parentOf(path) : undefined
+    if (parent === undefined) return undefined
+    const made = await files.mkdir({ path: parent, parents: true })
+    return made.kind === 'done' || (made.kind === 'rejected' && made.reason === 'conflict')
+      ? undefined
+      : { text: confirmation(made, () => '') }
+  }
   const operations: Record<string, () => Promise<Answer>> = {
     read: async () => readPage(files, args, header, maximum),
+    save: async () => {
+      const original = await media.read({ ref: args.reference('ref') })
+      if ('failure' in original)
+        return { text: `rejected ${header} reason=${original.failure.reason}` }
+      const { mediaType, bytes } = original.ok
+      const unmade = await parents()
+      if (unmade !== undefined) return unmade
+      return answered(
+        await files.write({ path, bytes, mode: writeModeOf(args) }),
+        value =>
+          `${header} media_type=${mediaType} bytes=${bytes.byteLength} ${identityText(value)} write_effect=${writeEffectOf(value)}`,
+        value => ({
+          version: value.version,
+          effect: writeEffectOf(value),
+          media_type: mediaType,
+          bytes: bytes.byteLength,
+        }),
+      )
+    },
     write: async () => {
-      const parent = args.flag('parents') ? parentOf(path) : undefined
-      if (parent !== undefined) {
-        const made = await files.mkdir({ path: parent, parents: true })
-        if (made.kind !== 'done' && !(made.kind === 'rejected' && made.reason === 'conflict'))
-          return { text: confirmation(made, () => '') }
-      }
+      const unmade = await parents()
+      if (unmade !== undefined) return unmade
       return answered(
         await files.write({
           path,
           bytes: new TextEncoder().encode(args.text('text')),
-          mode: args.text('mode') === 'create' ? 'create' : 'replace',
+          mode: writeModeOf(args),
           ...expected(args),
         }),
         value => `${header} ${identityText(value)} write_effect=${writeEffectOf(value)}`,

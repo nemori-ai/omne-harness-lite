@@ -65,6 +65,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
   }
   walk(client.root)
   expect(points.toSorted()).toEqual([
+    'agent.session-loop',
     'assets.category',
     'assets.category-page',
     'assets.control',

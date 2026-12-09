@@ -169,7 +169,7 @@ describe('a dispatch that names a loop, on the release tree', () => {
         const target = { tenant: tenantOf(savedTenant(tree.home)), session: child }
         expect(await tree.clients.session['read-loop-selection'](target)).toMatchObject({
           outcome: 'succeeded',
-          body: { loop: 'terse' },
+          body: { loop: 'terse', selected: 'named' },
         })
         expect(await sessions()).toHaveLength(before + 1)
       })

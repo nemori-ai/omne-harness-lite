@@ -109,7 +109,11 @@ export function createSending(
           tenant: legal,
           session: to,
           operation: identities.accept,
-          value: reminderInput(source, identities.input, text, input.media, said),
+          value: reminderInput(source, identities.input, text, {
+            media: input.media,
+            said,
+            sender: sessionId(input.from.session),
+          }),
         }),
       )
       if (answer === 'unknown') return { kind: 'unknown' }

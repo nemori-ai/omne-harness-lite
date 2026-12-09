@@ -74,6 +74,7 @@ export abstract class AgentJournalService<P> extends Service implements AgentJou
   abstract readonly submit: AgentJournal<P>['submit']
   abstract readonly control: AgentJournal<P>['control']
   abstract readonly acknowledge: AgentJournal<P>['acknowledge']
+  abstract readonly abandon: AgentJournal<P>['abandon']
   abstract readonly recordResult: AgentJournal<P>['recordResult']
   abstract readonly recordControl: AgentJournal<P>['recordControl']
   abstract readonly inputs: AgentJournal<P>['inputs']

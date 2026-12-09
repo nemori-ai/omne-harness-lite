@@ -33,6 +33,10 @@ export function createContextCompactionPlugin(input: CompactionPluginInput): Plu
       let running = false
       let timer: ReturnType<typeof setTimeout> | null = null
       let after: string | null = null
+      // A pass reads every page once. It is followed by another only while there is work: a task
+      // that was pending, a page that could not be read, or an admission that came meanwhile.
+      let owed = false
+      let asked = false
       const logger = ctx.logger('context-compaction')
       // What keeps failing is retried every poll; its cause is logged when it changes.
       const causes = new Map<string, string>()
@@ -44,7 +48,11 @@ export function createContextCompactionPlugin(input: CompactionPluginInput): Plu
         }
       }
       function schedule(delay: number) {
-        if (closed || running) return
+        if (closed) return
+        if (running) {
+          asked = true
+          return
+        }
         if (timer !== null) clearTimeout(timer)
         timer = setTimeout(() => {
           timer = null
@@ -55,6 +63,7 @@ export function createContextCompactionPlugin(input: CompactionPluginInput): Plu
       async function pump() {
         if (closed || running) return
         running = true
+        let failed = false
         try {
           const page = await options.store.pending({
             authority: options.authority,
@@ -63,9 +72,11 @@ export function createContextCompactionPlugin(input: CompactionPluginInput): Plu
           })
           if ('failure' in page) {
             report('pending compaction tasks unreadable', canonical(page.failure))
+            failed = true
             return
           }
           report('pending compaction tasks unreadable', null)
+          owed ||= page.ok.refs.length > 0
           after = page.ok.next
           for (const ref of page.ok.refs) {
             if (closed) break
@@ -77,9 +88,14 @@ export function createContextCompactionPlugin(input: CompactionPluginInput): Plu
           }
         } catch (error) {
           logger.error('compaction reconciliation threw: %s', String(error))
+          failed = true
         } finally {
           running = false
-          schedule(after === null ? pollMs : 0)
+          const soon = asked || (after !== null && !failed)
+          const again = soon || owed || failed
+          asked = false
+          if (after === null) owed = false
+          if (again) schedule(soon ? 0 : pollMs)
         }
       }
       class BoundService extends ContextCompactionService<unknown> {

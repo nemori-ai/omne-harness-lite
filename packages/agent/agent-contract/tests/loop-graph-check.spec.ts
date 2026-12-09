@@ -254,6 +254,8 @@ describe('what the check refuses in the shape of a graph', () => {
       expect(placed({ ...node, conversation: false })).toEqual([wrong('invalid-field')])
       expect(placed({ ...node, conversation: 'yes' })).toEqual([wrong('invalid-field')])
       expect(placed({ ...node, media: 7 })).toEqual([wrong('invalid-field')])
+      expect(placed({ ...node, conversation: true, asks: "[{'name': 'end_call'}]" })).toEqual([])
+      expect(placed({ ...node, asks: 7 })).toEqual([wrong('invalid-field')])
       const graph = fanning()
       graph['nodes']['each']['body']['nodes']['read'] = {
         ...node,

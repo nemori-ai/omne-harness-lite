@@ -53,9 +53,9 @@ describe('sources', () => {
     }
   })
 
-  it('counts 78 allowing cells in the Session table and 19 in the Agent table', () => {
+  it('counts 78 allowing cells in the Session table and 21 in the Agent table', () => {
     expect(auditPolicy().session.allowedCells).toBe(79)
-    expect(auditPolicy().agent.allowedCells).toBe(19)
+    expect(auditPolicy().agent.allowedCells).toBe(21)
   })
 
   it('rejects an empty citation at construction', () => {

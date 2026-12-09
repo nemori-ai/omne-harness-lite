@@ -37,7 +37,12 @@ type Store = ToolMediaStore<typeof principalA>
 const unasked = async (): Promise<never> => {
   throw new Error('not asked')
 }
-const storeOf = (parts: Partial<Store>): Store => ({ put: unasked, hold: unasked, ...parts })
+const storeOf = (parts: Partial<Store>): Store => ({
+  put: unasked,
+  hold: unasked,
+  read: unasked,
+  ...parts,
+})
 
 function environment(media: () => Store | undefined, call = 'call') {
   return createAuthorEnvironment({
@@ -151,6 +156,34 @@ describe('the author hands a product over through the environment (TL-60)', () =
     const throwing = environment(() => storeOf({}))
     expect(await throwing.media.hold({ ref: product.ref })).toEqual({
       failure: { kind: 'unknown', operation: 'media.hold', reason: 'the store did not answer' },
+    })
+  })
+  it('reads the original of a reference in the tenant of the call, and gives the bytes back as they are', async () => {
+    const read = vi.fn<Store['read']>(async () => succeed(png))
+    const value = environment(() => storeOf({ read }))
+    expect(await value.media.read({ ref: product.ref })).toEqual({ ok: png })
+    expect(read.mock.calls).toEqual([
+      [{ principal: principalA, tenant: tenantA, ref: product.ref }],
+    ])
+  })
+
+  it('answers a read with no provider unavailable, a refusal as it is, a throw unavailable: nothing was changed', async () => {
+    expect(await environment(() => undefined).media.read({ ref: product.ref })).toEqual({
+      failure: {
+        kind: 'unavailable',
+        operation: 'media.read',
+        reason: 'no provider keeps media on this host',
+      },
+    })
+    const refusal = {
+      kind: 'invalid',
+      reason: 'the reference is not a medium of this tenant',
+    } as const
+    const refusing = environment(() => storeOf({ read: async () => fail(refusal) }))
+    expect(await refusing.media.read({ ref: product.ref })).toEqual({ failure: refusal })
+    const throwing = environment(() => storeOf({}))
+    expect(await throwing.media.read({ ref: product.ref })).toEqual({
+      failure: { kind: 'unavailable', operation: 'media.read', reason: 'media did not answer' },
     })
   })
 })

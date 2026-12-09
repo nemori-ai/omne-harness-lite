@@ -17,7 +17,7 @@ const EXPECTED: Readonly<
   ],
   Files: [
     ['read', 'auto', ['help', 'read', 'open', 'list', 'find', 'info', 'preview', 'publish']],
-    ['write', 'ask', ['write', 'edit', 'patch', 'move', 'copy', 'delete', 'mkdir']],
+    ['write', 'ask', ['write', 'save', 'edit', 'patch', 'move', 'copy', 'delete', 'mkdir']],
   ],
   Tools: [
     ['discover', 'auto', ['help', 'search', 'inspect', 'read_result']],

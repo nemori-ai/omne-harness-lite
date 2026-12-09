@@ -114,5 +114,8 @@ export async function readLoopSelection(
   const now = await current(ports, admitted.access)
   if (now === 'unavailable') return UNAVAILABLE
   if (now.kind === 'refused') return refused('read-loop-selection', now.failure)
-  return { outcome: 'succeeded', body: { loop: now.loop, revision: now.revision } }
+  return {
+    outcome: 'succeeded',
+    body: { loop: now.loop, selected: now.selected, revision: now.revision },
+  }
 }

@@ -48,10 +48,13 @@ const SEVEN: readonly LiveFrameFact[] = [
   { call, kind: 'gap', from: 7, to: 8 },
   { call, kind: 'ended' },
 ]
+// Every kind of frame once: an answer comes on the live-call source, as a delegation does (C503).
+const EVERY: readonly LiveFrameFact[] = [...SEVEN, { call, kind: 'answer', seq: 9 }]
 const SOURCE_OF: Readonly<Record<LiveFrameFact['kind'], InputSourceName>> = {
   started: TRACE,
   transcript: TRACE,
   delegation: LIVE,
+  answer: LIVE,
   asleep: TRACE,
   awake: TRACE,
   command: TRACE,
@@ -79,13 +82,13 @@ describe('a live call brings inputs of two sources (SE-48, Session SPEC: input s
     const { s } = await openedLive()
     const snapshot = await s.read()
     for (const run of [snapshot.run, { kind: 'none' } as const]) {
-      const decided = SEVEN.map(frame => {
+      const decided = EVERY.map(frame => {
         const { routed } = routedOf({ ...snapshot, run }, frame)
         return [frame.kind, routed.source.name, routed.source.wakes]
       })
       const active = run.kind === 'active'
       expect(decided).toEqual(
-        SEVEN.map(frame => [
+        EVERY.map(frame => [
           frame.kind,
           SOURCE_OF[frame.kind],
           SOURCE_OF[frame.kind] === LIVE && active,
@@ -106,14 +109,14 @@ describe('a live call brings inputs of two sources (SE-48, Session SPEC: input s
   it('hides the message of a trace input and of a gap from the model, never from people', async () => {
     const { s } = await openedLive()
     const snapshot = await s.read()
-    const seen = SEVEN.map(frame => {
+    const seen = EVERY.map(frame => {
       const { message } = routedOf(snapshot, frame)
       return [frame.kind, message.blocks.map(block => block.visibility)]
     })
     const hidden = { toHuman: true, toModel: false }
     const shown = { toHuman: true, toModel: true }
     expect(seen).toEqual(
-      SEVEN.map(frame => [
+      EVERY.map(frame => [
         frame.kind,
         [SOURCE_OF[frame.kind] === TRACE || frame.kind === 'gap' ? hidden : shown],
       ]),

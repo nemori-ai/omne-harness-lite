@@ -68,12 +68,15 @@ import { adoptedRequestsOf } from './adopted-requests.ts'
 import { EXEC_FAMILY } from '../journal/items.ts'
 import { readOpenItems } from './item-read.ts'
 import { readerOf, readOpenExecutions } from './journal-read.ts'
+import { readKeptValue } from './kept-blobs.ts'
+import { SessionKeptValues } from './kept-values.ts'
 import { sessionLoopGraphs } from './loop-graphs.ts'
 import { resolveDomain } from './journal-state.ts'
 import { announcePublished } from './published-queue.ts'
 import { createSqlCompactionInputs } from './compaction-inputs-sql.ts'
 import { readGuidanceHistory } from './guidance-history.ts'
 import { createModelReminders } from './model-reminders.ts'
+import { forwardedWrites } from './journal-writes.ts'
 import type { StepDirectory } from './working-directory-step.ts'
 import type { DescriptorCatalog } from '@omne-harness/runtime-context-contract'
 import {
@@ -287,13 +290,7 @@ export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalO
 
   const journal: Journal<P> = {
     capabilities: CAPABILITIES,
-    attach: input => written('attach', input, j => j.attach(input)),
-    detach: input => written('detach', input, j => j.detach(input)),
-    submit: input => written('submit', input, j => j.submit(input)),
-    control: input => written('control', input, j => j.control(input)),
-    acknowledge: input => written('acknowledge', input, j => j.acknowledge(input)),
-    recordResult: input => written('recordResult', input, j => j.recordResult(input)),
-    recordControl: input => written('recordControl', input, j => j.recordControl(input)),
+    ...forwardedWrites<P>(written),
     inputs: input => routed('inputs', input, j => j.inputs(input)),
     reach: input => routed('reach', input, j => j.reach(input)),
     query: input => routed('query', input, j => j.query(input)),
@@ -670,6 +667,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
   readonly submit: AgentJournal<unknown>['submit']
   readonly control: AgentJournal<unknown>['control']
   readonly acknowledge: AgentJournal<unknown>['acknowledge']
+  readonly abandon: AgentJournal<unknown>['abandon']
   readonly recordResult: AgentJournal<unknown>['recordResult']
   readonly recordControl: AgentJournal<unknown>['recordControl']
   readonly inputs: AgentJournal<unknown>['inputs']
@@ -763,6 +761,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
     this.submit = journal.submit
     this.control = journal.control
     this.acknowledge = journal.acknowledge
+    this.abandon = journal.abandon
     this.recordResult = journal.recordResult
     this.recordControl = journal.recordControl
     this.inputs = journal.inputs
@@ -785,10 +784,9 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
         ),
     )
     new SessionLogLoopJournal(ctx, routed.loopJournal)
-    new SessionLoopGraphs(
-      ctx,
-      sessionLoopGraphs({ storage: ctx.storage, tenantDomainLookup: ctx.tenantDomainLookup }),
-    )
+    const kept = { storage: ctx.storage, tenantDomainLookup: ctx.tenantDomainLookup }
+    new SessionLoopGraphs(ctx, sessionLoopGraphs(kept))
+    new SessionKeptValues(ctx, input => readKeptValue(kept, input))
     new SessionExecutionStatus(ctx, routed.status)
     new SessionLogJournalEntries(ctx, routed.entries)
     new SessionLogMaterials(ctx, routed.materials)

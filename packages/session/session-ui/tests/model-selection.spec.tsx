@@ -7,7 +7,7 @@ import {
   type ModelChoiceListing,
   type ModelChoiceSource,
 } from '../src/model/model-selection.ts'
-import { HeadingEntriesContext } from '../src/view/heading-fold.tsx'
+import { OpenHistoryContext } from '../src/view/open-history.ts'
 import { createModelChoiceAsk, ModelChoiceAskContext } from '../src/model/model-choice-ask.ts'
 import { ModelAction } from '../src/view/model-selection.tsx'
 
@@ -504,9 +504,9 @@ describe('the model in the heading of a conversation', () => {
       ),
     ]
     render(
-      <HeadingEntriesContext.Provider value={entries}>
+      <OpenHistoryContext.Provider value={{ entries, loaded: true }}>
         <ModelAction store={store} tenant={TENANT} session={SESSION} />
-      </HeadingEntriesContext.Provider>,
+      </OpenHistoryContext.Provider>,
     )
     await settle()
     await choose('模型', 'claude-y')

@@ -469,6 +469,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'sessionAdoptedRequests',
       'sessionExecutionLog',
       'sessionExecutionStatus',
+      'sessionKeptValues',
       'sessionModelHistoryReadiness',
     ],
     injects: [

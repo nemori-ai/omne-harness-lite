@@ -30,12 +30,12 @@ import {
   type FoldedOption,
   groupsOf,
   HeadingChoice,
-  HeadingEntriesContext,
   useHeadingFolded,
   useHeadingOpening,
   useHeadingRead,
   useSaidOnce,
 } from './heading-fold.tsx'
+import { OpenHistoryContext } from './open-history.ts'
 import { useModelChoiceAsked } from '../model/model-choice-ask.ts'
 import { sessionHeaderModel } from '../parts.ts'
 import { outcomeSentence } from '../model/notices.ts'
@@ -184,7 +184,7 @@ export function ModelAction({ store, tenant, session }: Props) {
   const view = useSyncExternalStore(subscribe, () => store.read(tenant, session))
   const where = useMemo(() => ({ tenant, session }), [tenant, session])
   const listing = useOffered(store, where, inBar)
-  const entries = useContext(HeadingEntriesContext)
+  const { entries } = useContext(OpenHistoryContext)
   const [said, say] = useState<string | null>(null)
   useSaidOnce(said, say)
   const [open, setOpen] = useAskedOpen({ store, tenant, session }, inBar)

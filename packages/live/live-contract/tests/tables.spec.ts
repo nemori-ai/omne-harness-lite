@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  decide,
-  openLeg,
-  type LegDecision,
-  type LegEffect,
-  type LegOperation,
-} from '../src/decide.ts'
+import { decide, type LegDecision, type LegEffect, type LegOperation } from '../src/decide.ts'
 import type { Leg, LegState } from '../src/values.ts'
 import {
   CONNECTED,
@@ -57,6 +51,15 @@ const fresh: Leg = {
   phase: { state: 'ready' },
 }
 const superseded = ended(READY, { kind: 'superseded', by: FRESH })
+// A fresh leg is opened with its expiry armed and its input given to the session, written out rather than taken from openLeg.
+const opened = (login: string, request: string, offer: string): LegDecision => ({
+  kind: 'execute',
+  legs: [{ ref: FRESH, login, request, offer, phase: { state: 'ready' } }],
+  effects: [
+    { effect: 'arm-expiry', leg: FRESH },
+    { effect: 'deliver-input', leg: FRESH, login },
+  ],
+})
 const endAs = (leg: Leg, reason: object, cancelled: boolean): LegDecision => {
   const next = ended(leg, reason)
   return {
@@ -116,7 +119,7 @@ const TABLE: Record<LegState, Record<Column, LegDecision>> = {
     expire: NO_TIMER,
   },
   ended: {
-    offer: openLeg(NEW_REQUEST),
+    offer: opened('me', 'r2', 'o2'),
     leave: { kind: 'idempotent', leg: ENDED },
     take: { kind: 'refuse', reason: 'not-ready' },
     answer: { kind: 'refuse', reason: 'peer-gone' },
@@ -159,7 +162,7 @@ describe('an offer again, in each state', () => {
       TABLE.connected.offer,
       { kind: 'refuse', reason: 'already-in-call' },
     ],
-    ['ended', { kind: 'idempotent', leg: ENDED }, TABLE.ended.offer, openLeg(OTHER_LOGIN)],
+    ['ended', { kind: 'idempotent', leg: ENDED }, TABLE.ended.offer, opened('other', 'r1', 'o1')],
   ]
   it.each(ROWS)(
     '%s: the same request, a new request, another login',

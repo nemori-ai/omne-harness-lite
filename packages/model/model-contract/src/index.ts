@@ -27,6 +27,7 @@ export type {
   LlmModelRequest,
   DecisionsModelRequest,
   LiveModelRequest,
+  LiveAsk,
   LiveRequest,
   GenerationModelRequest,
   GenerationRequest,

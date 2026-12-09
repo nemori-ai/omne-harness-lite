@@ -121,3 +121,23 @@ it('holds LV-1, LV-2 and that ending is absorbing under any sequence of operatio
   console.log(`live legs property: ${String(seen.size)} distinct sequences of ${String(RUNS)}`)
   expect(seen.size).toBeGreaterThan(RUNS / 2)
 })
+
+it('following a superseded leg stops at the last one it can find, and at a loop', () => {
+  const ref = (leg: string): LegRef => ({ tenant: T, session: 's', leg })
+  const gone = (leg: string, by: string): Leg => ({
+    ref: ref(leg),
+    login: 'me',
+    request: leg,
+    offer: leg,
+    phase: { state: 'ended', reason: { kind: 'superseded', by: ref(by) } },
+  })
+  const known = new Map([
+    ['a', gone('a', 'b')],
+    ['b', gone('b', 'missing')],
+    ['x', gone('x', 'y')],
+    ['y', gone('y', 'x')],
+  ])
+  const find = (each: LegRef) => known.get(each.leg)
+  expect(follow(gone('a', 'b'), find).ref.leg).toBe('b')
+  expect(follow(gone('x', 'y'), find).ref.leg).toBe('x')
+})
