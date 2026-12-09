@@ -325,9 +325,9 @@ describe('what the host does with the reports of the loop engine', () => {
     }
     const keep = { arm() {}, disarm() {}, warn() {} }
     const reports = engineReports(binding, routingHold(entry, keep), { halts }, () => undefined)
-    reports.stopped(EXECUTION, null, 2)
+    reports.stopped(EXECUTION, null, 2, false)
     expect(entry.failedRuns.size).toBe(0)
-    reports.stopped(EXECUTION, REFUSED, 2)
+    reports.stopped(EXECUTION, REFUSED, 2, false)
     expect([...entry.failedRuns]).toEqual([[EXECUTION, 'failure=invalid']])
   })
 
@@ -339,9 +339,10 @@ describe('what the host does with the reports of the loop engine', () => {
     const reports = engineReports(binding, host, { halts }, () => {
       settled += 1
     })
-    reports.stopped(EXECUTION, null, 2)
+    reports.stopped(EXECUTION, null, 2, false)
     expect(warned).toEqual([])
-    for (let stop = 0; stop < DEFAULT_HALT_LIMIT; stop += 1) reports.stopped(EXECUTION, REFUSED, 2)
+    for (let stop = 0; stop < DEFAULT_HALT_LIMIT; stop += 1)
+      reports.stopped(EXECUTION, REFUSED, 2, false)
     expect(settled).toBe(DEFAULT_HALT_LIMIT + 1)
     expect(warned).toHaveLength(DEFAULT_HALT_LIMIT)
     expect(warned[0]).toContain(`instance=${INSTANCE} execution=${EXECUTION} step=call-2 failure=`)
@@ -365,16 +366,16 @@ describe('what the host does with the reports of the loop engine', () => {
     const halts = createHaltLedger({ limit: DEFAULT_HALT_LIMIT, capacity: HALT_LEDGER_EXECUTIONS })
     const host = { warn: () => undefined, failed() {} }
     const reports = engineReports(binding, host, { halts }, () => undefined)
-    reports.stopped(EXECUTION, REFUSED, 2)
-    reports.stopped(EXECUTION, REFUSED, 2)
-    reports.stopped(EXECUTION, REFUSED, 3)
+    reports.stopped(EXECUTION, REFUSED, 2, false)
+    reports.stopped(EXECUTION, REFUSED, 2, false)
+    reports.stopped(EXECUTION, REFUSED, 3, false)
     expect(halts.refusal(EXECUTION)).toBeNull()
   })
 
   it('refuses the resume of a loop execution that stopped the limit of times, with a warn, and asks no runtime', async () => {
     const { provider, halts, warned, access } = await routed({ kind: 'none' }, 'loop')
     for (let stop = 0; stop < DEFAULT_HALT_LIMIT; stop += 1)
-      halts.record(EXECUTION, { step: 'call-2', failure: 'invalid' })
+      halts.record(EXECUTION, { step: 'call-2', failure: 'invalid', closing: false })
     const reason = 'halted 3 times at call-2 on invalid'
     const resumed = await provider.runtime.resume({
       ...caller('a'),
@@ -386,5 +387,42 @@ describe('what the host does with the reports of the loop engine', () => {
     expect(resumed).toEqual({ failure: { kind: 'invalid', field: 'execution', reason } })
     expect(warned).toEqual([`agent run is not resumed: execution=${EXECUTION} ${reason}`])
     expect(access.check.calls).toEqual([])
+  })
+
+  it('hands the engine, with a close, what it counted of the closing of that execution: nothing until the stops of closing at one step reach the limit', async () => {
+    const halts = createHaltLedger({ limit: DEFAULT_HALT_LIMIT, capacity: HALT_LEDGER_EXECUTIONS })
+    const closed: unknown[] = []
+    const engine = {
+      state: () => ({ kind: 'idle', instance: INSTANCE }),
+      close: async (input: unknown) => {
+        closed.push(input)
+        return succeed({ kind: 'closing' })
+      },
+    }
+    const host = { hold() {}, release() {}, report() {}, warn() {}, failed() {} }
+    let reports: Parameters<typeof createLoopRuntime>[2] | undefined
+    const provider = ok(
+      await withLoops(
+        async given => {
+          reports = given
+          return succeed(engine as never)
+        },
+        { instance: INSTANCE, tenant: tenants.a },
+        { selection: { read: async () => succeed({ kind: 'none' }) } } as never,
+        host,
+        { halts },
+      ),
+    )
+    const target = { ...caller('a'), execution: EXECUTION } as never
+    for (let stop = 0; stop < DEFAULT_HALT_LIMIT; stop += 1)
+      reports?.stopped(EXECUTION, REFUSED, 2, false)
+    await provider.runtime.close(target)
+    for (let stop = 0; stop < DEFAULT_HALT_LIMIT; stop += 1)
+      reports?.stopped(EXECUTION, REFUSED, 2, true)
+    await provider.runtime.close(target)
+    expect(closed).toMatchObject([
+      { execution: EXECUTION, stuck: null },
+      { execution: EXECUTION, stuck: 'halted 3 times at call-2 on invalid' },
+    ])
   })
 })

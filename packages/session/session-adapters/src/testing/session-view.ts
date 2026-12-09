@@ -39,6 +39,7 @@ export function sessionView<P>(
       control: input => invoke(input, 'journal.control', view => view.journal.control(input)),
       acknowledge: input =>
         invoke(input, 'journal.acknowledge', view => view.journal.acknowledge(input)),
+      abandon: input => invoke(input, 'journal.abandon', view => view.journal.abandon(input)),
       recordResult: input =>
         invoke(input, 'journal.recordResult', view => view.journal.recordResult(input)),
       recordControl: input =>

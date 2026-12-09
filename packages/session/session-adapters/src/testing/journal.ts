@@ -86,7 +86,6 @@ import {
   operationText,
   revisionOf,
   semanticKey,
-  sequenceOf,
   JOURNAL_OWNER,
   activeAttachment,
   exactDataFields,
@@ -123,6 +122,7 @@ import {
 import { initialInputs, inputHandoff, openedExecution, openRefusal } from './journal-open.ts'
 import { participation, producerCallOf } from './commit-steps.ts'
 import { createLoopJournal } from './journal-loop.ts'
+import { endingWrites } from './journal-ending.ts'
 
 export type JointCommitKind = Exclude<CallerCommit['kind'], 'none'>
 
@@ -134,6 +134,7 @@ export type JournalWrite =
   | 'submit'
   | 'control'
   | 'acknowledge'
+  | 'abandon'
   | 'recordResult'
   | 'recordControl'
   | 'received'
@@ -1454,37 +1455,15 @@ export function createJournal<P>(
       })
     },
 
-    acknowledge(input) {
-      const key = semanticKey('acknowledge', input)
-      return write('acknowledge', input, key, () => {
-        const found = owned(input, 'acknowledge')
-        if ('failure' in found) return answer(found)
-        const execution = found.ok
-        const original = recognizedAnswer<CommandReceipt>(state(), input, key)
-        if (original !== undefined) return answer(original)
-        const through = sequenceOf(input.through)
-        if (through === undefined || through < 1 || through > execution.events.length)
-          return answer(fail(invalid('through', 'beyond the emitted events')))
-        if (through <= execution.acknowledged)
-          return recognitionBatch(
-            reachedStamp(state(), execution.id, execution.acknowledgedAt),
-            execution.acknowledgedAt,
-            'applied',
-          )
-        return {
-          kind: 'batch',
-          facts: [{ kind: 'ack.through', sequence: through }],
-          blobs: [],
-          kinds: [],
-          derive: receiptIn,
-          project: (_batch, view) => {
-            execution.acknowledged = through
-            execution.acknowledgedAt = view.revision
-            execution.revision = view.revision
-          },
-        }
-      })
-    },
+    ...endingWrites<P>({
+      write,
+      owned,
+      recognized: (input, key) => recognizedAnswer(state(), input, key),
+      reached: (execution, revision) => reachedStamp(state(), execution.id, revision),
+      plannedReceipt,
+      appendEvents,
+      viewOf,
+    }),
 
     recordResult(input) {
       const key = semanticKey('recordResult', input)
