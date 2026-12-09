@@ -62,7 +62,7 @@ test('装一版新的页面包并切过去：先在不显示的窗口里起一�
   })
   expect(await page.evaluate(MARK)).toBeNull()
   const policy = await page.evaluate(POLICY)
-  expect(policy).toEqual(expect.stringContaining("script-src 'self'"))
+  expect(policy).toEqual(expect.stringContaining("script-src 'self' 'wasm-unsafe-eval'"))
 
   secondInstance(target, userDataDir, install(pageBundle('good', 'second')))
   await expect.poll(() => page.evaluate(MARK).catch(() => null), { timeout: 60_000 }).toBe('second')

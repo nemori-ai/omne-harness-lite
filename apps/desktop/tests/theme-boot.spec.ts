@@ -113,7 +113,7 @@ booting('首帧之前的主题与字号档（DT-20）', () => {
     expect(bootAt).toBeLessThan(html.indexOf('type="module"'))
     expect(CONTENT_SECURITY_POLICY).toContain("script-src 'self'")
     const script = CONTENT_SECURITY_POLICY.split('; ').find(item => item.startsWith('script-src '))
-    expect(script).toBe("script-src 'self'")
+    expect(script).toBe("script-src 'self' 'wasm-unsafe-eval'")
   })
 })
 
