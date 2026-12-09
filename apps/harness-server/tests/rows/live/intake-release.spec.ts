@@ -85,7 +85,12 @@ describe('the input sources of a call on the release tree (C401, C402)', () => {
               .map(entry => entry.payload as Routed)
               .filter(routed => routed.source.name === 'live.intake')
           const [first] = await routedOf(session)
-          expect(first?.said).toEqual({ source: TICKER, text: 'tick 1', content })
+          expect(first?.said).toEqual({
+            source: TICKER,
+            text: 'tick 1',
+            contents: [content],
+            carry: 1,
+          })
           const [child] = await within(
             'the spawned session',
             () => childrenOf(tree, session),

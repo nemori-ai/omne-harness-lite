@@ -1,4 +1,5 @@
 import {
+  INTAKE_CARRY,
   intakeEntryProblem,
   type IntakeContent,
   type IntakeEntry,
@@ -340,12 +341,17 @@ export class IntakeRunner implements LiveIntake, LegWatch {
     }
     item.last = now
     item.sequence += 1
-    const { text, content } = entry
+    const { text, contents = [], wake } = entry
     const given = {
       leg: call.ref,
       source: key,
       sequence: item.sequence,
-      entry: content === undefined ? { text } : { text, content: referenceOf(content) },
+      carry: item.source.carry ?? INTAKE_CARRY,
+      entry: {
+        text,
+        ...(contents.length === 0 ? {} : { contents: contents.map(referenceOf) }),
+        ...(wake === undefined ? {} : { wake }),
+      },
     }
     void this.#options.session.entry(given).catch(() => 'unknown')
   }

@@ -55,7 +55,7 @@ export function row() {
               } catch {
                 content = undefined
               }
-              host.emit(content === undefined ? { text } : { text, content })
+              host.emit(content === undefined ? { text } : { text, contents: [content] })
             }, config.everyMs)
             return () => clearInterval(timer)
           },
@@ -83,7 +83,7 @@ export function source() {
       return {
         entry: {
           text: 'tick ' + String(count) + ': the shared screen shows a note with a sum written on it',
-          content,
+          contents: [content],
         },
         cursor: count,
       }

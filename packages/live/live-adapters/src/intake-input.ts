@@ -60,21 +60,17 @@ function inputOf(
   text: string,
   visibility: Readonly<{ toHuman: boolean; toModel: boolean }>,
   said: Readonly<Record<string, unknown>>,
-  content?: IntakeContent,
+  contents: readonly IntakeContent[] = [],
 ): Ordinary {
   const id = digest(`live-intake/1:message/${input}`)
-  const medium =
-    content === undefined
-      ? []
-      : [
-          {
-            kind: kindOf(content),
-            id: `blk_${digest(`${id}/medium`).slice(0, 32)}`,
-            visibility: BOTH,
-            ref: content,
-            transcript: null,
-          },
-        ]
+  // The first original keeps the block identity an entry of one original always had.
+  const medium = contents.map((content, at) => ({
+    kind: kindOf(content),
+    id: `blk_${digest(at === 0 ? `${id}/medium` : `${id}/medium/${String(at)}`).slice(0, 32)}`,
+    visibility: BOTH,
+    ref: content,
+    transcript: null,
+  }))
   const message = {
     id: `msg_${id.slice(0, 40)}`,
     role: 'system_reminder',
@@ -115,7 +111,7 @@ export function createIntakeSessionPort(ports: IntakeSessionPorts): IntakeSessio
     return kind === 'commit-unknown' || kind === 'unavailable' ? 'unknown' : 'refused'
   }
   return {
-    entry: ({ leg, source, sequence, entry }) =>
+    entry: ({ leg, source, sequence, carry, entry }) =>
       give(leg, LIVE_INTAKE, `${leg.leg}/${source}/${String(sequence)}`, input =>
         inputOf(
           LIVE_INTAKE,
@@ -125,9 +121,13 @@ export function createIntakeSessionPort(ports: IntakeSessionPorts): IntakeSessio
           {
             source,
             text: entry.text,
-            ...(entry.content === undefined ? {} : { content: entry.content }),
+            ...(entry.contents === undefined || entry.contents.length === 0
+              ? {}
+              : { contents: entry.contents }),
+            ...(entry.wake === undefined ? {} : { wake: entry.wake }),
+            carry,
           },
-          entry.content,
+          entry.contents,
         ),
       ).catch(() => 'unknown' as const),
     stopped: ({ leg, source, reason }) =>
