@@ -317,6 +317,21 @@ function timed(suite: string, paired: PairedRun, io: Io): number {
   return decisive === 'insufficient' || decisive === undefined ? 2 : 0
 }
 
+/** What stopped a suite before its end, when something did: such a result holds no counts to compare. */
+function stoppedOf(result: Result): string | null {
+  const gate = result.gates.find(each => each.name === UNRUN && each.state === 'blocked')
+  return gate === undefined ? null : gate.detail
+}
+
+/** A side that could not be measured is no difference: the comparison is blocked, and says which side and why. */
+function unmeasuredOf(base: Result, candidate: Result): Blocked | null {
+  const [from, to] = [stoppedOf(base), stoppedOf(candidate)]
+  if (from !== null) return { state: 'blocked', reason: `the base could not be measured: ${from}` }
+  return to === null
+    ? null
+    : { state: 'blocked', reason: `the candidate could not be measured: ${to}` }
+}
+
 async function compareCommits(setting: Setting, parsed: Parsed, io: Io): Promise<number> {
   const [base = '', candidate = '', ...names] = parsed.names
   const chosen = choose(setting, names, parsed.options)
@@ -338,14 +353,15 @@ async function compareCommits(setting: Setting, parsed: Parsed, io: Io): Promise
   let worst = 0
   for (const one of chosen) {
     const from = await measured(setting, roots.base, one)
-    const again = await measured(setting, roots.base, one)
+    const again = stoppedOf(from) === null ? await measured(setting, roots.base, one) : from
     const to = await measured(setting, roots.candidate, one)
     const kept = [from, to].map((result, index) => {
       const directory = join(out, index === 0 ? 'base' : 'candidate', `${one.suite.id}.${one.tier}`)
       writeResult(directory, result)
       return directory
     })
-    const found = compareSteady(from, again, to)
+    const unmeasured = unmeasuredOf(from, to)
+    const found = unmeasured ?? compareSteady(from, again, to)
     const self =
       found.state === 'different'
         ? steadyOf('candidate', to, await measured(setting, roots.candidate, one))
@@ -357,7 +373,7 @@ async function compareCommits(setting: Setting, parsed: Parsed, io: Io): Promise
       worst,
       compared.state === 'equal' ? EXIT[outcomeOf(to)] : compared.state === 'different' ? 1 : 2,
     )
-    if (parsed.options.has('--counts-only')) continue
+    if (parsed.options.has('--counts-only') || unmeasured !== null) continue
     if (to.fitness.times === 'blocked') {
       io.out(`${one.suite.id}: times are blocked on this machine: ${to.fitness.reasons.join('; ')}`)
       worst = Math.max(worst, 2)
