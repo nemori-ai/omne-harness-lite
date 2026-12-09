@@ -83,6 +83,10 @@ const ERIN_CALLER: IntakeRunnerOptions['caller'] = async () => ({
 })
 
 async function world(caller = ERIN_CALLER) {
+  const answers: { entry: 'accepted' | 'refused' | 'unknown'; readable: boolean } = {
+    entry: 'accepted',
+    readable: true,
+  }
   const root = new Context()
   await root.plugin(DynamisService)
   await root.plugin({ name: 'point', inject: [dynamisKey], apply: declareIntakeSources })
@@ -91,7 +95,7 @@ async function world(caller = ERIN_CALLER) {
   const session: IntakeSessionPort = {
     entry: async ({ source, sequence, carry, entry, leg }) => {
       given.push({ kind: 'entry', source, detail: { leg: leg.leg, sequence, carry, entry } })
-      return 'accepted'
+      return answers.entry
     },
     stopped: async ({ source, reason }) => {
       given.push({ kind: 'stopped', source, detail: reason })
@@ -100,7 +104,10 @@ async function world(caller = ERIN_CALLER) {
   }
   const time = clock()
   const runner = new IntakeRunner({
-    read: intakeSourcesOn(dynamis, () => deployment),
+    read: intakeSourcesOn(dynamis, () => {
+      if (!answers.readable) throw new Error('the point cannot be read now')
+      return deployment
+    }),
     session,
     caller,
     clock: time,
@@ -140,7 +147,7 @@ async function world(caller = ERIN_CALLER) {
       view: async () => await legs.recognize(asked({ request: `r${String(requests)}` })),
     }
   }
-  return { root, dynamis, given, runner, legs, put, call, time }
+  return { root, dynamis, given, runner, legs, put, call, time, answers }
 }
 
 const entries = (given: readonly Given[]) => given.filter(each => each.kind === 'entry')
@@ -463,5 +470,206 @@ describe('the rate of one source', () => {
     await flush()
     const allowed = Math.ceil(1000 / 2000)
     expect([entries(given).length, runner.drops().overRate]).toEqual([allowed, 10 - allowed])
+  })
+})
+
+describe('give: a source hands one entry in at once, as the member in the call (C10)', () => {
+  const handed = (entry: unknown, request = 'r-1', more: object = {}) => ({
+    tenant: textOf(T1),
+    session: 'ses_1',
+    source: 'test.ticker',
+    member: 'acc_erin',
+    entry,
+    request,
+    ...more,
+  })
+  async function inCall(enabled = true) {
+    const w = await world()
+    const ticker = recorded('test.ticker', enabled)
+    await w.put(ticker.source)
+    const leg = await w.call()
+    await leg.connect()
+    return { ...w, ticker, leg }
+  }
+
+  it('takes it: the entry goes the way an emitted one goes, with the next number of its source', async () => {
+    const { runner, given, leg } = await inCall()
+    expect(await runner.give(handed({ text: 'now', contents: [CONTENT] }))).toEqual({
+      kind: 'accepted',
+    })
+    expect(entries(given)).toEqual([
+      {
+        kind: 'entry',
+        source: 'test.ticker',
+        detail: {
+          leg: leg.leg.leg,
+          sequence: 1,
+          carry: 1,
+          entry: { text: 'now', contents: [CONTENT] },
+        },
+      },
+    ])
+  })
+
+  const NO_CALL = {
+    kind: 'refused',
+    why: 'no-call',
+    detail: 'this session has no call open that the caller is in',
+  }
+  const SOURCE_OFF = {
+    kind: 'refused',
+    why: 'source-off',
+    detail: 'this source is not on in the call',
+  }
+
+  it('refuses with no-call: no call, one not connected yet, one that ended, another session, another member', async () => {
+    const w = await world()
+    const ticker = recorded('test.ticker', true)
+    await w.put(ticker.source)
+    expect(await w.runner.give(handed({ text: 'a' }))).toEqual(NO_CALL)
+    const leg = await w.call()
+    expect(await w.runner.give(handed({ text: 'a' }))).toEqual(NO_CALL)
+    await leg.connect()
+    expect(await w.runner.give(handed({ text: 'a' }, 'r-1', { session: 'ses_2' }))).toEqual(NO_CALL)
+    expect(await w.runner.give(handed({ text: 'a' }, 'r-1', { member: 'acc_mallory' }))).toEqual(
+      NO_CALL,
+    )
+    await leg.hangUp()
+    expect(await w.runner.give(handed({ text: 'a' }))).toEqual(NO_CALL)
+    expect(entries(w.given)).toEqual([])
+  })
+
+  it('refuses with source-off: a source not chosen, one switched off, one that stopped itself, one taken away', async () => {
+    const off = await inCall(false)
+    expect(await off.runner.give(handed({ text: 'a' }))).toEqual(SOURCE_OFF)
+    const switched = await inCall()
+    await switched.runner.switch(switchOf(switched.leg.leg, 'test.ticker', false))
+    expect(await switched.runner.give(handed({ text: 'a' }))).toEqual(SOURCE_OFF)
+    const failed = await inCall()
+    failed.ticker.hosts.at(-1)?.fail('no more')
+    expect(await failed.runner.give(handed({ text: 'a' }))).toEqual(SOURCE_OFF)
+    const gone = await world()
+    const ticker = recorded('test.ticker', true)
+    const fiber = await gone.put(ticker.source)
+    await (await gone.call()).connect()
+    await fiber.dispose()
+    expect(await gone.runner.give(handed({ text: 'a' }))).toEqual(SOURCE_OFF)
+    expect([off, switched, failed, gone].flatMap(each => entries(each.given))).toEqual([])
+  })
+
+  it('refuses an entry of no shape with what is wrong with it, and the source goes on', async () => {
+    const { runner, given, ticker } = await inCall()
+    const nine = Array.from({ length: 9 }, () => CONTENT)
+    expect(await runner.give(handed({ text: 'a', contents: nine }))).toEqual({
+      kind: 'refused',
+      why: 'invalid',
+      detail: 'the entry has 9 contents; it may have at most 8',
+    })
+    expect(await runner.give(handed({ text: '' }, 'r-2'))).toMatchObject({ why: 'invalid' })
+    expect([notes(given), ticker.stops()]).toEqual([[], 0])
+    expect(await runner.give(handed({ text: 'fine' }, 'r-3'))).toEqual({ kind: 'accepted' })
+  })
+
+  it('too fast: a second entry within the least interval is told how long to wait, and is taken once it waited', async () => {
+    const { runner, given, time } = await inCall()
+    expect(await runner.give(handed({ text: 'one' }, 'r-1'))).toEqual({ kind: 'accepted' })
+    time.advance(499.5)
+    expect(await runner.give(handed({ text: 'two' }, 'r-2'))).toEqual({
+      kind: 'too-fast',
+      waitMs: 1501,
+    })
+    time.advance(1500)
+    expect(await runner.give(handed({ text: 'two' }, 'r-2'))).toEqual({
+      kind: 'too-fast',
+      waitMs: 1,
+    })
+    time.advance(0.5)
+    expect(await runner.give(handed({ text: 'two' }, 'r-2'))).toEqual({ kind: 'accepted' })
+    expect(entries(given).map(each => (each.detail as { sequence: number }).sequence)).toEqual([
+      1, 2,
+    ])
+  })
+
+  it('shares the least interval with what the source emits, either way round', async () => {
+    const { runner, given, time, ticker } = await inCall()
+    ticker.emit({ text: 'emitted' })
+    time.advance(1900)
+    expect(await runner.give(handed({ text: 'handed' }))).toEqual({ kind: 'too-fast', waitMs: 100 })
+    time.advance(100)
+    expect(await runner.give(handed({ text: 'handed' }))).toEqual({ kind: 'accepted' })
+    time.advance(1999)
+    ticker.emit({ text: 'too soon' })
+    await flush()
+    expect([entries(given).length, runner.drops().overRate]).toEqual([2, 1])
+  })
+
+  it('the same request is the same entry: taken once, it is not handed to the session again, however soon it is asked', async () => {
+    const { runner, given } = await inCall()
+    expect(await runner.give(handed({ text: 'once' }, 'r-1'))).toEqual({ kind: 'accepted' })
+    expect(await runner.give(handed({ text: 'once' }, 'r-1'))).toEqual({ kind: 'accepted' })
+    expect(entries(given)).toHaveLength(1)
+  })
+
+  it('an answer not known: the same request goes to the session again under the same number, at once', async () => {
+    const { runner, given, answers } = await inCall()
+    answers.entry = 'unknown'
+    expect(await runner.give(handed({ text: 'lost?' }, 'r-1'))).toEqual({ kind: 'unknown' })
+    answers.entry = 'accepted'
+    expect(await runner.give(handed({ text: 'lost?' }, 'r-1'))).toEqual({ kind: 'accepted' })
+    expect(entries(given).map(each => (each.detail as { sequence: number }).sequence)).toEqual([
+      1, 1,
+    ])
+  })
+
+  it('an entry the session did not take is refused as invalid', async () => {
+    const { runner, answers } = await inCall()
+    answers.entry = 'refused'
+    expect(await runner.give(handed({ text: 'a' }))).toEqual({
+      kind: 'refused',
+      why: 'invalid',
+      detail: 'the session did not take the entry',
+    })
+  })
+
+  it('is unavailable while who pressed call cannot be told', async () => {
+    let known = true
+    const w = await world(async () =>
+      known ? { account: 'acc_erin', principal: ERIN } : undefined,
+    )
+    await w.put(recorded('test.ticker', true).source)
+    const leg = await w.call()
+    known = false
+    expect(await w.runner.give(handed({ text: 'a' }))).toEqual(NO_CALL)
+    known = true
+    await leg.connect()
+    known = false
+    expect(await w.runner.give(handed({ text: 'a' }))).toEqual({ kind: 'unavailable' })
+  })
+
+  it('is unavailable while the sources of the tenant cannot be read', async () => {
+    const { runner, given, answers } = await inCall()
+    answers.readable = false
+    expect(await runner.give(handed({ text: 'a' }))).toEqual({ kind: 'unavailable' })
+    answers.readable = true
+    expect(await runner.give(handed({ text: 'a' }))).toEqual({ kind: 'accepted' })
+    expect(entries(given)).toHaveLength(1)
+  })
+
+  it('a call that ends while the caller is being told takes nothing', async () => {
+    let asked = 0
+    const told = Promise.withResolvers<void>()
+    const w = await world(async () => {
+      asked += 1
+      if (asked > 1) await told.promise
+      return { account: 'acc_erin', principal: ERIN }
+    })
+    await w.put(recorded('test.ticker', true).source)
+    const leg = await w.call()
+    await leg.connect()
+    const pending = w.runner.give(handed({ text: 'a' }))
+    await leg.hangUp()
+    told.resolve()
+    expect(await pending).toEqual(NO_CALL)
+    expect(entries(w.given)).toEqual([])
   })
 })

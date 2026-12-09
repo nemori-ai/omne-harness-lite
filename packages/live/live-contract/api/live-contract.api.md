@@ -17,6 +17,8 @@
 - `IntakeContent` · `intake.d.ts`
 - `IntakeDelivery` · `intake.d.ts`
 - `IntakeEntry` · `intake.d.ts`
+- `IntakeGive` · `intake.d.ts`
+- `IntakeGiven` · `intake.d.ts`
 - `IntakeHost` · `intake.d.ts`
 - `IntakeListing` · `intake.d.ts`
 - `IntakeSessionPort` · `intake.d.ts`
@@ -267,6 +269,26 @@ export interface LiveIntake {
     }>): Promise<IntakeSwitchReply>;
 }
 export type IntakeDelivery = 'accepted' | 'refused' | 'unknown';
+export type IntakeGive = Readonly<{
+    tenant: TenantId;
+    session: SessionId;
+    source: string;
+    member: string;
+    entry: unknown;
+    request: string;
+}>;
+export type IntakeGiven = Readonly<{
+    kind: 'accepted';
+}> | Readonly<{
+    kind: 'refused';
+    why: 'no-call' | 'source-off' | 'invalid';
+    detail: string;
+}> | Readonly<{
+    kind: 'too-fast';
+    waitMs: number;
+}> | Readonly<{
+    kind: 'unknown';
+}> | Unavailable;
 export type IntakeSessionPort = Readonly<{
     entry(input: Readonly<{
         leg: LegRef;

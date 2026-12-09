@@ -73,6 +73,22 @@ export interface LiveIntake {
 
 export type IntakeDelivery = 'accepted' | 'refused' | 'unknown'
 
+export type IntakeGive = Readonly<{
+  tenant: TenantId
+  session: SessionId
+  source: string
+  member: string
+  entry: unknown
+  request: string
+}>
+
+export type IntakeGiven =
+  | Readonly<{ kind: 'accepted' }>
+  | Readonly<{ kind: 'refused'; why: 'no-call' | 'source-off' | 'invalid'; detail: string }>
+  | Readonly<{ kind: 'too-fast'; waitMs: number }>
+  | Readonly<{ kind: 'unknown' }>
+  | Unavailable
+
 /** Session as the input sources need it: one entry as an input of the session, and a note that a source stopped. */
 export type IntakeSessionPort = Readonly<{
   entry(
