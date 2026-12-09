@@ -186,7 +186,6 @@ function inputFor(
           const issued = await identity.subjects.resolveSessionWork({ tenant, session })
           return 'ok' in issued ? issued.ok : undefined
         },
-        place: asked => holder.callPlace?.(asked) ?? Promise.resolve(undefined),
       })(local),
   }
   return input

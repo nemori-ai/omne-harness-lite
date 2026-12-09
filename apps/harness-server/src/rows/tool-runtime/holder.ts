@@ -28,7 +28,6 @@ import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
 import type { SchemaProvider } from '@omne-harness/schema-provider'
 import type { LocalToolRuntimeInput } from '@omne-harness/tool-host-local/cordis'
 import type { UnitPeers } from '@omne-harness/sqlite-provider'
-import type { CallerPorts } from '../../call-crossing.ts'
 import { createDueTenants, type DueTenants } from './body-sweep.ts'
 
 export type ToolRuntimeBundle = ReturnType<typeof createLocalToolRuntimePlugins> &
@@ -60,7 +59,6 @@ export type ToolRuntimeHolder = {
   personCalls: (tenant: TenantId) => unknown
   verifier: () => PrincipalVerifier | undefined
   standing: () => TenantStandingSource | undefined
-  callPlace: CallerPorts['where'] | null
   bundle: Readonly<{ value: ToolRuntimeBundle; configDigest: string }> | null
   readonly ready: Promise<ToolRuntimeBundle>
   readonly resolve: (bundle: ToolRuntimeBundle) => void
@@ -115,7 +113,6 @@ export function toolRuntimeHolder(ctx: Context): ToolRuntimeHolder {
     personCalls: () => undefined,
     verifier: () => undefined,
     standing: () => undefined,
-    callPlace: null,
     bundle: null,
     ready,
     resolve,

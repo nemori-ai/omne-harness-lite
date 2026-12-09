@@ -13,17 +13,17 @@ const other = {
 describe('how full a worker says its slot is, at each beat', () => {
   it('says nothing until its runtime tells, then that under the name of its slot, and nothing again once taken back', () => {
     const standings = new SlotStandings()
-    expect(standings.beat()).toEqual({})
+    expect(standings.beat()).toStrictEqual({})
     const back = standings.tells('worker-1', () => own)
     expect(standings.beat()).toEqual({ standing: { slot: 'worker-1', ...own } })
     back()
-    expect(standings.beat()).toEqual({})
+    expect(standings.beat()).toStrictEqual({})
   })
 
   it('says nothing while the runtime that tells has no host of instances yet', () => {
     const standings = new SlotStandings()
     standings.tells('worker-1', () => undefined)
-    expect(standings.beat()).toEqual({})
+    expect(standings.beat()).toStrictEqual({})
     expect(standings.own()).toBeUndefined()
   })
 
@@ -46,6 +46,7 @@ describe('what a worker hears of the other slots', () => {
 
   it.each([
     ['no slot', { ...other, slot: '' }],
+    ['a slot that is no text', { ...other, slot: 7 }],
     ['a queue that is no count', { ...other, queued: -1 }],
     ['a capacity of none', { ...other, capacity: 0 }],
     ['a resource it does not know', { ...other, resources: ['gpu'] }],
@@ -54,12 +55,25 @@ describe('what a worker hears of the other slots', () => {
     ['nothing', null],
   ])('drops a slot told with %s and keeps the rest', (_name, bad) => {
     const standings = new SlotStandings()
+    standings.tells('worker-1', () => own)
     standings.heard([bad, other])
     expect(standings.others()).toEqual([other])
   })
 
+  it('keeps a slot told with any of the resources and of the executions a tool may declare', () => {
+    const every = {
+      ...other,
+      resources: ['mcp-endpoint', 'plugin-tool', 'workspace-mount'],
+      executions: ['pure', 'pty', 'host-files'],
+    }
+    const standings = new SlotStandings()
+    standings.heard([every])
+    expect(standings.others()).toEqual([every])
+  })
+
   it('knows of no other slot when what it hears is not a list, though it knew of some before', () => {
     const standings = new SlotStandings()
+    standings.tells('worker-1', () => own)
     standings.heard([other])
     standings.heard({ slots: [other] })
     expect(standings.others()).toEqual([])
@@ -79,11 +93,19 @@ describe('what the daemon heard of each slot', () => {
     ['an answer that says no standing', { control: 'pong' }],
     ['an answer whose standing is malformed', { control: 'pong', standing: { slot: 'worker-2' } }],
     ['an answer that is no record', 'pong'],
+    ['an answer that is nothing', null],
   ])('forgets a slot at %s', (_name, pong) => {
     const heard = new SlotsHeard()
     heard.said(2, { control: 'pong', standing: other })
     heard.said(2, pong)
     expect(heard.all()).toEqual([])
+  })
+
+  it('tells the slots in the order of their numbers, whichever answered first', () => {
+    const heard = new SlotsHeard()
+    heard.said(2, { control: 'pong', standing: other })
+    heard.said(1, { control: 'pong', standing: { slot: 'worker-1', ...own } })
+    expect(heard.all().map(each => each.slot)).toEqual(['worker-1', 'worker-2'])
   })
 
   it('forgets a slot whose worker fell', () => {
@@ -162,6 +184,7 @@ describe('where a worker would place a call, by what the daemon told it last', (
 
   it.each([
     ['a rule that is no record', 'on'],
+    ['a rule that is nothing', null],
     ['a bound that is no count', { enabled: true, queueBound: -1 }],
     ['a switch that is no yes or no', { enabled: 1, queueBound: 4 }],
   ])('takes %s as placing off', (_name, rule) => {

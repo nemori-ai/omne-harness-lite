@@ -7,7 +7,7 @@ const RESOURCES: ReadonlySet<unknown> = new Set(['mcp-endpoint', 'plugin-tool', 
 const EXECUTIONS: ReadonlySet<unknown> = new Set(['pure', 'pty', 'host-files'])
 
 const count = (value: unknown, least: number): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= least
+  Number.isSafeInteger(value) && (value as number) >= least
 
 const listOf = (value: unknown, known: ReadonlySet<unknown>): value is readonly never[] =>
   Array.isArray(value) && value.every(each => known.has(each))
@@ -67,8 +67,9 @@ export class SlotStandings {
 
   own(): SlotStanding | undefined {
     const telling = this.#telling
-    const told = telling?.read()
-    if (telling === undefined || told === undefined) return undefined
+    if (telling === undefined) return undefined
+    const told = telling.read()
+    if (told === undefined) return undefined
     const queued = told.queued + (this.#simulated.get(telling.slot) ?? 0)
     return { slot: telling.slot, ...told, queued }
   }
@@ -112,10 +113,7 @@ export class SlotsHeard {
   readonly #said = new Map<number, SlotStanding>()
 
   said(slot: number, pong: unknown): void {
-    const standing =
-      typeof pong === 'object' && pong !== null
-        ? standingOf((pong as Record<string, unknown>)['standing'])
-        : undefined
+    const standing = standingOf((pong as { standing?: unknown } | null)?.standing)
     if (standing === undefined) this.#said.delete(slot)
     else this.#said.set(slot, standing)
   }

@@ -121,16 +121,14 @@ function processOf(name: string, world: ReturnType<typeof daemon>, holdsSession:
       return Promise.resolve(queue.needs)
     },
   } as unknown as CrossingLocal
-  const place = { owner: undefined as string | undefined }
   const standings = new SlotStandings()
   const between = toolCrossing({
     standings,
     peers: world.peersOf(name),
     sessionOf: principal => (principal as { work?: string } | null)?.work,
     issue: (_tenant, session) => Promise.resolve({ issuedBy: name, work: session }),
-    place: () => Promise.resolve(place.owner),
   })(local)
-  return { between, local, receiver, ran, saved, seenPrincipals, place, standings, queue }
+  return { between, local, receiver, ran, saved, seenPrincipals, standings, queue }
 }
 
 const WORK = { principal: { issuedBy: 'the Session', work: SESSION }, tenant: TENANT }
@@ -141,13 +139,16 @@ const invoked = (reference = REFERENCE, recovered = false) => ({
   recovered,
 })
 
-/** Process one holds the session; the call is placed on the slot of process two. */
+const ROOMY = { slot: 'worker-2', queued: 0, capacity: 64, resources: [], executions: ['pure'] }
+
+/** Process one holds the session; placing is on, and the intent of the call names the slot of process two. */
 function crossed() {
   const world = daemon({ owner: 'worker-1', live: true })
   const one = processOf('worker-1', world, true)
   const two = processOf('worker-2', world, false)
-  one.place.owner = 'worker-2'
-  const invoke = () => one.between.tools!.invoke({ ...WORK, request: REQUEST } as never)
+  one.standings.heard([ROOMY], { enabled: true, queueBound: 0 })
+  const placed = { ...WORK, request: REQUEST, slot: 'worker-2' }
+  const invoke = () => one.between.tools!.invoke(placed as never)
   const deliver = () =>
     two.between.receiver!(CONSUMER, two.receiver as never)!.push({
       access: { principal: { issuedBy: 'the ledger of two', work: SESSION }, tenant: TENANT },
@@ -165,7 +166,6 @@ describe('what the tool-runtime row puts between its runtime and the other proce
       peers: undefined,
       sessionOf: () => undefined,
       issue: () => Promise.resolve(undefined),
-      place: () => Promise.resolve(undefined),
     })({ standing: () => ({ queued: 0, capacity: 1 }) } as unknown as CrossingLocal)
     expect(between).toEqual({})
     expect(standings.beat()).toEqual({})
@@ -518,6 +518,46 @@ describe('the slot a call is handed to, as its intent names it', () => {
     await handOver(one)
     const asked = await world.peersOf('worker-2').ask('worker-1', 'tool.standing', {})
     expect(asked).toMatchObject({ answer: { handed: { here: 1, elsewhere: 2, unnamed: 1 } } })
+  })
+
+  it('takes an intent whose slot is no name as naming none, and counts no operation but a hand-over', async () => {
+    const world = daemon({ owner: 'worker-1', live: true })
+    const one = processOf('worker-1', world, true)
+    expect(await handOver(one, '')).toEqual(invoked())
+    await one.between.tools!.queries.contact({ ...WORK, reference: REFERENCE } as never)
+    expect(one.ran).toEqual([REQUEST])
+    const asked = await world.peersOf('worker-2').ask('worker-1', 'tool.standing', {})
+    expect(asked).toMatchObject({ answer: { handed: { here: 0, elsewhere: 0, unnamed: 1 } } })
+  })
+
+  it('asks no slot the daemon told of for a call while placing is off', async () => {
+    const world = daemon({ owner: 'worker-1', live: true })
+    const one = processOf('worker-1', world, true)
+    processOf('worker-2', world, false)
+    one.standings.heard([ROOMY], { enabled: false, queueBound: 0 })
+    await one.between.tools!.queries.contact({ ...WORK, reference: REFERENCE } as never)
+    expect(world.sent).toEqual([])
+  })
+
+  it('does not know where a call is while who held the session before cannot be told, placing on or off', async () => {
+    for (const enabled of [true, false]) {
+      const world = daemon({ owner: 'worker-1', live: true })
+      const one = processOf('worker-1', world, true)
+      processOf('worker-2', world, false)
+      one.standings.heard([ROOMY], { enabled, queueBound: 0 })
+      const peers = world.peersOf('worker-1')
+      ;(peers as { heldBefore: unknown }).heldBefore = () => Promise.resolve(undefined)
+      const between = toolCrossing({
+        standings: one.standings,
+        peers,
+        sessionOf: principal => (principal as { work?: string } | null)?.work,
+        issue: () => Promise.resolve(undefined),
+      })(one.local)
+      expect(await between.tools!.invoke({ ...WORK, request: REQUEST } as never)).toEqual({
+        kind: 'association-unknown',
+      })
+      expect(world.sent).toEqual([])
+    }
   })
 
   it('is not known to be associated while the slot the intent names cannot be reached, and runs nowhere else', async () => {

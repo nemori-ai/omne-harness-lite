@@ -29,30 +29,81 @@ export type ToolCrossingDeps = Readonly<{
   peers: UnitPeers | undefined
   sessionOf(principal: unknown): string | undefined
   issue(tenant: TenantId, session: string): Promise<unknown>
-  place: CallerPorts['where']
 }>
 
-/** In a worker of a daemon: calls reach the slot they are placed on, and results the process that holds their session. */
+type Handed = { here: number; elsewhere: number; unnamed: number }
+type Where = CallerPorts['where']
+
+function tellsStanding(
+  { standings }: ToolCrossingDeps,
+  peers: UnitPeers,
+  local: CrossingLocal,
+  handed: Handed,
+): readonly (() => void)[] {
+  return [
+    standings.tells(peers.self, () => {
+      const queue = local.standing()
+      return queue === undefined ? undefined : { ...queue, ...ON_THIS_MACHINE }
+    }),
+    peers.answer(TOOL_STANDING_TOPIC, () =>
+      Promise.resolve({
+        own: standings.own() ?? null,
+        others: standings.others(),
+        placing: standings.placing(),
+        handed: { ...handed },
+      }),
+    ),
+  ]
+}
+
+function foundAmong(standings: SlotStandings, peers: UnitPeers, local: CrossingLocal): Where {
+  const before = sessionHeldBefore(peers)
+  return locating({
+    self: peers.self,
+    topic: TOOL_CALL_TOPIC,
+    heldBefore: async (tenant, session) => {
+      const held = await before(tenant, session)
+      if (held === undefined || !standings.placing()) return held
+      return [...new Set([...held, ...standings.others().map(each => each.slot)])]
+    },
+    ask: peers.ask,
+    ...toolProbing(local.referenceOf),
+    placed: () => Promise.resolve(undefined),
+  })
+}
+
+const asIntended =
+  (self: string, found: Where, handed: Handed): Where =>
+  asked => {
+    if (asked.op !== 'invoke') return found(asked)
+    const slot = asked.input['slot']
+    if (typeof slot !== 'string' || slot === '') {
+      handed.unnamed += 1
+      return found(asked)
+    }
+    handed[slot === self ? 'here' : 'elsewhere'] += 1
+    return Promise.resolve(slot)
+  }
+
+const placingBy =
+  (self: string, standings: SlotStandings, local: CrossingLocal) =>
+  async (input: Parameters<CrossingLocal['placementOf']>[0]): Promise<string> => {
+    if (!standings.mayLeave()) return self
+    const said = standings.declared(input.request.availability?.name)
+    const needs = said ?? (await local.placementOf(input).catch(() => undefined))
+    return standings.place(needs) ?? self
+  }
+
+/** In a worker of a daemon: calls reach the slot their intent names, and results the process that holds their session. */
 export function toolCrossing(deps: ToolCrossingDeps): (local: CrossingLocal) => CrossingBetween {
   return local => {
-    const { peers, sessionOf, issue: principalFor, place: where, standings } = deps
+    const { peers, sessionOf, issue: principalFor, standings } = deps
     if (peers === undefined) return {}
     const { self, ask } = peers
     const holderOf = sessionHolderOf(peers)
-    const handed = { here: 0, elsewhere: 0, unnamed: 0 }
+    const handed: Handed = { here: 0, elsewhere: 0, unnamed: 0 }
     const answered = [
-      standings.tells(self, () => {
-        const queue = local.standing()
-        return queue === undefined ? undefined : { ...queue, ...ON_THIS_MACHINE }
-      }),
-      peers.answer(TOOL_STANDING_TOPIC, () =>
-        Promise.resolve({
-          own: standings.own() ?? null,
-          others: standings.others(),
-          placing: standings.placing(),
-          handed: { ...handed },
-        }),
-      ),
+      ...tellsStanding(deps, peers, local, handed),
       peers.answer(
         TOOL_CALL_TOPIC,
         answerToolCalls({ tenantOf, holderOf, principalFor }, local.tools),
@@ -62,36 +113,11 @@ export function toolCrossing(deps: ToolCrossingDeps): (local: CrossingLocal) => 
         answerToolResults({ self, tenantOf, holderOf, principalFor }, local.receiverOf),
       ),
     ]
-    const before = sessionHeldBefore(peers)
-    const located = locating({
-      self,
-      topic: TOOL_CALL_TOPIC,
-      heldBefore: async (tenant, session) => {
-        const held = await before(tenant, session)
-        if (held === undefined || !standings.placing()) return held
-        return [...new Set([...held, ...standings.others().map(each => each.slot)])]
-      },
-      ask,
-      ...toolProbing(local.referenceOf),
-      placed: where,
-    })
-    const intended: CallerPorts['where'] = asked => {
-      if (asked.op !== 'invoke') return located(asked)
-      const slot = asked.input['slot']
-      const named = typeof slot === 'string' && slot !== ''
-      handed[!named ? 'unnamed' : slot === self ? 'here' : 'elsewhere'] += 1
-      if (!named) return located(asked)
-      return Promise.resolve(slot === self ? undefined : slot)
-    }
+    const where = asIntended(self, foundAmong(standings, peers, local), handed)
     return {
       tools: {
-        ...crossingTools({ self, sessionOf, where: intended, ask }, local.tools),
-        placing: async input => {
-          if (!standings.mayLeave()) return self
-          const said = standings.declared(input.request.availability?.name)
-          const needs = said ?? (await local.placementOf(input).catch(() => undefined))
-          return standings.place(needs) ?? self
-        },
+        ...crossingTools({ self, sessionOf, where, ask }, local.tools),
+        placing: placingBy(self, standings, local),
       },
       receiver: (_consumer, registered) =>
         registered === undefined
