@@ -1007,7 +1007,7 @@ describe('the cache suite', () => {
           ]),
           round([]),
         ],
-        leaves: 'adopted.ran',
+        leaves: '../workspace/adopted.ran',
         reaches: [],
         reasons: [],
       },

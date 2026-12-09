@@ -442,7 +442,7 @@ export type Scenario = Readonly<{
   requestBytes?: string
   /** What is done as the tenant before the session is opened. */
   setup?: readonly (Command | Files)[]
-  /** A file under its directory that is there once it was walked, where no count would tell that it was not. */
+  /** A file, by its path from its directory, that is there once it was walked, where no count would tell that it was not. */
   leaves?: string
   acts: readonly Act[]
   /** The kinds of request it must reach, by their label. */
@@ -712,7 +712,8 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
       round({ steps: [[THROUGH_TOOLS]] }),
       PLAIN,
     ],
-    leaves: ADOPTED_RAN,
+    // A session writes in the workspace of the lab, which lies beside the directory of the scenario.
+    leaves: `../workspace/${ADOPTED_RAN}`,
     reaches: [],
     reasons: [],
   },
