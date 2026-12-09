@@ -185,6 +185,26 @@ describe('an operation that names no call another slot can be asked for', () => 
     expect(placed).toEqual([CANCEL])
   })
 
+  it('remembers that none of them took a named call and that it stays here: the next operation on it asks nobody, not even where to place it', async () => {
+    const never = { 'worker-1': done('never'), 'worker-2': done('never') }
+    const { where, asked, placed } = world({ callOf: () => 'call-1' }, never)
+    expect(await where(ASKED)).toBeUndefined()
+    expect([asked.length, placed]).toEqual([2, [ASKED]])
+    expect(await where(ASKED)).toBeUndefined()
+    expect([asked.length, placed]).toEqual([2, [ASKED]])
+  })
+
+  it('asks again each time for a call none of them took when the call has no name, or the placement sends it elsewhere', async () => {
+    const never = { 'worker-1': done('never') }
+    const unnamed = world({}, never)
+    await unnamed.where(ASKED)
+    await unnamed.where(ASKED)
+    expect(unnamed.asked).toHaveLength(2)
+    const sent = world({ callOf: () => 'call-1', placed: () => Promise.resolve('worker-9') }, never)
+    expect([await sent.where(ASKED), await sent.where(ASKED)]).toEqual(['worker-9', 'worker-9'])
+    expect(sent.asked).toHaveLength(2)
+  })
+
   it('remembers only calls that have a name: one found without a name takes no place of a named one', async () => {
     const calls = { next: 'call-1' as string | undefined }
     const { where } = world(

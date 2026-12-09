@@ -257,6 +257,18 @@ describe('what the tool-runtime row puts between its runtime and the other proce
     ])
   })
 
+  it('looks for a call by its reference on every slot the daemon told of once placing is on, though no other process held the session', async () => {
+    const { world, invoke } = crossed()
+    await invoke()
+    const again = processOf('worker-1', world, true)
+    const contact = () =>
+      again.between.tools!.queries.contact({ ...WORK, reference: REFERENCE } as never)
+    expect(await contact()).toEqual(succeed({ kind: 'not-accepted' }))
+    const told = { slot: 'worker-2', queued: 0, capacity: 64, resources: [], executions: ['pure'] }
+    again.standings.heard([told], { enabled: true, queueBound: 0 })
+    expect(await contact()).toEqual(succeed({ kind: 'holding' }))
+  })
+
   it('leaves the receiver of a consumer alone when none is registered in this process', () => {
     const { two } = crossed()
     expect(two.between.receiver!(CONSUMER, undefined)).toBeUndefined()

@@ -15,7 +15,7 @@ export type Probe = Readonly<{
 export type Locating = Readonly<{
   self: string
   topic: string
-  /** The other processes that held the session; nothing when that cannot be told. */
+  /** The other processes a call of the session may be with: those that held it, and with placing on every other slot; nothing when that cannot be told. */
   heldBefore(tenant: string, session: string): Promise<readonly string[] | undefined>
   ask(owner: string, topic: string, asking: unknown): Promise<AskAnswer>
   probe(asked: Asked): Probe | undefined
@@ -61,7 +61,8 @@ export function locating(ports: Locating): CallerPorts['where'] {
     const before = await ports.heldBefore(tenant.value, asked.session)
     if (before === undefined) return { unknown: 'who held the session before cannot be told' }
     const known = found.get(key)
-    if (before.length === 0 || known !== undefined) return known ?? ports.placed(asked)
+    if (known !== undefined) return known === ports.self ? undefined : known
+    if (before.length === 0) return ports.placed(asked)
     const probe = ports.probe(asked)
     if (probe === undefined) return ports.placed(asked)
     const { op, input } = probe
@@ -80,7 +81,10 @@ export function locating(ports: Locating): CallerPorts['where'] {
       return before[at]
     }
     const untold = answers.find(answer => typeof answer === 'string')
-    return untold === undefined ? ports.placed(asked) : { unknown: untold }
+    if (untold !== undefined) return { unknown: untold }
+    const placed = await ports.placed(asked)
+    if (placed === undefined) remember(key, ports.self)
+    return placed
   }
   return asked => {
     const call = ports.callOf?.(asked)

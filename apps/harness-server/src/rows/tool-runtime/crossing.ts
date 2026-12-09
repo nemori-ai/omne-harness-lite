@@ -60,10 +60,15 @@ export function toolCrossing(deps: ToolCrossingDeps): (local: CrossingLocal) => 
         answerToolResults({ self, tenantOf, holderOf, principalFor }, local.receiverOf),
       ),
     ]
+    const before = sessionHeldBefore(peers)
     const located = locating({
       self,
       topic: TOOL_CALL_TOPIC,
-      heldBefore: sessionHeldBefore(peers),
+      heldBefore: async (tenant, session) => {
+        const held = await before(tenant, session)
+        if (held === undefined || !standings.placing()) return held
+        return [...new Set([...held, ...standings.others().map(each => each.slot)])]
+      },
       ask,
       ...toolProbing(local.referenceOf),
       placed: where,
