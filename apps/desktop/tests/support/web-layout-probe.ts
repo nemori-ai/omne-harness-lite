@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createServer } from 'node:http'
-import { app, BrowserWindow, protocol, webContents } from 'electron'
+import { app, BrowserWindow, ipcMain, protocol, webContents } from 'electron'
 import { installPreviewHost } from '../../src/main/preview-host.ts'
+import { VISUAL_IPC } from '../../src/shared/desktop-bridge.ts'
 
 async function run() {
   const directory = process.env.OMNE_LAYOUT_DIRECTORY!
@@ -50,7 +51,12 @@ async function run() {
   })
   main.webContents.on('console-message', details => console.log(details.message))
   main.webContents.on('preload-error', (_event, _path, error) => console.error(error))
-  const dispose = installPreviewHost((await import('electron')).ipcMain, () => main)
+  // The preload reads the visual mirror with a synchronous message as the document starts. With nobody answering,
+  // the page stands still until that message times out, and the window has lost its focus by then.
+  ipcMain.on(VISUAL_IPC.read, event => {
+    event.returnValue = null
+  })
+  const dispose = installPreviewHost(ipcMain, () => main)
   const wait = async (check: () => Promise<boolean>) => {
     for (let i = 0; i < 100; i++) {
       if (await check()) return
@@ -115,6 +121,7 @@ async function run() {
     )
   } finally {
     dispose()
+    ipcMain.removeAllListeners(VISUAL_IPC.read)
     main.destroy()
     server.close()
     app.quit()

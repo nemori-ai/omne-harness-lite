@@ -93,9 +93,7 @@ catalog:
   recharts: 3.11.0
   '@types/react': 19.3.0
   '@types/react-dom': 19.3.0
-  # session-ui：流式 Markdown、组件测试与它的 DOM 环境。
-  streamdown: 2.7.1
-  # ui-kit：控件、样式与流式 Markdown 的插件。版本取自参考项目锁文件里实际解析到的那一版；tailwind-merge 例外，沿用锁文件里已有的 3.7.0。
+  # ui-kit：控件与样式。版本取自参考项目锁文件里实际解析到的那一版；tailwind-merge 例外，沿用锁文件里已有的 3.7.0。
   radix-ui: 1.6.7
   class-variance-authority: 0.7.1
   clsx: 2.1.1
@@ -103,11 +101,14 @@ catalog:
   tailwindcss: 4.3.3
   # 桌面应用的页面构建用它把 ui-kit 汇总样式里的 Tailwind 编出来；版本与 tailwindcss 相同。
   '@tailwindcss/vite': 4.3.3
-  '@streamdown/cjk': 1.0.4
-  '@streamdown/code': 1.1.1
-  '@streamdown/math': 1.0.3
-  '@streamdown/mermaid': 1.0.3
   katex: 0.16.27
+  # 桌面应用主进程与 utility 进程之间的进程间传输：在 MessagePort 上跑 Fetch 的请求与应答，按流控窗口送正文。
+  '@electron-webhost/port-fetch': 0.1.1
+  # ui-kit：流式 Markdown。core 给代码块、表格的无头部件；高亮与图表由 ui-kit 接 shiki 与 mermaid；katex 是 react 的可选 peer，ui-kit 引它的样式。
+  '@ai-markdown/core': 3.8.0
+  '@ai-markdown/react': 3.8.0
+  shiki: 3.23.0
+  mermaid: 11.17.2
   '@testing-library/react': 16.3.3
   '@testing-library/dom': 10.4.2
   happy-dom: 21.0.4
@@ -152,6 +153,10 @@ patchedDependencies:
 minimumReleaseAgeExclude:
   - '@omne-harness/repo-toolchain'
   - '@omne-harness/repo-config'
+  # 暂时的：ai-markdown 3.8.0 发布于 2026-12-08T14:21Z，进轨道时还不满一天。2026-12-09T14:22Z 之后删掉这三行（#2186）。
+  - '@ai-markdown/core'
+  - '@ai-markdown/engine'
+  - '@ai-markdown/react'
 
 # 根与成员脚本经 pnpm 内置的 shell 模拟器运行，Windows 上不需要机器级 script-shell。
 shellEmulator: true

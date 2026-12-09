@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { PortClosedError, type PortFetch } from '../port-fetch/index.ts'
+import { PortClosedError, type PortFetch } from '@electron-webhost/port-fetch'
 import { APP_ORIGIN, APP_SCHEME, toInternalUrl } from './app-url.ts'
 import type { CookieJar } from './cookie-jar.ts'
 import type { Logger } from './log.ts'
