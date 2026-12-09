@@ -35,12 +35,13 @@ export const governanceFailureSchema = z.discriminatedUnion('kind', [
     member,
   }),
 ])
-const leaseState = z.enum(['active', 'closing', 'released'])
+/** A registration is kept as it commits, when every lease it made is active. */
+const keptState = z.literal('active')
 const registrationSchema = z.strictObject({
   kind: z.literal('registered'),
   declarationRevision: GovernanceRevisionSchema,
   contributions: z
-    .array(z.strictObject({ contribution: GovernanceContributionRefSchema, state: leaseState }))
+    .array(z.strictObject({ contribution: GovernanceContributionRefSchema, state: keptState }))
     .min(1)
     .max(128),
 })
@@ -49,7 +50,7 @@ const singleRegistrationSchema = z.strictObject({
   kind: z.literal('registered'),
   contribution: GovernanceContributionRefSchema,
   declarationRevision: GovernanceRevisionSchema,
-  state: leaseState,
+  state: keptState,
 })
 /** The registration a record kept, in the shape answered today, whichever build kept it. */
 function keptRegistration(result: unknown): GovernanceRegistration | undefined {

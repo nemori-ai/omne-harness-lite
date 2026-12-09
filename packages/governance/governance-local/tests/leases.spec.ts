@@ -99,6 +99,11 @@ it('names the declarations, not the command, when their count or their identitie
     field: 'declarations',
     reason: 'count',
   })
+  expect(captureCommand(contribution([...many, many[0]]) as never)).toEqual({
+    kind: 'invalid-input',
+    field: 'declarations',
+    reason: 'count',
+  })
   expect(
     captureCommand({ ...contribution([declared('bundle', '1')]), extra: true } as never),
   ).toEqual({

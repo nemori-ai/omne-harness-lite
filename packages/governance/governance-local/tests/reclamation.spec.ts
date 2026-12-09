@@ -229,6 +229,11 @@ it('drops the leases and members a crashed epoch left once the next epoch closes
     kind: 'bootstrap',
     input: { scope, epoch: 'second', previousEpoch: 'first' },
   })
+  expect(await w.services().sql.contributions(leases, w.principalRef)).toEqual({
+    kind: 'found',
+    principalRef: w.principalRef,
+    contributions: leases.map(contribution => ({ contribution, state: 'released' })),
+  })
   const lifecycle = new GovernanceScopeLifecycle({
     ...w.services(),
     scope,

@@ -123,7 +123,9 @@ it('refuses two declarations of one complete identity in one contribution, whate
   ])
   const refused = GovernanceContributionCommandSchema.safeParse(twice)
   expect(refused.success).toBe(false)
-  expect(refused.error?.issues.map(issue => issue.path)).toEqual([['declarations']])
+  expect(refused.error?.issues.map(({ path, message }) => ({ path, message }))).toEqual([
+    { path: ['declarations'], message: 'one complete identity appears twice' },
+  ])
   for (const other of [declarationOf('calendar', '2'), declarationOf('tasks')])
     expect(
       GovernanceContributionCommandSchema.safeParse(

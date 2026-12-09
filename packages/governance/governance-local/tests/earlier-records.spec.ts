@@ -125,6 +125,26 @@ it('recognises a registration an earlier build committed, answers it in the shap
   expect(readOperation(w.port, ref)).toEqual(found)
 })
 
+it('answers a committed registration whose kept result is in neither shape as not known, never as registered', () => {
+  const w = setup()
+  earlier(w, 'committed')
+  const kept = { kind: 'registered', contribution: earlierLease, declarationRevision: 1 }
+  for (const result of [
+    { ...kept, state: 'active', note: 'stray' },
+    { ...kept, state: 'closing' },
+  ]) {
+    w.db
+      .prepare("UPDATE gc_operation SET result_json=? WHERE operation_id='one'")
+      .run(canonical(result))
+    const found = readOperation(w.port, ref)
+    if (found.kind !== 'found') throw new Error(JSON.stringify(found))
+    expect(originalOperation(earlierBinding, found.record)).toEqual({
+      kind: 'unknown',
+      operation: ref,
+    })
+  }
+})
+
 it('seals a registration an earlier build left unfinished, and registers nothing for it', () => {
   const w = setup()
   earlier(w, 'accepted')

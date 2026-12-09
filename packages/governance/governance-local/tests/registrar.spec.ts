@@ -293,6 +293,10 @@ it('keeps sibling leases independent and rejects a stale exact reference', async
   expect(
     await sql.contributions([{ ...leaseOf(second), registrationId: 'missing' }], w.principalRef),
   ).toEqual({ kind: 'denied' })
+  const elsewhere = { ...leaseOf(second), scope: { ...w.scope, deploymentId: 'elsewhere' } }
+  expect(await sql.contributions([leaseOf(first), elsewhere], w.principalRef)).toEqual({
+    kind: 'denied',
+  })
 })
 
 it('reauthorizes original-result disclosure after real membership revocation', async () => {

@@ -37,15 +37,12 @@ function refill(port: MigrationPort, table: string, rows: ReturnType<MigrationPo
 export default {
   ...GOVERNANCE_LEASE_MIGRATION,
   up(port) {
-    const kept = HELD.map(table => port.execute(`SELECT * FROM ${table}`, []))
-    for (const table of HELD.toReversed().slice(0, -1)) port.execute(`DELETE FROM ${table}`, [])
+    const kept = HELD.map(table => [table, port.execute(`SELECT * FROM ${table}`, [])] as const)
+    for (const table of HELD.toReversed()) port.execute(`DELETE FROM ${table}`, [])
     port.execute('DROP TABLE gc_contribution', [])
     port.execute(LEASES, [])
     port.execute(INDEX, [])
-    for (const [at, table] of HELD.entries()) {
-      const rows = kept[at]
-      if (rows !== undefined) refill(port, table, rows)
-    }
+    for (const [table, rows] of kept) refill(port, table, rows)
   },
   verify(port) {
     port.execute(

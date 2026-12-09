@@ -54,6 +54,15 @@ it('registers a lease for each declaration of one contribution, in their order, 
   expect(query(w, 'SELECT command_owner owner, state FROM gc_operation')).toEqual([
     { owner: 'contribute', state: 'committed' },
   ])
+  const [kept] = query(w, 'SELECT execution_json execution FROM gc_operation')
+  const { authority } = JSON.parse(String(kept?.execution))
+  expect(authority.protocol).toBe('governance-admission/2')
+  expect(authority.declarations).toEqual(
+    three.map(({ reference }) => ({ reference, digest: expect.stringMatching(/^[0-9a-f]{64}$/) })),
+  )
+  expect(new Set(authority.declarations.map((each: { digest: string }) => each.digest)).size).toBe(
+    3,
+  )
   expect(await sql.observe(w.binding('three', three))).toMatchObject({
     record: { state: 'committed', result: registered },
     standing: { kind: 'settled', outcome: 'committed' },
