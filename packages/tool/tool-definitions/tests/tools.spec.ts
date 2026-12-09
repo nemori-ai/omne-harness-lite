@@ -517,4 +517,64 @@ describe('Tools complete author', () => {
       ),
     ).toContain('ERROR: unsupported')
   })
+
+  it('carries what the target gave back as it is, in the text release too: the target declared what its result carries (TL-83)', async () => {
+    const block = (kind: 'image' | 'file', mediaType: string) => {
+      const judged = judgeContentBlock({
+        kind,
+        id: kind,
+        visibility: { toHuman: true, toModel: true },
+        ref: { storage: 'test', key: kind, mediaType, bytes: '12', digest: 'sha256:test' },
+        transcript: null,
+        ...(kind === 'file' ? { name: 'report.pdf' } : {}),
+      })
+      if ('rejected' in judged) throw new Error(judged.rejected)
+      return value(defaultResultPolicy.judge(judged.ok))
+    }
+    const carried = {
+      ...empty,
+      content: [block('image', 'image/png'), block('file', 'application/pdf')],
+    }
+    const bound = capability({
+      execute: async () => ({
+        kind: 'completed',
+        reference,
+        result: 'r-1' as never,
+        value: carried,
+      }),
+      readResult: async () => carried,
+    })
+    expect(
+      value(await call('execute', { name: 'gallery__show', command: 'run', arguments: {} }, bound)),
+    ).toEqual(carried)
+    expect(
+      value(await call('read_result', { kind: 'invocation', reference, after: null }, bound)),
+    ).toEqual(carried)
+    expect(
+      value(
+        await call('read_result', { kind: 'forwarding', reference: parent, after: null }, bound),
+      ),
+    ).toEqual(carried)
+    expect(
+      textOf(value(await call('read_result', { kind: 'result', reference, after: null }, bound))),
+    ).toContain('ERROR: unsupported')
+  })
+
+  it('a carried result over the budget is still refused', async () => {
+    const words = judgeContentBlock({
+      kind: 'text',
+      id: 'words',
+      visibility: { toHuman: true, toModel: true },
+      text: 'x'.repeat(70_000),
+    })
+    if ('rejected' in words) throw new Error(words.rejected)
+    const big = { ...empty, content: [value(defaultResultPolicy.judge(words.ok))] }
+    const bound = capability({
+      execute: async () => ({ kind: 'completed', reference, result: 'r-1' as never, value: big }),
+    })
+    const reply = value(
+      await call('execute', { name: 'gallery__show', command: 'run', arguments: {} }, bound),
+    )
+    expect(textOf(reply)).toContain('ERROR: unsupported')
+  })
 })
