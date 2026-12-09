@@ -29,7 +29,6 @@ export type GatewayCache = Readonly<{
   take(request: Readonly<{ path: string; rawBody: string }>, now: number): Taken | null
 }>
 
-/** The cache key of a request: its model, and one key for every request that names none. */
 function modelOf(entries: readonly JsonEntry[]): string {
   const model = entries.find(entry => entry.key === 'model')?.value
   return model?.kind === 'string' ? model.value : ''
@@ -71,16 +70,24 @@ export function usageOf(taken: Taken): CacheUsage {
   }
 }
 
-/** A request on the wire, in tokens: all of it, its tools and system, and what its last mark leaves upstream. */
-export type WireShape = Readonly<{ tokens: number; fixed: number; marked: number }>
+/** A request on the wire, in tokens; `marked` is what its last mark leaves upstream, `best` the longest live entry it began with. */
+export type WireShape = Readonly<{
+  tokens: number
+  tools: number
+  fixed: number
+  marked: number
+  best: number
+}>
 
 export function shapeOf(taken: Taken): WireShape {
-  const { wire, explicit } = taken
-  const { blocks, system, marks } = wire.summary
+  const { wire, explicit, reading } = taken
+  const { blocks, tools, system, marks } = wire.summary
   const last = explicit ? marks.reduce((most, mark) => Math.max(most, mark.at), 0) : blocks
   return {
     tokens: tokensAt(wire, blocks),
+    tools: tokensAt(wire, tools.blocks),
     fixed: tokensAt(wire, system.blocks),
     marked: tokensAt(wire, last),
+    best: tokensAt(wire, reading.best),
   }
 }

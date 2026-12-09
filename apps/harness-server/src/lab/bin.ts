@@ -39,6 +39,7 @@ import {
   stepLine,
   storageLine,
   type ReadingsSource,
+  cacheReasonsLine,
   entryKindsLine,
   withStatementReadings,
 } from './readings.ts'
@@ -51,7 +52,7 @@ const USAGE =
   '    the requests its `provider` rules fit go to the provider as they came.\n' +
   '--examiner-model: every examination of a goal runs under this model, whatever the tenant set.\n' +
   '--compaction-trigger: a compaction is due at this share of the window of the model, 1 to 100.\n' +
-  'Control lines on standard input: read | skip <duration> | set <UTC instant> | speed <factor> | readings | entry-kinds'
+  'Control lines on standard input: read | skip <duration> | set <UTC instant> | speed <factor> | readings | entry-kinds | cache-reasons'
 
 const LAB_OPTIONS = {
   ...SERVE_OPTIONS,
@@ -187,6 +188,7 @@ async function serve(argv: readonly string[]): Promise<number> {
     if (line.trim() === '') return
     if (line.trim() === 'readings') return void recordWriter(storageLine(counted))
     if (line.trim() === 'entry-kinds') return void recordWriter(entryKindsLine())
+    if (line.trim() === 'cache-reasons') return void recordWriter(cacheReasonsLine())
     const reply = answer(clock, line)
     persist()
     recordWriter({ kind: 'lab-time', ...reply })

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import type { StorageReadings } from '@omne-harness/sql-contract'
 import {
+  cacheReasonsLine,
   entryKindsLine,
   stepLine,
   storageLine,
@@ -42,7 +43,7 @@ describe('the line a model request leaves in the lab', () => {
   })
 
   it('carries the shape of the request on the wire when it is given one, and no such member otherwise', () => {
-    const wire = { tokens: 900, fixed: 300, marked: 850 }
+    const wire = { tokens: 900, tools: 100, fixed: 300, marked: 850, best: 300 }
     expect(stepLine({ index: 0, rawBody: '{}', path: '/p', wire }, up).wire).toEqual(wire)
     expect('wire' in stepLine({ index: 0, rawBody: '{}', path: '/p' }, up)).toBe(false)
   })
@@ -84,6 +85,25 @@ describe('the entry kinds the lab tells', () => {
       expect.arrayContaining(['message.user', 'run.terminal', 'message.compaction']),
     )
     expect(kinds.length).toBeGreaterThan(50)
+  })
+})
+
+describe('the reasons the lab tells for a request to read less of the cache', () => {
+  it('are those the product can give: what a caller declares, what Model does itself, and a lifetime run out', () => {
+    expect(cacheReasonsLine()).toEqual({
+      kind: 'lab-cache-reasons',
+      reasons: [
+        'none',
+        'system-prompt',
+        'tool-set',
+        'compaction',
+        'extension',
+        'withdrawn',
+        'media-omitted',
+        'replay-dropped',
+        'expired',
+      ],
+    })
   })
 })
 

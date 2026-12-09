@@ -1,3 +1,4 @@
+import { DECLARED_CHANGES, OWN_CHANGES } from '@omne-harness/model-contract'
 import { SESSION_ENTRY_KINDS } from '@omne-harness/session-contract'
 import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
@@ -133,4 +134,12 @@ export type EntryKindsLine = Readonly<{ kind: 'lab-entry-kinds'; kinds: readonly
 export const entryKindsLine = (): EntryKindsLine => ({
   kind: 'lab-entry-kinds',
   kinds: [...SESSION_ENTRY_KINDS].sort(),
+})
+
+export type CacheReasonsLine = Readonly<{ kind: 'lab-cache-reasons'; reasons: readonly string[] }>
+
+/** Every reason the product can give for a request to read less of the cache than the one before it left. */
+export const cacheReasonsLine = (): CacheReasonsLine => ({
+  kind: 'lab-cache-reasons',
+  reasons: [...DECLARED_CHANGES, ...OWN_CHANGES, 'expired'],
 })

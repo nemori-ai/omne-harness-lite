@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { expectedOf, relativeCost, PRICES, type Sent } from '../src/suites/cache-model.ts'
 
-// A request of 1000 tokens whose tools and system are 200 of them, marked at its end.
-const sent = (tokens: number, marked = tokens): Sent => ({ tokens, fixed: 200, marked })
+// A request whose tools are 120 tokens and whose tools and system are 200, marked at its end.
+const sent = (tokens: number, marked = tokens, best = 0): Sent => ({
+  tokens,
+  tools: 120,
+  fixed: 200,
+  marked,
+  best,
+})
 
 describe('what the cost model expects of the cache account of one request', () => {
   it('is nothing read and nothing lost for the first request of a chain on a cold upstream', () => {
@@ -39,11 +45,45 @@ describe('what the cost model expects of the cache account of one request', () =
     )
   })
 
+  it('is nothing read, and all that could have been read lost for the reason given, once the tools changed', () => {
+    const expected = expectedOf({ event: 'tools-changed', sent: sent(1400), continued: sent(1000) })
+    expect(expected).toMatchObject({ read: 0, declared: 1000, expired: 0, unexplained: 0 })
+    expect(
+      expectedOf({ event: 'tools-changed', sent: sent(700), continued: sent(1000) }).declared,
+    ).toBe(700)
+  })
+
+  it('is the tools read, and the rest of what could be read lost for the reason given, once the system prompt changed', () => {
+    const expected = expectedOf({
+      event: 'system-changed',
+      sent: sent(1400),
+      continued: sent(1000),
+    })
+    expect(expected).toMatchObject({ read: 120, declared: 880, expired: 0, unexplained: 0 })
+  })
+
+  it('is the longest live entry the request still began with, and the rest lost for the reason given, once the history was rewritten midway', () => {
+    const spliced = sent(1400, 1400, 640)
+    const expected = expectedOf({ event: 'spliced', sent: spliced, continued: sent(1000) })
+    expect(expected).toMatchObject({ read: 640, declared: 360, expired: 0, unexplained: 0 })
+    // A rewrite that left the whole of the continued request in place loses nothing.
+    expect(
+      expectedOf({ event: 'spliced', sent: sent(1400, 1400, 1000), continued: sent(1000) }),
+    ).toMatchObject({ read: 1000, declared: 0 })
+  })
+
   it('says where each expectation comes from', () => {
     expect(expectedOf({ event: 'first', sent: sent(1000), continued: null }).from).toBe(
       'the cost model of the cache: the first request of a chain reads a cold upstream',
     )
-    for (const event of ['extends', 'rewritten', 'expired'] as const)
+    for (const event of [
+      'extends',
+      'rewritten',
+      'expired',
+      'tools-changed',
+      'system-changed',
+      'spliced',
+    ] as const)
       expect(expectedOf({ event, sent: sent(1400), continued: sent(1000) }).from).toMatch(
         /^the cost model of the cache: /u,
       )

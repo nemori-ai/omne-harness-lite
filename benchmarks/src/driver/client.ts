@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ran, until, type Ran } from './process.ts'
 
@@ -89,12 +90,33 @@ export async function everyPage(
   throw new Error(`the usage records did not end within ${String(PAGES)} pages`)
 }
 
+type Listed = Readonly<{ session: string; createdAt: string | null }>
+
+/** The sessions of a printed list, the earliest first. */
+export function childrenOf(printed: string): readonly string[] {
+  const body = (JSON.parse(printed) as { body?: { sessions?: readonly Listed[] } }).body
+  if (body?.sessions === undefined) throw new Error(`no sessions were listed: ${printed}`)
+  return body.sessions
+    .toSorted((one, other) => ((one.createdAt ?? '') < (other.createdAt ?? '') ? -1 : 1))
+    .map(each => each.session)
+}
+
+/** The tenant the command line is logged in as, as its state directory holds it. */
+export function loggedIn(home: string): string {
+  const login = JSON.parse(readFileSync(join(home, 'login.json'), 'utf8')) as { tenantId?: unknown }
+  if (typeof login.tenantId !== 'string') throw new Error('the login of the client names no tenant')
+  return login.tenantId
+}
+
 export type Client = Readonly<{
   omne: (args: readonly string[], credential?: string) => Promise<Ran>
   session: (definition?: string, model?: string) => Promise<string>
   usage: (session: string) => Promise<readonly UsageRecord[]>
+  /** The sessions a session dispatched, the earliest first. */
+  children: (session: string) => Promise<readonly string[]>
   send: (session: string, text: string, attach?: readonly string[]) => Promise<string>
-  history: (session: string) => Promise<string>
+  /** `dispatched`: the session was opened by another session, not by this client. */
+  history: (session: string, dispatched?: boolean) => Promise<string>
   answered: (session: string, input: string, limitMs: number) => Promise<void>
 }>
 
@@ -140,8 +162,16 @@ export function clientOf(
       )
     return result
   }
-  const history: Client['history'] = async session =>
-    (await done(['read-history', '--session', session])).stdout
+  // The command line knows the tenant of a session it opened; one dispatched by a session is of the tenant logged in.
+  const history: Client['history'] = async (session, dispatched = false) =>
+    (
+      await done([
+        'read-history',
+        '--session',
+        session,
+        ...(dispatched ? ['--tenant', loggedIn(join(input.directory, 'omne'))] : []),
+      ])
+    ).stdout
   return {
     omne,
     usage: session =>
@@ -163,6 +193,8 @@ export function clientOf(
           ).stdout,
         ),
       ),
+    children: async session =>
+      childrenOf((await done(['list-sessions', '--parent', session])).stdout),
     session: async (definition = 'coding', model) => {
       const credential = `pw-${randomBytes(8).toString('hex')}`
       const identifier = `bench-${randomBytes(4).toString('hex')}`

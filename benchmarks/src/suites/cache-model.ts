@@ -1,8 +1,24 @@
-/** A request on the wire, in tokens: all of it, its tools and system, and what its last mark leaves upstream. */
-export type Sent = Readonly<{ tokens: number; fixed: number; marked: number }>
+/**
+ * A request on the wire, in tokens: all of it, its tools, its tools and system, what its last mark leaves
+ * upstream, and the longest live entry it began with before it wrote any.
+ */
+export type Sent = Readonly<{
+  tokens: number
+  tools: number
+  fixed: number
+  marked: number
+  best: number
+}>
 
 /** How a request stands to the one it continues, as the scenario makes it happen. */
-export type Event = 'first' | 'extends' | 'rewritten' | 'expired'
+export type Event =
+  | 'first'
+  | 'extends'
+  | 'rewritten'
+  | 'expired'
+  | 'tools-changed'
+  | 'system-changed'
+  | 'spliced'
 
 export type Expected = Readonly<{
   read: number
@@ -29,23 +45,39 @@ export function expectedOf(
   }
   if (continued === null) throw new Error(`a request that ${event} continues one`)
   const readable = Math.min(continued.marked, sent.tokens)
-  if (event === 'extends')
-    return {
-      ...NOTHING,
-      read: continued.marked,
-      from: `${FROM}a request that begins with the one it continues reads all that one left, P`,
-    }
-  if (event === 'expired')
-    return {
-      ...NOTHING,
-      expired: readable,
-      from: `${FROM}past the lifetime nothing is read, and what could have been, min(P, T), is lost as expired`,
-    }
-  return {
+  const partly = (read: number, why: string): Expected => ({
     ...NOTHING,
-    read: sent.fixed,
-    declared: readable - sent.fixed,
-    from: `${FROM}after a rewrite of the history the tools and the system are read, S, and the rest of min(P, T) is lost for the reason given`,
+    read,
+    declared: readable - read,
+    from: `${FROM}${why}, and the rest of min(P, T) is lost for the reason given`,
+  })
+  switch (event) {
+    case 'extends':
+      return {
+        ...NOTHING,
+        read: continued.marked,
+        from: `${FROM}a request that begins with the one it continues reads all that one left, P`,
+      }
+    case 'expired':
+      return {
+        ...NOTHING,
+        expired: readable,
+        from: `${FROM}past the lifetime nothing is read, and what could have been, min(P, T), is lost as expired`,
+      }
+    case 'rewritten':
+      return partly(
+        sent.fixed,
+        'after a rewrite of the history the tools and the system are read, S',
+      )
+    case 'tools-changed':
+      return partly(0, 'the tools come first, so once they change nothing is read')
+    case 'system-changed':
+      return partly(sent.tools, 'once the system prompt changes only the tools are read')
+    case 'spliced':
+      return partly(
+        sent.best,
+        'once the history is rewritten midway the longest live entry the request still begins with is read',
+      )
   }
 }
 

@@ -169,14 +169,16 @@ describe('the prefix cache the scripted gateway simulates', () => {
     })
   })
 
-  it('tells the shape of a request on the wire: its whole, its tools and system, and what its last mark leaves', () => {
+  it('tells the shape of a request on the wire: its whole, its tools, its tools and system, what its last mark leaves, and the longest live entry it began with', () => {
     const cache = createGatewayCache()
     const first = messages([LONG])
     const marked = cache.take({ path: MESSAGES, rawBody: first }, 0)
     expect(marked === null ? null : shapeOf(marked)).toEqual({
       tokens: tokensAt(first, 3),
+      tools: tokensAt(first, 1),
       fixed: tokensAt(first, 2),
       marked: tokensAt(first, 3),
+      best: 0,
     })
     // A request with no follow-up marks no end of its own: it leaves what its last mark stands on.
     const body = JSON.parse(messages([LONG, 'an answer', 'summarize'])) as {
@@ -188,16 +190,20 @@ describe('the prefix cache the scripted gateway simulates', () => {
     const taken = cache.take({ path: MESSAGES, rawBody: closing }, 1_000)
     expect(taken === null ? null : shapeOf(taken)).toEqual({
       tokens: tokensAt(closing, 5),
+      tools: tokensAt(closing, 1),
       fixed: tokensAt(closing, 2),
       marked: tokensAt(closing, 3),
+      best: tokensAt(first, 3),
     })
     // An upstream that caches by itself keeps the whole of every request.
     const whole = responses([LONG])
     const kept = cache.take({ path: RESPONSES, rawBody: whole }, 0)
     expect(kept === null ? null : shapeOf(kept)).toEqual({
       tokens: tokensAt(whole, 3),
+      tools: tokensAt(whole, 1),
       fixed: tokensAt(whole, 2),
       marked: tokensAt(whole, 3),
+      best: 0,
     })
   })
 

@@ -62,7 +62,13 @@ export type StepLine = Readonly<{
   storage: Readings
   receivedMs: number
   /** With the cache simulation on: the request on the wire, in tokens. */
-  wire?: Readonly<{ tokens: number; fixed: number; marked: number }>
+  wire?: Readonly<{
+    tokens: number
+    tools: number
+    fixed: number
+    marked: number
+    best: number
+  }>
 }>
 
 export type Lab = Readonly<{
@@ -70,6 +76,8 @@ export type Lab = Readonly<{
   steps: () => readonly StepLine[]
   readings: () => Promise<Readings>
   entryKinds: () => Promise<readonly string[]>
+  /** Every reason the product can give for a request to read less of the cache. */
+  cacheReasons: () => Promise<readonly string[]>
   script: (script: object) => void
   /** Moves the clock of the lab on: `90s`, `15m`, `3h`. */
   skip: (duration: string) => Promise<void>
@@ -265,6 +273,15 @@ export async function startLab(
       child.stdin.write('entry-kinds\n')
       const line = await until(() => alive(of('lab-entry-kinds')[0]), 'the entry kinds', STOP_MS)
       return line['kinds'] as readonly string[]
+    },
+    cacheReasons: async () => {
+      child.stdin.write('cache-reasons\n')
+      const line = await until(
+        () => alive(of('lab-cache-reasons')[0]),
+        'the cache reasons',
+        STOP_MS,
+      )
+      return line['reasons'] as readonly string[]
     },
     script: script => writeFileSync(scriptFile, JSON.stringify(script)),
     skip: async duration => {
