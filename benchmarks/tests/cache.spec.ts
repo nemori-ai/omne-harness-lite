@@ -51,9 +51,19 @@ const EXPIRY = [
 
 const run = (over: Partial<Record<string, readonly Request[]>> = {}): CacheRun => ({
   scenarios: [
-    { name: 'extension', requests: over['extension'] ?? EXTENSION, waitedBefore: null },
-    { name: 'compaction', requests: over['compaction'] ?? COMPACTION, waitedBefore: null },
-    { name: 'expiry', requests: over['expiry'] ?? EXPIRY, waitedBefore: 1 },
+    {
+      name: 'extension',
+      requests: over['extension'] ?? EXTENSION,
+      waitedBefore: null,
+      reaches: [],
+    },
+    {
+      name: 'compaction',
+      requests: over['compaction'] ?? COMPACTION,
+      waitedBefore: null,
+      reaches: ['the summary of a compaction'],
+    },
+    { name: 'expiry', requests: over['expiry'] ?? EXPIRY, waitedBefore: 1, reaches: [] },
   ],
   digests: ['a', 'b'],
   kinds: { 'message.user': 3 },
@@ -116,34 +126,91 @@ describe('the gates of the cache suite', () => {
     ])
   })
 
-  it('are blocked for a scenario whose accounts are not those of the requests the gateway saw', () => {
-    const fewer = {
-      ...run(),
-      scenarios: [{ ...run().scenarios[0]!, mismatch: '3 requests, 2 accounts' }],
-    }
-    expect(failing(fewer)).toEqual([
-      'the accounts of extension are those of the requests the gateway saw: blocked',
-    ])
-    const unmeasured = [
-      EXTENSION[0]!,
-      { ...EXTENSION[1]!, account: { ...EXTENSION[1]!.account, cache: null } },
-    ]
-    expect(failing(run({ extension: unmeasured }))).toEqual([
-      'the accounts of extension are those of the requests the gateway saw: blocked',
-    ])
-    const off = [
-      EXTENSION[0]!,
-      { ...EXTENSION[1]!, sent: { tokens: 1301, fixed: 200, marked: 1301 } },
-    ]
-    expect(failing(run({ extension: off }))[0]).toBe(
-      'the accounts of extension are those of the requests the gateway saw: blocked',
+  const ALIGNED = 'the accounts of extension are those of the requests the gateway saw'
+  const BOOKS =
+    'the two books of the suite: the request lines of the gateway and the usage records of the product, one for one'
+  const gateOf = (given: CacheRun, name: string) =>
+    measuredOf(given).gates.find(gate => gate.name === name)
+
+  it('say that the two books agree, request for request', () => {
+    expect(gateOf(run(), ALIGNED)).toEqual({
+      name: ALIGNED,
+      from: BOOKS,
+      state: 'pass',
+      detail: '3 requests, each the size of its account',
+    })
+  })
+
+  it('are blocked for a scenario whose accounts are not those of the requests the gateway saw, and say which request', () => {
+    const one = run().scenarios[0]!
+    const fewer = { ...run(), scenarios: [{ ...one, mismatch: '3 requests, 2 accounts' }] }
+    expect(failing(fewer)).toEqual([`${ALIGNED}: blocked`])
+    expect(gateOf(fewer, ALIGNED)).toMatchObject({ from: BOOKS, detail: '3 requests, 2 accounts' })
+    expect(measuredOf(fewer).controls).toEqual([])
+    const second = EXTENSION[1]!
+    const unmeasured = [EXTENSION[0]!, { ...second, account: { ...second.account, cache: null } }]
+    expect(failing(run({ extension: unmeasured }))).toEqual([`${ALIGNED}: blocked`])
+    expect(gateOf(run({ extension: unmeasured }), ALIGNED)?.detail).toBe(
+      'request 2 has no measured cache account',
+    )
+    const off = [EXTENSION[0]!, { ...second, sent: { tokens: 1301, fixed: 200, marked: 1301 } }]
+    expect(failing(run({ extension: off }))).toEqual([`${ALIGNED}: blocked`])
+    expect(gateOf(run({ extension: off }), ALIGNED)?.detail).toBe(
+      'request 2 is 1301 tokens on the wire and 1300 in its account',
     )
   })
 
-  it('are blocked when the compaction scenario reached no compaction', () => {
-    expect(failing(run({ compaction: EXTENSION }))).toEqual([
-      'the scenario compaction reached a compaction: blocked',
+  const REACHED = 'the scenario compaction reached the summary of a compaction'
+
+  it('say how many requests of a scenario are what it is there to reach, and are blocked when none is', () => {
+    expect(gateOf(run(), REACHED)).toEqual({
+      name: REACHED,
+      from: 'the scenario itself: what it is there to walk through',
+      state: 'pass',
+      detail: '1 of its 5 requests',
+    })
+    const none = run({ compaction: EXTENSION })
+    expect(failing(none)).toEqual([`${REACHED}: blocked`])
+    expect(gateOf(none, REACHED)?.detail).toBe('0 of its 3 requests')
+  })
+
+  it('take the request after a summary as the first after a compaction, and each request as continuing the one before it', () => {
+    const names = gatesOf(run())
+      .map(item => item.gate.name)
+      .filter(name => name.startsWith('cache read, compaction'))
+    expect(names).toEqual([
+      'cache read, compaction, request 1 (the first of a chain)',
+      'cache read, compaction, request 2 (extends)',
+      'cache read, compaction, request 3 (the summary of a compaction)',
+      'cache read, compaction, request 4 (the first after a compaction)',
+      'cache read, compaction, request 5 (extends)',
     ])
+    // A session that begins with a summary has a first request, not a request after a compaction.
+    const begun = [
+      request(1000, 0, { purpose: 'summary' }),
+      request(1300, 200, { lost: { declared: 800 } }),
+    ]
+    expect(
+      gatesOf(run({ extension: begun }))
+        .map(item => item.gate.name)
+        .filter(name => name.startsWith('cache read, extension')),
+    ).toEqual([
+      'cache read, extension, request 1 (the summary of a compaction)',
+      'cache read, extension, request 2 (the first after a compaction)',
+    ])
+  })
+
+  it('say what was measured against what was expected, and where the expectation comes from, when a gate fails', () => {
+    const short = [EXTENSION[0]!, request(1300, 600, { lost: { upstream: 400 } }), EXTENSION[2]!]
+    expect(gateOf(run({ extension: short }), 'cache read, extension, request 2 (extends)')).toEqual(
+      {
+        name: 'cache read, extension, request 2 (extends)',
+        from: 'the cost model of the cache: a request that begins with the one it continues reads all that one left, P',
+        state: 'fail',
+        detail:
+          'measured 600, expected 1000 (the cost model of the cache: a request that begins with the one it continues reads all that one left, P)',
+      },
+    )
   })
 
   it('carry a sample that must pass and one that must fail for every gate of a count', () => {
@@ -154,26 +221,88 @@ describe('the gates of the cache suite', () => {
         measured.controls.filter(control => control.gate === gate.name).map(each => each.state),
       ).toEqual(['pass', 'fail'])
     expect(measured.controls.every(control => control.state === control.expected)).toBe(true)
+    expect(measured.controls).toHaveLength(2 * counted.length)
+    // The sample that must fail is one token more than the request holds.
+    expect(
+      measured.controls.filter(
+        control => control.gate === 'cache read, extension, request 2 (extends)',
+      ),
+    ).toEqual([
+      {
+        gate: 'cache read, extension, request 2 (extends)',
+        expected: 'pass',
+        state: 'pass',
+        detail: '1000 against 1000',
+      },
+      {
+        gate: 'cache read, extension, request 2 (extends)',
+        expected: 'fail',
+        state: 'fail',
+        detail: '1301 against 1000',
+      },
+    ])
   })
 })
 
 describe('the readings of the cache suite', () => {
-  it('are the account of every request as counts, and the cost and the hit efficiency of each scenario', () => {
-    const { readings } = measuredOf(run())
-    const named = (name: string) => readings.find(reading => reading.name === name)
-    expect(named('cache read, compaction, request 4')).toEqual({
-      name: 'cache read, compaction, request 4',
-      kind: 'count',
-      unit: 'tokens',
-      value: 200,
+  const named = (given: CacheRun, name: string) =>
+    measuredOf(given).readings.find(reading => reading.name === name)
+
+  it('are the account of every request as counts of tokens', () => {
+    const lossy = [
+      EXTENSION[0]!,
+      request(1300, 100, { lost: { declared: 400, expired: 300, upstream: 150, unexplained: 50 } }),
+    ]
+    const { readings } = measuredOf(run({ extension: lossy }))
+    expect(readings.filter(reading => reading.name.endsWith('extension, request 2'))).toEqual(
+      [
+        ['tokens of the request', 1300],
+        ['cache read', 100],
+        ['cache written', 1200],
+        ['cache lost for a reason given', 400],
+        ['cache lost as expired', 300],
+        ['cache lost to the upstream', 150],
+        ['cache lost for no reason given', 50],
+      ].map(([name, value]) => ({
+        name: `${String(name)}, extension, request 2`,
+        kind: 'count',
+        unit: 'tokens',
+        value,
+      })),
+    )
+    // Read 100 of the 1000 that could be read: every kind of loss counts against the efficiency.
+    expect(named(run({ extension: lossy }), 'hit efficiency, extension')?.value).toBeCloseTo(0.1, 9)
+  })
+
+  it('leave out a request whose account was not measured', () => {
+    const second = EXTENSION[1]!
+    const unmeasured = [EXTENSION[0]!, { ...second, account: { ...second.account, cache: null } }]
+    const given = run({ extension: unmeasured })
+    expect(named(given, 'cache read, extension, request 1')?.value).toBe(0)
+    expect(named(given, 'cache read, extension, request 2')).toBeUndefined()
+  })
+
+  it('give the hit efficiency and the relative cost of each scenario', () => {
+    // Nothing was lost in the extension: read 2300 of 2300.
+    expect(named(run(), 'hit efficiency, extension')).toEqual({
+      name: 'hit efficiency, extension',
+      kind: 'ratio',
+      unit: 'read over read and lost',
+      value: 1,
     })
-    expect(named('cache lost for a reason given, compaction, request 4')?.value).toBe(700)
-    expect(named('cache written, extension, request 1')?.value).toBe(1000)
-    // Read 2300 of what could be read, 2300: nothing was lost in the extension.
-    expect(named('hit efficiency, extension')).toMatchObject({ kind: 'ratio', value: 1 })
-    expect(named('hit efficiency, expiry')?.value).toBeCloseTo(1200 / 2200, 9)
+    // The compaction read 1000 + 5000 + 200 + 900 and lost 700 for the reason given.
+    expect(named(run(), 'hit efficiency, compaction')?.value).toBeCloseTo(7100 / 7800, 9)
+    expect(named(run(), 'hit efficiency, expiry')?.value).toBeCloseTo(1200 / 2200, 9)
+    // A scenario that could read nothing has no efficiency.
+    expect(named(run({ extension: [EXTENSION[0]!] }), 'hit efficiency, extension')?.value).toBeNaN()
     // Written for an hour at 2, read at 0.1: 1000·2 + (1000·0.1 + 300·2) + (1300·0.1 + 200·2).
-    expect(named('relative cost in input tokens, extension')?.value).toBeCloseTo(3230, 6)
+    const cost = named(run(), 'relative cost in input tokens, extension')
+    expect(cost).toMatchObject({ kind: 'ratio', unit: 'input tokens' })
+    expect(cost?.value).toBeCloseTo(3230, 6)
+  })
+
+  it('carry the digests of the histories of the run', () => {
+    expect(measuredOf(run()).digests).toEqual(['a', 'b'])
   })
 })
 
@@ -184,7 +313,54 @@ describe('the cache suite', () => {
       model: 'anthropic/claude-haiku-5.5 through the scripted gateway, its prefix cache simulated',
       compactionTrigger: '20',
     })
-    expect(plan.workload).toMatchObject({ suite: 'cache', tier: 'short' })
+    const listing = {
+      steps: [['{"tool":"Files","arguments":{"command":"list","params":{"path":"."}}}']],
+      inputBytes: null,
+    }
+    const long = { steps: [], inputBytes: 100_000 }
+    expect(plan.workload).toEqual({
+      suite: 'cache',
+      generator: 1,
+      tier: 'short',
+      scenarios: [
+        { name: 'extension', rounds: [listing, listing], waitBeforeRound: null, reaches: [] },
+        {
+          name: 'compaction',
+          rounds: Array.from({ length: 12 }, () => long),
+          waitBeforeRound: null,
+          reaches: ['the summary of a compaction'],
+        },
+        {
+          name: 'expiry',
+          rounds: [{ steps: [], inputBytes: null }, listing],
+          waitBeforeRound: 1,
+          reaches: [],
+        },
+      ],
+      apart: '2h',
+    })
+    expect(plan.assembly).toEqual({
+      server: 'harness-server-lab',
+      definition: 'coding',
+      model: 'anthropic/claude-haiku-5.5 through the scripted gateway, its prefix cache simulated',
+      storage: { backend: 'sqlite', journalMode: 'wal', synchronous: 'before-effects' },
+      compactionTrigger: '20',
+    })
+    expect(plan.settings).toEqual({ journalMode: 'wal', synchronous: 'full' })
+    expect(plan.release).toBe(true)
+    expect(() => CACHE.plan('huge')).toThrow('cache has no tier huge')
+    // The paths decide which changes `perf affected` names this suite for.
+    expect(CACHE.paths).toEqual([
+      'packages/context',
+      'packages/model',
+      'packages/session',
+      'packages/agent',
+      'packages/tool',
+      'packages/dispatch',
+      'packages/storage',
+      'apps/harness-server/src',
+      'benchmarks/src',
+    ])
     expect(CACHE.limits.join(' ')).toContain('the price list of Anthropic')
     expect(outcomeOf({ gates: measuredOf(run()).gates.slice(0, -1), controls: [] })).toBe('pass')
   })

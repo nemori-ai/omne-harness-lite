@@ -40,6 +40,9 @@ describe('what the cost model expects of the cache account of one request', () =
   })
 
   it('says where each expectation comes from', () => {
+    expect(expectedOf({ event: 'first', sent: sent(1000), continued: null }).from).toBe(
+      'the cost model of the cache: the first request of a chain reads a cold upstream',
+    )
     for (const event of ['extends', 'rewritten', 'expired'] as const)
       expect(expectedOf({ event, sent: sent(1400), continued: sent(1000) }).from).toMatch(
         /^the cost model of the cache: /u,

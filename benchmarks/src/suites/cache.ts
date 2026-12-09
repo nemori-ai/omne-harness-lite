@@ -49,6 +49,8 @@ export type ScenarioRun = Readonly<{
   requests: readonly Request[]
   /** The request the clock was moved past the lifetime before, counted from 0; null when it never was. */
   waitedBefore: number | null
+  /** The kinds of request the scenario is there to walk through, by their label. */
+  reaches: readonly string[]
   /** Why the accounts could not be laid beside the requests, when they could not. */
   mismatch?: string
 }>
@@ -61,8 +63,11 @@ export type CacheRun = Readonly<{
   wallMs: number
 }>
 
-type Placed = Readonly<{ request: Request; event: Event; label: string; continued: Sent | null }>
+type Cache = NonNullable<UsageRecord['cache']>
+type Accounted = Request & Readonly<{ cache: Cache }>
+type Placed = Readonly<{ request: Accounted; event: Event; label: string; continued: Sent | null }>
 
+const SUMMARY_LABEL = 'the summary of a compaction'
 const LABELS: Readonly<Record<Event, string>> = {
   first: 'the first of a chain',
   extends: 'extends',
@@ -70,45 +75,45 @@ const LABELS: Readonly<Record<Event, string>> = {
   expired: 'past the lifetime',
 }
 
-/** What each request of a scenario continues and how: the summary of a compaction continues the main request before it, as the request after it does. */
-function placedOf(scenario: ScenarioRun): readonly Placed[] {
-  let main: Sent | null = null
-  let afterSummary = false
-  return scenario.requests.map((request, index) => {
-    const summary = request.account.purpose === 'summary'
+const isSummary = (request: Request): boolean => request.account.purpose === 'summary'
+
+/** How each request stands to the one before it. A summary writes nothing: what it left is what the request before it left. */
+function placedOf(requests: readonly Accounted[], waitedBefore: number | null): readonly Placed[] {
+  return requests.map((request, index) => {
+    const before = requests[index - 1]
     const event: Event =
-      main === null
+      before === undefined
         ? 'first'
-        : summary
+        : isSummary(request)
           ? 'extends'
-          : afterSummary
+          : isSummary(before)
             ? 'rewritten'
-            : index === scenario.waitedBefore
+            : index === waitedBefore
               ? 'expired'
               : 'extends'
-    const placed = {
+    return {
       request,
       event,
-      label: summary ? 'the summary of a compaction' : LABELS[event],
-      continued: main,
+      label: isSummary(request) ? SUMMARY_LABEL : LABELS[event],
+      continued: before?.sent ?? null,
     }
-    if (!summary) main = request.sent
-    afterSummary = summary
-    return placed
   })
 }
 
 const whole = (account: UsageRecord): number => account.input + account.read + account.written
 
-function mismatchOf(scenario: ScenarioRun): string | null {
+/** The requests of a scenario, each with its measured account, or why the two books do not agree. */
+function accountedOf(scenario: ScenarioRun): readonly Accounted[] | string {
   if (scenario.mismatch !== undefined) return scenario.mismatch
+  const accounted: Accounted[] = []
   for (const [index, { sent, account }] of scenario.requests.entries()) {
     const at = `request ${String(index + 1)}`
     if (account.cache === null) return `${at} has no measured cache account`
     if (whole(account) !== sent.tokens)
       return `${at} is ${String(sent.tokens)} tokens on the wire and ${String(whole(account))} in its account`
+    accounted.push({ sent, account, cache: account.cache })
   }
-  return null
+  return accounted
 }
 
 const QUANTITIES = [
@@ -120,23 +125,15 @@ const QUANTITIES = [
 
 type Judgment = Readonly<{ gates: readonly Gate[]; controls: readonly Control[] }>
 
-function countGates(scenario: ScenarioRun, placed: Placed, index: number): Judgment {
-  const { sent, account } = placed.request
+function countGates(scenario: string, placed: Placed, index: number): Judgment {
+  const { sent, cache } = placed.request
   const expected = expectedOf({ event: placed.event, sent, continued: placed.continued })
-  const cache = account.cache ?? { read: Number.NaN, lost: null }
-  const measured = {
-    read: cache.read,
-    declared: cache.lost?.declared ?? Number.NaN,
-    expired: cache.lost?.expired ?? Number.NaN,
-    unexplained: cache.lost?.unexplained ?? Number.NaN,
-  }
-  const gates: Gate[] = []
-  const controls: Control[] = []
-  for (const [quantity, key] of QUANTITIES) {
-    const name = `${quantity}, ${scenario.name}, request ${String(index + 1)} (${placed.label})`
+  const measured = { read: cache.read, ...cache.lost }
+  const judged = QUANTITIES.map(([quantity, key]) => {
+    const name = `${quantity}, ${scenario}, request ${String(index + 1)} (${placed.label})`
     const expectation = { value: expected[key], from: expected.from, budget: expected[key] }
     const verdict = judgeCount(measured[key], expectation)
-    gates.push({
+    const gate: Gate = {
       name,
       from: expected.from,
       state: verdict.state,
@@ -144,42 +141,52 @@ function countGates(scenario: ScenarioRun, placed: Placed, index: number): Judgm
         verdict.state === 'pass'
           ? `measured ${String(verdict.measured)}, expected ${String(verdict.expected)}`
           : verdict.reason,
-    })
+    }
     // No account holds more than the request itself: one token more than the request must fail.
     const samples = [
       ['pass', expectation.value],
       ['fail', sent.tokens + 1],
     ] as const
-    for (const [must, value] of samples)
-      controls.push({
-        gate: name,
-        expected: must,
-        state: judgeCount(value, expectation).state,
-        detail: `${String(value)} against ${String(expectation.value)}`,
-      })
+    const controls = samples.map(([must, value]): Control => ({
+      gate: name,
+      expected: must,
+      state: judgeCount(value, expectation).state,
+      detail: `${String(value)} against ${String(expectation.value)}`,
+    }))
+    return { gate, controls }
+  })
+  return {
+    gates: judged.map(each => each.gate),
+    controls: judged.flatMap(each => each.controls),
   }
-  return { gates, controls }
 }
 
-function scenarioGates(scenario: ScenarioRun, reaches: readonly string[]): Judgment {
-  const mismatch = mismatchOf(scenario)
-  const aligned: Gate = {
-    name: `the accounts of ${scenario.name} are those of the requests the gateway saw`,
-    from: 'the two books of the suite: the request lines of the gateway and the usage records of the product, one for one',
-    state: mismatch === null ? 'pass' : 'blocked',
-    detail:
-      mismatch ?? `${String(scenario.requests.length)} requests, each the size of its account`,
-  }
-  if (mismatch !== null) return { gates: [aligned], controls: [] }
-  const placed = placedOf(scenario)
-  const judged = placed.map((each, index) => countGates(scenario, each, index))
-  const reached = reaches.map((label): Gate => {
-    const found = placed.some(each => each.label === label)
+const BOOKS =
+  'the two books of the suite: the request lines of the gateway and the usage records of the product, one for one'
+
+function scenarioGates(scenario: ScenarioRun): Judgment {
+  const accounted = accountedOf(scenario)
+  const name = `the accounts of ${scenario.name} are those of the requests the gateway saw`
+  if (typeof accounted === 'string')
     return {
-      name: `the scenario ${scenario.name} reached a compaction`,
+      gates: [{ name, from: BOOKS, state: 'blocked', detail: accounted }],
+      controls: [],
+    }
+  const aligned: Gate = {
+    name,
+    from: BOOKS,
+    state: 'pass',
+    detail: `${String(accounted.length)} requests, each the size of its account`,
+  }
+  const placed = placedOf(accounted, scenario.waitedBefore)
+  const judged = placed.map((each, index) => countGates(scenario.name, each, index))
+  const reached = scenario.reaches.map((label): Gate => {
+    const found = placed.filter(each => each.label === label).length
+    return {
+      name: `the scenario ${scenario.name} reached ${label}`,
       from: 'the scenario itself: what it is there to walk through',
-      state: found ? 'pass' : 'blocked',
-      detail: found ? 'a summary request was made' : 'no summary request was made',
+      state: found > 0 ? 'pass' : 'blocked',
+      detail: `${String(found)} of its ${String(placed.length)} requests`,
     }
   })
   return {
@@ -224,7 +231,8 @@ function readingsOf(scenario: ScenarioRun): readonly Reading[] {
       name: `hit efficiency, ${scenario.name}`,
       kind: 'ratio',
       unit: 'read over read and lost',
-      value: read + lost === 0 ? Number.NaN : read / (read + lost),
+      // Nothing read and nothing lost is no efficiency: the division then gives no number.
+      value: read / (read + lost),
     },
     {
       name: `relative cost in input tokens, ${scenario.name}`,
@@ -242,8 +250,8 @@ type Scenario = Readonly<{
   reaches: readonly string[]
 }>
 
-const listing = (count: number): RoundShape[] =>
-  Array.from({ length: count }, () => ({ steps: [[LIST]] }))
+const LISTING: RoundShape = { steps: [[LIST]] }
+const listing = (count: number): RoundShape[] => Array.from({ length: count }, () => LISTING)
 const long = (count: number): RoundShape[] =>
   Array.from({ length: count }, () => ({ steps: [], inputBytes: LONG_INPUT }))
 
@@ -253,9 +261,9 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
     name: 'compaction',
     rounds: long(compaction),
     waitBeforeRound: null,
-    reaches: ['the summary of a compaction'],
+    reaches: [SUMMARY_LABEL],
   },
-  { name: 'expiry', rounds: [{ steps: [] }, ...listing(1)], waitBeforeRound: 1, reaches: [] },
+  { name: 'expiry', rounds: [{ steps: [] }, LISTING], waitBeforeRound: 1, reaches: [] },
 ]
 
 const TIERS: Readonly<Record<string, readonly Scenario[]>> = {
@@ -269,13 +277,8 @@ function tierOf(name: string): readonly Scenario[] {
   return tier
 }
 
-const reachesOf = (name: string): readonly string[] =>
-  Object.values(TIERS)
-    .flat()
-    .find(scenario => scenario.name === name)?.reaches ?? []
-
 export function measuredOf(run: CacheRun): Measured {
-  const judged = run.scenarios.map(scenario => scenarioGates(scenario, reachesOf(scenario.name)))
+  const judged = run.scenarios.map(scenarioGates)
   return {
     readings: run.scenarios.flatMap(readingsOf),
     gates: [
@@ -343,6 +346,7 @@ async function runScenario(
       name: scenario.name,
       requests,
       waitedBefore,
+      reaches: scenario.reaches,
       ...(sent.length === accounts.length
         ? {}
         : {
@@ -426,6 +430,7 @@ export const CACHE: Suite = {
           inputBytes: round.inputBytes ?? null,
         })),
         waitBeforeRound: scenario.waitBeforeRound,
+        reaches: [...scenario.reaches],
       })),
       apart: APART,
     },
