@@ -12,6 +12,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import {
   decodeBatchRef,
   decodeCandidateRef,
+  type CandidateRef,
   decodePassageRef,
   decodePositionRef,
   encodeFixedRequestRecord,
@@ -113,6 +114,15 @@ async function promptGroupOf<P>(
 
 type Keeper<P> = ContextHolderParts<P>['layers']
 type Need = Extract<AssemblyResult, { kind: 'needs-compaction' }>
+type Previous = Readonly<{ candidate: CandidateRef; enteredCompaction: boolean }>
+function previousOf(
+  previous: Preparation | null,
+): Previous | Readonly<{ failure: Failure }> | null {
+  if (previous === null) return null
+  const candidate = decodeCandidateRef(previous.id)
+  if ('failure' in candidate) return { failure: invalid('previous.id', 'candidate') }
+  return { candidate: candidate.ok, enteredCompaction: previous.kind === 'needs-compaction' }
+}
 const needed = <I>(need: Need, input: I) =>
   ({ kind: 'needs-compaction', calledFor: need.calledFor, input }) as const
 type At<P> = Readonly<{ access: Access<P>; target: ContextTarget }>
@@ -337,6 +347,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
       | 'inputs'
       | 'beforeModelCall'
       | 'previous'
+      | 'afterCompaction'
       | 'definition'
       | 'conditions'
       | 'alterations'
@@ -364,15 +375,9 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
         passages.push(passage.ok)
       }
     }
-    let previous = null
-    if (input.previous !== null) {
-      const candidate = decodeCandidateRef(input.previous.id)
-      if ('failure' in candidate) return { failure: invalid('previous.id', 'candidate') }
-      previous = {
-        candidate: candidate.ok,
-        enteredCompaction: input.previous.kind === 'needs-compaction',
-      }
-    }
+    const before = previousOf(input.previous)
+    if (before !== null && 'failure' in before) return { failure: before.failure }
+    const previous = before
     return {
       ok: {
         history: {
@@ -401,6 +406,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
           value: {
             conditions: { evidence: input.conditions.source, revision: digest(input.conditions) },
             previous,
+            ...(input.afterCompaction === true ? { compactionEntered: true as const } : {}),
             alterations: input.alterations.map(evidence => ({
               evidence,
               touches: 'existing-layers' as const,

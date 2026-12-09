@@ -18,6 +18,7 @@ export function assemblyOutcome(
     }
   const judged = compactionVerdictOf({
     entered:
+      input.compactionEntered === true ||
       (input.previous?.candidate === input.identity.candidate &&
         input.previous.enteredCompaction) ||
       input.transition !== null,

@@ -149,6 +149,7 @@ export interface RequestPreparation<P> {
         conditions: RuntimeConditions
         selection: SelectedModel
         previous: Preparation | null
+        afterCompaction?: true
         alterations: readonly DurableEvidence[]
         beforeModelCall: readonly PassageId[] | null
         definition?: Adoption

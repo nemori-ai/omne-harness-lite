@@ -38,10 +38,28 @@ const BUDGET: Readonly<Record<CompactionEnding, CompactionDisposition>> = {
   'adoption-refused': { next: 'record-refusal', note: null },
 }
 
+// A compaction not called for by the budget never ends the execution: what came to nothing is noted and the request goes on.
+const OTHER: Readonly<Record<CompactionEnding, CompactionDisposition>> = {
+  adopted: { next: 'prepare-again', note: null },
+  'nothing-to-compact': { next: 'go-on', note: null },
+  failed: { next: 'go-on', note: 'failed' },
+  cancelled: { next: 'as-controlled', note: null },
+  unavailable: { next: 'cancel-then-go-on', note: null },
+  unknown: { next: 'recall', note: null },
+  'adoption-refused': { next: 'record-refusal-then-go-on', note: null },
+}
+
+const REQUESTED: Readonly<Record<CompactionEnding, CompactionDisposition>> = {
+  ...OTHER,
+  adopted: { next: 'prepare-again', note: 'compacted' },
+  'nothing-to-compact': { next: 'go-on', note: 'nothing-to-compact' },
+}
+
 /** The disposition of an ending, by the source the compaction was called for. */
 export function compactionDisposition(
-  _source: CompactionSource,
+  source: CompactionSource,
   ending: CompactionEnding,
 ): CompactionDisposition {
-  return BUDGET[ending]
+  if (source === 'budget') return BUDGET[ending]
+  return (source === 'requested' ? REQUESTED : OTHER)[ending]
 }

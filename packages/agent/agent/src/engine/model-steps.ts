@@ -90,6 +90,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     }
     const selected = await this.host.deps.selection.select({ ...asking, scope: this.host.scope })
     if ('failure' in selected) return this.host.unless(selected.failure)
+    const entered = followsCompaction(this.host.folded(read), call)
     const prepare = (
       selection: typeof selected.ok,
       previous: Preparation | null,
@@ -102,6 +103,7 @@ export class ModelSteps<P, B extends ContentBlock> {
         definition: this.host.definition,
         selection,
         previous,
+        ...(entered ? { afterCompaction: true as const } : {}),
         alterations: before?.alterations ?? [],
         beforeModelCall: before?.passages ?? null,
       })
@@ -631,6 +633,11 @@ function rejectedInARow(entries: readonly LoopRecordEntry[]): number {
 }
 
 /** The compaction the history adopted for the compact call answered last before this model call, if it was one. */
+function followsCompaction(view: LoopRecordView, call: number): boolean {
+  const last = lastAnswered(view, call)
+  return view.compactions.some(item => item.compact !== null && item.compact === last)
+}
+
 function resumeOf(
   view: LoopRecordView,
   call: number,
