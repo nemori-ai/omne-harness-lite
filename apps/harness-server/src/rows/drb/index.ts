@@ -22,15 +22,8 @@ import {
   manifestDigest,
   type SqlStorage,
   type TenantDomainLookup,
-  type TenantDomains,
 } from '@omne-harness/sql-contract'
-import {
-  storageKey,
-  tenantDomainLookupKey,
-  tenantDomainsKey,
-} from '@omne-harness/sql-contract/cordis'
-import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
-import { rested } from '@omne-harness/time-source'
+import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import {
@@ -39,6 +32,9 @@ import {
 } from '../governance/tenant-domain-registration-service.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createDomainBindings, type Combination } from '../storage/tenant-bindings.ts'
+import { heldTenants, markOf } from '../work-unit/held-tenants.ts'
+import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { createDrbMaintenance } from './maintenance.ts'
 
 export const drbConfig = z.strictObject({
@@ -69,7 +65,7 @@ export const drbRow = defineRow({
   swap: 'rerun',
   manifest: {
     provides: [drbKey, drbResourcesKey, drbPortsKey, drbChangesKey],
-    injects: [storageKey, dynamisKey, tenantDomainLookupKey, TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY],
+    injects: [storageKey, dynamisKey, tenantDomainLookupKey],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'body', phase: 'composition' },
@@ -99,33 +95,29 @@ export const drbRow = defineRow({
       scopeOf: (tenant: TenantId) => scopeOfLayer('tenant', tenant),
     })
     await provider.await()
-    ctx.inject([drbKey, drbChangesKey, tenantDomainsKey], child => {
+    ctx.inject([drbKey, drbChangesKey, tenantJobsKey, tenantUnitsKey], child => {
       child.effect(() => {
-        const time = runTimeOf(child)
-        const maintenance = createDrbMaintenance(time, {
+        const maintenance = createDrbMaintenance(runTimeOf(child), {
           services: () => child.get(drbKey) as DrbServices | undefined,
+          holds: tenant => held.tenants().includes(markOf(tenant) ?? ''),
           retryMs,
           retryCapMs: retryMs * RETRY_CAP_ROUNDS,
           warn: message => logger.warn(message),
         })
-        const directory = child.get(tenantDomainsKey) as TenantDomains<unknown>
-        const start = rested<'start'>(
-          time,
-          async () => {
-            const listed = await directory.enumerate({
-              principal: child.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY),
-            })
-            if (listed.kind !== 'ready')
-              throw new Error(`the tenants are not listed: ${listed.kind}`)
-            for (const { tenant, domain } of listed.entries) {
-              const parsed = tenantIdSchema.safeParse(tenant)
-              if (domain.scope.kind === 'tenant' && parsed.success) maintenance.open(parsed.data)
-            }
-            return 'rest'
-          },
-          { retryMs, retryCapMs: retryMs * RETRY_CAP_ROUNDS, background: true },
+        const idOf = (tenant: string) => tenantIdSchema.safeParse(tenant).data
+        const opened = (tenant: string): void => {
+          const id = idOf(tenant)
+          if (id !== undefined) maintenance.open(id)
+        }
+        const written = (tenant: string): void => {
+          const id = idOf(tenant)
+          if (id !== undefined) maintenance.written(id)
+        }
+        const jobs = child.get(tenantJobsKey) as TenantJobsService
+        const held = heldTenants(jobs, 'drb-maintenance', tenant => opened(textOf(tenant)))
+        const unnoticed = (child.get(tenantUnitsKey) as TenantUnits).noticed(written, () =>
+          held.tenants().forEach(written),
         )
-        start.wake('start')
         const changes = child.get(drbChangesKey) as DrbChangesService
         const unsubscribe = changes.subscribe((tenant, write) => maintenance.written(tenant, write))
         const unlisten = child.on('drb-cordis-contract/users-changed', (tenant, how) =>
@@ -134,7 +126,8 @@ export const drbRow = defineRow({
         return () => {
           unlisten()
           unsubscribe()
-          start.stop()
+          unnoticed()
+          held.withdraw()
           maintenance.stop()
         }
       }, 'drb.maintenance')

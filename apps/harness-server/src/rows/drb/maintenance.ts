@@ -1,4 +1,4 @@
-import type { Actor, DrbServices, TenantId } from '@omne-harness/drb-contract'
+import type { Actor, DrbServices, IdleSweep, TenantId } from '@omne-harness/drb-contract'
 import type { DrbWrite } from '@omne-harness/drb-cordis-contract/cordis'
 import { rested, type Next, type TimeSource } from '@omne-harness/time-source'
 
@@ -9,6 +9,8 @@ const SETTLE: Actor = { kind: 'system', component: DRB_SETTLE }
 
 export type MaintenancePorts = Readonly<{
   services(): DrbServices | undefined
+  /** Whether this process does the tenant-wide work of the tenant now. */
+  holds(tenant: TenantId): boolean
   retryMs: number
   retryCapMs: number
   warn(message: string): void
@@ -26,7 +28,7 @@ export type DrbMaintenance = Readonly<{
 /** The writes after which a DRB may have to sleep or wake sooner than the last pass said. An operation or a note only moves the instant later. */
 const MOVES_IDLE: readonly DrbWrite[] = ['create', 'adjust', 'sleep', 'close']
 
-/** The two loops that keep the DRBs of each tenant: the idle table, and the settles not finished. Each tenant is passed at the start, one wait after something that may have made work, and at the instant its last pass named; a tenant with nothing left is not passed again. */
+/** The two loops that keep the DRBs of each tenant this process holds: the idle table, and the settles not finished. A tenant is passed when it is opened, one wait after something that may have made work, and at the instant its last pass named; a tenant with nothing left, or no longer held, is not passed again. Of a tenant another process holds only one thing is done here: the idle table is passed once, one wait after a user of it turned busy in this process, because the holder cannot hear that. */
 export function createDrbMaintenance(time: TimeSource, ports: MaintenancePorts): DrbMaintenance {
   const { retryMs, retryCapMs } = ports
   const waits = { retryMs, retryCapMs, background: true }
@@ -35,6 +37,7 @@ export function createDrbMaintenance(time: TimeSource, ports: MaintenancePorts):
   const wroteWhileSettling = new Set<TenantId>()
   const settleLater = new Map<TenantId, () => void>()
   const idleLater = new Map<TenantId, () => void>()
+  const busyLater = new Map<TenantId, () => void>()
   const wakeLater = (waiting: Map<TenantId, () => void>, tenant: TenantId, wake: () => void) => {
     if (waiting.has(tenant)) return
     const fire = (): void => {
@@ -58,14 +61,19 @@ export function createDrbMaintenance(time: TimeSource, ports: MaintenancePorts):
     }
   }
 
+  const tableOf = async (tenant: TenantId): Promise<IdleSweep> => {
+    const answer = await servicesNow().close.idle({ tenant, principal: null }, IDLE)
+    if (answer.kind !== 'done') throw new Error(answer.kind)
+    return answer.value
+  }
+
   const idle = rested<TenantId>(
     time,
     tenant =>
       warned('the DRB idle pass', tenant, async () => {
-        const answer = await servicesNow().close.idle({ tenant, principal: null }, IDLE)
-        if (answer.kind !== 'done') throw new Error(answer.kind)
-        const { unread, due } = answer.value
-        if ((answer.value.asleep ?? 1) > 0) asleep.add(tenant)
+        if (!ports.holds(tenant)) return 'rest'
+        const { unread, due, asleep: sleeping } = await tableOf(tenant)
+        if ((sleeping ?? 1) > 0) asleep.add(tenant)
         else asleep.delete(tenant)
         if (unread.length > 0) {
           const left = unread.map(({ drb, reason }) => `${drb} (${reason})`).join(', ')
@@ -78,10 +86,18 @@ export function createDrbMaintenance(time: TimeSource, ports: MaintenancePorts):
     waits,
   )
 
+  /** The one pass for a tenant another process holds; what it names is the holder's to come for. */
+  const passOnce = (tenant: TenantId): void =>
+    void warned('the DRB idle pass', tenant, async () => {
+      if (!ports.holds(tenant)) await tableOf(tenant)
+      return 'rest'
+    }).catch(() => undefined)
+
   const settle = rested<TenantId>(
     time,
     tenant =>
       warned('the DRB settle retry', tenant, async () => {
+        if (!ports.holds(tenant)) return 'rest'
         settling.add(tenant)
         wroteWhileSettling.delete(tenant)
         try {
@@ -102,6 +118,7 @@ export function createDrbMaintenance(time: TimeSource, ports: MaintenancePorts):
       settle.wake(tenant)
     },
     written(tenant, write) {
+      if (!ports.holds(tenant)) return
       if (write === undefined || MOVES_IDLE.includes(write))
         wakeLater(idleLater, tenant, () => idle.wake(tenant))
       if (write !== undefined && write !== 'pending') return
@@ -109,15 +126,20 @@ export function createDrbMaintenance(time: TimeSource, ports: MaintenancePorts):
       else wakeLater(settleLater, tenant, () => settle.wake(tenant))
     },
     users(tenant, how) {
+      if (!ports.holds(tenant)) {
+        if (how === 'busy') wakeLater(busyLater, tenant, () => passOnce(tenant))
+        return
+      }
       if (how === 'moved' || asleep.has(tenant))
         wakeLater(idleLater, tenant, () => idle.wake(tenant))
     },
     stop() {
       idle.stop()
       settle.stop()
-      for (const cancel of [...settleLater.values(), ...idleLater.values()]) cancel()
-      settleLater.clear()
-      idleLater.clear()
+      for (const waiting of [settleLater, idleLater, busyLater]) {
+        for (const cancel of waiting.values()) cancel()
+        waiting.clear()
+      }
     },
   }
 }

@@ -621,8 +621,7 @@
       "names": [
         "storage",
         "tenantDomainLookup",
-        "tenantDomainRegistration",
-        "tenantDomainScannerPrincipal"
+        "tenantDomainRegistration"
       ]
     },
     {
