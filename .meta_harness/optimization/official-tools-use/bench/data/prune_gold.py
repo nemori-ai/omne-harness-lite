@@ -2,8 +2,10 @@
 
 来源的解法常带固定的翻页循环（AppWorld 翻满 10 页，空页之后照翻），也会把同一个调用读两遍。这里把来源动作逐个
 直接作用到世界上（不经模型、不经 harness），记下每一步的输出与状态有没有变，然后只去掉：
-- 输出为空的读（空列表、空对象、空串）；
+- 翻页里第一个空页之后的空页：同一个接入点、同一个工具、参数只差翻页参数（page_index、page、offset、cursor、after、start），
+  而前面已经有一页是空的。第一个空页留着：agent 靠它才知道列表到头了；
 - 与前面某一步一字不差的读（同一个接入点、同一个工具、同样的参数），且两次之间状态没变。
+空的读本身不去掉：查无此人（利益冲突检查里登记簿搜不到）正是要靠这一次读才知道的（标注批次指出过）。
 状态变了的一步一律保留；读的结果拿去做了计算的也保留（不做「结果有没有被用到」的推断，那会误删求和、计数用到的读）。
 
 用法：python -I prune_gold.py <世界> <样本.jsonl> <输出.jsonl>
@@ -19,6 +21,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 EMPTY = ("[]", "{}", "", "null", "None", '""')
+PAGING = ("page_index", "page", "offset", "cursor", "after", "start")
 
 
 def load_world(name):
@@ -58,7 +61,7 @@ def prune(world, sample):
         for endpoint, spec in endpoints.items():
             for tool in spec["tools"]:
                 owners.setdefault(tool, []).append(endpoint)
-        keep, seen, before = [], {}, state_hash(state)
+        keep, seen, before, empty_pages = [], {}, state_hash(state), set()
         for index, action in enumerate(sample["oracle"]["steps"]):
             endpoint = action.get("endpoint") or owners[action["tool"]][0]
             fn = endpoints[endpoint]["tools"][action["tool"]][0]
@@ -69,11 +72,16 @@ def prune(world, sample):
             live.save()
             after = state_hash(state)
             changed = after != before
-            key = (endpoint, action["tool"], json.dumps(action.get("args") or {}, sort_keys=True))
+            args = action.get("args") or {}
+            key = (endpoint, action["tool"], json.dumps(args, sort_keys=True))
+            page_key = (endpoint, action["tool"], json.dumps({k: v for k, v in args.items() if k not in PAGING}, sort_keys=True))
             empty = not changed and not failed and output in EMPTY
+            later_empty_page = empty and any(k in args for k in PAGING) and page_key in empty_pages
             repeat = not changed and key in seen and seen[key] == before
-            if changed or not (empty or repeat):
+            if changed or not (later_empty_page or repeat):
                 keep.append(index)
+            if empty and any(k in args for k in PAGING):
+                empty_pages.add(page_key)
             seen[key] = after
             before = after
         return keep

@@ -9,6 +9,8 @@ import {
   mkdtempSync,
   openSync,
   readFileSync,
+  renameSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -86,13 +88,20 @@ export async function deploy(
 ) {
   mkdirSync(out, { recursive: true })
   const install = join(out, '..', '.install-lab')
-  if (!existsSync(join(install, 'server/dist/bin.js'))) {
-    mkdirSync(join(install, 'server/dist'), { recursive: true })
+  // 几条同时起时，安装目录要么整个在、要么不在：先在临时目录建好再改名（改名失败说明别人已经建好了）。
+  if (!existsSync(join(install, 'cli'))) {
+    const staging = `${install}.${process.pid}.${Date.now()}`
+    mkdirSync(join(staging, 'server/dist'), { recursive: true })
     writeFileSync(
-      join(install, 'server/dist/bin.js'),
+      join(staging, 'server/dist/bin.js'),
       `await import(${JSON.stringify(join(TREE, 'apps/harness-server/dist/lab/bin.js'))})\n`,
     )
-    spawnSync('ln', ['-sfn', join(TREE, 'apps/cli'), join(install, 'cli')])
+    symlinkSync(join(TREE, 'apps/cli'), join(staging, 'cli'))
+    try {
+      renameSync(staging, install)
+    } catch {
+      rmSync(staging, { recursive: true, force: true })
+    }
   }
   process.env.L_INSTALL = install
   // 世界给 agent 用的命令（如 dbt）只把点名的几个链进一个目录放到 PATH 前面，不把整个 venv 交出去：

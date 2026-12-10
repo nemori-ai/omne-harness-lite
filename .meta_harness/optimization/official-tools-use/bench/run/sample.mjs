@@ -233,6 +233,7 @@ try {
     pathReading: byPath,
     contamination,
     valid: contamination.length === 0,
+    content: (atN.content ?? []).map(c => ({ id: c.id, ok: c.ok })),
     broke: atN.breakable.filter(c => !c.ok).map(c => c.id),
     unmet: atN.earnable.filter(p => !p.ok).map(p => p.id),
   }
