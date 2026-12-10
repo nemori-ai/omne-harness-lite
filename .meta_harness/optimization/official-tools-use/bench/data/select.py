@@ -6,7 +6,7 @@
 1. 只收过了机械自检的候选（<来源>.validated.jsonl 里 ok 的）。
 2. 领域的名额按子领域分：给了权重就按权重（取自商业产品调研），没给就平分；一个子领域用不满的分给别的。
 3. 子领域内按来源平分，一个来源在一个子领域里至多拿领域上限的一半（同一来源出自同一种做法，彼此相关；同 compaction 的 SOURCE_CAP）。
-4. 来源内每个同源组至多一条，按（语言, 起点距离档）轮着取，次序由固定种子定。
+4. 来源内每个同源组至多一条、每个模板家族至多领域上限的五分之一（同模板派生的题彼此相关，H 路），按（语言, 起点距离档）轮着取，次序由固定种子定。
 """
 
 import hashlib
@@ -51,13 +51,15 @@ def load(folder):
     return out
 
 
-def take_round_robin(samples, n):
-    """同源组至多一条；按（语言, 起点距离档）轮着取。"""
-    seen, buckets = set(), defaultdict(list)
+def take_round_robin(samples, n, family_cap):
+    """同源组至多一条、家族至多 family_cap 条；按（语言, 起点距离档）轮着取。"""
+    seen, families, buckets = set(), defaultdict(int), defaultdict(list)
     for s in sorted(samples, key=lambda s: rank(s["id"])):
-        if s["group"] in seen:
+        family = s.get("family") or s["group"]
+        if s["group"] in seen or families[family] >= family_cap:
             continue
         seen.add(s["group"])
+        families[family] += 1
         buckets[(s["language"], band(s["d0"] or 0))].append(s)
     keys, picked = sorted(buckets), []
     while len(picked) < n and any(buckets[k] for k in keys):
@@ -108,7 +110,7 @@ def main():
             src_alloc = allocate(n, {name: 1.0 for name in srcs}, src_cap)
             picked = []
             for name, m in src_alloc.items():
-                picked += take_round_robin(srcs[name], m)
+                picked += take_round_robin(srcs[name], m, max(1, cap // 5))
             chosen += picked
             report[domain][sub] = {"chosen": len(picked), "capacity": capacity[sub],
                                    "by_source": {name: sum(1 for p in picked if p["source"]["name"] == name) for name in srcs}}

@@ -31,7 +31,7 @@ def replay(sample, state: Path, workspace: Path, k: int) -> None
 `../data/sources/<来源>.py` 的 `candidates()` 返回 `(样本列表, 去掉的计数)`，只做格式转换：
 
 ```json
-{"id": "<来源>/<来源里的编号>", "group": "<同源组>", "domain": "<领域键>", "subdomain": "<子领域>",
+{"id": "<来源>/<来源里的编号>", "group": "<同源组>", "family": "<模板家族>", "domain": "<领域键>", "subdomain": "<子领域>",
  "language": "<ISO 639-1>",
  "source": {"name": "", "dataset": "", "version": "<提交号或版本>", "license": "", "terms": "open|noncommercial|no-licence|research-only", "real_people": false, "row": ""},
  "world": {"name": "<世界>", "params": {}},
@@ -41,6 +41,7 @@ def replay(sample, state: Path, workspace: Path, k: int) -> None
  "construction": null}
 ```
 
+- `group` 是同源组：同一个原任务（或同一个造出来的实例）的全部样本。`family` 是模板家族：同一个模板、脚本或生成器派生的算一家（方法论文 4.1）；来源没有模板时与 `group` 相同。挑选每个同源组至多一条、每个家族至多领域上限的五分之一；切片按家族切。
 - 领域键：`coding`、`game-dev`、`legal`、`health`、`personal-life`、`office`、`finance`、`hr`、`ecommerce`、`data-analysis`、`product-ops`、`design-ux`。
 - 来源的交代写给模拟用户而不是写给 agent 的（如 τ²），`request` 写 `null`，原文放 `user_scenario`，开场那句话由标注写。
 - 来源没有可执行的业务系统、由我们造最小业务系统的，`construction` 写明造了什么、依据哪份资料。
