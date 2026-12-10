@@ -255,7 +255,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       )
     })
 
-    it('grow with the thread count the settings give, and never go below what they were at eight threads', () => {
+    it('grow with the thread count the settings give, and never go below the fixed values they had before', () => {
       const base = input('linux')
       const sized = (maxWorkers: number) => {
         const config = configOf(
