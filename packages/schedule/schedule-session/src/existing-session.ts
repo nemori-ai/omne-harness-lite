@@ -79,13 +79,7 @@ export function createExistingSessionExecutor(calls: ExecutorCalls): ScheduleJob
   /** Sets the goal of the Job. A round another input opened is not the Job's: the goal just set is cancelled and the Job waits. */
   async function begin({ ids, work }: Carried, priorContext: string | null) {
     const set = await goals
-      .set({
-        ...at(ids),
-        operation: ids.goal,
-        by: ids.by,
-        draft: work.instruction,
-        ...(priorContext === null ? {} : { priorContext }),
-      })
+      .set({ ...at(ids), operation: ids.goal, by: ids.by, draft: work.instruction, priorContext })
       .catch(() => UNKNOWN)
     if (set.kind === 'refused') {
       const { reason } = set

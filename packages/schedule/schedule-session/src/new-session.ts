@@ -128,13 +128,7 @@ export function createNewSessionExecutor(calls: ExecutorCalls): ScheduleJobExecu
         return { kind: 'notStarted', recoverable: created.recoverable, reason: created.reason }
       const priorContext = await readPriorContext(goals, ids.tenant, job)
       const set = await goals
-        .set({
-          ...at(ids),
-          operation: ids.goal,
-          by: ids.by,
-          draft: work.instruction,
-          ...(priorContext === null ? {} : { priorContext }),
-        })
+        .set({ ...at(ids), operation: ids.goal, by: ids.by, draft: work.instruction, priorContext })
         .catch(() => UNKNOWN)
       if (set.kind === 'refused') return never(`goal: ${refusalText(set.reason)}`)
       if (set.kind !== 'done') return unknown('whether the goal was set is not known')
