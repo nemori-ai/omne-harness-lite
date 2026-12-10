@@ -15,7 +15,8 @@ export type { LiveHosting } from './live/hosting.ts'
 export type { LiveDeadlines, LiveEventPort } from './live/runner.ts'
 export type { LiveDeliveryAnswer } from './live/body.ts'
 export type { ModelLiveness } from './contact.ts'
-export { createModelSendBoundary } from './send.ts'
+export { createModelSendBoundary, createWarmFirstGate } from './send.ts'
+export type { WarmFirstGate, WarmFirstGateOptions } from './send.ts'
 export type {
   CredentialSelection,
   ModelSendBoundaryOptions,

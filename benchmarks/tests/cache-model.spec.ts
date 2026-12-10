@@ -27,6 +27,18 @@ describe('what the cost model expects of the cache account of one request', () =
     })
   })
 
+  it('is the tools and the system read, and nothing lost, for a first request whose beginning another chain wrote', () => {
+    expect(expectedOf({ event: 'warm', sent: sent(1000), continued: null })).toMatchObject({
+      read: 200,
+      declared: 0,
+      expired: 0,
+      unexplained: 0,
+    })
+    expect(() => expectedOf({ event: 'warm', sent: sent(1000), continued: sent(900) })).toThrow(
+      'a first request continues none',
+    )
+  })
+
   it('is all the continued request left, and nothing lost, for a request that begins with it', () => {
     const expected = expectedOf({ event: 'extends', sent: sent(1400), continued: sent(1000) })
     expect(expected).toMatchObject({ read: 1000, declared: 0, expired: 0, unexplained: 0 })
@@ -127,7 +139,7 @@ describe('what the cost model expects of the cache account of one request', () =
       spliced: { differs: 'midway', expired: false },
     })
     // Whatever the cell, what is read and what is lost never pass what could have been read.
-    for (const event of Object.keys(STANDINGS) as Exclude<Event, 'first'>[])
+    for (const event of Object.keys(STANDINGS) as Exclude<Event, 'first' | 'warm'>[])
       for (const tokens of [150, 700, 1400]) {
         const { read, declared, expired } = expectedOf({
           event,

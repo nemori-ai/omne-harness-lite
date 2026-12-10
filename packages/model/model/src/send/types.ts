@@ -1,3 +1,4 @@
+import type { WarmFirstGate } from './warm-first.ts'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
   CredentialLayer,
@@ -91,4 +92,5 @@ export type ModelSendBoundaryOptions<P> = Readonly<{
   handshakeWait?: Readonly<{ ms: number; now: () => string }>
   /** Awaited after the materialization is confirmed and before the request starts; a rejection means the request must not start. */
   beforeStart?: (input: Readonly<{ tenant: SendDemand<P>['tenant'] }>) => Promise<void>
+  warmFirst?: WarmFirstGate
 }>

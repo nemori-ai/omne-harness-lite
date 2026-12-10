@@ -404,6 +404,18 @@ export function withRequestBytes<L extends Layer>(layer: L, bytes: string): L {
   })
 }
 
+export function withWarmFirstWait<L extends Layer>(layer: L, ms: string): L {
+  if (!/^(0|[1-9][0-9]*)$/u.test(ms))
+    throw new Error(`warm first wait: ${ms} is not a whole number of milliseconds`)
+  const { row, sendStage } = sendingRow(layer, 'warm first wait')
+  const { warmFirst: _taken, ...rest } = sendStage
+  return withSendStage(
+    layer,
+    row,
+    ms === '0' ? rest : { ...rest, warmFirst: { waitMs: Number(ms) } },
+  )
+}
+
 const CONTEXT_ROW = 'request-context'
 
 export function withReloadShare<L extends Layer>(layer: L, percent: string): L {

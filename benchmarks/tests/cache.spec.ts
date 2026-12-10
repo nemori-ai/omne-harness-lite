@@ -314,6 +314,53 @@ describe('the gates of the cache suite', () => {
     )
   })
 
+  it('ask of sessions dispatched together that the beginning they share is written once, or by each where no request waits', () => {
+    const SHARED = 'the sessions fork dispatched together wrote the beginning they share'
+    const led = (word: string): ChainRun => ({
+      name: word,
+      requests: [request(2000, 0)],
+      continues: null,
+      events: { 0: 'first' },
+      together: true,
+    })
+    // One that waited reads the tools and the system the first one wrote, 200 of its tokens, and loses nothing.
+    const waited = (word: string, read = 200): ChainRun => ({
+      name: word,
+      requests: [request(2000, read)],
+      continues: null,
+      events: { 0: 'warm' },
+      together: true,
+    })
+    const of = (chains: readonly ChainRun[], shared: 'once' | 'each'): CacheRun => {
+      const given = run({ fork: [main(FORK_MAIN), ...chains] })
+      return {
+        ...given,
+        scenarios: given.scenarios.map(each =>
+          each.name === 'fork' ? { ...each, reaches: [], shared } : each,
+        ),
+      }
+    }
+    const once = of([led('alpha'), waited('bravo'), waited('delta')], 'once')
+    expect(failing(once)).toEqual([])
+    expect(gateOf(once, `${SHARED} once`)).toMatchObject({
+      state: 'pass',
+      detail: '1 of 3 read nothing on its first request',
+    })
+    const thrice = [led('alpha'), led('bravo'), led('delta')]
+    expect(failing(of(thrice, 'once'))).toEqual([`${SHARED} once: fail`])
+    expect(failing(of(thrice, 'each'))).toEqual([])
+    expect(failing(of([led('alpha'), waited('bravo'), waited('delta')], 'each'))).toEqual([
+      `${SHARED} by each: fail`,
+    ])
+    // One that waited and read less than the two layers is wrong by the cost model, whatever the count says.
+    const partly = of([led('alpha'), waited('bravo', 120), waited('delta')], 'once')
+    expect(failing(partly)).toEqual([
+      'cache read, fork, bravo request 1 (the first of a chain, its beginning written by another): fail',
+    ])
+    // No session dispatched together: the scenario asked for something it did not walk through.
+    expect(failing(of([], 'once'))).toEqual([`${SHARED} once: blocked`])
+  })
+
   it('are blocked for a scenario one of whose dispatched sessions does not agree, and say which', () => {
     const FORK = 'the accounts of fork are those of the requests the gateway saw'
     const first = FORK_CHILD[0]!
@@ -1169,8 +1216,16 @@ describe('the cache suite', () => {
         reaches: ['the system prompt changed'],
         reasons: ['system-prompt'],
       },
-      {
-        name: 'three dispatched at once',
+      // The lab lets a first request wait half a minute, longer than an answer takes to begin: the two layers are written once.
+      ...(
+        [
+          ['three dispatched at once', '30000', 'once'],
+          ['three dispatched at once, none waiting', '0', 'each'],
+        ] as const
+      ).map(([name, warmFirstMs, shared]) => ({
+        name,
+        warmFirstMs,
+        shared,
         setup: defined('first', ['Files', 'Tools'], null),
         acts: [
           {
@@ -1180,12 +1235,13 @@ describe('the cache suite', () => {
               event: 'first',
               marker: `the single word ${word}`,
               delayMs: 12_000 + 2000 * at,
+              together: true,
             })),
           },
         ],
         reaches: [],
         reasons: [],
-      },
+      })),
       {
         name: 'manual compaction',
         reloadShare: '10',
@@ -1260,6 +1316,7 @@ describe('the cache suite', () => {
       'reload over a long history',
       'reload over a long history, under the share',
       'three dispatched at once',
+      'three dispatched at once, none waiting',
       'reload past the lifetime',
       'manual compaction past the lifetime',
     ]

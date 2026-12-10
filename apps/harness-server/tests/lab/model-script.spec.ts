@@ -13,6 +13,7 @@ import {
   withCompactionTrigger,
   withReloadShare,
   withRequestBytes,
+  withWarmFirstWait,
   withModelRoute,
   type ModelScript,
 } from '../../src/lab/model-gateway/script.ts'
@@ -670,6 +671,26 @@ describe('the operator layer with the model route of the lab gateway', () => {
     expect(limitsOf(withRequestBytes(local, '1'))['maxRequestBytes']).toBe(1)
     expect(() => withRequestBytes({ ops: [] }, '3')).toThrow(
       'request bytes: the operator layer has no send stage in model-records',
+    )
+  })
+
+  it('sets how long a first request waits for another that writes the same beginning, takes the wait away at 0, and nothing else of the layer', () => {
+    const waitOf = (layer: typeof local) =>
+      (sendingOf(layer).sendStage as unknown as { warmFirst?: unknown }).warmFirst
+    expect(waitOf(local)).toEqual({ waitMs: 5000 })
+    expect(waitOf(withWarmFirstWait(local, '30000'))).toEqual({ waitMs: 30_000 })
+    const off = withWarmFirstWait(local, '0')
+    expect('warmFirst' in (sendingOf(off).sendStage as object)).toBe(false)
+    const others = (layer: typeof local) => layer.ops.filter(op => op.id !== 'model-records')
+    expect(others(off)).toEqual(others(local))
+    const { warmFirst: _was, ...rest } = sendingOf(local).sendStage as Record<string, unknown>
+    expect(sendingOf(off).sendStage).toEqual(rest)
+    for (const ms of ['-1', '2.5', 'long', '', '05', ' 5', '1e3'])
+      expect(() => withWarmFirstWait(local, ms)).toThrow(
+        `warm first wait: ${ms} is not a whole number of milliseconds`,
+      )
+    expect(() => withWarmFirstWait({ ops: [] }, '3')).toThrow(
+      'warm first wait: the operator layer has no send stage in model-records',
     )
   })
 

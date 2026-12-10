@@ -28,6 +28,7 @@ import type { Outcome } from '@omne-harness/operation-result'
 import { continuedField, prepareContinuing } from '../cache/continued.ts'
 import { offerOf } from '../live/handshake.ts'
 import { SendLifetime, ownedFacts } from './lifetime.ts'
+import { passWarmFirst } from './warm-first-entry.ts'
 import type {
   CredentialSelection,
   ModelSendBoundaryOptions,
@@ -186,13 +187,16 @@ function operation(): ModelOperationId {
   throw new Error('invalid generated Model operation')
 }
 
-async function confirmedForStart<P>(
+async function readyToStart<P>(
   options: ModelSendBoundaryOptions<P>,
+  attempt: SendAttempt<P>,
   entry: Materialization,
   written: ReturnType<Commands['recordMaterialization']>,
 ): ReturnType<Commands['recordMaterialization']> {
   const result = await written
-  if (!('failure' in result)) await options.beforeStart?.({ tenant: entry.tenant })
+  if ('failure' in result) return result
+  await passWarmFirst(options.warmFirst, attempt, entry.receipt)
+  await options.beforeStart?.({ tenant: entry.tenant })
   return result
 }
 
@@ -392,7 +396,7 @@ export function createAttemptRunner<P>(
           ...continuedField(attempt.lifetime),
         },
         confirmation: 'new',
-        run: entry => confirmedForStart(options, entry, commands.recordMaterialization(entry)),
+        run: entry => readyToStart(options, attempt, entry, commands.recordMaterialization(entry)),
       },
     }
     return { kind: 'continue' }

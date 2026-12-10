@@ -11,6 +11,8 @@ import type { Outcome } from '@omne-harness/operation-result'
 import { SendLifetime } from './send/lifetime.ts'
 import { createAttemptRunner, refused, unavailable, type SendAttempt } from './send/attempt.ts'
 import type { ModelSendBoundaryOptions } from './send/types.ts'
+export { createWarmFirstGate } from './send/warm-first.ts'
+export type { WarmFirstGate, WarmFirstGateOptions } from './send/warm-first.ts'
 import { createCostLookup } from './send/cost-lookup.ts'
 import { createJobPorts } from './send/job.ts'
 export type {

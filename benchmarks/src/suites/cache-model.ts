@@ -15,6 +15,7 @@ type Changed = 'rewritten' | 'tools-changed' | 'system-changed' | 'spliced'
 /** How a request stands to the one it continues, as the scenario makes it happen. */
 export type Event =
   | 'first'
+  | 'warm'
   | 'extends'
   | 'expired'
   | Changed
@@ -29,7 +30,7 @@ export type Standing = Readonly<{
   expired: boolean
 }>
 
-export const STANDINGS: Readonly<Record<Exclude<Event, 'first'>, Standing>> = {
+export const STANDINGS: Readonly<Record<Exclude<Event, 'first' | 'warm'>, Standing>> = {
   extends: { differs: 'nowhere', expired: false },
   expired: { differs: 'nowhere', expired: true },
   'tools-changed': { differs: 'tools', expired: false },
@@ -70,9 +71,15 @@ export function expectedOf(
   request: Readonly<{ event: Event; sent: Sent; continued: Sent | null }>,
 ): Expected {
   const { event, sent, continued } = request
-  if (event === 'first') {
+  if (event === 'first' || event === 'warm') {
     if (continued !== null) throw new Error('a first request continues none')
-    return { ...NOTHING, from: `${FROM}the first request of a chain reads a cold upstream` }
+    return event === 'first'
+      ? { ...NOTHING, from: `${FROM}the first request of a chain reads a cold upstream` }
+      : {
+          ...NOTHING,
+          read: sent.fixed,
+          from: `${FROM}a first request whose tools and system another chain wrote reads them, S`,
+        }
   }
   if (continued === null) throw new Error(`a request that ${event} continues one`)
   const { differs, expired } = STANDINGS[event]
