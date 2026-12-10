@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
-import type { MediaTimer } from '@omne-harness/media-contract'
+import type { MediaClock, MediaTimer } from '@omne-harness/media-contract'
 import {
   MediaService,
   mediaConverterDefinitionsKey,
@@ -18,7 +18,7 @@ export type MediaPluginClass = {
 
 /** The custody over the ports of the tree. The stores are read at each call; an operation cut short is one a crash leaves. */
 export function createMediaPlugin(
-  input: Readonly<{ config: MediaConfig; writeTo: string; timer: MediaTimer }>,
+  input: Readonly<{ config: MediaConfig; writeTo: string; timer: MediaTimer; clock: MediaClock }>,
 ): MediaPluginClass {
   return class MediaProvider extends MediaService {
     static readonly inject = [mediaStoresKey, mediaIndexKey, mediaImageKey]
@@ -38,11 +38,10 @@ export function createMediaPlugin(
         writeTo: input.writeTo,
         index: ctx.mediaIndex,
         image: ctx.mediaImage,
-        clock: {
-          now: () =>
-            /* wall-clock: clock-source -- the clock of the custody in this tree: expiry of uploads and staged media */ new Date().toISOString(),
-        },
+        clock: input.clock,
         timer: input.timer,
+        maintenance: tenant =>
+          void ctx.parallel('media-cordis-contract/maintenance', tenant).catch(() => undefined),
         definitions: () => ctx.get(mediaConverterDefinitionsKey) ?? null,
         engines: () => ctx.get(mediaEnginesKey) ?? null,
         newKey: () => randomBytes(16).toString('hex'),

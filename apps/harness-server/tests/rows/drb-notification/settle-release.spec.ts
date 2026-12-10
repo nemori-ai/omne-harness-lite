@@ -6,10 +6,6 @@ import { drbKey, putResourceKind } from '@omne-harness/drb-cordis-contract/cordi
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { tenantIdSchema } from '@omne-harness/notification-contract'
 import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
-import {
-  scheduleProgramsKey,
-  type ScheduleProgramsService,
-} from '@omne-harness/schedule-cordis-contract/cordis'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { onReleaseTree, toolCallsByRequest, type ReleaseTree } from '../../support/release-tree.ts'
 
@@ -65,19 +61,17 @@ async function pendingOf(services: DrbServices, tree: ReleaseTree, id: DrbId) {
   return [shown.value.standing, shown.value.pending.map(each => [each.member, each.event])]
 }
 
-/** Runs the program of the settle retry once, as the schedule would for the deployment. */
+/** One settle retry over the tenant now, as the maintenance of DRB makes it after its wait: what it left. */
 async function settleOnce(tree: ReleaseTree) {
-  const programs = tree.scope.get(scheduleProgramsKey) as ScheduleProgramsService
-  const program = programs.get('drb.settle', null)
-  if (program === undefined) throw new Error('no program drb.settle for the deployment')
-  const signal = new AbortController().signal
-  const context = { signal, jobId: 'job-settle', principal: { kind: 'system' } } as const
-  return program.run({}, context as never)
+  const services = tree.scope.get(drbKey) as DrbServices
+  const by = { kind: 'system', component: 'drb.settle' } as const
+  const retried = await services.close.retry({ ...askerOf(tree), principal: null }, by)
+  return retried.kind === 'done' ? retried.value.left : retried.kind
 }
 
 describe('a settle that a release left on the release tree', () => {
   it(
-    'stands for the owner as 收尾没收完 naming the member, shows on the DRB as not settled, and is gone once drb.settle runs',
+    'stands for the owner as 收尾没收完 naming the member, shows on the DRB as not settled, and is gone once the settle retry runs',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const exitCode = await onReleaseTree({ script: toolCallsByRequest(() => []) }, async tree => {
@@ -122,7 +116,7 @@ describe('a settle that a release left on the release tree', () => {
             ],
             ['released', [['m1', 'release']]],
           ],
-          ran: { result: true },
+          ran: [],
           after: [[], ['released', []]],
           asked: 2,
         })

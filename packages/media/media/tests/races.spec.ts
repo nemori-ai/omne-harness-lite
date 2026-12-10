@@ -195,12 +195,12 @@ describe('a store that left the deployment', () => {
     w.advance(61_000)
     w.withdrawStore()
     expect(await w.media.custody.sweep({ tenant: T1, limit: 10 })).toEqual({
-      ok: { removed: 0, more: false },
+      ok: { removed: 0, more: true, next: null },
     })
     expect(ok(await w.index.listDeleting(tenantText(T1), 10))).toHaveLength(1)
     w.returnStore()
     expect(await w.media.custody.sweep({ tenant: T1, limit: 10 })).toEqual({
-      ok: { removed: 1, more: false },
+      ok: { removed: 1, more: false, next: null },
     })
     expect(ok(await w.index.listDeleting(tenantText(T1), 10))).toEqual([])
   })

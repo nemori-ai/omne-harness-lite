@@ -14,7 +14,7 @@ import { createMediaPlugin } from '@omne-harness/media/cordis'
 import { GUEST_FORMS_POINT } from '@omne-harness/plugin-host-local'
 import { z } from 'zod'
 import { tenantScope } from '../../entry/tenant-scope.ts'
-import { runTimeOf } from '../../entry/time.ts'
+import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import { ENGINES_EXAMPLE, ENGINES_GIVES, engineGuestForm } from './guest-engine.ts'
 
@@ -78,7 +78,8 @@ export const mediaRow = defineRow({
           item: { form: engineGuestForm, gives: ENGINES_GIVES, example: ENGINES_EXAMPLE },
         },
       ])
-      ctx.plugin(createMediaPlugin({ config, writeTo, timer }))
+      const clock = { now: () => instantTextOf(ctx, 'media') }
+      ctx.plugin(createMediaPlugin({ config, writeTo, timer, clock }))
     },
   },
 })

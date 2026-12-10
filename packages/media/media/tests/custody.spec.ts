@@ -15,6 +15,9 @@ import {
 } from './world.ts'
 
 const IMAGE = png(4, 3, 7)
+/** The instant this long after the clock of the world started. */
+const after = (ms: number): string =>
+  new Date(Date.parse('2026-10-19T00:00:00.000Z') + ms).toISOString()
 async function* chunks(bytes: Uint8Array, size = 5): AsyncIterable<Uint8Array> {
   for (let at = 0; at < bytes.byteLength; at += size) yield bytes.subarray(at, at + size)
 }
@@ -40,6 +43,7 @@ describe('a product a referrer puts', () => {
     expect(ok(await w.media.custody.sweep({ tenant: T1, limit: 10 }))).toEqual({
       removed: 0,
       more: false,
+      next: null,
     })
   })
 
@@ -257,6 +261,7 @@ describe('hold, describe and sweep while the index does not answer', () => {
   )
 
   it.each([
+    ['earliestExpiry', 'unavailable', { failure: { kind: 'unavailable', dependency: 'index' } }],
     [
       'markDeletingIfExpired',
       'unavailable',
@@ -266,8 +271,18 @@ describe('hold, describe and sweep while the index does not answer', () => {
     ['listDeleting', 'unavailable', { failure: { kind: 'unavailable', dependency: 'index' } }],
   ])('a sweep while %s answers %s says so', async (method, fault, answer) => {
     const { w } = await staged()
+    w.advance(601_000)
     w.faults.methods.set(method, fault)
     expect(await w.media.custody.sweep({ tenant: T1, limit: 10 })).toEqual(answer)
+  })
+
+  it('a sweep that finds nothing due yet does not ask for the conditional write', async () => {
+    const { w } = await staged()
+    w.advance(599_000)
+    w.faults.methods.set('markDeletingIfExpired', 'unavailable')
+    expect(await w.media.custody.sweep({ tenant: T1, limit: 10 })).toEqual({
+      ok: { removed: 0, more: false, next: after(600_000) },
+    })
   })
 })
 
@@ -300,6 +315,7 @@ describe('the sweep and a hold at the same moment (ME-3, ME-4)', () => {
     expect(ok(await kept.media.custody.sweep({ tenant: T1, limit: 10 }))).toEqual({
       removed: 0,
       more: false,
+      next: null,
     })
     expect(
       ok(await kept.media.variants.open({ tenant: T1, ref: first.ref, target: null })).bytes,
@@ -311,6 +327,7 @@ describe('the sweep and a hold at the same moment (ME-3, ME-4)', () => {
     expect(ok(await gone.media.custody.sweep({ tenant: T1, limit: 10 }))).toEqual({
       removed: 1,
       more: false,
+      next: null,
     })
     expect(
       await gone.media.custody.hold({ tenant: T1, ref: second.ref, holder: holder('w') }),
@@ -324,10 +341,12 @@ describe('the sweep and a hold at the same moment (ME-3, ME-4)', () => {
     expect(ok(await w.media.custody.sweep({ tenant: T1, limit: 2 }))).toEqual({
       removed: 2,
       more: true,
+      next: after(600_000),
     })
     expect(ok(await w.media.custody.sweep({ tenant: T1, limit: 2 }))).toEqual({
       removed: 1,
       more: false,
+      next: null,
     })
     expect(await w.liveKeys()).toEqual([])
   })
@@ -388,6 +407,7 @@ describe('a crash of the process (C8)', () => {
       expect(ok(await after.custody.sweep({ tenant: T1, limit: 10 }))).toEqual({
         removed: 1,
         more: false,
+        next: null,
       })
       expect(await w.liveKeys()).toEqual([])
       expect(ok(await w.index.listDeleting(tenantText(T1), 10))).toEqual([])
@@ -427,6 +447,7 @@ describe('a crash of the process (C8)', () => {
     expect(ok(await after.custody.sweep({ tenant: T1, limit: 10 }))).toEqual({
       removed: 1,
       more: false,
+      next: null,
     })
     expect(await w.liveKeys()).toEqual([])
   })

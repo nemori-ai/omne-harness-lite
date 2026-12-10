@@ -335,6 +335,24 @@ export const mediaIndexConformanceCases: readonly IndexConformanceCase[] = [
     },
   },
   {
+    name: 'the earliest expiry is that of the first uploading or staged row to expire, of this tenant, and null when none can',
+    async run(create) {
+      const index = await create()
+      assert.equal(ok(await index.earliestExpiry(T1)), null)
+      await staged(index, 'c', T1, { digest: 'sha256:c', expiresAt: LATER })
+      assert.equal(ok(await index.earliestExpiry(T1)), LATER)
+      assert.equal(ok(await index.earliestExpiry(T2)), null)
+      ok(await index.insertUploading(uploading('a', T1, 'up-a', EARLIER)))
+      await staged(index, 'd', T1, { digest: 'sha256:d', expiresAt: EARLIER })
+      ok(await index.holdIfLive({ key: key('d'), tenant: T1, holder: holder('w') }))
+      assert.equal(ok(await index.earliestExpiry(T1)), EARLIER)
+      ok(await index.markDeletingIfExpired({ tenant: T1, now: NOW, limit: 10 }))
+      assert.equal(ok(await index.earliestExpiry(T1)), LATER)
+      ok(await index.holdIfLive({ key: key('c'), tenant: T1, holder: holder('w') }))
+      assert.equal(ok(await index.earliestExpiry(T1)), null)
+    },
+  },
+  {
     name: 'mark deleting takes an uploading row only',
     async run(create) {
       const index = await create()

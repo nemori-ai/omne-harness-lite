@@ -36,6 +36,7 @@ class Index extends MediaIndexService {
   readonly markDeleting = this.port.markDeleting
   readonly markDeletingIfExpired = this.port.markDeletingIfExpired
   readonly listDeleting = this.port.listDeleting
+  readonly earliestExpiry = this.port.earliestExpiry
   readonly dropRow = this.port.dropRow
   readonly recordRepresentation = this.port.recordRepresentation
   readonly readRepresentation = this.port.readRepresentation
@@ -56,6 +57,7 @@ class Definitions extends MediaConverterDefinitionsService {
     })
 }
 const HOLDER = holder('call-1')
+const CLOCK = { now: () => '2026-10-19T00:00:00.000Z' }
 const scopeOf = (tenant: TenantId) => ['tenant', tenantText(tenant)]
 
 async function tree() {
@@ -66,7 +68,7 @@ async function tree() {
   const index = await ctx.plugin(Index)
   await ctx.plugin(Image)
   const timer = { after: () => () => undefined }
-  await ctx.plugin(createMediaPlugin({ config: CONFIG, writeTo: store.name, timer }))
+  await ctx.plugin(createMediaPlugin({ config: CONFIG, writeTo: store.name, timer, clock: CLOCK }))
   const stores = await ctx.plugin({
     name: 'memory-store',
     inject: [mediaStoresKey],
@@ -170,7 +172,7 @@ describe('the media entry for Cordis', () => {
   it('does not start without the registry and each port, and leaves with the port it reads', async () => {
     const ctx = new Context()
     const timer = { after: () => () => undefined }
-    await ctx.plugin(createMediaPlugin({ config: CONFIG, writeTo: 'memory', timer }))
+    await ctx.plugin(createMediaPlugin({ config: CONFIG, writeTo: 'memory', timer, clock: CLOCK }))
     await ctx.plugin(DynamisService)
     await ctx.plugin(mediaStoresPlugin)
     await ctx.plugin(Image)

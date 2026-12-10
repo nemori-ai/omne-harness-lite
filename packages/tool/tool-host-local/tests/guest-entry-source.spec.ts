@@ -405,3 +405,268 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
     ]).toEqual([['text'], ['text']])
   })
 })
+
+describe('a tool of a plugin gives back blocks: words and content references (TL-83)', () => {
+  const REF = {
+    storage: 'media',
+    key: 'k-1',
+    mediaType: 'image/png',
+    bytes: '68',
+    digest: 'sha256:aa',
+  }
+  const FACTS = { kind: 'image', widthPixels: 4, heightPixels: 2 } as const
+  const chart = { ...forecast, modalities: ['image'] }
+
+  /** Media as the form needs it: each hold is recorded; a key that starts with `theirs` is refused as media refuses another tenant's. */
+  function products(log: unknown[]) {
+    return {
+      products: () => ({
+        async hold(access: unknown, ref: typeof REF) {
+          log.push({ access, key: ref.key })
+          return ref.key.startsWith('theirs')
+            ? { failure: { kind: 'invalid' as const, reason: 'no such content' } }
+            : { ok: { ref, facts: FACTS } }
+        },
+      }),
+    }
+  }
+  const sourceOf = (run: () => unknown, log: unknown[] = [], tool: object = chart) =>
+    guestEntrySource<string>({ tools: { chart: { ...tool, run } } }, host([]), {
+      ...SHAPE,
+      ...products(log),
+    })
+
+  it('the result is the blocks it gave, in order; each reference is held for this call and carries the facts media gives', async () => {
+    const log: unknown[] = []
+    const source = sourceOf(
+      () => ({
+        content: [
+          { kind: 'text', text: 'Sales by month.' },
+          { kind: 'image', ref: REF },
+        ],
+      }),
+      log,
+    )
+    const result = resultOf(await source.execute(call('weather__chart', {})))
+    expect(result.content).toEqual([
+      {
+        kind: 'text',
+        id: 'plugin.result.0',
+        visibility: { toHuman: true, toModel: true },
+        text: 'Sales by month.',
+      },
+      {
+        kind: 'image',
+        id: 'plugin.result.1',
+        visibility: { toHuman: true, toModel: true },
+        ref: REF,
+        transcript: null,
+        facts: FACTS,
+      },
+    ])
+    expect(log).toEqual([
+      { access: { principal: 'alice-principal', tenant: 'alice', call: 'call-1' }, key: 'k-1' },
+    ])
+  })
+
+  const failed = async (run: () => unknown, tool: object = chart) =>
+    resultOf(await sourceOf(run, [], tool).execute(call('weather__chart', {}))).content
+
+  it('a value that is not { content } alone is data as before: it is written as JSON', async () => {
+    const data = { content: [{ kind: 'text', text: 'a' }], more: 1 }
+    expect(await failed(() => data)).toMatchObject([
+      { kind: 'text', text: `done weather__chart\n${JSON.stringify(data)}` },
+    ])
+  })
+
+  it('refuses bytes given inline, by the rule every tool result is judged by, naming the block', async () => {
+    const inline = { kind: 'image', mediaType: 'image/png', inline: 'aGk=' }
+    expect(await failed(() => ({ content: [{ kind: 'text', text: 'a' }, inline] }))).toMatchObject([
+      {
+        kind: 'text',
+        text: 'weather__chart failed: block 2 of its content was refused (inline-media): a block of an image, a voice or a file carries a content reference, never its bytes',
+      },
+    ])
+    const file = { kind: 'file', mediaType: 'text/plain', inline: 'aGk=', name: 'a.txt' }
+    expect(await failed(() => ({ content: [file] }), forecast)).toMatchObject([
+      { text: expect.stringContaining('block 1 of its content was refused (inline-file)') },
+    ])
+  })
+
+  it('a reference this tenant cannot read fails this call, naming the block; nothing of the result is shown', async () => {
+    const theirs = { ...REF, key: 'theirs-1' }
+    const log: unknown[] = []
+    const source = sourceOf(
+      () => ({
+        content: [
+          { kind: 'image', ref: REF },
+          { kind: 'image', ref: theirs },
+        ],
+      }),
+      log,
+    )
+    expect(resultOf(await source.execute(call('weather__chart', {}))).content).toMatchObject([
+      {
+        kind: 'text',
+        text: 'weather__chart failed: block 2 of its content is a reference this call cannot hold (no such content): it has to be content this tenant can read',
+      },
+    ])
+    expect(log).toHaveLength(2)
+  })
+
+  it('a kind the tool did not write in modalities is refused, and so is a tool that wrote none', async () => {
+    const want =
+      'block 1 of its content is of the kind image, and the tool does not write image in modalities'
+    const image = () => ({ content: [{ kind: 'image', ref: REF }] })
+    expect(await failed(image, forecast)).toMatchObject([
+      { text: `weather__chart failed: ${want}` },
+    ])
+    expect(await failed(image, { ...forecast, modalities: ['voice'] })).toMatchObject([
+      { text: `weather__chart failed: ${want}` },
+    ])
+  })
+
+  it('refuses what is no block, each with the block it is', async () => {
+    const said = async (content: unknown) =>
+      ((await failed(() => ({ content })))[0] as { text: string }).text
+    expect(await said([])).toBe(
+      'weather__chart failed: its content is a list of at least one block',
+    )
+    expect(await said('words')).toBe(
+      'weather__chart failed: its content is a list of at least one block',
+    )
+    expect(await said(['words'])).toContain('block 1 of its content is no block: a block is')
+    expect(await said([{ kind: 'text', text: 7 }])).toContain(
+      'block 1 of its content is no text block',
+    )
+    expect(
+      await said([
+        { kind: 'text', text: 'a' },
+        { kind: 'thinking', text: 'b' },
+      ]),
+    ).toContain('block 2 of its content has the kind "thinking"')
+    expect(await said([{ kind: 'image', ref: { key: 'k' } }])).toContain(
+      'block 1 of its content is no image block',
+    )
+  })
+
+  it('a file is no modality: a tool that wrote none may give one, with its name; without a name it is no file block', async () => {
+    const pdf = { ...REF, mediaType: 'application/pdf' }
+    const files = forecast
+    expect(
+      await failed(() => ({ content: [{ kind: 'file', ref: pdf, name: 'q3.pdf' }] }), files),
+    ).toMatchObject([{ kind: 'file', id: 'plugin.result.0', name: 'q3.pdf', ref: pdf }])
+    expect(await failed(() => ({ content: [{ kind: 'file', ref: pdf }] }), files)).toMatchObject([
+      { text: expect.stringContaining('block 1 of its content is no file block') },
+    ])
+  })
+
+  it('with no provider that stores products a reference cannot be kept; words alone still go', async () => {
+    const bare = (run: () => unknown) =>
+      guestEntrySource<string>({ tools: { chart: { ...chart, run } } }, host([]), SHAPE)
+    const withImage = bare(() => ({ content: [{ kind: 'image', ref: REF }] }))
+    expect(resultOf(await withImage.execute(call('weather__chart', {}))).content).toMatchObject([
+      {
+        text: 'weather__chart failed: block 1 of its content cannot be kept: no provider stores products on this host',
+      },
+    ])
+    const words = bare(() => ({ content: [{ kind: 'text', text: 'only words' }] }))
+    expect(resultOf(await words.execute(call('weather__chart', {}))).content).toMatchObject([
+      { kind: 'text', text: 'only words' },
+    ])
+  })
+
+  it('media not answering, or answering facts of another kind, fails this call and names the block', async () => {
+    const withMedia = (hold: () => Promise<unknown>) =>
+      guestEntrySource<string>(
+        { tools: { chart: { ...chart, run: () => ({ content: [{ kind: 'image', ref: REF }] }) } } },
+        host([]),
+        { ...SHAPE, products: () => ({ hold }) as never },
+      )
+    const silent = withMedia(async () => {
+      throw new Error('media is away')
+    })
+    expect(resultOf(await silent.execute(call('weather__chart', {}))).content).toMatchObject([
+      {
+        text: 'weather__chart failed: block 1 of its content cannot be kept now: media did not answer',
+      },
+    ])
+    const other = withMedia(async () => ({
+      ok: { ref: REF, facts: { kind: 'voice', durationMs: 1200 } },
+    }))
+    const said = resultOf(await other.execute(call('weather__chart', {}))).content[0] as {
+      text: string
+    }
+    expect(said.text).toContain('weather__chart failed: block 1 of its content is no image block (')
+  })
+
+  it('a block of an image that carries neither a reference nor bytes is refused as one that carries no reference', async () => {
+    const said = (await failed(() => ({ content: [{ kind: 'image' }] })))[0] as { text: string }
+    expect(said.text).toMatch(
+      /^weather__chart failed: block 1 of its content was refused \([a-z-]+\): a block of an image, a voice or a file carries a content reference, never its bytes$/u,
+    )
+  })
+
+  it('a write that gives back what is no result ends as a write that threw: not known, not run again', async () => {
+    const source = sourceOf(() => ({ content: [{ kind: 'image', inline: 'aGk=' }] }), [], {
+      ...chart,
+      effect: 'write',
+    })
+    await expect(source.execute(call('weather__chart', {}))).rejects.toThrow(
+      'weather__chart threw: block 1 of its content was refused (inline-media)',
+    )
+  })
+
+  it('declares what a tool writes in modalities on its command, and in its adoption; it refuses what is no modality', async () => {
+    const definitionOf = async (tool: object) => {
+      const source = guestEntrySource<string>(
+        { tools: { chart: { ...tool, run: () => 1 } } },
+        host([]),
+        SHAPE,
+      )
+      const listed = await source.list({ principal: 'p', tenant: 't' as never })
+      if (!('ok' in listed)) throw new Error('not listed')
+      const definition = listed.ok.entries[0]?.definition
+      if (definition?.kind !== 'commands') throw new Error('not a command tool')
+      return definition
+    }
+    const [plain, pictured] = [await definitionOf(forecast), await definitionOf(chart)]
+    expect([plain.commands[0]?.modalities, pictured.commands[0]?.modalities]).toEqual([
+      undefined,
+      ['image'],
+    ])
+    expect(pictured.declarations.outputModalities).toEqual(['text'])
+    expect(pictured.adoption.digest).not.toBe(plain.adoption.digest)
+    for (const modalities of [
+      [],
+      ['text'],
+      ['image', 'image'],
+      'image',
+      ['video'],
+      ['file'],
+      ['image', 'video'],
+    ])
+      expect(() => sourceOf(() => 1, [], { ...forecast, modalities })).toThrow(
+        'chart: modalities names what its result carries besides text, each once: image, voice',
+      )
+  })
+
+  it('a tool that may ask a person gives its blocks as { done: { content } }', async () => {
+    const source = guestEntrySource<string>(
+      {
+        tools: {
+          chart: {
+            ...chart,
+            run: () => ({ done: { content: [{ kind: 'image', ref: REF }] } }),
+            resume: () => ({ done: null }),
+          },
+        },
+      },
+      host([]),
+      { ...SHAPE, ...products([]) },
+    )
+    expect(resultOf(await source.execute(call('weather__chart', {}))).content).toMatchObject([
+      { kind: 'image', ref: REF },
+    ])
+  })
+})

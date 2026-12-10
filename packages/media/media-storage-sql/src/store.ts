@@ -83,6 +83,7 @@ export function createSqlMediaIndex(options: MediaSqlOptions): MediaIndex {
     markDeleting: (tenant, key) => commit(tenant, 'markDeleting', { key }),
     markDeletingIfExpired: input => commit(input.tenant, 'markDeletingIfExpired', input),
     listDeleting: (tenant, limit) => read(tenant, { read: 'listDeleting', name: '', limit }),
+    earliestExpiry: tenant => read(tenant, { read: 'earliestExpiry', name: '', limit: 1 }),
     dropRow: (tenant, key) => commit(tenant, 'dropRow', { key }),
     recordRepresentation: input => commit(input.tenant, 'recordRepresentation', input),
     readRepresentation: ({ tenant, key, definition }) =>

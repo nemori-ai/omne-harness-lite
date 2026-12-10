@@ -14,13 +14,18 @@ export type IdleFacts = Readonly<{
 
 const MINUTE = 60_000
 
-function idleFor({ users, touched, now }: IdleFacts): number {
-  if (users.includes(null)) return -1
-  const since = (users as readonly Instant[]).reduce(
-    (late, each) => (each > late ? each : late),
-    '',
+function idleSince({ users, touched }: IdleFacts): Instant | null {
+  if (users.includes(null)) return null
+  const since = (users as readonly Instant[]).reduce<Instant | null>(
+    (late, each) => (late === null || each > late ? each : late),
+    null,
   )
-  return Date.parse(now) - Date.parse(since === '' ? touched : since)
+  return since ?? touched
+}
+
+function idleFor(facts: IdleFacts): number {
+  const since = idleSince(facts)
+  return since === null ? -1 : Date.parse(facts.now) - Date.parse(since)
 }
 
 /** Asleep only under an idle policy when every user, or the record when there is none, is idle long enough. */
@@ -29,6 +34,14 @@ export function decideIdle(facts: IdleFacts): IdleStep {
   const asleep = policy.kind === 'idle' && idleFor(facts) >= policy.afterMinutes * MINUTE
   if (asleep === sleeping) return 'stay'
   return asleep ? 'sleep' : 'wake'
+}
+
+/** The earliest instant time alone can ask an awake DRB to sleep: its minutes after it fell idle, or after now while a user is busy. Null when no instant does: it sleeps already, or its policy never sleeps. */
+export function idleDue(facts: IdleFacts): Instant | null {
+  const { policy, sleeping, now } = facts
+  if (policy.kind !== 'idle' || sleeping) return null
+  const from = Date.parse(idleSince(facts) ?? now)
+  return new Date(from + policy.afterMinutes * MINUTE).toISOString() as Instant
 }
 
 /** When the DRB was last touched by anything but sleeping and waking, the latest such time: its own sleep must not wake it. */

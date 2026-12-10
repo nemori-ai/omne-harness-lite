@@ -114,6 +114,7 @@ export async function reconcileTenant(
 ): Promise<readonly Unread[]> {
   const { consumers } = deps.ports()
   const open = live.filter(drb => drb.life.state === 'open').map(drb => drb.id)
+  if (open.length === 0) return []
   if (consumers === undefined) return open.map(drb => ({ drb, reason: NO_PORT('consumers') }))
   const real = await selections(consumers, asker.tenant, open)
   if (!(real instanceof Map)) return real

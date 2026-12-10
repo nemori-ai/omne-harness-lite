@@ -27,7 +27,11 @@ import {
   scheduleProgramsKey,
   scheduleQueriesKey,
 } from '@omne-harness/schedule-cordis-contract/cordis'
-import { assignSystemFeatures, type OwnerStanding } from '@omne-harness/schedule'
+import {
+  assignSystemFeatures,
+  retireSystemFeatures,
+  type OwnerStanding,
+} from '@omne-harness/schedule'
 import {
   createScheduleCalendarEnvironment,
   createScheduleLocalApplication,
@@ -91,6 +95,7 @@ export const scheduleRowConfig = z.strictObject({
       busyWaitMs: positive.default(30 * 60_000),
     })
     .prefault({}),
+  retiredFeatures: z.array(z.string().min(1)).max(50).default(['drb.idle-check', 'drb.settle']),
 })
 type ScheduleRowConfig = z.infer<typeof scheduleRowConfig>
 
@@ -377,6 +382,22 @@ function createHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers)
           : assigned.filter(each => each.outcome === 'refused' || each.outcome === 'unknown')
       for (const each of failed)
         ctx.logger('schedule').warn('a system feature was not laid out: %s', JSON.stringify(each))
+      const retired = await retireSystemFeatures(
+        {
+          list: (c, i) => system.queries.list(c, i),
+          execute: (c, i) => system.commands.execute(c, i),
+        },
+        SYSTEM_CALLER,
+        config.retiredFeatures,
+      )
+      const kept =
+        retired === 'unreadable'
+          ? ['the schedules of the system']
+          : retired.filter(each => each.outcome !== 'stopped')
+      for (const each of kept)
+        ctx
+          .logger('schedule')
+          .warn('a retired system feature was not stopped: %s', JSON.stringify(each))
     },
     async intending(tenantRef, drb) {
       const owner = ownerOf(tenantRef)

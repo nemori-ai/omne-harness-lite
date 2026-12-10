@@ -18,7 +18,13 @@ export const SCRIPTS = [
 ] as const
 export type ScriptName = (typeof SCRIPTS)[number]
 
-export const READS = ['readUpload', 'readLive', 'listDeleting', 'readRepresentation'] as const
+export const READS = [
+  'readUpload',
+  'readLive',
+  'listDeleting',
+  'earliestExpiry',
+  'readRepresentation',
+] as const
 export type ReadName = (typeof READS)[number]
 export type ReadRequest = Readonly<{
   read: ReadName
