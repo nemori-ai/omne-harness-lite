@@ -6,7 +6,7 @@
 1. 只收过了机械自检的候选（<来源>.validated.jsonl 里 ok 的）。
 2. 领域的名额按子领域分：给了权重就按权重（取自商业产品调研），没给就平分；一个子领域用不满的分给别的。
 3. 子领域内按来源平分，一个来源在一个子领域里至多拿领域上限的一半（同一来源出自同一种做法，彼此相关；同 compaction 的 SOURCE_CAP）。
-4. 来源内每个同源组至多一条、每个模板家族至多领域上限的五分之一（同模板派生的题彼此相关，H 路），按（语言, 起点距离档）轮着取，次序由固定种子定。
+4. 来源内每个同源组至多一条、每个模板家族至多领域上限的五分之一（同模板派生的题彼此相关，H 路）；家族内先在语言之间轮、同一语言里再在起点距离档之间轮，次序由固定种子定。
 """
 
 import hashlib
@@ -57,14 +57,23 @@ def take_round_robin(samples, n, family_cap):
     for s in sorted(samples, key=lambda s: rank(s["id"])):
         families[s.get("family") or s["group"]].append(s)
     for family, members in families.items():
-        by_bucket = defaultdict(list)
+        # 先在语言之间轮（每种语言轮到一条），同一种语言里再在起点距离档之间轮：语言不因为档多就多拿。
+        by_language = defaultdict(lambda: defaultdict(list))
         for s in members:
-            by_bucket[(s["language"], band(s["d0"] or 0))].append(s)
-        order, keys = [], sorted(by_bucket)
-        while any(by_bucket[k] for k in keys):
-            for k in keys:
-                if by_bucket[k]:
-                    order.append(by_bucket[k].pop(0))
+            by_language[s["language"]][band(s["d0"] or 0)].append(s)
+        queues = {}
+        for language, bands in by_language.items():
+            queue, keys = [], sorted(bands)
+            while any(bands[k] for k in keys):
+                for k in keys:
+                    if bands[k]:
+                        queue.append(bands[k].pop(0))
+            queues[language] = queue
+        order, languages = [], sorted(queues, key=lambda l: rank(f"{family}|{l}"))
+        while any(queues[l] for l in languages):
+            for l in languages:
+                if queues[l]:
+                    order.append(queues[l].pop(0))
         families[family] = order
     seen, taken, picked = set(), defaultdict(int), []
     keys = sorted(families, key=lambda f: rank(f))
