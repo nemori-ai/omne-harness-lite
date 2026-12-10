@@ -6,6 +6,7 @@ import {
   type CompactionResultIdentity,
   type CompactionSource,
   type CompactionState,
+  type Failure,
   type LoopCompaction,
   type LoopFailureCause,
   type LoopIssueTarget,
@@ -21,6 +22,7 @@ import { canonical } from '../canonical.ts'
 import {
   beginCompaction,
   cancelCompaction,
+  withdrawCompaction,
   invalidCompaction,
   receiveCompaction,
 } from '../compaction-task.ts'
@@ -84,6 +86,7 @@ export class CompactSteps<P, B extends ContentBlock> {
     })
     if ('failure' in received) return this.host.unless(received.failure)
     if (received.ok.kind === 'pending') return 'idle'
+    if (received.ok.kind === 'away') return this.away(compaction, state.ok, received.ok.failure)
     const task = state.ok
     const consumed = { result: produced(task, received.ok.result), consumption: task.consumption }
     const { outcome } = received.ok
@@ -91,7 +94,7 @@ export class CompactSteps<P, B extends ContentBlock> {
     if (outcome.kind !== 'completed')
       return this.ended(read, call, consumed, {
         calledFor,
-        ending: endingOf(outcome),
+        ending: endingOf(outcome, calledFor),
         cause: unfinished(outcome),
         diagnostic: `the compaction ${outcome.kind}: ${causeOf(outcome)}`,
       })
@@ -192,11 +195,24 @@ export class CompactSteps<P, B extends ContentBlock> {
     const ending = UNADOPTED.find(known => known === how.ending) ?? 'failed'
     const caller = this.processed(call, consumed, { ending, calledFor, reason })
     const { next } = compactionDisposition(how.calledFor, how.ending)
-    if (next !== 'go-on' && next !== 'record-refusal-then-go-on')
+    if (!GOES_ON.includes(next))
       return this.failed(read, call, consumed, how.cause, how.diagnostic, { ...parts, caller })
     const value = { ok: false, ended: how.ending, calledFor: how.calledFor, text: how.diagnostic }
     const fed: LoopRecordEntry = { kind: 'fed', call, answer: { kind: 'inline', value } }
     return this.host.commit(read, call, 'not-compacted', { ...parts, caller, append: [fed] })
+  }
+
+  private async away(
+    compaction: LoopCompaction,
+    state: CompactionState,
+    failure: Failure,
+  ): Promise<Step> {
+    const { calledFor } = compaction.preparation
+    if (compactionDisposition(calledFor, 'unavailable').next !== 'cancel-then-go-on')
+      return this.host.unless(failure)
+    const at = { ...this.host.at(), state, preparation: compaction.preparation.id }
+    const withdrawn = await withdrawCompaction(this.host.deps, at)
+    return 'failure' in withdrawn ? this.host.unless(withdrawn.failure) : 'idle'
   }
 
   // The call fails the execution: its result is processed in the same commit, so nothing stays open at the end.
@@ -259,15 +275,19 @@ type Ended = Readonly<{
   cause: LoopFailureCause
   diagnostic: string
 }>
+const GOES_ON: readonly string[] = ['go-on', 'record-refusal-then-go-on', 'cancel-then-go-on']
 const UNADOPTED = ['nothing-to-compact', 'failed', 'cancelled', 'adoption-refused'] as const
 const INVALID_OUTPUT = { kind: 'compaction-failed', reason: 'invalid-output' } as const
 
-const endingOf = (outcome: Exclude<CompactionOutcome, { kind: 'completed' }>): CompactionEnding =>
-  outcome.kind === 'cancelled'
-    ? 'cancelled'
-    : outcome.kind === 'cannot-fit' && outcome.reason === 'protected-floor'
-      ? 'nothing-to-compact'
-      : 'failed'
+function endingOf(
+  outcome: Exclude<CompactionOutcome, { kind: 'completed' }>,
+  calledFor: CompactionSource,
+): CompactionEnding {
+  if (outcome.kind === 'cancelled') return calledFor === 'budget' ? 'cancelled' : 'unavailable'
+  return outcome.kind === 'cannot-fit' && outcome.reason === 'protected-floor'
+    ? 'nothing-to-compact'
+    : 'failed'
+}
 
 function produced(
   { task }: Pick<CompactionState, 'task'>,

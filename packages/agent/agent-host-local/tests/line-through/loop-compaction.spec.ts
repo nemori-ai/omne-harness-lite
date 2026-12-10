@@ -370,6 +370,48 @@ describe('a compaction the person asked for', () => {
     expect((await w.modelView()).map(message => message.role)).not.toContain('compaction')
   })
 
+  it('whose service is out of reach has its task cancelled: the run ends without failing, and the session keeps why', async () => {
+    let down = false
+    // The service takes the task, then cannot be reached; cancelling the task still gets through.
+    const compaction = scriptedCompaction(() => {
+      down = true
+      return 'pending'
+    })
+    const away = { kind: 'unavailable' as const, dependency: 'test-compaction', diagnostic: 'down' }
+    const service: typeof compaction.service = {
+      ...compaction.service,
+      inspect: async input => (down ? { failure: away } : compaction.service.inspect(input)),
+      cancel: async input => {
+        down = false
+        return compaction.service.cancel(input)
+      },
+    }
+    const model = done()
+    const w = await openLoop(worlds, compacting, {
+      model,
+      compaction: service,
+      earlier: 'session',
+      measure: input => Math.ceil(JSON.stringify(input).length / 4),
+    })
+    await w.createSession('compact-only-away')
+    tellConditions(w)
+    await w.runRound(1, 'read it', 60_000)
+    ok(await ask(w))
+    await w.until(() => w.endedRuns().length === 2, 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heardBy(w).slice(1)).toMatchObject([
+      { ok: false, blocked: 'needs-compaction' },
+      { ok: false, ended: 'unavailable', calledFor: 'requested' },
+      NOT_ASKED,
+    ])
+    expect(compaction.cancelled).toHaveLength(1)
+    expect(model.asked()).toBe(1)
+    expect(await held(w)).toBeUndefined()
+    expect(await ended(w)).toMatchObject([
+      { ending: 'failed', calledFor: 'requested', reason: expect.stringContaining('cancelled') },
+    ])
+  })
+
   it('in a session with no history ends the run it opened with nothing compacted, and is not held any more', async () => {
     const { w, compaction, model } = await compactingWorld(() => 'summary', done())
     await w.createSession('compact-only-empty')
