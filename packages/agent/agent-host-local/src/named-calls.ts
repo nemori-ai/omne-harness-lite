@@ -102,6 +102,50 @@ function unfit({ system, media, maxOutputTokens: limit }: Params): string | unde
 
 const failed = (text: string): LoopData => ({ ok: false, failed: true, text })
 
+const modelLabelOf = (call: LoopNamedCall): string => {
+  const named = call.fields['model']
+  if (typeof named === 'string' && named !== '') return named
+  return call.command === 'decide' ? 'the decisions model' : String(named)
+}
+
+type DecisionAnswers = NonNullable<ReturnType<typeof decisionAnswersOf>>
+
+function readCompanionChecks(
+  model: string,
+  fields: Fields,
+  answers: DecisionAnswers,
+):
+  | Readonly<{ ok: true; checks?: Readonly<Record<string, number>> }>
+  | Readonly<{ ok: false; reply: LoopData }> {
+  if (!isDict(fields['checks'])) return { ok: true }
+  const checked: Record<string, number> = {}
+  for (const key of Object.keys(fields['checks'])) {
+    const each = answers[key]
+    if (each?.type === 'refusal')
+      return {
+        ok: false,
+        reply: { ok: false, refused: true, text: `${model} refused to answer ${key}.` },
+      }
+    if (each?.type !== 'noul')
+      return { ok: false, reply: failed(`what ${model} gave for ${key} is no probability.`) }
+    checked[key] = each.noul
+  }
+  return { ok: true, checks: checked }
+}
+
+type ChoiceAnswer = Extract<DecisionAnswers[string], { type: 'choice' }>
+
+const decidedAnswer = (
+  { choice, confidence, probabilities }: ChoiceAnswer,
+  checks: Readonly<Record<string, number>> | undefined,
+): LoopData => ({
+  ok: true,
+  choice,
+  ...(confidence === undefined ? {} : { confidence }),
+  ...(probabilities === undefined ? {} : { probabilities }),
+  ...(checks === undefined ? {} : { checks }),
+})
+
 function decided(model: string, fields: Fields, parts: readonly ResultPart[]): LoopData {
   const answers = decisionAnswersOf(parts)
   const answer = answers?.[questionNameOf(fields)]
@@ -110,27 +154,10 @@ function decided(model: string, fields: Fields, parts: readonly ResultPart[]): L
   if (answer.type === 'refusal')
     return { ok: false, refused: true, text: `${model} refused to choose.` }
   if (answer.type !== 'choice') return failed(`what ${model} gave is no choice of an option.`)
-  const { choice, confidence, probabilities } = answer
-  if (!Object.hasOwn(Object(fields['options'] ?? {}), choice))
-    return failed(`${model} chose ${choice}, which is none of the options.`)
-  const checks = isDict(fields['checks']) ? Object.keys(fields['checks']) : null
-  const checked: Record<string, number> = {}
-  if (checks !== null) {
-    for (const key of checks) {
-      const each = answers[key]
-      if (each?.type === 'refusal')
-        return { ok: false, refused: true, text: `${model} refused to answer ${key}.` }
-      if (each?.type !== 'noul') return failed(`what ${model} gave for ${key} is no probability.`)
-      checked[key] = each.noul
-    }
-  }
-  return {
-    ok: true,
-    choice,
-    ...(confidence === undefined ? {} : { confidence }),
-    ...(probabilities === undefined ? {} : { probabilities }),
-    ...(checks === null ? {} : { checks: checked }),
-  }
+  if (!Object.hasOwn(Object(fields['options'] ?? {}), answer.choice))
+    return failed(`${model} chose ${answer.choice}, which is none of the options.`)
+  const companion = readCompanionChecks(model, fields, answers)
+  return companion.ok ? decidedAnswer(answer, companion.checks) : companion.reply
 }
 
 type Said = Readonly<{ ok: true; text: string; limit: boolean }>
@@ -307,13 +334,7 @@ export function createLoopNamedCalls({
         : succeed({ kind: 'refused', text })
     },
     read({ call, termination, parts }) {
-      const named = call.fields['model']
-      const model =
-        typeof named === 'string' && named !== ''
-          ? named
-          : call.command === 'decide'
-            ? 'the decisions model'
-            : String(named)
+      const model = modelLabelOf(call)
       const end = namedCallEnd(termination)
       if (end.kind === 'failed')
         return failed(`the call to ${model} failed: ${end.cause}: ${end.diagnostic}`)

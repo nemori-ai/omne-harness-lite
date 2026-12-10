@@ -1,0 +1,381 @@
+import { describe, expect, it } from 'vitest'
+import {
+  admissionPassageOf,
+  loopCallAction,
+  type Failure,
+  type LoopNamedCall,
+  type LoopNamedCalls,
+  type LoopRecordEntry,
+  type LoopRecordRead,
+} from '@omne-harness/agent-contract'
+import type { ContentBlock } from '@omne-harness/content-block'
+import { fail, succeed } from '@omne-harness/operation-result'
+import { testToolDefinition } from '@omne-harness/agent/testing'
+import { createAgentActionQualification } from '../src/action-qualification.ts'
+import type { LoopDrive, Step } from '../src/engine/drive.ts'
+import { askDecisionsRoute, resolveImplicitRoute } from '../src/engine/live-route.ts'
+import { NamedSteps } from '../src/engine/named-steps.ts'
+import { gatedToolCall } from '../src/engine/requests.ts'
+import {
+  access,
+  adoption,
+  attachment,
+  evidence,
+  execution,
+  instance,
+  ok,
+  type Principal,
+} from './journal-support.ts'
+
+const UNAVAILABLE: Failure = {
+  kind: 'unavailable',
+  owner: '@omne-harness/model',
+  diagnostic: 'profiles unreachable',
+}
+
+const DECIDE_NO_MODEL: LoopNamedCall = {
+  command: 'decide',
+  fields: {
+    name: 'exchange',
+    state: { turn: 1 },
+    instructions: 'Closed?',
+    options: { open: 'still going', closed: 'done' },
+    checks: { hang_now: 'True when closed.' },
+  },
+}
+
+const DECIDE_WITH_MODEL: LoopNamedCall = {
+  command: 'decide',
+  fields: { ...DECIDE_NO_MODEL.fields, model: 'd-explicit' },
+}
+
+const LIVE_NO_MODEL: LoopNamedCall = {
+  command: 'live',
+  fields: { instructions: 'Speak.' },
+}
+
+const LIVE_NAMED_PLAIN: LoopNamedCall = {
+  command: 'live',
+  fields: { model: 'live-1', instructions: 'Speak.' },
+}
+
+const LIMITS = {
+  instructionsTokens: '16384',
+  historyMessages: '128',
+  historyTokens: '8192',
+  commandTokens: '500',
+}
+
+describe('implicit model route resolution for decide and live loop nodes', () => {
+  it('resolves omitted decide models, preserves explicit models, and reports refusal or failure', async () => {
+    expect(askDecisionsRoute(undefined, access, LIVE_NO_MODEL)).toBeNull()
+    expect(askDecisionsRoute(undefined, access, DECIDE_WITH_MODEL)).toBeNull()
+    expect(await askDecisionsRoute(undefined, access, DECIDE_NO_MODEL)).toEqual({
+      ok: { kind: 'refused', text: 'no decisions model can be chosen now: the call names none.' },
+    })
+
+    const ports = (
+      decisions?: LoopNamedCalls<Principal>['decisions'],
+      live: LoopNamedCalls<Principal>['live'] = async () =>
+        succeed({
+          kind: 'live',
+          route: 'live-auto',
+          profile: adoption('live-auto'),
+          limits: LIMITS,
+        }),
+    ): Pick<LoopNamedCalls<Principal>, 'live' | 'decisions'> => ({
+      live,
+      ...(decisions === undefined ? {} : { decisions }),
+    })
+
+    expect(await resolveImplicitRoute(ports(), access, DECIDE_WITH_MODEL)).toEqual(
+      succeed({ kind: 'routed', named: DECIDE_WITH_MODEL }),
+    )
+    expect(await resolveImplicitRoute(ports(), access, DECIDE_NO_MODEL)).toEqual(
+      succeed({
+        kind: 'refused',
+        text: 'no decisions model can be chosen now: the call names none.',
+      }),
+    )
+    expect(
+      await resolveImplicitRoute(
+        ports(async () => succeed({ kind: 'decisions', route: 'gpt-6-luna' })),
+        access,
+        DECIDE_NO_MODEL,
+      ),
+    ).toEqual(
+      succeed({
+        kind: 'routed',
+        named: {
+          ...DECIDE_NO_MODEL,
+          fields: { ...DECIDE_NO_MODEL.fields, model: 'gpt-6-luna' },
+        },
+      }),
+    )
+    expect(
+      await resolveImplicitRoute(
+        ports(async () => fail(UNAVAILABLE)),
+        access,
+        DECIDE_NO_MODEL,
+      ),
+    ).toEqual(fail(UNAVAILABLE))
+
+    expect(await resolveImplicitRoute(ports(), access, LIVE_NAMED_PLAIN)).toEqual(
+      succeed({ kind: 'routed', named: LIVE_NAMED_PLAIN }),
+    )
+    expect(await resolveImplicitRoute(ports(), access, LIVE_NO_MODEL)).toEqual(
+      succeed({
+        kind: 'routed',
+        named: { ...LIVE_NO_MODEL, fields: { ...LIVE_NO_MODEL.fields, model: 'live-auto' } },
+      }),
+    )
+    expect(
+      await resolveImplicitRoute(
+        ports(undefined, async () => succeed({ kind: 'refused', text: 'no live model' })),
+        access,
+        LIVE_NO_MODEL,
+      ),
+    ).toEqual(succeed({ kind: 'refused', text: 'no live model' }))
+    expect(
+      await resolveImplicitRoute(
+        ports(undefined, async () => fail(UNAVAILABLE)),
+        access,
+        LIVE_NO_MODEL,
+      ),
+    ).toEqual(fail(UNAVAILABLE))
+  })
+
+  it('qualifies an omitted-model decide call under the resolved route, or unavailable when profiles fail', async () => {
+    const exec = execution('exec-qual')
+    const action = ok(loopCallAction(1))
+    const passage = ok(admissionPassageOf(action))
+    const att = attachment('att-qual')
+    const entries: readonly LoopRecordEntry[] = [
+      {
+        kind: 'adopted',
+        loop: adoption('test-loop'),
+        attendance: 'attended',
+        closing: 'custody',
+      },
+      {
+        kind: 'asked',
+        call: 1,
+        target: { kind: 'model', named: 'decide', action },
+        request: DECIDE_NO_MODEL.fields,
+      },
+      { kind: 'agent-pass', call: 1, point: 'before_action', action: null, chain: [] },
+      {
+        kind: 'agent-passed',
+        call: 1,
+        point: 'before_action',
+        action: null,
+        outcome: 'go',
+        effect: null,
+      },
+    ]
+    const read: LoopRecordRead = {
+      execution: exec,
+      instance: instance('inst-qual'),
+      state: 'open',
+      executionAttachment: att,
+      definition: adoption('def'),
+      history: [],
+      inputBatch: null,
+      entries,
+      journalEvidence: evidence('journal'),
+    }
+    const modelsDef = testToolDefinition('Models')
+    const gateOf = (call: LoopNamedCall) => ({
+      name: 'Models',
+      arguments: { command: call.command, params: call.fields },
+    })
+    const makeQualifier = (decisions: LoopNamedCalls<Principal>['decisions']) =>
+      createAgentActionQualification<Principal>({
+        entries: { receivedOf: async () => succeed(null) },
+        materials: { read: async () => fail(UNAVAILABLE) },
+        toolRequests: {
+          describe: async () => succeed({ kind: 'tool', definition: modelsDef }),
+        },
+        namedCalls: {
+          gate: gateOf,
+          live: async () => succeed({ kind: 'refused', text: 'no live' }),
+          decisions,
+        },
+        loops: { loadLoop: async () => succeed(read) },
+      })
+
+    const routedCall = {
+      ...DECIDE_NO_MODEL,
+      fields: { ...DECIDE_NO_MODEL.fields, model: 'gpt-6-luna' },
+    }
+    const routedTool = gatedToolCall(1, gateOf(routedCall))!
+    const qualified = await makeQualifier(async () =>
+      succeed({ kind: 'decisions', route: 'gpt-6-luna' }),
+    ).qualify({
+      ...access,
+      execution: exec,
+      advance: att,
+      action,
+      passage,
+      original: routedTool.original,
+      effectiveArguments: routedTool.effectiveArguments,
+      definition: modelsDef.adoption,
+    })
+    expect(qualified).toHaveProperty('ok')
+
+    const unroutedTool = gatedToolCall(1, gateOf(DECIDE_NO_MODEL))!
+    const refusedQualified = await makeQualifier(async () =>
+      succeed({ kind: 'refused', text: 'none enabled' }),
+    ).qualify({
+      ...access,
+      execution: exec,
+      advance: att,
+      action,
+      passage,
+      original: unroutedTool.original,
+      effectiveArguments: unroutedTool.effectiveArguments,
+      definition: modelsDef.adoption,
+    })
+    expect(refusedQualified).toHaveProperty('ok')
+
+    const failedQualified = await makeQualifier(async () => fail(UNAVAILABLE)).qualify({
+      ...access,
+      execution: exec,
+      advance: att,
+      action,
+      passage,
+      original: routedTool.original,
+      effectiveArguments: routedTool.effectiveArguments,
+      definition: modelsDef.adoption,
+    })
+    expect(failedQualified).toEqual({
+      failure: {
+        kind: 'unavailable',
+        owner: 'agentActionQualification',
+        diagnostic: 'The original action source is unavailable.',
+      },
+    })
+  })
+
+  it('NamedSteps.issue routes omitted-model decide calls, exits unformed when refused, and propagates port failures', async () => {
+    const exec = execution('exec-named')
+    const action = ok(loopCallAction(1))
+    const asked = {
+      kind: 'asked' as const,
+      call: 1,
+      target: { kind: 'model' as const, named: 'decide' as const, action },
+      request: DECIDE_NO_MODEL.fields,
+    }
+    const read: LoopRecordRead = {
+      execution: exec,
+      instance: instance('inst-named'),
+      state: 'open',
+      executionAttachment: attachment('att-named'),
+      definition: adoption('def'),
+      history: [],
+      inputBatch: null,
+      entries: [
+        {
+          kind: 'adopted',
+          loop: adoption('test-loop'),
+          attendance: 'attended',
+          closing: 'custody',
+        },
+        asked,
+        { kind: 'agent-pass', call: 1, point: 'before_action', action: null, chain: [] },
+        {
+          kind: 'agent-passed',
+          call: 1,
+          point: 'before_action',
+          action: null,
+          outcome: 'go',
+          effect: null,
+        },
+      ],
+      journalEvidence: evidence('journal'),
+    }
+    const commits: unknown[] = []
+    const formedCalls: LoopNamedCall[] = []
+    const makeSteps = (decisions: LoopNamedCalls<Principal>['decisions']) => {
+      const ports: LoopNamedCalls<Principal> = {
+        gate: call => ({
+          name: 'Models',
+          arguments: { command: call.command, params: call.fields },
+        }),
+        live: async () => succeed({ kind: 'refused', text: 'no live' }),
+        decisions,
+        form: async ({ call }) => {
+          formedCalls.push(call)
+          return succeed({ kind: 'refused', text: 'unformed-after-route' })
+        },
+        read: () => ({ ok: false, failed: true, text: 'unused' }),
+      }
+      const host = {
+        access,
+        execution: exec,
+        authority: attachment('att-named'),
+        definition: adoption('def'),
+        deps: {
+          namedCalls: ports,
+          admission: {
+            admit: async (input: { effectiveArguments: string }) =>
+              succeed({
+                kind: 'allow',
+                effectiveArguments: input.effectiveArguments,
+                evidence: evidence('allow'),
+              }),
+          },
+          toolRequests: {
+            describe: async () =>
+              succeed({ kind: 'tool', definition: testToolDefinition('Models') }),
+          },
+        },
+        cards: { rounds: () => [] },
+        folded: () => ({ cards: [], acts: [], calls: [], passes: [], nested: [] }),
+        pass: async (_r: unknown, _c: unknown, _a: unknown, _p: unknown, subject: unknown) => ({
+          effect: { route: 'go', subject },
+        }),
+        at: () => ({ ...access, execution: exec }),
+        unless: async (f: Failure): Promise<Step> =>
+          ({ kind: 'halted', failure: f }) as unknown as Step,
+        block: async (_r: unknown, _a: unknown, by: string, reason: string): Promise<Step> =>
+          ({ kind: 'blocked', by, reason }) as unknown as Step,
+        commit: async (_r: unknown, _c: number, tag: string, patch: unknown): Promise<Step> => {
+          commits.push({ tag, patch })
+          return { kind: 'committed', tag } as unknown as Step
+        },
+      } as unknown as LoopDrive<Principal, ContentBlock>
+      return new NamedSteps(host)
+    }
+
+    const refusedStep = await makeSteps(async () =>
+      succeed({ kind: 'refused', text: 'no decisions model enabled' }),
+    ).issue(read, asked, new Set())
+    expect(refusedStep).toEqual({ kind: 'committed', tag: 'unformed' })
+    expect(commits.at(-1)).toMatchObject({
+      tag: 'unformed',
+      patch: {
+        append: [
+          { kind: 'blocked', call: 1, by: 'model', reason: 'no decisions model enabled' },
+          {
+            kind: 'fed',
+            call: 1,
+            answer: {
+              kind: 'inline',
+              value: { ok: false, failed: true, text: 'no decisions model enabled' },
+            },
+          },
+        ],
+      },
+    })
+
+    const routedStep = await makeSteps(async () =>
+      succeed({ kind: 'decisions', route: 'gpt-6-luna' }),
+    ).issue(read, asked, new Set())
+    expect(routedStep).toEqual({ kind: 'committed', tag: 'unformed' })
+    expect(formedCalls.at(-1)?.fields['model']).toBe('gpt-6-luna')
+
+    const haltedStep = await makeSteps(async () => fail(UNAVAILABLE)).issue(read, asked, new Set())
+    expect(haltedStep).toEqual({ kind: 'halted', failure: UNAVAILABLE })
+  })
+})

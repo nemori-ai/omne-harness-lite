@@ -26,7 +26,7 @@ import { askedIndex, askedReply, proposedAction, type ActCall } from './engine/m
 import type { ModelResult } from './model-result.ts'
 import { originalOf } from './engine/nested-steps.ts'
 import { conclusionsOf, effectOf, rewrittenArguments } from './engine/passes.ts'
-import { askDecisionsRoute, askLiveRoute, routedTo } from './engine/live-route.ts'
+import { resolveImplicitRoute } from './engine/live-route.ts'
 import {
   gatedToolCall,
   loopAction,
@@ -158,15 +158,9 @@ async function ownCall<P>(
   const named = loopNamedCallOf(asked.target, asked.request)
   if (named === null || gates === undefined)
     return succeed(loopToolCall(asked.call, asked.target, asked.request))
-  const decision = await askDecisionsRoute(gates.decisions?.bind(gates), access, named)
-  if (decision !== null) {
-    if ('failure' in decision) return decision
-    const judged = decision.ok.kind === 'decisions' ? routedTo(named, decision.ok.route) : named
-    return succeed(gatedToolCall(asked.call, gates.gate(judged)))
-  }
-  const route = await askLiveRoute(gates.live.bind(gates), access, named)
-  if (route !== null && 'failure' in route) return route
-  const judged = route?.ok.kind === 'live' ? routedTo(named, route.ok.route) : named
+  const route = await resolveImplicitRoute(gates, access, named)
+  if ('failure' in route) return route
+  const judged = route.ok.kind === 'routed' ? route.ok.named : named
   return succeed(gatedToolCall(asked.call, gates.gate(judged)))
 }
 

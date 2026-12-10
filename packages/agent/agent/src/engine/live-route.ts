@@ -1,4 +1,5 @@
-import type { Access, LoopNamedCall, LoopNamedCalls } from '@omne-harness/agent-contract'
+import type { Access, Failure, LoopNamedCall, LoopNamedCalls } from '@omne-harness/agent-contract'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
 
 const conversing = (named: LoopNamedCall): boolean => named.fields['conversation'] === true
 
@@ -33,3 +34,31 @@ export const routedTo = (named: LoopNamedCall, route: string): LoopNamedCall => 
   ...named,
   fields: { ...named.fields, model: route },
 })
+
+export type ImplicitRoute =
+  | Readonly<{ kind: 'routed'; named: LoopNamedCall }>
+  | Readonly<{ kind: 'refused'; text: string }>
+
+export async function resolveImplicitRoute<P>(
+  ports: Pick<LoopNamedCalls<P>, 'live' | 'decisions'>,
+  access: Access<P>,
+  named: LoopNamedCall,
+): Promise<Outcome<ImplicitRoute, Failure>> {
+  const decision = askDecisionsRoute(ports.decisions?.bind(ports), access, named)
+  if (decision !== null) {
+    const got = await decision
+    if ('failure' in got) return got
+    return succeed(
+      got.ok.kind === 'decisions'
+        ? { kind: 'routed', named: routedTo(named, got.ok.route) }
+        : got.ok,
+    )
+  }
+  const live = askLiveRoute(ports.live.bind(ports), access, named)
+  if (live === null) return succeed({ kind: 'routed', named })
+  const got = await live
+  if ('failure' in got) return got
+  return succeed(
+    got.ok.kind === 'live' ? { kind: 'routed', named: routedTo(named, got.ok.route) } : got.ok,
+  )
+}

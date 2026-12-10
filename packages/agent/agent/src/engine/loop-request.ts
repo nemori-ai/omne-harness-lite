@@ -176,25 +176,28 @@ const ASKING = new Map<string, Asking>(
 
 const QUESTION_NAME = /^[a-z][a-z0-9_]{0,63}$/u
 
+const isCheckEntry = ([key, text]: readonly [string, LoopData]): boolean =>
+  QUESTION_NAME.test(key) && typeof text === 'string' && text !== ''
+
+function checksProblem(checks: LoopData | undefined, question: string): string | null {
+  if (checks === undefined) return null
+  if (!isRecord(checks)) return 'checks is not a mapping of question names to instructions'
+  const entries = Object.entries(checks)
+  if (entries.length === 0 || !entries.every(isCheckEntry))
+    return 'checks is not a mapping of question names to instructions'
+  return Object.hasOwn(checks, question)
+    ? `checks cannot also use the question name "${question}"`
+    : null
+}
+
 function decideRequest(fields: LoopFields): LoopRequest | string {
   const { model, name, instructions, checks } = fields
   if (instructions !== undefined && typeof instructions !== 'string')
     return 'instructions is not text'
   if (name !== undefined && (typeof name !== 'string' || !QUESTION_NAME.test(name)))
     return 'name is not a question name'
-  const question = typeof name === 'string' ? name : 'choice'
-  if (checks !== undefined) {
-    if (
-      !isRecord(checks) ||
-      Object.keys(checks).length === 0 ||
-      !Object.entries(checks).every(
-        ([key, text]) => QUESTION_NAME.test(key) && typeof text === 'string' && text !== '',
-      )
-    )
-      return 'checks is not a mapping of question names to instructions'
-    if (Object.hasOwn(checks, question))
-      return `checks cannot also use the question name "${question}"`
-  }
+  const problem = checksProblem(checks, typeof name === 'string' ? name : 'choice')
+  if (problem !== null) return problem
   return model === undefined || model === null
     ? { kind: 'named', command: 'decide', fields }
     : named('decide', fields)
