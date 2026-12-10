@@ -11,7 +11,7 @@ import {
 import { coverageGate } from '../coverage.ts'
 import { clientOf, goalOf, type Client, type UsageRecord } from '../driver/client.ts'
 import { startLab, type Lab, type StepLine } from '../driver/lab.ts'
-import { noiseWav, onePagePdf } from '../driver/media.ts'
+import { onePagePdf } from '../driver/media.ts'
 import { noisePng } from '../driver/png.ts'
 import {
   inputOf,
@@ -75,6 +75,8 @@ export type ChainRun = Readonly<{
   continues: number | null
   /** What the scenario made happen before a request, by the request counted from 0. */
   events: Readonly<Record<number, Event>>
+  /** The requests, counted from 0, from which a resident the session took waits to be declared among the tools. */
+  waits?: readonly number[]
   /** Why the accounts could not be laid beside the requests, when they could not. */
   mismatch?: string
 }>
@@ -151,6 +153,7 @@ const changeOf = (event: Event): Event | null =>
 export function madeOf(
   events: Readonly<Record<number, Event>>,
   requests: readonly Pick<Accounted, 'account'>[],
+  waits: readonly number[] = [],
 ): Readonly<Record<number, Event>> {
   const made: Record<number, Event> = {}
   for (const [at, event] of Object.entries(events)) {
@@ -163,8 +166,38 @@ export function madeOf(
     if (ranOut(event)) made[index] = bothOf(made[index], 'expired')
     if (change !== null) made[index] = bothOf(made[index], change)
   }
+  for (const from of waits) {
+    const at = requests.findIndex((request, index) => index >= from && anew(requests, made, index))
+    if (at >= 0) made[at] = withTools(made[at])
+  }
   return made
 }
+
+const REWRITES_LAYERS: readonly (Event | undefined)[] = [
+  'system-changed',
+  'tools-changed',
+  'expired+system-changed',
+  'expired+tools-changed',
+]
+/** Whether the two layers of a request are worked out anew: it is the first after a compaction, or a reload rewrote what they hold. */
+const anew = (
+  requests: readonly Pick<Accounted, 'account'>[],
+  made: Readonly<Record<number, Event>>,
+  index: number,
+): boolean => {
+  if (isSummary(requests[index] as Request)) return false
+  const before = requests[index - 1]
+  return (
+    (before !== undefined && isSummary(before as Request)) || REWRITES_LAYERS.includes(made[index])
+  )
+}
+/** What a request is when the tools changed with whatever else happened before it; the first of a chain reads nothing either way. */
+const withTools = (event: Event | undefined): Event =>
+  event === 'first'
+    ? 'first'
+    : event !== undefined && ranOut(event)
+      ? 'expired+tools-changed'
+      : 'tools-changed'
 
 /**
  * How each request of a chain stands to the one before it: what the scenario made happen, or else what the
@@ -175,7 +208,7 @@ function placedOf(
   requests: readonly Accounted[],
   continued: Sent | null,
 ): readonly Placed[] {
-  const made = madeOf(chain.events, requests)
+  const made = madeOf(chain.events, requests, chain.waits)
   // A summary past the lifetime carries no mark of its own: what it left is then what the request before it left.
   const leftBy = (index: number): Sent | null => {
     const before = requests[index]
@@ -469,7 +502,7 @@ export type Round = Readonly<{
   /** Images of noise attached to the input, each a file of its own. */
   images?: number
   /** Other files attached to the input: a document of one page, a sound of noise. */
-  attach?: readonly ('pdf' | 'wav')[]
+  attach?: readonly 'pdf'[]
   /** A picture put in the workspace of the lab before the round, by its name there, for a tool to open. */
   opens?: string
   /** The reply that ends the round carries reasoning. */
@@ -489,6 +522,8 @@ export type Command = Readonly<{
   /** The status the command ends with where the product refuses it today: 0 unless it says. */
   ends?: number
   makes: Event | null
+  /** It gives the session a resident: the tools declare it from the first request whose two layers are worked out anew. */
+  waits?: true
 }>
 /** Files under the directory of the scenario, by their path in it; `{dir}` in their text is that directory. */
 export type Files = Readonly<{ kind: 'files'; files: Readonly<Record<string, string>> }>
@@ -1102,6 +1137,9 @@ const OPEN: Call = {
 // One round takes no more than one argument holds, so a history near the input limit is many long rounds: 24 of them
 // are about two thirds of the window, and near four fifths of what a request may carry in.
 const NEAR_ROUNDS = 24
+// A mark reads the entries of about twenty blocks before it: one step of this many calls puts more than that between
+// two requests. Of 1,220 sessions of real work one in twelve holds a step of twenty calls or more.
+const WIDE_CALLS = 24
 const GUIDANCE = scenariosOf(2, 12).find(each => each.name === 'guidance withdrawn')
 const REWRITES = scenariosOf(2, 12).find(each => each.name === 'extension rewrites')
 if (GUIDANCE?.setup === undefined || REWRITES?.setup === undefined)
@@ -1118,11 +1156,11 @@ const VOCABULARY: Vocabulary = {
     listing: { kind: 'round', shape: LISTING },
     parallel: { kind: 'round', shape: { steps: [[LIST, LIST]] } },
     chained: { kind: 'round', shape: { steps: [[LIST], [LIST]] } },
+    wide: { kind: 'round', shape: { steps: [Array.from({ length: WIDE_CALLS }, () => LIST)] } },
     thinking: { ...PLAIN, thinks: true },
     refused: { ...PLAIN, refused: true },
     pictured: { ...PLAIN, images: 1 },
     filed: { ...PLAIN, attach: ['pdf'] },
-    voiced: { ...PLAIN, attach: ['wav'] },
     toolPicture: { kind: 'round', shape: { steps: [[OPEN]] }, opens: OPENED },
   },
   defined: (mark, tools) => defined(mark, tools, null),
@@ -1265,7 +1303,9 @@ async function accountsOf(
   }
 }
 
-const SETTLE_MS = 120_000
+// How long a walk waits for a goal to settle or a dispatched session to end. It is the bound past which a walk
+// gives up, so it is wide: a session of long rounds takes minutes to examine on a machine that runs other things.
+const SETTLE_MS = 600_000
 const terminals = (history: string): number => digestsOf(history).kinds['run.terminal'] ?? 0
 
 type Walk = Readonly<{
@@ -1332,9 +1372,11 @@ async function chainOf(
     sent: readonly (Sent | null)[]
     continues: number | null
     events: Readonly<Record<number, Event>>
+    waits?: readonly number[]
   }>,
 ): Promise<ChainRun> {
   const { name, sent, continues, events } = given
+  const waits = given.waits === undefined || given.waits.length === 0 ? {} : { waits: given.waits }
   const accounts =
     given.session === undefined
       ? []
@@ -1344,7 +1386,9 @@ async function chainOf(
   let fault =
     sent.length === accounts.length
       ? undefined
-      : `${at}${String(sent.length)} requests, ${String(accounts.length)} accounts`
+      : given.session === undefined
+        ? `${at}${String(sent.length)} requests, and no session to read their accounts from: the wait of ${String(walk.settleMs / 1000)} s for it ran out`
+        : `${at}${String(sent.length)} requests, ${String(accounts.length)} accounts`
   sent.forEach((each, index) => {
     const account = accounts[index]
     if (account === undefined) return
@@ -1352,7 +1396,14 @@ async function chainOf(
     else if (account.cache !== null)
       fault ??= `${at}request ${String(index + 1)} was refused by the upstream and has a measured account`
   })
-  return { name, requests, continues, events, ...(fault === undefined ? {} : { mismatch: fault }) }
+  return {
+    name,
+    requests,
+    continues,
+    events,
+    ...waits,
+    ...(fault === undefined ? {} : { mismatch: fault }),
+  }
 }
 
 /** What a scenario holds while it is walked: its session once it is opened, and what its commands kept. */
@@ -1402,11 +1453,11 @@ function pictured(walk: Walk, count: number, doing: Doing): readonly string[] {
 }
 
 /** The other files of a round: each a file of its own, none of a scenario with the bytes of another. */
-function filed(walk: Walk, kinds: readonly ('pdf' | 'wav')[], doing: Doing): readonly string[] {
+function filed(walk: Walk, kinds: readonly 'pdf'[], doing: Doing): readonly string[] {
   return kinds.map(kind => {
     doing.images += 1
     const file = join(walk.directory, `attached-${String(doing.images)}.${kind}`)
-    walk.files.write(file, kind === 'pdf' ? onePagePdf(doing.images) : noiseWav(8000, doing.images))
+    walk.files.write(file, onePagePdf(doing.images))
     return file
   })
 }
@@ -1438,6 +1489,7 @@ type Examined = Readonly<{ child: Child; session: string | undefined }>
 type Acted = Readonly<{
   rounds: number
   events: Readonly<Record<number, Event>>
+  waits: readonly number[]
   dispatched: readonly Dispatched[]
   examined: readonly Examined[]
 }>
@@ -1490,6 +1542,7 @@ async function rounded(
 /** Does the acts of a scenario in its session, in their order. */
 async function acted(walk: Walk, session: string, doing: Doing, seen: Seen): Promise<Acted> {
   const events: Record<number, Event> = {}
+  const waits: number[] = []
   const dispatched: Dispatched[] = []
   const examined: Examined[] = []
   let rounds = 0
@@ -1503,11 +1556,12 @@ async function acted(walk: Walk, session: string, doing: Doing, seen: Seen): Pro
       const at = seen.answered(MAIN).length
       events[at] = bothOf(events[at], act.makes)
     }
+    if (act.kind === 'command' && act.waits === true) waits.push(seen.answered(MAIN).length)
     if (act.kind !== 'round') continue
     rounds += 1
     dispatched.push(...(await rounded(walk, session, act, walk.roundsBefore + rounds, doing)))
   }
-  return { rounds, events, dispatched, examined }
+  return { rounds, events, waits, dispatched, examined }
 }
 
 /** Refuses a walk in which what the scenario is there for did not happen, or a request found no step of the script. */
@@ -1539,6 +1593,7 @@ async function chainsOf(
     sent: seen.sent(MAIN),
     continues: null,
     events: done.events,
+    waits: done.waits,
   })
   const sessions = await sessionsOf(
     walk,

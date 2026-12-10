@@ -1,33 +1,4 @@
-/** Small media files of the suites, the same bytes for the same seed: a sound and a document. */
-
-const noise = (bytes: number, seed: number): Buffer => {
-  const data = Buffer.alloc(bytes)
-  let state = seed >>> 0
-  for (let at = 0; at < bytes; at += 1) {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    data[at] = state >>> 24
-  }
-  return data
-}
-
-/** A WAV file of noise: one channel, 8 kHz, 8 bits, about `bytes` bytes. */
-export function noiseWav(bytes: number, seed: number): Buffer {
-  const data = noise(Math.max(bytes - 44, 8), seed)
-  const header = Buffer.alloc(44)
-  header.write('RIFF', 0, 'latin1')
-  header.writeUInt32LE(36 + data.length, 4)
-  header.write('WAVEfmt ', 8, 'latin1')
-  header.writeUInt32LE(16, 16)
-  header.writeUInt16LE(1, 20)
-  header.writeUInt16LE(1, 22)
-  header.writeUInt32LE(8000, 24)
-  header.writeUInt32LE(8000, 28)
-  header.writeUInt16LE(1, 32)
-  header.writeUInt16LE(8, 34)
-  header.write('data', 36, 'latin1')
-  header.writeUInt32LE(data.length, 40)
-  return Buffer.concat([header, data])
-}
+/** Small media files of the suites, the same bytes for the same seed: a document. */
 
 /** A PDF of one page that says one line, different for each seed, with a cross-reference table that holds. */
 export function onePagePdf(seed: number): Buffer {

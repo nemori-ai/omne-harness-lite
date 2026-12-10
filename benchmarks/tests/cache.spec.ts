@@ -1578,6 +1578,40 @@ describe('the labs a run of the cache suite starts', () => {
     })
   })
 
+  it('a change of the tools that waits shows in the first request whose two layers are worked out anew: the one after a summary, or the one a rewriting reload names', () => {
+    const main = { account: { purpose: 'main' } } as never
+    const summary = { account: { purpose: 'summary' } } as never
+    // It waits from request 1 on; the compaction comes later: the request after the summary holds the tools as they are now.
+    expect(madeOf({}, [main, main, main, summary, main, main], [1])).toEqual({ 4: 'tools-changed' })
+    // No compaction and no reload: it waits to the end, and no request shows it.
+    expect(madeOf({}, [main, main, main], [1])).toEqual({})
+    // The layers are worked out when the request is made: a compaction that ran alone before the resident came counts too.
+    expect(madeOf({}, [main, summary, main, main], [2])).toEqual({ 2: 'tools-changed' })
+    expect(madeOf({}, [main, summary, main, main], [3])).toEqual({})
+    expect(madeOf({}, [main, summary, main, summary, main], [3])).toEqual({ 4: 'tools-changed' })
+    // A reload that rewrites the definition works the layers out anew: the tools changed with the system.
+    expect(madeOf({ 2: 'system-changed' }, [main, main, main, main], [1])).toEqual({
+      2: 'tools-changed',
+    })
+    expect(madeOf({ 2: 'expired+system-changed' }, [main, main, summary, main], [1])).toEqual({
+      2: 'expired',
+      3: 'expired+tools-changed',
+    })
+    // Past the lifetime, then a compaction: both hold of the request after the summary.
+    expect(madeOf({ 2: 'expired' }, [main, main, summary, main], [1])).toEqual({
+      2: 'expired',
+      3: 'expired+tools-changed',
+    })
+    // The first request of another model reads nothing whatever changed, and the change waits no longer.
+    expect(madeOf({ 2: 'first' }, [main, main, summary, main, summary, main], [1])).toEqual({
+      3: 'first',
+    })
+    // It shows once: a later compaction rewrites the history only.
+    expect(madeOf({}, [main, summary, main, summary, main], [0])).toEqual({ 2: 'tools-changed' })
+    // A reload that changes nothing of what is there keeps the layers: the change waits on.
+    expect(madeOf({ 3: 'spliced' }, [main, main, main, main], [1])).toEqual({ 3: 'spliced' })
+  })
+
   it('are three for the short tier: the scenario that leaves an image out and the one with a long history run alone', () => {
     const short = (CACHE.plan('short').workload as { scenarios: Scenario[] }).scenarios
     const alone = ['image left out', 'manual compaction', 'model switch over a long history']
@@ -1947,7 +1981,9 @@ describe('walking one scenario of the cache suite', () => {
       scenario: delegating,
       accountsMs: 0,
     })
-    expect(partial.chains[2]?.mismatch).toBe('two: 1 requests, 0 accounts')
+    expect(partial.chains[2]?.mismatch).toBe(
+      'two: 1 requests, and no session to read their accounts from: the wait of 1 s for it ran out',
+    )
   })
 
   it('sets a goal on the session, waits until it settled and the session that examined it ended its run, and gives that session a chain of its own', async () => {
@@ -2066,7 +2102,8 @@ describe('walking one scenario of the cache suite', () => {
       requests: [],
       continues: null,
       events: { 0: 'first' },
-      mismatch: 'examiner: 1 requests, 0 accounts',
+      mismatch:
+        'examiner: 1 requests, and no session to read their accounts from: the wait of 0 s for it ran out',
     })
   })
 
@@ -2100,7 +2137,8 @@ describe('walking one scenario of the cache suite', () => {
       requests: [],
       continues: 1,
       events: { 0: 'tools-changed' },
-      mismatch: 'child: 1 requests, 0 accounts',
+      mismatch:
+        'child: 1 requests, and no session to read their accounts from: the wait of 0 s for it ran out',
     })
   })
 

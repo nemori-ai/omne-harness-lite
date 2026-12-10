@@ -17,8 +17,8 @@ export const AXES = {
     'reasoning-refused',
     'image-in',
     'file-in',
-    'voice-in',
     'tool-image',
+    'wide-tools',
   ],
   /** What happens between two rounds. */
   between: [
@@ -49,6 +49,15 @@ type Cell = readonly [Axis, string]
 
 export const AXIS_NAMES = Object.keys(AXES) as readonly Axis[]
 
+/** Values the lab cannot walk at all, each with why: they are of no axis, and no reading says anything of them. */
+export const UNWALKED: readonly Readonly<{ axis: Axis; value: string; why: string }>[] = [
+  {
+    axis: 'content',
+    value: 'voice-in',
+    why: 'an attached recording is prepared by an engine before it is sent, and the lab holds none: the input is refused as not ready',
+  },
+]
+
 /** Pairs of values no session holds together, each with why. */
 export type Excluded = Readonly<{ a: Cell; b: Cell; why: string }>
 
@@ -60,14 +69,7 @@ const automatic = (axis: Axis, values: readonly string[]): Excluded[] =>
   values.map(value => ({ a: ['engine', 'automatic'], b: [axis, value], why: AUTOMATIC }))
 
 export const EXCLUDED: readonly Excluded[] = [
-  ...automatic('content', [
-    'reasoning',
-    'reasoning-refused',
-    'image-in',
-    'file-in',
-    'voice-in',
-    'tool-image',
-  ]),
+  ...automatic('content', ['reasoning', 'reasoning-refused', 'image-in', 'file-in', 'tool-image']),
   ...automatic('between', [
     'wait-past',
     'reload-rewritten',
@@ -109,7 +111,6 @@ export const EXCLUDED: readonly Excluded[] = [
       ['content', 'long-words'],
       ['content', 'image-in'],
       ['content', 'file-in'],
-      ['content', 'voice-in'],
       ['content', 'tool-image'],
     ] as const
   ).map((b): Excluded => ({

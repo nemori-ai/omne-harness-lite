@@ -3,6 +3,7 @@ import {
   AXES,
   AXIS_NAMES,
   EXCLUDED,
+  UNWALKED,
   allowed,
   drawn,
   excludedWhy,
@@ -21,6 +22,13 @@ describe('the space of what a session context is made of', () => {
   it('names six axes, and every value once', () => {
     expect(AXIS_NAMES).toEqual(['layers', 'content', 'between', 'topology', 'scale', 'engine'])
     for (const axis of AXIS_NAMES) expect(new Set(AXES[axis]).size).toBe(AXES[axis].length)
+    // What the lab cannot walk is of no axis, and says why.
+    for (const each of UNWALKED)
+      expect([
+        each.value,
+        (AXES[each.axis] as readonly string[]).includes(each.value),
+        each.why.length > 20,
+      ]).toEqual([each.value, false, true])
   })
 
   it('excludes a pair only with a reason, between two values that are there, of two different axes', () => {
@@ -91,6 +99,18 @@ describe('a combination drawn by a seed', () => {
 })
 
 describe('the scenarios made of the combinations', () => {
+  it('mark the command that gives the session a resident, and no other, as one whose change of the tools waits', async () => {
+    const { spaceScenarios } = await import('../src/suites/cache.ts')
+    const waiting = (name: string): number =>
+      spaceScenarios('marks')
+        .filter(each => each.name.includes(name))
+        .flatMap(each => each.acts)
+        .filter(act => act.kind === 'command' && act.waits === true).length
+    const admitted = rows.filter(row => row.between === 'resident-admitted').length
+    expect([admitted > 0, waiting('resident-admitted')]).toEqual([true, admitted])
+    expect(waiting('reload-rewritten') + waiting('manual-compact') + waiting('nothing')).toBe(0)
+  })
+
   it('are one for each combination of its engine, each under a name of its own', async () => {
     const { spaceScenarios } = await import('../src/suites/cache.ts')
     const marks = spaceScenarios('marks')

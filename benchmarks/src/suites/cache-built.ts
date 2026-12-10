@@ -14,11 +14,12 @@ export type Vocabulary = Readonly<{
     listing: Round
     parallel: Round
     chained: Round
+    /** One step of more calls than a mark reaches back over. */
+    wide: Round
     thinking: Round
     refused: Round
     pictured: Round
     filed: Round
-    voiced: Round
     toolPicture: Round
   }>
   defined(mark: string, tools: readonly string[]): readonly Setup[]
@@ -65,6 +66,8 @@ function contentOf(
       return same(rounds.parallel)
     case 'chained-tools':
       return same(rounds.chained)
+    case 'wide-tools':
+      return same(rounds.wide)
     case 'reasoning':
       return same(rounds.thinking)
     case 'reasoning-refused':
@@ -77,8 +80,6 @@ function contentOf(
       return same(rounds.pictured)
     case 'file-in':
       return same(rounds.filed)
-    case 'voice-in':
-      return same(rounds.voiced)
     case 'tool-image':
       return same(rounds.toolPicture)
   }
@@ -119,7 +120,11 @@ function betweenOf(
       )
     case 'resident-admitted':
       written.tools = [...written.tools, 'Shell']
-      return acts(...(v.defined(markOf(), written.tools) as readonly Act[]))
+      return acts(
+        ...(v.defined(markOf(), written.tools) as readonly Act[]).map((act): Act =>
+          act.kind === 'command' ? { ...act, waits: true } : act,
+        ),
+      )
     case 'model-switch':
       return acts(v.select)
     case 'manual-compact':
