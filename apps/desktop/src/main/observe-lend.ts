@@ -81,12 +81,17 @@ const answered = (
 
 const nothing = (registry: Registry): Stepped => answered(registry, { kind: 'nothing-happens' })
 
+type Live = Exclude<LendState, { kind: 'ended' }>
+type Held = LendState | undefined
+
+const live = (state: Held): state is Live => state !== undefined && state.kind !== 'ended'
+
 /** What an operation on a lend that is not live answers: the same answer wherever the lend came from. */
-function absent(registry: Registry, state: LendState | undefined): Stepped | null {
-  if (state === undefined) return answered(registry, { kind: 'no-such-lend' })
-  if (state.kind === 'ended') return answered(registry, { kind: 'ended', why: state.why })
-  return null
-}
+const absent = (registry: Registry, state: Exclude<Held, Live>): Stepped =>
+  answered(
+    registry,
+    state === undefined ? { kind: 'no-such-lend' } : { kind: 'ended', why: state.why },
+  )
 
 function ending(registry: Registry, lend: string, state: LendState, why: EndWhy): Stepped {
   const marked = state.kind === 'watching' || state.kind === 'paused' ? state.marked : false
@@ -170,7 +175,6 @@ function shotBack(
 }
 
 type On<Kind extends ObserveEvent['kind']> = Extract<ObserveEvent, { kind: Kind }>
-type Held = LendState | undefined
 
 function picking(
   registry: Registry,
@@ -193,6 +197,22 @@ function picking(
   )
 }
 
+function markDrawn(registry: Registry, lend: string, state: Held): Stepped {
+  if (state === undefined || (state.kind !== 'watching' && state.kind !== 'paused'))
+    return nothing(registry)
+  return answered(put(registry, lend, { ...state, marked: true }), { kind: state.kind })
+}
+
+function wantsFrame(registry: Registry, lend: string, state: Held): Stepped {
+  if (!live(state)) return absent(registry, state)
+  if (state.kind === 'choosing') return answered(registry, { kind: 'not-started' })
+  if (state.kind === 'paused') return answered(registry, { kind: 'paused' })
+  if (!state.marked || state.inflight) return answered(registry, { kind: 'coming' })
+  return answered(put(registry, lend, { ...state, inflight: true }), { kind: 'coming' }, [
+    { kind: 'take-a-shot', lend, generation: state.generation },
+  ])
+}
+
 function framing(
   registry: Registry,
   state: Held,
@@ -202,19 +222,9 @@ function framing(
     return shotBack(registry, event.lend, state, event.generation, 'shot')
   if (event.kind === 'shot-failed')
     return shotBack(registry, event.lend, state, event.generation, { cannot: event.why })
-  if (event.kind === 'mark-drawn')
-    return state?.kind === 'watching' || state?.kind === 'paused'
-      ? answered(put(registry, event.lend, { ...state, marked: true }), { kind: state.kind })
-      : nothing(registry)
-  const gone = absent(registry, state)
-  if (gone !== null) return gone
-  if (state?.kind === 'choosing') return answered(registry, { kind: 'not-started' })
-  if (state?.kind === 'paused') return answered(registry, { kind: 'paused' })
-  if (state?.kind !== 'watching') return nothing(registry)
-  if (!state.marked || state.inflight) return answered(registry, { kind: 'coming' })
-  return answered(put(registry, event.lend, { ...state, inflight: true }), { kind: 'coming' }, [
-    { kind: 'take-a-shot', lend: event.lend, generation: state.generation },
-  ])
+  return event.kind === 'mark-drawn'
+    ? markDrawn(registry, event.lend, state)
+    : wantsFrame(registry, event.lend, state)
 }
 
 /** What only the person does to a lend, and the target going: none of them answers a lend that is not live. */
@@ -223,7 +233,7 @@ function byThePerson(
   state: Held,
   event: On<'person-pauses' | 'person-resumes' | 'person-takes-back' | 'target-gone'>,
 ): Stepped {
-  if (state === undefined || state.kind === 'ended') return nothing(registry)
+  if (!live(state)) return nothing(registry)
   if (event.kind === 'person-pauses') return pausing(registry, event.lend, state, 'person')
   if (event.kind === 'person-resumes') return resuming(registry, event.lend, state, 'person')
   if (event.kind === 'person-takes-back')
@@ -238,8 +248,7 @@ function byThePage(
   state: Held,
   event: On<'page-pauses' | 'page-resumes' | 'page-lets-go'>,
 ): Stepped {
-  const gone = absent(registry, state)
-  if (gone !== null || state === undefined) return gone ?? nothing(registry)
+  if (!live(state)) return absent(registry, state)
   if (event.kind === 'page-lets-go') return ending(registry, event.lend, state, 'page-let-go')
   if (state.kind === 'choosing') return answered(registry, { kind: 'not-started' })
   return event.kind === 'page-pauses'
