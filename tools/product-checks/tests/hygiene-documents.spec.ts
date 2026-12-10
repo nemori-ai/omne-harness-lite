@@ -27,7 +27,7 @@ describe('hygiene-document-allowlist', () => {
     '.meta_harness/agents/skills/omne-card/canonical/SKILL.md',
     '.meta_harness/optimization/AGENTS.md',
     '.meta_harness/optimization/live-hangup/problem.md',
-    '.meta_harness/optimization/method/README.md',
+    '.meta_harness/optimization/protocol/README.md',
     '.github/ISSUE_TEMPLATE/card.md',
     'packages/session/session/README.md',
     'apps/cli/README.md',

@@ -34,7 +34,7 @@
 | 接手一个课题 | [AGENTS.md](AGENTS.md)，再读那个课题的 README，照它的阅读地图只读这次要的文件；不读别的课题的目录 |
 | 只想知道系统现在用的是什么 | 各课题的 README 与 `report/README.md`（技术报告的上层）；不读 `report/archive/` |
 | 开一个新课题 | 先问负责人；同意后照[课题的模板](.templates/topic/README.md)建目录 |
-| 改这套机制本身 | [method/](method/README.md)：本机制的方法论文与它的[来源](method/sources.md) |
+| 改这套机制本身 | [protocol/](protocol/README.md)：本机制的方法论文与它的[来源](protocol/sources.md) |
 
 ## 目录
 
@@ -42,7 +42,7 @@
 research/
 ├── AGENTS.md            进本区先读：规矩与读法
 ├── README.md            本页
-├── method/              本机制自己：方法论文与它的来源，不属于任何课题
+├── protocol/            本机制自己：优化协议（它的方法论文）与来源，不属于任何课题
 ├── .templates/topic/    课题的模板，形状与课题目录相同
 └── live-hangup/         一个课题一个目录；现在只有这一个
     ├── README.md        课题的入口与阅读地图
