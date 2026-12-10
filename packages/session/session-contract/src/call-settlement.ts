@@ -106,6 +106,21 @@ function referenced(snapshot: WorkSnapshot, call: SessionCall): boolean {
   )
 }
 
+export function unansweredCalls(snapshot: WorkSnapshot, execution: string): ConsumptionId[] {
+  return (snapshot.callRegistrations ?? []).flatMap((record): ConsumptionId[] => {
+    const { consumption, registration, voided } = record
+    if (voided !== undefined || registration.kind !== 'associated') return []
+    if (registration.binding.consumer.work !== execution) return []
+    if ((snapshot.backgroundPlaceholders ?? []).includes(consumption)) return []
+    const consumed = snapshot.consumptions.find(item => item.id === consumption)
+    return consumed !== undefined &&
+      consumed.results.length === 0 &&
+      consumed.delivered === undefined
+      ? [consumption]
+      : []
+  })
+}
+
 export const settledInBackground = (snapshot: WorkSnapshot, consumption: ConsumptionId): boolean =>
   (snapshot.backgroundCalls ?? []).some(
     item => item.consumption === consumption && item.settled !== undefined,

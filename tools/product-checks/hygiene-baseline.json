@@ -154,7 +154,7 @@
       },
       "packages/agent/agent/src/tool-receiving.ts": {
         "count": 1,
-        "longest": 370
+        "longest": 369
       },
       "packages/assets/settings-local/src/catalog.ts": {
         "count": 1,

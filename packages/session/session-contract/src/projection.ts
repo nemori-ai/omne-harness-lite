@@ -1,5 +1,6 @@
 import { tenantEquals } from '@omne-harness/legal-identity'
 import type { SessionCallRegistration, SessionCallWait } from './call-values.ts'
+import { unansweredCalls } from './call-settlement.ts'
 import type { SessionAttemptRecord, SessionHistoryReads } from './history-values.ts'
 import { decideControlConsequences, type SessionControlEvidence } from './control-normalization.ts'
 import type {
@@ -317,6 +318,12 @@ function endedEntries(
   )
   evidenceFields(consequence.disposition, 'ended.disposition')
   if (consequence.cause !== null) evidenceFields(consequence.cause, 'ended.cause')
+  const voided =
+    consequence.end?.abandoned === true
+      ? unansweredCalls(draft, observation.execution).map(consumption =>
+          encodeEntry({ kind: 'call.voided', consumption, basis: consequence.disposition }, origin),
+        )
+      : []
   const terminal: RunTerminal = {
     run: observation.run,
     outcome: consequence.outcome,
@@ -329,11 +336,11 @@ function endedEntries(
       standing === undefined ? annotation : { ...annotation, standing },
       origin,
     )
-    return [noted, ...released]
+    return [noted, ...voided, ...released]
   }
   const sequence = observation.sequence
   const entries = terminalEntries(draft, terminal, observation.source, { ...consequence, sequence })
-  return [...entries.map(entry => ({ ...entry, origin })), ...released]
+  return [...entries.map(entry => ({ ...entry, origin })), ...voided, ...released]
 }
 
 function deferredConsequences(
