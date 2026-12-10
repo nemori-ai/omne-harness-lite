@@ -92,7 +92,7 @@ export async function deploy(
       join(install, 'server/dist/bin.js'),
       `await import(${JSON.stringify(join(TREE, 'apps/harness-server/dist/lab/bin.js'))})\n`,
     )
-    spawnSync('ln', ['-s', join(TREE, 'apps/cli'), join(install, 'cli')])
+    spawnSync('ln', ['-sfn', join(TREE, 'apps/cli'), join(install, 'cli')])
   }
   process.env.L_INSTALL = install
   // 世界给 agent 用的命令（如 dbt）只把点名的几个链进一个目录放到 PATH 前面，不把整个 venv 交出去：
