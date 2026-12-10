@@ -420,6 +420,27 @@ async function openWorldStage(input: {
       return { status: res.status, outcome: json?.outcome, body: json?.body }
     }
 
+    const readHistory = async (
+      session: string,
+    ): Promise<readonly { kind: string; payload: unknown }[]> => {
+      const entries: { kind: string; payload: unknown }[] = []
+      let body: object = { session, cursor: null, direction: 'forward', pageBytes: '65536' }
+      for (;;) {
+        const r = await api('session/v1', 'read-history', body)
+        const page = r.body as
+          | {
+              entries?: { kind: string; payload: unknown }[]
+              exhausted?: boolean
+              next?: unknown
+            }
+          | undefined
+        if (page?.entries === undefined) return entries
+        entries.push(...page.entries)
+        if (page.exhausted !== false || typeof page.next !== 'string') return entries
+        body = { session, cursor: page.next }
+      }
+    }
+
     return {
       workspace,
       cli: (argv: readonly string[]) => runCli(cliBin, argv),
@@ -429,49 +450,9 @@ async function openWorldStage(input: {
         const r = await api('goal/v1', 'read-goal', { session })
         return (r.body as { goal?: GoalStateView | null } | undefined)?.goal ?? null
       },
-      readHistory: async (
-        session: string,
-      ): Promise<readonly { kind: string; payload: unknown }[]> => {
-        const entries: { kind: string; payload: unknown }[] = []
-        let cursor: unknown = null
-        for (;;) {
-          const r = await api('session/v1', 'read-history', {
-            session,
-            cursor,
-            direction: 'forward',
-            pageBytes: '65536',
-          })
-          const page = r.body as
-            | {
-                entries?: { kind: string; payload: unknown }[]
-                exhausted?: boolean
-                next?: unknown
-              }
-            | undefined
-          if (page?.entries === undefined) return entries
-          entries.push(...page.entries)
-          if (page.exhausted !== false) return entries
-          cursor = page.next
-        }
-      },
+      readHistory,
       runCounts: async (session: string): Promise<Readonly<{ started: number; ended: number }>> => {
-        const entries: { kind: string }[] = []
-        let cursor: unknown = null
-        for (;;) {
-          const r = await api('session/v1', 'read-history', {
-            session,
-            cursor,
-            direction: 'forward',
-            pageBytes: '65536',
-          })
-          const page = r.body as
-            | { entries?: { kind: string }[]; exhausted?: boolean; next?: unknown }
-            | undefined
-          if (page?.entries === undefined) break
-          entries.push(...page.entries)
-          if (page.exhausted !== false) break
-          cursor = page.next
-        }
+        const entries = await readHistory(session)
         return {
           started: entries.filter(e => e.kind === 'run.started').length,
           ended: entries.filter(e => e.kind === 'run.terminal').length,

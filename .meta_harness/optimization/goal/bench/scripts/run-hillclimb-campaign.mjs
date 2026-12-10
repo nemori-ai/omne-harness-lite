@@ -20,14 +20,10 @@ function runBench(args) {
   log(`START bench ${args.join(' ')}`)
   const res = spawnSync(process.execPath, ['--experimental-strip-types', 'src/cli.ts', ...args], {
     cwd: BENCH,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    encoding: 'utf8',
-    maxBuffer: 128 * 1024 * 1024,
+    stdio: 'inherit',
   })
   if (res.status !== 0) {
-    log(
-      `WARN exit=${String(res.status)} on bench ${args[0]} ${args[1] ?? ''}: ${(res.stderr || res.stdout).slice(-300)}`,
-    )
+    log(`WARN exit=${String(res.status)} on bench ${args[0]} ${args[1] ?? ''}`)
   }
   return res
 }
@@ -78,8 +74,9 @@ writeFileSync(
   )}\n`,
 )
 
-// Clean partial aborted ref-trust-self-tuning from earlier port collision
+// Clean partial aborted baseline runs before starting cleanly
 rmSync(join(ROUNDS, 'ref-trust-self-tuning'), { recursive: true, force: true })
+rmSync(join(ROUNDS, 'ref-self-audit-tuning'), { recursive: true, force: true })
 
 // Phase 1: Lower-bound reference baselines + v0 Drafting baseline
 runBench([
