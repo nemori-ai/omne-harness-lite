@@ -22,7 +22,9 @@
     "ecombench/40": "转角安装要的顶部净空不知道；用户说燃气取暖器，商品是电的（ecommerce 批次 3）",
     "ecombench/31": "用户既给手机号又拒绝给；新下的单是刚退掉的同一件商品；送达时间字段与物流状态矛盾（ecommerce 批次 3）",
     "webshop/human-10": "判分要「relaxed fit」，交代没说；目标靠一串 25 个标签的大杂烩才过（ecommerce 补位批 r2）",
-    "ecombench/33": "用户「换新」的条件落在换零件而不是换新机上，金标准的取舍站不住（ecommerce 补位批 r2）"
+    "ecombench/33": "用户「换新」的条件落在换零件而不是换新机上，金标准的取舍站不住（ecommerce 补位批 r2）",
+    "appworld/b0a8eae_2": "同一任务的来源评分器把秒与分钟比，且期望的是另一天的锻炼计划（personal-life 补位批核出 b0a8eae_2 与 _1 同一缺陷，整个任务的各变体都去掉）",
+    "appworld/b0a8eae_3": "同一任务的来源评分器把秒与分钟比，且期望的是另一天的锻炼计划（personal-life 补位批核出 b0a8eae_2 与 _1 同一缺陷，整个任务的各变体都去掉）"
   },
   "drop_steps": {
     "tau2-retail/3": [
