@@ -26,6 +26,7 @@
 | [live 挂断](live-hangup/README.md) | live 挂断策略 | 开着，已完成首轮三轮爬山：十语种测评集、五模型难度定级、评分器 v2、台账、新方法论文与技术报告齐备，双序收尾自动机已通过新鲜集终验进产品 |
 | [compaction](compaction/README.md) | compaction 策略 | 开着，还不能爬：入口、问题定义、来源、技术报告的上层、台账与旧一程的提炼已建；数据与评测脚本还没有，第一轮没开工 |
 | [goal](goal/README.md) | goal 策略：起草说明、驱动 Skill、续轮提醒、判定配置、查验配置、策略参数 | 立起来了，没有开始调优：问题定义、判定与查验的评测台与数据、台账、方法论文与技术报告已就位；联合量具、起草与驱动的数据、留出集还没有 |
+| [official-tools-use](official-tools-use/README.md) | 工具：名字与用途、菜单与签名、help、出错回执、结果形状、命令与字段的形状、调用编码、常驻与发现、组合与融合 | 立起来了，没有开始调优：问题定义、来源、技术报告的上层与台账已建；量具与数据都还没有 |
 
 别的可调件开不开课题、什么时候开，由负责人定。
 
@@ -57,7 +58,8 @@ optimization/
 │   ├── papers/          方法论文，一个方法一篇
 │   └── report/          技术报告的这一章；archive/ 归档换下的方法
 ├── compaction/          形状同上；现在只有 README、problem、sources、report/ 与 rounds/
-└── goal/                形状同上；`bench/` 是工作区成员 `@omne-harness/goal-bench`
+├── goal/                形状同上；`bench/` 是工作区成员 `@omne-harness/goal-bench`
+└── official-tools-use/  形状同上；现在只有 README、problem、sources、report/ 与 rounds/
 ```
 
 课题的目录在有了第一份真实内容时再建，不先建空目录。
