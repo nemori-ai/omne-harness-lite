@@ -28,6 +28,7 @@
 │   ├── product/              概念、模型、产品规则、验收——失效于产品方向改变
 │   ├── foundation/           项目要求的薄导航，正文归执行仓库 docs/requirements.md
 │   └── architecture/ basis/  留存设计：给统筹用，不约束实现，做事不用读
+├── optimization/             harness 组件持续优化的课题、方法论文与来源——失效于新的测量或系统改变
 ├── agents/                   技能、钩子、云端环境与外部技能集的源
 ├── tooling/                  确定性生成、设计检查与项目根链接
 ├── human/                    人类协作者的学习指南与流程草稿，不是规则，agent 不自动加载
@@ -47,6 +48,7 @@
 | 收到产品需求或系统能力声明 | 加载 `harness-design-handbook` skill，从 intake、能力覆盖或当前缺口进入 |
 | 在 [design/product](design/product/AGENTS.md) 起草或修订产品正文 | 加载 `product-design` skill；**只把产品正文当输入读的技术工作不加载它** |
 | 要用到某个概念，或要引入新概念 | [统一语言](design/ubiquitous_language/README.md)。**先有词条，再动正文** |
+| 优化一样 harness 组件（Agent 定义、工具、Skill、goal、compaction、live 挂断） | [optimization/](optimization/README.md)：先读它的 [AGENTS.md](optimization/AGENTS.md) |
 | 查证上游 Cordis 到底保证什么 | [Cordis 集成约定](../docs/architecture/cordis-integration-conventions.md)的规则，与 `packages/assembly/kernel-basis/tests/` 下的探针用例 |
 | 新建长期设计材料 | 先过 [准入与停止条件](design/README.md#准入与停止条件)，再用目标目录的本地 `.templates/` |
 | 维护 skills | 从 [agents/](agents/README.md) 改 canonical 源，**不手改生成产物** |
