@@ -101,6 +101,22 @@ describe('an assembly that is to compact says what for', () => {
     })
   })
 
+  it('that it cannot fit, where it went through a compaction and is still over the line', async () => {
+    const f = over()
+    const result = await assemble(f.input, f.ports, f.policies)
+    if (result.kind !== 'needs-compaction') throw new Error(result.kind)
+    const { verdict, ...candidate } = result.candidate
+    const flat = { compactionEntered: true, previous: null, transition: null }
+    const entered = { ...flat, identity: { candidate: 'candidate-1' }, beforeModelCall: null }
+    expect(assemblyOutcome(entered as never, candidate, verdict, result.goals, null)).toEqual({
+      kind: 'cannot-fit',
+      reason: 'after-compaction',
+      coverage: candidate.coverage,
+      verdict,
+      diagnostic: 'Request still exceeds a limit after compaction',
+    })
+  })
+
   it('the request of the session, where one is held and the request fits', async () => {
     const f = fixture()
     const asked = { ...f.input, compactionRequested: true as const }
@@ -244,16 +260,21 @@ describe('an assembly whose system prompt changed since the call it continues', 
   }
 
   // The same change, with the entry as Model tells it of the call the request continues.
-  async function toldByModel(continued: (call: string) => M.ContinuedEntryFacts | null) {
+  type Told = M.ContinuedEntryFacts | null | Readonly<{ failure: M.ModelFailure }>
+  async function toldByModel(continued: (call: string) => Told, other?: string) {
     const f = withLine('40')
     const before = { ...f.input, promptContributions: contributed('1', 'You review code.') }
     const first = await assemble(before, f.ports, f.policies)
     if (first.kind !== 'candidate-before-extension') throw new Error(first.kind)
     const adopted = adoptedOf(first.candidate)
+    const to = before.selection.recipient
     const after = {
       ...before,
       adopted,
       promptContributions: contributed('2', 'You review code with care.'),
+      ...(other === undefined
+        ? {}
+        : { selection: { ...before.selection, recipient: { ...to, model: other } } }),
     }
     const asked: string[] = []
     const ports = {
@@ -290,6 +311,25 @@ describe('an assembly whose system prompt changed since the call it continues', 
     })
     const little = await toldByModel(() => ({ alive: true, inputTokens: '1', window: null }))
     expect(little.result.kind).toBe('candidate-before-extension')
+  })
+
+  it('tells no share where the model is what changed and Model tells no window: the window of the new model is not that of the call', async () => {
+    const probe = await toldByModel(() => null)
+    const told = () => ({ alive: true, inputTokens: probe.own, window: null })
+    const switched = await toldByModel(told, 'another-model')
+    if (!('candidate' in switched.result)) throw new Error(switched.result.kind)
+    expect(switched.result.candidate.coverage.prefixBreak).toBe('model-changed')
+    expect(switched.result.kind).toBe('candidate-before-extension')
+    expect(switched.asked).toEqual([switched.call])
+    const known = await toldByModel(() => ({ ...told(), window: probe.own }), 'another-model')
+    expect(known.result).toMatchObject({ calledFor: 'before-prefix-change' })
+  })
+
+  it('does not compact where Model answers a failure for that call', async () => {
+    const failure = { kind: 'unavailable', dependency: 'records', diagnostic: 'down' } as const
+    const failed = await toldByModel(() => ({ failure }))
+    expect(failed.result.kind).toBe('candidate-before-extension')
+    expect(failed.asked).toEqual([failed.call])
   })
 
   it('does not compact where Model knows nothing of that call or cannot be asked, and does not ask where the beginning stays', async () => {

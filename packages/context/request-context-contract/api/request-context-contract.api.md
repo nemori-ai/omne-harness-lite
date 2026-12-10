@@ -1622,7 +1622,9 @@ export type PreparationScript = Readonly<{
             kind: 'unavailable';
         }>;
     }>;
-    continued?: (call: M.ModelCallId) => M.ContinuedEntryFacts | null;
+    continued?: (call: M.ModelCallId) => M.ContinuedEntryFacts | null | Readonly<{
+        failure: M.ModelFailure;
+    }>;
 }>;
 export interface ScriptedPreparationResources<P> extends M.ModelPreparationResources<P> {
     readonly durability: 'none';

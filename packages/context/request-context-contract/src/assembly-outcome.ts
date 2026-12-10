@@ -1,5 +1,17 @@
 import { CHANGES_WHOLE, compactionVerdictOf, prefixChangeOf } from './compaction-verdict.js'
 import type { AssemblyInput, AssemblyResult, RequestCandidate, FitVerdict } from './values.js'
+/** This preparation went through a compaction already: the caller says so, the one before did, or it resumes over one. */
+const entered = (input: AssemblyInput<unknown>): boolean =>
+  input.compactionEntered === true ||
+  (input.previous?.candidate === input.identity.candidate && input.previous.enteredCompaction) ||
+  input.transition !== null
+
+/** The two layers of the call the request continues, for a summary request, where the beginning changes whole and they read. */
+function continuedOf(input: AssemblyInput<unknown>, reason: string) {
+  const kept = input.adopted?.layers
+  return CHANGES_WHOLE.includes(reason) && kept?.kind === 'read' ? { continued: kept.layers } : {}
+}
+
 export function assemblyOutcome(
   input: AssemblyInput<unknown>,
   candidate: Omit<RequestCandidate, 'verdict'>,
@@ -17,17 +29,13 @@ export function assemblyOutcome(
       diagnostic: 'Fixed request inputs exceed a known limit',
     }
   const judged = compactionVerdictOf({
-    entered:
-      input.compactionEntered === true ||
-      (input.previous?.candidate === input.identity.candidate &&
-        input.previous.enteredCompaction) ||
-      input.transition !== null,
+    entered: entered(input),
     overBudget: verdict.kind === 'needs-compaction',
     requested: input.compactionRequested === true && candidate.preparation.rows.length > 0,
     prefixChange: prefixChangeOf(coverage.prefixBreak, input.continuedEntry),
     reloadPercent,
   })
-  if (judged.kind === 'cannot-fit' && verdict.kind === 'needs-compaction')
+  if (judged.kind === 'cannot-fit')
     return {
       kind: 'cannot-fit',
       reason: 'after-compaction',
@@ -35,17 +43,14 @@ export function assemblyOutcome(
       verdict,
       diagnostic: 'Request still exceeds a limit after compaction',
     }
-  if (judged.kind === 'compact') {
-    const kept = input.adopted?.layers
-    const whole = CHANGES_WHOLE.includes(coverage.prefixBreak) && kept?.kind === 'read'
+  if (judged.kind === 'compact')
     return {
       kind: 'needs-compaction',
       calledFor: judged.source,
       candidate: { ...candidate, verdict },
       goals,
-      ...(whole ? { continued: kept.layers } : {}),
+      ...continuedOf(input, coverage.prefixBreak),
     }
-  }
   return {
     kind: input.beforeModelCall === null ? 'candidate-before-extension' : 'candidate-fixable',
     candidate: { ...candidate, verdict },

@@ -1154,6 +1154,21 @@ describe('the cache suite', () => {
         reasons: ['compaction'],
       },
       {
+        name: 'reload over a long history, under the share',
+        definition: 'reviewer',
+        trigger: '60',
+        setup: defined('first', ['Files', 'Tools'], null),
+        acts: [
+          ...Array.from({ length: 7 }, () => round([], 100_000)),
+          ...defined('second', ['Files', 'Tools'], null),
+          { kind: 'command', args: ['reload-session'], makes: 'system-changed' },
+          round([]),
+          round([]),
+        ],
+        reaches: ['the system prompt changed'],
+        reasons: ['system-prompt'],
+      },
+      {
         name: 'three dispatched at once',
         setup: defined('first', ['Files', 'Tools'], null),
         acts: [
@@ -1189,8 +1204,12 @@ describe('the cache suite', () => {
         reasons: [],
       },
     ]
-    // The short tier leaves two to the full one: with them it ran past four minutes.
-    const kept = ['reload over a long history', 'three dispatched at once']
+    // The short tier leaves three to the full one: with them it ran past four minutes.
+    const kept = [
+      'reload over a long history',
+      'reload over a long history, under the share',
+      'three dispatched at once',
+    ]
     expect(plan.workload).toEqual({
       suite: 'cache',
       generator: 2,
@@ -1439,7 +1458,10 @@ describe('the labs a run of the cache suite starts', () => {
       labsOf(full)
         .filter(lab => lab.reloadShare !== undefined || lab.trigger !== undefined)
         .map(lab => [lab.reloadShare, lab.trigger, lab.scenarios.map(each => each.name)]),
-    ).toEqual([['10', '60', ['reload over a long history', 'manual compaction']]])
+    ).toEqual([
+      ['10', '60', ['reload over a long history', 'manual compaction']],
+      [undefined, '60', ['reload over a long history, under the share']],
+    ])
   })
 
   it('what a scenario made happen passes over a summary to the request after it, and stays where no summary is', () => {

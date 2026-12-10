@@ -865,6 +865,17 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
     reasons: ['compaction'],
   },
   {
+    name: 'reload over a long history, under the share',
+    // The same walk where the share before a reload is the default of the release, 40 of 100: these rounds are
+    // under it, nothing is compacted first, and the request after the reload writes the whole history again.
+    definition: REVIEWER,
+    trigger: LONG_HISTORY.trigger,
+    setup: defined('first', TOOLS, null),
+    acts: [...long(LONG_ROUNDS), ...defined('second', TOOLS, null), RELOAD, ...plain(2)],
+    reaches: [LABELS['system-changed']],
+    reasons: ['system-prompt'],
+  },
+  {
     name: 'three dispatched at once',
     // One step hands work to three sessions under one other definition; each begins a chain of its own. Each is
     // answered seconds after it came, so the three are in flight together and none reads what another writes:
@@ -977,9 +988,13 @@ type Tier = Readonly<{ scenarios: readonly Scenario[]; model?: string }>
 // the simulation of that was measured against no upstream. Its tier walks the two scenarios that need no more
 // of the simulation than the longest beginning two requests share.
 const AUTOMATIC = ['extension', 'compaction']
-// With every scenario the short tier ran past four minutes. These two walk to no reason another scenario of
+// With every scenario the short tier ran past four minutes. These walk to no reason another scenario of
 // the short tier does not walk to, and are the slowest of those that do not: the full tier keeps them.
-const FULL_ONLY = ['reload over a long history', 'three dispatched at once']
+const FULL_ONLY = [
+  'reload over a long history',
+  'reload over a long history, under the share',
+  'three dispatched at once',
+]
 const TIERS: Readonly<Record<string, Tier>> = {
   short: {
     scenarios: scenariosOf(2, 12).filter(scenario => !FULL_ONLY.includes(scenario.name)),
@@ -1515,7 +1530,7 @@ export const CACHE: Suite = {
     `The model of the tiers short and full is ${MODEL} on the Messages engine, whose requests carry cache marks. The tier automatic runs on the default model of the release, whose upstream caches by itself: what such an upstream reads was measured against none, so that tier gates only what was lost for no reason given and whether each request began with the one it continues.`,
     `A token is four bytes of a block of the request. The product tells the model where it runs, so the lab of this suite runs in a directory whose path is ${String(PLACE_LENGTH)} bytes wherever the checkout lies, and the counts do not move with it. They were not compared between kinds of machine.`,
     `The relative cost is the tokens of every request priced over an input token that is not cached (read ${String(PRICES.read)}, written ${String(PRICES.written)}; ${PRICES.from}). It gates nothing.`,
-    'A compaction is due at a fifth of the window of the model, and each scenario begins two hours after the one before, past the lifetime of every entry. The scenarios with a long history run in a lab of their own, where a compaction is due at three fifths of the window and comes before a reload from a tenth: the default compaction keeps 16 of 100 of the window, and a shorter history leaves it nothing to summarize.',
+    'A compaction is due at a fifth of the window of the model, and each scenario begins two hours after the one before, past the lifetime of every entry. The scenarios with a long history run in labs of their own, where a compaction is due at three fifths of the window: the default compaction keeps 16 of 100 of the window, and a shorter history leaves it nothing to summarize. In one of those labs a compaction comes before a reload from a tenth of the window; in the other from the default of the release, two fifths, which the history does not reach.',
     `The scenario that leaves an image out runs in a lab of its own, where a model request may be ${SMALL_REQUESTS} bytes at most: under the limit of the release no short run reaches it.`,
   ],
   plan: name => ({

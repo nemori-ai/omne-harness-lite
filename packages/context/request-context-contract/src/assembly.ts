@@ -56,10 +56,8 @@ export async function assembleInputs<P>(
   })
   if (measured.kind !== 'measured') return measured
   const coverage = assemblyCoverage(input, stable, represented, measured.whole)
-  const entry =
-    input.continuedEntry ?? (await continuedEntryOf(input, context, coverage.prefixBreak))
   return assemblyOutcome(
-    entry === undefined ? input : { ...input, continuedEntry: entry },
+    await withEntry(input, context, coverage.prefixBreak),
     {
       preparation: { key: stable.key, rows: stable.rows, view: stable.view },
       candidate: input.identity.candidate,
@@ -93,6 +91,15 @@ export async function assembleInputs<P>(
     ],
     reloadLine(context.policies.compaction.config.reloadPercent),
   )
+}
+
+async function withEntry<P>(
+  input: AssemblyInput<P>,
+  context: OperationContext<P>,
+  reason: string,
+): Promise<AssemblyInput<P>> {
+  const entry = input.continuedEntry ?? (await continuedEntryOf(input, context, reason))
+  return entry === undefined ? input : { ...input, continuedEntry: entry }
 }
 
 /** What Model knows of the entry the continued call left, asked only where the beginning changes whole; unreadable is no entry. */
