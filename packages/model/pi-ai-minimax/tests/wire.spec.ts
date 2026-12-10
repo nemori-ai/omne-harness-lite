@@ -74,3 +74,42 @@ it('refuses effort none and the parameters it did not measure in effect, before 
         failure: { kind: 'unsupported', field: parameter.kind },
       })
   }))
+
+it('writes a reminder-only opening as an XML-wrapped user message while keeping user turns unwrapped', () =>
+  withBinding(checked(recordedRequest()), async binding => {
+    const base = recordedRequest()
+    const request = checked({
+      ...base,
+      messages: [
+        {
+          id: 'msg_r100000000000000000000',
+          role: 'system_reminder',
+          blocks: [
+            {
+              kind: 'text',
+              id: 'br1',
+              visibility: { toHuman: true, toModel: true },
+              text: 'A goal was set for this session. Work on it now.',
+            },
+          ],
+        },
+        ...base.messages,
+      ],
+    })
+    expect(encode(binding, request)).toMatchObject({
+      ok: {
+        messages: [
+          { role: 'system', content: 'Answer briefly. Call tools one at a time.' },
+          {
+            role: 'user',
+            content:
+              '<system-reminder>\nA goal was set for this session. Work on it now.\n</system-reminder>',
+          },
+          {
+            role: 'user',
+            content: expect.stringContaining('Work out how many positive integers'),
+          },
+        ],
+      },
+    })
+  }))

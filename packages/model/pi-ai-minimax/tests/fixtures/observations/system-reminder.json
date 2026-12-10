@@ -1,0 +1,255 @@
+{
+  "measuredAt": "2026-12-10",
+  "totalCostUsd": 0.0008971999999999999,
+  "samples": [
+    {
+      "id": "reminder-only-system",
+      "status": 200,
+      "provider": "Minimax",
+      "inBandError": {
+        "code": 400,
+        "message": "Minimax midstream error: invalid params, chat content is empty",
+        "metadata": {
+          "error_type": "invalid_request"
+        }
+      },
+      "content": "",
+      "usage": null,
+      "request": {
+        "model": "minimax/minimax-m4",
+        "stream": true,
+        "max_tokens": 128,
+        "provider": {
+          "order": [
+            "minimax"
+          ],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "reasoning": {
+          "effort": "low"
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are an autonomous coding agent."
+          },
+          {
+            "role": "system",
+            "content": "A goal was set for this session. Reply with READY."
+          }
+        ]
+      },
+      "rawFrames": 1
+    },
+    {
+      "id": "reminder-only-user-xml",
+      "status": 200,
+      "provider": "Minimax",
+      "inBandError": null,
+      "content": "READY",
+      "usage": {
+        "prompt_tokens": 222,
+        "completion_tokens": 9,
+        "total_tokens": 231,
+        "cost": 0.0001095,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001095,
+          "upstream_inference_prompt_cost": 0.0000816,
+          "upstream_inference_completions_cost": 0.0000279
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 8,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "request": {
+        "model": "minimax/minimax-m4",
+        "stream": true,
+        "max_tokens": 128,
+        "provider": {
+          "order": [
+            "minimax"
+          ],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "reasoning": {
+          "effort": "low"
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are an autonomous coding agent."
+          },
+          {
+            "role": "user",
+            "content": "<system-reminder>\nA goal was set for this session. Reply with READY.\n</system-reminder>"
+          }
+        ]
+      },
+      "rawFrames": 5
+    },
+    {
+      "id": "reminder-then-human-user-xml",
+      "status": 200,
+      "provider": "Minimax",
+      "inBandError": null,
+      "content": "What did the human say (",
+      "usage": {
+        "prompt_tokens": 241,
+        "completion_tokens": 128,
+        "total_tokens": 369,
+        "cost": 0.0004936,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0004936,
+          "upstream_inference_prompt_cost": 0.0000968,
+          "upstream_inference_completions_cost": 0.0003968
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 122,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "request": {
+        "model": "minimax/minimax-m4",
+        "stream": true,
+        "max_tokens": 128,
+        "provider": {
+          "order": [
+            "minimax"
+          ],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "reasoning": {
+          "effort": "low"
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are an autonomous coding agent."
+          },
+          {
+            "role": "user",
+            "content": "<system-reminder>\nRuntime context: mode=co-work.\n</system-reminder>"
+          },
+          {
+            "role": "user",
+            "content": "What did the human say (not the system-reminder)? Reply with NONE_OR_QUOTE."
+          }
+        ]
+      },
+      "rawFrames": 8
+    },
+    {
+      "id": "reminder-after-tool-user-xml",
+      "status": 200,
+      "provider": "Minimax",
+      "inBandError": null,
+      "content": "DONE",
+      "usage": {
+        "prompt_tokens": 476,
+        "completion_tokens": 3,
+        "total_tokens": 479,
+        "cost": 0.0002941,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002941,
+          "upstream_inference_prompt_cost": 0.0002848,
+          "upstream_inference_completions_cost": 0.0000093
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "request": {
+        "model": "minimax/minimax-m4",
+        "stream": true,
+        "max_tokens": 128,
+        "provider": {
+          "order": [
+            "minimax"
+          ],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "reasoning": {
+          "effort": "low"
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "ping",
+              "description": "Ping check",
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are an autonomous coding agent."
+          },
+          {
+            "role": "user",
+            "content": "Run ping"
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_p1",
+                "type": "function",
+                "function": {
+                  "name": "ping",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_p1",
+            "content": "pong"
+          },
+          {
+            "role": "user",
+            "content": "<system-reminder>\nStill open: [A1]. Reply DONE.\n</system-reminder>"
+          }
+        ]
+      },
+      "rawFrames": 3
+    }
+  ]
+}
