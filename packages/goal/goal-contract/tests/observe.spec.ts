@@ -237,7 +237,7 @@ describe('what a goal says when a round does not simply end', () => {
     const note = compactedNote(going.record)
     expect(note).toContain('Purpose: 把首页的加载时间降下来')
     expect(note).toContain(
-      'Progress: criteria 2/3 holding (A1, A2 — keep holding); metrics 1/1 at target; open now 1 (best so far: 1); round 1/12.',
+      'Progress: criteria 2/3 holding (A1, A2 — keep holding); metrics 1/1 at target; open now 1 (best so far: 1); round 4/30.',
     )
     expect(note).toContain('- [R1] 首页的渲染路径与已知的慢点')
     expect(note).toContain('Still open:\n- [A3]')
@@ -249,10 +249,10 @@ describe('what a goal says when a round does not simply end', () => {
   it('progressSummary reports held criteria, metric status, best gap, budget rounds, and standalone-command guidance when command or metric evidence is missing', () => {
     const fresh = recordOf(active('attended'))
     expect(progressSummary(fresh.body, NO_READINGS, fresh.state)).toBe(
-      'Progress: criteria 0/3 holding; metrics 0/1 at target; open now 3; round 0/12. Run each declared command or metric command standalone (not chained with && or ;) so its output and exit code are recorded.',
+      'Progress: criteria 0/3 holding; metrics 0/1 at target; open now 4; round 3/30. Run each declared command or metric command standalone (not chained with && or ;) so its output and exit code are recorded.',
     )
     expect(progressSummary(going.record.body, going.record.readings, going.record.state)).toBe(
-      'Progress: criteria 2/3 holding (A1, A2 — keep holding); metrics 1/1 at target; open now 1 (best so far: 1); round 1/12.',
+      'Progress: criteria 2/3 holding (A1, A2 — keep holding); metrics 1/1 at target; open now 1 (best so far: 1); round 4/30.',
     )
     const noMetricOrBudgetBody = {
       ...fresh.body,
@@ -287,7 +287,7 @@ describe('what a goal says when a round does not simply end', () => {
         fresh.state,
       ),
     ).toBe(
-      'Progress: criteria 1/2 holding (A1 — keep holding); open now 1; round 0. Run each declared command or metric command standalone (not chained with && or ;) so its output and exit code are recorded.',
+      'Progress: criteria 1/2 holding (A1 — keep holding); open now 1; round 3. Run each declared command or metric command standalone (not chained with && or ;) so its output and exit code are recorded.',
     )
   })
 })
