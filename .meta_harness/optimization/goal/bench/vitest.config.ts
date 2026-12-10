@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config'
-import { testTiers } from '../../../vitest.tiers.mts'
+import { testTiers } from '../../../../vitest.tiers.mts'
 
 export default defineConfig(({ mode }) => {
   const tiers = testTiers(mode)

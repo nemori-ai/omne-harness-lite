@@ -318,7 +318,7 @@ describe('replaying the judge over the cases', () => {
 
 describe('the bench stays out of the release', () => {
   it('no other member of the workspace depends on it', () => {
-    const root = join(import.meta.dirname, '..', '..', '..', '..')
+    const root = join(import.meta.dirname, '..', '..', '..', '..', '..')
     const members = [
       'apps',
       'tools',

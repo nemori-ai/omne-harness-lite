@@ -11,7 +11,7 @@ import { EXAMINE_USAGE, examineMain } from './examine/cli.ts'
 import { pairedLoss, renderComparison, spreadOf, talliesOf } from './compare.ts'
 import { configOf } from './config.ts'
 import { graded, pairs } from './grade.ts'
-import { loadLedger, renderLedger } from './ledger.ts'
+import { loadEntries, renderLedger } from './ledger.ts'
 import { casesOf, DEAD_END } from './mutate.ts'
 import { replay, requestKey, type Decide, type Replayed } from './replay.ts'
 import { renderReport, reportOf, type Report } from './report.ts'
@@ -24,7 +24,7 @@ const USAGE = `goal-bench: the bench of the goal judge
       sign off every parent whose checks pass and whose sign-off is missing or out of date
   run --name <experiment> [--split tune|verify|canary|all] [--config <file.json>]
       [--key-file <file>] [--offline] [--repeats <n>] [--shuffle <seed>] [--max-cost <usd>] [--out <dir>]
-      replay the judge over a split; keeps experiments/<name>/{report.json,replies.jsonl}
+      replay the judge over a split; keeps ../rounds/<name>/{report.json,replies.jsonl}
       and writes the page <out>/<name>/report.md (default: the system's temporary directory)
       --config   partial configurations laid over the baseline scheme from left to right, as
                  a.json,b.json (configs/final.json is the default one: put it first to move one
@@ -34,15 +34,16 @@ const USAGE = `goal-bench: the bench of the goal judge
       print what one case asks the judge under a configuration, what the kept reply answered
       and what the right answers are; sends nothing
   ledger
-      print experiments/ledger.json as a table, each experiment beside the numbers of its own report;
+      print what is written down (../rounds/ledger.json, then each ../rounds/<name>/entry.json) as a table, each
+      experiment beside the numbers of its own report;
       an experiment that was run and is not in the ledger is listed last as not written down
   compare --name <comparison> --split <split>[,<split>…] --config <file.json> [--base <file.json>]
       [--key-file <file>] [--offline] [--max-cost <usd>] [--out <dir>]
       replay two configurations over the same cases and set them side by side;
-      keeps experiments/<name>/compare.json and writes the page <out>/<name>/compare.md
+      keeps ../rounds/<name>/compare.json and writes the page <out>/<name>/compare.md
       --base     the configuration compared against (default: the baseline scheme)
 ${EXAMINE_USAGE}`
-const EXPERIMENTS = join(DATA, '..', 'experiments')
+const EXPERIMENTS = join(DATA, '..', 'rounds')
 const PRICE_GUESS = 0.0002
 
 function validate(only: string | undefined): number {
@@ -242,7 +243,7 @@ function ledger(): number {
       .filter(([, file]) => existsSync(file))
       .map(([name, file]) => [name, JSON.parse(readFileSync(file, 'utf8')) as Report] as const),
   )
-  console.log(renderLedger(loadLedger(join(EXPERIMENTS, 'ledger.json')), reports))
+  console.log(renderLedger(loadEntries(EXPERIMENTS), reports))
   return 0
 }
 

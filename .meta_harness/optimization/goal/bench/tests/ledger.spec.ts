@@ -1,7 +1,8 @@
-import { readdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { loadLedger, renderLedger } from '../src/ledger.ts'
+import { loadEntries, renderLedger } from '../src/ledger.ts'
 import type { Report } from '../src/report.ts'
 
 const rate = (errors: number, n: number) => ({ errors, n, rate: errors / n })
@@ -46,11 +47,48 @@ describe('the ledger of experiments as a table', () => {
 
 describe('the kept ledger', () => {
   it('writes down every kept experiment once, and nothing that is not kept', () => {
-    const experiments = join(import.meta.dirname, '..', 'experiments')
+    const experiments = join(import.meta.dirname, '..', '..', 'rounds')
     const kept = readdirSync(experiments, { withFileTypes: true })
       .filter(entry => entry.isDirectory())
       .map(entry => entry.name)
-    const written = loadLedger(join(experiments, 'ledger.json')).map(entry => entry.name)
+    const written = loadEntries(experiments).map(entry => entry.name)
     expect(written.toSorted()).toEqual(kept.toSorted())
+  })
+})
+
+describe('the entries of a directory of experiments', () => {
+  const entry = (name: string): object => ({
+    name,
+    axis: '线',
+    changed: '0.9 到 0.8',
+    conclusion: '不采用',
+  })
+  const directory = (): string => mkdtempSync(join(tmpdir(), 'goal-ledger-'))
+
+  it('reads the shared file first, then one entry.json per experiment, by name', () => {
+    const root = directory()
+    writeFileSync(join(root, 'ledger.json'), JSON.stringify([entry('a-old')]))
+    for (const name of ['c-new', 'b-new']) {
+      mkdirSync(join(root, name))
+      writeFileSync(join(root, name, 'entry.json'), JSON.stringify(entry(name)))
+    }
+    mkdirSync(join(root, 'a-old'))
+    expect(loadEntries(root).map(each => each.name)).toEqual(['a-old', 'b-new', 'c-new'])
+  })
+
+  it('refuses an entry.json whose name is not the name of its directory', () => {
+    const root = directory()
+    writeFileSync(join(root, 'ledger.json'), '[]')
+    mkdirSync(join(root, 'b-new'))
+    writeFileSync(join(root, 'b-new', 'entry.json'), JSON.stringify(entry('other')))
+    expect(() => loadEntries(root)).toThrow('b-new/entry.json names other')
+  })
+
+  it('refuses an experiment written down in both places', () => {
+    const root = directory()
+    writeFileSync(join(root, 'ledger.json'), JSON.stringify([entry('b-new')]))
+    mkdirSync(join(root, 'b-new'))
+    writeFileSync(join(root, 'b-new', 'entry.json'), JSON.stringify(entry('b-new')))
+    expect(() => loadEntries(root)).toThrow('b-new is written down twice')
   })
 })

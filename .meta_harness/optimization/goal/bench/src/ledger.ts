@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { z } from 'zod'
 import type { Report } from './report.ts'
 
@@ -11,8 +12,25 @@ export const LedgerEntrySchema = z.strictObject({
 })
 export type LedgerEntry = z.infer<typeof LedgerEntrySchema>
 
-export const loadLedger = (file: string): readonly LedgerEntry[] =>
-  z.array(LedgerEntrySchema).parse(JSON.parse(readFileSync(file, 'utf8')))
+const json = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'))
+
+/** What is written down about the experiments of a directory: the shared ledger.json first, in its order, then one entry.json per experiment, by name. New experiments write their own file, so two people adding experiments do not edit the same one. */
+export function loadEntries(experiments: string): readonly LedgerEntry[] {
+  const shared = z.array(LedgerEntrySchema).parse(json(join(experiments, 'ledger.json')))
+  const names = new Set(shared.map(entry => entry.name))
+  const own = readdirSync(experiments, { withFileTypes: true })
+    .filter(found => found.isDirectory() && existsSync(join(experiments, found.name, 'entry.json')))
+    .map(found => found.name)
+    .toSorted()
+    .map(name => {
+      const entry = LedgerEntrySchema.parse(json(join(experiments, name, 'entry.json')))
+      if (entry.name !== name) throw new Error(`${name}/entry.json names ${entry.name}`)
+      if (names.has(name))
+        throw new Error(`${name} is written down twice: in ledger.json and in its entry.json`)
+      return entry
+    })
+  return [...shared, ...own]
+}
 
 const of = (found: Readonly<{ errors: number; n: number }>): string =>
   `${String(found.errors)}/${String(found.n)}`

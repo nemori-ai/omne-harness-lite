@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { ParentSchema, type Parent } from './case.ts'
 
-export const DATA = join(import.meta.dirname, '..', 'data')
+export const DATA = join(import.meta.dirname, '..', '..', 'data')
 
 /** The parents of a directory, in the order of their file names. */
 export function loadParents(directory = join(DATA, 'parents')): readonly Parent[] {

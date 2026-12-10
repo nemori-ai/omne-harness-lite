@@ -10,7 +10,7 @@ import { casesOf } from '../src/mutate.ts'
 import { replay, type Decide, type Replayed } from '../src/replay.ts'
 import { reportOf, type Report } from '../src/report.ts'
 
-const EXPERIMENTS = join(import.meta.dirname, '..', 'experiments')
+const EXPERIMENTS = join(import.meta.dirname, '..', '..', 'rounds')
 const kept = (name: string) => join(EXPERIMENTS, name, 'replies.jsonl')
 const HELD_OUT = loadParents()
   .flatMap(casesOf)

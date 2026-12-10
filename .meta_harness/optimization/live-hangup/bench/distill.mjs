@@ -9,7 +9,8 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { join } from 'node:path'
 
 const [RAW, OUT, ...flags] = process.argv.slice(2)
-if (!RAW || !OUT) throw new Error('usage: node distill.mjs <raw dir> <data dir> [--verify] [--archive <tar.gz>]')
+if (!RAW || !OUT)
+  throw new Error('usage: node distill.mjs <raw dir> <data dir> [--verify] [--archive <tar.gz>]')
 const VERIFY = flags.includes('--verify')
 const ARCHIVE = flags.includes('--archive') ? flags[flags.indexOf('--archive') + 1] : undefined
 const DROPPED = new Set(['session.commentary.appended'])
@@ -18,14 +19,62 @@ const DROPPED = new Set(['session.commentary.appended'])
 // line ... the 434 earlier calls ... their model was not told how to close"), opt/j/build-on.mjs (mtona, mtonb) and
 // opt/j/build-done.mjs (mtdone) write and hash front-close.txt.
 const SETS = [
-  { name: 'dev3', kind: 'single', runs: 'research/rec/runs/dev3', instructions: 'front.txt', role2163: '#2154 的调试集；#2163 里参与调优与交叉验证' },
-  { name: 'fresh', kind: 'single', runs: 'research/rec/runs/fresh', instructions: 'front.txt', role2163: '#2154 的全新测试集；#2163 里参与调优与交叉验证' },
-  { name: 'mtdev', kind: 'multi', runs: 'opt/mt/rec/runs/mtdev', instructions: 'front.txt', role2163: '调优与交叉验证' },
-  { name: 'mtheld', kind: 'multi', runs: 'opt/mt/rec/runs/mtheld', instructions: 'front.txt', role2163: '名字是留出；#2163 收口时与其余几套一起参与调优与交叉验证' },
-  { name: 'mtfresh', kind: 'multi', runs: 'opt/mt/rec/runs/mtfresh', instructions: 'front.txt', role2163: '名字是新鲜集；#2163 收口时与其余几套一起参与调优与交叉验证' },
-  { name: 'mtona', kind: 'multi', runs: 'opt/mt/rec/runs/mtona', instructions: 'front-close.txt', role2163: '第七、八轮：改交代后的对照（预先登记）' },
-  { name: 'mtonb', kind: 'multi', runs: 'opt/mt/rec/runs/mtonb', instructions: 'front-close.txt', role2163: '第七、八轮：改交代后的对照（预先登记）' },
-  { name: 'mtdone', kind: 'multi', runs: 'opt/mt/rec/runs/mtdone', instructions: 'front-close.txt', role2163: '第八轮的确认' },
+  {
+    name: 'dev3',
+    kind: 'single',
+    runs: 'research/rec/runs/dev3',
+    instructions: 'front.txt',
+    role2163: '#2154 的调试集；#2163 里参与调优与交叉验证',
+  },
+  {
+    name: 'fresh',
+    kind: 'single',
+    runs: 'research/rec/runs/fresh',
+    instructions: 'front.txt',
+    role2163: '#2154 的全新测试集；#2163 里参与调优与交叉验证',
+  },
+  {
+    name: 'mtdev',
+    kind: 'multi',
+    runs: 'opt/mt/rec/runs/mtdev',
+    instructions: 'front.txt',
+    role2163: '调优与交叉验证',
+  },
+  {
+    name: 'mtheld',
+    kind: 'multi',
+    runs: 'opt/mt/rec/runs/mtheld',
+    instructions: 'front.txt',
+    role2163: '名字是留出；#2163 收口时与其余几套一起参与调优与交叉验证',
+  },
+  {
+    name: 'mtfresh',
+    kind: 'multi',
+    runs: 'opt/mt/rec/runs/mtfresh',
+    instructions: 'front.txt',
+    role2163: '名字是新鲜集；#2163 收口时与其余几套一起参与调优与交叉验证',
+  },
+  {
+    name: 'mtona',
+    kind: 'multi',
+    runs: 'opt/mt/rec/runs/mtona',
+    instructions: 'front-close.txt',
+    role2163: '第七、八轮：改交代后的对照（预先登记）',
+  },
+  {
+    name: 'mtonb',
+    kind: 'multi',
+    runs: 'opt/mt/rec/runs/mtonb',
+    instructions: 'front-close.txt',
+    role2163: '第七、八轮：改交代后的对照（预先登记）',
+  },
+  {
+    name: 'mtdone',
+    kind: 'multi',
+    runs: 'opt/mt/rec/runs/mtdone',
+    instructions: 'front-close.txt',
+    role2163: '第八轮的确认',
+  },
 ]
 const COPIES = [
   ['single/items.json', 'research/rec/set.json'],
@@ -52,7 +101,10 @@ const runsOf = dir =>
     .filter(file => file.endsWith('.json'))
     .sort()
     .map(file => JSON.parse(readFileSync(join(raw(dir), file), 'utf8')))
-const distilled = run => ({ ...run, events: run.events.filter(event => !DROPPED.has(event.e?.type)) })
+const distilled = run => ({
+  ...run,
+  events: run.events.filter(event => !DROPPED.has(event.e?.type)),
+})
 const lineOf = run => JSON.stringify(distilled(run))
 
 if (VERIFY) {
@@ -65,7 +117,8 @@ if (VERIFY) {
       .split('\n')
     const runs = runsOf(set.runs)
     total += runs.length
-    if (kept.length !== runs.length) throw new Error(`${set.name}: ${kept.length} lines kept, ${runs.length} recorded`)
+    if (kept.length !== runs.length)
+      throw new Error(`${set.name}: ${kept.length} lines kept, ${runs.length} recorded`)
     runs.forEach((run, at) => {
       if (kept[at] === lineOf(run)) same += 1
       else console.log(`${set.name}: call ${run.call.id} differs`)
@@ -76,9 +129,14 @@ if (VERIFY) {
 } else {
   const files = {}
   const record = (path, bytes, lines) => {
-    files[path] = { sha256: sha(bytes), bytes: bytes.length, ...(lines === undefined ? {} : { lines }) }
+    files[path] = {
+      sha256: sha(bytes),
+      bytes: bytes.length,
+      ...(lines === undefined ? {} : { lines }),
+    }
   }
-  for (const dir of ['single', 'multi', 'instructions', 'side']) mkdirSync(out(dir), { recursive: true })
+  for (const dir of ['single', 'multi', 'instructions', 'side'])
+    mkdirSync(out(dir), { recursive: true })
   for (const [to, from] of COPIES) {
     copyFileSync(raw(from), out(to))
     record(to, readFileSync(out(to)))
@@ -98,9 +156,12 @@ if (VERIFY) {
     const path = `${set.kind}/${set.name}.jsonl.gz`
     writeFileSync(out(path), gz)
     record(path, gz, runs.length)
-    const scripts = JSON.parse(readFileSync(out(`${set.kind}/scripts.json`), 'utf8'))[set.name] ?? []
+    const scripts =
+      JSON.parse(readFileSync(out(`${set.kind}/scripts.json`), 'utf8'))[set.name] ?? []
     const recorded = new Set(runs.map(run => run.call.id))
-    const log = readFileSync(raw(`${set.runs}.log`), 'utf8').trimEnd().split('\n')
+    const log = readFileSync(raw(`${set.runs}.log`), 'utf8')
+      .trimEnd()
+      .split('\n')
     const answers = new Set()
     const models = new Set()
     for (const run of runs)
@@ -115,11 +176,15 @@ if (VERIFY) {
       calls: runs.length,
       callsWithError: runs.filter(run => run.error !== null).length,
       languages: Object.fromEntries(
-        [...new Set(runs.map(run => run.call.lang))].sort().map(lang => [lang, runs.filter(run => run.call.lang === lang).length]),
+        [...new Set(runs.map(run => run.call.lang))]
+          .sort()
+          .map(lang => [lang, runs.filter(run => run.call.lang === lang).length]),
       ),
       voices: [...new Set(runs.map(run => run.call.voice))].sort(),
       scriptsListed: scripts.length,
-      scriptsNotRecorded: scripts.filter(script => !recorded.has(script.id)).map(script => script.id),
+      scriptsNotRecorded: scripts
+        .filter(script => !recorded.has(script.id))
+        .map(script => script.id),
       recordingLog: {
         firstLine: log[0].slice(0, 24),
         lastLine: log.at(-1).slice(0, 24),
@@ -136,8 +201,19 @@ if (VERIFY) {
   const rawArchive =
     archived === null
       ? null
-      : { where: '本机主检出的 tmp/archive/，不在仓库里', name: ARCHIVE.split('/').at(-1), sha256: sha(archived), bytes: archived.length }
-  const manifest = { generatedBy: 'bench/distill.mjs', droppedEventTypes: [...DROPPED], rawArchive, files, sets }
+      : {
+          where: '本机主检出的 tmp/archive/，不在仓库里',
+          name: ARCHIVE.split('/').at(-1),
+          sha256: sha(archived),
+          bytes: archived.length,
+        }
+  const manifest = {
+    generatedBy: 'bench/distill.mjs',
+    droppedEventTypes: [...DROPPED],
+    rawArchive,
+    files,
+    sets,
+  }
   writeFileSync(out('manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
   console.log(`wrote ${Object.keys(files).length} files and ${SETS.length} sets into ${OUT}`)
 }
