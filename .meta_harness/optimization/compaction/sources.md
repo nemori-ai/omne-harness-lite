@@ -5,7 +5,7 @@
 怎样读：
 
 - 「版本与链接」尽量指到固定的版本，例如仓库的提交；网页没有版本时写「网页」，内容以读的那一天为准。
-- C01–C11、C21–C27 是 2026-11 旧一程读的，C28–C46 是 2026-12-10 补的；C41–C46 是给考卷选题查的，调研笔记的原件在本机主检出 `tmp/compaction-data/selection-research.md`。测评集用到的数据来源不在这里逐个登记，全表在数据集卡的「来源」一节（私有数据仓库 `compaction/README.md`），版本与许可在它的 `sources.json`。编号按组分：C01 起是产品与开源实现，C21 起是评测集与评测方法，C12–C20 留给前一组以后补的条目；C28 起不再分组，往下顺编。课题开工时要按[规矩](../AGENTS.md#每次优化先做的)全量重新调研一次。
+- C01–C11、C21–C27 是 2026-11 旧一程读的，C28–C46 是 2026-12-10 补的，C47–C66 是 2026-12-11 第一轮开工前全量补的；C41–C46 是给考卷选题查的，调研笔记的原件在本机主检出 `tmp/compaction-data/selection-research.md`。测评集用到的数据来源不在这里逐个登记，全表在数据集卡的「来源」一节（私有数据仓库 `compaction/README.md`），版本与许可在它的 `sources.json`。编号按组分：C01 起是产品与开源实现，C21 起是评测集与评测方法，C12–C20 留给前一组以后补的条目；C28 起不再分组，往下顺编。课题开工时要按[规矩](../AGENTS.md#每次优化先做的)全量重新调研一次。
 - 旧一程的三份调研报告逐家写了条件、例外与适用假设，原件在本机归档，位置见[旧一程的记录](rounds/r00-legacy/README.md#归档)。
 
 ## 产品与开源实现
@@ -54,5 +54,36 @@
 | C44 | Anand：Ask Which, Not How Good；Messing：Hidden Measurement Error in LLM Pipelines | [arXiv 2609.27787v1](https://arxiv.org/abs/2609.27787v1)、[arXiv 2604.11581v8](https://arxiv.org/abs/2604.11581v8) | 2026-12-10，只读了摘要 | 模型裁判逐条打分有信度上限，加题越不过去；改成成对判哪个更好才行；分配样本前先做预试 | 第 4 条：细则评分改成成对判、两种先后顺序各一次 |
 | C45 | Yao 等：Evaluating Context Compaction on the Questions That Come Later | [arXiv 2610.27301v1](https://arxiv.org/abs/2610.27301v1) | 2026-12-10 | 按当前问题挑句子的压缩，在后来才问到的问题上没有一个可检出地好过随机删句；不看问题的逐词删除（LLMLingua-2）反而好过随机删句 | 第 10 条：必带随机删除的基线；已知问题与事后问题分开报 |
 | C46 | Heineman 等（AI2）：Signal and Noise；Hardy 等：Agent Evaluation Reliability: More Tasks Won't (Always) Fix An Agent Leaderboard | [arXiv 2508.13144v1](https://arxiv.org/abs/2508.13144v1)、[arXiv 2610.00651v1](https://arxiv.org/abs/2610.00651v1) | 2026-12-10 | 信噪比高的子集（不到一半的题）判得更准；只加同类任务，信度有上限，同样的预算铺到更多不同的任务上更可靠 | 第 2、5 条：题有没有用看信号与噪声；各场景都要有题，宁可每个场景少放 |
+
+## 第一轮开工前补的调研（2026-12-11）
+
+产品与方法放在一起。读法：除 C61、C63 外都开了一手页面（厂商文档或 arXiv 摘要页），**论文都只读了摘要**，数字是作者在摘要里报的、条件以摘要为准；C61、C63 只见到检索摘录，引用前要重开原页。标「跳出」的是不走「留尾段加模型摘要」这条路的做法，规矩要求候选里至少有一个这类做法。调研笔记的原件在本机主检出 `tmp/compaction-baseline/research.md`。
+
+| 编号 | 资料 | 版本与链接 | 读的日期 | 我们取了什么 | 用在哪 |
+| --- | --- | --- | --- | --- | --- |
+| C47 | Anthropic API：服务端压缩（按阈值、按需两种） | [文档](https://platform.claude.com/docs/en/build-with-claude/compaction)，网页 | 2026-12-11 | 阈值缺省 15 万、最低 5 万；摘要由同一模型写；留哪段尾巴不是参数，由应用定切点；摘要范围里的系统消息也被摘要掉，它的指令随之失效 | 锚点之外可比的一个外部做法；探针要有「约束」一类 |
+| C48 | Anthropic：上下文编辑（清理旧工具结果与思考块）与记忆工具 | [文档](https://platform.claude.com/docs/en/build-with-claude/context-editing)，网页 | 2026-12-11 | 按规则清掉旧工具结果、留最近 3 对，用占位符代替；`clear_at_least` 让缓存失效划得来；清掉的不能再读回 | 不写摘要的便宜做法 |
+| C49 | OpenAI Responses API 的压缩（`compact_threshold`、`/responses/compact`） | [文档](https://developers.openai.com/api/docs/guides/compaction)，网页 | 2026-12-11 | 压缩产物加密、不可读，只能按续作结果评；推理档位、输出格式、工具这类设置要在压缩之后重新带上 | 「设置要活过压缩」这一类缺口 |
+| C50 | Claude Code：压缩之后留下什么 | [文档](https://code.claude.com/docs/en/context-window)，网页（补 C02） | 2026-12-11 | 最近碰过的至多 5 个文件压后重新放回，超过 5,000 token 的只放路径、要时再读；技能说明压后重建 | 「放指针、要时再读」的产品形态 |
+| C51 | OpenHands SDK 的上下文凝缩器 | [文档](https://docs.openhands.dev/sdk/guides/context-condenser)，网页 | 2026-12-11 | 固定留开头几条（系统提示与第一条用户消息）、留最近的原文、中间换成摘要 | 「留头」这一条便宜的补充 |
+| C52 | Google ADK 的事件压缩 | [文档](https://adk.dev/context/compaction/)，网页 | 2026-12-11 | 按 token 阈值加保留条数；滑窗式摘要带重叠 | 触发时机的设计点 |
+| C53 | LangChain 的摘要与清理中间件 | [文档](https://docs.langchain.com/oss/python/langchain/middleware/built-in)，网页 | 2026-12-11 | 交给摘要模型的输入缺省只截最后 4,000 token，是一处无声的截断 | 核对锚点的摘要输入有没有同类上限（锚点没有，见 stage1） |
+| C54 | Microsoft Agent Framework 的压缩策略流水线 | [文档](https://learn.microsoft.com/agent-framework/agents/conversations/compaction)，网页（2026-11-01 更新） | 2026-12-11 | 由轻到重逐级压（折叠工具结果、丢工具调用、摘要、滑窗、截断），到目标就停；触发与目标分开；可由 agent 自己调压缩工具 | 对上 15% 这条线：压到目标就停，不往死里压 |
+| C55 | Cline Auto Compact；Amp 的交接与回到压缩 | [Cline 文档](https://docs.cline.bot/features/auto-compact)、[Amp 2026-05-06](https://ampcode.com/news/neo)，网页 | 2026-12-11 | Amp 试过「按下一个目标交接到新线程」，2026-05-06 改回 90% 时自动压缩，原因没写 | 交接机制的旁证，弱 |
+| C56 | CliffCompaction（跳出） | [arXiv 2609.26779](https://arxiv.org/abs/2609.26779) | 2026-12-11，只读了摘要 | 只截断或丢弃、从不改写；每次都从原始日志重建，不压缩上一次的压缩结果；报告成本降到一半而成绩不降 | 候选：不写摘要、从会话日志重建 |
+| C57 | Context Window Lifecycle（跳出） | [arXiv 2606.11213](https://arxiv.org/abs/2606.11213) | 2026-12-11，只读了摘要 | agent 把轨迹标成有依赖的片段，超预算时按规则先丢「效果已落进环境」的片段，不调模型 | 候选：丢已经持久化的，留指针 |
+| C58 | Knowledge Triage：压缩悬崖（跳出） | [arXiv 2608.22752](https://arxiv.org/abs/2608.22752)（CIKM 2026） | 2026-12-11，只读了摘要 | Claude Code `/compact` 一轮后留下 53% 的安全规则，五轮后 10%；按类型分道、规则原文另走一道，规则保住 2–4 倍 | 候选：约束原文单独一道；探针的「约束」类 |
+| C59 | Compaction silently drops constraints | [arXiv 2610.31778v2](https://arxiv.org/abs/2610.31778v2) | 2026-12-11，只读了摘要 | 第一次摘要就丢约三分之一的防作弊规则，越压越多；「怎么做、别做什么」比「做什么」丢得多约 6 倍；没有一种策略好过缺省的自我摘要 | 探针要覆盖约束；默认自我摘要是难打的基线 |
+| C60 | CarryOn：面向对象的上下文（跳出） | [arXiv 2610.18784](https://arxiv.org/abs/2610.18784) | 2026-12-11，只读了摘要 | 上下文分成可复用的任务对象、执行上下文与尾段，折叠时只修订受影响的对象 | 候选：带身份的状态，增量更新 |
+| C61 | The Complexity Trap：遮掉旧观察 vs 模型摘要（跳出） | [arXiv 2508.21433v3](https://arxiv.org/abs/2508.21433v3) | 2026-12-11，**只见到检索摘录** | SWE-bench Verified 上遮掉旧工具输出与模型摘要都省一半以上，遮掉的不差于摘要；窗口参数要按 agent 调 | 便宜基线：摘要候选至少要在同码率下胜过它；引用前重开 |
+| C62 | Agentic Context Management；Recursive Language Models（跳出） | [arXiv 2607.23809](https://arxiv.org/abs/2607.23809)、[arXiv 2512.24601v3](https://arxiv.org/abs/2512.24601v3) | 2026-12-11，只读了摘要 | agent 自己编辑上下文、丢掉的进可查的外部记忆；把长输入当变量切片递归地查，不摘要 | 候选：查回式压缩；能查回多少的上参照 |
+| C63 | ACE：增量编辑的上下文手册 | [arXiv 2510.04618](https://arxiv.org/abs/2510.04618) | 2026-12-11，**只见到检索摘录** | 整份重写会「上下文塌缩」，改成小步结构化编辑 | 反复压缩的漂移；引用前重开 |
+| C64 | CompactionRL；RECAP（训练出的压缩器） | [arXiv 2607.05378v2](https://arxiv.org/abs/2607.05378v2)、[arXiv 2611.31258](https://arxiv.org/abs/2611.31258) | 2026-12-11，只读了摘要 | 摘要应保住原历史诱发的后续行为；要改权重，本区不改权重，只借目标函数 | 「保住后续行为」作失真的定义 |
+| C65 | 压缩时机能不能预测 | [arXiv 2610.08722](https://arxiv.org/abs/2610.08722) | 2026-12-11，只读了摘要 | 590 个 AppWorld 压缩点上，按压缩前历史预测会不会受损，最好 AUROC 0.66，同一点重放的上限 0.72 | 不在一轮里调「聪明的触发」；重放上限作噪声尺 |
+| C66 | AMA-Bench | [arXiv 2602.22769v4](https://arxiv.org/abs/2602.22769v4) | 2026-12-11，只读了摘要 | 真实轨迹配专家问答，加可按长度伸缩、按规则判分的合成轨迹 | 以后自造长会话时的做法 |
+
+### 跳出现行做法的候选从哪来
+
+现行做法是「从近往远留原文，其余写一条摘要」。规矩要求候选里至少有一个跳出它的。到 2026-12-11 能用、又不改权重的有四类：不写摘要、只截断或丢弃并从原始日志重建（C56、C61）；丢掉已持久化的、留指针要时再读（C50、C57、C62）；约束原文单独一道（C58）；带身份的状态对象增量更新（C60、C63）。选哪个、怎样做，是爬山的事，不在这一轮补齐的范围里。
 
 返回 [课题入口](README.md)。
