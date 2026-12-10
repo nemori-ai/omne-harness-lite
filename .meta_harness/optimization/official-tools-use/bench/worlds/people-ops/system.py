@@ -8,6 +8,7 @@
 
 import json
 import re
+import unicodedata
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
@@ -51,16 +52,22 @@ RETURN_CODES = ("missing-punch", "overlap", "leave-mismatch", "other")
 
 
 # ----- 时间 -----
+def _plain(s):
+    """全角字符与任何文字的十进制数字先换成 ASCII，再解析日期、时刻与条款号。"""
+    return "".join(str(unicodedata.decimal(ch)) if ch.isdecimal() else ch
+                   for ch in unicodedata.normalize("NFKC", str(s))).strip()
+
+
 def d(s):
     try:
-        return date.fromisoformat(str(s).strip()[:10])
+        return date.fromisoformat(_plain(s)[:10])
     except ValueError:
         raise ValueError(f"{s!r} is not a date; write YYYY-MM-DD") from None
 
 
 def dt(s):
     """中部时间的时刻。不带时区的按中部时间；带偏移（或 Z）的换算成中部时间（冬令时 −06:00，夏令时 −05:00）。"""
-    text = str(s).strip().replace(" ", "T")
+    text = _plain(s).replace(" ", "T")
     try:
         value = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
@@ -103,30 +110,90 @@ def money(value):
     return str(Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
-_UNITS = {"day": "days", "days": "days", "week": "weeks", "weeks": "weeks", "hour": "hours", "hours": "hours",
-          "usd": "USD", "dollars": "USD", "dollar": "USD", "$": "USD"}
+def nfc(text):
+    """存与比的文字一律先做 NFC：同一个字有组合与分解两种写法（如法语的 é），不规范化就会对不上。"""
+    return unicodedata.normalize("NFC", str(text)).strip()
+
+
+_ARABIC_MARKS = re.compile("[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]")
+_ALEF = str.maketrans({"\u0623": "\u0627", "\u0625": "\u0627", "\u0622": "\u0627", "\u0671": "\u0627", "\u0649": "\u064a"})
+
+
+def fold(text):
+    """查找用的宽松形：NFKC（全角转半角）、casefold（对没有大小写的文字不起作用，不会坏）、去阿拉伯文的元音符号与
+    延长线、统一 alef 的几种写法、空白压成一个。只用来比，不用来存。"""
+    s = unicodedata.normalize("NFKC", str(text)).casefold()
+    s = _ARABIC_MARKS.sub("", s).translate(_ALEF)
+    return " ".join(s.split())
+
+
+def ascii_digits(text):
+    """把任何文字的十进制数字（阿拉伯-印度数字、全角数字……）换成 0–9。"""
+    return "".join(str(unicodedata.decimal(ch)) if ch.isdecimal() else ch for ch in str(text))
+
+
+# 答案的单位：每种语言常写的词，存的是 fold 之后去掉空白的形。
+_UNITS = {}
+for _unit, _words in {
+    "days": ["day", "days", "d", "workingday", "workingdays", "businessday", "businessdays",
+             "天", "日", "工作日", "个工作日", "日間", "営業日", "일", "영업일", "근무일", "jour", "jours", "j",
+             "joursouvrés", "joursouvrables", "jourouvré", "день", "дня", "дней", "дн", "рабочийдень",
+             "рабочихдня", "рабочихдней", "يوم", "ايام", "يوما", "يومعمل", "ايامعمل"],
+    "weeks": ["week", "weeks", "wk", "wks", "周", "个周", "星期", "个星期", "週", "週間", "주", "semaine",
+              "semaines", "sem", "неделя", "недели", "недель", "нед", "اسبوع", "اسابيع", "اسبوعا"],
+    "hours": ["hour", "hours", "h", "hr", "hrs", "小时", "个小时", "時間", "시간", "heure", "heures", "час",
+              "часа", "часов", "ч", "ساعة", "ساعات"],
+    "USD": ["usd", "$", "us$", "dollar", "dollars", "美元", "美金", "ドル", "米ドル", "달러", "미국달러", "dollarsus",
+            "dollarsaméricains", "dollaraméricain", "доллар", "доллара", "долларов", "долл", "долларовсша",
+            "دولار", "دولارا", "دولارات", "دولارامريكي"],
+}.items():
+    for _w in _words:
+        _UNITS[fold(_w).replace(" ", "")] = _unit
+_YES = {fold(w) for w in ("yes", "y", "是", "是的", "对", "oui", "да", "نعم", "はい", "예", "네")}
+_NO = {fold(w) for w in ("no", "n", "否", "不是", "不", "non", "нет", "لا", "いいえ", "아니요", "아니오")}
+
+
+def _number(text):
+    """数的写法：千位分隔可以是逗号、点、空格或窄空格；小数点可以是点或逗号（法语、俄语写 1 250,00）。"""
+    s = re.sub(r"(?<=\d)[\s\u00a0\u202f\u2009']+(?=\d)", "", text)
+    if "," in s and "." in s:
+        dec = "," if s.rfind(",") > s.rfind(".") else "."
+        s = s.replace("." if dec == "," else ",", "").replace(",", ".")
+    elif "," in s:
+        s = s.replace(",", ".") if re.fullmatch(r"\d+,\d{1,2}", s) else s.replace(",", "")
+    return Decimal(s)
 
 
 def canon_answer(text):
-    """答案的规范写法：数加单位（days、weeks、hours、USD）、日期（YYYY-MM-DD）或 yes/no。"""
-    s = str(text).strip()
-    low = s.lower().strip(".")
-    if low in ("yes", "no"):
-        return low
+    """答案的规范写法：数加单位（days、weeks、hours、USD）、日期（YYYY-MM-DD）或 yes/no。七种语言常见的单位词、
+    是否、数字写法与中日韩的年月日都认，存成同一个规范写法，所以判分比的是规范写法，不是原文。"""
+    s = ascii_digits(unicodedata.normalize("NFKC", str(text))).strip().strip(".。!！")
+    low = fold(s)
+    if low in _YES:
+        return "yes"
+    if low in _NO:
+        return "no"
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
         return d(s).isoformat()
+    m = re.fullmatch(r"(\d{4})\s*[年년/.]\s*(\d{1,2})\s*[月월/.]\s*(\d{1,2})\s*[日일]?", s)
+    if m:
+        return date(int(m.group(1)), int(m.group(2)), int(m.group(3))).isoformat()
     try:
         return _month_date(s)
     except ValueError:
         pass
-    m = re.fullmatch(r"(\$)?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*([a-zA-Z$]+)?", s)
-    if not m:
+    m = re.fullmatch(r"(us\$|\$|usd)?\s*(\d[\d,.\s\u00a0\u202f\u2009']*)\s*(.*)", low)
+    unit = None
+    if m:
+        tail = m.group(3).replace(" ", "").lstrip("个個")
+        unit = "USD" if m.group(1) and not tail else _UNITS.get(tail)
+    if not m or unit is None:
         raise ValueError(f"answer {text!r} is not a number with a unit (days, weeks, hours or USD), a date "
                          f"(YYYY-MM-DD) or yes/no")
-    unit = "USD" if m.group(1) else _UNITS.get((m.group(3) or "").lower())
-    if unit is None:
-        raise ValueError(f"answer {text!r} needs a unit: days, weeks, hours or USD")
-    number = Decimal(m.group(2).replace(",", ""))
+    try:
+        number = _number(m.group(2).strip().rstrip(".,"))
+    except InvalidOperation:
+        raise ValueError(f"answer {text!r}: {m.group(2)!r} is not a number") from None
     if unit == "USD":
         return f"{number.quantize(Decimal('0.01'))} USD"
     return f"{number.normalize():f} {unit}"
@@ -182,6 +249,14 @@ class _Base:
             raise ValueError(f"{who} is {label} {e['start'][11:]}–{e['end'][11:]} on {e['start'][:10]} "
                              f"({e['kind']}); pick another time")
 
+    def _label(self, key, **parts):
+        """系统自己起的日程标题用这家公司的语言（造题时写进 db["labels"]）；没有就用英文。"""
+        labels = self.db.get("labels") or {}
+        default = {"out_of_office": "Out of office ({type})", "interview": "Interview ({kind}): {name}"}[key]
+        words = labels.get({"out_of_office": "leave_types", "interview": "interview_kinds"}[key], {})
+        parts = {k: words.get(v, v) if k in ("type", "kind") else v for k, v in parts.items()}
+        return labels.get(key, default).format(**parts)
+
     def _add_event(self, title, kind, start, end, attendees, **extra):
         e = {"id": self._next("EV", 5), "title": title, "kind": kind, "start": fmt(start), "end": fmt(end),
              "attendee_ids": list(attendees), "status": "active", **extra}
@@ -197,12 +272,13 @@ class Hris(_Base):
                 "hire_date": e["hire_date"]}
 
     def find_employees(self, name: str = "", department: str = "", manager_id: str = "", status: str = "") -> list:
-        words = name.lower().split()
+        words = fold(name).split()
         out = []
         for e in self.db["employees"]:
-            if words and not all(w in e["name"].lower() for w in words):
+            have = fold(e["name"])
+            if words and not all(w in have for w in words) and "".join(words) not in have.replace(" ", ""):
                 continue
-            if department and e["department"].lower() != department.strip().lower():
+            if department and fold(e["department"]) != fold(department):
                 continue
             if manager_id and e["manager_id"] != manager_id.strip():
                 continue
@@ -250,8 +326,8 @@ class Hris(_Base):
         e = self._emp(r["employee_id"])
         return {"request_id": r["id"], "employee_id": r["employee_id"], "name": e["name"], "department": e["department"],
                 "leave_type": r["leave_type"], "start_date": r["start_date"], "end_date": r["end_date"],
-                "working_days": r["days"], "submitted_on": r["submitted_on"], "status": r["status"],
-                "denial_code": r["denial_code"], "note": r["note"]}
+                "working_days": r["days"], "submitted_on": r["submitted_on"], "reason": r.get("reason", ""),
+                "status": r["status"], "denial_code": r["denial_code"], "note": r["note"]}
 
     def list_leave_requests(self, status: str = "", department: str = "", employee_id: str = "", leave_type: str = "",
                             date_from: str = "", date_to: str = "") -> list:
@@ -263,7 +339,7 @@ class Hris(_Base):
                 continue
             if leave_type and r["leave_type"] != leave_type.strip():
                 continue
-            if department and self._emp(r["employee_id"])["department"].lower() != department.strip().lower():
+            if department and fold(self._emp(r["employee_id"])["department"]) != fold(department):
                 continue
             if date_from and d(r["end_date"]) < d(date_from):
                 continue
@@ -287,7 +363,7 @@ class Hris(_Base):
             e["balances"][r["leave_type"]] = float(have - Decimal(r["days"]))
         r["status"], r["decided_on"] = "approved", self.db["today"]
         start = datetime.combine(d(r["start_date"]), datetime.min.time())
-        self._add_event(f"Out of office ({r['leave_type']})", "out-of-office", start,
+        self._add_event(self._label("out_of_office", type=r["leave_type"]), "out-of-office", start,
                         datetime.combine(d(r["end_date"]) + timedelta(days=1), datetime.min.time()), [e["id"]],
                         leave_request_id=r["id"])
         return self._leave_view(r)
@@ -298,7 +374,7 @@ class Hris(_Base):
             raise ValueError(f"{r['id']} is already {r['status']}")
         if reason_code not in DENY_CODES:
             raise ValueError(f"unknown denial code {reason_code!r}; codes are {', '.join(DENY_CODES)}")
-        r["status"], r["denial_code"], r["note"], r["decided_on"] = "denied", reason_code, note, self.db["today"]
+        r["status"], r["denial_code"], r["note"], r["decided_on"] = "denied", reason_code, nfc(note), self.db["today"]
         return self._leave_view(r)
 
     # ----- cases -----
@@ -319,7 +395,7 @@ class Hris(_Base):
         c = self._find("cases", "id", case_id, "case")
         if c["status"] != "open":
             raise ValueError(f"{c['id']} is {c['status']}")
-        ref = str(clause).strip().upper()
+        ref = _plain(clause).upper()
         if not re.fullmatch(r"[A-Z]+-\d+(\.\d+)?", ref):
             raise ValueError(f"clause {clause!r} is not a handbook clause number such as LEAVE-2.1")
         c["status"], c["clause"], c["answer"] = "resolved", ref, canon_answer(answer)
@@ -331,7 +407,7 @@ class Hris(_Base):
             raise ValueError(f"{c['id']} is {c['status']}")
         if team not in ESCALATION_TEAMS:
             raise ValueError(f"unknown team {team!r}; teams are {', '.join(ESCALATION_TEAMS)}")
-        c["status"], c["team"], c["note"] = "escalated", team, note
+        c["status"], c["team"], c["note"] = "escalated", team, nfc(note)
         return self._case_view(c)
 
     # ----- onboarding -----
@@ -489,21 +565,21 @@ class Recruiting(_Base):
 
     def search_talent_pool(self, job_family: str = "", keyword: str = "", state: str = "", min_years: float = 0,
                            certification: str = "") -> list:
-        words = keyword.lower().split()
+        words = fold(keyword).split()
         out = []
         for c in self.db["candidates"]:
             if not c["in_talent_pool"]:
                 continue
             if job_family and c["job_family"] != job_family.strip().lower():
                 continue
-            text = (c["headline"] + " " + " ".join(c["skills"])).lower()
+            text = fold(c["headline"] + " " + " ".join(c["skills"]))
             if words and not all(w in text for w in words):
                 continue
             if state and c["state"] != state.strip().upper():
                 continue
             if c["years_experience"] < float(min_years):
                 continue
-            if certification and certification.strip().lower() not in [x.lower() for x in c["certifications"]]:
+            if certification and fold(certification) not in [fold(x) for x in c["certifications"]]:
                 continue
             out.append({"candidate_id": c["id"], "name": c["name"], "job_family": c["job_family"],
                         "headline": c["headline"], "state": c["state"],
@@ -573,7 +649,7 @@ class Recruiting(_Base):
         bad = [x for x in codes if x not in REJECT_REASONS]
         if not codes or bad:
             raise ValueError(f"give one or more reason codes from: {', '.join(REJECT_REASONS)}")
-        a["stage"], a["entered_stage_on"], a["reasons"], a["note"] = "rejected", self.db["today"], codes, note
+        a["stage"], a["entered_stage_on"], a["reasons"], a["note"] = "rejected", self.db["today"], codes, nfc(note)
         for i in self.db["interviews"]:
             if i["application_id"] == a["id"] and i["status"] == "scheduled" and d(i["start"]) >= self.today:
                 self._cancel(i)
@@ -626,7 +702,7 @@ class Recruiting(_Base):
         i = {"id": self._next("IV"), "application_id": a["id"], "kind": kind, "start": fmt(begin), "end": fmt(end),
              "interviewer_ids": ids, "status": "scheduled"}
         c = self._cand(a["candidate_id"])
-        i["event_id"] = self._add_event(f"Interview ({kind}): {c['name']}", "interview", begin, end, ids,
+        i["event_id"] = self._add_event(self._label("interview", kind=kind, name=c["name"]), "interview", begin, end, ids,
                                         interview_id=i["id"])["id"]
         self.db["interviews"].append(i)
         return {**self._iv_view(i), "invitation": "sent to the candidate and the interviewers"}
@@ -687,13 +763,17 @@ class Recruiting(_Base):
         if interviewer_id not in i["interviewer_ids"]:
             raise ValueError(f"{interviewer_id} was not an interviewer on {i['id']}")
         comps = self._req(self._app(i["application_id"])["requisition_id"])["competencies"]
-        if sorted(ratings) != sorted(comps):
-            raise ValueError(f"rate exactly these competencies: {', '.join(comps)}")
+        spelled = {fold(c): c for c in comps}
         clean = {}
         for k, v in ratings.items():
-            if isinstance(v, bool) or not isinstance(v, (int, float, str)) or str(v).strip() not in ("1", "2", "3", "4"):
+            comp = spelled.get(fold(k))
+            if comp is None or comp in clean:
+                raise ValueError(f"rate exactly these competencies: {', '.join(comps)}")
+            if isinstance(v, bool) or not isinstance(v, (int, float, str)) or ascii_digits(str(v)).strip() not in ("1", "2", "3", "4"):
                 raise ValueError(f"rating for {k!r} must be 1, 2, 3 or 4")
-            clean[k] = int(str(v).strip())
+            clean[comp] = int(ascii_digits(str(v)).strip())
+        if len(clean) != len(comps):
+            raise ValueError(f"rate exactly these competencies: {', '.join(comps)}")
         if recommendation not in RECOMMENDATIONS:
             raise ValueError(f"recommendation is one of {', '.join(RECOMMENDATIONS)}")
         self.db["scorecards"] = [s for s in self.db["scorecards"]
@@ -748,7 +828,7 @@ class Calendar(_Base):
             if self._emp(x)["status"] not in ("active", "pre-hire", "separating"):
                 raise ValueError(f"{x} can't be invited")
         self._check_free(ids, begin, finish)
-        e = self._add_event(title, kind, begin, finish, ids)
+        e = self._add_event(nfc(title), kind, begin, finish, ids)
         return {"event_id": e["id"], "title": e["title"], "kind": kind, "start": e["start"], "end": e["end"],
                 "attendee_ids": ids}
 
@@ -809,7 +889,7 @@ class Payroll(_Base):
         if value <= 0:
             raise ValueError("the amount must be more than zero")
         line = {"id": self._next("PL", 5), "employee_id": e["id"], "code": code, "workweek_start": week.isoformat(),
-                "amount": str(value), "note": note, "manual": True}
+                "amount": str(value), "note": nfc(note), "manual": True}
         r["lines"].append(line)
         return {"pay_run_id": r["id"], "line_id": line["id"], "employee_id": e["id"], "code": code,
                 "workweek_start": line["workweek_start"], "amount": line["amount"]}
@@ -841,7 +921,7 @@ class Payroll(_Base):
         return [self._ts_view(t, False) for t in self.db["timesheets"] if t["period_id"] == p["id"]
                 and (not status or t["status"] == status.strip())
                 and (not employee_id or t["employee_id"] == employee_id.strip())
-                and (not department or self._emp(t["employee_id"])["department"].lower() == department.strip().lower())]
+                and (not department or fold(self._emp(t["employee_id"])["department"]) == fold(department))]
 
     def get_timesheet(self, timesheet_id: str) -> dict:
         return self._ts_view(self._find("timesheets", "id", timesheet_id, "timesheet"))
@@ -864,7 +944,7 @@ class Payroll(_Base):
             raise ValueError(f"{t['id']} is {t['status']}")
         if reason_code not in RETURN_CODES:
             raise ValueError(f"unknown code {reason_code!r}; codes are {', '.join(RETURN_CODES)}")
-        t["status"], t["return_code"], t["note"] = "returned", reason_code, note
+        t["status"], t["return_code"], t["note"] = "returned", reason_code, nfc(note)
         return self._ts_view(t, False)
 
     def _final(self, employee_id):
@@ -1055,4 +1135,4 @@ def load(state: Path):
 
 
 def save(state: Path, db):
-    (Path(state) / "hr.json").write_text(json.dumps(db, indent=1), encoding="utf-8")
+    (Path(state) / "hr.json").write_text(json.dumps(db, indent=1, ensure_ascii=False), encoding="utf-8")

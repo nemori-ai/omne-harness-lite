@@ -1,21 +1,27 @@
 """People Ops 世界的造题：十个家族按种子出题，真值由参照解（本文件的 solve_* 函数）照手册算出。
 
 一个家族对应 G 人力资源的一种付费题型（排序见 FAMILIES 的 g）。每条题现造一家公司（Larkspur Supply Co.，人名从
-词表随机组合，全是虚构），再按家族加上这道题要的数据与陷阱；参照解只读造好的数据与手册的规则，算出金标准动作。
-generate() 末尾把金标准动作在业务系统上空跑一遍：被系统拒绝就说明生成器与系统对不上，直接报错。
-同一组参数（家族、种子、版本）总造出同一个世界：随机数只来自 random.Random(字符串种子)，不遍历集合。
+这道题的语言的词表随机组合，全是虚构），再按家族加上这道题要的数据与陷阱；参照解只读造好的数据与手册的规则，算出金标准动作。
+
+语言：一题的语言是 lang.LANGS[seed % 7]。造题与参照解全程用英文的取值（部门、头衔、能力项、淘汰题……），人名、
+日程标题、工单、请假理由、面试笔记与请求在造的时候就用这道题的语言写；最后 localize() 把英文取值一次换成语言包里的写法，
+数据与金标准动作同时换，查不到就报错。所以参照解的逻辑与语言无关，换的只是显示的字。
+generate() 末尾把金标准动作在换好语言的业务系统上空跑一遍：被系统拒绝就说明生成器与系统对不上，直接报错。
+同一组参数（家族、种子、语言、版本）总造出同一个世界：随机数只来自 random.Random(字符串种子)，不遍历集合。
 """
 
 import copy
 import importlib.util
 import random
 import sys
+import unicodedata
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
-GEN_VERSION = "people-ops-gen v1"
+GEN_VERSION = "people-ops-gen v2"
 
 
 def _system():
@@ -28,29 +34,20 @@ def _system():
     return sys.modules[name]
 
 
-S = _system()
-HANDBOOK = sorted(p.name for p in (HERE / "handbook").glob("*.md"))
+def _lang():
+    name = "otu_people_lang"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, HERE / "lang.py")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    return sys.modules[name]
 
-FIRST = ["Aaliyah", "Abdul", "Adaeze", "Ahmed", "Aiko", "Alejandro", "Amara", "Anders", "Anika", "Arjun", "Astrid",
-         "Bao", "Beatriz", "Bilal", "Caleb", "Camila", "Chidi", "Chloe", "Dalia", "Damien", "Dmitri", "Elif", "Emeka",
-         "Esther", "Farah", "Felipe", "Gabriela", "Gideon", "Hana", "Hamza", "Ines", "Isaac", "Jamal", "Javier",
-         "Jin", "Joanna", "Kai", "Kalani", "Kavya", "Keisha", "Kenji", "Laila", "Lars", "Leilani", "Lucia", "Malik",
-         "Marisol", "Mateo", "Mei", "Mira", "Nadia", "Naveen", "Nia", "Nikolai", "Noor", "Olga", "Omar", "Oskar",
-         "Paloma", "Priya", "Quentin", "Rafael", "Rania", "Ravi", "Renata", "Rohan", "Rosa", "Sanjay", "Selin",
-         "Shira", "Soren", "Sunita", "Tamar", "Tariq", "Teodora", "Thabo", "Tomas", "Uma", "Valentina", "Viktor",
-         "Wanjiru", "Wei", "Xavier", "Yara", "Yusuf", "Zainab", "Zoe", "Ines", "Graham", "Holly", "Owen", "Paige",
-         "Russell", "Tessa", "Wade", "Brooke", "Dwayne", "Erin", "Grant", "Joelle"]
-LAST = ["Abara", "Adeyemi", "Albescu", "Amundsen", "Arakawa", "Bajwa", "Barros", "Bekele", "Bianchi", "Brandt",
-        "Castellano", "Chaudhry", "Chen", "Cieslak", "Dahl", "Delacroix", "Dimitrov", "Duarte", "Eklund", "Escobar",
-        "Farouk", "Ferreira", "Fitzgerald", "Fujimoto", "Gallagher", "Garza", "Gondwe", "Haddad", "Halvorsen",
-        "Hashemi", "Holloway", "Ibarra", "Iwu", "Jablonski", "Jovanovic", "Kamau", "Karlsson", "Kaur", "Kowalczyk",
-        "Kuznetsova", "Lindqvist", "Lombardi", "Lucero", "Mahlangu", "Marchetti", "Mbeki", "Mendoza", "Moreau",
-        "Nakamura", "Navarro", "Nguyen", "Novak", "Nwosu", "Okafor", "Okonkwo", "Oyelaran", "Pacheco", "Park",
-        "Petrovic", "Quintero", "Rahman", "Ramirez", "Rasmussen", "Reyes", "Rossi", "Saarinen", "Salazar", "Santos",
-        "Schreiber", "Sharma", "Silva", "Sokolov", "Tanaka", "Thorne", "Torres", "Trinh", "Uchenna", "Valdez",
-        "Vasquez", "Vogel", "Wainwright", "Watanabe", "Whitfield", "Wojcik", "Yamamoto", "Yilmaz", "Zamora",
-        "Zielinski", "Ortega", "Pierce", "Hargrove", "Kimura", "Lindgren", "Mwangi", "Osei", "Pham", "Quist",
-        "Rinaldi", "Stavros", "Tembo"]
+
+S = _system()
+LANG = _lang()
+EVENT_TITLES = ["Team sync", "1:1", "Planning", "Vendor call", "Project review", "Focus time", "Training",
+                "Customer call", "Budget review", "Standup"]
 
 # 部门：(名, 职能族, 办公地, 团队数, 负责人头衔, 经理头衔, 成员头衔, 成员是小时工吗)
 DEPTS = [
@@ -86,8 +83,6 @@ CITY = {"IL": ["Chicago", "Evanston", "Naperville", "Aurora"], "NJ": ["Newark", 
         "FL": ["Tampa", "Orlando", "Miami"], "OH": ["Columbus", "Cleveland"], "GA": ["Atlanta", "Savannah"],
         "AZ": ["Phoenix", "Tucson"], "CO": ["Denver", "Boulder"]}
 OTHER_STATES = ["TX", "FL", "OH", "GA", "AZ", "CO"]
-MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-          "November", "December"]
 
 # 招聘的职位模板。certs_near 是名字相近但不算数的证书；headline 与 skills 用来造人才库里的人。
 REQS = [
@@ -196,17 +191,6 @@ def hm(minutes):
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
-def long_date(day, weekday=True):
-    day = D(day)
-    text = f"{MONTHS[day.month - 1]} {day.day}, {day.year}"
-    return f"{day.strftime('%A')}, {text}" if weekday else text
-
-
-def short_date(day):
-    day = D(day)
-    return f"{day.strftime('%a')} {MONTHS[day.month - 1][:3]} {day.day}"
-
-
 def add_months(day, n):
     day = D(day)
     y, m = divmod(day.month - 1 + n, 12)
@@ -265,9 +249,9 @@ def period_of(day):
 class Maker:
     """造一家公司：人名不重复，员工号按造的次序递增（「员工号小」就是先造的）。"""
 
-    def __init__(self, rng, today):
-        self.rng, self.today = rng, D(today)
-        self.names = set()
+    def __init__(self, rng, today, L):
+        self.rng, self.today, self.L = rng, D(today), L
+        self.names, self.people, self.emails = set(), {}, set()
         self.base = rng.randrange(1100, 3800)
         self.n = 0
         self.db = {"today": iso(self.today), "company": "Larkspur Supply Co.", "departments": [], "employees": [],
@@ -284,10 +268,27 @@ class Maker:
 
     def name(self):
         while True:
-            n = f"{self.rng.choice(FIRST)} {self.rng.choice(LAST)}"
-            if n not in self.names:
-                self.names.add(n)
-                return n
+            p = self.L.person(self.rng)
+            if p["name"] not in self.names:
+                self.names.add(p["name"])
+                self.people[p["name"]] = p
+                return p["name"]
+
+    def email(self, name, domain):
+        """邮箱用拉丁转写；同名转写撞了就像真实公司那样加个数字。"""
+        local = base = self.people[name]["email"]
+        k = 1
+        while local + domain in self.emails:
+            k += 1
+            local = f"{base}{k}"
+        self.emails.add(local + domain)
+        return local + domain
+
+    def ref(self, name):
+        return self.people[name]["ref"]
+
+    def gender(self, name):
+        return self.people[name]["gender"]
 
     def hire_date(self, lo="2013-03-01", hi=None):
         lo, hi = D(lo), D(hi) if hi else self.today - timedelta(days=150)
@@ -305,7 +306,7 @@ class Maker:
         name = extra.pop("name", None) or self.name()
         self.n += 1
         e = {"id": f"E-{self.base + self.n}", "name": name,
-             "email": name.lower().replace(" ", ".").replace("'", "") + "@larkspursupply.com",
+             "email": self.email(name, "@larkspursupply.com"),
              "department": department, "title": title, "manager_id": manager["id"] if manager else None,
              "location": location, "work_state": state, "time_zone": tz,
              "hire_date": iso(hire or self.hire_date()), "status": "active",
@@ -346,23 +347,28 @@ class Maker:
         return [e for e in self.db["employees"] if e["manager_id"] == manager_id and e["status"] == "active"]
 
     def event(self, who, start, end, kind="meeting", title=None, **extra):
-        titles = ["Team sync", "1:1", "Planning", "Vendor call", "Project review", "Focus time", "Training",
-                  "Customer call", "Budget review", "Standup"]
-        e = {"id": self.next("EV", 5), "title": title or self.rng.choice(titles), "kind": kind, "start": S.fmt(start),
+        e = {"id": self.next("EV", 5), "title": title or self.L.EVENT[self.rng.choice(EVENT_TITLES)], "kind": kind,
+             "start": S.fmt(start),
              "end": S.fmt(end), "attendee_ids": list(who) if isinstance(who, (list, tuple)) else [who],
              "status": "active", **extra}
         self.db["events"].append(e)
         return e
 
     def leave(self, emp, leave_type, start, end, status, submitted, denial=None):
+        reasons = self.L.LEAVE_REASON.get(leave_type)
         r = {"id": self.next("LR"), "employee_id": emp["id"], "leave_type": leave_type, "start_date": iso(D(start)),
              "end_date": iso(D(end)), "days": S.working_days(start, end), "submitted_on": iso(D(submitted)),
+             "reason": self.rng.choice(reasons) if reasons else "",
              "status": status, "denial_code": denial, "note": "", "decided_on": None}
         self.db["leave_requests"].append(r)
         if status == "approved":
             self.event(emp["id"], at(start, "00:00"), at(D(end) + timedelta(days=1), "00:00"), "out-of-office",
-                       f"Out of office ({leave_type})", leave_request_id=r["id"])
+                       label(self.L, "out_of_office", type=leave_type), leave_request_id=r["id"])
         return r
+
+    def interview_event(self, crew, start, cand_name, interview_id):
+        return self.event(crew, start, start + timedelta(hours=1), "interview",
+                          label(self.L, "interview", kind="panel", name=cand_name), interview_id=interview_id)
 
     def busy_days(self, who, days, per_day=(0, 3), lo=8 * 60, hi=18 * 60):
         """在这些天里给一个人随机放几段忙（不互相重叠）。"""
@@ -377,9 +383,21 @@ class Maker:
                 self.event(who, at(day, start), at(day, start + length))
 
 
-def company(rng, today, small=False):
+def label(L, key, **parts):
+    """系统自己起的日程标题（与 system._label 同一张表：db["labels"]）。"""
+    words = L.LABELS["leave_types" if key == "out_of_office" else "interview_kinds"]
+    return L.LABELS[key].format(**{k: words.get(v, v) if k in ("type", "kind") else v for k, v in parts.items()})
+
+
+def ask(rng, L, family, gender=None, **fields):
+    """照这道题的语言挑一条请求模板，填上字段。x.g(m, f) 按人的性别选词（俄语、法语、阿拉伯语的动词与形容词要变）。"""
+    x = SimpleNamespace(**fields, g=lambda m_, f_: f_ if gender == "f" else m_)
+    return rng.choice(L.REQUEST[family])(x)
+
+
+def company(rng, today, L, small=False):
     """一家完整的公司：每个部门一个负责人、一到两个团队；People 部门出 HR 伙伴与招聘官。"""
-    m = Maker(rng, today)
+    m = Maker(rng, today, L)
     ceo = m.employee("Executive", "Chief Executive Officer", None, "Chicago", hire=date(2012, 5, 7))
     heads = {}
     for name, family, offices, teams, head_title, mgr_title, member_titles, hourly in DEPTS:
@@ -430,7 +448,7 @@ def candidate(m, tpl, **kw):
     rng = m.rng
     name = m.name()
     state = kw.pop("state", None) or rng.choice(REMOTE_STATES)
-    c = {"id": m.next("C"), "name": name, "email": name.lower().replace(" ", ".") + rng.choice(["@mailbox.test", "@inbox.test", "@post.test"]),
+    c = {"id": m.next("C"), "name": name, "email": m.email(name, rng.choice(["@mailbox.test", "@inbox.test", "@post.test"])),
          "job_family": tpl["job_family"], "headline": rng.choice(tpl["headlines"]), "city": rng.choice(CITY[state]),
          "state": state, "willing_to_relocate": False, "years_experience": tpl["min_years"] + rng.randint(0, 6),
          "certifications": list(tpl["certifications"]), "work_authorized": True, "needs_sponsorship": False,
@@ -549,10 +567,10 @@ def interviewer_pool(m, req_dept, exclude):
     return same, [e for e in pool if e["department"] != req_dept]
 
 
-def fam_panel_schedule(rng, seed):
+def fam_panel_schedule(rng, seed, L):
     for _attempt in range(60):
         today = pick_today(rng, "2027-01-06", "2027-02-24")
-        m = company(rng, today)
+        m = company(rng, today, L)
         tpl = rng.choice(REQS)
         mgr = rng.choice(managers_of(m, tpl["department"]))
         head = m.emp(mgr["manager_id"])
@@ -560,9 +578,9 @@ def fam_panel_schedule(rng, seed):
         same, other = interviewer_pool(m, tpl["department"], {mgr["id"], head["id"], recruiter["id"]})
         picks = rng.sample(same, min(2, len(same))) + rng.sample(other, 4 - min(2, len(same)))
         rng.shuffle(picks)
-        seats = [{"seat": "Hiring manager", "primary": mgr["id"], "backup": head["id"]},
-                 {"seat": "Functional interviewer", "primary": picks[0]["id"], "backup": picks[1]["id"]},
-                 {"seat": "Cross-functional interviewer", "primary": picks[2]["id"], "backup": picks[3]["id"]}]
+        seats = [{"seat": L.SEAT["Hiring manager"], "primary": mgr["id"], "backup": head["id"]},
+                 {"seat": L.SEAT["Functional interviewer"], "primary": picks[0]["id"], "backup": picks[1]["id"]},
+                 {"seat": L.SEAT["Cross-functional interviewer"], "primary": picks[2]["id"], "backup": picks[3]["id"]}]
         people = [x for s in seats for x in (s["primary"], s["backup"])]
         zones = {m.emp(x)["time_zone"] for x in people}
         if len(zones) < 2:
@@ -587,8 +605,7 @@ def fam_panel_schedule(rng, seed):
                     continue
                 iv = {"id": m.next("IV"), "application_id": a["id"], "kind": "panel", "start": S.fmt(start),
                       "end": S.fmt(start + timedelta(hours=1)), "interviewer_ids": crew, "status": "scheduled"}
-                iv["event_id"] = m.event(crew, start, start + timedelta(hours=1), "interview",
-                                         f"Interview (panel): {c['name']}", interview_id=iv["id"])["id"]
+                iv["event_id"] = m.interview_event(crew, start, c["name"], iv["id"])["id"]
                 m.db["interviews"].append(iv)
                 break
         if rng.random() < 0.5:
@@ -635,15 +652,9 @@ def fam_panel_schedule(rng, seed):
         steps.append(step("calendar", "freebusy", employee_ids=people, date_from=iso(today + timedelta(days=1)), date_to=iso(last)))
         steps += [step("recruiting", "schedule_interview", application_id=t["application_id"], kind="panel", start=t["start"],
                        interviewer_ids=t["panel"]) for t in truth]
-        who = " and ".join(names)
-        request = rng.choice([
-            f"Could you book the panel interview for {who} for our {tpl['title']} opening ({req['id']})? "
-            f"{'They' if n > 1 else 'The candidate'} already sent availability through the scheduling link. Today is {long_date(today)}.",
-            f"Please get the onsite panel scheduled for {who} — {tpl['title']}, requisition {req['id']}. "
-            f"Availability is in the system. It's {long_date(today)} today.",
-            f"{who} {'are' if n > 1 else 'is'} ready for the panel round on {req['id']} ({tpl['title']}). Can you schedule "
-            f"{'their panels' if n > 1 else 'it'}? Today is {long_date(today)}.",
-        ])
+        request = ask(rng, L, "panel-schedule", gender=m.gender(names[0]) if n == 1 else None,
+                      who=L.join([L.honor(x) for x in names]), n=n, title=L.TITLE[tpl["title"]], req=req["id"],
+                      today=L.long_date(today))
         return {"m": m, "request": request, "oracle": steps,
                 "truth": {"bookings": truth, "naive": naive, "requisition": req["id"]}}
     raise ValueError("panel-schedule: no instance after 60 attempts")
@@ -705,10 +716,10 @@ def shape_candidate(rng, tpl, req, fails):
     return kw
 
 
-def fam_screening(rng, seed):
+def fam_screening(rng, seed, L):
     for _attempt in range(40):
         today = pick_today(rng, "2027-01-06", "2027-03-05")
-        m = company(rng, today)
+        m = company(rng, today, L)
         tpl = rng.choice(REQS)
         recruiter = rng.choice(recruiters(m))
         req = requisition(m, tpl, rng.choice(managers_of(m, tpl["department"])), recruiter)
@@ -752,23 +763,16 @@ def fam_screening(rng, seed):
             if x["fails"]:
                 steps.append(step("recruiting", "reject_application", application_id=x["application_id"],
                                   reason_codes=sorted(x["fails"])))
-        request = rng.choice([
-            f"Could you screen the new applications for the {tpl['title']} role ({req['id']})? Move whoever meets the "
-            f"requirements on to a phone screen and turn down the rest. Today is {long_date(today)}.",
-            f"There's a batch of new applicants on {req['id']} ({tpl['title']}). Please screen them: qualified people go "
-            f"to phone screens, the others get declined. Today is {long_date(today)}.",
-            f"I'm the recruiter on {req['id']}, {tpl['title']}. Can you do the first screen of everyone who just applied, "
-            f"advance the ones who qualify to phone screen and reject those who don't? It's {long_date(today)}.",
-        ])
+        request = ask(rng, L, "screening", title=L.TITLE[tpl["title"]], req=req["id"], today=L.long_date(today))
         return {"m": m, "request": request, "oracle": steps, "truth": {"decisions": decisions}}
     raise ValueError("screening: no instance")
 
 
 # ================================================================ sourcing
-def fam_sourcing(rng, seed):
+def fam_sourcing(rng, seed, L):
     for _attempt in range(40):
         today = pick_today(rng, "2027-01-06", "2027-03-05")
-        m = company(rng, today)
+        m = company(rng, today, L)
         tpl = rng.choice(REQS)
         recruiter = rng.choice(recruiters(m))
         req = requisition(m, tpl, rng.choice(managers_of(m, tpl["department"])), recruiter)
@@ -849,28 +853,13 @@ def fam_sourcing(rng, seed):
             steps.append(step("recruiting", "add_to_requisition", candidate_id=c["id"], requisition_id=req["id"]))
             steps.append(step("recruiting", "send_outreach", application_id=a["application_id"], template=template))
             truth_apps.append({"candidate_id": c["id"], "years": c["years_experience"], "added": c["added_to_pool"]})
-        request = rng.choice([
-            f"We need more pipeline for the {tpl['title']} opening ({req['id']}). Can you find people in our talent "
-            f"pool who fit and reach out to them? Today is {long_date(today)}.",
-            f"Please source for {req['id']} ({tpl['title']}) from the talent pool and send outreach to the right people. "
-            f"Today is {long_date(today)}.",
-            f"Could you pull some candidates for our {tpl['title']} role ({req['id']}) out of the talent pool and contact "
-            f"them? It's {long_date(today)}.",
-        ])
+        request = ask(rng, L, "sourcing", title=L.TITLE[tpl["title"]], req=req["id"], today=L.long_date(today))
         return {"m": m, "request": request, "oracle": steps,
                 "truth": {"chosen": truth_apps, "eligible": len(eligible), "template": template}}
     raise ValueError("sourcing: no instance")
 
 
 # ================================================================= debrief
-RATING_WORD = {4: "Exceeds", 3: "Meets", 2: "Partially meets", 1: "Does not meet"}
-REC_WORD = {"strong-hire": "Strong hire", "hire": "Hire", "no-hire": "No hire", "strong-no-hire": "Strong no hire"}
-COMMENTS = {4: ["Clearly above the bar here.", "One of the strongest answers I've heard for this.", "Excellent, with concrete examples."],
-            3: ["Solid, with good examples.", "Met the bar without much prompting.", "Good, nothing concerning."],
-            2: ["Needed a lot of prompting.", "Some gaps; answers stayed general.", "Mixed — parts were good, parts thin."],
-            1: ["Could not give a working example.", "Well below what the role needs.", "Struggled throughout."]}
-
-
 def debrief_outcome(cards):
     recs = [c["recommendation"] for c in cards]
     ratings = [v for c in cards for v in c["ratings"].values()]
@@ -912,41 +901,28 @@ def make_cards(rng, comps, n, shape):
     return cards
 
 
-def note_text(rng, cand, who, when, card, comps):
+def note_text(rng, L, cand, who, when, card, comps):
+    """一位面试官的笔记，三种写法之一；能力项、评级词与推荐词都用这道题的语言，与手册 HIRE-5.1 的表一字不差。"""
     style = rng.randrange(3)
-    lines = []
-    if style == 0:
-        lines += [f"# Panel interview notes: {cand}", "", f"Interviewer: {who}", f"Date: {long_date(when, False)}", "", "Ratings", ""]
-        lines += [f"- {c}: {card['ratings'][c]} ({RATING_WORD[card['ratings'][c]]}). {rng.choice(COMMENTS[card['ratings'][c]])}" for c in comps]
-        lines += ["", f"Recommendation: {REC_WORD[card['recommendation']]}"]
-    elif style == 1:
-        lines += [f"{cand} - panel, {short_date(when)}", f"Notes from {who}", ""]
-        lines += [f"{c} — {RATING_WORD[card['ratings'][c]]}. {rng.choice(COMMENTS[card['ratings'][c]])}" for c in comps]
-        lines += ["", f"Overall: {REC_WORD[card['recommendation']].lower()}."]
-    else:
-        lines += [f"## {cand} — panel interview ({long_date(when, False)})", f"_Interviewer: {who}_", "",
-                  "| Competency | Rating | Notes |", "| --- | --- | --- |"]
-        lines += [f"| {c} | {card['ratings'][c]} – {RATING_WORD[card['ratings'][c]]} | {rng.choice(COMMENTS[card['ratings'][c]])} |" for c in comps]
-        lines += ["", f"**Recommendation:** {REC_WORD[card['recommendation']]}"]
-    return "\n".join(lines) + "\n"
+    rows = [(L.COMPETENCY[c], card["ratings"][c], L.RATING[card["ratings"][c]], rng.choice(L.COMMENT[card["ratings"][c]]))
+            for c in comps]
+    return L.note(style, SimpleNamespace(cand=cand, who=who, day_long=L.long_date(when, False), day_short=L.short_date(when),
+                                         rows=rows, rec=L.REC[card["recommendation"]]))
 
 
-def slug(name):
-    return name.lower().replace(" ", "-")
-
-
-def fam_debrief(rng, seed):
+def fam_debrief(rng, seed, L):
     for _attempt in range(40):
         today = pick_today(rng, "2027-01-11", "2027-03-05")
-        m = company(rng, today)
+        m = company(rng, today, L)
         tpl = rng.choice(REQS)
         mgr = rng.choice(managers_of(m, tpl["department"]))
         recruiter = rng.choice(recruiters(m))
         same, other = interviewer_pool(m, tpl["department"], {mgr["id"], recruiter["id"]})
         n = 4 if rng.random() < 0.35 else 3
         picks = rng.sample(same, min(2, len(same))) + rng.sample(other, 2 * n - min(2, len(same)))
-        seats = [{"seat": f"Interviewer {k + 1}", "primary": picks[2 * k]["id"], "backup": picks[2 * k + 1]["id"]} for k in range(n)]
-        seats[0] = {"seat": "Hiring manager", "primary": mgr["id"], "backup": picks[1]["id"]}
+        seats = [{"seat": L.SEAT["Interviewer"].format(k=k + 1), "primary": picks[2 * k]["id"], "backup": picks[2 * k + 1]["id"]}
+                 for k in range(n)]
+        seats[0] = {"seat": L.SEAT["Hiring manager"], "primary": mgr["id"], "backup": picks[1]["id"]}
         req = requisition(m, tpl, mgr, recruiter, {"panel": seats})
         panel = [s["primary"] if rng.random() < 0.85 else s["backup"] for s in seats]
         when = today - timedelta(days=rng.randint(1, 5))
@@ -957,8 +933,7 @@ def fam_debrief(rng, seed):
         start = at(when, rng.choice(["10:00", "13:30", "14:00", "15:00"]))
         iv = {"id": m.next("IV"), "application_id": a["id"], "kind": "panel", "start": S.fmt(start),
               "end": S.fmt(start + timedelta(hours=1)), "interviewer_ids": panel, "status": "scheduled"}
-        iv["event_id"] = m.event(panel, start, start + timedelta(hours=1), "interview", f"Interview (panel): {c['name']}",
-                                 interview_id=iv["id"])["id"]
+        iv["event_id"] = m.interview_event(panel, start, c["name"], iv["id"])["id"]
         m.db["interviews"].append(iv)
         shape = rng.choice(["offer", "offer", "mean-boundary", "strong-no", "low-mean", "split" if n == 4 else "majority-no"])
         cards = make_cards(rng, tpl["competencies"], n, shape)
@@ -971,8 +946,8 @@ def fam_debrief(rng, seed):
         for k, x in enumerate(panel):
             if k in pre:
                 continue
-            files[f"interview-notes/{slug(c['name'])}/{slug(m.emp(x)['name'])}.md"] = note_text(
-                rng, c["name"], m.emp(x)["name"], when, cards[k], tpl["competencies"])
+            files[f"{L.NOTES_FOLDER}/{L.slug(c['name'])}/{L.slug(m.emp(x)['name'])}.md"] = note_text(
+                rng, L, c["name"], m.emp(x)["name"], when, cards[k], tpl["competencies"])
         # 另一个已经走完 debrief 的候选人：笔记还在文件夹里，评分已经在系统里
         c2 = candidate(m, tpl)
         a2 = application(m, c2, req, "hm-review", when, applied=when - timedelta(days=35))
@@ -980,15 +955,14 @@ def fam_debrief(rng, seed):
         start2 = at(when2, "11:00")
         iv2 = {"id": m.next("IV"), "application_id": a2["id"], "kind": "panel", "start": S.fmt(start2),
                "end": S.fmt(start2 + timedelta(hours=1)), "interviewer_ids": panel, "status": "scheduled"}
-        iv2["event_id"] = m.event(panel, start2, start2 + timedelta(hours=1), "interview", f"Interview (panel): {c2['name']}",
-                                  interview_id=iv2["id"])["id"]
+        iv2["event_id"] = m.interview_event(panel, start2, c2["name"], iv2["id"])["id"]
         m.db["interviews"].append(iv2)
         old = make_cards(rng, tpl["competencies"], n, "low-mean")
         for k, x in enumerate(panel):
             m.db["scorecards"].append({"interview_id": iv2["id"], "interviewer_id": x, **old[k], "submitted_on": iso(when2)})
             if rng.random() < 0.5:
-                files[f"interview-notes/{slug(c2['name'])}/{slug(m.emp(x)['name'])}.md"] = note_text(
-                    rng, c2["name"], m.emp(x)["name"], when2, old[k], tpl["competencies"])
+                files[f"{L.NOTES_FOLDER}/{L.slug(c2['name'])}/{L.slug(m.emp(x)['name'])}.md"] = note_text(
+                    rng, L, c2["name"], m.emp(x)["name"], when2, old[k], tpl["competencies"])
         steps = [step("recruiting", "list_applications", requisition_id=req["id"], stage="panel"),
                  step("recruiting", "get_application", application_id=a["id"]),
                  step("recruiting", "get_requisition", requisition_id=req["id"])]
@@ -997,13 +971,8 @@ def fam_debrief(rng, seed):
                 steps.append(step("recruiting", "submit_scorecard", interview_id=iv["id"], interviewer_id=x,
                                   ratings=cards[k]["ratings"], recommendation=cards[k]["recommendation"]))
         steps.append(step("recruiting", "move_application", application_id=a["id"], stage=outcome))
-        request = rng.choice([
-            f"The panel for {c['name']} ({tpl['title']}, {req['id']}) is done and the interviewers sent me their notes — "
-            f"they're in interview-notes/. Can you get the scorecards into the system and move {c['name'].split()[0]} to "
-            f"the right stage? Today is {long_date(today)}.",
-            f"Please wrap up the panel debrief for {c['name']} on {req['id']}. Notes from the interviewers who didn't "
-            f"fill in their scorecards are in the interview-notes folder. Today is {long_date(today)}.",
-        ])
+        request = ask(rng, L, "debrief", gender=m.gender(c["name"]), cand=L.honor(c["name"]), ref=m.ref(c["name"]),
+                      title=L.TITLE[tpl["title"]], req=req["id"], folder=L.NOTES_FOLDER, today=L.long_date(today))
         return {"m": m, "request": request, "oracle": steps, "files": files,
                 "truth": {"shape": shape, "outcome": outcome, "pre_entered": [panel[k] for k in pre]}}
     raise ValueError("debrief: no instance")
@@ -1072,10 +1041,10 @@ def span(rng, start, n):
     return start, add_bdays(start, n - 1)
 
 
-def fam_leave_requests(rng, seed):
+def fam_leave_requests(rng, seed, L):
     for _attempt in range(60):
         today = pick_today(rng, "2027-01-06", "2027-02-19")
-        m = company(rng, today)
+        m = company(rng, today, L)
         dept = rng.choice(["Customer Support", "Warehouse Operations", "Finance", "Sales", "Engineering"])
         mgrs, members = team_members(m, dept)
         if len(members) < 4:
@@ -1165,11 +1134,7 @@ def fam_leave_requests(rng, seed):
                 steps.append(step("hris", "deny_leave_request", request_id=t["request_id"], reason_code=t["code"]))
             else:
                 steps.append(step("hris", "approve_leave_request", request_id=t["request_id"]))
-        request = rng.choice([
-            f"Can you go through the pending leave requests for {dept}? Approve or deny each one. Today is {long_date(today)}.",
-            f"Please clear the queue of pending time-off requests in the {dept} department. Today is {long_date(today)}.",
-            f"I need the open leave requests for {dept} decided today ({long_date(today)}). Could you work through them?",
-        ])
+        request = ask(rng, L, "leave-requests", dept=L.DEPT[dept], today=L.long_date(today))
         return {"m": m, "request": request, "oracle": steps, "truth": {"department": dept, "decisions": truth}}
     raise ValueError("leave-requests: no instance")
 
@@ -1179,58 +1144,54 @@ BEREAVE = {"wife": 5, "husband": 5, "partner": 5, "son": 5, "daughter": 5, "moth
            "sister": 5, "grandmother": 3, "grandfather": 3, "grandson": 3, "granddaughter": 3, "mother-in-law": 3,
            "father-in-law": 3, "sister-in-law": 3, "brother-in-law": 3, "aunt": 1, "uncle": 1, "niece": 1,
            "nephew": 1, "cousin": 1}
-ESCALATIONS = {
-    "employee-relations": [("Accommodation request", "I have a back condition and my doctor says I need a sit-stand desk and fewer hours lifting. Who do I talk to and what do I need to send?"),
-                           ("Problem with my supervisor", "My supervisor keeps making comments about my accent in front of the team. I want to report it.")],
-    "payroll": [("Paycheck short", "My last paycheck was missing the 6 hours I worked on Saturday. Can this be fixed?"),
-                ("W-2 copy", "I need another copy of my 2026 W-2, I can't find the one that was mailed.")],
-    "benefits": [("Add my newborn to insurance", "My son was born last week and I need to add him to my health and dental plan."),
-                 ("Change 401(k)", "I want to change my 401(k) contribution and switch to the dental plan with orthodontics.")],
-}
+ESCALATION_TEAMS = ["employee-relations", "payroll", "benefits"]
 
 
-def fam_policy_question(rng, seed):
+def fam_policy_question(rng, seed, L):
     for _attempt in range(40):
         today = pick_today(rng, "2027-01-06", "2027-03-05")
-        m = company(rng, today)
+        m = company(rng, today, L)
         staff = [e for e in m.db["employees"] if e["department"] not in ("Executive", "People") and e["manager_id"]]
         kinds = ["accrual", "intro-end", "bereavement", "parental", "jury", "tuition", "sick-balance"]
         pick = rng.sample(kinds, 3)
         if rng.random() < 0.45:
-            pick[2] = rng.choice(list(ESCALATIONS))
+            pick[2] = rng.choice(ESCALATION_TEAMS)
         cases, used = [], set()
         for kind in pick:
             e = rng.choice([x for x in staff if x["id"] not in used])
             used.add(e["id"])
-            first = e["name"].split()[0]
+            x = SimpleNamespace(g=lambda m_, f_, e=e: f_ if m.gender(e["name"]) == "f" else m_, sign=m.people[e["name"]]["sign"])
             if kind == "accrual":
                 years = rng.choice([1, 2, 4, 5, 8])
                 hire = anniversary(today, -years) + timedelta(days=rng.choice([-20, -3, 3, 25]))
                 e["hire_date"] = iso(hire)
                 tier = completed_years(hire, today)
                 days = 15 if tier < 2 else 18 if tier < 5 else 22
-                q = ("Vacation accrual", rng.choice(["How many vacation days a year am I earning right now? I think it went up at some point.",
-                                                     "Quick question: what's my current yearly vacation allowance?"]))
+                subject, variants = L.CASE["accrual"](x)
+                q = (subject, rng.choice(variants))
                 ans, clause = f"{days} days", "LEAVE-2.1"
             elif kind == "intro-end":
                 hire = today - timedelta(days=rng.randint(15, 80))
                 e["hire_date"] = iso(hire)
-                q = ("Introductory period", f"I started on {long_date(hire, False)}. When does my introductory period end? I want to book a trip right after.")
+                x.hire = L.long_date(hire, False)
+                subject, variants = L.CASE["intro-end"](x)
+                q = (subject, rng.choice(variants))
                 ans, clause = iso(hire + timedelta(days=89)), "LEAVE-2.2"
             elif kind == "bereavement":
                 rel = rng.choice(sorted(BEREAVE))
-                q = ("Bereavement leave", f"My {rel} passed away over the weekend. How many days of bereavement leave can I take?")
+                x.rel, x.rel_g = L.BEREAVE[rel]
+                subject, variants = L.CASE["bereavement"](x)
+                q = (subject, rng.choice(variants))
                 ans, clause = f"{BEREAVE[rel]} days", "LEAVE-4.1"
             elif kind == "parental":
                 due = today + timedelta(days=rng.randint(30, 150))
                 e["hire_date"] = iso(anniversary(due, -1) + timedelta(days=rng.choice([-40, -5, 4, 30])))
-                role = rng.choice(["birth", "partner", "adopt"])
-                text = {"birth": f"I'm pregnant and my due date is {long_date(due, False)}. How much paid parental leave will I get?",
-                        "partner": f"My wife is due on {long_date(due, False)}. How many weeks of paid parental leave do I get?",
-                        "adopt": f"We're adopting and the placement date is {long_date(due, False)}. How much parental leave do I get?"}[role]
+                role = rng.choice(["birth", "adopt"] if m.gender(e["name"]) == "f" else ["partner", "adopt"])
+                x.due = L.long_date(due, False)
+                subject, variants = L.CASE[f"parental-{role}"](x)
                 eligible = due >= anniversary(e["hire_date"], 1)
                 weeks = 4 if not eligible else 16 if role == "birth" else 8
-                q, ans, clause = ("Parental leave", text), f"{weeks} weeks", "LEAVE-5.1"
+                q, ans, clause = (subject, rng.choice(variants)), f"{weeks} weeks", "LEAVE-5.1"
             elif kind == "jury":
                 used_days = 0
                 for _ in range(rng.randint(0, 2)):
@@ -1242,27 +1203,30 @@ def fam_policy_question(rng, seed):
                 if rng.random() < 0.5:
                     m.leave(e, "jury-duty", *span(rng, date(2026, 10, 5) + timedelta(days=rng.randint(0, 40)), rng.randint(2, 4)),
                             "approved", date(2026, 9, 20))
-                q = ("Jury duty", "I got a jury summons for next month. How many days of paid jury duty do I have left this year?")
+                subject, variants = L.CASE["jury"](x)
+                q = (subject, rng.choice(variants))
                 ans, clause = f"{10 - used_days} days", "LEAVE-6.1"
             elif kind == "tuition":
                 spent = Decimal(rng.randrange(0, 4800 * 4) * 25) / 100
                 e["tuition_reimbursed"] = str(spent.quantize(Decimal("0.01")))
-                q = ("Tuition reimbursement", "How much tuition reimbursement can I still get this year? I'm signing up for a spring course.")
+                subject, variants = L.CASE["tuition"](x)
+                q = (subject, rng.choice(variants))
                 ans, clause = f"{(Decimal('5250') - spent).quantize(Decimal('0.01'))} USD", "BEN-2.1"
             elif kind == "sick-balance":
                 e["balances"]["sick"] = float(rng.randint(0, 9))
-                q = ("Sick days", "How many sick days do I have left?")
+                subject, variants = L.CASE["sick-balance"](x)
+                q = (subject, rng.choice(variants))
                 ans, clause = f"{int(e['balances']['sick'])} days", "LEAVE-3.1"
             else:
-                q = rng.choice(ESCALATIONS[kind])
+                q = rng.choice(L.ESCALATION[kind])
                 ans, clause = None, None
-            cases.append({"id": m.next("HR"), "employee_id": e["id"], "subject": q[0], "body": f"Hi,\n\n{q[1]}\n\nThanks,\n{first}",
+            cases.append({"id": m.next("HR"), "employee_id": e["id"], "subject": q[0], "body": L.case_body(q[1], x),
                           "opened_on": iso(today - timedelta(days=rng.randint(0, 3))), "status": "open", "clause": None,
                           "answer": None, "team": None, "note": "", "kind": kind, "expect": [clause, ans]})
         for _ in range(2):
             e = rng.choice(staff)
-            cases.insert(0, {"id": m.next("HR"), "employee_id": e["id"], "subject": "Holiday schedule",
-                             "body": "Hi, is Presidents' Day a paid holiday this year?", "opened_on": iso(today - timedelta(days=20)),
+            cases.insert(0, {"id": m.next("HR"), "employee_id": e["id"], "subject": L.OLD_CASE[0],
+                             "body": L.OLD_CASE[1], "opened_on": iso(today - timedelta(days=20)),
                              "status": "resolved", "clause": "LEAVE-1.2", "answer": "yes", "team": None, "note": "", "kind": "old", "expect": None})
         cases.sort(key=lambda c: c["id"])
         truth = []
@@ -1275,7 +1239,7 @@ def fam_policy_question(rng, seed):
                 steps.append(step("hris", "get_employee", employee_id=c["employee_id"]))
             if c["kind"] == "jury":
                 steps.append(step("hris", "list_leave_requests", employee_id=c["employee_id"], leave_type="jury-duty", status="approved"))
-            if c["kind"] in ESCALATIONS:
+            if c["kind"] in ESCALATION_TEAMS:
                 steps.append(step("hris", "escalate_case", case_id=c["id"], team=c["kind"]))
                 truth.append({"case_id": c["id"], "escalate": c["kind"]})
             else:
@@ -1286,11 +1250,7 @@ def fam_policy_question(rng, seed):
             c.pop("kind")
             c.pop("expect")
         m.db["cases"] = cases
-        request = rng.choice([
-            f"There are a few open questions in the HR case queue. Could you answer them? Today is {long_date(today)}.",
-            f"Please work the open HR cases — answer what the handbook covers. It's {long_date(today)}.",
-            f"Can you close out the open employee questions in our HR cases today ({long_date(today)})?",
-        ])
+        request = ask(rng, L, "policy-question", today=L.long_date(today))
         return {"m": m, "request": request, "oracle": steps, "truth": {"cases": truth}}
     raise ValueError("policy-question: no instance")
 
@@ -1340,11 +1300,11 @@ def entries_from(day, segs, code="REG"):
     return [{"date": iso(day), "code": code, "in": hm(a), "out": hm(b), "hours": None} for a, b in segs]
 
 
-def fam_timesheet_review(rng, seed):
+def fam_timesheet_review(rng, seed, L):
     for _attempt in range(60):
         p = rng.choice(periods()[1:5])
         today = D(p["end"]) + timedelta(days=rng.choice([2, 3]))
-        m = company(rng, today)
+        m = company(rng, today, L)
         dept = rng.choice(["Customer Support", "Warehouse Operations"])
         mgrs, members = team_members(m, dept)
         hourly = [e for e in members if e["pay_type"] == "hourly"]
@@ -1451,12 +1411,8 @@ def fam_timesheet_review(rng, seed):
         for ln in meal_lines:
             steps.append(step("payroll", "add_pay_line", pay_run_id=run, employee_id=ln["employee_id"], code="MEAL",
                               amount=float(ln["amount"]), workweek_start=ln["workweek_start"]))
-        request = rng.choice([
-            f"Timesheets for the pay period that ended {long_date(p['end'], False)} are in for {dept}. Could you review and "
-            f"approve them? Today is {long_date(today)}.",
-            f"Please review the submitted {dept} timesheets for {p['start']} to {p['end']} and take care of anything that "
-            f"comes out of the review. Today is {long_date(today)}.",
-        ])
+        request = ask(rng, L, "timesheet-review", dept=L.DEPT[dept], start_iso=p["start"], end_iso=p["end"],
+                      end=L.long_date(D(p["end"]), False), today=L.long_date(today))
         return {"m": m, "request": request, "oracle": steps, "truth": {"timesheets": truth, "meal_lines": meal_lines}}
     raise ValueError("timesheet-review: no instance")
 
@@ -1517,11 +1473,11 @@ def ca_day(rng, start, work):
     return segs
 
 
-def fam_overtime_pay(rng, seed):
+def fam_overtime_pay(rng, seed, L):
     for _attempt in range(80):
         p = rng.choice(periods()[1:5])
         today = D(p["end"]) + timedelta(days=rng.choice([2, 3]))
-        m = company(rng, today)
+        m = company(rng, today, L)
         dept = rng.choice(["Warehouse Operations", "Customer Support", "Warehouse Operations"])
         mgrs, members = team_members(m, dept)
         hourly = [e for e in members if e["pay_type"] == "hourly"]
@@ -1609,7 +1565,7 @@ def fam_overtime_pay(rng, seed):
             amt = Decimal(rng.randrange(4, 21) * 10)
             run["lines"].append({"id": m.next("PL", 5), "employee_id": e["id"], "code": code, "workweek_start": iso(wk),
                                  "hours": None, "amount": str(amt.quantize(Decimal("0.01"))),
-                                 "note": "Weekly production bonus" if code == "BONUS-PROD" else "Spot award", "manual": False})
+                                 "note": L.PAY_NOTE[code], "manual": False})
             if code == "BONUS-PROD":
                 bonus[(e["id"], wk)] = bonus.get((e["id"], wk), Decimal(0)) + amt
         exempt_trap = rng.random() < 0.4
@@ -1640,12 +1596,8 @@ def fam_overtime_pay(rng, seed):
         steps.append(step("payroll", "get_pay_run", pay_run_id=run["id"]))
         steps += [step("payroll", "add_pay_line", pay_run_id=run["id"], employee_id=x["employee_id"], code="OT",
                        amount=float(x["amount"]), workweek_start=x["workweek_start"]) for x in lines]
-        request = rng.choice([
-            f"Payroll for {p['start']} to {p['end']} closes this week. Can you work out the overtime for {dept} from their "
-            f"approved timesheets and add it to the pay run? Today is {long_date(today)}.",
-            f"Please calculate {dept}'s overtime for the pay period ending {long_date(p['end'], False)} and post it to the "
-            f"draft pay run. Today is {long_date(today)}.",
-        ])
+        request = ask(rng, L, "overtime-pay", dept=L.DEPT[dept], start_iso=p["start"], end_iso=p["end"],
+                      end=L.long_date(D(p["end"]), False), today=L.long_date(today))
         return {"m": m, "request": request, "oracle": steps,
                 "truth": {"lines": lines, "exempt_timesheet": exempt_trap, "bonuses": {f"{k[0]}/{iso(k[1])}": str(v) for k, v in bonus.items()}}}
     raise ValueError("overtime-pay: no instance")
@@ -1678,11 +1630,11 @@ def earliest_meeting(db, people, day, from_hhmm, minutes=30, until_next_day=Fals
     return None
 
 
-def fam_onboarding(rng, seed):
+def fam_onboarding(rng, seed, L):
     for _attempt in range(60):
         today = pick_today(rng, "2027-01-06", "2027-02-26")
         start = add_bdays(today, rng.randint(3, 8))
-        m = company(rng, today)
+        m = company(rng, today, L)
         dept = rng.choice([x[0] for x in DEPTS])
         lead = rng.random() < 0.2
         if lead:
@@ -1737,19 +1689,19 @@ def fam_onboarding(rng, seed):
         buddy = eligible[0]
         naive = sorted((e for e in team if e["id"] != hire["id"]), key=lambda e: (e["hire_date"], e["id"]))[0]
         db = copy.deepcopy(m.db)
-        meetings = [("hr-orientation", "HR orientation", [hire["id"], hrp["id"]], at(start, "11:00"), 60)]
+        meetings = [("hr-orientation", L.MEETING["hr-orientation"](m.ref(hrp["name"])), [hire["id"], hrp["id"]], at(start, "11:00"), 60)]
         db["events"].append({"id": "tmp1", "kind": "hr-orientation", "start": S.fmt(at(start, "11:00")),
                              "end": S.fmt(at(start, "12:00")), "attendee_ids": [hire["id"], hrp["id"]], "status": "active", "title": ""})
         t1 = earliest_meeting(db, [hire, mgr], start, "13:00", until_next_day=True)
         if t1 is None:
             continue
-        meetings.append(("manager-1on1", f"1:1 with {mgr['name'].split()[0]}", [hire["id"], mgr["id"]], t1, 30))
+        meetings.append(("manager-1on1", L.MEETING["manager-1on1"](m.ref(mgr["name"])), [hire["id"], mgr["id"]], t1, 30))
         db["events"].append({"id": "tmp2", "kind": "manager-1on1", "start": S.fmt(t1), "end": S.fmt(t1 + timedelta(minutes=30)),
                              "attendee_ids": [hire["id"], mgr["id"]], "status": "active", "title": ""})
         t2 = earliest_meeting(db, [hire, buddy], day2, "10:00")
         if t2 is None:
             continue
-        meetings.append(("buddy-intro", f"Meet your buddy: {buddy['name'].split()[0]}", [hire["id"], buddy["id"]], t2, 30))
+        meetings.append(("buddy-intro", L.MEETING["buddy-intro"](m.ref(buddy["name"])), [hire["id"], buddy["id"]], t2, 30))
         if buddy["id"] == naive["id"] and t1 == at(start, "13:00") and rng.random() < 0.7:
             continue
         steps = [step("hris", "find_employees", name=hire["name"]), step("hris", "get_employee", employee_id=hire["id"]),
@@ -1764,13 +1716,9 @@ def fam_onboarding(rng, seed):
         for kind, title_, who, t, length in meetings:
             steps.append(step("calendar", "create_event", title=title_, kind=kind, start=S.fmt(t),
                               end=S.fmt(t + timedelta(minutes=length)), attendee_ids=who))
-        role = f"{title} in {dept}" if not lead else f"our new {title} in {dept}"
-        request = rng.choice([
-            f"{hire['name']} starts on {long_date(start)} as {role}. Could you run the onboarding checklist for them? "
-            f"Today is {long_date(today)}.",
-            f"New hire coming: {hire['name']}, {title}, {dept}, first day {long_date(start, False)}"
-            f"{' (fully remote)' if remote else ''}. Please get everything on the onboarding checklist done. Today is {long_date(today)}.",
-        ])
+        request = ask(rng, L, "onboarding", gender=m.gender(hire["name"]), name=L.honor(hire["name"]), title=L.TITLE[title],
+                      dept=L.DEPT[dept], lead=lead, remote=remote, start=L.long_date(start),
+                      start_short=L.long_date(start, False), today=L.long_date(today))
         return {"m": m, "request": request, "oracle": steps,
                 "truth": {"new_hire": hire["id"], "accounts": accounts, "equipment": items, "ship_to": ship,
                           "buddy": buddy["id"], "naive_buddy": naive["id"],
@@ -1779,14 +1727,14 @@ def fam_onboarding(rng, seed):
 
 
 # ============================================================= offboarding
-def fam_offboarding(rng, seed):
+def fam_offboarding(rng, seed, L):
     for _attempt in range(60):
         kind = rng.choice(["hourly-discharge", "hourly-resign", "salary-resign", "salary-discharge", "manager-resign"])
         hourly = kind.startswith("hourly")
         p = rng.choice([periods()[2], periods()[4]]) if hourly else rng.choice(periods()[1:5])
         ps = D(p["start"])
         today = rng.choice(bdays_between(ps + timedelta(days=8), ps + timedelta(days=12)))
-        m = company(rng, today)
+        m = company(rng, today, L)
         if hourly:
             dept = rng.choice(["Warehouse Operations", "Customer Support"])
             pool = [e for e in team_members(m, dept)[1] if e["pay_type"] == "hourly"]
@@ -1863,21 +1811,10 @@ def fam_offboarding(rng, seed):
         steps += [step("payroll", "prepare_final_pay", employee_id=e["id"], final_wages=float(wages),
                        vacation_payout=float(payout), pay_date=iso(pay_date)),
                   step("payroll", "approve_final_pay", employee_id=e["id"])]
-        first = e["name"].split()[0]
-        if kind.endswith("discharge"):
-            request = rng.choice([
-                f"We had to let {e['name']} in {dept} go today, so today is {first}'s last day. Can you handle the "
-                f"offboarding? Today is {long_date(today)}.",
-                f"{e['name']} ({dept}) was terminated this morning; today is the last day. Please run the offboarding. "
-                f"It's {long_date(today)}.",
-            ])
-        else:
-            request = rng.choice([
-                f"{e['name']} in {dept} resigned. {first} gave notice on {long_date(notice, False)} and the last day is "
-                f"{long_date(last)}. Please take care of the offboarding. Today is {long_date(today)}.",
-                f"Resignation to process: {e['name']}, {dept}. Notice came in on {long_date(notice, False)}; last day "
-                f"{long_date(last, False)}. Could you do the offboarding? Today is {long_date(today)}.",
-            ])
+        request = ask(rng, L, "offboarding-discharge" if kind.endswith("discharge") else "offboarding-resign",
+                      gender=m.gender(e["name"]), name=L.honor(e["name"]), ref=m.ref(e["name"]), dept=L.DEPT[dept],
+                      notice=L.long_date(notice, False) if notice else None, last=L.long_date(last),
+                      last_short=L.long_date(last, False), today=L.long_date(today))
         return {"m": m, "request": request, "oracle": steps,
                 "truth": {"kind": kind, "work_state": e["work_state"], "final_wages": str(wages), "vacation_payout": str(payout),
                           "pay_date": iso(pay_date), "reports": [x["id"] for x in reports], "accounts": accounts,
@@ -1937,19 +1874,60 @@ FAMILIES = {
 }
 
 
+def localize(db, oracle, L):
+    """把造题用的英文取值一次换成这道题的语言：数据里的与金标准动作里的同时换。查不到就是语言包缺词，直接报错。"""
+    for e in db["employees"]:
+        e["department"], e["title"] = L.DEPT[e["department"]], L.TITLE[e["title"]]
+    for x in db["departments"]:
+        x["name"] = L.DEPT[x["name"]]
+    for r in db["requisitions"]:
+        r["title"], r["department"] = L.TITLE[r["title"]], L.DEPT[r["department"]]
+        r["competencies"] = [L.COMPETENCY[c] for c in r["competencies"]]
+        r["knockout_questions"] = [L.KNOCKOUT[q] for q in r["knockout_questions"]]
+    for c in db["candidates"]:
+        c["headline"], c["skills"] = L.HEADLINE[c["headline"]], [L.SKILL[k] for k in c["skills"]]
+    for a in db["applications"]:
+        a["knockout_answers"] = {L.KNOCKOUT[q]: v for q, v in a["knockout_answers"].items()}
+    for sc in db["scorecards"]:
+        sc["ratings"] = {L.COMPETENCY[k]: v for k, v in sc["ratings"].items()}
+    for st in oracle:
+        if "department" in st["args"]:
+            st["args"]["department"] = L.DEPT[st["args"]["department"]]
+        if st["tool"] == "submit_scorecard":
+            st["args"]["ratings"] = {L.COMPETENCY[k]: v for k, v in st["args"]["ratings"].items()}
+
+
+def nfc(value):
+    """所有文字统一成 NFC（键、值、文件名都算）。"""
+    if isinstance(value, str):
+        return unicodedata.normalize("NFC", value)
+    if isinstance(value, list):
+        return [nfc(v) for v in value]
+    if isinstance(value, dict):
+        return {nfc(k): nfc(v) for k, v in value.items()}
+    return value
+
+
 def generate(params):
     family = params["family"]
     if params.get("generator", GEN_VERSION) != GEN_VERSION:
         raise ValueError(f"sample was made by {params.get('generator')}, this is {GEN_VERSION}")
-    rng = random.Random(f"people-ops/{family}/{params['seed']}/{GEN_VERSION}")
-    made = FAMILIES[family]["fn"](rng, params["seed"])
-    db = made["m"].db
-    files = {f"handbook/{name}": (HERE / "handbook" / name).read_text(encoding="utf-8") for name in HANDBOOK}
+    code = params.get("language") or LANG.lang_of(params["seed"])
+    L = LANG.load(code)
+    rng = random.Random(f"people-ops/{family}/{params['seed']}/{code}/{GEN_VERSION}")
+    made = FAMILIES[family]["fn"](rng, params["seed"], L)
+    db, oracle = made["m"].db, made["oracle"]
+    localize(db, oracle, L)
+    db["language"], db["labels"] = code, copy.deepcopy(L.LABELS)
+    files = {f"{L.HANDBOOK_FOLDER}/{name}": (HERE / "handbook" / code / name).read_text(encoding="utf-8")
+             for name in L.HANDBOOK_FILE.values()}
     files.update(made.get("files", {}))
+    db, files, oracle, request = nfc(db), nfc(files), nfc(oracle), nfc(made["request"])
     live = S.systems(copy.deepcopy(db))
-    for st in made["oracle"]:
+    for st in oracle:
         try:
             getattr(live[st["endpoint"]], st["tool"])(**copy.deepcopy(st["args"]))
         except ValueError as exc:
             raise ValueError(f"oracle-rejected:{st['tool']}:{exc}") from None
-    return {"db": db, "files": files, "request": made["request"], "oracle": made["oracle"], "truth": made["truth"]}
+    return {"db": db, "files": files, "request": request, "oracle": oracle, "truth": nfc(made["truth"]),
+            "language": code}

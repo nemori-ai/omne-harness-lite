@@ -95,7 +95,12 @@ HIRE-5.1 Each panel interviewer rates every competency in the interview plan on 
 | 2 | Partially meets |
 | 1 | Does not meet |
 
-Recommendations: `strong-hire`, `hire`, `no-hire`, `strong-no-hire`.
+| Recommendation | Code |
+| --- | --- |
+| Strong hire | `strong-hire` |
+| Hire | `hire` |
+| No hire | `no-hire` |
+| Strong no hire | `strong-no-hire` |
 
 HIRE-5.2 Some interviewers send their notes instead of entering the scorecard. The coordinator enters the scorecard for them exactly as the notes state the ratings and the recommendation. A rating word in the notes (for example "Partially meets") means the number in the table above.
 
