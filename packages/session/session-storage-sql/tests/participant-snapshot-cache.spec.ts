@@ -4,7 +4,7 @@ import type {
   SessionLogCommitObservation,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { ParsedSnapshots, parsedSnapshots } from '../src/worker/participant.ts'
+import { ParsedSnapshots, parsedSnapshots } from '../src/worker/parsed-snapshots.ts'
 import { assemble } from '../src/worker/state-rows.ts'
 import { app, textOf, TENANT_A, TENANT_B, type App } from './fixtures/app.ts'
 import {

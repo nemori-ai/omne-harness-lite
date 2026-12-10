@@ -136,6 +136,9 @@ type Followed = {
   settling: ReturnType<typeof setTimeout> | null
 }
 
+const writtenElsewhere = async (index: HistoryIndex, tenant: TenantId): Promise<boolean> =>
+  (await index.writer?.here(tenant)) === false
+
 export function createHistoryFollower(options: FollowerOptions): HistoryFollower {
   const tenants = new Map<string, Followed>()
   let stopped = false
@@ -147,6 +150,7 @@ export function createHistoryFollower(options: FollowerOptions): HistoryFollower
 
   async function pass(entry: Followed): Promise<Outcome<FollowPass, string> | 'still'> {
     const { tenant, settled } = entry
+    if (await writtenElsewhere(options.index, tenant)) return 'still'
     const heads = await options.log.stamp(tenant)
     if (settled !== null && 'ok' in heads && sameStamp(settled.heads, heads.ok))
       if ((await readyAt(tenant)) === settled.generation) return 'still'

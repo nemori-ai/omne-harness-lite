@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterAll, describe, expect, it } from 'vitest'
+import { sessionDomainOf, slotDomainOf } from '@omne-harness/sql-contract'
 import {
   MIN_SQLITE_VERSION,
   applyPragmas,
@@ -56,17 +57,24 @@ describe('pragma read-back', () => {
     db.close()
   })
 
-  it('a tenant domain commits without a sync, a system domain keeps a sync at every commit', async () => {
+  it('shared domains keep FULL at every commit, per-owner domains commit without a sync', async () => {
     const tenant = new DatabaseSync(join(await dir, 'tenant.sqlite'))
     applyPragmas(tenant, settings)
-    expect(applySyncMode(tenant, { kind: 'tenant', tenant: 't' })).toEqual({ kind: 'ok' })
-    expect(tenant.prepare('pragma synchronous').get()).toEqual({ synchronous: 1 })
+    expect(applySyncMode(tenant, { kind: 'tenant', tenant: 't' }, 'dom_0')).toEqual({ kind: 'ok' })
+    expect(tenant.prepare('pragma synchronous').get()).toEqual({ synchronous: 2 })
     tenant.close()
     const system = new DatabaseSync(join(await dir, 'system.sqlite'))
     applyPragmas(system, settings)
-    expect(applySyncMode(system, { kind: 'system' })).toEqual({ kind: 'ok' })
+    expect(applySyncMode(system, { kind: 'system' }, 'dom_system')).toEqual({ kind: 'ok' })
     expect(system.prepare('pragma synchronous').get()).toEqual({ synchronous: 2 })
     system.close()
+    for (const domain of [sessionDomainOf('t', 's'), slotDomainOf('t', 'local')]) {
+      const owned = new DatabaseSync(join(await dir, `${domain.replaceAll('/', '_')}.sqlite`))
+      applyPragmas(owned, settings)
+      expect(applySyncMode(owned, { kind: 'tenant', tenant: 't' }, domain)).toEqual({ kind: 'ok' })
+      expect(owned.prepare('pragma synchronous').get()).toEqual({ synchronous: 1 })
+      owned.close()
+    }
   })
 
   it('reports a mismatch when the database cannot take WAL', () => {

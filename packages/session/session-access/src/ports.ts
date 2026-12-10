@@ -186,7 +186,7 @@ export type KeptValue =
   | Readonly<{ kind: 'unavailable' }>
 
 export type KeptValues = Readonly<{
-  read(input: Readonly<{ tenant: TenantId; digest: string }>): Promise<KeptValue>
+  read(input: Readonly<{ tenant: TenantId; session: string; digest: string }>): Promise<KeptValue>
 }>
 
 export type RunFailureFault = Readonly<{

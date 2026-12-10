@@ -5,6 +5,7 @@ import type { SqliteStorageConfig } from './config.ts'
 import { Domains, type Lifecycle } from './domains.ts'
 import { Durability, type SyncLog } from './durability.ts'
 import { clipDiagnostic, scopeKey } from './fields.ts'
+import { ReadMemo } from './read-memo.ts'
 import { ReaderPool } from './reader-pool.ts'
 import { Readings } from './readings.ts'
 import { WriteBarrier } from './write-barrier.ts'
@@ -22,6 +23,7 @@ export type Core = Readonly<{
   inFlight: InFlight
   replyObservationMs: number
   readings: Readings
+  memo: ReadMemo
   diagnostic(text: string): string
 }>
 
@@ -37,6 +39,7 @@ export function createCore(
     syncLog,
     answerWaitMs: 2 * config.lockWaitMs,
     quarantine: (domain, diagnostic) => owned.quarantineDomain(domain, diagnostic),
+    settle: domain => owned.settleWriteSet(domain),
   })
   const owned: Domains = domains(lifecycle, durability)
   const barrier = new WriteBarrier()
@@ -53,6 +56,7 @@ export function createCore(
     inFlight: new InFlight(),
     replyObservationMs: 2 * config.lockWaitMs,
     readings: new Readings(),
+    memo: new ReadMemo(),
     diagnostic: text => clipDiagnostic(text, config.maxDiagnosticBytes),
   }
 }

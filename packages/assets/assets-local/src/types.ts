@@ -6,10 +6,10 @@ import type {
   PinnedBody,
   Publisher,
 } from '@omne-harness/assets'
-import type { LocalPackages, PackageDurability, PackageStep } from './packages.ts'
+import type { LocalPackages, PackageStep } from './packages.ts'
 import type { PublicationRecall } from './results.ts'
 import type { LocalUploads, UploadPolicy } from './uploads.ts'
-import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
+import type { DomainRef, DurableFiles, SqlStorage } from '@omne-harness/sql-contract'
 import type {
   assetLookupSchema,
   assetResultSchema,
@@ -38,8 +38,9 @@ export type AssetsLocalOptions = Readonly<{
   manifestDigest: string
   categories: CategoryContracts
   packageRoot?: string
+  stagingArea?: string | undefined
   afterPackageStep?: (step: PackageStep) => void | Promise<void>
-  packageDurability?: PackageDurability
+  packageDurability: DurableFiles
   /** Without a policy, or without a package root, uploads answer unavailable. */
   uploads?: UploadPolicy
   clock?: () => number

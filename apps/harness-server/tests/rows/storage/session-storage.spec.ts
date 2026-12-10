@@ -24,7 +24,11 @@ import {
   agentJournalCombination,
 } from '../../../src/rows/agent-journal/config.ts'
 import { storageCatalog } from '../../../src/rows/storage/catalog.ts'
-import { SESSION_COMPOSITE_PARTICIPANTS } from '../../../src/rows/session-storage/composite.ts'
+import {
+  SESSION_DOMAIN_PARTICIPANTS,
+  SLOT_DOMAIN_PARTICIPANTS,
+  TENANT_DOMAIN_PARTICIPANTS,
+} from '../../../src/rows/session-storage/composite.ts'
 import {
   DIRECTORY_FILE_FORMAT,
   deriveTransactionDomain,
@@ -359,16 +363,43 @@ describe('the composite declaration (acceptance 6)', () => {
   test('the registered participants are the named constant, and every one of them has material in the catalog', () => {
     const catalog = storageCatalog()
     const names = catalog.participants.map(item => item.participant)
-    for (const participant of SESSION_COMPOSITE_PARTICIPANTS)
-      expect(names, participant).toContain(participant)
-    expect([...SESSION_COMPOSITE_PARTICIPANTS]).toEqual([...SESSION_COMPOSITE_PARTICIPANTS].sort())
+    const every = [
+      ...SESSION_DOMAIN_PARTICIPANTS,
+      ...SLOT_DOMAIN_PARTICIPANTS,
+      ...TENANT_DOMAIN_PARTICIPANTS,
+    ]
+    for (const participant of every) expect(names, participant).toContain(participant)
+    for (const list of [
+      SESSION_DOMAIN_PARTICIPANTS,
+      SLOT_DOMAIN_PARTICIPANTS,
+      TENANT_DOMAIN_PARTICIPANTS,
+    ])
+      expect([...list]).toEqual([...list].sort())
+  })
+
+  test('one participant belongs to one owner: the three owner lists share no participant', () => {
+    const owners: Readonly<Record<string, readonly string[]>> = {
+      session: SESSION_DOMAIN_PARTICIPANTS,
+      slot: SLOT_DOMAIN_PARTICIPANTS,
+      tenant: TENANT_DOMAIN_PARTICIPANTS,
+    }
+    for (const [owner, own] of Object.entries(owners)) {
+      for (const [other, theirs] of Object.entries(owners)) {
+        if (owner === other) continue
+        expect(
+          own.filter(name => theirs.includes(name)),
+          `${owner} vs ${other}`,
+        ).toEqual([])
+      }
+      expect(new Set(own).size, `${owner} lists a participant twice`).toBe(own.length)
+    }
   })
 
   test('wave 2: the model participant and its migration are in the combination the row registers', () => {
-    expect(SESSION_COMPOSITE_PARTICIPANTS).toContain(MODEL_PARTICIPANT)
+    expect(SLOT_DOMAIN_PARTICIPANTS).toContain(MODEL_PARTICIPANT)
     const catalog = storageCatalog()
     expect(catalog.migrations.map(item => item.owner)).toContain(MODEL_PARTICIPANT)
-    expect(COMBINATION_VERSION).toBe('session-composite/41')
+    expect(COMBINATION_VERSION).toBe('session-composite/44')
   })
 
   test('the version and the manifest digest move together: a new digest needs a new version', () => {
@@ -377,13 +408,13 @@ describe('the composite declaration (acceptance 6)', () => {
       { combinationVersion, manifestDigest },
       'the participants changed: bump COMBINATION_VERSION and serve.distribution.json, then pin the new digest here',
     ).toEqual({
-      combinationVersion: 'session-composite/41',
-      manifestDigest: 'ed5801d64095a670d5a0cfb9b3de26f5f312484c6feb772f5c89734cc55931ff',
+      combinationVersion: 'session-composite/44',
+      manifestDigest: '07e2636838195734b96f067186653c6acc28e676481c774292e5609d5d7d02e2',
     })
   })
 
   test('segment B: the tool participant and its migration are in the same combination', () => {
-    expect(SESSION_COMPOSITE_PARTICIPANTS).toContain(TOOL_PARTICIPANT)
+    expect(SLOT_DOMAIN_PARTICIPANTS).toContain(TOOL_PARTICIPANT)
     const catalog = storageCatalog()
     expect(catalog.migrations.map(item => item.owner)).toContain(TOOL_PARTICIPANT)
   })

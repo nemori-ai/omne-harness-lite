@@ -36,7 +36,7 @@ export type ReaderReply =
   | Readonly<{ kind: 'ready'; scope: string }>
   | Readonly<{ kind: 'open_failed'; diagnostic: string }>
   | Readonly<{ kind: 'loaded' }>
-  | Readonly<{ kind: 'read'; output: JsonValue }>
+  | Readonly<{ kind: 'read'; output: JsonValue; bytes: number }>
   | Readonly<{ kind: 'schema_unavailable' }>
   | Readonly<{ kind: 'read_limit' }>
   | Readonly<{ kind: 'read_failed'; diagnostic: string; fatal?: boolean }>

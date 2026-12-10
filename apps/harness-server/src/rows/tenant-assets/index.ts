@@ -29,6 +29,9 @@ import {
 import { runTimeOf } from '../../entry/time.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
+import { heldTenants } from '../work-unit/held-tenants.ts'
+import { tenantJobsKey, type TenantJobsService } from '../work-unit/tenant-jobs.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { publishActing } from './acting.ts'
 import { createAssetChangeFeed } from './changes.ts'
 import { heldOnRegistry } from './held.ts'
@@ -41,6 +44,11 @@ const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 
 export const tenantAssetsRowConfig = z.strictObject({
   packageRoot: z.string().min(1),
+  /** The name of this process among the workers that publish into the root; the first has none. */
+  stagingArea: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .optional(),
   uploads: z
     .strictObject({
       idleSeconds: positive.default(3600),
@@ -50,23 +58,30 @@ export const tenantAssetsRowConfig = z.strictObject({
     .prefault({}),
 })
 
-/** Sweeps idle uploads of every open tenant on a timer bound to the row's scope. */
+/** Sweeps idle uploads on a timer bound to the row's scope: of the tenants this process holds, where their assets are open. */
 function sweepUploads(ctx: Context, host: TenantAssetsHost, idleMs: number): void {
-  ctx.effect(
-    () =>
-      every(
-        runTimeOf(ctx),
-        Math.max(1000, Math.floor(idleMs / 2)),
-        () => {
-          void host
-            .opened()
-            .then(all => Promise.all(all.map(assets => assets.uploads.sweep())))
-            .catch(() => undefined)
-        },
-        { background: true },
-      ),
-    'tenant-assets.sweep-uploads',
-  )
+  ctx.inject([tenantJobsKey], function uploadSweep(child) {
+    const held = heldTenants(
+      child.get(tenantJobsKey) as TenantJobsService,
+      'upload-sweep',
+      () => {},
+    )
+    const sweep = (): void => {
+      void host
+        .openedOf(held.tenants())
+        .then(all => Promise.all(all.map(assets => assets.uploads.sweep())))
+        .catch(() => undefined)
+    }
+    child.effect(() => {
+      const stop = every(runTimeOf(child), Math.max(1000, Math.floor(idleMs / 2)), sweep, {
+        background: true,
+      })
+      return () => {
+        stop()
+        held.withdraw()
+      }
+    }, 'tenant-assets.sweep-uploads')
+  })
 }
 
 export const tenantAssetsRow = defineRow({
@@ -102,6 +117,9 @@ export const tenantAssetsRow = defineRow({
       storage: ctx.storage,
       materials: await productionStorageCatalog(async () => release),
       packageRoot: config.packageRoot,
+      stagingArea: config.stagingArea,
+      owns: (tenant: string) =>
+        (ctx.get(tenantUnitsKey) as TenantUnits | undefined)?.owns(tenant) ?? Promise.resolve(true),
       categories,
       uploads: { idleMs, maxOpen: config.uploads.maxOpen, partBytes: config.uploads.partBytes },
       changed: changes.changed,

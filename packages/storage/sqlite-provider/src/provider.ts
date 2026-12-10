@@ -11,6 +11,7 @@ import { createCore, type Core } from './core.ts'
 import { Domains } from './domains.ts'
 import { syncLog, type SyncLog } from './durability.ts'
 import { checkMaterials } from './materials.ts'
+import { attachNotices, Notices, storageGeneration } from './notices.ts'
 import { createQuery } from './query.ts'
 import { createRead } from './read.ts'
 import { createRegister } from './register.ts'
@@ -22,8 +23,29 @@ export type SqliteStorageInput = Readonly<{
   syncLog?: SyncLog
 }>
 
+/** The domains of one owner in a provider that opens them under the exclusive lock. */
+export type OwnerDomains = Readonly<{
+  locked(domain: string): boolean
+  open(domain: string): Promise<Readonly<{ kind: string; diagnostic?: string }>>
+  release(domain: string): Promise<boolean>
+  opens(domain: string): number
+  fileOf(domain: string): Readonly<{ dev: number; ino: number }> | undefined
+}>
+
+/** The Worker slots of one provider: what it uses, and what it may use. A new limit is answered once every Worker that could leave for it has left. */
+export type WorkerSlots = Readonly<{
+  state(): Readonly<{ limit: number; used: number; waiting: number }>
+  limit(most: number): Promise<void>
+}>
+
 export type CreateSqliteStorageResult =
-  | Readonly<{ kind: 'created'; storage: SqlStorage; control: StorageControl }>
+  | Readonly<{
+      kind: 'created'
+      storage: SqlStorage
+      control: StorageControl
+      owned: OwnerDomains
+      workers: WorkerSlots
+    }>
   | Readonly<{
       kind: 'rejected'
       reason: 'config_invalid' | 'material_invalid' | 'declared_combination_invalid'
@@ -79,19 +101,40 @@ export async function createSqliteStorage(
           slotFreed: () => core.readers.slotFreed(),
         },
         statements: (domain, deltas) => core.readings.statements(domain, deltas),
+        settled: (domain, set) => core.readings.settled(domain, set.participants, set.operations),
       }),
     input.syncLog ?? syncLog,
   )
+  const notices = new Notices(storageGeneration())
   const storage: SqlStorage = {
     database: Object.freeze({}),
     registerCombination: createRegister(core),
-    commit: createCommit(core),
+    commit: createCommit(core, notices),
     query: createQuery(core),
     read: createRead(core),
+  }
+  attachNotices(storage, notices)
+  const owned: OwnerDomains = {
+    locked: domain => core.domains.exclusive(domain) && core.domains.peekReady(domain) !== null,
+    open: async domain => {
+      const outcome = await core.domains.ensure(domain, null)
+      return 'diagnostic' in outcome
+        ? { kind: outcome.kind, diagnostic: outcome.diagnostic }
+        : { kind: outcome.kind }
+    },
+    release: domain => core.domains.release(domain),
+    opens: domain => core.domains.opens(domain),
+    fileOf: domain =>
+      core.domains.exclusive(domain) ? core.domains.peekReady(domain)?.file : undefined,
   }
   return {
     kind: 'created',
     storage,
+    owned,
+    workers: {
+      state: () => core.domains.workerState(),
+      limit: most => core.domains.limitWorkers(most),
+    },
     control: createControl({
       config: core.config,
       lifecycle: core.lifecycle,

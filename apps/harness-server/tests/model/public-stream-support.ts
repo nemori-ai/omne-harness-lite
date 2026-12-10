@@ -140,7 +140,7 @@ export function storedCalls(
   walk(storageRoot)
   const found: { call: string; reference: ModelInvocationRef }[] = []
   for (const file of files) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const table = db
         .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'md_call'`)

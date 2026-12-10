@@ -1,7 +1,7 @@
 {
   "member": "mcp-authorization",
   "model": "models/Authorization.tla",
-  "scope": "finite model: Authorization (one OAuth grant: two connections begun, two requests at once, two refreshes answered). Safety only. No refinement proof to the implementation; no real authorization server, transport or storage.",
+  "scope": "finite models. Authorization: one OAuth grant in one process (two connections begun, two requests at once, two refreshes answered). RefreshAcross: the same grant refreshed by two or three processes over one store, two refreshes each, with a revocation and a scope request. Safety only. No refinement proof to the implementation; no real authorization server, transport or storage.",
   "workers": 2,
   "timeoutSeconds": 600,
   "cases": [
@@ -9,6 +9,18 @@
       "name": "authz-valid",
       "model": "models/Authorization.tla",
       "config": "models/authz-valid.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "across-valid",
+      "model": "models/RefreshAcross.tla",
+      "config": "models/across-valid.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "across-valid-three",
+      "model": "models/RefreshAcross.tla",
+      "config": "models/across-valid-three.cfg",
       "expected": "complete"
     }
   ],
@@ -48,6 +60,24 @@
       "model": "models/Authorization.tla",
       "config": "models/authz-bad-reconnect-on-unknown.cfg",
       "expected": "P_ReconnectAfterRefusal"
+    },
+    {
+      "name": "across-bad-reconnect-unchecked",
+      "model": "models/RefreshAcross.tla",
+      "config": "models/across-bad-reconnect-unchecked.cfg",
+      "expected": "P_RefusalChecked"
+    },
+    {
+      "name": "across-bad-no-take-back",
+      "model": "models/RefreshAcross.tla",
+      "config": "models/across-bad-no-take-back.cfg",
+      "expected": "P_NoFalseReconnect"
+    },
+    {
+      "name": "across-bad-take-back-any-ask",
+      "model": "models/RefreshAcross.tla",
+      "config": "models/across-bad-take-back-any-ask.cfg",
+      "expected": "P_AskKept"
     }
   ]
 }

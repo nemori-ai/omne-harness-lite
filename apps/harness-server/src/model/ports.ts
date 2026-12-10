@@ -1,10 +1,14 @@
 import type { Context } from '@deepseek-ai/cordis'
+import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
+import type { UnitPeers } from '@omne-harness/sqlite-provider'
 import type { ModelHostPort, ModelReadersPort, ModelRecordsPort } from './composition.ts'
 
 export type ModelRowPorts = Readonly<{
   records: ModelRecordsPort
   host: ModelHostPort
   readers: ModelReadersPort
+  /** Issues the work principal of a session in this process; what a call or result from another process acts under here. */
+  sessionWork(): SessionWorkPrincipals<unknown> | undefined
 }>
 
 const registered = new WeakMap<Context, ModelRowPorts>()
@@ -27,4 +31,25 @@ export function modelHostPortOf(ctx: Context): ModelHostPort | undefined {
 
 export function modelReadersPortOf(ctx: Context): ModelReadersPort | undefined {
   return registered.get(ctx.root)?.readers
+}
+
+export function modelSessionWorkOf(ctx: Context): SessionWorkPrincipals<unknown> | undefined {
+  return registered.get(ctx.root)?.sessionWork()
+}
+
+/** What the row that sees the storage lays for the crossing of the model runtime: the unit port, and the session of an execution. */
+export type ModelCrossingGround = Readonly<{
+  peers: UnitPeers | undefined
+  sessionOfExecution(tenant: string, execution: string): Promise<string | null | undefined>
+}>
+
+const grounds = new WeakMap<Context, ModelCrossingGround>()
+
+export function layModelCrossingGround(ctx: Context, ground: ModelCrossingGround): () => void {
+  grounds.set(ctx.root, ground)
+  return () => void (grounds.get(ctx.root) === ground && grounds.delete(ctx.root))
+}
+
+export function modelCrossingGroundOf(ctx: Context): ModelCrossingGround | undefined {
+  return grounds.get(ctx.root)
 }

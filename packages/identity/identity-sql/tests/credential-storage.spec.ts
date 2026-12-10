@@ -81,7 +81,7 @@ it('stores scrypt material only, and no output quotes the credential or the proo
     expect(text.includes('<the proof itself>')).toBe(true)
     expect(text.split('<the proof itself>').length - 1).toBe(1)
 
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const row = db
         .prepare(

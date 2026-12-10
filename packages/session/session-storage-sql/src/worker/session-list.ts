@@ -6,9 +6,13 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
-import { plainOf } from '../codec.ts'
-import { STANDING_COLUMNS } from './list-standing.ts'
-import { oneRow, type Executor } from './support.ts'
+import { decodeValue, plainOf } from '../codec.ts'
+import {
+  SessionDirectoryExpectedSchema,
+  sessionDirectoryExpectedText,
+  type SessionDirectoryOperation,
+} from '../session-projection.ts'
+import { oneRow, text, type Executor } from './support.ts'
 
 export const SESSION_LIST_VERSION = 1n
 const VERSION = SESSION_LIST_VERSION
@@ -63,8 +67,7 @@ export function howArchived(entries: readonly HistoryEntry[]): 'person' | 'auto'
 }
 
 // The archive row moves with the lifecycle: written by the commit that archives, gone on unarchive.
-function writeArchive(
-  port: Executor,
+function archiveOps(
   scope: Readonly<{ tenant: string; session: string }>,
   change: Readonly<{
     previous: Pick<WorkSnapshot, 'lifecycle'> | null
@@ -72,30 +75,26 @@ function writeArchive(
     at: string | null
   }>,
   entries: readonly HistoryEntry[],
-): void {
+): readonly SessionDirectoryOperation[] {
   const { tenant, session } = scope
   const was = change.previous?.lifecycle === 'archived'
   const is = change.snapshot.lifecycle === 'archived'
-  if (was && !is)
-    port.execute('DELETE FROM sl_session_archive WHERE tenant = ? AND session = ?', [
-      tenant,
-      session,
-    ])
-  if (was || !is) return
-  port.execute(
-    'INSERT OR REPLACE INTO sl_session_archive (tenant, session, archived_at, archived_by) VALUES (?, ?, ?, ?)',
-    [tenant, session, change.at, howArchived(entries)],
-  )
+  if (was && !is) return [{ kind: 'archive-remove', tenant, session }]
+  if (was || !is) return []
+  return [
+    {
+      kind: 'archive',
+      row: { tenant, session, archived_at: change.at, archived_by: howArchived(entries) },
+    },
+  ]
 }
 
 type Standing = Pick<WorkSnapshot, 'relation' | 'attendance' | 'tree'>
-/** What a creation entry says of the standing of its session, as the migration reads it. */
 export type CreatedStanding = Readonly<{
   creation: Pick<SessionCreation, 'relation' | 'attendance' | 'definition'>
   tree?: SessionTree
 }>
 
-/** The standing columns of one list row, in the order of the schema. */
 export function standingColumns(
   session: string,
   standing: Standing,
@@ -113,10 +112,56 @@ export function standingColumns(
   ]
 }
 
-/** The standing is read only from the snapshot of the commit that creates the session. */
+type Carried = Readonly<{
+  pending: readonly string[]
+  scopes: readonly Readonly<{ scope: string; generation: string }>[]
+}>
+
+const EMPTY_CARRIED: Carried = { pending: [], scopes: [] }
+
+function carriedExpectation(state: unknown): Carried {
+  if (state === null || state === undefined) return EMPTY_CARRIED
+  try {
+    const parsed = SessionDirectoryExpectedSchema.safeParse(
+      decodeValue(JSON.parse(String(state)) as never),
+    )
+    return parsed.success ? parsed.data : EMPTY_CARRIED
+  } catch {
+    return EMPTY_CARRIED
+  }
+}
+
 type Listed = Pick<WorkSnapshot, 'lifecycle'> & Partial<Pick<WorkSnapshot, 'definition'>> & Standing
 
-export function writeSessionList(
+type CachedRow = ReturnType<typeof oneRow>
+
+function timesOf(
+  row: CachedRow,
+  batch: Readonly<{
+    at: string | null
+    previous: Pick<WorkSnapshot, 'lifecycle'> | null
+    entries: readonly HistoryEntry[]
+  }>,
+) {
+  const { at, previous, entries } = batch
+  const active = previous === null || entries.some(entry => ACTIVITY_KINDS.has(entry.kind))
+  const born = previous === null ? at : null
+  return {
+    lastActivityAt: active ? at : nullable(row?.['last_activity_at'] ?? null),
+    created: row === undefined ? born : nullable(row['created_at']),
+  }
+}
+
+function labelsOf(row: CachedRow, snapshot: Listed, entries: readonly HistoryEntry[]) {
+  const kept = row === undefined ? '' : text(row['definition'])
+  return {
+    title: nullable(row?.['title'] ?? null) ?? titleOf(entries),
+    definition: snapshot.definition?.name ?? kept,
+  }
+}
+
+/** The commit time lands here; the tenant's directory row follows as a projection, in its own commit. */
+export function planSessionDirectory(
   port: Executor,
   batch: Readonly<{
     tenant: string
@@ -126,8 +171,11 @@ export function writeSessionList(
     previous: Pick<WorkSnapshot, 'lifecycle'> | null
     snapshot: Listed
     entries: readonly HistoryEntry[]
+    // Left out by commits that cannot change them (compaction); the carried expectation then stands.
+    pending?: readonly string[]
+    scopes?: readonly Readonly<{ scope: string; generation: string }>[]
   }>,
-): void {
+): readonly SessionDirectoryOperation[] {
   const { tenant, session, seq, at, previous, snapshot, entries } = batch
   port.execute('INSERT INTO sl_commit_time (tenant, session, commit_seq, at) VALUES (?, ?, ?, ?)', [
     tenant,
@@ -137,24 +185,51 @@ export function writeSessionList(
   ])
   const row = oneRow(
     port,
-    'SELECT created_at, last_activity_at, title FROM sl_session_list WHERE tenant = ? AND session = ? LIMIT 1',
+    'SELECT created_at, last_activity_at, title, definition, state, seq FROM sl_directory_cache WHERE tenant = ? AND session = ? LIMIT 1',
     [tenant, session],
   )
-  const active = previous === null || entries.some(entry => ACTIVITY_KINDS.has(entry.kind))
-  const lastActivityAt = active ? at : nullable(row?.['last_activity_at'] ?? null)
-  const title = nullable(row?.['title'] ?? null) ?? titleOf(entries)
-  if (row === undefined) {
-    if (snapshot.definition === undefined) throw new Error('a list row needs the definition')
-    const standing = standingColumns(session, snapshot, snapshot.definition.name)
-    const created = previous === null ? at : null
-    port.execute(
-      `INSERT INTO sl_session_list (tenant, session, created_at, last_activity_at, lifecycle, title, version, ${STANDING_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [tenant, session, created, lastActivityAt, snapshot.lifecycle, title, VERSION, ...standing],
-    )
-  } else
-    port.execute(
-      'UPDATE sl_session_list SET last_activity_at = ?, lifecycle = ?, title = ?, version = ? WHERE tenant = ? AND session = ?',
-      [lastActivityAt, snapshot.lifecycle, title, VERSION, tenant, session],
-    )
-  writeArchive(port, { tenant, session }, { previous, snapshot, at }, entries)
+  // A projection that arrives with an older seq must not undo what a newer one wrote (E1).
+  if (row !== undefined && Number(row['seq']) >= Number(seq)) return []
+  const { created, lastActivityAt } = timesOf(row, batch)
+  const { title, definition } = labelsOf(row, snapshot, entries)
+  port.execute(
+    'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, definition, seq) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [tenant, session, created, lastActivityAt, title, definition, seq],
+  )
+  const standing = standingColumns(session, snapshot, definition)
+  const [relationKind, parent, origin, root, depth, attendance] = standing
+  const directory: SessionDirectoryOperation = {
+    kind: 'directory',
+    row: {
+      tenant,
+      session,
+      created_at: created,
+      last_activity_at: lastActivityAt,
+      lifecycle: snapshot.lifecycle,
+      title,
+      version: Number(VERSION),
+      seq: Number(seq),
+      relation_kind: String(relationKind),
+      parent: nullable(parent),
+      origin: nullable(origin),
+      root: String(root),
+      depth: Number(depth),
+      attendance: String(attendance),
+      definition,
+    },
+  }
+  const archive = archiveOps({ tenant, session }, { previous, snapshot, at }, entries)
+  const carried = carriedExpectation(row?.['state'])
+  const expected = sessionDirectoryExpectedText({
+    directory: directory.row,
+    archive: archive.find(op => op.kind === 'archive')?.row ?? null,
+    pending: batch.pending ?? carried.pending,
+    scopes: batch.scopes ?? carried.scopes,
+  })
+  port.execute('UPDATE sl_directory_cache SET state = ? WHERE tenant = ? AND session = ?', [
+    expected,
+    tenant,
+    session,
+  ])
+  return [directory, ...archive]
 }

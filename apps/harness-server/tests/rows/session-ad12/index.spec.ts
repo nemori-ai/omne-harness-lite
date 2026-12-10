@@ -162,6 +162,7 @@ describe('the session-ad12 row: declaration', () => {
     expect(rowDeclarationOf(sessionAd12Row)).toEqual({
       row: 'session-ad12',
       implementation: 'real',
+      swap: 'rerun',
       manifest: {
         provides: ['sessionContextInput'],
         injects: ['runtimeContext'],

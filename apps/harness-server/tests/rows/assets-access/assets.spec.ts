@@ -10,6 +10,23 @@ import { until } from '../../support/listening.ts'
 import { tenantOf, type ProtocolClients } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsThenText } from '../../support/release-tree.ts'
 
+const OFFICIAL_SKILLS = [
+  'connect-service',
+  'connect-source',
+  'drb',
+  'extending-the-app',
+  'skill-authoring',
+  'skin-authoring',
+  'watch-and-report',
+  'widget-authoring',
+] as const
+const officialSkill = (name: string) => ({
+  name,
+  holding: `official/skill/${name}`,
+  origin: 'official',
+  enabled: true,
+})
+
 type Assets = ProtocolClients['assets']
 
 const SKILL = `---
@@ -142,24 +159,7 @@ describe('assets/v1 asset operations on the release tree', () => {
             outcome: 'succeeded',
             body: {
               items: [
-                {
-                  name: 'extending-the-app',
-                  holding: 'official/skill/extending-the-app',
-                  origin: 'official',
-                  enabled: true,
-                },
-                {
-                  name: 'skill-authoring',
-                  holding: 'official/skill/skill-authoring',
-                  origin: 'official',
-                  enabled: true,
-                },
-                {
-                  name: 'skin-authoring',
-                  holding: 'official/skill/skin-authoring',
-                  origin: 'official',
-                  enabled: true,
-                },
+                ...OFFICIAL_SKILLS.map(officialSkill),
                 {
                   name: 'review',
                   holding: made.body.holding,
@@ -205,26 +205,7 @@ describe('assets/v1 asset operations on the release tree', () => {
           ).toMatchObject({
             outcome: 'succeeded',
             body: {
-              items: [
-                {
-                  name: 'extending-the-app',
-                  holding: 'official/skill/extending-the-app',
-                  origin: 'official',
-                  enabled: true,
-                },
-                {
-                  name: 'skill-authoring',
-                  holding: 'official/skill/skill-authoring',
-                  origin: 'official',
-                  enabled: true,
-                },
-                {
-                  name: 'skin-authoring',
-                  holding: 'official/skill/skin-authoring',
-                  origin: 'official',
-                  enabled: true,
-                },
-              ],
+              items: OFFICIAL_SKILLS.map(officialSkill),
             },
           })
           await until(() => frames.length >= 3, 'a frame after the holding changes', 10_000)

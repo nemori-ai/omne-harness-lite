@@ -45,6 +45,10 @@ export type ScheduleLocalApplication = Readonly<{
   queries: ScheduleQueries
   /** One round of the dispatcher now; absent without dispatch. */
   round?: () => Promise<unknown>
+  /** A round soon, and the periodic rounds back: for whoever comes to do the work of the scope. */
+  wake?: () => void
+  /** After a commit to the scope made outside this application: a round only when a read finds work. */
+  look?: () => Promise<void>
   /** Reading, cancelling and directly starting Jobs; absent without dispatch. */
   jobs?: ScheduleJobs
   /** The schedules of an owner, not ended, whose new session selects this DRB. */
@@ -99,7 +103,9 @@ export async function createScheduleLocalApplication(
     const managed = dispatcher === undefined ? commands : waking(commands, dispatcher.wake)
     return {
       ...bindLifetime(managed, queries, dispose, jobs, backend.intending),
-      ...(dispatcher === undefined ? {} : { round: dispatcher.round }),
+      ...(dispatcher === undefined
+        ? {}
+        : { round: dispatcher.round, wake: dispatcher.wake, look: dispatcher.look }),
     }
   } catch (error) {
     try {

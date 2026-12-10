@@ -24,6 +24,7 @@ import {
 import type {
   DomainRef,
   JsonValue,
+  SessionDomainLookup,
   SqlStorage,
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
@@ -37,10 +38,13 @@ import { createSessionCompactionInputs } from '../compaction-inputs.ts'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { canonical } from '../testing/canonical.ts'
 import { readOutput } from './journal-read.ts'
+import { resolveSessionDomain } from './journal-state.ts'
 
 export type SessionCompactionInputsOptions<P> = Readonly<{
   storage: SqlStorage
   tenantDomainLookup: TenantDomainLookup
+  /** Where a session's facts live, when the assembly keeps them apart from the tenant's. */
+  sessionDomainLookup?: SessionDomainLookup
   sessionAccessCheck: SessionAccessCheck<P>
   combination: JournalCombination
   sessionOf(input: Access<P> & Readonly<{ execution: AgentExecutionId }>): Reply<SessionId>
@@ -97,15 +101,9 @@ async function scopeOf<P>(
     })
     if (allowed.kind === 'denied') return fail(denied())
     if (allowed.kind === 'unavailable') return fail(unavailable(allowed.diagnostic))
-    const domain = await options.tenantDomainLookup.lookup({ tenant: tenant.value })
-    if (domain.kind !== 'ready')
-      return fail(
-        unavailable(
-          domain.kind === 'unregistered'
-            ? 'the tenant has no transaction domain'
-            : domain.diagnostic,
-        ),
-      )
+    // The frozen input, the entry messages and the history check are the session's own facts.
+    const domain = await resolveSessionDomain(options, tenant.value, session.ok)
+    if (domain.kind !== 'ready') return fail(unavailable(domain.diagnostic))
     return succeed({ tenant: tenant.value, session: session.ok, domain: domain.domain })
   } catch {
     return fail(unavailable('the input access or domain check threw'))

@@ -40,6 +40,12 @@ import {
   type SessionPermissionMappedSource,
 } from '../../../src/rows/governance/session-permission-settings.ts'
 import { sessionPermissionBasisParticipant } from '../../../dist/rows/governance/session-permission-basis.js'
+import {
+  SESSION_PERMISSION_CARRIED,
+  SESSION_PERMISSION_SOURCES,
+  sessionPermissionCarriedParticipant,
+  sessionPermissionSourcesParticipant,
+} from '../../../dist/rows/governance/session-permission-sources.js'
 
 type Principal = ActingForTenantPrincipal
 type Change = Extract<SessionCommand, { kind: 'change' }>
@@ -69,9 +75,18 @@ it.each(['set', 'organization-deny', 'tenant-deny', 'selected-source'] as const)
         ...session.participants,
         ...catalog.participants,
         ...Object.values(bases),
+        sessionPermissionSourcesParticipant(),
+        sessionPermissionCarriedParticipant(),
       ],
       extraMigrations: [...session.migrations, ...catalog.migrations],
       extraReadHandlers: session.readHandlers,
+      projectionMembers: [
+        'governance.target-projection',
+        'settings.value-projection',
+        'harness.governance-target-snapshot',
+        'governance.definition-projection',
+        SESSION_PERMISSION_SOURCES.participant,
+      ],
     })
     closed.push(() => w.close())
     const registry = createSettingsRegistry({ capacity: 16 })
@@ -166,8 +181,7 @@ it.each(['set', 'organization-deny', 'tenant-deny', 'selected-source'] as const)
         'execution-record',
         'session',
         bases.mapped.participant,
-        'governance.definition-projection',
-        ...w.snapshotParticipants,
+        SESSION_PERMISSION_CARRIED.participant,
       ]),
     ])
     const unused = await w.register('session-clear', [
@@ -198,6 +212,7 @@ it.each(['set', 'organization-deny', 'tenant-deny', 'selected-source'] as const)
       domain: w.domain,
       epoch: w.epoch,
       storage: { read },
+      read: w.extendedRead,
       login: () => w.identityGovernance,
       settings: createSessionPermissionSettingsResolver({
         read: request => readSettings(request),

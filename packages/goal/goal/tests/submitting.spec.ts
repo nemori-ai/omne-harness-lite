@@ -47,8 +47,9 @@ const BOTH = [one('A1'), one('A2')]
 async function handedOver(
   how: (w: ReturnType<typeof world>) => void = () => undefined,
   wrap: Parameters<typeof world>[0] = store => store,
+  hands?: Parameters<typeof world>[2],
 ) {
-  const w = world(wrap)
+  const w = world(wrap, undefined, hands)
   const proposal = { kind: 'set', draft: SNAKE } as const
   value(await w.goals.write(OWNER, w.direct({ proposal })))
   w.history.made(write(1))
@@ -103,6 +104,19 @@ describe('a batch handed over to the examining side', () => {
     await w.goals.reconcile(TENANT)
     value(await w.goals.track(AGENT, { session: SESSION, patch: { notes: ['在等查验'] } }))
     expect(w.examining.asked).toEqual([BATCH])
+  })
+
+  it('is left to the process that examines for the tenant: a write elsewhere hands nothing over and the batch stays owed', async () => {
+    const elsewhere = await handedOver(undefined, undefined, () => Promise.resolve(false))
+    expect(elsewhere.ended).toEqual({ kind: 'pass' })
+    expect(elsewhere.examining.handed).toEqual([])
+    expect(elsewhere.record().examination.batch).toMatchObject({
+      criteria: ['A1', 'A2'],
+      delivery: 'owed',
+    })
+    await elsewhere.goals.reconcile(TENANT)
+    expect(elsewhere.examining.handed).toHaveLength(1)
+    expect(elsewhere.record().examination.batch).toMatchObject({ delivery: 'handed' })
   })
 
   it('is not handed over while what its brief needs cannot be read: it stays owed and is tried again', async () => {

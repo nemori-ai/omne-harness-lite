@@ -1,7 +1,7 @@
 import type { SubscriptionState } from '@omne-harness/mcp-contract'
 
-/** Why one kind of event of one source is looked at now. `quiet`: nothing of its own changed. */
-export type Cause = 'start' | 'endpoint' | 'demand' | 'quiet'
+/** Why one kind is looked at now. `quiet`: nothing of its own changed. `elsewhere`: the tenant committed in some process, and it is `endpoint` only if a source came out different. */
+export type Cause = 'start' | 'endpoint' | 'demand' | 'elsewhere' | 'quiet'
 
 export type Step = 'subscribe' | 'unsubscribe' | 'resubscribe' | 'keep'
 

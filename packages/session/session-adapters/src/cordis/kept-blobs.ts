@@ -11,15 +11,36 @@ import {
 import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
 import { blobRowDigest } from './journal-batch.ts'
 import { readOutput } from './journal-read.ts'
+import type { DomainResolution } from './journal-state.ts'
 
 /** The key a blob row is kept under: the sha256 of its payload, written with its algorithm. */
 export const rowDigestOf = (payload: string): string =>
   `sha256:${createHash('sha256').update(payload).digest('hex')}`
 
+export type KeptAt = Readonly<{ execution?: string | undefined; session?: string | undefined }>
+
 export type KeptBlobsOptions = Readonly<{
   storage: SqlStorage
   tenantDomainLookup: TenantDomainLookup
+  /** Sessions keep domains of their own: where the session a thing was kept for keeps its facts. */
+  keptDomain?: (tenant: string, at: KeptAt) => Promise<DomainResolution>
 }>
+
+async function tenantDomainOf(
+  lookup: TenantDomainLookup,
+  tenant: string,
+): Promise<DomainResolution> {
+  let found
+  try {
+    found = await lookup.lookup({ tenant })
+  } catch (error) {
+    return { kind: 'unavailable', diagnostic: `tenant domain lookup threw: ${String(error)}` }
+  }
+  if (found.kind === 'ready') return { kind: 'ready', domain: found.domain }
+  const diagnostic =
+    found.kind === 'unregistered' ? 'the tenant has no transaction domain' : found.diagnostic
+  return { kind: 'unavailable', diagnostic }
+}
 
 /** Who reads, for which action, and what it calls the thing kept: its failures are told in those words. */
 export type KeptReader = Readonly<{ owner: string; action: string; what: string }>
@@ -48,25 +69,17 @@ const unavailable = (owner: string, diagnostic: string): Failure => ({
 export async function readKeptBlob(
   options: KeptBlobsOptions,
   reader: KeptReader,
-  input: Readonly<{ tenant: TenantId; digest: string }>,
+  input: Readonly<{ tenant: TenantId; digest: string }> & KeptAt,
 ): Promise<Outcome<string, Failure>> {
   const { owner, action, what } = reader
-  const { tenant, digest } = input
+  const { tenant, digest, execution, session } = input
   const text = tenantCodec.encode(tenant)
   if (!text.ok) return fail({ kind: 'denied', action })
-  let found
-  try {
-    found = await options.tenantDomainLookup.lookup({ tenant: text.value })
-  } catch (error) {
-    return fail(unavailable(owner, `tenant domain lookup threw: ${String(error)}`))
-  }
-  if (found.kind !== 'ready')
-    return fail(
-      unavailable(
-        owner,
-        found.kind === 'unregistered' ? 'the tenant has no transaction domain' : found.diagnostic,
-      ),
-    )
+  const found =
+    options.keptDomain === undefined
+      ? await tenantDomainOf(options.tenantDomainLookup, text.value)
+      : await options.keptDomain(text.value, { execution, session })
+  if (found.kind !== 'ready') return fail(unavailable(owner, found.diagnostic))
   const result = await readOutput(options.storage, {
     domain: found.domain,
     handler: EXECUTION_RECORD_HANDLERS.blob,
@@ -84,11 +97,12 @@ export async function readKeptBlob(
 /** A value a record of a session refers to by the digest of its canonical form, kept for its readers in the shared rows. */
 export async function readKeptValue(
   options: KeptBlobsOptions,
-  input: Readonly<{ tenant: TenantId; digest: string }>,
+  input: Readonly<{ tenant: TenantId; digest: string; session?: string | undefined }>,
 ): Promise<Outcome<JsonValue, Failure>> {
   const kept = await readKeptBlob(options, VALUES, {
     tenant: input.tenant,
     digest: blobRowDigest(input.digest),
+    session: input.session,
   })
   if ('failure' in kept) return kept
   const read = readJsonText(kept.ok, UNBOUNDED)

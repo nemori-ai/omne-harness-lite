@@ -27,6 +27,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
 import type { SchemaProvider } from '@omne-harness/schema-provider'
 import type { LocalToolRuntimeInput } from '@omne-harness/tool-host-local/cordis'
+import type { UnitPeers } from '@omne-harness/sqlite-provider'
 import { createDueTenants, type DueTenants } from './body-sweep.ts'
 
 export type ToolRuntimeBundle = ReturnType<typeof createLocalToolRuntimePlugins> &
@@ -38,6 +39,8 @@ export type ToolRuntimeBundle = ReturnType<typeof createLocalToolRuntimePlugins>
 export type ToolSqlPorts = Readonly<{
   store: ToolLedgerStore
   bodies: NonNullable<LocalToolRuntimeInput['bodies']>
+  /** The unit port of the storage this row was given; none in a process that holds no units of its own. */
+  peers: UnitPeers | undefined
 }>
 
 type Witnessed = { execution: string; sources: Set<string> }

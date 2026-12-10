@@ -61,7 +61,7 @@ describe('WalMaintainer', () => {
   })
 
   const holdReader = (): void => {
-    reader = new DatabaseSync(join(dir, 'm.sqlite'), { readOnly: true })
+    reader = new DatabaseSync(join(dir, 'm.sqlite'), { readOnly: true, timeout: 5000 })
     reader.exec('begin')
     reader.prepare('select count(*) from t').get()
   }
@@ -154,7 +154,7 @@ describe('write-stopped through the provider', () => {
       'domains',
       `${Buffer.from(DOMAIN).toString('hex')}.sqlite`,
     )
-    const reader = new DatabaseSync(file, { readOnly: true })
+    const reader = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     reader.exec('begin')
     reader.prepare('select count(*) from t_ledger').get()
     try {

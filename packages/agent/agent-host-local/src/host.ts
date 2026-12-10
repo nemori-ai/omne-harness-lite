@@ -82,7 +82,12 @@ export type HostInput = Readonly<{
   lostContact?: LostContact
 }>
 
-export type LostContact = (instance: AgentInstanceId) => DurableEvidence | null
+/** The assembly's proof that an instance this host does not run is gone. `about` names the execution the
+ *  question is asked for, so a proof that holds for one unit of work only can be scoped to it. */
+export type LostContact = (
+  instance: AgentInstanceId,
+  about: Readonly<{ tenant: TenantId; execution: AgentExecutionId }>,
+) => DurableEvidence | null | Promise<DurableEvidence | null>
 
 export type Host = Readonly<{
   instanceHost: AgentInstanceHost<unknown> &

@@ -455,15 +455,20 @@ export function createAssetsLocal(input: AssetsLocalOptions): AssetsLocal {
       return (closed ??= Promise.allSettled(active).then(() => undefined))
     },
   }
-  const packages = createPublishedPackages({
+  const packages = packagesOf(options, options.domain.scope.tenant, packageRecordsOf(local))
+  return { ...local, packages, uploads: uploadsOf(options) }
+}
+
+function packagesOf(options: AssetsLocalOptions, holdingScope: string, records: PackageRecords) {
+  return createPublishedPackages({
     root: options.packageRoot,
-    holdingScope: options.domain.scope.tenant,
+    stagingArea: options.stagingArea,
+    holdingScope,
     categories: options.categories,
     afterStep: options.afterPackageStep,
-    durability: options.packageDurability,
-    records: packageRecordsOf(local),
+    packageDurability: options.packageDurability,
+    records,
   })
-  return { ...local, packages, uploads: uploadsOf(options) }
 }
 
 function uploadsOf(options: AssetsLocalOptions) {
@@ -471,6 +476,7 @@ function uploadsOf(options: AssetsLocalOptions) {
     root: options.uploads === undefined ? undefined : options.packageRoot,
     categories: options.categories,
     policy: options.uploads ?? { idleMs: 0, maxOpen: 0, partBytes: 0 },
+    files: options.packageDurability,
     clock: options.clock,
   })
 }

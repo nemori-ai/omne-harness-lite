@@ -21,7 +21,16 @@ describe('public entries', () => {
   it('exports the port factories, the binding and scope owner sources, the notifier registration and the materials, and nothing else at the root', async () => {
     const root = (await import('@omne-harness/session-storage-sql')) as Record<string, unknown>
     expect(Object.keys(root).sort()).toEqual([
+      'SESSION_DIRECTORY',
+      'SESSION_DIRECTORY_FACT',
+      'SESSION_DIRECTORY_MIGRATION',
+      'SESSION_DIRECTORY_PROTOCOL',
       'SESSION_PARTICIPANT',
+      'SessionDirectoryCurrentSchema',
+      'SessionDirectoryExpectedSchema',
+      'SessionDirectoryFactsSchema',
+      'SessionDirectoryOperationSchema',
+      'SessionExecutionRowSchema',
       'createSearchCursorSeal',
       'createSessionPrincipalBindings',
       'createSessionScopeOwners',
@@ -29,6 +38,8 @@ describe('public entries', () => {
       'createSessionStorage',
       'createSessionStoragePair',
       'registerSessionNotifier',
+      'registerSessionProjector',
+      'sessionDirectoryExpectedText',
       'sessionStorageMaterials',
     ])
   })

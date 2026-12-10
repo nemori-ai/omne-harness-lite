@@ -1,7 +1,12 @@
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { Media } from '@omne-harness/media-contract'
-import type { TenantDomainListing } from '@omne-harness/sql-contract'
-import type { Next } from '@omne-harness/time-source'
+import {
+  rested,
+  type Next,
+  type Rested,
+  type RestedOptions,
+  type TimeSource,
+} from '@omne-harness/time-source'
 
 export type MediaSweepPorts = Readonly<{
   /** The custody now; undefined while media is not loaded. */
@@ -31,14 +36,23 @@ export async function sweepTenant(ports: MediaSweepPorts, tenant: string): Promi
   return swept.ok.next === null ? 'rest' : { at: Date.parse(swept.ok.next) }
 }
 
-/** The tenants that have a storage domain of their own now. The start cannot go on while the directory cannot say: it throws. */
-export async function tenantsToSweep(
-  listing: () => Promise<TenantDomainListing>,
-): Promise<string[]> {
-  const listed = await listing()
-  if (listed.kind !== 'ready') throw new Error(`the tenants are not listed: ${listed.kind}`)
-  return listed.entries.flatMap(({ tenant, domain }): string[] => {
-    const key = domain.scope.kind === 'tenant' ? tenantKey(tenant) : null
-    return key === null ? [] : [key]
-  })
+/** The rounds of the tenants this process holds. A round of a tenant it does not hold, woken or come due after the hold ended, sweeps nothing and rests. */
+export function heldSweeps(
+  time: TimeSource,
+  ports: MediaSweepPorts,
+  held: () => readonly string[],
+  options: RestedOptions & Readonly<{ warn(error: unknown): void }>,
+): Rested<string> {
+  const { warn, ...waits } = options
+  return rested<string>(
+    time,
+    async tenant => {
+      if (!held().includes(tenant)) return 'rest'
+      return sweepTenant(ports, tenant).catch((error: unknown) => {
+        warn(error)
+        throw error
+      })
+    },
+    waits,
+  )
 }

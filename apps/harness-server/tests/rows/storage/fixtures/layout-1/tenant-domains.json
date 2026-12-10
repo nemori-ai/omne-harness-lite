@@ -1,0 +1,8 @@
+{
+  "format": "tenant-domain-directory/1",
+  "domainRule": "organization-account/1",
+  "tenants": [
+    "{\"organization\":\"org_app1st0rage000000000000000\",\"account\":\"acc_app1st0rage000000000000000\"}",
+    "{\"organization\":\"org_app1st0r0ther0000000000000\",\"account\":\"acc_app1st0r0ther0000000000000\"}"
+  ]
+}

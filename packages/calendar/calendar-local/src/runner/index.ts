@@ -19,6 +19,9 @@ export type {
   CalendarRunnerStop,
 } from './events.ts'
 
+const elsewhere = async (owns: (() => Promise<boolean>) | undefined): Promise<boolean> =>
+  owns !== undefined && !(await owns())
+
 export function createCalendarSupplyRunner(options: CalendarSupplyRunnerOptions) {
   const { supply, ...configuration } = options
   const config = calendarRunnerConfigurationSchema.parse(configuration)
@@ -118,6 +121,7 @@ export function createCalendarSupplyRunner(options: CalendarSupplyRunnerOptions)
     }
     try {
       if (state !== 'running') return { kind: 'stopped', events, observerFailure }
+      if (await elsewhere(config.owns)) return { kind: 'settled', events, observerFailure }
       const context = await config.contextSupplier()
       if (state !== 'running') return { kind: 'stopped', events, observerFailure }
       if (!initialized) await initialize(context, report)
@@ -138,9 +142,7 @@ export function createCalendarSupplyRunner(options: CalendarSupplyRunnerOptions)
       .finally(() => {
         pending = undefined
         if (state === 'running')
-          cancelNext = config.timers.after(config.intervalMs, () => {
-            void tick()
-          })
+          cancelNext = config.timers.after(config.intervalMs, () => void tick())
       })
     return pending
   }

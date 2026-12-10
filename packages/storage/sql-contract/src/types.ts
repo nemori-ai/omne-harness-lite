@@ -10,6 +10,20 @@ export type StorageScope =
   | Readonly<{ kind: 'tenant'; tenant: string }>
   | Readonly<{ kind: 'system' }>
 
+export type HoldAnswer =
+  | Readonly<{ kind: 'opened'; epoch: number; took?: string }>
+  | Readonly<{ kind: 'held'; epoch: number; owner: string }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+export type HoldDomain = (domain: DomainRef) => Promise<HoldAnswer>
+
+/** The epoch this process holds the domain at now, or nothing: asking claims nothing. */
+export type HeldEpoch = (domain: DomainRef) => number | undefined
+
+export type LockedFile = Readonly<{ dev: number; ino: number }>
+
+export type HeldFile = (domain: DomainRef) => LockedFile | undefined
+
 export type DomainRef = Readonly<{
   scope: StorageScope
   transactionDomain: string
@@ -39,7 +53,12 @@ export type CommitRequestV2 = Readonly<{
   releases?: readonly SqlIdentity[]
 }>
 
-export type CommitOptions = Readonly<{ signal?: AbortSignal; share?: string }>
+export type CommitOptions = Readonly<{
+  signal?: AbortSignal
+  share?: string
+  /** The hold this write acts under: a commit whose epoch is no longer the lease answers unknown. */
+  epoch?: number
+}>
 
 export type FailureCategory =
   | 'participant_reported'
@@ -262,6 +281,25 @@ export interface SqlStorage {
   read(input: ReadRequest, options?: ReadOptions): Promise<ReadResult>
 }
 
+export type CommitNotice =
+  | Readonly<{ domain: DomainRef; generation: number; seq: number }>
+  | Readonly<{ kind: 'resubscribed' }>
+
+export interface StorageNotices {
+  subscribe(onNotice: (notice: CommitNotice) => void): () => void
+}
+
+export function noticeIsNewer(
+  lastSeq: number,
+  notice: CommitNotice,
+): notice is Readonly<{
+  domain: DomainRef
+  generation: number
+  seq: number
+}> {
+  return !('kind' in notice) && notice.seq > lastSeq
+}
+
 export type FactKey = Readonly<{ key: string; protocol: string }>
 
 export type MigrationRef = Readonly<{ owner: string; id: string }>
@@ -368,11 +406,13 @@ export type StorageReadCount = Readonly<{
   read: number
   unavailable: number
   cancelled: number
+  kept?: number
 }>
 
 export type StorageCommitCount = Readonly<{
   domain: string
   committed: number
+  operations?: number
   recalled: number
   rolledBack: number
   unknown: number
@@ -385,10 +425,10 @@ export type StorageParticipantCount = Readonly<{
   domain: string
   participant: string
   committed: number
+  operations?: number
   bytes?: number
 }>
 
-/** Only a provider told to count statements gives these; `plan` is the plan SQLite chose the first time it saw the text. */
 export type StorageStatementCount = Readonly<{
   domain: string
   owner: string
@@ -399,7 +439,6 @@ export type StorageStatementCount = Readonly<{
   changes: number
   fullscanSteps: number
   vmSteps: number
-  /** The bytes bound to the runs that changed rows. */
   writtenBytes?: number
   plan: readonly string[]
 }>
@@ -407,6 +446,13 @@ export type StorageStatementCount = Readonly<{
 export type StorageQueryCount = Readonly<{ domain: string; answered: number; unknown: number }>
 
 export type StorageSyncCount = Readonly<{ domain: string; synced: number; failed: number }>
+
+export type StorageWriterCount = Readonly<{
+  domain: string
+  opened: number
+  yielded: number
+  idled: number
+}>
 
 /** What a provider counted at its port since it was created. The counts only grow; a reader takes two and subtracts. */
 export type StorageReadings = Readonly<{
@@ -416,6 +462,7 @@ export type StorageReadings = Readonly<{
   queries: readonly StorageQueryCount[]
   syncs: readonly StorageSyncCount[]
   statements?: readonly StorageStatementCount[]
+  writers?: readonly StorageWriterCount[]
 }>
 
 export type StorageSyncResult =
@@ -426,9 +473,8 @@ export interface StorageControl {
   close(input: Readonly<{ initiator: CloseInitiator }>): Promise<StorageCloseResult>
   assemblyReportSettled(): void
   readings(): StorageReadings
-  /** Answers `synced` once every write that had taken effect when it was called survives a power loss.
-   *  With a tenant, only the domains of that tenant and the system domains are covered. */
-  sync(input?: Readonly<{ tenant?: string }>): Promise<StorageSyncResult>
+  /** `synced` once every write in force at the call survives a power loss, for the tenant or domain named. */
+  sync(input?: Readonly<{ tenant?: string; domain?: string }>): Promise<StorageSyncResult>
 }
 
 export interface StorageHost {
@@ -473,6 +519,11 @@ export type TenantDomainLookupResult =
 
 export interface TenantDomainLookup {
   lookup(input: Readonly<{ tenant: string }>): Promise<TenantDomainLookupResult>
+}
+
+/** The transaction domain of one session's facts, or the tenant's domain when they stay together. */
+export interface SessionDomainLookup {
+  lookup(input: Readonly<{ tenant: string; session: string }>): Promise<TenantDomainLookupResult>
 }
 
 export type OperationIdentityV1 = Readonly<{

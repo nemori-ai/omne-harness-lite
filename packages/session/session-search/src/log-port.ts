@@ -58,4 +58,5 @@ export interface HistoryLogReader {
     input: Readonly<{ tenant: TenantId; points: readonly LogPoint[]; spec: JudgeSpec }>,
   ): Promise<Outcome<readonly (Judged | null)[], 'unavailable'>>
   extract(input: LogRange): Promise<Outcome<LogPage<Extracted>, 'unavailable'>>
+  settle?(): Promise<void>
 }

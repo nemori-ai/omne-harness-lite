@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { localDurableFiles, createSqliteStorage } from '@omne-harness/sqlite-provider'
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -38,7 +39,6 @@ import {
 } from '../../../dist/rows/governance/permission-materials.js'
 import { SUPPORT_PARTICIPANT } from '../../../dist/rows/governance/permission-protocol.js'
 import { projectionReadHandler } from '../../../dist/rows/governance/projection-read.js'
-import { createSqliteStorage } from '@omne-harness/sqlite-provider'
 import {
   createToolAssetCategory,
   toolAssetPublication,
@@ -179,6 +179,7 @@ export async function toolAssetsWorld(
   })
   for (const category of options.categories ?? []) categories.contribute(category)
   const owner = createAssetsLocal({
+    packageDurability: localDurableFiles,
     ...combination,
     domain,
     storage: made.storage,

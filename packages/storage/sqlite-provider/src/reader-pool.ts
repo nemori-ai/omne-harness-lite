@@ -12,10 +12,10 @@ import type { WriteBarrier } from './write-barrier.ts'
 import type { HandlerSpec, ReaderReply } from './worker/reader-protocol.ts'
 import { Places } from './places.ts'
 import { WaitingQueue, type Acquired, type Fit, type Flow } from './waiting.ts'
-import { WorkerExited } from './writer-client.ts'
+import { WorkerExited, type WriterClient } from './writer-client.ts'
 
 export type ReadOutcome =
-  | Readonly<{ kind: 'read'; output: JsonValue }>
+  | Readonly<{ kind: 'read'; output: JsonValue; bytes: number }>
   | Readonly<{ kind: 'cancelled' }>
   | Readonly<{
       kind: 'unavailable'
@@ -53,6 +53,16 @@ const READ_REFUSAL = {
   aborted: { kind: 'cancelled' },
   closing: unavailable('closing'),
 } as const satisfies Record<Exclude<Acquired['kind'], 'granted'>, ReadOutcome>
+
+const specOf = (handler: ReadHandlerDescriptor): HandlerSpec => ({
+  handler: handler.handler,
+  moduleUrl: handler.moduleUrl,
+  codeDigest: handler.codeDigest,
+  readTables: handler.readTables,
+  requiresMigrations: handler.requiresMigrations,
+  maxOutputBytes: handler.maxOutputBytes,
+  maxRowsRead: handler.maxRowsRead,
+})
 
 type Phase = 'queued' | 'assigned' | 'dispatched'
 
@@ -273,28 +283,52 @@ export class ReaderPool {
     return d
   }
 
+  /** Opens the domain of a read that needs it; false when the read ended here instead. */
+  private async opened(task: Task): Promise<boolean> {
+    const { domain } = task.job
+    const closed = this.domains.exclusive(domain) && this.domains.peekReady(domain) === null
+    if (!closed && this.domains.readable(domain) !== null) return true
+    const outcome = await this.domains.ensure(domain, null).catch(() => null)
+    if (outcome === null) this.endQueued(task, unavailable('read_failed', 'provider_error'))
+    else if (task.settled) task.finish()
+    else if (outcome.kind === 'closing') this.endQueued(task, unavailable('closing'))
+    else if (outcome.kind !== 'ready') this.endQueued(task, unavailable('domain_unavailable'))
+    else return true
+    return false
+  }
+
   private async enqueue(task: Task): Promise<void> {
     const { job } = task
-    if (this.domains.readable(job.domain) === null) {
-      let outcome: Awaited<ReturnType<Domains['ensure']>>
-      try {
-        outcome = await this.domains.ensure(job.domain, null)
-      } catch {
-        this.endQueued(task, unavailable('read_failed', 'provider_error'))
-        return
-      }
-      if (task.settled) return task.finish()
-      if (outcome.kind === 'closing') return this.endQueued(task, unavailable('closing'))
-      if (outcome.kind !== 'ready') return this.endQueued(task, unavailable('domain_unavailable'))
-    }
+    if (!(await this.opened(task))) return
     const verified = this.domains.readable(job.domain)
     if (verified === null || scopeKey(verified.scope) !== scopeKey(job.scope))
       return this.endQueued(
         task,
         unavailable(this.closing || this.lifecycle.closing ? 'closing' : 'domain_unavailable'),
       )
+    const writer = this.domains.writeSetReader(job.domain)
+    if (writer !== null) return this.runThrough(task, writer)
     this.park(this.domainState(job.domain), task, false)
     this.pump(job.domain)
+  }
+
+  /** The write set of the domain is open: only its own connection sees what was answered. */
+  private async runThrough(task: Task, writer: WriterClient): Promise<void> {
+    task.phase = 'dispatched'
+    task.startTimer(this.config.readObservationMs, () => task.settle(unavailable('read_timeout')))
+    let outcome: ReadOutcome
+    const unhold = this.domains.hold(task.job.domain)
+    try {
+      const handler = specOf(task.job.handler)
+      const reply = writer.request<ReaderReply>({ kind: 'read', handler, input: task.job.input })
+      outcome = this.outcomeOf(await reply)
+    } catch (error) {
+      outcome = unavailable(error instanceof WorkerExited ? 'worker_exited' : 'read_failed')
+    } finally {
+      unhold()
+    }
+    task.settle(outcome)
+    task.finish()
   }
 
   private park(d: DomainReaders, task: Task, front: boolean): void {
@@ -376,6 +410,7 @@ export class ReaderPool {
     }
     if (d.readers.length >= this.config.maxReadWorkersPerDomain) return null
     if (!this.hasSlot()) {
+      this.domains.readerFoundNoSlot()
       this.freeSlot(entry.domain)
       return null
     }
@@ -383,10 +418,10 @@ export class ReaderPool {
   }
 
   private hasSlot(): boolean {
-    const { maxWorkers, reservedWriterSlots } = this.config
+    const limit = this.domains.workerLimit()
     return (
-      this.readerCount < maxWorkers - reservedWriterSlots &&
-      this.domains.writerSlots() + this.readerCount < maxWorkers
+      this.readerCount < limit - this.config.reservedWriterSlots &&
+      this.domains.writerSlots() + this.readerCount < limit
     )
   }
 
@@ -498,15 +533,7 @@ export class ReaderPool {
     task.phase = 'dispatched'
     task.startTimer(this.config.readObservationMs, () => task.settle(unavailable('read_timeout')))
     const releaseBarrier = this.boundedHold(release)
-    const spec: HandlerSpec = {
-      handler: job.handler.handler,
-      moduleUrl: job.handler.moduleUrl,
-      codeDigest: job.handler.codeDigest,
-      readTables: job.handler.readTables,
-      requiresMigrations: job.handler.requiresMigrations,
-      maxOutputBytes: job.handler.maxOutputBytes,
-      maxRowsRead: job.handler.maxRowsRead,
-    }
+    const spec = specOf(job.handler)
     this.tokenCounter += 1
     const token = `${String(reader.generation)}:${String(this.tokenCounter)}`
     let outcome: ReadOutcome
@@ -578,7 +605,7 @@ export class ReaderPool {
   private outcomeOf(reply: ReaderReply): ReadOutcome {
     switch (reply.kind) {
       case 'read':
-        return { kind: 'read', output: reply.output }
+        return { kind: 'read', output: reply.output, bytes: reply.bytes }
       case 'schema_unavailable':
         return unavailable('schema_unavailable')
       case 'read_limit':

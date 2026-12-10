@@ -162,10 +162,13 @@ export async function readyProvider(
   built: Built,
   config: Partial<SqliteStorageConfig> = {},
   rows = 0,
+  domain?: string,
 ): Promise<Provider> {
   const provider = await createProvider(workspace, built, config)
   providers.push(provider)
-  await provider.storage.registerCombination(registration(built))
+  await provider.storage.registerCombination(
+    registration(built, domain === undefined ? {} : { transactionDomain: domain }),
+  )
   for (let index = 0; index < rows; index += 1)
     await provider.storage.commit(
       commitRequest(built, { identity: identity({ operationKey: `seed-${String(index)}` }) }),
@@ -181,10 +184,14 @@ export async function closeProviders(): Promise<void> {
 
 let counter = 0
 
-export function readRequest(handler: string, input: ReadRequest['input'] = {}): ReadRequest {
+export function readRequest(
+  handler: string,
+  input: ReadRequest['input'] = {},
+  transactionDomain = DOMAIN,
+): ReadRequest {
   counter += 1
   return {
-    domain: { scope: TENANT_A, transactionDomain: DOMAIN },
+    domain: { scope: TENANT_A, transactionDomain },
     handler,
     protocol: '1',
     requestKey: `req-${String(counter)}`,

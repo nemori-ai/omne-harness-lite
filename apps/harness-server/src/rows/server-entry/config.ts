@@ -23,11 +23,14 @@ const maxBodyBytes = z.strictObject({
 
 export const serverEntryConfig = z.strictObject({
   listenPort: z.number().int().min(1).max(65535).default(8787),
+  listenPath: z.string().min(1).optional(),
   maxBodyBytes: maxBodyBytes.prefault({}),
   maxInFlightRequests: positive.default(64),
   heartbeatIntervalMs: positive.default(15000),
   jsonBudgets: jsonBudgets.prefault({}),
   observation: observation.prefault({}),
+  /** A worker of a daemon: the name this process holds its units under, told to the front door. */
+  unitOwner: z.string().min(1).max(120).optional(),
   /** Where the host keeps its key for caller tokens; without it, keeping and calling on a token answer unavailable. */
   callerTokenKeyFile: z
     .string()

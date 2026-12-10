@@ -11,7 +11,12 @@ import { defineRow } from '../row.ts'
 import type { RowId, ServiceName, Visibility } from '../types.ts'
 import type { WireShape } from './model-gateway/cache.ts'
 
-export const LAB_READINGS_ROW = { id: 'lab-readings', plugin: 'labReadings', config: {} } as const
+export const LAB_READINGS_ROW = {
+  id: 'lab-readings',
+  plugin: 'labReadings',
+  config: {},
+  roles: ['storage', 'worker'],
+} as const
 
 /** What the rows of the release see, and the storage host for the row that reads its counts. */
 export const labVisibility: Visibility = new Map([
@@ -59,7 +64,6 @@ export function withStatementReadings<
 /** What the storage of this run counted so far; null while the tree has no storage host. */
 export type ReadingsSource = { read: (() => StorageReadings) | null }
 
-/** Only in the lab assembly: hands the readings of the storage to whoever drives the run. */
 export const labReadingsRow = (source: ReadingsSource) =>
   defineRow({
     row: LAB_READINGS_ROW.id,
@@ -120,6 +124,12 @@ export function stepLine(
   }
 }
 
+export type ReadNow = () => Promise<StorageReadings | null>
+
+/** The storage readings of a step line; reading them holds the model's answer back until every process answered. */
+export const stepReadings = (carried: boolean, read: ReadNow): ReadNow =>
+  carried ? read : () => Promise.resolve(null)
+
 export type StorageLine =
   | Readonly<{ kind: 'lab-storage'; ok: true; storage: StorageReadings }>
   | Readonly<{ kind: 'lab-storage'; ok: false; error: string }>
@@ -128,6 +138,37 @@ export const storageLine = (source: ReadingsSource): StorageLine =>
   source.read === null
     ? { kind: 'lab-storage', ok: false, error: 'the storage is not up' }
     : { kind: 'lab-storage', ok: true, storage: source.read() }
+
+export function everyStorage(told: readonly unknown[]): StorageLine {
+  const parts: StorageReadings[] = []
+  for (const [index, line] of told.entries()) {
+    const answered = line as StorageLine | undefined
+    if (answered?.kind !== 'lab-storage')
+      return {
+        kind: 'lab-storage',
+        ok: false,
+        error: `process ${String(index + 1)} of the daemon did not answer`,
+      }
+    if (!answered.ok) return answered
+    parts.push(answered.storage)
+  }
+  const statements = parts.flatMap(part => part.statements ?? [])
+  return {
+    kind: 'lab-storage',
+    ok: true,
+    storage: {
+      reads: parts.flatMap(part => part.reads),
+      commits: parts.flatMap(part => part.commits),
+      participants: parts.flatMap(part => part.participants),
+      queries: parts.flatMap(part => part.queries),
+      syncs: parts.flatMap(part => part.syncs),
+      ...(parts.some(part => part.statements !== undefined) ? { statements } : {}),
+      ...(parts.some(part => part.writers !== undefined)
+        ? { writers: parts.flatMap(part => part.writers ?? []) }
+        : {}),
+    },
+  }
+}
 
 export type EntryKindsLine = Readonly<{ kind: 'lab-entry-kinds'; kinds: readonly string[] }>
 

@@ -1,4 +1,5 @@
 import { readModelOriginals } from './model-originals.ts'
+import type { SessionDirectoryOperation } from '../session-projection.ts'
 import type { Message } from '@omne-harness/message'
 import {
   originalModelRows,
@@ -213,6 +214,7 @@ function indexExecutions(
   tenant: string,
   session: string,
   entries: readonly HistoryEntry[],
+  project: SessionDirectoryOperation[] | undefined,
 ): ParticipantReply | null {
   for (const entry of entries) {
     if (entry.kind !== 'run.started') continue
@@ -235,6 +237,12 @@ function indexExecutions(
       'INSERT INTO sl_execution_idx (tenant, execution, session, run, position) VALUES (?, ?, ?, ?, ?)',
       [tenant, execution, session, run, BigInt(entry.id)],
     )
+    // The tenant domain's copy maps an execution to its session: what a stored side uses to find
+    // the session of a call. It follows the commit outside it, like the rest of the projection.
+    project?.push({
+      kind: 'execution',
+      row: { tenant, execution, session, run, position: Number(entry.id) },
+    })
   }
   return null
 }
@@ -244,6 +252,7 @@ export function writeEntries(
   tenant: string,
   session: string,
   entries: readonly HistoryEntry[],
+  project?: SessionDirectoryOperation[],
 ): ParticipantReply | null {
   for (const entry of entries) {
     const body = sharedEntryText(port, tenant, entry)
@@ -269,7 +278,7 @@ export function writeEntries(
           )
     }
   }
-  return indexExecutions(port, tenant, session, entries)
+  return indexExecutions(port, tenant, session, entries, project)
 }
 
 export function batchReceipt(

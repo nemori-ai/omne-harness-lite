@@ -28,22 +28,29 @@ import {
 import type { TiktokenExecutor } from '@omne-harness/tokenizer-tiktoken'
 import { modelTokenizersKey, type ModelTokenizers } from '@omne-harness/tokenizer-tiktoken/cordis'
 import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  sessionDomainLookupKey,
+  slotDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
+import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
 import { currentForReader } from '../../entry/runtime-context-trust.ts'
 import { mountReads } from './diagnostics.ts'
 import { toolResultDisclosureOf } from '../../model/tool-result-disclosure.ts'
 import { agentCustodyOf, createModelEvidence } from '../../model/evidence.ts'
 import { compactionEvidenceOf } from '../../model/compaction-evidence.ts'
-import { modelRecordsPortOf } from '../../model/ports.ts'
+import { layModelCrossingGround, modelRecordsPortOf } from '../../model/ports.ts'
 import { observationTiming } from '../../model/observation.ts'
 import { createModelQualification } from '../../model/qualification.ts'
 import { officialSendSources } from '../../model/sources.ts'
 import { releaseFamilies } from '../../model/families.ts'
-import { OUTBOUND_GATE_KEY, outboundGateOf, scopeOfTenant } from '../../outbound-gate.ts'
+import { OUTBOUND_GATE_KEY, mayLeave, outboundGateOf, scopeOfTenant } from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { providerRoutes } from '../../assets/model-providers.ts'
 import { credentialLayerSupplier } from '../../model/credential-layer.ts'
-import { compositeManifestDigest } from '../session-storage/composite.ts'
+import { SLOT_DOMAIN_PARTICIPANTS, compositeManifestDigest } from '../session-storage/composite.ts'
+import { sessionOfExecution } from '../session-adapters/run-of-execution.ts'
 import { storageCatalog } from '../storage/catalog.ts'
 import { LIVE_OPEN_MS } from '../../local/operator-defaults.ts'
 import { modelRecordsConfig, type ModelRecordsConfig } from './config.ts'
@@ -51,7 +58,7 @@ import { slot } from './slot.ts'
 
 const INJECT = [
   storageKey,
-  tenantDomainLookupKey,
+  slotDomainLookupKey,
   modelClockKey,
   principalVerifierKey,
   tenantStandingKey,
@@ -60,7 +67,7 @@ const INJECT = [
 
 type Injected = Readonly<{
   storage: SqlStorage
-  tenantDomainLookup: TenantDomainLookup
+  slotDomainLookup: TenantDomainLookup
   modelClock: ModelClock
   principalVerifier: PrincipalVerifier
   tenantStanding: TenantStandingSource
@@ -69,7 +76,7 @@ type Injected = Readonly<{
 function injected(ctx: Context): Injected {
   return {
     storage: ctx.get(storageKey) as SqlStorage,
-    tenantDomainLookup: ctx.get(tenantDomainLookupKey) as TenantDomainLookup,
+    slotDomainLookup: ctx.get(slotDomainLookupKey) as TenantDomainLookup,
     modelClock: ctx.get(modelClockKey) as ModelClock,
     principalVerifier: ctx.get(principalVerifierKey) as PrincipalVerifier,
     tenantStanding: ctx.get(tenantStandingKey) as TenantStandingSource,
@@ -92,14 +99,41 @@ function evidenceOf(
 }
 
 function recordsManifestDigest(): string {
-  const manifest = compositeManifestDigest(storageCatalog())
+  const manifest = compositeManifestDigest(storageCatalog(), SLOT_DOMAIN_PARTICIPANTS)
   if (manifest.kind === 'invalid')
     throw new Error(`model records combination is not registrable: ${manifest.diagnostic}`)
   return manifest.digest
 }
 
+function layCrossingGround(ctx: Context): void {
+  const storage = ctx.get(storageKey) as SqlStorage
+  const ground: Parameters<typeof layModelCrossingGround>[1] = {
+    peers: unitPeersOf(storage),
+    sessionOfExecution: (tenant, execution) =>
+      sessionOfExecution(
+        {
+          storage,
+          tenantDomainLookup: ctx.get(tenantDomainLookupKey, false) ?? undefined,
+          sessionDomains: ctx.get(sessionDomainLookupKey, false) ?? undefined,
+        },
+        tenant,
+        execution,
+      ),
+  }
+  ctx.effect(() => layModelCrossingGround(ctx, ground), 'model-records.crossing')
+}
+
 /** `adopt` is the assembly's evidence that no other process holds a call this run has no record of. */
 export type ModelRecordsRowInput = Readonly<{ adopt?: ModelInitialRunAdopt }>
+
+function installedPortOf(ctx: Context): NonNullable<ReturnType<typeof modelRecordsPortOf>> {
+  const port = modelRecordsPortOf(ctx)
+  if (port === undefined)
+    throw new Error(
+      'model-records: the modelHostAuthority entry object of this release is not installed',
+    )
+  return port
+}
 
 type Tokenizers = { port: ModelTokenizers | undefined }
 
@@ -117,11 +151,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
   // Only a chat request carries tool results; a request of another kind discloses none.
   const requestDisclosure: RequestDisclosure = request =>
     request.kind === 'llm' ? toolResults(request) : null
-  const port = modelRecordsPortOf(ctx)
-  if (port === undefined)
-    throw new Error(
-      'model-records: the modelHostAuthority entry object of this release is not installed',
-    )
+  const port = installedPortOf(ctx)
   const manifestDigest = recordsManifestDigest()
   const given = injected(ctx)
   const pass = outboundGateOf(ctx)
@@ -144,7 +174,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
     inject: [...INJECT],
     resolve: () => ({
       storage: given.storage,
-      domains: given.tenantDomainLookup,
+      domains: given.slotDomainLookup,
       authority: qualification.authority,
       evidence: evidenceOf(config.member, {
         initial: () => live.initial,
@@ -152,6 +182,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
         receive: receive.read,
         custody: () => agentCustodyOf(ctx),
         compaction: () => compactionEvidenceOf(ctx),
+        onDisk: tenant => mayLeave(pass, scopeOfTenant(tenant)),
       }),
       clock: given.modelClock,
       manifestDigest,
@@ -251,7 +282,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
   const current = currentForReader(new WeakMap(), ctx)
   mountReads(ctx, {
     storage: given.storage,
-    domains: given.tenantDomainLookup,
+    domains: given.slotDomainLookup,
     authority: qualification.authority,
     qualify: access => qualification.qualifyRead(access, current),
     diagnostics: config.diagnostics,
@@ -263,6 +294,7 @@ const recordsPlugin = (input: ModelRecordsRowInput): Plugin.Object => ({
   inject: [...INJECT],
   Config: modelRecordsConfig,
   apply(ctx: Context, config: ModelRecordsConfig) {
+    layCrossingGround(ctx)
     mountRecords(ctx, config, input)
   },
 })

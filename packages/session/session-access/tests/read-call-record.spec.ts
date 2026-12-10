@@ -85,8 +85,8 @@ describe('read-call-record (C408)', () => {
     )
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ cursor: 'cursor:1' }))
     expect(read.mock.calls.map(([asked]) => asked)).toEqual([
-      { tenant: ALICE.tenant, digest: 'r4' },
-      { tenant: ALICE.tenant, digest: 'a4' },
+      { tenant: ALICE.tenant, session: 'ses_w', digest: 'r4' },
+      { tenant: ALICE.tenant, session: 'ses_w', digest: 'a4' },
     ])
   })
 

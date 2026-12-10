@@ -34,6 +34,12 @@ import {
   type SessionPermissionCatalogReader,
 } from './session-permission-discovery.ts'
 import type { SessionPermissionSettingsResolver } from './session-permission-settings.ts'
+import {
+  sessionPermissionCarriedCommand,
+  sessionPermissionSourcesCommand,
+  sessionPermissionSourcesSchema,
+} from './session-permission-sources.ts'
+import { readProjection, type ProjectionRead } from './projection-read.ts'
 import { targetSnapshotCommands } from './target-snapshot.ts'
 
 type Principal = ActingForTenantPrincipal
@@ -50,6 +56,8 @@ export type SessionPermissionBasisSourceOptions = Readonly<{
   domain: DomainRef
   epoch: string
   storage: Pick<SqlStorage, 'read'>
+  /** The projection read of governance's own domain; without it no write that rests on governance is planned. */
+  read?: ProjectionRead
   login?: () => SessionPermissionLogin | undefined
   settings?: SessionPermissionSettingsResolver
   readCatalog: SessionPermissionCatalogReader
@@ -57,6 +65,7 @@ export type SessionPermissionBasisSourceOptions = Readonly<{
 }>
 
 const OWNER = 'harness.session-permission-write'
+const SOURCES_UNREAD = 'what the permission rests on in governance could not be read'
 const denied = (): Plan => fail({ kind: 'denied', action: 'change' })
 const unavailable = (diagnostic: string): Plan =>
   fail({ kind: 'unavailable', owner: OWNER, diagnostic })
@@ -133,6 +142,22 @@ export function createSessionPermissionBasisSource(
       ],
     })
 
+  // The sources read governance's tables, and the write lands in the session's domain: they are
+  // read here, and what they provided is carried there as one command.
+  async function carried(
+    mapped: boolean,
+    sources: readonly FactCommandV2[],
+  ): Promise<FactCommandV2 | undefined> {
+    if (options.read === undefined) return undefined
+    const read = await readProjection(options.storage, options.domain, options.read, [
+      ...sources,
+      sessionPermissionSourcesCommand(mapped),
+    ])
+    if (read.kind !== 'completed') return undefined
+    const parsed = sessionPermissionSourcesSchema.safeParse(read.response)
+    return parsed.success ? sessionPermissionCarriedCommand(parsed.data) : undefined
+  }
+
   function permissionScope(session: string, targetId: string): PermissionScope | undefined {
     const tenant = tenantCodec.parse(scope.tenantRef)
     if (!tenant.ok) return undefined
@@ -169,9 +194,11 @@ export function createSessionPermissionBasisSource(
     const definition = governanceDefinitionProjectionCommand(binding)
     if (permission.settings === null) {
       const unmapped = permissionScope(session, session)
-      return unmapped === undefined
-        ? unavailable('the tenant has no permission scope')
-        : plan('unmapped', [definition], {
+      if (unmapped === undefined) return unavailable('the tenant has no permission scope')
+      const sources = await carried(false, [definition])
+      return sources === undefined
+        ? unavailable(SOURCES_UNREAD)
+        : plan('unmapped', [sources], {
             ...facts,
             selection: { binding, scope: unmapped, organization: null },
           })
@@ -185,14 +212,13 @@ export function createSessionPermissionBasisSource(
       permission,
       target,
     )
-    return plan(
-      'mapped',
-      [
-        definition,
-        ...targetSnapshotCommands({ ...binding, mode: 'management', target: mapped.target }),
-      ],
-      { ...facts, selection: { binding, scope: target, organization } },
-    )
+    const sources = await carried(true, [
+      definition,
+      ...targetSnapshotCommands({ ...binding, mode: 'management', target: mapped.target }),
+    ])
+    return sources === undefined
+      ? unavailable(SOURCES_UNREAD)
+      : plan('mapped', [sources], { ...facts, selection: { binding, scope: target, organization } })
   }
 
   return async commit => {

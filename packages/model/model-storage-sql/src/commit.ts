@@ -4,7 +4,6 @@ import {
   type ModelCallId,
   type ModelFailure,
   type ModelOperationId,
-  type VisibleBlock,
 } from '@omne-harness/model-contract'
 import {
   hasRecoveryWork,
@@ -27,8 +26,6 @@ import {
   type QueryResultV2,
   type ReceiptV2,
   type SqlIdentity,
-  type SqlStorage,
-  type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 import {
   type ParticipantModule,
@@ -36,7 +33,6 @@ import {
   type ParticipantReply,
 } from '@omne-harness/sql-contract/worker'
 import {
-  comparePartKeys,
   encodeCallRow,
   encodeDispatchRow,
   encodeOperationRow,
@@ -47,7 +43,6 @@ import {
   type CallRead,
   type Row,
   type RowFailure,
-  type StoredPart,
 } from './documents.ts'
 import {
   HELD_CALLS_SQL,
@@ -55,14 +50,13 @@ import {
   readCall,
   readPending,
   readRequestBody,
-  REQUEST_READ_MAX_OUTPUT_BYTES,
   unavailable,
   type CallReadInput,
   type DomainOf,
   type PendingPage,
 } from './reads.ts'
 import { AdmittedBodies, refOf, type AdmittedBody } from './admitted-bodies.ts'
-import { CALL_VIEW_CALL_BYTES, callViewOf, type CallViewBounds } from './call-view.ts'
+import { CALL_VIEW_CALL_BYTES, callViewOf } from './call-view.ts'
 import { chunkDigest, discardBody, putChunk, writeBody } from './body-facts.ts'
 import { RequestBodies, type BodyLimits, type RequestPiece } from './request-body.ts'
 import { DISPATCH_FACT_KEPT_COLUMNS, dispatchFactRows } from './dispatch-facts.ts'
@@ -71,38 +65,32 @@ import { insert, updateCells, upsertRows } from './rows.ts'
 import { MODEL_PARTICIPANT, PROTOCOL, TABLES } from './schema.ts'
 import { callRowsOf } from './reads.ts'
 import { viewedCalls } from './viewed-calls.ts'
+import { planParts } from './parts-plan.ts'
+import {
+  DEFAULT_REQUEST_CHUNK_GRACE_MS,
+  checkOptions,
+  type ModelStorageLimits,
+  type SqlModelStorageOptions,
+} from './options.ts'
 import {
   FactError,
   isFactRecord,
+  text,
   writeFacts,
   type BodyManifest,
   type WriteFacts,
 } from './write-facts.ts'
 
-export const BODY_READ_RESERVE_BYTES = 64 * 1024
-export const PART_MERGE_THRESHOLD = 64
-export const DEFAULT_ATTEMPT_LIMIT = 8
-export const DEFAULT_UNRESOLVED_LIMIT = 1024
-const MAX_ATTEMPT_LIMIT = 64
-
-export type ModelStorageLimits = Readonly<{
-  tenantResults: number
-  requestChunkBytes: number
-  requestChunkGraceMs?: number
-}>
-
-export const DEFAULT_REQUEST_CHUNK_GRACE_MS = 10 * 60 * 1000
-
-export type SqlModelStorageOptions = Readonly<{
-  storage: SqlStorage
-  domains: TenantDomainLookup
-  combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
-  limits: ModelStorageLimits
-  attemptLimit?: number
-  unresolvedLimit?: number
-  callView?: CallViewBounds
-  clock?: () => number
-}>
+export {
+  BODY_READ_RESERVE_BYTES,
+  DEFAULT_ATTEMPT_LIMIT,
+  DEFAULT_REQUEST_CHUNK_GRACE_MS,
+  DEFAULT_UNRESOLVED_LIMIT,
+  checkOptions,
+  type ModelStorageLimits,
+  type SqlModelStorageOptions,
+} from './options.ts'
+export { PART_MERGE_THRESHOLD, planParts, type PartPlan } from './parts-plan.ts'
 
 export type SqlModelStorage = ModelCommandStorage &
   Readonly<{
@@ -113,36 +101,6 @@ export type SqlModelStorage = ModelCommandStorage &
       input: Readonly<{ tenant: string; after: ModelCallId | null; limit: number }>,
     ): Promise<Outcome<PendingPage, ModelFailure>>
   }>
-
-const DIGEST = /^[0-9a-f]{64}$/
-
-function positive(value: number, name: string): void {
-  if (!Number.isSafeInteger(value) || value < 1)
-    throw new RangeError(`${name} is not a positive safe integer`)
-}
-
-function checkOptions(options: SqlModelStorageOptions): Readonly<{
-  rounds: number
-  unresolved: number
-}> {
-  const { limits, combination } = options
-  positive(limits.tenantResults, 'tenantResults')
-  positive(limits.requestChunkBytes, 'requestChunkBytes')
-  if (limits.requestChunkGraceMs !== undefined)
-    positive(limits.requestChunkGraceMs, 'requestChunkGraceMs')
-  if (limits.requestChunkBytes + BODY_READ_RESERVE_BYTES > REQUEST_READ_MAX_OUTPUT_BYTES)
-    throw new RangeError('requestChunkBytes exceeds what one model.request read can carry')
-  if (typeof combination.combinationVersion !== 'string' || combination.combinationVersion === '')
-    throw new TypeError('combinationVersion is empty')
-  if (!DIGEST.test(combination.manifestDigest))
-    throw new TypeError('manifestDigest is not a lowercase SHA-256')
-  const rounds = options.attemptLimit ?? DEFAULT_ATTEMPT_LIMIT
-  positive(rounds, 'attemptLimit')
-  if (rounds > MAX_ATTEMPT_LIMIT) throw new RangeError('attemptLimit is above 64')
-  const unresolved = options.unresolvedLimit ?? DEFAULT_UNRESOLVED_LIMIT
-  positive(unresolved, 'unresolvedLimit')
-  return { rounds, unresolved }
-}
 
 class ScopeError extends Error {}
 
@@ -158,6 +116,10 @@ const stagedCallId = (staged: Staged): ModelCallId =>
   staged.kind === 'commit' ? staged.write.binding.call : staged.call.state.call
 
 const noDocuments = (): TenantDocuments => ({ calls: new Map(), operations: new Map() })
+
+// Only a staged write of the call proves a read assumption; any other answer is given again.
+const wroteCall = (staged: Staged | null): boolean =>
+  staged !== null && (staged.kind === 'commit' ? staged.write.call : staged.call) !== undefined
 
 function admittedBody(tenant: string, staged: Staged): AdmittedBody | null {
   if (staged.kind !== 'commit' || staged.write.body === undefined) return null
@@ -237,128 +199,6 @@ class Attempt {
   }
 }
 
-export type PartPlan = Readonly<{ remove: readonly StoredPart[]; insert: readonly StoredPart[] }>
-
-function grows(prior: VisibleBlock, next: VisibleBlock | undefined): boolean {
-  if (next === undefined) return false
-  if (sameStored(prior, next)) return true
-  if (prior.kind !== 'growing' || prior.index !== next.index) return false
-  if (next.kind === 'sealed') return true
-  return (
-    prior.mode === next.mode &&
-    prior.content === next.content &&
-    (next.mode === 'replace' || next.value.startsWith(prior.value))
-  )
-}
-
-function fresh(seq: number, position: number, value: VisibleBlock): StoredPart[] {
-  if (value.kind === 'sealed')
-    return [{ seq, position, part: 0, kind: 'seal', index: value.index, block: value.block }]
-  const open: StoredPart = {
-    seq,
-    position,
-    part: 0,
-    kind: 'open',
-    index: value.index,
-    mode: value.mode,
-    content: value.content,
-  }
-  if (value.value === '') return [open]
-  return [
-    open,
-    value.mode === 'append'
-      ? { seq, position, part: 1, kind: 'append', delta: value.value }
-      : { seq, position, part: 1, kind: 'replace', value: value.value },
-  ]
-}
-
-function step(
-  seq: number,
-  position: number,
-  rows: readonly StoredPart[],
-  prior: VisibleBlock | undefined,
-  next: VisibleBlock,
-): PartPlan {
-  if (prior === undefined) return { remove: [], insert: fresh(seq, position, next) }
-  if (sameStored(prior, next)) return { remove: [], insert: [] }
-  const part = rows.reduce((last, row) => Math.max(last, row.part + 1), 0)
-  if (next.kind === 'sealed')
-    return {
-      remove: rows,
-      insert: [{ seq, position, part, kind: 'seal', index: next.index, block: next.block }],
-    }
-  if (next.mode === 'append' && prior.kind === 'growing')
-    return {
-      remove: [],
-      insert: [
-        {
-          seq,
-          position,
-          part,
-          kind: 'append',
-          delta: next.value.slice(prior.value.length),
-        },
-      ],
-    }
-  return {
-    remove: rows.filter(row => row.kind === 'replace'),
-    insert: [{ seq, position, part, kind: 'replace', value: next.value }],
-  }
-}
-
-function bound(stored: readonly StoredPart[], plan: PartPlan): PartPlan {
-  const removed = new Set(plan.remove)
-  let insert = [...plan.insert]
-  const remove = [...plan.remove]
-  const blocks = new Set(insert.map(part => `${part.seq}:${part.position}`))
-  for (const key of blocks) {
-    const growth = [...stored.filter(part => !removed.has(part)), ...insert]
-      .filter((part): part is StoredPart & { kind: 'append' } => part.kind === 'append')
-      .filter(part => `${part.seq}:${part.position}` === key)
-      .sort(comparePartKeys)
-    const first = growth[0]
-    if (first === undefined || growth.length < PART_MERGE_THRESHOLD) continue
-    const folded = new Set<StoredPart>(growth)
-    remove.push(...stored.filter(part => folded.has(part)))
-    insert = [
-      ...insert.filter(part => !folded.has(part)),
-      { ...first, delta: growth.map(part => part.delta).join('') },
-    ]
-  }
-  return { remove, insert }
-}
-
-export function planParts(
-  stored: readonly StoredPart[],
-  before: readonly DispatchDocument[],
-  after: readonly DispatchDocument[],
-): PartPlan {
-  const remove: StoredPart[] = stored.filter(part => part.seq >= after.length)
-  const insert: StoredPart[] = []
-  after.forEach((dispatch, seq) => {
-    const rows = stored.filter(part => part.seq === seq)
-    const prior = before[seq]?.blocks ?? []
-    const next = dispatch.blocks
-    if (prior.some((block, at) => !grows(block, next[at]))) {
-      remove.push(...rows)
-      next.forEach((block, position) => insert.push(...fresh(seq, position, block)))
-      return
-    }
-    next.forEach((block, position) => {
-      const planned = step(
-        seq,
-        position,
-        rows.filter(row => row.position === position),
-        prior[position],
-        block,
-      )
-      remove.push(...planned.remove)
-      insert.push(...planned.insert)
-    })
-  })
-  return bound(stored, { remove, insert })
-}
-
 class EncodeError extends Error {
   readonly failure: RowFailure
 
@@ -412,6 +252,7 @@ function factsOf(
   tenant: string,
   staged: Staged,
   read: CallRead,
+  slot: string,
   share: number,
   body: BodyManifest | null,
   unknown: readonly ModelOperationId[],
@@ -441,6 +282,7 @@ function factsOf(
       staged.kind === 'commit'
         ? must(encodeOperationRow(tenant, staged.write.operation, staged.write.binding))
         : null,
+    slot,
     share: expected === null && call !== undefined ? share : null,
     body,
     rest: staged.kind === 'commit' && call !== undefined && !hasRecoveryWork(call, unknown),
@@ -451,12 +293,15 @@ function encodedFacts(
   tenant: string,
   staged: Staged,
   read: CallRead,
+  slot: string,
   share: number,
   body: BodyManifest | null,
   unresolved: Unresolved,
 ): Outcome<Readonly<Record<string, JsonValue>>, ModelFailure> {
   try {
-    return succeed(factsOf(tenant, staged, read, share, body, unresolved.others(tenant, staged)))
+    return succeed(
+      factsOf(tenant, staged, read, slot, share, body, unresolved.others(tenant, staged)),
+    )
   } catch (error) {
     if (!(error instanceof EncodeError)) throw error
     return fail({ kind: 'invalid', field: error.failure.field, reason: error.failure.reason })
@@ -582,6 +427,7 @@ function mergePending(
 type Settled<T> =
   | Readonly<{ kind: 'done'; outcome: Outcome<T, ModelFailure> }>
   | Readonly<{ kind: 'again' }>
+const AGAIN: Settled<never> = { kind: 'again' }
 const done = <T>(outcome: Outcome<T, ModelFailure>): Settled<T> => ({ kind: 'done', outcome })
 
 const withoutReceipt = (domain: DomainRef, operation: string, key: string): SqlIdentity => ({
@@ -612,7 +458,7 @@ const releasedBy = (tenant: string, staged: Staged) =>
   stagedCall(staged)?.request === null ? { tenant, call: stagedCallId(staged) } : null
 
 export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModelStorage {
-  const { rounds, unresolved: unresolvedLimit } = checkOptions(options)
+  const { rounds, unresolved: unresolvedLimit, slot } = checkOptions(options)
   const { storage, domains, combination, limits } = options
   const viewed = viewedCalls(storage, callViewOf(storage, options.callView))
   const unresolved = new Unresolved(unresolvedLimit)
@@ -747,7 +593,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     read: CallRead,
     body: BodyManifest | null,
   ): Promise<Step> {
-    const facts = encodedFacts(tenant, staged, read, limits.tenantResults, body, unresolved)
+    const facts = encodedFacts(tenant, staged, read, slot, limits.tenantResults, body, unresolved)
     if ('failure' in facts) return { kind: 'done', failure: facts.failure }
     const first = identityFor(domain, tenant, staged)
     if ('kind' in first) return first
@@ -810,17 +656,17 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     work: () => Outcome<T, ModelFailure>,
     scope: CallScope,
     domain: DomainOf,
+    assume: boolean,
   ): Promise<Settled<T>> {
     const ready = domain.kind === 'ready' ? domain.domain : null
     if (ready !== null) await settleUnresolved(ready, scope)
-    const input = { tenant: scope.tenant, call: scope.call, operation: scope.operation ?? null }
-    const read = await viewed.read(domain, input)
+    const { read, assumed } = await viewed.readFor(domain, scope, assume)
     if ('failure' in read) return done(read)
     if (read.ok.binding !== null) unresolved.remove(scope.tenant, read.ok.binding.operation)
     const face = new Attempt(scope, read.ok, unresolved.of(scope.tenant))
     const outcome = runWork(work, face)
     const staged = face.staged
-    if (staged === null) return done(outcome)
+    if (staged === null || (assumed && !wroteCall(staged))) return assumed ? AGAIN : done(outcome)
     if (ready === null) return done(fail(unavailable('the tenant has no registered domain')))
     const settled = await admittedBodies.around(
       admittedBody(scope.tenant, staged),
@@ -842,7 +688,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     const domain = await domainOf(domains, scope.tenant)
     if ('failure' in domain) return domain
     for (let round = 1; round <= rounds; round += 1) {
-      const settled = await attempt(work, { ...scope, call }, domain.ok)
+      const settled = await attempt(work, { ...scope, call }, domain.ok, round === 1)
       if (settled.kind === 'done') return settled.outcome
     }
     return fail(unavailable('every attempt of the run met a newer write'))
@@ -891,11 +737,26 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
 
 const stop = (reason: string): ParticipantReply => ({ kind: 'conflict', basis: { reason } })
 
-function overShare(port: ParticipantPort, tenant: string, share: number): boolean {
+/** A slot admits within its own grant: the share split per slot, minus promises and uses. */
+function overShare(port: ParticipantPort, tenant: string, slot: string, share: number): boolean {
+  port.execute(
+    'INSERT OR IGNORE INTO md_quota (tenant, slot, allocated, promised) VALUES (?, ?, ?, 0)',
+    [tenant, slot, BigInt(share)],
+  )
+  const row = port.execute(
+    'SELECT allocated, promised FROM md_quota WHERE tenant = ? AND slot = ? LIMIT 1',
+    [tenant, slot],
+  ).rows[0]
+  const allocated = row?.[0]
+  const promised = row?.[1]
+  if (typeof allocated !== 'bigint' && typeof allocated !== 'number')
+    throw new Error('the allocation is not an integer')
+  if (typeof promised !== 'bigint' && typeof promised !== 'number')
+    throw new Error('the promise count is not an integer')
   const held = port.execute(HELD_CALLS_SQL, [tenant]).rows[0]?.[0] ?? 0
   if (typeof held !== 'number' && typeof held !== 'bigint')
     throw new Error('the held count is not an integer')
-  return BigInt(held) > BigInt(share)
+  return BigInt(held) + BigInt(promised) > BigInt(allocated)
 }
 
 function writeCall(port: ParticipantPort, facts: WriteFacts): string | null {
@@ -937,7 +798,8 @@ function write(port: ParticipantPort, facts: WriteFacts): ParticipantReply {
   if (missing !== null) return stop(missing)
   const body = writeBody(port, facts)
   if (body !== null) return stop(body)
-  if (facts.share !== null && overShare(port, facts.tenant, facts.share)) return stop('share-full')
+  if (facts.share !== null && overShare(port, facts.tenant, facts.slot, facts.share))
+    return stop('share-full')
   if (facts.rest && facts.binding !== null)
     port.execute('DELETE FROM md_operation WHERE tenant = ? AND call = ? AND operation <> ?', [
       facts.tenant,
@@ -961,6 +823,121 @@ function withView(
   return { ...reply, carried: text }
 }
 
+const applied = (
+  port: ParticipantPort,
+  tenant: string,
+  slot: string,
+  kind: string,
+  message: string,
+): boolean =>
+  port.execute(
+    'SELECT 1 FROM md_quota_message WHERE tenant = ? AND slot = ? AND kind = ? AND message = ? LIMIT 1',
+    [tenant, slot, kind, message],
+  ).rows.length > 0
+
+function remember(
+  port: ParticipantPort,
+  tenant: string,
+  slot: string,
+  kind: string,
+  message: string,
+): void {
+  port.execute('INSERT INTO md_quota_message (tenant, slot, kind, message) VALUES (?, ?, ?, ?)', [
+    tenant,
+    slot,
+    kind,
+    message,
+  ])
+}
+
+function number(facts: Readonly<Record<string, JsonValue>>, name: string, least: number): number {
+  const value = facts[name]
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < least)
+    throw new FactError(name)
+  return value
+}
+
+/** A slot asks the tenant for one more permit, once per message number. */
+function quotaAsk(
+  port: ParticipantPort,
+  facts: Readonly<Record<string, JsonValue>>,
+): ParticipantReply {
+  const tenant = text(facts['tenant'], 'tenant')
+  const slot = text(facts['slot'], 'slot')
+  const message = text(facts['message'], 'message')
+  const share = number(facts, 'share', 1)
+  if (applied(port, tenant, slot, 'ask', message))
+    return { kind: 'participated', response: { applied: false } }
+  const row =
+    port.execute('SELECT coalesce(sum(allocated), 0) FROM md_quota WHERE tenant = ?', [tenant])
+      .rows[0]?.[0] ?? 0n
+  port.execute(
+    'INSERT OR IGNORE INTO md_quota (tenant, slot, allocated, promised) VALUES (?, ?, 0, 0)',
+    [tenant, slot],
+  )
+  const total = typeof row === 'bigint' || typeof row === 'number' ? BigInt(row) : 0n
+  if (total < BigInt(share))
+    port.execute('UPDATE md_quota SET allocated = allocated + 1 WHERE tenant = ? AND slot = ?', [
+      tenant,
+      slot,
+    ])
+  remember(port, tenant, slot, 'ask', message)
+  return { kind: 'participated', response: { applied: true } }
+}
+
+/** The tenant takes back one permit, once per message number; the slot already promised it. */
+function quotaGive(
+  port: ParticipantPort,
+  facts: Readonly<Record<string, JsonValue>>,
+): ParticipantReply {
+  const tenant = text(facts['tenant'], 'tenant')
+  const slot = text(facts['slot'], 'slot')
+  const message = text(facts['message'], 'message')
+  if (applied(port, tenant, slot, 'give', message))
+    return { kind: 'participated', response: { applied: false } }
+  port.execute(
+    'INSERT OR IGNORE INTO md_quota (tenant, slot, allocated, promised) VALUES (?, ?, 0, 0)',
+    [tenant, slot],
+  )
+  port.execute(
+    'UPDATE md_quota SET allocated = max(allocated - 1, 0) WHERE tenant = ? AND slot = ?',
+    [tenant, slot],
+  )
+  remember(port, tenant, slot, 'give', message)
+  return { kind: 'participated', response: { applied: true } }
+}
+
+/** The slot records a permit it no longer needs, before it tells the tenant. */
+function quotaPromise(
+  port: ParticipantPort,
+  facts: Readonly<Record<string, JsonValue>>,
+): ParticipantReply {
+  const tenant = text(facts['tenant'], 'tenant')
+  const slot = text(facts['slot'], 'slot')
+  const message = text(facts['message'], 'message')
+  if (applied(port, tenant, slot, 'give', message))
+    return { kind: 'participated', response: { applied: false } }
+  const row = port.execute(
+    'SELECT allocated, promised FROM md_quota WHERE tenant = ? AND slot = ? LIMIT 1',
+    [tenant, slot],
+  ).rows[0]
+  if (row === undefined) return stop('quota-missing')
+  const held = port.execute(HELD_CALLS_SQL, [tenant]).rows[0]?.[0] ?? 0
+  if (
+    BigInt(row[0] as bigint | number) -
+      BigInt(row[1] as bigint | number) -
+      BigInt(held as bigint | number) <=
+    0n
+  )
+    return stop('quota-busy')
+  port.execute('UPDATE md_quota SET promised = promised + 1 WHERE tenant = ? AND slot = ?', [
+    tenant,
+    slot,
+  ])
+  remember(port, tenant, slot, 'give', message)
+  return { kind: 'participated', response: { applied: true } }
+}
+
 const participant: ParticipantModule = {
   participant: MODEL_PARTICIPANT,
   protocol: PROTOCOL,
@@ -973,6 +950,12 @@ const participant: ParticipantModule = {
           return withView(port, facts, putChunk(port, facts))
         case 'body-discard':
           return withView(port, facts, discardBody(port, facts))
+        case 'quota-ask':
+          return quotaAsk(port, facts)
+        case 'quota-give':
+          return quotaGive(port, facts)
+        case 'quota-promise':
+          return quotaPromise(port, facts)
         default:
           return { kind: 'unsupported', basis: { reason: 'the facts name no known intent' } }
       }

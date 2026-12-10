@@ -6,7 +6,7 @@ import {
   SessionHistoryLogService,
   SessionSearchCursorsService,
 } from '@omne-harness/session-cordis-contract/cordis'
-import type { SearchQuery, SearchCursorSeal } from '@omne-harness/session-search'
+import type { IndexWriter, SearchQuery, SearchCursorSeal } from '@omne-harness/session-search'
 import { createMemoryIndex, createMemoryLog } from '@omne-harness/session-search/testing'
 import type { SessionId } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
@@ -64,7 +64,11 @@ class Access extends SessionAccessCheckService<unknown> {
   })
 }
 class Index extends SessionHistoryIndexService {
-  readonly index = createMemoryIndex()
+  readonly index: ReturnType<typeof createMemoryIndex> & { writer?: IndexWriter }
+  constructor(ctx: Context, writer?: IndexWriter) {
+    super(ctx)
+    this.index = writer === undefined ? createMemoryIndex() : { ...createMemoryIndex(), writer }
+  }
 }
 class Log extends SessionHistoryLogService {
   readonly memory = createMemoryLog()
@@ -77,7 +81,11 @@ class Cursors extends SessionSearchCursorsService {
   }
 }
 
-async function mounted(without: 'index' | null = null) {
+async function mounted(
+  without: 'index' | null = null,
+  writer?: IndexWriter,
+  config: SessionSearchConfig = CONFIG,
+) {
   const ctx = new Context()
   const scopes = {
     access: await ctx.plugin({ name: 'access', apply: child => void new Access(child) }),
@@ -86,9 +94,9 @@ async function mounted(without: 'index' | null = null) {
     index:
       without === 'index'
         ? null
-        : await ctx.plugin({ name: 'index', apply: child => void new Index(child) }),
+        : await ctx.plugin({ name: 'index', apply: child => void new Index(child, writer) }),
   }
-  const search = await ctx.plugin(createSessionSearchPlugin(CONFIG))
+  const search = await ctx.plugin(createSessionSearchPlugin(config))
   const log = (ctx.sessionHistoryLog as Log).memory
   const ask = () =>
     ctx.sessionSearch.search({
@@ -127,6 +135,47 @@ describe('the history search of a process', () => {
     await ask()
     const { index } = ctx.sessionHistoryIndex as Index
     await expect.poll(() => index.state(TENANT_A)).toMatchObject({ kind: 'ready' })
+  })
+
+  it('where another process writes the index a commit and a search build nothing here; the index is followed the moment it is this process’s to write', async () => {
+    let here = false
+    const told: ((tenant: typeof TENANT_A) => void)[] = []
+    const ended: string[] = []
+    const { ctx, search, log, ask } = await mounted(null, {
+      here: async () => here,
+      gained(listener) {
+        told.push(listener)
+        return () => void ended.push('ended')
+      },
+    })
+    log.commit(S1, [said('a needle')], 1000)
+    const { index } = ctx.sessionHistoryIndex as Index
+    await committed(ctx)
+    expect(await ask()).toMatchObject({ ok: { hits: [{ session: S1, position: '1' }] } })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(await index.state(TENANT_A)).toEqual({ kind: 'absent' })
+
+    here = true
+    told[0]?.(TENANT_A)
+    await expect.poll(() => index.state(TENANT_A)).toEqual({ kind: 'ready', generation: 1 })
+    await search.dispose()
+    expect([told.length, ended]).toEqual([1, ['ended']])
+  })
+
+  it('stops following when it goes: a commit told afterwards is not taken into the index', async () => {
+    const { ctx, search, log } = await mounted()
+    log.commit(S1, [said('a needle')], 1000)
+    const { index } = ctx.sessionHistoryIndex as Index
+    await committed(ctx)
+    await expect.poll(() => index.state(TENANT_A)).toEqual({ kind: 'ready', generation: 1 })
+    log.commit(S1, [said('followed at the next commit')], 2000)
+    await committed(ctx)
+    await expect.poll(() => index.coverOf(1, S1)).toEqual({ through: '2', at: 2000 })
+    await search.dispose()
+    log.commit(S1, [said('after it went')], 3000)
+    await committed(ctx)
+    await new Promise(resolve => setTimeout(resolve, 60))
+    expect(index.coverOf(1, S1)).toEqual({ through: '2', at: 2000 })
   })
 
   it('is not there without the index, and goes when the index goes', async () => {

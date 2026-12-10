@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises'
+import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { join } from 'node:path'
 import {
   capabilityId,
@@ -102,6 +103,7 @@ export async function openSkillPublisher(place: PublishPlace): Promise<SkillPubl
   const registered = await place.storage.registerCombination({ ...place.domain, ...combination })
   if (registered.kind !== 'registered') throw new Error(JSON.stringify(registered))
   const assets = createAssetsLocal({
+    packageDurability: localDurableFiles,
     ...combination,
     domain: place.domain,
     storage: place.storage,

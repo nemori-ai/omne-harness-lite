@@ -219,14 +219,22 @@ export const modalities: Check<readonly Modality[]> = (value, at) => {
 
 const environmentDeclaration = record({ adoption, value: jsonValue })
 
-export const toolDeclarations: Check<ToolDeclarations> = record({
-  adoption,
-  environment: nullable(environmentDeclaration),
-  attachments: list(record({ store: filled, mediaTypes: names(filled) })),
-  inputModalities: modalities,
-  outputModalities: modalities,
-  settings: nullable(settingsDeclaration),
+const placement = record({
+  resources: unique(list(literal('mcp-endpoint', 'plugin-tool', 'workspace-mount')), name => name),
+  execution: literal('pure', 'pty', 'host-files'),
 })
+
+export const toolDeclarations: Check<ToolDeclarations> = record(
+  {
+    adoption,
+    environment: nullable(environmentDeclaration),
+    attachments: list(record({ store: filled, mediaTypes: names(filled) })),
+    inputModalities: modalities,
+    outputModalities: modalities,
+    settings: nullable(settingsDeclaration),
+  },
+  { placement },
+)
 
 const toolName: Check<string> = (value, at) => {
   if (typeof value !== 'string') return reject(at, 'type')

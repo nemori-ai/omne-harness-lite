@@ -7,7 +7,11 @@ import type { Principal } from '@omne-harness/identity'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { createSessionMessageHandoffPlugin } from '@omne-harness/session-adapters/cordis'
 import { sessionKey, sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  sessionDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
 import { defineRow } from '../../row.ts'
 import {
   agentJournalCombination,
@@ -42,6 +46,7 @@ const INJECTS = [
   agentAccessCheckKey,
   storageKey,
   tenantDomainLookupKey,
+  sessionDomainLookupKey,
 ]
 
 const plugin: Plugin.Object = {

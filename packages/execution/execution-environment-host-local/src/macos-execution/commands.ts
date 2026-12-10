@@ -23,6 +23,7 @@ import {
 } from '../host-command.ts'
 import type { SessionReader } from './compile.ts'
 import { domainReference, type DomainIndex } from './domain-index.ts'
+import { killTree } from '../process-tree.ts'
 import { macosResidue } from './residue.ts'
 import {
   readBootId,
@@ -155,7 +156,7 @@ export function createMacosHostCommands(input: MacosCommandsInput): HostCommands
       let status: StopStatus = 'unconfirmed'
       const coordinate = entry.coordinate
       if (coordinate === undefined) {
-        if (!entry.gateGone) entry.gate.kill('SIGKILL')
+        if (!entry.gateGone && entry.gate.pid !== undefined) killTree(entry.gate.pid, 'SIGKILL')
         status = await Promise.race([
           entry.exited.then((): StopStatus => 'confirmed'),
           new Promise<StopStatus>(resolve =>

@@ -1,11 +1,11 @@
 import { createReadStream } from 'node:fs'
-import { mkdir, open, readdir, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, open, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { randomUUID } from 'node:crypto'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { isMediaKey, type ByteStore, type PortFailure } from '@omne-harness/media-contract'
+import type { DurableFiles } from '@omne-harness/sql-contract'
 
-export type LocalByteStoreOptions = Readonly<{ root: string; name?: string }>
+export type LocalByteStoreOptions = Readonly<{ root: string; files: DurableFiles; name?: string }>
 
 const PREFIX = 'local:'
 const codeOf = (error: unknown): string => String((error as NodeJS.ErrnoException).code)
@@ -25,30 +25,6 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-async function writeDurably(
-  path: string,
-  write: (file: Awaited<ReturnType<typeof open>>) => Promise<void>,
-) {
-  const draft = `${path}.${randomUUID()}.draft`
-  const file = await open(draft, 'wx')
-  try {
-    await write(file)
-    await file.sync()
-  } finally {
-    await file.close()
-  }
-  await rename(draft, path)
-}
-
-async function syncDirectory(path: string): Promise<void> {
-  const directory = await open(path, 'r')
-  try {
-    await directory.sync()
-  } finally {
-    await directory.close()
-  }
-}
-
 /** The byte store on a local directory: segments are files, a seal is a synced rename. */
 export function createLocalByteStore(options: LocalByteStoreOptions): ByteStore {
   const home = (key: string): string => join(options.root, 'objects', key.slice(0, 2))
@@ -65,7 +41,7 @@ export function createLocalByteStore(options: LocalByteStoreOptions): ByteStore 
     for (let sequence = 0; sequence < parts; sequence += 1)
       if (!have.has(String(sequence))) return false
     await mkdir(home(key), { recursive: true })
-    await writeDurably(sealedAt(key), async file => {
+    await options.files.write(sealedAt(key), async file => {
       for (let sequence = 0; sequence < parts; sequence += 1) {
         const part = await open(join(writingAt(key), String(sequence)), 'r')
         try {
@@ -78,7 +54,7 @@ export function createLocalByteStore(options: LocalByteStoreOptions): ByteStore 
         }
       }
     })
-    await syncDirectory(home(key))
+    await options.files.directory(home(key))
     return true
   }
 
@@ -97,7 +73,7 @@ export function createLocalByteStore(options: LocalByteStoreOptions): ByteStore 
       const key = keyOf(write)
       if (key === null) return fail({ kind: 'no-write' })
       try {
-        await writeDurably(join(writingAt(key), String(sequence)), async file => {
+        await options.files.write(join(writingAt(key), String(sequence)), async file => {
           await file.write(part)
         })
         return succeed(null)

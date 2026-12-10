@@ -50,6 +50,7 @@ async function headsNow(
   tenant: SearchInput['tenant'],
   held: Remembered | undefined,
 ): Promise<Pick<Remembered, 'heads' | 'sessions'> | null> {
+  await deps.log.settle?.()
   const stamp = await deps.log.stamp(tenant)
   if ('failure' in stamp) return null
   if (held !== undefined && sameStamp(held.heads, stamp.ok)) return held

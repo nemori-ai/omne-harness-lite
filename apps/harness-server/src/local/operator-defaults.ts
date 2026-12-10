@@ -17,6 +17,24 @@ export const DEFAULT_DRAIN_DEADLINE_MS = 120_000
 export const DEFAULT_ROOT_DISPOSAL_DEADLINE_MS = 10_000
 export const DEFAULT_DEPENDENCY_DEADLINE_MS = 30_000
 
+export const WORKER_RESTART_LIMIT = { max: 5, withinMs: 10_000 } as const
+
+export const WORKER_HEARTBEAT = { everyMs: 1_000, unresponsiveMs: 5_000 } as const
+
+export const UNIT_POISON = { max: 3, withinMs: 10 * 60_000 } as const
+/** How long a request waits at the front door for the worker of its unit to come back, and how often it looks. */
+export const UNIT_RETURN = { everyMs: 200, withinMs: 30_000 } as const
+export const STORAGE_RESTART_LIMIT = { max: 3, withinMs: 60_000 } as const
+
+export const WORKER_COUNT_RULE = {
+  spareCores: 2,
+  memoryShare: 1 / 4,
+  reservedBytes: 1024 ** 3,
+  bytesPerWorker: 1.45 * 1024 ** 3,
+  share: 2 / 3,
+  max: 64,
+} as const
+
 export const LOCAL_HISTORY_KINDS = [
   'message.user',
   'message.assistant',
@@ -121,7 +139,6 @@ export const LOCAL_TOKENIZERS = {
   cancellationGraceMs: 1_000,
 } as const
 
-// The limits of decoding tool arguments and reasoning text, and the input margin, of one family.
 const FAMILY = {
   limits: {
     toolArguments: {
@@ -153,10 +170,15 @@ const PREPARATION = {
   xai: FAMILY,
 } as const
 
+export const LOCAL_WRITE_SET_LINGER_MS = 1000
+
 export const LOCAL_CONCURRENT_MODEL_CALLS = 20
 export const LIVE_OPEN_MS = 15_000
 
 const STORAGE_LOCK_WAIT_MS = 5000
+const STORAGE_WORKERS = 32
+const TOOL_CONCURRENCY = 8
+const MAX_OPERATION_RESPONSE_BYTES = 1_048_576
 export const LOCAL_READ_WAIT_MS = 2 * STORAGE_LOCK_WAIT_MS
 export const LOCAL_MAX_RESPONSE_BYTES = 1_048_576
 
@@ -287,33 +309,35 @@ function modelRecords(combinationVersion: string) {
 }
 
 function storage(storageRoot: string, shutdownDeadlineMs: number, limits: StorageLimits = {}) {
+  const workers = limits.maxWorkers ?? STORAGE_WORKERS
   return {
     storageRoot,
     admissionQueueLimit: 64,
     admissionPerShare: limits.admissionPerShare ?? 8,
     globalAdmissionLimit: 256,
-    admissionWaitMs: 1000,
+    admissionWaitMs: STORAGE_LOCK_WAIT_MS,
     lockWaitMs: STORAGE_LOCK_WAIT_MS,
     maxCommandsPerCommit: 16,
     maxCommandBytes: MAX_COMMAND_BYTES,
     maxRequestBytes: 4_194_304,
     globalInFlightWriteBytes: 67_108_864,
     maxResponseBytes: LOCAL_MAX_RESPONSE_BYTES,
-    maxOperationResponseBytes: 1_048_576,
-    globalWriteResponseBytes: 33_554_432,
+    maxOperationResponseBytes: MAX_OPERATION_RESPONSE_BYTES,
+    globalWriteResponseBytes: Math.max(33_554_432, 4 * workers * MAX_OPERATION_RESPONSE_BYTES),
     maxDiagnosticBytes: 4096,
-    maxWorkers: limits.maxWorkers ?? 16,
+    maxWorkers: workers,
     reservedWriterSlots: limits.reservedWriterSlots ?? 4,
     maxReadWorkersPerDomain: limits.maxReadWorkersPerDomain ?? 2,
-    readQueuePerDomain: 32,
+    readQueuePerDomain: Math.max(32, 8 * workers),
     readQueuePerShare: limits.readQueuePerShare ?? 4,
-    readQueueGlobal: 256,
+    readQueueGlobal: Math.max(256, 32 * workers),
     readQueueTimeoutMs: LOCAL_READ_WAIT_MS,
     maxReadInputBytes: 262_144,
     maxReadResultBytes: 20_971_520,
     globalReadResultBytes: 268_435_456,
     readObservationMs: 2000,
     readerIdleMs: 30_000,
+    writerIdleMs: 30_000,
     queryQueuePerDomain: 16,
     queryQueueGlobal: 64,
     controlQueuePerDomain: 8,
@@ -324,6 +348,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     groupMaxInputBytes: 4_194_304,
     groupMaxResponseReservationBytes: 8_388_608,
     groupMaxExecutionSliceMs: 5,
+    writeSetLingerMs: LOCAL_WRITE_SET_LINGER_MS,
     walAutocheckpointPages: 1000,
     journalSizeLimitBytes: 67_108_864,
     checkpointIntervalMs: 1000,
@@ -457,7 +482,7 @@ function toolRecords(combinationVersion: string) {
         },
       },
     },
-    capacity: 64,
+    capacity: STORAGE_WORKERS * TOOL_CONCURRENCY,
     observersPerCall: 4,
     observerQueueFrames: 16,
     observerResidenceMs: 5000,
@@ -470,7 +495,7 @@ const AGENT_HOST = {
   reconciliationDelaysMs: [1000, 1000, 1000, 2000, 2000, 5000, 5000, 10_000, 30_000],
   reconciliationBatchLimit: 8,
   denialBackoffMs: 1000,
-  toolConcurrency: 8,
+  toolConcurrency: TOOL_CONCURRENCY,
   loopGuardPolicy: { ...ADOPTION, name: 'local-single-user/loop-guard' },
   instanceIdleMs: 60_000,
   haltLimit: 3,
@@ -478,6 +503,12 @@ const AGENT_HOST = {
 } as const
 
 const LOCAL_NODE = 'local'
+
+const SESSION_POLICY = {
+  advance: {
+    retryDelaysMs: [20, 40, 80, 160, 160, 160, 160, 160, 320, 640, 1280, 2500, 5000, 30_000],
+  },
+}
 
 const DISPATCH_POLICY = { maxOpen: 8, reconcileIntervalMs: 2_000 }
 
@@ -635,6 +666,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       },
     ],
     ['governance', LOCAL_GOVERNANCE_OPENING],
+    ['session-provider', { policy: SESSION_POLICY }],
     ...(rows.has('session-history-index')
       ? ([['session-history-index', { root: locations.historyIndexRoot }]] as const)
       : []),

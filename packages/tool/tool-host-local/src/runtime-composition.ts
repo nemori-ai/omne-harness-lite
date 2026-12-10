@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { RecoveryAccess } from '@omne-harness/execution-environment-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
-import { tenantCodec } from '@omne-harness/legal-identity'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   canonicalDigest,
   isTenantShape,
@@ -12,7 +12,15 @@ import {
   type ToolLedgerPorts,
   type ToolLedgerStore,
 } from '@omne-harness/tool'
-import type { Reply, ToolCatalog, ToolFailure } from '@omne-harness/tool-contract'
+import type {
+  ConsumerRef,
+  Reply,
+  ToolCatalog,
+  ToolFailure,
+  ToolPlacement,
+  ToolResultReceiver,
+  ToolRuntime,
+} from '@omne-harness/tool-contract'
 import {
   defaultResultPolicy,
   type ToolBindings,
@@ -32,7 +40,7 @@ import type {
   LocalExecutionEnvironmentInput,
   LocalEnvironmentPlanInput,
 } from './execution-environment.ts'
-import type { LocalInstanceInput } from './instance-host.ts'
+import type { InstanceHostStanding, LocalInstanceInput } from './instance-host.ts'
 import { createLocalOperationIdentities, type LocalInvocationSource } from './invocation-source.ts'
 import type { ToolHostAccess } from './ledger-guards.ts'
 import type { LocalStartCoordinatorInput } from './start-coordinator.ts'
@@ -71,6 +79,29 @@ export type LocalToolRuntimeInput = Readonly<{
   recoveryRescanMs?: number
   lostContact?: LostContact
   recoveryAccess?: RecoveryAccess
+  crossing?(local: CrossingLocal): CrossingBetween
+}>
+
+type Runtime = ToolRuntime<unknown, ToolMessageContentBlock>
+type Receiver = ToolResultReceiver<unknown, ToolMessageContentBlock>
+
+export type CrossingLocal = Readonly<{
+  tools: Runtime
+  receiverOf(owner: ConsumerRef['owner']): Receiver | undefined
+  referenceOf(tenant: TenantId, consumer: ConsumerRef): string | undefined
+  standing(): InstanceHostStanding | undefined
+  placementOf(input: Parameters<Runtime['invoke']>[0]): Promise<ToolPlacement | undefined>
+}>
+
+export type CrossingBetween = Readonly<{
+  tools?: Readonly<{
+    invoke: Runtime['invoke']
+    placing?: NonNullable<Runtime['placing']>
+    queries: Pick<Runtime['queries'], 'contact' | 'queryOperation'>
+    commands: Pick<Runtime['commands'], 'control'>
+  }>
+  receiver?(consumer: ConsumerRef, registered: Receiver | undefined): Receiver | undefined
+  close?(): void
 }>
 
 export type RuntimeCompositionInput = LocalToolRuntimeInput &

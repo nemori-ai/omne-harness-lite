@@ -11,7 +11,11 @@ import {
   type PeerAccount,
   type SubscribeFailure,
 } from '@omne-harness/mcp-contract'
-import type { EventRecords, SubscriptionKey } from '@omne-harness/mcp-contract/provider'
+import type {
+  EventConsumer,
+  EventRecords,
+  SubscriptionKey,
+} from '@omne-harness/mcp-contract/provider'
 import type { SubscriptionsDependencies } from '../subscriptions.ts'
 import type { AdmittedEndpoint } from './gate.ts'
 import { admitForUse, type UseGate } from './guard.ts'
@@ -96,6 +100,22 @@ async function allowedFor<P, S>(gate: UseGate<P, S>, receiver: Receiver<P>) {
     : ('unknown' as const)
 }
 
+/** Whether the tenant's events are this process's to receive: a consumer that cannot say is taken as saying no. */
+const receivesFor = (consumer: EventConsumer | undefined, tenant: SubscriptionKey['tenant']) =>
+  consumer?.receives === undefined
+    ? true
+    : Promise.resolve()
+        .then(() => consumer.receives?.(tenant) ?? true)
+        .catch(() => false)
+
+const keyOf = <P>(prepared: Prepared<P>, name: string, args: JsonValue): SubscriptionKey => ({
+  tenant: prepared.access.tenant,
+  holding: prepared.holding,
+  account: prepared.account,
+  name,
+  arguments: subscriptionArgumentsText(args),
+})
+
 /** How a subscription reaches its peer: the endpoint admitted for the person, its connection, its event type, its receiver. */
 export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P, S>) {
   const { ports, config, table, clock, changes, eventTypes, pause, timer } = deps
@@ -122,14 +142,6 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
     }
     return succeed({ prepared, admitted: admitted.ok })
   }
-
-  const keyOf = (prepared: Prepared<P>, name: string, args: JsonValue): SubscriptionKey => ({
-    tenant: prepared.access.tenant,
-    holding: prepared.holding,
-    account: prepared.account,
-    name,
-    arguments: subscriptionArgumentsText(args),
-  })
 
   const typesIn = (ensured: Ensured) => typesOf(ports.eventStore, ensured)
 
@@ -170,8 +182,14 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
     return { kind: 'ready', transport: wire.ok, type, refetch, allowed }
   }
 
-  /** A standing subscription is received by whoever touched it last; a restart takes it up again at the next touch. */
-  function resume(
+  /** A standing subscription is received by the process that receives its tenant's events, from its next touch there. */
+  function resume(...touch: Parameters<typeof begin>): Promise<void> {
+    const mine = receivesFor(ports.eventConsumer, touch[2].tenant)
+    if (mine === true) return begin(...touch)
+    return mine.then(yes => (yes && !closed ? begin(...touch) : undefined))
+  }
+
+  function begin(
     prepared: Prepared<P>,
     ref: EndpointRef,
     key: SubscriptionKey,
@@ -196,7 +214,7 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
       stop: new AbortController(),
     }
     receivers.set(text, receiver)
-    const deliver = () => deliverTo(prepared, key)
+    const deliver = () => nudge(prepared, key)
     deliver()
     const work = receive({
       key,
@@ -228,8 +246,14 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
     deliveries.forget(text)
   }
 
-  function deliverTo(prepared: Prepared<P>, key: SubscriptionKey): void {
+  function nudge(prepared: Prepared<P>, key: SubscriptionKey): void {
     deliveries.nudge(keyText(key), key, prepared.records, prepared.bounds.backoffCapMs)
+  }
+
+  function deliverTo(prepared: Prepared<P>, key: SubscriptionKey): void {
+    const mine = receivesFor(ports.eventConsumer, key.tenant)
+    if (mine === true) return nudge(prepared, key)
+    void mine.then(yes => (yes ? nudge(prepared, key) : undefined))
   }
 
   function close(): void {

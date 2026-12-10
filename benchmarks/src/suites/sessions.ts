@@ -27,7 +27,6 @@ import {
   OWN_READS,
   QUANTITIES,
   UNSWEPT_READS,
-  READ_BUDGET,
   READS,
   readingsOf,
   sampleOf,
@@ -202,7 +201,6 @@ const REQUEST_NAMED = left(
 )
 
 const BUDGET: Budget = {
-  reads: READ_BUDGET,
   viewed: VIEWED_BUDGET,
   from: 'the cost model: what a step reads once the writer answers the standing of the account and the version of the work from its own view',
 }
@@ -240,7 +238,7 @@ export const stepsJudged = (trajectory: Trajectory, tier: Tier): Judged =>
     placeOf: step => step.step,
     budget: BUDGET,
     unit: UNIT,
-    known: { 'commit bytes beyond the request of a step': REQUEST_NAMED, ...NOT_ONE_UNIT },
+    known: { 'commit bytes beyond the request of a step': REQUEST_NAMED },
   })
 
 export const MULTI_STEP = suiteOf({

@@ -13,6 +13,12 @@ import { afterEach, expect, test } from 'vitest'
 import {
   openTenantDirectory,
   type RegisterOutcome,
+} from '../../../src/rows/session-storage/tenant-directory.ts'
+import {
+  answerDirectoryAsks,
+  keepTenantDirectory,
+  keptByService,
+  TENANT_DIRECTORY_TOPIC,
 } from '../../../src/rows/session-storage/directory.ts'
 import { TENANT_A, TENANT_B, textOf } from '../storage/fixtures/tree.ts'
 
@@ -165,6 +171,89 @@ test('concurrent registrations publish the complete durable set and a failed wri
   ])
 })
 
+/** Two workers of one assembly: each asks the one keeper the storage service's process holds. */
+function twoWorkers(file: string) {
+  const answer = answerDirectoryAsks(keepTenantDirectory(file))
+  let reachable = true
+  const topics: string[] = []
+  const worker = () =>
+    openTenantDirectory({
+      store: keptByService(async (topic, asking) => {
+        topics.push(topic)
+        if (!reachable) return { kind: 'unknown', diagnostic: 'storage_service_gone' }
+        try {
+          return { kind: 'answered', answer: await answer(JSON.parse(JSON.stringify(asking))) }
+        } catch (error) {
+          return { kind: 'failed', diagnostic: error instanceof Error ? error.message : 'failed' }
+        }
+      }),
+      register: async () => ({ kind: 'registered' }),
+    })
+  return {
+    first: worker(),
+    second: worker(),
+    topics,
+    cut: () => {
+      reachable = false
+    },
+  }
+}
+
+test('a tenant one worker registered is held by the other at once, and neither loses the other', async () => {
+  const { file } = workspace()
+  writeEmpty(file)
+  const { first, second, topics } = twoWorkers(file)
+  expect(await second.standing(textOf(TENANT_A))).toBe('absent')
+  expect(await first.ensureRegistered(textOf(TENANT_A))).toMatchObject({ kind: 'ready' })
+  expect(await second.standing(textOf(TENANT_A))).toBe('held')
+  expect(await second.lookup.lookup({ tenant: textOf(TENANT_A) })).toMatchObject({ kind: 'ready' })
+  expect(await second.ensureRegistered(textOf(TENANT_B))).toMatchObject({ kind: 'ready' })
+  expect(JSON.parse(readFileSync(file, 'utf8')).tenants).toEqual([
+    textOf(TENANT_A),
+    textOf(TENANT_B),
+  ])
+  expect(await first.access.snapshot()).toMatchObject({
+    kind: 'ready',
+    value: { revision: '2', entries: [{ tenant: textOf(TENANT_A) }, { tenant: textOf(TENANT_B) }] },
+  })
+  expect(new Set(topics)).toEqual(new Set([TENANT_DIRECTORY_TOPIC]))
+})
+
+test('a worker that cannot ask the keeper says unknown, not absent, and keeps what it has seen', async () => {
+  const { file } = workspace()
+  writeEmpty(file)
+  const { first, second, cut } = twoWorkers(file)
+  await first.ensureRegistered(textOf(TENANT_A))
+  cut()
+  expect(await first.standing(textOf(TENANT_A))).toBe('held')
+  expect(await second.standing(textOf(TENANT_A))).toBe('unknown')
+  expect(await second.lookup.lookup({ tenant: textOf(TENANT_A) })).toEqual({
+    kind: 'unavailable',
+    diagnostic: 'tenant directory: storage_service_gone',
+  })
+  expect(await second.access.snapshot()).toEqual({
+    kind: 'unavailable',
+    diagnostic: 'tenant directory: storage_service_gone',
+  })
+  expect(await second.ensureRegistered(textOf(TENANT_B))).toEqual({
+    kind: 'unavailable',
+    diagnostic: 'tenant directory: storage_service_gone',
+  })
+  expect(JSON.parse(readFileSync(file, 'utf8')).tenants).toEqual([textOf(TENANT_A)])
+})
+
+test('the keeper refuses an asking that is neither a listing nor an addition', async () => {
+  const { file } = workspace()
+  writeEmpty(file)
+  const answer = answerDirectoryAsks(keepTenantDirectory(file))
+  expect(() => answer({ do: 'remove', tenant: textOf(TENANT_A) })).toThrow()
+  expect(await answer({ do: 'add', tenant: 'not a tenant' })).toEqual({
+    kind: 'unavailable',
+    diagnostic: 'the tenant domain directory could not be written',
+  })
+  expect(JSON.parse(readFileSync(file, 'utf8')).tenants).toEqual([])
+})
+
 test('a registration that succeeds is told once, with the tenant; one that does not is not told', async () => {
   const { file } = workspace()
   writeEmpty(file)
@@ -197,7 +286,7 @@ test('a registration whose telling throws is registered all the same', async () 
     kind: 'ready',
     entry: { tenant: textOf(TENANT_A) },
   })
-  expect(directory.holds(textOf(TENANT_A))).toBe(true)
+  expect(await directory.standing(textOf(TENANT_A))).toBe('held')
   expect(JSON.parse(readFileSync(file, 'utf8')).tenants).toEqual([textOf(TENANT_A)])
 })
 

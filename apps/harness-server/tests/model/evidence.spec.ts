@@ -51,8 +51,14 @@ function ackOf(owner: string): HandoffEvidenceInput {
   }
 }
 
-function evidenceWith(asked: AgentCustodyQuestion<unknown>[]) {
+const ON_DISK = () => Promise.resolve(true)
+
+function evidenceWith(
+  asked: AgentCustodyQuestion<unknown>[],
+  onDisk: (tenant: unknown) => Promise<boolean> = ON_DISK,
+) {
   return createModelEvidence(ADOPTION, {
+    onDisk,
     initial: () => undefined,
     reader: () => undefined,
     receive: () => undefined,
@@ -75,6 +81,7 @@ it('routes the default summary owner to its own durable completion proof', async
     reader: () => undefined,
     receive: () => undefined,
     custody: () => undefined,
+    onDisk: ON_DISK,
     compaction: () => ({
       verify: async given => {
         expect(given.consumer.owner).toBe(DEFAULT_COMPACTION_CONSUMER)
@@ -93,6 +100,40 @@ it('routes the ACK of the Agent owner to the Agent custody evidence', async () =
   const ack = ackOf(AGENT_CONSUMER_OWNER)
   expect(await evidenceWith(asked).handoff(ack)).toHaveProperty('ok')
   expect(asked).toHaveLength(1)
+})
+
+it('answers the proof of a handoff only once the gate of its tenant passed, and asks the gate after the proof', async () => {
+  const order: string[] = []
+  const asked: AgentCustodyQuestion<unknown>[] = []
+  const ack = ackOf(AGENT_CONSUMER_OWNER)
+  const gate = (passes: boolean) => (given: unknown) => {
+    order.push(`gate after ${String(asked.length)} proofs`)
+    expect(given).toEqual(TENANT)
+    return Promise.resolve(passes)
+  }
+  expect(await evidenceWith(asked, gate(true)).handoff(ack)).toEqual({
+    ok: (ack.evidence as { custody: unknown }).custody,
+  })
+  expect(await evidenceWith(asked, gate(false)).handoff(ack)).toEqual({
+    failure: {
+      kind: 'unavailable',
+      dependency: 'consumer-evidence',
+      diagnostic: 'consumer-record-not-on-disk',
+    },
+  })
+  expect(order).toEqual(['gate after 1 proofs', 'gate after 2 proofs'])
+})
+
+it('does not ask the gate for a proof that failed', async () => {
+  const gated: unknown[] = []
+  const gate = (given: unknown) => {
+    gated.push(given)
+    return Promise.resolve(true)
+  }
+  expect(await evidenceWith([], gate).handoff(ackOf('@omne-harness/tool'))).toHaveProperty(
+    'failure',
+  )
+  expect(gated).toEqual([])
 })
 
 it('accepts the ACK of a Models call only with the proof its receiver gives, and never asks the Agent adapter', async () => {
@@ -133,6 +174,7 @@ it('asks the installed receive record for the proof, and answers unavailable whi
     reader: () => undefined,
     receive: () => reader.current as never,
     custody: () => undefined,
+    onDisk: ON_DISK,
   })
   const input = { window: 'w' } as unknown as ReceiveInput
 

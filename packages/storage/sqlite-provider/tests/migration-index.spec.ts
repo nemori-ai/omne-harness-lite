@@ -70,7 +70,7 @@ describe('index creation in a migration', () => {
       'domains',
       `${Buffer.from(DOMAIN).toString('hex')}.sqlite`,
     )
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       expect(
         db

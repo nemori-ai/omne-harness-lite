@@ -88,6 +88,10 @@ describe('the runtime-context row: declaration', () => {
     expect(declaration).toEqual({
       row: 'runtime-context',
       implementation: 'real',
+      swap: {
+        way: 'restart',
+        why: 'the data supply every row reads through: replacing it takes the whole tree again',
+      },
       manifest: {
         provides: ['runtimeContext'],
         injects: ['runtimeContextTrust'],

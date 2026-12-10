@@ -4,7 +4,7 @@ import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
 import type { SqlStorage, TenantDomainLookup, TenantDomains } from '@omne-harness/sql-contract'
 import {
   storageKey,
-  tenantDomainLookupKey,
+  slotDomainLookupKey,
   tenantDomainsKey,
 } from '@omne-harness/sql-contract/cordis'
 import { createSqlToolBodyStore, createSqlToolLedgerStore } from '@omne-harness/tool-storage-sql'
@@ -12,7 +12,7 @@ import { createLocalCallRecords } from '@omne-harness/tool-host-local'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
-import { compositeManifestDigest } from '../session-storage/composite.ts'
+import { SLOT_DOMAIN_PARTICIPANTS, compositeManifestDigest } from '../session-storage/composite.ts'
 import { storageCatalog } from '../storage/catalog.ts'
 import { processInstance } from '../telemetry/instance.ts'
 import { createBodySweep } from '../tool-runtime/body-sweep.ts'
@@ -37,7 +37,7 @@ export const toolBodySweepRow = defineRow({
     provides: [],
     injects: [
       storageKey,
-      tenantDomainLookupKey,
+      slotDomainLookupKey,
       tenantDomainsKey,
       TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
       telemetryKey,
@@ -48,11 +48,11 @@ export const toolBodySweepRow = defineRow({
   Config: toolBodySweepConfig,
   async body(ctx, raw) {
     const config = toolBodySweepConfig.parse(raw)
-    const manifest = compositeManifestDigest(storageCatalog())
+    const manifest = compositeManifestDigest(storageCatalog(), SLOT_DOMAIN_PARTICIPANTS)
     if (manifest.kind === 'invalid') throw new Error('tool body sweep: invalid storage manifest')
     const options = {
       storage: ctx.get(storageKey) as SqlStorage,
-      domains: ctx.get(tenantDomainLookupKey) as TenantDomainLookup,
+      domains: ctx.get(slotDomainLookupKey) as TenantDomainLookup,
       combination: {
         combinationVersion: config.combinationVersion,
         manifestDigest: manifest.digest,
