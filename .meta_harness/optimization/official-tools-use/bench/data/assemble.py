@@ -28,6 +28,32 @@ def agree(a, b):
             "shapes": sorted(a.get("shapes") or []) == sorted(b.get("shapes") or [])}
 
 
+READ_VERBS = ("get", "search", "list", "find", "show", "read", "query", "view", "lookup", "count", "check", "describe", "fetch")
+OFFICIAL_READS = {("Files", "read"), ("Files", "list"), ("Files", "find"), ("Files", "info"), ("Files", "open"),
+                  ("Tools", "search"), ("Tools", "inspect"), ("Tools", "help"), ("Tools", "read_result")}
+
+
+def is_read(step):
+    """一步是读还是写：业务调用看工具名的动词，官方工具看命令；Shell 与 Code 不知道就算写。"""
+    args = step["arguments"]
+    if step["tool"] == "Tools" and args.get("command") == "execute":
+        name = (args.get("params") or {}).get("command", "")
+        return name.split("_")[0] in READ_VERBS
+    return (step["tool"], args.get("command")) in OFFICIAL_READS and not (step["tool"] == "Tools" and args.get("command") == "search")
+
+
+def computed_shapes(sample):
+    """组合形状里能从路径算的就算（问题定义 15.5）：标注者在形状上只有六成多一致（office 的双标），不拿它当真值。"""
+    steps = sample["gold"]["paths"][0]["steps"]
+    writes = [i for i, st in enumerate(steps) if not is_read(st) and not (st["tool"] == "Tools" and st["arguments"].get("command") == "search")]
+    shapes = []
+    if writes and any(is_read(st) for st in steps[: writes[0]]):
+        shapes.append("discover")
+    if (sample.get("labels") or {}).get("needs_ask", {}).get("needed"):
+        shapes.append("ask")
+    return shapes
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--samples", required=True)
@@ -55,6 +81,8 @@ def main():
                 report["replay_failed"].append({"id": s["id"], "dN": r["dN"], "broke": r["broke"], "unmet": r["unmet"][:3]})
                 continue
             s["replay"] = {"d0": r["d0"], "steps": r["k"], "seconds": r["seconds"]}
+            s["labels"]["shapes_labeler"] = s["labels"].get("shapes", [])
+            s["labels"]["shapes"] = computed_shapes(s)
             if s["id"] in qa:
                 s["qa_labels"] = qa[s["id"]]
                 report["qa_pairs"] += 1
