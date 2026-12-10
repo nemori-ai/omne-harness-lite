@@ -287,14 +287,18 @@ export class RowSupervisor<H extends SupervisedHandle, Report = unknown> {
       if (step.standing !== before) options.moved?.(row.id, step.standing)
       for (const action of step.actions) act(row, action)
     }
-    const unwatch = root.on('internal/status', fiber => {
-      const row = watched.get(fiber)
-      const event = eventOf(fiber.state as number)
+    const told = (row: WatchedRow | undefined, state: number): void => {
+      const event = eventOf(state)
       if (row === undefined || event === undefined) return
       // A fiber that restarts goes from unloading straight to loading: it left and it returns.
       if (event === 'returning' && this.#standings.get(row.id) === 'serving') on(row, 'left')
       on(row, event)
+    }
+    const unwatch = root.on('internal/status', fiber => {
+      told(watched.get(fiber), fiber.state as number)
     })
+    for (const [fiber, row] of watched)
+      if (eventOf(fiber.state as number) === 'left') told(row, fiber.state as number)
     return {
       stop: () => {
         unwatch()
