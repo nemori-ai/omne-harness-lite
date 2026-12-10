@@ -4,7 +4,7 @@
 第二个标注者的标签挂在 `qa_labels` 上；两人在要不要问人、可逆性、难点在哪、组合形状上的一致率写进报告。
 
 用法：python -I assemble.py --samples <主标注已并入的样本.jsonl> [--qa <第二标注已并入的样本.jsonl>]
-        --runs <回放目录> [--runs <回放目录> ...] [--adjudication <裁定.json>] --out <输出.jsonl>
+        --runs <回放目录> [--runs <回放目录> ...] [--adjudication <裁定.json，缺省同目录 adjudication.json>] --out <输出.jsonl>
 """
 
 import argparse
@@ -59,7 +59,7 @@ def main():
     ap.add_argument("--samples", required=True)
     ap.add_argument("--qa")
     ap.add_argument("--runs", action="append", required=True)
-    ap.add_argument("--adjudication")
+    ap.add_argument("--adjudication", default=str(pathlib.Path(__file__).resolve().parent / "adjudication.json"))
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     read = lambda p: [json.loads(l) for l in pathlib.Path(p).read_text(encoding="utf-8").splitlines() if l.strip()]
