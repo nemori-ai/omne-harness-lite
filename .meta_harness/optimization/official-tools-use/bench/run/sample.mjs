@@ -35,7 +35,7 @@ const { values: opt } = parseArgs({
     k: { type: 'string' },
     n: { type: 'string' },
     out: { type: 'string' },
-    minutes: { type: 'string', default: '10' },
+    minutes: { type: 'string' },
     assembly: { type: 'string', default: 'search' },
     attendance: { type: 'string', default: 'attended' },
     'user-model': { type: 'string', default: 'openai/gpt-6.1-sol' },
@@ -106,7 +106,10 @@ try {
     if (done.status !== 0) throw new Error(`user simulator: ${done.stderr.slice(-400)}`)
     return JSON.parse(done.stdout)
   }
-  const until = Date.now() + Number(opt.minutes) * 60_000
+  // 回放的步数可以上百（AppWorld 有 246 步），负载高时一步约 10 秒（实测）：时限按步数放宽，给了 --minutes 就用给的。
+  const minutes =
+    opt.minutes !== undefined ? Number(opt.minutes) : Math.max(10, 5 + steps.length * 0.25)
+  const until = Date.now() + minutes * 60_000
   while (Date.now() < until) {
     const sent = forwarded()
     if (!snapped && (sent > 0 || opt.mode === 'replay')) {
