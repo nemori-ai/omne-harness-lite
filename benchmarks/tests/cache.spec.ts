@@ -1854,6 +1854,7 @@ describe('walking one scenario of the cache suite', () => {
       },
       accountsMs: 1_000,
       settleMs: 1_000,
+      quietMs: 60_000,
     }
   }
 
@@ -2194,6 +2195,35 @@ describe('walking one scenario of the cache suite', () => {
     const { run } = await runScenario({ ...stage, scenario: forking })
     expect(listed).toBe(4)
     expect(run.chains.map(chain => chain.requests.length)).toEqual([3, 1])
+  })
+
+  it('goes on, once the gateway has been quiet, when the report of a dispatched session came while a round ran: no run more will come of it', async () => {
+    const histories: Record<string, string> = { s1: TERMINAL.repeat(2), c1: '' }
+    let listed = 0
+    const stage = staged(
+      [[line(2, 900)], [line(3, 1000), line(0, 1150), line(4, 1100)]],
+      session => (session === 's1' ? [900, 1000, 1100].map(account) : [account(1150)]),
+      { histories },
+    )
+    stage.client.children = async () => {
+      listed += 1
+      // The child shows at the second look and ends at the third; the parent never runs once more.
+      if (listed >= 3) histories['c1'] = TERMINAL
+      return listed >= 2 ? ['c1'] : []
+    }
+    const { run } = await runScenario({ ...stage, scenario: forking, quietMs: 0 })
+    expect(listed).toBe(3)
+    expect(run.chains.map(chain => chain.requests.length)).toEqual([3, 1])
+    // Quiet alone is not enough: a session that is not there yet, or has not ended a run, is waited for.
+    listed = 0
+    histories['c1'] = ''
+    stage.client.children = async () => {
+      listed += 1
+      if (listed >= 5) histories['c1'] = TERMINAL
+      return listed >= 4 ? ['c1'] : []
+    }
+    await runScenario({ ...stage, scenario: forking, quietMs: 0 })
+    expect(listed).toBe(5)
   })
 
   it('says so when a dispatched session never showed, and goes on when the wait runs out', async () => {

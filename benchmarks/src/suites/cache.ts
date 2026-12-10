@@ -1366,6 +1366,8 @@ async function accountsOf(
 // How long a walk waits for a goal to settle or a dispatched session to end. It is the bound past which a walk
 // gives up, so it is wide: a session of long rounds takes minutes to examine on a machine that runs other things.
 const SETTLE_MS = 600_000
+// A report that wakes a session makes its request within seconds; ten of them with none is a session at rest.
+const QUIET_MS = 10_000
 const terminals = (history: string): number => digestsOf(history).kinds['run.terminal'] ?? 0
 
 type Walk = Readonly<{
@@ -1389,19 +1391,35 @@ type Walk = Readonly<{
   }>
   accountsMs: number
   settleMs: number
+  /** How long the gateway must have seen no request for a report to count as taken in by a run that was counted. */
+  quietMs: number
 }>
 
-/** Waits until every dispatched session ended a run and the report of each woke the dispatching one to one more. */
-async function settled(walk: Walk, session: string, runs: number): Promise<readonly string[]> {
+/**
+ * Waits until every dispatched session ended a run and the dispatching one took its report: by one run more, or,
+ * where the report came while a round ran, by that round, after which the gateway sees nothing new.
+ */
+async function settled(
+  walk: Walk,
+  session: string,
+  rounds: number,
+  dispatched: number,
+): Promise<readonly string[]> {
   const { client } = walk
   const deadline = performance.now() + walk.settleMs
+  let [steps, since] = [walk.lab.steps().length, performance.now()]
   for (;;) {
     const children = await client.children(session)
     const ended = await Promise.all(
       children.map(async child => terminals(await client.history(child, true)) > 0),
     )
-    const woken = terminals(await client.history(session)) >= runs
-    if ((ended.every(Boolean) && woken) || performance.now() > deadline) return children
+    const runs = terminals(await client.history(session))
+    if (walk.lab.steps().length !== steps)
+      [steps, since] = [walk.lab.steps().length, performance.now()]
+    const quiet = children.length >= dispatched && performance.now() - since >= walk.quietMs
+    // Every round was answered before this wait: a quiet gateway then means no run more is coming.
+    const took = runs >= rounds + dispatched || quiet
+    if ((ended.every(Boolean) && took) || performance.now() > deadline) return children
     await new Promise(done => setTimeout(done, ACCOUNTS_POLL_MS))
   }
 }
@@ -1710,8 +1728,10 @@ export async function runScenario(
   doing.session = session
   const seen = seenSince(walk, lab.steps().length)
   const done = await acted(walk, session, doing, seen)
-  const runs = done.rounds + done.dispatched.length
-  const children = done.dispatched.length === 0 ? [] : await settled(walk, session, runs)
+  const children =
+    done.dispatched.length === 0
+      ? []
+      : await settled(walk, session, done.rounds, done.dispatched.length)
   walkedThrough(walk, seen)
   const chains = await chainsOf(walk, session, done, children, seen)
   return {
@@ -1827,6 +1847,7 @@ async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
           files: FILES,
           accountsMs: ACCOUNTS_MS,
           settleMs: SETTLE_MS,
+          quietMs: QUIET_MS,
         })
         const settled =
           tier.keepsGoing === true ? await walked.catch(unwalked(scenario)) : await walked
