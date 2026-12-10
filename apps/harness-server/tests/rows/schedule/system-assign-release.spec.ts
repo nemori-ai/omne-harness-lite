@@ -141,22 +141,7 @@ describe('the system schedule application on the release tree', () => {
       const ran: string[] = []
       const time = simulatedTime({ wall: Date.parse('2027-03-01T00:00:10.000Z') })
       time.run({ speed: 1 })
-      // The release lays out DRB's idle check and settle retry too: every feature no one controls, one schedule each.
       const expected = [
-        {
-          owner: SYSTEM_SCHEDULE_OWNER,
-          author: { kind: 'system', principalRef: 'harness-server.schedule' },
-          feature: 'drb.idle-check',
-          version: 1,
-          control: 'active',
-        },
-        {
-          owner: SYSTEM_SCHEDULE_OWNER,
-          author: { kind: 'system', principalRef: 'harness-server.schedule' },
-          feature: 'drb.settle',
-          version: 1,
-          control: 'active',
-        },
         {
           owner: SYSTEM_SCHEDULE_OWNER,
           author: { kind: 'system', principalRef: 'harness-server.schedule' },

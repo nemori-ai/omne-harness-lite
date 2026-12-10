@@ -10,9 +10,12 @@ const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.
   version: string
 }
 
+/** How the storage is laid out: 2 keeps a session's facts in the session's own domain. */
+export const STATE_LAYOUT = 2
+
 /** The formats of the state directory this build reads and writes, each with its number. */
 const KNOWN_FORMATS: Readonly<Record<string, number>> = {
-  'state-directory': 1,
+  'state-directory': STATE_LAYOUT,
   'session-composite': Number(COMBINATION_VERSION.split('/')[1]),
 }
 const THIS_BUILD: Stamp = {

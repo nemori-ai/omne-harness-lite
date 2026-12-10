@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EntryId, SessionId, SessionRevision } from '@omne-harness/session-contract'
+import type { ReadRequest } from '@omne-harness/sql-contract'
 import { compileQuery, type Extracted, type JudgeSpec } from '@omne-harness/session-search'
 import { testEntry } from '@omne-harness/session-search/testing'
 import { ordinaryInput } from '@omne-harness/session-contract/testing'
@@ -74,6 +75,11 @@ function seed(
     'INSERT INTO sl_journal (tenant, session, tail, commit_seq, epoch) VALUES (?, ?, ?, ?, ?)',
     [tenant, session, BigInt(tail), BigInt(tail), 'epoch:0'],
   )
+  a.provider.seed(
+    DOMAIN,
+    "INSERT INTO sl_session_list (tenant, session, lifecycle, version, seq) VALUES (?, ?, 'open', 1, ?)",
+    [tenant, session, BigInt(tail)],
+  )
   for (const [position, revision, kind, text] of rows) {
     const message = { kind, blocks: [{ text }] }
     const entry = { ...testEntry(message, String(position), String(revision)), kind }
@@ -111,6 +117,36 @@ async function seeded() {
   return { a, log }
 }
 
+it("reads a session's entries in the session's own domain when the assembly keeps them apart", async () => {
+  const { a } = await started()
+  const asked: string[] = []
+  const log = createSessionSearchLog({
+    domains: a.storageOptions.domains,
+    storage: {
+      read: async (input: ReadRequest) => {
+        asked.push(input.domain.transactionDomain)
+        return a.storageOptions.storage.read(input)
+      },
+    } as never,
+    sessions: {
+      lookup: async () => ({
+        kind: 'ready' as const,
+        domain: {
+          scope: { kind: 'tenant' as const, tenant: textOf(TENANT_A) },
+          transactionDomain: 'session-domain',
+        },
+      }),
+    },
+  })
+  await log.extract({
+    tenant: TENANT_A,
+    session: 'session-1' as SessionId,
+    after: rev('0'),
+    maxBytes: 1_000_000,
+  })
+  expect(asked).toEqual(['session-domain'])
+})
+
 describe('the sessions of a tenant, as the history search reads them', () => {
   it('lists every session with the revision its log stands at, and whether it is archived', async () => {
     const { a, log } = await started()
@@ -122,7 +158,7 @@ describe('the sessions of a tenant, as the history search reads them', () => {
     )
     a.provider.seed(
       DOMAIN,
-      "INSERT INTO sl_session_list (tenant, session, lifecycle, version) VALUES (?, 'zz-archived', 'archived', 1)",
+      "INSERT INTO sl_session_list (tenant, session, lifecycle, version, seq) VALUES (?, 'zz-archived', 'archived', 1, 7)",
       [textOf(TENANT_A)],
     )
     const listed = await log.sessions(TENANT_A)
@@ -142,6 +178,13 @@ describe('the sessions of a tenant, as the history search reads them', () => {
       `INSERT INTO sl_journal (tenant, session, tail, commit_seq, epoch)
        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20001)
        SELECT ?, printf('bulk-%06d', i), 2, 2, 'epoch:0' FROM n`,
+      [textOf(TENANT_A)],
+    )
+    a.provider.seed(
+      DOMAIN,
+      `INSERT INTO sl_session_list (tenant, session, lifecycle, version, seq)
+       WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20001)
+       SELECT ?, printf('bulk-%06d', i), 'open', 1, 2 FROM n`,
       [textOf(TENANT_A)],
     )
     const listed = await log.sessions(TENANT_A)
@@ -176,13 +219,7 @@ describe('the sessions of a tenant, as the history search reads them', () => {
     expect(await stampOf()).toEqual({ sessions: 1, total: '4', archived: 0 })
     a.provider.seed(
       DOMAIN,
-      "INSERT INTO sl_journal (tenant, session, tail, commit_seq, epoch) VALUES (?, 'zz-archived', 7, 7, 'epoch:0')",
-      [textOf(TENANT_A)],
-    )
-    expect(await stampOf()).toEqual({ sessions: 2, total: '11', archived: 0 })
-    a.provider.seed(
-      DOMAIN,
-      "INSERT INTO sl_session_list (tenant, session, lifecycle, version) VALUES (?, 'zz-archived', 'archived', 1)",
+      "INSERT INTO sl_session_list (tenant, session, lifecycle, version, seq) VALUES (?, 'zz-archived', 'archived', 1, 7)",
       [textOf(TENANT_A)],
     )
     expect(await stampOf()).toEqual({ sessions: 2, total: '11', archived: 1 })

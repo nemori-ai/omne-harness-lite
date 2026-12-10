@@ -1,34 +1,42 @@
 import { Context, type Plugin } from '@deepseek-ai/cordis'
-import { z } from 'zod'
 import { ConfigError } from './config-schema.ts'
-import { stubPlugin } from './cordis.ts'
 import * as releasePlugins from './cordis.ts'
 import { createHostFilesRuntime, type HostFilesRuntime } from './host-files.ts'
 import { entryHostRows, withEntryRows } from './entry/host-rows.ts'
-import { createExecutionHostBinding, hostFactoryBindings } from './rows/execution-host/index.ts'
-import {
-  createTelemetryBinding,
-  telemetryFactoryBindings,
-  type TelemetryBinding,
-} from './rows/telemetry/index.ts'
-import { checkModelRowConsistency } from './model/consistency.ts'
-import {
-  checkToolsReplyBudget,
-  compileToolResultDisclosure,
-  installToolResultDisclosure,
-} from './model/tool-result-disclosure.ts'
+import { createExecutionHostBinding } from './rows/execution-host/index.ts'
+import { createTelemetryBinding } from './rows/telemetry/index.ts'
+import { installToolResultDisclosure } from './model/tool-result-disclosure.ts'
 import { entryObjects as releaseEntryObjects } from './entry/index.ts'
 import { wayOf, type SwapWay } from '@omne-harness/assembly'
 import { RowSupervisor } from '@omne-harness/assembly-cordis/cordis'
-import { declaredParts, S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
+import {
+  durabilityLevels,
+  probeDurableFiles,
+  serveStorage,
+  type StorageAsks,
+} from '@omne-harness/sqlite-provider'
+import { storageHostKey } from '@omne-harness/sql-contract/cordis'
+import type { SqlStorage } from '@omne-harness/sql-contract'
+import { rmSync } from 'node:fs'
+import type { StorageHostAdapter } from './entry/storage-host.ts'
+import { rolePaths } from './local/platform-paths.ts'
+import { S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
 import { rowOrder, startOrderOf, stopOrderOf } from './row-order.ts'
 import { serveUntilStop } from './serve-watch.ts'
+import {
+  assembledTree,
+  declaredRowPlugin,
+  entryEnvOf,
+  NO_MANIFEST,
+  placeholderNames,
+  type Probes,
+  stubRowPlugin,
+} from './serve-support.ts'
 import {
   createSessionWorkPrincipals,
   disposeRow,
   disposeTree,
   startTree,
-  validateFactoryRows,
   type EntryObject,
   describeDiagnostic,
   type RowSpec,
@@ -36,17 +44,23 @@ import {
 } from './loader.ts'
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
 import { externalSection, externalStart, offeredBy, type ExternalStart } from './external-rows.ts'
-import { PLACEHOLDER_SWAP, STUB_EXPORT, s0Profile, serveProfile, type Profile } from './profile.ts'
-import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-bound.ts'
+import { s0Profile, serveProfile } from './profile.ts'
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
 import { PUBLISHER_KEYS_KEY } from './publisher-keys.ts'
 import { inTransit, stopOf, type LoadedRow } from './readiness.ts'
-import { refusedByStamp, stampState } from './state-stamp.ts'
+import { openState } from './state-open.ts'
+import { stampState } from './state-stamp.ts'
 import { disposeWithin, monotonicClock, runShutdown, type RowSupervision } from './shutdown.ts'
-import { hostTime, holdRunTime } from './entry/time.ts'
 import { refusedInstance, type Instance } from './state-instance.ts'
-import { acquireStateLock, type StateLock } from './state-lock.ts'
-import { prepareStartupDirectory } from './startup-directory.ts'
+import type { StateLock } from './state-lock.ts'
+import { holdUnitEvidence, lockEvidence, UnitEvidence } from './contact-evidence.ts'
+import { unitLeases } from './unit-leases.ts'
+import { prepareStartupDirectory, treeDirectoryFile } from './startup-directory.ts'
+import {
+  answerDirectoryAsks,
+  keepTenantDirectory,
+  TENANT_DIRECTORY_TOPIC,
+} from './rows/session-storage/directory.ts'
 import { createTrust, type Trust } from './trust.ts'
 import type {
   EntryEnv,
@@ -57,15 +71,13 @@ import type {
   LifecyclePhase,
   RowId,
   RowManifest,
+  Role,
   ServiceName,
   ShutdownReport,
-  StopResult,
   PluginRow,
   Visibility,
 } from './types.ts'
-import { isDirectoryRow, pluginRows } from './types.ts'
-
-type ExecutionHostBinding = ReturnType<typeof createExecutionHostBinding>
+import { isDirectoryRow, pluginRows, type TreeRow } from './types.ts'
 
 export type S0Record = { readonly kind: string } & Readonly<Record<string, unknown>>
 
@@ -117,17 +129,6 @@ export type S0Result = Readonly<{
   appliedRows: readonly string[]
 }>
 
-const NO_MANIFEST: RowManifest = { provides: [], injects: [], phase: null, sameProviderGroup: null }
-
-const StopConfig = z.object({
-  startBehavior: z.enum(['settle', 'fail']).optional(),
-  stopBehavior: z.enum(['settle', 'hang']).optional(),
-})
-
-type Probes = { started: string[]; applied: string[] }
-
-const SETTLED: StopResult = { kind: 'settled' }
-
 class ProbedRegistry extends RowSupervisor<LifecycleHandle, ShutdownReport> {
   readonly #started: string[]
 
@@ -146,49 +147,6 @@ class ProbedRegistry extends RowSupervisor<LifecycleHandle, ShutdownReport> {
         await Reflect.apply(start, handle, [])
       },
     })
-  }
-}
-
-function stubRowPlugin(id: RowId, manifest: RowManifest, probes: Probes): Plugin.Object {
-  const stub = stubPlugin({
-    id,
-    manifest,
-    hooks: {
-      observe: event => {
-        if (event.kind === 'applied') probes.applied.push(id)
-      },
-    },
-  }) as Plugin.Object
-  const phase = manifest.phase
-  return {
-    name: id,
-    inject:
-      phase === null ? [...manifest.injects] : [...manifest.injects, S0_ASSEMBLY_LIFECYCLE_KEY],
-    apply: async (ctx, config) => {
-      await stub.apply(ctx, config)
-      if (phase === null) return
-      const { startBehavior, stopBehavior } = StopConfig.parse(config ?? {})
-      const handle: LifecycleHandle = {
-        phase,
-        row: id,
-        start: async () => {
-          if (startBehavior === 'fail') throw new Error(`stub start failed: ${id}`)
-        },
-        stop: () =>
-          stopBehavior === 'hang' ? new Promise<StopResult>(() => {}) : Promise.resolve(SETTLED),
-      }
-      ;(ctx.get(S0_ASSEMBLY_LIFECYCLE_KEY) as S0AssemblyLifecycleService).register(handle)
-    },
-  }
-}
-
-function declaredRowPlugin(id: RowId, wrapper: Plugin.Object, probes: Probes): Plugin.Object {
-  return {
-    ...wrapper,
-    apply: (ctx, config) => {
-      probes.applied.push(id)
-      return wrapper.apply(ctx, config)
-    },
   }
 }
 
@@ -386,20 +344,23 @@ export type RunServeOptions = Readonly<{
   publisherKeys?: readonly string[]
   stateRoot: string
   stop: AbortSignal
+  controlStop?: (reason: string) => void
   write: (record: S0Record) => void
   stderr: (line: string) => void
   plugins?: Readonly<Record<string, unknown>>
   entryObjects?: readonly EntryObjectModule[]
   manifests?: ReadonlyMap<RowId, RowManifest>
   visibility?: Visibility
-  /** How the host row chooses its screen backend; absent: by the system this process runs on. */
   hostScreen?: Parameters<typeof createExecutionHostBinding>[1]
   /** The one time of this run; absent: the system time. The release entry gives none. */
   time?: EntryTime
-  /** Which kind of instance starts: a lab one only on a state root it made, a release one never there. */
   instance?: Instance
-  /** Row plugins an entry adds to the release ones; the lab adds its programs, the release none. */
   extraPlugins?: Readonly<Record<string, unknown>>
+  /** Which part of the assembly this process runs; absent: the distribution's profile decides. */
+  role?: Role
+  slot?: number
+  /** The port clients reach this process on; absent in a child, which answers on its own socket. */
+  port?: number
 }>
 
 export type ServeResult = Readonly<{
@@ -412,6 +373,7 @@ export type ServeResult = Readonly<{
 }>
 
 const SERVE_PREFIX = 'serve'
+
 const NO_ROWS_YET: Record<Implementation, number> = {
   real: 0,
   'contract-double': 0,
@@ -428,54 +390,6 @@ const watchOf = (options: RunServeOptions) => ({
 })
 const rootDeadlineOf = (options: RunServeOptions): number =>
   options.rootDisposalDeadlineMs ?? ROOT_DISPOSAL_DEADLINE_MS
-
-/** The entry's environment for this run; the one time of the run is held on its root for the rows. */
-function entryEnvOf(root: Context, trust: Trust, options: RunServeOptions): EntryEnv {
-  const time = options.time ?? hostTime()
-  holdRunTime(root, time)
-  return {
-    stateRoot: options.stateRoot,
-    readTrusted: name => trust.contextForName(root, name),
-    once: createOnce(),
-    time,
-  }
-}
-
-function createOnce(): EntryEnv['once'] {
-  const made = new Map<symbol, { create: () => unknown; value: unknown }>()
-  return <T>(key: symbol, create: () => T): T => {
-    const hit = made.get(key)
-    if (hit === undefined) {
-      const value = create()
-      made.set(key, { create, value })
-      return value
-    }
-    if (hit.create !== create)
-      throw new Error(`entry env: ${String(key)} was first created by a different function`)
-    return hit.value as T
-  }
-}
-
-function placeholderNames(
-  rows: readonly RowSpec[],
-  profile: Profile,
-  manifests: ReadonlyMap<RowId, RowManifest>,
-  registry: ReadonlySet<ServiceName>,
-): ServiceName[] {
-  const providedByRows = new Set<ServiceName>([
-    ...[...manifests.values()].flatMap(m => m.provides),
-    ...[...profile.declarations.values()].flatMap(d => d.declaration.manifest.provides),
-  ])
-  const wantedByReal = new Set(
-    rows.filter(r => r.implementation !== 's0-double').flatMap(r => r.manifest.injects),
-  )
-  const wantedByDoubles = rows
-    .filter(r => r.implementation === 's0-double')
-    .flatMap(r => r.manifest.injects)
-  return [...new Set(wantedByDoubles)].filter(
-    name => !providedByRows.has(name) && !registry.has(name) && !wantedByReal.has(name),
-  )
-}
 
 export async function runServe(options: RunServeOptions): Promise<ServeResult> {
   const wrongInstance = refusedInstance(options.stateRoot, options.instance ?? 'release')
@@ -494,68 +408,35 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
     diagnose: diagnostic => options.stderr(`${SERVE_PREFIX}: ${diagnostic.kind}`),
   })
   let lock: StateLock | undefined
-  // The stamp is read before the lock, so a refused directory is not written at all, and again under the lock.
-  const lockState = (): string | null => {
-    try {
-      const unknown = refusedByStamp(options.stateRoot)
-      if (unknown !== null) return unknown
-      const taken = acquireStateLock(options.stateRoot)
-      if (taken.kind === 'in-use')
-        return `state-root-in-use: another serve process works on ${options.stateRoot}`
-      lock = taken.lock
-      const changed = refusedByStamp(options.stateRoot)
-      if (changed === null) return null
-      lock.release()
-      lock = undefined
-      return changed
-    } catch (error) {
-      return `state-root-unusable: ${error instanceof Error ? error.message : String(error)}`
-    }
+  const lockState = async (rows: readonly TreeRow[]): Promise<string | null> => {
+    if (options.role !== undefined) return null
+    const note = (line: string): void => options.stderr(`${SERVE_PREFIX}: ${line}`)
+    const opened = await openState(options.stateRoot, rows, note)
+    if (opened.kind === 'refused') return opened.reason
+    lock = opened.lock
+    return null
   }
+  // A worker of a daemon holds no lock on the directory: what it may prove is the units it holds.
+  const units = options.role === 'worker' ? new UnitEvidence() : undefined
   const plugins = withEntryRows(
     options.plugins ?? { ...releasePlugins, ...options.extraPlugins },
     releasePlugins,
-    entryHostRows(() => lock),
+    entryHostRows(units ?? lockEvidence(() => lock)),
   )
-  // A start that came to accept wrote this directory with the formats of this build: the stamp says so.
   const write: RunServeOptions['write'] = record => {
-    if (record.kind === 'startup-result' && record['accepting'] === true)
+    if (
+      options.role === undefined &&
+      record.kind === 'startup-result' &&
+      record['accepting'] === true
+    )
       stampState(options.stateRoot)
     options.write(record)
   }
   try {
-    return await runServeWithHostFiles({ ...options, plugins, write }, hostFiles, lockState)
+    return await runServeWithHostFiles({ ...options, plugins, write }, hostFiles, lockState, units)
   } finally {
     await hostFiles.close()
     lock?.release()
-  }
-}
-
-function rowSpecOf(
-  row: PluginRow,
-  profile: Profile,
-  manifests: ReadonlyMap<RowId, RowManifest>,
-  probes: Probes,
-): RowSpec {
-  if (row.plugin === STUB_EXPORT) {
-    const manifest = manifests.get(row.id) ?? NO_MANIFEST
-    return {
-      row,
-      manifest,
-      plugin: stubRowPlugin(row.id, manifest, probes),
-      implementation: 's0-double',
-      swap: PLACEHOLDER_SWAP,
-    }
-  }
-  const declared = profile.declarations.get(row.plugin)
-  if (declared === undefined)
-    throw new ConfigError('unknown-plugin', `plugin "${row.plugin}" carries no row declaration`)
-  const { declaration, plugin } = declared
-  return {
-    row,
-    ...declaredParts(declaration),
-    plugin: declaredRowPlugin(row.id, plugin, probes),
-    shipped: plugin,
   }
 }
 
@@ -617,41 +498,30 @@ function implementationCounts(rows: readonly RowSpec[]): Readonly<{
   return { counts, of: new Map(rows.map(spec => [spec.row.id, implementationOfSpec(spec)])) }
 }
 
-function configuredTree(
-  options: RunServeOptions,
-  profile: Profile,
-  stubs: Readonly<{ manifests: ReadonlyMap<RowId, RowManifest>; probes: Probes }>,
-  factories: Readonly<{ executionHost: ExecutionHostBinding; telemetry: TelemetryBinding }>,
-) {
-  validateFactoryRows({
-    distribution: options.distribution,
-    operator: options.operator,
-    allowlist: profile.allowlist,
-    bindings: { ...hostFactoryBindings, ...telemetryFactoryBindings },
-  })
-  const tree = loadTree(options.distribution, options.operator, profile.allowlist)
-  const official = pluginRows(tree.rows)
-  checkModelRowConsistency(official)
-  const disclosure = compileToolResultDisclosure(official)
-  checkToolsReplyBudget(official)
-  checkSuspensionCommandBound(official)
-  parseFactoryConfigs(official, factories)
-  const rows = official.map(row => rowSpecOf(row, profile, stubs.manifests, stubs.probes))
-  return { tree, rows, disclosure }
-}
-
-function parseFactoryConfigs(
-  rows: readonly PluginRow[],
-  factories: Readonly<{ executionHost: ExecutionHostBinding; telemetry: TelemetryBinding }>,
-): void {
-  for (const row of rows) {
-    if (row.plugin === 'executionHost') factories.executionHost.parseConfig(row.config)
-    if (row.plugin === 'telemetry') factories.telemetry.parseConfig(row.config)
-  }
-}
-
 type Started = Extract<StartResult, { kind: 'started' }>
 type StartFailure = Exclude<StartResult, { kind: 'started' }>
+
+type Starts = Awaited<ReturnType<typeof startsWithin>> | undefined
+
+function startVerdict(starts: Starts, started: Started) {
+  const { exitCode, outcome } = started.report
+  if (starts === undefined) return { code: exitCode, outcome, startFailure: undefined }
+  if (typeof starts === 'string')
+    return { code: 4 as const, outcome: starts, startFailure: undefined }
+  return { code: 3 as const, outcome: 'start-failed' as const, startFailure: starts }
+}
+
+async function refusedBeforeAccepting(
+  input: Readonly<{ beforeAccepting?: () => Promise<void>; options: RunServeOptions }>,
+): Promise<boolean> {
+  try {
+    await input.beforeAccepting?.()
+    return false
+  } catch (error) {
+    input.options.stderr(`serve: ${error instanceof Error ? error.message : String(error)}`)
+    return true
+  }
+}
 
 async function startAndReport(
   input: Readonly<{
@@ -665,6 +535,8 @@ async function startAndReport(
     probes: Probes
     write: RunServeOptions['write']
     options: RunServeOptions
+    /** Answers the role's own clients before this process says it accepts; a refusal fails the start. */
+    beforeAccepting?: () => Promise<void>
   }>,
 ): Promise<0 | 3 | 4> {
   const { started, barrierCalls, probes, write } = input
@@ -672,24 +544,23 @@ async function startAndReport(
     barrierCalls > 0
       ? await startsWithin(input, input.options.readinessTimeoutMs, input.options.stop)
       : undefined
-  const startFailure = typeof starts === 'string' ? undefined : starts
-  const startCode =
-    starts === undefined ? started.report.exitCode : typeof starts === 'string' ? 4 : 3
+  const verdict = startVerdict(starts, started)
+  const refused = verdict.code === 0 && (await refusedBeforeAccepting(input))
+  const startCode = refused ? 3 : verdict.code
   for (const state of started.report.rows) write({ kind: 'row-state', ...state })
+  const durability = await probeDurableFiles(input.options.stateRoot).catch((error: unknown) => ({
+    unreadable: String((error as { code?: unknown }).code ?? error),
+  }))
   write({
     kind: 'startup-result',
     profile: 'real',
     scope: 'serving',
     accepting: startCode === 0,
+    durability: { ...durability, levels: durabilityLevels() },
     enabledRows: input.enabledRows,
-    outcome:
-      starts === undefined
-        ? started.report.outcome
-        : typeof starts === 'string'
-          ? starts
-          : 'start-failed',
+    outcome: verdict.outcome,
     stuck: started.report.stuck,
-    ...(startFailure === undefined ? {} : { startFailure }),
+    ...(verdict.startFailure === undefined ? {} : { startFailure: verdict.startFailure }),
     implementations: input.implementations,
     external: input.external(),
     barrierCalls,
@@ -746,9 +617,11 @@ function rootRetirement(
 }
 
 /** The root of one run; it carries what the process before it left when it went down. */
-function rootOf(stateRoot: string, publisherKeys: readonly string[]): Context {
+function rootOf(options: RunServeOptions): Context {
+  const { stateRoot, role, slot } = options
+  const publisherKeys = options.publisherKeys ?? []
   const root = new Context()
-  root.provide(LAST_FALL_KEY, takeLastFall(stateRoot))
+  root.provide(LAST_FALL_KEY, takeLastFall(stateRoot, { role, slot }))
   root.provide(PUBLISHER_KEYS_KEY, publisherKeys)
   return root
 }
@@ -793,10 +666,10 @@ async function settleStartFailure(
 async function runServeWithHostFiles(
   options: RunServeOptions,
   hostFiles: HostFilesRuntime,
-  lockState: () => string | null,
+  lockState: (rows: readonly TreeRow[]) => Promise<string | null>,
+  units?: UnitEvidence,
 ): Promise<ServeResult> {
   const { stderr } = options
-  // Sealed after `shutdown-result`; every writer below gets this one.
   const write = sealedAfterShutdownResult(options.write, stderr)
   const executionHost = createExecutionHostBinding(hostFiles, options.hostScreen)
   const telemetry = createTelemetryBinding({
@@ -822,22 +695,20 @@ async function runServeWithHostFiles(
     implementations,
   })
 
-  const manifests = options.manifests ?? profile.stubManifests
-  let configured: ReturnType<typeof configuredTree>
-  try {
-    configured = configuredTree(
-      options,
-      profile,
-      { manifests, probes },
-      { executionHost, telemetry },
-    )
-  } catch (error) {
-    if (!(error instanceof ConfigError)) throw error
-    stderr(`${SERVE_PREFIX}: ${error.code}: ${error.message}`)
+  const assembled = assembledTree(
+    options,
+    profile,
+    options.manifests ?? profile.stubManifests,
+    probes,
+    { executionHost, telemetry },
+  )
+  if ('code' in assembled) {
+    stderr(`${SERVE_PREFIX}: ${assembled.code}: ${assembled.message}`)
     return result(2)
   }
-  const { tree, rows, disclosure } = configured
-  const refused = lockState()
+  const { tree, rows, disclosure } = assembled
+  const manifests = options.manifests ?? profile.stubManifests
+  const refused = await lockState(tree.rows)
   if (refused !== null) {
     stderr(`${SERVE_PREFIX}: ${refused}`)
     return result(2)
@@ -846,28 +717,15 @@ async function runServeWithHostFiles(
   implementations = kinds.counts
 
   const trust = trustFor(options.visibility ?? profile.visibility)
-  for (const record of treeRecords(
-    tree,
-    row => trust.describe(row).names,
-    row => kinds.of.get(row) ?? 's0-double',
-    telemetry.describe,
-  ))
-    write(record)
+  announceTree(tree, trust, kinds, telemetry, write)
   const offered = offeredBy([...profile.declarations.values()].map(each => each.declaration))
   const refusedRow = (line: string) => stderr(`${SERVE_PREFIX}: ${line}`)
   const external = await externalStart(tree.rows, rows, offered, { write, refused: refusedRow })
 
-  const modules = options.entryObjects ?? releaseEntryObjects
-  const placeholders = placeholderNames(
-    rows,
-    profile,
-    manifests,
-    new Set(modules.map(module => module.name)),
-  )
-  for (const record of entryObjectRecords(modules, placeholders, trust)) write(record)
+  const entries = announceEntries(options, profile, manifests, rows, trust, write)
 
   const expected = expectedPhases(rows)
-  const root = rootOf(options.stateRoot, options.publisherKeys ?? [])
+  const root = rootOf(options)
   root.logger.exporter(telemetry.bridge.exporter)
   installToolResultDisclosure(root, disclosure)
   let loaded: readonly LoadedRow[] = []
@@ -909,13 +767,16 @@ async function runServeWithHostFiles(
   await root.plugin(S0AssemblyLifecycleService, registry)
 
   const env = entryEnvOf(root, trust, options)
+  if (units !== undefined) holdUnitEvidence(root, units)
   const started = await startTree({
     root,
     trust,
     rows,
     external: external.specs,
-    entryObjects: entryObjectsOf(modules, placeholders, env),
-    prepare: () => prepareStartupDirectory(rows),
+    entryObjects: entryObjectsOf(entries.modules, entries.placeholders, env),
+    prepare: () => {
+      if (options.role === undefined) prepareStartupDirectory(rows)
+    },
     readinessTimeoutMs: options.readinessTimeoutMs,
     barrier: () => {
       barrierCalls += 1
@@ -928,12 +789,98 @@ async function runServeWithHostFiles(
 
   loaded = started.rows
   mounted = started.external
-  const named = tree.named ?? []
-  const serving = { registry, root, rows, loaded, order: orderNow(), named, external }
-  const io = { write, options, probes, shutdown }
-  const served = await serveAndClose(serving, io, { started, barrierCalls, implementations })
+  const serving = servingOf({
+    registry,
+    root,
+    rows,
+    loaded,
+    order: orderNow(),
+    tree,
+    external,
+    options,
+  })
+  const served = await serveAndClose(
+    serving,
+    { write, options, probes, shutdown },
+    {
+      started,
+      barrierCalls,
+      implementations,
+    },
+  )
   accepting = served.accepting
   return result(served.exitCode)
+}
+
+/** Writes the record of every row this run assembled. */
+function announceTree(
+  tree: ResolvedTree,
+  trust: ReturnType<typeof trustFor>,
+  kinds: ReturnType<typeof implementationCounts>,
+  telemetry: ReturnType<typeof createTelemetryBinding>,
+  write: (record: S0Record) => void,
+): void {
+  for (const record of treeRecords(
+    tree,
+    row => trust.describe(row).names,
+    row => kinds.of.get(row) ?? 's0-double',
+    telemetry.describe,
+  ))
+    write(record)
+}
+
+/** Writes the entry objects and the placeholders the rows know them by. */
+function announceEntries(
+  options: RunServeOptions,
+  profile: ReturnType<typeof serveProfile>,
+  manifests: ReturnType<typeof serveProfile>['stubManifests'],
+  rows: readonly RowSpec[],
+  trust: ReturnType<typeof trustFor>,
+  write: (record: S0Record) => void,
+): Readonly<{
+  modules: Parameters<typeof entryObjectsOf>[0]
+  placeholders: readonly ServiceName[]
+}> {
+  const modules = options.entryObjects ?? releaseEntryObjects
+  const placeholders = placeholderNames(
+    rows,
+    profile,
+    manifests,
+    new Set(modules.map(module => module.name)),
+  )
+  for (const record of entryObjectRecords(modules, placeholders, trust)) write(record)
+  return { modules, placeholders }
+}
+
+function servingOf(
+  given: Readonly<{
+    registry: RowSupervision
+    root: Context
+    rows: readonly RowSpec[]
+    loaded: readonly LoadedRow[]
+    order: ReturnType<typeof rowOrder>
+    tree: ResolvedTree
+    external: ExternalStart
+    options: RunServeOptions
+  }>,
+) {
+  return {
+    registry: given.registry,
+    root: given.root,
+    rows: given.rows,
+    loaded: given.loaded,
+    order: given.order,
+    named: given.tree.named ?? [],
+    external: given.external,
+    directoryFile:
+      given.options.role === 'storage' ? treeDirectoryFile(pluginRows(given.tree.rows)) : undefined,
+  }
+}
+
+/** The storage service's process keeps the tenant directory of its assembly: it is the file's one writer. */
+function directoryAsks(file: string | undefined): StorageAsks {
+  if (file === undefined) return {}
+  return { [TENANT_DIRECTORY_TOPIC]: answerDirectoryAsks(keepTenantDirectory(file)) }
 }
 
 async function serveAndClose(
@@ -945,6 +892,7 @@ async function serveAndClose(
     order: ReturnType<typeof rowOrder>
     named: readonly string[]
     external: ExternalStart
+    directoryFile: string | undefined
   }>,
   io: Readonly<{
     write: RunServeOptions['write']
@@ -960,6 +908,11 @@ async function serveAndClose(
 ): Promise<Pick<ServeResult, 'accepting' | 'exitCode'>> {
   const { registry, root, rows, loaded, order } = tree
   const { write, options, probes } = io
+  const storageSocket =
+    options.role === 'storage'
+      ? rolePaths({ stateRoot: options.stateRoot, role: 'storage' }).socket
+      : undefined
+  let serving: Awaited<ReturnType<typeof serveStorage>> | undefined
   const startCode = await startAndReport({
     registry,
     order: startOrderOf(order, rows),
@@ -969,10 +922,31 @@ async function serveAndClose(
     probes,
     write,
     options,
+    ...(storageSocket === undefined
+      ? {}
+      : {
+          beforeAccepting: async () => {
+            const row = loaded.find(candidate => candidate.id === 'storage')
+            const storage = row?.ctx.get('storage', false) as SqlStorage | undefined
+            if (storage === undefined) throw new Error('storage service is not attached')
+            const host = row?.ctx.get(storageHostKey, false) as StorageHostAdapter | undefined
+            if (host === undefined) throw new Error('storage service has no storage host')
+            serving = await serveStorage({
+              socket: storageSocket,
+              storage,
+              sync: scope => host.sync(scope),
+              asks: directoryAsks(tree.directoryFile),
+              unlink: path => rmSync(path, { force: true }),
+              leases: unitLeases(options),
+            })
+          },
+        }),
   })
   const accepting = startCode === 0
   const control = {
     stateRoot: options.stateRoot,
+    ...(options.controlStop === undefined ? {} : { stop: options.controlStop }),
+    viaParent: options.role !== undefined,
     rows,
     trust: { publisherKeys: options.publisherKeys ?? [], named: tree.named },
     external: tree.external.ids,
@@ -987,6 +961,7 @@ async function serveAndClose(
   }
   const watch = { registry, root, loaded, undeclared: order.undeclared, swapOf, write, control }
   const left = accepting ? await serveUntilStop({ ...watch, ...watchOf(options) }) : undefined
+  await serving?.close()
   const report = await io.shutdown()
   write({ kind: 'shutdown-result', ...report })
   const exitCode =

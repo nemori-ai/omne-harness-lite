@@ -2,7 +2,11 @@ import type { Context } from '@deepseek-ai/cordis'
 import { tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import { runtimeContextKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import { sessionKey, sessionScopeLookupKey } from '@omne-harness/session-cordis-contract/cordis'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  sessionDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
 import type { SessionContextHolderInput } from './context-holder.ts'
 import type { SessionConditionsInput } from './conditions.ts'
 import type { Modes, SessionAccess, SessionId } from '@omne-harness/session-contract'
@@ -73,6 +77,12 @@ export function createSessionModesPlugin(input: SessionModesPluginInput) {
         readWork: access => session.work.readWork(access),
         storage: ctx[storageKey],
         domains: ctx[tenantDomainLookupKey],
+        // Asked at each read: the assembly may mount the owner domains after this plugin.
+        sessionDomains: {
+          lookup: input =>
+            ctx.get(sessionDomainLookupKey)?.lookup(input) ??
+            Promise.resolve({ kind: 'unregistered' }),
+        },
         defaultModes: input.defaultModes,
         ...(input.closed === undefined ? {} : { closed: input.closed }),
       })

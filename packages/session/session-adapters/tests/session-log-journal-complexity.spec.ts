@@ -120,9 +120,9 @@ describe('reading the unread prefix after the progress mark', () => {
     const counts = [await page(small, tailOf(10)), await page(large, tailOf(100))]
     expect(counts[0]).toEqual(counts[1])
     expect(counts[0]!.events).toBeLessThanOrEqual(PAGE)
-    // Each message came with an H that closed its item, so the page is a read of the ledger:
-    // the items once and a block per event of the page, whatever came before the mark.
-    expect(counts[0]!.reads).toBe(counts[0]!.events + 1)
+    // Each message came with an H that closed its item, and the provider that published it kept
+    // it: the page reads nothing, whatever came before the mark.
+    expect(counts[0]!.reads).toBe(0)
   })
 
   it('negative control: walking the whole log from the start grows with N', async () => {

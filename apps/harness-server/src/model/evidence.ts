@@ -6,6 +6,7 @@ import {
 } from '@omne-harness/agent'
 import type { AgentReceivedRecords } from '@omne-harness/agent-contract'
 import { agentReceivedRecordsKey } from '@omne-harness/agent-cordis-contract/cordis'
+import type { TenantId } from '@omne-harness/legal-identity'
 import type { Adoption, ModelFailure } from '@omne-harness/model-contract'
 import type {
   ModelMaterializationEvidenceReader,
@@ -26,6 +27,8 @@ export type EvidenceSources = Readonly<{
   receive(): ModelReceiveEvidenceReader | undefined
   custody(): AgentCustodyEvidence<unknown> | undefined
   compaction?(): Pick<CompactionModelEvidence, 'verify'> | undefined
+  /** Whether what the tenant's domains answered so far is on disk: the gate a proof passes before the call's domain records a handoff on it. */
+  onDisk(tenant: TenantId): Promise<boolean>
 }>
 
 export function agentCustodyOf(ctx: Context): AgentCustodyEvidence<unknown> | undefined {
@@ -40,6 +43,44 @@ export function createModelEvidence(
   adoption: Adoption,
   sources: EvidenceSources,
 ): ModelCommandsEvidence {
+  const proven: ModelCommandsEvidence['handoff'] = given => {
+    if (given.consumer.owner === DEFAULT_COMPACTION_CONSUMER)
+      return (
+        sources.compaction?.()?.verify(given) ??
+        unavailable('compaction-evidence', 'provider-not-attached')
+      )
+    if (given.consumer.owner === GOAL_DECISIONS_CONSUMER) {
+      const proof = verifyDecisionHandoff(given)
+      return proof === null
+        ? fail<ModelFailure>({
+            kind: 'handoff-invalid',
+            reason: 'not the proof of this decision call',
+          })
+        : succeed(proof)
+    }
+    if (given.consumer.owner === MODELS_CONSUMER) {
+      const proof = verifyModelsHandoff(given)
+      return proof === null
+        ? fail<ModelFailure>({
+            kind: 'handoff-invalid',
+            reason: 'not the proof of this Models call',
+          })
+        : succeed(proof)
+    }
+    if (given.consumer.owner !== AGENT_CONSUMER_OWNER)
+      return unavailable('consumer-evidence', 'owner-not-wired')
+    return (
+      sources.custody()?.verify({
+        principal: given.principal,
+        tenant: given.tenant,
+        call: given.call,
+        consumer: given.consumer,
+        reference: given.reference,
+        result: given.result,
+        evidence: given.evidence,
+      }) ?? unavailable('consumer-evidence', 'received-records-absent')
+    )
+  }
   const adapter: ModelCommandsEvidence = {
     adoption,
     continuity: given =>
@@ -58,43 +99,12 @@ export function createModelEvidence(
         ? { ok: given.source }
         : unavailable('model-late-fact-evidence', 'no-supplier-record-source'),
     retry: given => verifyRetryDecision(given),
-    handoff: given => {
-      if (given.consumer.owner === DEFAULT_COMPACTION_CONSUMER)
-        return (
-          sources.compaction?.()?.verify(given) ??
-          unavailable('compaction-evidence', 'provider-not-attached')
-        )
-      if (given.consumer.owner === GOAL_DECISIONS_CONSUMER) {
-        const proof = verifyDecisionHandoff(given)
-        return proof === null
-          ? fail<ModelFailure>({
-              kind: 'handoff-invalid',
-              reason: 'not the proof of this decision call',
-            })
-          : succeed(proof)
-      }
-      if (given.consumer.owner === MODELS_CONSUMER) {
-        const proof = verifyModelsHandoff(given)
-        return proof === null
-          ? fail<ModelFailure>({
-              kind: 'handoff-invalid',
-              reason: 'not the proof of this Models call',
-            })
-          : succeed(proof)
-      }
-      if (given.consumer.owner !== AGENT_CONSUMER_OWNER)
-        return unavailable('consumer-evidence', 'owner-not-wired')
-      return (
-        sources.custody()?.verify({
-          principal: given.principal,
-          tenant: given.tenant,
-          call: given.call,
-          consumer: given.consumer,
-          reference: given.reference,
-          result: given.result,
-          evidence: given.evidence,
-        }) ?? unavailable('consumer-evidence', 'received-records-absent')
-      )
+    // The proof rests on what its consumer committed in another domain, and a domain that keeps a
+    // write set answers before the disk does: the handoff recorded here must not outlive it.
+    handoff: async given => {
+      const proof = await proven(given)
+      if ('failure' in proof || (await sources.onDisk(given.tenant))) return proof
+      return unavailable('consumer-evidence', 'consumer-record-not-on-disk')
     },
   }
   return Object.freeze(adapter)

@@ -82,14 +82,6 @@ const realMs = (minutes: number): number => (minutes * 60_000) / SPEED
 
 /** What still moves on a quiet instance, under the driver that moves it. A source that stops must leave its list; every list is empty when #2179 closes. */
 const STILL_MOVING: Readonly<Record<string, readonly string[]>> = {
-  'the schedule dispatcher of the system scope, kept watching by the two system schedules of DRB (#2198)':
-    [
-      'commit system.schedule harness-server.schedule.guards',
-      'commit system.schedule schedule.management.persistence',
-      'read system.schedule schedule.management.repository',
-    ],
-  'the two system schedules of DRB, which sweep every tenant with no DRB and nothing to settle (#2198)':
-    ['read tenant session.list'],
   'the due scan of notification, which asks every standing-item block each minute (#2179)': [
     'read system.calendar calendar.repository',
     'read system.calendar calendar.supply-read',
@@ -97,13 +89,6 @@ const STILL_MOVING: Readonly<Record<string, readonly string[]>> = {
     'read tenant drb.repository',
     'read tenant notification.repository',
     'read tenant schedule.management.repository',
-  ],
-  'the media sweep, a conditional commit and a read each minute (#2179)': [
-    'commit tenant media.index',
-    'read tenant media.index.read',
-  ],
-  'the follower of the history search, a check on the host clock every five seconds (#2179)': [
-    'read tenant session.search-stamp',
   ],
 }
 

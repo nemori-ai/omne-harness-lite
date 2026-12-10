@@ -38,6 +38,11 @@ function telling(ports: DispatcherPorts): DispatcherPorts['store'] {
   }
 }
 
+const IDLE: RoundReport = { kind: 'done', refreshed: 0, disposed: 0 }
+
+const elsewhere = async (ports: DispatcherPorts): Promise<boolean> =>
+  ports.owns !== undefined && !(await ports.owns())
+
 export function createDispatcher(ports: DispatcherPorts) {
   const { time, policy } = ports
   const store = telling(ports)
@@ -99,8 +104,9 @@ export function createDispatcher(ports: DispatcherPorts) {
   }
 
   function round(): Promise<RoundReport> {
-    if (stopping) return Promise.resolve({ kind: 'done', refreshed: 0, disposed: 0 })
-    inflight ??= once().finally(() => {
+    if (stopping) return Promise.resolve(IDLE)
+    const owned = async () => ((await elsewhere(ports)) ? IDLE : once())
+    inflight ??= owned().finally(() => {
       inflight = undefined
     })
     return inflight
@@ -135,6 +141,14 @@ export function createDispatcher(ports: DispatcherPorts) {
       .finally(arm)
   }
 
+  /** After a commit to the scope made elsewhere: at rest a read decides, so the heartbeat of a round starts no round. */
+  async function look(): Promise<void> {
+    await inflight?.catch(() => undefined)
+    if (stopping || !resting || (await elsewhere(ports))) return
+    const pending = await store.pending(iso(time.now()), policy.roundLimit)
+    if (resting && (pending.kind === 'unavailable' || !atRest(pending.value))) wake()
+  }
+
   const { cancel, startDirect } = createJobCommands({ ...ports, store, wake })
 
   return {
@@ -142,6 +156,7 @@ export function createDispatcher(ports: DispatcherPorts) {
     cancel,
     startDirect,
     wake,
+    look,
     start: cycle,
     async close(): Promise<void> {
       stopping = true

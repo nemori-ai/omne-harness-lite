@@ -71,7 +71,7 @@ function change(
 }
 const file = (app: RealApp) => app.domainFile(app.domainOf(TENANT_A))
 function rows(app: RealApp) {
-  const db = new DatabaseSync(file(app), { readOnly: true })
+  const db = new DatabaseSync(file(app), { readOnly: true, timeout: 5000 })
   try {
     return Object.fromEntries(
       [

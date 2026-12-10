@@ -11,7 +11,7 @@ import { runCompactionCommand } from './compaction-command.ts'
 import { writePermissionCurrent } from './permission-current.ts'
 import { writeCompactionIndex } from './compaction-index.ts'
 import { callsLeft, lentTo, writeCallsLeft, type CallsLeft } from './call-left.ts'
-import { callsBefore, carriedOf, workOf } from './work-carried.ts'
+import { callsBefore, carriedOf, indexAfter, workOf } from './work-carried.ts'
 import { pendingReasons } from './pending-reasons.ts'
 import { readSessionBasis } from './session-basis.ts'
 import { SESSION_COMMIT_PROTOCOL, type SessionCommitBasis } from '../commit-basis.ts'
@@ -42,15 +42,17 @@ import {
 import { decodeValue, encodeValue, plainOf } from '../codec.ts'
 import { runChecks } from './check.ts'
 import { maintainResidents } from './resident-index.ts'
-import { commandReads, journalOf } from './command-reads.ts'
+import { commandReads, journalOf, type CarriedRelated } from './command-reads.ts'
+import { carriedRelatedOf, runPrefixImport } from './related-carried.ts'
 import { resultOf } from './results.ts'
 import { judgeEntries, type EntriesBatch } from './entries.ts'
 import { admittedInputs, writeInputs } from './input-rows.ts'
 import { LogGap, readHistory, type HistoryBasis, type SessionHistory } from './history-index.ts'
 import { commandBasis, commandHistory } from './command-history.ts'
-import { judgeLog, readCoveringHead, type CoveringSnapshot, type LogBatch } from './log.ts'
-import { writeSessionList } from './session-list.ts'
-import { assemble, deepFreeze, writeState, type StoredState } from './state-rows.ts'
+import { judgeLog, type LogBatch } from './log.ts'
+import { planSessionDirectory } from './session-list.ts'
+import type { SessionDirectoryOperation } from '../session-projection.ts'
+import { writeState } from './state-rows.ts'
 import {
   assignPositions,
   big,
@@ -62,86 +64,14 @@ import {
   text,
   type Row,
 } from './support.ts'
+import { parsedSnapshots } from './parsed-snapshots.ts'
 
-export const PARTICIPANT_SNAPSHOT_SESSIONS = 256
-export const PARTICIPANT_SNAPSHOT_TEXT = 64 * 1024 * 1024
-
-type ParsedEntry = Readonly<{
-  covered: bigint
-  text: string
-  bytes: number
-  snapshot: WorkSnapshot
-}>
-
-// Reuse a kept snapshot only when the head text equals the one it was kept with, not on revision alone: a revision does not tell databases apart and a rolled-back write can leave a revision that is written again with other content.
-export class ParsedSnapshots {
-  private readonly entries = new Map<string, ParsedEntry>()
-  private readonly sessions: number
-  private readonly textLimit: number
-  private held = 0
-
-  constructor(
-    sessions: number = PARTICIPANT_SNAPSHOT_SESSIONS,
-    textLimit: number = PARTICIPANT_SNAPSHOT_TEXT,
-  ) {
-    this.sessions = sessions
-    this.textLimit = textLimit
-  }
-
-  readonly covering: CoveringSnapshot = (port, tenant, session, tail) => {
-    const key = JSON.stringify([tenant, session])
-    const kept = this.entries.get(key)
-    if (kept !== undefined) this.forget(key, kept)
-    const read = readCoveringHead(port, tenant, session, tail)
-    if (read === 'behind') return read
-    if (kept !== undefined && kept.text === read) {
-      this.keep(key, { ...kept, covered: tail })
-      return kept.snapshot
-    }
-    const stored = assemble(port, tenant, session, read)
-    const snapshot = deepFreeze(stored.snapshot)
-    this.keep(key, { covered: tail, text: read, bytes: stored.layout.bytes, snapshot })
-    return snapshot
-  }
-
-  wrote(tenant: string, session: string, covered: bigint, stored: StoredState): void {
-    const key = JSON.stringify([tenant, session])
-    const kept = this.entries.get(key)
-    if (kept !== undefined) this.forget(key, kept)
-    const { head, bytes } = stored.layout
-    this.keep(key, { covered, text: head, bytes, snapshot: deepFreeze(stored.snapshot) })
-  }
-
-  peek(tenant: string, session: string): ParsedEntry | undefined {
-    return this.entries.get(JSON.stringify([tenant, session]))
-  }
-
-  get size(): Readonly<{ sessions: number; text: number }> {
-    return { sessions: this.entries.size, text: this.held }
-  }
-
-  clear(): void {
-    this.entries.clear()
-    this.held = 0
-  }
-
-  private forget(key: string, entry: ParsedEntry): void {
-    this.entries.delete(key)
-    this.held -= entry.bytes
-  }
-
-  private keep(key: string, entry: ParsedEntry): void {
-    if (this.sessions <= 0 || entry.bytes > this.textLimit) return
-    this.entries.set(key, entry)
-    this.held += entry.bytes
-    for (const [oldest, old] of this.entries) {
-      if (this.entries.size <= this.sessions && this.held <= this.textLimit) break
-      this.forget(oldest, old)
-    }
-  }
-}
-
-export const parsedSnapshots = new ParsedSnapshots()
+export {
+  ParsedSnapshots,
+  parsedSnapshots,
+  PARTICIPANT_SNAPSHOT_SESSIONS,
+  PARTICIPANT_SNAPSHOT_TEXT,
+} from './parsed-snapshots.ts'
 
 type Decision = ReturnType<typeof decide>
 
@@ -191,44 +121,52 @@ function autoArchiveResult(snapshot: WorkSnapshot): string {
   }).kind
 }
 
-export function maintainDerived(
+export type DerivedProjection = Readonly<{
+  ops: readonly SessionDirectoryOperation[]
+  // What the tenant view should hold after this commit; the reconcile compares against it.
+  pending: readonly string[]
+  scopes: readonly Readonly<{ scope: string; generation: string }>[]
+}>
+
+export function planDerived(
   port: ParticipantPort,
   tenant: string,
   session: string,
   previous: WorkSnapshot | null,
   snapshot: WorkSnapshot,
-): void {
+): DerivedProjection {
   const before = new Set(pendingReasons(previous))
   const after = new Set(pendingReasons(snapshot))
+  const ops: SessionDirectoryOperation[] = []
   for (const reason of before)
-    if (!after.has(reason))
-      port.execute('DELETE FROM sl_pending_idx WHERE tenant = ? AND reason = ? AND session = ?', [
-        tenant,
-        reason,
-        session,
-      ])
+    if (!after.has(reason)) ops.push({ kind: 'pending-remove', row: { tenant, reason, session } })
   for (const reason of after)
-    if (!before.has(reason))
-      port.execute('INSERT INTO sl_pending_idx (tenant, reason, session) VALUES (?, ?, ?)', [
-        tenant,
-        reason,
-        session,
-      ])
+    if (!before.has(reason)) ops.push({ kind: 'pending', row: { tenant, reason, session } })
   maintainResidents(port, tenant, session, previous, snapshot)
   port.execute('DELETE FROM sl_released_scope_idx WHERE tenant = ? AND session = ?', [
     tenant,
     session,
   ])
-  for (const scope of snapshot.releasedScopes ?? [])
+  const bindings = new Map(
+    (snapshot.contextScopes ?? []).map(item => [item.scope, item.generation]),
+  )
+  for (const scope of snapshot.releasedScopes ?? []) {
     port.execute(
       'INSERT OR REPLACE INTO sl_released_scope_idx (tenant, session, scope, data) VALUES (?, ?, ?, ?)',
       [tenant, session, scope.scope, JSON.stringify(encodeValue(scope))],
     )
-  for (const binding of snapshot.contextScopes ?? [])
-    port.execute(
-      'INSERT OR IGNORE INTO sl_scope_idx (tenant, scope, session, generation) VALUES (?, ?, ?, ?)',
-      [tenant, binding.scope, session, binding.generation],
-    )
+    ops.push({
+      kind: 'scope-remove',
+      row: { tenant, scope: scope.scope, session, generation: bindings.get(scope.scope) ?? '' },
+    })
+  }
+  const scopes = (snapshot.contextScopes ?? []).map(binding => ({
+    scope: binding.scope,
+    generation: binding.generation,
+  }))
+  for (const { scope, generation } of scopes)
+    ops.push({ kind: 'scope', row: { tenant, scope, session, generation } })
+  return { ops, pending: [...after], scopes }
 }
 
 type Written = Readonly<{ kind: 'written'; epoch: string; bytes: number; batch: JsonValue }>
@@ -250,7 +188,8 @@ function writeBatch(
   }>,
 ): Written | ParticipantReply {
   const { tenant, session, revision, previous, snapshot, entries, receipt } = batch
-  const unindexed = writeEntries(port, tenant, session, entries)
+  const projected: SessionDirectoryOperation[] = []
+  const unindexed = writeEntries(port, tenant, session, entries, projected)
   if (unindexed !== null) return unindexed
   const epoch = maintainModelView(port, tenant, session, batch.epoch, entries)
   if (epoch === null)
@@ -261,16 +200,22 @@ function writeBatch(
   writeCallsLeft(port, { tenant, session }, covered, batch.left)
   writeCompactionIndex(port, { tenant, session, previous, snapshot, entries })
   writePermissionCurrent(port, { tenant, session }, previous, snapshot, entries)
-  maintainDerived(port, tenant, session, previous, snapshot)
-  writeSessionList(port, {
-    tenant,
-    session,
-    seq: batch.seq,
-    at: batch.at,
-    previous,
-    snapshot,
-    entries,
-  })
+  const derived = planDerived(port, tenant, session, previous, snapshot)
+  const ops = [
+    ...projected,
+    ...derived.ops,
+    ...planSessionDirectory(port, {
+      tenant,
+      session,
+      seq: batch.seq,
+      at: batch.at,
+      previous,
+      snapshot,
+      entries,
+      pending: derived.pending,
+      scopes: derived.scopes,
+    }),
+  ]
   return {
     kind: 'written',
     epoch,
@@ -281,6 +226,7 @@ function writeBatch(
       revision,
       source: receipt.source,
       kinds: [...new Set(entries.map(entry => entry.kind))],
+      directory: encodeValue({ kind: 'projection', ops }),
     },
   }
 }
@@ -347,6 +293,7 @@ type Received = Readonly<{
   guards: readonly GuardCommand[]
   evidence: string | null
   at: string | null
+  carried?: CarriedRelated
 }>
 
 function commandStart(
@@ -389,16 +336,15 @@ function commandStart(
 const isStart = (value: CommandStart | ParticipantReply): value is CommandStart =>
   !('kind' in value)
 
-/** The log of the parent takes its entry in the transaction that creates the child. */
-function withChildRecord(
+/** Writes into the log of the parent that it has this child, under the operation derived for it. */
+function recordChild(
   port: ParticipantPort,
-  received: Received,
+  command: SessionCommand,
   tenant: string,
-  settled: ParticipantReply,
-): ParticipantReply {
-  const { command } = received
+  at: string | null,
+): ParticipantReply | null {
   const record = command.kind === 'create' ? childRecorded(command.input) : null
-  if (record === null) return settled
+  if (record === null) return null
   const session = record.parent
   const journal = journalOf(port, { tenant, session }, parsedSnapshots.covering)
   if (journal === null) return definite('missing-row', 'a child was created under no parent')
@@ -426,12 +372,48 @@ function withChildRecord(
     left: reduced,
     answer: null,
   }
-  const reply = publishSameLog(port, batch, received.at, receipt => ({
+  return publishSameLog(port, batch, at, receipt => ({
     form: 'batch',
     receipt,
     result: receipt,
   }))
-  return reply.kind === 'participated' ? settled : reply
+}
+
+/** One domain keeps both sessions: the log of the parent takes its entry in the commit of the create. */
+function withChildRecord(
+  port: ParticipantPort,
+  received: Received,
+  tenant: string,
+  settled: ParticipantReply,
+): ParticipantReply {
+  if (received.carried !== undefined) return settled
+  const reply = recordChild(port, received.command, tenant, received.at)
+  return reply === null || reply.kind === 'participated' ? settled : reply
+}
+
+/** The parent keeps its own domain: its entry is a commit of its own, asked again until it is there. */
+function runChildRecord(
+  facts: Readonly<Record<string, JsonValue>>,
+  port: ParticipantPort,
+  at: string | null,
+): ParticipantReply {
+  const command = decodeValue(facts['command'] as JsonValue) as SessionCommand
+  const record = command.kind === 'create' ? childRecorded(command.input) : null
+  const tenant = record === null ? null : tenantCodec.encode(command.input.tenant)
+  if (record === null || tenant === null || !tenant.ok)
+    return { kind: 'unsupported', basis: { reason: 'not the create of a child' } }
+  const held = oneRow(
+    port,
+    'SELECT input_digest FROM sl_operation WHERE tenant = ? AND session = ? AND operation = ? LIMIT 1',
+    [tenant.value, record.parent, record.operation],
+  )
+  if (held !== undefined) return withDigest(participated(null, true), text(held['input_digest']))
+  const reply = recordChild(port, command, tenant.value, at)
+  if (reply === null || reply.kind !== 'participated')
+    return reply ?? { kind: 'unsupported', basis: { reason: 'not the create of a child' } }
+  // The view of the parent is read again, not folded: this batch carries no basis for a fold.
+  const { work: _work, ...response } = reply.response as Record<string, JsonValue>
+  return withDigest({ kind: 'participated', response }, commandDigest(command))
 }
 
 function saveControlAnswer(
@@ -507,7 +489,14 @@ function publishCommand(
 ): ParticipantReply {
   const { command, evidence } = received
   const { tenant, session, operation, journal, previous } = start
-  const { tail, seq, revision, entries } = positioned(port, start, batch.entries, command)
+  const forkStart = received.carried?.start
+  const { tail, seq, revision, entries } = positioned(
+    port,
+    start,
+    batch.entries,
+    command,
+    forkStart,
+  )
   const left = callsLeft(port, { tenant, session })
   const reduced = reduce(
     batch.prepared,
@@ -565,7 +554,12 @@ function publishCommand(
   const carried =
     batch.history === null || batch.basis === null
       ? undefined
-      : carriedOf({ entries, basis: batch.history, calls })
+      : carriedOf({
+          entries,
+          basis: batch.history,
+          calls,
+          after: indexAfter(port, { tenant, session }, snapshot),
+        })
   const settled = participated(result, false, work, committed, carried)
   return withChildRecord(port, received, tenant, settled)
 }
@@ -625,7 +619,7 @@ function runCommand(
     return runCompactionCommand(port, command, received.evidence, received.at)
   const start = commandStart(command, port)
   if (!isStart(start)) return start
-  const reads = commandReads(port, command, start, parsedSnapshots.covering)
+  const reads = commandReads(port, command, start, parsedSnapshots.covering, received.carried)
   if ('kind' in reads) return reads
   const basis = commandBasis(command, start.previous)
   const history = commandHistory(port, start, basis)
@@ -707,6 +701,7 @@ function publishSameLog(
           entries,
           basis: 'history' in batch && batch.history !== undefined ? batch.history : null,
           calls: batch.calls,
+          after: indexAfter(port, { tenant, session }, snapshot),
         })
   return participated(
     batch.answer,
@@ -875,7 +870,9 @@ function runCommandFacts(
     basis.permissionChange.operation === command.input.operation
       ? { ...basis.permissionChange, operation: command.input.operation }
       : undefined
-  const reply = runCommand({ command, guards, evidence, at }, port, intakeLimits, permissionChange)
+  const carried = carriedRelatedOf(facts['carried'])
+  const received = { command, guards, evidence, at, ...(carried === undefined ? {} : { carried }) }
+  const reply = runCommand(received, port, intakeLimits, permissionChange)
   return reply.kind === 'participated'
     ? { ...reply, response: { ...(reply.response as object), digest: commandDigest(command) } }
     : reply
@@ -910,6 +907,10 @@ function executeSession(
       return runChecks(facts, port)
     case 'command':
       return runCommandFacts(facts, port, basis, at)
+    case 'child-record':
+      return runChildRecord(facts, port, at)
+    case 'prefix-import':
+      return runPrefixImport(facts, port)
     default:
       return {
         kind: 'unsupported',

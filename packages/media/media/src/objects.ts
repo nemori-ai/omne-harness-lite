@@ -138,9 +138,14 @@ export function createObjects(deps: MediaDependencies) {
     return 'ok' in (await index.dropRow(row.tenant, row.key))
   }
 
+  async function eraseOrLeave(row: Placed): Promise<void> {
+    if (!(await erase(row))) deps.maintenance(row.tenant)
+  }
+
   async function discard(row: Placed): Promise<void> {
     const marked = await index.markDeleting(row.tenant, row.key)
-    if ('ok' in marked && marked.ok.marked) await erase(row)
+    if ('ok' in marked && marked.ok.marked) await eraseOrLeave(row)
+    else if ('failure' in marked) deps.maintenance(row.tenant)
   }
 
   /** Stages or merges in one transaction of the index; only then is the reference handed out. */
@@ -162,11 +167,12 @@ export function createObjects(deps: MediaDependencies) {
       expiresAt: later(deps.clock, deps.config.stagingTtlMs),
       holder: input.holder,
     })
+    deps.maintenance(row.tenant)
     if ('failure' in staged)
       return isPortFailure(staged.failure)
         ? writeFailure('index', staged.failure)
         : fail(staged.failure)
-    if (staged.ok.kind === 'merged') await erase(row)
+    if (staged.ok.kind === 'merged') await eraseOrLeave(row)
     return succeed(committed(staged.ok.row))
   }
 

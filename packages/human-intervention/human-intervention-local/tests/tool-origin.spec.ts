@@ -14,7 +14,13 @@ import {
 } from '@omne-harness/human-intervention-local'
 import { operationKey } from '../src/encoding.ts'
 import { inspectRelations } from '../verification/relations.ts'
-import { closeOriginWorlds, openOriginWorld, pool, switchableGuards } from './origin-world.ts'
+import {
+  closeOriginWorlds,
+  openOriginWorld,
+  pool,
+  switchableGuards,
+  switchableStanding,
+} from './origin-world.ts'
 import { database } from './world.ts'
 
 const SESSION = 'session-1'
@@ -298,4 +304,91 @@ it('passes an origin without a session to the assembly and registers it without 
   expect((await pool(w, { originKind: 'agent-extension' })).map(item => item.origin)).toEqual([
     w.request.origin,
   ])
+}, 30000)
+
+it('asks the owner of a session origin before a registration and a reply, and commits with no guard of it', async () => {
+  const { state: guarded, guards } = switchableGuards()
+  const { state, standing } = switchableStanding()
+  const w = await openOriginWorld(guards, toolRegistration, standing)
+  const registered = await w.app.registerRequest(w.principal, w.request)
+  if (registered.kind !== 'registered') throw new Error(JSON.stringify(registered))
+  expect(state.asked).toEqual([w.request.origin])
+  expect(guarded.calls).toEqual([])
+  const reply = SubmitReplySchema.parse({
+    protocol: 'hitl/1',
+    operation: w.operation('reply'),
+    cardRef: registered.cards[0],
+    expectedRevision: registered.revision,
+    reply: { kind: 'selection', optionId: 'yes' },
+  })
+  expect(await w.app.submitReply(w.principal, reply)).toMatchObject({ kind: 'decided' })
+  expect(state.asked).toEqual([w.request.origin, w.request.origin])
+  expect(guarded.calls).toEqual([])
+}, 30000)
+
+it('registers nothing and takes no reply once the owner says the work ended, and leaves the card to its invalidation', async () => {
+  const { guards } = switchableGuards()
+  const { state, standing } = switchableStanding()
+  const w = await openOriginWorld(guards, toolRegistration, standing)
+  state.answer = 'ended'
+  const rejected = { kind: 'conflict', reason: 'guard-rejected', operationRef: w.request.operation }
+  expect(await w.app.registerRequest(w.principal, w.request)).toEqual(rejected)
+  expect(await pool(w)).toEqual([])
+  state.answer = 'in-progress'
+  const registered = await w.app.registerRequest(w.principal, w.request)
+  if (registered.kind !== 'registered') throw new Error(JSON.stringify(registered))
+  state.answer = 'ended'
+  const reply = SubmitReplySchema.parse({
+    protocol: 'hitl/1',
+    operation: w.operation('reply'),
+    cardRef: registered.cards[0],
+    expectedRevision: registered.revision,
+    reply: { kind: 'selection', optionId: 'yes' },
+  })
+  expect(await w.app.submitReply(w.principal, reply)).toEqual({
+    kind: 'conflict',
+    reason: 'guard-rejected',
+    operationRef: reply.operation,
+  })
+  expect((await pool(w, { states: ['pending'] })).map(item => item.card.ref)).toEqual(
+    registered.cards,
+  )
+  const invalidated = await w.app.invalidateWait(
+    w.principal,
+    InvalidateWaitSchema.parse({
+      protocol: 'hitl/1',
+      operation: w.operation('invalidate'),
+      waitRef: w.request.origin.wait,
+      terminalEvidenceRef: 'run-ended',
+      reason: 'archived',
+    }),
+  )
+  expect(invalidated.kind).toBe('invalidated')
+  expect(state.asked).toHaveLength(3)
+}, 30000)
+
+it.each(['unknown', 'throws'] as const)(
+  'answers unavailable while the owner of the origin cannot say: %s',
+  async answer => {
+    const { guards } = switchableGuards()
+    const { state, standing } = switchableStanding()
+    const w = await openOriginWorld(guards, toolRegistration, standing)
+    state.answer = answer
+    expect(await w.app.registerRequest(w.principal, w.request)).toEqual({
+      kind: 'unavailable',
+      reason: 'origin-standing-unknown',
+      operationRef: w.request.operation,
+    })
+    expect(await pool(w)).toEqual([])
+  },
+  30000,
+)
+
+it('does not ask about an origin without a session', async () => {
+  const { guards } = switchableGuards()
+  const { state, standing } = switchableStanding()
+  const w = await openOriginWorld(guards, undefined, standing)
+  const registered = await w.app.registerRequest(w.principal, w.request)
+  expect(registered.kind).toBe('registered')
+  expect(state.asked).toEqual([])
 }, 30000)

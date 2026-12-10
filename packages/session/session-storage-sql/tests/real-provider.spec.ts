@@ -146,7 +146,7 @@ describe('commit through the real write Worker', () => {
 
 describe('the original-receipt lookup', () => {
   const receipts = (file: string): number => {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       return (db.prepare('select count(*) as n from _sql_receipt').get() as { n: number }).n
     } finally {

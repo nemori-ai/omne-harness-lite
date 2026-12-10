@@ -1,9 +1,11 @@
-import { macosRequestScreenAccess, windowBackendFor } from '@omne-harness/screen'
-import { app, BrowserWindow, screen, type BrowserWindowConstructorOptions } from 'electron'
+import { macosRequestScreenAccess, screenBackendFor, windowBackendFor } from '@omne-harness/screen'
+import { app, BrowserWindow, screen, shell, type BrowserWindowConstructorOptions } from 'electron'
 import { APP_URL } from './app-url.ts'
 import type { DeskWindow, DeviceFigure, DeviceFigureDeps } from './device-figure.ts'
-import { loadWindowLibrary } from './screen-host.ts'
-import { harden, LOAD_ABORTED, windowOptions } from './window.ts'
+import type { DeviceScreenDeps } from './device-screen.ts'
+import { screenOverlays } from './screen-overlay.ts'
+import { loadScreenLibrary, loadWindowLibrary, SCREEN_SETTINGS_URL } from './screen-host.ts'
+import { harden, LOAD_ABORTED, windowOptions, windowShade } from './window.ts'
 
 const DESK_PAGE = `${APP_URL}desk.html`
 const NOWHERE = { x: 0, y: 0, width: 0, height: 0 }
@@ -118,4 +120,17 @@ export function watchMainWindow(window: BrowserWindow, figure: DeviceFigure): vo
   window.on('minimize', moved)
   window.on('restore', moved)
   window.once('closed', () => figure.closed())
+}
+
+export function deviceScreenDeps(window: () => BrowserWindow | undefined): DeviceScreenDeps {
+  return {
+    backend: () =>
+      screenBackendFor(process.platform, { load: () => loadScreenLibrary(app.isPackaged) }),
+    window: windowShade(window),
+    overlays: screenOverlays(),
+    requestAccess: process.platform === 'darwin' ? () => macosRequestScreenAccess() : null,
+    openSettings:
+      process.platform === 'darwin' ? () => shell.openExternal(SCREEN_SETTINGS_URL) : null,
+    now: Date.now,
+  }
 }

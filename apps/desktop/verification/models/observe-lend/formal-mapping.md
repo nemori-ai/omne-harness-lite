@@ -60,3 +60,4 @@ python3 apps/desktop/verification/models/observe-lend/check.py --out <工作树�
 - 模型不区分结束的原因，也不区分目标的种类。
 - 「页面没了主进程当场得知」「窗口关了后端当场答不在」是对平台的假设，模型不检查，由真机上的用例核。
 - 模型只查安全性质，不查进展。
+- 实现（`apps/desktop/src/main/observe-lend.ts` 的 `stepped`）比模型多一步：模型的 `Pick` 在同一步里画上标记，实现先到「看着」但 `marked` 还是假，由主进程画完标记再交一条 `mark-drawn`。这一步里它不发截图，所以它交出的帧是模型里那些的子集：模型守住的，实现也守得住。映射函数与这一条由 `apps/desktop/tests/observe-lend.spec.ts` 的「登记表对得上模型」一节核。

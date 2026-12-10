@@ -305,6 +305,69 @@ describe('definition judgment', () => {
     })
   })
 
+  describe('placement declaration', () => {
+    const withPlacement = (value: unknown) => {
+      const definition = functionDefinition()
+      return { ...definition, declarations: { ...definition.declarations, placement: value } }
+    }
+
+    it('definition judgment: keeps a placement as declared, and adds none to a tool that declared none', () => {
+      const declared = withPlacement({
+        resources: ['workspace-mount', 'mcp-endpoint'],
+        execution: 'host-files',
+      })
+      expect(judgeToolDefinition(declared)).toEqual({ ok: declared })
+      const plain = judgeToolDefinition(functionDefinition())
+      if (!('ok' in plain)) throw new Error(plain.failure.field)
+      expect(Object.hasOwn(plain.ok.declarations, 'placement')).toBe(false)
+    })
+
+    it('definition judgment: accepts every execution and every resource it knows, and no others', () => {
+      for (const execution of ['pure', 'pty', 'host-files'])
+        expect(judgeToolDefinition(withPlacement({ resources: [], execution }))).toMatchObject({
+          ok: { declarations: { placement: { resources: [], execution } } },
+        })
+      for (const resource of ['mcp-endpoint', 'plugin-tool', 'workspace-mount'])
+        expect(
+          judgeToolDefinition(withPlacement({ resources: [resource], execution: 'pure' })),
+        ).toMatchObject({ ok: { declarations: { placement: { resources: [resource] } } } })
+      expect(rejection(withPlacement({ resources: [], execution: 'gpu' }))).toEqual({
+        field: 'declarations.placement.execution',
+        reason: 'value',
+      })
+      expect(
+        rejection(withPlacement({ resources: ['plugin-tool', 'socket'], execution: 'pure' })),
+      ).toEqual({
+        field: 'declarations.placement.resources[1]',
+        reason: 'value',
+      })
+    })
+
+    it('definition judgment: rejects a placement that lacks a field, repeats a resource or carries another field', () => {
+      expect(rejection(withPlacement({ resources: [] }))).toEqual({
+        field: 'declarations.placement.execution',
+        reason: 'missing',
+      })
+      expect(rejection(withPlacement({ execution: 'pure' }))).toEqual({
+        field: 'declarations.placement.resources',
+        reason: 'missing',
+      })
+      expect(
+        rejection(withPlacement({ resources: ['plugin-tool', 'plugin-tool'], execution: 'pure' })),
+      ).toEqual({ field: 'declarations.placement.resources[1]', reason: 'duplicate' })
+      expect(
+        rejection(withPlacement({ resources: [], execution: 'pure', slot: 'local-2' })),
+      ).toEqual({
+        field: 'declarations.placement.slot',
+        reason: 'unknown-field',
+      })
+      expect(rejection(withPlacement(null))).toEqual({
+        field: 'declarations.placement',
+        reason: 'type',
+      })
+    })
+  })
+
   describe('modality declarations', () => {
     const withModalities = (field: 'inputModalities' | 'outputModalities', value: unknown) => {
       const definition = functionDefinition()

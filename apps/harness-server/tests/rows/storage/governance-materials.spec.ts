@@ -7,7 +7,7 @@ import { createSqliteStorage } from '@omne-harness/sqlite-provider'
 import { productionStorageCatalog } from '../../../dist/rows/storage/production-catalog.js'
 import { governanceStorageCombinations } from '../../../dist/rows/governance/storage-combinations.js'
 import {
-  SESSION_COMPOSITE_PARTICIPANTS,
+  TENANT_DOMAIN_PARTICIPANTS,
   compositeManifestDigest,
 } from '../../../src/rows/session-storage/composite.ts'
 import { deriveTransactionDomain } from '../../../src/rows/session-storage/directory.ts'
@@ -28,7 +28,7 @@ async function registerSession(storage: SqlStorage, catalog: SqlMaterialCatalog)
       ...domain,
       combinationVersion: COMBINATION_VERSION,
       manifestDigest: manifest.digest,
-      participants: SESSION_COMPOSITE_PARTICIPANTS,
+      participants: TENANT_DOMAIN_PARTICIPANTS,
     }),
   ).toMatchObject({ kind: 'registered' })
 }

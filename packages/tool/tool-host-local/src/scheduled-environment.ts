@@ -27,6 +27,8 @@ import {
   environmentDiagnostic,
   type ToolEnvironmentDiagnostics,
 } from './environment-diagnostics.ts'
+import { dropSession, enqueueSession, popFrom, type SessionRotation } from './session-rotation.ts'
+import { queueOf, tenantKey } from './tenant-queue.ts'
 
 export type LocalScheduledEnvironmentInput<P, E> = Readonly<{
   environment: ToolEnvironment<P, E>
@@ -50,10 +52,6 @@ type Entry<E> = {
 
 const pending = (diagnostic: string) => succeed({ kind: 'pending' as const, diagnostic })
 
-function tenantKey(tenant: TenantId): string {
-  return JSON.stringify([tenant.organization.text, tenant.account.text])
-}
-
 function operationKey(tenant: TenantId, call: string, operation: string): string {
   return JSON.stringify([tenantKey(tenant), call, operation])
 }
@@ -66,12 +64,19 @@ export function createLocalScheduledEnvironment<P, E>(
   capacity(policy.capacity, 'capacity')
   capacity(policy.inFlight, 'inFlight')
   const queues = new Map<string, DrrQueue>()
+  const rotations = new WeakMap<DrrQueue, SessionRotation>()
   const entries = new Map<string, Entry<E>>()
   const admissions = new Map<string, Promise<void>>()
   const select = createDrrSelector(policy.quantum)
   let queued = 0
   let occupied = 0
   let scheduled = false
+
+  const popOf = (queue: DrrQueue): string | undefined => popFrom(queue, rotations.get(queue))
+  const queueSession = (entry: Entry<E>, request: EnvironmentPreparationInput<P>, key: string) =>
+    enqueueSession(rotations.get(entry.queue), request.request.consumer, key)
+  const skipSession = (entry: Entry<E>, key: string) =>
+    dropSession(rotations.get(entry.queue), entry.request.consumer, key)
 
   const matches = (adoption: ToolEnvironment<P, E>['adoption']) =>
     matchingEnvironment(environment, adoption)
@@ -80,7 +85,7 @@ export function createLocalScheduledEnvironment<P, E>(
     scheduled = false
     while (occupied < policy.inFlight) {
       const queue = select([...queues.values()])
-      const key = queue?.pending.shift()
+      const key = queue === undefined ? undefined : popOf(queue)
       if (queue === undefined || key === undefined) return
       const entry = entries.get(key)
       if (entry?.waiting == null) throw new Error('scheduled preparation missing')
@@ -112,6 +117,7 @@ export function createLocalScheduledEnvironment<P, E>(
       const index = entry.queue.pending.indexOf(waiting.key)
       if (index < 0) throw new Error('queued preparation missing')
       entry.queue.pending.splice(index, 1)
+      skipSession(entry, waiting.key)
       queued -= 1
       entry.waiting = null
       entry.running = null
@@ -125,23 +131,7 @@ export function createLocalScheduledEnvironment<P, E>(
     if (progress.kind === 'rejected') entry.retired = true
     if (progress.kind === 'excluded') vacate(entry)
   }
-  const queueFor = (tenant: TenantId): DrrQueue => {
-    const key = tenantKey(tenant)
-    const existing = queues.get(key)
-    if (existing !== undefined) return existing
-    const limits = policy.tenant(tenant)
-    positive(limits.weight, 'tenant.weight')
-    capacity(limits.inFlight, 'tenant.inFlight')
-    const queue = {
-      credit: 0,
-      weight: limits.weight,
-      limit: limits.inFlight,
-      occupied: 0,
-      pending: [],
-    }
-    queues.set(key, queue)
-    return queue
-  }
+  const queueFor = (tenant: TenantId): DrrQueue => queueOf(queues, rotations, policy, tenant)
 
   const check = async (
     raw: EnvironmentPreparationInput<P>,
@@ -355,6 +345,7 @@ export function createLocalScheduledEnvironment<P, E>(
     entry.running = waiting
     entry.progress = { kind: 'pending', diagnostic: 'preparation queued' }
     entry.queue.pending.push(key)
+    queueSession(entry, request, key)
     queued += 1
     wake()
     return waiting

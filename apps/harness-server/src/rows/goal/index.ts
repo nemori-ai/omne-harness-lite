@@ -36,6 +36,8 @@ import {
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createDomainBindings, type Combination } from '../storage/tenant-bindings.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { heldTenants } from '../work-unit/held-tenants.ts'
+import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
 import { createGoalChangePublisher } from './changes.ts'
 import { goalHolder } from './holder.ts'
 import { createGoalCards } from './cards.ts'
@@ -73,6 +75,7 @@ export const goalRow = defineRow({
       tenantDomainLookupKey,
       tenantDomainsKey,
       TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
+      tenantJobsKey,
     ],
     sameProviderGroup: null,
   },
@@ -103,10 +106,16 @@ export const goalRow = defineRow({
       PARTICIPANTS,
       text => text,
     )
+    // Settling what the goals of a tenant owe is its tenant-wide work: one process of the deployment does it.
+    const held = heldTenants(ctx.get(tenantJobsKey) as TenantJobsService, 'goal', tenant =>
+      ctx.get(goalReconcilingKey, false)?.reconcile(textOf(tenant)),
+    )
+    ctx.effect(() => held.withdraw, 'goal.tenant-job')
     const provider = ctx.plugin(createGoalLocalPlugin(), {
       policy,
       sql: bindings,
       ports: {
+        owns: held.owns,
         authority: createGoalAuthority({ verifier: () => toolRuntimeHolder(ctx).verifier() }),
         sessions: lateSessions(holder),
         cards: createGoalCards(ctx),

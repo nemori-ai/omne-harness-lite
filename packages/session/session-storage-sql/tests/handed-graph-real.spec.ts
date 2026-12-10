@@ -13,7 +13,14 @@ import {
   sessionId,
 } from '@omne-harness/session-contract/testing'
 import { packed } from '../src/worker/support.ts'
-import { openRealApp, TENANT_A, TENANT_B, textOf, type RealApp } from './fixtures/real-provider.ts'
+import {
+  openRealApp,
+  ownerDomainOf,
+  TENANT_A,
+  TENANT_B,
+  textOf,
+  type RealApp,
+} from './fixtures/real-provider.ts'
 
 // A graph handed in with a create, on the real provider: kept once by its digest, beside the log (C304).
 
@@ -48,8 +55,8 @@ function creating(
   return a.port.commit({ access: a.access(tenant, session), command, guards })
 }
 
-function blobs(a: RealApp, tenant: typeof TENANT_A, of = digest) {
-  const db = new DatabaseSync(a.domainFile(a.domainOf(tenant)))
+function blobs(a: RealApp, tenant: typeof TENANT_A, of = digest, domain = a.domainOf(tenant)) {
+  const db = new DatabaseSync(a.domainFile(domain))
   try {
     return db
       .prepare('SELECT digest, media, payload FROM sl_blob WHERE tenant = ? AND digest = ?')
@@ -81,4 +88,15 @@ it('keeps nothing when the creation is refused', async () => {
     failure: { kind: 'invalid', reason: 'the session already exists' },
   })
   expect(blobs(a, TENANT_A, digestOf(other))).toEqual([])
+})
+
+it('keeps the graph in the domain of the session when the session keeps a domain of its own', async () => {
+  const a = await openRealApp({ owners: true })
+  apps.push(a)
+  expect(await creating(a, TENANT_A, 'session-1')).toHaveProperty('ok')
+  const own = ownerDomainOf('session-1')
+  const kept = blobs(a, TENANT_A, digest, own)
+  expect(kept).toHaveLength(1)
+  expect(packed(kept[0]!['payload'] as never)).toBe(text)
+  expect(blobs(a, TENANT_A)).toEqual([])
 })

@@ -18,7 +18,7 @@ export function observeToolResults(storageRoot: string): readonly ObservedResult
   const directory = join(storageRoot, 'domains')
   const found: ObservedResult[][] = []
   for (const name of readdirSync(directory).filter(name => name.endsWith('.sqlite'))) {
-    const db = new DatabaseSync(join(directory, name), { readOnly: true })
+    const db = new DatabaseSync(join(directory, name), { readOnly: true, timeout: 5000 })
     try {
       if (!db.prepare("SELECT name FROM sqlite_schema WHERE name='tl_record'").get()) continue
       const records = db

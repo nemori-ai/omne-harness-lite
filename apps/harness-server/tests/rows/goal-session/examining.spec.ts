@@ -1,10 +1,17 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
 import type { BatchToHand, GoalExamining } from '@omne-harness/goal'
 import type { GoalChecking } from '@omne-harness/goal-contract'
 import { createExamining } from '../../../src/rows/goal-session/examining.ts'
 import type { Runner } from '../../../src/rows/goal-session/rerun.ts'
 
 const SYSTEM = { kind: 'system', component: 'goal' }
+// The directory a batch is examined in is copied first: one small file, not the directory of this member.
+const WHERE = realpathSync(mkdtempSync(join(tmpdir(), 'examining-')))
+writeFileSync(join(WHERE, 'accept.js'), 'process.exit(0)\n')
+afterAll(() => rmSync(WHERE, { recursive: true, force: true }))
 const RERUN = { id: 'A1', evidence: { kind: 'rerun', command: 'node accept.js' } } as const
 const EXAMINED = { id: 'A2', evidence: { kind: 'examination', method: '走一局' } } as const
 const batchOf = (change: Partial<BatchToHand> = {}): BatchToHand => ({
@@ -92,7 +99,7 @@ describe('the examining side of goals on the release', () => {
   it('takes the same batch once while it is at it; when it is done the batch can be taken again', async () => {
     const w = world()
     w.hold.on = true
-    const batch = batchOf({ where: process.cwd() })
+    const batch = batchOf({ where: WHERE })
     expect(await w.examining.hand('t-1', batch)).toEqual({ kind: 'taking' })
     expect(await w.examining.hand('t-1', batch)).toEqual({ kind: 'taking' })
     w.release()
@@ -118,7 +125,7 @@ describe('the examining side of goals on the release', () => {
     expect(await w.examining.hand('t-1', rest)).toEqual({ kind: 'handed', examiner: 'examiner-1' })
     expect(w.asked).toEqual([['hand', 't-1', rest]])
     w.hold.on = true
-    await w.examining.hand('t-1', batchOf({ where: process.cwd(), criteria: [RERUN, EXAMINED] }))
+    await w.examining.hand('t-1', batchOf({ where: WHERE, criteria: [RERUN, EXAMINED] }))
     expect(await w.examining.hand('t-1', rest)).toEqual({ kind: 'handed', examiner: 'examiner-1' })
     w.release()
     await w.examining.idle()

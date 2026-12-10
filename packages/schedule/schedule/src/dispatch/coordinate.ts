@@ -89,9 +89,10 @@ export async function coordinateJob(
   const asked = { at, limitMs: ports.busyWaitMs }
   const waitingSince = facts.state === 'waiting' ? facts.busySince : undefined
   if (facts.state === 'accepted' || facts.state === 'blocked' || waitingSince !== undefined) {
-    // While it waits under the limit it only looks: a busy target costs no commit a round.
+    // Blocked, or waiting under the limit, it only looks: a target that is not ready costs no commit a round.
     const looks =
-      waitingSince !== undefined && Date.parse(at) - Date.parse(waitingSince) < asked.limitMs
+      facts.state === 'blocked' ||
+      (waitingSince !== undefined && Date.parse(at) - Date.parse(waitingSince) < asked.limitMs)
     if (looks && (await executor.check(target())).kind !== 'ready') return moved
     if (!(await step({ kind: 'startIntent' }))) return moved
     const started = await executor.start(target())
@@ -102,5 +103,11 @@ export async function coordinateJob(
     const seen = await executor.inspect(target())
     if (seen.kind !== 'unknown') await step(fromInspection(seen))
   }
-  return moved
+  // A start that ended where it began moved nothing on: the round does not go again for it.
+  const before = job.facts
+  const same =
+    facts.state === before.state &&
+    facts.stopState === before.stopState &&
+    facts.executionRef === before.executionRef
+  return same ? 0 : moved
 }

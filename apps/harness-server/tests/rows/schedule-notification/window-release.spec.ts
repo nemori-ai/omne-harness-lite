@@ -51,7 +51,7 @@ function rows(storageRoot: string, sql: string): Record<string, unknown>[] {
   const domains = join(storageRoot, 'domains')
   const tenants = (name: string) => name.endsWith('.sqlite') && name !== SYSTEM_SCHEDULE_FILE
   for (const file of readdirSync(domains).filter(tenants)) {
-    const db = new DatabaseSync(join(domains, file), { readOnly: true })
+    const db = new DatabaseSync(join(domains, file), { readOnly: true, timeout: 5000 })
     try {
       const has = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'sc_watch'").get()
       if (has !== undefined) return db.prepare(sql).all() as Record<string, unknown>[]

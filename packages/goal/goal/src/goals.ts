@@ -43,6 +43,8 @@ export type GoalsDependencies = Readonly<{
   hints: ReconcileHints
   changes?: GoalChanges
   closures?: GoalClosures
+  /** Whether batches of this tenant are handed over from here; where they are not, a write leaves them to the reconcile of where they are. Absent: here. */
+  hands?: (tenant: string) => Promise<boolean>
 }>
 
 /** A read of a port; one that fails has no basis. */

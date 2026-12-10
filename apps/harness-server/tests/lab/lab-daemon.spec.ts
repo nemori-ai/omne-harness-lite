@@ -1,0 +1,1131 @@
+// @module-tag slow
+import { randomBytes } from 'node:crypto'
+import { spawn, type ChildProcess } from 'node:child_process'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { connectStorage } from '@omne-harness/sqlite-provider'
+import { afterAll, describe, expect, it } from 'vitest'
+import { socketDirectory } from '../../src/control-path.ts'
+import {
+  bodyOf,
+  distributionPath,
+  freePort,
+  killTree,
+  runOmne,
+  savedLoginProof,
+  savedTenant,
+  serverBin,
+} from '../r9/support.ts'
+
+const labBin = join(dirname(serverBin), 'lab', 'bin.js')
+const root = realpathSync(mkdtempSync(join('/tmp', 'lab-daemon-')))
+const started: ChildProcess[] = []
+afterAll(() => {
+  for (const child of started) killTree(child)
+  rmSync(root, { recursive: true, force: true })
+})
+
+const env = (serverHome: string): NodeJS.ProcessEnv => ({
+  PATH: process.env['PATH'] ?? '',
+  HOME: root,
+  USERPROFILE: root,
+  OMNE_SERVER_HOME: serverHome,
+  NO_COLOR: '1',
+})
+const key = () => ['sk', 'or', 'v1', 'sentinel', randomBytes(12).toString('hex')].join('-')
+
+function lab(args: readonly string[], serverHome: string, input?: string) {
+  const child = spawn(process.execPath, [labBin, ...args], {
+    cwd: root,
+    env: env(serverHome),
+    stdio: ['pipe', 'pipe', 'pipe'],
+  })
+  started.push(child)
+  let stdout = ''
+  let stderr = ''
+  child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk))
+  child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk))
+  child.stdin.on('error', () => {})
+  if (input !== undefined) child.stdin.end(input)
+  const ended = new Promise<number | null>(resolve => child.on('close', resolve))
+  return { child, ended, out: () => stdout, err: () => stderr }
+}
+
+async function until(holds: () => boolean | Promise<boolean>, what: string, ms = 60_000) {
+  const deadline = Date.now() + ms
+  while (Date.now() < deadline) {
+    if (await holds()) return
+    await new Promise(done => setTimeout(done, 200))
+  }
+  throw new Error(`timed out waiting for ${what}`)
+}
+
+type Readings = Readonly<{ commits: readonly Readonly<{ committed: number }>[] }>
+type Line = Readonly<Record<string, unknown>> & Readonly<{ kind?: string; storage?: Readings }>
+
+/** The lines the daemon itself wrote: what a child wrote comes wrapped and is not counted here. */
+const linesOf = (out: string, kind: string): Line[] =>
+  out
+    .split('\n')
+    .filter(line => line.startsWith('{'))
+    .map(line => JSON.parse(line) as Line)
+    .filter(line => line.kind === kind)
+
+const committed = (line: Line | undefined): number =>
+  (line?.storage?.commits ?? []).reduce((sum, item) => sum + item.committed, 0)
+
+/** The pile events the canvas still owes to the outside, in every database under a state directory. */
+function owedPileEvents(under: string): Readonly<{ tables: number; owed: number }> {
+  let count = 0
+  let tables = 0
+  for (const entry of readdirSync(under, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.sqlite')) continue
+    // No wait for a lock: a domain a worker holds exclusively stays locked, and waiting for each would let the connection idle out.
+    const db = new DatabaseSync(join(entry.parentPath, entry.name), { readOnly: true })
+    try {
+      const has = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'canvas_pile_events'").get()
+      const rows = has && db.prepare('SELECT count(*) AS n FROM canvas_pile_events').get()
+      tables += has === undefined ? 0 : 1
+      count += Number((rows as { n: number } | undefined)?.n ?? 0)
+    } catch {
+      // A domain another process holds open for writing is not the storage service's: the piles are not there.
+    } finally {
+      db.close()
+    }
+  }
+  return { tables, owed: count }
+}
+
+const WORDS = '把待办整理一下'
+const SCRIPT = {
+  steps: [
+    {
+      when: { has: [WORDS], lacks: ['call_lab_list'] },
+      call: [
+        {
+          id: 'call_lab_list',
+          tool: 'Files',
+          arguments: { command: 'list', params: { path: '.' } },
+        },
+      ],
+    },
+    { when: { has: [WORDS, 'call_lab_list'] }, say: '整理好了。' },
+  ],
+}
+
+const HOLDS = {
+  steps: [
+    {
+      when: { has: [WORDS], lacks: ['call_lab_hold'] },
+      call: [
+        {
+          id: 'call_lab_hold',
+          tool: 'Shell',
+          arguments: {
+            command: 'execute',
+            intent: 'hold the run open',
+            params: { script: 'sleep 20' },
+          },
+        },
+      ],
+    },
+    { when: { has: [WORDS, 'call_lab_hold'] }, say: '好了。' },
+  ],
+}
+
+describe('the lab assembly under the daemon profile', () => {
+  it(
+    'answers the model by the script in every process, and gives the readings and the time through the daemon',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const home = join(root, 'home')
+      const workspace = join(root, 'workspace')
+      mkdirSync(workspace, { recursive: true })
+      writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
+      const script = join(root, 'script.json')
+      writeFileSync(script, JSON.stringify(SCRIPT))
+      const distribution = join(root, 'daemon.distribution.json')
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 1 }))
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
+      let gone: number | null | undefined
+      void serving.ended.then(code => (gone = code))
+      await until(
+        () => {
+          if (gone !== undefined)
+            throw new Error(
+              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+            )
+          return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
+        },
+        'the lab daemon to accept',
+        120_000,
+      )
+      expect(linesOf(serving.out(), 'startup-result')[0]).toMatchObject({ profile: 'daemon' })
+      const server = `http://127.0.0.1:${String(port)}`
+      const omne = (args: readonly string[], credential?: string) =>
+        runOmne({
+          args,
+          home: join(root, 'omne'),
+          server,
+          cwd: root,
+          ...(credential === undefined ? {} : { credential }),
+        })
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'lab'], credential)).status).toBe(0)
+      const created = await omne(['create-session', '--definition', 'coding'])
+      const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+      expect(session, created.stdout + created.stderr).not.toBe('')
+      expect((await omne(['send-input', '--session', session, '--text', WORDS])).status).toBe(0)
+      let history = ''
+      await until(async () => {
+        history = (await omne(['read-history', '--session', session])).stdout
+        return /run\.terminal: .* ended: completed/u.test(history)
+      }, 'the run to end')
+      expect(history).toContain('整理好了。')
+
+      // The one tool call of the run was handed over under the slot its intent named: this worker's own.
+      const unit = await connectStorage(join(socketDirectory(join(home, 'state')), 'worker-1.unit'))
+      const standing = await unit.ask('tool.standing', null)
+      await unit.close()
+      expect(standing).toMatchObject({
+        kind: 'answered',
+        answer: { own: { slot: 'worker-1' }, handed: { here: 1, elsewhere: 0, unnamed: 0 } },
+      })
+
+      const steps = linesOf(serving.out(), 'lab-step')
+      expect(steps.map(step => step['step'])).toEqual([0, 1])
+      expect(committed(steps[0])).toBeGreaterThan(0)
+      // What a step wrote is committed in the storage service before the next request leaves the worker.
+      expect(committed(steps[1])).toBeGreaterThan(committed(steps[0]))
+
+      serving.child.stdin?.write('readings\n')
+      await until(() => linesOf(serving.out(), 'lab-storage').length === 1, 'the readings line')
+      const [answered] = linesOf(serving.out(), 'lab-storage')
+      expect(answered?.['ok']).toBe(true)
+      expect(committed(answered)).toBeGreaterThanOrEqual(committed(steps[1]))
+
+      const timeLines = () =>
+        linesOf(serving.out(), 'lab-time').filter(l => l['command'] !== 'start')
+      serving.child.stdin?.write('read\n')
+      await until(() => timeLines().length === 1, 'the time of the lab')
+      serving.child.stdin?.write('skip 2h\n')
+      await until(() => timeLines().length === 2, 'the skip to be answered')
+      const [before, after] = timeLines()
+      expect(after).toMatchObject({ ok: true, command: 'skip' })
+      const moved = Date.parse(String(after?.['wall'])) - Date.parse(String(before?.['wall']))
+      expect(moved).toBeGreaterThanOrEqual(2 * 3_600_000)
+      expect(moved).toBeLessThan(2 * 3_600_000 + 60_000)
+
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
+
+  it(
+    'steps a second round of every session of one tenant when two workers serve it',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const home = join(root, 'home-two')
+      const workspace = join(root, 'workspace-two')
+      mkdirSync(workspace, { recursive: true })
+      writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
+      const list = (id: string) => ({
+        id,
+        tool: 'Files',
+        arguments: { command: 'list', params: { path: '.' } },
+      })
+      const TWO_ROUNDS = {
+        steps: [
+          { when: { has: ['round-1'], lacks: ['call_round_1'] }, call: [list('call_round_1')] },
+          { when: { has: ['round-1', 'call_round_1'], lacks: ['round-2'] }, say: '第一轮好了。' },
+          { when: { has: ['round-2'], lacks: ['call_round_2'] }, call: [list('call_round_2')] },
+          { when: { has: ['round-2', 'call_round_2'] }, say: '第二轮好了。' },
+        ],
+      }
+      const script = join(root, 'script-two.json')
+      writeFileSync(script, JSON.stringify(TWO_ROUNDS))
+      const distribution = join(root, 'two-workers.distribution.json')
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 2 }))
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
+      let gone: number | null | undefined
+      void serving.ended.then(code => (gone = code))
+      await until(
+        () => {
+          if (gone !== undefined)
+            throw new Error(
+              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+            )
+          return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
+        },
+        'the lab daemon to accept',
+        120_000,
+      )
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, 'omne-two'), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'two-workers'])).status).toBe(0)
+      const sessions: string[] = []
+      for (let index = 0; index < 4; index += 1) {
+        const created = await omne(['create-session', '--definition', 'coding'])
+        const session =
+          (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+        expect(session, created.stdout + created.stderr).not.toBe('')
+        sessions.push(session)
+      }
+      const ended = (history: string) =>
+        (history.match(/run\.terminal: .* ended: completed/gu) ?? []).length
+      const histories = async () =>
+        Promise.all(
+          sessions.map(async session => ({
+            session,
+            history: (await omne(['read-history', '--session', session])).stdout,
+          })),
+        )
+      const fates = async (ids: readonly string[]) =>
+        Promise.all(
+          sessions.map(async (session, index) => ({
+            session,
+            fate: (
+              await omne(['read-input-fate', '--session', session, '--input-id', ids[index] ?? ''])
+            ).stdout,
+          })),
+        )
+      const everyRound = async (done: number, what: string, ms: number, ids: readonly string[]) => {
+        try {
+          await until(
+            async () => (await histories()).every(item => ended(item.history) >= done),
+            what,
+            ms,
+          )
+        } catch (cause) {
+          const seen = await histories()
+          const held = await fates(ids)
+          const stuck = held
+            .map(item => /"run":"([^"]+)"/u.exec(item.fate)?.[1])
+            .filter((id): id is string => id !== undefined)
+          const said = serving
+            .err()
+            .split('\n')
+            .filter(line => stuck.some(id => line.includes(id)) || line.includes('not on slot'))
+          throw new Error(
+            `${String(cause)}; ended per session: ${JSON.stringify(
+              seen.map(item => [item.session, ended(item.history)]),
+            )}; fates: ${JSON.stringify(held.map(item => [item.session, item.fate.slice(0, 200)]))}; routes: ${JSON.stringify(
+              linesOf(serving.out(), 'route').slice(-8),
+            )}; server: ${said.slice(-60).join(' | ')}`,
+          )
+        }
+      }
+      const firstIds = sessions.map((_, index) => `round-1-${String(index)}`)
+      for (const [index, session] of sessions.entries())
+        expect(
+          (
+            await omne([
+              'send-input',
+              '--session',
+              session,
+              '--input-id',
+              firstIds[index] ?? '',
+              '--text',
+              'round-1',
+            ])
+          ).status,
+        ).toBe(0)
+      await everyRound(1, 'the first round of every session to end', 120_000, firstIds)
+      const secondIds = sessions.map((_, index) => `round-2-${String(index)}`)
+      for (const [index, session] of sessions.entries())
+        expect(
+          (
+            await omne([
+              'send-input',
+              '--session',
+              session,
+              '--input-id',
+              secondIds[index] ?? '',
+              '--text',
+              'round-2',
+            ])
+          ).status,
+        ).toBe(0)
+      await everyRound(2, 'the second round of every session to end', 60_000, secondIds)
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
+
+  it(
+    'leaves the storage out of the step lines of a run that does not read it, and still answers the readings',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const home = join(root, 'home-unread')
+      const workspace = join(root, 'workspace-unread')
+      mkdirSync(workspace, { recursive: true })
+      writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
+      const script = join(root, 'script-unread.json')
+      writeFileSync(script, JSON.stringify(SCRIPT))
+      const distribution = join(root, 'unread.distribution.json')
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 2 }))
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+          '--no-step-readings',
+        ],
+        home,
+      )
+      let gone: number | null | undefined
+      void serving.ended.then(code => (gone = code))
+      await until(
+        () => {
+          if (gone !== undefined)
+            throw new Error(
+              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+            )
+          return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
+        },
+        'the lab daemon to accept',
+        120_000,
+      )
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, 'omne-unread'), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'unread'])).status).toBe(0)
+      const created = await omne(['create-session', '--definition', 'coding'])
+      const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+      expect(session, created.stdout + created.stderr).not.toBe('')
+      expect((await omne(['send-input', '--session', session, '--text', WORDS])).status).toBe(0)
+      await until(
+        async () =>
+          /run\.terminal: .* ended: completed/u.test(
+            (await omne(['read-history', '--session', session])).stdout,
+          ),
+        'the run to end',
+      )
+
+      const steps = linesOf(serving.out(), 'lab-step')
+      expect(steps.map(step => [step['step'], step['storage']])).toEqual([
+        [0, null],
+        [1, null],
+      ])
+      serving.child.stdin?.write('readings\n')
+      await until(() => linesOf(serving.out(), 'lab-storage').length === 1, 'the readings line')
+      const [answered] = linesOf(serving.out(), 'lab-storage')
+      expect(answered?.['ok']).toBe(true)
+      expect(committed(answered)).toBeGreaterThan(0)
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
+
+  it(
+    'runs a tenant-wide job on one worker only when two workers serve the tenant',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const home = join(root, 'home-jobs')
+      const workspace = join(root, 'workspace-jobs')
+      mkdirSync(workspace, { recursive: true })
+      writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
+      const script = join(root, 'script-jobs.json')
+      writeFileSync(script, JSON.stringify({ steps: [] }))
+      const distribution = join(root, 'jobs.distribution.json')
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as {
+        rows: readonly { id: string; config: object }[]
+      }
+      // A round of the schedules every second: a worker that should not dispatch would be seen judging at once.
+      const rows = bundled.rows.map(row =>
+        row.id === 'schedule' ? { ...row, config: { dispatch: { intervalMs: 1_000 } } } : row,
+      )
+      writeFileSync(
+        distribution,
+        JSON.stringify({ ...bundled, rows, profile: 'daemon', workers: 2 }),
+      )
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
+      let gone: number | null | undefined
+      void serving.ended.then(code => (gone = code))
+      await until(
+        () => {
+          if (gone !== undefined)
+            throw new Error(
+              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+            )
+          return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
+        },
+        'the lab daemon to accept',
+        120_000,
+      )
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, 'omne-jobs'), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'jobs'])).status).toBe(0)
+      const created = await omne(['create-session', '--definition', 'coding'])
+      const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+      expect(session, created.stdout + created.stderr).not.toBe('')
+
+      const runs = () =>
+        linesOf(serving.out(), 'child-record').flatMap(line => {
+          const record = line['record'] as
+            | (Record<string, unknown> & { fields?: { text?: unknown } })
+            | undefined
+          if (
+            record?.['kind'] !== 'telemetry' ||
+            record['signal'] !== 'log' ||
+            record['component'] !== 'work-unit'
+          )
+            return []
+          const text = typeof record.fields?.text === 'string' ? record.fields.text : ''
+          return text.startsWith('tenant job started: job=') ? [{ slot: line['slot'], text }] : []
+        })
+      const tenantOf = (line: { text: string }) => /tenant=([^\s]+)/u.exec(line.text)?.[1] ?? ''
+      const jobOf = (line: { text: string }) => /job=([^\s]+)/u.exec(line.text)?.[1] ?? ''
+      const JOBS = [
+        'canvas-piles',
+        'dispatch',
+        'drb-outbox',
+        'goal',
+        'history-index',
+        'mcp-events',
+        'media-sweep',
+        'notification',
+        'schedule',
+        'upload-sweep',
+      ]
+      // A beat that comes after the tenant exists, on every worker at once.
+      serving.child.stdin?.write('skip 10m\n')
+      await until(
+        () => JOBS.every(job => runs().some(line => jobOf(line) === job)),
+        'every tenant job to run',
+        90_000,
+      )
+      await new Promise(done => setTimeout(done, 5_000))
+      const seen = runs()
+      expect(new Set(seen.map(tenantOf)).size).toBe(1)
+      // Each job of the tenant started once, and all of them on the worker that holds the tenant unit.
+      expect(seen.map(jobOf).sort()).toEqual(JOBS)
+      expect(new Set(seen.map(line => line.slot)).size).toBe(1)
+
+      // A pile changed through either worker is told by the worker that holds the tenant: requests with no session
+      // go to the workers in turn, and what the other one kept is taken on the notice of its commit.
+      const omneHome = join(root, 'omne-jobs')
+      let sent = 0
+      const canvas = async (operation: string, body: Record<string, unknown>) => {
+        sent += 1
+        const response = await fetch(`${server}/api/canvas/v1/${operation}`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${savedLoginProof(omneHome)}`,
+            'omne-message-id': `m-canvas-${String(sent)}`,
+          },
+          body: JSON.stringify({ tenant: savedTenant(omneHome), canvas: 'main', ...body }),
+        })
+        const text = await response.text()
+        expect((JSON.parse(text) as { outcome?: string }).outcome, text).toBe('succeeded')
+      }
+      const sessionOnCanvas = (ref: string, x: number) =>
+        canvas('place', { reference: { kind: 'session.session', ref }, at: { x, y: 0 } })
+      await sessionOnCanvas(session, 0)
+      await sessionOnCanvas(`${session}-other`, 400)
+      const changes: (readonly [string, Record<string, unknown>])[] = [
+        ['pile', { pile: 'p1', items: ['i1'] }],
+        ['pile', { pile: 'p1', items: ['i2'] }],
+        ['arrange', { piles: [{ pile: 'p1', name: '下周' }] }],
+        ['scatter', { pile: 'p1' }],
+      ]
+      for (const [operation, body] of changes) {
+        await canvas(operation, body)
+        await until(
+          () => owedPileEvents(home).owed === 0,
+          `the pile event of ${operation} to be told`,
+        )
+      }
+      expect(owedPileEvents(home)).toEqual({ tables: 1, owed: 0 })
+
+      // A program runs in the worker that dispatches the tenant; the other worker's rounds do not judge it.
+      const work = join(root, 'jobs-work.json')
+      writeFileSync(
+        work,
+        JSON.stringify({ kind: 'program', programRef: 'lab.sleep', input: { seconds: 8 } }),
+      )
+      const direct = await omne(['schedule', 'start-job', '--work-file', work, '--start-id', 'd-1'])
+      const job = String(bodyOf(direct)['job'])
+      const shown = async () => bodyOf(await omne(['schedule', 'job', '--job', job]))
+      await until(async () => (await shown())['state'] === 'concluded', 'the program to conclude')
+      expect(await shown()).toMatchObject({ state: 'concluded', outcome: 'succeeded' })
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
+
+  it(
+    'has a fall of a worker put on the unit the worker said it was at work on, though the door sent that unit nothing for many beats',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const home = join(root, 'home-beat')
+      const workspace = join(root, 'workspace-beat')
+      mkdirSync(workspace, { recursive: true })
+      const script = join(root, 'script-beat.json')
+      writeFileSync(script, JSON.stringify(HOLDS))
+      const distribution = join(root, 'beat.distribution.json')
+      const once = { unitPause: { falls: 1, withinSeconds: 600 } }
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      writeFileSync(
+        distribution,
+        JSON.stringify({ ...bundled, profile: 'daemon', workers: 2, ...once }),
+      )
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
+      let gone: number | null | undefined
+      void serving.ended.then(code => (gone = code))
+      await until(
+        () => {
+          if (gone !== undefined)
+            throw new Error(
+              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+            )
+          return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
+        },
+        'the lab daemon to accept',
+        120_000,
+      )
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, 'omne-beat'), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'beat'])).status).toBe(0)
+      const created = await omne(['create-session', '--definition', 'coding'])
+      const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+      expect(session, created.stdout + created.stderr).not.toBe('')
+      expect((await omne(['send-input', '--session', session, '--text', WORDS])).status).toBe(0)
+      const routed = () =>
+        linesOf(serving.out(), 'route').findLast(line =>
+          String(line['unit']).endsWith(`/${session}`),
+        )
+      await until(() => routed() !== undefined, 'the session to be routed')
+      const slot = routed()?.['slot']
+      const children = linesOf(serving.out(), 'startup-result')[0]?.['children']
+      const holder = (children as readonly { slot?: number; pid?: number }[] | undefined)?.find(
+        child => child.slot === slot,
+      )
+      const pid = Number(holder?.pid)
+      if (!(pid > 0)) throw new Error('no pid of the worker that holds the session')
+      // The run is held open by its tool call; the door remembers what it sent a worker for two beats only.
+      await new Promise(done => setTimeout(done, 6_000))
+      process.kill(pid, 'SIGKILL')
+      await until(
+        () => linesOf(serving.out(), 'child-restarted').some(line => line['slot'] === slot),
+        'the worker to start again',
+      )
+      expect(
+        linesOf(serving.out(), 'unit-poisoned').map(line => [line['unit'], line['falls']]),
+      ).toEqual([[routed()?.['unit'], 1]])
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
+
+  it.each([
+    ['on and the tool declared: once', 'on', true, 1],
+    ['off: never', 'off', true, 0],
+    ['on and the tool not declared: never', 'undeclared', false, 0],
+  ] as const)(
+    'runs a tool call on the other worker when the worker that holds the session tells of a backlog and brings its result back to the session, with placing %s',
+    { tags: ['slow'], timeout: 300_000 },
+    async (_name, tag, declared, elsewhere) => {
+      const home = join(root, `home-placed-${tag}`)
+      const workspace = join(root, `workspace-placed-${tag}`)
+      mkdirSync(workspace, { recursive: true })
+      writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
+      const PLACED = {
+        steps: [
+          {
+            when: { has: ['列一下目录'], lacks: ['call_placed_list'] },
+            call: [
+              {
+                id: 'call_placed_list',
+                tool: 'Files',
+                arguments: { command: 'list', params: { path: '.' } },
+              },
+            ],
+          },
+          { when: { has: ['列一下目录', 'call_placed_list'] }, say: '列好了。' },
+        ],
+      }
+      const script = join(root, `script-placed-${tag}.json`)
+      writeFileSync(script, JSON.stringify(PLACED))
+      const distribution = join(root, `placed-${tag}.distribution.json`)
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      const placing = tag === 'off' ? {} : { callPlacement: { enabled: true, queueBound: 0 } }
+      writeFileSync(
+        distribution,
+        JSON.stringify({ ...bundled, profile: 'daemon', workers: 2, ...placing }),
+      )
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+          ...(declared ? ['--declare-placement', 'Files=host-files'] : []),
+          '--simulate-queued',
+          'worker-1=5',
+        ],
+        home,
+      )
+      let gone: number | null | undefined
+      void serving.ended.then(code => (gone = code))
+      await until(
+        () => {
+          if (gone !== undefined)
+            throw new Error(
+              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+            )
+          return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
+        },
+        'the lab daemon to accept',
+        120_000,
+      )
+      const sockets = socketDirectory(join(home, 'state'))
+      type Standing = Readonly<{
+        own: { slot: string; queued: number } | null
+        others: readonly Readonly<{ queued: number }>[]
+        placing: boolean
+        handed: { here: number; elsewhere: number; unnamed: number }
+      }>
+      const standingOf = async (worker: string): Promise<Standing> => {
+        const unit = await connectStorage(join(sockets, `${worker}.unit`))
+        try {
+          const asked = await unit.ask('tool.standing', null)
+          if (asked.kind !== 'answered') throw new Error(JSON.stringify(asked))
+          return asked.answer as Standing
+        } finally {
+          await unit.close()
+        }
+      }
+      await until(
+        async () => {
+          const [one, two] = [await standingOf('worker-1'), await standingOf('worker-2')]
+          const heard = one.others.length === 1 && two.others[0]?.queued === 5
+          return one.placing === (tag !== 'off') && two.placing === one.placing && heard
+        },
+        'both workers to hear of the rule and of the backlog worker-1 tells of',
+        30_000,
+      )
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, `omne-placed-${tag}`), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', `placed-${tag}`])).status).toBe(0)
+      const histories: string[] = []
+      const handed = async () => {
+        const [one, two] = [await standingOf('worker-1'), await standingOf('worker-2')]
+        return { one: one.handed, two: two.handed }
+      }
+      const most = elsewhere === 0 ? 3 : 6
+      for (let tries = 0; tries < most && (await handed()).one.elsewhere === 0; tries += 1) {
+        const made = await omne(['create-session', '--definition', 'coding'])
+        const session = (made.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+        expect(session, made.stdout + made.stderr).not.toBe('')
+        const sent = await omne(['send-input', '--session', session, '--text', '列一下目录'])
+        expect(sent.status).toBe(0)
+        let history = ''
+        await until(async () => {
+          history = (await omne(['read-history', '--session', session])).stdout
+          return /run\.terminal: .* ended: completed/u.test(history)
+        }, 'the run that lists to end')
+        histories.push(history)
+      }
+      const told = await handed()
+      expect(told.one.elsewhere, JSON.stringify(told)).toBe(elsewhere)
+      expect(told.two.elsewhere + told.one.unnamed + told.two.unnamed).toBe(0)
+      expect(told.one.here + told.two.here).toBe(histories.length - elsewhere)
+      if (elsewhere === 0) expect(told.one.here, JSON.stringify(told)).toBeGreaterThan(0)
+      for (const history of histories) {
+        expect(history).toContain('列好了。')
+        expect(history).toContain('todo.md')
+      }
+
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
+})
+
+describe('one tenant on two workers, with every session started at once', () => {
+  it(
+    'ends the first round of each of sixteen sessions, also when the worker that provides the tenant governance had to open it twice',
+    { tags: ['slow'], timeout: 400_000 },
+    async () => {
+      const LISTS = {
+        steps: [
+          {
+            when: { has: ['列一下目录'], lacks: ['call_burst_list'] },
+            call: [
+              {
+                id: 'call_burst_list',
+                tool: 'Files',
+                arguments: { command: 'list', params: { path: '.' } },
+              },
+            ],
+          },
+          { when: { has: ['列一下目录', 'call_burst_list'] }, say: '列好了。' },
+        ],
+      }
+      const home = join(root, 'home-burst')
+      const workspace = join(root, 'workspace-burst')
+      mkdirSync(workspace, { recursive: true })
+      writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
+      const script = join(root, 'script-burst.json')
+      writeFileSync(script, JSON.stringify(LISTS))
+      const distribution = join(root, 'burst.distribution.json')
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 2 }))
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
+      await until(
+        () => linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true),
+        'the lab daemon to accept',
+        120_000,
+      )
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, 'omne-burst'), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'burst'])).status).toBe(0)
+      const sessions: string[] = []
+      for (let made = 0; made < 16; made += 1) {
+        const created = await omne(['create-session', '--definition', 'coding'])
+        const session =
+          (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+        expect(session, created.stdout + created.stderr).not.toBe('')
+        sessions.push(session)
+      }
+      const sent = await Promise.all(
+        sessions.map(session => omne(['send-input', '--session', session, '--text', '列一下目录'])),
+      )
+      expect(sent.map(each => each.status)).toEqual(sessions.map(() => 0))
+      let ended = 0
+      await until(
+        async () => {
+          const read = sessions.map(session => omne(['read-history', '--session', session]))
+          const histories = (await Promise.all(read)).map(each => each.stdout)
+          ended = histories.filter(each => /run\.terminal: .* ended: completed/u.test(each)).length
+          return ended === sessions.length
+        },
+        'the first round of every session to end',
+        150_000,
+      ).catch((error: unknown) => {
+        throw new Error(`${String(error)}: ${String(ended)} of ${String(sessions.length)} ended`)
+      })
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
+})
+
+describe('the Worker slots of the machine, under the daemon profile', () => {
+  const LISTS = {
+    steps: [
+      {
+        when: { has: ['列一下目录'], lacks: ['call_slots_list'] },
+        call: [
+          {
+            id: 'call_slots_list',
+            tool: 'Files',
+            arguments: { command: 'list', params: { path: '.' } },
+          },
+        ],
+      },
+      { when: { has: ['列一下目录', 'call_slots_list'] }, say: '列好了。' },
+    ],
+  }
+  const budgeted = (tag: string, total: number): string => {
+    const distribution = join(root, `slots-${tag}.distribution.json`)
+    const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+    const stated = { ...bundled, profile: 'daemon', workers: 2, workerSlots: { total } }
+    writeFileSync(distribution, JSON.stringify(stated))
+    return distribution
+  }
+  const set = async (tag: string): Promise<Readonly<{ home: string; port: number }>> => {
+    const home = join(root, `home-slots-${tag}`)
+    const workspace = join(root, `workspace-slots-${tag}`)
+    mkdirSync(workspace, { recursive: true })
+    writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
+    const port = await freePort()
+    const setup = lab(
+      ['setup', '--port', String(port), '--workspace', workspace],
+      home,
+      `${key()}\n`,
+    )
+    expect(await setup.ended, setup.err()).toBe(0)
+    return { home, port }
+  }
+
+  it(
+    'does not start when the total cannot give each worker its floor, and says so',
+    { tags: ['slow'], timeout: 120_000 },
+    async () => {
+      const { home } = await set('unfit')
+      const serving = lab(['serve', '--distribution', budgeted('unfit', 9)], home)
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(2)
+      expect(serving.err()).toContain(
+        'daemon: workerSlots.total is 9, and 2 workers need at least 10: each always has 5',
+      )
+    },
+  )
+
+  it(
+    'grants the one slot beyond the even shares to a worker that waits for slots, and takes slots back from it for the other once it is at rest',
+    { tags: ['slow'], timeout: 600_000 },
+    async () => {
+      const TOTAL = 21
+      const SHARE = 10
+      const { home, port } = await set('moved')
+      const script = join(root, 'script-slots.json')
+      writeFileSync(script, JSON.stringify(LISTS))
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          budgeted('moved', TOTAL),
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
+      let gone: number | null | undefined
+      void serving.ended.then(code => (gone = code))
+      await until(
+        () => {
+          if (gone !== undefined)
+            throw new Error(
+              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+            )
+          return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
+        },
+        'the lab daemon to accept',
+        120_000,
+      )
+      const sockets = socketDirectory(join(home, 'state'))
+      type Told = Readonly<{ seq: number; limit: number; used: number; wants: number }>
+      const toldBy = async (worker: string): Promise<Told | null> => {
+        const unit = await connectStorage(join(sockets, `${worker}.unit`))
+        try {
+          const asked = await unit.ask('worker.slots', null)
+          if (asked.kind !== 'answered') throw new Error(JSON.stringify(asked))
+          return asked.answer as Told | null
+        } finally {
+          await unit.close()
+        }
+      }
+      const samples: (readonly [Told | null, Told | null])[] = []
+      const both = async (): Promise<readonly [Told | null, Told | null]> => {
+        const told = [await toldBy('worker-1'), await toldBy('worker-2')] as const
+        samples.push(told)
+        return told
+      }
+      const shown = (waiting: Promise<void>): Promise<void> =>
+        waiting.catch((error: unknown) => {
+          throw new Error(`${String(error)}; last told: ${JSON.stringify(samples.slice(-3))}`)
+        })
+      await until(async () => {
+        const [one, two] = await both()
+        return one?.limit === SHARE && two?.limit === SHARE
+      }, 'both workers to tell of the even share they are granted')
+
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, 'omne-slots'), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'slots'])).status).toBe(0)
+      const read = (session: string) => omne(['read-history', '--session', session])
+      const sessions: string[] = []
+      for (let made = 0; made < 24; made += 1) {
+        const created = await omne(['create-session', '--definition', 'coding'])
+        const session =
+          (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+        expect(session, created.stdout + created.stderr).not.toBe('')
+        expect((await read(session)).status).toBe(0)
+        sessions.push(session)
+      }
+      const slotOf = (session: string): number | undefined =>
+        linesOf(serving.out(), 'route').findLast(line => String(line['unit']).endsWith(session))?.[
+          'slot'
+        ] as number | undefined
+      const held = (slot: number): string[] => sessions.filter(each => slotOf(each) === slot)
+      expect([held(1).length, held(2).length], serving.err().slice(-800)).toEqual([12, 12])
+      /** Reads each session in turn until what the workers tell holds: a session read is a session held, and its writer stays for a while. */
+      const readUntil = async (those: readonly string[], holds: () => boolean, what: string) => {
+        const deadline = Date.now() + 150_000
+        for (let at = 0; !holds(); at += 1) {
+          if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`)
+          await read(those[at % those.length] as string)
+          await both()
+        }
+      }
+      const limitOf = (slot: number): number => samples.at(-1)?.[slot - 1]?.limit ?? 0
+
+      let raised = 0
+      await shown(
+        readUntil(
+          sessions,
+          () => (raised = limitOf(1) > SHARE ? 1 : limitOf(2) > SHARE ? 2 : 0) !== 0,
+          'one worker to be granted the slot beyond the even shares',
+        ),
+      )
+      const other = raised === 1 ? 2 : 1
+      expect([limitOf(raised), limitOf(other)]).toEqual([SHARE + 1, SHARE])
+
+      await shown(
+        readUntil(
+          held(other),
+          () => limitOf(raised) <= SHARE && limitOf(other) > SHARE,
+          'slots to be taken back from the worker at rest and granted to the other',
+        ),
+      )
+      const sums = samples.map(([one, two]) => (one?.limit ?? SHARE) + (two?.limit ?? SHARE))
+      expect(Math.max(...sums), JSON.stringify(samples.slice(-6))).toBeLessThanOrEqual(TOTAL)
+      expect(Math.min(...samples.flat().map(each => each?.limit ?? 5))).toBeGreaterThanOrEqual(5)
+
+      const [working] = held(other)
+      const sent = await omne(['send-input', '--session', working ?? '', '--text', '列一下目录'])
+      expect(sent.status, sent.stdout + sent.stderr).toBe(0)
+      let history = ''
+      await until(async () => {
+        history = (await read(working ?? '')).stdout
+        return /run\.terminal: .* ended: completed/u.test(history)
+      }, 'a run on the worker that is at its limit to end')
+      expect(history).toContain('todo.md')
+
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
+})

@@ -1,16 +1,22 @@
-import { randomUUID } from 'node:crypto'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { SessionId } from '@omne-harness/session-contract'
 import {
   SESSION_EXECUTION_HANDLER,
+  SESSION_EXECUTION_SESSION_HANDLER,
   SESSION_READ_PROTOCOL,
-  decodeSessionExecution,
+  readSessionExecution,
 } from '@omne-harness/session-storage-sql/participants'
-import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
+import type {
+  SessionDomainLookup,
+  SqlStorage,
+  TenantDomainLookup,
+} from '@omne-harness/sql-contract'
 
 export type ExecutionIndex = Readonly<{
   storage: SqlStorage
   tenantDomainLookup: TenantDomainLookup
+  /** Given, the map is the tenant's copy: owner domains keep the index with the session. */
+  sessionDomainLookup?: SessionDomainLookup
 }>
 
 export type ExecutionSessionFailure =
@@ -30,17 +36,19 @@ export async function sessionOfExecution(
       diagnostic:
         found.kind === 'unregistered' ? 'the tenant has no transaction domain' : found.diagnostic,
     })
-  const result = await ports.storage.read({
+  const indexed = await readSessionExecution(ports.storage, {
     domain: found.domain,
-    handler: SESSION_EXECUTION_HANDLER,
+    handler:
+      ports.sessionDomainLookup === undefined
+        ? SESSION_EXECUTION_HANDLER
+        : SESSION_EXECUTION_SESSION_HANDLER,
     protocol: SESSION_READ_PROTOCOL,
-    requestKey: randomUUID(),
-    input: { tenant: tenantText, execution },
+    tenant: tenantText,
+    execution,
   })
-  if (result.kind !== 'read')
+  if (indexed.kind === 'unreadable')
     return fail({ kind: 'unavailable', diagnostic: 'the execution index is not readable' })
-  const indexed = decodeSessionExecution(result.output)
-  if (indexed === 'malformed')
+  if (indexed.kind === 'malformed')
     return fail({ kind: 'unavailable', diagnostic: 'the execution index row is malformed' })
-  return indexed === null ? fail({ kind: 'absent' }) : succeed(indexed.session as SessionId)
+  return indexed.row === null ? fail({ kind: 'absent' }) : succeed(indexed.row.session as SessionId)
 }

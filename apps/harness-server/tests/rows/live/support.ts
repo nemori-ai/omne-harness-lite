@@ -132,18 +132,30 @@ export async function withUpstream(
 
 export const TICKER = 'test.ticker'
 
-/** The input source the tests carry: once started, an entry every `everyMs` with the text `tick <n>` and one original. */
-export function ticker(content: IntakeContent, everyMs = 2500) {
+/**
+ * The input source the tests carry: once started, an entry every `everyMs` with the text `tick <n>` and one original,
+ * the originals taken in turn. It keeps `carry` entries; after `wakeNext()` its next entry wakes the session spawned.
+ */
+export function ticker(contents: readonly IntakeContent[], everyMs = 2500, carry?: number) {
   const counts = { started: 0, stopped: 0, emitted: 0 }
+  let wake = false
   const source: IntakeSource = {
     name: TICKER,
     label: 'Ticker',
     enabled: false,
+    ...(carry === undefined ? {} : { carry }),
     async start(host) {
       counts.started += 1
       const timer = setInterval(() => {
         counts.emitted += 1
-        host.emit({ text: `tick ${String(counts.emitted)}`, content })
+        const content = contents[counts.emitted % contents.length]
+        if (content === undefined) return
+        host.emit({
+          text: `tick ${String(counts.emitted)}`,
+          contents: [content],
+          ...(wake ? { wake: true } : {}),
+        })
+        wake = false
       }, everyMs)
       return () => {
         counts.stopped += 1
@@ -151,7 +163,7 @@ export function ticker(content: IntakeContent, everyMs = 2500) {
       }
     },
   }
-  return { source, counts }
+  return { source, counts, wakeNext: () => void (wake = true) }
 }
 
 /** Puts a source on `live.intake-sources` of the tree for the whole deployment; disposing the fiber takes it away. */

@@ -1,4 +1,5 @@
 import { releasedDeclaration } from '../../../src/entry/permission-declarations.ts'
+import { localDurableFiles, createSqliteStorage } from '@omne-harness/sqlite-provider'
 import { toolPermissionRelease } from '../../../src/entry/tool-permission-release.ts'
 import type { ReleaseToolName } from '../../../src/entry/tool-release-manifest.ts'
 import { canonicalDigest } from '@omne-harness/tool'
@@ -39,7 +40,6 @@ import {
   standingDestinationResolverKey,
 } from '@omne-harness/identity/cordis'
 import { IdentitySqlPlugin } from '@omne-harness/identity-sql/cordis'
-import { createSqliteStorage } from '@omne-harness/sqlite-provider'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { access, organizationCodec } from '@omne-harness/legal-identity'
 import {
@@ -105,10 +105,8 @@ import {
 import { governanceStorageCombinations } from '../../../src/rows/governance/storage-combinations.ts'
 import { parseInstant } from '@omne-harness/utc-instant'
 import { productionStorageCatalog } from '../../../dist/rows/storage/production-catalog.js'
-import {
-  deriveTransactionDomain,
-  openTenantDirectory,
-} from '../../../src/rows/session-storage/directory.ts'
+import { deriveTransactionDomain } from '../../../src/rows/session-storage/directory.ts'
+import { openTenantDirectory } from '../../../src/rows/session-storage/tenant-directory.ts'
 import { prepareTenantDirectory } from '../../../src/rows/session-storage/initialize.ts'
 import { TenantGovernanceHost } from '../../../src/rows/governance/tenant-host.ts'
 import { createTenantSettingsFace } from '../../../src/rows/governance/tenant-settings-service.ts'
@@ -129,7 +127,7 @@ import { releaseIdentityConfig } from '../identity/fixtures.ts'
 import { TENANT_B, providerConfig, textOf } from '../storage/fixtures/tree.ts'
 
 import {
-  SESSION_COMPOSITE_PARTICIPANTS,
+  TENANT_DOMAIN_PARTICIPANTS,
   compositeManifestDigest,
 } from '../../../src/rows/session-storage/composite.ts'
 import { COMBINATION_VERSION } from '../../../src/rows/agent-journal/config.ts'
@@ -218,7 +216,7 @@ async function world(extraParticipants: SqlMaterialCatalog['participants'] = [])
     ...domain,
     combinationVersion: COMBINATION_VERSION,
     manifestDigest: session.digest,
-    participants: SESSION_COMPOSITE_PARTICIPANTS,
+    participants: TENANT_DOMAIN_PARTICIPANTS,
   })
   if (registeredSession.kind !== 'registered') throw new Error(JSON.stringify(registeredSession))
   const directoryRoot = join(dir, 'directory')
@@ -231,7 +229,7 @@ async function world(extraParticipants: SqlMaterialCatalog['participants'] = [])
         ...entry.domain,
         combinationVersion: COMBINATION_VERSION,
         manifestDigest: session.digest,
-        participants: SESSION_COMPOSITE_PARTICIPANTS,
+        participants: TENANT_DOMAIN_PARTICIPANTS,
       })
       return result.kind === 'registered'
         ? { kind: 'registered' }
@@ -313,7 +311,7 @@ async function world(extraParticipants: SqlMaterialCatalog['participants'] = [])
           ...domain,
           combinationVersion: COMBINATION_VERSION,
           manifestDigest: session.digest,
-          participants: SESSION_COMPOSITE_PARTICIPANTS,
+          participants: TENANT_DOMAIN_PARTICIPANTS,
         }),
       ).toMatchObject({ kind: 'registered' })
       return reopened.storage
@@ -1011,6 +1009,7 @@ it.each([false, true])(
       point: 'tool.tools',
     })
     const assets = createAssetsLocal({
+      packageDurability: localDurableFiles,
       ...governanceStorageCombinations(w.options.materials).assets,
       domain: w.options.domain,
       storage: w.options.storage,
@@ -2084,6 +2083,7 @@ it('lists the settings of a holding whose category exists only in this test, bes
   if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
   cleanup.push(runtime.close)
   const assets = createAssetsLocal({
+    packageDurability: localDurableFiles,
     ...governanceStorageCombinations(w.options.materials).assets,
     domain: w.options.domain,
     storage: w.options.storage,
@@ -2158,9 +2158,10 @@ it('lists the settings of a holding whose category exists only in this test, bes
         : `independent/${item.item}`,
     )
   }
-  const tools = w.release.manifest.entries
-    .flatMap(entry => entry.gates.map(gate => `tool/${entry.asset.name}/${gate.id}`))
-    .sort()
+  const gates = w.release.manifest.entries.flatMap(entry =>
+    entry.gates.map(gate => `tool/${entry.asset.name}/${gate.id}`),
+  )
+  const tools = [...gates, 'tool/Web/searchConfiguration'].sort()
   const first = await listed()
   expect(first).toEqual(['gadget/one/enabled', ...tools])
 
@@ -2281,6 +2282,7 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
   if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
   cleanup.push(runtime.close)
   const assets = createAssetsLocal({
+    packageDurability: localDurableFiles,
     ...governanceStorageCombinations(w.options.materials).assets,
     domain: w.options.domain,
     storage: base,

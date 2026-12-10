@@ -35,12 +35,14 @@ export function pileSourceEvent(tenant: TenantId, event: PileEvent): SourceEvent
   }
 }
 
-/** The canvas's pile events told through Notification, as the system under the canvas's own source. */
+/** The canvas's pile events told through Notification, as the system under the canvas's own source, by the process that holds the tenant. */
 export function createCanvasPileSink(
   sending: () => NotificationSending | undefined,
+  owns: (tenant: TenantId) => Promise<boolean> = async () => true,
 ): CanvasPileChanges {
   return {
     async told(tenant, event) {
+      if (!(await owns(tenant))) return { kind: 'unavailable' }
       const answer = await sendAsSource(sending(), pileSourceEvent(tenant, event))
       return answer.kind === 'taken' ? { kind: 'taken' } : answer
     },

@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { canonicalText } from '@omne-harness/authorization'
-import { SESSION_PERMISSION_CURRENT_FACT } from '@omne-harness/session-storage-sql/participants'
 import type { ParticipantModule } from '@omne-harness/sql-contract/worker'
 import {
   PERMISSION_BASIS,
@@ -22,9 +21,6 @@ export default {
     const snapshot = permissionTargetSnapshotSchema.parse(port.requireFact(targetSnapshotFact))
     if (canonicalText(snapshot.binding) !== canonicalText(request.snapshot))
       return unsupported('permission-basis-binding')
-    const session = port.requireFact(SESSION_PERMISSION_CURRENT_FACT)
-    if (canonicalText(session) !== canonicalText(request.session))
-      return unsupported('permission-basis-session')
     const evaluation = permissionCurrentMaterial(
       snapshot,
       request.permission,

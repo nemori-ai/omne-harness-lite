@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import { scopeOfLayer } from '@omne-harness/assets'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
-import { instantSchema, type Instant } from '@omne-harness/notification-contract'
+import { instantSchema, tenantIdSchema, type Instant } from '@omne-harness/notification-contract'
 import {
   CHANNEL_EXAMPLE,
   NOTIFICATION_CHANNELS_POINT,
@@ -45,6 +45,8 @@ import { tenantScopePrincipalsKey } from '../../entry/tenant-scope-principals.ts
 import { NOTIFICATION_PRINCIPAL_KEY } from '../../entry/notification-principal.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
+import { heldTenants } from '../work-unit/held-tenants.ts'
+import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
 import {
   tenantDomainRegistrationKey,
   type TenantDomainRegistration,
@@ -104,6 +106,7 @@ export const notificationRow = defineRow({
       tenantDomainsKey,
       TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
       NOTIFICATION_PRINCIPAL_KEY,
+      tenantJobsKey,
     ],
     sameProviderGroup: null,
   },
@@ -124,10 +127,16 @@ export const notificationRow = defineRow({
       report: (tenant, reason) =>
         logger.warn('no notification storage for tenant %s: %s', tenant, reason),
     })
+    // Pulling and delivering for a tenant is its tenant-wide work: one process of the deployment does it.
+    const held = heldTenants(ctx.get(tenantJobsKey) as TenantJobsService, 'notification', tenant =>
+      ctx.get(notificationChannelsKey, false)?.placeChanged(tenantIdSchema.parse(textOf(tenant))),
+    )
+    ctx.effect(() => held.withdraw, 'notification.tenant-job')
     const provider = ctx.plugin(createNotificationLocalPlugin(), {
       policy,
       sql: bindings,
       ports: {
+        owns: held.owns,
         authority: createNotificationAuthority({
           sessionOfTenant: async (tenant, session) =>
             notificationSessionSide(ctx).sessionOfTenant?.(tenant, session),

@@ -181,7 +181,13 @@ export interface ToolInvocationContentReader<P> {
 
 export interface ToolRuntime<P, B extends ContentBlock> {
   readonly body: import('./body-reads.ts').ToolInvocationBodyReader<P>
-  invoke(input: Access<P> & Readonly<{ request: ToolInvokeRequest }>): Promise<ToolInvokeOutcome>
+  /** `slot` is what `placing` answered for this request when the caller recorded its intent; the call goes there. */
+  invoke(
+    input: Access<P> & Readonly<{ request: ToolInvokeRequest; slot?: string }>,
+  ): Promise<ToolInvokeOutcome>
+  /** The execution slot a call of this request is to be handed to, where this runtime has more than one; a caller
+   *  records the name with its intent before it hands the call over, and hands it over there every time. */
+  placing?(input: Access<P> & Readonly<{ request: ToolInvokeRequest }>): Promise<string | undefined>
   inspect(input: ToolInspection<P>): Reply<ToolAvailability>
   readonly queries: ToolInvocationQueries<P, B>
   readonly commands: ToolInvocationCommands<P>

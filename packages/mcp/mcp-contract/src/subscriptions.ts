@@ -107,6 +107,8 @@ export interface EventConsumer {
     events: readonly (Occurrence & Readonly<{ seq: number }>)[],
   ): Promise<ConsumerAnswer>
   report(ref: SubscriptionRef, notice: ConsumerNotice): Promise<ConsumerAnswer>
+  /** Whether this process is the one of those sharing the storage that receives the tenant's events and hands them on; absent, it is. */
+  receives?(tenant: TenantId): Promise<boolean>
 }
 
 const sorted = (value: JsonValue): JsonValue => {

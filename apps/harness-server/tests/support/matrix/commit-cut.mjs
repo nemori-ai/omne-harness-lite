@@ -8,12 +8,20 @@ const counts = process.env.CRASH_CUT_COUNTS
 const stateDir = process.env.CRASH_CUT_STATE
 const cutAt = process.env.CRASH_CUT_AT
 
-const TENANT_FILE = /^74656e616e742f[0-9a-f]+\.sqlite$/
+// A domain file is named by the hex of its owner: "tenant/…", "session/…", "slot/…". The owner's
+// identity differs from run to run; the class of a cut is the kind of owner.
+const OWNER_FILES = [
+  [/^74656e616e742f[0-9a-f]+\.sqlite$/, 'tenant.sqlite'],
+  [/^73657373696f6e2f[0-9a-f]+\.sqlite$/, 'session.sqlite'],
+  [/^736c6f742f[0-9a-f]+\.sqlite$/, 'slot.sqlite'],
+]
 
 function classOf(location) {
   const segments = relative(stateDir, location).split('/')
   const last = segments.pop()
-  segments.push(TENANT_FILE.test(last) ? 'tenant.sqlite' : last)
+  segments.push(OWNER_FILES.find(([file]) => file.test(last))?.[1] ?? last)
+  // The history index keeps one directory per tenant, named by a digest of the tenant.
+  if (segments[0] === 'history-index' && segments.length === 3) segments[1] = 'tenant'
   return segments.join('~')
 }
 

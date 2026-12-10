@@ -138,6 +138,7 @@ export async function fixture(
     decisions: ToolDecisionBridge<unknown>
   }>,
   backgroundAllowed = false,
+  crossing?: LocalToolRuntimeInput['crossing'],
 ) {
   const root = new Context()
   const memory = createMemoryToolLedgerStore()
@@ -456,6 +457,7 @@ export async function fixture(
     recoverResources: (...args) => resourceRecovery.answer(...args),
   }
   const input: LocalToolRuntimeInput = {
+    ...(crossing === undefined ? {} : { crossing }),
     store,
     bodies: createMemoryToolBodies(),
     content: null,

@@ -141,6 +141,7 @@ export type RunEnd = Readonly<{
   conclusion: 'complete' | 'fail' | 'cancelled'
   failure: RunFailure | null
   standing?: RunStanding
+  abandoned?: true
 }>
 export type RunTerminal = Readonly<{
   run: RunId

@@ -23,6 +23,10 @@ import {
 } from './session-permission-basis.ts'
 import { targetSnapshotParticipant } from './target-snapshot.ts'
 import { permissionBasisParticipant } from './permission-basis.ts'
+import {
+  sessionPermissionCarriedParticipant,
+  sessionPermissionSourcesParticipant,
+} from './session-permission-sources.ts'
 import { INDEPENDENT_SETTINGS_CONFIGURATION } from './independent-settings.ts'
 import {
   HELD_SETTINGS_CONFIGURATION,
@@ -74,6 +78,8 @@ export function governanceStorageMaterials(
       sessionPermissionBasisParticipant({ mode, requiredConstraintIds: [] }),
     ),
     permissionBasisParticipant(),
+    sessionPermissionSourcesParticipant(),
+    sessionPermissionCarriedParticipant(),
     ...tenantSettingsCurrentParticipants(TENANT_SETTINGS_CONFIGURATION),
     ...heldSettingsCurrentParticipants(HELD_SETTINGS_CONFIGURATION),
     ...settingsStandaloneCurrentMaterials('tenant', INDEPENDENT_SETTINGS_CONFIGURATION),

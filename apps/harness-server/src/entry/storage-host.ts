@@ -147,8 +147,13 @@ export class StorageHostAdapter extends StorageHostService {
       all.map(one => one.statements ?? []),
       ['domain', 'owner', 'sql'],
     )
+    const writers = summed(
+      all.map(one => one.writers ?? []),
+      ['domain'],
+    )
     return {
       ...(statements.length === 0 ? {} : { statements }),
+      ...(writers.length === 0 ? {} : { writers }),
       reads: summed(
         all.map(one => one.reads),
         ['domain', 'handler'],
@@ -172,7 +177,7 @@ export class StorageHostAdapter extends StorageHostService {
     }
   }
 
-  async sync(input?: Readonly<{ tenant?: string }>): Promise<StorageSyncResult> {
+  async sync(input?: Readonly<{ tenant?: string; domain?: string }>): Promise<StorageSyncResult> {
     const answers = await Promise.all(this.state.controls.map(control => control.sync(input)))
     return answers.find(answer => answer.kind === 'unknown') ?? { kind: 'synced' }
   }

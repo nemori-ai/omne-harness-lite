@@ -67,6 +67,7 @@ describe('the tally of the readings', () => {
         {
           domain: 'd',
           committed: 1,
+          operations: 1,
           recalled: 2,
           rolledBack: 1,
           unknown: 3,
@@ -75,9 +76,20 @@ describe('the tally of the readings', () => {
           bytes: 10,
         },
       ],
-      participants: [{ domain: 'd', participant: 'p', committed: 1, bytes: 4 }],
+      participants: [{ domain: 'd', participant: 'p', committed: 1, operations: 1, bytes: 4 }],
       queries: [],
     })
+  })
+
+  it('counts an operation of a write set at once and its commit when the set settles', () => {
+    const readings = new Readings()
+    readings.commit('d', by('p'), 10, outcome('committed'), true)
+    readings.commit('d', by('p'), 10, outcome('committed'), true)
+    expect(readings.snapshot().commits).toMatchObject([{ committed: 0, operations: 2, bytes: 20 }])
+    readings.settled('d', ['p'], 2)
+    readings.settled('d', ['p'], 0)
+    expect(readings.snapshot().commits).toMatchObject([{ committed: 1, operations: 2 }])
+    expect(readings.snapshot().participants).toMatchObject([{ committed: 1, operations: 2 }])
   })
 
   it('adds the bytes of each command under its participant, only for what was committed', () => {
@@ -90,8 +102,8 @@ describe('the tally of the readings', () => {
     readings.commit('d', commands, 40, outcome('committed'))
     readings.commit('d', commands, 40, outcome('rolled_back'))
     expect(readings.snapshot().participants).toEqual([
-      { domain: 'd', participant: 'p', committed: 2, bytes: 60 },
-      { domain: 'd', participant: 'q', committed: 2, bytes: 14 },
+      { domain: 'd', participant: 'p', committed: 2, operations: 2, bytes: 60 },
+      { domain: 'd', participant: 'q', committed: 2, operations: 2, bytes: 14 },
     ])
   })
 
@@ -203,11 +215,12 @@ describe('the readings a provider keeps of its own reads, commits and queries', 
     expect(queries.map(item => item.domain)).toEqual([''])
   })
 
-  it('starts with nothing counted but the sync of the registration', async () => {
+  it('starts with nothing counted but the sync of the registration and the Worker it started', async () => {
     const { control } = await readyProvider(workspace, built)
     expect(control.readings()).toEqual({
       ...NONE,
       syncs: [{ domain: DOMAIN, synced: 1, failed: 0 }],
+      writers: [{ domain: DOMAIN, opened: 1, yielded: 0, idled: 0 }],
     })
   })
 
@@ -242,6 +255,7 @@ describe('the readings a provider keeps of its own reads, commits and queries', 
       {
         domain: DOMAIN,
         committed: 1,
+        operations: 1,
         recalled: 0,
         rolledBack: 0,
         unknown: 0,
@@ -252,8 +266,20 @@ describe('the readings a provider keeps of its own reads, commits and queries', 
     ])
     expect(commits[0]?.bytes).toBeGreaterThan(0)
     expect(participants).toEqual([
-      { domain: DOMAIN, participant: 'auditor', committed: 1, bytes: expect.any(Number) },
-      { domain: DOMAIN, participant: 'ledger', committed: 1, bytes: expect.any(Number) },
+      {
+        domain: DOMAIN,
+        participant: 'auditor',
+        committed: 1,
+        operations: 1,
+        bytes: expect.any(Number),
+      },
+      {
+        domain: DOMAIN,
+        participant: 'ledger',
+        committed: 1,
+        operations: 1,
+        bytes: expect.any(Number),
+      },
     ])
     const each = participants.map(item => item.bytes ?? 0)
     expect(each.every(bytes => bytes > 0)).toBe(true)

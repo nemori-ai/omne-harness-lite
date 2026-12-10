@@ -16,7 +16,10 @@ import {
   agentJournalCombination,
   createAgentJournalRow,
 } from '../../../src/rows/agent-journal/index.ts'
-import { compositeManifestDigest } from '../../../src/rows/session-storage/composite.ts'
+import {
+  SESSION_DOMAIN_PARTICIPANTS,
+  compositeManifestDigest,
+} from '../../../src/rows/session-storage/composite.ts'
 import { storageCatalog } from '../../../src/rows/storage/catalog.ts'
 import {
   declared,
@@ -77,6 +80,7 @@ describe('the agent-journal row: declaration', () => {
           'sessionAccessCheck',
           'storage',
           'tenantDomainLookup',
+          'sessionDomainLookup',
           'tenantDomains',
           'tenantDomainScannerPrincipal',
           'runtimeContext',
@@ -91,10 +95,11 @@ describe('the agent-journal row: declaration', () => {
   })
 
   it('names the combination of the session storage row: the version and the digest of the same catalog', () => {
-    const manifest = compositeManifestDigest(storageCatalog())
+    // The Journal writes in the domain of the session, so it names what that domain registers.
+    const manifest = compositeManifestDigest(storageCatalog(), SESSION_DOMAIN_PARTICIPANTS)
     if (manifest.kind !== 'manifest') throw new Error(manifest.diagnostic)
     expect(agentJournalCombination()).toEqual({
-      combinationVersion: 'session-composite/41',
+      combinationVersion: 'session-composite/44',
       manifestDigest: manifest.digest,
     })
   })

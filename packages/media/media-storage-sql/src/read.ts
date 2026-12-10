@@ -18,6 +18,14 @@ const RUN: Record<ReadName, (port: SqlPort, request: ReadRequest) => unknown> = 
     const keys = keysWhere(port, "state = 'deleting' LIMIT ?", [request.limit])
     return { ok: keys.map(key => load(port, key)) }
   },
+  earliestExpiry(port) {
+    const [found] = port.execute(
+      "SELECT expires_at FROM md_objects WHERE state IN ('uploading', 'staged') AND expires_at IS NOT NULL ORDER BY expires_at LIMIT 1",
+      [],
+    ).rows
+    const at = found?.[0]
+    return { ok: at === undefined || at === null ? null : new Date(Number(at)).toISOString() }
+  },
   readRepresentation(port, request) {
     const { definition } = request
     if (definition === undefined || !isLive(load(port, request.name))) return { ok: null }

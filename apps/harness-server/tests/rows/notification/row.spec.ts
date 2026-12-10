@@ -37,6 +37,7 @@ describe('the notification row', () => {
           'tenantDomains',
           'tenantDomainScannerPrincipal',
           'notificationPrincipal',
+          'tenantJobs',
         ],
       },
     })

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "wasm-chip",
+  "summary": "A chip whose number comes from a WebAssembly module it carries, compiled in a worker.",
+  "client": {
+    "members": [
+      { "point": "shell.float", "key": "", "id": "wasm-chip", "rank": 55, "title": "模块小卡", "module": "chip.js", "export": "chip" },
+      {
+        "point": "shell.parts",
+        "key": "wasm-chip.card",
+        "data": { "label": "Module chip", "summary": "The chip this plugin floats over the app", "depths": ["style"] }
+      }
+    ]
+  }
+}

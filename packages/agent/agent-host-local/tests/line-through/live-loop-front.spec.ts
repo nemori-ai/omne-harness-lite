@@ -29,6 +29,13 @@ afterEach(async () => {
 })
 
 const back = (front: Front) => front.staff.sessions[0] ?? 'no session'
+/** What Live says of an entry it took in: the source's name, the words, and how many entries the source keeps. */
+const said = (text: string, more: Readonly<Record<string, boolean>> = {}) => ({
+  source: 'screen',
+  text,
+  carry: 1,
+  ...more,
+})
 const ended = (front: Front) => front.w.until(() => front.w.endedRuns().length === 1, 30_000)
 const outcomes = (front: Front) => front.w.endedRuns().map(run => run.outcome)
 // The outcomes of background calls the front's takes were fed, by how each call ended.
@@ -191,7 +198,7 @@ describe('the official loop live, the front of a call (C205)', () => {
     await front.w.until(() => staff.of('message').length === 1, 30_000)
     await double.frames(0, [transcript(3, 'in the morning')])
     await settle()
-    await give(front.w, 'nudge-1', 'live.intake', '')
+    await give(front.w, 'nudge-1', 'live.intake', '', said(''))
     await front.w.until(() => staff.of('message').length === 2, 30_000)
     expect(staff.params('message')).toEqual([
       { to: back(front), text: 'd1\nfind a train to Bergen', id: 'live-d1' },
@@ -233,18 +240,38 @@ describe('the official loop live, the front of a call (C205)', () => {
     expect(outcomes(front)).toEqual(['completed'])
   })
 
-  // Session takes no media block no processor measured, so the entry here is words only; the graph's own test
-  // (agent tests/live-graph.spec.ts) holds that its references go to the session with it.
-  it('IntakeBothSides: the text of an entry goes to the call, the whole entry to the session', async () => {
-    const front = await openFront(worlds, 'intake-both')
+  // Session takes no media block no processor measured, so the entries here are words only; the graph's own tests
+  // (agent tests/live-intake.spec.ts) hold what happens to the references they carry.
+  it('AG-67: the words of an entry go to the call and no message to the session; the next delegation carries them', async () => {
+    const front = await openFront(worlds, 'intake-kept')
     await pickedUp(front)
-    await give(front.w, 'intake-1', 'live.intake', 'The screen shows a map.')
+    const text = 'The screen shows a map.'
+    await give(front.w, 'intake-1', 'live.intake', text, said(text))
+    await front.w.until(() => spoken(front).length === 1, 30_000)
+    await front.double.frames(0, [delegation(1, 'd1')])
     await front.w.until(() => front.staff.of('message').length === 1, 30_000)
-    expect(spoken(front)).toEqual([
-      { use: 'context', about: null, text: 'The screen shows a map.' },
-    ])
+    expect(spoken(front)).toEqual([{ use: 'context', about: null, text }])
     expect(front.staff.params('message')).toEqual([
-      { to: back(front), text: 'The screen shows a map.' },
+      { to: back(front), text: `d1\n${text}`, id: 'live-d1' },
+    ])
+  })
+
+  it('AG-67: an entry that wakes goes to the session at once, with the entry kept before it', async () => {
+    const front = await openFront(worlds, 'intake-wake')
+    await pickedUp(front)
+    await give(front.w, 'intake-1', 'live.intake', 'A map.', said('A map.'))
+    await front.w.until(() => spoken(front).length === 1, 30_000)
+    await give(
+      front.w,
+      'intake-2',
+      'live.intake',
+      'It is done.',
+      said('It is done.', { wake: true }),
+    )
+    await front.w.until(() => front.staff.of('message').length === 1, 30_000)
+    expect(spoken(front).map(one => one.text)).toEqual(['A map.', 'It is done.'])
+    expect(front.staff.params('message')).toEqual([
+      { to: back(front), text: 'It is done.\nA map.' },
     ])
   })
 })

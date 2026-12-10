@@ -6,6 +6,7 @@ import {
   canonicalImpact,
   decideIdle,
   DRB_KIND,
+  idleDue,
   reachedFrom,
   refusal,
   standingOf,
@@ -210,6 +211,7 @@ function heldOf(pending: PendingSettle, drb: Drb | null | undefined): Held | und
 async function retry(deps: DrbDependencies, asker: Asker): Promise<Outcome<SettleSweep>> {
   const all = await deps.store.allPending(asker.tenant)
   if (all.kind === 'unavailable') return unread(all)
+  if (all.value.length === 0) return done({ settled: [], left: [] })
   const live = await liveOf(deps, asker)
   if (live.kind !== 'done') return live
   const holders = await holdersOf(deps, asker.tenant, all.value)
@@ -374,6 +376,8 @@ async function idle(deps: DrbDependencies, asker: Asker, by: Actor): Promise<Out
     woke: [] as DrbId[],
     unread: [...(await reconcileTenant(deps, asker, by, all.value))],
   }
+  const dues: Instant[] = []
+  let asleep = 0
   for (const drb of all.value) {
     const standing = standingOf(drb)
     if (standing !== 'sleeping' && (standing !== 'awake' || drb.definition.sleep.kind !== 'idle'))
@@ -385,13 +389,26 @@ async function idle(deps: DrbDependencies, asker: Asker, by: Actor): Promise<Out
       continue
     }
     const step = decideIdle(facts)
-    if (step === 'stay') continue
-    const answer = await sleep(deps, asker, by, drb.id, step === 'sleep' ? 'sleeping' : 'awake')
-    if (answer.kind === 'done') (step === 'sleep' ? swept.slept : swept.woke).push(drb.id)
-    else swept.unread.push({ drb: drb.id, reason: `the ${step} answered ${answer.kind}` })
+    const answer =
+      step === 'stay'
+        ? null
+        : await sleep(deps, asker, by, drb.id, step === 'sleep' ? 'sleeping' : 'awake')
+    if (answer !== null && answer.kind !== 'done') {
+      swept.unread.push({ drb: drb.id, reason: `the ${step} answered ${answer.kind}` })
+      continue
+    }
+    if (step !== 'stay') (step === 'sleep' ? swept.slept : swept.woke).push(drb.id)
+    const sleeping = step === 'stay' ? facts.sleeping : step === 'sleep'
+    const due = idleDue({ ...facts, sleeping })
+    if (due !== null) dues.push(due)
+    if (sleeping) asleep += 1
   }
   await settlingOf(deps).settle(asker.tenant)
-  return done(swept)
+  const due = dues.reduce<Instant | null>(
+    (early, each) => (early === null || each < early ? each : early),
+    null,
+  )
+  return done({ ...swept, due, asleep })
 }
 
 export function createClose(deps: DrbDependencies) {

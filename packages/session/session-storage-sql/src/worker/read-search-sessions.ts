@@ -1,7 +1,7 @@
 import { handler, rowsOf, text } from './support.ts'
 
-// Every session of a tenant with the revision its log stands at: what the history search compares
-// its index against. One range scan of the journal heads; no entry is read.
+// Every session of a tenant with the commit sequence its log stands at: what the history search
+// compares its index against. One range scan of the directory rows; no entry is read.
 type Input = Readonly<{ tenant: string; after: string | null; limit: number }>
 
 const LIMIT = 20_000
@@ -19,10 +19,8 @@ export default handler('session.search-sessions', (raw, port) => {
     throw new Error('invalid input')
   const rows = rowsOf(
     port,
-    `SELECT j.session AS session, j.tail AS tail, l.lifecycle AS lifecycle
-       FROM sl_journal j LEFT JOIN sl_session_list l
-         ON l.tenant = j.tenant AND l.session = j.session
-      WHERE j.tenant = ? AND j.session > ? ORDER BY j.session LIMIT ?`,
+    `SELECT session, seq AS tail, lifecycle FROM sl_session_list
+      WHERE tenant = ? AND session > ? ORDER BY session LIMIT ?`,
     [input.tenant, input.after ?? '', BigInt(input.limit + 1)],
   )
   return {

@@ -208,6 +208,30 @@ describe('what a search refuses and what it cannot do', () => {
     expect(await quiet.search(asked)).toMatchObject({ ok: { complete: true } })
   })
 
+  it('asks a log whose view lags its commits to settle before it reads the stamp, and one that does not lag for nothing', async () => {
+    const s = await filled()
+    const order: string[] = []
+    const reader = s.w.log.reader
+    const search = createHistorySearch<string>({
+      access: { check: async () => ({ kind: 'allowed', evidence: evidence('search') }) },
+      index: s.w.index,
+      log: {
+        ...reader,
+        settle: async () => void order.push('settle'),
+        stamp: tenant => (order.push('stamp'), reader.stamp(tenant)),
+      },
+      seal: { seal: async () => 'c', open: async () => 'invalid' },
+      policy: POLICY,
+      now: () => 0,
+    })
+    const asked = { principal: 'alice', tenant: TENANT, query: NEEDLE, cursor: null, pageSize: 50 }
+    expect(await search.search(asked)).toMatchObject({ ok: { complete: true } })
+    expect(order.slice(0, 2)).toEqual(['settle', 'stamp'])
+    expect(order.filter(step => step === 'settle')).toHaveLength(
+      order.filter(step => step === 'stamp').length,
+    )
+  })
+
   it('refuses a query the compiler refuses, with its reason', async () => {
     const s = await filled()
     expect(await s.ask(queryOf({ content: literals(['']) }))).toEqual({

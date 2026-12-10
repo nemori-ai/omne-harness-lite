@@ -1123,6 +1123,7 @@ export type PendingCall = PendingCommon & (Readonly<{
     purpose: 'action';
     call?: never;
     admission?: never;
+    slot?: string;
 }> & (Readonly<{
     association: 'intent';
     reference?: never;
@@ -3551,6 +3552,7 @@ export interface RunCancels<P> {
 export interface LoopGraphs<P> {
     read(input: Access<P> & Readonly<{
         digest: string;
+        execution?: AgentExecutionId;
     }>): Reply<LoopData>;
 }
 export interface LoopDefinitions<P> {

@@ -91,16 +91,16 @@ export function createToolsAuthor(
         'ok' in media && media.ok.modality !== null && modalities.ok.includes(media.ok.modality)
       )
     })
-  const checked = (value: unknown) => {
+  const fits = (value: unknown) => {
     const encoded = codec.encode(value)
-    if ('failure' in encoded) return encoded
-    const decoded = codec.decode(encoded.ok)
-    return 'failure' in decoded || compatible(decoded.ok)
-      ? decoded
-      : fail({ reason: 'unsupported-output-modality' })
+    return 'failure' in encoded ? encoded : codec.decode(encoded.ok)
   }
-  const finish = (value: ToolResult<ToolMessageContentBlock>) =>
-    'failure' in checked(value) ? failure() : value
+  // What a target gave back is carried as it is: its own declaration says which modalities it carries, and a
+  // model that reads none of them was not offered it. A kept result read by its reference is judged here.
+  const finish = ({ value, carried }: Executed) => {
+    const fit = fits(value)
+    return 'failure' in fit || !(carried || compatible(fit.ok)) ? failure() : value
+  }
   const returns = {
     kind: 'structured',
     value: { kind: 'tool-result', contract: codec.adoption },
@@ -139,7 +139,7 @@ export function createToolsAuthor(
         codec,
         output: {
           adoption: toolsProtocol,
-          check: ({ value }: { value: unknown }) => checked(value),
+          check: ({ value }: { value: unknown }) => fits(value),
         },
         program: { kind: 'none' },
         executor: {
@@ -184,37 +184,46 @@ export function createToolsAuthor(
     : succeed(made.ok)
 }
 
+type Executed = Readonly<{ value: ToolResult<ToolMessageContentBlock>; carried: boolean }>
+const FIXED_READS: readonly string[] = ['result', 'body', 'attachment']
+
 async function execute(
   args: ParsedToolsCommand,
   context: ToolExecutionContext,
   menu: CommandTable,
-): Promise<ToolResult<ToolMessageContentBlock>> {
+): Promise<Executed> {
+  const own = (value: ToolResult<ToolMessageContentBlock>): Executed => ({ value, carried: false })
   if (args.kind === 'help') {
     if (args.command !== null && !menu.commands.some(command => command.name === args.command))
-      return toolsFailure({ kind: 'invalid', field: 'command', reason: 'unknown-command' })
-    return toolsText(commandGuide(menu, args.command ?? undefined))
+      return own(toolsFailure({ kind: 'invalid', field: 'command', reason: 'unknown-command' }))
+    return own(toolsText(commandGuide(menu, args.command ?? undefined)))
   }
   const capability = toolsCapabilityOf(context)
   if (capability === undefined)
-    return toolsFailure({
-      kind: 'unavailable',
-      dependency: 'tools-capability',
-      diagnostic: 'No current trusted invocation capability',
-    })
+    return own(
+      toolsFailure({
+        kind: 'unavailable',
+        dependency: 'tools-capability',
+        diagnostic: 'No current trusted invocation capability',
+      }),
+    )
   switch (args.kind) {
     case 'search': {
       const answer = await capability.search(args.arguments)
-      if ('failure' in answer) return toolsFailure(answer.failure)
-      return presentSearch(answer.ok, args.arguments.programmable === true)
+      if ('failure' in answer) return own(toolsFailure(answer.failure))
+      return own(presentSearch(answer.ok, args.arguments.programmable === true))
     }
     case 'inspect': {
       const answer = await capability.inspect(args.arguments)
-      return 'failure' in answer ? toolsFailure(answer.failure) : presentInspection(answer.ok)
+      return own('failure' in answer ? toolsFailure(answer.failure) : presentInspection(answer.ok))
     }
     case 'execute':
-      return presentExecution(await capability.execute(args.arguments))
+      return { value: presentExecution(await capability.execute(args.arguments)), carried: true }
     case 'read_result':
-      return capability.readResult(args.arguments)
+      return {
+        value: await capability.readResult(args.arguments),
+        carried: !FIXED_READS.includes(args.arguments.kind),
+      }
   }
 }
 

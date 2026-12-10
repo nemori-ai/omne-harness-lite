@@ -1,4 +1,5 @@
-import type { SqlStorage } from '@omne-harness/sql-contract'
+import type { JsonValue, SqlStorage } from '@omne-harness/sql-contract'
+import type { PublicationCarried } from './work-cache.ts'
 import { keptAfter, readKept, type KeptEventsRead, type KeptExecutions } from './kept-events.ts'
 
 const KEPT_SESSIONS = 4_096
@@ -16,6 +17,9 @@ export function planPublishedCount(
 
 type Known = Readonly<{ published: number; executions: KeptExecutions; doubted: boolean }>
 
+const eventsOf = (carried: string | undefined): JsonValue | undefined =>
+  carried === undefined ? undefined : (JSON.parse(carried) as PublicationCarried).events
+
 export class PublishedCounts {
   readonly #known = new Map<string, Known>()
 
@@ -27,12 +31,13 @@ export class PublishedCounts {
   confirm(session: string, published: number, carried?: string): void {
     const known = this.#known.get(session)
     if (known?.doubted === false && known.published > published) return
-    const follows = known?.published === (carried === undefined ? published : published - 1)
+    const events = eventsOf(carried)
+    const follows = known?.published === (events === undefined ? published : published - 1)
     const executions = follows ? known.executions : new Map()
     this.#known.delete(session)
     this.#known.set(session, {
       published,
-      executions: carried === undefined ? executions : keptAfter(executions, carried),
+      executions: events === undefined ? executions : keptAfter(executions, events),
       doubted: false,
     })
     if (this.#known.size <= KEPT_SESSIONS) return

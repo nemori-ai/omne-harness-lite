@@ -207,7 +207,7 @@ describe('the model-records and model-host rows', () => {
         ],
         injects: [
           'storage',
-          'tenantDomainLookup',
+          'slotDomainLookup',
           'modelClock',
           'principalVerifier',
           'tenantStanding',

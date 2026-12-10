@@ -26,7 +26,7 @@ const runCheck = (...args: string[]) =>
 function coreRows(...files: string[]): number {
   let count = 0
   for (const file of files) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const row = db.prepare("SELECT COUNT(*) AS n FROM er_fact WHERE kind LIKE 'core.%'").get() as
         | { n: number | bigint }

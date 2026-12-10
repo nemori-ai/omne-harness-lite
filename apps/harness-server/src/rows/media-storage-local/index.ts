@@ -4,6 +4,7 @@ import { mediaStoresKey } from '@omne-harness/media-cordis-contract/cordis'
 import type { ByteStore } from '@omne-harness/media-contract'
 import { createLocalByteStore } from '@omne-harness/media-storage-local'
 import { fail } from '@omne-harness/operation-result'
+import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { z } from 'zod'
 import {
   OUTBOUND_GATE_KEY,
@@ -46,7 +47,12 @@ export const mediaStorageLocalRow = defineRow({
     Config: mediaStorageLocalConfig,
     apply(ctx: Context, raw: unknown) {
       const { root } = mediaStorageLocalConfig.parse(raw)
-      ctx.mediaStores.register(removingOnDisk(createLocalByteStore({ root }), outboundGateOf(ctx)))
+      ctx.mediaStores.register(
+        removingOnDisk(
+          createLocalByteStore({ root, files: localDurableFiles }),
+          outboundGateOf(ctx),
+        ),
+      )
     },
   },
 })

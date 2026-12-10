@@ -190,7 +190,7 @@ describe('how the code of a tenant plugin becomes an input source of a call', ()
     ])
   })
 
-  it('refuses what is no source of its key, a start instead of a pull, another function, and a bad interval', () => {
+  it('refuses what is no source of its key, a start instead of a pull, another function, a bad interval and a bad carry', () => {
     const declared = { name: KEY, label: 'Ticker', enabled: false, pull: async () => ({}) }
     expect([
       refusal('ticker'),
@@ -200,16 +200,27 @@ describe('how the code of a tenant plugin becomes an input source of a call', ()
       refusal({ name: KEY, label: 'Ticker', enabled: false, start: () => () => undefined }),
       refusal({ ...declared, stop: () => undefined }),
       refusal({ ...declared, pullEveryMs: 0 }),
+      refusal({ ...declared, carry: 0 }),
+      refusal({ ...declared, carry: 2.5 }),
       refusal(declared),
     ]).toEqual([
-      'TypeError: the code gives the declaration of a source: { name, label, enabled, pull, pullEveryMs? }',
+      'TypeError: the code gives the declaration of a source: { name, label, enabled, carry?, pull, pullEveryMs? }',
       'TypeError: the name of the source is not its key "notes.ticker"',
       'TypeError: label is no text',
       'TypeError: enabled is no boolean',
       'TypeError: pull is no function: the code of a plugin runs only while it is called, so a source of a plugin gives pull, not start',
       'TypeError: stop is a function: a source takes no function but pull',
       'TypeError: pullEveryMs is no whole number of milliseconds',
+      'TypeError: carry is no whole number from 1 up',
+      'TypeError: carry is no whole number from 1 up',
       'taken',
     ])
+  })
+
+  it('keeps the carry a source declares, and declares none when it names none', () => {
+    const declared = { name: KEY, label: 'Ticker', enabled: false, pull: async () => ({}) }
+    const form = intakeGuestForm({ intervalMs: 2000 })
+    const made = (value: unknown) => form(value, context().context) as IntakeSource
+    expect([made({ ...declared, carry: 3 }).carry, 'carry' in made(declared)]).toEqual([3, false])
   })
 })

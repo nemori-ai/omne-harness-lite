@@ -174,6 +174,9 @@ export function likeARealModel(script: GatewayScript, asked: { ownReply: number 
   }
 }
 
+/** The server may be writing the file: the read waits for it, it does not fail at once. */
+const READING = { readOnly: true, timeout: 5000 } as const
+
 function withHistoryKinds(layer: unknown, extra: readonly string[] = []): unknown {
   const { ops } = layer as { ops: Readonly<{ kind: string; id: string; config?: object }>[] }
   return {
@@ -376,7 +379,7 @@ export function sqliteFiles(storageRoot: string): string[] {
 export function unsettledExecutions(storageRoot: string, session?: string): number {
   let open = 0
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, READING)
     try {
       const held = db
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'er_execution'")
@@ -406,7 +409,7 @@ export function storedModelRequests(
 ): readonly Readonly<Record<string, unknown>>[] {
   const requests: Readonly<Record<string, unknown>>[] = []
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, READING)
     try {
       const table = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'md_call'"
       if (db.prepare(table).get() === undefined) continue
@@ -426,7 +429,7 @@ export function storedModelRequests(
 export function storedDispatchDiagnostics(storageRoot: string): readonly unknown[] {
   const diagnostics: unknown[] = []
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, READING)
     try {
       const table = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'md_dispatch'"
       if (db.prepare(table).get() === undefined) continue
@@ -445,7 +448,7 @@ export function storedDispatchDiagnostics(storageRoot: string): readonly unknown
 export function executionFailures(storageRoot: string): readonly unknown[] {
   const failures: unknown[] = []
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, READING)
     try {
       if (
         db
@@ -489,7 +492,7 @@ function ledgerRows(storageRoot: string): readonly LedgerRow[] {
   const rows: LedgerRow[] = []
   const unpacked = (value: unknown) => JSON.parse(unpackText(value as Uint8Array)) as unknown
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, READING)
     try {
       const table = db
         .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tl_record'`)
@@ -589,7 +592,7 @@ export type ToolUsageRow = Readonly<{ call: string; tool: string; outcome: strin
 export function toolUsage(storageRoot: string): readonly ToolUsageRow[] {
   const rows: ToolUsageRow[] = []
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, READING)
     try {
       const table = db
         .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tl_usage'`)

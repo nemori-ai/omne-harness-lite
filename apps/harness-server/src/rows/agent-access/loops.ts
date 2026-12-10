@@ -48,6 +48,11 @@ const openOf = (work: Work): AgentExecutionId | null => {
   return 'ok' in decoded ? decoded.ok : null
 }
 
+const ranOf = (work: Work): AgentExecutionId | undefined => {
+  const ran = decodeAgentExecutionId(work.executions?.[0]?.execution.execution)
+  return 'ok' in ran ? ran.ok : undefined
+}
+
 type Reads = ReturnType<typeof readsOf>
 
 function readsOf(ports: LoopsPorts) {
@@ -118,7 +123,8 @@ function readsOf(ports: LoopsPorts) {
         : chosen.kind === 'named'
           ? chosen.name
           : { digest: chosen.digest }
-    const next = await nextLoop(ports, accessOf(at), { definition: work.definition.adopted, loop })
+    const of = { definition: work.definition.adopted, loop, execution: ranOf(work) }
+    const next = await nextLoop(ports, accessOf(at), of)
     if ('failure' in next) return UNAVAILABLE
     const last = await lastOf(at, work)
     const idle: LoopBody = {

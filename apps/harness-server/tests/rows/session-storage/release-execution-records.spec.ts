@@ -53,7 +53,7 @@ function records(tree: ReleaseTree): Reading {
     { rows: number; bytes: number }
   >
   for (const file of sqliteFiles(tree.storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const held = db
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'er_execution'")
@@ -135,7 +135,7 @@ it(
 const sessionEntries = (tree: ReleaseTree, kind: string): number => {
   let rows = 0
   for (const file of sqliteFiles(tree.storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const held = db
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sl_entry'")

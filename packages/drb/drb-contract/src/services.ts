@@ -251,6 +251,8 @@ export type IdleSweep = Readonly<{
   slept: readonly DrbId[]
   woke: readonly DrbId[]
   unread: readonly Readonly<{ drb: DrbId; reason: string }>[]
+  due?: Instant | null
+  asleep?: number
 }>
 export type SettleKey = Readonly<{ drb: DrbId; member: MemberId; event: SettleEvent }>
 export type SettleSweep = Readonly<{

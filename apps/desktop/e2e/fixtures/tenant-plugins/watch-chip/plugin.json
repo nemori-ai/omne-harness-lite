@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "name": "watch-chip",
+  "summary": "A chip that asks the person for a window and shows what it sees of it.",
+  "client": {
+    "needs": ["observe"],
+    "members": [
+      { "point": "shell.float", "key": "", "id": "watch-chip", "rank": 56, "title": "看屏幕小卡", "module": "chip.js", "export": "chip" },
+      {
+        "point": "shell.parts",
+        "key": "watch-chip.card",
+        "data": { "label": "Watch chip", "summary": "The chip this plugin floats over the app", "depths": ["style"] }
+      }
+    ]
+  }
+}

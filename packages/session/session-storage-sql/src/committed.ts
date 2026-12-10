@@ -1,9 +1,42 @@
 import type { SessionNotifier } from '@omne-harness/session-contract'
 import type { CommitResultV2, DomainRef, ReceiptV2, SqlStorage } from '@omne-harness/sql-contract'
-import { SESSION_PARTICIPANT, writtenOf, type SessionCommittedBatch } from './session-reply.ts'
-import { foldCommitted, refreshWorkIndex, sendWork, type WorkCacheBounds } from './work-cache.ts'
+import {
+  EXECUTION_RECORD_PARTICIPANT,
+  SESSION_PARTICIPANT,
+  writtenOf,
+  type SessionCommittedBatch,
+} from './session-reply.ts'
+import { SessionDirectoryFactsSchema, type SessionDirectoryFacts } from './session-projection.ts'
+import {
+  foldCommitted,
+  refreshWorkIndex,
+  sendWork,
+  type CarriedAfter,
+  type PublicationCarried,
+  type WorkCacheBounds,
+} from './work-cache.ts'
 
 const registered = new WeakMap<object, Set<Readonly<{ notifier: SessionNotifier }>>>()
+const projectors = new WeakMap<object, Set<SessionDirectoryProjector>>()
+
+/** What a commit left for the tenant domain's session view; never committed inside the session. */
+export type SessionDirectoryProjector = (facts: SessionDirectoryFacts) => void
+
+export function registerSessionProjector(
+  storage: SqlStorage,
+  project: SessionDirectoryProjector,
+): () => void {
+  const database = storage.database
+  let held = projectors.get(database)
+  if (held === undefined) {
+    held = new Set()
+    projectors.set(database, held)
+  }
+  held.add(project)
+  return () => {
+    held.delete(project)
+  }
+}
 
 export function registerSessionNotifier(
   storage: SqlStorage,
@@ -27,6 +60,13 @@ function tell(storage: SqlStorage, batch: SessionCommittedBatch): void {
     void Promise.resolve()
       .then(() => notifier.committed(batch))
       .catch(() => undefined)
+}
+
+function project(storage: SqlStorage, facts: SessionDirectoryFacts): void {
+  for (const projector of projectors.get(storage.database) ?? [])
+    try {
+      projector(facts)
+    } catch {}
 }
 
 export type SessionCommitHeard =
@@ -54,6 +94,32 @@ function writtenIn(receipt: ReceiptV2): Written {
   return (entry === undefined ? null : writtenOf(entry.reply)) ?? {}
 }
 
+/** Every projection a commit left behind, from whichever participant computed it. */
+function directoriesIn(receipt: ReceiptV2): readonly SessionDirectoryFacts[] {
+  const facts: SessionDirectoryFacts[] = []
+  for (const entry of receipt.responses) {
+    const reply = entry.reply
+    if (reply.kind !== 'participated') continue
+    const response = reply.response
+    if (typeof response !== 'object' || response === null || Array.isArray(response)) continue
+    const parsed = SessionDirectoryFactsSchema.safeParse(
+      (response as Record<string, unknown>)['batch'] === undefined
+        ? undefined
+        : ((response as Record<string, Record<string, unknown>>)['batch']?.[
+            'directory'
+          ] as unknown),
+    )
+    if (parsed.success) facts.push(parsed.data)
+  }
+  return facts
+}
+
+function publishedAfter(receipt: ReceiptV2): CarriedAfter | undefined {
+  const entry = receipt.responses.find(item => item.participant === EXECUTION_RECORD_PARTICIPANT)
+  if (entry?.reply.kind !== 'participated' || entry.reply.carried === undefined) return undefined
+  return (JSON.parse(entry.reply.carried) as PublicationCarried).after
+}
+
 function fold(
   at: SessionLogAt,
   heard: Extract<SessionCommitHeard, { kind: 'applied' }>,
@@ -65,7 +131,7 @@ function fold(
     return work === undefined ? Promise.resolve() : foldCommitted(at, work, 'same', stamp)
   if (journal.published === null) return Promise.resolve()
   return work === undefined
-    ? refreshWorkIndex(at, journal.published, stamp)
+    ? refreshWorkIndex(at, journal.published, stamp, publishedAfter(heard.receipt))
     : foldCommitted(at, work, 'next', stamp)
 }
 
@@ -75,6 +141,8 @@ async function landed(at: SessionLogAt, heard: SessionCommitHeard, stamp: number
     const written = writtenIn(heard.receipt)
     await fold(at, heard, written.work, stamp)
     if (written.batch !== undefined) tell(at.storage, written.batch)
+    if (written.directory !== undefined) project(at.storage, written.directory)
+    for (const facts of directoriesIn(heard.receipt)) project(at.storage, facts)
   } catch {}
 }
 

@@ -1,10 +1,12 @@
 import type {
   CommitRequestV2,
+  JsonValue,
   ReceiptV2,
   SqlIdentity,
   SqlMaterialCatalog,
   StorageScope,
 } from '@omne-harness/sql-contract'
+import type { HandlerSpec } from './reader-protocol.ts'
 import type { StatementDelta } from './statements.ts'
 
 export type WorkerEnv = Readonly<{
@@ -29,11 +31,16 @@ export type WorkerEnv = Readonly<{
   groupMaxInputBytes: number
   groupMaxResponseReservationBytes: number
   groupMaxExecutionSliceMs: number
+  /** How long the write set of a tenant domain may stay uncommitted; 0 commits every group at once. */
+  writeSetLingerMs: number
   generation: number
   statementReadings: boolean
+  exclusive: boolean
 }>
 
 export type WithdrawnReply = Readonly<{ kind: 'withdrawn' }>
+
+export type FileIdentity = Readonly<{ dev: number; ino: number }>
 
 export type WalState = 'normal' | 'read-paused' | 'write-stopped'
 
@@ -49,6 +56,8 @@ export type WorkerRequest =
   | Readonly<{ kind: 'register'; registration: RegistrationSpec; readersPaused: boolean }>
   | Readonly<{ kind: 'commit'; request: CommitRequestV2; inputDigest: string }>
   | Readonly<{ kind: 'query'; identity: SqlIdentity }>
+  | Readonly<{ kind: 'settle' }>
+  | Readonly<{ kind: 'read'; handler: HandlerSpec; input: JsonValue }>
   | Readonly<{ kind: 'close' }>
 
 export type OpenReply =
@@ -57,11 +66,12 @@ export type OpenReply =
       scope: StorageScope
       singletons: readonly string[]
       created: boolean
+      identity?: FileIdentity
     }>
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'quarantined'; diagnostic: string }>
   | Readonly<{ kind: 'transient'; diagnostic: string }>
-  | Readonly<{ kind: 'create_failed'; diagnostic: string }>
+  | Readonly<{ kind: 'create_failed'; diagnostic: string; identity?: FileIdentity }>
   | Readonly<{ kind: 'unknown'; diagnostic: string }>
 
 export type RegisterReply =
@@ -81,7 +91,13 @@ export type CommitWorkerRejection =
   | 'participant_dependency_missing'
 
 export type CommitReply =
-  | Readonly<{ kind: 'receipt'; receipt: ReceiptV2; recalled: boolean }>
+  | Readonly<{
+      kind: 'receipt'
+      receipt: ReceiptV2
+      recalled: boolean
+      staged?: true
+      wrote?: readonly string[]
+    }>
   | Readonly<{ kind: 'conflict'; existing: ReceiptV2 }>
   | Readonly<{ kind: 'rejected'; reason: CommitWorkerRejection }>
   | Readonly<{ kind: 'unknown'; diagnostic: string }>
@@ -93,6 +109,21 @@ export type QueryReply =
   | Readonly<{ kind: 'none' }>
   | WithdrawnReply
 
+export type SettleReply =
+  | Readonly<{ kind: 'settled' }>
+  | Readonly<{ kind: 'lost'; diagnostic: string }>
+
+/** One commit of a write set: how many operations it carried and which participants ran in them. */
+export type SettledSet = Readonly<{ operations: number; participants: readonly string[] }>
+
+/** What the writer says about its write set with every message: whether one is open, the sets committed since
+ *  the message before, and the loss of a set whose operations were answered. */
+export type WriteSetNote = Readonly<{
+  open: boolean
+  settled: readonly SettledSet[]
+  lost?: string
+}>
+
 export type InternalErrorReply = Readonly<{ kind: 'internal_error'; diagnostic: string }>
 
 export type WorkerEnvelope = Readonly<{
@@ -100,6 +131,9 @@ export type WorkerEnvelope = Readonly<{
   generation: number
   reply: unknown
   statements?: readonly StatementDelta[]
+  writeSet?: WriteSetNote
 }>
 
-export type WorkerEvent = Readonly<{ event: 'wal'; generation: number; state: WalState }>
+export type WorkerEvent =
+  | Readonly<{ event: 'wal'; generation: number; state: WalState }>
+  | Readonly<{ event: 'write-set'; generation: number; writeSet: WriteSetNote }>

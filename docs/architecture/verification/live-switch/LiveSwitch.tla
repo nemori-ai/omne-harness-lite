@@ -17,11 +17,12 @@ VARIABLES
   backs, backLoop, backPrefix, backGot, backDone, withdrawn,   \* 后台会话，按通话编号
   told,                                                        \* 交回通话的话
   held, intakeAlone,                                           \* 前台留着、等下一次交出的条目；后台有没有因一条条目单独收到东西
+  dropped,                                                     \* 通话收场时前台清掉的条目
   nT, nD, nI, pressed, crashes, cancels,
   selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed,
   unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun   \* 只为检查用
 
-vars == <<sel, prev, pend, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+vars == <<sel, prev, pend, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 Bug(b) == b \in Bugs
 C == 1..MaxCalls
@@ -42,7 +43,7 @@ Init ==
   /\ run = "none" /\ call = "none" /\ callNo = 0 /\ opened = FALSE /\ hung = FALSE /\ mem = FALSE
   /\ up = "none" /\ wire = <<>>
   /\ backs = {} /\ backLoop = [c \in C |-> "none"] /\ backPrefix = [c \in C |-> 0]
-  /\ backGot = [c \in C |-> {}] /\ backDone = {} /\ withdrawn = {} /\ told = {} /\ held = {} /\ intakeAlone = FALSE
+  /\ backGot = [c \in C |-> {}] /\ backDone = {} /\ withdrawn = {} /\ told = {} /\ held = {} /\ intakeAlone = FALSE /\ dropped = {}
   /\ nT = 1 /\ nD = 1 /\ nI = 1 /\ pressed = 0 /\ crashes = 0 /\ cancels = 0
   /\ selAtPress = [c \in C |-> "none"] /\ lenAtOpen = [c \in C |-> 0] /\ spawns = [c \in C |-> 0]
   /\ hands = [d \in 1..MaxDeleg |-> 0] /\ residue = FALSE /\ splitPending = FALSE /\ legByText = FALSE
@@ -54,7 +55,7 @@ TypeText ==
   /\ nT <= MaxTyped
   /\ pend' = (Append(pend, Rec("typed", nT, 0)))
   /\ nT' = (nT + 1)
-  /\ UNCHANGED <<sel, prev, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 (* 人按通话：环改选成 live 与接听这条输入的受理是同一次提交。改坏 split-press：分成两次。 *)
 PressCall ==
@@ -69,7 +70,7 @@ PressCall ==
   /\ pend' = (Append(pend, Rec("leg", pressed + 1, 0)))
   /\ pressed' = (pressed + 1)
   /\ selAtPress' = ([selAtPress EXCEPT ![pressed + 1] = sel])
-  /\ UNCHANGED <<log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, crashes, cancels, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, crashes, cancels, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 PressSelect ==
   /\ Bug("split-press")
@@ -82,14 +83,14 @@ PressSelect ==
   /\ sel' = ("live")
   /\ splitPending' = (TRUE)
   /\ selAtPress' = ([selAtPress EXCEPT ![pressed + 1] = sel])
-  /\ UNCHANGED <<pend, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, lenAtOpen, spawns, hands, residue, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<pend, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, lenAtOpen, spawns, hands, residue, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 PressLeg ==
   /\ splitPending
   /\ pend' = (Append(pend, Rec("leg", pressed + 1, 0)))
   /\ pressed' = (pressed + 1)
   /\ splitPending' = (FALSE)
-  /\ UNCHANGED <<sel, prev, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 (* 开一轮：用哪个环在这一刻定下，就是会话此刻选的。只有人的输入与后台会话的来话能叫醒。 *)
 StartRun ==
@@ -98,7 +99,7 @@ StartRun ==
   /\ run' = (IF sel = "live" THEN "live" ELSE "text")
   /\ opened' = (FALSE)
   /\ hung' = (FALSE)
-  /\ UNCHANGED <<sel, prev, pend, log, call, callNo, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, pend, log, call, callNo, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 (* 别的环的那一轮：照常取输入、问模型。接听不交给它。改坏 leg-into-text：它也取接听。 *)
 TextStep ==
@@ -110,13 +111,13 @@ TextStep ==
   /\ sawCallInText' = (sawCallInText \/ (pend[TextAt].k = "typed" /\ CallInLog))
   /\ backSeenByText' = (backSeenByText \/ pend[TextAt].k = "back")
   /\ legByText' = (legByText \/ pend[TextAt].k = "leg")
-  /\ UNCHANGED <<sel, prev, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, saidClosed, intakeClosed, unanswered, returned, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, saidClosed, intakeClosed, unanswered, returned, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 TextFinish ==
   /\ run = "text"
   /\ TextIdx = {}
   /\ run' = ("none")
-  /\ UNCHANGED <<sel, prev, pend, log, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, pend, log, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 (* live 环取到的一批里有接听：先开通话，再处理这一批里别的输入。改坏 typed-before-open：照到达次序处理。 *)
 LiveOpen ==
@@ -134,7 +135,7 @@ LiveOpen ==
   /\ lenAtOpen' = ([lenAtOpen EXCEPT ![pend[LegAt].id] = Len(log)])
   /\ openedCalls' = (openedCalls \cup {pend[LegAt].id})
   /\ twoInRun' = (twoInRun \/ opened)
-  /\ UNCHANGED <<sel, prev, run, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, run, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, held, intakeAlone, dropped>>
 
 (* 没接通，或拨通前被否决：照挂断的路改选回去。 *)
 LiveOpenFail ==
@@ -145,7 +146,7 @@ LiveOpenFail ==
   /\ log' = (Append(log, Rec("failed", pend[LegAt].id, pend[LegAt].id)))
   /\ opened' = (TRUE)
   /\ hung' = (TRUE)
-  /\ UNCHANGED <<sel, prev, run, call, callNo, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, run, call, callNo, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 (* 接通之后派出后台会话：分叉（前情是此刻的日志），环是换成通话之前选的。有没有派过看执行记录，不看活体的内存。 *)
 Spawn ==
@@ -158,7 +159,7 @@ Spawn ==
   /\ spawns' = ([spawns EXCEPT ![callNo] = @ + 1])
   /\ backLoop' = ([backLoop EXCEPT ![callNo] = IF Bug("back-runs-live") THEN sel ELSE prev])
   /\ backPrefix' = ([backPrefix EXCEPT ![callNo] = IF Bug("delegate-not-fork") THEN 0 ELSE Len(log)])
-  /\ UNCHANGED <<sel, prev, pend, log, run, call, callNo, opened, hung, up, wire, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, pend, log, run, call, callNo, opened, hung, up, wire, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 (* 委托：交给这通通话唯一的后台会话。改坏 back-per-deleg：每件委托派一个。 *)
 LiveDeleg ==
@@ -172,7 +173,7 @@ LiveDeleg ==
   /\ backGot' = (IF Current(Head(pend)) THEN [backGot EXCEPT ![callNo] = @ \cup {<<"deleg", Head(pend).id>>} \cup {<<"intake", h[1]>> : h \in {x \in held : x[2] = callNo}}] ELSE backGot)
   /\ hands' = (IF Current(Head(pend)) THEN [hands EXCEPT ![Head(pend).id] = @ + 1] ELSE hands)
   /\ spawns' = (IF Current(Head(pend)) /\ Bug("back-per-deleg") THEN [spawns EXCEPT ![callNo] = @ + 1] ELSE spawns)
-  /\ UNCHANGED <<sel, prev, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, intakeAlone, dropped>>
   /\ held' = (IF Current(Head(pend)) /\ ~Bug("held-kept") THEN {x \in held : x[2] # callNo} ELSE held)
 
 (* 人在通话中打的字：原文交给后台会话，并让通话知道。没有后台会话时前台不取它。 *)
@@ -188,7 +189,7 @@ LiveTyped ==
   /\ backGot' = (IF InCallRun THEN [backGot EXCEPT ![callNo] = @ \cup {<<"typed", Head(pend).id>>} \cup {<<"intake", h[1]>> : h \in {x \in held : x[2] = callNo}}] ELSE backGot)
   /\ told' = (IF call = "open" THEN told \cup {<<"typed", Head(pend).id>>} ELSE told)
   /\ unanswered' = (IF InCallRun THEN unanswered ELSE unanswered \cup {Head(pend).id})
-  /\ UNCHANGED <<sel, prev, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backDone, withdrawn, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backDone, withdrawn, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, intakeAlone, dropped>>
   /\ held' = (IF InCallRun /\ ~Bug("held-kept") THEN {x \in held : x[2] # callNo} ELSE held)
 
 (* 后台会话的来话：进日志；它那通通话还开着就交回通话。 *)
@@ -201,7 +202,7 @@ LiveBack ==
   /\ log' = (Append(log, Head(pend)))
   /\ told' = (IF Current(Head(pend)) THEN told \cup {<<"back", Head(pend).id>>} ELSE told)
   /\ saidClosed' = (saidClosed \/ (~Current(Head(pend)) /\ Bug("say-after-close")))
-  /\ UNCHANGED <<sel, prev, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 (* 通话输入来源的条目：文字当场给通话；整条由前台留着，随下一次交出给后台会话。
    写了 wake 的条目（urge）不留：当场连同留着的一起交给后台会话，这是一次交出。 *)
@@ -223,7 +224,7 @@ LiveIntake ==
                  ELSE IF Bug("intake-at-once") THEN [backGot EXCEPT ![callNo] = @ \cup {<<"intake", Head(pend).id>>}]
                  ELSE backGot)
   /\ intakeAlone' = (intakeAlone \/ (Current(Head(pend)) /\ Head(pend).k = "intake" /\ Bug("intake-at-once")))
-  /\ UNCHANGED <<sel, prev, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backDone, withdrawn, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun>>
+  /\ UNCHANGED <<sel, prev, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backDone, withdrawn, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, dropped>>
 
 (* 通话的结局：后台会话不撤回。 *)
 LiveEnded ==
@@ -236,7 +237,9 @@ LiveEnded ==
   /\ call' = (IF Current(Head(pend)) THEN "none" ELSE call)
   /\ hung' = (hung \/ Current(Head(pend)))
   /\ withdrawn' = (IF Current(Head(pend)) /\ Bug("withdraw-on-hangup") THEN withdrawn \cup {callNo} ELSE withdrawn)
-  /\ UNCHANGED <<sel, prev, run, callNo, opened, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, run, callNo, opened, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, intakeAlone>>
+  /\ held' = (IF Current(Head(pend)) /\ ~Bug("held-over-hangup") THEN {x \in held : x[2] # callNo} ELSE held)
+  /\ dropped' = (IF Current(Head(pend)) /\ ~Bug("held-over-hangup") THEN dropped \cup {x[1] : x \in {y \in held : y[2] = callNo}} ELSE dropped)
 
 (* 挂断或没接通：前台把环改选回去，一通只改一次。 *)
 Restore ==
@@ -249,7 +252,7 @@ Restore ==
   /\ prev' = ("live")
   /\ residue' = (FALSE)
   /\ hung' = (FALSE)
-  /\ UNCHANGED <<pend, log, run, call, callNo, opened, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<pend, log, run, call, callNo, opened, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 (* 这一轮没有接听可开（上一轮被取消而没有改回）：改选回去。 *)
 Fallback ==
@@ -262,7 +265,7 @@ Fallback ==
   /\ prev' = ("live")
   /\ residue' = (FALSE)
   /\ fellBack' = (TRUE)
-  /\ UNCHANGED <<pend, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<pend, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 LiveFinish ==
   /\ run = "live"
@@ -270,7 +273,7 @@ LiveFinish ==
   /\ call = "none"
   /\ sel # "live" \/ Bug("no-restore")
   /\ run' = ("none")
-  /\ UNCHANGED <<sel, prev, pend, log, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, pend, log, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 (* 没有通话、也没有后台会话，而这一轮还有人打的字：改选回去之后以失败收尾，这些字照失败的规则归还，由原来的环处理。 *)
 FailEnd ==
@@ -282,9 +285,9 @@ FailEnd ==
   /\ \A i \in DOMAIN pend : pend[i].k = "typed"
   /\ run' = ("none")
   /\ returned' = (returned \cup {pend[i].id : i \in DOMAIN pend})
-  /\ UNCHANGED <<sel, prev, pend, log, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, pend, log, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
-(* 取消这一轮：通话随之中断。图不再走，所以环不会由它改回。 *)
+(* 取消这一轮：通话随之中断。图不再走，所以环不会由它改回；图的变量随这次执行一起没了，留着的条目也在其中。 *)
 Cancel ==
   /\ run # "none"
   /\ cancels < MaxCancel
@@ -297,7 +300,9 @@ Cancel ==
   /\ opened' = (FALSE)
   /\ hung' = (FALSE)
   /\ cancels' = (cancels + 1)
-  /\ UNCHANGED <<sel, prev, pend, log, callNo, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, selAtPress, lenAtOpen, spawns, hands, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, pend, log, callNo, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, selAtPress, lenAtOpen, spawns, hands, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, intakeAlone>>
+  /\ held' = ({})
+  /\ dropped' = (dropped \cup {x[1] : x \in held})
 
 (* 上游：live 模型交出一件事；人挂断。 *)
 Delegate ==
@@ -305,19 +310,19 @@ Delegate ==
   /\ nD <= MaxDeleg
   /\ wire' = (Append(wire, Rec("deleg", nD, callNo)))
   /\ nD' = (nD + 1)
-  /\ UNCHANGED <<sel, prev, pend, log, run, call, callNo, opened, hung, mem, up, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, pend, log, run, call, callNo, opened, hung, mem, up, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 Hangup ==
   /\ up = "live"
   /\ up' = ("closed")
   /\ wire' = (Append(wire, Rec("ended", callNo, callNo)))
-  /\ UNCHANGED <<sel, prev, pend, log, run, call, callNo, opened, hung, mem, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, pend, log, run, call, callNo, opened, hung, mem, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 Deliver ==
   /\ wire # <<>>
   /\ pend' = (Append(pend, Head(wire)))
   /\ wire' = (Tail(wire))
-  /\ UNCHANGED <<sel, prev, log, run, call, callNo, opened, hung, mem, up, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, log, run, call, callNo, opened, hung, mem, up, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 (* 通话输入来源交一条：只在这个会话有开着的通话时受理。 *)
 IntakeEmit ==
@@ -327,7 +332,7 @@ IntakeEmit ==
   /\ \E k \in {"intake", "urge"} : pend' = (Append(pend, Rec(k, nI, callNo)))
   /\ nI' = (nI + 1)
   /\ intakeClosed' = (intakeClosed \/ call # "open")
-  /\ UNCHANGED <<sel, prev, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 (* 前台的活体丢了：只丢内存。 *)
 FrontCrash ==
@@ -335,14 +340,14 @@ FrontCrash ==
   /\ crashes < MaxCrash
   /\ mem' = (FALSE)
   /\ crashes' = (crashes + 1)
-  /\ UNCHANGED <<sel, prev, pend, log, run, call, callNo, opened, hung, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+  /\ UNCHANGED <<sel, prev, pend, log, run, call, callNo, opened, hung, up, wire, backs, backLoop, backPrefix, backGot, backDone, withdrawn, told, nT, nD, nI, pressed, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 (* 后台会话办完一件事，把结果交回 anchor：它是 anchor 的一条输入，通话在不在都一样。 *)
 BackAnswer ==
   \E c \in backs \ withdrawn : \E d \in 1..MaxDeleg :
     /\ <<"deleg", d>> \in backGot[c] /\ d \notin backDone
     /\ pend' = Append(pend, Rec("back", d, c)) /\ backDone' = backDone \cup {d}
-    /\ UNCHANGED <<sel, prev, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone>>
+    /\ UNCHANGED <<sel, prev, log, run, call, callNo, opened, hung, mem, up, wire, backs, backLoop, backPrefix, backGot, withdrawn, told, nT, nD, nI, pressed, crashes, cancels, selAtPress, lenAtOpen, spawns, hands, residue, splitPending, legByText, saidClosed, intakeClosed, unanswered, returned, replied, sawCallInText, backSeenByText, fellBack, openedCalls, twoInRun, held, intakeAlone, dropped>>
 
 Next ==
   \/ TypeText
@@ -399,10 +404,11 @@ SaidOnlyWhileOpen == ~saidClosed
 (* 通话输入来源的条目只在通话开着时受理；给了通话的，前台留着或已随交出给了后台会话；
    后台会话不因一条条目单独收到东西；交出之后不再留着。 *)
 IntakeOnlyInCall == ~intakeClosed
-IntakeKeptForBack == \A x \in told : x[1] = "intake" => (\E h \in held : h[1] = x[2]) \/ (\E c \in C : x \in backGot[c])
+IntakeKeptForBack == \A x \in told : x[1] = "intake" => (\E h \in held : h[1] = x[2]) \/ (\E c \in C : x \in backGot[c]) \/ x[2] \in dropped
 IntakeOnlyWithHand == ~intakeAlone
 HeldHandedOnce == \A h \in held : <<"intake", h[1]>> \notin backGot[h[2]]
 UrgeAtOnce == \A x \in told : x[1] = "urge" => \E c \in C : x \in backGot[c]
+HeldEndsWithCall == \A h \in held : call = "open" /\ h[2] = callNo
 
 (* ---- 可达性：每一条都应当被打破 ---- *)
 NeverTextSeesCall == ~sawCallInText

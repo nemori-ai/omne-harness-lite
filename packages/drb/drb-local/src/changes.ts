@@ -1,10 +1,15 @@
 import type { TenantId } from '@omne-harness/drb-contract'
 import type { DrbStore, StoreAnswer } from '@omne-harness/drb'
+import {
+  DRB_WRITES,
+  type DrbChangeListener,
+  type DrbWrite,
+} from '@omne-harness/drb-cordis-contract/cordis'
 
-export type DrbChangeListener = (tenant: TenantId) => void
+export type { DrbChangeListener }
 export type DrbChanges = Readonly<{
   subscribe(listener: DrbChangeListener): () => void
-  emit(tenant: TenantId): void
+  emit(tenant: TenantId, write: DrbWrite): void
   /** Ends every subscription: nobody is told anything afterwards. */
   close(): void
 }>
@@ -17,10 +22,10 @@ export function createChanges(report: (error: unknown) => void): DrbChanges {
       if (!closed) listeners.add(listener)
       return () => void listeners.delete(listener)
     },
-    emit(tenant) {
+    emit(tenant, write) {
       for (const listener of listeners) {
         try {
-          listener(tenant)
+          listener(tenant, write)
         } catch (error) {
           report(error)
         }
@@ -33,16 +38,7 @@ export function createChanges(report: (error: unknown) => void): DrbChanges {
   }
 }
 
-const WRITES = [
-  'create',
-  'adjust',
-  'sleep',
-  'operation',
-  'note',
-  'close',
-  'pending',
-  'dropOutbox',
-] as const satisfies readonly (keyof DrbStore)[]
+const WRITES = DRB_WRITES satisfies readonly (keyof DrbStore)[]
 
 /** Tells the listeners after every commit that may have changed the DRBs of a tenant: one that committed, or whose end is not known. */
 export function observed(store: DrbStore, changes: DrbChanges): DrbStore {
@@ -51,7 +47,7 @@ export function observed(store: DrbStore, changes: DrbChanges): DrbStore {
     const write = store[name] as (tenant: TenantId, command: never) => Promise<StoreAnswer<unknown>>
     wrapped[name] = async (tenant: TenantId, command: never) => {
       const answer = await write(tenant, command)
-      if (answer.kind !== 'rolled-back') changes.emit(tenant)
+      if (answer.kind !== 'rolled-back') changes.emit(tenant, name)
       return answer
     }
   }

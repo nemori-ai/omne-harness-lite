@@ -169,7 +169,7 @@ function dispatchesOf(tree: ReleaseTree): Dispatched[] {
   }
   const rows: (Dispatched & { prepared: string })[] = []
   for (const file of sqliteFiles(tree.storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const has = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'md_dispatch_fact'"
       if (db.prepare(has).get() === undefined) continue

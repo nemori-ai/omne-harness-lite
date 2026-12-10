@@ -141,6 +141,7 @@ function runEndOf(execution: MemoryExecution): RunEnd | null {
     conclusion: execution.state.conclusion.kind,
     failure: loop === null ? null : loopRunFailureOf(loop),
     ...(standing === null ? {} : { standing }),
+    ...(loop !== null && loop.view.state.kind !== 'finished' ? { abandoned: true as const } : {}),
   }
 }
 

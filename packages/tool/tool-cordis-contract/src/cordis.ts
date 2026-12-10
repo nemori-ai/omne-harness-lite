@@ -95,6 +95,7 @@ export abstract class ToolRuntimeService<P, B extends ContentBlock>
     return this.resultReceivers.get(owner)?.receiver
   }
   abstract readonly invoke: ToolRuntime<P, B>['invoke']
+  placing?: NonNullable<ToolRuntime<P, B>['placing']>
   abstract readonly inspect: ToolRuntime<P, B>['inspect']
   abstract readonly queries: ToolRuntime<P, B>['queries']
   abstract readonly commands: ToolRuntime<P, B>['commands']

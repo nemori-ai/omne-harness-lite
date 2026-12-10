@@ -136,7 +136,7 @@ Session、Run、执行尝试和原调用的身份须跨进程及实例更换保�
 - 投影可以落后，发现不依赖每条更新都到达：会话目录、待推进标记这类投影按合并提交写入，持有者在认领与收场时核对；租户单元按一段时间做一次按单元的核对，兜住丢失的更新。投影缺失或落后必须可识别，不能报告成当前没有工作。
 - 内容按摘要寻址的写入先写临时对象、再原子发布；目标平台没有原子改名时，提供者用等价的提交与恢复屏障，读者遇到半个对象时按未保存处理。
 
-跨拥有者按身份交接的性质由[跨进程的调用交接](verification/call-handoff/formal-mapping.md)守，跨进程的落盘次序由[跨进程的过闸](verification/cross-process-gate/formal-mapping.md)守。
+写集在边界提交、效果在落盘之后、读自己写的事实、提交结果不知道时整份认回，这几条性质由[写集](verification/write-set/formal-mapping.md)守。跨拥有者按身份交接的性质由[跨进程的调用交接](verification/call-handoff/formal-mapping.md)守，跨进程的落盘次序由[跨进程的过闸](verification/cross-process-gate/formal-mapping.md)守。
 
 必须同提交的组合，由业务协调者登记具名参加者及组合版本。参加者随领域拥有者维护，在Worker内经受管模块装入，在同一连接的BEGIN IMMEDIATE内执行同步命令。命令的解析、授权依据及领域不变量由参加者核对，存储提供者限制参加域及事务资源。禁止跨线程传闭包、Cordis Context或数据库句柄，禁止持事务锁等待网络、模型、工具或HITL。公开业务入口隐藏SQL和运输，事务参加入口仅供有资格的组合协调者使用。
 

@@ -111,7 +111,12 @@ function world() {
           return state.record
         },
       },
-      graphs: { read: async () => fail(GONE) },
+      graphs: {
+        read: async ({ digest, execution }: { digest: string; execution?: string }) => {
+          asked.push({ graph: digest, execution })
+          return fail(GONE)
+        },
+      },
       definitions: {
         resolve: async ({ name }: { name: string }) => {
           asked.push({ resolve: name })
@@ -391,6 +396,20 @@ describe('reading the loop of a session (C401, C402)', () => {
     })
     w.state.work = succeed({ ...idle, creation: { initialLoop: { digest: 'sha256:x' } } })
     expect(await w.loops.read(AT)).toEqual({ kind: 'unavailable' })
+    expect(w.asked).toContainEqual({ graph: 'sha256:x', execution: undefined })
+  })
+
+  it('none open, a graph handed in: the graph is asked for with an execution of the session, which says where it is kept', async () => {
+    const w = world()
+    w.state.work = succeed({
+      run: { kind: 'terminal', terminal: { run: 'run-2' } },
+      definition: { adopted: DEFINITION },
+      creation: { initialLoop: { digest: 'sha256:x' } },
+      changes: [],
+      executions: [ended('run-1', 'exec-0'), ended('run-2', 'exec-1')],
+    })
+    expect(await w.loops.read(AT)).toEqual({ kind: 'unavailable' })
+    expect(w.asked).toContainEqual({ graph: 'sha256:x', execution: 'exec-0' })
   })
 
   it('none open, one ended: with the standing the last one ended on, read off the history; its settled record is not asked', async () => {

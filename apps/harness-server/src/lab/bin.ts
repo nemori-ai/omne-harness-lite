@@ -3,7 +3,10 @@ import { readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { parseArgs } from 'node:util'
+import type { StorageReadings } from '@omne-harness/sql-contract'
 import { every } from '@omne-harness/time-source'
+import { answerParent } from '../parent-channel.ts'
+import type { AskChild } from '../daemon.ts'
 import { hostTime } from '../entry/time.ts'
 import { resolveLocations } from '../local/locations.ts'
 import {
@@ -13,9 +16,11 @@ import {
   recordWriter,
   serveInputs,
   type ServeInputs,
+  type ServeValues,
   serveUntilStopped,
   setupCommand,
 } from '../local/serve-command.ts'
+import { declaredProfile } from '../plugin-tree.ts'
 import { endProcess } from '../process-end.ts'
 import { claimLabRoot } from '../state-instance.ts'
 import { createLabClock, readSavedTime, saveTime } from './clock.ts'
@@ -37,13 +42,18 @@ import {
   LAB_READINGS_ROW,
   labReadingsRow,
   labVisibility,
+  everyStorage,
   stepLine,
+  stepReadings,
   storageLine,
+  type ReadNow,
   type ReadingsSource,
   cacheReasonsLine,
   entryKindsLine,
   withStatementReadings,
 } from './readings.ts'
+import { slotStandings } from '../slot-standing.ts'
+import { applyLabPlacing, labPlacingOf, type LabPlacing } from './placing.ts'
 
 const USAGE =
   'usage: harness-server-lab setup [setup options]\n' +
@@ -54,6 +64,12 @@ const USAGE =
   '--examiner-model: every examination of a goal runs under this model, whatever the tenant set.\n' +
   '--compaction-trigger: a compaction is due at this share of the window of the model, 1 to 100.\n' +
   '--request-bytes: a model request may be this many bytes at most.\n' +
+  '--declare-placement <tool>=<pure|pty|host-files>: under the daemon profile, a worker takes the tool to\n' +
+  '    declare this of where it may run, though its definition declares nothing; may be given more than once.\n' +
+  '--simulate-queued <worker-n>=<count>: under the daemon profile, that worker tells of this many more\n' +
+  '    calls than it holds, so that placing sees a backlog there; may be given more than once.\n' +
+  '--no-step-readings: a step line carries no storage readings and the model is answered at once;\n' +
+  '    `readings` still answers them.\n' +
   'Control lines on standard input: read | skip <duration> | set <UTC instant> | speed <factor> | readings | entry-kinds | cache-reasons'
 
 const LAB_OPTIONS = {
@@ -63,12 +79,14 @@ const LAB_OPTIONS = {
   'model-script': { type: 'string' },
   'examiner-model': { type: 'string' },
   'compaction-trigger': { type: 'string' },
+  'no-step-readings': { type: 'boolean' },
+  'declare-placement': { type: 'string', multiple: true },
+  'simulate-queued': { type: 'string', multiple: true },
   'request-bytes': { type: 'string' },
 } as const
 
 const PROTOCOL = 'simulated-clock'
 
-/** The state directory a lab command works on: the one given, or the local one. */
 function labStateDir(given: string | undefined): string {
   if (given !== undefined) return given
   const located = resolveLocations({
@@ -102,7 +120,7 @@ function scriptReader(file: string): () => ModelScript {
 /** A gateway that answers every model request by the script in `file`; what the script leaves to the provider is passed on. */
 async function scriptedModel(
   file: string,
-  counted: ReadingsSource,
+  readings: ReadNow,
   now: () => number,
 ): Promise<ModelGateway> {
   const read = scriptReader(file)
@@ -123,13 +141,15 @@ async function scriptedModel(
         return held.taken === null ? undefined : usageOf(held.taken)
       })
       const told = held.taken === null ? request : { ...request, wire: shapeOf(held.taken) }
-      recordWriter(stepLine(told, counted, step))
+      const storage = await readings()
+      recordWriter(stepLine(told, { read: storage === null ? null : () => storage }, step))
       if (delayMs > 0) await new Promise(done => setTimeout(done, delayMs))
       return answer
     },
     request => providerUrlOf(read(), request),
   )
   gateway.trustInProcess()
+  process.env['NODE_EXTRA_CA_CERTS'] = gateway.certPath
   return gateway
 }
 
@@ -139,11 +159,11 @@ const PROVIDERS: LabModel = { route: inputs => inputs, close: async () => {} }
 /** Where the model requests of this run go: to the providers, or to the script the option names. */
 async function labModel(
   script: string | undefined,
-  counted: ReadingsSource,
+  readings: ReadNow,
   now: () => number,
 ): Promise<LabModel> {
   if (script === undefined) return PROVIDERS
-  const gateway = await scriptedModel(script, counted, now)
+  const gateway = await scriptedModel(script, readings, now)
   return {
     route(inputs) {
       const layer = inputs.operator as Parameters<typeof withModelRoute>[0] | undefined
@@ -188,57 +208,149 @@ function withLabRows(inputs: ServeInputs, examiner: string | undefined): ServeIn
   }
 }
 
+const LAB_TOPIC = 'lab'
+const CHILD_SETTING = 'OMNE_LAB_CHILD'
+
+type ChildSetting = Readonly<{
+  wall: number
+  at: number
+  speed: number
+  examiner?: string
+  placing?: LabPlacing
+}>
+
+const pluginsOf = (counted: ReadingsSource, examiner: string | undefined) => ({
+  [LAB_PROGRAMS_ROW.plugin]: labProgramsRow,
+  [LAB_READINGS_ROW.plugin]: labReadingsRow(counted),
+  ...(examiner === undefined ? {} : { [LAB_EXAMINER_ROW.plugin]: labExaminerRow(examiner) }),
+})
+
+/** One process of a lab daemon: it keeps the daemon's time and answers the control lines passed on. */
+async function serveChild(values: ServeValues, dir: string): Promise<number> {
+  const text = process.env[CHILD_SETTING]
+  if (text === undefined) throw new UsageError('--role is for the processes a lab daemon starts')
+  const setting = JSON.parse(text) as ChildSetting
+  applyLabPlacing(slotStandings, setting.placing)
+  const since = hostTime().source.now() - setting.at
+  const clock = createLabClock({ wall: setting.wall + since * setting.speed, speed: setting.speed })
+  const counted: ReadingsSource = { read: null }
+  const answering = answerParent(LAB_TOPIC, (asking, tell) => {
+    const line = String((asking as { line?: unknown } | null)?.line ?? '')
+    tell(line === 'readings' ? storageLine(counted) : { kind: 'lab-time', ...answer(clock, line) })
+    return Promise.resolve()
+  })
+  try {
+    return await serveUntilStopped(await serveInputs({ ...values, 'state-root': dir }), false, {
+      time: { source: clock.source, protocol: PROTOCOL },
+      instance: 'lab',
+      visibility: labVisibility,
+      extraPlugins: pluginsOf(counted, setting.examiner),
+    })
+  } finally {
+    await answering.close()
+  }
+}
+
 async function serve(argv: readonly string[]): Promise<number> {
   const { values } = parseArgs({ args: [...argv], allowPositionals: true, options: LAB_OPTIONS })
   const dir = labStateDir(values['state-root'])
   if (!claimed(dir)) return 3
-  const skip = values.skip === undefined ? 0 : parseDuration(values.skip)
-  if (skip === undefined) throw new UsageError('--skip takes a duration such as 90s, 15m, 3h or 2d')
-  const speed = values.speed === undefined ? undefined : Number(values.speed)
-  if (speed !== undefined && !(speed > 0)) throw new UsageError('--speed takes a positive factor')
-  const saved = readSavedTime(dir) ?? { wall: hostTime().source.now(), speed: 1 }
-  const clock = createLabClock({ wall: saved.wall + skip, speed: speed ?? saved.speed })
-  const persist = () => saveTime(dir, { wall: clock.time.source.now(), speed: clock.speed() })
-  persist()
-  const stopPersisting = every(hostTime().source, 1000, persist, { background: true })
-  const control = createInterface({ input: process.stdin, terminal: false })
-  const counted: ReadingsSource = { read: null }
-  control.on('line', line => {
-    if (line.trim() === '') return
-    if (line.trim() === 'readings') return void recordWriter(storageLine(counted))
-    if (line.trim() === 'entry-kinds') return void recordWriter(entryKindsLine())
-    if (line.trim() === 'cache-reasons') return void recordWriter(cacheReasonsLine())
-    const reply = answer(clock, line)
-    persist()
-    recordWriter({ kind: 'lab-time', ...reply })
-  })
-  recordWriter({ kind: 'lab-time', ok: true, command: 'start', ...readingOf(clock), fired: 0 })
   const {
     'model-script': script,
     'examiner-model': examiner,
     'compaction-trigger': trigger,
     'request-bytes': bytes,
+    'no-step-readings': unread,
+    'declare-placement': declared,
+    'simulate-queued': simulated,
+    skip: skipText,
+    speed: speedText,
     ...given
   } = values
-  const model = await labModel(script, counted, () => clock.source.now())
+  if (given.role !== undefined) return serveChild(given, dir)
+  const skip = skipText === undefined ? 0 : parseDuration(skipText)
+  if (skip === undefined) throw new UsageError('--skip takes a duration such as 90s, 15m, 3h or 2d')
+  const speed = speedText === undefined ? undefined : Number(speedText)
+  if (speed !== undefined && !(speed > 0)) throw new UsageError('--speed takes a positive factor')
+  const placing = labPlacingOf(declared, simulated)
+  const saved = readSavedTime(dir) ?? { wall: hostTime().source.now(), speed: 1 }
+  const clock = createLabClock({ wall: saved.wall + skip, speed: speed ?? saved.speed })
+  const persist = () => {
+    saveTime(dir, { wall: clock.time.source.now(), speed: clock.speed() })
+    const setting: ChildSetting = {
+      wall: clock.time.source.now(),
+      at: hostTime().source.now(),
+      speed: clock.speed(),
+      ...(examiner === undefined ? {} : { examiner }),
+      placing,
+    }
+    process.env[CHILD_SETTING] = JSON.stringify(setting)
+  }
+  persist()
+  const stopPersisting = every(hostTime().source, 1000, persist, { background: true })
+  const control = createInterface({ input: process.stdin, terminal: false })
+  const counted: ReadingsSource = { read: null }
+  let ask: AskChild | undefined
+  let workers = 1
+  const askLab = (role: 'storage' | 'worker', line: string, slot?: number) =>
+    (ask as AskChild)(role, LAB_TOPIC, { line }, slot).then(lines => lines[0])
+  const readings = async () => {
+    if (ask === undefined) return storageLine(counted)
+    const slots = Array.from({ length: workers }, (_, index) => index + 1)
+    return everyStorage(
+      await Promise.all([
+        askLab('storage', 'readings'),
+        ...slots.map(slot => askLab('worker', 'readings', slot)),
+      ]),
+    )
+  }
+  const onLine = async (line: string): Promise<void> => {
+    if (line === '') return
+    if (line === 'readings') return void recordWriter(await readings())
+    if (line === 'entry-kinds') return void recordWriter(entryKindsLine())
+    if (line === 'cache-reasons') return void recordWriter(cacheReasonsLine())
+    const reply = { kind: 'lab-time', ...answer(clock, line) }
+    persist()
+    if (ask === undefined) return void recordWriter(reply)
+    await askLab('storage', line)
+    const told = []
+    for (let slot = 1; slot <= workers; slot += 1) told.push(await askLab('worker', line, slot))
+    recordWriter(told[0] ?? reply)
+  }
+  let lines = Promise.resolve()
+  control.on('line', line => {
+    lines = lines
+      .then(() => onLine(line.trim()))
+      .catch((error: unknown) =>
+        recordWriter({ kind: 'lab-time', ok: false, error: String(error) }),
+      )
+  })
+  recordWriter({ kind: 'lab-time', ok: true, command: 'start', ...readingOf(clock), fired: 0 })
+  const carried = stepReadings(unread !== true, async () => {
+    const told = (await readings()) as { ok?: boolean; storage?: StorageReadings }
+    return told.ok === true && told.storage !== undefined ? told.storage : null
+  })
+  const model = await labModel(script, carried, () => clock.source.now())
   try {
     const inputs = withBytes(
       withTrigger(model.route(await serveInputs({ ...given, 'state-root': dir })), trigger),
       bytes,
     )
     const stop = values['stop-on-stdin-close'] === true
-    const plugins = {
-      [LAB_PROGRAMS_ROW.plugin]: labProgramsRow,
-      [LAB_READINGS_ROW.plugin]: labReadingsRow(counted),
-    }
+    const daemon = declaredProfile(inputs.distribution) === 'daemon'
     return await serveUntilStopped(withLabRows(inputs, examiner), stop, {
       time: { source: clock.source, protocol: PROTOCOL },
       instance: 'lab',
       visibility: labVisibility,
-      extraPlugins:
-        examiner === undefined
-          ? plugins
-          : { ...plugins, [LAB_EXAMINER_ROW.plugin]: labExaminerRow(examiner) },
+      extraPlugins: pluginsOf(counted, examiner),
+      ...(daemon
+        ? {
+            children: (asker: AskChild, count: number) => {
+              ask = asker
+              workers = count
+            },
+          }
+        : {}),
     })
   } finally {
     await model.close()
