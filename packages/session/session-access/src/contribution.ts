@@ -47,6 +47,7 @@ import type {
 } from './ports.ts'
 import { changePermissionMode, readPermissionMode } from './permission-mode.ts'
 import { readCallRecord } from './read-call-record.ts'
+import { listDeliveredFiles } from './list-delivered-files.ts'
 import { readHistory } from './read-history.ts'
 import { sessionReadOperations } from './intake-reads.ts'
 import type { RequestDrain } from './request-drain.ts'
@@ -197,6 +198,8 @@ export function createSessionContribution(
       'query-send-input': (call, body) => querySendInput(sending, call.principal, body),
       'withdraw-input': (call, body) => withdrawInput(held, call.principal, body),
       'read-history': (call, body) => readHistory({ admit, settings }, call.principal, body),
+      'list-delivered-files': (call, body) =>
+        listDeliveredFiles({ admit, settings }, call.principal, body, call.signal),
       'read-call-record': (call, body) =>
         readCallRecord({ admit, settings, kept: input.keptValues }, call.principal, body),
       ...sessionReadOperations(held),

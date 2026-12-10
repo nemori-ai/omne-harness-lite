@@ -44,12 +44,20 @@ it('does not expose hidden, unlabelled visibility or user blocks, and does not g
   delete noVisibility.visibility
   const wire = messageEntry('1', '1', 'tool', [noVisibility as ReturnType<typeof file>])
   expect(deliveredFiles([{ ...wire, payload: toPlain(wire.payload) }])).toEqual([])
-  expect(previewLink('/etc/private.pdf', [])).toEqual({ kind: 'missing', label: 'private.pdf' })
+  expect(previewLink('/etc/private.pdf', [])).toEqual({
+    kind: 'missing',
+    label: 'private.pdf',
+    why: 'none',
+  })
 })
 
 it('rejects ambiguous names and does not turn web links or arbitrary schemes into files', () => {
   const files = deliveredFiles(entries([file(), { ...file('sha256:two'), id: 'file-two' }]))
-  expect(previewLink('report.pdf', files)).toEqual({ kind: 'missing', label: 'report.pdf' })
+  expect(previewLink('report.pdf', files)).toEqual({
+    kind: 'missing',
+    label: 'report.pdf',
+    why: 'several',
+  })
   expect(previewLink('https://example.org/report.pdf', files)).toEqual({
     kind: 'web',
     url: 'https://example.org/report.pdf',

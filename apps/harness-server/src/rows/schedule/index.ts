@@ -454,11 +454,24 @@ class Commands extends ScheduleCommandsService {
       kind: 'error' as const,
       error: unavailable(requestId),
     })
-    this.create = via((a, c, i) => a.commands.create(c, i), rejected)
-    this.execute = via((a, c, i) => a.commands.execute(c, i), rejected)
+    const managed =
+      <I, R>(run: (context: ScheduleCallContext, input: I) => Promise<R>) =>
+      async (context: ScheduleCallContext, input: I) => {
+        try {
+          return await run(context, input)
+        } finally {
+          const { owner } = context
+          if (owner.kind === 'tenant')
+            ctx.parallel('schedule-cordis-contract/managed', owner.tenantId)
+        }
+      }
+    this.create = managed(via((a, c, i) => a.commands.create(c, i), rejected))
+    this.execute = managed(via((a, c, i) => a.commands.execute(c, i), rejected))
     this.queryOperation = via((a, c, i) => a.commands.queryOperation(c, i), failed)
-    this.subscribe = via((a, c, i) => a.commands.subscribe(c, i), rejected)
-    this.changeSubscription = via((a, c, i) => a.commands.changeSubscription(c, i), rejected)
+    this.subscribe = managed(via((a, c, i) => a.commands.subscribe(c, i), rejected))
+    this.changeSubscription = managed(
+      via((a, c, i) => a.commands.changeSubscription(c, i), rejected),
+    )
   }
 }
 

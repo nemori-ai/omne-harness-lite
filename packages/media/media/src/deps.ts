@@ -36,6 +36,7 @@ export type MediaDependencies = Readonly<{
   writeTo: string
   index: MediaIndex
   image: ImageCodec
+  detect(bytes: Uint8Array): Promise<string | null>
   clock: MediaClock
   timer: MediaTimer
   /** Tells the maintainer that this tenant may have something new to come back for: a row that expires, or an object left deleting. Only a wake. */

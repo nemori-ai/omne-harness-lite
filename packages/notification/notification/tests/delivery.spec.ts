@@ -446,6 +446,19 @@ describe('standing items', () => {
     await w.advance()
     expect(w.inApp.deliveries[1]?.unit.body).toMatchObject({ count: 1, standingOpen: null })
   })
+
+  it('asks to be woken at the next beat for an item that is open now, and not for one whose start is the moment it was read: that one would never be in a beat', async () => {
+    const weak = { ...blocked, defaults: { person: 'weak', agent: 'off' } } as typeof blocked
+    const w = world(declared(), weak)
+    w.clock.set('2026-11-18T06:40:00.000Z')
+    w.standing.set({ kind: 'ok', items: [item('i1', 'blocked', '2026-11-18T06:40:00.250Z')] })
+    await w.advance()
+    expect(w.hints.wakes).toEqual([])
+    w.standing.set({ kind: 'ok', items: [item('i1', 'blocked', '2026-11-18T06:35:00.000Z')] })
+    await w.advance()
+    expect(w.inApp.deliveries).toEqual([])
+    expect(w.hints.wakes).toEqual([{ tenant: w.ctx.tenant, at: '2026-11-18T07:00:00.000Z' }])
+  })
 })
 
 /** Replaces one method of the store for the rest of a test and counts its calls. */
@@ -551,6 +564,20 @@ describe('a pass that finds nothing to do', () => {
   it('does not ask to be woken for a beat when no destination takes one', async () => {
     const w = world()
     await w.destinations.change(w.ctx, { recipient: person, id: 'default' }, { minLevel: 'strong' })
+    await w.advance()
+    expect(w.hints.wakes).toEqual([])
+  })
+
+  it('asks to be woken at the next beat only while something would be in it: an empty inbox asks nothing, an unseen notification asks, and seeing it ends the asking', async () => {
+    const w = world()
+    w.clock.set('2026-11-18T06:30:00.000Z')
+    await w.advance()
+    expect(w.hints.wakes).toEqual([])
+    await w.sending.send(w.ctx, request('e1'))
+    await w.advance()
+    expect(w.hints.wakes).toContainEqual({ tenant: w.ctx.tenant, at: '2026-11-18T07:00:00.000Z' })
+    await w.inbox.mark(w.ctx, w.ref('e1'), 'seen')
+    w.hints.wakes.length = 0
     await w.advance()
     expect(w.hints.wakes).toEqual([])
   })

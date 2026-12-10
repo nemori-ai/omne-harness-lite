@@ -30,7 +30,13 @@ export function openPreview(
       tab.key === key ||
       (target.kind === 'web' && tab.target.kind === 'web' && target.url === tab.target.url),
   )
-  if (existing) return { ...state, active: existing.key }
+  if (existing)
+    return {
+      tabs: state.tabs.map(tab =>
+        tab === existing && target.kind === 'missing' ? { ...tab, target } : tab,
+      ),
+      active: existing.key,
+    }
   return { tabs: [...state.tabs, { key, target, from }], active: key }
 }
 
@@ -67,5 +73,23 @@ export function navigatePreview(state: PreviewTabs, key: string, url: string): P
     tabs: state.tabs.map(tab =>
       tab.key === key && tab.target.kind === 'web' ? { ...tab, target } : tab,
     ),
+  }
+}
+
+/** What a tab that was waiting to learn its file turns out to be. A tab the person closed meanwhile stays closed;
+ * a file that already has a tab takes the place of the waiting one. */
+export function settlePreview(
+  state: PreviewTabs,
+  waiting: string,
+  target: PreviewTarget,
+): PreviewTabs {
+  if (!state.tabs.some(tab => tab.key === waiting)) return state
+  const key = previewKey(target)
+  const active = state.active === waiting ? key : state.active
+  if (key !== waiting && state.tabs.some(tab => tab.key === key))
+    return { tabs: state.tabs.filter(tab => tab.key !== waiting), active }
+  return {
+    tabs: state.tabs.map(tab => (tab.key === waiting ? { ...tab, key, target } : tab)),
+    active,
   }
 }

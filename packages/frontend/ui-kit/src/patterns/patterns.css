@@ -803,10 +803,10 @@
   );
   mask-clip: no-clip;
 }
-.omne-slide-strip[data-more-before='true'] {
+.omne-slide-strip:has(> .swiper-wrapper[data-more-before='true']) {
   --omne-slide-strip-before: var(--omne-slide-strip-fade);
 }
-.omne-slide-strip[data-more-after='true'] {
+.omne-slide-strip:has(> .swiper-wrapper[data-more-after='true']) {
   --omne-slide-strip-after: var(--omne-slide-strip-fade);
 }
 .omne-slide-strip > .swiper-wrapper {

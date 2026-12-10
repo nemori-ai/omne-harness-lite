@@ -21,6 +21,7 @@ type Name = Exclude<
   | 'retry-run'
   | 'read-waiting'
   | 'read-pending'
+  | 'list-delivered-files'
   | 'read-waiting-calls'
   | 'read-input-fate'
   | 'search-history'

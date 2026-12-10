@@ -1,6 +1,10 @@
 import { expect, it } from 'vitest'
 import { createMedia } from '@omne-harness/media'
-import { createMemoryByteStore, createMemoryMediaIndex } from '@omne-harness/media-contract/testing'
+import {
+  createMemoryByteStore,
+  createMemoryMediaIndex,
+  detectBySignature,
+} from '@omne-harness/media-contract/testing'
 import { CONFIG, T1, fakeImage } from './world.ts'
 
 it('exports the factory of the core', async () => {
@@ -14,6 +18,7 @@ it('answers unavailable while the store new objects go to is not there', async (
     writeTo: 'elsewhere',
     index: createMemoryMediaIndex(),
     image: fakeImage().codec,
+    detect: detectBySignature,
     clock: { now: () => '2026-10-19T00:00:00.000Z' },
     timer: { after: () => () => undefined },
     maintenance: () => undefined,
