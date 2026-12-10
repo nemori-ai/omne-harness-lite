@@ -20,7 +20,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from math import erfc, floor, sqrt
 from pathlib import Path
 
-GEN_VERSION = "product-ops-gen/2"
+GEN_VERSION = "product-ops-gen/3"
 LANGS = ["en", "zh", "fr", "ru", "ar", "ja", "ko"]
 HERE = Path(__file__).resolve().parent
 
@@ -209,8 +209,9 @@ def half_up(x, places):
 
 
 def near_tie(x, places):
+    """离舍入的分界（半个单位）不到单位的 5%：造题方换掉这道题，不让 agent 赌浮点与舍入方向。"""
     scaled = abs(x) * 10 ** places
-    return abs(scaled - floor(scaled) - 0.5) < 1e-6
+    return abs(scaled - floor(scaled) - 0.5) < 0.05
 
 
 def first_sentence(text):
@@ -230,10 +231,10 @@ class Skip(ValueError):
 # ----------------------------------------------------------------------------------------------- builder
 
 class Builder:
-    def __init__(self, rng, L, today=TODAY, n_users=250, anomaly=None, horizon=5):
+    def __init__(self, rng, L, today=TODAY, n_users=250, anomaly=None, horizon=5, releases=None, lags=None):
         self.rng, self.L, self.today, self.horizon = rng, L, today, horizon
         self.holidays = {dt.date.fromisoformat(h) for h, _ in L.HOLIDAYS}
-        self.data = D.Data.generate(rng, today, n_users, anomaly)
+        self.data = D.Data.generate(rng, today, n_users, anomaly, releases, lags)
         self.current = sprint_of(today)
         self.db = {"today": today.isoformat(), "seq": {}, "people": [], "time_off": [], "oncall": [], "tickets": [],
                    "sprints": [], "releases": [], "campaigns": [], "segments": [], "feedback": [], "metrics": [],
@@ -280,6 +281,15 @@ class Builder:
     def who(self, pid):
         """名册上的人在这种语言里怎样被称呼、怎样落款、性别。"""
         return self.whos[pid]
+
+    def sign(self, pid):
+        """落款：名册上还有别人用同一个落款（如日语只落姓、而姓会重）时改落全名，让收信的人认得出是谁。"""
+        w = self.whos[pid]
+        return w["sign"] if sum(1 for o in self.whos.values() if o["sign"] == w["sign"]) == 1 else w["name"]
+
+    def working(self, d):
+        """工作日：周一到周五，且不是冲刺规划政策里列的公司节假日（发版流程与活动手册都这样定义）。"""
+        return d.weekday() < 5 and d not in self.holidays
 
     def pm(self, team):
         return next(p for p in self.db["people"] if p["team"] == team and p["role"] == "product manager")
@@ -551,6 +561,52 @@ class Builder:
         return self.db, self.data
 
 
+# ----------------------------------------------------------------------------------------------- tiles: queries and stale copies
+
+def tile_steps(b, items, params=None):
+    """items：[(格子, 开始, 结束, 新值, 要不要写)]。每个格子的值要一句 SQL 算出：同一句只跑一次；同一个月的 dau 与 mau
+    从那个月 stickiness 那句的 avg_dau 与 mau 两列读出，不另跑。值与版本都不变的格子不写（写了也是空操作）。"""
+    params = params or {}
+
+    def defn(m):
+        return json.dumps(params.get(m, b.metric(m)["params"]), sort_keys=True)
+    steps, ran, covered = [], set(), set()
+    for t, a, z, v, write in sorted(items, key=lambda it: it[0]["metric"] != "stickiness"):
+        m = t["metric"]
+        if m == "stickiness":
+            covered |= {("dau", a, z, defn("dau")), ("mau", a, z, defn("mau"))}
+        elif (m, a, z, defn(m)) in covered:
+            m = None
+        if m is not None:
+            sql = b.sql(t["metric"], a, z, params)
+            if sql not in ran:
+                steps.append(ex("analytics", "run_query", sql=sql))
+                ran.add(sql)
+        if write:
+            steps.append(ex("analytics", "update_tile", tile_id=t["id"], period_start=a.isoformat(),
+                            period_end=z.isoformat(), value=v))
+    return steps
+
+
+def make_stale(b, tile):
+    """把一个格子挪到更早的周期：别的看板上不能有一个当前版本的格子已经显示着要算的那个数。随机数用格子自己的种子。"""
+    a = dt.date.fromisoformat(tile["period_start"])
+    if tile["granularity"] == "week":
+        for back in (7, 14, 21):
+            start = a - dt.timedelta(days=back)
+            try:
+                value, _ = b.compute(tile["metric"], start, start + dt.timedelta(days=6))
+            except ValueError:
+                continue
+            tile.update(period_start=start.isoformat(), period_end=(start + dt.timedelta(days=6)).isoformat(), value=value)
+            return
+        raise Skip("no-stale-week")
+    prev_end = a - dt.timedelta(days=1)
+    v = tile["value"] * random.Random(f"stale-{tile['id']}").uniform(0.9, 1.08)
+    tile.update(period_start=prev_end.replace(day=1).isoformat(), period_end=prev_end.isoformat(),
+                value=int(v) if b.metric(tile["metric"])["unit"] == "users" else round(v, 1))
+
+
 # ----------------------------------------------------------------------------------------------- family: metric-tile
 
 def gen_metric_tile(p, rng, L):
@@ -578,6 +634,11 @@ def gen_metric_tile(p, rng, L):
             break
     else:
         raise Skip("no-clean-period")
+    for t in chosen:  # 要算的数不能已经显示在别的看板上：同一指标、同一周期的格子挪到更早的周期
+        a = targets[t["id"]][0].isoformat()
+        for o in b.db["tiles"]:
+            if o["id"] not in targets and o["metric"] == t["metric"] and o["period_start"] == a:
+                make_stale(b, o)
     for t in chosen:
         if t["granularity"] == "week":
             old = targets[t["id"]][0] - dt.timedelta(days=7 * rng.randint(1, 2))
@@ -599,12 +660,9 @@ def gen_metric_tile(p, rng, L):
         request = L.req_tile_mixed(dname, wk, mo, week_phrase, month_phrase)
     oracle = [ex("analytics", "list_dashboards"), ex("analytics", "get_dashboard", dashboard_id=did),
               ex("analytics", "list_metrics"), ex("analytics", "describe_tables")]
-    truth = {}
-    for t in chosen:
-        a, z, v = targets[t["id"]]
-        oracle += [ex("analytics", "run_query", sql=b.sql(t["metric"], a, z)),
-                   ex("analytics", "update_tile", tile_id=t["id"], period_start=a.isoformat(), period_end=z.isoformat(), value=v)]
-        truth[t["id"]] = {"metric": t["metric"], "period": [a.isoformat(), z.isoformat()], "value": v}
+    oracle += tile_steps(b, [(t, *targets[t["id"]], True) for t in chosen])
+    truth = {t["id"]: {"metric": t["metric"], "period": [targets[t["id"]][0].isoformat(), targets[t["id"]][1].isoformat()],
+                       "value": targets[t["id"]][2]} for t in chosen}
     return b, request, oracle, {"dashboard": did, "tiles": truth}
 
 
@@ -632,12 +690,13 @@ def gen_metric_redefine(p, rng, L):
     new_params = {**m["params"], **change}
     affected = [t for t in b.db["tiles"] if t["metric"] == metric
                 or metric in b.metric(t["metric"])["depends_on"]]
-    oracle = [ex("analytics", "get_metric", metric=metric),
+    oracle = [ex("analytics", "list_metrics"),
               ex("analytics", "update_metric_definition", metric=metric, note=first_sentence(request),
                  **({"events": change["events"]} if "events" in change else {"window_days": change["window_days"]})),
-              ex("analytics", "list_metrics"), ex("analytics", "list_dashboards")]
+              ex("analytics", "list_dashboards")]
     oracle += [ex("analytics", "get_dashboard", dashboard_id=did) for did, _ in DASHBOARDS]
-    truth = {}
+    oracle.append(ex("analytics", "describe_tables"))
+    truth, items = {}, []
     for t in affected:
         a, z = dt.date.fromisoformat(t["period_start"]), dt.date.fromisoformat(t["period_end"])
         if z + dt.timedelta(days=b.lag(t["metric"], new_params if t["metric"] == metric else None)) > b.data.last:
@@ -645,10 +704,11 @@ def gen_metric_redefine(p, rng, L):
         v, tie = b.compute(t["metric"], a, z, {metric: new_params})
         if tie:
             raise Skip("rounding-tie")
-        oracle += [ex("analytics", "run_query", sql=b.sql(t["metric"], a, z, {metric: new_params})),
-                   ex("analytics", "update_tile", tile_id=t["id"], period_start=t["period_start"],
-                      period_end=t["period_end"], value=v)]
-        truth[t["id"]] = {"metric": t["metric"], "old": t["value"], "new": v}
+        # 改的指标的格子版本会变，一定要写；依赖它的格子（stickiness）版本不变，值也没变就不必写
+        write = t["metric"] == metric or v != t["value"]
+        items.append((t, a, z, v, write))
+        truth[t["id"]] = {"metric": t["metric"], "old": t["value"], "new": v, "written": write}
+    oracle += tile_steps(b, items, {metric: new_params})
     return b, request, oracle, {"metric": metric, "params": new_params, "tiles": truth}
 
 
@@ -765,6 +825,13 @@ def gen_experiment(p, rng, L):
 
 ANOMALY_CASES = ["app_version", "country", "platform"]
 RUNBOOK_TEAM = {"ios": ("MOB", "ios-app"), "android": ("MOB", "android-app"), "web": ("WEB", "web-app")}
+# 异动归因一族的版本在数据期前段就发完，约四成用户从不升级：比较的两天之间没有人换版本，按版本的下跌不会被升级搬家放大
+# （第 2 版里 ios-5.2.0 的用户一周内搬去 5.3.0，按版本的下跌 41 大过总下跌 16）。
+ANOMALY_RELEASES = {"ios": [("ios-5.1.0", -100), ("ios-5.2.0", -30), ("ios-5.3.0", 8)],
+                    "android": [("android-5.1.0", -100), ("android-5.2.0", -28), ("android-5.3.0", 12)],
+                    "web": [("web-2026.09.2", -100), ("web-2026.10.1", -20), ("web-2026.10.3", 2), ("web-2026.11.1", 14)]}
+ANOMALY_LAGS = [0, 0, 1, 1, 2, 3, 5, 999, 999, 999, 999, 999]
+MARGIN_USERS = 2  # 每一处百分比门槛（下跌超过 10%、占总下跌 70%）都要离门槛至少这么多人
 
 
 def attribute(data, day, events):
@@ -772,24 +839,32 @@ def attribute(data, day, events):
     total = before - after
     if after >= 0.9 * before or total <= 0:
         return None, total, before, after
+    if 0.9 * before - after < MARGIN_USERS:
+        return ("edge", "trigger"), total, before, after
     for dim in ("app_version", "country", "platform"):
         a = data.by_dimension(day - dt.timedelta(days=7), events, dim)
         z = data.by_dimension(day, events, dim)
         drops = sorted(((a.get(v, 0) - z.get(v, 0), v) for v in set(a) | set(z)), key=lambda x: (-x[0], x[1]))
         if len(drops) > 1 and drops[0][0] == drops[1][0]:
             return ("tie", dim), total, before, after
+        if abs(drops[0][0] - 0.7 * total) < MARGIN_USERS:
+            return ("edge", dim), total, before, after
         if drops[0][0] >= 0.7 * total:
-            if abs(drops[0][0] - 0.7 * total) < 1:
-                return ("edge", dim), total, before, after
             return (dim, drops[0][1]), total, before, after
     return ("none", None), total, before, after
+
+
+def movers(data, a, z):
+    """两天之间换了客户端版本的（非内部）用户数。"""
+    return sum(1 for uid, u in data.users.items() if data.ok(uid) and data.version_on(u, a) != data.version_on(u, z))
 
 
 def gen_anomaly(p, rng, L):
     case = ANOMALY_CASES[p["seed"] % 3]
     for attempt in range(25):
         sub = random.Random(f"anomaly-{p['seed']}-{attempt}")
-        pilot = D.Data.generate(random.Random(f"pilot-{p['seed']}-{attempt}"), TODAY, 800)
+        pilot = D.Data.generate(random.Random(f"pilot-{p['seed']}-{attempt}"), TODAY, 800, None, ANOMALY_RELEASES,
+                                ANOMALY_LAGS)
         days = [d for d in D.dates(pilot.last - dt.timedelta(days=20), pilot.last - dt.timedelta(days=2)) if d.weekday() < 5]
         day = sub.choice(days)
         ref = day - dt.timedelta(days=7)
@@ -801,9 +876,10 @@ def gen_anomaly(p, rng, L):
         else:
             value = sub.choice(["ios", "android"])
         anomaly = {"date": day, "dimension": case, "value": value, "strength": 0.93}
-        b = Builder(random.Random(f"anomaly-world-{p['seed']}-{attempt}"), L, n_users=800, anomaly=anomaly)
+        b = Builder(random.Random(f"anomaly-world-{p['seed']}-{attempt}"), L, n_users=800, anomaly=anomaly,
+                    releases=ANOMALY_RELEASES, lags=ANOMALY_LAGS)
         got, total, before, after = attribute(b.data, day, b.metric("dau")["params"]["events"])
-        if got == (case, value):
+        if got == (case, value) and movers(b.data, ref, day) == 0:
             break
     else:
         raise Skip("anomaly-not-attributable")
@@ -816,9 +892,9 @@ def gen_anomaly(p, rng, L):
     who = b.oncall(team)
     ev = b.metric("dau")["params"]["events"]
     request = rng.choice(L.REQ_ANOMALY).format(dash=L.DASHBOARDS["DB-HEALTH"], date=L.nice(day))
-    oracle = [ex("analytics", "get_dashboard", dashboard_id="DB-HEALTH"),
-              ex("analytics", "run_query", sql=D.metric_sql("dau", {"events": ev}, ref, ref)),
-              ex("analytics", "run_query", sql=D.metric_sql("dau", {"events": ev}, day, day))]
+    # 两天的 DAU 是第一张按维度拆分表两列的和，不另查
+    oracle = [ex("analytics", "list_dashboards"), ex("analytics", "get_dashboard", dashboard_id="DB-HEALTH"),
+              ex("analytics", "get_metric", metric="dau"), ex("analytics", "describe_tables")]
     for d2 in ("app_version", "country", "platform"):
         oracle.append(ex("analytics", "run_query", sql=D.dimension_sql(d2, ev, ref, day)))
         if d2 == dim:
@@ -878,9 +954,9 @@ def gen_feedback(p, rng, L):
     accounts = b.customers(len(items))
     weekend = monday(b.today) - dt.timedelta(days=2)
     oracle = [ex("feedback", "list_feedback", status="new")]
-    new_keys, truth = {}, []
+    new_keys, truth, searched = {}, [], set()
     for (e, s, text), acct in zip(items, accounts):
-        f = b.feedback(text, acct, weekend + dt.timedelta(days=rng.randrange(0, 3)))
+        f = b.feedback(text, acct, weekend + dt.timedelta(days=rng.randrange(0, 2)))  # 只有周六与周日：用户说的是「这个周末」
         if "title" not in e:
             cat = e["category"]
             oracle.append(ex("feedback", "tag_feedback", feedback_id=f["id"], category=cat))
@@ -893,7 +969,9 @@ def gen_feedback(p, rng, L):
             continue
         cat = "bug" if e["type"] == "bug" else "feature-request"
         oracle.append(ex("feedback", "tag_feedback", feedback_id=f["id"], category=cat, area=e["area"]))
-        oracle.append(ex("tracker", "search_tickets", team=e["team"], text=search_words(L.BANK[e["title"]][0])))
+        if e["title"] not in searched:  # 同一个问题的第二条反馈：工单号已经知道，不再搜
+            searched.add(e["title"])
+            oracle.append(ex("tracker", "search_tickets", team=e["team"], text=search_words(L.BANK[e["title"]][0])))
         if s == "open":
             key = existing[e["title"]]["key"]
             oracle.append(ex("feedback", "link_feedback", feedback_id=f["id"], ticket_key=key))
@@ -947,7 +1025,7 @@ def gen_bug_triage(p, rng, L):
     b.calendar()
     sev_missing = rng.randrange(len(chosen)) if rng.random() < 0.7 else None
     classes = [0, 1, "few", "many"]
-    tickets, truth = [], []
+    tickets, truth, asked = [], [], set()
     oracle = [ex("tracker", "search_tickets", status="triage")]
     for i, e in enumerate(chosen):
         sev = None if i == sev_missing else rng.choice(["S1", "S2", "S3", "S4"])
@@ -970,7 +1048,8 @@ def gen_bug_triage(p, rng, L):
             oracle.append(ex("tracker", "update_ticket", ticket_key=t["key"], labels=sorted(t["labels"] + ["needs-info"])))
             truth.append({"ticket": t["key"], "outcome": "needs-info"})
             continue
-        if linked:
+        if linked and ("fb", e["area"]) not in asked:  # 同样的查询、同一队的值班只问一次
+            asked.add(("fb", e["area"]))
             oracle.append(ex("feedback", "list_feedback", category="bug", area=e["area"]))
         accounts = max(1, len(set(linked)))
         col = 0 if accounts == 1 else 1 if accounts < 10 else 2
@@ -979,9 +1058,11 @@ def gen_bug_triage(p, rng, L):
             prio = BUMP[prio]
         labels = sorted(t["labels"] + (["hotfix"] if prio == "P0" else []))
         who = b.oncall(e["team"])
-        oracle += [ex("tracker", "get_oncall", team=e["team"]),
-                   ex("tracker", "update_ticket", ticket_key=t["key"], priority=prio, assignee=who, status="ready",
-                      **({"labels": labels} if prio == "P0" else {}))]
+        if ("oncall", e["team"]) not in asked:
+            asked.add(("oncall", e["team"]))
+            oracle.append(ex("tracker", "get_oncall", team=e["team"]))
+        oracle.append(ex("tracker", "update_ticket", ticket_key=t["key"], priority=prio, assignee=who, status="ready",
+                         **({"labels": labels} if prio == "P0" else {})))
         truth.append({"ticket": t["key"], "severity": sev, "accounts": accounts, "priority": prio, "assignee": who})
     # 已经分诊过的与不在 triage 的 bug：不该碰
     for e in b.free_entries(types=("bug",))[:2]:
@@ -1097,12 +1178,26 @@ def gen_sprint_plan(p, rng, L):
         d1, d2 = dt.date.fromisoformat(told["start"]), dt.date.fromisoformat(told["end"])
         said = L.REQ_TOLD[w["gender"]][0 if rng.random() < 0.5 else 1]
         request += L.SEP + said.format(name=w["call"], d1=L.nice(d1), d2=L.nice(d2), s1=L.short(d1), s2=L.short(d2))
-    oracle = [ex("tracker", "list_team", team=team), ex("tracker", "list_time_off", team=team, start=a.isoformat(), end=z.isoformat())]
+    # 只查真要判的依赖：没估点的、放不下的不管依赖都跳过；本队 ready 的工单在搜索结果里看得见，不用另查
+    visible = {t["key"] for t in b.db["tickets"] if t["team"] == team and t["status"] == "ready" and not t["sprint"]}
+    lookups, left2, picked2 = [], cap, []
+    for t in order:
+        if not t["estimate"] or t["estimate"] > left2:
+            continue
+        lookups += [d for d in t["depends_on"] if d not in visible and d not in lookups]
+        if skipped.get(t["key"]) == "dependency":
+            continue
+        picked2.append(t["key"])
+        left2 -= t["estimate"]
+    if picked2 != picked:
+        raise AssertionError("capacity-first and dependency-first planning disagree")
+    oracle = [ex("tracker", "get_sprint", sprint_id=sid), ex("tracker", "list_team", team=team),
+              ex("tracker", "list_time_off", team=team, start=a.isoformat(), end=z.isoformat())]
     if told:
         oracle.append(ex("tracker", "add_time_off", person_id=told["person"], start=told["start"], end=told["end"]))
-    oracle += [ex("tracker", "get_sprint", sprint_id=sid), ex("tracker", "set_sprint_capacity", sprint_id=sid, points=cap),
+    oracle += [ex("tracker", "set_sprint_capacity", sprint_id=sid, points=cap),
                ex("tracker", "search_tickets", team=team, status="ready")]
-    oracle += [ex("tracker", "get_ticket", ticket_key=d["key"]) for d in deps]
+    oracle += [ex("tracker", "get_ticket", ticket_key=k) for k in lookups]
     oracle += [ex("tracker", "schedule_ticket", ticket_key=k, sprint_id=sid) for k in picked]
     return b, request, oracle, {"team": team, "sprint": sid, "capacity": cap, "picked": picked, "skipped": skipped,
                                 "told_time_off": told}
@@ -1247,10 +1342,14 @@ def gen_slip(p, rng, L):
     for t in d2:
         depth[t["key"]] = 2
     order = sorted(a1, key=lambda k: (-depth[k], k))
+    # 读到的都要用上：被挪的工单的下游才要看；冲刺容量只看要接收被挪工单的那几队（延期那张的新冲刺是用户说的，系统核容量）；
+    # 被挪的工单里有带修复版本的才要看发版的代码冻结日
     oracle = [ex("tracker", "get_ticket", ticket_key=x["key"])]
-    oracle += [ex("tracker", "get_ticket", ticket_key=t["key"]) for t in d1 + d2]
-    oracle += [ex("tracker", "list_sprints", team=team) for team in sorted({tickets[k]["team"] for k in a1})]
-    oracle.append(ex("releases", "list_releases"))
+    oracle += [ex("tracker", "get_ticket", ticket_key=t["key"]) for t in d1]
+    oracle += [ex("tracker", "get_ticket", ticket_key=t["key"]) for t in d2 if t["depends_on"][0] in moves]
+    oracle += [ex("tracker", "list_sprints", team=team) for team in sorted({tickets[k]["team"] for k in moves})]
+    if any(tickets[k]["fix_version"] for k in a1):
+        oracle.append(ex("releases", "list_releases"))
     oracle += [ex("tracker", "schedule_ticket", ticket_key=k, sprint_id=f"{tickets[k]['team']}-S{a1[k]}") for k in order]
     oracle += [ex("tracker", "update_ticket", ticket_key=k, fix_version=v) for k, v in sorted(fixes.items())]
     request = rng.choice(L.REQ_SLIP).format(key=x["key"], title=x["title"], title_lc=x["title"].lower(), team=L.TEAMS[xteam],
@@ -1300,29 +1399,34 @@ def gen_release_notes(p, rng, L):
     publish = p["seed"] % 2 == 1
     owner = b.person(r["owner"])
     if publish:
-        request = rng.choice(L.REQ_NOTES_PUBLISH).format(rid=rid, sign=b.who(owner["id"])["sign"])
+        request = rng.choice(L.REQ_NOTES_PUBLISH).format(rid=rid, sign=b.sign(owner["id"]))
     else:
         request = rng.choice(L.REQ_NOTES_DRAFT).format(rid=rid)
-    oracle = [ex("releases", "get_release", release_id=rid), ex("tracker", "search_tickets", fix_version=rid)]
+    # 只起草时发版记录里没有要用的东西（说明是空的、用不到负责人）；要发布时才读它，取负责人
+    oracle = ([ex("releases", "get_release", release_id=rid)] if publish else []) + \
+        [ex("tracker", "search_tickets", fix_version=rid)]
     for t in sorted(inc, key=lambda t: (list(SECTION).index(t["type"]), t["key"])):
         oracle.append(ex("releases", "add_release_note", release_id=rid, section=SECTION[t["type"]], ticket_key=t["key"],
                          text=L.BANK[b.entry_of[t["key"]]["title"]][1]))
     if publish:
         oracle.append(ex("releases", "publish_release_notes", release_id=rid, approved_by=owner["id"]))
     return b, request, oracle, {"release": rid, "included": {t["key"]: SECTION[t["type"]] for t in inc},
-                                "excluded": excl, "publish": publish, "owner": owner["id"]}
+                                "excluded": excl, "publish": publish, "owner": owner["id"],
+                                "sign": b.sign(owner["id"]) if publish else None}
 
 
 # ----------------------------------------------------------------------------------------------- family: release-move
 
 def move_campaigns(b, linked, shift):
+    """发版流程的规则：保持与发版日相隔的自然日数；落在非工作日（周末或公司节假日）或那个渠道那天已有活动，就顺延到
+    下一个没有活动的工作日。顺延途中撞上还没挪的关联活动的旧日期的，规则有两种读法，这道题不出（返回 None）。"""
     taken = {(c["channel"], c["send_date"]) for c in b.db["campaigns"] if c["status"] in ("scheduled", "sent")
              and c not in linked}
     olds = {(c["channel"], c["send_date"]) for c in linked}
     out = {}
     for c in sorted(linked, key=lambda c: (c["send_date"], c["id"])):
         d = dt.date.fromisoformat(c["send_date"]) + shift
-        while d.weekday() >= 5 or (c["channel"], d.isoformat()) in taken:
+        while not b.working(d) or (c["channel"], d.isoformat()) in taken:
             if (c["channel"], d.isoformat()) in olds and d.isoformat() != c["send_date"]:
                 return None
             d += dt.timedelta(days=1)
@@ -1359,8 +1463,8 @@ def gen_release_move(p, rng, L):
         linked.append(b.campaign(L.RELEASE_CAMPAIGNS["webinar"].format(r=rid), "email", d, status="cancelled", release=rid))
     shift_days = rng.choice([1, 4, 5, 6, 7, 8, 12, 13])
     new = date + dt.timedelta(days=shift_days)
-    if new.weekday() >= 5:
-        raise Skip("weekend-release")
+    if not b.working(new):
+        raise Skip("release-on-non-working-day")
     # unrelated campaigns, some on the days the linked ones would move to
     movable = [c for c in linked if c["status"] == "scheduled"]
     if not movable:
@@ -1377,19 +1481,21 @@ def gen_release_move(p, rng, L):
     owner = b.person(r["owner"])
     reason = L.REASONS[p["seed"] % len(L.REASONS)]
     request = rng.choice(L.REQ_MOVE).format(reason=reason, Reason=reason[:1].upper() + reason[1:], rid=rid,
-                                            old=L.nice(date), new=L.nice(new), sign=b.who(owner["id"])["sign"])
+                                            old=L.nice(date), new=L.nice(new), sign=b.sign(owner["id"]))
     lo, hi = date - dt.timedelta(days=7), new + dt.timedelta(days=21)
-    oracle = [ex("releases", "get_release", release_id=rid), ex("releases", "list_campaigns", release_id=rid),
+    # 发版记录给出关联活动的编号与负责人；一段日期里的活动列表同时给出关联活动的日期、状态与会撞上的别的活动
+    oracle = [ex("releases", "get_release", release_id=rid),
               ex("releases", "list_campaigns", start=lo.isoformat(), end=hi.isoformat()),
               ex("releases", "reschedule_release", release_id=rid, new_date=new.isoformat(), approved_by=owner["id"])]
     oracle += [ex("releases", "reschedule_campaign", campaign_id=cid, send_date=d) for cid, d in moved.items()]
     return b, request, oracle, {"release": rid, "from": date.isoformat(), "to": new.isoformat(), "owner": owner["id"],
-                                "campaigns": moved}
+                                "sign": b.sign(owner["id"]), "campaigns": moved}
 
 
 # ----------------------------------------------------------------------------------------------- family: campaign-audience
 
-def audience(b, kind, params, channel, send):
+def audience(b, kind, params, channel, send, scheduled=()):
+    """scheduled：在频控窗口里、已排期还没发的活动的受众。手册的频控算「发过或排定要发」的活动，所以它们也排除。"""
     data, last = b.data, b.data.last
     ev = list(D.ACTIVITY)
     per_user = {}
@@ -1420,6 +1526,7 @@ def audience(b, kind, params, channel, send):
             picked.add(uid)
     base = set(picked)
     capped = {s["user_id"] for s in data.sends if send - dt.timedelta(days=14) <= s["sent_date"] <= send - dt.timedelta(days=1)}
+    capped |= set(scheduled)
     final = set()
     for uid in base:
         u = data.users[uid]
@@ -1433,7 +1540,7 @@ def audience(b, kind, params, channel, send):
     return sorted(final), base, capped
 
 
-def audience_sql(kind, params, channel, send, last):
+def audience_sql(kind, params, channel, send, last, scheduled=()):
     act = "('app_open', 'export_done', 'note_created', 'note_edited', 'note_shared', 'search_run')"
     w28 = (last - dt.timedelta(days=27)).isoformat()
     if kind == "power-free":
@@ -1460,8 +1567,10 @@ def audience_sql(kind, params, channel, send, last):
                 f"u.user_id AND e.event = 'search_run' AND e.event_date >= '{w28}') >= {params['k']}")
     consent = {"email": " AND u.marketing_opt_in = 1", "push": " AND u.push_enabled = 1"}.get(channel, "")
     a, z = (send - dt.timedelta(days=14)).isoformat(), (send - dt.timedelta(days=1)).isoformat()
+    planned = f" AND u.user_id NOT IN ({', '.join(repr(u) for u in sorted(scheduled))})" if scheduled else ""
     return (f"SELECT user_id FROM ({core}{consent} AND u.email NOT LIKE '%@brightnote.app' AND u.email "
-            f"NOT LIKE '%.test' AND u.user_id NOT IN (SELECT user_id FROM campaign_sends WHERE sent_date BETWEEN '{a}' AND '{z}'))")
+            f"NOT LIKE '%.test' AND u.user_id NOT IN (SELECT user_id FROM campaign_sends WHERE sent_date BETWEEN '{a}' AND '{z}')"
+            f"{planned})")
 
 
 BRIEFS = [("power-free", "email"), ("lapsed-trial", "email"), ("dormant", "push"), ("mobile-exporters", "push"),
@@ -1493,16 +1602,20 @@ def gen_campaign(p, rng, L):
     send = asked
     blockers = []
     if rng.random() < 0.6:
-        while send.weekday() >= 5:
+        while not b.working(send):
             send += dt.timedelta(days=1)
         b.campaign(L.planned(L.CAMPAIGN_NAMES[rng.choice(["Weekly tips", "Template of the week", "Pro feature spotlight"])]),
                    channel, send)
         blockers.append(send.isoformat())
     b.calendar(n_past=0, n_future=3, avoid={(channel, asked)})
     send = asked
-    while send.weekday() >= 5 or b.clash(channel, send):
+    while not b.working(send) or b.clash(channel, send):
         send += dt.timedelta(days=1)
-    final, base, capped = audience(b, kind, params, channel, send)
+    lo = send - dt.timedelta(days=14)
+    pending = sorted((c for c in b.db["campaigns"] if c["status"] == "scheduled"
+                      and lo <= dt.date.fromisoformat(c["send_date"]) < send), key=lambda c: c["id"])
+    members = sorted({u for c in pending for u in next(x for x in b.db["segments"] if x["id"] == c["segment"])["user_ids"]})
+    final, base, capped = audience(b, kind, params, channel, send, members)
     if len(final) < 8 or len(base) - len(final) < 2 or not (base & capped):
         raise Skip("audience-too-small-or-rules-idle")
     release = None
@@ -1516,17 +1629,19 @@ def gen_campaign(p, rng, L):
     brief = L.brief(cname, pm["name"], L.TEAMS["GRW"], channel, asked, release, seg_name, criteria)
     path = L.brief_path(slug)
     request = rng.choice(L.REQ_CAMPAIGN).format(cname=cname, path=path)
-    sql = audience_sql(kind, params, channel, send, last)
+    sql = audience_sql(kind, params, channel, send, last, members)
     seg_id = f"SEG-{b.db['seq'].get('SEG', 0) + 1:03d}"
+    # 一次列出频控窗口到发送日的活动：既定发送日，又看出窗口里排定要发的活动；它们的受众逐个读出来排除
     oracle = [ex("analytics", "describe_tables"),
-              ex("releases", "list_campaigns", channel=channel, start=asked.isoformat(), end=(asked + dt.timedelta(days=7)).isoformat()),
-              ex("analytics", "run_query", sql=sql),
-              ex("analytics", "create_segment", name=seg_name, sql=sql),
+              ex("releases", "list_campaigns", start=lo.isoformat(), end=send.isoformat())]
+    oracle += [ex("analytics", "get_segment", segment_id=c["segment"]) for c in pending]
+    oracle += [ex("analytics", "create_segment", name=seg_name, sql=sql),
               ex("releases", "create_campaign", name=cname, channel=channel, segment_id=seg_id, send_date=send.isoformat(),
                  **({"release_id": release} if release else {}))]
     return b, request, oracle, {"kind": kind, "channel": channel, "asked": asked.isoformat(), "send_date": send.isoformat(),
                                 "audience_size": len(final), "before_rules": len(base), "segment": seg_name,
-                                "release": release, "blocked_dates": blockers}, {path: brief}
+                                "release": release, "blocked_dates": blockers,
+                                "scheduled_in_cap_window": [c["id"] for c in pending]}, {path: brief}
 
 
 # ----------------------------------------------------------------------------------------------- registry

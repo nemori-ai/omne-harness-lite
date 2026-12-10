@@ -464,7 +464,7 @@ RELEASE_CAMPAIGNS = {  # 挂在一个版本上的活动；{r} 是版本号，{ch
 REASONS = ["la revue App Store bloque le build iOS", "la recette a détecté tard dans le cycle un problème de migration de données",
            "notre prestataire de paiement nous a demandé d'attendre son changement d'API",
            "le build Android a été refusé à la revue Google Play",
-           "il nous faut deux jours de plus pour terminer le correctif de synchro"]
+           "le correctif de synchro n'est pas encore terminé"]
 
 
 def audience_of(name):  # 一个活动自带的受众分群的名字
@@ -555,24 +555,15 @@ def req_tile_mixed(dash, week_tiles, month_tiles, week_text, month_text):
     return f"Merci de mettre à jour le tableau de bord {dash} : {' et '.join(parts)}."
 
 
-REQ_REDEFINE = [  # 与 gen.CHANGES 一一对应：改哪个指标、怎样改
-    "À la revue des métriques de ce mois-ci, on a décidé qu'une simple ouverture de l'app ne devait plus compter comme "
-    "activité pour le DAU. Tu peux modifier la définition et mettre les tableaux de bord en cohérence ?",
-    "La revue des métriques a tranché : le MAU ne doit compter que les personnes qui ont vraiment fait quelque chose dans une "
-    "note ou lancé une recherche ; ouvrir l'app, à elle seule, ne compte plus. Merci de mettre à jour la définition et "
-    "d'aligner les tableaux de bord.",
-    "On durcit le WAU : ouvrir l'app ne suffit plus pour être compté comme utilisateur actif hebdomadaire. Tu peux changer la "
-    "définition et mettre à jour tout ce qui en dépend dans les tableaux de bord ?",
-    "On s'est mis d'accord : exporter une note, c'est un vrai signe d'engagement, donc les exports doivent désormais compter "
-    "comme activité pour le DAU. Merci de mettre à jour la définition du DAU et les tableaux de bord.",
-    "À partir de maintenant, les exports doivent aussi compter comme activité pour le MAU. Tu peux changer la définition et "
-    "aligner les tableaux de bord ?",
-    "Pour la rétention J7, on ne veut compter quelqu'un comme retenu que s'il a fait autre chose qu'ouvrir l'app à J7. Merci "
-    "de changer la définition et de rafraîchir les tableaux de bord qui l'affichent.",
-    "La finance veut mesurer la conversion des essais sur 7 jours après le début de l'essai au lieu de 14. Merci de changer la "
-    "définition et de rafraîchir ce qui en dépend.",
-    "On passe la fenêtre de conversion des essais de 14 à 10 jours pour coller à la nouvelle durée d'essai. Tu peux mettre à "
-    "jour la définition et les tuiles des tableaux de bord ?",
+REQ_REDEFINE = [  # 与 gen.CHANGES 一一对应：改哪个指标、怎样改；去掉一个事件时写明「只去掉它、其余照旧」，加一个事件时写明「加在现有的之上」
+    "À la revue des métriques de ce mois-ci, on a décidé de retirer l'ouverture de l'app (app_open) de la définition du DAU. Tous les autres événements qui comptent aujourd'hui restent. Tu peux modifier la définition et mettre les tableaux de bord en cohérence ?",
+    "La revue des métriques a tranché : l'ouverture de l'app (app_open) sort de la définition du MAU, et tous les autres événements qui comptent aujourd'hui continuent de compter. Merci de mettre à jour la définition et d'aligner les tableaux de bord.",
+    "On durcit le WAU : l'ouverture de l'app (app_open) sort de la définition, et tous les autres événements qui comptent aujourd'hui restent. Tu peux changer la définition et mettre à jour tout ce qui en dépend dans les tableaux de bord ?",
+    "On s'est mis d'accord : exporter une note, c'est un vrai signe d'engagement, donc l'export (export_done) s'ajoute désormais aux événements qui comptent comme activité pour le DAU. Merci de mettre à jour la définition du DAU et les tableaux de bord.",
+    "À partir de maintenant, l'export (export_done) s'ajoute aux événements qui comptent comme activité pour le MAU ; ceux qui comptent déjà restent. Tu peux changer la définition et aligner les tableaux de bord ?",
+    "Pour la rétention J7, on retire l'ouverture de l'app (app_open) de ce qui compte comme activité à J7 ; tous les autres événements qui comptent aujourd'hui restent. Merci de changer la définition et de rafraîchir les tableaux de bord qui l'affichent.",
+    "La finance veut mesurer la conversion des essais sur 7 jours après le début de l'essai au lieu de 14. Merci de changer la définition et de rafraîchir ce qui en dépend.",
+    "On passe la fenêtre de conversion des essais de 14 à 10 jours pour coller à la nouvelle durée d'essai. Tu peux mettre à jour la définition et les tuiles des tableaux de bord ?",
 ]
 REQ_EXPERIMENT = [  # {eid} 实验编号，{name} 实验名，{name_lc} 小写的实验名，{started} 是 short(开始日)
     "{eid} ({name}) tourne depuis le {started}. Tu peux prendre la décision selon notre politique d'expérimentation et "
@@ -855,7 +846,7 @@ Nous sortons une version toutes les deux semaines. Le gel du code a lieu le dern
 ## Déplacer une version
 
 1. Modifiez la date de sortie. Le gel du code ne bouge pas.
-2. Chaque campagne liée à la version qui n'a pas encore été envoyée garde le même nombre de jours calendaires avant ou après la date de sortie. Si ce jour tombe un samedi ou un dimanche, ou si le canal de la campagne a déjà une autre campagne ce jour-là, prenez le jour de semaine suivant sans autre campagne sur ce canal. Déplacez les campagnes dans l'ordre de leurs dates d'envoi d'origine.
+2. Chaque campagne liée à la version qui n'a pas encore été envoyée garde le même nombre de jours calendaires avant ou après la date de sortie. Si ce jour n'est pas un jour ouvré, ou si le canal de la campagne a déjà une autre campagne ce jour-là, prenez le jour ouvré suivant sans autre campagne sur ce canal. Un jour ouvré est un jour du lundi au vendredi qui n'est pas l'un des jours fériés de l'entreprise listés dans la politique de planification des sprints. Déplacez les campagnes dans l'ordre de leurs dates d'envoi d'origine.
 3. Les campagnes envoyées et annulées ne changent pas.
 
 ## Notes de version
@@ -890,12 +881,12 @@ Chaque audience de campagne est un segment enregistré dans le système d'analyt
 - Excluez les comptes internes et de test : adresse e-mail se terminant par `@brightnote.app` ou par `.test`.
 - Campagnes e-mail : uniquement les utilisateurs avec `marketing_opt_in` = 1.
 - Campagnes push : uniquement les utilisateurs avec `push_enabled` = 1.
-- Plafond de fréquence : excluez les utilisateurs qui ont reçu une campagne, quel que soit le canal, dans les 14 jours précédant la date d'envoi (de la date d'envoi moins 14 jours à la veille de la date d'envoi).
+- Plafond de fréquence : excluez les utilisateurs qui ont reçu une campagne, ou qui doivent en recevoir une selon le calendrier, quel que soit le canal, dans les 14 jours précédant la date d'envoi (de la date d'envoi moins 14 jours à la veille de la date d'envoi). Les campagnes envoyées figurent dans le journal d'envoi ; une campagne programmée part aux membres de son segment d'audience.
 - Donnez au segment le nom indiqué dans le brief.
 
 ## Dates d'envoi
 
-Les campagnes partent en semaine. Utilisez la date demandée dans le brief. Si elle tombe un samedi ou un dimanche, ou si le canal a déjà une campagne ce jour-là, prenez le jour de semaine suivant sans campagne sur ce canal.
+Les campagnes partent les jours ouvrés : du lundi au vendredi, sauf les jours fériés de l'entreprise listés dans la politique de planification des sprints. Utilisez la date demandée dans le brief. Si ce n'est pas un jour ouvré, ou si le canal a déjà une campagne ce jour-là, prenez le jour ouvré suivant sans campagne sur ce canal.
 
 ## Programmation
 

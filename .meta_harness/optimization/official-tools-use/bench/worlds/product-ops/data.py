@@ -37,10 +37,16 @@ def weighted(rng, pairs):
     return pairs[-1][0]
 
 
+RELEASES = {"ios": [("ios-5.1.0", -40), ("ios-5.2.0", 17), ("ios-5.3.0", 39)],
+            "android": [("android-5.1.0", -40), ("android-5.2.0", 20), ("android-5.3.0", 43)],
+            "web": [("web-2026.09.2", -40), ("web-2026.10.1", 15), ("web-2026.10.3", 31), ("web-2026.11.1", 50)]}
+LAGS = [0, 0, 1, 1, 2, 3, 4, 6, 9, 14, 25]
+
+
 def round_half_up(x: Fraction, places: int):
-    """x ≥ 0。返回 (舍入后的值, 是否恰在半点上)。"""
+    """x ≥ 0。返回 (舍入后的值, 是否靠近舍入的分界)：离半点不到舍入单位的 5% 就算靠近，造题方换掉这道题。"""
     scaled = x * 10 ** places
-    tie = (scaled - floor(scaled)) == Fraction(1, 2)
+    tie = abs((scaled - floor(scaled)) - Fraction(1, 2)) < Fraction(1, 20)
     value = floor(scaled + Fraction(1, 2))
     return (value if places == 0 else value / 10 ** places), tie
 
@@ -59,17 +65,14 @@ class Data:
 
     # ----- 造数 -----
     @classmethod
-    def generate(cls, rng, today, n_users, anomaly=None):
+    def generate(cls, rng, today, n_users, anomaly=None, releases=None, lags=None):
+        """releases：平台 → [(版本, 相对首日的天数)]；lags：用户升级要等的天数，从中随机取。不给就用缺省（版本在
+        数据期内陆续发布、用户陆续升级）；异动归因一族给的是数据期前段就发完、一部分用户从不升级的版本。"""
         first, last = today - dt.timedelta(days=63), today - dt.timedelta(days=1)
         self = cls(first, last)
-        self.versions = {
-            "ios": [("ios-5.1.0", first - dt.timedelta(days=40)), ("ios-5.2.0", first + dt.timedelta(days=17)),
-                    ("ios-5.3.0", first + dt.timedelta(days=39))],
-            "android": [("android-5.1.0", first - dt.timedelta(days=40)), ("android-5.2.0", first + dt.timedelta(days=20)),
-                        ("android-5.3.0", first + dt.timedelta(days=43))],
-            "web": [("web-2026.09.2", first - dt.timedelta(days=40)), ("web-2026.10.1", first + dt.timedelta(days=15)),
-                    ("web-2026.10.3", first + dt.timedelta(days=31)), ("web-2026.11.1", first + dt.timedelta(days=50))],
-        }
+        releases = releases or RELEASES
+        lags = lags or LAGS
+        self.versions = {p: [(v, first + dt.timedelta(days=off)) for v, off in vs] for p, vs in releases.items()}
         used = set()
         for i in range(n_users):
             uid = f"u{rng.randrange(100000, 999999)}"
@@ -91,7 +94,7 @@ class Data:
             u = {"user_id": uid, "email": email, "signup_date": signup, "platform": platform,
                  "country": weighted(rng, COUNTRIES),
                  "p0": weighted(rng, [(0.72, 15), (0.38, 35), (0.14, 35), (0.03, 15)]),
-                 "half": rng.randrange(25, 220), "lag": rng.choice([0, 0, 1, 1, 2, 3, 4, 6, 9, 14, 25]),
+                 "half": rng.randrange(25, 220), "lag": rng.choice(lags),
                  "marketing_opt_in": 1 if rng.random() < 0.78 else 0,
                  "push_enabled": (1 if rng.random() < 0.7 else 0) if platform != "web" else (1 if rng.random() < 0.15 else 0),
                  "plan": "free"}

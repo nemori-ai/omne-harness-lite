@@ -578,6 +578,12 @@ class Ops:
     def list_segments(self) -> list:
         return [self._segment_view(s) for s in self.db["segments"]]
 
+    def get_segment(self, segment_id: str) -> dict:
+        s = self._segment(segment_id)
+        view = self._segment_view(s)
+        view.pop("sample_user_ids")
+        return {**view, "user_ids": list(s["user_ids"])}
+
     def create_segment(self, name: str, sql: str) -> dict:
         if not str(name).strip():
             raise ValueError("name is required")
@@ -824,6 +830,7 @@ ANALYTICS_TOOLS = {
     "get_experiment": "Show an experiment: pre-registered decision rule, arms and results.",
     "record_experiment_decision": "Record the decision on an experiment (ship, stop or continue) with the relative lift in percent (one decimal) and the p-value (three decimals).",
     "list_segments": "List saved audience segments.",
+    "get_segment": "Show one audience segment with every member's user id.",
     "create_segment": "Save an audience segment from a read-only SELECT that returns a user_id column.",
     "update_segment": "Replace a segment's definition with a new SELECT that returns a user_id column.",
 }

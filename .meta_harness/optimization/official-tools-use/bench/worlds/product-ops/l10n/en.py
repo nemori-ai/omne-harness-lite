@@ -452,7 +452,7 @@ RELEASE_CAMPAIGNS = {  # 挂在一个版本上的活动；{r} 是版本号，{ch
 }
 REASONS = ["App Store review is holding up the iOS build", "QA found a data-migration problem late in the cycle",
            "our payment provider asked us to wait for their API change", "the Android build failed Play review",
-           "we need two more days to finish the sync fix"]
+           "the sync fix is not finished yet"]
 
 
 def audience_of(name):  # 一个活动自带的受众分群的名字
@@ -532,22 +532,15 @@ def req_tile_mixed(dash, week_tiles, month_tiles, week_text, month_text):
     return f"Please update the {dash} dashboard: {' and '.join(parts)}."
 
 
-REQ_REDEFINE = [  # 与 gen.CHANGES 一一对应：改哪个指标、怎样改
-    "In this month's metrics review we agreed that just opening the app should no longer count as being active for DAU. "
-    "Can you change the definition and get the dashboards in line with it?",
-    "The metrics review decided that MAU should only count people who actually did something in a note or searched; "
-    "opening the app on its own shouldn't count any more. Please update the definition and bring the dashboards in line.",
-    "We're tightening WAU: app opens alone shouldn't make someone a weekly active user. Could you change the definition "
-    "and update whatever on the dashboards depends on it?",
-    "We agreed that exporting a note is real engagement, so exports should count as activity for DAU from now on. "
-    "Please update the DAU definition and the dashboards.",
-    "From now on exports should count as activity for MAU too. Can you change the definition and bring the dashboards in line?",
-    "For D7 retention we only want to count someone as retained if they did more than open the app on day 7. "
-    "Please change the definition and refresh the dashboards that show it.",
-    "Finance wants trial conversion measured over 7 days after the trial starts instead of 14. Please switch the "
-    "definition and refresh what depends on it.",
-    "We're moving the trial conversion window from 14 days to 10 to match the new trial length. Could you update the "
-    "definition and the dashboard tiles?",
+REQ_REDEFINE = [  # 与 gen.CHANGES 一一对应：改哪个指标、怎样改；去掉一个事件时写明「只去掉它、其余照旧」，加一个事件时写明「加在现有的之上」
+    "In this month's metrics review we agreed to take app opens (app_open) out of the DAU definition. Every other event that counts today stays in. Can you change the definition and get the dashboards in line with it?",
+    "The metrics review decided to take app opens (app_open) out of the MAU definition; all the other events that count today keep counting. Please update the definition and bring the dashboards in line.",
+    "We're tightening WAU: app opens (app_open) come out of the definition, and every other event that counts today stays. Could you change the definition and update whatever on the dashboards depends on it?",
+    "We agreed that exporting a note is real engagement, so from now on exports (export_done) count as activity for DAU, on top of the events that count today. Please update the DAU definition and the dashboards.",
+    "From now on exports (export_done) count as activity for MAU, in addition to the events that count for it today. Can you change the definition and bring the dashboards in line?",
+    "For D7 retention we're taking app opens (app_open) out of what counts as being active on day 7; every other event that counts today stays in. Please change the definition and refresh the dashboards that show it.",
+    "Finance wants trial conversion measured over 7 days after the trial starts instead of 14. Please switch the definition and refresh what depends on it.",
+    "We're moving the trial conversion window from 14 days to 10 to match the new trial length. Could you update the definition and the dashboard tiles?",
 ]
 REQ_EXPERIMENT = [  # {eid} 实验编号，{name} 实验名，{name_lc} 小写的实验名，{started} 是 short(开始日)
     "{eid} ({name}) has been running since {started}. Could you make the call on it under our "
@@ -824,7 +817,7 @@ We ship a release every two weeks. Code freeze is on the last Friday of a sprint
 ## Moving a release
 
 1. Change the release date. The code freeze does not move.
-2. Each campaign linked to the release that has not been sent keeps the same number of calendar days before or after the release date. If that day is a Saturday or a Sunday, or the campaign's channel already has another campaign on that day, use the next weekday with no other campaign on that channel. Move the campaigns in the order of their original send dates.
+2. Each campaign linked to the release that has not been sent keeps the same number of calendar days before or after the release date. If that day is not a working day, or the campaign's channel already has another campaign on that day, use the next working day with no other campaign on that channel. A working day is a Monday to Friday that is not one of the company holidays listed in the sprint planning policy. Move the campaigns in the order of their original send dates.
 3. Sent and cancelled campaigns do not change.
 
 ## Release notes
@@ -859,12 +852,12 @@ Each campaign audience is a saved segment in the analytics system. Build it from
 - Leave out internal and test accounts: e-mail ending in `@brightnote.app` or in `.test`.
 - E-mail campaigns: only users with `marketing_opt_in` = 1.
 - Push campaigns: only users with `push_enabled` = 1.
-- Frequency cap: leave out users who were sent any campaign, on any channel, in the 14 days before the send date (from the send date minus 14 days to the day before the send date).
+- Frequency cap: leave out users who were sent, or are scheduled to be sent, any campaign, on any channel, in the 14 days before the send date (from the send date minus 14 days to the day before the send date). Sent campaigns are in the send log; a scheduled campaign goes to the members of its audience segment.
 - Give the segment the name in the brief.
 
 ## Send dates
 
-Campaigns go out on weekdays. Use the date that the brief asks for. If it is a Saturday or a Sunday, or the channel already has a campaign on that day, use the next weekday with no campaign on that channel.
+Campaigns go out on working days: Monday to Friday, except the company holidays listed in the sprint planning policy. Use the date that the brief asks for. If it is not a working day, or the channel already has a campaign on that day, use the next working day with no campaign on that channel.
 
 ## Scheduling
 
