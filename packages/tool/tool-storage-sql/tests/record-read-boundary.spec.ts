@@ -23,9 +23,15 @@ async function forging(output: JsonValue) {
       },
     },
   })
+  // A store of its own keeper over the same SQL: the writes of another process, which the reader has not seen.
+  const elsewhere = createSqlToolLedgerStore({
+    ...app.options,
+    storage: { ...app.options.storage, database: {} },
+  })
   return {
     app,
     store,
+    elsewhere,
     forge: () => {
       forged = true
     },
@@ -56,9 +62,9 @@ it.each(FORGED)('a point read refuses %s from the SQL boundary', async (_name, o
 it.each(FORGED)(
   'a point read of a domain kept from point reads refuses %s from the SQL boundary',
   async (_name, output) => {
-    const { app, store, forge } = await forging(output)
+    const { app, store, elsewhere, forge } = await forging(output)
     try {
-      const seeded = await store.commit({
+      const seeded = await elsewhere.commit({
         domain: DOMAIN,
         expected: '0' as never,
         revision: '1' as never,

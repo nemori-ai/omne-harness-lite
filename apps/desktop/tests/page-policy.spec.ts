@@ -11,9 +11,16 @@ const directives = new Map(
 )
 
 describe('页面策略', () => {
-  it('脚本只许同源：没有内联、没有 eval、没有外部来源', () => {
-    expect(directives.get('script-src')).toEqual(["'self'"])
+  it('脚本只许同源，另许编译 WebAssembly：没有内联、没有 eval、没有外部来源', () => {
+    expect(directives.get('script-src')).toEqual(["'self'", "'wasm-unsafe-eval'"])
     expect(directives.get('default-src')).toEqual(["'none'"])
+  })
+
+  it("'wasm-unsafe-eval' 只许编译模块，不许 eval 与内联", () => {
+    const script = directives.get('script-src') ?? []
+    expect(script).not.toContain("'unsafe-eval'")
+    expect(script).not.toContain("'unsafe-inline'")
+    expect(script.filter(source => source.endsWith("-eval'"))).toEqual(["'wasm-unsafe-eval'"])
   })
 
   it('网络、图片、媒体、字体、样式与内嵌页放到 https:，连接另有 wss:，没有明文 http:', () => {

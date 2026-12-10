@@ -1,20 +1,19 @@
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { closeSync, constants, mkdirSync, openSync, readSync, writeSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { Socket } from 'node:net'
 import { join } from 'node:path'
+import { killTree } from './process-tree.ts'
+import { nodePtyFork, openPty } from './pty.ts'
 import { ownUnitPlacement } from './scope-cgroup.ts'
 import {
   beginLeg,
-  forkArguments,
   noSegments,
-  ptyFork,
-  ptyHandle,
   readControlLine,
   readObservations,
   readOutput,
   settle,
+  shellDriver,
   splitControl,
   type ControlCommand,
   type Initial,
@@ -31,7 +30,6 @@ const paths = {
   commands: join(directory, 'commands'),
   observations: join(directory, 'observations'),
 }
-const require = createRequire(import.meta.url)
 const control = new Socket({ fd: 3, readable: true, writable: false })
 let initial: Initial | undefined
 let pty: Pty | undefined
@@ -142,9 +140,11 @@ function inOwnScope(): boolean {
 }
 
 function start(config: Initial): void {
-  const fork = ptyFork(require('node-pty'))
-  if (fork === undefined) return fail()
-  const forked = ptyHandle(fork(...forkArguments(config, paths, () => fail())))
+  const forked = openPty(nodePtyFork(), {
+    config,
+    script: shellDriver(config, paths),
+    onExit: () => fail(),
+  })
   if (forked === undefined) return fail()
   pty = forked
   timer = setInterval(poll, 5)
@@ -180,7 +180,7 @@ const commandHandlers: CommandHandlers = {
   initial: command => open(command.initial),
   go: command => start(command.initial),
   term: command => {
-    process.kill(command.pid, 'SIGTERM')
+    killTree(command.pid, 'SIGTERM')
   },
   execute: command => execute(command.leg),
 }

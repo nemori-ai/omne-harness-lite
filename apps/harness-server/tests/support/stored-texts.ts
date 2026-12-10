@@ -20,7 +20,7 @@ export function filesUnder(root: string, wanted: (name: string) => boolean): str
 export function storedTexts(storageRoot: string): string[] {
   const texts: string[] = []
   for (const file of filesUnder(storageRoot, name => /\.(sqlite|db)$/u.test(name))) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
       for (const { name } of tables)

@@ -25,5 +25,5 @@ export { createIndependentHitlQueries } from './queries.ts'
 export type { IndependentHitlQueryOptions } from './queries.ts'
 
 export { createIndependentHitlApplication } from './application.ts'
-export type { HitlApplicationOptions, HitlGuards } from './application.ts'
+export type { HitlApplicationOptions, HitlGuards, HitlOriginStanding } from './application.ts'
 export { hitlCommandBinding, recoveryCommandBinding } from './command-binding.ts'

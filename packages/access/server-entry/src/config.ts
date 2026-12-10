@@ -7,6 +7,9 @@ export type JsonBudgets = Readonly<Omit<JsonLimits, 'maxBytes'>>
 export type ServerEntryConfig = Readonly<{
   listenAddress: string
   listenPort: number
+  /** A local socket to listen on instead of the loopback port; the assembly's own front door
+   *  reaches it, and nothing outside this machine can. */
+  listenPath?: string
   maxInFlightRequests: number
   maxBodyBytes: Readonly<{ small: number; input: number }>
   heartbeatIntervalMs: number
@@ -34,6 +37,8 @@ export function checkConfig(config: ServerEntryConfig): ServerEntryConfig {
   if (typeof config.listenAddress !== 'string')
     throw new ServerEntryConfigError('server-entry: listenAddress must be a string')
   nonNegativeInteger(config.listenPort, 'listenPort')
+  if (config.listenPath !== undefined && config.listenPath === '')
+    throw new ServerEntryConfigError('server-entry: listenPath must name a socket')
   positiveInteger(config.maxInFlightRequests, 'maxInFlightRequests')
   positiveInteger(config.maxBodyBytes.small, 'maxBodyBytes.small')
   positiveInteger(config.maxBodyBytes.input, 'maxBodyBytes.input')

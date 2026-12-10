@@ -7,12 +7,17 @@ import type {
 } from '@omne-harness/session-contract'
 import type { DomainRef } from '@omne-harness/sql-contract'
 import { OWNER } from './cursor.ts'
-import { domainOf, readHandler, type SessionStorageOptions, type StorageReach } from './context.ts'
+import {
+  readHandler,
+  sessionDomainOf,
+  type SessionStorageOptions,
+  type StorageReach,
+} from './context.ts'
 import { workKey } from './work-cache.ts'
 
 export type SessionPrincipalBindingsOptions = Pick<
   SessionStorageOptions<unknown>,
-  'storage' | 'domains'
+  'storage' | 'domains' | 'ownerDomains'
 >
 
 export const BINDING_MEMO_SESSIONS = 65_536
@@ -129,7 +134,7 @@ export function createSessionPrincipalBindings(
       input: Readonly<{ tenant: TenantId; session: SessionId }>,
     ): Promise<BindingRead> => {
       if (stopped) return unreadable('session binding: the session storage is closing')
-      const domain = await domainOf(reach, input.tenant)
+      const domain = await sessionDomainOf(reach, input.tenant, input.session)
       if ('failure' in domain) return unreadableOf(domain.failure)
       const { text, domain: tenantDomain } = domain.ok
       const key = workKey(tenantDomain.transactionDomain, text, input.session)

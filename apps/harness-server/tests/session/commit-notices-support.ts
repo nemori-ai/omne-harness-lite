@@ -48,7 +48,7 @@ function sqliteFiles(dir: string): string[] {
 export function logBatches(storageRoot: string, session: string): readonly Batch[] {
   const rows: { revision: string; kind: string }[] = []
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const table = db
         .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sl_entry'`)

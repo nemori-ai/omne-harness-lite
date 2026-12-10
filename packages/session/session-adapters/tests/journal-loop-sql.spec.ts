@@ -40,6 +40,68 @@ async function opened(name: string) {
 }
 
 describe('a loop execution on SQL storage', () => {
+  it('keeps the slot an intent names through its commit, another writer generation, its acceptance and its taking back', async () => {
+    const { s, authority } = await opened('loop-sql-slot')
+    const at = { ...s.access, execution: s.execution }
+    const tool = toolCall(s.access.tenant)
+    const { reference: _reference, acceptance: _acceptance, ...rest } = tool.pending
+    const intent = { ...rest, association: 'intent' as const, slot: 'worker-2' }
+    const issued = { pending: intent, action: tool.pending.action, authority }
+    const target = { kind: 'tool' as const, tool: 'tool', action: tool.pending.action }
+    const commit = async (
+      name: string,
+      change: Pick<LoopJournalCommit<string>, 'append' | 'effects'> &
+        Partial<Pick<LoopJournalCommit<string>, 'events'>>,
+    ) =>
+      ok(
+        await s.view.loopJournal.appendLoop({
+          ...at,
+          operation: operation(name),
+          authority,
+          expected: ok(await s.view.loopJournal.loadLoop(at)).revision,
+          events: [],
+          caller: { kind: 'none' },
+          ...change,
+        }),
+      )
+    const pendings = async (view = s.view) =>
+      ok(await view.loopJournal.loadLoop(at)).effects.map(effect => effect.pending)
+    const before = ok(await s.view.loopJournal.loadLoop(at))
+    const { batch } = ok(await s.view.journal.inputs({ ...at, watermark: before.inputWatermark }))
+    await commit('take', {
+      append: [
+        { kind: 'taken', call: 1, batch: batch.id },
+        { kind: 'fed', call: 1, answer: { kind: 'inline', value: { said: ['hello'] } } },
+      ],
+      effects: [],
+      events: [{ kind: 'input-taken', batch }],
+    })
+    const request = { name: 'tool', arguments: { role: 'note' } }
+    const passed = [
+      { kind: 'agent-pass', call: 2, point: 'before_action', action: null, chain: [] },
+      {
+        kind: 'agent-passed',
+        call: 2,
+        point: 'before_action',
+        action: null,
+        outcome: 'go',
+        effect: null,
+      },
+    ] as const
+    await commit('ask', {
+      append: [{ kind: 'asked', call: 2, target, request }, ...passed],
+      effects: [],
+    })
+    await commit('issue', { append: [{ kind: 'issued', call: 2, target }], effects: [issued] })
+    expect(await pendings()).toEqual([intent])
+    expect(await pendings({ ...s.view, loopJournal: s.fresh().loopJournal })).toEqual([intent])
+    const accepted = { ...tool.pending, slot: 'worker-2' }
+    await commit('accepted', { append: [], effects: [{ ...issued, pending: accepted }] })
+    expect(await pendings()).toEqual([accepted])
+    await commit('unbound', { append: [], effects: [issued] })
+    expect(await pendings({ ...s.view, loopJournal: s.fresh().loopJournal })).toEqual([intent])
+  })
+
   it('a later writer generation reads the same record, revision and output positions, values of any size and keys included', async () => {
     const { s, authority } = await opened('loop-sql-restart')
     const at = { ...s.access, execution: s.execution }

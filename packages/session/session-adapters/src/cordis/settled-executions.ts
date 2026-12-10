@@ -11,11 +11,12 @@ import { succeed } from '@omne-harness/operation-result'
 import type { SessionId } from '@omne-harness/session-contract'
 import {
   EXECUTION_RECORD_HANDLERS,
+  SESSION_READ_PROTOCOL,
   decodeExecutionRecordRetired,
   decodeExecutionSweepReply,
   executionRecordSweepFacts,
 } from '@omne-harness/session-storage-sql/participants'
-import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
+import type { DomainRef, SessionDomainLookup, SqlStorage } from '@omne-harness/sql-contract'
 import { commitJournal, type GenerationMemory, type JournalCombination } from '../journal-commit.ts'
 import { emptySessionView, type SessionJournalView } from '../journal/index.ts'
 import { EXEC_FAMILY } from '../journal/items.ts'
@@ -30,6 +31,9 @@ export type TenantSweepOptions = Readonly<{
   storage: SqlStorage
   combination: JournalCombination
   generations: GenerationMemory
+  // With a session-domain lookup, one domain holds one session: the sweep follows each session.
+  // Without it, one domain holds the whole tenant: the sweep reads the tenant once.
+  sessionDomainLookup?: SessionDomainLookup | undefined
   published?:
     | ((tenant: TenantId, session: SessionId, execution: AgentExecutionId) => void)
     | undefined
@@ -38,8 +42,14 @@ export type TenantSweepOptions = Readonly<{
 export type TenantSweep = Readonly<{
   // The writer generation: a settling commit records it, and the sweep keeps what it settled.
   generation: string
-  open: (tenant: TenantId, tenantText: string, domain: DomainRef) => Promise<void>
+  open: (tenant: TenantId, tenantText: string, session: string, domain: DomainRef) => Promise<void>
+  // The door of a tenant at boot. One domain a tenant: swept before the door answers. One domain a
+  // session: every session the tenant lists is swept behind the door, so none waits for a request.
+  openTenant: (tenant: TenantId, tenantText: string, domain: DomainRef) => Promise<void>
 }>
+
+const SWEEP_PAGE = 500
+const keyOf = (tenantText: string, session: string): string => JSON.stringify([tenantText, session])
 
 export function createTenantSweep(options: TenantSweepOptions): TenantSweep {
   const generation = randomUUID()
@@ -71,17 +81,56 @@ export function createTenantSweep(options: TenantSweepOptions): TenantSweep {
     return entry !== undefined && decodeExecutionSweepReply(entry.reply).kind === 'swept'
   }
 
+  const open: TenantSweep['open'] = async (tenant, tenantText, session, domain) => {
+    const key = options.sessionDomainLookup === undefined ? tenantText : keyOf(tenantText, session)
+    let held = opened.get(key)
+    if (held === undefined) {
+      held = sweep(tenant, tenantText, domain).then(done => {
+        if (!done) opened.delete(key)
+      })
+      opened.set(key, held)
+    }
+    await held
+  }
+
+  const listed = new Set<string>()
+  async function everySession(
+    tenant: TenantId,
+    tenantText: string,
+    domain: DomainRef,
+    lookup: SessionDomainLookup,
+  ): Promise<void> {
+    for (let after: string | null = null; ;) {
+      const page = await options.storage.read({
+        domain,
+        handler: 'session.directory-scan',
+        protocol: SESSION_READ_PROTOCOL,
+        requestKey: randomUUID(),
+        input: { tenant: tenantText, after, limit: SWEEP_PAGE },
+      })
+      const sessions =
+        page.kind === 'read' ? (page.output as { sessions?: unknown }).sessions : null
+      if (!Array.isArray(sessions) || sessions.length === 0) return
+      for (const session of sessions as string[]) {
+        const found = await lookup.lookup({ tenant: tenantText, session })
+        if (found.kind === 'ready') await open(tenant, tenantText, session, found.domain)
+      }
+      if (sessions.length < SWEEP_PAGE) return
+      after = sessions.at(-1) as string
+    }
+  }
+
   return {
     generation,
-    open: async (tenant, tenantText, domain) => {
-      let open = opened.get(tenantText)
-      if (open === undefined) {
-        open = sweep(tenant, tenantText, domain).then(done => {
-          if (!done) opened.delete(tenantText)
-        })
-        opened.set(tenantText, open)
-      }
-      await open
+    open,
+    openTenant: async (tenant, tenantText, domain) => {
+      const lookup = options.sessionDomainLookup
+      if (lookup === undefined) return open(tenant, tenantText, '', domain)
+      if (listed.has(tenantText)) return
+      listed.add(tenantText)
+      void everySession(tenant, tenantText, domain, lookup).catch(() => {
+        listed.delete(tenantText)
+      })
     },
   }
 }

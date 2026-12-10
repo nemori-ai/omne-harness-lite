@@ -7,10 +7,6 @@ import {
   PermissionConstraintSchema,
   PermissionEvaluationSchema,
 } from '@omne-harness/permissions'
-import {
-  SESSION_PERMISSION_CURRENT_FACT,
-  sessionPermissionGuardFacts,
-} from '@omne-harness/session-storage-sql/participants'
 import type { FactCommandV2, SqlMaterialCatalog } from '@omne-harness/sql-contract'
 import { sessionPermissionObservationSchema } from './permission-session-current.ts'
 import { targetSnapshotCommands, targetSnapshotFact } from './target-snapshot.ts'
@@ -42,7 +38,8 @@ export function permissionBasisCommands(
     ...(configuration === 'unmapped'
       ? unmappedPermissionSnapshotCommands(request.snapshot)
       : targetSnapshotCommands(request.snapshot)),
-    sessionPermissionGuardFacts(request.session),
+    // The session keeps its row in its own domain, which shares no transaction with this one: the
+    // basis is of the row as the reader observed it there.
     { participant: PERMISSION_BASIS.participant, facts: { request: z.json().parse(request) } },
   ]
 }
@@ -70,6 +67,6 @@ function participant(
 
 export const permissionBasisParticipant = (): Participant =>
   participant(PERMISSION_BASIS, 'permission-basis-participant', {
-    requiresFacts: [targetSnapshotFact, SESSION_PERMISSION_CURRENT_FACT],
+    requiresFacts: [targetSnapshotFact],
     providesFacts: [permissionBasisFact],
   })

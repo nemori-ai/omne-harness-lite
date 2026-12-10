@@ -1,13 +1,13 @@
 import { handler, rowsOf, text } from './support.ts'
 
+// The sessions with something to move, from the tenant domain's projection alone: the reasons the
+// session commits left behind, 'execution' included when a call of the session is not settled yet.
 type Input = Readonly<{
   tenant: string
   reason: string | null
   after: string | null
   limit: number
 }>
-
-const EXECUTION = 'execution'
 
 export default handler('session.pending', (raw, port) => {
   const input = raw as unknown as Input
@@ -19,28 +19,15 @@ export default handler('session.pending', (raw, port) => {
     input.limit > 1000
   )
     throw new Error('invalid input')
-  const paged = input.after === null ? [] : [input.after]
   const beyond = input.after === null ? '' : 'AND session > ?'
   const named = input.reason === null ? [] : [input.reason]
   const bound = BigInt(input.limit + 1)
-  // A session with an execution record that is not settled is pending for `execution`: read from the head itself.
-  const unsettled = `SELECT session FROM (SELECT DISTINCT session FROM er_execution
-    WHERE tenant = ? AND settled IS NULL ${beyond} ORDER BY session LIMIT ?)`
-  const indexed = `SELECT session FROM (SELECT DISTINCT session FROM sl_pending_idx
-    WHERE tenant = ? ${input.reason === null ? '' : 'AND reason = ?'} ${beyond} ORDER BY session LIMIT ?)`
-  const sources =
-    input.reason === EXECUTION
-      ? [{ sql: unsettled, params: [input.tenant, ...paged, bound] }]
-      : [
-          { sql: indexed, params: [input.tenant, ...named, ...paged, bound] },
-          ...(input.reason === null
-            ? [{ sql: unsettled, params: [input.tenant, ...paged, bound] }]
-            : []),
-        ]
   const rows = rowsOf(
     port,
-    `${sources.map(source => source.sql).join(' UNION ')} ORDER BY session LIMIT ?`,
-    [...sources.flatMap(source => source.params), bound],
+    `SELECT DISTINCT session FROM sl_pending_idx
+      WHERE tenant = ? ${input.reason === null ? '' : 'AND reason = ?'} ${beyond}
+      ORDER BY session LIMIT ?`,
+    [input.tenant, ...named, ...(input.after === null ? [] : [input.after]), bound],
   )
   return {
     sessions: rows.slice(0, input.limit).map(row => text(row['session'])),

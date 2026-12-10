@@ -9,15 +9,8 @@ import {
 } from 'node:fs'
 import { dirname } from 'node:path'
 import { accountCodec, organizationCodec, tenantCodec } from '@omne-harness/legal-identity'
-import type {
-  TenantDomain,
-  TenantDomainAccess,
-  TenantDomainLookup,
-  TenantDomainResolution,
-} from '@omne-harness/sql-contract'
+import type { TenantDomain } from '@omne-harness/sql-contract'
 import { z } from 'zod'
-import { monotonicClock } from '../../shutdown.ts'
-import type { StopResult } from '../../types.ts'
 import { DOMAIN_RULE } from './config.ts'
 
 export const DIRECTORY_FILE_FORMAT = 'tenant-domain-directory/1'
@@ -38,7 +31,7 @@ export function deriveTransactionDomain(tenantText: string): string {
   return `tenant/${organization.value}/${account.value}`
 }
 
-function entryOf(tenantText: string): TenantDomain {
+export function entryOf(tenantText: string): TenantDomain {
   return {
     tenant: tenantText,
     domain: {
@@ -104,115 +97,77 @@ function writeDirectoryFile(file: string, tenants: readonly string[]): void {
   fsyncDirectory(dirname(file))
 }
 
-export type RegisterOutcome =
-  | Readonly<{ kind: 'registered' }>
+export type DirectoryListing =
+  | Readonly<{ kind: 'listed'; tenants: readonly string[] }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-export type DirectoryOptions = Readonly<{
-  file: string
-  register(entry: TenantDomain): Promise<RegisterOutcome>
-  /** Told after a registration succeeded; what it throws does not undo the registration. */
-  registered?(tenantText: string): void
+/** Where the list of registered tenants is kept. A tenant is added once and never removed. */
+export type DirectoryStore = Readonly<{
+  list(): Promise<DirectoryListing>
+  add(tenantText: string): Promise<DirectoryListing>
 }>
 
-export type TenantDirectory = Readonly<{
-  access: TenantDomainAccess
-  lookup: TenantDomainLookup
-  holds(tenantText: string): boolean
-  ensureRegistered(tenantText: string): Promise<TenantDomainResolution>
-  close(deadlineMonotonicMs: number): Promise<StopResult>
-}>
-
-const unavailable = (diagnostic: string): TenantDomainResolution => ({
+const notWritten: DirectoryListing = {
   kind: 'unavailable',
-  diagnostic,
-})
+  diagnostic: 'the tenant domain directory could not be written',
+}
 
-export function openTenantDirectory(options: DirectoryOptions): TenantDirectory {
-  const entries = new Map<string, TenantDomain>()
-  for (const tenantText of readDirectoryFile(options.file))
-    entries.set(tenantText, entryOf(tenantText))
-  const confirmed = new Set<string>()
-  const inFlight = new Map<string, Promise<TenantDomainResolution>>()
-  let closing = false
-
-  const snapshot = () => ({ revision: String(entries.size), entries: [...entries.values()] })
-
-  async function registerOne(tenantText: string): Promise<TenantDomainResolution> {
-    if (closing) return unavailable('the session storage composite is stopping')
-    let entry: TenantDomain
-    try {
-      entry = entryOf(tenantText)
-    } catch {
-      return unavailable('not a tenant that legal-identity minted')
-    }
-    const registered = await options.register(entry)
-    if (registered.kind === 'unavailable') return unavailable(registered.diagnostic)
-    if (closing) return unavailable('the session storage composite is stopping')
-    try {
-      if (!entries.has(tenantText))
-        writeDirectoryFile(options.file, [...entries.keys(), tenantText])
-    } catch {
-      return unavailable('the tenant domain directory could not be written')
-    }
-    entries.set(tenantText, entry)
-    confirmed.add(tenantText)
-    try {
-      options.registered?.(tenantText)
-    } catch {
-      // The tenant is registered whatever the listener did with the news.
-    }
-    return { kind: 'ready', entry }
-  }
-
+/** The one writer of the directory file of a deployment. */
+export function keepTenantDirectory(file: string): DirectoryStore {
+  const tenants = readDirectoryFile(file)
+  const listed = (): DirectoryListing => ({ kind: 'listed', tenants: [...tenants] })
   return {
-    access: {
-      resolve: input => {
-        const entry = entries.get(input.tenant)
-        return Promise.resolve(
-          entry === undefined
-            ? unavailable('tenant is not registered in the directory')
-            : { kind: 'ready', entry },
-        )
-      },
-      snapshot: () => Promise.resolve({ kind: 'ready', value: snapshot() }),
-    },
-    lookup: {
-      lookup: input => {
-        const entry = entries.get(input.tenant)
-        return Promise.resolve(
-          entry === undefined ? { kind: 'unregistered' } : { kind: 'ready', domain: entry.domain },
-        )
-      },
-    },
-    holds: tenantText => entries.has(tenantText),
-    ensureRegistered: tenantText => {
-      if (closing) return Promise.resolve(unavailable('the session storage composite is stopping'))
-      const known = entries.get(tenantText)
-      if (known !== undefined && confirmed.has(tenantText))
-        return Promise.resolve({ kind: 'ready', entry: known })
-      const running = inFlight.get(tenantText)
-      if (running !== undefined) return running
-      const task = registerOne(tenantText).finally(() => inFlight.delete(tenantText))
-      inFlight.set(tenantText, task)
-      return task
-    },
-    close: async deadlineMonotonicMs => {
-      closing = true
-      if (inFlight.size === 0) return { kind: 'settled' }
-      const pending = [...inFlight.values()]
-      const timer = monotonicClock.after(deadlineMonotonicMs - monotonicClock.now())
-      const raced = await Promise.race([
-        Promise.allSettled(pending).then(() => 'done' as const),
-        timer.promise.then(() => 'deadline' as const),
-      ])
-      timer.cancel()
-      return raced === 'done'
-        ? { kind: 'settled' }
-        : {
-            kind: 'incomplete',
-            detail: `${String(pending.length)} tenant registration(s) still in flight`,
-          }
+    list: () => Promise.resolve(listed()),
+    add: tenantText => {
+      if (tenants.includes(tenantText)) return Promise.resolve(listed())
+      try {
+        deriveTransactionDomain(tenantText)
+        writeDirectoryFile(file, [...tenants, tenantText])
+      } catch {
+        return Promise.resolve(notWritten)
+      }
+      tenants.push(tenantText)
+      return Promise.resolve(listed())
     },
   }
+}
+
+export const TENANT_DIRECTORY_TOPIC = 'tenant-directory'
+
+const askingSchema = z.union([
+  z.strictObject({ do: z.literal('list') }),
+  z.strictObject({ do: z.literal('add'), tenant: z.string() }),
+])
+
+const listingSchema = z.union([
+  z.strictObject({ kind: z.literal('listed'), tenants: z.array(z.string()) }),
+  z.strictObject({ kind: z.literal('unavailable'), diagnostic: z.string() }),
+])
+
+/** What the storage service's process answers its workers from the keeper it holds. */
+export function answerDirectoryAsks(keeper: DirectoryStore): (asking: unknown) => Promise<unknown> {
+  return asking => {
+    const parsed = askingSchema.parse(asking)
+    return parsed.do === 'list' ? keeper.list() : keeper.add(parsed.tenant)
+  }
+}
+
+type Asked =
+  | Readonly<{ kind: 'answered'; answer: unknown }>
+  | Readonly<{ kind: 'failed' | 'unknown'; diagnostic: string }>
+
+/** A worker's way to the keeper: every listing and every addition is asked of the storage service. */
+export function keptByService(
+  ask: (topic: string, asking: unknown) => Promise<Asked>,
+): DirectoryStore {
+  const asked = async (asking: unknown): Promise<DirectoryListing> => {
+    const answer = await ask(TENANT_DIRECTORY_TOPIC, asking)
+    if (answer.kind !== 'answered')
+      return { kind: 'unavailable', diagnostic: `tenant directory: ${answer.diagnostic}` }
+    const listing = listingSchema.safeParse(answer.answer)
+    return listing.success
+      ? listing.data
+      : { kind: 'unavailable', diagnostic: 'tenant directory: the answer is not a listing' }
+  }
+  return { list: () => asked({ do: 'list' }), add: tenant => asked({ do: 'add', tenant }) }
 }

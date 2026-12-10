@@ -17,7 +17,7 @@ const short = value => JSON.stringify(value ?? null).slice(0, 400)
 function rowsOf(dir, table) {
   const domains = join(dir, 'os-home', 'server', 'state', 'storage', 'domains')
   for (const name of readdirSync(domains).filter(each => each.endsWith('.sqlite'))) {
-    const db = new DatabaseSync(join(domains, name), { readOnly: true })
+    const db = new DatabaseSync(join(domains, name), { readOnly: true, timeout: 5000 })
     try {
       const has = db.prepare("select name from sqlite_master where name = 'drb_drbs'").get()
       if (has === undefined) continue

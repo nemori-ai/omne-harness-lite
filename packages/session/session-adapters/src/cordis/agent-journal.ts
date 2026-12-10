@@ -49,11 +49,11 @@ import {
 } from '@omne-harness/session-storage-sql/participants'
 import type {
   DomainRef,
-  FactCommandV2,
   SqlStorage,
+  SessionDomainLookup,
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
-import { reportUnstored, unstoredText } from './unstored-blocks.ts'
+import { reportPublication, reportUnstored, unstoredText } from './unstored-blocks.ts'
 import {
   commitJournal,
   heardJournal,
@@ -62,7 +62,6 @@ import {
   type JournalCombination,
 } from '../journal-commit.ts'
 import {
-  BATCH_OVERHEAD_BYTES,
   emptySessionView,
   receiptOf as batchReceiptOf,
   type ParticipationKind,
@@ -105,7 +104,7 @@ import {
   type CommonRoot,
   type JournalCell,
 } from '../testing/root.ts'
-import { commandBytes, factDigestOf } from './journal-batch.ts'
+import { factDigestOf } from './journal-batch.ts'
 import { ContentRefs, keepNamed, settleBlocks } from './content-refs.ts'
 import {
   ANSWER_FAMILY,
@@ -118,6 +117,7 @@ import {
   restoreRecords,
   heldOrigins,
   fetchClosed,
+  keepPublished,
   closesOpen,
   foldFull,
   lendFetched,
@@ -128,6 +128,7 @@ import {
   type FullViews,
 } from './item-read.ts'
 import { ClosedKeep } from './closed-keep.ts'
+import { bookKey, shelve } from './journal-books.ts'
 import { EVENT_PAGE, eventsAfter, newTurns, turn, type Turns } from './event-stream.ts'
 import { SharedMap } from '../journal/shared-map.ts'
 import { boundariesOf, captureFresh, projectionOf, type Fault } from './event-projection.ts'
@@ -161,11 +162,12 @@ import {
   reclaimedCommit,
   rested,
 } from './settled-executions.ts'
-import { resolveDomain } from './journal-state.ts'
+import { resolveDomain, resolveSessionDomain } from './journal-state.ts'
 
 export type SessionLogJournalOptions<P> = Readonly<{
   storage: SqlStorage
   tenantDomainLookup: TenantDomainLookup
+  sessionDomainLookup?: SessionDomainLookup
   sessionAccessCheck: SessionAccessCheck<P>
   combination: JournalCombination
   fault?: Fault
@@ -237,7 +239,6 @@ type Book<P> = {
   readonly held: Map<string, Held>
   // How many open items name each block of blobs and parsed: a block no open item names leaves both.
   readonly refs: ContentRefs
-  // Closed items this call read back by original key (null: the store holds none), by itemText.
   readonly fetched: Map<string, unknown>
   readonly lentBlocks: Map<string, string>
   readonly kept: ClosedKeep
@@ -443,8 +444,7 @@ function nameless<T>(what: string): Settled<T> {
   }
 }
 
-// The store already holds the operation: read back what it answered, so the next round recognizes
-// it; once read, the same digest runs again and another one conflicts.
+// Held already: read back what it answered so the next round recognizes it; then the same digest runs again.
 function recalled<P, T>(job: Settling<P, T>, digest: string): Settled<T> {
   if (job.agentOperation !== null && job.written.execution !== null) {
     const ref = answerRef(job.written.execution as AgentExecutionId, job.agentOperation)
@@ -535,7 +535,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
   function bookOf(tenant: TenantId, session: SessionId): Book<P> | null {
     const text = tenantCodec.encode(tenant)
     if (!text.ok) return null
-    const key = JSON.stringify([text.value, session])
+    const key = bookKey(text.value, session)
     let book = books.get(key)
     if (book === undefined) {
       book = {
@@ -563,6 +563,12 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
         turns: newTurns(),
       }
       books.set(key, book)
+      const shelved = book
+      shelve(
+        options.storage,
+        shelved,
+        () => !undecided(shelved) && counts.get(key) === shelved.published,
+      )
     }
     return book
   }
@@ -596,16 +602,27 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
   }
 
   const sweep = createTenantSweep({ ...options, generations })
-  type TenantAt = Pick<Book<P>, 'tenant' | 'tenantText'>
+  type TenantAt = Pick<Book<P>, 'tenant' | 'tenantText' | 'session'>
   const unreadOf = (failure: Failure): Unread => ({
     kind: 'unavailable',
     diagnostic: failure.kind === 'unavailable' ? failure.diagnostic : failure.kind,
   })
 
-  async function domainOf(at: TenantAt): Promise<Outcome<DomainRef, Failure>> {
+  // Opening the execution log is per tenant: the door the row asks for at boot.
+  async function tenantDomainOf(
+    at: Readonly<{ tenant: TenantId; tenantText: string }>,
+  ): Promise<Outcome<DomainRef, Failure>> {
     const resolved = await resolveDomain(options.tenantDomainLookup, at.tenantText)
     if (resolved.kind !== 'ready') return fail(unavailable(resolved.diagnostic))
-    await sweep.open(at.tenant, at.tenantText, resolved.domain)
+    // Opening the door sweeps what the last writer generation left, of the tenant or of its sessions.
+    await sweep.openTenant(at.tenant, at.tenantText, resolved.domain)
+    return succeed(resolved.domain)
+  }
+
+  async function domainOf(at: TenantAt): Promise<Outcome<DomainRef, Failure>> {
+    const resolved = await resolveSessionDomain(options, at.tenantText, at.session)
+    if (resolved.kind !== 'ready') return fail(unavailable(resolved.diagnostic))
+    await sweep.open(at.tenant, at.tenantText, at.session, resolved.domain)
     return succeed(resolved.domain)
   }
 
@@ -900,7 +917,11 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
   ): Promise<ChoicesRead> {
     const text = tenantCodec.encode(scope.tenant)
     if (!text.ok) return { kind: 'unavailable', diagnostic: 'the tenant is not minted' }
-    const domain = await domainOf({ tenant: scope.tenant, tenantText: text.value })
+    const domain = await domainOf({
+      tenant: scope.tenant,
+      tenantText: text.value,
+      session: scope.session,
+    })
     if ('failure' in domain) return unreadOf(domain.failure)
     const { session, reference } = scope
     return readChoices(readerOf(options.storage, domain.ok), {
@@ -1117,7 +1138,15 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
           generations,
         }),
       told => {
-        reportPublication(book, written, execution, operation, commands, prepared, told)
+        reportPublication(
+          options.report,
+          book,
+          written,
+          { execution, operation },
+          commands,
+          prepared,
+          told,
+        )
         settled = settle(
           {
             book,
@@ -1139,50 +1168,6 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     await telling.afterCompaction(book, domain, input, scratch, outcome)
     if (settled === undefined) throw new Error('a publication settled nothing')
     return settled
-  }
-
-  function reportPublication(
-    book: Book<P>,
-    written: Written,
-    execution: string,
-    storageOperation: string,
-    commands: readonly FactCommandV2[],
-    prepared: Prepared,
-    outcome: Awaited<ReturnType<typeof commitJournal>>,
-  ): void {
-    const report = options.report
-    if (report === undefined) return
-    const sizes = commands.map(command => [command.participant, commandBytes(command)] as const)
-    const known =
-      outcome.kind === 'committed'
-        ? { outcome: outcome.recalled ? ('recalled' as const) : ('committed' as const) }
-        : outcome.kind === 'rolled-back'
-          ? { outcome: 'rolled-back' as const }
-          : {
-              outcome:
-                outcome.kind === 'unknown' ? ('commit-unknown' as const) : ('unavailable' as const),
-              diagnostic: outcome.diagnostic,
-            }
-    try {
-      report({
-        tenant: book.tenantText,
-        session: book.session,
-        execution,
-        operation: written.operation,
-        storageOperation,
-        method: written.method,
-        recordBytes: sizes.find(([participant]) => participant === 'execution-record')?.[1] ?? 0,
-        bytes: sizes.reduce((total, [, size]) => total + size, 0),
-        batchBytes: prepared.batchBytes + BATCH_OVERHEAD_BYTES,
-        blobBytes: prepared.blobs.reduce(
-          (sum, blob) => sum + Buffer.byteLength(blob.payload, 'utf8'),
-          0,
-        ),
-        facts: prepared.records.length,
-        diagnostic: null,
-        ...known,
-      })
-    } catch {}
   }
 
   function settleCommitted<T>(
@@ -1207,6 +1192,10 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     book.view = { ...prepared.view, head: Math.max(prepared.view.head, pub) }
     const execution = job.written.execution as AgentExecutionId
     const { dropped } = foldFull(book.full, execution, prepared, pub)
+    keepPublished(book.kept, job.execution, prepared, [
+      book.blobs,
+      job.copy.cell.state().agent.blobs,
+    ])
     const released = settleBlocks(book.refs, prepared, book, job.execution)
     book.published = pub
     counts.confirm(book.key, pub, entry?.reply.carried)
@@ -1488,7 +1477,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     ensureModelHistory,
     readAdopted,
     readRequestChoices,
-    openTenant: domainOf,
+    openTenant: tenantDomainOf,
     durability: 'storage' as const,
   }
 }

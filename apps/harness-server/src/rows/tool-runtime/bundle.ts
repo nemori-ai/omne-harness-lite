@@ -27,6 +27,9 @@ import {
   withTargetResidency,
 } from './target-policy.ts'
 import { createReleaseToolIdentity, releasePrincipalCodec } from './access.ts'
+import { toolCrossing } from './crossing.ts'
+import { slotStandings } from '../../slot-standing.ts'
+import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
 import { createReleaseEnvironment } from './environment.ts'
 import {
@@ -174,6 +177,16 @@ function inputFor(
     observerResidenceMs: config.observerResidenceMs,
     recoveryAccess,
     ...(lostContact === undefined ? {} : { lostContact }),
+    crossing: local =>
+      toolCrossing({
+        standings: slotStandings,
+        peers: holder.sql?.peers,
+        sessionOf: principal => sessionWorkOf(principal)?.session,
+        issue: async (tenant, session) => {
+          const issued = await identity.subjects.resolveSessionWork({ tenant, session })
+          return 'ok' in issued ? issued.ok : undefined
+        },
+      })(local),
   }
   return input
 }

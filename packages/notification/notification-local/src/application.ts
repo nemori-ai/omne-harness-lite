@@ -59,6 +59,7 @@ export type NotificationLocalOptions = Readonly<{
     standing: StandingItems
     zone?: (tenant: TenantId) => Promise<string | null>
     principal?: unknown
+    owns?: (tenant: TenantId) => Promise<boolean>
   }>
   clock: Clock
   timers: Timers
@@ -254,9 +255,13 @@ export async function createNotificationLocalApplication(
   const { sources, channels, strategies } = options.registry ?? held!
   const lifetime = createLifetime()
 
+  const owns = options.ports.owns ?? (() => Promise.resolve(true))
+  const deliver = async (tenant: TenantId): Promise<void> => {
+    if (await owns(tenant)) await delivery.advance(tenant)
+  }
   const { hints, look, advance, wake } = createTurns(options.timers, lifetime, report, {
-    pull: tenant => pulls.look(tenant),
-    deliver: tenant => delivery.advance(tenant),
+    pull: async tenant => ((await owns(tenant)) ? pulls.look(tenant) : null),
+    deliver,
   })
   const delivery = createDelivery({
     principal: options.ports.principal ?? null,
@@ -284,7 +289,7 @@ export async function createNotificationLocalApplication(
     const tenants = await options.sql.tenants()
     if (tenants === null) return
     for (const tenant of tenants) look(tenant)
-    await Promise.all(tenants.map(tenant => lifetime.track(delivery.advance(tenant))))
+    await Promise.all(tenants.map(tenant => lifetime.track(deliver(tenant))))
   }
   let cancelPeriodic = (): void => {}
   const schedule = () => {

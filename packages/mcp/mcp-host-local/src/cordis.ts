@@ -286,6 +286,7 @@ function eventConsumerOf(ctx: Context): EventConsumer {
   return {
     deliver: (ref, events) => ctx.get(mcpEventConsumerKey)?.deliver(ref, events) ?? later(),
     report: (ref, notice) => ctx.get(mcpEventConsumerKey)?.report(ref, notice) ?? later(),
+    receives: tenant => ctx.get(mcpEventConsumerKey)?.receives?.(tenant) ?? Promise.resolve(true),
   }
 }
 

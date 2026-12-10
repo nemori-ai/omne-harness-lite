@@ -11,7 +11,11 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  sessionDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
 import { sessionOfExecution, type ExecutionIndex } from './execution-session.ts'
 
 const OWNER = 'session-adapters/run-cancels'
@@ -87,9 +91,12 @@ export function createSessionRunCancelsPlugin() {
       let stopped = false
       const session = ctx[sessionKey]
       const logger = ctx.logger(LOGGER)
+      // Present when the assembly keeps owner domains apart; its row waits for the lookup.
+      const sessionDomainLookup = ctx.get(sessionDomainLookupKey, false)
       const cancels = createRunCancels<unknown>({
         storage: ctx[storageKey],
         tenantDomainLookup: ctx[tenantDomainLookupKey],
+        ...(sessionDomainLookup === undefined ? {} : { sessionDomainLookup }),
         readWork: access => session.work.readWork(access),
         cancelRun: input => session.work.cancelRun(input),
       })

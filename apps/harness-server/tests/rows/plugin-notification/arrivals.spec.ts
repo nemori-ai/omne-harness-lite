@@ -7,6 +7,7 @@ import {
   POINT_ADDED,
   arrivalRequest,
   arrivals,
+  tellArrivals,
   tenantPointsOf,
   type ExtensionShape,
 } from '../../../src/rows/plugin-notification/arrivals.ts'
@@ -92,5 +93,51 @@ describe('a point a plugin of a tenant declared is told to that tenant alone (C2
     ])
     expect(arrivals(NOTHING, told.get('bob') ?? NOTHING)).toEqual([])
     expect(tenantPointsOf(undefined)).toEqual(new Map())
+  })
+})
+
+describe('telling one tenant what arrived', () => {
+  const news = [
+    { type: POINT_ADDED, name: 'note.notes', says: 'Notes.' },
+    { type: CATEGORY_ADDED, name: 'note', says: 'Notes' },
+  ] as const
+  const world = (owns: boolean, answer = 'done') => {
+    const sent: string[] = []
+    const warned: string[] = []
+    return {
+      sent,
+      warned,
+      ports: {
+        owns: async () => owns,
+        send: async (arrival: { name: string }) => {
+          sent.push(arrival.name)
+          return answer
+        },
+        warn: (line: string) => void warned.push(line),
+      },
+    }
+  }
+
+  it('is done by the process that does the tenant’s work: every arrival is sent, in order', async () => {
+    const w = world(true)
+    await tellArrivals(w.ports, 't-1', news)
+    expect(w.sent).toEqual(['note.notes', 'note'])
+    expect(w.warned).toEqual([])
+  })
+
+  it('is left to that process by every other one: nothing is sent and nothing is warned of', async () => {
+    const w = world(false)
+    await tellArrivals(w.ports, 't-1', news)
+    expect(w.sent).toEqual([])
+    expect(w.warned).toEqual([])
+  })
+
+  it('warns of each arrival Notification did not take', async () => {
+    const w = world(true, 'refused')
+    await tellArrivals(w.ports, 't-1', news)
+    expect(w.warned).toEqual([
+      'tenant t-1: point-added note.notes not told: refused',
+      'tenant t-1: category-added note not told: refused',
+    ])
   })
 })

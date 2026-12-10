@@ -1,6 +1,10 @@
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { JsonValue } from '@omne-harness/sql-contract'
-import type { ParticipantModule, ParticipantReply } from '@omne-harness/sql-contract/worker'
+import type {
+  ParticipantModule,
+  ParticipantPort,
+  ParticipantReply,
+} from '@omne-harness/sql-contract/worker'
 import {
   blobDigest,
   canonicalText,
@@ -12,7 +16,10 @@ import {
 import { publishedEvents } from './execution-events.ts'
 import { findPreadmission, preadmissionRecord } from './read-preadmission.ts'
 import { packText } from '@omne-harness/sql-contract/worker'
-import { big, oneRow, text, type Executor, type Row } from './support.ts'
+import { big, oneRow, readVersion, text, type Executor, type Row } from './support.ts'
+import { parsedSnapshots } from './parsed-snapshots.ts'
+import { indexAfter } from './work-carried.ts'
+import type { CarriedAfter, PublicationCarried } from '../work-cache.ts'
 import { storeSharedBlob } from './shared-blobs.ts'
 import { storeExecutionBlock } from './execution-blocks.ts'
 import { parseAdoption, writeAdoption, type AdoptionWrite } from './adoption.ts'
@@ -253,8 +260,7 @@ function brokenItem(raw: JsonValue | undefined, execution: string): string {
   return `the item ${String(found['family'])}/${String(found['item'])} of ${String(bytes)} bytes`
 }
 
-// A publication, or the first rule it breaks: a refusal that does not name its rule cannot be told
-// from any other.
+// A publication, or the first rule it breaks: a refusal that does not name its rule is untellable.
 function parseWrite(raw: JsonValue | undefined): Write | string {
   if (!isJson(raw)) return 'not an object'
   const head = parseHead(raw)
@@ -442,7 +448,7 @@ function writeIndex(port: Executor, write: Write): void {
   }
 }
 
-function publish(port: Executor, write: Write): ParticipantReply {
+function publish(port: ParticipantPort, write: Write): ParticipantReply {
   const { tenant, session, execution } = write
   const original = oneRow(
     port,
@@ -500,12 +506,70 @@ function publish(port: Executor, write: Write): ParticipantReply {
   if (broken !== null) return { kind: 'failed', diagnostic: broken }
   if (write.settledBy !== null) reclaim(port, tenant, execution, next, write.settledBy)
   const touched = [execution, ...write.boundaries.map(boundary => boundary.execution)]
-  const carried = publishedEvents(port, { tenant, session }, next, touched)
+  const carried = carriedOf(port, { tenant, session }, next, touched)
   return {
     kind: 'participated',
-    response: { published: String(next), digest: write.digest },
+    response: {
+      published: String(next),
+      digest: write.digest,
+      batch: {
+        tenant,
+        session,
+        revision: String(next),
+        directory: executionPendingProjection(port, tenant, session),
+      },
+    },
     ...(carried === undefined ? {} : { carried }),
   }
+}
+
+// What makes a session pending for execution, or stops it: the tenant's view follows here.
+function executionPendingProjection(
+  port: ParticipantPort,
+  tenant: string,
+  session: string,
+): JsonValue {
+  const outstanding = oneRow(
+    port,
+    'SELECT 1 AS one FROM er_execution WHERE tenant = ? AND session = ? AND settled IS NULL LIMIT 1',
+    [tenant, session],
+  )
+  return {
+    kind: 'projection',
+    ops: [
+      {
+        kind: outstanding === undefined ? 'pending-remove' : 'pending',
+        row: { tenant, reason: 'execution', session },
+      },
+    ],
+  }
+}
+
+// What the caller reads next: the events this publication added, and the index of the session after it.
+function carriedOf(
+  port: ParticipantPort,
+  scope: Readonly<{ tenant: string; session: string }>,
+  next: bigint,
+  touched: readonly string[],
+): string | undefined {
+  const events = publishedEvents(port, scope, next, touched)
+  const after = afterPublication(port, scope)
+  if (events === undefined && after === undefined) return undefined
+  const carried: PublicationCarried = {
+    ...(events === undefined ? {} : { events }),
+    ...(after === undefined ? {} : { after }),
+  }
+  return JSON.stringify(carried)
+}
+
+function afterPublication(
+  port: ParticipantPort,
+  scope: Readonly<{ tenant: string; session: string }>,
+): CarriedAfter | undefined {
+  const version = readVersion(port, scope)
+  if (version === undefined) return undefined
+  const snapshot = parsedSnapshots.covering(port, scope.tenant, scope.session, BigInt(version.tail))
+  return snapshot === 'behind' ? undefined : indexAfter(port, scope, snapshot)
 }
 
 function reclaim(

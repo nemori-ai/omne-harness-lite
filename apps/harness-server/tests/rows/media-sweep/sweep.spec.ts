@@ -1,28 +1,15 @@
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { TenantDomainListing } from '@omne-harness/sql-contract'
+import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
 import {
+  heldSweeps,
   sweepTenant,
   tenantKey,
-  tenantsToSweep,
   type MediaSweepPorts,
 } from '../../../src/rows/media-sweep/sweep.ts'
 
 const text = (digit: string) =>
   JSON.stringify({ organization: `org_${digit.repeat(26)}`, account: `acc_${digit.repeat(26)}` })
-const entry = (tenant: string, kind: 'tenant' | 'system' = 'tenant') =>
-  ({
-    tenant,
-    domain: {
-      scope: kind === 'tenant' ? { kind, tenant } : { kind },
-      transactionDomain: `d/${tenant}`,
-    },
-  }) as never
-const ready = (...entries: never[]): TenantDomainListing => ({
-  kind: 'ready',
-  revision: '1',
-  entries,
-})
 const encoded = (tenant: TenantId) => {
   const made = tenantCodec.encode(tenant)
   return made.ok ? made.value : ''
@@ -88,24 +75,7 @@ describe('one round of the media sweep for a tenant', () => {
   })
 })
 
-describe('the tenants the start sweeps', () => {
-  it('are those that have a storage domain of their own, each by its one key', async () => {
-    const listing = async () =>
-      ready(entry(text('1')), entry(text('3'), 'system'), entry('not a tenant'), entry(text('2')))
-    expect(await tenantsToSweep(listing)).toEqual([text('1'), text('2')])
-  })
-
-  it.each([
-    ['is denied', async (): Promise<TenantDomainListing> => ({ kind: 'denied' })],
-    [
-      'is unavailable',
-      async (): Promise<TenantDomainListing> => ({ kind: 'unavailable', diagnostic: 'off' }),
-    ],
-    ['breaks', async (): Promise<TenantDomainListing> => Promise.reject(new Error('off'))],
-  ])('are not known when the listing %s: the start throws', async (_, listing) => {
-    await expect(tenantsToSweep(listing)).rejects.toThrow()
-  })
-
+describe('the key of a tenant', () => {
   it('keys a tenant the same however its text is written', () => {
     const one = text('1')
     const other = JSON.stringify({
@@ -114,5 +84,79 @@ describe('the tenants the start sweeps', () => {
     })
     expect(tenantKey(other)).toBe(tenantKey(one))
     expect(tenantKey('not a tenant')).toBeNull()
+  })
+})
+
+describe('the rounds of the tenants this process holds', () => {
+  const RETRY = { retryMs: 60_000, retryCapMs: 480_000 }
+  const settle = async (): Promise<void> => {
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve()
+  }
+  function rounds(answer: Swept | 'fail') {
+    const time = simulatedTime({ wall: Date.parse('2026-10-19T00:00:00.000Z') })
+    const { ports, swept } = world(answer)
+    const held = new Set<string>()
+    const warned: unknown[] = []
+    const sweeps = heldSweeps(time.source, ports, () => [...held], {
+      ...RETRY,
+      warn: error => warned.push(error),
+    })
+    return { time, swept, held, warned, sweeps }
+  }
+
+  it('sweeps a tenant at a wake only while the tenant is held', async () => {
+    const { swept, held, sweeps } = rounds({ removed: 0, more: false, next: null })
+    sweeps.wake(text('1'))
+    await settle()
+    expect(swept).toEqual([])
+    held.add(text('1'))
+    sweeps.wake(text('1'))
+    sweeps.wake(text('2'))
+    await settle()
+    expect(swept).toEqual([{ tenant: text('1'), limit: 7 }])
+  })
+
+  it('comes back at the first expiry while the tenant is held', async () => {
+    const { time, swept, held, sweeps } = rounds({
+      removed: 0,
+      more: false,
+      next: '2026-10-19T00:10:00.000Z',
+    })
+    held.add(text('1'))
+    sweeps.wake(text('1'))
+    await settle()
+    time.advance(10 * 60_000)
+    await settle()
+    expect(swept).toHaveLength(2)
+  })
+
+  it('sweeps nothing at an expiry that comes after the hold ended, and waits for nothing more', async () => {
+    const { time, swept, held, sweeps } = rounds({
+      removed: 0,
+      more: false,
+      next: '2026-10-19T00:10:00.000Z',
+    })
+    held.add(text('1'))
+    sweeps.wake(text('1'))
+    await settle()
+    held.delete(text('1'))
+    time.advance(10 * 60_000)
+    await settle()
+    expect(swept).toHaveLength(1)
+    expect(time.pending()).toBe(0)
+  })
+
+  it('warns of a sweep that did not answer and tries again after the wait of the row', async () => {
+    const { time, swept, held, warned, sweeps } = rounds('fail')
+    held.add(text('1'))
+    sweeps.wake(text('1'))
+    await settle()
+    expect(warned).toHaveLength(1)
+    time.advance(59_999)
+    await settle()
+    expect(swept).toHaveLength(1)
+    time.advance(1)
+    await settle()
+    expect(swept).toHaveLength(2)
   })
 })

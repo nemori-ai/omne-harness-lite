@@ -1,6 +1,8 @@
 import type { ContentBlock } from '@omne-harness/content-block'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   loopObligations,
+  type Failure,
   type ActionId,
   type EffectIntent,
   type LoopObligation,
@@ -10,7 +12,7 @@ import {
   type PendingCall,
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
-import type { ToolInvokeRequest } from '@omne-harness/tool-contract'
+import type { ToolInvokeRequest, ToolRuntime } from '@omne-harness/tool-contract'
 import { askTool } from '../contact.ts'
 import { agentEvidence, toolConsumption } from '../identities.ts'
 import { fixedRequestOf, toolRequestMaterial } from '../tool-calls.ts'
@@ -46,6 +48,18 @@ export const openActions = (view: LoopRecordView): ReadonlySet<ActionId> =>
 
 export const slotIndex = (view: LoopRecordView, owed: OutsideCall): number =>
   view.acts.filter(act => act.call === owed.call).findIndex(act => act.action === owed.action)
+
+type Placing<P> = Pick<ToolRuntime<P, ContentBlock>, 'placing'>
+export const slotNamed = (slot: string | undefined): Readonly<{ slot?: string }> =>
+  slot === undefined ? {} : { slot }
+
+export async function slotOf<P>(
+  tools: Placing<P>,
+  input: Parameters<NonNullable<Placing<P>['placing']>>[0],
+): Promise<string | undefined> {
+  const said: unknown = await tools.placing?.(input)?.catch(() => undefined)
+  return typeof said === 'string' && said !== '' ? said : undefined
+}
 
 const unbound = (effect: EffectIntent): EffectIntent => {
   const { pending } = effect
@@ -162,6 +176,26 @@ export class CallLife<P, B extends ContentBlock> {
     request: ToolInvokeRequest,
     entry: LoopRecordEntry,
   ): Promise<Step> {
+    const intent = await this.intentOf(read, action, request)
+    if ('failure' in intent) return this.host.unless(intent.failure)
+    return this.host.commit(read, call, phase, { append: [entry], effects: [intent.ok] })
+  }
+
+  async intendAll(
+    read: LoopRecordRead,
+    call: number,
+    phase: string,
+    entries: readonly LoopRecordEntry[],
+    effects: readonly EffectIntent[],
+  ): Promise<Step> {
+    return this.host.commit(read, call, phase, { append: entries, effects })
+  }
+
+  async intentOf(
+    read: LoopRecordRead,
+    action: ActionId,
+    request: ToolInvokeRequest,
+  ): Promise<Outcome<EffectIntent, Failure>> {
     const { host } = this
     const consumer = loopConsumer(host.execution, action)
     const limits = { ...request.limits, scopeBudget: host.toolConcurrency }
@@ -173,7 +207,8 @@ export class CallLife<P, B extends ContentBlock> {
       value,
       readers: 'until-release',
     })
-    if ('failure' in fixed) return host.unless(fixed.failure)
+    if ('failure' in fixed) return fixed
+    const slot = await slotOf(host.deps.tools, { ...host.access, request: { ...request, limits } })
     const pending: PendingCall = {
       kind: 'tool',
       purpose: 'action',
@@ -182,12 +217,10 @@ export class CallLife<P, B extends ContentBlock> {
       consumption: toolConsumption(host.execution, action),
       position: consumer,
       fixed: fixed.ok,
+      ...slotNamed(slot),
     }
     this.made.add(action)
-    return host.commit(read, call, phase, {
-      append: [entry],
-      effects: [{ action, pending, authority: host.authority }],
-    })
+    return succeed({ action, pending, authority: host.authority })
   }
 
   async quiet(read: LoopRecordRead | null): Promise<boolean> {
@@ -306,7 +339,8 @@ export class CallLife<P, B extends ContentBlock> {
     // A hand-over whose answer is lost, or that Tool cannot answer now, is sent again as it was (Agent SPEC 245, 256).
     const { tools } = this.host.deps
     const lost = { kind: 'association-unknown' } as const
-    const invoked = await tools.invoke({ ...this.host.access, request }).catch(() => lost)
+    const handed = { ...this.host.access, request, ...slotNamed(pending.slot) }
+    const invoked = await tools.invoke(handed).catch(() => lost)
     if (invoked.kind === 'association-unknown') {
       this.made.delete(effect.action)
       return 'idle'

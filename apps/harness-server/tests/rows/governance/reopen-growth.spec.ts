@@ -35,8 +35,9 @@ import { prepareInstalledTenantGovernance } from '../../../src/rows/governance/t
 import { createToolGovernanceDefinitionSource } from '../../../src/rows/governance/tool-definition-source.ts'
 import type { TenantGovernanceOptions } from '../../../src/rows/governance/tenant-runtime.ts'
 import { deriveTransactionDomain } from '../../../src/rows/session-storage/directory.ts'
+import type { TenantUnitGate, UnitHold } from '../../../src/unit-gate.ts'
 import {
-  SESSION_COMPOSITE_PARTICIPANTS,
+  TENANT_DOMAIN_PARTICIPANTS,
   compositeManifestDigest,
 } from '../../../src/rows/session-storage/composite.ts'
 import { COMBINATION_VERSION } from '../../../src/rows/agent-journal/config.ts'
@@ -53,7 +54,7 @@ afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close()
 })
 
-async function governedTenant() {
+async function governedTenant(unit?: TenantUnitGate) {
   const release = await loadProductionRelease()
   if (release.kind !== 'trusted') throw new Error(JSON.stringify(release))
   const materials = await productionStorageCatalog(async () => release)
@@ -117,7 +118,7 @@ async function governedTenant() {
     ...domain,
     combinationVersion: COMBINATION_VERSION,
     manifestDigest: session.digest,
-    participants: SESSION_COMPOSITE_PARTICIPANTS,
+    participants: TENANT_DOMAIN_PARTICIPANTS,
   })
   if (registeredSession.kind !== 'registered') throw new Error(JSON.stringify(registeredSession))
   const categories = createCategoryPoint()
@@ -182,6 +183,7 @@ async function governedTenant() {
       ),
       release,
       installationConcurrency: LOCAL_GOVERNANCE_OPENING.installationConcurrency,
+      ...(unit === undefined ? {} : { unit }),
       permissionDeclarations: () => release.manifest.entries.map(releasedDeclaration),
       organizationTargets: sources.targets,
       categories,
@@ -202,11 +204,13 @@ async function governedTenant() {
     warnings,
     deploymentRef: scope.deploymentId,
     files: { identity: file('system.identity'), tenant: file(domain.transactionDomain) },
+    scope,
+    caller: { principal, tenant: registered.tenant },
   }
 }
 
 function storedBytes(file: string) {
-  const db = new DatabaseSync(file, { readOnly: true })
+  const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
   try {
     let bytes = 0
     const tables = db
@@ -252,4 +256,77 @@ it('reopens the same tenant governance six times without growing the identity or
   }
   expect(tenant.warnings.filter(message => message.startsWith('settings catalog'))).toEqual([])
   expect(after[5]).toEqual(after[1])
+}, 120000)
+
+/** A tenant whose governance a provider has open, as after a restart that left its scope open; then the unit answers these. */
+async function withProviderOpen(...answers: UnitHold[]) {
+  let asked = 0
+  const tenant = await governedTenant({
+    hold: async () => {
+      asked += 1
+      return asked === 1 ? { kind: 'held' } : (answers.shift() ?? { kind: 'held' })
+    },
+  })
+  const provider = await tenant.prepare().open()
+  if (provider.kind !== 'created') throw new Error(JSON.stringify(provider))
+  return { tenant, provider, asked: () => asked - 1 }
+}
+
+it('opens nothing while the tenant unit cannot be asked, and asks it again at the next opening: held then, it opens as the provider', async () => {
+  const { tenant, provider, asked } = await withProviderOpen({
+    kind: 'unavailable',
+    diagnostic: 'the storage service is away',
+  })
+  const first = tenant.prepare()
+  expect(await first.open()).toMatchObject({ kind: 'unavailable', phase: 'unit' })
+  expect(await first.open()).toMatchObject({ kind: 'unavailable', phase: 'unit' })
+  expect(asked()).toBe(1)
+  expect(await provider.close()).toMatchObject({ kind: 'closed' })
+  const runtime = await tenant.prepare().open()
+  if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
+  expect([runtime.mode, asked()]).toEqual(['provider', 2])
+  expect(await runtime.close()).toMatchObject({ kind: 'closed' })
+}, 120000)
+
+it('opens as a reader where another process holds the tenant unit, without asking again', async () => {
+  const { tenant, provider, asked } = await withProviderOpen({ kind: 'elsewhere', owner: 'w1' })
+  const prepared = tenant.prepare()
+  const runtime = await prepared.open()
+  if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
+  expect([runtime.mode, asked(), await prepared.open()]).toEqual(['reader', 1, runtime])
+  expect(await runtime.close()).toMatchObject({ kind: 'closed' })
+  expect(await provider.close()).toMatchObject({ kind: 'closed' })
+}, 120000)
+
+it('a reader learns that the provider opened the tenant anew only after a read of its own was refused, and a reader opened then reads again', async () => {
+  const elsewhere: UnitHold = { kind: 'elsewhere', owner: 'w1' }
+  const { tenant, provider } = await withProviderOpen(elsewhere, { kind: 'held' }, elsewhere)
+  const page = (runtime: { service: typeof provider.service }) =>
+    runtime.service.readCatalog(tenant.caller, {
+      scope: tenant.scope,
+      mode: 'management',
+      targets: [],
+      cursor: null,
+      limit: 10,
+    })
+  const reader = await tenant.prepare().open()
+  if (reader.kind !== 'created' || reader.mode !== 'reader') throw new Error(JSON.stringify(reader))
+  expect(await page(reader)).toMatchObject({ kind: 'page' })
+  expect(await provider.close()).toMatchObject({ kind: 'closed' })
+  const anew = await tenant.prepare().open()
+  if (anew.kind !== 'created') throw new Error(JSON.stringify(anew))
+  expect([anew.mode, anew.epoch === reader.epoch]).toEqual(['provider', false])
+  // The reader asks the storage nothing more until one of its own reads is refused.
+  expect(await reader.superseded()).toBe(false)
+  expect(await page(reader)).toMatchObject({ kind: 'unavailable' })
+  expect(await reader.superseded()).toBe(true)
+  expect(await reader.close()).toMatchObject({ kind: 'closed' })
+  const follower = await tenant.prepare().open()
+  if (follower.kind !== 'created' || follower.mode !== 'reader')
+    throw new Error(JSON.stringify(follower))
+  expect([follower.mode, follower.epoch]).toEqual(['reader', anew.epoch])
+  expect(await page(follower)).toMatchObject({ kind: 'page' })
+  expect(await follower.superseded()).toBe(false)
+  expect(await follower.close()).toMatchObject({ kind: 'closed' })
+  expect(await anew.close()).toMatchObject({ kind: 'closed' })
 }, 120000)

@@ -80,6 +80,7 @@ describe('the ./participants entry', () => {
       'SESSION_COMPACTION_INPUT_CHECK_HANDLER',
       'SESSION_ENTRY_MESSAGE_HANDLER',
       'SESSION_EXECUTION_HANDLER',
+      'SESSION_EXECUTION_SESSION_HANDLER',
       'SESSION_FORK_CALL_HANDLER',
       'SESSION_HISTORY_ROOT_HANDLER',
       'SESSION_INPUT_HANDLER',
@@ -132,6 +133,7 @@ describe('the ./participants entry', () => {
       'preadmissionFacts',
       'publishedCountsOf',
       'readCachedSessionWork',
+      'readSessionExecution',
       'registerSessionNotifier',
       'runLiveGuardFacts',
       'sessionCheckDigest',
@@ -171,8 +173,16 @@ describe('the ./participants entry', () => {
   it('re-exports the one landing, which takes values only from the reply reader and the work cache', () => {
     const text = readFileSync(join(root, 'src', 'participants.ts'), 'utf8')
     expect(text).toContain("} from './committed.ts'")
-    expect(valuesOf('committed.ts')).toEqual(['./session-reply.ts', './work-cache.ts'])
-    expect(valuesOf('session-reply.ts')).toEqual(['@omne-harness/legal-identity', './codec.ts'])
+    expect(valuesOf('committed.ts')).toEqual([
+      './session-reply.ts',
+      './session-projection.ts',
+      './work-cache.ts',
+    ])
+    expect(valuesOf('session-reply.ts')).toEqual([
+      '@omne-harness/legal-identity',
+      './codec.ts',
+      './session-projection.ts',
+    ])
   })
 })
 

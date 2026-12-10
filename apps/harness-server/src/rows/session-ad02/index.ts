@@ -9,7 +9,11 @@ import {
   sessionTransactionsKey,
   sessionWorkPrincipalsKey,
 } from '@omne-harness/session-cordis-contract/cordis'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  sessionDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
 import { defineRow } from '../../row.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 
@@ -19,6 +23,7 @@ const INJECTS = [
   sessionTransactionsKey,
   storageKey,
   tenantDomainLookupKey,
+  sessionDomainLookupKey,
   agentJournalKey,
   sessionExecutionStatusKey,
   agentJournalEntriesKey,

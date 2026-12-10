@@ -52,12 +52,17 @@ import {
 import {
   EXECUTION_RECORD_HANDLERS,
   SESSION_EXECUTION_HANDLER,
+  SESSION_EXECUTION_SESSION_HANDLER,
   SESSION_READ_PROTOCOL,
   decodeExecutionRecordEvents,
   decodeSessionExecution,
 } from '@omne-harness/session-storage-sql/participants'
-import type { DomainRef } from '@omne-harness/sql-contract'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import type { DomainRef, SessionDomainLookup } from '@omne-harness/sql-contract'
+import {
+  sessionDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
 import {
   createSessionLogJournal,
   materialSessionOf,
@@ -68,10 +73,10 @@ import { adoptedRequestsOf } from './adopted-requests.ts'
 import { EXEC_FAMILY } from '../journal/items.ts'
 import { readOpenItems } from './item-read.ts'
 import { readerOf, readOpenExecutions } from './journal-read.ts'
-import { readKeptValue } from './kept-blobs.ts'
+import { resolveSessionDomain, type JournalStateSource } from './journal-state.ts'
+import { readKeptValue, type KeptBlobsOptions } from './kept-blobs.ts'
 import { SessionKeptValues } from './kept-values.ts'
 import { sessionLoopGraphs } from './loop-graphs.ts'
-import { resolveDomain } from './journal-state.ts'
 import { announcePublished } from './published-queue.ts'
 import { createSqlCompactionInputs } from './compaction-inputs-sql.ts'
 import { readGuidanceHistory } from './guidance-history.ts'
@@ -111,8 +116,8 @@ const unavailable = (diagnostic: string): Failure => ({
 const isSettled = (value: unknown): value is ReceptionSettled =>
   typeof value === 'object' && value !== null && 'kind' in value
 
-async function indexedSession<P>(
-  options: ExecutionRoutedJournalOptions<P>,
+async function indexedSession(
+  options: JournalStateSource,
   tenant: string,
   execution: Scope['execution'],
   action: string,
@@ -129,11 +134,17 @@ async function indexedSession<P>(
         found.kind === 'unregistered' ? 'the tenant has no transaction domain' : found.diagnostic,
       ),
     )
+  // Apart owner domains keep the session-side index out of the tenant domain: the map read here
+  // is the tenant's copy. One domain for everything keeps the index where the commits write it.
+  const handler =
+    options.sessionDomainLookup === undefined
+      ? SESSION_EXECUTION_HANDLER
+      : SESSION_EXECUTION_SESSION_HANDLER
   let result
   try {
     result = await options.storage.read({
       domain: found.domain,
-      handler: SESSION_EXECUTION_HANDLER,
+      handler,
       protocol: SESSION_READ_PROTOCOL,
       requestKey: randomUUID(),
       input: { tenant, execution },
@@ -155,7 +166,8 @@ async function settledAt<P>(
 ): Promise<ReceptionSettled | null> {
   const tenant = tenantCodec.encode(scope.tenant)
   if (!tenant.ok) return null
-  const domain = await resolveDomain(options.tenantDomainLookup, tenant.value)
+  // The execution's items and events are the session's own facts.
+  const domain = await resolveSessionDomain(options, tenant.value, session)
   if (domain.kind !== 'ready') return null
   const read = readerOf(options.storage, domain.domain)
   const at = { tenant: tenant.value, session, execution: scope.execution }
@@ -215,6 +227,29 @@ function sourced<P, A>(
   if (named === null || named.tenant !== tenant.value)
     return Promise.resolve(fail(unavailable('the material source names no session of this tenant')))
   return call(journals.forSession({ tenant: input.tenant, session: named.session }).materials)
+}
+
+/** Where the rows kept for a session are read: its own domain when sessions keep theirs apart, found by the session or by its execution. */
+export function keptIn(options: JournalStateSource, unplaced: string): KeptBlobsOptions {
+  const { storage, tenantDomainLookup } = options
+  if (options.sessionDomainLookup === undefined) return { storage, tenantDomainLookup }
+  return {
+    storage,
+    tenantDomainLookup,
+    keptDomain: async (tenant, { session, execution }) => {
+      if (session !== undefined) return resolveSessionDomain(options, tenant, session)
+      if (execution === undefined) return { kind: 'unavailable', diagnostic: unplaced }
+      const of = execution as Scope['execution']
+      const indexed = await indexedSession(options, tenant, of, 'read-loop-graph')
+      if ('ok' in indexed) return resolveSessionDomain(options, tenant, indexed.ok)
+      const diagnostic = `the session of execution ${execution} is not known`
+      return { kind: 'unavailable', diagnostic }
+    },
+  }
+}
+
+export function executionLoopGraphs(options: JournalStateSource): LoopGraphs<unknown> {
+  return sessionLoopGraphs(keptIn(options, 'the graph is asked for without its execution'))
 }
 
 export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalOptions<P>) {
@@ -389,10 +424,7 @@ export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalO
   }
 
   const compactionInputs = createSqlCompactionInputs({
-    storage: options.storage,
-    tenantDomainLookup: options.tenantDomainLookup,
-    sessionAccessCheck: options.sessionAccessCheck,
-    combination: options.combination,
+    ...options,
     async sessionOf(input) {
       const route = await routeOf(input, 'compaction-input')
       return 'failure' in route ? route : succeed(route.ok.session)
@@ -602,7 +634,7 @@ class SessionLogExecutionLog extends SessionExecutionLogService {
   readonly openTenant: SessionExecutionLog['openTenant']
   readonly unsettled: SessionExecutionLog['unsettled']
 
-  constructor(ctx: Context, open: TenantOpening) {
+  constructor(ctx: Context, open: TenantOpening, where: JournalStateSource) {
     super(ctx)
     let active = true
     ctx.effect(() => () => {
@@ -627,7 +659,9 @@ class SessionLogExecutionLog extends SessionExecutionLogService {
         return unread(failure.kind === 'unavailable' ? failure.diagnostic : failure.kind)
       }
       const scope = { tenant: text.value, session }
-      const read = await readOpenExecutions(readerOf(ctx.storage, domain.ok), scope, 'settled')
+      const own = await resolveSessionDomain(where, text.value, session)
+      if (own.kind === 'unavailable') return unread(own.diagnostic)
+      const read = await readOpenExecutions(readerOf(ctx.storage, own.domain), scope, 'settled')
       return read.kind === 'unavailable' ? read : { kind: 'read', executions: read.executions }
     }
   }
@@ -691,6 +725,10 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
         logger.warn(`${line}: ${String(item.diagnostic)}`)
       else logger.debug(line)
     }
+    const sessionDomainLookup: SessionDomainLookup | undefined = ctx.get(
+      sessionDomainLookupKey,
+      false,
+    )
     const routed = createExecutionRoutedJournal<unknown>({
       derived: { admission: kind => ctx.get(sessionDerivedInputsKey)?.admission(kind) ?? null },
       published: (tenant, session, execution) =>
@@ -745,6 +783,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
       ...(directory === undefined ? {} : { directory }),
       storage: ctx.storage,
       tenantDomainLookup: ctx.tenantDomainLookup,
+      ...(sessionDomainLookup === undefined ? {} : { sessionDomainLookup }),
       sessionAccessCheck: ctx.sessionAccessCheck,
       combination: {
         combinationVersion: config.combinationVersion,
@@ -784,8 +823,13 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
         ),
     )
     new SessionLogLoopJournal(ctx, routed.loopJournal)
-    const kept = { storage: ctx.storage, tenantDomainLookup: ctx.tenantDomainLookup }
-    new SessionLoopGraphs(ctx, sessionLoopGraphs(kept))
+    const where = {
+      storage: ctx.storage,
+      tenantDomainLookup: ctx.tenantDomainLookup,
+      ...(sessionDomainLookup === undefined ? {} : { sessionDomainLookup }),
+    }
+    new SessionLoopGraphs(ctx, executionLoopGraphs(where))
+    const kept = keptIn(where, 'the value is asked for without its session')
     new SessionKeptValues(ctx, input => readKeptValue(kept, input))
     new SessionExecutionStatus(ctx, routed.status)
     new SessionLogJournalEntries(ctx, routed.entries)
@@ -796,7 +840,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
     new SessionLogReceptionTargets(ctx, routed.targets)
     new SessionLogToolReceptionTargets(ctx, routed.toolTargets)
     new SessionLogAdoptedRequests(ctx, routed.adoptedRequests)
-    new SessionLogExecutionLog(ctx, routed.openTenant)
+    new SessionLogExecutionLog(ctx, routed.openTenant, where)
     ctx.effect(() => () => routed.close())
   }
 }

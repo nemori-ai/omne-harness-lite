@@ -186,6 +186,7 @@ type Run =
       kind: 'participated'
       reply: ParticipatedReply
       provided: ReadonlyMap<string, JsonValue>
+      written: ReadonlySet<string>
     }>
   | Readonly<{ kind: 'stopped'; reply: RecordedReply }>
   | Readonly<{ kind: 'environment'; error: unknown }>
@@ -316,14 +317,19 @@ function runOne(
   if (judged === null) return failed('invalid_reply')
   if (judged.reply.kind === 'participated') {
     if (gateway.dataFailure) return failed('sql_error')
-    return { kind: 'participated', reply: judged.reply, provided }
+    return { kind: 'participated', reply: judged.reply, provided, written: gateway.written }
   }
   if (judged.reply.kind === 'failed') return failed('participant_reported', judged.reply.diagnostic)
   return { kind: 'stopped', reply: judged.reply }
 }
 
 export type Outcome =
-  | Readonly<{ kind: 'participated'; entries: (ParticipatedEntry | StoppingEntry)[] }>
+  | Readonly<{
+      kind: 'participated'
+      entries: (ParticipatedEntry | StoppingEntry)[]
+      /** The tables the participants of the operation may have written. */
+      wrote: readonly string[]
+    }>
   | Readonly<{ kind: 'stopped'; entries: (ParticipatedEntry | StoppingEntry)[] }>
   | Readonly<{ kind: 'environment'; error: unknown }>
 
@@ -339,6 +345,7 @@ export function runParticipants(
   const cell = new Map<string, JsonValue>()
   const factsOf = new Map(request.commands.map(command => [command.participant, command.facts]))
   const carrying: Carrying[] = []
+  const wrote = new Set<string>()
   let responseBytes = 0
   for (const name of order) {
     const descriptor = descriptors.get(name) as ParticipantDescriptor
@@ -370,13 +377,18 @@ export function runParticipants(
     }
     if (reply.kind === 'participated' && run.kind === 'participated') {
       for (const [id, value] of run.provided) cell.set(id, value)
+      for (const table of run.written) wrote.add(table)
       entries.push({ participant: name, protocol: descriptor.protocol, reply })
       continue
     }
     entries.push({ participant: name, protocol: descriptor.protocol, reply } as StoppingEntry)
     return { kind: 'stopped', entries: withinBudget(entries, carrying, responseBytes, env) }
   }
-  return { kind: 'participated', entries: withinBudget(entries, carrying, responseBytes, env) }
+  return {
+    kind: 'participated',
+    entries: withinBudget(entries, carrying, responseBytes, env),
+    wrote: [...wrote].sort(),
+  }
 }
 
 type Carrying = Readonly<{ at: number; size: number; carried: number }>

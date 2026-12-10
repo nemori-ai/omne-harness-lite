@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import {
   combinationManifest,
@@ -28,6 +29,7 @@ export type WorkerState = {
   db: DatabaseSync | null
   readonly modules: ModuleCache
   writeGeneration: number | null
+  scope: StorageScope | null
 }
 
 export function readWriteGeneration(db: DatabaseSync): number {
@@ -172,12 +174,28 @@ function isStatic(error: unknown): boolean {
   )
 }
 
-function failure(step: string, error: unknown, creating: boolean): OpenReply {
+function fileIdentityOf(file: string): Readonly<{ dev: number; ino: number }> | undefined {
+  try {
+    const stats = statSync(file)
+    return { dev: Number(stats.dev), ino: Number(stats.ino) }
+  } catch {
+    return undefined
+  }
+}
+
+function failure(env: WorkerEnv, step: string, error: unknown, creating: boolean): OpenReply {
   const diagnostic =
     error instanceof Error && isStatic(error) ? error.message : describeError(step, error)
   if (error instanceof CommitUncertain)
     return creating ? { kind: 'unknown', diagnostic } : { kind: 'transient', diagnostic }
-  if (creating) return { kind: 'create_failed', diagnostic }
+  if (creating) {
+    const identity = fileIdentityOf(env.file)
+    return {
+      kind: 'create_failed',
+      diagnostic,
+      ...(identity === undefined ? {} : { identity }),
+    }
+  }
   if (!isStatic(error) && (isTransientError(error) || loadFailure(error) === 'transient'))
     return { kind: 'transient', diagnostic }
   return { kind: 'quarantined', diagnostic }
@@ -201,11 +219,13 @@ async function createDomain(
     insertRegistration(db, create)
   })
   state.writeGeneration = 1
+  const identity = fileIdentityOf(env.file)
   return {
     kind: 'ready',
     scope: create.scope,
     singletons: findSingletons(db, plan.participants),
     created: true,
+    ...(identity === undefined ? {} : { identity }),
   }
 }
 
@@ -232,7 +252,29 @@ async function reopenDomain(
     else if (!sameRegistration(stored, declared))
       throw new DomainFault('declared_registration_conflict')
   })
-  return { kind: 'ready', scope, singletons: findSingletons(db, plan.participants), created: false }
+  const identity = fileIdentityOf(env.file)
+  return {
+    kind: 'ready',
+    scope,
+    singletons: findSingletons(db, plan.participants),
+    created: false,
+    ...(identity === undefined ? {} : { identity }),
+  }
+}
+
+/** The scope a domain opens under: its binding's, else the one it is created with. */
+function scopeOfBinding(
+  binding: ReturnType<typeof readBinding>,
+  domain: string,
+  create: RegistrationSpec | null,
+): Readonly<{ scope: StorageScope }> | (OpenReply & { kind: 'absent' | 'quarantined' }) {
+  if (binding === null && create === null) return { kind: 'absent' }
+  if (binding !== null && binding.transaction_domain !== domain)
+    return { kind: 'quarantined', diagnostic: 'binding_domain_mismatch' }
+  const scope = binding === null ? create?.scope : parseScope(binding.scope)
+  if (scope === undefined || scope === null)
+    return { kind: 'quarantined', diagnostic: 'binding_scope_invalid' }
+  return { scope }
 }
 
 export async function openDomain(
@@ -245,29 +287,29 @@ export async function openDomain(
   try {
     db = new DatabaseSync(env.file, { timeout: env.lockWaitMs })
   } catch (error) {
-    return failure('open_failed', error, creating)
+    return failure(env, 'open_failed', error, creating)
   }
   state.db = db
   try {
+    // Set before the first access, so the lock is taken with it and no other connection maps the log.
+    if (env.exclusive) db.exec('pragma locking_mode = EXCLUSIVE')
     const version = (db.prepare('select sqlite_version() as v').get() as { v: string }).v
     if (!isSupportedSqliteVersion(version))
       return { kind: 'quarantined', diagnostic: 'sqlite_version_below_floor' }
     const pragmas = applyPragmas(db, env)
     if (pragmas.kind === 'mismatch') return { kind: 'quarantined', diagnostic: pragmas.diagnostic }
     const binding = readBinding(db)
-    if (binding === null && create === null) return { kind: 'absent' }
-    if (binding !== null && binding.transaction_domain !== env.domain)
-      return { kind: 'quarantined', diagnostic: 'binding_domain_mismatch' }
-    const scope = binding === null ? create?.scope : parseScope(binding.scope)
-    if (scope === undefined || scope === null)
-      return { kind: 'quarantined', diagnostic: 'binding_scope_invalid' }
-    const mode = applySyncMode(db, scope)
+    const bound = scopeOfBinding(binding, env.domain, create)
+    if ('kind' in bound) return bound
+    const { scope } = bound
+    const mode = applySyncMode(db, scope, env.domain)
     if (mode.kind === 'mismatch') return { kind: 'quarantined', diagnostic: mode.diagnostic }
+    state.scope = scope
     return binding === null && create !== null
       ? await createDomain(env, state, db, create)
       : await reopenDomain(env, state, db, scope)
   } catch (error) {
-    return failure('open_error', error, creating)
+    return failure(env, 'open_error', error, creating)
   }
 }
 

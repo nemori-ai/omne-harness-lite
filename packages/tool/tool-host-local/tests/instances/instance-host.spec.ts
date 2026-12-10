@@ -140,6 +140,22 @@ describe('local instance host', () => {
     await installation.release()
   })
 
+  it('tells how many distinct calls it holds, queued or running, beside how many it admits', async () => {
+    const local = await host(3)
+    expect(local.standing()).toEqual({ queued: 0, capacity: 3 })
+    const finish = Promise.withResolvers<void>()
+    const installation = local.install({ run: () => finish.promise })
+    value(await local.schedule(request()))
+    value(await local.schedule(request()))
+    value(await local.schedule({ ...request(), tenant: tenantOf('1') }))
+    expect(local.standing()).toEqual({ queued: 2, capacity: 3 })
+    finish.resolve()
+    await nextTurn()
+    await nextTurn()
+    expect(local.standing()).toEqual({ queued: 0, capacity: 3 })
+    await installation.release()
+  })
+
   it('withdraws publications, seals scheduling and waits for the aborted driver to finish', async () => {
     const local = await host()
     const entered = Promise.withResolvers<Parameters<ToolDriver<string>['run']>[0]>()

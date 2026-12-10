@@ -12,10 +12,12 @@ import {
   type SearchCursorSeal,
 } from '@omne-harness/session-search'
 import type { SessionCursorSigning } from '@omne-harness/session-cordis-contract'
+import type { DomainRef, SessionDomainLookup } from '@omne-harness/sql-contract'
 import { domainOf, readHandler, type HandlerOutput, type SessionStorageOptions } from './context.ts'
 import { open, seal } from './cursor.ts'
 
-export type SessionSearchLogOptions = Pick<SessionStorageOptions<unknown>, 'storage' | 'domains'>
+export type SessionSearchLogOptions = Pick<SessionStorageOptions<unknown>, 'storage' | 'domains'> &
+  Readonly<{ sessions?: SessionDomainLookup }>
 
 const SESSIONS_PAGE = 20_000
 const SESSIONS_PAGES = 8
@@ -31,11 +33,17 @@ function timed<T extends Judged | Extracted>(told: Told<T>): T {
   return { ...told, at: Number.isNaN(at) ? null : at } as unknown as T
 }
 
+function namesPoint(point: unknown): boolean {
+  if (typeof point !== 'object' || point === null) return false
+  const { session, position } = point as { session?: unknown; position?: unknown }
+  const named = (value: unknown) => typeof value === 'string' && value !== ''
+  return named(session) && named(position)
+}
+
 /** How the history search reads the log. It asks no access question: its holder has decided. */
 export function createSessionSearchLog(options: SessionSearchLogOptions): HistoryLogReader {
   const reach = { options }
-  // A domain has two read threads. The search and the follower of the logs take turns at one, so
-  // the other stays free for whoever accepts an input or moves a Run on.
+  // Of a domain's two read threads the search and the log follower share one; the other stays free.
   const lanes = new Map<string, Promise<unknown>>()
   function inTurn<T>(domain: string, run: () => Promise<T>): Promise<T> {
     const turn = (lanes.get(domain) ?? Promise.resolve()).then(run, run)
@@ -47,15 +55,32 @@ export function createSessionSearchLog(options: SessionSearchLogOptions): Histor
     return turn
   }
 
+  // A session's entries live in its own domain when the assembly keeps them apart.
+  async function targetOf(
+    tenant: TenantId,
+    session: string | undefined,
+  ): Promise<Readonly<{ text: string; domain: DomainRef }> | null> {
+    if (session !== undefined && options.sessions !== undefined) {
+      const text = tenantCodec.encode(tenant)
+      if (!text.ok) return null
+      const own = await options.sessions.lookup({ tenant: text.value, session })
+      if (own.kind === 'ready') return { text: text.value, domain: own.domain }
+      if (own.kind !== 'unregistered') return null
+    }
+    const found = await domainOf(reach, tenant)
+    return 'failure' in found ? null : found.ok
+  }
+
   async function read(
     tenant: TenantId,
+    session: string | undefined,
     handler: string,
     input: (tenantText: string) => Readonly<Record<string, never>> | object,
   ): Promise<HandlerOutput | null> {
     try {
-      const domain = await domainOf(reach, tenant)
-      if ('failure' in domain) return null
-      const { domain: target, text } = domain.ok
+      const found = await targetOf(tenant, session)
+      if (found === null) return null
+      const { domain: target, text } = found
       const out = await inTurn(JSON.stringify(target), () =>
         readHandler(reach, target, handler, input(text) as never),
       )
@@ -70,7 +95,7 @@ export function createSessionSearchLog(options: SessionSearchLogOptions): Histor
     input: LogRange,
     as: object,
   ): Promise<Outcome<LogPage<T>, 'unavailable'>> {
-    const out = await read(input.tenant, 'session.search-entries', text => ({
+    const out = await read(input.tenant, input.session, 'session.search-entries', text => ({
       mode: 'range',
       tenant: text,
       session: input.session,
@@ -90,7 +115,7 @@ export function createSessionSearchLog(options: SessionSearchLogOptions): Histor
 
   return {
     async stamp(tenant) {
-      const out = await read(tenant, 'session.search-stamp', text => ({ tenant: text }))
+      const out = await read(tenant, undefined, 'session.search-stamp', text => ({ tenant: text }))
       if (out === null) return UNAVAILABLE
       const { sessions, total, archived } = out as Record<string, unknown>
       if (typeof sessions !== 'number' || typeof total !== 'string' || typeof archived !== 'number')
@@ -102,7 +127,7 @@ export function createSessionSearchLog(options: SessionSearchLogOptions): Histor
       const sessions: LoggedSession[] = []
       let after: string | null = null
       for (let page = 0; page < SESSIONS_PAGES; page += 1) {
-        const out = await read(tenant, 'session.search-sessions', text => ({
+        const out = await read(tenant, undefined, 'session.search-sessions', text => ({
           tenant: text,
           after,
           limit: SESSIONS_PAGE,
@@ -122,23 +147,39 @@ export function createSessionSearchLog(options: SessionSearchLogOptions): Histor
     extract: input => page<Extracted>(input, { kind: 'rows' }),
 
     async judgeAt(input) {
-      const found: (Judged | null)[] = []
-      for (let from = 0; from < input.points.length; from += POINTS_PAGE) {
-        const points = input.points.slice(from, from + POINTS_PAGE)
-        const out = await read(input.tenant, 'session.search-entries', text => ({
-          mode: 'points',
-          tenant: text,
-          points: points.map(point => ({
-            session: point.session,
-            position: point.position as EntryId,
-          })),
-          as: { kind: 'judged', spec: input.spec },
-        }))
-        if (out === null || out['kind'] !== 'points') return UNAVAILABLE
-        for (const told of out['entries'] as (Told<Judged> | null)[])
-          found.push(told === null ? null : timed(told))
+      if (!(input.points as readonly unknown[]).every(namesPoint)) return UNAVAILABLE
+      const bySession = new Map<string, number[]>()
+      input.points.forEach((point, at) => {
+        const held = bySession.get(point.session) ?? []
+        held.push(at)
+        bySession.set(point.session, held)
+      })
+      const found: (Judged | null)[] = Array.from<Judged | null>({
+        length: input.points.length,
+      }).fill(null)
+      let anyRead = false
+      for (const [session, ats] of bySession) {
+        for (let from = 0; from < ats.length; from += POINTS_PAGE) {
+          const chunk = ats.slice(from, from + POINTS_PAGE)
+          const out = await read(input.tenant, session, 'session.search-entries', text => ({
+            mode: 'points',
+            tenant: text,
+            points: chunk.map(at => ({
+              session,
+              position: input.points[at]?.position as EntryId,
+            })),
+            as: { kind: 'judged', spec: input.spec },
+          }))
+          if (out === null || out['kind'] !== 'points') return UNAVAILABLE
+          anyRead = true
+          const entries = out['entries'] as (Told<Judged> | null)[]
+          chunk.forEach((at, slot) => {
+            const told = entries[slot]
+            found[at] = told === undefined || told === null ? null : timed(told)
+          })
+        }
       }
-      return succeed(found)
+      return anyRead || input.points.length === 0 ? succeed(found) : UNAVAILABLE
     },
   }
 }

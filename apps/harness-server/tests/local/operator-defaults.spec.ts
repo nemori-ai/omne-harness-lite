@@ -186,17 +186,17 @@ describe('localOperatorLayer over the bundled distribution', () => {
       })
     }
 
-    it('are 16, 4 and 2 when the settings give no storage object', () => {
+    it('are 32, 4 and 2 when the settings give no storage object', () => {
       expect(threadLimits(configOf(withStorage(), 'storage'))).toEqual({
-        maxWorkers: 16,
+        maxWorkers: 32,
         reservedWriterSlots: 4,
         maxReadWorkersPerDomain: 2,
       })
     })
 
     it('take the value of each key that the settings give, and keep the default of the others', () => {
-      expect(threadLimits(configOf(withStorage({ maxWorkers: 32 }), 'storage'))).toEqual({
-        maxWorkers: 32,
+      expect(threadLimits(configOf(withStorage({ maxWorkers: 48 }), 'storage'))).toEqual({
+        maxWorkers: 48,
         reservedWriterSlots: 4,
         maxReadWorkersPerDomain: 2,
       })
@@ -208,6 +208,82 @@ describe('localOperatorLayer over the bundled distribution', () => {
           ),
         ),
       ).toEqual({ maxWorkers: 8, reservedWriterSlots: 0, maxReadWorkersPerDomain: 3 })
+    })
+  })
+
+  describe('the limits of one worker process, against the sessions its storage threads keep hot', () => {
+    const storage = configOf(layer, 'storage') as Record<string, number>
+    const tools = configOf(layer, 'tool-records') as {
+      capacity: number
+      configuration: { queueCapacity: number }
+    }
+    const agent = configOf(layer, 'agent-host') as { toolConcurrency: number }
+    const hot = Math.floor(Number(storage['maxWorkers']) / 2)
+    const READS_A_STARTING_SESSION_ISSUES = 18
+
+    it('are sized for sixteen hot sessions: each holds one write thread and one read thread', () => {
+      expect({ hot, toolConcurrency: agent.toolConcurrency }).toEqual({
+        hot: 16,
+        toolConcurrency: 8,
+      })
+    })
+
+    it('hold every tool call and every model call those sessions may have under way', () => {
+      expect(tools.capacity).toBeGreaterThanOrEqual(hot * agent.toolConcurrency)
+      expect(tools.configuration.queueCapacity).toBeGreaterThanOrEqual(agent.toolConcurrency)
+      expect(LOCAL_CONCURRENT_MODEL_CALLS).toBeGreaterThanOrEqual(hot)
+    })
+
+    it('let a write wait for its place as long as it may wait for the lock', () => {
+      expect(storage['admissionWaitMs']).toBeGreaterThanOrEqual(Number(storage['lockWaitMs']))
+      expect(storage['admissionWaitMs']).toBe(5000)
+    })
+
+    it('count the writes under way before the bytes of their answers: two for every thread', () => {
+      const byBytes = Math.floor(
+        Number(storage['globalWriteResponseBytes']) / Number(storage['maxOperationResponseBytes']),
+      )
+      expect(byBytes).toBeGreaterThanOrEqual(2 * Number(storage['maxWorkers']))
+      expect(byBytes).toBeLessThanOrEqual(Number(storage['globalAdmissionLimit']))
+    })
+
+    it('let one domain take the reads of those sessions starting at once, under way or waiting', () => {
+      const places = 2 * Number(storage['readQueuePerDomain'])
+      expect(places).toBeGreaterThanOrEqual(hot * READS_A_STARTING_SESSION_ISSUES)
+      expect(storage['readQueueGlobal']).toBeGreaterThanOrEqual(
+        2 * Number(storage['readQueuePerDomain']),
+      )
+    })
+
+    it('grow with the thread count the settings give, and never go below the fixed values they had before', () => {
+      const base = input('linux')
+      const sized = (maxWorkers: number) => {
+        const config = configOf(
+          localOperatorLayer({ ...base, settings: { ...base.settings, storage: { maxWorkers } } }),
+          'storage',
+        )
+        return {
+          answers: config?.['globalWriteResponseBytes'],
+          perDomain: config?.['readQueuePerDomain'],
+          everyDomain: config?.['readQueueGlobal'],
+        }
+      }
+      expect(sized(64)).toEqual({ answers: 268_435_456, perDomain: 512, everyDomain: 2048 })
+      expect(sized(32)).toEqual({ answers: 134_217_728, perDomain: 256, everyDomain: 1024 })
+      expect(sized(8)).toEqual({ answers: 33_554_432, perDomain: 64, everyDomain: 256 })
+      expect(sized(5)).toEqual({ answers: 33_554_432, perDomain: 40, everyDomain: 256 })
+    })
+
+    it('try a refused hand-over of a round again within tens of milliseconds, every 160 in the first second, and for as long as before', () => {
+      const delays = (
+        configOf(layer, 'session-provider') as {
+          policy: { advance: { retryDelaysMs: number[] } }
+        }
+      ).policy.advance.retryDelaysMs
+      expect(delays).toEqual([
+        20, 40, 80, 160, 160, 160, 160, 160, 320, 640, 1280, 2500, 5000, 30_000,
+      ])
+      expect(delays.reduce((sum, each) => sum + each, 0)).toBeGreaterThanOrEqual(36_000)
     })
   })
 
@@ -674,5 +750,10 @@ describe('external rows of the local settings', () => {
 
   it('a distribution without rows takes no external row', () => {
     expect(() => externalRowInserts({ rows: [] }, ext)).toThrow(LocalProfileError)
+    expect(() => externalRowInserts({ rows: [] }, ext)).toThrow(
+      'the distribution has no row to place the external rows after',
+    )
+    expect(externalRowInserts({ rows: [] }, [])).toEqual([])
+    expect(externalRowInserts({ rows: [] })).toEqual([])
   })
 })

@@ -47,8 +47,8 @@ describe('a package judged against its manifest', () => {
     ],
     [
       'a file of a kind the package may not carry',
-      [...FILES, file('cards/web.wasm')],
-      'the file cards/web.wasm is not one of .js, .css, .json, .png, .jpg, .webp, .avif, .svg',
+      [...FILES, file('cards/web.woff2')],
+      'the file cards/web.woff2 is not one of .js, .css, .json, .wasm, .png, .jpg, .webp, .avif, .svg',
     ],
     [
       'a file whose path leaves the package',
@@ -64,7 +64,7 @@ describe('a package judged against its manifest', () => {
     expect(judgePackage(MANIFEST, others)).toEqual({
       ok: false,
       reason:
-        'the file skills/other/SKILL.md is not one of .js, .css, .json, .png, .jpg, .webp, .avif, .svg',
+        'the file skills/other/SKILL.md is not one of .js, .css, .json, .wasm, .png, .jpg, .webp, .avif, .svg',
     })
   })
 })

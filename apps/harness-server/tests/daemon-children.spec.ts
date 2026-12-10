@@ -1,0 +1,165 @@
+// What the daemon does with one child it starts: the arguments it gives, and how it sorts what the child writes.
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { startChild, stopChild, type ChildSetting } from '../src/daemon-children.ts'
+import type { S0Record } from '../src/run.ts'
+import type { ChildName } from '../src/workers.ts'
+
+const dir = realpathSync(mkdtempSync(join(tmpdir(), 'daemon-children-')))
+afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+/** A stand-in for `serve`: says what it was started with, then does what its state root names. */
+const STAND_IN = `
+const args = process.argv.slice(2)
+const act = args[args.indexOf('--state-root') + 1]
+const say = record => process.stdout.write(JSON.stringify(record) + '\\n')
+say({ kind: 'argv', args })
+if (act === 'leaves') process.exit(3)
+process.stdout.write('not a record\\n')
+process.stderr.write('a word on stderr\\n')
+process.send({ announce: 'routes', routes: [] })
+process.on('message', said => { if (said.control === 'ping') process.send({ control: 'pong', working: ['t/ses_1'] }) })
+process.on('SIGTERM', () => {
+  if (act === 'stays') return
+  say({ kind: 'shutdown-result', overall: 'settled' })
+  process.exit(0)
+})
+say({ kind: 'startup-result', accepting: act !== 'refuses' })
+setInterval(() => undefined, 1000)
+`
+const script = join(dir, 'stand-in.mjs')
+writeFileSync(script, STAND_IN)
+
+let entry: string | undefined
+beforeEach(() => {
+  entry = process.argv[1]
+  process.argv[1] = script
+})
+afterEach(() => {
+  if (entry === undefined) process.argv.length = 1
+  else process.argv[1] = entry
+})
+
+function heard(stateRoot: string, operator?: string) {
+  const forwarded: S0Record[] = []
+  const stderr: string[] = []
+  const announced: unknown[] = []
+  const alive: ChildName[] = []
+  const beats: unknown[] = []
+  const setting: ChildSetting = {
+    stateRoot,
+    readinessTimeoutMs: 1234,
+    shutdownDeadlineMs: 567,
+    files: { distribution: '/d.json', ...(operator === undefined ? {} : { operator }) },
+    forward: record => forwarded.push(record),
+    stderr: line => stderr.push(line),
+    announce: (from, message) => announced.push([from, message]),
+    onAlive: from => alive.push(from),
+    onBeat: (from, said) => beats.push([from, said]),
+  }
+  return { setting, forwarded, stderr, announced, alive, beats }
+}
+
+const until = async (done: () => boolean): Promise<void> => {
+  for (let tries = 0; tries < 400 && !done(); tries += 1)
+    await new Promise(resolve => setTimeout(resolve, 5))
+  if (!done()) throw new Error('the stand-in child never got there')
+}
+
+const worker: ChildName = { role: 'worker', slot: 2 }
+
+describe('one child of the daemon', () => {
+  it('starts it as its role and slot with the files and limits of the assembly, and waits until it accepts', async () => {
+    const h = heard('serves', '/o.json')
+    const { child, ready } = startChild(worker, h.setting)
+    expect(await ready).toBe(true)
+    expect(child).toMatchObject({ role: 'worker', slot: 2 })
+    expect(child.pid).toBeGreaterThan(0)
+    const argv = h.forwarded.find(each => (each['record'] as S0Record | undefined)?.kind === 'argv')
+    expect(argv).toEqual({
+      kind: 'child-record',
+      role: 'worker',
+      slot: 2,
+      record: {
+        kind: 'argv',
+        args: (
+          'serve --role worker --slot 2 --state-root serves --distribution /d.json ' +
+          '--operator /o.json --readiness-timeout-ms 1234 --shutdown-deadline-ms 567'
+        ).split(' '),
+      },
+    })
+    expect(await stopChild(child, 2000)).toEqual({
+      overall: 'settled',
+      report: { kind: 'shutdown-result', overall: 'settled' },
+    })
+  })
+
+  it('names no slot and no operator file for a child that has none', async () => {
+    const h = heard('serves')
+    const { child, ready } = startChild({ role: 'storage' }, h.setting)
+    await ready
+    const argv = h.forwarded.find(each => (each['record'] as S0Record | undefined)?.kind === 'argv')
+    expect(argv).toMatchObject({
+      role: 'storage',
+      slot: null,
+      record: {
+        args: (
+          'serve --role storage --state-root serves --distribution /d.json ' +
+          '--readiness-timeout-ms 1234 --shutdown-deadline-ms 567'
+        ).split(' '),
+      },
+    })
+    await stopChild(child, 2000)
+  })
+
+  it('keeps the start and the shutdown to itself, passes on the rest, and tells of a line that is no record', async () => {
+    const h = heard('serves')
+    const { child, ready } = startChild(worker, h.setting)
+    await ready
+    await until(() => h.announced.length > 0 && h.stderr.length >= 2)
+    expect(h.forwarded.map(each => (each['record'] as S0Record).kind)).toEqual(['argv'])
+    expect(h.stderr).toEqual([
+      'daemon: worker 2 wrote a line that is not a record',
+      'worker 2: a word on stderr',
+    ])
+    expect(h.announced).toEqual([[worker, { announce: 'routes', routes: [] }]])
+    // What is no object says nothing: handed in here, so a listener that throws fails this line.
+    for (const said of ['a bare word', null, 7])
+      expect(() => child.process.emit('message', said, undefined)).not.toThrow()
+    expect(h.announced).toHaveLength(1)
+    child.process.send({ control: 'ping' })
+    await until(() => h.alive.length >= 2)
+    expect(h.alive).toEqual([worker, worker])
+    expect(h.beats).toEqual([[worker, { control: 'pong', working: ['t/ses_1'] }]])
+    await stopChild(child, 2000)
+    expect(h.forwarded.map(each => (each['record'] as S0Record).kind)).toEqual(['argv'])
+  })
+
+  it('is not ready when the child says it does not accept, or leaves before it says anything', async () => {
+    const refusing = startChild(worker, heard('refuses').setting)
+    await new Promise(resolve => setTimeout(resolve, 300))
+    const state = await Promise.race([refusing.ready, Promise.resolve('still waiting')])
+    expect(state).toBe('still waiting')
+    await stopChild(refusing.child, 2000)
+    expect(await refusing.ready).toBe(false)
+    const leaving = startChild(worker, heard('leaves').setting)
+    expect(await leaving.ready).toBe(false)
+    expect(await leaving.child.shutdown).toBeUndefined()
+  })
+
+  it('kills a child that does not leave by the deadline, and reports it as incomplete', async () => {
+    const { child, ready } = startChild(worker, heard('stays').setting)
+    await ready
+    expect(await stopChild(child, 100)).toEqual({ overall: 'incomplete' })
+    expect(child.process.signalCode).toBe('SIGKILL')
+  })
+
+  it('cannot start a child without an entry script', () => {
+    process.argv.length = 1
+    expect(() => startChild(worker, heard('serves').setting)).toThrow(
+      'daemon: no entry script to start children with',
+    )
+  })
+})

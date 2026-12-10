@@ -180,6 +180,7 @@ export async function governanceAdoptionWorld(
     return {
       combinationVersion: combination.combinationVersion,
       manifestDigest: combination.manifestDigest,
+      participants: [...participants],
     }
   }
   const metadata = await register('metadata', ['governance.metadata-plan', 'governance.activation'])
@@ -222,7 +223,10 @@ export async function governanceAdoptionWorld(
   const coordination = {
     storage: observedStorage,
     domain: w.domain,
-    metadata,
+    metadata: {
+      combinationVersion: metadata.combinationVersion,
+      manifestDigest: metadata.manifestDigest,
+    },
     destination: 'governance-contributions',
   }
   destination = createGovernanceLocalDestination(coordination)
@@ -258,7 +262,16 @@ export async function governanceAdoptionWorld(
       })),
     ],
     definitions: createToolGovernanceDefinitionSource(() => w.release),
-    combinations: { mutation, adoption },
+    combinations: {
+      mutation: {
+        combinationVersion: mutation.combinationVersion,
+        manifestDigest: mutation.manifestDigest,
+      },
+      adoption: {
+        combinationVersion: adoption.combinationVersion,
+        manifestDigest: adoption.manifestDigest,
+      },
+    },
     projection: {
       read: async commands => {
         const read = await readProjection(observedStorage, w.domain, w.projectionRead, commands)

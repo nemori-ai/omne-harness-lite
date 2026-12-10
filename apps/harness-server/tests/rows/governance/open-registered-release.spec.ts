@@ -36,7 +36,7 @@ type Scope = Readonly<{
 function governanceScopes(storageRoot: string): readonly Scope[] {
   const scopes: Scope[] = []
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const held = db
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'gc_scope'")

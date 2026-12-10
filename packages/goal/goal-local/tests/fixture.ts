@@ -1,4 +1,4 @@
-import type { GoalCaller, DirectWrite } from '@omne-harness/goal-contract'
+import type { DirectWrite, GoalCaller, GoalDraft } from '@omne-harness/goal-contract'
 import {
   createGoalLocalApplication,
   type GoalLocalOptions,
@@ -33,6 +33,20 @@ export const SET: DirectWrite = {
   draftedBy: 'person',
   by: 'acc-1',
 }
+/** A goal with a command to run again, a criterion to examine, and a file the round wrote. */
+export const SNAKE = {
+  purpose: '做一个能玩的贪吃蛇',
+  criteria: [
+    { statement: '验收脚本通过', evidence: { kind: 'rerun', command: 'node accept.js' } },
+    { statement: '方向键能控制蛇', evidence: { kind: 'examination', method: '用 node 走一局' } },
+    { statement: '写了说明', evidence: { kind: 'file', path: 'README.md' } },
+  ],
+} as const satisfies GoalDraft
+export const CHECKED = {
+  session: SESSION,
+  call: 'exec-1/cand-1/before_terminal/call/0',
+  candidate: 'complete',
+} as never
 export const INTERVAL = 60_000
 
 /** Waits that fire only when a test says so. */
@@ -74,6 +88,30 @@ export function fakePorts() {
   }
 }
 export type Ports = ReturnType<typeof fakePorts>
+/** The ports as a round that wrote the file and asks to end leaves them: every question of the judge holds. */
+export function examined(ports: ReturnType<typeof fakePorts>) {
+  ports.history.made({
+    ref: 'call-1',
+    order: 1,
+    tool: 'Files write',
+    command: null,
+    path: 'README.md',
+    exit: null,
+    output: '# 贪吃蛇',
+    writes: true,
+  })
+  ports.sessions.at(SESSION, '/work/snake')
+  ports.decisions.answer(ask =>
+    Object.fromEntries(
+      Object.keys(ask.request.questions).map(name => [
+        name,
+        { type: 'choice', choice: 'holds', probabilities: { holds: 0.97 } },
+      ]),
+    ),
+  )
+  ports.examining.made(`examiner-of-${SESSION}`, 'examine/1/1/call-1', ['x-1', 'x-2'])
+  return ports
+}
 
 export function optionsOf(world: SqlWorld, ports: Ports, change: Partial<GoalLocalOptions> = {}) {
   const manual = manualTimers()

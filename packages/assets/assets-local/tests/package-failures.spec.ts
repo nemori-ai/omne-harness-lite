@@ -1,3 +1,4 @@
+import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import {
   chmodSync,
   existsSync,
@@ -124,11 +125,14 @@ function setup(
     declaration?: () => JsonValue
     judged?: boolean
     afterStep?: (step: PackageStep) => void | Promise<void>
+    stagingArea?: string
   } = {},
 ) {
   const root = 'root' in options ? options.root : scratch()
   const packages = createPublishedPackages({
+    packageDurability: localDurableFiles,
     root,
+    stagingArea: options.stagingArea,
     holdingScope: 'tenant-a',
     categories: categories(options.declaration, options.judged),
     records: records(options.records),
@@ -302,14 +306,14 @@ describe('publish while it stages and records', () => {
     })
   })
 
-  it('an unknown record answers unknown; the swapped version directory stays for the recovery scan', async () => {
+  it('an unknown record answers unknown; the staging with its pin and the swapped version directory stay for the recovery scan', async () => {
     const { root, packages } = setup({
       records: {
         publishAndHold: async input => ({ kind: 'unknown', operationId: input.operationId }),
       },
     })
     expect(await publish(packages)).toEqual({ kind: 'unknown', operationId: 'publish-1' })
-    expect(stagingOf(root)).toEqual([])
+    expect(stagingOf(root)).toHaveLength(1)
     expect(existsSync(placeOf(root))).toBe(true)
   })
 
@@ -510,6 +514,153 @@ describe('the recovery scan', () => {
     await expect(packages.recover()).rejects.toThrow('unavailable')
     expect(asked).toEqual([`bundle/report ${VERSION}`])
     expect(existsSync(placeOf(root))).toBe(true)
+  })
+
+  const orphan = (root: string): void => {
+    mkdirSync(join(root, 'bundles'), { recursive: true })
+    writeFileSync(join(root, 'bundles', '.category'), 'bundle')
+    writeTree(placeOf(root), FILES)
+  }
+  const outOfSight = (root: string): string[] =>
+    existsSync(join(root, '.trash')) ? readdirSync(join(root, '.trash')) : []
+
+  it('puts a directory back and throws when its record cannot be read once it is out of sight', async () => {
+    let reads = 0
+    const { root, packages } = setup({
+      records: {
+        async readVersionRecord() {
+          reads += 1
+          return reads === 1 ? { ok: undefined } : { failure: 'unavailable' }
+        },
+      },
+    })
+    orphan(root)
+    await expect(packages.recover()).rejects.toThrow('unavailable')
+    expect([existsSync(placeOf(root)), outOfSight(root), reads]).toEqual([true, [], 2])
+  })
+
+  it('counts nothing for a directory that is gone by the time it would be set aside', async () => {
+    const { root, packages } = setup({
+      records: {
+        async readVersionRecord() {
+          rmSync(placeOf(root), { recursive: true, force: true })
+          return { ok: undefined }
+        },
+      },
+    })
+    orphan(root)
+    expect(await packages.recover()).toEqual({ discarded: 0, deferred: [], mismatched: [] })
+    expect(outOfSight(root)).toEqual([])
+  })
+
+  it('clears what was left out of sight and cannot be judged: no origin it can read, or no directory with it', async () => {
+    const { root, packages } = setup()
+    writeTree(join(root, '.trash', 'torn', 'files'), FILES)
+    writeFileSync(join(root, '.trash', 'torn', 'origin'), '{"place":7}')
+    writeTree(join(root, '.trash', 'unwritten', 'files'), FILES)
+    writeFileSync(join(root, '.trash', 'unwritten', 'origin'), 'not json')
+    mkdirSync(join(root, '.trash', 'empty'), { recursive: true })
+    const origin = { place: 'bundles/report/x', assetRef: 'bundle/report', version: VERSION }
+    writeFileSync(join(root, '.trash', 'empty', 'origin'), JSON.stringify(origin))
+    expect(await packages.recover()).toEqual({ discarded: 0, deferred: [], mismatched: [] })
+    expect([outOfSight(root), existsSync(join(root, 'bundles'))]).toEqual([[], false])
+  })
+
+  const ORIGIN = { place: 'bundles/report/x', assetRef: 'bundle/report', version: VERSION }
+
+  it('takes for an origin only one that names its place, its asset and its version, each as a text; an entry with no origin at all is cleared too', async () => {
+    const { root, packages } = setup()
+    for (const [name, origin] of Object.entries({
+      place: { ...ORIGIN, place: 7 },
+      asset: { ...ORIGIN, assetRef: 7 },
+      version: { ...ORIGIN, version: 7 },
+      nothing: null,
+      number: 7,
+    })) {
+      writeTree(join(root, '.trash', name, 'files'), FILES)
+      writeFileSync(join(root, '.trash', name, 'origin'), JSON.stringify(origin))
+    }
+    writeTree(join(root, '.trash', 'bare', 'files'), FILES)
+    writeFileSync(join(root, '.trash', 'stray-file'), 'x')
+    expect(await packages.recover()).toEqual({ discarded: 0, deferred: [], mismatched: [] })
+    expect(outOfSight(root)).toEqual([])
+  })
+
+  it('reads pins in staging areas only, and is not stopped by what is no directory there or carries no pin', async () => {
+    const { root, packages } = setup()
+    orphan(root)
+    const place = join('bundles', 'report', versionDirectoryName(VERSION))
+    writeTree(join(root, 'elsewhere', 'looks-like-a-staging'), { pin: place })
+    writeTree(join(root, '.trash-not', 'looks-like-a-staging'), { pin: place })
+    writeFileSync(join(root, '.staging-stray-file'), 'x')
+    mkdirSync(join(root, '.staging-w2', 'without-a-pin'), { recursive: true })
+    writeFileSync(join(root, '.staging-w2', 'stray-file'), 'x')
+    expect(await packages.recover()).toEqual({ discarded: 1, deferred: [], mismatched: [] })
+    expect(existsSync(placeOf(root))).toBe(false)
+  })
+
+  it('keeps a directory a pin of another staging area names, and throws without removing it when a pin cannot be read', async () => {
+    const { root, packages } = setup()
+    orphan(root)
+    const place = join('bundles', 'report', versionDirectoryName(VERSION))
+    writeTree(join(root, '.staging-w2', 'a-publish'), { pin: place })
+    expect(await packages.recover()).toEqual({ discarded: 0, deferred: [], mismatched: [] })
+    expect([existsSync(placeOf(root)), outOfSight(root)]).toEqual([true, []])
+    mkdirSync(join(root, '.staging-w3', 'a-publish', 'pin'), { recursive: true })
+    await expect(packages.recover()).rejects.toThrow()
+    expect([existsSync(placeOf(root)), outOfSight(root)]).toEqual([true, []])
+  })
+
+  it('throws when a directory cannot be taken out of sight for another reason than its being gone, and leaves it', async () => {
+    const { root, packages } = setup()
+    orphan(root)
+    const parent = join(root, 'bundles', 'report')
+    chmodSync(parent, 0o555)
+    try {
+      await expect(packages.recover()).rejects.toThrow()
+    } finally {
+      chmodSync(parent, 0o755)
+    }
+    expect([existsSync(placeOf(root)), outOfSight(root)]).toEqual([true, []])
+  })
+
+  it('throws when a directory that is wanted cannot be put back, and leaves in its place one that came there meanwhile', async () => {
+    const { root, packages } = setup({ records: { readVersionRecord: async () => recordOf() } })
+    const place = join('bundles', 'report', versionDirectoryName(VERSION))
+    const origin = JSON.stringify({ place, assetRef: 'bundle/report', version: VERSION })
+    const left = (name: string): void => {
+      writeTree(join(root, '.trash', name, 'files'), FILES)
+      writeFileSync(join(root, '.trash', name, 'origin'), origin)
+    }
+    left('first')
+    mkdirSync(join(root, 'bundles', 'report'), { recursive: true })
+    chmodSync(join(root, 'bundles', 'report'), 0o555)
+    try {
+      await expect(packages.recover()).rejects.toThrow()
+    } finally {
+      chmodSync(join(root, 'bundles', 'report'), 0o755)
+    }
+    expect(existsSync(placeOf(root))).toBe(false)
+
+    left('second')
+    writeTree(placeOf(root), { ...FILES, 'newer.txt': 'swapped in meanwhile' })
+    writeFileSync(join(root, 'bundles', '.category'), 'bundle')
+    expect((await packages.recover()).discarded).toBe(0)
+    expect([outOfSight(root), existsSync(join(placeOf(root), 'newer.txt'))]).toEqual([[], true])
+  })
+
+  it('stages in the area of its name, and takes no name that is not a plain one', async () => {
+    const seen: string[][] = []
+    const { root, packages } = setup({
+      stagingArea: 'w2',
+      afterStep: step => void (step === 'staged' && seen.push(readdirSync(root).sort())),
+    })
+    expect(await publish(packages)).toMatchObject({ kind: 'published' })
+    expect(seen).toEqual([['.staging-w2']])
+    for (const name of ['../up', 'w2/../up', 'w 2', ''])
+      expect(() => setup({ stagingArea: name })).toThrow(
+        new TypeError('the name of a staging area has letters, digits, - and _ only'),
+      )
   })
 
   it('never takes a directory whose name is no version for an unrecorded version', async () => {

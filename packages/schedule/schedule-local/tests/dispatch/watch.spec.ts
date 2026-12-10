@@ -1,6 +1,7 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
 import { context } from '../storage/data.ts'
+import type { ScheduleProgram } from '@omne-harness/schedule-local'
 import { dispatchWorld, everyMinute, MINUTE, START } from './world.ts'
 
 const HOUR = 60 * MINUTE
@@ -15,6 +16,14 @@ function hourly(catchUp: { kind: 'none' } | { kind: 'latest'; maximum: number })
     recurrence: { ...base.recurrence, expression: '0 * * * *' },
     purpose: { ...base.purpose, catchUp },
   } as typeof base
+}
+
+const untilStopped: ScheduleProgram = {
+  name: 'probe',
+  run: (_input, { signal }) =>
+    new Promise((_resolve, reject) =>
+      signal.addEventListener('abort', () => reject(signal.reason)),
+    ),
 }
 
 type World = Awaited<ReturnType<typeof dispatchWorld>>
@@ -273,6 +282,45 @@ describe(
         expect(await shown()).toBeNull()
         await control(w, id, 'resume', 2)
         expect(await shown()).toBe(iso(START + HOUR))
+      } finally {
+        await w.close()
+      }
+    })
+
+    it('a Job another process started is taken up by a look, and the rounds come back; a look with nothing new commits nothing and arms no timer', async () => {
+      const w = await dispatchWorld({
+        gapMs: 2 * HOUR,
+        watching: true,
+        programs: { probe: untilStopped },
+      })
+      try {
+        const timers = async (wanted: (count: number) => boolean) => {
+          for (let tries = 0; tries < 300 && !wanted(w.time.pending()); tries += 1)
+            await new Promise(resolve => setTimeout(resolve, 10))
+          return w.time.pending()
+        }
+        await w.app.round?.()
+        expect(await timers(count => count === 0)).toBe(0)
+        const before = w.rows('SELECT * FROM sc_watch')
+        await w.app.look?.()
+        expect(w.rows('SELECT * FROM sc_watch')).toEqual(before)
+        expect(await timers(count => count === 0)).toBe(0)
+        const elsewhere = w.dispatcher(
+          '00000000-0000-8000-8000-000000000009',
+          undefined,
+          undefined,
+          async () => false,
+        )
+        const work = { kind: 'program', programRef: 'probe', input: {} } as const
+        const started = await elsewhere.startDirect(work, 'from-elsewhere')
+        await elsewhere.close()
+        expect(await timers(count => count === 0)).toBe(0)
+        const state = () =>
+          w.rows(`SELECT state FROM sc_jobs WHERE job_id = '${started.jobId}'`)[0]?.['state']
+        expect(state()).toBe('accepted')
+        await w.app.look?.()
+        expect(await timers(count => count > 0)).toBeGreaterThan(0)
+        expect(state()).toBe('running')
       } finally {
         await w.close()
       }

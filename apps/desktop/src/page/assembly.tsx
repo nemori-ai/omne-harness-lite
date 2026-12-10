@@ -36,7 +36,12 @@ import {
 } from '@omne-harness/human-intervention-ui/cordis'
 import { accountPreferencesKey, identityUiModule } from '@omne-harness/identity-ui/cordis'
 import '@omne-harness/identity-ui/identity-ui.css'
-import { CALL_GRACE_MS, createLiveUiModule, liveCallFaceKey } from '@omne-harness/live-ui/cordis'
+import {
+  CALL_GRACE_MS,
+  createLiveUiModule,
+  liveCallFaceKey,
+  SPEECH_EVERY_MS,
+} from '@omne-harness/live-ui/cordis'
 import '@omne-harness/live-ui/live-ui.css'
 import { createMcpUiModule, MCP_CATEGORY } from '@omne-harness/mcp-ui/cordis'
 import '@omne-harness/mcp-ui/mcp-ui.css'
@@ -91,8 +96,9 @@ import {
 import '@omne-harness/session-ui/session-ui.css'
 import { sessionProtocol, type SessionProtocol } from '@omne-harness/session-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { needProtocol, serviceKey } from '@omne-harness/shell-contract'
+import { needProtocol, PORTS_POINT, serviceKey } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
+import { endObservePort, OBSERVE_TELLS, observePort } from './surface/observe-port.ts'
 import { createComposer } from '@omne-harness/slash-command-contract'
 import {
   createSlashCommandUiModule,
@@ -141,6 +147,17 @@ export function sessionTitlesOf(client: SessionLister): SessionTitles {
 }
 
 const sessionTitlesKey = serviceKey<SessionTitles>('desktop.session-titles')
+
+const observePortModule = defineUiModule({
+  name: 'desktop-observe-port',
+  needs: {},
+  apply(shell) {
+    return shell.putItem(
+      { point: PORTS_POINT, key: 'observe' },
+      { make: () => observePort(), tells: OBSERVE_TELLS, unmake: endObservePort },
+    ) as () => void
+  },
+})
 
 const sessionTitlesModule = defineUiModule({
   name: 'desktop-session-titles',
@@ -236,6 +253,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         writer: sessionComposerKey,
         preferences: accountPreferencesKey,
       }),
+      observePortModule,
       sessionTitlesModule,
       createHumanInterventionUiModule({
         sessionDock,
@@ -244,7 +262,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         inboxSections,
       }),
       createGoalUiModule({ sessionSide, conversation: conversationTarget }),
-      createLiveUiModule({ graceMs: CALL_GRACE_MS }),
+      createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),
       createNotificationUiModule({
         sessions: sessionPickerKey,
         sessionTitles: sessionTitlesKey,

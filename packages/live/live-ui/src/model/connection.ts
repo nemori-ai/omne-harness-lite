@@ -131,6 +131,8 @@ export class CallDevice {
 
   read = (): DeviceView => this.#view
 
+  session = (): string => this.#options.session
+
   subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener)
     return () => void this.#listeners.delete(listener)

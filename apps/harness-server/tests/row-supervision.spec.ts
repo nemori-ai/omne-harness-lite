@@ -9,10 +9,20 @@ const tree = (rows: readonly (readonly [id: string, plugin: string])[]) => ({
   rows: rows.map(([id, plugin]) => ({ id, plugin, config: {} })),
 })
 
+/** Says when the process serves: a row of these tests acts on itself after that, not after a guessed delay. */
+function startup() {
+  const served = Promise.withResolvers<void>()
+  const seen = (record: Readonly<{ kind?: unknown }>): void => {
+    if (record.kind === 'startup-result') setTimeout(served.resolve, 50)
+  }
+  return { served: served.promise, seen }
+}
+
 /** A row with no lifecycle handle whose plugin does `then` once the process serves. */
 function quietRow(
   id: string,
   manifest: { provides: string[]; injects: string[] },
+  served: Promise<void>,
   then: (ctx: Context) => void,
 ): Plugin.Object {
   return defineRow({
@@ -25,7 +35,7 @@ function quietRow(
       inject: manifest.injects,
       apply(ctx: Context) {
         for (const name of manifest.provides) ctx.provide(name, { from: id })
-        setTimeout(() => then(ctx), 150)
+        void served.then(() => then(ctx))
       },
     },
   })
@@ -33,7 +43,9 @@ function quietRow(
 
 describe('运行中一行没了（C21、HS-55）', () => {
   it('没有关闭阶段的行被撤下不回来：进入等依赖，期限到了以 4 退出，记录点名这一行', async () => {
+    const { served, seen } = startup()
     const run = await serveOnce({
+      seen,
       distribution: tree([
         ['storage', 'fixtureStorage'],
         ['fx-quiet', 'fxQuiet'],
@@ -42,7 +54,7 @@ describe('运行中一行没了（C21、HS-55）', () => {
       plugins: {
         stubPlugin,
         fixtureStorage: fixturePlugins.fixtureStorage,
-        fxQuiet: quietRow('fx-quiet', { provides: [], injects: [] }, ctx => {
+        fxQuiet: quietRow('fx-quiet', { provides: [], injects: [] }, served, ctx => {
           void ctx.fiber.dispose()
         }),
         fxEntry: syntheticRow({ id: 'fx-entry', phase: 'entry' }),
@@ -66,7 +78,9 @@ describe('运行中一行没了（C21、HS-55）', () => {
 
   it('一行在运行中重跑：没有声明换法的行是换进程，进程有计划地以 0 退出', async () => {
     let runs = 0
+    const { served, seen } = startup()
     const run = await serveOnce({
+      seen,
       distribution: tree([
         ['storage', 'fixtureStorage'],
         ['fx-user', 'fxUser'],
@@ -75,7 +89,7 @@ describe('运行中一行没了（C21、HS-55）', () => {
       plugins: {
         stubPlugin,
         fixtureStorage: fixturePlugins.fixtureStorage,
-        fxUser: quietRow('fx-user', { provides: [], injects: [] }, ctx => {
+        fxUser: quietRow('fx-user', { provides: [], injects: [] }, served, ctx => {
           runs += 1
           if (runs === 1) void ctx.fiber.restart()
         }),
@@ -97,7 +111,13 @@ describe('运行中一行没了（C21、HS-55）', () => {
       const starts: number[] = []
       const stop = new AbortController()
       let runs = 0
+      const { served, seen } = startup()
       const run = await serveOnce({
+        seen: record => {
+          seen(record)
+          const serving = record.kind === 'row-supervision' && record['standing'] === 'serving'
+          if (serving) stop.abort('test: the row ran again')
+        },
         distribution: tree([
           ['storage', 'fixtureStorage'],
           ['fx-body', 'fxBody'],
@@ -115,12 +135,9 @@ describe('运行中一行没了（C21、HS-55）', () => {
             body: async ctx => {
               runs += 1
               const run = runs
-              if (run === 1) setTimeout(() => void ctx.fiber.restart(), 150)
+              if (run === 1) void served.then(() => ctx.fiber.restart())
               return {
-                start: async () => {
-                  starts.push(run)
-                  if (run === 2) setTimeout(() => stop.abort('test: the row ran again'), 150)
-                },
+                start: async () => void starts.push(run),
                 stop: async () => ({ kind: 'settled' }),
               }
             },

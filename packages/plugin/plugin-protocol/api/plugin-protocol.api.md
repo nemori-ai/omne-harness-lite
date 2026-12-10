@@ -25,6 +25,8 @@
 - `LoaderDeps` · `loader.d.ts`
 - `MANIFEST_FILE` · `manifest.d.ts`
 - `MANIFEST_SCHEMA` · `manifest.d.ts`
+- `MODULE_HEAD_BYTES` · `package.d.ts`
+- `MODULE_SUFFIXES` · `package.d.ts`
 - `ManifestRead` · `manifest.d.ts`
 - `Member` · `manifest.d.ts`
 - `MemberPlace` · `manifest.d.ts`
@@ -85,6 +87,7 @@
 - `memberKind` · `manifest.d.ts`
 - `memberName` · `member-name.d.ts`
 - `membersOf` · `package.d.ts`
+- `moduleFault` · `package.d.ts`
 - `pluginOfFiber` · `floor.d.ts`
 - `pluginProtocol` · `plugin-protocol.d.ts`
 - `readManifest` · `manifest.d.ts`
@@ -129,7 +132,7 @@ export declare function standingOf(states: ReadonlyMap<string, Kept>): FloorStan
 
 ```ts
 export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OAuthClientDeclaration, type OutboundCredential, type PluginKind, type PluginManifest, type Side, type SideName, } from './manifest.ts';
-export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
+export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, MODULE_HEAD_BYTES, MODULE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, moduleFault, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
 export { pluginProtocol, type PluginProtocol, type ReportedPoint, type PluginRefusal, type PluginSpot, type ReportedPointContract, } from './plugin-protocol.ts';
 export { UNWANTED, lacksText, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
 export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
@@ -371,7 +374,8 @@ import { type Member, type PluginManifest, type SideName } from './manifest.ts';
 export declare const FILE_SUFFIXES: readonly [
     '.js',
     '.css',
-    '.json'
+    '.json',
+    '.wasm'
 ];
 export declare const IMAGE_SUFFIXES: readonly [
     '.png',
@@ -382,6 +386,11 @@ export declare const IMAGE_SUFFIXES: readonly [
 ];
 export declare const IMAGE_HEAD_BYTES = 1024;
 export declare function imageFault(path: string, head: Uint8Array): string | null;
+export declare const MODULE_SUFFIXES: readonly [
+    '.wasm'
+];
+export declare const MODULE_HEAD_BYTES: number;
+export declare function moduleFault(path: string, head: Uint8Array): string | null;
 export declare function fileRefs(value: string): readonly string[];
 export type PackageFile = Readonly<{
     path: string;

@@ -15,12 +15,13 @@ export function createRead(core: Core): SqlStorage['read'] {
     const raw = input as Partial<ReadRequest> | null
     const domain = raw?.domain?.transactionDomain
     const known = core.catalog.readHandlers.some(item => item.handler === raw?.handler)
+    const { kept, ...answered } = result as ReadResult & { kept?: true }
     core.readings.read(
       isName(domain, DOMAIN_BYTES) ? domain : '',
       known ? String(raw?.handler) : '',
-      result.kind,
+      kept === true ? 'kept' : result.kind,
     )
-    return result
+    return answered as ReadResult
   }
 }
 
@@ -61,6 +62,12 @@ function answerRead(core: Core): SqlStorage['read'] {
     )
     if (handler === undefined || handler.maxOutputBytes > config.maxReadResultBytes)
       return unavailable('handler_unavailable')
+    const owner = core.domains.memoOwner(raw.domain.transactionDomain, scope)
+    const key = `${raw.handler}\n${raw.protocol}\n${canonicalJson(raw.input)}`
+    const kept = owner === null ? undefined : core.memo.get(owner, key)
+    if (kept !== undefined)
+      return { kind: 'read', requestKey, output: kept, kept: true } as ReadResult
+    const at = owner === null ? 0 : core.memo.begin(owner)
     const outcome = await core.readers
       .read({
         domain: raw.domain.transactionDomain,
@@ -74,6 +81,10 @@ function answerRead(core: Core): SqlStorage['read'] {
     if (outcome === null) return unavailable('read_failed', 'provider_error')
     switch (outcome.kind) {
       case 'read':
+        if (owner !== null) {
+          const { output, bytes } = outcome
+          core.memo.put(owner, key, { output, bytes, tables: handler.readTables, at })
+        }
         return { kind: 'read', requestKey, output: outcome.output }
       case 'cancelled':
         return { kind: 'cancelled', requestKey }

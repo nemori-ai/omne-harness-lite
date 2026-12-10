@@ -76,7 +76,7 @@ describe('registration results', () => {
       'domains',
       `${Buffer.from(DOMAIN).toString('hex')}.sqlite`,
     )
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     const list = db.prepare('select combination_version v from _sql_registration order by 1').all()
     db.close()
     expect(list).toEqual([{ v: 'v1' }, { v: 'v2' }])

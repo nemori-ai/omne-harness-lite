@@ -81,7 +81,10 @@ export async function readCallRecord(
   const { request, answer } = refers
   const { tenant } = admitted.access
   const both = await readCall(() =>
-    Promise.all([kept.read({ tenant, digest: request }), kept.read({ tenant, digest: answer })]),
+    Promise.all([
+      kept.read({ tenant, session: body.session, digest: request }),
+      kept.read({ tenant, session: body.session, digest: answer }),
+    ]),
   )
   if (both === 'basis-unavailable') return UNAVAILABLE
   const [asked, told] = both

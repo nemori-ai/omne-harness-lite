@@ -15,7 +15,11 @@ export type SessionProtectedCommit<P> = Readonly<{
 }>
 
 export type SessionProtectedBasis = Readonly<{
-  combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
+  combination: Readonly<{
+    combinationVersion: string
+    manifestDigest: string
+    participants: readonly string[]
+  }>
   commands: readonly FactCommandV2[]
 }>
 

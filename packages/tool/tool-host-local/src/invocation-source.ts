@@ -20,7 +20,12 @@ import {
 } from './program-receiver.ts'
 import { createForwardingReceiver } from './forwarding-receiver.ts'
 import { fail } from '@omne-harness/operation-result'
-import type { Reply, ToolResultReceiver } from '@omne-harness/tool-contract'
+import type {
+  Reply,
+  ToolAvailabilityReference,
+  ToolPlacement,
+  ToolResultReceiver,
+} from '@omne-harness/tool-contract'
 import type {
   CallAccess,
   ToolChildren,
@@ -58,6 +63,7 @@ import {
 import { invocationSourceIdentities, sourceDomain, sourceKey } from './source-identities.ts'
 import {
   createDefinitionResolution,
+  declaredPlacement,
   type LocalCurrentDefinitions,
   type ResolveDefinition,
 } from './definition-resolution.ts'
@@ -133,6 +139,11 @@ export type LocalInvocationSource<P, B extends ContentBlock = ContentBlock> = Re
   releaseReceivedCopies(
     input: Omit<CallAccess<P>, 'principal'> & Readonly<{ request: FixedToolRequest }>,
   ): Promise<'released' | 'unavailable'>
+  /** What the tool a request names declares of where it may run; nothing when it declares none or cannot be read. */
+  placementOf(
+    access: Access<P>,
+    reference: ToolAvailabilityReference,
+  ): Promise<ToolPlacement | undefined>
 }>
 
 type Binding = Readonly<{
@@ -376,12 +387,14 @@ function routedGuard<P>(
 export function createLocalInvocationSource<P, B extends ContentBlock = ContentBlock>(
   input: LocalInvocationSourceInput<P>,
 ): LocalInvocationSource<P, B> {
-  return buildInvocationSource(input)
+  const built = buildInvocationSource<P, B>(input)
+  const resolve = createDefinitionResolution(input.store, input.definitions)
+  return Object.freeze({ ...built, placementOf: declaredPlacement(resolve) })
 }
 
 function buildInvocationSource<P, B extends ContentBlock>(
   input: LocalInvocationSourceInput<P>,
-): LocalInvocationSource<P, B> {
+): Omit<LocalInvocationSource<P, B>, 'placementOf'> {
   const { store, authority, principalCodec, commitAttempts } = input
   if (!Number.isSafeInteger(commitAttempts) || commitAttempts <= 0)
     throw new TypeError('commitAttempts: range')

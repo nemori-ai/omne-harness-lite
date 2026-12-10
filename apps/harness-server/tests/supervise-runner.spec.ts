@@ -86,3 +86,95 @@ describe('监督者与指针', () => {
     ])
   })
 })
+
+describe('监督者的超时强停', () => {
+  it('停不下来时，到关闭期限加余量就杀掉', async () => {
+    const killed: string[] = []
+    const said: string[] = []
+    let child: EventEmitter | undefined
+    const result = runSupervisor(
+      supervisePlan(['--fall-limit', '1', '--shutdown-deadline-ms', '5']),
+      {
+        start() {
+          const stdout = Object.assign(new EventEmitter(), { setEncoding: () => stdout })
+          child = Object.assign(new EventEmitter(), {
+            pid: 1,
+            stdout,
+            stdin: { end: () => {} },
+            kill: (signal: string) => {
+              killed.push(signal)
+              child?.emit('exit', 0, null)
+            },
+          })
+          return child as unknown as ChildProcess
+        },
+        stdout: () => {},
+        stderr: line => said.push(line),
+        onStop(stop) {
+          queueMicrotask(() => stop('SIGTERM'))
+          return () => {}
+        },
+      },
+    )
+    expect(await result).toBe(0)
+    expect(killed).toEqual(['SIGKILL'])
+    expect(said.some(line => line.includes('it is killed'))).toBe(true)
+  })
+
+  /** A supervisor asked to stop at once, over a child that leaves when its input ends only if it obeys. */
+  async function stopped(args: readonly string[], obeys: boolean) {
+    const killed: string[] = []
+    const said: string[] = []
+    let ended = 0
+    let child: EventEmitter | undefined
+    const result = await runSupervisor(supervisePlan(['--fall-limit', '1', ...args]), {
+      start() {
+        const stdout = Object.assign(new EventEmitter(), { setEncoding: () => stdout })
+        child = Object.assign(new EventEmitter(), {
+          pid: 1,
+          stdout,
+          stdin: {
+            end: () => {
+              ended += 1
+              if (obeys) queueMicrotask(() => child?.emit('exit', 0, null))
+            },
+          },
+          kill: (signal: string) => {
+            killed.push(signal)
+            child?.emit('exit', null, signal)
+          },
+        })
+        return child as unknown as ChildProcess
+      },
+      stdout: () => {},
+      stderr: line => said.push(line),
+      onStop(stop) {
+        queueMicrotask(() => stop('SIGTERM'))
+        return () => {}
+      },
+    })
+    return { result, killed, said, ended }
+  }
+
+  it('强停的期限取自给 serve 的关闭期限，两种写法都认，再加一秒余量', async () => {
+    const spaced = await stopped(['--shutdown-deadline-ms', '5'], false)
+    expect(spaced.said).toContain(
+      'supervise: serve did not leave within 1005 ms of the stop; it is killed',
+    )
+    expect(spaced.ended).toBe(1)
+    const joined = await stopped(['--shutdown-deadline-ms=7'], false)
+    expect(joined.said).toContain(
+      'supervise: serve did not leave within 1007 ms of the stop; it is killed',
+    )
+    expect(joined.killed).toEqual(['SIGKILL'])
+  })
+
+  it('子进程在输入结束时自己走了，就不杀它', async () => {
+    const { result, killed, said, ended } = await stopped(['--shutdown-deadline-ms', '5'], true)
+    expect(result).toBe(0)
+    expect(ended).toBe(1)
+    await new Promise(resolve => setTimeout(resolve, 1100))
+    expect(killed).toEqual([])
+    expect(said.some(line => line.includes('it is killed'))).toBe(false)
+  })
+})

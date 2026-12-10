@@ -4,6 +4,7 @@ import {
   SessionHistoryIndexService,
   sessionHistoryIndexKey,
 } from '@omne-harness/session-cordis-contract/cordis'
+import type { IndexWriter } from '@omne-harness/session-search'
 import { createSqliteHistoryIndex } from '@omne-harness/session-search-sqlite'
 import { fail } from '@omne-harness/operation-result'
 import { z } from 'zod'
@@ -15,12 +16,18 @@ import {
   type BeforeOutbound,
 } from '../../outbound-gate.ts'
 import { defineRow, type RowHandle } from '../../row.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 
 type HistoryIndex = SessionHistoryIndexService['index']
 
 /** The index keeps its own files: it takes in only what of the log is on disk, so it never runs ahead of the log. */
-export function indexingOnDisk(index: HistoryIndex, pass: BeforeOutbound): HistoryIndex {
+export function indexingOnDisk(
+  index: HistoryIndex,
+  pass: BeforeOutbound,
+  writer?: IndexWriter,
+): HistoryIndex {
   return {
+    ...(writer === undefined ? {} : { writer }),
     state: tenant => index.state(tenant),
     candidates: input => index.candidates(input),
     covers: (tenant, generation) => index.covers(tenant, generation),
@@ -30,6 +37,31 @@ export function indexingOnDisk(index: HistoryIndex, pass: BeforeOutbound): Histo
     async append(input) {
       if (!(await mayLeave(pass, scopeOfTenant(input.tenant)))) return fail('unavailable')
       return index.append(input)
+    },
+  }
+}
+
+/** The files of a tenant's index are written by the process its tenant job runs in; where no units are told of, by this one. */
+export function tenantWriter(ctx: Context): IndexWriter {
+  let held: ReturnType<TenantUnits['held']> | undefined
+  const told = new Set<Parameters<IndexWriter['gained']>[0]>()
+  ctx.inject([tenantUnitsKey], child => {
+    const mine = (child.get(tenantUnitsKey) as TenantUnits).held('history-index', tenant => {
+      for (const tell of told) tell(tenant)
+    })
+    child.effect(() => {
+      held = mine
+      return () => {
+        mine.withdraw()
+        if (held === mine) held = undefined
+      }
+    }, 'session-history-index.writer')
+  })
+  return {
+    here: tenant => held?.owns(tenant) ?? Promise.resolve(true),
+    gained(tell) {
+      told.add(tell)
+      return () => void told.delete(tell)
     },
   }
 }
@@ -50,7 +82,7 @@ class HistoryIndexImpl extends SessionHistoryIndexService {
 async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   const { root } = sessionHistoryIndexRowConfigSchema.parse(raw)
   const index = createSqliteHistoryIndex({ root })
-  new HistoryIndexImpl(ctx, indexingOnDisk(index, outboundGateOf(ctx)))
+  new HistoryIndexImpl(ctx, indexingOnDisk(index, outboundGateOf(ctx), tenantWriter(ctx)))
   return {
     async stop() {
       await index.close()

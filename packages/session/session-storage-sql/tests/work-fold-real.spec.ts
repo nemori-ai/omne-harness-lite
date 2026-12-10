@@ -21,7 +21,10 @@ describe('a basis past the response bound of the provider', () => {
     }
     expect(await a.port.readWork(a.access(TENANT_A))).toHaveProperty('ok')
     expect(await a.accept(TENANT_A, 'session-1', 'input-last')).toHaveProperty('ok')
-    const db = new DatabaseSync(a.domainFile(a.domainOf(TENANT_A)), { readOnly: true })
+    const db = new DatabaseSync(a.domainFile(a.domainOf(TENANT_A)), {
+      readOnly: true,
+      timeout: 5000,
+    })
     try {
       expect(db.prepare('SELECT COUNT(*) AS n FROM _sql_receipt').get()).toEqual({ n: 0 })
     } finally {

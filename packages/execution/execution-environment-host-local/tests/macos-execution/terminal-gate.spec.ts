@@ -8,7 +8,7 @@ import { PassThrough } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { ptyFork } from '../../src/terminal-gate-core.ts'
 import { runTerminalGate } from '../../src/macos-execution/terminal-gate-run.ts'
-import { spawnHelperPath } from '../../src/macos-execution/terminals.ts'
+import { spawnHelperPath } from '../../src/pty.ts'
 import { fakeReader, type FakeReader } from './fake-reader.ts'
 
 type Frame = Readonly<Record<string, unknown> & { t: string }>

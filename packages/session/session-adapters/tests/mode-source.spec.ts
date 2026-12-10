@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { adoption, evidence } from '@omne-harness/session-contract/testing'
 import {
@@ -56,6 +56,38 @@ it('reads the authorized Session and original mode owner before resolving its ad
     },
   })
   expect(calls).toEqual(['work', 'mode', 'defaults'])
+})
+
+it('reads the mode from the domain of the session itself when the assembly keeps it apart', async () => {
+  const { scene, calls, ports } = await fixture()
+  const own = { scope: scene.domain.scope, transactionDomain: 'session-domain' }
+  const read = vi.fn(async (input: { domain: { transactionDomain: string } }) =>
+    scene.storage.read(input as never),
+  )
+  const source = createSessionModesSource({
+    ...ports,
+    storage: { read: read as never },
+    sessionDomains: { lookup: async () => ({ kind: 'ready', domain: own }) },
+  })
+  const result = await source.read(scene.sessionAccess)
+  expect(read.mock.calls[0]?.[0]?.domain.transactionDomain).toBe('session-domain')
+  expect(result.kind).not.toBe('refused')
+  expect(calls).toContain('work')
+})
+
+it('falls back to the tenant domain for a session no owner domain knows', async () => {
+  const { scene, calls, ports } = await fixture()
+  const read = vi.fn(async (input: { domain: { transactionDomain: string } }) =>
+    scene.storage.read(input as never),
+  )
+  const source = createSessionModesSource({
+    ...ports,
+    storage: { read: read as never },
+    sessionDomains: { lookup: async () => ({ kind: 'unregistered' }) },
+  })
+  await source.read(scene.sessionAccess)
+  expect(read.mock.calls[0]?.[0]?.domain.transactionDomain).toBe(scene.domain.transactionDomain)
+  expect(calls).toContain('work')
 })
 
 it('does not read trusted SQL mode material after Session access is denied', async () => {

@@ -21,7 +21,7 @@ import { openStorage } from './windows-composition/storage.ts'
 
 function domainRevisions(root: string): unknown[] {
   const file = join(root, 'domains', `${Buffer.from('windows-tool-0').toString('hex')}.sqlite`)
-  const db = new DatabaseSync(file, { readOnly: true })
+  const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
   try {
     return db.prepare('SELECT kind, name, revision FROM tl_domain ORDER BY kind, name').all()
   } finally {

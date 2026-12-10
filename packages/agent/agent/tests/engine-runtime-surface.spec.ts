@@ -666,7 +666,7 @@ describe('closing an execution out without taking it up (Agent SPEC「终态之�
     })
     expect(await close(held.runtime)).toEqual({ ok: { kind: 'closing' } })
     expect(loads).toEqual([{ ...access, execution: execution() }])
-    expect(asked).toEqual([{ ...access, digest: 'sha256:handed' }])
+    expect(asked).toEqual([{ ...access, digest: 'sha256:handed', execution: execution() }])
     const away = { kind: 'unavailable', owner: 'session', diagnostic: 'the store is away' } as const
     const unread = runtimeOf({
       loaded: async () => succeed(byDigest),

@@ -85,14 +85,23 @@ export type Trajectory = Readonly<{
 
 export type Profiled = Readonly<{ startedMs: number; marks: readonly number[] }>
 
-const TENANT = /^tenant\/[^/]+\/[^/]+$/u
+const OWNED: readonly (readonly [string, RegExp])[] = [
+  ['tenant', /^tenant\/[^/]+\/[^/]+$/u],
+  ['session', /^session\/[^/]+$/u],
+  ['slot', /^slot\/.+$/u],
+]
 
 function domainNames(readings: Readings): ReadonlyMap<string, string> {
   const names = new Map<string, string>()
+  const seen = new Map<string, number>()
   const all = [...readings.reads, ...readings.commits, ...readings.participants]
-  for (const { domain } of all)
-    if (TENANT.test(domain) && !names.has(domain))
-      names.set(domain, `tenant-${String(names.size + 1)}`)
+  for (const { domain } of all) {
+    const kind = OWNED.find(([, shape]) => shape.test(domain))?.[0]
+    if (kind === undefined || names.has(domain)) continue
+    const place = (seen.get(kind) ?? 0) + 1
+    seen.set(kind, place)
+    names.set(domain, `${kind}-${String(place)}`)
+  }
   return names
 }
 

@@ -12,9 +12,16 @@ import {
   DEFAULT_SHUTDOWN_DEADLINE_MS,
 } from './operator-defaults.ts'
 import { processSecretReader } from './secret-input.ts'
+import { PathRefused, rolePaths } from './platform-paths.ts'
+import { prepareSocketDirectory, releaseSocketDirectory } from '../control-path.ts'
 import { localServeInputs } from './serve-local.ts'
 import { runSetup } from './setup.ts'
 import { watchProcessFalls } from '../process-fall.ts'
+import { ownSlots } from '../slot-budget.ts'
+import { slotStandings } from '../slot-standing.ts'
+import { unitActivity } from '../unit-activity.ts'
+import { runDaemon, type DaemonOptions } from '../daemon.ts'
+import { declaredProfile } from '../plugin-tree.ts'
 import {
   lineWriter,
   recordLineWriter,
@@ -56,8 +63,36 @@ export const SERVE_OPTIONS = {
   'dependency-deadline-ms': { type: 'string' },
   'state-root': { type: 'string' },
   'install-root': { type: 'string' },
+  role: { type: 'string' },
+  slot: { type: 'string' },
   'stop-on-stdin-close': { type: 'boolean' },
 } as const
+
+export type ServeRole = 'daemon' | 'storage' | 'worker'
+
+const SERVE_ROLES: readonly ServeRole[] = ['daemon', 'storage', 'worker']
+
+export function serveRoleOf(
+  text: string | undefined,
+  slotText: string | undefined,
+): {
+  role?: ServeRole
+  slot?: number
+} {
+  if (text === undefined) {
+    if (slotText !== undefined) throw new UsageError('--slot needs --role worker')
+    return {}
+  }
+  if (!SERVE_ROLES.includes(text as ServeRole))
+    throw new UsageError(`--role must be one of ${SERVE_ROLES.join(', ')}`)
+  const role = text as ServeRole
+  if (slotText === undefined) {
+    if (role === 'worker') throw new UsageError('--role worker needs --slot')
+    return { role }
+  }
+  if (role !== 'worker') throw new UsageError(`--role ${role} takes no --slot`)
+  return { role, slot: positiveInt('slot', slotText) - 1 }
+}
 
 export type ServeValues = Readonly<{
   [
@@ -68,6 +103,8 @@ export type ServeValues = Readonly<{
       | 'drain-deadline-ms'
       | 'root-disposal-deadline-ms'
       | 'dependency-deadline-ms'
+      | 'role'
+      | 'slot'
   ]?: string
 }> &
   Readonly<{ 'stop-on-stdin-close'?: boolean }>
@@ -114,7 +151,29 @@ export type ServeInputs = Readonly<{
   publisherKeys: readonly string[]
   stateRoot: string
   port?: number
+  /** Absent: this process assembles whatever the distribution's profile says. */
+  role?: ServeRole
+  slot?: number
 }>
+
+/** Refuses a state root whose socket paths this process cannot use, and prepares their directory. */
+function usablePaths(stateRoot: string, served: ReturnType<typeof serveRoleOf>): void {
+  try {
+    rolePaths({
+      stateRoot,
+      role: served.role ?? 'single',
+      ...(served.slot === undefined ? {} : { slot: served.slot }),
+    })
+  } catch (error) {
+    if (error instanceof PathRefused) throw new UsageError(error.message)
+    throw error
+  }
+  try {
+    prepareSocketDirectory(stateRoot)
+  } catch (error) {
+    throw new UsageError((error as Error).message)
+  }
+}
 
 export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
   const readinessText = values['readiness-timeout-ms']
@@ -149,8 +208,11 @@ export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
   const layer = operator ?? local.operator
   const resolvedRoot = root ?? local.stateRoot
   if (resolvedRoot === undefined) throw new UsageError('missing --state-root')
+  const served = serveRoleOf(values.role, values.slot)
+  usablePaths(resolvedRoot, served)
   return {
     distribution,
+    ...served,
     ...(layer === undefined ? {} : { operator: layer }),
     readinessTimeoutMs,
     shutdownDeadlineMs,
@@ -181,16 +243,32 @@ export const stderrWriter = lineWriter(process.stderr)
 export async function serveUntilStopped(
   inputs: ServeInputs,
   stopOnStdinClose: boolean,
-  extra: Pick<RunServeOptions, 'time' | 'instance' | 'extraPlugins' | 'visibility'> = {},
+  extra: Pick<RunServeOptions, 'time' | 'instance' | 'extraPlugins' | 'visibility'> &
+    Pick<DaemonOptions, 'children'> = {},
 ): Promise<number> {
-  const { port, ...rest } = inputs
+  const { port } = inputs
+  const rest = inputs
   const controller = new AbortController()
   const keepAlive = setInterval(() => {}, 1 << 30)
   const requestStop = (reason: string) => controller.abort(reason)
   const onSigint = () => requestStop('SIGINT')
   const onSigterm = () => requestStop('SIGTERM')
+  // A child of the daemon leaves when the daemon does: its channel to the daemon closes with it.
+  const onParentGone = () => requestStop('parent gone')
+  // The daemon's heartbeat: a stopped process does not answer it, so its holder can be replaced.
+  const onMessage = (said: unknown) => {
+    if (typeof said !== 'object' || said === null) return
+    if (Reflect.get(said, 'control') !== 'ping') return
+    slotStandings.heard(Reflect.get(said, 'slots'), Reflect.get(said, 'placement'))
+    const budget = ownSlots.beat(Reflect.get(said, 'budget'))
+    process.send?.({ control: 'pong', ...unitActivity.beat(), ...slotStandings.beat(), ...budget })
+  }
   process.once('SIGINT', onSigint)
   process.once('SIGTERM', onSigterm)
+  if (process.connected) {
+    process.once('disconnect', onParentGone)
+    process.on('message', onMessage)
+  }
   if (stopOnStdinClose) {
     process.stdin.once('end', () => requestStop('stdin closed'))
     process.stdin.once('close', () => requestStop('stdin closed'))
@@ -201,21 +279,29 @@ export async function serveUntilStopped(
     if (port !== undefined && record.kind === 'startup-result' && record['accepting'] === true)
       stderrWriter(`serve: accepting on http://127.0.0.1:${port}`)
   }
-  const unwatch = watchProcessFalls(inputs.stateRoot)
+  const unwatch = watchProcessFalls(inputs.stateRoot, { role: inputs.role, slot: inputs.slot })
   try {
-    const result = await runServe({
+    const common = {
       ...rest,
       ...extra,
       stop: controller.signal,
+      controlStop: requestStop,
       write: announce,
       stderr: stderrWriter,
-    })
+    }
+    const result =
+      inputs.role === undefined && declaredProfile(inputs.distribution) === 'daemon'
+        ? await runDaemon({ ...common, port: port ?? 8787 })
+        : await runServe({ ...common, ...(port === undefined ? {} : { port }) })
     return result.exitCode
   } finally {
     unwatch()
+    if (inputs.role === undefined) releaseSocketDirectory(inputs.stateRoot)
     clearInterval(keepAlive)
     process.off('SIGINT', onSigint)
     process.off('SIGTERM', onSigterm)
+    process.off('disconnect', onParentGone)
+    process.off('message', onMessage)
     if (stopOnStdinClose) process.stdin.destroy()
   }
 }

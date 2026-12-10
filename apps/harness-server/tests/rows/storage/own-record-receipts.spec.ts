@@ -13,7 +13,7 @@ const OWN_RECORD = /^(aop_|pre_|sop_|ad0|mop_)/
 
 function receiptOperations(storageRoot: string): string[] {
   return sqliteFiles(storageRoot).flatMap(file => {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const table = db
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '_sql_receipt'")

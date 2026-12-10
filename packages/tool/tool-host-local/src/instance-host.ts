@@ -40,7 +40,10 @@ export function createLocalToolInstanceIdentities(): ToolInstanceIdentities {
   })
 }
 
-export type LocalToolInstanceHost<P> = ToolInstanceHost<P> & Readonly<{ instance: ToolInstanceId }>
+export type InstanceHostStanding = Readonly<{ queued: number; capacity: number }>
+
+export type LocalToolInstanceHost<P> = ToolInstanceHost<P> &
+  Readonly<{ instance: ToolInstanceId; standing(): InstanceHostStanding }>
 
 export async function createLocalToolInstanceHost<P>(
   input: LocalInstanceInput<P>,
@@ -104,6 +107,7 @@ export async function createLocalToolInstanceHost<P>(
 
   const host: LocalToolInstanceHost<P> = {
     instance,
+    standing: () => ({ queued: pending.size, capacity }),
     install: active => {
       if (installed) throw new TypeError('The Tool instance host accepts one installation.')
       installed = true

@@ -8,6 +8,7 @@ import {
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { fail } from '@omne-harness/operation-result'
 import { releaseNamedCallsOf } from '../../entry/named-calls.ts'
+import { sessionDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import { releaseToolRequestsOf } from '../../entry/tool-requests.ts'
 import type { PermissionOrigins } from './permission-basis-read.ts'
 
@@ -40,5 +41,6 @@ export function permissionOriginsOf(ctx: Context): PermissionOrigins {
         return ctx.get(agentAdoptionsKey)?.resolve(input) ?? unavailable()
       },
     },
+    sessionDomains: ctx.get(sessionDomainLookupKey, false) ?? undefined,
   }
 }
