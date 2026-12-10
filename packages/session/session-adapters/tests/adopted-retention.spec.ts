@@ -312,6 +312,18 @@ describe('the adopted request of a session outlives the settle of its execution'
     expect(inputs).toEqual([scope, { ...scope, at: { epoch: 'epoch:1', upper: '3' } }])
     forkAt('mcall_2')
     expect(await inherited()).toEqual(two)
+    // The fork holds no reply of its own (taken in the first round of its source): the source is asked all the same.
+    const told = { ...held }
+    Object.assign(held, { reply: null, call: null })
+    expect(await inherited()).toEqual(two)
+    Object.assign(held, told)
+    // The source holds no reply at that place: the fork continues nothing.
+    s.rewriteReads.current = (request, answer) => {
+      if (request.handler !== SESSION_FORK_CALL_HANDLER) return answer
+      const asked = (request.input as { at?: unknown }).at !== undefined
+      return { ...answer, output: asked ? { kind: 'none' } : { kind: 'point', ...held } } as never
+    }
+    expect(await inherited()).toEqual({ kind: 'value', value: null })
     s.rewriteReads.current = null
   })
 

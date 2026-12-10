@@ -109,15 +109,44 @@ it('refuses an input that names no session', () => {
   }
 })
 
-it('names none for a session that was not forked, or forked before any reply', () => {
+it('names none for a session that was not forked', () => {
   const unforked = scene()
-  const early = scene({ upper: 0n })
   try {
     expect(unforked.read()).toEqual({ kind: 'none' })
-    expect(early.read()).toEqual({ kind: 'none' })
   } finally {
     unforked.db.close()
+  }
+})
+
+// A fork taken in the first round of its source holds no reply at all: its store still tells where it was taken.
+it('tells the place of a fork though the rows it holds have no reply, and names no reply then', () => {
+  const early = scene({ upper: 1n }, 1)
+  try {
+    const place = { kind: 'point', source: 'r', epoch: 'epoch:0', upper: '1' }
+    expect(early.read()).toEqual({ ...place, reply: null, previous: null, call: null })
+    expect(decodeSessionForkCall(early.read() as never)).toEqual({
+      source: 'r',
+      epoch: 'epoch:0',
+      upper: '1',
+      reply: null,
+      previous: null,
+      call: null,
+    })
+  } finally {
     early.db.close()
+  }
+})
+
+it('names none for a place its source is asked of where no reply stands at it or before it', () => {
+  const source = scene()
+  try {
+    const at = { epoch: 'epoch:0', upper: '0' }
+    expect(source.ask({ tenant: 't', session: 'r', at })).toEqual({ kind: 'none' })
+    expect(source.ask({ tenant: 't', session: 'r', at: { ...at, upper: '1' } })).toEqual(
+      point('2', null, 'mcall_a', '1'),
+    )
+  } finally {
+    source.db.close()
   }
 })
 

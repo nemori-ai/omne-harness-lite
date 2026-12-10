@@ -36,7 +36,7 @@ export type Unread = Readonly<{ kind: 'unavailable'; diagnostic: string }>
 export type AdoptedRead = Readonly<{ kind: 'value'; value: AdoptedPart | null }> | Unread
 /** A forked session asked for the request it continues: the one adopted for the call that wrote the reply at its point. */
 export type Forked = Readonly<{ kind: 'forked' }> & SessionForkCall
-export type ForkPoint = Pick<SessionForkCall, 'epoch' | 'reply' | 'previous'>
+export type ForkPoint = Pick<SessionForkCall, 'epoch' | 'previous'> & Readonly<{ reply: string }>
 export type ForkPlace = Pick<SessionForkCall, 'epoch' | 'upper'>
 
 export type ChoicesRead =
@@ -281,6 +281,7 @@ async function adoptedAtFork(
 ): Promise<AdoptedRead | Forked> {
   const at = await forkedFrom(input.session, input.scope, fork)
   if (at.kind !== 'forked') return at
+  if (at.reply === null) return { kind: 'value', value: null }
   const { tenant, session } = input.by
   const by =
     at.call === null

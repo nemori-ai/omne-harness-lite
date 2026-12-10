@@ -21,8 +21,10 @@ function placeGiven(raw: unknown, session: string): Place | undefined {
 export default handler('session.fork-call', (raw, port) => {
   const scope = scopeOf(raw)
   if (scope === null) throw new Error('invalid input')
-  const fork: Place | undefined = placeGiven(raw, scope.session) ?? forkOf(port, scope)
+  const given = placeGiven(raw, scope.session)
+  const fork: Place | undefined = given ?? forkOf(port, scope)
   if (fork === undefined) return { kind: 'none' }
+  const place = { kind: 'point', source: fork.source, epoch: fork.epoch, upper: String(fork.upper) }
   const [reply, previous] = rowsOf(
     port,
     `SELECT seq, json_extract(message, '$.replay.call') AS call FROM sl_model_view
@@ -30,13 +32,14 @@ export default handler('session.fork-call', (raw, port) => {
       AND json_extract(message, '$.role') = 'assistant' ORDER BY seq DESC LIMIT 2`,
     [scope.tenant, fork.source, fork.epoch, fork.upper + 1n],
   )
-  if (reply === undefined) return { kind: 'none' }
+  // The store of a fork may hold no reply of its source: it still tells where the fork was taken.
+  if (reply === undefined)
+    return given === undefined
+      ? { ...place, reply: null, previous: null, call: null }
+      : { kind: 'none' }
   const call = reply['call']
   return {
-    kind: 'point',
-    source: fork.source,
-    epoch: fork.epoch,
-    upper: String(fork.upper),
+    ...place,
     reply: String(reply['seq']),
     previous: previous === undefined ? null : String(previous['seq']),
     call: call === null ? null : text(call),

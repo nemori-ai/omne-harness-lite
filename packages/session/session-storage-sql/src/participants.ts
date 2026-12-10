@@ -780,7 +780,8 @@ export type SessionForkCall = Readonly<{
   source: string
   epoch: string
   upper: string
-  reply: string
+  /** Null: the store asked holds no reply at the place or before it. */
+  reply: string | null
   previous: string | null
   call: string | null
 }>
@@ -794,14 +795,14 @@ export function decodeSessionForkCall(output: JsonValue): SessionForkCall | null
     typeof source === 'string' &&
     typeof epoch === 'string' &&
     typeof upper === 'string' &&
-    typeof reply === 'string' &&
+    optional(reply) &&
     optional(previous) &&
     optional(call)
     ? {
         source,
         epoch,
         upper,
-        reply,
+        reply: reply as string | null,
         previous: previous as string | null,
         call: call as string | null,
       }
