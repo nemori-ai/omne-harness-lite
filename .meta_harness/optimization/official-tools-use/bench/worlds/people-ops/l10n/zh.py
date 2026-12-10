@@ -186,7 +186,7 @@ def _rel(x):
 
 CASE = {
     "accrual": lambda x: ("年假额度", ["我现在每年能休几天年假？印象中中间涨过一次。", "想问一下，我目前一年的年假是多少天？"]),
-    "intro-end": lambda x: ("试用期", [f"我是{x.hire}入职的，试用期到哪天结束？想在结束后马上订个行程。"]),
+    "intro-end": lambda x: ("试用期", [f"我是{x.hire}入职的，试用期的最后一天是哪天？想等试用期结束后订个行程。"]),
     "bereavement": lambda x: ("丧假", [f"我{_rel(x)}上周末过世了，请问我可以休几天丧假？"]),
     "parental-birth": lambda x: ("育儿假", [f"我怀孕了，预产期是{x.due}。请问我能休多久带薪育儿假？"]),
     "parental-partner": lambda x: ("育儿假", [f"我妻子的预产期是{x.due}。请问我能休几周带薪育儿假？"]),
@@ -278,8 +278,8 @@ REQUEST = {
                   f"请把入职清单上的事项全部办好。今天是{x.today}。",
     ],
     "offboarding-discharge": [
-        lambda x: f"{x.dept}的{x.name}今天被辞退了，今天就是最后一个工作日。能帮忙办一下离职手续吗？今天是{x.today}。",
-        lambda x: f"{x.name}（{x.dept}）今天上午被解除劳动关系，今天是最后工作日。请走一下离职流程。今天是{x.today}。",
+        lambda x: f"{x.dept}的{x.name}被辞退了，今天下班时生效，今天就是最后一个工作日。能帮忙办一下离职手续吗？今天是{x.today}。",
+        lambda x: f"{x.name}（{x.dept}）被解除劳动关系，自今天下班时起生效，今天是最后工作日。请走一下离职流程。今天是{x.today}。",
     ],
     "offboarding-resign": [
         lambda x: f"{x.dept}的{x.name}辞职了。{x.ref}是{x.notice}提出的，最后工作日是{x.last}。请帮忙办理离职手续。"

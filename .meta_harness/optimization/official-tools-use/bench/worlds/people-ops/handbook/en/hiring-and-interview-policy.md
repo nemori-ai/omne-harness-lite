@@ -43,7 +43,7 @@ HIRE-3.2 Do not source:
 - former employees who are not eligible for rehire;
 - people who already have an application for the requisition.
 
-HIRE-3.3 Reach out to at most 5 people for a requisition on one day. If more people qualify, choose the people with the most years of experience. If two people have the same years, choose the person who was added to the talent pool first.
+HIRE-3.3 Reach out to every person who qualifies, but to no more than 5 people for a requisition on one day. If more than 5 people qualify, choose the 5 people with the most years of experience. If two people have the same years, choose the person who was added to the talent pool first.
 
 HIRE-3.4 Add each chosen person to the requisition (stage sourced), then send them the outreach template for the requisition's job family:
 

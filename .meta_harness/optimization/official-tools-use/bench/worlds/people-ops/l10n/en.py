@@ -205,7 +205,7 @@ CASE = {
         "How many vacation days a year am I earning right now? I think it went up at some point.",
         "Quick question: what's my current yearly vacation allowance?"]),
     "intro-end": lambda x: ("Introductory period", [
-        f"I started on {x.hire}. When does my introductory period end? I want to book a trip right after."]),
+        f"I started on {x.hire}. What is the last day of my introductory period? I want to book a trip for after it ends."]),
     "bereavement": lambda x: ("Bereavement leave", [
         f"My {x.rel} passed away over the weekend. How many days of bereavement leave can I take?"]),
     "parental-birth": lambda x: ("Parental leave", [
@@ -321,7 +321,7 @@ REQUEST = {
     "overtime-pay": [
         lambda x: f"Payroll for {x.start_iso} to {x.end_iso} closes this week. Can you work out the overtime for {x.dept} from their "
                   f"approved timesheets and add it to the pay run? Today is {x.today}.",
-        lambda x: f"Please calculate {x.dept}'s overtime for the pay period ending {x.end} and post it to the "
+        lambda x: f"Please calculate the overtime for {x.dept} for the pay period ending {x.end} and post it to the "
                   f"draft pay run. Today is {x.today}.",
     ],
     "onboarding": [
@@ -331,10 +331,10 @@ REQUEST = {
                   f"{' (fully remote)' if x.remote else ''}. Please get everything on the onboarding checklist done. Today is {x.today}.",
     ],
     "offboarding-discharge": [
-        lambda x: f"We had to let {x.name} in {x.dept} go today, so today is {x.ref}'s last day. Can you handle the "
-                  f"offboarding? Today is {x.today}.",
-        lambda x: f"{x.name} ({x.dept}) was terminated this morning; today is the last day. Please run the offboarding. "
-                  f"It's {x.today}.",
+        lambda x: f"We had to let {x.name} in {x.dept} go, effective at the end of today's workday, so today is "
+                  f"{x.ref}'s last day. Can you handle the offboarding? Today is {x.today}.",
+        lambda x: f"{x.name} ({x.dept}) is being terminated as of the end of the workday today; today is the last day. "
+                  f"Please run the offboarding. It's {x.today}.",
     ],
     "offboarding-resign": [
         lambda x: f"{x.name} in {x.dept} resigned. {x.ref} gave notice on {x.notice} and the last day is "

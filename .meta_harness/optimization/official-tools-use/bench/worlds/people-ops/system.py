@@ -756,6 +756,12 @@ class Recruiting(_Base):
                         "requisition_id": a["requisition_id"]})
         return out
 
+    def list_scorecards(self, interview_id: str) -> list:
+        i = self._find("interviews", "id", interview_id, "interview")
+        return [{"interviewer_id": s["interviewer_id"], "name": self._emp(s["interviewer_id"])["name"], "ratings": s["ratings"],
+                 "recommendation": s["recommendation"], "submitted_on": s["submitted_on"]}
+                for s in self.db["scorecards"] if s["interview_id"] == i["id"]]
+
     def submit_scorecard(self, interview_id: str, interviewer_id: str, ratings: dict[str, int], recommendation: str) -> dict:
         i = self._find("interviews", "id", interview_id, "interview")
         if i["status"] != "scheduled" or d(i["start"]) >= self.today:
@@ -1027,6 +1033,7 @@ RECRUITING_TOOLS = {
     "reschedule_interview": "Change the start time and the interviewers of a scheduled interview.",
     "cancel_interview": "Cancel a scheduled interview with a reason.",
     "list_interviews": "List interviews by requisition, application, interviewer or dates.",
+    "list_scorecards": "Show the scorecards already submitted for an interview: interviewer, rating for each competency, recommendation and date.",
     "submit_scorecard": "Enter an interviewer's scorecard for an interview that has taken place: a rating 1–4 for each competency of the requisition and a recommendation.",
 }
 CALENDAR_TOOLS = {

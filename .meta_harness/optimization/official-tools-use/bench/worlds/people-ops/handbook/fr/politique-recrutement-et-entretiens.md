@@ -43,7 +43,7 @@ HIRE-3.2 Ne sourcez pas :
 - les anciens salariés qui ne sont pas réembauchables ;
 - les personnes qui ont déjà une candidature pour la demande de recrutement.
 
-HIRE-3.3 Contactez au plus 5 personnes par demande de recrutement et par jour. Si davantage de personnes remplissent les critères, retenez celles qui ont le plus d’années d’expérience. À nombre d’années égal, retenez la personne ajoutée en premier au vivier de talents.
+HIRE-3.3 Contactez toutes les personnes qui remplissent les critères, sans dépasser 5 personnes par demande de recrutement et par jour. Si plus de 5 personnes remplissent les critères, retenez les 5 qui ont le plus d’années d’expérience. À nombre d’années égal, retenez la personne ajoutée en premier au vivier de talents.
 
 HIRE-3.4 Ajoutez chaque personne retenue à la demande de recrutement (étape `sourced`), puis envoyez-lui le modèle de message d’approche correspondant à la famille de métiers de la demande de recrutement :
 

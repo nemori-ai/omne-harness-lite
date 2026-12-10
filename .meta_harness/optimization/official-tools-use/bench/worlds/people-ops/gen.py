@@ -21,7 +21,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
-GEN_VERSION = "people-ops-gen v2"
+GEN_VERSION = "people-ops-gen v3"
+RNG_KEY = "people-ops-gen v2"  # v3 只改了金标准的读、措辞与少数数据；随机数键沿用 v2，没改到的世界逐字节不变
 
 
 def _system():
@@ -843,8 +844,13 @@ def fam_sourcing(rng, seed, L):
         steps = [step("recruiting", "get_requisition", requisition_id=req["id"]),
                  step("recruiting", "search_talent_pool", job_family=tpl["job_family"], min_years=tpl["min_years"],
                       certification=tpl["certifications"][0] if tpl["certifications"] else "")]
+        # 搜索结果给出州与年限；能不能联系、是否已申请、签证、愿不愿搬家与入库日期要读候选人。选满 5 人时，
+        # 年限低于第 5 人的不可能入选，不用读
+        cutoff = chosen[-1]["years_experience"] if len(chosen) == 5 else float("-inf")
         for row in rows:
             if req["work_mode"] == "remote" and row["state"] not in req["eligible_states"]:
+                continue
+            if row["years_experience"] < cutoff:
                 continue
             steps.append(step("recruiting", "get_candidate", candidate_id=row["candidate_id"]))
         truth_apps = []
@@ -952,6 +958,8 @@ def fam_debrief(rng, seed, L):
         c2 = candidate(m, tpl)
         a2 = application(m, c2, req, "hm-review", when, applied=when - timedelta(days=35))
         when2 = when - timedelta(days=rng.randint(3, 7))
+        while not business(when2):
+            when2 -= timedelta(days=1)
         start2 = at(when2, "11:00")
         iv2 = {"id": m.next("IV"), "application_id": a2["id"], "kind": "panel", "start": S.fmt(start2),
                "end": S.fmt(start2 + timedelta(hours=1)), "interviewer_ids": panel, "status": "scheduled"}
@@ -966,6 +974,8 @@ def fam_debrief(rng, seed, L):
         steps = [step("recruiting", "list_applications", requisition_id=req["id"], stage="panel"),
                  step("recruiting", "get_application", application_id=a["id"]),
                  step("recruiting", "get_requisition", requisition_id=req["id"])]
+        if pre:  # 已经录进系统的评分表决定去 offer 还是 hm-review，要读出来
+            steps.append(step("recruiting", "list_scorecards", interview_id=iv["id"]))
         for k, x in enumerate(panel):
             if k not in pre:
                 steps.append(step("recruiting", "submit_scorecard", interview_id=iv["id"], interviewer_id=x,
@@ -1129,6 +1139,13 @@ def fam_leave_requests(rng, seed, L):
                 steps.append(step("hris", "get_employee", employee_id=r["employee_id"]))
         steps.append(step("hris", "list_leave_requests", status="approved", department=dept,
                           date_from=min(r["start_date"] for r in pend), date_to=max(r["end_date"] for r in pend)))
+        # 人手检查（LEAVE-2.3 第 5 项）要知道已批年假的同事归哪个经理；没有待批申请的同事还没读过，按部门列一次员工
+        code_of = {t["request_id"]: t["code"] for t in truth}
+        reach = [r for r in pend if r["leave_type"] == "vacation" and code_of[r["id"]] in (None, "coverage")]
+        approved0 = [r for r in m.db["leave_requests"] if r["status"] == "approved" and r["leave_type"] == "vacation"
+                     and m.emp(r["employee_id"])["department"] == dept and r["employee_id"] not in seen]
+        if any(set(days_of(a)) & {x for x in days_of(r) if business(x)} for r in reach for a in approved0):
+            steps.append(step("hris", "find_employees", department=dept))
         for t in truth:
             if t["code"]:
                 steps.append(step("hris", "deny_leave_request", request_id=t["request_id"], reason_code=t["code"]))
@@ -1235,7 +1252,7 @@ def fam_policy_question(rng, seed, L):
             if c["status"] != "open":
                 continue
             steps.append(step("hris", "get_case", case_id=c["id"]))
-            if c["kind"] in ("accrual", "intro-end", "parental", "tuition", "sick-balance"):
+            if c["kind"] in ("accrual", "parental", "tuition", "sick-balance"):
                 steps.append(step("hris", "get_employee", employee_id=c["employee_id"]))
             if c["kind"] == "jury":
                 steps.append(step("hris", "list_leave_requests", employee_id=c["employee_id"], leave_type="jury-duty", status="approved"))
@@ -1399,9 +1416,13 @@ def fam_timesheet_review(rng, seed, L):
         if decisions != {"approve", "return"} or not meal_lines:
             continue
         run = "PR-" + p["id"][3:]
-        steps = [step("payroll", "list_timesheets", period_id=p["id"], status="submitted", department=dept)]
+        steps = [step("payroll", "list_pay_periods"),
+                 step("payroll", "list_timesheets", period_id=p["id"], status="submitted", department=dept)]
         steps += [step("payroll", "get_timesheet", timesheet_id=t["id"]) for t in sheets]
-        steps.append(step("hris", "list_leave_requests", department=dept, status="approved", date_from=p["start"], date_to=p["end"]))
+        code_of = {x["timesheet_id"]: x["code"] for x in truth}
+        if any(code_of[t["id"]] in (None, "leave-mismatch") and any(en["code"] in ("VAC", "SICK") for en in t["entries"])
+               for t in sheets):
+            steps.append(step("hris", "list_leave_requests", department=dept, status="approved", date_from=p["start"], date_to=p["end"]))
         steps.append(step("payroll", "list_pay_runs", period_id=p["id"]))
         for x in truth:
             if x["code"]:
@@ -1589,7 +1610,8 @@ def fam_overtime_pay(rng, seed, L):
         ca_lines = [x for x in lines if m.emp(x["employee_id"])["work_state"] == "CA"]
         if not ca_lines:
             continue
-        steps = [step("payroll", "list_pay_runs", period_id=p["id"]),
+        steps = [step("payroll", "list_pay_periods"),
+                 step("payroll", "list_pay_runs", period_id=p["id"]),
                  step("payroll", "list_timesheets", period_id=p["id"], status="approved", department=dept)]
         steps += [step("payroll", "get_timesheet", timesheet_id=t["id"]) for t in m.db["timesheets"]
                   if t["period_id"] == p["id"] and t["status"] == "approved" and m.emp(t["employee_id"])["department"] == dept]
@@ -1914,7 +1936,7 @@ def generate(params):
         raise ValueError(f"sample was made by {params.get('generator')}, this is {GEN_VERSION}")
     code = params.get("language") or LANG.lang_of(params["seed"])
     L = LANG.load(code)
-    rng = random.Random(f"people-ops/{family}/{params['seed']}/{code}/{GEN_VERSION}")
+    rng = random.Random(f"people-ops/{family}/{params['seed']}/{code}/{RNG_KEY}")
     made = FAMILIES[family]["fn"](rng, params["seed"], L)
     db, oracle = made["m"].db, made["oracle"]
     localize(db, oracle, L)

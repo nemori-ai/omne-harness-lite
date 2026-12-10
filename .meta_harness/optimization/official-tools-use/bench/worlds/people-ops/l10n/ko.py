@@ -199,7 +199,7 @@ def _died(x):
 CASE = {
     "accrual": lambda x: ("연차 일수 문의", ["지금 1년에 연차가 며칠씩 생기나요? 중간에 한 번 늘어난 것 같아서요.",
                                        "간단히 여쭤봅니다. 현재 제 연간 연차 일수가 며칠인가요?"]),
-    "intro-end": lambda x: ("수습 기간 문의", [f"저는 {x.hire}에 입사했습니다. 수습 기간이 언제 끝나나요? 끝나자마자 여행을 예약하려고 합니다."]),
+    "intro-end": lambda x: ("수습 기간 문의", [f"저는 {x.hire}에 입사했습니다. 수습 기간의 마지막 날이 언제인가요? 수습 기간이 끝나면 여행을 예약하려고 합니다."]),
     "bereavement": lambda x: ("경조 휴가 문의", [f"주말에 {_died(x)}. 경조 휴가를 며칠 쓸 수 있나요?"]),
     "parental-birth": lambda x: ("육아 휴가 문의", [f"임신 중이고 출산 예정일은 {x.due}입니다. 유급 육아 휴가를 얼마나 받을 수 있나요?"]),
     "parental-partner": lambda x: ("육아 휴가 문의", [f"아내의 출산 예정일이 {x.due}입니다. 유급 육아 휴가는 몇 주 받을 수 있나요?"]),
@@ -296,9 +296,10 @@ REQUEST = {
                   f"{' (전면 재택근무)' if x.remote else ''}. 입사 체크리스트 항목을 모두 처리해 주세요. 오늘은 {x.today}입니다.",
     ],
     "offboarding-discharge": [
-        lambda x: f"{x.dept} {x.name}이 오늘부로 해고되어 오늘이 마지막 근무일입니다. 퇴사 처리를 해 주시겠어요? 오늘은 {x.today}입니다.",
-        lambda x: f"{x.name}({x.dept})이 오늘 오전 해고되었고 오늘이 마지막 근무일입니다. 퇴사 절차를 진행해 주세요. "
+        lambda x: f"{x.dept} {x.name}이 오늘 업무 종료 시점부로 해고되어 오늘이 마지막 근무일입니다. 퇴사 처리를 해 주시겠어요? "
                   f"오늘은 {x.today}입니다.",
+        lambda x: f"{x.name}({x.dept})의 해고는 오늘 업무 종료 시점부로 효력이 발생하며, 오늘이 마지막 근무일입니다. 퇴사 절차를 "
+                  f"진행해 주세요. 오늘은 {x.today}입니다.",
     ],
     "offboarding-resign": [
         lambda x: f"{x.dept} {x.name}이 사직합니다. {x.notice}에 사직 의사를 밝혔고, 마지막 근무일은 {x.last}입니다. "

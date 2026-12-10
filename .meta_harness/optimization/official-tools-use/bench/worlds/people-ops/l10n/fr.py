@@ -286,8 +286,8 @@ CASE = {
         "à un moment donné.",
         "Petite question : quel est actuellement mon droit annuel en jours de congés payés ?"]),
     "intro-end": lambda x: ("Fin de période d'essai", [
-        f"J'ai été {x.g('embauché', 'embauchée')} le {x.hire}. Quand se termine ma période d'essai ? J'aimerais "
-        f"réserver un voyage juste après."]),
+        f"J'ai été {x.g('embauché', 'embauchée')} le {x.hire}. Quel est le dernier jour de ma période d'essai ? "
+        f"J'aimerais réserver un voyage une fois qu'elle sera terminée."]),
     "bereavement": _bereavement,
     "parental-birth": lambda x: ("Congé parental", [
         f"Je suis enceinte et mon accouchement est prévu le {x.due}. À combien de congé parental rémunéré "
@@ -363,8 +363,9 @@ def _onboarding_a(x):
 
 
 def _discharge_a(x):
-    return (f"Nous avons dû nous séparer aujourd'hui {_de(x.name)}, du service {x.dept} : c'est donc son dernier "
-            f"jour. Pourriez-vous vous occuper du départ {_de(x.ref)} ? Nous sommes le {x.today}.")
+    return (f"Nous avons dû nous séparer {_de(x.name)}, du service {x.dept}, avec effet à la fin de sa journée de travail "
+            f"d'aujourd'hui : c'est donc son dernier jour. Pourriez-vous vous occuper du départ {_de(x.ref)} ? "
+            f"Nous sommes le {x.today}.")
 
 
 REQUEST = {
@@ -443,8 +444,8 @@ REQUEST = {
     ],
     "offboarding-discharge": [
         _discharge_a,
-        lambda x: f"{x.name} (service {x.dept}) a été {x.g('licencié', 'licenciée')} ce matin ; c'est son dernier jour "
-                  f"aujourd'hui. Merci de lancer la procédure de départ. Nous sommes le {x.today}.",
+        lambda x: f"{x.name} (service {x.dept}) est {x.g('licencié', 'licenciée')} avec effet à la fin de la journée de "
+                  f"travail d'aujourd'hui ; c'est son dernier jour. Merci de lancer la procédure de départ. Nous sommes le {x.today}.",
     ],
     "offboarding-resign": [
         lambda x: f"{x.name}, du service {x.dept}, a démissionné. {x.ref} a donné son préavis le {x.notice} "

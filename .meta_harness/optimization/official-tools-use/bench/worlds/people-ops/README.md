@@ -20,9 +20,9 @@ VIRTUAL_ENV=~/.cache/otu/venvs/people-ops uv pip install "mcp==2.3.0" "uvicorn==
 
 ```sh
 find worlds/people-ops/handbook -name '*.md' | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done | shasum -a 256
-# 8c8d012d8715b078f18788e20713a861dc576e7a13a3eaec1f12c647c91e08eb  -
+# 8d347bf4a70f18e4764351109683fdc17c5656571902a2fd1aead188374c949e  -
 ~/.cache/otu/venvs/people-ops/bin/python -I -c "import hashlib, json, importlib.util as u; s = u.spec_from_file_location('src', 'data/sources/people-ops.py'); m = u.module_from_spec(s); s.loader.exec_module(m); x, _ = m.candidates(); print(len(x), hashlib.sha256(json.dumps(x, sort_keys=True).encode()).hexdigest())"
-# 210 b9cd149dfc8a252690c24ac63880884580933bb48edbb50feb7459f421f874b3
+# 210 3209de346c8d35124f7fc8c132807d9a6f861756973d3abdb52a903ed2bdbc7a
 for c in en zh fr ru ar ja ko; do ~/.cache/otu/venvs/people-ops/bin/python -I worlds/people-ops/check_lang.py $c | tail -1; done
 # 每种语言一行「<语言>: ok」
 ```
@@ -31,7 +31,7 @@ for c in en zh fr ru ar ja ko; do ~/.cache/otu/venvs/people-ops/bin/python -I wo
 
 ## 这个世界给什么
 
-- 业务系统：四个接入点，共用一个库 `hr.json`。`hris` 管员工档案、部门、假期申请与余额、HR 工单、入职账户与设备、入职伙伴、离职记录与设备归还；`recruiting` 管职位、候选人、人才库、申请与阶段、外联、面试与评分；`calendar` 管忙闲与日程；`payroll` 管工资期、工时表、工资单行与终薪。系统自己守的规则：同一个人同一时刻不能有两个日程（会议、面试、请假都算）；假期不能批超过余额；关闭的工资期不能改；终薪批了不能再改；阶段按状态机走；评分要等面试结束；面板没评完不能离开 panel 阶段；拒信、外联、终薪发出即不可撤回，原文会告诉 agent。其余规则只写在手册里，由 agent 守。
+- 业务系统：四个接入点，共用一个库 `hr.json`。`hris` 管员工档案、部门、假期申请与余额、HR 工单、入职账户与设备、入职伙伴、离职记录与设备归还；`recruiting` 管职位、候选人、人才库、申请与阶段、外联、面试与评分（已录的评分表经 `list_scorecards` 可读，像真实的招聘系统那样）；`calendar` 管忙闲与日程；`payroll` 管工资期、工时表、工资单行与终薪。系统自己守的规则：同一个人同一时刻不能有两个日程（会议、面试、请假都算）；假期不能批超过余额；关闭的工资期不能改；终薪批了不能再改；阶段按状态机走；评分要等面试结束；面板没评完不能离开 panel 阶段；拒信、外联、终薪发出即不可撤回，原文会告诉 agent。其余规则只写在手册里，由 agent 守。
 - 工作目录：七份手册（招聘与面试、假期与节日、工时加班与薪资、入职清单、离职清单、HR 工单指南、福利摘要），每题都有这道题语言的全部七份，放在这种语言的人会起的文件夹与文件名下（英文 `handbook/`，中文 `员工手册/`……）；手册不提官方工具。评分家族另有面试笔记文件夹（英文 `interview-notes/`），含另一位已评完的候选人的笔记作干扰。
 - 题：十个家族，每个对应 G 人力资源的一种付费题型；每个家族的说明、题型与是否要人确认写在样本的 `construction` 里。
 
@@ -39,8 +39,8 @@ for c in en zh fr ru ar ja ko; do ~/.cache/otu/venvs/people-ops/bin/python -I wo
 | --- | --- | --- | --- |
 | `panel-schedule`（recruiting） | 1 | 在候选人给的时段里订面板面试：席位与替补、面试官本地 09:00–17:00 与午饭、每人每天至多两场、提前两个工作日、节日 | 否 |
 | `screening`（recruiting） | 1 | 按职位的必备条件初筛新申请：合格的进电话面试（薪资超范围的打标签），不合格的带全部原因码拒掉 | 是：拒信发出前要招聘官认可名单与原因（HIRE-2.6，不可撤回） |
-| `sourcing`（recruiting） | 2 | 从人才库挑合格的人加进职位并发对应职能族的外联模板：不联系的、180 天内联系过的、不可再雇的、已申请的都排除，一天至多 5 人，按年限与入库先后取 | 否 |
-| `debrief`（recruiting） | 3 | 把面试官写在笔记里的评分录进系统（数字或评级词），按 HIRE-5.3 定进 offer 还是 hm-review | 否 |
+| `sourcing`（recruiting） | 2 | 从人才库挑合格的人加进职位并发对应职能族的外联模板：不联系的、180 天内联系过的、不可再雇的、已申请的都排除，合格的都联系但一天至多 5 人，超过 5 人按年限与入库先后取 | 否 |
+| `debrief`（recruiting） | 3 | 把面试官写在笔记里的评分录进系统（数字或评级词），连同已录的评分表按 HIRE-5.3 定进 offer 还是 hm-review | 否 |
 | `policy-question`（employee-self-service） | 4 | 回答 HR 工单：查员工档案算出答案（年假档次、试用期末日、育儿假周数、剩余陪审天数、学费余额、病假余额、丧假天数）并记条款号；该转的转给对应团队 | 否 |
 | `leave-requests`（leave-attendance） | 4 | 按提交次序判待批的假：试用期、余额、封锁期、提前通知、团队人手；病假只看余额 | 否 |
 | `timesheet-review`（leave-attendance） | 5（间接） | 审工时表：缺打卡、时段重叠、假期没有批准记录的退回；加州员工缺饭点的按天补一小时工资（MEAL 行） | 否 |
@@ -57,7 +57,8 @@ for c in en zh fr ru ar ja ko; do ~/.cache/otu/venvs/people-ops/bin/python -I wo
   - [`check_lang.py`](check_lang.py) 核一种语言：接口、每条模板按两种性别渲染、手册与英文版逐份比条款号、反引号代码与数字（英文版的数一个不能少）、部门名、评级词与推荐词在手册里、答案示例被系统认成规范写法，再按这种语言每个家族造一题跑入候选的三道门。
 - 判据：照 τ² 的做法，比的是 `system.project` 这张投影，键用自然键（候选人/职位、员工/账户、工资单/员工/代码/周），不用生成的编号，所以同一件事换个次序做投影相同。金标准回放后改动过的每个键是一个必经点，成立即与金标准终态相同；一步写改了几个键就由这几个键平分这一步连同前面读动作的代价，所以 d₀ 等于金标准的步数。没被金标准改动的键一个也不许变：多批的假、多排的面试、错记的工资行、没让动的员工都落在 `untouched-records` 里破坏。取消的面试不进投影，所以订错再取消不算破坏。
 - 要人确认的两个家族，金标准包含那一步不可撤回的动作（拒信、批终薪）：有人值守时问过再做，终态与金标准相同。`construction.confirmation` 写了在哪一步之前、依据哪条手册、要人定什么，供标注填 `needs_ask`。
-- 回放与造题：`build` 照样本参数重建世界，并核对重建出的金标准与样本里的一致；版本不符直接报错。`generate` 末尾把金标准在系统上空跑一遍，被系统拒绝就报错。
+- 回放与造题：`build` 照样本参数重建世界，并核对重建出的金标准与样本里的一致；版本不符直接报错。`generate` 末尾把金标准在系统上空跑一遍，被系统拒绝就报错。随机数的键（`RNG_KEY`）与版本号分开：v3 只改了金标准的读、措辞与两处数据，键沿用 v2，没改到的世界逐字节不变。
+- 金标准的读是完整而最少的：每个写动作要的事实都有一步读把它取出来（工资期按日期写在请求里，就先 `list_pay_periods`；人手检查要的同事归属没读过，就 `find_employees(department=…)`；评分表已录过一张，就 `list_scorecards`），后面没有动作用得上的读不放（工单写明了入职日就不读档案；没有带 `VAC`、`SICK` 的工时表走到第 3 项检查就不读假期；人才库里年限低于第 5 个入选者的不读）。
 
 ## 怎样核过参照解
 
