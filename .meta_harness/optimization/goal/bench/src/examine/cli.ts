@@ -25,14 +25,14 @@ export const EXAMINE_USAGE = `  examine validate
       [--key-file <file>] [--credential-file <file>] [--lab <bin.js>] [--cli <bin.js>]
       [--parallel <n>] [--max-cost <usd>] [--work <dir>] [--port <first>] [--out <dir>]
       hand every case to an examiner on a lab server of its own; keeps
-      experiments/<name>/{answers.jsonl,examination.json} and writes <out>/<name>/examination.md.
+      ../rounds/<name>/{answers.jsonl,examination.json} and writes <out>/<name>/examination.md.
       A case kept without an error is not run again. truthful and lenient are scripted and cost
       nothing: they prove the gauge (no error at all; every unmet criterion read as held).
       --model: the real examiner runs under this model, not the one the release sets
   examine report --name <experiment> [--out <dir>]
       write the page again from the kept answers; sends nothing
 `
-const EXPERIMENTS = join(DATA, '..', 'experiments')
+const EXPERIMENTS = join(DATA, '..', 'rounds')
 const REPO = resolve(DATA, '..', '..', '..', '..')
 const RELEASED = 'anthropic/claude-haiku-5.5'
 

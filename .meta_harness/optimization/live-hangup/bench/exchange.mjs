@@ -8,7 +8,14 @@ const GUARDS = ['n_asks', 'n_other_end', 'n_quote', 'n_later', 'n_keep']
 
 /** The first hang-up of a policy on one timeline: { t, segment } or null. */
 export function hangOf(timeline, extra, policy) {
-  const { closesFrom = 0.2, goFrom = 0.9, guardFrom = 0.9, goQ = 'lets_go', pass, doneFrom = null } = policy
+  const {
+    closesFrom = 0.2,
+    goFrom = 0.9,
+    guardFrom = 0.9,
+    goQ = 'lets_go',
+    pass,
+    doneFrom = null,
+  } = policy
   let cur = null
   let vetoed = false
   let closeP = null
@@ -31,16 +38,22 @@ export function hangOf(timeline, extra, policy) {
         continue
       }
       // doneFrom: the caller answering the assistant's offer to end stands in for closes (rounds 5 and 8)
-      const answered = doneFrom !== null && ({ ...(extra.get(fact.segment.lastId) ?? {}), ...fact.probs }).done >= doneFrom
+      const answered =
+        doneFrom !== null &&
+        { ...(extra.get(fact.segment.lastId) ?? {}), ...fact.probs }.done >= doneFrom
       const p = answered ? 1 : (fact.probs.n_closes ?? 0)
       if (p < closesFrom) continue
       closeP = p
-      if (go !== null && go.endMs >= cur.startMs && pass(closeP, go.p)) return { t: fact.t, segment: cur }
+      if (go !== null && go.endMs >= cur.startMs && pass(closeP, go.p))
+        return { t: fact.t, segment: cur }
     } else if (fact.kind === 'answer' && fact.who === 'model') {
       if (cur !== null && fact.segment.endMs < cur.startMs) continue
-      const p = ({ ...(extra.get(fact.segment.lastId) ?? {}), ...fact.probs })[goQ] ?? 0
+      const p = { ...(extra.get(fact.segment.lastId) ?? {}), ...fact.probs }[goQ] ?? 0
       if (p < goFrom) continue
-      go = go === null ? { p, endMs: fact.segment.endMs } : { p: Math.max(p, go.p), endMs: Math.max(go.endMs, fact.segment.endMs) }
+      go =
+        go === null
+          ? { p, endMs: fact.segment.endMs }
+          : { p: Math.max(p, go.p), endMs: Math.max(go.endMs, fact.segment.endMs) }
       if (cur !== null && closeP !== null && pass(closeP, go.p)) return { t: fact.t, segment: cur }
     }
   }
@@ -51,11 +64,16 @@ export function hangOf(timeline, extra, policy) {
 export function prepare(segOver, list = calls) {
   const S = seg(segOver)
   return list.map(({ set, call, override, extra }) => {
-    const callerAt = call.run.events.filter(({ e }) => e.type === 'session.input_transcript.delta').map(({ t }) => t)
+    const callerAt = call.run.events
+      .filter(({ e }) => e.type === 'session.input_transcript.delta')
+      .map(({ t }) => t)
     const cuts = call.says.map((say, k) => {
       const next = call.says[k + 1]
       const cut = next === undefined ? Infinity : (callerAt.find(t => t >= next.from) ?? Infinity)
-      const run = cut === Infinity ? call.run : { ...call.run, events: call.run.events.filter(({ t }) => t < cut) }
+      const run =
+        cut === Infinity
+          ? call.run
+          : { ...call.run, events: call.run.events.filter(({ t }) => t < cut) }
       return cut === Infinity ? null : factsOf(run, S, override)
     })
     return { set, call, extra, full: factsOf(call.run, S, override), cuts }
@@ -77,10 +95,28 @@ export function outcomes(prepared, policy) {
     const first = hits.reduce((a, b) => (b.k < a.k || (b.k === a.k && b.t < a.t) ? b : a))
     const on = call.says[first.k]
     const stratum = on?.label?.stratum ?? 'none'
-    return { set, call: call.id, ends, kind: stratum === 'pos' ? 'right' : stratum === 'amb' ? 'ambiguous' : 'early', text: on?.label?.text, heard: first.segment.text, latency: stratum === 'pos' ? first.t - on.to : null }
+    return {
+      set,
+      call: call.id,
+      ends,
+      kind: stratum === 'pos' ? 'right' : stratum === 'amb' ? 'ambiguous' : 'early',
+      text: on?.label?.text,
+      heard: first.segment.text,
+      latency: stratum === 'pos' ? first.t - on.to : null,
+    }
   })
 }
-export const AND = (c, m) => ({ name: `closes ≥ ${c} and lets_go ≥ ${m}`, closesFrom: c, goFrom: m, pass: () => true })
-export const SUM = (w, theta, goFrom = 0.5) => ({ name: `lets_go + ${w} × closes ≥ ${theta} (lets_go from ${goFrom})`, closesFrom: 0, goFrom, pass: (c, g) => g + w * c >= theta - 1e-9 })
+export const AND = (c, m) => ({
+  name: `closes ≥ ${c} and lets_go ≥ ${m}`,
+  closesFrom: c,
+  goFrom: m,
+  pass: () => true,
+})
+export const SUM = (w, theta, goFrom = 0.5) => ({
+  name: `lets_go + ${w} × closes ≥ ${theta} (lets_go from ${goFrom})`,
+  closesFrom: 0,
+  goFrom,
+  pass: (c, g) => g + w * c >= theta - 1e-9,
+})
 export const NOW = { quietMs: 1500, callerHoldMs: 2000 }
 export const clock = S => ({ quietMs: 1500, callerHoldMs: 0, silence: () => S })

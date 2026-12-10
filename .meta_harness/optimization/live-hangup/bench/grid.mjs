@@ -14,11 +14,19 @@ export function evaluate(calls, segs, rules) {
       const outcomes = lines.map(({ call, timeline }) => {
         const hang = firstHang(call, timeline, rule)
         const ending = call.says.find(s => s.label?.stratum === 'pos') ?? null
-        if (hang === null) return { call: call.id, kind: ending === null ? 'quiet' : 'missed', ending }
+        if (hang === null)
+          return { call: call.id, kind: ending === null ? 'quiet' : 'missed', ending }
         const on = utteranceAt(call.says, hang.segment.firstT)
         const stratum = on?.label?.stratum ?? 'none'
-        if (stratum === 'pos') return { call: call.id, kind: 'right', on, ending, latency: hang.t - on.to }
-        return { call: call.id, kind: stratum === 'amb' ? 'ambiguous' : 'early', on, stratum, ending }
+        if (stratum === 'pos')
+          return { call: call.id, kind: 'right', on, ending, latency: hang.t - on.to }
+        return {
+          call: call.id,
+          kind: stratum === 'amb' ? 'ambiguous' : 'early',
+          on,
+          stratum,
+          ending,
+        }
       })
       rows.push({ seg, rule, t: tally(outcomes), outcomes })
     }

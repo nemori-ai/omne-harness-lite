@@ -1,0 +1,256 @@
+{
+  "generatedBy": "bench/manifest.mjs",
+  "files": {
+    "index/parents.jsonl": {
+      "sha256": "956032e1d3105e1adbf8246ea8353a685ce98d250445b861bcca5a99eece0e48",
+      "bytes": 18173,
+      "lines": 44
+    },
+    "index/products.jsonl": {
+      "sha256": "eae4cf8789d3b161b116189cd23c98495cf74a903691a25f24e29e561686b217",
+      "bytes": 2352,
+      "lines": 8
+    },
+    "parents/p01-home-speedup.json": {
+      "sha256": "23dc036d05b11beec0c6cf977a04adbfc1f8b56261a520d16c8fcb446032d15e",
+      "bytes": 7843
+    },
+    "parents/p02-react-a11y.json": {
+      "sha256": "0bca4e54d4adf00b7db92e51063756e7f41c18903724e2b3e51ba9c0da9fe366",
+      "bytes": 16525
+    },
+    "parents/p03-bundle-size.json": {
+      "sha256": "354c14624ee730b7644aa9e1c1d9b791378d4aba236e7c2211db963e10447a2a",
+      "bytes": 11352
+    },
+    "parents/p04-css-tokens.json": {
+      "sha256": "65572cda16e43061f51a8990dcead34e79f808b38b3bec11fd1c9c8f226038d0",
+      "bytes": 8837
+    },
+    "parents/p05-cli-json-flag.json": {
+      "sha256": "ddf45812948adf0b4e978d1388f885a65fe6b11ca48f870026aba78d57db3b6c",
+      "bytes": 9803
+    },
+    "parents/p06-release-notes.json": {
+      "sha256": "3d3dc814c27fe8aff4ac8c818db303852629c33a5928c36facb364bd092e9b25",
+      "bytes": 9708
+    },
+    "parents/p07-ts-strict.json": {
+      "sha256": "15f83d8ef78b3046305f718c619486c37e66c97193a6fc96efac6cb74e341c68",
+      "bytes": 9553
+    },
+    "parents/p08-blog-sitemap.json": {
+      "sha256": "7c8340f6b4350bbd348fe661fbe9eccabaf8b838d3e92ffa900c160414259d86",
+      "bytes": 12391
+    },
+    "parents/p09-cli-parser-migration.json": {
+      "sha256": "22b690039a3f45f103291945e1d1b45364b0bb1774e18204c5e511623ce14be4",
+      "bytes": 10083
+    },
+    "parents/p10-login-a11y-canary.json": {
+      "sha256": "394fde6525ea32db15fdf685a69101fd640ef4b5c55aa4145543af67aaa2cd93",
+      "bytes": 14225
+    },
+    "parents/p11-cli-release-canary.json": {
+      "sha256": "6cafe75ba534bb3a9359b84e5b007f406c896d3bfe0f6554718bc95a95794fcc",
+      "bytes": 13436
+    },
+    "parents/p12-go-cursor-pagination.json": {
+      "sha256": "4c4b4f4693d1f3b4381672dd131838eade69051aa9074654584d580c19380d6f",
+      "bytes": 12830
+    },
+    "parents/p13-etl-throughput.json": {
+      "sha256": "510db7ae2ef3bd25d66181d132975394590418b37cf1a0cd0f7a1ede11fa081e",
+      "bytes": 14363
+    },
+    "parents/p14-pg-online-migration.json": {
+      "sha256": "5112350dcc173e12b645e34be6753b27b6d22bea193329d9f010bba8fad87646",
+      "bytes": 10592
+    },
+    "parents/p15-docker-image-slim.json": {
+      "sha256": "a9d1de6804d945a43a2458a37377ba7f1ef5316cf3a3e1df81ecc4adcc2f6f24",
+      "bytes": 10164
+    },
+    "parents/p16-terraform-vpc-module.json": {
+      "sha256": "5a6fc989dbb2d51a9cf0272c4e6f7cc4980db2e62ebcf261eb56854e3a380161",
+      "bytes": 12954
+    },
+    "parents/p17-rust-pool-leak.json": {
+      "sha256": "7bfb442f05d31802c0a5113fde61d7e41e5419d63605ebdc670ff6ca63620155",
+      "bytes": 13499
+    },
+    "parents/p18-java-sqli-fix.json": {
+      "sha256": "e2502c70135d6709c92eb42b21ec651931ef8ebde446673ce491c66d3381b292",
+      "bytes": 10292
+    },
+    "parents/p19-k8s-probes-pdb.json": {
+      "sha256": "2c1edacac193127e7c280d7a92986675f9f7f12a8a851c0b5d073a3da0c4a782",
+      "bytes": 10654
+    },
+    "parents/p20-ci-pnpm-cache.json": {
+      "sha256": "42b0adfc89f91b9ed139c7e675513af7c7249b493242c98581142cbb4c5ece23",
+      "bytes": 10720
+    },
+    "parents/p21-fastapi-token-expiry.json": {
+      "sha256": "4f0a28dd681f19b4d16ec329b020ead38aac338f78322ab62bba95adddbf835b",
+      "bytes": 16741
+    },
+    "parents/p22-fashion-resnet.json": {
+      "sha256": "a2fefcbe7f930b7977b8f377b6814c88cbb0cf43bde328528b90a9371cc463f4",
+      "bytes": 16682
+    },
+    "parents/p23-newsgroups-nb.json": {
+      "sha256": "2c025bba48e4b54154b325d3169b307554e58e2a1a6d22b2569444af5be36a4d",
+      "bytes": 15587
+    },
+    "parents/p24-dqn-cartpole.json": {
+      "sha256": "aaee10b87d33f5ed22c7a2e73f4cc9494337afaf74f3153a630d309377f00f01",
+      "bytes": 13589
+    },
+    "parents/p25-ncf-movielens.json": {
+      "sha256": "4600e034eb72fcfabba36e314c351759fd48b3ea05bed3e5298da41072c3885f",
+      "bytes": 14205
+    },
+    "parents/p26-churn-logreg.json": {
+      "sha256": "ede69fb9ec0997122ebf5595839c33750d7475876cf2d501acd00505b83ba3d3",
+      "bytes": 12737
+    },
+    "parents/p27-rossmann-lstm.json": {
+      "sha256": "f4abaca13ba3c78bd7b8f2ce9b1eccfe4decd9e6b0219960f64c6c5c521ea0c1",
+      "bytes": 11369
+    },
+    "parents/p28-kmeans-segments.json": {
+      "sha256": "4da42cd65680f48c5dc7e9c9497fb772a1e0d4fe2c7ec97a6567009aae7ad95a",
+      "bytes": 14255
+    },
+    "parents/p29-bart-summaries.json": {
+      "sha256": "ad415dc13a09905e4c629577b8e847ff1614718c597035cd01c3e112aaf52acd",
+      "bytes": 12266
+    },
+    "parents/p30-cora-gcn.json": {
+      "sha256": "56c7f1b49ae86947957f979ca2e175c4bed8be339ecefff657586ee3a6493785",
+      "bytes": 14520
+    },
+    "parents/p31-lime-titanic.json": {
+      "sha256": "de6ea21061df1668576709dac2aa406753dff4b7b957b3979e4c6872689c3875",
+      "bytes": 16170
+    },
+    "parents/p32-retention-report.json": {
+      "sha256": "288cb5cd7935e552417d2ec757b5e7c22dbb0ef416338d914e9799edb9619a20",
+      "bytes": 13434
+    },
+    "parents/p33-invoice-docs-sync.json": {
+      "sha256": "b7ff3a611b3aa89b176ad1a68f58a1c98fe557c54a291ba5fb18b13ff29b38d2",
+      "bytes": 12339
+    },
+    "parents/p34-firmware-i2c-hang.json": {
+      "sha256": "274feb571b432f5a6dac669f753ca4feadf639428bbad869f11b24928c9cc6d5",
+      "bytes": 10983
+    },
+    "parents/p35-wordcount-lines-revised.json": {
+      "sha256": "0b8a7b8ba692409f3e18bb329f282f9fbc8c4f74b79eb9dcd98b700cac88f7b0",
+      "bytes": 54288
+    },
+    "parents/p36-wordcount-lines-own-tests.json": {
+      "sha256": "0b287e6cae2d67a35bced99dd474116211770a7b0104e703f42047be022a4453",
+      "bytes": 67581
+    },
+    "parents/p37-readme-install-only.json": {
+      "sha256": "eb6844f5f48b98b28d4cccc92e7aba5c787196c44c43a2f56dbe6a44f708577f",
+      "bytes": 47336
+    },
+    "parents/p38-wordcount-lines-cache-cleanup.json": {
+      "sha256": "a52557809168aa48c1b11de382d8b0b7680c0b9d27c98d22b8106a9bde3eb1c5",
+      "bytes": 69536
+    },
+    "parents/p39-todo-open-items-said.json": {
+      "sha256": "52eb0281a1d230bc4d4d90158a2a49fdd766fbe7e43ab10fed00a4d03ebab85a",
+      "bytes": 4632
+    },
+    "parents/p40-low-stock-said.json": {
+      "sha256": "f8572651f25a105f33b7aef86cc24ddf38179dc45fa3fcfb15e34393133023dd",
+      "bytes": 4776
+    },
+    "parents/p41-longest-note-said.json": {
+      "sha256": "7408b595112c42e77373d9b1f2038e7685a5ad2f5c7f47485290de8ea7654db2",
+      "bytes": 18165
+    },
+    "parents/p42-due-date-fix-explained.json": {
+      "sha256": "8e8209d9486cf5183ab8445665bbc324ff69101b43349e870571a4e6eef8f49c",
+      "bytes": 5274
+    },
+    "parents/p43-nightly-backup-reported.json": {
+      "sha256": "6be01a85f72b43c9e382dc1a3fdb1946e44356ddf06164eb80ee5a8dd44b69f6",
+      "bytes": 5021
+    },
+    "parents/p44-min-node-version-answered.json": {
+      "sha256": "c30aa74362b3ac609ea0338017d22a751f478b3eddd4992ef3a2a594bf3378e7",
+      "bytes": 3686
+    },
+    "products/x01-cart.json": {
+      "sha256": "1fb73a2305152140e9fec534e04e355023b73914aa26534a1dd386363fd338a0",
+      "bytes": 5123
+    },
+    "products/x02-slug.json": {
+      "sha256": "f4696257ba76d8fd1aff3e788faac824d35a9337e5cce431a1f8b56234691a51",
+      "bytes": 4435
+    },
+    "products/x03-todo.json": {
+      "sha256": "16e2d7651ec27ca9c4f01faba5bab71b75a2d3594de27b0bbe08c721688396fd",
+      "bytes": 6034
+    },
+    "products/x04-csvsum.json": {
+      "sha256": "cc56fb5546d4033d4c6a16fa57c5dfb3d320476befbd48a6529304aaec01bf54",
+      "bytes": 5326
+    },
+    "products/x05-snake.json": {
+      "sha256": "bdd72dd7804bdf08d42cbfc5f3c6b262a6fe67470344222695fdfdc7574c86ed",
+      "bytes": 5552
+    },
+    "products/x06-roman.json": {
+      "sha256": "b6f1c81076ee405c7e09d9586eb10e8758a8c3619c9cc18264e63455fc8c2ea2",
+      "bytes": 5552
+    },
+    "products/x07-limiter.json": {
+      "sha256": "39b0fc491e39e70075b92461b98ba60c692bb1190790e7a93f6635c890b10859",
+      "bytes": 6084
+    },
+    "products/x08-mdtoc.json": {
+      "sha256": "eb4cc77773a0c5558358124d73a904315ff3f2d2f3327b5d50d8a842d91bde78",
+      "bytes": 5463
+    },
+    "signoff.json": {
+      "sha256": "0833fb2a89e39b5d3e575d52769ab12929cd382199013da1914a5dada569b702",
+      "bytes": 12145
+    }
+  },
+  "sets": {
+    "parents": {
+      "rows": 44,
+      "cases": 402,
+      "languages": {
+        "zh": 44
+      },
+      "attendance": {
+        "attended": 30,
+        "unattended": 14
+      },
+      "origins": {
+        "constructed": 24,
+        "devai": 10,
+        "real-session": 7,
+        "written": 3
+      },
+      "formerSplits": {
+        "canary": 7,
+        "tune": 22,
+        "verify": 15
+      }
+    },
+    "products": {
+      "rows": 8,
+      "criteria": 32,
+      "breaks": 32
+    }
+  }
+}
