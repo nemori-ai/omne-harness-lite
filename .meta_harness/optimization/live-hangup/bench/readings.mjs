@@ -11,10 +11,12 @@ const PRICE_TABLE = 'openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)'
 
 const asRows = names => names.filter(n => MANIFEST.sets[n] !== undefined).flatMap(loadRound).map(call => ({ set: call.round, call, override: null, extra: decisionsOf(call) }))
 export const LEGACY475 = [...calls, ...asRows(['mtona', 'mtonb', 'mtdone'])]
-export const TUNING = [...LEGACY475, ...asRows(['m10tune'])]
+export const M10TUNE = asRows(['m10tune'])
+export const M10TUNE_R03 = asRows(['m10tune_r03']).map(r => ({ ...r, set: 'm10tune', call: { ...r.call, id: r.call.id.replace(/^m10tune_r03:/u, 'm10tune:') } }))
+export const TUNING = [...LEGACY475, ...M10TUNE]
 export const HOLDOUT = asRows(['m10hold'])
 export const FRESH = asRows(['m10fresh'])
-export const SPLITS = { tuning: TUNING, holdout: HOLDOUT, fresh: FRESH, legacy475: LEGACY475 }
+export const SPLITS = { tuning: TUNING, holdout: HOLDOUT, fresh: FRESH, legacy475: LEGACY475, m10tune: M10TUNE, m10tune_r03: M10TUNE_R03 }
 export const ALL = TUNING
 
 const byId = new Map([...TUNING, ...HOLDOUT, ...FRESH].map(c => [c.call.id, c]))

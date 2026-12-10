@@ -45,7 +45,9 @@ configs:
 - config_name: multilang-calls
   data_files:
   - split: tuning
-    path: multilang/m10tune.jsonl.gz
+    path:
+    - multilang/m10tune.jsonl.gz
+    - multilang/m10tune-r03.jsonl.gz
   - split: holdout
     path: multilang/m10hold.jsonl.gz
 - config_name: multilang-items

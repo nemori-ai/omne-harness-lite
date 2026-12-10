@@ -57,7 +57,8 @@ function loadDirRows(dir, setLabel) {
 const baseTarget = SPLITS[splitName]
 if (!baseTarget) throw new Error(`unknown split ${splitName}`)
 if (baseTarget.length === 0) throw new Error(`split ${splitName} has 0 loaded calls`)
-const candTarget = callsDir ? loadDirRows(callsDir, baseTarget[0].set) : splitName
+const candSplit = flag('--cand-split')
+const candTarget = callsDir ? loadDirRows(callsDir, baseTarget[0].set) : (candSplit ?? splitName)
 
 const outAnchor = outcomesOf(ANCHOR, splitName)
 const outParent = parent === ANCHOR ? outAnchor : outcomesOf(parent, splitName)

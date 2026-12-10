@@ -127,6 +127,15 @@
       "sha256": "0a0651e188ef311423c787febd5e219d547cf77ef23bd58b064bbc7f6c5c8b5d",
       "bytes": 137831,
       "lines": 6221
+    },
+    "instructions/front-close-r03.txt": {
+      "sha256": "b2e3a23396c585b40a85daf2e5189264e409086446b3dfa76cf91457dc49f285",
+      "bytes": 1178
+    },
+    "multilang/m10tune-r03.jsonl.gz": {
+      "sha256": "e7e04823cf41d8e90cdde805d780e8c0787b1abb2bca85991d8f48f3f0ebb74d",
+      "bytes": 445199,
+      "lines": 60
     }
   },
   "sets": {
@@ -629,6 +638,60 @@
         "gpt-6-luna"
       ],
       "role2163": "十语种与外部语音 agent 留出集（6 个独立模板家族 × 10 语种，最多看 5 次）"
+    },
+    "m10tune_r03": {
+      "kind": "multilang",
+      "split": "tuning",
+      "file": "multilang/m10tune-r03.jsonl.gz",
+      "calls": 60,
+      "callsWithError": 0,
+      "languages": {
+        "ar": 6,
+        "en": 6,
+        "en-SG": 6,
+        "fr": 6,
+        "ja": 6,
+        "ko": 6,
+        "ms": 6,
+        "ru": 6,
+        "yue": 6,
+        "zh": 6
+      },
+      "voices": [
+        "alloy",
+        "ash",
+        "ballad",
+        "coral",
+        "echo",
+        "nova",
+        "onyx",
+        "sage",
+        "shimmer"
+      ],
+      "scriptsListed": 60,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-10T09:29:55.491Z",
+        "lastLine": "2026-12-10T09:33:27.097Z",
+        "okLines": 60,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front-close-r03.txt",
+      "questionsAsked": [
+        "done",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "第三轮第 2 阶配对对照：放宽收尾交代 front-close-r03.txt 在 m10tune 60 个剧本同源音频上的实录（因引入误挂未采纳）"
     }
   }
 }
