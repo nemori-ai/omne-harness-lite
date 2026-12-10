@@ -76,6 +76,10 @@ configs:
   data_files:
   - split: tuning
     path: side/r04-calibrated-triggers.jsonl.gz
+- config_name: side-r06-phase-tracker
+  data_files:
+  - split: tuning
+    path: side/r06-phase-tracker.jsonl.gz
 ---
 
 # live 挂断：数据说明书
@@ -131,6 +135,7 @@ configs:
 | `side/model-lets-go.jsonl.gz` | 2522 | 旧单句通话模型侧 `goes_on` 与 `lets_go` |
 | `side/compact-guards.jsonl.gz` | 6221 | 第二轮假说（合并析取守门题 `guard_open`、`guard_noncall` 与带前文模型题）在 595 通全部片段上重问真实 `gpt-6-luna` 的答复与 `inputTokens` |
 | `side/r04-calibrated-triggers.jsonl.gz` | 6637 | 第四轮假说（`keep` 并入 `later` 后的 6 道来电题与带前文序列收尾第三轮的 1 道模型题 `lets_go`）在 655 通主集全部切分与截断片段上重问真实 `gpt-6-luna` 的答复与 `inputTokens` |
+| `side/r06-phase-tracker.jsonl.gz` | 4408 | 第六轮假说（助手每轮发言落定后以结构化 `input_json` 异步调用 `live_decide` 问单道四选一阶段题 `phase`）在 655 通主集全部模型切分与截断片段上请求真实 `gpt-6-luna` 的选项概率分布、时延与 `inputTokens` |
 
 ## 已知的偏差与没覆盖的
 
