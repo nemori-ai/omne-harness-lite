@@ -269,3 +269,45 @@ describe('a select_loop node as one call of the tool Loops (C107)', () => {
       expect(requestOf('select_loop', { loop })).toBe('loop is not the name of a loop, or null')
   })
 })
+
+describe('a decide node with optional model, question name and companion checks', () => {
+  const base = {
+    state: { caller: 'bye' },
+    instructions: 'Closed?',
+    options: { open: null, closed: 'finished' },
+  }
+
+  it('asks a decision without naming a model, or with null, and carries name and checks when given', () => {
+    expect(requestOf('decide', base)).toEqual({ kind: 'named', command: 'decide', fields: base })
+    const full = {
+      ...base,
+      model: null,
+      name: 'exchange',
+      checks: { hang_now: 'True when done.' },
+    }
+    expect(requestOf('decide', full)).toEqual({ kind: 'named', command: 'decide', fields: full })
+    const target = { kind: 'model', named: 'decide', action: 'a' }
+    expect(
+      differs({ kind: 'named', command: 'decide', fields: full }, held('asked', target, full)),
+    ).toBeNull()
+  })
+
+  it('refuses invalid model, instructions, name or checks, including a check colliding with the choice question', () => {
+    expect(requestOf('decide', { ...base, model: '' })).toBe('model is not the name of a model')
+    expect(requestOf('decide', { ...base, model: 7 })).toBe('model is not the name of a model')
+    expect(requestOf('decide', { ...base, instructions: 7 })).toBe('instructions is not text')
+    expect(requestOf('decide', { ...base, name: 'Bad' })).toBe('name is not a question name')
+    expect(requestOf('decide', { ...base, checks: {} })).toBe(
+      'checks is not a mapping of question names to instructions',
+    )
+    expect(requestOf('decide', { ...base, checks: { hang_now: '' } })).toBe(
+      'checks is not a mapping of question names to instructions',
+    )
+    expect(requestOf('decide', { ...base, checks: { choice: 'dup' } })).toBe(
+      'checks cannot also use the question name "choice"',
+    )
+    expect(requestOf('decide', { ...base, name: 'exchange', checks: { exchange: 'dup' } })).toBe(
+      'checks cannot also use the question name "exchange"',
+    )
+  })
+})

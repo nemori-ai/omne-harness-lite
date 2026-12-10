@@ -239,6 +239,16 @@ function unspawnedWithoutAgent(
   return request['agent'] === undefined && !(mode?.form === 'literal' && mode.value === 'spawn')
 }
 
+function collidingCheck(request: Readonly<Record<string, LoopField>>): string | null {
+  const checks = request['checks']
+  if (checks?.form !== 'literal' || typeof checks.value !== 'object' || checks.value === null)
+    return null
+  const name = request['name']
+  const question =
+    name?.form === 'literal' && typeof name.value === 'string' ? name.value : 'choice'
+  return Object.hasOwn(checks.value, question) ? question : null
+}
+
 function callOf(at: At, raw: Written, kind: string): LoopNode | undefined {
   const { catalog, path } = at.site
   const entry = Object.hasOwn(catalog, kind) ? catalog[kind] : undefined
@@ -259,6 +269,13 @@ function callOf(at: At, raw: Written, kind: string): LoopNode | undefined {
   const request = requestOf(entry, raw)
   if (unspawnedWithoutAgent(entry, request))
     return refuse(at, 'missing-field', `${kind}: agent is required unless mode is spawn`)
+  const colliding = collidingCheck(request)
+  if (colliding !== null)
+    return refuse(
+      at,
+      'invalid-field',
+      `${kind}: checks cannot also use the question name "${colliding}"`,
+    )
   const both = (entry.exclusive ?? []).filter(name => request[name] !== undefined)
   if (both.length > 1)
     return refuse(at, 'invalid-field', `${kind}: write one of ${both.join(' and ')}, not both`)

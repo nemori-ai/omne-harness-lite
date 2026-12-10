@@ -76,6 +76,15 @@ describe('what a loop asks of the definition it runs for', () => {
       }),
     ).toEqual({ ...NOTHING, modelKinds: ['decisions'] })
     expect(
+      calling({
+        kind: 'decide',
+        state: "'s'",
+        instructions: "'i'",
+        options: { yes: null, no: null },
+        outcomes: ['yes', 'no', 'refused', ...ends],
+      }),
+    ).toEqual(NOTHING)
+    expect(
       calling({ kind: 'generate', model: "'g'", parameters: '{}', outcomes: ['made', ...ends] }),
     ).toEqual({ ...NOTHING, modelKinds: ['generation'] })
   })

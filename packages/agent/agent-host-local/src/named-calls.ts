@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type {
   LoopData,
+  LoopDecisionsModel,
   LoopLiveModel,
   LoopNamedCall,
   LoopNamedCalls,
@@ -57,6 +58,12 @@ const given = (fields: Fields, names: Readonly<Record<string, string>>): Params 
     ),
   )
 
+const isDict = (value: LoopData | undefined): value is Readonly<Record<string, LoopData>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const questionNameOf = (fields: Fields): string =>
+  typeof fields['name'] === 'string' && fields['name'] !== '' ? fields['name'] : QUESTION
+
 /** The parameters of the call as Model's named call takes them: the fields of the node under its names. */
 function paramsOf({ command, fields }: LoopNamedCall): Params {
   const { model = null, state = null, instructions = null, options = null } = fields
@@ -69,8 +76,17 @@ function paramsOf({ command, fields }: LoopNamedCall): Params {
     const names = { model: 'model', prompt: 'prompt', system: 'system', media: 'media' }
     return given(fields, { ...names, max_output_tokens: 'maxOutputTokens', output: 'output' })
   }
+  const question = questionNameOf(fields)
   const asking = { type: 'choice', instructions, criteria: options }
-  return { model, ask: { state, questions: { [QUESTION]: asking } } }
+  const checks = isDict(fields['checks'])
+    ? Object.fromEntries(
+        Object.entries(fields['checks']).map(([key, text]) => [
+          key,
+          { type: 'noul', instructions: text },
+        ]),
+      )
+    : {}
+  return { model, ask: { state, questions: { [question]: asking, ...checks } } }
 }
 
 /** Why the fields of a chat are no parameters of one; undefined when they are. */
@@ -87,8 +103,9 @@ function unfit({ system, media, maxOutputTokens: limit }: Params): string | unde
 const failed = (text: string): LoopData => ({ ok: false, failed: true, text })
 
 function decided(model: string, fields: Fields, parts: readonly ResultPart[]): LoopData {
-  const answer = decisionAnswersOf(parts)?.[QUESTION]
-  if (answer === undefined)
+  const answers = decisionAnswersOf(parts)
+  const answer = answers?.[questionNameOf(fields)]
+  if (answers === null || answer === undefined)
     return failed(`what ${model} gave cannot be read as the answer of a decision.`)
   if (answer.type === 'refusal')
     return { ok: false, refused: true, text: `${model} refused to choose.` }
@@ -96,11 +113,23 @@ function decided(model: string, fields: Fields, parts: readonly ResultPart[]): L
   const { choice, confidence, probabilities } = answer
   if (!Object.hasOwn(Object(fields['options'] ?? {}), choice))
     return failed(`${model} chose ${choice}, which is none of the options.`)
+  const checks = isDict(fields['checks']) ? Object.keys(fields['checks']) : null
+  const checked: Record<string, number> = {}
+  if (checks !== null) {
+    for (const key of checks) {
+      const each = answers[key]
+      if (each?.type === 'refusal')
+        return { ok: false, refused: true, text: `${model} refused to answer ${key}.` }
+      if (each?.type !== 'noul') return failed(`what ${model} gave for ${key} is no probability.`)
+      checked[key] = each.noul
+    }
+  }
   return {
     ok: true,
     choice,
     ...(confidence === undefined ? {} : { confidence }),
     ...(probabilities === undefined ? {} : { probabilities }),
+    ...(checks === null ? {} : { checks: checked }),
   }
 }
 
@@ -149,12 +178,58 @@ const SPOKEN: ModelNeed<'live'> = Object.freeze({
   source: { owner: OWNER, record: 'live-model', revision: '1', digest: sha256(`${OWNER}:live`) },
 })
 
-type Live = Extract<ProfileResolution<'live'>, { kind: 'resolved' }>
-const selectable = (resolution: ProfileResolution<'live'>): resolution is Live =>
+const DECIDING: ModelNeed<'decisions'> = Object.freeze({
+  kind: 'decisions',
+  modalities: Object.freeze({ input: Object.freeze(['text'] as const) }),
+  source: {
+    owner: OWNER,
+    record: 'decisions-model',
+    revision: '1',
+    digest: sha256(`${OWNER}:decisions`),
+  },
+})
+
+type Resolved<K extends 'live' | 'decisions'> = Extract<ProfileResolution<K>, { kind: 'resolved' }>
+const selectable = <K extends 'live' | 'decisions'>(
+  resolution: ProfileResolution<K>,
+): resolution is Resolved<K> =>
   resolution.kind === 'resolved' && resolution.selectable && resolution.reasons.length === 0
+
+function firstSelectable<K extends 'live' | 'decisions'>(
+  choices: readonly ProfileResolution<K>[],
+): ModelProfile<K> | undefined {
+  return choices
+    .filter(selectable)
+    .map(choice => choice.profile)
+    .sort((a, b) =>
+      a.identity.route < b.identity.route ? -1 : a.identity.route > b.identity.route ? 1 : 0,
+    )[0]
+}
 
 function liveModelOf(route: string, profile: ModelProfile<'live'>): LoopLiveModel {
   return { kind: 'live', route, profile: profile.adoption, limits: profile.definition.limits }
+}
+
+async function decisionsModel(
+  ports: LoopNamedCallsInput['ports'],
+  access: Parameters<NonNullable<LoopNamedCalls<unknown>['decisions']>>[0],
+): ReturnType<NonNullable<LoopNamedCalls<unknown>['decisions']>> {
+  const profiles = ports.profiles()
+  if (profiles === undefined)
+    return fail({
+      kind: 'unavailable',
+      owner: '@omne-harness/model',
+      diagnostic: 'the model profiles cannot be reached now',
+    })
+  const { principal, tenant } = access
+  const listed = await profiles.list({ principal, tenant, selected: null, required: DECIDING })
+  if ('failure' in listed) return unreachable(listed.failure.kind)
+  const first = firstSelectable(listed.ok.choices)
+  const answer: LoopDecisionsModel =
+    first === undefined
+      ? { kind: 'refused', text: 'no decisions model can be chosen now: the call names none.' }
+      : { kind: 'decisions', route: first.identity.route }
+  return succeed(answer)
 }
 
 async function liveModel(
@@ -178,12 +253,7 @@ async function liveModel(
   }
   const listed = await profiles.list({ principal, tenant, selected: null, required: SPOKEN })
   if ('failure' in listed) return unreachable(listed.failure.kind)
-  const [first] = listed.ok.choices
-    .filter(selectable)
-    .map(choice => choice.profile)
-    .sort((a, b) =>
-      a.identity.route < b.identity.route ? -1 : a.identity.route > b.identity.route ? 1 : 0,
-    )
+  const first = firstSelectable(listed.ok.choices)
   return first === undefined
     ? succeed({ kind: 'refused', text: 'no live model can be chosen now: the call names none.' })
     : succeed(liveModelOf(first.identity.route, first))
@@ -200,6 +270,7 @@ export function createLoopNamedCalls({
   return {
     gate: call => gate(call.command, paramsOf(call)),
     live: access => liveModel(ports, access),
+    decisions: access => decisionsModel(ports, access),
     async form({ principal, tenant, execution, action, call }) {
       const record = `${execution}/${action}`
       const origin: NamedCallOrigin = {
@@ -236,7 +307,13 @@ export function createLoopNamedCalls({
         : succeed({ kind: 'refused', text })
     },
     read({ call, termination, parts }) {
-      const model = String(call.fields['model'])
+      const named = call.fields['model']
+      const model =
+        typeof named === 'string' && named !== ''
+          ? named
+          : call.command === 'decide'
+            ? 'the decisions model'
+            : String(named)
       const end = namedCallEnd(termination)
       if (end.kind === 'failed')
         return failed(`the call to ${model} failed: ${end.cause}: ${end.diagnostic}`)

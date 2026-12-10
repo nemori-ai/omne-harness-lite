@@ -337,6 +337,111 @@ describe('what a node hears of a named call', () => {
     )
   })
 
+  it('asks and reads a named choice question alongside companion predicate checks in one decision call', async () => {
+    const exchange: LoopNamedCall = {
+      command: 'decide',
+      fields: {
+        model: 'd-1',
+        name: 'exchange',
+        state: { caller_latest: 'bye', assistant_reply: 'Bye.' },
+        instructions: 'Closed?',
+        options: { ongoing: 'still going', complete: 'finished' },
+        checks: { hang_now: 'True when safe to hang up.' },
+      },
+    }
+    const { calls, prepared, gated } = world()
+    calls.gate(exchange)
+    expect(gated).toStrictEqual([
+      {
+        command: 'decide',
+        params: {
+          model: 'd-1',
+          ask: {
+            state: { caller_latest: 'bye', assistant_reply: 'Bye.' },
+            questions: {
+              exchange: {
+                type: 'choice',
+                instructions: 'Closed?',
+                criteria: { ongoing: 'still going', complete: 'finished' },
+              },
+              hang_now: { type: 'noul', instructions: 'True when safe to hang up.' },
+            },
+          },
+        },
+      },
+    ])
+    expect(await calls.form({ ...(at as object), call: exchange } as never)).toMatchObject(
+      succeed({ kind: 'formed', request: { kind: 'decisions' } }),
+    )
+    expect(prepared[0]).toMatchObject({
+      model: 'd-1',
+      ask: {
+        questions: {
+          exchange: { type: 'choice' },
+          hang_now: { type: 'noul', instructions: 'True when safe to hang up.' },
+        },
+      },
+    })
+    const block = (answers: Record<string, unknown>) => [
+      { kind: 'sealed', block: decisionAnswersBlock(answers as never), trims: [] },
+    ]
+    expect(
+      read(
+        exchange,
+        done,
+        block({
+          exchange: {
+            type: 'choice',
+            choice: 'complete',
+            probabilities: { ongoing: 0.04, complete: 0.96 },
+          },
+          hang_now: { type: 'noul', noul: 0.94 },
+        }),
+      ),
+    ).toEqual({
+      ok: true,
+      choice: 'complete',
+      probabilities: { ongoing: 0.04, complete: 0.96 },
+      checks: { hang_now: 0.94 },
+    })
+    expect(
+      read(
+        exchange,
+        done,
+        block({
+          exchange: { type: 'choice', choice: 'complete' },
+          hang_now: { type: 'refusal' },
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      refused: true,
+      text: 'd-1 refused to answer hang_now.',
+    })
+    expect(
+      read(
+        exchange,
+        done,
+        block({
+          exchange: { type: 'choice', choice: 'complete' },
+        }),
+      ),
+    ).toEqual(failed('what d-1 gave for hang_now is no probability.'))
+    const unnamedModel: LoopNamedCall = {
+      command: 'decide',
+      fields: {
+        state: { line: 1 },
+        instructions: 'Keep?',
+        options: { keep: 'worth it', drop: null },
+      },
+    }
+    expect(read(unnamedModel, done, answered({ type: 'refusal' }))).toEqual({
+      ok: false,
+      refused: true,
+      text: 'the decisions model refused to choose.',
+    })
+  })
+
   it('is the products of a generation, and a failure when it made none', () => {
     const ref = { storage: 's', key: 'k', mediaType: 'image/png', bytes: '1', digest: 'd' }
     const image = { kind: 'sealed', block: { kind: 'image', ref, facts: { width: 8 } }, trims: [] }
@@ -454,5 +559,67 @@ describe('the live model of a live call', () => {
     expect(seen.prepared).toMatchObject([
       { model: 'v-1', instructions: 'be brief', handshake: 'hs-1' },
     ])
+  })
+})
+
+describe('the decisions model of an opportunistic decide node', () => {
+  const decisionProfile = (route: string) => ({
+    identity: { scope: { kind: 'official' }, kind: 'decisions', route },
+    adoption: { owner: 'models', name: route, revision: '1', digest: `d-${route}` },
+    revision: '1',
+    updatedAt: '2026-12-10T00:00:00.000Z',
+    availability: 'active',
+    definition: { kind: 'decisions', input: ['text'] },
+  })
+  const choice = (route: string, selectable = true) => ({
+    kind: 'resolved',
+    profile: decisionProfile(route),
+    selectable,
+    reasons: selectable ? [] : ['not-enabled'],
+  })
+  const listing = (...choices: unknown[]) => {
+    const asked: unknown[] = []
+    const profiles = () => ({
+      list: async (input: unknown) => {
+        asked.push(input)
+        return succeed({ choices, selected: null, source: {} })
+      },
+    })
+    return { ...world({ profiles }), asked }
+  }
+
+  it('picks the first selectable decisions model by route name, refuses when none is selectable, and fails when profiles are unavailable', async () => {
+    const several = listing(
+      choice('typesafe/jev-1.14'),
+      choice('gpt-6-luna', false),
+      choice('openai/gpt-6-luna-decisions'),
+    )
+    expect(await several.calls.decisions?.({ principal: 'p', tenant: 't' as never })).toEqual({
+      ok: { kind: 'decisions', route: 'openai/gpt-6-luna-decisions' },
+    })
+    expect(several.asked).toEqual([
+      {
+        principal: 'p',
+        tenant: 't',
+        selected: null,
+        required: expect.objectContaining({ kind: 'decisions' }),
+      },
+    ])
+    const directFirst = listing(choice('openai/gpt-6-luna-decisions'), choice('gpt-6-luna'))
+    expect(await directFirst.calls.decisions?.({ principal: 'p', tenant: 't' as never })).toEqual({
+      ok: { kind: 'decisions', route: 'gpt-6-luna' },
+    })
+    const none = listing(choice('gpt-6-luna', false))
+    expect(await none.calls.decisions?.({ principal: 'p', tenant: 't' as never })).toEqual({
+      ok: { kind: 'refused', text: 'no decisions model can be chosen now: the call names none.' },
+    })
+    const down = world({ profiles: () => undefined })
+    expect(await down.calls.decisions?.({ principal: 'p', tenant: 't' as never })).toEqual(
+      fail({
+        kind: 'unavailable',
+        owner: '@omne-harness/model',
+        diagnostic: 'the model profiles cannot be reached now',
+      }),
+    )
   })
 })
