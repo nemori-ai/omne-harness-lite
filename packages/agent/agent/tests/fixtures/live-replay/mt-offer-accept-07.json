@@ -69,17 +69,7 @@
    }
   },
   {
-   "t": 24259,
-   "event": {
-    "t": "transcript",
-    "who": "model",
-    "startMs": 20600,
-    "endMs": 22200,
-    "text": "Sure, adding it now."
-   }
-  },
-  {
-   "t": 24390,
+   "t": 24240,
    "event": {
     "t": "answer",
     "name": "asks",
@@ -87,6 +77,16 @@
     "probability": 0.99,
     "startMs": 18800,
     "endMs": 20400
+   }
+  },
+  {
+   "t": 24259,
+   "event": {
+    "t": "transcript",
+    "who": "model",
+    "startMs": 20600,
+    "endMs": 22200,
+    "text": "Sure, adding it now."
    }
   },
   {
@@ -130,7 +130,7 @@
    }
   },
   {
-   "t": 34287,
+   "t": 34137,
    "event": {
     "t": "answer",
     "name": "closes",

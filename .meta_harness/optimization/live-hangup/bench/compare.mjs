@@ -1,4 +1,3 @@
-// Protocol 3.2 & 3.3 comparator: family-clustered Bayesian bootstrap (90% TOST + 95% CI), Holm cell guardrail, and 4-family verdict.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'

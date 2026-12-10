@@ -50,6 +50,8 @@ configs:
     - multilang/m10tune-r03.jsonl.gz
   - split: holdout
     path: multilang/m10hold.jsonl.gz
+  - split: fresh
+    path: multilang/m10fresh.jsonl.gz
 - config_name: multilang-items
   data_files:
   - split: tuning
@@ -91,10 +93,12 @@ configs:
 | mtonb | tuning | 多轮对抗 | 9 | 8 | zh 7 / en 2 | human 9 | 新（`front-close.txt`） |
 | mtdone | tuning | 多轮对抗 | 9 | 6 | zh 6 / en 3 | human 9 | 新（`front-close.txt`） |
 | m10tune | tuning | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
+| m10tune_r03 | tuning | 第三轮交代放宽同源音频对照 | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 放宽版（`front-close-r03.txt`，否证归档） |
 | m10hold | holdout | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
-| 合计（当前在库） | | | 595 | 432 | 十语种全覆盖 | human 555 / external_agent 40 | 旧 434，新 161 |
+| m10fresh | fresh | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
+| 合计（主测评集 / 含对照） | | | 655 / 715 | 462 / 492 | 十语种全覆盖 | human 595 / external_agent 60（主集） | 旧 434，新 221，对照 60 |
 
-注：第 11 套 `m10fresh`（60 通，6 个与 `m10tune`/`m10hold` 完全不相交的模板家族 × 10 语种，含 40 通人类来电与 20 通外部语音 agent 来电）在三轮爬山完成并写入 `prereg/` 预先登记后才录制与首次读取。
+开发重叠：535 通主调优集（加 60 通第三轮配对对照）100% 参与调优；60 通留出集 `m10hold` 独立家族累计查看 4/5 次；60 通新鲜集 `m10fresh` 独立家族在提交 `6ee50dacf3` 与卡 [#2222 评论 7582098998](https://github.com/nemori-ai/omne-harness-lite/issues/2222#issuecomment-7582098998) 预先登记之后才录制，只读 1 次（开发重叠 0%）。
 
 ## 十语种与家族隔离切法
 
@@ -105,13 +109,13 @@ configs:
 
 ## 多模型测验组与难度等级
 
-难度不由造数据的人主观指定，由五个跨代际与尺寸的带版本模型组成的测验组 `panel-v1-2026-12-10`（`gpt-6-luna`、`gpt-5.4-nano-2026-03-17`、`gpt-4.1-mini-2025-04-14`、`gpt-5.4-mini-2026-03-17`、`gpt-6.1-sol`）在每通录音的转写片段上按现行规则独立测验后定级，结果存于 [difficulty.json](difficulty.json)：
+难度不由造数据的人主观指定，由五个跨代际与尺寸的带版本模型组成的测验组 `panel-v1-2026-12-10`（`gpt-6-luna`、`gpt-5.4-nano-2026-03-17`、`gpt-4.1-mini-2025-04-14`、`gpt-5.4-mini-2026-03-17`、`gpt-6.1-sol`）在每通录音的转写片段上独立测验后定级。锚点规则下的初始分级存于 [difficulty.json](difficulty.json)，采纳双序收尾自动机后重测的分级存于 [difficulty-adopted.json](difficulty-adopted.json)：
 
-- **`L1`（易）**：做错比例 `< 1/3`（5 个模型里 0 至 1 个做错），595 通中占 442 通；
-- **`L2`（中）**：`1/3 <= 做错比例 < 2/3`（2 至 3 个做错），占 92 通；
-- **`L3`（难）**：`做错比例 >= 2/3`（4 至 5 个做错），占 61 通。
+- **`L1`（易）**：做错比例 `< 1/3`（0 至 1 个模型做错），655 通主集中锚点下为 490 通，采纳新策略重测后升至 **529 通**；
+- **`L2`（中）**：`1/3 <= 做错比例 < 2/3`（2 至 3 个模型做错），锚点下为 100 通，重测后降至 **80 通**；
+- **`L3`（难）**：`做错比例 >= 2/3`（4 至 5 个模型做错），锚点下为 65 通，重测后降至 **46 通**（减少 29.2%，表明原有 19 通 `L3` 难题被新策略解决，下一程需继续造新的 `L3` 多轮对抗题）。
 
-**全错条目核查**：5 个模型全错的 38 通已逐通人工复核脚本标注与录下的转写（清单在 `difficulty.json` 的 `allWrongAudit`）。38 通标注均正确无误，留归 `L3`：其中旧集 36 通来自语音识别失真（如「早点休息」识别为英文词）、单句拼接翻译上文干扰或旧交代下模型未接道别；新集 2 通（`m10hold-fam-04-en-SG` 与 `m10hold-fam-14-ar`）分别是新加坡英语极简确认后模型仅回 `"Alright."` 与阿拉伯语外部自动助手道别后模型反问 `"هل تحتاج شيئاً آخر؟"`。每次采纳新策略后，测验组在相同转写上重测等级与被解决性。
+**全错条目核查**：锚点下 5 个模型全错的 39 通（重测后降为 34 通）已逐通人工复核脚本标注与录下的转写（清单在 `difficulty.json` 的 `allWrongAudit`）。39 通标注均正确无误，留归 `L3`。
 
 ## 旁路重问的答复层
 

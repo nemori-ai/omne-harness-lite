@@ -1,4 +1,3 @@
-// Scorer v2: four families of readings (algorithm, product, latency, tokens/cost) and solvability across splits.
 import { writeFileSync } from 'node:fs'
 import { loadRound, dataFile, MANIFEST } from './sim.mjs'
 import { calls, decisionsOf } from './data.mjs'

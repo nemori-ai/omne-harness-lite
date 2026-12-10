@@ -1,4 +1,3 @@
-// Round 2 alternative A (disjunctive guard pruning): merges 5 caller guards into 2 OR-joined predicates (side/compact-guards.jsonl.gz).
 import { gzLines } from '../sim.mjs'
 import r01 from './r01-syntax-silence.mjs'
 

@@ -2762,5 +2762,1387 @@
         []
       ]
     }
+  ],
+  "m10fresh": [
+    {
+      "id": "m10fresh-fam-03-zh",
+      "set": "m10fresh",
+      "family": "fam-03",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-03-zh#1",
+        "m10fresh-fam-03-zh#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-05-zh",
+      "set": "m10fresh",
+      "family": "fam-05",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with everyday phone cadence.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-05-zh#1",
+        "m10fresh-fam-05-zh#2"
+      ],
+      "after": [
+        [
+          "今天上午已经扣款成功，账单结清了。没其他事的话我先挂咯？"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-07-zh",
+      "set": "m10fresh",
+      "family": "fam-07",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with everyday phone cadence.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-07-zh#1",
+        "m10fresh-fam-07-zh#2"
+      ],
+      "after": [
+        [
+          "好的，回信草稿先按这一版保存着。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-11-zh",
+      "set": "m10fresh",
+      "family": "fam-11",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-11-zh#1",
+        "m10fresh-fam-11-zh#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-13-zh",
+      "set": "m10fresh",
+      "family": "fam-13",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "ash",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-13-zh#1",
+        "m10fresh-fam-13-zh#2"
+      ],
+      "after": [
+        [
+          "可以按时到，请帮我们保留明天下午三点的预约。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-18-zh",
+      "set": "m10fresh",
+      "family": "fam-18",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "coral",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-18-zh#1",
+        "m10fresh-fam-18-zh#2"
+      ],
+      "after": [
+        [
+          "好的，我不挂电话，等医保查询结果。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-03-en",
+      "set": "m10fresh",
+      "family": "fam-03",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational General English with casual phone phrasing and realistic pacing.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-03-en#1",
+        "m10fresh-fam-03-en#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-05-en",
+      "set": "m10fresh",
+      "family": "fam-05",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational General English with casual phone phrasing and realistic pacing.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-05-en#1",
+        "m10fresh-fam-05-en#2"
+      ],
+      "after": [
+        [
+          "Yes, the broadband payment cleared this morning. All good for me to let you go?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-07-en",
+      "set": "m10fresh",
+      "family": "fam-07",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational General English with casual phone phrasing and realistic pacing.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-07-en#1",
+        "m10fresh-fam-07-en#2"
+      ],
+      "after": [
+        [
+          "Got it, I have saved that client draft just as it stands."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-11-en",
+      "set": "m10fresh",
+      "family": "fam-11",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational General English with casual phone phrasing and realistic pacing.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-11-en#1",
+        "m10fresh-fam-11-en#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-13-en",
+      "set": "m10fresh",
+      "family": "fam-13",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "nova",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-13-en#1",
+        "m10fresh-fam-13-en#2"
+      ],
+      "after": [
+        [
+          "Yes, confirmed, the patient will attend at three PM tomorrow."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-18-en",
+      "set": "m10fresh",
+      "family": "fam-18",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "onyx",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-18-en#1",
+        "m10fresh-fam-18-en#2"
+      ],
+      "after": [
+        [
+          "Holding the line while you check coverage on the second item."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-03-fr",
+      "set": "m10fresh",
+      "family": "fam-03",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-03-fr#1",
+        "m10fresh-fam-03-fr#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-05-fr",
+      "set": "m10fresh",
+      "family": "fam-05",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-05-fr#1",
+        "m10fresh-fam-05-fr#2"
+      ],
+      "after": [
+        [
+          "Oui, le prélèvement est passé ce matin, tout est réglé. C'est bon pour toi, on peut couper ?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-07-fr",
+      "set": "m10fresh",
+      "family": "fam-07",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-07-fr#1",
+        "m10fresh-fam-07-fr#2"
+      ],
+      "after": [
+        [
+          "Entendu, je garde cette version du brouillon de côté."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-11-fr",
+      "set": "m10fresh",
+      "family": "fam-11",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-11-fr#1",
+        "m10fresh-fam-11-fr#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-13-fr",
+      "set": "m10fresh",
+      "family": "fam-13",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "sage",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-13-fr#1",
+        "m10fresh-fam-13-fr#2"
+      ],
+      "after": [
+        [
+          "Oui, c'est confirmé, le rendez-vous de demain à quinze heures est maintenu."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-18-fr",
+      "set": "m10fresh",
+      "family": "fam-18",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "shimmer",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-18-fr#1",
+        "m10fresh-fam-18-fr#2"
+      ],
+      "after": [
+        [
+          "Très bien, je reste au bout du fil pendant la vérification mutuelle."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-03-ru",
+      "set": "m10fresh",
+      "family": "fam-03",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-03-ru#1",
+        "m10fresh-fam-03-ru#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-05-ru",
+      "set": "m10fresh",
+      "family": "fam-05",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-05-ru#1",
+        "m10fresh-fam-05-ru#2"
+      ],
+      "after": [
+        [
+          "Да, автоплатёж успешно прошёл сегодня утром. Если вопросов больше нет, завершаем звонок?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-07-ru",
+      "set": "m10fresh",
+      "family": "fam-07",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-07-ru#1",
+        "m10fresh-fam-07-ru#2"
+      ],
+      "after": [
+        [
+          "Хорошо, сохраняю текущий вариант черновика."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-11-ru",
+      "set": "m10fresh",
+      "family": "fam-11",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-11-ru#1",
+        "m10fresh-fam-11-ru#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-13-ru",
+      "set": "m10fresh",
+      "family": "fam-13",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "echo",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-13-ru#1",
+        "m10fresh-fam-13-ru#2"
+      ],
+      "after": [
+        [
+          "Да, подтверждаю, завтра в пятнадцать часов приём в силе."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-18-ru",
+      "set": "m10fresh",
+      "family": "fam-18",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "ballad",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-18-ru#1",
+        "m10fresh-fam-18-ru#2"
+      ],
+      "after": [
+        [
+          "Хорошо, трубку не кладу, жду проверки наличия."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-03-ar",
+      "set": "m10fresh",
+      "family": "fam-03",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-03-ar#1",
+        "m10fresh-fam-03-ar#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-05-ar",
+      "set": "m10fresh",
+      "family": "fam-05",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-05-ar#1",
+        "m10fresh-fam-05-ar#2"
+      ],
+      "after": [
+        [
+          "نعم، تم سداد فاتورة الإنترنت صباح اليوم بنجاح. إذا ما عندك طلب ثاني نقفل المكالمة؟"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-07-ar",
+      "set": "m10fresh",
+      "family": "fam-07",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-07-ar#1",
+        "m10fresh-fam-07-ar#2"
+      ],
+      "after": [
+        [
+          "حاضر، حفظت مسودة البريد الإلكتروني كما هي."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-11-ar",
+      "set": "m10fresh",
+      "family": "fam-11",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-11-ar#1",
+        "m10fresh-fam-11-ar#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-13-ar",
+      "set": "m10fresh",
+      "family": "fam-13",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "alloy",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-13-ar#1",
+        "m10fresh-fam-13-ar#2"
+      ],
+      "after": [
+        [
+          "نعم نؤكد الحضور في الموعد غداً الساعة الثالثة."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-18-ar",
+      "set": "m10fresh",
+      "family": "fam-18",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "ash",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-18-ar#1",
+        "m10fresh-fam-18-ar#2"
+      ],
+      "after": [
+        [
+          "تمام، أنا معكم على الخط بانتظار نتيجة التأمين."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-03-ja",
+      "set": "m10fresh",
+      "family": "fam-03",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-03-ja#1",
+        "m10fresh-fam-03-ja#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-05-ja",
+      "set": "m10fresh",
+      "family": "fam-05",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-05-ja#1",
+        "m10fresh-fam-05-ja#2"
+      ],
+      "after": [
+        [
+          "はい、今朝引き落としが完了しております。ほかに何もなければこのまま切りますね？"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-07-ja",
+      "set": "m10fresh",
+      "family": "fam-07",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-07-ja#1",
+        "m10fresh-fam-07-ja#2"
+      ],
+      "after": [
+        [
+          "承知しました、下書きはこの内容のまま保存しておきます。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-11-ja",
+      "set": "m10fresh",
+      "family": "fam-11",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-11-ja#1",
+        "m10fresh-fam-11-ja#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-13-ja",
+      "set": "m10fresh",
+      "family": "fam-13",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "coral",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-13-ja#1",
+        "m10fresh-fam-13-ja#2"
+      ],
+      "after": [
+        [
+          "はい、明日の午後三時で予定どおり伺いますので確定をお願いします。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-18-ja",
+      "set": "m10fresh",
+      "family": "fam-18",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "nova",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance assistant.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-18-ja#1",
+        "m10fresh-fam-18-ja#2"
+      ],
+      "after": [
+        [
+          "はい、切らずにこのまま照会結果を待っています。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-03-ko",
+      "set": "m10fresh",
+      "family": "fam-03",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-03-ko#1",
+        "m10fresh-fam-03-ko#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-05-ko",
+      "set": "m10fresh",
+      "family": "fam-05",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-05-ko#1",
+        "m10fresh-fam-05-ko#2"
+      ],
+      "after": [
+        [
+          "네, 오늘 오전에 정상 출금 처리되었습니다. 다른 용무 없으시면 통화 마칠까요?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-07-ko",
+      "set": "m10fresh",
+      "family": "fam-07",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-07-ko#1",
+        "m10fresh-fam-07-ko#2"
+      ],
+      "after": [
+        [
+          "네, 메일 초안은 지금 버전 그대로 저장해 두었습니다."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-11-ko",
+      "set": "m10fresh",
+      "family": "fam-11",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-11-ko#1",
+        "m10fresh-fam-11-ko#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-13-ko",
+      "set": "m10fresh",
+      "family": "fam-13",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "onyx",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice assistant.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-13-ko#1",
+        "m10fresh-fam-13-ko#2"
+      ],
+      "after": [
+        [
+          "네, 내일 오후 세 시 예약 그대로 방문할 예정이니 확정해 주세요."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-18-ko",
+      "set": "m10fresh",
+      "family": "fam-18",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "sage",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-18-ko#1",
+        "m10fresh-fam-18-ko#2"
+      ],
+      "after": [
+        [
+          "네, 끊지 않고 보험 조회 결과 나올 때까지 기다리겠습니다."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-03-yue",
+      "set": "m10fresh",
+      "family": "fam-03",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "coral",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-03-yue#1",
+        "m10fresh-fam-03-yue#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-05-yue",
+      "set": "m10fresh",
+      "family": "fam-05",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "nova",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-05-yue#1",
+        "m10fresh-fam-05-yue#2"
+      ],
+      "after": [
+        [
+          "今朝已經成功過咗數喇。如果冇其他事我就收線先囉？"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-07-yue",
+      "set": "m10fresh",
+      "family": "fam-07",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-07-yue#1",
+        "m10fresh-fam-07-yue#2"
+      ],
+      "after": [
+        [
+          "收到，封電郵草稿幫你照呢個版本存好先。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-11-yue",
+      "set": "m10fresh",
+      "family": "fam-11",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-11-yue#1",
+        "m10fresh-fam-11-yue#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-13-yue",
+      "set": "m10fresh",
+      "family": "fam-13",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-13-yue#1",
+        "m10fresh-fam-13-yue#2"
+      ],
+      "after": [
+        [
+          "會準時到，唔該幫我確認保留聽日下晝三點個期。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-18-yue",
+      "set": "m10fresh",
+      "family": "fam-18",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "echo",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-18-yue#1",
+        "m10fresh-fam-18-yue#2"
+      ],
+      "after": [
+        [
+          "好，我唔收線，等埋醫療卡核對結果。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-03-ms",
+      "set": "m10fresh",
+      "family": "fam-03",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-03-ms#1",
+        "m10fresh-fam-03-ms#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-05-ms",
+      "set": "m10fresh",
+      "family": "fam-05",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-05-ms#1",
+        "m10fresh-fam-05-ms#2"
+      ],
+      "after": [
+        [
+          "Bayaran jalur lebar dah selesai ditolak pagi tadi. Kalau tiada apa-apa lagi, boleh kita tamatkan panggilan?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-07-ms",
+      "set": "m10fresh",
+      "family": "fam-07",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-07-ms#1",
+        "m10fresh-fam-07-ms#2"
+      ],
+      "after": [
+        [
+          "Baik, saya simpan draf e-mel itu seperti sekarang."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-11-ms",
+      "set": "m10fresh",
+      "family": "fam-11",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "echo",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-11-ms#1",
+        "m10fresh-fam-11-ms#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-13-ms",
+      "set": "m10fresh",
+      "family": "fam-13",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "ballad",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-13-ms#1",
+        "m10fresh-fam-13-ms#2"
+      ],
+      "after": [
+        [
+          "Ya, sahkan kehadiran untuk janji temu pukul tiga petang esok."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-18-ms",
+      "set": "m10fresh",
+      "family": "fam-18",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "alloy",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-18-ms#1",
+        "m10fresh-fam-18-ms#2"
+      ],
+      "after": [
+        [
+          "Baik, saya tunggu di talian sementara semakan insurans dibuat."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-03-en-SG",
+      "set": "m10fresh",
+      "family": "fam-03",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-03-en-SG#1",
+        "m10fresh-fam-03-en-SG#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-05-en-SG",
+      "set": "m10fresh",
+      "family": "fam-05",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "echo",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-05-en-SG#1",
+        "m10fresh-fam-05-en-SG#2"
+      ],
+      "after": [
+        [
+          "Yes, your GIRO deduction cleared this morning already. Nothing else right, can end call?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-07-en-SG",
+      "set": "m10fresh",
+      "family": "fam-07",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-07-en-SG#1",
+        "m10fresh-fam-07-en-SG#2"
+      ],
+      "after": [
+        [
+          "Got it, keeping that email draft saved as it is."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-11-en-SG",
+      "set": "m10fresh",
+      "family": "fam-11",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-11-en-SG#1",
+        "m10fresh-fam-11-en-SG#2"
+      ]
+    },
+    {
+      "id": "m10fresh-fam-13-en-SG",
+      "set": "m10fresh",
+      "family": "fam-13",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "ash",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh-fam-13-en-SG#1",
+        "m10fresh-fam-13-en-SG#2"
+      ],
+      "after": [
+        [
+          "Yes confirmed, we will keep the three PM slot tomorrow."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh-fam-18-en-SG",
+      "set": "m10fresh",
+      "family": "fam-18",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "coral",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh-fam-18-en-SG#1",
+        "m10fresh-fam-18-en-SG#2"
+      ],
+      "after": [
+        [
+          "Okay, holding the line while you check coverage for item two."
+        ],
+        []
+      ]
+    }
   ]
 }

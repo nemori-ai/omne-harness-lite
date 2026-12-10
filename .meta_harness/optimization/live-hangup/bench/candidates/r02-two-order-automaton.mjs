@@ -1,4 +1,3 @@
-// Round 2 candidate: Zero-Extra-Model-Predicate Two-Order Closing Automaton (5 atomic guards + closes@0.21 + done@0.90, 1 model lets_go@0.90/0.71).
 import r01 from './r01-syntax-silence.mjs'
 const GUARDS = ['n_asks', 'n_other_end', 'n_quote', 'n_later', 'n_keep']
 const MODEL_OFFER_CUE = /[?？吗呢吧]$/u

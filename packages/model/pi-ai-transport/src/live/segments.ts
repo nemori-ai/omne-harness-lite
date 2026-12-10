@@ -2,15 +2,12 @@ import type { LiveAsk } from '@omne-harness/model-contract'
 import type { LiveFact } from '@omne-harness/model-contract/provider'
 import type { LiveDecided, WireFact } from './wire.ts'
 
-/** Upstream time between two deltas of one side past which the second starts a new segment. */
 export const SEGMENT_GAP_MS = 1500
-/** Wall time a side may stay quiet before its open segment is given out. */
 export const SEGMENT_QUIET_MS = 1500
-/** A segment this long is given out at once. */
 export const SEGMENT_MAX_CHARS = 600
-export const CALLER_SILENCE_MS = 2000
+export const CALLER_MARKED_SILENCE_MS = 1600
+export const CALLER_SILENCE_MS = 1850
 
-/** Calls `fire` once after `ms` of wall time unless the returned cancel is called first. */
 export type LiveTimer = (ms: number, fire: () => void) => () => void
 
 export const unrefTimer: LiveTimer = (ms, fire) => {
@@ -33,10 +30,8 @@ type Open = {
 type Held = Extract<LiveFact, { kind: 'event' }>
 
 const SENTENCE_END = /[.?!。？！…]$/u
-// Facts that keep no order with what was said: they pass without giving out an open segment.
 const UNORDERED = new Set<LiveFact['kind']>(['command', 'account', 'media'])
 
-/** Joins the transcript deltas of each side into segments, given out in the order they began: a whole one waits for an open earlier one. After a segment comes the answer to each question of its side, in the order of the questions, that the decision on its last delta puts at or over the line. */
 export function transcriptSegments(
   input: Readonly<{
     emit: (fact: LiveFact) => void
@@ -46,9 +41,15 @@ export function transcriptSegments(
   }>,
 ) {
   const asked = input.asks ?? []
-  const silence = asked.some(ask => ask.about === 'caller')
-    ? (input.callerSilenceMs ?? CALLER_SILENCE_MS)
-    : 0
+  const asksCaller = asked.some(ask => ask.about === 'caller')
+  const silenceOf = (text: string) => {
+    if (!asksCaller) return 0
+    if (input.callerSilenceMs !== undefined) return input.callerSilenceMs
+    const trimmed = text.trim()
+    return SENTENCE_END.test(trimmed) && [...trimmed].length >= 2
+      ? CALLER_MARKED_SILENCE_MS
+      : CALLER_SILENCE_MS
+  }
   const unheard: Held[] = []
   let callerSilent = true
   let cancelSilence = () => {}
@@ -78,12 +79,13 @@ export function transcriptSegments(
     if (who === 'caller' && !callerSilent) unheard.push(...facts)
     else held.push(...facts)
   }
-  const callerSpoke = () => {
+  const callerSpoke = (currentText: string) => {
     unheard.length = 0
     cancelSilence()
-    if (silence === 0) return
+    const waitMs = silenceOf(currentText)
+    if (waitMs === 0) return
     callerSilent = false
-    cancelSilence = input.timer(silence, () => {
+    cancelSilence = input.timer(waitMs, () => {
       callerSilent = true
       held.push(...unheard.splice(0))
       release()
@@ -110,8 +112,9 @@ export function transcriptSegments(
     for (const [who] of earliest) giveOut(who)
   }
   const said = (who: Who, startMs: number, endMs: number, text: string, id: string | null) => {
-    if (who === 'caller') callerSpoke()
     const before = open.get(who)
+    const kept = before !== undefined && startMs - before.endMs <= SEGMENT_GAP_MS ? before.text : ''
+    if (who === 'caller') callerSpoke(kept + text)
     if (before !== undefined && startMs - before.endMs > SEGMENT_GAP_MS) giveOut(who)
     const fresh: Open = { startMs, endMs, text: '', cancel: () => {}, deltas: [], early: new Map() }
     const segment = open.get(who) ?? fresh

@@ -1,4 +1,3 @@
-// The closing exchange evaluator and per-sentence cut scorer (Scorer v1 outcomes + v2 hangT and truncation metadata).
 import { calls } from './data.mjs'
 import { factsOf } from './sim.mjs'
 import { seg } from './grid.mjs'

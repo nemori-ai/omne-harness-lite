@@ -1,4 +1,3 @@
-// Round 1 candidate: domain-pure syntax-adaptive caller silence (1600 ms marked / 1850 ms unmarked).
 import { AND } from '../exchange.mjs'
 const SENTENCE_END = /[.?!。？！…]$/u
 

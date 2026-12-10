@@ -1,4 +1,3 @@
-// Round 3 Tier-2 candidate: r02 policy evaluated under co-adapted eager closing instructions (front-close-r03.txt, rejected).
 import r02 from './r02-two-order-automaton.mjs'
 
 export default {

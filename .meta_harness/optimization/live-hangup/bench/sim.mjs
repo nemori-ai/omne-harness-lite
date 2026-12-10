@@ -1,6 +1,3 @@
-// Replays recorded calls through a configurable copy of the product's hang-up path and scores whole calls.
-// The transport part copies packages/model/pi-ai-transport/src/live/segments.ts; the decision part copies the route
-// exits of packages/agent/agent/src/official-loop/live-graph.ts. A call ends at its first hang-up.
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
@@ -9,7 +6,6 @@ const DATA = new URL('../data/', import.meta.url)
 const bytesOf = path => readFileSync(new URL(path, DATA))
 const read = path => JSON.parse(bytesOf(path).toString('utf8'))
 export const MANIFEST = read('manifest.json')
-/** A file of data/ whose bytes match the manifest; a missing or changed file stops the run. */
 export function dataFile(path) {
   const bytes = bytesOf(path)
   const want = MANIFEST.files[path]?.sha256
@@ -21,7 +17,6 @@ export function dataFile(path) {
 }
 export const gzLines = path => gunzipSync(dataFile(path)).toString('utf8').trimEnd().split('\n').map(line => JSON.parse(line))
 
-// Every set was asked the questions end_call/farewell of the old pairing as its "caller"/"model" pair, as in #2163.
 export const ROUNDS = Object.fromEntries(
   Object.entries(MANIFEST.sets).map(([name, set]) => [name, { kind: set.kind, file: set.file, caller: 'end_call', model: 'farewell' }]),
 )
@@ -48,7 +43,6 @@ export function loadRound(name) {
   }))
 }
 
-/** The transport: segments of each side and the answers to their last delta, in the order they are given out. */
 export function factsOf(run, seg, override = null) {
   const answers = new Map()
   for (const { t, e } of run.events)
@@ -120,7 +114,6 @@ export function factsOf(run, seg, override = null) {
     if (fact.kind !== 'segment') continue
     const recorded = answers.get(fact.lastId)
     const given = override?.get(fact.lastId)
-    // An override (another wording asked on the side path) keeps the moment the recorded answer came, or 400 ms on.
     const answer = given === undefined ? recorded : { t: recorded?.t ?? fact.t + 400, probs: given }
     if (answer === undefined) continue
     const t = Math.max(fact.t, answer.t)
@@ -133,11 +126,8 @@ export function factsOf(run, seg, override = null) {
       timeline.push({ kind: 'answer', who: fact.who, probs: answer.probs, segment: fact, t: emitT })
       continue
     }
-    // The transport holds an answer about the caller from the moment it is known, before the segment waits on an
-    // earlier open one; a word of the caller within the hold drops it.
     const start = Math.max(fact.givenAt, answer.t)
     if (seg.silence != null) {
-      // Rounds 6 on: one silence, counted from the caller's last word of the segment; it may depend on the answers.
       const until = Math.max(start, fact.lastT + seg.silence(answer.probs, fact))
       if (!callerAt.some(x => x > fact.lastT && x < until)) timeline.push({ kind: 'answer', who: 'caller', probs: answer.probs, segment: fact, t: Math.max(until, fact.t) })
       continue
@@ -149,7 +139,6 @@ export function factsOf(run, seg, override = null) {
 }
 
 const gmax = probs => Math.max(...GUARDS.map(g => probs[g] ?? 0))
-/** Whether the caller's sentence passes, and whether it passes so strongly that no farewell is needed. */
 function callerOf(rule, q, probs) {
   if (rule.caller === 'single') return { pass: (probs[q.caller] ?? 0) >= rule.tc, strong: (probs[q.caller] ?? 0) >= rule.strong }
   const lead = rule.caller === 'split' ? (probs.n_closes ?? 0) : (probs[q.caller] ?? 0)
@@ -157,7 +146,6 @@ function callerOf(rule, q, probs) {
   return { pass: lead >= rule.tc && clear, strong: lead >= rule.strong && clear }
 }
 
-/** The graph: the first moment the rule hangs up, and the caller segment it hangs up on. */
 export function firstHang(call, timeline, rule) {
   const { q, run } = call
   const callerAt = run.events.filter(({ e }) => e.type === 'session.input_transcript.delta').map(({ t }) => t)
@@ -165,11 +153,8 @@ export function firstHang(call, timeline, rule) {
   let bye = false
   let farewell = null
   let voided = false
-  // rescue: a caller sentence with closes in [low, tc) and no guard passes when the model says goodbye over or after it
   let soft = false
   let goodbye = null
-  // round 4, the state of the dialogue (answers of the side path by segment, rule.extra): whether the assistant's
-  // latest sentence before the caller's offered to close, and whether the caller's sentence before this one pre-closed
   const extra = id => rule.extra?.get(id) ?? {}
   let lastOffer = 0
   let offered = 0
@@ -202,7 +187,6 @@ export function firstHang(call, timeline, rule) {
       goodbye = goodbye !== null && goodbye.endMs >= fact.startMs ? goodbye : null
     } else if (fact.kind === 'segment' && fact.who === 'model' && rule.gate === 'reply') {
       lastOffer = extra(fact.lastId).offers_close ?? 0
-      // replyBye / veto: a sentence of the model counts as the reply only by its answers (below), not by its transcript
       if (rule.replyBye == null && !rule.veto && current !== null && fact.endMs >= current.startMs) {
         if (bye) hang = fire(fact.t, current)
         else farewell = fact
@@ -213,7 +197,6 @@ export function firstHang(call, timeline, rule) {
       if (rule.voids && voided) continue
       const x = { ...extra(fact.segment.lastId), ...fact.probs }
       if (rule.aside && (x.aside ?? 0) >= rule.aside.ts) continue
-      // pendAll: while something the caller asked for is still open, no sentence closes the call
       if (rule.pendAll && (x.pending ?? 0) >= rule.pendAll.tp) continue
       const clear = gmax(fact.probs) < rule.tg
       const level = fact.probs.n_closes ?? 0
@@ -232,7 +215,6 @@ export function firstHang(call, timeline, rule) {
     } else if (fact.kind === 'answer' && fact.who === 'model' && rule.gate === 'reply') {
       if (current !== null && fact.segment.endMs < current.startMs) continue
       const m = { ...extra(fact.segment.lastId), ...fact.probs }
-      // replyQ names the question that says the reply lets the caller go; veto: a reply that goes on does not count
       const byeP = m[rule.replyQ ?? q.model] ?? 0
       const counts = rule.replyBye != null ? byeP >= rule.replyBye : rule.veto ? (m.goes_on ?? 0) < rule.veto.tv : false
       if (counts) {
@@ -260,7 +242,6 @@ const utteranceAt = (says, t) => {
   return found
 }
 
-/** One call's outcome: early (a hang-up on a sentence that is not the ending), right, missed, or quiet. */
 export function outcomeOf(call, seg, rule) {
   const hang = firstHang(call, factsOf(call.run, seg), rule)
   const ending = call.says.find(s => s.label?.stratum === 'pos') ?? null

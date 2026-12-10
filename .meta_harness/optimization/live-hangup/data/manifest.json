@@ -102,12 +102,12 @@
       "lines": 9
     },
     "multilang/items.json": {
-      "sha256": "1b9d7fbfbdab2eeb0f8d6cd9987f75125a43ceca85e08994fe9e0ca413e51008",
-      "bytes": 97164
+      "sha256": "f1076e88b1195365a7bb9ce677e78726b0a7da0d93f680acf1867f282f150166",
+      "bytes": 146418
     },
     "multilang/scripts.json": {
-      "sha256": "79a8842ab3d1ab125211ca3c4b7bf9ac7394e218f159339d252e94244752e343",
-      "bytes": 75859
+      "sha256": "a77f642ca5f0d505e9278f50025b9a9749d91d5e4e5aa8d5fdab020c7ca6c119",
+      "bytes": 113839
     },
     "multilang/m10tune.jsonl.gz": {
       "sha256": "393cb4707ce8fb210219411c1d151f268b73de43a1d4c0877395d1d8ff8ab7da",
@@ -120,8 +120,8 @@
       "lines": 60
     },
     "difficulty.json": {
-      "sha256": "b4a7843a706e4c5151396094174175a01217de7ffcf82d6e08bebf9d2ef2e326",
-      "bytes": 271159
+      "sha256": "ac10d11416436debc322158fb832abf80fb3c56066c1f34a6243340a70537d5b",
+      "bytes": 296796
     },
     "side/compact-guards.jsonl.gz": {
       "sha256": "0a0651e188ef311423c787febd5e219d547cf77ef23bd58b064bbc7f6c5c8b5d",
@@ -136,6 +136,15 @@
       "sha256": "e7e04823cf41d8e90cdde805d780e8c0787b1abb2bca85991d8f48f3f0ebb74d",
       "bytes": 445199,
       "lines": 60
+    },
+    "multilang/m10fresh.jsonl.gz": {
+      "sha256": "b116a0372360e86906b6379616856a84e0be86fa4af2b79c19bd0bb11d82c795",
+      "bytes": 458000,
+      "lines": 60
+    },
+    "difficulty-adopted.json": {
+      "sha256": "9653b940e701b5c21b712299415c54b6521ee8d82e53f3e5a152af90e0fcdfae",
+      "bytes": 292940
     }
   },
   "sets": {
@@ -692,6 +701,63 @@
         "gpt-6-luna"
       ],
       "role2163": "第三轮第 2 阶配对对照：放宽收尾交代 front-close-r03.txt 在 m10tune 60 个剧本同源音频上的实录（因引入误挂未采纳）"
+    },
+    "m10fresh": {
+      "kind": "multilang",
+      "split": "fresh",
+      "file": "multilang/m10fresh.jsonl.gz",
+      "calls": 60,
+      "callsWithError": 0,
+      "languages": {
+        "ar": 6,
+        "en": 6,
+        "en-SG": 6,
+        "fr": 6,
+        "ja": 6,
+        "ko": 6,
+        "ms": 6,
+        "ru": 6,
+        "yue": 6,
+        "zh": 6
+      },
+      "voices": [
+        "alloy",
+        "ash",
+        "ballad",
+        "coral",
+        "echo",
+        "nova",
+        "onyx",
+        "sage",
+        "shimmer"
+      ],
+      "scriptsListed": 60,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-10T09:55:12.007Z",
+        "lastLine": "2026-12-10T09:58:55.863Z",
+        "okLines": 60,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front-close.txt",
+      "questionsAsked": [
+        "aside",
+        "done",
+        "goes_on",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close",
+        "pending"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "十语种与外部语音 agent 预先登记只读一次新鲜集（6 个独立模板家族 × 10 语种）"
     }
   }
 }
