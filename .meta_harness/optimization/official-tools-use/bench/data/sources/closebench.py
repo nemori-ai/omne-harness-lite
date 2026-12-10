@@ -34,7 +34,9 @@ def candidates():
                 row = f"dev/set{set_id}/{company.name}/{month}"
                 out.append({
                     "id": f"closebench/{row}",
+                    # 同一家公司的几个月互相泄露答案（来源 stage_batch 的注释），算一个同源组。
                     "group": f"closebench/dev/set{set_id}/{company.name}",
+                    "family": f"closebench/set{set_id}",
                     "domain": "finance",
                     "subdomain": SUBDOMAIN[set_id],
                     "language": "en",

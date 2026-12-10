@@ -52,20 +52,38 @@ def load(folder):
 
 
 def take_round_robin(samples, n, family_cap):
-    """同源组至多一条、家族至多 family_cap 条；按（语言, 起点距离档）轮着取。"""
-    seen, families, buckets = set(), defaultdict(int), defaultdict(list)
+    """同源组至多一条、家族至多 family_cap 条；先把家族铺开（每轮每个家族一条），再在家族内按（语言, 起点距离档）错开取。"""
+    families = defaultdict(list)
     for s in sorted(samples, key=lambda s: rank(s["id"])):
-        family = s.get("family") or s["group"]
-        if s["group"] in seen or families[family] >= family_cap:
-            continue
-        seen.add(s["group"])
-        families[family] += 1
-        buckets[(s["language"], band(s["d0"] or 0))].append(s)
-    keys, picked = sorted(buckets), []
-    while len(picked) < n and any(buckets[k] for k in keys):
-        for k in keys:
-            if buckets[k] and len(picked) < n:
-                picked.append(buckets[k].pop(0))
+        families[s.get("family") or s["group"]].append(s)
+    for family, members in families.items():
+        by_bucket = defaultdict(list)
+        for s in members:
+            by_bucket[(s["language"], band(s["d0"] or 0))].append(s)
+        order, keys = [], sorted(by_bucket)
+        while any(by_bucket[k] for k in keys):
+            for k in keys:
+                if by_bucket[k]:
+                    order.append(by_bucket[k].pop(0))
+        families[family] = order
+    seen, taken, picked = set(), defaultdict(int), []
+    keys = sorted(families, key=lambda f: rank(f))
+    while len(picked) < n:
+        progressed = False
+        for family in keys:
+            if len(picked) >= n or taken[family] >= family_cap:
+                continue
+            while families[family]:
+                s = families[family].pop(0)
+                if s["group"] in seen:
+                    continue
+                seen.add(s["group"])
+                taken[family] += 1
+                picked.append(s)
+                progressed = True
+                break
+        if not progressed:
+            break
     return picked
 
 
@@ -100,17 +118,18 @@ def main():
         by_domain[s["domain"]][s["subdomain"]][s["source"]["name"]].append(s)
     report, chosen = {}, []
     for domain, subs in sorted(by_domain.items()):
-        capacity = {sub: sum(len({x["group"] for x in v}) for v in srcs.values()) for sub, srcs in subs.items()}
+        family_cap = max(1, cap // 5)
+        capacity = {sub: sum(min(len({x["group"] for x in v}), family_cap * len({x.get("family") or x["group"] for x in v})) for v in srcs.values()) for sub, srcs in subs.items()}
         weights = {sub: weights_by_domain.get(domain, {}).get(sub, 1.0) for sub in subs}
         alloc = allocate(cap, weights, capacity)
         report[domain] = {}
         for sub, n in alloc.items():
             srcs = subs[sub]
-            src_cap = {name: min(max(1, cap // 2), len({x["group"] for x in v})) for name, v in srcs.items()}
+            src_cap = {name: min(max(1, cap // 2), len({x["group"] for x in v}), family_cap * len({x.get("family") or x["group"] for x in v})) for name, v in srcs.items()}
             src_alloc = allocate(n, {name: 1.0 for name in srcs}, src_cap)
             picked = []
             for name, m in src_alloc.items():
-                picked += take_round_robin(srcs[name], m, max(1, cap // 5))
+                picked += take_round_robin(srcs[name], m, family_cap)
             chosen += picked
             report[domain][sub] = {"chosen": len(picked), "capacity": capacity[sub],
                                    "by_source": {name: sum(1 for p in picked if p["source"]["name"] == name) for name in srcs}}

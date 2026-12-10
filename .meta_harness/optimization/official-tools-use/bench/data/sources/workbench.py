@@ -52,7 +52,8 @@ def candidates():
             template = hashlib.sha1(row["base_template"].encode("utf-8")).hexdigest()[:10]
             out.append({
                 "id": f"workbench/{task_id}",
-                "group": f"workbench/{stem}/{template}",
+                "group": f"workbench/{task_id}",
+                "family": f"workbench/{stem}/{template}",
                 "domain": "office",
                 "subdomain": SUBDOMAIN[first],
                 "language": "en",

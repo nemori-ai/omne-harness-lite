@@ -41,7 +41,8 @@ def candidates():
         text = tasks.INSTRUCTIONS.format(company=COMPANY, today=record["today"])
         out.append({
             "id": f"ledger-harness/{task_id}",
-            "group": f"ledger-harness/s{seed}",
+            "group": f"ledger-harness/{task_id}",
+            "family": f"ledger-harness/s{seed}",
             "domain": "finance",
             "subdomain": SUBDOMAIN[labels[0]] if len(labels) == 1 else "bookkeeping",
             "language": "en",

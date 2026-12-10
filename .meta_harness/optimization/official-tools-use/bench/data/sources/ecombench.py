@@ -21,7 +21,8 @@ def candidates():
             continue
         out.append({
             "id": f"ecombench/{index}",
-            "group": f"ecombench/{task.user_id}",
+            "group": f"ecombench/{index}",
+            "family": f"ecombench/{task.user_id}",
             "domain": "ecommerce",
             "subdomain": "customer-service",
             "language": "zh",
