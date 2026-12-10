@@ -45,7 +45,7 @@ describe('the images a package may carry', () => {
       const judged = judgePackage(skin({ base: {} }), [...FILES, file(path)])
       expect(judged).toEqual({
         ok: false,
-        reason: `the file ${path} is not one of .js, .css, .json, .png, .jpg, .webp, .avif, .svg`,
+        reason: `the file ${path} is not one of .js, .css, .json, .wasm, .png, .jpg, .webp, .avif, .svg`,
       })
     },
   )

@@ -15,6 +15,7 @@ it('exports the toast store, the figure store, the assembly error, the slot tabl
     'NO_TENANT',
     'PARTS_POINT',
     'PART_ATTRIBUTE',
+    'PORTS_POINT',
     'PROTOCOLS_POINT',
     'READ_FOR_ALL',
     'RENDER_POINT',

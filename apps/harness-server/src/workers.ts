@@ -41,15 +41,14 @@ export function settledWorkers(
   return { workers, distribution: { ...said, workers } }
 }
 
-/** The count for a machine that says nothing: the smaller of what its cores and its memory hold,
- *  then two thirds of it, because the machine runs other things too. */
+/** The count for a machine that says nothing: the smaller of what its cores and its memory hold. The two
+ *  cores left out and the quarter of the memory are what the machine keeps for the other things it runs. */
 export function defaultWorkers(machine: Machine): number {
   const rule = WORKER_COUNT_RULE
   const byCores = machine.cores - rule.spareCores
   const budget = machine.memoryBytes * rule.memoryShare - rule.reservedBytes
   const byMemory = Math.floor(budget / rule.bytesPerWorker)
-  const held = Math.floor(Math.min(byCores, byMemory) * rule.share)
-  return Math.max(1, Math.min(held, rule.max))
+  return Math.max(1, Math.min(byCores, byMemory, rule.max))
 }
 
 export type ChildName = Readonly<{ role: 'storage' | 'worker'; slot?: number }>
