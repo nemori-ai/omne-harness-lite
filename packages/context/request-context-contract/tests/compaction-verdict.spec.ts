@@ -311,6 +311,9 @@ describe('an assembly whose system prompt changed since the call it continues', 
     expect(expired.result.kind).toBe('candidate-before-extension')
   })
 
+  // The share is taken over a window: that of the model the call went to, as its record tells it where the model changed.
+  const whole = (own: string) => () => ({ alive: true, inputTokens: own, window: null })
+
   it('takes the window of the model the request is for where Model tells none: the call it continues went to the same model', async () => {
     const probe = await toldByModel(() => null)
     const whole = await toldByModel(() => ({ alive: true, inputTokens: probe.own, window: null }))
@@ -320,10 +323,11 @@ describe('an assembly whose system prompt changed since the call it continues', 
     })
     const little = await toldByModel(() => ({ alive: true, inputTokens: '1', window: null }))
     expect(little.result.kind).toBe('candidate-before-extension')
+    // The model stayed: the window is this model's own, whether or not the record of the call tells one.
+    const full = () => ({ alive: true, inputTokens: probe.own, window: null })
+    const older = await toldByModel(full, { sent: false })
+    expect(older.result).toMatchObject({ calledFor: 'before-prefix-change' })
   })
-
-  // The model changed: the share is taken over the window of the model the call went to, as its record tells it.
-  const whole = (own: string) => () => ({ alive: true, inputTokens: own, window: null })
 
   it('takes the window the record of the call tells where the model is what changed, and hands on the model it went to', async () => {
     const probe = await toldByModel(() => null)

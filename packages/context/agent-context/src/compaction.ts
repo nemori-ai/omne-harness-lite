@@ -24,7 +24,13 @@ import {
   type RequestCandidate,
 } from '@omne-harness/request-context-contract'
 import { canonical, digest } from './records.ts'
-import type { FollowedModel } from './previous-model.ts'
+import {
+  carriesOn,
+  followedModel,
+  framedFor,
+  type FollowedModel,
+  type ModelLookup,
+} from './previous-model.ts'
 import { failureOfAssembly, selectedModel, unavailable } from './translate.ts'
 
 type Prepare<P> = Parameters<RequestPreparation<P>['prepare']>[0]
@@ -46,7 +52,7 @@ function representationOf(candidate: RequestCandidate) {
   }
 }
 
-export async function freezeCompaction<P>(
+async function freezeCompaction<P>(
   input: Prepare<P>,
   history: HistoryEvidence,
   need: Need,
@@ -55,7 +61,7 @@ export async function freezeCompaction<P>(
   followed: FollowedModel | null = null,
 ) {
   const access = { principal: input.principal, tenant: input.tenant }
-  const profile = followed?.resolution ?? input.selection.resolution
+  const model = modelFor(input, followed)
   const context = await source.compactionContext({ access, evidence: history, coverTo: null })
   if (context.kind !== 'context') {
     const failure: Failure =
@@ -126,15 +132,34 @@ export async function freezeCompaction<P>(
       frame: frameOf(need) ?? representation.frame,
       ...continuesOf(need.candidate.assembled, followed),
       target: {
-        profile,
-        parameters: followed?.parameters ?? input.selection.parameters,
+        ...model,
         representation: candidate.continuation.projection,
-        measurement: profile.profile.definition.meter,
+        measurement: model.profile.profile.definition.meter,
         goals: need.goals,
       },
     },
   })
 }
+
+/** Freezes the compaction a need calls for, for the model before where that is to be had; null: the request goes on as it is. */
+export async function freezeNeeded<P>(
+  lookup: ModelLookup<P> | undefined,
+  input: Prepare<P>,
+  history: HistoryEvidence,
+  need: Need,
+  source: HistorySource<P>,
+  store: CompactionInputStore<P>,
+) {
+  const access = { principal: input.principal, tenant: input.tenant }
+  const followed = await followedModel(lookup, access, need, input.history)
+  if (carriesOn(need, followed)) return null
+  return freezeCompaction(input, history, framedFor(need, followed), source, store, followed)
+}
+
+const modelFor = <P>(input: Prepare<P>, followed: FollowedModel | null) =>
+  followed === null
+    ? { profile: input.selection.resolution, parameters: input.selection.parameters }
+    : { profile: followed.resolution, parameters: followed.parameters }
 
 /** The frame of the call the request continues, where the assembly hands its two layers on. */
 function frameOf(need: Need) {
