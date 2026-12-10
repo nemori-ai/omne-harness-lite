@@ -138,6 +138,11 @@
       "bytes": 160818,
       "lines": 4408
     },
+    "side/r07-exchange-judge.jsonl.gz": {
+      "sha256": "e22715715705ea321f5fbf720f47fa77f47359c5f56883a79e83edbc1b935ea7",
+      "bytes": 90230,
+      "lines": 1859
+    },
     "instructions/front-close-r03.txt": {
       "sha256": "b2e3a23396c585b40a85daf2e5189264e409086446b3dfa76cf91457dc49f285",
       "bytes": 1178
