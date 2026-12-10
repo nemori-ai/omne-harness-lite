@@ -41,12 +41,12 @@ export function buildStageDistribution(
           version.drivingSkill !== null &&
           !mapping.definition.references.some(
             ref =>
-              ref.capability.category === 'Skill' &&
+              ref.capability.category === 'skill' &&
               ref.capability.name === version.drivingSkill?.name,
           )
         ) {
           mapping.definition.references.push({
-            capability: { category: 'Skill', name: version.drivingSkill.name },
+            capability: { category: 'skill', name: version.drivingSkill.name },
             resident: true,
           })
         }

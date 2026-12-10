@@ -34,7 +34,7 @@ describe('version v0 and statistical threshold calibration', () => {
       .find(row => row.id === 'agent-adoptions')
       ?.config?.mappings?.find(mapping => mapping.name === 'coding')
     expect(coding?.definition.references).toContainEqual({
-      capability: { category: 'Skill', name: 'goal-driving' },
+      capability: { category: 'skill', name: 'goal-driving' },
       resident: true,
     })
   })
