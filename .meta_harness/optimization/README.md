@@ -50,7 +50,7 @@ optimization/
 │   ├── README.md        课题的入口、阅读地图与怎样爬
 │   ├── problem.md       问题定义
 │   ├── sources.md       课题的来源登记
-│   ├── data/            测评集：数据集卡、清单、条目（大文件在 Git LFS）
+│   ├── data/            测评集：数据集卡、清单、条目（待迁到数据仓库；新课题只放 data-pin.json）
 │   ├── bench/           评测脚本
 │   ├── rounds/          台账与每轮的结果
 │   ├── prereg/          预先登记

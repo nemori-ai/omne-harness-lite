@@ -235,13 +235,16 @@ agent 的模型权重是供应商的，我们碰不到；官方环的拓扑也�
 
 ### 4.6 存放
 
-- 测评集存在课题目录的 `data/` 下，存评测脚本要读的最小事实：蒸馏后的条目、标注与清单。
-- `data/` 照 Hugging Face 数据集仓库的形状放，但不上传到它的 Hub。`README.md` 是数据集卡：YAML 卡头写名字、语言与 `configs`，`configs` 定每个子集读哪些文件、每个文件归哪个切片，切片名用 `diagnostic`、`tuning`、`holdout`、`fresh`；卡头是切片归属的唯一出处，留出降成调优只改卡头。正文是 4.1 的说明书。
-- 文件格式：一条记录是一个事件流或嵌套结构时用 JSON Lines，按套压成 `.jsonl.gz`；扁平的大表用 Parquet；语音照 AudioFolder 放音频，旁边一份 `metadata.jsonl`，用 `file_name` 指音频。`.gz`、`.parquet` 与音频进 Git LFS（规则在仓库根的 `.gitattributes`）。
+- 测评集放在私有数据仓库 [nemori-ai/omne-harness-benchmarks](https://github.com/nemori-ai/omne-harness-benchmarks) 的 `<课题>/` 下，存评测脚本要读的最小事实：蒸馏后的条目、标注与清单。换一台机器只要能读这个仓库就能接着爬，数据也不在公开仓库里分发。
+- 课题目录里只放 `data-pin.json`，钉住用的那一版：`{"repo": "nemori-ai/omne-harness-benchmarks", "path": "<课题>", "commit": "<完整提交号>"}`。评测脚本从数据仓库的本地检出读：位置取环境变量 `OMNE_BENCHMARKS_DIR`，没设时取主检出的同级目录 `../omne-harness-benchmarks`；先核检出的 HEAD 等于钉住的提交，对不上就非零退出。数据改了先在数据仓库提交、推送，再改 `data-pin.json`。取数据、LFS 额度与提交约定在数据仓库的 README。
+- `<课题>/` 照 Hugging Face 数据集仓库的形状放，但不上传到它的 Hub。`README.md` 是数据集卡：YAML 卡头写名字、语言与 `configs`，`configs` 定每个子集读哪些文件、每个文件归哪个切片，切片名用 `diagnostic`、`tuning`、`holdout`、`fresh`；卡头是切片归属的唯一出处，留出降成调优只改卡头。正文是 4.1 的说明书。
+- 文件格式：一条记录是一个事件流或嵌套结构时用 JSON Lines，按套压成 `.jsonl.gz`；扁平的大表用 Parquet；语音照 AudioFolder 放音频，旁边一份 `metadata.jsonl`，用 `file_name` 指音频。`.gz`、`.parquet` 与音频进 Git LFS（规则在数据仓库根的 `.gitattributes`）。LFS 的额度整个组织共用，拉数据时只取用得到的课题。
 - 加载分两条路。评测脚本直接读文件，先按清单核 sha256，读到 LFS 指针就报错退出。浏览与分析用 `datasets` 从本地目录离线读；它把没有的字段补成空，小数可能差最后一位，所以重放与判分不走它。`protocol/tools/load_check.py` 逐个子集加载，核条数与清单相同。
 - Hugging Face 不核文件的哈希，所以清单 `manifest.json` 仍由蒸馏脚本生成：每个文件的 sha256、字节数与行数。
 - 原始录制的字节不进 Git。清单里记 sha256、条数、录制日期与归档位置；读不到时评测脚本非零退出，不静默跳过。
-- 只用造出来的数据，或者本人同意过的数据。租户的会话内容不进仓库；真实会话里出现的错，改写成新条目（换掉路径与人名），写明从哪来。
+- 数据从哪来：造出来的；本人同意过的；不登录就能下载的公开数据集，不论许可。外部来源每个都在 `sources.json` 记数据集、固定版本与许可，许可分成开放、非商用、没有许可、仅限研究四类，含真人对话的写明。要登录并同意条款才能下载的不收。仓库私有只解决分发；非商用限的是用途，哪些来源能用来做采纳决定，由课题的问题定义写明。
+- 租户的会话内容不进任何仓库；真实会话里出现的错，改写成新条目（换掉路径与人名），写明从哪来。
+- live 挂断与 goal 两个课题的数据还在公开仓库的课题目录 `data/` 下，迁到数据仓库之前照旧读。
 
 ## 5. 一次优化怎样走
 
