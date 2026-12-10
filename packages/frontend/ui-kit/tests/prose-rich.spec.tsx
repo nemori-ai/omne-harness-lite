@@ -176,5 +176,6 @@ it('draws a picture written into the text itself only where that is asked for, a
   expect(images.map(image => image.getAttribute('alt'))).toEqual(['内嵌'])
   expect(images[0]?.getAttribute('src')).toBe('data:image/png;base64,iVBORw0KGgo=')
   expect(asked.container.textContent).toContain('矢量')
-  expect(imageFileName('data:image/png;base64,iVBORw0KGgo=')).toBe('image')
+  expect(imageFileName('data:image/png;base64,iVBORw0KGgo=')).toBe('image.png')
+  expect(imageFileName('data:image/jpeg;base64,AAAA')).toBe('image.jpg')
 })

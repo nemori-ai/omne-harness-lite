@@ -1,0 +1,13 @@
+import { useMemo } from 'react'
+import { CodeView } from './code-view.tsx'
+import { decodedText, extensionOf } from './decoded.ts'
+import type { PreviewerProps } from './previewers.ts'
+
+export const NO_PREVIEW = '这种格式不能预览，可以用「取回」保存原件。'
+
+/** A file of no known kind: shown as code when its bytes are text, coloured by the extension of its name. */
+export function FallbackPreview({ bytes, name, print }: PreviewerProps) {
+  const text = useMemo(() => decodedText(bytes), [bytes])
+  if (text === null) return <p role="status">{NO_PREVIEW}</p>
+  return <CodeView text={text} language={extensionOf(name)} name={name} print={print} />
+}

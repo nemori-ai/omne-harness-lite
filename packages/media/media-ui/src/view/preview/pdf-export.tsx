@@ -20,10 +20,11 @@ export function usePdfExport(print: PrintDocument | undefined): PdfExport {
   const [status, setStatus] = useState('')
   const [saved, setSaved] = useState<number>()
   const run = async (document: () => Printed | undefined): Promise<void> => {
-    const printed = print === undefined || saving ? undefined : document()
-    if (print === undefined || printed === undefined) return
+    if (print === undefined || saving) return
     setSaving(true)
     try {
+      const printed = document()
+      if (printed === undefined) return
       const result = await print(printed)
       setStatus(result.kind === 'failed' ? result.reason : '')
       setSaved(result.kind === 'saved' ? Date.now() : undefined)

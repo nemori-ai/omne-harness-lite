@@ -161,6 +161,26 @@
     overflow-wrap: anywhere;
     padding-block: var(--omne-space-block);
   }
+  .omne-media-plain {
+    margin: 0;
+    white-space: pre-wrap;
+    font-family: var(--omne-font-mono);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-media-document.omne-media-csv {
+    overflow-x: auto;
+    overflow-wrap: normal;
+  }
+  .omne-media-csv :is(td, th) {
+    white-space: pre-wrap;
+    vertical-align: top;
+  }
+  .omne-media-csv th {
+    font-weight: var(--omne-weight-strong);
+  }
+  .omne-media-image-preview {
+    padding-block: var(--omne-space-block);
+  }
   .omne-media-document {
     overflow-wrap: anywhere;
     padding-block: var(--omne-space-block);

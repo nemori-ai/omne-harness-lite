@@ -1,16 +1,20 @@
 import { Button, Prose } from '@omne-harness/ui-kit'
 import { useMemo } from 'react'
 import { isFileLink, readingCopy } from '../../model/preview-document.ts'
+import { decodedText } from './decoded.ts'
 import { usePdfExport } from './pdf-export.tsx'
 import type { PreviewerProps } from './previewers.ts'
 
 const WEB = /^https?:\/\//i
 
-function decoded(bytes: Uint8Array): string | null {
+/** A web address that parses and carries no user name or password. */
+function plainWeb(href: string): boolean {
+  if (!WEB.test(href)) return false
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    const url = new URL(href)
+    return url.username === '' && url.password === ''
   } catch {
-    return null
+    return false
   }
 }
 
@@ -23,12 +27,12 @@ function printCopy(bytes: Uint8Array): string {
 
 /** A Markdown file drawn as a reply is: headings, code, tables, diagrams and pictures, from the web or embedded. */
 export function MarkdownPreview({ bytes, name, openWeb, print }: PreviewerProps) {
-  const text = useMemo(() => decoded(bytes), [bytes])
+  const text = useMemo(() => decodedText(bytes), [bytes])
   const exporting = usePdfExport(print)
   const follow = useMemo(
     () =>
       (href: string): boolean => {
-        if (WEB.test(href) || isFileLink(href)) openWeb?.(href)
+        if (plainWeb(href) || isFileLink(href)) openWeb?.(href)
         return true
       },
     [openWeb],

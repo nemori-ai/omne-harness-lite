@@ -49,6 +49,8 @@ const GeneratingImage = createMarkdownImage({
 })
 
 export function imageFileName(address: string): string {
+  const embedded = /^data:image\/([a-z]+)[;,]/i.exec(address)
+  if (embedded !== null) return `image.${(embedded[1] ?? '').toLowerCase().replace('jpeg', 'jpg')}`
   if (!onTheWeb(address)) return 'image'
   try {
     const last = new URL(address).pathname.split('/').filter(Boolean).at(-1)
@@ -58,7 +60,14 @@ export function imageFileName(address: string): string {
   }
 }
 
+function embeddedBlob(address: string): Blob {
+  const [head = '', body = ''] = address.split(',')
+  const bytes = Uint8Array.from(atob(body.replace(/\s/g, '')), char => char.charCodeAt(0))
+  return new Blob([bytes], { type: head.slice('data:'.length).split(';')[0] ?? '' })
+}
+
 async function downloadImage(address: string): Promise<void> {
+  if (EMBEDDED_IMAGE.test(address)) return saveBlob(embeddedBlob(address), imageFileName(address))
   try {
     const answer = await fetch(address, { referrerPolicy: 'no-referrer', credentials: 'omit' })
     if (!answer.ok) throw new Error(String(answer.status))

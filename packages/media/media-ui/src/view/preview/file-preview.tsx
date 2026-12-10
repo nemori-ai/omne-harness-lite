@@ -4,13 +4,14 @@ import { Suspense, useEffect, useState } from 'react'
 import type { PrintDocument } from '../../model/preview-document.ts'
 import { readWhole, type MediaClient, type Reference } from '../../model/upload.ts'
 import type { PdfData } from './pdf-pages.tsx'
+import { NO_PREVIEW } from './fallback-preview.tsx'
 import { previewerOf } from './previewers.ts'
 
 type Read = Readonly<
   { kind: 'reading' } | { kind: 'failed'; reason: string } | { kind: 'read'; bytes: Uint8Array }
 >
 
-/** Reads the chosen version once and checks it is that version; a media type with no previewer reads nothing. */
+/** Reads the chosen version once and checks it is that version; a file with no previewer reads nothing. */
 function useOriginal(
   client: MediaClient,
   tenant: TenantId,
@@ -61,10 +62,9 @@ export function FilePreview({
   print?: PrintDocument | undefined
   pdfData?: PdfData | undefined
 }>) {
-  const previewer = previewerOf(medium.mediaType)
+  const previewer = previewerOf(medium.mediaType, Number(medium.bytes))
   const read = useOriginal(client, tenant, medium, previewer !== undefined)
-  if (previewer === undefined)
-    return <p role="status">这种格式不能预览，可以用「取回」保存原件。</p>
+  if (previewer === undefined) return <p role="status">{NO_PREVIEW}</p>
   if (read.kind === 'reading') return <LoadingState label="正在读文件…" />
   if (read.kind === 'failed') return <p role="status">{read.reason}</p>
   const View = previewer.view

@@ -1,7 +1,11 @@
 import { lazy, type ComponentType } from 'react'
 import { OFFICE_TYPES } from '../../model/office-preview.ts'
 import type { PrintDocument } from '../../model/preview-document.ts'
+import { CsvPreview } from './csv-preview.tsx'
+import { FallbackPreview } from './fallback-preview.tsx'
 import { HtmlPreview } from './html-preview.tsx'
+import { ImagePreview } from './image-preview.tsx'
+import { JsonPreview } from './json-preview.tsx'
 import { MarkdownPreview } from './markdown-preview.tsx'
 import { PdfPreview } from './pdf-preview.tsx'
 import type { PdfData } from './pdf-pages.tsx'
@@ -25,6 +29,9 @@ export type Previewer = Readonly<{
   opening?: string
 }>
 
+/** A file of no known kind is read to see whether it is text only when it is no larger than this. */
+export const FALLBACK_LIMIT = 1_048_576
+
 const OfficePreview = lazy(async () => ({
   default: (await import('./office-preview.tsx')).OfficePreview,
 }))
@@ -33,7 +40,14 @@ const OfficePreview = lazy(async () => ({
 export const PREVIEWERS: readonly Previewer[] = [
   { id: 'markdown', mediaTypes: ['text/markdown'], view: MarkdownPreview },
   { id: 'html', mediaTypes: ['text/html'], view: HtmlPreview },
-  { id: 'text', mediaTypes: ['text/plain', 'text/csv', 'application/json'], view: TextPreview },
+  { id: 'text', mediaTypes: ['text/plain'], view: TextPreview },
+  { id: 'csv', mediaTypes: ['text/csv'], view: CsvPreview },
+  { id: 'json', mediaTypes: ['application/json'], view: JsonPreview },
+  {
+    id: 'image',
+    mediaTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
+    view: ImagePreview,
+  },
   { id: 'pdf', mediaTypes: ['application/pdf'], view: PdfPreview },
   {
     id: 'office',
@@ -43,6 +57,10 @@ export const PREVIEWERS: readonly Previewer[] = [
   },
 ]
 
-/** The previewer of a media type: the first row that names it. */
-export const previewerOf = (mediaType: string): Previewer | undefined =>
-  PREVIEWERS.find(previewer => previewer.mediaTypes.includes(mediaType))
+const FALLBACK: Previewer = { id: 'fallback', mediaTypes: [], view: FallbackPreview }
+
+/** The previewer of a file: the row that names its media type; else the fallback, for a file small enough to read. */
+export function previewerOf(mediaType: string, bytes: number): Previewer | undefined {
+  const named = PREVIEWERS.find(previewer => previewer.mediaTypes.includes(mediaType))
+  return named ?? (bytes <= FALLBACK_LIMIT ? FALLBACK : undefined)
+}
