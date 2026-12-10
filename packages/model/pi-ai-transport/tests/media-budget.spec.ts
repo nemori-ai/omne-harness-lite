@@ -179,6 +179,7 @@ function setup(
     ...(limit === undefined ? {} : { maxRequestBytes: limit }),
   }
   const built = createPiTransport({
+    now: () => Date.now(),
     network: network.handle,
     families,
     routes: {

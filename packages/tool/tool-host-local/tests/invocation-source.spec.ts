@@ -27,6 +27,7 @@ import {
 import {
   currentDefinitions,
   invokeRequest,
+  request,
   samePrincipalBySubject,
   subjectCodec,
   tenantA,
@@ -678,4 +679,31 @@ it('recovers a stored subject projection before reissuing live credentials, then
   expect(
     await s.recoverBinding({ ...input, request: { ...input.request, command: 'substituted' } }),
   ).toMatchObject({ failure: { kind: 'unavailable' } })
+})
+
+describe('invocation source: what the tool of a request declares of where it may run', () => {
+  const at = { principal: alice, tenant: tenantA }
+  const made = (definitions: ReturnType<typeof currentDefinitions<P>>) =>
+    createLocalInvocationSource<P>({
+      store: observed().store,
+      authority: authority(),
+      principalCodec: codec,
+      definitions,
+      commitAttempts: 4,
+    })
+
+  it('is the placement its definition declares, read by the reference the request carries', async () => {
+    const base = request().availability.definition
+    const needs = { resources: ['workspace-mount'], execution: 'pty' } as const
+    const declaring = { ...base, declarations: { ...base.declarations, placement: needs } }
+    const reference = invokeRequest().availability
+    expect(await made(currentDefinitions(declaring)).placementOf(at, reference)).toEqual(needs)
+  })
+
+  it('is nothing for a tool that declares none, and nothing for a tool this source does not know', async () => {
+    const reference = invokeRequest().availability
+    expect(await made(currentDefinitions()).placementOf(at, reference)).toBeUndefined()
+    const unknown = { ...reference, name: 'no-such-tool' }
+    expect(await made(currentDefinitions()).placementOf(at, unknown)).toBeUndefined()
+  })
 })

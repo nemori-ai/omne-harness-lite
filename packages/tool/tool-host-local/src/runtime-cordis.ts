@@ -33,7 +33,11 @@ import {
 import type { DeliveryPosition } from './result-delivery.ts'
 import { createLocalToolControlSubjects } from './control-subject-adapter.ts'
 
-export type { LocalToolRuntimeInput } from './runtime-composition.ts'
+export type {
+  CrossingBetween,
+  CrossingLocal,
+  LocalToolRuntimeInput,
+} from './runtime-composition.ts'
 export type { RuntimeAuthorExecution } from './runtime-author.ts'
 
 function checkRuntimeInput(input: RuntimeCompositionInput): void {
@@ -232,7 +236,7 @@ export function createLocalToolRuntimePlugins(given: LocalToolRuntimeInput) {
         const current = dependencies(ctx)
         forwarding = createToolForwardRuntime(current, current.forwardSource)
         programs = createToolProgramRuntime(current, current.programSource)
-        publishRuntimeFacade(ctx, input, current, receivers)
+        publishRuntimeFacade(ctx, input, current, receivers, () => host?.standing())
         ctx.effect(() => () => {
           forwarding = undefined
           programs = undefined

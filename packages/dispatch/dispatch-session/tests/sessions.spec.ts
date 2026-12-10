@@ -479,11 +479,6 @@ describe('where the starting input of the session is', () => {
       { kind: 'running' },
     ],
     [
-      'answered by a run that failed',
-      { kind: 'answered', run: RUN, terminal: 'failed' },
-      { kind: 'failed', detail: 'the run failed' },
-    ],
-    [
       'answered by a run that was cancelled',
       { kind: 'answered', run: RUN, terminal: 'cancelled' },
       { kind: 'cancelled', detail: 'the run was cancelled' },
@@ -570,6 +565,39 @@ describe('where the starting input of the session is', () => {
     expect(answer).toEqual({
       kind: 'read',
       value: { kind: 'failed', detail: 'the run failed: no such file' },
+    })
+  })
+
+  describe('answered by the failure of its run', () => {
+    const failed: InputFate = { kind: 'answered', run: RUN, terminal: 'failed' }
+    const failedFor = (diagnostic?: string) =>
+      entry('run.terminal', {
+        terminal: { run: RUN, outcome: 'failed' },
+        ...(diagnostic === undefined ? {} : { end: { failure: { diagnostic } } }),
+      })
+
+    it('answers failed with the reason the end of that run gives', async () => {
+      const { answer } = await fateOf(failed, [
+        page([failedFor('no such file'), entry('run.started', {})]),
+      ])
+      expect(answer).toEqual({
+        kind: 'read',
+        value: { kind: 'failed', detail: 'the run failed: no such file' },
+      })
+    })
+
+    it('answers failed without a reason when the end gives none or a later run ended otherwise', async () => {
+      const bare = await fateOf(failed, [page([failedFor(), entry('run.started', {})])])
+      const later = await fateOf(failed, [page([ended('run_2'), said('x')])])
+      for (const { answer } of [bare, later])
+        expect(answer).toEqual({
+          kind: 'read',
+          value: { kind: 'failed', detail: 'the run failed' },
+        })
+    })
+
+    it('is unavailable when the end cannot be read', async () => {
+      expect((await fateOf(failed, [])).answer).toEqual({ kind: 'unavailable' })
     })
   })
 

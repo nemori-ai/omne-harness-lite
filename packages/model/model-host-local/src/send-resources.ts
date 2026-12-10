@@ -69,6 +69,7 @@ export type PiSendResourcesConfig<P = unknown> = Readonly<{
   families: PiFamilyContributions
   routes: Readonly<Record<string, PiRoute>>
   limits: PiTransportLimits
+  now: PiTransportConfig['now']
   materialization: PiMaterializationOptions
   requestDisclosure?: RequestDisclosure
   onConnectRetry?: (retry: ConnectRetryReport) => void

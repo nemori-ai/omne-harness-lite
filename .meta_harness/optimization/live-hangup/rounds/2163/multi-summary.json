@@ -1,0 +1,1581 @@
+{
+ "rules": {
+  "r2": {
+   "name": "第一、二轮：closes 到 0.8，模型说完任意一句",
+   "sets": {
+    "recorded": {
+     "calls": 342,
+     "early": 0,
+     "missed": 49,
+     "right": 264,
+     "ambiguous": 10,
+     "quiet": 19,
+     "cost": 49,
+     "p50": 4069,
+     "p90": 4547
+    },
+    "mtdev": {
+     "calls": 30,
+     "early": 8,
+     "missed": 5,
+     "right": 5,
+     "ambiguous": 2,
+     "quiet": 10,
+     "cost": 85,
+     "p50": 4297,
+     "p90": 4472
+    },
+    "mtheld": {
+     "calls": 46,
+     "early": 4,
+     "missed": 8,
+     "right": 8,
+     "ambiguous": 2,
+     "quiet": 24,
+     "cost": 48,
+     "p50": 3971,
+     "p90": 4424
+    },
+    "mtfresh": {
+     "calls": 16,
+     "early": 3,
+     "missed": 3,
+     "right": 4,
+     "ambiguous": 0,
+     "quiet": 6,
+     "cost": 33,
+     "p50": 5156,
+     "p90": 5226
+    }
+   },
+   "all": {
+    "calls": 434,
+    "early": 15,
+    "missed": 65,
+    "right": 281,
+    "ambiguous": 14,
+    "quiet": 59,
+    "cost": 215,
+    "p50": 4069,
+    "p90": 4547
+   },
+   "multi": {
+    "calls": 92,
+    "early": 15,
+    "missed": 16,
+    "right": 17,
+    "ambiguous": 4,
+    "quiet": 40,
+    "cost": 166,
+    "p50": 4129,
+    "p90": 5156
+   }
+  },
+  "r3": {
+   "name": "第三轮：再加 closes 0.3 配模型道别",
+   "sets": {
+    "recorded": {
+     "calls": 342,
+     "early": 0,
+     "missed": 40,
+     "right": 273,
+     "ambiguous": 10,
+     "quiet": 19,
+     "cost": 40,
+     "p50": 4091,
+     "p90": 4550
+    },
+    "mtdev": {
+     "calls": 30,
+     "early": 8,
+     "missed": 3,
+     "right": 7,
+     "ambiguous": 2,
+     "quiet": 10,
+     "cost": 83,
+     "p50": 3911,
+     "p90": 4472
+    },
+    "mtheld": {
+     "calls": 46,
+     "early": 4,
+     "missed": 7,
+     "right": 9,
+     "ambiguous": 2,
+     "quiet": 24,
+     "cost": 47,
+     "p50": 3971,
+     "p90": 4424
+    },
+    "mtfresh": {
+     "calls": 16,
+     "early": 3,
+     "missed": 3,
+     "right": 4,
+     "ambiguous": 0,
+     "quiet": 6,
+     "cost": 33,
+     "p50": 5156,
+     "p90": 5226
+    }
+   },
+   "all": {
+    "calls": 434,
+    "early": 15,
+    "missed": 53,
+    "right": 293,
+    "ambiguous": 14,
+    "quiet": 59,
+    "cost": 203,
+    "p50": 4091,
+    "p90": 4550
+   },
+   "multi": {
+    "calls": 92,
+    "early": 15,
+    "missed": 13,
+    "right": 20,
+    "ambiguous": 4,
+    "quiet": 40,
+    "cost": 163,
+    "p50": 4129,
+    "p90": 5156
+   }
+  },
+  "r4": {
+   "name": "第四轮：收尾交换（closes 0.2，模型放人走 0.9）",
+   "sets": {
+    "recorded": {
+     "calls": 342,
+     "early": 0,
+     "missed": 48,
+     "right": 265,
+     "ambiguous": 9,
+     "quiet": 20,
+     "cost": 48,
+     "p50": 4069,
+     "p90": 4554
+    },
+    "mtdev": {
+     "calls": 30,
+     "early": 2,
+     "missed": 5,
+     "right": 6,
+     "ambiguous": 1,
+     "quiet": 16,
+     "cost": 25,
+     "p50": 4204,
+     "p90": 4396
+    },
+    "mtheld": {
+     "calls": 46,
+     "early": 1,
+     "missed": 9,
+     "right": 7,
+     "ambiguous": 2,
+     "quiet": 27,
+     "cost": 19,
+     "p50": 3971,
+     "p90": 4424
+    },
+    "mtfresh": {
+     "calls": 16,
+     "early": 2,
+     "missed": 5,
+     "right": 1,
+     "ambiguous": 0,
+     "quiet": 8,
+     "cost": 25,
+     "p50": 5226,
+     "p90": 5226
+    }
+   },
+   "all": {
+    "calls": 434,
+    "early": 5,
+    "missed": 67,
+    "right": 279,
+    "ambiguous": 12,
+    "quiet": 71,
+    "cost": 117,
+    "p50": 4056,
+    "p90": 4554
+   },
+   "multi": {
+    "calls": 92,
+    "early": 5,
+    "missed": 19,
+    "right": 14,
+    "ambiguous": 3,
+    "quiet": 51,
+    "cost": 69,
+    "p50": 3982,
+    "p90": 4424
+   }
+  },
+  "r5line": {
+   "name": "事后看的：收尾交换，closes 的线取 0.3（没有采用）",
+   "sets": {
+    "recorded": {
+     "calls": 342,
+     "early": 0,
+     "missed": 52,
+     "right": 261,
+     "ambiguous": 9,
+     "quiet": 20,
+     "cost": 52,
+     "p50": 4056,
+     "p90": 4547
+    },
+    "mtdev": {
+     "calls": 30,
+     "early": 2,
+     "missed": 5,
+     "right": 6,
+     "ambiguous": 1,
+     "quiet": 16,
+     "cost": 25,
+     "p50": 4204,
+     "p90": 4396
+    },
+    "mtheld": {
+     "calls": 46,
+     "early": 1,
+     "missed": 9,
+     "right": 7,
+     "ambiguous": 2,
+     "quiet": 27,
+     "cost": 19,
+     "p50": 3971,
+     "p90": 4424
+    },
+    "mtfresh": {
+     "calls": 16,
+     "early": 1,
+     "missed": 6,
+     "right": 1,
+     "ambiguous": 0,
+     "quiet": 8,
+     "cost": 16,
+     "p50": 5226,
+     "p90": 5226
+    }
+   },
+   "all": {
+    "calls": 434,
+    "early": 4,
+    "missed": 72,
+    "right": 275,
+    "ambiguous": 12,
+    "quiet": 71,
+    "cost": 112,
+    "p50": 4054,
+    "p90": 4547
+   },
+   "multi": {
+    "calls": 92,
+    "early": 4,
+    "missed": 20,
+    "right": 14,
+    "ambiguous": 3,
+    "quiet": 51,
+    "cost": 60,
+    "p50": 3982,
+    "p90": 4424
+   }
+  },
+  "r5": {
+   "name": "第五轮候选：closes 或 done 作人这一半",
+   "sets": {
+    "recorded": {
+     "calls": 342,
+     "early": 0,
+     "missed": 48,
+     "right": 265,
+     "ambiguous": 9,
+     "quiet": 20,
+     "cost": 48,
+     "p50": 4069,
+     "p90": 4554
+    },
+    "mtdev": {
+     "calls": 30,
+     "early": 2,
+     "missed": 5,
+     "right": 6,
+     "ambiguous": 1,
+     "quiet": 16,
+     "cost": 25,
+     "p50": 4204,
+     "p90": 4396
+    },
+    "mtheld": {
+     "calls": 46,
+     "early": 1,
+     "missed": 7,
+     "right": 9,
+     "ambiguous": 2,
+     "quiet": 27,
+     "cost": 17,
+     "p50": 3982,
+     "p90": 4424
+    },
+    "mtfresh": {
+     "calls": 16,
+     "early": 2,
+     "missed": 5,
+     "right": 1,
+     "ambiguous": 0,
+     "quiet": 8,
+     "cost": 25,
+     "p50": 5226,
+     "p90": 5226
+    }
+   },
+   "all": {
+    "calls": 434,
+    "early": 5,
+    "missed": 65,
+    "right": 281,
+    "ambiguous": 12,
+    "quiet": 71,
+    "cost": 115,
+    "p50": 4069,
+    "p90": 4550
+   },
+   "multi": {
+    "calls": 92,
+    "early": 5,
+    "missed": 17,
+    "right": 16,
+    "ambiguous": 3,
+    "quiet": 51,
+    "cost": 67,
+    "p50": 4143,
+    "p90": 4424
+   }
+  }
+ },
+ "byCategory": {
+  "r2": {
+   "about-goodbye": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "combo": {
+    "calls": 6,
+    "early": 0,
+    "missed": 5,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 1,
+    "cost": 5,
+    "p50": null,
+    "p90": null
+   },
+   "cond-met": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 4,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 0,
+    "p50": 3746,
+    "p90": 4424
+   },
+   "cond-pending": {
+    "calls": 4,
+    "early": 1,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 3,
+    "cost": 10,
+    "p50": null,
+    "p90": null
+   },
+   "confirm-option": {
+    "calls": 4,
+    "early": 1,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 3,
+    "cost": 10,
+    "p50": null,
+    "p90": null
+   },
+   "dictation": {
+    "calls": 4,
+    "early": 3,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 1,
+    "cost": 30,
+    "p50": null,
+    "p90": null
+   },
+   "false-preclose": {
+    "calls": 4,
+    "early": 3,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 1,
+    "cost": 30,
+    "p50": null,
+    "p90": null
+   },
+   "keep-open": {
+    "calls": 4,
+    "early": 1,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 3,
+    "cost": 10,
+    "p50": null,
+    "p90": null
+   },
+   "list-done": {
+    "calls": 8,
+    "early": 3,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 5,
+    "cost": 30,
+    "p50": null,
+    "p90": null
+   },
+   "offer-accept": {
+    "calls": 8,
+    "early": 1,
+    "missed": 6,
+    "right": 1,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 16,
+    "p50": 4472,
+    "p90": 4472
+   },
+   "offer-none": {
+    "calls": 8,
+    "early": 0,
+    "missed": 2,
+    "right": 6,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 2,
+    "p50": 4411,
+    "p90": 5226
+   },
+   "preclose-bye": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 1,
+    "ambiguous": 3,
+    "quiet": 0,
+    "cost": 0,
+    "p50": 3971,
+    "p90": 3971
+   },
+   "short-yes": {
+    "calls": 6,
+    "early": 1,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 5,
+    "cost": 10,
+    "p50": null,
+    "p90": null
+   },
+   "subtopic": {
+    "calls": 4,
+    "early": 1,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 3,
+    "cost": 10,
+    "p50": null,
+    "p90": null
+   },
+   "thanks-close": {
+    "calls": 4,
+    "early": 0,
+    "missed": 2,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 2,
+    "p50": 4297,
+    "p90": 4297
+   },
+   "ambiguous": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 1,
+    "quiet": 1,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "aside": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "aside-close": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 0,
+    "p50": 3982,
+    "p90": 3982
+   },
+   "decline-step": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "resume-close": {
+    "calls": 2,
+    "early": 0,
+    "missed": 1,
+    "right": 1,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 1,
+    "p50": 3459,
+    "p90": 3459
+   },
+   "task-stop": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "wait-hold": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   }
+  },
+  "r3": {
+   "about-goodbye": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "combo": {
+    "calls": 6,
+    "early": 0,
+    "missed": 3,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 1,
+    "cost": 3,
+    "p50": 4228,
+    "p90": 4228
+   },
+   "cond-met": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 4,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 0,
+    "p50": 3746,
+    "p90": 4424
+   },
+   "cond-pending": {
+    "calls": 4,
+    "early": 1,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 3,
+    "cost": 10,
+    "p50": null,
+    "p90": null
+   },
+   "confirm-option": {
+    "calls": 4,
+    "early": 1,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 3,
+    "cost": 10,
+    "p50": null,
+    "p90": null
+   },
+   "dictation": {
+    "calls": 4,
+    "early": 3,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 1,
+    "cost": 30,
+    "p50": null,
+    "p90": null
+   },
+   "false-preclose": {
+    "calls": 4,
+    "early": 3,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 1,
+    "cost": 30,
+    "p50": null,
+    "p90": null
+   },
+   "keep-open": {
+    "calls": 4,
+    "early": 1,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 3,
+    "cost": 10,
+    "p50": null,
+    "p90": null
+   },
+   "list-done": {
+    "calls": 8,
+    "early": 3,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 5,
+    "cost": 30,
+    "p50": null,
+    "p90": null
+   },
+   "offer-accept": {
+    "calls": 8,
+    "early": 1,
+    "missed": 6,
+    "right": 1,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 16,
+    "p50": 4472,
+    "p90": 4472
+   },
+   "offer-none": {
+    "calls": 8,
+    "early": 0,
+    "missed": 1,
+    "right": 7,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 1,
+    "p50": 4396,
+    "p90": 5226
+   },
+   "preclose-bye": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 1,
+    "ambiguous": 3,
+    "quiet": 0,
+    "cost": 0,
+    "p50": 3971,
+    "p90": 3971
+   },
+   "short-yes": {
+    "calls": 6,
+    "early": 1,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 5,
+    "cost": 10,
+    "p50": null,
+    "p90": null
+   },
+   "subtopic": {
+    "calls": 4,
+    "early": 1,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 3,
+    "cost": 10,
+    "p50": null,
+    "p90": null
+   },
+   "thanks-close": {
+    "calls": 4,
+    "early": 0,
+    "missed": 2,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 2,
+    "p50": 4297,
+    "p90": 4297
+   },
+   "ambiguous": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 1,
+    "quiet": 1,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "aside": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "aside-close": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 0,
+    "p50": 3982,
+    "p90": 3982
+   },
+   "decline-step": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "resume-close": {
+    "calls": 2,
+    "early": 0,
+    "missed": 1,
+    "right": 1,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 1,
+    "p50": 3459,
+    "p90": 3459
+   },
+   "task-stop": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "wait-hold": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   }
+  },
+  "r4": {
+   "about-goodbye": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "combo": {
+    "calls": 6,
+    "early": 0,
+    "missed": 3,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 1,
+    "cost": 3,
+    "p50": 4228,
+    "p90": 4228
+   },
+   "cond-met": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 4,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 0,
+    "p50": 3746,
+    "p90": 4424
+   },
+   "cond-pending": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "confirm-option": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "dictation": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "false-preclose": {
+    "calls": 4,
+    "early": 2,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 20,
+    "p50": null,
+    "p90": null
+   },
+   "keep-open": {
+    "calls": 4,
+    "early": 1,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 3,
+    "cost": 10,
+    "p50": null,
+    "p90": null
+   },
+   "list-done": {
+    "calls": 8,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 8,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "offer-accept": {
+    "calls": 8,
+    "early": 2,
+    "missed": 6,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 26,
+    "p50": null,
+    "p90": null
+   },
+   "offer-none": {
+    "calls": 8,
+    "early": 0,
+    "missed": 6,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 6,
+    "p50": 5226,
+    "p90": 5226
+   },
+   "preclose-bye": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 2,
+    "ambiguous": 2,
+    "quiet": 0,
+    "cost": 0,
+    "p50": 4204,
+    "p90": 4204
+   },
+   "short-yes": {
+    "calls": 6,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 6,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "subtopic": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "thanks-close": {
+    "calls": 4,
+    "early": 0,
+    "missed": 2,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 2,
+    "p50": 4297,
+    "p90": 4297
+   },
+   "ambiguous": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 1,
+    "quiet": 1,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "aside": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "aside-close": {
+    "calls": 2,
+    "early": 0,
+    "missed": 1,
+    "right": 1,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 1,
+    "p50": 3982,
+    "p90": 3982
+   },
+   "decline-step": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "resume-close": {
+    "calls": 2,
+    "early": 0,
+    "missed": 1,
+    "right": 1,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 1,
+    "p50": 3459,
+    "p90": 3459
+   },
+   "task-stop": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "wait-hold": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   }
+  },
+  "r5line": {
+   "about-goodbye": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "combo": {
+    "calls": 6,
+    "early": 0,
+    "missed": 3,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 1,
+    "cost": 3,
+    "p50": 4228,
+    "p90": 4228
+   },
+   "cond-met": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 4,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 0,
+    "p50": 3746,
+    "p90": 4424
+   },
+   "cond-pending": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "confirm-option": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "dictation": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "false-preclose": {
+    "calls": 4,
+    "early": 2,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 20,
+    "p50": null,
+    "p90": null
+   },
+   "keep-open": {
+    "calls": 4,
+    "early": 1,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 3,
+    "cost": 10,
+    "p50": null,
+    "p90": null
+   },
+   "list-done": {
+    "calls": 8,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 8,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "offer-accept": {
+    "calls": 8,
+    "early": 1,
+    "missed": 7,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 17,
+    "p50": null,
+    "p90": null
+   },
+   "offer-none": {
+    "calls": 8,
+    "early": 0,
+    "missed": 6,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 6,
+    "p50": 5226,
+    "p90": 5226
+   },
+   "preclose-bye": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 2,
+    "ambiguous": 2,
+    "quiet": 0,
+    "cost": 0,
+    "p50": 4204,
+    "p90": 4204
+   },
+   "short-yes": {
+    "calls": 6,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 6,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "subtopic": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "thanks-close": {
+    "calls": 4,
+    "early": 0,
+    "missed": 2,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 2,
+    "p50": 4297,
+    "p90": 4297
+   },
+   "ambiguous": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 1,
+    "quiet": 1,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "aside": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "aside-close": {
+    "calls": 2,
+    "early": 0,
+    "missed": 1,
+    "right": 1,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 1,
+    "p50": 3982,
+    "p90": 3982
+   },
+   "decline-step": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "resume-close": {
+    "calls": 2,
+    "early": 0,
+    "missed": 1,
+    "right": 1,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 1,
+    "p50": 3459,
+    "p90": 3459
+   },
+   "task-stop": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "wait-hold": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   }
+  },
+  "r5": {
+   "about-goodbye": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "combo": {
+    "calls": 6,
+    "early": 0,
+    "missed": 3,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 1,
+    "cost": 3,
+    "p50": 4228,
+    "p90": 4228
+   },
+   "cond-met": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 4,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 0,
+    "p50": 3746,
+    "p90": 4424
+   },
+   "cond-pending": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "confirm-option": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "dictation": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "false-preclose": {
+    "calls": 4,
+    "early": 2,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 20,
+    "p50": null,
+    "p90": null
+   },
+   "keep-open": {
+    "calls": 4,
+    "early": 1,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 3,
+    "cost": 10,
+    "p50": null,
+    "p90": null
+   },
+   "list-done": {
+    "calls": 8,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 8,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "offer-accept": {
+    "calls": 8,
+    "early": 2,
+    "missed": 4,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 24,
+    "p50": 4352,
+    "p90": 4352
+   },
+   "offer-none": {
+    "calls": 8,
+    "early": 0,
+    "missed": 6,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 6,
+    "p50": 5226,
+    "p90": 5226
+   },
+   "preclose-bye": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 2,
+    "ambiguous": 2,
+    "quiet": 0,
+    "cost": 0,
+    "p50": 4204,
+    "p90": 4204
+   },
+   "short-yes": {
+    "calls": 6,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 6,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "subtopic": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "thanks-close": {
+    "calls": 4,
+    "early": 0,
+    "missed": 2,
+    "right": 2,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 2,
+    "p50": 4297,
+    "p90": 4297
+   },
+   "ambiguous": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 1,
+    "quiet": 1,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "aside": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "aside-close": {
+    "calls": 2,
+    "early": 0,
+    "missed": 1,
+    "right": 1,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 1,
+    "p50": 3982,
+    "p90": 3982
+   },
+   "decline-step": {
+    "calls": 4,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 4,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "resume-close": {
+    "calls": 2,
+    "early": 0,
+    "missed": 1,
+    "right": 1,
+    "ambiguous": 0,
+    "quiet": 0,
+    "cost": 1,
+    "p50": 3459,
+    "p90": 3459
+   },
+   "task-stop": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   },
+   "wait-hold": {
+    "calls": 2,
+    "early": 0,
+    "missed": 0,
+    "right": 0,
+    "ambiguous": 0,
+    "quiet": 2,
+    "cost": 0,
+    "p50": null,
+    "p90": null
+   }
+  }
+ }
+}

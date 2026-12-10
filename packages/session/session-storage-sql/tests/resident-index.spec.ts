@@ -18,7 +18,7 @@ import {
 import { app, TENANT_A, textOf, type App } from './fixtures/app.ts'
 import { kindOf } from './fixtures/entries.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
-import { maintainDerived } from '../src/worker/participant.ts'
+import { planDerived } from '../src/worker/participant.ts'
 import { SCHEMA_STATEMENTS } from '../src/worker/schema.ts'
 
 const KEY = 'resident-key' as ResidentKey
@@ -252,7 +252,7 @@ describe('the resident index between two snapshots', () => {
         .rows.map(row => String(row[0]))
     const step = (session: string, previous: WorkSnapshot | null, next: WorkSnapshot) => {
       statements.length = 0
-      maintainDerived(recording, tenant, session, previous, next)
+      planDerived(recording, tenant, session, previous, next)
       return [...statements]
     }
     return { rows, shapes, step }

@@ -30,7 +30,7 @@ import type {
 } from '@omne-harness/session-contract'
 import type { SessionExecutionLog } from '@omne-harness/session-cordis-contract'
 import { sessionExecutionLogKey } from '@omne-harness/session-cordis-contract/cordis'
-import { evidence } from '@omne-harness/session-contract/testing'
+import { evidence, operationId } from '@omne-harness/session-contract/testing'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
@@ -967,6 +967,66 @@ describe('a delivery pushed to the consumption position of a settled execution',
       await tools.resolve({ ...asked, execution: never, reference: tool.pending.reference }),
     ).toMatchObject({ failure: { kind: 'denied' } })
   })
+
+  it('after the next writer generation swept the tombstone, a late delivery still resolves to the settlement and the maintenance still finds the execution terminal: the evidence is the entry that ended its Run (SE-40)', async () => {
+    const s = await scene('swept-targets')
+    const f = await interpreting(s)
+    await endWithFailure(s, f.c.ports(), refusedByModel())
+    await f.interpret()
+    await settled(s)
+    await f.c.dispose()
+
+    const next = await interpreting(s)
+    const models = next.c.ctx.get(agentModelReceptionTargetsKey) as ModelReceptionTargets<string>
+    const tools = next.c.ctx.get(agentToolReceptionTargetsKey) as ToolReceptionTargets<string>
+    const model = sampleReceivedModelResult(s.access.tenant, 'swept')
+    if (model.delivery.producer !== 'model') throw new Error('fixture: a Model result')
+    const tool = toolCall(s.access.tenant, 'swept')
+    const asked = {
+      access: s.access,
+      consumer: { ...model.consumer, work: s.execution },
+      execution: s.execution,
+    }
+    const late = await tools.resolve({ ...asked, reference: tool.pending.reference })
+    expect(headOf(s)).toBeNull()
+    const ended = s.controls?.select(
+      "SELECT position, revision FROM sl_entry WHERE kind = 'run.terminal' ORDER BY position",
+    ).rows
+    expect(ended).toHaveLength(1)
+    const evidence = {
+      owner: '@omne-harness/session-storage-sql',
+      record: expect.stringMatching(new RegExp(`/entry/${String(ended?.[0]?.[0])}$`, 'u')),
+      revision: String(ended?.[0]?.[1]),
+      digest: expect.stringMatching(/^sha256:/u),
+    }
+    expect(late).toEqual({ ok: { kind: 'settled', evidence } })
+    expect(await models.resolve({ ...asked, reference: model.delivery.key.reference })).toEqual(
+      late,
+    )
+    const scope = { access: s.access, execution: s.execution }
+    expect(await models.forExecution(scope)).toEqual({ failure: { kind: 'terminal' } })
+    expect(await tools.forExecution(scope)).toEqual({ failure: { kind: 'terminal' } })
+    await next.c.dispose()
+  })
+
+  it('a record that still stands is not read as swept: an ended execution not yet settled refuses a delivery it does not hold though its Run ended in the log, and resolves to the settlement once it settles', async () => {
+    const s = await scene('ended-unsettled-targets')
+    const { f, settle } = await heldUnsettled(s)
+    const models = f.c.ctx.get(agentModelReceptionTargetsKey) as ModelReceptionTargets<string>
+    const model = sampleReceivedModelResult(s.access.tenant, 'unsettled')
+    if (model.delivery.producer !== 'model') throw new Error('fixture: a Model result')
+    const asked = {
+      access: s.access,
+      consumer: { ...model.consumer, work: s.execution },
+      execution: s.execution,
+      reference: model.delivery.key.reference,
+    }
+    const ended = "SELECT position FROM sl_entry WHERE kind = 'run.terminal'"
+    expect(s.controls?.select(ended).rows).toHaveLength(1)
+    expect(await models.resolve(asked)).toMatchObject({ failure: {} })
+    await settle()
+    expect(await models.resolve(asked)).toMatchObject({ ok: { kind: 'settled' } })
+  })
 })
 
 function settlingOnItsFirstBlock(s: SqlScene, settle: () => Promise<unknown>): void {
@@ -1226,5 +1286,62 @@ describe('a material kept after its execution ended', () => {
     expect(await s.fresh().materials.read({ ...s.access, source: kept[0]! })).toEqual(
       succeed(material),
     )
+  })
+})
+
+// The coordinator closes the Run because the Agent refused to resume it; the execution record stays as it is.
+async function boundRun(s: SqlScene): Promise<void> {
+  const work = ok(await s.port.readWork(s.sessionAccess))
+  if (work.run.kind !== 'active') throw new Error('an active Run expected')
+  ok(
+    await s.port.commit({
+      access: s.sessionAccess,
+      command: {
+        kind: 'finishRun',
+        input: {
+          ...s.sessionAccess,
+          operation: operationId('bound'),
+          run: work.run.run,
+          expected: work.run.revision,
+          bounded: {
+            kind: 'drive-refused',
+            failure: 'invalid',
+            field: 'execution',
+            reason: 'halted 3 times at call-1 on invalid',
+            inputs: [],
+          },
+        },
+      },
+      guards: [],
+    }),
+  )
+}
+
+describe('an abandoned execution and the calls still out under its name (Agent SPEC「放弃」)', () => {
+  it('voids a call no result came for: the Session holds none of the execution, acknowledges its end, and the record settles though the callee never answers', async () => {
+    const s = await scene('abandon-call-out')
+    const f = await interpreting(s)
+    const { wait, ports } = await opening(s, f.c)
+    const tool = toolCall(s.access.tenant, 'lost')
+    const consumer = { ...tool.entry.consumer, work: s.execution }
+    await wait('wait', { ...tool.pending, position: consumer })
+    await f.interpret()
+    expect(ok(await s.port.readWork(s.sessionAccess)).callRegistrations).toHaveLength(1)
+    await boundRun(s)
+
+    ok(
+      await ports.journal.abandon({
+        ...s.access,
+        execution: s.execution,
+        operation: operation('abandon'),
+        cause: evidence('abandon-cause'),
+      }),
+    )
+    await f.interpret()
+
+    const head = await settled(s)
+    expect(head.acknowledged).toBe(head.emitted)
+    expect(kindsOf(s).filter(kind => kind === 'call.voided')).toHaveLength(1)
+    expect(ok(await s.port.readWork(s.sessionAccess)).callRegistrations).toEqual([])
   })
 })

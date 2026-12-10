@@ -285,7 +285,11 @@ export function validateReplayHistory(
       )
       const normalize = (kind: string) =>
         kind === 'call' ? 'call-registration' : kind === 'waiting' ? 'registered-waiting' : kind
-      if (!equalValue(actual.map(normalize), required.map(normalize)))
+      // The end of an execution releases the controls it can no longer answer, and an abandoned end voids the calls nothing waits for any more: both are Session's own.
+      const written = fact.kinds.includes('ended')
+        ? actual.filter(kind => kind !== 'control' && kind !== 'call-voided')
+        : actual
+      if (!equalValue(written.map(normalize), required.map(normalize)))
         inconsistent('interpretation cursor omits or replaces original consequences')
     }
   }

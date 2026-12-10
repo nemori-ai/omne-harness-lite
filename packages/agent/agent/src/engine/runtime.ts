@@ -177,10 +177,11 @@ async function loopOf<P>(
   { definitions, graphs }: LoopSources<P>,
   at: Access<P>,
   asked: Readonly<{ name: string; version?: string }> | Readonly<{ digest: string }>,
+  execution: AgentExecutionId | undefined,
 ): Reply<Found> {
   if ('digest' in asked) {
     const { digest } = asked
-    const read = await graphs.read({ ...at, digest })
+    const read = await graphs.read({ ...at, digest, ...(execution ? { execution } : {}) })
     if ('failure' in read) return read
     const checked = checkLoopGraph(read.ok, [])
     if ('ok' in checked)
@@ -221,12 +222,14 @@ export async function chosenLoop<P>(
   at: Access<P>,
   definition: Adoption,
   loop: LoopInvoke<P>['loop'],
+  execution?: AgentExecutionId | undefined,
 ): Reply<Found & Readonly<{ standing: LoopStanding }>> {
   const adopted = await adoptions.resolve({ ...at, adoption: definition })
   if ('failure' in adopted) return adopted
   const standing = definitionLoopStanding(adopted.ok.definition)
   const chosen = loop ?? standing.default ?? OFFICIAL_LOOP.name
-  const found = await loopOf(loops, at, typeof chosen === 'string' ? { name: chosen } : chosen)
+  const asked = typeof chosen === 'string' ? { name: chosen } : chosen
+  const found = await loopOf(loops, at, asked, execution)
   return 'failure' in found ? found : succeed({ ...found.ok, standing })
 }
 
@@ -236,7 +239,8 @@ async function openingOf<P, B extends ContentBlock>(
   runtime: InvocationRuntime,
 ): Reply<Opening<P>> {
   const { execution, operation, principal, tenant } = input
-  const found = await chosenLoop(deps, { principal, tenant }, runtime.definition, input.loop)
+  const at = { principal, tenant }
+  const found = await chosenLoop(deps, at, runtime.definition, input.loop, execution)
   if ('failure' in found) return found
   const { pin, loop, standing } = found.ok
   const needs = loopGraphNeeds(loop.graph, LOOP_DEFINITION_CATALOG)
@@ -548,16 +552,17 @@ export async function recorded<P>(
   execution: AgentExecutionId,
 ) {
   const found = await folded(loops, at, execution)
-  return 'failure' in found ? found : driven(loops, at, found.ok)
+  return 'failure' in found ? found : driven(loops, at, found.ok, execution)
 }
 
 async function driven<P>(
   loops: LoopSources<P>,
   at: Access<P>,
   { read, view }: Readonly<{ read: LoopRecordRead; view: LoopRecordView }>,
+  execution: AgentExecutionId,
 ) {
   const { attendance: _attendance, closing: _closing, ...pin } = view.adoption
-  const found = await loopOf(loops, at, pin)
+  const found = await loopOf(loops, at, pin, execution)
   if ('failure' in found) return found
   return succeed({ read, view, loop: found.ok.loop })
 }
@@ -594,7 +599,7 @@ async function closeOut<P, B extends ContentBlock>(
   )
   const waits = view.state.kind === 'finished' && !unobserved
   if (stuck !== null && !waits) return abandon(stuck)
-  const found = await driven(loops, at, record.ok)
+  const found = await driven(loops, at, record.ok, execution)
   if ('failure' in found) return found
   if (waits) return closing
   const { attendance } = view.adoption

@@ -3,6 +3,8 @@ import type { Authority, DurableEvidence } from '@omne-harness/agent-contract'
 import { agentConditionsKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { DeclarationChange, Modes } from '@omne-harness/session-contract'
+import type { SessionDomainLookup } from '@omne-harness/sql-contract'
+import { SessionDomainLookupService } from '@omne-harness/sql-contract/cordis'
 import {
   adoption,
   evidence,
@@ -37,6 +39,7 @@ afterEach(async () => {
 type Options = Readonly<{
   defaults?: 'co-work' | 'auto-drive' | 'unavailable'
   selection?: 'absent'
+  sessionDomains?: 'unregistered'
 }>
 
 async function provided(name: string, options: Options = {}) {
@@ -52,6 +55,13 @@ async function provided(name: string, options: Options = {}) {
         ? fail({ kind: 'unavailable', diagnostic: 'no mapping entry' })
         : succeed({ modes: modesOf(options.defaults ?? 'co-work'), basis: MODES_BASIS }),
     )
+  }
+  if (options.sessionDomains === 'unregistered') {
+    class Sessions extends SessionDomainLookupService {
+      readonly lookup: SessionDomainLookup['lookup'] = () =>
+        Promise.resolve({ kind: 'unregistered' })
+    }
+    await c.mount(Sessions)
   }
   const fiber = await c.mount(createSessionConditionsPlugin<string>({ defaultModes }))
   if (options.selection !== 'absent')
@@ -256,5 +266,22 @@ describe('tenant and advance', () => {
     expect(await f.read(f.advance)).toEqual({ failure: { kind: 'stale-advance' } })
     const current = ok(await f.read(attached.authority))
     expect(current.configuration).toEqual(before.run.adoption)
+  })
+
+  it('without owner domains the read asks the session index; with them it asks the projection the tenant keeps', async () => {
+    const plain = await provided('conditions-index-plain')
+    const before = plain.s.controls?.reads.length ?? 0
+    ok(await plain.read())
+    const asked = plain.s.controls?.reads.slice(before) ?? []
+    expect(asked).toContain('session.execution')
+    expect(asked).not.toContain('session.execution-session')
+
+    // The lookup answers unregistered and this scene keeps no projection: nothing is found, and the
+    // session index that still holds the row is not asked.
+    const owned = await provided('conditions-index-owned', { sessionDomains: 'unregistered' })
+    const from = owned.s.controls?.reads.length ?? 0
+    expect(await owned.read()).toEqual({ failure: { kind: 'denied', action: 'read-conditions' } })
+    const projected = owned.s.controls?.reads.slice(from) ?? []
+    expect(projected).toEqual(['session.execution-session'])
   })
 })

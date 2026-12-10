@@ -61,7 +61,41 @@ export type PipelineAccess = Readonly<{
   clock?: Clock
   diagnostics?: (event: PipelineDiagnostic) => void
   beforeOutbound?: OutboundGate
+  unitHold?: (input: UnitHoldInput) => Promise<UnitHoldAnswer>
 }>
+
+export type UnitHoldInput = Readonly<{
+  path: string
+  headers: Readonly<Record<string, string | string[] | undefined>>
+  body: unknown
+}>
+
+export type UnitSurrounding = <T>(run: () => Promise<T>) => Promise<T>
+
+const PLAIN: UnitSurrounding = run => run()
+
+async function unitSurrounding(
+  access: PipelineAccess,
+  req: IncomingMessage,
+  body: unknown,
+  res: ServerResponse,
+): Promise<UnitSurrounding | undefined> {
+  const hold = await access.unitHold?.({ path: req.url ?? '/', headers: req.headers, body })
+  if (hold?.kind === 'elsewhere') {
+    writeBare(res, 409, { 'x-omne-unit-owner': hold.owner })
+    return undefined
+  }
+  if (hold?.kind === 'unavailable') {
+    writeBare(res, 503, { 'x-omne-unit': hold.diagnostic })
+    return undefined
+  }
+  return hold?.within ?? PLAIN
+}
+
+export type UnitHoldAnswer =
+  | Readonly<{ kind: 'held'; within?: UnitSurrounding }>
+  | Readonly<{ kind: 'elsewhere'; owner: string }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 export type RequestSlots = Readonly<{
   take: (res: ServerResponse) => (() => void) | undefined
@@ -457,14 +491,18 @@ const hubSettingsOf = (
   beforeOutbound,
 })
 
-export function createPipeline(access: PipelineAccess, settings: PipelineSettings): Pipeline {
-  const clock = access.clock ?? systemClock
-  const pass = access.beforeOutbound ?? OPEN_GATE
+function observationKeys(): (address: Address, messageId: string, login?: SignedIn) => string {
   let unrecognised = 0
-  const observationKey = (address: Address, messageId: string, login?: SignedIn): string =>
+  return (address, messageId, login) =>
     login === undefined
       ? `unrecognised:${(unrecognised += 1)}`
       : [login.proof, address.path, messageId].join('\n')
+}
+
+export function createPipeline(access: PipelineAccess, settings: PipelineSettings): Pipeline {
+  const clock = access.clock ?? systemClock
+  const pass = access.beforeOutbound ?? OPEN_GATE
+  const observationKey = observationKeys()
   const hub: ObservationHub = createObservationHub(hubSettingsOf(access, settings, clock, pass))
   const diagnose = quietly(access.diagnostics)
 
@@ -530,7 +568,6 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
           entered.leave()
       }
     }
-
     const watch = watchCall(entered.signal, res)
     let caller: Extract<Established, { kind: 'caller' }>
     let body: unknown
@@ -544,38 +581,41 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
     } finally {
       watch.release()
     }
-
     const { login } = caller
-    if (member.kind === 'observation') {
-      await hub.open({
+    const within = await unitSurrounding(access, req, body, res)
+    if (within === undefined) return entered.leave()
+    if (member.kind === 'observation')
+      return within(() =>
+        hub.open({
+          entered,
+          contract: member.contract,
+          source: member.source,
+          principal: caller.principal,
+          messageId,
+          revision,
+          open: body,
+          key: observationKey(address, messageId, login),
+          ...loginOf(access.identity, login, member.contract.countsAsAccess === true, note),
+          note,
+          res,
+          established: giveBack,
+        }),
+      )
+    await within(() =>
+      settleCall({
         entered,
-        contract: member.contract,
-        source: member.source,
         principal: caller.principal,
         messageId,
         revision,
-        open: body,
-        key: observationKey(address, messageId, login),
-        ...loginOf(access.identity, login, member.contract.countsAsAccess === true, note),
+        body,
+        limits: settings.writeLimits,
+        config: { graceMs: access.graceMs },
+        clock,
+        respond: answer => writeAnswer(res, { ...answer, messageId, close: false }, pass),
+        ...loginHooks(access.identity, login, member.contract, note),
         note,
-        res,
-        established: giveBack,
-      })
-      return
-    }
-    await settleCall({
-      entered,
-      principal: caller.principal,
-      messageId,
-      revision,
-      body,
-      limits: settings.writeLimits,
-      config: { graceMs: access.graceMs },
-      clock,
-      respond: answer => writeAnswer(res, { ...answer, messageId, close: false }, pass),
-      ...loginHooks(access.identity, login, member.contract, note),
-      note,
-    })
+      }),
+    )
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {

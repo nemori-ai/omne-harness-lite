@@ -13,8 +13,8 @@ import {
 import {
   macosTerminalAdmission,
   macosTerminalPlatform,
-  spawnHelperPath,
 } from '../../src/macos-execution/terminals.ts'
+import { spawnHelperPath } from '../../src/pty.ts'
 import { fakeReader, type FakeReader } from './fake-reader.ts'
 import { alive, freshScope, killAll } from './fixture.ts'
 

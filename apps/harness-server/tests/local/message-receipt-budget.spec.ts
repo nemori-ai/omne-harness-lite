@@ -14,6 +14,7 @@ import {
 } from '@omne-harness/session-storage-sql/participants'
 import { testingTenant, sessionId } from '@omne-harness/session-contract/testing'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { SESSION_DOMAIN_PARTICIPANTS } from '../../src/rows/session-storage/composite.ts'
 import { storageCatalog } from '../../src/rows/storage/catalog.ts'
 import { resolveLocations } from '../../src/local/locations.ts'
 import { localOperatorLayer } from '../../src/local/operator-defaults.ts'
@@ -68,7 +69,7 @@ describe('local SQL receipt budget for tool message handoff', () => {
         scope: { kind: 'tenant' as const, tenant: encoded.value },
         transactionDomain: 'receipt',
       }
-      const participants = ['execution-record']
+      const participants = SESSION_DOMAIN_PARTICIPANTS
       const manifest = combinationManifest({ catalog, participants })
       if (manifest.kind !== 'manifest') throw new Error(`receipt manifest: ${manifest.kind}`)
       const combination = {

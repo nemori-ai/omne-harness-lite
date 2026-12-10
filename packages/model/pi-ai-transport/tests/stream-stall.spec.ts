@@ -88,6 +88,7 @@ describe('the configuration of the stall timeout', () => {
       },
       credential: { read: () => new Map([['apiKey', 'test-secret']]) },
       limits: { ...LIMITS, ...limits },
+      now: () => Date.now(),
     }
     createPiTransport(config)
   }

@@ -83,6 +83,7 @@ import {
   ordinaryInput,
 } from '@omne-harness/session-contract/testing'
 import { sessionTransactionsKey } from '@omne-harness/session-cordis-contract/cordis'
+import { openLoopWhenLocated } from '../support/open-loop.ts'
 import { agentCustodyOf, createModelEvidence } from '../../src/model/evidence.ts'
 import { defineRow } from '../../src/row.ts'
 import {
@@ -332,7 +333,10 @@ async function openRun(t: JournalTree, access: SessionAccess<string>) {
     priority: 'ordinary',
   }
   const opened = ok(
-    await loops.openLoop(openInputOf(access, execution, started.receipt.source, initial)),
+    await openLoopWhenLocated(
+      loops,
+      openInputOf(access, execution, started.receipt.source, initial),
+    ),
   )
   ok(
     await port.commit({
@@ -420,6 +424,7 @@ function modelRecords(custody: { open: boolean; view?: Context }) {
     reader: () => undefined,
     receive: () => undefined,
     custody: () => (custody.open && custody.view ? agentCustodyOf(custody.view) : undefined),
+    onDisk: () => Promise.resolve(true),
   })
   const memory = createTestModelDependencies<unknown>({
     start: '2026-11-04T00:00:00.000Z',

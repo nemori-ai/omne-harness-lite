@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   beginLeg,
-  forkArguments,
   legSource,
   noSegments,
   parseInitial,
@@ -498,24 +497,6 @@ describe('node-pty', () => {
     expect(ptyFork(undefined)).toBeUndefined()
     expect(ptyFork({ native: null })).toBeUndefined()
     expect(ptyFork({ native: { fork: 'fork' } })).toBeUndefined()
-  })
-
-  it('forks Bash running the driver in the configured terminal', () => {
-    const onExit = () => undefined
-    const paths = { commands: '/c', observations: '/o' }
-    expect(forkArguments(config, paths, onExit)).toEqual([
-      '/bin/bash',
-      ['--noprofile', '--norc', '-c', shellDriver(config, paths)],
-      ['TERM=xterm'],
-      '/home/u',
-      80,
-      24,
-      -1,
-      -1,
-      false,
-      '',
-      onExit,
-    ])
   })
 
   it('accepts a fork result with a positive pid and a descriptor', () => {

@@ -97,7 +97,7 @@ describe('R3 entry objects under serve', () => {
     expect(run.stderr.filter(line => !line.startsWith('serve: stop requested: test'))).toEqual([])
     expect(run.result.exitCode).toBe(0)
     expect(run.state('server-entry')).toMatchObject({ state: 'ACTIVE' })
-    expect(seen).toEqual(['verifier-hidden', 'work-hidden'])
+    expect(seen).toEqual(['verifier-visible', 'work-hidden'])
     const verifier = box.verifier
     if (verifier === undefined) throw new Error('the verifier probe saw no verifier')
     expect((await verifier.verify(box.issued as never)).kind).toBe('verified')

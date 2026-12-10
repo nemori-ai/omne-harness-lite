@@ -233,36 +233,31 @@ describe('a tenant domain', () => {
 })
 
 describe('a system domain', () => {
-  it('is created only after the tenant domains are synced', async () => {
+  it('is created without waiting for the tenant domains to sync', async () => {
     const provider = await start()
     await ready(provider)
     await write(provider, 'a')
     const gate = holdSync()
-    const registered = register(provider, SYSTEM, SYSTEM_DOMAIN)
+    const sync = provider.control.sync()
     await gate.entered
-    await stillPending(registered)
+    expect(await register(provider, SYSTEM, SYSTEM_DOMAIN)).toBe('registered')
     gate.release()
-    expect(await registered).toBe('registered')
+    expect(await sync).toEqual({ kind: 'synced' })
     expect(synced).toEqual([fileOf(DOMAIN)])
   })
 
-  it('takes a commit only after the tenant domains are synced, and its own log is not synced by the provider', async () => {
+  it('takes a commit without waiting for the tenant domains to sync, and its own log syncs only when asked', async () => {
     const provider = await start()
     await ready(provider, [SYSTEM, SYSTEM_DOMAIN])
     await write(provider, 'a')
     const gate = holdSync()
-    const committed = write(provider, 's', { scope: SYSTEM, transactionDomain: SYSTEM_DOMAIN })
+    const sync = provider.control.sync()
     await gate.entered
-    await stillPending(committed)
     expect(
-      (
-        await provider.storage.query(
-          keyOf('s', { scope: SYSTEM, transactionDomain: SYSTEM_DOMAIN }),
-        )
-      ).kind,
-    ).toBe('unknown')
+      (await write(provider, 's', { scope: SYSTEM, transactionDomain: SYSTEM_DOMAIN })).kind,
+    ).toBe('committed')
     gate.release()
-    expect((await committed).kind).toBe('committed')
+    expect(await sync).toEqual({ kind: 'synced' })
     expect(await provider.control.sync()).toEqual({ kind: 'synced' })
     expect(synced).toEqual([fileOf(DOMAIN)])
   })
@@ -293,16 +288,16 @@ describe('a sync that fails', () => {
     })
   })
 
-  it('refuses to create a system domain once a tenant domain could not be synced', async () => {
+  it('creates a system domain without asking the tenant domains to sync first', async () => {
     const provider = await start()
     await ready(provider)
     await write(provider, 'a')
+    // Tenant-domain commits are already on disk at every commit; a failed log sync does not gate
+    // what a system-domain commit may rest on.
     failing = true
     expect(await provider.control.sync()).toEqual({ kind: 'unknown', diagnostic: 'sync_failed' })
     failing = false
-    expect(await register(provider, SYSTEM, SYSTEM_DOMAIN)).toBe(
-      'rejected_before_accept/domain_unavailable',
-    )
+    expect(await register(provider, SYSTEM, SYSTEM_DOMAIN)).toBe('registered')
   })
 
   it('leaves another tenant as it was', async () => {

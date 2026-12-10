@@ -1,6 +1,6 @@
 import type { WorkSnapshot } from '@omne-harness/session-contract'
 import type { JsonValue } from '@omne-harness/sql-contract'
-import { encodeValue } from './codec.ts'
+import { encodeValue, sha256 } from './codec.ts'
 import type { WorkIndexInput } from './worker/history-index.ts'
 import { settledDigest, settledText, type SettledExecutions } from './worker/settled-executions.ts'
 
@@ -60,4 +60,16 @@ export function settledOf(snapshot: WorkSnapshot): Settled {
   }
   settledLists.set(all, { active, settled })
   return settled
+}
+
+const indexDigests = new WeakMap<WorkSnapshot, string>()
+
+// What an index answers for: the snapshot as the index read takes it, with the settled executions.
+export function indexDigest(snapshot: WorkSnapshot): string {
+  let digest = indexDigests.get(snapshot)
+  if (digest === undefined) {
+    digest = `${sha256(JSON.stringify(indexInput(snapshot)))}:${settledOf(snapshot).digest}`
+    indexDigests.set(snapshot, digest)
+  }
+  return digest
 }

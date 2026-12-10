@@ -127,6 +127,7 @@ export function world(
     image: { probe, fit },
     clock: { now: () => '2026-10-19T00:00:00.000Z' },
     timer: { after: () => () => undefined },
+    maintenance: () => undefined,
     definitions: () => definitions,
     engines: () => engines,
     newKey: () => (keys++).toString(16).padStart(32, '0'),

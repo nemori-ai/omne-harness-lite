@@ -35,7 +35,11 @@ import type {
   WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { sessionKey, sessionTransactionsKey } from '@omne-harness/session-cordis-contract/cordis'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  sessionDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
 import { canonical } from '../testing/canonical.ts'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 import { entriesAfter, savedProgress } from './entries-window.ts'
@@ -433,6 +437,13 @@ export function createSessionJournalInterpretationPlugin<P>(
         const transactions = ctx[sessionTransactionsKey]
         const storage = ctx[storageKey]
         const tenantDomainLookup = ctx[tenantDomainLookupKey]
+        // The events of an execution are read where its session keeps them; the row waits for the lookup.
+        const sessionDomainLookup = ctx.get(sessionDomainLookupKey, false)
+        const source = {
+          storage,
+          tenantDomainLookup,
+          ...(sessionDomainLookup === undefined ? {} : { sessionDomainLookup }),
+        }
         const journal = ctx[agentJournalKey] as unknown as AgentJournal<P>
         const entries = ctx[agentJournalEntriesKey] as unknown as AgentJournalEntries<P>
         const logger = ctx.logger(OWNER)
@@ -440,7 +451,7 @@ export function createSessionJournalInterpretationPlugin<P>(
         const interpret = createJournalInterpretation<P>(input, {
           readWork: access => session.work.readWork(access),
           readCall: (access, producer) => session.work.readCall({ ...access, producer }),
-          read: target => readExecutionInterpretation({ storage, tenantDomainLookup }, target),
+          read: target => readExecutionInterpretation(source, target),
           entries: value => entries.read(value),
           commitLog: value =>
             transactions.commitLog === undefined

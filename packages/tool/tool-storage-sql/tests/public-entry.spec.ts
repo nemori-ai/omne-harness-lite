@@ -27,6 +27,7 @@ describe('public entries', () => {
       'TOOL_WAIT_OPEN_GUARD',
       'createSqlToolBodyStore',
       'createSqlToolLedgerStore',
+      'readToolWaitOpen',
       'toolStorageMaterials',
       'toolWaitOpenGuardFacts',
     ])

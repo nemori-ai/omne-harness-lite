@@ -9,6 +9,7 @@ import {
   type Supervision,
 } from '@omne-harness/assembly'
 import { monotonicClock, type Timer } from '../shutdown.ts'
+import { DEFAULT_SHUTDOWN_DEADLINE_MS } from './operator-defaults.ts'
 import { entryOfVersion } from './install-root.ts'
 import { readVersions, tellVersions, type Told } from '@omne-harness/assembly-cordis'
 import { UsageError } from './serve-command.ts'
@@ -75,6 +76,25 @@ type Io = Readonly<{
 const leftAs = (code: number | null, signal: string | null): string =>
   code === null ? `(killed by ${signal ?? 'a signal'})` : `with ${String(code)}`
 
+const STOP_MARGIN_MS = 1_000
+
+/** The shutdown deadline serve was given, so a stop that hangs is killed after it. */
+function shutdownDeadlineOf(args: readonly string[]): number {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] as string
+    const text =
+      arg === '--shutdown-deadline-ms'
+        ? args[(index += 1)]
+        : arg.startsWith('--shutdown-deadline-ms=')
+          ? arg.slice('--shutdown-deadline-ms='.length)
+          : undefined
+    if (text === undefined) continue
+    const value = Number(text)
+    if (Number.isSafeInteger(value) && value > 0) return value
+  }
+  return DEFAULT_SHUTDOWN_DEADLINE_MS
+}
+
 type Verdict = Readonly<{ line: string; replaced: boolean }>
 
 /** The supervisor's side of the pointer: the version it started last, and what the pointer says once that one left. */
@@ -139,6 +159,7 @@ export function runSupervisor(plan: Plan, io: Io): Promise<number> {
     let child: ChildProcess | undefined
     let wait: Timer | undefined
     let settle: Timer | undefined
+    let stopGrace: Timer | undefined
     let left = 'with 0'
     let replaced = false
     const say = (line: string) => io.stderr(`supervise: ${line}`)
@@ -188,9 +209,26 @@ export function runSupervisor(plan: Plan, io: Io): Promise<number> {
       started.once('exit', (code, signal) => {
         settle?.cancel()
         settle = undefined
+        stopGrace?.cancel()
+        stopGrace = undefined
         child = undefined
         left = leftAs(code, signal)
         dispatch({ kind: 'exited', code })
+      })
+    }
+    // The child was started to stop when its standard input closes: the one way that works on every platform.
+    const stopServe = (): void => {
+      const stopped = child
+      stopped?.stdin?.end()
+      if (stopped === undefined) return
+      stopGrace?.cancel()
+      const grace = shutdownDeadlineOf(plan.serveArgs) + STOP_MARGIN_MS
+      const timer = monotonicClock.after(grace)
+      stopGrace = timer
+      void timer.promise.then(() => {
+        if (stopGrace !== timer || child !== stopped) return
+        say(`serve did not leave within ${String(grace)} ms of the stop; it is killed`)
+        stopped.kill('SIGKILL')
       })
     }
     const act = (action: SuperviseAction): void => {
@@ -209,9 +247,7 @@ export function runSupervisor(plan: Plan, io: Io): Promise<number> {
           wait = undefined
           return
         case 'stop-child':
-          // The child was started to stop when its standard input closes: the one way that works on every platform.
-          child?.stdin?.end()
-          return
+          return stopServe()
         case 'give-up': {
           const verdict =
             action.reason === 'configuration'

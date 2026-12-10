@@ -18,6 +18,10 @@ import { CATALOG_CURRENT_PARTICIPANT } from './catalog-current.ts'
 import { TARGET_SNAPSHOT } from './target-snapshot.ts'
 import { PERMISSION_BASIS } from './permission-basis.ts'
 import { sessionPermissionBasisProducer } from './session-permission-basis.ts'
+import {
+  SESSION_PERMISSION_CARRIED,
+  SESSION_PERMISSION_SOURCES,
+} from './session-permission-sources.ts'
 import { tenantSettingsCurrentParticipant } from './tenant-settings-current.ts'
 import { heldSettingsCurrentParticipant } from './held-settings-current.ts'
 
@@ -40,8 +44,9 @@ export const PROJECTION_READ_MEMBERS = [
   ...snapshot,
   'governance.selected-definition-projection',
   UNMAPPED_PERMISSION_SNAPSHOT.participant,
-  'session-permission-guard',
   PERMISSION_BASIS.participant,
+  'governance.definition-projection',
+  SESSION_PERMISSION_SOURCES.participant,
   CATALOG_CURRENT_PARTICIPANT.participant,
   'governance.catalog-snapshot',
 ]
@@ -58,11 +63,6 @@ const heldRead = [
   'settings.targets',
   'settings.target-projection',
   'settings.value-projection',
-]
-const definitionProjection = [
-  'governance.definition-projection',
-  'governance.activation',
-  'governance.metadata-plan',
 ]
 
 export const VERSION_DIGEST_LENGTH = 16
@@ -86,8 +86,8 @@ export function governanceStorageCombinations(catalog: SqlMaterialCatalog) {
       'settings.snapshot',
     ],
     sessionClear: permissionWrite('clear'),
-    sessionUnmapped: [...permissionWrite('unmapped'), ...definitionProjection],
-    sessionMapped: [...permissionWrite('mapped'), ...snapshot, ...definitionProjection],
+    sessionUnmapped: [...permissionWrite('unmapped'), SESSION_PERMISSION_CARRIED.participant],
+    sessionMapped: [...permissionWrite('mapped'), SESSION_PERMISSION_CARRIED.participant],
     tenantSettingsSnapshot: [...settingsWriteRead, ...SETTINGS_RECOVERY_PARTICIPANTS],
     tenantSettingsCheckpoint: [...SETTINGS_CHECKPOINT_PARTICIPANTS],
     tenantSettingsReady: [

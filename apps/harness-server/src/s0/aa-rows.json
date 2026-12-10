@@ -27,6 +27,7 @@
     "media-image",
     "media",
     "media-storage-local",
+    "work-unit",
     "media-sweep",
     "media-intake",
     "media-model-source",
@@ -215,7 +216,6 @@
         "storage",
         "tenantDomainLookup",
         "tenantDomainRegistration",
-        "tenantDomainScannerPrincipal",
         "tenantStanding"
       ]
     },
@@ -239,9 +239,10 @@
       ]
     },
     {
-      "row": "media-sweep",
+      "row": "work-unit",
       "names": [
-        "tenantDomainScannerPrincipal"
+        "tenantDomainScannerPrincipal",
+        "storage"
       ]
     },
     {
@@ -620,8 +621,7 @@
       "names": [
         "storage",
         "tenantDomainLookup",
-        "tenantDomainRegistration",
-        "tenantDomainScannerPrincipal"
+        "tenantDomainRegistration"
       ]
     },
     {
@@ -629,12 +629,6 @@
       "names": [
         "drbPrincipal",
         "sessionWorkPrincipals"
-      ]
-    },
-    {
-      "row": "drb-notification",
-      "names": [
-        "tenantDomainScannerPrincipal"
       ]
     },
     {

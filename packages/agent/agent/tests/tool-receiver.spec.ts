@@ -854,6 +854,22 @@ it.each(['retry', 'recover'] as const)(
 )
 
 it.each(['retry', 'recover'] as const)(
+  '%s of an execution whose record is settled has nothing pending: nothing is owed to it any more (AG-59)',
+  async method => {
+    const s = await setup()
+    const settled = async () => ({ failure: { kind: 'terminal' } }) as const
+    const rebuilt = ok(
+      createAgentToolReceiver(
+        { ...s.dependencies, targets: { ...s.dependencies.targets, forExecution: settled } },
+        createToolReceiverState<string>(),
+      ),
+    )
+    expect(await rebuilt[method]({ access, execution: execution(), signal: signal() })).toEqual({
+      ok: { pending: 0, diagnostics: [] },
+    })
+  },
+)
+it.each(['retry', 'recover'] as const)(
   '%s of an execution whose calls all have their results has nothing pending',
   async method => {
     const s = await setup()

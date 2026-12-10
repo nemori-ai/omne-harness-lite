@@ -41,9 +41,13 @@ export async function pinnedLoop<P>(
 export async function nextLoop<P>(
   ports: LoopChoosing<P>,
   at: Access<P>,
-  of: Readonly<{ definition: Adoption; loop: LoopInvoke<P>['loop'] }>,
+  of: Readonly<{
+    definition: Adoption
+    loop: LoopInvoke<P>['loop']
+    execution?: AgentExecutionId | undefined
+  }>,
 ): Reply<ShownLoop> {
-  const found = await chosenLoop(ports, at, of.definition, of.loop)
+  const found = await chosenLoop(ports, at, of.definition, of.loop, of.execution)
   if ('failure' in found) return found
   const { pin, loop } = found.ok
   return succeed({ pin, graph: loopGraphData(runGraph(loop.graph, 'attended')) })

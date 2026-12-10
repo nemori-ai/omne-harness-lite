@@ -49,6 +49,7 @@ import {
   dispatchFactEffortMigration,
   dispatchFactsMigration,
   modelMigration,
+  quotaMigration,
   requestChunkMigration,
   pendingHandler,
   requestHandler,
@@ -114,6 +115,7 @@ function sqliteStorage() {
     dispatchFactsMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     dispatchFactEffortMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     requestChunkMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
+    quotaMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     const domain = { db, receipts: new Map<string, ReceiptV2>() }
     domains.set(name, domain)
     return domain

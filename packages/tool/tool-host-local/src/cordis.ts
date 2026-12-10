@@ -11,6 +11,8 @@ export {
 } from './cordis-bindings.ts'
 export {
   createLocalToolRuntimePlugins,
+  type CrossingBetween,
+  type CrossingLocal,
   type LocalToolRuntimeInput,
   type RuntimeAuthorExecution,
 } from './runtime-cordis.ts'

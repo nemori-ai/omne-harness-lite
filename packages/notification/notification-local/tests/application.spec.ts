@@ -69,6 +69,66 @@ describe('loading', () => {
   })
 })
 
+describe('the background work of a tenant, in an assembly of several processes', () => {
+  const RECIPIENTS = {
+    person: { channel: 'probe' as never, minLevel: 'weak' as const },
+    agent: null,
+  }
+  const never = () => Promise.resolve(false)
+  const always = () => Promise.resolve(true)
+
+  it('is done by the process that owns the tenant only: what another process accepted is delivered once, by the owner', async () => {
+    const world = await openSqlWorld()
+    const other = await open({ world, owns: never })
+    const owning = await open({ world, owns: always })
+    expect(await other.application.sending.send(owner(), request('b1'))).toMatchObject({
+      kind: 'done',
+    })
+    await settled(other)
+    expect(other.probe.deliveries).toHaveLength(0)
+    await settled(owning)
+    expect(owning.probe.deliveries).toHaveLength(1)
+    await settled(other)
+    await settled(owning)
+    expect([other.probe.deliveries.length, owning.probe.deliveries.length]).toEqual([0, 1])
+    expect(await titles(other)).toEqual(await titles(owning))
+  })
+
+  it('is done twice where two processes both take the tenant for theirs: the second delivers while the first is still at it', async () => {
+    const world = await openSqlWorld()
+    const brief = policy({ recipients: RECIPIENTS, deliverTimeoutMs: 300 })
+    const one = await open({ world, owns: always, policy: brief })
+    const two = await open({ world, owns: always, policy: brief })
+    one.probe.answer('hang')
+    await world.store.accept(T1, {
+      request: { ...request('b1'), identity: { ...request('b1').identity } } as never,
+      type: { defaults: { person: 'strong', agent: 'off' }, external: false },
+      defaults: RECIPIENTS,
+      now: '2026-11-18T06:00:30.000Z' as never,
+    })
+    const first = one.application.scan()
+    for (let turn = 0; turn < 200 && one.probe.deliveries.length === 0; turn += 1)
+      await new Promise(resolve => setTimeout(resolve, 5))
+    expect(one.probe.deliveries).toHaveLength(1)
+    await two.application.scan()
+    expect(two.probe.deliveries).toHaveLength(1)
+    await first
+  })
+
+  it('follows the answer as it changes: a process that comes to own the tenant delivers what waited', async () => {
+    const world = await openSqlWorld()
+    let mine = false
+    const app = await open({ world, owns: () => Promise.resolve(mine) })
+    await app.application.sending.send(owner(), request('b1'))
+    await settled(app)
+    expect(app.probe.deliveries).toHaveLength(0)
+    mine = true
+    app.application.look(T1)
+    await settled(app)
+    expect(app.probe.deliveries).toHaveLength(1)
+  })
+})
+
 describe('on real storage', () => {
   it('accepts, pushes through the channel, lists, disposes, and tells the observers each time', async () => {
     const app = await open()

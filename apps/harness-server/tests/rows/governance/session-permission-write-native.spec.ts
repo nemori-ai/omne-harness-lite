@@ -4,7 +4,7 @@ import { standingPrincipalRef, type ActingForTenantPrincipal } from '@omne-harne
 import type { SessionPermissionCatalogReader } from '../../../src/rows/governance/session-permission-discovery.ts'
 import { access, loginStateCodec } from '@omne-harness/legal-identity'
 import { referenceAdmissionCheck } from '@omne-harness/authorization'
-import { createGovernanceLocal } from '@omne-harness/governance-local'
+import { createGovernanceLocal, governanceSqlMaterials } from '@omne-harness/governance-local'
 import {
   createSessionStorage,
   sessionStorageMaterials,
@@ -44,6 +44,12 @@ import { openProviderWorld } from '../../../../../packages/governance/governance
 import { createSessionAccessCheck } from '../../../src/rows/authorization/adapters.ts'
 import { SESSION_PERMISSION_OWN_LOGIN_POLICY } from '../../../src/rows/authorization/session-permission-write.ts'
 import { sessionPermissionBasisParticipant } from '../../../dist/rows/governance/session-permission-basis.js'
+import { projectionReadHandler } from '../../../dist/rows/governance/projection-read.js'
+import {
+  SESSION_PERMISSION_CARRIED,
+  sessionPermissionCarriedParticipant,
+  sessionPermissionSourcesParticipant,
+} from '../../../dist/rows/governance/session-permission-sources.js'
 import { createSessionPermissionBasisSource } from '../../../src/rows/governance/session-permission-basis-source.ts'
 import { leaseOf } from './lease.ts'
 
@@ -74,10 +80,28 @@ it.each([
       requiredConstraintIds: [],
     })
     const material = sessionStorageMaterials({ readOutputLimitBytes: 4 * 1024 * 1024 })
+    // The sources of a write are read in governance's own domain; what they provided is carried
+    // into the Session commit.
+    const governance = governanceSqlMaterials()
+    const sources = sessionPermissionSourcesParticipant()
+    const carried = sessionPermissionCarriedParticipant()
+    const definitionProjection = governance.participants.find(
+      item => item.participant === 'governance.definition-projection',
+    )
+    if (definitionProjection === undefined) throw new Error('definition projection participant')
+    const sourcesRead = projectionReadHandler(
+      'fixture.session-permission-sources',
+      [definitionProjection, sources],
+      {
+        participants: [...governance.participants, ...material.participants, sources, carried],
+        migrations: [...governance.migrations, ...material.migrations],
+      },
+    )
     const w = await openRegistrarWorld(
       {
         ...material,
-        participants: [...material.participants, basis, clearBasis],
+        participants: [...material.participants, basis, clearBasis, sources, carried],
+        readHandlers: [...material.readHandlers, sourcesRead],
       },
       { maxJsonDepth: 64 },
     )
@@ -129,6 +153,7 @@ it.each([
       const combination = {
         combinationVersion: name,
         manifestDigest: manifestDigest(result.manifest),
+        participants: [...participants],
       }
       expect(
         await w.activation.storage.registerCombination({
@@ -144,9 +169,7 @@ it.each([
       'execution-record',
       'session',
       basis.participant,
-      'governance.definition-projection',
-      'governance.activation',
-      'governance.metadata-plan',
+      SESSION_PERMISSION_CARRIED.participant,
     ])
     const clearCombination = await register('native-session-clear/1', [
       'execution-record',
@@ -305,6 +328,7 @@ it.each([
       domain: w.activation.domain,
       epoch: made.epoch,
       storage: w.activation.storage,
+      read: sourcesRead,
       login: () => w.identity.governance,
       readCatalog: request => readCatalog(request),
       combinations: {
@@ -382,7 +406,7 @@ it.each([
         .at(-1)
         ?.commands.map(item => item.participant)
         .toSorted(),
-    ).toEqual([basis.participant, 'governance.definition-projection', 'session'].toSorted())
+    ).toEqual([basis.participant, SESSION_PERMISSION_CARRIED.participant, 'session'].toSorted())
     const state = await port.readWork(sessionAccess)
     const readCurrentAssignment = () =>
       w.activation.storage.read({

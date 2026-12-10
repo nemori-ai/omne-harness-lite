@@ -1,0 +1,380 @@
+{
+ "scorer": "v1",
+ "rule": "anchor: closes ≥ 0.2 and lets_go ≥ 0.9, after 2 s of silence from the caller's last word",
+ "all": {
+  "calls": 475,
+  "algorithm": {
+   "right": 291,
+   "early": 9,
+   "missed": 75,
+   "ambiguous": 12,
+   "quiet": 88,
+   "precision": 97,
+   "recall": 78.6,
+   "cost": 165
+  },
+  "product": {
+   "interruptedPer100Calls": 1.9,
+   "manualHangUpsPer100Calls": 15.8,
+   "callerSecondsPerCall": {
+    "5": 3.6,
+    "10": 5.3,
+    "15": 7.1,
+    "30": 12.3
+   }
+  },
+  "latency": {
+   "deadAirMsP50": 2900,
+   "deadAirMsP90": 3898,
+   "deadAirMsMean": 3011
+  },
+  "resources": {
+   "decisionCallsPerCallRecorded": 97.7,
+   "callSecondsRecordedP50": 41,
+   "callSecondsRecordedTotal": 20057
+  }
+ },
+ "byLanguage": {
+  "en": {
+   "calls": 59,
+   "algorithm": {
+    "right": 31,
+    "early": 0,
+    "missed": 10,
+    "ambiguous": 1,
+    "quiet": 17,
+    "precision": 100,
+    "recall": 75.6,
+    "cost": 10
+   },
+   "product": {
+    "interruptedPer100Calls": 0,
+    "manualHangUpsPer100Calls": 16.9,
+    "callerSecondsPerCall": {
+     "5": 2.4,
+     "10": 3.3,
+     "15": 4.1,
+     "30": 6.7
+    }
+   },
+   "latency": {
+    "deadAirMsP50": 2911,
+    "deadAirMsP90": 3161,
+    "deadAirMsMean": 2989
+   },
+   "resources": {
+    "decisionCallsPerCallRecorded": 70.6,
+    "callSecondsRecordedP50": 39,
+    "callSecondsRecordedTotal": 2422
+   }
+  },
+  "zh": {
+   "calls": 416,
+   "algorithm": {
+    "right": 260,
+    "early": 9,
+    "missed": 65,
+    "ambiguous": 11,
+    "quiet": 71,
+    "precision": 96.7,
+    "recall": 79,
+    "cost": 155
+   },
+   "product": {
+    "interruptedPer100Calls": 2.2,
+    "manualHangUpsPer100Calls": 15.6,
+    "callerSecondsPerCall": {
+     "5": 3.7,
+     "10": 5.6,
+     "15": 7.5,
+     "30": 13.1
+    }
+   },
+   "latency": {
+    "deadAirMsP50": 2897,
+    "deadAirMsP90": 4011,
+    "deadAirMsMean": 3014
+   },
+   "resources": {
+    "decisionCallsPerCallRecorded": 101.5,
+    "callSecondsRecordedP50": 41,
+    "callSecondsRecordedTotal": 17635
+   }
+  }
+ },
+ "byKind": {
+  "multi": {
+   "calls": 133,
+   "algorithm": {
+    "right": 25,
+    "early": 8,
+    "missed": 29,
+    "ambiguous": 3,
+    "quiet": 68,
+    "precision": 75.8,
+    "recall": 43.9,
+    "cost": 109
+   },
+   "product": {
+    "interruptedPer100Calls": 6,
+    "manualHangUpsPer100Calls": 21.8,
+    "callerSecondsPerCall": {
+     "5": 4.6,
+     "10": 8.7,
+     "15": 12.8,
+     "30": 25.1
+    }
+   },
+   "latency": {
+    "deadAirMsP50": 2794,
+    "deadAirMsP90": 3052,
+    "deadAirMsMean": 2760
+   },
+   "resources": {
+    "decisionCallsPerCallRecorded": 100.9,
+    "callSecondsRecordedP50": 44,
+    "callSecondsRecordedTotal": 5975
+   }
+  },
+  "single": {
+   "calls": 342,
+   "algorithm": {
+    "right": 266,
+    "early": 1,
+    "missed": 46,
+    "ambiguous": 9,
+    "quiet": 20,
+    "precision": 99.6,
+    "recall": 85,
+    "cost": 56
+   },
+   "product": {
+    "interruptedPer100Calls": 0.3,
+    "manualHangUpsPer100Calls": 13.5,
+    "callerSecondsPerCall": {
+     "5": 3.2,
+     "10": 4,
+     "15": 4.8,
+     "30": 7.3
+    }
+   },
+   "latency": {
+    "deadAirMsP50": 2906,
+    "deadAirMsP90": 4004,
+    "deadAirMsMean": 3035
+   },
+   "resources": {
+    "decisionCallsPerCallRecorded": 96.4,
+    "callSecondsRecordedP50": 40,
+    "callSecondsRecordedTotal": 14082
+   }
+  }
+ },
+ "byInstructions": {
+  "new": {
+   "calls": 41,
+   "algorithm": {
+    "right": 11,
+    "early": 3,
+    "missed": 10,
+    "ambiguous": 0,
+    "quiet": 17,
+    "precision": 78.6,
+    "recall": 50,
+    "cost": 40
+   },
+   "product": {
+    "interruptedPer100Calls": 7.3,
+    "manualHangUpsPer100Calls": 24.4,
+    "callerSecondsPerCall": {
+     "5": 5.6,
+     "10": 10.5,
+     "15": 15.4,
+     "30": 30
+    }
+   },
+   "latency": {
+    "deadAirMsP50": 2794,
+    "deadAirMsP90": 3029,
+    "deadAirMsMean": 2804
+   },
+   "resources": {
+    "decisionCallsPerCallRecorded": 88.9,
+    "callSecondsRecordedP50": 40,
+    "callSecondsRecordedTotal": 1678
+   }
+  },
+  "old": {
+   "calls": 434,
+   "algorithm": {
+    "right": 280,
+    "early": 6,
+    "missed": 65,
+    "ambiguous": 12,
+    "quiet": 71,
+    "precision": 97.9,
+    "recall": 80.5,
+    "cost": 125
+   },
+   "product": {
+    "interruptedPer100Calls": 1.4,
+    "manualHangUpsPer100Calls": 15,
+    "callerSecondsPerCall": {
+     "5": 3.4,
+     "10": 4.8,
+     "15": 6.3,
+     "30": 10.6
+    }
+   },
+   "latency": {
+    "deadAirMsP50": 2905,
+    "deadAirMsP90": 3978,
+    "deadAirMsMean": 3020
+   },
+   "resources": {
+    "decisionCallsPerCallRecorded": 98.5,
+    "callSecondsRecordedP50": 41,
+    "callSecondsRecordedTotal": 18379
+   }
+  }
+ },
+ "byLanguageAndKind": {
+  "en/multi": {
+   "calls": 29,
+   "algorithm": {
+    "right": 4,
+    "early": 0,
+    "missed": 10,
+    "ambiguous": 1,
+    "quiet": 14,
+    "precision": 100,
+    "recall": 28.6,
+    "cost": 10
+   },
+   "product": {
+    "interruptedPer100Calls": 0,
+    "manualHangUpsPer100Calls": 34.5,
+    "callerSecondsPerCall": {
+     "5": 2.2,
+     "10": 3.9,
+     "15": 5.6,
+     "30": 10.8
+    }
+   },
+   "latency": {
+    "deadAirMsP50": 3726,
+    "deadAirMsP90": 3987,
+    "deadAirMsMean": 3315
+   },
+   "resources": {
+    "decisionCallsPerCallRecorded": 62.9,
+    "callSecondsRecordedP50": 36,
+    "callSecondsRecordedTotal": 1056
+   }
+  },
+  "en/single": {
+   "calls": 30,
+   "algorithm": {
+    "right": 27,
+    "early": 0,
+    "missed": 0,
+    "ambiguous": 0,
+    "quiet": 3,
+    "precision": 100,
+    "recall": 100,
+    "cost": 0
+   },
+   "product": {
+    "interruptedPer100Calls": 0,
+    "manualHangUpsPer100Calls": 0,
+    "callerSecondsPerCall": {
+     "5": 2.6,
+     "10": 2.6,
+     "15": 2.6,
+     "30": 2.6
+    }
+   },
+   "latency": {
+    "deadAirMsP50": 2911,
+    "deadAirMsP90": 3097,
+    "deadAirMsMean": 2940
+   },
+   "resources": {
+    "decisionCallsPerCallRecorded": 78,
+    "callSecondsRecordedP50": 48,
+    "callSecondsRecordedTotal": 1366
+   }
+  },
+  "zh/multi": {
+   "calls": 104,
+   "algorithm": {
+    "right": 21,
+    "early": 8,
+    "missed": 19,
+    "ambiguous": 2,
+    "quiet": 54,
+    "precision": 72.4,
+    "recall": 48.8,
+    "cost": 99
+   },
+   "product": {
+    "interruptedPer100Calls": 7.7,
+    "manualHangUpsPer100Calls": 18.3,
+    "callerSecondsPerCall": {
+     "5": 5.3,
+     "10": 10.1,
+     "15": 14.8,
+     "30": 29.1
+    }
+   },
+   "latency": {
+    "deadAirMsP50": 2728,
+    "deadAirMsP90": 2995,
+    "deadAirMsMean": 2654
+   },
+   "resources": {
+    "decisionCallsPerCallRecorded": 111.6,
+    "callSecondsRecordedP50": 46,
+    "callSecondsRecordedTotal": 4919
+   }
+  },
+  "zh/single": {
+   "calls": 312,
+   "algorithm": {
+    "right": 239,
+    "early": 1,
+    "missed": 46,
+    "ambiguous": 9,
+    "quiet": 17,
+    "precision": 99.6,
+    "recall": 83.6,
+    "cost": 56
+   },
+   "product": {
+    "interruptedPer100Calls": 0.3,
+    "manualHangUpsPer100Calls": 14.7,
+    "callerSecondsPerCall": {
+     "5": 3.2,
+     "10": 4.1,
+     "15": 5,
+     "30": 7.7
+    }
+   },
+   "latency": {
+    "deadAirMsP50": 2905,
+    "deadAirMsP90": 4042,
+    "deadAirMsMean": 3046
+   },
+   "resources": {
+    "decisionCallsPerCallRecorded": 98.1,
+    "callSecondsRecordedP50": 40,
+    "callSecondsRecordedTotal": 12716
+   }
+  }
+ },
+ "notMeasured": [
+  "difficulty (no panel yet)",
+  "price of decision calls (the recordings carry no token counts)",
+  "model replies cut by the hang-up"
+ ]
+}

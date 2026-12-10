@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type {
+  ScheduleExecutorCheck,
   ScheduleExecutorInspection,
   ScheduleExecutorStart,
   ScheduleExecutorStop,
@@ -29,6 +30,7 @@ function open(state: JobState, change: Partial<JobFacts> & { quietBefore?: boole
 }
 
 type Answers = Partial<{
+  check: ScheduleExecutorCheck
   start: ScheduleExecutorStart
   inspect: ScheduleExecutorInspection
   stop: ScheduleExecutorStop
@@ -38,7 +40,10 @@ type Answers = Partial<{
 function world(answers: Answers = {}, commits: (command: DispatchCommand) => boolean = () => true) {
   const log: string[] = []
   const executor: ScheduleJobExecutor = {
-    check: async () => ({ kind: 'ready' }),
+    check: async () => {
+      log.push('check')
+      return answers.check ?? { kind: 'ready' }
+    },
     start: async job => {
       log.push(`start:${job.executionRef}`)
       return answers.start ?? { kind: 'started', executionRef: 'run-1', running: true }
@@ -101,9 +106,27 @@ describe('one round of one open Job', () => {
     const again = world()
     expect(await coordinateJob(again.ports, open('blocked'), at)).toBe(2)
     expect(again.log).toEqual([
+      'check',
       'commit:startIntent@3->startPending',
       'start:null',
       'commit:taken@4->running/run-1',
+    ])
+  })
+
+  it('a blocked Job only looks: a target that is not ready is asked each round and nothing is committed', async () => {
+    const busy = world({ check: { kind: 'unavailable', reason: 'busy' } })
+    expect(await coordinateJob(busy.ports, open('blocked'), at)).toBe(0)
+    expect(busy.log).toEqual(['check'])
+  })
+
+  it('a start that ends where it began is no progress: the round does not go again for it', async () => {
+    const changed = world({ start: { kind: 'notStarted', recoverable: true, reason: 'busy' } })
+    expect(await coordinateJob(changed.ports, open('blocked', { reason: 'busy' }), at)).toBe(0)
+    expect(changed.log).toEqual([
+      'check',
+      'commit:startIntent@3->startPending',
+      'start:null',
+      'commit:notStarted@4->blocked',
     ])
   })
 

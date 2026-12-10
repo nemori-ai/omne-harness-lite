@@ -89,7 +89,7 @@ export function createWriting(deps: GoalsDependencies) {
     await handing.released(tenant, before, record)
     await deliver(tenant, record)
     await tellClosure(tenant, record)
-    await handing.hand(tenant, record)
+    if ((await deps.hands?.(tenant)) !== false) await handing.hand(tenant, record)
     if (record.examination.arrived) deps.hints.wake(tenant)
     return done(record)
   }

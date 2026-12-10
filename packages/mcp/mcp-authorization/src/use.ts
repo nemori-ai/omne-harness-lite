@@ -11,6 +11,7 @@ import { clientSecretOf, expiryOf, keepTokens } from './connect.ts'
 import type { Deps } from './deps.ts'
 import { union } from './plain.ts'
 import { refreshRequestOf } from './requests.ts'
+import { replacedSince, writeOver, type Mine } from './across.ts'
 
 export type Refreshed =
   | Readonly<{ kind: 'refreshed'; token: string }>
@@ -47,15 +48,14 @@ async function adoptRefresh(
 ): Promise<Refreshed> {
   const kept = await keepTokens(deps, key, issued, true)
   if ('failure' in kept) return UNKNOWN
-  const next: GrantFacts = {
-    ...facts,
+  const mine: Mine = {
     expiresAt: expiryOf(deps.now(), issued.expiresIn),
-    scopes: issued.scopes ?? facts.scopes,
     minted: cause === 'rejected' ? 'retry' : 'refresh',
-    revision: facts.revision + 1,
+    ...(issued.scopes === undefined ? {} : { scopes: issued.scopes }),
   }
-  const written = await deps.records.write(key, next, facts.revision)
-  return 'ok' in written ? { kind: 'refreshed', token: issued.access } : UNKNOWN
+  return (await writeOver(deps, key, facts, mine))
+    ? { kind: 'refreshed', token: issued.access }
+    : UNKNOWN
 }
 
 type Refreshable = Readonly<{ facts: GrantFacts; refresh: string; secret: string | undefined }>
@@ -85,6 +85,8 @@ async function refresh(deps: Deps, key: GrantKey, cause: 'due' | 'rejected'): Pr
   )
   if (reading.kind === 'unknown') return UNKNOWN
   if (reading.kind === 'refused') {
+    const other = await replacedSince(deps, key, ready)
+    if (other !== undefined) return other
     await toReconnect(deps, key, facts)
     return { kind: 'refused' }
   }

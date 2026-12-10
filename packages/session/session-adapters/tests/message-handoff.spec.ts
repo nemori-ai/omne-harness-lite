@@ -18,7 +18,8 @@ import {
   agentMessageHandoffKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { decodeModelCallId } from '@omne-harness/model-contract'
-import type { CommitRejectReason } from '@omne-harness/sql-contract'
+import type { CommitRejectReason, SessionDomainLookup } from '@omne-harness/sql-contract'
+import { SessionDomainLookupService } from '@omne-harness/sql-contract/cordis'
 import * as messageContract from '@omne-harness/message'
 import { succeed } from '@omne-harness/operation-result'
 import { assistantMessage, memoryOtherAccess } from '@omne-harness/session-contract/testing'
@@ -61,6 +62,7 @@ async function provided(
   name: string,
   decision: 'allowed' | 'denied' = 'allowed',
   refuse?: CommitRejectReason,
+  sessionDomains?: (s: SqlScene) => SessionDomainLookup['lookup'],
 ) {
   const s = await sqlScene(name)
   scenes.push(s)
@@ -93,6 +95,13 @@ async function provided(
     }
   }
   await c.mount(AgentAccess)
+  if (sessionDomains !== undefined) {
+    const lookup = sessionDomains(s)
+    class Sessions extends SessionDomainLookupService {
+      readonly lookup = lookup
+    }
+    await c.mount(Sessions)
+  }
   const fiber = await c.mount(
     createSessionMessageHandoffPlugin<string>({
       coordinator: async () => succeed(s.access.principal),
@@ -179,6 +188,40 @@ async function recordOf(s: SqlScene, entry: string) {
 
 const writes = (s: SqlScene) =>
   s.commits.filter(item => item.length === 1 && item[0] === 'execution-record').length
+
+describe('where the preadmission records live', () => {
+  it('with owner domains mounted, the record is read and written in the domain of its session', async () => {
+    const asked: { tenant: string; session: string }[] = []
+    const f = await provided('handoff-owner-domain', 'allowed', undefined, s => input => {
+      asked.push({ tenant: input.tenant, session: input.session })
+      return Promise.resolve({ kind: 'ready', domain: s.domain })
+    })
+    const input = invoke(f.s)
+    ok(await f.handoff().prepare(input))
+    const at = { tenant: f.s.tenantText(f.s.access.tenant), session: f.s.access.session }
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.every(one => one.tenant === at.tenant && one.session === at.session)).toBe(true)
+    expect(writes(f.s)).toBe(2)
+  })
+
+  it('a session with no domain of its own answers unavailable and writes nothing to the tenant domain', async () => {
+    const f = await provided(
+      'handoff-no-owner-domain',
+      'allowed',
+      undefined,
+      () => () => Promise.resolve({ kind: 'unregistered' }),
+    )
+    const before = writes(f.s)
+    expect(await f.handoff().prepare(invoke(f.s))).toEqual({
+      failure: {
+        kind: 'unavailable',
+        owner: 'session-adapters/message-handoff',
+        diagnostic: 'the session has no transaction domain',
+      },
+    })
+    expect(writes(f.s)).toBe(before)
+  })
+})
 
 describe('the invoke and submit branches', () => {
   it('stores one 64 KiB candidate and restores the complete outcome after provider replacement', async () => {

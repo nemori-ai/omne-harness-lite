@@ -41,6 +41,7 @@ export type AdapterPorts = Readonly<{
   endpoints(tenant: string): Promise<readonly EndpointRef[] | 'unknown'>
   /** `none`: the endpoint offers no events, has not been asked, or cannot be used now. */
   eventTypes(tenant: string, ref: EndpointRef): Promise<readonly EventType[] | 'none' | 'unknown'>
+  owns(tenant: string): Promise<boolean>
   subscriptions(tenant: string, ref: EndpointRef): Promise<readonly SubscriptionView[] | 'unknown'>
   subscribe(
     tenant: string,
@@ -97,7 +98,7 @@ const RETRY_MS = 60_000
 const AGAIN_MS = 2_500
 const AGAIN_MAX_MS = 300_000
 const BODY_MAX = 4000
-const STRENGTH: readonly Cause[] = ['quiet', 'endpoint', 'start']
+const STRENGTH: readonly Cause[] = ['quiet', 'elsewhere', 'endpoint', 'start']
 const stronger = (a: Cause | null, b: Cause): Cause =>
   a !== null && STRENGTH.indexOf(a) > STRENGTH.indexOf(b) ? a : b
 const NO_ARGUMENTS: JsonValue = { kind: 'object', entries: [] }
@@ -183,47 +184,62 @@ function tenantOf(w: World, tenant: string): Tenant {
 const gapKey = (tenant: string, source: SourceName, type: EventTypeName): string =>
   `${tenant}\n${source}\n${type}`
 
-async function shape(w: World, tenant: string, state: Tenant): Promise<boolean> {
+function kindsOf(types: readonly EventType[], before: Source | undefined) {
+  const kinds = new Map<EventTypeName, Kind>()
+  for (const type of offered(types)) {
+    const key = typeNameOf(type.name)
+    const kind = before?.kinds.get(key) ?? newKind(type.name)
+    kind.attributes = attributesOf(type).map(each => each.name)
+    kinds.set(key, kind)
+  }
+  return kinds
+}
+
+async function shapeSource(
+  w: World,
+  tenant: string,
+  state: Tenant,
+  ref: EndpointRef,
+): Promise<'absent' | 'same' | 'changed'> {
+  const types = await w.ports.eventTypes(tenant, ref)
+  if (types === 'unknown') return 'same'
+  if (types === 'none' || offered(types).length === 0) return 'absent'
+  const name = sourceNameOf(ref)
+  const declaration = sourceOf(ref, types)
+  const text = JSON.stringify(declaration)
+  const before = state.sources.get(name)
+  const kinds = kindsOf(types, before)
+  if (before?.shape === text) {
+    before.kinds = kinds
+    return 'same'
+  }
+  before?.withdraw()
+  state.sources.set(name, {
+    ref,
+    shape: text,
+    withdraw: w.ports.place(tenant, declaration),
+    kinds,
+  })
+  return 'changed'
+}
+
+async function shape(w: World, tenant: string, state: Tenant): Promise<false | 'same' | 'changed'> {
   const endpoints = await w.ports.endpoints(tenant)
   if (endpoints === 'unknown') return false
+  let changed = false
   const seen = new Set<SourceName>()
   for (const ref of endpoints) {
-    const name = sourceNameOf(ref)
-    const types = await w.ports.eventTypes(tenant, ref)
-    if (types === 'unknown') {
-      seen.add(name)
-      continue
-    }
-    if (types === 'none' || offered(types).length === 0) continue
-    seen.add(name)
-    const declaration = sourceOf(ref, types)
-    const text = JSON.stringify(declaration)
-    const before = state.sources.get(name)
-    const kinds = new Map<EventTypeName, Kind>()
-    for (const type of offered(types)) {
-      const key = typeNameOf(type.name)
-      const kind = before?.kinds.get(key) ?? newKind(type.name)
-      kind.attributes = attributesOf(type).map(each => each.name)
-      kinds.set(key, kind)
-    }
-    if (before?.shape === text) {
-      before.kinds = kinds
-      continue
-    }
-    before?.withdraw()
-    state.sources.set(name, {
-      ref,
-      shape: text,
-      withdraw: w.ports.place(tenant, declaration),
-      kinds,
-    })
+    const placed = await shapeSource(w, tenant, state, ref)
+    if (placed !== 'absent') seen.add(sourceNameOf(ref))
+    if (placed === 'changed') changed = true
   }
   for (const [name, source] of state.sources) {
     if (seen.has(name)) continue
     source.withdraw()
+    changed = true
     state.sources.delete(name)
   }
-  return true
+  return changed ? 'changed' : 'same'
 }
 
 async function settle(
@@ -280,37 +296,77 @@ async function settleKind(
   }
 }
 
-async function once(w: World, tenant: string, state: Tenant, asked: Cause): Promise<void> {
-  const cause: Cause = state.known ? asked : 'start'
-  let whole = cause === 'quiet' || (await shape(w, tenant, state))
-  let next: string | null = null
-  for (const [name, source] of whole ? state.sources : []) {
-    const types = [...source.kinds.keys()]
-    const demand = await w.ports.demand(tenant, name, types)
-    const views = await w.ports.subscriptions(tenant, source.ref)
-    if (demand === 'unavailable' || views === 'unknown') {
-      whole = false
-      continue
-    }
-    if (demand.changesAt !== null && (next === null || demand.changesAt < next))
-      next = demand.changesAt
-    for (const [type, kind] of source.kinds) {
-      const wanted = argumentsWanted(type, demand)
-      await settleKind(w, tenant, [name, source.ref, kind, views], wanted, cause)
-      const units = [...kind.units.values()]
-      const mine = units.some(unit => unit.mine)
-      const key = gapKey(tenant, name, type)
-      kind.gapSince = mine ? (w.lost.get(key) ?? kind.gapSince) : null
-      if (!mine) w.lost.delete(key)
-      kind.downSince = units.some(down) ? (kind.downSince ?? w.ports.now()) : null
-    }
+function letGo(state: Tenant): void {
+  for (const source of state.sources.values())
+    for (const kind of source.kinds.values()) kind.units.clear()
+}
+
+function causeOf(known: boolean, asked: Cause, shaped: false | 'same' | 'changed'): Cause {
+  if (!known) return 'start'
+  if (asked !== 'elsewhere') return asked
+  return shaped === 'changed' ? 'endpoint' : 'quiet'
+}
+
+function mark(
+  w: World,
+  tenant: string,
+  [name, type, kind]: readonly [SourceName, EventTypeName, Kind],
+) {
+  const units = [...kind.units.values()]
+  const mine = units.some(unit => unit.mine)
+  const key = gapKey(tenant, name, type)
+  kind.gapSince = mine ? (w.lost.get(key) ?? kind.gapSince) : null
+  if (!mine) w.lost.delete(key)
+  kind.downSince = units.some(down) ? (kind.downSince ?? w.ports.now()) : null
+}
+
+async function settleSource(
+  w: World,
+  tenant: string,
+  [name, source]: readonly [SourceName, Source],
+  cause: Cause,
+): Promise<'unread' | Readonly<{ changesAt: string | null }>> {
+  const demand = await w.ports.demand(tenant, name, [...source.kinds.keys()])
+  const views = await w.ports.subscriptions(tenant, source.ref)
+  if (demand === 'unavailable' || views === 'unknown') return 'unread'
+  for (const [type, kind] of source.kinds) {
+    const wanted = argumentsWanted(type, demand)
+    await settleKind(w, tenant, [name, source.ref, kind, views], wanted, cause)
+    mark(w, tenant, [name, type, kind])
   }
-  state.known = state.known || whole
+  return { changesAt: demand.changesAt }
+}
+
+const sooner = (a: string | null, b: string | null): string | null =>
+  a === null || (b !== null && b < a) ? b : a
+
+function again(
+  w: World,
+  tenant: string,
+  state: Tenant,
+  { whole, next }: Readonly<{ whole: boolean; next: string | null }>,
+): void {
   state.misses = whole ? 0 : state.misses + 1
-  const again = Date.parse(w.ports.now()) + Math.min(AGAIN_MS * 2 ** state.misses, AGAIN_MAX_MS)
+  const later = Date.parse(w.ports.now()) + Math.min(AGAIN_MS * 2 ** state.misses, AGAIN_MAX_MS)
   state.timer?.()
-  const moment = whole ? next : new Date(again).toISOString()
+  const moment = whole ? next : new Date(later).toISOString()
   state.timer = moment === null ? null : w.ports.at(moment, () => void w.look(tenant, 'quiet'))
+}
+
+async function once(w: World, tenant: string, state: Tenant, asked: Cause): Promise<void> {
+  const shaped = state.known && asked === 'quiet' ? 'same' : await shape(w, tenant, state)
+  const mine = await w.ports.owns(tenant).catch(() => false)
+  if (!mine) letGo(state)
+  const cause = causeOf(state.known, asked, shaped)
+  let whole = shaped !== false
+  let next: string | null = null
+  for (const each of whole && mine ? state.sources : []) {
+    const settled = await settleSource(w, tenant, each, cause)
+    if (settled === 'unread') whole = false
+    else next = sooner(next, settled.changesAt)
+  }
+  state.known = mine && (state.known || whole)
+  again(w, tenant, state, { whole, next })
 }
 
 const kindOf = (w: World, tenant: string, ref: SubscriptionRef) => {

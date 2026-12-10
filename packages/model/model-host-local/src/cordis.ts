@@ -125,6 +125,8 @@ export type {
   HeldDelivery,
   ResultPushLedger,
   ResultPushLimits,
+  ModelCrossingBetween,
+  ModelCrossingLocal,
   ResultPushOptions,
   ResultPushRecord,
   ResultPushRecovery,

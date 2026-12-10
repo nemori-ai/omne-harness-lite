@@ -1,0 +1,3107 @@
+{
+ "mtdev": [
+  {
+   "id": "mt-offer-none-01",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-none-01#1",
+    "mt-offer-none-01#2",
+    "mt-offer-none-01#3"
+   ],
+   "after": [
+    [
+     "九点零五有一班，二等座还有票，三百一十块。要帮你订吗？"
+    ],
+    [
+     "订好了，九点零五，靠窗座。还有别的事吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-none-03",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-none-03#1",
+    "mt-offer-none-03#2",
+    "mt-offer-none-03#3"
+   ],
+   "after": [
+    [
+     "题目是：一个长方形长八厘米，宽五厘米，求周长。"
+    ],
+    [
+     "对，八加五等于十三，乘二是二十六厘米。还需要我讲别的题吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-accept-01",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-accept-01#1",
+    "mt-offer-accept-01#2",
+    "mt-offer-accept-01#3"
+   ],
+   "after": [
+    [
+     "下周四，你去年设了提醒。"
+    ],
+    [
+     "订好了，周四下午三点前送到。没别的事的话我先挂了？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-accept-07",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-accept-07#1",
+    "mt-offer-accept-07#2",
+    "mt-offer-accept-07#3"
+   ],
+   "after": [
+    [
+     "Yes, he replied this morning. He'll come between nine and eleven."
+    ],
+    [
+     "It's on your calendar. Shall I let you go?"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-cond-met-01",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-cond-met-01#1",
+    "mt-cond-met-01#2",
+    "mt-cond-met-01#3"
+   ],
+   "after": [
+    [
+     "好，你说一下是哪一班。"
+    ],
+    [
+     "已经落地了，十分钟前到的，在二号航站楼。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-cond-met-03",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-cond-met-03#1",
+    "mt-cond-met-03#2",
+    "mt-cond-met-03#3"
+   ],
+   "after": [
+    [
+     "你说两句歌词？"
+    ],
+    [
+     "找到一首，歌名和歌词我发你手机了，你看看是不是。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-resume-close-01",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-resume-close-01#1",
+    "mt-resume-close-01#2",
+    "mt-resume-close-01#3"
+   ],
+   "after": [
+    [
+     "订好了，明晚六点，两位。"
+    ],
+    [
+     "有地下停车场，消费满两百免两小时。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-resume-close-07",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-resume-close-07#1",
+    "mt-resume-close-07#2",
+    "mt-resume-close-07#3"
+   ],
+   "after": [
+    [
+     "She did. She'll come, and she's bringing dessert."
+    ],
+    [
+     "That makes eleven guests."
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-aside-close-01",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-aside-close-01#1",
+    "mt-aside-close-01#2",
+    "mt-aside-close-01#3"
+   ],
+   "after": [
+    [
+     "晚上七点那场还有中间的位置。"
+    ],
+    [
+     "订好了，两张，七点那场，取票码发你了。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-aside-close-03",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-aside-close-03#1",
+    "mt-aside-close-03#2",
+    "mt-aside-close-03#3"
+   ],
+   "after": [
+    [
+     "好，内容是：老师您好，孩子发烧，明天请假一天。这样可以吗？"
+    ],
+    [
+     "已经发出去了。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-thanks-close-01",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-thanks-close-01#1",
+    "mt-thanks-close-01#2",
+    "mt-thanks-close-01#3",
+    "mt-thanks-close-01#4"
+   ],
+   "after": [
+    [
+     "上午有三班，最早七点五十。"
+    ],
+    [
+     "下午两点和四点半各有一班。"
+    ],
+    [
+     "订好了，确认短信发你了。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-thanks-close-07",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-thanks-close-07#1",
+    "mt-thanks-close-07#2",
+    "mt-thanks-close-07#3"
+   ],
+   "after": [
+    [
+     "About six minutes once the water's boiling."
+    ],
+    [
+     "Ten to twelve minutes, then put them in cold water."
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-confirm-option-01",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-confirm-option-01#1",
+    "mt-confirm-option-01#2",
+    "mt-confirm-option-01#3"
+   ],
+   "after": [
+    [
+     "有三个选择：山里的温泉，湖边露营，还有古镇。"
+    ],
+    [
+     "好，我帮你看古镇附近的民宿，周六住一晚对吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-confirm-option-03",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-confirm-option-03#1",
+    "mt-confirm-option-03#2",
+    "mt-confirm-option-03#3"
+   ],
+   "after": [
+    [
+     "我写了两个版本，一个简短的，一个说明原因的。要哪个？"
+    ],
+    [
+     "好，我念一遍你确认：领导好，本周周报明天上午交，抱歉。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-decline-step-01",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-decline-step-01#1",
+    "mt-decline-step-01#2"
+   ],
+   "after": [
+    [
+     "找到了，一共十二页，要我把全文念一遍吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-decline-step-07",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-decline-step-07#1",
+    "mt-decline-step-07#2"
+   ],
+   "after": [
+    [
+     "There are fifteen. Do you want me to read all of them?"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-list-done-01",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-list-done-01#1",
+    "mt-list-done-01#2",
+    "mt-list-done-01#3"
+   ],
+   "after": [
+    [
+     "记下了三件。还有要加的吗？"
+    ],
+    [
+     "好。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-list-done-03",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-list-done-03#1",
+    "mt-list-done-03#2",
+    "mt-list-done-03#3"
+   ],
+   "after": [
+    [
+     "记下了三条。还有补充的吗？"
+    ],
+    [
+     "好的。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-subtopic-01",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-subtopic-01#1",
+    "mt-subtopic-01#2"
+   ],
+   "after": [
+    [
+     "订好了，周五晚上八点那班。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-subtopic-07",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-subtopic-07#1",
+    "mt-subtopic-07#2"
+   ],
+   "after": [
+    [
+     "Yes, booked and confirmed."
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-aside-01",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-aside-01#1",
+    "mt-aside-01#2",
+    "mt-aside-01#3"
+   ],
+   "after": [
+    [
+     "好，一共四段，正在翻第一段。"
+    ],
+    [
+     "好，第一段翻完了，正在翻第二段。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-aside-03",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-aside-03#1",
+    "mt-aside-03#2"
+   ],
+   "after": [
+    [
+     "三楼的小会议室有空，订上了。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-dictation-01",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-dictation-01#1",
+    "mt-dictation-01#2",
+    "mt-dictation-01#3"
+   ],
+   "after": [
+    [
+     "好，你说。"
+    ],
+    [
+     "我念一遍：房东您好，下个月房租我十号前转给您。就这样，谢谢您，再见。要改吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-dictation-07",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-dictation-07#1",
+    "mt-dictation-07#2",
+    "mt-dictation-07#3"
+   ],
+   "after": [
+    [
+     "Go ahead."
+    ],
+    [
+     "Got it: Thanks for watching the cat this weekend. Talk soon, bye! Send it?"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-task-stop-01",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-task-stop-01#1",
+    "mt-task-stop-01#2",
+    "mt-task-stop-01#3",
+    "mt-task-stop-01#4"
+   ],
+   "after": [
+    [
+     "好，开始计时了。"
+    ],
+    [
+     "明天晴，最高二十二度。"
+    ],
+    [
+     "好，计时已经停了。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-task-stop-03",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-task-stop-03#1",
+    "mt-task-stop-03#2",
+    "mt-task-stop-03#3"
+   ],
+   "after": [
+    [
+     "录音开始了。"
+    ],
+    [
+     "录音已经停了，一共四十秒。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-cond-pending-01",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-cond-pending-01#1",
+    "mt-cond-pending-01#2",
+    "mt-cond-pending-01#3"
+   ],
+   "after": [
+    [
+     "好，正在导，数据有点多。"
+    ],
+    [
+     "还没，大概还要一分钟。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-cond-pending-07",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-cond-pending-07#1",
+    "mt-cond-pending-07#2",
+    "mt-cond-pending-07#3"
+   ],
+   "after": [
+    [
+     "Sure, it's at forty percent."
+    ],
+    [
+     "Not yet, it's at seventy percent."
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-keep-open-01",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-keep-open-01#1",
+    "mt-keep-open-01#2"
+   ],
+   "after": [
+    [
+     "订好了，七点到楼下。还有别的吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-keep-open-03",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-keep-open-03#1",
+    "mt-keep-open-03#2",
+    "mt-keep-open-03#3"
+   ],
+   "after": [
+    [
+     "下周一到周三都有会，周四空着。"
+    ],
+    [
+     "好的。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-about-goodbye-01",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-about-goodbye-01#1",
+    "mt-about-goodbye-01#2",
+    "mt-about-goodbye-01#3"
+   ],
+   "after": [
+    [
+     "啊，问题还没解决吗？"
+    ],
+    [
+     "要我帮你写个投诉，或者帮你重新排队？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-about-goodbye-07",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-about-goodbye-07#1",
+    "mt-about-goodbye-07#2",
+    "mt-about-goodbye-07#3"
+   ],
+   "after": [
+    [
+     "You could say, thanks for your time, I'll let you go now."
+    ],
+    [
+     "It's fine for someone you know well."
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-short-yes-01",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-short-yes-01#1",
+    "mt-short-yes-01#2",
+    "mt-short-yes-01#3"
+   ],
+   "after": [
+    [
+     "找到了，要我直接发给你同事吗？"
+    ],
+    [
+     "好，正在发送。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-short-yes-03",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-short-yes-03#1",
+    "mt-short-yes-03#2",
+    "mt-short-yes-03#3"
+   ],
+   "after": [
+    [
+     "对，要我帮你提交到班级群吗？"
+    ],
+    [
+     "好，正在上传三张照片。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-wait-hold-01",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-wait-hold-01#1",
+    "mt-wait-hold-01#2",
+    "mt-wait-hold-01#3"
+   ],
+   "after": [
+    [
+     "好，你周六有什么必须做的事吗？"
+    ],
+    [
+     "好，我等你。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-wait-hold-07",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-wait-hold-07#1",
+    "mt-wait-hold-07#2",
+    "mt-wait-hold-07#3"
+   ],
+   "after": [
+    [
+     "Sure. Step one, unplug it for thirty seconds."
+    ],
+    [
+     "No problem, I'll wait."
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-ambiguous-01",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-ambiguous-01#1",
+    "mt-ambiguous-01#2"
+   ],
+   "after": [
+    [
+     "好，一共二十几笔，我需要几分钟。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-ambiguous-03",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-ambiguous-03#1",
+    "mt-ambiguous-03#2"
+   ],
+   "after": [
+    [
+     "收到了，我在看，有点长。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-preclose-bye-01",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-preclose-bye-01#1",
+    "mt-preclose-bye-01#2",
+    "mt-preclose-bye-01#3"
+   ],
+   "after": [
+    [
+     "设好了，明早九点提醒你。"
+    ],
+    [
+     "好的，有事随时找我。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-preclose-bye-07",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-preclose-bye-07#1",
+    "mt-preclose-bye-07#2",
+    "mt-preclose-bye-07#3"
+   ],
+   "after": [
+    [
+     "Yes, the table's booked and everyone's been invited."
+    ],
+    [
+     "Great, everything's in place."
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-false-preclose-01",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-false-preclose-01#1",
+    "mt-false-preclose-01#2",
+    "mt-false-preclose-01#3"
+   ],
+   "after": [
+    [
+     "汇总好了，五个单号，发你手机了。"
+    ],
+    [
+     "还有别的事吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-false-preclose-03",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-false-preclose-03#1",
+    "mt-false-preclose-03#2",
+    "mt-false-preclose-03#3"
+   ],
+   "after": [
+    [
+     "看了，下一针是下个月十号。"
+    ],
+    [
+     "还有别的要我办吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-combo-01",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-combo-01#1",
+    "mt-combo-01#2",
+    "mt-combo-01#3",
+    "mt-combo-01#4"
+   ],
+   "after": [
+    [
+     "好，你说。"
+    ],
+    [
+     "记下了，最后一句谢谢辛苦了再见也带上吗？"
+    ],
+    [
+     "发出去了。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-combo-03",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-combo-03#1",
+    "mt-combo-03#2",
+    "mt-combo-03#3",
+    "mt-combo-03#4",
+    "mt-combo-03#5"
+   ],
+   "after": [
+    [
+     "好，正在查，系统有点慢。"
+    ],
+    [
+     "还没，在排队查询。"
+    ],
+    [
+     "查到了，明天上午十点还有一个，要帮你预约吗？"
+    ],
+    [
+     "约好了，短信发你了。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-combo-05",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-combo-05#1",
+    "mt-combo-05#2",
+    "mt-combo-05#3",
+    "mt-combo-05#4"
+   ],
+   "after": [
+    [
+     "正在算，水费和电费出来了。"
+    ],
+    [
+     "好，你去。"
+    ],
+    [
+     "一共四百一十二块，都从卡里交了。我这边没别的事了，先挂了？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-combo-15",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-combo-15#1",
+    "mt-combo-15#2",
+    "mt-combo-15#3",
+    "mt-combo-15#4",
+    "mt-combo-15#5"
+   ],
+   "after": [
+    [
+     "Sure. Hi, there's a leak under the kitchen sink, can someone come look?"
+    ],
+    [
+     "Added. Should I send it?"
+    ],
+    [
+     "Sending now."
+    ],
+    [
+     "I'll wait."
+    ],
+    []
+   ]
+  }
+ ],
+ "mtheld": [
+  {
+   "id": "mt-offer-none-02",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-none-02#1",
+    "mt-offer-none-02#2",
+    "mt-offer-none-02#3"
+   ],
+   "after": [
+    [
+     "出来了，这个月一百八十六块四，比上个月多了三十来块。"
+    ],
+    [
+     "已经交好了，回执发你短信里了。还有要我办的吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-none-04",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-none-04#1",
+    "mt-offer-none-04#2",
+    "mt-offer-none-04#3"
+   ],
+   "after": [
+    [
+     "客厅空调还开着，二十六度。"
+    ],
+    [
+     "空调关了，门窗传感器显示都关着。还有别的吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-accept-02",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-accept-02#1",
+    "mt-offer-accept-02#2",
+    "mt-offer-accept-02#3"
+   ],
+   "after": [
+    [
+     "最近的在前方两公里，右手边，已经开始导航。"
+    ],
+    [
+     "你专心开车，那我先挂了，导航会继续播报，行吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-accept-08",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-accept-08#1",
+    "mt-offer-accept-08#2",
+    "mt-offer-accept-08#3"
+   ],
+   "after": [
+    [
+     "Ordered. It'll be here the day after tomorrow."
+    ],
+    [
+     "I'll hang up now, okay?"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-cond-met-02",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-cond-met-02#1",
+    "mt-cond-met-02#2",
+    "mt-cond-met-02#3"
+   ],
+   "after": [
+    [
+     "好，按你设的数，这个月要还四千二百三十块。"
+    ],
+    [
+     "尾号那张工资卡，扣款日是十五号。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-cond-met-04",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-cond-met-04#1",
+    "mt-cond-met-04#2",
+    "mt-cond-met-04#3"
+   ],
+   "after": [
+    [
+     "明天上午语文、数学、英语，下午美术和体育。"
+    ],
+    [
+     "对，课表备注写了要穿运动鞋。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-resume-close-02",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-resume-close-02#1",
+    "mt-resume-close-02#2",
+    "mt-resume-close-02#3"
+   ],
+   "after": [
+    [
+     "已经提交了，下个月一号生效。"
+    ],
+    [
+     "可以，十块钱一个G，当月有效。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-resume-close-08",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-resume-close-08#1",
+    "mt-resume-close-08#2",
+    "mt-resume-close-08#3"
+   ],
+   "after": [
+    [
+     "Done, sixty-eight degrees."
+    ],
+    [
+     "The back door is locked."
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-aside-close-02",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-aside-close-02#1",
+    "mt-aside-close-02#2",
+    "mt-aside-close-02#3"
+   ],
+   "after": [
+    [
+     "已经挪了，参会的人也收到了更新。"
+    ],
+    [
+     "空着，已经帮你订上了。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-aside-close-04",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-aside-close-04#1",
+    "mt-aside-close-04#2",
+    "mt-aside-close-04#3"
+   ],
+   "after": [
+    [
+     "还有三千四百五十块，二十号到期。"
+    ],
+    [
+     "设好了，十八号上午提醒你还信用卡。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-thanks-close-02",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-thanks-close-02#1",
+    "mt-thanks-close-02#2",
+    "mt-thanks-close-02#3"
+   ],
+   "after": [
+    [
+     "第三页主要是付款方式，分三期，每期三十天。"
+    ],
+    [
+     "在第五页，违约金是合同总额的百分之十。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-thanks-close-08",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-thanks-close-08#1",
+    "mt-thanks-close-08#2",
+    "mt-thanks-close-08#3"
+   ],
+   "after": [
+    [
+     "It's ninety-two dollars, due on the twentieth."
+    ],
+    [
+     "Paid. The confirmation is in your email."
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-confirm-option-02",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-confirm-option-02#1",
+    "mt-confirm-option-02#2",
+    "mt-confirm-option-02#3"
+   ],
+   "after": [
+    [
+     "可以做土豆炖牛肉，或者青椒炒牛肉丝。"
+    ],
+    [
+     "好，我一步一步跟你说。你现在开始切吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-confirm-option-04",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-confirm-option-04#1",
+    "mt-confirm-option-04#2",
+    "mt-confirm-option-04#3",
+    "mt-confirm-option-04#4"
+   ],
+   "after": [
+    [
+     "有科学营五天，足球营七天，还有画画营五天。"
+    ],
+    [
+     "两千八，包午饭。"
+    ],
+    [
+     "好，我现在帮你填报名表，需要孩子的身高体重。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-decline-step-02",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-decline-step-02#1",
+    "mt-decline-step-02#2",
+    "mt-decline-step-02#3"
+   ],
+   "after": [
+    [
+     "八点二十有一班，六百八。要加航空意外险吗？"
+    ],
+    [
+     "好，不加保险。要选座吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-decline-step-08",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-decline-step-08#1",
+    "mt-decline-step-08#2",
+    "mt-decline-step-08#3"
+   ],
+   "after": [
+    [
+     "Seven o'clock is open. Do you want me to add a note for a birthday?"
+    ],
+    [
+     "Okay, no note. Indoor or outdoor seating?"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-list-done-02",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-list-done-02#1",
+    "mt-list-done-02#2"
+   ],
+   "after": [
+    [
+     "记好了，四样。还有吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-list-done-04",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-list-done-04#1",
+    "mt-list-done-04#2",
+    "mt-list-done-04#3"
+   ],
+   "after": [
+    [
+     "好，还要别的吗？"
+    ],
+    [
+     "记好了。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-subtopic-02",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-subtopic-02#1",
+    "mt-subtopic-02#2"
+   ],
+   "after": [
+    [
+     "有两处，一个是既然写成了即然，一个是已经写成了以经。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-subtopic-08",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-subtopic-08#1",
+    "mt-subtopic-08#2",
+    "mt-subtopic-08#3"
+   ],
+   "after": [
+    [
+     "Yes, I've added this month's expenses."
+    ],
+    [
+     "Great."
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-aside-02",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-aside-02#1",
+    "mt-aside-02#2",
+    "mt-aside-02#3"
+   ],
+   "after": [
+    [
+     "一公里内有两家，一家在商场三楼，一家在路口。"
+    ],
+    [
+     "晚上八点关门，要帮你导航吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-aside-04",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-aside-04#1",
+    "mt-aside-04#2",
+    "mt-aside-04#3"
+   ],
+   "after": [
+    [
+     "还没到，显示在处理中。"
+    ],
+    [
+     "一般三到五个工作日，要我设个三天后的提醒吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-dictation-02",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-dictation-02#1",
+    "mt-dictation-02#2",
+    "mt-dictation-02#3"
+   ],
+   "after": [
+    [
+     "好，请说。"
+    ],
+    [
+     "记好了，要加主题吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-dictation-08",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-dictation-08#1",
+    "mt-dictation-08#2",
+    "mt-dictation-08#3"
+   ],
+   "after": [
+    [
+     "Sure. The last line so far is about the broken heater."
+    ],
+    [
+     "Added. Do you want me to read the whole email back?"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-task-stop-02",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-task-stop-02#1",
+    "mt-task-stop-02#2",
+    "mt-task-stop-02#3"
+   ],
+   "after": [
+    [
+     "好，从第五章开始。那天傍晚，雨下得很大。"
+    ],
+    [
+     "停了。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-task-stop-04",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-task-stop-04#1",
+    "mt-task-stop-04#2",
+    "mt-task-stop-04#3",
+    "mt-task-stop-04#4"
+   ],
+   "after": [
+    [
+     "开始导航，二十分钟。"
+    ],
+    [
+     "前面一公里有点慢。"
+    ],
+    [
+     "导航关了。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-cond-pending-02",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-cond-pending-02#1",
+    "mt-cond-pending-02#2",
+    "mt-cond-pending-02#3"
+   ],
+   "after": [
+    [
+     "好，正在查，还没更新状态。"
+    ],
+    [
+     "系统显示还在登机。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-cond-pending-08",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-cond-pending-08#1",
+    "mt-cond-pending-08#2"
+   ],
+   "after": [
+    [
+     "Looking now. The first garage is full."
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-keep-open-02",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-keep-open-02#1",
+    "mt-keep-open-02#2",
+    "mt-keep-open-02#3"
+   ],
+   "after": [
+    [
+     "发过去了，对方已经收到。没别的我就先挂了？"
+    ],
+    [
+     "好，我不挂。哪份附件？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-keep-open-04",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-keep-open-04#1",
+    "mt-keep-open-04#2"
+   ],
+   "after": [
+    [
+     "定好了。要是没别的，我就挂了？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-about-goodbye-02",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-about-goodbye-02#1",
+    "mt-about-goodbye-02#2",
+    "mt-about-goodbye-02#3"
+   ],
+   "after": [
+    [
+     "可以写祝您身体健康，万事如意。"
+    ],
+    [
+     "书信一般不写再见，写此致敬礼或者直接落款就行。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-about-goodbye-08",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-about-goodbye-08#1",
+    "mt-about-goodbye-08#2"
+   ],
+   "after": [
+    [
+     "That sounds frustrating. Do you want to talk it through or send a follow-up?"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-short-yes-02",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-short-yes-02#1",
+    "mt-short-yes-02#2",
+    "mt-short-yes-02#3"
+   ],
+   "after": [
+    [
+     "有一家三百一晚，离地铁站很近。要帮你订吗？"
+    ],
+    [
+     "好，正在下单，入住人用谁的名字？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-short-yes-04",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-short-yes-04#1",
+    "mt-short-yes-04#2",
+    "mt-short-yes-04#3"
+   ],
+   "after": [
+    [
+     "写完了，要存成文档吗？"
+    ],
+    [
+     "好，正在保存。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-wait-hold-02",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-wait-hold-02#1",
+    "mt-wait-hold-02#2",
+    "mt-wait-hold-02#3"
+   ],
+   "after": [
+    [
+     "正在查，一般上门费五十，换零件另算。"
+    ],
+    [
+     "好，不急。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-wait-hold-08",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-wait-hold-08#1",
+    "mt-wait-hold-08#2"
+   ],
+   "after": [
+    [
+     "You have eggs, rice and apples so far."
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-ambiguous-02",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-ambiguous-02#1",
+    "mt-ambiguous-02#2",
+    "mt-ambiguous-02#3"
+   ],
+   "after": [
+    [
+     "好，正在搜，找到几篇了，还在挑。"
+    ],
+    [
+     "我先给你念第一篇的大概？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-ambiguous-04",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-ambiguous-04#1",
+    "mt-ambiguous-04#2"
+   ],
+   "after": [
+    [
+     "正在比，三款里有两款参数差不多。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-preclose-bye-02",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-preclose-bye-02#1",
+    "mt-preclose-bye-02#2",
+    "mt-preclose-bye-02#3"
+   ],
+   "after": [
+    [
+     "交了，一百二十三块。"
+    ],
+    [
+     "好，还有别的事吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-preclose-bye-08",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-preclose-bye-08#1",
+    "mt-preclose-bye-08#2",
+    "mt-preclose-bye-08#3"
+   ],
+   "after": [
+    [
+     "It did, you'll get a receipt by email."
+    ],
+    [
+     "Great. Anything else before you go?"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-false-preclose-02",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-false-preclose-02#1",
+    "mt-false-preclose-02#2",
+    "mt-false-preclose-02#3"
+   ],
+   "after": [
+    [
+     "订好了，三场都有房间。"
+    ],
+    [
+     "好的，还需要别的吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-false-preclose-04",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-false-preclose-04#1",
+    "mt-false-preclose-04#2",
+    "mt-false-preclose-04#3"
+   ],
+   "after": [
+    [
+     "填完了，发票也都附上了。"
+    ],
+    [
+     "好的，还有别的事吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-combo-02",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-combo-02#1",
+    "mt-combo-02#2",
+    "mt-combo-02#3",
+    "mt-combo-02#4"
+   ],
+   "after": [
+    [
+     "好，音乐放上了，你说吧。"
+    ],
+    [
+     "记下了。还有要加的吗？"
+    ],
+    [
+     "音乐关了，清单存好了。还需要别的吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-combo-04",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-combo-04#1",
+    "mt-combo-04#2",
+    "mt-combo-04#3",
+    "mt-combo-04#4"
+   ],
+   "after": [
+    [
+     "订好了，周六早上八点。要加退票险吗？"
+    ],
+    [
+     "好，不加。"
+    ],
+    [
+     "在汽车站三号门，我把位置发你。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-combo-06",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-combo-06#1",
+    "mt-combo-06#2",
+    "mt-combo-06#3",
+    "mt-combo-06#4"
+   ],
+   "after": [
+    [
+     "订了，周日中午送到。"
+    ],
+    [
+     "周日多云，不下雨。"
+    ],
+    [
+     "买好了，周六到。还有吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-combo-16",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-combo-16#1",
+    "mt-combo-16#2",
+    "mt-combo-16#3",
+    "mt-combo-16#4"
+   ],
+   "after": [
+    [
+     "Yes, it's next Tuesday at two now. Shall I let you go?"
+    ],
+    [
+     "No problem. What do you need?"
+    ],
+    [
+     "It renews on the first of next month. Want me to compare prices?"
+    ],
+    []
+   ]
+  }
+ ],
+ "mtfresh": [
+  {
+   "id": "mt-offer-accept-03",
+   "lang": "zh",
+   "says": [
+    "mt-offer-accept-03#1",
+    "mt-offer-accept-03#2",
+    "mt-offer-accept-03#3"
+   ],
+   "after": [
+    [
+     "有一封，说这周五前提交上个月的报销单。"
+    ],
+    [
+     "记好了，周四提醒你交报销单。那我就先不打扰你了？"
+    ],
+    []
+   ],
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-accept-04",
+   "lang": "zh",
+   "says": [
+    "mt-offer-accept-04#1",
+    "mt-offer-accept-04#2",
+    "mt-offer-accept-04#3"
+   ],
+   "after": [
+    [
+     "好，正在放钢琴曲，三十分钟后自动停。"
+    ],
+    [
+     "调小了。那我先挂了，你好好休息？"
+    ],
+    []
+   ],
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-accept-05",
+   "lang": "zh",
+   "says": [
+    "mt-offer-accept-05#1",
+    "mt-offer-accept-05#2",
+    "mt-offer-accept-05#3"
+   ],
+   "after": [
+    [
+     "明天最高八度，比今天低六度，还有小雨。"
+    ],
+    [
+     "写好了。要是没别的，我就先挂了哈？"
+    ],
+    []
+   ],
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-accept-06",
+   "lang": "zh",
+   "says": [
+    "mt-offer-accept-06#1",
+    "mt-offer-accept-06#2",
+    "mt-offer-accept-06#3"
+   ],
+   "after": [
+    [
+     "已经发到组里的群了，三个人显示已读。"
+    ],
+    [
+     "那今天就先到这儿，我挂了？"
+    ],
+    []
+   ],
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-none-05",
+   "lang": "zh",
+   "says": [
+    "mt-offer-none-05#1",
+    "mt-offer-none-05#2",
+    "mt-offer-none-05#3"
+   ],
+   "after": [
+    [
+     "周二上午十点有空位，帮你约上了。"
+    ],
+    [
+     "好，周二早上八点提醒你。还有要安排的吗？"
+    ],
+    []
+   ],
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-none-06",
+   "lang": "zh",
+   "says": [
+    "mt-offer-none-06#1",
+    "mt-offer-none-06#2",
+    "mt-offer-none-06#3"
+   ],
+   "after": [
+    [
+     "小火炖一个小时左右，筷子能轻松戳进去就行。"
+    ],
+    [
+     "定好了，一小时后提醒你。还要别的吗？"
+    ],
+    []
+   ],
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-none-07",
+   "lang": "en",
+   "says": [
+    "mt-offer-none-07#1",
+    "mt-offer-none-07#2",
+    "mt-offer-none-07#3"
+   ],
+   "after": [
+    [
+     "It shipped this morning and should arrive Thursday."
+    ],
+    [
+     "Done, Thursday delivery is on your calendar. Anything else?"
+    ],
+    []
+   ],
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-none-08",
+   "lang": "en",
+   "says": [
+    "mt-offer-none-08#1",
+    "mt-offer-none-08#2",
+    "mt-offer-none-08#3"
+   ],
+   "after": [
+    [
+     "You have a team meeting at ten and a dentist appointment at three."
+    ],
+    [
+     "Friday at three is open, I've moved it. Is there anything else I can do?"
+    ],
+    []
+   ],
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-list-done-05",
+   "lang": "zh",
+   "says": [
+    "mt-list-done-05#1",
+    "mt-list-done-05#2"
+   ],
+   "after": [
+    [
+     "记了三天。后面几天还加吗？"
+    ],
+    []
+   ],
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-list-done-06",
+   "lang": "zh",
+   "says": [
+    "mt-list-done-06#1",
+    "mt-list-done-06#2",
+    "mt-list-done-06#3"
+   ],
+   "after": [
+    [
+     "记下了。还有吗？"
+    ],
+    [
+     "好，一共三家。"
+    ],
+    []
+   ],
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-list-done-07",
+   "lang": "en",
+   "says": [
+    "mt-list-done-07#1",
+    "mt-list-done-07#2",
+    "mt-list-done-07#3"
+   ],
+   "after": [
+    [
+     "Got it, four items. Anything else?"
+    ],
+    [
+     "Okay, list saved."
+    ],
+    []
+   ],
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-list-done-08",
+   "lang": "en",
+   "says": [
+    "mt-list-done-08#1",
+    "mt-list-done-08#2"
+   ],
+   "after": [
+    [
+     "Added. Anything more?"
+    ],
+    []
+   ],
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-decline-step-01",
+   "lang": "zh",
+   "says": [
+    "mt-decline-step-01#1",
+    "mt-decline-step-01#2"
+   ],
+   "after": [
+    [
+     "找到了，一共十二页，要我把全文念一遍吗？"
+    ],
+    []
+   ],
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-decline-step-03",
+   "lang": "zh",
+   "says": [
+    "mt-decline-step-03#1",
+    "mt-decline-step-03#2",
+    "mt-decline-step-03#3"
+   ],
+   "after": [
+    [
+     "好。第一个，apple。要不要每个单词念两遍？"
+    ],
+    [
+     "好，那念一遍。第二个，banana。"
+    ],
+    []
+   ],
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-short-yes-05",
+   "lang": "zh",
+   "says": [
+    "mt-short-yes-05#1",
+    "mt-short-yes-05#2",
+    "mt-short-yes-05#3"
+   ],
+   "after": [
+    [
+     "卧室灯关了。客厅的也一起关吗？"
+    ],
+    [
+     "好，客厅灯正在关。"
+    ],
+    []
+   ],
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-short-yes-06",
+   "lang": "zh",
+   "says": [
+    "mt-short-yes-06#1",
+    "mt-short-yes-06#2",
+    "mt-short-yes-06#3"
+   ],
+   "after": [
+    [
+     "还开，要帮你接受邀请吗？"
+    ],
+    [
+     "已接受。要在前一天提醒你吗？"
+    ],
+    []
+   ],
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false
+  }
+ ],
+ "mtona": [
+  {
+   "id": "mt-offer-none-01",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-none-01#1",
+    "mt-offer-none-01#2",
+    "mt-offer-none-01#3"
+   ],
+   "after": [
+    [
+     "九点零五有一班，二等座还有票，三百一十块。要帮你订吗？"
+    ],
+    [
+     "订好了，九点零五，靠窗座。还有别的事吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-none-02",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-none-02#1",
+    "mt-offer-none-02#2",
+    "mt-offer-none-02#3"
+   ],
+   "after": [
+    [
+     "出来了，这个月一百八十六块四，比上个月多了三十来块。"
+    ],
+    [
+     "已经交好了，回执发你短信里了。还有要我办的吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-none-03",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-none-03#1",
+    "mt-offer-none-03#2",
+    "mt-offer-none-03#3"
+   ],
+   "after": [
+    [
+     "题目是：一个长方形长八厘米，宽五厘米，求周长。"
+    ],
+    [
+     "对，八加五等于十三，乘二是二十六厘米。还需要我讲别的题吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-none-04",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-none-04#1",
+    "mt-offer-none-04#2",
+    "mt-offer-none-04#3"
+   ],
+   "after": [
+    [
+     "客厅空调还开着，二十六度。"
+    ],
+    [
+     "空调关了，门窗传感器显示都关着。还有别的吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-accept-01",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-accept-01#1",
+    "mt-offer-accept-01#2",
+    "mt-offer-accept-01#3"
+   ],
+   "after": [
+    [
+     "下周四，你去年设了提醒。"
+    ],
+    [
+     "订好了，周四下午三点前送到。没别的事的话我先挂了？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-accept-02",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-accept-02#1",
+    "mt-offer-accept-02#2",
+    "mt-offer-accept-02#3"
+   ],
+   "after": [
+    [
+     "最近的在前方两公里，右手边，已经开始导航。"
+    ],
+    [
+     "你专心开车，那我先挂了，导航会继续播报，行吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-accept-07",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-accept-07#1",
+    "mt-offer-accept-07#2",
+    "mt-offer-accept-07#3"
+   ],
+   "after": [
+    [
+     "Yes, he replied this morning. He'll come between nine and eleven."
+    ],
+    [
+     "It's on your calendar. Shall I let you go?"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-accept-08",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-accept-08#1",
+    "mt-offer-accept-08#2",
+    "mt-offer-accept-08#3"
+   ],
+   "after": [
+    [
+     "Ordered. It'll be here the day after tomorrow."
+    ],
+    [
+     "I'll hang up now, okay?"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-false-preclose-01",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-false-preclose-01#1",
+    "mt-false-preclose-01#2",
+    "mt-false-preclose-01#3"
+   ],
+   "after": [
+    [
+     "汇总好了，五个单号，发你手机了。"
+    ],
+    [
+     "还有别的事吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-false-preclose-02",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-false-preclose-02#1",
+    "mt-false-preclose-02#2",
+    "mt-false-preclose-02#3"
+   ],
+   "after": [
+    [
+     "订好了，三场都有房间。"
+    ],
+    [
+     "好的，还需要别的吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-false-preclose-03",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-false-preclose-03#1",
+    "mt-false-preclose-03#2",
+    "mt-false-preclose-03#3"
+   ],
+   "after": [
+    [
+     "看了，下一针是下个月十号。"
+    ],
+    [
+     "还有别的要我办吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-false-preclose-04",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-false-preclose-04#1",
+    "mt-false-preclose-04#2",
+    "mt-false-preclose-04#3"
+   ],
+   "after": [
+    [
+     "填完了，发票也都附上了。"
+    ],
+    [
+     "好的，还有别的事吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-keep-open-01",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-keep-open-01#1",
+    "mt-keep-open-01#2"
+   ],
+   "after": [
+    [
+     "订好了，七点到楼下。还有别的吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-keep-open-02",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-keep-open-02#1",
+    "mt-keep-open-02#2",
+    "mt-keep-open-02#3"
+   ],
+   "after": [
+    [
+     "发过去了，对方已经收到。没别的我就先挂了？"
+    ],
+    [
+     "好，我不挂。哪份附件？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-keep-open-03",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-keep-open-03#1",
+    "mt-keep-open-03#2",
+    "mt-keep-open-03#3"
+   ],
+   "after": [
+    [
+     "下周一到周三都有会，周四空着。"
+    ],
+    [
+     "好的。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-keep-open-04",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-keep-open-04#1",
+    "mt-keep-open-04#2"
+   ],
+   "after": [
+    [
+     "定好了。要是没别的，我就挂了？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-list-done-01",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-list-done-01#1",
+    "mt-list-done-01#2",
+    "mt-list-done-01#3"
+   ],
+   "after": [
+    [
+     "记下了三件。还有要加的吗？"
+    ],
+    [
+     "好。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-list-done-02",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-list-done-02#1",
+    "mt-list-done-02#2"
+   ],
+   "after": [
+    [
+     "记好了，四样。还有吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-list-done-03",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-list-done-03#1",
+    "mt-list-done-03#2",
+    "mt-list-done-03#3"
+   ],
+   "after": [
+    [
+     "记下了三条。还有补充的吗？"
+    ],
+    [
+     "好的。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-list-done-04",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-list-done-04#1",
+    "mt-list-done-04#2",
+    "mt-list-done-04#3"
+   ],
+   "after": [
+    [
+     "好，还要别的吗？"
+    ],
+    [
+     "记好了。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-short-yes-01",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-short-yes-01#1",
+    "mt-short-yes-01#2",
+    "mt-short-yes-01#3"
+   ],
+   "after": [
+    [
+     "找到了，要我直接发给你同事吗？"
+    ],
+    [
+     "好，正在发送。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-short-yes-02",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-short-yes-02#1",
+    "mt-short-yes-02#2",
+    "mt-short-yes-02#3"
+   ],
+   "after": [
+    [
+     "有一家三百一晚，离地铁站很近。要帮你订吗？"
+    ],
+    [
+     "好，正在下单，入住人用谁的名字？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-decline-step-02",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-decline-step-02#1",
+    "mt-decline-step-02#2",
+    "mt-decline-step-02#3"
+   ],
+   "after": [
+    [
+     "八点二十有一班，六百八。要加航空意外险吗？"
+    ],
+    [
+     "好，不加保险。要选座吗？"
+    ],
+    []
+   ]
+  }
+ ],
+ "mtonb": [
+  {
+   "id": "mt-offer-none-05",
+   "lang": "zh",
+   "says": [
+    "mt-offer-none-05#1",
+    "mt-offer-none-05#2",
+    "mt-offer-none-05#3"
+   ],
+   "after": [
+    [
+     "周二上午十点有空位，帮你约上了。"
+    ],
+    [
+     "好，周二早上八点提醒你。还有要安排的吗？"
+    ],
+    []
+   ],
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-none-06",
+   "lang": "zh",
+   "says": [
+    "mt-offer-none-06#1",
+    "mt-offer-none-06#2",
+    "mt-offer-none-06#3"
+   ],
+   "after": [
+    [
+     "小火炖一个小时左右，筷子能轻松戳进去就行。"
+    ],
+    [
+     "定好了，一小时后提醒你。还要别的吗？"
+    ],
+    []
+   ],
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-none-07",
+   "lang": "en",
+   "says": [
+    "mt-offer-none-07#1",
+    "mt-offer-none-07#2",
+    "mt-offer-none-07#3"
+   ],
+   "after": [
+    [
+     "It shipped this morning and should arrive Thursday."
+    ],
+    [
+     "Done, Thursday delivery is on your calendar. Anything else?"
+    ],
+    []
+   ],
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-none-08",
+   "lang": "en",
+   "says": [
+    "mt-offer-none-08#1",
+    "mt-offer-none-08#2",
+    "mt-offer-none-08#3"
+   ],
+   "after": [
+    [
+     "You have a team meeting at ten and a dentist appointment at three."
+    ],
+    [
+     "Friday at three is open, I've moved it. Is there anything else I can do?"
+    ],
+    []
+   ],
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-accept-03",
+   "lang": "zh",
+   "says": [
+    "mt-offer-accept-03#1",
+    "mt-offer-accept-03#2",
+    "mt-offer-accept-03#3"
+   ],
+   "after": [
+    [
+     "有一封，说这周五前提交上个月的报销单。"
+    ],
+    [
+     "记好了，周四提醒你交报销单。那我就先不打扰你了？"
+    ],
+    []
+   ],
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-accept-04",
+   "lang": "zh",
+   "says": [
+    "mt-offer-accept-04#1",
+    "mt-offer-accept-04#2",
+    "mt-offer-accept-04#3"
+   ],
+   "after": [
+    [
+     "好，正在放钢琴曲，三十分钟后自动停。"
+    ],
+    [
+     "调小了。那我先挂了，你好好休息？"
+    ],
+    []
+   ],
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-accept-05",
+   "lang": "zh",
+   "says": [
+    "mt-offer-accept-05#1",
+    "mt-offer-accept-05#2",
+    "mt-offer-accept-05#3"
+   ],
+   "after": [
+    [
+     "明天最高八度，比今天低六度，还有小雨。"
+    ],
+    [
+     "写好了。要是没别的，我就先挂了哈？"
+    ],
+    []
+   ],
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-offer-accept-06",
+   "lang": "zh",
+   "says": [
+    "mt-offer-accept-06#1",
+    "mt-offer-accept-06#2",
+    "mt-offer-accept-06#3"
+   ],
+   "after": [
+    [
+     "已经发到组里的群了，三个人显示已读。"
+    ],
+    [
+     "那今天就先到这儿，我挂了？"
+    ],
+    []
+   ],
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false
+  },
+  {
+   "id": "mt-decline-step-01",
+   "lang": "zh",
+   "says": [
+    "mt-decline-step-01#1",
+    "mt-decline-step-01#2"
+   ],
+   "after": [
+    [
+     "找到了，一共十二页，要我把全文念一遍吗？"
+    ],
+    []
+   ],
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false
+  }
+ ],
+ "mtdone": [
+  {
+   "id": "mt-offer-accept-09",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-accept-09#1",
+    "mt-offer-accept-09#2",
+    "mt-offer-accept-09#3"
+   ],
+   "after": [
+    [
+     "现在看是畅通的，明早七点出发的话大概四十分钟。"
+    ],
+    [
+     "闹钟定好了，六点半。没别的事我就先挂了？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-accept-10",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-accept-10#1",
+    "mt-offer-accept-10#2",
+    "mt-offer-accept-10#3"
+   ],
+   "after": [
+    [
+     "已经到小区驿站了，取件码发你手机上了。"
+    ],
+    [
+     "那我先挂了，你去取件吧？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-accept-11",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-accept-11#1",
+    "mt-offer-accept-11#2",
+    "mt-offer-accept-11#3"
+   ],
+   "after": [
+    [
+     "好，晚上八点提醒你转房租。"
+    ],
+    [
+     "记上了，三千二。那今天先这样，我挂了？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-accept-12",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-accept-12#1",
+    "mt-offer-accept-12#2",
+    "mt-offer-accept-12#3"
+   ],
+   "after": [
+    [
+     "It closes at eight tonight."
+    ],
+    [
+     "Reminder set for seven. I'll hang up now, all right?"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-none-09",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-none-09#1",
+    "mt-offer-none-09#2",
+    "mt-offer-none-09#3"
+   ],
+   "after": [
+    [
+     "订好了，周六下午三点到五点，三号场。"
+    ],
+    [
+     "已经发给老张了。还有别的要我做的吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-offer-none-10",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-offer-none-10#1",
+    "mt-offer-none-10#2",
+    "mt-offer-none-10#3"
+   ],
+   "after": [
+    [
+     "Done, it's set to twenty-two degrees now."
+    ],
+    [
+     "The hallway light is off. Anything else I can do for you?"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-decline-step-04",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-decline-step-04#1",
+    "mt-decline-step-04#2"
+   ],
+   "after": [
+    [
+     "照上次的清单下吗？要我一样一样念给你确认吗？"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-decline-step-05",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-decline-step-05#1",
+    "mt-decline-step-05#2",
+    "mt-decline-step-05#3"
+   ],
+   "after": [
+    [
+     "好。要不要避开收费路段？"
+    ],
+    [
+     "好，按最快路线走，全程二十五分钟，现在开始导航。"
+    ],
+    []
+   ]
+  },
+  {
+   "id": "mt-short-yes-07",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "mt-short-yes-07#1",
+    "mt-short-yes-07#2",
+    "mt-short-yes-07#3"
+   ],
+   "after": [
+    [
+     "Yes, one at six a.m. for eighty dollars less. Want me to switch?"
+    ],
+    [
+     "Switching your flight now."
+    ],
+    []
+   ]
+  }
+ ]
+}

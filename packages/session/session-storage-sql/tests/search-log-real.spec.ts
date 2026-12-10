@@ -2,20 +2,52 @@
 import { afterEach, expect, it } from 'vitest'
 import type { SessionId, SessionRevision } from '@omne-harness/session-contract'
 import { compileQuery } from '@omne-harness/session-search'
+import { randomUUID } from 'node:crypto'
+import { registerSessionProjector } from '../src/committed.ts'
 import { createSessionSearchLog } from '../src/search-log.ts'
-import { openRealApp, TENANT_A, TENANT_B, type RealApp } from './fixtures/real-provider.ts'
+import { SESSION_DIRECTORY } from '../src/session-projection.ts'
+import { openRealApp, TENANT_A, TENANT_B, textOf, type RealApp } from './fixtures/real-provider.ts'
 
 const apps: RealApp[] = []
 afterEach(async () => {
   for (const app of apps.splice(0)) await app.dispose()
 })
 
+/** Writes what each session commit leaves for the tenant's list, as the assembly's projector does. */
+async function projecting(app: RealApp): Promise<() => Promise<void>> {
+  const combination = await app.register('directory/1', [SESSION_DIRECTORY])
+  const landed: Promise<unknown>[] = []
+  registerSessionProjector(app.storage, facts => {
+    landed.push(
+      app.storage.commit({
+        identity: {
+          scope: { kind: 'tenant', tenant: textOf(TENANT_A) },
+          transactionDomain: app.domainOf(TENANT_A),
+          operation: 'session.directory',
+          protocolVersion: '2',
+          operationKey: randomUUID(),
+          recall: 'never',
+        },
+        combinationVersion: combination.combinationVersion,
+        manifestDigest: combination.manifestDigest,
+        commands: [{ participant: SESSION_DIRECTORY, facts }],
+      }),
+    )
+  })
+  return async () => {
+    for (const result of await Promise.all(landed.splice(0)))
+      expect(result).toHaveProperty('kind', 'committed')
+  }
+}
+
 it('reads sessions, commits and single entries through the read handlers of the real provider', async () => {
   const app = await openRealApp()
   apps.push(app)
+  const settled = await projecting(app)
   expect(await app.create(TENANT_A)).toHaveProperty('ok')
   expect(await app.accept(TENANT_A, 'session-1', 'one', 'the first words')).toHaveProperty('ok')
   expect(await app.accept(TENANT_A, 'session-1', 'two', 'the second words')).toHaveProperty('ok')
+  await settled()
   const log = createSessionSearchLog({ storage: app.storage, domains: app.domains })
 
   const before = await log.stamp(TENANT_A)

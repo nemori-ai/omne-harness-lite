@@ -10,6 +10,7 @@ import type { SystemPrincipal } from '@omne-harness/identity'
 import type { SqlStorage, TenantDomainLookup, TenantDomains } from '@omne-harness/sql-contract'
 import {
   storageKey,
+  slotDomainLookupKey,
   tenantDomainLookupKey,
   tenantDomainsKey,
 } from '@omne-harness/sql-contract/cordis'
@@ -27,6 +28,7 @@ import {
   toolStartAuthorityKey,
   toolStartFenceKey,
 } from '@omne-harness/tool-cordis-contract/cordis'
+import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
 import { createSqlToolBodyStore, createSqlToolLedgerStore } from '@omne-harness/tool-storage-sql'
 import {
   closeEnvironmentSchemaProvider,
@@ -35,7 +37,11 @@ import {
 import { defineRow, type RowHandle } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import { createReleaseBodySchemas } from '../../entry/tool-body-schemas.ts'
-import { compositeManifestDigest } from '../session-storage/composite.ts'
+import {
+  SLOT_DOMAIN_PARTICIPANTS,
+  TENANT_DOMAIN_PARTICIPANTS,
+  compositeManifestDigest,
+} from '../session-storage/composite.ts'
 import { storageCatalog } from '../storage/catalog.ts'
 import { mountToolHitl } from '../tool-hitl/mount.ts'
 import { ensureToolRuntimeBundle, type ToolLostContact } from './bundle.ts'
@@ -46,22 +52,27 @@ import { awaitBundle, toolRuntimeHolder } from './holder.ts'
 const INTEGRATOR = { [executionEnvironmentKey]: { caller: 'integrator' as const } }
 
 function mountSql(ctx: Context, config: ToolRuntimeConfig): void {
-  const manifest = compositeManifestDigest(storageCatalog())
-  if (manifest.kind === 'invalid')
+  const slotManifest = compositeManifestDigest(storageCatalog(), SLOT_DOMAIN_PARTICIPANTS)
+  const tenantManifest = compositeManifestDigest(storageCatalog(), TENANT_DOMAIN_PARTICIPANTS)
+  if (slotManifest.kind === 'invalid' || tenantManifest.kind === 'invalid')
     throw new Error(
-      `tool-records: the session composite is not registrable: ${manifest.diagnostic}`,
+      `tool-records: the session composite is not registrable: ${slotManifest.kind === 'invalid' ? slotManifest.diagnostic : tenantManifest.kind === 'invalid' ? tenantManifest.diagnostic : ''}`,
     )
   const storage = ctx.get(storageKey) as SqlStorage
   const domains = ctx.get(tenantDomainLookupKey) as TenantDomainLookup
+  const slotDomains = ctx.get(slotDomainLookupKey) as TenantDomainLookup
   const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>
   const scanner = ctx.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY) as SystemPrincipal
-  const options = {
+  const slotOptions = {
     storage,
-    domains,
-    combination: { combinationVersion: config.combinationVersion, manifestDigest: manifest.digest },
+    domains: slotDomains,
+    combination: {
+      combinationVersion: config.combinationVersion,
+      manifestDigest: slotManifest.digest,
+    },
   }
   const store = createSqlToolLedgerStore({
-    ...options,
+    ...slotOptions,
     tenants: () => directory.enumerate({ principal: scanner }),
   })
   const holder = toolRuntimeHolder(ctx)
@@ -74,10 +85,22 @@ function mountSql(ctx: Context, config: ToolRuntimeConfig): void {
         createToolLifecycleTelemetry(() => ctx.get(telemetryKey, false), processInstance),
       ),
     },
-    bodies: { store: createSqlToolBodyStore({ ...options, permitKey, clock }), permitKey, clock },
+    bodies: {
+      store: createSqlToolBodyStore({ ...slotOptions, permitKey, clock }),
+      permitKey,
+      clock,
+    },
+    peers: unitPeersOf(storage),
   })
   holder.sql = sql
-  mountToolHitl(ctx, options)
+  mountToolHitl(ctx, {
+    storage,
+    domains,
+    combination: {
+      combinationVersion: config.combinationVersion,
+      manifestDigest: tenantManifest.digest,
+    },
+  })
   ctx.effect(
     () => () => {
       if (holder.sql === sql) holder.sql = null
@@ -92,6 +115,7 @@ const recordsPluginOf = (input: ToolRecordsRowInput): Plugin.Object => ({
   name: 'tool-records',
   inject: [
     storageKey,
+    slotDomainLookupKey,
     tenantDomainLookupKey,
     tenantDomainsKey,
     TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
@@ -133,6 +157,7 @@ export function createToolRecordsRow(input: ToolRecordsRowInput = {}) {
       ],
       injects: [
         storageKey,
+        slotDomainLookupKey,
         tenantDomainLookupKey,
         tenantDomainsKey,
         TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { impliedKey } from '@omne-harness/goal-contract'
+import { impliedKey, STALL_LIMIT } from '@omne-harness/goal-contract'
 import type {
   CheckAnswer,
   GoalDraft,
@@ -499,14 +499,14 @@ describe('a self-driving session nobody set a goal for', () => {
     const stalled = await driving()
     stalled.decisions.answer(ask => replyOf(ask, 'fails'))
     const answers: string[] = []
-    for (const call of ['c1', 'c2', 'c3', 'c4', 'c5'])
-      answers.push(value(await stalled.observe(call)).kind)
-    expect(answers).toEqual(['continue', 'continue', 'continue', 'pass', 'pass'])
+    for (let call = 1; call <= STALL_LIMIT + 2; call += 1)
+      answers.push(value(await stalled.observe(`c${String(call)}`)).kind)
+    expect(answers).toEqual([...Array<string>(STALL_LIMIT).fill('continue'), 'pass', 'pass'])
     expect(stalled.implied()[0]?.state).toMatchObject({
       status: 'settled',
       outcome: { kind: 'stalled' },
     })
-    expect(stalled.decisions.asked).toHaveLength(4)
+    expect(stalled.decisions.asked).toHaveLength(STALL_LIMIT + 1)
     const mute = await driving()
     expect(value(await mute.observe())).toEqual({ kind: 'pass' })
     expect(mute.implied()[0]?.state).toMatchObject({ outcome: { kind: 'judge-unavailable' } })

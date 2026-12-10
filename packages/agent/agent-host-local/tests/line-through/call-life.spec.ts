@@ -129,3 +129,61 @@ describe('a tool call Tool never took though the record holds its reference', ()
     expect(entries.some(entry => entry.kind === 'custody')).toBe(false)
   })
 })
+
+describe('the slot a tool call is handed to', () => {
+  const intents = (commits: readonly LoopJournalCommit<unknown>[]) =>
+    commits.flatMap(commit =>
+      commit.effects.flatMap(effect =>
+        effect.pending.kind === 'tool' && effect.pending.association === 'intent'
+          ? [effect.pending]
+          : [],
+      ),
+    )
+
+  it('is named in the intent as Tool said it when asked for this request, and the call is handed over with that name', async () => {
+    const w = await openLoop(worlds, reader, {
+      model: silent,
+      tool: () => ({ content: [replyText('read', 'read')] }),
+    })
+    w.tools.placing.always(async () => 'worker-2')
+    const commits = committedTo(w)
+    await w.createSession('placed')
+    await w.runRound(1, 'read it', 15_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(intents(commits).map(intent => intent.slot)).toEqual(['worker-2'])
+    expect(w.tools.placing.calls).toHaveLength(1)
+    const [handed] = w.tools.invoke.calls
+    expect(handed?.slot).toBe('worker-2')
+    expect(w.tools.placing.calls[0]?.request).toEqual(handed?.request)
+  })
+
+  it('is named by neither the intent nor the hand-over where Tool names none', async () => {
+    const w = await openLoop(worlds, reader, {
+      model: silent,
+      tool: () => ({ content: [replyText('read', 'read')] }),
+    })
+    const commits = committedTo(w)
+    await w.createSession('unplaced')
+    await w.runRound(1, 'read it', 15_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    const [intent] = intents(commits)
+    expect(intent).toBeDefined()
+    expect(intent).not.toHaveProperty('slot')
+    expect(w.tools.invoke.calls[0]).not.toHaveProperty('slot')
+  })
+
+  it('goes to the same slot when the call is handed over again, without asking Tool where a second time', async () => {
+    const w = await openLoop(worlds, reader, {
+      model: silent,
+      tool: () => ({ content: [replyText('read', 'read')] }),
+    })
+    w.tools.placing.once(async () => 'worker-2')
+    w.tools.placing.always(async () => 'worker-3')
+    w.tools.invoke.once(async () => ({ kind: 'association-unknown' }))
+    await w.createSession('placed-again')
+    await w.runRound(1, 'read it', 15_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(w.tools.invoke.calls.map(call => call.slot)).toEqual(['worker-2', 'worker-2'])
+    expect(w.tools.placing.calls).toHaveLength(1)
+  })
+})

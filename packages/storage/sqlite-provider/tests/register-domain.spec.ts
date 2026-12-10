@@ -41,8 +41,10 @@ function envOf(catalog: SqlMaterialCatalog): WorkerEnv {
     groupMaxInputBytes: config.groupMaxInputBytes,
     groupMaxResponseReservationBytes: config.groupMaxResponseReservationBytes,
     groupMaxExecutionSliceMs: 1000,
+    writeSetLingerMs: 0,
     generation: 1,
     statementReadings: false,
+    exclusive: false,
     checkpointIntervalMs: config.checkpointIntervalMs,
     checkpointWalBytes: config.checkpointWalBytes,
     walReadPauseBytes: config.walReadPauseBytes,
@@ -72,7 +74,7 @@ beforeEach(async () => {
   built = await buildMaterials(workspace, { journal: 'ok' })
   env = envOf(built.catalog)
   await mkdir(dirname(domainFile(workspace)), { recursive: true })
-  state = { db: null, modules: new ModuleCache(), writeGeneration: null }
+  state = { db: null, modules: new ModuleCache(), writeGeneration: null, scope: null }
   expect((await openDomain(env, state, spec('v1', BOTH))).kind).toBe('ready')
 })
 

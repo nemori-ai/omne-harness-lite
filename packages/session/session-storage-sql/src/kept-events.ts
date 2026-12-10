@@ -35,8 +35,8 @@ function folded(before: Kept | undefined, page: Page): Kept | null {
   return { first, last: last(first), head, events: [...events] }
 }
 
-export function keptAfter(executions: KeptExecutions, carried: string): KeptExecutions {
-  for (const { execution, page } of JSON.parse(carried) as Touched[]) {
+export function keptAfter(executions: KeptExecutions, carried: JsonValue): KeptExecutions {
+  for (const { execution, page } of carried as unknown as Touched[]) {
     const kept = page === null ? null : folded(executions.get(execution), page)
     if (kept === null) executions.delete(execution)
     else executions.set(execution, kept)

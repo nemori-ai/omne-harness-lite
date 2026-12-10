@@ -313,6 +313,7 @@ function optionsOf(scene: Scene, over: Partial<ModelSendStagePluginOptions> = {}
   return {
     families: FAMILIES,
     coordinator: scene.memory.controls.send.coordinator,
+    clock: { now: () => new Date().toISOString() },
     network: { maxConnections: 2, idleConnectionTimeoutMs: 1_000 },
     routes: ROUTES,
     transportLimits: TRANSPORT_LIMITS,

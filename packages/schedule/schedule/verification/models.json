@@ -178,6 +178,24 @@
       "expected": "temporal"
     },
     {
+      "name": "slot-positive-rest",
+      "model": "models/ScheduleSlotDisposition.tla",
+      "config": "models/slot-positive-rest.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "slot-negative-rest-window",
+      "model": "models/ScheduleSlotDisposition.tla",
+      "config": "models/slot-negative-rest-window.cfg",
+      "expected": "temporal"
+    },
+    {
+      "name": "slot-negative-rest-wake",
+      "model": "models/ScheduleSlotDisposition.tla",
+      "config": "models/slot-negative-rest-wake.cfg",
+      "expected": "temporal"
+    },
+    {
       "name": "job-positive-wait",
       "model": "models/ScheduleJobExecution.tla",
       "config": "models/job-positive-wait.cfg",
@@ -242,6 +260,42 @@
       "model": "models/ScheduleJobExecution.tla",
       "config": "models/job-negative-overwrite.cfg",
       "expected": "OutcomeFixed"
+    },
+    {
+      "name": "waiting-positive",
+      "model": "models/ScheduleJobWaiting.tla",
+      "config": "models/waiting-positive.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "waiting-negative-blocked",
+      "model": "models/ScheduleJobWaiting.tla",
+      "config": "models/waiting-negative-blocked.cfg",
+      "expected": "WastedNeedsAChange"
+    },
+    {
+      "name": "waiting-negative-again",
+      "model": "models/ScheduleJobWaiting.tla",
+      "config": "models/waiting-negative-again.cfg",
+      "expected": "CommitsBounded"
+    },
+    {
+      "name": "waiting-negative-stale",
+      "model": "models/ScheduleJobWaiting.tla",
+      "config": "models/waiting-negative-stale.cfg",
+      "expected": "UnknownOnlyWhenLost"
+    },
+    {
+      "name": "waiting-witness-wasted",
+      "model": "models/ScheduleJobWaiting.tla",
+      "config": "models/waiting-witness-wasted.cfg",
+      "expected": "NeverWasted"
+    },
+    {
+      "name": "waiting-witness-unavailable",
+      "model": "models/ScheduleJobWaiting.tla",
+      "config": "models/waiting-witness-unavailable.cfg",
+      "expected": "NeverUnavailable"
     }
   ]
 }

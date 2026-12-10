@@ -44,7 +44,11 @@ import {
   manifestDigest,
   type SqlMaterialCatalog,
 } from '@omne-harness/sql-contract'
-import { createSqliteStorage, type SqliteStorageConfig } from '@omne-harness/sqlite-provider'
+import {
+  createSqliteStorage,
+  type SqliteStorageConfig,
+  localDurableFiles,
+} from '@omne-harness/sqlite-provider'
 
 export function tenantOf(account: string): TenantId {
   const parsed = tenantCodec.parse(
@@ -206,6 +210,7 @@ export async function openTenant(tenant: TenantId) {
   const listeners = new Set<() => void>()
   const book = createHeldBook(tenantRef)
   const assets = createAssetsLocal({
+    packageDurability: localDurableFiles,
     storage: opened.storage,
     domain: opened.domain,
     combinationVersion: opened.combination.combinationVersion,

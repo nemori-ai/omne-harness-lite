@@ -160,6 +160,7 @@ describe('the agent-instances row: declaration', () => {
     expect(declaration).toEqual({
       row: 'agent-instances',
       implementation: 'real',
+      swap: 'rerun',
       manifest: {
         provides: ['agentInstances'],
         injects: ['agentPublicationAuthority', 'agentAccessCheck'],

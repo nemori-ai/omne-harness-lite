@@ -10,11 +10,13 @@
 
 ## 入口 `./cordis` · `cordis.d.ts`
 
+- `DRB_WRITES` · `cordis.d.ts`
 - `DrbChangeListener` · `cordis.d.ts`
 - `DrbChangesService` · `cordis.d.ts`
 - `DrbPortsService` · `cordis.d.ts`
 - `DrbResourcesService` · `cordis.d.ts`
 - `DrbService` · `cordis.d.ts`
+- `DrbWrite` · `cordis.d.ts`
 - `RESOURCE_KIND_EXAMPLE` · `cordis.d.ts`
 - `ScopeOf` · `cordis.d.ts`
 - `drbChangesKey` · `cordis.d.ts`
@@ -64,13 +66,29 @@ export declare abstract class DrbPortsService extends Service {
     abstract current(): DrbPorts;
 }
 export declare const drbPortsKey = "drbPorts";
-export type DrbChangeListener = (tenant: TenantId) => void;
+export declare const DRB_WRITES: readonly [
+    'create',
+    'adjust',
+    'sleep',
+    'operation',
+    'note',
+    'close',
+    'pending',
+    'dropOutbox'
+];
+export type DrbWrite = (typeof DRB_WRITES)[number];
+export type DrbChangeListener = (tenant: TenantId, write?: DrbWrite) => void;
 export declare abstract class DrbChangesService extends Service {
     static readonly provide = "drbChanges";
     constructor(ctx: Context);
     abstract subscribe(listener: DrbChangeListener): () => void;
 }
 export declare const drbChangesKey = "drbChanges";
+declare module '@deepseek-ai/cordis' {
+    interface Events {
+        'drb-cordis-contract/users-changed'(tenant: TenantId, how: 'moved' | 'busy'): void;
+    }
+}
 ```
 
 ## 声明文件 `index.d.ts`

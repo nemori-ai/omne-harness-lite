@@ -34,6 +34,8 @@ export function createReceptionMaintenance<P>(
       let targets: readonly ModelReceptionTarget[]
       try {
         const found = await dependencies.targets.forExecution(input)
+        if ('failure' in found && found.failure.kind === 'terminal')
+          return succeed(receptionReport(state, scopeOf(input.access, [])))
         if ('failure' in found)
           return found.failure.kind === 'denied'
             ? fail(maintenanceDenied())

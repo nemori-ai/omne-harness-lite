@@ -80,6 +80,7 @@ function config(overrides: Partial<LocalModelConfig<Principal>> = {}): LocalMode
     },
     commands: memory.dependencies.commands,
     coordinator: memory.controls.send.coordinator,
+    clock: { now: () => new Date().toISOString() },
     families: composeFamilies([]),
     network: { maxConnections: 1, idleConnectionTimeoutMs: 1_000 },
     routes: {
@@ -308,6 +309,46 @@ describe('the resources of the assembly', () => {
       },
     })
     expect(local.materialization).toBe(reader)
+    await local.close()
+  })
+
+  it('gives the transport the clock of Model, so that both tell the same time', async () => {
+    const observed = observedFactories()
+    let instant = '2026-12-09T00:00:00.000Z'
+    let now: (() => number) | undefined
+    const local = assembleOver({
+      config: config({ clock: { now: () => instant } }),
+      factories: {
+        ...observed.factories,
+        createSendResources(input) {
+          now = input.now
+          return observed.factories.createSendResources(input)
+        },
+      },
+    })
+    expect(now?.()).toBe(Date.parse('2026-12-09T00:00:00.000Z'))
+    instant = '2026-12-09T01:00:00.000Z'
+    expect(now?.()).toBe(Date.parse('2026-12-09T01:00:00.000Z'))
+    await local.close()
+  })
+
+  it('gives no moment when the clock of Model throws: no mark is then taken as live', async () => {
+    const observed = observedFactories()
+    let now: (() => number) | undefined
+    const refusing = () => {
+      throw new TypeError('no reading')
+    }
+    const local = assembleOver({
+      config: config({ clock: { now: refusing } }),
+      factories: {
+        ...observed.factories,
+        createSendResources(input) {
+          now = input.now
+          return observed.factories.createSendResources(input)
+        },
+      },
+    })
+    expect(now?.()).toBeNaN()
     await local.close()
   })
 

@@ -33,6 +33,7 @@ import {
   type ToolInstant,
 } from '@omne-harness/tool-contract/provider'
 import { commandBytes, definitionsByAdoption, stageDefinitions } from './definition-writes.ts'
+import type { DefinitionMemory } from './definition-memory.ts'
 import { NotJsonError } from './json.ts'
 import { keeping, LedgerKeeper } from './ledger-keeper.ts'
 import {
@@ -169,7 +170,7 @@ function keeperOf(storage: SqlStorage): LedgerKeeper {
   return keeper
 }
 
-function ledgerCommitOver(options: SqlToolStorageOptions) {
+function ledgerCommitOver(options: SqlToolStorageOptions, memory: DefinitionMemory) {
   return async (input: LedgerCommitInput): Promise<LedgerCommit> => {
     if (!(input.asserts ?? []).every(assertion => sameTenant(input.domain, assertion.domain)))
       return { kind: 'rejected', reason: 'an assertion names a domain of another tenant' }
@@ -200,14 +201,21 @@ function ledgerCommitOver(options: SqlToolStorageOptions) {
           resolved.at,
           prepared.definitions,
           commandBytes(facts),
+          memory,
         )
         if (staged.kind === 'failed')
           return { kind: 'failed', commit: unavailable(staged.diagnostic) }
         const answer = await options.storage.commit(
           requestOf(options, resolved.at, { ...facts, definitions: staged.facts }),
         )
+        const attempted = prepared.definitions.map(item => item.digest)
+        if (answer.kind === 'committed') {
+          memory.noteHeld(resolved.at.tenant, attempted)
+          for (const fact of staged.facts) memory.forgetAdoption(resolved.at.tenant, fact.adoption)
+        } else if (answer.kind === 'unknown') memory.forget(resolved.at.tenant, attempted)
         if (!lacksDefinition(answer) || attempt >= DEFINITION_ATTEMPTS)
           return { kind: 'answered', answer }
+        memory.forget(resolved.at.tenant, attempted)
       }
     }
     try {
@@ -224,8 +232,9 @@ function ledgerCommitOver(options: SqlToolStorageOptions) {
 }
 
 export function createSqlToolLedgerStore(options: SqlToolLedgerStoreOptions): SqlToolLedgerStore {
+  const keeper = keeperOf(options.storage)
   return {
-    ...storeOver(options, ledgerCommitOver(options)),
+    ...storeOver(options, ledgerCommitOver(options, keeper.definitions), keeper),
     scanPending: pendingScanOver(options),
     usage: usageReadOver(options),
   }
@@ -234,6 +243,7 @@ export function createSqlToolLedgerStore(options: SqlToolLedgerStoreOptions): Sq
 function storeOver(
   options: SqlToolStorageOptions,
   commit: (input: LedgerCommitInput) => Promise<LedgerCommit>,
+  keeper: LedgerKeeper,
 ): Omit<SqlToolLedgerStore, 'scanPending' | 'usage'> {
   const read = async (domain: LedgerDomain): Promise<LedgerRead> => {
     const answer = await readStored(options, domain, null)
@@ -279,8 +289,14 @@ function storeOver(
   ): Promise<LedgerDefinitionRead> => {
     const resolved = await resolveTenant(options, tenant)
     if (resolved.kind !== 'ready') return unavailable(resolved.diagnostic)
-    const read = await definitionsByAdoption(options, resolved.at, canonicalDigest(adoption))
+    const key = canonicalDigest(adoption)
+    const remembered = keeper.definitions.byAdoption(resolved.at.tenant, key)
+    const read =
+      remembered === undefined
+        ? await definitionsByAdoption(options, resolved.at, key)
+        : ({ kind: 'read', value: remembered } as const)
     if (read.kind !== 'read') return read
+    keeper.definitions.noteByAdoption(resolved.at.tenant, key, read.value)
     const [only, other] = read.value
     if (only === undefined || other !== undefined) return { kind: 'complete', definition: null }
     const judged = judgeToolDefinition(only.definition)
@@ -382,7 +398,12 @@ function pendingScanOver(
         entry.domain.scope.tenant !== entry.tenant
       )
         return unavailable('the tenant domain directory holds an entry of no tenant')
-      const page = await readPending(entry.domain, {
+      // The ledger's tables live in the tenant's ledger domain, which the lookup resolves; the
+      // directory entry only names the tenant, its own domain carries other participants' tables.
+      const resolved = await resolveTenant(options, parsed.value)
+      if (resolved.kind !== 'ready')
+        return unavailable(`tenant ${entry.tenant}: ${resolved.diagnostic}`)
+      const page = await readPending(resolved.at.domain, {
         tenant: entry.tenant,
         after: from !== null && from.tenant === entry.tenant ? from.call : null,
         limit: input.limit - calls.length,

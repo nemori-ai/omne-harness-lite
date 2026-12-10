@@ -5,6 +5,7 @@ import {
   createHitlStandingDestination,
   createIndependentHitlApplication,
   independentControlCommands,
+  type HitlOriginStanding,
   type IndependentCommand,
 } from '@omne-harness/human-intervention-local'
 import type {
@@ -15,16 +16,20 @@ import type {
   TenantStandingSource,
 } from '@omne-harness/identity'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import { runLiveGuardFacts } from '@omne-harness/session-storage-sql/participants'
+import {
+  readCachedSessionWork,
+  runLiveGuardFacts,
+} from '@omne-harness/session-storage-sql/participants'
 import type {
   CommitResultV2,
   DomainRef,
   FactCommandV2,
+  SessionDomainLookup,
   SqlStorage,
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 import { canonicalDigest } from '@omne-harness/tool'
-import { toolWaitOpenGuardFacts } from '@omne-harness/tool-storage-sql'
+import { readToolWaitOpen, toolWaitOpenGuardFacts } from '@omne-harness/tool-storage-sql'
 
 export const HITL_DESTINATION = 'harness.hitl'
 export const HITL_LOCATION = 'local'
@@ -43,9 +48,49 @@ export function toolOriginGuards(tenant: string): (origin: Origin) => readonly F
   }
 }
 
+// Where the owners keep their records apart from the cards, the same two questions are asked of
+// them by a read before the commit: the Run in the session's domain, the wait in the slot's.
+export function toolOriginStanding(
+  input: Pick<ToolHitlHostInput, 'storage' | 'owners'>,
+  tenant: string,
+): HitlOriginStanding | undefined {
+  const owners = input.owners
+  if (owners === undefined) return undefined
+  return async origin => {
+    if (origin.sessionRef === undefined) return 'in-progress'
+    if (origin.runRef !== undefined) {
+      const found = await owners.sessions()?.lookup({ tenant, session: origin.sessionRef })
+      if (found?.kind !== 'ready') return 'unknown'
+      const work = await readCachedSessionWork(
+        input.storage,
+        found.domain,
+        tenant,
+        origin.sessionRef,
+      )
+      if (work.kind === 'absent') return 'ended'
+      if (work.kind !== 'state') return 'unknown'
+      const { lifecycle, run } = work.snapshot
+      return lifecycle !== 'archived' && run.kind === 'active' && run.run === origin.runRef
+        ? 'in-progress'
+        : 'ended'
+    }
+    if (origin.kind !== 'tool') return 'unknown'
+    const found = await owners.slots()?.lookup({ tenant })
+    if (found?.kind !== 'ready') return 'unknown'
+    const wait = { tenant, call: origin.toolCallRef, wait: origin.positionRef }
+    const standing = await readToolWaitOpen(input.storage, found.domain, wait)
+    return standing === 'unknown' ? 'unknown' : standing === 'open' ? 'in-progress' : 'ended'
+  }
+}
+
 export type ToolHitlHostInput = Readonly<{
   storage: SqlStorage
   domains: TenantDomainLookup
+  /** Given by an assembly that keeps each session and each slot in its own domain. */
+  owners?: Readonly<{
+    sessions: () => SessionDomainLookup | undefined
+    slots: () => TenantDomainLookup | undefined
+  }>
   combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
   verifier: () => PrincipalVerifier | undefined
   standing: () => TenantStandingSource | undefined
@@ -184,6 +229,11 @@ function createCardSignals(): CardSignals {
   }
 }
 
+function standingOf(input: ToolHitlHostInput, tenant: string) {
+  const standing = toolOriginStanding(input, tenant)
+  return standing === undefined ? {} : { standing }
+}
+
 export function createToolHitlHost(input: ToolHitlHostInput): ToolHitlHost {
   const cursorKey = randomBytes(32)
   const tenants = new Map<string, Tenant>()
@@ -224,6 +274,7 @@ export function createToolHitlHost(input: ToolHitlHostInput): ToolHitlHost {
       locationRef: HITL_LOCATION,
       cursorKey,
       guards: toolOriginGuards(text),
+      ...standingOf(input, text),
       clock: { now: input.now },
     })
     const made: Tenant = {

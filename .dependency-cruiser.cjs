@@ -21,7 +21,7 @@ module.exports = {
       from: {
         path: '^apps/harness-server/src/',
         pathNot:
-          '^apps/harness-server/src/(serve-watch|swap|control-port|bin)\\.ts$|^apps/harness-server/src/local/swap-command\\.ts$',
+          '^apps/harness-server/src/(serve-watch|daemon|swap|control-port|bin)\\.ts$|^apps/harness-server/src/local/swap-command\\.ts$',
       },
       to: { path: '^apps/harness-server/src/(swap|control-port)\\.ts$' },
     },
@@ -32,6 +32,14 @@ module.exports = {
       severity: 'error',
       from: { path: '^apps/harness-server/src/', pathNot: '^apps/harness-server/src/lab/' },
       to: { path: '^packages/assembly/time-source/(src|dist)/simulated' },
+    },
+    {
+      name: 'release-server-not-simulated-cache',
+      comment:
+        'The release assembly of the server does not import the simulation of the upstream prefix cache: it is for the scripted model gateway of the lab entry (src/lab). apps/harness-server/SPEC.md HS-64',
+      severity: 'error',
+      from: { path: '^apps/harness-server/src/', pathNot: '^apps/harness-server/src/lab/' },
+      to: { path: '^packages/model/pi-ai-transport/(src|dist)/simulated' },
     },
     {
       name: 'release-server-not-lab',

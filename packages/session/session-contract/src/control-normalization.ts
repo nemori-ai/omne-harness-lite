@@ -1,6 +1,7 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { Message } from '@omne-harness/message'
 import { recordsOf } from './call-settlement.ts'
+import { attemptOf } from './control-release.ts'
 import type { SessionCallRegistration, SessionCallWait } from './call-values.ts'
 import type { SessionFailure } from './faces.ts'
 import type { SessionAttemptRecord } from './history-values.ts'
@@ -69,11 +70,6 @@ type Rule = SessionControlDecisionInput
 
 const reached = (record: SessionControlRecordEvidence, stage: SessionControlStage) =>
   record.reached.includes(stage)
-
-const attemptOf = (registration: SessionCallRegistration): AttemptId | null =>
-  registration.kind === 'tool-intent'
-    ? registration.initiatingAttempt
-    : registration.binding.initiatingAttempt
 
 function ownedHere(rule: Rule, attempt: AttemptId | null): boolean {
   return (

@@ -20,7 +20,7 @@ import {
   type PermissionSource,
 } from '@omne-harness/permissions'
 import { readSettingsSource } from '@omne-harness/settings-local'
-import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
+import type { DomainRef, SessionDomainLookup, SqlStorage } from '@omne-harness/sql-contract'
 import type { ToolPermissionContext } from '../authorization/current-tool-permission.ts'
 import { qualifyAgentPermission } from './agent-permission-qualification.ts'
 import { organizationPermissionSource } from './organization-permission-source.ts'
@@ -40,7 +40,7 @@ import {
 } from './permission-read-mapping.ts'
 import type { AuthorizationConsumer } from '@omne-harness/session-contract'
 import type { SessionAuthorizations } from '@omne-harness/session-storage-sql/participants'
-import { readSessionPermissionForCapture } from './permission-session-current.ts'
+import { readSessionPermissionForCapture, sameObservation } from './permission-session-current.ts'
 import { readProjection, type ProjectionRead } from './projection-read.ts'
 
 type Principal = ActingForTenantPrincipal
@@ -48,6 +48,8 @@ type Principal = ActingForTenantPrincipal
 export type PermissionOrigins = Readonly<{
   action: AgentActionQualification<Principal>
   adoptions: Pick<AgentAdoptions<Principal>, 'resolve'>
+  /** Where each session keeps its own rows; absent while its provider is not assembled. */
+  sessionDomains: SessionDomainLookup | undefined
 }>
 
 export type PermissionBasisReadOptions = PermissionReadMappingOptions &
@@ -113,7 +115,14 @@ async function qualified(
         consumer === null
           ? passKey('session', value.capabilityId, value.enforcementKey)
           : undefined,
-        () => readSessionPermissionForCapture(options.storage, options.domain, value, consumer),
+        () =>
+          readSessionPermissionForCapture(
+            options.storage,
+            options.domain,
+            origins.sessionDomains,
+            value,
+            consumer,
+          ),
       ),
   }
   return qualifyAgentPermission({
@@ -121,6 +130,23 @@ async function qualified(
     qualifier: origins.action,
     adoptions: origins.adoptions,
   })
+}
+
+// The session's row and the tenant's domain share no transaction: a basis stands only if the row is
+// still the one it was computed from, so the two were in force at one moment.
+async function unmoved(
+  options: PermissionBasisReadOptions,
+  request: PermissionBasisRequest,
+  observed: QualifiedOrigin['session'],
+): Promise<boolean> {
+  const after = await readSessionPermissionForCapture(
+    options.storage,
+    options.domain,
+    options.origins()?.sessionDomains,
+    request,
+    null,
+  )
+  return after !== undefined && after.kind === 'current' && sameObservation(after, observed)
 }
 
 export function createPermissionBasisRead(options: PermissionBasisReadOptions) {
@@ -200,7 +226,7 @@ export function createPermissionBasisRead(options: PermissionBasisReadOptions) {
       origin.configuration,
     )
     const projected = await readProjection(options.storage, options.domain, options.read, commands)
-    return projected.kind === 'completed'
+    return projected.kind === 'completed' && (await unmoved(options, request, origin.session))
       ? permissionBasisSchema.parse(projected.response)
       : undefined
   }

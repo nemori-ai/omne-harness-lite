@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { sessionStorageRow } from '../../../src/rows/session-storage/index.ts'
+import { deriveTransactionDomain } from '../../../src/rows/session-storage/directory.ts'
 import { TENANT_A, TENANT_B, textOf } from '../storage/fixtures/tree.ts'
 
 async function assembly(
@@ -63,7 +64,16 @@ it('publishes services only after all existing tenants are registered', async ()
     expect(app.registered).not.toHaveBeenCalled()
     release.resolve()
     await app.row
-    expect(register).toHaveBeenCalledTimes(2)
+    // Each existing tenant registers its own domain and its execution slot's domain.
+    expect(register).toHaveBeenCalledTimes(4)
+    expect(new Set(register.mock.calls.map(([input]) => input.transactionDomain))).toEqual(
+      new Set([
+        deriveTransactionDomain(textOf(TENANT_A)),
+        deriveTransactionDomain(textOf(TENANT_B)),
+        `slot/${textOf(TENANT_A)}/local`,
+        `slot/${textOf(TENANT_B)}/local`,
+      ]),
+    )
     expect(app.root.get('tenantDomainLookup', false)).toBeDefined()
     expect(app.registered).toHaveBeenCalledTimes(1)
   } finally {

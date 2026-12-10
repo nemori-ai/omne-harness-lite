@@ -356,19 +356,40 @@ describe('rows 8 to 10: no way out yet', () => {
       gap: { open: 3, remaining: { M1: 140 } },
     })
   })
-  it('row 8 at the third observation in a row that did not come closer', () => {
+  it('row 8 at the ninth observation in a row that did not come closer, and not at the eighth', () => {
     const gap = gapOf(body(FULL), OPEN)
-    expect(STALL_LIMIT).toBe(3)
-    expect(rule(body(FULL), { rounds: 5, stalled: 1, gap, examinations: 0 }, OPEN)).toEqual({
+    expect(STALL_LIMIT).toBe(9)
+    expect(rule(body(FULL), { rounds: 11, stalled: 7, gap, examinations: 0 }, OPEN)).toEqual({
       row: 10,
-      stalled: 2,
+      stalled: 8,
       gap,
     })
-    expect(rule(body(FULL), { rounds: 6, stalled: 2, gap, examinations: 0 }, OPEN)).toEqual({
+    expect(rule(body(FULL), { rounds: 12, stalled: 8, gap, examinations: 0 }, OPEN)).toEqual({
       row: 8,
-      stalled: 3,
+      stalled: 9,
       gap,
     })
+  })
+  it('a goal checked again and again with the same gap is handed over at its tenth check', () => {
+    let progress = {
+      rounds: 0,
+      stalled: 0,
+      gap: null as ReturnType<typeof gapOf> | null,
+      examinations: 0,
+    }
+    const rows: number[] = []
+    for (;;) {
+      const verdict = rule(body(FULL), progress, OPEN)
+      rows.push(verdict.row)
+      if (verdict.row !== 10) break
+      progress = {
+        ...progress,
+        rounds: progress.rounds + 1,
+        stalled: verdict.stalled,
+        gap: verdict.gap,
+      }
+    }
+    expect(rows).toEqual([10, 10, 10, 10, 10, 10, 10, 10, 10, 8])
   })
   it('coming closer clears the stall count', () => {
     const before = gapOf(body(FULL), OPEN)

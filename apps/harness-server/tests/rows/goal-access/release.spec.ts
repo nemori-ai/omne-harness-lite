@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { STALL_LIMIT } from '@omne-harness/goal-contract'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { rowDeclarationOf } from '../../../src/row.ts'
 import { goalAccessRow } from '../../../src/rows/goal-access/index.ts'
@@ -48,7 +49,8 @@ describe('goal-access row', () => {
     async () => {
       const script = answeringDecisions(
         toolCallsByRequest(() => []),
-        (_ask, nth) => ({ criterion: nth < 4 ? 'fails' : 'holds' }),
+        // The first check sets the gap; the goal is handed over at the check after STALL_LIMIT more that came no closer.
+        (_ask, nth) => ({ criterion: nth <= STALL_LIMIT ? 'fails' : 'holds' }),
       )
       const exitCode = await onReleaseTree(
         { script, permission: 'bypass-permissions' },

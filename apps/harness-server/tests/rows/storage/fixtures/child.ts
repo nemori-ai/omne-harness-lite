@@ -6,7 +6,7 @@ import { sessionTransactionsKey } from '@omne-harness/session-cordis-contract/co
 import type { TenantDomainLookup } from '@omne-harness/sql-contract'
 import { tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import { createTenantEnumeration } from '../../../../src/rows/session-storage/enumeration.ts'
-import { openTenantDirectory } from '../../../../src/rows/session-storage/directory.ts'
+import { openTenantDirectory } from '../../../../src/rows/session-storage/tenant-directory.ts'
 import {
   TENANT_A,
   TENANT_B,

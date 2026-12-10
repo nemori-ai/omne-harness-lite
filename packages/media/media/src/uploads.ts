@@ -70,6 +70,7 @@ async function begin(
     expiresAt: later(deps.clock, config.uploadTtlMs),
     ...(input.name === undefined ? {} : { name: input.name }),
   })
+  deps.maintenance(tenant)
   if ('failure' in inserted) {
     if (inserted.failure.kind === 'exists')
       return succeed(statusOf(input.upload, inserted.failure.row))

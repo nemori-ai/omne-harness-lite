@@ -76,6 +76,7 @@ import {
   dispatchFactEffortMigration,
   dispatchFactsMigration,
   modelMigration,
+  quotaMigration,
   pendingHandler,
   requestChunkMigration,
   requestHandler,
@@ -362,6 +363,7 @@ function sqliteStorage(): SqlStorage {
     dispatchFactsMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     dispatchFactEffortMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     requestChunkMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
+    quotaMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     const domain = { db, receipts: new Map<string, Receipt>() }
     domains.set(name, domain)
     return domain
@@ -1102,6 +1104,7 @@ export async function durableSubject(
   const stageOver = (coordinator: SendCoordinator<unknown>) =>
     sendStagePluginOver({
       options: {
+        clock: { now: () => new Date().toISOString() },
         coordinator,
         materialization: {
           maxRecords: STAGE_SETTINGS.maxRetainedAttempts,

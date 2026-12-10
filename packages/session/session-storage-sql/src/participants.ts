@@ -57,6 +57,8 @@ export const SESSION_FORK_CALL_HANDLER = 'session.fork-call'
 export const SESSION_WORK_HANDLER = 'session.work'
 export const SESSION_INPUT_HANDLER = 'session.input'
 export const SESSION_EXECUTION_HANDLER = 'session.execution'
+export const SESSION_EXECUTION_SESSION_HANDLER = 'session.execution-session'
+export const SESSION_EXECUTION_RUN_END_HANDLER = 'session.execution-run-end'
 export const SESSION_ENTRY_MESSAGE_HANDLER = 'session.entry-message'
 export const SESSION_COMPACTION_INPUT_CHECK_HANDLER = 'session.compaction-input-check'
 export const SESSION_INPUT_SOURCES_HANDLER = 'session.input-sources'
@@ -763,19 +765,15 @@ export {
   type PreadmissionRecord,
 } from './preadmission.ts'
 
-export type SessionExecutionRead = Readonly<{ tenant: string; execution: string }>
-export type SessionExecution = Readonly<{ session: string; run: string; position: string }>
-
-export function decodeSessionExecution(output: JsonValue): SessionExecution | null | 'malformed' {
-  if (output === null) return null
-  const value = recordOf(output)
-  const session = value?.['session']
-  const run = value?.['run']
-  const position = value?.['position']
-  return typeof session === 'string' && typeof run === 'string' && typeof position === 'string'
-    ? { session, run, position }
-    : 'malformed'
-}
+export {
+  decodeSessionExecution,
+  decodeSessionExecutionRunEnd,
+  readSessionExecution,
+  type SessionExecution,
+  type SessionExecutionAnswer,
+  type SessionExecutionRead,
+  type SessionExecutionRunEnd,
+} from './execution-read.ts'
 
 /** The model call a forked session continues, and the session it was forked from. */
 export type SessionForkCall = Readonly<{

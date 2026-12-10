@@ -9,13 +9,13 @@ import type {
   AgentJournal,
   AgentLoopJournal,
   AgentState,
-  DurableEvidence,
   Failure,
   Reply,
 } from '@omne-harness/agent-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { contactOf } from './contact.ts'
+import type { LostContact } from './host.ts'
 
 const unavailable = (owner: string, diagnostic: string): Failure => ({
   kind: 'unavailable',
@@ -47,7 +47,7 @@ export type RecoveryEntryInput = Readonly<{
   ): Readonly<{ provider: RoutedRuntime | null; reported: AgentState }> | null
   journal: AgentJournal<unknown>
   loops: Pick<AgentLoopJournal<unknown>, 'loadLoop'>
-  lostContact: ((instance: AgentInstanceId) => DurableEvidence | null) | undefined
+  lostContact: LostContact | undefined
   owner: string
 }>
 
@@ -94,9 +94,10 @@ export function recoveryEntry(input: RecoveryEntryInput): AgentExecutionRecovery
       through<Contact>(request, 'load', on(request.execution), async () => {
         const { instance } = request.authority
         const running = live(request.tenant, instance)?.reported
-        return succeed(
-          contactOf(input.owner, running, request, () => input.lostContact?.(instance)),
-        )
+        const { tenant, execution } = request
+        const proof =
+          running === undefined ? await input.lostContact?.(instance, { tenant, execution }) : null
+        return succeed(contactOf(input.owner, running, request, () => proof))
       }),
   }
 }

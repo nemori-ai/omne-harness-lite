@@ -109,6 +109,7 @@ async function run(
   const endpoint = record === VIDEO ? 'videos' : 'images'
   const families = composeFamilies([defineGenerationFamily({ owner, endpoint, records: [record] })])
   const built = createPiTransport({
+    now: () => Date.now(),
     network: resources.handle,
     families,
     routes: {

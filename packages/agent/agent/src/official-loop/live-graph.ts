@@ -1,11 +1,13 @@
 import type { LoopData } from '@omne-harness/agent-contract'
 import {
   BACK_INSTRUCTIONS,
-  END_CALL,
-  END_CALL_FROM,
-  FAREWELL,
-  FAREWELL_FROM,
+  CLOSES,
+  CLOSES_FROM,
   FRONT_INSTRUCTIONS,
+  GUARD_FROM,
+  GUARDS,
+  LETS_GO,
+  LETS_GO_FROM,
 } from './prompts.ts'
 
 // The sources the front knows an input by: by name and by structured data, never by the words shown to people.
@@ -37,19 +39,33 @@ const fromBack = at(
   `(${is('message')} || ${is('report')}) && back != null && 'said' in x && 'from' in x.said && x.said.from == back && 'text' in x.said`,
 )
 
-const ASKS = `[{'name': 'end_call', 'about': 'caller', 'instructions': ${quoted(END_CALL)}, 'from': ${String(END_CALL_FROM)}}, {'name': 'farewell', 'about': 'model', 'instructions': ${quoted(FAREWELL)}, 'from': ${String(FAREWELL_FROM)}}]`
+const ask = (name: string, about: 'caller' | 'model', instructions: string, from: number) =>
+  `{'name': '${name}', 'about': '${about}', 'instructions': ${quoted(instructions)}, 'from': ${String(from)}}`
+const ASKS = `[${[
+  ...Object.entries(GUARDS).map(([name, text]) => ask(name, 'caller', text, GUARD_FROM)),
+  ask('closes', 'caller', CLOSES, CLOSES_FROM),
+  ask('lets_go', 'model', LETS_GO, LETS_GO_FROM),
+].join(', ')}]`
 const EVENT = 'batch[i].live.event'
 const answered = (name: string, who: string) =>
   `${ofCall('event')} && ${EVENT}.t == 'answer' && ${EVENT}.name == '${name}' && ${EVENT}.who == '${who}'`
+const CLOSED = answered('closes', 'caller')
+const LET_GO = answered('lets_go', 'model')
+const GUARDED = `${ofCall('event')} && ${EVENT}.t == 'answer' && ${EVENT}.who == 'caller' && ${EVENT}.name in [${Object.keys(
+  GUARDS,
+)
+  .map(name => `'${name}'`)
+  .join(', ')}]`
 // A goodbye past its line is kept out of what goes to the session; a sentence or a delegation after it puts it back.
 const KEPT_BACK = "(kept == '' ? fresh : (fresh == '' ? kept : fresh + '\\n' + kept))"
-const VOIDED = { bye: 'false', kept: "''", fresh: KEPT_BACK, farewellTo: 'null' }
+const VOIDED = { bye: 'false', kept: "''", fresh: KEPT_BACK, letGoTo: 'null', vetoAt: 'lastAt' }
 const HELD = {
   kept: "fresh == before ? '' : fresh.substring(size(before) + (before == '' ? 0 : 1))",
   fresh: 'before',
 }
 const NOW = `${EVENT}.startMs == lastAt && !ending && lastAt != null`
-const FAREWELL_COUNTS = `!ending && (lastAt == null || ${EVENT}.endMs >= lastAt)`
+const REPLY_COUNTS = `!ending && (lastAt == null || ${EVENT}.endMs >= lastAt)`
+const OPEN_TO_END = `${NOW} && (vetoAt == null || vetoAt != lastAt)`
 
 const restore = (why: string) => ({
   to: 'restore',
@@ -76,6 +92,32 @@ const say = (use: 'speak' | 'context' | 'directive') => ({
     ...toAll(['refused', 'unavailable'], next),
   },
 })
+// What the front keeps of the entries, one part each: a head with the entry's words, and one for each original.
+const SOURCE = 'batch[i].said.source'
+const NEWER = `held.filter(g, g.ref == null && g.source == ${SOURCE} && g.seq > h.seq)`
+const KEPT = [
+  `held.filter(h, h.source != ${SOURCE} || size(${NEWER}) < batch[i].said.carry - 1)`,
+  `[{'source': ${SOURCE}, 'seq': seq, 'text': batch[i].text, 'ref': null}]`,
+  `batch[i].media.map(r, {'source': ${SOURCE}, 'seq': seq, 'text': '', 'ref': r})`,
+].join(' + ')
+const HELD_WORDS = "held.filter(h, h.ref == null && h.text != '').map(h, h.text)"
+const HELD_REFS = 'held.filter(h, h.ref != null).map(h, h.ref)'
+const WAKES = "'wake' in batch[i].said && batch[i].said.wake"
+export const HAND_MEDIA_CEILING = 8
+const taking = (first: string, refs = HELD_REFS) => ({
+  lines: `(${first} == '' ? [] : [${first}]) + ${HELD_WORDS}`,
+  refs,
+  held: '[]',
+})
+const LEFT_OUT = `size(refs) > ${String(HAND_MEDIA_CEILING)} ? [string(size(refs) - ${String(HAND_MEDIA_CEILING)}) + ' earlier originals are not attached.'] : []`
+const WORDLESS = "'An input source of the call handed originals with no words.'"
+const WORDS = `(size(lines) == 0 ? ${WORDLESS} : (lines + (${LEFT_OUT})).join('\\n'))`
+const LATEST = `[${Array.from({ length: HAND_MEDIA_CEILING }, (_, k) => `refs[size(refs) - ${String(HAND_MEDIA_CEILING - k)}]`).join(', ')}]`
+const CARRIED = `(size(refs) <= ${String(HAND_MEDIA_CEILING)} ? refs : ${LATEST})`
+const handing = (id: string | null) => {
+  const fields = `'to': back, 'text': ${WORDS}${id === null ? '' : `, 'id': ${id}`}`
+  return `(size(refs) == 0 ? {${fields}} : {${fields}, 'media': ${CARRIED}})`
+}
 const message = (params: string, exit: LoopData) => ({
   kind: 'tool',
   name: "'Agents'",
@@ -108,7 +150,9 @@ const OPENED = {
   ending: 'false',
   kept: "''",
   lastAt: 'null',
-  farewellTo: 'null',
+  letGoTo: 'null',
+  vetoAt: 'null',
+  held: '[]',
 }
 const open = (media: boolean) => ({
   kind: 'live_open',
@@ -140,8 +184,9 @@ const restoreFailed = (end: string) => {
   ]
 }
 const waiting = [{ when: 'call != null', to: 'listen' }, { to: 'again' }]
-const HAND = `{'to': back, 'text': deleg + (fresh == '' ? '' : '\\n' + fresh)}`
-const HAND_ID = `{'to': back, 'text': deleg + (fresh == '' ? '' : '\\n' + fresh), 'id': deleg.matches('^[A-Za-z0-9._-]{1,59}$') ? 'live-' + deleg : 'live-n' + string(count)}`
+const ERRAND = "(deleg + (fresh == '' ? '' : '\\n' + fresh))"
+const ERRAND_ID =
+  "deleg.matches('^[A-Za-z0-9._-]{1,59}$') ? 'live-' + deleg : 'live-n' + string(count)"
 
 /** The official loop live as a graph: the front of a call only passes on; the session it spawns does the work. */
 export const LIVE_GRAPH = {
@@ -176,7 +221,12 @@ export const LIVE_GRAPH = {
     kept: '',
     before: '',
     lastAt: null,
-    farewellTo: null,
+    letGoTo: null,
+    vetoAt: null,
+    held: [],
+    seq: 0,
+    lines: [],
+    refs: [],
   },
   nodes: {
     selection: {
@@ -264,30 +314,23 @@ export const LIVE_GRAPH = {
             set: { note: "'A leg came while a call was open; no second call opens.'" },
             ...next,
           },
-          { when: at(`${is('member')} && back != null`), to: 'pass' },
+          { when: at(`${is('member')} && back != null`), set: taking('batch[i].text'), to: 'pass' },
           { when: at(`${is('member')} && call != null`), set: { typed: 'true' }, to: 'tell' },
           { when: at(is('member')), set: { typed: 'true' }, ...next },
-          { when: ofCall('ended'), to: 'after_hangup' },
+          { when: ofCall('ended'), set: { held: '[]' }, to: 'after_hangup' },
           {
-            when: `${answered('end_call', 'caller')} && ${NOW} && farewellTo != null && farewellTo >= lastAt`,
+            when: `${GUARDED} && ${NOW}`,
+            set: { vetoAt: 'lastAt', bye: 'false' },
+            ...next,
+          },
+          {
+            when: `${CLOSED} && ${OPEN_TO_END} && letGoTo != null && letGoTo >= lastAt`,
             set: { ending: 'true', ...HELD },
             to: 'hang',
           },
-          {
-            when: `${answered('end_call', 'caller')} && ${NOW}`,
-            set: { bye: 'true', ...HELD },
-            ...next,
-          },
-          {
-            when: `${answered('farewell', 'model')} && ${FAREWELL_COUNTS} && bye`,
-            set: { ending: 'true' },
-            to: 'hang',
-          },
-          {
-            when: `${answered('farewell', 'model')} && ${FAREWELL_COUNTS}`,
-            set: { farewellTo: `${EVENT}.endMs` },
-            ...next,
-          },
+          { when: `${CLOSED} && ${OPEN_TO_END}`, set: { bye: 'true', ...HELD }, ...next },
+          { when: `${LET_GO} && ${REPLY_COUNTS} && bye`, set: { ending: 'true' }, to: 'hang' },
+          { when: `${LET_GO} && ${REPLY_COUNTS}`, set: { letGoTo: `${EVENT}.endMs` }, ...next },
           {
             when: `${ofCall('event')} && batch[i].live.event.t == 'delegation' && back == null`,
             set: { deleg: 'batch[i].live.event.id', step: '1', count: 'count + 1', ...VOIDED },
@@ -304,6 +347,7 @@ export const LIVE_GRAPH = {
             ...next,
           },
           { when: at(`${is('intake')} && call != null && x.text != ''`), to: 'tell' },
+          { when: at(`${is('intake')} && call != null`), to: 'told' },
           {
             when: `${fromBack} && call != null`,
             set: {
@@ -322,7 +366,7 @@ export const LIVE_GRAPH = {
               kept: "''",
               bye: 'false',
               lastAt: `${EVENT}.startMs`,
-              farewellTo: `farewellTo != null && farewellTo >= ${EVENT}.startMs ? farewellTo : null`,
+              letGoTo: `letGoTo != null && letGoTo >= ${EVENT}.startMs ? letGoTo : null`,
             },
             ...next,
           },
@@ -334,13 +378,7 @@ export const LIVE_GRAPH = {
       kind: 'choice',
       exits: { evaluated: { set: { i: 'i + 1' }, to: 'route', back: 'budget' } },
     },
-    // The member's words and an entry of an input source each go to both sides: the session spawned and the call.
-    pass: message(
-      at(
-        `${is('intake')} && size(x.media) > 0 ? {'to': back, 'text': x.text, 'media': x.media} : {'to': back, 'text': x.text}`,
-      ),
-      { to: 'passed' },
-    ),
+    pass: message(handing(null), { to: 'passed' }),
     passed: {
       kind: 'choice',
       exits: {
@@ -364,7 +402,21 @@ export const LIVE_GRAPH = {
     },
     told: {
       kind: 'choice',
-      exits: { evaluated: [{ when: at(`${is('intake')} && back != null`), to: 'pass' }, next] },
+      exits: {
+        evaluated: [
+          {
+            when: `${at(`${is('intake')} && back != null`)} && ${WAKES}`,
+            set: taking('batch[i].text', `${HELD_REFS} + batch[i].media`),
+            to: 'pass',
+          },
+          {
+            when: at(`${is('intake')} && back != null`),
+            set: { held: KEPT, seq: 'seq + 1' },
+            ...next,
+          },
+          next,
+        ],
+      },
     },
     pick: {
       kind: 'choice',
@@ -407,7 +459,11 @@ export const LIVE_GRAPH = {
       kind: 'choice',
       exits: {
         evaluated: [
-          { when: 'deleg != null && back != null && (handed || fresh != "")', to: 'hand' },
+          {
+            when: 'deleg != null && back != null && (handed || fresh != "")',
+            set: taking(ERRAND),
+            to: 'hand',
+          },
           ...waiting,
         ],
       },
@@ -415,7 +471,7 @@ export const LIVE_GRAPH = {
     hand: {
       kind: 'tool',
       name: "'Agents'",
-      arguments: `{'command': 'message', 'params': handed ? ${HAND_ID} : ${HAND}}`,
+      arguments: `{'command': 'message', 'params': handed ? ${handing(ERRAND_ID)} : ${handing(null)}}`,
       exits: toAll(
         ['result', 'failed', 'blocked'],
         waiting.map(exit => ({ ...exit, set: { fresh: "''", before: "''", handed: 'false' } })),

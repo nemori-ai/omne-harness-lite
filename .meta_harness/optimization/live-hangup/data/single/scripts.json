@@ -1,0 +1,4231 @@
+{
+ "dev3": [
+  {
+   "id": "dev3-zh-001",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0554",
+    "u0232",
+    "u0102"
+   ]
+  },
+  {
+   "id": "dev3-zh-002",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0534",
+    "u0525",
+    "u0158"
+   ]
+  },
+  {
+   "id": "dev3-zh-003",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0556",
+    "u0823",
+    "u0153"
+   ]
+  },
+  {
+   "id": "dev3-zh-004",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0277",
+    "u0926",
+    "u0038"
+   ]
+  },
+  {
+   "id": "dev3-zh-005",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0524",
+    "u0379",
+    "u0091"
+   ]
+  },
+  {
+   "id": "dev3-zh-006",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0241",
+    "u0801",
+    "u0986"
+   ]
+  },
+  {
+   "id": "dev3-zh-007",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "u0716",
+    "u0465",
+    "u0172"
+   ]
+  },
+  {
+   "id": "dev3-zh-008",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0386",
+    "u0399",
+    "u0085"
+   ]
+  },
+  {
+   "id": "dev3-zh-009",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0341",
+    "u0684",
+    "u0047"
+   ]
+  },
+  {
+   "id": "dev3-zh-010",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0846",
+    "u0246",
+    "u0112"
+   ]
+  },
+  {
+   "id": "dev3-zh-011",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "u0874",
+    "u0736",
+    "u0178"
+   ]
+  },
+  {
+   "id": "dev3-zh-012",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "u0733",
+    "u0928",
+    "u0146"
+   ]
+  },
+  {
+   "id": "dev3-zh-013",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0321",
+    "u0756",
+    "u0001"
+   ]
+  },
+  {
+   "id": "dev3-zh-014",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0423",
+    "u0417",
+    "u0124"
+   ]
+  },
+  {
+   "id": "dev3-zh-015",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0284",
+    "u0252",
+    "u0008"
+   ]
+  },
+  {
+   "id": "dev3-zh-016",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "u0474",
+    "u0459",
+    "u0060"
+   ]
+  },
+  {
+   "id": "dev3-zh-017",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "u0353",
+    "u0854",
+    "u0012"
+   ]
+  },
+  {
+   "id": "dev3-zh-018",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0314",
+    "u0411",
+    "u1003"
+   ]
+  },
+  {
+   "id": "dev3-zh-019",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0440",
+    "u0438",
+    "u0033"
+   ]
+  },
+  {
+   "id": "dev3-zh-020",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0537",
+    "u0907",
+    "u0104"
+   ]
+  },
+  {
+   "id": "dev3-zh-021",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0278",
+    "u0728",
+    "u0223"
+   ]
+  },
+  {
+   "id": "dev3-zh-022",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "u0547",
+    "u0913",
+    "u0988"
+   ]
+  },
+  {
+   "id": "dev3-zh-023",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0371",
+    "u0713",
+    "u0095"
+   ]
+  },
+  {
+   "id": "dev3-zh-024",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0345",
+    "u0640",
+    "u0180"
+   ]
+  },
+  {
+   "id": "dev3-zh-025",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0427",
+    "u0272",
+    "u0143"
+   ]
+  },
+  {
+   "id": "dev3-zh-026",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "u0362",
+    "u0430",
+    "u0072"
+   ]
+  },
+  {
+   "id": "dev3-zh-027",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "u0381",
+    "u0420",
+    "u1012"
+   ]
+  },
+  {
+   "id": "dev3-zh-028",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0812",
+    "u0409",
+    "u0066"
+   ]
+  },
+  {
+   "id": "dev3-zh-029",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0510",
+    "u0567",
+    "u0126"
+   ]
+  },
+  {
+   "id": "dev3-zh-030",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0234",
+    "u0258",
+    "u0031"
+   ]
+  },
+  {
+   "id": "dev3-zh-031",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0292",
+    "u0560",
+    "u0100"
+   ]
+  },
+  {
+   "id": "dev3-zh-032",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "u0477",
+    "u0683",
+    "u0171"
+   ]
+  },
+  {
+   "id": "dev3-zh-033",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0816",
+    "u0768",
+    "u0063"
+   ]
+  },
+  {
+   "id": "dev3-zh-034",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0248",
+    "u0378",
+    "u0162"
+   ]
+  },
+  {
+   "id": "dev3-zh-035",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0873",
+    "u0698",
+    "u0030"
+   ]
+  },
+  {
+   "id": "dev3-zh-036",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "u0331",
+    "u0360",
+    "u0006"
+   ]
+  },
+  {
+   "id": "dev3-zh-037",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0856",
+    "u0463",
+    "u0219"
+   ]
+  },
+  {
+   "id": "dev3-zh-038",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0825",
+    "u0365",
+    "u0991"
+   ]
+  },
+  {
+   "id": "dev3-zh-039",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0769",
+    "u0757",
+    "u0129"
+   ]
+  },
+  {
+   "id": "dev3-zh-040",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0394",
+    "u0384",
+    "u0990"
+   ]
+  },
+  {
+   "id": "dev3-zh-041",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "u0834",
+    "u0458",
+    "u1004"
+   ]
+  },
+  {
+   "id": "dev3-zh-042",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "u0462",
+    "u0412",
+    "u0218"
+   ]
+  },
+  {
+   "id": "dev3-zh-043",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0488",
+    "u0301",
+    "u0993"
+   ]
+  },
+  {
+   "id": "dev3-zh-044",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0892",
+    "u0799",
+    "u0099"
+   ]
+  },
+  {
+   "id": "dev3-zh-045",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0509",
+    "u0702",
+    "u0068"
+   ]
+  },
+  {
+   "id": "dev3-zh-046",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "u0648",
+    "u0853",
+    "u0108"
+   ]
+  },
+  {
+   "id": "dev3-zh-047",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "u0279",
+    "u0268",
+    "u0082"
+   ]
+  },
+  {
+   "id": "dev3-zh-048",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0875",
+    "u0559",
+    "u0127"
+   ]
+  },
+  {
+   "id": "dev3-zh-049",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0658",
+    "u0357",
+    "u0997"
+   ]
+  },
+  {
+   "id": "dev3-zh-050",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0299",
+    "u0424",
+    "u0225"
+   ]
+  },
+  {
+   "id": "dev3-zh-051",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0754",
+    "u0471",
+    "u0029"
+   ]
+  },
+  {
+   "id": "dev3-zh-052",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0351",
+    "u0348",
+    "u0076"
+   ]
+  },
+  {
+   "id": "dev3-zh-053",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0664",
+    "u0513",
+    "u0105"
+   ]
+  },
+  {
+   "id": "dev3-zh-054",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "u0318",
+    "u0730",
+    "u0165"
+   ]
+  },
+  {
+   "id": "dev3-zh-055",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0665",
+    "u0010"
+   ]
+  },
+  {
+   "id": "dev3-zh-056",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "u0501",
+    "u0101"
+   ]
+  },
+  {
+   "id": "dev3-zh-057",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "u0403",
+    "u0173"
+   ]
+  },
+  {
+   "id": "dev3-zh-058",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0332",
+    "u0185"
+   ]
+  },
+  {
+   "id": "dev3-zh-059",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0566",
+    "u0092"
+   ]
+  },
+  {
+   "id": "dev3-zh-060",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0306",
+    "u0186"
+   ]
+  },
+  {
+   "id": "dev3-zh-061",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0911",
+    "u0992"
+   ]
+  },
+  {
+   "id": "dev3-zh-062",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0637",
+    "u0051"
+   ]
+  },
+  {
+   "id": "dev3-zh-063",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "u0302",
+    "u0021"
+   ]
+  },
+  {
+   "id": "dev3-zh-064",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0495",
+    "u0064"
+   ]
+  },
+  {
+   "id": "dev3-zh-065",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0573",
+    "u0985"
+   ]
+  },
+  {
+   "id": "dev3-zh-066",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0851",
+    "u0086"
+   ]
+  },
+  {
+   "id": "dev3-zh-067",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0836",
+    "u0168"
+   ]
+  },
+  {
+   "id": "dev3-zh-068",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0257",
+    "u0067"
+   ]
+  },
+  {
+   "id": "dev3-zh-069",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0741",
+    "u0009"
+   ]
+  },
+  {
+   "id": "dev3-zh-070",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0494",
+    "u0144"
+   ]
+  },
+  {
+   "id": "dev3-zh-071",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "u0538",
+    "u0044"
+   ]
+  },
+  {
+   "id": "dev3-zh-072",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "u0794",
+    "u0989"
+   ]
+  },
+  {
+   "id": "dev3-zh-073",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0324",
+    "u0042"
+   ]
+  },
+  {
+   "id": "dev3-zh-074",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0422",
+    "u0139"
+   ]
+  },
+  {
+   "id": "dev3-zh-075",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "u0688",
+    "u0152"
+   ]
+  },
+  {
+   "id": "dev3-zh-076",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0804",
+    "u0045"
+   ]
+  },
+  {
+   "id": "dev3-zh-077",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0532",
+    "u0151"
+   ]
+  },
+  {
+   "id": "dev3-zh-078",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0261",
+    "u0987"
+   ]
+  },
+  {
+   "id": "dev3-zh-079",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0419",
+    "u0004"
+   ]
+  },
+  {
+   "id": "dev3-zh-080",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0267",
+    "u0081"
+   ]
+  },
+  {
+   "id": "dev3-en-001",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0957",
+    "u0934",
+    "u0613",
+    "u0207"
+   ]
+  },
+  {
+   "id": "dev3-en-002",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0578",
+    "u0585",
+    "u0961",
+    "u0214"
+   ]
+  },
+  {
+   "id": "dev3-en-003",
+   "lang": "en",
+   "voice": "Rishi",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0944",
+    "u0603",
+    "u0623",
+    "u0200"
+   ]
+  },
+  {
+   "id": "dev3-en-004",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0584",
+    "u0972",
+    "u0195"
+   ]
+  },
+  {
+   "id": "dev3-en-005",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0609",
+    "u0628",
+    "u0999"
+   ]
+  },
+  {
+   "id": "dev3-en-006",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0627",
+    "u0581",
+    "u0205"
+   ]
+  },
+  {
+   "id": "dev3-en-007",
+   "lang": "en",
+   "voice": "Rishi",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "u0983",
+    "u0614",
+    "u0188"
+   ]
+  },
+  {
+   "id": "dev3-en-008",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "u0956",
+    "u0958",
+    "u0211"
+   ]
+  },
+  {
+   "id": "dev3-en-009",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "u0611",
+    "u0949",
+    "u0191"
+   ]
+  },
+  {
+   "id": "dev3-en-010",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "u0624",
+    "u0590",
+    "u0197"
+   ]
+  }
+ ],
+ "fresh": [
+  {
+   "id": "fresh-zh-001",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0284",
+    "f0736",
+    "f0718",
+    "f0118"
+   ]
+  },
+  {
+   "id": "fresh-zh-002",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0420",
+    "f0252",
+    "f0845",
+    "f0218"
+   ]
+  },
+  {
+   "id": "fresh-zh-003",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0364",
+    "f0320",
+    "f0526",
+    "f0028"
+   ]
+  },
+  {
+   "id": "fresh-zh-004",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0268",
+    "f0842",
+    "f0504",
+    "f0098"
+   ]
+  },
+  {
+   "id": "fresh-zh-005",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0557",
+    "f0473",
+    "f0357",
+    "f0060"
+   ]
+  },
+  {
+   "id": "fresh-zh-006",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0760",
+    "f0828",
+    "f0772",
+    "f0151"
+   ]
+  },
+  {
+   "id": "fresh-zh-007",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0411",
+    "f0316",
+    "f0375",
+    "f0165"
+   ]
+  },
+  {
+   "id": "fresh-zh-008",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0340",
+    "f0684",
+    "f0621",
+    "f0205"
+   ]
+  },
+  {
+   "id": "fresh-zh-009",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0306",
+    "f0432",
+    "f0305",
+    "f0103"
+   ]
+  },
+  {
+   "id": "fresh-zh-010",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0686",
+    "f0282",
+    "f0699",
+    "f0086"
+   ]
+  },
+  {
+   "id": "fresh-zh-011",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0617",
+    "f0847",
+    "f0826",
+    "f0191"
+   ]
+  },
+  {
+   "id": "fresh-zh-012",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0328",
+    "f0815",
+    "f0628",
+    "f0183"
+   ]
+  },
+  {
+   "id": "fresh-zh-013",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0388",
+    "f0329",
+    "f0813",
+    "f0078"
+   ]
+  },
+  {
+   "id": "fresh-zh-014",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0829",
+    "f0522",
+    "f0277",
+    "f0027"
+   ]
+  },
+  {
+   "id": "fresh-zh-015",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0338",
+    "f0428",
+    "f0352",
+    "f0168"
+   ]
+  },
+  {
+   "id": "fresh-zh-016",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0258",
+    "f0708",
+    "f0756",
+    "f0080"
+   ]
+  },
+  {
+   "id": "fresh-zh-017",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0649",
+    "f0404",
+    "f0356",
+    "f0045"
+   ]
+  },
+  {
+   "id": "fresh-zh-018",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0751",
+    "f0556",
+    "f0781",
+    "f0241"
+   ]
+  },
+  {
+   "id": "fresh-zh-019",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0604",
+    "f0377",
+    "f0839",
+    "f0126"
+   ]
+  },
+  {
+   "id": "fresh-zh-020",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0318",
+    "f0337",
+    "f0726",
+    "f0095"
+   ]
+  },
+  {
+   "id": "fresh-zh-021",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0730",
+    "f0689",
+    "f0675",
+    "f0061"
+   ]
+  },
+  {
+   "id": "fresh-zh-022",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0390",
+    "f0301",
+    "f0467",
+    "f0055"
+   ]
+  },
+  {
+   "id": "fresh-zh-023",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0809",
+    "f0278",
+    "f0761",
+    "f0187"
+   ]
+  },
+  {
+   "id": "fresh-zh-024",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0392",
+    "f0334",
+    "f0440",
+    "f0050"
+   ]
+  },
+  {
+   "id": "fresh-zh-025",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0633",
+    "f0788",
+    "f0619",
+    "f0214"
+   ]
+  },
+  {
+   "id": "fresh-zh-026",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "f0825",
+    "f0841",
+    "f0531",
+    "f0171"
+   ]
+  },
+  {
+   "id": "fresh-zh-027",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "f0793",
+    "f0459",
+    "f0511",
+    "f0196"
+   ]
+  },
+  {
+   "id": "fresh-zh-028",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0765",
+    "f0259",
+    "f0672",
+    "f0242"
+   ]
+  },
+  {
+   "id": "fresh-zh-029",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0350",
+    "f0251",
+    "f0780",
+    "f0199"
+   ]
+  },
+  {
+   "id": "fresh-zh-030",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0347",
+    "f0528",
+    "f0312",
+    "f0156"
+   ]
+  },
+  {
+   "id": "fresh-zh-031",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0648",
+    "f0492",
+    "f0716",
+    "f0150"
+   ]
+  },
+  {
+   "id": "fresh-zh-032",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0534",
+    "f0625",
+    "f0778",
+    "f0206"
+   ]
+  },
+  {
+   "id": "fresh-zh-033",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0279",
+    "f0607",
+    "f0355",
+    "f0135"
+   ]
+  },
+  {
+   "id": "fresh-zh-034",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0510",
+    "f0484",
+    "f0702",
+    "f0042"
+   ]
+  },
+  {
+   "id": "fresh-zh-035",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0831",
+    "f0413",
+    "f0819",
+    "f0249"
+   ]
+  },
+  {
+   "id": "fresh-zh-036",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0416",
+    "f0483",
+    "f0525",
+    "f0008"
+   ]
+  },
+  {
+   "id": "fresh-zh-037",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0497",
+    "f0673",
+    "f0414",
+    "f0044"
+   ]
+  },
+  {
+   "id": "fresh-zh-038",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0733",
+    "f0629",
+    "f0431",
+    "f0169"
+   ]
+  },
+  {
+   "id": "fresh-zh-039",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0714",
+    "f0362",
+    "f0550",
+    "f0120"
+   ]
+  },
+  {
+   "id": "fresh-zh-040",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0387",
+    "f0538",
+    "f0654",
+    "f0162"
+   ]
+  },
+  {
+   "id": "fresh-zh-041",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0630",
+    "f0379",
+    "f0662",
+    "f0207"
+   ]
+  },
+  {
+   "id": "fresh-zh-042",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "f0451",
+    "f0735",
+    "f0394",
+    "f0185"
+   ]
+  },
+  {
+   "id": "fresh-zh-043",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0725",
+    "f0743",
+    "f0707",
+    "f0212"
+   ]
+  },
+  {
+   "id": "fresh-zh-044",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0349",
+    "f0292",
+    "f0564",
+    "f0039"
+   ]
+  },
+  {
+   "id": "fresh-zh-045",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0822",
+    "f0323",
+    "f0697",
+    "f0113"
+   ]
+  },
+  {
+   "id": "fresh-zh-046",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0469",
+    "f0646",
+    "f0801",
+    "f0160"
+   ]
+  },
+  {
+   "id": "fresh-zh-047",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0443",
+    "f0720",
+    "f0722",
+    "f0208"
+   ]
+  },
+  {
+   "id": "fresh-zh-048",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0296",
+    "f0799",
+    "f0512",
+    "f0211"
+   ]
+  },
+  {
+   "id": "fresh-zh-049",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0787",
+    "f0446",
+    "f0802",
+    "f0132"
+   ]
+  },
+  {
+   "id": "fresh-zh-050",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0271",
+    "f0493",
+    "f0634",
+    "f0215"
+   ]
+  },
+  {
+   "id": "fresh-zh-051",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0541",
+    "f0711",
+    "f0622",
+    "f0094"
+   ]
+  },
+  {
+   "id": "fresh-zh-052",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0616",
+    "f0769",
+    "f0663",
+    "f0247"
+   ]
+  },
+  {
+   "id": "fresh-zh-053",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0798",
+    "f0552",
+    "f0569",
+    "f0018"
+   ]
+  },
+  {
+   "id": "fresh-zh-054",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0309",
+    "f0299",
+    "f0645",
+    "f0081"
+   ]
+  },
+  {
+   "id": "fresh-zh-055",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0389",
+    "f0559",
+    "f0369",
+    "f0085"
+   ]
+  },
+  {
+   "id": "fresh-zh-056",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0543",
+    "f0719",
+    "f0614",
+    "f0057"
+   ]
+  },
+  {
+   "id": "fresh-zh-057",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0419",
+    "f0527",
+    "f0601",
+    "f0104"
+   ]
+  },
+  {
+   "id": "fresh-zh-058",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0421",
+    "f0700",
+    "f0363",
+    "f0013"
+   ]
+  },
+  {
+   "id": "fresh-zh-059",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0313",
+    "f0455",
+    "f0496",
+    "f0217"
+   ]
+  },
+  {
+   "id": "fresh-zh-060",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0642",
+    "f0482",
+    "f0705",
+    "f0243"
+   ]
+  },
+  {
+   "id": "fresh-zh-061",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0346",
+    "f0547",
+    "f0454",
+    "f0189"
+   ]
+  },
+  {
+   "id": "fresh-zh-062",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0849",
+    "f0398",
+    "f0412",
+    "f0175"
+   ]
+  },
+  {
+   "id": "fresh-zh-063",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0683",
+    "f0818",
+    "f0351",
+    "f0063"
+   ]
+  },
+  {
+   "id": "fresh-zh-064",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0661",
+    "f0518",
+    "f0499",
+    "f0064"
+   ]
+  },
+  {
+   "id": "fresh-zh-065",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0298",
+    "f0327",
+    "f0636",
+    "f0131"
+   ]
+  },
+  {
+   "id": "fresh-zh-066",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0401",
+    "f0548",
+    "f0776",
+    "f0192"
+   ]
+  },
+  {
+   "id": "fresh-zh-067",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0384",
+    "f0267",
+    "f0728",
+    "f0019"
+   ]
+  },
+  {
+   "id": "fresh-zh-068",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0417",
+    "f0670",
+    "f0680",
+    "f0093"
+   ]
+  },
+  {
+   "id": "fresh-zh-069",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0330",
+    "f0833",
+    "f0427",
+    "f0046"
+   ]
+  },
+  {
+   "id": "fresh-zh-070",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0458",
+    "f0774",
+    "f0641",
+    "f0190"
+   ]
+  },
+  {
+   "id": "fresh-zh-071",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0613",
+    "f0568",
+    "f0766",
+    "f0083"
+   ]
+  },
+  {
+   "id": "fresh-zh-072",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0275",
+    "f0409",
+    "f0790",
+    "f0137"
+   ]
+  },
+  {
+   "id": "fresh-zh-073",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0385",
+    "f0402",
+    "f0560",
+    "f0141"
+   ]
+  },
+  {
+   "id": "fresh-zh-074",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0791",
+    "f0729",
+    "f0509",
+    "f0033"
+   ]
+  },
+  {
+   "id": "fresh-zh-075",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0623",
+    "f0480",
+    "f0287",
+    "f0016"
+   ]
+  },
+  {
+   "id": "fresh-zh-076",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0650",
+    "f0521",
+    "f0310",
+    "f0130"
+   ]
+  },
+  {
+   "id": "fresh-zh-077",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0365",
+    "f0734",
+    "f0665",
+    "f0139"
+   ]
+  },
+  {
+   "id": "fresh-zh-078",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0609",
+    "f0830",
+    "f0317",
+    "f0015"
+   ]
+  },
+  {
+   "id": "fresh-zh-079",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0406",
+    "f0770",
+    "f0530",
+    "f0245"
+   ]
+  },
+  {
+   "id": "fresh-zh-080",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0771",
+    "f0269",
+    "f0674",
+    "f0040"
+   ]
+  },
+  {
+   "id": "fresh-zh-081",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0710",
+    "f0753",
+    "f0274",
+    "f0170"
+   ]
+  },
+  {
+   "id": "fresh-zh-082",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0295",
+    "f0637",
+    "f0474",
+    "f0029"
+   ]
+  },
+  {
+   "id": "fresh-zh-083",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0545",
+    "f0805",
+    "f0561",
+    "f0119"
+   ]
+  },
+  {
+   "id": "fresh-zh-084",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0563",
+    "f0652",
+    "f0289",
+    "f0066"
+   ]
+  },
+  {
+   "id": "fresh-zh-085",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0513",
+    "f0470",
+    "f0396",
+    "f0116"
+   ]
+  },
+  {
+   "id": "fresh-zh-086",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "f0783",
+    "f0359",
+    "f0303",
+    "f0121"
+   ]
+  },
+  {
+   "id": "fresh-zh-087",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0403",
+    "f0449",
+    "f0324",
+    "f0017"
+   ]
+  },
+  {
+   "id": "fresh-zh-088",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0817",
+    "f0265",
+    "f0738",
+    "f0112"
+   ]
+  },
+  {
+   "id": "fresh-zh-089",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0478",
+    "f0562",
+    "f0748",
+    "f0188"
+   ]
+  },
+  {
+   "id": "fresh-zh-090",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0695",
+    "f0824",
+    "f0520",
+    "f0239"
+   ]
+  },
+  {
+   "id": "fresh-zh-091",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0773",
+    "f0397",
+    "f0775",
+    "f0041"
+   ]
+  },
+  {
+   "id": "fresh-zh-092",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0457",
+    "f0436",
+    "f0535",
+    "f0072"
+   ]
+  },
+  {
+   "id": "fresh-zh-093",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0367",
+    "f0415",
+    "f0368",
+    "f0068"
+   ]
+  },
+  {
+   "id": "fresh-zh-094",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0311",
+    "f0792",
+    "f0325",
+    "f0202"
+   ]
+  },
+  {
+   "id": "fresh-zh-095",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0423",
+    "f0344",
+    "f0498",
+    "f0142"
+   ]
+  },
+  {
+   "id": "fresh-zh-096",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0786",
+    "f0812",
+    "f0439",
+    "f0250"
+   ]
+  },
+  {
+   "id": "fresh-zh-097",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0280",
+    "f0410",
+    "f0553",
+    "f0181"
+   ]
+  },
+  {
+   "id": "fresh-zh-098",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0724",
+    "f0307",
+    "f0433",
+    "f0133"
+   ]
+  },
+  {
+   "id": "fresh-zh-099",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0302",
+    "f0495",
+    "f0444",
+    "f0176"
+   ]
+  },
+  {
+   "id": "fresh-zh-100",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0555",
+    "f0393",
+    "f0447",
+    "f0030"
+   ]
+  },
+  {
+   "id": "fresh-zh-101",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0461",
+    "f0429",
+    "f0823",
+    "f0201"
+   ]
+  },
+  {
+   "id": "fresh-zh-102",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "f0477",
+    "f0677",
+    "f0462",
+    "f0058"
+   ]
+  },
+  {
+   "id": "fresh-zh-103",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0322",
+    "f0488",
+    "f0647",
+    "f0149"
+   ]
+  },
+  {
+   "id": "fresh-zh-104",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0752",
+    "f0533",
+    "f0850",
+    "f0153"
+   ]
+  },
+  {
+   "id": "fresh-zh-105",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0358",
+    "f0361",
+    "f0257",
+    "f0193"
+   ]
+  },
+  {
+   "id": "fresh-zh-106",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0288",
+    "f0399",
+    "f0685",
+    "f0178"
+   ]
+  },
+  {
+   "id": "fresh-zh-107",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0523",
+    "f0321",
+    "f0075"
+   ]
+  },
+  {
+   "id": "fresh-zh-108",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0688",
+    "f0400",
+    "f0143"
+   ]
+  },
+  {
+   "id": "fresh-zh-109",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0656",
+    "f0687",
+    "f0161"
+   ]
+  },
+  {
+   "id": "fresh-zh-110",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0425",
+    "f0779",
+    "f0180"
+   ]
+  },
+  {
+   "id": "fresh-zh-111",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0256",
+    "f0507",
+    "f0155"
+   ]
+  },
+  {
+   "id": "fresh-zh-112",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0395",
+    "f0438",
+    "f0047"
+   ]
+  },
+  {
+   "id": "fresh-zh-113",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0658",
+    "f0465",
+    "f0125"
+   ]
+  },
+  {
+   "id": "fresh-zh-114",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0442",
+    "f0434",
+    "f0194"
+   ]
+  },
+  {
+   "id": "fresh-zh-115",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0426",
+    "f0762",
+    "f0089"
+   ]
+  },
+  {
+   "id": "fresh-zh-116",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0386",
+    "f0500",
+    "f0154"
+   ]
+  },
+  {
+   "id": "fresh-zh-117",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0479",
+    "f0750",
+    "f0037"
+   ]
+  },
+  {
+   "id": "fresh-zh-118",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0374",
+    "f0806",
+    "f0138"
+   ]
+  },
+  {
+   "id": "fresh-zh-119",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0704",
+    "f0343",
+    "f0159"
+   ]
+  },
+  {
+   "id": "fresh-zh-120",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0606",
+    "f0666",
+    "f0166"
+   ]
+  },
+  {
+   "id": "fresh-zh-121",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0460",
+    "f0640",
+    "f0043"
+   ]
+  },
+  {
+   "id": "fresh-zh-122",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0784",
+    "f0737",
+    "f0163"
+   ]
+  },
+  {
+   "id": "fresh-zh-123",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0517",
+    "f0742",
+    "f0079"
+   ]
+  },
+  {
+   "id": "fresh-zh-124",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0838",
+    "f0529",
+    "f0146"
+   ]
+  },
+  {
+   "id": "fresh-zh-125",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0565",
+    "f0332",
+    "f0056"
+   ]
+  },
+  {
+   "id": "fresh-zh-126",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0668",
+    "f0567",
+    "f0200"
+   ]
+  },
+  {
+   "id": "fresh-zh-127",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0471",
+    "f0785",
+    "f0007"
+   ]
+  },
+  {
+   "id": "fresh-zh-128",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0610",
+    "f0782",
+    "f0107"
+   ]
+  },
+  {
+   "id": "fresh-zh-129",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0789",
+    "f0693",
+    "f0099"
+   ]
+  },
+  {
+   "id": "fresh-zh-130",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0671",
+    "f0763",
+    "f0006"
+   ]
+  },
+  {
+   "id": "fresh-zh-131",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0516",
+    "f0626",
+    "f0197"
+   ]
+  },
+  {
+   "id": "fresh-zh-132",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0537",
+    "f0698",
+    "f0022"
+   ]
+  },
+  {
+   "id": "fresh-zh-133",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0639",
+    "f0703",
+    "f0246"
+   ]
+  },
+  {
+   "id": "fresh-zh-134",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0262",
+    "f0723",
+    "f0177"
+   ]
+  },
+  {
+   "id": "fresh-zh-135",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0378",
+    "f0624",
+    "f0148"
+   ]
+  },
+  {
+   "id": "fresh-zh-136",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0519",
+    "f0341",
+    "f0105"
+   ]
+  },
+  {
+   "id": "fresh-zh-137",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0659",
+    "f0437",
+    "f0020"
+   ]
+  },
+  {
+   "id": "fresh-zh-138",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0692",
+    "f0821",
+    "f0117"
+   ]
+  },
+  {
+   "id": "fresh-zh-139",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0263",
+    "f0315",
+    "f0182"
+   ]
+  },
+  {
+   "id": "fresh-zh-140",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0767",
+    "f0747",
+    "f0026"
+   ]
+  },
+  {
+   "id": "fresh-zh-141",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0835",
+    "f0314",
+    "f0129"
+   ]
+  },
+  {
+   "id": "fresh-zh-142",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0382",
+    "f0814",
+    "f0157"
+   ]
+  },
+  {
+   "id": "fresh-zh-143",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0691",
+    "f0304",
+    "f0210"
+   ]
+  },
+  {
+   "id": "fresh-zh-144",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0336",
+    "f0276",
+    "f0053"
+   ]
+  },
+  {
+   "id": "fresh-zh-145",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0721",
+    "f0418",
+    "f0009"
+   ]
+  },
+  {
+   "id": "fresh-zh-146",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0441",
+    "f0381",
+    "f0122"
+   ]
+  },
+  {
+   "id": "fresh-zh-147",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0758",
+    "f0715",
+    "f0073"
+   ]
+  },
+  {
+   "id": "fresh-zh-148",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0380",
+    "f0827",
+    "f0244"
+   ]
+  },
+  {
+   "id": "fresh-zh-149",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0800",
+    "f0452",
+    "f0198"
+   ]
+  },
+  {
+   "id": "fresh-zh-150",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0501",
+    "f0297",
+    "f0248"
+   ]
+  },
+  {
+   "id": "fresh-zh-151",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0696",
+    "f0491",
+    "f0203"
+   ]
+  },
+  {
+   "id": "fresh-zh-152",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0481",
+    "f0408",
+    "f0213"
+   ]
+  },
+  {
+   "id": "fresh-zh-153",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0490",
+    "f0342",
+    "f0204"
+   ]
+  },
+  {
+   "id": "fresh-zh-154",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0638",
+    "f0664",
+    "f0082"
+   ]
+  },
+  {
+   "id": "fresh-zh-155",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0475",
+    "f0754",
+    "f0049"
+   ]
+  },
+  {
+   "id": "fresh-zh-156",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0811",
+    "f0300",
+    "f0021"
+   ]
+  },
+  {
+   "id": "fresh-zh-157",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0643",
+    "f0254",
+    "f0158"
+   ]
+  },
+  {
+   "id": "fresh-zh-158",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0422",
+    "f0270",
+    "f0067"
+   ]
+  },
+  {
+   "id": "fresh-zh-159",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0453",
+    "f0476",
+    "f0074"
+   ]
+  },
+  {
+   "id": "fresh-zh-160",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0253",
+    "f0264",
+    "f0012"
+   ]
+  },
+  {
+   "id": "fresh-zh-161",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0837",
+    "f0391",
+    "f0127"
+   ]
+  },
+  {
+   "id": "fresh-zh-162",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0283",
+    "f0383",
+    "f0123"
+   ]
+  },
+  {
+   "id": "fresh-zh-163",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0701",
+    "f0463",
+    "f0173"
+   ]
+  },
+  {
+   "id": "fresh-zh-164",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0713",
+    "f0281",
+    "f0096"
+   ]
+  },
+  {
+   "id": "fresh-zh-165",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0627",
+    "f0339",
+    "f0065"
+   ]
+  },
+  {
+   "id": "fresh-zh-166",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0430",
+    "f0709",
+    "f0152"
+   ]
+  },
+  {
+   "id": "fresh-zh-167",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0727",
+    "f0794",
+    "f0059"
+   ]
+  },
+  {
+   "id": "fresh-zh-168",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0293",
+    "f0655",
+    "f0003"
+   ]
+  },
+  {
+   "id": "fresh-zh-169",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0739",
+    "f0795",
+    "f0174"
+   ]
+  },
+  {
+   "id": "fresh-zh-170",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0681",
+    "f0660",
+    "f0220"
+   ]
+  },
+  {
+   "id": "fresh-zh-171",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0605",
+    "f0740",
+    "f0023"
+   ]
+  },
+  {
+   "id": "fresh-zh-172",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0602",
+    "f0612",
+    "f0140"
+   ]
+  },
+  {
+   "id": "fresh-zh-173",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0486",
+    "f0335",
+    "f0209"
+   ]
+  },
+  {
+   "id": "fresh-zh-174",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0353",
+    "f0360",
+    "f0147"
+   ]
+  },
+  {
+   "id": "fresh-zh-175",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0615",
+    "f0551",
+    "f0114"
+   ]
+  },
+  {
+   "id": "fresh-zh-176",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "f0549",
+    "f0843",
+    "f0124"
+   ]
+  },
+  {
+   "id": "fresh-zh-177",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0506",
+    "f0487",
+    "f0184"
+   ]
+  },
+  {
+   "id": "fresh-zh-178",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0448",
+    "f0348",
+    "f0025"
+   ]
+  },
+  {
+   "id": "fresh-zh-179",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0407",
+    "f0435",
+    "f0071"
+   ]
+  },
+  {
+   "id": "fresh-zh-180",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0266",
+    "f0749",
+    "f0101"
+   ]
+  },
+  {
+   "id": "fresh-zh-181",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0717",
+    "f0644",
+    "f0032"
+   ]
+  },
+  {
+   "id": "fresh-zh-182",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0706",
+    "f0489",
+    "f0134"
+   ]
+  },
+  {
+   "id": "fresh-zh-183",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0844",
+    "f0464",
+    "f0014"
+   ]
+  },
+  {
+   "id": "fresh-zh-184",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0373",
+    "f0286",
+    "f0035"
+   ]
+  },
+  {
+   "id": "fresh-zh-185",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0631",
+    "f0508",
+    "f0144"
+   ]
+  },
+  {
+   "id": "fresh-zh-186",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0468",
+    "f0515",
+    "f0195"
+   ]
+  },
+  {
+   "id": "fresh-zh-187",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0746",
+    "f0777",
+    "f0106"
+   ]
+  },
+  {
+   "id": "fresh-zh-188",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0291",
+    "f0657",
+    "f0097"
+   ]
+  },
+  {
+   "id": "fresh-zh-189",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0546",
+    "f0514",
+    "f0145"
+   ]
+  },
+  {
+   "id": "fresh-zh-190",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0816",
+    "f0797",
+    "f0216"
+   ]
+  },
+  {
+   "id": "fresh-zh-191",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "f0764",
+    "f0370",
+    "f0091"
+   ]
+  },
+  {
+   "id": "fresh-zh-192",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "f0846",
+    "f0366",
+    "f0110"
+   ]
+  },
+  {
+   "id": "fresh-zh-193",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0744",
+    "f0620",
+    "f0172"
+   ]
+  },
+  {
+   "id": "fresh-zh-194",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0810",
+    "f0832",
+    "f0002"
+   ]
+  },
+  {
+   "id": "fresh-zh-195",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0807",
+    "f0505",
+    "f0128"
+   ]
+  },
+  {
+   "id": "fresh-zh-196",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0260",
+    "f0372",
+    "f0090"
+   ]
+  },
+  {
+   "id": "fresh-zh-197",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0676",
+    "f0554",
+    "f0088"
+   ]
+  },
+  {
+   "id": "fresh-zh-198",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0808",
+    "f0803",
+    "f0011"
+   ]
+  },
+  {
+   "id": "fresh-zh-199",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0840",
+    "f0745",
+    "f0240"
+   ]
+  },
+  {
+   "id": "fresh-zh-200",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0539",
+    "f0757",
+    "f0100"
+   ]
+  },
+  {
+   "id": "fresh-zh-201",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0540",
+    "f0472",
+    "f0034"
+   ]
+  },
+  {
+   "id": "fresh-zh-202",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0667",
+    "f0485",
+    "f0076"
+   ]
+  },
+  {
+   "id": "fresh-zh-203",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0333",
+    "f0608",
+    "f0001"
+   ]
+  },
+  {
+   "id": "fresh-zh-204",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0732",
+    "f0635",
+    "f0087"
+   ]
+  },
+  {
+   "id": "fresh-zh-205",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0371",
+    "f0273",
+    "f0219"
+   ]
+  },
+  {
+   "id": "fresh-zh-206",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "f0848",
+    "f0354",
+    "f0038"
+   ]
+  },
+  {
+   "id": "fresh-zh-207",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "f0611",
+    "f0345",
+    "f0048"
+   ]
+  },
+  {
+   "id": "fresh-zh-208",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0566",
+    "f0741",
+    "f0164"
+   ]
+  },
+  {
+   "id": "fresh-zh-209",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0294",
+    "f0376",
+    "f0004"
+   ]
+  },
+  {
+   "id": "fresh-zh-210",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0272",
+    "f0308",
+    "f0069"
+   ]
+  },
+  {
+   "id": "fresh-zh-211",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0570",
+    "f0326",
+    "f0062"
+   ]
+  },
+  {
+   "id": "fresh-zh-212",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0768",
+    "f0542",
+    "f0054"
+   ]
+  },
+  {
+   "id": "fresh-zh-213",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0731",
+    "f0618",
+    "f0070"
+   ]
+  },
+  {
+   "id": "fresh-zh-214",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0502",
+    "f0804",
+    "f0167"
+   ]
+  },
+  {
+   "id": "fresh-zh-215",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0653",
+    "f0319",
+    "f0136"
+   ]
+  },
+  {
+   "id": "fresh-zh-216",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0558",
+    "f0405",
+    "f0092"
+   ]
+  },
+  {
+   "id": "fresh-zh-217",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0712",
+    "f0536",
+    "f0024"
+   ]
+  },
+  {
+   "id": "fresh-zh-218",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0759",
+    "f0255",
+    "f0052"
+   ]
+  },
+  {
+   "id": "fresh-zh-219",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0494",
+    "f0834",
+    "f0051"
+   ]
+  },
+  {
+   "id": "fresh-zh-220",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0532",
+    "f0450",
+    "f0036"
+   ]
+  },
+  {
+   "id": "fresh-zh-221",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0632",
+    "f0466",
+    "f0111"
+   ]
+  },
+  {
+   "id": "fresh-zh-222",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0820",
+    "f0690",
+    "f0010"
+   ]
+  },
+  {
+   "id": "fresh-zh-223",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0290",
+    "f0669",
+    "f0186"
+   ]
+  },
+  {
+   "id": "fresh-zh-224",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0261",
+    "f0603",
+    "f0077"
+   ]
+  },
+  {
+   "id": "fresh-zh-225",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0694",
+    "f0796",
+    "f0109"
+   ]
+  },
+  {
+   "id": "fresh-zh-226",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0503",
+    "f0285",
+    "f0031"
+   ]
+  },
+  {
+   "id": "fresh-zh-227",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0678",
+    "f0544",
+    "f0102"
+   ]
+  },
+  {
+   "id": "fresh-zh-228",
+   "lang": "zh",
+   "voice": "Eddy (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0456",
+    "f0524",
+    "f0179"
+   ]
+  },
+  {
+   "id": "fresh-zh-229",
+   "lang": "zh",
+   "voice": "Flo (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0445",
+    "f0424",
+    "f0084"
+   ]
+  },
+  {
+   "id": "fresh-zh-230",
+   "lang": "zh",
+   "voice": "Grandpa (中文（中国大陆）)",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0331",
+    "f0836",
+    "f0108"
+   ]
+  },
+  {
+   "id": "fresh-zh-231",
+   "lang": "zh",
+   "voice": "Tingting",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0755",
+    "f0679",
+    "f0115"
+   ]
+  },
+  {
+   "id": "fresh-zh-232",
+   "lang": "zh",
+   "voice": "Meijia",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0651",
+    "f0682",
+    "f0005"
+   ]
+  },
+  {
+   "id": "fresh-en-001",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0889",
+    "f0894",
+    "f0880",
+    "f0873",
+    "f0221"
+   ]
+  },
+  {
+   "id": "fresh-en-002",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0899",
+    "f0881",
+    "f0871",
+    "f0852",
+    "f0235"
+   ]
+  },
+  {
+   "id": "fresh-en-003",
+   "lang": "en",
+   "voice": "Rishi",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0588",
+    "f0595",
+    "f0862",
+    "f0861",
+    "f0222"
+   ]
+  },
+  {
+   "id": "fresh-en-004",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0591",
+    "f0898",
+    "f0893",
+    "f0584",
+    "f0232"
+   ]
+  },
+  {
+   "id": "fresh-en-005",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0860",
+    "f0586",
+    "f0583",
+    "f0581",
+    "f0224"
+   ]
+  },
+  {
+   "id": "fresh-en-006",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0876",
+    "f0598",
+    "f0900",
+    "f0863",
+    "f0230"
+   ]
+  },
+  {
+   "id": "fresh-en-007",
+   "lang": "en",
+   "voice": "Rishi",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0875",
+    "f0866",
+    "f0886",
+    "f0576",
+    "f0223"
+   ]
+  },
+  {
+   "id": "fresh-en-008",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0859",
+    "f0854",
+    "f0590",
+    "f0853",
+    "f0236"
+   ]
+  },
+  {
+   "id": "fresh-en-009",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0890",
+    "f0599",
+    "f0855",
+    "f0869",
+    "f0231"
+   ]
+  },
+  {
+   "id": "fresh-en-010",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 185,
+   "noise": true,
+   "says": [
+    "f0573",
+    "f0870",
+    "f0858",
+    "f0579",
+    "f0229"
+   ]
+  },
+  {
+   "id": "fresh-en-011",
+   "lang": "en",
+   "voice": "Rishi",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0597",
+    "f0877",
+    "f0577",
+    "f0596",
+    "f0237"
+   ]
+  },
+  {
+   "id": "fresh-en-012",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 185,
+   "noise": false,
+   "says": [
+    "f0593",
+    "f0868",
+    "f0878",
+    "f0884",
+    "f0233"
+   ]
+  },
+  {
+   "id": "fresh-en-013",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0587",
+    "f0892",
+    "f0897",
+    "f0571",
+    "f0226"
+   ]
+  },
+  {
+   "id": "fresh-en-014",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0891",
+    "f0594",
+    "f0572",
+    "f0580",
+    "f0227"
+   ]
+  },
+  {
+   "id": "fresh-en-015",
+   "lang": "en",
+   "voice": "Rishi",
+   "rate": 160,
+   "noise": true,
+   "says": [
+    "f0883",
+    "f0856",
+    "f0874",
+    "f0575",
+    "f0225"
+   ]
+  },
+  {
+   "id": "fresh-en-016",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0896",
+    "f0882",
+    "f0851",
+    "f0592",
+    "f0228"
+   ]
+  },
+  {
+   "id": "fresh-en-017",
+   "lang": "en",
+   "voice": "Samantha",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0867",
+    "f0879",
+    "f0589",
+    "f0865",
+    "f0234"
+   ]
+  },
+  {
+   "id": "fresh-en-018",
+   "lang": "en",
+   "voice": "Daniel",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0887",
+    "f0888",
+    "f0585",
+    "f0885",
+    "f0238"
+   ]
+  },
+  {
+   "id": "fresh-en-019",
+   "lang": "en",
+   "voice": "Rishi",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0864",
+    "f0872",
+    "f0895",
+    "f0574"
+   ]
+  },
+  {
+   "id": "fresh-en-020",
+   "lang": "en",
+   "voice": "Karen",
+   "rate": 160,
+   "noise": false,
+   "says": [
+    "f0857",
+    "f0582",
+    "f0600",
+    "f0578"
+   ]
+  }
+ ]
+}

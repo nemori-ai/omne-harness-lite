@@ -10,7 +10,7 @@ export function executionRecords(storageRoot: string): ExecutionRecords {
   const count = (db: DatabaseSync, sql: string): number =>
     Number((db.prepare(sql).get() as { n?: unknown } | undefined)?.n ?? 0)
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const held = db
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'er_execution'")

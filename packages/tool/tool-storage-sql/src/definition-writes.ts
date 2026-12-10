@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { JsonValue } from '@omne-harness/sql-contract'
+import type { DefinitionMemory } from './definition-memory.ts'
 import type { DefinitionText } from './ledger-wire.ts'
 import type { SqlToolStorageOptions } from './options.ts'
 import { requestOf, type TenantDomain } from './tenant.ts'
@@ -49,16 +50,19 @@ export async function heldDefinitions(
   options: SqlToolStorageOptions,
   at: TenantDomain,
   digests: readonly string[],
+  memory: DefinitionMemory | undefined,
 ): Promise<DefinitionRead<ReadonlySet<string>>> {
-  const held = new Set<string>()
-  for (let first = 0; first < digests.length; first += DEFINITION_HELD_DIGESTS) {
-    const page = digests.slice(first, first + DEFINITION_HELD_DIGESTS)
+  const held = new Set<string>(memory?.knownHeld(at.tenant, digests) ?? [])
+  const asked = memory === undefined ? digests : digests.filter(digest => !held.has(digest))
+  for (let first = 0; first < asked.length; first += DEFINITION_HELD_DIGESTS) {
+    const page = asked.slice(first, first + DEFINITION_HELD_DIGESTS)
     const read = await readDefinitions(options, at, { digests: page })
     if (read.kind !== 'read') return read
     const listed = read.value['held']
     if (!Array.isArray(listed) || !listed.every(digest => typeof digest === 'string'))
       return { kind: 'unavailable', diagnostic: 'definition read: invalid held list' }
     for (const digest of listed) held.add(digest)
+    memory?.noteHeld(at.tenant, listed)
   }
   return { kind: 'read', value: held }
 }
@@ -121,12 +125,14 @@ export async function stageDefinitions(
   at: TenantDomain,
   wanted: readonly DefinitionText[],
   base: number,
+  memory: DefinitionMemory | undefined,
 ): Promise<StagedDefinitions> {
   if (wanted.length === 0) return { kind: 'ready', facts: [] }
   const held = await heldDefinitions(
     options,
     at,
     wanted.map(item => item.digest),
+    memory,
   )
   if (held.kind !== 'read') return { kind: 'failed', diagnostic: held.diagnostic }
   const facts: DefinitionFact[] = []

@@ -13,8 +13,8 @@ export type {
   PackageLocation,
   PackagePublishResult,
   PackageRecovery,
-  PackageDurability,
   PackageStep,
+  RecoveryScope,
   PublishedPackages,
 } from './packages.ts'
 export { publishedAssetRef } from './packages.ts'

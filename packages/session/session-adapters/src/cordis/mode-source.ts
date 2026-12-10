@@ -5,7 +5,11 @@ import {
   SESSION_PERMISSION_MODE_HANDLER,
   decodeSessionPermissionMode,
 } from '@omne-harness/session-storage-sql/participants'
-import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
+import type {
+  SessionDomainLookup,
+  SqlStorage,
+  TenantDomainLookup,
+} from '@omne-harness/sql-contract'
 import { createSessionModesPublication, type SessionModeDefaults } from '../mode-publication.ts'
 import type { SessionModesPublication } from '../mode-publication-schema.ts'
 import type { SessionConditionsInput } from './conditions.ts'
@@ -14,6 +18,8 @@ export type SessionModesSourcePorts<P> = Readonly<{
   readWork(access: SessionAccess<P>): Promise<Outcome<WorkSnapshot, SessionFailure>>
   storage: Pick<SqlStorage, 'read'>
   domains: TenantDomainLookup
+  /** Where one session's facts live, when the assembly keeps them apart from the tenant's. */
+  sessionDomains?: SessionDomainLookup
   defaultModes: SessionConditionsInput['defaultModes']
 }>
 
@@ -52,7 +58,16 @@ export function createSessionModesSource<P>(ports: SessionModesSourcePorts<P>) {
     const work = observed.ok
     const tenant = tenantCodec.encode(access.tenant)
     if (!tenant.ok) return { kind: 'unavailable' }
-    const domain = await ports.domains.lookup({ tenant: tenant.value })
+    const own =
+      ports.sessionDomains === undefined
+        ? undefined
+        : await ports.sessionDomains.lookup({ tenant: tenant.value, session: access.session })
+    // An assembly that keeps a session's facts apart answers for it; one that keeps them together,
+    // or a session no owner domain knows, reads the tenant's domain.
+    const domain =
+      own !== undefined && own.kind !== 'unregistered'
+        ? own
+        : await ports.domains.lookup({ tenant: tenant.value })
     if (domain.kind !== 'ready') return { kind: 'unavailable' }
     const result = await ports.storage.read({
       domain: domain.domain,

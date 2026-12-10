@@ -1,5 +1,5 @@
 // J-LV07 in its shape, on the desktop, real gpt-live-1.1: the screen is not shared for real; an input source the
-// journey carries stands in for it. An operator adds it as an external row, which puts it on `live.intake-sources`
+// journey carries stands in for it; its entries reach the background session only with what the person hands over. An operator adds it as an external row, which puts it on `live.intake-sources`
 // for the whole deployment; with LV_D1_BY=plugin a tenant publishes it as a Plugin instead. The person ticks it beside 通话, asks about what the source shows, hears the answer of
 // the background session, switches the source off, and nothing more is taken.
 import { createHash } from 'node:crypto'
@@ -55,7 +55,7 @@ export function row() {
               } catch {
                 content = undefined
               }
-              host.emit(content === undefined ? { text } : { text, content })
+              host.emit(content === undefined ? { text } : { text, contents: [content] })
             }, config.everyMs)
             return () => clearInterval(timer)
           },
@@ -83,7 +83,7 @@ export function source() {
       return {
         entry: {
           text: 'tick ' + String(count) + ': the shared screen shows a note with a sum written on it',
-          content,
+          contents: [content],
         },
         cursor: count,
       }
@@ -328,7 +328,13 @@ await journey('lv-d1', `J-LV07 的形状：边通话边添输入（${WAY}，真�
     }
     const childTicks = ticksIn(childHistory)
     const childPictures = (childHistory.match(/\[image image\/png/gu) ?? []).length
-    d.step(`后台会话的日志里：条目 ${String(childTicks.length)} 条，图 ${String(childPictures)} 处`)
+    // AG-67: an entry wakes no one; the latest one the source keeps goes with each handing of the front.
+    const handings = (
+      childHistory.match(/^#\d+ intake\.routed: [^\n]* from dispatch\.message/gmu) ?? []
+    ).length
+    d.step(
+      `后台会话的日志里：条目 ${String(childTicks.length)} 条，图 ${String(childPictures)} 处；前台交给它 ${String(handings)} 次（原会话受理了 ${String(ticksIn(main).length)} 条）`,
+    )
     d.record(`\n字幕原文：\n${spoken.map(line => `- ${line.role}：${line.text}`).join('\n')}\n`)
 
     const fails = [
@@ -341,6 +347,9 @@ await journey('lv-d1', `J-LV07 的形状：边通话边添输入（${WAY}，真�
       children.length > 0 ? '' : '没有出现后台会话',
       childTicks.length > 0 ? '' : '后台会话的日志里没有条目的文字',
       childPictures > 0 ? '' : '后台会话的日志里没有原件',
+      childTicks.length <= handings
+        ? ''
+        : `后台会话拿到 ${String(childTicks.length)} 条条目，多过前台交出的 ${String(handings)} 次：条目不该单独叫醒它`,
       stillOn ? '' : '通话没撑到关来源那一步',
       stillOn && offShown !== 'false' ? '关掉之后开关没有变' : '',
       stillOn && ticksAfter.length !== ticksAtOff.length

@@ -156,6 +156,7 @@ describe('Skills in a real coding session', () => {
         'DynamicWorkflow',
         'Files',
         'Goal',
+        'Models',
         'Notifications',
         'OmneExtensionPoints',
         'OmneExtensions',

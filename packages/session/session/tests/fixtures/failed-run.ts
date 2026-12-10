@@ -2,6 +2,7 @@ import { expect, vi } from 'vitest'
 import {
   expectedRevision,
   type AgentDrivePort,
+  type Attendance,
   type InputId,
   type SessionCommand,
   type WorkSnapshot,
@@ -10,6 +11,7 @@ import {
   createMemoryInitializationSource,
   createMemorySessionHistorySource,
   createMemorySessionTransactionPair,
+  creation,
   evidence,
   operationId,
   succeeded,
@@ -160,11 +162,11 @@ async function takeAndFail(h: Harness, pair: () => Pair, history: MemorySessionH
   })
 }
 
-export async function failedAfterTaking(open: Harness[]) {
+export async function failedAfterTaking(open: Harness[], attendance?: Attendance) {
   const backend = memoryWithHistory()
   const h = await harness({ backend: backend.factory, advance: true })
   open.push(h)
-  await h.create()
+  await h.create('session-1', attendance === undefined ? creation() : { ...creation(), attendance })
   admitHandOvers(h, backend.history, backend.pair)
   const starts: string[] = []
   const handed: InputId[] = []

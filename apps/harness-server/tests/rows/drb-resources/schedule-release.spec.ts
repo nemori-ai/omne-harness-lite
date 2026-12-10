@@ -426,7 +426,7 @@ describe('S-DRB16 a schedule whose Jobs work in a DRB, on the release tree', () 
           expect(reverted.length).toBeGreaterThan(0)
           // The system's store is opened when the row lays out its features, after the tree is up: wait for its migration.
           const columnsOf = (file: string) => {
-            const db = new DatabaseSync(file, { readOnly: true })
+            const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
             const columns = db.prepare('PRAGMA table_info(sc_schedules)').all()
             db.close()
             return columns.map(column => String(column['name']))

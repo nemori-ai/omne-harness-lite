@@ -1,7 +1,11 @@
 import {
+  INTAKE_CARRY,
   intakeEntryProblem,
   type IntakeContent,
+  type IntakeDelivery,
   type IntakeEntry,
+  type IntakeGive,
+  type IntakeGiven,
   type IntakeListing,
   type IntakeSessionPort,
   type IntakeSource,
@@ -68,6 +72,7 @@ type Item = {
   stop?: IntakeStop
   last: number
   sequence: number
+  readonly given: Map<string, { readonly sequence: number; accepted: boolean }>
 }
 
 type Call = {
@@ -81,7 +86,20 @@ type Call = {
 
 const CONFLICT = 'two different sources have this name, so neither starts'
 const stateOf = (item: Item): Item['state'] => item.state
+const phaseOf = (call: Call): Call['phase'] => call.phase
 const UNAVAILABLE = { kind: 'unavailable' } as const
+const ACCEPTED = { kind: 'accepted' } as const
+const NO_CALL = {
+  kind: 'refused',
+  why: 'no-call',
+  detail: 'this session has no call open that the caller is in',
+} as const
+const SOURCE_OFF = {
+  kind: 'refused',
+  why: 'source-off',
+  detail: 'this source is not on in the call',
+} as const
+const NOT_TAKEN = 'the session did not take the entry'
 const NOT_FOUND = { kind: 'not-found' } as const
 const sessionOf = (tenant: TenantId, session: SessionId) => JSON.stringify([tenant, session])
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -249,7 +267,13 @@ export class IntakeRunner implements LiveIntake, LegWatch {
   }
 
   async #start(call: Call, key: string, source: IntakeSource): Promise<void> {
-    const item: Item = { source, state: 'starting', last: -Infinity, sequence: 0 }
+    const item: Item = {
+      source,
+      state: 'starting',
+      last: -Infinity,
+      sequence: 0,
+      given: new Map(),
+    }
     call.items.set(key, item)
     const { tenant, session } = call.ref
     const caller = await this.#options.caller(tenant, call.login).catch(() => undefined)
@@ -338,15 +362,84 @@ export class IntakeRunner implements LiveIntake, LegWatch {
       this.#drops.overRate += 1
       return
     }
+    void this.#deliver(call, key, item, this.#nextSequenceAt(item, now), entry)
+  }
+
+  #nextSequenceAt(item: Item, now: number): number {
     item.last = now
     item.sequence += 1
-    const { text, content } = entry
+    return item.sequence
+  }
+
+  #deliver(
+    call: Call,
+    key: string,
+    item: Item,
+    sequence: number,
+    entry: IntakeEntry,
+  ): Promise<IntakeDelivery> {
+    const { text, contents = [], wake } = entry
     const given = {
       leg: call.ref,
       source: key,
-      sequence: item.sequence,
-      entry: content === undefined ? { text } : { text, content: referenceOf(content) },
+      sequence,
+      carry: item.source.carry ?? INTAKE_CARRY,
+      entry: {
+        text,
+        ...(contents.length === 0 ? {} : { contents: contents.map(referenceOf) }),
+        ...(wake === undefined ? {} : { wake }),
+      },
     }
-    void this.#options.session.entry(given).catch(() => 'unknown')
+    return this.#options.session.entry(given).catch(() => 'unknown' as const)
+  }
+
+  async give(input: IntakeGive): Promise<IntakeGiven> {
+    const call = await this.#openCallOf(input)
+    if ('kind' in call) return call
+    const item = this.#runningItem(call, input.source)
+    if ('kind' in item) return item
+    const problem = intakeEntryProblem(input.entry)
+    if (problem !== null) return { kind: 'refused', why: 'invalid', detail: problem }
+    return this.#take(call, item, input.source, input.request, input.entry as IntakeEntry)
+  }
+
+  async #openCallOf(input: IntakeGive): Promise<Call | IntakeGiven> {
+    const id = this.#latest.get(sessionOf(input.tenant, input.session))
+    const call = id === undefined ? undefined : this.#calls.get(id)
+    if (call === undefined || call.phase !== 'open') return NO_CALL
+    const caller = await this.#options.caller(input.tenant, call.login).catch(() => undefined)
+    if (caller === undefined) return UNAVAILABLE
+    return caller.account === input.member && phaseOf(call) === 'open' ? call : NO_CALL
+  }
+
+  #runningItem(call: Call, key: string): Item | IntakeGiven {
+    const listing = this.#read(call.ref.tenant)
+    if (listing.kind !== 'read') return UNAVAILABLE
+    const item = call.items.get(key)
+    if (item === undefined || item.state === 'stopped') return SOURCE_OFF
+    if (listing.items.get(key) === item.source) return item
+    this.#halt(item)
+    return SOURCE_OFF
+  }
+
+  async #take(
+    call: Call,
+    item: Item,
+    key: string,
+    request: string,
+    entry: IntakeEntry,
+  ): Promise<IntakeGiven> {
+    const known = item.given.get(request)
+    if (known?.accepted === true) return ACCEPTED
+    const now = this.#clock.now()
+    const wait = this.#policy.intervalMs - (now - item.last)
+    if (known === undefined && wait > 0) return { kind: 'too-fast', waitMs: Math.ceil(wait) }
+    const mark = known ?? { sequence: this.#nextSequenceAt(item, now), accepted: false }
+    item.given.set(request, mark)
+    const delivery = await this.#deliver(call, key, item, mark.sequence, entry)
+    if (delivery === 'unknown') return { kind: 'unknown' }
+    if (delivery === 'refused') return { kind: 'refused', why: 'invalid', detail: NOT_TAKEN }
+    mark.accepted = true
+    return ACCEPTED
   }
 }

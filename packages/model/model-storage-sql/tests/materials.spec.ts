@@ -17,6 +17,8 @@ import {
   MODEL_TABLES,
   PENDING_HANDLER,
   PROTOCOL,
+  QUOTA_MIGRATION,
+  QUOTA_TABLES,
   REQUEST_CHUNK,
   modelStorageMaterials,
 } from '@omne-harness/model-storage-sql'
@@ -43,6 +45,7 @@ describe('the materials of the Model records', () => {
     expect(materials.participants.map(item => item.participant)).toEqual([MODEL_PARTICIPANT])
     expect(materials.participants[0]?.ownedTables).toEqual([
       ...MODEL_TABLES,
+      ...QUOTA_TABLES,
       DISPATCH_FACT.name,
       REQUEST_CHUNK.name,
     ])
@@ -52,6 +55,7 @@ describe('the materials of the Model records', () => {
       [FACT_MIGRATION.owner, FACT_MIGRATION.id, [{ owner: MIGRATION.owner, id: MIGRATION.id }]],
       [FACT_EFFORT_MIGRATION.owner, FACT_EFFORT_MIGRATION.id, [{ ...FACT_MIGRATION }]],
       [CHUNK_MIGRATION.owner, CHUNK_MIGRATION.id, [{ ...FACT_EFFORT_MIGRATION }]],
+      [QUOTA_MIGRATION.owner, QUOTA_MIGRATION.id, [{ ...CHUNK_MIGRATION }]],
       [BINDING_RELEASE_MIGRATION.owner, BINDING_RELEASE_MIGRATION.id, [{ ...CHUNK_MIGRATION }]],
     ])
   })
@@ -90,7 +94,7 @@ describe('the materials of the Model records', () => {
       ...materials.migrations.map(item => [item.moduleUrl, item.checksum] as const),
       ...materials.readHandlers.map(item => [item.moduleUrl, item.codeDigest] as const),
     ]
-    expect(new Set(modules.map(([url]) => url)).size).toBe(11)
+    expect(new Set(modules.map(([url]) => url)).size).toBe(12)
     for (const [url, digest] of modules) {
       expect(url.startsWith('file:')).toBe(true)
       expect(sha256(url)).toBe(digest)

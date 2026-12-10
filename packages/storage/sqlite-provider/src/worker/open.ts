@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { StorageScope } from '@omne-harness/sql-contract'
+import { isOwnerDomain, type StorageScope } from '@omne-harness/sql-contract'
 
 export const MIN_SQLITE_VERSION = '3.51.3'
 
@@ -45,14 +45,32 @@ export function applyPragmas(
     const got = read(db, name)
     if (got !== want) return { kind: 'mismatch', diagnostic: `pragma_${name}_mismatch` }
   }
+  // FULL without fullfsync waits for the drive, not the device cache; only macOS separates the two.
+  if (process.platform === 'darwin') {
+    db.exec('pragma fullfsync = ON')
+    if (read(db, 'fullfsync') !== 1)
+      return { kind: 'mismatch', diagnostic: 'pragma_fullfsync_mismatch' }
+  }
   return { kind: 'ok' }
 }
 
-/** A tenant domain takes a commit without a sync: the provider syncs its log when asked. A system domain syncs at every commit. */
-export function applySyncMode(db: DatabaseSync, scope: StorageScope): PragmaJudgement {
-  if (scope.kind === 'system') return { kind: 'ok' }
+/** Shared domains keep every commit on disk; a domain that belongs to one owner syncs when asked. */
+export function applySyncMode(
+  db: DatabaseSync,
+  scope: StorageScope,
+  domain: string,
+): PragmaJudgement {
+  if (scope.kind === 'system' || !isOwnerDomain(domain)) return { kind: 'ok' }
   db.exec('pragma synchronous = NORMAL')
   return read(db, 'synchronous') === 1
     ? { kind: 'ok' }
     : { kind: 'mismatch', diagnostic: 'pragma_synchronous_mismatch' }
+}
+
+/** What this build promises each class of domain, for the startup report to name. */
+export function durabilityLevels(platform: NodeJS.Platform = process.platform): Readonly<{
+  shared: 'FULL' | 'FULL+fullfsync'
+  owner: 'NORMAL+datasync'
+}> {
+  return { shared: platform === 'darwin' ? 'FULL+fullfsync' : 'FULL', owner: 'NORMAL+datasync' }
 }
