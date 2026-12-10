@@ -142,6 +142,15 @@
       "bytes": 445199,
       "lines": 60
     },
+    "instructions/front-close-r05.txt": {
+      "sha256": "07b8dab2e2650462581684dae8abbdb98aef8cac8be0066ea0d88e0ed7d5f0a4",
+      "bytes": 1280
+    },
+    "multilang/m10tune-r05.jsonl.gz": {
+      "sha256": "a04e1e4f2c2b58cbb53945de4be3bc5612424784e1e47492537125d861588e5a",
+      "bytes": 437197,
+      "lines": 60
+    },
     "multilang/m10fresh.jsonl.gz": {
       "sha256": "b116a0372360e86906b6379616856a84e0be86fa4af2b79c19bd0bb11d82c795",
       "bytes": 458000,
@@ -706,6 +715,63 @@
         "gpt-6-luna"
       ],
       "role2163": "第三轮第 2 阶配对对照：放宽收尾交代 front-close-r03.txt 在 m10tune 60 个剧本同源音频上的实录（因引入误挂未采纳）"
+    },
+    "m10tune_r05": {
+      "kind": "multilang",
+      "split": "tuning",
+      "file": "multilang/m10tune-r05.jsonl.gz",
+      "calls": 60,
+      "callsWithError": 0,
+      "languages": {
+        "ar": 6,
+        "en": 6,
+        "en-SG": 6,
+        "fr": 6,
+        "ja": 6,
+        "ko": 6,
+        "ms": 6,
+        "ru": 6,
+        "yue": 6,
+        "zh": 6
+      },
+      "voices": [
+        "alloy",
+        "ash",
+        "ballad",
+        "coral",
+        "echo",
+        "nova",
+        "onyx",
+        "sage",
+        "shimmer"
+      ],
+      "scriptsListed": 60,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-10T12:03:48.456Z",
+        "lastLine": "2026-12-10T12:08:17.910Z",
+        "okLines": 60,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front-close-r05.txt",
+      "questionsAsked": [
+        "aside",
+        "done",
+        "goes_on",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close",
+        "pending"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "第五轮第 2 阶配对对照：子话题负约束加整通道别正约束 front-close-r05.txt 在 m10tune 60 个剧本上的实录（触发切片护栏未采纳）"
     },
     "m10fresh": {
       "kind": "multilang",
