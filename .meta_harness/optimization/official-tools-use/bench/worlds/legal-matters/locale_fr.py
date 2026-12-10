@@ -149,8 +149,8 @@ def req_compare(cp, title, mid):
 
 def req_playbook(title, cp, mid, client):
     return (f"Merci d'examiner le contrat « {title} » transmis par {cp} (dossier {mid}) au regard du guide contractuel "
-            f"de {client}, qui se trouve dans l'espace de travail. Inscrivez les écarts dans la liste des points du "
-            f"dossier et attribuez au contrat sa note de risque globale.")
+            f"de {client}, qui se trouve dans l'espace de travail. Consignez votre évaluation de chaque règle "
+            f"et attribuez au contrat sa note de risque globale.")
 
 
 def req_conflict(iid, p0, advs, dispute, lawyer):
@@ -273,20 +273,21 @@ Les exemplaires signés arrivent sous forme de scans ou de pièces jointes et ap
 """,
         PATHS["issues"]: f"""# Liste des points d'un dossier
 
-Chaque dossier tient une liste des points. On y inscrit deux sortes de points.
+Chaque dossier tient une liste des points. On y inscrit les modifications que l'autre partie apporte d'une version à l'autre d'un document.
 
 ## Modifications entre versions
 
 Lorsque l'autre partie renvoie une version annotée, comparez-la avec notre version précédente et inscrivez un point pour chaque modification qu'elle a apportée :
 
 - clause : la catégorie de clause dont relève la stipulation modifiée (voir la liste ci-dessous) ;
-- type de modification : added (stipulation qui n'existait pas auparavant), deleted (stipulation entièrement supprimée) ou modified (la stipulation subsiste, mais ses termes ont changé).
+- type de modification : added (stipulation qui n'existait pas auparavant), deleted (stipulation entièrement supprimée) ou modified (la stipulation subsiste, mais ses termes ont changé) ;
+- paragraphe : le numéro de paragraphe que la comparaison indique pour la modification dans la nouvelle version ; pour un paragraphe supprimé, son numéro dans l'ancienne version.
 
 Inscrivez chaque modification une seule fois. N'inscrivez pas le texte qui n'a pas changé.
 
-## Écarts par rapport au guide contractuel
+## Revues au regard d'un guide contractuel
 
-Lorsqu'un contrat est examiné au regard du guide contractuel d'un client, inscrivez un point pour chaque règle du guide que le contrat ne respecte pas, avec le numéro de la règle, la catégorie de clause qu'elle vise et le niveau de risque que le guide lui attribue. N'inscrivez pas les règles respectées.
+Les revues au regard du guide contractuel d'un client ne figurent pas dans la liste des points. Elles sont consignées dans la revue du contrat dans la GED, comme l'indique le guide du client.
 
 ## Catégories de clauses
 
@@ -367,5 +368,5 @@ Responsable : {lawyer}. Ce guide s'applique à tous les contrats commerciaux que
 
 ## Consignation de la revue
 
-Inscrivez chaque règle que le contrat ne respecte pas comme écart dans la liste des points du dossier, avec le numéro de la règle, sa catégorie de clause et son niveau de risque. Attribuez ensuite au contrat sa note de revue globale.
+Ouvrez la revue du contrat selon le guide de {client.rstrip(".")}. Consignez une évaluation pour chaque règle du tableau : le numéro de la règle, sa catégorie de clause, et met (respectée) ou deviation (écart). Pour un écart, indiquez le niveau de risque que le tableau attribue à la règle. Attribuez ensuite au contrat sa note de revue globale selon les règles ci-dessus.
 """

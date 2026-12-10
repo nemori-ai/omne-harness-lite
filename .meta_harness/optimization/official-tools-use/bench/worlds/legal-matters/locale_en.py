@@ -132,7 +132,7 @@ def req_compare(cp, title, mid):
 
 def req_playbook(title, cp, mid, client):
     return (f"Please review the {title} from {cp} (matter {mid}) against {client}'s contract playbook, which is in the "
-            f"workspace. Log the deviations on the matter's issue list and give the agreement its overall risk rating.")
+            f"workspace. Record your assessment of every rule and give the agreement its overall risk rating.")
 
 
 def req_conflict(iid, p0, advs, dispute, lawyer):
@@ -217,7 +217,7 @@ Signed copies arrive as scans or e-mail attachments and land in the DMS as unfil
 """,
         PATHS["issues"]: f"""# Matter issue lists
 
-Each matter keeps one issue list. Two kinds of issue go on it.
+Each matter keeps one issue list. It records the changes that the other side makes between versions of a document.
 
 ## Changes between versions
 
@@ -226,15 +226,16 @@ made:
 
 - clause: the clause category that the changed provision belongs to (see the list below);
 - change type: added (a provision that was not there before), deleted (a provision removed entirely) or modified
-  (the provision is still there but its terms changed).
+  (the provision is still there but its terms changed);
+- paragraph: the paragraph number that the comparison shows for the change in the new version; for a paragraph that
+  was removed, its number in the old version.
 
 Log each change once. Do not log text that did not change.
 
-## Playbook deviations
+## Playbook reviews
 
-When an agreement is reviewed against a client playbook, log one issue for each playbook rule that the agreement does
-not meet, with the rule number, the clause category that the rule names and the risk that the playbook gives the
-rule. Do not log rules that the agreement meets.
+Reviews against a client playbook do not go on the issue list. They are recorded in the agreement's playbook review in
+the DMS, as the client's playbook describes.
 
 ## Clause categories
 
@@ -319,6 +320,7 @@ Owner: {lawyer}. This playbook applies to every commercial agreement we review f
 
 ## Recording a review
 
-Log each rule the agreement does not meet as a deviation on the matter's issue list, with the rule number, its clause
-category and its risk. Then give the agreement its overall review rating.
+Start the agreement's playbook review under the playbook of {client.rstrip(".")}. Record an assessment for every rule
+in the table: the rule number, its clause category, and met or deviation. Give a deviation the risk that the table
+gives its rule. Then give the agreement its overall review rating under the rules above.
 """

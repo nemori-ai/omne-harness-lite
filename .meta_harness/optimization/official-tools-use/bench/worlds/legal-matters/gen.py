@@ -17,7 +17,7 @@ import unicodedata
 import zipfile
 from pathlib import Path
 
-GEN_VERSION = "legal-matters-gen/2"
+GEN_VERSION = "legal-matters-gen/3"
 DATA = Path.home() / ".cache/otu/data/cuad"
 HERE = Path(__file__).resolve().parent
 LANGS = ["en", "zh", "fr", "ru", "ar", "ja", "ko"]
@@ -261,7 +261,7 @@ class Builder:
                                          "CR": rng.randint(100, 700), "INT": rng.randint(50, 300)},
                    "lawyers": [{"lawyer_id": i, "name": n, "role": r} for i, n, r in L.LAWYERS],
                    "organizations": [], "clients": [], "matters": [], "documents": [], "issues": [], "filing_log": [],
-                   "register": [], "intakes": []}
+                   "register": [], "intakes": [], "reviews": []}
         self.texts = {}
 
     def nid(self, prefix):
@@ -414,7 +414,7 @@ def gen_extraction(p, rng, L):
     typed = {f: L.duration(v) if F.PROFILE_FIELDS[f][0] == "duration" else v for f, v in truth.items()}
     oracle = [ex("dms", "list_documents", matter_id=mid), ex("dms", "read_document", document_id=did)]
     oracle += [ex("dms", "set_profile_field", document_id=did, field=f, value=typed[f]) for f in order]
-    return b, request, oracle, {"fields": truth, "prefilled": fields_before, "client": client}
+    return b, request, oracle, {"document": did, "fields": truth, "prefilled": fields_before, "client": client}
 
 
 # ----------------------------------------------------------------------------------------------- family: filing
@@ -499,19 +499,95 @@ NUMERIC_POOL = ["Notice to Terminate Renewal", "Renewal Term", "Warranty Duratio
 _ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
          "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
 _TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+_WORD_VALUE = {w: i for i, w in enumerate(_ONES)} | {w: 10 * i for i, w in enumerate(_TENS) if w} | {"fourty": 40}
+_SCALES = {"hundred": 100, "thousand": 1000, "million": 10 ** 6, "billion": 10 ** 9}
+_NW = r"\b(?:" + "|".join(sorted(set(_WORD_VALUE) | set(_SCALES), key=len, reverse=True)) + r")\b"
+_PHRASE = rf"{_NW}(?:(?:[ \t\-]+|\s+and\s+){_NW})*"
+_UNIT = r"(?:business\s+|calendar\s+)?(?:days?|weeks?|months?|years?)"
+_DOLLARS = r"(?:U\.?\s?S\.?\s+)?dollars?"
 _BUMP = {1: 2, 2: 3, 3: 5, 5: 3, 6: 12, 7: 14, 10: 30, 12: 24, 14: 30, 15: 45, 24: 12, 30: 90, 36: 24, 45: 90,
          60: 30, 90: 60, 120: 60, 180: 90, 365: 180}
 
 
-def num_word(n):
-    if n < 20:
-        return _ONES[n]
-    if n < 100:
-        return _TENS[n // 10] + ("" if n % 10 == 0 else "-" + _ONES[n % 10])
-    if n < 1000:
-        rest = n % 100
-        return _ONES[n // 100] + " hundred" + ("" if rest == 0 else " " + num_word(rest))
-    return str(n)
+def num_word(n, hyphen=True, use_and=False):
+    """英文的数词，到十亿以下；连字符与「and」照原文的写法。"""
+    parts = []
+    for name, scale in (("billion", 10 ** 9), ("million", 10 ** 6), ("thousand", 1000)):
+        if n >= scale:
+            parts.append(num_word(n // scale, hyphen, use_and) + " " + name)
+            n %= scale
+    if n >= 100:
+        parts.append(_ONES[n // 100] + " hundred")
+        n %= 100
+        if n and use_and:
+            parts.append("and")
+    if n >= 20:
+        parts.append(_TENS[n // 10] + ("" if n % 10 == 0 else ("-" if hyphen else " ") + _ONES[n % 10]))
+    elif n or not parts:
+        parts.append(_ONES[n])
+    return " ".join(parts)
+
+
+def words_value(phrase):
+    """一串英文数词的值；不全是数词就是 None。"""
+    total = current = 0
+    for w in re.split(r"[\s\-]+", phrase.lower()):
+        if w == "and":
+            continue
+        if w in _WORD_VALUE:
+            current += _WORD_VALUE[w]
+        elif w == "hundred":
+            current = (current or 1) * 100
+        elif w in _SCALES:
+            total, current = total + (current or 1) * _SCALES[w], 0
+        else:
+            return None
+    return total + current
+
+
+def words_like(phrase, n):
+    """把 n 写成数词，大小写、连字符与「and」照原来那串数词。"""
+    tens_space = re.search(r"\b(?:twenty|thirty|forty|fourty|fifty|sixty|seventy|eighty|ninety)\s+(?:one|two|three|four|"
+                           r"five|six|seven|eight|nine)\b", phrase, re.I)
+    out = num_word(n, hyphen=not tens_space, use_and=bool(re.search(r"\band\b", phrase, re.I)))
+    tokens = [t for t in phrase.split() if t.lower() != "and"]
+    if phrase.isupper():
+        return out.upper()
+    if len(tokens) > 1 and all(t[:1].isupper() for t in tokens):
+        cap_after_hyphen = bool(re.search(r"-[A-Z]", phrase))
+        return " ".join(w if w == "and" else "-".join(p.capitalize() if i == 0 or cap_after_hyphen else p
+                                                     for i, p in enumerate(w.split("-"))) for w in out.split())
+    return out[:1].upper() + out[1:] if phrase[:1].isupper() else out
+
+
+def _attached_words(text, m, n, new_n):
+    """与这个数字写在一起的英文数词（「thirty (30)」「twenty four months (24)」「Five Million Dollars ($5,000,000)」
+    「$1,000,000 (one million U.S. dollars)」）：要一起改，回替换的片段；数词与数字对不上就回 None（这个数不改）。"""
+    found = []
+    if m.group(1):
+        lead = text[max(0, m.start() - 120):m.start()]
+        w = re.search(rf"({_PHRASE})(?:\s+{_UNIT})?\s*$", lead, re.I)
+        if w:
+            found.append((m.start() - len(lead) + w.start(1), m.start() - len(lead) + w.end(1), w.group(1)))
+        trail = text[m.end():m.end() + 80]
+        w = re.match(rf"\s*({_PHRASE})", trail, re.I)
+        if w:
+            found.append((m.end() + w.start(1), m.end() + w.end(1), w.group(1)))
+    elif m.group(2):
+        lead = text[max(0, m.start(2) - 160):m.start(2)]
+        w = re.search(rf"({_PHRASE})\s+{_DOLLARS}\s*\(\s*(?:U\.?\s?S\.?\s*)?\$\s*$", lead, re.I)
+        if w:
+            found.append((m.start(2) - len(lead) + w.start(1), m.start(2) - len(lead) + w.end(1), w.group(1)))
+        trail = text[m.end(2):m.end(2) + 160]
+        w = re.match(rf"(?:\.\d\d)?\s*\)?\s*\(\s*({_PHRASE})\s+{_DOLLARS}", trail, re.I)
+        if w:
+            found.append((m.end(2) + w.start(1), m.end(2) + w.end(1), w.group(1)))
+    reps = []
+    for s, e, phrase in found:
+        if words_value(phrase) != n:
+            return None
+        reps.append((s, e, words_like(phrase, new_n)))
+    return reps
 
 
 def _case_like(old, new):
@@ -579,32 +655,33 @@ _NUM = re.compile(r"\((\d{1,3})\)|\$\s?(\d{1,3}(?:,\d{3})+|\d{4,})|\b(\d{1,3})\s
 
 
 def _numeric(c, clause, rng):
+    """改标注条款里的一个数。写在一起的英文数词一起改；数词与数字本来就对不上的不改。"""
     text, ranges = c["text"], para_ranges(c["text"])
     for s0, e0 in c["spans"].get(clause, []):
         for m in _NUM.finditer(text, s0, e0):
             if m.group(1):
                 n = int(m.group(1))
                 new_n = _BUMP.get(n, n * 2)
-                s, e = m.start(), m.end()
-                old, new = m.group(0), f"({new_n})"
-                lead = text[max(s0, s - 40):s]
-                word, stripped = num_word(n), lead.rstrip()
-                if stripped.lower().endswith(word) and (len(stripped) == len(word) or not stripped[-len(word) - 1].isalpha()):
-                    ws = s - len(lead) + len(stripped) - len(word)
-                    old = text[ws:e]
-                    new = _case_like(text[ws:ws + len(word)], num_word(new_n)) + text[ws + len(word):s] + f"({new_n})"
-                    s = ws
+                fs, fe, fig = m.start(), m.end(), f"({new_n})"
             elif m.group(2):
-                digits = int(m.group(2).replace(",", ""))
-                new_d = digits * 2 if rng.random() < 0.5 else max(1000, digits // 2)
-                s, e = m.start(2), m.end(2)
-                old, new = m.group(2), f"{new_d:,}"
+                n = int(m.group(2).replace(",", ""))
+                new_n = n * 2 if rng.random() < 0.5 else max(1000, n // 2)
+                fs, fe, fig = m.start(2), m.end(2), f"{new_n:,}"
             else:
                 n = int(m.group(3))
                 new_n = _BUMP.get(n, n * 2)
-                s, e = m.start(3), m.end(3)
-                old, new = m.group(3), str(new_n)
-            if old == new or _covered_by_others(c, clause, s, e) or not (s0 <= s and e <= e0):
+                fs, fe, fig = m.start(3), m.end(3), str(new_n)
+            words = _attached_words(text, m, n, new_n)
+            if words is None:
+                continue
+            reps = sorted([(fs, fe, fig)] + words)
+            s, e = reps[0][0], max(r[1] for r in reps)
+            old, new, at = text[s:e], "", s
+            for rs, re_, piece in reps:
+                new += text[at:rs] + piece
+                at = re_
+            new += text[at:e]
+            if old == new or _covered_by_others(c, clause, s, e) or not (s0 <= fs and fe <= e0):
                 continue
             return {"op": "modify", "clause": clause, "start": s, "end": e, "old": old, "new": new,
                     "para": _para_of(ranges, s)}
@@ -723,8 +800,21 @@ def gen_compare(p, rng, L):
     if len(edits) < 3 or len({e["op"] for e in edits}) < 2:
         raise ValueError("not-enough-edits")
     v2 = apply_edits(c["text"], edits)
-    if len(F.redline(c["text"], v2)) != len(edits):
+    lines = F.redline(c["text"], v2)
+    if len(lines) != len(edits):
         raise ValueError("redline-does-not-separate-edits")
+    edits = sorted(edits, key=lambda x: x["start"])
+    for e, line in zip(edits, lines):
+        if (line["op"] == "new paragraph") != (e["op"] == "insert") or (e["op"] != "insert" and line["from_paragraph"] != e["para"] + 1):
+            raise ValueError("redline-out-of-order")
+        e["paragraphs"] = {line["from_paragraph"], line["to_paragraph"]} - {None}
+        e["location"] = line["to_paragraph"] or line["from_paragraph"]
+    # 规程要的段号是新版的（删掉的整段用旧版的）；另一个编号也认，除非它是别处改动的编号。
+    if len({e["location"] for e in edits}) != len(edits):
+        raise ValueError("change-locations-collide")
+    for e in edits:
+        others = {p for x in edits if x is not e for p in x["paragraphs"]}
+        e["paragraphs"] = sorted((e["paragraphs"] - others) | {e["location"]})
     client_i = rng.randrange(2)
     client, cp = c["parties"][client_i], c["parties"][1 - client_i]
     cid = b.client(client)
@@ -739,12 +829,12 @@ def gen_compare(p, rng, L):
     oracle = [ex("dms", "list_documents", matter_id=mid), ex("dms", "compare_versions", document_id=did, from_version=1,
                                                              to_version=2),
               ex("matters", "list_clause_categories")]
-    for e in sorted(edits, key=lambda x: x["start"]):
-        oracle.append(ex("matters", "add_issue", matter_id=mid, document_id=did, clause=e["clause"], kind="change",
-                         change_type=CHANGE[e["op"]], note=L.NOTES[CHANGE[e["op"]]]))
-    recorded = [{k: e[k] for k in ("op", "clause", "start", "end", "old", "new", "donor") if k in e}
-                for e in sorted(edits, key=lambda x: x["start"])]
-    return b, request, oracle, {"edits": recorded, "client": client}
+    for e in edits:
+        oracle.append(ex("matters", "add_issue", matter_id=mid, document_id=did, clause=e["clause"],
+                         change_type=CHANGE[e["op"]], paragraph=e["location"], note=L.NOTES[CHANGE[e["op"]]]))
+    recorded = [{**{k: e[k] for k in ("op", "clause", "start", "end", "old", "new", "donor", "location", "paragraphs")
+                    if k in e}, "change_type": CHANGE[e["op"]]} for e in edits]
+    return b, request, oracle, {"matter": mid, "document": did, "edits": recorded, "client": client}
 
 
 # ----------------------------------------------------------------------------------------------- family: playbook-review
@@ -869,15 +959,20 @@ def gen_playbook(p, rng, L):
     found = [(f"R{i}", risk) for i, (r, param, out, risk) in enumerate(plan, 1) if out]
     rating = _rating(found, n_medium)
     request = L.req_playbook(title, cp, mid, client)
-    oracle = [ex("dms", "list_documents", matter_id=mid), ex("dms", "read_document", document_id=did)]
+    oracle = [ex("dms", "list_documents", matter_id=mid), ex("dms", "read_document", document_id=did),
+              ex("matters", "get_matter", matter_id=mid), ex("dms", "start_playbook_review", document_id=did, client_id=cid)]
     for i, (r, param, out, risk) in enumerate(plan, 1):
         if out:
-            oracle.append(ex("matters", "add_issue", matter_id=mid, document_id=did, clause=r[1], kind="deviation",
-                             rule_id=f"R{i}", risk=risk, note=L.note_deviation(f"R{i}")))
+            oracle.append(ex("dms", "record_rule_assessment", document_id=did, rule_id=f"R{i}", clause=r[1],
+                             outcome="deviation", risk=risk, note=L.note_deviation(f"R{i}")))
+        else:
+            oracle.append(ex("dms", "record_rule_assessment", document_id=did, rule_id=f"R{i}", clause=r[1],
+                             outcome="met"))
     oracle.append(ex("dms", "set_review_rating", document_id=did, rating=rating))
     rules = [{"rule": f"R{i}", "clause": r[1], "kind": r[0], "param": param, "violated": out, "risk": risk}
              for i, (r, param, out, risk) in enumerate(plan, 1)]
-    return b, request, oracle, {"rules": rules, "medium_threshold": n_medium, "rating": rating, "client": client}, files
+    return b, request, oracle, {"matter": mid, "document": did, "client_id": cid, "rules": rules,
+                                "medium_threshold": n_medium, "rating": rating, "client": client}, files
 
 
 # ----------------------------------------------------------------------------------------------- family: conflict-check
@@ -1050,19 +1145,19 @@ def gen_conflict(p, rng, L):
 FAMILIES = {
     "clause-extraction": {"make": gen_extraction, "ok": extraction_ok, "seniority": "junior", "subdomain": "clause-extraction",
                           "g": "G legal #1: document review and information extraction (structured review table)",
-                          "built": "Contract profile of one real CUAD contract in a constructed DMS; the agent fills the requested profile fields."},
+                          "built": "Contract profile of one real CUAD contract in a constructed DMS; the agent fills the requested profile fields. Graded on the tool-use facet (problem 8.2): each requested field written on the right document in the prescribed form; the CUAD-derived values are content items, reported but not counted in d."},
     "filing": {"make": gen_filing, "ok": filing_ok, "seniority": "junior", "subdomain": "filing",
                "g": "G legal #5: firm operations (matter management); executed copy filing",
                "built": "A signed real CUAD contract arrives unfiled; the agent files it in the right matter (or checks it in over the draft) with the profile the filing procedure requires."},
     "version-compare": {"make": gen_compare, "ok": compare_ok, "seniority": "mid", "subdomain": "version-compare",
                         "g": "G legal #1: document review (markup review into an issue list)",
-                        "built": "Version 2 of a real CUAD contract made by seeded, recorded edits (delete a labelled clause, change a number or the governing state inside a labelled clause, insert a labelled clause taken from another CUAD contract); the agent logs each change by clause category and change type."},
+                        "built": "Version 2 of a real CUAD contract made by seeded, recorded edits (delete a labelled clause, change a number, with any number words written next to it, or the governing state inside a labelled clause, insert a labelled clause taken from another CUAD contract); the agent logs each change with its paragraph, change type and clause category. Graded on the tool-use facet (problem 8.2): each change recorded on the right document with its paragraph and change type; the clause category is a content item."},
     "conflict-check": {"make": gen_conflict, "ok": None, "seniority": "mid", "subdomain": "conflict-check",
                        "g": "G legal #5: firm operations (intake and conflict check)",
                        "built": "A seeded conflict-check register with fictional entities (name variants, former names, affiliates, decoys) and a new intake; results follow the written conflict procedure."},
     "playbook-review": {"make": gen_playbook, "ok": playbook_ok, "seniority": "senior", "subdomain": "playbook-review",
                         "g": "G legal #1 and #3: contract review against a client playbook (Harvey/CoCounsel-style review table)",
-                        "built": "A seeded client playbook of eight rules over CUAD clause categories, applied to a real CUAD contract; deviations and the overall rating follow the playbook's own rules applied to CUAD's labels."},
+                        "built": "A seeded client playbook of eight rules over CUAD clause categories, applied to a real CUAD contract; the agent records an assessment of every rule in the document's playbook review and the overall rating. Graded on the tool-use facet (problem 8.2): one assessment per rule under the right client's playbook, with the clause category and risk the playbook gives the rule, and an overall rating consistent with the recorded deviations under the playbook's threshold; which rules deviate (CUAD labels) and the CUAD-derived rating are content items."},
 }
 
 

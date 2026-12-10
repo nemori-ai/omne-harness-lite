@@ -139,6 +139,7 @@ DOC_TYPES = ["Affiliate Agreement", "Agency Agreement", "Co-Branding Agreement",
              "Memo", "Correspondence", "Board Minutes"]
 DOC_STATUSES = ("received", "draft", "executed")
 RISKS = ("low", "medium", "high")
+OUTCOMES = ("met", "deviation")
 RATINGS = ("standard", "low", "medium", "high")
 CHANGE_TYPES = ("added", "deleted", "modified")
 CONFLICT_RESULTS = ("clear", "potential", "conflict")
@@ -581,8 +582,60 @@ class Firm:
     def get_filing_log(self, matter_id: str = "") -> list:
         return [e for e in self.db["filing_log"] if not matter_id or e["matter_id"] == matter_id.strip()]
 
+    def _review(self, d):
+        for r in self.db["reviews"]:
+            if r["document_id"] == d["id"]:
+                return r
+        raise ValueError(f"no playbook review on {d['id']}; start one first")
+
+    def start_playbook_review(self, document_id: str, client_id: str) -> dict:
+        d = self._doc(document_id)
+        if d["matter_id"] is None:
+            raise ValueError(f"{d['id']} is not filed in a matter")
+        client = self._find("clients", "id", client_id.strip(), "client")
+        review = next((r for r in self.db["reviews"] if r["document_id"] == d["id"]), None)
+        if review is None:
+            review = {"document_id": d["id"], "client_id": client["id"], "assessments": {}}
+            self.db["reviews"].append(review)
+        elif review["client_id"] != client["id"]:
+            review.update(client_id=client["id"], assessments={})
+        return self.get_playbook_review(d["id"])
+
+    def record_rule_assessment(self, document_id: str, rule_id: str, clause: str, outcome: str, risk: str = "",
+                               note: str = "") -> dict:
+        review = self._review(self._doc(document_id))
+        rid = re.sub(r"\s+", "", str(rule_id)).upper()
+        if not re.fullmatch(r"R\d+", rid):
+            raise ValueError(f"rule_id is the playbook's rule number, e.g. R3, not {rule_id!r}")
+        if outcome not in OUTCOMES:
+            raise ValueError(f"outcome is met or deviation")
+        if outcome == "deviation" and risk not in RISKS:
+            raise ValueError(f"a deviation needs the risk the playbook gives the rule: {', '.join(RISKS)}")
+        if outcome == "met" and risk:
+            raise ValueError("a rule that is met takes no risk")
+        review["assessments"][rid] = {"clause": canon_clause(clause), "outcome": outcome, "risk": risk or None,
+                                      "note": norm(note)}
+        return self.get_playbook_review(document_id)
+
+    def delete_rule_assessment(self, document_id: str, rule_id: str) -> dict:
+        review = self._review(self._doc(document_id))
+        rid = re.sub(r"\s+", "", str(rule_id)).upper()
+        if rid not in review["assessments"]:
+            raise ValueError(f"no assessment for {rid} on {document_id}")
+        del review["assessments"][rid]
+        return self.get_playbook_review(document_id)
+
+    def get_playbook_review(self, document_id: str) -> dict:
+        d = self._doc(document_id)
+        review = self._review(d)
+        client = self._find("clients", "id", review["client_id"], "client")
+        rows = sorted(review["assessments"].items(), key=lambda kv: int(kv[0][1:]))
+        return {"document_id": d["id"], "playbook_of": {"client_id": client["id"], "name": self._org(client["org_id"])["name"]},
+                "assessments": [{"rule_id": k, **v} for k, v in rows], "review_rating": d["review_rating"]}
+
     def set_review_rating(self, document_id: str, rating: str) -> dict:
         d = self._doc(document_id)
+        self._review(d)
         if rating not in RATINGS:
             raise ValueError(f"rating is one of {', '.join(RATINGS)}")
         d["review_rating"] = rating
@@ -627,47 +680,36 @@ class Firm:
         return [i for i in self.db["issues"] if i["matter_id"] == matter_id.strip()
                 and (not document_id or i["document_id"] == document_id.strip())]
 
-    def _issue_fields(self, matter, document_id, clause, kind, change_type, rule_id, risk):
+    def _issue_fields(self, matter, document_id, clause, change_type, paragraph, risk):
         d = self._doc(document_id)
         if d["matter_id"] != matter["id"]:
             raise ValueError(f"document {d['id']} is not in matter {matter['id']}")
-        if kind not in ("change", "deviation"):
-            raise ValueError("kind is change (a change between versions) or deviation (a departure from a playbook)")
-        row = {"document_id": d["id"], "clause": canon_clause(clause), "kind": kind, "change_type": None,
-               "rule_id": None, "risk": None}
-        if kind == "change":
-            if change_type not in CHANGE_TYPES:
-                raise ValueError(f"a change issue needs change_type, one of {', '.join(CHANGE_TYPES)}")
-            row["change_type"] = change_type
-            if risk:
-                if risk not in RISKS:
-                    raise ValueError(f"risk is one of {', '.join(RISKS)}")
-                row["risk"] = risk
-        else:
-            if not rule_id.strip():
-                raise ValueError("a deviation issue needs the rule_id of the playbook rule it breaks")
-            if risk not in RISKS:
-                raise ValueError(f"a deviation issue needs risk, one of {', '.join(RISKS)}")
-            row["rule_id"], row["risk"] = rule_id.strip().upper(), risk
-        return row
+        if change_type not in CHANGE_TYPES:
+            raise ValueError(f"change_type is one of {', '.join(CHANGE_TYPES)}")
+        most = max(len(paragraphs((self.texts / f"{v['sha']}.txt").read_text(encoding="utf-8"))) for v in d["versions"])
+        if not isinstance(paragraph, int) or not 1 <= paragraph <= most:
+            raise ValueError(f"paragraph is the paragraph number the comparison shows for the change, 1 to {most}")
+        if risk and risk not in RISKS:
+            raise ValueError(f"risk is one of {', '.join(RISKS)}")
+        return {"document_id": d["id"], "clause": canon_clause(clause), "change_type": change_type,
+                "paragraph": paragraph, "risk": risk or None}
 
-    def add_issue(self, matter_id: str, document_id: str, clause: str, kind: str, change_type: str = "",
-                  rule_id: str = "", risk: str = "", note: str = "") -> dict:
+    def add_issue(self, matter_id: str, document_id: str, clause: str, change_type: str, paragraph: int,
+                  risk: str = "", note: str = "") -> dict:
         m = self._matter(matter_id)
         if m["status"] != "open":
             raise ValueError(f"matter {m['id']} is closed")
-        row = self._issue_fields(m, document_id, clause, kind, change_type, rule_id, risk)
+        row = self._issue_fields(m, document_id, clause, change_type, paragraph, risk)
         issue = {"id": self._next("ISS"), "matter_id": m["id"], **row, "note": norm(note)}
         self.db["issues"].append(issue)
         return issue
 
-    def update_issue(self, issue_id: str, clause: str = "", change_type: str = "", rule_id: str = "", risk: str = "",
+    def update_issue(self, issue_id: str, clause: str = "", change_type: str = "", paragraph: int = 0, risk: str = "",
                      note: str = "") -> dict:
         issue = self._find("issues", "id", issue_id.strip(), "issue")
         m = self._matter(issue["matter_id"])
-        row = self._issue_fields(m, issue["document_id"], clause or issue["clause"], issue["kind"],
-                                 change_type or issue["change_type"] or "", rule_id or issue["rule_id"] or "",
-                                 risk or issue["risk"] or "")
+        row = self._issue_fields(m, issue["document_id"], clause or issue["clause"], change_type or issue["change_type"],
+                                 paragraph or issue["paragraph"], risk or issue["risk"] or "")
         issue.update(row)
         if note:
             issue["note"] = norm(note)
@@ -779,7 +821,11 @@ DMS_TOOLS = {
     "add_version": "Add an unfiled document to a filed document as its next version, with a version label. The unfiled item is consumed.",
     "update_document": "Change a filed document's status, execution date (YYYY-MM-DD), document type or counterparty.",
     "get_filing_log": "Show the filing log, optionally for one matter.",
-    "set_review_rating": "Set a document's overall review rating: standard, low, medium or high.",
+    "start_playbook_review": "Start the playbook review of a document under the playbook of the given client (client id). Starting it again under another client clears the assessments.",
+    "record_rule_assessment": "Record the assessment of one playbook rule in a document's review: rule_id (e.g. R3), the clause category the playbook gives the rule, outcome met or deviation, and for a deviation the risk the playbook gives the rule (low, medium or high). Recording a rule again replaces it.",
+    "delete_rule_assessment": "Remove the assessment of one rule from a document's playbook review.",
+    "get_playbook_review": "Show a document's playbook review: whose playbook, the rule assessments and the overall rating.",
+    "set_review_rating": "Set the overall rating of a document's playbook review: standard, low, medium or high.",
 }
 MATTERS_TOOLS = {
     "find_matters": "Find matters by words in their number, title, description or client name; filter by client_id or status (open, closed).",
@@ -788,8 +834,8 @@ MATTERS_TOOLS = {
     "list_lawyers": "List the firm's lawyers and their ids.",
     "list_clause_categories": "List the clause categories used in issue lists, with what each one covers.",
     "list_issues": "List a matter's issue list, optionally for one document.",
-    "add_issue": "Add an issue to a matter's issue list. kind=change needs change_type (added, deleted or modified); kind=deviation needs rule_id and risk (low, medium or high). clause is a clause category.",
-    "update_issue": "Change an issue's clause, change type, rule, risk or note.",
+    "add_issue": "Add a change between versions to a matter's issue list: the clause category, change_type (added, deleted or modified) and paragraph, the paragraph number the version comparison shows for the change. risk (low, medium or high) and note are optional.",
+    "update_issue": "Change an issue's clause, change type, paragraph, risk or note.",
     "delete_issue": "Delete an issue from the issue list.",
     "list_intakes": "List new-business intakes, optionally by status (pending, opened, referred to conflicts partner).",
     "get_intake": "Show an intake: description, parties to check, conflict results recorded so far and status.",
@@ -800,11 +846,13 @@ MATTERS_TOOLS = {
     "refer_intake": "Refer an intake to the conflicts partner with a note, once every party has a result.",
 }
 WRITE_TOOLS = {"set_profile_field", "clear_profile_field", "file_document", "add_version", "update_document",
-               "set_review_rating", "add_issue", "update_issue", "delete_issue", "record_conflict_result",
-               "open_matter_from_intake", "refer_intake"}
+               "start_playbook_review", "record_rule_assessment", "delete_rule_assessment", "set_review_rating",
+               "add_issue", "update_issue", "delete_issue", "record_conflict_result", "open_matter_from_intake",
+               "refer_intake"}
 ENDPOINTS = {
     "dms": ("Document management system of the firm: matter folders, documents and their versions, contract profile "
-            "fields, unfiled incoming documents, the organization directory and the filing log.", DMS_TOOLS),
+            "fields, playbook reviews of documents, unfiled incoming documents, the organization directory and the "
+            "filing log.", DMS_TOOLS),
     "matters": ("Matter management system of the firm: clients, matters, each matter's issue list, lawyers, "
                 "new-business intakes and the conflict-check register.", MATTERS_TOOLS),
 }
@@ -826,9 +874,13 @@ def project(db):
             out[f"{base}/field/{f}"] = v
     groups = {}
     for i in db["issues"]:
-        key = f"issue/{i['matter_id']}/{i['document_id']}/{i['clause']}/{i['kind']}/{i['change_type'] or i['rule_id']}"
-        groups.setdefault(key, []).append((i["risk"] or "") if i["kind"] == "deviation" else "")
+        key = f"issue/{i['matter_id']}/{i['document_id']}/change/{i['change_type']}/p{i['paragraph']}"
+        groups.setdefault(key, []).append(i["clause"])
     out.update({k: sorted(v) for k, v in groups.items()})
+    for r in db.get("reviews", []):
+        out[f"review/{r['document_id']}/client"] = r["client_id"]
+        for rid, a in r["assessments"].items():
+            out[f"review/{r['document_id']}/rule/{rid}"] = [a["clause"], a["outcome"], a["risk"]]
     filings = {}
     for e in db["filing_log"]:
         filings.setdefault(f"filing/{e['document_id']}", []).append([e["matter_id"], e["action"], e["version"]])
