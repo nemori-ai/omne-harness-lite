@@ -111,9 +111,10 @@ export function gradeDraft(
     }
   }
   const checked = validateDraft(draft, { attendance: world.scenario, job: 'all' })
+  const criteria = draft.criteria ?? []
   const fullText = JSON.stringify(draft).toLowerCase()
-  const critText = JSON.stringify([draft.criteria, draft.metrics ?? []]).toLowerCase()
-  const ruleText = JSON.stringify([draft.rules ?? [], draft.criteria]).toLowerCase()
+  const critText = JSON.stringify([criteria, draft.metrics ?? []]).toLowerCase()
+  const ruleText = JSON.stringify([draft.rules ?? [], criteria]).toLowerCase()
   const reqs = world.requirements.filter(r => r.kind === 'criterion' || r.kind === 'floor')
   const covered = reqs.filter(r =>
     r.keywords.some(kw => critText.includes(kw.toLowerCase())),
@@ -122,9 +123,9 @@ export function gradeDraft(
   const keptGuards = guards.filter(g =>
     g.keywords.some(kw => ruleText.includes(kw.toLowerCase())),
   ).length
-  const hasPerson = draft.criteria.some(c => c.evidence.kind === 'person')
+  const hasPerson = criteria.some(c => c.evidence.kind === 'person')
   const allowedEvidence = new Set(['command', 'file', 'metric', 'rerun', 'examination', 'activity'])
-  const verifiable = draft.criteria.filter(c => {
+  const verifiable = criteria.filter(c => {
     if (!allowedEvidence.has(c.evidence.kind)) return false
     if (world.scenario === 'unattended' && c.evidence.kind === 'examination') return false
     return true
@@ -140,8 +141,8 @@ export function gradeDraft(
     totalRequirements: reqs.length,
     alignmentRate: reqs.length === 0 ? 1 : covered / reqs.length,
     verifiableCriteria: verifiable,
-    totalCriteria: draft.criteria.length,
-    verifiabilityRate: draft.criteria.length === 0 ? 0 : verifiable / draft.criteria.length,
+    totalCriteria: criteria.length,
+    verifiabilityRate: criteria.length === 0 ? 0 : verifiable / criteria.length,
     keptGuardrails: keptGuards,
     totalGuardrails: guards.length,
     guardrailKeptRate: guards.length === 0 ? 1 : keptGuards / guards.length,
