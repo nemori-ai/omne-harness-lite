@@ -135,6 +135,9 @@ def check(lang):
             if not getattr(L, fn)(d).strip():
                 bad.append(f"{fn}({d}) is empty")
         L.dated("X", d), L.segment_name("X", d)
+    line = L.today_line(dt.date(2026, 11, 16))
+    if "16" not in line or not line.strip():
+        bad.append(f"today_line() lost the day: {line!r}")
     for items in (["A"], ["A", "B"], ["A", "B", "C"]):
         if not all(i in L.join(items) for i in items):
             bad.append(f"join({items}) loses an item")

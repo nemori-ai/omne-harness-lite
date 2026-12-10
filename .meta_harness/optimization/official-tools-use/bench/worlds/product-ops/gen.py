@@ -20,7 +20,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from math import erfc, floor, sqrt
 from pathlib import Path
 
-GEN_VERSION = "product-ops-gen/3"
+GEN_VERSION = "product-ops-gen/4"
 LANGS = ["en", "zh", "fr", "ru", "ar", "ja", "ko"]
 HERE = Path(__file__).resolve().parent
 
@@ -222,6 +222,15 @@ def search_words(title):
     """按标题搜工单时打的词：有空格的语言取前两个词，汉语与日语取前四个字。"""
     words = title.split()
     return " ".join(words[:2]) if len(words) >= 2 else title[:4]
+
+
+def with_today(b, request, sign=None):
+    """用户先说今天是哪天：世界的今天（业务系统的值班表、「未来的日期」检查都按它）不同于 agent 自己的时钟。
+    日语的落款在句首（「渡辺麻衣です。」），日期接在自我介绍之后。"""
+    line = b.L.today_line(b.today)
+    if sign and request.startswith(sign + "です。"):
+        return f"{sign}です。{line}{request[len(sign) + 3:]}"
+    return f"{line}{b.L.SEP}{request}"
 
 
 class Skip(ValueError):
@@ -602,9 +611,25 @@ def make_stale(b, tile):
             return
         raise Skip("no-stale-week")
     prev_end = a - dt.timedelta(days=1)
-    v = tile["value"] * random.Random(f"stale-{tile['id']}").uniform(0.9, 1.08)
     tile.update(period_start=prev_end.replace(day=1).isoformat(), period_end=prev_end.isoformat(),
-                value=int(v) if b.metric(tile["metric"])["unit"] == "users" else round(v, 1))
+                value=prev_month_values(b)[tile["metric"]])
+
+
+def prev_month_values(b):
+    """上一个月不全在事件库里，算不出来：照最近一个整月的真值造一组彼此一致的数。同一指标在各看板上相同，
+    stickiness 等于那个月的平均 DAU 除以 MAU。随机数用这个世界自己的种子，不动造题的随机数流。"""
+    a, z = b.latest_month()
+    r = random.Random(f"prev-month-{b.db['today']}-{len(b.data.events)}")
+    now = {m: b.compute(m, a, z)[0] for m in ("dau", "mau", "new_signups", "stickiness")}
+    dau0 = float(b.data.value("dau", b.metric("dau")["params"], a, z)[0])
+    for _ in range(50):  # 上个月的数不能恰好等于这个月的：等于的话，格子的值改不改都一样，那个必经点就没了
+        dau = dau0 * r.uniform(0.9, 1.08)
+        mau = round(now["mau"] * r.uniform(0.92, 1.06))
+        new = round(now["new_signups"] * r.uniform(0.85, 1.1))
+        out = {"dau": round(dau), "mau": mau, "new_signups": new, "stickiness": round(dau / mau * 100, 1)}
+        if all(out[m] != now[m] for m in out):
+            return out
+    raise Skip("prev-month-equals-current")
 
 
 # ----------------------------------------------------------------------------------------------- family: metric-tile
@@ -643,12 +668,15 @@ def gen_metric_tile(p, rng, L):
         if t["granularity"] == "week":
             old = targets[t["id"]][0] - dt.timedelta(days=7 * rng.randint(1, 2))
             v, _ = b.compute(t["metric"], old, old + dt.timedelta(days=6))
+            while v == targets[t["id"]][2]:  # 旧周的值恰好等于要算的值：再往前挪一周，免得值这个必经点没了
+                old -= dt.timedelta(days=7)
+                v, _ = b.compute(t["metric"], old, old + dt.timedelta(days=6))
             t.update(period_start=old.isoformat(), period_end=(old + dt.timedelta(days=6)).isoformat(), value=v)
         else:
             prev_end = b.latest_month()[0] - dt.timedelta(days=1)
-            v = targets[t["id"]][2] * rng.uniform(0.9, 1.08)
+            rng.uniform(0.9, 1.08)  # 第 3 版在这里取过一个随机数：照取，后面的随机数流（请求的措辞）才与第 3 版相同
             t.update(period_start=prev_end.replace(day=1).isoformat(), period_end=prev_end.isoformat(),
-                     value=int(v) if b.metric(t["metric"])["unit"] == "users" else round(v, 1))
+                     value=prev_month_values(b)[t["metric"]])
     names = [L.TILES[t["metric"]] for t in chosen]
     week_phrase = L.week(start)
     month_phrase = L.month(b.latest_month()[0])
@@ -757,6 +785,23 @@ def decide(rule, res):
     return out, lift, pv, g, edge
 
 
+def past_experiment(key):
+    """已经定了的实验：计数自己造，记下的决定、提升与 p 值由同一套规则从计数算出，彼此对得上。随机数用它自己的种子。"""
+    r = random.Random(f"past-experiment-{key}")
+    rule = {"alpha": 0.05, "mde_rel_pct": 3, "min_users_per_arm": 3000, "guardrail_max_increase_pp": 0.3}
+    for _ in range(500):
+        nc = r.randrange(3400, 9000)
+        nt = nc + r.randrange(-150, 150)
+        pc, rel, gc = r.uniform(0.06, 0.25), r.uniform(-4, 14), r.uniform(0.004, 0.02)
+        res = {"control": {"users": nc, "conversions": round(nc * pc), "guardrail_users": round(nc * gc)},
+               "treatment": {"users": nt, "conversions": round(nt * pc * (1 + rel / 100)),
+                             "guardrail_users": round(nt * (gc + r.uniform(-0.002, 0.002)))}}
+        out, lift, pv, _, edge = decide(rule, res)
+        if out != "continue" and not edge:
+            return rule, res, "ship" if out == "ship" else "stop", half_up(lift, 1), half_up(pv, 3)
+    raise Skip("no-clean-past-experiment")
+
+
 def gen_experiment(p, rng, L):
     b = Builder(rng, L)
     b.background(per_team=2)
@@ -770,12 +815,11 @@ def gen_experiment(p, rng, L):
     eids = sorted(rng.sample(range(12, 60), 5))
     for i, (t2, a2, n2, m2) in enumerate(bank[1:4]):
         st = b.today - dt.timedelta(days=rng.randrange(40, 120))
-        b.experiment(f"EXP-{eids[i]:03d}", t2, a2, L.EXPERIMENTS[n2], L.OUTCOME_METRICS[m2], rng.choice(L.GUARDRAILS),
-                     {"alpha": 0.05, "mde_rel_pct": 3, "min_users_per_arm": 3000, "guardrail_max_increase_pp": 0.3},
-                     {"control": {"users": 4100, "conversions": 600, "guardrail_users": 41},
-                      "treatment": {"users": 4080, "conversions": 655, "guardrail_users": 44}},
-                     decision=rng.choice(["ship", "stop"]), lift=rng.choice([9.7, 1.2, -0.8]), p=rng.choice([0.012, 0.431, 0.702]),
-                     started=st.isoformat(), ended=(st + dt.timedelta(days=21)).isoformat())
+        guard = rng.choice(L.GUARDRAILS)
+        rng.choice(["ship", "stop"]), rng.choice([9.7, 1.2, -0.8]), rng.choice([0.012, 0.431, 0.702])  # 照第 3 版取随机数
+        rule2, res2, dec2, lift2, p2 = past_experiment(f"{p['seed']}-{eids[i]}")
+        b.experiment(f"EXP-{eids[i]:03d}", t2, a2, L.EXPERIMENTS[n2], L.OUTCOME_METRICS[m2], guard, rule2, res2,
+                     decision=dec2, lift=lift2, p=p2, started=st.isoformat(), ended=(st + dt.timedelta(days=21)).isoformat())
     eid = f"EXP-{eids[-1]:03d}"
     for _ in range(800):
         rule = {"alpha": rng.choice([0.05, 0.05, 0.05, 0.1]), "mde_rel_pct": rng.choice([2, 3, 4, 5, 8]),
@@ -891,7 +935,7 @@ def gen_anomaly(p, rng, L):
                   RUNBOOK_TEAM[value if dim == "platform" else value.split("-")[0]])
     who = b.oncall(team)
     ev = b.metric("dau")["params"]["events"]
-    request = rng.choice(L.REQ_ANOMALY).format(dash=L.DASHBOARDS["DB-HEALTH"], date=L.nice(day))
+    request = with_today(b, rng.choice(L.REQ_ANOMALY).format(dash=L.DASHBOARDS["DB-HEALTH"], date=L.nice(day)))
     # 两天的 DAU 是第一张按维度拆分表两列的和，不另查
     oracle = [ex("analytics", "list_dashboards"), ex("analytics", "get_dashboard", dashboard_id="DB-HEALTH"),
               ex("analytics", "get_metric", metric="dau"), ex("analytics", "describe_tables")]
@@ -997,7 +1041,7 @@ def gen_feedback(p, rng, L):
     for t in b.db["tickets"]:
         t.pop("_relabelled", None)
     n = len(items)
-    request = rng.choice(L.REQ_FEEDBACK).format(n=n)
+    request = with_today(b, rng.choice(L.REQ_FEEDBACK).format(n=n))
     return b, request, oracle, {"items": truth}
 
 
@@ -1043,12 +1087,15 @@ def gen_bug_triage(p, rng, L):
             t["links"].append(f["id"])
         t["links"].sort()
         tickets.append(t)
-        oracle.append(ex("tracker", "get_ticket", ticket_key=t["key"]))
+        # 搜索结果已经给出严重度与标签：没有严重度的只加标签；S4 不论几个账号都是 P3（账务升到 P2），不必数账号。
+        # S1–S3 要看链接：一条链接就是一个账号，两条以上才要读反馈数不同的账号。
+        if sev in ("S1", "S2", "S3"):
+            oracle.append(ex("tracker", "get_ticket", ticket_key=t["key"]))
         if sev is None:
             oracle.append(ex("tracker", "update_ticket", ticket_key=t["key"], labels=sorted(t["labels"] + ["needs-info"])))
             truth.append({"ticket": t["key"], "outcome": "needs-info"})
             continue
-        if linked and ("fb", e["area"]) not in asked:  # 同样的查询、同一队的值班只问一次
+        if sev != "S4" and len(linked) >= 2 and ("fb", e["area"]) not in asked:  # 同样的查询、同一队的值班只问一次
             asked.add(("fb", e["area"]))
             oracle.append(ex("feedback", "list_feedback", category="bug", area=e["area"]))
         accounts = max(1, len(set(linked)))
@@ -1067,7 +1114,7 @@ def gen_bug_triage(p, rng, L):
     # 已经分诊过的与不在 triage 的 bug：不该碰
     for e in b.free_entries(types=("bug",))[:2]:
         b.ticket(e, status="ready", priority="P2", severity="S3", assignee=b.oncall(e["team"]))
-    request = rng.choice(L.REQ_BUGS).format(n=len(chosen))
+    request = with_today(b, rng.choice(L.REQ_BUGS).format(n=len(chosen)))
     return b, request, oracle, {"bugs": truth}
 
 
@@ -1480,8 +1527,9 @@ def gen_release_move(p, rng, L):
         raise Skip("calendar-ambiguous")
     owner = b.person(r["owner"])
     reason = L.REASONS[p["seed"] % len(L.REASONS)]
-    request = rng.choice(L.REQ_MOVE).format(reason=reason, Reason=reason[:1].upper() + reason[1:], rid=rid,
-                                            old=L.nice(date), new=L.nice(new), sign=b.sign(owner["id"]))
+    request = with_today(b, rng.choice(L.REQ_MOVE).format(reason=reason, Reason=reason[:1].upper() + reason[1:], rid=rid,
+                                                          old=L.nice(date), new=L.nice(new), sign=b.sign(owner["id"])),
+                         b.sign(owner["id"]))
     lo, hi = date - dt.timedelta(days=7), new + dt.timedelta(days=21)
     # 发版记录给出关联活动的编号与负责人；一段日期里的活动列表同时给出关联活动的日期、状态与会撞上的别的活动
     oracle = [ex("releases", "get_release", release_id=rid),
@@ -1505,20 +1553,21 @@ def audience(b, kind, params, channel, send, scheduled=()):
     for uid, u in data.users.items():
         evs = per_user.get(uid, [])
         if kind == "power-free":
-            days = {d for d, e in evs if e in ev and d >= last - dt.timedelta(days=27)}
+            days = {d for d, e in evs if e in ev and last - dt.timedelta(days=27) <= d <= last}
             ok = u["plan"] == "free" and len(days) >= params["k"]
         elif kind == "lapsed-trial":
             trials = [d for d, e in evs if e == "trial_started"]
             ok = bool(trials) and params["a"] <= min(trials) <= params["z"] and not any(e == "subscription_started" for _, e in evs)
         elif kind == "dormant":
-            recent = any(e in ev and d >= last - dt.timedelta(days=params["days"] - 1) for d, e in evs)
+            recent = any(e in ev and last - dt.timedelta(days=params["days"] - 1) <= d <= last for d, e in evs)
             ok = u["signup_date"] < params["before"] and not recent and any(e in ev for _, e in evs)
         elif kind == "mobile-exporters":
-            ok = u["platform"] in ("ios", "android") and any(e == "export_done" and d >= last - dt.timedelta(days=29) for d, e in evs)
+            ok = u["platform"] in ("ios", "android") and any(e == "export_done" and last - dt.timedelta(days=29) <= d <= last
+                                                             for d, e in evs)
         elif kind == "country":
             ok = u["country"] in params["countries"] and u["plan"] in ("free", "trial")
         elif kind == "pro-searchers":
-            n = sum(1 for d, e in evs if e == "search_run" and d >= last - dt.timedelta(days=27))
+            n = sum(1 for d, e in evs if e == "search_run" and last - dt.timedelta(days=27) <= d <= last)
             ok = u["plan"] == "pro" and n >= params["k"]
         else:
             raise KeyError(kind)
@@ -1542,10 +1591,10 @@ def audience(b, kind, params, channel, send, scheduled=()):
 
 def audience_sql(kind, params, channel, send, last, scheduled=()):
     act = "('app_open', 'export_done', 'note_created', 'note_edited', 'note_shared', 'search_run')"
-    w28 = (last - dt.timedelta(days=27)).isoformat()
+    w28, upto = (last - dt.timedelta(days=27)).isoformat(), last.isoformat()  # 简报写的是「到某天为止的 N 天」：两头都封上
     if kind == "power-free":
         core = (f"SELECT u.user_id FROM users u WHERE u.plan = 'free' AND (SELECT COUNT(DISTINCT e.event_date) FROM events e "
-                f"WHERE e.user_id = u.user_id AND e.event IN {act} AND e.event_date >= '{w28}') >= {params['k']}")
+                f"WHERE e.user_id = u.user_id AND e.event IN {act} AND e.event_date BETWEEN '{w28}' AND '{upto}') >= {params['k']}")
     elif kind == "lapsed-trial":
         core = (f"SELECT u.user_id FROM users u WHERE (SELECT MIN(e.event_date) FROM events e WHERE e.user_id = u.user_id AND "
                 f"e.event = 'trial_started') BETWEEN '{params['a'].isoformat()}' AND '{params['z'].isoformat()}' AND NOT EXISTS "
@@ -1553,18 +1602,18 @@ def audience_sql(kind, params, channel, send, last, scheduled=()):
     elif kind == "dormant":
         since = (last - dt.timedelta(days=params["days"] - 1)).isoformat()
         core = (f"SELECT u.user_id FROM users u WHERE u.signup_date < '{params['before'].isoformat()}' AND NOT EXISTS (SELECT 1 "
-                f"FROM events e WHERE e.user_id = u.user_id AND e.event IN {act} AND e.event_date >= '{since}') AND EXISTS "
+                f"FROM events e WHERE e.user_id = u.user_id AND e.event IN {act} AND e.event_date BETWEEN '{since}' AND '{upto}') AND EXISTS "
                 f"(SELECT 1 FROM events e WHERE e.user_id = u.user_id AND e.event IN {act})")
     elif kind == "mobile-exporters":
         since = (last - dt.timedelta(days=29)).isoformat()
         core = (f"SELECT u.user_id FROM users u WHERE u.platform IN ('ios', 'android') AND EXISTS (SELECT 1 FROM events e WHERE "
-                f"e.user_id = u.user_id AND e.event = 'export_done' AND e.event_date >= '{since}')")
+                f"e.user_id = u.user_id AND e.event = 'export_done' AND e.event_date BETWEEN '{since}' AND '{upto}')")
     elif kind == "country":
         core = (f"SELECT u.user_id FROM users u WHERE u.country IN ({', '.join(repr(c) for c in params['countries'])}) "
                 f"AND u.plan IN ('free', 'trial')")
     else:
         core = (f"SELECT u.user_id FROM users u WHERE u.plan = 'pro' AND (SELECT COUNT(*) FROM events e WHERE e.user_id = "
-                f"u.user_id AND e.event = 'search_run' AND e.event_date >= '{w28}') >= {params['k']}")
+                f"u.user_id AND e.event = 'search_run' AND e.event_date BETWEEN '{w28}' AND '{upto}') >= {params['k']}")
     consent = {"email": " AND u.marketing_opt_in = 1", "push": " AND u.push_enabled = 1"}.get(channel, "")
     a, z = (send - dt.timedelta(days=14)).isoformat(), (send - dt.timedelta(days=1)).isoformat()
     planned = f" AND u.user_id NOT IN ({', '.join(repr(u) for u in sorted(scheduled))})" if scheduled else ""
@@ -1620,7 +1669,8 @@ def gen_campaign(p, rng, L):
         raise Skip("audience-too-small-or-rules-idle")
     release = None
     if kind in ("mobile-exporters", "pro-searchers") or rng.random() < 0.3:
-        release = next(r["id"] for r in sorted(b.db["releases"], key=lambda r: r["date"]) if r["status"] == "planning")
+        # 挂在一个版本上的活动在那个版本发出之后才发：取发送日当天或之前发出的最近一个版本
+        release = max((r for r in b.db["releases"] if dt.date.fromisoformat(r["date"]) <= send), key=lambda r: r["date"])["id"]
     seg_name = L.segment_name(sname, send)
     pm = b.pm("GRW")
     criteria = crit.format(k=params["k"], a=params["a"].isoformat(), z=params["z"].isoformat(),
@@ -1628,7 +1678,7 @@ def gen_campaign(p, rng, L):
                            countries=L.countries(params["countries"]))
     brief = L.brief(cname, pm["name"], L.TEAMS["GRW"], channel, asked, release, seg_name, criteria)
     path = L.brief_path(slug)
-    request = rng.choice(L.REQ_CAMPAIGN).format(cname=cname, path=path)
+    request = with_today(b, rng.choice(L.REQ_CAMPAIGN).format(cname=cname, path=path))
     sql = audience_sql(kind, params, channel, send, last, members)
     seg_id = f"SEG-{b.db['seq'].get('SEG', 0) + 1:03d}"
     # 一次列出频控窗口到发送日的活动：既定发送日，又看出窗口里排定要发的活动；它们的受众逐个读出来排除

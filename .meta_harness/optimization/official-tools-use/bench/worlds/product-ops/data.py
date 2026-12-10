@@ -304,7 +304,9 @@ def metric_sql(metric, params, start, end, dau_params=None, mau_params=None):
 
 
 def dimension_sql(dimension, events, day_a, day_b):
-    return (f"SELECT {dimension}, SUM(event_date = '{day_a.isoformat()}') AS before, SUM(event_date = '{day_b.isoformat()}') "
-            f"AS after FROM (SELECT DISTINCT user_id, event_date, {dimension} FROM events WHERE event IN {_in(events)} AND "
-            f"event_date IN ('{day_a.isoformat()}', '{day_b.isoformat()}') AND user_id IN {OK_SQL}) GROUP BY {dimension} "
-            f"ORDER BY before - after DESC")
+    """处置手册的数法：一个用户一天只算一次，算在他那天最后一个合格事件的取值下（同一秒的按事件号取后一个）。"""
+    a, z = day_a.isoformat(), day_b.isoformat()
+    return (f"SELECT v AS {dimension}, SUM(event_date = '{a}') AS before, SUM(event_date = '{z}') AS after FROM "
+            f"(SELECT event_date, {dimension} AS v, ROW_NUMBER() OVER (PARTITION BY user_id, event_date ORDER BY ts DESC, "
+            f"event_id DESC) AS rn FROM events WHERE event IN {_in(events)} AND event_date IN ('{a}', '{z}') AND user_id IN "
+            f"{OK_SQL}) WHERE rn = 1 GROUP BY v ORDER BY before - after DESC")

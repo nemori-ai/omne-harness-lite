@@ -70,6 +70,10 @@ def nice(d):  # 星期与日期：Monday 23 November
     return f"{short(d)}（{WEEKDAYS[d.weekday()]}）"
 
 
+def today_line(d):  # 用户先说今天是哪天：今天是11月16日（周一）。
+    return f"今天是{nice(d)}。"
+
+
 def short(d):  # 23 November
     return f"{d.month}月{d.day}日"
 

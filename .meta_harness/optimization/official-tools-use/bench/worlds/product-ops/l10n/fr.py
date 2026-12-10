@@ -58,6 +58,10 @@ def nice(d):  # 星期与日期：Monday 23 November
     return f"{WEEKDAYS[d.weekday()]} {short(d)}"
 
 
+def today_line(d):  # 用户先说今天是哪天：Nous sommes le lundi 16 novembre.
+    return f"Nous sommes le {nice(d)}."
+
+
 def short(d):  # 23 November
     return f"{'1er' if d.day == 1 else d.day} {MONTHS[d.month - 1]}"
 
@@ -579,8 +583,8 @@ REQ_ANOMALY = [  # {dash} 产品健康度看板的名字，{date} 是 nice(那�
 ]
 REQ_FEEDBACK = [  # {n} 条数
     "Tu peux traiter les nouveaux retours de la boîte de réception ? {n} retours sont arrivés pendant le week-end.",
-    "Il y a {n} nouveaux retours du week-end. Merci de les trier.",
-    "Tu peux trier les nouveaux retours du week-end dans la boîte de réception, s'il te plaît ?",
+    "Il y a {n} nouveaux retours du week-end. Merci de les traiter.",
+    "Tu peux traiter les nouveaux retours du week-end dans la boîte de réception, s'il te plaît ?",
 ]
 REQ_BUGS = [  # {n} 条数
     "Il y a quelques bugs en attente de tri. Tu peux t'en occuper en suivant le guide de tri ?",
