@@ -1,24 +1,74 @@
+---
+pretty_name: live 挂断测评集
+language:
+- zh
+- en
+size_categories:
+- 1K<n<10K
+tags:
+- text
+- live-call
+- end-of-call
+configs:
+- config_name: single-calls
+  data_files:
+  - split: tuning
+    path:
+    - single/dev3.jsonl.gz
+    - single/fresh.jsonl.gz
+- config_name: single-items
+  data_files:
+  - split: tuning
+    path: single/items.json
+- config_name: multi-calls
+  data_files:
+  - split: tuning
+    path:
+    - multi/mtdev.jsonl.gz
+    - multi/mtheld.jsonl.gz
+    - multi/mtfresh.jsonl.gz
+    - multi/mtona.jsonl.gz
+    - multi/mtonb.jsonl.gz
+    - multi/mtdone.jsonl.gz
+- config_name: multi-items
+  data_files:
+  - split: tuning
+    path: multi/items.json
+- config_name: side-caller-wording
+  data_files:
+  - split: tuning
+    path: side/caller-wording.jsonl.gz
+- config_name: side-model-offers-close
+  data_files:
+  - split: tuning
+    path: side/model-offers-close.jsonl.gz
+- config_name: side-model-lets-go
+  data_files:
+  - split: tuning
+    path: side/model-lets-go.jsonl.gz
+---
+
 # live 挂断：数据说明书
 
-本目录存本课题的测评集：8 套录下的真实通话（475 通），它们的脚本、标注、录制时问的题与给通话模型的交代，以及旁路重问的答复层。每个文件的哈希、条数与每套的事实在 [manifest.json](manifest.json)，由 `bench/distill.mjs` 生成。
+本目录存本课题的测评集：8 套录下的真实通话（475 通），它们的脚本、标注、录制时问的题与给通话模型的交代，以及旁路重问的答复层。本页是 Hugging Face 格式的数据集卡：卡头的 `configs` 定每个子集读哪些文件、每个文件归哪个切片，是切片归属的唯一出处。每个文件的哈希、条数与每套的事实在 [manifest.json](manifest.json)，由 `bench/distill.mjs` 生成。
 
 ## 总览
 
 怎样读：一行一套数据。「该挂的」是这通里有一句收尾的话、通话应当在那一句结束的通话数。「录制时的交代」是那时给通话模型的交代：旧交代不带收尾句，新交代带（产品现在用的是新交代）。
 
-| 套 | 内容 | 通数 | 该挂的 | 中文 / 英文 | 录制时的交代 | 录制时问的题 | 当年的用途 | 现在的用途 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| dev3 | 单句通话 | 90 | 76 | 80 / 10 | 旧 | 单句题组 | #2154 的调试集；#2163 里调优与交叉验证 | 调优集 |
-| fresh | 单句通话 | 252 | 237 | 232 / 20 | 旧 | 单句题组 | #2154 的全新测试集；#2163 里调优与交叉验证 | 调优集 |
-| mtdev | 多轮对抗 | 30 | 12 | 23 / 7 | 旧 | 多轮题组 | #2163 里调优与交叉验证 | 调优集 |
-| mtheld | 多轮对抗 | 46 | 17 | 35 / 11 | 旧 | 多轮题组 | 名字是留出；#2163 收口时参与了调优与交叉验证 | 调优集 |
-| mtfresh | 多轮对抗 | 16 | 8 | 12 / 4 | 旧 | 多轮题组（新） | 名字是新鲜集；#2163 收口时参与了调优与交叉验证 | 调优集 |
-| mtona | 多轮对抗 | 23 | 8 | 21 / 2 | 新 | 多轮题组 | #2163 第七、八轮：改交代后的对照，预先登记 | 调优集 |
-| mtonb | 多轮对抗 | 9 | 8 | 7 / 2 | 新 | 多轮题组（新） | 同上 | 调优集 |
-| mtdone | 多轮对抗 | 9 | 6 | 6 / 3 | 新 | 多轮题组（新） | #2163 第八轮的确认 | 调优集 |
-| 合计 | | 475 | 372 | 416 / 59 | 旧 434，新 41 | | | |
+| 套 | 内容 | 通数 | 该挂的 | 中文 / 英文 | 录制时的交代 | 录制时问的题 | 当年的用途 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| dev3 | 单句通话 | 90 | 76 | 80 / 10 | 旧 | 单句题组 | #2154 的调试集；#2163 里调优与交叉验证 |
+| fresh | 单句通话 | 252 | 237 | 232 / 20 | 旧 | 单句题组 | #2154 的全新测试集；#2163 里调优与交叉验证 |
+| mtdev | 多轮对抗 | 30 | 12 | 23 / 7 | 旧 | 多轮题组 | #2163 里调优与交叉验证 |
+| mtheld | 多轮对抗 | 46 | 17 | 35 / 11 | 旧 | 多轮题组 | 名字是留出；#2163 收口时参与了调优与交叉验证 |
+| mtfresh | 多轮对抗 | 16 | 8 | 12 / 4 | 旧 | 多轮题组（新） | 名字是新鲜集；#2163 收口时参与了调优与交叉验证 |
+| mtona | 多轮对抗 | 23 | 8 | 21 / 2 | 新 | 多轮题组 | #2163 第七、八轮：改交代后的对照，预先登记 |
+| mtonb | 多轮对抗 | 9 | 8 | 7 / 2 | 新 | 多轮题组（新） | 同上 |
+| mtdone | 多轮对抗 | 9 | 6 | 6 / 3 | 新 | 多轮题组（新） | #2163 第八轮的确认 |
+| 合计 | | 475 | 372 | 416 / 59 | 旧 434，新 41 | | |
 
-**开发重叠：全部。** 475 通都在 #2163 里被看过、量过，所以现在只能当调优集。本课题现在没有留出集，也没有新鲜集。
+**开发重叠：全部。** 475 通都在 #2163 里被看过、量过，所以现在全部归调优集（卡头的 `tuning`）。本课题现在没有留出集，也没有新鲜集。
 
 ## 怎么录的
 
@@ -65,7 +115,22 @@ data/
 └── side/                  旁路重问的答复层
 ```
 
-录音每套一个 `.jsonl.gz`，一通一行，保留录到的全部事件，只去掉回放用不到的旁白事件（`session.commentary.appended`）。
+录音每套一个 `.jsonl.gz`，一通一行，保留录到的全部事件，只去掉回放用不到的旁白事件（`session.commentary.appended`）。`.gz` 文件存在 Git LFS 里，检出后先 `git lfs pull`。
+
+`items.json` 里每句话的 `split` 是 #2154、#2163 当年的句子池名（`dev`、`test`、`fresh`、`held`、`r8`），不是现在的切片；现在的切片看卡头。
+
+## 怎样加载
+
+- **评测脚本**（`bench/`）直接读文件，先按清单核 sha256；读到 LFS 指针或哈希不对就报错退出。
+- **浏览与分析**用 Hugging Face `datasets`，从本地目录离线读，子集名就是卡头的 `config_name`：
+
+  ```python
+  from datasets import load_dataset
+  calls = load_dataset("<本目录>", "multi-calls", split="tuning")
+  ```
+
+  这条路不逐位保真：没有的字段补成空，事件里的小数可能差最后一位（2026-12-10 用 `datasets` 5.2.0 量：475 通去掉空字段、容差 1e-12 时全部相同，逐位相同的只有 17 通）。所以重放与判分只走评测脚本。
+- **核对卡头**：`uv run --no-project --with datasets==5.2.0 python -I ../../protocol/tools/load_check.py .` 逐个子集与切片加载，条数与清单对不上就退出 1。2026-12-10 七个子集全部通过。
 
 ## 原件与重新蒸馏
 

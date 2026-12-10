@@ -40,7 +40,7 @@ anchor: {{锚点版本：这一程开工时产品里的版本，写成轨道上�
 | `sources.md` | 本课题的来源登记 |
 | `papers/<方法>/` | 本课题发展出的方法论文，一个方法一篇 |
 | `report/` | 技术报告的这一章：`README.md` 是上层，`archive/` 是下层 |
-| `data/` | 数据集的清单、说明书、蒸馏后的条目 |
+| `data/` | 数据集：`README.md` 是 Hugging Face 格式的数据集卡（卡头定子集与切片，正文是说明书），`manifest.json` 是清单，其余是蒸馏后的条目；照 [data/README.md 的模板](data/README.md) |
 | `bench/` | 评测脚本；产品的执行检出经参数传入，结果文件记下产品的提交号 |
 | `rounds/` | 台账，加每轮一份记录 |
 | `prereg/` | 预先登记与偏离 |

@@ -36,3 +36,11 @@
 | S19 | Gebru 等，Datasheets for Datasets | [arXiv 1803.09010v8](https://arxiv.org/abs/1803.09010v8) | 2026-12-09 | 数据说明书的形状：动机、构成、怎么采的、建议的用法 | 4.1 |
 | S20 | Chen 等，How is ChatGPT's behavior changing over time?（2023） | [arXiv 2307.09009v3](https://arxiv.org/abs/2307.09009v3) | 2026-12-09 | 托管模型会悄悄变：同一题三个月内从 84% 掉到 51% | 5.4 |
 | S21 | Kohavi 等，Trustworthy Online Controlled Experiments（2020），第 21 章 | [章节页](https://www.cambridge.org/core/books/abs/trustworthy-online-controlled-experiments/sample-ratio-mismatch-and-other-trustrelated-guardrail-metrics/8DBB0F59AC7729D7BC6B94690DB9CCD5)，只读了章节摘要 | 2026-12-09 | 一个总判据加守门读数；分流比例对不上说明管道有错 | 3.1 |
+
+## 数据的存放与加载
+
+| 编号 | 资料 | 版本与链接 | 读的日期 | 我们取了什么 | 用在哪 |
+| --- | --- | --- | --- | --- | --- |
+| S22 | Hugging Face datasets 文档：Structure your repository | [v5.2.0 的页面](https://huggingface.co/docs/datasets/v5.2.0/en/repository_structure) | 2026-12-10 | 数据集卡头的 `configs` 列出子集，每个子集按切片列文件；切片名可以自定；`load_dataset` 读本地目录也照卡头走 | 4.6 |
+| S23 | Hugging Face Hub 文档：Dataset Cards | [网页](https://huggingface.co/docs/hub/datasets-cards) | 2026-12-10 | `README.md` 就是数据集卡；YAML 卡头写名字、语言、标签；正文写数据怎么来的、偏差与局限 | 4.1、4.6 |
+| S24 | Hugging Face datasets 文档：Create an audio dataset | [v5.2.0 的页面](https://huggingface.co/docs/datasets/v5.2.0/en/audio_dataset) | 2026-12-10 | AudioFolder：音频文件旁边一份 `metadata.jsonl`，用 `file_name` 指音频；大批音频可打成 WebDataset 的 tar 包 | 4.6 |
