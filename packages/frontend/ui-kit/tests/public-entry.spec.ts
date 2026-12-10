@@ -53,6 +53,7 @@ const ICONS = [
   'ProgressIcon',
   'QuestionIcon',
   'QuoteIcon',
+  'ReadingIcon',
   'ResourceIcon',
   'RetryIcon',
   'SearchIcon',

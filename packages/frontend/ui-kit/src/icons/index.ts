@@ -17,6 +17,7 @@ export { type Icon } from './glyph.ts'
 export { MOTIONS } from './glyphs.ts'
 
 export const MaterialIcon = defineIcon('material', GLYPHS.material)
+export const ReadingIcon = defineIcon('reading', GLYPHS.reading)
 export const MatterIcon = defineIcon('matter', GLYPHS.matter)
 export const AppointmentIcon = defineIcon('appointment', GLYPHS.appointment)
 export const ContactIcon = defineIcon('contact', GLYPHS.contact)
@@ -86,6 +87,7 @@ export const MagnetIcon = defineIcon('magnet', GLYPHS.magnet)
 
 export const ICONS: Readonly<Record<string, Icon>> = {
   material: MaterialIcon,
+  reading: ReadingIcon,
   matter: MatterIcon,
   appointment: AppointmentIcon,
   contact: ContactIcon,

@@ -160,6 +160,7 @@
   .omne-media-markdown {
     overflow-wrap: anywhere;
     padding-block: var(--omne-space-block);
+    padding-inline: var(--omne-ring-room);
   }
   .omne-media-plain {
     margin: 0;
@@ -259,15 +260,26 @@
 }
 
 @layer omne-builtin {
-  .omne-media-filename {
+  .omne-preview-bar {
+    display: flex;
+    flex: none;
+    gap: var(--omne-space-inline);
+    align-items: center;
+    min-height: var(--omne-control-height);
+  }
+  .omne-preview-actions {
+    display: flex;
+    flex: none;
+    gap: var(--spacing);
+    align-items: center;
+  }
+  .omne-preview-tools {
+    display: flex;
     flex: 1;
+    flex-wrap: wrap;
+    gap: var(--omne-space-inline);
+    align-items: center;
     min-width: 0;
-    margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: var(--omne-text-lead);
-    color: var(--omne-ink-primary);
   }
   .omne-office-toolbar {
     display: flex;

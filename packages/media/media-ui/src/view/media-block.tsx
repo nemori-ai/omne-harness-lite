@@ -315,42 +315,37 @@ function FileLine(
 ) {
   const { ref } = props.read
   const name = nameOf(props.content, props.described)
+  const retrieve = <Retrieve client={props.client} tenant={props.tenant} medium={ref} name={name} />
+  if (props.preview)
+    return (
+      <FilePreview
+        key={JSON.stringify([props.tenant, ref.storage, ref.key, ref.digest])}
+        client={props.client}
+        tenant={props.tenant}
+        medium={ref}
+        name={saveName(name, ref.mediaType)}
+        openWeb={props.openWeb}
+        print={props.printDocument}
+        pdfData={props.pdfData}
+        delivered={props.delivered === true}
+        runDocument={props.runDocument}
+        actions={retrieve}
+      />
+    )
   return (
-    <>
-      <div className="omne-media-row">
-        {props.preview ? (
-          <h3 className="omne-media-filename" title={name}>
-            {saveName(name, ref.mediaType)}
-          </h3>
-        ) : (
-          <p className="omne-media-line" title={ref.mediaType} {...mediaFile.props}>
-            <KindGlyph kind={props.read.kind} />
-            {name === undefined ? '' : `${name} · `}
-            {kindName(ref.mediaType)} · {sizeText(ref.bytes)}
-          </p>
-        )}
-        {props.openPreview && (
-          <IconButton label="预览文件" size="icon-compact" onClick={props.openPreview}>
-            <ViewIcon />
-          </IconButton>
-        )}
-        <Retrieve client={props.client} tenant={props.tenant} medium={ref} name={name} />
-      </div>
-      {props.preview && (
-        <FilePreview
-          key={JSON.stringify([props.tenant, ref.storage, ref.key, ref.digest])}
-          client={props.client}
-          tenant={props.tenant}
-          medium={ref}
-          name={saveName(name, ref.mediaType)}
-          openWeb={props.openWeb}
-          print={props.printDocument}
-          pdfData={props.pdfData}
-          delivered={props.delivered === true}
-          runDocument={props.runDocument}
-        />
+    <div className="omne-media-row">
+      <p className="omne-media-line" title={ref.mediaType} {...mediaFile.props}>
+        <KindGlyph kind={props.read.kind} />
+        {name === undefined ? '' : `${name} · `}
+        {kindName(ref.mediaType)} · {sizeText(ref.bytes)}
+      </p>
+      {props.openPreview && (
+        <IconButton label="预览文件" size="icon-compact" onClick={props.openPreview}>
+          <ViewIcon />
+        </IconButton>
       )}
-    </>
+      {retrieve}
+    </div>
   )
 }
 

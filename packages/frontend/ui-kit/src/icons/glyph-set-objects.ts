@@ -2,6 +2,36 @@ import { arc, brush, dot } from './brush.ts'
 import type { Glyph } from './glyph-model.ts'
 
 export const OBJECT_GLYPHS = {
+  reading: {
+    still: [
+      brush([
+        [12, 6.8],
+        [8.6, 5.3],
+        [4.2, 5.6],
+        [4.1, 18.2],
+        [8.6, 17.9],
+        [12, 19.4],
+      ]),
+      brush([
+        [12, 6.8],
+        [15.4, 5.3],
+        [19.8, 5.6],
+        [19.9, 18.2],
+        [15.4, 17.9],
+        [12, 19.4],
+      ]),
+    ],
+    moving: [
+      brush(
+        [
+          [12, 7.2],
+          [12.1, 19],
+        ],
+        0.8,
+      ),
+    ],
+    motion: 'draw',
+  },
   material: {
     still: [],
     moving: [

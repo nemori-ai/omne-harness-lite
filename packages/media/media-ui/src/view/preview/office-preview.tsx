@@ -1,3 +1,4 @@
+import { PreviewTools } from './preview-tools.tsx'
 import {
   Button,
   DropdownMenu,
@@ -80,8 +81,7 @@ function OfficeReader({
     )
   return (
     <div className="omne-office-reader">
-      <div className="omne-office-toolbar">
-        <strong>{view.kind === 'slides' ? 'PowerPoint' : 'Excel'}</strong>
+      <PreviewTools>
         {exporting.offered && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -97,7 +97,7 @@ function OfficeReader({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-      </div>
+      </PreviewTools>
       {exporting.receipt}
       {view.kind === 'sheets' ? (
         <WorksheetReader

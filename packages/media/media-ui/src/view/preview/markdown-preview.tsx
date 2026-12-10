@@ -1,3 +1,4 @@
+import { PreviewTools } from './preview-tools.tsx'
 import { Button, Prose } from '@omne-harness/ui-kit'
 import { useMemo } from 'react'
 import { isFileLink, readingCopy } from '../../model/preview-document.ts'
@@ -41,7 +42,7 @@ export function MarkdownPreview({ bytes, name, openWeb, print }: PreviewerProps)
   return (
     <>
       {exporting.offered && (
-        <div className="omne-office-toolbar">
+        <PreviewTools>
           <Button
             variant="ghost"
             disabled={exporting.saving}
@@ -51,11 +52,11 @@ export function MarkdownPreview({ bytes, name, openWeb, print }: PreviewerProps)
           >
             导出 PDF
           </Button>
-        </div>
+        </PreviewTools>
       )}
       {exporting.receipt}
       <article aria-label={name} className="omne-media-markdown">
-        <Prose text={text} embeddedImages onLink={follow} />
+        <Prose text={text} embeddedImages codeWhole onLink={follow} />
       </article>
     </>
   )

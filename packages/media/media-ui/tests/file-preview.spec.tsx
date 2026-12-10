@@ -107,15 +107,11 @@ describe('会话文件阅读副本', () => {
     expect(article.querySelector('.omne-prose')).not.toBeNull()
   })
 
-  it('兜底不让文件名改变画法：扩展名带反引号的不当语言，mermaid 也照代码画', async () => {
+  it('兜底的扩展名带反引号时不当语言，内容照代码画、不当 Markdown', async () => {
     await shown('notes.a`b', 'application/x-notes', encode('![x](https://example.org/t.png)'))
     const article = await screen.findByRole('article', { name: 'notes.a`b' })
     await waitFor(() => expect(article.textContent).toContain('![x](https://example.org/t.png)'))
     expect(article.querySelector('img')).toBeNull()
-    cleanup()
-    await shown('flow.mermaid', 'application/x-flow', encode('graph TD; A-->B'))
-    const flow = await screen.findByRole('article', { name: 'flow.mermaid' })
-    await waitFor(() => expect(flow.textContent).toContain('graph TD; A-->B'))
   })
 
   it('Markdown 里带用户名的网址点了不交给会话；生成打印内容出错时写出失败', async () => {
@@ -144,17 +140,50 @@ describe('会话文件阅读副本', () => {
       scope: JSON.stringify([TENANT, 'memory', '看板.html', 'sha256:看板.html']),
     })
     expect(screen.queryByRole('heading', { name: '看板' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '阅读' }))
+    const bar = document.querySelector('.omne-preview-bar')!
+    const mode = screen.getByRole('button', { name: '阅读模式' })
+    const again = screen.getByRole('button', { name: '刷新' }) as HTMLButtonElement
+    expect(bar.contains(mode) && bar.contains(again)).toBe(true)
+    expect(mode.getAttribute('aria-pressed')).toBe('false')
+    expect(document.querySelectorAll('.omne-office-toolbar')).toHaveLength(0)
+    const before = screen.getByRole('status', { name: '运行 看板.html' })
+    fireEvent.click(again)
+    expect(screen.getByRole('status', { name: '运行 看板.html' })).not.toBe(before)
+    fireEvent.click(mode)
     expect(await screen.findByRole('heading', { name: '看板' })).not.toBeNull()
+    expect(mode.getAttribute('aria-pressed')).toBe('true')
+    expect(again.disabled).toBe(true)
     expect(document.querySelector('article script')).toBeNull()
     cleanup()
     await shown('收到的.html', 'text/html', encode(html), { runDocument })
     expect(await screen.findByRole('heading', { name: '看板' })).not.toBeNull()
-    expect(screen.getByRole('button', { name: '阅读' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: '阅读模式' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
     cleanup()
     await shown('只读.html', 'text/html', encode(html), { delivered: true })
     expect(await screen.findByRole('heading', { name: '看板' })).not.toBeNull()
-    expect(screen.queryByRole('button', { name: '运行' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '阅读模式' })).toBeNull()
+  })
+
+  it('代码画成带语言的代码块，一上来就是整份；探测成纯文本的代码文件也一样，纯文字的照旧是正文', async () => {
+    const long = Array.from({ length: 80 }, (_, index) => `key_${String(index)}: ${String(index)}`)
+    await shown('settings.yaml', 'application/x-yaml', encode(long.join('\n')))
+    const yaml = await screen.findByRole('article', { name: 'settings.yaml' })
+    await waitFor(() => expect(yaml.querySelector('figure')?.dataset['language']).toBe('yaml'))
+    expect(screen.queryByRole('button', { name: '看全部' })).toBeNull()
+    cleanup()
+    await shown('main.py', 'text/plain', encode('print(1)'))
+    const python = await screen.findByRole('article', { name: 'main.py' })
+    await waitFor(() => expect(python.querySelector('figure')?.dataset['language']).toBe('py'))
+    cleanup()
+    await shown('Dockerfile', 'text/plain', encode('FROM node:24'))
+    const docker = await screen.findByRole('article', { name: 'Dockerfile' })
+    await waitFor(() => expect(docker.querySelector('figure')?.dataset['language']).toBe('docker'))
+    cleanup()
+    await shown('notes.txt', 'text/plain', encode('几句话'))
+    const words = await screen.findByRole('article', { name: 'notes.txt' })
+    expect(words.querySelector('figure')).toBeNull()
   })
 
   it('JSON 排成两格缩进；不是 JSON 的照原样', async () => {
@@ -200,6 +229,25 @@ describe('会话文件阅读副本', () => {
     expect(
       screen.getByRole('article').contains(screen.getByText(/共 1200 行，这里画出前 1000 行/)),
     ).toBe(true)
+  })
+
+  it('存成未知类型的 GIF 与 SVG 也画成图，按它们本来的类型交给浏览器', async () => {
+    const made: Blob[] = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => {
+      made.push(blob as Blob)
+      return `blob:made-${String(made.length)}`
+    })
+    await shown('anim.gif', 'application/octet-stream', new Uint8Array([71, 73, 70, 56, 57, 97]))
+    expect(await screen.findByRole('img', { name: 'anim.gif' })).not.toBeNull()
+    cleanup()
+    await shown(
+      'logo.svg',
+      'application/octet-stream',
+      encode('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+    )
+    expect(await screen.findByRole('img', { name: 'logo.svg' })).not.toBeNull()
+    expect(made.map(blob => blob.type)).toEqual(['image/gif', 'image/svg+xml'])
+    vi.restoreAllMocks()
   })
 
   it('图片文件画成能点开看大图的图', async () => {

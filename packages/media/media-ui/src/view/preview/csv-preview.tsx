@@ -1,3 +1,4 @@
+import { PreviewTools } from './preview-tools.tsx'
 import { Button } from '@omne-harness/ui-kit'
 import { useMemo, useRef } from 'react'
 import { csvRows } from '../../model/csv.ts'
@@ -25,7 +26,7 @@ export function CsvPreview({ bytes, name, print }: PreviewerProps) {
   return (
     <>
       {exporting.offered && (
-        <div className="omne-office-toolbar">
+        <PreviewTools>
           <Button
             variant="ghost"
             disabled={exporting.saving}
@@ -39,7 +40,7 @@ export function CsvPreview({ bytes, name, print }: PreviewerProps) {
           >
             导出 PDF
           </Button>
-        </div>
+        </PreviewTools>
       )}
       {exporting.receipt}
       <article ref={article} aria-label={name} className="omne-media-document omne-media-csv">

@@ -1,3 +1,4 @@
+import { PreviewTools } from './preview-tools.tsx'
 import { Button } from '@omne-harness/ui-kit'
 import { useEffect, useMemo, useRef } from 'react'
 import { readingCopy } from '../../model/preview-document.ts'
@@ -24,7 +25,7 @@ export function ReadingDocument({ bytes, mediaType, name, openWeb, print }: Prev
   return (
     <>
       {exporting.offered && (
-        <div className="omne-office-toolbar">
+        <PreviewTools>
           <Button
             variant="ghost"
             disabled={exporting.saving}
@@ -38,7 +39,7 @@ export function ReadingDocument({ bytes, mediaType, name, openWeb, print }: Prev
           >
             导出 PDF
           </Button>
-        </div>
+        </PreviewTools>
       )}
       {exporting.receipt}
       <article ref={article} aria-label={name} className="omne-media-document" />

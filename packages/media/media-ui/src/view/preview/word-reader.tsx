@@ -1,3 +1,4 @@
+import { PreviewTools } from './preview-tools.tsx'
 import {
   Button,
   Select,
@@ -85,8 +86,7 @@ export function WordReader({
   }, [doc, zoom, openWeb])
   return (
     <div className="omne-word-reader">
-      <div className="omne-office-toolbar">
-        <strong>Word</strong>
+      <PreviewTools>
         <Select value={zoom} onValueChange={setZoom}>
           <SelectTrigger aria-label="文档缩放">
             <SelectValue />
@@ -108,7 +108,7 @@ export function WordReader({
             导出 PDF
           </Button>
         )}
-      </div>
+      </PreviewTools>
       {exporting.receipt}
       <iframe
         ref={frame}

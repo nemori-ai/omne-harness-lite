@@ -2,6 +2,7 @@ import { lazy, type ComponentType, type ReactNode } from 'react'
 import { OFFICE_TYPES } from '../../model/office-preview.ts'
 import type { PrintDocument } from '../../model/preview-document.ts'
 import { CsvPreview } from './csv-preview.tsx'
+import { extensionOf } from './decoded.ts'
 import { FallbackPreview } from './fallback-preview.tsx'
 import { HtmlPreview } from './html-preview.tsx'
 import { ImagePreview } from './image-preview.tsx'
@@ -52,7 +53,7 @@ export const PREVIEWERS: readonly Previewer[] = [
   { id: 'json', mediaTypes: ['application/json'], view: JsonPreview },
   {
     id: 'image',
-    mediaTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
+    mediaTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml'],
     view: ImagePreview,
   },
   { id: 'pdf', mediaTypes: ['application/pdf'], view: PdfPreview },
@@ -66,8 +67,26 @@ export const PREVIEWERS: readonly Previewer[] = [
 
 const FALLBACK: Previewer = { id: 'fallback', mediaTypes: [], view: FallbackPreview }
 
-/** The previewer of a file: the row that names its media type; else the fallback, for a file small enough to read. */
-export function previewerOf(mediaType: string, bytes: number): Previewer | undefined {
-  const named = PREVIEWERS.find(previewer => previewer.mediaTypes.includes(mediaType))
-  return named ?? (bytes <= FALLBACK_LIMIT ? FALLBACK : undefined)
+const NAMED: Readonly<Record<string, string>> = {
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  md: 'text/markdown',
+  markdown: 'text/markdown',
+}
+
+export type Chosen = Readonly<{ previewer: Previewer; mediaType: string }>
+
+/** The previewer of a file: the row of its media type, else the row its name tells, else the fallback if small. */
+export function previewerOf(mediaType: string, bytes: number, name = ''): Chosen | undefined {
+  const row = (type: string) => PREVIEWERS.find(previewer => previewer.mediaTypes.includes(type))
+  const stored = row(mediaType)
+  if (stored !== undefined) return { previewer: stored, mediaType }
+  const told = NAMED[extensionOf(name)]
+  const named = told === undefined ? undefined : row(told)
+  if (named !== undefined && told !== undefined) return { previewer: named, mediaType: told }
+  return bytes <= FALLBACK_LIMIT ? { previewer: FALLBACK, mediaType } : undefined
 }

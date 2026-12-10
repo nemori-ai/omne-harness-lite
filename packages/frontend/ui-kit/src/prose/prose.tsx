@@ -16,7 +16,7 @@ import { PictureGroup } from '../patterns/picture.tsx'
 import { HEADINGS, jumpTo, sectionId } from './anchors.tsx'
 import { ProseCodeBlock, type HastElement } from './code-block.tsx'
 import { useDarkTheme } from './markdown-diagrams.ts'
-import { StreamContext } from './stream.ts'
+import { CodeWholeContext, StreamContext } from './stream.ts'
 import { EMBEDDED_IMAGE, EmbeddedImagesContext, ProseImage } from './image.tsx'
 import { ProseTable } from './table.tsx'
 import { PROSE_TRANSLATIONS, type ProseTranslations } from './translations.ts'
@@ -119,6 +119,7 @@ export interface ProseProps {
   readonly ownWords?: boolean
   readonly unlinked?: boolean
   readonly embeddedImages?: boolean
+  readonly codeWhole?: boolean
   readonly translations?: ProseTranslations
   readonly onLink?: (href: string) => boolean
 }
@@ -129,6 +130,7 @@ export function Prose({
   ownWords = false,
   unlinked = false,
   embeddedImages = false,
+  codeWhole = false,
   translations = PROSE_TRANSLATIONS,
   onLink,
 }: ProseProps): React.JSX.Element {
@@ -146,22 +148,24 @@ export function Prose({
     <LinkContext.Provider value={links}>
       <WordsContext.Provider value={translations}>
         <StreamContext.Provider value={stream}>
-          <EmbeddedImagesContext.Provider value={embeddedImages}>
-            <PictureGroup>
-              <AIMarkdown
-                content={content}
-                streaming={streaming}
-                colorScheme={dark ? 'dark' : 'light'}
-                contentPreprocessors={streaming ? STREAMING_REPAIR : SETTLED}
-                enginePlugins={ENGINE_PLUGINS}
-                customComponents={COMPONENTS}
-                {...(embeddedImages
-                  ? { sanitizeSchema: EMBEDDED_SCHEMA, urlTransform: EMBEDDED_URLS }
-                  : {})}
-                Typography={Typography}
-              />
-            </PictureGroup>
-          </EmbeddedImagesContext.Provider>
+          <CodeWholeContext.Provider value={codeWhole}>
+            <EmbeddedImagesContext.Provider value={embeddedImages}>
+              <PictureGroup>
+                <AIMarkdown
+                  content={content}
+                  streaming={streaming}
+                  colorScheme={dark ? 'dark' : 'light'}
+                  contentPreprocessors={streaming ? STREAMING_REPAIR : SETTLED}
+                  enginePlugins={ENGINE_PLUGINS}
+                  customComponents={COMPONENTS}
+                  {...(embeddedImages
+                    ? { sanitizeSchema: EMBEDDED_SCHEMA, urlTransform: EMBEDDED_URLS }
+                    : {})}
+                  Typography={Typography}
+                />
+              </PictureGroup>
+            </EmbeddedImagesContext.Provider>
+          </CodeWholeContext.Provider>
         </StreamContext.Provider>
       </WordsContext.Provider>
     </LinkContext.Provider>

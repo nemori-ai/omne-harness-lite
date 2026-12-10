@@ -177,8 +177,6 @@ it('gives a document to run with its scope, and says so where there is no deskto
       html: '<p>a</p>',
     }),
   )
-  fireEvent.click(screen.getByRole('button', { name: '重新运行' }))
-  await waitFor(() => expect(requests.some(command => command.action === 'reload')).toBe(true))
   view.unmount()
   delete window.omneDesktop
   render(<DesktopDocumentRun html="<p>a</p>" name="a.html" scope="file-1" />)

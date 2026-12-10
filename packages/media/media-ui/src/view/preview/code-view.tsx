@@ -1,3 +1,4 @@
+import { PreviewTools } from './preview-tools.tsx'
 import { Button, Prose } from '@omne-harness/ui-kit'
 import { useMemo } from 'react'
 import type { PrintDocument } from '../../model/preview-document.ts'
@@ -10,10 +11,7 @@ const ESCAPES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '
 const escaped = (text: string): string => text.replace(/[&<>]/g, char => ESCAPES[char] ?? char)
 
 const LANGUAGE = /^[a-z0-9+#_-]+$/
-/** Languages a code block draws as something other than code. */
-const DRAWN = new Set(['mermaid'])
-const plainLanguage = (language: string): string =>
-  LANGUAGE.test(language) && !DRAWN.has(language) ? language : ''
+const plainLanguage = (language: string): string => (LANGUAGE.test(language) ? language : '')
 
 /** A fence longer than any run of backticks in the text, so the text cannot close it. */
 function fenced(text: string, language: string): string {
@@ -42,7 +40,7 @@ export function CodeView({
   return (
     <>
       {exporting.offered && (
-        <div className="omne-office-toolbar">
+        <PreviewTools>
           <Button
             variant="ghost"
             disabled={exporting.saving}
@@ -55,14 +53,14 @@ export function CodeView({
           >
             导出 PDF
           </Button>
-        </div>
+        </PreviewTools>
       )}
       {exporting.receipt}
       <article aria-label={name} className="omne-media-markdown">
         {source === null ? (
           <pre className="omne-media-plain">{text}</pre>
         ) : (
-          <Prose text={source} unlinked />
+          <Prose text={source} unlinked codeWhole />
         )}
       </article>
     </>

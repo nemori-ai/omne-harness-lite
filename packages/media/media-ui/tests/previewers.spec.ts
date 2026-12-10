@@ -2,11 +2,12 @@
 import { describe, expect, it } from 'vitest'
 import { csvRows } from '../src/model/csv.ts'
 import { jsonLayout } from '../src/model/json-layout.ts'
+import { languageOf } from '../src/view/preview/decoded.ts'
 import { DOCUMENT_TYPES } from '../src/model/document-types.ts'
 import { FALLBACK_LIMIT, PREVIEWERS, previewerOf } from '../src/view/preview/previewers.ts'
 
 describe('预览器的表', () => {
-  const idOf = (type: string, bytes = 10) => previewerOf(type, bytes)?.id
+  const idOf = (type: string, bytes = 10, name = '') => previewerOf(type, bytes, name)?.previewer.id
 
   it('附件区收下的每一种文档类型都有自己的预览器，一种类型只归一行', () => {
     expect(DOCUMENT_TYPES.filter(type => idOf(type) === 'fallback')).toEqual([])
@@ -31,6 +32,16 @@ describe('预览器的表', () => {
     expect(idOf('application/vnd.openxmlformats-officedocument.presentationml.presentation')).toBe(
       'office',
     )
+  })
+
+  it('存成未知类型的文件按名字的扩展名认：GIF、SVG 与图片归图片，Markdown 归 Markdown；存下的类型认得时不看名字', () => {
+    const unknown = 'application/octet-stream'
+    expect(
+      ['a.gif', 'a.SVG', 'a.png', 'a.md', 'a.zip'].map(name => idOf(unknown, 10, name)),
+    ).toEqual(['image', 'image', 'image', 'markdown', 'fallback'])
+    expect(previewerOf(unknown, 5_000_000, 'big.gif')?.mediaType).toBe('image/gif')
+    expect(idOf('image/svg+xml')).toBe('image')
+    expect(idOf('text/csv', 10, 'a.gif')).toBe('csv')
   })
 
   it('表里没有的类型归兜底，只在不超过上限时；超过的没有预览器，也就不去读', () => {
@@ -80,5 +91,18 @@ describe('JSON 的排版', () => {
       ].join('\n'),
     )
     expect(jsonLayout('{"a":')).toBeNull()
+  })
+})
+
+describe('按名字认语言', () => {
+  it('取扩展名；没有扩展名的几个名字按名字认；纯文字的名字不是代码', () => {
+    expect(['settings.yaml', 'a/b/main.PY', 'Dockerfile', 'Makefile'].map(languageOf)).toEqual([
+      'yaml',
+      'py',
+      'docker',
+      'make',
+    ])
+    expect(['flow.mermaid', 'flow.mmd'].map(languageOf)).toEqual(['mermaid', 'mermaid'])
+    expect(['notes.txt', 'run.log', 'README', '.env'].map(languageOf)).toEqual(['', '', '', ''])
   })
 })
