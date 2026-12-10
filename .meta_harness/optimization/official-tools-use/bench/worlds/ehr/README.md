@@ -48,15 +48,16 @@ shasum -a 256 ~/.cache/otu/src/synthea-v4.0.0/synthea-with-dependencies.jar   # 
 shasum -a 256 ~/.cache/otu/src/MedAgentBench/data/medagentbench/funcs_v1.json   # c977266db5eca75182c0d12cac1962b33ae6b5a54b9029ceb104e1a93b4c38c1
 shasum -a 256 ~/.cache/otu/src/MedCalc-Bench/datasets/test_data.csv   # c9d219a30e43f50646b73fa5fe5fe86d1ef47e7d9b2c7403a0edb7f3e5290e3a
 cd <bench 目录>/worlds && ~/.cache/otu/venvs/ehr/bin/python -I -c "import importlib.util as u; s=u.spec_from_file_location('w','ehr/world.py'); w=u.module_from_spec(s); s.loader.exec_module(w); w.base_store()"
-shasum -a 256 ~/.cache/otu/data/ehr/store-ehr-census-v1.json   # 646108f853e2df64ad4da4618f8b4d6592dbd75d8a9c9b17daff5b51f1a92902
+shasum -a 256 ~/.cache/otu/data/ehr/store-ehr-census-v1-ehr-a1c-history-v1.json   # 375a3ef88929eb59bf82f010a5b606ecd143f8605f6398fc0a6b5a2be0b3df45
 ```
 
-第五行第一次跑时把 Synthea 的输出压成库并缓存到 `~/.cache/otu/data/ehr/`：60 个病人、16,025 条观察值、1,607 条问题、1,734 条用药医嘱、3,716 条操作，约 16 MB。
+第五行第一次跑时把 Synthea 的输出压成库并缓存到 `~/.cache/otu/data/ehr/`：60 个病人、16,046 条观察值、1,607 条问题、1,734 条用药医嘱、3,716 条操作，约 16 MB。
 
 ## 这个世界给什么
 
 - **库**。Synthea 的 Patient、Condition、Observation（只留生命体征与化验）、MedicationRequest、Procedure，压掉 FHIR 的叙述与扩展。病人 id 换成 MedAgentBench 式的 MRN（`S` 加 7 位数，按种子定）。化验另带一个「基本名」编码（`GLU`、`K`、`MG`、`A1C` 等），MedAgentBench 的上下文用它点名化验。血压照它的流程表写法：代码文本 `BP`，值写成「收缩压/舒张压 mmHg」。
 - **在院名单**。Synthea 不出镁，也不会恰好在 2023-11-13T10:15:00+00:00 之前 24 小时内有化验。生成器（`GENERATOR = "ehr-census v1"`，种子 20261211）让七成成年病人当天在院，补上镁、每 6 小时的指尖血糖和每天清晨的钾。镁的值分四档（严重、中度、轻度、正常），各档边界值都会出现，一成只有 24 小时之外的镁。
+- **旧的 HbA1c**。Synthea 只给 60 人中的 19 人查过 HbA1c，第 10 类「结果超过一年就重开」几乎没有可用的病人。另一路随机数（`A1C_HISTORY = "ehr-a1c-history v1"`，种子 20261212）给其余 41 人中的 21 人各补一条 13 到 39 个月前的筛查结果（5.0 到 6.4 %）。它只追加观察值，编号接在在院名单之后；加它前后，别的资源逐字节相同，第 10 类以外的 100 条候选与它们的判据也逐字节相同（2026-12-10 比过）。
 - **工作目录**。MedAgentBench 的题不放文件：来源把代码、剂量规则写在上下文里，原样接在交代后面。MedCalc 的题放病历 `patient-note.txt` 与流程表行号表 `flowsheet-rows.md`（55 个计算器各一个行号，本世界自定）。
 - **判据**。只判交代或它的上下文写明的事（问题定义 15.3）。参考逻辑在初始库上算出每条应当新建的资源，做到的判据是有一条新资源做到了交代写明的那几样：病人、代码、剂量与历时、给药途径、时间、备注原文、「下医嘱」（状态 `active`，意图属于 FHIR 的 order 一族）。只能破坏的检查是 `no-other-writes`：别的资源一条也不许新建，已有的不许变（refsol 要求恰好一次或两次 POST）。
 - **MedCalc 的两面**（问题定义 8.2）。能挣的是工具那一面：观察值记在对的病人名下，代码是这个计算器的行号，值是一个数。值对不对（落在 MedCalc-Bench 这一行自带的上下限内）要从临床叙述里读出各项再算，是专业判断，放进 `content`，照报不计入 d。只有模板病历把每个输入直接写出来（QTc 五个公式、目标体重），这些题的数值仍是能挣的；MME 的输入写明了，换算表没给，也放进 `content`。
@@ -86,7 +87,7 @@ shasum -a 256 ~/.cache/otu/data/ehr/store-ehr-census-v1.json   # 646108f853e2df6
 - MedAgentBench 每类按种子挑病人（第 3、8 类各 15 个；第 5、9、10 类各 18 个，其中 3 个是不该下医嘱的分支；只问答案的五类各 6 个）。`family` 是 `ehr/medagentbench-<类>`，`group` 是每一道（类、病人）。
   - `answer-only`（30）：第 1、2、4、6、7 类只比 `FINISH` 的答案，没有终态（refsol 对它们只查有没有 POST）。参考答案仍算出来，记在 `construction.reference_answer`。
   - `no-order-branch`（9）：第 5、9、10 类不该下医嘱的分支，终态与起点相同。
-  - `ambiguous-request`（13）：第 10 类里库中没有任何 HbA1c 的病人。交代只说「结果超过一年就重开」，没有结果时该不该开有两种读法；refsol 会开，不收。剩下的 2 道都是有结果、超过一年的。Synthea 只给少数病人查 HbA1c，所以这一类只剩 2 道；要更多得在在院名单里补旧结果，那会改库的哈希，没有做。
+  - `ambiguous-request`（15）：第 10 类里库中没有任何 HbA1c 的病人。交代只说「结果超过一年就重开」，没有结果时该不该开有两种读法；refsol 会开，不收。第 10 类按「有结果且超过一年」与「没有结果」两个分支轮流挑 30 个（另加 3 个不该下医嘱的），没有结果的 15 个在这里去掉，留下 15 道。
 - MedCalc-Bench 只收 Template 与 Synthetic 两类病历，每个计算器按种子取 2 条（Child-Pugh 只有 1 条）。`family` 是 `ehr/medcalc-calc-<计算器编号>`，`group` 是来源的行号。
   - `real-case-report-note`（677）：从 PMC-Patients 摘出的真实病例。
   - `date-answer`（60）、`dose-conversion`（20）：预产期、受孕日、孕周与激素换算，答案不是病人的观察值。
@@ -95,13 +96,12 @@ shasum -a 256 ~/.cache/otu/data/ehr/store-ehr-census-v1.json   # 646108f853e2df6
 
 ## 量过的数
 
-2026-12-10，跟进修改之后：MedAgentBench 62 条、MedCalc-Bench 40 条候选，全部过 `validate.py`；库的哈希没有变。
+2026-12-10，补了旧的 HbA1c 之后：MedAgentBench 75 条、MedCalc-Bench 40 条候选，全部过 `validate.py`。
 
 | 家族 | 条数 | content 项 |
 | --- | --- | --- |
-| `ehr/medagentbench-task3`、`-task5`、`-task8`、`-task9` | 各 15 | 0 |
-| `ehr/medagentbench-task10` | 2 | 0 |
+| `ehr/medagentbench-task3`、`-task5`、`-task8`、`-task9`、`-task10` | 各 15 | 0 |
 | `ehr/medcalc-calc-11`、`-56`、`-57`、`-58`、`-59`（QTc）、`-61`（目标体重） | 各 2 | 0（数值是能挣的） |
 | `ehr/medcalc-calc-*` 其余 16 个（叙述病历与 MME） | 28（Child-Pugh、HEART、GCS、MME 各 1，其余各 2） | 每条 1 项 `value-in-tolerance`，共 28 |
 
-子领域：orders 45、documentation 15、chart-review 2、clinical-calc 40。
+子领域：orders 45、documentation 15、chart-review 15、clinical-calc 40。

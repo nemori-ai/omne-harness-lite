@@ -13,7 +13,7 @@ import random
 HERE = pathlib.Path(__file__).resolve().parent
 SELECTION_SEED = 20261211
 PER = {"task1": 6, "task2": 6, "task3": 15, "task4": 6, "task5": 18, "task6": 6, "task7": 6, "task8": 15,
-       "task9": 18, "task10": 18}
+       "task9": 18, "task10": 33}  # 第 10 类按两个分支轮流挑，没有 HbA1c 的一半以 ambiguous-request 去掉
 SUBDOMAIN = {"task1": "chart-review", "task2": "chart-review", "task3": "documentation", "task4": "chart-review",
              "task5": "orders", "task6": "chart-review", "task7": "chart-review", "task8": "orders", "task9": "orders",
              "task10": "chart-review"}
@@ -121,6 +121,7 @@ def candidates():
                     "task_type": "G §4 rank 1 and 2: clinical documentation and order entry in the EHR",
                     "generator": world.GENERATOR, "seed": world.SEED, "selection_seed": SELECTION_SEED,
                     "reference_answer": world.answer(store, params),
+                    **({"a1c_history": world.A1C_HISTORY} if task == "task10" else {}),
                 },
             })
     return out, dropped

@@ -41,6 +41,7 @@ SYNTHEA = {"repo": "https://github.com/synthetichealth/synthea", "version": "v4.
 MEDCALC = {"repo": "https://github.com/ncbi-nlp/MedCalc-Bench", "commit": "20b10f9d66a8c3b0356ae3138533f5ec91666b6a",
            "license": "CC-BY-SA-4.0", "terms": "open"}
 GENERATOR = "ehr-census v1"
+A1C_HISTORY = "ehr-a1c-history v1"  # 单独一路随机数，只加 HbA1c，别的资源一个字节不动
 SEED = 20261210
 NOW = "2023-11-13T10:15:00+00:00"
 NOW_T = dt.datetime.fromisoformat(NOW)
@@ -221,12 +222,29 @@ def _census(store):
     return store
 
 
+def _a1c_history(store):
+    """旧的 HbA1c：库里没有任何 HbA1c 的病人，一半补一条 13 到 39 个月前的筛查结果（5.0 到 6.4 %）。
+    Synthea 只给少数病人查 HbA1c，第 10 类「结果超过一年就重开」因此几乎没有可用的病人；这里补上。
+    只追加新的观察值（编号接在在院名单之后），别的资源不变，别的类的题与判据也不变。"""
+    rng = random.Random(SEED + 2)
+    with_a1c = {_patient_ref(o["subject"]["reference"]) for o in store["Observation"].values() if _token_ok(o["code"], "A1C")}
+    counter = max(int(oid[4:]) for oid in store["Observation"] if oid.startswith("lab-"))
+    for mrn in sorted(set(store["Patient"]) - with_a1c):
+        if rng.random() < 0.5:
+            counter += 1
+            oid = f"lab-{counter:05d}"
+            when = NOW_T - dt.timedelta(days=rng.randint(400, 1200), hours=rng.randint(0, 9), minutes=rng.randint(0, 59))
+            store["Observation"][oid] = _lab(oid, mrn, "4548-4", "Hemoglobin A1c/Hemoglobin.total in Blood", when,
+                                             round(rng.uniform(5.0, 6.4), 1), "%")
+    return store
+
+
 def base_store():
     """Synthea 的固定输出压缩后加上在院名单。结果按生成器版本缓存，自检比的就是它的哈希。"""
-    cache = CACHE / "data/ehr" / f"store-{GENERATOR.replace(' ', '-')}.json"
+    cache = CACHE / "data/ehr" / f"store-{GENERATOR.replace(' ', '-')}-{A1C_HISTORY.replace(' ', '-')}.json"
     if cache.exists():
         return json.loads(cache.read_text(encoding="utf-8"))
-    store = _census(_compact(synthea_dir()))
+    store = _a1c_history(_census(_compact(synthea_dir())))
     cache.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(store, ensure_ascii=False, sort_keys=True)
     fd, tmp = tempfile.mkstemp(dir=cache.parent)
