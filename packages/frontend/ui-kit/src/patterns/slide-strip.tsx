@@ -32,6 +32,21 @@ function bringInSight(swiper: Strip, at: number): void {
   swiper.translateTo(to, SETTLE_MS)
 }
 
+function holdAtEdge(swiper: Strip): void {
+  const drag = (swiper as unknown as { touchEventsData: { startTranslate: number } })
+    .touchEventsData
+  const asked = swiper.touches.diff + drag.startTranslate
+  const edge =
+    asked > swiper.minTranslate()
+      ? swiper.minTranslate()
+      : asked < swiper.maxTranslate()
+        ? swiper.maxTranslate()
+        : null
+  if (edge === null) return
+  swiper.touches.startX = swiper.touches.currentX
+  drag.startTranslate = edge
+}
+
 export function SlideStrip({
   at,
   label,
@@ -58,12 +73,13 @@ export function SlideStrip({
       else ref.current = null
     }
   }, [ref, element])
-  const [more, setMore] = useState({ before: false, after: false })
-  const look = (swiper: Strip): void =>
-    setMore(was => {
-      const now = { before: !swiper.isBeginning, after: !swiper.isEnd }
-      return was.before === now.before && was.after === now.after ? was : now
-    })
+  const look = (swiper: Strip): void => {
+    const mark = swiper.wrapperEl.dataset
+    const before = String(!swiper.isBeginning)
+    const after = String(!swiper.isEnd)
+    if (mark['moreBefore'] !== before) mark['moreBefore'] = before
+    if (mark['moreAfter'] !== after) mark['moreAfter'] = after
+  }
   const items = Children.toArray(children)
   const count = items.length
   useEffect(() => {
@@ -78,8 +94,6 @@ export function SlideStrip({
       className={cn('omne-slide-strip', className)}
       role={role}
       aria-label={label}
-      data-more-before={more.before}
-      data-more-after={more.after}
       modules={MODULES}
       slidesPerView="auto"
       freeMode={FREE}
@@ -96,6 +110,7 @@ export function SlideStrip({
         look(swiper)
       }}
       onProgress={look}
+      onSliderMove={holdAtEdge}
       onResize={look}
     >
       {items.map((item, index) => (
