@@ -22,7 +22,8 @@ const ROWS = [
   ['第四轮', 'r4', '采用', ['start', 'r4']],
   ['第六轮', 'r6', '采用', ['r4', 'r6']],
 ]
-const head = '| 轮 | 规则 | 误挂 | 漏挂 | 挂对 | 精确率 | 召回率 | 时延中位数（秒） | 时延 p90（秒） | 代价 | 人的秒之差（95% 区间） | 当时的结论 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
+const head =
+  '| 轮 | 规则 | 误挂 | 漏挂 | 挂对 | 精确率 | 召回率 | 时延中位数（秒） | 时延 p90（秒） | 代价 | 人的秒之差（95% 区间） | 当时的结论 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
 const lines = ROWS.map(([round, key, verdict, pair]) => {
   const r = S.rules[key]
   const t = r.all
@@ -32,7 +33,10 @@ const lines = ROWS.map(([round, key, verdict, pair]) => {
 const r7 = S.round7
 const r8 = S.round8
 const extra = [
-  `| 第七轮 | 32 个剧本，旧交代 → 新交代 | ${r7.off.early} → ${r7.on.early} | ${r7.off.missed} → ${r7.on.missed} | ${r7.off.right} → ${r7.on.right} | ${pct(r7.off.precision)} → ${pct(r7.on.precision)} | ${pct(r7.off.recall)} → ${pct(r7.on.recall)} | ${sec(r7.off.p50)} → ${sec(r7.on.p50)} | ${sec(r7.off.p90)} → ${sec(r7.on.p90)} | ${r7.off.cost} → ${r7.on.cost} | ${ci(PD.round7.off.map(o => ({ ...o, call: o.call.split(':')[1] })), PD.round7.on.map(o => ({ ...o, call: o.call.split(':')[1] })))} | 采用 |`,
+  `| 第七轮 | 32 个剧本，旧交代 → 新交代 | ${r7.off.early} → ${r7.on.early} | ${r7.off.missed} → ${r7.on.missed} | ${r7.off.right} → ${r7.on.right} | ${pct(r7.off.precision)} → ${pct(r7.on.precision)} | ${pct(r7.off.recall)} → ${pct(r7.on.recall)} | ${sec(r7.off.p50)} → ${sec(r7.on.p50)} | ${sec(r7.off.p90)} → ${sec(r7.on.p90)} | ${r7.off.cost} → ${r7.on.cost} | ${ci(
+    PD.round7.off.map(o => ({ ...o, call: o.call.split(':')[1] })),
+    PD.round7.on.map(o => ({ ...o, call: o.call.split(':')[1] })),
+  )} | 采用 |`,
   `| 第八轮 | 9 通确认：产品 → 候选 | ${r8.shipped.early} → ${r8.candidate.early} | ${r8.shipped.missed} → ${r8.candidate.missed} | ${r8.shipped.right} → ${r8.candidate.right} | — | ${pct(r8.shipped.recall)} → ${pct(r8.candidate.recall)} | — | — | ${r8.shipped.cost} → ${r8.candidate.cost} | 没算 | 没有通过，迭代停止 |`,
 ]
 const table = [head, ...lines, ...extra].join('\n')

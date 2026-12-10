@@ -83,7 +83,7 @@ const reads = (media: FakeMedia) =>
   media.calls.filter(call => call.operation === 'read-media-page').map(call => call.body)
 
 describe('纸上的媒体对象', () => {
-  it('图片画成缩略图：读回标识，按租户问它在不在，带显示目标读一份小的；点开在盖层里读原件', async () => {
+  it('图片画成缩略图：读回标识，按租户问它在不在，带显示目标读一份小的；点开在预览里读原件', async () => {
     const media = fakeMedia(4)
     stored(media)
     const shell = await mounted(media)
@@ -93,8 +93,9 @@ describe('纸上的媒体对象', () => {
     const image = screen.getByRole('img', { name: '图片 4×3' })
     expect(image.getAttribute('src')).toBe('blob:made-1')
     expect(reads(media).map(body => 'target' in body)).toEqual([true])
-    const open = screen.getByRole('button', { name: '看原图' })
-    open.focus()
+    fireEvent.load(image)
+    await settle()
+    const open = screen.getByRole('button', { name: '看大图：图片 4×3' })
     fireEvent.click(open)
     await settle()
     expect(
@@ -110,22 +111,26 @@ describe('纸上的媒体对象', () => {
     const object = document.querySelector('[data-omne-part="media.object"]')
     expect(object?.getAttribute('data-frame')).toBe('sheet')
     expect(object?.contains(over)).toBe(false)
-    expect(over.querySelector('img')?.getAttribute('src')).toBe('blob:made-2')
+    fireEvent.load(over.querySelector<HTMLImageElement>('img[hidden]')!)
+    expect(over.querySelector('.aimd-image-preview-img')?.getAttribute('src')).toBe('blob:made-2')
     expect(object?.querySelector('img')?.getAttribute('src')).toBe('blob:made-1')
-    fireEvent.keyDown(over, { key: 'Escape' })
-    await settle()
+    fireEvent(over, new Event('cancel', { cancelable: true }))
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 400))
+    })
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: '看原图' }))
+    expect(document.activeElement).toBe(open)
   })
 
-  it('一叠里露出的一页点开也在盖层里看原件', async () => {
+  it('一叠里露出的一页点开也在预览里看原件', async () => {
     const media = fakeMedia(4)
     stored(media)
     const shell = await mounted(media)
     render(<>{drawn(shell, objectOf(referenceText(ref)), 'pile')}</>)
     await settle()
-    const open = screen.getByRole('button', { name: '看原图' })
-    fireEvent.click(open)
+    fireEvent.load(screen.getByRole('img', { name: '图片 4×3' }))
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: '看大图：图片 4×3' }))
     await settle()
     expect(screen.getByRole('dialog', { name: '图片 4×3' }).querySelector('img')).not.toBeNull()
   })

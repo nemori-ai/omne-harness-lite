@@ -12,18 +12,25 @@ import { resolve } from 'node:path'
 import { ANCHOR, outcomesOf, family, split, langOf, kindOf } from './readings.mjs'
 
 const [path, ...flags] = process.argv.slice(2)
-if (!path) throw new Error('usage: node bench/compare.mjs <candidate.mjs> [--epsilon <s>] [--json <file>]')
+if (!path)
+  throw new Error('usage: node bench/compare.mjs <candidate.mjs> [--epsilon <s>] [--json <file>]')
 const flag = name => (flags.includes(name) ? flags[flags.indexOf(name) + 1] : undefined)
 const epsilon = flag('--epsilon') === undefined ? null : Number(flag('--epsilon'))
 const candidate = (await import(pathToFileURL(resolve(path)).href)).default
-if (typeof candidate?.name !== 'string' || candidate.seg === undefined || typeof candidate.policy?.pass !== 'function')
-  throw new Error(`${path}: the default export must be { name, seg, policy } like ANCHOR in readings.mjs`)
+if (
+  typeof candidate?.name !== 'string' ||
+  candidate.seg === undefined ||
+  typeof candidate.policy?.pass !== 'function'
+)
+  throw new Error(
+    `${path}: the default export must be { name, seg, policy } like ANCHOR in readings.mjs`,
+  )
 const a = outcomesOf(ANCHOR)
 const b = outcomesOf(candidate)
 const cells = outs => ({ all: family(outs), ...split(outs, o => `${langOf(o)}/${kindOf(o)}`) })
 function pairedMean(d, seed0 = 2163) {
   let seed = seed0
-  const u = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296)
+  const u = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296
   const draws = []
   for (let i = 0; i < 10000; i += 1) {
     const w = d.map(() => -Math.log(u() || 1e-12))
@@ -31,7 +38,13 @@ function pairedMean(d, seed0 = 2163) {
     draws.push(d.reduce((acc, x, j) => acc + x * w[j], 0) / t)
   }
   draws.sort((x, y) => x - y)
-  return { mean: d.length === 0 ? null : d.reduce((x, y) => x + y, 0) / d.length, low: draws[250], high: draws[9749], changed: d.filter(x => x !== 0).length, n: d.length }
+  return {
+    mean: d.length === 0 ? null : d.reduce((x, y) => x + y, 0) / d.length,
+    low: draws[250],
+    high: draws[9749],
+    changed: d.filter(x => x !== 0).length,
+    n: d.length,
+  }
 }
 const costOf = o => (o.kind === 'early' ? 10 : o.kind === 'missed' ? 1 : 0)
 const diffOf = (x, y) => {
@@ -49,16 +62,25 @@ const cellDiffs = Object.fromEntries(
 )
 // Quality: negative is better. Same within ±ε only when the whole interval is inside it; then the resources decide.
 const verdict = d =>
-  epsilon === null ? 'ε not fixed: interval only'
-  : d.low >= -epsilon && d.high <= epsilon ? 'same quality'
-  : d.high < 0 ? 'better'
-  : d.low > 0 ? 'worse'
-  : 'cannot tell'
+  epsilon === null
+    ? 'ε not fixed: interval only'
+    : d.low >= -epsilon && d.high <= epsilon
+      ? 'same quality'
+      : d.high < 0
+        ? 'better'
+        : d.low > 0
+          ? 'worse'
+          : 'cannot tell'
 const out = {
   anchor: ANCHOR.name,
   candidate: candidate.name,
   epsilon,
-  paired: Object.fromEntries(Object.entries(cellDiffs).map(([k, d]) => [k, { ...d, quality: { ...d.quality, verdict: verdict(d.quality) } }])),
+  paired: Object.fromEntries(
+    Object.entries(cellDiffs).map(([k, d]) => [
+      k,
+      { ...d, quality: { ...d.quality, verdict: verdict(d.quality) } },
+    ]),
+  ),
   readings: { anchor: cells(a), candidate: cells(b) },
   note: 'Resources: compare decisionCallsPerCallRecorded and latency in readings; a quality-equal candidate that saves them is adopted, a better but costlier one goes to the owner.',
 }
@@ -68,10 +90,17 @@ const r = x => x.toFixed(2)
 for (const [cell, d] of Object.entries(out.paired)) {
   const q = d.quality
   const l = d.latencyMs
-  const lat = l.n === 0 ? 'no call right in both' : `${Math.round(l.mean)} ms (${Math.round(l.low)} to ${Math.round(l.high)}) on ${l.n}`
-  console.log(`${cell.padEnd(10)} Δ cost/call ${r(q.mean)} (${r(q.low)} to ${r(q.high)}), ${q.changed} calls changed: ${q.verdict} | Δ dead air ${lat}`)
+  const lat =
+    l.n === 0
+      ? 'no call right in both'
+      : `${Math.round(l.mean)} ms (${Math.round(l.low)} to ${Math.round(l.high)}) on ${l.n}`
+  console.log(
+    `${cell.padEnd(10)} Δ cost/call ${r(q.mean)} (${r(q.low)} to ${r(q.high)}), ${q.changed} calls changed: ${q.verdict} | Δ dead air ${lat}`,
+  )
 }
 for (const side of ['anchor', 'candidate']) {
   const f = out.readings[side].all
-  console.log(`${side.padEnd(9)} early ${f.algorithm.early} missed ${f.algorithm.missed} right ${f.algorithm.right} | dead air p50 ${f.latency.deadAirMsP50} p90 ${f.latency.deadAirMsP90}`)
+  console.log(
+    `${side.padEnd(9)} early ${f.algorithm.early} missed ${f.algorithm.missed} right ${f.algorithm.right} | dead air p50 ${f.latency.deadAirMsP50} p90 ${f.latency.deadAirMsP90}`,
+  )
 }

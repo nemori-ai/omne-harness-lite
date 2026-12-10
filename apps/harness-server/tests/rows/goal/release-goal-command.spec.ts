@@ -16,13 +16,26 @@ import {
   WRITE,
 } from './journey.ts'
 
-/** The scripted agent: it proposes the goal when asked for one, writes the change note once the goal stands, then stops. */
+const lookAgain = (nth: number) => ({
+  id: `call-read-${String(nth)}`,
+  tool: 'Files',
+  arguments: JSON.stringify({
+    command: 'read',
+    intent: 'look at the change note again',
+    params: { path: 'CHANGELOG.md' },
+  }),
+})
+
+/** The scripted agent: it proposes the goal when asked for one, writes the change note once the goal stands, reads it again each time it is sent on, then stops. */
 function agentScript(requests: string[]) {
   return toolCallsByRequest(body => {
     requests.push(body)
     if (!body.includes(ASKED)) return []
     if (!body.includes(PROPOSE.id)) return [PROPOSE]
-    return body.includes(WRITE.id) ? [] : [WRITE]
+    if (!body.includes(WRITE.id)) return [WRITE]
+    const sentOn = body.split(SENT_ON).length - 1
+    const owed = Array.from({ length: sentOn }, (_, nth) => lookAgain(nth + 1))
+    return owed.filter(call => !body.includes(call.id)).slice(0, 1)
   })
 }
 
@@ -33,7 +46,7 @@ const OPTIONS = {
 
 describe('/goal on the release tree', () => {
   it(
-    'the model reads the typed line and the prompt as two blocks, its proposal puts up a card; once the person confirms, the goal stands, the same run is sent on twice while the judge reads it as not met, and ends when it is; a judge model the tenant sets meanwhile is used from the next judging',
+    'the model reads the typed line and the prompt as two blocks, its proposal puts up a card; once the person confirms, the goal stands, the same run is sent on twice while the judge reads it as not met and the agent keeps looking, and ends when it is; a judge model the tenant sets meanwhile is used from the next judging',
     { timeout: 300_000 },
     async () => {
       const requests: string[] = []
@@ -98,7 +111,7 @@ describe('/goal on the release tree', () => {
         expect(blocks[0]?.origin).toBeUndefined()
         expect(blocks[1]?.origin).toMatchObject({ name: 'goal:goal', layer: 'official' })
 
-        expect(requests).toHaveLength(6)
+        expect(requests).toHaveLength(8)
         expect(requests[2]).toContain('The person confirmed. The goal stands as revision 1.')
         const sentOn = reminders(entries).filter(text => text.includes(SENT_ON))
         expect(sentOn).toHaveLength(2)
@@ -107,8 +120,7 @@ describe('/goal on the release tree', () => {
         )
         expect(reminders(waiting).filter(text => text.includes(SENT_ON))).toEqual([])
         expect(requests[3]).not.toContain(SENT_ON)
-        expect(requests[4]?.split(SENT_ON)).toHaveLength(2)
-        expect(requests[5]?.split(SENT_ON)).toHaveLength(3)
+        expect(requests.slice(4).map(body => body.split(SENT_ON).length - 1)).toEqual([1, 1, 2, 2])
 
         expect(judged.map(ask => ask.model)).toEqual([
           'openai/gpt-6-luna-decisions',

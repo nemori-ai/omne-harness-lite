@@ -3,6 +3,7 @@ import { tenantEquals } from '@omne-harness/legal-identity'
 import type { AuthorityDecision, ProducerAction } from '@omne-harness/runtime-context-contract'
 import { sessionModesProducer } from '@omne-harness/session-adapters/cordis'
 import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
+import { GOAL_EXAMINING_KEY, goalExaminingProducer } from '../rows/goal/examining-producer.ts'
 import { ENTRY_COMPONENTS, SESSION_MODES_WORK } from './principals.ts'
 import type { SessionScopeOwnership, SessionScopeOwnershipSource } from './session-scope-source.ts'
 
@@ -12,8 +13,11 @@ export type SessionModesAuthoritySources = Readonly<{
   sessionWork?: SessionWorkPrincipals<unknown>['forSession'] | undefined
 }>
 
-/** The blocks the Session adapters produce for a session scope, each by its own producer. */
-const PRODUCED = new Map<string, string>([['session.modes', sessionModesProducer.producer]])
+/** The blocks produced for a session scope by the principal that mounts them, each by its own producer. */
+const PRODUCED = new Map<string, string>([
+  ['session.modes', sessionModesProducer.producer],
+  [GOAL_EXAMINING_KEY, goalExaminingProducer.producer],
+])
 
 async function supplyPrincipal(
   sources: SessionModesAuthoritySources,

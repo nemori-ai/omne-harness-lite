@@ -204,7 +204,7 @@ describe('the goal panel', () => {
     const stalled = await shown(
       reading(goalOf({ status: 'paused', pause: { by: 'verdict', row: 7, exit: null } })),
     )
-    expect(stalled.view.container.textContent).toContain('已暂停连续几次没有进展 · 用了')
+    expect(stalled.view.container.textContent).toContain('已暂停没有新的进展 · 用了')
     expect(screen.queryByRole('button', { name: /收场/u })).toBeNull()
     cleanup()
     const { calls } = await shown(

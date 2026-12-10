@@ -3,7 +3,7 @@ import { mediaProtocol } from '@omne-harness/media-protocol'
 import { definePoint, defineRenderPoint, partsOn } from '@omne-harness/shell-contract'
 import { serviceKey } from '@omne-harness/shell-contract'
 import { provideOn, serveProtocol } from '@omne-harness/shell-contract/testing'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createMediaUiModule,
@@ -187,6 +187,26 @@ describe('输入框的附件区', () => {
       attachments: [{ kind: 'image', ref: { mediaType: 'image/png', bytes: '5' } }],
     })
     expect(media.calls[0]?.body['tenant']).toEqual(TENANT)
+  })
+
+  it('附件区的图片点开是预览；几张连成一组翻着看', async () => {
+    const media = fakeMedia(4)
+    const { shell } = await mounted(media)
+    render(tray(shell))
+    await settle()
+    fireEvent.change(screen.getByLabelText('选择附件'), {
+      target: { files: [png('a.png', [1, 2, 3]), png('b.png', [4, 5, 6])] },
+    })
+    await settle()
+    for (const image of screen.getAllByRole('img')) fireEvent.load(image)
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: '看大图：b.png 的预览' }))
+    await settle()
+    const preview = screen.getByRole('dialog', { name: 'b.png 的预览' })
+    expect(preview.querySelector('.aimd-image-preview-progress')?.textContent).toBe('2 / 2')
+    fireEvent.click(within(preview).getByRole('button', { name: '上一张' }))
+    await settle()
+    expect(preview.getAttribute('aria-label')).toBe('a.png 的预览')
   })
 
   it('点附加按钮打开选文件；去掉一份之后它不再交回', async () => {
@@ -467,7 +487,7 @@ describe('消息里一块非文字内容', () => {
   const reads = (media: FakeMedia) =>
     media.calls.filter(call => call.operation === 'read-media-page').map(call => call.body)
 
-  it('图片画成缩略图：带显示目标读一份小的；点开读原件，再点收起，焦点一直在这张图上', async () => {
+  it('图片画成缩略图：带显示目标读一份小的；点开在预览里读原件，缩略图不换，关上焦点回到这张图', async () => {
     const media = fakeMedia(4)
     stored(media)
     const { shell } = await mounted(media)
@@ -493,10 +513,10 @@ describe('消息里一块非文字内容', () => {
         },
       },
     ])
-    const picked = screen.getByRole('button', { name: '看原图' })
-    picked.focus()
+    fireEvent.load(image)
+    await settle()
+    const picked = screen.getByRole('button', { name: '看大图：图片 64×48' })
     fireEvent.click(picked)
-    expect(document.activeElement).toBe(picked)
     await settle()
     expect(
       reads(media)
@@ -507,10 +527,66 @@ describe('消息里一块非文字内容', () => {
       [4, false],
       [8, false],
     ])
-    expect(screen.getByRole('img', { name: '图片 64×48' }).getAttribute('src')).toBe('blob:made-2')
-    fireEvent.click(screen.getByRole('button', { name: '收起' }))
+    const preview = screen.getByRole('dialog', { name: '图片 64×48' })
+    fireEvent.load(preview.querySelector<HTMLImageElement>('img[hidden]')!)
+    expect(preview.querySelector('.aimd-image-preview-img')?.getAttribute('src')).toBe(
+      'blob:made-2',
+    )
+    expect(image.getAttribute('src')).toBe('blob:made-1')
+    fireEvent.click(within(preview).getByRole('button', { name: '关闭预览' }))
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 400))
+    })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(picked)
+    fireEvent.click(picked)
     await settle()
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: '看原图' }))
+    expect(reads(media)).toHaveLength(4)
+    expect(
+      screen.getByRole('dialog').querySelector('.aimd-image-preview-img')?.getAttribute('src'),
+    ).toBe('blob:made-2')
+  })
+
+  it('原件读不到时预览写出原因；关上再点开重读一次，读到了就换上', async () => {
+    const media = fakeMedia(4)
+    stored(media)
+    const { shell } = await mounted(media)
+    render(<>{drawn(shell, picture)}</>)
+    await settle()
+    fireEvent.load(screen.getByRole('img', { name: '图片 64×48' }))
+    await settle()
+    const kept = media.stored.get(ref.key)
+    media.stored.delete(ref.key)
+    const picked = screen.getByRole('button', { name: '看大图：图片 64×48' })
+    fireEvent.click(picked)
+    await settle()
+    expect(document.querySelector('.omne-picture-lost')?.textContent).toContain('原图读不出来：')
+    fireEvent.click(screen.getByRole('button', { name: '关闭预览' }))
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 400))
+    })
+    if (kept !== undefined) media.stored.set(ref.key, kept)
+    fireEvent.click(picked)
+    await settle()
+    expect(document.querySelector('.omne-picture-lost')).toBeNull()
+    expect(screen.getByRole('dialog').querySelector('img[hidden]')).not.toBeNull()
+  })
+
+  it('图片旁有「取回」：读原件，以「附件」加扩展名交给宿主存下', async () => {
+    const media = fakeMedia(4)
+    stored(media)
+    const { shell } = await mounted(media)
+    render(<>{drawn(shell, picture)}</>)
+    await settle()
+    const saved: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download)
+    })
+    fireEvent.click(screen.getByRole('button', { name: '取回' }))
+    await settle()
+    expect(saved).toEqual(['附件.png'])
   })
 
   it('宿主重画时不重读：同一块的图片只读一遍', async () => {

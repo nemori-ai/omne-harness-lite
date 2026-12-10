@@ -52,9 +52,9 @@ export function createObserving(
     if (found === null) return UNAVAILABLE
     const made = await deps.history.calls(caller.tenant, sessionOfKey(record.session), record.since)
     if (made.kind === 'unavailable') return UNAVAILABLE
-    const { decided, findings } = found
     const at = atOf(record, found.written)
-    const step = observe(record, { call, at, written: lastWrite(made.value), decided, findings })
+    const { written: _written, ...read } = found
+    const step = observe(record, { call, at, written: lastWrite(made.value), ...read })
     if (step.kind === 'pass') return done(PASS)
     if (step.kind === 'reobserve') return 'again'
     const written = await commit(caller.tenant, record, step.record)

@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 import { useRef, useState } from 'react'
-import { WorksheetReader } from '../src/view/worksheet-reader.tsx'
+import { WorksheetReader } from '../src/view/preview/worksheet-reader.tsx'
 import type { WorksheetView } from '../src/model/office-preview.ts'
 
 afterEach(cleanup)

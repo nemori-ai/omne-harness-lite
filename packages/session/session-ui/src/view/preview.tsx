@@ -47,6 +47,12 @@ export type PreviewActions = Readonly<{
 }>
 export const PreviewContext = createContext<PreviewActions | null>(null)
 
+/** Whether the agent delivered this file: it is among the files of its messages. */
+const has = (files: readonly DeliveredFile[], { file }: { file: DeliveredFile }): boolean =>
+  files.some(
+    one => one.source.message === file.source.message && one.source.block === file.source.block,
+  )
+
 export function PreviewBoundary({
   scope,
   session,
@@ -63,7 +69,7 @@ export function PreviewBoundary({
   entries: readonly HistoryEntry[]
   openedThrough: string | null
   readThrough: string | null
-  renderFile: (source: BlockSource, openWeb: (url: string) => void) => ReactNode
+  renderFile: (source: BlockSource, openWeb: (url: string) => void, delivered: boolean) => ReactNode
   renderTitle?: (source: BlockSource, fallback: string) => ReactNode
   webPreview?: (props: WebPreviewProps) => ReactNode
   children: (entry: AttachedEntry | undefined) => ReactNode
@@ -132,7 +138,7 @@ export function PreviewBoundary({
     const lastFile = previews.tabs.find(item => item.key === tab.from)
     switch (target.kind) {
       case 'file':
-        return renderFile(target.file.source, url => openFrom(tab.key, url))
+        return renderFile(target.file.source, url => openFrom(tab.key, url), has(files, target))
       case 'web':
         return (
           <>

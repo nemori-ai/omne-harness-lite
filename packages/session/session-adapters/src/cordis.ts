@@ -26,6 +26,10 @@ export {
   type WorkingDirectoryTargets,
 } from './cordis/working-directory-step.ts'
 export {
+  createSessionBlockPlugin,
+  type SessionBlockPluginInput,
+} from './cordis/session-block-plugin.ts'
+export {
   createSessionModesPlugin,
   type SessionModesPluginInput,
   type SessionModesReading,
@@ -97,6 +101,7 @@ export type {
 } from './cordis/context-input.ts'
 export { SessionEvidenceBridgeProvider } from './cordis/evidence-bridge.ts'
 export { createSessionHistorySource } from './cordis/history-source.ts'
+export { declaredToolsOf } from './cordis/declared-tools.ts'
 export type {
   SessionHistoryHead,
   SessionHistoryHeads,

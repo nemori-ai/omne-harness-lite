@@ -135,7 +135,7 @@ export type Standing = Readonly<{
 const VERDICT_WORDS: Readonly<Record<number, string>> = {
   5: '一条要人定的退出成立了',
   6: '遇到了正文没写到的阻碍',
-  7: '连续几次没有进展',
+  7: '没有新的进展',
   8: '判定答不出',
 }
 const ENDED: Readonly<Record<string, Standing>> = {

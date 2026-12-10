@@ -17,15 +17,3 @@ export function unmetConditions(
     held,
   )
 }
-
-/** The definition as it is offered where these conditions hold: null when none of it is. */
-export function offeredDefinition(
-  definition: ToolDefinition,
-  held: ReadonlySet<string>,
-): ToolDefinition | null {
-  if (definition.kind === 'function')
-    return unmet(definition, held).length === 0 ? definition : null
-  const commands = definition.commands.filter(entry => unmet(entry, held).length === 0)
-  if (commands.length === definition.commands.length) return definition
-  return commands.length === 0 ? null : { ...definition, commands }
-}

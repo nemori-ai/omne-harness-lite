@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { impliedKey } from '@omne-harness/goal-contract'
+import { impliedKey, STALL_LIMIT } from '@omne-harness/goal-contract'
 import type {
   CheckAnswer,
   GoalDraft,
@@ -172,6 +172,7 @@ describe('a check of a round that is about to end', () => {
     const s = await standing()
     s.decisions.answer(ask => replyOf(ask, 'fails'))
     value(await s.observe('call-1'))
+    s.history.made(write(2))
     value(await s.observe('call-2'))
     expect(s.sessions.woken.map(wake => wake.request)).toEqual(['continue/1/1/1', 'continue/1/1/2'])
     expect(s.decisions.asked.map(ask => ask.identity)).toEqual(['1.1.0/0/0/0', '1.1.1/0/0/0'])
@@ -180,12 +181,30 @@ describe('a check of a round that is about to end', () => {
   it('settles by the budget once its rounds are used, the goal still open', async () => {
     const s = await standing()
     s.decisions.answer(ask => replyOf(ask, 'fails'))
-    for (const call of ['c1', 'c2', 'c3']) value(await s.observe(call))
+    for (const [order, call] of ['c1', 'c2', 'c3'].entries()) {
+      value(await s.observe(call))
+      s.history.made(write(order + 2))
+    }
     expect(value(await s.observe('c4'))).toEqual({ kind: 'pass' })
     expect(s.record()?.state).toMatchObject({
       status: 'settled',
       rounds: 3,
       outcome: { kind: 'exit', exit: 'X1', counts: 'failure' },
+    })
+  })
+
+  it('where a person attends, hands the goal over the moment a check reads what the last one read, and asks the judge nothing', async () => {
+    const s = await standing()
+    s.decisions.answer(ask => replyOf(ask, 'fails'))
+    expect(value(await s.observe('c1'))).toEqual({ kind: 'continue' })
+    const told = value(await s.observe('c2')) as Extract<CheckAnswer, { kind: 'tell' }>
+    expect(told.kind).toBe('tell')
+    expect(told.note).toContain('这一次核对读到的与上一次完全一样')
+    expect(s.decisions.asked).toHaveLength(1)
+    expect(s.record()?.state).toMatchObject({
+      status: 'paused',
+      rounds: 1,
+      pause: { by: 'verdict', row: 7 },
     })
   })
 
@@ -482,11 +501,13 @@ describe('a self-driving session nobody set a goal for', () => {
         rendered: expect.stringContaining(`## 目的\n${INPUT.text}`),
         open: '- [A1] 这段输入要的事做完了：证据显示没做到（判定）',
         implied: true,
+        left: STALL_LIMIT,
       },
     ])
     const again = await s.observe('c1')
     expect(again).toEqual({ kind: 'done', value: { kind: 'continue' }, recalled: true })
     expect(s.decisions.asked).toHaveLength(1)
+    s.history.made(write(2))
     expect(value(await s.observe('c2'))).toEqual({ kind: 'continue' })
     expect(s.sessions.woken.map(wake => wake.request)).toEqual([
       'implied/continue/1/1/1',
@@ -495,21 +516,33 @@ describe('a self-driving session nobody set a goal for', () => {
     expect(s.implied()).toHaveLength(1)
   })
 
-  it('lets the round end, with nobody told anything, once sending it on changed nothing or the judge cannot answer', async () => {
-    const stalled = await driving()
-    stalled.decisions.answer(ask => replyOf(ask, 'fails'))
+  it('lets the round end, with nobody told anything, once a check reads what the last one read, or the judge cannot answer', async () => {
+    const still = await driving()
+    still.decisions.answer(ask => replyOf(ask, 'fails'))
     const answers: string[] = []
-    for (const call of ['c1', 'c2', 'c3', 'c4', 'c5'])
-      answers.push(value(await stalled.observe(call)).kind)
-    expect(answers).toEqual(['continue', 'continue', 'continue', 'pass', 'pass'])
-    expect(stalled.implied()[0]?.state).toMatchObject({
+    for (const call of ['c1', 'c2', 'c3']) answers.push(value(await still.observe(call)).kind)
+    expect(answers).toEqual(['continue', 'pass', 'pass'])
+    expect(still.implied()[0]?.state).toMatchObject({
       status: 'settled',
       outcome: { kind: 'stalled' },
     })
-    expect(stalled.decisions.asked).toHaveLength(4)
+    expect(still.decisions.asked).toHaveLength(1)
     const mute = await driving()
     expect(value(await mute.observe())).toEqual({ kind: 'pass' })
     expect(mute.implied()[0]?.state).toMatchObject({ outcome: { kind: 'judge-unavailable' } })
+  })
+
+  it('goes on while the agent keeps working, and ends as stalled after as many checks as the limit came no closer', async () => {
+    const busy = await driving()
+    busy.decisions.answer(ask => replyOf(ask, 'fails'))
+    const answers: string[] = []
+    for (let check = 1; check <= STALL_LIMIT + 2; check += 1) {
+      busy.history.made(write(check + 1))
+      answers.push(value(await busy.observe(`c${String(check)}`)).kind)
+    }
+    expect(answers).toEqual([...Array<string>(STALL_LIMIT).fill('continue'), 'pass', 'pass'])
+    expect(busy.implied()[0]?.state).toMatchObject({ outcome: { kind: 'stalled' } })
+    expect(busy.decisions.asked).toHaveLength(STALL_LIMIT + 1)
   })
 
   it('begins anew for the next input, over the one row it keeps', async () => {

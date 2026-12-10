@@ -21,10 +21,6 @@ export function documentType(name: string): string | undefined {
   return extension && Object.hasOwn(DOCUMENTS, extension) ? DOCUMENTS[extension] : undefined
 }
 
-export function isOfficeType(mediaType: string): boolean {
-  return Object.values(OFFICE).includes(mediaType)
-}
-
 const KIND_NAMES: Readonly<Record<string, string>> = {
   [OFFICE.docx]: 'Word 文档',
   [OFFICE.xlsx]: 'Excel 表格',

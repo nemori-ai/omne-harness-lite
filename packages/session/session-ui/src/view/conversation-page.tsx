@@ -209,7 +209,7 @@ type Parts = Readonly<{
     source: BlockSource,
     fallback: ReactNode,
     point: ReadsPoint,
-    preview?: Pick<SessionBlockSubject, 'preview' | 'openPreview' | 'openWeb'>,
+    preview?: Pick<SessionBlockSubject, 'preview' | 'delivered' | 'openPreview' | 'openWeb'>,
   ) => ReactNode
   fileName: (session: string, source: BlockSource, fallback: string) => ReactNode
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
@@ -295,11 +295,12 @@ function Page({
         entries={
           state.kind === 'open' || state.kind === 'unavailable' ? state.content.entries : NO_ENTRIES
         }
-        renderFile={(source, openWeb) =>
+        renderFile={(source, openWeb, delivered) =>
           known === null
             ? null
             : parts.block(known, 'file', source, <p>此文件没有可用的预览。</p>, point, {
                 preview: true,
+                ...(delivered ? { delivered } : {}),
                 openWeb,
               })
         }

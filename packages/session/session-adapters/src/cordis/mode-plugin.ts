@@ -11,13 +11,14 @@ import type { SessionContextHolderInput } from './context-holder.ts'
 import type { SessionConditionsInput } from './conditions.ts'
 import type { Modes, SessionAccess, SessionId } from '@omne-harness/session-contract'
 import { createSessionModesPublisher } from './mode-publisher.ts'
-import { createSessionModesSource } from './mode-source.ts'
+import { createSessionModesSource, type SessionModesSourcePorts } from './mode-source.ts'
 
 export type SessionModesPluginInput = Readonly<{
   tenant: TenantId
   principal: unknown
   coordinator: SessionContextHolderInput<unknown>['coordinator']
   defaultModes: SessionConditionsInput['defaultModes']
+  closed?: SessionModesSourcePorts<unknown>['closed']
 }>
 
 const affected = new Set([
@@ -25,6 +26,7 @@ const affected = new Set([
   'session.mode-changed',
   'session.permission-assigned',
   'session.context-registration-changed',
+  'session.tool-resident-admitted',
   'session.archived',
   'session.unarchived',
 ])
@@ -82,6 +84,7 @@ export function createSessionModesPlugin(input: SessionModesPluginInput) {
             Promise.resolve({ kind: 'unregistered' }),
         },
         defaultModes: input.defaultModes,
+        ...(input.closed === undefined ? {} : { closed: input.closed }),
       })
       const publisher = createSessionModesPublisher({
         tenant: input.tenant,

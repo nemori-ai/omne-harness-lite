@@ -18,6 +18,7 @@ const wake = (change: object = {}) =>
     rendered: '## 目的\n做完',
     open: '',
     implied: false,
+    left: 4,
     ...change,
   }) as const
 const textOf = (input: { value: { message: unknown } }) =>
@@ -49,10 +50,13 @@ describe('the reminder that sends the agent on', () => {
     const [input] = accepted
     if (input === undefined) throw new Error('nothing was accepted')
     expect(input.value.source).toBe(GOAL_SOURCES.continue)
-    expect(textOf(input)).toBe(continueText(open))
-    expect(continueText(open)).toContain(`Still open:\n${open}`)
-    expect(continueText(open)).toContain('not met yet')
-    expect(continueText('')).not.toContain('Still open')
+    expect(textOf(input)).toBe(continueText(open, 4))
+    expect(continueText(open, 4)).toContain(`Still open:\n${open}`)
+    expect(continueText(open, 4)).toContain('not met yet')
+    expect(continueText('', 4)).not.toContain('Still open')
+    expect(continueText(open, 4)).toContain('if nothing changed, the goal stops there')
+    expect(continueText(open, 4)).toContain('after 4 more checks that come no closer')
+    expect(continueText(open, 1)).toContain('after 1 more check that comes no closer')
     const again = world()
     await again.sessions.wake(TENANT, wake({ kind: 'continue', request: 'continue/1/1/2', open }))
     expect(again.accepted[0]?.value.input).toBe(input.value.input)
@@ -219,6 +223,7 @@ describe('what the reminders say', () => {
       session: SESSION,
       rendered: '## 目的\n写说明',
       open: '- [A1] 这段输入要的事做完了：证据显示没做到（判定）',
+      left: 9,
     } as const
     await sessions.wake(TENANT, { ...wake, implied: true })
     await sessions.wake(TENANT, { ...wake, request: 'continue/1/1/1', implied: false })
@@ -226,6 +231,8 @@ describe('what the reminders say', () => {
     expect(implied).toContain('what the input that opened this run asked for')
     expect(implied).toContain('[A1] 这段输入要的事做完了')
     expect(implied).not.toMatch(/goal|track/u)
+    expect(implied).toContain('if nothing changed, this run ends there')
+    expect(implied).toContain('after 9 more checks that come no closer')
     expect(own).toContain('the goal of this session is not met yet')
   })
 })

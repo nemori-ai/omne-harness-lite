@@ -24,21 +24,28 @@ export function resumeText(rendered: string): string {
   ].join('\n\n')
 }
 
+const afterMore = (left: number): string =>
+  left === 1
+    ? 'after 1 more check that comes no closer'
+    : `after ${String(left)} more checks that come no closer`
+
 /** The input that sends the agent on: it was about to stop, the goal is not met, and these rows are still open. */
-export function continueText(open: string): string {
+export function continueText(open: string, left: number): string {
   return [
     'You were about to stop, but the goal of this session is not met yet, so this run goes on.',
     ...(open === '' ? [] : [`Still open:\n${open}`]),
     'Work on what is open, and keep the progress list true with track. When you are about to stop again, it is checked again.',
+    `That check must have something new to read: if nothing changed, the goal stops there. It also stops ${afterMore(left)}. If something blocks you, record it with track.`,
   ].join('\n\n')
 }
 
 /** The input that sends the agent on in a session that drives itself and has no goal: it was about to stop, and what it was asked does not look done. */
-export function impliedText(open: string): string {
+export function impliedText(open: string, left: number): string {
   return [
     'You were about to stop, but what the input that opened this run asked for does not look done yet, so this run goes on.',
     ...(open === '' ? [] : [`Still open:\n${open}`]),
     'Go on with it. When you are about to stop again, it is checked again; if nothing more can be done, say plainly what is done and what is not.',
+    `That check must have something new to read: if nothing changed, this run ends there. It also ends ${afterMore(left)}.`,
   ].join('\n\n')
 }
 

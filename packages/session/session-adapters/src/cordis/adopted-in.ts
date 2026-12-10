@@ -36,7 +36,8 @@ export type Unread = Readonly<{ kind: 'unavailable'; diagnostic: string }>
 export type AdoptedRead = Readonly<{ kind: 'value'; value: AdoptedPart | null }> | Unread
 /** A forked session asked for the request it continues: the one adopted for the call that wrote the reply at its point. */
 export type Forked = Readonly<{ kind: 'forked' }> & SessionForkCall
-export type ForkPoint = Pick<SessionForkCall, 'epoch' | 'reply' | 'previous'>
+export type ForkPoint = Pick<SessionForkCall, 'epoch' | 'previous'> & Readonly<{ reply: string }>
+export type ForkPlace = Pick<SessionForkCall, 'epoch' | 'upper'>
 
 export type ChoicesRead =
   | Readonly<{ kind: 'value'; value: readonly SessionRequestChoice[] | null }>
@@ -51,6 +52,7 @@ export type AdoptedScope = Readonly<{
   reference?: string | undefined
   call?: string | undefined
   point?: ForkPoint | undefined
+  fork?: ForkPlace | undefined
   inherited?: true | undefined
 }>
 
@@ -258,12 +260,34 @@ async function adoptedAt(
   return { kind: 'value', value }
 }
 
-async function forkedFrom(read: Reader, scope: Scope): Promise<AdoptedRead | Forked> {
-  const output = await read(SESSION_FORK_CALL_HANDLER, { ...scope })
+async function forkedFrom(
+  read: Reader,
+  scope: Scope,
+  at?: ForkPlace,
+): Promise<AdoptedRead | Forked> {
+  const output = await read(
+    SESSION_FORK_CALL_HANDLER,
+    at === undefined ? { ...scope } : { ...scope, at },
+  )
   if (output.kind === 'unread') return unread(`the fork is not readable: ${output.reason}`)
   const fork = decodeSessionForkCall(output.output)
   if (fork === 'malformed') return unread('the fork does not decode')
   return fork === null ? { kind: 'value', value: null } : { kind: 'forked', ...fork }
+}
+
+async function adoptedAtFork(
+  input: Parameters<typeof readAdoptedIn>[0],
+  fork: ForkPlace,
+): Promise<AdoptedRead | Forked> {
+  const at = await forkedFrom(input.session, input.scope, fork)
+  if (at.kind !== 'forked') return at
+  if (at.reply === null) return { kind: 'value', value: null }
+  const { tenant, session } = input.by
+  const by =
+    at.call === null
+      ? { tenant, session, point: { epoch: at.epoch, reply: at.reply, previous: at.previous } }
+      : { tenant, session, call: at.call }
+  return readAdoptedIn({ ...input, by })
 }
 
 export async function readAdoptedIn(
@@ -277,6 +301,7 @@ export async function readAdoptedIn(
   }>,
 ): Promise<AdoptedRead | Forked> {
   if (input.by.inherited === true) return forkedFrom(input.session, input.scope)
+  if (input.by.fork !== undefined) return adoptedAtFork(input, input.by.fork)
   if (input.by.point !== undefined && input.by.call === undefined)
     return adoptedAt(input, input.by.point)
   const { reference, call, tenant } = input.by

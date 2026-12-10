@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto'
 import {
   isImpliedKey,
+  keptFindings,
   measuredOf,
   packJudge,
   REPLY_REF,
@@ -25,8 +27,17 @@ const NOTHING_SAID = { kind: 'read', value: null } as const
 const standsOnTheRound = (entry: GoalRecord['body']['criteria'][number]): boolean =>
   entry.evidence.kind === 'activity'
 
-/** What one judging came to: what the system settled by itself, the findings over every entry, and where the last write of a file stood when it began. */
-export type Judged = Readonly<{ decided: Packed['decided']; findings: Findings; written: string }>
+/** What one judging came to: what the system settled by itself, the findings over every entry, where the last write of a file stood when it began, and a digest of all it read. `kept`: it read what the judging before it read, so the readings kept from that one stand and nothing was asked. */
+export type Judged = Readonly<{
+  decided: Packed['decided']
+  findings: Findings
+  written: string
+  sight: string
+  kept: boolean
+}>
+
+const sightOf = (read: unknown): string =>
+  `sha256:${createHash('sha256').update(JSON.stringify(read)).digest('hex')}`
 
 export const lastWrite = (calls: readonly ObservedCall[]): string =>
   calls.findLast(call => call.writes)?.ref ?? ''
@@ -121,9 +132,15 @@ export function createJudging(deps: GoalsDependencies) {
       metrics: numbers(body, shown.made),
       rounds: state.rounds,
     }
+    const written = lastWrite(shown.made)
+    const { rounds: _rounds, ...work } = material
+    const { batch, used, read } = record.examination
+    const sight = sightOf([work, config.value, batch, used, read])
+    if (state.status === 'active' && state.seen === sight)
+      return { decided: {}, findings: keptFindings(record.readings), written, sight, kept: true }
     const packed = packJudge(material, config.value)
     const votes = await votesOf(caller, record, config.value, packed)
     const findings = readJudge(material, config.value, packed, votes)
-    return { decided: packed.decided, findings, written: lastWrite(shown.made) }
+    return { decided: packed.decided, findings, written, sight, kept: false }
   }
 }

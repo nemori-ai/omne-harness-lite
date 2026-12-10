@@ -1,6 +1,12 @@
 import { BrowserWindow, WebContentsView, session, shell, type Session } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { webUrl, type WebPreviewCommand, type WebPreviewState } from '../shared/preview-bridge.ts'
+import {
+  DOCUMENT_SCHEME,
+  DOCUMENT_URL,
+  webUrl,
+  type WebPreviewCommand,
+  type WebPreviewState,
+} from '../shared/preview-bridge.ts'
 import { clippedBounds, restrictPreviewContents, restrictPreviewSession } from './preview-policy.ts'
 
 type Scope = {
@@ -8,6 +14,8 @@ type Scope = {
   popups: Set<BrowserWindow>
   notice: string | null
   permissionUrl: string | null
+  /** The document this scope was given to run; served at `DOCUMENT_URL` in this scope's session only. */
+  document: string | null
 }
 type Active = {
   id: string
@@ -17,7 +25,9 @@ type Active = {
   storage: Scope
   visible: boolean
 }
-type Open = Extract<WebPreviewCommand, { action: 'open' }>
+type Open = Extract<WebPreviewCommand, { action: 'open' | 'run' }>
+
+const HTML = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
 
 /** Why a page did not load, from Chromium's net error code: what the person can tell apart; the code itself is not theirs. */
 export function loadFailure(code: number): string {
@@ -38,26 +48,19 @@ export class WebPreviewWindow {
     const reset = () => this.reset()
     const hide = () => this.active?.view.setVisible(false)
     const show = () => {
-      if (this.active)
-        this.active.view.setVisible(
-          this.active.visible && window.isFocused() && !window.isMinimized(),
-        )
+      if (this.active) this.active.view.setVisible(this.active.visible && !window.isMinimized())
     }
     const navigate = (_event: unknown, _url: string, _inPlace: boolean, mainFrame: boolean) => {
       if (mainFrame) reset()
     }
     window.on('closed', reset)
-    window.on('blur', hide)
     window.on('minimize', hide)
-    window.on('focus', show)
     window.on('restore', show)
     contents.on('render-process-gone', reset)
     contents.on('did-start-navigation', navigate)
     this.release = () => {
       window.off('closed', reset)
-      window.off('blur', hide)
       window.off('minimize', hide)
-      window.off('focus', show)
       window.off('restore', show)
       contents.off('render-process-gone', reset)
       contents.off('did-start-navigation', navigate)
@@ -111,8 +114,14 @@ export class WebPreviewWindow {
       popups: new Set(),
       notice: null,
       permissionUrl: null,
+      document: null,
     }
     const entry = stored
+    entry.session.protocol.handle(DOCUMENT_SCHEME, request =>
+      request.url === DOCUMENT_URL && entry.document !== null
+        ? new Response(entry.document, { headers: HTML })
+        : new Response(null, { status: 404 }),
+    )
     restrictPreviewSession(entry.session, true, (message, url) => {
       entry.notice = message
       entry.permissionUrl = webUrl(url) ?? null
@@ -172,8 +181,10 @@ export class WebPreviewWindow {
       this.active = this.create(command)
     }
     this.active.view.setBounds(clippedBounds(command.bounds, this.window.getContentSize()))
-    this.active.view.setVisible(this.window.isFocused() && !this.window.isMinimized())
-    void this.active.view.webContents.loadURL(command.url).catch(() => {})
+    this.active.view.setVisible(!this.window.isMinimized())
+    if (command.action === 'run') this.active.storage.document = command.html
+    const url = command.action === 'run' ? DOCUMENT_URL : command.url
+    void this.active.view.webContents.loadURL(url).catch(() => {})
   }
 
   private state(): WebPreviewState {
@@ -196,7 +207,7 @@ export class WebPreviewWindow {
       this.reset()
       return { kind: 'unavailable' }
     }
-    if (command.action === 'open') {
+    if (command.action === 'open' || command.action === 'run') {
       this.open(command)
       return this.state()
     }
@@ -210,9 +221,7 @@ export class WebPreviewWindow {
         this.active.view.setBounds(clippedBounds(command.bounds, this.window.getContentSize()))
         this.active.visible =
           command.visible && command.bounds.width > 0 && command.bounds.height > 0
-        this.active.view.setVisible(
-          this.active.visible && this.window.isFocused() && !this.window.isMinimized(),
-        )
+        this.active.view.setVisible(this.active.visible && !this.window.isMinimized())
         break
       case 'navigate': {
         const selected = this.active

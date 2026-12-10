@@ -1,4 +1,4 @@
-import { Hash } from 'node:crypto'
+import { createHash, Hash } from 'node:crypto'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { judgeMessage } from '@omne-harness/message'
@@ -9,7 +9,12 @@ import type {
   HistoryEvidence,
   HistoryReadResult,
 } from '@omne-harness/request-context-cordis-contract'
-import { type ContextTarget, type HistoryCursor } from '@omne-harness/request-context-contract'
+import {
+  fixedLayersText,
+  type ContextTarget,
+  type FixedLayers,
+  type HistoryCursor,
+} from '@omne-harness/request-context-contract'
 import {
   ContextHolderSourcesService,
   contextHolderSourcesKey,
@@ -30,16 +35,20 @@ import type {
   SessionAdoptedRequestRead,
   SessionAdoptedRequests,
   SessionRequestChoicesRead,
+  SessionRequestContents,
 } from '@omne-harness/session-cordis-contract'
 import {
   SessionAdoptedRequestsService,
   SessionService,
   sessionAdoptedRequestsKey,
+  sessionRequestContentsKey,
+  SessionRequestContentsService,
 } from '@omne-harness/session-cordis-contract/cordis'
 import {
   createSessionHistorySource,
   type SessionHistorySourceInput,
 } from '../src/cordis/history-source.ts'
+import { declaredToolsOf } from '../src/cordis/declared-tools.ts'
 import { canonical, keep } from '../src/testing/canonical.ts'
 import {
   invocation,
@@ -803,6 +812,190 @@ function savedOf(target: ContextTarget, tag: string, order: string, values: Fixe
   }
   return { saved, record }
 }
+
+/** A store of request contents that counts what it is asked. */
+function scriptedContents() {
+  const state = { texts: new Map<string, string>(), reads: 0, sessions: [] as unknown[] }
+  const digestOf = (text: string) => `sha256:${createHash('sha256').update(text).digest('hex')}`
+  class Plugin extends SessionRequestContentsService<unknown> {
+    readonly keep: SessionRequestContents<unknown>['keep'] = async ({ session, text }) => {
+      state.sessions.push(session)
+      state.texts.set(digestOf(text), text)
+      return { kind: 'value', value: digestOf(text) }
+    }
+    readonly read: SessionRequestContents<unknown>['read'] = async ({ digest }) => {
+      state.reads += 1
+      return { kind: 'value', value: state.texts.get(digest) ?? null }
+    }
+  }
+  return { state, Plugin, digestOf }
+}
+
+const LAYERS: FixedLayers = {
+  bindings: [{ owner: 'session', name: 'Files', revision: '1', digest: 'sha256:files' }],
+  prompt: { kind: 'rendered', blocks: [], sections: [], digest: 'prompt-1' },
+  declarations: { direct: [], programmatic: [], routes: [], digest: 'tools-1' },
+}
+
+describe('the two layers the record of an adopted request names', () => {
+  async function layersWorld(contents: 'provided' | 'absent' = 'provided') {
+    const w = await world()
+    const store = scriptedContents()
+    if (contents === 'provided') await w.ctx.plugin(store.Plugin)
+    const { parts } = await w.borrow()
+    const { target } = await resolved(w, parts)
+    const source = () => parts.adopted.readSource({ access: w.access, target })
+    const naming = (digest: string, order = '1') => {
+      const { saved } = savedOf(target, '1', order)
+      return { ...saved, record: { ...(saved.record as object), layers: digest } }
+    }
+    return { w, parts, target, source, store, naming }
+  }
+  const layersOf = (
+    read: Awaited<ReturnType<Awaited<ReturnType<typeof layersWorld>>['source']>>,
+  ) => (read.kind === 'value' ? read.value?.layers : read)
+
+  it('are kept through the holder under the digest of their text, for the session of the target', async () => {
+    const { w, parts, target, store } = await layersWorld()
+    const text = fixedLayersText(LAYERS)
+    expect(await parts.layers?.keep({ access: w.access, target, text })).toEqual({
+      kind: 'value',
+      value: store.digestOf(text),
+    })
+    expect(store.state.sessions).toEqual([w.s.access.session])
+    expect(await parts.layers?.keep({ access: intruderAccess, target, text })).toEqual({
+      kind: 'denied',
+    })
+    expect(store.state.sessions).toEqual([w.s.access.session])
+  })
+
+  it('come back with the fact, read from the store once for a digest', async () => {
+    const { w, source, store, naming } = await layersWorld()
+    const text = fixedLayersText(LAYERS)
+    const digest = store.digestOf(text)
+    store.state.texts.set(digest, text)
+    w.provider.state.saved = naming(digest)
+    expect(layersOf(await source())).toEqual({ kind: 'read', layers: LAYERS, digest })
+    w.provider.state.saved = naming(digest, '2')
+    expect(layersOf(await source())).toEqual({ kind: 'read', layers: LAYERS, digest })
+    expect(store.state.reads).toBe(1)
+  })
+
+  it('come back with the request a forked session continues', async () => {
+    const { w, target, source, store } = await layersWorld()
+    const text = fixedLayersText(LAYERS)
+    const digest = store.digestOf(text)
+    store.state.texts.set(digest, text)
+    const inParent = { ...target, scope: { ...target.scope, ref: 'scope:parent' } as never }
+    const { saved } = savedOf(inParent, '1', '7')
+    w.provider.state.inherited = {
+      kind: 'value',
+      value: { ...saved, record: { ...(saved.record as object), layers: digest } },
+    }
+    const read = await source()
+    expect(read.kind === 'value' && read.value?.inherited).toBe(true)
+    expect(layersOf(read)).toEqual({ kind: 'read', layers: LAYERS, digest })
+  })
+
+  it('are unreadable, and the fact is given all the same, where nothing is kept, the text holds no layers, or no store is provided', async () => {
+    const { w, source, store, naming } = await layersWorld()
+    w.provider.state.saved = naming('sha256:' + 'a'.repeat(64))
+    expect(layersOf(await source())).toEqual({
+      kind: 'unreadable',
+      diagnostic: `nothing is kept under sha256:${'a'.repeat(64)}`,
+    })
+    // Said once for the digest, though the fact is read again.
+    await source()
+    const said = (from: typeof w) =>
+      from.logged.filter(line => line.type === 'warn').map(line => line.text)
+    expect(said(w)).toEqual([
+      `the layers an adopted request names are not readable (nothing is kept under sha256:${'a'.repeat(64)}): the request that continues it computes its own`,
+    ])
+    const other = store.digestOf('not layers')
+    store.state.texts.set(other, 'not layers')
+    w.provider.state.saved = naming(other)
+    expect(layersOf(await source())).toEqual({
+      kind: 'unreadable',
+      diagnostic: `the text kept under ${other} holds no layers`,
+    })
+    const bare = await layersWorld('absent')
+    bare.w.provider.state.saved = bare.naming(other)
+    expect(layersOf(await bare.source())).toEqual({
+      kind: 'unreadable',
+      diagnostic: 'sessionRequestContents is not provided',
+    })
+    const { target, parts } = bare
+    expect(await parts.layers?.keep({ access: bare.w.access, target, text: 'x' })).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'request-contents-absent: sessionRequestContents is not provided',
+    })
+    expect(said(bare.w).at(-1)).toBe(
+      'the layers of a request were not kept (request-contents-absent: sessionRequestContents is not provided): the request after it computes its own',
+    )
+  })
+
+  it('are not a member of the fact of a request whose record names none', async () => {
+    const { w, target, source, store } = await layersWorld()
+    w.provider.state.saved = savedOf(target, '1', '1').saved
+    const read = await source()
+    expect(read.kind === 'value' && read.value !== null && 'layers' in read.value).toBe(false)
+    expect(store.state.reads).toBe(0)
+  })
+})
+
+describe('the tools the request a session adopted last declares', () => {
+  async function declaredWorld() {
+    const w = await world()
+    const store = scriptedContents()
+    await w.ctx.plugin(store.Plugin)
+    const { parts } = await w.borrow()
+    const { target } = await resolved(w, parts)
+    const text = fixedLayersText(LAYERS)
+    const digest = store.digestOf(text)
+    store.state.texts.set(digest, text)
+    const naming = (at: ContextTarget, named: string | null) => {
+      const { saved } = savedOf(at, '1', '1')
+      return named === null
+        ? saved
+        : { ...saved, record: { ...(saved.record as object), layers: named } }
+    }
+    const services = {
+      requests: () => w.ctx.get(sessionAdoptedRequestsKey) as SessionAdoptedRequests<unknown>,
+      contents: () => w.ctx.get(sessionRequestContentsKey) as SessionRequestContents<unknown>,
+    }
+    const asked = { access: w.access, session: w.s.access.session }
+    return { w, target, digest, naming, services, asked }
+  }
+
+  it('are the tools its two layers were computed from', async () => {
+    const { w, target, digest, naming, services, asked } = await declaredWorld()
+    w.provider.state.saved = naming(target, digest)
+    expect(await declaredToolsOf(services, asked)).toEqual(['Files'])
+  })
+
+  it('are those of the request a forked session continues, while it adopted none itself', async () => {
+    const { w, target, digest, naming, services, asked } = await declaredWorld()
+    const inParent = { ...target, scope: { ...target.scope, ref: 'scope:parent' } as never }
+    w.provider.state.inherited = { kind: 'value', value: naming(inParent, digest) }
+    expect(await declaredToolsOf(services, asked)).toEqual(['Files'])
+    expect(w.provider.state.calls.at(-1)).toMatchObject({ inherited: true })
+  })
+
+  it('are not known where no request was adopted, its record names no layers, none are kept, the read fails or a service is absent', async () => {
+    const { w, target, naming, services, asked } = await declaredWorld()
+    expect(await declaredToolsOf(services, asked)).toBeUndefined()
+    w.provider.state.saved = naming(target, null)
+    expect(await declaredToolsOf(services, asked)).toBeUndefined()
+    w.provider.state.saved = naming(target, `sha256:${'a'.repeat(64)}`)
+    expect(await declaredToolsOf(services, asked)).toBeUndefined()
+    w.provider.state.answer = { kind: 'unavailable', diagnostic: 'down' }
+    expect(await declaredToolsOf(services, asked)).toBeUndefined()
+    w.provider.state.answer = 'throw'
+    expect(await declaredToolsOf(services, asked)).toBeUndefined()
+    const absent = { ...services, contents: () => undefined }
+    expect(await declaredToolsOf(absent, asked)).toBeUndefined()
+  })
+})
 
 describe('the narrow adoption source reads the a part of the session', () => {
   async function adoptedWorld() {

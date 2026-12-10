@@ -88,6 +88,7 @@ it('mounts one real producer per tenant through the production authority and wit
       'session.modes',
       'session.working-directory',
       'session.workspace-guidance',
+      'goal.examining',
     ])
     const command = {
       ...original,

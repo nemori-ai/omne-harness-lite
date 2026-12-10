@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useRef, useState } from 'react'
-import { fitSlide, slideStep, SlideReader } from '../src/view/slide-reader.tsx'
+import { fitSlide, slideStep, SlideReader } from '../src/view/preview/slide-reader.tsx'
 import { readOffice } from '../src/model/office-preview.ts'
 import { pptxFixture } from './fixtures/office.ts'
 

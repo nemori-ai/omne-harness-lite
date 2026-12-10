@@ -29,6 +29,8 @@ export type CachedAssemblyMaterial = Readonly<{
     rendered: Extract<SystemPromptResult, { kind: 'rendered' }>
   }>
   tools: Readonly<{ token: GroupToken; declarations: ToolDeclarationSet }>
+  /** The prompt and the tools continue those of a call: they are not what the sources of these tokens give. */
+  layersContinued?: true
   contentControl: ContentControl
 }>
 export type ContentControl = Readonly<{

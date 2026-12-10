@@ -17,6 +17,8 @@ export type FixedRequestRecord = Readonly<{
   candidate: CandidateRef
   coverage: Coverage
   continuation: ContinuationPrefix | null
+  /** The digest the two layers of the request are kept under; absent when they were not kept. */
+  layers?: string
 }>
 export type FixedRequestRecordRejection = Readonly<{ field: string; reason: 'unsupported-format' }>
 
@@ -26,6 +28,9 @@ function exactKeys(v: Record<string, unknown>, keys: readonly string[]): boolean
   const own = Object.keys(v)
   return own.length === keys.length && keys.every(k => Object.hasOwn(v, k))
 }
+/** A record written before layers were kept has no `layers` member. */
+const recordKeys = (v: Record<string, unknown>): boolean =>
+  exactKeys(v, Object.hasOwn(v, 'layers') ? [...KEYS, 'layers'] : KEYS)
 const bad = (field: string): Outcome<never, FixedRequestRecordRejection> => ({
   failure: { field, reason: 'unsupported-format' },
 })
@@ -82,6 +87,7 @@ export function encodeFixedRequestRecord(value: FixedRequestRecord): JsonValue {
       candidate: value.candidate,
       coverage: value.coverage,
       continuation: continuationJson(value.continuation),
+      ...(value.layers === undefined ? {} : { layers: value.layers }),
     }),
   ) as JsonValue
 }
@@ -89,7 +95,8 @@ export function encodeFixedRequestRecord(value: FixedRequestRecord): JsonValue {
 export function decodeFixedRequestRecord(
   value: unknown,
 ): Outcome<FixedRequestRecord, FixedRequestRecordRejection> {
-  if (!record(value) || !exactKeys(value, KEYS)) return bad('record')
+  if (!record(value) || !recordKeys(value)) return bad('record')
+  if (Object.hasOwn(value, 'layers') && typeof value.layers !== 'string') return bad('layers')
   if (value.schema !== SCHEMA) return bad('schema')
   const target = decodeTarget(value.target)
   if (target === undefined) return bad('target')
@@ -105,6 +112,7 @@ export function decodeFixedRequestRecord(
       candidate: candidate.ok,
       coverage: structuredClone(value.coverage),
       continuation,
+      ...(typeof value.layers === 'string' ? { layers: value.layers } : {}),
     },
   }
 }

@@ -15,6 +15,7 @@ import {
   decodePassageRef,
   decodePositionRef,
   encodeFixedRequestRecord,
+  fixedLayersText,
   type Access,
   type Adoption,
   type AssemblyCall,
@@ -107,6 +108,39 @@ async function promptGroupOf<P>(
       promptContributions: definitionPrompt(definition, scope, read.value, segments),
       assembleContext: { scope, definition: canonical(definition), workspace: null, keys: {} },
     },
+  }
+}
+
+type Keeper<P> = ContextHolderParts<P>['layers']
+type At<P> = Readonly<{ access: Access<P>; target: ContextTarget }>
+
+/** The record of a fixed request. It names the digest its two layers are kept under, when they could be kept. */
+async function fixedState<P>(keeper: Keeper<P>, at: At<P>, candidate: RequestCandidate) {
+  const layers = await keptLayers(keeper, at, candidate)
+  return encodeFixedRequestRecord({
+    schema: 'request-context/fixed-request/1',
+    target: at.target,
+    candidate: candidate.candidate,
+    coverage: candidate.coverage,
+    continuation: candidate.continuation,
+    ...(layers === null ? {} : { layers }),
+  })
+}
+
+/** Null when the layers could not be kept: the request after this one then computes its own. */
+async function keptLayers<P>(
+  keeper: Keeper<P>,
+  at: At<P>,
+  candidate: Pick<RequestCandidate, 'fixed'>,
+): Promise<string | null> {
+  const { fixed } = candidate
+  if (fixed === undefined) return null
+  if (fixed.kept !== null) return fixed.kept
+  try {
+    const kept = await keeper?.keep({ ...at, text: fixedLayersText(fixed.layers) })
+    return kept?.kind === 'value' ? kept.value : null
+  } catch {
+    return null
   }
 }
 
@@ -260,20 +294,8 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
       candidate.assembled,
     )
     if ('failure' in request) return request
-    return {
-      ok: {
-        ...shared,
-        kind: 'ready',
-        request: request.ok,
-        state: encodeFixedRequestRecord({
-          schema: 'request-context/fixed-request/1',
-          target,
-          candidate: candidate.candidate,
-          coverage: candidate.coverage,
-          continuation: candidate.continuation,
-        }),
-      },
-    }
+    const state = await fixedState(parts.layers, { access, target }, candidate)
+    return { ok: { ...shared, kind: 'ready', request: request.ok, state } }
   }
 
   async function preparationOf(

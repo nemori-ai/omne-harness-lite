@@ -1,3 +1,4 @@
+import { DOCUMENT_SCHEME } from '../shared/preview-bridge.ts'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
   app,
@@ -33,6 +34,10 @@ export function registerAppScheme(): void {
     {
       scheme: APP_SCHEME,
       privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+    },
+    {
+      scheme: DOCUMENT_SCHEME,
+      privileges: { standard: true, secure: true, supportFetchAPI: true },
     },
   ])
 }

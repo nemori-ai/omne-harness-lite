@@ -18,7 +18,10 @@ function pauseReason(record: GoalRecord): string | null {
     return `判定看到要你来定的情形出现了：[${String(exit)}] ${named?.statement ?? ''}`.trimEnd()
   }
   if (row === 6) return '判定认为照现在的条件它达不成：进展清单里写的阻碍被试过，仍然挡着。'
-  if (row === 7) return `连续 ${String(STALL_LIMIT)} 次核对，差距都没有变近。`
+  if (row === 7)
+    return state.stalled >= STALL_LIMIT
+      ? `连续 ${String(STALL_LIMIT)} 次核对，agent 都做了事，差距却没有比最好的一次更近。`
+      : '这一次核对读到的与上一次完全一样：agent 没有再做任何事，再核对读数也不会变。'
   return '这一次判定答不出，没法核对做没做到。'
 }
 

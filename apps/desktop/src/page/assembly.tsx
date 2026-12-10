@@ -1,4 +1,5 @@
 import type { JsonValue } from '@omne-harness/json-text'
+import { DesktopDocumentRun } from './document-run.tsx'
 import { DesktopWebPreview } from './web-preview.tsx'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
@@ -313,6 +314,9 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
       createMediaUiModule({
         screen: hostScreen(),
         pdfData: PDF_DATA,
+        ...(typeof window === 'undefined' || !window.omneDesktop?.webPreview
+          ? {}
+          : { runDocument: props => <DesktopDocumentRun {...props} /> }),
         ...(typeof window === 'undefined' || !window.omneDesktop?.printPreview
           ? {}
           : { printDocument: window.omneDesktop.printPreview }),

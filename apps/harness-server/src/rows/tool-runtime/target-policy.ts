@@ -6,11 +6,10 @@ import { fixedRequestReference } from '@omne-harness/tool-contract/provider'
 import {
   TOOL_FORWARDING_OWNER,
   TOOL_PROGRAM_OWNER,
-  type LocalToolCatalogViewSource,
   type ToolTargetAvailability,
 } from '@omne-harness/tool-host-local'
 import type { SourcedEntries } from '../../entry/tool-entry-sources.ts'
-import { targetResidency } from '../../entry/tool-target-residency.ts'
+import { targetResidency, type TargetView } from '../../entry/tool-target-residency.ts'
 
 const requestDigest = (request: FixedToolRequest): string =>
   canonicalDigest(fixedRequestReference(request))
@@ -60,7 +59,7 @@ function requiredOf({ owner, position }: FixedToolRequest['consumer']) {
 }
 
 export function currentTargetResidency(
-  view: () => LocalToolCatalogViewSource<unknown> | undefined,
+  view: () => TargetView | undefined,
   sourced?: () => SourcedEntries,
 ): ToolTargetAvailability<unknown> {
   return {

@@ -18,7 +18,6 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
   'access/server-entry/src/http.ts':
     'gated: answers leave through writeAnswer and frames through SseStream; both pass beforeOutbound first',
   'access/sdk/src/core/http.ts': 'not the server: the client side of the protocols',
-  'goal/goal-bench/src/': 'not the server: the bench drives a server from outside',
   'harness-server/src/daemon-children.ts':
     'gated: starts the processes of this assembly from the same tree, on the files the daemon wrote for them; no state leaves the assembly',
   'harness-server/src/daemon.ts':
