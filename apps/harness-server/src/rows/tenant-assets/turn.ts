@@ -67,12 +67,14 @@ export async function turnOfAccess(
   return turnOfSession(ctx, { ...access, session: work.session as SessionId })
 }
 
-/** The turn of another session, or the last one it had, read as its maintainer: what a dispatch of that turn reads the workspace by. */
-export async function lastTurnOf(
+export type ReadSession = Readonly<{ access: Access<unknown>; work: WorkSnapshot }>
+
+/** Reads another session as its maintainer; undefined when it cannot be read. */
+export async function readAsMaintainer(
   ctx: Context,
   tenant: TenantId,
   session: SessionId,
-): Promise<Turn | null | undefined> {
+): Promise<ReadSession | undefined> {
   try {
     const issued = await toolRuntimeHolder(ctx)
       .workPrincipals()
@@ -82,12 +84,25 @@ export async function lastTurnOf(
     maintainers.set(ctx.root, scope)
     const access = { principal: issued.ok as unknown, tenant }
     const read = await scope.get(sessionKey, false)?.work.readWork({ ...access, session })
-    if (read === undefined || 'failure' in read) return undefined
-    const key = turnKeyOf(read.ok, true)
-    return key === null ? null : { access, key, ...drbMark(read.ok) }
+    return read === undefined || 'failure' in read ? undefined : { access, work: read.ok }
   } catch {
     return undefined
   }
+}
+
+/** The turn a session read so is in, or the last one it had: what a dispatch of that turn reads the workspace by. */
+export function lastTurnIn({ access, work }: ReadSession): Turn | null {
+  const key = turnKeyOf(work, true)
+  return key === null ? null : { access, key, ...drbMark(work) }
+}
+
+export async function lastTurnOf(
+  ctx: Context,
+  tenant: TenantId,
+  session: SessionId,
+): Promise<Turn | null | undefined> {
+  const read = await readAsMaintainer(ctx, tenant, session)
+  return read === undefined ? undefined : lastTurnIn(read)
 }
 
 export function madeFrom(relation: SessionCreation['relation']): SessionId | null {

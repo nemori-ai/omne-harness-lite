@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
+import { succeed } from '@omne-harness/operation-result'
+import type { ToolDefinition } from '@omne-harness/tool-contract'
+import { judgeCallConditions } from '../../src/entry/meta-capabilities.ts'
 import {
   CLOSING_TURN,
   FORK_TURN,
@@ -9,8 +12,12 @@ import {
   journeyReport,
   readingTurn,
   readingsOf,
+  refusedCommandOf,
+  refusedIn,
+  repeatedOf,
   walk,
   type JourneyRequest,
+  type Refused,
   type Walker,
 } from './journey.ts'
 
@@ -104,7 +111,7 @@ describe('the files of the journey', () => {
 })
 
 // A walker that answers each turn with the requests a list gives for it, and remembers what was said.
-function scripted(turns: readonly (readonly JourneyRequest[])[]) {
+function scripted(turns: readonly (readonly JourneyRequest[])[], refused: readonly Refused[] = []) {
   const said: string[] = []
   const requests: JourneyRequest[] = []
   const walker: Walker = {
@@ -113,9 +120,13 @@ function scripted(turns: readonly (readonly JourneyRequest[])[]) {
       said.push(text)
     },
     requests: async () => [...requests],
+    refused: async () => refused,
   }
   return { walker, said }
 }
+const ASK: Refused = { session: 'ses-child', chain: 'child', tool: 'Ask', command: 'ask' }
+const SEND: Refused = { session: 'ses-main', chain: 'main', tool: 'Notifications', command: 'send' }
+const REPORT: Refused = { session: 'ses-main', chain: 'main', tool: 'Report', command: null }
 const SUMMARY = request({ purpose: 'summary' })
 const CHILD = request({ chain: 'child' })
 
@@ -178,6 +189,88 @@ describe('the walk of the journey', () => {
     expect(said).toHaveLength(1)
     expect(walked).toMatchObject({ outcome: 'stopped', spentUsd: null, turns: 1 })
   })
+
+  it('hands back the calls that were refused, read once the walk is over, however it ends', async () => {
+    const turns = [[request()], [request(), SUMMARY], [request(), CHILD], [request()]]
+    const all = scripted(turns, [ASK, SEND, ASK])
+    expect((await walk(all.walker, { budgetUsd: 1, files: 24 })).refused).toEqual([ASK, SEND, ASK])
+    const none = scripted(turns)
+    expect((await walk(none.walker, { budgetUsd: 1, files: 24 })).refused).toEqual([])
+    const stopped = scripted([[request({ costUsd: null })]], [SEND])
+    expect(await walk(stopped.walker, { budgetUsd: 1, files: 24 })).toMatchObject({
+      outcome: 'stopped',
+      refused: [SEND],
+    })
+  })
+})
+
+describe('the calls of a journey that were refused', () => {
+  const closed = async (definition: unknown, command: string | null): Promise<string> => {
+    const verdict = await judgeCallConditions(
+      {
+        interaction: async () =>
+          succeed({
+            attendance: 'unattended',
+            humanInteraction: false,
+            child: false,
+            deepest: true,
+          }),
+      },
+      { principal: 'p', tenant: 't', session: 's' } as never,
+      definition as ToolDefinition,
+      command,
+    )
+    if (verdict.kind !== 'closed') throw new Error(`the call is ${verdict.kind}`)
+    return verdict.answer
+  }
+  const tool = {
+    kind: 'commands',
+    name: 'Notifications',
+    commands: [{ name: 'send', conditions: ['person-present', 'person-answers'] }],
+  }
+  const fn = { kind: 'function', name: 'Report', conditions: ['dispatched'] }
+
+  it('are known by what the release answers a call of a closed command, with its tool and command', async () => {
+    expect(refusedCommandOf(await closed(tool, 'send'))).toEqual({
+      tool: 'Notifications',
+      command: 'send',
+    })
+    expect(refusedCommandOf(await closed(fn, null))).toEqual({ tool: 'Report', command: null })
+  })
+
+  it('are no other result of a tool: one that ran, one that failed, one that only quotes the answer', async () => {
+    const answer = await closed(tool, 'send')
+    for (const text of ['', 'sent', 'ERROR: denied', `read:\n${answer}`, `He said: ${answer}`])
+      expect(refusedCommandOf(text)).toBeNull()
+  })
+
+  it('are read from the tool results of a session, in their order, under its name and chain', async () => {
+    const result = (text: string) => ({
+      kind: 'message.tool',
+      payload: { message: { content: [{ kind: 'text', text }] } },
+    })
+    const entries = [
+      {
+        kind: 'message.user',
+        payload: { content: [{ kind: 'text', text: await closed(fn, null) }] },
+      },
+      result(await closed(tool, 'send')),
+      result('sent'),
+      result(await closed(fn, null)),
+    ]
+    expect(refusedIn(entries, 'ses-main', 'main')).toEqual([SEND, REPORT])
+    expect(refusedIn([], 'ses-main', 'main')).toEqual([])
+  })
+
+  it('count as repeated when one session was refused the same command more than once', () => {
+    const elsewhere: Refused = { ...ASK, session: 'ses-other' }
+    expect(repeatedOf([ASK, SEND, REPORT, ASK, elsewhere, REPORT, ASK])).toEqual([
+      { ...ASK, times: 3 },
+      { ...REPORT, times: 2 },
+    ])
+    expect(repeatedOf([ASK, elsewhere, SEND, { ...SEND, command: 'inbox' }])).toEqual([])
+    expect(repeatedOf([])).toEqual([])
+  })
 })
 
 const WALKED = {
@@ -185,6 +278,7 @@ const WALKED = {
   missing: [],
   turns: 4,
   spentUsd: 0.5,
+  refused: [ASK, SEND, ASK, REPORT],
   requests: [
     request({ at: '2026-12-09T00:00:01Z', read: 0, written: 1000 }),
     request({ at: '2026-12-09T00:00:02Z', read: 1000, written: 200, purpose: 'summary' }),
@@ -221,6 +315,8 @@ describe('the readings of a journey', () => {
       { name: 'requests with no measured account', value: 1 },
       { name: 'read by the first request of the forked session', value: 0 },
       { name: 'left to it by the call it continues', value: 800 },
+      { name: 'calls of a refused command', value: 4 },
+      { name: 'commands refused more than once in one session', value: 1 },
       { name: 'cost reported by the upstream, USD', value: 0.5 },
     ])
     expect(readingsOf({ ...WALKED, requests: [] }).slice(0, 2)).toEqual([
@@ -278,6 +374,34 @@ describe('the report of a journey', () => {
     expect(report).toContain('| cache lost for no reason given | 10 |')
     expect(report).toContain('| left to it by the call it continues | 800 |')
     expect(report).toContain('| hit efficiency, the session itself | 0.7778 |')
+  })
+
+  it('says how many calls were refused, and lists each command one session was refused more than once', () => {
+    const lines = journeyReport(WALKED, facts).split('\n')
+    const from = lines.indexOf('## Refused commands')
+    expect(lines.slice(from, lines.indexOf('## Readings'))).toEqual([
+      '## Refused commands',
+      '',
+      '- The agent called a command that was refused where it called it 4 times.',
+      '- Refused more than once in one session:',
+      '',
+      '| session | chain | tool | command | times refused |',
+      '| --- | --- | --- | --- | --- |',
+      '| ses-child | child | Ask | ask | 2 |',
+      '',
+    ])
+    const once = journeyReport({ ...WALKED, refused: [ASK, REPORT] }, facts)
+    expect(once).toContain(
+      '- The agent called a command that was refused where it called it 2 times.',
+    )
+    expect(once).toContain('- No command was refused more than once in one session.')
+    expect(once).not.toContain('| session | chain |')
+    expect(journeyReport({ ...WALKED, refused: [REPORT, REPORT] }, facts)).toContain(
+      '| ses-main | main | Report | (the tool) | 2 |',
+    )
+    expect(journeyReport({ ...WALKED, refused: [] }, facts)).toContain(
+      '- The agent called a command that was refused where it called it 0 times.',
+    )
   })
 
   it('says not reached and what, and gives no readings', () => {

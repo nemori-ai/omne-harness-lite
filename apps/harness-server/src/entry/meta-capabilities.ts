@@ -1,4 +1,4 @@
-import type { SessionInteraction } from '@omne-harness/session-adapters'
+import type { ClosedCommand, SessionInteraction } from '@omne-harness/session-adapters'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { SessionAccess } from '@omne-harness/session-contract'
 import { unmetConditions, type ToolDefinition } from '@omne-harness/tool-contract'
@@ -53,17 +53,51 @@ export function heldConditions(facts: SessionFacts): ReadonlySet<string> {
   return new Set(held.map(([name]) => name))
 }
 
-/** True when some call of this tool needs a condition, so the facts of the session must be read. */
-export function declaresConditions(definition: ToolDefinition): boolean {
-  return definition.kind === 'function'
-    ? definition.conditions !== undefined
-    : definition.commands.some(command => command.conditions !== undefined)
-}
+const lackingOf = (unmet: readonly string[]): string =>
+  unmet.map(name => CONDITIONS[name]?.lacking ?? `"${name}" does not hold here`).join('; ')
 
 function closedAnswer(tool: string, command: string | null, unmet: readonly string[]): string {
-  const reasons = unmet.map(name => CONDITIONS[name]?.lacking ?? `"${name}" does not hold here`)
   const what = command === null ? 'this tool' : `the command "${command}"`
-  return `${tool}: ${what} is not available here: ${reasons.join('; ')}. Continue without it, or stop and report what you need.`
+  return `${tool}: ${what} is not available here: ${lackingOf(unmet)}. Continue without it, or stop and report what you need.`
+}
+
+const OF_GOAL: ReadonlySet<string> = new Set(['examining', 'working'])
+/** Whose facts a condition is judged by: those the goal domain answers, or those the session publishes (a name nobody knows is the session's). */
+export type ConditionOwner = 'goal' | 'session'
+
+/** The commands of these tools a call would be refused now for a condition of this owner, each with why, in the order given. */
+export function closedCommands(
+  definitions: readonly ToolDefinition[],
+  facts: SessionFacts,
+  owner: ConditionOwner,
+): readonly ClosedCommand[] {
+  const held = heldConditions(facts)
+  const closed = (definition: ToolDefinition, command: string | null): ClosedCommand[] => {
+    const unmet = unmetConditions(definition, command, held).filter(
+      name => OF_GOAL.has(name) === (owner === 'goal'),
+    )
+    return unmet.length === 0 ? [] : [{ tool: definition.name, command, reason: lackingOf(unmet) }]
+  }
+  return definitions.flatMap(definition =>
+    definition.kind === 'function'
+      ? closed(definition, null)
+      : definition.commands.flatMap(command => closed(definition, command.name)),
+  )
+}
+
+const NO_STANDING = {
+  attendance: 'unattended',
+  humanInteraction: false,
+  child: false,
+  deepest: true,
+} as const
+
+/** The commands the goal domain closes for a session that examines for a goal, does not, or cannot do either here (undefined). */
+export function goalClosedCommands(
+  definitions: readonly ToolDefinition[],
+  examining: boolean | undefined,
+): readonly ClosedCommand[] {
+  return closedCommands(definitions, { ...NO_STANDING, examining }, 'goal')
 }
 
 export type MetaCommandVerdict =

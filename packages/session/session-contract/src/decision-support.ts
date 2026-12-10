@@ -1,6 +1,7 @@
 import type { Adoption, DurableEvidence, RunId, SessionOperationId } from './identity.ts'
 import type { AdoptionNote, WorkSnapshot, ResidentAdoption, RunEnd, RunTerminal } from './values.ts'
 import type { HistoryEntry, SessionFailure, StartAdoption } from './faces.ts'
+import type { Message } from '@omne-harness/message'
 import { encodeEntry } from './entries.ts'
 import { deriveDriveOperation, digestOf } from './operations.ts'
 import type { Decision, EncodedEntry } from './judgments.ts'
@@ -142,11 +143,47 @@ export function adoptionEntries(
   const residents = residentEntries(snapshot, material, source)
   if (residents.kind !== 'entries') return residents
   if (digestOf(candidate) === digestOf(current) && material === undefined) return residents
+  const notice = material?.notice
+  if (notice !== undefined && notice.role !== 'system_reminder')
+    return invalid('residentAdoption.notice', 'not a system reminder')
   const keys = material === undefined ? {} : { residentKeys: material.keys }
   return entries([
     ...residents.entries,
+    ...noticed(snapshot, residents.entries, notice, source),
     encodeEntry({ kind: 'session.adoption', adopted: candidate, ...keys }, originOf(source)),
   ])
+}
+
+/** The notice of an adoption, written where it admits a resident into a session that continues the layers of a request. */
+function noticed(
+  snapshot: WorkSnapshot,
+  admitted: readonly EncodedEntry[],
+  notice: Message | undefined,
+  source: DurableEvidence,
+): readonly EncodedEntry[] {
+  const admits = admitted.some(entry => entry.kind === 'session.tool-resident-admitted')
+  return notice !== undefined && admits && continuesLayers(snapshot)
+    ? [noticeEntry(notice, source)]
+    : []
+}
+
+// A session that ran continues the layers of its last request; a forked one, before its first run, those of its source.
+// Any other has fixed no request before its first run: that one declares every tool it keeps.
+const continuesLayers = (snapshot: WorkSnapshot): boolean =>
+  snapshot.run.kind !== 'none' || snapshot.creation.fork !== undefined
+
+function noticeEntry(message: Message, source: DurableEvidence): EncodedEntry {
+  return encodeEntry(
+    {
+      kind: 'message.system_reminder',
+      message,
+      source: { ...source, digest: `sha256:${digestOf(message)}` },
+      admission: null,
+      consumption: null,
+      participation: null,
+    },
+    originOf(source),
+  )
 }
 
 export function adoptionNoted(note: AdoptionNote | undefined, source: DurableEvidence): Decision {

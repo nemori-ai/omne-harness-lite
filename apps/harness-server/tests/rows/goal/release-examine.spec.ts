@@ -15,6 +15,7 @@ import {
   type ReleaseTree,
   type ScriptedToolCall,
 } from '../../support/release-tree.ts'
+import { blockIn } from '../../support/reminder-blocks.ts'
 import { treeOf } from '../media-intake/support.ts'
 import { goalsOf, reminders } from './journey.ts'
 
@@ -59,6 +60,25 @@ function examinerCalls(body: string, batch: string, reading: Reading): ScriptedT
   const readings = [{ criterion: 'A1', refs: [play], ...reading }]
   const params = { batch, readings }
   return [{ id: handIn, tool: 'Goal', arguments: JSON.stringify({ command: 'submit', params }) }]
+}
+
+const WAITS = 12
+/** After it handed in, the examiner waits half a second at a time until it is told that it examines no longer, a few times at most. */
+function lingering(body: string, calls: readonly ScriptedToolCall[]): readonly ScriptedToolCall[] {
+  const waited = body.match(/x-wait-\d+/gu)?.length ?? 0
+  if (calls.length > 0 || body.includes('\\"examining\\":false') || waited >= WAITS * 2)
+    return calls
+  return [
+    {
+      id: `x-wait-${waited / 2}`,
+      tool: 'Shell',
+      arguments: JSON.stringify({
+        command: 'execute',
+        intent: 'wait for the verdict',
+        params: { script: 'sleep 0.5' },
+      }),
+    },
+  ]
 }
 
 type Parts = Readonly<{
@@ -113,14 +133,14 @@ const briefsIn = async (tree: ReleaseTree, examiner: string) =>
 
 describe('a criterion examined by a session of its own, on the release tree', () => {
   it(
-    'the examiner is handed the brief the system wrote and nothing the working agent said, plays, and hands in what it saw: with everything right the goal is achieved at once and nobody is sent on; its Goal has brief and submit only',
+    'the examiner is handed the brief the system wrote and nothing the working agent said, plays, and hands in what it saw: with everything right the goal is achieved at once and nobody is sent on; its Goal declares every command, and each session is told the ones it cannot use',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const { script, seen } = scripted({
         worker: body =>
           body.includes(FIRST_RIGHT.id) || !body.includes('A goal was set') ? [] : [FIRST_RIGHT],
         examiner: (body, batch) =>
-          examinerCalls(body, batch, { value: 'holds', note: '蛇头转向了' }),
+          lingering(body, examinerCalls(body, batch, { value: 'holds', note: '蛇头转向了' })),
       })
       await onReleaseTree({ ...OPTIONS, script }, async tree => {
         const session = await settledSession(tree, 'hello')
@@ -145,7 +165,18 @@ describe('a criterion examined by a session of its own, on the release tree', ()
             'Written since the last batch: snake.js',
           ].join('\n\n'),
         ])
-        expect(commandsOfGoal(seen.examiner[0]!).sort()).toEqual(['brief', 'help', 'submit'])
+        const every = ['brief', 'help', 'propose', 'show', 'submit', 'track']
+        expect(commandsOfGoal(seen.examiner[0]!).sort()).toEqual(every)
+        // Its first step may fall before the goal names it; from its second request on it is told.
+        expect(blockIn(seen.examiner[1], 'goal.examining')).toEqual({
+          examining: true,
+          closed: ['show', 'propose', 'track'].map(command => ({
+            tool: 'Goal',
+            command,
+            reason:
+              'this session examines for a goal: it reads the brief and hands in its readings',
+          })),
+        })
         const toolsOf = (body: string) =>
           (JSON.parse(body) as { tools: { function: { name: string } }[] }).tools
             .map(tool => tool.function.name)
@@ -153,12 +184,32 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         expect(toolsOf(seen.examiner[0]!)).toEqual(['Files', 'Goal', 'Shell'])
         expect(seen.examiner[0]).toContain('You examine work that another agent did')
         expect(seen.examiner[0]).not.toContain('You are the coding agent')
-        expect(commandsOfGoal(seen.worker.at(-1)!).sort()).toEqual([
-          'help',
-          'propose',
-          'show',
-          'track',
-        ])
+        // The goal settled on what it handed in: a request of the examiner after that is told so, and its declarations stand as they were.
+        await pollUntil(
+          'the examiner to end its round',
+          () => historyOf(tree, examiner),
+          seen => seen.some(entry => entry.kind === 'run.terminal'),
+        )
+        expect(blockIn(seen.examiner.at(-1), 'goal.examining')).toEqual({
+          examining: false,
+          closed: ['brief', 'submit'].map(command => ({
+            tool: 'Goal',
+            command,
+            reason: 'this session does not examine for a goal',
+          })),
+        })
+        const declared = (body: string | undefined) =>
+          JSON.stringify(JSON.parse(body ?? '{}').tools)
+        expect(declared(seen.examiner.at(-1))).toBe(declared(seen.examiner[0]))
+        expect(commandsOfGoal(seen.worker.at(-1)!).sort()).toEqual(every)
+        expect(blockIn(seen.worker.at(-1), 'goal.examining')).toEqual({
+          examining: false,
+          closed: ['brief', 'submit'].map(command => ({
+            tool: 'Goal',
+            command,
+            reason: 'this session does not examine for a goal',
+          })),
+        })
         const told = reminders(await historyOf(tree, session))
         expect(told.filter(text => text.includes('You were about to stop'))).toEqual([])
         const read = await recordOf(tree, session)

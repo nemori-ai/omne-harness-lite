@@ -5,6 +5,12 @@ import { declareTools, type ToolDeclarationSet } from './declare-tools.js'
 import type { PrincipalKey } from './refs.js'
 import type { StableInputs } from './input-read.js'
 import { contentControlOf, sameContentControl, type CachedAssemblyMaterial } from './reuse.js'
+import {
+  layersBasisOf,
+  layersQuestionOf,
+  type FixedLayers,
+  type LayersBasis,
+} from './layers-basis.js'
 import type { AssemblyPolicies, HistoryRow } from './ports.js'
 import { callIdentity } from './values.js'
 import type {
@@ -45,6 +51,8 @@ export type StablePreparation = Readonly<{
   declarations: ToolDeclarationSet
   layers: CachedAssemblyMaterial | null
   viewFrom: 'same' | 'appended' | null
+  /** Where the prompt and the declarations came from, and the digest they are kept under when continued. */
+  fixed: Readonly<{ basis: LayersBasis; kept: string | null }>
 }>
 
 function layerBasis<P>(
@@ -53,6 +61,7 @@ function layerBasis<P>(
   cached: CachedAssemblyMaterial | null,
 ): CachedAssemblyMaterial | null {
   if (cached === null || cached.key.tokens.model !== key.tokens.model) return null
+  if (cached.layersContinued === true) return null
   const control = contentControlOf(input)
   const altered =
     !sameContentControl(control, cached.contentControl) &&
@@ -106,6 +115,7 @@ function promptOf<P>(
   key: PreparedInputKey,
   reusable: RequestCandidate | null,
   layers: CachedAssemblyMaterial | null,
+  continued: FixedLayers | null,
 ): SystemPromptResult {
   if (reusable !== null)
     return {
@@ -114,6 +124,7 @@ function promptOf<P>(
       sections: reusable.coverage.prompt.sections,
       digest: reusable.coverage.prompt.digest,
     }
+  if (continued !== null) return continued.prompt
   if (layers !== null && layers.prompt.token === key.tokens.prompt) return layers.prompt.rendered
   return assembleSystemPrompt(
     input.promptContributions ?? { contributions: [], digest: '', generation: null },
@@ -136,7 +147,9 @@ export function prepareStable<P>(
     reusable === null && read !== undefined ? read.cached : null,
   )
   const { view, viewFrom } = viewOf(input, rows, reusable, read)
-  const prompt = promptOf(input, key, reusable, layers)
+  const from = layersBasisOf(layersQuestionOf(input))
+  const continued = reusable === null && from.kind === 'continued' ? from.layers : null
+  const prompt = promptOf(input, key, reusable, layers, continued)
   if (prompt.kind === 'invalid')
     return {
       kind: 'invalid',
@@ -145,9 +158,8 @@ export function prepareStable<P>(
     }
   const declarations =
     reusable?.layers.toolDeclarations ??
-    (layers !== null && layers.tools.token === key.tokens.tools
-      ? layers.tools.declarations
-      : declareTools(input.tools))
+    continued?.declarations ??
+    declarationsOf(input, key, layers)
   return {
     kind: 'prepared',
     key,
@@ -157,5 +169,21 @@ export function prepareStable<P>(
     declarations,
     layers,
     viewFrom,
+    fixed: { basis: from, kept: continued === null ? null : keptBy(input) },
   }
 }
+
+/** The declarations of a request that continues none: those cached under the same token, or computed. */
+function declarationsOf<P>(
+  input: AssemblyInput<P>,
+  key: PreparedInputKey,
+  layers: CachedAssemblyMaterial | null,
+): StablePreparation['declarations'] {
+  return layers !== null && layers.tools.token === key.tokens.tools
+    ? layers.tools.declarations
+    : declareTools(input.tools)
+}
+
+/** The digest the layers of the continued call were read by; null where they were not read. */
+const keptBy = <P>(input: AssemblyInput<P>): string | null =>
+  input.adopted?.layers?.kind === 'read' ? input.adopted.layers.digest : null

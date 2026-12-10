@@ -8,12 +8,18 @@ import type {
   SessionId,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
+import { declaredToolsOf } from '@omne-harness/session-adapters/cordis'
+import {
+  sessionAdoptedRequestsKey,
+  sessionRequestContentsKey,
+} from '@omne-harness/session-cordis-contract/cordis'
 import { canonicalDigest } from '@omne-harness/tool'
 import type {
   LocalToolCatalogView,
   LocalToolCatalogViewSource,
 } from '@omne-harness/tool-host-local'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
+import type { TargetView } from '../../entry/tool-target-residency.ts'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
 import type { ToolBindingKey } from '@omne-harness/tool-contract/provider'
 import { releaseDefinitionOf, releaseOf, type ToolRelease } from '../../entry/tool-release.ts'
@@ -232,7 +238,35 @@ export function createReleaseCatalogView(
   }
 }
 
-export function releaseCatalogViewOf(ctx: Context): LocalToolCatalogViewSource<unknown> {
+async function declaredByLastRequest(
+  ctx: Context,
+  access: Access<unknown>,
+): Promise<ReadonlySet<string> | undefined> {
+  const verified = await verifySessionWork(
+    toolRuntimeHolder(ctx).verifier(),
+    access.principal,
+    access.tenant,
+  )
+  if (verified.kind !== 'session') return undefined
+  const names = await declaredToolsOf(
+    {
+      requests: () => ctx.get(sessionAdoptedRequestsKey),
+      contents: () => ctx.get(sessionRequestContentsKey),
+    },
+    { access, session: verified.session as SessionId },
+  )
+  return names === undefined ? undefined : new Set(names)
+}
+
+export function releaseCatalogViewOf(ctx: Context): TargetView {
+  const view = releaseCatalogSourceOf(ctx)
+  return {
+    read: access => view.read(access),
+    declared: access => declaredByLastRequest(ctx, access),
+  }
+}
+
+function releaseCatalogSourceOf(ctx: Context): LocalToolCatalogViewSource<unknown> {
   return createReleaseCatalogView({
     verifier: () => toolRuntimeHolder(ctx).verifier(),
     readWork: sessionWorkReaderOf(ctx),

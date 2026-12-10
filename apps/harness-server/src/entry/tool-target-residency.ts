@@ -4,8 +4,12 @@ import { sameBindingKey } from '@omne-harness/tool-contract/provider'
 import type { LocalToolCatalogViewSource } from '@omne-harness/tool-host-local'
 import { sourcedEntryFor, type SourcedEntries } from './tool-entry-sources.ts'
 
+/** The view of a session, with the tools the request it adopted last declares to the model; undefined where that cannot be read. */
+export type TargetView = LocalToolCatalogViewSource<unknown> &
+  Readonly<{ declared?(access: Access<unknown>): Promise<ReadonlySet<string> | undefined> }>
+
 export async function targetResidency(
-  source: LocalToolCatalogViewSource<unknown> | undefined,
+  source: TargetView | undefined,
   access: Access<unknown>,
   target: ToolAvailability,
   required: 'resident' | 'nonresident' | 'listed',
@@ -34,10 +38,17 @@ export async function targetResidency(
     return fail({ kind: 'denied', action: 'target-not-included' })
   const resident = entry?.resident === true
   if (required === 'listed' || resident === (required === 'resident')) return succeed(undefined)
-  return fail({
-    kind: 'denied',
-    action: resident
-      ? 'resident-tools-require-direct-call'
-      : 'nonresident-tools-require-forwarding',
-  })
+  if (!resident) return fail({ kind: 'denied', action: 'nonresident-tools-require-forwarding' })
+  if (await undeclared(source, access, target.definition.name)) return succeed(undefined)
+  return fail({ kind: 'denied', action: 'resident-tools-require-direct-call' })
+}
+
+/** Whether a resident tool is not among the declarations of the epoch: adopted after they were fixed, it is called through Tools. A view that tells no declarations has every resident declared. */
+async function undeclared(
+  source: TargetView | undefined,
+  access: Access<unknown>,
+  name: string,
+): Promise<boolean> {
+  if (source?.declared === undefined) return false
+  return (await source.declared(access))?.has(name) !== true
 }

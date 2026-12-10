@@ -14,6 +14,7 @@ import {
   type Access,
   type AdoptedRead,
   type AdoptedRequestFact,
+  type FixedLayersKeeper,
   type AdoptedRequestSource,
   type CompactionContextResult,
   type ContextReadEligibility,
@@ -52,11 +53,17 @@ import type {
   SessionAdoptedRequest,
   SessionAdoptedRequestRead,
   SessionAdoptedRequests,
+  SessionRequestContents,
 } from '@omne-harness/session-cordis-contract'
-import { sessionAdoptedRequestsKey, sessionKey } from '@omne-harness/session-cordis-contract/cordis'
+import {
+  sessionAdoptedRequestsKey,
+  sessionKey,
+  sessionRequestContentsKey,
+} from '@omne-harness/session-cordis-contract/cordis'
 import { canonical } from '../testing/canonical.ts'
 import { under, type ParentScope } from './context-scope-readers.ts'
-import { adoptedFactOf, tenantText, type AdoptedFrom } from './adopted-fact.ts'
+import { adoptedFactOf, layersNamedBy, tenantText, type AdoptedFrom } from './adopted-fact.ts'
+import { createLayersHolder } from './layers-holder.ts'
 
 const LOGGER = 'session-adapters/history-source'
 const SCOPE_INDEX_ENTRIES = 4096
@@ -347,6 +354,10 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
   private readonly revision: GroupToken
   private readonly parts: ContextHolderParts<unknown>
   private readonly cursors = new Map<string, CursorBook>()
+  private readonly layers = createLayersHolder({
+    contents: () => this.contents(),
+    warn: line => this.scope.logger(LOGGER).warn(line),
+  })
 
   constructor(scope: Context, shared: Shared) {
     super(scope)
@@ -520,7 +531,37 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
       readSource: input => this.adoptedFact(input),
     }
     const resolveHistory: HistoryEvidenceResolver<unknown> = input => this.resolve(input)
-    return { history, adopted, eligibility, resolveHistory }
+    const layers: FixedLayersKeeper<unknown> = { keep: input => this.keepLayers(input) }
+    return { history, adopted, eligibility, resolveHistory, layers }
+  }
+
+  private contents(): SessionRequestContents<unknown> | undefined {
+    try {
+      return this.scope.get(sessionRequestContentsKey)
+    } catch {
+      return undefined
+    }
+  }
+
+  private async keepLayers(
+    input: Parameters<FixedLayersKeeper<unknown>['keep']>[0],
+  ): Promise<SourceRead<string>> {
+    const admitted = await this.admitted(input.access, input.target)
+    if (admitted.kind !== 'located') return admitted
+    const { tenant, access, session } = admitted
+    return this.layers.keep({ tenant, access, session: session.session }, input.text)
+  }
+
+  private async withLayers(
+    located: Located,
+    saved: SessionAdoptedRequest,
+    fact: SourceRead<AdoptedRequestFact>,
+  ): Promise<SourceRead<AdoptedRequestFact>> {
+    const digest = fact.kind === 'value' ? layersNamedBy(saved) : null
+    if (fact.kind !== 'value' || digest === null) return fact
+    const { tenant, access, session } = located
+    const layers = await this.layers.read({ tenant, access, session: session.session }, digest)
+    return { kind: 'value', value: { ...fact.value, layers } }
   }
 
   private async adoptedFact(
@@ -537,7 +578,9 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
       case 'value': {
         if (read.value === null) return this.inherited(admitted)
         const fact = this.factOf(admitted, read.value)
-        return fact.kind === 'other-scope' ? this.notYetFixed(input) : fact
+        return fact.kind === 'other-scope'
+          ? this.notYetFixed(input)
+          : this.withLayers(admitted, read.value, fact)
       }
       default:
         return this.defect('the adopted request read gave an answer of no known kind')
@@ -549,7 +592,9 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
     const read = await this.savedOf(located, true)
     if (read.kind !== 'value' || read.value === null) return { kind: 'value', value: null }
     const fact = this.factOf(located, read.value, 'inherited')
-    return fact.kind === 'other-scope' ? { kind: 'value', value: null } : fact
+    return fact.kind === 'other-scope'
+      ? { kind: 'value', value: null }
+      : this.withLayers(located, read.value, fact)
   }
 
   private async savedOf(located: Located, inherited = false): Promise<SessionAdoptedRequestRead> {

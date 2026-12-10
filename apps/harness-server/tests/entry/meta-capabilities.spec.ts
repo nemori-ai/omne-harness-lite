@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
 import {
-  declaresConditions,
+  closedCommands,
   heldConditions,
   judgeCallConditions,
   type SessionCommandReads,
@@ -62,15 +62,6 @@ describe('the facts a session publishes, under the names a command may declare',
     [DEEPEST, ['dispatched']],
   ])('holds for %o exactly %j', (facts, names) => {
     expect([...heldConditions(facts)].sort()).toEqual([...names].sort())
-  })
-
-  it('tells a tool that declares a condition from one that declares none', () => {
-    expect(declaresConditions(tool)).toBe(true)
-    const plain = { kind: 'commands', name: 'Plain', commands: [{ name: 'look' }] }
-    expect(declaresConditions(plain as unknown as ToolDefinition)).toBe(false)
-    const fn = { kind: 'function', name: 'Fn' } as unknown as ToolDefinition
-    expect(declaresConditions(fn)).toBe(false)
-    expect(declaresConditions({ ...fn, conditions: ['dispatched'] } as ToolDefinition)).toBe(true)
   })
 })
 
@@ -146,5 +137,63 @@ describe('a call is judged by the conditions its command declares', () => {
       kind: 'unreadable',
       diagnostic: 'the standing of the session is unreadable: the session is gone',
     })
+  })
+})
+
+describe('the commands a session cannot use now, as it is told them', () => {
+  const goal = {
+    kind: 'commands',
+    name: 'Goal',
+    commands: [
+      { name: 'show', conditions: ['working'] },
+      { name: 'propose', conditions: ['person-present', 'working'] },
+      { name: 'submit', conditions: ['examining'] },
+    ],
+  } as unknown as ToolDefinition
+  const whole = {
+    kind: 'function',
+    name: 'Whole',
+    conditions: ['dispatched'],
+  } as unknown as ToolDefinition
+
+  it('are those a condition of the session closes, each with why, in the order of the tools and their commands', () => {
+    expect(closedCommands([tool, whole], ATTENDED, 'session')).toEqual([
+      {
+        tool: 'Fixture',
+        command: 'report',
+        reason: 'this session was not dispatched by another agent',
+      },
+      { tool: 'Fixture', command: 'odd', reason: '"never-heard-of" does not hold here' },
+      { tool: 'Whole', command: null, reason: 'this session was not dispatched by another agent' },
+    ])
+    expect(closedCommands([tool], DEEPEST, 'session').map(each => each.command)).toEqual([
+      'ask',
+      'tell',
+      'odd',
+      'run',
+    ])
+  })
+
+  it('leave what the goal domain answers to the goal: a command both close is listed by each with its own reason', () => {
+    const quiet = { ...CHILD, examining: false }
+    expect(closedCommands([goal], quiet, 'session')).toEqual([
+      { tool: 'Goal', command: 'propose', reason: 'no person attends this session' },
+    ])
+    expect(closedCommands([goal], quiet, 'goal')).toEqual([
+      { tool: 'Goal', command: 'submit', reason: 'this session does not examine for a goal' },
+    ])
+    expect(closedCommands([goal], { ...CHILD, examining: true }, 'goal')).toEqual([
+      {
+        tool: 'Goal',
+        command: 'show',
+        reason: 'this session examines for a goal: it reads the brief and hands in its readings',
+      },
+      {
+        tool: 'Goal',
+        command: 'propose',
+        reason: 'this session examines for a goal: it reads the brief and hands in its readings',
+      },
+    ])
+    expect(closedCommands([tool], quiet, 'goal')).toEqual([])
   })
 })

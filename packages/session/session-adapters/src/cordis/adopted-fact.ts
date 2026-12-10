@@ -47,6 +47,12 @@ export function tenantText(tenant: unknown): string | undefined {
 
 export type AdoptedFrom = 'own' | 'inherited'
 
+/** The digest the record of a saved request names its two layers by; null when it names none. */
+export function layersNamedBy(saved: SessionAdoptedRequest): string | null {
+  const decoded = decodedRecord(saved.record)
+  return 'failure' in decoded ? null : (decoded.ok.layers ?? null)
+}
+
 const invalid = (reason: InvalidReason) => ({ kind: 'invalid', field: 'adopted', reason }) as const
 
 /** The fact of a request the session adopted, or one adopted in the session it was forked from. */

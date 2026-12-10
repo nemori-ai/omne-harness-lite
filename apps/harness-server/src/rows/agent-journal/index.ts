@@ -24,6 +24,7 @@ import {
   sessionAccessCheckKey,
   sessionAdoptedRequestsKey,
   sessionExecutionLogKey,
+  sessionRequestContentsKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import {
   runtimeContextKey,
@@ -84,6 +85,7 @@ export function createAgentJournalRow(input: SessionAgentJournalPluginInput = {}
         agentToolReceptionTargetsKey,
         sessionAdoptedRequestsKey,
         sessionExecutionLogKey,
+        sessionRequestContentsKey,
         sessionExecutionStatusKey,
         sessionKeptValuesKey,
         sessionModelHistoryReadinessKey,

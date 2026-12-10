@@ -18,13 +18,28 @@ import {
   createSessionModesPlugin,
   type SessionModesPluginInput,
 } from '@omne-harness/session-adapters/cordis'
-import type { SessionAccess, SessionId } from '@omne-harness/session-contract'
+import type { Plugin } from '@deepseek-ai/cordis'
+import type { SessionAccess, SessionId, WorkSnapshot } from '@omne-harness/session-contract'
 import type { SessionModesPrincipalsService } from '../../entry/session-modes-principals.ts'
 
 export const sessionModesInstallationKey = 'sessionModesInstallation'
 type Producer = ReturnType<typeof createSessionModesPlugin>
-type Sources = Pick<SessionModesPluginInput, 'coordinator' | 'defaultModes'> &
+type Refreshed = Awaited<ReturnType<Producer['refresh']>>
+/** A block another domain supplies to the session scopes of a tenant, mounted beside the modes of that tenant. */
+export type SessionScopeBlock = Readonly<{
+  plugin(
+    tenant: TenantId,
+    principal: unknown,
+  ): Plugin.Object & Readonly<{ settle(session: SessionId, work: StepWork): Promise<Refreshed> }>
+}>
+type StepWork = Pick<WorkSnapshot, 'residents' | 'contextScopes'>
+type Mounted = Readonly<{
+  modes: Producer
+  blocks: readonly ReturnType<SessionScopeBlock['plugin']>[]
+}>
+type Sources = Pick<SessionModesPluginInput, 'coordinator' | 'defaultModes' | 'closed'> &
   Readonly<{
+    blocks?: readonly SessionScopeBlock[]
     principals: Pick<SessionModesPrincipalsService, 'forTenant'>
     verifier: PrincipalVerifier
     recoverSession(
@@ -45,7 +60,9 @@ export class SessionModesInstallation extends Service {
     block: InitialBlock,
   ) => ReturnType<typeof prepareContextRegistration>
   readonly ensure: (tenant: TenantId) => Promise<{ kind: 'ready' | 'unavailable' }>
-  readonly refresh: (tenant: TenantId, session: SessionId) => ReturnType<Producer['refresh']>
+  readonly refresh: (tenant: TenantId, session: SessionId) => Promise<Refreshed>
+  /** Before a step of a session: each block supplied here takes the value it has now. */
+  readonly settle: (tenant: TenantId, session: SessionId, work: StepWork) => Promise<void>
   readonly readPermissionMode: (
     access: SessionAccess<unknown>,
   ) => ReturnType<Producer['readPermissionMode']>
@@ -53,32 +70,34 @@ export class SessionModesInstallation extends Service {
 
   constructor(ctx: Context, sources: Sources) {
     super(ctx, sessionModesInstallationKey)
-    const producers = new Map<string, Promise<Producer | undefined>>()
+    const producers = new Map<string, Promise<Mounted | undefined>>()
     let active = true
     ctx.effect(() => () => {
       active = false
       producers.clear()
     })
-    const mount = async (tenant: TenantId): Promise<Producer | undefined> => {
+    const mount = async (tenant: TenantId): Promise<Mounted | undefined> => {
       const principal = sources.principals.forTenant(tenant)
       if (principal === undefined || !active) return undefined
-      const plugin = createSessionModesPlugin({
+      const modes = createSessionModesPlugin({
         tenant,
         principal,
         coordinator: sources.coordinator,
         defaultModes: sources.defaultModes,
+        ...(sources.closed === undefined ? {} : { closed: sources.closed }),
       })
-      const fiber = ctx.plugin(plugin)
+      const blocks = (sources.blocks ?? []).map(block => block.plugin(tenant, principal))
+      const fibers = [modes, ...blocks].map(plugin => ctx.plugin(plugin))
       try {
-        await fiber
-        if (active) return plugin
+        await Promise.all(fibers)
+        if (active) return { modes, blocks }
       } catch {
         ctx.logger('session-ad03-modes').warn('tenant mode producer could not start')
       }
-      await fiber.dispose()
+      await Promise.all(fibers.map(fiber => fiber.dispose()))
       return undefined
     }
-    const producer = (tenant: TenantId): Promise<Producer | undefined> => {
+    const producer = (tenant: TenantId): Promise<Mounted | undefined> => {
       const encoded = tenantCodec.encode(tenant)
       if (!active || !encoded.ok) return Promise.resolve(undefined)
       const key = encoded.value
@@ -113,15 +132,19 @@ export class SessionModesInstallation extends Service {
     })
     this.refresh = async (tenant, session) => {
       const mounted = await producer(tenant)
-      return mounted?.refresh(session) ?? { kind: 'unavailable' }
+      return mounted?.modes.refresh(session) ?? { kind: 'unavailable' }
+    }
+    this.settle = async (tenant, session, work) => {
+      const mounted = await producer(tenant)
+      for (const block of mounted?.blocks ?? []) await block.settle(session, work)
     }
     this.readPermissionMode = async access => {
       const mounted = await producer(access.tenant)
-      return mounted?.readPermissionMode(access) ?? { kind: 'unavailable' }
+      return mounted?.modes.readPermissionMode(access) ?? { kind: 'unavailable' }
     }
     this.readModes = async access => {
       const mounted = await producer(access.tenant)
-      return mounted?.readModes(access) ?? { kind: 'unavailable' }
+      return mounted?.modes.readModes(access) ?? { kind: 'unavailable' }
     }
   }
 }

@@ -779,7 +779,9 @@ export {
 export type SessionForkCall = Readonly<{
   source: string
   epoch: string
-  reply: string
+  upper: string
+  /** Null: the store asked holds no reply at the place or before it. */
+  reply: string | null
   previous: string | null
   call: string | null
 }>
@@ -787,15 +789,23 @@ export type SessionForkCall = Readonly<{
 export function decodeSessionForkCall(output: JsonValue): SessionForkCall | null | 'malformed' {
   const value = recordOf(output)
   if (value?.['kind'] === 'none') return null
-  const { source, epoch, reply, previous, call } = value ?? {}
+  const { source, epoch, upper, reply, previous, call } = value ?? {}
   const optional = (item: unknown) => item === null || typeof item === 'string'
   return value?.['kind'] === 'point' &&
     typeof source === 'string' &&
     typeof epoch === 'string' &&
-    typeof reply === 'string' &&
+    typeof upper === 'string' &&
+    optional(reply) &&
     optional(previous) &&
     optional(call)
-    ? { source, epoch, reply, previous: previous as string | null, call: call as string | null }
+    ? {
+        source,
+        epoch,
+        upper,
+        reply: reply as string | null,
+        previous: previous as string | null,
+        call: call as string | null,
+      }
     : 'malformed'
 }
 
